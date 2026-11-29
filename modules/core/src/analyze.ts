@@ -3,6 +3,7 @@
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
 import { FURNITURE_DEPTHS, STAIR_MIN_GOING, STAIR_MIN_WIDTH } from "./defaults.js";
+import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
 import { OUTSIDE } from "./types.js";
 import type {
@@ -351,9 +352,11 @@ export function summarizePlan(plan: ResolvedPlan): PlanSummary {
   });
   const roots = plan.rooms.filter((room) => room.compound === room.name);
   const flights = plan.stairs.filter((stair) => stair.stair?.part === "BOTTOM");
-  const netArea = roots.reduce((sum, room) => sum + room.area, 0) + flights.reduce((sum, stair) => sum + stair.area, 0);
-  const circulationArea = roots.filter((room) => room.roomType === "CIRCULATION").reduce((sum, room) => sum + room.area, 0)
-    + flights.reduce((sum, stair) => sum + stair.area, 0);
+  // The floor inside an L stair is floor on its upper storey as well.
+  const stairArea = flights.reduce((sum, stair) => sum + stair.area, 0)
+    + plan.stairs.filter((stair) => stair.stair?.part === "TOP").reduce((sum, stair) => sum + stair.stair!.floor, 0);
+  const netArea = roots.reduce((sum, room) => sum + room.area, 0) + stairArea;
+  const circulationArea = roots.filter((room) => room.roomType === "CIRCULATION").reduce((sum, room) => sum + room.area, 0) + stairArea;
   const summary: PlanSummary = { rooms, netArea, circulationArea, circulationShare: netArea > 0 ? circulationArea / netArea : 0 };
   if (plan.storeys) summary.storeys = plan.storeys.map((storey) => ({ name: storey.name, height: storey.height, area: storey.area }));
   return summary;
@@ -882,41 +885,6 @@ function checkCollisions(plan: ResolvedPlan): void {
 
 const OPPOSITE: Readonly<Record<WallSide, WallSide>> = { NORTH: "SOUTH", SOUTH: "NORTH", EAST: "WEST", WEST: "EAST" };
 
-const LEFT_OF: Readonly<Record<WallSide, WallSide>> = { EAST: "NORTH", NORTH: "WEST", WEST: "SOUTH", SOUTH: "EAST" };
-
-/** Where a stair's foot and head are: compass end, and for a half-turn stair the half each flight takes. */
-function stairEnds(stair: ResolvedRoom): { foot: { end: WallSide; half?: WallSide }; head: { end: WallSide; half?: WallSide } } {
-  const flight = stair.stair!;
-  const start = OPPOSITE[flight.up];
-  if (!flight.turn) return { foot: { end: start }, head: { end: flight.up } };
-  // Turning right on the landing means the first flight is on the left of the second, and the other way round.
-  const first = flight.turn === "RIGHT" ? LEFT_OF[flight.up] : OPPOSITE[LEFT_OF[flight.up]];
-  return { foot: { end: start, half: first }, head: { end: start, half: OPPOSITE[first] } };
-}
-
-function describeEnd(place: { end: WallSide; half?: WallSide }): string {
-  return place.half ? `${place.end} end, on its ${place.half} half` : `${place.end} end`;
-}
-
-/** Which half of a stair's width a point is on, or undefined when it is near the middle line. */
-function halfOf(stair: ResolvedRoom, point: Point): WallSide | undefined {
-  const { minX, maxX, minY, maxY } = stair.bounds;
-  const alongX = stair.stair!.up === "EAST" || stair.stair!.up === "WEST";
-  const offset = alongX ? (point.y - (minY + maxY) / 2) / (maxY - minY) : (point.x - (minX + maxX) / 2) / (maxX - minX);
-  if (Math.abs(offset) < 0.1) return undefined;
-  return alongX ? (offset > 0 ? "NORTH" : "SOUTH") : (offset > 0 ? "EAST" : "WEST");
-}
-
-/** Where a point lies along a stair, from 0 at its starting end to 1 at the far end (the UP end). */
-function alongStair(stair: ResolvedRoom, point: Point): number {
-  const { minX, maxX, minY, maxY } = stair.bounds;
-  const up = stair.stair!.up;
-  if (up === "EAST") return (point.x - minX) / (maxX - minX);
-  if (up === "WEST") return (maxX - point.x) / (maxX - minX);
-  if (up === "NORTH") return (point.y - minY) / (maxY - minY);
-  return (maxY - point.y) / (maxY - minY);
-}
-
 function cellsOf(room: ResolvedRoom): Array<[number, number]> {
   const cells: Array<[number, number]> = [];
   for (let column = room.x[0]; column < room.x[1]; column += 1) {
@@ -949,55 +917,50 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
     for (const stair of part.stairs) {
       const flight = stair.stair!;
       const own = openings.filter((opening) => opening.component === stair.name || hostsOf(opening).some((wall) => wall.rooms.includes(stair.name)));
-      const ends = stairEnds(stair);
+      const target = flight.part === "BOTTOM" ? "FOOT" : "HEAD";
       if (own.length === 0) {
         const neighbours = formatBorders(borders(part, index, stair.name).filter((entry) => entry.name !== OUTSIDE), index);
-        const end = describeEnd(flight.part === "BOTTOM" ? ends.foot : ends.head);
+        const end = describeStairEnd(stair, target);
         warn(
           plan,
           "STAIR_NOT_CONNECTED",
-          `${stair.name} has no door or opening on ${storey}, so its ${flight.part === "BOTTOM" ? "foot" : "head"} leads nowhere. It borders: ${neighbours || "nothing"}. Add an OPENING BETWEEN=[...,${stair.name}] near its ${end}, under STOREY NAME=${storey}.`,
+          `${stair.name} has no door or opening on ${storey}, so its ${flight.part === "BOTTOM" ? "foot" : "head"} leads nowhere. It borders: ${neighbours || "nothing"}. Add an OPENING BETWEEN=[...,${stair.name}] at ${end}, under STOREY NAME=${storey}.`,
           stair.location
         );
       } else {
-        // The foot (lower storey) or head (upper storey) the openings should reach: an end of the stair, and for a
-        // half-turn stair also the half its flight takes. Both ends of a half-turn stair are at its starting end.
-        const target = flight.part === "BOTTOM" ? ends.foot : ends.head;
-        const reaches = (opening: ResolvedOpening): boolean => {
-          const middle = { x: (opening.start.x + opening.end.x) / 2, y: (opening.start.y + opening.end.y) / 2 };
-          const along = alongStair(stair, middle);
-          const atEnd = target.end === flight.up ? along >= 0.5 : along <= 0.5;
-          const half = halfOf(stair, middle);
-          return atEnd && (!target.half || half === undefined || half === target.half);
-        };
-        if (!own.some(reaches)) {
-          const turn = flight.turn ? ` TURN=${flight.turn}` : "";
+        // The openings should reach the foot on the lower storey and the head on the upper one.
+        const middle = (opening: ResolvedOpening): Point => ({ x: (opening.start.x + opening.end.x) / 2, y: (opening.start.y + opening.end.y) / 2 });
+        if (!own.some((opening) => stairReaches(stair, middle(opening), target))) {
+          const shape = `UP=${flight.up}${flight.shape === "STRAIGHT" ? "" : ` SHAPE=${flight.shape} TURN=${flight.turn}`}`;
+          const change = flight.shape === "STRAIGHT" ? "UP" : "UP or TURN";
           warn(
             plan,
             "STAIR_WRONG_END",
             flight.part === "BOTTOM"
-              ? `On ${storey}, ${stair.name} (UP=${flight.up}${turn}) is entered only away from its foot, where the steps are already above this floor. Its foot is at its ${describeEnd(ends.foot)}: put the opening there, or change UP${turn ? " or TURN" : ""}.`
-              : `On ${storey}, ${stair.name} (UP=${flight.up}${turn}) is left only away from its head, which is a drop to the storey below. Its head is at its ${describeEnd(ends.head)}: put the opening there, or change UP${turn ? " or TURN" : ""}.`,
+              ? `On ${storey}, ${stair.name} (${shape}) is entered only away from its foot, where the steps are already above this floor. Its foot is at ${describeStairEnd(stair, "FOOT")}: put the opening there, or change ${change}.`
+              : `On ${storey}, ${stair.name} (${shape}) is left only away from its head, which is a drop to the storey below. Its head is at ${describeStairEnd(stair, "HEAD")}: put the opening there, or change ${change}.`,
             stair.location
           );
         }
       }
       if (flight.part !== "BOTTOM") continue;
       if (flight.going + EPSILON < STAIR_MIN_GOING) {
-        const treads = flight.flights === 1 ? flight.risers - 1 : Math.ceil(flight.risers / 2) - 1;
-        const needed = STAIR_MIN_GOING * treads + flight.landing;
-        const flights = flight.flights === 1
-          ? `over a ${m(flight.run)} run`
-          : `in two flights of ${m(flight.run)} beside a ${m(flight.landing)} landing`;
+        const needed = STAIR_MIN_GOING * straightTreads(flight);
+        const turn = flight.shape === "STRAIGHT" ? "" : flight.winders > 0 ? ` plus ${flight.winders} winders` : " plus a landing";
+        const longer = flight.shape === "STRAIGHT" ? `along ${flight.up} to at least ${m(needed)} clear`
+          : flight.shape === "U" ? `along ${flight.up} to at least ${m(needed / 2 + flight.landing)} clear`
+          : `so its two flights add up to at least ${m(needed)} (now ${m(flight.run)})`;
         warn(
           plan,
           "STAIR_TOO_STEEP",
-          `${stair.name} climbs ${m(flight.rise)} in ${flight.risers} risers of ${mm(flight.riser)} ${flights}, so each tread is ${mm(flight.going)} deep (minimum ${mm(STAIR_MIN_GOING)}). Lengthen it along ${flight.up} to at least ${m(needed)} clear.`,
+          `${stair.name} climbs ${m(flight.rise)} in ${flight.risers} risers of ${mm(flight.riser)} over ${m(flight.run)} of straight flights${turn}, so each tread is ${mm(flight.going)} deep (minimum ${mm(STAIR_MIN_GOING)}). Lengthen it ${longer}.`,
           stair.location
         );
       }
       if (flight.width + EPSILON < STAIR_MIN_WIDTH) {
-        const what = flight.flights === 1 ? `${stair.name} is ${m(flight.width)} wide between its walls` : `Each flight of ${stair.name} is ${m(flight.width)} wide, half its clear width`;
+        const what = flight.shape === "STRAIGHT" ? `${stair.name} is ${m(flight.width)} wide between its walls`
+          : flight.shape === "U" ? `Each flight of ${stair.name} is ${m(flight.width)} wide, half its clear width`
+          : `Each flight of ${stair.name} is ${m(flight.width)} wide (WIDTH)`;
         warn(plan, "STAIR_TOO_NARROW", `${what} (minimum ${m(STAIR_MIN_WIDTH)}).`, stair.location);
       }
     }

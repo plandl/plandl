@@ -10,6 +10,7 @@ import type {
   RoomType,
   Scalar,
   SourceLocation,
+  StairShape,
   WallSide
 } from "@plandl/core";
 
@@ -33,7 +34,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "STOREY") return { explicit: ["NAME", "HEIGHT"], inferred: ["ELEVATION", "AREA"] };
   if (command === "ROOM") return { explicit: ROOM_FIELDS, inferred: ROOM_INFERENCE };
   if (command === "TERRACE") return { explicit: TERRACE_FIELDS, inferred: ROOM_INFERENCE };
-  if (command === "STAIR") return { explicit: ["NAME", "X", "Y", "UP", "TURN"], inferred: ["INNER_DIMENSIONS", "RISERS", "RISER", "GOING", "ACCESS"] };
+  if (command === "STAIR") return { explicit: ["NAME", "X", "Y", "UP", "SHAPE", "TURN", "WINDERS", "WIDTH"], inferred: ["INNER_DIMENSIONS", "RISERS", "RISER", "GOING", "ACCESS"] };
   if (command === "VOID") return { explicit: ["NAME", "X", "Y"], inferred: ["INNER_DIMENSIONS", "AREA"] };
   if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
@@ -355,8 +356,22 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     }
     const turn = stringValue(fields.TURN);
     if (fields.TURN !== undefined && turn !== "LEFT" && turn !== "RIGHT") {
-      invalid("TURN", "LEFT or RIGHT: the way you turn on the landing of a two-flight stair");
+      invalid("TURN", "LEFT or RIGHT: the way you turn between the flights");
     }
+    // TURN alone means a U stair, so SHAPE is only needed for L (or to be explicit).
+    const shapeValue = stringValue(fields.SHAPE);
+    if (fields.SHAPE !== undefined && shapeValue !== "STRAIGHT" && shapeValue !== "L" && shapeValue !== "U") invalid("SHAPE", "STRAIGHT, L, or U");
+    const shape = (shapeValue ?? (turn ? "U" : "STRAIGHT")) as StairShape;
+    if (keyword === "STAIR" && shape !== "STRAIGHT" && fields.TURN === undefined) {
+      parser.error("MISSING_PARAMETER", `STAIR SHAPE=${shape} requires TURN=LEFT or TURN=RIGHT: the way you turn between the flights.`, keywordToken);
+    }
+    if (shape === "STRAIGHT" && fields.TURN !== undefined && fields.SHAPE !== undefined) invalid("TURN", "omitted for SHAPE=STRAIGHT");
+    const winders = stringValue(fields.WINDERS);
+    if (fields.WINDERS !== undefined && winders !== "TRUE" && winders !== "FALSE") invalid("WINDERS", "TRUE or FALSE");
+    if (winders === "TRUE" && shape === "STRAIGHT") invalid("WINDERS", "used only with SHAPE=L or SHAPE=U, which turn");
+    const stairWidth = scalar(fields.WIDTH);
+    if (fields.WIDTH !== undefined && !stairWidth) invalid("WIDTH", "a length");
+    if (fields.WIDTH !== undefined && shape !== "L") invalid("WIDTH", "used only with SHAPE=L: straight and U flights fill the stair's width");
     if (diagnostics.length > initialDiagnostics) return null;
     return {
       kind: keyword === "STAIR" ? "stair" : "void",
@@ -366,6 +381,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       merge: [],
       up: keyword === "STAIR" ? up as WallSide : undefined,
       turn: turn as "LEFT" | "RIGHT" | undefined,
+      shape: keyword === "STAIR" ? shape : undefined,
+      winders: winders === "TRUE" ? true : undefined,
+      stairWidth,
       inferred,
       location
     };

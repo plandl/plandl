@@ -63,8 +63,14 @@ export interface RoomDefinition extends DefinitionBase {
   overhang?: boolean;
   /** STAIR UP: the direction of travel going up (along the first flight). */
   up?: WallSide;
-  /** STAIR TURN: a half-turn stair, two flights side by side with a landing at the far end; the way you turn on it. */
+  /** STAIR SHAPE: one straight flight, an L (quarter turn) or a U (half turn). TURN alone means U. */
+  shape?: StairShape;
+  /** STAIR TURN: for L and U stairs, the way you turn between the flights. */
   turn?: "LEFT" | "RIGHT";
+  /** STAIR WINDERS=TRUE: turn with winder steps instead of a flat landing. */
+  winders?: boolean;
+  /** STAIR WIDTH: the clear width of each flight of an L stair. */
+  stairWidth?: Scalar;
   inferred: InferredProperties;
 }
 
@@ -181,24 +187,30 @@ export interface ResolvedGrid {
 }
 
 export type SpaceKind = "ROOM" | "TERRACE" | "STAIR" | "VOID";
+export type StairShape = "STRAIGHT" | "L" | "U";
 
 /** Stair geometry. The flight is drawn on both storeys; its floor area counts on the lower one. */
 export interface ResolvedStairFlight {
   up: WallSide;
-  /** Half-turn stairs only: the way you turn on the landing, so the second flight lies on that side of the first. */
+  shape: StairShape;
+  /** L and U stairs: the way you turn between the flights, so the second flight lies on that side of the first. */
   turn?: "LEFT" | "RIGHT";
-  /** 1 for a straight flight, 2 for a half-turn stair. */
+  /** 1 for a straight stair, 2 for L and U stairs. */
   flights: number;
+  /** Winder steps in the turn (3 for an L, 6 for a U), or 0 for a flat landing. */
+  winders: number;
   /** BOTTOM: the flight on the storey it starts from. TOP: the stairwell on the storey it reaches. */
   part: "BOTTOM" | "TOP";
   from: string;
   to: string;
-  /** Rise (the lower storey's height), clear run of one flight along UP, clear width of one flight, all in mm. */
+  /** Rise (the lower storey's height), total length of straight flights, and clear width of each flight, all in mm. */
   rise: number;
   run: number;
   width: number;
-  /** Depth of the half landing at the far end of a half-turn stair (as deep as a flight is wide); 0 for a straight one. */
+  /** Depth of the turn (the landing or the winders) of L and U stairs, as deep as a flight is wide; 0 when straight. */
   landing: number;
+  /** L stairs: floor area inside the L, which is floor on both storeys, mm². 0 for other shapes. */
+  floor: number;
   risers: number;
   riser: number;
   going: number;

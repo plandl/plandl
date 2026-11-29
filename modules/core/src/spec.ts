@@ -1,5 +1,6 @@
 import { CIRCULATION_LIMIT, HABITABLE_TYPES, MINIMUM_SIZES, REQUIRED_FIXTURES, WARNING_CODES } from "./analyze.js";
 import { DEFAULT_STOREY_HEIGHT, FURNITURE_DEPTHS, FURNITURE_TYPICAL_WIDTHS, STAIR_MAX_RISER, STAIR_MIN_GOING, STAIR_MIN_RISER, STAIR_MIN_WIDTH, STAIR_STRIDE } from "./defaults.js";
+import { STAIR_L_WIDTH } from "./stairs.js";
 import { FURNITURE_TYPES, ROOM_TYPES } from "./types.js";
 
 // The compact specification printed by `plandl spec`. The furniture table, room-type rules and
@@ -44,7 +45,7 @@ GRID LINES_X=[line,...] LINES_Y=[line,...] [INFER OUTER_DIMENSIONS=[length,lengt
 ROOM NAME=name [TYPE=type] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [OVERHANG=TRUE] [INFER INNER_DIMENSIONS=[length,length] AREA=area ACCESS=[name,...]]
 TERRACE NAME=name X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [INFER ...]
 STOREY NAME=name [HEIGHT=length] [INFER ELEVATION=length AREA=area]
-STAIR NAME=name X=[start_index,end_index] Y=[start_index,end_index] UP=NORTH|SOUTH|EAST|WEST [TURN=LEFT|RIGHT] [INFER INNER_DIMENSIONS=[length,length] RISERS=n RISER=length GOING=length ACCESS=[name,...]]
+STAIR NAME=name X=[start_index,end_index] Y=[start_index,end_index] UP=NORTH|SOUTH|EAST|WEST [SHAPE=STRAIGHT|L|U] [TURN=LEFT|RIGHT] [WINDERS=TRUE] [WIDTH=length] [INFER INNER_DIMENSIONS=[length,length] RISERS=n RISER=length GOING=length ACCESS=[name,...]]
 VOID NAME=name X=[start_index,end_index] Y=[start_index,end_index] [INFER INNER_DIMENSIONS=[length,length] AREA=area]
 DEFAULT [INNER_THICKNESS=length] [BEARING_THICKNESS=length] [OUTER_THICKNESS=length]
 BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
@@ -86,18 +87,26 @@ STOREYS AND STAIRS
 - STAIR is written once, under the storey it starts from, and rises to the next STOREY. It takes the same cells on
   both storeys: the flight below, the stairwell above. Nothing else may use those cells on either storey.
   UP is the direction you walk going up the first flight: UP=WEST puts the foot at the east end.
-- Without TURN the stair is one straight flight: the foot is at the end opposite UP and the head at the UP end.
-- TURN=LEFT or TURN=RIGHT makes a half-turn (U) stair: two flights side by side, each half the stair's width, and a
-  landing across the UP end as deep as a flight is wide. You climb the first flight toward UP, turn LEFT or RIGHT on
-  the landing, and climb the second flight back. Foot and head are both at the end opposite UP: the foot on the first
-  flight's half, the head on the other half. UP=EAST TURN=RIGHT: foot at the west end of the north half, head at the
-  west end of the south half.
+- SHAPE=STRAIGHT (the default) is one flight filling the rectangle: foot at the end opposite UP, head at the UP end.
+- SHAPE=U is a half-turn stair: two flights side by side, each half the stair's width, and the turn across the UP
+  end as deep as a flight is wide. You climb the first flight toward UP, turn LEFT or RIGHT, and climb the second
+  flight back. Foot and head are both at the end opposite UP: the foot on the first flight's half, the head on the
+  other. UP=EAST SHAPE=U TURN=RIGHT: foot at the west end of the north half, head at the west end of the south half.
+  TURN without SHAPE means SHAPE=U.
+- SHAPE=L is a quarter-turn stair: the first flight runs toward UP along one side, turns LEFT or RIGHT in the far
+  corner, and the second flight runs along the UP end to the far corner on the other side, where the head is. Each
+  flight is WIDTH wide (default ${STAIR_L_WIDTH}mm). The rest of the rectangle, inside the L, is floor on both storeys, so
+  an opening onto it reaches the foot below and the head above. UP=SOUTH SHAPE=L TURN=LEFT: foot at the north end of
+  the west side, turn in the south-west corner, head at the east end of the south side.
+- TURN is the way you turn between the flights, so the second flight lies on that side of the first.
+- The turn of an L or U is a flat landing, or WINDERS=TRUE for winder steps: three per quarter turn.
 - The stair keeps its name on both storeys. Connect it under each storey: near its foot on the lower storey and near
   its head on the upper one, for example OPENING BETWEEN=[Living,Stair] WIDTH=1m AT=END under the lower STOREY and
   OPENING BETWEEN=[Landing,Stair] WIDTH=1m under the upper one.
 - check picks the number of risers: risers of ${STAIR_MIN_RISER}-${STAIR_MAX_RISER}mm and treads (goings) of at least ${STAIR_MIN_GOING}mm, with 2 x riser + going
-  closest to ${STAIR_STRIDE}mm. A straight flight for a 3m storey needs a run of about 3.1m; a half-turn stair about 1.6m
-  of flights plus its landing. Each flight needs at least ${STAIR_MIN_WIDTH}mm clear width, so a half-turn stair at least ${STAIR_MIN_WIDTH * 2 / 1000}m.
+  closest to ${STAIR_STRIDE}mm. A straight flight for a 3m storey needs a run of about 3.1m; an L or U the same length
+  of flights in all, plus the turn. Winders take three risers per quarter turn where a landing takes one, so they
+  shorten the flights. Each flight needs at least ${STAIR_MIN_WIDTH}mm clear width, so a half-turn stair at least ${STAIR_MIN_WIDTH * 2 / 1000}m.
 - A stair is circulation. Its floor area counts on its lower storey; the stairwell above has none.
 - Each ROOM on an upper storey stands over rooms or stairs of the storey below. Mark a room that projects beyond the
   storey below OVERHANG=TRUE. A TERRACE on an upper storey is a balcony: it needs nothing below and is not an entrance.
