@@ -3,3 +3,4 @@ export * from "./defaults.js";
 export * from "./resolve.js";
 export * from "./spec.js";
 export * from "./analyze.js";
+export * from "./storeys.js";

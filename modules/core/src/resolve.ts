@@ -1,7 +1,8 @@
-import { DEFAULT_WALLS, FURNITURE_DEPTHS } from "./defaults.js";
+import { DEFAULT_STOREY_HEIGHT, DEFAULT_WALLS, FURNITURE_DEPTHS, STAIR_MAX_RISER } from "./defaults.js";
 import { analyzePlan } from "./analyze.js";
 import { OUTSIDE } from "./types.js";
 import type {
+  Definition,
   Diagnostic,
   DoorHinge,
   DoorSwing,
@@ -14,8 +15,11 @@ import type {
   ResolvedOpening,
   ResolvedPlan,
   ResolvedRoom,
+  ResolvedStorey,
   ResolvedWall,
+  RoomDefinition,
   Scalar,
+  StoreyDefinition,
   SourceLocation,
   WallDefaults,
   WallSide
@@ -173,13 +177,35 @@ interface WallSegment {
   availableDepth: number;
 }
 
-export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic[] = []): ResolvedPlan {
-  const diagnostics = [...parseDiagnostics];
+/** Stair flight data passed into a storey's layout: where it comes from and goes to, and how high it climbs. */
+interface StairPart {
+  definition: RoomDefinition;
+  part: "BOTTOM" | "TOP";
+  from: string;
+  to: string;
+  rise: number;
+}
+
+interface LayoutContext {
+  /** Set when the plan has STOREY blocks; omitted for a single implicit storey. */
+  storey?: string;
+  /** Names of spaces on other storeys, for clearer errors when a line refers to one. */
+  elsewhere?: Map<string, string>;
+  /** Stairs on this storey, both the flights that start here and the stairwells of flights from below. */
+  stairs?: StairPart[];
+  checkGridFirst?: boolean;
+}
+
+const indoor = (room: ResolvedRoom | undefined): boolean => room !== undefined && room.type !== "TERRACE";
+
+function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], context: LayoutContext): ResolvedPlan {
   const defaults: WallDefaults = { ...DEFAULT_WALLS };
   const plan: ResolvedPlan = {
     defaults,
     rooms: [],
     terraces: [],
+    stairs: [],
+    voids: [],
     walls: [],
     furniture: [],
     openings: [],
@@ -188,7 +214,7 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
   };
 
   const gridDefinitions = document.definitions.filter((definition) => definition.kind === "grid");
-  if (document.definitions[0]?.kind !== "grid") {
+  if (context.checkGridFirst !== false && document.definitions[0]?.kind !== "grid") {
     report(diagnostics, "GRID_FIRST", "A plan must start with a GRID definition.", document.definitions[0]?.location);
   }
   if (gridDefinitions.length === 0) {
@@ -248,10 +274,36 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
   };
   plan.grid = grid;
 
+  const elsewhere = (name: string): string | undefined => context.elsewhere?.get(name);
+  const wrongStorey = (name: string, location: SourceLocation): boolean => {
+    const storey = elsewhere(name);
+    if (!storey) return false;
+    report(diagnostics, "WRONG_STOREY", `${name} is on storey ${storey}, not ${context.storey}. Write this line under STOREY NAME=${storey}.`, location);
+    return true;
+  };
+
   const spaces: ResolvedRoom[] = [];
   const spaceByName = new Map<string, ResolvedRoom>();
+  const stairParts = new Map<RoomDefinition, StairPart>();
+  const spaceDefinitions: RoomDefinition[] = [];
   for (const definition of document.definitions) {
-    if (definition.kind !== "room" && definition.kind !== "terrace") continue;
+    if (definition.kind === "room" || definition.kind === "terrace" || definition.kind === "void") spaceDefinitions.push(definition);
+    if (definition.kind === "stair") {
+      const part = context.stairs?.find((candidate) => candidate.definition === definition && candidate.part === "BOTTOM");
+      if (part) {
+        spaceDefinitions.push(definition);
+        stairParts.set(definition, part);
+      }
+    }
+  }
+  for (const part of context.stairs ?? []) {
+    if (part.part !== "TOP") continue;
+    // The stairwell is a separate space object on the upper storey, sharing the stair's name and source line.
+    const definition = { ...part.definition };
+    spaceDefinitions.push(definition);
+    stairParts.set(definition, part);
+  }
+  for (const definition of spaceDefinitions) {
     if (spaceByName.has(definition.name)) {
       report(diagnostics, "DUPLICATE_ROOM", `Duplicate room or terrace name: ${definition.name}.`, definition.location);
       continue;
@@ -268,9 +320,10 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
       report(diagnostics, "INVALID_ROOM_RANGE", `${definition.name} must select a nonempty grid rectangle.`, definition.location);
       continue;
     }
+    const kind = ({ room: "ROOM", terrace: "TERRACE", stair: "STAIR", void: "VOID" } as const)[definition.kind];
     const room: ResolvedRoom = {
       name: definition.name,
-      type: definition.kind === "room" ? "ROOM" : "TERRACE",
+      type: kind,
       roomType: definition.kind === "room" ? definition.roomType : undefined,
       x: xRange,
       y: yRange,
@@ -280,15 +333,24 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
       area: 0,
       location: definition.location
     };
+    if (definition.overhang) room.overhang = true;
+    const stairPart = stairParts.get(definition);
+    if (stairPart) {
+      room.stair = { up: definition.up!, part: stairPart.part, from: stairPart.from, to: stairPart.to, rise: stairPart.rise, run: 0, width: 0, risers: 0, riser: 0, going: 0 };
+    }
     spaces.push(room);
     spaceByName.set(room.name, room);
-    (room.type === "ROOM" ? plan.rooms : plan.terraces).push(room);
+    ({ ROOM: plan.rooms, TERRACE: plan.terraces, STAIR: plan.stairs, VOID: plan.voids })[room.type].push(room);
   }
 
   for (let index = 0; index < spaces.length; index += 1) {
     for (let other = index + 1; other < spaces.length; other += 1) {
       if (overlaps(spaces[index]!, spaces[other]!)) {
-        report(diagnostics, "ROOM_OVERLAP", `${spaces[index]!.name} and ${spaces[other]!.name} overlap.`, spaces[other]!.location);
+        const stairwell = [spaces[index]!, spaces[other]!].find((space) => space.stair?.part === "TOP");
+        const why = stairwell
+          ? ` ${stairwell.name} rises from ${stairwell.stair!.from} through X=[${stairwell.x.join(",")}] Y=[${stairwell.y.join(",")}], so those cells stay free on ${stairwell.stair!.to}.`
+          : "";
+        report(diagnostics, "ROOM_OVERLAP", `${spaces[index]!.name} and ${spaces[other]!.name} overlap.${why}`, spaces[other]!.location);
       }
     }
   }
@@ -305,7 +367,11 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
       seen.add(childName);
       const child = spaceByName.get(childName);
       if (!child) {
-        report(diagnostics, "UNKNOWN_MERGE", `${room.name} merges unknown room ${childName}.`, room.location);
+        if (!wrongStorey(childName, room.location)) report(diagnostics, "UNKNOWN_MERGE", `${room.name} merges unknown room ${childName}.`, room.location);
+        continue;
+      }
+      if (room.type === "STAIR" || room.type === "VOID" || child.type === "STAIR" || child.type === "VOID") {
+        report(diagnostics, "INVALID_MERGE_TYPE", `Stairs and voids cannot be merged: ${room.name} merges ${child.name}. Connect them with an OPENING instead.`, room.location);
         continue;
       }
       if (child.name === room.name) {
@@ -416,6 +482,18 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
   };
   for (const room of spaces) room.area = aggregateArea(room.name);
 
+  for (const room of spaces) {
+    if (!room.stair || !room.innerDimensions) continue;
+    const flight = room.stair;
+    const alongX = flight.up === "EAST" || flight.up === "WEST";
+    flight.run = alongX ? room.innerDimensions[0] : room.innerDimensions[1];
+    flight.width = alongX ? room.innerDimensions[1] : room.innerDimensions[0];
+    flight.risers = Math.max(2, Math.ceil(flight.rise / STAIR_MAX_RISER - EPSILON));
+    flight.riser = flight.rise / flight.risers;
+    // A straight flight has one tread fewer than risers: the last step up lands on the upper floor.
+    flight.going = flight.run / (flight.risers - 1);
+  }
+
   const makeWall = (
     a: ResolvedRoom | undefined,
     b: ResolvedRoom | undefined,
@@ -427,8 +505,8 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
     if (!a && !b) return null;
     if (sameCompound(a, b)) return null;
     const rooms = [a?.name, b?.name].filter((name): name is string => name !== undefined);
-    const aRoom = a?.type === "ROOM";
-    const bRoom = b?.type === "ROOM";
+    const aRoom = indoor(a);
+    const bRoom = indoor(b);
     const type = aRoom && bRoom ? "INNER" : aRoom || bRoom ? "OUTER" : "TERRACE";
     const thickness = type === "INNER"
       ? bearing ? defaults.bearingThickness : defaults.innerThickness
@@ -451,7 +529,7 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
     for (let yIndex = 0; yIndex < countY; yIndex += 1) {
       const west = spaceAtCell(xIndex - 1, yIndex);
       const east = spaceAtCell(xIndex, yIndex);
-      const interiorSide = west?.type === "ROOM" ? "LEFT" : east?.type === "ROOM" ? "RIGHT" : undefined;
+      const interiorSide = indoor(west) ? "LEFT" : indoor(east) ? "RIGHT" : undefined;
       const wall = makeWall(
         west,
         east,
@@ -467,7 +545,7 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
     for (let xIndex = 0; xIndex < countX; xIndex += 1) {
       const south = spaceAtCell(xIndex, yIndex - 1);
       const north = spaceAtCell(xIndex, yIndex);
-      const interiorSide = north?.type === "ROOM" ? "LEFT" : south?.type === "ROOM" ? "RIGHT" : undefined;
+      const interiorSide = indoor(north) ? "LEFT" : indoor(south) ? "RIGHT" : undefined;
       const wall = makeWall(
         south,
         north,
@@ -587,7 +665,7 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
     const side = match[2] as WallSide;
     const room = spaceByName.get(roomName);
     if (!room) {
-      report(diagnostics, "UNKNOWN_FURNITURE_WALL", `Unknown room wall ${definition.wall}.`, definition.location);
+      if (!wrongStorey(roomName, definition.location)) report(diagnostics, "UNKNOWN_FURNITURE_WALL", `Unknown room wall ${definition.wall}.`, definition.location);
       continue;
     }
     const offset = length(definition.offset, `${definition.furnitureType} OFFSET`, diagnostics, true);
@@ -664,6 +742,7 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
     const [first, second] = definition.between!;
     for (const name of [first, second]) {
       if (name !== OUTSIDE && !spaceByName.has(name)) {
+        if (wrongStorey(name, definition.location)) return undefined;
         report(diagnostics, "UNKNOWN_ROOM", `${definition.openingType} BETWEEN names unknown room ${name}. Use a ROOM or TERRACE name, or OUTSIDE.`, definition.location);
         return undefined;
       }
@@ -796,6 +875,7 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
     const roomName = match[1];
     const side = match[2] as WallSide;
     if (!spaceByName.has(roomName)) {
+      if (wrongStorey(roomName, definition.location)) continue;
       report(diagnostics, "UNKNOWN_OPENING_WALL", `Unknown room wall ${wallName}. Rooms: ${spaces.map((room) => room.name).join(", ")}.`, definition.location);
       continue;
     }
@@ -909,6 +989,168 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
     plan.connections.push(connection);
   }
 
-  if (!diagnostics.some((diagnostic) => diagnostic.severity === "error")) analyzePlan(plan, document);
   return plan;
+}
+
+const SPACE_KINDS = new Set(["room", "terrace", "stair", "void"]);
+const STOREY_KINDS = new Set(["room", "terrace", "stair", "void", "opening", "furniture"]);
+
+function hasErrors(diagnostics: Diagnostic[]): boolean {
+  return diagnostics.some((diagnostic) => diagnostic.severity === "error");
+}
+
+export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic[] = []): ResolvedPlan {
+  const storeyDefinitions = document.definitions.filter((definition) => definition.kind === "storey");
+  if (storeyDefinitions.length === 0) {
+    // A single implicit storey: the plan resolves exactly as it always has, with no storey fields.
+    const diagnostics = [...parseDiagnostics];
+    for (const definition of document.definitions) {
+      if (definition.kind === "stair" || definition.kind === "void") {
+        const command = definition.kind.toUpperCase();
+        report(
+          diagnostics,
+          "STOREY_REQUIRED",
+          `${command} ${definition.name} needs storeys: ${definition.kind === "stair" ? "a stair rises to the storey above" : "a void opens onto the storey below"}. Start each storey with STOREY NAME=... HEIGHT=3m and put its rooms after it.`,
+          definition.location
+        );
+      }
+    }
+    const plan = resolveLayout(document, diagnostics, {});
+    if (!hasErrors(diagnostics)) analyzePlan(plan, document);
+    return plan;
+  }
+  return resolveStoreys(document, parseDiagnostics);
+}
+
+function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]): ResolvedPlan {
+  const diagnostics = [...parseDiagnostics];
+  const storeyDefinitions = document.definitions.filter((definition): definition is StoreyDefinition => definition.kind === "storey");
+  if (document.definitions[0]?.kind !== "grid") {
+    report(diagnostics, "GRID_FIRST", "A plan must start with a GRID definition.", document.definitions[0]?.location);
+  }
+
+  // Assign every line to the STOREY block it follows. GRID, DEFAULT and BEARING apply to all storeys and come first.
+  const storeyNames: string[] = [];
+  const heights: number[] = [];
+  const storeyOf = new Map<Definition, number>();
+  let current = -1;
+  for (const definition of document.definitions) {
+    if (definition.kind === "storey") {
+      if (storeyNames.includes(definition.name)) {
+        report(diagnostics, "DUPLICATE_STOREY", `Duplicate storey name: ${definition.name}.`, definition.location);
+      }
+      storeyNames.push(definition.name);
+      heights.push(definition.height ? length(definition.height, `STOREY ${definition.name} HEIGHT`, diagnostics) : DEFAULT_STOREY_HEIGHT);
+      current = storeyNames.length - 1;
+      continue;
+    }
+    if (STOREY_KINDS.has(definition.kind)) {
+      if (current < 0) {
+        report(diagnostics, "DEFINITION_BEFORE_STOREY", `This plan has storeys, so every space, opening and furniture line belongs under a STOREY line. Move this line below STOREY NAME=${storeyDefinitions[0]!.name}.`, definition.location);
+        continue;
+      }
+      storeyOf.set(definition, current);
+    } else if (current >= 0 && (definition.kind === "default" || definition.kind === "bearing")) {
+      report(diagnostics, "GLOBAL_IN_STOREY", `${definition.kind.toUpperCase()} applies to every storey. Move it above the first STOREY line.`, definition.location);
+    }
+  }
+
+  // Names are unique across the whole building, so RoomName_SIDE and BETWEEN never need a storey prefix.
+  // A stair keeps its name on both storeys it joins.
+  const nameStorey = new Map<string, string>();
+  for (const definition of document.definitions) {
+    if (!SPACE_KINDS.has(definition.kind) || !storeyOf.has(definition)) continue;
+    const space = definition as RoomDefinition;
+    const storey = storeyNames[storeyOf.get(definition)!]!;
+    const previous = nameStorey.get(space.name);
+    if (previous !== undefined) {
+      report(diagnostics, "DUPLICATE_ROOM", `${space.name} is already defined${previous === storey ? "" : ` on storey ${previous}`}. Names are unique across all storeys.`, space.location);
+      continue;
+    }
+    nameStorey.set(space.name, storey);
+  }
+
+  const parts: StairPart[][] = storeyNames.map(() => []);
+  for (const definition of document.definitions) {
+    if (definition.kind === "stair" && storeyOf.has(definition)) {
+      const index = storeyOf.get(definition)!;
+      if (index === storeyNames.length - 1) {
+        report(diagnostics, "STAIR_NO_STOREY_ABOVE", `STAIR ${definition.name} is on ${storeyNames[index]}, the top storey, but a stair rises to the next STOREY. Declare a STOREY after this one, or move the stair to the storey it starts from.`, definition.location);
+        continue;
+      }
+      parts[index]!.push({ definition, part: "BOTTOM", from: storeyNames[index]!, to: storeyNames[index + 1]!, rise: heights[index]! });
+      parts[index + 1]!.push({ definition, part: "TOP", from: storeyNames[index]!, to: storeyNames[index + 1]!, rise: heights[index]! });
+    }
+    if (definition.kind === "void" && storeyOf.get(definition) === 0) {
+      report(diagnostics, "VOID_ON_FIRST_STOREY", `VOID ${definition.name} is on the first storey, so there is nothing below it to open onto. Put it on the storey above the double-height room.`, definition.location);
+    }
+  }
+
+  const seen = new Set(diagnostics.map((diagnostic) => diagnosticKey(diagnostic)));
+  const layouts = storeyNames.map((storey, index) => {
+    const subset: PlanDocument = {
+      definitions: document.definitions.filter((definition) =>
+        definition.kind === "grid" || definition.kind === "default" || definition.kind === "bearing" || storeyOf.get(definition) === index)
+    };
+    const elsewhere = new Map([...nameStorey].filter(([, owner]) => owner !== storey));
+    for (const part of parts[index]!) elsewhere.delete(part.definition.name);
+    const local: Diagnostic[] = [];
+    const layout = resolveLayout(subset, local, { storey, elsewhere, stairs: parts[index]!, checkGridFirst: false });
+    // GRID, DEFAULT and BEARING are resolved once per storey: report each of their problems once.
+    for (const diagnostic of local) {
+      const key = diagnosticKey(diagnostic);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      diagnostics.push(diagnostic);
+    }
+    return layout;
+  });
+
+  const first = layouts[0]!;
+  const plan: ResolvedPlan = {
+    grid: first.grid,
+    defaults: first.defaults,
+    storeys: [],
+    rooms: [],
+    terraces: [],
+    stairs: [],
+    voids: [],
+    walls: [],
+    furniture: [],
+    openings: [],
+    connections: [],
+    diagnostics
+  };
+  let elevation = 0;
+  layouts.forEach((layout, index) => {
+    const storey = storeyNames[index]!;
+    const tag = <T extends { storey?: string }>(items: T[], target: T[]): void => {
+      for (const item of items) {
+        item.storey = storey;
+        target.push(item);
+      }
+    };
+    tag(layout.rooms, plan.rooms);
+    tag(layout.terraces, plan.terraces);
+    tag(layout.stairs, plan.stairs);
+    tag(layout.voids, plan.voids);
+    tag(layout.walls, plan.walls);
+    tag(layout.furniture, plan.furniture);
+    tag(layout.openings, plan.openings);
+    tag(layout.connections, plan.connections);
+    const definition = storeyDefinitions[index]!;
+    const area = layout.rooms.filter((room) => room.compound === room.name).reduce((sum, room) => sum + room.area, 0)
+      + layout.stairs.filter((stair) => stair.stair?.part === "BOTTOM").reduce((sum, stair) => sum + stair.area, 0);
+    const resolved: ResolvedStorey = { name: storey, height: heights[index]!, elevation, area, location: definition.location };
+    plan.storeys!.push(resolved);
+    elevation += heights[index]!;
+  });
+  plan.totalArea = plan.storeys!.reduce((sum, storey) => sum + storey.area, 0);
+
+  if (!hasErrors(diagnostics)) analyzePlan(plan, document);
+  return plan;
+}
+
+function diagnosticKey(diagnostic: Diagnostic): string {
+  return [diagnostic.code, diagnostic.message, diagnostic.location?.line ?? "", diagnostic.location?.column ?? ""].join("|");
 }

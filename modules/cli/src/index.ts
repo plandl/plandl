@@ -14,8 +14,9 @@ Commands:
                               --strict fails on warnings; --quiet omits the room table
   infer <file> [--write | -o file]
                               Write computed facts back into the source after INFER
-  compile <file> [-o file] [--grid]
-                              Render a plan as deterministic SVG, optionally with grid lines
+  compile <file> [-o file] [--grid] [--storey name]
+                              Render a plan as deterministic SVG, optionally with grid lines.
+                              Storeys are drawn side by side; --storey draws one
   describe <file>             Write normalized resolved JSON
   defaults [--json]           List default wall thicknesses
   spec                        Print the compact language specification
@@ -51,7 +52,9 @@ function metres(value: number): string {
 
 function roomTable(plan: ResolvedPlan): string {
   const summary = summarizePlan(plan);
+  const storeys = summary.storeys !== undefined;
   const rows = summary.rooms.map((room) => [
+    ...(storeys ? [room.storey ?? "-"] : []),
     room.name,
     room.type ?? "-",
     room.innerDimensions ? `${metres(room.innerDimensions[0])} x ${metres(room.innerDimensions[1])} m` : "compound",
@@ -59,12 +62,15 @@ function roomTable(plan: ResolvedPlan): string {
     room.access.length > 0 ? room.access.join(", ") : "none",
     String(room.windows)
   ]);
-  const header = ["ROOM", "TYPE", "INNER SIZE", "AREA", "ACCESS", "WINDOWS"];
+  const header = [...(storeys ? ["STOREY"] : []), "ROOM", "TYPE", "INNER SIZE", "AREA", "ACCESS", "WINDOWS"];
   const widths = header.map((title, column) => Math.max(title.length, ...rows.map((row) => row[column]!.length)));
   const format = (row: string[]): string => row.map((cell, column) => cell.padEnd(widths[column]!)).join("  ").trimEnd();
   const lines = [format(header), ...rows.map(format)];
   const share = summary.circulationArea > 0 ? `, circulation ${Math.round(summary.circulationShare * 100)}%` : "";
-  lines.push(`Net area ${Number((summary.netArea / 1e6).toFixed(2))} m²${share}.`);
+  const perStorey = summary.storeys
+    ? ` (${summary.storeys.map((storey) => `${storey.name} ${Number((storey.area / 1e6).toFixed(2))} m²`).join(", ")})`
+    : "";
+  lines.push(`Net area ${Number((summary.netArea / 1e6).toFixed(2))} m²${perStorey}${share}.`);
   return lines.join("\n");
 }
 
@@ -149,7 +155,17 @@ export function runCli(args: string[]): number {
         printDiagnostics(file, plan.diagnostics);
         return 1;
       }
-      const svg = renderSvg(plan, { grid: rest.includes("--grid") });
+      const storey = option(rest, "--storey");
+      if (rest.includes("--storey")) {
+        const names = plan.storeys?.map((entry) => entry.name) ?? [];
+        if (!storey || !names.includes(storey)) {
+          console.error(names.length > 0
+            ? `plandl: --storey needs one of: ${names.join(", ")}.`
+            : "plandl: --storey needs a plan with STOREY lines; this plan has a single storey.");
+          return 2;
+        }
+      }
+      const svg = renderSvg(plan, { grid: rest.includes("--grid"), storey });
       const output = option(rest, "--output", "-o");
       if (output) {
         const path = resolve(output);

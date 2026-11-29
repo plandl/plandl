@@ -1,5 +1,5 @@
 import { CIRCULATION_LIMIT, HABITABLE_TYPES, MINIMUM_SIZES, REQUIRED_FIXTURES, WARNING_CODES } from "./analyze.js";
-import { FURNITURE_DEPTHS, FURNITURE_TYPICAL_WIDTHS } from "./defaults.js";
+import { DEFAULT_STOREY_HEIGHT, FURNITURE_DEPTHS, FURNITURE_TYPICAL_WIDTHS, STAIR_MAX_RISER, STAIR_MIN_GOING, STAIR_MIN_WIDTH } from "./defaults.js";
 import { FURNITURE_TYPES, ROOM_TYPES } from "./types.js";
 
 // The compact specification printed by `plandl spec`. The furniture table, room-type rules and
@@ -40,9 +40,12 @@ LEXICAL RULES
 - A leading + or - is only allowed in GRID LINES_X and LINES_Y.
 
 DEFINITIONS
-GRID LINES_X=[line,...] LINES_Y=[line,...] [INFER OUTER_DIMENSIONS=[length,length] OUTER_AREA=area PERIMETER=length]
-ROOM NAME=name [TYPE=type] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [INFER INNER_DIMENSIONS=[length,length] AREA=area ACCESS=[name,...]]
+GRID LINES_X=[line,...] LINES_Y=[line,...] [INFER OUTER_DIMENSIONS=[length,length] OUTER_AREA=area PERIMETER=length TOTAL_AREA=area]
+ROOM NAME=name [TYPE=type] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [OVERHANG=TRUE] [INFER INNER_DIMENSIONS=[length,length] AREA=area ACCESS=[name,...]]
 TERRACE NAME=name X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [INFER ...]
+STOREY NAME=name [HEIGHT=length] [INFER ELEVATION=length AREA=area]
+STAIR NAME=name X=[start_index,end_index] Y=[start_index,end_index] UP=NORTH|SOUTH|EAST|WEST [INFER INNER_DIMENSIONS=[length,length] RISERS=n RISER=length GOING=length ACCESS=[name,...]]
+VOID NAME=name X=[start_index,end_index] Y=[start_index,end_index] [INFER INNER_DIMENSIONS=[length,length] AREA=area]
 DEFAULT [INNER_THICKNESS=length] [BEARING_THICKNESS=length] [OUTER_THICKNESS=length]
 BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
 <FURNITURE> WALL=RoomName_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length]
@@ -71,6 +74,28 @@ COMPOUND SPACES (MERGE)
 - Never draw the parent as a bounding box around its members: that is ROOM_OVERLAP.
 - Rooms merge only rooms and terraces only terraces. A space has at most one parent; no cycles.
 - A merged member keeps its own name for walls (Nook_NORTH) and can have its own TYPE (an open kitchen in a living room).
+
+STOREYS AND STAIRS
+- Without STOREY lines a plan is one storey. For several floors, start each floor with STOREY NAME=Ground HEIGHT=3m,
+  lowest first. Every ROOM, TERRACE, STAIR, VOID, DOOR, OPENING, WINDOW and furniture line after it belongs to that
+  storey, up to the next STOREY. GRID, DEFAULT and BEARING come before the first STOREY and apply to every storey.
+- All storeys share the one GRID: X and Y name the same place on every floor, so walls line up between floors.
+- HEIGHT is the floor-to-floor height (default ${DEFAULT_STOREY_HEIGHT / 1000}m).
+- Names are unique across all storeys, so walls (Bed2_NORTH) and BETWEEN never need a storey prefix. A line must be
+  under the storey of the rooms it names (WRONG_STOREY otherwise).
+- STAIR is written once, under the storey it starts from, and rises to the next STOREY. It takes the same cells on
+  both storeys: the flight below, the stairwell above. Nothing else may use those cells on either storey.
+  UP is the direction you walk going up: UP=WEST puts the foot at the east end and the head at the west end.
+- The stair keeps its name on both storeys. Connect it under each storey: near its foot on the lower storey and near
+  its head on the upper one, for example OPENING BETWEEN=[Living,Stair] WIDTH=1m AT=END under the lower STOREY and
+  OPENING BETWEEN=[Landing,Stair] WIDTH=1m under the upper one.
+- A straight flight needs risers of at most ${STAIR_MAX_RISER}mm and treads (goings) of at least ${STAIR_MIN_GOING}mm, so its run along UP is
+  about (HEIGHT / ${STAIR_MAX_RISER}mm - 1) x ${STAIR_MIN_GOING}mm: 3.1m for a 3m storey. It needs at least ${STAIR_MIN_WIDTH}mm clear width.
+- A stair is circulation. Its floor area counts on its lower storey; the stairwell above has none.
+- Each ROOM on an upper storey stands over rooms or stairs of the storey below. Mark a room that projects beyond the
+  storey below OVERHANG=TRUE. A TERRACE on an upper storey is a balcony: it needs nothing below and is not an entrance.
+- VOID is an opening in the floor above a room of the storey below (a double-height space). It has no floor area.
+- Entrances (doors to OUTSIDE or to a terrace) are usually on the first storey. Every other storey is reached by stairs.
 
 ROOM TYPES
 TYPE is optional. Typed rooms get extra checks; untyped rooms get only geometric checks.
@@ -115,9 +140,10 @@ ${furnitureTable}
 
 INFERENCE
 - INFER marks all following properties on a line as compiler-derived facts.
-- plandl infer rewrites the source with the computed facts after INFER: GRID OUTER_DIMENSIONS, OUTER_AREA, PERIMETER;
-  ROOM INNER_DIMENSIONS, AREA, ACCESS (spaces reached through its doors and openings); DOOR and OPENING CONNECTS,
-  SWINGS_INTO, and for BETWEEN also WALL, OFFSET, HINGE, OPENING; furniture DEPTH.
+- plandl infer rewrites the source with the computed facts after INFER: GRID OUTER_DIMENSIONS, OUTER_AREA, PERIMETER,
+  and with storeys TOTAL_AREA; STOREY ELEVATION, AREA; ROOM INNER_DIMENSIONS, AREA, ACCESS (spaces reached through its
+  doors and openings); STAIR INNER_DIMENSIONS, RISERS, RISER, GOING, ACCESS; VOID INNER_DIMENSIONS, AREA; DOOR and
+  OPENING CONNECTS, SWINGS_INTO, and for BETWEEN also WALL, OFFSET, HINGE, OPENING; furniture DEPTH.
 - check compares INFER values you write with the computed ones and warns INFER_MISMATCH. Writing your expectation,
   such as INFER AREA=12sqm on a bedroom, is a cheap way to catch a wrong mental picture of the plan.
 - A line that starts with INFER (INFER DOOR ...) is a complete compiler-generated opening and adds no new door.
@@ -125,15 +151,21 @@ INFERENCE
 WHAT CHECK VERIFIES
 Errors reject the plan: syntax, unknown names and walls, the grid, overlapping spaces, rooms with no interior,
 furniture and openings that do not fit their wall or room, and BETWEEN spaces that share no wall or too little wall.
+With storeys also: lines before the first STOREY, DEFAULT or BEARING inside a storey, names reused across storeys,
+lines naming a room on another storey, a STAIR on the top storey, a VOID on the first storey, and rooms in the cells
+of a stair arriving from below. STAIR and VOID need STOREY lines.
 Warnings leave the plan valid but mark what an architect would redline:
 ${warningList}
-check also prints a room table with type, inner size, area, access and windows, and the circulation share.
+Reachability and the circulation share cover the whole building, following stairs between storeys; the other checks
+run storey by storey.
+check also prints a room table with type, inner size, area, access and windows, and the circulation share; with
+storeys, also each space's storey and each storey's net area.
 check --strict exits with an error when there are warnings.
 
 COMMANDS
 plandl check <file> [--json] [--strict] [--quiet]
 plandl infer <file> [--write | -o file]
-plandl compile <file> [--output file.svg] [--grid]
+plandl compile <file> [--output file.svg] [--grid] [--storey name]   (storeys side by side unless --storey)
 plandl describe <file>
 plandl defaults [--json]
 plandl spec
@@ -144,4 +176,6 @@ WORKFLOW
 3. Connect the rooms with DOOR BETWEEN, starting with an entrance from OUTSIDE into a hall or living room.
 4. Add windows on outer walls, then furniture away from door swings.
 5. Run plandl check and fix every warning. Run plandl infer to read areas and access in the source.
+For a house with several storeys, plan the ground storey first, place the STAIR where it is free on both storeys,
+then write the upper STOREY over the rooms below, starting with a landing at the head of the stair.
 `;

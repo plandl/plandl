@@ -1,4 +1,4 @@
-import { accessOf, OUTSIDE } from "@plandl/core";
+import { accessOf, allSpaces, OUTSIDE } from "@plandl/core";
 import type { Definition, PlanDocument, ResolvedPlan } from "@plandl/core";
 
 // `plandl infer` rewrites each definition line with the facts the compiler computed, after INFER.
@@ -27,16 +27,26 @@ function facts(definition: Definition, plan: ResolvedPlan): string[] {
     return [
       `OUTER_DIMENSIONS=${list(grid.outerDimensions.map(metres))}`,
       `OUTER_AREA=${squareMetres(grid.outerArea)}`,
-      `PERIMETER=${metres(grid.perimeter)}`
+      `PERIMETER=${metres(grid.perimeter)}`,
+      ...(plan.totalArea !== undefined ? [`TOTAL_AREA=${squareMetres(plan.totalArea)}`] : [])
     ];
   }
-  if (definition.kind === "room" || definition.kind === "terrace") {
-    const room = [...plan.rooms, ...plan.terraces].find((candidate) => candidate.name === definition.name);
+  if (definition.kind === "storey") {
+    const storey = plan.storeys?.find((candidate) => candidate.name === definition.name);
+    return storey ? [`ELEVATION=${metres(storey.elevation)}`, `AREA=${squareMetres(storey.area)}`] : [];
+  }
+  if (definition.kind === "room" || definition.kind === "terrace" || definition.kind === "stair" || definition.kind === "void") {
+    const room = allSpaces(plan).find((candidate) => candidate.name === definition.name && candidate.stair?.part !== "TOP");
     if (!room) return [];
     const result: string[] = [];
     if (room.innerDimensions) result.push(`INNER_DIMENSIONS=${list(room.innerDimensions.map(metres))}`);
+    if (room.stair) {
+      result.push(`RISERS=${room.stair.risers}`, `RISER=${millimetres(room.stair.riser)}`, `GOING=${millimetres(room.stair.going)}`);
+      result.push(`ACCESS=${list(accessOf(plan, room.name))}`);
+      return result;
+    }
     result.push(`AREA=${squareMetres(room.area)}`);
-    result.push(`ACCESS=${list(accessOf(plan, room.name))}`);
+    if (room.type !== "VOID") result.push(`ACCESS=${list(accessOf(plan, room.name))}`);
     return result;
   }
   if (definition.kind === "furniture") {

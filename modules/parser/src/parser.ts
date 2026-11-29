@@ -9,7 +9,8 @@ import type {
   PlanDocument,
   RoomType,
   Scalar,
-  SourceLocation
+  SourceLocation,
+  WallSide
 } from "@plandl/core";
 
 interface Token {
@@ -21,14 +22,19 @@ interface Token {
 
 type Fields = Record<string, ParameterValue>;
 
-const ROOM_FIELDS = ["NAME", "TYPE", "X", "Y", "MERGE"];
+const ROOM_FIELDS = ["NAME", "TYPE", "X", "Y", "MERGE", "OVERHANG"];
+const TERRACE_FIELDS = ["NAME", "TYPE", "X", "Y", "MERGE"];
 const ROOM_INFERENCE = ["INNER_DIMENSIONS", "AREA", "ACCESS"];
 const FURNITURE_FIELDS = ["WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH"];
 const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "CONNECTS", "SWINGS_INTO"];
 
 function commandFields(command: string): { explicit: string[]; inferred: string[] } | undefined {
-  if (command === "GRID") return { explicit: ["LINES_X", "LINES_Y"], inferred: ["OUTER_DIMENSIONS", "OUTER_AREA", "PERIMETER"] };
-  if (command === "ROOM" || command === "TERRACE") return { explicit: ROOM_FIELDS, inferred: ROOM_INFERENCE };
+  if (command === "GRID") return { explicit: ["LINES_X", "LINES_Y"], inferred: ["OUTER_DIMENSIONS", "OUTER_AREA", "PERIMETER", "TOTAL_AREA"] };
+  if (command === "STOREY") return { explicit: ["NAME", "HEIGHT"], inferred: ["ELEVATION", "AREA"] };
+  if (command === "ROOM") return { explicit: ROOM_FIELDS, inferred: ROOM_INFERENCE };
+  if (command === "TERRACE") return { explicit: TERRACE_FIELDS, inferred: ROOM_INFERENCE };
+  if (command === "STAIR") return { explicit: ["NAME", "X", "Y", "UP"], inferred: ["INNER_DIMENSIONS", "RISERS", "RISER", "GOING", "ACCESS"] };
+  if (command === "VOID") return { explicit: ["NAME", "X", "Y"], inferred: ["INNER_DIMENSIONS", "AREA"] };
   if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
   if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH"], inferred: [] };
@@ -322,6 +328,44 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     return { kind: "grid", linesX: linesX!, linesY: linesY!, inferred, location };
   }
 
+  if (keyword === "STOREY") {
+    missing("NAME");
+    const name = stringValue(fields.NAME);
+    const height = scalar(fields.HEIGHT);
+    if (name === undefined || name.length === 0) invalid("NAME", "a nonempty string");
+    if (fields.HEIGHT !== undefined && !height) invalid("HEIGHT", "a length such as 3m");
+    if (diagnostics.length > initialDiagnostics) return null;
+    return { kind: "storey", name: name!, height, inferred, location };
+  }
+
+  if (keyword === "STAIR" || keyword === "VOID") {
+    missing("NAME");
+    missing("X");
+    missing("Y");
+    if (keyword === "STAIR") missing("UP");
+    const name = stringValue(fields.NAME);
+    const x = scalarArray(fields.X);
+    const y = scalarArray(fields.Y);
+    const up = stringValue(fields.UP);
+    if (name === undefined || name.length === 0) invalid("NAME", "a nonempty string");
+    if (x?.length !== 2) invalid("X", "an array of two grid indices");
+    if (y?.length !== 2) invalid("Y", "an array of two grid indices");
+    if (keyword === "STAIR" && fields.UP !== undefined && !["NORTH", "SOUTH", "EAST", "WEST"].includes(up ?? "")) {
+      invalid("UP", "NORTH, SOUTH, EAST, or WEST: the direction you walk going up");
+    }
+    if (diagnostics.length > initialDiagnostics) return null;
+    return {
+      kind: keyword === "STAIR" ? "stair" : "void",
+      name: name!,
+      x: x as [Scalar, Scalar],
+      y: y as [Scalar, Scalar],
+      merge: [],
+      up: keyword === "STAIR" ? up as WallSide : undefined,
+      inferred,
+      location
+    };
+  }
+
   if (keyword === "ROOM" || keyword === "TERRACE") {
     missing("NAME");
     missing("X");
@@ -335,6 +379,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (x?.length !== 2) invalid("X", "an array of two grid indices");
     if (y?.length !== 2) invalid("Y", "an array of two grid indices");
     if (!merge) invalid("MERGE", "an array of room names");
+    const overhang = stringValue(fields.OVERHANG);
+    if (fields.OVERHANG !== undefined && overhang !== "TRUE" && overhang !== "FALSE") invalid("OVERHANG", "TRUE or FALSE");
     if (fields.TYPE !== undefined) {
       if (keyword === "TERRACE") invalid("TYPE", "omitted: only ROOM takes a TYPE");
       else if (!roomType || !(ROOM_TYPES as readonly string[]).includes(roomType)) invalid("TYPE", `one of ${ROOM_TYPES.join(", ")}`);
@@ -347,6 +393,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       x: x as [Scalar, Scalar],
       y: y as [Scalar, Scalar],
       merge: merge!,
+      overhang: overhang === "TRUE" ? true : undefined,
       inferred,
       location
     };
