@@ -60,5 +60,8 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
 export const DEFAULT_STOREY_HEIGHT = 3000;
 /** Stair limits used by check: the tallest comfortable riser, the shortest going (tread depth) and the narrowest clear width, mm. */
 export const STAIR_MAX_RISER = 200;
+export const STAIR_MIN_RISER = 150;
+/** A comfortable step: twice the riser plus the going, about one stride, mm. */
+export const STAIR_STRIDE = 630;
 export const STAIR_MIN_GOING = 220;
 export const STAIR_MIN_WIDTH = 800;

@@ -1,5 +1,5 @@
 import { CIRCULATION_LIMIT, HABITABLE_TYPES, MINIMUM_SIZES, REQUIRED_FIXTURES, WARNING_CODES } from "./analyze.js";
-import { DEFAULT_STOREY_HEIGHT, FURNITURE_DEPTHS, FURNITURE_TYPICAL_WIDTHS, STAIR_MAX_RISER, STAIR_MIN_GOING, STAIR_MIN_WIDTH } from "./defaults.js";
+import { DEFAULT_STOREY_HEIGHT, FURNITURE_DEPTHS, FURNITURE_TYPICAL_WIDTHS, STAIR_MAX_RISER, STAIR_MIN_GOING, STAIR_MIN_RISER, STAIR_MIN_WIDTH, STAIR_STRIDE } from "./defaults.js";
 import { FURNITURE_TYPES, ROOM_TYPES } from "./types.js";
 
 // The compact specification printed by `plandl spec`. The furniture table, room-type rules and
@@ -44,7 +44,7 @@ GRID LINES_X=[line,...] LINES_Y=[line,...] [INFER OUTER_DIMENSIONS=[length,lengt
 ROOM NAME=name [TYPE=type] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [OVERHANG=TRUE] [INFER INNER_DIMENSIONS=[length,length] AREA=area ACCESS=[name,...]]
 TERRACE NAME=name X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [INFER ...]
 STOREY NAME=name [HEIGHT=length] [INFER ELEVATION=length AREA=area]
-STAIR NAME=name X=[start_index,end_index] Y=[start_index,end_index] UP=NORTH|SOUTH|EAST|WEST [INFER INNER_DIMENSIONS=[length,length] RISERS=n RISER=length GOING=length ACCESS=[name,...]]
+STAIR NAME=name X=[start_index,end_index] Y=[start_index,end_index] UP=NORTH|SOUTH|EAST|WEST [TURN=LEFT|RIGHT] [INFER INNER_DIMENSIONS=[length,length] RISERS=n RISER=length GOING=length ACCESS=[name,...]]
 VOID NAME=name X=[start_index,end_index] Y=[start_index,end_index] [INFER INNER_DIMENSIONS=[length,length] AREA=area]
 DEFAULT [INNER_THICKNESS=length] [BEARING_THICKNESS=length] [OUTER_THICKNESS=length]
 BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
@@ -85,12 +85,19 @@ STOREYS AND STAIRS
   under the storey of the rooms it names (WRONG_STOREY otherwise).
 - STAIR is written once, under the storey it starts from, and rises to the next STOREY. It takes the same cells on
   both storeys: the flight below, the stairwell above. Nothing else may use those cells on either storey.
-  UP is the direction you walk going up: UP=WEST puts the foot at the east end and the head at the west end.
+  UP is the direction you walk going up the first flight: UP=WEST puts the foot at the east end.
+- Without TURN the stair is one straight flight: the foot is at the end opposite UP and the head at the UP end.
+- TURN=LEFT or TURN=RIGHT makes a half-turn (U) stair: two flights side by side, each half the stair's width, and a
+  landing across the UP end as deep as a flight is wide. You climb the first flight toward UP, turn LEFT or RIGHT on
+  the landing, and climb the second flight back. Foot and head are both at the end opposite UP: the foot on the first
+  flight's half, the head on the other half. UP=EAST TURN=RIGHT: foot at the west end of the north half, head at the
+  west end of the south half.
 - The stair keeps its name on both storeys. Connect it under each storey: near its foot on the lower storey and near
   its head on the upper one, for example OPENING BETWEEN=[Living,Stair] WIDTH=1m AT=END under the lower STOREY and
   OPENING BETWEEN=[Landing,Stair] WIDTH=1m under the upper one.
-- A straight flight needs risers of at most ${STAIR_MAX_RISER}mm and treads (goings) of at least ${STAIR_MIN_GOING}mm, so its run along UP is
-  about (HEIGHT / ${STAIR_MAX_RISER}mm - 1) x ${STAIR_MIN_GOING}mm: 3.1m for a 3m storey. It needs at least ${STAIR_MIN_WIDTH}mm clear width.
+- check picks the number of risers: risers of ${STAIR_MIN_RISER}-${STAIR_MAX_RISER}mm and treads (goings) of at least ${STAIR_MIN_GOING}mm, with 2 x riser + going
+  closest to ${STAIR_STRIDE}mm. A straight flight for a 3m storey needs a run of about 3.1m; a half-turn stair about 1.6m
+  of flights plus its landing. Each flight needs at least ${STAIR_MIN_WIDTH}mm clear width, so a half-turn stair at least ${STAIR_MIN_WIDTH * 2 / 1000}m.
 - A stair is circulation. Its floor area counts on its lower storey; the stairwell above has none.
 - Each ROOM on an upper storey stands over rooms or stairs of the storey below. Mark a room that projects beyond the
   storey below OVERHANG=TRUE. A TERRACE on an upper storey is a balcony: it needs nothing below and is not an entrance.
@@ -142,7 +149,7 @@ INFERENCE
 - INFER marks all following properties on a line as compiler-derived facts.
 - plandl infer rewrites the source with the computed facts after INFER: GRID OUTER_DIMENSIONS, OUTER_AREA, PERIMETER,
   and with storeys TOTAL_AREA; STOREY ELEVATION, AREA; ROOM INNER_DIMENSIONS, AREA, ACCESS (spaces reached through its
-  doors and openings); STAIR INNER_DIMENSIONS, RISERS, RISER, GOING, ACCESS; VOID INNER_DIMENSIONS, AREA; DOOR and
+  doors and openings); STAIR INNER_DIMENSIONS, RISERS, RISER, GOING (tread depth), ACCESS; VOID INNER_DIMENSIONS, AREA; DOOR and
   OPENING CONNECTS, SWINGS_INTO, and for BETWEEN also WALL, OFFSET, HINGE, OPENING; furniture DEPTH.
 - check compares INFER values you write with the computed ones and warns INFER_MISMATCH. Writing your expectation,
   such as INFER AREA=12sqm on a bedroom, is a cheap way to catch a wrong mental picture of the plan.

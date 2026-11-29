@@ -1,4 +1,4 @@
-import { DEFAULT_STOREY_HEIGHT, DEFAULT_WALLS, FURNITURE_DEPTHS, STAIR_MAX_RISER } from "./defaults.js";
+import { DEFAULT_STOREY_HEIGHT, DEFAULT_WALLS, FURNITURE_DEPTHS, STAIR_MAX_RISER, STAIR_MIN_GOING, STAIR_MIN_RISER, STAIR_STRIDE } from "./defaults.js";
 import { analyzePlan } from "./analyze.js";
 import { OUTSIDE } from "./types.js";
 import type {
@@ -336,7 +336,21 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (definition.overhang) room.overhang = true;
     const stairPart = stairParts.get(definition);
     if (stairPart) {
-      room.stair = { up: definition.up!, part: stairPart.part, from: stairPart.from, to: stairPart.to, rise: stairPart.rise, run: 0, width: 0, risers: 0, riser: 0, going: 0 };
+      room.stair = {
+        up: definition.up!,
+        ...(definition.turn ? { turn: definition.turn } : {}),
+        flights: definition.turn ? 2 : 1,
+        part: stairPart.part,
+        from: stairPart.from,
+        to: stairPart.to,
+        rise: stairPart.rise,
+        run: 0,
+        width: 0,
+        landing: 0,
+        risers: 0,
+        riser: 0,
+        going: 0
+      };
     }
     spaces.push(room);
     spaceByName.set(room.name, room);
@@ -486,12 +500,34 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (!room.stair || !room.innerDimensions) continue;
     const flight = room.stair;
     const alongX = flight.up === "EAST" || flight.up === "WEST";
-    flight.run = alongX ? room.innerDimensions[0] : room.innerDimensions[1];
-    flight.width = alongX ? room.innerDimensions[1] : room.innerDimensions[0];
-    flight.risers = Math.max(2, Math.ceil(flight.rise / STAIR_MAX_RISER - EPSILON));
-    flight.riser = flight.rise / flight.risers;
-    // A straight flight has one tread fewer than risers: the last step up lands on the upper floor.
-    flight.going = flight.run / (flight.risers - 1);
+    const length = alongX ? room.innerDimensions[0] : room.innerDimensions[1];
+    const across = alongX ? room.innerDimensions[1] : room.innerDimensions[0];
+    if (flight.flights === 1) {
+      flight.run = length;
+      flight.width = across;
+    } else {
+      // A half-turn stair: two flights side by side, each half the width, and a landing across the far end as deep
+      // as a flight is wide.
+      flight.width = across / 2;
+      flight.landing = flight.width;
+      flight.run = Math.max(0, length - flight.landing);
+    }
+    // Each flight has one tread fewer than its risers: its last step up lands on the landing or the floor above.
+    // A half-turn stair's first flight takes the larger half of the risers.
+    const goingFor = (risers: number): number =>
+      flight.run / Math.max(1, (flight.flights === 1 ? risers : Math.ceil(risers / 2)) - 1);
+    // The fewest risers (each at most STAIR_MAX_RISER) give the deepest treads. When the run allows, add risers until
+    // twice the riser plus the going is closest to a comfortable stride, keeping risers and goings within limits.
+    const fewest = Math.max(2 * flight.flights, Math.ceil(flight.rise / STAIR_MAX_RISER - EPSILON));
+    let risers = fewest;
+    for (let candidate = fewest; flight.rise / candidate >= STAIR_MIN_RISER - EPSILON; candidate += 1) {
+      if (goingFor(candidate) + EPSILON < STAIR_MIN_GOING) break;
+      const stride = (count: number): number => Math.abs(2 * flight.rise / count + goingFor(count) - STAIR_STRIDE);
+      if (stride(candidate) < stride(risers) - EPSILON) risers = candidate;
+    }
+    flight.risers = risers;
+    flight.riser = flight.rise / risers;
+    flight.going = goingFor(risers);
   }
 
   const makeWall = (
