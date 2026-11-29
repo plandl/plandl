@@ -1,0 +1,35 @@
+import type { ResolvedPlan, ResolvedRoom } from "./types.js";
+
+/** Every space on the plan: rooms, terraces, stairs (both parts) and voids. */
+export function allSpaces(plan: ResolvedPlan): ResolvedRoom[] {
+  return [...plan.rooms, ...plan.terraces, ...plan.stairs, ...plan.voids];
+}
+
+/** The storey names, lowest first. Empty when the plan declares no STOREY. */
+export function storeyNames(plan: ResolvedPlan): string[] {
+  return plan.storeys?.map((storey) => storey.name) ?? [];
+}
+
+/**
+ * One storey of a multi-storey plan as a plan of its own: its spaces, walls, openings, furniture and connections.
+ * The grid, defaults and diagnostics are shared with the whole plan. A plan without storeys is returned unchanged.
+ */
+export function storeyPlan(plan: ResolvedPlan, storey: string): ResolvedPlan {
+  if (!plan.storeys) return plan;
+  const resolved = plan.storeys.find((candidate) => candidate.name === storey);
+  if (!resolved) throw new Error(`Unknown storey ${storey}. Storeys: ${storeyNames(plan).join(", ")}.`);
+  const on = <T extends { storey?: string }>(items: T[]): T[] => items.filter((item) => item.storey === storey);
+  return {
+    ...plan,
+    storeys: [resolved],
+    totalArea: resolved.area,
+    rooms: on(plan.rooms),
+    terraces: on(plan.terraces),
+    stairs: on(plan.stairs),
+    voids: on(plan.voids),
+    walls: on(plan.walls),
+    furniture: on(plan.furniture),
+    openings: on(plan.openings),
+    connections: on(plan.connections)
+  };
+}

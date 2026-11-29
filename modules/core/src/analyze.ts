@@ -2,7 +2,8 @@
 // Everything here is a warning: the plan is geometrically valid, but an architect would mark it up.
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
-import { FURNITURE_DEPTHS } from "./defaults.js";
+import { FURNITURE_DEPTHS, STAIR_MIN_GOING, STAIR_MIN_WIDTH } from "./defaults.js";
+import { allSpaces, storeyPlan } from "./storeys.js";
 import { OUTSIDE } from "./types.js";
 import type {
   Diagnostic,
@@ -74,6 +75,14 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   OPENINGS_OVERLAP: "two openings overlap on the same wall",
   OPENING_SPANS_ROOMS: "a door or opening spans the walls of two different rooms",
   ENCLOSED_EMPTY_CELL: "a grid cell surrounded by rooms belongs to no room",
+  STOREY_NOT_REACHED: "no space on a storey can be reached from an entrance, because no connected stair arrives there",
+  STAIR_NOT_CONNECTED: "a stair has no door or opening on one of the two storeys it joins",
+  STAIR_WRONG_END: "a stair is entered only at its top end on the lower storey, or left only at its bottom end on the upper one",
+  STAIR_TOO_STEEP: `a stair's run gives treads shallower than ${STAIR_MIN_GOING}mm for its rise (risers are at most 200mm)`,
+  STAIR_TOO_NARROW: `a stair is narrower than ${STAIR_MIN_WIDTH}mm clear`,
+  UNSUPPORTED_ROOM: "an upper-storey room stands over no room of the storey below and is not marked OVERHANG=TRUE",
+  VOID_NOT_OVER_ROOM: "a VOID does not open onto a room of the storey below",
+  BEARING_NOT_STACKED: "a bearing wall on an upper storey has no wall under it on the storey below",
   INFER_MISMATCH: "a value written after INFER differs from what the compiler computes"
 };
 
@@ -196,9 +205,9 @@ export function doorLeafGeometry(opening: ResolvedOpening): { hinge: Point; clos
 function swingFor(plan: ResolvedPlan, opening: ResolvedOpening, hosts: ResolvedWall[], swingsInto: string): DoorSweep {
   const leaf = doorLeafGeometry(opening);
   const wall = hosts[0];
-  const room = [...plan.rooms, ...plan.terraces].find((candidate) => candidate.name === swingsInto);
+  const room = allSpaces(plan).find((candidate) => candidate.name === swingsInto);
   // Start the sweep at the wall face on the side the door opens to.
-  const face = !wall ? 0 : wall.type === "OUTER" ? room?.type === "ROOM" ? wall.inside : wall.outside : wall.thickness / 2;
+  const face = !wall ? 0 : wall.type === "OUTER" ? room && room.type !== "TERRACE" ? wall.inside : wall.outside : wall.thickness / 2;
   const hinge = { x: leaf.hinge.x + leaf.open.x * face, y: leaf.hinge.y + leaf.open.y * face };
   const area: Point[] = [hinge];
   const steps = 8;
@@ -219,12 +228,14 @@ interface SpaceIndex {
   byName: Map<string, ResolvedRoom>;
   members: (name: string) => ResolvedRoom[];
   root: (name: string) => ResolvedRoom | undefined;
-  typeOf: (name: string) => RoomType | "OUTSIDE" | "TERRACE" | undefined;
+  typeOf: (name: string) => SpaceType | undefined;
   label: (name: string) => string;
 }
 
+type SpaceType = RoomType | "OUTSIDE" | "TERRACE" | "STAIR" | "VOID";
+
 function indexSpaces(plan: ResolvedPlan): SpaceIndex {
-  const spaces = [...plan.rooms, ...plan.terraces];
+  const spaces = allSpaces(plan);
   const byName = new Map(spaces.map((room) => [room.name, room]));
   const parent = new Map<string, string>();
   for (const room of spaces) for (const child of room.merge) parent.set(child, room.name);
@@ -238,17 +249,17 @@ function indexSpaces(plan: ResolvedPlan): SpaceIndex {
     const room = byName.get(name);
     return room ? byName.get(room.compound) ?? room : undefined;
   };
-  const typeOf = (name: string): RoomType | "OUTSIDE" | "TERRACE" | undefined => {
+  const typeOf = (name: string): SpaceType | undefined => {
     if (name === OUTSIDE) return "OUTSIDE";
     const room = byName.get(name);
     if (!room) return undefined;
-    if (room.type === "TERRACE") return "TERRACE";
+    if (room.type !== "ROOM") return room.type;
     return room.roomType ?? root(name)?.roomType;
   };
   const label = (name: string): string => {
     if (name === OUTSIDE) return "outside";
     const type = typeOf(name);
-    return type && type !== "TERRACE" ? `${name} (${type})` : name;
+    return type && type !== "TERRACE" && type !== "STAIR" && type !== "VOID" ? `${name} (${type})` : name;
   };
   return { spaces, byName, members, root, typeOf, label };
 }
@@ -285,7 +296,9 @@ function formatBorders(entries: Array<{ name: string; side: string }>, index: Sp
 
 export interface RoomSummary {
   name: string;
-  type?: RoomType | "TERRACE";
+  type?: RoomType | "TERRACE" | "STAIR" | "VOID";
+  /** With storeys: the storey the space is on (for a stair, the one it starts from). */
+  storey?: string;
   innerDimensions?: [number, number];
   area: number;
   access: string[];
@@ -294,10 +307,13 @@ export interface RoomSummary {
 
 export interface PlanSummary {
   rooms: RoomSummary[];
-  /** Net floor area of rooms (terraces excluded), in mm². */
+  /** Net floor area of rooms and stairs (terraces, voids and stairwells excluded), in mm². */
   netArea: number;
+  /** CIRCULATION rooms and stairs, in mm². */
   circulationArea: number;
   circulationShare: number;
+  /** With storeys: each storey's net area, lowest first. */
+  storeys?: Array<{ name: string; height: number; area: number }>;
 }
 
 /** Spaces directly connected to a room or terrace (or its merged members) through doors and openings. */
@@ -315,11 +331,18 @@ export function accessOf(plan: ResolvedPlan, name: string): string[] {
 
 export function summarizePlan(plan: ResolvedPlan): PlanSummary {
   const index = indexSpaces(plan);
-  const rooms: RoomSummary[] = index.spaces.map((room) => {
+  // A stair is listed once, on the storey it starts from. With storeys, spaces are listed storey by storey in source order.
+  const listed = index.spaces.filter((room) => room.stair?.part !== "TOP");
+  if (plan.storeys) {
+    const order = plan.storeys.map((storey) => storey.name);
+    listed.sort((a, b) => order.indexOf(a.storey!) - order.indexOf(b.storey!) || a.location.line - b.location.line);
+  }
+  const rooms: RoomSummary[] = listed.map((room) => {
     const members = new Set(index.members(room.name).map((member) => member.name));
     return {
       name: room.name,
-      type: room.type === "TERRACE" ? "TERRACE" : room.roomType,
+      type: room.type === "ROOM" ? room.roomType : room.type,
+      ...(room.storey !== undefined ? { storey: room.storey } : {}),
       innerDimensions: room.innerDimensions,
       area: room.area,
       access: accessOf(plan, room.name),
@@ -327,9 +350,13 @@ export function summarizePlan(plan: ResolvedPlan): PlanSummary {
     };
   });
   const roots = plan.rooms.filter((room) => room.compound === room.name);
-  const netArea = roots.reduce((sum, room) => sum + room.area, 0);
-  const circulationArea = roots.filter((room) => room.roomType === "CIRCULATION").reduce((sum, room) => sum + room.area, 0);
-  return { rooms, netArea, circulationArea, circulationShare: netArea > 0 ? circulationArea / netArea : 0 };
+  const flights = plan.stairs.filter((stair) => stair.stair?.part === "BOTTOM");
+  const netArea = roots.reduce((sum, room) => sum + room.area, 0) + flights.reduce((sum, stair) => sum + stair.area, 0);
+  const circulationArea = roots.filter((room) => room.roomType === "CIRCULATION").reduce((sum, room) => sum + room.area, 0)
+    + flights.reduce((sum, stair) => sum + stair.area, 0);
+  const summary: PlanSummary = { rooms, netArea, circulationArea, circulationShare: netArea > 0 ? circulationArea / netArea : 0 };
+  if (plan.storeys) summary.storeys = plan.storeys.map((storey) => ({ name: storey.name, height: storey.height, area: storey.area }));
+  return summary;
 }
 
 // ---------- INFER claims ----------
@@ -387,10 +414,32 @@ function checkClaims(plan: ResolvedPlan, document: PlanDocument): void {
       if (area !== undefined && areaDiffers(area, grid.outerArea)) mismatch("GRID", "OUTER_AREA", raw(claims.OUTER_AREA!), sqm(grid.outerArea).replace(" m²", "sqm"), definition.location);
       const perimeter = scalarLength(claims.PERIMETER);
       if (perimeter !== undefined && lengthDiffers(perimeter, grid.perimeter)) mismatch("GRID", "PERIMETER", raw(claims.PERIMETER!), m(grid.perimeter), definition.location);
+      const total = scalarArea(claims.TOTAL_AREA);
+      const actualTotal = plan.totalArea ?? summarizePlan(plan).netArea;
+      if (total !== undefined && areaDiffers(total, actualTotal)) mismatch("GRID", "TOTAL_AREA", raw(claims.TOTAL_AREA!), sqm(actualTotal).replace(" m²", "sqm"), definition.location);
     }
-    if (definition.kind === "room" || definition.kind === "terrace") {
-      const room = [...plan.rooms, ...plan.terraces].find((candidate) => candidate.name === definition.name);
+    if (definition.kind === "storey") {
+      const storey = plan.storeys?.find((candidate) => candidate.name === definition.name);
+      if (!storey) continue;
+      const area = scalarArea(claims.AREA);
+      if (area !== undefined && areaDiffers(area, storey.area)) mismatch(`STOREY ${storey.name}`, "AREA", raw(claims.AREA!), sqm(storey.area).replace(" m²", "sqm"), definition.location);
+      const elevation = scalarLength(claims.ELEVATION);
+      if (elevation !== undefined && Math.abs(elevation - storey.elevation) > 10) mismatch(`STOREY ${storey.name}`, "ELEVATION", raw(claims.ELEVATION!), m(storey.elevation), definition.location);
+    }
+    if (definition.kind === "room" || definition.kind === "terrace" || definition.kind === "stair" || definition.kind === "void") {
+      const room = allSpaces(plan).find((candidate) => candidate.name === definition.name && candidate.stair?.part !== "TOP");
       if (!room) continue;
+      const flight = room.stair;
+      if (flight) {
+        const risers = claims.RISERS;
+        if (risers && typeof risers !== "string" && !Array.isArray(risers) && risers.unit === undefined && risers.value !== flight.risers) {
+          mismatch(room.name, "RISERS", risers.raw, String(flight.risers), definition.location);
+        }
+        const riser = scalarLength(claims.RISER);
+        if (riser !== undefined && Math.abs(riser - flight.riser) > 1) mismatch(room.name, "RISER", raw(claims.RISER!), mm(flight.riser), definition.location);
+        const going = scalarLength(claims.GOING);
+        if (going !== undefined && Math.abs(going - flight.going) > 1) mismatch(room.name, "GOING", raw(claims.GOING!), mm(flight.going), definition.location);
+      }
       const dims = claims.INNER_DIMENSIONS;
       if (Array.isArray(dims) && dims.length === 2 && room.innerDimensions) {
         const values = dims.map((entry) => scalarLength(entry));
@@ -434,20 +483,20 @@ function checkClaims(plan: ResolvedPlan, document: PlanDocument): void {
 
 // ---------- the checks ----------
 
-export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
-  const index = indexSpaces(plan);
-  const gridLocation = plan.grid?.location;
-  const rooms = plan.rooms;
-
-  // Physical openings: one entry per opening, explicit definitions preferred over mirrored ones.
+/** Physical openings: one entry per opening, explicit definitions preferred over mirrored ones. */
+function physicalOpenings(plan: ResolvedPlan): ResolvedOpening[] {
   const physical = new Map<string, ResolvedOpening>();
   for (const opening of plan.openings) {
-    const key = [opening.type, Math.round(opening.start.x), Math.round(opening.start.y), Math.round(opening.end.x), Math.round(opening.end.y)].join(":");
+    const key = [opening.storey ?? "", opening.type, Math.round(opening.start.x), Math.round(opening.start.y), Math.round(opening.end.x), Math.round(opening.end.y)].join(":");
     const existing = physical.get(key);
     if (!existing || (existing.inferred && !opening.inferred)) physical.set(key, opening);
   }
-  const openings = [...physical.values()];
-  const hostsOf = (opening: ResolvedOpening): ResolvedWall[] => {
+  return [...physical.values()];
+}
+
+/** The walls of the opening's own storey that it cuts through. */
+function hostWallsOf(plan: ResolvedPlan): (opening: ResolvedOpening) => ResolvedWall[] {
+  return (opening: ResolvedOpening): ResolvedWall[] => {
     const horizontal = opening.side === "NORTH" || opening.side === "SOUTH";
     const along = (point: Point): number => horizontal ? point.x : point.y;
     return plan.walls.filter((wall) => {
@@ -455,15 +504,42 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
       const wallFixed = horizontal ? wall.start.y : wall.start.x;
       const openingFixed = horizontal ? opening.start.y : opening.start.x;
       if (Math.abs(wallFixed - openingFixed) > EPSILON) return false;
+      if (wall.storey !== opening.storey) return false;
       return Math.min(along(wall.end), along(opening.end)) - Math.max(along(wall.start), along(opening.start)) > EPSILON;
     });
   };
-  const connectionFor = (opening: ResolvedOpening): ResolvedConnection | undefined =>
-    plan.connections.find((connection) => connection.location.line === opening.location.line && connection.location.column === opening.location.column);
+}
+
+/**
+ * Runs every relational check. Access, circulation and INFER claims look at the whole building; the room,
+ * window, fixture and collision checks run on each storey on its own; storey checks compare neighbouring storeys.
+ */
+export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
+  const parts = plan.storeys ? plan.storeys.map((storey) => storeyPlan(plan, storey.name)) : [plan];
+  checkAccess(plan, parts);
+  for (const part of parts) checkRooms(part);
+  checkCirculation(plan);
+  for (const part of parts) checkCollisions(part);
+  if (plan.storeys) checkStoreys(plan, parts);
+  checkClaims(plan, document);
+}
+
+function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
+  const index = indexSpaces(plan);
+  const gridLocation = plan.grid?.location;
+  const rooms = plan.rooms;
+  const firstStorey = plan.storeys?.[0]?.name;
 
   // --- access: entrance and reachability ---
+  // Stairs are nodes too: a stair keeps its name on both storeys, so its openings join them.
+  // A terrace on the first storey is outdoor ground; one higher up is a balcony and leads nowhere else.
   const roots = rooms.filter((room) => room.compound === room.name);
-  const rootName = (name: string): string => name === OUTSIDE ? OUTSIDE : index.root(name)?.type === "TERRACE" ? OUTSIDE : index.root(name)?.name ?? name;
+  const rootName = (name: string): string => {
+    if (name === OUTSIDE) return OUTSIDE;
+    const root = index.root(name);
+    if (root?.type === "TERRACE" && root.storey === firstStorey) return OUTSIDE;
+    return root?.name ?? name;
+  };
   const graph = new Map<string, Set<string>>();
   const link = (a: string, b: string): void => {
     if (a === b) return;
@@ -483,7 +559,9 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   }
   const hasEntrance = (graph.get(OUTSIDE)?.size ?? 0) > 0;
   if (rooms.length > 0 && !hasEntrance) {
-    const outerWalls = roots.filter((room) => borders(plan, index, room.name).some((entry) => entry.name === OUTSIDE)).map((room) => room.name);
+    const ground = parts[0]!;
+    const outerWalls = roots.filter((room) => room.storey === ground.storeys?.[0]?.name)
+      .filter((room) => borders(ground, index, room.name).some((entry) => entry.name === OUTSIDE)).map((room) => room.name);
     warn(
       plan,
       "NO_ENTRANCE",
@@ -491,8 +569,26 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
       gridLocation
     );
   }
+  // A storey with no reachable space at all gets one warning instead of one per room.
+  const cutOff = new Set<string>();
+  if (hasEntrance) {
+    for (const storey of plan.storeys ?? []) {
+      const here = roots.filter((space) => space.storey === storey.name);
+      if (here.length === 0 || here.some((space) => reached.has(space.name))) continue;
+      cutOff.add(storey.name);
+      const arriving = plan.stairs.filter((stair) => stair.storey === storey.name && stair.stair?.part === "TOP").map((stair) => stair.name);
+      warn(
+        plan,
+        "STOREY_NOT_REACHED",
+        arriving.length > 0
+          ? `No space on storey ${storey.name} can be reached from an entrance. ${arriving.join(", ")} arrives there, but is not connected on both storeys.`
+          : `No space on storey ${storey.name} can be reached from an entrance: no stair arrives there. Add a STAIR under the storey below, at cells that are free on both storeys.`,
+        storey.location
+      );
+    }
+  }
   for (const room of roots) {
-    if (reached.has(room.name)) continue;
+    if (reached.has(room.name) || (room.storey !== undefined && cutOff.has(room.storey))) continue;
     // A single room with no entrance is already covered by NO_ENTRANCE.
     if (!hasEntrance && roots.length === 1) continue;
     const neighbours = [...(graph.get(room.name) ?? [])];
@@ -502,6 +598,12 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
       warn(plan, "UNREACHABLE_ROOM", `${index.label(room.name)} cannot be reached from an entrance. Its doors lead only to ${neighbours.map((name) => index.label(name)).join(", ")}, which cannot be reached either.`, room.location);
     }
   }
+}
+
+function checkRooms(plan: ResolvedPlan): void {
+  const index = indexSpaces(plan);
+  const openings = physicalOpenings(plan);
+  const hostsOf = hostWallsOf(plan);
 
   // --- access: rooms entered through the wrong kind of room ---
   const neighboursOf = (name: string): string[] => accessOf(plan, name);
@@ -515,7 +617,8 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   for (const room of index.spaces) {
     const type = room.type === "ROOM" ? room.roomType : undefined;
     const bad = type ? throughOnly[type] : undefined;
-    if (!bad || room.compound !== room.name && !room.roomType) continue;
+    // A merged member is open to the rest of its compound, so it is never entered only through its own doors.
+    if (!bad || room.compound !== room.name) continue;
     const neighbours = neighboursOf(room.name);
     if (neighbours.length === 0) continue;
     if (neighbours.every((name) => bad.includes(index.typeOf(name) ?? ""))) {
@@ -610,7 +713,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
     }
   }
 
-  // --- sizes and circulation ---
+  // --- sizes ---
   for (const room of index.spaces) {
     if (room.type !== "ROOM" || !room.roomType) continue;
     const minimum = MINIMUM_SIZES[room.roomType];
@@ -623,16 +726,30 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
     if (width !== undefined && width + EPSILON < minimum.width) problems.push(`its narrow side is ${m(width)} (minimum ${m(minimum.width)})`);
     if (problems.length > 0) warn(plan, "ROOM_TOO_SMALL", `${index.label(room.name)} is too small for its type: ${problems.join(" and ")}.`, room.location);
   }
+}
+
+function checkCirculation(plan: ResolvedPlan): void {
   const summary = summarizePlan(plan);
   if (summary.circulationArea > 0 && summary.circulationShare > CIRCULATION_LIMIT) {
-    const halls = roots.filter((room) => room.roomType === "CIRCULATION").map((room) => `${room.name} ${sqm(room.area)}`);
+    const roots = plan.rooms.filter((room) => room.compound === room.name);
+    const halls = [...roots.filter((room) => room.roomType === "CIRCULATION"), ...plan.stairs.filter((stair) => stair.stair?.part === "BOTTOM")]
+      .map((room) => `${room.name} ${sqm(room.area)}`);
     warn(
       plan,
       "CIRCULATION_SHARE",
       `Circulation takes ${Math.round(summary.circulationShare * 100)}% of the net area (${sqm(summary.circulationArea)} of ${sqm(summary.netArea)}: ${halls.join(", ")}). Typical homes use 10-15%; narrow or shorten the halls.`,
-      gridLocation
+      plan.grid?.location
     );
   }
+}
+
+function checkCollisions(plan: ResolvedPlan): void {
+  const index = indexSpaces(plan);
+  const gridLocation = plan.grid?.location;
+  const openings = physicalOpenings(plan);
+  const hostsOf = hostWallsOf(plan);
+  const connectionFor = (opening: ResolvedOpening): ResolvedConnection | undefined =>
+    plan.connections.find((connection) => connection.location.line === opening.location.line && connection.location.column === opening.location.column);
 
   // --- collisions: furniture, door swings, openings ---
   const swings: DoorSweep[] = [];
@@ -754,10 +871,147 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
       for (let row = 0; row < rows; row += 1) {
         if (covered(column, row) || open.has(`${column}:${row}`)) continue;
         const area = (plan.grid.x[column + 1]! - plan.grid.x[column]!) * (plan.grid.y[row + 1]! - plan.grid.y[row]!);
-        warn(plan, "ENCLOSED_EMPTY_CELL", `Grid cell X=[${column},${column + 1}] Y=[${row},${row + 1}] (${sqm(area)}) is enclosed by rooms but belongs to none. Add a ROOM there or MERGE it into a neighbour.`, gridLocation);
+        const where = plan.storeys?.length === 1 ? ` on storey ${plan.storeys[0]!.name}` : "";
+        warn(plan, "ENCLOSED_EMPTY_CELL", `Grid cell X=[${column},${column + 1}] Y=[${row},${row + 1}]${where} (${sqm(area)}) is enclosed by rooms but belongs to none. Add a ROOM there or MERGE it into a neighbour.`, gridLocation);
+      }
+    }
+  }
+}
+
+// ---------- storeys ----------
+
+const OPPOSITE: Readonly<Record<WallSide, WallSide>> = { NORTH: "SOUTH", SOUTH: "NORTH", EAST: "WEST", WEST: "EAST" };
+
+/** Where a point lies along a stair, from 0 at its bottom end to 1 at its top end. */
+function alongStair(stair: ResolvedRoom, point: Point): number {
+  const { minX, maxX, minY, maxY } = stair.bounds;
+  const up = stair.stair!.up;
+  if (up === "EAST") return (point.x - minX) / (maxX - minX);
+  if (up === "WEST") return (maxX - point.x) / (maxX - minX);
+  if (up === "NORTH") return (point.y - minY) / (maxY - minY);
+  return (maxY - point.y) / (maxY - minY);
+}
+
+function cellsOf(room: ResolvedRoom): Array<[number, number]> {
+  const cells: Array<[number, number]> = [];
+  for (let column = room.x[0]; column < room.x[1]; column += 1) {
+    for (let row = room.y[0]; row < room.y[1]; row += 1) cells.push([column, row]);
+  }
+  return cells;
+}
+
+/** Describes a set of grid cells as compactly as possible: one rectangle when they form one. */
+function describeCells(cells: Array<[number, number]>): string {
+  const columns = cells.map(([column]) => column);
+  const rows = cells.map(([, row]) => row);
+  const [x0, x1, y0, y1] = [Math.min(...columns), Math.max(...columns) + 1, Math.min(...rows), Math.max(...rows) + 1];
+  if ((x1 - x0) * (y1 - y0) === cells.length) return `X=[${x0},${x1}] Y=[${y0},${y1}]`;
+  return cells.map(([column, row]) => `X=[${column},${column + 1}] Y=[${row},${row + 1}]`).join(", ");
+}
+
+function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
+  const grid = plan.grid!;
+  const cellArea = ([column, row]: [number, number]): number => (grid.x[column + 1]! - grid.x[column]!) * (grid.y[row + 1]! - grid.y[row]!);
+  const covers = (part: ResolvedPlan, column: number, row: number, accept: (space: ResolvedRoom) => boolean): boolean =>
+    allSpaces(part).some((space) => accept(space) && space.x[0] <= column && space.x[1] > column && space.y[0] <= row && space.y[1] > row);
+
+  // --- stairs: connected at both ends, entered at the right end, comfortable ---
+  for (const part of parts) {
+    const storey = part.storeys![0]!.name;
+    const index = indexSpaces(part);
+    const hostsOf = hostWallsOf(part);
+    const openings = physicalOpenings(part).filter((opening) => opening.type !== "WINDOW");
+    for (const stair of part.stairs) {
+      const flight = stair.stair!;
+      const own = openings.filter((opening) => opening.component === stair.name || hostsOf(opening).some((wall) => wall.rooms.includes(stair.name)));
+      const bottom = OPPOSITE[flight.up];
+      if (own.length === 0) {
+        const neighbours = formatBorders(borders(part, index, stair.name).filter((entry) => entry.name !== OUTSIDE), index);
+        const end = flight.part === "BOTTOM" ? bottom : flight.up;
+        warn(
+          plan,
+          "STAIR_NOT_CONNECTED",
+          `${stair.name} has no door or opening on ${storey}, so its ${flight.part === "BOTTOM" ? "foot" : "head"} leads nowhere. It borders: ${neighbours || "nothing"}. Add an OPENING BETWEEN=[...,${stair.name}] near its ${end} end, under STOREY NAME=${storey}.`,
+          stair.location
+        );
+      } else {
+        const positions = own.map((opening) => alongStair(stair, { x: (opening.start.x + opening.end.x) / 2, y: (opening.start.y + opening.end.y) / 2 }));
+        const wrong = flight.part === "BOTTOM" ? positions.every((value) => value > 0.5) : positions.every((value) => value < 0.5);
+        if (wrong) {
+          warn(
+            plan,
+            "STAIR_WRONG_END",
+            flight.part === "BOTTOM"
+              ? `On ${storey}, ${stair.name} (UP=${flight.up}) is entered only near its top, ${flight.up} end, which is high above this floor. Put the opening near the ${bottom} end, or change UP to ${bottom}.`
+              : `On ${storey}, ${stair.name} (UP=${flight.up}) is left only near its bottom, ${bottom} end, which is a drop to the storey below. Put the opening near the ${flight.up} end, or change UP to ${bottom}.`,
+            stair.location
+          );
+        }
+      }
+      if (flight.part !== "BOTTOM") continue;
+      if (flight.going + EPSILON < STAIR_MIN_GOING) {
+        const needed = STAIR_MIN_GOING * (flight.risers - 1);
+        warn(
+          plan,
+          "STAIR_TOO_STEEP",
+          `${stair.name} climbs ${m(flight.rise)} in ${flight.risers} risers of ${mm(flight.riser)} over a ${m(flight.run)} run, so each tread is ${mm(flight.going)} deep (minimum ${mm(STAIR_MIN_GOING)}). Lengthen its run along ${flight.up} to at least ${m(needed)}.`,
+          stair.location
+        );
+      }
+      if (flight.width + EPSILON < STAIR_MIN_WIDTH) {
+        warn(plan, "STAIR_TOO_NARROW", `${stair.name} is ${m(flight.width)} wide between its walls (minimum ${m(STAIR_MIN_WIDTH)}).`, stair.location);
       }
     }
   }
 
-  checkClaims(plan, document);
+  // --- what stands over what ---
+  for (let level = 1; level < parts.length; level += 1) {
+    const part = parts[level]!;
+    const below = parts[level - 1]!;
+    const storey = part.storeys![0]!.name;
+    const lower = below.storeys![0]!.name;
+    for (const room of part.rooms) {
+      if (room.overhang) continue;
+      const loose = cellsOf(room).filter(([column, row]) => !covers(below, column, row, (space) => space.type !== "TERRACE"));
+      if (loose.length === 0) continue;
+      const area = loose.reduce((sum, cell) => sum + cellArea(cell), 0);
+      warn(
+        plan,
+        "UNSUPPORTED_ROOM",
+        `${room.name} on ${storey} stands over no room of ${lower} at ${describeCells(loose)} (${sqm(area)}). Move it over the storey below, or write OVERHANG=TRUE if it is meant to project.`,
+        room.location
+      );
+    }
+    for (const space of part.voids) {
+      const open = cellsOf(space).filter(([column, row]) => !covers(below, column, row, (candidate) => candidate.type === "ROOM"));
+      if (open.length === 0) continue;
+      warn(plan, "VOID_NOT_OVER_ROOM", `${space.name} on ${storey} is not over a room of ${lower} at ${describeCells(open)}. A VOID is the upper half of a double-height room.`, space.location);
+    }
+    // Bearing walls carry the storey above: each bearing piece needs a wall at the same place below.
+    const keyOf = (wall: ResolvedWall): string => [wall.start.x, wall.start.y, wall.end.x, wall.end.y].map((value) => Math.round(value)).join(":");
+    const lowerWalls = new Set(below.walls.filter((wall) => wall.type !== "TERRACE").map(keyOf));
+    const runs: ResolvedWall[] = [];
+    for (const wall of part.walls.filter((candidate) => candidate.bearing && candidate.type !== "TERRACE" && !lowerWalls.has(keyOf(candidate)))) {
+      // Walls come in grid order, so contiguous pieces of one line follow each other.
+      const last = runs[runs.length - 1];
+      if (last && Math.abs(last.end.x - wall.start.x) < EPSILON && Math.abs(last.end.y - wall.start.y) < EPSILON
+        && (Math.abs(last.start.x - wall.end.x) < EPSILON || Math.abs(last.start.y - wall.end.y) < EPSILON)) {
+        runs[runs.length - 1] = { ...last, end: wall.end, rooms: [...new Set([...last.rooms, ...wall.rooms])] };
+      } else {
+        runs.push(wall);
+      }
+    }
+    for (const wall of runs) {
+      const vertical = Math.abs(wall.start.x - wall.end.x) < EPSILON;
+      const where = vertical
+        ? `X=${m(wall.start.x)} from Y=${m(wall.start.y)} to ${m(wall.end.y)}`
+        : `Y=${m(wall.start.y)} from X=${m(wall.start.x)} to ${m(wall.end.x)}`;
+      warn(
+        plan,
+        "BEARING_NOT_STACKED",
+        `The bearing wall along ${wall.rooms.join(", ")} on ${storey} at ${where} has no wall under it on ${lower}. Line the rooms below up with it, or drop that line from BEARING.`,
+        part.storeys![0]!.location
+      );
+    }
+  }
 }

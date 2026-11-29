@@ -52,12 +52,26 @@ export const ROOM_TYPES = [
 export type RoomType = typeof ROOM_TYPES[number];
 
 export interface RoomDefinition extends DefinitionBase {
-  kind: "room" | "terrace";
+  /** STAIR rises from its storey to the next one; VOID is an opening in the floor above a room (double height). */
+  kind: "room" | "terrace" | "stair" | "void";
   name: string;
   roomType?: RoomType;
   x: [Scalar, Scalar];
   y: [Scalar, Scalar];
   merge: string[];
+  /** ROOM OVERHANG=TRUE: an upper-storey room may project beyond the storey below. */
+  overhang?: boolean;
+  /** STAIR UP: the direction of travel going up. */
+  up?: WallSide;
+  inferred: InferredProperties;
+}
+
+/** STOREY NAME=Ground HEIGHT=3m: every following space, opening and furniture line belongs to this storey. */
+export interface StoreyDefinition extends DefinitionBase {
+  kind: "storey";
+  name: string;
+  /** Floor-to-floor height. */
+  height?: Scalar;
   inferred: InferredProperties;
 }
 
@@ -133,6 +147,7 @@ export interface OpeningDefinition extends DefinitionBase {
 
 export type Definition =
   | GridDefinition
+  | StoreyDefinition
   | RoomDefinition
   | DefaultDefinition
   | BearingDefinition
@@ -163,10 +178,32 @@ export interface ResolvedGrid {
   location: SourceLocation;
 }
 
+export type SpaceKind = "ROOM" | "TERRACE" | "STAIR" | "VOID";
+
+/** Stair geometry. The flight is drawn on both storeys; its floor area counts on the lower one. */
+export interface ResolvedStairFlight {
+  up: WallSide;
+  /** BOTTOM: the flight on the storey it starts from. TOP: the stairwell on the storey it reaches. */
+  part: "BOTTOM" | "TOP";
+  from: string;
+  to: string;
+  /** Rise (the lower storey's height), clear run along UP, clear width, all in mm. */
+  rise: number;
+  run: number;
+  width: number;
+  risers: number;
+  riser: number;
+  going: number;
+}
+
 export interface ResolvedRoom {
   name: string;
-  type: "ROOM" | "TERRACE";
+  type: SpaceKind;
   roomType?: RoomType;
+  /** The storey this space is on. Omitted when the plan declares no STOREY. */
+  storey?: string;
+  overhang?: boolean;
+  stair?: ResolvedStairFlight;
   x: [number, number];
   y: [number, number];
   bounds: { minX: number; maxX: number; minY: number; maxY: number };
@@ -178,6 +215,7 @@ export interface ResolvedRoom {
 }
 
 export interface ResolvedWall {
+  storey?: string;
   start: Point;
   end: Point;
   type: "INNER" | "OUTER" | "TERRACE";
@@ -190,6 +228,7 @@ export interface ResolvedWall {
 }
 
 export interface ResolvedFurniture {
+  storey?: string;
   type: FurnitureType;
   wall: string;
   room: string;
@@ -203,6 +242,7 @@ export interface ResolvedFurniture {
 }
 
 export interface ResolvedOpening {
+  storey?: string;
   type: OpeningCommand;
   wall: string;
   room: string;
@@ -224,6 +264,7 @@ export interface ResolvedOpening {
 
 /** A door or opening joining two spaces. Names are room or terrace names, or OUTSIDE. */
 export interface ResolvedConnection {
+  storey?: string;
   type: "DOOR" | "OPENING";
   rooms: [string, string];
   /** For doors: the space the leaf swings into. */
@@ -232,11 +273,29 @@ export interface ResolvedConnection {
   location: SourceLocation;
 }
 
+export interface ResolvedStorey {
+  name: string;
+  /** Floor-to-floor height, mm. */
+  height: number;
+  /** Height of this floor above the first storey's floor, mm. */
+  elevation: number;
+  /** Net floor area: rooms, plus stairs that start on this storey. Terraces, voids and stairwells are excluded. mm². */
+  area: number;
+  location: SourceLocation;
+}
+
 export interface ResolvedPlan {
   grid?: ResolvedGrid;
   defaults: WallDefaults;
+  /** Present only when the plan declares STOREY blocks, lowest first. */
+  storeys?: ResolvedStorey[];
+  /** Sum of the storey areas, mm². Present with storeys. */
+  totalArea?: number;
   rooms: ResolvedRoom[];
   terraces: ResolvedRoom[];
+  /** Both parts of every stair: the flight (BOTTOM) and the stairwell above it (TOP). */
+  stairs: ResolvedRoom[];
+  voids: ResolvedRoom[];
   walls: ResolvedWall[];
   furniture: ResolvedFurniture[];
   openings: ResolvedOpening[];
