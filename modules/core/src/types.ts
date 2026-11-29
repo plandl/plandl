@@ -61,8 +61,10 @@ export interface RoomDefinition extends DefinitionBase {
   merge: string[];
   /** ROOM OVERHANG=TRUE: an upper-storey room may project beyond the storey below. */
   overhang?: boolean;
-  /** STAIR UP: the direction of travel going up. */
+  /** STAIR UP: the direction of travel going up (along the first flight). */
   up?: WallSide;
+  /** STAIR TURN: a half-turn stair, two flights side by side with a landing at the far end; the way you turn on it. */
+  turn?: "LEFT" | "RIGHT";
   inferred: InferredProperties;
 }
 
@@ -183,14 +185,20 @@ export type SpaceKind = "ROOM" | "TERRACE" | "STAIR" | "VOID";
 /** Stair geometry. The flight is drawn on both storeys; its floor area counts on the lower one. */
 export interface ResolvedStairFlight {
   up: WallSide;
+  /** Half-turn stairs only: the way you turn on the landing, so the second flight lies on that side of the first. */
+  turn?: "LEFT" | "RIGHT";
+  /** 1 for a straight flight, 2 for a half-turn stair. */
+  flights: number;
   /** BOTTOM: the flight on the storey it starts from. TOP: the stairwell on the storey it reaches. */
   part: "BOTTOM" | "TOP";
   from: string;
   to: string;
-  /** Rise (the lower storey's height), clear run along UP, clear width, all in mm. */
+  /** Rise (the lower storey's height), clear run of one flight along UP, clear width of one flight, all in mm. */
   rise: number;
   run: number;
   width: number;
+  /** Depth of the half landing at the far end of a half-turn stair (as deep as a flight is wide); 0 for a straight one. */
+  landing: number;
   risers: number;
   riser: number;
   going: number;

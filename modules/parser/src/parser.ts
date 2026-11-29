@@ -33,7 +33,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "STOREY") return { explicit: ["NAME", "HEIGHT"], inferred: ["ELEVATION", "AREA"] };
   if (command === "ROOM") return { explicit: ROOM_FIELDS, inferred: ROOM_INFERENCE };
   if (command === "TERRACE") return { explicit: TERRACE_FIELDS, inferred: ROOM_INFERENCE };
-  if (command === "STAIR") return { explicit: ["NAME", "X", "Y", "UP"], inferred: ["INNER_DIMENSIONS", "RISERS", "RISER", "GOING", "ACCESS"] };
+  if (command === "STAIR") return { explicit: ["NAME", "X", "Y", "UP", "TURN"], inferred: ["INNER_DIMENSIONS", "RISERS", "RISER", "GOING", "ACCESS"] };
   if (command === "VOID") return { explicit: ["NAME", "X", "Y"], inferred: ["INNER_DIMENSIONS", "AREA"] };
   if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
@@ -353,6 +353,10 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (keyword === "STAIR" && fields.UP !== undefined && !["NORTH", "SOUTH", "EAST", "WEST"].includes(up ?? "")) {
       invalid("UP", "NORTH, SOUTH, EAST, or WEST: the direction you walk going up");
     }
+    const turn = stringValue(fields.TURN);
+    if (fields.TURN !== undefined && turn !== "LEFT" && turn !== "RIGHT") {
+      invalid("TURN", "LEFT or RIGHT: the way you turn on the landing of a two-flight stair");
+    }
     if (diagnostics.length > initialDiagnostics) return null;
     return {
       kind: keyword === "STAIR" ? "stair" : "void",
@@ -361,6 +365,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       y: y as [Scalar, Scalar],
       merge: [],
       up: keyword === "STAIR" ? up as WallSide : undefined,
+      turn: turn as "LEFT" | "RIGHT" | undefined,
       inferred,
       location
     };
