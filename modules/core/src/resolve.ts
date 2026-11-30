@@ -342,7 +342,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         up: definition.up!,
         shape,
         ...(definition.turn ? { turn: definition.turn } : {}),
-        flights: shape === "STRAIGHT" ? 1 : 2,
+        flights: shape === "STRAIGHT" ? 1 : shape === "C" ? 3 : 2,
         winders: definition.winders ? winderCount(shape) : 0,
         part: stairPart.part,
         from: stairPart.from,
@@ -514,6 +514,15 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         diagnostics,
         "INVALID_STAIR",
         `STAIR ${room.name} WIDTH=${definition!.stairWidth!.raw} leaves no room for an L: its flights run along two sides of a ${Math.round(run)} x ${Math.round(across)}mm clear rectangle, so WIDTH must be less than both.`,
+        room.location
+      );
+      continue;
+    }
+    if (flight.shape === "C" && width !== undefined && (2 * width >= across - EPSILON || width >= run - EPSILON)) {
+      report(
+        diagnostics,
+        "INVALID_STAIR",
+        `STAIR ${room.name} WIDTH=${definition!.stairWidth!.raw} leaves no room for a C: its flights run along three sides of a ${Math.round(run)} x ${Math.round(across)}mm clear rectangle, so WIDTH must be less than half its width (${Math.round(across)}mm) and less than its length (${Math.round(run)}mm).`,
         room.location
       );
       continue;

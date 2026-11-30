@@ -358,9 +358,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (fields.TURN !== undefined && turn !== "LEFT" && turn !== "RIGHT") {
       invalid("TURN", "LEFT or RIGHT: the way you turn between the flights");
     }
-    // TURN alone means a U stair, so SHAPE is only needed for L (or to be explicit).
+    // TURN alone means a U stair, so SHAPE is only needed for L and C (or to be explicit).
     const shapeValue = stringValue(fields.SHAPE);
-    if (fields.SHAPE !== undefined && shapeValue !== "STRAIGHT" && shapeValue !== "L" && shapeValue !== "U") invalid("SHAPE", "STRAIGHT, L, or U");
+    if (fields.SHAPE !== undefined && shapeValue !== "STRAIGHT" && shapeValue !== "L" && shapeValue !== "U" && shapeValue !== "C") invalid("SHAPE", "STRAIGHT, L, U, or C");
     const shape = (shapeValue ?? (turn ? "U" : "STRAIGHT")) as StairShape;
     if (keyword === "STAIR" && shape !== "STRAIGHT" && fields.TURN === undefined) {
       parser.error("MISSING_PARAMETER", `STAIR SHAPE=${shape} requires TURN=LEFT or TURN=RIGHT: the way you turn between the flights.`, keywordToken);
@@ -368,10 +368,10 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (shape === "STRAIGHT" && fields.TURN !== undefined && fields.SHAPE !== undefined) invalid("TURN", "omitted for SHAPE=STRAIGHT");
     const winders = stringValue(fields.WINDERS);
     if (fields.WINDERS !== undefined && winders !== "TRUE" && winders !== "FALSE") invalid("WINDERS", "TRUE or FALSE");
-    if (winders === "TRUE" && shape === "STRAIGHT") invalid("WINDERS", "used only with SHAPE=L or SHAPE=U, which turn");
+    if (winders === "TRUE" && shape === "STRAIGHT") invalid("WINDERS", "used only with SHAPE=L, U, or C, which turn");
     const stairWidth = scalar(fields.WIDTH);
     if (fields.WIDTH !== undefined && !stairWidth) invalid("WIDTH", "a length");
-    if (fields.WIDTH !== undefined && shape !== "L") invalid("WIDTH", "used only with SHAPE=L: straight and U flights fill the stair's width");
+    if (fields.WIDTH !== undefined && shape !== "L" && shape !== "C") invalid("WIDTH", "used only with SHAPE=L or SHAPE=C: straight and U flights fill the stair's width");
     if (diagnostics.length > initialDiagnostics) return null;
     return {
       kind: keyword === "STAIR" ? "stair" : "void",
