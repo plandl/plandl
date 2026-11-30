@@ -19,6 +19,14 @@ export const DEFAULT_WALLS: Readonly<WallDefaults> = Object.freeze({
   outerThickness: 400
 });
 
+/** A nightstand beside a BED: its width along the wall and its depth, mm. */
+export const NIGHTSTAND_WIDTH = 450;
+export const NIGHTSTAND_DEPTH = 400;
+/** How far a SOFA's corner or chaise reaches from the wall when RETURN is not written, mm. */
+export const SOFA_RETURNS = Object.freeze({ CORNER: 1700, CHAISE: 1600 });
+/** A WARDROBE shallower than this does not take a coat hanger across, mm. */
+export const WARDROBE_MIN_DEPTH = 600;
+
 export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.freeze({
   BED: 2000,
   DESK: 600,
@@ -27,33 +35,37 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
   FRIDGE: 700,
   OVEN: 600,
   SOFA: 900,
+  ARMCHAIR: 850,
   TABLE: 900,
   ISLAND: 900,
   TOILET: 700,
   SHOWER: 900,
   BATHTUB: 800,
-  WARDROBE: 600,
+  WARDROBE: 700,
   WASHER: 600,
-  DISHWASHER: 600
+  DISHWASHER: 600,
+  LOUNGER: 1900
 });
 
 /** Typical widths along the wall, published in the spec so authors do not have to guess. */
 export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> = Object.freeze({
-  BED: "900mm single, 1400-1800mm double",
+  BED: `900mm single, 1400-1800mm double, plus ${NIGHTSTAND_WIDTH}mm for each nightstand`,
   DESK: "1200-1600mm; WIDTH x DEPTH is the desktop, a chair is drawn in front of it, so keep about 600mm clear there",
   CABINET: "any; kitchen base units 600mm each",
   SINK: "600-1000mm",
   FRIDGE: "600-700mm",
   OVEN: "600mm",
-  SOFA: "1800-2600mm",
+  SOFA: "1800-2600mm; a CORNER or CHAISE sofa 2400-3000mm",
+  ARMCHAIR: "800-950mm",
   TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, so keep about 600mm clear on each side",
   ISLAND: "1200-2000mm",
   TOILET: "400-600mm",
   SHOWER: "800-1000mm",
   BATHTUB: "1500-1800mm",
-  WARDROBE: "1000-2400mm",
+  WARDROBE: `1000-2400mm; never less than ${WARDROBE_MIN_DEPTH}mm deep`,
   WASHER: "600mm",
-  DISHWASHER: "450-600mm"
+  DISHWASHER: "450-600mm",
+  LOUNGER: "650-750mm; a sun lounger for a terrace"
 });
 
 /**
@@ -91,6 +103,7 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   FRIDGE: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and the work aisle" },
   OVEN: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and the work aisle" },
   SOFA: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
+  ARMCHAIR: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
   TABLE: { depth: 900, front: true, back: true, ends: true, reason: "on every side of the top, to pull out the chairs and walk behind them" },
   ISLAND: { depth: KITCHEN_CLEARANCE, front: true, back: true, reason: "on both long sides: the work aisles" },
   TOILET: { depth: 600, front: true, minWidth: 800, reason: "in front, at least 800mm wide, centred: the activity space" },
@@ -98,7 +111,8 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off" },
   WARDROBE: { depth: 900, front: true, reason: "in front, for the open doors and to stand at them" },
   WASHER: { depth: 900, front: true, reason: "in front, for the open door and to load it" },
-  DISHWASHER: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and to load it" }
+  DISHWASHER: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and to load it" },
+  LOUNGER: { depth: 600, front: false, ends: true, reason: "beside it on both sides, to get on and off" }
 });
 
 /** A door or doorless opening keeps a clear landing this deep on both sides, as wide as the opening, mm. */
