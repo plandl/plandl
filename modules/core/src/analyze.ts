@@ -2,7 +2,7 @@
 // Everything here is a warning: the plan is geometrically valid, but an architect would mark it up.
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
-import { FURNITURE_DEPTHS, STAIR_MIN_GOING, STAIR_MIN_WIDTH } from "./defaults.js";
+import { FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, WARDROBE_MIN_DEPTH } from "./defaults.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
 import { OUTSIDE } from "./types.js";
@@ -72,6 +72,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   CIRCULATION_SHARE: `CIRCULATION rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
   FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls)",
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings",
+  WARDROBE_TOO_SHALLOW: `a WARDROBE is less than ${WARDROBE_MIN_DEPTH}mm deep`,
   DOOR_SWINGS_COLLIDE: "two door leaves swing into the same floor",
   OPENINGS_OVERLAP: "two openings overlap on the same wall",
   OPENING_SPANS_ROOMS: "a door or opening spans the walls of two different rooms",
@@ -523,6 +524,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   for (const part of parts) checkRooms(part);
   checkCirculation(plan);
   for (const part of parts) checkCollisions(part);
+  checkFurnitureSizes(plan);
   if (plan.storeys) checkStoreys(plan, parts);
   checkClaims(plan, document);
 }
@@ -746,6 +748,37 @@ function checkCirculation(plan: ResolvedPlan): void {
   }
 }
 
+/** A rectangle in a piece's own frame (along its wall from OFFSET, and into the room from its back), in plan coordinates. */
+function localRectangle(item: ResolvedFurniture, a0: number, d0: number, a1: number, d1: number): Point[] {
+  const [origin, alongEnd, , inwardEnd] = item.footprint as [Point, Point, Point, Point];
+  const along = { x: (alongEnd.x - origin.x) / item.width, y: (alongEnd.y - origin.y) / item.width };
+  const inward = { x: (inwardEnd.x - origin.x) / item.depth, y: (inwardEnd.y - origin.y) / item.depth };
+  const at = (a: number, d: number): Point => ({ x: origin.x + along.x * a + inward.x * d, y: origin.y + along.y * a + inward.y * d });
+  return [at(a0, d0), at(a1, d0), at(a1, d1), at(a0, d1)];
+}
+
+/** The parts a BED or SOFA line adds beyond its WIDTH x DEPTH: nightstands, and the deeper end of a corner or chaise sofa. */
+export function attachedParts(item: ResolvedFurniture): Point[][] {
+  const parts: Point[][] = [];
+  for (const end of item.nightstands ?? []) {
+    const start = end === "START" ? -NIGHTSTAND_WIDTH : item.width;
+    parts.push(localRectangle(item, start, 0, start + NIGHTSTAND_WIDTH, NIGHTSTAND_DEPTH));
+  }
+  if (item.wing) {
+    const start = item.wing.at === "START" ? 0 : item.width - item.depth;
+    parts.push(localRectangle(item, start, item.depth, start + item.depth, item.wing.reach));
+  }
+  return parts;
+}
+
+function checkFurnitureSizes(plan: ResolvedPlan): void {
+  for (const item of plan.furniture) {
+    if (item.type === "WARDROBE" && item.depth + EPSILON < WARDROBE_MIN_DEPTH) {
+      warn(plan, "WARDROBE_TOO_SHALLOW", `WARDROBE on ${item.wall} is ${mm(item.depth)} deep; hangers need at least ${mm(WARDROBE_MIN_DEPTH)}, and 700mm is usual.`, item.location);
+    }
+  }
+}
+
 function checkCollisions(plan: ResolvedPlan): void {
   const index = indexSpaces(plan);
   const gridLocation = plan.grid?.location;
@@ -762,8 +795,11 @@ function checkCollisions(plan: ResolvedPlan): void {
     const into = connection?.swingsInto ?? (opening.swing === "OUTWARD" ? OUTSIDE : opening.component);
     swings.push(swingFor(plan, opening, hostsOf(opening), into));
   }
-  const describeFurniture = (item: ResolvedFurniture): string =>
-    `${item.type}${item.type === "TABLE" ? " with its chairs" : item.type === "DESK" ? " with its chair" : ""} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)})`;
+  const describeFurniture = (item: ResolvedFurniture): string => {
+    const name = item.wing ? `${item.wing.shape} SOFA` : item.type;
+    const extra = item.type === "TABLE" ? " with its chairs" : item.type === "DESK" ? " with its chair" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : "";
+    return `${name}${extra} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)})`;
+  };
   // A TABLE's or DESK's WIDTH x DEPTH is its top. The renderer draws real-size chairs beyond it: all round a
   // table (CHAIR_REACH on every side), and one 450mm chair centred in front of a desk. Checks count the chairs.
   const occupied = (item: ResolvedFurniture): Point[][] => {
@@ -774,16 +810,11 @@ function checkCollisions(plan: ResolvedPlan): void {
       return [[{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }]];
     }
     if (item.type === "DESK") {
-      const [origin, alongEnd, , inwardEnd] = item.footprint as [Point, Point, Point, Point];
-      const along = { x: (alongEnd.x - origin.x) / item.width, y: (alongEnd.y - origin.y) / item.width };
-      const inward = { x: (inwardEnd.x - origin.x) / item.depth, y: (inwardEnd.y - origin.y) / item.depth };
-      const at = (a: number, d: number): Point => ({ x: origin.x + along.x * a + inward.x * d, y: origin.y + along.y * a + inward.y * d });
       const left = item.width / 2 - CHAIR_SIZE / 2;
       const right = item.width / 2 + CHAIR_SIZE / 2;
-      const chair = [at(left, item.depth), at(right, item.depth), at(right, item.depth + CHAIR_REACH), at(left, item.depth + CHAIR_REACH)];
-      return [item.footprint, chair];
+      return [item.footprint, localRectangle(item, left, item.depth, right, item.depth + CHAIR_REACH)];
     }
-    return [item.footprint];
+    return [item.footprint, ...attachedParts(item)];
   };
   const overlapOf = (a: Point[][], b: Point[][]): number => a.reduce((sum, first) => sum + b.reduce((inner, second) => inner + overlapArea(first, second), 0), 0);
   const describeDoor = (opening: ResolvedOpening): string =>

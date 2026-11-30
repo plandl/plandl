@@ -1,4 +1,4 @@
-import { DEFAULT_STOREY_HEIGHT, DEFAULT_WALLS, FURNITURE_DEPTHS } from "./defaults.js";
+import { DEFAULT_STOREY_HEIGHT, DEFAULT_WALLS, FURNITURE_DEPTHS, NIGHTSTAND_WIDTH, SOFA_RETURNS } from "./defaults.js";
 import { layOutFlights, winderCount } from "./stairs.js";
 import { analyzePlan } from "./analyze.js";
 import { OUTSIDE } from "./types.js";
@@ -7,6 +7,7 @@ import type {
   Diagnostic,
   DoorHinge,
   DoorSwing,
+  FurnitureEnd,
   OpeningDefinition,
   PlanDocument,
   Point,
@@ -27,6 +28,10 @@ import type {
 } from "./types.js";
 
 const EPSILON = 1e-7;
+
+function mmText(value: number): string {
+  return `${Number(value.toFixed(1))}mm`;
+}
 
 function report(
   diagnostics: Diagnostic[],
@@ -710,16 +715,39 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const depth = definition.depth
       ? length(definition.depth, `${definition.furnitureType} DEPTH`, diagnostics)
       : FURNITURE_DEPTHS[definition.furnitureType];
+    // Nightstands stand on the wall beside the bed, so the wall must hold them too.
+    const nightstands: FurnitureEnd[] = definition.nightstands === "BOTH" ? ["START", "END"] : definition.nightstands ? [definition.nightstands] : [];
+    const before = nightstands.includes("START") ? NIGHTSTAND_WIDTH : 0;
+    const after = nightstands.includes("END") ? NIGHTSTAND_WIDTH : 0;
+    let wing: ResolvedFurniture["wing"];
+    if (definition.wing) {
+      const reach = definition.reach
+        ? length(definition.reach, `${definition.furnitureType} RETURN`, diagnostics)
+        : SOFA_RETURNS[definition.wing.shape];
+      if (reach <= depth + EPSILON) {
+        report(diagnostics, "INVALID_PARAMETER", `SOFA RETURN ${mmText(reach)} must be deeper than the sofa's DEPTH ${mmText(depth)}.`, definition.location);
+        continue;
+      }
+      if (width < 2 * depth - EPSILON) {
+        report(diagnostics, "INVALID_PARAMETER", `A ${definition.wing.shape} SOFA needs WIDTH at least twice its DEPTH (${mmText(2 * depth)}).`, definition.location);
+        continue;
+      }
+      wing = { ...definition.wing, reach };
+    }
     const segments = segmentsFor(descendants(roomName), side);
-    const placed = placeOnWall(segments, offset, width);
+    const placed = placeOnWall(segments, offset - before, width + before + after);
     if (!placed) {
-      report(diagnostics, "FURNITURE_OUTSIDE_WALL", `${definition.furnitureType} does not fit on ${definition.wall} at OFFSET ${definition.offset.raw}.`, definition.location);
+      const what = nightstands.length > 0 ? `${definition.furnitureType} with its nightstands` : definition.furnitureType;
+      const room = [before ? `${NIGHTSTAND_WIDTH}mm before OFFSET` : "", after ? `${NIGHTSTAND_WIDTH}mm after the bed` : ""].filter(Boolean).join(" and ");
+      const hint = room ? ` The nightstands need ${room} on the same wall.` : "";
+      report(diagnostics, "FURNITURE_OUTSIDE_WALL", `${what} does not fit on ${definition.wall} at OFFSET ${definition.offset.raw}.${hint}`, definition.location);
       continue;
     }
-    if (padding + depth > placed.segment.availableDepth + EPSILON) {
+    if (padding + (wing?.reach ?? depth) > placed.segment.availableDepth + EPSILON) {
       report(diagnostics, "FURNITURE_OUTSIDE_ROOM", `${definition.furnitureType} extends beyond ${placed.segment.room.name}.`, definition.location);
     }
-    const { segment, localOffset } = placed;
+    const { segment } = placed;
+    const localOffset = placed.localOffset + before;
     const alongStart = segment.start + localOffset;
     const alongEnd = alongStart + width;
     let footprint: Point[];
@@ -746,6 +774,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       width,
       depth,
       footprint,
+      ...(nightstands.length > 0 ? { nightstands } : {}),
+      ...(wing ? { wing } : {}),
       location: definition.location
     };
     plan.furniture.push(resolved);
