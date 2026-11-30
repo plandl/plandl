@@ -63,13 +63,13 @@ export interface RoomDefinition extends DefinitionBase {
   overhang?: boolean;
   /** STAIR UP: the direction of travel going up (along the first flight). */
   up?: WallSide;
-  /** STAIR SHAPE: one straight flight, an L (quarter turn) or a U (half turn). TURN alone means U. */
+  /** STAIR SHAPE: one straight flight, an L (quarter turn), a U (half turn) or a C (two quarter turns). TURN alone means U. */
   shape?: StairShape;
-  /** STAIR TURN: for L and U stairs, the way you turn between the flights. */
+  /** STAIR TURN: for L, U and C stairs, the way you turn between the flights. */
   turn?: "LEFT" | "RIGHT";
   /** STAIR WINDERS=TRUE: turn with winder steps instead of a flat landing. */
   winders?: boolean;
-  /** STAIR WIDTH: the clear width of each flight of an L stair. */
+  /** STAIR WIDTH: the clear width of each flight of an L or C stair. */
   stairWidth?: Scalar;
   inferred: InferredProperties;
 }
@@ -187,17 +187,17 @@ export interface ResolvedGrid {
 }
 
 export type SpaceKind = "ROOM" | "TERRACE" | "STAIR" | "VOID";
-export type StairShape = "STRAIGHT" | "L" | "U";
+export type StairShape = "STRAIGHT" | "L" | "U" | "C";
 
 /** Stair geometry. The flight is drawn on both storeys; its floor area counts on the lower one. */
 export interface ResolvedStairFlight {
   up: WallSide;
   shape: StairShape;
-  /** L and U stairs: the way you turn between the flights, so the second flight lies on that side of the first. */
+  /** L, U and C stairs: the way you turn between the flights, so each flight lies on that side of the one before. */
   turn?: "LEFT" | "RIGHT";
-  /** 1 for a straight stair, 2 for L and U stairs. */
+  /** 1 for a straight stair, 2 for L and U stairs, 3 for a C stair. */
   flights: number;
-  /** Winder steps in the turn (3 for an L, 6 for a U), or 0 for a flat landing. */
+  /** Winder steps in the turns (3 for an L, 6 for a U or a C), or 0 for flat landings. */
   winders: number;
   /** BOTTOM: the flight on the storey it starts from. TOP: the stairwell on the storey it reaches. */
   part: "BOTTOM" | "TOP";
@@ -207,9 +207,9 @@ export interface ResolvedStairFlight {
   rise: number;
   run: number;
   width: number;
-  /** Depth of the turn (the landing or the winders) of L and U stairs, as deep as a flight is wide; 0 when straight. */
+  /** Depth of each turn (a landing or winders) of L, U and C stairs, as deep as a flight is wide; 0 when straight. */
   landing: number;
-  /** L stairs: floor area inside the L, which is floor on both storeys, mm². 0 for other shapes. */
+  /** L and C stairs: floor area inside the L or C, which is floor on both storeys, mm². 0 for other shapes. */
   floor: number;
   risers: number;
   riser: number;

@@ -946,10 +946,11 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
       if (flight.part !== "BOTTOM") continue;
       if (flight.going + EPSILON < STAIR_MIN_GOING) {
         const needed = STAIR_MIN_GOING * straightTreads(flight);
-        const turn = flight.shape === "STRAIGHT" ? "" : flight.winders > 0 ? ` plus ${flight.winders} winders` : " plus a landing";
+        const turn = flight.shape === "STRAIGHT" ? "" : flight.winders > 0 ? ` plus ${flight.winders} winders`
+          : flight.shape === "C" ? " plus two landings" : " plus a landing";
         const longer = flight.shape === "STRAIGHT" ? `along ${flight.up} to at least ${m(needed)} clear`
           : flight.shape === "U" ? `along ${flight.up} to at least ${m(needed / 2 + flight.landing)} clear`
-          : `so its two flights add up to at least ${m(needed)} (now ${m(flight.run)})`;
+          : `so its ${flight.shape === "C" ? "three" : "two"} flights add up to at least ${m(needed)} (now ${m(flight.run)})`;
         warn(
           plan,
           "STAIR_TOO_STEEP",
