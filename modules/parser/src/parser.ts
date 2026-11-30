@@ -26,7 +26,7 @@ type Fields = Record<string, ParameterValue>;
 const ROOM_FIELDS = ["NAME", "TYPE", "X", "Y", "MERGE", "OVERHANG"];
 const TERRACE_FIELDS = ["NAME", "TYPE", "X", "Y", "MERGE"];
 const ROOM_INFERENCE = ["INNER_DIMENSIONS", "AREA", "ACCESS"];
-const FURNITURE_FIELDS = ["WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH"];
+const FURNITURE_FIELDS = ["WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH", "CLEARANCE"];
 const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "CONNECTS", "SWINGS_INTO"];
 
 function commandFields(command: string): { explicit: string[]; inferred: string[] } | undefined {
@@ -38,9 +38,9 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "VOID") return { explicit: ["NAME", "X", "Y"], inferred: ["INNER_DIMENSIONS", "AREA"] };
   if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
-  if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH"], inferred: [] };
-  if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH"], inferred: PASSAGE_INFERENCE };
-  if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING"], inferred: PASSAGE_INFERENCE };
+  if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "CURTAINS", "CLEARANCE"], inferred: [] };
+  if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
+  if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if ((FURNITURE_TYPES as readonly string[]).includes(command)) return { explicit: FURNITURE_FIELDS, inferred: ["DEPTH"] };
   return undefined;
 }
@@ -476,6 +476,10 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (!width) invalid("WIDTH", "a scalar");
     if (hinge !== undefined && hinge !== "LEFT" && hinge !== "RIGHT") invalid("HINGE", "LEFT or RIGHT");
     if (swing !== undefined && swing !== "INWARD" && swing !== "OUTWARD") invalid("OPENING", "INWARD or OUTWARD");
+    const curtains = stringValue(fields.CURTAINS);
+    if (fields.CURTAINS !== undefined && curtains !== "TRUE" && curtains !== "FALSE") invalid("CURTAINS", "TRUE or FALSE");
+    const clearance = scalar(fields.CLEARANCE);
+    if (fields.CLEARANCE !== undefined && !clearance) invalid("CLEARANCE", "a length");
     if (diagnostics.length > initialDiagnostics) return null;
     return {
       kind: "opening",
@@ -488,6 +492,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       width: width!,
       hinge: hinge as "LEFT" | "RIGHT" | undefined,
       swing: swing as "INWARD" | "OUTWARD" | undefined,
+      curtains: curtains === "TRUE" ? true : undefined,
+      clearance,
       isInferred: inferredDefinition,
       inferred,
       location
@@ -507,6 +513,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   if (fields.PADDING !== undefined && !padding) invalid("PADDING", "a scalar");
   if (!width) invalid("WIDTH", "a scalar");
   if (fields.DEPTH !== undefined && !depth) invalid("DEPTH", "a scalar");
+  const clearance = scalar(fields.CLEARANCE);
+  if (fields.CLEARANCE !== undefined && !clearance) invalid("CLEARANCE", "a length");
   if (diagnostics.length > initialDiagnostics) return null;
   return {
     kind: "furniture",
@@ -516,6 +524,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     padding,
     width: width!,
     depth,
+    clearance,
     inferred,
     location
   };

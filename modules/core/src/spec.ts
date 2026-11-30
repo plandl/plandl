@@ -1,5 +1,20 @@
 import { CIRCULATION_LIMIT, HABITABLE_TYPES, MINIMUM_SIZES, REQUIRED_FIXTURES, WARNING_CODES } from "./analyze.js";
-import { DEFAULT_STOREY_HEIGHT, FURNITURE_DEPTHS, FURNITURE_TYPICAL_WIDTHS, STAIR_MAX_RISER, STAIR_MIN_GOING, STAIR_MIN_RISER, STAIR_MIN_WIDTH, STAIR_STRIDE } from "./defaults.js";
+import {
+  CURTAIN_DEPTH,
+  CURTAIN_STACK,
+  DEFAULT_STOREY_HEIGHT,
+  FURNITURE_CLEARANCES,
+  FURNITURE_DEPTHS,
+  FURNITURE_TYPICAL_WIDTHS,
+  PASSAGE_CLEARANCE,
+  STAIR_MAX_RISER,
+  STAIR_MIN_GOING,
+  STAIR_MIN_RISER,
+  STAIR_MIN_WIDTH,
+  STAIR_STRIDE,
+  TALL_FURNITURE,
+  WINDOW_CLEARANCE
+} from "./defaults.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { FURNITURE_TYPES, ROOM_TYPES } from "./types.js";
 
@@ -8,6 +23,10 @@ import { FURNITURE_TYPES, ROOM_TYPES } from "./types.js";
 
 const furnitureTable = FURNITURE_TYPES
   .map((type) => `  ${type.padEnd(11)} depth ${String(FURNITURE_DEPTHS[type]).padStart(4)}mm  width ${FURNITURE_TYPICAL_WIDTHS[type]}`)
+  .join("\n");
+
+const clearanceTable = FURNITURE_TYPES
+  .map((type) => `  ${type.padEnd(11)} ${String(FURNITURE_CLEARANCES[type].depth).padStart(4)}mm  ${FURNITURE_CLEARANCES[type].reason}`)
   .join("\n");
 
 const roomRules = ROOM_TYPES.map((type) => {
@@ -49,12 +68,12 @@ STAIR NAME=name X=[start_index,end_index] Y=[start_index,end_index] UP=NORTH|SOU
 VOID NAME=name X=[start_index,end_index] Y=[start_index,end_index] [INFER INNER_DIMENSIONS=[length,length] AREA=area]
 DEFAULT [INNER_THICKNESS=length] [BEARING_THICKNESS=length] [OUTER_THICKNESS=length]
 BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
-<FURNITURE> WALL=RoomName_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length]
-WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length
-DOOR BETWEEN=[from,into] WIDTH=length [SIDE=NORTH|SOUTH|EAST|WEST] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD]
-DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD]
-OPENING BETWEEN=[a,b] WIDTH=length [SIDE=NORTH|SOUTH|EAST|WEST] [AT=START|CENTER|END]
-OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length
+<FURNITURE> WALL=RoomName_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length] [CLEARANCE=length]
+WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [CURTAINS=TRUE] [CLEARANCE=length]
+DOOR BETWEEN=[from,into] WIDTH=length [SIDE=NORTH|SOUTH|EAST|WEST] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [CLEARANCE=length]
+DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [CLEARANCE=length]
+OPENING BETWEEN=[a,b] WIDTH=length [SIDE=NORTH|SOUTH|EAST|WEST] [AT=START|CENTER|END] [CLEARANCE=length]
+OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]
 
 GRID AND ROOMS
 - GRID is the first and only grid definition. There is always a grid line at 0; LINES_X and LINES_Y list the lines after it.
@@ -150,6 +169,9 @@ DOORS, OPENINGS, AND WINDOWS
   relative to the named room (default INWARD): an INWARD door on Hall_EAST swings into Hall.
 - A door in an inner wall belongs to both rooms. Declare it once, from either side, never from both.
 - Windows go in outer walls: walls to OUTSIDE or to a terrace.
+- WINDOW CURTAINS=TRUE hangs curtains in front of the window. They take ${CURTAIN_DEPTH}mm from the inner wall face and run
+  ${CURTAIN_STACK}mm past each side of the window (as far as the wall goes), and furniture may not stand there. A desk or
+  counter under a curtained window needs PADDING of at least ${CURTAIN_DEPTH}mm.
 - Doors and openings are what connect rooms. Every room needs one, and the plan needs a door to OUTSIDE.
 
 FURNITURE
@@ -158,6 +180,21 @@ FURNITURE
 - Leave the floor a door leaf sweeps clear: a door of width W sweeps a quarter circle of radius W on the side it opens to.
 - Types, standard depths, and typical widths:
 ${furnitureTable}
+
+CLEARANCES
+- A clearance is floor that must stay free for something to be used: the work aisle in front of a counter, room to
+  pull out a chair, the landing at a door. No other furniture may stand in a clearance, and a clearance may not run
+  into a wall. Clearances may overlap each other: one aisle serves the counters on both sides of it.
+- Each furniture type has a standard clearance, measured from its footprint (for TABLE and DESK, from the top):
+${clearanceTable}
+- Kitchen units (CABINET, SINK, OVEN, FRIDGE, DISHWASHER, WASHER) on perpendicular walls meet in the corner of an L
+  and do not block each other's clearance; nor do two WARDROBEs (an L of rails in a walk-in wardrobe). Units facing
+  each other across a galley do: keep 1m between them.
+- DOOR and OPENING keep a landing ${PASSAGE_CLEARANCE}mm deep and as wide as the opening on each side that has a space.
+- WINDOW keeps ${WINDOW_CLEARANCE}mm in front of it free of tall furniture (${TALL_FURNITURE.join(", ")}), to let in light and reach it.
+  Low furniture such as a desk, a bed, a sofa or a counter may stand under a window.
+- CLEARANCE=length overrides the depth on every side the item has one; CLEARANCE=0 turns it off.
+- plandl compile --clearances shades every clearance: furniture amber, doors and openings green, windows blue.
 
 INFERENCE
 - INFER marks all following properties on a line as compiler-derived facts.
@@ -186,7 +223,7 @@ check --strict exits with an error when there are warnings.
 COMMANDS
 plandl check <file> [--json] [--strict] [--quiet]
 plandl infer <file> [--write | -o file]
-plandl compile <file> [--output file.svg] [--grid] [--storey name]   (storeys side by side unless --storey)
+plandl compile <file> [--output file.svg] [--grid] [--clearances] [--storey name]   (storeys side by side unless --storey)
 plandl describe <file>
 plandl defaults [--json]
 plandl spec
@@ -195,7 +232,7 @@ WORKFLOW
 1. List the rooms the brief needs, with TYPE and a target area for each.
 2. Choose grid lines so each room is a rectangle of cells; add lines where room sizes differ.
 3. Connect the rooms with DOOR BETWEEN, starting with an entrance from OUTSIDE into a hall or living room.
-4. Add windows on outer walls, then furniture away from door swings.
+4. Add windows on outer walls, then furniture away from door swings and out of each other's clearances.
 5. Run plandl check and fix every warning. Run plandl infer to read areas and access in the source.
 For a house with several storeys, plan the ground storey first, place the STAIR where it is free on both storeys,
 then write the upper STOREY over the rooms below, starting with a landing at the head of the stair.

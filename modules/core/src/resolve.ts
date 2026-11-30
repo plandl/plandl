@@ -1,4 +1,16 @@
-import { DEFAULT_STOREY_HEIGHT, DEFAULT_WALLS, FURNITURE_DEPTHS } from "./defaults.js";
+import {
+  BASIN_CLEARANCE,
+  BASIN_ROOMS,
+  CURTAIN_DEPTH,
+  CURTAIN_STACK,
+  DEFAULT_STOREY_HEIGHT,
+  DEFAULT_WALLS,
+  DOUBLE_BED_WIDTH,
+  FURNITURE_CLEARANCES,
+  FURNITURE_DEPTHS,
+  PASSAGE_CLEARANCE,
+  WINDOW_CLEARANCE
+} from "./defaults.js";
 import { layOutFlights, winderCount } from "./stairs.js";
 import { analyzePlan } from "./analyze.js";
 import { OUTSIDE } from "./types.js";
@@ -10,6 +22,7 @@ import type {
   OpeningDefinition,
   PlanDocument,
   Point,
+  ResolvedClearance,
   ResolvedConnection,
   ResolvedFurniture,
   ResolvedGrid,
@@ -154,6 +167,52 @@ function wallPolygon(wall: ResolvedWall): Point[] {
 
 export function wallPoints(wall: ResolvedWall): Point[] {
   return wallPolygon(wall);
+}
+
+/** Unit vector from a wall into the room whose side it is: a SOUTH wall faces north. */
+export function inwardOf(side: WallSide): Point {
+  if (side === "SOUTH") return { x: 0, y: 1 };
+  if (side === "NORTH") return { x: 0, y: -1 };
+  if (side === "WEST") return { x: 1, y: 0 };
+  return { x: -1, y: 0 };
+}
+
+/**
+ * A rectangle in a wall's own coordinates: a0..a1 along the wall from origin (in the direction of along),
+ * d0..d1 into the room from origin. Corners in the order near-start, near-end, far-end, far-start.
+ */
+function wallRectangle(origin: Point, along: Point, inward: Point, a0: number, a1: number, d0: number, d1: number): Point[] {
+  const at = (a: number, d: number): Point => ({ x: origin.x + along.x * a + inward.x * d, y: origin.y + along.y * a + inward.y * d });
+  return [at(a0, d0), at(a1, d0), at(a1, d1), at(a0, d1)];
+}
+
+/** A clearance rectangle: its near edge a-b, reaching depth along out. Corners in the order a, b, far b, far a. */
+function edgeRectangle(a: Point, b: Point, out: Point, depth: number): Point[] {
+  return [a, b, { x: b.x + out.x * depth, y: b.y + out.y * depth }, { x: a.x + out.x * depth, y: a.y + out.y * depth }];
+}
+
+/** The clear floor a piece of furniture needs, from its footprint, depth deep. */
+function furnitureClearance(furniture: ResolvedFurniture, depth: number): ResolvedClearance[] {
+  if (depth <= 0) return [];
+  const rule = FURNITURE_CLEARANCES[furniture.type];
+  const [origin, alongEnd, , inwardEnd] = furniture.footprint as [Point, Point, Point, Point];
+  const along = { x: (alongEnd.x - origin.x) / furniture.width, y: (alongEnd.y - origin.y) / furniture.width };
+  const inward = { x: (inwardEnd.x - origin.x) / furniture.depth, y: (inwardEnd.y - origin.y) / furniture.depth };
+  const at = (a: number, d: number): Point => ({ x: origin.x + along.x * a + inward.x * d, y: origin.y + along.y * a + inward.y * d });
+  const back = (vector: Point): Point => ({ x: -vector.x, y: -vector.y });
+  const result: ResolvedClearance[] = [];
+  const { width, depth: itemDepth } = furniture;
+  if (rule.front) {
+    const frontWidth = Math.max(width, rule.minWidth ?? 0);
+    const start = (width - frontWidth) / 2;
+    result.push({ where: "FRONT", depth, area: edgeRectangle(at(start, itemDepth), at(start + frontWidth, itemDepth), inward, depth) });
+  }
+  if (rule.back) result.push({ where: "BACK", depth, area: edgeRectangle(at(0, 0), at(width, 0), back(inward), depth) });
+  if (rule.ends === true || (rule.ends === "DOUBLE" && width >= DOUBLE_BED_WIDTH - EPSILON)) {
+    result.push({ where: "START", depth, area: edgeRectangle(at(0, 0), at(0, itemDepth), back(along), depth) });
+    result.push({ where: "END", depth, area: edgeRectangle(at(width, 0), at(width, itemDepth), along, depth) });
+  }
+  return result;
 }
 
 /** The wall pieces an opening cuts through: same grid line, overlapping span, bordering the opening's room. */
@@ -746,8 +805,17 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       width,
       depth,
       footprint,
+      clearance: [],
       location: definition.location
     };
+    const roomType = segment.room.roomType ?? room.roomType;
+    const standardClearance = definition.furnitureType === "SINK" && roomType && BASIN_ROOMS.includes(roomType)
+      ? BASIN_CLEARANCE
+      : FURNITURE_CLEARANCES[definition.furnitureType].depth;
+    const clearance = definition.clearance
+      ? length(definition.clearance, `${definition.furnitureType} CLEARANCE`, diagnostics, true)
+      : standardClearance;
+    resolved.clearance = furnitureClearance(resolved, clearance);
     plan.furniture.push(resolved);
   }
 
@@ -758,6 +826,33 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     end: side === "NORTH" || side === "SOUTH" ? { x: end, y: segment.centerFixed } : { x: segment.centerFixed, y: end }
   });
   const hostWalls = (opening: ResolvedOpening): ResolvedWall[] => openingHostWalls(plan, opening);
+  // Where the wall faces are, and the clear floor on each side of an opening that has a space there.
+  const finishOpening = (opening: ResolvedOpening, hosts: ResolvedWall[], clearanceDepth: number | undefined): void => {
+    const space = spaceByName.get(opening.component);
+    let inside = 0;
+    let outside = 0;
+    for (const wall of hosts) {
+      const indoorSide = wall.type !== "OUTER" || space?.type !== "TERRACE";
+      inside = Math.max(inside, wall.type === "OUTER" ? (indoorSide ? wall.inside : wall.outside) : wall.thickness / 2);
+      outside = Math.max(outside, wall.type === "OUTER" ? (indoorSide ? wall.outside : wall.inside) : wall.thickness / 2);
+    }
+    opening.faces = { inside, outside };
+    const depth = clearanceDepth ?? (opening.type === "WINDOW" ? WINDOW_CLEARANCE : PASSAGE_CLEARANCE);
+    opening.clearance = [];
+    if (depth <= 0) return;
+    const horizontal = opening.side === "NORTH" || opening.side === "SOUTH";
+    const along = horizontal ? { x: 1, y: 0 } : { x: 0, y: 1 };
+    const inward = inwardOf(opening.side);
+    const span = horizontal ? opening.end.x - opening.start.x : opening.end.y - opening.start.y;
+    opening.clearance.push({ where: "FRONT", depth, area: wallRectangle(opening.start, along, inward, 0, span, inside, inside + depth) });
+    // Doors and openings lead somewhere: keep a landing on the far side too, when a space is there.
+    const beyond = hosts.some((wall) => wall.rooms.some((name) => name !== opening.component && spaceByName.get(name)?.compound !== space?.compound));
+    if (opening.type !== "WINDOW" && beyond) {
+      const away = { x: -inward.x, y: -inward.y };
+      const near = (point: Point): Point => ({ x: point.x + away.x * outside, y: point.y + away.y * outside });
+      opening.clearance.push({ where: "BACK", depth, area: edgeRectangle(near(opening.start), near(opening.end), away, depth) });
+    }
+  };
 
   // BETWEEN=[A,B]: find the longest run of wall shared by A and B (or A and the outside), and place the
   // opening on the wall of the space it swings into (B, or the indoor space when one side is OUTSIDE).
@@ -942,12 +1037,26 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       start: points.start,
       end: points.end,
       wallThickness: 0,
+      faces: { inside: 0, outside: 0 },
+      clearance: [],
       inferred: definition.isInferred,
       between: definition.between,
       location: definition.location
     };
     const hosts = hostWalls(opening);
     opening.wallThickness = Math.max(0, ...hosts.map((wall) => wall.thickness));
+    const clearanceDepth = definition.clearance ? length(definition.clearance, `${definition.openingType} CLEARANCE`, diagnostics, true) : undefined;
+    finishOpening(opening, hosts, clearanceDepth);
+    if (definition.curtains) {
+      // The curtains hang along the inner wall face and run on past the window, as far as the wall goes.
+      const inward = inwardOf(side);
+      const low = Math.max(placed.segment.start, alongStart - CURTAIN_STACK);
+      const high = Math.min(placed.segment.end, alongStart + width + CURTAIN_STACK);
+      const horizontal = side === "NORTH" || side === "SOUTH";
+      const origin = horizontal ? { x: 0, y: placed.segment.centerFixed } : { x: placed.segment.centerFixed, y: 0 };
+      const along = horizontal ? { x: 1, y: 0 } : { x: 0, y: 1 };
+      opening.curtains = wallRectangle(origin, along, inward, low, high, opening.faces.inside, opening.faces.inside + CURTAIN_DEPTH);
+    }
     plan.openings.push(opening);
 
     if (opening.type !== "DOOR" || opening.inferred || hosts.length === 0 || hosts.some((wall) => wall.type !== "INNER")) continue;
@@ -972,7 +1081,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const duplicate = plan.openings.some((candidate) => candidate.type === "DOOR" && candidate.room === otherName
       && candidate.side === otherSide && Math.abs(candidate.offset - target!.offset) <= EPSILON && Math.abs(candidate.width - width) <= EPSILON);
     if (duplicate) continue;
-    plan.openings.push({
+    const counterpart: ResolvedOpening = {
       ...opening,
       wall: `${otherName}_${otherSide}`,
       room: otherName,
@@ -983,7 +1092,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       swing: opening.swing === "INWARD" ? "OUTWARD" : "INWARD",
       inferred: true,
       inferredFrom: wallName
-    });
+    };
+    finishOpening(counterpart, hostWalls(counterpart), clearanceDepth);
+    plan.openings.push(counterpart);
   }
 
   const uniqueOpenings = new Map<string, ResolvedOpening>();

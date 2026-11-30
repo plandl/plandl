@@ -1,4 +1,4 @@
-import type { FurnitureType, WallDefaults } from "./types.js";
+import type { FurnitureType, RoomType, WallDefaults } from "./types.js";
 
 export interface DefaultEntry {
   name: "INNER_THICKNESS" | "BEARING_THICKNESS" | "OUTER_THICKNESS";
@@ -55,6 +55,62 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   WASHER: "600mm",
   DISHWASHER: "450-600mm"
 });
+
+/**
+ * Clearance: the floor next to a piece of furniture that has to stay free so it can be used, in mm.
+ * FRONT is in front of it (away from its wall), BACK between it and its wall, ENDS beyond both ends of its WIDTH.
+ * Other furniture may not stand in a clearance and a clearance may not run into a wall; clearances may overlap.
+ * Sources: Neufert's Architects' Data, NKBA kitchen and bath planning guidelines, BS 6465 activity spaces.
+ */
+export interface ClearanceRule {
+  depth: number;
+  front: boolean;
+  back?: boolean;
+  /** true: both ends; "DOUBLE": both ends only when WIDTH is at least DOUBLE_BED_WIDTH (a double bed is used from both sides). */
+  ends?: boolean | "DOUBLE";
+  /** The front clearance is at least this wide, centred on the item (the activity space in front of a toilet). */
+  minWidth?: number;
+  /** Why the clearance is this deep, for the spec and the defaults page. */
+  reason: string;
+}
+
+/** Kitchen work aisle in front of counters and appliances: about 1m (NKBA asks 42in, 1070mm, for one cook). */
+export const KITCHEN_CLEARANCE = 1000;
+/** A bathroom or utility basin needs less room than a kitchen sink. */
+export const BASIN_CLEARANCE = 700;
+/** Beds at least this wide are doubles and need a clearance on both long sides. */
+export const DOUBLE_BED_WIDTH = 1200;
+/** Room types where a SINK is a basin, with BASIN_CLEARANCE in front. */
+export const BASIN_ROOMS: readonly RoomType[] = ["BATHROOM", "WC", "UTILITY"];
+
+export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>> = Object.freeze({
+  BED: { depth: 600, front: true, ends: "DOUBLE", reason: "at the foot, and on both sides of a double bed (WIDTH 1200mm or more), to walk round and make it" },
+  DESK: { depth: 900, front: true, reason: "in front, to pull out the chair and stand up" },
+  CABINET: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front: the kitchen work aisle" },
+  SINK: { depth: KITCHEN_CLEARANCE, front: true, reason: `in front: the kitchen work aisle; ${BASIN_CLEARANCE}mm for a basin in a BATHROOM, WC or UTILITY room` },
+  FRIDGE: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and the work aisle" },
+  OVEN: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and the work aisle" },
+  SOFA: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
+  TABLE: { depth: 900, front: true, back: true, ends: true, reason: "on every side of the top, to pull out the chairs and walk behind them" },
+  ISLAND: { depth: KITCHEN_CLEARANCE, front: true, back: true, reason: "on both long sides: the work aisles" },
+  TOILET: { depth: 600, front: true, minWidth: 800, reason: "in front, at least 800mm wide, centred: the activity space" },
+  SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off" },
+  BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off" },
+  WARDROBE: { depth: 900, front: true, reason: "in front, for the open doors and to stand at them" },
+  WASHER: { depth: 900, front: true, reason: "in front, for the open door and to load it" },
+  DISHWASHER: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and to load it" }
+});
+
+/** A door or doorless opening keeps a clear landing this deep on both sides, as wide as the opening, mm. */
+export const PASSAGE_CLEARANCE = 800;
+/** A window keeps this much floor in front of it free of tall furniture, to reach and open it, mm. */
+export const WINDOW_CLEARANCE = 600;
+/** Furniture tall enough to block a window. Lower furniture (a desk, a bed, a counter) may stand under one. */
+export const TALL_FURNITURE: readonly FurnitureType[] = ["WARDROBE", "FRIDGE"];
+/** CURTAINS=TRUE: the track and fabric stand this far out from the wall, mm. */
+export const CURTAIN_DEPTH = 150;
+/** CURTAINS=TRUE: the curtains run on past each side of the window, so they can be drawn clear of the glass, mm. */
+export const CURTAIN_STACK = 200;
 
 /** Floor-to-floor height of a STOREY written without HEIGHT, mm. */
 export const DEFAULT_STOREY_HEIGHT = 3000;
