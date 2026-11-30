@@ -1,5 +1,5 @@
 import { CIRCULATION_LIMIT, HABITABLE_TYPES, MINIMUM_SIZES, REQUIRED_FIXTURES, WARNING_CODES } from "./analyze.js";
-import { DEFAULT_STOREY_HEIGHT, FURNITURE_DEPTHS, FURNITURE_TYPICAL_WIDTHS, STAIR_MAX_RISER, STAIR_MIN_GOING, STAIR_MIN_RISER, STAIR_MIN_WIDTH, STAIR_STRIDE } from "./defaults.js";
+import { DEFAULT_STOREY_HEIGHT, FURNITURE_DEPTHS, FURNITURE_TYPICAL_WIDTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, SOFA_RETURNS, STAIR_MAX_RISER, STAIR_MIN_GOING, STAIR_MIN_RISER, STAIR_MIN_WIDTH, STAIR_STRIDE, WARDROBE_MIN_DEPTH } from "./defaults.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { FURNITURE_TYPES, ROOM_TYPES } from "./types.js";
 
@@ -50,6 +50,8 @@ VOID NAME=name X=[start_index,end_index] Y=[start_index,end_index] [INFER INNER_
 DEFAULT [INNER_THICKNESS=length] [BEARING_THICKNESS=length] [OUTER_THICKNESS=length]
 BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
 <FURNITURE> WALL=RoomName_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length]
+BED ... [NIGHTSTANDS=START|END|BOTH]
+SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
 WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length
 DOOR BETWEEN=[from,into] WIDTH=length [SIDE=NORTH|SOUTH|EAST|WEST] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD]
 DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD]
@@ -155,6 +157,15 @@ DOORS, OPENINGS, AND WINDOWS
 FURNITURE
 - PADDING is the gap from the inner wall face. WIDTH runs along the wall and DEPTH extends into the room.
 - DEPTH is optional and uses the standard depth below. Furniture must fit on one wall segment and inside the room.
+- START is the end of a piece at the low X or Y end of its wall, END the other one.
+- BED NIGHTSTANDS puts a ${NIGHTSTAND_WIDTH}mm wide, ${NIGHTSTAND_DEPTH}mm deep nightstand beside the headboard at START, END or BOTH. The
+  nightstands are part of the bed: WIDTH and OFFSET are the bed's, the nightstands stand on the wall beyond them
+  and must fit on it, and check counts them.
+- SOFA CORNER=START|END makes an L-shaped corner sofa: WIDTH is its whole length on the wall, DEPTH the seat, and at
+  that end a second seated side runs RETURN (default ${SOFA_RETURNS.CORNER}mm) from the wall. CHAISE=START|END instead adds a chaise
+  longue there, RETURN default ${SOFA_RETURNS.CHAISE}mm. Put a corner sofa's CORNER end in the room's corner to use both walls.
+- ARMCHAIR is a single seat; LOUNGER is a sun lounger for a terrace, its backrest against the wall.
+- A WARDROBE is never less than ${WARDROBE_MIN_DEPTH}mm deep; ${FURNITURE_DEPTHS.WARDROBE}mm is usual. check warns WARDROBE_TOO_SHALLOW below that.
 - Leave the floor a door leaf sweeps clear: a door of width W sweeps a quarter circle of radius W on the side it opens to.
 - Types, standard depths, and typical widths:
 ${furnitureTable}
