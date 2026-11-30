@@ -2,7 +2,8 @@
 // Everything here is a warning: the plan is geometrically valid, but an architect would mark it up.
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
-import { FURNITURE_DEPTHS, STAIR_MIN_GOING, STAIR_MIN_WIDTH } from "./defaults.js";
+import { CURTAIN_DEPTH, CURTAIN_STACK, FURNITURE_DEPTHS, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE } from "./defaults.js";
+import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
 import { OUTSIDE } from "./types.js";
@@ -13,6 +14,7 @@ import type {
   ParameterValue,
   PlanDocument,
   Point,
+  ResolvedClearance,
   ResolvedConnection,
   ResolvedFurniture,
   ResolvedOpening,
@@ -73,6 +75,9 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls)",
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings",
   DOOR_SWINGS_COLLIDE: "two door leaves swing into the same floor",
+  CLEARANCE_BLOCKED: "furniture stands in the clear floor another piece, a door or a window needs (tall furniture only, for a window)",
+  CLEARANCE_INTO_WALL: "the clear floor a piece of furniture, a door or a window needs runs into a wall",
+  CURTAINS_BLOCKED: "furniture stands where a window's curtains hang",
   OPENINGS_OVERLAP: "two openings overlap on the same wall",
   OPENING_SPANS_ROOMS: "a door or opening spans the walls of two different rooms",
   ENCLOSED_EMPTY_CELL: "a grid cell surrounded by rooms belongs to no room",
@@ -88,6 +93,19 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
 };
 
 const WET_FIXTURES: readonly FurnitureType[] = ["TOILET", "SHOWER", "BATHTUB"];
+/**
+ * Units that stand in runs along the walls and meet in corners: kitchen and laundry units, and wardrobes (an L of
+ * rails in a walk-in wardrobe). Two units of one run on perpendicular walls do not block each other's clearance.
+ */
+const RUNS: ReadonlyArray<readonly FurnitureType[]> = [["CABINET", "SINK", "OVEN", "FRIDGE", "DISHWASHER", "WASHER"], ["WARDROBE"]];
+
+function isHorizontal(side: WallSide): boolean {
+  return side === "NORTH" || side === "SOUTH";
+}
+
+function capitalize(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
 const DRY_ROOMS: readonly RoomType[] = ["LIVING", "KITCHEN", "DINING", "BEDROOM", "OFFICE", "CIRCULATION"];
 
 function warn(plan: ResolvedPlan, code: string, message: string, location?: SourceLocation): void {
@@ -123,8 +141,14 @@ function counterClockwise(polygon: Point[]): Point[] {
   return signedArea(polygon) < 0 ? [...polygon].reverse() : polygon;
 }
 
-/** Area of the intersection of two convex polygons (Sutherland-Hodgman clipping). */
+/** Area of the intersection of two convex polygons. */
 export function overlapArea(subject: Point[], clip: Point[]): number {
+  const output = intersection(subject, clip);
+  return output.length < 3 ? 0 : Math.abs(signedArea(output));
+}
+
+/** The intersection of two convex polygons (Sutherland-Hodgman clipping). */
+function intersection(subject: Point[], clip: Point[]): Point[] {
   let output = counterClockwise(subject);
   const clipper = counterClockwise(clip);
   for (let index = 0; index < clipper.length && output.length > 0; index += 1) {
@@ -155,7 +179,7 @@ export function overlapArea(subject: Point[], clip: Point[]): number {
       }
     }
   }
-  return output.length < 3 ? 0 : Math.abs(signedArea(output));
+  return output;
 }
 
 function center(points: Point[]): Point {
@@ -788,6 +812,8 @@ function checkCollisions(plan: ResolvedPlan): void {
   const overlapOf = (a: Point[][], b: Point[][]): number => a.reduce((sum, first) => sum + b.reduce((inner, second) => inner + overlapArea(first, second), 0), 0);
   const describeDoor = (opening: ResolvedOpening): string =>
     `the door on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`;
+  const describeOpening = (opening: ResolvedOpening): string =>
+    `the ${opening.type.toLowerCase()} on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`;
 
   for (let first = 0; first < plan.furniture.length; first += 1) {
     for (let second = first + 1; second < plan.furniture.length; second += 1) {
@@ -808,6 +834,110 @@ function checkCollisions(plan: ResolvedPlan): void {
           ? ` Keep furniture on ${item.wall} outside OFFSET ${mm(swing.opening.offset)}-${mm(swing.opening.offset + swing.opening.width)}.`
           : ` The leaf sweeps ${mm(swing.opening.width)} into ${swing.swingsInto === OUTSIDE ? "the outside" : swing.swingsInto}.`;
         warn(plan, "FURNITURE_IN_DOOR_SWING", `${describeFurniture(item)} is in the swing of ${describeDoor(swing.opening)} by ${sqm(area)}.${hint}`, item.location);
+      }
+    }
+  }
+  // --- clearances: the floor furniture, doors and windows need to be used ---
+  // Clearances may overlap each other, but no other furniture may stand in one and none may run into a wall.
+  // Kitchen units, or wardrobes, on perpendicular walls meet in the corner of an L and do not block each other.
+  // A window's clearance is only blocked by tall furniture: a desk, a bed or a counter may stand under a window.
+  type Owner = { describe: string; location: SourceLocation; clearance: ResolvedClearance[]; item?: ResolvedFurniture; opening?: ResolvedOpening };
+  const owners: Owner[] = [
+    ...plan.furniture.map((item): Owner => ({ describe: describeFurniture(item), location: item.location, clearance: item.clearance, item })),
+    ...openings.map((opening): Owner => ({ describe: describeOpening(opening), location: opening.location, clearance: opening.clearance, opening }))
+  ];
+  // Where a clearance lies relative to its owner, as a phrase ending in the owner: "in front of it".
+  const spaceAt = (area: Point[]): string | undefined => {
+    const middle = center(area);
+    return index.spaces.find((space) => space.type !== "VOID" && inside(middle, space))?.name;
+  };
+  const where = (owner: Owner, clearance: ResolvedClearance, subject: string): string => {
+    if (owner.opening) {
+      if (owner.opening.type === "WINDOW") return `in front of ${subject}`;
+      const space = clearance.where === "FRONT" ? owner.opening.component : spaceAt(clearance.area);
+      return space ? `on the ${space} side of ${subject}` : `on the far side of ${subject}`;
+    }
+    if (clearance.where === "FRONT") return `${owner.item!.type === "BED" ? "at the foot of" : "in front of"} ${subject}`;
+    if (clearance.where === "BACK") return `behind ${subject}, toward its wall`;
+    const end = `${clearance.where === "START" ? "low" : "high"}-OFFSET end`;
+    return subject === "it" ? `beside its ${end}` : `beside the ${end} of ${subject}`;
+  };
+  const kind = (owner: Owner): string => owner.opening && owner.opening.type !== "WINDOW" ? "landing" : "clearance";
+  const blocks = (owner: Owner, other: ResolvedFurniture): boolean => {
+    if (owner.item === other) return false;
+    if (owner.opening?.type === "WINDOW") return TALL_FURNITURE.includes(other.type);
+    const item = owner.item;
+    if (item && isHorizontal(item.side) !== isHorizontal(other.side)
+      && RUNS.some((run) => run.includes(item.type) && run.includes(other.type))) return false;
+    return true;
+  };
+  const solidWalls = plan.walls.filter((wall) => wall.thickness > 0).map(wallPoints);
+  // Two pieces that stand in each other's clearance (counters facing across a galley) are reported once.
+  const mutual = new Set<string>();
+  for (const owner of owners) {
+    for (const other of plan.furniture) {
+      if (!blocks(owner, other)) continue;
+      const hits = owner.clearance
+        .map((clearance) => ({ clearance, area: overlapOf([clearance.area], occupied(other)) }))
+        .filter((hit) => hit.area > OVERLAP_TOLERANCE);
+      if (hits.length === 0) continue;
+      if (owner.item) {
+        const pair = [plan.furniture.indexOf(owner.item), plan.furniture.indexOf(other)].sort((x, y) => x - y).join(":");
+        if (mutual.has(pair)) continue;
+        mutual.add(pair);
+      }
+      const area = hits.reduce((sum, hit) => sum + hit.area, 0);
+      const first = hits[0]!.clearance;
+      const why = owner.opening?.type === "WINDOW"
+        ? ` Tall furniture in front of a window blocks the light and the reach to open it; keep ${other.type} ${mm(first.depth)} away from it.`
+        : "";
+      warn(
+        plan,
+        "CLEARANCE_BLOCKED",
+        `${capitalize(describeFurniture(other))} stands by ${sqm(area)} in the ${mm(first.depth)} ${kind(owner)} ${where(owner, first, owner.describe)}.${why}`,
+        other.location
+      );
+    }
+    for (const clearance of owner.clearance) {
+      // In the clearance's own frame: "across" runs along the edge it starts from, "out" away from it.
+      const [a, b, , far] = clearance.area as [Point, Point, Point, Point];
+      const width = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const across = { x: (b.x - a.x) / width, y: (b.y - a.y) / width };
+      const span = Math.hypot(far.x - a.x, far.y - a.y) || 1;
+      const out = { x: (far.x - a.x) / span, y: (far.y - a.y) / span };
+      // Walls are split into pieces at grid lines, so collect every piece the clearance runs into first.
+      const hits: Array<{ low: number; high: number; distance: number }> = [];
+      for (const wall of solidWalls) {
+        const overlap = intersection(clearance.area, wall);
+        if (overlap.length < 3 || Math.abs(signedArea(overlap)) <= OVERLAP_TOLERANCE) continue;
+        const along = overlap.map((point) => (point.x - a.x) * across.x + (point.y - a.y) * across.y);
+        const distance = Math.min(...overlap.map((point) => (point.x - a.x) * out.x + (point.y - a.y) * out.y));
+        hits.push({ low: Math.min(...along), high: Math.max(...along), distance });
+      }
+      if (hits.length === 0) continue;
+      // A wall ahead stands clear of the edge the clearance starts from, or runs right across it.
+      let covered = 0;
+      for (const hit of [...hits].sort((x, y) => x.low - y.low)) {
+        if (hit.low > covered + 1) break;
+        covered = Math.max(covered, hit.high);
+      }
+      const spansWidth = covered >= width - 1;
+      const ahead = hits.some((hit) => hit.distance > 1) || spansWidth
+        ? Math.min(...hits.filter((hit) => hit.distance > 1 || spansWidth).map((hit) => hit.distance))
+        : Infinity;
+      const side = Math.max(...hits.map((hit) => hit.high - hit.low));
+      const problem = ahead !== Infinity
+        ? `but a wall is ${mm(Math.max(0, ahead))} away`
+        : `${mm(width)} wide, but a wall cuts ${mm(side)} off its side`;
+      warn(plan, "CLEARANCE_INTO_WALL", `${capitalize(owner.describe)} needs ${mm(clearance.depth)} clear ${where(owner, clearance, "it")}, ${problem}.`, owner.location);
+    }
+  }
+  for (const opening of openings) {
+    if (!opening.curtains) continue;
+    for (const item of plan.furniture) {
+      const area = overlapOf([opening.curtains], occupied(item));
+      if (area > OVERLAP_TOLERANCE) {
+        warn(plan, "CURTAINS_BLOCKED", `${capitalize(describeFurniture(item))} stands by ${sqm(area)} where the curtains of ${describeOpening(opening)} hang. Curtains take ${mm(CURTAIN_DEPTH)} from the wall and run ${mm(CURTAIN_STACK)} past each side of the window.`, item.location);
       }
     }
   }

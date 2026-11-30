@@ -14,8 +14,9 @@ Commands:
                               --strict fails on warnings; --quiet omits the room table
   infer <file> [--write | -o file]
                               Write computed facts back into the source after INFER
-  compile <file> [-o file] [--grid] [--storey name]
-                              Render a plan as deterministic SVG, optionally with grid lines.
+  compile <file> [-o file] [--grid] [--clearances] [--storey name]
+                              Render a plan as deterministic SVG, optionally with grid lines
+                              and the clear floor furniture, doors and windows need.
                               Storeys are drawn side by side; --storey draws one
   describe <file>             Write normalized resolved JSON
   defaults [--json]           List default wall thicknesses
@@ -165,7 +166,7 @@ export function runCli(args: string[]): number {
           return 2;
         }
       }
-      const svg = renderSvg(plan, { grid: rest.includes("--grid"), storey });
+      const svg = renderSvg(plan, { grid: rest.includes("--grid"), clearances: rest.includes("--clearances"), storey });
       const output = option(rest, "--output", "-o");
       if (output) {
         const path = resolve(output);

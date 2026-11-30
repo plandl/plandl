@@ -125,6 +125,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   padding?: Scalar;
   width: Scalar;
   depth?: Scalar;
+  /** CLEARANCE: how deep the clear floor around it is, on every side its type needs one. 0 means none. */
+  clearance?: Scalar;
   inferred: InferredProperties;
 }
 
@@ -149,6 +151,10 @@ export interface OpeningDefinition extends DefinitionBase {
   width: Scalar;
   hinge?: DoorHinge;
   swing?: DoorSwing;
+  /** WINDOW CURTAINS=TRUE: curtains hang in front of the window and take floor. */
+  curtains?: boolean;
+  /** CLEARANCE: how deep the clear floor in front of it is. 0 means none. */
+  clearance?: Scalar;
   isInferred: boolean;
   inferred: InferredProperties;
 }
@@ -247,6 +253,22 @@ export interface ResolvedWall {
   rooms: string[];
 }
 
+/**
+ * Floor that must stay free for something to be used: the aisle in front of a counter, the space to pull out a chair,
+ * the landing at a door. No furniture may stand in it and it may not run into a wall, but clearances may overlap.
+ */
+export interface ResolvedClearance {
+  /**
+   * Furniture: FRONT (away from its wall), BACK (between it and its wall), START and END (beyond the low and high
+   * OFFSET end of its WIDTH). Doors, openings and windows: FRONT is the named room's side, BACK the other side.
+   */
+  where: "FRONT" | "BACK" | "START" | "END";
+  /** How far it reaches from the item or the wall face, mm. */
+  depth: number;
+  /** A rectangle: the edge it starts from first (area[0], area[1]), then the far edge. */
+  area: Point[];
+}
+
 export interface ResolvedFurniture {
   storey?: string;
   type: FurnitureType;
@@ -258,6 +280,7 @@ export interface ResolvedFurniture {
   width: number;
   depth: number;
   footprint: Point[];
+  clearance: ResolvedClearance[];
   location: SourceLocation;
 }
 
@@ -275,6 +298,15 @@ export interface ResolvedOpening {
   start: Point;
   end: Point;
   wallThickness: number;
+  /** Distance from the grid line (start-end) to the wall face on the named room's side, and on the other side, mm. */
+  faces: { inside: number; outside: number };
+  /** Windows with CURTAINS=TRUE: the floor the curtains take, along the inner wall face. */
+  curtains?: Point[];
+  /**
+   * Doors and openings: a landing on each side that has a space. Windows: the floor in front, which only tall
+   * furniture (TALL_FURNITURE) may not take.
+   */
+  clearance: ResolvedClearance[];
   inferred: boolean;
   inferredFrom?: string;
   /** For openings written with BETWEEN: the two spaces as written. */
