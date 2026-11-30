@@ -104,6 +104,7 @@ export const FURNITURE_TYPES = [
   "FRIDGE",
   "OVEN",
   "SOFA",
+  "ARMCHAIR",
   "TABLE",
   "ISLAND",
   "TOILET",
@@ -111,11 +112,16 @@ export const FURNITURE_TYPES = [
   "BATHTUB",
   "WARDROBE",
   "WASHER",
-  "DISHWASHER"
+  "DISHWASHER",
+  "LOUNGER"
 ] as const;
 
 export type FurnitureType = typeof FURNITURE_TYPES[number];
 export type WallSide = "NORTH" | "SOUTH" | "EAST" | "WEST";
+/** Which end of a piece along its wall: START is the low X or Y end, END the high one. */
+export type FurnitureEnd = "START" | "END";
+/** A SOFA's L-shaped part: a CORNER sofa has a second seated side, a CHAISE sofa a lounge seat. */
+export type SofaWing = "CORNER" | "CHAISE";
 
 export interface FurnitureDefinition extends DefinitionBase {
   kind: "furniture";
@@ -127,6 +133,12 @@ export interface FurnitureDefinition extends DefinitionBase {
   depth?: Scalar;
   /** CLEARANCE: how deep the clear floor around it is, on every side its type needs one. 0 means none. */
   clearance?: Scalar;
+  /** BED: nightstands beside the headboard, part of the bed. */
+  nightstands?: FurnitureEnd | "BOTH";
+  /** SOFA: a corner or chaise at one end. */
+  wing?: { shape: SofaWing; at: FurnitureEnd };
+  /** SOFA with CORNER or CHAISE: how far that end reaches from the wall. */
+  reach?: Scalar;
   inferred: InferredProperties;
 }
 
@@ -279,8 +291,13 @@ export interface ResolvedFurniture {
   padding: number;
   width: number;
   depth: number;
+  /** WIDTH x DEPTH from the wall: for a BED the bed alone, for a corner or chaise SOFA its straight part. */
   footprint: Point[];
   clearance: ResolvedClearance[];
+  /** BED: the ends that carry a nightstand. */
+  nightstands?: FurnitureEnd[];
+  /** SOFA: the corner or chaise, reaching `reach` from the wall at one end. */
+  wing?: { shape: SofaWing; at: FurnitureEnd; reach: number };
   location: SourceLocation;
 }
 

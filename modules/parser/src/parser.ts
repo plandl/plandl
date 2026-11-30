@@ -2,6 +2,7 @@ import { FURNITURE_TYPES, ROOM_TYPES } from "@plandl/core";
 import type {
   Definition,
   Diagnostic,
+  FurnitureDefinition,
   FurnitureType,
   InferredProperties,
   ParameterValue,
@@ -41,6 +42,8 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "CURTAINS", "CLEARANCE"], inferred: [] };
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
+  if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS"], inferred: ["DEPTH"] };
+  if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
   if ((FURNITURE_TYPES as readonly string[]).includes(command)) return { explicit: FURNITURE_FIELDS, inferred: ["DEPTH"] };
   return undefined;
 }
@@ -515,6 +518,25 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   if (fields.DEPTH !== undefined && !depth) invalid("DEPTH", "a scalar");
   const clearance = scalar(fields.CLEARANCE);
   if (fields.CLEARANCE !== undefined && !clearance) invalid("CLEARANCE", "a length");
+  const nightstands = stringValue(fields.NIGHTSTANDS);
+  if (fields.NIGHTSTANDS !== undefined && nightstands !== "START" && nightstands !== "END" && nightstands !== "BOTH") {
+    invalid("NIGHTSTANDS", "START, END, or BOTH");
+  }
+  let wing: FurnitureDefinition["wing"];
+  for (const shape of ["CORNER", "CHAISE"] as const) {
+    if (fields[shape] === undefined) continue;
+    const at = stringValue(fields[shape]);
+    if (at !== "START" && at !== "END") invalid(shape, "START or END, the end of the sofa it stands at");
+    else wing = { shape, at };
+  }
+  if (fields.CORNER !== undefined && fields.CHAISE !== undefined) {
+    parser.error("CONFLICTING_PARAMETERS", "SOFA takes CORNER or CHAISE, not both.", keywordToken);
+  }
+  const reach = scalar(fields.RETURN);
+  if (fields.RETURN !== undefined && !reach) invalid("RETURN", "a scalar");
+  if (fields.RETURN !== undefined && fields.CORNER === undefined && fields.CHAISE === undefined) {
+    parser.error("CONFLICTING_PARAMETERS", "SOFA RETURN is only used with CORNER or CHAISE.", keywordToken);
+  }
   if (diagnostics.length > initialDiagnostics) return null;
   return {
     kind: "furniture",
@@ -525,6 +547,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     width: width!,
     depth,
     clearance,
+    nightstands: nightstands as FurnitureDefinition["nightstands"],
+    wing,
+    reach,
     inferred,
     location
   };
