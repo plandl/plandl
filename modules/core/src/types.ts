@@ -274,12 +274,16 @@ export interface ResolvedWall {
 export interface ResolvedClearance {
   /**
    * Furniture: FRONT (away from its wall), BACK (between it and its wall), START and END (beyond the low and high
-   * OFFSET end of its WIDTH). Doors, openings and windows: FRONT is the named room's side, BACK the other side.
+   * OFFSET end of its WIDTH), and the corners between two of them, such as FRONT_END: the front clearance carried on
+   * past the high-OFFSET end. Doors, openings and windows: FRONT is the named room's side, BACK the other side.
    */
-  where: "FRONT" | "BACK" | "START" | "END";
-  /** How far it reaches from the item or the wall face, mm. */
+  where: "FRONT" | "BACK" | "START" | "END" | "FRONT_START" | "FRONT_END" | "BACK_START" | "BACK_END";
+  /** How far it reaches from the item or the wall face, mm; for a corner, as far as the front or back clearance. */
   depth: number;
-  /** A rectangle: the edge it starts from first (area[0], area[1]), then the far edge. */
+  /**
+   * A rectangle: the edge it starts from first (area[0], area[1]), then the far edge. A corner starts from the edge
+   * it shares with the end clearance beside it.
+   */
   area: Point[];
 }
 

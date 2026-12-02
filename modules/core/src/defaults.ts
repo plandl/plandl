@@ -57,7 +57,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   OVEN: "600mm",
   SOFA: "1800-2600mm; a CORNER or CHAISE sofa 2400-3000mm",
   ARMCHAIR: "800-950mm",
-  TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, so keep about 600mm clear on each side",
+  TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep",
   ISLAND: "1200-2000mm",
   TOILET: "400-600mm",
   SHOWER: "800-1000mm",
@@ -71,15 +71,23 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
 /**
  * Clearance: the floor next to a piece of furniture that has to stay free so it can be used, in mm.
  * FRONT is in front of it (away from its wall), BACK between it and its wall, ENDS beyond both ends of its WIDTH.
+ * Where two sides that meet at a corner both have one, the corner between them is clear too, so the clear floor
+ * runs on round the item.
  * Other furniture may not stand in a clearance and a clearance may not run into a wall; clearances may overlap.
  * Sources: Neufert's Architects' Data, NKBA kitchen and bath planning guidelines, BS 6465 activity spaces.
  */
 export interface ClearanceRule {
+  /** How deep it is; for a TABLE, on the sides with chairs. */
   depth: number;
   front: boolean;
   back?: boolean;
-  /** true: both ends; "DOUBLE": both ends only when WIDTH is at least DOUBLE_BED_WIDTH (a double bed is used from both sides). */
-  ends?: boolean | "DOUBLE";
+  /**
+   * true: both ends. "BED": both ends of a double bed (WIDTH at least DOUBLE_BED_WIDTH), which is used from both sides;
+   * one end of a single bed, the one with more free wall beside it, as a single bed may stand with its side to a wall.
+   */
+  ends?: boolean | "BED";
+  /** TABLE: the depth on a side without chairs, a walkway past the table. */
+  walkway?: number;
   /** The front clearance is at least this wide, centred on the item (the activity space in front of a toilet). */
   minWidth?: number;
   /** Why the clearance is this deep, for the spec and the defaults page. */
@@ -92,11 +100,23 @@ export const KITCHEN_CLEARANCE = 1000;
 export const BASIN_CLEARANCE = 700;
 /** Beds at least this wide are doubles and need a clearance on both long sides. */
 export const DOUBLE_BED_WIDTH = 1200;
+/** TABLE: one chair per this much WIDTH, on the front and on the back. */
+export const TABLE_CHAIR_SPACING = 650;
+/** TABLE: a table at least this deep also seats one at each end. */
+export const TABLE_END_CHAIR_DEPTH = 700;
+
+/**
+ * The chairs drawn round a TABLE of this size: `perSide` on the front and the same on the back, and one at each end
+ * when `ends`. The renderer draws them and the clearance is deeper on the sides they stand on, so both use this.
+ */
+export function tableChairs(width: number, depth: number): { perSide: number; ends: boolean } {
+  return { perSide: Math.max(1, Math.floor(width / TABLE_CHAIR_SPACING)), ends: depth >= TABLE_END_CHAIR_DEPTH };
+}
 /** Room types where a SINK is a basin, with BASIN_CLEARANCE in front. */
 export const BASIN_ROOMS: readonly RoomType[] = ["BATHROOM", "WC", "UTILITY"];
 
 export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>> = Object.freeze({
-  BED: { depth: 600, front: true, ends: "DOUBLE", reason: "at the foot, and on both sides of a double bed (WIDTH 1200mm or more), to walk round and make it" },
+  BED: { depth: 600, front: true, ends: "BED", reason: "at the foot and on both sides of a double bed (WIDTH 1200mm or more), to walk round it and make it; a single bed needs only the side with more free wall beside it, so its other side may stand against a wall" },
   DESK: { depth: 900, front: true, reason: "in front, to pull out the chair and stand up" },
   CABINET: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front: the kitchen work aisle" },
   SINK: { depth: KITCHEN_CLEARANCE, front: true, reason: `in front: the kitchen work aisle; ${BASIN_CLEARANCE}mm for a basin in a BATHROOM, WC or UTILITY room` },
@@ -104,7 +124,7 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   OVEN: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and the work aisle" },
   SOFA: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
   ARMCHAIR: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
-  TABLE: { depth: 900, front: true, back: true, ends: true, reason: "on every side of the top, to pull out the chairs and walk behind them" },
+  TABLE: { depth: 1100, front: true, back: true, ends: true, walkway: 700, reason: "on every side of the top that has chairs: 750mm to pull a chair out and sit, and room to walk behind it (NKBA asks 44in, about 1100mm, to pass a seated diner); 700mm on a side without chairs (the ends of a table under 700mm deep), a walkway past it" },
   ISLAND: { depth: KITCHEN_CLEARANCE, front: true, back: true, reason: "on both long sides: the work aisles" },
   TOILET: { depth: 600, front: true, minWidth: 800, reason: "in front, at least 800mm wide, centred: the activity space" },
   SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off" },

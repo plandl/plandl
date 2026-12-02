@@ -3,6 +3,7 @@ import {
   CURTAIN_DEPTH,
   CURTAIN_STACK,
   DEFAULT_STOREY_HEIGHT,
+  DOUBLE_BED_WIDTH,
   FURNITURE_CLEARANCES,
   FURNITURE_DEPTHS,
   FURNITURE_TYPICAL_WIDTHS,
@@ -15,6 +16,8 @@ import {
   STAIR_MIN_RISER,
   STAIR_MIN_WIDTH,
   STAIR_STRIDE,
+  TABLE_CHAIR_SPACING,
+  TABLE_END_CHAIR_DEPTH,
   TALL_FURNITURE,
   WARDROBE_MIN_DEPTH,
   WINDOW_CLEARANCE
@@ -204,6 +207,12 @@ CLEARANCES
   into a wall. Clearances may overlap each other: one aisle serves the counters on both sides of it.
 - Each furniture type has a standard clearance, measured from its footprint (for TABLE and DESK, from the top):
 ${clearanceTable}
+- Where two sides that meet at a corner both have a clearance, the corner between them is clear too, as deep as
+  both, so the free floor runs on round the item: all round a TABLE, round the foot of a double BED.
+- TABLE chairs stand on the front and back, one per ${TABLE_CHAIR_SPACING}mm of WIDTH, and at each end of a table at least
+  ${TABLE_END_CHAIR_DEPTH}mm deep; sides with chairs keep ${FURNITURE_CLEARANCES.TABLE.depth}mm, sides without ${FURNITURE_CLEARANCES.TABLE.walkway}mm.
+- A single BED (WIDTH under ${DOUBLE_BED_WIDTH}mm) keeps its side clearance on one end only: the one with more free wall
+  beside it. Push it into a corner and it is used from its open side.
 - Kitchen units (CABINET, SINK, OVEN, FRIDGE, DISHWASHER, WASHER) on perpendicular walls meet in the corner of an L
   and do not block each other's clearance; nor do two WARDROBEs (an L of rails in a walk-in wardrobe). Units facing
   each other across a galley do: keep 1m between them.
@@ -211,7 +220,7 @@ ${clearanceTable}
   On the side a DOOR swings into, the landing is at least as deep as the door is wide, so it covers the leaf's swing.
 - WINDOW keeps ${WINDOW_CLEARANCE}mm in front of it free of tall furniture (${TALL_FURNITURE.join(", ")}), to let in light and reach it.
   Low furniture such as a desk, a bed, a sofa or a counter may stand under a window.
-- CLEARANCE=length overrides the depth on every side the item has one; CLEARANCE=0 turns it off.
+- CLEARANCE=length overrides the depth on every side and corner the item has one; CLEARANCE=0 turns it off.
 - plandl compile --clearances shades every clearance: furniture amber, doors and openings green, windows blue.
 
 INFERENCE

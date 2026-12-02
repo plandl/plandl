@@ -2,7 +2,7 @@
 // Everything here is a warning: the plan is geometrically valid, but an architect would mark it up.
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
-import { CURTAIN_DEPTH, CURTAIN_STACK, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, WARDROBE_MIN_DEPTH } from "./defaults.js";
+import { CURTAIN_DEPTH, CURTAIN_STACK, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, WARDROBE_MIN_DEPTH, tableChairs } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
@@ -824,14 +824,13 @@ function checkCollisions(plan: ResolvedPlan): void {
     const extra = item.type === "TABLE" ? " with its chairs" : item.type === "DESK" ? " with its chair" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : "";
     return `${name}${extra} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)})`;
   };
-  // A TABLE's or DESK's WIDTH x DEPTH is its top. The renderer draws real-size chairs beyond it: all round a
-  // table (CHAIR_REACH on every side), and one 450mm chair centred in front of a desk. Checks count the chairs.
+  // A TABLE's or DESK's WIDTH x DEPTH is its top. The renderer draws real-size chairs beyond it: on the front and
+  // back of a table and at its ends where tableChairs seats one there (CHAIR_REACH out), and one 450mm chair centred
+  // in front of a desk. Checks count the chairs.
   const occupied = (item: ResolvedFurniture): Point[][] => {
     if (item.type === "TABLE") {
-      const xs = item.footprint.map((point) => point.x);
-      const ys = item.footprint.map((point) => point.y);
-      const [minX, maxX, minY, maxY] = [Math.min(...xs) - CHAIR_REACH, Math.max(...xs) + CHAIR_REACH, Math.min(...ys) - CHAIR_REACH, Math.max(...ys) + CHAIR_REACH];
-      return [[{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }]];
+      const ends = tableChairs(item.width, item.depth).ends ? CHAIR_REACH : 0;
+      return [localRectangle(item, -ends, -CHAIR_REACH, item.width + ends, item.depth + CHAIR_REACH)];
     }
     if (item.type === "DESK") {
       const left = item.width / 2 - CHAIR_SIZE / 2;
@@ -888,9 +887,12 @@ function checkCollisions(plan: ResolvedPlan): void {
       const space = clearance.where === "FRONT" ? owner.opening.component : spaceAt(clearance.area);
       return space ? `on the ${space} side of ${subject}` : `on the far side of ${subject}`;
     }
-    if (clearance.where === "FRONT") return `${owner.item!.type === "BED" ? "at the foot of" : "in front of"} ${subject}`;
+    const front = `${owner.item!.type === "BED" ? "at the foot of" : "in front of"} ${subject}`;
+    if (clearance.where === "FRONT") return front;
     if (clearance.where === "BACK") return `behind ${subject}, toward its wall`;
-    const end = `${clearance.where === "START" ? "low" : "high"}-OFFSET end`;
+    const [face, side] = clearance.where.includes("_") ? clearance.where.split("_") : [undefined, clearance.where];
+    const end = `${side === "START" ? "low" : "high"}-OFFSET end`;
+    if (face) return `${face === "FRONT" ? front : `behind ${subject}`}, round the corner past its ${end}`;
     return subject === "it" ? `beside its ${end}` : `beside the ${end} of ${subject}`;
   };
   const kind = (owner: Owner): string => owner.opening && owner.opening.type !== "WINDOW" ? "landing" : "clearance";
@@ -929,7 +931,10 @@ function checkCollisions(plan: ResolvedPlan): void {
         other.location
       );
     }
+    // A corner carries on from the sides beside it: a wall that already stops one of them is reported once, there.
+    const intoWall = new Set<string>();
     for (const clearance of owner.clearance) {
+      if (clearance.where.split("_").some((side) => side !== clearance.where && intoWall.has(side))) continue;
       // In the clearance's own frame: "across" runs along the edge it starts from, "out" away from it.
       const [a, b, , far] = clearance.area as [Point, Point, Point, Point];
       const width = Math.hypot(b.x - a.x, b.y - a.y) || 1;
@@ -960,6 +965,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       const problem = ahead !== Infinity
         ? `but a wall is ${mm(Math.max(0, ahead))} away`
         : `${mm(width)} wide, but a wall cuts ${mm(side)} off its side`;
+      intoWall.add(clearance.where);
       warn(plan, "CLEARANCE_INTO_WALL", `${capitalize(owner.describe)} needs ${mm(clearance.depth)} clear ${where(owner, clearance, "it")}, ${problem}.`, owner.location);
     }
   }
