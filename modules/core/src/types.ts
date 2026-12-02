@@ -105,6 +105,7 @@ export const FURNITURE_TYPES = [
   "OVEN",
   "SOFA",
   "ARMCHAIR",
+  "TV_STAND",
   "TABLE",
   "ISLAND",
   "TOILET",

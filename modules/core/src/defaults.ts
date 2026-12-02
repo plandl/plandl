@@ -36,6 +36,7 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
   OVEN: 600,
   SOFA: 900,
   ARMCHAIR: 850,
+  TV_STAND: 450,
   TABLE: 900,
   ISLAND: 900,
   TOILET: 700,
@@ -57,6 +58,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   OVEN: "600mm",
   SOFA: "1800-2600mm; a CORNER or CHAISE sofa 2400-3000mm",
   ARMCHAIR: "800-950mm",
+  TV_STAND: "1200-2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen",
   TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep",
   ISLAND: "1200-2000mm",
   TOILET: "400-600mm",
@@ -96,6 +98,8 @@ export interface ClearanceRule {
 
 /** Kitchen work aisle in front of counters and appliances: about 1m (NKBA asks 42in, 1070mm, for one cook). */
 export const KITCHEN_CLEARANCE = 1000;
+/** TV_STAND: how deep the viewing zone in front of it is, mm. */
+export const TV_VIEWING_CLEARANCE = 1200;
 /** A bathroom or utility basin needs less room than a kitchen sink. */
 export const BASIN_CLEARANCE = 700;
 /** Beds at least this wide are doubles and need a clearance on both long sides. */
@@ -124,6 +128,7 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   OVEN: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and the work aisle" },
   SOFA: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
   ARMCHAIR: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
+  TV_STAND: { depth: TV_VIEWING_CLEARANCE, front: true, reason: "in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2-3m from the screen" },
   TABLE: { depth: 1100, front: true, back: true, ends: true, walkway: 700, reason: "on every side of the top that has chairs: 750mm to pull a chair out and sit, and room to walk behind it (NKBA asks 44in, about 1100mm, to pass a seated diner); 700mm on a side without chairs (the ends of a table under 700mm deep), a walkway past it" },
   ISLAND: { depth: KITCHEN_CLEARANCE, front: true, back: true, reason: "on both long sides: the work aisles" },
   TOILET: { depth: 600, front: true, minWidth: 800, reason: "in front, at least 800mm wide, centred: the activity space" },
@@ -135,6 +140,8 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   LOUNGER: { depth: 600, front: false, ends: true, reason: "beside it on both sides, to get on and off" }
 });
 
+/** A WARDROBE end this close to a wall, but not against it, leaves a gap too narrow to use; check warns below it, mm. */
+export const WARDROBE_WALL_GAP = 150;
 /** A door or doorless opening keeps a clear landing this deep on both sides, as wide as the opening, mm. */
 export const PASSAGE_CLEARANCE = 800;
 /** A window keeps this much floor in front of it free of tall furniture, to reach and open it, mm. */

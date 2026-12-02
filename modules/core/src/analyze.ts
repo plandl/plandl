@@ -2,7 +2,7 @@
 // Everything here is a warning: the plan is geometrically valid, but an architect would mark it up.
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
-import { CURTAIN_DEPTH, CURTAIN_STACK, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, WARDROBE_MIN_DEPTH, tableChairs } from "./defaults.js";
+import { CURTAIN_DEPTH, CURTAIN_STACK, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, tableChairs } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
@@ -75,6 +75,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls)",
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings",
   WARDROBE_TOO_SHALLOW: `a WARDROBE is less than ${WARDROBE_MIN_DEPTH}mm deep`,
+  WARDROBE_WALL_GAP: `a WARDROBE stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
   DOOR_SWINGS_COLLIDE: "two door leaves swing into the same floor",
   CLEARANCE_BLOCKED: "furniture stands in the clear floor another piece, a door or a window needs (tall furniture only, for a window)",
   CLEARANCE_INTO_WALL: "the clear floor a piece of furniture, a door or a window needs runs into a wall",
@@ -967,6 +968,38 @@ function checkCollisions(plan: ResolvedPlan): void {
         : `${mm(width)} wide, but a wall cuts ${mm(side)} off its side`;
       intoWall.add(clearance.where);
       warn(plan, "CLEARANCE_INTO_WALL", `${capitalize(owner.describe)} needs ${mm(clearance.depth)} clear ${where(owner, clearance, "it")}, ${problem}.`, owner.location);
+    }
+  }
+  // A wardrobe that stops just short of a side wall leaves a slot too narrow to use or to clean: it should run to the
+  // wall. Measured across the wardrobe's own depth, from each end; another piece standing in the slot is fine.
+  for (const item of plan.furniture) {
+    if (item.type !== "WARDROBE") continue;
+    const [origin, alongEnd] = item.footprint as [Point, Point];
+    const along = { x: (alongEnd.x - origin.x) / item.width, y: (alongEnd.y - origin.y) / item.width };
+    const alongOf = (point: Point): number => (point.x - origin.x) * along.x + (point.y - origin.y) * along.y;
+    for (const end of ["START", "END"] as const) {
+      const outward = (a: number): number => end === "START" ? -a : a - item.width;
+      const strip = end === "START"
+        ? localRectangle(item, -WARDROBE_WALL_GAP, 0, 0, item.depth)
+        : localRectangle(item, item.width, 0, item.width + WARDROBE_WALL_GAP, item.depth);
+      let gap = Infinity;
+      for (const wall of solidWalls) {
+        const overlap = intersection(strip, wall);
+        if (overlap.length < 3 || Math.abs(signedArea(overlap)) <= 100) continue;
+        gap = Math.min(gap, ...overlap.map((point) => outward(alongOf(point))));
+      }
+      if (gap <= 1 || gap >= WARDROBE_WALL_GAP) continue;
+      const slot = end === "START"
+        ? localRectangle(item, -gap, 0, 0, item.depth)
+        : localRectangle(item, item.width, 0, item.width + gap, item.depth);
+      if (plan.furniture.some((other) => other !== item && overlapOf([slot], occupied(other)) > 100)) continue;
+      const fix = end === "START" ? `OFFSET ${mm(item.offset - gap)} and WIDTH ${mm(item.width + gap)}` : `WIDTH ${mm(item.width + gap)}`;
+      warn(
+        plan,
+        "WARDROBE_WALL_GAP",
+        `WARDROBE on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)}) stops ${mm(gap)} short of the wall at its ${end === "START" ? "low" : "high"}-OFFSET end, a slot too narrow to use. Run it to the wall with ${fix}, or leave at least ${mm(WARDROBE_WALL_GAP)}.`,
+        item.location
+      );
     }
   }
   for (const opening of openings) {
