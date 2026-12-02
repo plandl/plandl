@@ -208,6 +208,7 @@ ${clearanceTable}
   and do not block each other's clearance; nor do two WARDROBEs (an L of rails in a walk-in wardrobe). Units facing
   each other across a galley do: keep 1m between them.
 - DOOR and OPENING keep a landing ${PASSAGE_CLEARANCE}mm deep and as wide as the opening on each side that has a space.
+  On the side a DOOR swings into, the landing is at least as deep as the door is wide, so it covers the leaf's swing.
 - WINDOW keeps ${WINDOW_CLEARANCE}mm in front of it free of tall furniture (${TALL_FURNITURE.join(", ")}), to let in light and reach it.
   Low furniture such as a desk, a bed, a sofa or a counter may stand under a window.
 - CLEARANCE=length overrides the depth on every side the item has one; CLEARANCE=0 turns it off.
@@ -240,7 +241,7 @@ check --strict exits with an error when there are warnings.
 COMMANDS
 plandl check <file> [--json] [--strict] [--quiet]
 plandl infer <file> [--write | -o file]
-plandl compile <file> [--output file.svg] [--grid] [--clearances] [--storey name]   (storeys side by side unless --storey)
+plandl compile <file> [--output file.svg] [--grid] [--clearances] [--storey name] [--rotate 90|180|270] [--mirror]   (storeys side by side unless --storey)
 plandl describe <file>
 plandl defaults [--json]
 plandl spec
