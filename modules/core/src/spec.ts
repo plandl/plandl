@@ -68,7 +68,7 @@ GRID LINES_X=[line,...] LINES_Y=[line,...] [INFER OUTER_DIMENSIONS=[length,lengt
 ROOM NAME=name [TYPE=type] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [OVERHANG=TRUE] [INFER INNER_DIMENSIONS=[length,length] AREA=area ACCESS=[name,...]]
 TERRACE NAME=name X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [INFER ...]
 STOREY NAME=name [HEIGHT=length] [INFER ELEVATION=length AREA=area]
-STAIR NAME=name X=[start_index,end_index] Y=[start_index,end_index] UP=NORTH|SOUTH|EAST|WEST [SHAPE=STRAIGHT|L|U|C] [TURN=LEFT|RIGHT] [WINDERS=TRUE] [WIDTH=length] [INFER INNER_DIMENSIONS=[length,length] RISERS=n RISER=length GOING=length ACCESS=[name,...]]
+STAIR NAME=name X=[start_index,end_index] Y=[start_index,end_index] UP=TOP|BOTTOM|LEFT|RIGHT [SHAPE=STRAIGHT|L|U|C] [TURN=LEFT|RIGHT] [WINDERS=TRUE] [WIDTH=length] [INFER INNER_DIMENSIONS=[length,length] RISERS=n RISER=length GOING=length ACCESS=[name,...]]
 VOID NAME=name X=[start_index,end_index] Y=[start_index,end_index] [INFER INNER_DIMENSIONS=[length,length] AREA=area]
 DEFAULT [INNER_THICKNESS=length] [BEARING_THICKNESS=length] [OUTER_THICKNESS=length]
 BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
@@ -76,9 +76,9 @@ BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
 BED ... [NIGHTSTANDS=START|END|BOTH]
 SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
 WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [CURTAINS=TRUE] [CLEARANCE=length]
-DOOR BETWEEN=[from,into] WIDTH=length [SIDE=NORTH|SOUTH|EAST|WEST] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [CLEARANCE=length]
+DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [CLEARANCE=length]
 DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [CLEARANCE=length]
-OPENING BETWEEN=[a,b] WIDTH=length [SIDE=NORTH|SOUTH|EAST|WEST] [AT=START|CENTER|END] [CLEARANCE=length]
+OPENING BETWEEN=[a,b] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT] [AT=START|CENTER|END] [CLEARANCE=length]
 OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]
 
 GRID AND ROOMS
@@ -86,7 +86,8 @@ GRID AND ROOMS
 - Each line is absolute (3m), +X from the previous line (+3m), or -X back from the next line (-3m).
 - These are equivalent: [3m,6m,9m,12m], [+3m,+3m,+3m,+3m], [3m,+3m,-3m,12m]. Each gives lines at 0, 3, 6, 9 and 12m.
 - A -X line needs a next line that is absolute or another -X line. Lines must strictly increase, so 0 is never listed.
-- ROOM and TERRACE bounds are grid-line index ranges. Walls lie only on grid lines. The Y axis points north.
+- ROOM and TERRACE bounds are grid-line index ranges. Walls lie only on grid lines. X runs to the right and
+  Y runs up the drawing, so a room's TOP side is at its high Y and its RIGHT side at its high X.
 - Add a grid line wherever a wall should start or stop. A room can span several cells. A coarse grid forces every
   room in a row to the same depth; a finer grid lets each room have the size the brief asks for.
 - Names are unique. Distinct spaces cannot overlap. Every cell inside the building should belong to a room.
@@ -99,7 +100,7 @@ COMPOUND SPACES (MERGE)
     ROOM NAME=Living TYPE=LIVING X=[0,2] Y=[0,1] MERGE=[Nook]
 - Never draw the parent as a bounding box around its members: that is ROOM_OVERLAP.
 - Rooms merge only rooms and terraces only terraces. A space has at most one parent; no cycles.
-- A merged member keeps its own name for walls (Nook_NORTH) and can have its own TYPE (an open kitchen in a living room).
+- A merged member keeps its own name for walls (Nook_TOP) and can have its own TYPE (an open kitchen in a living room).
 
 STOREYS AND STAIRS
 - Without STOREY lines a plan is one storey. For several floors, start each floor with STOREY NAME=Ground HEIGHT=3m,
@@ -107,27 +108,27 @@ STOREYS AND STAIRS
   storey, up to the next STOREY. GRID, DEFAULT and BEARING come before the first STOREY and apply to every storey.
 - All storeys share the one GRID: X and Y name the same place on every floor, so walls line up between floors.
 - HEIGHT is the floor-to-floor height (default ${DEFAULT_STOREY_HEIGHT / 1000}m).
-- Names are unique across all storeys, so walls (Bed2_NORTH) and BETWEEN never need a storey prefix. A line must be
+- Names are unique across all storeys, so walls (Bed2_TOP) and BETWEEN never need a storey prefix. A line must be
   under the storey of the rooms it names (WRONG_STOREY otherwise).
 - STAIR is written once, under the storey it starts from, and rises to the next STOREY. It takes the same cells on
   both storeys: the flight below, the stairwell above. Nothing else may use those cells on either storey.
-  UP is the direction you walk going up the first flight: UP=WEST puts the foot at the east end.
+  UP is the direction you walk going up the first flight: UP=LEFT puts the foot at the right end.
 - SHAPE=STRAIGHT (the default) is one flight filling the rectangle: foot at the end opposite UP, head at the UP end.
 - SHAPE=U is a half-turn stair: two flights side by side, each half the stair's width, and the turn across the UP
   end as deep as a flight is wide. You climb the first flight toward UP, turn LEFT or RIGHT, and climb the second
   flight back. Foot and head are both at the end opposite UP: the foot on the first flight's half, the head on the
-  other. UP=EAST SHAPE=U TURN=RIGHT: foot at the west end of the north half, head at the west end of the south half.
+  other. UP=RIGHT SHAPE=U TURN=RIGHT: foot at the left end of the top half, head at the left end of the bottom half.
   TURN without SHAPE means SHAPE=U.
 - SHAPE=L is a quarter-turn stair: the first flight runs toward UP along one side, turns LEFT or RIGHT in the far
   corner, and the second flight runs along the UP end to the far corner on the other side, where the head is. Each
   flight is WIDTH wide (default ${STAIR_L_WIDTH}mm). The rest of the rectangle, inside the L, is floor on both storeys, so
-  an opening onto it reaches the foot below and the head above. UP=SOUTH SHAPE=L TURN=LEFT: foot at the north end of
-  the west side, turn in the south-west corner, head at the east end of the south side.
+  an opening onto it reaches the foot below and the head above. UP=BOTTOM SHAPE=L TURN=LEFT: foot at the top end of
+  the left side, turn in the bottom-left corner, head at the right end of the bottom side.
 - SHAPE=C is an L that turns once more: the first flight runs toward UP along one side, turns in the far corner, the
   second flight runs along the UP end, turns again in the other far corner, and the third flight comes back along the
   other side, so the head is at the end opposite UP, facing it. Each flight is WIDTH wide (default ${STAIR_L_WIDTH}mm), and the
-  rest of the rectangle, inside the C, is floor on both storeys. UP=SOUTH SHAPE=C TURN=LEFT: foot at the north end of
-  the west side, turns in the south-west and south-east corners, head at the north end of the east side.
+  rest of the rectangle, inside the C, is floor on both storeys. UP=BOTTOM SHAPE=C TURN=LEFT: foot at the top end of
+  the left side, turns in the bottom-left and bottom-right corners, head at the top end of the right side.
 - TURN is the way you turn between the flights, so each flight lies on that side of the one before.
 - Each turn of an L, U or C is a flat landing, or WINDERS=TRUE for winder steps: three per quarter turn.
 - The stair keeps its name on both storeys. Connect it under each storey: near its foot on the lower storey and near
@@ -156,12 +157,13 @@ WALLS
 - Terrace outer walls have zero thickness.
 
 WALL COORDINATES
-- RoomName_SIDE names one side of a room: NORTH, SOUTH, EAST, or WEST.
+- RoomName_SIDE names one side of a room as drawn: TOP, BOTTOM, LEFT, or RIGHT. Sides are not compass
+  directions, so a plan can be turned to suit its site without renaming anything.
 - OFFSET runs along the inner face of that wall from its lowest X or Y end, which is the inside corner, not the grid line.
-  A room between grid lines X=0 and X=4m has its inner faces at X=50mm and X=3950mm, so its NORTH and SOUTH walls are
+  A room between grid lines X=0 and X=4m has its inner faces at X=50mm and X=3950mm, so its TOP and BOTTOM walls are
   3.9m long and OFFSET=0 is at X=50mm. The usable length of each wall is the room's INNER_DIMENSIONS.
-- Things on perpendicular walls meet in the corner: a CABINET at OFFSET=0 on Kitchen_SOUTH and a FRIDGE at OFFSET=0 on
-  Kitchen_WEST overlap unless one starts beyond the other's DEPTH.
+- Things on perpendicular walls meet in the corner: a CABINET at OFFSET=0 on Kitchen_BOTTOM and a FRIDGE at OFFSET=0 on
+  Kitchen_LEFT overlap unless one starts beyond the other's DEPTH.
 
 DOORS, OPENINGS, AND WINDOWS
 - Prefer DOOR BETWEEN=[Hall,Bed1]. The compiler finds the wall Hall and Bed1 share, places the door AT=START
@@ -169,10 +171,10 @@ DOORS, OPENINGS, AND WINDOWS
   corner side, and swings it into the second space (Bed1). List the hall first so doors open into rooms.
 - OUTSIDE names the exterior: DOOR BETWEEN=[OUTSIDE,Hall] WIDTH=900mm is an entrance that swings into Hall.
 - When the two spaces share more than one wall (always true for OUTSIDE), SIDE picks the side of the space the door
-  opens into: DOOR BETWEEN=[OUTSIDE,Hall] SIDE=SOUTH WIDTH=900mm. Without SIDE the longest shared stretch is used.
+  opens into: DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=900mm. Without SIDE the longest shared stretch is used.
 - OPENING BETWEEN=[Kitchen,Dining] WIDTH=1.2m is a doorless opening on the shared wall.
 - WALL form: HINGE is LEFT or RIGHT as seen from inside the named room (default LEFT). OPENING is INWARD or OUTWARD
-  relative to the named room (default INWARD): an INWARD door on Hall_EAST swings into Hall.
+  relative to the named room (default INWARD): an INWARD door on Hall_RIGHT swings into Hall.
 - A door in an inner wall belongs to both rooms. Declare it once, from either side, never from both.
 - Windows go in outer walls: walls to OUTSIDE or to a terrace.
 - WINDOW CURTAINS=TRUE hangs curtains in front of the window. They take ${CURTAIN_DEPTH}mm from the inner wall face and run

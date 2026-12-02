@@ -12,8 +12,8 @@ import type { Point, ResolvedRoom, ResolvedStairFlight, WallSide } from "./types
 // floor inside the C is floor on both storeys.
 
 const EPSILON = 1e-6;
-const OPPOSITE: Readonly<Record<WallSide, WallSide>> = { NORTH: "SOUTH", SOUTH: "NORTH", EAST: "WEST", WEST: "EAST" };
-const LEFT_OF: Readonly<Record<WallSide, WallSide>> = { EAST: "NORTH", NORTH: "WEST", WEST: "SOUTH", SOUTH: "EAST" };
+const OPPOSITE: Readonly<Record<WallSide, WallSide>> = { TOP: "BOTTOM", BOTTOM: "TOP", RIGHT: "LEFT", LEFT: "RIGHT" };
+const LEFT_OF: Readonly<Record<WallSide, WallSide>> = { RIGHT: "TOP", TOP: "LEFT", LEFT: "BOTTOM", BOTTOM: "RIGHT" };
 
 /** The default clear width of each flight of an L or C stair, mm, when WIDTH is not given. */
 export const STAIR_L_WIDTH = 900;
@@ -114,13 +114,13 @@ export function stairFrame(stair: ResolvedRoom, inset = 0): StairFrame {
   const maxX = stair.bounds.maxX - inset;
   const minY = stair.bounds.minY + inset;
   const maxY = stair.bounds.maxY - inset;
-  const alongX = flight.up === "EAST" || flight.up === "WEST";
-  const ascending = flight.up === "EAST" || flight.up === "NORTH";
+  const alongX = flight.up === "RIGHT" || flight.up === "LEFT";
+  const ascending = flight.up === "RIGHT" || flight.up === "TOP";
   const [alongLow, alongHigh] = alongX ? [minX, maxX] : [minY, maxY];
   const [acrossLow, acrossHigh] = alongX ? [minY, maxY] : [minX, maxX];
-  // The first flight's side: NORTH and EAST are the high end of the across axis.
+  // The first flight's side: TOP and RIGHT are the high end of the across axis.
   const side = firstSide(flight);
-  const fromHigh = side === "NORTH" || side === "EAST";
+  const fromHigh = side === "TOP" || side === "RIGHT";
   const toAlong = (a: number): number => ascending ? alongLow + a : alongHigh - a;
   const toAcross = (c: number): number => fromHigh ? acrossHigh - c : acrossLow + c;
   return {

@@ -1,0 +1,250 @@
+import { allSpaces, resolvePlan } from "@plandl/core";
+import type { Definition, ResolvedPlan, WallSide } from "@plandl/core";
+import { parsePlan } from "./parser.js";
+
+// Turns a plan to suit its site by rewriting its source, so the wall named _TOP is always the one drawn at the top.
+// The plan is mirrored left to right first (when asked), then turned clockwise by quarter turns. Every grid line,
+// grid index, wall side, OFFSET, AT, START/END and hinge is rewritten; INFER facts are dropped, since they no longer
+// hold. Comments are kept as written. A plan with errors is returned unchanged.
+
+type Step = "MIRROR" | "TURN";
+
+const TURNED: Readonly<Record<WallSide, WallSide>> = { TOP: "RIGHT", RIGHT: "BOTTOM", BOTTOM: "LEFT", LEFT: "TOP" };
+const MIRRORED: Readonly<Record<WallSide, WallSide>> = { TOP: "TOP", BOTTOM: "BOTTOM", LEFT: "RIGHT", RIGHT: "LEFT" };
+const OTHER_END: Readonly<Record<string, string>> = { START: "END", END: "START", LEFT: "RIGHT", RIGHT: "LEFT" };
+
+function stepsFor(quarterTurns: number, mirror: boolean): Step[] {
+  const turns = ((Math.round(quarterTurns) % 4) + 4) % 4;
+  return [...(mirror ? ["MIRROR" as const] : []), ...Array.from({ length: turns }, () => "TURN" as const)];
+}
+
+function mapSide(side: WallSide, steps: Step[]): WallSide {
+  return steps.reduce((current, step) => (step === "MIRROR" ? MIRRORED : TURNED)[current], side);
+}
+
+/** Whether a wall on this side runs the other way after the steps, so its low X or Y end becomes its high end. */
+function reverses(side: WallSide, steps: Step[]): boolean {
+  let along = side === "TOP" || side === "BOTTOM" ? { x: 1, y: 0 } : { x: 0, y: 1 };
+  for (const step of steps) along = step === "MIRROR" ? { x: -along.x, y: along.y } : { x: along.y, y: -along.x };
+  return along.x + along.y < 0;
+}
+
+interface GridState {
+  x: number[];
+  y: number[];
+}
+
+/** Grid lines (absolute, from 0) after the steps. Turning clockwise puts the old Y lines along X. */
+function orientGrid(grid: GridState, steps: Step[]): GridState {
+  let { x, y } = grid;
+  for (const step of steps) {
+    const width = x[x.length - 1]!;
+    const flipped = x.map((value) => width - value).reverse();
+    if (step === "MIRROR") x = flipped;
+    else [x, y] = [y, flipped];
+  }
+  return { x, y };
+}
+
+/** Grid-index ranges after the steps; counts are the number of grid lines on each axis, minus one. */
+function orientRange(x: [number, number], y: [number, number], counts: [number, number], steps: Step[]): { x: [number, number]; y: [number, number] } {
+  let [nx, ny] = counts;
+  for (const step of steps) {
+    const flipped: [number, number] = [nx - x[1], nx - x[0]];
+    if (step === "MIRROR") x = flipped;
+    else {
+      [x, y] = [y, flipped];
+      [nx, ny] = [ny, nx];
+    }
+  }
+  return { x, y };
+}
+
+function orientIndices(x: number[], y: number[], counts: [number, number], steps: Step[]): { x: number[]; y: number[] } {
+  let [nx, ny] = counts;
+  for (const step of steps) {
+    const flipped = x.map((index) => nx - index);
+    if (step === "MIRROR") x = flipped;
+    else {
+      [x, y] = [y, flipped];
+      [nx, ny] = [ny, nx];
+    }
+  }
+  return { x: [...x].sort((a, b) => a - b), y: [...y].sort((a, b) => a - b) };
+}
+
+function mm(value: number): string {
+  return `${Number(value.toFixed(1))}mm`;
+}
+
+/** Split a line into its content and a trailing comment (a # outside double quotes). */
+function splitComment(line: string): [string, string] {
+  let quoted = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index]!;
+    if (char === '"' && line[index - 1] !== "\\") quoted = !quoted;
+    if (char === "#" && !quoted) return [line.slice(0, index), line.slice(index)];
+  }
+  return [line, ""];
+}
+
+/** The words of a definition line, keeping quoted strings and bracketed arrays whole. */
+function words(content: string): string[] {
+  const result: string[] = [];
+  let current = "";
+  let quoted = false;
+  let depth = 0;
+  for (const char of content) {
+    if (char === '"') quoted = !quoted;
+    if (!quoted && char === "[") depth += 1;
+    if (!quoted && char === "]") depth -= 1;
+    if (!quoted && depth === 0 && /\s/.test(char)) {
+      if (current) result.push(current);
+      current = "";
+    } else {
+      current += char;
+    }
+  }
+  if (current) result.push(current);
+  return result;
+}
+
+class Line {
+  readonly keyword: string;
+  private readonly fields: Array<[string, string]>;
+
+  constructor(content: string) {
+    const [keyword = "", ...rest] = words(content);
+    this.keyword = keyword;
+    const inferAt = rest.indexOf("INFER");
+    this.fields = (inferAt >= 0 ? rest.slice(0, inferAt) : rest).map((word) => {
+      const equals = word.indexOf("=");
+      return equals < 0 ? [word, ""] : [word.slice(0, equals), word.slice(equals + 1)];
+    });
+  }
+
+  get(key: string): string | undefined {
+    return this.fields.find(([name]) => name === key)?.[1];
+  }
+
+  set(key: string, value: string): void {
+    const field = this.fields.find(([name]) => name === key);
+    if (field) field[1] = value;
+    else this.fields.push([key, value]);
+  }
+
+  toString(): string {
+    return [this.keyword, ...this.fields.map(([key, value]) => (value === "" ? key : `${key}=${value}`))].join(" ");
+  }
+}
+
+function wallLength(plan: ResolvedPlan, room: string, side: WallSide, storey: string | undefined): number | undefined {
+  const space = allSpaces(plan).find((candidate) => candidate.name === room && candidate.storey === storey && candidate.wallLengths)
+    ?? allSpaces(plan).find((candidate) => candidate.name === room && candidate.wallLengths);
+  return space?.wallLengths?.[side];
+}
+
+function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: Step[], counts: [number, number], mirror: boolean): boolean {
+  const atLine = (candidate: { location: { line: number } }): boolean => candidate.location.line === definition.location.line;
+  switch (definition.kind) {
+    case "grid": {
+      const grid = orientGrid({ x: plan.grid!.x, y: plan.grid!.y }, steps);
+      line.set("LINES_X", `[${grid.x.slice(1).map(mm).join(",")}]`);
+      line.set("LINES_Y", `[${grid.y.slice(1).map(mm).join(",")}]`);
+      return true;
+    }
+    case "room":
+    case "terrace":
+    case "stair":
+    case "void": {
+      const range = orientRange(
+        [Number(definition.x[0].value), Number(definition.x[1].value)],
+        [Number(definition.y[0].value), Number(definition.y[1].value)],
+        counts,
+        steps
+      );
+      line.set("X", `[${range.x.join(",")}]`);
+      line.set("Y", `[${range.y.join(",")}]`);
+      if (definition.kind === "stair") {
+        if (definition.up) line.set("UP", mapSide(definition.up, steps));
+        if (definition.turn && mirror) line.set("TURN", OTHER_END[definition.turn]!);
+      }
+      return true;
+    }
+    case "bearing": {
+      const indices = orientIndices(definition.x.map((value) => Number(value.value)), definition.y.map((value) => Number(value.value)), counts, steps);
+      if (indices.x.length > 0) line.set("X", `[${indices.x.join(",")}]`);
+      if (indices.y.length > 0) line.set("Y", `[${indices.y.join(",")}]`);
+      if (indices.x.length === 0 && line.get("X") !== undefined) line.set("X", "[]");
+      if (indices.y.length === 0 && line.get("Y") !== undefined) line.set("Y", "[]");
+      return true;
+    }
+    case "opening": {
+      const opening = plan.openings.find((candidate) => !candidate.inferred && atLine(candidate));
+      if (!opening) return false;
+      const flip = reverses(opening.side, steps);
+      const hinge = opening.hinge && (mirror ? OTHER_END[opening.hinge]! : opening.hinge);
+      if (definition.between) {
+        line.set("SIDE", mapSide(opening.side, steps));
+        const at = definition.at ?? "START";
+        line.set("AT", flip ? OTHER_END[at] ?? at : at);
+      } else {
+        const room = opening.wall.slice(0, opening.wall.length - opening.side.length - 1);
+        const total = wallLength(plan, room, opening.side, opening.storey);
+        if (total === undefined) return false;
+        line.set("WALL", `${room}_${mapSide(opening.side, steps)}`);
+        line.set("OFFSET", mm(flip ? total - opening.offset - opening.width : opening.offset));
+      }
+      if (hinge && opening.type === "DOOR") line.set("HINGE", hinge);
+      return true;
+    }
+    case "furniture": {
+      const item = plan.furniture.find(atLine);
+      if (!item) return false;
+      const flip = reverses(item.side, steps);
+      const room = item.wall.slice(0, item.wall.length - item.side.length - 1);
+      const total = wallLength(plan, room, item.side, item.storey);
+      if (total === undefined) return false;
+      line.set("WALL", `${room}_${mapSide(item.side, steps)}`);
+      line.set("OFFSET", mm(flip ? total - item.offset - item.width : item.offset));
+      if (flip) {
+        for (const key of ["NIGHTSTANDS", "CORNER", "CHAISE"]) {
+          const end = line.get(key);
+          if (end && OTHER_END[end]) line.set(key, OTHER_END[end]!);
+        }
+      }
+      return true;
+    }
+    default:
+      return true;
+  }
+}
+
+/**
+ * The source of the same plan mirrored left to right (when `mirror`) and then turned `quarterTurns` × 90° clockwise,
+ * as drawn. Returns the source unchanged when it has errors or there is nothing to turn.
+ */
+export function orientSource(source: string, quarterTurns: number, mirror = false): string {
+  const steps = stepsFor(quarterTurns, mirror);
+  if (steps.length === 0) return source;
+  const parsed = parsePlan(source);
+  const plan = resolvePlan(parsed.document, parsed.diagnostics);
+  if (!plan.grid || plan.diagnostics.some((diagnostic) => diagnostic.severity === "error")) return source;
+  const counts: [number, number] = [plan.grid.x.length - 1, plan.grid.y.length - 1];
+  const lines = source.replace(/^﻿/, "").split(/\r?\n/);
+  const drop = new Set<number>();
+  for (const definition of parsed.document.definitions) {
+    const index = definition.location.line - 1;
+    // Generated counterparts (lines that start with INFER) are recomputed from the turned plan.
+    if (definition.kind === "opening" && definition.isInferred) {
+      drop.add(index);
+      continue;
+    }
+    const [content, comment] = splitComment(lines[index] ?? "");
+    const line = new Line(content.trim());
+    if (!rewrite(definition, line, plan, steps, counts, mirror)) return source;
+    const indent = /^\s*/.exec(content)?.[0] ?? "";
+    lines[index] = `${indent}${line.toString()}${comment ? ` ${comment.trim()}` : ""}`;
+  }
+  return lines.filter((_, index) => !drop.has(index)).join("\n");
+}

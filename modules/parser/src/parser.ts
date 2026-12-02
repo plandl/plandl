@@ -222,6 +222,12 @@ class LineParser {
   }
 }
 
+/** Sides used to be compass words; name the side that replaces one. */
+function compassHint(value: string | undefined): string {
+  const side = ({ NORTH: "TOP", SOUTH: "BOTTOM", WEST: "LEFT", EAST: "RIGHT" } as Record<string, string>)[value ?? ""];
+  return side ? ` (sides are no longer compass directions: ${value} is now ${side})` : "";
+}
+
 function scalar(value: ParameterValue | undefined): Scalar | undefined {
   return value !== undefined && !Array.isArray(value) && typeof value !== "string" ? value : undefined;
 }
@@ -354,8 +360,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (name === undefined || name.length === 0) invalid("NAME", "a nonempty string");
     if (x?.length !== 2) invalid("X", "an array of two grid indices");
     if (y?.length !== 2) invalid("Y", "an array of two grid indices");
-    if (keyword === "STAIR" && fields.UP !== undefined && !["NORTH", "SOUTH", "EAST", "WEST"].includes(up ?? "")) {
-      invalid("UP", "NORTH, SOUTH, EAST, or WEST: the direction you walk going up");
+    if (keyword === "STAIR" && fields.UP !== undefined && !["TOP", "BOTTOM", "LEFT", "RIGHT"].includes(up ?? "")) {
+      invalid("UP", `TOP, BOTTOM, LEFT, or RIGHT: the direction you walk going up${compassHint(up)}`);
     }
     const turn = stringValue(fields.TURN);
     if (fields.TURN !== undefined && turn !== "LEFT" && turn !== "RIGHT") {
@@ -462,7 +468,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       at = stringValue(fields.AT);
       if (fields.AT !== undefined && at !== "START" && at !== "CENTER" && at !== "END") invalid("AT", "START, CENTER, or END");
       betweenSide = stringValue(fields.SIDE);
-      if (fields.SIDE !== undefined && !["NORTH", "SOUTH", "EAST", "WEST"].includes(betweenSide ?? "")) invalid("SIDE", "NORTH, SOUTH, EAST, or WEST");
+      if (fields.SIDE !== undefined && !["TOP", "BOTTOM", "LEFT", "RIGHT"].includes(betweenSide ?? "")) invalid("SIDE", `TOP, BOTTOM, LEFT, or RIGHT${compassHint(betweenSide)}`);
     } else {
       if (fields.AT !== undefined || fields.SIDE !== undefined) parser.error("CONFLICTING_PARAMETERS", `${keyword} AT and SIDE are only used with BETWEEN.`, keywordToken);
       missing("WALL");
@@ -474,7 +480,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     const width = scalar(fields.WIDTH);
     const hinge = stringValue(fields.HINGE);
     const swing = stringValue(fields.OPENING);
-    if (!usesBetween && !wall) invalid("WALL", "a room wall string such as Bedroom_EAST");
+    if (!usesBetween && !wall) invalid("WALL", "a room wall string such as Bedroom_RIGHT");
     if (!usesBetween && !offset) invalid("OFFSET", "a scalar");
     if (!width) invalid("WIDTH", "a scalar");
     if (hinge !== undefined && hinge !== "LEFT" && hinge !== "RIGHT") invalid("HINGE", "LEFT or RIGHT");
@@ -490,7 +496,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       wall: usesBetween ? undefined : wall!,
       offset: usesBetween ? undefined : offset!,
       between,
-      betweenSide: betweenSide as "NORTH" | "SOUTH" | "EAST" | "WEST" | undefined,
+      betweenSide: betweenSide as "TOP" | "BOTTOM" | "RIGHT" | "LEFT" | undefined,
       at: at as "START" | "CENTER" | "END" | undefined,
       width: width!,
       hinge: hinge as "LEFT" | "RIGHT" | undefined,
@@ -511,7 +517,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   const padding = scalar(fields.PADDING);
   const width = scalar(fields.WIDTH);
   const depth = scalar(fields.DEPTH);
-  if (!wall) invalid("WALL", "a room wall string such as Bedroom_SOUTH");
+  if (!wall) invalid("WALL", "a room wall string such as Bedroom_BOTTOM");
   if (!offset) invalid("OFFSET", "a scalar");
   if (fields.PADDING !== undefined && !padding) invalid("PADDING", "a scalar");
   if (!width) invalid("WIDTH", "a scalar");
