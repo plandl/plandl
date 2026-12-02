@@ -78,6 +78,7 @@ DEFAULT [INNER_THICKNESS=length] [BEARING_THICKNESS=length] [OUTER_THICKNESS=len
 BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
 <FURNITURE> WALL=RoomName_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length] [CLEARANCE=length]
 BED ... [NIGHTSTANDS=START|END|BOTH]
+TABLE ... [CHAIRS=[FRONT|BACK|START|END,...]]
 SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
 WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [CURTAINS=TRUE] [CLEARANCE=length]
 DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [CLEARANCE=length]
@@ -196,6 +197,9 @@ FURNITURE
 - SOFA CORNER=START|END makes an L-shaped corner sofa: WIDTH is its whole length on the wall, DEPTH the seat, and at
   that end a second seated side runs RETURN (default ${SOFA_RETURNS.CORNER}mm) from the wall. CHAISE=START|END instead adds a chaise
   longue there, RETURN default ${SOFA_RETURNS.CHAISE}mm. Put a corner sofa's CORNER end in the room's corner to use both walls.
+- TABLE CHAIRS lists the sides chairs stand on: FRONT (away from the wall), BACK (toward it), START, END; [] for
+  none. Without it, chairs stand on the front and back, and at both ends of a table at least ${TABLE_END_CHAIR_DEPTH}mm deep.
+  Leave BACK out to stand a table against its wall: TABLE WALL=Kitchen_TOP OFFSET=1m WIDTH=1.2m CHAIRS=[FRONT,START,END]
 - ARMCHAIR is a single seat; LOUNGER is a sun lounger for a terrace, its backrest against the wall.
 - TV_STAND is a low cabinet with the screen at its back. It keeps a ${FURNITURE_CLEARANCES.TV_STAND.depth}mm viewing zone in front; seat a sofa
   facing it about 2-3m from the screen: on the opposite wall, or on the same side with PADDING so it stands free.
@@ -213,8 +217,9 @@ CLEARANCES
 ${clearanceTable}
 - Where two sides that meet at a corner both have a clearance, the corner between them is clear too, as deep as
   both, so the free floor runs on round the item: all round a TABLE, round the foot of a double BED.
-- TABLE chairs stand on the front and back, one per ${TABLE_CHAIR_SPACING}mm of WIDTH, and at each end of a table at least
-  ${TABLE_END_CHAIR_DEPTH}mm deep; sides with chairs keep ${FURNITURE_CLEARANCES.TABLE.depth}mm, sides without ${FURNITURE_CLEARANCES.TABLE.walkway}mm.
+- TABLE chairs stand on the sides CHAIRS names (by default front and back, one per ${TABLE_CHAIR_SPACING}mm of WIDTH, and each end of
+  a table at least ${TABLE_END_CHAIR_DEPTH}mm deep). Sides with chairs keep ${FURNITURE_CLEARANCES.TABLE.depth}mm; sides without keep a ${FURNITURE_CLEARANCES.TABLE.walkway}mm walkway,
+  or nothing where a wall is nearer than that (PADDING behind the table, the free wall beyond an end).
 - A single BED (WIDTH under ${DOUBLE_BED_WIDTH}mm) keeps its side clearance on one end only: the one with more free wall
   beside it. Push it into a corner and it is used from its open side.
 - Kitchen units (CABINET, SINK, OVEN, FRIDGE, DISHWASHER, WASHER) on perpendicular walls meet in the corner of an L

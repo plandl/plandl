@@ -218,6 +218,8 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
           const end = line.get(key);
           if (end && OTHER_END[end]) line.set(key, OTHER_END[end]!);
         }
+        const chairs = line.get("CHAIRS");
+        if (chairs) line.set("CHAIRS", chairs.replace(/\b(START|END)\b/g, (end) => OTHER_END[end]!));
       }
       return true;
     }

@@ -43,6 +43,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS"], inferred: ["DEPTH"] };
+  if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS"], inferred: ["DEPTH"] };
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
   if ((FURNITURE_TYPES as readonly string[]).includes(command)) return { explicit: FURNITURE_FIELDS, inferred: ["DEPTH"] };
   return undefined;
@@ -528,6 +529,12 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   if (fields.NIGHTSTANDS !== undefined && nightstands !== "START" && nightstands !== "END" && nightstands !== "BOTH") {
     invalid("NIGHTSTANDS", "START, END, or BOTH");
   }
+  // CHAIRS=[FRONT,START,END]: the sides of a TABLE that seat people; one side may be written without brackets.
+  const faces = ["FRONT", "BACK", "START", "END"];
+  const chairs = fields.CHAIRS === undefined ? undefined : typeof fields.CHAIRS === "string" ? [fields.CHAIRS] : stringArray(fields.CHAIRS);
+  if (fields.CHAIRS !== undefined && (!chairs || chairs.some((side) => !faces.includes(side)) || new Set(chairs).size !== chairs.length)) {
+    invalid("CHAIRS", "a list of the sides with chairs, each once: FRONT, BACK, START, END (for example [FRONT,START,END]), or [] for none");
+  }
   let wing: FurnitureDefinition["wing"];
   for (const shape of ["CORNER", "CHAISE"] as const) {
     if (fields[shape] === undefined) continue;
@@ -554,6 +561,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     depth,
     clearance,
     nightstands: nightstands as FurnitureDefinition["nightstands"],
+    ...(chairs ? { chairs: chairs as FurnitureDefinition["chairs"] } : {}),
     wing,
     reach,
     inferred,
