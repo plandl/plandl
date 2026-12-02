@@ -6,6 +6,7 @@ import {
   DEFAULT_STOREY_HEIGHT,
   DEFAULT_WALLS,
   DOUBLE_BED_WIDTH,
+  tableChairs,
   FURNITURE_CLEARANCES,
   FURNITURE_DEPTHS,
   NIGHTSTAND_WIDTH,
@@ -207,27 +208,49 @@ function edgeRectangle(a: Point, b: Point, out: Point, depth: number): Point[] {
   return [a, b, { x: b.x + out.x * depth, y: b.y + out.y * depth }, { x: a.x + out.x * depth, y: a.y + out.y * depth }];
 }
 
-/** The clear floor a piece of furniture needs, from its footprint, depth deep. */
-function furnitureClearance(furniture: ResolvedFurniture, depth: number): ResolvedClearance[] {
-  if (depth <= 0) return [];
+/**
+ * The clear floor a piece of furniture needs, from its footprint: depth deep, or for a TABLE `depth` on the sides
+ * with chairs and the rule's walkway on the others, unless `override` (CLEARANCE=length) sets every side.
+ * `room` is the free wall beside each end of the piece, which picks the side a single bed is used from.
+ * Where two sides that meet at a corner both have a clearance, a corner piece fills the gap between them.
+ */
+function furnitureClearance(
+  furniture: ResolvedFurniture,
+  depth: number,
+  override: number | undefined,
+  room: { start: number; end: number }
+): ResolvedClearance[] {
   const rule = FURNITURE_CLEARANCES[furniture.type];
   const [origin, alongEnd, , inwardEnd] = furniture.footprint as [Point, Point, Point, Point];
   const along = { x: (alongEnd.x - origin.x) / furniture.width, y: (alongEnd.y - origin.y) / furniture.width };
   const inward = { x: (inwardEnd.x - origin.x) / furniture.depth, y: (inwardEnd.y - origin.y) / furniture.depth };
   const at = (a: number, d: number): Point => ({ x: origin.x + along.x * a + inward.x * d, y: origin.y + along.y * a + inward.y * d });
   const back = (vector: Point): Point => ({ x: -vector.x, y: -vector.y });
-  const result: ResolvedClearance[] = [];
   const { width, depth: itemDepth } = furniture;
-  if (rule.front) {
+  // How deep each side is, 0 where it has none.
+  const chairs = furniture.type === "TABLE" ? tableChairs(width, itemDepth) : undefined;
+  const sideDepth = (seated: boolean): number => override ?? (chairs && !seated ? rule.walkway ?? depth : depth);
+  const double = width >= DOUBLE_BED_WIDTH - EPSILON;
+  const singleEnd: FurnitureEnd = room.start > room.end + EPSILON ? "START" : "END";
+  const hasEnd = (end: FurnitureEnd): boolean => rule.ends === true || (rule.ends === "BED" && (double || end === singleEnd));
+  const front = rule.front ? sideDepth(true) : 0;
+  const behind = rule.back ? sideDepth(true) : 0;
+  const start = hasEnd("START") ? sideDepth(chairs?.ends ?? true) : 0;
+  const end = hasEnd("END") ? sideDepth(chairs?.ends ?? true) : 0;
+  const result: ResolvedClearance[] = [];
+  if (front > 0) {
     const frontWidth = Math.max(width, rule.minWidth ?? 0);
-    const start = (width - frontWidth) / 2;
-    result.push({ where: "FRONT", depth, area: edgeRectangle(at(start, itemDepth), at(start + frontWidth, itemDepth), inward, depth) });
+    const from = (width - frontWidth) / 2;
+    result.push({ where: "FRONT", depth: front, area: edgeRectangle(at(from, itemDepth), at(from + frontWidth, itemDepth), inward, front) });
   }
-  if (rule.back) result.push({ where: "BACK", depth, area: edgeRectangle(at(0, 0), at(width, 0), back(inward), depth) });
-  if (rule.ends === true || (rule.ends === "DOUBLE" && width >= DOUBLE_BED_WIDTH - EPSILON)) {
-    result.push({ where: "START", depth, area: edgeRectangle(at(0, 0), at(0, itemDepth), back(along), depth) });
-    result.push({ where: "END", depth, area: edgeRectangle(at(width, 0), at(width, itemDepth), along, depth) });
-  }
+  if (behind > 0) result.push({ where: "BACK", depth: behind, area: edgeRectangle(at(0, 0), at(width, 0), back(inward), behind) });
+  if (start > 0) result.push({ where: "START", depth: start, area: edgeRectangle(at(0, 0), at(0, itemDepth), back(along), start) });
+  if (end > 0) result.push({ where: "END", depth: end, area: edgeRectangle(at(width, 0), at(width, itemDepth), along, end) });
+  // Corners: each carries the front or back clearance on past the end, as deep as it and as wide as the end's.
+  if (front > 0 && start > 0) result.push({ where: "FRONT_START", depth: front, area: edgeRectangle(at(0, itemDepth), at(-start, itemDepth), inward, front) });
+  if (front > 0 && end > 0) result.push({ where: "FRONT_END", depth: front, area: edgeRectangle(at(width, itemDepth), at(width + end, itemDepth), inward, front) });
+  if (behind > 0 && start > 0) result.push({ where: "BACK_START", depth: behind, area: edgeRectangle(at(0, 0), at(-start, 0), back(inward), behind) });
+  if (behind > 0 && end > 0) result.push({ where: "BACK_END", depth: behind, area: edgeRectangle(at(width, 0), at(width + end, 0), back(inward), behind) });
   return result;
 }
 
@@ -853,10 +876,11 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const standardClearance = definition.furnitureType === "SINK" && roomType && BASIN_ROOMS.includes(roomType)
       ? BASIN_CLEARANCE
       : FURNITURE_CLEARANCES[definition.furnitureType].depth;
-    const clearance = definition.clearance
+    const override = definition.clearance
       ? length(definition.clearance, `${definition.furnitureType} CLEARANCE`, diagnostics, true)
-      : standardClearance;
-    resolved.clearance = furnitureClearance(resolved, clearance);
+      : undefined;
+    const wallLength = segment.end - segment.start;
+    resolved.clearance = override === 0 ? [] : furnitureClearance(resolved, standardClearance, override, { start: localOffset, end: wallLength - localOffset - width });
     plan.furniture.push(resolved);
   }
 
