@@ -214,7 +214,8 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       line.set("WALL", `${room}_${mapSide(item.side, steps)}`);
       line.set("OFFSET", mm(flip ? total - item.offset - item.width : item.offset));
       if (flip) {
-        for (const key of ["NIGHTSTANDS", "CORNER", "CHAISE"]) {
+        // Ends named by NIGHTSTANDS, a sofa's CORNER or CHAISE, and a shaped SHOWER (QUADRANT, PENTAGON, CORNER, WALK_IN).
+        for (const key of ["NIGHTSTANDS", "CORNER", "CHAISE", "QUADRANT", "PENTAGON", "WALK_IN"]) {
           const end = line.get(key);
           if (end && OTHER_END[end]) line.set(key, OTHER_END[end]!);
         }
