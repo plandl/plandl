@@ -11,10 +11,13 @@ import {
   FURNITURE_DEPTHS,
   NIGHTSTAND_WIDTH,
   PASSAGE_CLEARANCE,
+  SHOWER_SHAPE_RULES,
   SOFA_RETURNS,
   WINDOW_CLEARANCE
 } from "./defaults.js";
 import { layOutFlights, winderCount } from "./stairs.js";
+import { showerGeometry } from "./shower.js";
+import type { LocalPoint } from "./shower.js";
 import { analyzePlan } from "./analyze.js";
 import { OUTSIDE } from "./types.js";
 import type {
@@ -880,7 +883,25 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ? length(definition.clearance, `${definition.furnitureType} CLEARANCE`, diagnostics, true)
       : undefined;
     const wallLength = segment.end - segment.start;
-    resolved.clearance = override === 0 ? [] : furnitureClearance(resolved, standardClearance, override, { start: localOffset, end: wallLength - localOffset - width });
+    if (definition.enclosure) {
+      // A shaped shower: its tray's outline, and the activity space in front of its entry only.
+      const { shape, at } = definition.enclosure;
+      resolved.enclosure = { shape, at };
+      const geometry = showerGeometry(width, depth, shape, at);
+      const [origin, alongEnd, , inwardEnd] = footprint as [Point, Point, Point, Point];
+      const toPlan = ({ a, d }: LocalPoint): Point => {
+        const along = geometry.mirrored ? width - a : a;
+        return {
+          x: origin.x + (alongEnd.x - origin.x) * along / width + (inwardEnd.x - origin.x) * d / depth,
+          y: origin.y + (alongEnd.y - origin.y) * along / width + (inwardEnd.y - origin.y) * d / depth
+        };
+      };
+      if (shape === "QUADRANT" || shape === "PENTAGON") resolved.outline = geometry.outline.map(toPlan);
+      const clearDepth = override ?? SHOWER_SHAPE_RULES[shape].depth;
+      resolved.clearance = clearDepth === 0 ? [] : [{ where: "FRONT", depth: clearDepth, area: geometry.clearance(clearDepth).map(toPlan) }];
+    } else {
+      resolved.clearance = override === 0 ? [] : furnitureClearance(resolved, standardClearance, override, { start: localOffset, end: wallLength - localOffset - width });
+    }
     plan.furniture.push(resolved);
   }
 
