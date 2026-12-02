@@ -77,6 +77,12 @@ function mm(value: number): string {
   return `${Number(value.toFixed(1))}mm`;
 }
 
+/** Grid lines read best in metres when they fall on a whole 100 mm: 3.5m, but 3795mm. */
+function gridLength(value: number): string {
+  const rounded = Number(value.toFixed(1));
+  return rounded % 100 === 0 ? `${rounded / 1000}m` : mm(rounded);
+}
+
 /** Split a line into its content and a trailing comment (a # outside double quotes). */
 function splitComment(line: string): [string, string] {
   let quoted = false;
@@ -149,8 +155,8 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
   switch (definition.kind) {
     case "grid": {
       const grid = orientGrid({ x: plan.grid!.x, y: plan.grid!.y }, steps);
-      line.set("LINES_X", `[${grid.x.slice(1).map(mm).join(",")}]`);
-      line.set("LINES_Y", `[${grid.y.slice(1).map(mm).join(",")}]`);
+      line.set("LINES_X", `[${grid.x.slice(1).map(gridLength).join(",")}]`);
+      line.set("LINES_Y", `[${grid.y.slice(1).map(gridLength).join(",")}]`);
       return true;
     }
     case "room":

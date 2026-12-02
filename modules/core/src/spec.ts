@@ -242,6 +242,7 @@ COMMANDS
 plandl check <file> [--json] [--strict] [--quiet]
 plandl infer <file> [--write | -o file]
 plandl compile <file> [--output file.svg] [--grid] [--clearances] [--storey name] [--rotate 90|180|270] [--mirror]   (storeys side by side unless --storey)
+plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the source turned: _TOP stays the wall drawn on top)
 plandl describe <file>
 plandl defaults [--json]
 plandl spec
