@@ -14,10 +14,11 @@ Commands:
                               --strict fails on warnings; --quiet omits the room table
   infer <file> [--write | -o file]
                               Write computed facts back into the source after INFER
-  compile <file> [-o file] [--grid] [--clearances] [--storey name]
+  compile <file> [-o file] [--grid] [--clearances] [--storey name] [--rotate deg] [--mirror]
                               Render a plan as deterministic SVG, optionally with grid lines
                               and the clear floor furniture, doors and windows need.
-                              Storeys are drawn side by side; --storey draws one
+                              Storeys are drawn side by side; --storey draws one.
+                              --rotate 90|180|270 turns it clockwise; --mirror flips it
   describe <file>             Write normalized resolved JSON
   defaults [--json]           List default wall thicknesses
   spec                        Print the compact language specification
@@ -166,7 +167,13 @@ export function runCli(args: string[]): number {
           return 2;
         }
       }
-      const svg = renderSvg(plan, { grid: rest.includes("--grid"), clearances: rest.includes("--clearances"), storey });
+      const rotation = option(rest, "--rotate");
+      const rotate = rotation === undefined ? 0 : Number(rotation);
+      if (![0, 90, 180, 270].includes(rotate)) {
+        console.error("plandl: --rotate takes 0, 90, 180 or 270 (degrees clockwise).");
+        return 2;
+      }
+      const svg = renderSvg(plan, { grid: rest.includes("--grid"), clearances: rest.includes("--clearances"), storey, rotate, mirror: rest.includes("--mirror") });
       const output = option(rest, "--output", "-o");
       if (output) {
         const path = resolve(output);
