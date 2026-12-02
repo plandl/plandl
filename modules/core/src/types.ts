@@ -121,6 +121,8 @@ export type FurnitureType = typeof FURNITURE_TYPES[number];
 export type WallSide = "TOP" | "BOTTOM" | "RIGHT" | "LEFT";
 /** Which end of a piece along its wall: START is the low X or Y end, END the high one. */
 export type FurnitureEnd = "START" | "END";
+/** A side of a piece of furniture: FRONT away from its wall, BACK toward it, START and END its two ends. */
+export type FurnitureFace = "FRONT" | "BACK" | "START" | "END";
 /** A SOFA's L-shaped part: a CORNER sofa has a second seated side, a CHAISE sofa a lounge seat. */
 export type SofaWing = "CORNER" | "CHAISE";
 
@@ -138,6 +140,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   nightstands?: FurnitureEnd | "BOTH";
   /** SOFA: a corner or chaise at one end. */
   wing?: { shape: SofaWing; at: FurnitureEnd };
+  /** TABLE: the sides chairs stand on, as written. */
+  chairs?: FurnitureFace[];
   /** SOFA with CORNER or CHAISE: how far that end reaches from the wall. */
   reach?: Scalar;
   inferred: InferredProperties;
@@ -305,6 +309,8 @@ export interface ResolvedFurniture {
   nightstands?: FurnitureEnd[];
   /** SOFA: the corner or chaise, reaching `reach` from the wall at one end. */
   wing?: { shape: SofaWing; at: FurnitureEnd; reach: number };
+  /** TABLE: the sides chairs stand on, from CHAIRS or the default (front, back, and the ends of a deep table). */
+  chairs?: FurnitureFace[];
   location: SourceLocation;
 }
 
