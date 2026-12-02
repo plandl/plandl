@@ -1,4 +1,4 @@
-import type { FurnitureType, RoomType, WallDefaults } from "./types.js";
+import type { FurnitureFace, FurnitureType, RoomType, WallDefaults } from "./types.js";
 
 export interface DefaultEntry {
   name: "INNER_THICKNESS" | "BEARING_THICKNESS" | "OUTER_THICKNESS";
@@ -57,7 +57,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   OVEN: "600mm",
   SOFA: "1800-2600mm; a CORNER or CHAISE sofa 2400-3000mm",
   ARMCHAIR: "800-950mm",
-  TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep",
+  TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep; CHAIRS lists the sides",
   ISLAND: "1200-2000mm",
   TOILET: "400-600mm",
   SHOWER: "800-1000mm",
@@ -86,7 +86,7 @@ export interface ClearanceRule {
    * one end of a single bed, the one with more free wall beside it, as a single bed may stand with its side to a wall.
    */
   ends?: boolean | "BED";
-  /** TABLE: the depth on a side without chairs, a walkway past the table. */
+  /** TABLE: the depth on a side without chairs, a walkway past the table; none where a wall is nearer than this. */
   walkway?: number;
   /** The front clearance is at least this wide, centred on the item (the activity space in front of a toilet). */
   minWidth?: number;
@@ -102,15 +102,18 @@ export const BASIN_CLEARANCE = 700;
 export const DOUBLE_BED_WIDTH = 1200;
 /** TABLE: one chair per this much WIDTH, on the front and on the back. */
 export const TABLE_CHAIR_SPACING = 650;
-/** TABLE: a table at least this deep also seats one at each end. */
+/** TABLE without CHAIRS: a table at least this deep also seats one at each end. */
 export const TABLE_END_CHAIR_DEPTH = 700;
 
 /**
- * The chairs drawn round a TABLE of this size: `perSide` on the front and the same on the back, and one at each end
- * when `ends`. The renderer draws them and the clearance is deeper on the sides they stand on, so both use this.
+ * The chairs drawn round a TABLE of this size: `perSide` on the front and on the back where those sides have chairs,
+ * and one at each end that has them. `sides` is CHAIRS as written, or by default the front and back, and the ends of
+ * a table at least TABLE_END_CHAIR_DEPTH deep. The renderer draws the chairs, and the checker counts them and makes
+ * the clearance deeper on their sides, so all of them use this.
  */
-export function tableChairs(width: number, depth: number): { perSide: number; ends: boolean } {
-  return { perSide: Math.max(1, Math.floor(width / TABLE_CHAIR_SPACING)), ends: depth >= TABLE_END_CHAIR_DEPTH };
+export function tableChairs(width: number, depth: number, sides?: readonly FurnitureFace[]): { perSide: number; sides: FurnitureFace[] } {
+  const chosen: FurnitureFace[] = sides ? [...sides] : ["FRONT", "BACK", ...(depth >= TABLE_END_CHAIR_DEPTH ? ["START", "END"] as const : [])];
+  return { perSide: Math.max(1, Math.floor(width / TABLE_CHAIR_SPACING)), sides: chosen };
 }
 /** Room types where a SINK is a basin, with BASIN_CLEARANCE in front. */
 export const BASIN_ROOMS: readonly RoomType[] = ["BATHROOM", "WC", "UTILITY"];
@@ -124,7 +127,7 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   OVEN: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and the work aisle" },
   SOFA: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
   ARMCHAIR: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
-  TABLE: { depth: 1100, front: true, back: true, ends: true, walkway: 700, reason: "on every side of the top that has chairs: 750mm to pull a chair out and sit, and room to walk behind it (NKBA asks 44in, about 1100mm, to pass a seated diner); 700mm on a side without chairs (the ends of a table under 700mm deep), a walkway past it" },
+  TABLE: { depth: 1100, front: true, back: true, ends: true, walkway: 700, reason: "on every side of the top that has chairs: 750mm to pull a chair out and sit, and room to walk behind it (NKBA asks 44in, about 1100mm, to pass a seated diner); 700mm on a side without chairs, a walkway past it, unless a wall is nearer than that (CHAIRS=[FRONT,START,END] for a table against its wall)" },
   ISLAND: { depth: KITCHEN_CLEARANCE, front: true, back: true, reason: "on both long sides: the work aisles" },
   TOILET: { depth: 600, front: true, minWidth: 800, reason: "in front, at least 800mm wide, centred: the activity space" },
   SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off" },

@@ -23,6 +23,7 @@ import type {
   DoorHinge,
   DoorSwing,
   FurnitureEnd,
+  FurnitureFace,
   OpeningDefinition,
   PlanDocument,
   Point,
@@ -211,7 +212,9 @@ function edgeRectangle(a: Point, b: Point, out: Point, depth: number): Point[] {
 /**
  * The clear floor a piece of furniture needs, from its footprint: depth deep, or for a TABLE `depth` on the sides
  * with chairs and the rule's walkway on the others, unless `override` (CLEARANCE=length) sets every side.
- * `room` is the free wall beside each end of the piece, which picks the side a single bed is used from.
+ * `room` is the free wall beside each end of the piece, which picks the side a single bed is used from. A TABLE's
+ * side without chairs nearer a wall than the walkway (its PADDING behind it, the free wall beyond an end) keeps no
+ * clearance: nobody walks there, so a table can stand against its wall or in a corner.
  * Where two sides that meet at a corner both have a clearance, a corner piece fills the gap between them.
  */
 function furnitureClearance(
@@ -228,15 +231,20 @@ function furnitureClearance(
   const back = (vector: Point): Point => ({ x: -vector.x, y: -vector.y });
   const { width, depth: itemDepth } = furniture;
   // How deep each side is, 0 where it has none.
-  const chairs = furniture.type === "TABLE" ? tableChairs(width, itemDepth) : undefined;
-  const sideDepth = (seated: boolean): number => override ?? (chairs && !seated ? rule.walkway ?? depth : depth);
+  const chairs = furniture.chairs;
+  const gap: Record<FurnitureFace, number> = { FRONT: Infinity, BACK: furniture.padding, START: room.start, END: room.end };
+  const sideDepth = (face: FurnitureFace): number => {
+    if (!chairs || chairs.includes(face)) return override ?? depth;
+    const walkway = rule.walkway ?? depth;
+    return gap[face] < walkway - EPSILON ? 0 : override ?? walkway;
+  };
   const double = width >= DOUBLE_BED_WIDTH - EPSILON;
   const singleEnd: FurnitureEnd = room.start > room.end + EPSILON ? "START" : "END";
   const hasEnd = (end: FurnitureEnd): boolean => rule.ends === true || (rule.ends === "BED" && (double || end === singleEnd));
-  const front = rule.front ? sideDepth(true) : 0;
-  const behind = rule.back ? sideDepth(true) : 0;
-  const start = hasEnd("START") ? sideDepth(chairs?.ends ?? true) : 0;
-  const end = hasEnd("END") ? sideDepth(chairs?.ends ?? true) : 0;
+  const front = rule.front ? sideDepth("FRONT") : 0;
+  const behind = rule.back ? sideDepth("BACK") : 0;
+  const start = hasEnd("START") ? sideDepth("START") : 0;
+  const end = hasEnd("END") ? sideDepth("END") : 0;
   const result: ResolvedClearance[] = [];
   if (front > 0) {
     const frontWidth = Math.max(width, rule.minWidth ?? 0);
@@ -870,6 +878,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       clearance: [],
       ...(nightstands.length > 0 ? { nightstands } : {}),
       ...(wing ? { wing } : {}),
+      ...(definition.furnitureType === "TABLE" ? { chairs: tableChairs(width, depth, definition.chairs).sides } : {}),
       location: definition.location
     };
     const roomType = segment.room.roomType ?? room.roomType;

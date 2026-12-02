@@ -2,13 +2,14 @@
 // Everything here is a warning: the plan is geometrically valid, but an architect would mark it up.
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
-import { CURTAIN_DEPTH, CURTAIN_STACK, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, WARDROBE_MIN_DEPTH, tableChairs } from "./defaults.js";
+import { CURTAIN_DEPTH, CURTAIN_STACK, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, WARDROBE_MIN_DEPTH } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
 import { OUTSIDE } from "./types.js";
 import type {
   Diagnostic,
+  FurnitureFace,
   FurnitureType,
   InferredProperties,
   ParameterValue,
@@ -821,16 +822,15 @@ function checkCollisions(plan: ResolvedPlan): void {
   }
   const describeFurniture = (item: ResolvedFurniture): string => {
     const name = item.wing ? `${item.wing.shape} SOFA` : item.type;
-    const extra = item.type === "TABLE" ? " with its chairs" : item.type === "DESK" ? " with its chair" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : "";
+    const extra = item.type === "TABLE" ? (item.chairs?.length ? " with its chairs" : "") : item.type === "DESK" ? " with its chair" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : "";
     return `${name}${extra} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)})`;
   };
-  // A TABLE's or DESK's WIDTH x DEPTH is its top. The renderer draws real-size chairs beyond it: on the front and
-  // back of a table and at its ends where tableChairs seats one there (CHAIR_REACH out), and one 450mm chair centred
-  // in front of a desk. Checks count the chairs.
+  // A TABLE's or DESK's WIDTH x DEPTH is its top. The renderer draws real-size chairs beyond it: on the sides of a
+  // table that have them (CHAIR_REACH out), and one 450mm chair centred in front of a desk. Checks count the chairs.
   const occupied = (item: ResolvedFurniture): Point[][] => {
     if (item.type === "TABLE") {
-      const ends = tableChairs(item.width, item.depth).ends ? CHAIR_REACH : 0;
-      return [localRectangle(item, -ends, -CHAIR_REACH, item.width + ends, item.depth + CHAIR_REACH)];
+      const reach = (face: FurnitureFace): number => item.chairs?.includes(face) ? CHAIR_REACH : 0;
+      return [localRectangle(item, -reach("START"), -reach("BACK"), item.width + reach("END"), item.depth + reach("FRONT"))];
     }
     if (item.type === "DESK") {
       const left = item.width / 2 - CHAIR_SIZE / 2;
@@ -966,7 +966,12 @@ function checkCollisions(plan: ResolvedPlan): void {
         ? `but a wall is ${mm(Math.max(0, ahead))} away`
         : `${mm(width)} wide, but a wall cuts ${mm(side)} off its side`;
       intoWall.add(clearance.where);
-      warn(plan, "CLEARANCE_INTO_WALL", `${capitalize(owner.describe)} needs ${mm(clearance.depth)} clear ${where(owner, clearance, "it")}, ${problem}.`, owner.location);
+      // A table side with chairs against a wall: say how to take the chairs off that side.
+      const seated = owner.item?.type === "TABLE" && owner.item.chairs?.includes(clearance.where as FurnitureFace);
+      const hint = seated
+        ? ` If nobody sits on that side, write CHAIRS=[${owner.item!.chairs!.filter((face) => face !== clearance.where).join(",")}] and it may stand against the wall.`
+        : "";
+      warn(plan, "CLEARANCE_INTO_WALL", `${capitalize(owner.describe)} needs ${mm(clearance.depth)} clear ${where(owner, clearance, "it")}, ${problem}.${hint}`, owner.location);
     }
   }
   for (const opening of openings) {
