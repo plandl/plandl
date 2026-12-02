@@ -117,7 +117,7 @@ export const FURNITURE_TYPES = [
 ] as const;
 
 export type FurnitureType = typeof FURNITURE_TYPES[number];
-export type WallSide = "NORTH" | "SOUTH" | "EAST" | "WEST";
+export type WallSide = "TOP" | "BOTTOM" | "RIGHT" | "LEFT";
 /** Which end of a piece along its wall: START is the low X or Y end, END the high one. */
 export type FurnitureEnd = "START" | "END";
 /** A SOFA's L-shaped part: a CORNER sofa has a second seated side, a CHAISE sofa a lounge seat. */
@@ -249,6 +249,8 @@ export interface ResolvedRoom {
   compound: string;
   innerDimensions?: [number, number];
   area: number;
+  /** The usable length of each side, mm: the wall pieces OFFSET runs along, laid end to end. */
+  wallLengths?: Partial<Record<WallSide, number>>;
   location: SourceLocation;
 }
 

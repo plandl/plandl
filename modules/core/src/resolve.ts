@@ -176,11 +176,20 @@ export function wallPoints(wall: ResolvedWall): Point[] {
   return wallPolygon(wall);
 }
 
-/** Unit vector from a wall into the room whose side it is: a SOUTH wall faces north. */
+/** Sides used to be compass words; say which side replaces one, since a plan can be turned and they no longer fit. */
+const COMPASS_SIDES: Readonly<Record<string, WallSide>> = { NORTH: "TOP", SOUTH: "BOTTOM", WEST: "LEFT", EAST: "RIGHT" };
+
+function wallReferenceMessage(wall: string): string {
+  const compass = wall.match(/^(.*)_(NORTH|SOUTH|EAST|WEST)$/);
+  if (compass) return `${wall}: wall sides are TOP, BOTTOM, LEFT, and RIGHT, not compass directions; write ${compass[1]}_${COMPASS_SIDES[compass[2]!]}.`;
+  return `${wall} must use RoomName_TOP, BOTTOM, LEFT, or RIGHT.`;
+}
+
+/** Unit vector from a wall into the room whose side it is: a BOTTOM wall faces up. */
 export function inwardOf(side: WallSide): Point {
-  if (side === "SOUTH") return { x: 0, y: 1 };
-  if (side === "NORTH") return { x: 0, y: -1 };
-  if (side === "WEST") return { x: 1, y: 0 };
+  if (side === "BOTTOM") return { x: 0, y: 1 };
+  if (side === "TOP") return { x: 0, y: -1 };
+  if (side === "LEFT") return { x: 1, y: 0 };
   return { x: -1, y: 0 };
 }
 
@@ -224,7 +233,7 @@ function furnitureClearance(furniture: ResolvedFurniture, depth: number): Resolv
 
 /** The wall pieces an opening cuts through: same grid line, overlapping span, bordering the opening's room. */
 export function openingHostWalls(plan: ResolvedPlan, opening: ResolvedOpening): ResolvedWall[] {
-  const horizontal = opening.side === "NORTH" || opening.side === "SOUTH";
+  const horizontal = opening.side === "TOP" || opening.side === "BOTTOM";
   const along = (point: Point): number => horizontal ? point.x : point.y;
   return plan.walls.filter((wall) => {
     if (!wall.rooms.includes(opening.component)) return false;
@@ -535,23 +544,23 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
 
     if (room.merge.length === 0) {
       const sideFullyOpen = (side: WallSide): boolean => {
-        if (side === "WEST" || side === "EAST") {
-          const xIndex = side === "WEST" ? room.x[0] - 1 : room.x[1];
+        if (side === "LEFT" || side === "RIGHT") {
+          const xIndex = side === "LEFT" ? room.x[0] - 1 : room.x[1];
           for (let yIndex = room.y[0]; yIndex < room.y[1]; yIndex += 1) {
             if (!sameCompound(room, spaceAtCell(xIndex, yIndex))) return false;
           }
         } else {
-          const yIndex = side === "SOUTH" ? room.y[0] - 1 : room.y[1];
+          const yIndex = side === "BOTTOM" ? room.y[0] - 1 : room.y[1];
           for (let xIndex = room.x[0]; xIndex < room.x[1]; xIndex += 1) {
             if (!sameCompound(room, spaceAtCell(xIndex, yIndex))) return false;
           }
         }
         return true;
       };
-      const west = sideFullyOpen("WEST") ? 0 : insideAt("X", room.x[0]);
-      const east = sideFullyOpen("EAST") ? 0 : insideAt("X", room.x[1]);
-      const south = sideFullyOpen("SOUTH") ? 0 : insideAt("Y", room.y[0]);
-      const north = sideFullyOpen("NORTH") ? 0 : insideAt("Y", room.y[1]);
+      const west = sideFullyOpen("LEFT") ? 0 : insideAt("X", room.x[0]);
+      const east = sideFullyOpen("RIGHT") ? 0 : insideAt("X", room.x[1]);
+      const south = sideFullyOpen("BOTTOM") ? 0 : insideAt("Y", room.y[0]);
+      const north = sideFullyOpen("TOP") ? 0 : insideAt("Y", room.y[1]);
       room.innerDimensions = room.type === "TERRACE"
         ? [room.bounds.maxX - room.bounds.minX, room.bounds.maxY - room.bounds.minY]
         : [room.bounds.maxX - room.bounds.minX - west - east, room.bounds.maxY - room.bounds.minY - south - north];
@@ -570,7 +579,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   for (const room of spaces) {
     if (!room.stair || !room.innerDimensions) continue;
     const flight = room.stair;
-    const alongX = flight.up === "EAST" || flight.up === "WEST";
+    const alongX = flight.up === "RIGHT" || flight.up === "LEFT";
     const run = alongX ? room.innerDimensions[0] : room.innerDimensions[1];
     const across = alongX ? room.innerDimensions[1] : room.innerDimensions[0];
     const definition = spaceDefinitions.find((candidate) => candidate.name === room.name);
@@ -695,9 +704,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       }
     };
     for (const room of members) {
-      if (side === "SOUTH" || side === "NORTH") {
-        const yIndex = side === "SOUTH" ? room.y[0] : room.y[1] - 1;
-        const neighborY = side === "SOUTH" ? yIndex - 1 : yIndex + 1;
+      if (side === "BOTTOM" || side === "TOP") {
+        const yIndex = side === "BOTTOM" ? room.y[0] : room.y[1] - 1;
+        const neighborY = side === "BOTTOM" ? yIndex - 1 : yIndex + 1;
         for (let xIndex = room.x[0]; xIndex < room.x[1]; xIndex += 1) {
           if (sameCompound(room, spaceAtCell(xIndex, neighborY))) continue;
           const westOpen = sameCompound(room, spaceAtCell(xIndex - 1, yIndex));
@@ -711,15 +720,15 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
           push({
             start: x[xIndex]! + west,
             end: x[xIndex + 1]! - east,
-            fixed: side === "SOUTH" ? room.bounds.minY + south : room.bounds.maxY - north,
-            centerFixed: side === "SOUTH" ? room.bounds.minY : room.bounds.maxY,
+            fixed: side === "BOTTOM" ? room.bounds.minY + south : room.bounds.maxY - north,
+            centerFixed: side === "BOTTOM" ? room.bounds.minY : room.bounds.maxY,
             room,
             availableDepth: room.bounds.maxY - room.bounds.minY - south - north
           });
         }
       } else {
-        const xIndex = side === "WEST" ? room.x[0] : room.x[1] - 1;
-        const neighborX = side === "WEST" ? xIndex - 1 : xIndex + 1;
+        const xIndex = side === "LEFT" ? room.x[0] : room.x[1] - 1;
+        const neighborX = side === "LEFT" ? xIndex - 1 : xIndex + 1;
         for (let yIndex = room.y[0]; yIndex < room.y[1]; yIndex += 1) {
           if (sameCompound(room, spaceAtCell(neighborX, yIndex))) continue;
           const southOpen = sameCompound(room, spaceAtCell(xIndex, yIndex - 1));
@@ -733,8 +742,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
           push({
             start: y[yIndex]! + south,
             end: y[yIndex + 1]! - north,
-            fixed: side === "WEST" ? room.bounds.minX + west : room.bounds.maxX - east,
-            centerFixed: side === "WEST" ? room.bounds.minX : room.bounds.maxX,
+            fixed: side === "LEFT" ? room.bounds.minX + west : room.bounds.maxX - east,
+            centerFixed: side === "LEFT" ? room.bounds.minX : room.bounds.maxX,
             room,
             availableDepth: room.bounds.maxX - room.bounds.minX - west - east
           });
@@ -758,9 +767,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
 
   for (const definition of document.definitions) {
     if (definition.kind !== "furniture") continue;
-    const match = definition.wall.match(/^(.*)_(NORTH|SOUTH|EAST|WEST)$/);
+    const match = definition.wall.match(/^(.*)_(TOP|BOTTOM|LEFT|RIGHT)$/);
     if (!match || !match[1]) {
-      report(diagnostics, "INVALID_WALL_REFERENCE", `${definition.wall} must use RoomName_NORTH, SOUTH, EAST, or WEST.`, definition.location);
+      report(diagnostics, "INVALID_WALL_REFERENCE", wallReferenceMessage(definition.wall), definition.location);
       continue;
     }
     const roomName = match[1];
@@ -812,13 +821,13 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const alongStart = segment.start + localOffset;
     const alongEnd = alongStart + width;
     let footprint: Point[];
-    if (side === "SOUTH") {
+    if (side === "BOTTOM") {
       const near = segment.fixed + padding;
       footprint = [{ x: alongStart, y: near }, { x: alongEnd, y: near }, { x: alongEnd, y: near + depth }, { x: alongStart, y: near + depth }];
-    } else if (side === "NORTH") {
+    } else if (side === "TOP") {
       const near = segment.fixed - padding;
       footprint = [{ x: alongStart, y: near }, { x: alongEnd, y: near }, { x: alongEnd, y: near - depth }, { x: alongStart, y: near - depth }];
-    } else if (side === "WEST") {
+    } else if (side === "LEFT") {
       const near = segment.fixed + padding;
       footprint = [{ x: near, y: alongStart }, { x: near, y: alongEnd }, { x: near + depth, y: alongEnd }, { x: near + depth, y: alongStart }];
     } else {
@@ -851,11 +860,11 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     plan.furniture.push(resolved);
   }
 
-  const oppositeSide = (side: WallSide): WallSide => side === "NORTH" ? "SOUTH" : side === "SOUTH" ? "NORTH" : side === "EAST" ? "WEST" : "EAST";
-  const alongValue = (point: Point, side: WallSide): number => side === "NORTH" || side === "SOUTH" ? point.x : point.y;
+  const oppositeSide = (side: WallSide): WallSide => side === "TOP" ? "BOTTOM" : side === "BOTTOM" ? "TOP" : side === "RIGHT" ? "LEFT" : "RIGHT";
+  const alongValue = (point: Point, side: WallSide): number => side === "TOP" || side === "BOTTOM" ? point.x : point.y;
   const openingPoints = (segment: WallSegment, side: WallSide, start: number, end: number): { start: Point; end: Point } => ({
-    start: side === "NORTH" || side === "SOUTH" ? { x: start, y: segment.centerFixed } : { x: segment.centerFixed, y: start },
-    end: side === "NORTH" || side === "SOUTH" ? { x: end, y: segment.centerFixed } : { x: segment.centerFixed, y: end }
+    start: side === "TOP" || side === "BOTTOM" ? { x: start, y: segment.centerFixed } : { x: segment.centerFixed, y: start },
+    end: side === "TOP" || side === "BOTTOM" ? { x: end, y: segment.centerFixed } : { x: segment.centerFixed, y: end }
   });
   const hostWalls = (opening: ResolvedOpening): ResolvedWall[] => openingHostWalls(plan, opening);
   // Where the wall faces are, and the clear floor on each side of an opening that has a space there.
@@ -872,7 +881,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const depth = clearanceDepth ?? (opening.type === "WINDOW" ? WINDOW_CLEARANCE : PASSAGE_CLEARANCE);
     opening.clearance = [];
     if (depth <= 0) return;
-    const horizontal = opening.side === "NORTH" || opening.side === "SOUTH";
+    const horizontal = opening.side === "TOP" || opening.side === "BOTTOM";
     const along = horizontal ? { x: 1, y: 0 } : { x: 0, y: 1 };
     const inward = inwardOf(opening.side);
     const span = horizontal ? opening.end.x - opening.start.x : opening.end.y - opening.start.y;
@@ -935,8 +944,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       const vertical = Math.abs(wall.start.x - wall.end.x) <= EPSILON;
       const fixed = vertical ? wall.start.x : wall.start.y;
       const side: WallSide = vertical
-        ? Math.abs(member.bounds.minX - fixed) <= EPSILON ? "WEST" : "EAST"
-        : Math.abs(member.bounds.minY - fixed) <= EPSILON ? "SOUTH" : "NORTH";
+        ? Math.abs(member.bounds.minX - fixed) <= EPSILON ? "LEFT" : "RIGHT"
+        : Math.abs(member.bounds.minY - fixed) <= EPSILON ? "BOTTOM" : "TOP";
       const a = vertical ? wall.start.y : wall.start.x;
       const b = vertical ? wall.end.y : wall.end.x;
       pieces.push({ vertical, fixed, side, start: Math.min(a, b), end: Math.max(a, b) });
@@ -1002,7 +1011,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const offset = best.offsetAtLow + position - best.low;
     const side = best.run.side;
     if (definition.openingType !== "DOOR") return { wall: `${into}_${side}`, offset };
-    const leftAtEnd = side === "SOUTH" || side === "EAST";
+    const leftAtEnd = side === "BOTTOM" || side === "RIGHT";
     const hingeAtEnd = at === "END";
     return {
       wall: `${into}_${side}`,
@@ -1030,9 +1039,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       wallName = definition.wall!;
       offset = length(definition.offset!, `${definition.openingType} OFFSET`, diagnostics, true);
     }
-    const match = wallName.match(/^(.*)_(NORTH|SOUTH|EAST|WEST)$/);
+    const match = wallName.match(/^(.*)_(TOP|BOTTOM|LEFT|RIGHT)$/);
     if (!match || !match[1]) {
-      report(diagnostics, "INVALID_WALL_REFERENCE", `${wallName} must use RoomName_NORTH, SOUTH, EAST, or WEST.`, definition.location);
+      report(diagnostics, "INVALID_WALL_REFERENCE", wallReferenceMessage(wallName), definition.location);
       continue;
     }
     const roomName = match[1];
@@ -1084,7 +1093,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       const inward = inwardOf(side);
       const low = Math.max(placed.segment.start, alongStart - CURTAIN_STACK);
       const high = Math.min(placed.segment.end, alongStart + width + CURTAIN_STACK);
-      const horizontal = side === "NORTH" || side === "SOUTH";
+      const horizontal = side === "TOP" || side === "BOTTOM";
       const origin = horizontal ? { x: 0, y: placed.segment.centerFixed } : { x: placed.segment.centerFixed, y: 0 };
       const along = horizontal ? { x: 1, y: 0 } : { x: 0, y: 1 };
       opening.curtains = wallRectangle(origin, along, inward, low, high, opening.faces.inside, opening.faces.inside + CURTAIN_DEPTH);
@@ -1166,6 +1175,15 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     };
     if (opening.type === "DOOR") connection.swingsInto = opening.swing === "INWARD" ? opening.component : other;
     plan.connections.push(connection);
+  }
+
+  // What OFFSET runs along on each side of each space: its usable wall pieces laid end to end.
+  for (const space of spaces) {
+    const lengths: Partial<Record<WallSide, number>> = {};
+    for (const side of ["TOP", "BOTTOM", "LEFT", "RIGHT"] as const) {
+      lengths[side] = segmentsFor(descendants(space.name), side).reduce((sum, segment) => sum + segment.end - segment.start, 0);
+    }
+    space.wallLengths = lengths;
   }
 
   return plan;

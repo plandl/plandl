@@ -101,7 +101,7 @@ const WET_FIXTURES: readonly FurnitureType[] = ["TOILET", "SHOWER", "BATHTUB"];
 const RUNS: ReadonlyArray<readonly FurnitureType[]> = [["CABINET", "SINK", "OVEN", "FRIDGE", "DISHWASHER", "WASHER"], ["WARDROBE"]];
 
 function isHorizontal(side: WallSide): boolean {
-  return side === "NORTH" || side === "SOUTH";
+  return side === "TOP" || side === "BOTTOM";
 }
 
 function capitalize(value: string): string {
@@ -198,9 +198,9 @@ function inside(point: Point, room: ResolvedRoom): boolean {
 // ---------- doors ----------
 
 function inwardNormal(side: WallSide): Point {
-  if (side === "SOUTH") return { x: 0, y: 1 };
-  if (side === "NORTH") return { x: 0, y: -1 };
-  if (side === "WEST") return { x: 1, y: 0 };
+  if (side === "BOTTOM") return { x: 0, y: 1 };
+  if (side === "TOP") return { x: 0, y: -1 };
+  if (side === "LEFT") return { x: 1, y: 0 };
   return { x: -1, y: 0 };
 }
 
@@ -214,7 +214,7 @@ export interface DoorSweep {
 
 /** The leaf geometry used by the renderer: hinge end, and the direction the leaf opens. */
 export function doorLeafGeometry(opening: ResolvedOpening): { hinge: Point; closed: Point; open: Point } {
-  const leftAtEnd = opening.side === "SOUTH" || opening.side === "EAST";
+  const leftAtEnd = opening.side === "BOTTOM" || opening.side === "RIGHT";
   const atEnd = opening.hinge === "LEFT" ? leftAtEnd : !leftAtEnd;
   const hinge = atEnd ? opening.end : opening.start;
   const other = atEnd ? opening.start : opening.end;
@@ -292,11 +292,11 @@ function indexSpaces(plan: ResolvedPlan): SpaceIndex {
 
 function sideOf(room: ResolvedRoom, wall: ResolvedWall): string {
   const vertical = Math.abs(wall.start.x - wall.end.x) < EPSILON;
-  if (vertical) return Math.abs(wall.start.x - room.bounds.minX) < EPSILON ? "W" : "E";
-  return Math.abs(wall.start.y - room.bounds.minY) < EPSILON ? "S" : "N";
+  if (vertical) return Math.abs(wall.start.x - room.bounds.minX) < EPSILON ? "LEFT" : "RIGHT";
+  return Math.abs(wall.start.y - room.bounds.minY) < EPSILON ? "BOTTOM" : "TOP";
 }
 
-/** Everything across the walls of a space: other spaces and the outside, with compass sides. */
+/** Everything across the walls of a space: other spaces and the outside, with the side of the space they are on. */
 function borders(plan: ResolvedPlan, index: SpaceIndex, name: string): Array<{ name: string; side: string }> {
   const members = new Set(index.members(name).map((room) => room.name));
   const found: Array<{ name: string; side: string }> = [];
@@ -525,7 +525,7 @@ function physicalOpenings(plan: ResolvedPlan): ResolvedOpening[] {
 /** The walls of the opening's own storey that it cuts through. */
 function hostWallsOf(plan: ResolvedPlan): (opening: ResolvedOpening) => ResolvedWall[] {
   return (opening: ResolvedOpening): ResolvedWall[] => {
-    const horizontal = opening.side === "NORTH" || opening.side === "SOUTH";
+    const horizontal = opening.side === "TOP" || opening.side === "BOTTOM";
     const along = (point: Point): number => horizontal ? point.x : point.y;
     return plan.walls.filter((wall) => {
       if (!wall.rooms.includes(opening.component)) return false;
@@ -707,7 +707,7 @@ function checkRooms(plan: ResolvedPlan): void {
       plan,
       "NO_WINDOW",
       outer.length > 0
-        ? `${index.label(room.name)} has no window. It has outer walls on side ${sides.join(", ")}; add for example WINDOW WALL=${room.compound}_${({ N: "NORTH", S: "SOUTH", E: "EAST", W: "WEST" } as Record<string, string>)[sides[0]!]} OFFSET=500mm WIDTH=1200mm.`
+        ? `${index.label(room.name)} has no window. It has outer walls on side ${sides.join(", ")}; add for example WINDOW WALL=${room.compound}_${sides[0]} OFFSET=500mm WIDTH=1200mm.`
         : `${index.label(room.name)} has no window and no outer wall, so it cannot get daylight. Move it to the edge of the plan.`,
       room.location
     );
@@ -986,8 +986,8 @@ function checkCollisions(plan: ResolvedPlan): void {
     for (let second = first + 1; second < openings.length; second += 1) {
       const a = openings[first]!;
       const b = openings[second]!;
-      const horizontalA = a.side === "NORTH" || a.side === "SOUTH";
-      const horizontalB = b.side === "NORTH" || b.side === "SOUTH";
+      const horizontalA = a.side === "TOP" || a.side === "BOTTOM";
+      const horizontalB = b.side === "TOP" || b.side === "BOTTOM";
       if (horizontalA !== horizontalB) continue;
       const fixedA = horizontalA ? a.start.y : a.start.x;
       const fixedB = horizontalB ? b.start.y : b.start.x;
@@ -1044,7 +1044,7 @@ function checkCollisions(plan: ResolvedPlan): void {
 
 // ---------- storeys ----------
 
-const OPPOSITE: Readonly<Record<WallSide, WallSide>> = { NORTH: "SOUTH", SOUTH: "NORTH", EAST: "WEST", WEST: "EAST" };
+const OPPOSITE: Readonly<Record<WallSide, WallSide>> = { TOP: "BOTTOM", BOTTOM: "TOP", RIGHT: "LEFT", LEFT: "RIGHT" };
 
 function cellsOf(room: ResolvedRoom): Array<[number, number]> {
   const cells: Array<[number, number]> = [];
