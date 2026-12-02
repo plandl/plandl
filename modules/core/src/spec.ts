@@ -20,6 +20,7 @@ import {
   TABLE_END_CHAIR_DEPTH,
   TALL_FURNITURE,
   WARDROBE_MIN_DEPTH,
+  WARDROBE_WALL_GAP,
   WINDOW_CLEARANCE
 } from "./defaults.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
@@ -196,7 +197,10 @@ FURNITURE
   that end a second seated side runs RETURN (default ${SOFA_RETURNS.CORNER}mm) from the wall. CHAISE=START|END instead adds a chaise
   longue there, RETURN default ${SOFA_RETURNS.CHAISE}mm. Put a corner sofa's CORNER end in the room's corner to use both walls.
 - ARMCHAIR is a single seat; LOUNGER is a sun lounger for a terrace, its backrest against the wall.
+- TV_STAND is a low cabinet with the screen at its back. It keeps a ${FURNITURE_CLEARANCES.TV_STAND.depth}mm viewing zone in front; seat a sofa
+  facing it about 2-3m from the screen: on the opposite wall, or on the same side with PADDING so it stands free.
 - A WARDROBE is never less than ${WARDROBE_MIN_DEPTH}mm deep; ${FURNITURE_DEPTHS.WARDROBE}mm is usual. check warns WARDROBE_TOO_SHALLOW below that.
+  Run a WARDROBE near a side wall right to it: check warns WARDROBE_WALL_GAP when an end stops less than ${WARDROBE_WALL_GAP}mm short.
 - Leave the floor a door leaf sweeps clear: a door of width W sweeps a quarter circle of radius W on the side it opens to.
 - Types, standard depths, and typical widths:
 ${furnitureTable}
@@ -219,7 +223,7 @@ ${clearanceTable}
 - DOOR and OPENING keep a landing ${PASSAGE_CLEARANCE}mm deep and as wide as the opening on each side that has a space.
   On the side a DOOR swings into, the landing is at least as deep as the door is wide, so it covers the leaf's swing.
 - WINDOW keeps ${WINDOW_CLEARANCE}mm in front of it free of tall furniture (${TALL_FURNITURE.join(", ")}), to let in light and reach it.
-  Low furniture such as a desk, a bed, a sofa or a counter may stand under a window.
+  Low furniture such as a desk, a bed, a sofa, a TV stand or a counter may stand under a window.
 - CLEARANCE=length overrides the depth on every side and corner the item has one; CLEARANCE=0 turns it off.
 - plandl compile --clearances shades every clearance: furniture amber, doors and openings green, windows blue.
 
