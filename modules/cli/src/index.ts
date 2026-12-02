@@ -2,7 +2,7 @@ import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DEFAULT_DEFINITIONS, PLANDL_SPEC, resolvePlan, summarizePlan } from "@plandl/core";
 import type { Diagnostic, PlanDocument, ResolvedPlan } from "@plandl/core";
-import { parsePlan } from "@plandl/parser";
+import { orientSource, parsePlan } from "@plandl/parser";
 import { renderSvg } from "@plandl/renderer";
 import { inferSource } from "./infer.js";
 
@@ -19,13 +19,17 @@ Commands:
                               and the clear floor furniture, doors and windows need.
                               Storeys are drawn side by side; --storey draws one.
                               --rotate 90|180|270 turns it clockwise; --mirror flips it
+                              left to right first, as plandl orient does
+  orient <file> [--rotate deg] [--mirror] [--write | -o file]
+                              Rewrite the source turned and/or mirrored, so _TOP is the
+                              wall drawn at the top. INFER facts are dropped
   describe <file>             Write normalized resolved JSON
   defaults [--json]           List default wall thicknesses
   spec                        Print the compact language specification
 `;
 
-function load(file: string): { plan: ResolvedPlan; document: PlanDocument; source: string } {
-  const source = readFileSync(file, "utf8");
+function load(file: string, transform: (source: string) => string = (source) => source): { plan: ResolvedPlan; document: PlanDocument; source: string } {
+  const source = transform(readFileSync(file, "utf8"));
   const parsed = parsePlan(source);
   return { plan: resolvePlan(parsed.document, parsed.diagnostics), document: parsed.document, source };
 }
@@ -121,6 +125,35 @@ export function runCli(args: string[]): number {
       }
       return 0;
     }
+    if (command === "orient") {
+      const file = rest[0];
+      if (!file || file.startsWith("-")) {
+        process.stderr.write(USAGE);
+        return 2;
+      }
+      const { plan, source } = load(file);
+      if (errors(plan).length > 0) {
+        printDiagnostics(file, plan.diagnostics);
+        return 1;
+      }
+      const rotation = option(rest, "--rotate");
+      const rotate = rotation === undefined ? 0 : Number(rotation);
+      if (![0, 90, 180, 270].includes(rotate)) {
+        console.error("plandl: --rotate takes 0, 90, 180 or 270 (degrees clockwise).");
+        return 2;
+      }
+      const result = orientSource(source, rotate / 90, rest.includes("--mirror"));
+      const output = rest.includes("--write") ? file : option(rest, "--output", "-o");
+      if (output) {
+        const path = resolve(output);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, result);
+        console.log(output);
+      } else {
+        process.stdout.write(result);
+      }
+      return 0;
+    }
     if (command === "check" || command === "compile" || command === "describe") {
       const file = rest[0];
       if (!file || file.startsWith("-")) {
@@ -173,7 +206,9 @@ export function runCli(args: string[]): number {
         console.error("plandl: --rotate takes 0, 90, 180 or 270 (degrees clockwise).");
         return 2;
       }
-      const svg = renderSvg(plan, { grid: rest.includes("--grid"), clearances: rest.includes("--clearances"), storey, rotate, mirror: rest.includes("--mirror") });
+      const mirror = rest.includes("--mirror");
+      const drawn = rotate === 0 && !mirror ? plan : load(file, (source) => orientSource(source, rotate / 90, mirror)).plan;
+      const svg = renderSvg(drawn, { grid: rest.includes("--grid"), clearances: rest.includes("--clearances"), storey });
       const output = option(rest, "--output", "-o");
       if (output) {
         const path = resolve(output);
