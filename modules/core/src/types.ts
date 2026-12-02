@@ -125,6 +125,13 @@ export type FurnitureEnd = "START" | "END";
 export type FurnitureFace = "FRONT" | "BACK" | "START" | "END";
 /** A SOFA's L-shaped part: a CORNER sofa has a second seated side, a CHAISE sofa a lounge seat. */
 export type SofaWing = "CORNER" | "CHAISE";
+/**
+ * A SHOWER enclosure other than the plain tray with its door on the front. QUADRANT (curved front), PENTAGON (a
+ * diagonal door) and CORNER (two sliding doors meeting at the outer corner) stand in a room corner and are entered
+ * from it; WALK_IN has a fixed screen along its front and an open entry at one end.
+ */
+export type ShowerShape = "QUADRANT" | "PENTAGON" | "CORNER" | "WALK_IN";
+export const SHOWER_SHAPES: readonly ShowerShape[] = ["QUADRANT", "PENTAGON", "CORNER", "WALK_IN"];
 
 export interface FurnitureDefinition extends DefinitionBase {
   kind: "furniture";
@@ -144,6 +151,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   chairs?: FurnitureFace[];
   /** SOFA with CORNER or CHAISE: how far that end reaches from the wall. */
   reach?: Scalar;
+  /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
+  enclosure?: { shape: ShowerShape; at: FurnitureEnd };
   inferred: InferredProperties;
 }
 
@@ -311,6 +320,10 @@ export interface ResolvedFurniture {
   wing?: { shape: SofaWing; at: FurnitureEnd; reach: number };
   /** TABLE: the sides chairs stand on, from CHAIRS or the default (front, back, and the ends of a deep table). */
   chairs?: FurnitureFace[];
+  /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
+  enclosure?: { shape: ShowerShape; at: FurnitureEnd };
+  /** The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray. */
+  outline?: Point[];
   location: SourceLocation;
 }
 

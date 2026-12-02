@@ -5,3 +5,4 @@ export * from "./spec.js";
 export * from "./analyze.js";
 export * from "./storeys.js";
 export * from "./stairs.js";
+export * from "./shower.js";

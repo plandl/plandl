@@ -1,4 +1,4 @@
-import { FURNITURE_TYPES, ROOM_TYPES } from "@plandl/core";
+import { FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES } from "@plandl/core";
 import type {
   Definition,
   Diagnostic,
@@ -45,6 +45,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS"], inferred: ["DEPTH"] };
   if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS"], inferred: ["DEPTH"] };
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
+  if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, ...SHOWER_SHAPES], inferred: ["DEPTH"] };
   if ((FURNITURE_TYPES as readonly string[]).includes(command)) return { explicit: FURNITURE_FIELDS, inferred: ["DEPTH"] };
   return undefined;
 }
@@ -536,7 +537,17 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     invalid("CHAIRS", "a list of the sides with chairs, each once: FRONT, BACK, START, END (for example [FRONT,START,END]), or [] for none");
   }
   let wing: FurnitureDefinition["wing"];
-  for (const shape of ["CORNER", "CHAISE"] as const) {
+  let enclosure: FurnitureDefinition["enclosure"];
+  if (keyword === "SHOWER") {
+    const shapes = SHOWER_SHAPES.filter((shape) => fields[shape] !== undefined);
+    for (const shape of shapes) {
+      const at = stringValue(fields[shape]);
+      const what = shape === "WALK_IN" ? "the end with the open entry" : "the end in the room's corner";
+      if (at !== "START" && at !== "END") invalid(shape, `START or END, ${what}`);
+      else enclosure = { shape, at };
+    }
+    if (shapes.length > 1) parser.error("CONFLICTING_PARAMETERS", `SHOWER takes one of ${SHOWER_SHAPES.join(", ")}, not ${shapes.join(" and ")}.`, keywordToken);
+  } else for (const shape of ["CORNER", "CHAISE"] as const) {
     if (fields[shape] === undefined) continue;
     const at = stringValue(fields[shape]);
     if (at !== "START" && at !== "END") invalid(shape, "START or END, the end of the sofa it stands at");
@@ -564,6 +575,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     ...(chairs ? { chairs: chairs as FurnitureDefinition["chairs"] } : {}),
     wing,
     reach,
+    enclosure,
     inferred,
     location
   };
