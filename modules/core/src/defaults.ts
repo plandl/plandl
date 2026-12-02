@@ -1,4 +1,4 @@
-import type { FurnitureFace, FurnitureType, RoomType, WallDefaults } from "./types.js";
+import type { FurnitureFace, FurnitureType, RoomType, ShowerShape, WallDefaults } from "./types.js";
 
 export interface DefaultEntry {
   name: "INNER_THICKNESS" | "BEARING_THICKNESS" | "OUTER_THICKNESS";
@@ -62,7 +62,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep; CHAIRS lists the sides",
   ISLAND: "1200-2000mm",
   TOILET: "400-600mm",
-  SHOWER: "800-1000mm",
+  SHOWER: "800-1000mm; a QUADRANT, PENTAGON or CORNER tray 800x800 to 1000x1000 (DEPTH = WIDTH unless offset), a WALK_IN tray 1200-1700mm",
   BATHTUB: "1500-1800mm",
   WARDROBE: `1000-2400mm; never less than ${WARDROBE_MIN_DEPTH}mm deep`,
   WASHER: "600mm",
@@ -135,12 +135,48 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   TABLE: { depth: 1100, front: true, back: true, ends: true, walkway: 700, reason: "on every side of the top that has chairs: 750mm to pull a chair out and sit, and room to walk behind it (NKBA asks 44in, about 1100mm, to pass a seated diner); 700mm on a side without chairs, a walkway past it, unless a wall is nearer than that (CHAIRS=[FRONT,START,END] for a table against its wall)" },
   ISLAND: { depth: KITCHEN_CLEARANCE, front: true, back: true, reason: "on both long sides: the work aisles" },
   TOILET: { depth: 600, front: true, minWidth: 800, reason: "in front, at least 800mm wide, centred: the activity space" },
-  SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off" },
+  SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off; a shaped enclosure (QUADRANT, PENTAGON, CORNER, WALK_IN) keeps a smaller space in front of its entry instead" },
   BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off" },
   WARDROBE: { depth: 900, front: true, reason: "in front, for the open doors and to stand at them" },
   WASHER: { depth: 900, front: true, reason: "in front, for the open door and to load it" },
   DISHWASHER: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and to load it" },
   LOUNGER: { depth: 600, front: false, ends: true, reason: "beside it on both sides, to get on and off" }
+});
+
+/** SHOWER QUADRANT: the radius of the curved front, as a share of the tray's shorter side (540mm on a 900mm tray). */
+export const SHOWER_QUADRANT_RADIUS = 0.6;
+/** SHOWER PENTAGON: how far the diagonal door cuts back from the outer corner along each side, as a share of the shorter side. */
+export const SHOWER_PENTAGON_CUT = 0.45;
+/** SHOWER WALK_IN: the open entry beside the screen is a third of the tray's WIDTH, and never narrower than this, mm. */
+export const WALK_IN_ENTRY = 500;
+
+export interface ShowerShapeRule {
+  /** Typical tray sizes, WIDTH x DEPTH. */
+  sizes: string;
+  /** The activity space: `width` across the entry and `depth` out from it, mm. CLEARANCE=length overrides the depth. */
+  width: number;
+  depth: number;
+  /** Where the activity space lies and why it is this size, for the spec and the defaults page. */
+  reason: string;
+}
+
+/**
+ * Why a shaped shower's activity space is smaller than a plain one's, printed once in the spec and on the defaults page.
+ * BS 6465-2 gives a shower a 900 x 700mm activity space and lets it be moved off the appliance's centre line and turned
+ * to suit the entry; 700mm is the usual clear depth in front of a shower door in UK practice, 600mm the least.
+ */
+export const SHOWER_SHAPE_SOURCE = "BS 6465-2 gives a shower a 900 x 700mm activity space and lets it be moved off the centre line and turned to suit the entry; 700mm is the usual clear depth in front of a shower door, 600mm the least. A corner shower is entered through one door across the corner, about 700mm wide with its frame, so it keeps a 700 x 700mm square in front of that door, turned to face it. A walk-in keeps the full 900 x 700mm, but only at its open end";
+
+/**
+ * The shower enclosures besides the plain front-entry tray, with the activity space in front of each one's entry.
+ * QUADRANT, PENTAGON and CORNER stand in a room corner and are entered across it, so they need floor in front of
+ * that corner only; WALK_IN is entered at one end, beside its screen.
+ */
+export const SHOWER_SHAPE_RULES: Readonly<Record<ShowerShape, ShowerShapeRule>> = Object.freeze({
+  QUADRANT: { sizes: "800x800, 900x900, 1000x1000; offset 1000x800, 1200x800, 1200x900", width: 700, depth: 700, reason: "a square in front of the curved door, turned to face it (BS 6465-2 activity space, moved to the entry)" },
+  PENTAGON: { sizes: "800x800, 900x900, 1000x1000; offset 1200x900", width: 700, depth: 700, reason: "a square in front of the diagonal door, turned to face it (BS 6465-2 activity space, moved to the entry)" },
+  CORNER: { sizes: "760x760, 800x800, 900x900, 1000x1000", width: 700, depth: 700, reason: "a square in front of the outer corner, where the two sliding doors meet, turned to face it (BS 6465-2 activity space, moved to the entry)" },
+  WALK_IN: { sizes: "1200x800, 1400x900, 1600x900, 1700x800", width: 900, depth: 700, reason: "in front of the open entry, running back along the screen from that end (BS 6465-2's shower activity space, moved to the entry)" }
 });
 
 /** A WARDROBE end this close to a wall, but not against it, leaves a gap too narrow to use; check warns below it, mm. */

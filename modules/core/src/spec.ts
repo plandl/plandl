@@ -10,6 +10,8 @@ import {
   NIGHTSTAND_DEPTH,
   NIGHTSTAND_WIDTH,
   PASSAGE_CLEARANCE,
+  SHOWER_SHAPE_RULES,
+  SHOWER_SHAPE_SOURCE,
   SOFA_RETURNS,
   STAIR_MAX_RISER,
   STAIR_MIN_GOING,
@@ -24,7 +26,7 @@ import {
   WINDOW_CLEARANCE
 } from "./defaults.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
-import { FURNITURE_TYPES, ROOM_TYPES } from "./types.js";
+import { FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES } from "./types.js";
 
 // The compact specification printed by `plandl spec`. The furniture table, room-type rules and
 // warning list are generated from the same constants the checker uses, so they cannot drift.
@@ -35,6 +37,10 @@ const furnitureTable = FURNITURE_TYPES
 
 const clearanceTable = FURNITURE_TYPES
   .map((type) => `  ${type.padEnd(11)} ${String(FURNITURE_CLEARANCES[type].depth).padStart(4)}mm  ${FURNITURE_CLEARANCES[type].reason}`)
+  .join("\n");
+
+const showerTable = SHOWER_SHAPES
+  .map((shape) => `  ${shape.padEnd(9)} ${SHOWER_SHAPE_RULES[shape].width} x ${SHOWER_SHAPE_RULES[shape].depth}mm  ${SHOWER_SHAPE_RULES[shape].reason}; trays ${SHOWER_SHAPE_RULES[shape].sizes}`)
   .join("\n");
 
 const roomRules = ROOM_TYPES.map((type) => {
@@ -80,6 +86,7 @@ BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
 BED ... [NIGHTSTANDS=START|END|BOTH]
 TABLE ... [CHAIRS=[FRONT|BACK|START|END,...]]
 SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
+SHOWER ... [QUADRANT=START|END | PENTAGON=START|END | CORNER=START|END | WALK_IN=START|END]
 WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [CURTAINS=TRUE] [CLEARANCE=length]
 DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [CLEARANCE=length]
 DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [CLEARANCE=length]
@@ -200,6 +207,12 @@ FURNITURE
 - TABLE CHAIRS lists the sides chairs stand on: FRONT (away from the wall), BACK (toward it), START, END; [] for
   none. Without it, chairs stand on the front and back, and at both ends of a table at least ${TABLE_END_CHAIR_DEPTH}mm deep.
   Leave BACK out to stand a table against its wall: TABLE WALL=Kitchen_TOP OFFSET=1m WIDTH=1.2m CHAIRS=[FRONT,START,END]
+- A SHOWER without a shape is a tray with its door along the front. QUADRANT=START|END (a curved door), PENTAGON
+  (a door on the diagonal) and CORNER (two sliding doors meeting at the outer corner) stand in a room corner, entered
+  across it: the end named is the one in the corner, so write OFFSET=0 for START, or OFFSET = wall length - WIDTH for
+  END, with no PADDING. check warns SHOWER_NOT_IN_CORNER otherwise. WIDTH x DEPTH is the tray; DEPTH defaults to
+  ${FURNITURE_DEPTHS.SHOWER}mm, so write it for an offset tray (QUADRANT WIDTH=1200mm DEPTH=800mm). WALK_IN=START|END has a fixed screen
+  along its front and the open entry at the end named.
 - ARMCHAIR is a single seat; LOUNGER is a sun lounger for a terrace, its backrest against the wall.
 - TV_STAND is a low cabinet with the screen at its back. It keeps a ${FURNITURE_CLEARANCES.TV_STAND.depth}mm viewing zone in front; seat a sofa
   facing it about 2-3m from the screen: on the opposite wall, or on the same side with PADDING so it stands free.
@@ -215,6 +228,9 @@ CLEARANCES
   into a wall. Clearances may overlap each other: one aisle serves the counters on both sides of it.
 - Each furniture type has a standard clearance, measured from its footprint (for TABLE and DESK, from the top):
 ${clearanceTable}
+- A shaped SHOWER keeps a smaller activity space in front of its entry instead of a strip along its whole front
+  (width x depth; CLEARANCE=length sets the depth). ${SHOWER_SHAPE_SOURCE}.
+${showerTable}
 - Where two sides that meet at a corner both have a clearance, the corner between them is clear too, as deep as
   both, so the free floor runs on round the item: all round a TABLE, round the foot of a double BED.
 - TABLE chairs stand on the sides CHAIRS names (by default front and back, one per ${TABLE_CHAIR_SPACING}mm of WIDTH, and each end of

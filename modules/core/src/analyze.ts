@@ -77,6 +77,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings",
   WARDROBE_TOO_SHALLOW: `a WARDROBE is less than ${WARDROBE_MIN_DEPTH}mm deep`,
   WARDROBE_WALL_GAP: `a WARDROBE stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
+  SHOWER_NOT_IN_CORNER: "a QUADRANT, PENTAGON or CORNER shower does not stand in a room corner, with its back and its corner end against walls",
   DOOR_SWINGS_COLLIDE: "two door leaves swing into the same floor",
   CLEARANCE_BLOCKED: "furniture stands in the clear floor another piece, a door or a window needs (tall furniture only, for a window)",
   CLEARANCE_INTO_WALL: "the clear floor a piece of furniture, a door or a window needs runs into a wall",
@@ -822,7 +823,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     swings.push(swingFor(plan, opening, hostsOf(opening), into));
   }
   const describeFurniture = (item: ResolvedFurniture): string => {
-    const name = item.wing ? `${item.wing.shape} SOFA` : item.type;
+    const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.type;
     const extra = item.type === "TABLE" ? (item.chairs?.length ? " with its chairs" : "") : item.type === "DESK" ? " with its chair" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : "";
     return `${name}${extra} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)})`;
   };
@@ -838,7 +839,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       const right = item.width / 2 + CHAIR_SIZE / 2;
       return [item.footprint, localRectangle(item, left, item.depth, right, item.depth + CHAIR_REACH)];
     }
-    return [item.footprint, ...attachedParts(item)];
+    return [item.outline ?? item.footprint, ...attachedParts(item)];
   };
   const overlapOf = (a: Point[][], b: Point[][]): number => a.reduce((sum, first) => sum + b.reduce((inner, second) => inner + overlapArea(first, second), 0), 0);
   const describeDoor = (opening: ResolvedOpening): string =>
@@ -888,7 +889,9 @@ function checkCollisions(plan: ResolvedPlan): void {
       const space = clearance.where === "FRONT" ? owner.opening.component : spaceAt(clearance.area);
       return space ? `on the ${space} side of ${subject}` : `on the far side of ${subject}`;
     }
-    const front = `${owner.item!.type === "BED" ? "at the foot of" : "in front of"} ${subject}`;
+    const front = owner.item!.enclosure
+      ? `in front of ${subject === "it" ? "its entry" : `the entry of ${subject}`}`
+      : `${owner.item!.type === "BED" ? "at the foot of" : "in front of"} ${subject}`;
     if (clearance.where === "FRONT") return front;
     if (clearance.where === "BACK") return `behind ${subject}, toward its wall`;
     const [face, side] = clearance.where.includes("_") ? clearance.where.split("_") : [undefined, clearance.where];
@@ -1006,6 +1009,39 @@ function checkCollisions(plan: ResolvedPlan): void {
         item.location
       );
     }
+  }
+  // A corner shower is entered across the room's corner, so it must stand in one: its back against its wall and its
+  // corner end against the wall beside it.
+  for (const item of plan.furniture) {
+    const shape = item.enclosure?.shape;
+    if (!shape || shape === "WALK_IN") continue;
+    const end = item.enclosure!.at;
+    const problems: string[] = [];
+    if (item.padding > 1) problems.push(`its back stands ${mm(item.padding)} off ${item.wall}; remove PADDING`);
+    const [origin, alongEnd] = item.footprint as [Point, Point];
+    const along = { x: (alongEnd.x - origin.x) / item.width, y: (alongEnd.y - origin.y) / item.width };
+    const outward = (point: Point): number => {
+      const a = (point.x - origin.x) * along.x + (point.y - origin.y) * along.y;
+      return end === "START" ? -a : a - item.width;
+    };
+    const reach = 5000;
+    const strip = end === "START" ? localRectangle(item, -reach, 0, 0, item.depth) : localRectangle(item, item.width, 0, item.width + reach, item.depth);
+    let gap = Infinity;
+    for (const wall of solidWalls) {
+      const overlap = intersection(strip, wall);
+      if (overlap.length < 3 || Math.abs(signedArea(overlap)) <= 100) continue;
+      gap = Math.min(gap, ...overlap.map(outward));
+    }
+    const endName = `${end} (${end === "START" ? "low" : "high"}-OFFSET) end`;
+    if (gap === Infinity) problems.push(`no wall stands beside its ${endName}; put that end where ${item.wall} meets another wall`);
+    else if (gap > 1) problems.push(`its ${endName} stops ${mm(gap)} short of the wall beside it; use OFFSET=${mm(end === "START" ? item.offset - gap : item.offset + gap)}`);
+    if (problems.length === 0) continue;
+    warn(
+      plan,
+      "SHOWER_NOT_IN_CORNER",
+      `${capitalize(describeFurniture(item))} must stand in a corner of the room, entered across it: ${problems.join(", and ")}. ${shape}=${end} puts the corner at its ${end} end.`,
+      item.location
+    );
   }
   for (const opening of openings) {
     if (!opening.curtains) continue;
