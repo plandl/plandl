@@ -22,6 +22,7 @@ import type { LocalPoint } from "./shower.js";
 import { analyzePlan } from "./analyze.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
+import { didYouMean } from "./names.js";
 import type {
   Definition,
   Diagnostic,
@@ -499,7 +500,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       seen.add(childName);
       const child = spaceByName.get(childName);
       if (!child) {
-        if (!wrongStorey(childName, room.location)) report(diagnostics, "UNKNOWN_MERGE", `${room.name} merges unknown room ${childName}.`, room.location);
+        if (!wrongStorey(childName, room.location)) report(diagnostics, "UNKNOWN_MERGE", `${room.name} merges unknown room ${childName}.${didYouMean(childName, spaceByName.keys())}`, room.location);
         continue;
       }
       if (room.type === "STAIR" || room.type === "VOID" || child.type === "STAIR" || child.type === "VOID") {
@@ -855,7 +856,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const side = match[2] as WallSide;
     const room = spaceByName.get(roomName);
     if (!room) {
-      if (!wrongStorey(roomName, definition.location)) report(diagnostics, "UNKNOWN_FURNITURE_WALL", `Unknown room wall ${definition.wall}.`, definition.location);
+      if (!wrongStorey(roomName, definition.location)) report(diagnostics, "UNKNOWN_FURNITURE_WALL", `Unknown room wall ${definition.wall}.${didYouMean(roomName, spaceByName.keys()).replace(/\?$/, `_${side}?`)}`, definition.location);
       continue;
     }
     const offset = length(definition.offset, `${definition.furnitureType} OFFSET`, diagnostics, true);
@@ -1029,7 +1030,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     for (const name of [first, second]) {
       if (name !== OUTSIDE && !spaceByName.has(name)) {
         if (wrongStorey(name, definition.location)) return undefined;
-        report(diagnostics, "UNKNOWN_ROOM", `${definition.openingType} BETWEEN names unknown room ${name}. Use a ROOM or TERRACE name, or OUTSIDE.`, definition.location);
+        report(diagnostics, "UNKNOWN_ROOM", `${definition.openingType} BETWEEN names unknown room ${name}.${didYouMean(name, [...spaceByName.keys(), OUTSIDE]) || " Use a ROOM or TERRACE name, or OUTSIDE."}`, definition.location);
         return undefined;
       }
     }
@@ -1162,7 +1163,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const side = match[2] as WallSide;
     if (!spaceByName.has(roomName)) {
       if (wrongStorey(roomName, definition.location)) continue;
-      report(diagnostics, "UNKNOWN_OPENING_WALL", `Unknown room wall ${wallName}. Rooms: ${spaces.map((room) => room.name).join(", ")}.`, definition.location);
+      report(diagnostics, "UNKNOWN_OPENING_WALL", `Unknown room wall ${wallName}.${didYouMean(roomName, spaceByName.keys()).replace(/\?$/, `_${side}?`) || ` Rooms: ${spaces.map((room) => room.name).join(", ")}.`}`, definition.location);
       continue;
     }
     const segmentsOnWall = segmentsFor(descendants(roomName), side);

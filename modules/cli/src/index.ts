@@ -5,13 +5,15 @@ import type { Diagnostic, PlanDocument, ResolvedPlan } from "@plandl/core";
 import { orientSource, parsePlan } from "@plandl/parser";
 import { renderSvg } from "@plandl/renderer";
 import { inferSource } from "./infer.js";
+import { DEFAULT_PNG_WIDTH, MAX_PNG_WIDTH, svgToPng } from "./png.js";
 
 const USAGE = `Usage: plandl <command> [arguments]
 
 Commands:
   check <file> [--json] [--strict] [--quiet]
                               Validate a plan, list warnings, and print a room table.
-                              --strict fails on warnings; --quiet omits the room table
+                              --strict fails on warnings; --quiet omits the room table.
+                              lint is the same command
   infer <file> [--write | -o file]
                               Write computed facts back into the source after INFER
   compile <file> [-o file] [--grid] [--clearances] [--no-labels] [--storey name] [--rotate deg] [--mirror]
@@ -20,6 +22,11 @@ Commands:
                               Storeys are drawn side by side; --storey draws one.
                               --rotate 90|180|270 turns it clockwise; --mirror flips it
                               left to right first, as plandl orient does
+  png <file> [-o file.png] [--width px | --scale n] [--grid] [--clearances] [--no-labels]
+      [--storey name] [--rotate deg] [--mirror]
+                              Render a plan as PNG, with the options of compile. Writes
+                              <file>.png beside the plan unless -o is given (-o - for stdout).
+                              ${DEFAULT_PNG_WIDTH}px wide by default; --scale multiplies the SVG's 1200px
   orient <file> [--rotate deg] [--mirror] [--write | -o file]
                               Rewrite the source turned and/or mirrored, so _TOP is the
                               wall drawn at the top. INFER facts are dropped
@@ -27,7 +34,13 @@ Commands:
   defaults [--json]           List default wall thicknesses
   spec                        Print the compact language specification
   version                     Print the CLI version and the PlanDL spec version it reads
+
+Exit codes: 0 success; 1 the plan has errors (check --strict: or warnings);
+2 bad arguments or a file that cannot be read.
 `;
+
+/** A problem with the command line or the input file, not the plan: exit code 2. */
+class InputError extends Error {}
 
 /** This package's version, from its package.json (one level above dist/). */
 function cliVersion(): string {
@@ -39,7 +52,14 @@ function cliVersion(): string {
 }
 
 function load(file: string, transform: (source: string) => string = (source) => source): { plan: ResolvedPlan; document: PlanDocument; source: string } {
-  const source = transform(readFileSync(file, "utf8"));
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    throw new InputError(code === "ENOENT" ? `${file}: no such file.` : code === "EISDIR" ? `${file} is a directory, not a plan.` : `cannot read ${file}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const source = transform(text);
   const parsed = parsePlan(source);
   return { plan: resolvePlan(parsed.document, parsed.diagnostics), document: parsed.document, source };
 }
@@ -54,12 +74,24 @@ function warnings(plan: ResolvedPlan): Diagnostic[] {
 
 function formatDiagnostic(file: string, diagnostic: Diagnostic): string {
   const location = diagnostic.location ? `:${diagnostic.location.line}:${diagnostic.location.column}` : "";
-  const severity = diagnostic.severity === "warning" ? "warning " : "";
-  return `${file}${location}: ${severity}${diagnostic.code} ${diagnostic.message}`;
+  return `${file}${location}: ${diagnostic.severity} ${diagnostic.code} ${diagnostic.message}`;
 }
 
+/** Diagnostics in source order, so they can be fixed top to bottom; ones without a line come first. */
+function byLine(diagnostics: Diagnostic[]): Diagnostic[] {
+  return [...diagnostics].sort((a, b) => (a.location?.line ?? 0) - (b.location?.line ?? 0) || (a.location?.column ?? 0) - (b.location?.column ?? 0));
+}
+
+function count(amount: number, noun: string): string {
+  return `${amount} ${noun}${amount === 1 ? "" : "s"}`;
+}
+
+/** An invalid plan: a summary line, then every diagnostic in source order, on stderr. */
 function printDiagnostics(file: string, diagnostics: Diagnostic[]): void {
-  for (const diagnostic of diagnostics) console.error(formatDiagnostic(file, diagnostic));
+  const errorCount = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length;
+  const warningCount = diagnostics.length - errorCount;
+  console.error(`${file}: invalid, ${count(errorCount, "error")}${warningCount > 0 ? `, ${count(warningCount, "warning")}` : ""}`);
+  for (const diagnostic of byLine(diagnostics)) console.error(formatDiagnostic(file, diagnostic));
 }
 
 function metres(value: number): string {
@@ -93,6 +125,19 @@ function roomTable(plan: ResolvedPlan): string {
 function option(args: string[], name: string, short?: string): string | undefined {
   const index = args.findIndex((argument) => argument === name || argument === short);
   return index >= 0 ? args[index + 1] : undefined;
+}
+
+/** A positive number option, or undefined when absent; InputError when it is malformed or above max. */
+function numberOption(args: string[], name: string, max: number): number | undefined {
+  if (!args.includes(name)) return undefined;
+  const value = Number(option(args, name));
+  if (!Number.isFinite(value) || value <= 0 || value > max) throw new InputError(`${name} takes a number above 0 and at most ${max}.`);
+  return value;
+}
+
+/** <file> without .plandl, plus .<storey> when one storey is drawn, plus .png. */
+function defaultPngPath(file: string, storey: string | undefined): string {
+  return `${file.replace(/\.plandl$/i, "")}${storey ? `.${storey}` : ""}.png`;
 }
 
 export function runCli(args: string[]): number {
@@ -168,7 +213,7 @@ export function runCli(args: string[]): number {
       }
       return 0;
     }
-    if (command === "check" || command === "compile" || command === "describe") {
+    if (command === "check" || command === "lint" || command === "compile" || command === "png" || command === "describe") {
       const file = rest[0];
       if (!file || file.startsWith("-")) {
         process.stderr.write(USAGE);
@@ -180,7 +225,7 @@ export function runCli(args: string[]): number {
         console.log(JSON.stringify(plan, null, 2));
         return diagnostics.length > 0 ? 1 : 0;
       }
-      if (command === "check") {
+      if (command === "check" || command === "lint") {
         const warned = warnings(plan);
         const strict = rest.includes("--strict");
         if (rest.includes("--json")) {
@@ -192,8 +237,8 @@ export function runCli(args: string[]): number {
             summary: diagnostics.length === 0 ? summarizePlan(plan) : undefined
           }, null, 2));
         } else if (diagnostics.length === 0) {
-          console.log(`${file}: valid${warned.length > 0 ? `, ${warned.length} ${warned.length === 1 ? "warning" : "warnings"}` : ""}`);
-          for (const warning of warned) console.log(formatDiagnostic(file, warning));
+          console.log(`${file}: valid${warned.length > 0 ? `, ${count(warned.length, "warning")}` : ""}`);
+          for (const warning of byLine(warned)) console.log(formatDiagnostic(file, warning));
           if (!rest.includes("--quiet")) console.log(`\n${roomTable(plan)}`);
         } else {
           printDiagnostics(file, plan.diagnostics);
@@ -224,6 +269,22 @@ export function runCli(args: string[]): number {
       const mirror = rest.includes("--mirror");
       const drawn = rotate === 0 && !mirror ? plan : load(file, (source) => orientSource(source, rotate / 90, mirror)).plan;
       const svg = renderSvg(drawn, { grid: rest.includes("--grid"), clearances: rest.includes("--clearances"), labels: !rest.includes("--no-labels"), storey });
+      if (command === "png") {
+        const width = numberOption(rest, "--width", MAX_PNG_WIDTH);
+        const scale = numberOption(rest, "--scale", MAX_PNG_WIDTH / 1200);
+        if (width !== undefined && scale !== undefined) throw new InputError("give --width or --scale, not both.");
+        const { png } = svgToPng(svg, { width: width === undefined ? undefined : Math.round(width), scale });
+        const output = option(rest, "--output", "-o") ?? defaultPngPath(file, storey);
+        if (output === "-") {
+          process.stdout.write(png);
+        } else {
+          const path = resolve(output);
+          mkdirSync(dirname(path), { recursive: true });
+          writeFileSync(path, png);
+          console.log(output);
+        }
+        return 0;
+      }
       const output = option(rest, "--output", "-o");
       if (output) {
         const path = resolve(output);
@@ -239,6 +300,6 @@ export function runCli(args: string[]): number {
     return command === undefined || command === "help" || command === "--help" || command === "-h" ? 0 : 2;
   } catch (error) {
     console.error(`plandl: ${error instanceof Error ? error.message : String(error)}`);
-    return 1;
+    return error instanceof InputError ? 2 : 1;
   }
 }
