@@ -230,6 +230,8 @@ DOORS, OPENINGS, AND WINDOWS
 FURNITURE
 - PADDING is the gap from the inner wall face. WIDTH runs along the wall and DEPTH extends into the room.
 - DEPTH is optional and uses the standard depth below. Furniture must fit on one wall segment and inside the room.
+  In a compound room it may stand across into the other members (a sofa on the open kitchen's far wall, standing
+  in the living room): it must stay on the compound's floor.
 - START is the end of a piece at the low X or Y end of its wall, END the other one.
 - BED NIGHTSTANDS puts a ${NIGHTSTAND_WIDTH}mm wide, ${NIGHTSTAND_DEPTH}mm deep nightstand beside the headboard at START, END or BOTH. The
   nightstands are part of the bed: WIDTH and OFFSET are the bed's, the nightstands stand on the wall beyond them
