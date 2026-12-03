@@ -165,7 +165,7 @@ export interface ShowerShapeRule {
  * BS 6465-2 gives a shower a 900 x 700mm activity space and lets it be moved off the appliance's centre line and turned
  * to suit the entry; 700mm is the usual clear depth in front of a shower door in UK practice, 600mm the least.
  */
-export const SHOWER_SHAPE_SOURCE = "BS 6465-2 gives a shower a 900 x 700mm activity space and lets it be moved off the centre line and turned to suit the entry; 700mm is the usual clear depth in front of a shower door, 600mm the least. A corner shower is entered through one door across the corner, about 700mm wide with its frame, so it keeps a 700 x 700mm square in front of that door, turned to face it. A walk-in keeps the full 900 x 700mm, but only at its open end";
+export const SHOWER_SHAPE_SOURCE = "BS 6465-2 gives a shower a 900 x 700mm activity space and lets it be moved off the centre line and turned to suit the entry; 700mm is the usual clear depth in front of a shower door, 600mm the least. A corner shower is entered through one door across the corner, about 700mm wide with its frame, so it keeps a 700 x 700mm square in front of that door, turned to face it. A walk-in is entered through the gap beside its screen, so it keeps 700mm in front of that opening, as wide as it";
 
 /**
  * The shower enclosures besides the plain front-entry tray, with the activity space in front of each one's entry.
@@ -176,7 +176,7 @@ export const SHOWER_SHAPE_RULES: Readonly<Record<ShowerShape, ShowerShapeRule>> 
   QUADRANT: { sizes: "800x800, 900x900, 1000x1000; offset 1000x800, 1200x800, 1200x900", width: 700, depth: 700, reason: "a square in front of the curved door, turned to face it (BS 6465-2 activity space, moved to the entry)" },
   PENTAGON: { sizes: "800x800, 900x900, 1000x1000; offset 1200x900", width: 700, depth: 700, reason: "a square in front of the diagonal door, turned to face it (BS 6465-2 activity space, moved to the entry)" },
   CORNER: { sizes: "760x760, 800x800, 900x900, 1000x1000", width: 700, depth: 700, reason: "a square in front of the outer corner, where the two sliding doors meet, turned to face it (BS 6465-2 activity space, moved to the entry)" },
-  WALK_IN: { sizes: "1200x800, 1400x900, 1600x900, 1700x800", width: 900, depth: 700, reason: "in front of the open entry, running back along the screen from that end (BS 6465-2's shower activity space, moved to the entry)" }
+  WALK_IN: { sizes: "1200x800, 1400x900, 1600x900, 1700x800", width: WALK_IN_ENTRY, depth: 700, reason: "in front of the open entry beside the screen, exactly as wide as it: a third of the tray's WIDTH, never under 500mm (BS 6465-2's shower activity space, moved to the entry)" }
 });
 
 /** A WARDROBE end this close to a wall, but not against it, leaves a gap too narrow to use; check warns below it, mm. */
