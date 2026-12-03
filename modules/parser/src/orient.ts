@@ -1,4 +1,4 @@
-import { allSpaces, resolvePlan } from "@plandl/core";
+import { allSpaces, formatString, maskQuoted, resolvePlan, splitComment } from "@plandl/core";
 import type { Definition, ResolvedPlan, WallSide } from "@plandl/core";
 import { parsePlan } from "./parser.js";
 
@@ -83,32 +83,21 @@ function gridLength(value: number): string {
   return rounded % 100 === 0 ? `${rounded / 1000}m` : mm(rounded);
 }
 
-/** Split a line into its content and a trailing comment (a # outside double quotes). */
-function splitComment(line: string): [string, string] {
-  let quoted = false;
-  for (let index = 0; index < line.length; index += 1) {
-    const char = line[index]!;
-    if (char === '"' && line[index - 1] !== "\\") quoted = !quoted;
-    if (char === "#" && !quoted) return [line.slice(0, index), line.slice(index)];
-  }
-  return [line, ""];
-}
-
 /** The words of a definition line, keeping quoted strings and bracketed arrays whole. */
 function words(content: string): string[] {
   const result: string[] = [];
+  const masked = maskQuoted(content);
   let current = "";
-  let quoted = false;
   let depth = 0;
-  for (const char of content) {
-    if (char === '"') quoted = !quoted;
-    if (!quoted && char === "[") depth += 1;
-    if (!quoted && char === "]") depth -= 1;
-    if (!quoted && depth === 0 && /\s/.test(char)) {
+  for (let index = 0; index < content.length; index += 1) {
+    const char = masked[index]!;
+    if (char === "[") depth += 1;
+    if (char === "]") depth -= 1;
+    if (depth === 0 && /\s/.test(char)) {
       if (current) result.push(current);
       current = "";
     } else {
-      current += char;
+      current += content[index]!;
     }
   }
   if (current) result.push(current);
@@ -198,7 +187,7 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
         const room = opening.wall.slice(0, opening.wall.length - opening.side.length - 1);
         const total = wallLength(plan, room, opening.side, opening.storey);
         if (total === undefined) return false;
-        line.set("WALL", `${room}_${mapSide(opening.side, steps)}`);
+        line.set("WALL", formatString(`${room}_${mapSide(opening.side, steps)}`));
         line.set("OFFSET", mm(flip ? total - opening.offset - opening.width : opening.offset));
       }
       if (hinge && opening.type === "DOOR") line.set("HINGE", hinge);
@@ -211,7 +200,7 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       const room = item.wall.slice(0, item.wall.length - item.side.length - 1);
       const total = wallLength(plan, room, item.side, item.storey);
       if (total === undefined) return false;
-      line.set("WALL", `${room}_${mapSide(item.side, steps)}`);
+      line.set("WALL", formatString(`${room}_${mapSide(item.side, steps)}`));
       line.set("OFFSET", mm(flip ? total - item.offset - item.width : item.offset));
       if (flip) {
         // Ends named by NIGHTSTANDS, a sofa's CORNER or CHAISE, and a shaped SHOWER (QUADRANT, PENTAGON, CORNER, WALK_IN).

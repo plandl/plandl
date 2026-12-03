@@ -81,6 +81,10 @@ LEXICAL RULES
 - Every line starts with an uppercase command followed by space-separated parameters.
 - Parameters are KEY=value or the INFER modifier. Values are strings, scalars, or arrays.
 - Strings may be bare words or double-quoted strings. Arrays use commas: [one,two].
+- A bare word starts with a letter or _ and goes on with letters, digits, _ and -. Every - must be followed by a
+  letter, digit or _, so Bed-2 and En-suite are words but Bed- and Bed--2 are not (INVALID_NAME).
+- A double-quoted string holds any text on its line. Inside it write \\" for a double quote and \\\\ for a backslash;
+  there are no other escapes (INVALID_ESCAPE), and # does not start a comment.
 - Lengths accept mm, cm, and m suffixes. Unitless lengths are millimetres.
 - Areas accept sqm. Grid indices are unitless integers.
 - A leading + or - is only allowed in GRID LINES_X and LINES_Y.
@@ -88,11 +92,11 @@ LEXICAL RULES
 DEFINITIONS
 VERSION ${SPEC_VERSION}
 GRID LINES_X=[line,...] LINES_Y=[line,...] [INFER OUTER_DIMENSIONS=[length,length] OUTER_AREA=area PERIMETER=length TOTAL_AREA=area]
-ROOM NAME=name [TYPE=type] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [OVERHANG=TRUE] [INFER INNER_DIMENSIONS=[length,length] AREA=area ACCESS=[name,...]]
-TERRACE NAME=name X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [INFER ...]
-STOREY NAME=name [HEIGHT=length] [INFER ELEVATION=length AREA=area]
-STAIR NAME=name X=[start_index,end_index] Y=[start_index,end_index] UP=TOP|BOTTOM|LEFT|RIGHT [SHAPE=STRAIGHT|L|U|C] [TURN=LEFT|RIGHT] [WINDERS=TRUE] [WIDTH=length] [INFER INNER_DIMENSIONS=[length,length] RISERS=n RISER=length GOING=length ACCESS=[name,...]]
-VOID NAME=name X=[start_index,end_index] Y=[start_index,end_index] [INFER INNER_DIMENSIONS=[length,length] AREA=area]
+ROOM NAME=name [LABEL="text"] [TYPE=type] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [OVERHANG=TRUE] [INFER INNER_DIMENSIONS=[length,length] AREA=area ACCESS=[name,...]]
+TERRACE NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [INFER ...]
+STOREY NAME=name [LABEL="text"] [HEIGHT=length] [INFER ELEVATION=length AREA=area]
+STAIR NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] UP=TOP|BOTTOM|LEFT|RIGHT [SHAPE=STRAIGHT|L|U|C] [TURN=LEFT|RIGHT] [WINDERS=TRUE] [WIDTH=length] [INFER INNER_DIMENSIONS=[length,length] RISERS=n RISER=length GOING=length ACCESS=[name,...]]
+VOID NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] [INFER INNER_DIMENSIONS=[length,length] AREA=area]
 DEFAULT [INNER_THICKNESS=length] [BEARING_THICKNESS=length] [OUTER_THICKNESS=length]
 BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
 <FURNITURE> WALL=RoomName_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length] [CLEARANCE=length]
@@ -116,6 +120,17 @@ GRID AND ROOMS
 - Add a grid line wherever a wall should start or stop. A room can span several cells. A coarse grid forces every
   room in a row to the same depth; a finer grid lets each room have the size the brief asks for.
 - Names are unique. Distinct spaces cannot overlap. Every cell inside the building should belong to a room.
+
+NAMES AND LABELS
+- NAME is how a space or storey is referred to: in BETWEEN, MERGE, WALL=Name_SIDE and plandl compile --storey.
+  Write it as a bare word: MainBedroom, Bed-2, En-suite. Names are case-sensitive.
+- LABEL="text" on ROOM, TERRACE, STAIR, VOID and STOREY is the text drawn on the plan instead of the name, and
+  plandl check shows it beside the name: Main bedroom (MainBedroom). References always use NAME:
+    ROOM NAME=MainBedroom LABEL="Main bedroom" TYPE=BEDROOM X=[0,2] Y=[0,1]
+    DOOR BETWEEN=[Hall,MainBedroom] WIDTH=800mm
+- A MERGE member's label is not drawn, only the compound's (the member still shows it in plandl check).
+- A quoted NAME such as NAME="Main bedroom" still works, but then every reference must quote it too
+  (BETWEEN=[Hall,"Main bedroom"], WALL="Main bedroom_TOP"); it gets a QUOTED_NAME warning. Use LABEL instead.
 
 COMPOUND SPACES (MERGE)
 - Each member of a compound is its own non-overlapping rectangle. The parent lists its members in MERGE,

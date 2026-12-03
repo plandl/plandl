@@ -55,6 +55,8 @@ export interface RoomDefinition extends DefinitionBase {
   /** STAIR rises from its storey to the next one; VOID is an opening in the floor above a room (double height). */
   kind: "room" | "terrace" | "stair" | "void";
   name: string;
+  /** LABEL: the text drawn and shown for the space instead of its NAME. References always use NAME. */
+  label?: string;
   roomType?: RoomType;
   x: [Scalar, Scalar];
   y: [Scalar, Scalar];
@@ -78,6 +80,8 @@ export interface RoomDefinition extends DefinitionBase {
 export interface StoreyDefinition extends DefinitionBase {
   kind: "storey";
   name: string;
+  /** LABEL: the text drawn for the storey instead of its NAME. */
+  label?: string;
   /** Floor-to-floor height. */
   height?: Scalar;
   inferred: InferredProperties;
@@ -258,6 +262,8 @@ export interface ResolvedStairFlight {
 
 export interface ResolvedRoom {
   name: string;
+  /** The text drawn for the space, from LABEL. Omitted when the space has none, and its NAME is drawn. */
+  label?: string;
   type: SpaceKind;
   roomType?: RoomType;
   /** The storey this space is on. Omitted when the plan declares no STOREY. */
@@ -378,6 +384,8 @@ export interface ResolvedConnection {
 
 export interface ResolvedStorey {
   name: string;
+  /** The storey's LABEL, drawn instead of its name. */
+  label?: string;
   /** Floor-to-floor height, mm. */
   height: number;
   /** Height of this floor above the first storey's floor, mm. */
