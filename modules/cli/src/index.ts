@@ -1,6 +1,6 @@
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { DEFAULT_DEFINITIONS, PLANDL_SPEC, resolvePlan, summarizePlan } from "@plandl/core";
+import { DEFAULT_DEFINITIONS, PLANDL_SPEC, resolvePlan, SPEC_LABEL, summarizePlan } from "@plandl/core";
 import type { Diagnostic, PlanDocument, ResolvedPlan } from "@plandl/core";
 import { orientSource, parsePlan } from "@plandl/parser";
 import { renderSvg } from "@plandl/renderer";
@@ -26,7 +26,17 @@ Commands:
   describe <file>             Write normalized resolved JSON
   defaults [--json]           List default wall thicknesses
   spec                        Print the compact language specification
+  version                     Print the CLI version and the PlanDL spec version it reads
 `;
+
+/** This package's version, from its package.json (one level above dist/). */
+function cliVersion(): string {
+  try {
+    return (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version?: string }).version ?? "unknown";
+  } catch {
+    return "unknown";
+  }
+}
 
 function load(file: string, transform: (source: string) => string = (source) => source): { plan: ResolvedPlan; document: PlanDocument; source: string } {
   const source = transform(readFileSync(file, "utf8"));
@@ -88,6 +98,10 @@ function option(args: string[], name: string, short?: string): string | undefine
 export function runCli(args: string[]): number {
   const [command, ...rest] = args;
   try {
+    if (command === "version" || command === "--version" || command === "-v") {
+      console.log(`plandl ${cliVersion()}, ${SPEC_LABEL}`);
+      return 0;
+    }
     if (command === "spec") {
       process.stdout.write(PLANDL_SPEC);
       return 0;
@@ -172,6 +186,7 @@ export function runCli(args: string[]): number {
         if (rest.includes("--json")) {
           console.log(JSON.stringify({
             valid: diagnostics.length === 0,
+            version: plan.version,
             warnings: warned.length,
             diagnostics: plan.diagnostics,
             summary: diagnostics.length === 0 ? summarizePlan(plan) : undefined
