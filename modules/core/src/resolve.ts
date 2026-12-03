@@ -435,6 +435,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const kind = ({ room: "ROOM", terrace: "TERRACE", stair: "STAIR", void: "VOID" } as const)[definition.kind];
     const room: ResolvedRoom = {
       name: definition.name,
+      ...(definition.label !== undefined ? { label: definition.label } : {}),
       type: kind,
       roomType: definition.kind === "room" ? definition.roomType : undefined,
       x: xRange,
@@ -1401,7 +1402,14 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
       + layout.stairs.filter((stair) => stair.stair?.part === "BOTTOM").reduce((sum, stair) => sum + stair.area, 0)
       // The floor inside an L stair is floor on the upper storey too.
       + layout.stairs.filter((stair) => stair.stair?.part === "TOP").reduce((sum, stair) => sum + stair.stair!.floor, 0);
-    const resolved: ResolvedStorey = { name: storey, height: heights[index]!, elevation, area, location: definition.location };
+    const resolved: ResolvedStorey = {
+      name: storey,
+      ...(definition.label !== undefined ? { label: definition.label } : {}),
+      height: heights[index]!,
+      elevation,
+      area,
+      location: definition.location
+    };
     plan.storeys!.push(resolved);
     elevation += heights[index]!;
   });
