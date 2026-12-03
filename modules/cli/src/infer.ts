@@ -1,4 +1,4 @@
-import { accessOf, allSpaces, OUTSIDE } from "@plandl/core";
+import { accessOf, allSpaces, formatString, maskQuoted, OUTSIDE, splitComment } from "@plandl/core";
 import type { Definition, PlanDocument, ResolvedPlan } from "@plandl/core";
 
 // `plandl infer` rewrites each definition line with the facts the compiler computed, after INFER.
@@ -19,6 +19,11 @@ function millimetres(value: number): string {
 
 function list(values: string[]): string {
   return `[${values.join(",")}]`;
+}
+
+/** Room names and wall references, quoted when they are not bare words. */
+function names(values: string[]): string {
+  return list(values.map(formatString));
 }
 
 function facts(definition: Definition, plan: ResolvedPlan): string[] {
@@ -42,11 +47,11 @@ function facts(definition: Definition, plan: ResolvedPlan): string[] {
     if (room.innerDimensions) result.push(`INNER_DIMENSIONS=${list(room.innerDimensions.map(metres))}`);
     if (room.stair) {
       result.push(`RISERS=${room.stair.risers}`, `RISER=${millimetres(room.stair.riser)}`, `GOING=${millimetres(room.stair.going)}`);
-      result.push(`ACCESS=${list(accessOf(plan, room.name))}`);
+      result.push(`ACCESS=${names(accessOf(plan, room.name))}`);
       return result;
     }
     result.push(`AREA=${squareMetres(room.area)}`);
-    if (room.type !== "VOID") result.push(`ACCESS=${list(accessOf(plan, room.name))}`);
+    if (room.type !== "VOID") result.push(`ACCESS=${names(accessOf(plan, room.name))}`);
     return result;
   }
   if (definition.kind === "furniture") {
@@ -60,35 +65,26 @@ function facts(definition: Definition, plan: ResolvedPlan): string[] {
     if (!opening) return [];
     const result: string[] = [];
     if (definition.between) {
-      result.push(`WALL=${opening.wall}`, `OFFSET=${millimetres(opening.offset)}`);
+      result.push(`WALL=${formatString(opening.wall)}`, `OFFSET=${millimetres(opening.offset)}`);
       if (opening.type === "DOOR") result.push(`HINGE=${opening.hinge}`, `OPENING=${opening.swing}`);
     }
     if (connection) {
-      result.push(`CONNECTS=${list(connection.rooms)}`);
-      if (connection.swingsInto) result.push(`SWINGS_INTO=${connection.swingsInto === OUTSIDE ? OUTSIDE : connection.swingsInto}`);
+      result.push(`CONNECTS=${names(connection.rooms)}`);
+      if (connection.swingsInto) result.push(`SWINGS_INTO=${connection.swingsInto === OUTSIDE ? OUTSIDE : formatString(connection.swingsInto)}`);
     }
     return result;
   }
   return [];
 }
 
-/** Split a line into its content and a trailing comment (a # outside double quotes). */
-function splitComment(line: string): [string, string] {
-  let quoted = false;
-  for (let index = 0; index < line.length; index += 1) {
-    const char = line[index]!;
-    if (char === '"' && line[index - 1] !== "\\") quoted = !quoted;
-    if (char === "#" && !quoted) return [line.slice(0, index), line.slice(index)];
-  }
-  return [line, ""];
-}
-
 /** Remove an existing INFER modifier (not a leading INFER, not a key named INFER) and everything after it. */
 function stripInferred(content: string): string {
   const pattern = /\sINFER(?=\s|$)(?!\s*=)/g;
   const leading = content.trimStart().startsWith("INFER");
+  // Search outside quoted strings, so a LABEL that mentions INFER is kept.
+  const masked = maskQuoted(content);
   let match: RegExpExecArray | null;
-  while ((match = pattern.exec(content)) !== null) {
+  while ((match = pattern.exec(masked)) !== null) {
     if (leading && content.slice(0, match.index).trim() === "") continue;
     return content.slice(0, match.index);
   }

@@ -5,6 +5,7 @@
 import { CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
+import { formatString } from "./names.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
@@ -64,6 +65,7 @@ export const CIRCULATION_LIMIT = 0.2;
 /** Every warning `check` can emit, as published in the spec. */
 export const WARNING_CODES: Readonly<Record<string, string>> = {
   MISSING_VERSION: `the plan has no VERSION line, so it is read as PlanDL ${SPEC_VERSION}`,
+  QUOTED_NAME: "a NAME is a quoted string rather than a bare word; give it a bare NAME and draw the text with LABEL",
   NO_ENTRANCE: "no door or opening leads outside",
   UNREACHABLE_ROOM: "a room has no door, or cannot be reached from an entrance",
   ACCESS_THROUGH_ROOM: "a typed room is entered only through a bathroom, WC, kitchen or bedroom",
@@ -293,10 +295,14 @@ function indexSpaces(plan: ResolvedPlan): SpaceIndex {
     if (room.type !== "ROOM") return room.type;
     return room.roomType ?? root(name)?.roomType;
   };
+  // A space as diagnostics name it: Bedroom (BEDROOM), or with a LABEL, Main bedroom (MainBedroom, BEDROOM).
   const label = (name: string): string => {
     if (name === OUTSIDE) return "outside";
     const type = typeOf(name);
-    return type && type !== "TERRACE" && type !== "STAIR" && type !== "VOID" ? `${name} (${type})` : name;
+    const shown = byName.get(name)?.label;
+    const notes = [...(shown !== undefined && shown !== name ? [name] : []), ...(type && type !== "TERRACE" && type !== "STAIR" && type !== "VOID" ? [type] : [])];
+    const text = shown ?? name;
+    return notes.length > 0 ? `${text} (${notes.join(", ")})` : text;
   };
   return { spaces, byName, members, root, typeOf, label };
 }
@@ -333,6 +339,8 @@ function formatBorders(entries: Array<{ name: string; side: string }>, index: Sp
 
 export interface RoomSummary {
   name: string;
+  /** The space's LABEL, when it has one. */
+  label?: string;
   type?: RoomType | "TERRACE" | "STAIR" | "VOID";
   /** With storeys: the storey the space is on (for a stair, the one it starts from). */
   storey?: string;
@@ -350,7 +358,7 @@ export interface PlanSummary {
   circulationArea: number;
   circulationShare: number;
   /** With storeys: each storey's net area, lowest first. */
-  storeys?: Array<{ name: string; height: number; area: number }>;
+  storeys?: Array<{ name: string; label?: string; height: number; area: number }>;
 }
 
 /** Spaces directly connected to a room or terrace (or its merged members) through doors and openings. */
@@ -378,6 +386,7 @@ export function summarizePlan(plan: ResolvedPlan): PlanSummary {
     const members = new Set(index.members(room.name).map((member) => member.name));
     return {
       name: room.name,
+      ...(room.label !== undefined ? { label: room.label } : {}),
       type: room.type === "ROOM" ? room.roomType : room.type,
       ...(room.storey !== undefined ? { storey: room.storey } : {}),
       innerDimensions: room.innerDimensions,
@@ -394,7 +403,12 @@ export function summarizePlan(plan: ResolvedPlan): PlanSummary {
   const netArea = roots.reduce((sum, room) => sum + room.area, 0) + stairArea;
   const circulationArea = roots.filter((room) => room.roomType === "CIRCULATION").reduce((sum, room) => sum + room.area, 0) + stairArea;
   const summary: PlanSummary = { rooms, netArea, circulationArea, circulationShare: netArea > 0 ? circulationArea / netArea : 0 };
-  if (plan.storeys) summary.storeys = plan.storeys.map((storey) => ({ name: storey.name, height: storey.height, area: storey.area }));
+  if (plan.storeys) summary.storeys = plan.storeys.map((storey) => ({
+    name: storey.name,
+    ...(storey.label !== undefined ? { label: storey.label } : {}),
+    height: storey.height,
+    area: storey.area
+  }));
   return summary;
 }
 
@@ -503,7 +517,7 @@ function checkClaims(plan: ResolvedPlan, document: PlanDocument): void {
       const opening = plan.openings.find((candidate) => !candidate.inferred && candidate.location.line === definition.location.line);
       const connection = plan.connections.find((candidate) => candidate.location.line === definition.location.line);
       if (!opening) continue;
-      const subject = `${opening.type} ${definition.between ? `BETWEEN=[${definition.between.join(",")}]` : `on ${opening.wall}`}`;
+      const subject = `${opening.type} ${definition.between ? `BETWEEN=[${definition.between.map(formatString).join(",")}]` : `on ${opening.wall}`}`;
       const wall = stringList(claims.WALL)?.[0];
       if (wall && wall !== opening.wall) mismatch(subject, "WALL", wall, opening.wall, definition.location);
       const offset = scalarLength(claims.OFFSET);
@@ -690,7 +704,7 @@ function checkRooms(plan: ResolvedPlan): void {
         warn(
           plan,
           "DOOR_INTO_CORRIDOR",
-          `The door between ${into} and ${other} swings into ${index.label(into)}. Doors normally open into the room: write DOOR BETWEEN=[${into},${other}], or set OPENING=${connection.wall.startsWith(`${into}_`) ? "OUTWARD" : "INWARD"} on ${connection.wall}.`,
+          `The door between ${into} and ${other} swings into ${index.label(into)}. Doors normally open into the room: write DOOR BETWEEN=[${formatString(into)},${formatString(other)}], or set OPENING=${connection.wall.startsWith(`${into}_`) ? "OUTWARD" : "INWARD"} on ${connection.wall}.`,
           connection.location
         );
       }
@@ -718,7 +732,7 @@ function checkRooms(plan: ResolvedPlan): void {
       plan,
       "NO_WINDOW",
       outer.length > 0
-        ? `${index.label(room.name)} has no window. It has outer walls on side ${sides.join(", ")}; add for example WINDOW WALL=${room.compound}_${sides[0]} OFFSET=500mm WIDTH=1200mm.`
+        ? `${index.label(room.name)} has no window. It has outer walls on side ${sides.join(", ")}; add for example WINDOW WALL=${formatString(`${room.compound}_${sides[0]}`)} OFFSET=500mm WIDTH=1200mm.`
         : `${index.label(room.name)} has no window and no outer wall, so it cannot get daylight. Move it to the edge of the plan.`,
       room.location
     );
