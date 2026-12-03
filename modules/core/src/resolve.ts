@@ -791,6 +791,47 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     return segments.sort((a, b) => a.start - b.start);
   };
 
+  // The floor of a compound space: each member cell inset by the walls around it, and open where it meets
+  // another member, so furniture hung on one member's wall may stand across into the rest of the space.
+  const compoundFloor = (compound: string): Array<{ minX: number; maxX: number; minY: number; maxY: number }> => {
+    const cells: Array<{ minX: number; maxX: number; minY: number; maxY: number }> = [];
+    for (const room of spaces) {
+      if (room.compound !== compound) continue;
+      const inset = (open: boolean, amount: number): number => room.type === "TERRACE" || open ? 0 : amount;
+      for (let xIndex = room.x[0]; xIndex < room.x[1]; xIndex += 1) {
+        for (let yIndex = room.y[0]; yIndex < room.y[1]; yIndex += 1) {
+          cells.push({
+            minX: x[xIndex]! + inset(sameCompound(room, spaceAtCell(xIndex - 1, yIndex)), insideAt("X", xIndex)),
+            maxX: x[xIndex + 1]! - inset(sameCompound(room, spaceAtCell(xIndex + 1, yIndex)), insideAt("X", xIndex + 1)),
+            minY: y[yIndex]! + inset(sameCompound(room, spaceAtCell(xIndex, yIndex - 1)), insideAt("Y", yIndex)),
+            maxY: y[yIndex + 1]! - inset(sameCompound(room, spaceAtCell(xIndex, yIndex + 1)), insideAt("Y", yIndex + 1))
+          });
+        }
+      }
+    }
+    return cells;
+  };
+
+  /** Whether the union of cells covers a rectangle. */
+  const covers = (
+    cells: Array<{ minX: number; maxX: number; minY: number; maxY: number }>,
+    rect: { minX: number; maxX: number; minY: number; maxY: number }
+  ): boolean => {
+    const cuts = (low: number, high: number, edges: number[]): number[] =>
+      [low, ...edges.filter((edge) => edge > low + EPSILON && edge < high - EPSILON), high].sort((a, b) => a - b);
+    const xs = cuts(rect.minX, rect.maxX, cells.flatMap((cell) => [cell.minX, cell.maxX]));
+    const ys = cuts(rect.minY, rect.maxY, cells.flatMap((cell) => [cell.minY, cell.maxY]));
+    for (let i = 0; i + 1 < xs.length; i += 1) {
+      for (let j = 0; j + 1 < ys.length; j += 1) {
+        const px = (xs[i]! + xs[i + 1]!) / 2;
+        const py = (ys[j]! + ys[j + 1]!) / 2;
+        const inside = cells.some((cell) => px >= cell.minX - EPSILON && px <= cell.maxX + EPSILON && py >= cell.minY - EPSILON && py <= cell.maxY + EPSILON);
+        if (!inside) return false;
+      }
+    }
+    return true;
+  };
+
   const placeOnWall = (segments: WallSegment[], offset: number, width: number): { segment: WallSegment; localOffset: number } | undefined => {
     let cursor = 0;
     for (const segment of segments) {
@@ -851,10 +892,21 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       report(diagnostics, "FURNITURE_OUTSIDE_WALL", `${what} does not fit on ${definition.wall} at OFFSET ${definition.offset.raw}.${hint}`, definition.location);
       continue;
     }
-    if (padding + (wing?.reach ?? depth) > placed.segment.availableDepth + EPSILON) {
-      report(diagnostics, "FURNITURE_OUTSIDE_ROOM", `${definition.furnitureType} extends beyond ${placed.segment.room.name}.`, definition.location);
-    }
     const { segment } = placed;
+    const reach = padding + Math.max(depth, wing?.reach ?? 0);
+    if (reach > segment.availableDepth + EPSILON) {
+      // Past its own member, a piece may still stand in the rest of a compound space: a sofa hung on the far wall
+      // of an open kitchen, standing in the living room it faces.
+      const along = [segment.start + placed.localOffset + before, segment.start + placed.localOffset + before + width];
+      const into = side === "BOTTOM" || side === "LEFT" ? [segment.fixed, segment.fixed + reach] : [segment.fixed - reach, segment.fixed];
+      const horizontal = side === "BOTTOM" || side === "TOP";
+      const rect = horizontal
+        ? { minX: along[0]!, maxX: along[1]!, minY: into[0]!, maxY: into[1]! }
+        : { minX: into[0]!, maxX: into[1]!, minY: along[0]!, maxY: along[1]! };
+      if (!covers(compoundFloor(segment.room.compound), rect)) {
+        report(diagnostics, "FURNITURE_OUTSIDE_ROOM", `${definition.furnitureType} extends beyond ${segment.room.compound}.`, definition.location);
+      }
+    }
     const localOffset = placed.localOffset + before;
     const alongStart = segment.start + localOffset;
     const alongEnd = alongStart + width;
