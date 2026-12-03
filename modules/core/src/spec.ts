@@ -3,6 +3,8 @@ import {
   CURTAIN_DEPTH,
   CURTAIN_STACK,
   DEFAULT_STOREY_HEIGHT,
+  DOOR_FRAME,
+  DOOR_LEAF_THICKNESS,
   DOUBLE_BED_WIDTH,
   FURNITURE_CLEARANCES,
   FURNITURE_DEPTHS,
@@ -198,6 +200,9 @@ DOORS, OPENINGS, AND WINDOWS
 - When the two spaces share more than one wall (always true for OUTSIDE), SIDE picks the side of the space the door
   opens into: DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=900mm. Without SIDE the longest shared stretch is used.
 - OPENING BETWEEN=[Kitchen,Dining] WIDTH=1.2m is a doorless opening on the shared wall.
+- A DOOR's WIDTH is the structural opening in the wall. A ${DOOR_FRAME}mm frame (jamb) stands on each side of it, so the
+  leaf is WIDTH - ${2 * DOOR_FRAME}mm wide and ${DOOR_LEAF_THICKNESS}mm thick: a typical interior door set, an 826mm leaf in about 926mm.
+  Drawings show both jambs, the leaf open at 90 degrees, and the quarter circle it sweeps.
 - WALL form: HINGE is LEFT or RIGHT as seen from inside the named room (default LEFT). OPENING is INWARD or OUTWARD
   relative to the named room (default INWARD): an INWARD door on Hall_RIGHT swings into Hall.
 - A door in an inner wall belongs to both rooms. Declare it once, from either side, never from both.
@@ -231,7 +236,8 @@ FURNITURE
   facing it about 2-3m from the screen: on the opposite wall, or on the same side with PADDING so it stands free.
 - A WARDROBE is never less than ${WARDROBE_MIN_DEPTH}mm deep; ${FURNITURE_DEPTHS.WARDROBE}mm is usual. check warns WARDROBE_TOO_SHALLOW below that.
   Run a WARDROBE near a side wall right to it: check warns WARDROBE_WALL_GAP when an end stops less than ${WARDROBE_WALL_GAP}mm short.
-- Leave the floor a door leaf sweeps clear: a door of width W sweeps a quarter circle of radius W on the side it opens to.
+- Leave the floor a door leaf sweeps clear: a door of WIDTH W sweeps a quarter circle of radius W - ${2 * DOOR_FRAME}mm (its leaf) on
+  the side it opens to.
 - Types, standard depths, and typical widths:
 ${furnitureTable}
 
@@ -255,7 +261,7 @@ ${showerTable}
   and do not block each other's clearance; nor do two WARDROBEs (an L of rails in a walk-in wardrobe). Units facing
   each other across a galley do: keep 1m between them.
 - DOOR and OPENING keep a landing ${PASSAGE_CLEARANCE}mm deep and as wide as the opening on each side that has a space.
-  On the side a DOOR swings into, the landing is at least as deep as the door is wide, so it covers the leaf's swing.
+  On the side a DOOR swings into, the landing is at least as deep as the leaf is wide, so it covers the leaf's swing.
 - WINDOW keeps ${WINDOW_CLEARANCE}mm in front of it free of tall furniture (${TALL_FURNITURE.join(", ")}), to let in light and reach it.
   Low furniture such as a desk, a bed, a sofa, a TV stand or a counter may stand under a window.
 - CLEARANCE=length overrides the depth on every side and corner the item has one; CLEARANCE=0 turns it off.

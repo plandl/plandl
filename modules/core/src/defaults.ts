@@ -183,6 +183,24 @@ export const SHOWER_SHAPE_RULES: Readonly<Record<ShowerShape, ShowerShapeRule>> 
 export const WARDROBE_WALL_GAP = 150;
 /** A door or doorless opening keeps a clear landing this deep on both sides, as wide as the opening, mm. */
 export const PASSAGE_CLEARANCE = 800;
+/**
+ * DOOR: the frame (jamb) on each side of the opening, along the wall, mm. A DOOR's WIDTH is the structural opening
+ * in the wall, between the jambs' outer edges, so the leaf is WIDTH - 2 x DOOR_FRAME: an 826mm leaf, the usual
+ * interior door, hangs in a door set about 926mm wide.
+ */
+export const DOOR_FRAME = 50;
+/** DOOR: the leaf's thickness, mm. Interior leaves are 35-44mm thick, entrance doors 44-54mm. */
+export const DOOR_LEAF_THICKNESS = 40;
+
+/** The jamb on each side of a door WIDTH wide, mm: DOOR_FRAME, or less in an opening too narrow for it. */
+export function doorFrame(width: number): number {
+  return Math.min(DOOR_FRAME, width / 8);
+}
+
+/** The width of the leaf of a door WIDTH wide, and the radius it sweeps, mm. */
+export function doorLeafWidth(width: number): number {
+  return width - 2 * doorFrame(width);
+}
 /** A window keeps this much floor in front of it free of tall furniture, to reach and open it, mm. */
 export const WINDOW_CLEARANCE = 600;
 /** Furniture tall enough to block a window. Lower furniture (a desk, a bed, a counter) may stand under one. */

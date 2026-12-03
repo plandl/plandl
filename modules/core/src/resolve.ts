@@ -10,6 +10,7 @@ import {
   FURNITURE_CLEARANCES,
   FURNITURE_DEPTHS,
   NIGHTSTAND_WIDTH,
+  doorLeafWidth,
   PASSAGE_CLEARANCE,
   SHOWER_SHAPE_RULES,
   SOFA_RETURNS,
@@ -941,8 +942,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const along = horizontal ? { x: 1, y: 0 } : { x: 0, y: 1 };
     const inward = inwardOf(opening.side);
     const span = horizontal ? opening.end.x - opening.start.x : opening.end.y - opening.start.y;
-    // A door's leaf sweeps as far as the door is wide, so the landing on the side it swings into reaches at least that far.
-    const leaf = opening.type === "DOOR" ? opening.width : 0;
+    // A door's leaf sweeps as far as the leaf is wide, so the landing on the side it swings into reaches at least that far.
+    const leaf = opening.type === "DOOR" ? doorLeafWidth(opening.width) : 0;
     const front = opening.swing === "OUTWARD" ? depth : Math.max(depth, leaf);
     const back = opening.swing === "OUTWARD" ? Math.max(depth, leaf) : depth;
     opening.clearance.push({ where: "FRONT", depth: front, area: wallRectangle(opening.start, along, inward, 0, span, inside, inside + front) });
