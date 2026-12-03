@@ -1,4 +1,4 @@
-import { FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, SUPPORTED_VERSIONS } from "@plandl/core";
+import { BARE_WORD, formatString, FURNITURE_TYPES, isBareWord, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, SUPPORTED_VERSIONS } from "@plandl/core";
 import type {
   Definition,
   Diagnostic,
@@ -25,19 +25,19 @@ interface Token {
 
 type Fields = Record<string, ParameterValue>;
 
-const ROOM_FIELDS = ["NAME", "TYPE", "X", "Y", "MERGE", "OVERHANG"];
-const TERRACE_FIELDS = ["NAME", "TYPE", "X", "Y", "MERGE"];
+const ROOM_FIELDS = ["NAME", "LABEL", "TYPE", "X", "Y", "MERGE", "OVERHANG"];
+const TERRACE_FIELDS = ["NAME", "LABEL", "TYPE", "X", "Y", "MERGE"];
 const ROOM_INFERENCE = ["INNER_DIMENSIONS", "AREA", "ACCESS"];
 const FURNITURE_FIELDS = ["WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH", "CLEARANCE"];
 const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "CONNECTS", "SWINGS_INTO"];
 
 function commandFields(command: string): { explicit: string[]; inferred: string[] } | undefined {
   if (command === "GRID") return { explicit: ["LINES_X", "LINES_Y"], inferred: ["OUTER_DIMENSIONS", "OUTER_AREA", "PERIMETER", "TOTAL_AREA"] };
-  if (command === "STOREY") return { explicit: ["NAME", "HEIGHT"], inferred: ["ELEVATION", "AREA"] };
+  if (command === "STOREY") return { explicit: ["NAME", "LABEL", "HEIGHT"], inferred: ["ELEVATION", "AREA"] };
   if (command === "ROOM") return { explicit: ROOM_FIELDS, inferred: ROOM_INFERENCE };
   if (command === "TERRACE") return { explicit: TERRACE_FIELDS, inferred: ROOM_INFERENCE };
-  if (command === "STAIR") return { explicit: ["NAME", "X", "Y", "UP", "SHAPE", "TURN", "WINDERS", "WIDTH"], inferred: ["INNER_DIMENSIONS", "RISERS", "RISER", "GOING", "ACCESS"] };
-  if (command === "VOID") return { explicit: ["NAME", "X", "Y"], inferred: ["INNER_DIMENSIONS", "AREA"] };
+  if (command === "STAIR") return { explicit: ["NAME", "LABEL", "X", "Y", "UP", "SHAPE", "TURN", "WINDERS", "WIDTH"], inferred: ["INNER_DIMENSIONS", "RISERS", "RISER", "GOING", "ACCESS"] };
+  if (command === "VOID") return { explicit: ["NAME", "LABEL", "X", "Y"], inferred: ["INNER_DIMENSIONS", "AREA"] };
   if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
   if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "CURTAINS", "CLEARANCE"], inferred: [] };
@@ -63,7 +63,21 @@ function tokenize(line: string, lineNumber: number, diagnostics: Diagnostic[]): 
     if (char === "#") break;
     const column = index + 1;
     if (/[A-Za-z_]/.test(char)) {
-      const match = line.slice(index).match(/^[A-Za-z_][A-Za-z0-9_]*/)!;
+      const match = line.slice(index).match(BARE_WORD)!;
+      // A word that runs on into dashes, such as Bed- or Bed--2, is one bad name rather than a name and a sign.
+      const runOn = /^[-A-Za-z0-9_]*/.exec(line.slice(index + match[0].length))![0];
+      if (runOn) {
+        diagnostics.push({
+          code: "INVALID_NAME",
+          message: `${match[0]}${runOn} is not a valid name: a dash must sit between letters, digits or _, as in Bed-2. Quote anything else, or write it as a LABEL.`,
+          severity: "error",
+          location: { line: lineNumber, column }
+        });
+        // Keep it as one word, so the rest of the line still parses.
+        tokens.push({ type: "identifier", text: match[0] + runOn, value: match[0] + runOn, column });
+        index += match[0].length + runOn.length;
+        continue;
+      }
       tokens.push({ type: "identifier", text: match[0], value: match[0], column });
       index += match[0].length;
       continue;
@@ -96,9 +110,19 @@ function tokenize(line: string, lineNumber: number, diagnostics: Diagnostic[]): 
           break;
         }
         if (current === "\\") {
+          // Only \" (a double quote) and \\ (a backslash) are escapes.
           const escaped = line[cursor + 1];
           if (escaped === undefined) break;
-          value += escaped === "n" ? "\n" : escaped === "t" ? "\t" : escaped;
+          if (escaped === '"' || escaped === "\\") value += escaped;
+          else {
+            diagnostics.push({
+              code: "INVALID_ESCAPE",
+              message: `Unknown escape \\${escaped} in a quoted string. Inside quotes write \\" for a double quote and \\\\ for a backslash; every other character stands for itself.`,
+              severity: "error",
+              location: { line: lineNumber, column: cursor + 1 }
+            });
+            value += escaped;
+          }
           cursor += 2;
         } else {
           value += current;
@@ -213,7 +237,8 @@ class LineParser {
       };
     }
     if (sign) {
-      this.error("EXPECTED_SCALAR", `Expected a number after ${sign}.`, token);
+      const name = token.type === "identifier" ? `; names start with a letter or _, so ${sign}${token.text} is not a name` : "";
+      this.error("EXPECTED_SCALAR", `Expected a number after ${sign}${name}.`, token);
       return null;
     }
     if (token.type === "identifier" || token.type === "string") {
@@ -223,6 +248,13 @@ class LineParser {
     this.error("EXPECTED_VALUE", "Expected a string, scalar, or array.", token);
     return null;
   }
+}
+
+/** A bare name for a quoted one: "Main bedroom" becomes MainBedroom. Undefined when no bare word comes out. */
+function suggestName(name: string): string | undefined {
+  const words = name.split(/[^A-Za-z0-9_-]+/).map((word) => word.replace(/^-+|-+$/g, "")).filter(Boolean);
+  const joined = words.map((word) => word[0]!.toUpperCase() + word.slice(1)).join("");
+  return joined && isBareWord(joined) ? joined : undefined;
 }
 
 /** Sides used to be compass words; name the side that replaces one. */
@@ -269,6 +301,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
 
   const fields: Fields = {};
   const inferred: InferredProperties = {};
+  // Parameters whose value was written as a quoted string.
+  const quoted = new Set<string>();
   let infer = false;
   while (parser.peekToken().type !== "eof") {
     if (parser.peek("INFER") && parser.peekToken(1).text !== "=") {
@@ -303,6 +337,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       );
       return null;
     }
+    if (parser.peekToken().type === "string") quoted.add(field);
     const value = parser.value();
     if (value === null) return null;
     const gridLines = keyword === "GRID" && !infer && (field === "LINES_X" || field === "LINES_Y");
@@ -329,6 +364,24 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   const invalid = (field: string, expected: string): void => {
     parser.error("INVALID_PARAMETER", `${keyword} ${field} must be ${expected}.`, keywordToken);
   };
+  // LABEL: the text drawn for a named space or storey; references keep using NAME.
+  const label = stringValue(fields.LABEL);
+  if (fields.LABEL !== undefined && !label?.trim()) invalid("LABEL", 'a nonempty string, such as LABEL="Main bedroom"');
+  const labelled = label === undefined ? {} : { label };
+  // A quoted NAME that is not a bare word has to be quoted in every BETWEEN, MERGE and WALL that names it.
+  const noteQuotedName = (name: string): void => {
+    if (!quoted.has("NAME") || isBareWord(name)) return;
+    const suggestion = suggestName(name);
+    const bare = suggestion ? `a bare NAME such as ${suggestion}` : "a bare NAME (letters, digits, _ and -)";
+    diagnostics.push({
+      code: "QUOTED_NAME",
+      message: label === undefined
+        ? `${keyword} NAME=${formatString(name)} must be quoted wherever it is referenced. Give it ${bare} and put the text to draw in LABEL=${formatString(name)}.`
+        : `${keyword} NAME=${formatString(name)} must be quoted wherever it is referenced. Give it ${bare}; LABEL already sets the text drawn.`,
+      severity: "warning",
+      location: parser.location(keywordToken)
+    });
+  };
 
   if (keyword === "GRID") {
     missing("LINES_X");
@@ -348,7 +401,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (name === undefined || name.length === 0) invalid("NAME", "a nonempty string");
     if (fields.HEIGHT !== undefined && !height) invalid("HEIGHT", "a length such as 3m");
     if (diagnostics.length > initialDiagnostics) return null;
-    return { kind: "storey", name: name!, height, inferred, location };
+    noteQuotedName(name!);
+    return { kind: "storey", name: name!, ...labelled, height, inferred, location };
   }
 
   if (keyword === "STAIR" || keyword === "VOID") {
@@ -385,9 +439,11 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (fields.WIDTH !== undefined && !stairWidth) invalid("WIDTH", "a length");
     if (fields.WIDTH !== undefined && shape !== "L" && shape !== "C") invalid("WIDTH", "used only with SHAPE=L or SHAPE=C: straight and U flights fill the stair's width");
     if (diagnostics.length > initialDiagnostics) return null;
+    noteQuotedName(name!);
     return {
       kind: keyword === "STAIR" ? "stair" : "void",
       name: name!,
+      ...labelled,
       x: x as [Scalar, Scalar],
       y: y as [Scalar, Scalar],
       merge: [],
@@ -421,9 +477,11 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       else if (!roomType || !(ROOM_TYPES as readonly string[]).includes(roomType)) invalid("TYPE", `one of ${ROOM_TYPES.join(", ")}`);
     }
     if (diagnostics.length > initialDiagnostics) return null;
+    noteQuotedName(name!);
     return {
       kind: keyword === "ROOM" ? "room" : "terrace",
       name: name!,
+      ...labelled,
       roomType: roomType as RoomType | undefined,
       x: x as [Scalar, Scalar],
       y: y as [Scalar, Scalar],

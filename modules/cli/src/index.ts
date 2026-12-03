@@ -71,7 +71,7 @@ function roomTable(plan: ResolvedPlan): string {
   const storeys = summary.storeys !== undefined;
   const rows = summary.rooms.map((room) => [
     ...(storeys ? [room.storey ?? "-"] : []),
-    room.name,
+    room.label !== undefined && room.label !== room.name ? `${room.label} (${room.name})` : room.name,
     room.type ?? "-",
     room.innerDimensions ? `${metres(room.innerDimensions[0])} x ${metres(room.innerDimensions[1])} m` : "compound",
     `${Number((room.area / 1e6).toFixed(2))} m²`,
