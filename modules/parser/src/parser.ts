@@ -1,4 +1,4 @@
-import { BARE_WORD, formatString, FURNITURE_TYPES, isBareWord, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, SUPPORTED_VERSIONS } from "@plandl/core";
+import { BARE_WORD, didYouMean, formatString, FURNITURE_TYPES, isBareWord, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, SUPPORTED_VERSIONS } from "@plandl/core";
 import type {
   Definition,
   Diagnostic,
@@ -30,6 +30,9 @@ const TERRACE_FIELDS = ["NAME", "LABEL", "TYPE", "X", "Y", "MERGE"];
 const ROOM_INFERENCE = ["INNER_DIMENSIONS", "AREA", "ACCESS"];
 const FURNITURE_FIELDS = ["WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH", "CLEARANCE"];
 const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "CONNECTS", "SWINGS_INTO"];
+
+/** Every command keyword, for suggestions when a line starts with an unknown one. */
+const COMMANDS = ["VERSION", "GRID", "STOREY", "ROOM", "TERRACE", "STAIR", "VOID", "DEFAULT", "BEARING", "WINDOW", "OPENING", "DOOR", ...FURNITURE_TYPES];
 
 function commandFields(command: string): { explicit: string[]; inferred: string[] } | undefined {
   if (command === "GRID") return { explicit: ["LINES_X", "LINES_Y"], inferred: ["OUTER_DIMENSIONS", "OUTER_AREA", "PERIMETER", "TOTAL_AREA"] };
@@ -291,7 +294,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   const location = parser.location(keywordToken);
   const schema = commandFields(keyword);
   if (!schema) {
-    parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.`, keywordToken);
+    parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.${didYouMean(keyword, COMMANDS)}`, keywordToken);
     return null;
   }
   if (inferredDefinition && keyword !== "WINDOW" && keyword !== "DOOR" && keyword !== "OPENING") {

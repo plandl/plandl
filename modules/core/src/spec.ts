@@ -309,9 +309,11 @@ storeys, also each space's storey and each storey's net area.
 check --strict exits with an error when there are warnings.
 
 COMMANDS
-plandl check <file> [--json] [--strict] [--quiet]
+Run them with npx -y plandl <command> (Node.js 16.18 or newer), or install the plandl npm package.
+plandl check <file> [--json] [--strict] [--quiet]   (lint is the same command; exit 0 valid, 1 errors or --strict warnings, 2 bad arguments)
 plandl infer <file> [--write | -o file]
 plandl compile <file> [--output file.svg] [--grid] [--clearances] [--no-labels] [--storey name] [--rotate 90|180|270] [--mirror]   (storeys side by side unless --storey)
+plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--clearances] [--no-labels] [--storey name] [--rotate 90|180|270] [--mirror]   (writes <file>.png, 1600px wide by default)
 plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the source turned: _TOP stays the wall drawn on top)
 plandl describe <file>
 plandl defaults [--json]
@@ -324,6 +326,7 @@ WORKFLOW
 3. Connect the rooms with DOOR BETWEEN, starting with an entrance from OUTSIDE into a hall or living room.
 4. Add windows on outer walls, then furniture away from door swings and out of each other's clearances.
 5. Run plandl check and fix every warning. Run plandl infer to read areas and access in the source.
+6. Run plandl png and look at the image: proportions, door swings, furniture. Edit and check again.
 For a house with several storeys, plan the ground storey first, place the STAIR where it is free on both storeys,
 then write the upper STOREY over the rooms below, starting with a landing at the head of the stair.
 `;

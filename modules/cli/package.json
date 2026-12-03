@@ -5,18 +5,25 @@
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "bin": { "plandl": "./dist/cli.js" },
+  "bin": {
+    "plandl": "./dist/cli.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "dependencies": {
     "@plandl/core": "0.1.0",
     "@plandl/parser": "0.1.0",
-    "@plandl/renderer": "0.1.0"
+    "@plandl/renderer": "0.1.0",
+    "@resvg/resvg-js": "^2.6.2"
   },
-  "engines": { "node": ">=26.13.0" }
+  "engines": {
+    "node": ">=26.13.0"
+  }
 }
