@@ -2,7 +2,7 @@
 // Everything here is a warning: the plan is geometrically valid, but an architect would mark it up.
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
-import { CURTAIN_DEPTH, CURTAIN_STACK, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
+import { CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
@@ -239,14 +239,20 @@ function swingFor(plan: ResolvedPlan, opening: ResolvedOpening, hosts: ResolvedW
   const room = allSpaces(plan).find((candidate) => candidate.name === swingsInto);
   // Start the sweep at the wall face on the side the door opens to.
   const face = !wall ? 0 : wall.type === "OUTER" ? room && room.type !== "TERRACE" ? wall.inside : wall.outside : wall.thickness / 2;
-  const hinge = { x: leaf.hinge.x + leaf.open.x * face, y: leaf.hinge.y + leaf.open.y * face };
+  // The leaf hangs on the inner edge of the hinge-side jamb and sweeps a quarter circle as wide as the leaf.
+  const frame = doorFrame(opening.width);
+  const radius = doorLeafWidth(opening.width);
+  const hinge = {
+    x: leaf.hinge.x + leaf.open.x * face + leaf.closed.x * frame,
+    y: leaf.hinge.y + leaf.open.y * face + leaf.closed.y * frame
+  };
   const area: Point[] = [hinge];
   const steps = 8;
   for (let step = 0; step <= steps; step += 1) {
     const angle = (Math.PI / 2) * (step / steps);
     area.push({
-      x: hinge.x + opening.width * (Math.cos(angle) * leaf.closed.x + Math.sin(angle) * leaf.open.x),
-      y: hinge.y + opening.width * (Math.cos(angle) * leaf.closed.y + Math.sin(angle) * leaf.open.y)
+      x: hinge.x + radius * (Math.cos(angle) * leaf.closed.x + Math.sin(angle) * leaf.open.x),
+      y: hinge.y + radius * (Math.cos(angle) * leaf.closed.y + Math.sin(angle) * leaf.open.y)
     });
   }
   return { opening, hinge, area, swingsInto };
@@ -866,7 +872,7 @@ function checkCollisions(plan: ResolvedPlan): void {
         const sameWall = item.wall === swing.opening.wall;
         const hint = sameWall
           ? ` Keep furniture on ${item.wall} outside OFFSET ${mm(swing.opening.offset)}-${mm(swing.opening.offset + swing.opening.width)}.`
-          : ` The leaf sweeps ${mm(swing.opening.width)} into ${swing.swingsInto === OUTSIDE ? "the outside" : swing.swingsInto}.`;
+          : ` The leaf sweeps ${mm(doorLeafWidth(swing.opening.width))} into ${swing.swingsInto === OUTSIDE ? "the outside" : swing.swingsInto}.`;
         warn(plan, "FURNITURE_IN_DOOR_SWING", `${describeFurniture(item)} is in the swing of ${describeDoor(swing.opening)} by ${sqm(area)}.${hint}`, item.location);
       }
     }
