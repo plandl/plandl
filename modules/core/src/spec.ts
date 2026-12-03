@@ -309,11 +309,12 @@ storeys, also each space's storey and each storey's net area.
 check --strict exits with an error when there are warnings.
 
 COMMANDS
-Run them with npx -y plandl <command> (Node.js 16.18 or newer), or install the plandl npm package.
+Run them with npx -y plandl <command> (Node.js 18 or newer), or install the plandl npm package.
 plandl check <file> [--json] [--strict] [--quiet]   (lint is the same command; exit 0 valid, 1 errors or --strict warnings, 2 bad arguments)
 plandl infer <file> [--write | -o file]
 plandl compile <file> [--output file.svg] [--grid] [--clearances] [--no-labels] [--storey name] [--rotate 90|180|270] [--mirror]   (storeys side by side unless --storey)
 plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--clearances] [--no-labels] [--storey name] [--rotate 90|180|270] [--mirror]   (writes <file>.png, 1600px wide by default)
+plandl publish <file> [--force] [--json]   (stores the plan on plandl.com and prints its editor link, https://plandl.com/#<id>; anyone with the link can read it; refuses a plan with errors unless --force)
 plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the source turned: _TOP stays the wall drawn on top)
 plandl describe <file>
 plandl defaults [--json]

@@ -6,6 +6,9 @@ import { orientSource, parsePlan } from "@plandl/parser";
 import { renderSvg } from "@plandl/renderer";
 import { inferSource } from "./infer.js";
 import { DEFAULT_PNG_WIDTH, MAX_PNG_WIDTH, svgToPng } from "./png.js";
+import { EDITOR_URL, MAX_PLAN_BYTES, PLAN_URL, planBytesOf, planId, uploadPlan } from "./plandl-com.js";
+
+export * from "./plandl-com.js";
 
 const USAGE = `Usage: plandl <command> [arguments]
 
@@ -27,6 +30,10 @@ Commands:
                               Render a plan as PNG, with the options of compile. Writes
                               <file>.png beside the plan unless -o is given (-o - for stdout).
                               ${DEFAULT_PNG_WIDTH}px wide by default; --scale multiplies the SVG's 1200px
+  publish <file> [--force] [--json]
+                              Store the plan on plandl.com and print its editor link.
+                              Anyone with the link can read the plan. A plan with errors
+                              is not published unless --force is given
   orient <file> [--rotate deg] [--mirror] [--write | -o file]
                               Rewrite the source turned and/or mirrored, so _TOP is the
                               wall drawn at the top. INFER facts are dropped
@@ -35,8 +42,8 @@ Commands:
   spec                        Print the compact language specification
   version                     Print the CLI version and the PlanDL spec version it reads
 
-Exit codes: 0 success; 1 the plan has errors (check --strict: or warnings);
-2 bad arguments or a file that cannot be read.
+Exit codes: 0 success; 1 the plan has errors (check --strict: or warnings), or
+publish could not store it; 2 bad arguments or a file that cannot be read.
 `;
 
 /** A problem with the command line or the input file, not the plan: exit code 2. */
@@ -140,7 +147,51 @@ function defaultPngPath(file: string, storey: string | undefined): string {
   return `${file.replace(/\.plandl$/i, "")}${storey ? `.${storey}` : ""}.png`;
 }
 
-export function runCli(args: string[]): number {
+/** plandl publish: check the plan, store it on plandl.com, print the editor link. */
+async function publish(file: string, rest: string[]): Promise<number> {
+  const { plan, source } = load(file);
+  const json = rest.includes("--json");
+  const errorCount = errors(plan).length;
+  if (errorCount > 0 && !rest.includes("--force")) {
+    printDiagnostics(file, plan.diagnostics);
+    console.error(`plandl: ${file} was not published: fix the errors above (plandl check lists them), or publish it anyway with --force.`);
+    return 1;
+  }
+  const bytes = planBytesOf(source);
+  if (bytes.length >= MAX_PLAN_BYTES) {
+    console.error(`plandl: ${file} was not published: it is ${bytes.length} bytes, and plandl.com stores plans under ${MAX_PLAN_BYTES} bytes.`);
+    return 1;
+  }
+  const id = planId(bytes);
+  const result = await uploadPlan(bytes);
+  if (result.status === "unreachable") {
+    console.error(`plandl: ${file} was not published: plandl.com could not be reached (${result.message}).`);
+    return 1;
+  }
+  if (result.status === "refused") {
+    const hint = result.code === 422 ? " plandl.com may read an older PlanDL than this CLI; remove what it names, or try again once plandl.com is updated." : "";
+    console.error(`plandl: plandl.com refused ${file} (HTTP ${result.code}): ${result.message}${/[.!?]$/.test(result.message) ? "" : "."}${hint}`);
+    return 1;
+  }
+  if (result.id !== id) {
+    console.error(`plandl: plandl.com stored ${file} as ${result.id}, but its bytes hash to ${id}; not using that link.`);
+    return 1;
+  }
+  const editor = `${EDITOR_URL}${id}`;
+  const text = `${PLAN_URL}${id}`;
+  const warned = warnings(plan).length;
+  if (json) {
+    console.log(JSON.stringify({ id, created: result.created, editor, plan: text, errors: errorCount, warnings: warned }, null, 2));
+  } else {
+    const issues = [errorCount > 0 ? count(errorCount, "error") : "", warned > 0 ? count(warned, "warning") : ""].filter(Boolean).join(" and ");
+    console.log(`${file}: ${result.created ? "published" : "already published"}${issues ? `, with ${issues}` : ""}. Anyone with the link can open it.`);
+    console.log(`Editor: ${editor}`);
+    console.log(`Plan text: ${text}`);
+  }
+  return 0;
+}
+
+export async function runCli(args: string[]): Promise<number> {
   const [command, ...rest] = args;
   try {
     if (command === "version" || command === "--version" || command === "-v") {
@@ -183,6 +234,14 @@ export function runCli(args: string[]): number {
         process.stdout.write(result);
       }
       return 0;
+    }
+    if (command === "publish") {
+      const file = rest[0];
+      if (!file || file.startsWith("-")) {
+        process.stderr.write(USAGE);
+        return 2;
+      }
+      return await publish(file, rest);
     }
     if (command === "orient") {
       const file = rest[0];
