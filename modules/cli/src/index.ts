@@ -14,7 +14,7 @@ Commands:
                               --strict fails on warnings; --quiet omits the room table
   infer <file> [--write | -o file]
                               Write computed facts back into the source after INFER
-  compile <file> [-o file] [--grid] [--clearances] [--storey name] [--rotate deg] [--mirror]
+  compile <file> [-o file] [--grid] [--clearances] [--no-labels] [--storey name] [--rotate deg] [--mirror]
                               Render a plan as deterministic SVG, optionally with grid lines
                               and the clear floor furniture, doors and windows need.
                               Storeys are drawn side by side; --storey draws one.
@@ -223,7 +223,7 @@ export function runCli(args: string[]): number {
       }
       const mirror = rest.includes("--mirror");
       const drawn = rotate === 0 && !mirror ? plan : load(file, (source) => orientSource(source, rotate / 90, mirror)).plan;
-      const svg = renderSvg(drawn, { grid: rest.includes("--grid"), clearances: rest.includes("--clearances"), storey });
+      const svg = renderSvg(drawn, { grid: rest.includes("--grid"), clearances: rest.includes("--clearances"), labels: !rest.includes("--no-labels"), storey });
       const output = option(rest, "--output", "-o");
       if (output) {
         const path = resolve(output);
