@@ -39,8 +39,8 @@ export function showerGeometry(width: number, depth: number, shape: ShowerShape,
   const half = rule.width / 2;
   if (shape === "WALK_IN") {
     const entry = Math.min(width, Math.max(WALK_IN_ENTRY, width / 3));
-    // The activity space runs back along the screen from the open end.
-    const from = width - rule.width;
+    // The activity space lies in front of the open entry, as wide as it, so it lines up with the end of the screen.
+    const from = width - entry;
     return {
       mirrored,
       entry,
