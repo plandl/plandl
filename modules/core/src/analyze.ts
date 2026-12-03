@@ -7,6 +7,7 @@ import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
 import { OUTSIDE } from "./types.js";
+import { SPEC_VERSION } from "./version.js";
 import type {
   Diagnostic,
   FurnitureFace,
@@ -62,6 +63,7 @@ export const CIRCULATION_LIMIT = 0.2;
 
 /** Every warning `check` can emit, as published in the spec. */
 export const WARNING_CODES: Readonly<Record<string, string>> = {
+  MISSING_VERSION: `the plan has no VERSION line, so it is read as PlanDL ${SPEC_VERSION}`,
   NO_ENTRANCE: "no door or opening leads outside",
   UNREACHABLE_ROOM: "a room has no door, or cannot be reached from an entrance",
   ACCESS_THROUGH_ROOM: "a typed room is entered only through a bathroom, WC, kitchen or bedroom",

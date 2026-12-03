@@ -194,7 +194,15 @@ export type Definition =
   | FurnitureDefinition
   | OpeningDefinition;
 
+/** The VERSION line: the spec version a plan is written against, such as "1.0". */
+export interface VersionDeclaration {
+  value: string;
+  location: SourceLocation;
+}
+
 export interface PlanDocument {
+  /** Present when the plan has a valid VERSION line. */
+  version?: VersionDeclaration;
   definitions: Definition[];
 }
 
@@ -380,6 +388,8 @@ export interface ResolvedStorey {
 }
 
 export interface ResolvedPlan {
+  /** The spec version the plan was read as: its VERSION, or the current version when it has none. */
+  version: string;
   grid?: ResolvedGrid;
   defaults: WallDefaults;
   /** Present only when the plan declares STOREY blocks, lowest first. */

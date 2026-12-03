@@ -20,6 +20,7 @@ import { showerGeometry } from "./shower.js";
 import type { LocalPoint } from "./shower.js";
 import { analyzePlan } from "./analyze.js";
 import { OUTSIDE } from "./types.js";
+import { SPEC_VERSION } from "./version.js";
 import type {
   Definition,
   Diagnostic,
@@ -311,6 +312,7 @@ const indoor = (room: ResolvedRoom | undefined): boolean => room !== undefined &
 function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], context: LayoutContext): ResolvedPlan {
   const defaults: WallDefaults = { ...DEFAULT_WALLS };
   const plan: ResolvedPlan = {
+    version: document.version?.value ?? SPEC_VERSION,
     defaults,
     rooms: [],
     terraces: [],
@@ -325,7 +327,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
 
   const gridDefinitions = document.definitions.filter((definition) => definition.kind === "grid");
   if (context.checkGridFirst !== false && document.definitions[0]?.kind !== "grid") {
-    report(diagnostics, "GRID_FIRST", "A plan must start with a GRID definition.", document.definitions[0]?.location);
+    report(diagnostics, "GRID_FIRST", "A plan must start with a GRID definition, after its VERSION line.", document.definitions[0]?.location);
   }
   if (gridDefinitions.length === 0) {
     report(diagnostics, "MISSING_GRID", "A plan requires exactly one GRID definition.");
@@ -1281,7 +1283,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
   const diagnostics = [...parseDiagnostics];
   const storeyDefinitions = document.definitions.filter((definition): definition is StoreyDefinition => definition.kind === "storey");
   if (document.definitions[0]?.kind !== "grid") {
-    report(diagnostics, "GRID_FIRST", "A plan must start with a GRID definition.", document.definitions[0]?.location);
+    report(diagnostics, "GRID_FIRST", "A plan must start with a GRID definition, after its VERSION line.", document.definitions[0]?.location);
   }
 
   // Assign every line to the STOREY block it follows. GRID, DEFAULT and BEARING apply to all storeys and come first.
@@ -1363,6 +1365,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
 
   const first = layouts[0]!;
   const plan: ResolvedPlan = {
+    version: document.version?.value ?? SPEC_VERSION,
     grid: first.grid,
     defaults: first.defaults,
     storeys: [],

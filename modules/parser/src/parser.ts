@@ -1,4 +1,4 @@
-import { FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES } from "@plandl/core";
+import { FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, SUPPORTED_VERSIONS } from "@plandl/core";
 import type {
   Definition,
   Diagnostic,
@@ -12,6 +12,7 @@ import type {
   Scalar,
   SourceLocation,
   StairShape,
+  VersionDeclaration,
   WallSide
 } from "@plandl/core";
 
@@ -581,15 +582,94 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   };
 }
 
+const VERSION_LINE = /^\s*VERSION(?=[\s#]|$)/;
+
+function supportedList(): string {
+  return SUPPORTED_VERSIONS.length === 1 ? SUPPORTED_VERSIONS[0]! : `${SUPPORTED_VERSIONS.slice(0, -1).join(", ")} and ${SUPPORTED_VERSIONS.at(-1)}`;
+}
+
+/** Compare two MAJOR.MINOR versions: negative when a is older than b. */
+function compareVersions(a: string, b: string): number {
+  const [aMajor = 0, aMinor = 0] = a.split(".").map(Number);
+  const [bMajor = 0, bMinor = 0] = b.split(".").map(Number);
+  return aMajor - bMajor || aMinor - bMinor;
+}
+
+/**
+ * VERSION 1.0: the spec version the plan is written against. Exactly one MAJOR.MINOR number with no unit.
+ * Returns the declaration when it names a version this compiler reads.
+ */
+function parseVersion(line: string, lineNumber: number, diagnostics: Diagnostic[]): VersionDeclaration | null {
+  const initialDiagnostics = diagnostics.length;
+  const tokens = tokenize(line, lineNumber, diagnostics);
+  if (diagnostics.length > initialDiagnostics) return null;
+  const keyword = tokens[0]!;
+  const value = tokens[1]!;
+  const location: SourceLocation = { line: lineNumber, column: keyword.column };
+  const raw = value.type === "number" ? (value.value as Scalar).raw : "";
+  if (value.type !== "number" || !/^\d+\.\d+$/.test(raw) || tokens[2]!.type !== "eof") {
+    const found = line.slice(keyword.column - 1 + "VERSION".length).replace(/#.*$/, "").trim();
+    diagnostics.push({
+      code: "INVALID_VERSION",
+      message: `VERSION takes a spec version written MAJOR.MINOR, such as VERSION ${SPEC_VERSION}${found ? `, not ${found}` : ""}. This compiler supports PlanDL ${supportedList()}.`,
+      severity: "error",
+      location: { line: lineNumber, column: value.type === "eof" ? keyword.column : value.column }
+    });
+    return null;
+  }
+  if (!SUPPORTED_VERSIONS.includes(raw)) {
+    const latest = SUPPORTED_VERSIONS.at(-1)!;
+    diagnostics.push({
+      code: "UNSUPPORTED_VERSION",
+      message: compareVersions(raw, latest) > 0
+        ? `PlanDL ${raw} is newer than this compiler, which supports PlanDL ${supportedList()}. Update plandl, or write the plan for VERSION ${latest}.`
+        : `PlanDL ${raw} is not a version this compiler reads; it supports PlanDL ${supportedList()}. Plans before 1.0 did not declare a version: write VERSION ${latest} and run plandl check.`,
+      severity: "error",
+      location: { line: lineNumber, column: value.column }
+    });
+    return null;
+  }
+  return { value: raw, location };
+}
+
 export function parsePlan(source: string): ParseResult {
   const diagnostics: Diagnostic[] = [];
   const definitions: Definition[] = [];
   const lines = source.replace(/^\uFEFF/, "").split(/\r?\n/);
+  let version: VersionDeclaration | undefined;
+  // The line of the first VERSION, valid or not, so a second one is reported once as a duplicate.
+  let versionLine: number | undefined;
+  // The first line that is not a comment, a blank line or VERSION.
+  let content: number | undefined;
   lines.forEach((line, index) => {
     if (!line.trim() || line.trimStart().startsWith("#")) return;
-    const definition = parseDefinition(line, index + 1, diagnostics);
+    const lineNumber = index + 1;
+    if (VERSION_LINE.test(line)) {
+      const column = line.indexOf("VERSION") + 1;
+      if (versionLine !== undefined) {
+        diagnostics.push({ code: "DUPLICATE_VERSION", message: `VERSION may appear only once; it is already declared on line ${versionLine}.`, severity: "error", location: { line: lineNumber, column } });
+        return;
+      }
+      versionLine = lineNumber;
+      if (content !== undefined) {
+        diagnostics.push({ code: "VERSION_NOT_FIRST", message: "VERSION must be the first line of the plan; only comments and blank lines may come before it.", severity: "error", location: { line: lineNumber, column } });
+        return;
+      }
+      version = parseVersion(line, lineNumber, diagnostics) ?? undefined;
+      return;
+    }
+    content ??= lineNumber;
+    const definition = parseDefinition(line, lineNumber, diagnostics);
     if (definition) definitions.push(definition);
   });
-  const document: PlanDocument = { definitions };
+  if (versionLine === undefined && content !== undefined) {
+    diagnostics.unshift({
+      code: "MISSING_VERSION",
+      message: `The plan has no VERSION line, so it is read as PlanDL ${SPEC_VERSION}. Start it with VERSION ${SPEC_VERSION}.`,
+      severity: "warning",
+      location: { line: content, column: 1 }
+    });
+  }
+  const document: PlanDocument = { ...(version ? { version } : {}), definitions };
   return { document, diagnostics };
 }

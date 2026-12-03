@@ -27,6 +27,7 @@ import {
 } from "./defaults.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES } from "./types.js";
+import { SPEC_VERSION, SPEC_WORK_IN_PROGRESS, SUPPORTED_VERSIONS } from "./version.js";
 
 // The compact specification printed by `plandl spec`. The furniture table, room-type rules and
 // warning list are generated from the same constants the checker uses, so they cannot drift.
@@ -59,10 +60,21 @@ const roomRules = ROOM_TYPES.map((type) => {
 
 const warningList = Object.entries(WARNING_CODES).map(([code, description]) => `  ${code.padEnd(23)} ${description}`).join("\n");
 
-export const PLANDL_SPEC = `PlanDL 0.4
+const versionStatus = SPEC_WORK_IN_PROGRESS
+  ? ` — work in progress: the language may still change before ${SPEC_VERSION} is released`
+  : "";
+
+export const PLANDL_SPEC = `PlanDL ${SPEC_VERSION}${versionStatus}
 
 PlanDL is a line-oriented DSL for rectangular grid-based floor plans. Write a plan, run
 plandl check, fix what it reports, and repeat until it reports no warnings.
+
+VERSION
+- The first line of a plan is VERSION ${SPEC_VERSION}: the version of this specification the plan is written against.
+  Only comments and blank lines may come before it, and it appears once.
+- This compiler reads PlanDL ${SUPPORTED_VERSIONS.join(", ")}. A newer or unknown version is an error (UNSUPPORTED_VERSION), and so is a
+  malformed one (INVALID_VERSION: write MAJOR.MINOR, such as ${SPEC_VERSION}). A plan without VERSION is read as ${SPEC_VERSION}, with a
+  MISSING_VERSION warning.
 
 LEXICAL RULES
 - One definition per line. Blank lines and lines starting with # are ignored.
@@ -74,6 +86,7 @@ LEXICAL RULES
 - A leading + or - is only allowed in GRID LINES_X and LINES_Y.
 
 DEFINITIONS
+VERSION ${SPEC_VERSION}
 GRID LINES_X=[line,...] LINES_Y=[line,...] [INFER OUTER_DIMENSIONS=[length,length] OUTER_AREA=area PERIMETER=length TOTAL_AREA=area]
 ROOM NAME=name [TYPE=type] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [OVERHANG=TRUE] [INFER INNER_DIMENSIONS=[length,length] AREA=area ACCESS=[name,...]]
 TERRACE NAME=name X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [INFER ...]
@@ -94,7 +107,7 @@ OPENING BETWEEN=[a,b] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT] [AT=START|CENTER
 OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]
 
 GRID AND ROOMS
-- GRID is the first and only grid definition. There is always a grid line at 0; LINES_X and LINES_Y list the lines after it.
+- GRID is the first and only grid definition (after VERSION). There is always a grid line at 0; LINES_X and LINES_Y list the lines after it.
 - Each line is absolute (3m), +X from the previous line (+3m), or -X back from the next line (-3m).
 - These are equivalent: [3m,6m,9m,12m], [+3m,+3m,+3m,+3m], [3m,+3m,-3m,12m]. Each gives lines at 0, 3, 6, 9 and 12m.
 - A -X line needs a next line that is absolute or another -X line. Lines must strictly increase, so 0 is never listed.
@@ -259,7 +272,7 @@ INFERENCE
 - A line that starts with INFER (INFER DOOR ...) is a complete compiler-generated opening and adds no new door.
 
 WHAT CHECK VERIFIES
-Errors reject the plan: syntax, unknown names and walls, the grid, overlapping spaces, rooms with no interior,
+Errors reject the plan: syntax, a VERSION this compiler does not read, unknown names and walls, the grid, overlapping spaces, rooms with no interior,
 furniture and openings that do not fit their wall or room, and BETWEEN spaces that share no wall or too little wall.
 With storeys also: lines before the first STOREY, DEFAULT or BEARING inside a storey, names reused across storeys,
 lines naming a room on another storey, a STAIR on the top storey, a VOID on the first storey, and rooms in the cells
@@ -280,10 +293,11 @@ plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the
 plandl describe <file>
 plandl defaults [--json]
 plandl spec
+plandl version   (the CLI version and the spec version it reads)
 
 WORKFLOW
 1. List the rooms the brief needs, with TYPE and a target area for each.
-2. Choose grid lines so each room is a rectangle of cells; add lines where room sizes differ.
+2. Start the plan with VERSION ${SPEC_VERSION}. Choose grid lines so each room is a rectangle of cells; add lines where room sizes differ.
 3. Connect the rooms with DOOR BETWEEN, starting with an entrance from OUTSIDE into a hall or living room.
 4. Add windows on outer walls, then furniture away from door swings and out of each other's clearances.
 5. Run plandl check and fix every warning. Run plandl infer to read areas and access in the source.
