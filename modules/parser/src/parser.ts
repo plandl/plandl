@@ -15,6 +15,8 @@ import type {
   VersionDeclaration,
   WallSide
 } from "@plandl/core";
+import { TERRACE_TYPES } from "@plandl/core";
+import type { TerraceType } from "@plandl/core";
 
 interface Token {
   type: "identifier" | "number" | "string" | "symbol" | "eof";
@@ -473,8 +475,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     const overhang = stringValue(fields.OVERHANG);
     if (fields.OVERHANG !== undefined && overhang !== "TRUE" && overhang !== "FALSE") invalid("OVERHANG", "TRUE or FALSE");
     if (fields.TYPE !== undefined) {
-      if (keyword === "TERRACE") invalid("TYPE", "omitted: only ROOM takes a TYPE");
-      else if (!roomType || !(ROOM_TYPES as readonly string[]).includes(roomType)) invalid("TYPE", `one of ${ROOM_TYPES.join(", ")}`);
+      if (keyword === "TERRACE") {
+        if (!roomType || !(TERRACE_TYPES as readonly string[]).includes(roomType)) invalid("TYPE", `${TERRACE_TYPES.join(", ")}, or omitted for an open terrace`);
+      } else if (!roomType || !(ROOM_TYPES as readonly string[]).includes(roomType)) invalid("TYPE", `one of ${ROOM_TYPES.join(", ")}`);
     }
     if (diagnostics.length > initialDiagnostics) return null;
     noteQuotedName(name!);
@@ -482,7 +485,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       kind: keyword === "ROOM" ? "room" : "terrace",
       name: name!,
       ...labelled,
-      roomType: roomType as RoomType | undefined,
+      ...(keyword === "TERRACE" ? { terraceType: roomType as TerraceType | undefined } : { roomType: roomType as RoomType | undefined }),
       x: x as [Scalar, Scalar],
       y: y as [Scalar, Scalar],
       merge: merge!,

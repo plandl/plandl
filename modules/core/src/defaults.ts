@@ -45,7 +45,8 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
   WARDROBE: 700,
   WASHER: 600,
   DISHWASHER: 600,
-  LOUNGER: 1900
+  LOUNGER: 1900,
+  CAR: 4700
 });
 
 /** Typical widths along the wall, published in the spec so authors do not have to guess. */
@@ -67,7 +68,8 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   WARDROBE: `1000-2400mm; never less than ${WARDROBE_MIN_DEPTH}mm deep`,
   WASHER: "600mm",
   DISHWASHER: "450-600mm",
-  LOUNGER: "650-750mm; a sun lounger for a terrace"
+  LOUNGER: "650-750mm; a sun lounger for a terrace",
+  CAR: "1700-1900mm across the car, mirrors not counted; it parks nose to its wall, so DEPTH is its length: 4200mm small, 4700mm family, 5000mm large"
 });
 
 /**
@@ -158,8 +160,31 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   WARDROBE: { depth: 900, front: true, reason: "in front, for the open doors and to stand at them" },
   WASHER: { depth: 900, front: true, reason: "in front, for the open door and to load it" },
   DISHWASHER: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and to load it" },
-  LOUNGER: { depth: 600, front: false, ends: true, reason: "beside it on both sides, to get on and off" }
+  LOUNGER: { depth: 600, front: false, ends: true, reason: "beside it on both sides, to get on and off" },
+  CAR: { depth: 700, front: false, back: true, ends: true, reason: "beside both long sides where the doors open, to get in and out, and across its nose, between it and its wall, to walk round it; nothing behind its tail, where it drives in" }
 });
+
+/**
+ * Carports and cars. A CAR is a typical family car, 1.8m across without mirrors and 4.7m long (VW Golf 4.28 x 1.79m,
+ * Toyota RAV4 4.60 x 1.86m, Skoda Octavia 4.69 x 1.83m). A carport for one needs room beside it to open the doors and
+ * to walk past its nose: US carport guidance gives 10 x 18ft (3.05 x 5.5m) as the least for one car and 3 x 6m as
+ * usual, the UK's Manual for Streets (DfT 2007) asks 3.0 x 6.0m inside a garage, which is closed on both sides, and
+ * the UK's 2.4 x 4.8m parking bay is the floor a car takes with no room beside it to open the doors.
+ */
+export const CARPORT_SOURCE = "a CAR is 1.8m across without mirrors and 4.7m long, the size of a family car (VW Golf 4.28 x 1.79m, Skoda Octavia 4.69 x 1.83m). It keeps 700mm beside its doors on each long side to open them (guidance asks 600-900mm) and 700mm across its nose to walk round it. One car needs a carport at least 3.0 x 5.5m inside (US carport guidance, 10 x 18ft; 3 x 6m is usual); a garage, closed at the sides, needs 3.0 x 6.0m (UK Manual for Streets, 2007)";
+/**
+ * CAR: the stretch of each long side its doors open over, as shares of its length from the nose. Front doors start
+ * behind the bonnet, about a fifth of the way back, and rear doors end about three quarters of the way back.
+ */
+export const CAR_DOOR_SPAN = Object.freeze({ from: 0.2, to: 0.75 });
+/** The least inside size of a carport for one car, narrow side x long side, mm. */
+export const CARPORT_MIN_SIZE = Object.freeze({ narrow: 3000, long: 5500 });
+/** A carport post: a square this wide, standing inside the carport flush with its edges, mm (timber 120mm, steel 100mm). */
+export const CARPORT_POST = 120;
+/** The longest span between carport posts along an open edge, mm: a single carport up to 6m long stands on four corner posts. */
+export const CARPORT_POST_SPACING = 6000;
+/** A carport needs a way in this wide, clear between its posts, on an edge to the outside, mm (a 2.4m parking bay; single garage doors are 2.25-2.4m). */
+export const CARPORT_MIN_ENTRY = 2400;
 
 /** SHOWER QUADRANT: the radius of the curved front, as a share of the tray's shorter side (540mm on a 900mm tray). */
 export const SHOWER_QUADRANT_RADIUS = 0.6;
