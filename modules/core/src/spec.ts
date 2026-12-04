@@ -14,6 +14,7 @@ import {
   PASSAGE_CLEARANCE,
   SHOWER_SHAPE_RULES,
   SHOWER_SHAPE_SOURCE,
+  OVAL_TABLE_DEPTH,
   SOFA_RETURNS,
   STAIR_MAX_RISER,
   STAIR_MIN_GOING,
@@ -22,13 +23,15 @@ import {
   STAIR_STRIDE,
   TABLE_CHAIR_SPACING,
   TABLE_END_CHAIR_DEPTH,
+  TABLE_SHAPE_RULES,
   TALL_FURNITURE,
   WARDROBE_MIN_DEPTH,
   WARDROBE_WALL_GAP,
   WINDOW_CLEARANCE
 } from "./defaults.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
-import { FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES } from "./types.js";
+import { shapedTableSeats } from "./table.js";
+import { FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "./types.js";
 import { SPEC_VERSION, SPEC_WORK_IN_PROGRESS, SUPPORTED_VERSIONS } from "./version.js";
 
 // The compact specification printed by `plandl spec`. The furniture table, room-type rules and
@@ -44,6 +47,16 @@ const clearanceTable = FURNITURE_TYPES
 
 const showerTable = SHOWER_SHAPES
   .map((shape) => `  ${shape.padEnd(9)} ${SHOWER_SHAPE_RULES[shape].width} x ${SHOWER_SHAPE_RULES[shape].depth}mm  ${SHOWER_SHAPE_RULES[shape].reason}; trays ${SHOWER_SHAPE_RULES[shape].sizes}`)
+  .join("\n");
+
+// Each typical size with the chairs it seats, worked out by the same rule the renderer and checker use.
+const tableShapeTable = TABLE_SHAPES
+  .map((shape) => {
+    const sizes = TABLE_SHAPE_RULES[shape].sizes
+      .map(([width, depth]) => `${depth ? `${width}x${depth}` : width}mm seats ${shapedTableSeats(width!, depth ?? width!, shape)}`)
+      .join(", ");
+    return `  ${shape.padEnd(5)} ${sizes}`;
+  })
   .join("\n");
 
 const roomRules = ROOM_TYPES.map((type) => {
@@ -103,7 +116,7 @@ DEFAULT [INNER_THICKNESS=length] [BEARING_THICKNESS=length] [OUTER_THICKNESS=len
 BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
 <FURNITURE> WALL=RoomName_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length] [CLEARANCE=length]
 BED ... [NIGHTSTANDS=START|END|BOTH]
-TABLE ... [CHAIRS=[FRONT|BACK|START|END,...]]
+TABLE ... [SHAPE=RECTANGLE|ROUND|OVAL] [CHAIRS=[FRONT|BACK|START|END,...]]
 SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
 SHOWER ... [QUADRANT=START|END | PENTAGON=START|END | CORNER=START|END | WALK_IN=START|END]
 WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [CURTAINS=TRUE] [CLEARANCE=length]
@@ -242,6 +255,14 @@ FURNITURE
 - TABLE CHAIRS lists the sides chairs stand on: FRONT (away from the wall), BACK (toward it), START, END; [] for
   none. Without it, chairs stand on the front and back, and at both ends of a table at least ${TABLE_END_CHAIR_DEPTH}mm deep.
   Leave BACK out to stand a table against its wall: TABLE WALL=Kitchen_TOP OFFSET=1m WIDTH=1.2m CHAIRS=[FRONT,START,END]
+- TABLE SHAPE=ROUND is a round top WIDTH across; DEPTH is WIDTH, and a different DEPTH is an error.
+  SHAPE=OVAL is a stadium WIDTH long and DEPTH deep (default ${OVAL_TABLE_DEPTH}mm): two semicircles DEPTH across joined by
+  straight sides. WIDTH must be longer than DEPTH, so an oval runs along its wall. Chairs face the middle, spaced
+  round the edge, one per ${TABLE_CHAIR_SPACING}mm of it: all round by default, one facing FRONT on a round table and one at each end
+  of an oval (an oval always seats an even number). Each side is the quarter of the edge facing that way, with an
+  oval's straight side, so CHAIRS works as for a rectangle and spreads the chairs evenly over the sides it names:
+  TABLE WALL=Nook_BOTTOM OFFSET=1.7m WIDTH=900mm SHAPE=ROUND CHAIRS=[FRONT,START,END]
+${tableShapeTable}
 - A SHOWER without a shape is a tray with its door along the front. QUADRANT=START|END (a curved door), PENTAGON
   (a door on the diagonal) and CORNER (two sliding doors meeting at the outer corner) stand in a room corner, entered
   across it: the end named is the one in the corner, so write OFFSET=0 for START, or OFFSET = wall length - WIDTH for
@@ -271,7 +292,9 @@ ${showerTable}
   both, so the free floor runs on round the item: all round a TABLE, round the foot of a double BED.
 - TABLE chairs stand on the sides CHAIRS names (by default front and back, one per ${TABLE_CHAIR_SPACING}mm of WIDTH, and each end of
   a table at least ${TABLE_END_CHAIR_DEPTH}mm deep). Sides with chairs keep ${FURNITURE_CLEARANCES.TABLE.depth}mm; sides without keep a ${FURNITURE_CLEARANCES.TABLE.walkway}mm walkway,
-  or nothing where a wall is nearer than that (PADDING behind the table, the free wall beyond an end).
+  or nothing where a wall is nearer than that (PADDING behind the table, the free wall beyond an end). A ROUND or
+  OVAL table keeps a ring round its top instead, as deep beside each side as that side's clearance; beside a side
+  with none, the ring stops level with the top, so a round table may stand against its wall.
 - A single BED (WIDTH under ${DOUBLE_BED_WIDTH}mm) keeps its side clearance on one end only: the one with more free wall
   beside it. Push it into a corner and it is used from its open side.
 - Kitchen units (CABINET, SINK, OVEN, FRIDGE, DISHWASHER, WASHER) on perpendicular walls meet in the corner of an L

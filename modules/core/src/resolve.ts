@@ -10,6 +10,7 @@ import {
   FURNITURE_CLEARANCES,
   FURNITURE_DEPTHS,
   NIGHTSTAND_WIDTH,
+  OVAL_TABLE_DEPTH,
   doorLeafWidth,
   PASSAGE_CLEARANCE,
   SHOWER_SHAPE_RULES,
@@ -18,6 +19,7 @@ import {
 } from "./defaults.js";
 import { layOutFlights, winderCount } from "./stairs.js";
 import { showerGeometry } from "./shower.js";
+import { tableGeometry } from "./table.js";
 import type { LocalPoint } from "./shower.js";
 import { analyzePlan } from "./analyze.js";
 import { OUTSIDE } from "./types.js";
@@ -250,6 +252,13 @@ function furnitureClearance(
   const behind = rule.back ? sideDepth("BACK") : 0;
   const start = hasEnd("START") ? sideDepth("START") : 0;
   const end = hasEnd("END") ? sideDepth("END") : 0;
+  if (furniture.shape) {
+    // A round or oval table: a ring round its top, each part as deep as the side it lies beside.
+    const depths: Record<FurnitureFace, number> = { FRONT: front, BACK: behind, START: start, END: end };
+    return tableGeometry(width, itemDepth, furniture.shape, chairs ?? [])
+      .ring((face) => depths[face])
+      .map((piece) => ({ where: piece.where, depth: depths[piece.where], area: piece.area.map(({ a, d }) => at(a, d)) }));
+  }
   const result: ResolvedClearance[] = [];
   if (front > 0) {
     const frontWidth = Math.max(width, rule.minWidth ?? 0);
@@ -861,9 +870,23 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const offset = length(definition.offset, `${definition.furnitureType} OFFSET`, diagnostics, true);
     const padding = definition.padding ? length(definition.padding, `${definition.furnitureType} PADDING`, diagnostics, true) : 0;
     const width = length(definition.width, `${definition.furnitureType} WIDTH`, diagnostics);
+    const tableShape = definition.furnitureType === "TABLE" ? definition.shape : undefined;
     const depth = definition.depth
       ? length(definition.depth, `${definition.furnitureType} DEPTH`, diagnostics)
-      : FURNITURE_DEPTHS[definition.furnitureType];
+      : tableShape === "ROUND" ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : FURNITURE_DEPTHS[definition.furnitureType];
+    // A round top is as deep as it is wide; an oval one is longer along its wall than it is deep.
+    if (tableShape === "ROUND" && Math.abs(depth - width) > EPSILON) {
+      report(diagnostics, "INVALID_PARAMETER", `A ROUND TABLE is WIDTH across both ways, but its DEPTH ${mmText(depth)} differs from its WIDTH ${mmText(width)}. Leave DEPTH out, or write SHAPE=OVAL for a table longer than it is deep.`, definition.location);
+      continue;
+    }
+    if (tableShape === "OVAL" && width <= depth + EPSILON) {
+      const written = definition.depth ? "" : ` (the default for an OVAL)`;
+      const fix = Math.abs(width - depth) <= EPSILON
+        ? "Write SHAPE=ROUND for a table as deep as it is wide."
+        : "An oval runs along its wall: to turn it the other way, stand it on a wall at right angles.";
+      report(diagnostics, "INVALID_PARAMETER", `An OVAL TABLE's WIDTH ${mmText(width)} must be longer than its DEPTH ${mmText(depth)}${written}. ${fix}`, definition.location);
+      continue;
+    }
     // Nightstands stand on the wall beside the bed, so the wall must hold them too.
     const nightstands: FurnitureEnd[] = definition.nightstands === "BOTH" ? ["START", "END"] : definition.nightstands ? [definition.nightstands] : [];
     const before = nightstands.includes("START") ? NIGHTSTAND_WIDTH : 0;
@@ -937,7 +960,10 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       clearance: [],
       ...(nightstands.length > 0 ? { nightstands } : {}),
       ...(wing ? { wing } : {}),
-      ...(definition.furnitureType === "TABLE" ? { chairs: tableChairs(width, depth, definition.chairs).sides } : {}),
+      ...(definition.furnitureType === "TABLE"
+        ? { chairs: tableShape ? [...(definition.chairs ?? ["FRONT", "BACK", "START", "END"])] : tableChairs(width, depth, definition.chairs).sides }
+        : {}),
+      ...(tableShape ? { shape: tableShape } : {}),
       location: definition.location
     };
     const roomType = segment.room.roomType ?? room.roomType;
@@ -965,6 +991,13 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       const clearDepth = override ?? SHOWER_SHAPE_RULES[shape].depth;
       resolved.clearance = clearDepth === 0 ? [] : [{ where: "FRONT", depth: clearDepth, area: geometry.clearance(clearDepth).map(toPlan) }];
     } else {
+      if (tableShape) {
+        const [origin, alongEnd, , inwardEnd] = footprint as [Point, Point, Point, Point];
+        resolved.outline = tableGeometry(width, depth, tableShape, resolved.chairs ?? []).outline.map(({ a, d }) => ({
+          x: origin.x + (alongEnd.x - origin.x) * a / width + (inwardEnd.x - origin.x) * d / depth,
+          y: origin.y + (alongEnd.y - origin.y) * a / width + (inwardEnd.y - origin.y) * d / depth
+        }));
+      }
       resolved.clearance = override === 0 ? [] : furnitureClearance(resolved, standardClearance, override, { start: localOffset, end: wallLength - localOffset - width });
     }
     plan.furniture.push(resolved);
