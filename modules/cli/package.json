@@ -1,6 +1,7 @@
 {
   "name": "@plandl/cli",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "Command-line tools for PlanDL",
   "type": "module",
   "main": "./dist/index.js",
