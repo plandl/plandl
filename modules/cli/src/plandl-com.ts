@@ -1,5 +1,5 @@
 // plandl.com, the PlanDL editor, stores plans by content: a plan's id is base58(SHA-256) of its exact bytes, so the same
-// text always gets the same id and storing it again changes nothing. plandl publish stores one plan; the site deploy
+// text always gets the same id and storing it again changes nothing. plandl publish stores one plan; npm run site:plans
 // stores every plan plandl.org shows (scripts/upload-plans.mjs, through scripts/plandl-com.mjs, which re-exports this).
 import { createHash } from "node:crypto";
 
