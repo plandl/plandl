@@ -136,6 +136,7 @@ GRID AND ROOMS
 - Each line is absolute (3m), +X from the previous line (+3m), or -X back from the next line (-3m).
 - These are equivalent: [3m,6m,9m,12m], [+3m,+3m,+3m,+3m], [3m,+3m,-3m,12m]. Each gives lines at 0, 3, 6, 9 and 12m.
 - A -X line needs a next line that is absolute or another -X line. Lines must strictly increase, so 0 is never listed.
+- Every line should be the edge of some ROOM, TERRACE, STAIR or VOID; check warns UNUSED_GRID_LINE for one that is not.
 - ROOM and TERRACE bounds are grid-line index ranges. Walls lie only on grid lines. X runs to the right and
   Y runs up the drawing, so a room's TOP side is at its high Y and its RIGHT side at its high X.
 - Add a grid line wherever a wall should start or stop. A room can span several cells. A coarse grid forces every

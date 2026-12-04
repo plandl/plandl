@@ -93,6 +93,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   OPENINGS_OVERLAP: "two openings overlap on the same wall",
   OPENING_SPANS_ROOMS: "a door or opening spans the walls of two different rooms",
   ENCLOSED_EMPTY_CELL: "a grid cell surrounded by rooms belongs to no room",
+  UNUSED_GRID_LINE: "a GRID line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey, so it can be dropped",
   STOREY_NOT_REACHED: "no space on a storey can be reached from an entrance, because no connected stair arrives there",
   STAIR_NOT_CONNECTED: "a stair has no door or opening on one of the two storeys it joins",
   STAIR_WRONG_END: "on the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head",
@@ -592,6 +593,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   checkCarports(plan);
   for (const part of parts) checkCollisions(part);
   checkFurnitureSizes(plan);
+  checkGridLines(plan, document);
   if (plan.storeys) checkStoreys(plan, parts);
   checkClaims(plan, document);
 }
@@ -1286,6 +1288,91 @@ function checkCollisions(plan: ResolvedPlan): void {
         const where = plan.storeys?.length === 1 ? ` on storey ${plan.storeys[0]!.name}` : "";
         warn(plan, "ENCLOSED_EMPTY_CELL", `Grid cell X=[${column},${column + 1}] Y=[${row},${row + 1}]${where} (${sqm(area)}) is enclosed by rooms but belongs to none. Add a ROOM there or MERGE it into a neighbour.`, gridLocation);
       }
+    }
+  }
+}
+
+// ---------- grid lines ----------
+
+/** A length written in the unit of the GRID entry it replaces: 4.2m, 420cm, 4200mm or 4200. */
+function formatLength(value: number, unit: Scalar["unit"]): string {
+  if (unit === "m") return `${Number((value / 1000).toFixed(3))}m`;
+  if (unit === "cm") return `${Number((value / 10).toFixed(1))}cm`;
+  return `${Math.round(value)}${unit === "mm" ? "mm" : ""}`;
+}
+
+/**
+ * LINES_X or LINES_Y with line `index` (1 or more) left out. Entries measured from the dropped line are rewritten so
+ * every other line keeps its position: a +X entry after it is measured from the line before it, and a -X entry
+ * before it back from the line after it (or made absolute, when the dropped line was the last).
+ */
+function withoutLine(entries: Scalar[], lines: number[], index: number): string[] {
+  const raws = entries.map((entry) => entry.raw);
+  const next = entries[index];
+  if (next?.sign === "+") raws[index] = `+${formatLength(lines[index + 1]! - lines[index - 1]!, next.unit)}`;
+  const previous = entries[index - 2];
+  if (previous?.sign === "-") {
+    raws[index - 2] = next
+      ? `-${formatLength(lines[index + 1]! - lines[index - 1]!, previous.unit)}`
+      : formatLength(lines[index - 1]!, previous.unit);
+  }
+  raws.splice(index - 1, 1);
+  return raws;
+}
+
+/** LINES_X or LINES_Y with line `origin` made the new line 0: the lines before it are dropped and the rest moved down. */
+function fromOrigin(entries: Scalar[], lines: number[], origin: number): string[] {
+  const shift = lines[origin]!;
+  return entries.slice(origin).map((entry, offset) => entry.sign ? entry.raw : formatLength(lines[origin + offset + 1]! - shift, entry.unit));
+}
+
+/**
+ * A grid line on which no space starts or ends draws no wall and bounds nothing: plans converted from drawings or
+ * edited by hand keep them. Spaces on every storey count, MERGE members included. BEARING does not: a bearing wall
+ * lies on a room edge, so a BEARING index on an unused line marks no wall and is dropped with the line.
+ */
+function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
+  const grid = plan.grid;
+  const definition = document.definitions.find((candidate) => candidate.kind === "grid");
+  const spaces = allSpaces(plan);
+  if (!grid || !definition || spaces.length === 0) return;
+  const bearings = document.definitions.filter((candidate) => candidate.kind === "bearing");
+  for (const axis of ["X", "Y"] as const) {
+    const lines = axis === "X" ? grid.x : grid.y;
+    const entries = axis === "X" ? definition.linesX : definition.linesY;
+    const field = `LINES_${axis}`;
+    const used = new Set<number>();
+    for (const space of spaces) {
+      const range = axis === "X" ? space.x : space.y;
+      used.add(range[0]);
+      used.add(range[1]);
+    }
+    const lowest = Math.min(...used);
+    for (let index = 0; index < lines.length; index += 1) {
+      if (used.has(index)) continue;
+      const position = m(lines[index]!);
+      const unused = `${axis} line ${index} at ${position}`;
+      const bearing = bearings.some((candidate) => (axis === "X" ? candidate.x : candidate.y).some((entry) => entry.value === index))
+        ? `, drop ${index} from BEARING ${axis}`
+        : "";
+      if (index === 0) {
+        warn(
+          plan,
+          "UNUSED_GRID_LINE",
+          `${unused} is the edge of no ROOM, TERRACE, STAIR or VOID; the lowest line used on ${axis} is ${lowest}, at ${m(lines[lowest]!)}. ` +
+            `Line 0 always exists, so move the grid ${m(lines[lowest]!)} down to start there: write ${field}=[${fromOrigin(entries, lines, lowest).join(",")}]${bearing}, and lower every ${axis} index by ${lowest}.`,
+          grid.location
+        );
+        continue;
+      }
+      const above = index < lines.length - 1 ? `, and lower every ${axis} index above ${index} by one` : "";
+      warn(
+        plan,
+        "UNUSED_GRID_LINE",
+        `${unused} (${entries[index - 1]!.raw} in ${field}) is the edge of no ROOM, TERRACE, STAIR or VOID. ` +
+          `Drop it: write ${field}=[${withoutLine(entries, lines, index).join(",")}]${bearing}${above}.`,
+        entries[index - 1]!.location
+      );
     }
   }
 }
