@@ -368,17 +368,37 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   }
 
   let sawDefault = false;
+  let defaultLocation: SourceLocation | undefined;
+  const written = new Set<string>();
   for (const definition of document.definitions) {
     if (definition.kind !== "default") continue;
     if (sawDefault) report(diagnostics, "DUPLICATE_DEFAULT", "DEFAULT may appear only once.", definition.location);
     sawDefault = true;
+    defaultLocation ??= definition.location;
     if (definition.innerThickness) defaults.innerThickness = length(definition.innerThickness, "INNER_THICKNESS", diagnostics);
     if (definition.bearingThickness) defaults.bearingThickness = length(definition.bearingThickness, "BEARING_THICKNESS", diagnostics);
     if (definition.outerThickness) defaults.outerThickness = length(definition.outerThickness, "OUTER_THICKNESS", diagnostics);
+    if (definition.innerThickness) written.add("INNER_THICKNESS");
+    if (definition.bearingThickness) written.add("BEARING_THICKNESS");
+    if (definition.outerThickness) written.add("OUTER_THICKNESS");
   }
-  const maximumInside = Math.max(defaults.innerThickness, defaults.bearingThickness) / 2;
-  if (defaults.outerThickness < maximumInside) {
-    report(diagnostics, "INVALID_OUTER_THICKNESS", "OUTER_THICKNESS must be at least half of the inner or bearing thickness.", gridDefinitions[0]!.location);
+  // Walls never get thinner from inner to bearing to outer: INNER_THICKNESS <= BEARING_THICKNESS <= OUTER_THICKNESS.
+  const thicknessText = (name: string, value: number): string => `${name} ${mmText(value)}${written.has(name) ? "" : " (the default)"}`;
+  const ordered: Array<[string, number]> = [
+    ["INNER_THICKNESS", defaults.innerThickness],
+    ["BEARING_THICKNESS", defaults.bearingThickness],
+    ["OUTER_THICKNESS", defaults.outerThickness]
+  ];
+  for (const [index, [thinName, thin]] of ordered.slice(0, -1).entries()) {
+    const [thickName, thick] = ordered[index + 1]!;
+    if (thin > thick + EPSILON) {
+      report(
+        diagnostics,
+        "INVALID_THICKNESS_ORDER",
+        `${thicknessText(thinName, thin)} is thicker than ${thicknessText(thickName, thick)}, but walls must not get thinner from inner to bearing to outer (INNER_THICKNESS <= BEARING_THICKNESS <= OUTER_THICKNESS). Make ${thinName} at most ${mmText(thick)}, or ${thickName} at least ${mmText(thin)}.`,
+        defaultLocation ?? gridDefinitions[0]!.location
+      );
+    }
   }
 
   const gridDefinition = gridDefinitions[0]!;

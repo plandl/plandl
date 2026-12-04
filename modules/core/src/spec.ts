@@ -227,6 +227,8 @@ ${roomRules}
 
 WALLS
 - INNER_THICKNESS defaults to 100mm, BEARING_THICKNESS to 250mm, and OUTER_THICKNESS to 400mm.
+- INNER_THICKNESS <= BEARING_THICKNESS <= OUTER_THICKNESS, whether written or default (INVALID_THICKNESS_ORDER).
+  A plan with thin outer walls lowers BEARING_THICKNESS too, even with no BEARING lines.
 - BEARING marks complete vertical X or horizontal Y grid lines as bearing.
 - Inner and bearing walls are centered on their grid lines.
 - An outer wall extends half the inner thickness inside, or half the bearing thickness on a bearing line.
