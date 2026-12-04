@@ -1,5 +1,11 @@
 import { CIRCULATION_LIMIT, HABITABLE_TYPES, MINIMUM_SIZES, REQUIRED_FIXTURES, WARNING_CODES } from "./analyze.js";
 import {
+  CAR_DOOR_SPAN,
+  CARPORT_MIN_ENTRY,
+  CARPORT_MIN_SIZE,
+  CARPORT_POST,
+  CARPORT_POST_SPACING,
+  CARPORT_SOURCE,
   CURTAIN_DEPTH,
   CURTAIN_STACK,
   DEFAULT_STOREY_HEIGHT,
@@ -14,6 +20,7 @@ import {
   PASSAGE_CLEARANCE,
   SHOWER_SHAPE_RULES,
   SHOWER_SHAPE_SOURCE,
+  OVAL_TABLE_DEPTH,
   SOFA_RETURNS,
   STAIR_MAX_RISER,
   STAIR_MIN_GOING,
@@ -22,13 +29,15 @@ import {
   STAIR_STRIDE,
   TABLE_CHAIR_SPACING,
   TABLE_END_CHAIR_DEPTH,
+  TABLE_SHAPE_RULES,
   TALL_FURNITURE,
   WARDROBE_MIN_DEPTH,
   WARDROBE_WALL_GAP,
   WINDOW_CLEARANCE
 } from "./defaults.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
-import { FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES } from "./types.js";
+import { shapedTableSeats } from "./table.js";
+import { FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "./types.js";
 import { SPEC_VERSION, SPEC_WORK_IN_PROGRESS, SUPPORTED_VERSIONS } from "./version.js";
 
 // The compact specification printed by `plandl spec`. The furniture table, room-type rules and
@@ -44,6 +53,16 @@ const clearanceTable = FURNITURE_TYPES
 
 const showerTable = SHOWER_SHAPES
   .map((shape) => `  ${shape.padEnd(9)} ${SHOWER_SHAPE_RULES[shape].width} x ${SHOWER_SHAPE_RULES[shape].depth}mm  ${SHOWER_SHAPE_RULES[shape].reason}; trays ${SHOWER_SHAPE_RULES[shape].sizes}`)
+  .join("\n");
+
+// Each typical size with the chairs it seats, worked out by the same rule the renderer and checker use.
+const tableShapeTable = TABLE_SHAPES
+  .map((shape) => {
+    const sizes = TABLE_SHAPE_RULES[shape].sizes
+      .map(([width, depth]) => `${depth ? `${width}x${depth}` : width}mm seats ${shapedTableSeats(width!, depth ?? width!, shape)}`)
+      .join(", ");
+    return `  ${shape.padEnd(5)} ${sizes}`;
+  })
   .join("\n");
 
 const roomRules = ROOM_TYPES.map((type) => {
@@ -95,7 +114,7 @@ DEFINITIONS
 VERSION ${SPEC_VERSION}
 GRID LINES_X=[line,...] LINES_Y=[line,...] [INFER OUTER_DIMENSIONS=[length,length] OUTER_AREA=area PERIMETER=length TOTAL_AREA=area]
 ROOM NAME=name [LABEL="text"] [TYPE=type] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [OVERHANG=TRUE] [INFER INNER_DIMENSIONS=[length,length] AREA=area ACCESS=[name,...]]
-TERRACE NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [INFER ...]
+TERRACE NAME=name [LABEL="text"] [TYPE=CARPORT] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [INFER ...]
 STOREY NAME=name [LABEL="text"] [HEIGHT=length] [INFER ELEVATION=length AREA=area]
 STAIR NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] UP=TOP|BOTTOM|LEFT|RIGHT [SHAPE=STRAIGHT|L|U|C] [TURN=LEFT|RIGHT] [WINDERS=TRUE] [WIDTH=length] [INFER INNER_DIMENSIONS=[length,length] RISERS=n RISER=length GOING=length ACCESS=[name,...]]
 VOID NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] [INFER INNER_DIMENSIONS=[length,length] AREA=area]
@@ -103,7 +122,7 @@ DEFAULT [INNER_THICKNESS=length] [BEARING_THICKNESS=length] [OUTER_THICKNESS=len
 BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
 <FURNITURE> WALL=RoomName_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length] [CLEARANCE=length]
 BED ... [NIGHTSTANDS=START|END|BOTH]
-TABLE ... [CHAIRS=[FRONT|BACK|START|END,...]]
+TABLE ... [SHAPE=RECTANGLE|ROUND|OVAL] [CHAIRS=[FRONT|BACK|START|END,...]]
 SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
 SHOWER ... [QUADRANT=START|END | PENTAGON=START|END | CORNER=START|END | WALK_IN=START|END]
 WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [CURTAINS=TRUE] [CLEARANCE=length]
@@ -141,7 +160,7 @@ COMPOUND SPACES (MERGE)
     ROOM NAME=Nook X=[1,2] Y=[1,2]
     ROOM NAME=Living TYPE=LIVING X=[0,2] Y=[0,1] MERGE=[Nook]
 - Never draw the parent as a bounding box around its members: that is ROOM_OVERLAP.
-- Rooms merge only rooms and terraces only terraces. A space has at most one parent; no cycles.
+- Rooms merge only rooms and terraces only terraces; a carport merges only carports. A space has at most one parent; no cycles.
 - A merged member keeps its own name for walls (Nook_TOP) and can have its own TYPE (an open kitchen in a living room).
 
 STOREYS AND STAIRS
@@ -185,6 +204,21 @@ STOREYS AND STAIRS
   storey below OVERHANG=TRUE. A TERRACE on an upper storey is a balcony: it needs nothing below and is not an entrance.
 - VOID is an opening in the floor above a room of the storey below (a double-height space). It has no floor area.
 - Entrances (doors to OUTSIDE or to a terrace) are usually on the first storey. Every other storey is reached by stairs.
+
+CARPORTS
+- TERRACE ... TYPE=CARPORT is a carport: open ground under a roof on posts, with no walls of its own. It is a terrace
+  in every other way: edges named Carport_TOP and so on, MERGE (with carports only), doors and openings to the house,
+  outdoor ground on the first storey (a door from it is an entrance), and no part of the net area.
+    TERRACE NAME=Carport TYPE=CARPORT X=[0,1] Y=[0,2]
+    DOOR BETWEEN=[Carport,Hall] WIDTH=900mm AT=END
+    CAR WALL=Carport_TOP OFFSET=850mm PADDING=700mm WIDTH=1800mm
+- Its roof stands on ${CARPORT_POST}mm posts inside its open edges: one at each end of an open edge, except where a wall of the
+  building meets it and carries the roof, and more between them so no span is over ${CARPORT_POST_SPACING / 1000}m. Drawings show the open
+  edges dashed (the roof's edge overhead) and the posts.
+- A CAR parks only in a carport. check warns CARPORT_TOO_SMALL below ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m inside, CARPORT_NO_ENTRY when no edge to the
+  outside has ${CARPORT_MIN_ENTRY}mm clear between posts to drive in, and CARPORT_NOT_ON_GROUND above the first storey. A post in a
+  clearance or under furniture is CLEARANCE_BLOCKED or FURNITURE_OVERLAP.
+- Sizes: ${CARPORT_SOURCE}.
 
 ROOM TYPES
 TYPE is optional. Typed rooms get extra checks; untyped rooms get only geometric checks.
@@ -231,7 +265,9 @@ FURNITURE
 - PADDING is the gap from the inner wall face. WIDTH runs along the wall and DEPTH extends into the room.
 - DEPTH is optional and uses the standard depth below. Furniture must fit on one wall segment and inside the room.
   In a compound room it may stand across into the other members (a sofa on the open kitchen's far wall, standing
-  in the living room): it must stay on the compound's floor.
+  in the living room): it must stay on the compound's floor. Where a compound's wall steps, as where a living
+  room's wall gives way to an open kitchen, it is several segments; a piece placed on one may run on past its end,
+  across the step, again only on the compound's floor. OFFSET and PADDING then count on the segment it starts on.
 - START is the end of a piece at the low X or Y end of its wall, END the other one.
 - BED NIGHTSTANDS puts a ${NIGHTSTAND_WIDTH}mm wide, ${NIGHTSTAND_DEPTH}mm deep nightstand beside the headboard at START, END or BOTH. The
   nightstands are part of the bed: WIDTH and OFFSET are the bed's, the nightstands stand on the wall beyond them
@@ -242,6 +278,14 @@ FURNITURE
 - TABLE CHAIRS lists the sides chairs stand on: FRONT (away from the wall), BACK (toward it), START, END; [] for
   none. Without it, chairs stand on the front and back, and at both ends of a table at least ${TABLE_END_CHAIR_DEPTH}mm deep.
   Leave BACK out to stand a table against its wall: TABLE WALL=Kitchen_TOP OFFSET=1m WIDTH=1.2m CHAIRS=[FRONT,START,END]
+- TABLE SHAPE=ROUND is a round top WIDTH across; DEPTH is WIDTH, and a different DEPTH is an error.
+  SHAPE=OVAL is a stadium WIDTH long and DEPTH deep (default ${OVAL_TABLE_DEPTH}mm): two semicircles DEPTH across joined by
+  straight sides. WIDTH must be longer than DEPTH, so an oval runs along its wall. Chairs face the middle, spaced
+  round the edge, one per ${TABLE_CHAIR_SPACING}mm of it: all round by default, one facing FRONT on a round table and one at each end
+  of an oval (an oval always seats an even number). Each side is the quarter of the edge facing that way, with an
+  oval's straight side, so CHAIRS works as for a rectangle and spreads the chairs evenly over the sides it names:
+  TABLE WALL=Nook_BOTTOM OFFSET=1.7m WIDTH=900mm SHAPE=ROUND CHAIRS=[FRONT,START,END]
+${tableShapeTable}
 - A SHOWER without a shape is a tray with its door along the front. QUADRANT=START|END (a curved door), PENTAGON
   (a door on the diagonal) and CORNER (two sliding doors meeting at the outer corner) stand in a room corner, entered
   across it: the end named is the one in the corner, so write OFFSET=0 for START, or OFFSET = wall length - WIDTH for
@@ -249,6 +293,9 @@ FURNITURE
   ${FURNITURE_DEPTHS.SHOWER}mm, so write it for an offset tray (QUADRANT WIDTH=1200mm DEPTH=800mm). WALK_IN=START|END has a fixed screen
   along its front and the open entry at the end named.
 - ARMCHAIR is a single seat; LOUNGER is a sun lounger for a terrace, its backrest against the wall.
+- CAR is a car seen from above, parked nose to its wall in a carport: WIDTH is its width without mirrors (1800mm),
+  DEPTH its length (default ${FURNITURE_DEPTHS.CAR}mm). It drives in from the side away from the wall, so nothing is kept clear there.
+  Give it PADDING for the walk across its nose; against a house wall, add the wall's outer part (350mm by default).
 - TV_STAND is a low cabinet with the screen at its back. It keeps a ${FURNITURE_CLEARANCES.TV_STAND.depth}mm viewing zone in front; seat a sofa
   facing it about 2-3m from the screen: on the opposite wall, or on the same side with PADDING so it stands free.
 - A WARDROBE is never less than ${WARDROBE_MIN_DEPTH}mm deep; ${FURNITURE_DEPTHS.WARDROBE}mm is usual. check warns WARDROBE_TOO_SHALLOW below that.
@@ -271,7 +318,11 @@ ${showerTable}
   both, so the free floor runs on round the item: all round a TABLE, round the foot of a double BED.
 - TABLE chairs stand on the sides CHAIRS names (by default front and back, one per ${TABLE_CHAIR_SPACING}mm of WIDTH, and each end of
   a table at least ${TABLE_END_CHAIR_DEPTH}mm deep). Sides with chairs keep ${FURNITURE_CLEARANCES.TABLE.depth}mm; sides without keep a ${FURNITURE_CLEARANCES.TABLE.walkway}mm walkway,
-  or nothing where a wall is nearer than that (PADDING behind the table, the free wall beyond an end).
+  or nothing where a wall is nearer than that (PADDING behind the table, the free wall beyond an end). A ROUND or
+  OVAL table keeps a ring round its top instead, as deep beside each side as that side's clearance; beside a side
+  with none, the ring stops level with the top, so a round table may stand against its wall.
+- A CAR keeps ${FURNITURE_CLEARANCES.CAR.depth}mm across its nose and ${FURNITURE_CLEARANCES.CAR.depth}mm beside its doors: along each long side from ${CAR_DOOR_SPAN.from * 100}% to ${CAR_DOOR_SPAN.to * 100}% of
+  its length back from the nose. These strips do not meet round its corners. Carport posts may not stand in them.
 - A single BED (WIDTH under ${DOUBLE_BED_WIDTH}mm) keeps its side clearance on one end only: the one with more free wall
   beside it. Push it into a corner and it is used from its open side.
 - Kitchen units (CABINET, SINK, OVEN, FRIDGE, DISHWASHER, WASHER) on perpendicular walls meet in the corner of an L
@@ -290,6 +341,8 @@ INFERENCE
   and with storeys TOTAL_AREA; STOREY ELEVATION, AREA; ROOM INNER_DIMENSIONS, AREA, ACCESS (spaces reached through its
   doors and openings); STAIR INNER_DIMENSIONS, RISERS, RISER, GOING (tread depth), ACCESS; VOID INNER_DIMENSIONS, AREA; DOOR and
   OPENING CONNECTS, SWINGS_INTO, and for BETWEEN also WALL, OFFSET, HINGE, OPENING; furniture DEPTH.
+- A TERRACE's AREA (a carport's too) is its whole grid rectangle. Terraces, carports, voids and stairwells are not in
+  the net area, a STOREY's AREA or TOTAL_AREA; OUTER_AREA is the grid's outer rectangle.
 - check compares INFER values you write with the computed ones and warns INFER_MISMATCH. Writing your expectation,
   such as INFER AREA=12sqm on a bedroom, is a cheap way to catch a wrong mental picture of the plan.
 - A line that starts with INFER (INFER DOOR ...) is a complete compiler-generated opening and adds no new door.

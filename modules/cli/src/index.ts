@@ -193,6 +193,10 @@ async function publish(file: string, rest: string[]): Promise<number> {
 
 export async function runCli(args: string[]): Promise<number> {
   const [command, ...rest] = args;
+  if (rest.includes("--help") || rest.includes("-h")) {
+    process.stdout.write(USAGE);
+    return 0;
+  }
   try {
     if (command === "version" || command === "--version" || command === "-v") {
       console.log(`plandl ${cliVersion()}, ${SPEC_LABEL}`);

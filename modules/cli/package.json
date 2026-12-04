@@ -1,6 +1,8 @@
 {
   "name": "@plandl/cli",
   "version": "0.1.0",
+  "license": "MIT",
+  "author": "Dmitry Degtyarev (https://www.linkedin.com/in/mitek/)",
   "description": "Command-line tools for PlanDL",
   "type": "module",
   "main": "./dist/index.js",
