@@ -50,6 +50,8 @@ import type {
   WallDefaults,
   WallSide
 } from "./types.js";
+import { carportFrame } from "./carport.js";
+import { CAR_DOOR_SPAN } from "./defaults.js";
 
 const EPSILON = 1e-7;
 
@@ -248,6 +250,21 @@ function furnitureClearance(
   const double = width >= DOUBLE_BED_WIDTH - EPSILON;
   const singleEnd: FurnitureEnd = room.start > room.end + EPSILON ? "START" : "END";
   const hasEnd = (end: FurnitureEnd): boolean => rule.ends === true || (rule.ends === "BED" && (double || end === singleEnd));
+  if (furniture.type === "CAR") {
+    // A car: a strip across its nose, toward its wall, and one beside each long side where the doors open. They do
+    // not meet round the corners, so a carport's corner posts may stand by its bonnet and its tail.
+    const nose = rule.back ? override ?? depth : 0;
+    const side = override ?? depth;
+    const from = itemDepth * CAR_DOOR_SPAN.from;
+    const to = itemDepth * CAR_DOOR_SPAN.to;
+    return [
+      ...(nose > 0 ? [{ where: "BACK" as const, depth: nose, area: edgeRectangle(at(0, 0), at(width, 0), back(inward), nose) }] : []),
+      ...(side > 0 ? [
+        { where: "START" as const, depth: side, area: edgeRectangle(at(0, from), at(0, to), back(along), side) },
+        { where: "END" as const, depth: side, area: edgeRectangle(at(width, from), at(width, to), along, side) }
+      ] : [])
+    ];
+  }
   const front = rule.front ? sideDepth("FRONT") : 0;
   const behind = rule.back ? sideDepth("BACK") : 0;
   const start = hasEnd("START") ? sideDepth("START") : 0;
@@ -448,6 +465,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(definition.label !== undefined ? { label: definition.label } : {}),
       type: kind,
       roomType: definition.kind === "room" ? definition.roomType : undefined,
+      ...(definition.kind === "terrace" && definition.terraceType ? { terraceType: definition.terraceType } : {}),
       x: xRange,
       y: yRange,
       bounds: { minX: x[xRange[0]]!, maxX: x[xRange[1]]!, minY: y[yRange[0]]!, maxY: y[yRange[1]]! },
@@ -521,6 +539,10 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       }
       if (child.type !== room.type) {
         report(diagnostics, "INVALID_MERGE_TYPE", `${room.name} and ${child.name} must both be rooms or both be terraces.`, room.location);
+        continue;
+      }
+      if (child.terraceType !== room.terraceType) {
+        report(diagnostics, "INVALID_MERGE_TYPE", `${room.name} and ${child.name} must both be carports or both be open terraces. Join a carport to a terrace with an OPENING instead.`, room.location);
         continue;
       }
       const previousParent = parentByChild.get(childName);
@@ -714,6 +736,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       );
       if (wall) plan.walls.push(wall);
     }
+  }
+
+  // A carport's roof stands on posts along its open edges.
+  for (const root of spaces) {
+    if (root.terraceType !== "CARPORT" || root.compound !== root.name) continue;
+    root.carport = carportFrame(spaces.filter((space) => space.compound === root.name), plan.walls);
   }
 
   const descendants = (name: string): ResolvedRoom[] => {
