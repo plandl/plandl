@@ -6,6 +6,7 @@ import { CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTH
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
+import { outward, tableGeometry } from "./table.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
@@ -147,6 +148,19 @@ function signedArea(polygon: Point[]): number {
 
 function counterClockwise(polygon: Point[]): Point[] {
   return signedArea(polygon) < 0 ? [...polygon].reverse() : polygon;
+}
+
+/** How far a point is from the nearest edge of a polygon. */
+function edgeDistance(point: Point, polygon: Point[]): number {
+  let nearest = Infinity;
+  for (let index = 0; index < polygon.length; index += 1) {
+    const a = polygon[index]!;
+    const b = polygon[(index + 1) % polygon.length]!;
+    const length = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+    const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) / length));
+    nearest = Math.min(nearest, Math.hypot(point.x - a.x - t * (b.x - a.x), point.y - a.y - t * (b.y - a.y)));
+  }
+  return nearest;
 }
 
 /** Area of the intersection of two convex polygons. */
@@ -806,6 +820,23 @@ function localRectangle(item: ResolvedFurniture, a0: number, d0: number, a1: num
   return [at(a0, d0), at(a1, d0), at(a1, d1), at(a0, d1)];
 }
 
+/** The chairs round a ROUND or OVAL table, each CHAIR_SIZE wide and reaching CHAIR_REACH out from the top. */
+function roundTableChairs(item: ResolvedFurniture): Point[][] {
+  const [origin, alongEnd, , inwardEnd] = item.footprint as [Point, Point, Point, Point];
+  const along = { x: (alongEnd.x - origin.x) / item.width, y: (alongEnd.y - origin.y) / item.width };
+  const inward = { x: (inwardEnd.x - origin.x) / item.depth, y: (inwardEnd.y - origin.y) / item.depth };
+  const at = (a: number, d: number): Point => ({ x: origin.x + along.x * a + inward.x * d, y: origin.y + along.y * a + inward.y * d });
+  return tableGeometry(item.width, item.depth, item.shape!, item.chairs ?? []).chairs.map(({ at: edge, angle }) => {
+    const out = outward(angle);
+    const across = { a: out.d, d: -out.a };
+    const corner = (reach: number, side: number): Point =>
+      at(edge.a + out.a * reach + across.a * side * CHAIR_SIZE / 2, edge.d + out.d * reach + across.d * side * CHAIR_SIZE / 2);
+    // The chair tucks under the top by as much as it is deeper than its reach.
+    const tuck = CHAIR_REACH - CHAIR_SIZE;
+    return [corner(tuck, -1), corner(tuck, 1), corner(CHAIR_REACH, 1), corner(CHAIR_REACH, -1)];
+  });
+}
+
 /** The parts a BED or SOFA line adds beyond its WIDTH x DEPTH: nightstands, and the deeper end of a corner or chaise sofa. */
 export function attachedParts(item: ResolvedFurniture): Point[][] {
   const parts: Point[][] = [];
@@ -845,13 +876,14 @@ function checkCollisions(plan: ResolvedPlan): void {
     swings.push(swingFor(plan, opening, hostsOf(opening), into));
   }
   const describeFurniture = (item: ResolvedFurniture): string => {
-    const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.type;
+    const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.shape ? `${item.shape} TABLE` : item.type;
     const extra = item.type === "TABLE" ? (item.chairs?.length ? " with its chairs" : "") : item.type === "DESK" ? " with its chair" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : "";
     return `${name}${extra} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)})`;
   };
   // A TABLE's or DESK's WIDTH x DEPTH is its top. The renderer draws real-size chairs beyond it: on the sides of a
   // table that have them (CHAIR_REACH out), and one 450mm chair centred in front of a desk. Checks count the chairs.
   const occupied = (item: ResolvedFurniture): Point[][] => {
+    if (item.type === "TABLE" && item.shape) return [item.outline ?? item.footprint, ...roundTableChairs(item)];
     if (item.type === "TABLE") {
       const reach = (face: FurnitureFace): number => item.chairs?.includes(face) ? CHAIR_REACH : 0;
       return [localRectangle(item, -reach("START"), -reach("BACK"), item.width + reach("END"), item.depth + reach("FRONT"))];
@@ -958,11 +990,20 @@ function checkCollisions(plan: ResolvedPlan): void {
       );
     }
     // A corner carries on from the sides beside it: a wall that already stops one of them is reported once, there.
+    // The ring round a ROUND or OVAL table comes in many short pieces per side: each side is reported once, at the
+    // piece the wall comes nearest.
     const intoWall = new Set<string>();
+    const ring = owner.item?.shape !== undefined;
+    const sides: ResolvedClearance[][] = [];
     for (const clearance of owner.clearance) {
-      if (clearance.where.split("_").some((side) => side !== clearance.where && intoWall.has(side))) continue;
+      const last = sides.at(-1);
+      if (ring && last && last[0]!.where === clearance.where) last.push(clearance);
+      else sides.push([clearance]);
+    }
+    const wallAhead = (clearance: ResolvedClearance): { ahead: number; side: number; width: number } | undefined => {
       // In the clearance's own frame: "across" runs along the edge it starts from, "out" away from it.
-      const [a, b, , far] = clearance.area as [Point, Point, Point, Point];
+      const [a, b] = clearance.area as [Point, Point];
+      const far = clearance.area.at(-1)!;
       const width = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       const across = { x: (b.x - a.x) / width, y: (b.y - a.y) / width };
       const span = Math.hypot(far.x - a.x, far.y - a.y) || 1;
@@ -971,23 +1012,35 @@ function checkCollisions(plan: ResolvedPlan): void {
       const hits: Array<{ low: number; high: number; distance: number }> = [];
       for (const wall of solidWalls) {
         const overlap = intersection(clearance.area, wall);
-        if (overlap.length < 3 || Math.abs(signedArea(overlap)) <= OVERLAP_TOLERANCE) continue;
+        if (overlap.length < 3 || Math.abs(signedArea(overlap)) <= (ring ? OVERLAP_TOLERANCE / 10 : OVERLAP_TOLERANCE)) continue;
         const along = overlap.map((point) => (point.x - a.x) * across.x + (point.y - a.y) * across.y);
-        const distance = Math.min(...overlap.map((point) => (point.x - a.x) * out.x + (point.y - a.y) * out.y));
+        // How far the wall is from the edge the clearance starts from; for a ring, from the round or oval top itself.
+        const distance = ring && owner.item?.outline
+          ? Math.min(...overlap.map((point) => edgeDistance(point, owner.item!.outline!)))
+          : Math.min(...overlap.map((point) => (point.x - a.x) * out.x + (point.y - a.y) * out.y));
         hits.push({ low: Math.min(...along), high: Math.max(...along), distance });
       }
-      if (hits.length === 0) continue;
-      // A wall ahead stands clear of the edge the clearance starts from, or runs right across it.
+      if (hits.length === 0) return undefined;
+      // A wall ahead stands clear of the edge the clearance starts from, or runs right across it. A ring piece is
+      // short and faces straight out from the top, so a wall in it is always ahead.
       let covered = 0;
       for (const hit of [...hits].sort((x, y) => x.low - y.low)) {
         if (hit.low > covered + 1) break;
         covered = Math.max(covered, hit.high);
       }
-      const spansWidth = covered >= width - 1;
+      const spansWidth = ring || covered >= width - 1;
       const ahead = hits.some((hit) => hit.distance > 1) || spansWidth
         ? Math.min(...hits.filter((hit) => hit.distance > 1 || spansWidth).map((hit) => hit.distance))
         : Infinity;
-      const side = Math.max(...hits.map((hit) => hit.high - hit.low));
+      return { ahead, side: Math.max(...hits.map((hit) => hit.high - hit.low)), width };
+    };
+    for (const pieces of sides) {
+      const clearance = pieces[0]!;
+      if (clearance.where.split("_").some((side) => side !== clearance.where && intoWall.has(side))) continue;
+      const found = pieces.map(wallAhead).filter((hit) => hit !== undefined).sort((x, y) => x.ahead - y.ahead);
+      const hit = found[0];
+      if (!hit) continue;
+      const { ahead, side, width } = hit;
       const problem = ahead !== Infinity
         ? `but a wall is ${mm(Math.max(0, ahead))} away`
         : `${mm(width)} wide, but a wall cuts ${mm(side)} off its side`;

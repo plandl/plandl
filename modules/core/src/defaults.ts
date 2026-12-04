@@ -1,4 +1,4 @@
-import type { FurnitureFace, FurnitureType, RoomType, ShowerShape, WallDefaults } from "./types.js";
+import type { FurnitureFace, FurnitureType, RoomType, ShowerShape, TableShape, WallDefaults } from "./types.js";
 
 export interface DefaultEntry {
   name: "INNER_THICKNESS" | "BEARING_THICKNESS" | "OUTER_THICKNESS";
@@ -59,7 +59,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   SOFA: "1800-2600mm; a CORNER or CHAISE sofa 2400-3000mm",
   ARMCHAIR: "800-950mm",
   TV_STAND: "1200-2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen",
-  TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep; CHAIRS lists the sides",
+  TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep; CHAIRS lists the sides; SHAPE=ROUND 900-1500mm across, SHAPE=OVAL 1600-2400mm long",
   ISLAND: "1200-2000mm",
   TOILET: "400-600mm",
   SHOWER: "800-1000mm; a QUADRANT, PENTAGON or CORNER tray 800x800 to 1000x1000 (DEPTH = WIDTH unless offset), a WALK_IN tray 1200-1700mm",
@@ -108,6 +108,24 @@ export const DOUBLE_BED_WIDTH = 1200;
 export const TABLE_CHAIR_SPACING = 650;
 /** TABLE without CHAIRS: a table at least this deep also seats one at each end. */
 export const TABLE_END_CHAIR_DEPTH = 700;
+/** TABLE SHAPE=OVAL written without DEPTH: how deep the oval is, mm. A ROUND table's DEPTH is its WIDTH. */
+export const OVAL_TABLE_DEPTH = 1000;
+
+export interface TableShapeRule {
+  /** Typical sizes, WIDTH (x DEPTH), for the spec and the defaults page; the seats each one gets are worked out there. */
+  sizes: number[][];
+}
+
+/**
+ * Round and oval dining tables. Their chairs are spaced round the edge of the top, one per TABLE_CHAIR_SPACING of it
+ * (an oval always seats an even number, so it stays symmetric), and the clearance is a ring round the top, as deep as
+ * a rectangular table's on each side. Sizes from furniture catalogues and Neufert: a 900-1000mm round table seats 4,
+ * a 1600-1800 x 900-1000mm oval 6.
+ */
+export const TABLE_SHAPE_RULES: Readonly<Record<TableShape, TableShapeRule>> = Object.freeze({
+  ROUND: { sizes: [[900], [1000], [1200], [1350], [1500]] },
+  OVAL: { sizes: [[1600, 900], [1800, 1000], [2000, 1100], [2400, 1100]] }
+});
 
 /**
  * The chairs drawn round a TABLE of this size: `perSide` on the front and on the back where those sides have chairs,
@@ -132,7 +150,7 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   SOFA: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
   ARMCHAIR: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
   TV_STAND: { depth: TV_VIEWING_CLEARANCE, front: true, reason: "in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2-3m from the screen" },
-  TABLE: { depth: 1100, front: true, back: true, ends: true, walkway: 700, reason: "on every side of the top that has chairs: 750mm to pull a chair out and sit, and room to walk behind it (NKBA asks 44in, about 1100mm, to pass a seated diner); 700mm on a side without chairs, a walkway past it, unless a wall is nearer than that (CHAIRS=[FRONT,START,END] for a table against its wall)" },
+  TABLE: { depth: 1100, front: true, back: true, ends: true, walkway: 700, reason: "on every side of the top that has chairs: 750mm to pull a chair out and sit, and room to walk behind it (NKBA asks 44in, about 1100mm, to pass a seated diner); 700mm on a side without chairs, a walkway past it, unless a wall is nearer than that (CHAIRS=[FRONT,START,END] for a table against its wall); round a ROUND or OVAL top, a ring just as deep" },
   ISLAND: { depth: KITCHEN_CLEARANCE, front: true, back: true, reason: "on both long sides: the work aisles" },
   TOILET: { depth: 600, front: true, minWidth: 800, reason: "in front, at least 800mm wide, centred: the activity space" },
   SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off; a shaped enclosure (QUADRANT, PENTAGON, CORNER, WALK_IN) keeps a smaller space in front of its entry instead" },

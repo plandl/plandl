@@ -136,6 +136,12 @@ export type SofaWing = "CORNER" | "CHAISE";
  */
 export type ShowerShape = "QUADRANT" | "PENTAGON" | "CORNER" | "WALK_IN";
 export const SHOWER_SHAPES: readonly ShowerShape[] = ["QUADRANT", "PENTAGON", "CORNER", "WALK_IN"];
+/**
+ * A TABLE top other than the plain rectangle (SHAPE=RECTANGLE, the default). ROUND is a circle WIDTH across; OVAL is
+ * a stadium WIDTH long and DEPTH deep, its ends semicircles DEPTH across joined by straight sides along the wall.
+ */
+export type TableShape = "ROUND" | "OVAL";
+export const TABLE_SHAPES: readonly TableShape[] = ["ROUND", "OVAL"];
 
 export interface FurnitureDefinition extends DefinitionBase {
   kind: "furniture";
@@ -153,6 +159,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   wing?: { shape: SofaWing; at: FurnitureEnd };
   /** TABLE: the sides chairs stand on, as written. */
   chairs?: FurnitureFace[];
+  /** TABLE SHAPE=ROUND|OVAL: a round or oval top. Omitted for the plain rectangle. */
+  shape?: TableShape;
   /** SOFA with CORNER or CHAISE: how far that end reaches from the wall. */
   reach?: Scalar;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
@@ -332,11 +340,19 @@ export interface ResolvedFurniture {
   nightstands?: FurnitureEnd[];
   /** SOFA: the corner or chaise, reaching `reach` from the wall at one end. */
   wing?: { shape: SofaWing; at: FurnitureEnd; reach: number };
-  /** TABLE: the sides chairs stand on, from CHAIRS or the default (front, back, and the ends of a deep table). */
+  /**
+   * TABLE: the sides chairs stand on, from CHAIRS or the default (front, back, and the ends of a deep table; every
+   * side of a round or oval table).
+   */
   chairs?: FurnitureFace[];
+  /** TABLE: a round or oval top, drawn and checked by its real shape. Omitted for a rectangular one. */
+  shape?: TableShape;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
-  /** The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray. */
+  /**
+   * The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray, a
+   * ROUND or OVAL tabletop (a convex polygon; its curves as short straight pieces).
+   */
   outline?: Point[];
   location: SourceLocation;
 }

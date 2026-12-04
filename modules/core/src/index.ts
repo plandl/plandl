@@ -6,5 +6,6 @@ export * from "./analyze.js";
 export * from "./storeys.js";
 export * from "./stairs.js";
 export * from "./shower.js";
+export * from "./table.js";
 export * from "./version.js";
 export * from "./names.js";
