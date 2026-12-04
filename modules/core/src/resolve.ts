@@ -853,6 +853,21 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     return undefined;
   };
 
+  // A piece too long for the stretch its OFFSET falls on, in a wall broken into stretches (a compound space's
+  // wall, stepping where one member meets the next), runs on past that stretch's end, across the gap; whether
+  // it then stands on the floor is for the caller to check.
+  const runOnFromWall = (segments: WallSegment[], offset: number): { segment: WallSegment; localOffset: number } | undefined => {
+    let cursor = 0;
+    for (const [index, segment] of segments.entries()) {
+      const segmentLength = segment.end - segment.start;
+      if (index + 1 < segments.length && offset >= cursor - EPSILON && offset < cursor + segmentLength - EPSILON) {
+        return { segment, localOffset: offset - cursor };
+      }
+      cursor += segmentLength;
+    }
+    return undefined;
+  };
+
   for (const definition of document.definitions) {
     if (definition.kind !== "furniture") continue;
     const match = definition.wall.match(/^(.*)_(TOP|BOTTOM|LEFT|RIGHT)$/);
@@ -907,7 +922,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       wing = { ...definition.wing, reach };
     }
     const segments = segmentsFor(descendants(roomName), side);
-    const placed = placeOnWall(segments, offset - before, width + before + after);
+    const fitted = placeOnWall(segments, offset - before, width + before + after);
+    const placed = fitted ?? runOnFromWall(segments, offset - before);
     if (!placed) {
       const what = nightstands.length > 0 ? `${definition.furnitureType} with its nightstands` : definition.furnitureType;
       const room = [before ? `${NIGHTSTAND_WIDTH}mm before OFFSET` : "", after ? `${NIGHTSTAND_WIDTH}mm after the bed` : ""].filter(Boolean).join(" and ");
@@ -917,10 +933,13 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     const { segment } = placed;
     const reach = padding + Math.max(depth, wing?.reach ?? 0);
-    if (reach > segment.availableDepth + EPSILON) {
+    if (!fitted || reach > segment.availableDepth + EPSILON) {
       // Past its own member, a piece may still stand in the rest of a compound space: a sofa hung on the far wall
-      // of an open kitchen, standing in the living room it faces.
-      const along = [segment.start + placed.localOffset + before, segment.start + placed.localOffset + before + width];
+      // of an open kitchen, standing in the living room it faces, or one that runs on past where its wall steps
+      // back, across the opening into the kitchen.
+      const along = fitted
+        ? [segment.start + placed.localOffset + before, segment.start + placed.localOffset + before + width]
+        : [segment.start + placed.localOffset, segment.start + placed.localOffset + before + width + after];
       const into = side === "BOTTOM" || side === "LEFT" ? [segment.fixed, segment.fixed + reach] : [segment.fixed - reach, segment.fixed];
       const horizontal = side === "BOTTOM" || side === "TOP";
       const rect = horizontal
@@ -973,7 +992,10 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const override = definition.clearance
       ? length(definition.clearance, `${definition.furnitureType} CLEARANCE`, diagnostics, true)
       : undefined;
-    const wallLength = segment.end - segment.start;
+    // Room along the wall past the piece's END: to the end of its stretch, or for a piece that runs on past it, to
+    // the end of the furthest stretch it reaches.
+    const reached = fitted ? segment : segments.filter((other) => other.start < alongEnd - EPSILON).reduce((far, other) => other.end > far.end ? other : far, segment);
+    const wallLength = reached.end - segment.start;
     if (definition.enclosure) {
       // A shaped shower: its tray's outline, and the activity space in front of its entry only.
       const { shape, at } = definition.enclosure;
