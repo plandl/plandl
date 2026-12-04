@@ -969,13 +969,37 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       const along = fitted
         ? [segment.start + placed.localOffset + before, segment.start + placed.localOffset + before + width]
         : [segment.start + placed.localOffset, segment.start + placed.localOffset + before + width + after];
-      const into = side === "BOTTOM" || side === "LEFT" ? [segment.fixed, segment.fixed + reach] : [segment.fixed - reach, segment.fixed];
       const horizontal = side === "BOTTOM" || side === "TOP";
-      const rect = horizontal
-        ? { minX: along[0]!, maxX: along[1]!, minY: into[0]!, maxY: into[1]! }
-        : { minX: into[0]!, maxX: into[1]!, minY: along[0]!, maxY: along[1]! };
-      if (!covers(compoundFloor(segment.room.compound), rect)) {
-        report(diagnostics, "FURNITURE_OUTSIDE_ROOM", `${definition.furnitureType} extends beyond ${segment.room.compound}.`, definition.location);
+      const inward = side === "BOTTOM" || side === "LEFT" ? 1 : -1;
+      const rectFor = (alongStart: number, alongEnd: number, deep: number) => {
+        const into = [segment.fixed, segment.fixed + inward * deep].sort((a, b) => a - b);
+        return horizontal
+          ? { minX: alongStart, maxX: alongEnd, minY: into[0]!, maxY: into[1]! }
+          : { minX: into[0]!, maxX: into[1]!, minY: alongStart, maxY: alongEnd };
+      };
+      const floor = compoundFloor(segment.room.compound);
+      if (!covers(floor, rectFor(along[0]!, along[1]!, reach))) {
+        // Say how much floor there is, so the fix is a number: the deepest the piece may reach from its wall, or
+        // how far it runs on past the end of the floor along the wall.
+        const edges = (axisX: boolean) => floor.flatMap((cell) => (axisX ? [cell.minX, cell.maxX] : [cell.minY, cell.maxY]));
+        const deepest = Math.max(0, ...edges(!horizontal)
+          .map((edge) => (edge - segment.fixed) * inward)
+          .filter((deep) => deep > EPSILON && deep < reach && covers(floor, rectFor(along[0]!, along[1]!, deep))));
+        const body = reach - padding;
+        const compound = segment.room.compound;
+        const label = `${definition.furnitureType} on ${definition.wall} (OFFSET ${definition.offset.raw}, WIDTH ${definition.width.raw})`;
+        let message: string;
+        if (deepest >= body - EPSILON && padding > EPSILON) {
+          const parts = `PADDING ${mmText(padding)} and ${wing && wing.reach > depth ? `RETURN ${mmText(wing.reach)}` : `DEPTH ${mmText(depth)}`}`;
+          message = `${label} reaches ${mmText(reach)} from its wall (${parts}), but ${compound} has only ${mmText(deepest)} of floor in front of it. Make PADDING at most ${mmText(deepest - body)}.`;
+        } else if (!fitted) {
+          const ends = edges(horizontal).filter((edge) => edge > along[0]! + EPSILON && edge < along[1]! - EPSILON && covers(floor, rectFor(along[0]!, edge, body)));
+          const over = along[1]! - Math.max(along[0]!, ...ends);
+          message = `${label} runs ${mmText(over)} past the end of ${compound}'s floor along ${definition.wall}. Make WIDTH at most ${mmText(Math.max(0, width - over))}${offset - over >= -EPSILON ? `, or OFFSET at most ${mmText(offset - over)}` : ""}.`;
+        } else {
+          message = `${label} is ${mmText(body)} deep, but ${compound} has only ${mmText(deepest)} of floor in front of it. Make ${wing && wing.reach > depth ? "RETURN" : "DEPTH"} at most ${mmText(deepest)}${padding > EPSILON ? " with no PADDING" : ""}, or put it on another wall.`;
+        }
+        report(diagnostics, "FURNITURE_OUTSIDE_ROOM", message, definition.location);
       }
     }
     const localOffset = placed.localOffset + before;
