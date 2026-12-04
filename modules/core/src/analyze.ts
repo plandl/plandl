@@ -2,10 +2,11 @@
 // Everything here is a warning: the plan is geometrically valid, but an architect would mark it up.
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
-import { CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
+import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
+import { outward, tableGeometry } from "./table.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
@@ -74,16 +75,19 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   NO_WINDOW: "a LIVING, KITCHEN, DINING, BEDROOM or OFFICE room has no window in an outer wall",
   WINDOW_IN_INNER_WALL: "a window is in a wall between two rooms",
   MISSING_FIXTURE: "a typed room lacks its required fixtures",
-  MISPLACED_FIXTURE: "a toilet, shower or bathtub stands in a dry room, or a bed in a kitchen, bathroom, WC or hall",
+  MISPLACED_FIXTURE: "a toilet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, or a car anywhere but a carport",
   ROOM_TOO_SMALL: "a typed room is below its minimum area or width",
+  CARPORT_TOO_SMALL: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car`,
+  CARPORT_NO_ENTRY: `a carport has no edge to the outside with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts`,
+  CARPORT_NOT_ON_GROUND: "a carport is on an upper storey, where no car can reach it",
   CIRCULATION_SHARE: `CIRCULATION rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
-  FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls)",
+  FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a piece stands on a carport post",
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings",
   WARDROBE_TOO_SHALLOW: `a WARDROBE is less than ${WARDROBE_MIN_DEPTH}mm deep`,
   WARDROBE_WALL_GAP: `a WARDROBE stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
   SHOWER_NOT_IN_CORNER: "a QUADRANT, PENTAGON or CORNER shower does not stand in a room corner, with its back and its corner end against walls",
   DOOR_SWINGS_COLLIDE: "two door leaves swing into the same floor",
-  CLEARANCE_BLOCKED: "furniture stands in the clear floor another piece, a door or a window needs (tall furniture only, for a window)",
+  CLEARANCE_BLOCKED: "furniture or a carport post stands in the clear floor another piece, a door or a window needs (tall furniture only, for a window)",
   CLEARANCE_INTO_WALL: "the clear floor a piece of furniture, a door or a window needs runs into a wall",
   CURTAINS_BLOCKED: "furniture stands where a window's curtains hang",
   OPENINGS_OVERLAP: "two openings overlap on the same wall",
@@ -147,6 +151,19 @@ function signedArea(polygon: Point[]): number {
 
 function counterClockwise(polygon: Point[]): Point[] {
   return signedArea(polygon) < 0 ? [...polygon].reverse() : polygon;
+}
+
+/** How far a point is from the nearest edge of a polygon. */
+function edgeDistance(point: Point, polygon: Point[]): number {
+  let nearest = Infinity;
+  for (let index = 0; index < polygon.length; index += 1) {
+    const a = polygon[index]!;
+    const b = polygon[(index + 1) % polygon.length]!;
+    const length = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+    const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) / length));
+    nearest = Math.min(nearest, Math.hypot(point.x - a.x - t * (b.x - a.x), point.y - a.y - t * (b.y - a.y)));
+  }
+  return nearest;
 }
 
 /** Area of the intersection of two convex polygons. */
@@ -341,7 +358,7 @@ export interface RoomSummary {
   name: string;
   /** The space's LABEL, when it has one. */
   label?: string;
-  type?: RoomType | "TERRACE" | "STAIR" | "VOID";
+  type?: RoomType | "TERRACE" | "CARPORT" | "STAIR" | "VOID";
   /** With storeys: the storey the space is on (for a stair, the one it starts from). */
   storey?: string;
   innerDimensions?: [number, number];
@@ -387,7 +404,7 @@ export function summarizePlan(plan: ResolvedPlan): PlanSummary {
     return {
       name: room.name,
       ...(room.label !== undefined ? { label: room.label } : {}),
-      type: room.type === "ROOM" ? room.roomType : room.type,
+      type: room.type === "ROOM" ? room.roomType : room.terraceType ?? room.type,
       ...(room.storey !== undefined ? { storey: room.storey } : {}),
       innerDimensions: room.innerDimensions,
       area: room.area,
@@ -572,6 +589,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   checkAccess(plan, parts);
   for (const part of parts) checkRooms(part);
   checkCirculation(plan);
+  checkCarports(plan);
   for (const part of parts) checkCollisions(part);
   checkFurnitureSizes(plan);
   if (plan.storeys) checkStoreys(plan, parts);
@@ -766,6 +784,15 @@ function checkRooms(plan: ResolvedPlan): void {
       warn(plan, "MISPLACED_FIXTURE", `${item.type} on ${item.wall} stands in ${index.label(holder.name)}.`, item.location);
     }
   }
+  // A car parks in a carport: a room has no way in for it, and an open terrace is a patio.
+  for (const item of plan.furniture) {
+    if (item.type !== "CAR") continue;
+    const point = center(item.footprint);
+    const holder = index.spaces.find((space) => inside(point, space));
+    if (!holder || holder.terraceType === "CARPORT") continue;
+    const what = holder.type === "TERRACE" ? `${index.label(holder.name)}, an open terrace` : index.label(holder.name);
+    warn(plan, "MISPLACED_FIXTURE", `CAR on ${item.wall} stands in ${what}. A car parks in a carport: write TERRACE NAME=${formatString(holder.type === "TERRACE" ? holder.name : "Carport")} TYPE=CARPORT ... at the edge of the plan.`, item.location);
+  }
 
   // --- sizes ---
   for (const room of index.spaces) {
@@ -779,6 +806,64 @@ function checkRooms(plan: ResolvedPlan): void {
     if (area + EPSILON < minimum.area) problems.push(`its area is ${sqm(area)} (minimum ${sqm(minimum.area)})`);
     if (width !== undefined && width + EPSILON < minimum.width) problems.push(`its narrow side is ${m(width)} (minimum ${m(minimum.width)})`);
     if (problems.length > 0) warn(plan, "ROOM_TOO_SMALL", `${index.label(room.name)} is too small for its type: ${problems.join(" and ")}.`, room.location);
+  }
+}
+
+/** The rectangle round a carport compound's members: its inside size, for the size check and for naming posts. */
+function carportShape(index: SpaceIndex, root: ResolvedRoom): { minX: number; maxX: number; minY: number; maxY: number } {
+  const members = index.members(root.name);
+  return {
+    minX: Math.min(...members.map((member) => member.bounds.minX)),
+    maxX: Math.max(...members.map((member) => member.bounds.maxX)),
+    minY: Math.min(...members.map((member) => member.bounds.minY)),
+    maxY: Math.max(...members.map((member) => member.bounds.maxY))
+  };
+}
+
+/** A carport post as diagnostics name it: "the post at the BOTTOM-LEFT corner of Carport", "the post on Carport_LEFT, 3.25m along", or for one inside the rectangle round a compound carport, how far it is from that rectangle's left and bottom. */
+function describePost(index: SpaceIndex, root: ResolvedRoom, post: Point[]): string {
+  const box = carportShape(index, root);
+  const middle = center(post);
+  const across = middle.x <= box.minX + CARPORT_POST ? "LEFT" : middle.x >= box.maxX - CARPORT_POST ? "RIGHT" : undefined;
+  const up = middle.y <= box.minY + CARPORT_POST ? "BOTTOM" : middle.y >= box.maxY - CARPORT_POST ? "TOP" : undefined;
+  if (across && up) return `the post at the ${up}-${across} corner of ${root.name}`;
+  if (across) return `the post on ${root.name}_${across}, ${m(middle.y - box.minY)} along`;
+  if (up) return `the post on ${root.name}_${up}, ${m(middle.x - box.minX)} along`;
+  return `the post of ${root.name} ${m(middle.x - box.minX)} from its left and ${m(middle.y - box.minY)} from its bottom`;
+}
+
+function checkCarports(plan: ResolvedPlan): void {
+  const index = indexSpaces(plan);
+  const firstStorey = plan.storeys?.[0]?.name;
+  for (const root of plan.terraces) {
+    if (root.terraceType !== "CARPORT" || root.compound !== root.name || root.stair) continue;
+    if (root.storey !== firstStorey) {
+      warn(plan, "CARPORT_NOT_ON_GROUND", `${index.label(root.name)} is a carport on storey ${root.storey}, where no car can reach it. Put it on storey ${firstStorey}, or make it an open TERRACE (a balcony).`, root.location);
+      continue;
+    }
+    const box = carportShape(index, root);
+    const sides = [box.maxX - box.minX, box.maxY - box.minY];
+    const narrow = Math.min(...sides);
+    const long = Math.max(...sides);
+    if (narrow + EPSILON < CARPORT_MIN_SIZE.narrow || long + EPSILON < CARPORT_MIN_SIZE.long) {
+      warn(
+        plan,
+        "CARPORT_TOO_SMALL",
+        `${index.label(root.name)} is ${m(narrow)} x ${m(long)} inside; one car needs at least ${m(CARPORT_MIN_SIZE.narrow)} x ${m(CARPORT_MIN_SIZE.long)}: a 1.8m car with room to open its doors, and 4.7m long with room to walk round it.`,
+        root.location
+      );
+    }
+    const entry = root.carport?.entry ?? 0;
+    if (entry + EPSILON < CARPORT_MIN_ENTRY) {
+      warn(
+        plan,
+        "CARPORT_NO_ENTRY",
+        entry > 0
+          ? `${index.label(root.name)} has no way in for a car: its widest gap between posts on an edge to the outside is ${mm(entry)}, and a car needs ${mm(CARPORT_MIN_ENTRY)}. Widen it, or give it an edge to the outside.`
+          : `${index.label(root.name)} has no edge to the outside, so no car can drive in. Put it at the edge of the plan.`,
+        root.location
+      );
+    }
   }
 }
 
@@ -804,6 +889,23 @@ function localRectangle(item: ResolvedFurniture, a0: number, d0: number, a1: num
   const inward = { x: (inwardEnd.x - origin.x) / item.depth, y: (inwardEnd.y - origin.y) / item.depth };
   const at = (a: number, d: number): Point => ({ x: origin.x + along.x * a + inward.x * d, y: origin.y + along.y * a + inward.y * d });
   return [at(a0, d0), at(a1, d0), at(a1, d1), at(a0, d1)];
+}
+
+/** The chairs round a ROUND or OVAL table, each CHAIR_SIZE wide and reaching CHAIR_REACH out from the top. */
+function roundTableChairs(item: ResolvedFurniture): Point[][] {
+  const [origin, alongEnd, , inwardEnd] = item.footprint as [Point, Point, Point, Point];
+  const along = { x: (alongEnd.x - origin.x) / item.width, y: (alongEnd.y - origin.y) / item.width };
+  const inward = { x: (inwardEnd.x - origin.x) / item.depth, y: (inwardEnd.y - origin.y) / item.depth };
+  const at = (a: number, d: number): Point => ({ x: origin.x + along.x * a + inward.x * d, y: origin.y + along.y * a + inward.y * d });
+  return tableGeometry(item.width, item.depth, item.shape!, item.chairs ?? []).chairs.map(({ at: edge, angle }) => {
+    const out = outward(angle);
+    const across = { a: out.d, d: -out.a };
+    const corner = (reach: number, side: number): Point =>
+      at(edge.a + out.a * reach + across.a * side * CHAIR_SIZE / 2, edge.d + out.d * reach + across.d * side * CHAIR_SIZE / 2);
+    // The chair tucks under the top by as much as it is deeper than its reach.
+    const tuck = CHAIR_REACH - CHAIR_SIZE;
+    return [corner(tuck, -1), corner(tuck, 1), corner(CHAIR_REACH, 1), corner(CHAIR_REACH, -1)];
+  });
 }
 
 /** The parts a BED or SOFA line adds beyond its WIDTH x DEPTH: nightstands, and the deeper end of a corner or chaise sofa. */
@@ -845,13 +947,14 @@ function checkCollisions(plan: ResolvedPlan): void {
     swings.push(swingFor(plan, opening, hostsOf(opening), into));
   }
   const describeFurniture = (item: ResolvedFurniture): string => {
-    const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.type;
+    const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.shape ? `${item.shape} TABLE` : item.type;
     const extra = item.type === "TABLE" ? (item.chairs?.length ? " with its chairs" : "") : item.type === "DESK" ? " with its chair" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : "";
     return `${name}${extra} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)})`;
   };
   // A TABLE's or DESK's WIDTH x DEPTH is its top. The renderer draws real-size chairs beyond it: on the sides of a
   // table that have them (CHAIR_REACH out), and one 450mm chair centred in front of a desk. Checks count the chairs.
   const occupied = (item: ResolvedFurniture): Point[][] => {
+    if (item.type === "TABLE" && item.shape) return [item.outline ?? item.footprint, ...roundTableChairs(item)];
     if (item.type === "TABLE") {
       const reach = (face: FurnitureFace): number => item.chairs?.includes(face) ? CHAIR_REACH : 0;
       return [localRectangle(item, -reach("START"), -reach("BACK"), item.width + reach("END"), item.depth + reach("FRONT"))];
@@ -877,6 +980,14 @@ function checkCollisions(plan: ResolvedPlan): void {
       if (area > OVERLAP_TOLERANCE) {
         warn(plan, "FURNITURE_OVERLAP", `${describeFurniture(b)} overlaps ${describeFurniture(a)} by ${sqm(area)}.`, b.location);
       }
+    }
+  }
+  // The posts that carry a carport's roof stand on its floor, as solid as a wall.
+  const posts = plan.terraces.flatMap((root) => (root.carport?.posts ?? []).map((area) => ({ area, describe: describePost(index, root, area) })));
+  for (const item of plan.furniture) {
+    for (const post of posts) {
+      const area = overlapOf(occupied(item), [post.area]);
+      if (area > OVERLAP_TOLERANCE / 10) warn(plan, "FURNITURE_OVERLAP", `${capitalize(describeFurniture(item))} stands on ${post.describe} by ${sqm(area)}.`, item.location);
     }
   }
   for (const swing of swings) {
@@ -910,6 +1021,12 @@ function checkCollisions(plan: ResolvedPlan): void {
       if (owner.opening.type === "WINDOW") return `in front of ${subject}`;
       const space = clearance.where === "FRONT" ? owner.opening.component : spaceAt(clearance.area);
       return space ? `on the ${space} side of ${subject}` : `on the far side of ${subject}`;
+    }
+    if (owner.item!.type === "CAR" && clearance.where !== "FRONT") {
+      const side = clearance.where;
+      if (side === "BACK") return subject === "it" ? "across its nose, between it and its wall" : `across the nose of ${subject}, between it and its wall`;
+      const flank = `${side === "START" ? "low" : "high"}-OFFSET side`;
+      return subject === "it" ? `beside its ${flank}, where its doors open` : `beside the ${flank} of ${subject}, where its doors open`;
     }
     const front = owner.item!.enclosure
       ? `in front of ${subject === "it" ? "its entry" : `the entry of ${subject}`}`
@@ -957,12 +1074,29 @@ function checkCollisions(plan: ResolvedPlan): void {
         other.location
       );
     }
+    if (owner.opening?.type !== "WINDOW") {
+      for (const post of posts) {
+        const hits = owner.clearance.filter((clearance) => overlapArea(clearance.area, post.area) > OVERLAP_TOLERANCE / 10);
+        if (hits.length === 0) continue;
+        const area = hits.reduce((sum, clearance) => sum + overlapArea(clearance.area, post.area), 0);
+        warn(plan, "CLEARANCE_BLOCKED", `${capitalize(post.describe)} stands by ${sqm(area)} in the ${mm(hits[0]!.depth)} ${kind(owner)} ${where(owner, hits[0]!, owner.describe)}. Move the ${owner.item ? owner.item.type : owner.opening!.type} clear of the post.`, owner.location);
+      }
+    }
     // A corner carries on from the sides beside it: a wall that already stops one of them is reported once, there.
+    // The ring round a ROUND or OVAL table comes in many short pieces per side: each side is reported once, at the
+    // piece the wall comes nearest.
     const intoWall = new Set<string>();
+    const ring = owner.item?.shape !== undefined;
+    const sides: ResolvedClearance[][] = [];
     for (const clearance of owner.clearance) {
-      if (clearance.where.split("_").some((side) => side !== clearance.where && intoWall.has(side))) continue;
+      const last = sides.at(-1);
+      if (ring && last && last[0]!.where === clearance.where) last.push(clearance);
+      else sides.push([clearance]);
+    }
+    const wallAhead = (clearance: ResolvedClearance): { ahead: number; side: number; width: number } | undefined => {
       // In the clearance's own frame: "across" runs along the edge it starts from, "out" away from it.
-      const [a, b, , far] = clearance.area as [Point, Point, Point, Point];
+      const [a, b] = clearance.area as [Point, Point];
+      const far = clearance.area.at(-1)!;
       const width = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       const across = { x: (b.x - a.x) / width, y: (b.y - a.y) / width };
       const span = Math.hypot(far.x - a.x, far.y - a.y) || 1;
@@ -971,23 +1105,35 @@ function checkCollisions(plan: ResolvedPlan): void {
       const hits: Array<{ low: number; high: number; distance: number }> = [];
       for (const wall of solidWalls) {
         const overlap = intersection(clearance.area, wall);
-        if (overlap.length < 3 || Math.abs(signedArea(overlap)) <= OVERLAP_TOLERANCE) continue;
+        if (overlap.length < 3 || Math.abs(signedArea(overlap)) <= (ring ? OVERLAP_TOLERANCE / 10 : OVERLAP_TOLERANCE)) continue;
         const along = overlap.map((point) => (point.x - a.x) * across.x + (point.y - a.y) * across.y);
-        const distance = Math.min(...overlap.map((point) => (point.x - a.x) * out.x + (point.y - a.y) * out.y));
+        // How far the wall is from the edge the clearance starts from; for a ring, from the round or oval top itself.
+        const distance = ring && owner.item?.outline
+          ? Math.min(...overlap.map((point) => edgeDistance(point, owner.item!.outline!)))
+          : Math.min(...overlap.map((point) => (point.x - a.x) * out.x + (point.y - a.y) * out.y));
         hits.push({ low: Math.min(...along), high: Math.max(...along), distance });
       }
-      if (hits.length === 0) continue;
-      // A wall ahead stands clear of the edge the clearance starts from, or runs right across it.
+      if (hits.length === 0) return undefined;
+      // A wall ahead stands clear of the edge the clearance starts from, or runs right across it. A ring piece is
+      // short and faces straight out from the top, so a wall in it is always ahead.
       let covered = 0;
       for (const hit of [...hits].sort((x, y) => x.low - y.low)) {
         if (hit.low > covered + 1) break;
         covered = Math.max(covered, hit.high);
       }
-      const spansWidth = covered >= width - 1;
+      const spansWidth = ring || covered >= width - 1;
       const ahead = hits.some((hit) => hit.distance > 1) || spansWidth
         ? Math.min(...hits.filter((hit) => hit.distance > 1 || spansWidth).map((hit) => hit.distance))
         : Infinity;
-      const side = Math.max(...hits.map((hit) => hit.high - hit.low));
+      return { ahead, side: Math.max(...hits.map((hit) => hit.high - hit.low)), width };
+    };
+    for (const pieces of sides) {
+      const clearance = pieces[0]!;
+      if (clearance.where.split("_").some((side) => side !== clearance.where && intoWall.has(side))) continue;
+      const found = pieces.map(wallAhead).filter((hit) => hit !== undefined).sort((x, y) => x.ahead - y.ahead);
+      const hit = found[0];
+      if (!hit) continue;
+      const { ahead, side, width } = hit;
       const problem = ahead !== Infinity
         ? `but a wall is ${mm(Math.max(0, ahead))} away`
         : `${mm(width)} wide, but a wall cuts ${mm(side)} off its side`;

@@ -51,6 +51,14 @@ export const ROOM_TYPES = [
 
 export type RoomType = typeof ROOM_TYPES[number];
 
+/**
+ * What a TERRACE is used for, when it is more than an open patio. CARPORT: a roof on posts over open ground, where a
+ * CAR parks. It is still a terrace: no outer walls, outdoor ground on the first storey, and not part of the net area.
+ */
+export const TERRACE_TYPES = ["CARPORT"] as const;
+
+export type TerraceType = typeof TERRACE_TYPES[number];
+
 export interface RoomDefinition extends DefinitionBase {
   /** STAIR rises from its storey to the next one; VOID is an opening in the floor above a room (double height). */
   kind: "room" | "terrace" | "stair" | "void";
@@ -58,6 +66,8 @@ export interface RoomDefinition extends DefinitionBase {
   /** LABEL: the text drawn and shown for the space instead of its NAME. References always use NAME. */
   label?: string;
   roomType?: RoomType;
+  /** TERRACE TYPE=CARPORT: a covered terrace to park a car in. */
+  terraceType?: TerraceType;
   x: [Scalar, Scalar];
   y: [Scalar, Scalar];
   merge: string[];
@@ -118,7 +128,8 @@ export const FURNITURE_TYPES = [
   "WARDROBE",
   "WASHER",
   "DISHWASHER",
-  "LOUNGER"
+  "LOUNGER",
+  "CAR"
 ] as const;
 
 export type FurnitureType = typeof FURNITURE_TYPES[number];
@@ -136,6 +147,12 @@ export type SofaWing = "CORNER" | "CHAISE";
  */
 export type ShowerShape = "QUADRANT" | "PENTAGON" | "CORNER" | "WALK_IN";
 export const SHOWER_SHAPES: readonly ShowerShape[] = ["QUADRANT", "PENTAGON", "CORNER", "WALK_IN"];
+/**
+ * A TABLE top other than the plain rectangle (SHAPE=RECTANGLE, the default). ROUND is a circle WIDTH across; OVAL is
+ * a stadium WIDTH long and DEPTH deep, its ends semicircles DEPTH across joined by straight sides along the wall.
+ */
+export type TableShape = "ROUND" | "OVAL";
+export const TABLE_SHAPES: readonly TableShape[] = ["ROUND", "OVAL"];
 
 export interface FurnitureDefinition extends DefinitionBase {
   kind: "furniture";
@@ -153,6 +170,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   wing?: { shape: SofaWing; at: FurnitureEnd };
   /** TABLE: the sides chairs stand on, as written. */
   chairs?: FurnitureFace[];
+  /** TABLE SHAPE=ROUND|OVAL: a round or oval top. Omitted for the plain rectangle. */
+  shape?: TableShape;
   /** SOFA with CORNER or CHAISE: how far that end reaches from the wall. */
   reach?: Scalar;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
@@ -266,6 +285,10 @@ export interface ResolvedRoom {
   label?: string;
   type: SpaceKind;
   roomType?: RoomType;
+  /** TERRACE TYPE=CARPORT, on every member of a carport compound. */
+  terraceType?: TerraceType;
+  /** A carport's roof and posts, on the compound's root only. */
+  carport?: ResolvedCarport;
   /** The storey this space is on. Omitted when the plan declares no STOREY. */
   storey?: string;
   overhang?: boolean;
@@ -280,6 +303,17 @@ export interface ResolvedRoom {
   /** The usable length of each side, mm: the wall pieces OFFSET runs along, laid end to end. */
   wallLengths?: Partial<Record<WallSide, number>>;
   location: SourceLocation;
+}
+
+/**
+ * The roof of a TERRACE TYPE=CARPORT stands on posts along its open edges: at each end of an open edge, except where
+ * it meets a wall of the building, which carries the roof there, and evenly between them so no span is longer than
+ * CARPORT_POST_SPACING. Each post is a CARPORT_POST square inside the carport, flush with its edges.
+ */
+export interface ResolvedCarport {
+  posts: Point[][];
+  /** The widest clear way in for a car: the longest gap between posts (or a post and a wall) on an edge to the outside, mm. 0 when none. */
+  entry: number;
 }
 
 export interface ResolvedWall {
@@ -332,11 +366,19 @@ export interface ResolvedFurniture {
   nightstands?: FurnitureEnd[];
   /** SOFA: the corner or chaise, reaching `reach` from the wall at one end. */
   wing?: { shape: SofaWing; at: FurnitureEnd; reach: number };
-  /** TABLE: the sides chairs stand on, from CHAIRS or the default (front, back, and the ends of a deep table). */
+  /**
+   * TABLE: the sides chairs stand on, from CHAIRS or the default (front, back, and the ends of a deep table; every
+   * side of a round or oval table).
+   */
   chairs?: FurnitureFace[];
+  /** TABLE: a round or oval top, drawn and checked by its real shape. Omitted for a rectangular one. */
+  shape?: TableShape;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
-  /** The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray. */
+  /**
+   * The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray, a
+   * ROUND or OVAL tabletop (a convex polygon; its curves as short straight pieces).
+   */
   outline?: Point[];
   location: SourceLocation;
 }

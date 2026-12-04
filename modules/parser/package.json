@@ -1,6 +1,8 @@
 {
   "name": "@plandl/parser",
   "version": "0.1.0",
+  "license": "MIT",
+  "author": "Dmitry Degtyarev (https://www.linkedin.com/in/mitek/)",
   "description": "Parser for the PlanDL line-oriented DSL",
   "type": "module",
   "main": "./dist/index.js",

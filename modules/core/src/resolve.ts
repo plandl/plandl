@@ -10,6 +10,7 @@ import {
   FURNITURE_CLEARANCES,
   FURNITURE_DEPTHS,
   NIGHTSTAND_WIDTH,
+  OVAL_TABLE_DEPTH,
   doorLeafWidth,
   PASSAGE_CLEARANCE,
   SHOWER_SHAPE_RULES,
@@ -18,6 +19,7 @@ import {
 } from "./defaults.js";
 import { layOutFlights, winderCount } from "./stairs.js";
 import { showerGeometry } from "./shower.js";
+import { tableGeometry } from "./table.js";
 import type { LocalPoint } from "./shower.js";
 import { analyzePlan } from "./analyze.js";
 import { OUTSIDE } from "./types.js";
@@ -49,6 +51,8 @@ import type {
   WallDefaults,
   WallSide
 } from "./types.js";
+import { carportFrame } from "./carport.js";
+import { CAR_DOOR_SPAN } from "./defaults.js";
 
 const EPSILON = 1e-7;
 
@@ -247,10 +251,32 @@ function furnitureClearance(
   const double = width >= DOUBLE_BED_WIDTH - EPSILON;
   const singleEnd: FurnitureEnd = room.start > room.end + EPSILON ? "START" : "END";
   const hasEnd = (end: FurnitureEnd): boolean => rule.ends === true || (rule.ends === "BED" && (double || end === singleEnd));
+  if (furniture.type === "CAR") {
+    // A car: a strip across its nose, toward its wall, and one beside each long side where the doors open. They do
+    // not meet round the corners, so a carport's corner posts may stand by its bonnet and its tail.
+    const nose = rule.back ? override ?? depth : 0;
+    const side = override ?? depth;
+    const from = itemDepth * CAR_DOOR_SPAN.from;
+    const to = itemDepth * CAR_DOOR_SPAN.to;
+    return [
+      ...(nose > 0 ? [{ where: "BACK" as const, depth: nose, area: edgeRectangle(at(0, 0), at(width, 0), back(inward), nose) }] : []),
+      ...(side > 0 ? [
+        { where: "START" as const, depth: side, area: edgeRectangle(at(0, from), at(0, to), back(along), side) },
+        { where: "END" as const, depth: side, area: edgeRectangle(at(width, from), at(width, to), along, side) }
+      ] : [])
+    ];
+  }
   const front = rule.front ? sideDepth("FRONT") : 0;
   const behind = rule.back ? sideDepth("BACK") : 0;
   const start = hasEnd("START") ? sideDepth("START") : 0;
   const end = hasEnd("END") ? sideDepth("END") : 0;
+  if (furniture.shape) {
+    // A round or oval table: a ring round its top, each part as deep as the side it lies beside.
+    const depths: Record<FurnitureFace, number> = { FRONT: front, BACK: behind, START: start, END: end };
+    return tableGeometry(width, itemDepth, furniture.shape, chairs ?? [])
+      .ring((face) => depths[face])
+      .map((piece) => ({ where: piece.where, depth: depths[piece.where], area: piece.area.map(({ a, d }) => at(a, d)) }));
+  }
   const result: ResolvedClearance[] = [];
   if (front > 0) {
     const frontWidth = Math.max(width, rule.minWidth ?? 0);
@@ -440,6 +466,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(definition.label !== undefined ? { label: definition.label } : {}),
       type: kind,
       roomType: definition.kind === "room" ? definition.roomType : undefined,
+      ...(definition.kind === "terrace" && definition.terraceType ? { terraceType: definition.terraceType } : {}),
       x: xRange,
       y: yRange,
       bounds: { minX: x[xRange[0]]!, maxX: x[xRange[1]]!, minY: y[yRange[0]]!, maxY: y[yRange[1]]! },
@@ -513,6 +540,10 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       }
       if (child.type !== room.type) {
         report(diagnostics, "INVALID_MERGE_TYPE", `${room.name} and ${child.name} must both be rooms or both be terraces.`, room.location);
+        continue;
+      }
+      if (child.terraceType !== room.terraceType) {
+        report(diagnostics, "INVALID_MERGE_TYPE", `${room.name} and ${child.name} must both be carports or both be open terraces. Join a carport to a terrace with an OPENING instead.`, room.location);
         continue;
       }
       const previousParent = parentByChild.get(childName);
@@ -708,6 +739,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
   }
 
+  // A carport's roof stands on posts along its open edges.
+  for (const root of spaces) {
+    if (root.terraceType !== "CARPORT" || root.compound !== root.name) continue;
+    root.carport = carportFrame(spaces.filter((space) => space.compound === root.name), plan.walls);
+  }
+
   const descendants = (name: string): ResolvedRoom[] => {
     const root = spaceByName.get(name);
     if (!root) return [];
@@ -845,6 +882,21 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     return undefined;
   };
 
+  // A piece too long for the stretch its OFFSET falls on, in a wall broken into stretches (a compound space's
+  // wall, stepping where one member meets the next), runs on past that stretch's end, across the gap; whether
+  // it then stands on the floor is for the caller to check.
+  const runOnFromWall = (segments: WallSegment[], offset: number): { segment: WallSegment; localOffset: number } | undefined => {
+    let cursor = 0;
+    for (const [index, segment] of segments.entries()) {
+      const segmentLength = segment.end - segment.start;
+      if (index + 1 < segments.length && offset >= cursor - EPSILON && offset < cursor + segmentLength - EPSILON) {
+        return { segment, localOffset: offset - cursor };
+      }
+      cursor += segmentLength;
+    }
+    return undefined;
+  };
+
   for (const definition of document.definitions) {
     if (definition.kind !== "furniture") continue;
     const match = definition.wall.match(/^(.*)_(TOP|BOTTOM|LEFT|RIGHT)$/);
@@ -862,9 +914,23 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const offset = length(definition.offset, `${definition.furnitureType} OFFSET`, diagnostics, true);
     const padding = definition.padding ? length(definition.padding, `${definition.furnitureType} PADDING`, diagnostics, true) : 0;
     const width = length(definition.width, `${definition.furnitureType} WIDTH`, diagnostics);
+    const tableShape = definition.furnitureType === "TABLE" ? definition.shape : undefined;
     const depth = definition.depth
       ? length(definition.depth, `${definition.furnitureType} DEPTH`, diagnostics)
-      : FURNITURE_DEPTHS[definition.furnitureType];
+      : tableShape === "ROUND" ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : FURNITURE_DEPTHS[definition.furnitureType];
+    // A round top is as deep as it is wide; an oval one is longer along its wall than it is deep.
+    if (tableShape === "ROUND" && Math.abs(depth - width) > EPSILON) {
+      report(diagnostics, "INVALID_PARAMETER", `A ROUND TABLE is WIDTH across both ways, but its DEPTH ${mmText(depth)} differs from its WIDTH ${mmText(width)}. Leave DEPTH out, or write SHAPE=OVAL for a table longer than it is deep.`, definition.location);
+      continue;
+    }
+    if (tableShape === "OVAL" && width <= depth + EPSILON) {
+      const written = definition.depth ? "" : ` (the default for an OVAL)`;
+      const fix = Math.abs(width - depth) <= EPSILON
+        ? "Write SHAPE=ROUND for a table as deep as it is wide."
+        : "An oval runs along its wall: to turn it the other way, stand it on a wall at right angles.";
+      report(diagnostics, "INVALID_PARAMETER", `An OVAL TABLE's WIDTH ${mmText(width)} must be longer than its DEPTH ${mmText(depth)}${written}. ${fix}`, definition.location);
+      continue;
+    }
     // Nightstands stand on the wall beside the bed, so the wall must hold them too.
     const nightstands: FurnitureEnd[] = definition.nightstands === "BOTH" ? ["START", "END"] : definition.nightstands ? [definition.nightstands] : [];
     const before = nightstands.includes("START") ? NIGHTSTAND_WIDTH : 0;
@@ -885,7 +951,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       wing = { ...definition.wing, reach };
     }
     const segments = segmentsFor(descendants(roomName), side);
-    const placed = placeOnWall(segments, offset - before, width + before + after);
+    const fitted = placeOnWall(segments, offset - before, width + before + after);
+    const placed = fitted ?? runOnFromWall(segments, offset - before);
     if (!placed) {
       const what = nightstands.length > 0 ? `${definition.furnitureType} with its nightstands` : definition.furnitureType;
       const room = [before ? `${NIGHTSTAND_WIDTH}mm before OFFSET` : "", after ? `${NIGHTSTAND_WIDTH}mm after the bed` : ""].filter(Boolean).join(" and ");
@@ -895,10 +962,13 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     const { segment } = placed;
     const reach = padding + Math.max(depth, wing?.reach ?? 0);
-    if (reach > segment.availableDepth + EPSILON) {
+    if (!fitted || reach > segment.availableDepth + EPSILON) {
       // Past its own member, a piece may still stand in the rest of a compound space: a sofa hung on the far wall
-      // of an open kitchen, standing in the living room it faces.
-      const along = [segment.start + placed.localOffset + before, segment.start + placed.localOffset + before + width];
+      // of an open kitchen, standing in the living room it faces, or one that runs on past where its wall steps
+      // back, across the opening into the kitchen.
+      const along = fitted
+        ? [segment.start + placed.localOffset + before, segment.start + placed.localOffset + before + width]
+        : [segment.start + placed.localOffset, segment.start + placed.localOffset + before + width + after];
       const into = side === "BOTTOM" || side === "LEFT" ? [segment.fixed, segment.fixed + reach] : [segment.fixed - reach, segment.fixed];
       const horizontal = side === "BOTTOM" || side === "TOP";
       const rect = horizontal
@@ -938,7 +1008,10 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       clearance: [],
       ...(nightstands.length > 0 ? { nightstands } : {}),
       ...(wing ? { wing } : {}),
-      ...(definition.furnitureType === "TABLE" ? { chairs: tableChairs(width, depth, definition.chairs).sides } : {}),
+      ...(definition.furnitureType === "TABLE"
+        ? { chairs: tableShape ? [...(definition.chairs ?? ["FRONT", "BACK", "START", "END"])] : tableChairs(width, depth, definition.chairs).sides }
+        : {}),
+      ...(tableShape ? { shape: tableShape } : {}),
       location: definition.location
     };
     const roomType = segment.room.roomType ?? room.roomType;
@@ -948,7 +1021,10 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const override = definition.clearance
       ? length(definition.clearance, `${definition.furnitureType} CLEARANCE`, diagnostics, true)
       : undefined;
-    const wallLength = segment.end - segment.start;
+    // Room along the wall past the piece's END: to the end of its stretch, or for a piece that runs on past it, to
+    // the end of the furthest stretch it reaches.
+    const reached = fitted ? segment : segments.filter((other) => other.start < alongEnd - EPSILON).reduce((far, other) => other.end > far.end ? other : far, segment);
+    const wallLength = reached.end - segment.start;
     if (definition.enclosure) {
       // A shaped shower: its tray's outline, and the activity space in front of its entry only.
       const { shape, at } = definition.enclosure;
@@ -966,6 +1042,13 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       const clearDepth = override ?? SHOWER_SHAPE_RULES[shape].depth;
       resolved.clearance = clearDepth === 0 ? [] : [{ where: "FRONT", depth: clearDepth, area: geometry.clearance(clearDepth).map(toPlan) }];
     } else {
+      if (tableShape) {
+        const [origin, alongEnd, , inwardEnd] = footprint as [Point, Point, Point, Point];
+        resolved.outline = tableGeometry(width, depth, tableShape, resolved.chairs ?? []).outline.map(({ a, d }) => ({
+          x: origin.x + (alongEnd.x - origin.x) * a / width + (inwardEnd.x - origin.x) * d / depth,
+          y: origin.y + (alongEnd.y - origin.y) * a / width + (inwardEnd.y - origin.y) * d / depth
+        }));
+      }
       resolved.clearance = override === 0 ? [] : furnitureClearance(resolved, standardClearance, override, { start: localOffset, end: wallLength - localOffset - width });
     }
     plan.furniture.push(resolved);

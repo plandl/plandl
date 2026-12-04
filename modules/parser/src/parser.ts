@@ -1,4 +1,4 @@
-import { BARE_WORD, didYouMean, formatString, FURNITURE_TYPES, isBareWord, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, SUPPORTED_VERSIONS } from "@plandl/core";
+import { BARE_WORD, didYouMean, formatString, FURNITURE_TYPES, isBareWord, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, TABLE_SHAPES, SUPPORTED_VERSIONS } from "@plandl/core";
 import type {
   Definition,
   Diagnostic,
@@ -15,6 +15,8 @@ import type {
   VersionDeclaration,
   WallSide
 } from "@plandl/core";
+import { TERRACE_TYPES } from "@plandl/core";
+import type { TerraceType } from "@plandl/core";
 
 interface Token {
   type: "identifier" | "number" | "string" | "symbol" | "eof";
@@ -47,7 +49,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS"], inferred: ["DEPTH"] };
-  if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS"], inferred: ["DEPTH"] };
+  if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE"], inferred: ["DEPTH"] };
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
   if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, ...SHOWER_SHAPES], inferred: ["DEPTH"] };
   if ((FURNITURE_TYPES as readonly string[]).includes(command)) return { explicit: FURNITURE_FIELDS, inferred: ["DEPTH"] };
@@ -476,8 +478,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     const overhang = stringValue(fields.OVERHANG);
     if (fields.OVERHANG !== undefined && overhang !== "TRUE" && overhang !== "FALSE") invalid("OVERHANG", "TRUE or FALSE");
     if (fields.TYPE !== undefined) {
-      if (keyword === "TERRACE") invalid("TYPE", "omitted: only ROOM takes a TYPE");
-      else if (!roomType || !(ROOM_TYPES as readonly string[]).includes(roomType)) invalid("TYPE", `one of ${ROOM_TYPES.join(", ")}`);
+      if (keyword === "TERRACE") {
+        if (!roomType || !(TERRACE_TYPES as readonly string[]).includes(roomType)) invalid("TYPE", `${TERRACE_TYPES.join(", ")}, or omitted for an open terrace`);
+      } else if (!roomType || !(ROOM_TYPES as readonly string[]).includes(roomType)) invalid("TYPE", `one of ${ROOM_TYPES.join(", ")}`);
     }
     if (diagnostics.length > initialDiagnostics) return null;
     noteQuotedName(name!);
@@ -485,7 +488,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       kind: keyword === "ROOM" ? "room" : "terrace",
       name: name!,
       ...labelled,
-      roomType: roomType as RoomType | undefined,
+      ...(keyword === "TERRACE" ? { terraceType: roomType as TerraceType | undefined } : { roomType: roomType as RoomType | undefined }),
       x: x as [Scalar, Scalar],
       y: y as [Scalar, Scalar],
       merge: merge!,
@@ -598,6 +601,11 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   if (fields.CHAIRS !== undefined && (!chairs || chairs.some((side) => !faces.includes(side)) || new Set(chairs).size !== chairs.length)) {
     invalid("CHAIRS", "a list of the sides with chairs, each once: FRONT, BACK, START, END (for example [FRONT,START,END]), or [] for none");
   }
+  // SHAPE=ROUND|OVAL: a round or oval TABLE top; RECTANGLE, the default, may be written too.
+  const shape = stringValue(fields.SHAPE);
+  if (fields.SHAPE !== undefined && shape !== "RECTANGLE" && !(TABLE_SHAPES as readonly string[]).includes(shape ?? "")) {
+    invalid("SHAPE", `RECTANGLE, ${TABLE_SHAPES.join(", or ")}`);
+  }
   let wing: FurnitureDefinition["wing"];
   let enclosure: FurnitureDefinition["enclosure"];
   if (keyword === "SHOWER") {
@@ -635,6 +643,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     clearance,
     nightstands: nightstands as FurnitureDefinition["nightstands"],
     ...(chairs ? { chairs: chairs as FurnitureDefinition["chairs"] } : {}),
+    ...(shape && shape !== "RECTANGLE" ? { shape: shape as FurnitureDefinition["shape"] } : {}),
     wing,
     reach,
     enclosure,
