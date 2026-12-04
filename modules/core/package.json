@@ -1,6 +1,7 @@
 {
   "name": "@plandl/core",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "PlanDL types, defaults, grid resolver, inference, and validator",
   "type": "module",
   "main": "./dist/index.js",
