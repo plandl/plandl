@@ -1,4 +1,4 @@
-import { NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, showerGeometry, tableChairs, tableGeometry } from "@plandl/core";
+import { NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, showerGeometry, tableChairs, tableGeometry } from "@plandl/core";
 import type { FurnitureFace, ResolvedFurniture, TableShape } from "@plandl/core";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
@@ -387,6 +387,58 @@ function fridge(width: number, height: number): string {
   ].join("");
 }
 
+/** A slatted bench, its back to the wall: slats run along it. */
+function bench(width: number, depth: number): string {
+  const shapes = [rect(0, 0, width, depth, OUTLINE, 20)];
+  const slats = Math.max(2, Math.round(depth / 120));
+  for (let index = 1; index < slats; index += 1) shapes.push(line(width * 0.02, depth * index / slats, width * 0.98, depth * index / slats));
+  return shapes.join("");
+}
+
+/** A sauna heater: its casing, and the stones heaped on top. */
+function heater(width: number, depth: number): string {
+  const shapes = [rect(0, 0, width, depth, FILLED_DETAIL, 30), rect(width * 0.12, depth * 0.12, width * 0.76, depth * 0.76, OUTLINE, 20)];
+  const stone = Math.min(width, depth) * 0.09;
+  for (const [x, y] of [[0.3, 0.32], [0.55, 0.28], [0.72, 0.45], [0.38, 0.55], [0.62, 0.68], [0.3, 0.75]] as const) {
+    shapes.push(ellipse(width * x, depth * y, stone, stone, FILLED_DETAIL));
+  }
+  return shapes.join("");
+}
+
+const WATER = 'fill="#bee3f8" stroke="#2d3748" stroke-width="26" stroke-linejoin="round"';
+const WAVE = 'fill="none" stroke="#3182ce" stroke-width="16" stroke-linecap="round"';
+
+/**
+ * A pool seen from above, its back to the wall: the water, hatched with rows of waves, and either entry steps across
+ * one end (STEPS) or a ladder by the front edge near its START end. Drawn with its steps at x = 0.
+ */
+function pool(width: number, depth: number, steps: boolean): string {
+  const stair = steps ? Math.min(POOL_STEP * POOL_STEPS, width / 3) : 0;
+  const shapes = [rect(0, 0, width, depth, WATER)];
+  // Waves: short crests in rows about 600mm apart, staggered, between the steps and the far end.
+  const wave = 360;
+  const rows = Math.max(1, Math.floor(depth / 600));
+  for (let row = 0; row < rows; row += 1) {
+    const y = depth * (row + 0.5) / rows;
+    const shift = row % 2 === 0 ? 0 : wave;
+    for (let x = stair + 200 + shift; x + wave <= width - 200; x += wave * 2) {
+      shapes.push(path(`M ${format(x)} ${format(y)} q ${format(wave / 4)} ${format(-wave / 5)} ${format(wave / 2)} 0 t ${format(wave / 2)} 0`, WAVE));
+    }
+  }
+  if (steps) {
+    shapes.push(rect(0, 0, stair, depth, OUTLINE));
+    for (let index = 1; index < POOL_STEPS; index += 1) shapes.push(line(stair * index / POOL_STEPS, 0, stair * index / POOL_STEPS, depth));
+  } else {
+    // A ladder hung on the front edge: two rails into the water and the rungs between them.
+    const left = Math.min(600, width * 0.2);
+    const right = left + 500;
+    const reach = Math.min(450, depth * 0.3);
+    shapes.push(line(left, depth, left, depth - reach), line(right, depth, right, depth - reach));
+    for (const share of [0.35, 0.75]) shapes.push(line(left, depth - reach * share, right, depth - reach * share));
+  }
+  return shapes.join("");
+}
+
 /** Draws a piece mirrored along its wall, so a part at its START is drawn like one at its END. */
 function mirrored(width: number, body: string): string {
   return `<g transform="matrix(-1 0 0 1 ${format(width)} 0)">${body}</g>`;
@@ -421,6 +473,12 @@ function symbol(furniture: ResolvedFurniture): string {
     case "DESK": return desk(width, depth);
     case "CAR": return car(width, depth);
     case "ISLAND": return [rect(0, 0, width, depth, FILLED_DETAIL), rect(width * 0.08, depth * 0.08, width * 0.84, depth * 0.84)].join("");
+    case "BENCH": return bench(width, depth);
+    case "HEATER": return heater(width, depth);
+    case "POOL": {
+      const body = pool(width, depth, furniture.steps !== undefined);
+      return furniture.steps === "END" ? mirrored(width, body) : body;
+    }
   }
 }
 

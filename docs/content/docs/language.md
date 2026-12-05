@@ -77,7 +77,7 @@ TERRACE NAME=Patio X=[0,1] Y=[0,1]
 
 ### Room types
 
-`TYPE` is optional on `ROOM`: `LIVING`, `KITCHEN`, `DINING`, `BEDROOM`, `BATHROOM`, `WC`, `CIRCULATION`, `STORAGE`, `UTILITY`, or `OFFICE`. A type tells `plandl check` what the room is for, so it can report problems such as a bedroom without a window or bed, a kitchen without a cooker, a bedroom entered through the kitchen, or a hall that takes too much of the floor. Untyped rooms get only the geometric checks. The rules for each type are listed in [Checks](../checks/).
+`TYPE` is optional on `ROOM`: `LIVING`, `KITCHEN`, `DINING`, `BEDROOM`, `BATHROOM`, `WC`, `CIRCULATION`, `STORAGE`, `UTILITY`, `OFFICE`, `SAUNA`, or `GARAGE`. A type tells `plandl check` what the room is for, so it can report problems such as a bedroom without a window or bed, a kitchen without a cooker, a bedroom entered through the kitchen, or a hall that takes too much of the floor. Untyped rooms get only the geometric checks. The rules for each type are listed in [Checks](../checks/).
 
 ### Carports
 
@@ -89,9 +89,45 @@ CAR WALL=Carport_TOP OFFSET=850mm PADDING=700mm WIDTH=1800mm
 
 A carport is a terrace with a roof: `TYPE=CARPORT` on a `TERRACE`. It is open ground with no outer walls of its own, so everything a terrace does it does too. Its edges are named `_TOP`, `_BOTTOM`, `_LEFT`, and `_RIGHT`, a door or opening joins it to the house, and on the first storey it counts as outdoor ground, so a door from it is an entrance. Like a terrace, it is not part of the net floor area. A carport merges only with carports, so a double carport is two carports with `MERGE`. To join a carport to an open terrace, use an `OPENING`.
 
-The roof stands on posts along its open edges. Where it meets a wall of the house, the wall carries the roof and no post stands there. The drawing shows the open edges as a dashed line, the roof's edge overhead, with a 120 mm post at each corner and more along an edge longer than 6 m. A `CAR` parks only in a carport; anywhere else, `plandl check` reports it as `MISPLACED_FIXTURE`. `check` warns when a carport is smaller than 3.0 × 5.5 m inside, when it has no edge to the outside wide enough to drive in, and when it is on an upper storey. It also warns when a post stands in a car's clearance or under any piece of furniture. The [carport example](../../examples/carport/) shows a house with a carport and a car, and the [Defaults](../defaults/#carports-and-cars) page gives the sizes and their sources.
+The roof stands on posts along its open edges. Where it meets a wall of the house, the wall carries the roof and no post stands there. The drawing shows the open edges as a dashed line, the roof's edge overhead, with a 120 mm post at each corner and more along an edge longer than 6 m. A `CAR` parks only in a carport or a [garage](#garages-and-garage-doors); anywhere else, `plandl check` reports it as `MISPLACED_FIXTURE`. `check` warns when a carport is smaller than 3.0 × 5.5 m inside, when it has no edge to the outside wide enough to drive in, and when it is on an upper storey. It also warns when a post stands in a car's clearance or under any piece of furniture. The [carport example](../../examples/carport/) shows a house with a carport and a car, and the [Defaults](../defaults/#carports-and-cars) page gives the sizes and their sources.
 
 A carport is a `TYPE` on `TERRACE` rather than a command of its own because it adds nothing a terrace lacks in geometry. Merging, doors, inference, and areas all stay as they are. Like a room's `TYPE`, it only says what the space is for, and that is what the carport checks need to know.
+
+### Saunas
+
+```text
+ROOM NAME=Sauna TYPE=SAUNA X=[2,3] Y=[1,2]
+DOOR BETWEEN=[Sauna,Washroom] WIDTH=700mm
+BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2.4m
+HEATER WALL=Sauna_LEFT OFFSET=1.6m PADDING=100mm WIDTH=450mm
+```
+
+A sauna is a `ROOM` with `TYPE=SAUNA`. It needs a `BENCH` and a `HEATER`, the sauna heater or stove, and no window. Its door opens outward, out of the sauna, so a bather who faints against it cannot block it: list the sauna first in `BETWEEN`, and the door swings into the other space. Bathers shower before and after, so a space next to the sauna, through one of its doors or openings, should have a `SHOWER`. The heater keeps its safety distance free in front of it, 500 mm unless you write the figure from its manual with `CLEARANCE`, and no bench may stand there. `plandl check` warns when a door swings into a sauna (`SAUNA_DOOR_OPENS_IN`), when no shower is next door (`SAUNA_NO_SHOWER`), when the bench or heater is missing, and when the sauna is smaller than 1.8 m² or 1.2 m wide. A `HEATER` anywhere but a sauna is `MISPLACED_FIXTURE`. A door from a hall that swings into the hall, as a sauna door must, is not `DOOR_INTO_CORRIDOR`.
+
+### Swimming pools
+
+```text
+POOL WALL=Terrace_TOP OFFSET=3m PADDING=1.2m WIDTH=8m DEPTH=4m STEPS=START
+```
+
+A `POOL` is placed like furniture: `WIDTH` runs along its wall and `DEPTH` reaches out from it (4 m unless written), and `WIDTH` × `DEPTH` is the water. Outdoors it stands on a `TERRACE`. Indoors it stands in a `ROOM` without a `TYPE`, a pool hall; in a typed room or a carport it is `MISPLACED_FIXTURE`. It keeps a 1.2 m deck clear on its front, at both ends, and round the front corners, so loungers and other furniture stand back from the water. It keeps none behind it, so it may stand against a wall or at the edge of a terrace; give it `PADDING` for a deck there too. `STEPS=START` or `STEPS=END` draws entry steps across that end of the pool; without `STEPS` the pool has a ladder on its front edge. The drawing shows the water hatched with rows of waves.
+
+A pool is furniture rather than a space because it sits on a floor that is already there, a terrace or a room, and needs exactly what furniture has: a size, a place on a wall, a clear zone round it, and a check that nothing stands in that zone.
+
+### Garages and garage doors
+
+```text
+ROOM NAME=Garage TYPE=GARAGE X=[0,1] Y=[0,2]
+DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm AT=CENTER TYPE=SECTIONAL
+DOOR BETWEEN=[Hall,Garage] WIDTH=900mm
+CAR WALL=Garage_TOP OFFSET=750mm PADDING=700mm WIDTH=1800mm
+```
+
+A garage is a `ROOM` with `TYPE=GARAGE`: walls all round, and a `CAR` parked in it as in a carport. One car needs at least 3.2 × 6.0 m inside, the 1.8 m car with 700 mm beside each side to open its doors, so `check` reports a smaller garage as `ROOM_TOO_SMALL`. A garage counts in the net floor area like any room.
+
+A garage door is a `DOOR` with `TYPE=SECTIONAL`, `ROLLER`, or `TILT`. It opens overhead, so it has no leaf to swing: it takes no `HINGE` or `OPENING`, and nothing is checked for a door swing. A sectional door's panels run up and back under the ceiling, a roller door rolls up into a drum over the opening, and a tilt (up-and-over) door tilts up and lies under the ceiling, its lower edge swinging out past the wall as it opens. Drawings show the shut door across the opening on the inside face and, dashed, where it lies when open. The door keeps an 800 mm landing like any door, but a car may stand in it, since the car drives through. `TYPE=HINGED`, the default, is an ordinary swinging door.
+
+`check` warns when a garage has no garage door to the outside (`GARAGE_NO_DOOR`), when a garage door is narrower than 2400 mm, the least for one car (`GARAGE_DOOR_TOO_NARROW`; 4800 mm takes two), and when a garage door does not join a garage or a carport to the outside or a terrace (`GARAGE_DOOR_MISPLACED`). The [sauna, pool and garage example](../../examples/sauna-pool-garage/) shows all three, and the [Defaults](../defaults/#saunas-pools-and-garages) page gives the sizes and their sources.
 
 ### Compound rooms
 
@@ -257,7 +293,7 @@ Windows belong in outer walls, the walls to the outside or to a terrace. Doors a
 
 A door's `WIDTH` is the structural opening in the wall, between the outer edges of its frame. The frame takes 50 mm on each side, so the leaf is `WIDTH` − 100 mm wide, and it is 40 mm thick. That is a typical interior door set: an 826 mm leaf hangs in an opening about 926 mm wide, and leaves are 35–44 mm thick. A `DOOR ... WIDTH=900mm` has an 800 mm leaf.
 
-The leaf hangs on the inner edge of one jamb and sweeps a quarter circle as wide as the leaf, on the side the door opens to. `plandl check` uses that circle for furniture in a door swing and for two doors swinging into each other, and the door's landing on that side is at least as deep as the leaf is wide. Drawings show both jambs, the leaf open at 90°, and the arc from its free end back to the other jamb. An `OPENING` has no frame or leaf: its `WIDTH` is all clear.
+The leaf hangs on the inner edge of one jamb and sweeps a quarter circle as wide as the leaf, on the side the door opens to. `plandl check` uses that circle for furniture in a door swing and for two doors swinging into each other, and the door's landing on that side is at least as deep as the leaf is wide. Drawings show both jambs, the leaf open at 90°, and the arc from its free end back to the other jamb. An `OPENING` has no frame or leaf: its `WIDTH` is all clear. Nor has a [garage door](#garages-and-garage-doors) (`TYPE=SECTIONAL`, `ROLLER`, or `TILT`), which opens overhead: its `WIDTH` is the clear way in.
 
 ### Curtains
 
@@ -265,7 +301,7 @@ The leaf hangs on the inner edge of one jamb and sweeps a quarter circle as wide
 
 ## Furniture
 
-The furniture commands are `BED`, `DESK`, `CABINET`, `SINK`, `FRIDGE`, `OVEN`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `WASHER`, `DISHWASHER`, `LOUNGER`, and `CAR`. Their standard depths and typical widths are listed in the [specification](../../spec.txt) and on the [Defaults](../defaults/) page.
+The furniture commands are `BED`, `DESK`, `CABINET`, `SINK`, `FRIDGE`, `OVEN`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, and `POOL`. Their standard depths and typical widths are listed in the [specification](../../spec.txt) and on the [Defaults](../defaults/) page.
 
 ```text
 BED WALL=Bedroom_BOTTOM OFFSET=1m PADDING=50mm WIDTH=1.8m

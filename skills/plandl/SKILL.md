@@ -83,4 +83,6 @@ publishing the same text again gives the same link, and every edit gives a new o
 
 Multi-storey houses use `STOREY` lines and `STAIR`; `png` draws the storeys side by side, or one with
 `--storey`. See `npx -y plandl spec` for storeys, stairs, MERGE (L-shaped rooms), carports (`TERRACE TYPE=CARPORT`
-with a `CAR`), round and oval tables (`TABLE SHAPE=ROUND|OVAL`) and every furniture type.
+with a `CAR`), garages (`ROOM TYPE=GARAGE` with `DOOR ... TYPE=SECTIONAL|ROLLER|TILT`), saunas (`ROOM TYPE=SAUNA`
+with a `BENCH` and a `HEATER`, its door opening outward), pools (`POOL` on a terrace), round and oval tables
+(`TABLE SHAPE=ROUND|OVAL`) and every furniture type.

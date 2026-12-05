@@ -100,7 +100,7 @@ ROOM NAME=Bedroom TYPE=BEDROOM X=[1,3] Y=[1,2]
 TERRACE NAME=Patio X=[0,1] Y=[0,1]
 ```
 
-`X` and `Y` are start and end grid-line indices. Rectangles must be nonempty, and room and terrace names are unique. The optional `TYPE` is one of `LIVING`, `KITCHEN`, `DINING`, `BEDROOM`, `BATHROOM`, `WC`, `CIRCULATION`, `STORAGE`, `UTILITY`, or `OFFICE`, and enables the room-type checks.
+`X` and `Y` are start and end grid-line indices. Rectangles must be nonempty, and room and terrace names are unique. The optional `TYPE` is one of `LIVING`, `KITCHEN`, `DINING`, `BEDROOM`, `BATHROOM`, `WC`, `CIRCULATION`, `STORAGE`, `UTILITY`, `OFFICE`, `SAUNA`, or `GARAGE`, and enables the room-type checks. `TERRACE TYPE=CARPORT` is a carport.
 
 Names are bare words of letters, digits, `_` and `-` (`Bed-2`, `En-suite`), and every reference uses them. To draw something else, such as text with spaces, add a `LABEL`; `ROOM`, `TERRACE`, `STAIR`, `VOID`, and `STOREY` take one:
 
@@ -157,18 +157,18 @@ Inner and bearing walls are centered on grid lines. Outer walls put half the app
 
 ## Checks
 
-`plandl check` rejects plans with errors, and reports warnings on valid plans: rooms without access, rooms entered through a bathroom or kitchen, doors swinging into corridors or into each other, furniture overlapping, blocking a door swing, standing in another item's clearance or in front of curtains, windows in inner walls or missing from habitable rooms, missing fixtures, undersized rooms, a high share of circulation, and `INFER` values that do not match. With storeys it follows stairs from the entrance to every storey, and reports stairs that are not connected on both storeys, entered at the wrong end, too steep or too narrow, upper rooms standing over nothing, and bearing walls with nothing under them. It then prints a room table with areas and access. `--strict` makes warnings fail the command. `plandl lint` is the same command. Diagnostics read `file:line:column: error|warning CODE message`, in source order, with the closest name for a misspelt room, wall or command; the exit status is 0 for a valid plan, 1 for errors (or warnings with `--strict`), and 2 for bad arguments or an unreadable file.
+`plandl check` rejects plans with errors, and reports warnings on valid plans: rooms without access, rooms entered through a bathroom or kitchen, doors swinging into corridors or into each other, furniture overlapping, blocking a door swing, standing in another item's clearance or in front of curtains, windows in inner walls or missing from habitable rooms, missing fixtures, undersized rooms, a sauna door that opens in or a sauna with no shower next door, a garage without a garage door wide enough for a car, a high share of circulation, and `INFER` values that do not match. With storeys it follows stairs from the entrance to every storey, and reports stairs that are not connected on both storeys, entered at the wrong end, too steep or too narrow, upper rooms standing over nothing, and bearing walls with nothing under them. It then prints a room table with areas and access. `--strict` makes warnings fail the command. `plandl lint` is the same command. Diagnostics read `file:line:column: error|warning CODE message`, in source order, with the closest name for a misspelt room, wall or command; the exit status is 0 for a valid plan, 1 for errors (or warnings with `--strict`), and 2 for bad arguments or an unreadable file.
 
 ## Furniture
 
-The furniture commands are `BED`, `DESK`, `CABINET`, `SINK`, `FRIDGE`, `OVEN`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `WASHER`, `DISHWASHER`, and `LOUNGER`:
+The furniture commands are `BED`, `DESK`, `CABINET`, `SINK`, `FRIDGE`, `OVEN`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, and `POOL`:
 
 ```text
 BED WALL=Bedroom_BOTTOM OFFSET=1m PADDING=50mm WIDTH=1.8m
 SOFA WALL=Living_TOP OFFSET=500mm WIDTH=2.5m DEPTH=900mm
 ```
 
-`BED` takes `NIGHTSTANDS=START|END|BOTH`, nightstands that are part of the bed. `SOFA` takes `CORNER=START|END` for an L-shaped corner sofa or `CHAISE=START|END` for a chaise longue, with an optional `RETURN` for how far that end reaches from the wall. `TABLE` takes `CHAIRS=[FRONT,START,END]`, the sides chairs stand on; leave out `BACK` to stand it against its wall. `SHAPE=ROUND` makes the top a circle `WIDTH` across, and `SHAPE=OVAL` a stadium `WIDTH` long and `DEPTH` deep, with chairs spaced round the edge and a ring of clear floor round it. `ARMCHAIR` is a single seat, `TV_STAND` a low cabinet with the screen on it, and `LOUNGER` a sun lounger for terraces. A `WARDROBE` is 700 mm deep by default and never less than 600 mm.
+`BED` takes `NIGHTSTANDS=START|END|BOTH`, nightstands that are part of the bed. `SOFA` takes `CORNER=START|END` for an L-shaped corner sofa or `CHAISE=START|END` for a chaise longue, with an optional `RETURN` for how far that end reaches from the wall. `TABLE` takes `CHAIRS=[FRONT,START,END]`, the sides chairs stand on; leave out `BACK` to stand it against its wall. `SHAPE=ROUND` makes the top a circle `WIDTH` across, and `SHAPE=OVAL` a stadium `WIDTH` long and `DEPTH` deep, with chairs spaced round the edge and a ring of clear floor round it. `ARMCHAIR` is a single seat, `TV_STAND` a low cabinet with the screen on it, and `LOUNGER` a sun lounger for terraces. A `WARDROBE` is 700 mm deep by default and never less than 600 mm. `CAR` parks in a carport or a garage. `BENCH` and `HEATER` furnish a sauna. `POOL` is a swimming pool on a terrace or in an untyped room, with a 1.2 m deck clear round it and `STEPS=START|END` for entry steps (a ladder without).
 
 `WALL` combines a room name with `TOP`, `BOTTOM`, `LEFT`, or `RIGHT`, the room's sides as drawn. They are not compass directions, so a plan can be turned to suit its site without renaming anything. `OFFSET` and `WIDTH` run along the inner wall face from its lowest X or Y coordinate. `PADDING` defaults to zero. `DEPTH` extends into the room and uses the furniture type's standard depth when omitted.
 
@@ -192,7 +192,7 @@ DOOR WALL=Bedroom_LEFT OFFSET=1m WIDTH=0.8m HINGE=LEFT OPENING=INWARD
 OPENING WALL=Living_LEFT OFFSET=1m WIDTH=3m
 ```
 
-Openings use the same wall coordinates as furniture. `CURTAINS=TRUE` hangs curtains at a window: they take 150 mm from the wall and run 200 mm past each side, and furniture may not stand there. `HINGE` is `LEFT` or `RIGHT` as seen from inside the named room and defaults to `LEFT`. `OPENING` is `INWARD` or `OUTWARD` relative to that room and defaults to `INWARD`.
+Openings use the same wall coordinates as furniture. `CURTAINS=TRUE` hangs curtains at a window: they take 150 mm from the wall and run 200 mm past each side, and furniture may not stand there. `HINGE` is `LEFT` or `RIGHT` as seen from inside the named room and defaults to `LEFT`. `OPENING` is `INWARD` or `OUTWARD` relative to that room and defaults to `INWARD`. `TYPE=SECTIONAL`, `ROLLER`, or `TILT` makes a door a garage door, which opens overhead with no hinge or swing: `DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm TYPE=SECTIONAL`.
 
 A door on an inner wall generates a mirrored definition for the adjoining room. The compass side, hinge, and swing are reversed, and the offset is recomputed from the adjoining room's inner wall face. Resolved JSON includes explicit and inferred openings with an `inferred` flag. Leading `INFER DOOR`, `INFER WINDOW`, and `INFER OPENING` definitions are also accepted for generated source.
 
