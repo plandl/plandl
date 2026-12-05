@@ -1,7 +1,7 @@
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { DEFAULT_DEFINITIONS, PLANDL_SPEC, resolvePlan, SPEC_LABEL, summarizePlan } from "@plandl/core";
-import type { Diagnostic, PlanDocument, ResolvedPlan } from "@plandl/core";
+import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_SPEC, resolvePlan, SPEC_LABEL, summarizePlan } from "@plandl/core";
+import type { Diagnostic, PlanDocument, ResolvedPlan, Units } from "@plandl/core";
 import { orientSource, parsePlan } from "@plandl/parser";
 import { renderSvg } from "@plandl/renderer";
 import { inferSource } from "./infer.js";
@@ -13,20 +13,23 @@ export * from "./plandl-com.js";
 const USAGE = `Usage: plandl <command> [arguments]
 
 Commands:
-  check <file> [--json] [--strict] [--quiet]
+  check <file> [--json] [--strict] [--quiet] [--units metric|us]
                               Validate a plan, list warnings, and print a room table.
-                              --strict fails on warnings; --quiet omits the room table.
+                              --strict fails on warnings; --quiet omits the room table;
+                              --units us gives its sizes in feet and inches and ft².
                               lint is the same command
   infer <file> [--write | -o file]
                               Write computed facts back into the source after INFER
   compile <file> [-o file] [--grid] [--clearances] [--no-labels] [--storey name] [--rotate deg] [--mirror]
+      [--units metric|us]
                               Render a plan as deterministic SVG, optionally with grid lines
                               and the clear floor furniture, doors and windows need.
                               Storeys are drawn side by side; --storey draws one.
                               --rotate 90|180|270 turns it clockwise; --mirror flips it
-                              left to right first, as plandl orient does
+                              left to right first, as plandl orient does.
+                              --units us labels areas in ft² and lengths in feet and inches
   png <file> [-o file.png] [--width px | --scale n] [--grid] [--clearances] [--no-labels]
-      [--storey name] [--rotate deg] [--mirror]
+      [--storey name] [--rotate deg] [--mirror] [--units metric|us]
                               Render a plan as PNG, with the options of compile. Writes
                               <file>.png beside the plan unless -o is given (-o - for stdout).
                               ${DEFAULT_PNG_WIDTH}px wide by default; --scale multiplies the SVG's 1200px
@@ -101,19 +104,23 @@ function printDiagnostics(file: string, diagnostics: Diagnostic[]): void {
   for (const diagnostic of byLine(diagnostics)) console.error(formatDiagnostic(file, diagnostic));
 }
 
-function metres(value: number): string {
-  return `${Number((value / 1000).toFixed(2))}`;
+/** --units metric|us: how the room table and the drawing show sizes. Metric unless given; InputError for anything else. */
+function unitsOption(args: string[]): Units {
+  if (!args.includes("--units")) return "metric";
+  const units = parseUnits(option(args, "--units"));
+  if (!units) throw new InputError("--units takes metric or us.");
+  return units;
 }
 
-function roomTable(plan: ResolvedPlan): string {
+function roomTable(plan: ResolvedPlan, units: Units): string {
   const summary = summarizePlan(plan);
   const storeys = summary.storeys !== undefined;
   const rows = summary.rooms.map((room) => [
     ...(storeys ? [room.storey ?? "-"] : []),
     room.label !== undefined && room.label !== room.name ? `${room.label} (${room.name})` : room.name,
     room.type ?? "-",
-    room.innerDimensions ? `${metres(room.innerDimensions[0])} x ${metres(room.innerDimensions[1])} m` : "compound",
-    `${Number((room.area / 1e6).toFixed(2))} m²`,
+    room.innerDimensions ? formatSize(room.innerDimensions[0], room.innerDimensions[1], units) : "compound",
+    formatArea(room.area, units),
     room.access.length > 0 ? room.access.join(", ") : "none",
     String(room.windows)
   ]);
@@ -123,9 +130,9 @@ function roomTable(plan: ResolvedPlan): string {
   const lines = [format(header), ...rows.map(format)];
   const share = summary.circulationArea > 0 ? `, circulation ${Math.round(summary.circulationShare * 100)}%` : "";
   const perStorey = summary.storeys
-    ? ` (${summary.storeys.map((storey) => `${storey.name} ${Number((storey.area / 1e6).toFixed(2))} m²`).join(", ")})`
+    ? ` (${summary.storeys.map((storey) => `${storey.name} ${formatArea(storey.area, units)}`).join(", ")})`
     : "";
-  lines.push(`Net area ${Number((summary.netArea / 1e6).toFixed(2))} m²${perStorey}${share}.`);
+  lines.push(`Net area ${formatArea(summary.netArea, units)}${perStorey}${share}.`);
   return lines.join("\n");
 }
 
@@ -282,6 +289,7 @@ export async function runCli(args: string[]): Promise<number> {
         process.stderr.write(USAGE);
         return 2;
       }
+      const units = unitsOption(rest);
       const { plan } = load(file);
       const diagnostics = errors(plan);
       if (command === "describe") {
@@ -302,7 +310,7 @@ export async function runCli(args: string[]): Promise<number> {
         } else if (diagnostics.length === 0) {
           console.log(`${file}: valid${warned.length > 0 ? `, ${count(warned.length, "warning")}` : ""}`);
           for (const warning of byLine(warned)) console.log(formatDiagnostic(file, warning));
-          if (!rest.includes("--quiet")) console.log(`\n${roomTable(plan)}`);
+          if (!rest.includes("--quiet")) console.log(`\n${roomTable(plan, units)}`);
         } else {
           printDiagnostics(file, plan.diagnostics);
         }
@@ -331,7 +339,7 @@ export async function runCli(args: string[]): Promise<number> {
       }
       const mirror = rest.includes("--mirror");
       const drawn = rotate === 0 && !mirror ? plan : load(file, (source) => orientSource(source, rotate / 90, mirror)).plan;
-      const svg = renderSvg(drawn, { grid: rest.includes("--grid"), clearances: rest.includes("--clearances"), labels: !rest.includes("--no-labels"), storey });
+      const svg = renderSvg(drawn, { grid: rest.includes("--grid"), clearances: rest.includes("--clearances"), labels: !rest.includes("--no-labels"), storey, units });
       if (command === "png") {
         const width = numberOption(rest, "--width", MAX_PNG_WIDTH);
         const scale = numberOption(rest, "--scale", MAX_PNG_WIDTH / 1200);
