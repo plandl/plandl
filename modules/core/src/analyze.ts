@@ -8,12 +8,14 @@ import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
 import { outward, tableGeometry } from "./table.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
+import { isDiagonal, leftAtEnd, openingInward, spaceContains } from "./half.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 import type {
   Diagnostic,
   FurnitureFace,
   FurnitureType,
+  HalfCorner,
   InferredProperties,
   ParameterValue,
   PlanDocument,
@@ -216,18 +218,12 @@ function center(points: Point[]): Point {
 }
 
 function inside(point: Point, room: ResolvedRoom): boolean {
+  if (room.half) return spaceContains(room, point);
   return point.x > room.bounds.minX - EPSILON && point.x < room.bounds.maxX + EPSILON
     && point.y > room.bounds.minY - EPSILON && point.y < room.bounds.maxY + EPSILON;
 }
 
 // ---------- doors ----------
-
-function inwardNormal(side: WallSide): Point {
-  if (side === "BOTTOM") return { x: 0, y: 1 };
-  if (side === "TOP") return { x: 0, y: -1 };
-  if (side === "LEFT") return { x: 1, y: 0 };
-  return { x: -1, y: 0 };
-}
 
 export interface DoorSweep {
   opening: ResolvedOpening;
@@ -239,12 +235,11 @@ export interface DoorSweep {
 
 /** The leaf geometry used by the renderer: hinge end, and the direction the leaf opens. */
 export function doorLeafGeometry(opening: ResolvedOpening): { hinge: Point; closed: Point; open: Point } {
-  const leftAtEnd = opening.side === "BOTTOM" || opening.side === "RIGHT";
-  const atEnd = opening.hinge === "LEFT" ? leftAtEnd : !leftAtEnd;
+  const atEnd = opening.hinge === "LEFT" ? leftAtEnd(opening) : !leftAtEnd(opening);
   const hinge = atEnd ? opening.end : opening.start;
   const other = atEnd ? opening.start : opening.end;
   const length = Math.hypot(other.x - hinge.x, other.y - hinge.y) || 1;
-  const inward = inwardNormal(opening.side);
+  const inward = openingInward(opening);
   const direction = opening.swing === "OUTWARD" ? -1 : 1;
   return {
     hinge,
@@ -326,6 +321,7 @@ function indexSpaces(plan: ResolvedPlan): SpaceIndex {
 }
 
 function sideOf(room: ResolvedRoom, wall: ResolvedWall): string {
+  if (isDiagonal(wall)) return "DIAGONAL";
   const vertical = Math.abs(wall.start.x - wall.end.x) < EPSILON;
   if (vertical) return Math.abs(wall.start.x - room.bounds.minX) < EPSILON ? "LEFT" : "RIGHT";
   return Math.abs(wall.start.y - room.bounds.minY) < EPSILON ? "BOTTOM" : "TOP";
@@ -362,6 +358,8 @@ export interface RoomSummary {
   type?: RoomType | "TERRACE" | "CARPORT" | "STAIR" | "VOID";
   /** With storeys: the storey the space is on (for a stair, the one it starts from). */
   storey?: string;
+  /** A ROOM with HALF: its innerDimensions are the triangle's two legs. */
+  half?: HalfCorner;
   innerDimensions?: [number, number];
   area: number;
   access: string[];
@@ -407,6 +405,7 @@ export function summarizePlan(plan: ResolvedPlan): PlanSummary {
       ...(room.label !== undefined ? { label: room.label } : {}),
       type: room.type === "ROOM" ? room.roomType : room.terraceType ?? room.type,
       ...(room.storey !== undefined ? { storey: room.storey } : {}),
+      ...(room.half ? { half: room.half } : {}),
       innerDimensions: room.innerDimensions,
       area: room.area,
       access: accessOf(plan, room.name),
@@ -568,10 +567,11 @@ function physicalOpenings(plan: ResolvedPlan): ResolvedOpening[] {
 /** The walls of the opening's own storey that it cuts through. */
 function hostWallsOf(plan: ResolvedPlan): (opening: ResolvedOpening) => ResolvedWall[] {
   return (opening: ResolvedOpening): ResolvedWall[] => {
+    if (opening.side === "DIAGONAL") return plan.walls.filter((wall) => isDiagonal(wall) && wall.rooms.includes(opening.component) && wall.storey === opening.storey);
     const horizontal = opening.side === "TOP" || opening.side === "BOTTOM";
     const along = (point: Point): number => horizontal ? point.x : point.y;
     return plan.walls.filter((wall) => {
-      if (!wall.rooms.includes(opening.component)) return false;
+      if (!wall.rooms.includes(opening.component) || isDiagonal(wall)) return false;
       const wallFixed = horizontal ? wall.start.y : wall.start.x;
       const openingFixed = horizontal ? opening.start.y : opening.start.x;
       if (Math.abs(wallFixed - openingFixed) > EPSILON) return false;
@@ -747,7 +747,8 @@ function checkRooms(plan: ResolvedPlan): void {
       && hostsOf(opening).some((wall) => wall.type !== "INNER"));
     if (lit) continue;
     const outer = borders(plan, index, room.compound).filter((entry) => entry.name === OUTSIDE || index.typeOf(entry.name) === "TERRACE");
-    const sides = [...new Set(outer.map((entry) => entry.side))];
+    // A straight wall makes the simpler example; a diagonal is named after its half room.
+    const sides = [...new Set(outer.map((entry) => entry.side))].sort((a, b) => Number(a === "DIAGONAL") - Number(b === "DIAGONAL"));
     warn(
       plan,
       "NO_WINDOW",
@@ -802,7 +803,7 @@ function checkRooms(plan: ResolvedPlan): void {
     const minimum = MINIMUM_SIZES[room.roomType];
     if (!minimum) continue;
     const isRoot = room.compound === room.name;
-    const area = isRoot ? room.area : (room.innerDimensions ? room.innerDimensions[0] * room.innerDimensions[1] : room.area);
+    const area = isRoot || room.half ? room.area : (room.innerDimensions ? room.innerDimensions[0] * room.innerDimensions[1] : room.area);
     const width = room.innerDimensions ? Math.min(...room.innerDimensions) : undefined;
     const problems: string[] = [];
     if (area + EPSILON < minimum.area) problems.push(`its area is ${sqm(area)} (minimum ${sqm(minimum.area)})`);
@@ -1236,6 +1237,17 @@ function checkCollisions(plan: ResolvedPlan): void {
     for (let second = first + 1; second < openings.length; second += 1) {
       const a = openings[first]!;
       const b = openings[second]!;
+      if (a.side === "DIAGONAL" || b.side === "DIAGONAL") {
+        // Two openings in one diagonal: measured along it from a's start.
+        const span = Math.hypot(a.end.x - a.start.x, a.end.y - a.start.y);
+        const along = { x: (a.end.x - a.start.x) / span, y: (a.end.y - a.start.y) / span };
+        const off = (point: Point): number => Math.abs((point.x - a.start.x) * along.y - (point.y - a.start.y) * along.x);
+        if (off(b.start) > 1 || off(b.end) > 1) continue;
+        const at = (point: Point): number => (point.x - a.start.x) * along.x + (point.y - a.start.y) * along.y;
+        const shared = Math.min(span, Math.max(at(b.start), at(b.end))) - Math.max(0, Math.min(at(b.start), at(b.end)));
+        if (shared > 1) warn(plan, "OPENINGS_OVERLAP", `The ${b.type.toLowerCase()} on ${b.wall} (OFFSET ${mm(b.offset)}) overlaps the ${a.type.toLowerCase()} on ${a.wall} (OFFSET ${mm(a.offset)}) by ${mm(shared)}.`, b.location);
+        continue;
+      }
       const horizontalA = a.side === "TOP" || a.side === "BOTTOM";
       const horizontalB = b.side === "TOP" || b.side === "BOTTOM";
       if (horizontalA !== horizontalB) continue;

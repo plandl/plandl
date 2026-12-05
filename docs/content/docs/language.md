@@ -104,6 +104,25 @@ ROOM NAME=Bedroom X=[0,2] Y=[0,1] MERGE=[Wardrobe]
 
 A compound room combines rectangles into a more complex space. Each member is its own non-overlapping rectangle, and the parent lists its members in `MERGE`; never draw the parent as a bounding box around them, which is `ROOM_OVERLAP`. Walls between members of the compound are omitted. A member keeps its own name for its walls and can have its own `TYPE`, such as an open kitchen merged into a living room. Rooms can merge only rooms, and terraces only terraces (a carport only carports). A space cannot have more than one merge parent, and merge cycles are invalid.
 
+### Diagonal walls
+
+```text
+VERSION 1.0
+GRID LINES_X=[4m,7m] LINES_Y=[3m,6m]
+ROOM NAME=Bedroom X=[0,1] Y=[0,1] MERGE=[BedNook]
+ROOM NAME=BedNook X=[1,2] Y=[0,1] HALF=BOTTOM_LEFT
+ROOM NAME=LivingNook X=[1,2] Y=[0,1] HALF=TOP_RIGHT
+ROOM NAME=Living X=[0,2] Y=[1,2] MERGE=[LivingNook]
+```
+
+`HALF` on a `ROOM` keeps one triangle of its `X`/`Y` rectangle: the one with its right angle at the corner it names, `BOTTOM_LEFT`, `BOTTOM_RIGHT`, `TOP_LEFT`, or `TOP_RIGHT`. A diagonal wall runs between the rectangle's two other corners. The triangle's two other sides, its legs, are sides of the rectangle and lie on grid lines like any wall. The rectangle may span several cells; no wall is drawn on the grid lines inside it.
+
+The other half of the rectangle is either outside, so the diagonal is an outer wall with a window in it, or a `ROOM` with the opposite `HALF` and the same `X` and `Y`, so the diagonal is an inner wall between the two. No other space may share the rectangle (`ROOM_OVERLAP` says which `HALF` may). Merge each half into the room it belongs to, and the inner diagonal runs at an angle between two rooms: above, the bedroom gains the lower-left triangle and the living room the upper-right one. Merging both halves into one space removes the diagonal.
+
+The diagonal is `Name_DIAGONAL`, for example `WALL=BedNook_DIAGONAL`, and `SIDE=DIAGONAL` picks it in `BETWEEN`. `OFFSET` on it runs along its inner face from the end with the lower X. Its usable length is the hypotenuse of the triangle's inner legs, which `plandl check` lists as the room's inner size: a 4 m by 3 m triangle has legs of 3.8 m and 2.85 m inside its walls, and a diagonal of 4.75 m. A diagonal is never bearing, even on a `BEARING` line's end, and has the inner or outer thickness. Windows go in an outer diagonal, and doors and openings in an inner one; `BETWEEN` finds an inner diagonal like any other shared wall, as in `DOOR BETWEEN=[Living,Bedroom]` for the plan above.
+
+Furniture stands only against straight walls: furniture on a diagonal is `FURNITURE_ON_DIAGONAL`. On a leg, the floor in front narrows toward the diagonal, so a piece's depth must fit before the diagonal along its whole width; `FURNITURE_OUTSIDE_ROOM` gives the depth that fits. `HALF` is for rooms only, not for terraces, carports, stairs, or voids. See the [diagonal walls example](../../examples/diagonal-walls/).
+
 ## Names and labels
 
 `NAME` is how the rest of the plan refers to a space or storey: in `BETWEEN`, `MERGE`, `WALL=Name_SIDE`, and `plandl compile --storey`. Write it as a bare word such as `MainBedroom`, `Bed-2`, or `En-suite`. Names are case-sensitive.
@@ -228,7 +247,7 @@ OPENING BETWEEN=[Kitchen,Dining] WIDTH=1.2m AT=CENTER
 
 The usual way to write a door is to name the two spaces it connects. The compiler finds the wall they share and places the door there. `AT=START` (the default) puts it 100 mm from the corner at the low X or Y end of the shared stretch, `AT=END` at the other end, and `AT=CENTER` in the middle. A door is hinged on the corner side and swings into the second space, so listing the hall first makes doors open into the rooms. `OUTSIDE` names the exterior; `DOOR BETWEEN=[OUTSIDE,Hall]` is an entrance into the hall.
 
-When the spaces share more than one wall, which is always the case with `OUTSIDE`, `SIDE` picks the side of the second space to use. Without it, the longest shared stretch is used. `HINGE` and `OPENING` can still override the defaults. If the spaces share no wall, or not enough of it for the width, `check` rejects the plan and lists what the room does border.
+When the spaces share more than one wall, which is always the case with `OUTSIDE`, `SIDE` picks the side of the second space to use: `TOP`, `BOTTOM`, `LEFT`, `RIGHT`, or `DIAGONAL` for the diagonal of a [half room](#diagonal-walls). Without it, the longest shared stretch is used. `HINGE` and `OPENING` can still override the defaults. If the spaces share no wall, or not enough of it for the width, `check` rejects the plan and lists what the room does border.
 
 `plandl infer` writes the chosen `WALL`, `OFFSET`, `HINGE`, and `OPENING` after `INFER` on the same line.
 
@@ -271,7 +290,7 @@ The furniture commands are `BED`, `DESK`, `CABINET`, `SINK`, `FRIDGE`, `OVEN`, `
 BED WALL=Bedroom_BOTTOM OFFSET=1m PADDING=50mm WIDTH=1.8m
 ```
 
-`WALL` combines a room name with `TOP`, `BOTTOM`, `LEFT`, or `RIGHT`, the room's sides as drawn. They are not compass directions: a plan can be turned to suit its site, and the wall names stay the same. `OFFSET` runs along the inner wall face from its lowest X or Y coordinate. `PADDING` is the gap from that face and defaults to zero. `WIDTH` runs along the wall; optional `DEPTH` extends into the room and otherwise uses the furniture type's standard depth. In a compound room a piece may stand across into the other members, since no wall divides them: it must stay on the compound's floor, not on its wall's member. `SOFA WALL=Living_BOTTOM PADDING=3.6m` can hang on the far wall of an open kitchen merged into the living room and stand in the living room, facing a TV on `Living_TOP`.
+`WALL` combines a room name with `TOP`, `BOTTOM`, `LEFT`, or `RIGHT`, the room's sides as drawn (furniture never stands on a [diagonal](#diagonal-walls)). They are not compass directions: a plan can be turned to suit its site, and the wall names stay the same. `OFFSET` runs along the inner wall face from its lowest X or Y coordinate. `PADDING` is the gap from that face and defaults to zero. `WIDTH` runs along the wall; optional `DEPTH` extends into the room and otherwise uses the furniture type's standard depth. In a compound room a piece may stand across into the other members, since no wall divides them: it must stay on the compound's floor, not on its wall's member. `SOFA WALL=Living_BOTTOM PADDING=3.6m` can hang on the far wall of an open kitchen merged into the living room and stand in the living room, facing a TV on `Living_TOP`.
 
 A compound's wall steps where one member's wall gives way to another's: `Living_BOTTOM` runs along the hall wall under the living room, then along the kitchen's far wall under an open kitchen. Each such stretch is a wall segment, and `OFFSET` counts along the segments one after another. A piece placed on one segment may run on past its end, across the step, if all of it stays on the compound's floor; its `OFFSET` and `PADDING` count on the segment it starts on. So a sofa with its back to the hall wall can run on across the opening into the kitchen, centred under a TV on `Living_TOP`.
 
