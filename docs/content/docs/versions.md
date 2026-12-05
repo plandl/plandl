@@ -2,7 +2,7 @@
 title: Versions
 seoTitle: "PlanDL versions: what changed in each version of the language"
 description: "Every version of the PlanDL language, from the first wall-by-wall draft to the 1.0 work in progress, with what changed in each."
-weight: 10
+weight: 12
 ---
 
 What changed in each version of the language, newest first. The [blog](../../blog/) has the reviews and decisions behind the changes.

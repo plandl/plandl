@@ -1,6 +1,7 @@
 {{ $script := partial "versioned-url.html" "playground.js" }}
 {{ $styles := partial "versioned-url.html" "playground.css" }}
 <link rel="stylesheet" href="{{ $styles }}">
+<link rel="stylesheet" href="{{ partial "versioned-url.html" "plandl-3d.css" }}">
 <div class="plandl-playground">
   <div class="plandl-editor">
     <label for="plandl-editor">PlanDL source</label>
@@ -21,4 +22,4 @@
     <ul id="plandl-diagnostics"></ul>
   </div>
 </div>
-<script defer src="{{ $script }}"></script>
+<script defer src="{{ $script }}" data-plandl-3d="{{ partial "versioned-url.html" "plandl-3d.js" }}"></script>

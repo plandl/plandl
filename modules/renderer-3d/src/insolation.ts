@@ -1,0 +1,101 @@
+import { allSpaces, inwardOf, openingHeights, storeyPlan, DEFAULT_STOREY_HEIGHT } from "@plandl/core";
+import type { Point, ResolvedOpening, ResolvedPlan, ResolvedRoom } from "@plandl/core";
+import { clipConvex, EPSILON, rectangle, tidy } from "./geometry.js";
+import { sunVector } from "./sun.js";
+
+// Where direct sunlight reaches the floor through windows and doorless openings in walls to the outside, drawn on
+// the 2D plan. Light passes an opening if it gets through both faces of the wall, so the patch is the overlap of the
+// opening's outer and inner faces cast onto the floor along the sun's rays, kept to the room it falls in. Doors are
+// closed. Shade from other parts of the building (an overhang, a storey above, a carport roof) and from furniture is
+// not drawn here: the 3D view casts every shadow.
+
+export interface SunPatch {
+  /** The storey the patch is on, or undefined for a plan without STOREY. */
+  storey?: string;
+  /** The room the light falls in, and the line of the window or opening it comes through. */
+  room: string;
+  line: number;
+  polygon: Point[];
+}
+
+const INTERIOR = new Set(["ROOM", "STAIR", "VOID"]);
+
+function isHole(space: ResolvedRoom): boolean {
+  return space.type === "VOID" || space.stair?.part === "TOP";
+}
+
+function contains(space: ResolvedRoom, point: Point): boolean {
+  const { minX, maxX, minY, maxY } = space.bounds;
+  return point.x > minX + EPSILON && point.x < maxX - EPSILON && point.y > minY + EPSILON && point.y < maxY - EPSILON;
+}
+
+/**
+ * The sunlit floor patches of a plan for the sun at `position` (azimuth and altitude, degrees), with north `north`
+ * degrees clockwise from the top of the drawing. Empty when the sun is at or below the horizon.
+ */
+export function sunPatches(plan: ResolvedPlan, position: { azimuth: number; altitude: number }, north = 0): SunPatch[] {
+  if (position.altitude <= 0 || !plan.grid) return [];
+  const sun = sunVector(position, north);
+  // Light travels away from the sun: across the floor by this much for every millimetre it drops.
+  const reach = 1 / Math.tan((position.altitude * Math.PI) / 180);
+  const flat = Math.hypot(sun.x, sun.y);
+  const travel = flat > EPSILON ? { x: -sun.x / flat, y: -sun.y / flat } : { x: 0, y: 0 };
+  const parts = plan.storeys ? plan.storeys.map((storey) => ({ name: storey.name as string | undefined, height: storey.height, part: storeyPlan(plan, storey.name) })) : [{ name: undefined, height: DEFAULT_STOREY_HEIGHT, part: plan }];
+  const patches: SunPatch[] = [];
+  for (const { name, height, part } of parts) {
+    const heights = openingHeights(height);
+    const interior = allSpaces(part).filter((space) => INTERIOR.has(space.type));
+    const seen = new Set<string>();
+    for (const opening of part.openings) {
+      if (opening.type === "DOOR") continue;
+      const id = `${Math.round(opening.start.x)},${Math.round(opening.start.y)},${Math.round(opening.end.x)},${Math.round(opening.end.y)}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const patch = throughOpening(opening, interior, travel, reach, opening.type === "WINDOW" ? [heights.sill, heights.head] : [0, heights.opening]);
+      for (const piece of patch) patches.push({ ...(name !== undefined ? { storey: name } : {}), ...piece, line: opening.location.line });
+    }
+  }
+  return patches;
+}
+
+function throughOpening(
+  opening: ResolvedOpening,
+  interior: ResolvedRoom[],
+  travel: Point,
+  reach: number,
+  [low, high]: [number, number]
+): Array<{ room: string; polygon: Point[] }> {
+  const named = inwardOf(opening.side);
+  const middle = { x: (opening.start.x + opening.end.x) / 2, y: (opening.start.y + opening.end.y) / 2 };
+  const probe = (sign: number, face: number): Point => ({ x: middle.x + named.x * sign * (face + 50), y: middle.y + named.y * sign * (face + 50) });
+  const inside = interior.find((space) => contains(space, probe(1, opening.faces.inside)));
+  const outside = interior.find((space) => contains(space, probe(-1, opening.faces.outside)));
+  // Only an opening between the outside (or a terrace) and an interior space lets the sun in.
+  if (inside && outside) return [];
+  const room = inside ?? outside;
+  // Light into a void or a stairwell on this storey falls to the floor below it, which this drawing does not show.
+  if (!room || isHole(room)) return [];
+  const sign = inside ? 1 : -1;
+  const inward = { x: named.x * sign, y: named.y * sign };
+  if (travel.x * inward.x + travel.y * inward.y <= EPSILON) return [];
+  const innerFace = sign > 0 ? opening.faces.inside : opening.faces.outside;
+  const outerFace = sign > 0 ? opening.faces.outside : opening.faces.inside;
+  const cast = (point: Point, height: number): Point => ({ x: point.x + travel.x * height * reach, y: point.y + travel.y * height * reach });
+  const face = (offset: number): Point[] => {
+    const a = { x: opening.start.x + inward.x * offset, y: opening.start.y + inward.y * offset };
+    const b = { x: opening.end.x + inward.x * offset, y: opening.end.y + inward.y * offset };
+    return [cast(a, low), cast(b, low), cast(b, high), cast(a, high)];
+  };
+  // Light must pass both faces of the wall: the overlap of the two faces cast on the floor.
+  const lit = clipConvex(face(-outerFace), face(innerFace));
+  if (lit.length === 0) return [];
+  const members = interior.filter((space) => space.compound === room.compound && !isHole(space));
+  const pieces: Array<{ room: string; polygon: Point[] }> = [];
+  for (const member of members) {
+    const { minX, maxX, minY, maxY } = member.bounds;
+    const piece = clipConvex(lit, rectangle(minX, minY, maxX, maxY));
+    if (piece.length === 0) continue;
+    pieces.push({ room: member.compound, polygon: tidy(piece) });
+  }
+  return pieces;
+}

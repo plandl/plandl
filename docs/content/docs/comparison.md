@@ -3,7 +3,7 @@ title: PlanDL and ArchLang
 linkTitle: Comparison
 seoTitle: "PlanDL and ArchLang compared: two floor-plan languages for AI agents"
 description: "How PlanDL and ArchLang differ: grid rooms against millimetre walls, a one-line-per-command language against a scripting language, what each checks, what each outputs, and when to use which."
-weight: 9
+weight: 11
 ---
 
 [ArchLang](https://github.com/ChanMeng666/archlang) and PlanDL are both text languages for floor plans that compile to drawings, are released under the MIT License, and are written with AI agents in mind. ArchLang is the larger project, with a broader language and toolchain. PlanDL deliberately stays small: a grid, typed rooms, and checks that the plan works as a home.
@@ -50,7 +50,7 @@ ArchLang draws the walls as a polyline of millimetre coordinates and places the 
 | Storeys | Storeys, straight, L, U and C stairs with landings or winders, and voids | Storeys, stairs with winders, voids and stacked cores |
 | Outside | Terraces and carports | Site, lot boundary, garden, fences, roof overhang, north arrow |
 | Drawing extras | Grid, clearances and labels in the viewer | Dimension strings, title block, room schedule, legend, scale bar, paper sizes |
-| Outputs | SVG, PNG, normalized JSON, and the source with computed facts written back | SVG, DXF, PDF, PNG and ASCII text; a separate package gives a 3D preview |
+| Outputs | SVG, PNG, normalized JSON, and the source with computed facts written back; the site's viewers add a [3D view](../3d-view/) with [sunlight](../sunlight/) | SVG, DXF, PDF, PNG and ASCII text; a separate package gives a 3D preview |
 | Checks | Errors for broken geometry; warnings for rooms nobody can reach, furniture in a door swing or a clearance, missing windows and fixtures, rooms below a minimum size | Errors and lint warnings for rooms reachable only through a bedroom, wet rooms not walled in, door swings hitting furniture, windowless bedrooms, unenterable rooms, narrow doors and missing fixtures; walk-route analysis |
 | Fixes | Every message says what to change; `plandl infer` writes computed facts back | `archlang fix`, `repair` and `finish` apply fixes to the source |
 | Editing | [Playground](../../#try-plandl) and the [plandl.com](https://plandl.com) visual editor | Browser playground and a VS Code extension with a language server and formatter |

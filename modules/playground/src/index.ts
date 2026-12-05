@@ -2,6 +2,7 @@ import { resolvePlan } from "@plandl/core";
 import { orientSource, parsePlan } from "@plandl/parser";
 import { renderSvg } from "@plandl/renderer";
 import { gridPreference, setGridPreference } from "./grid-preference.js";
+import { PlanStage } from "./stage.js";
 import { syncStoreyPicker } from "./storey-picker.js";
 import { connectUnitsSelect, onUnitsChange, unitsPreference } from "./units-preference.js";
 
@@ -22,6 +23,19 @@ if (editor && preview && status && diagnostics) {
   let scheduled = false;
   // Metric or U.S.: remembered, and shared with the plan viewers on the same page and the rest of the site.
   let units = unitsPreference();
+  // "3D" and "Sun" (stage.ts): the plan as a 3D model, and the sunlight on its floor.
+  const controlBar = document.querySelector<HTMLElement>(".plandl-preview-controls");
+  const stage = controlBar
+    ? new PlanStage({
+      canvas: preview,
+      controls: controlBar,
+      panelAfter: controlBar,
+      twoDOnly: [gridToggle, clearanceToggle, labelToggle, unitsSelect].map((input) => input?.closest<HTMLElement>("label")).filter((label): label is HTMLElement => !!label),
+      buttonClass: "plandl-orient-button",
+      labelClass: "plandl-grid-label",
+      redraw: () => update()
+    })
+    : undefined;
   // Rotate turns the plan a quarter turn clockwise and Mirror flips it left to right by rewriting the source in the
   // editor, so the wall named _TOP is always the one drawn at the top. A plan with errors is left as it is.
   const turn = (quarterTurns: number, mirror: boolean): void => {
@@ -59,7 +73,8 @@ if (editor && preview && status && diagnostics) {
     }
 
     const storey = storeySelect && storeyControl ? syncStoreyPicker(storeySelect, storeyControl, plan) : undefined;
-    preview.innerHTML = renderSvg(plan, { grid: gridToggle?.checked ?? false, clearances: clearanceToggle?.checked ?? false, labels: labelToggle?.checked ?? true, storey, keepGridSpace: true, units });
+    (stage?.drawing ?? preview).innerHTML = renderSvg(plan, { grid: gridToggle?.checked ?? false, clearances: clearanceToggle?.checked ?? false, labels: labelToggle?.checked ?? true, storey, keepGridSpace: true, units, ...stage?.svgOptions(plan) });
+    stage?.show(plan, storey);
     const warnings = plan.diagnostics.filter((diagnostic) => diagnostic.severity === "warning");
     const storeys = plan.storeys && plan.storeys.length > 1 ? `${plan.storeys.length} storeys · ` : "";
     status.textContent = `Valid · ${storeys}${plan.rooms.length} rooms · ${warnings.length === 0 ? "no warnings" : `${warnings.length} ${warnings.length === 1 ? "warning" : "warnings"}`}`;

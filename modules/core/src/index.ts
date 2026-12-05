@@ -1,5 +1,6 @@
 export * from "./types.js";
 export * from "./defaults.js";
+export * from "./heights.js";
 export * from "./resolve.js";
 export * from "./spec.js";
 export * from "./analyze.js";

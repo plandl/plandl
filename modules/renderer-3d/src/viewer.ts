@@ -1,0 +1,336 @@
+import {
+  AmbientLight,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DirectionalLight,
+  HemisphereLight,
+  Mesh,
+  MeshStandardMaterial,
+  PCFSoftShadowMap,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene,
+  ShapeUtils,
+  SRGBColorSpace,
+  Vector2,
+  Vector3,
+  WebGLRenderer
+} from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import type { Point } from "@plandl/core";
+import { anticlockwise } from "./geometry.js";
+import type { Material, Scene3D, Solid } from "./scene.js";
+import { sunVector } from "./sun.js";
+
+// The three.js view of a Scene3D: drag to orbit, right-drag (or two fingers) to pan, pinch to zoom, or scroll once the
+// model has been clicked.
+// It draws only when something changes. The world is in metres with Z up, the plan's X and Y as drawn.
+// Ideas from @chanmeng666/archlang-3d (MIT): cut the building away above a chosen storey, and keep a view button that
+// puts the camera back.
+
+const COLOURS: Readonly<Record<Material, string>> = {
+  "wall-top": "#5d6573",
+  "outer-wall": "#e9e4da",
+  "inner-wall": "#f5f2eb",
+  floor: "#d8c3a0",
+  roof: "#8d96a0",
+  terrace: "#c9ced3",
+  carport: "#b4bbc3",
+  glass: "#8ec5ee",
+  door: "#8a6a4a",
+  frame: "#f8f8f6",
+  stair: "#c4a67c",
+  railing: "#5b6b7c",
+  post: "#4a5568",
+  wood: "#b08a62",
+  soft: "#8fa3b8",
+  sanitary: "#fbfcfd",
+  appliance: "#c3ccd6",
+  car: "#3f6aa6"
+};
+
+const SEE_THROUGH: ReadonlySet<Material> = new Set(["glass", "railing"]);
+
+/** Where the sun is, and which way north points on the drawing (degrees clockwise from its top). */
+export interface ViewSun {
+  azimuth: number;
+  altitude: number;
+  north: number;
+}
+
+export interface ViewOptions {
+  /** Show the storeys up to this one (index, lowest first); higher storeys are cut away. Default: all. */
+  storey?: number;
+  /** Show the roof over the highest storey shown. Off by default, so its rooms can be seen from above. */
+  roof?: boolean;
+  /** Light the model by the sun from here; without it a soft fixed light. Below the horizon nothing is sunlit. */
+  sun?: ViewSun;
+}
+
+interface Bucket {
+  material: Material;
+  storey: number;
+  ceiling: boolean;
+  positions: number[];
+  normals: number[];
+  mesh?: Mesh;
+}
+
+/** A solid's top and bottom faces, and its sides, as flat-shaded triangles in metres. */
+function prism(solid: Solid, caps: Bucket, sides: Bucket): void {
+  const outline = anticlockwise(solid.footprint).map((point: Point) => new Vector2(point.x / 1000, point.y / 1000));
+  const bottom = solid.bottom / 1000;
+  const top = solid.top / 1000;
+  const triangles = ShapeUtils.triangulateShape(outline, []);
+  for (const triangle of triangles) {
+    const [a, b, c] = triangle as [number, number, number];
+    for (const index of [a, b, c]) {
+      caps.positions.push(outline[index]!.x, outline[index]!.y, top);
+      caps.normals.push(0, 0, 1);
+    }
+    for (const index of [a, c, b]) {
+      caps.positions.push(outline[index]!.x, outline[index]!.y, bottom);
+      caps.normals.push(0, 0, -1);
+    }
+  }
+  for (let index = 0; index < outline.length; index += 1) {
+    const p = outline[index]!;
+    const q = outline[(index + 1) % outline.length]!;
+    const length = Math.hypot(q.x - p.x, q.y - p.y);
+    if (length < 1e-6) continue;
+    const nx = (q.y - p.y) / length;
+    const ny = -(q.x - p.x) / length;
+    const corners = [[p, bottom], [q, bottom], [q, top], [p, bottom], [q, top], [p, top]] as const;
+    for (const [point, z] of corners) {
+      sides.positions.push(point.x, point.y, z);
+      sides.normals.push(nx, ny, 0);
+    }
+  }
+}
+
+export class PlanViewer3D {
+  readonly canvas: HTMLCanvasElement;
+  private readonly renderer: WebGLRenderer;
+  private readonly scene = new Scene();
+  private readonly camera = new PerspectiveCamera(40, 4 / 3, 0.05, 500);
+  private readonly controls: OrbitControls;
+  private readonly hemisphere = new HemisphereLight("#ffffff", "#b8b1a4", 1.6);
+  private readonly ambient = new AmbientLight("#ffffff", 0.15);
+  private readonly light = new DirectionalLight("#ffffff", 2.2);
+  private readonly ground: Mesh;
+  private readonly materials = new Map<Material, MeshStandardMaterial>();
+  /** Draws nothing but still casts shadows: cut-away storeys keep shading the ones below. */
+  private readonly ghost = new MeshStandardMaterial({ colorWrite: false, depthWrite: false });
+  private buckets: Bucket[] = [];
+  private model?: Scene3D;
+  private options: ViewOptions = {};
+  private frame = 0;
+  private readonly resize: ResizeObserver;
+
+  constructor(container: HTMLElement) {
+    this.canvas = document.createElement("canvas");
+    this.canvas.className = "plandl-3d-canvas";
+    container.append(this.canvas);
+    this.renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.outputColorSpace = SRGBColorSpace;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    this.scene.background = new Color("#eef2f6");
+    this.camera.up.set(0, 0, 1);
+    this.controls = new OrbitControls(this.camera, this.canvas);
+    this.controls.screenSpacePanning = true;
+    this.controls.maxPolarAngle = Math.PI / 2 - 0.02;
+    this.controls.addEventListener("change", () => this.render());
+    // The wheel scrolls the page until the reader starts using the model: then it zooms, while the pointer stays on it.
+    this.controls.enableZoom = false;
+    this.canvas.addEventListener("pointerdown", () => {
+      this.controls.enableZoom = true;
+    });
+    this.canvas.addEventListener("pointerleave", () => {
+      this.controls.enableZoom = false;
+    });
+    this.light.castShadow = true;
+    this.light.shadow.mapSize.set(4096, 4096);
+    this.light.shadow.bias = -0.0004;
+    this.light.shadow.normalBias = 0.02;
+    this.scene.add(this.hemisphere, this.ambient, this.light, this.light.target);
+    this.ground = new Mesh(new PlaneGeometry(1, 1), new MeshStandardMaterial({ color: "#e4eadf", roughness: 1 }));
+    this.ground.receiveShadow = true;
+    this.scene.add(this.ground);
+    for (const [name, colour] of Object.entries(COLOURS) as Array<[Material, string]>) {
+      const seeThrough = SEE_THROUGH.has(name);
+      this.materials.set(name, new MeshStandardMaterial({
+        color: colour,
+        roughness: name === "glass" ? 0.1 : 0.85,
+        metalness: 0,
+        transparent: seeThrough,
+        opacity: name === "glass" ? 0.3 : seeThrough ? 0.55 : 1,
+        depthWrite: !seeThrough
+      }));
+    }
+    this.resize = new ResizeObserver(() => this.fit());
+    this.resize.observe(this.canvas);
+  }
+
+  /** Shows a new model. The camera stays where it is unless `resetCamera` or this is the first model. */
+  show(model: Scene3D, options: ViewOptions = this.options, resetCamera = false): void {
+    const first = !this.model;
+    this.model = model;
+    for (const bucket of this.buckets) {
+      if (!bucket.mesh) continue;
+      this.scene.remove(bucket.mesh);
+      bucket.mesh.geometry.dispose();
+    }
+    const buckets = new Map<string, Bucket>();
+    const bucketFor = (material: Material, solid: Solid): Bucket => {
+      const name = `${material}|${solid.storey}|${solid.ceiling ? 1 : 0}`;
+      let bucket = buckets.get(name);
+      if (!bucket) {
+        bucket = { material, storey: solid.storey, ceiling: solid.ceiling === true, positions: [], normals: [] };
+        buckets.set(name, bucket);
+      }
+      return bucket;
+    };
+    for (const solid of model.solids) prism(solid, bucketFor(solid.material, solid), bucketFor(solid.sides ?? solid.material, solid));
+    this.buckets = [...buckets.values()];
+    for (const bucket of this.buckets) {
+      const geometry = new BufferGeometry();
+      geometry.setAttribute("position", new BufferAttribute(new Float32Array(bucket.positions), 3));
+      geometry.setAttribute("normal", new BufferAttribute(new Float32Array(bucket.normals), 3));
+      geometry.computeBoundingSphere();
+      const mesh = new Mesh(geometry, this.materials.get(bucket.material)!);
+      mesh.castShadow = !SEE_THROUGH.has(bucket.material);
+      mesh.receiveShadow = !SEE_THROUGH.has(bucket.material);
+      bucket.mesh = mesh;
+      bucket.positions = [];
+      bucket.normals = [];
+      this.scene.add(mesh);
+    }
+    const { min, max } = model.bounds;
+    const size = Math.max(max.x - min.x, max.y - min.y) / 1000;
+    this.ground.scale.set(size * 6, size * 6, 1);
+    this.ground.position.set((min.x + max.x) / 2000, (min.y + max.y) / 2000, model.ground / 1000 - 0.002);
+    if (first || resetCamera) this.resetView();
+    this.set(options);
+  }
+
+  /** Changes what is shown and how it is lit. */
+  set(options: ViewOptions): void {
+    this.options = options;
+    const model = this.model;
+    if (!model) return;
+    const highest = model.storeys.length - 1;
+    const cut = Math.min(options.storey ?? highest, highest);
+    for (const bucket of this.buckets) {
+      const shown = bucket.storey < cut || (bucket.storey === cut && (!bucket.ceiling || options.roof === true));
+      // A cut-away solid still shades what is below it; see-through ones cast no shadow, so they simply go.
+      bucket.mesh!.material = shown ? this.materials.get(bucket.material)! : this.ghost;
+      bucket.mesh!.visible = shown || !SEE_THROUGH.has(bucket.material);
+    }
+    this.light.visible = true;
+    const sun = options.sun;
+    let direction: { x: number; y: number; z: number };
+    if (!sun) {
+      direction = sunVector({ azimuth: 215, altitude: 48 }, 0);
+      this.light.intensity = 2.2;
+      this.hemisphere.intensity = 1.5;
+      this.ambient.intensity = 0.15;
+      (this.scene.background as Color).set("#eef2f6");
+    } else if (sun.altitude <= 0) {
+      direction = { x: 0, y: 0, z: 1 };
+      this.light.visible = false;
+      this.hemisphere.intensity = 0.45;
+      this.ambient.intensity = 0.1;
+      (this.scene.background as Color).set("#2b3442");
+    } else {
+      direction = sunVector(sun, sun.north);
+      // Soft sky light, so the sun's patches stand out; warmer and weaker near the horizon.
+      const low = Math.min(1, sun.altitude / 25);
+      this.light.color.set(low < 1 ? new Color("#ffcf8a").lerp(new Color("#fff8ec"), low) : "#fff8ec");
+      this.light.intensity = 2.4 + 0.8 * low;
+      this.hemisphere.intensity = 0.75 + 0.35 * low;
+      this.ambient.intensity = 0.05;
+      (this.scene.background as Color).set(low < 1 ? new Color("#f3d9b8").lerp(new Color("#dbe8f4"), low) : "#dbe8f4");
+    }
+    this.aimLight(direction);
+    this.render();
+  }
+
+  /** Points the light at the model, its shadow camera wide enough for the longest shadow (capped for a sun near the horizon). */
+  private aimLight(direction: { x: number; y: number; z: number }): void {
+    const { min, max } = this.model!.bounds;
+    const centre = new Vector3((min.x + max.x) / 2000, (min.y + max.y) / 2000, (min.z + max.z) / 2000);
+    const flat = Math.hypot(direction.x, direction.y);
+    const shadow = direction.z > 0 ? Math.min(((max.z - this.model!.ground) / 1000) * flat / direction.z, 60) : 0;
+    const radius = Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2000 + 0.5 + shadow;
+    this.light.target.position.copy(centre);
+    this.light.position.copy(centre).addScaledVector(new Vector3(direction.x, direction.y, direction.z).normalize(), radius * 2);
+    const camera = this.light.shadow.camera;
+    camera.left = -radius;
+    camera.right = radius;
+    camera.top = radius;
+    camera.bottom = -radius;
+    camera.near = 0.1;
+    camera.far = radius * 4;
+    camera.updateProjectionMatrix();
+    this.light.target.updateMatrixWorld();
+  }
+
+  /** Puts the camera back: looking at the whole plan from the front left, above it. */
+  resetView(): void {
+    if (!this.model) return;
+    const { min, max } = this.model.bounds;
+    const centre = new Vector3((min.x + max.x) / 2000, (min.y + max.y) / 2000, (min.z + max.z) / 4000);
+    const radius = Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2000;
+    const distance = radius / Math.sin((this.camera.fov * Math.PI) / 360) * 1.05;
+    this.camera.position.copy(centre).addScaledVector(new Vector3(-0.45, -1, 1.05).normalize(), distance);
+    this.controls.target.copy(centre);
+    this.controls.update();
+    this.render();
+  }
+
+  /** Looks straight down on the plan, top of the drawing up. */
+  topView(): void {
+    if (!this.model) return;
+    const { min, max } = this.model.bounds;
+    const centre = new Vector3((min.x + max.x) / 2000, (min.y + max.y) / 2000, 0);
+    const radius = Math.max(max.x - min.x, (max.y - min.y) * this.camera.aspect) / 2000;
+    const distance = radius / Math.tan((this.camera.fov * Math.PI) / 360) / this.camera.aspect * 1.1 + max.z / 1000;
+    this.camera.position.set(centre.x, centre.y - 0.001, distance);
+    this.controls.target.copy(centre);
+    this.controls.update();
+    this.render();
+  }
+
+  private fit(): void {
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+    if (width === 0 || height === 0) return;
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.render();
+  }
+
+  /** Draws on the next frame. */
+  render(): void {
+    if (this.frame) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      this.renderer.render(this.scene, this.camera);
+    });
+  }
+
+  dispose(): void {
+    this.resize.disconnect();
+    cancelAnimationFrame(this.frame);
+    this.controls.dispose();
+    for (const bucket of this.buckets) bucket.mesh?.geometry.dispose();
+    for (const material of this.materials.values()) material.dispose();
+    this.ghost.dispose();
+    this.renderer.dispose();
+    this.canvas.remove();
+  }
+}
