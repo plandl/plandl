@@ -112,7 +112,7 @@ function roomTable(plan: ResolvedPlan): string {
     ...(storeys ? [room.storey ?? "-"] : []),
     room.label !== undefined && room.label !== room.name ? `${room.label} (${room.name})` : room.name,
     room.type ?? "-",
-    room.innerDimensions ? `${metres(room.innerDimensions[0])} x ${metres(room.innerDimensions[1])} m` : "compound",
+    room.innerDimensions ? `${room.half ? "triangle " : ""}${metres(room.innerDimensions[0])} x ${metres(room.innerDimensions[1])} m` : "compound",
     `${Number((room.area / 1e6).toFixed(2))} m²`,
     room.access.length > 0 ? room.access.join(", ") : "none",
     String(room.windows)
