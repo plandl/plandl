@@ -133,9 +133,17 @@ test("two storeys: stacked at their elevations, the stair climbs one riser a ste
   assert.ok(scene.solids.some((solid) => solid.material === "terrace" && solid.top === 0));
 });
 
-test("every example builds: closed, non-empty solids with unique names", () => {
+test("every example builds: closed, non-empty solids with unique names", async () => {
+  const { planFinder } = await import("@plandl/cli");
+  const { placementOptions } = await import("@plandl/parser");
   for (const file of readdirSync("examples").filter((name) => name.endsWith(".plandl"))) {
-    const scene = buildScene(load(readFileSync(`examples/${file}`, "utf8")));
+    const source = readFileSync(`examples/${file}`, "utf8");
+    // A site finds its placed plans in the folder next to it, as plandl check does.
+    const parsed = parsePlan(source);
+    const finder = await planFinder(`examples/${file}`, parsed.document, { offline: true });
+    const plan = finder ? resolvePlan(parsed.document, parsed.diagnostics, placementOptions(finder)) : load(source);
+    assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), [], file);
+    const scene = buildScene(plan);
     const ids = new Set();
     for (const solid of scene.solids) {
       assert.ok(solid.top > solid.bottom, `${file} ${solid.id}`);
@@ -143,6 +151,14 @@ test("every example builds: closed, non-empty solids with unique names", () => {
       assert.ok(simple(solid.footprint), `${file} ${solid.id} crosses itself`);
       assert.ok(!ids.has(solid.id), `${file} ${solid.id} twice`);
       ids.add(solid.id);
+    }
+    // Walls are cut back to the joins where they meet: no two wall tops in one plane, which would shade the junction.
+    const walls = scene.solids.filter((solid) => solid.kind === "wall");
+    for (const join of walls.filter((solid) => solid.id.includes(":join:"))) {
+      for (const wall of walls.filter((solid) => solid.storey === join.storey && !solid.id.includes(":join:"))) {
+        const overlap = clipConvex(join.footprint, wall.footprint);
+        assert.ok(overlap.length < 3 || area(overlap) <= 1, `${file} ${wall.id} runs into ${join.id}`);
+      }
     }
   }
 });
@@ -207,4 +223,58 @@ test("sauna, pool and garage: bench and heater blocks, the pool's water below th
   assert.equal(door.top, DOOR_HEAD);
   assert.deepEqual(xRange(door), [450, 2950]);
   assert.ok(!scene.solids.some((solid) => solid.id.startsWith("door@15:")));
+});
+
+test("garden: a tree is a trunk under a round crown, a bush a round mound, a barbecue a block", () => {
+  const plan = load(readFileSync("examples/sauna-pool-garage.plandl", "utf8"));
+  const scene = buildScene(plan);
+  const lineOf = (type) => plan.furniture.find((item) => item.type === type).location.line;
+  const tree = lineOf("TREE");
+  const crown = scene.solids.find((solid) => solid.id === `furniture@${tree}`);
+  const trunk = scene.solids.find((solid) => solid.id === `furniture@${tree}:trunk`);
+  assert.equal(crown.material, "foliage");
+  assert.equal(crown.footprint.length, 16);
+  assert.equal(crown.top, FURNITURE_HEIGHTS.TREE);
+  assert.equal(trunk.top, crown.bottom);
+  assert.equal(trunk.bottom, 0);
+  assert.ok(Math.abs(area(trunk.footprint) - 400 * 400) < 1);
+  // The 3m crown: a 16-gon inscribed in its 3m circle.
+  assert.ok(Math.abs(area(crown.footprint) - 8 * 1500 ** 2 * Math.sin(Math.PI / 8)) < 10);
+  const bush = scene.solids.find((solid) => solid.id === `furniture@${lineOf("BUSH")}`);
+  assert.equal(bush.material, "foliage");
+  assert.equal(bush.bottom, 0);
+  assert.equal(bush.top, FURNITURE_HEIGHTS.BUSH);
+  const grill = scene.solids.find((solid) => solid.id === `furniture@${lineOf("BARBECUE")}`);
+  assert.equal(grill.top, FURNITURE_HEIGHTS.BARBECUE);
+});
+
+test("a site's placed plans: every storey in 3D, moved onto the site, and their sunlit floors in their own coordinates", async () => {
+  const { hashOf } = await import("@plandl/cli");
+  const { resolveSource } = await import("@plandl/parser");
+  const { sunPatches } = await import("@plandl/renderer-3d");
+  const { renderSvg } = await import("@plandl/renderer");
+  const house = readFileSync("examples/two-storey.plandl", "utf8");
+  const source = ["VERSION 1.0", "GRID LINES_X=[5m,40m] LINES_Y=[5m,40m]", `PLAN NAME=House HASH=${hashOf(house)} X=1 Y=1`].join("\n") + "\n";
+  const site = resolveSource(source, (hash) => (hash === hashOf(house) ? { source: house, origin: "two-storey.plandl" } : { missing: "here" })).plan;
+  assert.deepEqual(site.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+  const placement = site.plans[0];
+  const alone = buildScene(placement.plan);
+  const scene = buildScene(site);
+  const moved = scene.solids.filter((solid) => solid.id.startsWith("House/"));
+  assert.equal(moved.length, alone.solids.length);
+  assert.equal(scene.storeys.length, alone.storeys.length);
+  const first = alone.solids[0];
+  const same = moved.find((solid) => solid.id === `House/${first.id}`);
+  assert.deepEqual(same.footprint, first.footprint.map((point) => ({ x: point.x + placement.offset.x, y: point.y + placement.offset.y })));
+  assert.equal(same.top, first.top);
+  // Summer noon in London: the house's own patches, named after its PLAN line, drawn inside the house.
+  const position = { azimuth: 180, altitude: 60 };
+  const patches = sunPatches(site, position);
+  const own = sunPatches(placement.plan, position);
+  assert.ok(own.length > 0);
+  assert.deepEqual(patches.map((patch) => ({ ...patch, plan: undefined })), own.map((patch) => ({ ...patch, plan: undefined })));
+  assert.ok(patches.every((patch) => patch.plan === "House"));
+  const svg = renderSvg(site, { sunlight: patches });
+  const house3d = svg.slice(svg.indexOf('data-plan="House"'));
+  assert.ok(house3d.includes('class="plandl-sunlight"><polygon'), "the patches are drawn in the placed plan's group");
 });

@@ -255,6 +255,36 @@ details.plandl-source-panel > summary span {
 
 .plandl-3d-status:empty { display: none; }
 
+.plandl-3d-canvas:focus { outline: none; }
+.plandl-3d-canvas:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+
+/* While walking: how to move, along the top of the model, clear of the compass and the buttons in the bottom corners. */
+.plandl-3d-hint {
+  position: absolute;
+  left: 50%;
+  top: var(--space-xs);
+  z-index: 1;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-sm));
+  margin: 0;
+  padding: var(--space-2xs) var(--space-sm);
+  border-radius: var(--radius-card);
+  background: rgb(20 24 31 / 0.7);
+  color: #fff;
+  font-size: var(--text-xs, 0.8rem);
+  text-align: center;
+  pointer-events: none;
+}
+
+.plandl-3d-hint[hidden] { display: none; }
+
+.plandl-3d-camera .plandl-3d-walk[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-paper);
+}
+
 .plandl-sun-panel {
   margin-top: var(--space-2xs);
   padding: var(--space-sm) var(--space-md);
@@ -392,5 +422,21 @@ details.plandl-source-panel > summary span {
 
   .plandl-sun-row > label:has(.plandl-sun-coordinate) { grid-column: auto; }
   .plandl-sun-panel input.plandl-sun-coordinate { width: 100%; }
+  .plandl-sun-panel label > select { flex: 1; min-width: 0; }
   .plandl-sun-panel input[type="range"] { flex: 1; width: auto; min-width: 0; }
+}
+
+/* Roof means nothing from inside the house: dimmed while walking. */
+.plandl-roof-label:has(input:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* On a narrow phone, Walk, Top and Reset view stay right of the compass, wrapping upwards rather than over it. */
+@media (max-width: 480px) {
+  .plandl-3d-camera {
+    left: calc(var(--space-xs) + 52px + var(--space-2xs));
+    flex-wrap: wrap-reverse;
+    justify-content: flex-end;
+  }
 }

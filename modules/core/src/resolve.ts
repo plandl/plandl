@@ -9,6 +9,7 @@ import {
   tableChairs,
   FURNITURE_CLEARANCES,
   FURNITURE_DEPTHS,
+  PLANTS,
   NIGHTSTAND_WIDTH,
   OVAL_TABLE_DEPTH,
   doorLeafWidth,
@@ -55,6 +56,8 @@ import type {
 import { carportFrame } from "./carport.js";
 import { diagonalEnds, halfLegs, halfTriangle, isDiagonal, leftAtEnd as leftAtEndOf, openingInward, otherHalf } from "./half.js";
 import { overlapArea } from "./analyze.js";
+import { placePlans, recordOuterBounds, rejectPlacementsWithStoreys } from "./compose.js";
+import type { ResolveOptions } from "./compose.js";
 import { CAR_DOOR_SPAN } from "./defaults.js";
 
 const EPSILON = 1e-7;
@@ -437,6 +440,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     location: gridDefinition.location
   };
   plan.grid = grid;
+  recordOuterBounds(grid, { minX, maxX, minY, maxY });
 
   const elsewhere = (name: string): string | undefined => context.elsewhere?.get(name);
   const wrongStorey = (name: string, location: SourceLocation): boolean => {
@@ -1080,7 +1084,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const tableShape = definition.furnitureType === "TABLE" ? definition.shape : undefined;
     const depth = definition.depth
       ? length(definition.depth, `${definition.furnitureType} DEPTH`, diagnostics)
-      : tableShape === "ROUND" ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : FURNITURE_DEPTHS[definition.furnitureType];
+      : tableShape === "ROUND" || PLANTS.includes(definition.furnitureType) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : FURNITURE_DEPTHS[definition.furnitureType];
     // A round top is as deep as it is wide; an oval one is longer along its wall than it is deep.
     if (tableShape === "ROUND" && Math.abs(depth - width) > EPSILON) {
       report(diagnostics, "INVALID_PARAMETER", `A ROUND TABLE is WIDTH across both ways, but its DEPTH ${mmText(depth)} differs from its WIDTH ${mmText(width)}. Leave DEPTH out, or write SHAPE=OVAL for a table longer than it is deep.`, definition.location);
@@ -1672,7 +1676,11 @@ function hasErrors(diagnostics: Diagnostic[]): boolean {
   return diagnostics.some((diagnostic) => diagnostic.severity === "error");
 }
 
-export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic[] = []): ResolvedPlan {
+/**
+ * Resolves a parsed plan: its grid, spaces, walls, openings and furniture, then the plans it places (through
+ * options.placed), then the checks. Diagnostics are in plan.diagnostics.
+ */
+export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic[] = [], options: ResolveOptions = {}): ResolvedPlan {
   const storeyDefinitions = document.definitions.filter((definition) => definition.kind === "storey");
   if (storeyDefinitions.length === 0) {
     // A single implicit storey: the plan resolves exactly as it always has, with no storey fields.
@@ -1689,6 +1697,7 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
       }
     }
     const plan = resolveLayout(document, diagnostics, {});
+    if (!hasErrors(diagnostics)) placePlans(plan, document, diagnostics, options);
     if (!hasErrors(diagnostics)) analyzePlan(plan, document);
     return plan;
   }
@@ -1697,6 +1706,7 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
 
 function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]): ResolvedPlan {
   const diagnostics = [...parseDiagnostics];
+  rejectPlacementsWithStoreys(document, diagnostics);
   const storeyDefinitions = document.definitions.filter((definition): definition is StoreyDefinition => definition.kind === "storey");
   if (document.definitions[0]?.kind !== "grid") {
     report(diagnostics, "GRID_FIRST", "A plan must start with a GRID definition, after its VERSION line.", document.definitions[0]?.location);

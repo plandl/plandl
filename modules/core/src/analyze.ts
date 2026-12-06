@@ -2,7 +2,7 @@
 // Everything here is a warning: the plan is geometrically valid, but an architect would mark it up.
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
-import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
+import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
@@ -83,7 +83,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   NO_WINDOW: "a LIVING, KITCHEN, DINING, BEDROOM or OFFICE room has no window in an outer wall",
   WINDOW_IN_INNER_WALL: "a window is in a wall between two rooms",
   MISSING_FIXTURE: "a typed room lacks its required fixtures",
-  MISPLACED_FIXTURE: "a toilet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, a car anywhere but a carport or garage, a heater outside a sauna, or a pool in a typed room or a carport",
+  MISPLACED_FIXTURE: "a toilet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, a car anywhere but a carport or garage, a heater outside a sauna, a pool in a typed room or a carport, or a tree, bush or barbecue indoors or under a carport roof",
   ROOM_TOO_SMALL: "a typed room is below its minimum area or width",
   CARPORT_TOO_SMALL: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car`,
   CARPORT_NO_ENTRY: `a carport has no edge to the outside with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts`,
@@ -106,7 +106,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   OPENINGS_OVERLAP: "two openings overlap on the same wall",
   OPENING_SPANS_ROOMS: "a door or opening spans the walls of two different rooms",
   ENCLOSED_EMPTY_CELL: "a grid cell surrounded by rooms belongs to no room",
-  UNUSED_GRID_LINE: "a GRID line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey, so it can be dropped",
+  UNUSED_GRID_LINE: "a GRID line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey (nor, on a site, the plot's edge or a PLAN's corner), so it can be dropped",
   STOREY_NOT_REACHED: "no space on a storey can be reached from an entrance, because no connected stair arrives there",
   STAIR_NOT_CONNECTED: "a stair has no door or opening on one of the two storeys it joins",
   STAIR_WRONG_END: "on the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head",
@@ -115,6 +115,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   UNSUPPORTED_ROOM: "an upper-storey room stands over no room of the storey below and is not marked OVERHANG=TRUE",
   VOID_NOT_OVER_ROOM: "a VOID does not open onto a room of the storey below",
   BEARING_NOT_STACKED: "a bearing wall on an upper storey has no wall under it on the storey below",
+  PLAN_WARNINGS: "a plan placed with PLAN has warnings of its own",
   INFER_MISMATCH: "a value written after INFER differs from what the compiler computes"
 };
 
@@ -386,6 +387,25 @@ export interface PlanSummary {
   circulationShare: number;
   /** With storeys: each storey's net area, lowest first. */
   storeys?: Array<{ name: string; label?: string; height: number; area: number }>;
+  /** Plans placed with PLAN lines, in source order; their areas are not in netArea. */
+  plans?: PlacementSummary[];
+}
+
+export interface PlacementSummary {
+  name: string;
+  label?: string;
+  hash: string;
+  source: string;
+  x: number;
+  y: number;
+  rotate: number;
+  mirror: boolean;
+  /** Outer size after the turn, mm. */
+  outerDimensions: [number, number];
+  /** Net floor area, all storeys, mm². */
+  area: number;
+  /** How many storeys it has (1 without STOREY lines). */
+  storeys: number;
 }
 
 /** Spaces directly connected to a room or terrace (or its merged members) through doors and openings. */
@@ -431,6 +451,19 @@ export function summarizePlan(plan: ResolvedPlan): PlanSummary {
   const netArea = roots.reduce((sum, room) => sum + room.area, 0) + stairArea;
   const circulationArea = roots.filter((room) => room.roomType === "CIRCULATION").reduce((sum, room) => sum + room.area, 0) + stairArea;
   const summary: PlanSummary = { rooms, netArea, circulationArea, circulationShare: netArea > 0 ? circulationArea / netArea : 0 };
+  if (plan.plans) summary.plans = plan.plans.map((placement) => ({
+    name: placement.name,
+    ...(placement.label !== undefined ? { label: placement.label } : {}),
+    hash: placement.hash,
+    source: placement.source,
+    x: placement.x,
+    y: placement.y,
+    rotate: placement.rotate,
+    mirror: placement.mirror,
+    outerDimensions: placement.outerDimensions,
+    area: placement.area,
+    storeys: placement.plan.storeys?.length ?? 1
+  }));
   if (plan.storeys) summary.storeys = plan.storeys.map((storey) => ({
     name: storey.name,
     ...(storey.label !== undefined ? { label: storey.label } : {}),
@@ -533,6 +566,19 @@ function checkClaims(plan: ResolvedPlan, document: PlanDocument): void {
       const access = stringList(claims.ACCESS);
       const actual = accessOf(plan, room.name);
       if (access && !sameSet(access, actual)) mismatch(room.name, "ACCESS", fmtList(access), fmtList(actual), definition.location);
+    }
+    if (definition.kind === "plan") {
+      const placement = plan.plans?.find((candidate) => candidate.name === definition.name);
+      if (!placement) continue;
+      const dims = claims.OUTER_DIMENSIONS;
+      if (Array.isArray(dims) && dims.length === 2) {
+        const values = dims.map((entry) => scalarLength(entry));
+        if (values.some((value, axis) => value === undefined || lengthDiffers(value, placement.outerDimensions[axis]!))) {
+          mismatch(`PLAN ${placement.name}`, "OUTER_DIMENSIONS", raw(dims), `[${m(placement.outerDimensions[0])},${m(placement.outerDimensions[1])}]`, definition.location);
+        }
+      }
+      const area = scalarArea(claims.AREA);
+      if (area !== undefined && areaDiffers(area, placement.area)) mismatch(`PLAN ${placement.name}`, "AREA", raw(claims.AREA!), sqm(placement.area).replace(" m²", "sqm"), definition.location);
     }
     if (definition.kind === "furniture") {
       const furniture = plan.furniture.find((candidate) => candidate.location.line === definition.location.line);
@@ -833,6 +879,18 @@ function checkRooms(plan: ResolvedPlan): void {
       warn(plan, "MISPLACED_FIXTURE", `POOL on ${item.wall} stands in ${index.label(holder.name)}. A pool goes on a TERRACE outdoors, or indoors in a ROOM without TYPE (a pool hall).`, item.location);
     }
   }
+  // Plants grow outdoors, open to the sky; a barbecue's smoke and fumes need the open air too.
+  for (const item of plan.furniture) {
+    if (item.type !== "TREE" && item.type !== "BUSH" && item.type !== "BARBECUE") continue;
+    const point = center(item.footprint);
+    const holder = index.spaces.find((space) => inside(point, space));
+    if (!holder || (holder.type === "TERRACE" && holder.terraceType !== "CARPORT")) continue;
+    const under = holder.type === "TERRACE" ? `${index.label(holder.name)}, under the carport's roof` : `${index.label(holder.name)}, indoors`;
+    const why = item.type === "BARBECUE"
+      ? "A barbecue's smoke and carbon monoxide need the open air: put it on an open TERRACE, away from the house wall."
+      : `A ${item.type} grows outdoors: put it on an open TERRACE.`;
+    warn(plan, "MISPLACED_FIXTURE", `${item.type} on ${item.wall} stands in ${under}. ${why}`, item.location);
+  }
   // A sauna is used with a shower: bathers wash before and cool off after, through the door they come out of.
   for (const room of index.spaces) {
     if (room.type !== "ROOM" || room.roomType !== "SAUNA" || room.compound !== room.name) continue;
@@ -1062,6 +1120,11 @@ function checkCollisions(plan: ResolvedPlan): void {
   // A TABLE's or DESK's WIDTH x DEPTH is its top. The renderer draws real-size chairs beyond it: on the sides of a
   // table that have them (CHAIR_REACH out), and one 450mm chair centred in front of a desk. Checks count the chairs.
   const occupied = (item: ResolvedFurniture): Point[][] => {
+    // A tree's crown is overhead: only its trunk, at the middle, stands on the ground.
+    if (item.type === "TREE") {
+      const middle = item.width / 2;
+      return [localRectangle(item, middle - TREE_TRUNK / 2, middle - TREE_TRUNK / 2, middle + TREE_TRUNK / 2, middle + TREE_TRUNK / 2)];
+    }
     if (item.type === "TABLE" && item.shape) return [item.outline ?? item.footprint, ...roundTableChairs(item)];
     if (item.type === "TABLE") {
       const reach = (face: FurnitureFace): number => item.chairs?.includes(face) ? CHAIR_REACH : 0;
@@ -1163,8 +1226,10 @@ function checkCollisions(plan: ResolvedPlan): void {
   for (const owner of owners) {
     for (const other of plan.furniture) {
       if (!blocks(owner, other)) continue;
+      // A barbecue keeps anything that burns away, a tree's crown overhead included.
+      const taken = owner.item?.type === "BARBECUE" && other.type === "TREE" ? [other.footprint] : occupied(other);
       const hits = owner.clearance
-        .map((clearance) => ({ clearance, area: overlapOf([clearance.area], occupied(other)) }))
+        .map((clearance) => ({ clearance, area: overlapOf([clearance.area], taken) }))
         .filter((hit) => hit.area > OVERLAP_TOLERANCE);
       if (hits.length === 0) continue;
       if (owner.item) {
@@ -1203,7 +1268,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       if (ring && last && last[0]!.where === clearance.where) last.push(clearance);
       else sides.push([clearance]);
     }
-    const wallAhead = (clearance: ResolvedClearance): { ahead: number; side: number; width: number } | undefined => {
+    const wallAhead = (clearance: ResolvedClearance): { ahead: number; side: number; width: number; face: number } | undefined => {
       // In the clearance's own frame: "across" runs along the edge it starts from, "out" away from it.
       const [a, b] = clearance.area as [Point, Point];
       const far = clearance.area.at(-1)!;
@@ -1213,6 +1278,8 @@ function checkCollisions(plan: ResolvedPlan): void {
       const out = { x: (far.x - a.x) / span, y: (far.y - a.y) / span };
       // Walls are split into pieces at grid lines, so collect every piece the clearance runs into first.
       const hits: Array<{ low: number; high: number; distance: number }> = [];
+      // The near face of the walls it runs into, from the edge it starts from: below 0 when the piece stands in one.
+      let face = Infinity;
       for (const wall of solidWalls) {
         const overlap = intersection(clearance.area, wall);
         if (overlap.length < 3 || Math.abs(signedArea(overlap)) <= (ring ? OVERLAP_TOLERANCE / 10 : OVERLAP_TOLERANCE)) continue;
@@ -1222,6 +1289,7 @@ function checkCollisions(plan: ResolvedPlan): void {
           ? Math.min(...overlap.map((point) => edgeDistance(point, owner.item!.outline!)))
           : Math.min(...overlap.map((point) => (point.x - a.x) * out.x + (point.y - a.y) * out.y));
         hits.push({ low: Math.min(...along), high: Math.max(...along), distance });
+        face = Math.min(face, ...wall.map((point) => (point.x - a.x) * out.x + (point.y - a.y) * out.y));
       }
       if (hits.length === 0) return undefined;
       // A wall ahead stands clear of the edge the clearance starts from, or runs right across it. A ring piece is
@@ -1235,15 +1303,17 @@ function checkCollisions(plan: ResolvedPlan): void {
       const ahead = hits.some((hit) => hit.distance > 1) || spansWidth
         ? Math.min(...hits.filter((hit) => hit.distance > 1 || spansWidth).map((hit) => hit.distance))
         : Infinity;
-      return { ahead, side: Math.max(...hits.map((hit) => hit.high - hit.low)), width };
+      return { ahead, side: Math.max(...hits.map((hit) => hit.high - hit.low)), width, face };
     };
     for (const pieces of sides) {
       const clearance = pieces[0]!;
       if (clearance.where.split("_").some((side) => side !== clearance.where && intoWall.has(side))) continue;
+      // A barbecue backed against a wall is told how far to move out from it; the wall it stands in is not news.
+      if (owner.item?.type === "BARBECUE" && intoWall.has("BACK") && (clearance.where === "START" || clearance.where === "END")) continue;
       const found = pieces.map(wallAhead).filter((hit) => hit !== undefined).sort((x, y) => x.ahead - y.ahead);
       const hit = found[0];
       if (!hit) continue;
-      const { ahead, side, width } = hit;
+      const { ahead, side, width, face } = hit;
       const problem = ahead !== Infinity
         ? `but a wall is ${mm(Math.max(0, ahead))} away`
         : `${mm(width)} wide, but a wall cuts ${mm(side)} off its side`;
@@ -1252,7 +1322,11 @@ function checkCollisions(plan: ResolvedPlan): void {
       const seated = owner.item?.type === "TABLE" && owner.item.chairs?.includes(clearance.where as FurnitureFace);
       const hint = seated
         ? ` If nobody sits on that side, write CHAIRS=[${owner.item!.chairs!.filter((face) => face !== clearance.where).join(",")}] and it may stand against the wall.`
-        : "";
+        : owner.item?.type === "BARBECUE" && ahead !== Infinity
+          ? ` A barbecue keeps ${mm(clearance.depth)} from anything that burns, the house wall included: ${clearance.where === "BACK"
+            ? `make PADDING at least ${mm(owner.item.padding + clearance.depth - face)}`
+            : `move it ${mm(clearance.depth - face)} further from that wall`}.`
+          : "";
       warn(plan, "CLEARANCE_INTO_WALL", `${capitalize(owner.describe)} needs ${mm(clearance.depth)} clear ${where(owner, clearance, "it")}, ${problem}.${hint}`, owner.location);
     }
   }
@@ -1454,8 +1528,11 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
   const grid = plan.grid;
   const definition = document.definitions.find((candidate) => candidate.kind === "grid");
   const spaces = allSpaces(plan);
-  if (!grid || !definition || spaces.length === 0) return;
+  const placed = plan.plans ?? [];
+  if (!grid || !definition || spaces.length + placed.length === 0) return;
   const bearings = document.definitions.filter((candidate) => candidate.kind === "bearing");
+  // A site, a plan that places plans: its outer lines are the edge of the plot, and a placed plan's corner is on a line.
+  const edge = plan.plans ? " or the corner of no PLAN" : "";
   for (const axis of ["X", "Y"] as const) {
     const lines = axis === "X" ? grid.x : grid.y;
     const entries = axis === "X" ? definition.linesX : definition.linesY;
@@ -1465,6 +1542,11 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
       const range = axis === "X" ? space.x : space.y;
       used.add(range[0]);
       used.add(range[1]);
+    }
+    if (plan.plans) {
+      used.add(0);
+      used.add(lines.length - 1);
+      for (const placement of placed) used.add(axis === "X" ? placement.x : placement.y);
     }
     const lowest = Math.min(...used);
     for (let index = 0; index < lines.length; index += 1) {
@@ -1478,7 +1560,7 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
         warn(
           plan,
           "UNUSED_GRID_LINE",
-          `${unused} is the edge of no ROOM, TERRACE, STAIR or VOID; the lowest line used on ${axis} is ${lowest}, at ${m(lines[lowest]!)}. ` +
+          `${unused} is the edge of no ROOM, TERRACE, STAIR or VOID${edge}; the lowest line used on ${axis} is ${lowest}, at ${m(lines[lowest]!)}. ` +
             `Line 0 always exists, so move the grid ${m(lines[lowest]!)} down to start there: write ${field}=[${fromOrigin(entries, lines, lowest).join(",")}]${bearing}, and lower every ${axis} index by ${lowest}.`,
           grid.location
         );
@@ -1488,7 +1570,7 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
       warn(
         plan,
         "UNUSED_GRID_LINE",
-        `${unused} (${entries[index - 1]!.raw} in ${field}) is the edge of no ROOM, TERRACE, STAIR or VOID. ` +
+        `${unused} (${entries[index - 1]!.raw} in ${field}) is the edge of no ROOM, TERRACE, STAIR or VOID${edge}. ` +
           `Drop it: write ${field}=[${withoutLine(entries, lines, index).join(",")}]${bearing}${above}.`,
         entries[index - 1]!.location
       );

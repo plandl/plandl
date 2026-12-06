@@ -8,7 +8,8 @@ import { createSunPanel } from "./sun-panel.js";
 
 // The 2D / 3D switch and the Sun panel of one plan, shared by the plan viewers and the playground (controls.ts).
 // "3D" swaps the drawing for a three.js model you can orbit, pan and zoom, with a "Roof" checkbox in the view bar and
-// "Top" and "Reset view" in the model's corner; the storey select cuts the model away above the storey chosen.
+// "Walk", "Top" and "Reset view" in the model's corner; the storey select cuts the model away above the storey chosen.
+// "Walk" puts you inside, at eye height, on that storey, with a hint along the model's top edge on how to move.
 // "Sun" opens the panel: in 2D the sunlit floor is drawn over the plan, in 3D the sun lights the model and casts its
 // shadows. While Sun is on, a compass shows where north is: on the drawing in its bottom-right corner (drawn by the
 // renderer), and over the 3D view in its bottom-left corner, turning with the camera. Dragging either sets north.
@@ -73,6 +74,8 @@ export class PlanStage {
   readonly drawing: HTMLDivElement;
   private readonly box: HTMLDivElement;
   private readonly status: HTMLParagraphElement;
+  private readonly walkButton: HTMLButtonElement;
+  private readonly hint: HTMLParagraphElement;
   private readonly panel: ReturnType<typeof createSunPanel>;
   private readonly compass: HTMLDivElement;
   private readonly needle: SVGGElement;
@@ -93,12 +96,19 @@ export class PlanStage {
     this.box.hidden = true;
     this.status = document.createElement("p");
     this.status.className = "plandl-3d-status";
-    // Top and Reset view sit in the model's corner, where map and model viewers keep them, not in the rows under it.
+    // Walk, Top and Reset view sit in the model's corner, where map and model viewers keep them, not in the rows under it.
     const camera = document.createElement("div");
     camera.className = "plandl-3d-camera";
     const top = button("plandl-3d-top", "Top", "Look straight down on the model, the top of the drawing up", "⊡");
     const reset = button("plandl-3d-reset", "Reset view", "Put the 3D view back where it started", "⌂");
-    camera.append(top, reset);
+    this.walkButton = button("plandl-3d-walk", "Walk", "Walk through the house at eye height, on the storey chosen", "\u{1F6B6}\u{FE0E}");
+    this.walkButton.setAttribute("aria-pressed", "false");
+    camera.append(this.walkButton, top, reset);
+    // While walking: how to move, along the model's top edge, clear of the compass and the buttons in the bottom corners.
+    this.hint = document.createElement("p");
+    this.hint.className = "plandl-3d-hint";
+    this.hint.textContent = "Drag to look round. W A S D or the arrow keys to walk, Shift to run; click the floor to go there. Esc to stop.";
+    this.hint.hidden = true;
     // The compass over the model: drawn like the renderer's, turned to where north lies on screen.
     this.compass = document.createElement("div");
     this.compass.className = "plandl-3d-compass";
@@ -106,7 +116,7 @@ export class PlanStage {
     this.compass.title = "North. Drag to turn it";
     this.compass.innerHTML = '<svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="46" fill="white" fill-opacity="0.92" stroke="#4a5568" stroke-width="2.5"/><g class="plandl-3d-needle"><polygon points="0,-26 10,0 -10,0" fill="#c53030"/><polygon points="0,26 10,0 -10,0" fill="#a0aec0"/><text y="-34" text-anchor="middle" dominant-baseline="central" font-family="system-ui, sans-serif" font-size="17" font-weight="700" fill="#c53030">N</text></g></svg>';
     this.needle = this.compass.querySelector<SVGGElement>(".plandl-3d-needle")!;
-    this.box.append(this.status, camera, this.compass);
+    this.box.append(this.status, this.hint, camera, this.compass);
     parts.canvas.replaceChildren(this.drawing, this.box);
 
     // The Sun panel opens directly under the view bar that holds its button, above the display strip.
@@ -139,6 +149,10 @@ export class PlanStage {
       this.panel.setNorth(north);
     });
     reset.addEventListener("click", () => this.viewer?.resetView());
+    this.walkButton.addEventListener("click", () => {
+      if (this.viewer?.isWalking) this.viewer.stopWalk();
+      else this.viewer?.startWalk(this.storey ?? 0);
+    });
     top.addEventListener("click", () => this.viewer?.topView());
     controls.roof.addEventListener("change", () => this.viewer?.set(this.viewOptions()));
     this.layout();
@@ -146,6 +160,7 @@ export class PlanStage {
 
   private setMode(mode: "2d" | "3d"): void {
     if (mode === this.mode) return;
+    if (mode === "2d") this.viewer?.stopWalk();
     if (mode === "3d") this.box.style.height = `${Math.max(320, Math.min(this.drawing.offsetHeight || 480, window.innerHeight * 0.8))}px`;
     this.mode = mode;
     this.layout();
@@ -167,6 +182,8 @@ export class PlanStage {
     for (const input of [controls.grid, controls.clearances, controls.labels, ...controls.units]) input.disabled = three;
     const show = controls.displayBar.querySelector<HTMLElement>(".plandl-show");
     if (show) show.title = three ? "These change the 2D drawing" : "";
+    // Roof means nothing from inside: dimmed while walking, never removed, so the view bar keeps its shape.
+    controls.roof.disabled = this.viewer?.isWalking === true;
   }
 
   /** Extra options for renderSvg while the Sun panel is open in 2D: the sunlit floor, and the compass. */
@@ -187,8 +204,13 @@ export class PlanStage {
   show(plan: ResolvedPlan, storey?: string): void {
     this.plan = plan;
     const index = storey === undefined ? undefined : plan.storeys?.findIndex((candidate) => candidate.name === storey);
-    this.storey = index === undefined || index < 0 ? undefined : index;
-    if (this.mode === "3d") void this.show3d();
+    const chosen = index === undefined || index < 0 ? undefined : index;
+    const moved = chosen !== this.storey;
+    this.storey = chosen;
+    // Choosing another storey while walking takes you there.
+    if (this.mode === "3d") void this.show3d().then(() => {
+      if (moved && this.viewer?.isWalking) this.viewer.startWalk(this.storey ?? 0);
+    });
   }
 
   /** The plan has errors: show the message in the drawing's place. */
@@ -219,6 +241,11 @@ export class PlanStage {
         if (!this.viewer) {
           this.viewer = new module.PlanViewer3D(this.box);
           this.viewer.onRender = () => this.turnCompass();
+          this.viewer.onWalkChange = (walking) => {
+            this.walkButton.setAttribute("aria-pressed", String(walking));
+            this.hint.hidden = !walking;
+            this.parts.controls.roof.disabled = walking;
+          };
         }
         this.status.textContent = "";
       } catch (error) {

@@ -26,7 +26,10 @@
     {{- if .stored -}}{{- $editorLink = printf "%s%s" $manifest.editor .id -}}{{- end -}}
   {{- end -}}
 {{- end -}}
-<figure class="plandl-view not-prose" data-plan="{{ .name }}" data-source="{{ $source }}" data-alt="{{ .alt }}">
+{{- /* A site's placed plans, by hash (generate-site.mjs writes <name>.placed.json for a plan with PLAN lines). */ -}}
+{{- $placed := "" -}}
+{{- if fileExists (printf "%s.placed.json" $base) -}}{{- $placed = readFile (printf "%s.placed.json" $base) -}}{{- end -}}
+<figure class="plandl-view not-prose" data-plan="{{ .name }}" data-source="{{ $source }}" data-alt="{{ .alt }}"{{ with $placed }} data-placed="{{ . }}"{{ end }}>
   <div class="plandl-view-canvas"><noscript><img src="{{ printf "examples/%s.svg" .name | relURL }}" alt="{{ .alt }}"></noscript></div>
   <figcaption>{{ partial "plandl-controls.html" (dict "turn" (not .sourcePanel) "sourcePanel" (cond .sourcePanel $panelID "") "editorLink" $editorLink) }}</figcaption>
 </figure>

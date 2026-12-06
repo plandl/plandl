@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
+import { planFinder } from "@plandl/cli";
+import { parsePlan, placementOptions } from "@plandl/parser";
 import { resolvePlan } from "@plandl/core";
 import { renderSvg } from "@plandl/renderer";
 import { normalizeDegrees, northVector, screenBearing } from "@plandl/renderer-3d";
@@ -11,9 +12,11 @@ import { rememberedNorth, rememberNorth } from "../../playground/dist/sun-panel.
 const close = (actual, expected, label) =>
   assert.ok(Math.abs(actual - expected) <= 1e-9, `${label}: ${actual} is not ${expected}`);
 
-function example(name) {
+async function example(name) {
   const parsed = parsePlan(readFileSync(`examples/${name}.plandl`, "utf8"));
-  return resolvePlan(parsed.document, parsed.diagnostics);
+  // A site finds its placed plans in the folder next to it, as plandl check does.
+  const finder = await planFinder(`examples/${name}.plandl`, parsed.document, { offline: true });
+  return resolvePlan(parsed.document, parsed.diagnostics, finder ? placementOptions(finder) : undefined);
 }
 
 test("north is kept to 0–360 degrees", () => {
@@ -50,15 +53,16 @@ test("a bearing on screen is measured clockwise from straight up", () => {
   }
 });
 
-test("no compass without north", () => {
-  const plan = example("carport");
+test("no compass without north", async () => {
+  const plan = await example("carport");
   assert.doesNotMatch(renderSvg(plan, { grid: true, keepGridSpace: true }), /plandl-compass/);
   assert.match(renderSvg(plan, { north: 0 }), /class="plandl-compass" data-north="0"/);
 });
 
-test("the compass turns to north in the corner, clear of the plan and the grid markers", () => {
-  for (const name of ["carport", "diagonal-walls"]) {
-    const plan = example(name);
+test("the compass turns to north in the corner, clear of the plan and the grid markers", async () => {
+  for (const name of ["carport", "diagonal-walls", "site-three-houses"]) {
+    const plan = await example(name);
+    assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), [], name);
     for (const options of [{ grid: true, keepGridSpace: true }, { grid: false, keepGridSpace: true }, { grid: true }, {}]) {
       const svg = renderSvg(plan, { ...options, north: 397 });
       const label = `${name} ${JSON.stringify(options)}`;

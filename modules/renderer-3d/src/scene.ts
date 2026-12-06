@@ -13,6 +13,8 @@ import {
   openingHeights,
   openingInward,
   POOL_WATER_DROP,
+  TREE_CROWN_BASE,
+  TREE_TRUNK,
   RAILING_HEIGHT,
   SLAB_THICKNESS,
   stairFrame,
@@ -51,7 +53,9 @@ export type Material =
   | "sanitary"
   | "appliance"
   | "car"
-  | "water";
+  | "water"
+  | "foliage"
+  | "ceiling";
 
 export type SolidKind =
   | "wall"
@@ -72,6 +76,8 @@ export interface Solid {
   /** Top and bottom faces; also the sides unless `sides` is set. */
   material: Material;
   sides?: Material;
+  /** The bottom face, where it is not `material`: the ceiling under a floor slab. */
+  under?: Material;
   /** Index of the storey it belongs to, lowest first (0 for a plan without STOREY). */
   storey: number;
   /** A roof or ceiling over its storey: hidden when the storeys are cut away at that storey, unless the roof is shown. */
@@ -357,8 +363,23 @@ const FURNITURE_MATERIALS: Readonly<Record<FurnitureType, Material>> = {
   CAR: "car",
   BENCH: "wood",
   HEATER: "appliance",
-  POOL: "water"
+  POOL: "water",
+  TREE: "foliage",
+  BUSH: "foliage",
+  BARBECUE: "appliance"
 };
+
+/** A round plant's outline: a 16-sided polygon inscribed in its square footprint. */
+function roundOutline(footprint: readonly Point[]): Point[] {
+  const xs = footprint.map((point) => point.x);
+  const ys = footprint.map((point) => point.y);
+  const centre = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+  const radius = Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2;
+  return Array.from({ length: 16 }, (_, k) => {
+    const angle = (k * Math.PI) / 8;
+    return { x: centre.x + radius * Math.cos(angle), y: centre.y + radius * Math.sin(angle) };
+  });
+}
 
 /** A garage door's panel, shut, mm thick. */
 const GARAGE_DOOR_PANEL = 50;
@@ -490,6 +511,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
         kind: roof ? "roof" : "slab",
         material: kind,
         sides: OUTSIDE_MATERIAL,
+        under: "ceiling",
         storey: roof ? level - 1 : level,
         ...(roof ? { ceiling: true } : {}),
         footprint: rect,
@@ -498,7 +520,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       });
     });
     // Under each wall of the storey above, and over each wall of the storey below: the slab's edge, 1mm under the
-    // floor so it never fights the floor's surface.
+    // floor and 1mm above the ceiling, so it never fights either surface.
     for (const [from, ceiling] of [[level, false], [level - 1, true]] as const) {
       const storey = storeys[from];
       if (!storey) continue;
@@ -512,7 +534,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
           storey: from,
           ...(ceiling ? { ceiling: true } : {}),
           footprint,
-          bottom: L - SLAB_THICKNESS,
+          bottom: L - SLAB_THICKNESS + 1,
           top: L - 1
         });
       });
@@ -522,7 +544,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       for (const stair of storeys[level]!.part.stairs) {
         if (stair.stair?.part !== "TOP") continue;
         const { floor } = stairSteps(stair, inset);
-        if (floor) add({ id: `stair:${stair.name}:floor`, kind: "slab", material: "floor", sides: OUTSIDE_MATERIAL, storey: level, footprint: floor, bottom: L - SLAB_THICKNESS, top: L });
+        if (floor) add({ id: `stair:${stair.name}:floor`, kind: "slab", material: "floor", sides: OUTSIDE_MATERIAL, under: "ceiling", storey: level, footprint: floor, bottom: L - SLAB_THICKNESS, top: L });
       }
     }
   }
@@ -536,13 +558,21 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
 
     // Walls, cut where openings pass through them: below a window's sill and above every head the wall goes on.
     const walls = part.walls.filter((wall) => wall.thickness > 0);
+    // Where walls meet, a join fills the corner. The walls run into it, so they are cut back to its edge: two tops in
+    // one plane would fight in the shadow map and show the junction darker than the walls.
+    const joins = wallJoins(walls);
     walls.forEach((wall, wallIndex) => {
       // Every wall's top is one colour, dark like the walls of the drawing, so walls running into each other show no seam.
       const sides: Material = wall.type === "OUTER" ? "outer-wall" : "inner-wall";
       const high = direction(wall).length;
       let cursor = 0;
-      const piece = (suffix: string, from: number, to: number, bottom: number, height: number): void =>
-        add({ id: `wall:${storey.name ?? ""}:${wallIndex}${suffix}`, kind: "wall", material: "wall-top", sides, storey: index, footprint: wallSlice(wall, from, to), bottom, top: height });
+      const piece = (suffix: string, from: number, to: number, bottom: number, height: number): void => {
+        let footprints = [wallSlice(wall, from, to)];
+        for (const join of joins) footprints = footprints.flatMap((footprint) => subtractConvex(footprint, join.square));
+        footprints.forEach((footprint, part) => {
+          add({ id: `wall:${storey.name ?? ""}:${wallIndex}${suffix}${part > 0 ? `~${part}` : ""}`, kind: "wall", material: "wall-top", sides, storey: index, footprint, bottom, top: height });
+        });
+      };
       for (const [cut, { from, to, opening }] of openingsIn(wall, openings).entries()) {
         if (from > cursor + EPSILON) piece(`:${cut}`, cursor, from, L, top);
         if (opening.type === "WINDOW") piece(`:${cut}:sill`, from, to, L, L + heights.sill);
@@ -552,7 +582,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       }
       if (high > cursor + EPSILON) piece(":end", cursor, high, L, top);
     });
-    wallJoins(walls).forEach((join, joinIndex) => {
+    joins.forEach((join, joinIndex) => {
       add({ id: `wall:${storey.name ?? ""}:join:${joinIndex}`, kind: "wall", material: "wall-top", sides: join.outer ? "outer-wall" : "inner-wall", storey: index, footprint: join.square, bottom: L, top });
     });
 
@@ -625,6 +655,18 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       if (item.type === "POOL") {
         // The water, POOL_WATER_DROP below the deck, filling the hole in the slab down to the slab's underside.
         add({ id: `furniture${line}`, kind: "furniture", material: "water", storey: index, footprint, bottom: L - SLAB_THICKNESS, top: L - POOL_WATER_DROP });
+      } else if (item.type === "TREE") {
+        // Its trunk, TREE_TRUNK square at the middle, under a round crown from TREE_CROWN_BASE to its height.
+        const crown = roundOutline(item.footprint);
+        const xs = crown.map((point) => point.x);
+        const ys = crown.map((point) => point.y);
+        const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+        const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+        const half = TREE_TRUNK / 2;
+        add({ id: `furniture${line}:trunk`, kind: "furniture", material: "wood", storey: index, footprint: rectangle(cx - half, cy - half, cx + half, cy + half), bottom: L, top: L + TREE_CROWN_BASE });
+        add({ id: `furniture${line}`, kind: "furniture", material: "foliage", storey: index, footprint: crown, bottom: L + TREE_CROWN_BASE, top: L + height });
+      } else if (item.type === "BUSH") {
+        add({ id: `furniture${line}`, kind: "furniture", material: "foliage", storey: index, footprint: roundOutline(item.footprint), bottom: L, top: L + height });
       } else if (item.type === "SHOWER") {
         add({ id: `furniture${line}:tray`, kind: "furniture", material: "sanitary", storey: index, footprint, bottom: L, top: L + SHOWER_TRAY });
         add({ id: `furniture${line}`, kind: "furniture", material: "glass", storey: index, footprint, bottom: L + SHOWER_TRAY, top: L + height });
@@ -647,11 +689,23 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
     }
   });
 
+  // A site's placed plans: each built as a model of its own, every storey, and moved onto the site. The site is one
+  // level, so its storey list runs as high as its tallest placed plan, for cutting the houses away storey by storey.
+  let sceneStoreys: SceneStorey[] = storeys.map(({ part: _part, ...storey }) => storey);
+  for (const placement of plan.plans ?? []) {
+    const child = buildScene(placement.plan);
+    const { offset } = placement;
+    for (const solid of child.solids) {
+      solids.push({ ...solid, id: `${placement.name}/${solid.id}`, footprint: solid.footprint.map((point) => ({ x: point.x + offset.x, y: point.y + offset.y })) });
+    }
+    if (child.storeys.length > sceneStoreys.length) sceneStoreys = [sceneStoreys[0]!, ...child.storeys.slice(1)];
+  }
+
   const xs = solids.flatMap((solid) => solid.footprint.map((point) => point.x));
   const ys = solids.flatMap((solid) => solid.footprint.map((point) => point.y));
   const zs = solids.flatMap((solid) => [solid.bottom, solid.top]);
   return {
-    storeys: storeys.map(({ part: _part, ...storey }) => storey),
+    storeys: sceneStoreys,
     solids,
     ground: -SLAB_THICKNESS,
     bounds: {

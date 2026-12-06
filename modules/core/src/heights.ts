@@ -69,8 +69,17 @@ export const FURNITURE_HEIGHTS: Readonly<Record<FurnitureType, number>> = Object
   /** A sauna heater (stove) with its stones. */
   HEATER: 700,
   /** The water lies below the deck (POOL_WATER_DROP), so a pool stands no height above the floor. */
-  POOL: 0
+  POOL: 0,
+  /** A small garden tree (birch, rowan, crab apple), to the top of its crown; the crown starts at TREE_CROWN_BASE. */
+  TREE: 6000,
+  /** A garden shrub. */
+  BUSH: 1000,
+  /** A grill with its lid shut. */
+  BARBECUE: 1100
 });
+
+/** TREE: the underside of its crown, high enough to sit and walk beneath, mm. */
+export const TREE_CROWN_BASE = 2200;
 
 /** POOL: how far the water's surface lies below the deck round it, mm. */
 export const POOL_WATER_DROP = 150;

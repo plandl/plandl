@@ -10,6 +10,7 @@ import {
   PCFSoftShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
+  Raycaster,
   Scene,
   ShapeUtils,
   SRGBColorSpace,
@@ -21,10 +22,13 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Point } from "@plandl/core";
 import { anticlockwise } from "./geometry.js";
 import type { Material, Scene3D, Solid } from "./scene.js";
-import { northVector, screenBearing, sunVector } from "./sun.js";
+import { normalizeDegrees, northVector, screenBearing, sunVector } from "./sun.js";
+import { EYE_HEIGHT, WalkWorld } from "./walk.js";
+import type { Walker } from "./walk.js";
 
 // The three.js view of a Scene3D: drag to orbit, right-drag (or two fingers) to pan, pinch to zoom, or scroll once the
-// model has been clicked.
+// model has been clicked. Walk mode puts the camera at eye height inside the house instead (walk.ts moves it): drag
+// to look round, W A S D or the arrow keys to walk, click the floor to walk there, Esc to stop.
 // It draws only when something changes. The world is in metres with Z up, the plan's X and Y as drawn.
 // Ideas from @chanmeng666/archlang-3d (MIT): cut the building away above a chosen storey, and keep a view button that
 // puts the camera back.
@@ -48,7 +52,9 @@ const COLOURS: Readonly<Record<Material, string>> = {
   sanitary: "#fbfcfd",
   appliance: "#c3ccd6",
   car: "#3f6aa6",
-  water: "#4f9fd6"
+  water: "#4f9fd6",
+  foliage: "#6f9a5b",
+  ceiling: "#f1eee7"
 };
 
 const SEE_THROUGH: ReadonlySet<Material> = new Set(["glass", "railing"]);
@@ -81,7 +87,7 @@ interface Bucket {
 }
 
 /** A solid's top and bottom faces, and its sides, as flat-shaded triangles in metres. */
-function prism(solid: Solid, caps: Bucket, sides: Bucket): void {
+function prism(solid: Solid, caps: Bucket, sides: Bucket, under: Bucket = caps): void {
   const outline = anticlockwise(solid.footprint).map((point: Point) => new Vector2(point.x / 1000, point.y / 1000));
   const bottom = solid.bottom / 1000;
   const top = solid.top / 1000;
@@ -93,8 +99,8 @@ function prism(solid: Solid, caps: Bucket, sides: Bucket): void {
       caps.normals.push(0, 0, 1);
     }
     for (const index of [a, c, b]) {
-      caps.positions.push(outline[index]!.x, outline[index]!.y, bottom);
-      caps.normals.push(0, 0, -1);
+      under.positions.push(outline[index]!.x, outline[index]!.y, bottom);
+      under.normals.push(0, 0, -1);
     }
   }
   for (let index = 0; index < outline.length; index += 1) {
@@ -130,6 +136,18 @@ export class PlanViewer3D {
   private options: ViewOptions = {};
   private frame = 0;
   private readonly resize: ResizeObserver;
+  private walking?: {
+    world: WalkWorld;
+    walker: Walker;
+    keys: Set<string>;
+    target?: { x: number; y: number };
+    last: number;
+    loop: number;
+    drag?: { x: number; y: number; moved: boolean };
+  };
+  private readonly raycaster = new Raycaster();
+  /** Called when walk mode starts or stops, so the host can show it. */
+  onWalkChange?: (walking: boolean) => void;
 
   constructor(container: HTMLElement) {
     this.canvas = document.createElement("canvas");
@@ -175,6 +193,168 @@ export class PlanViewer3D {
     }
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(this.canvas);
+    this.canvas.tabIndex = 0;
+    this.canvas.addEventListener("pointerdown", (event) => this.walkPointerDown(event));
+    this.canvas.addEventListener("pointermove", (event) => this.walkPointerMove(event));
+    this.canvas.addEventListener("pointerup", (event) => this.walkPointerUp(event));
+    this.canvas.addEventListener("keydown", (event) => this.walkKey(event, true));
+    this.canvas.addEventListener("keyup", (event) => this.walkKey(event, false));
+    this.canvas.addEventListener("blur", () => this.walking?.keys.clear());
+  }
+
+  /** Whether walk mode is on. */
+  get isWalking(): boolean {
+    return this.walking !== undefined;
+  }
+
+  /**
+   * Walks into the model on a storey (index, lowest first): the camera goes to eye height in its biggest room, every
+   * storey and the roof are shown, and doors stand open. False when there is no floor to stand on.
+   */
+  startWalk(storey = 0): boolean {
+    if (!this.model) return false;
+    const world = new WalkWorld(this.model);
+    const walker = world.start(storey) ?? world.start(0);
+    if (!walker) return false;
+    const was = this.walking !== undefined;
+    if (this.walking) cancelAnimationFrame(this.walking.loop);
+    this.walking = { world, walker, keys: new Set(), last: 0, loop: 0 };
+    this.controls.enabled = false;
+    this.camera.fov = 70;
+    this.camera.updateProjectionMatrix();
+    this.canvas.focus({ preventScroll: true });
+    this.set(this.options);
+    this.place();
+    if (!was) this.onWalkChange?.(true);
+    return true;
+  }
+
+  /** Leaves walk mode and goes back to the view from outside. */
+  stopWalk(): void {
+    if (!this.walking) return;
+    cancelAnimationFrame(this.walking.loop);
+    this.walking = undefined;
+    this.controls.enabled = true;
+    this.camera.fov = 40;
+    this.camera.updateProjectionMatrix();
+    this.set(this.options);
+    this.resetView();
+    this.onWalkChange?.(false);
+  }
+
+  /** Puts the camera at the walker's eyes. */
+  private place(): void {
+    const walking = this.walking;
+    if (!walking) return;
+    const { x, y, z, heading, pitch } = walking.walker;
+    const eye = new Vector3(x / 1000, y / 1000, (z + EYE_HEIGHT) / 1000);
+    this.camera.position.copy(eye);
+    this.camera.lookAt(eye.clone().add(new Vector3(Math.cos(heading) * Math.cos(pitch), Math.sin(heading) * Math.cos(pitch), Math.sin(pitch))));
+    this.render();
+  }
+
+  private walkPointerDown(event: PointerEvent): void {
+    if (!this.walking) return;
+    this.walking.drag = { x: event.clientX, y: event.clientY, moved: false };
+    this.canvas.setPointerCapture(event.pointerId);
+    this.canvas.focus({ preventScroll: true });
+  }
+
+  private walkPointerMove(event: PointerEvent): void {
+    const walking = this.walking;
+    if (!walking?.drag) return;
+    const dx = event.clientX - walking.drag.x;
+    const dy = event.clientY - walking.drag.y;
+    if (!walking.drag.moved && Math.hypot(dx, dy) < 4) return;
+    walking.drag = { x: event.clientX, y: event.clientY, moved: true };
+    // Drag the view: right turns left, as if pulling the scene round.
+    walking.walker.heading += dx * 0.005;
+    walking.walker.pitch = Math.max(-1.1, Math.min(1.1, walking.walker.pitch + dy * 0.004));
+    walking.target = undefined;
+    this.place();
+  }
+
+  /** A click without a drag on a floor walks there. */
+  private walkPointerUp(event: PointerEvent): void {
+    const walking = this.walking;
+    if (!walking?.drag) return;
+    const clicked = !walking.drag.moved;
+    walking.drag = undefined;
+    if (!clicked) return;
+    const box = this.canvas.getBoundingClientRect();
+    const pointer = new Vector2(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1);
+    this.raycaster.setFromCamera(pointer, this.camera);
+    const meshes = this.buckets.map((bucket) => bucket.mesh!).filter((mesh) => mesh.visible && mesh.material !== this.ghost);
+    const hit = this.raycaster.intersectObjects([...meshes, this.ground], false)[0];
+    if (!hit || !hit.face || hit.face.normal.z < 0.7) return;
+    walking.target = { x: hit.point.x * 1000, y: hit.point.y * 1000 };
+    this.walkLoop();
+  }
+
+  private walkKey(event: KeyboardEvent, down: boolean): void {
+    const walking = this.walking;
+    if (!walking || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === "Escape") {
+      if (down) this.stopWalk();
+      event.preventDefault();
+      return;
+    }
+    const key = { ArrowUp: "forward", w: "forward", W: "forward", ArrowDown: "back", s: "back", S: "back", ArrowLeft: "left", ArrowRight: "right", a: "strafe-left", A: "strafe-left", d: "strafe-right", D: "strafe-right", Shift: "run" }[event.key];
+    if (!key) return;
+    event.preventDefault();
+    if (down) walking.keys.add(key);
+    else walking.keys.delete(key);
+    if (down && key !== "run") walking.target = undefined;
+    this.walkLoop();
+  }
+
+  /** Moves the walker every frame while a key is held or it walks to a clicked spot. */
+  private walkLoop(): void {
+    const walking = this.walking;
+    if (!walking || walking.loop) return;
+    walking.last = performance.now();
+    const tick = (now: number): void => {
+      if (this.walking !== walking) return;
+      walking.loop = 0;
+      const seconds = Math.min(0.1, (now - walking.last) / 1000);
+      walking.last = now;
+      const { keys } = walking;
+      let walker = walking.walker;
+      const speed = (keys.has("run") ? 3000 : 1400) * seconds;
+      const turn = 1.8 * seconds;
+      if (keys.has("left")) walker = { ...walker, heading: walker.heading + turn };
+      if (keys.has("right")) walker = { ...walker, heading: walker.heading - turn };
+      let forward = (keys.has("forward") ? 1 : 0) - (keys.has("back") ? 1 : 0);
+      let side = (keys.has("strafe-left") ? 1 : 0) - (keys.has("strafe-right") ? 1 : 0);
+      if (walking.target) {
+        const dx = walking.target.x - walker.x;
+        const dy = walking.target.y - walker.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance < 50) {
+          walking.target = undefined;
+        } else {
+          const step = Math.min(distance, speed);
+          const moved = walking.world.move(walker, (dx / distance) * step, (dy / distance) * step);
+          // Stuck against something: give up rather than push at it.
+          if (Math.hypot(moved.x - walker.x, moved.y - walker.y) < step * 0.2) walking.target = undefined;
+          walker = { ...moved, heading: Math.atan2(dy, dx) };
+          forward = side = 0;
+        }
+      }
+      if (forward || side) {
+        const length = Math.hypot(forward, side);
+        const cos = Math.cos(walker.heading);
+        const sin = Math.sin(walker.heading);
+        const dx = ((forward * cos - side * sin) / length) * speed;
+        const dy = ((forward * sin + side * cos) / length) * speed;
+        walker = walking.world.move(walker, dx, dy);
+      }
+      walking.walker = walker;
+      this.place();
+      const busy = walking.target !== undefined || [...keys].some((key) => key !== "run");
+      if (busy) walking.loop = requestAnimationFrame(tick);
+    };
+    walking.loop = requestAnimationFrame(tick);
   }
 
   /** Shows a new model. The camera stays where it is unless `resetCamera` or this is the first model. */
@@ -196,7 +376,7 @@ export class PlanViewer3D {
       }
       return bucket;
     };
-    for (const solid of model.solids) prism(solid, bucketFor(solid.material, solid), bucketFor(solid.sides ?? solid.material, solid));
+    for (const solid of model.solids) prism(solid, bucketFor(solid.material, solid), bucketFor(solid.sides ?? solid.material, solid), bucketFor(solid.under ?? solid.material, solid));
     this.buckets = [...buckets.values()];
     for (const bucket of this.buckets) {
       const geometry = new BufferGeometry();
@@ -215,7 +395,14 @@ export class PlanViewer3D {
     const size = Math.max(max.x - min.x, max.y - min.y) / 1000;
     this.ground.scale.set(size * 6, size * 6, 1);
     this.ground.position.set((min.x + max.x) / 2000, (min.y + max.y) / 2000, model.ground / 1000 - 0.002);
-    if (first || resetCamera) this.resetView();
+    if (this.walking) {
+      // The plan changed while walking: keep walking from the same spot if it is still free, else start again.
+      const world = new WalkWorld(model);
+      const { walker } = this.walking;
+      const floor = world.floorAt(walker.x, walker.y, walker.z);
+      if (Math.abs(floor - walker.z) <= 1 && !world.blocked(walker.x, walker.y, floor)) this.walking.world = world;
+      else if (!this.startWalk(0)) this.stopWalk();
+    } else if (first || resetCamera) this.resetView();
     this.set(options);
   }
 
@@ -225,12 +412,14 @@ export class PlanViewer3D {
     const model = this.model;
     if (!model) return;
     const highest = model.storeys.length - 1;
-    const cut = Math.min(options.storey ?? highest, highest);
+    // Walking, the whole house stands round you, roofed, with its doors open.
+    const walking = this.walking !== undefined;
+    const cut = walking ? highest : Math.min(options.storey ?? highest, highest);
     for (const bucket of this.buckets) {
-      const shown = bucket.storey < cut || (bucket.storey === cut && (!bucket.ceiling || options.roof === true));
+      const shown = (bucket.storey < cut || (bucket.storey === cut && (!bucket.ceiling || options.roof === true || walking))) && !(walking && bucket.material === "door");
       // A cut-away solid still shades what is below it; those that cast no shadow simply go.
       bucket.mesh!.material = shown ? this.materials.get(bucket.material)! : this.ghost;
-      bucket.mesh!.visible = shown || !NO_SHADOW.has(bucket.material);
+      bucket.mesh!.visible = (shown || !NO_SHADOW.has(bucket.material)) && !(walking && bucket.material === "door");
     }
     this.light.visible = true;
     const sun = options.sun;
@@ -284,6 +473,10 @@ export class PlanViewer3D {
   /** Puts the camera back: looking at the whole plan from the front left, above it. */
   resetView(): void {
     if (!this.model) return;
+    if (this.walking) {
+      this.stopWalk();
+      return;
+    }
     const { min, max } = this.model.bounds;
     const centre = new Vector3((min.x + max.x) / 2000, (min.y + max.y) / 2000, (min.z + max.z) / 4000);
     const radius = Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2000;
@@ -297,6 +490,7 @@ export class PlanViewer3D {
   /** Looks straight down on the plan, top of the drawing up. */
   topView(): void {
     if (!this.model) return;
+    if (this.walking) this.stopWalk();
     const { min, max } = this.model.bounds;
     const centre = new Vector3((min.x + max.x) / 2000, (min.y + max.y) / 2000, 0);
     const radius = Math.max(max.x - min.x, (max.y - min.y) * this.camera.aspect) / 2000;
@@ -333,8 +527,10 @@ export class PlanViewer3D {
   /**
    * Which way north points on screen, in degrees clockwise from straight up, when north is `north` degrees clockwise
    * from the top of the drawing: a step north on the ground at the point the camera looks at, projected to the screen.
+   * While walking, the camera looks along the walker's heading, so straight up is ahead and north is turned from it.
    */
   northOnScreen(north: number): number {
+    if (this.walking) return normalizeDegrees((this.walking.walker.heading * 180) / Math.PI - 90 + north);
     const target = this.controls.target;
     const step = Math.max(0.5, this.camera.position.distanceTo(target) * 0.05);
     const direction = northVector(north);
@@ -344,6 +540,7 @@ export class PlanViewer3D {
   }
 
   dispose(): void {
+    if (this.walking) cancelAnimationFrame(this.walking.loop);
     this.resize.disconnect();
     cancelAnimationFrame(this.frame);
     this.controls.dispose();
