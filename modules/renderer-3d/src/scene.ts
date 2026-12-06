@@ -6,6 +6,7 @@ import {
   DEFAULT_STOREY_HEIGHT,
   DOOR_LEAF_THICKNESS,
   doorFrame,
+  doorLeafGeometry,
   FURNITURE_HEIGHTS,
   HEIGHT_DEFINITIONS,
   isDiagonal,
@@ -23,7 +24,8 @@ import {
   treadsPerFlight,
   wallPoints
 } from "@plandl/core";
-import type { FurnitureType, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall } from "@plandl/core";
+import type { FurnitureType, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType } from "@plandl/core";
+import { chairsOf, furnitureParts } from "./furniture.js";
 import { area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
 
 // The 3D model of a plan, as plain data: every solid is a floor polygon (plan millimetres, X right, Y up) raised
@@ -33,12 +35,14 @@ import { area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./ge
 // Idea from @chanmeng666/archlang-3d (MIT): keep a plain scene description between the plan and the meshes, name each
 // solid for its plan element, and list every height the plan does not state as an assumption.
 
-/** What a solid's surfaces are made of; the viewer picks a colour for each. */
+/** What a solid's surfaces are made of; the viewer picks a colour, and for some a texture, for each. */
 export type Material =
   | "wall-top"
   | "outer-wall"
   | "inner-wall"
   | "floor"
+  | "tile"
+  | "concrete"
   | "roof"
   | "terrace"
   | "carport"
@@ -54,7 +58,37 @@ export type Material =
   | "appliance"
   | "car"
   | "water"
-  | "foliage";
+  | "foliage"
+  | "leaf"
+  | "bark"
+  | "linen"
+  | "lacquer"
+  | "stone"
+  | "metal"
+  | "dark"
+  | "brake";
+
+/**
+ * How the viewer draws a part inside the box of its footprint and heights. Without one it is a plain prism. `rounded`:
+ * a convex footprint with its edges rounded off by `radius`; `round`: a curved side, for a footprint that is a circle
+ * or an oval in short pieces; `ellipsoid`: an ellipsoid filling the box, bumped in by up to `rough` of its radius;
+ * `roller`: a cylinder lying along the footprint's first edge. `taper` scales a prism's top face about its middle.
+ */
+export interface Form {
+  shape?: "rounded" | "round" | "ellipsoid" | "roller";
+  radius?: number;
+  taper?: number;
+  rough?: number;
+}
+
+/** One piece of what a solid looks like: a footprint raised between two heights, of one material, in some form. */
+export interface Part {
+  material: Material;
+  footprint: Point[];
+  bottom: number;
+  top: number;
+  form?: Form;
+}
 
 export type SolidKind =
   | "wall"
@@ -84,6 +118,14 @@ export interface Solid {
   /** Bottom and top, millimetres above the first storey's floor. */
   bottom: number;
   top: number;
+  /** A floor's surface, where it is not `material`: tiles in a bathroom, concrete in a garage. */
+  finish?: Material;
+  /**
+   * What the viewer draws in place of the plain block: a bed's frame, mattress and pillows, a window's frame and glass.
+   * The block (footprint, bottom, top) stays the solid's extent; parts keep to it, except small fittings and the few
+   * parts the furniture module names.
+   */
+  parts?: Part[];
 }
 
 export interface SceneStorey {
@@ -112,6 +154,11 @@ export interface Scene3D {
 
 const OUTSIDE_MATERIAL: Material = "outer-wall";
 
+/** Rounds a height to a tenth of a millimetre, like tidy() does footprints. */
+function round(value: number): number {
+  return Math.round(value * 10) / 10 + 0;
+}
+
 function storeysOf(plan: ResolvedPlan): Array<SceneStorey & { part: ResolvedPlan }> {
   if (!plan.storeys) return [{ elevation: 0, height: DEFAULT_STOREY_HEIGHT, part: plan }];
   return plan.storeys.map((storey) => ({
@@ -136,6 +183,15 @@ function lookup(values: readonly number[], value: number): number {
 interface Occupancy {
   cells: Map<string, CellKind>;
   halves: Array<{ outline: Point[]; kind: CellKind; cells: string[] }>;
+  /** Cells whose floor is not boards: tiles in wet rooms, concrete in a garage. */
+  finishes: Map<string, Material>;
+}
+
+/** The floor of a room of this type, where it is not boards. */
+function finishOf(type: RoomType | undefined): Material | undefined {
+  if (type === "BATHROOM" || type === "WC" || type === "UTILITY" || type === "SAUNA") return "tile";
+  if (type === "GARAGE") return "concrete";
+  return undefined;
 }
 
 function kindOf(space: ResolvedRoom): CellKind {
@@ -147,7 +203,7 @@ function kindOf(space: ResolvedRoom): CellKind {
 
 function occupancyOf(plan: ResolvedPlan, part: ResolvedPlan): Occupancy {
   const grid = plan.grid!;
-  const occupancy: Occupancy = { cells: new Map(), halves: [] };
+  const occupancy: Occupancy = { cells: new Map(), halves: [], finishes: new Map() };
   for (const space of allSpaces(part)) {
     const i0 = lookup(grid.x, space.bounds.minX);
     const i1 = lookup(grid.x, space.bounds.maxX);
@@ -158,6 +214,8 @@ function occupancyOf(plan: ResolvedPlan, part: ResolvedPlan): Occupancy {
     for (let i = i0; i < i1; i += 1) for (let j = j0; j < j1; j += 1) cells.push(`${i},${j}`);
     if (space.half) occupancy.halves.push({ outline: spaceOutline(space), kind: kindOf(space), cells });
     else for (const cell of cells) occupancy.cells.set(cell, kindOf(space));
+    const finish = space.type === "ROOM" && !space.half ? finishOf(space.roomType) : undefined;
+    if (finish) for (const cell of cells) occupancy.finishes.set(cell, finish);
   }
   return occupancy;
 }
@@ -172,7 +230,7 @@ function cellPieces(occupancy: Occupancy | undefined, cell: string, rect: Point[
     .filter((piece) => piece.polygon.length >= 3);
 }
 
-type SlabKey = "floor" | "terrace" | "carport" | "roof";
+type SlabKey = "floor" | "terrace" | "carport" | "roof" | "floor:tile" | "floor:concrete";
 
 /** The slab under a space of the storey above: its floor, or none for a stairwell or a void. */
 function slabAbove(kind: CellKind | undefined): SlabKey | undefined {
@@ -384,6 +442,47 @@ const GARAGE_DOOR_PANEL = 50;
 /** A shower tray under its glass enclosure, mm. */
 const SHOWER_TRAY = 100;
 
+/** A door handle's height above the floor, mm. */
+const HANDLE_HEIGHT = 1000;
+/** A window frame's members: their face width and their depth across the wall, mm. */
+const WINDOW_BAR = 60;
+const WINDOW_FRAME_DEPTH = 70;
+
+/**
+ * A window: its frame round the glass, upright glazing bars about every 900mm, a stone sill outside and a board inside.
+ * `part` makes a box in the opening's frame: `a` along it, `d` from its grid line into the room, `z` from the floor.
+ */
+function windowParts(
+  part: (material: Material, a0: number, a1: number, d0: number, d1: number, z0: number, z1: number, form?: Form) => Part,
+  width: number,
+  middle: number,
+  faces: { inside: number; outside: number },
+  heights: { sill: number; head: number }
+): Part[] {
+  const { sill, head } = heights;
+  const bar = Math.min(WINDOW_BAR, width / 6, (head - sill) / 6);
+  const half = Math.min(WINDOW_FRAME_DEPTH, faces.inside + faces.outside) / 2;
+  const d0 = middle - half;
+  const d1 = middle + half;
+  const lights = Math.max(1, Math.round(width / 900));
+  const parts: Part[] = [
+    part("glass", bar, width - bar, middle - 4, middle + 4, sill + bar, head - bar),
+    part("frame", 0, width, d0, d1, sill, sill + bar),
+    part("frame", 0, width, d0, d1, head - bar, head),
+    part("frame", 0, bar, d0, d1, sill + bar, head - bar),
+    part("frame", width - bar, width, d0, d1, sill + bar, head - bar)
+  ];
+  for (let k = 1; k < lights; k += 1) {
+    const a = width * k / lights;
+    parts.push(part("frame", a - bar / 2, a + bar / 2, d0, d1, sill + bar, head - bar));
+  }
+  if (sill > 0) {
+    parts.push(part("stone", -30, width + 30, -faces.outside - 45, d0, sill - 30, sill + 5));
+    parts.push(part("frame", -20, width + 20, d1, faces.inside + 25, sill - 20, sill + 15));
+  }
+  return parts;
+}
+
 /** Local (a, c) rectangles and wedges of a stair, in walking order, each one step up from the last. */
 function stairSteps(stair: ResolvedRoom, inset: number): { steps: Point[][]; floor: Point[] | undefined } {
   const flight = stair.stair!;
@@ -448,7 +547,8 @@ function stairSteps(stair: ResolvedRoom, inset: number): { steps: Point[][]; flo
 /**
  * Builds the 3D model of a resolved plan without errors. Storeys stand at their elevations; each has a floor slab at
  * its bottom (SLAB_THICKNESS deep, inside its HEIGHT), walls up to the slab above, openings cut through them at the
- * fixed heights in @plandl/core (heights.ts), stairs as solid steps, and furniture as blocks.
+ * fixed heights in @plandl/core (heights.ts), stairs as solid steps, and furniture as blocks at their standard heights
+ * with the shaped parts drawn in their place (furniture.ts).
  */
 export function buildScene(plan: ResolvedPlan): Scene3D {
   if (plan.diagnostics.some((diagnostic) => diagnostic.severity === "error")) throw new Error("Cannot build a 3D model of a plan with errors.");
@@ -459,7 +559,11 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
   const levels = [...storeys.map((storey) => storey.elevation), storeys.at(-1)!.elevation + storeys.at(-1)!.height];
   const solids: Solid[] = [];
   const add = (solid: Solid): void => {
-    if (solid.top - solid.bottom > EPSILON && solid.footprint.length >= 3 && area(solid.footprint) > 1) solids.push({ ...solid, footprint: tidy(solid.footprint) });
+    if (solid.top - solid.bottom > EPSILON && solid.footprint.length >= 3 && area(solid.footprint) > 1) {
+      const parts = solid.parts?.filter((part) => part.top - part.bottom > EPSILON && part.footprint.length >= 3 && area(part.footprint) > 1)
+        .map((part) => ({ ...part, footprint: tidy(part.footprint), bottom: round(part.bottom), top: round(part.top) }));
+      solids.push({ ...solid, footprint: tidy(solid.footprint), ...(parts ? { parts } : {}) });
+    }
   };
   const inset = plan.defaults.innerThickness / 2;
 
@@ -474,7 +578,8 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
     const pieces: Array<{ key: SlabKey; rect: Point[] }> = cellRectangles<SlabKey>(plan, (i, j) => {
       if (split.has(`${i},${j}`)) return undefined;
       const above = upper?.cells.get(`${i},${j}`);
-      if (above) return slabAbove(above);
+      const finish = upper?.finishes.get(`${i},${j}`);
+      if (above) return above === "room" && finish ? `floor:${finish}` as SlabKey : slabAbove(above);
       return roofed(lower?.cells.get(`${i},${j}`)) ? "roof" : undefined;
     });
     for (const cell of [...split].sort()) {
@@ -501,12 +606,14 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       for (const pool of pools) open = open.flatMap((polygon) => subtractConvex(polygon, pool));
       return open.map((rect) => ({ key: piece.key, rect }));
     });
-    slabs.forEach(({ key: kind, rect }, index) => {
+    slabs.forEach(({ key, rect }, index) => {
+      const [kind, finish] = key.split(":") as ["floor" | "terrace" | "carport" | "roof", Material | undefined];
       const roof = kind === "roof";
       add({
         id: `slab:${level}:${index}`,
         kind: roof ? "roof" : "slab",
         material: kind,
+        ...(finish ? { finish } : {}),
         sides: OUTSIDE_MATERIAL,
         storey: roof ? level - 1 : level,
         ...(roof ? { ceiling: true } : {}),
@@ -582,17 +689,44 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       const middle = (opening.faces.inside - opening.faces.outside) / 2;
       const thickness = Math.max(opening.faces.inside + opening.faces.outside, 2 * DOOR_LEAF_THICKNESS);
       const line = `@${opening.location.line}`;
+      const part = (material: Material, a0: number, a1: number, d0: number, d1: number, z0: number, z1: number, form?: Form): Part =>
+        ({ material, footprint: frame(a0, a1, d0, d1), bottom: L + z0, top: L + z1, ...(form ? { form } : {}) });
       if (opening.overhead) {
-        // A garage door (sectional, roller or tilt) shown shut: one panel across the opening at its inside face.
+        // A garage door (sectional, roller or tilt) shown shut: one panel across the opening at its inside face, in
+        // sections of a sectional door, slats of a roller door, or one sheet with ribs for a tilting door.
         const face = opening.faces.inside;
-        add({ id: `door${line}`, kind: "door", material: "door", storey: index, footprint: frame(0, width, face - GARAGE_DOOR_PANEL, face), bottom: L, top: L + heights.door });
+        const pitch = opening.overhead === "ROLLER" ? 100 : opening.overhead === "SECTIONAL" ? heights.door / Math.max(4, Math.round(heights.door / 550)) : 0;
+        const parts: Part[] = [];
+        if (pitch > 0) {
+          for (let z = 0; z < heights.door - 1; z += pitch) parts.push(part("lacquer", 0, width, face - GARAGE_DOOR_PANEL, face, z + 3, Math.min(heights.door, z + pitch) - 3, { shape: "rounded", radius: 3 }));
+          // A dark core in the middle shows through the joints between sections.
+          parts.push(part("dark", 0, width, face - GARAGE_DOOR_PANEL / 2 - 3, face - GARAGE_DOOR_PANEL / 2 + 3, 0, heights.door));
+        } else {
+          parts.push(part("lacquer", 0, width, face - GARAGE_DOOR_PANEL, face, 0, heights.door));
+          const ribs = Math.max(4, Math.round(width / 250));
+          for (let k = 1; k < ribs; k += 1) parts.push(part("lacquer", width * k / ribs - 15, width * k / ribs + 15, face - GARAGE_DOOR_PANEL - 15, face - GARAGE_DOOR_PANEL, 40, heights.door - 40));
+        }
+        add({ id: `door${line}`, kind: "door", material: "door", storey: index, footprint: frame(0, width, face - GARAGE_DOOR_PANEL, face), bottom: L, top: L + heights.door, parts });
       } else if (opening.type === "WINDOW") {
-        add({ id: `window${line}`, kind: "window", material: "glass", storey: index, footprint: frame(0, width, middle - 12, middle + 12), bottom: L + heights.sill, top: L + heights.head });
+        add({ id: `window${line}`, kind: "window", material: "glass", storey: index, footprint: frame(0, width, middle - 12, middle + 12), bottom: L + heights.sill, top: L + heights.head, parts: windowParts(part, width, middle, opening.faces, heights) });
       } else if (opening.type === "DOOR") {
         const jamb = doorFrame(width);
         add({ id: `door${line}:jamb:0`, kind: "door", material: "frame", storey: index, footprint: frame(0, jamb, middle - thickness / 2, middle + thickness / 2), bottom: L, top: L + heights.door });
         add({ id: `door${line}:jamb:1`, kind: "door", material: "frame", storey: index, footprint: frame(width - jamb, width, middle - thickness / 2, middle + thickness / 2), bottom: L, top: L + heights.door });
-        add({ id: `door${line}`, kind: "door", material: "door", storey: index, footprint: frame(jamb, width - jamb, middle - DOOR_LEAF_THICKNESS / 2, middle + DOOR_LEAF_THICKNESS / 2), bottom: L, top: L + heights.door - jamb });
+        // The leaf, and a lever handle on each face at the end away from the hinges.
+        const hingeAtEnd = Math.hypot(doorLeafGeometry(opening).hinge.x - opening.end.x, doorLeafGeometry(opening).hinge.y - opening.end.y) < 1;
+        const handle = hingeAtEnd ? jamb + 70 : width - jamb - 70;
+        const toward = hingeAtEnd ? 1 : -1;
+        const leaf = DOOR_LEAF_THICKNESS / 2;
+        const parts: Part[] = [part("door", jamb, width - jamb, middle - leaf, middle + leaf, 0, heights.door - jamb, { shape: "rounded", radius: 4 })];
+        for (const side of [-1, 1]) {
+          const near = middle + side * leaf;
+          const far = middle + side * (leaf + 12);
+          const lever = middle + side * (leaf + 50);
+          parts.push(part("metal", handle - 28, handle + 28, Math.min(near, far), Math.max(near, far), HANDLE_HEIGHT - 28, HANDLE_HEIGHT + 28, { shape: "rounded", radius: 5 }));
+          parts.push(part("metal", Math.min(handle, handle + toward * 130), Math.max(handle, handle + toward * 130), Math.min(far, lever), Math.max(far, lever), HANDLE_HEIGHT - 10, HANDLE_HEIGHT + 10, { shape: "rounded", radius: 8 }));
+        }
+        add({ id: `door${line}`, kind: "door", material: "door", storey: index, footprint: frame(jamb, width - jamb, middle - leaf, middle + leaf), bottom: L, top: L + heights.door - jamb, parts });
       }
     }
 
@@ -635,14 +769,17 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       });
     }
 
-    // Furniture: blocks at their standard heights. A shower is a tray under a glass enclosure.
+    // Furniture: each piece a block at its standard height, which the viewer draws as its parts (furniture.ts). A
+    // shower is a tray under a glass enclosure; a table's chairs are pieces of their own.
     for (const item of part.furniture) {
       const line = `@${item.location.line}`;
       const footprint = item.outline ?? item.footprint;
       const height = FURNITURE_HEIGHTS[item.type];
+      const looks = furnitureParts(item, L);
+      const parts = looks.main;
       if (item.type === "POOL") {
         // The water, POOL_WATER_DROP below the deck, filling the hole in the slab down to the slab's underside.
-        add({ id: `furniture${line}`, kind: "furniture", material: "water", storey: index, footprint, bottom: L - SLAB_THICKNESS, top: L - POOL_WATER_DROP });
+        add({ id: `furniture${line}`, kind: "furniture", material: "water", storey: index, footprint, bottom: L - SLAB_THICKNESS, top: L - POOL_WATER_DROP, parts });
       } else if (item.type === "TREE") {
         // Its trunk, TREE_TRUNK square at the middle, under a round crown from TREE_CROWN_BASE to its height.
         const crown = roundOutline(item.footprint);
@@ -651,15 +788,16 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
         const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
         const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
         const half = TREE_TRUNK / 2;
-        add({ id: `furniture${line}:trunk`, kind: "furniture", material: "wood", storey: index, footprint: rectangle(cx - half, cy - half, cx + half, cy + half), bottom: L, top: L + TREE_CROWN_BASE });
-        add({ id: `furniture${line}`, kind: "furniture", material: "foliage", storey: index, footprint: crown, bottom: L + TREE_CROWN_BASE, top: L + height });
+        add({ id: `furniture${line}:trunk`, kind: "furniture", material: "wood", storey: index, footprint: rectangle(cx - half, cy - half, cx + half, cy + half), bottom: L, top: L + TREE_CROWN_BASE, parts: looks.trunk ?? [] });
+        add({ id: `furniture${line}`, kind: "furniture", material: "foliage", storey: index, footprint: crown, bottom: L + TREE_CROWN_BASE, top: L + height, parts });
       } else if (item.type === "BUSH") {
-        add({ id: `furniture${line}`, kind: "furniture", material: "foliage", storey: index, footprint: roundOutline(item.footprint), bottom: L, top: L + height });
+        add({ id: `furniture${line}`, kind: "furniture", material: "foliage", storey: index, footprint: roundOutline(item.footprint), bottom: L, top: L + height, parts });
       } else if (item.type === "SHOWER") {
-        add({ id: `furniture${line}:tray`, kind: "furniture", material: "sanitary", storey: index, footprint, bottom: L, top: L + SHOWER_TRAY });
-        add({ id: `furniture${line}`, kind: "furniture", material: "glass", storey: index, footprint, bottom: L + SHOWER_TRAY, top: L + height });
+        // The tray's block and the enclosure's: the enclosure's parts draw both.
+        add({ id: `furniture${line}:tray`, kind: "furniture", material: "sanitary", storey: index, footprint, bottom: L, top: L + SHOWER_TRAY, parts: [] });
+        add({ id: `furniture${line}`, kind: "furniture", material: "glass", storey: index, footprint, bottom: L + SHOWER_TRAY, top: L + height, parts });
       } else {
-        add({ id: `furniture${line}`, kind: "furniture", material: FURNITURE_MATERIALS[item.type], storey: index, footprint, bottom: L, top: L + height });
+        add({ id: `furniture${line}`, kind: "furniture", material: FURNITURE_MATERIALS[item.type], storey: index, footprint, bottom: L, top: L + height, parts });
       }
       const nightstands = item.nightstands?.length ?? 0;
       attachedParts(item).forEach((partFootprint, partIndex) => {
@@ -671,8 +809,12 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
           storey: index,
           footprint: partFootprint,
           bottom: L,
-          top: L + (nightstand ? NIGHTSTAND_HEIGHT : height)
+          top: L + (nightstand ? NIGHTSTAND_HEIGHT : height),
+          parts: looks.attached[partIndex] ?? []
         });
+      });
+      chairsOf(item, L).forEach((chair, chairIndex) => {
+        add({ id: `furniture${line}:chair:${chairIndex}`, kind: "furniture", material: "wood", storey: index, footprint: chair.footprint, bottom: L, top: chair.top, parts: chair.parts });
       });
     }
   });
@@ -696,7 +838,7 @@ function assumptions(plan: ResolvedPlan): Assumption[] {
   const list: Assumption[] = HEIGHT_DEFINITIONS
     .filter((entry) => entry.name !== "STOREY_HEIGHT" || !plan.storeys)
     .map((entry) => ({ name: entry.name, value: `${entry.value}mm`, description: entry.description }));
-  list.push({ name: "FURNITURE_HEIGHTS", value: "standard", description: "Furniture is a block as tall as its type's standard height" });
+  list.push({ name: "FURNITURE_HEIGHTS", value: "standard", description: "Furniture stands as tall as its type's standard height, drawn as a typical piece of that size" });
   list.push({ name: "DOORS", value: "closed", description: "Doors are shown closed, so they block sunlight" });
   return list;
 }

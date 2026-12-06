@@ -1,0 +1,159 @@
+// node --test modules/renderer-3d/test/*.test.mjs (after npm run build) — the shaped parts drawn for furniture,
+// windows and doors, the floor finishes, and the triangle meshes built from them.
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+import { parsePlan } from "@plandl/parser";
+import { resolvePlan, tableChairs, tableGeometry } from "@plandl/core";
+import { area, buildScene } from "@plandl/renderer-3d";
+import { ellipsoid, roller, rounded } from "../dist/mesh.js";
+
+function load(source) {
+  const parsed = parsePlan(source);
+  return resolvePlan(parsed.document, parsed.diagnostics);
+}
+
+const EXAMPLES = new URL("../../../examples/", import.meta.url);
+const examples = readdirSync(EXAMPLES).filter((name) => name.endsWith(".plandl"));
+const bounds = (points) => ({
+  x0: Math.min(...points.map((p) => p.x)), x1: Math.max(...points.map((p) => p.x)),
+  y0: Math.min(...points.map((p) => p.y)), y1: Math.max(...points.map((p) => p.y))
+});
+
+test("every part of every example stays near its solid, with a real footprint and a height", () => {
+  for (const name of examples) {
+    const scene = buildScene(load(readFileSync(new URL(name, EXAMPLES), "utf8")));
+    // A piece of furniture can be several solids (a corner sofa's wing, a shower's tray), so measure against them all.
+    const piece = (solid) => solid.id.split(":")[0];
+    for (const solid of scene.solids) {
+      if (!solid.parts) continue;
+      const together = scene.solids.filter((other) => piece(other) === piece(solid));
+      const box = bounds(together.flatMap((other) => other.footprint));
+      const low = Math.min(...together.map((other) => other.bottom));
+      const high = Math.max(...together.map((other) => other.top));
+      for (const part of solid.parts) {
+        const label = `${name} ${solid.id} ${part.material}`;
+        assert.ok(part.footprint.length >= 3, `${label}: footprint has ${part.footprint.length} corners`);
+        assert.ok(area(part.footprint) > 0, `${label}: footprint has no area`);
+        assert.ok(part.top > part.bottom, `${label}: top ${part.top} is not above bottom ${part.bottom}`);
+        // Handles, mirrors, sills and chair backs reach a little past the solid's footprint, never far.
+        const own = bounds(part.footprint);
+        // Window sills and door handles reach across the wall, so allow a wall's thickness for those.
+        const reach = solid.kind === "window" || solid.kind === "door" ? 500 : 200;
+        assert.ok(own.x0 >= box.x0 - reach && own.x1 <= box.x1 + reach && own.y0 >= box.y0 - reach && own.y1 <= box.y1 + reach,
+          `${label}: part ${JSON.stringify(own)} is more than ${reach}mm outside ${JSON.stringify(box)}`);
+        // The pool's water is drawn below the floor; everything else stays within the heights of its piece, apart from a
+        // bed's headboard or a TV on its stand, which rise above the piece's standard height but stay below 1.5m.
+        if (solid.material !== "water") {
+          assert.ok(part.bottom >= low - 300 && part.top <= Math.max(high + 300, low + 1500), `${label}: heights ${part.bottom}..${part.top} are far from ${low}..${high}`);
+        }
+      }
+    }
+  }
+});
+
+test("a rectangular table gets the chairs the plan drawing shows, a desk one", () => {
+  const source = (line) => [
+    "VERSION 1.0",
+    "GRID LINES_X=[5m] LINES_Y=[4m]",
+    "ROOM NAME=Room TYPE=LIVING X=[0,1] Y=[0,1]",
+    line
+  ].join("\n") + "\n";
+  const chairs = (scene) => scene.solids.filter((solid) => solid.id.includes(":chair:"));
+
+  const table = load(source("TABLE WALL=Room_LEFT OFFSET=800mm PADDING=900mm WIDTH=1800mm DEPTH=900mm"));
+  const item = table.furniture[0];
+  const expected = tableChairs(item.width, item.depth, item.chairs);
+  assert.ok(expected.perSide > 0);
+  assert.equal(chairs(buildScene(table)).length, expected.perSide * expected.sides.filter((side) => side === "FRONT" || side === "BACK").length
+    + expected.sides.filter((side) => side === "START" || side === "END").length);
+
+  const desk = load(source("DESK WALL=Room_TOP OFFSET=500mm WIDTH=1200mm"));
+  assert.equal(chairs(buildScene(desk)).length, 1);
+});
+
+test("a round or oval table gets the chairs of its core geometry", () => {
+  const plan = load(readFileSync(new URL("table-shapes.plandl", EXAMPLES), "utf8"));
+  const scene = buildScene(plan);
+  const shaped = plan.furniture.filter((furniture) => furniture.type === "TABLE" && furniture.shape);
+  assert.ok(shaped.length >= 2, "the example has round or oval tables");
+  for (const item of shaped) {
+    const expected = tableGeometry(item.width, item.depth, item.shape, item.chairs ?? []).chairs.length;
+    const drawn = scene.solids.filter((solid) => solid.id.startsWith(`furniture@${item.location.line}:chair:`)).length;
+    assert.ok(expected > 0);
+    assert.equal(drawn, expected, `table on line ${item.location.line}`);
+  }
+});
+
+test("wet rooms have tiled floors and a garage a concrete one", () => {
+  const plan = load([
+    "VERSION 1.0",
+    "GRID LINES_X=[3m,6m,10m] LINES_Y=[3m]",
+    "ROOM NAME=Bath TYPE=BATHROOM X=[0,1] Y=[0,1]",
+    "ROOM NAME=Garage TYPE=GARAGE X=[1,2] Y=[0,1]",
+    "ROOM NAME=Living TYPE=LIVING X=[2,3] Y=[0,1]",
+    "DOOR BETWEEN=[Bath,Garage] WIDTH=800mm AT=CENTER",
+    "DOOR BETWEEN=[Garage,Living] WIDTH=800mm AT=CENTER",
+    "DOOR BETWEEN=[OUTSIDE,Living] WIDTH=900mm AT=CENTER"
+  ].join("\n") + "\n");
+  const floors = buildScene(plan).solids.filter((solid) => solid.kind === "slab" && solid.material === "floor");
+  const finishAt = (x) => floors.find((solid) => { const box = bounds(solid.footprint); return box.x0 <= x && x <= box.x1 && box.y0 <= 1500 && 1500 <= box.y1; })?.finish;
+  assert.equal(finishAt(1500), "tile");
+  assert.equal(finishAt(4500), "concrete");
+  assert.equal(finishAt(8000), undefined);
+});
+
+test("the scene is the same every time it is built", () => {
+  for (const name of ["reference-house.plandl", "sauna-pool-garage.plandl"]) {
+    const source = readFileSync(new URL(name, EXAMPLES), "utf8");
+    assert.deepEqual(buildScene(load(source)), buildScene(load(source)), name);
+  }
+});
+
+/** Every vertex of a mesh, in millimetres, and a check that each normal has unit length. */
+function vertices(sink) {
+  assert.equal(sink.positions.length % 9, 0, "positions are whole triangles");
+  assert.equal(sink.normals.length, sink.positions.length);
+  for (let i = 0; i < sink.normals.length; i += 3) {
+    const length = Math.hypot(sink.normals[i], sink.normals[i + 1], sink.normals[i + 2]);
+    assert.ok(Math.abs(length - 1) < 1e-3, `normal ${i / 3} has length ${length}`);
+  }
+  const points = [];
+  for (let i = 0; i < sink.positions.length; i += 3) points.push({ x: sink.positions[i] * 1000, y: sink.positions[i + 1] * 1000, z: sink.positions[i + 2] * 1000 });
+  return points;
+}
+
+function inside(points, footprint, bottom, top, tolerance = 0.5) {
+  const box = bounds(footprint);
+  for (const p of points) {
+    assert.ok(p.x >= box.x0 - tolerance && p.x <= box.x1 + tolerance && p.y >= box.y0 - tolerance && p.y <= box.y1 + tolerance
+      && p.z >= bottom - tolerance && p.z <= top + tolerance, `vertex ${JSON.stringify(p)} is outside the box`);
+  }
+}
+
+test("rounded blocks, ellipsoids and rollers stay inside their box and reach its sides", () => {
+  const footprint = [{ x: 100, y: 200 }, { x: 900, y: 200 }, { x: 900, y: 600 }, { x: 100, y: 600 }];
+  for (const [name, draw] of [
+    ["rounded", (sink) => rounded(footprint, 0, 450, 60, sink)],
+    ["ellipsoid", (sink) => ellipsoid(footprint, 0, 450, sink)],
+    ["roller", (sink) => roller(footprint, 0, 400, sink)]
+  ]) {
+    const sink = { positions: [], normals: [] };
+    draw(sink);
+    const points = vertices(sink);
+    assert.ok(points.length > 0, `${name} has triangles`);
+    inside(points, footprint, 0, 450);
+    const box = { x0: Math.min(...points.map((p) => p.x)), x1: Math.max(...points.map((p) => p.x)) };
+    assert.ok(box.x0 < 101 && box.x1 > 899, `${name} spans ${box.x0}..${box.x1}`);
+  }
+});
+
+test("a rough ellipsoid is the same for the same seed and stays inside its box", () => {
+  const footprint = [{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 1000 }, { x: 0, y: 1000 }];
+  const first = { positions: [], normals: [] };
+  const second = { positions: [], normals: [] };
+  ellipsoid(footprint, 0, 1000, first, 0.2, 7);
+  ellipsoid(footprint, 0, 1000, second, 0.2, 7);
+  assert.deepEqual(first, second);
+  inside(vertices(first), footprint, 0, 1000);
+});
