@@ -47,6 +47,7 @@ The model is built from the plan the checker resolves, the same one the drawing 
 - **Furniture** is a block at its standard height. A bed's nightstands and a corner sofa's end are blocks too, and a shower is a tray with a glass enclosure.
 - **Terraces** are paved. A `POOL` is water a little below the deck, in a hole in the terrace or floor; it casts no shadow. A terrace above the first storey, a balcony, gets a 1m guard on its open edges.
 - **Carports** stand on their posts, with a flat roof over the carport.
+- **Plots** are lawn round the house, with their walkways paved, fenced by a 1.2m board fence on posts. A side with `FENCE=OPEN` has a see-through fence instead, which casts no shadow. Gates stand shut, and you walk through them.
 
 It is a preview, not a model for construction. Roofs are flat, doors are closed except while you walk, and walls have no lintels, sills or skirting. Stairs have no handrails, and table chairs are not shown.
 

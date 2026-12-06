@@ -146,6 +146,12 @@ A `PLOT` is the land the house stands on: a rectangle of grid cells round the ho
 
 The plot's edge is a fence. Where a wall of the house is built on the edge, that wall is the boundary and there is no fence. The plot's sides are named like a room's walls, `Garden_TOP` and so on, with `OFFSET` measured from the low end. A `GATE` stands in the fence: one that runs past the end of a side is `GATE_OUTSIDE_FENCE`, and one in a house wall on the edge is `GATE_IN_WALL`. Drawings show the fence with a post every 2.4 m and each gate open into the plot, with two leaves when it is wider than 1.5 m.
 
+`FENCE` says what kind of fence it is. `FENCE=SOLID`, the default, is a close-boarded fence that nobody sees through: a thick line in the drawing and a 1.2 m board fence in 3D. `FENCE=OPEN` is a see-through fence of rails, pickets, or mesh: a thin rail with pickets in the drawing and a see-through panel between metal posts in 3D, which casts no shadow. `FENCE` sets every side; `FENCE_TOP`, `FENCE_BOTTOM`, `FENCE_LEFT`, and `FENCE_RIGHT` set one side over it, so a plot can have an open fence to the street and a solid one round the back garden:
+
+```text
+PLOT NAME=Garden X=[0,3] Y=[0,4] FENCE_BOTTOM=OPEN
+```
+
 A `WALKWAY` is a paved path or drive: grid cells on the plot, off the house and its terraces (`WALKWAY_OVERLAP`). Its `NAME` is optional. Walkways are grid rectangles, so a narrow path needs grid lines of its own.
 
 `check` follows the way in from the street:

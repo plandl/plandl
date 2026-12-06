@@ -103,7 +103,7 @@ TERRACE NAME=Patio X=[0,1] Y=[0,1]
 
 `X` and `Y` are start and end grid-line indices. Rectangles must be nonempty, and room and terrace names are unique. The optional `TYPE` is one of `LIVING`, `KITCHEN`, `DINING`, `BEDROOM`, `BATHROOM`, `WC`, `CIRCULATION`, `STORAGE`, `UTILITY`, `OFFICE`, `SAUNA`, or `GARAGE`, and enables the room-type checks. `TERRACE TYPE=CARPORT` is a carport.
 
-A `PLOT` is the land round the house, fenced on its edge. `GATE` opens the fence, and `WALKWAY` paves a path or a drive; `check` warns when the fence has no gate, when no walkway leads from a gate to a door, and when no gate at least 3 m wide lines up with a garage door or carport:
+A `PLOT` is the land round the house, fenced on its edge: `FENCE=OPEN` makes the fence see-through instead of solid boards, and `FENCE_BOTTOM=OPEN` and the like set one side. `GATE` opens the fence, and `WALKWAY` paves a path or a drive; `check` warns when the fence has no gate, when no walkway leads from a gate to a door, and when no gate at least 3 m wide lines up with a garage door or carport:
 
 ```text
 PLOT NAME=Garden X=[0,3] Y=[0,4]

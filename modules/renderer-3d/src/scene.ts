@@ -395,6 +395,8 @@ const FENCE_HEIGHT = 1200;
 const FENCE_THICKNESS = 40;
 const FENCE_POST = 100;
 const FENCE_POST_RISE = 100;
+/** An open fence (FENCE=OPEN): a see-through panel of mesh or rails this thick, on metal posts. */
+const OPEN_FENCE_THICKNESS = 20;
 const GATE_CLEARANCE = 50;
 
 /** Local (a, c) rectangles and wedges of a stair, in walking order, each one step up from the last. */
@@ -727,12 +729,14 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       const [hx, hy] = ends ? [half, half] : alongX ? [0, half] : [half, 0];
       return rectangle(Math.min(start.x, end.x) - hx, Math.min(start.y, end.y) - hy, Math.max(start.x, end.x) + hx, Math.max(start.y, end.y) + hy);
     };
+    // An open fence is see-through and casts no shadow, like a balcony's guard, between metal posts.
     plot.fence.forEach((piece, n) => {
-      add({ id: `fence:${plot.name}:${n}`, kind: "railing", material: "wood", storey: 0, footprint: band(piece.start, piece.end, FENCE_THICKNESS / 2), bottom: 0, top: FENCE_HEIGHT });
+      const open = piece.type === "OPEN";
+      add({ id: `fence:${plot.name}:${n}`, kind: "railing", material: open ? "railing" : "wood", storey: 0, footprint: band(piece.start, piece.end, (open ? OPEN_FENCE_THICKNESS : FENCE_THICKNESS) / 2), bottom: 0, top: FENCE_HEIGHT });
       const posts = Math.max(1, Math.round(Math.hypot(piece.end.x - piece.start.x, piece.end.y - piece.start.y) / FENCE_POST_SPACING));
       for (let k = 0; k <= posts; k += 1) {
         const at = { x: piece.start.x + (piece.end.x - piece.start.x) * k / posts, y: piece.start.y + (piece.end.y - piece.start.y) * k / posts };
-        add({ id: `fence:${plot.name}:${n}:post:${k}`, kind: "post", material: "wood", storey: 0, footprint: band(at, at, FENCE_POST / 2), bottom: 0, top: FENCE_HEIGHT + FENCE_POST_RISE });
+        add({ id: `fence:${plot.name}:${n}:post:${k}`, kind: "post", material: open ? "post" : "wood", storey: 0, footprint: band(at, at, FENCE_POST / 2), bottom: 0, top: FENCE_HEIGHT + FENCE_POST_RISE });
       }
     });
     // A gate is a door one can walk through: shut in its gap in the fence.

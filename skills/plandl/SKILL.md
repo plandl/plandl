@@ -90,6 +90,7 @@ Keep the houses in the site's folder (or below it); `check` finds them by hash a
 Multi-storey houses use `STOREY` lines and `STAIR`; `png` draws the storeys side by side, or one with
 `--storey`. See `npx -y plandl spec` for storeys, stairs, MERGE (L-shaped rooms), carports (`TERRACE TYPE=CARPORT`
 with a `CAR`), garages (`ROOM TYPE=GARAGE` with `DOOR ... TYPE=SECTIONAL|ROLLER|TILT`), saunas (`ROOM TYPE=SAUNA`
-with a `BENCH` and a `HEATER`, its door opening outward), pools (`POOL` on a terrace), gardens (a fenced `PLOT` with `GATE` and `WALKWAY`; `TREE`, `BUSH`, `FLOWERS`
-placed from its fence, `WALL=Garden_TOP`; `BARBECUE` on a terrace or the plot), round and oval tables
+with a `BENCH` and a `HEATER`, its door opening outward), pools (`POOL` on a terrace), gardens (a fenced `PLOT` with
+`GATE` and `WALKWAY`, `FENCE=OPEN` or `FENCE_BOTTOM=OPEN` for a see-through fence; `TREE`, `BUSH`, `FLOWERS` placed
+from its fence, `WALL=Garden_TOP`; `BARBECUE` on a terrace or the plot), round and oval tables
 (`TABLE SHAPE=ROUND|OVAL`) and every furniture type.

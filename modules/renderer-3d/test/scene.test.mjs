@@ -273,6 +273,29 @@ test("a plot: lawn round the house at its floor's level, walkways paved, a fence
   assert.ok(flowers.every((bed) => bed.material === "foliage" && bed.bottom === 0 && bed.top === FURNITURE_HEIGHTS.FLOWERS));
 });
 
+test("an open fence is see-through: a railing panel, which casts no shadow, between metal posts; a solid one is boards", () => {
+  // sauna-pool-garage has FENCE_BOTTOM=OPEN: an open street fence, and board fences on the other sides.
+  const plan = load(readFileSync("examples/sauna-pool-garage.plandl", "utf8"));
+  const scene = buildScene(plan);
+  const pieces = plan.plot.fence.map((piece, n) => ({ piece, solid: scene.solids.find((solid) => solid.id === `fence:Garden:${n}`) }));
+  const open = pieces.filter(({ piece }) => piece.type === "OPEN");
+  const solid = pieces.filter(({ piece }) => piece.type === "SOLID");
+  assert.ok(open.length >= 2 && solid.length >= 3);
+  assert.ok(open.every(({ piece }) => piece.side === "BOTTOM") && solid.every(({ piece }) => piece.side !== "BOTTOM"));
+  const thickness = (solid) => Math.min(xRange(solid)[1] - xRange(solid)[0], yRange(solid)[1] - yRange(solid)[0]);
+  for (const { solid: panel } of open) {
+    assert.equal(panel.kind, "railing");
+    assert.equal(panel.material, "railing");
+    assert.ok(thickness(panel) < 40);
+  }
+  for (const { solid: boards } of solid) assert.equal(boards.material, "wood");
+  const postsOf = (n) => scene.solids.filter((candidate) => candidate.id.startsWith(`fence:Garden:${n}:post:`));
+  assert.ok(open.every(({ piece }) => postsOf(plan.plot.fence.indexOf(piece)).every((post) => post.material === "post")));
+  assert.ok(solid.every(({ piece }) => postsOf(plan.plot.fence.indexOf(piece)).every((post) => post.material === "wood")));
+  // The same height either way. (The viewer draws the railing material see-through, and it casts no shadow.)
+  assert.ok([...open, ...solid].every(({ solid: piece }) => piece.bottom === 0 && piece.top === 1200));
+});
+
 test("a site's placed plans: every storey in 3D, moved onto the site, and their sunlit floors in their own coordinates", async () => {
   const { hashOf } = await import("@plandl/cli");
   const { resolveSource } = await import("@plandl/parser");
