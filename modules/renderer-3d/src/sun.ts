@@ -93,6 +93,29 @@ export function sunPosition(settings: SunSettings): SolarPosition {
 }
 
 /**
+ * When the sun is up on the settings' day, in minutes of the place's standard time: from sunrise to sunset, when the
+ * sun's centre crosses the horizon (refraction included). The whole day (0 to 1440) under the midnight sun, and
+ * undefined in the polar night. Found by sampling every 5 minutes and interpolating each crossing.
+ */
+export function daylight(settings: Omit<SunSettings, "minutes">): { sunrise: number; sunset: number } | undefined {
+  const step = 5;
+  const altitude = (minutes: number): number => sunPosition({ ...settings, minutes }).altitude;
+  let sunrise: number | undefined;
+  let sunset: number | undefined;
+  let before = altitude(0);
+  for (let minutes = step; minutes <= 1440; minutes += step) {
+    const after = altitude(minutes);
+    const crossing = minutes - step + (step * before) / (before - after);
+    if (before <= 0 && after > 0 && sunrise === undefined) sunrise = crossing;
+    if (before > 0 && after <= 0) sunset = crossing;
+    before = after;
+  }
+  const upAtMidnight = altitude(0) > 0;
+  if (sunrise === undefined && sunset === undefined) return upAtMidnight ? { sunrise: 0, sunset: 1440 } : undefined;
+  return { sunrise: sunrise ?? 0, sunset: sunset !== undefined && sunset > (sunrise ?? 0) ? sunset : 1440 };
+}
+
+/**
  * The direction toward the sun in plan coordinates (X right, Y up the drawing, Z up), as a unit vector. `north` is
  * where north points on the drawing, in degrees clockwise from the top: 0 when the top of the drawing faces north,
  * 90 when north is to the right.

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { parsePlan } from "@plandl/parser";
 import { readFileSync } from "node:fs";
 import { resolvePlan, spaceContains, WINDOW_HEAD, WINDOW_SILL } from "@plandl/core";
-import { area, CITIES, solarPosition, sunInstant, sunPatches, sunPosition, sunVector } from "@plandl/renderer-3d";
+import { area, CITIES, daylight, solarPosition, sunInstant, sunPatches, sunPosition, sunVector } from "@plandl/renderer-3d";
 
 const close = (actual, expected, tolerance, label) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} is not within ${tolerance} of ${expected}`);
@@ -107,4 +107,33 @@ test("a window in a diagonal wall lights the half room behind it, and nothing pa
   }
   // From the south-west the same window gets no sun.
   assert.equal(sunPatches(plan, { azimuth: 240, altitude: 35 }, 0).filter((patch) => patch.line === 26).length, 0);
+});
+
+test("daylight runs from sunrise to sunset, all day in the midnight sun and not at all in the polar night", () => {
+  const at = (name) => CITIES.find((city) => city.name === name);
+  const clock = (minutes) => {
+    const whole = Math.round(minutes);
+    return `${String(Math.floor(whole / 60)).padStart(2, "0")}:${String(whole % 60).padStart(2, "0")}`;
+  };
+  const span = (place, dayOfYear) => {
+    const light = daylight({ ...place, dayOfYear });
+    return light && `${clock(light.sunrise)}-${clock(light.sunset)}`;
+  };
+  // London in standard time (GMT), at the equinox and the solstices.
+  assert.equal(span(at("London"), 80), "06:03-18:13");
+  assert.equal(span(at("London"), 172), "03:46-20:19");
+  assert.equal(span(at("London"), 355), "08:07-15:51");
+  // Sydney's long summer day, in its standard time (UTC+10).
+  assert.equal(span(at("Sydney"), 355), "04:43-19:03");
+  // Tromsø, 69.65° N: the sun never sets in June and never rises in December.
+  const tromso = { latitude: 69.65, longitude: 18.96, utcOffset: 1 };
+  assert.deepEqual(daylight({ ...tromso, dayOfYear: 172 }), { sunrise: 0, sunset: 1440 });
+  assert.equal(daylight({ ...tromso, dayOfYear: 355 }), undefined);
+  // The sun is up at the ends of the span, and down just outside them.
+  const london = { ...at("London"), dayOfYear: 80 };
+  const light = daylight(london);
+  assert.ok(sunPosition({ ...london, minutes: light.sunrise + 2 }).altitude > 0);
+  assert.ok(sunPosition({ ...london, minutes: light.sunrise - 2 }).altitude < 0);
+  assert.ok(sunPosition({ ...london, minutes: light.sunset - 2 }).altitude > 0);
+  assert.ok(sunPosition({ ...london, minutes: light.sunset + 2 }).altitude < 0);
 });
