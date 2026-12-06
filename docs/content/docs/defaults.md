@@ -37,7 +37,7 @@ A plan states one height: each `STOREY`'s floor-to-floor `HEIGHT`. The [3D view]
 
 In a storey too low for them, the heads come down to the ceiling, and a window keeps at least 300mm of glass.
 
-Furniture is shown as a block as tall as its type's standard height, the top of a worktop, a seat back or a mattress:
+Furniture is shown up to its type's standard height, the top of a worktop, a seat back or a mattress; only a bed's headboard and a TV on its stand rise above it:
 
 | Height | Commands |
 |---:|---|

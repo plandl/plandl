@@ -1,7 +1,7 @@
 ---
 title: 3D view
 seoTitle: "3D view of a PlanDL floor plan"
-description: "Turn any PlanDL plan on plandl.org into a 3D model: walls at their real thicknesses, doors and windows cut through them, storeys stacked with their stairs, furniture as blocks. Orbit, pan, zoom, and cut away the upper storeys."
+description: "Turn any PlanDL plan on plandl.org into a 3D model: walls at their real thicknesses, doors and windows cut through them, storeys stacked with their stairs, furniture shaped to its exact footprint. Orbit, pan, zoom, and cut away the upper storeys."
 weight: 8
 ---
 
@@ -41,15 +41,25 @@ Walls, furniture and the pool stop you, and you slide along a wall you walk into
 The model is built from the plan the checker resolves, the same one the drawing comes from, not from the drawing itself:
 
 - **Walls** stand on the grid lines at their real thicknesses: inner, bearing and outer walls are placed exactly as in the drawing, including the outer wall's inner part. A half room's diagonal wall runs along its diagonal, mitred where it meets the others. Their tops are dark, like the walls of the drawing.
-- **Windows** are cut through their wall from the sill to the head and glazed. **Doors** are cut from the floor to the head and shown closed, with a jamb on each side; a garage door is one shut panel across its opening. **Openings** are cut from the floor to their head.
-- **Floors** are slabs under every room and stair, cut along the diagonal under a half room. Each storey stands at its elevation, `HEIGHT` apart, and its floor slab is the ceiling of the storey below. A stairwell and a `VOID` leave a hole in the floor. Where a lower storey has nothing above it, a roof slab covers it.
+- **Windows** are cut through their wall from the sill to the head and glazed, with a frame, a glazing bar about every 0.9m, a stone sill outside and a board inside. **Doors** are cut from the floor to the head and shown closed, with a jamb on each side and a lever handle on both faces, away from the hinges. A garage door is shut across its opening, in sections, slats or one ribbed sheet for a sectional, roller or tilting door. **Openings** are cut from the floor to their head.
+- **Floors** are slabs under every room and stair: wooden boards, tiles in a bathroom, WC, utility room or sauna, and concrete in a garage. They are cut along the diagonal under a half room. Each storey stands at its elevation, `HEIGHT` apart, and its floor slab is the ceiling of the storey below. A stairwell and a `VOID` leave a hole in the floor. Where a lower storey has nothing above it, a roof slab covers it.
 - **Stairs** are solid steps, one riser up from the last, with the risers, goings, landings and winders that `plandl check` worked out. The last riser is the step onto the floor above.
-- **Furniture** is a block at its standard height. A bed's nightstands and a corner sofa's end are blocks too, and a shower is a tray with a glass enclosure.
-- **Terraces** are paved. A `POOL` is water a little below the deck, in a hole in the terrace or floor; it casts no shadow. A terrace above the first storey, a balcony, gets a 1m guard on its open edges.
+- **Furniture** is drawn from simple shapes that fill its exact footprint, up to its standard height: a bed has a frame, mattress, duvet, pillows and headboard; a sofa has arms, seat and back cushions, and a corner or chaise end; kitchen units have a plinth, worktop and door fronts, with a hob, oven, sink and tap where the plan puts them. A table has the chairs the drawing shows round it, and a desk one chair. A shower is a tray with glass on its open sides and a head on the wall, a tree a trunk under a crown, and a car a body, a cabin and four wheels. Nothing is a downloaded model, so each piece fits its footprint, whatever its size.
+- **Terraces** are paved, and the ground round the building is grass. A `POOL` is water a little below the deck, in a hole in the terrace or floor; it casts no shadow. A terrace above the first storey, a balcony, gets a 1m guard on its open edges.
 - **Carports** stand on their posts, with a flat roof over the carport.
 - **Plots** are lawn round the house, with their walkways paved, fenced by a 1.2m board fence on posts. A side with `FENCE=OPEN` has a see-through fence instead, which casts no shadow. Gates stand shut, and you walk through them.
 
-It is a preview, not a model for construction. Roofs are flat, doors are closed except while you walk, and walls have no lintels, sills or skirting. Stairs have no handrails, and table chairs are not shown.
+It is a preview, not a model for construction. Roofs are flat, doors are closed except while you walk, and walls have no lintels or skirting. Stairs have no handrails.
+
+## Light and surfaces
+
+The model is lit by a sky and a soft light from all round, the three.js room environment, with soft shadows from the [sun](../sunlight/) or from a fixed light. Colours go through neutral tone mapping, so white walls stay white in bright light. The sun's own light follows its altitude: nearly white high in the sky, golden and then orange-red near the horizon, and weaker as it crosses more air, by Kasten and Young's air mass and Meinel's attenuation through it. The sky follows the sun too: it dims and warms towards sunset, turns from pink to blue through dusk, and at night leaves only a faint, cool moonlight.
+
+As the sun nears the horizon the house lights come on, fully on once it is 6° down, at the end of civil twilight. Each room has a warm lamp under the middle of its ceiling, so rooms seen from above with the roof off are lit. The window panes glow, and light from the first storey's windows falls on the ground or terrace outside them. A lamp's light does not cast shadows. To keep phones smooth, a phone lights at most the 8 largest rooms on the storeys shown, and a computer the 12 largest.
+
+On a wide screen with a mouse, ambient occlusion darkens the corners where walls meet floors and furniture stands on them; it is off on phones and tablets, and while you drag the model, so the view stays smooth.
+
+The floorboards, tiles, paving, plaster, grass, fabric and wood grain are pictures drawn in code when the 3D view opens. Nothing is downloaded for them, and each is drawn from a fixed seed, so a plan looks the same every time.
 
 ## Heights
 
@@ -57,6 +67,6 @@ A plan states one height: each storey's floor-to-floor `HEIGHT`, which is 3m by 
 
 ## In the repository
 
-The model lives in `modules/renderer-3d`. `buildScene(plan)` turns a resolved plan into plain data: storeys, and solids that are floor polygons raised between two heights. Every solid is named after the plan line it comes from, for example `window@12` or `furniture@31`, and the scene lists every height it assumed. `PlanViewer3D` draws a scene with [three.js](https://threejs.org/). The site loads three.js only when someone first turns 3D on: it is about 145KB gzipped. The tests in `modules/renderer-3d/test` build models from small plans and from every example.
+The model lives in `modules/renderer-3d`. `buildScene(plan)` turns a resolved plan into plain data: storeys, and solids that are floor polygons raised between two heights. A solid's footprint and heights are its envelope, which the sunlight uses; a solid can also list the parts drawn in its place, each a footprint between two heights with a material and a shape (rounded, round, an ellipsoid or a roller). Every solid is named after the plan line it comes from, for example `window@12` or `furniture@31`, and the scene lists every height it assumed. `PlanViewer3D` draws a scene with [three.js](https://threejs.org/) and its MIT-licensed add-ons: the room environment, orbit controls and the effect composer with its ambient occlusion pass (GTAO). The site loads three.js only when someone first turns 3D on: it is about 145KB gzipped. The tests in `modules/renderer-3d/test` build models from small plans and from every example, and check that every part stays within its piece of furniture.
 
 The design borrows two ideas from [`@chanmeng666/archlang-3d`](https://www.npmjs.com/package/@chanmeng666/archlang-3d), the MIT-licensed 3D preview for [ArchLang](https://github.com/ChanMeng666/archlang). The first is a plain scene description between the plan and the meshes, with each solid named for its plan element and every assumed value listed. The second is a cut-away view that hides the storeys above the one you look at. No code is copied from it.
