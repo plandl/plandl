@@ -71,6 +71,7 @@ export type Material =
   | "lawn"
   | "ceiling"
   | "soil"
+  | "pane"
   | "bloom"
   | "petal";
 
@@ -151,9 +152,36 @@ export interface Assumption {
   description: string;
 }
 
+/** A lamp in a room, at night: a point of light below the middle of its ceiling, reaching about `reach` mm. */
+export interface Lamp {
+  x: number;
+  y: number;
+  z: number;
+  reach: number;
+  storey: number;
+  /** The room it lights, for naming: the room's name. */
+  room: string;
+}
+
+/**
+ * Light from a window falling on the ground or terrace outside it, at night: a patch on the ground at height `z`,
+ * its first edge along the wall under the window and the rest going out from it.
+ */
+export interface Glow {
+  footprint: Point[];
+  z: number;
+  storey: number;
+  /** The window it comes from, as its solid is named. */
+  window: string;
+}
+
 export interface Scene3D {
   storeys: SceneStorey[];
   solids: Solid[];
+  /** One lamp for each room, in its largest part, for the night. */
+  lamps: Lamp[];
+  /** Window light on the ground outside the first storey's windows, for the night. */
+  glows: Glow[];
   /** The ground: a plane at this height, under the first storey's floor slab. */
   ground: number;
   bounds: { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } };
@@ -451,6 +479,23 @@ const GARAGE_DOOR_PANEL = 50;
 /** A shower tray under its glass enclosure, mm. */
 const SHOWER_TRAY = 100;
 
+/** A room's lamp hangs this far below its ceiling, mm. */
+const LAMP_DROP = 400;
+/** Window light reaches this far out from the wall, and this far past each side of the window, mm. */
+const GLOW_DEPTH = 1800;
+const GLOW_SPREAD = 350;
+
+/** Whether a point is inside a polygon (even-odd rule). */
+function inside(point: Point, polygon: readonly Point[]): boolean {
+  let within = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
+    const a = polygon[i]!;
+    const b = polygon[j]!;
+    if ((a.y > point.y) !== (b.y > point.y) && point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x) within = !within;
+  }
+  return within;
+}
+
 /** A door handle's height above the floor, mm. */
 const HANDLE_HEIGHT = 1000;
 /** A window frame's members: their face width and their depth across the wall, mm. */
@@ -475,7 +520,7 @@ function windowParts(
   const d1 = middle + half;
   const lights = Math.max(1, Math.round(width / 900));
   const parts: Part[] = [
-    part("glass", bar, width - bar, middle - 4, middle + 4, sill + bar, head - bar),
+    part("pane", bar, width - bar, middle - 4, middle + 4, sill + bar, head - bar),
     part("frame", 0, width, d0, d1, sill, sill + bar),
     part("frame", 0, width, d0, d1, head - bar, head),
     part("frame", 0, bar, d0, d1, sill + bar, head - bar),
@@ -574,6 +619,9 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
   const grid = plan.grid;
   const levels = [...storeys.map((storey) => storey.elevation), storeys.at(-1)!.elevation + storeys.at(-1)!.height];
   const solids: Solid[] = [];
+  const lamps: Lamp[] = [];
+  // Window light outside the first storey, before it is known whether a terrace or the ground is under it.
+  const spills: Array<{ footprint: Point[]; storey: number; window: string; floor: number }> = [];
   const add = (solid: Solid): void => {
     if (solid.top - solid.bottom > EPSILON && solid.footprint.length >= 3 && area(solid.footprint) > 1) {
       const parts = solid.parts?.filter((part) => part.top - part.bottom > EPSILON && part.footprint.length >= 3 && area(part.footprint) > 1)
@@ -676,6 +724,28 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
     const part = storey.part;
     const openings = part.openings;
 
+    // A lamp for each room, under the ceiling in the middle of its largest part, reaching its far corners and a little more.
+    const compounds = new Map<string, typeof part.rooms>();
+    for (const room of part.rooms) {
+      if (room.type !== "ROOM") continue;
+      compounds.set(room.compound, [...(compounds.get(room.compound) ?? []), room]);
+    }
+    for (const [name, rooms] of [...compounds.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+      const largest = rooms.reduce((best, room) => (room.area > best.area ? room : best));
+      const minX = Math.min(...rooms.map((room) => room.bounds.minX));
+      const maxX = Math.max(...rooms.map((room) => room.bounds.maxX));
+      const minY = Math.min(...rooms.map((room) => room.bounds.minY));
+      const maxY = Math.max(...rooms.map((room) => room.bounds.maxY));
+      lamps.push({
+        x: round((largest.bounds.minX + largest.bounds.maxX) / 2),
+        y: round((largest.bounds.minY + largest.bounds.maxY) / 2),
+        z: round(top - LAMP_DROP),
+        reach: round(Math.hypot(maxX - minX, maxY - minY) / 2 + 1500),
+        storey: index,
+        room: name
+      });
+    }
+
     // Walls, cut where openings pass through them: below a window's sill and above every head the wall goes on.
     const walls = part.walls.filter((wall) => wall.thickness > 0);
     // Where walls meet, a join fills the corner. The walls run into it, so they are cut back to its edge: two tops in
@@ -733,6 +803,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
         }
         add({ id: `door${line}`, kind: "door", material: "door", storey: index, footprint: frame(0, width, face - GARAGE_DOOR_PANEL, face), bottom: L, top: L + heights.door, parts });
       } else if (opening.type === "WINDOW") {
+        if (index === 0) spills.push({ footprint: frame(width + GLOW_SPREAD, -GLOW_SPREAD, -opening.faces.outside - 20, -opening.faces.outside - 20 - GLOW_DEPTH), storey: index, window: `window${line}`, floor: L });
         add({ id: `window${line}`, kind: "window", material: "glass", storey: index, footprint: frame(0, width, middle - 12, middle + 12), bottom: L + heights.sill, top: L + heights.head, parts: windowParts(part, width, middle, opening.faces, heights) });
       } else if (opening.type === "DOOR") {
         const jamb = doorFrame(width);
@@ -886,6 +957,22 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
     }
   }
 
+  // Window light lands on a terrace or the plot's land where one is under it, on the ground otherwise; a window whose
+  // outside is a room (a window in an inner wall) sheds none.
+  const glows: Glow[] = [];
+  for (const spill of spills) {
+    const centre = {
+      x: spill.footprint.reduce((sum, point) => sum + point.x, 0) / spill.footprint.length,
+      y: spill.footprint.reduce((sum, point) => sum + point.y, 0) / spill.footprint.length
+    };
+    const indoors = plan.rooms.some((room) => room.type === "ROOM" && (room.storey === undefined || room.storey === storeys[0]!.name)
+      && centre.x > room.bounds.minX && centre.x < room.bounds.maxX && centre.y > room.bounds.minY && centre.y < room.bounds.maxY);
+    if (indoors) continue;
+    const deck = solids.find((solid) => solid.kind === "slab" && solid.storey === spill.storey && Math.abs(solid.top - spill.floor) < 1
+      && (solid.material === "terrace" || solid.material === "lawn" || solid.material === "carport") && inside(centre, solid.footprint));
+    glows.push({ footprint: spill.footprint, z: deck ? deck.top : -SLAB_THICKNESS, storey: spill.storey, window: spill.window });
+  }
+
   // A site's placed plans: each built as a model of its own, every storey, and moved onto the site. The site is one
   // level, so its storey list runs as high as its tallest placed plan, for cutting the houses away storey by storey.
   let sceneStoreys: SceneStorey[] = storeys.map(({ part: _part, ...storey }) => storey);
@@ -901,6 +988,8 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
         ...(solid.parts ? { parts: solid.parts.map((part) => ({ ...part, footprint: move(part.footprint) })) } : {})
       });
     }
+    for (const lamp of child.lamps) lamps.push({ ...lamp, x: lamp.x + offset.x, y: lamp.y + offset.y, room: `${placement.name}/${lamp.room}` });
+    for (const glow of child.glows) glows.push({ ...glow, footprint: move(glow.footprint), window: `${placement.name}/${glow.window}` });
     if (child.storeys.length > sceneStoreys.length) sceneStoreys = [sceneStoreys[0]!, ...child.storeys.slice(1)];
   }
 
@@ -910,6 +999,8 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
   return {
     storeys: sceneStoreys,
     solids,
+    lamps,
+    glows,
     ground: -SLAB_THICKNESS,
     bounds: {
       min: { x: Math.min(...xs), y: Math.min(...ys), z: Math.min(...zs) },

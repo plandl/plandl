@@ -52,3 +52,68 @@ function transmitted(altitude: number): number {
   const airMass = 1 / (Math.sin((altitude * Math.PI) / 180) + 0.50572 * Math.pow(altitude + 6.07995, -1.6364));
   return Math.pow(0.7, Math.pow(airMass, 0.678));
 }
+
+/** The light from the sky with the sun at some altitude: the background, the hemisphere light, and the environment. */
+export interface SkyLight {
+  /** The sky behind the model. */
+  background: string;
+  /** The hemisphere light's colour from above and from the ground, and its intensity. */
+  sky: string;
+  ground: string;
+  hemisphere: number;
+  /** The soft environment light's intensity. */
+  environment: number;
+}
+
+/**
+ * The sky at a few altitudes of the sun, high to low. Day down to 25°; golden and warmer to the horizon; civil
+ * twilight to -6°, the sky going from sunset pink to blue; nautical twilight to -12°, then night with a little cool,
+ * moonlit light, enough to make out the house.
+ */
+const SKY: ReadonlyArray<readonly [number, SkyLight]> = [
+  [90, { background: "#dbe8f4", sky: "#eef4fb", ground: "#a39a88", hemisphere: 0.45, environment: 0.35 }],
+  [25, { background: "#dbe8f4", sky: "#eef4fb", ground: "#a39a88", hemisphere: 0.45, environment: 0.35 }],
+  [8, { background: "#e9dcc8", sky: "#f3e6d4", ground: "#a39a88", hemisphere: 0.4, environment: 0.3 }],
+  [2, { background: "#efc49e", sky: "#f2d0b0", ground: "#998e80", hemisphere: 0.32, environment: 0.23 }],
+  [0, { background: "#d99c80", sky: "#dba892", ground: "#887e74", hemisphere: 0.25, environment: 0.17 }],
+  [-3, { background: "#7b6e8f", sky: "#9a94b8", ground: "#5c5860", hemisphere: 0.15, environment: 0.09 }],
+  [-6, { background: "#33456a", sky: "#7088c4", ground: "#353a4a", hemisphere: 0.11, environment: 0.04 }],
+  [-12, { background: "#101a2d", sky: "#6a84c8", ground: "#262c3c", hemisphere: 0.09, environment: 0.015 }],
+  [-90, { background: "#101a2d", sky: "#6a84c8", ground: "#262c3c", hemisphere: 0.09, environment: 0.015 }]
+];
+
+function mix(a: string, b: string, t: number): string {
+  const channel = (hex: string, k: number): number => parseInt(hex.slice(1 + 2 * k, 3 + 2 * k), 16);
+  return `#${[0, 1, 2].map((k) => Math.round(channel(a, k) + (channel(b, k) - channel(a, k)) * t).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** The sky's light with the sun `altitude` degrees up (negative below the horizon), between the altitudes in SKY. */
+export function skyLight(altitude: number): SkyLight {
+  const a = Math.max(-90, Math.min(90, altitude));
+  for (let k = 0; k < SKY.length - 1; k += 1) {
+    const [high, upper] = SKY[k]!;
+    const [low, lower] = SKY[k + 1]!;
+    if (a > high || a < low) continue;
+    const t = high === low ? 0 : (high - a) / (high - low);
+    return {
+      background: mix(upper.background, lower.background, t),
+      sky: mix(upper.sky, lower.sky, t),
+      ground: mix(upper.ground, lower.ground, t),
+      hemisphere: upper.hemisphere + (lower.hemisphere - upper.hemisphere) * t,
+      environment: upper.environment + (lower.environment - upper.environment) * t
+    };
+  }
+  return SKY[SKY.length - 1]![1];
+}
+
+/**
+ * How far the lights are on in the house, from 0 by day to 1 at night: they come on as the sun nears the horizon and
+ * are fully on by the end of civil twilight, -6°. A smooth step, so the change is gradual.
+ */
+export function lampsOn(altitude: number): number {
+  const t = Math.min(1, Math.max(0, (3 - altitude) / 9));
+  return t * t * (3 - 2 * t);
+}
+
+/** The colour of the lamps in the house: warm white, 2700K. */
+export const LAMP_TEMPERATURE = 2700;

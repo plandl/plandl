@@ -1,6 +1,8 @@
 import {
   NeutralToneMapping,
+  AdditiveBlending,
   AmbientLight,
+  CanvasTexture,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -9,10 +11,12 @@ import {
   FrontSide,
   HemisphereLight,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
+  PointLight,
   PMREMGenerator,
   Raycaster,
   Scene,
@@ -31,8 +35,9 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { hash, planarUvs, prism, shaped } from "./mesh.js";
 import type { MeshSink } from "./mesh.js";
+import type { Point } from "@plandl/core";
 import type { Material, Scene3D, Solid } from "./scene.js";
-import { sunColour, sunStrength } from "./daylight.js";
+import { kelvinColour, LAMP_TEMPERATURE, lampsOn, skyLight, sunColour, sunStrength } from "./daylight.js";
 import { normalizeDegrees, northVector, screenBearing, sunVector } from "./sun.js";
 import { textureFor } from "./textures.js";
 import { EYE_HEIGHT, WalkWorld } from "./walk.js";
@@ -47,6 +52,19 @@ import type { Walker } from "./walk.js";
 // The look: soft light from a studio environment (three.js RoomEnvironment) and the sun, neutral tone mapping, textures
 // drawn in code (textures.ts), furniture drawn from its parts (furniture.ts, mesh.ts), and on a desktop ambient
 // occlusion (GTAO) once the model stops moving.
+
+/**
+ * At night: how many room lamps are lit at most (point lights cost every pixel a little, so fewer on a phone), and how
+ * bright one is for a room of LAMP_ROOM mm from its middle to its far corner, in candela.
+ */
+const LAMP_LIMIT = { desktop: 12, phone: 8 };
+const LAMP_CANDELA = 7;
+const LAMP_ROOM = 4000;
+/** A lit window pane's glow, and how much of the pane shows, by day and at night. */
+const PANE_GLOW = 1.6;
+/** How strong the window light on the ground is at night, at its brightest by the wall. */
+const GLOW_STRENGTH = 0.65;
+const PANE_OPACITY = { day: 0.25, night: 0.75 };
 
 /** The sun light's intensity with the sun overhead; daylight.ts scales it down towards the horizon. */
 const SUN_INTENSITY = 3.5;
@@ -63,6 +81,7 @@ const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; meta
   terrace: { colour: "#ffffff", roughness: 0.85 },
   carport: { colour: "#ffffff", roughness: 0.8 },
   glass: { colour: "#cfe6f5", roughness: 0.05, opacity: 0.25 },
+  pane: { colour: "#cfe6f5", roughness: 0.05, opacity: 0.25 },
   door: { colour: "#f1ede6", roughness: 0.55 },
   frame: { colour: "#f7f7f4", roughness: 0.5 },
   stair: { colour: "#ffffff", roughness: 0.6 },
@@ -90,11 +109,37 @@ const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; meta
   petal: { colour: "#f2d65c", roughness: 0.8 }
 };
 
-const SEE_THROUGH: ReadonlySet<Material> = new Set(["glass", "railing", "water"]);
+const SEE_THROUGH: ReadonlySet<Material> = new Set(["glass", "pane", "railing", "water"]);
 /** Glass and guards let light through; a pool's water lies below the deck and shades nothing. */
 const NO_SHADOW: ReadonlySet<Material> = new Set(SEE_THROUGH);
 
 /** Ambient occlusion only on a wide screen with a mouse: on a phone it costs too much for what it adds. */
+/**
+ * Window light on the ground: brightest at the middle of its edge by the wall (v = 0), fading out to the far side and
+ * the ends. Drawn once on a canvas; white, so the material's colour gives it its warmth.
+ */
+function glowTexture(): CanvasTexture | undefined {
+  if (typeof document === "undefined") return undefined;
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const g = canvas.getContext("2d");
+  if (!g) return undefined;
+  // The canvas's bottom row is v = 0: the wall.
+  g.translate(size / 2, size);
+  g.scale(1, 1.6);
+  const gradient = g.createRadialGradient(0, 0, 0, 0, 0, size * 0.55);
+  gradient.addColorStop(0, "rgba(255,255,255,0.9)");
+  gradient.addColorStop(0.4, "rgba(255,255,255,0.45)");
+  gradient.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = gradient;
+  g.fillRect(-size / 2, -size, size, size);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
 function wantsOcclusion(): boolean {
   return typeof matchMedia === "function" && matchMedia("(min-width: 768px) and (pointer: fine)").matches;
 }
@@ -181,6 +226,11 @@ export class PlanViewer3D {
    * wall tops, and left patches of shadow on them wherever two pieces met, at the joins. From the near faces, every
    * wall top under the hidden roof is in its shade, as the floors are.
    */
+  /** The room lamps, brightest rooms first, lit at night; and the window light on the ground outside. */
+  private lamps: Array<{ light: PointLight; storey: number }> = [];
+  private glow?: Mesh;
+  private readonly glowMaterial: MeshBasicMaterial;
+  private readonly lampLimit = wantsOcclusion() ? LAMP_LIMIT.desktop : LAMP_LIMIT.phone;
   private readonly ghost = new MeshStandardMaterial({ colorWrite: false, depthWrite: false, shadowSide: FrontSide });
   private buckets: Bucket[] = [];
   private model?: Scene3D;
@@ -266,6 +316,12 @@ export class PlanViewer3D {
         flatShading: name === "foliage" || name === "leaf"
       }));
     }
+    const warm = kelvinColour(LAMP_TEMPERATURE);
+    const pane = this.materials.get("pane")!;
+    pane.emissive.setRGB(warm.r, warm.g, warm.b, SRGBColorSpace);
+    pane.emissiveIntensity = 0;
+    this.glowMaterial = new MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2 });
+    this.glowMaterial.color.setRGB(warm.r, warm.g, warm.b, SRGBColorSpace);
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(this.canvas);
     this.canvas.tabIndex = 0;
@@ -467,6 +523,7 @@ export class PlanViewer3D {
       bucket.normals = [];
       this.scene.add(mesh);
     }
+    this.buildLights(model);
     const { min, max } = model.bounds;
     const size = Math.max(max.x - min.x, max.y - min.y) / 1000;
     this.ground.scale.set(size * 6, size * 6, 1);
@@ -502,37 +559,99 @@ export class PlanViewer3D {
     this.light.visible = true;
     const sun = options.sun;
     let direction: { x: number; y: number; z: number };
+    // The sky's light follows the sun's altitude (daylight.ts): day, a warm low sun, dusk, then a dark blue night.
+    const sky = skyLight(sun ? sun.altitude : 48);
+    this.hemisphere.color.set(sky.sky);
+    this.hemisphere.groundColor.set(sky.ground);
+    this.hemisphere.intensity = sky.hemisphere;
+    this.ambient.intensity = 0;
+    this.scene.environmentIntensity = sky.environment;
+    (this.scene.background as Color).set(sun ? sky.background : "#eef2f6");
     if (!sun) {
       direction = sunVector({ azimuth: 215, altitude: 48 }, 0);
       this.light.color.set("#fff8ec");
       this.light.intensity = 3;
-      this.hemisphere.intensity = 0.45;
-      this.ambient.intensity = 0;
-      this.scene.environmentIntensity = 0.35;
-      (this.scene.background as Color).set("#eef2f6");
     } else if (sun.altitude <= 0) {
       direction = { x: 0, y: 0, z: 1 };
       this.light.visible = false;
-      this.hemisphere.intensity = 0.35;
-      this.ambient.intensity = 0.05;
-      this.scene.environmentIntensity = 0.12;
-      (this.scene.background as Color).set("#2b3442");
     } else {
       direction = sunVector(sun, sun.north);
-      // Soft sky light, so the sun's patches stand out; warmer and weaker near the horizon.
-      const low = Math.min(1, sun.altitude / 25);
       // The sun's own colour and strength follow its altitude (daylight.ts): white high up, golden then orange-red
       // near the horizon, and weaker through the longer path in the air. A floor keeps its shadows readable at sunset.
       const colour = sunColour(sun.altitude);
       this.light.color.setRGB(colour.r, colour.g, colour.b, SRGBColorSpace);
       this.light.intensity = SUN_INTENSITY * (0.4 + 0.6 * sunStrength(sun.altitude));
-      this.hemisphere.intensity = 0.3 + 0.15 * low;
-      this.ambient.intensity = 0;
-      this.scene.environmentIntensity = 0.25 + 0.1 * low;
-      (this.scene.background as Color).set(low < 1 ? new Color("#f3d9b8").lerp(new Color("#dbe8f4"), low) : "#dbe8f4");
     }
+    this.lightHouse(sun ? lampsOn(sun.altitude) : 0, cut);
     this.aimLight(direction);
     this.render();
+  }
+
+  /** The model's room lamps, brightest first, and one mesh of the window light on the ground outside. */
+  private buildLights(model: Scene3D): void {
+    for (const { light } of this.lamps) {
+      this.scene.remove(light);
+      light.dispose();
+    }
+    const order = model.lamps.map((lamp, index) => ({ lamp, index })).sort((a, b) => b.lamp.reach - a.lamp.reach || a.index - b.index);
+    this.lamps = order.map(({ lamp }) => {
+      const light = new PointLight("#ffffff", 0, (lamp.reach / 1000) * 1.2, 1.6);
+      light.color.copy(this.glowMaterial.color);
+      light.position.set(lamp.x / 1000, lamp.y / 1000, lamp.z / 1000);
+      light.userData.strength = LAMP_CANDELA * Math.pow(lamp.reach / LAMP_ROOM, 1.6);
+      light.visible = false;
+      this.scene.add(light);
+      return { light, storey: lamp.storey };
+    });
+    if (this.glow) {
+      this.scene.remove(this.glow);
+      this.glow.geometry.dispose();
+      this.glow = undefined;
+    }
+    if (model.glows.length === 0) return;
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    for (const glow of model.glows) {
+      const [a, b, c, d] = glow.footprint as [Point, Point, Point, Point];
+      const z = glow.z / 1000 + 0.004;
+      const corner = (point: Point, u: number, v: number): void => {
+        positions.push(point.x / 1000, point.y / 1000, z);
+        uvs.push(u, v);
+      };
+      // The first edge runs along the wall (v = 0), the opposite edge is the far side of the patch.
+      corner(a, 0, 0); corner(b, 1, 0); corner(c, 1, 1);
+      corner(a, 0, 0); corner(c, 1, 1); corner(d, 0, 1);
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+    geometry.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2));
+    geometry.computeBoundingSphere();
+    this.glow = new Mesh(geometry, this.glowMaterial);
+    this.glow.renderOrder = 1;
+    this.glow.visible = false;
+    this.scene.add(this.glow);
+  }
+
+  /**
+   * The house lit from inside, `on` from 0 by day to 1 at night: the window panes glow, light falls on the ground
+   * outside them, and a lamp lights each room on the storeys shown, the largest rooms first up to the lamp limit.
+   */
+  private lightHouse(on: number, cut: number): void {
+    const pane = this.materials.get("pane")!;
+    pane.emissiveIntensity = on * PANE_GLOW;
+    pane.opacity = PANE_OPACITY.day + (PANE_OPACITY.night - PANE_OPACITY.day) * on;
+    if (this.glow) {
+      this.glow.visible = on > 0.01;
+      this.glowMaterial.opacity = on * GLOW_STRENGTH;
+    }
+    let lit = 0;
+    for (const { light, storey } of this.lamps) {
+      const shown = on > 0.01 && storey <= cut && lit < this.lampLimit;
+      // Switching lights on or off recompiles the materials, so a lamp stays on, dimmed, until night is over.
+      light.visible = shown;
+      light.intensity = shown ? on * (light.userData.strength as number) : 0;
+      if (shown) lit += 1;
+    }
   }
 
   /** Points the light at the model, its shadow camera wide enough for the longest shadow (capped for a sun near the horizon). */
@@ -662,6 +781,10 @@ export class PlanViewer3D {
       material.dispose();
     }
     this.groundTexture?.dispose();
+    this.glow?.geometry.dispose();
+    this.glowMaterial.map?.dispose();
+    this.glowMaterial.dispose();
+    for (const { light } of this.lamps) light.dispose();
     this.environment.dispose();
     this.composer?.dispose();
     this.ghost.dispose();

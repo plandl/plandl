@@ -52,7 +52,11 @@ It is a preview, not a model for construction. Roofs are flat, doors are closed 
 
 ## Light and surfaces
 
-The model is lit by a sky and a soft light from all round, the three.js room environment, with soft shadows from the [sun](../sunlight/) or from a fixed light. Colours go through neutral tone mapping, so white walls stay white in bright light. The sun's own light follows its altitude: nearly white high in the sky, golden and then orange-red near the horizon, and weaker as it crosses more air, by Kasten and Young's air mass and Meinel's attenuation through it. On a wide screen with a mouse, ambient occlusion darkens the corners where walls meet floors and furniture stands on them; it is off on phones and tablets, and while you drag the model, so the view stays smooth.
+The model is lit by a sky and a soft light from all round, the three.js room environment, with soft shadows from the [sun](../sunlight/) or from a fixed light. Colours go through neutral tone mapping, so white walls stay white in bright light. The sun's own light follows its altitude: nearly white high in the sky, golden and then orange-red near the horizon, and weaker as it crosses more air, by Kasten and Young's air mass and Meinel's attenuation through it. The sky follows the sun too: it dims and warms towards sunset, turns from pink to blue through dusk, and at night leaves only a faint, cool moonlight.
+
+As the sun nears the horizon the house lights come on, fully on once it is 6° down, at the end of civil twilight. Each room has a warm lamp under the middle of its ceiling, so rooms seen from above with the roof off are lit. The window panes glow, and light from the first storey's windows falls on the ground or terrace outside them. A lamp's light does not cast shadows. To keep phones smooth, a phone lights at most the 8 largest rooms on the storeys shown, and a computer the 12 largest.
+
+On a wide screen with a mouse, ambient occlusion darkens the corners where walls meet floors and furniture stands on them; it is off on phones and tablets, and while you drag the model, so the view stays smooth.
 
 The floorboards, tiles, paving, plaster, grass, fabric and wood grain are pictures drawn in code when the 3D view opens. Nothing is downloaded for them, and each is drawn from a fixed seed, so a plan looks the same every time.
 

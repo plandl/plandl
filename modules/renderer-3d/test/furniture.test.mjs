@@ -168,3 +168,32 @@ test("a rough ellipsoid is the same for the same seed and stays inside its box",
   assert.deepEqual(first, second);
   inside(vertices(first), footprint, 0, 1000);
 });
+
+test("each room has a lamp under its ceiling, and outside windows of the first storey light the ground", () => {
+  const plan = load(readFileSync(new URL("reference-house.plandl", EXAMPLES), "utf8"));
+  const scene = buildScene(plan);
+  const rooms = new Set(plan.rooms.filter((room) => room.type === "ROOM").map((room) => room.compound));
+  assert.equal(scene.lamps.length, rooms.size);
+  for (const lamp of scene.lamps) {
+    const room = plan.rooms.find((candidate) => candidate.compound === lamp.room && lamp.x > candidate.bounds.minX && lamp.x < candidate.bounds.maxX && lamp.y > candidate.bounds.minY && lamp.y < candidate.bounds.maxY);
+    assert.ok(room, `the lamp of ${lamp.room} is in it`);
+    assert.ok(lamp.z > 2000 && lamp.z < 3000, `the lamp of ${lamp.room} hangs at ${lamp.z}`);
+  }
+  const windows = scene.solids.filter((solid) => solid.kind === "window" && solid.storey === 0);
+  assert.ok(scene.glows.length > 0 && scene.glows.length <= windows.length);
+  for (const glow of scene.glows) {
+    assert.ok(windows.some((window) => window.id === glow.window), glow.window);
+    assert.ok(area(glow.footprint) > 0);
+    // Outside the house: no room contains the middle of its patch.
+    const x = glow.footprint.reduce((sum, point) => sum + point.x, 0) / 4;
+    const y = glow.footprint.reduce((sum, point) => sum + point.y, 0) / 4;
+    assert.ok(!plan.rooms.some((room) => room.type === "ROOM" && x > room.bounds.minX && x < room.bounds.maxX && y > room.bounds.minY && y < room.bounds.maxY), `${glow.window} lights a room`);
+  }
+});
+
+test("window light falls on a terrace or the plot's land at its height, else on the ground", async () => {
+  const scene = buildScene(await example("sauna-pool-garage.plandl"));
+  assert.ok(scene.glows.length > 0);
+  for (const glow of scene.glows) assert.ok(glow.z === 0 || glow.z === scene.ground, `${glow.window} at ${glow.z}`);
+  assert.ok(scene.glows.some((glow) => glow.z === 0), "a window over the plot's lawn lights the lawn");
+});

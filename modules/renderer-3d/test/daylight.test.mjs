@@ -34,3 +34,24 @@ test("black-body colours match the usual values", () => {
   assert.ok(close(kelvinColour(6600), [1, 1, 1]), JSON.stringify(kelvinColour(6600)));
   assert.ok(close(kelvinColour(2000), [1, 137 / 255, 14 / 255]), JSON.stringify(kelvinColour(2000)));
 });
+
+test("the sky darkens and cools from day through dusk to night", async () => {
+  const { skyLight, lampsOn } = await import("@plandl/renderer-3d");
+  const luminance = (hex) => [1, 3, 5].reduce((sum, k, i) => sum + parseInt(hex.slice(k, k + 2), 16) * [0.2126, 0.7152, 0.0722][i], 0);
+  let previous = skyLight(90);
+  for (let altitude = 89; altitude >= -20; altitude -= 1) {
+    const sky = skyLight(altitude);
+    assert.ok(sky.hemisphere <= previous.hemisphere + 1e-9 && sky.environment <= previous.environment + 1e-9, `the sky brightens at ${altitude}°`);
+    previous = sky;
+  }
+  assert.ok(luminance(skyLight(-15).background) < luminance(skyLight(0).background) / 3, "night is far darker than sunset");
+  const night = skyLight(-15).sky;
+  assert.ok(parseInt(night.slice(5, 7), 16) > parseInt(night.slice(1, 3), 16), "moonlight is blue");
+  assert.deepEqual(skyLight(-40), skyLight(-15));
+  // The house lights come on round sunset and are fully on by the end of civil twilight.
+  assert.equal(lampsOn(10), 0);
+  assert.equal(lampsOn(3), 0);
+  assert.ok(lampsOn(0) > 0 && lampsOn(0) < 1);
+  assert.equal(lampsOn(-6), 1);
+  assert.equal(lampsOn(-30), 1);
+});
