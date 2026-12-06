@@ -152,6 +152,14 @@ test("every example builds: closed, non-empty solids with unique names", async (
       assert.ok(!ids.has(solid.id), `${file} ${solid.id} twice`);
       ids.add(solid.id);
     }
+    // Walls are cut back to the joins where they meet: no two wall tops in one plane, which would shade the junction.
+    const walls = scene.solids.filter((solid) => solid.kind === "wall");
+    for (const join of walls.filter((solid) => solid.id.includes(":join:"))) {
+      for (const wall of walls.filter((solid) => solid.storey === join.storey && !solid.id.includes(":join:"))) {
+        const overlap = clipConvex(join.footprint, wall.footprint);
+        assert.ok(overlap.length < 3 || area(overlap) <= 1, `${file} ${wall.id} runs into ${join.id}`);
+      }
+    }
   }
 });
 

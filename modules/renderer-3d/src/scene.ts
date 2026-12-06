@@ -558,13 +558,21 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
 
     // Walls, cut where openings pass through them: below a window's sill and above every head the wall goes on.
     const walls = part.walls.filter((wall) => wall.thickness > 0);
+    // Where walls meet, a join fills the corner. The walls run into it, so they are cut back to its edge: two tops in
+    // one plane would fight in the shadow map and show the junction darker than the walls.
+    const joins = wallJoins(walls);
     walls.forEach((wall, wallIndex) => {
       // Every wall's top is one colour, dark like the walls of the drawing, so walls running into each other show no seam.
       const sides: Material = wall.type === "OUTER" ? "outer-wall" : "inner-wall";
       const high = direction(wall).length;
       let cursor = 0;
-      const piece = (suffix: string, from: number, to: number, bottom: number, height: number): void =>
-        add({ id: `wall:${storey.name ?? ""}:${wallIndex}${suffix}`, kind: "wall", material: "wall-top", sides, storey: index, footprint: wallSlice(wall, from, to), bottom, top: height });
+      const piece = (suffix: string, from: number, to: number, bottom: number, height: number): void => {
+        let footprints = [wallSlice(wall, from, to)];
+        for (const join of joins) footprints = footprints.flatMap((footprint) => subtractConvex(footprint, join.square));
+        footprints.forEach((footprint, part) => {
+          add({ id: `wall:${storey.name ?? ""}:${wallIndex}${suffix}${part > 0 ? `~${part}` : ""}`, kind: "wall", material: "wall-top", sides, storey: index, footprint, bottom, top: height });
+        });
+      };
       for (const [cut, { from, to, opening }] of openingsIn(wall, openings).entries()) {
         if (from > cursor + EPSILON) piece(`:${cut}`, cursor, from, L, top);
         if (opening.type === "WINDOW") piece(`:${cut}:sill`, from, to, L, L + heights.sill);
@@ -574,7 +582,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       }
       if (high > cursor + EPSILON) piece(":end", cursor, high, L, top);
     });
-    wallJoins(walls).forEach((join, joinIndex) => {
+    joins.forEach((join, joinIndex) => {
       add({ id: `wall:${storey.name ?? ""}:join:${joinIndex}`, kind: "wall", material: "wall-top", sides: join.outer ? "outer-wall" : "inner-wall", storey: index, footprint: join.square, bottom: L, top });
     });
 
