@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
+import { planFinder } from "@plandl/cli";
+import { parsePlan, placementOptions } from "@plandl/parser";
 import { resolvePlan, SLAB_THICKNESS } from "@plandl/core";
 import { BODY_RADIUS, buildScene, WalkWorld } from "@plandl/renderer-3d";
 
@@ -90,9 +91,12 @@ test("you walk round a pool, not into it", () => {
   assert.equal(walked.z, 0);
 });
 
-test("every example has somewhere free to start on each storey", () => {
+test("every example has somewhere free to start on each storey", async () => {
   for (const file of readdirSync("examples").filter((name) => name.endsWith(".plandl"))) {
-    const scene = sceneOf(readFileSync(`examples/${file}`, "utf8"));
+    // A site finds its placed plans in the folder next to it, as plandl check does.
+    const parsed = parsePlan(readFileSync(`examples/${file}`, "utf8"));
+    const finder = await planFinder(`examples/${file}`, parsed.document, { offline: true });
+    const scene = buildScene(resolvePlan(parsed.document, parsed.diagnostics, finder ? placementOptions(finder) : undefined));
     const world = new WalkWorld(scene);
     scene.storeys.forEach((storey, index) => {
       const start = world.start(index);
