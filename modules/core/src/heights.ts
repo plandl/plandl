@@ -74,6 +74,8 @@ export const FURNITURE_HEIGHTS: Readonly<Record<FurnitureType, number>> = Object
   TREE: 6000,
   /** A garden shrub. */
   BUSH: 1000,
+  /** A flower bed or border in bloom. */
+  FLOWERS: 400,
   /** A grill with its lid shut. */
   BARBECUE: 1100
 });
