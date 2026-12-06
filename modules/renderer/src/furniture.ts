@@ -1,4 +1,4 @@
-import { NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, showerGeometry, tableChairs, tableGeometry } from "@plandl/core";
+import { NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry } from "@plandl/core";
 import type { FurnitureFace, ResolvedFurniture, TableShape } from "@plandl/core";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
@@ -439,6 +439,64 @@ function pool(width: number, depth: number, steps: boolean): string {
   return shapes.join("");
 }
 
+const CROWN = 'fill="#c6f6d5" fill-opacity="0.6" stroke="#2f855a" stroke-width="20" stroke-linejoin="round"';
+const LEAVES = 'fill="#9ae6b4" stroke="#2f855a" stroke-width="20" stroke-linejoin="round"';
+const BRANCH = 'fill="none" stroke="#2f855a" stroke-width="16" stroke-linecap="round"';
+
+/** A round, lobed outline, like foliage seen from above: a lobe about every `spacing` mm round its edge. */
+function foliage(size: number, spacing: number, attributes: string): string {
+  const radius = size / 2;
+  const lobes = Math.max(7, Math.round(2 * Math.PI * radius / spacing));
+  const inner = radius * 0.9;
+  const point = (index: number): string => {
+    const angle = 2 * Math.PI * index / lobes;
+    return `${format(radius + inner * Math.cos(angle))} ${format(radius + inner * Math.sin(angle))}`;
+  };
+  const bulge = inner * Math.sin(Math.PI / lobes) * 1.05;
+  let data = `M ${point(0)}`;
+  for (let index = 1; index <= lobes; index += 1) data += ` A ${format(bulge)} ${format(bulge)} 0 0 1 ${point(index)}`;
+  return path(`${data} Z`, attributes);
+}
+
+/** A tree seen from above: its crown, WIDTH across, branches spreading from the trunk at the middle. */
+function tree(size: number): string {
+  const middle = size / 2;
+  const shapes = [foliage(size, 900, CROWN)];
+  for (let index = 0; index < 5; index += 1) {
+    const angle = 2 * Math.PI * (index + 0.25) / 5;
+    shapes.push(line(middle + TREE_TRUNK / 2 * Math.cos(angle), middle + TREE_TRUNK / 2 * Math.sin(angle), middle + size * 0.3 * Math.cos(angle), middle + size * 0.3 * Math.sin(angle), BRANCH));
+  }
+  shapes.push(ellipse(middle, middle, TREE_TRUNK / 2, TREE_TRUNK / 2, OUTLINE));
+  return shapes.join("");
+}
+
+/** A barbecue: a round kettle grill, or a gas grill with side shelves and knobs along its front. */
+function barbecue(width: number, depth: number): string {
+  if (width < 900) {
+    const radius = Math.min(width, depth) / 2;
+    const middle = { x: width / 2, y: depth / 2 };
+    const shapes = [ellipse(middle.x, middle.y, radius, radius, OUTLINE)];
+    const grate = radius * 0.8;
+    for (let index = -2; index <= 2; index += 1) {
+      const y = grate * index / 3;
+      const half = Math.sqrt(grate * grate - y * y);
+      shapes.push(line(middle.x - half, middle.y + y, middle.x + half, middle.y + y));
+    }
+    return shapes.join("");
+  }
+  const shelf = Math.min(400, width * 0.2);
+  const shapes = [rect(0, 0, shelf, depth * 0.8), rect(width - shelf, 0, shelf, depth * 0.8), rect(shelf, 0, width - 2 * shelf, depth, OUTLINE, 30)];
+  const box = { x: shelf + 60, y: 60, width: width - 2 * shelf - 120, height: depth * 0.7 - 60 };
+  shapes.push(rect(box.x, box.y, box.width, box.height, FILLED_DETAIL, 20));
+  const bars = Math.max(3, Math.round(box.width / 120));
+  for (let index = 1; index < bars; index += 1) shapes.push(line(box.x + box.width * index / bars, box.y, box.x + box.width * index / bars, box.y + box.height));
+  const knobs = Math.max(2, Math.round((width - 2 * shelf) / 250));
+  for (let index = 0; index < knobs; index += 1) {
+    shapes.push(ellipse(shelf + (width - 2 * shelf) * (index + 0.5) / knobs, depth * 0.85, 40, 40, FILLED_DETAIL));
+  }
+  return shapes.join("");
+}
+
 /** Draws a piece mirrored along its wall, so a part at its START is drawn like one at its END. */
 function mirrored(width: number, body: string): string {
   return `<g transform="matrix(-1 0 0 1 ${format(width)} 0)">${body}</g>`;
@@ -479,6 +537,9 @@ function symbol(furniture: ResolvedFurniture): string {
       const body = pool(width, depth, furniture.steps !== undefined);
       return furniture.steps === "END" ? mirrored(width, body) : body;
     }
+    case "TREE": return tree(width);
+    case "BUSH": return foliage(width, 350, LEAVES);
+    case "BARBECUE": return barbecue(width, depth);
   }
 }
 

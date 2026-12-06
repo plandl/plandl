@@ -524,7 +524,8 @@ function drawPart(
     if (opening.curtains) output.push(curtainSymbol(opening.curtains, frame));
   }
   if (options.clearances) output.push(clearanceOverlay(plan, frame));
-  for (const furniture of plan.furniture) {
+  // Trees last: their crowns spread overhead, over the furniture beneath them.
+  for (const furniture of [...plan.furniture.filter((item) => item.type !== "TREE"), ...plan.furniture.filter((item) => item.type === "TREE")]) {
     output.push(renderFurniture(furniture, frame));
   }
   if (options.grid) output.push(gridOverlay(plan, frame, planBounds, gridRadius));

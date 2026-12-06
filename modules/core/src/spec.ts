@@ -18,6 +18,10 @@ import {
   GARAGE_DOOR_MIN_WIDTH,
   GARAGE_MIN_SIZE,
   GARAGE_SOURCE,
+  GARDEN_SOURCE,
+  BARBECUE_CLEARANCE,
+  PLANTS,
+  TREE_TRUNK,
   HEATER_SAFETY_DISTANCE,
   NIGHTSTAND_DEPTH,
   NIGHTSTAND_WIDTH,
@@ -51,7 +55,7 @@ import { SPEC_VERSION, SPEC_WORK_IN_PROGRESS, SUPPORTED_VERSIONS } from "./versi
 // warning list are generated from the same constants the checker uses, so they cannot drift.
 
 const furnitureTable = FURNITURE_TYPES
-  .map((type) => `  ${type.padEnd(11)} depth ${String(FURNITURE_DEPTHS[type]).padStart(4)}mm  width ${FURNITURE_TYPICAL_WIDTHS[type]}`)
+  .map((type) => `  ${type.padEnd(11)} depth ${PLANTS.includes(type) ? "= WIDTH" : `${String(FURNITURE_DEPTHS[type]).padStart(4)}mm`}  width ${FURNITURE_TYPICAL_WIDTHS[type]}`)
   .join("\n");
 
 const clearanceTable = FURNITURE_TYPES
@@ -135,6 +139,7 @@ TABLE ... [SHAPE=RECTANGLE|ROUND|OVAL] [CHAIRS=[FRONT|BACK|START|END,...]]
 SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
 SHOWER ... [QUADRANT=START|END | PENTAGON=START|END | CORNER=START|END | WALK_IN=START|END]
 POOL ... [STEPS=START|END]
+TREE|BUSH WALL=RoomName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (round: no DEPTH)
 WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [CURTAINS=TRUE] [CLEARANCE=length]
 DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
 DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
@@ -254,6 +259,19 @@ SAUNAS, POOLS AND GARAGES
 - Saunas: ${SAUNA_SOURCE}.
 - Pools: ${POOL_SOURCE}.
 - Garages: ${GARAGE_SOURCE}.
+
+GARDENS
+- TREE, BUSH and BARBECUE stand outdoors on an open TERRACE; in a ROOM or a carport they are MISPLACED_FIXTURE.
+- TREE and BUSH are round: WIDTH is how far they spread (a tree's crown), and they take no DEPTH. They are placed like
+  furniture, so the whole crown stays on the terrace. Only a tree's ${TREE_TRUNK}mm trunk, at the middle, stands on the
+  ground: furniture may stand under its crown, but not on its trunk (FURNITURE_OVERLAP). Trees are drawn last, over the rest.
+    TREE WALL=Garden_TOP OFFSET=0mm WIDTH=4m
+    BUSH WALL=Garden_RIGHT OFFSET=6m WIDTH=1m
+- BARBECUE is a grill: below 900mm WIDTH a round kettle, wider a gas grill with side shelves. Anything that burns keeps
+  ${BARBECUE_CLEARANCE}mm from it on every side: a bush or a tree's crown there is CLEARANCE_BLOCKED, and a house wall
+  CLEARANCE_INTO_WALL, which says the PADDING to give it (the wall's outer part counts: 950mm by default).
+    BARBECUE WALL=Garden_BOTTOM OFFSET=1m PADDING=950mm WIDTH=1.4m
+- Gardens: ${GARDEN_SOURCE}.
 
 ROOM TYPES
 TYPE is optional. Typed rooms get extra checks; untyped rooms get only geometric checks.

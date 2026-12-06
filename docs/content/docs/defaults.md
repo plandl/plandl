@@ -47,6 +47,9 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `BENCH` | 600mm | 600mm a person; a sauna's upper bench 500–600mm deep, 600–900mm to lie on |
 | `HEATER` | 450mm | 400–500mm; a sauna heater (stove), only in a `SAUNA` |
 | `POOL` | 4000mm | the water: 6000–10000mm long, 3000–5000mm `DEPTH`; a plunge pool 2000–3000mm (see [below](#saunas-pools-and-garages)) |
+| `TREE` | = `WIDTH` | the crown across: 3000–5000mm a small garden tree (birch, rowan, crab apple), 6000–10000mm a large one; round, so no `DEPTH` |
+| `BUSH` | = `WIDTH` | 500–1500mm across; a hedge is a row of them; round, so no `DEPTH` |
+| `BARBECUE` | 600mm | 600mm a kettle grill, 1200–1500mm a gas grill with its side shelves (see [below](#gardens)) |
 
 ## Clearances
 
@@ -71,6 +74,8 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `BENCH` | 600mm | in front |
 | `HEATER` | 500mm | in front: the heater's safety distance, free of benches and anything else that burns; write the figure from the heater's manual with `CLEARANCE` |
 | `POOL` | 1200mm | a deck on the front and at both ends, with the front corners; none behind it, so it may stand against a wall or at the edge of a terrace |
+| `TREE`, `BUSH` | none | a tree's crown is overhead and only its 400mm trunk stands on the ground, so furniture may stand under it, but not a `BARBECUE` |
+| `BARBECUE` | 600mm | on every side, with the corners: anything that burns keeps away, a house wall, a bush or a tree's crown included, and the cook stands in front |
 | `DOOR`, `OPENING` | 800mm | on each side that has a space, as wide as the opening; on the side a door swings into, at least as deep as the leaf is wide (`WIDTH` − 100mm), so it covers the swing; a car may stand in a garage door's landing |
 | `WINDOW` | 600mm | in front, kept free of tall furniture (`WARDROBE`, `FRIDGE`) only |
 
@@ -131,6 +136,17 @@ One car in a `GARAGE` needs the car and room to open its doors on both sides. Th
 | Garage | 3.2 × 6.0m | one 1.8m car with 700mm beside each side and room to walk round it (`ROOM_TOO_SMALL`) |
 | Garage door | 2400mm | the least for one car; 4800mm for two (`GARAGE_DOOR_TOO_NARROW`) |
 | Garage door height | 2100mm | drawn: a sectional door lies open under the ceiling 2.1 m back from the wall, a tilt door two thirds of that with a third outside, and a roller door rolls into a 300 mm drum |
+
+### Gardens
+
+A `BARBECUE` keeps anything that burns 600 mm away on every side: Weber's grill manuals ask that no combustible material be within 24 in (610 mm) of the grill. A house wall counts, and so does its outer part, which stands 350 mm out from the grid line with the default walls, so a barbecue backed onto the house needs `PADDING=950mm`. The US fire codes (IFC 308.1.4, NFPA 1) keep charcoal and other open-flame cooking 10 ft (3 m) from combustible construction, except at one- and two-family houses; write `CLEARANCE=3m` at a block of flats.
+
+A `TREE` is drawn as its crown, `WIDTH` across. Only its trunk, 400 mm square at the middle, stands on the ground and is checked against other furniture. Roots reach about as far as a tree is tall: on shrinkable clay soils, NHBC Standards 4.2 sets the foundations of a house by each tree's mature height and its distance, deeper within about 1.25 times the height of a thirsty tree (oak, poplar, willow). PlanDL does not check this, so keep big trees well away from the house.
+
+| Setting | Value | Why |
+|---|---:|---|
+| Barbecue clearance | 600mm | on every side, from anything that burns (`CLEARANCE_BLOCKED`, `CLEARANCE_INTO_WALL`) |
+| Tree trunk | 400mm square | at the middle of the crown; furniture may not stand on it (`FURNITURE_OVERLAP`) |
 
 `WINDOW ... CURTAINS=TRUE` adds curtains 150mm deep that run 200mm past each side of the window.
 

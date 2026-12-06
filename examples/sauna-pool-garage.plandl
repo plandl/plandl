@@ -1,5 +1,5 @@
 VERSION 1.0
-# A house with a garage, a sauna and an outdoor pool. The garage is a ROOM TYPE=GARAGE with a sectional garage door
+# A house with a garage, a sauna, and an outdoor pool in a garden with a tree and a barbecue. The garage is a ROOM TYPE=GARAGE with a sectional garage door
 # to the street; the sauna opens outward into a washroom with a shower, which leads out to the pool terrace.
 GRID LINES_X=[3.4m,5.6m,7.8m,12m] LINES_Y=[4.2m,7m,14m]
 ROOM NAME=Garage TYPE=GARAGE X=[0,1] Y=[0,2]
@@ -48,3 +48,10 @@ TV_STAND WALL=Living_TOP OFFSET=2.4m WIDTH=1.6m
 POOL WALL=Terrace_TOP OFFSET=3.2m PADDING=1.2m WIDTH=7m DEPTH=3.5m STEPS=START
 LOUNGER WALL=Terrace_LEFT OFFSET=2.6m WIDTH=700mm
 LOUNGER WALL=Terrace_LEFT OFFSET=4m WIDTH=700mm
+
+# A tree shades the loungers: only its trunk stands on the ground, so they may stand under its crown.
+TREE WALL=Terrace_TOP OFFSET=0mm WIDTH=3m
+BUSH WALL=Terrace_TOP OFFSET=11m WIDTH=1m
+BUSH WALL=Terrace_LEFT OFFSET=500mm WIDTH=1.2m
+# A gas barbecue by the kitchen door, 600mm clear of the pool, the bushes and the house on every side.
+BARBECUE WALL=Terrace_RIGHT OFFSET=3m WIDTH=1.4m
