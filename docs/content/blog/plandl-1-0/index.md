@@ -22,7 +22,7 @@ ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]
 
 ## Why now
 
-The language changed fast in its first weeks. The [version table](../../docs/versions/) runs from 0.1 to 0.4 in under a month, and a lot more has landed since 0.4 without a new number: storeys and stairs, clearances, sides that are not compass directions, turning a plan by rewriting its source. Until now a plan had no way to say which of those languages it was written in. An old file that used `STEPS_X` or a compass side failed on that word, with a hint about what replaced it, and nothing in the file said it was old.
+The language changed fast in its first weeks. It went from 0.1 to 0.4 in under a month, and a lot more has landed since 0.4 without a new number: storeys and stairs, clearances, sides that are not compass directions, turning a plan by rewriting its source. Until now a plan had no way to say which of those languages it was written in. An old file that used `STEPS_X` or a compass side failed on that word, with a hint about what replaced it, and nothing in the file said it was old.
 
 A plan that carries its version can be read correctly later, and a compiler can say plainly that a plan is newer than it is instead of failing on the first word it does not know. It matters most for agents. A model that writes `VERSION 1.0` has said which spec it read, and the compiler can hold it to that.
 
