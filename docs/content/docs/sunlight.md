@@ -10,7 +10,7 @@ The **Sun** button at the end of the row under every plan on plandl.org opens a 
 - On the **drawing**, the floor the sun reaches through windows and openings is shaded orange.
 - In the [**3D view**](../3d-view/), the sun lights the model and casts its shadows, inside and out.
 
-When the sun is below the horizon nothing is lit. The panel says so, and the 3D view turns to dusk.
+When the sun is below the horizon nothing is lit. The panel says so. In the 3D view the sky darkens through dusk into night, and the house lights come on: see [light and surfaces](../3d-view/#light-and-surfaces). The drawing shows only sunlight, so it shows no patches at night.
 
 {{< plandl-view name="reference-house" alt="A single-storey house with three bedrooms, two bathrooms and an open living room" >}}
 
