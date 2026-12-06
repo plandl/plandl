@@ -150,6 +150,15 @@ function wantsOcclusion(): boolean {
   return typeof matchMedia === "function" && matchMedia("(min-width: 768px) and (pointer: fine)").matches;
 }
 
+/** Whether the reader's system asks for reduced motion: the camera then moves at once instead of gliding or turning. */
+function reducedMotion(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** Walking to a clicked spot: how fast the walker turns to face it (radians a second), and the distance over which it slows to a stop (mm). */
+const WALK_TURN_RATE = 4;
+const WALK_EASE = 600;
+
 /**
  * GTAO that leaves out what cannot be seen or is see-through: glass, water, and cut-away storeys, which are only there
  * to cast their shadows. Without this they would darken what lies behind them.
@@ -433,7 +442,7 @@ export class PlanViewer3D {
       target: this.camera.position.clone().add(this.camera.getWorldDirection(new Vector3()).multiplyScalar(Math.max(1, this.camera.position.distanceTo(to.target)))),
       fov: this.camera.fov
     };
-    const instant = duration <= 0 || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const instant = duration <= 0 || reducedMotion();
     this.controls.enabled = false;
     const start = performance.now();
     const target = new Vector3();
@@ -550,11 +559,21 @@ export class PlanViewer3D {
         if (distance < 50) {
           walking.target = undefined;
         } else {
-          const step = Math.min(distance, speed);
-          const moved = walking.world.move(walker, (dx / distance) * step, (dy / distance) * step);
-          // Stuck against something: give up rather than push at it.
-          if (Math.hypot(moved.x - walker.x, moved.y - walker.y) < step * 0.2) walking.target = undefined;
-          walker = { ...moved, heading: Math.atan2(dy, dx) };
+          // Turn towards the spot at a steady rate rather than snapping round in one frame, and walk only as fast as
+          // the walker faces it: it turns on the spot first when the spot is to the side or behind. It slows down
+          // over the last WALK_EASE so it does not stop dead. With reduced motion it faces the spot at once.
+          const towards = Math.atan2(dy, dx);
+          const off = Math.atan2(Math.sin(towards - walker.heading), Math.cos(towards - walker.heading));
+          const turning = reducedMotion() ? off : Math.sign(off) * Math.min(Math.abs(off), WALK_TURN_RATE * seconds);
+          const facing = Math.max(0, Math.cos(off - turning));
+          const step = Math.min(distance, speed * facing * Math.max(0.3, Math.min(1, distance / WALK_EASE)));
+          walker = { ...walker, heading: walker.heading + turning };
+          if (step > 0) {
+            const moved = walking.world.move(walker, (dx / distance) * step, (dy / distance) * step);
+            // Stuck against something: give up rather than push at it.
+            if (Math.hypot(moved.x - walker.x, moved.y - walker.y) < step * 0.2) walking.target = undefined;
+            walker = { ...moved, heading: walker.heading };
+          }
           forward = side = 0;
         }
       }
