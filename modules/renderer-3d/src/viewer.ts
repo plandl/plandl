@@ -32,6 +32,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { hash, planarUvs, prism, shaped } from "./mesh.js";
 import type { MeshSink } from "./mesh.js";
 import type { Material, Scene3D, Solid } from "./scene.js";
+import { sunColour, sunStrength } from "./daylight.js";
 import { normalizeDegrees, northVector, screenBearing, sunVector } from "./sun.js";
 import { textureFor } from "./textures.js";
 import { EYE_HEIGHT, WalkWorld } from "./walk.js";
@@ -46,6 +47,9 @@ import type { Walker } from "./walk.js";
 // The look: soft light from a studio environment (three.js RoomEnvironment) and the sun, neutral tone mapping, textures
 // drawn in code (textures.ts), furniture drawn from its parts (furniture.ts, mesh.ts), and on a desktop ambient
 // occlusion (GTAO) once the model stops moving.
+
+/** The sun light's intensity with the sun overhead; daylight.ts scales it down towards the horizon. */
+const SUN_INTENSITY = 3.5;
 
 /** How each material looks: its colour (white under a texture, which brings its own), and how rough or shiny it is. */
 const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; metalness?: number; opacity?: number }>> = {
@@ -500,6 +504,7 @@ export class PlanViewer3D {
     let direction: { x: number; y: number; z: number };
     if (!sun) {
       direction = sunVector({ azimuth: 215, altitude: 48 }, 0);
+      this.light.color.set("#fff8ec");
       this.light.intensity = 3;
       this.hemisphere.intensity = 0.45;
       this.ambient.intensity = 0;
@@ -516,8 +521,11 @@ export class PlanViewer3D {
       direction = sunVector(sun, sun.north);
       // Soft sky light, so the sun's patches stand out; warmer and weaker near the horizon.
       const low = Math.min(1, sun.altitude / 25);
-      this.light.color.set(low < 1 ? new Color("#ffcf8a").lerp(new Color("#fff8ec"), low) : "#fff8ec");
-      this.light.intensity = 2.8 + 0.6 * low;
+      // The sun's own colour and strength follow its altitude (daylight.ts): white high up, golden then orange-red
+      // near the horizon, and weaker through the longer path in the air. A floor keeps its shadows readable at sunset.
+      const colour = sunColour(sun.altitude);
+      this.light.color.setRGB(colour.r, colour.g, colour.b, SRGBColorSpace);
+      this.light.intensity = SUN_INTENSITY * (0.4 + 0.6 * sunStrength(sun.altitude));
       this.hemisphere.intensity = 0.3 + 0.15 * low;
       this.ambient.intensity = 0;
       this.scene.environmentIntensity = 0.25 + 0.1 * low;
