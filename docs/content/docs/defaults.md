@@ -33,6 +33,7 @@ A plan states one height: each `STOREY`'s floor-to-floor `HEIGHT`. The [3D view]
 | Window head | 2100mm | Top of a `WINDOW`'s glass, level with the door heads |
 | Balcony guard | 1000mm | On the open edges of a `TERRACE` above the first storey |
 | Carport | 2400mm | Underside of a carport's roof, which is 150mm thick |
+| Fence | 1200mm | Top of a `PLOT`'s fence, board or open (`FENCE=OPEN`), on posts 100mm taller |
 
 In a storey too low for them, the heads come down to the ceiling, and a window keeps at least 300mm of glass.
 

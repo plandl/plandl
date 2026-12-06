@@ -1,7 +1,8 @@
-import { BARE_WORD, didYouMean, DOOR_TYPES, HALF_CORNERS, formatString, FURNITURE_TYPES, isBareWord, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, TABLE_SHAPES, SUPPORTED_VERSIONS } from "@plandl/core";
+import { BARE_WORD, didYouMean, DOOR_TYPES, FENCE_TYPES, HALF_CORNERS, formatString, FURNITURE_TYPES, isBareWord, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, TABLE_SHAPES, SUPPORTED_VERSIONS } from "@plandl/core";
 import type {
   Definition,
   Diagnostic,
+  FenceType,
   FurnitureDefinition,
   FurnitureType,
   HalfCorner,
@@ -36,6 +37,9 @@ const ROOM_INFERENCE = ["INNER_DIMENSIONS", "AREA", "ACCESS"];
 const FURNITURE_FIELDS = ["WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH", "CLEARANCE"];
 const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "CONNECTS", "SWINGS_INTO"];
 
+/** PLOT FENCE_TOP=OPEN and the like: one side's fence, over FENCE for the rest. */
+const FENCE_SIDES = ["FENCE_TOP", "FENCE_BOTTOM", "FENCE_LEFT", "FENCE_RIGHT"];
+
 /** Every command keyword, for suggestions when a line starts with an unknown one. */
 const COMMANDS = ["VERSION", "GRID", "STOREY", "PLOT", "ROOM", "TERRACE", "STAIR", "VOID", "PLAN", "DEFAULT", "BEARING", "WINDOW", "OPENING", "DOOR", "GATE", "WALKWAY", ...FURNITURE_TYPES];
 
@@ -47,7 +51,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "STOREY") return { explicit: ["NAME", "LABEL", "HEIGHT"], inferred: ["ELEVATION", "AREA"] };
   if (command === "ROOM") return { explicit: ROOM_FIELDS, inferred: ROOM_INFERENCE };
   if (command === "TERRACE") return { explicit: TERRACE_FIELDS, inferred: ROOM_INFERENCE };
-  if (command === "PLOT") return { explicit: ["NAME", "LABEL", "X", "Y"], inferred: [] };
+  if (command === "PLOT") return { explicit: ["NAME", "LABEL", "X", "Y", "FENCE", ...FENCE_SIDES], inferred: [] };
   if (command === "GATE") return { explicit: ["WALL", "OFFSET", "WIDTH"], inferred: [] };
   if (command === "WALKWAY") return { explicit: ["NAME", "X", "Y"], inferred: [] };
   if (command === "STAIR") return { explicit: ["NAME", "LABEL", "X", "Y", "UP", "SHAPE", "TURN", "WINDERS", "WIDTH"], inferred: ["INNER_DIMENSIONS", "RISERS", "RISER", "GOING", "ACCESS"] };
@@ -575,10 +579,35 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (fields.NAME !== undefined && !name) invalid("NAME", "a nonempty string");
     if (x?.length !== 2) invalid("X", "an array of two grid indices");
     if (y?.length !== 2) invalid("Y", "an array of two grid indices");
+    // FENCE=SOLID|OPEN: a board fence (the default) or a see-through one, on every side; FENCE_BOTTOM=OPEN and the
+    // like for one side, over FENCE.
+    const fenceType = (field: string): FenceType | undefined => {
+      if (keyword !== "PLOT" || fields[field] === undefined) return undefined;
+      const value = stringValue(fields[field]);
+      if (value && (FENCE_TYPES as readonly string[]).includes(value)) return value as FenceType;
+      invalid(field, `${FENCE_TYPES.join(" or ")}: SOLID is a close-boarded fence (the default), OPEN a see-through one of rails, pickets or mesh, such as ${field}=OPEN`);
+      return undefined;
+    };
+    const fence = fenceType("FENCE");
+    const fenceSides: Partial<Record<WallSide, FenceType>> = {};
+    for (const field of FENCE_SIDES) {
+      const type = fenceType(field);
+      if (type) fenceSides[field.slice("FENCE_".length) as WallSide] = type;
+    }
     if (diagnostics.length > initialDiagnostics) return null;
     if (keyword === "PLOT") {
       noteQuotedName(name!);
-      return { kind: "plot", name: name!, ...labelled, x: x as [Scalar, Scalar], y: y as [Scalar, Scalar], inferred, location };
+      return {
+        kind: "plot",
+        name: name!,
+        ...labelled,
+        x: x as [Scalar, Scalar],
+        y: y as [Scalar, Scalar],
+        ...(fence ? { fence } : {}),
+        ...(Object.keys(fenceSides).length > 0 ? { fenceSides } : {}),
+        inferred,
+        location
+      };
     }
     return { kind: "walkway", ...(name ? { name } : {}), x: x as [Scalar, Scalar], y: y as [Scalar, Scalar], inferred, location };
   }

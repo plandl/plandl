@@ -453,6 +453,9 @@ function gridOverlay(
 }
 
 const FENCE = 'stroke="#975a16" stroke-width="40" stroke-linecap="square"';
+/** An open fence: a thin rail with pickets along it, seen from above, so it reads as see-through beside a solid one. */
+const OPEN_FENCE_RAIL = 'stroke="#975a16" stroke-width="12" stroke-linecap="square"';
+const OPEN_FENCE_PICKETS = 'stroke="#975a16" stroke-width="40" stroke-dasharray="40 110"';
 const FENCE_POST = 160;
 const GATE_LEAF = 'stroke="#975a16" stroke-width="30" stroke-linecap="round"';
 const GATE_SWING = 'fill="none" stroke="#975a16" stroke-width="14" stroke-dasharray="80 60"';
@@ -485,11 +488,15 @@ function plotGround(plot: ResolvedPlot, walkways: ResolvedWalkway[], frame: Fram
   return output.join("");
 }
 
-/** The fence round the plot, with a post at each end of a piece and about every FENCE_POST_SPACING; gates dashed. */
+/**
+ * The fence round the plot, with a post at each end of a piece and about every FENCE_POST_SPACING; gates dashed. A
+ * solid fence is a thick line, an open one a thin rail with pickets.
+ */
 function plotFence(plot: ResolvedPlot, frame: Frame): string {
   const output: string[] = [];
   for (const piece of plot.fence) {
-    output.push(line(piece.start, piece.end, frame, FENCE));
+    if (piece.type === "OPEN") output.push(line(piece.start, piece.end, frame, OPEN_FENCE_RAIL), line(piece.start, piece.end, frame, OPEN_FENCE_PICKETS));
+    else output.push(line(piece.start, piece.end, frame, FENCE));
     const span = Math.hypot(piece.end.x - piece.start.x, piece.end.y - piece.start.y);
     const posts = Math.max(1, Math.round(span / FENCE_POST_SPACING));
     for (let index = 0; index <= posts; index += 1) {

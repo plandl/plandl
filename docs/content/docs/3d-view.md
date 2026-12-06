@@ -47,6 +47,7 @@ The model is built from the plan the checker resolves, the same one the drawing 
 - **Furniture** is drawn from simple shapes that fill its exact footprint, up to its standard height: a bed has a frame, mattress, duvet, pillows and headboard; a sofa has arms, seat and back cushions, and a corner or chaise end; kitchen units have a plinth, worktop and door fronts, with a hob, oven, sink and tap where the plan puts them. A table has the chairs the drawing shows round it, and a desk one chair. A shower is a tray with glass on its open sides and a head on the wall, a tree a trunk under a crown, and a car a body, a cabin and four wheels. Nothing is a downloaded model, so each piece fits its footprint, whatever its size.
 - **Terraces** are paved, and the ground round the building is grass. A `POOL` is water a little below the deck, in a hole in the terrace or floor; it casts no shadow. A terrace above the first storey, a balcony, gets a 1m guard on its open edges.
 - **Carports** stand on their posts, with a flat roof over the carport.
+- **Plots** are lawn round the house, with their walkways paved, fenced by a 1.2m board fence on posts. A side with `FENCE=OPEN` has a see-through fence instead, which casts no shadow. Gates stand shut, and you walk through them.
 
 It is a preview, not a model for construction. Roofs are flat, doors are closed except while you walk, and walls have no lintels or skirting. Stairs have no handrails.
 

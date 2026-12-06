@@ -261,6 +261,13 @@ export interface OpeningDefinition extends DefinitionBase {
 }
 
 /**
+ * PLOT FENCE: SOLID (the default) is a close-boarded fence one cannot see through; OPEN is a see-through fence of
+ * rails, pickets or mesh between its posts.
+ */
+export const FENCE_TYPES = ["SOLID", "OPEN"] as const;
+export type FenceType = (typeof FENCE_TYPES)[number];
+
+/**
  * PLOT NAME=Garden X=[0,6] Y=[0,5]: the piece of land the house stands on, a grid rectangle with a fence round it.
  * The house and its terraces stand inside it; the rest of it is the garden.
  */
@@ -270,6 +277,9 @@ export interface PlotDefinition extends DefinitionBase {
   label?: string;
   x: [Scalar, Scalar];
   y: [Scalar, Scalar];
+  /** FENCE=SOLID|OPEN for every side, then FENCE_TOP and the like for one side; only what was written. */
+  fence?: FenceType;
+  fenceSides?: Partial<Record<WallSide, FenceType>>;
   inferred: InferredProperties;
 }
 
@@ -537,8 +547,13 @@ export interface ResolvedPlot {
   x: [number, number];
   y: [number, number];
   bounds: { minX: number; maxX: number; minY: number; maxY: number };
-  /** The fence: pieces of the plot's edge, leaving out its gates and any stretch where a wall of the house stands on the edge. */
-  fence: Array<{ start: Point; end: Point }>;
+  /**
+   * The fence: pieces of the plot's edge, leaving out its gates and any stretch where a wall of the house stands on
+   * the edge. Each piece is on one side, and is of that side's fence type.
+   */
+  fence: Array<{ start: Point; end: Point; side: WallSide; type: FenceType }>;
+  /** The fence type on each side: FENCE, or FENCE_TOP and the like for one side; SOLID by default. */
+  fenceTypes: Record<WallSide, FenceType>;
   gates: ResolvedGate[];
   /** The land not covered by the house, its terraces or walkways, mm². */
   gardenArea: number;
