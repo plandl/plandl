@@ -54,6 +54,7 @@ const COLOURS: Readonly<Record<Material, string>> = {
   car: "#3f6aa6",
   water: "#4f9fd6",
   foliage: "#6f9a5b",
+  lawn: "#a9c68c",
   ceiling: "#f1eee7"
 };
 

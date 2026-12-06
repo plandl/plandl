@@ -6,6 +6,7 @@ import {
   DEFAULT_STOREY_HEIGHT,
   DOOR_LEAF_THICKNESS,
   doorFrame,
+  FENCE_POST_SPACING,
   FURNITURE_HEIGHTS,
   HEIGHT_DEFINITIONS,
   isDiagonal,
@@ -55,6 +56,7 @@ export type Material =
   | "car"
   | "water"
   | "foliage"
+  | "lawn"
   | "ceiling";
 
 export type SolidKind =
@@ -366,6 +368,7 @@ const FURNITURE_MATERIALS: Readonly<Record<FurnitureType, Material>> = {
   POOL: "water",
   TREE: "foliage",
   BUSH: "foliage",
+  FLOWERS: "foliage",
   BARBECUE: "appliance"
 };
 
@@ -386,6 +389,13 @@ const GARAGE_DOOR_PANEL = 50;
 
 /** A shower tray under its glass enclosure, mm. */
 const SHOWER_TRAY = 100;
+
+/** A PLOT's fence: boards this high and thick, on square posts a little taller; a gate stands this far off the ground. */
+const FENCE_HEIGHT = 1200;
+const FENCE_THICKNESS = 40;
+const FENCE_POST = 100;
+const FENCE_POST_RISE = 100;
+const GATE_CLEARANCE = 50;
 
 /** Local (a, c) rectangles and wedges of a stair, in walking order, each one step up from the last. */
 function stairSteps(stair: ResolvedRoom, inset: number): { steps: Point[][]; floor: Point[] | undefined } {
@@ -688,6 +698,48 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       });
     }
   });
+
+  // A PLOT round the house: its land raised to the ground floor's level, where garden plants stand, as lawn with the
+  // walkways paved over it; then the fence along its edge, with posts as in the drawing and each gate shut.
+  const plot = plan.plot;
+  if (plot) {
+    const ground = occupancy[0]!;
+    const within = (box: { minX: number; maxX: number; minY: number; maxY: number }, i: number, j: number): boolean =>
+      grid.x[i]! >= box.minX - EPSILON && grid.x[i + 1]! <= box.maxX + EPSILON && grid.y[j]! >= box.minY - EPSILON && grid.y[j + 1]! <= box.maxY + EPSILON;
+    const landOf = (i: number, j: number): "lawn" | "terrace" =>
+      (plan.walkways ?? []).some((walkway) => within(walkway.bounds, i, j)) ? "terrace" : "lawn";
+    const split = new Set(ground.halves.flatMap((half) => half.cells));
+    const land = cellRectangles<"lawn" | "terrace">(plan, (i, j) =>
+      !within(plot.bounds, i, j) || ground.cells.has(`${i},${j}`) || split.has(`${i},${j}`) ? undefined : landOf(i, j));
+    // A cell a half room's diagonal crosses: the land is what the half rooms leave of it.
+    for (const cell of [...split].sort()) {
+      const [i, j] = cell.split(",").map(Number) as [number, number];
+      if (!within(plot.bounds, i, j) || ground.cells.has(cell)) continue;
+      let open = [rectangle(grid.x[i]!, grid.y[j]!, grid.x[i + 1]!, grid.y[j + 1]!)];
+      for (const piece of cellPieces(ground, cell, open[0]!)) open = open.flatMap((polygon) => subtractConvex(polygon, piece.polygon));
+      for (const polygon of open) land.push({ key: landOf(i, j), rect: polygon });
+    }
+    land.forEach(({ key, rect }, n) => add({ id: `plot:${plot.name}:${n}`, kind: "slab", material: key, storey: 0, footprint: rect, bottom: -SLAB_THICKNESS, top: 0 }));
+
+    // The plot's edges run along X or Y: a band `half` either side of a piece of one, and past its ends if `ends`.
+    const band = (start: Point, end: Point, half: number, ends = true): Point[] => {
+      const alongX = Math.abs(end.x - start.x) >= Math.abs(end.y - start.y);
+      const [hx, hy] = ends ? [half, half] : alongX ? [0, half] : [half, 0];
+      return rectangle(Math.min(start.x, end.x) - hx, Math.min(start.y, end.y) - hy, Math.max(start.x, end.x) + hx, Math.max(start.y, end.y) + hy);
+    };
+    plot.fence.forEach((piece, n) => {
+      add({ id: `fence:${plot.name}:${n}`, kind: "railing", material: "wood", storey: 0, footprint: band(piece.start, piece.end, FENCE_THICKNESS / 2), bottom: 0, top: FENCE_HEIGHT });
+      const posts = Math.max(1, Math.round(Math.hypot(piece.end.x - piece.start.x, piece.end.y - piece.start.y) / FENCE_POST_SPACING));
+      for (let k = 0; k <= posts; k += 1) {
+        const at = { x: piece.start.x + (piece.end.x - piece.start.x) * k / posts, y: piece.start.y + (piece.end.y - piece.start.y) * k / posts };
+        add({ id: `fence:${plot.name}:${n}:post:${k}`, kind: "post", material: "wood", storey: 0, footprint: band(at, at, FENCE_POST / 2), bottom: 0, top: FENCE_HEIGHT + FENCE_POST_RISE });
+      }
+    });
+    // A gate is a door one can walk through: shut in its gap in the fence.
+    for (const gate of plot.gates) {
+      add({ id: `gate@${gate.location.line}`, kind: "door", material: "door", storey: 0, footprint: band(gate.start, gate.end, FENCE_THICKNESS / 2, false), bottom: GATE_CLEARANCE, top: FENCE_HEIGHT });
+    }
+  }
 
   // A site's placed plans: each built as a model of its own, every storey, and moved onto the site. The site is one
   // level, so its storey list runs as high as its tallest placed plan, for cutting the houses away storey by storey.

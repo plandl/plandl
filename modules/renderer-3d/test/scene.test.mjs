@@ -208,9 +208,9 @@ test("diagonal walls stand along the diagonal, with their window and door cut in
 test("sauna, pool and garage: bench and heater blocks, the pool's water below the deck, a shut garage door", () => {
   const scene = buildScene(load(readFileSync("examples/sauna-pool-garage.plandl", "utf8")));
   const byLine = (line) => scene.solids.find((solid) => solid.id === `furniture@${line}`);
-  assert.equal(byLine(36).top, FURNITURE_HEIGHTS.BENCH);
-  assert.equal(byLine(37).top, FURNITURE_HEIGHTS.HEATER);
-  const water = byLine(48);
+  assert.equal(byLine(45).top, FURNITURE_HEIGHTS.BENCH);
+  assert.equal(byLine(46).top, FURNITURE_HEIGHTS.HEATER);
+  const water = byLine(57);
   assert.equal(water.material, "water");
   assert.equal(water.top, -POOL_WATER_DROP);
   assert.equal(water.bottom, -SLAB_THICKNESS);
@@ -219,10 +219,10 @@ test("sauna, pool and garage: bench and heater blocks, the pool's water below th
   assert.ok(terrace.every((solid) => clipConvex(solid.footprint, water.footprint).length === 0));
   assert.ok(Math.abs(totalArea(terrace) - (12000 * 7000 - area(water.footprint))) < 1);
   // The sectional door: one panel across the whole 2.5m opening, up to the door head, without jambs.
-  const door = scene.solids.find((solid) => solid.id === "door@15");
+  const door = scene.solids.find((solid) => solid.id === "door@24");
   assert.equal(door.top, DOOR_HEAD);
-  assert.deepEqual(xRange(door), [450, 2950]);
-  assert.ok(!scene.solids.some((solid) => solid.id.startsWith("door@15:")));
+  assert.deepEqual(xRange(door), [3450, 5950]);
+  assert.ok(!scene.solids.some((solid) => solid.id.startsWith("door@24:")));
 });
 
 test("garden: a tree is a trunk under a round crown, a bush a round mound, a barbecue a block", () => {
@@ -238,14 +238,39 @@ test("garden: a tree is a trunk under a round crown, a bush a round mound, a bar
   assert.equal(trunk.top, crown.bottom);
   assert.equal(trunk.bottom, 0);
   assert.ok(Math.abs(area(trunk.footprint) - 400 * 400) < 1);
-  // The 3m crown: a 16-gon inscribed in its 3m circle.
-  assert.ok(Math.abs(area(crown.footprint) - 8 * 1500 ** 2 * Math.sin(Math.PI / 8)) < 10);
+  // The 4m crown: a 16-gon inscribed in its 4m circle, to its points' rounding.
+  const inscribed = 8 * 2000 ** 2 * Math.sin(Math.PI / 8);
+  assert.ok(Math.abs(area(crown.footprint) - inscribed) < inscribed * 1e-4);
   const bush = scene.solids.find((solid) => solid.id === `furniture@${lineOf("BUSH")}`);
   assert.equal(bush.material, "foliage");
   assert.equal(bush.bottom, 0);
   assert.equal(bush.top, FURNITURE_HEIGHTS.BUSH);
   const grill = scene.solids.find((solid) => solid.id === `furniture@${lineOf("BARBECUE")}`);
   assert.equal(grill.top, FURNITURE_HEIGHTS.BARBECUE);
+});
+
+test("a plot: lawn round the house at its floor's level, walkways paved, a fence on posts with its gates shut", () => {
+  const plan = load(readFileSync("examples/sauna-pool-garage.plandl", "utf8"));
+  const scene = buildScene(plan);
+  const land = scene.solids.filter((solid) => solid.id.startsWith("plot:Garden:"));
+  assert.ok(land.every((solid) => solid.kind === "slab" && solid.top === 0 && solid.bottom === -SLAB_THICKNESS));
+  // The 18 by 26m plot less the house and its terrace, 12 by 14m; the drive and the path are 6m long.
+  const lawn = land.filter((solid) => solid.material === "lawn");
+  const paving = land.filter((solid) => solid.material === "terrace");
+  assert.ok(Math.abs(totalArea(land) - (18000 * 26000 - 12000 * 14000)) < 1);
+  assert.ok(Math.abs(totalArea(paving) - (3400 + 2200) * 6000) < 1);
+  assert.ok(lawn.length > 0);
+  const fence = scene.solids.filter((solid) => /^fence:Garden:\d+$/.test(solid.id));
+  const posts = scene.solids.filter((solid) => /^fence:Garden:\d+:post:\d+$/.test(solid.id));
+  assert.ok(fence.length >= 3 && posts.length > fence.length);
+  assert.ok(posts.every((post) => post.top > Math.max(...fence.map((piece) => piece.top))));
+  // The gates stand shut in the fence, as doors walk mode passes through: 3m for the drive, 1m for the path.
+  const gates = scene.solids.filter((solid) => solid.id.startsWith("gate@"));
+  assert.deepEqual(gates.map((gate) => gate.kind), ["door", "door"]);
+  assert.deepEqual(gates.map((gate) => xRange(gate)[1] - xRange(gate)[0]).sort((a, b) => a - b), [1000, 3000]);
+  const flowers = plan.furniture.filter((item) => item.type === "FLOWERS").map((item) => scene.solids.find((solid) => solid.id === `furniture@${item.location.line}`));
+  assert.equal(flowers.length, 3);
+  assert.ok(flowers.every((bed) => bed.material === "foliage" && bed.bottom === 0 && bed.top === FURNITURE_HEIGHTS.FLOWERS));
 });
 
 test("a site's placed plans: every storey in 3D, moved onto the site, and their sunlit floors in their own coordinates", async () => {

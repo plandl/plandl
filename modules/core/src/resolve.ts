@@ -9,7 +9,8 @@ import {
   tableChairs,
   FURNITURE_CLEARANCES,
   FURNITURE_DEPTHS,
-  PLANTS,
+  ROUND_PLANTS,
+  TREE_TRUNK,
   NIGHTSTAND_WIDTH,
   OVAL_TABLE_DEPTH,
   doorLeafWidth,
@@ -32,19 +33,24 @@ import type {
   DoorHinge,
   DoorSwing,
   FurnitureEnd,
+  FurnitureDefinition,
   FurnitureFace,
   OpeningDefinition,
+  PlotDefinition,
   PlanDocument,
   Point,
   ResolvedClearance,
   ResolvedConnection,
   ResolvedFurniture,
   ResolvedGrid,
+  ResolvedGate,
   ResolvedOpening,
   ResolvedPlan,
+  ResolvedPlot,
   ResolvedRoom,
   ResolvedStorey,
   ResolvedWall,
+  ResolvedWalkway,
   RoomDefinition,
   Scalar,
   StoreyDefinition,
@@ -550,6 +556,98 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
   }
 
+  // PLOT: the land round the house, fenced on its edges. The house and its terraces stand inside it, and WALKWAYs,
+  // paved paths, run over the rest of it, the garden.
+  const plotDefinitions = document.definitions.filter((definition): definition is PlotDefinition => definition.kind === "plot");
+  for (const duplicate of plotDefinitions.slice(1)) {
+    report(diagnostics, "DUPLICATE_PLOT", `A plan has one PLOT, the land round the house, and ${plotDefinitions[0]!.name} is already defined on line ${plotDefinitions[0]!.location.line}.`, duplicate.location);
+  }
+  const rangeText = (range: [number, number]): string => `[${range[0]},${range[1]}]`;
+  let plot: ResolvedPlot | undefined;
+  const plotDefinition = plotDefinitions[0];
+  if (plotDefinition) {
+    const px: [number, number] = [gridIndex(plotDefinition.x[0], countX, "PLOT X start", diagnostics), gridIndex(plotDefinition.x[1], countX, "PLOT X end", diagnostics)];
+    const py: [number, number] = [gridIndex(plotDefinition.y[0], countY, "PLOT Y start", diagnostics), gridIndex(plotDefinition.y[1], countY, "PLOT Y end", diagnostics)];
+    if (px[0] >= px[1] || py[0] >= py[1]) {
+      report(diagnostics, "INVALID_ROOM_RANGE", `PLOT ${plotDefinition.name} must select a nonempty grid rectangle.`, plotDefinition.location);
+    } else if (spaceByName.has(plotDefinition.name)) {
+      report(diagnostics, "DUPLICATE_ROOM", `${plotDefinition.name} names both the PLOT and a room or terrace. Give the plot its own NAME, such as Garden.`, plotDefinition.location);
+    } else {
+      const bounds = { minX: x[px[0]]!, maxX: x[px[1]]!, minY: y[py[0]]!, maxY: y[py[1]]! };
+      const width = bounds.maxX - bounds.minX;
+      const depth = bounds.maxY - bounds.minY;
+      plot = {
+        name: plotDefinition.name,
+        ...(plotDefinition.label !== undefined ? { label: plotDefinition.label } : {}),
+        x: px,
+        y: py,
+        bounds,
+        fence: [],
+        gates: [],
+        gardenArea: 0,
+        area: width * depth,
+        wallLengths: { TOP: width, BOTTOM: width, LEFT: depth, RIGHT: depth },
+        location: plotDefinition.location
+      };
+      for (const space of spaces) {
+        if (space.x[0] >= px[0] && space.x[1] <= px[1] && space.y[0] >= py[0] && space.y[1] <= py[1]) continue;
+        const wantX: [number, number] = [Math.min(px[0], space.x[0]), Math.max(px[1], space.x[1])];
+        const wantY: [number, number] = [Math.min(py[0], space.y[0]), Math.max(py[1], space.y[1])];
+        report(
+          diagnostics,
+          "OUTSIDE_PLOT",
+          `${space.name} X=${rangeText(space.x)} Y=${rangeText(space.y)} reaches outside PLOT ${plot.name} X=${rangeText(px)} Y=${rangeText(py)}, but the house and its terraces stand on the plot. Make the plot X=${rangeText(wantX)} Y=${rangeText(wantY)}, or move ${space.name}.`,
+          space.location
+        );
+      }
+    }
+  }
+  const walkways: ResolvedWalkway[] = [];
+  for (const definition of document.definitions) {
+    if (definition.kind !== "walkway") continue;
+    const wx: [number, number] = [gridIndex(definition.x[0], countX, "WALKWAY X start", diagnostics), gridIndex(definition.x[1], countX, "WALKWAY X end", diagnostics)];
+    const wy: [number, number] = [gridIndex(definition.y[0], countY, "WALKWAY Y start", diagnostics), gridIndex(definition.y[1], countY, "WALKWAY Y end", diagnostics)];
+    const what = `WALKWAY${definition.name ? ` ${definition.name}` : ""} X=${rangeText(wx)} Y=${rangeText(wy)}`;
+    if (wx[0] >= wx[1] || wy[0] >= wy[1]) {
+      report(diagnostics, "INVALID_ROOM_RANGE", `${what} must select a nonempty grid rectangle.`, definition.location);
+      continue;
+    }
+    if (!plot) {
+      if (!plotDefinition) report(diagnostics, "WALKWAY_NO_PLOT", `${what} is a path on the plot, but the plan has no PLOT. Add PLOT NAME=Garden X=[..] Y=[..] round the house and its paths.`, definition.location);
+      continue;
+    }
+    if (wx[0] < plot.x[0] || wx[1] > plot.x[1] || wy[0] < plot.y[0] || wy[1] > plot.y[1]) {
+      report(diagnostics, "OUTSIDE_PLOT", `${what} reaches outside PLOT ${plot.name} X=${rangeText(plot.x)} Y=${rangeText(plot.y)}. A walkway runs on the plot, inside its fence.`, definition.location);
+      continue;
+    }
+    const covered = spaces.find((space) => Math.min(space.x[1], wx[1]) > Math.max(space.x[0], wx[0]) && Math.min(space.y[1], wy[1]) > Math.max(space.y[0], wy[0]));
+    if (covered) {
+      report(diagnostics, "WALKWAY_OVERLAP", `${what} overlaps ${covered.name} X=${rangeText(covered.x)} Y=${rangeText(covered.y)}. A walkway runs over the open land of the plot, round the house and its terraces: keep it off ${covered.name}'s cells.`, definition.location);
+      continue;
+    }
+    walkways.push({
+      ...(definition.name ? { name: definition.name } : {}),
+      x: wx,
+      y: wy,
+      bounds: { minX: x[wx[0]]!, maxX: x[wx[1]]!, minY: y[wy[0]]!, maxY: y[wy[1]]! },
+      location: definition.location
+    });
+  }
+  // With a plot round it, the grid reaches out to the fence: measure the building alone.
+  if (plot && spaces.length > 0) {
+    const lowX = Math.min(...spaces.map((space) => space.x[0]));
+    const highX = Math.max(...spaces.map((space) => space.x[1]));
+    const lowY = Math.min(...spaces.map((space) => space.y[0]));
+    const highY = Math.max(...spaces.map((space) => space.y[1]));
+    const dimensions: [number, number] = [
+      x[highX]! + outsideAt("X", highX) - x[lowX]! + outsideAt("X", lowX),
+      y[highY]! + outsideAt("Y", highY) - y[lowY]! + outsideAt("Y", lowY)
+    ];
+    grid.outerDimensions = dimensions;
+    grid.outerArea = dimensions[0] * dimensions[1];
+    grid.perimeter = 2 * (dimensions[0] + dimensions[1]);
+  }
+
   const parentByChild = new Map<string, string>();
   const childrenByParent = new Map<string, string[]>();
   for (const room of spaces) {
@@ -876,6 +974,175 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     root.carport = carportFrame(spaces.filter((space) => space.compound === root.name), plan.walls);
   }
 
+  // The plot's fence runs along its edges, broken by its gates, and wherever a wall of the house stands on the edge,
+  // the wall is the boundary.
+  const plotEdge = (side: WallSide): { fixed: number; low: number; high: number; horizontal: boolean } => {
+    const { minX, maxX, minY, maxY } = plot!.bounds;
+    if (side === "BOTTOM") return { fixed: minY, low: minX, high: maxX, horizontal: true };
+    if (side === "TOP") return { fixed: maxY, low: minX, high: maxX, horizontal: true };
+    if (side === "LEFT") return { fixed: minX, low: minY, high: maxY, horizontal: false };
+    return { fixed: maxX, low: minY, high: maxY, horizontal: false };
+  };
+  const wallsOnEdge = (side: WallSide): Array<[number, number]> => {
+    const edge = plotEdge(side);
+    return plan.walls
+      .filter((wall) => wall.thickness > 0)
+      .filter((wall) => edge.horizontal
+        ? Math.abs(wall.start.y - edge.fixed) <= EPSILON && Math.abs(wall.end.y - edge.fixed) <= EPSILON
+        : Math.abs(wall.start.x - edge.fixed) <= EPSILON && Math.abs(wall.end.x - edge.fixed) <= EPSILON)
+      .map((wall) => {
+        const a = edge.horizontal ? wall.start.x : wall.start.y;
+        const b = edge.horizontal ? wall.end.x : wall.end.y;
+        return [Math.min(a, b), Math.max(a, b)] as [number, number];
+      });
+  };
+  for (const definition of document.definitions) {
+    if (definition.kind !== "gate") continue;
+    if (!plot) {
+      if (!plotDefinition) report(diagnostics, "GATE_NO_PLOT", `GATE on ${definition.wall} stands in the fence of a PLOT, but the plan has no PLOT. Add PLOT NAME=Garden X=[..] Y=[..] round the house.`, definition.location);
+      continue;
+    }
+    const match = definition.wall.match(/^(.*)_(TOP|BOTTOM|LEFT|RIGHT)$/);
+    if (!match || match[1] !== plot.name) {
+      const side = match?.[2] ?? "BOTTOM";
+      report(diagnostics, "UNKNOWN_GATE_WALL", `GATE WALL=${definition.wall}: a gate stands in the fence round PLOT ${plot.name}, so its WALL is a side of the plot, such as ${plot.name}_${side}.`, definition.location);
+      continue;
+    }
+    const side = match[2] as WallSide;
+    const offset = length(definition.offset, "GATE OFFSET", diagnostics, true);
+    const width = length(definition.width, "GATE WIDTH", diagnostics);
+    const edge = plotEdge(side);
+    const total = edge.high - edge.low;
+    if (offset + width > total + EPSILON) {
+      report(diagnostics, "GATE_OUTSIDE_FENCE", `GATE on ${definition.wall} runs past the end of the fence: OFFSET ${mmText(offset)} + WIDTH ${mmText(width)} is ${mmText(offset + width)}, but ${definition.wall} is ${mmText(total)} long. Make OFFSET at most ${mmText(Math.max(0, total - width))}.`, definition.location);
+      continue;
+    }
+    const low = edge.low + offset;
+    const high = low + width;
+    const wall = wallsOnEdge(side).find(([a, b]) => Math.min(b, high) - Math.max(a, low) > EPSILON);
+    if (wall) {
+      report(diagnostics, "GATE_IN_WALL", `GATE on ${definition.wall} (OFFSET ${mmText(offset)}-${mmText(offset + width)}) stands where a wall of the house is on the plot's edge, OFFSET ${mmText(wall[0] - edge.low)}-${mmText(wall[1] - edge.low)}. Move it along the fence, clear of the wall.`, definition.location);
+      continue;
+    }
+    const at = (along: number): Point => edge.horizontal ? { x: along, y: edge.fixed } : { x: edge.fixed, y: along };
+    const gate: ResolvedGate = { wall: definition.wall, side, offset, width, start: at(low), end: at(high), location: definition.location };
+    plot.gates.push(gate);
+  }
+  if (plot) {
+    for (const side of ["BOTTOM", "RIGHT", "TOP", "LEFT"] as const) {
+      const edge = plotEdge(side);
+      const cuts = [
+        ...wallsOnEdge(side),
+        ...plot.gates.filter((gate) => gate.side === side).map((gate) => [edge.low + gate.offset, edge.low + gate.offset + gate.width] as [number, number])
+      ].sort((a, b) => a[0] - b[0]);
+      let cursor = edge.low;
+      const at = (along: number): Point => edge.horizontal ? { x: along, y: edge.fixed } : { x: edge.fixed, y: along };
+      for (const [a, b] of cuts) {
+        if (a > cursor + EPSILON) plot.fence.push({ start: at(cursor), end: at(a) });
+        cursor = Math.max(cursor, b);
+      }
+      if (edge.high > cursor + EPSILON) plot.fence.push({ start: at(cursor), end: at(edge.high) });
+    }
+    // The garden: the plot's cells that no space or walkway covers.
+    let garden = 0;
+    for (let column = plot.x[0]; column < plot.x[1]; column += 1) {
+      for (let row = plot.y[0]; row < plot.y[1]; row += 1) {
+        const covers = (range: { x: [number, number]; y: [number, number] }): boolean =>
+          range.x[0] <= column && range.x[1] > column && range.y[0] <= row && range.y[1] > row;
+        if (spaces.some(covers) || walkways.some(covers)) continue;
+        garden += (x[column + 1]! - x[column]!) * (y[row + 1]! - y[row]!);
+      }
+    }
+    plot.gardenArea = garden;
+  }
+
+  // Furniture on the plot stands on its land, placed from a side of its fence: OFFSET along the fence from its low
+  // X or Y corner, PADDING out from it. It must stay off the house; a tree stands on its trunk.
+  const placeOnPlot = (definition: FurnitureDefinition, side: WallSide): void => {
+    const land = plot!;
+    const type = definition.furnitureType;
+    const label = `${type} on ${definition.wall} (OFFSET ${definition.offset.raw}, WIDTH ${definition.width.raw})`;
+    const offset = length(definition.offset, `${type} OFFSET`, diagnostics, true);
+    const padding = definition.padding ? length(definition.padding, `${type} PADDING`, diagnostics, true) : 0;
+    const width = length(definition.width, `${type} WIDTH`, diagnostics);
+    const tableShape = type === "TABLE" ? definition.shape : undefined;
+    const depth = definition.depth
+      ? length(definition.depth, `${type} DEPTH`, diagnostics)
+      : tableShape === "ROUND" || ROUND_PLANTS.includes(type) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : FURNITURE_DEPTHS[type];
+    const edge = plotEdge(side);
+    const along = edge.high - edge.low;
+    const deep = edge.horizontal ? land.bounds.maxY - land.bounds.minY : land.bounds.maxX - land.bounds.minX;
+    if (offset + width > along + EPSILON) {
+      report(diagnostics, "FURNITURE_OUTSIDE_WALL", `${label} runs past the end of the fence: OFFSET + WIDTH is ${mmText(offset + width)}, but ${definition.wall} is ${mmText(along)} long. Make OFFSET at most ${mmText(Math.max(0, along - width))}.`, definition.location);
+      return;
+    }
+    if (padding + depth > deep + EPSILON) {
+      report(diagnostics, "FURNITURE_OUTSIDE_ROOM", `${label} reaches ${mmText(padding + depth)} from the fence (PADDING ${mmText(padding)} and DEPTH ${mmText(depth)}), but ${land.name} is only ${mmText(deep)} deep. Make PADDING at most ${mmText(Math.max(0, deep - depth))}.`, definition.location);
+      return;
+    }
+    const alongStart = edge.low + offset;
+    const alongEnd = alongStart + width;
+    const inward = side === "BOTTOM" || side === "LEFT" ? 1 : -1;
+    const near = edge.fixed + inward * padding;
+    const far = near + inward * depth;
+    const footprint: Point[] = edge.horizontal
+      ? [{ x: alongStart, y: near }, { x: alongEnd, y: near }, { x: alongEnd, y: far }, { x: alongStart, y: far }]
+      : [{ x: near, y: alongStart }, { x: near, y: alongEnd }, { x: far, y: alongEnd }, { x: far, y: alongStart }];
+    // What stands on the ground: a tree's trunk at the middle of its crown, or the whole piece.
+    const middle = { x: (footprint[0]!.x + footprint[2]!.x) / 2, y: (footprint[0]!.y + footprint[2]!.y) / 2 };
+    const ground = type === "TREE"
+      ? { minX: middle.x - TREE_TRUNK / 2, maxX: middle.x + TREE_TRUNK / 2, minY: middle.y - TREE_TRUNK / 2, maxY: middle.y + TREE_TRUNK / 2 }
+      : { minX: Math.min(...footprint.map((p) => p.x)), maxX: Math.max(...footprint.map((p) => p.x)), minY: Math.min(...footprint.map((p) => p.y)), maxY: Math.max(...footprint.map((p) => p.y)) };
+    const boxOf = (points: Point[]): typeof ground => ({ minX: Math.min(...points.map((p) => p.x)), maxX: Math.max(...points.map((p) => p.x)), minY: Math.min(...points.map((p) => p.y)), maxY: Math.max(...points.map((p) => p.y)) });
+    const overlapOf = (a: typeof ground, b: typeof ground): number =>
+      Math.max(0, Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX)) * Math.max(0, Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY));
+    const house = [
+      ...spaces.filter((space) => space.type !== "TERRACE").map((space) => ({ name: space.name, box: space.bounds })),
+      ...plan.walls.filter((wall) => wall.thickness > 0 && wall.rooms.some((name) => spaceByName.get(name)?.type !== "TERRACE"))
+        .map((wall) => ({ name: wall.rooms.find((name) => spaceByName.get(name)?.type !== "TERRACE")!, box: boxOf(wallPolygon(wall)) }))
+    ].filter((part) => overlapOf(part.box, ground) > 100);
+    if (house.length > 0) {
+      // How far it may reach from the fence before it meets the house, along its depth.
+      const reach = Math.min(...house.map((part) => edge.horizontal
+        ? (inward > 0 ? part.box.minY - edge.fixed : edge.fixed - part.box.maxY)
+        : (inward > 0 ? part.box.minX - edge.fixed : edge.fixed - part.box.maxX)));
+      const standing = type === "TREE" ? (depth + TREE_TRUNK) / 2 : depth;
+      const fix = reach - standing >= 0
+        ? `Make PADDING at most ${mmText(reach - standing)}, or move it along the fence.`
+        : "Move it along the fence, clear of the house.";
+      report(diagnostics, "FURNITURE_OUTSIDE_ROOM", `${label} stands on ${house[0]!.name}, part of the house${type === "TREE" ? " (its trunk)" : ""}. Furniture on PLOT ${land.name} stands on its land, round the house. ${fix}`, definition.location);
+      return;
+    }
+    const resolved: ResolvedFurniture = {
+      type,
+      wall: definition.wall,
+      room: land.name,
+      side,
+      offset,
+      padding,
+      width,
+      depth,
+      footprint,
+      clearance: [],
+      ...(type === "TABLE"
+        ? { chairs: tableShape ? [...(definition.chairs ?? ["FRONT", "BACK", "START", "END"])] : tableChairs(width, depth, definition.chairs).sides }
+        : {}),
+      ...(tableShape ? { shape: tableShape } : {}),
+      ...(definition.steps ? { steps: definition.steps } : {}),
+      location: definition.location
+    };
+    if (tableShape) {
+      const [origin, alongPoint, , inwardPoint] = footprint as [Point, Point, Point, Point];
+      resolved.outline = tableGeometry(width, depth, tableShape, resolved.chairs ?? []).outline.map(({ a, d }) => ({
+        x: origin.x + (alongPoint.x - origin.x) * a / width + (inwardPoint.x - origin.x) * d / depth,
+        y: origin.y + (alongPoint.y - origin.y) * a / width + (inwardPoint.y - origin.y) * d / depth
+      }));
+    }
+    const override = definition.clearance ? length(definition.clearance, `${type} CLEARANCE`, diagnostics, true) : undefined;
+    resolved.clearance = override === 0 ? [] : furnitureClearance(resolved, FURNITURE_CLEARANCES[type].depth, override, { start: offset, end: along - offset - width });
+    plan.furniture.push(resolved);
+  };
+
   const descendants = (name: string): ResolvedRoom[] => {
     const root = spaceByName.get(name);
     if (!root) return [];
@@ -1073,6 +1340,10 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     const roomName = match[1];
     const side = match[2] as WallSide;
+    if (plot && roomName === plot.name) {
+      placeOnPlot(definition, side);
+      continue;
+    }
     const room = spaceByName.get(roomName);
     if (!room) {
       if (!wrongStorey(roomName, definition.location)) report(diagnostics, "UNKNOWN_FURNITURE_WALL", `Unknown room wall ${definition.wall}.${didYouMean(roomName, spaceByName.keys()).replace(/\?$/, `_${side}?`)}`, definition.location);
@@ -1084,7 +1355,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const tableShape = definition.furnitureType === "TABLE" ? definition.shape : undefined;
     const depth = definition.depth
       ? length(definition.depth, `${definition.furnitureType} DEPTH`, diagnostics)
-      : tableShape === "ROUND" || PLANTS.includes(definition.furnitureType) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : FURNITURE_DEPTHS[definition.furnitureType];
+      : tableShape === "ROUND" || ROUND_PLANTS.includes(definition.furnitureType) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : FURNITURE_DEPTHS[definition.furnitureType];
     // A round top is as deep as it is wide; an oval one is longer along its wall than it is deep.
     if (tableShape === "ROUND" && Math.abs(depth - width) > EPSILON) {
       report(diagnostics, "INVALID_PARAMETER", `A ROUND TABLE is WIDTH across both ways, but its DEPTH ${mmText(depth)} differs from its WIDTH ${mmText(width)}. Leave DEPTH out, or write SHAPE=OVAL for a table longer than it is deep.`, definition.location);
@@ -1666,11 +1937,13 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     space.wallLengths = lengths;
   }
 
+  if (plot) plan.plot = plot;
+  if (walkways.length > 0) plan.walkways = walkways;
   return plan;
 }
 
-const SPACE_KINDS = new Set(["room", "terrace", "stair", "void"]);
-const STOREY_KINDS = new Set(["room", "terrace", "stair", "void", "opening", "furniture"]);
+const SPACE_KINDS = new Set(["room", "terrace", "stair", "void", "plot"]);
+const STOREY_KINDS = new Set(["room", "terrace", "stair", "void", "opening", "furniture", "plot", "gate", "walkway"]);
 
 function hasErrors(diagnostics: Diagnostic[]): boolean {
   return diagnostics.some((diagnostic) => diagnostic.severity === "error");
@@ -1764,6 +2037,10 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
       parts[index]!.push({ definition, part: "BOTTOM", from: storeyNames[index]!, to: storeyNames[index + 1]!, rise: heights[index]! });
       parts[index + 1]!.push({ definition, part: "TOP", from: storeyNames[index]!, to: storeyNames[index + 1]!, rise: heights[index]! });
     }
+    // The plot is the ground the house stands on: its fence, gates and walkways belong with the first storey.
+    if ((definition.kind === "plot" || definition.kind === "gate" || definition.kind === "walkway") && (storeyOf.get(definition) ?? 0) > 0) {
+      report(diagnostics, "PLOT_NOT_ON_FIRST_STOREY", `${definition.kind.toUpperCase()} is on storey ${storeyNames[storeyOf.get(definition)!]}, but the plot is the ground the house stands on. Move this line under STOREY NAME=${storeyNames[0]}.`, definition.location);
+    }
     if (definition.kind === "void" && storeyOf.get(definition) === 0) {
       report(diagnostics, "VOID_ON_FIRST_STOREY", `VOID ${definition.name} is on the first storey, so there is nothing below it to open onto. Put it on the storey above the double-height room.`, definition.location);
     }
@@ -1839,6 +2116,8 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     elevation += heights[index]!;
   });
   plan.totalArea = plan.storeys!.reduce((sum, storey) => sum + storey.area, 0);
+  if (first.plot) plan.plot = first.plot;
+  if (first.walkways) plan.walkways = first.walkways;
 
   if (!hasErrors(diagnostics)) analyzePlan(plan, document);
   return plan;
