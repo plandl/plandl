@@ -32,9 +32,3 @@ export function onUnitsChange(callback: (units: Units) => void): void {
     if (event.key === STORAGE_KEY) callback(parseUnits(event.newValue) ?? "metric");
   });
 }
-
-/** Sets a units <select> to the remembered choice and connects it: choosing remembers and redraws every plan. */
-export function connectUnitsSelect(select: HTMLSelectElement): void {
-  select.value = unitsPreference();
-  select.addEventListener("change", () => setUnitsPreference(parseUnits(select.value) ?? "metric"));
-}

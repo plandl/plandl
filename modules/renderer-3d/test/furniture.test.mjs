@@ -20,9 +20,20 @@ const bounds = (points) => ({
   y0: Math.min(...points.map((p) => p.y)), y1: Math.max(...points.map((p) => p.y))
 });
 
-test("every part of every example stays near its solid, with a real footprint and a height", () => {
+/** An example, with the plans a site places found in the folder next to it, as plandl check finds them. */
+async function example(name) {
+  const { planFinder } = await import("@plandl/cli");
+  const { placementOptions } = await import("@plandl/parser");
+  const path = new URL(name, EXAMPLES).pathname;
+  const source = readFileSync(path, "utf8");
+  const parsed = parsePlan(source);
+  const finder = await planFinder(path, parsed.document, { offline: true });
+  return finder ? resolvePlan(parsed.document, parsed.diagnostics, placementOptions(finder)) : load(source);
+}
+
+test("every part of every example stays near its solid, with a real footprint and a height", async () => {
   for (const name of examples) {
-    const scene = buildScene(load(readFileSync(new URL(name, EXAMPLES), "utf8")));
+    const scene = buildScene(await example(name));
     // A piece of furniture can be several solids (a corner sofa's wing, a shower's tray), so measure against them all.
     const piece = (solid) => solid.id.split(":")[0];
     for (const solid of scene.solids) {

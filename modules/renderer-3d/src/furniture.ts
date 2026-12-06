@@ -15,6 +15,7 @@ import {
   TREE_TRUNK
 } from "@plandl/core";
 import type { LocalPoint, Point, ResolvedFurniture } from "@plandl/core";
+import { hash } from "./mesh.js";
 import type { Form, Material, Part } from "./scene.js";
 
 // How each piece of furniture looks in 3D: parts (a frame, a mattress, cushions, legs, doors, a worktop...) built in the
@@ -695,6 +696,31 @@ function bush(item: ResolvedFurniture, frame: LocalFrame, H: number): Part[] {
 }
 
 /**
+ * A flower bed: dark soil, and low clumps of leaves in rows with blooms on top, placed and coloured from a fixed hash
+ * so a bed looks the same every time.
+ */
+function flowers(frame: LocalFrame, H: number): Part[] {
+  const { width: W, depth: D } = frame;
+  const parts: Part[] = [frame.box("soil", 0, 0, W, D, 0, 60, rounded(40))];
+  const pitch = 300;
+  const across = Math.max(1, Math.round(W / pitch));
+  const rows = Math.max(1, Math.round(D / pitch));
+  for (let i = 0; i < across; i += 1) {
+    for (let j = 0; j < rows; j += 1) {
+      const jitter = (k: number): number => (hash(i, j, k) - 0.5) * 0.35;
+      const a = (i + 0.5 + jitter(1)) * W / across;
+      const d = (j + 0.5 + jitter(2)) * D / rows;
+      const r = Math.min(W / across, D / rows) * (0.34 + 0.12 * hash(i, j, 3));
+      const top = H * (0.6 + 0.3 * hash(i, j, 4));
+      parts.push(frame.box(hash(i, j, 5) < 0.5 ? "foliage" : "leaf", a - r, d - r, a + r, d + r, 40, top * 0.8, { shape: "ellipsoid", rough: 0.25 }));
+      const bloom = r * 0.55;
+      parts.push(frame.box(hash(i, j, 6) < 0.5 ? "bloom" : "petal", a - bloom, d - bloom, a + bloom, d + bloom, top * 0.65, top, { shape: "ellipsoid", rough: 0.3 }));
+    }
+  }
+  return parts;
+}
+
+/**
  * The parts of one piece: `main` for its WIDTH x DEPTH, and `attached` for each of its attachedParts in order (a bed's
  * nightstands, a sofa's wing). A tree's trunk is a solid of its own: `trunk`.
  */
@@ -748,5 +774,6 @@ export function furnitureParts(item: ResolvedFurniture, floor: number): Furnitur
       return { main: crown, attached: attached.map(() => []), trunk };
     }
     case "BUSH": return main(bush(item, frame, H));
+    case "FLOWERS": return main(flowers(frame, H));
   }
 }

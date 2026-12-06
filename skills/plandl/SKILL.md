@@ -68,6 +68,7 @@ npx -y plandl png plan.plandl [-o out.png] [--width 1600] [--clearances] [--grid
 npx -y plandl compile plan.plandl -o plan.svg   # SVG, same drawing options as png
 npx -y plandl infer plan.plandl --write  # write computed sizes, areas and access into the source
 npx -y plandl publish plan.plandl        # store on plandl.com, print the editor link (see below)
+npx -y plandl hash house.plandl          # a plan's hash, for PLAN HASH=... in a site plan
 ```
 
 ## Sharing a plan
@@ -81,8 +82,14 @@ publishing the same text again gives the same link, and every edit gives a new o
 `publish` runs check first and refuses a plan with errors (warnings are fine). If plandl.com refuses the plan
 (HTTP 422, usually because it reads an older PlanDL than the CLI), tell the user its message; it exits 1.
 
+A site places other plans, such as several houses on a plot: `PLAN NAME=HouseA HASH=<plandl hash of its file> X=1 Y=1
+ROTATE=90 [MIRROR=TRUE]` puts the house's outer bottom-left corner on that grid intersection, turned clockwise.
+Keep the houses in the site's folder (or below it); `check` finds them by hash and reports their own warnings on the
+`PLAN` line. Editing a house changes its hash, so run `plandl hash` again and update `HASH`.
+
 Multi-storey houses use `STOREY` lines and `STAIR`; `png` draws the storeys side by side, or one with
 `--storey`. See `npx -y plandl spec` for storeys, stairs, MERGE (L-shaped rooms), carports (`TERRACE TYPE=CARPORT`
 with a `CAR`), garages (`ROOM TYPE=GARAGE` with `DOOR ... TYPE=SECTIONAL|ROLLER|TILT`), saunas (`ROOM TYPE=SAUNA`
-with a `BENCH` and a `HEATER`, its door opening outward), pools (`POOL` on a terrace), gardens (`TREE`, `BUSH`, `BARBECUE` on a terrace), round and oval tables
+with a `BENCH` and a `HEATER`, its door opening outward), pools (`POOL` on a terrace), gardens (a fenced `PLOT` with `GATE` and `WALKWAY`; `TREE`, `BUSH`, `FLOWERS`
+placed from its fence, `WALL=Garden_TOP`; `BARBECUE` on a terrace or the plot), round and oval tables
 (`TABLE SHAPE=ROUND|OVAL`) and every furniture type.

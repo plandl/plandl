@@ -1,14 +1,18 @@
 import type { ResolvedPlan } from "@plandl/core";
-import { buildScene, sunPatches } from "@plandl/renderer-3d";
+import { buildScene, normalizeDegrees, sunPatches } from "@plandl/renderer-3d";
 import type { SunPatch } from "@plandl/renderer-3d";
 import type { PlanViewer3D, ViewOptions } from "@plandl/renderer-3d/viewer";
+import type { PlanControls } from "./controls.js";
+import { dragCompass } from "./compass-drag.js";
 import { createSunPanel } from "./sun-panel.js";
-import type { SunState } from "./sun-panel.js";
 
-// The 2D / 3D switch and the Sun panel of one plan, shared by the plan viewers and the playground.
-// "3D" swaps the drawing for a three.js model you can orbit, pan and zoom, with a "Roof" checkbox, "Top" and "Reset view";
-// the storey select cuts the model away above the storey chosen. "Sun" opens the panel: in 2D the sunlit floor is
-// drawn over the plan, in 3D the sun lights the model and casts its shadows.
+// The 2D / 3D switch and the Sun panel of one plan, shared by the plan viewers and the playground (controls.ts).
+// "3D" swaps the drawing for a three.js model you can orbit, pan and zoom, with a "Roof" checkbox in the view bar and
+// "Walk", "Top" and "Reset view" in the model's corner; the storey select cuts the model away above the storey chosen.
+// "Walk" puts you inside, at eye height, on that storey, with a hint along the model's top edge on how to move.
+// "Sun" opens the panel: in 2D the sunlit floor is drawn over the plan, in 3D the sun lights the model and casts its
+// shadows. While Sun is on, a compass shows where north is: on the drawing in its bottom-right corner (drawn by the
+// renderer), and over the 3D view in its bottom-left corner, turning with the camera. Dragging either sets north.
 // three.js is not in this bundle: plandl-3d.js is loaded the first time a reader turns 3D on. Its address is the
 // data-plandl-3d attribute of the script tag that loaded this bundle (or of any script tag, if the page runs it later).
 
@@ -57,17 +61,12 @@ function button(className: string, label: string, title: string, glyph: string):
 export interface StageParts {
   /** The element whose content is the drawing: it gets a box for the SVG and one for the 3D view. */
   canvas: HTMLElement;
-  /** Where the buttons go. */
-  controls: HTMLElement;
-  /** Put the Sun panel after this element. */
-  panelAfter: HTMLElement;
-  /** Controls that only apply to the 2D drawing, hidden in 3D. */
-  twoDOnly: HTMLElement[];
-  /** Class for the buttons and the Roof label, to match the controls around them. */
-  buttonClass?: string;
-  labelClass?: string;
+  /** The controls under the plan (controls.ts). */
+  controls: PlanControls;
   /** Draws the plan again (the host calls drawing and show from there). */
   redraw: () => void;
+  /** Names the plan, so that its north is remembered (sun-panel.ts); without one, north is not remembered. */
+  planKey?: string;
 }
 
 export class PlanStage {
@@ -75,13 +74,12 @@ export class PlanStage {
   readonly drawing: HTMLDivElement;
   private readonly box: HTMLDivElement;
   private readonly status: HTMLParagraphElement;
-  private readonly threeButton: HTMLButtonElement;
-  private readonly sunButton: HTMLButtonElement;
-  private readonly resetButton: HTMLButtonElement;
-  private readonly topButton: HTMLButtonElement;
-  private readonly roofLabel: HTMLLabelElement;
-  private readonly roofToggle: HTMLInputElement;
+  private readonly walkButton: HTMLButtonElement;
+  private readonly hint: HTMLParagraphElement;
   private readonly panel: ReturnType<typeof createSunPanel>;
+  private readonly compass: HTMLDivElement;
+  private readonly needle: SVGGElement;
+  private redrawing = 0;
   private mode: "2d" | "3d" = "2d";
   private sun = false;
   private viewer?: PlanViewer3D;
@@ -90,6 +88,7 @@ export class PlanStage {
   private shownPlan?: ResolvedPlan;
 
   constructor(private readonly parts: StageParts) {
+    const { controls } = parts;
     this.drawing = document.createElement("div");
     this.drawing.className = "plandl-drawing";
     this.box = document.createElement("div");
@@ -97,72 +96,121 @@ export class PlanStage {
     this.box.hidden = true;
     this.status = document.createElement("p");
     this.status.className = "plandl-3d-status";
-    this.box.append(this.status);
+    // Walk, Top and Reset view sit in the model's corner, where map and model viewers keep them, not in the rows under it.
+    const camera = document.createElement("div");
+    camera.className = "plandl-3d-camera";
+    const top = button("plandl-3d-top", "Top", "Look straight down on the model, the top of the drawing up", "⊡");
+    const reset = button("plandl-3d-reset", "Reset view", "Put the 3D view back where it started", "⌂");
+    this.walkButton = button("plandl-3d-walk", "Walk", "Walk through the house at eye height, on the storey chosen", "\u{1F6B6}\u{FE0E}");
+    this.walkButton.setAttribute("aria-pressed", "false");
+    camera.append(this.walkButton, top, reset);
+    // While walking: how to move, along the model's top edge, clear of the compass and the buttons in the bottom corners.
+    this.hint = document.createElement("p");
+    this.hint.className = "plandl-3d-hint";
+    this.hint.textContent = "Drag to look round. W A S D or the arrow keys to walk, Shift to run; click the floor to go there. Esc to stop.";
+    this.hint.hidden = true;
+    // The compass over the model: drawn like the renderer's, turned to where north lies on screen.
+    this.compass = document.createElement("div");
+    this.compass.className = "plandl-3d-compass";
+    this.compass.hidden = true;
+    this.compass.title = "North. Drag to turn it";
+    this.compass.innerHTML = '<svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="46" fill="white" fill-opacity="0.92" stroke="#4a5568" stroke-width="2.5"/><g class="plandl-3d-needle"><polygon points="0,-26 10,0 -10,0" fill="#c53030"/><polygon points="0,26 10,0 -10,0" fill="#a0aec0"/><text y="-34" text-anchor="middle" dominant-baseline="central" font-family="system-ui, sans-serif" font-size="17" font-weight="700" fill="#c53030">N</text></g></svg>';
+    this.needle = this.compass.querySelector<SVGGElement>(".plandl-3d-needle")!;
+    this.box.append(this.status, this.hint, camera, this.compass);
     parts.canvas.replaceChildren(this.drawing, this.box);
 
-    const buttonClass = parts.buttonClass ? ` ${parts.buttonClass}` : "";
-    this.threeButton = button(`plandl-3d-toggle${buttonClass}`, "3D", "Show the plan as a 3D model: drag to turn it, right-drag to move it, click it and scroll to zoom", "△");
-    this.threeButton.setAttribute("aria-pressed", "false");
-    this.sunButton = button(`plandl-sun-toggle${buttonClass}`, "Sun", "Show where the sun reaches the floor, for a place, a day and a time", "☀");
-    this.sunButton.setAttribute("aria-expanded", "false");
-    this.resetButton = button(`plandl-3d-reset${buttonClass}`, "Reset view", "Put the 3D view back where it started", "⌂");
-    this.resetButton.hidden = true;
-    this.topButton = button(`plandl-3d-top${buttonClass}`, "Top", "Look straight down on the model, the top of the drawing up", "⊡");
-    this.topButton.hidden = true;
-    this.roofToggle = document.createElement("input");
-    this.roofToggle.type = "checkbox";
-    this.roofLabel = document.createElement("label");
-    if (parts.labelClass) this.roofLabel.className = parts.labelClass;
-    this.roofLabel.append(this.roofToggle, " Roof");
-    this.roofLabel.title = "Show the roof and the ceiling over the highest storey shown";
-    this.roofLabel.hidden = true;
-    parts.controls.append(this.roofLabel, this.topButton, this.resetButton, this.threeButton, this.sunButton);
+    // The Sun panel opens directly under the view bar that holds its button, above the display strip.
+    this.panel = createSunPanel(() => this.sunChanged(), parts.planKey);
+    controls.viewBar.after(this.panel.element);
+    controls.sun.setAttribute("aria-controls", this.panel.element.id = `plandl-sun-${Math.random().toString(36).slice(2, 10)}`);
 
-    this.panel = createSunPanel(() => this.sunChanged());
-    parts.panelAfter.after(this.panel.element);
-    this.sunButton.setAttribute("aria-controls", this.panel.element.id = `plandl-sun-${Math.random().toString(36).slice(2, 10)}`);
-
-    this.threeButton.addEventListener("click", () => {
-      this.mode = this.mode === "2d" ? "3d" : "2d";
-      this.threeButton.setAttribute("aria-pressed", String(this.mode === "3d"));
-      if (this.mode === "3d") this.box.style.height = `${Math.max(320, Math.min(this.drawing.offsetHeight || 480, window.innerHeight * 0.8))}px`;
-      this.layout();
-      parts.redraw();
-    });
-    this.sunButton.addEventListener("click", () => {
+    controls.mode2d.addEventListener("click", () => this.setMode("2d"));
+    controls.mode3d.addEventListener("click", () => this.setMode("3d"));
+    controls.sun.addEventListener("click", () => {
       this.sun = !this.sun;
-      this.sunButton.setAttribute("aria-expanded", String(this.sun));
+      controls.sun.setAttribute("aria-expanded", String(this.sun));
       this.panel.element.hidden = !this.sun;
+      if (this.sun) this.panel.restore();
       parts.redraw();
+      this.turnCompass();
     });
-    this.resetButton.addEventListener("click", () => this.viewer?.resetView());
-    this.topButton.addEventListener("click", () => this.viewer?.topView());
-    this.roofToggle.addEventListener("change", () => this.viewer?.set(this.viewOptions()));
+    // Drag the compass on the drawing, or over the model, to set north. On the drawing its bearing is north itself; over
+    // the model the camera has turned and foreshortened it, so north moves by the angle between the pointer and the
+    // needle, a few times over, until the needle lies under the pointer.
+    dragCompass(this.drawing, (target) => target.closest(".plandl-compass"), (bearing) => this.panel.setNorth(bearing));
+    dragCompass(this.compass, () => this.compass, (bearing) => {
+      if (!this.viewer) return;
+      let north = this.panel.state().north;
+      for (let step = 0; step < 4; step += 1) {
+        const turn = normalizeDegrees(bearing - this.viewer.northOnScreen(north) + 180) - 180;
+        if (Math.abs(turn) < 0.5) break;
+        north += turn;
+      }
+      this.panel.setNorth(north);
+    });
+    reset.addEventListener("click", () => this.viewer?.resetView());
+    this.walkButton.addEventListener("click", () => {
+      if (this.viewer?.isWalking) this.viewer.stopWalk();
+      else this.viewer?.startWalk(this.storey ?? 0);
+    });
+    top.addEventListener("click", () => this.viewer?.topView());
+    controls.roof.addEventListener("change", () => this.viewer?.set(this.viewOptions()));
+    this.layout();
   }
 
+  private setMode(mode: "2d" | "3d"): void {
+    if (mode === this.mode) return;
+    if (mode === "2d") this.viewer?.stopWalk();
+    if (mode === "3d") this.box.style.height = `${Math.max(320, Math.min(this.drawing.offsetHeight || 480, window.innerHeight * 0.8))}px`;
+    this.mode = mode;
+    this.layout();
+    this.parts.redraw();
+  }
+
+  /**
+   * Shows the drawing or the model. The rows keep their shape: the CSS swaps Rotate and Mirror for Roof in the view bar's
+   * slot, and the display strip's toggles, which only change the drawing, are dimmed and disabled rather than removed.
+   */
   private layout(): void {
     const three = this.mode === "3d";
+    const { controls } = this.parts;
     this.drawing.hidden = three;
     this.box.hidden = !three;
-    this.roofLabel.hidden = !three;
-    this.resetButton.hidden = !three;
-    this.topButton.hidden = !three;
-    for (const element of this.parts.twoDOnly) element.hidden = three;
+    controls.root.dataset.mode = this.mode;
+    controls.mode2d.setAttribute("aria-pressed", String(!three));
+    controls.mode3d.setAttribute("aria-pressed", String(three));
+    for (const input of [controls.grid, controls.clearances, controls.labels, ...controls.units]) input.disabled = three;
+    const show = controls.displayBar.querySelector<HTMLElement>(".plandl-show");
+    if (show) show.title = three ? "These change the 2D drawing" : "";
+    // Roof means nothing from inside: dimmed while walking, never removed, so the view bar keeps its shape.
+    controls.roof.disabled = this.viewer?.isWalking === true;
   }
 
-  /** Extra options for renderSvg: the sunlit floor, while the Sun panel is open in 2D. */
-  svgOptions(plan: ResolvedPlan): { sunlight?: SunPatch[] } {
+  /** Extra options for renderSvg while the Sun panel is open in 2D: the sunlit floor, and the compass. */
+  svgOptions(plan: ResolvedPlan): { sunlight?: SunPatch[]; north?: number } {
     if (!this.sun) return {};
     const { position, north } = this.panel.state();
-    return { sunlight: sunPatches(plan, position, north) };
+    return { sunlight: sunPatches(plan, position, north), north };
+  }
+
+  /** Turns the compass over the model to where north lies on screen; hidden without the sun. */
+  private turnCompass(): void {
+    this.compass.hidden = !this.sun || !this.viewer;
+    if (this.compass.hidden || !this.viewer) return;
+    this.needle.setAttribute("transform", `rotate(${this.viewer.northOnScreen(this.panel.state().north).toFixed(1)})`);
   }
 
   /** Called after each redraw with the plan drawn and the storey chosen (undefined for all). */
   show(plan: ResolvedPlan, storey?: string): void {
     this.plan = plan;
     const index = storey === undefined ? undefined : plan.storeys?.findIndex((candidate) => candidate.name === storey);
-    this.storey = index === undefined || index < 0 ? undefined : index;
-    if (this.mode === "3d") void this.show3d();
+    const chosen = index === undefined || index < 0 ? undefined : index;
+    const moved = chosen !== this.storey;
+    this.storey = chosen;
+    // Choosing another storey while walking takes you there.
+    if (this.mode === "3d") void this.show3d().then(() => {
+      if (moved && this.viewer?.isWalking) this.viewer.startWalk(this.storey ?? 0);
+    });
   }
 
   /** The plan has errors: show the message in the drawing's place. */
@@ -173,7 +221,7 @@ export class PlanStage {
   }
 
   private viewOptions(): ViewOptions {
-    const options: ViewOptions = { roof: this.roofToggle.checked };
+    const options: ViewOptions = { roof: this.parts.controls.roof.checked };
     if (this.storey !== undefined) options.storey = this.storey;
     if (this.sun) {
       const { position, north } = this.panel.state();
@@ -190,7 +238,15 @@ export class PlanStage {
       this.status.textContent = "Loading the 3D view…";
       try {
         const module = await load3d();
-        this.viewer ??= new module.PlanViewer3D(this.box);
+        if (!this.viewer) {
+          this.viewer = new module.PlanViewer3D(this.box);
+          this.viewer.onRender = () => this.turnCompass();
+          this.viewer.onWalkChange = (walking) => {
+            this.walkButton.setAttribute("aria-pressed", String(walking));
+            this.hint.hidden = !walking;
+            this.parts.controls.roof.disabled = walking;
+          };
+        }
         this.status.textContent = "";
       } catch (error) {
         this.status.textContent = error instanceof Error ? error.message : String(error);
@@ -206,19 +262,24 @@ export class PlanStage {
     this.viewer.show(buildScene(plan), this.viewOptions());
   }
 
+  /** A Sun control moved: light the model again, or draw the plan again once per frame while a slider or compass is dragged. */
   private sunChanged(): void {
-    if (this.mode === "3d") this.viewer?.set(this.viewOptions());
-    else this.parts.redraw();
+    if (this.mode === "3d") {
+      this.viewer?.set(this.viewOptions());
+      this.turnCompass();
+      return;
+    }
+    if (this.redrawing) return;
+    this.redrawing = requestAnimationFrame(() => {
+      this.redrawing = 0;
+      this.parts.redraw();
+    });
   }
 }
 
 /** The stage of a plan viewer figure (partials/plandl-view.html), or undefined when it has no canvas or controls. */
-export function figureStage(view: HTMLElement, redraw: () => void): PlanStage | undefined {
+export function figureStage(view: HTMLElement, controls: PlanControls | undefined, redraw: () => void, planKey?: string): PlanStage | undefined {
   const canvas = view.querySelector<HTMLElement>(".plandl-view-canvas");
-  const controls = view.querySelector<HTMLElement>(".plandl-view-controls");
   if (!canvas || !controls) return undefined;
-  const twoDOnly = [".plandl-grid-toggle", ".plandl-clearance-toggle", ".plandl-label-toggle", ".plandl-units-select"]
-    .map((selector) => view.querySelector(selector)?.closest<HTMLElement>("label"))
-    .filter((label): label is HTMLElement => !!label);
-  return new PlanStage({ canvas, controls, panelAfter: canvas, twoDOnly, redraw });
+  return new PlanStage({ canvas, controls, redraw, planKey });
 }

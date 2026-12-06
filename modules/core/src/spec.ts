@@ -20,7 +20,11 @@ import {
   GARAGE_SOURCE,
   GARDEN_SOURCE,
   BARBECUE_CLEARANCE,
-  PLANTS,
+  DRIVEWAY_GATE_MIN_WIDTH,
+  FENCE_POST_SPACING,
+  PLOT_SOURCE,
+  WALKWAY_MIN_WIDTH,
+  ROUND_PLANTS,
   TREE_TRUNK,
   HEATER_SAFETY_DISTANCE,
   NIGHTSTAND_DEPTH,
@@ -55,7 +59,7 @@ import { SPEC_VERSION, SPEC_WORK_IN_PROGRESS, SUPPORTED_VERSIONS } from "./versi
 // warning list are generated from the same constants the checker uses, so they cannot drift.
 
 const furnitureTable = FURNITURE_TYPES
-  .map((type) => `  ${type.padEnd(11)} depth ${PLANTS.includes(type) ? "= WIDTH" : `${String(FURNITURE_DEPTHS[type]).padStart(4)}mm`}  width ${FURNITURE_TYPICAL_WIDTHS[type]}`)
+  .map((type) => `  ${type.padEnd(11)} depth ${ROUND_PLANTS.includes(type) ? "= WIDTH" : `${String(FURNITURE_DEPTHS[type]).padStart(4)}mm`}  width ${FURNITURE_TYPICAL_WIDTHS[type]}`)
   .join("\n");
 
 const clearanceTable = FURNITURE_TYPES
@@ -131,6 +135,10 @@ TERRACE NAME=name [LABEL="text"] [TYPE=CARPORT] X=[start_index,end_index] Y=[sta
 STOREY NAME=name [LABEL="text"] [HEIGHT=length] [INFER ELEVATION=length AREA=area]
 STAIR NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] UP=TOP|BOTTOM|LEFT|RIGHT [SHAPE=STRAIGHT|L|U|C] [TURN=LEFT|RIGHT] [WINDERS=TRUE] [WIDTH=length] [INFER INNER_DIMENSIONS=[length,length] RISERS=n RISER=length GOING=length ACCESS=[name,...]]
 VOID NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] [INFER INNER_DIMENSIONS=[length,length] AREA=area]
+PLAN NAME=name [LABEL="text"] HASH=plan_id X=grid_index Y=grid_index [ROTATE=0|90|180|270] [MIRROR=TRUE] [INFER OUTER_DIMENSIONS=[length,length] AREA=area]
+PLOT NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index]
+GATE WALL=PlotName_SIDE OFFSET=length WIDTH=length
+WALKWAY [NAME=name] X=[start_index,end_index] Y=[start_index,end_index]
 DEFAULT [INNER_THICKNESS=length] [BEARING_THICKNESS=length] [OUTER_THICKNESS=length]
 BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
 <FURNITURE> WALL=RoomName_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length] [CLEARANCE=length]
@@ -139,7 +147,7 @@ TABLE ... [SHAPE=RECTANGLE|ROUND|OVAL] [CHAIRS=[FRONT|BACK|START|END,...]]
 SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
 SHOWER ... [QUADRANT=START|END | PENTAGON=START|END | CORNER=START|END | WALK_IN=START|END]
 POOL ... [STEPS=START|END]
-TREE|BUSH WALL=RoomName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (round: no DEPTH)
+TREE|BUSH WALL=PlotName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (round: no DEPTH)
 WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [CURTAINS=TRUE] [CLEARANCE=length]
 DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
 DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
@@ -151,7 +159,7 @@ GRID AND ROOMS
 - Each line is absolute (3m), +X from the previous line (+3m), or -X back from the next line (-3m).
 - These are equivalent: [3m,6m,9m,12m], [+3m,+3m,+3m,+3m], [3m,+3m,-3m,12m]. Each gives lines at 0, 3, 6, 9 and 12m.
 - A -X line needs a next line that is absolute or another -X line. Lines must strictly increase, so 0 is never listed.
-- Every line should be the edge of some ROOM, TERRACE, STAIR or VOID; check warns UNUSED_GRID_LINE for one that is not.
+- Every line should be the edge of some ROOM, TERRACE, STAIR, VOID, PLOT or WALKWAY; check warns UNUSED_GRID_LINE for one that is not.
 - ROOM and TERRACE bounds are grid-line index ranges. Walls lie only on grid lines. X runs to the right and
   Y runs up the drawing, so a room's TOP side is at its high Y and its RIGHT side at its high X.
 - Add a grid line wherever a wall should start or stop. A room can span several cells. A coarse grid forces every
@@ -239,6 +247,29 @@ STOREYS AND STAIRS
 - VOID is an opening in the floor above a room of the storey below (a double-height space). It has no floor area.
 - Entrances (doors to OUTSIDE or to a terrace) are usually on the first storey. Every other storey is reached by stairs.
 
+PLACING PLANS (SITES)
+- PLAN places another plan on this plan's grid, such as three houses on a plot. Each house is a plan of its own;
+  the site names it by HASH, its plandl.com id, base58 of the SHA-256 of its bytes, which plandl hash <file> prints.
+  Any edit to the house, even a comment or plandl infer, gives it a new hash: write the new one in HASH.
+    GRID LINES_X=[2m,16m,30m,42m] LINES_Y=[3m,16m,22m]
+    TERRACE NAME=Path X=[0,4] Y=[0,1]
+    PLAN NAME=HouseA HASH=2AhYb6bjWSN5ernsmX7oAu1MxZbiiJBHSumT8v2gE5A5 X=1 Y=1
+    PLAN NAME=HouseB HASH=2ucWvGknYkWfvnKWCc8W96gTY4yKdyyVdcLWCr3Nq1wC X=2 Y=1 ROTATE=90
+- The placed plan is mirrored left to right (MIRROR=TRUE), then turned clockwise by ROTATE degrees, as plandl orient
+  does, so its walls still run along X and Y. Its outer bottom-left corner, the outside face of its walls, then lies
+  on grid intersection X, Y. Its far sides need not be on grid lines.
+- The grid's outer lines are the edge of the plot. A placed plan must lie inside them (PLAN_OUTSIDE_GRID) and may not
+  overlap another placed plan or a space of the site with its walls (PLAN_OVERLAP); touching is fine.
+- A site holds anything else a plan holds: terraces for paths and gardens, furniture on them, rooms such as a shed.
+  It has no STOREY lines (PLAN_WITH_STOREYS); a placed plan may have storeys, and the site draws its first storey.
+  A placed plan is sealed: doors and BETWEEN cannot name its rooms. A placed plan may not place plans (PLAN_NESTED).
+  Names are unique across spaces and placed plans. A hash names its bytes, so plans can never place each other in a cycle.
+- The CLI finds a plan by its hash: in the .plandl files in the site's folder and the folders below it, then in the
+  plan cache (~/.cache/plandl/plans), then on plandl.com, checking every text against its hash; --offline skips
+  plandl.com. PLAN_NOT_FOUND says where it looked. A placed plan's errors are one PLAN_INVALID error, and its warnings
+  one PLAN_WARNINGS warning, each quoting the first with its line; so check --strict on a site holds its plans to it.
+- plandl orient and --rotate cannot turn a site: turn each placed plan with ROTATE and MIRROR instead.
+
 CARPORTS
 - TERRACE ... TYPE=CARPORT is a carport: open ground under a roof on posts, with no walls of its own. It is a terrace
   in every other way: edges named Carport_TOP and so on, MERGE (with carports only), doors and openings to the house,
@@ -279,16 +310,41 @@ SAUNAS, POOLS AND GARAGES
 - Garages: ${GARAGE_SOURCE}.
 
 GARDENS
-- TREE, BUSH and BARBECUE stand outdoors on an open TERRACE; in a ROOM or a carport they are MISPLACED_FIXTURE.
-- TREE and BUSH are round: WIDTH is how far they spread (a tree's crown), and they take no DEPTH. They are placed like
-  furniture, so the whole crown stays on the terrace. Only a tree's ${TREE_TRUNK}mm trunk, at the middle, stands on the
-  ground: furniture may stand under its crown, but not on its trunk (FURNITURE_OVERLAP). Trees are drawn last, over the rest.
-    TREE WALL=Garden_TOP OFFSET=0mm WIDTH=4m
-    BUSH WALL=Garden_RIGHT OFFSET=6m WIDTH=1m
-- BARBECUE is a grill: below 900mm WIDTH a round kettle, wider a gas grill with side shelves. Anything that burns keeps
+- PLOT is the land the house stands on, a rectangle of grid cells round the house and its terraces (OUTSIDE_PLOT
+  otherwise, which gives the ranges to write). It is not a space: it has no walls and no area in the totals. Its edge is
+  a fence, except where a wall of the house stands on the edge (the boundary there). With a PLOT, GRID's INFER
+  OUTER_DIMENSIONS and the rest measure the building only. A plan has one PLOT, on its first storey, with its GATEs
+  and WALKWAYs (PLOT_NOT_ON_FIRST_STOREY).
+    GRID LINES_X=[3m,9m,12m] LINES_Y=[6m,10m,13m,20m]
+    PLOT NAME=Garden X=[0,3] Y=[0,4]
+    ROOM NAME=House X=[1,2] Y=[1,2]
+- The plot's sides are named like a room's walls, Garden_TOP and so on, OFFSET from the low end. GATE stands in the
+  fence (GATE_OUTSIDE_FENCE past its end, GATE_IN_WALL where the house is the boundary). Drawings show the fence with
+  posts every ${FENCE_POST_SPACING / 1000}m and each gate open into the plot, two leaves above 1.5m.
+    GATE WALL=Garden_BOTTOM OFFSET=5m WIDTH=1m
+- WALKWAY is a paved path or drive: grid cells on the plot, off the house and its terraces (WALKWAY_OVERLAP). NAME is
+  optional. check warns WALKWAY_TOO_NARROW below ${WALKWAY_MIN_WIDTH}mm across and WALKWAY_BLOCKED for furniture or a tree's trunk on it.
+    WALKWAY NAME=Path X=[1,2] Y=[0,1]
+- check warns PLOT_NO_GATE for a fence with no gate, PLOT_NO_WALKWAY when no walkway (or terrace) leads from a gate to
+  an entrance door, and PLOT_NO_DRIVEWAY when a garage door or carport to the outside has no gate in line with it on the
+  same side, at least ${DRIVEWAY_GATE_MIN_WIDTH}mm wide. Each says what to add.
+- TREE, BUSH and FLOWERS grow on the plot, placed from its fence: WALL=Garden_TOP OFFSET=1m PADDING=1m. They stand on
+  open land or a walkway, never on the house or a terrace (FURNITURE_OUTSIDE_ROOM, which gives the PADDING to write).
+  On a TERRACE, in a ROOM, or with no PLOT they are MISPLACED_FIXTURE. On the plot stand only plants and furniture made
+  for outdoors: BARBECUE, LOUNGER, POOL, TABLE, BENCH.
+- TREE and BUSH are round: WIDTH is how far they spread (a tree's crown), and they take no DEPTH. The whole crown stays
+  on the plot. Only a tree's ${TREE_TRUNK}mm trunk, at the middle, stands on the ground: furniture may stand under its crown,
+  but not on its trunk (FURNITURE_OVERLAP). Trees are drawn last, over the rest.
+    TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m
+    BUSH WALL=Garden_RIGHT OFFSET=15m PADDING=300mm WIDTH=1m
+- FLOWERS is a flower bed or border: WIDTH along the fence, DEPTH out from it (default 1000mm).
+    FLOWERS WALL=Garden_TOP OFFSET=6m PADDING=300mm WIDTH=4m DEPTH=1m
+- BARBECUE is a grill: below 900mm WIDTH a round kettle, wider a gas grill with side shelves. It stands in the open
+  air, on an open TERRACE or the plot; indoors or in a carport it is MISPLACED_FIXTURE. Anything that burns keeps
   ${BARBECUE_CLEARANCE}mm from it on every side: a bush or a tree's crown there is CLEARANCE_BLOCKED, and a house wall
   CLEARANCE_INTO_WALL, which says the PADDING to give it (the wall's outer part counts: 950mm by default).
-    BARBECUE WALL=Garden_BOTTOM OFFSET=1m PADDING=950mm WIDTH=1.4m
+    BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=950mm WIDTH=1.4m
+- Plots: ${PLOT_SOURCE}.
 - Gardens: ${GARDEN_SOURCE}.
 
 ROOM TYPES
@@ -365,7 +421,7 @@ ${tableShapeTable}
   END, with no PADDING. check warns SHOWER_NOT_IN_CORNER otherwise. WIDTH x DEPTH is the tray; DEPTH defaults to
   ${FURNITURE_DEPTHS.SHOWER}mm, so write it for an offset tray (QUADRANT WIDTH=1200mm DEPTH=800mm). WALK_IN=START|END has a fixed screen
   along its front and the open entry at the end named.
-- ARMCHAIR is a single seat; LOUNGER is a sun lounger for a terrace, its backrest against the wall.
+- ARMCHAIR is a single seat; LOUNGER is a sun lounger for a terrace or the garden, its backrest against the wall.
 - CAR is a car seen from above, parked nose to its wall in a carport or a garage: WIDTH is its width without mirrors (1800mm),
   DEPTH its length (default ${FURNITURE_DEPTHS.CAR}mm). It drives in from the side away from the wall, so nothing is kept clear there.
   Give it PADDING for the walk across its nose; against a house wall, add the wall's outer part (350mm by default).
@@ -412,7 +468,8 @@ INFERENCE
 - INFER marks all following properties on a line as compiler-derived facts.
 - plandl infer rewrites the source with the computed facts after INFER: GRID OUTER_DIMENSIONS, OUTER_AREA, PERIMETER,
   and with storeys TOTAL_AREA; STOREY ELEVATION, AREA; ROOM INNER_DIMENSIONS, AREA, ACCESS (spaces reached through its
-  doors and openings); STAIR INNER_DIMENSIONS, RISERS, RISER, GOING (tread depth), ACCESS; VOID INNER_DIMENSIONS, AREA; DOOR and
+  doors and openings); STAIR INNER_DIMENSIONS, RISERS, RISER, GOING (tread depth), ACCESS; VOID INNER_DIMENSIONS, AREA; PLAN OUTER_DIMENSIONS
+  (after the turn) and AREA (net, all storeys); DOOR and
   OPENING CONNECTS, SWINGS_INTO, and for BETWEEN also WALL, OFFSET, HINGE, OPENING; furniture DEPTH.
 - A TERRACE's AREA (a carport's too) is its whole grid rectangle. Terraces, carports, voids and stairwells are not in
   the net area, a STOREY's AREA or TOTAL_AREA; OUTER_AREA is the grid's outer rectangle.
@@ -426,12 +483,15 @@ furniture and openings that do not fit their wall or room, and BETWEEN spaces th
 With storeys also: lines before the first STOREY, DEFAULT or BEARING inside a storey, names reused across storeys,
 lines naming a room on another storey, a STAIR on the top storey, a VOID on the first storey, and rooms in the cells
 of a stair arriving from below. STAIR and VOID need STOREY lines.
+With PLAN lines also: a hash no plan has, a placed plan with errors, one past the grid's outer lines or overlapping
+another or a space, a placed plan that places plans, and STOREY lines in a site.
 Warnings leave the plan valid but mark what an architect would redline:
 ${warningList}
 Reachability and the circulation share cover the whole building, following stairs between storeys; the other checks
 run storey by storey.
 check also prints a room table with type, inner size, area, access and windows, and the circulation share; with
-storeys, also each space's storey and each storey's net area. check --units us gives its sizes in feet and inches and
+storeys, also each space's storey and each storey's net area; with PLAN lines, also each placed plan's file, corner,
+turn, outer size, area and storeys. check --units us gives its sizes in feet and inches and
 its areas in ft²; diagnostics stay in the source's metric units.
 check --strict exits with an error when there are warnings.
 
@@ -444,6 +504,7 @@ plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--clearances]
 plandl publish <file> [--force] [--json]   (stores the plan on plandl.com and prints its editor link, https://plandl.com/#<id>; anyone with the link can read it; refuses a plan with errors unless --force)
 plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the source turned: _TOP stays the wall drawn on top)
 plandl describe <file>
+plandl hash <file>...   (a plan's id, for PLAN HASH=...; any command that reads a plan takes --offline, so placed plans are not fetched from plandl.com)
 plandl defaults [--json]
 plandl spec
 plandl version   (the CLI version and the spec version it reads)

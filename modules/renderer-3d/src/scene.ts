@@ -7,6 +7,7 @@ import {
   DOOR_LEAF_THICKNESS,
   doorFrame,
   doorLeafGeometry,
+  FENCE_POST_SPACING,
   FURNITURE_HEIGHTS,
   HEIGHT_DEFINITIONS,
   isDiagonal,
@@ -66,7 +67,12 @@ export type Material =
   | "stone"
   | "metal"
   | "dark"
-  | "brake";
+  | "brake"
+  | "lawn"
+  | "ceiling"
+  | "soil"
+  | "bloom"
+  | "petal";
 
 /**
  * How the viewer draws a part inside the box of its footprint and heights. Without one it is a plain prism. `rounded`:
@@ -109,6 +115,8 @@ export interface Solid {
   /** Top and bottom faces; also the sides unless `sides` is set. */
   material: Material;
   sides?: Material;
+  /** The bottom face, where it is not `material`: the ceiling under a floor slab. */
+  under?: Material;
   /** Index of the storey it belongs to, lowest first (0 for a plan without STOREY). */
   storey: number;
   /** A roof or ceiling over its storey: hidden when the storeys are cut away at that storey, unless the roof is shown. */
@@ -421,6 +429,7 @@ const FURNITURE_MATERIALS: Readonly<Record<FurnitureType, Material>> = {
   POOL: "water",
   TREE: "foliage",
   BUSH: "foliage",
+  FLOWERS: "foliage",
   BARBECUE: "appliance"
 };
 
@@ -482,6 +491,13 @@ function windowParts(
   }
   return parts;
 }
+
+/** A PLOT's fence: boards this high and thick, on square posts a little taller; a gate stands this far off the ground. */
+const FENCE_HEIGHT = 1200;
+const FENCE_THICKNESS = 40;
+const FENCE_POST = 100;
+const FENCE_POST_RISE = 100;
+const GATE_CLEARANCE = 50;
 
 /** Local (a, c) rectangles and wedges of a stair, in walking order, each one step up from the last. */
 function stairSteps(stair: ResolvedRoom, inset: number): { steps: Point[][]; floor: Point[] | undefined } {
@@ -615,6 +631,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
         material: kind,
         ...(finish ? { finish } : {}),
         sides: OUTSIDE_MATERIAL,
+        under: "ceiling",
         storey: roof ? level - 1 : level,
         ...(roof ? { ceiling: true } : {}),
         footprint: rect,
@@ -623,7 +640,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       });
     });
     // Under each wall of the storey above, and over each wall of the storey below: the slab's edge, 1mm under the
-    // floor so it never fights the floor's surface.
+    // floor and 1mm above the ceiling, so it never fights either surface.
     for (const [from, ceiling] of [[level, false], [level - 1, true]] as const) {
       const storey = storeys[from];
       if (!storey) continue;
@@ -637,7 +654,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
           storey: from,
           ...(ceiling ? { ceiling: true } : {}),
           footprint,
-          bottom: L - SLAB_THICKNESS,
+          bottom: L - SLAB_THICKNESS + 1,
           top: L - 1
         });
       });
@@ -647,7 +664,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       for (const stair of storeys[level]!.part.stairs) {
         if (stair.stair?.part !== "TOP") continue;
         const { floor } = stairSteps(stair, inset);
-        if (floor) add({ id: `stair:${stair.name}:floor`, kind: "slab", material: "floor", sides: OUTSIDE_MATERIAL, storey: level, footprint: floor, bottom: L - SLAB_THICKNESS, top: L });
+        if (floor) add({ id: `stair:${stair.name}:floor`, kind: "slab", material: "floor", sides: OUTSIDE_MATERIAL, under: "ceiling", storey: level, footprint: floor, bottom: L - SLAB_THICKNESS, top: L });
       }
     }
   }
@@ -661,13 +678,21 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
 
     // Walls, cut where openings pass through them: below a window's sill and above every head the wall goes on.
     const walls = part.walls.filter((wall) => wall.thickness > 0);
+    // Where walls meet, a join fills the corner. The walls run into it, so they are cut back to its edge: two tops in
+    // one plane would fight in the shadow map and show the junction darker than the walls.
+    const joins = wallJoins(walls);
     walls.forEach((wall, wallIndex) => {
       // Every wall's top is one colour, dark like the walls of the drawing, so walls running into each other show no seam.
       const sides: Material = wall.type === "OUTER" ? "outer-wall" : "inner-wall";
       const high = direction(wall).length;
       let cursor = 0;
-      const piece = (suffix: string, from: number, to: number, bottom: number, height: number): void =>
-        add({ id: `wall:${storey.name ?? ""}:${wallIndex}${suffix}`, kind: "wall", material: "wall-top", sides, storey: index, footprint: wallSlice(wall, from, to), bottom, top: height });
+      const piece = (suffix: string, from: number, to: number, bottom: number, height: number): void => {
+        let footprints = [wallSlice(wall, from, to)];
+        for (const join of joins) footprints = footprints.flatMap((footprint) => subtractConvex(footprint, join.square));
+        footprints.forEach((footprint, part) => {
+          add({ id: `wall:${storey.name ?? ""}:${wallIndex}${suffix}${part > 0 ? `~${part}` : ""}`, kind: "wall", material: "wall-top", sides, storey: index, footprint, bottom, top: height });
+        });
+      };
       for (const [cut, { from, to, opening }] of openingsIn(wall, openings).entries()) {
         if (from > cursor + EPSILON) piece(`:${cut}`, cursor, from, L, top);
         if (opening.type === "WINDOW") piece(`:${cut}:sill`, from, to, L, L + heights.sill);
@@ -677,7 +702,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       }
       if (high > cursor + EPSILON) piece(":end", cursor, high, L, top);
     });
-    wallJoins(walls).forEach((join, joinIndex) => {
+    joins.forEach((join, joinIndex) => {
       add({ id: `wall:${storey.name ?? ""}:join:${joinIndex}`, kind: "wall", material: "wall-top", sides: join.outer ? "outer-wall" : "inner-wall", storey: index, footprint: join.square, bottom: L, top });
     });
 
@@ -819,11 +844,71 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
     }
   });
 
+  // A PLOT round the house: its land raised to the ground floor's level, where garden plants stand, as lawn with the
+  // walkways paved over it; then the fence along its edge, with posts as in the drawing and each gate shut.
+  const plot = plan.plot;
+  if (plot) {
+    const ground = occupancy[0]!;
+    const within = (box: { minX: number; maxX: number; minY: number; maxY: number }, i: number, j: number): boolean =>
+      grid.x[i]! >= box.minX - EPSILON && grid.x[i + 1]! <= box.maxX + EPSILON && grid.y[j]! >= box.minY - EPSILON && grid.y[j + 1]! <= box.maxY + EPSILON;
+    const landOf = (i: number, j: number): "lawn" | "terrace" =>
+      (plan.walkways ?? []).some((walkway) => within(walkway.bounds, i, j)) ? "terrace" : "lawn";
+    const split = new Set(ground.halves.flatMap((half) => half.cells));
+    const land = cellRectangles<"lawn" | "terrace">(plan, (i, j) =>
+      !within(plot.bounds, i, j) || ground.cells.has(`${i},${j}`) || split.has(`${i},${j}`) ? undefined : landOf(i, j));
+    // A cell a half room's diagonal crosses: the land is what the half rooms leave of it.
+    for (const cell of [...split].sort()) {
+      const [i, j] = cell.split(",").map(Number) as [number, number];
+      if (!within(plot.bounds, i, j) || ground.cells.has(cell)) continue;
+      let open = [rectangle(grid.x[i]!, grid.y[j]!, grid.x[i + 1]!, grid.y[j + 1]!)];
+      for (const piece of cellPieces(ground, cell, open[0]!)) open = open.flatMap((polygon) => subtractConvex(polygon, piece.polygon));
+      for (const polygon of open) land.push({ key: landOf(i, j), rect: polygon });
+    }
+    land.forEach(({ key, rect }, n) => add({ id: `plot:${plot.name}:${n}`, kind: "slab", material: key, storey: 0, footprint: rect, bottom: -SLAB_THICKNESS, top: 0 }));
+
+    // The plot's edges run along X or Y: a band `half` either side of a piece of one, and past its ends if `ends`.
+    const band = (start: Point, end: Point, half: number, ends = true): Point[] => {
+      const alongX = Math.abs(end.x - start.x) >= Math.abs(end.y - start.y);
+      const [hx, hy] = ends ? [half, half] : alongX ? [0, half] : [half, 0];
+      return rectangle(Math.min(start.x, end.x) - hx, Math.min(start.y, end.y) - hy, Math.max(start.x, end.x) + hx, Math.max(start.y, end.y) + hy);
+    };
+    plot.fence.forEach((piece, n) => {
+      add({ id: `fence:${plot.name}:${n}`, kind: "railing", material: "wood", storey: 0, footprint: band(piece.start, piece.end, FENCE_THICKNESS / 2), bottom: 0, top: FENCE_HEIGHT });
+      const posts = Math.max(1, Math.round(Math.hypot(piece.end.x - piece.start.x, piece.end.y - piece.start.y) / FENCE_POST_SPACING));
+      for (let k = 0; k <= posts; k += 1) {
+        const at = { x: piece.start.x + (piece.end.x - piece.start.x) * k / posts, y: piece.start.y + (piece.end.y - piece.start.y) * k / posts };
+        add({ id: `fence:${plot.name}:${n}:post:${k}`, kind: "post", material: "wood", storey: 0, footprint: band(at, at, FENCE_POST / 2), bottom: 0, top: FENCE_HEIGHT + FENCE_POST_RISE });
+      }
+    });
+    // A gate is a door one can walk through: shut in its gap in the fence.
+    for (const gate of plot.gates) {
+      add({ id: `gate@${gate.location.line}`, kind: "door", material: "door", storey: 0, footprint: band(gate.start, gate.end, FENCE_THICKNESS / 2, false), bottom: GATE_CLEARANCE, top: FENCE_HEIGHT });
+    }
+  }
+
+  // A site's placed plans: each built as a model of its own, every storey, and moved onto the site. The site is one
+  // level, so its storey list runs as high as its tallest placed plan, for cutting the houses away storey by storey.
+  let sceneStoreys: SceneStorey[] = storeys.map(({ part: _part, ...storey }) => storey);
+  for (const placement of plan.plans ?? []) {
+    const child = buildScene(placement.plan);
+    const { offset } = placement;
+    const move = (footprint: Point[]): Point[] => footprint.map((point) => ({ x: point.x + offset.x, y: point.y + offset.y }));
+    for (const solid of child.solids) {
+      solids.push({
+        ...solid,
+        id: `${placement.name}/${solid.id}`,
+        footprint: move(solid.footprint),
+        ...(solid.parts ? { parts: solid.parts.map((part) => ({ ...part, footprint: move(part.footprint) })) } : {})
+      });
+    }
+    if (child.storeys.length > sceneStoreys.length) sceneStoreys = [sceneStoreys[0]!, ...child.storeys.slice(1)];
+  }
+
   const xs = solids.flatMap((solid) => solid.footprint.map((point) => point.x));
   const ys = solids.flatMap((solid) => solid.footprint.map((point) => point.y));
   const zs = solids.flatMap((solid) => [solid.bottom, solid.top]);
   return {
-    storeys: storeys.map(({ part: _part, ...storey }) => storey),
+    storeys: sceneStoreys,
     solids,
     ground: -SLAB_THICKNESS,
     bounds: {

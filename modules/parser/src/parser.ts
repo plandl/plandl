@@ -9,6 +9,7 @@ import type {
   ParameterValue,
   ParseResult,
   PlanDocument,
+  PlanRotation,
   RoomType,
   Scalar,
   SourceLocation,
@@ -36,15 +37,22 @@ const FURNITURE_FIELDS = ["WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH", "CLEARA
 const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "CONNECTS", "SWINGS_INTO"];
 
 /** Every command keyword, for suggestions when a line starts with an unknown one. */
-const COMMANDS = ["VERSION", "GRID", "STOREY", "ROOM", "TERRACE", "STAIR", "VOID", "DEFAULT", "BEARING", "WINDOW", "OPENING", "DOOR", ...FURNITURE_TYPES];
+const COMMANDS = ["VERSION", "GRID", "STOREY", "PLOT", "ROOM", "TERRACE", "STAIR", "VOID", "PLAN", "DEFAULT", "BEARING", "WINDOW", "OPENING", "DOOR", "GATE", "WALKWAY", ...FURNITURE_TYPES];
+
+/** A plan's hash, its plandl.com id: base58 (no 0, O, I or l) of a SHA-256, so at most 44 characters. */
+const PLAN_HASH = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 function commandFields(command: string): { explicit: string[]; inferred: string[] } | undefined {
   if (command === "GRID") return { explicit: ["LINES_X", "LINES_Y"], inferred: ["OUTER_DIMENSIONS", "OUTER_AREA", "PERIMETER", "TOTAL_AREA"] };
   if (command === "STOREY") return { explicit: ["NAME", "LABEL", "HEIGHT"], inferred: ["ELEVATION", "AREA"] };
   if (command === "ROOM") return { explicit: ROOM_FIELDS, inferred: ROOM_INFERENCE };
   if (command === "TERRACE") return { explicit: TERRACE_FIELDS, inferred: ROOM_INFERENCE };
+  if (command === "PLOT") return { explicit: ["NAME", "LABEL", "X", "Y"], inferred: [] };
+  if (command === "GATE") return { explicit: ["WALL", "OFFSET", "WIDTH"], inferred: [] };
+  if (command === "WALKWAY") return { explicit: ["NAME", "X", "Y"], inferred: [] };
   if (command === "STAIR") return { explicit: ["NAME", "LABEL", "X", "Y", "UP", "SHAPE", "TURN", "WINDERS", "WIDTH"], inferred: ["INNER_DIMENSIONS", "RISERS", "RISER", "GOING", "ACCESS"] };
   if (command === "VOID") return { explicit: ["NAME", "LABEL", "X", "Y"], inferred: ["INNER_DIMENSIONS", "AREA"] };
+  if (command === "PLAN") return { explicit: ["NAME", "LABEL", "HASH", "X", "Y", "ROTATE", "MIRROR"], inferred: ["OUTER_DIMENSIONS", "AREA"] };
   if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
   if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "CURTAINS", "CLEARANCE"], inferred: [] };
@@ -72,6 +80,14 @@ function tokenize(line: string, lineNumber: number, diagnostics: Diagnostic[]): 
     }
     if (char === "#") break;
     const column = index + 1;
+    // HASH=5Kd3...: a plan's hash is one word of letters and digits, though it may start with a digit.
+    const previous = tokens.at(-1);
+    if (previous?.text === "=" && tokens.at(-2)?.text === "HASH" && /[A-Za-z0-9]/.test(char)) {
+      const word = /^[A-Za-z0-9]+/.exec(line.slice(index))![0];
+      tokens.push({ type: "identifier", text: word, value: word, column });
+      index += word.length;
+      continue;
+    }
     if (/[A-Za-z_]/.test(char)) {
       const match = line.slice(index).match(BARE_WORD)!;
       // A word that runs on into dashes, such as Bed- or Bed--2, is one bad name rather than a name and a sign.
@@ -510,6 +526,75 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       inferred,
       location
     };
+  }
+
+  if (keyword === "PLAN") {
+    missing("NAME");
+    missing("HASH");
+    missing("X");
+    missing("Y");
+    const name = stringValue(fields.NAME);
+    const hash = stringValue(fields.HASH);
+    const x = scalar(fields.X);
+    const y = scalar(fields.Y);
+    if (fields.NAME !== undefined && !name) invalid("NAME", "a nonempty string");
+    if (fields.HASH !== undefined && !PLAN_HASH.test(hash ?? "")) {
+      invalid("HASH", "the placed plan's hash, as plandl hash prints it: 44 letters and digits, such as HASH=5Kd3NBUAdUnhyzenEwVLy9pBKxSwXvE9FMPyEfEApjX9");
+    }
+    if (fields.X !== undefined && !x) invalid("X", "one grid line index, the line the placed plan's outer left side lies on");
+    if (fields.Y !== undefined && !y) invalid("Y", "one grid line index, the line the placed plan's outer bottom side lies on");
+    const rotate = scalar(fields.ROTATE);
+    if (fields.ROTATE !== undefined && (!rotate || rotate.unit !== undefined || ![0, 90, 180, 270].includes(rotate.value))) {
+      invalid("ROTATE", "0, 90, 180 or 270: the quarter turn clockwise, in degrees");
+    }
+    const mirror = stringValue(fields.MIRROR);
+    if (fields.MIRROR !== undefined && mirror !== "TRUE" && mirror !== "FALSE") invalid("MIRROR", "TRUE or FALSE: TRUE flips the placed plan left to right, before ROTATE turns it");
+    if (diagnostics.length > initialDiagnostics) return null;
+    noteQuotedName(name!);
+    return {
+      kind: "plan",
+      name: name!,
+      ...labelled,
+      hash: hash!,
+      x: x!,
+      y: y!,
+      rotate: (rotate?.value ?? 0) as PlanRotation,
+      ...(mirror === "TRUE" ? { mirror: true } : {}),
+      inferred,
+      location
+    };
+  }
+
+  if (keyword === "PLOT" || keyword === "WALKWAY") {
+    if (keyword === "PLOT") missing("NAME");
+    missing("X");
+    missing("Y");
+    const name = stringValue(fields.NAME);
+    const x = scalarArray(fields.X);
+    const y = scalarArray(fields.Y);
+    if (fields.NAME !== undefined && !name) invalid("NAME", "a nonempty string");
+    if (x?.length !== 2) invalid("X", "an array of two grid indices");
+    if (y?.length !== 2) invalid("Y", "an array of two grid indices");
+    if (diagnostics.length > initialDiagnostics) return null;
+    if (keyword === "PLOT") {
+      noteQuotedName(name!);
+      return { kind: "plot", name: name!, ...labelled, x: x as [Scalar, Scalar], y: y as [Scalar, Scalar], inferred, location };
+    }
+    return { kind: "walkway", ...(name ? { name } : {}), x: x as [Scalar, Scalar], y: y as [Scalar, Scalar], inferred, location };
+  }
+
+  if (keyword === "GATE") {
+    missing("WALL");
+    missing("OFFSET");
+    missing("WIDTH");
+    const wall = stringValue(fields.WALL);
+    const offset = scalar(fields.OFFSET);
+    const width = scalar(fields.WIDTH);
+    if (fields.WALL !== undefined && !wall) invalid("WALL", "a fence side such as Garden_BOTTOM");
+    if (fields.OFFSET !== undefined && !offset) invalid("OFFSET", "a length");
+    if (fields.WIDTH !== undefined && !width) invalid("WIDTH", "a length");
+    if (diagnostics.length > initialDiagnostics) return null;
+    return { kind: "gate", wall: wall!, offset: offset!, width: width!, inferred, location };
   }
 
   if (keyword === "DEFAULT") {

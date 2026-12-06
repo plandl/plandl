@@ -1,5 +1,5 @@
-import { allSpaces, DOOR_LEAF_THICKNESS, formatArea, formatLength, doorFrame, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, spaceOutline, stairDrawing, stairReaches, storeyPlan, wallPoints } from "@plandl/core";
-import type { Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, Units } from "@plandl/core";
+import { allSpaces, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, spaceOutline, stairDrawing, stairReaches, storeyPlan, wallPoints } from "@plandl/core";
+import type { Point, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
 import { renderFurniture } from "./furniture.js";
@@ -268,6 +268,38 @@ function sunlightOverlay(plan: ResolvedPlan, patches: NonNullable<RenderOptions[
   return ['<g class="plandl-sunlight">', ...shapes, "</g>"].join("");
 }
 
+/**
+ * Where the compass goes on a sheet `width` x `height`: the bottom-right corner, a square `corner` on a side that holds
+ * neither the plan nor a grid marker (the markers run along the top and down the left). Its centre and radius.
+ */
+export function compassPlacement(width: number, height: number, corner: number): { x: number; y: number; radius: number } {
+  return { x: width - corner / 2, y: height - corner / 2, radius: corner * 0.38 };
+}
+
+/**
+ * A compass: a ring, a needle whose dark half points north, and an upright N beyond its tip. `north` is degrees
+ * clockwise from the top of the drawing; the plan is not turned.
+ */
+function compass(north: number, place: { x: number; y: number; radius: number }): string {
+  const r = place.radius;
+  const turn = (((north % 360) + 360) % 360);
+  const angle = (turn * Math.PI) / 180;
+  const letter = { x: Math.sin(angle) * r * 0.72, y: -Math.cos(angle) * r * 0.72 };
+  const needle = r * 0.5;
+  const width = r * 0.2;
+  return [
+    `<g class="plandl-compass" data-north="${format(turn)}" transform="translate(${format(place.x)} ${format(place.y)})">`,
+    `<title>North ${format(turn)}° clockwise from the top of the drawing</title>`,
+    `<circle r="${format(r)}" fill="white" fill-opacity="0.92" stroke="#4a5568" stroke-width="${format(r * 0.05)}"/>`,
+    `<g transform="rotate(${format(turn)})">`,
+    `<polygon points="0,${format(-needle)} ${format(width)},0 ${format(-width)},0" fill="#c53030"/>`,
+    `<polygon points="0,${format(needle)} ${format(width)},0 ${format(-width)},0" fill="#a0aec0"/>`,
+    "</g>",
+    `<text x="${format(letter.x)}" y="${format(letter.y)}" text-anchor="middle" dominant-baseline="central" font-family="system-ui, sans-serif" font-size="${format(r * 0.36)}" font-weight="700" fill="#c53030">N</text>`,
+    "</g>"
+  ].join("");
+}
+
 export interface RenderOptions {
   /** Draw the grid lines with their index markers (X along the top, Y down the left). Off by default. */
   grid?: boolean;
@@ -291,7 +323,12 @@ export interface RenderOptions {
    * Floor patches to draw as sunlit, over the floors and under the walls: each a polygon in plan millimetres, on the
    * named storey (or on the plan without storeys). @plandl/renderer-3d's sunPatches computes them. None by default.
    */
-  sunlight?: ReadonlyArray<{ storey?: string; polygon: Point[] }>;
+  sunlight?: ReadonlyArray<{ storey?: string; plan?: string; polygon: Point[] }>;
+  /**
+   * Draw a compass in the sheet's bottom-right corner, clear of the plan and the grid markers, its needle pointing
+   * this many degrees clockwise from the top of the drawing. The plan itself is not turned. No compass by default.
+   */
+  north?: number;
 }
 
 /**
@@ -415,6 +452,71 @@ function gridOverlay(
   return output.join("\n");
 }
 
+const FENCE = 'stroke="#975a16" stroke-width="40" stroke-linecap="square"';
+const FENCE_POST = 160;
+const GATE_LEAF = 'stroke="#975a16" stroke-width="30" stroke-linecap="round"';
+const GATE_SWING = 'fill="none" stroke="#975a16" stroke-width="14" stroke-dasharray="80 60"';
+
+function boxPoints(box: { minX: number; maxX: number; minY: number; maxY: number }): Point[] {
+  return [{ x: box.minX, y: box.minY }, { x: box.maxX, y: box.minY }, { x: box.maxX, y: box.maxY }, { x: box.minX, y: box.maxY }];
+}
+
+function post(at: Point, frame: Frame): string {
+  const half = FENCE_POST / 2;
+  return polygon(boxPoints({ minX: at.x - half, maxX: at.x + half, minY: at.y - half, maxY: at.y + half }), frame, 'fill="#744210" stroke="none"');
+}
+
+/** The plot's land: a lawn, with its walkways paved over it, laid with joints about every 600mm across their length. */
+function plotGround(plot: ResolvedPlot, walkways: ResolvedWalkway[], frame: Frame): string {
+  const output = [polygon(boxPoints(plot.bounds), frame, 'fill="#f0fff4" stroke="none"')];
+  for (const walkway of walkways) {
+    const { minX, maxX, minY, maxY } = walkway.bounds;
+    output.push(polygon(boxPoints(walkway.bounds), frame, 'fill="#edf2f7" stroke="#a0aec0" stroke-width="16"'));
+    const along = maxX - minX >= maxY - minY;
+    const span = along ? maxX - minX : maxY - minY;
+    const joints = Math.max(1, Math.round(span / 600));
+    for (let index = 1; index < joints; index += 1) {
+      const at = (along ? minX : minY) + span * index / joints;
+      output.push(along
+        ? line({ x: at, y: minY }, { x: at, y: maxY }, frame, 'stroke="#cbd5e0" stroke-width="10"')
+        : line({ x: minX, y: at }, { x: maxX, y: at }, frame, 'stroke="#cbd5e0" stroke-width="10"'));
+    }
+  }
+  return output.join("");
+}
+
+/** The fence round the plot, with a post at each end of a piece and about every FENCE_POST_SPACING; gates dashed. */
+function plotFence(plot: ResolvedPlot, frame: Frame): string {
+  const output: string[] = [];
+  for (const piece of plot.fence) {
+    output.push(line(piece.start, piece.end, frame, FENCE));
+    const span = Math.hypot(piece.end.x - piece.start.x, piece.end.y - piece.start.y);
+    const posts = Math.max(1, Math.round(span / FENCE_POST_SPACING));
+    for (let index = 0; index <= posts; index += 1) {
+      output.push(post({ x: piece.start.x + (piece.end.x - piece.start.x) * index / posts, y: piece.start.y + (piece.end.y - piece.start.y) * index / posts }, frame));
+    }
+  }
+  // A gate is drawn open, swung into the plot: one leaf, or two meeting in the middle for a gate wider than 1.5m.
+  for (const gate of plot.gates) {
+    const inward = gate.side === "BOTTOM" ? { x: 0, y: 1 } : gate.side === "TOP" ? { x: 0, y: -1 } : gate.side === "LEFT" ? { x: 1, y: 0 } : { x: -1, y: 0 };
+    const leaves: Array<[Point, Point]> = gate.width > 1500
+      ? [[gate.start, gate.end], [gate.end, gate.start]].map(([hinge, other]) => [hinge!, { x: (hinge!.x + other!.x) / 2, y: (hinge!.y + other!.y) / 2 }] as [Point, Point])
+      : [[gate.start, gate.end]];
+    for (const [hinge, closed] of leaves) {
+      const reach = Math.hypot(closed.x - hinge.x, closed.y - hinge.y);
+      const open = { x: hinge.x + inward.x * reach, y: hinge.y + inward.y * reach };
+      output.push(line(hinge, open, frame, GATE_LEAF));
+      const from = project(closed, frame);
+      const to = project(open, frame);
+      const centre = project(hinge, frame);
+      const cross = (from.x - centre.x) * (to.y - centre.y) - (from.y - centre.y) * (to.x - centre.x);
+      output.push(`<path d="M ${format(from.x)} ${format(from.y)} A ${format(reach)} ${format(reach)} 0 0 ${cross > 0 ? 1 : 0} ${format(to.x)} ${format(to.y)}" ${GATE_SWING}/>`);
+    }
+    output.push(post(gate.start, frame), post(gate.end, frame));
+  }
+  return output.join("");
+}
+
 function storeyLabel(plan: ResolvedPlan, name: string, units: Units): string {
   const storey = plan.storeys?.find((candidate) => candidate.name === name);
   return storey ? `${storey.label ?? storey.name} · ${formatLength(storey.height, units)} · ${formatArea(storey.area, units)}` : name;
@@ -442,6 +544,52 @@ function planPoints(plan: ResolvedPlan, joins: Point[][]): Point[] {
 
 interface Bounds { minX: number; maxX: number; minY: number; maxY: number }
 
+/** A placed plan drawn on the site: its first storey, which stands on the ground. */
+interface PlacedDrawing {
+  placement: ResolvedPlacement;
+  part: ResolvedPlan;
+  joins: Point[][];
+  /** Label sizes for its rooms, as if it were drawn alone. */
+  nameSize: number;
+  areaSize: number;
+  /** Its name, just above it, half as large again as its room names. */
+  labelAt: Point;
+  labelSize: number;
+}
+
+function placedDrawings(plan: ResolvedPlan): PlacedDrawing[] {
+  return (plan.plans ?? []).map((placement) => {
+    const child = placement.plan;
+    const part = child.storeys ? storeyPlan(child, child.storeys[0]!.name) : child;
+    const sheet = placement.outerDimensions[0] + 1000;
+    const nameSize = Math.max(180, sheet / 32);
+    return {
+      placement,
+      part,
+      joins: wallJoins(part),
+      nameSize,
+      areaSize: Math.max(140, sheet / 40),
+      // A label's point is its baseline: the name stands on a line just above the house.
+      labelAt: { x: (placement.bounds.minX + placement.bounds.maxX) / 2, y: placement.bounds.maxY + nameSize * 0.5 },
+      labelSize: nameSize * 1.5
+    };
+  });
+}
+
+/** A placed plan's points, moved onto the site, and the top of its name. */
+function placedPoints(drawing: PlacedDrawing): Point[] {
+  const { offset } = drawing.placement;
+  return [
+    ...planPoints(drawing.part, drawing.joins).map((point) => ({ x: point.x + offset.x, y: point.y + offset.y })),
+    { x: drawing.labelAt.x, y: drawing.labelAt.y + drawing.labelSize }
+  ];
+}
+
+function placedLabel(placement: ResolvedPlacement): string {
+  const storeys = placement.plan.storeys?.length ?? 1;
+  return `${placement.label ?? placement.name}${storeys > 1 ? ` · ${storeys} storeys` : ""}`;
+}
+
 /**
  * Renders a plan as SVG. A plan without storeys is one drawing. A plan with storeys is drawn storey by storey,
  * side by side and lowest first, each labelled with its name, height and area; options.storey draws just one.
@@ -456,7 +604,9 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
   const storeys = plan.storeys ? (options.storey ? [options.storey] : plan.storeys.map((storey) => storey.name)) : [undefined];
   const parts = storeys.map((name) => name === undefined ? plan : storeyPlan(plan, name));
   const joins = parts.map(wallJoins);
-  const allPoints = parts.flatMap((part, index) => planPoints(part, joins[index]!));
+  // A site's placed plans: the label size used to place their names follows the site's own extent.
+  const placed = placedDrawings(plan);
+  const allPoints = [...parts.flatMap((part, index) => planPoints(part, joins[index]!)), ...placed.flatMap(placedPoints)];
   const planBounds: Bounds = {
     minX: Math.min(...allPoints.map((point) => point.x)),
     maxX: Math.max(...allPoints.map((point) => point.x)),
@@ -475,8 +625,10 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
   // a name is 1/32 of the width (about 18px when the drawing is shown 580px wide), never below the old fixed sizes.
   // Storeys drawn side by side keep the size of a single storey, so labels still fit their rooms.
   const sheetWidth = panelWidth + 1000;
-  const nameSize = Math.max(180, sheetWidth / 32);
-  const areaSize = Math.max(140, sheetWidth / 40);
+  // A site, which places plans, is wider than a house: its labels are half as large, so the houses' rooms still read.
+  const siteScale = plan.plans ? 2 : 1;
+  const nameSize = Math.max(180, sheetWidth / 32 / siteScale);
+  const areaSize = Math.max(140, sheetWidth / 40 / siteScale);
   const titleSpace = plan.storeys ? nameSize * 2.2 : 0;
   const minX = planBounds.minX - gridSpace;
   const minY = planBounds.minY - farSpace;
@@ -501,11 +653,44 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
       const label = text({ x: planBounds.minX - gridSpace, y: planBounds.maxY + gridSpace + titleSpace * 0.35 }, frame, storeyLabel(plan, storey, options.units ?? "metric"), nameSize * 1.1, 700);
       output.push(label.replace('text-anchor="middle"', 'text-anchor="start"'));
     }
-    output.push(drawPart(part, joins[index]!, frame, options, planBounds, gridRadius, nameSize, areaSize));
+    // On a site, each placed plan draws its own sunlit patches, which are in its own coordinates.
+    const own = placed.length > 0 && options.sunlight ? { ...options, sunlight: options.sunlight.filter((patch) => patch.plan === undefined) } : options;
+    output.push(drawPart(part, joins[index]!, frame, own, planBounds, gridRadius, nameSize, areaSize, placed.length > 0));
+    for (const drawing of placed) {
+      // Drawn in its own coordinates, moved by its offset: the sheet's Y runs down, so the offset's Y is negated.
+      const { offset, name } = drawing.placement;
+      output.push(`<g class="plandl-plan" data-plan="${escapeXml(name)}" transform="translate(${format(offset.x)} ${format(-offset.y)})">`);
+      const sunlight = options.sunlight?.filter((patch) => patch.plan === name);
+      output.push(drawPart(drawing.part, drawing.joins, frame, { ...options, grid: false, ...(sunlight ? { sunlight } : {}) }, planBounds, gridRadius, drawing.nameSize, drawing.areaSize));
+      output.push("</g>");
+    }
+    if (options.labels !== false) {
+      for (const drawing of placed) output.push(text(drawing.labelAt, frame, placedLabel(drawing.placement), drawing.labelSize, 700));
+    }
     if (storey !== undefined) output.push("</g>");
   });
+  if (options.north !== undefined && Number.isFinite(options.north)) {
+    output.push(compass(options.north, compassPlacement(width, height, farSpace + margin)));
+  }
   output.push("</svg>");
   return `${output.join("\n")}\n`;
+}
+
+function plotCorners(plan: ResolvedPlan): Point[] {
+  const grid = plan.grid!;
+  const maxX = grid.x[grid.x.length - 1]!;
+  const maxY = grid.y[grid.y.length - 1]!;
+  return [{ x: 0, y: 0 }, { x: maxX, y: 0 }, { x: maxX, y: maxY }, { x: 0, y: maxY }];
+}
+
+/** The ground of a site, a plan that places plans: the rectangle inside its grid's outer lines. */
+function siteGround(plan: ResolvedPlan, frame: Frame): string {
+  return polygon(plotCorners(plan), frame, 'fill="#f0fff4" stroke="none"');
+}
+
+/** The edge of a site: its grid's outer lines, as a dash-dot line. */
+function plotBoundary(plan: ResolvedPlan, frame: Frame): string {
+  return `<g class="plandl-plot">${polygon(plotCorners(plan), frame, 'fill="none" stroke="#2f855a" stroke-width="40" stroke-dasharray="300 80 40 80"')}</g>`;
 }
 
 function drawPart(
@@ -516,13 +701,17 @@ function drawPart(
   planBounds: Bounds,
   gridRadius: number,
   nameSize: number,
-  areaSize: number
+  areaSize: number,
+  site = false
 ): string {
   const output: string[] = [];
   const spaces = allSpaces(plan);
   const inset = plan.defaults.innerThickness / 2;
+  // A site's ground under everything, its edge over its terraces.
+  if (site) output.push(siteGround(plan, frame));
   // A carport is a terrace with a roof on posts: a darker floor, its open edges dashed as the roof's edge above.
   const carports = new Set(spaces.filter((room) => room.terraceType === "CARPORT").map((room) => room.name));
+  if (plan.plot) output.push(plotGround(plan.plot, plan.walkways ?? [], frame));
   for (const room of spaces) {
     const fill = room.terraceType === "CARPORT" ? "#e2e8f0" : room.type === "TERRACE" ? "#edf2f7" : room.type === "VOID" ? "white" : "#f7fafc";
     output.push(polygon(room.half ? spaceOutline(room) : roomRectangle(room), frame, `fill="${fill}" stroke="none"`));
@@ -543,9 +732,11 @@ function drawPart(
   for (const join of joins) {
     output.push(polygon(join, frame, 'fill="#2d3748" stroke="none"'));
   }
+  if (site) output.push(plotBoundary(plan, frame));
   for (const room of spaces) {
     for (const post of room.carport?.posts ?? []) output.push(polygon(post, frame, 'fill="#2d3748" stroke="none"'));
   }
+  if (plan.plot) output.push(plotFence(plan.plot, frame));
   for (const opening of plan.openings) {
     const gap = openingGap(opening);
     output.push(polygon(gap, frame, 'fill="white" stroke="none"'));

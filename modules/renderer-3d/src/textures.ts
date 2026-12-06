@@ -124,8 +124,8 @@ function grain(base: string): Paint {
 }
 
 /** Blades of grass over a green ground. */
-const grass: Paint = (g, px, random) => {
-  g.fillStyle = "#a3b486";
+const grass = (base: string): Paint => (g, px, random) => {
+  g.fillStyle = base;
   g.fillRect(0, 0, px, px);
   for (let k = 0; k < px * px * 0.12; k += 1) {
     g.fillStyle = `hsla(${72 + random() * 30} ${18 + random() * 16}% ${38 + random() * 26}% / 0.5)`;
@@ -147,7 +147,8 @@ const RECIPES: Partial<Record<Material | "ground", TextureRecipe>> = {
   soft: { px: 128, size: 0.3, paint: weave("#9aa7b4") },
   linen: { px: 128, size: 0.25, paint: weave("#f3f0e9") },
   wood: { px: 256, size: 1, paint: grain("#b58c62") },
-  ground: { px: 256, size: 1.5, paint: grass }
+  lawn: { px: 256, size: 1.5, paint: grass("#9dbb7c") },
+  ground: { px: 256, size: 1.5, paint: grass("#a3b486") }
 };
 
 /** The texture for a material, drawn now, or undefined for a plain colour. Each call draws a new one. */

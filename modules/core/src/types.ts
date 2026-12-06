@@ -108,6 +108,28 @@ export interface DefaultDefinition extends DefinitionBase {
   outerThickness?: Scalar;
 }
 
+/** A quarter turn clockwise, in degrees: how a placed plan is turned on the site. */
+export type PlanRotation = 0 | 90 | 180 | 270;
+
+/**
+ * PLAN NAME=HouseA HASH=... X=1 Y=2 ROTATE=90 MIRROR=TRUE: another plan, found by its hash (its plandl.com id), placed
+ * on this plan's grid. Mirrored left to right first (MIRROR), then turned clockwise (ROTATE), as plandl orient does;
+ * its outer bottom-left corner then lies on grid intersection (X, Y).
+ */
+export interface PlacementDefinition extends DefinitionBase {
+  kind: "plan";
+  name: string;
+  /** LABEL: the text drawn for the placed plan instead of its NAME. */
+  label?: string;
+  /** base58 of the SHA-256 of the placed plan's bytes (UTF-8, LF line endings). */
+  hash: string;
+  x: Scalar;
+  y: Scalar;
+  rotate: PlanRotation;
+  mirror?: boolean;
+  inferred: InferredProperties;
+}
+
 export interface BearingDefinition extends DefinitionBase {
   kind: "bearing";
   x: Scalar[];
@@ -139,7 +161,8 @@ export const FURNITURE_TYPES = [
   "POOL",
   "TREE",
   "BUSH",
-  "BARBECUE"
+  "BARBECUE",
+  "FLOWERS"
 ] as const;
 
 export type FurnitureType = typeof FURNITURE_TYPES[number];
@@ -237,14 +260,49 @@ export interface OpeningDefinition extends DefinitionBase {
   inferred: InferredProperties;
 }
 
+/**
+ * PLOT NAME=Garden X=[0,6] Y=[0,5]: the piece of land the house stands on, a grid rectangle with a fence round it.
+ * The house and its terraces stand inside it; the rest of it is the garden.
+ */
+export interface PlotDefinition extends DefinitionBase {
+  kind: "plot";
+  name: string;
+  label?: string;
+  x: [Scalar, Scalar];
+  y: [Scalar, Scalar];
+  inferred: InferredProperties;
+}
+
+/** GATE WALL=Garden_BOTTOM OFFSET=4m WIDTH=1m: a gate in the plot's fence, OFFSET from the low X or Y corner. */
+export interface GateDefinition extends DefinitionBase {
+  kind: "gate";
+  wall: string;
+  offset: Scalar;
+  width: Scalar;
+  inferred: InferredProperties;
+}
+
+/** WALKWAY X=[1,2] Y=[0,1]: a paved path on the plot, a grid rectangle. A path of several legs is several walkways. */
+export interface WalkwayDefinition extends DefinitionBase {
+  kind: "walkway";
+  name?: string;
+  x: [Scalar, Scalar];
+  y: [Scalar, Scalar];
+  inferred: InferredProperties;
+}
+
 export type Definition =
   | GridDefinition
+  | PlotDefinition
+  | GateDefinition
+  | WalkwayDefinition
   | StoreyDefinition
   | RoomDefinition
   | DefaultDefinition
   | BearingDefinition
   | FurnitureDefinition
-  | OpeningDefinition;
+  | OpeningDefinition
+  | PlacementDefinition;
 
 /** The VERSION line: the spec version a plan is written against, such as "1.0". */
 export interface VersionDeclaration {
@@ -461,6 +519,43 @@ export interface ResolvedConnection {
   location: SourceLocation;
 }
 
+/** A gate in the fence: `start` to `end` along the plot's edge. */
+export interface ResolvedGate {
+  wall: string;
+  side: WallSide;
+  offset: number;
+  width: number;
+  start: Point;
+  end: Point;
+  location: SourceLocation;
+}
+
+/** The plot of land round the house, with its fence and gates. */
+export interface ResolvedPlot {
+  name: string;
+  label?: string;
+  x: [number, number];
+  y: [number, number];
+  bounds: { minX: number; maxX: number; minY: number; maxY: number };
+  /** The fence: pieces of the plot's edge, leaving out its gates and any stretch where a wall of the house stands on the edge. */
+  fence: Array<{ start: Point; end: Point }>;
+  gates: ResolvedGate[];
+  /** The land not covered by the house, its terraces or walkways, mm². */
+  gardenArea: number;
+  /** The plot's whole area, mm². */
+  area: number;
+  wallLengths: Record<WallSide, number>;
+  location: SourceLocation;
+}
+
+export interface ResolvedWalkway {
+  name?: string;
+  x: [number, number];
+  y: [number, number];
+  bounds: { minX: number; maxX: number; minY: number; maxY: number };
+  location: SourceLocation;
+}
+
 export interface ResolvedStorey {
   name: string;
   /** The storey's LABEL, drawn instead of its name. */
@@ -474,6 +569,31 @@ export interface ResolvedStorey {
   location: SourceLocation;
 }
 
+/** A PLAN line resolved: the placed plan, turned, and where it lies on this plan's grid. */
+export interface ResolvedPlacement {
+  name: string;
+  label?: string;
+  hash: string;
+  /** Where the placed plan was found: a file path relative to the placing plan's folder, the cache, or plandl.com. */
+  source: string;
+  /** The grid intersection its outer bottom-left corner lies on. */
+  x: number;
+  y: number;
+  rotate: PlanRotation;
+  mirror: boolean;
+  /** A point of the placed plan, in its own (turned) coordinates, lies at that point plus `offset` here, mm. */
+  offset: Point;
+  /** Its outer rectangle here: the outside faces of its outer walls, mm. */
+  bounds: { minX: number; maxX: number; minY: number; maxY: number };
+  /** Its GRID OUTER_DIMENSIONS after the turn, mm. */
+  outerDimensions: [number, number];
+  /** Its net floor area, all storeys, mm². */
+  area: number;
+  /** The placed plan, mirrored and turned, in its own coordinates. */
+  plan: ResolvedPlan;
+  location: SourceLocation;
+}
+
 export interface ResolvedPlan {
   /** The spec version the plan was read as: its VERSION, or the current version when it has none. */
   version: string;
@@ -483,6 +603,10 @@ export interface ResolvedPlan {
   storeys?: ResolvedStorey[];
   /** Sum of the storey areas, mm². Present with storeys. */
   totalArea?: number;
+  /** The plot of land round the house, when the plan has a PLOT (on its first storey). */
+  plot?: ResolvedPlot;
+  /** Paved paths on the plot. Present when the plan has any. */
+  walkways?: ResolvedWalkway[];
   rooms: ResolvedRoom[];
   terraces: ResolvedRoom[];
   /** Both parts of every stair: the flight (BOTTOM) and the stairwell above it (TOP). */
@@ -492,6 +616,8 @@ export interface ResolvedPlan {
   furniture: ResolvedFurniture[];
   openings: ResolvedOpening[];
   connections: ResolvedConnection[];
+  /** Plans placed with PLAN lines, in source order. Present only when the plan has PLAN lines. */
+  plans?: ResolvedPlacement[];
   diagnostics: Diagnostic[];
 }
 

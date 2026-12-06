@@ -1,14 +1,23 @@
 VERSION 1.0
-# A house with a garage, a sauna, and an outdoor pool in a garden with a tree and a barbecue. The garage is a ROOM TYPE=GARAGE with a sectional garage door
-# to the street; the sauna opens outward into a washroom with a shower, which leads out to the pool terrace.
-GRID LINES_X=[3.4m,5.6m,7.8m,12m] LINES_Y=[4.2m,7m,14m]
-ROOM NAME=Garage TYPE=GARAGE X=[0,1] Y=[0,2]
-ROOM NAME=Hall TYPE=CIRCULATION X=[1,2] Y=[0,1]
-ROOM NAME=Washroom TYPE=BATHROOM X=[1,2] Y=[1,2]
-ROOM NAME=Sauna TYPE=SAUNA X=[2,3] Y=[1,2]
-ROOM NAME=Living TYPE=LIVING X=[2,4] Y=[0,1]
-ROOM NAME=Kitchen TYPE=KITCHEN X=[3,4] Y=[1,2]
-TERRACE NAME=Terrace X=[0,4] Y=[2,3]
+# A house with a garage, a sauna and a pool terrace, on a fenced plot with a front garden and a back garden.
+# The garage is a ROOM TYPE=GARAGE with a sectional door to the drive; the sauna opens outward into a washroom with
+# a shower, which leads out to the pool terrace.
+GRID LINES_X=[3m,6.4m,8.6m,10.8m,15m,18m] LINES_Y=[6m,10.2m,13m,20m,26m]
+# The plot is the land the house stands on, fenced round its edge; the house and the terrace stand inside it.
+PLOT NAME=Garden X=[0,6] Y=[0,5]
+ROOM NAME=Garage TYPE=GARAGE X=[1,2] Y=[1,3]
+ROOM NAME=Hall TYPE=CIRCULATION X=[2,3] Y=[1,2]
+ROOM NAME=Washroom TYPE=BATHROOM X=[2,3] Y=[2,3]
+ROOM NAME=Sauna TYPE=SAUNA X=[3,4] Y=[2,3]
+ROOM NAME=Living TYPE=LIVING X=[3,5] Y=[1,2]
+ROOM NAME=Kitchen TYPE=KITCHEN X=[4,5] Y=[2,3]
+TERRACE NAME=Terrace X=[1,5] Y=[3,4]
+
+# A paved drive to the garage door and a path to the front door, each behind its own gate in the street fence.
+WALKWAY NAME=Drive X=[1,2] Y=[0,1]
+WALKWAY NAME=Path X=[2,3] Y=[0,1]
+GATE WALL=Garden_BOTTOM OFFSET=3.2m WIDTH=3m
+GATE WALL=Garden_BOTTOM OFFSET=7m WIDTH=1m
 
 DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=1m AT=END
 # A sectional door opens up and back under the ceiling, so it needs no floor to swing: 2.5m takes one car.
@@ -48,10 +57,14 @@ TV_STAND WALL=Living_TOP OFFSET=2.4m WIDTH=1.6m
 POOL WALL=Terrace_TOP OFFSET=3.2m PADDING=1.2m WIDTH=7m DEPTH=3.5m STEPS=START
 LOUNGER WALL=Terrace_LEFT OFFSET=2.6m WIDTH=700mm
 LOUNGER WALL=Terrace_LEFT OFFSET=4m WIDTH=700mm
-
-# A tree shades the loungers: only its trunk stands on the ground, so they may stand under its crown.
-TREE WALL=Terrace_TOP OFFSET=0mm WIDTH=3m
-BUSH WALL=Terrace_TOP OFFSET=11m WIDTH=1m
-BUSH WALL=Terrace_LEFT OFFSET=500mm WIDTH=1.2m
-# A gas barbecue by the kitchen door, 600mm clear of the pool, the bushes and the house on every side.
+# A gas barbecue by the kitchen door, 600mm clear of the pool and the house on every side.
 BARBECUE WALL=Terrace_RIGHT OFFSET=3m WIDTH=1.4m
+
+# Plants grow on the plot's land, placed from a side of its fence: OFFSET along it, PADDING out from it.
+TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m
+TREE WALL=Garden_RIGHT OFFSET=21m PADDING=500mm WIDTH=3m
+FLOWERS WALL=Garden_TOP OFFSET=6m PADDING=300mm WIDTH=7m DEPTH=1.2m
+BUSH WALL=Garden_LEFT OFFSET=8m PADDING=300mm WIDTH=1.2m
+BUSH WALL=Garden_LEFT OFFSET=10.5m PADDING=300mm WIDTH=1.2m
+FLOWERS WALL=Garden_BOTTOM OFFSET=9.5m PADDING=300mm WIDTH=7.5m DEPTH=1m
+FLOWERS WALL=Garden_RIGHT OFFSET=7m PADDING=300mm WIDTH=5m DEPTH=1m

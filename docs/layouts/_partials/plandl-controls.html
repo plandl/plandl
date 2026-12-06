@@ -1,0 +1,39 @@
+{{- /*
+  The controls under a plan, shared by the plan viewers (_partials/plandl-view.html) and the playground
+  (shortcodes/plandl-playground.html). Styles are in static/plandl-controls.css; viewer.js and playground.js connect them,
+  with stage.ts for 3D and Sun. Without JavaScript they stay hidden.
+  Two rows, grouped by what they act on:
+  - The view bar: how this plan is viewed. The 2D / 3D switch, the Storey select (shown for plans with storeys), then the
+    slot that changes with the mode: Rotate and Mirror in 2D (only where "turn" is true), Roof in 3D. Sun, at the right
+    end, opens the Sun panel directly under the bar.
+  - The display strip: the Source button and the Open in editor link on the left, and on the right how drawings look on
+    the whole site: Grid, Clearances and Labels, and m / ft. They only apply to the 2D drawing, so they are dimmed and
+    disabled in 3D, never removed: nothing moves when the mode changes.
+  Context: dict "turn" (bool), "sourcePanel" (the id of the Source panel, or ""), "editorLink" (a URL, or "").
+*/ -}}
+<div class="plandl-controls" data-mode="2d" hidden>
+  <div class="plandl-view-bar">
+    <span class="plandl-segmented plandl-mode" role="group" aria-label="Drawing or 3D model"><button type="button" class="plandl-mode-2d" aria-pressed="true" title="Show the plan as a drawing">2D</button><button type="button" class="plandl-mode-3d" aria-pressed="false" title="Show the plan as a 3D model: drag to turn it, right-drag to move it, click it and scroll to zoom">3D</button></span>
+    <label class="plandl-storey-label" hidden><span class="plandl-word">Storey</span> <select class="plandl-storey-select" aria-label="Storey"></select></label>
+    {{- if .turn }}
+    <button type="button" class="plandl-tool plandl-rotate plandl-2d-only" aria-label="Rotate the plan 90° clockwise" title="Rotate 90° clockwise"><span aria-hidden="true">↻</span><span class="plandl-word" aria-hidden="true"> Rotate</span></button>
+    <button type="button" class="plandl-tool plandl-mirror plandl-2d-only" aria-pressed="false" title="Mirror the plan left to right"><span aria-hidden="true">⇋</span><span class="plandl-word"> Mirror</span></button>
+    {{- end }}
+    <label class="plandl-tool plandl-roof-label plandl-3d-only" title="Show the roof and the ceiling over the highest storey shown"><input type="checkbox" class="plandl-roof-toggle"> Roof</label>
+    <button type="button" class="plandl-tool plandl-sun-toggle" aria-expanded="false" title="Show where the sun reaches the floor, for a place, a day and a time"><span aria-hidden="true">☀</span> Sun</button>
+  </div>
+  <div class="plandl-display-bar">
+    {{- with .sourcePanel }}
+    <button type="button" class="plandl-tool plandl-source-toggle" aria-expanded="false" aria-controls="{{ . }}" title="Show the source, the inferred values and the check"><span aria-hidden="true">&lt;/&gt;</span> Source</button>
+    {{- end }}
+    {{- with .editorLink }}
+    <a class="plandl-tool plandl-editor-link" href="{{ . }}" target="_blank" rel="noopener" title="Open this plan in the plandl.com editor, in a new tab; it replaces the plan open there"><span aria-hidden="true">↗</span> Open in editor</a>
+    {{- end }}
+    <span class="plandl-show" role="group" aria-label="Show on the drawing">
+      <label class="plandl-chip" title="Grid lines with numbered markers; remembered on this site"><input type="checkbox" class="plandl-grid-toggle" checked><span>Grid</span></label>
+      <label class="plandl-chip" title="The clear floor furniture, doors and windows need"><input type="checkbox" class="plandl-clearance-toggle"><span>Clearances</span></label>
+      <label class="plandl-chip" title="Room names and areas"><input type="checkbox" class="plandl-label-toggle" checked><span>Labels</span></label>
+      <span class="plandl-segmented plandl-units" role="group" aria-label="Units"><button type="button" data-units="metric" aria-pressed="true" title="Metric: m and m²; remembered on this site">m</button><button type="button" data-units="us" aria-pressed="false" title="U.S. units: feet and inches, ft²; remembered on this site">ft</button></span>
+    </span>
+  </div>
+</div>

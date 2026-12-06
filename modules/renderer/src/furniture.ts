@@ -497,6 +497,27 @@ function barbecue(width: number, depth: number): string {
   return shapes.join("");
 }
 
+const SOIL = 'fill="#faf5ea" stroke="#2f855a" stroke-width="20" stroke-linejoin="round"';
+const BLOOMS = ["#f687b3", "#f6ad55", "#b794f4", "#fc8181"];
+
+/** A flower bed: the soil, with flowers in staggered rows about 420mm apart. */
+function flowers(width: number, depth: number): string {
+  const shapes = [rect(0, 0, width, depth, SOIL, 40)];
+  const step = 420;
+  const rows = Math.max(1, Math.floor(depth / step));
+  for (let row = 0; row < rows; row += 1) {
+    const y = depth * (row + 0.5) / rows;
+    const shift = row % 2 === 0 ? 0 : step / 2;
+    let index = row;
+    for (let x = step / 2 + shift; x <= width - step / 3; x += step) {
+      const colour = BLOOMS[index % BLOOMS.length]!;
+      shapes.push(ellipse(x, y, 120, 120, `fill="${colour}" stroke="none"`), ellipse(x, y, 40, 40, 'fill="#f6e05e" stroke="none"'));
+      index += 1;
+    }
+  }
+  return shapes.join("");
+}
+
 /** Draws a piece mirrored along its wall, so a part at its START is drawn like one at its END. */
 function mirrored(width: number, body: string): string {
   return `<g transform="matrix(-1 0 0 1 ${format(width)} 0)">${body}</g>`;
@@ -540,6 +561,7 @@ function symbol(furniture: ResolvedFurniture): string {
     case "TREE": return tree(width);
     case "BUSH": return foliage(width, 350, LEAVES);
     case "BARBECUE": return barbecue(width, depth);
+    case "FLOWERS": return flowers(width, depth);
   }
 }
 

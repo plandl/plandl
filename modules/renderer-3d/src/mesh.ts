@@ -44,16 +44,16 @@ function triangulate(outline: readonly Point[]): Array<[number, number, number]>
 
 /**
  * A prism: the outline raised from `bottom` to `top`, its top face the outline scaled by `taper` about its middle.
- * Caps go to `caps` (or the top to `top` when given), sides to `sides`. A `smooth` side shades as one curve, for an
+ * Caps go to `caps` (the top to `top` and the bottom to `bottom` when given), sides to `sides`. A `smooth` side shades as one curve, for an
  * outline that is a circle or an oval in short pieces.
  */
-export function prism(footprint: readonly Point[], bottom: number, top: number, sinks: { caps: MeshSink; top?: MeshSink; sides: MeshSink }, smooth = false, taper = 1): void {
+export function prism(footprint: readonly Point[], bottom: number, top: number, sinks: { caps: MeshSink; top?: MeshSink; bottom?: MeshSink; sides: MeshSink }, smooth = false, taper = 1): void {
   const outline = anticlockwise(footprint);
   const middle = centroid(outline);
   const upper = outline.map((point) => ({ x: middle.x + (point.x - middle.x) * taper, y: middle.y + (point.y - middle.y) * taper }));
   for (const [a, b, c] of triangulate(outline)) {
     for (const index of [a, b, c]) push(sinks.top ?? sinks.caps, upper[index]!.x, upper[index]!.y, top, 0, 0, 1);
-    for (const index of [a, c, b]) push(sinks.caps, outline[index]!.x, outline[index]!.y, bottom, 0, 0, -1);
+    for (const index of [a, c, b]) push(sinks.bottom ?? sinks.caps, outline[index]!.x, outline[index]!.y, bottom, 0, 0, -1);
   }
   const n = outline.length;
   const edgeNormal = (index: number): Point => {

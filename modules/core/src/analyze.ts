@@ -2,7 +2,7 @@
 // Everything here is a warning: the plan is geometrically valid, but an architect would mark it up.
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
-import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
+import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
@@ -83,7 +83,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   NO_WINDOW: "a LIVING, KITCHEN, DINING, BEDROOM or OFFICE room has no window in an outer wall",
   WINDOW_IN_INNER_WALL: "a window is in a wall between two rooms",
   MISSING_FIXTURE: "a typed room lacks its required fixtures",
-  MISPLACED_FIXTURE: "a toilet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, a car anywhere but a carport or garage, a heater outside a sauna, a pool in a typed room or a carport, or a tree, bush or barbecue indoors or under a carport roof",
+  MISPLACED_FIXTURE: "a toilet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, a car anywhere but a carport or garage, a heater outside a sauna, a pool in a typed room or a carport, a tree, bush or flower bed anywhere but the plot's land, a barbecue indoors or under a carport roof, or furniture not made for outdoors on the plot",
   ROOM_TOO_SMALL: "a typed room is below its minimum area or width",
   CARPORT_TOO_SMALL: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car`,
   CARPORT_NO_ENTRY: `a carport has no edge to the outside with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts`,
@@ -93,6 +93,11 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   GARAGE_NO_DOOR: "a GARAGE has no garage door (DOOR TYPE=SECTIONAL, ROLLER or TILT) to the outside",
   GARAGE_DOOR_TOO_NARROW: `a garage door is narrower than ${GARAGE_DOOR_MIN_WIDTH}mm, the least for one car`,
   GARAGE_DOOR_MISPLACED: "a garage door does not lead from a GARAGE or carport to the outside or a terrace",
+  PLOT_NO_GATE: "a PLOT's fence has no GATE, so nobody can come in from the street",
+  PLOT_NO_WALKWAY: "no WALKWAY (or terrace) runs from a gate to a door of the house",
+  PLOT_NO_DRIVEWAY: `no gate at least ${DRIVEWAY_GATE_MIN_WIDTH}mm wide stands in the fence in line with a garage door or a carport's way in`,
+  WALKWAY_TOO_NARROW: `a WALKWAY is narrower than ${WALKWAY_MIN_WIDTH}mm`,
+  WALKWAY_BLOCKED: "furniture or a plant stands on a WALKWAY (a tree on its trunk)",
   CIRCULATION_SHARE: `CIRCULATION rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
   FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a piece stands on a carport post",
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings",
@@ -106,7 +111,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   OPENINGS_OVERLAP: "two openings overlap on the same wall",
   OPENING_SPANS_ROOMS: "a door or opening spans the walls of two different rooms",
   ENCLOSED_EMPTY_CELL: "a grid cell surrounded by rooms belongs to no room",
-  UNUSED_GRID_LINE: "a GRID line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey, so it can be dropped",
+  UNUSED_GRID_LINE: "a GRID line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey (nor, on a site, the plot's edge or a PLAN's corner), so it can be dropped",
   STOREY_NOT_REACHED: "no space on a storey can be reached from an entrance, because no connected stair arrives there",
   STAIR_NOT_CONNECTED: "a stair has no door or opening on one of the two storeys it joins",
   STAIR_WRONG_END: "on the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head",
@@ -115,6 +120,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   UNSUPPORTED_ROOM: "an upper-storey room stands over no room of the storey below and is not marked OVERHANG=TRUE",
   VOID_NOT_OVER_ROOM: "a VOID does not open onto a room of the storey below",
   BEARING_NOT_STACKED: "a bearing wall on an upper storey has no wall under it on the storey below",
+  PLAN_WARNINGS: "a plan placed with PLAN has warnings of its own",
   INFER_MISMATCH: "a value written after INFER differs from what the compiler computes"
 };
 
@@ -386,6 +392,25 @@ export interface PlanSummary {
   circulationShare: number;
   /** With storeys: each storey's net area, lowest first. */
   storeys?: Array<{ name: string; label?: string; height: number; area: number }>;
+  /** Plans placed with PLAN lines, in source order; their areas are not in netArea. */
+  plans?: PlacementSummary[];
+}
+
+export interface PlacementSummary {
+  name: string;
+  label?: string;
+  hash: string;
+  source: string;
+  x: number;
+  y: number;
+  rotate: number;
+  mirror: boolean;
+  /** Outer size after the turn, mm. */
+  outerDimensions: [number, number];
+  /** Net floor area, all storeys, mm². */
+  area: number;
+  /** How many storeys it has (1 without STOREY lines). */
+  storeys: number;
 }
 
 /** Spaces directly connected to a room or terrace (or its merged members) through doors and openings. */
@@ -431,6 +456,19 @@ export function summarizePlan(plan: ResolvedPlan): PlanSummary {
   const netArea = roots.reduce((sum, room) => sum + room.area, 0) + stairArea;
   const circulationArea = roots.filter((room) => room.roomType === "CIRCULATION").reduce((sum, room) => sum + room.area, 0) + stairArea;
   const summary: PlanSummary = { rooms, netArea, circulationArea, circulationShare: netArea > 0 ? circulationArea / netArea : 0 };
+  if (plan.plans) summary.plans = plan.plans.map((placement) => ({
+    name: placement.name,
+    ...(placement.label !== undefined ? { label: placement.label } : {}),
+    hash: placement.hash,
+    source: placement.source,
+    x: placement.x,
+    y: placement.y,
+    rotate: placement.rotate,
+    mirror: placement.mirror,
+    outerDimensions: placement.outerDimensions,
+    area: placement.area,
+    storeys: placement.plan.storeys?.length ?? 1
+  }));
   if (plan.storeys) summary.storeys = plan.storeys.map((storey) => ({
     name: storey.name,
     ...(storey.label !== undefined ? { label: storey.label } : {}),
@@ -534,6 +572,19 @@ function checkClaims(plan: ResolvedPlan, document: PlanDocument): void {
       const actual = accessOf(plan, room.name);
       if (access && !sameSet(access, actual)) mismatch(room.name, "ACCESS", fmtList(access), fmtList(actual), definition.location);
     }
+    if (definition.kind === "plan") {
+      const placement = plan.plans?.find((candidate) => candidate.name === definition.name);
+      if (!placement) continue;
+      const dims = claims.OUTER_DIMENSIONS;
+      if (Array.isArray(dims) && dims.length === 2) {
+        const values = dims.map((entry) => scalarLength(entry));
+        if (values.some((value, axis) => value === undefined || lengthDiffers(value, placement.outerDimensions[axis]!))) {
+          mismatch(`PLAN ${placement.name}`, "OUTER_DIMENSIONS", raw(dims), `[${m(placement.outerDimensions[0])},${m(placement.outerDimensions[1])}]`, definition.location);
+        }
+      }
+      const area = scalarArea(claims.AREA);
+      if (area !== undefined && areaDiffers(area, placement.area)) mismatch(`PLAN ${placement.name}`, "AREA", raw(claims.AREA!), sqm(placement.area).replace(" m²", "sqm"), definition.location);
+    }
     if (definition.kind === "furniture") {
       const furniture = plan.furniture.find((candidate) => candidate.location.line === definition.location.line);
       const depth = scalarLength(claims.DEPTH);
@@ -603,6 +654,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   checkCirculation(plan);
   checkCarports(plan);
   checkGarages(plan);
+  checkPlot(plan);
   for (const part of parts) checkCollisions(part);
   checkFurnitureSizes(plan);
   checkGridLines(plan, document);
@@ -833,17 +885,36 @@ function checkRooms(plan: ResolvedPlan): void {
       warn(plan, "MISPLACED_FIXTURE", `POOL on ${item.wall} stands in ${index.label(holder.name)}. A pool goes on a TERRACE outdoors, or indoors in a ROOM without TYPE (a pool hall).`, item.location);
     }
   }
-  // Plants grow outdoors, open to the sky; a barbecue's smoke and fumes need the open air too.
+  // Plants grow in the ground, on the plot's land; a barbecue's smoke and fumes need the open air. On the plot stand
+  // only plants and furniture made for outdoors.
+  const plot = plan.plot;
+  const firstStorey = plan.storeys?.[0]?.name;
   for (const item of plan.furniture) {
-    if (item.type !== "TREE" && item.type !== "BUSH" && item.type !== "BARBECUE") continue;
+    const onPlot = plot !== undefined && item.room === plot.name;
     const point = center(item.footprint);
     const holder = index.spaces.find((space) => inside(point, space));
-    if (!holder || (holder.type === "TERRACE" && holder.terraceType !== "CARPORT")) continue;
-    const under = holder.type === "TERRACE" ? `${index.label(holder.name)}, under the carport's roof` : `${index.label(holder.name)}, indoors`;
-    const why = item.type === "BARBECUE"
-      ? "A barbecue's smoke and carbon monoxide need the open air: put it on an open TERRACE, away from the house wall."
-      : `A ${item.type} grows outdoors: put it on an open TERRACE.`;
-    warn(plan, "MISPLACED_FIXTURE", `${item.type} on ${item.wall} stands in ${under}. ${why}`, item.location);
+    if (GARDEN_PLANTS.includes(item.type)) {
+      if (onPlot && !holder) continue;
+      const where = holder
+        ? holder.type === "TERRACE" ? `${index.label(holder.name)}, a ${holder.terraceType === "CARPORT" ? "carport" : "terrace"}` : `${index.label(holder.name)}, indoors`
+        : "the garden";
+      const fix = plot
+        ? `place it on the plot from its fence, for example WALL=${formatString(plot.name)}_TOP, clear of the house and its terraces`
+        : "add a PLOT round the house, NAME=Garden X=[..] Y=[..], and place it from its fence, WALL=Garden_TOP";
+      const grows = item.type === "FLOWERS" ? "Flowers grow" : `A ${item.type.toLowerCase()} grows`;
+      warn(plan, "MISPLACED_FIXTURE", `${item.type} on ${item.wall} stands in ${where}. ${grows} in the ground: ${fix}.`, item.location);
+      continue;
+    }
+    if (item.type === "BARBECUE" && holder && (holder.type !== "TERRACE" || holder.terraceType === "CARPORT")) {
+      const under = holder.type === "TERRACE" ? `${index.label(holder.name)}, under the carport's roof` : `${index.label(holder.name)}, indoors`;
+      warn(plan, "MISPLACED_FIXTURE", `BARBECUE on ${item.wall} stands in ${under}. A barbecue's smoke and carbon monoxide need the open air: put it on an open TERRACE or on the plot, away from the house wall.`, item.location);
+      continue;
+    }
+    if (onPlot && !holder && !GARDEN_FURNITURE.includes(item.type) && (item.storey === undefined || item.storey === firstStorey)) {
+      warn(plan, "MISPLACED_FIXTURE", `${item.type} on ${item.wall} stands in the garden, on PLOT ${plot!.name}. ${item.type === "CAR"
+        ? "A car parks in a carport or a GARAGE: park it there."
+        : `Only plants and furniture made for outdoors (${GARDEN_FURNITURE.join(", ")}) stand there: put the ${item.type} in a room.`}`, item.location);
+    }
   }
   // A sauna is used with a shower: bathers wash before and cool off after, through the door they come out of.
   for (const room of index.spaces) {
@@ -984,6 +1055,214 @@ function checkGarages(plan: ResolvedPlan): void {
         : `${index.label(room.name)} has no outer wall, so no car can drive in. Put it at the edge of the plan and add DOOR BETWEEN=[OUTSIDE,${formatString(room.name)}] WIDTH=2500mm TYPE=SECTIONAL.`,
       room.location
     );
+  }
+}
+
+/**
+ * The plot: its fence has a gate, a walkway (or a terrace) runs from a gate to a door of the house, a car can drive
+ * straight from a wide gate to each garage door and carport, and walkways are wide enough and clear.
+ */
+function checkPlot(plan: ResolvedPlan): void {
+  const plot = plan.plot;
+  if (!plot) return;
+  const index = indexSpaces(plan);
+  const firstStorey = plan.storeys?.[0]?.name;
+  const ground = (item: { storey?: string }): boolean => item.storey === undefined || item.storey === firstStorey;
+  const walkways = plan.walkways ?? [];
+  type Box = { minX: number; maxX: number; minY: number; maxY: number };
+  const ranges = (box: { x: [number, number]; y: [number, number] }): string => `X=[${box.x.join(",")}] Y=[${box.y.join(",")}]`;
+  const describeWalkway = (walkway: (typeof walkways)[number]): string => `WALKWAY${walkway.name ? ` ${walkway.name}` : ""} ${ranges(walkway)}`;
+  const edgeOf = (side: WallSide): { fixed: number; low: number; horizontal: boolean } =>
+    side === "BOTTOM" ? { fixed: plot.bounds.minY, low: plot.bounds.minX, horizontal: true }
+      : side === "TOP" ? { fixed: plot.bounds.maxY, low: plot.bounds.minX, horizontal: true }
+        : side === "LEFT" ? { fixed: plot.bounds.minX, low: plot.bounds.minY, horizontal: false }
+          : { fixed: plot.bounds.maxX, low: plot.bounds.minY, horizontal: false };
+  // A span on a line: a horizontal line at y = fixed from low to high, or a vertical one at x = fixed.
+  type Span = { horizontal: boolean; fixed: number; low: number; high: number };
+  const spanOf = (start: Point, end: Point): Span => {
+    const horizontal = Math.abs(start.y - end.y) <= EPSILON;
+    const a = horizontal ? start.x : start.y;
+    const b = horizontal ? end.x : end.y;
+    return { horizontal, fixed: horizontal ? start.y : start.x, low: Math.min(a, b), high: Math.max(a, b) };
+  };
+  const onEdge = (box: Box, span: Span): number => {
+    const sides = span.horizontal ? [box.minY, box.maxY] : [box.minX, box.maxX];
+    if (!sides.some((value) => Math.abs(value - span.fixed) <= EPSILON)) return 0;
+    const [low, high] = span.horizontal ? [box.minX, box.maxX] : [box.minY, box.maxY];
+    return Math.min(high, span.high) - Math.max(low, span.low);
+  };
+
+  // Walkways are wide enough and clear.
+  for (const walkway of walkways) {
+    const narrow = Math.min(walkway.bounds.maxX - walkway.bounds.minX, walkway.bounds.maxY - walkway.bounds.minY);
+    if (narrow + EPSILON < WALKWAY_MIN_WIDTH) {
+      warn(plan, "WALKWAY_TOO_NARROW", `${describeWalkway(walkway)} is ${mm(narrow)} wide, and a path needs at least ${mm(WALKWAY_MIN_WIDTH)}: move a grid line to widen it by ${mm(WALKWAY_MIN_WIDTH - narrow)}.`, walkway.location);
+    }
+  }
+  for (const item of plan.furniture) {
+    if (!ground(item)) continue;
+    const middle = center(item.footprint);
+    const standing = item.type === "TREE"
+      ? [{ x: middle.x - TREE_TRUNK / 2, y: middle.y - TREE_TRUNK / 2 }, { x: middle.x + TREE_TRUNK / 2, y: middle.y - TREE_TRUNK / 2 }, { x: middle.x + TREE_TRUNK / 2, y: middle.y + TREE_TRUNK / 2 }, { x: middle.x - TREE_TRUNK / 2, y: middle.y + TREE_TRUNK / 2 }]
+      : item.outline ?? item.footprint;
+    for (const walkway of walkways) {
+      const { minX, maxX, minY, maxY } = walkway.bounds;
+      const area = overlapArea(standing, [{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }]);
+      if (area > OVERLAP_TOLERANCE / 10) {
+        warn(plan, "WALKWAY_BLOCKED", `${item.type} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)}) stands on ${describeWalkway(walkway)} by ${sqm(area)}${item.type === "TREE" ? " (its trunk)" : ""}. Keep the path clear: move it off the walkway.`, item.location);
+      }
+    }
+  }
+
+  // Where the doors of the house are, and which doors lead in: from the outside or an open terrace into a room.
+  const openings = physicalOpenings(plan).filter(ground);
+  const connectionFor = (opening: ResolvedOpening): ResolvedConnection | undefined =>
+    plan.connections.find((connection) => connection.location.line === opening.location.line && connection.location.column === opening.location.column);
+  const openTerrace = (name: string): boolean => index.typeOf(name) === "TERRACE" && index.root(name)?.terraceType !== "CARPORT";
+  const entrances = openings
+    .filter((opening) => opening.type === "DOOR" && !opening.overhead)
+    .map((opening) => ({ opening, connection: connectionFor(opening) }))
+    .filter(({ connection }) => connection && connection.rooms.some((name) => index.byName.get(name)?.type === "ROOM")
+      && connection.rooms.some((name) => name === OUTSIDE || openTerrace(name)));
+  // The front door: a door from the outside into a room that is not a garage, else any entrance.
+  const front = entrances.find(({ connection }) => connection!.rooms.includes(OUTSIDE) && !connection!.rooms.some((name) => index.typeOf(name) === "GARAGE"))
+    ?? entrances.find(({ connection }) => connection!.rooms.includes(OUTSIDE)) ?? entrances[0];
+  const gateSpan = (gate: (typeof plot.gates)[number]): Span => spanOf(gate.start, gate.end);
+  const suggestGate = (opening: ResolvedOpening & { side: WallSide }): string => {
+    const side = opening.side;
+    const edge = edgeOf(side);
+    const span = spanOf(opening.start, opening.end);
+    const total = plot.wallLengths[side];
+    const offset = Math.max(0, Math.min(total - 1000, (span.low + span.high) / 2 - edge.low - 500));
+    return `GATE WALL=${formatString(plot.name)}_${side} OFFSET=${mm(offset)} WIDTH=1000mm`;
+  };
+
+  if (plot.gates.length === 0) {
+    const straight = front && front.opening.side !== "DIAGONAL" ? { ...front.opening, side: front.opening.side } : undefined;
+    const where = straight ? `, for example ${suggestGate(straight)}, in line with the door on ${straight.wall}` : "";
+    warn(plan, "PLOT_NO_GATE", `PLOT ${plot.name} has a fence all round and no GATE, so nobody can come in from the street. Add a GATE in the fence${where}.`, plot.location);
+  } else if (entrances.length > 0) {
+    // Walk from the gates over walkways and open terraces (and carports), which join where they share an edge.
+    const nodes: Array<{ box: Box; terrace?: string }> = [
+      ...walkways.map((walkway) => ({ box: walkway.bounds })),
+      ...plan.terraces.filter(ground).map((terrace) => ({ box: terrace.bounds, terrace: terrace.name }))
+    ];
+    const touching = (a: Box, b: Box): boolean => {
+      const across = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX);
+      const along = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY);
+      return across >= -EPSILON && along >= -EPSILON && Math.max(across, along) > EPSILON;
+    };
+    const reached = new Set<number>();
+    const queue = nodes.map((_, at) => at).filter((at) => plot.gates.some((gate) => onEdge(nodes[at]!.box, gateSpan(gate)) > EPSILON));
+    for (const at of queue) reached.add(at);
+    while (queue.length > 0) {
+      const at = queue.shift()!;
+      nodes.forEach((node, other) => {
+        if (reached.has(other) || !touching(nodes[at]!.box, node.box)) return;
+        reached.add(other);
+        queue.push(other);
+      });
+    }
+    const reachedTerraces = new Set([...reached].map((at) => nodes[at]!.terrace).filter((name) => name !== undefined).map((name) => index.root(name!)?.name ?? name!));
+    const arrives = entrances.some(({ opening, connection }) => {
+      const terrace = connection!.rooms.find(openTerrace);
+      if (terrace) return reachedTerraces.has(index.root(terrace)?.name ?? terrace);
+      const span = spanOf(opening.start, opening.end);
+      return [...reached].some((at) => onEdge(nodes[at]!.box, span) > EPSILON);
+    });
+    if (!arrives) {
+      const door = front!.opening;
+      const grid = plan.grid!;
+      const span = spanOf(door.start, door.end);
+      const lines = span.horizontal ? grid.x : grid.y;
+      const fixedLines = span.horizontal ? grid.y : grid.x;
+      const low = lines.reduce((best, value, at) => value <= span.low + EPSILON ? at : best, 0);
+      const high = lines.findIndex((value) => value >= span.high - EPSILON);
+      const wallLine = fixedLines.findIndex((value) => Math.abs(value - span.fixed) <= EPSILON);
+      const outward = door.side === "BOTTOM" || door.side === "LEFT" ? -1 : 1;
+      const plotRange = span.horizontal ? plot.y : plot.x;
+      const across: [number, number] = outward < 0 ? [plotRange[0], wallLine] : [wallLine, plotRange[1]];
+      const path = span.horizontal ? { x: [low, high] as [number, number], y: across } : { x: across, y: [low, high] as [number, number] };
+      const clear = high > low && wallLine >= 0 && across[1] > across[0]
+        && !index.spaces.some((space) => ground(space) && Math.min(space.x[1], path.x[1]) > Math.max(space.x[0], path.x[0]) && Math.min(space.y[1], path.y[1]) > Math.max(space.y[0], path.y[0]));
+      const add = clear ? ` Add WALKWAY ${ranges(path)} from the door on ${door.wall} to the fence, with a gate where it meets the fence.` : ` Add WALKWAYs from a gate to the door on ${door.wall}.`;
+      warn(plan, "PLOT_NO_WALKWAY", `No walkway leads from a gate of PLOT ${plot.name} to a door of the house, so visitors walk over the garden.${add}`, plot.location);
+    }
+  }
+
+  // A car drives straight in, from a wide gate in line with each garage door and carport's way in.
+  const ways: Array<{ describe: string; span: Span; side: WallSide; location: SourceLocation }> = [];
+  for (const opening of openings) {
+    // A garage door on a diagonal wall has no gate straight ahead of it on the fence.
+    if (!opening.overhead || opening.side === "DIAGONAL") continue;
+    const connection = connectionFor(opening);
+    if (!connection?.rooms.includes(OUTSIDE)) continue;
+    ways.push({ describe: `The ${opening.overhead} garage door on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`, span: spanOf(opening.start, opening.end), side: opening.side, location: opening.location });
+  }
+  for (const root of plan.terraces) {
+    if (root.terraceType !== "CARPORT" || root.compound !== root.name || !ground(root)) continue;
+    const members = new Set(index.members(root.name).map((member) => member.name));
+    for (const wall of plan.walls) {
+      if (wall.type !== "TERRACE" || !ground(wall) || wall.rooms.length !== 1 || !members.has(wall.rooms[0]!)) continue;
+      const member = index.byName.get(wall.rooms[0]!)!;
+      const span = spanOf(wall.start, wall.end);
+      const side: WallSide = span.horizontal
+        ? Math.abs(member.bounds.minY - span.fixed) <= EPSILON ? "BOTTOM" : "TOP"
+        : Math.abs(member.bounds.minX - span.fixed) <= EPSILON ? "LEFT" : "RIGHT";
+      ways.push({ describe: `The open ${side} edge of ${index.label(root.name)}`, span, side, location: root.location });
+    }
+  }
+  // Carport edges come in pieces; one gate in line with any piece of a carport serves it.
+  const served = new Set<string>();
+  const pending: typeof ways = [];
+  for (const way of ways) {
+    const edge = edgeOf(way.side);
+    // A garage door in a wall on the plot's edge opens straight onto the street.
+    if (Math.abs(way.span.fixed - edge.fixed) <= EPSILON) {
+      served.add(way.describe);
+      continue;
+    }
+    const need = Math.min(1800, way.span.high - way.span.low);
+    const inLine = plot.gates.filter((gate) => gate.side === way.side).map((gate) => ({ gate, span: gateSpan(gate) }))
+      .filter(({ span }) => Math.min(span.high, way.span.high) - Math.max(span.low, way.span.low) >= need - EPSILON)
+      .filter(({ span }) => {
+        // Nothing of the house stands between the gate and the way in.
+        const low = Math.max(span.low, way.span.low);
+        const high = Math.min(span.high, way.span.high);
+        const [near, far] = [Math.min(way.span.fixed, edge.fixed), Math.max(way.span.fixed, edge.fixed)];
+        return !index.spaces.some((space) => ground(space) && space.type !== "TERRACE" && (way.span.horizontal
+          ? Math.min(space.bounds.maxX, high) - Math.max(space.bounds.minX, low) > EPSILON && Math.min(space.bounds.maxY, far) - Math.max(space.bounds.minY, near) > EPSILON
+          : Math.min(space.bounds.maxY, high) - Math.max(space.bounds.minY, low) > EPSILON && Math.min(space.bounds.maxX, far) - Math.max(space.bounds.minX, near) > EPSILON));
+      });
+    const wide = inLine.find(({ gate }) => gate.width + EPSILON >= DRIVEWAY_GATE_MIN_WIDTH);
+    if (wide) {
+      served.add(way.describe);
+      continue;
+    }
+    if (inLine.length > 0) {
+      const gate = inLine[0]!.gate;
+      warn(plan, "PLOT_NO_DRIVEWAY", `${way.describe} has a gate in line with it on ${gate.wall} (OFFSET ${mm(gate.offset)}), but it is ${mm(gate.width)} wide and a car needs ${mm(DRIVEWAY_GATE_MIN_WIDTH)}: make its WIDTH at least ${mm(DRIVEWAY_GATE_MIN_WIDTH)}.`, gate.location);
+      served.add(way.describe);
+      continue;
+    }
+    pending.push(way);
+  }
+  const carportServed = (describe: string): boolean => {
+    const name = describe.match(/^The open \w+ edge of (.*)$/)?.[1];
+    return name !== undefined && [...served].some((other) => other.endsWith(` edge of ${name}`));
+  };
+  // For a carport, suggest a gate on the side the fence already has gates on (the street), else the nearest edge.
+  const distance = (way: (typeof ways)[number]): number => Math.abs(way.span.fixed - edgeOf(way.side).fixed);
+  pending.sort((a, b) => Number(plot.gates.some((gate) => gate.side === b.side)) - Number(plot.gates.some((gate) => gate.side === a.side)) || distance(a) - distance(b));
+  const reported = new Set<string>();
+  for (const way of pending) {
+    const key = way.describe.replace(/^The open \w+ edge of /, "carport ");
+    if (served.has(way.describe) || carportServed(way.describe) || reported.has(key)) continue;
+    reported.add(key);
+    const edge = edgeOf(way.side);
+    const total = plot.wallLengths[way.side];
+    const offset = Math.max(0, Math.min(total - DRIVEWAY_GATE_MIN_WIDTH, (way.span.low + way.span.high) / 2 - edge.low - DRIVEWAY_GATE_MIN_WIDTH / 2));
+    warn(plan, "PLOT_NO_DRIVEWAY", `${way.describe} has no gate in the fence in line with it, so no car can drive in. Add GATE WALL=${formatString(plot.name)}_${way.side} OFFSET=${mm(offset)} WIDTH=${mm(DRIVEWAY_GATE_MIN_WIDTH)}.`, way.location);
   }
 }
 
@@ -1482,17 +1761,25 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
   const grid = plan.grid;
   const definition = document.definitions.find((candidate) => candidate.kind === "grid");
   const spaces = allSpaces(plan);
-  if (!grid || !definition || spaces.length === 0) return;
+  const placed = plan.plans ?? [];
+  if (!grid || !definition || spaces.length + placed.length === 0) return;
   const bearings = document.definitions.filter((candidate) => candidate.kind === "bearing");
+  // A site, a plan that places plans: its outer lines are the edge of the plot, and a placed plan's corner is on a line.
+  const edge = plan.plans ? " or the corner of no PLAN" : "";
   for (const axis of ["X", "Y"] as const) {
     const lines = axis === "X" ? grid.x : grid.y;
     const entries = axis === "X" ? definition.linesX : definition.linesY;
     const field = `LINES_${axis}`;
     const used = new Set<number>();
-    for (const space of spaces) {
+    for (const space of [...spaces, ...(plan.plot ? [plan.plot] : []), ...(plan.walkways ?? [])]) {
       const range = axis === "X" ? space.x : space.y;
       used.add(range[0]);
       used.add(range[1]);
+    }
+    if (plan.plans) {
+      used.add(0);
+      used.add(lines.length - 1);
+      for (const placement of placed) used.add(axis === "X" ? placement.x : placement.y);
     }
     const lowest = Math.min(...used);
     for (let index = 0; index < lines.length; index += 1) {
@@ -1506,7 +1793,7 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
         warn(
           plan,
           "UNUSED_GRID_LINE",
-          `${unused} is the edge of no ROOM, TERRACE, STAIR or VOID; the lowest line used on ${axis} is ${lowest}, at ${m(lines[lowest]!)}. ` +
+          `${unused} is the edge of no ROOM, TERRACE, STAIR or VOID${edge}; the lowest line used on ${axis} is ${lowest}, at ${m(lines[lowest]!)}. ` +
             `Line 0 always exists, so move the grid ${m(lines[lowest]!)} down to start there: write ${field}=[${fromOrigin(entries, lines, lowest).join(",")}]${bearing}, and lower every ${axis} index by ${lowest}.`,
           grid.location
         );
@@ -1516,7 +1803,7 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
       warn(
         plan,
         "UNUSED_GRID_LINE",
-        `${unused} (${entries[index - 1]!.raw} in ${field}) is the edge of no ROOM, TERRACE, STAIR or VOID. ` +
+        `${unused} (${entries[index - 1]!.raw} in ${field}) is the edge of no ROOM, TERRACE, STAIR or VOID${edge}. ` +
           `Drop it: write ${field}=[${withoutLine(entries, lines, index).join(",")}]${bearing}${above}.`,
         entries[index - 1]!.location
       );

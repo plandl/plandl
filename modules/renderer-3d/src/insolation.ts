@@ -16,6 +16,8 @@ export interface SunPatch {
   room: string;
   line: number;
   polygon: Point[];
+  /** For a site, the placed plan the patch is in, in that plan's own coordinates; undefined on the site itself. */
+  plan?: string;
 }
 
 const INTERIOR = new Set(["ROOM", "STAIR", "VOID"]);
@@ -56,6 +58,10 @@ export function sunPatches(plan: ResolvedPlan, position: { azimuth: number; alti
       const patch = throughOpening(opening, interior, travel, reach, opening.type === "WINDOW" ? [heights.sill, heights.head] : [0, heights.opening]);
       for (const piece of patch) patches.push({ ...(name !== undefined ? { storey: name } : {}), ...piece, line: opening.location.line });
     }
+  }
+  // A site's placed plans light their own floors, each in its own coordinates, named after its PLAN line.
+  for (const placement of plan.plans ?? []) {
+    for (const patch of sunPatches(placement.plan, position, north)) patches.push({ ...patch, plan: placement.name });
   }
   return patches;
 }

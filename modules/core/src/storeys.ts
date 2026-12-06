@@ -19,8 +19,12 @@ export function storeyPlan(plan: ResolvedPlan, storey: string): ResolvedPlan {
   const resolved = plan.storeys.find((candidate) => candidate.name === storey);
   if (!resolved) throw new Error(`Unknown storey ${storey}. Storeys: ${storeyNames(plan).join(", ")}.`);
   const on = <T extends { storey?: string }>(items: T[]): T[] => items.filter((item) => item.storey === storey);
+  // The plot and its walkways are the ground round the first storey.
+  const { plot, walkways, ...shared } = plan;
+  const ground = plan.storeys[0]?.name === storey ? { ...(plot ? { plot } : {}), ...(walkways ? { walkways } : {}) } : {};
   return {
-    ...plan,
+    ...shared,
+    ...ground,
     storeys: [resolved],
     totalArea: resolved.area,
     rooms: on(plan.rooms),
