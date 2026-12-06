@@ -35,6 +35,19 @@ for (const example of examples) {
   copyFileSync(`examples/${example}.plandl`, `${outputDirectory}/${example}.plandl`);
   // The Inferred and Check tabs of the example's Source panel (plandl-view with source=true).
   writeInferredAndCheck(`examples/${example}.plandl`, `${outputDirectory}/${example}`);
+  writePlaced(example);
+}
+
+// A site places plans by their hash. The viewer cannot look for them, so the texts of the plans an example places go in
+// <example>.placed.json ({ hash: { source, origin } }), which plandl-view puts on the figure for viewer.js.
+function writePlaced(example) {
+  const plan = JSON.parse(execFileSync(process.execPath, [cli, "describe", `examples/${example}.plandl`, "--offline"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
+  if (!plan.plans) return;
+  const placed = {};
+  for (const placement of plan.plans) {
+    placed[placement.hash] = { source: readFileSync(`examples/${placement.source}`, "utf8"), origin: placement.source };
+  }
+  writeFileSync(`${outputDirectory}/${example}.placed.json`, `${JSON.stringify(placed)}\n`);
 }
 
 // Line diff (LCS) listing only removed and added lines, used to show what each step changes.

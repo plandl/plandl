@@ -7,11 +7,11 @@ PlanDL is a small, strict, LLM-friendly language for grid-based floor plans. Thi
 - `modules/parser`: the line-oriented parser.
 - `modules/core`: defaults, the grid and room resolver, inference, the normalized model, validation and the relational checks (`src/analyze.ts`). `src/spec.ts` is the compact specification that `plandl spec` prints. Tests are in `modules/core/test`.
 - `modules/renderer`: the deterministic SVG renderer and furniture symbols.
-- `modules/cli`: the `plandl` commands (`check`/`lint`, `infer`, `orient`, `compile`, `png`, `publish`, `describe`, `defaults`, `spec`, `version`).
+- `modules/cli`: the `plandl` commands (`check`/`lint`, `infer`, `orient`, `compile`, `png`, `publish`, `describe`, `hash`, `defaults`, `spec`, `version`), and finding the plans a site places by their hash.
 - `modules/playground`: the live editor on the plandl.org front page.
 - `packages/plandl`: the published npm package, bundled from the workspaces by `npm run package:build`. The `@plandl/*` workspaces are internal.
 - `skills/plandl`: the agent skill installed with `npx skills add plandl/plandl`.
-- `examples`: example plans. The site builds every one with `--strict`, so each must check with no warnings. `examples/step-by-step` is the tutorial, whose steps may have warnings.
+- `examples`: example plans. The site builds every one with `--strict`, so each must check with no warnings. `examples/step-by-step` is the tutorial, whose steps may have warnings. `examples/site-three-houses/` holds the houses `site-three-houses.plandl` places by hash: editing one changes its hash, so update the site's `HASH` too.
 - `docs`: the Hugo/Hextra site published at plandl.org. The language reference is `docs/content/docs/language.md`, the checks are listed in `docs/content/docs/checks.md`.
 - `scripts`: example generation, site build and preview, and storing the site's plans on plandl.com.
 - `tools/raster-to-plandl`: converts a raster floor plan into PlanDL.

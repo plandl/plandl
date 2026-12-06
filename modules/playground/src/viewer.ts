@@ -1,5 +1,6 @@
 import { resolvePlan } from "@plandl/core";
-import { orientSource, parsePlan } from "@plandl/parser";
+import { orientSource, parsePlan, placementOptions } from "@plandl/parser";
+import type { FoundPlan, PlanFinder } from "@plandl/parser";
 import { renderSvg } from "@plandl/renderer";
 import { gridPreference, setGridPreference } from "./grid-preference.js";
 import { figureStage } from "./stage.js";
@@ -47,7 +48,17 @@ function render(view: HTMLElement, index: number, grid: boolean): void {
   if (!canvas) return;
   const stage = stages[index];
   const { rotate, mirror } = orientations[index]!;
-  const source = orientSource(view.dataset.source ?? "", rotate / 90, mirror);
+  let source: string;
+  try {
+    source = orientSource(view.dataset.source ?? "", rotate / 90, mirror);
+  } catch (error) {
+    // A site, which places plans, cannot be turned as a whole.
+    const message = document.createElement("p");
+    message.className = "plandl-view-error";
+    message.textContent = error instanceof Error ? error.message : String(error);
+    canvas.replaceChildren(message);
+    return;
+  }
   showTurnedSource(view, source, rotate !== 0 || mirror);
   const editorLink = view.querySelector<HTMLAnchorElement>(".plandl-editor-link");
   if (editorLink) {
@@ -56,7 +67,7 @@ function render(view: HTMLElement, index: number, grid: boolean): void {
       rotate !== 0 || mirror ? "Opens the plan as written, not rotated or mirrored, in the plandl.com editor, in a new tab" : editorLink.dataset.title;
   }
   const parsed = parsePlan(source);
-  const plan = resolvePlan(parsed.document, parsed.diagnostics);
+  const plan = resolvePlan(parsed.document, parsed.diagnostics, placedFinder(view));
   const errors = plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
   if (errors.length > 0) {
     const message = document.createElement("p");
@@ -81,6 +92,14 @@ function render(view: HTMLElement, index: number, grid: boolean): void {
     title.textContent = view.dataset.alt || "PlanDL floor plan";
     svg.setAttribute("aria-labelledby", title.id);
   }
+}
+
+/** A site's placed plans, from the figure's data-placed ({ hash: { source, origin } }, written by generate-site.mjs). */
+function placedFinder(view: HTMLElement): ReturnType<typeof placementOptions> {
+  if (!view.dataset.placed) return {};
+  const placed = JSON.parse(view.dataset.placed) as Record<string, FoundPlan>;
+  const find: PlanFinder = (hash) => placed[hash] ?? { missing: "among the plans this page carries" };
+  return placementOptions(find);
 }
 
 /**

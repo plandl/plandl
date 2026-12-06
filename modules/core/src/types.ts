@@ -108,6 +108,28 @@ export interface DefaultDefinition extends DefinitionBase {
   outerThickness?: Scalar;
 }
 
+/** A quarter turn clockwise, in degrees: how a placed plan is turned on the site. */
+export type PlanRotation = 0 | 90 | 180 | 270;
+
+/**
+ * PLAN NAME=HouseA HASH=... X=1 Y=2 ROTATE=90 MIRROR=TRUE: another plan, found by its hash (its plandl.com id), placed
+ * on this plan's grid. Mirrored left to right first (MIRROR), then turned clockwise (ROTATE), as plandl orient does;
+ * its outer bottom-left corner then lies on grid intersection (X, Y).
+ */
+export interface PlacementDefinition extends DefinitionBase {
+  kind: "plan";
+  name: string;
+  /** LABEL: the text drawn for the placed plan instead of its NAME. */
+  label?: string;
+  /** base58 of the SHA-256 of the placed plan's bytes (UTF-8, LF line endings). */
+  hash: string;
+  x: Scalar;
+  y: Scalar;
+  rotate: PlanRotation;
+  mirror?: boolean;
+  inferred: InferredProperties;
+}
+
 export interface BearingDefinition extends DefinitionBase {
   kind: "bearing";
   x: Scalar[];
@@ -244,7 +266,8 @@ export type Definition =
   | DefaultDefinition
   | BearingDefinition
   | FurnitureDefinition
-  | OpeningDefinition;
+  | OpeningDefinition
+  | PlacementDefinition;
 
 /** The VERSION line: the spec version a plan is written against, such as "1.0". */
 export interface VersionDeclaration {
@@ -474,6 +497,31 @@ export interface ResolvedStorey {
   location: SourceLocation;
 }
 
+/** A PLAN line resolved: the placed plan, turned, and where it lies on this plan's grid. */
+export interface ResolvedPlacement {
+  name: string;
+  label?: string;
+  hash: string;
+  /** Where the placed plan was found: a file path relative to the placing plan's folder, the cache, or plandl.com. */
+  source: string;
+  /** The grid intersection its outer bottom-left corner lies on. */
+  x: number;
+  y: number;
+  rotate: PlanRotation;
+  mirror: boolean;
+  /** A point of the placed plan, in its own (turned) coordinates, lies at that point plus `offset` here, mm. */
+  offset: Point;
+  /** Its outer rectangle here: the outside faces of its outer walls, mm. */
+  bounds: { minX: number; maxX: number; minY: number; maxY: number };
+  /** Its GRID OUTER_DIMENSIONS after the turn, mm. */
+  outerDimensions: [number, number];
+  /** Its net floor area, all storeys, mm². */
+  area: number;
+  /** The placed plan, mirrored and turned, in its own coordinates. */
+  plan: ResolvedPlan;
+  location: SourceLocation;
+}
+
 export interface ResolvedPlan {
   /** The spec version the plan was read as: its VERSION, or the current version when it has none. */
   version: string;
@@ -492,6 +540,8 @@ export interface ResolvedPlan {
   furniture: ResolvedFurniture[];
   openings: ResolvedOpening[];
   connections: ResolvedConnection[];
+  /** Plans placed with PLAN lines, in source order. Present only when the plan has PLAN lines. */
+  plans?: ResolvedPlacement[];
   diagnostics: Diagnostic[];
 }
 

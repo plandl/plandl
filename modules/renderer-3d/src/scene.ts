@@ -677,11 +677,23 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
     }
   });
 
+  // A site's placed plans: each built as a model of its own, every storey, and moved onto the site. The site is one
+  // level, so its storey list runs as high as its tallest placed plan, for cutting the houses away storey by storey.
+  let sceneStoreys: SceneStorey[] = storeys.map(({ part: _part, ...storey }) => storey);
+  for (const placement of plan.plans ?? []) {
+    const child = buildScene(placement.plan);
+    const { offset } = placement;
+    for (const solid of child.solids) {
+      solids.push({ ...solid, id: `${placement.name}/${solid.id}`, footprint: solid.footprint.map((point) => ({ x: point.x + offset.x, y: point.y + offset.y })) });
+    }
+    if (child.storeys.length > sceneStoreys.length) sceneStoreys = [sceneStoreys[0]!, ...child.storeys.slice(1)];
+  }
+
   const xs = solids.flatMap((solid) => solid.footprint.map((point) => point.x));
   const ys = solids.flatMap((solid) => solid.footprint.map((point) => point.y));
   const zs = solids.flatMap((solid) => [solid.bottom, solid.top]);
   return {
-    storeys: storeys.map(({ part: _part, ...storey }) => storey),
+    storeys: sceneStoreys,
     solids,
     ground: -SLAB_THICKNESS,
     bounds: {
