@@ -102,6 +102,15 @@ TERRACE NAME=Patio X=[0,1] Y=[0,1]
 
 `X` and `Y` are start and end grid-line indices. Rectangles must be nonempty, and room and terrace names are unique. The optional `TYPE` is one of `LIVING`, `KITCHEN`, `DINING`, `BEDROOM`, `BATHROOM`, `WC`, `CIRCULATION`, `STORAGE`, `UTILITY`, `OFFICE`, `SAUNA`, or `GARAGE`, and enables the room-type checks. `TERRACE TYPE=CARPORT` is a carport.
 
+A `PLOT` is the land round the house, fenced on its edge. `GATE` opens the fence, and `WALKWAY` paves a path or a drive; `check` warns when the fence has no gate, when no walkway leads from a gate to a door, and when no gate at least 3 m wide lines up with a garage door or carport:
+
+```text
+PLOT NAME=Garden X=[0,3] Y=[0,4]
+WALKWAY NAME=Path X=[1,2] Y=[0,1]
+GATE WALL=Garden_BOTTOM OFFSET=5m WIDTH=1m
+TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m
+```
+
 Names are bare words of letters, digits, `_` and `-` (`Bed-2`, `En-suite`), and every reference uses them. To draw something else, such as text with spaces, add a `LABEL`; `ROOM`, `TERRACE`, `STAIR`, `VOID`, and `STOREY` take one:
 
 ```text
@@ -161,14 +170,14 @@ Inner and bearing walls are centered on grid lines. Outer walls put half the app
 
 ## Furniture
 
-The furniture commands are `BED`, `DESK`, `CABINET`, `SINK`, `FRIDGE`, `OVEN`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, and `BARBECUE`:
+The furniture commands are `BED`, `DESK`, `CABINET`, `SINK`, `FRIDGE`, `OVEN`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`:
 
 ```text
 BED WALL=Bedroom_BOTTOM OFFSET=1m PADDING=50mm WIDTH=1.8m
 SOFA WALL=Living_TOP OFFSET=500mm WIDTH=2.5m DEPTH=900mm
 ```
 
-`BED` takes `NIGHTSTANDS=START|END|BOTH`, nightstands that are part of the bed. `SOFA` takes `CORNER=START|END` for an L-shaped corner sofa or `CHAISE=START|END` for a chaise longue, with an optional `RETURN` for how far that end reaches from the wall. `TABLE` takes `CHAIRS=[FRONT,START,END]`, the sides chairs stand on; leave out `BACK` to stand it against its wall. `SHAPE=ROUND` makes the top a circle `WIDTH` across, and `SHAPE=OVAL` a stadium `WIDTH` long and `DEPTH` deep, with chairs spaced round the edge and a ring of clear floor round it. `ARMCHAIR` is a single seat, `TV_STAND` a low cabinet with the screen on it, and `LOUNGER` a sun lounger for terraces. A `WARDROBE` is 700 mm deep by default and never less than 600 mm. `CAR` parks in a carport or a garage. `BENCH` and `HEATER` furnish a sauna. `POOL` is a swimming pool on a terrace or in an untyped room, with a 1.2 m deck clear round it and `STEPS=START|END` for entry steps (a ladder without). `TREE` and `BUSH` are round, `WIDTH` across, and only a tree's trunk stands on the ground; a `BARBECUE` keeps anything that burns, the house wall included, 600 mm away. All three stand on an open terrace.
+`BED` takes `NIGHTSTANDS=START|END|BOTH`, nightstands that are part of the bed. `SOFA` takes `CORNER=START|END` for an L-shaped corner sofa or `CHAISE=START|END` for a chaise longue, with an optional `RETURN` for how far that end reaches from the wall. `TABLE` takes `CHAIRS=[FRONT,START,END]`, the sides chairs stand on; leave out `BACK` to stand it against its wall. `SHAPE=ROUND` makes the top a circle `WIDTH` across, and `SHAPE=OVAL` a stadium `WIDTH` long and `DEPTH` deep, with chairs spaced round the edge and a ring of clear floor round it. `ARMCHAIR` is a single seat, `TV_STAND` a low cabinet with the screen on it, and `LOUNGER` a sun lounger for terraces. A `WARDROBE` is 700 mm deep by default and never less than 600 mm. `CAR` parks in a carport or a garage. `BENCH` and `HEATER` furnish a sauna. `POOL` is a swimming pool on a terrace or in an untyped room, with a 1.2 m deck clear round it and `STEPS=START|END` for entry steps (a ladder without). `TREE`, `BUSH`, and `FLOWERS` grow on the plot (below), placed from its fence; a tree or a bush is round, `WIDTH` across, and only a tree's trunk stands on the ground. A `BARBECUE` stands on an open terrace or the plot and keeps anything that burns, the house wall included, 600 mm away.
 
 `WALL` combines a room name with `TOP`, `BOTTOM`, `LEFT`, or `RIGHT`, the room's sides as drawn. They are not compass directions, so a plan can be turned to suit its site without renaming anything. `OFFSET` and `WIDTH` run along the inner wall face from its lowest X or Y coordinate. `PADDING` defaults to zero. `DEPTH` extends into the room and uses the furniture type's standard depth when omitted.
 

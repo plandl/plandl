@@ -134,6 +134,7 @@ class Line {
 }
 
 function wallLength(plan: ResolvedPlan, room: string, side: WallSide, storey: string | undefined): number | undefined {
+  if (plan.plot?.name === room) return plan.plot.wallLengths[side];
   const space = allSpaces(plan).find((candidate) => candidate.name === room && candidate.storey === storey && candidate.wallLengths)
     ?? allSpaces(plan).find((candidate) => candidate.name === room && candidate.wallLengths);
   return space?.wallLengths?.[side];
@@ -148,6 +149,8 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       line.set("LINES_Y", `[${grid.y.slice(1).map(gridLength).join(",")}]`);
       return true;
     }
+    case "plot":
+    case "walkway":
     case "room":
     case "terrace":
     case "stair":
@@ -172,6 +175,14 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       if (indices.y.length > 0) line.set("Y", `[${indices.y.join(",")}]`);
       if (indices.x.length === 0 && line.get("X") !== undefined) line.set("X", "[]");
       if (indices.y.length === 0 && line.get("Y") !== undefined) line.set("Y", "[]");
+      return true;
+    }
+    case "gate": {
+      const gate = plan.plot?.gates.find(atLine);
+      if (!gate) return false;
+      const total = plan.plot!.wallLengths[gate.side];
+      line.set("WALL", formatString(`${plan.plot!.name}_${mapSide(gate.side, steps)}`));
+      line.set("OFFSET", mm(reverses(gate.side, steps) ? total - gate.offset - gate.width : gate.offset));
       return true;
     }
     case "opening": {

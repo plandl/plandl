@@ -1,5 +1,5 @@
-import { allSpaces, DOOR_LEAF_THICKNESS, doorFrame, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, inwardOf, openingHostWalls, stairDrawing, stairReaches, storeyPlan, wallPoints } from "@plandl/core";
-import type { Point, ResolvedOpening, ResolvedPlan, ResolvedRoom } from "@plandl/core";
+import { allSpaces, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, doorFrame, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, inwardOf, openingHostWalls, stairDrawing, stairReaches, storeyPlan, wallPoints } from "@plandl/core";
+import type { Point, ResolvedOpening, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway } from "@plandl/core";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
 import { renderFurniture } from "./furniture.js";
@@ -359,6 +359,71 @@ function gridOverlay(
   return output.join("\n");
 }
 
+const FENCE = 'stroke="#975a16" stroke-width="40" stroke-linecap="square"';
+const FENCE_POST = 160;
+const GATE_LEAF = 'stroke="#975a16" stroke-width="30" stroke-linecap="round"';
+const GATE_SWING = 'fill="none" stroke="#975a16" stroke-width="14" stroke-dasharray="80 60"';
+
+function boxPoints(box: { minX: number; maxX: number; minY: number; maxY: number }): Point[] {
+  return [{ x: box.minX, y: box.minY }, { x: box.maxX, y: box.minY }, { x: box.maxX, y: box.maxY }, { x: box.minX, y: box.maxY }];
+}
+
+function post(at: Point, frame: Frame): string {
+  const half = FENCE_POST / 2;
+  return polygon(boxPoints({ minX: at.x - half, maxX: at.x + half, minY: at.y - half, maxY: at.y + half }), frame, 'fill="#744210" stroke="none"');
+}
+
+/** The plot's land: a lawn, with its walkways paved over it, laid with joints about every 600mm across their length. */
+function plotGround(plot: ResolvedPlot, walkways: ResolvedWalkway[], frame: Frame): string {
+  const output = [polygon(boxPoints(plot.bounds), frame, 'fill="#f0fff4" stroke="none"')];
+  for (const walkway of walkways) {
+    const { minX, maxX, minY, maxY } = walkway.bounds;
+    output.push(polygon(boxPoints(walkway.bounds), frame, 'fill="#edf2f7" stroke="#a0aec0" stroke-width="16"'));
+    const along = maxX - minX >= maxY - minY;
+    const span = along ? maxX - minX : maxY - minY;
+    const joints = Math.max(1, Math.round(span / 600));
+    for (let index = 1; index < joints; index += 1) {
+      const at = (along ? minX : minY) + span * index / joints;
+      output.push(along
+        ? line({ x: at, y: minY }, { x: at, y: maxY }, frame, 'stroke="#cbd5e0" stroke-width="10"')
+        : line({ x: minX, y: at }, { x: maxX, y: at }, frame, 'stroke="#cbd5e0" stroke-width="10"'));
+    }
+  }
+  return output.join("");
+}
+
+/** The fence round the plot, with a post at each end of a piece and about every FENCE_POST_SPACING; gates dashed. */
+function plotFence(plot: ResolvedPlot, frame: Frame): string {
+  const output: string[] = [];
+  for (const piece of plot.fence) {
+    output.push(line(piece.start, piece.end, frame, FENCE));
+    const span = Math.hypot(piece.end.x - piece.start.x, piece.end.y - piece.start.y);
+    const posts = Math.max(1, Math.round(span / FENCE_POST_SPACING));
+    for (let index = 0; index <= posts; index += 1) {
+      output.push(post({ x: piece.start.x + (piece.end.x - piece.start.x) * index / posts, y: piece.start.y + (piece.end.y - piece.start.y) * index / posts }, frame));
+    }
+  }
+  // A gate is drawn open, swung into the plot: one leaf, or two meeting in the middle for a gate wider than 1.5m.
+  for (const gate of plot.gates) {
+    const inward = gate.side === "BOTTOM" ? { x: 0, y: 1 } : gate.side === "TOP" ? { x: 0, y: -1 } : gate.side === "LEFT" ? { x: 1, y: 0 } : { x: -1, y: 0 };
+    const leaves: Array<[Point, Point]> = gate.width > 1500
+      ? [[gate.start, gate.end], [gate.end, gate.start]].map(([hinge, other]) => [hinge!, { x: (hinge!.x + other!.x) / 2, y: (hinge!.y + other!.y) / 2 }] as [Point, Point])
+      : [[gate.start, gate.end]];
+    for (const [hinge, closed] of leaves) {
+      const reach = Math.hypot(closed.x - hinge.x, closed.y - hinge.y);
+      const open = { x: hinge.x + inward.x * reach, y: hinge.y + inward.y * reach };
+      output.push(line(hinge, open, frame, GATE_LEAF));
+      const from = project(closed, frame);
+      const to = project(open, frame);
+      const centre = project(hinge, frame);
+      const cross = (from.x - centre.x) * (to.y - centre.y) - (from.y - centre.y) * (to.x - centre.x);
+      output.push(`<path d="M ${format(from.x)} ${format(from.y)} A ${format(reach)} ${format(reach)} 0 0 ${cross > 0 ? 1 : 0} ${format(to.x)} ${format(to.y)}" ${GATE_SWING}/>`);
+    }
+    output.push(post(gate.start, frame), post(gate.end, frame));
+  }
+  return output.join("");
+}
+
 function storeyLabel(plan: ResolvedPlan, name: string): string {
   const storey = plan.storeys?.find((candidate) => candidate.name === name);
   return storey ? `${storey.label ?? storey.name} · ${format(storey.height / 1000)} m · ${format(storey.area / 1e6)} m²` : name;
@@ -467,6 +532,7 @@ function drawPart(
   const inset = plan.defaults.innerThickness / 2;
   // A carport is a terrace with a roof on posts: a darker floor, its open edges dashed as the roof's edge above.
   const carports = new Set(spaces.filter((room) => room.terraceType === "CARPORT").map((room) => room.name));
+  if (plan.plot) output.push(plotGround(plan.plot, plan.walkways ?? [], frame));
   for (const room of spaces) {
     const fill = room.terraceType === "CARPORT" ? "#e2e8f0" : room.type === "TERRACE" ? "#edf2f7" : room.type === "VOID" ? "white" : "#f7fafc";
     output.push(polygon(roomRectangle(room), frame, `fill="${fill}" stroke="none"`));
@@ -489,6 +555,7 @@ function drawPart(
   for (const room of spaces) {
     for (const post of room.carport?.posts ?? []) output.push(polygon(post, frame, 'fill="#2d3748" stroke="none"'));
   }
+  if (plan.plot) output.push(plotFence(plan.plot, frame));
   for (const opening of plan.openings) {
     const gap = openingGap(opening);
     output.push(polygon(gap, frame, 'fill="white" stroke="none"'));

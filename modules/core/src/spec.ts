@@ -20,7 +20,11 @@ import {
   GARAGE_SOURCE,
   GARDEN_SOURCE,
   BARBECUE_CLEARANCE,
-  PLANTS,
+  DRIVEWAY_GATE_MIN_WIDTH,
+  FENCE_POST_SPACING,
+  PLOT_SOURCE,
+  WALKWAY_MIN_WIDTH,
+  ROUND_PLANTS,
   TREE_TRUNK,
   HEATER_SAFETY_DISTANCE,
   NIGHTSTAND_DEPTH,
@@ -55,7 +59,7 @@ import { SPEC_VERSION, SPEC_WORK_IN_PROGRESS, SUPPORTED_VERSIONS } from "./versi
 // warning list are generated from the same constants the checker uses, so they cannot drift.
 
 const furnitureTable = FURNITURE_TYPES
-  .map((type) => `  ${type.padEnd(11)} depth ${PLANTS.includes(type) ? "= WIDTH" : `${String(FURNITURE_DEPTHS[type]).padStart(4)}mm`}  width ${FURNITURE_TYPICAL_WIDTHS[type]}`)
+  .map((type) => `  ${type.padEnd(11)} depth ${ROUND_PLANTS.includes(type) ? "= WIDTH" : `${String(FURNITURE_DEPTHS[type]).padStart(4)}mm`}  width ${FURNITURE_TYPICAL_WIDTHS[type]}`)
   .join("\n");
 
 const clearanceTable = FURNITURE_TYPES
@@ -131,6 +135,9 @@ TERRACE NAME=name [LABEL="text"] [TYPE=CARPORT] X=[start_index,end_index] Y=[sta
 STOREY NAME=name [LABEL="text"] [HEIGHT=length] [INFER ELEVATION=length AREA=area]
 STAIR NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] UP=TOP|BOTTOM|LEFT|RIGHT [SHAPE=STRAIGHT|L|U|C] [TURN=LEFT|RIGHT] [WINDERS=TRUE] [WIDTH=length] [INFER INNER_DIMENSIONS=[length,length] RISERS=n RISER=length GOING=length ACCESS=[name,...]]
 VOID NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] [INFER INNER_DIMENSIONS=[length,length] AREA=area]
+PLOT NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index]
+GATE WALL=PlotName_SIDE OFFSET=length WIDTH=length
+WALKWAY [NAME=name] X=[start_index,end_index] Y=[start_index,end_index]
 DEFAULT [INNER_THICKNESS=length] [BEARING_THICKNESS=length] [OUTER_THICKNESS=length]
 BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
 <FURNITURE> WALL=RoomName_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length] [CLEARANCE=length]
@@ -139,7 +146,7 @@ TABLE ... [SHAPE=RECTANGLE|ROUND|OVAL] [CHAIRS=[FRONT|BACK|START|END,...]]
 SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
 SHOWER ... [QUADRANT=START|END | PENTAGON=START|END | CORNER=START|END | WALK_IN=START|END]
 POOL ... [STEPS=START|END]
-TREE|BUSH WALL=RoomName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (round: no DEPTH)
+TREE|BUSH WALL=PlotName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (round: no DEPTH)
 WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [CURTAINS=TRUE] [CLEARANCE=length]
 DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
 DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
@@ -151,7 +158,7 @@ GRID AND ROOMS
 - Each line is absolute (3m), +X from the previous line (+3m), or -X back from the next line (-3m).
 - These are equivalent: [3m,6m,9m,12m], [+3m,+3m,+3m,+3m], [3m,+3m,-3m,12m]. Each gives lines at 0, 3, 6, 9 and 12m.
 - A -X line needs a next line that is absolute or another -X line. Lines must strictly increase, so 0 is never listed.
-- Every line should be the edge of some ROOM, TERRACE, STAIR or VOID; check warns UNUSED_GRID_LINE for one that is not.
+- Every line should be the edge of some ROOM, TERRACE, STAIR, VOID, PLOT or WALKWAY; check warns UNUSED_GRID_LINE for one that is not.
 - ROOM and TERRACE bounds are grid-line index ranges. Walls lie only on grid lines. X runs to the right and
   Y runs up the drawing, so a room's TOP side is at its high Y and its RIGHT side at its high X.
 - Add a grid line wherever a wall should start or stop. A room can span several cells. A coarse grid forces every
@@ -261,16 +268,41 @@ SAUNAS, POOLS AND GARAGES
 - Garages: ${GARAGE_SOURCE}.
 
 GARDENS
-- TREE, BUSH and BARBECUE stand outdoors on an open TERRACE; in a ROOM or a carport they are MISPLACED_FIXTURE.
-- TREE and BUSH are round: WIDTH is how far they spread (a tree's crown), and they take no DEPTH. They are placed like
-  furniture, so the whole crown stays on the terrace. Only a tree's ${TREE_TRUNK}mm trunk, at the middle, stands on the
-  ground: furniture may stand under its crown, but not on its trunk (FURNITURE_OVERLAP). Trees are drawn last, over the rest.
-    TREE WALL=Garden_TOP OFFSET=0mm WIDTH=4m
-    BUSH WALL=Garden_RIGHT OFFSET=6m WIDTH=1m
-- BARBECUE is a grill: below 900mm WIDTH a round kettle, wider a gas grill with side shelves. Anything that burns keeps
+- PLOT is the land the house stands on, a rectangle of grid cells round the house and its terraces (OUTSIDE_PLOT
+  otherwise, which gives the ranges to write). It is not a space: it has no walls and no area in the totals. Its edge is
+  a fence, except where a wall of the house stands on the edge (the boundary there). With a PLOT, GRID's INFER
+  OUTER_DIMENSIONS and the rest measure the building only. A plan has one PLOT, on its first storey, with its GATEs
+  and WALKWAYs (PLOT_NOT_ON_FIRST_STOREY).
+    GRID LINES_X=[3m,9m,12m] LINES_Y=[6m,10m,13m,20m]
+    PLOT NAME=Garden X=[0,3] Y=[0,4]
+    ROOM NAME=House X=[1,2] Y=[1,2]
+- The plot's sides are named like a room's walls, Garden_TOP and so on, OFFSET from the low end. GATE stands in the
+  fence (GATE_OUTSIDE_FENCE past its end, GATE_IN_WALL where the house is the boundary). Drawings show the fence with
+  posts every ${FENCE_POST_SPACING / 1000}m and each gate open into the plot, two leaves above 1.5m.
+    GATE WALL=Garden_BOTTOM OFFSET=5m WIDTH=1m
+- WALKWAY is a paved path or drive: grid cells on the plot, off the house and its terraces (WALKWAY_OVERLAP). NAME is
+  optional. check warns WALKWAY_TOO_NARROW below ${WALKWAY_MIN_WIDTH}mm across and WALKWAY_BLOCKED for furniture or a tree's trunk on it.
+    WALKWAY NAME=Path X=[1,2] Y=[0,1]
+- check warns PLOT_NO_GATE for a fence with no gate, PLOT_NO_WALKWAY when no walkway (or terrace) leads from a gate to
+  an entrance door, and PLOT_NO_DRIVEWAY when a garage door or carport to the outside has no gate in line with it on the
+  same side, at least ${DRIVEWAY_GATE_MIN_WIDTH}mm wide. Each says what to add.
+- TREE, BUSH and FLOWERS grow on the plot, placed from its fence: WALL=Garden_TOP OFFSET=1m PADDING=1m. They stand on
+  open land or a walkway, never on the house or a terrace (FURNITURE_OUTSIDE_ROOM, which gives the PADDING to write).
+  On a TERRACE, in a ROOM, or with no PLOT they are MISPLACED_FIXTURE. On the plot stand only plants and furniture made
+  for outdoors: BARBECUE, LOUNGER, POOL, TABLE, BENCH.
+- TREE and BUSH are round: WIDTH is how far they spread (a tree's crown), and they take no DEPTH. The whole crown stays
+  on the plot. Only a tree's ${TREE_TRUNK}mm trunk, at the middle, stands on the ground: furniture may stand under its crown,
+  but not on its trunk (FURNITURE_OVERLAP). Trees are drawn last, over the rest.
+    TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m
+    BUSH WALL=Garden_RIGHT OFFSET=15m PADDING=300mm WIDTH=1m
+- FLOWERS is a flower bed or border: WIDTH along the fence, DEPTH out from it (default 1000mm).
+    FLOWERS WALL=Garden_TOP OFFSET=6m PADDING=300mm WIDTH=4m DEPTH=1m
+- BARBECUE is a grill: below 900mm WIDTH a round kettle, wider a gas grill with side shelves. It stands in the open
+  air, on an open TERRACE or the plot; indoors or in a carport it is MISPLACED_FIXTURE. Anything that burns keeps
   ${BARBECUE_CLEARANCE}mm from it on every side: a bush or a tree's crown there is CLEARANCE_BLOCKED, and a house wall
   CLEARANCE_INTO_WALL, which says the PADDING to give it (the wall's outer part counts: 950mm by default).
-    BARBECUE WALL=Garden_BOTTOM OFFSET=1m PADDING=950mm WIDTH=1.4m
+    BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=950mm WIDTH=1.4m
+- Plots: ${PLOT_SOURCE}.
 - Gardens: ${GARDEN_SOURCE}.
 
 ROOM TYPES
@@ -347,7 +379,7 @@ ${tableShapeTable}
   END, with no PADDING. check warns SHOWER_NOT_IN_CORNER otherwise. WIDTH x DEPTH is the tray; DEPTH defaults to
   ${FURNITURE_DEPTHS.SHOWER}mm, so write it for an offset tray (QUADRANT WIDTH=1200mm DEPTH=800mm). WALK_IN=START|END has a fixed screen
   along its front and the open entry at the end named.
-- ARMCHAIR is a single seat; LOUNGER is a sun lounger for a terrace, its backrest against the wall.
+- ARMCHAIR is a single seat; LOUNGER is a sun lounger for a terrace or the garden, its backrest against the wall.
 - CAR is a car seen from above, parked nose to its wall in a carport or a garage: WIDTH is its width without mirrors (1800mm),
   DEPTH its length (default ${FURNITURE_DEPTHS.CAR}mm). It drives in from the side away from the wall, so nothing is kept clear there.
   Give it PADDING for the walk across its nose; against a house wall, add the wall's outer part (350mm by default).

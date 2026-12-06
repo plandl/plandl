@@ -129,19 +129,49 @@ A garage door is a `DOOR` with `TYPE=SECTIONAL`, `ROLLER`, or `TILT`. It opens o
 
 `check` warns when a garage has no garage door to the outside (`GARAGE_NO_DOOR`), when a garage door is narrower than 2400 mm, the least for one car (`GARAGE_DOOR_TOO_NARROW`; 4800 mm takes two), and when a garage door does not join a garage or a carport to the outside or a terrace (`GARAGE_DOOR_MISPLACED`). The [sauna, pool and garage example](../../examples/sauna-pool-garage/) shows all three, and the [Defaults](../defaults/#saunas-pools-and-garages) page gives the sizes and their sources.
 
-### Gardens: trees, bushes, and barbecues
+### Gardens: the plot, its fence, gates, and walkways
 
 ```text
-TREE WALL=Garden_TOP OFFSET=0mm WIDTH=4m
-BUSH WALL=Garden_RIGHT OFFSET=6m WIDTH=1m
-BARBECUE WALL=Garden_BOTTOM OFFSET=1m PADDING=950mm WIDTH=1.4m
+GRID LINES_X=[3m,9m,12m] LINES_Y=[6m,10m,13m,20m]
+PLOT NAME=Garden X=[0,3] Y=[0,4]
+ROOM NAME=House X=[1,2] Y=[1,2]
+TERRACE NAME=Patio X=[1,2] Y=[2,3]
+DOOR BETWEEN=[OUTSIDE,House] SIDE=BOTTOM WIDTH=900mm AT=END
+DOOR BETWEEN=[House,Patio] WIDTH=900mm
+WALKWAY NAME=Path X=[1,2] Y=[0,1]
+GATE WALL=Garden_BOTTOM OFFSET=5m WIDTH=1m
 ```
 
-`TREE`, `BUSH`, and `BARBECUE` stand outdoors on an open `TERRACE`. In a `ROOM` or under a carport's roof they are `MISPLACED_FIXTURE`.
+A `PLOT` is the land the house stands on: a rectangle of grid cells round the house and its terraces. Every space of the first storey stands inside it; one that reaches outside is `OUTSIDE_PLOT`, which gives the ranges to write. The plot is not a space: it has no walls and adds nothing to the floor areas. With a plot, the grid's `INFER OUTER_DIMENSIONS`, `OUTER_AREA`, and `PERIMETER` still measure the building only. A plan has one plot, written on its first storey with its gates and walkways; anywhere else is `PLOT_NOT_ON_FIRST_STOREY`.
 
-A `TREE` or `BUSH` is round: `WIDTH` is how far it spreads, a tree's crown, and it takes no `DEPTH`. It is placed like furniture, so the whole crown stays on its terrace. Only a tree's 400 mm trunk, at the middle, stands on the ground, so a lounger or a table may stand under its crown but not on its trunk (`FURNITURE_OVERLAP`). Trees are drawn last, their crowns over whatever stands beneath them. Tree roots reach about as far as the tree is tall, so plant big trees well away from the house: on clay soils, NHBC Standards 4.2 deepens the foundations of a house near a thirsty tree.
+The plot's edge is a fence. Where a wall of the house is built on the edge, that wall is the boundary and there is no fence. The plot's sides are named like a room's walls, `Garden_TOP` and so on, with `OFFSET` measured from the low end. A `GATE` stands in the fence: one that runs past the end of a side is `GATE_OUTSIDE_FENCE`, and one in a house wall on the edge is `GATE_IN_WALL`. Drawings show the fence with a post every 2.4 m and each gate open into the plot, with two leaves when it is wider than 1.5 m.
 
-A `BARBECUE` is a grill, 600 mm deep: below 900 mm `WIDTH` it is drawn as a round kettle grill, wider as a gas grill with side shelves. Anything that burns keeps 600 mm from it on every side and round its corners, as grill manuals ask. A bush or a tree's crown there is `CLEARANCE_BLOCKED`. A house wall there is `CLEARANCE_INTO_WALL`, which gives the `PADDING` to write; the wall's outer part counts, so a barbecue backed onto a house wall needs `PADDING=950mm` with the default walls. Where a fire code asks more, as US codes ask 10 ft (3 m) at a block of flats, write it with `CLEARANCE`.
+A `WALKWAY` is a paved path or drive: grid cells on the plot, off the house and its terraces (`WALKWAY_OVERLAP`). Its `NAME` is optional. Walkways are grid rectangles, so a narrow path needs grid lines of its own.
+
+`check` follows the way in from the street:
+
+- `PLOT_NO_GATE`: a fence all round with no gate. The warning suggests a gate in line with the front door.
+- `PLOT_NO_WALKWAY`: no walkway, or chain of walkways and terraces, leads from a gate to an entrance door. The warning gives the `WALKWAY` to add.
+- `PLOT_NO_DRIVEWAY`: a garage door to the outside, or a carport's open edge, has no gate on the same side in line with it, or the gate is narrower than 3 m, the least for a car. The warning gives the `GATE` to add or the `WIDTH` to make it.
+- `WALKWAY_TOO_NARROW`: a walkway less than 900 mm across.
+- `WALKWAY_BLOCKED`: furniture, a bush, or a tree's trunk stands on a walkway.
+
+### Gardens: trees, bushes, flowers, and barbecues
+
+```text
+TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m
+BUSH WALL=Garden_RIGHT OFFSET=15m PADDING=300mm WIDTH=1m
+FLOWERS WALL=Garden_TOP OFFSET=6m PADDING=300mm WIDTH=4m DEPTH=1m
+BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=950mm WIDTH=1.4m
+```
+
+`TREE`, `BUSH`, and `FLOWERS` grow in the ground, on the plot. They are placed from its fence like furniture from a wall: `WALL=Garden_TOP`, `OFFSET` along the fence, `PADDING` out from it. A plant stands on open land or a walkway, never on the house or a terrace; one that does is `FURNITURE_OUTSIDE_ROOM`, which gives the `PADDING` that keeps it clear. On a `TERRACE`, in a `ROOM`, or on a plan with no `PLOT` a plant is `MISPLACED_FIXTURE`. Besides plants, only furniture made for outdoors stands on the plot: `BARBECUE`, `LOUNGER`, `POOL`, `TABLE`, and `BENCH`. A `CAR` there is told to park in a carport or a garage.
+
+A `TREE` or `BUSH` is round: `WIDTH` is how far it spreads, a tree's crown, and it takes no `DEPTH`. The whole crown stays on the plot. Only a tree's 400 mm trunk, at the middle, stands on the ground, so a lounger or a table may stand under its crown but not on its trunk (`FURNITURE_OVERLAP`). Trees are drawn last, their crowns over whatever stands beneath them. Tree roots reach about as far as the tree is tall, so plant big trees well away from the house: on clay soils, NHBC Standards 4.2 deepens the foundations of a house near a thirsty tree.
+
+`FLOWERS` is a flower bed or border: `WIDTH` along the fence and `DEPTH` out from it, 1000 mm by default.
+
+A `BARBECUE` is a grill, 600 mm deep: below 900 mm `WIDTH` it is drawn as a round kettle grill, wider as a gas grill with side shelves. It stands in the open air, on an open terrace or on the plot; in a `ROOM` or under a carport's roof it is `MISPLACED_FIXTURE`. Anything that burns keeps 600 mm from it on every side and round its corners, as grill manuals ask. A bush or a tree's crown there is `CLEARANCE_BLOCKED`. A house wall there is `CLEARANCE_INTO_WALL`, which gives the `PADDING` to write; the wall's outer part counts, so a barbecue backed onto a house wall needs `PADDING=950mm` with the default walls. Where a fire code asks more, as US codes ask 10 ft (3 m) at a block of flats, write it with `CLEARANCE`.
 
 ### Compound rooms
 
@@ -315,7 +345,7 @@ The leaf hangs on the inner edge of one jamb and sweeps a quarter circle as wide
 
 ## Furniture
 
-The furniture commands are `BED`, `DESK`, `CABINET`, `SINK`, `FRIDGE`, `OVEN`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, and `BARBECUE`. Their standard depths and typical widths are listed in the [specification](../../spec.txt) and on the [Defaults](../defaults/) page.
+The furniture commands are `BED`, `DESK`, `CABINET`, `SINK`, `FRIDGE`, `OVEN`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`. Their standard depths and typical widths are listed in the [specification](../../spec.txt) and on the [Defaults](../defaults/) page.
 
 ```text
 BED WALL=Bedroom_BOTTOM OFFSET=1m PADDING=50mm WIDTH=1.8m

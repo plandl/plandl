@@ -42,13 +42,14 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `WARDROBE` | 700mm | 1000–2400mm; never less than 600mm deep |
 | `WASHER` | 600mm | 600mm |
 | `DISHWASHER` | 600mm | 450–600mm |
-| `LOUNGER` | 1900mm | 650–750mm; a sun lounger for a terrace |
+| `LOUNGER` | 1900mm | 650–750mm; a sun lounger for a terrace or the garden |
 | `CAR` | 4700mm | 1700–1900mm across the car, mirrors not counted; it parks nose to its wall, so `DEPTH` is its length: 4200mm small, 4700mm family, 5000mm large (see [below](#carports-and-cars)) |
 | `BENCH` | 600mm | 600mm a person; a sauna's upper bench 500–600mm deep, 600–900mm to lie on |
 | `HEATER` | 450mm | 400–500mm; a sauna heater (stove), only in a `SAUNA` |
 | `POOL` | 4000mm | the water: 6000–10000mm long, 3000–5000mm `DEPTH`; a plunge pool 2000–3000mm (see [below](#saunas-pools-and-garages)) |
 | `TREE` | = `WIDTH` | the crown across: 3000–5000mm a small garden tree (birch, rowan, crab apple), 6000–10000mm a large one; round, so no `DEPTH` |
 | `BUSH` | = `WIDTH` | 500–1500mm across; a hedge is a row of them; round, so no `DEPTH` |
+| `FLOWERS` | 1000mm | any; a flower bed or border, 600–1500mm deep, on the [plot](#gardens) |
 | `BARBECUE` | 600mm | 600mm a kettle grill, 1200–1500mm a gas grill with its side shelves (see [below](#gardens)) |
 
 ## Clearances
@@ -74,7 +75,7 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `BENCH` | 600mm | in front |
 | `HEATER` | 500mm | in front: the heater's safety distance, free of benches and anything else that burns; write the figure from the heater's manual with `CLEARANCE` |
 | `POOL` | 1200mm | a deck on the front and at both ends, with the front corners; none behind it, so it may stand against a wall or at the edge of a terrace |
-| `TREE`, `BUSH` | none | a tree's crown is overhead and only its 400mm trunk stands on the ground, so furniture may stand under it, but not a `BARBECUE` |
+| `TREE`, `BUSH`, `FLOWERS` | none | a tree's crown is overhead and only its 400mm trunk stands on the ground, so furniture may stand under it, but not a `BARBECUE` |
 | `BARBECUE` | 600mm | on every side, with the corners: anything that burns keeps away, a house wall, a bush or a tree's crown included, and the cook stands in front |
 | `DOOR`, `OPENING` | 800mm | on each side that has a space, as wide as the opening; on the side a door swings into, at least as deep as the leaf is wide (`WIDTH` − 100mm), so it covers the swing; a car may stand in a garage door's landing |
 | `WINDOW` | 600mm | in front, kept free of tall furniture (`WARDROBE`, `FRIDGE`) only |
@@ -138,6 +139,16 @@ One car in a `GARAGE` needs the car and room to open its doors on both sides. Th
 | Garage door height | 2100mm | drawn: a sectional door lies open under the ceiling 2.1 m back from the wall, a tilt door two thirds of that with a third outside, and a roller door rolls into a 300 mm drum |
 
 ### Gardens
+
+| Rule | Size | Check |
+|---|---|---|
+| `WALKWAY` width | at least 900 mm | `WALKWAY_TOO_NARROW` |
+| `GATE` for a car, in line with a garage door or carport | at least 3000 mm | `PLOT_NO_DRIVEWAY` |
+| Fence posts | every 2400 mm | drawn only |
+| Tree trunk | 400 mm square | `FURNITURE_OVERLAP`, `WALKWAY_BLOCKED` |
+| Barbecue clearance | 600 mm on every side | `CLEARANCE_BLOCKED`, `CLEARANCE_INTO_WALL` |
+
+A `WALKWAY` is at least 900 mm wide: the UK's Approved Document M asks 900 mm clear on an approach route to a dwelling, and the US ADA 36 in (915 mm) for an accessible route. A gate a car drives through is at least 3 m wide; gate makers ask 10–12 ft (3.0–3.7 m) clear for one car. A gate is drawn with one leaf up to 1.5 m and two above.
 
 A `BARBECUE` keeps anything that burns 600 mm away on every side: Weber's grill manuals ask that no combustible material be within 24 in (610 mm) of the grill. A house wall counts, and so does its outer part, which stands 350 mm out from the grid line with the default walls, so a barbecue backed onto the house needs `PADDING=950mm`. The US fire codes (IFC 308.1.4, NFPA 1) keep charcoal and other open-flame cooking 10 ft (3 m) from combustible construction, except at one- and two-family houses; write `CLEARANCE=3m` at a block of flats.
 
