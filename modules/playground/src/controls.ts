@@ -3,15 +3,17 @@ import type { Units } from "@plandl/core";
 import { setUnitsPreference, unitsPreference } from "./units-preference.js";
 
 // The controls under a plan (docs/layouts/_partials/plandl-controls.html), shared by the plan viewers and the playground.
-// Two rows: the view bar (2D / 3D, Storey, Rotate and Mirror or Roof, Sun) for this plan, and the display strip
-// (Source, Open in editor; Grid, Clearances, Labels, m / ft) for how drawings look. stage.ts drives the 2D / 3D switch,
-// Roof and Sun; the hosts drive the rest.
+// One line: 2D / 3D and Sun, always shown by name; the Storey select; the Grid, Labels and Clearances toggles as icons
+// (Roof in 3D); Source on the examples; and a ⋯ menu with what is seldom needed: Rotate, Mirror, m / ft and Open in
+// editor. stage.ts drives the 2D / 3D switch, Roof and Sun; the hosts drive the rest.
 
 export interface PlanControls {
-  /** The whole block: its data-mode is "2d" or "3d", and the CSS shows the slot of that mode. */
+  /** The whole block: its data-mode is "2d" or "3d", and the CSS shows the controls of that mode. */
   root: HTMLElement;
+  /** The line of controls; the Sun panel opens under it. */
   viewBar: HTMLElement;
-  displayBar: HTMLElement;
+  /** The ⋯ menu. */
+  more: HTMLDetailsElement;
   mode2d: HTMLButtonElement;
   mode3d: HTMLButtonElement;
   storeySelect?: HTMLSelectElement;
@@ -37,7 +39,7 @@ export function planControls(container: ParentNode | null | undefined): PlanCont
   const root = container?.querySelector<HTMLElement>(".plandl-controls");
   if (!root) return undefined;
   const viewBar = find<HTMLElement>(root, ".plandl-view-bar");
-  const displayBar = find<HTMLElement>(root, ".plandl-display-bar");
+  const more = find<HTMLDetailsElement>(root, ".plandl-more");
   const mode2d = find<HTMLButtonElement>(root, ".plandl-mode-2d");
   const mode3d = find<HTMLButtonElement>(root, ".plandl-mode-3d");
   const roof = find<HTMLInputElement>(root, ".plandl-roof-toggle");
@@ -45,13 +47,20 @@ export function planControls(container: ParentNode | null | undefined): PlanCont
   const grid = find<HTMLInputElement>(root, ".plandl-grid-toggle");
   const clearances = find<HTMLInputElement>(root, ".plandl-clearance-toggle");
   const labels = find<HTMLInputElement>(root, ".plandl-label-toggle");
-  if (!viewBar || !displayBar || !mode2d || !mode3d || !roof || !sun || !grid || !clearances || !labels) return undefined;
+  if (!viewBar || !more || !mode2d || !mode3d || !roof || !sun || !grid || !clearances || !labels) return undefined;
   const storeySelect = find<HTMLSelectElement>(root, ".plandl-storey-select");
   root.hidden = false;
+  connectMenu(more);
+  const source = find<HTMLButtonElement>(root, ".plandl-source-toggle");
+  // On a phone the Source button folds into the menu: its item there presses the button.
+  find<HTMLButtonElement>(root, ".plandl-source-item")?.addEventListener("click", () => {
+    more.open = false;
+    source?.click();
+  });
   return {
     root,
     viewBar,
-    displayBar,
+    more,
     mode2d,
     mode3d,
     storeySelect,
@@ -64,9 +73,22 @@ export function planControls(container: ParentNode | null | undefined): PlanCont
     clearances,
     labels,
     units: [...root.querySelectorAll<HTMLButtonElement>(".plandl-units [data-units]")],
-    source: find<HTMLButtonElement>(root, ".plandl-source-toggle"),
+    source,
     editorLink: find<HTMLAnchorElement>(root, ".plandl-editor-link")
   };
+}
+
+/** The ⋯ menu closes on Escape, on a click outside it, and after following its link. */
+function connectMenu(more: HTMLDetailsElement): void {
+  document.addEventListener("pointerdown", (event) => {
+    if (more.open && event.target instanceof Node && !more.contains(event.target)) more.open = false;
+  });
+  more.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !more.open) return;
+    more.open = false;
+    more.querySelector<HTMLElement>("summary")?.focus();
+  });
+  more.querySelector(".plandl-editor-link")?.addEventListener("click", () => (more.open = false));
 }
 
 /** Shows `units` as the pressed button of an m / ft switch. */

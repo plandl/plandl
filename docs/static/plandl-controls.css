@@ -1,9 +1,8 @@
 /* The controls under a plan (_partials/plandl-controls.html, modules/playground/src/controls.ts and stage.ts), the same
    under the plan viewers and in the playground, with the 3D view and the Sun panel. Tokens come from css/tokens.css.
-   Two rows, grouped by what they act on. The view bar sets how this plan is viewed: 2D / 3D, Storey, a slot that holds
-   Rotate and Mirror in 2D and Roof in 3D, and Sun at the far end; the Sun panel opens under it. The display strip, under a
-   hairline, holds Source and Open in editor, and the Grid, Clearances and Labels chips and m / ft, which only change the
-   2D drawing: in 3D they are dimmed, not removed, so nothing moves. */
+   One line that never wraps: 2D / 3D and Sun by name, then Storey, which gives way when space runs short; at the right
+   the Grid, Labels and Clearances icons (Roof in 3D), Source, and the ⋯ menu with Rotate, Mirror, m / ft and Open in
+   editor. Only the icons change with the mode, and they sit right of everything else, so nothing moves. */
 
 .plandl-controls {
   margin-top: var(--space-2xs);
@@ -21,33 +20,26 @@
   display: none;
 }
 
-.plandl-view-bar,
-.plandl-display-bar {
+.plandl-view-bar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   column-gap: var(--space-md);
   min-height: 44px;
 }
 
-/* The view bar never wraps, so Sun stays at its end in both modes; the storey select gives way instead. */
-.plandl-view-bar {
-  flex-wrap: nowrap;
-}
-
-.plandl-display-bar {
-  border-top: var(--rule-hair) solid var(--color-rule);
-}
-
-.plandl-sun-toggle,
 .plandl-show {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2xs);
   margin-left: auto;
 }
 
-/* Rotate, Mirror, Roof, Sun, Source and the editor link: quiet text controls. Mirror, Sun and Source show when they are on. */
-.plandl-tool,
-.plandl-view .plandl-controls a.plandl-tool {
+/* Sun, Source and the ⋯ button: quiet text controls that show when they are on. */
+.plandl-tool {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--space-2xs);
   min-height: 44px;
@@ -67,30 +59,39 @@
   line-height: 1;
 }
 
-/* The code sign of the Source button and summary: two glyphs, so set smaller than the single arrows. */
-.plandl-source-toggle > span[aria-hidden="true"]:first-child,
+/* The code sign of the Source button, item and summary: two glyphs, so set smaller than the single ones. */
+:is(.plandl-source-toggle, .plandl-source-item) > span[aria-hidden="true"]:first-child,
 details.plandl-source-panel > summary span {
   font: 500 0.85em / 1 var(--font-outlier);
 }
 
-.plandl-tool:hover,
-.plandl-view .plandl-controls a.plandl-tool:hover { color: var(--color-ink); }
-.plandl-tool:active,
-.plandl-view .plandl-controls a.plandl-tool:active { color: var(--color-accent-deep); }
-.plandl-tool[aria-pressed="true"],
-.plandl-tool[aria-expanded="true"] { color: var(--color-accent-deep); font-weight: 600; }
+.plandl-tool:hover { color: var(--color-ink); }
+.plandl-tool:active { color: var(--color-accent-deep); }
+.plandl-tool[aria-expanded="true"],
+.plandl-more[open] > summary { color: var(--color-accent-deep); font-weight: 600; }
 
-.plandl-tool input {
-  width: 1rem;
-  height: 1rem;
-  margin: 0;
-  accent-color: var(--color-accent);
-  cursor: pointer;
+/* Sun stands beside 2D / 3D as a button of the same height, washed with the accent while its panel is open. */
+.plandl-view-bar > .plandl-sun-toggle {
+  min-height: 34px;
+  padding: 0 var(--space-sm);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-input);
+  background: var(--color-paper);
+  font-weight: 500;
+}
+
+.plandl-view-bar > .plandl-sun-toggle:hover { background: var(--color-paper-2); }
+
+.plandl-view-bar > .plandl-sun-toggle[aria-expanded="true"] {
+  border-color: color-mix(in oklch, var(--color-accent) 55%, transparent);
+  background: var(--color-accent-wash);
+  font-weight: 600;
 }
 
 /* 2D / 3D and m / ft: two buttons joined into one switch, the chosen one filled. */
 .plandl-segmented {
   display: inline-flex;
+  flex: none;
   overflow: hidden;
   border: var(--rule-hair) solid var(--color-rule-2);
   border-radius: var(--radius-input);
@@ -112,9 +113,10 @@ details.plandl-source-panel > summary span {
 .plandl-segmented button + button { border-left: var(--rule-hair) solid var(--color-rule-2); }
 .plandl-segmented button:hover { color: var(--color-ink); background: var(--color-paper-2); }
 .plandl-segmented button[aria-pressed="true"] { background: var(--color-accent); color: var(--color-accent-ink); }
-.plandl-segmented button:disabled { cursor: not-allowed; }
+.plandl-segmented button:disabled { cursor: not-allowed; opacity: 0.45; }
 
-/* Grid, Clearances and Labels: checkboxes drawn as chips, with a 44px target round a smaller pill. */
+/* Grid, Labels, Clearances and Roof: checkboxes drawn as icon buttons, filled while on. Names are in their titles and,
+   hidden, for screen readers. */
 .plandl-chip {
   position: relative;
   display: inline-flex;
@@ -133,41 +135,47 @@ details.plandl-source-panel > summary span {
   pointer-events: none;
 }
 
-.plandl-chip span {
+.plandl-chip > span {
   display: inline-flex;
   align-items: center;
-  gap: 0.3em;
-  min-height: 30px;
-  padding: 0 var(--space-sm);
+  justify-content: center;
+  width: 34px;
+  height: 32px;
   border: var(--rule-hair) solid var(--color-rule-2);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-input);
   background: var(--color-paper);
-  white-space: nowrap;
+  color: var(--color-ink-2);
 }
 
-.plandl-chip:hover span { color: var(--color-ink); }
+.plandl-chip svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.plandl-chip b {
+  font: 600 13px / 1 var(--font-sans, inherit);
+  letter-spacing: -0.02em;
+}
+
+.plandl-chip:hover > span { color: var(--color-ink); background: var(--color-paper-2); }
 
 .plandl-chip input:checked + span {
-  border-color: color-mix(in oklch, var(--color-accent) 45%, transparent);
+  border-color: color-mix(in oklch, var(--color-accent) 55%, transparent);
   background: var(--color-accent-wash);
   color: var(--color-accent-deep);
 }
 
-.plandl-chip input:checked + span::before {
-  content: "✓";
-  font-size: 0.9em;
+.plandl-chip:has(input:disabled) { cursor: not-allowed; opacity: 0.45; }
+
+.plandl-chip input:focus-visible + span {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
-
-.plandl-chip:has(input:disabled) { cursor: not-allowed; }
-
-.plandl-show {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-xs);
-}
-
-.plandl-controls[data-mode="3d"] .plandl-show { opacity: 0.45; }
 
 .plandl-storey-label {
   display: inline-flex;
@@ -179,7 +187,7 @@ details.plandl-source-panel > summary span {
 }
 
 .plandl-storey-label select {
-  min-width: 0;
+  min-width: 3rem;
   max-width: 100%;
 }
 
@@ -194,7 +202,77 @@ details.plandl-source-panel > summary span {
   cursor: pointer;
 }
 
-.plandl-controls :is(button, a, select, input):focus-visible,
+/* The ⋯ menu: what is seldom needed, opening under its button at the right end of the line. */
+/* Outranks the site's ".content details", which spaces and borders the disclosures in the text. */
+.plandl-controls details.plandl-more {
+  position: relative;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.plandl-controls details.plandl-more > summary {
+  justify-content: center;
+  margin: 0;
+  padding: 0 var(--space-2xs);
+  min-width: 32px;
+  list-style: none;
+}
+
+.plandl-more > summary::-webkit-details-marker { display: none; }
+.plandl-more > summary > span[aria-hidden="true"]:first-child { font-size: 1.4em; }
+
+.plandl-more-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 5;
+  display: grid;
+  min-width: 12rem;
+  padding: var(--space-2xs) 0;
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-card);
+  background: var(--color-paper);
+  box-shadow: 0 6px 20px oklch(0% 0 0 / 0.18);
+}
+
+.plandl-menu-item,
+.plandl-view .plandl-controls a.plandl-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 40px;
+  padding: 0 var(--space-md);
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.plandl-menu-item:hover,
+.plandl-view .plandl-controls a.plandl-menu-item:hover { background: var(--color-paper-2); }
+.plandl-menu-item > span[aria-hidden="true"]:first-child { width: 1.2em; text-align: center; }
+.plandl-menu-item[aria-pressed="true"]::after { content: "✓"; margin-left: auto; color: var(--color-accent-deep); }
+
+.plandl-menu-units {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  min-height: 44px;
+  padding: 0 var(--space-md);
+  color: var(--color-ink);
+}
+
+/* Source is in the line on a wide screen, and in the menu on a phone. */
+.plandl-source-item { display: none; }
+
+.plandl-controls :is(button, a, select, summary):focus-visible,
 .plandl-3d-camera button:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
@@ -202,19 +280,32 @@ details.plandl-source-panel > summary span {
 
 .plandl-segmented button:focus-visible { outline-offset: -3px; }
 
-.plandl-chip input:focus-visible + span {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+/* Names kept for screen readers only: the icons' everywhere, the word Storey on a phone. */
+.plandl-chip .plandl-word,
+.plandl-more > summary .plandl-word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-/* A phone: Rotate, Mirror and the word Storey keep their glyph or their select, and their names for screen readers. */
+/* A phone: 2D / 3D and Sun keep their names; Source moves into the menu, and the buttons and gaps tighten so that the
+   Storey select keeps room for the start of its name (its list shows the whole names). */
 @media (max-width: 480px) {
-  .plandl-view-bar { column-gap: var(--space-xs); }
-  .plandl-display-bar { column-gap: var(--space-sm); }
-  .plandl-show { font-size: var(--text-xs); }
-  .plandl-segmented button { min-width: 2.25rem; padding: 0 var(--space-xs); }
+  .plandl-view-bar { column-gap: 6px; }
+  .plandl-show { gap: 2px; }
+  .plandl-segmented button { min-width: 2rem; padding: 0 6px; }
+  .plandl-view-bar > .plandl-sun-toggle { padding: 0 6px; }
+  .plandl-chip > span { width: 28px; }
+  .plandl-controls details.plandl-more > summary { min-width: 28px; padding: 0; }
+  .plandl-storey-label { flex: 1 1 3.5rem; }
+  .plandl-storey-label select { width: 100%; min-width: 0; }
+  .plandl-view-bar > .plandl-source-toggle { display: none; }
+  .plandl-source-item { display: flex; }
 
-  .plandl-controls .plandl-word {
+  .plandl-controls .plandl-storey-label .plandl-word {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -222,9 +313,6 @@ details.plandl-source-panel > summary span {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-
-  .plandl-tool { min-width: 32px; justify-content: center; }
-  .plandl-chip span { padding: 0 var(--space-xs); }
 }
 
 /* The model takes the drawing's place, as tall as the drawing was. */
@@ -426,17 +514,29 @@ details.plandl-source-panel > summary span {
   .plandl-sun-panel input[type="range"] { flex: 1; width: auto; min-width: 0; }
 }
 
-/* Roof means nothing from inside the house: dimmed while walking. */
-.plandl-roof-label:has(input:disabled) {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
 /* On a narrow phone, Walk, Top and Reset view stay right of the compass, wrapping upwards rather than over it. */
 @media (max-width: 480px) {
   .plandl-3d-camera {
     left: calc(var(--space-xs) + 52px + var(--space-2xs));
     flex-wrap: wrap-reverse;
     justify-content: flex-end;
+  }
+}
+
+/* The narrowest phones: Sun keeps its sun, and its name only for screen readers, so Storey still has room. */
+@media (max-width: 360px) {
+  .plandl-view-bar { column-gap: 4px; }
+  .plandl-segmented button { min-width: 1.75rem; padding: 0 4px; }
+  .plandl-chip > span { width: 26px; }
+  .plandl-controls details.plandl-more > summary { min-width: 22px; }
+  .plandl-storey-label select { padding: 0 2px; }
+  .plandl-view-bar > .plandl-sun-toggle { min-width: 32px; padding: 0; justify-content: center; }
+  .plandl-view-bar > .plandl-sun-toggle .plandl-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

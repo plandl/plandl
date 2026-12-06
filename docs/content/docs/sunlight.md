@@ -5,7 +5,7 @@ description: "Set a place, which way north is, a day and a time, and see where d
 weight: 9
 ---
 
-The **Sun** button at the end of the row under every plan on plandl.org opens a panel under that row that shows where the sun shines into the house. Pick a place, say which way north is, and move the day and time sliders:
+The **Sun** button beside **2D | 3D** under every plan on plandl.org opens a panel under the controls that shows where the sun shines into the house. Pick a place, say which way north is, and move the day and time sliders:
 
 - On the **drawing**, the floor the sun reaches through windows and openings is shaded orange.
 - In the [**3D view**](../3d-view/), the sun lights the model and casts its shadows, inside and out.
@@ -30,7 +30,7 @@ While the panel is open, a compass shows where north is: on the drawing in its b
 
 ### Which way is north
 
-PlanDL has no north. A room's sides are `TOP`, `BOTTOM`, `LEFT` and `RIGHT` as drawn, because a plan can be turned to suit its site: `plandl orient` and the viewers' **Rotate** and **Mirror** buttons rewrite the source so that the wall named `_TOP` is always drawn at the top. North belongs to the site, not the plan, so it is set in the panel and measured on the drawing as it is shown. If you rotate a plan, north stays where you set it on the page.
+PlanDL has no north. A room's sides are `TOP`, `BOTTOM`, `LEFT` and `RIGHT` as drawn, because a plan can be turned to suit its site: `plandl orient` and **Rotate** and **Mirror** in the viewers' **⋯** menu rewrite the source so that the wall named `_TOP` is always drawn at the top. North belongs to the site, not the plan, so it is set in the panel and measured on the drawing as it is shown. If you rotate a plan, north stays where you set it on the page.
 
 ## How it is worked out
 

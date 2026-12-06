@@ -6,7 +6,7 @@ description: "PlanDL dining tables side by side: a rectangle, a round table for 
 
 {{< plandl-view name="table-shapes" alt="PlanDL plan of four dining rooms either side of a hall, one table shape in each: a rectangular and an oval table along the top, a round table and a small round table against its wall along the bottom" source=true >}}
 
-Four dining rooms open off one hall, one table in each, so the only thing that changes from room to room is the table. Each room is just large enough for its table and the clear floor round it, 3.8 or 4 × 3.2 m inside; a door landing may overlap a table's clear floor, since clearances may share floor. Turn on **Clearances** under the drawing to compare the clear floor each one needs.
+Four dining rooms open off one hall, one table in each, so the only thing that changes from room to room is the table. Each room is just large enough for its table and the clear floor round it, 3.8 or 4 × 3.2 m inside; a door landing may overlap a table's clear floor, since clearances may share floor. Turn on **Clearances**, the dashed-square icon under the drawing, to compare the clear floor each one needs.
 
 - **Rectangle** is a plain table, `WIDTH=1600mm DEPTH=900mm`: two chairs on each long side, one at each end, and 1.1 m of clear floor on every side, corners included.
 - **Oval** is `WIDTH=1800mm SHAPE=OVAL`, 1000 mm deep by default. It is drawn as a stadium, two semicircles joined by straight sides, and seats 6: one chair at each end and two on each side.

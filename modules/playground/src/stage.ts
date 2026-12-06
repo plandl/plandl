@@ -7,7 +7,7 @@ import { dragCompass } from "./compass-drag.js";
 import { createSunPanel } from "./sun-panel.js";
 
 // The 2D / 3D switch and the Sun panel of one plan, shared by the plan viewers and the playground (controls.ts).
-// "3D" swaps the drawing for a three.js model you can orbit, pan and zoom, with a "Roof" checkbox in the view bar and
+// "3D" swaps the drawing for a three.js model you can orbit, pan and zoom, with a Roof toggle among the controls and
 // "Walk", "Top" and "Reset view" in the model's corner; the storey select cuts the model away above the storey chosen.
 // "Walk" puts you inside, at eye height, on that storey, with a hint along the model's top edge on how to move.
 // "Sun" opens the panel: in 2D the sunlit floor is drawn over the plan, in 3D the sun lights the model and casts its
@@ -119,7 +119,7 @@ export class PlanStage {
     this.box.append(this.status, this.hint, camera, this.compass);
     parts.canvas.replaceChildren(this.drawing, this.box);
 
-    // The Sun panel opens directly under the view bar that holds its button, above the display strip.
+    // The Sun panel opens directly under the line of controls that holds its button.
     this.panel = createSunPanel(() => this.sunChanged(), parts.planKey);
     controls.viewBar.after(this.panel.element);
     controls.sun.setAttribute("aria-controls", this.panel.element.id = `plandl-sun-${Math.random().toString(36).slice(2, 10)}`);
@@ -168,8 +168,8 @@ export class PlanStage {
   }
 
   /**
-   * Shows the drawing or the model. The rows keep their shape: the CSS swaps Rotate and Mirror for Roof in the view bar's
-   * slot, and the display strip's toggles, which only change the drawing, are dimmed and disabled rather than removed.
+   * Shows the drawing or the model. The line keeps its shape left of the icons: the CSS swaps the Grid, Labels and
+   * Clearances icons for Roof, which sit right of 2D / 3D, Sun and Storey.
    */
   private layout(): void {
     const three = this.mode === "3d";
@@ -179,10 +179,9 @@ export class PlanStage {
     controls.root.dataset.mode = this.mode;
     controls.mode2d.setAttribute("aria-pressed", String(!three));
     controls.mode3d.setAttribute("aria-pressed", String(three));
-    for (const input of [controls.grid, controls.clearances, controls.labels, ...controls.units]) input.disabled = three;
-    const show = controls.displayBar.querySelector<HTMLElement>(".plandl-show");
-    if (show) show.title = three ? "These change the 2D drawing" : "";
-    // Roof means nothing from inside: dimmed while walking, never removed, so the view bar keeps its shape.
+    // m / ft only changes the drawing's numbers; Rotate and Mirror leave the menu in 3D (CSS).
+    for (const button of controls.units) button.disabled = three;
+    // Roof means nothing from inside: dimmed while walking, never removed, so the line keeps its shape.
     controls.roof.disabled = this.viewer?.isWalking === true;
   }
 
