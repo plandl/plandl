@@ -49,7 +49,11 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
   CAR: 4700,
   BENCH: 600,
   HEATER: 450,
-  POOL: 4000
+  POOL: 4000,
+  // A TREE or BUSH is round: its DEPTH is always its WIDTH (see PLANTS).
+  TREE: 0,
+  BUSH: 0,
+  BARBECUE: 600
 });
 
 /** Typical widths along the wall, published in the spec so authors do not have to guess. */
@@ -75,8 +79,16 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   CAR: "1700-1900mm across the car, mirrors not counted; it parks nose to its wall, so DEPTH is its length: 4200mm small, 4700mm family, 5000mm large",
   BENCH: "600mm a person; a sauna's upper bench 500-600mm deep, 600-900mm to lie on",
   HEATER: "400-500mm; a sauna heater (stove), only in a SAUNA",
-  POOL: "the water: 6000-10000mm long, 3000-5000mm DEPTH; a plunge pool 2000-3000mm"
+  POOL: "the water: 6000-10000mm long, 3000-5000mm DEPTH; a plunge pool 2000-3000mm",
+  TREE: "the crown across: 3000-5000mm a small garden tree (birch, rowan, crab apple), 6000-10000mm a large one",
+  BUSH: "500-1500mm across; a hedge is a row of them",
+  BARBECUE: "600mm a kettle grill, 1200-1500mm a gas grill with its side shelves"
 });
+
+/** Plants are round: WIDTH is how far they spread, and their DEPTH is always their WIDTH. */
+export const PLANTS: readonly FurnitureType[] = ["TREE", "BUSH"];
+/** TREE: the trunk, a square this wide at the middle of its crown, the only part of it on the ground, mm. */
+export const TREE_TRUNK = 400;
 
 /**
  * Clearance: the floor next to a piece of furniture that has to stay free so it can be used, in mm.
@@ -110,6 +122,8 @@ export const KITCHEN_CLEARANCE = 1000;
 export const HEATER_SAFETY_DISTANCE = 500;
 /** POOL: the clear deck round the water, mm: 4ft, the width US public-pool codes ask (Idaho, Massachusetts, Oklahoma). */
 export const POOL_DECK = 1200;
+/** BARBECUE: how far anything that burns keeps from it on every side, mm (Weber's manuals: 24in, 610mm). */
+export const BARBECUE_CLEARANCE = 600;
 /** TV_STAND: how deep the viewing zone in front of it is, mm. */
 export const TV_VIEWING_CLEARANCE = 1200;
 /** A bathroom or utility basin needs less room than a kitchen sink. */
@@ -174,7 +188,10 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   CAR: { depth: 700, front: false, back: true, ends: true, reason: "beside both long sides where the doors open, to get in and out, and across its nose, between it and its wall, to walk round it; nothing behind its tail, where it drives in" },
   BENCH: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
   HEATER: { depth: HEATER_SAFETY_DISTANCE, front: true, reason: "in front: the heater's safety distance, kept free of benches and anything else that burns; heaters ask 50-870mm, so write CLEARANCE= from your heater's manual" },
-  POOL: { depth: POOL_DECK, front: true, ends: true, reason: "a deck on the front and at both ends, with the corners: public-pool codes ask 4ft (1.2m) of clear deck round the water; none behind it, so it may stand against a wall or at the edge of a terrace" }
+  POOL: { depth: POOL_DECK, front: true, ends: true, reason: "a deck on the front and at both ends, with the corners: public-pool codes ask 4ft (1.2m) of clear deck round the water; none behind it, so it may stand against a wall or at the edge of a terrace" },
+  TREE: { depth: 0, front: false, reason: "none: its crown is overhead and only its trunk stands on the ground, so furniture may stand under it, but not a BARBECUE" },
+  BUSH: { depth: 0, front: false, reason: "none" },
+  BARBECUE: { depth: BARBECUE_CLEARANCE, front: true, back: true, ends: true, reason: "on every side, with the corners: anything that burns keeps 600mm away (Weber's manuals: 24in, 610mm), a house wall, a bush or a tree's crown included, and the cook stands in front" }
 });
 
 /**
@@ -205,6 +222,15 @@ export const CARPORT_POST = 120;
 export const CARPORT_POST_SPACING = 6000;
 /** A carport needs a way in this wide, clear between its posts, on an edge to the outside, mm (a 2.4m parking bay; single garage doors are 2.25-2.4m). */
 export const CARPORT_MIN_ENTRY = 2400;
+
+/**
+ * Gardens. A TREE is drawn as its crown, WIDTH across; only its trunk stands on the ground. A BARBECUE keeps anything
+ * that burns 600mm away: Weber's manuals ask that no combustible material be within 24in (610mm) of the grill. The US
+ * fire codes (IFC 308.1.4, NFPA 1) keep open-flame cooking 10ft (3m) from combustible construction, but not at one- and
+ * two-family houses. Tree roots reach out about as far as the tree is tall: on shrinkable clay NHBC Standards 4.2 deepens
+ * foundations within 1.25 times the mature height of a high-water-demand tree (oak, poplar, willow).
+ */
+export const GARDEN_SOURCE = "a TREE is drawn as its crown, WIDTH across, and only its 400mm trunk stands on the ground. A BARBECUE keeps anything that burns 600mm away on every side: Weber's manuals ask no combustible material within 24in (610mm); US fire codes (IFC 308.1.4, NFPA 1) ask 10ft (3m) from the building at flats, not at one- and two-family houses, so write CLEARANCE=3m there. Tree roots reach about as far as the tree is tall: on clay soils NHBC Standards 4.2 deepens foundations within 1.25 times the mature height of a thirsty tree (oak, poplar, willow), so plant big trees well away from the house";
 
 /** POOL: how far each entry step reaches into the water, and how many steps are drawn, mm. */
 export const POOL_STEP = 300;

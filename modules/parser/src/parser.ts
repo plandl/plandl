@@ -53,6 +53,8 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
   if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, ...SHOWER_SHAPES], inferred: ["DEPTH"] };
   if (command === "POOL") return { explicit: [...FURNITURE_FIELDS, "STEPS"], inferred: ["DEPTH"] };
+  // A TREE or BUSH is round, WIDTH across, so it takes no DEPTH.
+  if (command === "TREE" || command === "BUSH") return { explicit: FURNITURE_FIELDS.filter((field) => field !== "DEPTH"), inferred: [] };
   if ((FURNITURE_TYPES as readonly string[]).includes(command)) return { explicit: FURNITURE_FIELDS, inferred: ["DEPTH"] };
   return undefined;
 }
@@ -338,7 +340,11 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (!allowed.includes(field)) {
       parser.error(
         "UNKNOWN_PARAMETER",
-        infer ? `${field} cannot be inferred for ${keyword}.` : `Unknown ${keyword} parameter ${field}.`,
+        infer
+          ? `${field} cannot be inferred for ${keyword}.`
+          : field === "DEPTH" && (keyword === "TREE" || keyword === "BUSH")
+            ? `A ${keyword} is round, WIDTH across, so it takes no DEPTH. Remove DEPTH${keyword === "TREE" ? " and give the crown's width as WIDTH" : ""}.`
+            : `Unknown ${keyword} parameter ${field}.`,
         fieldToken
       );
       return null;
