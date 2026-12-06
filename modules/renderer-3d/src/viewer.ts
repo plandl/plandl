@@ -4,6 +4,7 @@ import {
   BufferGeometry,
   Color,
   DirectionalLight,
+  FrontSide,
   HemisphereLight,
   Mesh,
   MeshStandardMaterial,
@@ -129,8 +130,13 @@ export class PlanViewer3D {
   private readonly light = new DirectionalLight("#ffffff", 2.2);
   private readonly ground: Mesh;
   private readonly materials = new Map<Material, MeshStandardMaterial>();
-  /** Draws nothing but still casts shadows: cut-away storeys keep shading the ones below. */
-  private readonly ghost = new MeshStandardMaterial({ colorWrite: false, depthWrite: false });
+  /**
+   * Draws nothing but still casts shadows: cut-away storeys keep shading the ones below. Its shadows are cast from the
+   * faces towards the light (three.js uses the far faces by default): the far faces of a hidden roof sit just above the
+   * wall tops, and left patches of shadow on them wherever two pieces met, at the joins. From the near faces, every
+   * wall top under the hidden roof is in its shade, as the floors are.
+   */
+  private readonly ghost = new MeshStandardMaterial({ colorWrite: false, depthWrite: false, shadowSide: FrontSide });
   private buckets: Bucket[] = [];
   private model?: Scene3D;
   private options: ViewOptions = {};
