@@ -236,11 +236,27 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
  * as drawn. Returns the source unchanged when it has errors or there is nothing to turn.
  */
 export function orientSource(source: string, quarterTurns: number, mirror = false): string {
+  return orient(source, quarterTurns, mirror) ?? source;
+}
+
+/**
+ * The source of a placed plan mirrored and turned, as orientSource writes it; undefined when it cannot be turned (it
+ * has errors).
+ */
+export function orientPlacedSource(source: string, quarterTurns: number, mirror: boolean): string | undefined {
+  return orient(source, quarterTurns, mirror);
+}
+
+function orient(source: string, quarterTurns: number, mirror: boolean): string | undefined {
   const steps = stepsFor(quarterTurns, mirror);
   if (steps.length === 0) return source;
   const parsed = parsePlan(source);
+  if (parsed.document.definitions.some((definition) => definition.kind === "plan")) {
+    // A placed plan's corner X, Y would land on a corner of it that need not be on a grid line.
+    throw new Error("a plan that places other plans cannot be turned or mirrored: the corners of the plans it places would no longer lie on its grid lines. Turn each placed plan with ROTATE and MIRROR on its PLAN line instead.");
+  }
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
-  if (!plan.grid || plan.diagnostics.some((diagnostic) => diagnostic.severity === "error")) return source;
+  if (!plan.grid || plan.diagnostics.some((diagnostic) => diagnostic.severity === "error")) return undefined;
   const counts: [number, number] = [plan.grid.x.length - 1, plan.grid.y.length - 1];
   const lines = source.replace(/^﻿/, "").split(/\r?\n/);
   const drop = new Set<number>();
@@ -253,7 +269,7 @@ export function orientSource(source: string, quarterTurns: number, mirror = fals
     }
     const [content, comment] = splitComment(lines[index] ?? "");
     const line = new Line(content.trim());
-    if (!rewrite(definition, line, plan, steps, counts, mirror)) return source;
+    if (!rewrite(definition, line, plan, steps, counts, mirror)) return undefined;
     const indent = /^\s*/.exec(content)?.[0] ?? "";
     lines[index] = `${indent}${line.toString()}${comment ? ` ${comment.trim()}` : ""}`;
   }

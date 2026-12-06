@@ -106,7 +106,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   OPENINGS_OVERLAP: "two openings overlap on the same wall",
   OPENING_SPANS_ROOMS: "a door or opening spans the walls of two different rooms",
   ENCLOSED_EMPTY_CELL: "a grid cell surrounded by rooms belongs to no room",
-  UNUSED_GRID_LINE: "a GRID line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey, so it can be dropped",
+  UNUSED_GRID_LINE: "a GRID line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey (nor, on a site, the plot's edge or a PLAN's corner), so it can be dropped",
   STOREY_NOT_REACHED: "no space on a storey can be reached from an entrance, because no connected stair arrives there",
   STAIR_NOT_CONNECTED: "a stair has no door or opening on one of the two storeys it joins",
   STAIR_WRONG_END: "on the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head",
@@ -115,6 +115,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   UNSUPPORTED_ROOM: "an upper-storey room stands over no room of the storey below and is not marked OVERHANG=TRUE",
   VOID_NOT_OVER_ROOM: "a VOID does not open onto a room of the storey below",
   BEARING_NOT_STACKED: "a bearing wall on an upper storey has no wall under it on the storey below",
+  PLAN_WARNINGS: "a plan placed with PLAN has warnings of its own",
   INFER_MISMATCH: "a value written after INFER differs from what the compiler computes"
 };
 
@@ -386,6 +387,25 @@ export interface PlanSummary {
   circulationShare: number;
   /** With storeys: each storey's net area, lowest first. */
   storeys?: Array<{ name: string; label?: string; height: number; area: number }>;
+  /** Plans placed with PLAN lines, in source order; their areas are not in netArea. */
+  plans?: PlacementSummary[];
+}
+
+export interface PlacementSummary {
+  name: string;
+  label?: string;
+  hash: string;
+  source: string;
+  x: number;
+  y: number;
+  rotate: number;
+  mirror: boolean;
+  /** Outer size after the turn, mm. */
+  outerDimensions: [number, number];
+  /** Net floor area, all storeys, mm². */
+  area: number;
+  /** How many storeys it has (1 without STOREY lines). */
+  storeys: number;
 }
 
 /** Spaces directly connected to a room or terrace (or its merged members) through doors and openings. */
@@ -431,6 +451,19 @@ export function summarizePlan(plan: ResolvedPlan): PlanSummary {
   const netArea = roots.reduce((sum, room) => sum + room.area, 0) + stairArea;
   const circulationArea = roots.filter((room) => room.roomType === "CIRCULATION").reduce((sum, room) => sum + room.area, 0) + stairArea;
   const summary: PlanSummary = { rooms, netArea, circulationArea, circulationShare: netArea > 0 ? circulationArea / netArea : 0 };
+  if (plan.plans) summary.plans = plan.plans.map((placement) => ({
+    name: placement.name,
+    ...(placement.label !== undefined ? { label: placement.label } : {}),
+    hash: placement.hash,
+    source: placement.source,
+    x: placement.x,
+    y: placement.y,
+    rotate: placement.rotate,
+    mirror: placement.mirror,
+    outerDimensions: placement.outerDimensions,
+    area: placement.area,
+    storeys: placement.plan.storeys?.length ?? 1
+  }));
   if (plan.storeys) summary.storeys = plan.storeys.map((storey) => ({
     name: storey.name,
     ...(storey.label !== undefined ? { label: storey.label } : {}),
@@ -533,6 +566,19 @@ function checkClaims(plan: ResolvedPlan, document: PlanDocument): void {
       const access = stringList(claims.ACCESS);
       const actual = accessOf(plan, room.name);
       if (access && !sameSet(access, actual)) mismatch(room.name, "ACCESS", fmtList(access), fmtList(actual), definition.location);
+    }
+    if (definition.kind === "plan") {
+      const placement = plan.plans?.find((candidate) => candidate.name === definition.name);
+      if (!placement) continue;
+      const dims = claims.OUTER_DIMENSIONS;
+      if (Array.isArray(dims) && dims.length === 2) {
+        const values = dims.map((entry) => scalarLength(entry));
+        if (values.some((value, axis) => value === undefined || lengthDiffers(value, placement.outerDimensions[axis]!))) {
+          mismatch(`PLAN ${placement.name}`, "OUTER_DIMENSIONS", raw(dims), `[${m(placement.outerDimensions[0])},${m(placement.outerDimensions[1])}]`, definition.location);
+        }
+      }
+      const area = scalarArea(claims.AREA);
+      if (area !== undefined && areaDiffers(area, placement.area)) mismatch(`PLAN ${placement.name}`, "AREA", raw(claims.AREA!), sqm(placement.area).replace(" m²", "sqm"), definition.location);
     }
     if (definition.kind === "furniture") {
       const furniture = plan.furniture.find((candidate) => candidate.location.line === definition.location.line);
@@ -1482,8 +1528,11 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
   const grid = plan.grid;
   const definition = document.definitions.find((candidate) => candidate.kind === "grid");
   const spaces = allSpaces(plan);
-  if (!grid || !definition || spaces.length === 0) return;
+  const placed = plan.plans ?? [];
+  if (!grid || !definition || spaces.length + placed.length === 0) return;
   const bearings = document.definitions.filter((candidate) => candidate.kind === "bearing");
+  // A site, a plan that places plans: its outer lines are the edge of the plot, and a placed plan's corner is on a line.
+  const edge = plan.plans ? " or the corner of no PLAN" : "";
   for (const axis of ["X", "Y"] as const) {
     const lines = axis === "X" ? grid.x : grid.y;
     const entries = axis === "X" ? definition.linesX : definition.linesY;
@@ -1493,6 +1542,11 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
       const range = axis === "X" ? space.x : space.y;
       used.add(range[0]);
       used.add(range[1]);
+    }
+    if (plan.plans) {
+      used.add(0);
+      used.add(lines.length - 1);
+      for (const placement of placed) used.add(axis === "X" ? placement.x : placement.y);
     }
     const lowest = Math.min(...used);
     for (let index = 0; index < lines.length; index += 1) {
@@ -1506,7 +1560,7 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
         warn(
           plan,
           "UNUSED_GRID_LINE",
-          `${unused} is the edge of no ROOM, TERRACE, STAIR or VOID; the lowest line used on ${axis} is ${lowest}, at ${m(lines[lowest]!)}. ` +
+          `${unused} is the edge of no ROOM, TERRACE, STAIR or VOID${edge}; the lowest line used on ${axis} is ${lowest}, at ${m(lines[lowest]!)}. ` +
             `Line 0 always exists, so move the grid ${m(lines[lowest]!)} down to start there: write ${field}=[${fromOrigin(entries, lines, lowest).join(",")}]${bearing}, and lower every ${axis} index by ${lowest}.`,
           grid.location
         );
@@ -1516,7 +1570,7 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
       warn(
         plan,
         "UNUSED_GRID_LINE",
-        `${unused} (${entries[index - 1]!.raw} in ${field}) is the edge of no ROOM, TERRACE, STAIR or VOID. ` +
+        `${unused} (${entries[index - 1]!.raw} in ${field}) is the edge of no ROOM, TERRACE, STAIR or VOID${edge}. ` +
           `Drop it: write ${field}=[${withoutLine(entries, lines, index).join(",")}]${bearing}${above}.`,
         entries[index - 1]!.location
       );
