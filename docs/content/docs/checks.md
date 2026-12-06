@@ -54,7 +54,7 @@ Plans with [storeys](../language/#storeys-stairs-and-voids) add a few more: a sp
 | `NO_WINDOW` | A `LIVING`, `KITCHEN`, `DINING`, `BEDROOM`, or `OFFICE` room has no window in an outer wall. |
 | `WINDOW_IN_INNER_WALL` | A window sits in a wall between two rooms. |
 | `MISSING_FIXTURE` | A typed room lacks its fixtures (see below). |
-| `MISPLACED_FIXTURE` | A toilet, shower, or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC, or hall, a `CAR` anywhere but a [carport](../language/#carports) or a [garage](../language/#garages-and-garage-doors), a `HEATER` outside a [sauna](../language/#saunas), or a [`POOL`](../language/#swimming-pools) in a typed room or a carport. |
+| `MISPLACED_FIXTURE` | A toilet, shower, or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC, or hall, a `CAR` anywhere but a [carport](../language/#carports) or a [garage](../language/#garages-and-garage-doors), a `HEATER` outside a [sauna](../language/#saunas), a [`POOL`](../language/#swimming-pools) in a typed room or a carport, or a [`TREE`, `BUSH`, or `BARBECUE`](../language/#gardens-trees-bushes-and-barbecues) in a room or under a carport's roof. |
 | `ROOM_TOO_SMALL` | A typed room is below its minimum area or width, or a garage below its minimum length. |
 | `CARPORT_TOO_SMALL` | A carport is smaller inside than 3.0 × 5.5 m, the least for one car with room to open its doors and walk round it. |
 | `CARPORT_NO_ENTRY` | A carport has no edge to the outside with a way in at least 2.4 m wide between its posts, so no car can drive in. |
@@ -115,4 +115,6 @@ The sauna and garage sizes come from these sources:
 
 - **Sauna:** sauna guides give 600 mm of bench a person, on an upper bench 500–600 mm deep (Harvia's sauna interiors use 500 or 600 mm, with a 400 mm lower bench). The smallest home saunas, for two, are about 1.2 × 1.5 m. Heater manuals give the safety distance in front of the heater, free of benches and anything else that burns: 50–870 mm depending on the model (Helo's Himalaya asks 870 mm, the Saunum Spa Session 50 mm). PlanDL keeps 500 mm; write the figure from your heater's manual with `CLEARANCE`.
 - **Garage:** the UK's *Manual for Streets* (DfT, 2007) asks at least 3.0 × 6.0 m inside a garage for one car. PlanDL asks 3.2 m wide, so the 1.8 m `CAR` keeps its 700 mm on each side to open its doors. Standard garage doors are 2.4 m wide for one car and 4.8 m for two, 2.1 m high.
+- **Barbecue:** Weber's grill manuals ask that no combustible material be within 24 in (610 mm) of the grill; PlanDL keeps 600 mm on every side. The US fire codes (IFC 308.1.4, NFPA 1) keep open-flame cooking 10 ft (3 m) from combustible construction, except at one- and two-family houses.
+- **Trees:** NHBC Standards chapter 4.2, *Building near trees*, sets foundation depths on shrinkable soils by a tree's mature height and its distance from the house.
 - **Pool:** US public-pool codes ask a continuous deck at least 4 ft (1.2 m) wide round the water (for example Idaho 16.02.14, Massachusetts 105 CMR 435.13, Oklahoma 310:315-7-6). A `POOL` keeps 1.2 m on its front and ends; see [Defaults](../defaults/#saunas-pools-and-garages).

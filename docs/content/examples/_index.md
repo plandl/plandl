@@ -1,7 +1,7 @@
 ---
 title: Examples
 seoTitle: "Floor plan examples, validated at every build"
-description: "PlanDL floor plan examples, validated and rendered at every build: one- and two-storey houses, stair, shower and table shapes, an open plan, a terrace, a carport, a sauna, pool and garage, compound rooms, and diagonal walls."
+description: "PlanDL floor plan examples, validated and rendered at every build: one- and two-storey houses, stair, shower and table shapes, an open plan, a terrace, a carport, a sauna, pool and garage with a garden, compound rooms, and diagonal walls."
 ---
 
 These examples are validated and rendered during every documentation build.
@@ -16,7 +16,7 @@ These examples are validated and rendered during every documentation build.
 {{< plandl-example href="open-plan/" plan="open-plan" title="Open plan" >}}Two rooms on a shared grid, inferred dimensions, and attached furniture.{{< /plandl-example >}}
 {{< plandl-example href="terrace/" plan="terrace" title="Terrace" >}}A zero-thickness terrace with outdoor furniture.{{< /plandl-example >}}
 {{< plandl-example href="carport/" plan="carport" title="Carport" >}}A small house with a carport against its side wall: a roof on posts over open ground, and a car parked with room to open its doors.{{< /plandl-example >}}
-{{< plandl-example href="sauna-pool-garage/" plan="sauna-pool-garage" title="Sauna, pool and garage" >}}A house with a garage behind a sectional door, a sauna that opens outward into a washroom with a shower, and a pool on the terrace with its deck clear.{{< /plandl-example >}}
+{{< plandl-example href="sauna-pool-garage/" plan="sauna-pool-garage" title="Sauna, pool and garage" >}}A house with a garage behind a sectional door, a sauna that opens outward into a washroom with a shower, and a pool in the garden with its deck clear, a tree, bushes and a barbecue.{{< /plandl-example >}}
 {{< plandl-example href="diagonal-walls/" plan="diagonal-walls" title="Diagonal walls" >}}Half rooms behind diagonal walls: an angled inner wall with a door between the bedroom and the living room, and a corner of the house cut off by an outer diagonal with a window.{{< /plandl-example >}}
 {{< plandl-example href="auto-extend/" plan="auto-extend" title="Compound rooms" >}}A bedroom and wardrobe merged into one complex space.{{< /plandl-example >}}
 </ul>

@@ -136,7 +136,10 @@ export const FURNITURE_TYPES = [
   "CAR",
   "BENCH",
   "HEATER",
-  "POOL"
+  "POOL",
+  "TREE",
+  "BUSH",
+  "BARBECUE"
 ] as const;
 
 export type FurnitureType = typeof FURNITURE_TYPES[number];

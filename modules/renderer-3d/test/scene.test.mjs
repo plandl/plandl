@@ -208,3 +208,26 @@ test("sauna, pool and garage: bench and heater blocks, the pool's water below th
   assert.deepEqual(xRange(door), [450, 2950]);
   assert.ok(!scene.solids.some((solid) => solid.id.startsWith("door@15:")));
 });
+
+test("garden: a tree is a trunk under a round crown, a bush a round mound, a barbecue a block", () => {
+  const plan = load(readFileSync("examples/sauna-pool-garage.plandl", "utf8"));
+  const scene = buildScene(plan);
+  const lineOf = (type) => plan.furniture.find((item) => item.type === type).location.line;
+  const tree = lineOf("TREE");
+  const crown = scene.solids.find((solid) => solid.id === `furniture@${tree}`);
+  const trunk = scene.solids.find((solid) => solid.id === `furniture@${tree}:trunk`);
+  assert.equal(crown.material, "foliage");
+  assert.equal(crown.footprint.length, 16);
+  assert.equal(crown.top, FURNITURE_HEIGHTS.TREE);
+  assert.equal(trunk.top, crown.bottom);
+  assert.equal(trunk.bottom, 0);
+  assert.ok(Math.abs(area(trunk.footprint) - 400 * 400) < 1);
+  // The 3m crown: a 16-gon inscribed in its 3m circle.
+  assert.ok(Math.abs(area(crown.footprint) - 8 * 1500 ** 2 * Math.sin(Math.PI / 8)) < 10);
+  const bush = scene.solids.find((solid) => solid.id === `furniture@${lineOf("BUSH")}`);
+  assert.equal(bush.material, "foliage");
+  assert.equal(bush.bottom, 0);
+  assert.equal(bush.top, FURNITURE_HEIGHTS.BUSH);
+  const grill = scene.solids.find((solid) => solid.id === `furniture@${lineOf("BARBECUE")}`);
+  assert.equal(grill.top, FURNITURE_HEIGHTS.BARBECUE);
+});

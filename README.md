@@ -171,14 +171,14 @@ Inner and bearing walls are centered on grid lines. Outer walls put half the app
 
 ## Furniture
 
-The furniture commands are `BED`, `DESK`, `CABINET`, `SINK`, `FRIDGE`, `OVEN`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, and `POOL`:
+The furniture commands are `BED`, `DESK`, `CABINET`, `SINK`, `FRIDGE`, `OVEN`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, and `BARBECUE`:
 
 ```text
 BED WALL=Bedroom_BOTTOM OFFSET=1m PADDING=50mm WIDTH=1.8m
 SOFA WALL=Living_TOP OFFSET=500mm WIDTH=2.5m DEPTH=900mm
 ```
 
-`BED` takes `NIGHTSTANDS=START|END|BOTH`, nightstands that are part of the bed. `SOFA` takes `CORNER=START|END` for an L-shaped corner sofa or `CHAISE=START|END` for a chaise longue, with an optional `RETURN` for how far that end reaches from the wall. `TABLE` takes `CHAIRS=[FRONT,START,END]`, the sides chairs stand on; leave out `BACK` to stand it against its wall. `SHAPE=ROUND` makes the top a circle `WIDTH` across, and `SHAPE=OVAL` a stadium `WIDTH` long and `DEPTH` deep, with chairs spaced round the edge and a ring of clear floor round it. `ARMCHAIR` is a single seat, `TV_STAND` a low cabinet with the screen on it, and `LOUNGER` a sun lounger for terraces. A `WARDROBE` is 700 mm deep by default and never less than 600 mm. `CAR` parks in a carport or a garage. `BENCH` and `HEATER` furnish a sauna. `POOL` is a swimming pool on a terrace or in an untyped room, with a 1.2 m deck clear round it and `STEPS=START|END` for entry steps (a ladder without).
+`BED` takes `NIGHTSTANDS=START|END|BOTH`, nightstands that are part of the bed. `SOFA` takes `CORNER=START|END` for an L-shaped corner sofa or `CHAISE=START|END` for a chaise longue, with an optional `RETURN` for how far that end reaches from the wall. `TABLE` takes `CHAIRS=[FRONT,START,END]`, the sides chairs stand on; leave out `BACK` to stand it against its wall. `SHAPE=ROUND` makes the top a circle `WIDTH` across, and `SHAPE=OVAL` a stadium `WIDTH` long and `DEPTH` deep, with chairs spaced round the edge and a ring of clear floor round it. `ARMCHAIR` is a single seat, `TV_STAND` a low cabinet with the screen on it, and `LOUNGER` a sun lounger for terraces. A `WARDROBE` is 700 mm deep by default and never less than 600 mm. `CAR` parks in a carport or a garage. `BENCH` and `HEATER` furnish a sauna. `POOL` is a swimming pool on a terrace or in an untyped room, with a 1.2 m deck clear round it and `STEPS=START|END` for entry steps (a ladder without). `TREE` and `BUSH` are round, `WIDTH` across, and only a tree's trunk stands on the ground; a `BARBECUE` keeps anything that burns, the house wall included, 600 mm away. All three stand on an open terrace.
 
 `WALL` combines a room name with `TOP`, `BOTTOM`, `LEFT`, or `RIGHT`, the room's sides as drawn. They are not compass directions, so a plan can be turned to suit its site without renaming anything. `OFFSET` and `WIDTH` run along the inner wall face from its lowest X or Y coordinate. `PADDING` defaults to zero. `DEPTH` extends into the room and uses the furniture type's standard depth when omitted.
 

@@ -48,7 +48,8 @@ const COLOURS: Readonly<Record<Material, string>> = {
   sanitary: "#fbfcfd",
   appliance: "#c3ccd6",
   car: "#3f6aa6",
-  water: "#4f9fd6"
+  water: "#4f9fd6",
+  foliage: "#6f9a5b"
 };
 
 const SEE_THROUGH: ReadonlySet<Material> = new Set(["glass", "railing"]);

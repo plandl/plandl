@@ -13,6 +13,8 @@ import {
   openingHeights,
   openingInward,
   POOL_WATER_DROP,
+  TREE_CROWN_BASE,
+  TREE_TRUNK,
   RAILING_HEIGHT,
   SLAB_THICKNESS,
   stairFrame,
@@ -51,7 +53,8 @@ export type Material =
   | "sanitary"
   | "appliance"
   | "car"
-  | "water";
+  | "water"
+  | "foliage";
 
 export type SolidKind =
   | "wall"
@@ -357,8 +360,23 @@ const FURNITURE_MATERIALS: Readonly<Record<FurnitureType, Material>> = {
   CAR: "car",
   BENCH: "wood",
   HEATER: "appliance",
-  POOL: "water"
+  POOL: "water",
+  TREE: "foliage",
+  BUSH: "foliage",
+  BARBECUE: "appliance"
 };
+
+/** A round plant's outline: a 16-sided polygon inscribed in its square footprint. */
+function roundOutline(footprint: readonly Point[]): Point[] {
+  const xs = footprint.map((point) => point.x);
+  const ys = footprint.map((point) => point.y);
+  const centre = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+  const radius = Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2;
+  return Array.from({ length: 16 }, (_, k) => {
+    const angle = (k * Math.PI) / 8;
+    return { x: centre.x + radius * Math.cos(angle), y: centre.y + radius * Math.sin(angle) };
+  });
+}
 
 /** A garage door's panel, shut, mm thick. */
 const GARAGE_DOOR_PANEL = 50;
@@ -625,6 +643,18 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       if (item.type === "POOL") {
         // The water, POOL_WATER_DROP below the deck, filling the hole in the slab down to the slab's underside.
         add({ id: `furniture${line}`, kind: "furniture", material: "water", storey: index, footprint, bottom: L - SLAB_THICKNESS, top: L - POOL_WATER_DROP });
+      } else if (item.type === "TREE") {
+        // Its trunk, TREE_TRUNK square at the middle, under a round crown from TREE_CROWN_BASE to its height.
+        const crown = roundOutline(item.footprint);
+        const xs = crown.map((point) => point.x);
+        const ys = crown.map((point) => point.y);
+        const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+        const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+        const half = TREE_TRUNK / 2;
+        add({ id: `furniture${line}:trunk`, kind: "furniture", material: "wood", storey: index, footprint: rectangle(cx - half, cy - half, cx + half, cy + half), bottom: L, top: L + TREE_CROWN_BASE });
+        add({ id: `furniture${line}`, kind: "furniture", material: "foliage", storey: index, footprint: crown, bottom: L + TREE_CROWN_BASE, top: L + height });
+      } else if (item.type === "BUSH") {
+        add({ id: `furniture${line}`, kind: "furniture", material: "foliage", storey: index, footprint: roundOutline(item.footprint), bottom: L, top: L + height });
       } else if (item.type === "SHOWER") {
         add({ id: `furniture${line}:tray`, kind: "furniture", material: "sanitary", storey: index, footprint, bottom: L, top: L + SHOWER_TRAY });
         add({ id: `furniture${line}`, kind: "furniture", material: "glass", storey: index, footprint, bottom: L + SHOWER_TRAY, top: L + height });
