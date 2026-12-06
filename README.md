@@ -2,6 +2,17 @@
 
 **Documentation, examples and a live playground: [plandl.org](https://plandl.org/).** The whole language for an agent's prompt: [plandl.org/spec.txt](https://plandl.org/spec.txt).
 
+<table>
+  <tr>
+    <td width="50%"><a href="https://plandl.org/examples/sauna-pool-garage/"><img src="docs/static/readme/sauna-pool-garage-2d.svg" width="100%" alt="Floor plan drawing of a house with a garage, hall, washroom, sauna, living room and kitchen, a terrace with a pool, and a fenced garden with trees, flower beds, a drive and a path. Each room is labelled with its name and area."></a><br><sub><b>2D:</b> the <a href="https://plandl.org/examples/sauna-pool-garage/">sauna, pool and garage</a> example from <code>plandl compile --rotate 90</code></sub></td>
+    <td width="50%"><a href="https://plandl.org/docs/3d-view/"><img src="docs/static/readme/sauna-pool-garage-3d.jpg" width="100%" alt="The same house as a 3D model seen from above at an angle, roof off: furnished rooms with wooden floors, the car in the garage, the pool on the paved terrace, trees and a wooden fence round the garden."></a><br><sub><b>3D:</b> press 3D under any plan on plandl.org (<a href="https://plandl.org/docs/3d-view/">3D view</a>)</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="https://plandl.org/docs/sunlight/"><img src="docs/static/readme/sauna-pool-garage-sun.jpg" width="100%" alt="The 3D model in low morning sun from the south-east: the house, the fence and the trees cast long shadows across the garden, and sunlight falls through a window into the living room."></a><br><sub><b>Sun:</b> London, 1 February, 10:00; press Sun to pick a place, day and time (<a href="https://plandl.org/docs/sunlight/">sunlight</a>)</sub></td>
+    <td width="50%"><a href="https://plandl.org/docs/3d-view/#light-and-surfaces"><img src="docs/static/readme/sauna-pool-garage-night.jpg" width="100%" alt="The 3D model at night: the garden is dark, the rooms are lit warm from inside, and the windows glow and cast pools of light onto the garden."></a><br><sub><b>Night:</b> London, 1 February, 19:00; after sunset the house lights come on (<a href="https://plandl.org/docs/3d-view/#light-and-surfaces">light and surfaces</a>)</sub></td>
+  </tr>
+</table>
+
 **PlanDL 1.0 (work in progress).** Everything described here is version 1.0 of the language. It is still a draft: features are being added before 1.0 is released. Plans declare the version they are written in with `VERSION 1.0` on their first line.
 
 PlanDL is a small, strict, LLM-friendly language for grid-based floor plans. Plans define a rectangular grid, typed rooms and terraces by grid-index ranges, doors that connect named rooms, wall-attached furniture and windows, and wall thicknesses. The compiler validates the geometry, then checks the plan as a home: every room reachable, nothing in the way of a door, windows and fixtures where the room type needs them. Every warning carries the numbers needed to fix it. It infers dimensions, areas, and access, can write those facts back into the source, emits normalized JSON, and renders deterministic SVG. On [plandl.org](https://plandl.org/docs/3d-view/) every plan can also be turned into a 3D model, and lit by the [sun](https://plandl.org/docs/sunlight/) of a chosen place, day and time.
