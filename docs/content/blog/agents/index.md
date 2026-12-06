@@ -55,7 +55,7 @@ house.plandl:85:1: error FURNITURE_OUTSIDE_ROOM SOFA extends beyond Living.
 
 This was the one message in the run that did not say by how much. The agent ran `plandl describe` to read Living's extent in millimetres, tried to test three sofa positions with a shell loop, which its permissions refused, and settled for taking the sofa's 1500 mm `PADDING` off the wall.
 
-The message has numbers now, in the repository and in the next release of the npm package. The same line gets:
+The message has numbers now, from plandl 0.2.0 on. The same line gets:
 
 ```text
 house.plandl:85:1: error FURNITURE_OUTSIDE_ROOM SOFA on Living_TOP (OFFSET 500mm, WIDTH 2400mm)
