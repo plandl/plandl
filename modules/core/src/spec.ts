@@ -136,7 +136,7 @@ STOREY NAME=name [LABEL="text"] [HEIGHT=length] [INFER ELEVATION=length AREA=are
 STAIR NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] UP=TOP|BOTTOM|LEFT|RIGHT [SHAPE=STRAIGHT|L|U|C] [TURN=LEFT|RIGHT] [WINDERS=TRUE] [WIDTH=length] [INFER INNER_DIMENSIONS=[length,length] RISERS=n RISER=length GOING=length ACCESS=[name,...]]
 VOID NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] [INFER INNER_DIMENSIONS=[length,length] AREA=area]
 PLAN NAME=name [LABEL="text"] HASH=plan_id X=grid_index Y=grid_index [ROTATE=0|90|180|270] [MIRROR=TRUE] [INFER OUTER_DIMENSIONS=[length,length] AREA=area]
-PLOT NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index]
+PLOT NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] [FENCE=SOLID|OPEN] [FENCE_TOP|FENCE_BOTTOM|FENCE_LEFT|FENCE_RIGHT=SOLID|OPEN]
 GATE WALL=PlotName_SIDE OFFSET=length WIDTH=length
 WALKWAY [NAME=name] X=[start_index,end_index] Y=[start_index,end_index]
 DEFAULT [INNER_THICKNESS=length] [BEARING_THICKNESS=length] [OUTER_THICKNESS=length]
@@ -322,6 +322,10 @@ GARDENS
   fence (GATE_OUTSIDE_FENCE past its end, GATE_IN_WALL where the house is the boundary). Drawings show the fence with
   posts every ${FENCE_POST_SPACING / 1000}m and each gate open into the plot, two leaves above 1.5m.
     GATE WALL=Garden_BOTTOM OFFSET=5m WIDTH=1m
+- FENCE=SOLID (the default) is a close-boarded fence; FENCE=OPEN a see-through one of rails, pickets or mesh, drawn as
+  a thin rail with pickets and see-through in 3D. FENCE sets every side; FENCE_BOTTOM=OPEN and the like set one side,
+  such as an open fence to the street and a solid one round the back garden.
+    PLOT NAME=Garden X=[0,3] Y=[0,4] FENCE_BOTTOM=OPEN
 - WALKWAY is a paved path or drive: grid cells on the plot, off the house and its terraces (WALKWAY_OVERLAP). NAME is
   optional. check warns WALKWAY_TOO_NARROW below ${WALKWAY_MIN_WIDTH}mm across and WALKWAY_BLOCKED for furniture or a tree's trunk on it.
     WALKWAY NAME=Path X=[1,2] Y=[0,1]
