@@ -1,7 +1,7 @@
 ---
 title: Tooling
 seoTitle: "Tooling: the plandl CLI and npm packages"
-description: "The PlanDL toolchain: the plandl npm package and its commands check, png, compile, publish, infer, orient, describe, defaults, spec, and version, with JSON output for agent workflows."
+description: "The PlanDL toolchain: the plandl npm package and its commands check, png, compile, publish, infer, orient, describe, hash, defaults, spec, and version, with JSON output for agent workflows."
 weight: 8
 ---
 
@@ -47,6 +47,7 @@ plandl infer <file> [--write | -o file]
 plandl orient <file> [--rotate degrees] [--mirror] [--write | -o file]
 plandl compile <file> [--output file.svg] [--grid] [--clearances] [--no-labels] [--storey name] [--rotate degrees] [--mirror] [--units metric|us]
 plandl describe <file>
+plandl hash <file>...
 plandl defaults [--json]
 plandl spec
 plandl version
@@ -61,6 +62,8 @@ Every command exits with `0` on success, `1` when the plan has errors (for `chec
 `png` draws the same picture as `compile` and rasterizes it with [resvg](https://github.com/linebender/resvg). It takes every drawing option of `compile` and writes `<file>.png` beside the plan, or the file given with `-o` (`-o -` writes to standard output). The image is 1600 pixels wide unless `--width` sets another width, or `--scale` multiplies the SVG's own 1200 pixels. Text is set in a bundled subset of Roboto (Apache License 2.0), so the image is the same on every machine whatever fonts it has; system fonts are loaded only for characters Roboto lacks, such as Chinese or Japanese labels.
 
 `orient` rewrites the source turned clockwise by `--rotate` degrees and mirrored left to right by `--mirror`. Wall sides are named as drawn, so it renames them too: the wall drawn at the top is always `_TOP`. It rewrites the grid lines and indexes, `WALL`, `SIDE`, `UP`, `OFFSET`, `AT`, the `START` and `END` of nightstands and sofas, door hinges, and a stair's `TURN`, drops `INFER` facts, and keeps comments as written. `compile --rotate` and the Rotate and Mirror buttons on this site draw the same turned source. In the playground, the buttons rewrite the code in the editor.
+
+`hash` prints a plan's hash, base58 of the SHA-256 of its bytes, which is also its plandl.com id: the value a site's [`PLAN HASH=`](../language/#placing-plans) line names it by. Given several files, it prints each hash followed by its file. A site finds each plan it places by its hash, in the `.plandl` files in its folder and below, in the plan cache, and then on plandl.com; `--offline`, on any command that reads a plan, keeps it from asking plandl.com. `orient` and `--rotate` cannot turn a site: turn each placed plan with `ROTATE` and `MIRROR` on its `PLAN` line.
 
 `infer` and `orient` keep the `VERSION` line as written. `infer` rewrites the source with the facts the compiler computes, after `INFER` on each line: areas and access for rooms, the chosen wall and offset for `BETWEEN` doors, standard furniture depths. It prints to standard output, or updates the file with `--write`. The loop that works well for agents is edit, `check`, `infer`, read the annotated source, and edit again.
 

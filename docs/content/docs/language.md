@@ -264,6 +264,7 @@ The facts are:
 | `ROOM`, `TERRACE` | `INNER_DIMENSIONS`, `AREA`, `ACCESS` (the spaces its doors and openings lead to); a terrace's or carport's `AREA` is its whole grid rectangle, with no walls taken off |
 | `STAIR` | `INNER_DIMENSIONS`, `RISERS`, `RISER` (riser height), `GOING` (tread depth), `ACCESS` (on both storeys) |
 | `VOID` | `INNER_DIMENSIONS`, `AREA` |
+| `PLAN` | `OUTER_DIMENSIONS` (after the turn), `AREA` (the placed plan's net area, all storeys) |
 | `DOOR`, `OPENING` | `CONNECTS`, `SWINGS_INTO`, and for `BETWEEN` also `WALL`, `OFFSET`, `HINGE`, `OPENING` |
 | furniture | `DEPTH`, when the standard depth is used |
 
@@ -410,3 +411,39 @@ DOOR BETWEEN=[Hall,Bedroom] WIDTH=800mm CLEARANCE=1.2m
 ```
 
 `plandl compile --clearances` shades every clearance (furniture amber, doors and openings green, windows blue), and the documentation viewers have a Clearances toggle. Resolved JSON lists each item's `clearance` as rectangles with the side they are on (`FRONT`, `BACK`, `START`, `END`, or a corner: `FRONT_START`, `FRONT_END`, `BACK_START`, `BACK_END`) and their depth.
+
+## Placing plans
+
+A plan can place other plans on its grid: a plot with three houses, say, where each house is a plan of its own. The plan that places them is a site:
+
+```text
+VERSION 1.0
+GRID LINES_X=[2m,16m,30m,42m] LINES_Y=[3m,16m,22m]
+TERRACE NAME=Path LABEL="Shared path" X=[0,4] Y=[0,1]
+PLAN NAME=CarportHouse HASH=2AhYb6bjWSN5ernsmX7oAu1MxZbiiJBHSumT8v2gE5A5 X=1 Y=1
+PLAN NAME=PorchHouse HASH=2ucWvGknYkWfvnKWCc8W96gTY4yKdyyVdcLWCr3Nq1wC X=2 Y=1 ROTATE=90
+PLAN NAME=CornerHouse HASH=9bgQZ5UtSD8eyMtqJmRPx8iu9iKhubeMB13EpuaoaeVm X=3 Y=1 ROTATE=270 MIRROR=TRUE
+```
+
+`HASH` names the placed plan by its content: base58 of the SHA-256 of its bytes (UTF-8, with LF line endings), which is also its id on plandl.com. `plandl hash house.plandl` prints it. A hash names exactly one text, so any edit to the house, even a comment or `plandl infer`, gives it a new hash, and the site goes on naming the old text until you write the new hash on its `PLAN` line. Because a plan's hash covers its own `PLAN` lines, plans can never place each other in a cycle.
+
+The placed plan is mirrored left to right when `MIRROR=TRUE`, then turned clockwise by `ROTATE` degrees, `0` (the default), `90`, `180`, or `270`, exactly as [`plandl orient`](../tooling/) turns a plan, so its walls still run along X and Y. Its outer bottom-left corner, the outside face of its walls, then stands on the grid intersection `X`, `Y`. The grid needs a line where each placed plan starts, but not where it ends. `NAME` is unique across the site's spaces and placed plans, and `LABEL` is drawn above the placed plan instead of its name.
+
+The grid's outer lines are the edge of the plot, drawn dash-dot. Besides `PLAN` lines, a site holds anything a plan holds: terraces for paths and gardens, furniture on them, a room for a shed. A placed plan is sealed: a door or `BETWEEN` in the site cannot name its rooms. `plandl check` reports:
+
+- a placed plan that runs past the plot's edge (`PLAN_OUTSIDE_GRID`), with the lowest index that fits and where the last grid line would have to be;
+- a placed plan that overlaps another, or a space of the site with its walls (`PLAN_OVERLAP`), with the overlap; touching is fine;
+- a placed plan's own errors as one `PLAN_INVALID` error, and its warnings as one `PLAN_WARNINGS` warning, each quoting the first with its line in the placed plan's file. So `check --strict` on a site fails until its plans pass `--strict` too.
+
+A site is on one level and has no `STOREY` lines (`PLAN_WITH_STOREYS`). The plans it places may have storeys, and the site draws each one's first storey, labelled with its number of storeys. A placed plan may not place plans itself (`PLAN_NESTED`). `plandl orient` and `--rotate` cannot turn a site, since its placed plans' corners would leave the grid lines; turn each placed plan with `ROTATE` and `MIRROR`.
+
+### Finding a plan by its hash
+
+`plandl` looks for each hash in turn:
+
+1. in the `.plandl` files in the site's folder and the folders below it (hidden folders and `node_modules` are skipped);
+2. in the plan cache, `~/.cache/plandl/plans` (`$XDG_CACHE_HOME/plandl/plans`, or `$PLANDL_CACHE_DIR`), as `<hash>.plandl`;
+3. on plandl.com, which stores every plan `plandl publish` stores under its hash. A plan fetched there is kept in the cache.
+
+Every text is checked against its hash, wherever it comes from, so what a site draws depends only on its own bytes. `--offline` on any command that reads a plan skips plandl.com: a site whose plans are in its folder or the cache needs no network. If no plan has the hash, `PLAN_NOT_FOUND` says where `plandl` looked. The [three houses example](../../examples/site-three-houses/) keeps its houses in `examples/site-three-houses/`, next to the site.
+

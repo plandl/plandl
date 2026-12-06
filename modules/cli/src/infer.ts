@@ -54,6 +54,10 @@ function facts(definition: Definition, plan: ResolvedPlan): string[] {
     if (room.type !== "VOID") result.push(`ACCESS=${names(accessOf(plan, room.name))}`);
     return result;
   }
+  if (definition.kind === "plan") {
+    const placement = plan.plans?.find((candidate) => candidate.name === definition.name);
+    return placement ? [`OUTER_DIMENSIONS=${list(placement.outerDimensions.map(metres))}`, `AREA=${squareMetres(placement.area)}`] : [];
+  }
   if (definition.kind === "furniture") {
     if (definition.depth) return [];
     const furniture = plan.furniture.find((candidate) => candidate.location.line === definition.location.line);

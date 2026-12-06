@@ -40,6 +40,18 @@ Errors cover syntax (including a name with a misplaced dash, `INVALID_NAME`, and
 
 Plans with [storeys](../language/#storeys-stairs-and-voids) add a few more: a space, door, or furniture line before the first `STOREY`; `DEFAULT` or `BEARING` inside a storey; a name used on two storeys; a line that names a room on another storey (`WRONG_STOREY`, which says where to move it); a `STAIR` on the top storey, with nowhere to rise to; a `VOID` on the first storey; and a room on the storey above a stair that uses the stair's cells. `STAIR` and `VOID` in a plan without `STOREY` lines are rejected with `STOREY_REQUIRED`.
 
+A site that [places plans](../language/#placing-plans) with `PLAN` lines adds these:
+
+| Code | Reported when |
+|---|---|
+| `PLAN_NOT_FOUND` | No plan has the `HASH`. The message says where `plandl` looked: the `.plandl` files in the site's folder and below it, the plan cache, and plandl.com (or that `--offline` kept it from asking). Any edit to a plan gives it a new hash, so run `plandl hash` on its file and write what it prints. |
+| `PLAN_INVALID` | The placed plan has errors of its own. The message counts them and quotes the first, with its line in the placed plan's file. |
+| `PLAN_OUTSIDE_GRID` | The placed plan, at its corner and after its turn, runs past the grid's outer lines, the edge of the plot. The message gives its size, how far it runs over, the lowest index that fits, and where the last grid line would have to be. |
+| `PLAN_OVERLAP` | The placed plan overlaps another placed plan, or a space of the site with its walls (a room's outer walls reach past its grid lines). The message gives both rectangles and the overlap. Touching is not overlapping. |
+| `PLAN_NESTED` | The placed plan places plans itself. One level is allowed: place those plans in the site directly. |
+| `PLAN_WITH_STOREYS` | The site has `STOREY` lines. A site is on one level; the plans it places may have storeys. |
+| `DUPLICATE_PLAN` | A `PLAN` has the name of a space or of another `PLAN`. |
+
 ## Warnings
 
 | Code | Reported when |
@@ -77,7 +89,7 @@ Plans with [storeys](../language/#storeys-stairs-and-voids) add a few more: a sp
 | `OPENINGS_OVERLAP` | Two openings overlap on the same wall. |
 | `OPENING_SPANS_ROOMS` | A door or opening spans the walls of two different rooms. |
 | `ENCLOSED_EMPTY_CELL` | A grid cell surrounded by rooms belongs to no room. |
-| `UNUSED_GRID_LINE` | A [grid line](../language/#grid) is the edge of no `ROOM`, `TERRACE`, `STAIR` or `VOID` on any storey: it draws no wall and can go. Plans converted from drawings or edited by hand often keep one. A line between `MERGE` members counts as used; a `BEARING` index alone does not. The message gives the `LINES_X` or `LINES_Y` to write without the line (relative entries rewritten so the other lines stay put) and says to lower the indices above it by one. Line 0 always exists, so for it the message moves the grid down to start at the lowest used line. |
+| `UNUSED_GRID_LINE` | A [grid line](../language/#grid) is the edge of no `ROOM`, `TERRACE`, `STAIR` or `VOID` on any storey, and on a site neither the plot's edge nor the corner of a `PLAN`: it draws no wall and can go. Plans converted from drawings or edited by hand often keep one. A line between `MERGE` members counts as used; a `BEARING` index alone does not. The message gives the `LINES_X` or `LINES_Y` to write without the line (relative entries rewritten so the other lines stay put) and says to lower the indices above it by one. Line 0 always exists, so for it the message moves the grid down to start at the lowest used line. |
 | `STOREY_NOT_REACHED` | No space on a storey can be reached from an entrance, because no connected stair arrives there. Reported once instead of a warning per room. |
 | `STAIR_NOT_CONNECTED` | A stair has no door or opening on one of the two storeys it joins. The message lists what it borders there. |
 | `STAIR_WRONG_END` | On the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head. The message says where the foot or head is: an end, the half of a U, or the side of an L or C and the floor inside it. |
@@ -86,6 +98,7 @@ Plans with [storeys](../language/#storeys-stairs-and-voids) add a few more: a sp
 | `UNSUPPORTED_ROOM` | A room on an upper storey stands, at least in part, over no room or stair of the storey below, and is not marked `OVERHANG=TRUE`. |
 | `VOID_NOT_OVER_ROOM` | A `VOID` does not open onto a room of the storey below. |
 | `BEARING_NOT_STACKED` | A wall on a `BEARING` line of an upper storey has no wall under it on the storey below. |
+| `PLAN_WARNINGS` | A plan placed with `PLAN` has warnings of its own. One warning on the `PLAN` line counts them and quotes the first, with its line in the placed plan's file, so `check --strict` on a site fails until its plans pass `--strict` too. |
 | `INFER_MISMATCH` | A value written after `INFER` differs from the computed one. |
 
 Overlaps smaller than 0.01 m² are treated as touching and not reported.

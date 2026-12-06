@@ -25,7 +25,10 @@
     {{- if .stored -}}{{- $editorLink = printf "%s%s" $manifest.editor .id -}}{{- end -}}
   {{- end -}}
 {{- end -}}
-<figure class="plandl-view not-prose" data-source="{{ $source }}" data-alt="{{ .alt }}">
+{{- /* A site's placed plans, by hash (generate-site.mjs writes <name>.placed.json for a plan with PLAN lines). */ -}}
+{{- $placed := "" -}}
+{{- if fileExists (printf "%s.placed.json" $base) -}}{{- $placed = readFile (printf "%s.placed.json" $base) -}}{{- end -}}
+<figure class="plandl-view not-prose" data-source="{{ $source }}" data-alt="{{ .alt }}"{{ with $placed }} data-placed="{{ . }}"{{ end }}>
   <div class="plandl-view-canvas"><noscript><img src="{{ printf "examples/%s.svg" .name | relURL }}" alt="{{ .alt }}"></noscript></div>
   <figcaption class="plandl-view-controls" hidden><label class="plandl-storey-label" hidden>Storey <select class="plandl-storey-select"></select></label><label><input type="checkbox" class="plandl-grid-toggle" checked> Grid lines</label><label><input type="checkbox" class="plandl-clearance-toggle"> Clearances</label><label><input type="checkbox" class="plandl-label-toggle" checked> Labels</label><label>Units <select class="plandl-units-select" title="Show areas and lengths in metric (m, m²) or U.S. units (feet and inches, ft²)"><option value="metric">Metric</option><option value="us">U.S.</option></select></label>{{ if not .sourcePanel }}<button type="button" class="plandl-rotate" aria-label="Rotate the plan 90° clockwise" title="Rotate 90° clockwise"><span aria-hidden="true">↻</span> Rotate</button><button type="button" class="plandl-mirror" aria-pressed="false" title="Mirror the plan left to right"><span aria-hidden="true">⇋</span> Mirror</button>{{ else }}<button type="button" class="plandl-source-toggle" aria-expanded="false" aria-controls="{{ $panelID }}" title="Show the source, the inferred values and the check"><span aria-hidden="true">&lt;/&gt;</span> Source</button>{{ end }}{{ with $editorLink }}<a class="plandl-editor-link" href="{{ . }}" target="_blank" rel="noopener" title="Open this plan in the plandl.com editor, in a new tab; it replaces the plan open there"><span aria-hidden="true">↗</span> Open in editor</a>{{ end }}</figcaption>
 </figure>

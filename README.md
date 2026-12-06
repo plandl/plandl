@@ -149,6 +149,21 @@ OPENING BETWEEN=[Landing,Stair] WIDTH=1m
 
 A `STAIR` is written once, under the storey it starts from, and takes the same cells on the storey above, where it is the stairwell; `UP` is the direction you walk going up. `SHAPE=U` or `SHAPE=L` with `TURN=LEFT|RIGHT` makes a half-turn or quarter-turn stair, two flights joined by a landing, or by winder steps with `WINDERS=TRUE`; `SHAPE=C` turns twice, three flights round three sides; `WIDTH` sets the flight width of an L or C. It keeps its name on both storeys, so each storey connects to it by name. Room names are unique across the building, so wall names such as `Landing_TOP` need no storey prefix. A room upstairs that projects beyond the storey below is marked `OVERHANG=TRUE`; a terrace upstairs is a balcony; `VOID` opens a floor onto a double-height room below. `GRID`, `DEFAULT`, and `BEARING` apply to every storey. See `examples/two-storey.plandl`.
 
+## Placing plans
+
+A plan can place other plans: a plot with three houses, each a plan of its own. `PLAN` names a house by its hash, base58 of the SHA-256 of its bytes (its plandl.com id, which `plandl hash house.plandl` prints), puts its outer bottom-left corner on a grid intersection, and turns it by quarter turns, optionally mirrored first:
+
+```text
+VERSION 1.0
+GRID LINES_X=[2m,16m,30m,42m] LINES_Y=[3m,16m,22m]
+TERRACE NAME=Path X=[0,4] Y=[0,1]
+PLAN NAME=CarportHouse HASH=2AhYb6bjWSN5ernsmX7oAu1MxZbiiJBHSumT8v2gE5A5 X=1 Y=1
+PLAN NAME=PorchHouse HASH=2ucWvGknYkWfvnKWCc8W96gTY4yKdyyVdcLWCr3Nq1wC X=2 Y=1 ROTATE=90
+PLAN NAME=CornerHouse HASH=9bgQZ5UtSD8eyMtqJmRPx8iu9iKhubeMB13EpuaoaeVm X=3 Y=1 ROTATE=270 MIRROR=TRUE
+```
+
+`plandl` finds each house in the `.plandl` files in the site's folder and below it, then in its cache, then on plandl.com (`--offline` skips plandl.com), and checks every text against its hash. `check` reports a hash it cannot find, a house past the plot's edge or overlapping another house or a space, and a house's own errors and warnings. The site draws every house in full at its turn. See `examples/site-three-houses.plandl`.
+
 ## Wall thickness and bearing lines
 
 ```text
@@ -211,7 +226,7 @@ A door on an inner wall generates a mirrored definition for the adjoining room. 
 - `modules/parser` — line-oriented DSL parser.
 - `modules/core` — defaults, grid and room resolver, inference, normalized model, validation, and the relational checks.
 - `modules/renderer` — deterministic SVG renderer and furniture symbols.
-- `modules/cli` — `check` (`lint`), `infer`, `orient`, `compile`, `png`, `publish`, `describe`, `defaults`, `spec`, and `version` commands; `fonts/` holds the Roboto subset PNG text is set in.
+- `modules/cli` — `check` (`lint`), `infer`, `orient`, `compile`, `png`, `publish`, `describe`, `hash`, `defaults`, `spec`, and `version` commands, and finding placed plans by hash (`src/library.ts`); `fonts/` holds the Roboto subset PNG text is set in.
 - `modules/playground` — the live browser editor used on the documentation front page.
 - `examples` — open-plan, compound-room, diagonal-wall, terrace, single-storey and two-storey residential examples.
 - `packages/plandl` — the published [`plandl` npm package](https://www.npmjs.com/package/plandl): the CLI and workspaces bundled into one file by `npm run package:build` (`npm run package:pack` makes the tarball). The `@plandl/*` workspaces are internal.
