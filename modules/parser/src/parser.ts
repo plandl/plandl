@@ -1,4 +1,4 @@
-import { BARE_WORD, didYouMean, formatString, FURNITURE_TYPES, isBareWord, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, TABLE_SHAPES, SUPPORTED_VERSIONS } from "@plandl/core";
+import { BARE_WORD, didYouMean, DOOR_TYPES, formatString, FURNITURE_TYPES, isBareWord, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, TABLE_SHAPES, SUPPORTED_VERSIONS } from "@plandl/core";
 import type {
   Definition,
   Diagnostic,
@@ -47,11 +47,12 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
   if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "CURTAINS", "CLEARANCE"], inferred: [] };
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
-  if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
+  if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS"], inferred: ["DEPTH"] };
   if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE"], inferred: ["DEPTH"] };
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
   if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, ...SHOWER_SHAPES], inferred: ["DEPTH"] };
+  if (command === "POOL") return { explicit: [...FURNITURE_FIELDS, "STEPS"], inferred: ["DEPTH"] };
   if ((FURNITURE_TYPES as readonly string[]).includes(command)) return { explicit: FURNITURE_FIELDS, inferred: ["DEPTH"] };
   return undefined;
 }
@@ -554,6 +555,16 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (swing !== undefined && swing !== "INWARD" && swing !== "OUTWARD") invalid("OPENING", "INWARD or OUTWARD");
     const curtains = stringValue(fields.CURTAINS);
     if (fields.CURTAINS !== undefined && curtains !== "TRUE" && curtains !== "FALSE") invalid("CURTAINS", "TRUE or FALSE");
+    // TYPE=SECTIONAL|ROLLER|TILT: a garage door, which opens overhead and has no hinge or swing; HINGED is the default.
+    const doorType = stringValue(fields.TYPE);
+    if (fields.TYPE !== undefined && !(DOOR_TYPES as readonly string[]).includes(doorType ?? "")) {
+      invalid("TYPE", `${DOOR_TYPES.join(", ")}: HINGED swings on hinges (the default), the others are garage doors that open overhead`);
+    }
+    const overhead = doorType !== undefined && doorType !== "HINGED" && (DOOR_TYPES as readonly string[]).includes(doorType);
+    if (overhead && (fields.HINGE !== undefined || fields.OPENING !== undefined)) {
+      const written = ["HINGE", "OPENING"].filter((field) => fields[field] !== undefined).join(" and ");
+      parser.error("CONFLICTING_PARAMETERS", `DOOR TYPE=${doorType} opens overhead and has no leaf to swing, so it takes no ${written}. Remove ${written}, or write TYPE=HINGED for a swinging door.`, keywordToken);
+    }
     const clearance = scalar(fields.CLEARANCE);
     if (fields.CLEARANCE !== undefined && !clearance) invalid("CLEARANCE", "a length");
     if (diagnostics.length > initialDiagnostics) return null;
@@ -569,6 +580,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       hinge: hinge as "LEFT" | "RIGHT" | undefined,
       swing: swing as "INWARD" | "OUTWARD" | undefined,
       curtains: curtains === "TRUE" ? true : undefined,
+      ...(overhead ? { doorType: doorType as "SECTIONAL" | "ROLLER" | "TILT" } : {}),
       clearance,
       isInferred: inferredDefinition,
       inferred,
@@ -623,6 +635,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (at !== "START" && at !== "END") invalid(shape, "START or END, the end of the sofa it stands at");
     else wing = { shape, at };
   }
+  // POOL STEPS=START|END: entry steps across that end of the pool; without it, a ladder.
+  const steps = stringValue(fields.STEPS);
+  if (fields.STEPS !== undefined && steps !== "START" && steps !== "END") invalid("STEPS", "START or END, the end of the pool with the entry steps");
   if (fields.CORNER !== undefined && fields.CHAISE !== undefined) {
     parser.error("CONFLICTING_PARAMETERS", "SOFA takes CORNER or CHAISE, not both.", keywordToken);
   }
@@ -647,6 +662,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     wing,
     reach,
     enclosure,
+    ...(steps === "START" || steps === "END" ? { steps } : {}),
     inferred,
     location
   };

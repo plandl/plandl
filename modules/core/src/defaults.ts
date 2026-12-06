@@ -46,7 +46,10 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
   WASHER: 600,
   DISHWASHER: 600,
   LOUNGER: 1900,
-  CAR: 4700
+  CAR: 4700,
+  BENCH: 600,
+  HEATER: 450,
+  POOL: 4000
 });
 
 /** Typical widths along the wall, published in the spec so authors do not have to guess. */
@@ -69,7 +72,10 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   WASHER: "600mm",
   DISHWASHER: "450-600mm",
   LOUNGER: "650-750mm; a sun lounger for a terrace",
-  CAR: "1700-1900mm across the car, mirrors not counted; it parks nose to its wall, so DEPTH is its length: 4200mm small, 4700mm family, 5000mm large"
+  CAR: "1700-1900mm across the car, mirrors not counted; it parks nose to its wall, so DEPTH is its length: 4200mm small, 4700mm family, 5000mm large",
+  BENCH: "600mm a person; a sauna's upper bench 500-600mm deep, 600-900mm to lie on",
+  HEATER: "400-500mm; a sauna heater (stove), only in a SAUNA",
+  POOL: "the water: 6000-10000mm long, 3000-5000mm DEPTH; a plunge pool 2000-3000mm"
 });
 
 /**
@@ -100,6 +106,10 @@ export interface ClearanceRule {
 
 /** Kitchen work aisle in front of counters and appliances: about 1m (NKBA asks 42in, 1070mm, for one cook). */
 export const KITCHEN_CLEARANCE = 1000;
+/** HEATER: the safety distance kept free in front of a sauna heater, mm (manuals ask 50-870mm; about 500mm for a usual wall heater). */
+export const HEATER_SAFETY_DISTANCE = 500;
+/** POOL: the clear deck round the water, mm: 4ft, the width US public-pool codes ask (Idaho, Massachusetts, Oklahoma). */
+export const POOL_DECK = 1200;
 /** TV_STAND: how deep the viewing zone in front of it is, mm. */
 export const TV_VIEWING_CLEARANCE = 1200;
 /** A bathroom or utility basin needs less room than a kitchen sink. */
@@ -161,8 +171,18 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   WASHER: { depth: 900, front: true, reason: "in front, for the open door and to load it" },
   DISHWASHER: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and to load it" },
   LOUNGER: { depth: 600, front: false, ends: true, reason: "beside it on both sides, to get on and off" },
-  CAR: { depth: 700, front: false, back: true, ends: true, reason: "beside both long sides where the doors open, to get in and out, and across its nose, between it and its wall, to walk round it; nothing behind its tail, where it drives in" }
+  CAR: { depth: 700, front: false, back: true, ends: true, reason: "beside both long sides where the doors open, to get in and out, and across its nose, between it and its wall, to walk round it; nothing behind its tail, where it drives in" },
+  BENCH: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
+  HEATER: { depth: HEATER_SAFETY_DISTANCE, front: true, reason: "in front: the heater's safety distance, kept free of benches and anything else that burns; heaters ask 50-870mm, so write CLEARANCE= from your heater's manual" },
+  POOL: { depth: POOL_DECK, front: true, ends: true, reason: "a deck on the front and at both ends, with the corners: public-pool codes ask 4ft (1.2m) of clear deck round the water; none behind it, so it may stand against a wall or at the edge of a terrace" }
 });
+
+/**
+ * Saunas. A sauna seats about one person per 600mm of bench, on an upper bench 500-600mm deep (Harvia's interiors
+ * use 500 or 600mm, a lower step 400mm). The heater keeps a safety distance in front, free of the benches, as its
+ * manual gives: 50-870mm depending on the model, about 500mm for a usual 6-9kW wall heater.
+ */
+export const SAUNA_SOURCE = "a sauna seats one person per 600mm of BENCH, on an upper bench 500-600mm deep (Harvia's interiors use 500 or 600mm). The HEATER keeps its safety distance free in front, as its manual gives: 50-870mm depending on the model, 500mm here; write CLEARANCE= for your heater. The smallest home saunas, for two, are about 1.2 x 1.5m. The door opens outward and has no lock, so a bather who faints against it cannot block it, and bathers shower before and after, next door";
 
 /**
  * Carports and cars. A CAR is a typical family car, 1.8m across without mirrors and 4.7m long (VW Golf 4.28 x 1.79m,
@@ -185,6 +205,28 @@ export const CARPORT_POST = 120;
 export const CARPORT_POST_SPACING = 6000;
 /** A carport needs a way in this wide, clear between its posts, on an edge to the outside, mm (a 2.4m parking bay; single garage doors are 2.25-2.4m). */
 export const CARPORT_MIN_ENTRY = 2400;
+
+/** POOL: how far each entry step reaches into the water, and how many steps are drawn, mm. */
+export const POOL_STEP = 300;
+export const POOL_STEPS = 3;
+export const POOL_SOURCE = "a POOL is the water. It keeps a 1.2m deck clear on its front and at both ends, with the corners: US public-pool codes ask a continuous deck at least 4ft (1.2m) wide (Idaho 16.02.14, Massachusetts 105 CMR 435.13, Oklahoma 310:315-7-6), and a home pool should keep at least as much where people walk. It keeps none behind it, so it may stand against a wall or at the edge of a terrace; CLEARANCE= sets the deck";
+
+/**
+ * Garages and garage doors. One car in a garage needs the car (1.8m) plus 700mm beside each side to open its doors,
+ * 3.2m, and 6.0m of length (the UK's Manual for Streets, DfT 2007, asks at least 3.0 x 6.0m inside). Garage doors
+ * come in single doors 2.4m wide and double doors 4.8m wide, 2.1m high (Australia and New Zealand; US singles are
+ * 8-9ft, 2.44-2.74m, doubles 16ft, 4.88m); a single door narrower than 2.4m leaves too little room past the mirrors.
+ */
+export const GARAGE_MIN_SIZE = Object.freeze({ narrow: 3200, long: 6000 });
+/** A garage door this wide, clear, takes one car, mm. */
+export const GARAGE_DOOR_MIN_WIDTH = 2400;
+/** How tall a garage door is, mm: it sets how far the open door reaches under the ceiling. */
+export const GARAGE_DOOR_HEIGHT = 2100;
+/** A ROLLER door's drum (coil box) over the opening: how deep it is from the wall, mm. */
+export const GARAGE_DOOR_DRUM = 300;
+/** A TILT door: the share of its height that swings out past the wall as it opens (a canopy door), mm. */
+export const GARAGE_DOOR_TILT_OUT = 1 / 3;
+export const GARAGE_SOURCE = "one car in a GARAGE needs 3.2 x 6.0m inside: the CAR's 1.8m, 700mm beside each side to open its doors, and room to walk round it (the UK's Manual for Streets, DfT 2007, asks at least 3.0 x 6.0m). Garage doors are 2.4m wide for one car and 4.8m for two, 2.1m high (the usual sizes in Australia and New Zealand; US doors are 8-9ft, 2.44-2.74m, and 16ft, 4.88m); a single door under 2.4m leaves too little room past the mirrors";
 
 /** SHOWER QUADRANT: the radius of the curved front, as a share of the tray's shorter side (540mm on a 900mm tray). */
 export const SHOWER_QUADRANT_RADIUS = 0.6;
