@@ -44,6 +44,9 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `DISHWASHER` | 600mm | 450–600mm |
 | `LOUNGER` | 1900mm | 650–750mm; a sun lounger for a terrace |
 | `CAR` | 4700mm | 1700–1900mm across the car, mirrors not counted; it parks nose to its wall, so `DEPTH` is its length: 4200mm small, 4700mm family, 5000mm large (see [below](#carports-and-cars)) |
+| `BENCH` | 600mm | 600mm a person; a sauna's upper bench 500–600mm deep, 600–900mm to lie on |
+| `HEATER` | 450mm | 400–500mm; a sauna heater (stove), only in a `SAUNA` |
+| `POOL` | 4000mm | the water: 6000–10000mm long, 3000–5000mm `DEPTH`; a plunge pool 2000–3000mm (see [below](#saunas-pools-and-garages)) |
 
 ## Clearances
 
@@ -65,7 +68,10 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `WASHER` | 900mm | in front, to load it |
 | `LOUNGER` | 600mm | beside it on both sides, to get on and off |
 | `CAR` | 700mm | beside both long sides where the doors open (from a fifth of its length behind the nose to three quarters), and across its nose, between it and its wall; none behind its tail, where it drives in |
-| `DOOR`, `OPENING` | 800mm | on each side that has a space, as wide as the opening; on the side a door swings into, at least as deep as the leaf is wide (`WIDTH` − 100mm), so it covers the swing |
+| `BENCH` | 600mm | in front |
+| `HEATER` | 500mm | in front: the heater's safety distance, free of benches and anything else that burns; write the figure from the heater's manual with `CLEARANCE` |
+| `POOL` | 1200mm | a deck on the front and at both ends, with the front corners; none behind it, so it may stand against a wall or at the edge of a terrace |
+| `DOOR`, `OPENING` | 800mm | on each side that has a space, as wide as the opening; on the side a door swings into, at least as deep as the leaf is wide (`WIDTH` − 100mm), so it covers the swing; a car may stand in a garage door's landing |
 | `WINDOW` | 600mm | in front, kept free of tall furniture (`WARDROBE`, `FRIDGE`) only |
 
 ### Shaped showers
@@ -99,7 +105,7 @@ A shaped `SHOWER` keeps an activity space in front of its entry instead of a str
 
 A `CAR` is a typical family car seen from above: 1.8 m across without its mirrors and 4.7 m long, the size of a VW Golf (4.28 × 1.79 m), a Toyota RAV4 (4.60 × 1.86 m), or a Skoda Octavia (4.69 × 1.83 m). Write `WIDTH` and, for a smaller or larger car, `DEPTH`. It keeps 700 mm beside each long side where its doors open, which is the middle of the side, from a fifth of its length behind the nose to three quarters; car door guidance asks 600–900 mm. It also keeps 700 mm across its nose so you can walk round it. A carport's corner posts may stand by its bonnet and its tail, but not beside its doors.
 
-A `TERRACE ... TYPE=CARPORT` for one car should be at least 3.0 × 5.5 m inside. US carport guidance gives 10 × 18 ft (3.05 × 5.5 m) as the least for one car and 3 × 6 m as usual. A garage, closed at both sides, needs more: the UK's *Manual for Streets* (DfT, 2007) asks 3.0 × 6.0 m inside. Its roof stands on posts along its open edges, where no wall of the building carries it:
+A `TERRACE ... TYPE=CARPORT` for one car should be at least 3.0 × 5.5 m inside. US carport guidance gives 10 × 18 ft (3.05 × 5.5 m) as the least for one car and 3 × 6 m as usual. A garage, closed at both sides, needs more: the UK's *Manual for Streets* (DfT, 2007) asks 3.0 × 6.0 m inside, and a `ROOM ... TYPE=GARAGE` asks 3.2 × 6.0 m (see [below](#saunas-pools-and-garages)). Its roof stands on posts along its open edges, where no wall of the building carries it:
 
 | Setting | Value | Why |
 |---|---:|---|
@@ -107,6 +113,24 @@ A `TERRACE ... TYPE=CARPORT` for one car should be at least 3.0 × 5.5 m inside.
 | Way in | 2400mm | clear between posts on an edge to the outside: a 2.4m parking bay; single garage doors are 2.25–2.4m (`CARPORT_NO_ENTRY`) |
 | Post | 120mm square | inside the carport, flush with its edges: a timber post, a steel one is about 100mm |
 | Post spacing | 6000mm at most | a post at each end of an open edge, and more between on longer edges: a single carport up to 6m long stands on four corner posts |
+
+### Saunas, pools, and garages
+
+A sauna seats one person per 600 mm of `BENCH`, on an upper bench 500–600 mm deep; Harvia's sauna interiors use 500 or 600 mm, with a 400 mm lower bench. The `HEATER` keeps its safety distance free in front, where no bench may stand. Heater manuals give it model by model, from 50 mm (Saunum Spa Session) to 870 mm (Helo Himalaya); PlanDL keeps 500 mm, so write your heater's figure with `CLEARANCE`. The smallest home saunas, for two, are about 1.2 × 1.5 m. The door opens outward, and bathers shower next door.
+
+A `POOL` keeps a deck clear round the water, so nobody walks or lies at its very edge. US public-pool codes ask a continuous deck at least 4 ft (1.2 m) wide (for example Idaho 16.02.14, Massachusetts 105 CMR 435.13, Oklahoma 310:315-7-6), and a home pool keeps as much where people walk.
+
+One car in a `GARAGE` needs the car and room to open its doors on both sides. The UK's *Manual for Streets* (DfT, 2007) asks at least 3.0 × 6.0 m inside; PlanDL asks 3.2 m wide, so a 1.8 m `CAR` keeps its 700 mm on each side. Garage doors come 2.4 m wide for one car and 4.8 m for two, 2.1 m high, the usual sizes in Australia and New Zealand; US doors are 8–9 ft (2.44–2.74 m) and 16 ft (4.88 m).
+
+| Setting | Value | Why |
+|---|---:|---|
+| Sauna | 1.8 m², 1.2 m wide | two on a 1.2 m bench beside the heater (`ROOM_TOO_SMALL`) |
+| Heater safety distance | 500mm | in front of the heater, free of benches; manuals ask 50–870mm (`CLEARANCE_BLOCKED`) |
+| Pool deck | 1200mm | on the front, at both ends and round the front corners (`CLEARANCE_BLOCKED`, `CLEARANCE_INTO_WALL`) |
+| Pool steps | 3 × 300mm | `STEPS=START` or `END`: three treads across that end, drawn on the water |
+| Garage | 3.2 × 6.0m | one 1.8m car with 700mm beside each side and room to walk round it (`ROOM_TOO_SMALL`) |
+| Garage door | 2400mm | the least for one car; 4800mm for two (`GARAGE_DOOR_TOO_NARROW`) |
+| Garage door height | 2100mm | drawn: a sectional door lies open under the ceiling 2.1 m back from the wall, a tilt door two thirds of that with a third outside, and a roller door rolls into a 300 mm drum |
 
 `WINDOW ... CURTAINS=TRUE` adds curtains 150mm deep that run 200mm past each side of the window.
 

@@ -1056,6 +1056,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         ? { chairs: tableShape ? [...(definition.chairs ?? ["FRONT", "BACK", "START", "END"])] : tableChairs(width, depth, definition.chairs).sides }
         : {}),
       ...(tableShape ? { shape: tableShape } : {}),
+      ...(definition.steps ? { steps: definition.steps } : {}),
       location: definition.location
     };
     const roomType = segment.room.roomType ?? room.roomType;
@@ -1124,7 +1125,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const inward = inwardOf(opening.side);
     const span = horizontal ? opening.end.x - opening.start.x : opening.end.y - opening.start.y;
     // A door's leaf sweeps as far as the leaf is wide, so the landing on the side it swings into reaches at least that far.
-    const leaf = opening.type === "DOOR" ? doorLeafWidth(opening.width) : 0;
+    const leaf = opening.type === "DOOR" && !opening.overhead ? doorLeafWidth(opening.width) : 0;
     const front = opening.swing === "OUTWARD" ? depth : Math.max(depth, leaf);
     const back = opening.swing === "OUTWARD" ? Math.max(depth, leaf) : depth;
     opening.clearance.push({ where: "FRONT", depth: front, area: wallRectangle(opening.start, along, inward, 0, span, inside, inside + front) });
@@ -1252,7 +1253,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const position = at === "START" ? best.low + clearance : at === "END" ? best.high - clearance - width : (best.low + best.high - width) / 2;
     const offset = best.offsetAtLow + position - best.low;
     const side = best.run.side;
-    if (definition.openingType !== "DOOR") return { wall: `${into}_${side}`, offset };
+    if (definition.openingType !== "DOOR" || definition.doorType) return { wall: `${into}_${side}`, offset };
     const leftAtEnd = side === "BOTTOM" || side === "RIGHT";
     const hingeAtEnd = at === "END";
     return {
@@ -1307,6 +1308,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     const alongStart = placed.segment.start + placed.localOffset;
     const points = openingPoints(placed.segment, side, alongStart, alongStart + width);
+    // A garage door opens overhead: it has no hinge and no swing.
+    const swinging = definition.openingType === "DOOR" && !definition.doorType;
     const opening: ResolvedOpening = {
       type: definition.openingType,
       wall: wallName,
@@ -1315,8 +1318,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       side,
       offset,
       width,
-      hinge: definition.openingType === "DOOR" ? hingeChoice ?? "LEFT" : undefined,
-      swing: definition.openingType === "DOOR" ? swingChoice ?? "INWARD" : undefined,
+      hinge: swinging ? hingeChoice ?? "LEFT" : undefined,
+      swing: swinging ? swingChoice ?? "INWARD" : undefined,
+      ...(definition.doorType ? { overhead: definition.doorType } : {}),
       start: points.start,
       end: points.end,
       wallThickness: 0,
@@ -1371,8 +1375,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       component: target.segment.room.name,
       side: otherSide,
       offset: target.offset,
-      hinge: opening.hinge === "LEFT" ? "RIGHT" : "LEFT",
-      swing: opening.swing === "INWARD" ? "OUTWARD" : "INWARD",
+      hinge: opening.hinge && (opening.hinge === "LEFT" ? "RIGHT" : "LEFT"),
+      swing: opening.swing && (opening.swing === "INWARD" ? "OUTWARD" : "INWARD"),
       inferred: true,
       inferredFrom: wallName
     };
@@ -1415,7 +1419,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       wall: opening.wall,
       location: opening.location
     };
-    if (opening.type === "DOOR") connection.swingsInto = opening.swing === "INWARD" ? opening.component : other;
+    if (opening.type === "DOOR" && opening.swing) connection.swingsInto = opening.swing === "INWARD" ? opening.component : other;
     plan.connections.push(connection);
   }
 

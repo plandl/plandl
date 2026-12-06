@@ -1,4 +1,4 @@
-import { allSpaces, DOOR_LEAF_THICKNESS, formatArea, formatLength, doorFrame, doorLeafWidth, inwardOf, openingHostWalls, stairDrawing, stairReaches, storeyPlan, wallPoints } from "@plandl/core";
+import { allSpaces, DOOR_LEAF_THICKNESS, formatArea, formatLength, doorFrame, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, inwardOf, openingHostWalls, stairDrawing, stairReaches, storeyPlan, wallPoints } from "@plandl/core";
 import type { Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, Units } from "@plandl/core";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
@@ -145,6 +145,25 @@ function doorDrawing(opening: ResolvedOpening): DoorDrawing {
     jambs: [jamb(hingeEnd, 1), jamb(latchEnd, -1)],
     radius
   };
+}
+
+/**
+ * A garage door in plan: the shut door across the opening on the inside face, and dashed, the door open overhead. A
+ * SECTIONAL door runs back under the ceiling as deep as it is tall; a ROLLER door rolls into a drum over the opening;
+ * a TILT door lies under the ceiling for two thirds of its height and juts out past the wall for the last third.
+ */
+function garageDoorDrawing(opening: ResolvedOpening): { panel: Point[]; overhead: Point[][] } {
+  const inward = inwardOf(opening.side);
+  const at = (base: Point, depth: number): Point => ({ x: base.x + inward.x * depth, y: base.y + inward.y * depth });
+  const band = (from: number, to: number): Point[] => [at(opening.start, from), at(opening.end, from), at(opening.end, to), at(opening.start, to)];
+  const face = opening.faces.inside;
+  const panel = band(Math.max(0, face - DOOR_LEAF_THICKNESS * 1.5), face);
+  if (opening.overhead === "ROLLER") return { panel, overhead: [band(face, face + GARAGE_DOOR_DRUM)] };
+  if (opening.overhead === "TILT") {
+    const out = GARAGE_DOOR_HEIGHT * GARAGE_DOOR_TILT_OUT;
+    return { panel, overhead: [band(face, face + GARAGE_DOOR_HEIGHT - out), band(-opening.faces.outside, -opening.faces.outside - out)] };
+  }
+  return { panel, overhead: [band(face, face + GARAGE_DOOR_HEIGHT)] };
 }
 
 /** Curtains: a gathered zigzag along the wall face, as far as they run past the window. */
@@ -362,10 +381,11 @@ function planPoints(plan: ResolvedPlan, joins: Point[][]): Point[] {
     ...joins.flat(),
     ...plan.furniture.flatMap((furniture) => furniture.footprint),
     ...plan.openings.flatMap(openingGap),
-    ...plan.openings.filter((opening) => opening.type === "DOOR").flatMap((opening) => {
+    ...plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead).flatMap((opening) => {
       const door = doorDrawing(opening);
       return [door.hinge, door.end];
-    })
+    }),
+    ...plan.openings.filter((opening) => opening.overhead).flatMap((opening) => garageDoorDrawing(opening).overhead.flat())
   ];
 }
 
@@ -485,6 +505,10 @@ function drawPart(
         output.push(line(gap[0]!, gap[1]!, frame, 'stroke="#3182ce" stroke-width="18"'));
         output.push(line(gap[3]!, gap[2]!, frame, 'stroke="#3182ce" stroke-width="18"'));
       }
+    } else if (opening.overhead) {
+      const door = garageDoorDrawing(opening);
+      for (const area of door.overhead) output.push(polygon(area, frame, 'fill="none" stroke="#2f855a" stroke-width="12" stroke-dasharray="40 30"'));
+      output.push(polygon(door.panel, frame, 'fill="#2f855a" stroke="none"'));
     } else if (opening.type === "DOOR") {
       const door = doorDrawing(opening);
       for (const jamb of door.jambs) output.push(polygon(jamb, frame, 'fill="white" stroke="#2f855a" stroke-width="10"'));
