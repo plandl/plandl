@@ -9,12 +9,17 @@ import { createSunPanel } from "./sun-panel.js";
 // The 2D / 3D switch and the Sun panel of one plan, shared by the plan viewers and the playground (controls.ts).
 // "3D" swaps the drawing for a three.js model you can orbit, pan and zoom, with a Roof toggle among the controls and
 // "Walk", "Top" and "Reset view" in the model's corner; the storey select cuts the model away above the storey chosen.
-// "Walk" puts you inside, at eye height, on that storey, with a hint along the model's top edge on how to move.
+// "Walk" puts you inside, at eye height, on that storey, with a hint along the model's top edge on how to move,
+// shown for a few seconds with a mouse and not at all on a touch screen.
 // "Sun" opens the panel: in 2D the sunlit floor is drawn over the plan, in 3D the sun lights the model and casts its
 // shadows. While Sun is on, a compass shows where north is: on the drawing in its bottom-right corner (drawn by the
 // renderer), and over the 3D view in its bottom-left corner, turning with the camera. Dragging either sets north.
 // three.js is not in this bundle: plandl-3d.js is loaded the first time a reader turns 3D on. Its address is the
 // data-plandl-3d attribute of the script tag that loaded this bundle (or of any script tag, if the page runs it later).
+
+/** How long the walking hint shows before it fades, seconds, and how long the fade takes, ms (plandl-controls.css). */
+const HINT_SECONDS = 5;
+const HINT_FADE_MS = 600;
 
 type Viewer3DModule = { PlanViewer3D: new (container: HTMLElement) => PlanViewer3D };
 
@@ -76,6 +81,7 @@ export class PlanStage {
   private readonly status: HTMLParagraphElement;
   private readonly walkButton: HTMLButtonElement;
   private readonly hint: HTMLParagraphElement;
+  private hintTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly panel: ReturnType<typeof createSunPanel>;
   private readonly compass: HTMLDivElement;
   private readonly needle: SVGGElement;
@@ -104,7 +110,8 @@ export class PlanStage {
     this.walkButton = button("plandl-3d-walk", "Walk", "Walk through the house at eye height, on the storey chosen", "\u{1F6B6}\u{FE0E}");
     this.walkButton.setAttribute("aria-pressed", "false");
     camera.append(this.walkButton, top, reset);
-    // While walking: how to move, along the model's top edge, clear of the compass and the buttons in the bottom corners.
+    // When walking starts: how to move, along the model's top edge, clear of the compass and the buttons in the bottom
+    // corners. It shows only with a mouse, since it names keys and clicks, and fades after HINT_SECONDS (showHint).
     this.hint = document.createElement("p");
     this.hint.className = "plandl-3d-hint";
     this.hint.textContent = "Drag to look round. W A S D or the arrow keys to walk, Shift to run; click the floor to go there. Esc to stop.";
@@ -193,6 +200,26 @@ export class PlanStage {
   }
 
   /** Turns the compass over the model to where north lies on screen; hidden without the sun. */
+  /**
+   * The walking hint: shown when walking starts and faded out after HINT_SECONDS, and only where the main pointer is
+   * a mouse or trackpad. On a touch screen it names keys there are none of, and covers a small view, so it stays hidden.
+   */
+  private showHint(walking: boolean): void {
+    clearTimeout(this.hintTimer);
+    this.hintTimer = undefined;
+    this.hint.classList.remove("plandl-3d-hint-fading");
+    const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+    this.hint.hidden = !walking || touch;
+    if (this.hint.hidden) return;
+    this.hintTimer = setTimeout(() => {
+      this.hint.classList.add("plandl-3d-hint-fading");
+      this.hintTimer = setTimeout(() => {
+        this.hint.hidden = true;
+        this.hint.classList.remove("plandl-3d-hint-fading");
+      }, HINT_FADE_MS);
+    }, HINT_SECONDS * 1000);
+  }
+
   private turnCompass(): void {
     this.compass.hidden = !this.sun || !this.viewer;
     if (this.compass.hidden || !this.viewer) return;
@@ -242,7 +269,7 @@ export class PlanStage {
           this.viewer.onRender = () => this.turnCompass();
           this.viewer.onWalkChange = (walking) => {
             this.walkButton.setAttribute("aria-pressed", String(walking));
-            this.hint.hidden = !walking;
+            this.showHint(walking);
             this.parts.controls.roof.disabled = walking;
           };
         }

@@ -363,9 +363,15 @@ details.plandl-source-panel > summary span {
   font-size: var(--text-xs, 0.8rem);
   text-align: center;
   pointer-events: none;
+  transition: opacity 600ms ease;
 }
 
 .plandl-3d-hint[hidden] { display: none; }
+.plandl-3d-hint-fading { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .plandl-3d-hint { transition: none; }
+}
 
 .plandl-3d-camera .plandl-3d-walk[aria-pressed="true"] {
   border-color: var(--color-accent);

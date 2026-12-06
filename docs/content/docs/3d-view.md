@@ -25,7 +25,7 @@ The **Storey** menu cuts the model away above the storey you pick, so you can lo
 
 ## Walking through
 
-**Walk**, in the model's corner beside **Top** and **Reset view**, puts you inside the house, at eye height (1.6m), in the biggest room of the storey chosen in the **Storey** menu. The camera glides down into the room, then the roof goes on and the doors open: each leaf swings a quarter turn on its hinges into the room it opens into, handles and all, and a garage door rolls or tilts up under its head. A line along the top of the view says how to move, and with the sun on the compass turns as you do, its needle straight up when you face north.
+**Walk**, in the model's corner beside **Top** and **Reset view**, puts you inside the house, at eye height (1.6m), in the biggest room of the storey chosen in the **Storey** menu. The camera glides down into the room, then the roof goes on and the doors open: each leaf swings a quarter turn on its hinges into the room it opens into, handles and all, and a garage door rolls or tilts up under its head. With a mouse, a line along the top of the view says how to move for the first few seconds; on a touch screen it is left out. With the sun on the compass turns as you do, its needle straight up when you face north.
 
 | Do this | To |
 |---|---|
