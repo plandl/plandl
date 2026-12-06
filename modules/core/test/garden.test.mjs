@@ -111,6 +111,28 @@ test("a fence with no gate, and no walkway from a gate to a door: both say what 
   ]]);
 });
 
+test("FENCE=OPEN makes the fence see-through; FENCE_BOTTOM and the like set one side over it", () => {
+  const types = (source) => resolve(source).plot.fence.map((piece) => [piece.side, piece.type]);
+  // SOLID by default, on every side.
+  assert.deepEqual(resolve(plan(...HOUSE)).plot.fenceTypes, { TOP: "SOLID", BOTTOM: "SOLID", LEFT: "SOLID", RIGHT: "SOLID" });
+  const open = plan(...HOUSE).replace("Y=[0,4]", "Y=[0,4] FENCE=OPEN");
+  assert.deepEqual(types(open), [["BOTTOM", "OPEN"], ["RIGHT", "OPEN"], ["TOP", "OPEN"], ["LEFT", "OPEN"]]);
+  // An open street fence and a solid one round the back garden; the gate splits the bottom side in two open pieces.
+  const street = plan(...HOUSE, "GATE WALL=Garden_BOTTOM OFFSET=5m WIDTH=1m").replace("Y=[0,4]", "Y=[0,4] FENCE_BOTTOM=OPEN");
+  assert.deepEqual(types(street), [["BOTTOM", "OPEN"], ["BOTTOM", "OPEN"], ["RIGHT", "SOLID"], ["TOP", "SOLID"], ["LEFT", "SOLID"]]);
+  const back = plan(...HOUSE).replace("Y=[0,4]", "Y=[0,4] FENCE=OPEN FENCE_TOP=SOLID");
+  assert.deepEqual(resolve(back).plot.fenceTypes, { TOP: "SOLID", BOTTOM: "OPEN", LEFT: "OPEN", RIGHT: "OPEN" });
+});
+
+test("a FENCE other than SOLID or OPEN is an error that gives the values", () => {
+  const expected = (field) => `PLOT ${field} must be SOLID or OPEN: SOLID is a close-boarded fence (the default), OPEN a see-through one of rails, pickets or mesh, such as ${field}=OPEN.`;
+  assert.deepEqual(errors(plan(...HOUSE).replace("Y=[0,4]", "Y=[0,4] FENCE=GLASS FENCE_LEFT=open")), [
+    ["INVALID_PARAMETER", expected("FENCE")],
+    ["INVALID_PARAMETER", expected("FENCE_LEFT")]
+  ]);
+  assert.deepEqual(errors(plan(...HOUSE, "WALKWAY X=[1,2] Y=[0,1] FENCE=OPEN")).map(([code]) => code), ["UNKNOWN_PARAMETER"]);
+});
+
 test("a walkway may reach the house over a terrace", () => {
   // From a gate in the back fence, a path to the patio, and through it to the door into the house.
   assert.deepEqual(warnings(plan(...HOUSE, "WALKWAY X=[1,2] Y=[3,4]", "GATE WALL=Garden_TOP OFFSET=5m WIDTH=1m")), []);
@@ -187,6 +209,10 @@ test("PLOT, GATE and WALKWAY turn with the plan", () => {
   assert.match(turned, /^GATE WALL=Garden_LEFT OFFSET=6000mm WIDTH=1m$/m);
   assert.match(turned, /^TREE WALL=Garden_RIGHT OFFSET=7000mm PADDING=1m WIDTH=4m$/m);
   assert.deepEqual(warnings(turned), []);
+  // A side's own fence turns with it: the street fence on the bottom goes to the left, and a mirror swaps left and right.
+  const fenced = garden().replace("Y=[0,4]", "Y=[0,4] FENCE=SOLID FENCE_BOTTOM=OPEN FENCE_LEFT=OPEN");
+  assert.match(orientSource(fenced, 1), /^PLOT NAME=Garden X=\[0,4\] Y=\[0,3\] FENCE=SOLID FENCE_LEFT=OPEN FENCE_TOP=OPEN$/m);
+  assert.match(orientSource(fenced, 0, true), /^PLOT NAME=Garden X=\[0,3\] Y=\[0,4\] FENCE=SOLID FENCE_BOTTOM=OPEN FENCE_RIGHT=OPEN$/m);
 });
 
 // ---------- plants ----------

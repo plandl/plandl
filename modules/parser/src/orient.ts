@@ -133,6 +133,11 @@ class Line {
     return this.fields.find(([name]) => name === key)?.[1];
   }
 
+  /** Rename keys in place, keeping their order: `rename` returns a key's new name. */
+  renameKeys(rename: (key: string) => string): void {
+    for (const field of this.fields) field[0] = rename(field[0]);
+  }
+
   set(key: string, value: string): void {
     const field = this.fields.find(([name]) => name === key);
     if (field) field[1] = value;
@@ -175,6 +180,10 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       line.set("X", `[${range.x.join(",")}]`);
       line.set("Y", `[${range.y.join(",")}]`);
       if (definition.kind === "room" && definition.half) line.set("HALF", mapHalf(definition.half, steps));
+      // A side's own fence, FENCE_BOTTOM=OPEN, turns with the plot.
+      if (definition.kind === "plot" && definition.fenceSides) {
+        line.renameKeys((key) => /^FENCE_(TOP|BOTTOM|LEFT|RIGHT)$/.test(key) ? `FENCE_${mapSide(key.slice("FENCE_".length) as WallSide, steps)}` : key);
+      }
       if (definition.kind === "stair") {
         if (definition.up) line.set("UP", mapSide(definition.up, steps));
         if (definition.turn && mirror) line.set("TURN", OTHER_END[definition.turn]!);

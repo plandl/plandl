@@ -583,6 +583,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         y: py,
         bounds,
         fence: [],
+        fenceTypes: {
+          TOP: plotDefinition.fenceSides?.TOP ?? plotDefinition.fence ?? "SOLID",
+          BOTTOM: plotDefinition.fenceSides?.BOTTOM ?? plotDefinition.fence ?? "SOLID",
+          LEFT: plotDefinition.fenceSides?.LEFT ?? plotDefinition.fence ?? "SOLID",
+          RIGHT: plotDefinition.fenceSides?.RIGHT ?? plotDefinition.fence ?? "SOLID"
+        },
         gates: [],
         gardenArea: 0,
         area: width * depth,
@@ -1037,11 +1043,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ].sort((a, b) => a[0] - b[0]);
       let cursor = edge.low;
       const at = (along: number): Point => edge.horizontal ? { x: along, y: edge.fixed } : { x: edge.fixed, y: along };
+      const type = plot.fenceTypes[side];
       for (const [a, b] of cuts) {
-        if (a > cursor + EPSILON) plot.fence.push({ start: at(cursor), end: at(a) });
+        if (a > cursor + EPSILON) plot.fence.push({ start: at(cursor), end: at(a), side, type });
         cursor = Math.max(cursor, b);
       }
-      if (edge.high > cursor + EPSILON) plot.fence.push({ start: at(cursor), end: at(edge.high) });
+      if (edge.high > cursor + EPSILON) plot.fence.push({ start: at(cursor), end: at(edge.high), side, type });
     }
     // The garden: the plot's cells that no space or walkway covers.
     let garden = 0;
