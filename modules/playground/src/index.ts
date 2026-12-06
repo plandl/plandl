@@ -19,7 +19,7 @@ if (editor && preview && status && diagnostics) {
   // Metric or U.S.: remembered, and shared with the plan viewers on the same page and the rest of the site.
   let units = unitsPreference();
   // "3D" and "Sun" (stage.ts): the plan as a 3D model, and the sunlight on its floor.
-  const stage = controls ? new PlanStage({ canvas: preview, controls, redraw: () => update() }) : undefined;
+  const stage = controls ? new PlanStage({ canvas: preview, controls, redraw: () => update(), planKey: "playground" }) : undefined;
   // Rotate turns the plan a quarter turn clockwise and Mirror flips it left to right by rewriting the source in the
   // editor, so the wall named _TOP is always the one drawn at the top. A plan with errors is left as it is.
   const turn = (quarterTurns: number, mirror: boolean): void => {

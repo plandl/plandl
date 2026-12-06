@@ -6,6 +6,7 @@ import { parsePlan } from "@plandl/parser";
 import { resolvePlan } from "@plandl/core";
 import { renderSvg } from "@plandl/renderer";
 import { normalizeDegrees, northVector, screenBearing } from "@plandl/renderer-3d";
+import { rememberedNorth, rememberNorth } from "../../playground/dist/sun-panel.js";
 
 const close = (actual, expected, label) =>
   assert.ok(Math.abs(actual - expected) <= 1e-9, `${label}: ${actual} is not ${expected}`);
@@ -81,5 +82,39 @@ test("the compass turns to north in the corner, clear of the plan and the grid m
         }
       }
     }
+  }
+});
+
+test("north is remembered for each plan, and 0 for a plan with none saved", () => {
+  const entries = new Map();
+  const storage = {
+    getItem: (key) => (entries.has(key) ? entries.get(key) : null),
+    setItem: (key, value) => entries.set(key, String(value)),
+    removeItem: (key) => entries.delete(key)
+  };
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
+  try {
+    assert.equal(rememberedNorth("reference-house"), 0);
+    rememberNorth("reference-house", 37);
+    rememberNorth("playground", 200);
+    assert.equal(entries.get("plandl-sun-north:reference-house"), "37");
+    assert.equal(rememberedNorth("reference-house"), 37);
+    assert.equal(rememberedNorth("playground"), 200);
+    assert.equal(rememberedNorth("carport"), 0);
+    // No key: nothing is remembered.
+    assert.equal(rememberedNorth(undefined), 0);
+    rememberNorth(undefined, 90);
+    assert.equal(entries.size, 2);
+    // Back to 0 removes the entry; unreadable values read as 0, values past a turn are kept to 0–359.
+    rememberNorth("reference-house", 0);
+    assert.equal(entries.has("plandl-sun-north:reference-house"), false);
+    entries.set("plandl-sun-north:odd", "397");
+    assert.equal(rememberedNorth("odd"), 37);
+    entries.set("plandl-sun-north:odd", "north");
+    assert.equal(rememberedNorth("odd"), 0);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+    else delete globalThis.localStorage;
   }
 });

@@ -64,6 +64,8 @@ export interface StageParts {
   controls: PlanControls;
   /** Draws the plan again (the host calls drawing and show from there). */
   redraw: () => void;
+  /** Names the plan, so that its north is remembered (sun-panel.ts); without one, north is not remembered. */
+  planKey?: string;
 }
 
 export class PlanStage {
@@ -108,7 +110,7 @@ export class PlanStage {
     parts.canvas.replaceChildren(this.drawing, this.box);
 
     // The Sun panel opens directly under the view bar that holds its button, above the display strip.
-    this.panel = createSunPanel(() => this.sunChanged());
+    this.panel = createSunPanel(() => this.sunChanged(), parts.planKey);
     controls.viewBar.after(this.panel.element);
     controls.sun.setAttribute("aria-controls", this.panel.element.id = `plandl-sun-${Math.random().toString(36).slice(2, 10)}`);
 
@@ -118,6 +120,7 @@ export class PlanStage {
       this.sun = !this.sun;
       controls.sun.setAttribute("aria-expanded", String(this.sun));
       this.panel.element.hidden = !this.sun;
+      if (this.sun) this.panel.restore();
       parts.redraw();
       this.turnCompass();
     });
@@ -248,8 +251,8 @@ export class PlanStage {
 }
 
 /** The stage of a plan viewer figure (partials/plandl-view.html), or undefined when it has no canvas or controls. */
-export function figureStage(view: HTMLElement, controls: PlanControls | undefined, redraw: () => void): PlanStage | undefined {
+export function figureStage(view: HTMLElement, controls: PlanControls | undefined, redraw: () => void, planKey?: string): PlanStage | undefined {
   const canvas = view.querySelector<HTMLElement>(".plandl-view-canvas");
   if (!canvas || !controls) return undefined;
-  return new PlanStage({ canvas, controls, redraw });
+  return new PlanStage({ canvas, controls, redraw, planKey });
 }

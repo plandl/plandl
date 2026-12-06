@@ -31,7 +31,11 @@ const orientations = views.map(() => ({ rotate: 0, mirror: false }));
 // Metric (m, m²) or U.S. (feet and inches, ft²) for the numbers in the drawings: remembered across the site.
 let units = unitsPreference();
 
-const stages = views.map((view, index) => figureStage(view, controls[index], () => render(view, index, showGrid)));
+// North is remembered for each plan (sun-panel.ts): by its name under static/examples, so a house shown on several pages
+// keeps one north, or else by the page and the figure's place on it.
+const stages = views.map((view, index) =>
+  figureStage(view, controls[index], () => render(view, index, showGrid), view.dataset.plan || `${location.pathname}#${index}`)
+);
 
 function render(view: HTMLElement, index: number, grid: boolean): void {
   const canvas = view.querySelector<HTMLElement>(".plandl-view-canvas");

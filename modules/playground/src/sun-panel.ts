@@ -3,11 +3,14 @@ import { dragCompass } from "./compass-drag.js";
 import type { SolarPosition, SunSettings } from "@plandl/renderer-3d";
 
 // The Sun panel under a plan: where the house stands (a city from a short list, or latitude and longitude), which way
-// north points on the drawing, and the day and time. The place is remembered across the site; north, the day and the
-// time belong to the plan on screen and start again on each page. North is any whole degree: type it, slide it, or drag
-// the compass here, on the drawing or over the 3D view (stage.ts calls setNorth). The drawing itself never turns.
+// north points on the drawing, and the day and time. The place is remembered across the site, under PLACE_KEY. North
+// belongs to the house, so it is remembered for each plan, under NORTH_KEY followed by the plan's key (stage.ts passes
+// it); a plan with none saved starts at 0. Both are read again each time the panel opens. The day and the time start
+// again on each page. North is any whole degree: type it, slide it, or drag the compass here, on the drawing or over the
+// 3D view (stage.ts calls setNorth). The drawing itself never turns.
 
 const PLACE_KEY = "plandl-sun-place";
+const NORTH_KEY = "plandl-sun-north:";
 const CUSTOM = "custom";
 /** 21 March. */
 const EQUINOX = 80;
@@ -38,6 +41,28 @@ function rememberPlace(place: Place): void {
     localStorage.setItem(PLACE_KEY, JSON.stringify(place));
   } catch {
     // Storage can be unavailable; the panel still works for this page.
+  }
+}
+
+/** The north saved for the plan with this key, or 0. */
+export function rememberedNorth(key: string | undefined): number {
+  if (!key) return 0;
+  try {
+    const saved = Number(localStorage.getItem(NORTH_KEY + key) ?? "0");
+    return Number.isFinite(saved) ? Math.round(normalizeDegrees(saved)) % 360 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Saves north for the plan with this key; 0, the default, is saved by removing the entry. */
+export function rememberNorth(key: string | undefined, north: number): void {
+  if (!key) return;
+  try {
+    if (north === 0) localStorage.removeItem(NORTH_KEY + key);
+    else localStorage.setItem(NORTH_KEY + key, String(north));
+  } catch {
+    // Storage can be unavailable; north still applies on this page.
   }
 }
 
@@ -98,14 +123,20 @@ function number(value: number, step: number, min: number, max: number): HTMLInpu
 export interface SunPanel {
   element: HTMLElement;
   state: () => SunState;
-  /** Sets north (degrees clockwise from the top of the drawing, any value; kept to a whole 0–359) and redraws. */
+  /** Sets north (degrees clockwise from the top of the drawing, any value; kept to a whole 0–359), remembers it for the
+   * plan and redraws. */
   setNorth: (degrees: number) => void;
+  /** Reads the remembered place and the plan's north again, as the panel opens; the caller redraws. */
+  restore: () => void;
 }
 
-/** Builds the panel; `changed` is called with the new state whenever a control moves. */
-export function createSunPanel(changed: (state: SunState) => void): SunPanel {
+/**
+ * Builds the panel; `changed` is called with the new state whenever a control moves. `planKey` names the plan whose north
+ * is remembered (no key: north is not remembered).
+ */
+export function createSunPanel(changed: (state: SunState) => void, planKey?: string): SunPanel {
   const place = rememberedPlace();
-  let north = 0;
+  let north = rememberedNorth(planKey);
   // The panel opens on the March equinox at 14:00: the sun is high enough to light the floor through windows that face
   // it, in either hemisphere. (Today's date left many plans unlit in winter, when the sun is low.)
   let day = EQUINOX;
@@ -203,7 +234,17 @@ export function createSunPanel(changed: (state: SunState) => void): SunPanel {
     const whole = Math.round(normalizeDegrees(degrees)) % 360;
     if (whole === north) return;
     north = whole;
+    rememberNorth(planKey, north);
     update();
+  };
+  // Another plan's panel, or another tab, may have changed the place, or this plan's north, since the panel was built.
+  const restore = (): void => {
+    const saved = rememberedPlace();
+    city.value = CITIES.some((entry) => entry.name === saved.city) ? saved.city : CUSTOM;
+    latitude.value = String(saved.latitude);
+    longitude.value = String(saved.longitude);
+    north = rememberedNorth(planKey);
+    show();
   };
   northInput.addEventListener("input", () => setNorth(Number(northInput.value)));
   northNumber.addEventListener("input", () => {
@@ -223,5 +264,5 @@ export function createSunPanel(changed: (state: SunState) => void): SunPanel {
     update();
   });
   show();
-  return { element, state, setNorth };
+  return { element, state, setNorth, restore };
 }

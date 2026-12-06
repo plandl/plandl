@@ -18,9 +18,9 @@ When the sun is below the horizon nothing is lit. The panel says so, and the 3D 
 
 | Control | What it sets |
 |---|---|
-| **Place** | A city from a short built-in list, or **Custom** for any latitude and longitude. The place is remembered on this site. |
+| **Place** | A city from a short built-in list, or **Custom** for any latitude and longitude. The place is remembered on this site and shared by every plan. |
 | **Latitude**, **Longitude** | Degrees, north and east positive. Typing one switches the place to Custom. |
-| **North** | Which way north points on the drawing, in whole degrees clockwise from its top: 0 when the top of the drawing faces north, 90 when north is to the right, and any angle between. Type it, slide it, or drag one of the compasses. It starts at 0 on every page. |
+| **North** | Which way north points on the drawing, in whole degrees clockwise from its top: 0 when the top of the drawing faces north, 90 when north is to the right, and any angle between. Type it, slide it, or drag one of the compasses. North belongs to the house, so it is remembered for each plan on this site; a plan you have not set starts at 0. |
 | **Day** | From 1 January to 31 December. The panel opens on 21 March, the equinox, at 14:00, when windows facing the sun let light in, north or south of the equator. |
 | **Time** | The place's standard time, in 10-minute steps. Daylight saving is not applied, so in summer the clock in many places reads an hour later. A custom place keeps the time of its meridian, one hour for every 15° of longitude. |
 
