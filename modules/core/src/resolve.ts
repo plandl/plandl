@@ -49,9 +49,12 @@ import type {
   StoreyDefinition,
   SourceLocation,
   WallDefaults,
+  WallName,
   WallSide
 } from "./types.js";
 import { carportFrame } from "./carport.js";
+import { diagonalEnds, halfLegs, halfTriangle, isDiagonal, leftAtEnd as leftAtEndOf, openingInward, otherHalf } from "./half.js";
+import { overlapArea } from "./analyze.js";
 import { CAR_DOOR_SPAN } from "./defaults.js";
 
 const EPSILON = 1e-7;
@@ -296,10 +299,11 @@ function furnitureClearance(
 
 /** The wall pieces an opening cuts through: same grid line, overlapping span, bordering the opening's room. */
 export function openingHostWalls(plan: ResolvedPlan, opening: ResolvedOpening): ResolvedWall[] {
+  if (opening.side === "DIAGONAL") return plan.walls.filter((wall) => isDiagonal(wall) && wall.rooms.includes(opening.component));
   const horizontal = opening.side === "TOP" || opening.side === "BOTTOM";
   const along = (point: Point): number => horizontal ? point.x : point.y;
   return plan.walls.filter((wall) => {
-    if (!wall.rooms.includes(opening.component)) return false;
+    if (!wall.rooms.includes(opening.component) || isDiagonal(wall)) return false;
     const wallFixed = horizontal ? wall.start.y : wall.start.x;
     const openingFixed = horizontal ? opening.start.y : opening.start.x;
     if (Math.abs(wallFixed - openingFixed) > EPSILON) return false;
@@ -496,6 +500,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       location: definition.location
     };
     if (definition.overhang) room.overhang = true;
+    if (definition.half) room.half = definition.half;
     const stairPart = stairParts.get(definition);
     if (stairPart) {
       const shape = definition.shape ?? "STRAIGHT";
@@ -523,12 +528,18 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     ({ ROOM: plan.rooms, TERRACE: plan.terraces, STAIR: plan.stairs, VOID: plan.voids })[room.type].push(room);
   }
 
+  // The two halves of one rectangle share it; nothing else may.
+  const sameRectangle = (a: ResolvedRoom, b: ResolvedRoom): boolean => a.x[0] === b.x[0] && a.x[1] === b.x[1] && a.y[0] === b.y[0] && a.y[1] === b.y[1];
+  const halves = (a: ResolvedRoom, b: ResolvedRoom): boolean => Boolean(a.half && b.half === otherHalf(a.half) && sameRectangle(a, b));
   for (let index = 0; index < spaces.length; index += 1) {
     for (let other = index + 1; other < spaces.length; other += 1) {
-      if (overlaps(spaces[index]!, spaces[other]!)) {
+      if (overlaps(spaces[index]!, spaces[other]!) && !halves(spaces[index]!, spaces[other]!)) {
         const stairwell = [spaces[index]!, spaces[other]!].find((space) => space.stair?.part === "TOP");
+        const half = [spaces[other]!, spaces[index]!].find((space) => space.half);
         const why = stairwell
           ? ` ${stairwell.name} rises from ${stairwell.stair!.from} through X=[${stairwell.x.join(",")}] Y=[${stairwell.y.join(",")}], so those cells stay free on ${stairwell.stair!.to}.`
+          : half
+          ? ` ${half.name} is HALF=${half.half} of X=[${half.x.join(",")}] Y=[${half.y.join(",")}]: only a room with HALF=${otherHalf(half.half!)} and the same X and Y may share that rectangle.`
           : "";
         report(diagnostics, "ROOM_OVERLAP", `${spaces[index]!.name} and ${spaces[other]!.name} overlap.${why}`, spaces[other]!.location);
       }
@@ -599,22 +610,105 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (room) report(diagnostics, "MERGE_CYCLE", `Room merge cycle includes ${name}.`, room.location);
   }
 
-  const spaceAtCell = (xIndex: number, yIndex: number): ResolvedRoom | undefined => {
+  const holds = (room: ResolvedRoom, xIndex: number, yIndex: number): boolean =>
+    room.x[0] <= xIndex && room.x[1] > xIndex && room.y[0] <= yIndex && room.y[1] > yIndex;
+  // The space in a cell that meets the side of the cell facing the one asking. In a rectangle split by a diagonal that
+  // is the half whose leg that side is, or none when that half is outside.
+  const spaceAtCell = (xIndex: number, yIndex: number, facing: WallSide): ResolvedRoom | undefined => {
     if (xIndex < 0 || yIndex < 0 || xIndex >= countX || yIndex >= countY) return undefined;
-    return spaces.find((room) => room.x[0] <= xIndex && room.x[1] > xIndex && room.y[0] <= yIndex && room.y[1] > yIndex);
+    const found = spaces.find((room) => holds(room, xIndex, yIndex));
+    if (!found?.half) return found;
+    return spaces.find((room) => room.half && halfLegs(room.half).includes(facing) && holds(room, xIndex, yIndex));
   };
+  /** Two cells inside one rectangle split by a diagonal: no wall on the grid line between them. */
+  const oneSplit = (a: [number, number], b: [number, number]): boolean =>
+    spaces.some((room) => room.half && holds(room, ...a) && holds(room, ...b));
   const sameCompound = (a: ResolvedRoom | undefined, b: ResolvedRoom | undefined): boolean => Boolean(a && b && a.compound === b.compound);
+  const opposite = (side: WallSide): WallSide => side === "TOP" ? "BOTTOM" : side === "BOTTOM" ? "TOP" : side === "LEFT" ? "RIGHT" : "LEFT";
+
+  // A half room's floor: its triangle less the inside of each wall round it, as for a rectangle. A leg counts as open
+  // only when the rest of its compound lies along all of it. The diagonal's inner face, between the legs' faces, is
+  // where OFFSET runs along Room_DIAGONAL.
+  interface HalfFloor {
+    /** The right-angle corner, then the diagonal face's ends on the LEFT/RIGHT leg and on the TOP/BOTTOM leg. */
+    floor: [Point, Point, Point];
+    /** The space across the diagonal, if any, and whether a wall stands there (none inside one compound). */
+    across?: ResolvedRoom;
+    wall: boolean;
+    /** Unit vector from the diagonal into the room, and how far its inner face is from the grid diagonal. */
+    inward: Point;
+    inset: number;
+  }
+  const halfFloors = new Map<string, HalfFloor>();
+  const legOpen = (room: ResolvedRoom, side: WallSide): boolean => {
+    const cells: Array<[number, number]> = [];
+    if (side === "LEFT" || side === "RIGHT") {
+      for (let yIndex = room.y[0]; yIndex < room.y[1]; yIndex += 1) cells.push([side === "LEFT" ? room.x[0] - 1 : room.x[1], yIndex]);
+    } else {
+      for (let xIndex = room.x[0]; xIndex < room.x[1]; xIndex += 1) cells.push([xIndex, side === "BOTTOM" ? room.y[0] - 1 : room.y[1]]);
+    }
+    return cells.every(([xIndex, yIndex]) => sameCompound(room, spaceAtCell(xIndex, yIndex, opposite(side))));
+  };
+  const halfFloor = (room: ResolvedRoom): HalfFloor => {
+    const known = halfFloors.get(room.name);
+    if (known) return known;
+    const [vertical, horizontal] = halfLegs(room.half!);
+    const across = spaces.find((other) => other.half === otherHalf(room.half!) && sameRectangle(room, other));
+    const wall = !sameCompound(room, across);
+    const [corner, a, b] = halfTriangle(room.bounds, room.half!) as [Point, Point, Point];
+    const xInset = legOpen(room, horizontal) ? 0 : insideAt("X", horizontal === "LEFT" ? room.x[0] : room.x[1]);
+    const yInset = legOpen(room, vertical) ? 0 : insideAt("Y", vertical === "BOTTOM" ? room.y[0] : room.y[1]);
+    const inset = wall ? defaults.innerThickness / 2 : 0;
+    const c = { x: corner.x + (horizontal === "LEFT" ? xInset : -xInset), y: corner.y + (vertical === "BOTTOM" ? yInset : -yInset) };
+    const span = Math.hypot(b.x - a.x, b.y - a.y);
+    const along = { x: (b.x - a.x) / span, y: (b.y - a.y) / span };
+    const normal = { x: -along.y, y: along.x };
+    const inward = normal.x * (corner.x - a.x) + normal.y * (corner.y - a.y) > 0 ? normal : { x: -normal.x, y: -normal.y };
+    const face = { x: a.x + inward.x * inset, y: a.y + inward.y * inset };
+    const atX = (value: number): Point => ({ x: value, y: face.y + along.y * (value - face.x) / along.x });
+    const atY = (value: number): Point => ({ x: face.x + along.x * (value - face.y) / along.y, y: value });
+    const result: HalfFloor = { floor: [c, atX(c.x), atY(c.y)], across, wall, inward, inset };
+    halfFloors.set(room.name, result);
+    return result;
+  };
+  /** The usable stretch of a half room's diagonal on the grid diagonal, from its low-X end. Undefined without a wall. */
+  const diagonalFace = (room: ResolvedRoom): { start: Point; along: Point; length: number; inward: Point; room: ResolvedRoom } | undefined => {
+    const half = halfFloor(room);
+    if (!half.wall) return undefined;
+    const ends = [half.floor[1], half.floor[2]].sort((p, q) => p.x - q.x)
+      .map((point) => ({ x: point.x - half.inward.x * half.inset, y: point.y - half.inward.y * half.inset }));
+    const [start, end] = ends as [Point, Point];
+    const length = Math.hypot(end.x - start.x, end.y - start.y);
+    return { start, along: { x: (end.x - start.x) / length, y: (end.y - start.y) / length }, length, inward: half.inward, room };
+  };
   const ownAreas = new Map<string, number>();
   const invalidInterior = new Set<string>();
 
   for (const room of spaces) {
+    if (room.half) {
+      const { floor: [c, onX, onY] } = halfFloor(room);
+      // The floor keeps the triangle's shape only while its corner stays on the corner's side of the diagonal face.
+      const area = ((onX.x - c.x) * (onY.y - c.y) - (onY.x - c.x) * (onX.y - c.y)) / 2;
+      // The grid triangle in the same order: its corner, then its diagonal's end on the corner's X.
+      const [k, a, b] = halfTriangle(room.bounds, room.half) as [Point, Point, Point];
+      const [p, q] = a.x === k.x ? [a, b] : [b, a];
+      const orientation = Math.sign((p.x - k.x) * (q.y - k.y) - (q.x - k.x) * (p.y - k.y));
+      if (area * orientation <= 0) {
+        report(diagnostics, "INVALID_ROOM_INTERIOR", `${room.name} has no positive interior dimensions after wall thickness is applied.`, room.location);
+        ownAreas.set(room.name, 0);
+        continue;
+      }
+      ownAreas.set(room.name, Math.abs(area));
+      if (room.merge.length === 0) room.innerDimensions = [Math.abs(onY.x - c.x), Math.abs(onX.y - c.y)];
+      continue;
+    }
     let area = 0;
     for (let xIndex = room.x[0]; xIndex < room.x[1]; xIndex += 1) {
       for (let yIndex = room.y[0]; yIndex < room.y[1]; yIndex += 1) {
-        const leftOpen = sameCompound(room, spaceAtCell(xIndex - 1, yIndex));
-        const rightOpen = sameCompound(room, spaceAtCell(xIndex + 1, yIndex));
-        const southOpen = sameCompound(room, spaceAtCell(xIndex, yIndex - 1));
-        const northOpen = sameCompound(room, spaceAtCell(xIndex, yIndex + 1));
+        const leftOpen = sameCompound(room, spaceAtCell(xIndex - 1, yIndex, "RIGHT"));
+        const rightOpen = sameCompound(room, spaceAtCell(xIndex + 1, yIndex, "LEFT"));
+        const southOpen = sameCompound(room, spaceAtCell(xIndex, yIndex - 1, "TOP"));
+        const northOpen = sameCompound(room, spaceAtCell(xIndex, yIndex + 1, "BOTTOM"));
         const inset = (open: boolean, amount: number): number => room.type === "TERRACE" || open ? 0 : amount;
         const width = x[xIndex + 1]! - x[xIndex]!
           - inset(leftOpen, insideAt("X", xIndex)) - inset(rightOpen, insideAt("X", xIndex + 1));
@@ -637,12 +731,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         if (side === "LEFT" || side === "RIGHT") {
           const xIndex = side === "LEFT" ? room.x[0] - 1 : room.x[1];
           for (let yIndex = room.y[0]; yIndex < room.y[1]; yIndex += 1) {
-            if (!sameCompound(room, spaceAtCell(xIndex, yIndex))) return false;
+            if (!sameCompound(room, spaceAtCell(xIndex, yIndex, opposite(side)))) return false;
           }
         } else {
           const yIndex = side === "BOTTOM" ? room.y[0] - 1 : room.y[1];
           for (let xIndex = room.x[0]; xIndex < room.x[1]; xIndex += 1) {
-            if (!sameCompound(room, spaceAtCell(xIndex, yIndex))) return false;
+            if (!sameCompound(room, spaceAtCell(xIndex, yIndex, opposite(side)))) return false;
           }
         }
         return true;
@@ -728,8 +822,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
 
   for (let xIndex = 0; xIndex <= countX; xIndex += 1) {
     for (let yIndex = 0; yIndex < countY; yIndex += 1) {
-      const west = spaceAtCell(xIndex - 1, yIndex);
-      const east = spaceAtCell(xIndex, yIndex);
+      if (oneSplit([xIndex - 1, yIndex], [xIndex, yIndex])) continue;
+      const west = spaceAtCell(xIndex - 1, yIndex, "RIGHT");
+      const east = spaceAtCell(xIndex, yIndex, "LEFT");
       const interiorSide = indoor(west) ? "LEFT" : indoor(east) ? "RIGHT" : undefined;
       const wall = makeWall(
         west,
@@ -744,8 +839,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   }
   for (let yIndex = 0; yIndex <= countY; yIndex += 1) {
     for (let xIndex = 0; xIndex < countX; xIndex += 1) {
-      const south = spaceAtCell(xIndex, yIndex - 1);
-      const north = spaceAtCell(xIndex, yIndex);
+      if (oneSplit([xIndex, yIndex - 1], [xIndex, yIndex])) continue;
+      const south = spaceAtCell(xIndex, yIndex - 1, "TOP");
+      const north = spaceAtCell(xIndex, yIndex, "BOTTOM");
       const interiorSide = indoor(north) ? "LEFT" : indoor(south) ? "RIGHT" : undefined;
       const wall = makeWall(
         south,
@@ -757,6 +853,17 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       );
       if (wall) plan.walls.push(wall);
     }
+  }
+  // Diagonals, never bearing: between the two halves of a rectangle, or a half and the outside. Each runs from its low-X end.
+  for (const room of spaces) {
+    if (!room.half) continue;
+    const { across } = halfFloor(room);
+    if (across && spaces.indexOf(across) < spaces.indexOf(room)) continue;
+    const [start, end] = diagonalEnds(room.bounds, room.half);
+    // The left of the diagonal, seen from its low-X end, is above it.
+    const interiorSide = halfLegs(room.half)[0] === "TOP" ? "LEFT" : "RIGHT";
+    const wall = makeWall(room, across, start, end, false, interiorSide);
+    if (wall) plan.walls.push(wall);
   }
 
   // A carport's roof stands on posts along its open edges.
@@ -800,15 +907,37 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       }
     };
     for (const room of members) {
+      if (room.half) {
+        // A leg runs from the corner to the diagonal, a piece for each cell it has a wall in. Its floor narrows toward
+        // the diagonal, so furniture on it is always checked against the floor.
+        if (!halfLegs(room.half).includes(side)) continue;
+        const { floor: [corner, onX, onY] } = halfFloor(room);
+        const horizontal = side === "BOTTOM" || side === "TOP";
+        const ends = horizontal ? [corner.x, onY.x] : [corner.y, onX.y];
+        const [low, high] = [Math.min(...ends), Math.max(...ends)];
+        const lines = horizontal ? x : y;
+        const [first, last] = horizontal ? room.x : room.y;
+        for (let index = first; index < last; index += 1) {
+          const neighbour = horizontal
+            ? spaceAtCell(index, side === "BOTTOM" ? room.y[0] - 1 : room.y[1], opposite(side))
+            : spaceAtCell(side === "LEFT" ? room.x[0] - 1 : room.x[1], index, opposite(side));
+          const start = Math.max(low, lines[index]!);
+          const end = Math.min(high, lines[index + 1]!);
+          if (sameCompound(room, neighbour) || end - start <= EPSILON) continue;
+          const centerFixed = side === "BOTTOM" ? room.bounds.minY : side === "TOP" ? room.bounds.maxY : side === "LEFT" ? room.bounds.minX : room.bounds.maxX;
+          push({ start, end, fixed: horizontal ? corner.y : corner.x, centerFixed, room, availableDepth: 0 });
+        }
+        continue;
+      }
       if (side === "BOTTOM" || side === "TOP") {
         const yIndex = side === "BOTTOM" ? room.y[0] : room.y[1] - 1;
         const neighborY = side === "BOTTOM" ? yIndex - 1 : yIndex + 1;
         for (let xIndex = room.x[0]; xIndex < room.x[1]; xIndex += 1) {
-          if (sameCompound(room, spaceAtCell(xIndex, neighborY))) continue;
-          const westOpen = sameCompound(room, spaceAtCell(xIndex - 1, yIndex));
-          const eastOpen = sameCompound(room, spaceAtCell(xIndex + 1, yIndex));
-          const southOpen = sameCompound(room, spaceAtCell(xIndex, room.y[0] - 1));
-          const northOpen = sameCompound(room, spaceAtCell(xIndex, room.y[1]));
+          if (sameCompound(room, spaceAtCell(xIndex, neighborY, opposite(side)))) continue;
+          const westOpen = sameCompound(room, spaceAtCell(xIndex - 1, yIndex, "RIGHT"));
+          const eastOpen = sameCompound(room, spaceAtCell(xIndex + 1, yIndex, "LEFT"));
+          const southOpen = sameCompound(room, spaceAtCell(xIndex, room.y[0] - 1, "TOP"));
+          const northOpen = sameCompound(room, spaceAtCell(xIndex, room.y[1], "BOTTOM"));
           const west = inset(room, westOpen, insideAt("X", xIndex));
           const east = inset(room, eastOpen, insideAt("X", xIndex + 1));
           const south = inset(room, southOpen, insideAt("Y", room.y[0]));
@@ -826,11 +955,11 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         const xIndex = side === "LEFT" ? room.x[0] : room.x[1] - 1;
         const neighborX = side === "LEFT" ? xIndex - 1 : xIndex + 1;
         for (let yIndex = room.y[0]; yIndex < room.y[1]; yIndex += 1) {
-          if (sameCompound(room, spaceAtCell(neighborX, yIndex))) continue;
-          const southOpen = sameCompound(room, spaceAtCell(xIndex, yIndex - 1));
-          const northOpen = sameCompound(room, spaceAtCell(xIndex, yIndex + 1));
-          const westOpen = sameCompound(room, spaceAtCell(room.x[0] - 1, yIndex));
-          const eastOpen = sameCompound(room, spaceAtCell(room.x[1], yIndex));
+          if (sameCompound(room, spaceAtCell(neighborX, yIndex, opposite(side)))) continue;
+          const southOpen = sameCompound(room, spaceAtCell(xIndex, yIndex - 1, "TOP"));
+          const northOpen = sameCompound(room, spaceAtCell(xIndex, yIndex + 1, "BOTTOM"));
+          const westOpen = sameCompound(room, spaceAtCell(room.x[0] - 1, yIndex, "RIGHT"));
+          const eastOpen = sameCompound(room, spaceAtCell(room.x[1], yIndex, "LEFT"));
           const west = inset(room, westOpen, insideAt("X", room.x[0]));
           const east = inset(room, eastOpen, insideAt("X", room.x[1]));
           const south = inset(room, southOpen, insideAt("Y", yIndex));
@@ -854,15 +983,15 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   const compoundFloor = (compound: string): Array<{ minX: number; maxX: number; minY: number; maxY: number }> => {
     const cells: Array<{ minX: number; maxX: number; minY: number; maxY: number }> = [];
     for (const room of spaces) {
-      if (room.compound !== compound) continue;
+      if (room.compound !== compound || room.half) continue;
       const inset = (open: boolean, amount: number): number => room.type === "TERRACE" || open ? 0 : amount;
       for (let xIndex = room.x[0]; xIndex < room.x[1]; xIndex += 1) {
         for (let yIndex = room.y[0]; yIndex < room.y[1]; yIndex += 1) {
           cells.push({
-            minX: x[xIndex]! + inset(sameCompound(room, spaceAtCell(xIndex - 1, yIndex)), insideAt("X", xIndex)),
-            maxX: x[xIndex + 1]! - inset(sameCompound(room, spaceAtCell(xIndex + 1, yIndex)), insideAt("X", xIndex + 1)),
-            minY: y[yIndex]! + inset(sameCompound(room, spaceAtCell(xIndex, yIndex - 1)), insideAt("Y", yIndex)),
-            maxY: y[yIndex + 1]! - inset(sameCompound(room, spaceAtCell(xIndex, yIndex + 1)), insideAt("Y", yIndex + 1))
+            minX: x[xIndex]! + inset(sameCompound(room, spaceAtCell(xIndex - 1, yIndex, "RIGHT")), insideAt("X", xIndex)),
+            maxX: x[xIndex + 1]! - inset(sameCompound(room, spaceAtCell(xIndex + 1, yIndex, "LEFT")), insideAt("X", xIndex + 1)),
+            minY: y[yIndex]! + inset(sameCompound(room, spaceAtCell(xIndex, yIndex - 1, "TOP")), insideAt("Y", yIndex)),
+            maxY: y[yIndex + 1]! - inset(sameCompound(room, spaceAtCell(xIndex, yIndex + 1, "BOTTOM")), insideAt("Y", yIndex + 1))
           });
         }
       }
@@ -870,11 +999,19 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     return cells;
   };
 
-  /** Whether the union of cells covers a rectangle. */
+  /** Whether the union of cells, and of the half rooms' triangles, covers a rectangle. */
   const covers = (
     cells: Array<{ minX: number; maxX: number; minY: number; maxY: number }>,
-    rect: { minX: number; maxX: number; minY: number; maxY: number }
+    rect: { minX: number; maxX: number; minY: number; maxY: number },
+    triangles: Point[][] = []
   ): boolean => {
+    if (triangles.length > 0) {
+      // The floor's pieces do not overlap, so they cover the rectangle when their overlaps with it add up to its area.
+      const corners = (box: typeof rect): Point[] => [{ x: box.minX, y: box.minY }, { x: box.maxX, y: box.minY }, { x: box.maxX, y: box.maxY }, { x: box.minX, y: box.maxY }];
+      const area = (rect.maxX - rect.minX) * (rect.maxY - rect.minY);
+      const covered = [...cells.map(corners), ...triangles].reduce((sum, piece) => sum + overlapArea(corners(rect), piece), 0);
+      return area - covered <= area * 1e-9;
+    }
     const cuts = (low: number, high: number, edges: number[]): number[] =>
       [low, ...edges.filter((edge) => edge > low + EPSILON && edge < high - EPSILON), high].sort((a, b) => a - b);
     const xs = cuts(rect.minX, rect.maxX, cells.flatMap((cell) => [cell.minX, cell.maxX]));
@@ -919,6 +1056,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
 
   for (const definition of document.definitions) {
     if (definition.kind !== "furniture") continue;
+    const diagonal = spaceByName.get(definition.wall.replace(/_DIAGONAL$/, ""));
+    if (definition.wall.endsWith("_DIAGONAL") && diagonal) {
+      const legs = descendants(diagonal.name).filter((member) => member.half).flatMap((member) => halfLegs(member.half!).map((side) => `${member.name}_${side}`));
+      report(diagnostics, "FURNITURE_ON_DIAGONAL", `${definition.furnitureType} cannot stand on ${definition.wall}: furniture stands against straight walls only. Put it on ${legs.join(" or ") || `a side of ${diagonal.name}`}.`, definition.location);
+      continue;
+    }
     const match = definition.wall.match(/^(.*)_(TOP|BOTTOM|LEFT|RIGHT)$/);
     if (!match || !match[1]) {
       report(diagnostics, "INVALID_WALL_REFERENCE", wallReferenceMessage(definition.wall), definition.location);
@@ -998,13 +1141,24 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
           : { minX: into[0]!, maxX: into[1]!, minY: alongStart, maxY: alongEnd };
       };
       const floor = compoundFloor(segment.room.compound);
-      if (!covers(floor, rectFor(along[0]!, along[1]!, reach))) {
+      const triangles = spaces.filter((space) => space.half && space.compound === segment.room.compound).map((space) => halfFloor(space).floor);
+      if (!covers(floor, rectFor(along[0]!, along[1]!, reach), triangles)) {
         // Say how much floor there is, so the fix is a number: the deepest the piece may reach from its wall, or
         // how far it runs on past the end of the floor along the wall.
         const edges = (axisX: boolean) => floor.flatMap((cell) => (axisX ? [cell.minX, cell.maxX] : [cell.minY, cell.maxY]));
-        const deepest = Math.max(0, ...edges(!horizontal)
+        let deepest = Math.max(0, ...edges(!horizontal)
           .map((edge) => (edge - segment.fixed) * inward)
-          .filter((deep) => deep > EPSILON && deep < reach && covers(floor, rectFor(along[0]!, along[1]!, deep))));
+          .filter((deep) => deep > EPSILON && deep < reach && covers(floor, rectFor(along[0]!, along[1]!, deep), triangles)));
+        // A diagonal ends the floor between grid lines: find how deep it goes to the millimetre.
+        if (triangles.length > 0) {
+          let [low, high] = [deepest, reach];
+          while (high - low > 0.01) {
+            const middle = (low + high) / 2;
+            if (covers(floor, rectFor(along[0]!, along[1]!, middle), triangles)) low = middle;
+            else high = middle;
+          }
+          deepest = Math.floor(low + 0.02);
+        }
         const body = reach - padding;
         const compound = segment.room.compound;
         const label = `${definition.furnitureType} on ${definition.wall} (OFFSET ${definition.offset.raw}, WIDTH ${definition.width.raw})`;
@@ -1013,7 +1167,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
           const parts = `PADDING ${mmText(padding)} and ${wing && wing.reach > depth ? `RETURN ${mmText(wing.reach)}` : `DEPTH ${mmText(depth)}`}`;
           message = `${label} reaches ${mmText(reach)} from its wall (${parts}), but ${compound} has only ${mmText(deepest)} of floor in front of it. Make PADDING at most ${mmText(deepest - body)}.`;
         } else if (!fitted) {
-          const ends = edges(horizontal).filter((edge) => edge > along[0]! + EPSILON && edge < along[1]! - EPSILON && covers(floor, rectFor(along[0]!, edge, body)));
+          const ends = edges(horizontal).filter((edge) => edge > along[0]! + EPSILON && edge < along[1]! - EPSILON && covers(floor, rectFor(along[0]!, edge, body), triangles));
           const over = along[1]! - Math.max(along[0]!, ...ends);
           message = `${label} runs ${mmText(over)} past the end of ${compound}'s floor along ${definition.wall}. Make WIDTH at most ${mmText(Math.max(0, width - over))}${offset - over >= -EPSILON ? `, or OFFSET at most ${mmText(offset - over)}` : ""}.`;
         } else {
@@ -1099,7 +1253,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     plan.furniture.push(resolved);
   }
 
-  const oppositeSide = (side: WallSide): WallSide => side === "TOP" ? "BOTTOM" : side === "BOTTOM" ? "TOP" : side === "RIGHT" ? "LEFT" : "RIGHT";
+  const oppositeSide = (side: WallName): WallName => side === "DIAGONAL" ? side : side === "TOP" ? "BOTTOM" : side === "BOTTOM" ? "TOP" : side === "RIGHT" ? "LEFT" : "RIGHT";
   const alongValue = (point: Point, side: WallSide): number => side === "TOP" || side === "BOTTOM" ? point.x : point.y;
   const openingPoints = (segment: WallSegment, side: WallSide, start: number, end: number): { start: Point; end: Point } => ({
     start: side === "TOP" || side === "BOTTOM" ? { x: start, y: segment.centerFixed } : { x: segment.centerFixed, y: start },
@@ -1121,9 +1275,13 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     opening.clearance = [];
     if (depth <= 0) return;
     const horizontal = opening.side === "TOP" || opening.side === "BOTTOM";
-    const along = horizontal ? { x: 1, y: 0 } : { x: 0, y: 1 };
-    const inward = inwardOf(opening.side);
-    const span = horizontal ? opening.end.x - opening.start.x : opening.end.y - opening.start.y;
+    const span = opening.side === "DIAGONAL"
+      ? Math.hypot(opening.end.x - opening.start.x, opening.end.y - opening.start.y)
+      : horizontal ? opening.end.x - opening.start.x : opening.end.y - opening.start.y;
+    const along = opening.side === "DIAGONAL"
+      ? { x: (opening.end.x - opening.start.x) / span, y: (opening.end.y - opening.start.y) / span }
+      : horizontal ? { x: 1, y: 0 } : { x: 0, y: 1 };
+    const inward = openingInward(opening);
     // A door's leaf sweeps as far as the leaf is wide, so the landing on the side it swings into reaches at least that far.
     const leaf = opening.type === "DOOR" && !opening.overhead ? doorLeafWidth(opening.width) : 0;
     const front = opening.swing === "OUTWARD" ? depth : Math.max(depth, leaf);
@@ -1177,6 +1335,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     interface Run { vertical: boolean; fixed: number; side: WallSide; start: number; end: number }
     const pieces: Run[] = [];
+    let diagonal: ReturnType<typeof diagonalFace>;
     for (const wall of plan.walls) {
       const own = wall.rooms.filter((room) => intoMembers.has(room));
       if (own.length !== 1) continue;
@@ -1184,6 +1343,10 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       const matches = fromMembers ? others.length === 1 && fromMembers.has(others[0]!) : others.length === 0 && wall.type === "OUTER";
       if (!matches) continue;
       const member = spaceByName.get(own[0]!)!;
+      if (isDiagonal(wall)) {
+        diagonal = diagonalFace(member);
+        continue;
+      }
       const vertical = Math.abs(wall.start.x - wall.end.x) <= EPSILON;
       const fixed = vertical ? wall.start.x : wall.start.y;
       const side: WallSide = vertical
@@ -1195,15 +1358,16 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     if (definition.betweenSide) {
       const wanted = definition.betweenSide;
-      const sides = [...new Set(pieces.map((piece) => piece.side))];
+      const sides = [...new Set<WallName>([...pieces.map((piece) => piece.side), ...(diagonal ? ["DIAGONAL" as const] : [])])];
       const kept = pieces.filter((piece) => piece.side === wanted);
-      if (pieces.length > 0 && kept.length === 0) {
+      if (wanted !== "DIAGONAL") diagonal = undefined;
+      if (sides.length > 0 && kept.length === 0 && !diagonal) {
         report(diagnostics, "ROOMS_NOT_ADJACENT", `${into} meets ${from === OUTSIDE ? "the outside" : from} only on its ${sides.join(", ")} side, not ${wanted}.`, definition.location);
         return undefined;
       }
       pieces.splice(0, pieces.length, ...kept);
     }
-    if (pieces.length === 0) {
+    if (pieces.length === 0 && !diagonal) {
       const target = from === OUTSIDE ? "no outer wall" : `no wall shared with ${from}`;
       report(diagnostics, "ROOMS_NOT_ADJACENT", `${into} has ${target}. ${into} borders: ${neighbourList(into)}.`, definition.location);
       return undefined;
@@ -1237,6 +1401,22 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         }
         cursor += segmentLength;
       }
+    }
+    // A diagonal is one stretch, used when it is longer than the longest straight one.
+    if (diagonal && diagonal.length > (best ? best.high - best.low : 0) + EPSILON) {
+      if (diagonal.length + EPSILON < width) {
+        report(diagnostics, "BETWEEN_TOO_NARROW", `The wall shared by ${first} and ${second} has ${Math.round(diagonal.length)}mm clear, but the ${definition.openingType.toLowerCase()} is ${Math.round(width)}mm wide.`, definition.location);
+        return undefined;
+      }
+      const at = definition.at ?? "START";
+      const margin = Math.min(100, (diagonal.length - width) / 2);
+      const offset = at === "START" ? margin : at === "END" ? diagonal.length - margin - width : (diagonal.length - width) / 2;
+      const wall = `${diagonal.room.name}_DIAGONAL`;
+      if (definition.openingType !== "DOOR") return { wall, offset };
+      const start = { x: diagonal.start.x + diagonal.along.x * offset, y: diagonal.start.y + diagonal.along.y * offset };
+      const end = { x: start.x + diagonal.along.x * width, y: start.y + diagonal.along.y * width };
+      const leftAtEnd = leftAtEndOf({ side: "DIAGONAL", normal: diagonal.inward, start, end });
+      return { wall, offset, hinge: definition.hinge ?? ((at === "END") === leftAtEnd ? "LEFT" : "RIGHT"), swing: definition.swing ?? "INWARD" };
     }
     const available = best ? best.high - best.low : 0;
     if (!best || available + EPSILON < width) {
@@ -1282,20 +1462,35 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       wallName = definition.wall!;
       offset = length(definition.offset!, `${definition.openingType} OFFSET`, diagnostics, true);
     }
-    const match = wallName.match(/^(.*)_(TOP|BOTTOM|LEFT|RIGHT)$/);
+    const match = wallName.match(/^(.*)_(TOP|BOTTOM|LEFT|RIGHT|DIAGONAL)$/);
     if (!match || !match[1]) {
       report(diagnostics, "INVALID_WALL_REFERENCE", wallReferenceMessage(wallName), definition.location);
       continue;
     }
     const roomName = match[1];
-    const side = match[2] as WallSide;
+    const side = match[2] as WallName;
     if (!spaceByName.has(roomName)) {
       if (wrongStorey(roomName, definition.location)) continue;
       report(diagnostics, "UNKNOWN_OPENING_WALL", `Unknown room wall ${wallName}.${didYouMean(roomName, spaceByName.keys()).replace(/\?$/, `_${side}?`) || ` Rooms: ${spaces.map((room) => room.name).join(", ")}.`}`, definition.location);
       continue;
     }
-    const segmentsOnWall = segmentsFor(descendants(roomName), side);
-    const placed = placeOnWall(segmentsOnWall, offset, width);
+    // On a DIAGONAL the opening runs along the one diagonal face of the half room (or of the compound's only half).
+    let face: ReturnType<typeof diagonalFace>;
+    if (side === "DIAGONAL") {
+      const faces = descendants(roomName).filter((member) => member.half).map(diagonalFace).filter((found) => found !== undefined);
+      face = faces[0];
+      const problem = faces.length > 1
+        ? `${roomName} has ${faces.length} diagonals; name the half room it is in: ${faces.map((found) => `${found.room.name}_DIAGONAL`).join(" or ")}.`
+        : !face ? `${roomName} has no diagonal wall: only a ROOM with HALF has one, and none stands between two halves merged into one space.`
+        : offset + width > face.length + EPSILON ? `${definition.openingType} does not fit on ${wallName} at OFFSET ${Math.round(offset)}mm with WIDTH ${Math.round(width)}mm. Usable wall length: ${Math.round(face.length)}mm.`
+        : undefined;
+      if (problem) {
+        report(diagnostics, "OPENING_OUTSIDE_WALL", problem, definition.location);
+        continue;
+      }
+    }
+    const segmentsOnWall = side === "DIAGONAL" ? [] : segmentsFor(descendants(roomName), side);
+    const placed = face ? { segment: undefined, localOffset: offset } : placeOnWall(segmentsOnWall, offset, width);
     if (!placed) {
       const usable = segmentsOnWall.map((segment) => Math.round(segment.end - segment.start));
       report(
@@ -1306,16 +1501,18 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       );
       continue;
     }
-    const alongStart = placed.segment.start + placed.localOffset;
-    const points = openingPoints(placed.segment, side, alongStart, alongStart + width);
+    const alongStart = (placed.segment?.start ?? 0) + placed.localOffset;
+    const at = (distance: number): Point => ({ x: face!.start.x + face!.along.x * distance, y: face!.start.y + face!.along.y * distance });
+    const points = placed.segment ? openingPoints(placed.segment, side as WallSide, alongStart, alongStart + width) : { start: at(offset), end: at(offset + width) };
     // A garage door opens overhead: it has no hinge and no swing.
     const swinging = definition.openingType === "DOOR" && !definition.doorType;
     const opening: ResolvedOpening = {
       type: definition.openingType,
       wall: wallName,
       room: roomName,
-      component: placed.segment.room.name,
+      component: (placed.segment?.room ?? face!.room).name,
       side,
+      ...(face ? { normal: face.inward } : {}),
       offset,
       width,
       hinge: swinging ? hingeChoice ?? "LEFT" : undefined,
@@ -1334,9 +1531,13 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     opening.wallThickness = Math.max(0, ...hosts.map((wall) => wall.thickness));
     const clearanceDepth = definition.clearance ? length(definition.clearance, `${definition.openingType} CLEARANCE`, diagnostics, true) : undefined;
     finishOpening(opening, hosts, clearanceDepth);
-    if (definition.curtains) {
+    if (definition.curtains && face) {
+      const low = Math.max(0, offset - CURTAIN_STACK);
+      const high = Math.min(face.length, offset + width + CURTAIN_STACK);
+      opening.curtains = wallRectangle(face.start, face.along, face.inward, low, high, opening.faces.inside, opening.faces.inside + CURTAIN_DEPTH);
+    } else if (definition.curtains && placed.segment) {
       // The curtains hang along the inner wall face and run on past the window, as far as the wall goes.
-      const inward = inwardOf(side);
+      const inward = inwardOf(side as WallSide);
       const low = Math.max(placed.segment.start, alongStart - CURTAIN_STACK);
       const high = Math.min(placed.segment.end, alongStart + width + CURTAIN_STACK);
       const horizontal = side === "TOP" || side === "BOTTOM";
@@ -1351,7 +1552,34 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (otherNames.size !== 1) continue;
     const otherName = otherNames.values().next().value!;
     const otherSide = oppositeSide(side);
-    const targetSegments = segmentsFor(descendants(otherName), otherSide);
+    if (face) {
+      // The other half's face lies on the same grid diagonal, so the door keeps its place and measures from there.
+      const other = diagonalFace(spaceByName.get(otherName)!)!;
+      const otherOffset = (opening.start.x - other.start.x) * other.along.x + (opening.start.y - other.start.y) * other.along.y;
+      if (otherOffset < -EPSILON || otherOffset + width > other.length + EPSILON) {
+        // The other half's usable stretch, measured along this wall.
+        const low = Math.max(0, offset - otherOffset);
+        const high = Math.min(face!.length, offset - otherOffset + other.length);
+        report(diagnostics, "DOOR_COUNTERPART_FIT", `The door on ${wallName} at OFFSET ${Math.round(offset)}mm does not fit the adjoining room ${otherName}, whose side of the diagonal runs from ${Math.round(low)}mm to ${Math.round(high)}mm along ${wallName}. Use an OFFSET from ${Math.ceil(low)}mm to ${Math.floor(high - width)}mm.`, definition.location);
+        continue;
+      }
+      const counterpart: ResolvedOpening = {
+        ...opening,
+        wall: `${otherName}_DIAGONAL`,
+        room: otherName,
+        component: otherName,
+        normal: other.inward,
+        offset: otherOffset,
+        hinge: opening.hinge === "LEFT" ? "RIGHT" : "LEFT",
+        swing: opening.swing === "INWARD" ? "OUTWARD" : "INWARD",
+        inferred: true,
+        inferredFrom: wallName
+      };
+      finishOpening(counterpart, hostWalls(counterpart), clearanceDepth);
+      plan.openings.push(counterpart);
+      continue;
+    }
+    const targetSegments = segmentsFor(descendants(otherName), otherSide as WallSide);
     let cursor = 0;
     let target: { segment: WallSegment; offset: number } | undefined;
     for (const segment of targetSegments) {
@@ -1425,10 +1653,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
 
   // What OFFSET runs along on each side of each space: its usable wall pieces laid end to end.
   for (const space of spaces) {
-    const lengths: Partial<Record<WallSide, number>> = {};
+    const lengths: Partial<Record<WallName, number>> = {};
     for (const side of ["TOP", "BOTTOM", "LEFT", "RIGHT"] as const) {
       lengths[side] = segmentsFor(descendants(space.name), side).reduce((sum, segment) => sum + segment.end - segment.start, 0);
     }
+    const diagonals = descendants(space.name).filter((member) => member.half).map(diagonalFace).filter((found) => found !== undefined);
+    if (diagonals.length === 1) lengths.DIAGONAL = diagonals[0]!.length;
     space.wallLengths = lengths;
   }
 
