@@ -43,6 +43,7 @@ BED WALL=Bedroom_TOP OFFSET=3m PADDING=50mm WIDTH=1.6m
 | `plandl infer <file> [--write]` | Write computed sizes, areas and access back into the source. |
 | `plandl orient <file> --rotate 90 [--mirror]` | Turn or mirror the source. |
 | `plandl describe <file>` | Print the resolved plan as JSON. |
+| `plandl hash <file>...` | Print each plan's hash (its plandl.com id), for `PLAN HASH=...` in a site plan that places other plans. |
 | `plandl spec`, `defaults`, `version` | The language specification, default wall thicknesses, versions. |
 
 `png` and `compile` take `--grid`, `--clearances`, `--no-labels`, `--storey <name>`, `--rotate 90|180|270`,
