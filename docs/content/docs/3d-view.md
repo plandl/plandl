@@ -5,7 +5,7 @@ description: "Turn any PlanDL plan on plandl.org into a 3D model: walls at their
 weight: 8
 ---
 
-Every plan on plandl.org, in the examples, the tutorial and the playground, has a **2D | 3D** switch at the start of the row under it. **3D** swaps the drawing for a model of the same plan that you can turn around and look into. The Grid, Clearances and Labels toggles and m / ft only change the drawing, so they are dimmed while the model is shown. Try it on the two-storey example:
+Every plan on plandl.org, in the examples, the tutorial and the playground, has a **2D | 3D** switch at the start of the line of controls under it. **3D** swaps the drawing for a model of the same plan that you can turn around and look into. The Grid, Labels and Clearances icons only change the drawing, so in 3D the Roof icon takes their place. Try it on the two-storey example:
 
 {{< plandl-view name="two-storey" alt="A two-storey house with a porch, a half-turn stair and two bedrooms upstairs" >}}
 
@@ -19,7 +19,7 @@ Every plan on plandl.org, in the examples, the tutorial and the playground, has 
 | **Top**, in the model's corner | Look straight down, the top of the drawing up |
 | **Reset view**, beside it | Go back to the first view, from the front left and above |
 
-The **Storey** menu cuts the model away above the storey you pick, so you can look into it from above. **All storeys** shows the whole building. **Roof**, which takes the place of Rotate and Mirror in 3D, puts the roof, or the ceiling slab, back over the highest storey shown. Storeys you have cut away still cast their shadows when the [sun](../sunlight/) is on. With the sun on, a compass in the model's bottom-left corner shows where north is and turns with the camera; drag it to turn north.
+The **Storey** menu cuts the model away above the storey you pick, so you can look into it from above. **All storeys** shows the whole building. **Roof**, the house icon at the right in 3D, puts the roof, or the ceiling slab, back over the highest storey shown. Storeys you have cut away still cast their shadows when the [sun](../sunlight/) is on. With the sun on, a compass in the model's bottom-left corner shows where north is and turns with the camera; drag it to turn north.
 
 ## Walking through
 

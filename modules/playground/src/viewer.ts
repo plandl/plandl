@@ -9,13 +9,13 @@ import { syncStoreyPicker } from "./storey-picker.js";
 import { onUnitsChange, unitsPreference } from "./units-preference.js";
 
 // Renders every <figure class="plandl-view" data-source="..."> on the page in the browser, with the controls of
-// _partials/plandl-controls.html (controls.ts) under it, in two rows.
-// The view bar acts on its own figure: "2D" / "3D" and "Sun" (stage.ts) show the plan as a 3D model and the sunlight
-// on its floor; the storey select picks a storey of a plan with storeys; "Rotate" (a quarter turn clockwise) and
-// "Mirror" (left to right) turn a plan to suit a site. They turn the source (orientSource), not the picture, so the
+// _partials/plandl-controls.html (controls.ts) under it, in one line.
+// Most act on their own figure: "2D" / "3D" and "Sun" (stage.ts) show the plan as a 3D model and the sunlight on its
+// floor; the storey select picks a storey of a plan with storeys; "Rotate" (a quarter turn clockwise) and "Mirror" (left
+// to right), in the ⋯ menu, turn a plan to suit a site. They turn the source (orientSource), not the picture, so the
 // wall named _TOP is always the one drawn at the top. Under a tutorial step the Source tab shows the turned source too.
-// The display strip's Grid, Clearances and Labels toggles and m / ft switch stay in sync across the page; the grid and
-// units choices are remembered, and the units are shared with the playground.
+// The Grid, Labels and Clearances icons and the menu's m / ft switch stay in sync across the page; the grid and units
+// choices are remembered, and the units are shared with the playground.
 // An example with a "Source" button has no Rotate or Mirror: the button opens and closes the panel of Source, Inferred
 // and Check tabs under its figure, which describe the plan as written.
 // "Open in editor" (only on plans stored on plandl.com) always opens the plan as written; its title says so while turned.

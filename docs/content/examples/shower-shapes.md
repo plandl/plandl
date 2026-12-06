@@ -6,7 +6,7 @@ description: "PlanDL shower enclosures side by side: a plain tray, a quadrant, a
 
 {{< plandl-view name="shower-shapes" alt="PlanDL plan of six shower rooms on either side of a deck, one shower shape in each: a plain tray, a quadrant and an offset quadrant along the top, a pentagon, a corner shower and a walk-in along the bottom" source=true >}}
 
-Six shower rooms face each other across a deck, like beach cabins. Each room is 2.1 × 2.3 m inside and holds the same three fixtures, a shower, a toilet and a basin, so the only thing that changes from room to room is the shower. The top row stands its showers in the top-left corner and the bottom row in the bottom-left corner, since each row is entered from the deck. Turn on **Clearances** under the drawing to compare the clear floor each one needs.
+Six shower rooms face each other across a deck, like beach cabins. Each room is 2.1 × 2.3 m inside and holds the same three fixtures, a shower, a toilet and a basin, so the only thing that changes from room to room is the shower. The top row stands its showers in the top-left corner and the bottom row in the bottom-left corner, since each row is entered from the deck. Turn on **Clearances**, the dashed-square icon under the drawing, to compare the clear floor each one needs.
 
 - **Tray** is a plain shower: `SHOWER WALL=Tray_TOP OFFSET=0mm WIDTH=900mm DEPTH=900mm`. Its door runs along the whole front, so it keeps a 700 mm strip across that front, as wide as the tray.
 - **Quadrant** stands in the corner with a curved door: `QUADRANT=START` puts it at the start of its wall, the corner where `OFFSET=0` is. You enter across the corner, so it keeps only a 700 × 700 mm square in front of the door, turned to face it.
