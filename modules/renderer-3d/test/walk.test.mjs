@@ -56,11 +56,11 @@ test("up the half-turn stair to the floor above, step by step", () => {
   const scene = sceneOf(readFileSync("examples/two-storey.plandl", "utf8"));
   const world = new WalkWorld(scene);
   const steps = scene.solids.filter((solid) => solid.kind === "stair").sort((a, b) => a.top - b.top);
-  // From the living room, down onto the first step, clear of the wall at its foot.
+  // From the end of the hall, straight through the opening at the foot onto the first step.
   const first = centre(steps[0]);
-  let walker = { x: first.x + 120, y: 7400, z: 0, heading: 0, pitch: 0 };
+  let walker = { x: 5000, y: first.y, z: 0, heading: 0, pitch: 0 };
   assert.ok(!world.blocked(walker.x, walker.y, 0));
-  walker = world.move(walker, 0, first.y - walker.y);
+  walker = world.move(walker, first.x - walker.x, 0);
   assert.equal(walker.z, steps[0].top);
   for (const step of steps.slice(1)) {
     const target = centre(step);
