@@ -13,7 +13,7 @@ sidebar:
 
 {{< review-style >}}
 
-Every plan on plandl.org, in the examples, the tutorial and the playground, now has a **2D | 3D** switch and a **Sun** button under it. 3D swaps the drawing for a model you can turn, cut open storey by storey, and walk through. The sun lights it for a place, a day and a time. Try it on the [two-storey example](../../examples/two-storey/): turn 3D on, then **Walk**, and go up the stairs.
+Every plan on plandl.org, in the examples, the tutorial and the playground, now has a **2D | 3D** switch under it, and sunlight. 3D swaps the drawing for a model you can turn, cut open storey by storey, and walk through. The sun lights it for a place, a day and a time. Try it on the [two-storey example](../../examples/two-storey/): turn 3D on, then **Walk**, and go up the stairs.
 
 {{< plandl-view name="two-storey" alt="A two-storey house with a porch, a half-turn stair and two bedrooms upstairs" >}}
 
@@ -68,7 +68,7 @@ Drag to turn the model, right-drag to move it, and click and scroll to zoom. **T
 
 ## Sunlight for a place, a day and a time
 
-The Sun panel takes a place, one of 34 cities or any latitude and longitude, which way north points, a day and a time. PlanDL has no north. A room's walls are `TOP`, `BOTTOM`, `LEFT` and `RIGHT` as drawn, because [`plandl orient`](../../docs/tooling/) can turn a plan to suit its site. North belongs to the site, so it is set in the panel, in whole degrees clockwise from the top of the drawing. A compass on the drawing and on the model shows it, and dragging either turns north. The site remembers it for each plan.
+Sunlight needs four settings: a place, given by its latitude and longitude, which way north points, a day and a time. PlanDL has no north. A room's walls are `TOP`, `BOTTOM`, `LEFT` and `RIGHT` as drawn, because [`plandl orient`](../../docs/tooling/) can turn a plan to suit its site. North belongs to the site, so it is a setting of the viewer, in degrees clockwise from the top of the drawing, and not a line in the plan.
 
 The sun's position comes from the equations of NOAA's Solar Calculator, which follow Jean Meeus's *Astronomical Algorithms*. The tests in `sun.test.mjs` check them against the worked example of NREL's Solar Position Algorithm, Golden, Colorado, on 17 October 2003 at 12:30:30 local time: zenith 50.112°, azimuth 194.340°. The time is the place's standard time, without daylight saving.
 
