@@ -30,6 +30,18 @@ Merging spaces suppresses walls between members of the same compound. A compound
 
 Merges must connect spaces of the same command type. A child can have only one parent, and cycles are rejected.
 
+## Half rooms and diagonal walls
+
+A `ROOM` with `HALF` is the right triangle of its rectangle with its right angle at the named corner. Its legs are walls on grid lines, generated cell by cell like any other wall; the grid lines inside the rectangle get none. The diagonal joins the rectangle's two other corners on the grid lines. It is an inner wall, centred on that line, when the opposite half is another room of a different space, and an outer wall when the other half is empty: then half of `INNER_THICKNESS` is inside, as on a non-bearing grid line, and the rest outside. A diagonal is never bearing. Two halves merged into one space have no wall between them.
+
+A half room's floor is the triangle inside the inner faces of its three walls: each leg's face is moved in by half its wall's inside thickness, the diagonal's by half the inner thickness, and the corners are where those faces meet. A leg that opens onto the same space along its whole length is not moved in. Its inferred `INNER_DIMENSIONS` are the two legs of that triangle, and its area is half their product. The diagonal's usable length, its `wallLengths.DIAGONAL` in JSON, is the triangle's hypotenuse.
+
+`OFFSET` on `Name_DIAGONAL` runs along that inner face from the end with the lower X. The resolved `start` and `end` of an opening in a diagonal lie on its centerline, and the opening carries `normal`, the unit vector into its room. The door of an inner diagonal has a counterpart on the other half's face, like any inner door, with its offset measured from that face's own lower-X end.
+
+Where a diagonal meets other walls, the renderer mitres the join: it fills the polygon through the corners of the wall ends and the points where their faces cross, so the angled faces meet cleanly. Joins with no diagonal are drawn as before.
+
+Furniture may stand on a leg, not on the diagonal. Its footprint must lie on the triangle's floor, which `FURNITURE_OUTSIDE_ROOM` checks by area: it reports the depth that fits in front of the piece along its whole width.
+
 ## Furniture coordinates
 
 Furniture uses a local wall coordinate system. Offset and width run along the inner wall face from its lowest X or Y coordinate; padding and depth run into the room. A bed's headboard is therefore at the padding line, regardless of which compass wall hosts it. In a compound room, padding and depth may carry a piece past its wall's member into the rest of the compound, as long as it stays on the compound's floor. Otherwise `FURNITURE_OUTSIDE_ROOM` says how deep the floor in front of the piece is, or how far the piece runs past its end, and the `PADDING`, `DEPTH`, `WIDTH` or `OFFSET` that fits. Where a compound's wall steps from one member to the next, the wall is several segments, and offsets count along them one after another; a piece too long for the segment its offset falls on runs on past that segment's end, across the step, under the same floor rule.
@@ -46,11 +58,11 @@ Errors reject a plan. The resolver checks, among other rules:
 
 - Exactly one leading grid, resolvable grid lines, and strictly increasing line coordinates.
 - Unitless, in-range grid indices and nonempty room ranges.
-- Duplicate names and overlapping spaces.
+- Duplicate names and overlapping spaces, where only the two opposite halves of one rectangle may share it.
 - Unknown, mixed-type, repeated, and cyclic merges.
 - Positive thicknesses, with `INNER_THICKNESS` ≤ `BEARING_THICKNESS` ≤ `OUTER_THICKNESS`.
 - Valid wall references, lengths, offsets, padding, and furniture sizes.
-- Furniture extending beyond its selected wall segment or room.
+- Furniture extending beyond its selected wall segment or room, or standing on a diagonal.
 - Openings extending beyond their selected wall or an adjoining room.
 - `BETWEEN` spaces that are unknown, merged together, share no wall, or share too little wall for the width.
 - With storeys: lines outside a `STOREY` block, names reused across storeys, references to a room on another storey, stairs on the top storey, and rooms in the cells of a stair arriving from below.

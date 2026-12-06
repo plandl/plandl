@@ -120,6 +120,15 @@ ROOM NAME=Bedroom X=[0,2] Y=[0,1] MERGE=[Wardrobe]
 
 Each member is its own non-overlapping rectangle; never draw the parent as a bounding box around its members. Walls between members of a compound space are omitted. A space can have only one merge parent, and merge cycles are invalid.
 
+A room with `HALF` keeps one triangle of its rectangle, the one with its right angle at the named corner, behind a diagonal wall. The other half is outside (an outer diagonal, `WINDOW WALL=Bay_DIAGONAL ...`) or the room with the opposite `HALF` (an inner diagonal). Merging each half into a different room runs a wall at an angle between them:
+
+```text
+ROOM NAME=BedNook X=[1,2] Y=[0,1] HALF=BOTTOM_LEFT
+ROOM NAME=LivingNook X=[1,2] Y=[0,1] HALF=TOP_RIGHT
+```
+
+Diagonals are never bearing, and furniture stands only on straight walls.
+
 ## Storeys and stairs
 
 A plan without `STOREY` lines is a single storey. A house with several floors starts each floor with a `STOREY` line, lowest first; every space, opening, and furniture line after it belongs to that storey. All storeys share the one grid, so walls line up between floors:
@@ -204,7 +213,7 @@ A door on an inner wall generates a mirrored definition for the adjoining room. 
 - `modules/renderer` — deterministic SVG renderer and furniture symbols.
 - `modules/cli` — `check` (`lint`), `infer`, `orient`, `compile`, `png`, `publish`, `describe`, `defaults`, `spec`, and `version` commands; `fonts/` holds the Roboto subset PNG text is set in.
 - `modules/playground` — the live browser editor used on the documentation front page.
-- `examples` — open-plan, compound-room, terrace, single-storey and two-storey residential examples.
+- `examples` — open-plan, compound-room, diagonal-wall, terrace, single-storey and two-storey residential examples.
 - `packages/plandl` — the published [`plandl` npm package](https://www.npmjs.com/package/plandl): the CLI and workspaces bundled into one file by `npm run package:build` (`npm run package:pack` makes the tarball). The `@plandl/*` workspaces are internal.
 - `skills/plandl` — the agent skill installed by `npx skills add plandl/plandl`.
 - `docs` — Hugo/Hextra documentation site.
@@ -235,7 +244,7 @@ The maintainers publish plandl.org from a separate repository; this one holds no
 
 ## Project scope
 
-PlanDL 1.0 (work in progress) supports rectangular grids, typed rectangular and compound rooms, terraces, several storeys on one grid joined by straight, L, U and C stairs with landings or winders, voids and overhangs, inner/bearing/outer walls, dimension, area and access inference, doors between named rooms, wall-attached furniture with clearances, windows, doors, openings, mirrored inner-door inference, relational checks, turning and mirroring a plan by rewriting its source, normalized JSON, and SVG. It does not currently target off-grid geometry, curved rooms, automatic layout, DXF/PDF, IFC, or full BIM semantics.
+PlanDL 1.0 (work in progress) supports rectangular grids, typed rectangular and compound rooms, half rooms behind diagonal walls, terraces, several storeys on one grid joined by straight, L, U and C stairs with landings or winders, voids and overhangs, inner/bearing/outer walls, dimension, area and access inference, doors between named rooms, wall-attached furniture with clearances, windows, doors, openings, mirrored inner-door inference, relational checks, turning and mirroring a plan by rewriting its source, normalized JSON, and SVG. It does not currently target other off-grid geometry, curved rooms, automatic layout, DXF/PDF, IFC, or full BIM semantics.
 
 ## License
 

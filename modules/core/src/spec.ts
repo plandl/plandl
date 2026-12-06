@@ -122,7 +122,7 @@ LEXICAL RULES
 DEFINITIONS
 VERSION ${SPEC_VERSION}
 GRID LINES_X=[line,...] LINES_Y=[line,...] [INFER OUTER_DIMENSIONS=[length,length] OUTER_AREA=area PERIMETER=length TOTAL_AREA=area]
-ROOM NAME=name [LABEL="text"] [TYPE=type] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [OVERHANG=TRUE] [INFER INNER_DIMENSIONS=[length,length] AREA=area ACCESS=[name,...]]
+ROOM NAME=name [LABEL="text"] [TYPE=type] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [HALF=BOTTOM_LEFT|BOTTOM_RIGHT|TOP_LEFT|TOP_RIGHT] [OVERHANG=TRUE] [INFER INNER_DIMENSIONS=[length,length] AREA=area ACCESS=[name,...]]
 TERRACE NAME=name [LABEL="text"] [TYPE=CARPORT] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [INFER ...]
 STOREY NAME=name [LABEL="text"] [HEIGHT=length] [INFER ELEVATION=length AREA=area]
 STAIR NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] UP=TOP|BOTTOM|LEFT|RIGHT [SHAPE=STRAIGHT|L|U|C] [TURN=LEFT|RIGHT] [WINDERS=TRUE] [WIDTH=length] [INFER INNER_DIMENSIONS=[length,length] RISERS=n RISER=length GOING=length ACCESS=[name,...]]
@@ -136,9 +136,9 @@ SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
 SHOWER ... [QUADRANT=START|END | PENTAGON=START|END | CORNER=START|END | WALK_IN=START|END]
 POOL ... [STEPS=START|END]
 WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [CURTAINS=TRUE] [CLEARANCE=length]
-DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
+DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
 DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
-OPENING BETWEEN=[a,b] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT] [AT=START|CENTER|END] [CLEARANCE=length]
+OPENING BETWEEN=[a,b] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [CLEARANCE=length]
 OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]
 
 GRID AND ROOMS
@@ -173,6 +173,24 @@ COMPOUND SPACES (MERGE)
 - Never draw the parent as a bounding box around its members: that is ROOM_OVERLAP.
 - Rooms merge only rooms and terraces only terraces; a carport merges only carports. A space has at most one parent; no cycles.
 - A merged member keeps its own name for walls (Nook_TOP) and can have its own TYPE (an open kitchen in a living room).
+
+DIAGONAL WALLS (HALF)
+- ROOM ... HALF=BOTTOM_LEFT keeps one triangle of the room's X/Y rectangle: the one with its right angle at that
+  corner. A diagonal wall runs between the other two corners. The rectangle may span several cells.
+- The other half is outside (an outer diagonal), or a ROOM with the opposite HALF and the same X and Y (an inner
+  diagonal). Nothing else may share the rectangle. Merge each half into the room it belongs to, so a wall runs at
+  an angle between two rooms:
+    ROOM NAME=Bedroom X=[0,1] Y=[0,1] MERGE=[BedNook]
+    ROOM NAME=BedNook X=[1,2] Y=[0,1] HALF=BOTTOM_LEFT
+    ROOM NAME=LivingNook X=[1,2] Y=[0,1] HALF=TOP_RIGHT
+    ROOM NAME=Living X=[0,2] Y=[1,2] MERGE=[LivingNook]
+- The diagonal is never bearing. It is Name_DIAGONAL, and OFFSET runs along its inner face from its end with the
+  lower X. Its usable length is the hypotenuse of the two legs check lists as the INNER SIZE: 3.8 x 2.85m gives
+  4.75m. Windows go in an outer diagonal, doors and openings in an inner one; BETWEEN finds it like any shared wall,
+  or name it with SIDE=DIAGONAL.
+- Furniture stands only on straight walls (FURNITURE_ON_DIAGONAL). On a leg, its DEPTH must fit the floor in front
+  of it before the diagonal; FURNITURE_OUTSIDE_ROOM says how deep it can be there.
+- HALF is for rooms only: not for terraces, carports, stairs or voids.
 
 STOREYS AND STAIRS
 - Without STOREY lines a plan is one storey. For several floors, start each floor with STOREY NAME=Ground HEIGHT=3m,
@@ -270,7 +288,7 @@ WALLS
 - Terrace outer walls have zero thickness.
 
 WALL COORDINATES
-- RoomName_SIDE names one side of a room as drawn: TOP, BOTTOM, LEFT, or RIGHT. Sides are not compass
+- RoomName_SIDE names one side of a room as drawn: TOP, BOTTOM, LEFT, or RIGHT (or DIAGONAL for a HALF room). Sides are not compass
   directions, so a plan can be turned to suit its site without renaming anything.
 - OFFSET runs along the inner face of that wall from its lowest X or Y end, which is the inside corner, not the grid line.
   A room between grid lines X=0 and X=4m has its inner faces at X=50mm and X=3950mm, so its TOP and BOTTOM walls are

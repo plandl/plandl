@@ -1,9 +1,10 @@
-import { BARE_WORD, didYouMean, DOOR_TYPES, formatString, FURNITURE_TYPES, isBareWord, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, TABLE_SHAPES, SUPPORTED_VERSIONS } from "@plandl/core";
+import { BARE_WORD, didYouMean, DOOR_TYPES, HALF_CORNERS, formatString, FURNITURE_TYPES, isBareWord, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, TABLE_SHAPES, SUPPORTED_VERSIONS } from "@plandl/core";
 import type {
   Definition,
   Diagnostic,
   FurnitureDefinition,
   FurnitureType,
+  HalfCorner,
   InferredProperties,
   ParameterValue,
   ParseResult,
@@ -13,6 +14,7 @@ import type {
   SourceLocation,
   StairShape,
   VersionDeclaration,
+  WallName,
   WallSide
 } from "@plandl/core";
 import { TERRACE_TYPES } from "@plandl/core";
@@ -27,7 +29,7 @@ interface Token {
 
 type Fields = Record<string, ParameterValue>;
 
-const ROOM_FIELDS = ["NAME", "LABEL", "TYPE", "X", "Y", "MERGE", "OVERHANG"];
+const ROOM_FIELDS = ["NAME", "LABEL", "TYPE", "X", "Y", "MERGE", "OVERHANG", "HALF"];
 const TERRACE_FIELDS = ["NAME", "LABEL", "TYPE", "X", "Y", "MERGE"];
 const ROOM_INFERENCE = ["INNER_DIMENSIONS", "AREA", "ACCESS"];
 const FURNITURE_FIELDS = ["WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH", "CLEARANCE"];
@@ -478,6 +480,10 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (!merge) invalid("MERGE", "an array of room names");
     const overhang = stringValue(fields.OVERHANG);
     if (fields.OVERHANG !== undefined && overhang !== "TRUE" && overhang !== "FALSE") invalid("OVERHANG", "TRUE or FALSE");
+    const half = stringValue(fields.HALF);
+    if (fields.HALF !== undefined && !(HALF_CORNERS as readonly string[]).includes(half ?? "")) {
+      invalid("HALF", `the corner of the rectangle the room keeps: ${HALF_CORNERS.join(", ")}`);
+    }
     if (fields.TYPE !== undefined) {
       if (keyword === "TERRACE") {
         if (!roomType || !(TERRACE_TYPES as readonly string[]).includes(roomType)) invalid("TYPE", `${TERRACE_TYPES.join(", ")}, or omitted for an open terrace`);
@@ -494,6 +500,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       y: y as [Scalar, Scalar],
       merge: merge!,
       overhang: overhang === "TRUE" ? true : undefined,
+      ...(half !== undefined ? { half: half as HalfCorner } : {}),
       inferred,
       location
     };
@@ -536,7 +543,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       at = stringValue(fields.AT);
       if (fields.AT !== undefined && at !== "START" && at !== "CENTER" && at !== "END") invalid("AT", "START, CENTER, or END");
       betweenSide = stringValue(fields.SIDE);
-      if (fields.SIDE !== undefined && !["TOP", "BOTTOM", "LEFT", "RIGHT"].includes(betweenSide ?? "")) invalid("SIDE", `TOP, BOTTOM, LEFT, or RIGHT${compassHint(betweenSide)}`);
+      if (fields.SIDE !== undefined && !["TOP", "BOTTOM", "LEFT", "RIGHT", "DIAGONAL"].includes(betweenSide ?? "")) invalid("SIDE", `TOP, BOTTOM, LEFT, RIGHT, or DIAGONAL${compassHint(betweenSide)}`);
     } else {
       if (fields.AT !== undefined || fields.SIDE !== undefined) parser.error("CONFLICTING_PARAMETERS", `${keyword} AT and SIDE are only used with BETWEEN.`, keywordToken);
       missing("WALL");
@@ -574,7 +581,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       wall: usesBetween ? undefined : wall!,
       offset: usesBetween ? undefined : offset!,
       between,
-      betweenSide: betweenSide as "TOP" | "BOTTOM" | "RIGHT" | "LEFT" | undefined,
+      betweenSide: betweenSide as WallName | undefined,
       at: at as "START" | "CENTER" | "END" | undefined,
       width: width!,
       hinge: hinge as "LEFT" | "RIGHT" | undefined,

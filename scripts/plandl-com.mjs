@@ -17,7 +17,7 @@ export const editorUrl = EDITOR_URL;
 export const storedRecord = ".cache/plandl-com-stored.json";
 
 // The examples shown on the site, in examples/<name>.plandl; the tutorial steps are every examples/step-by-step/*.plandl.
-export const examples = ["open-plan", "terrace", "auto-extend", "reference-house", "headline-house", "two-storey", "stair-shapes", "shower-shapes", "table-shapes", "carport", "sauna-pool-garage"];
+export const examples = ["open-plan", "terrace", "auto-extend", "reference-house", "headline-house", "two-storey", "stair-shapes", "shower-shapes", "table-shapes", "carport", "sauna-pool-garage", "diagonal-walls"];
 export const stepsDirectory = "examples/step-by-step";
 
 /** Every plan the site shows: { name (as plandl-view names it), path }. */

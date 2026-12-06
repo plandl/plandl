@@ -1,5 +1,5 @@
 import { allSpaces, formatString, maskQuoted, resolvePlan, splitComment } from "@plandl/core";
-import type { Definition, ResolvedPlan, WallSide } from "@plandl/core";
+import type { Definition, HalfCorner, ResolvedPlan, WallName, WallSide } from "@plandl/core";
 import { parsePlan } from "./parser.js";
 
 // Turns a plan to suit its site by rewriting its source, so the wall named _TOP is always the one drawn at the top.
@@ -18,15 +18,26 @@ function stepsFor(quarterTurns: number, mirror: boolean): Step[] {
   return [...(mirror ? ["MIRROR" as const] : []), ...Array.from({ length: turns }, () => "TURN" as const)];
 }
 
-function mapSide(side: WallSide, steps: Step[]): WallSide {
-  return steps.reduce((current, step) => (step === "MIRROR" ? MIRRORED : TURNED)[current], side);
+function mapSide<Side extends WallName>(side: Side, steps: Step[]): Side {
+  if (side === "DIAGONAL") return side;
+  return steps.reduce((current, step) => (step === "MIRROR" ? MIRRORED : TURNED)[current as WallSide], side as WallSide) as Side;
 }
 
-/** Whether a wall on this side runs the other way after the steps, so its low X or Y end becomes its high end. */
-function reverses(side: WallSide, steps: Step[]): boolean {
-  let along = side === "TOP" || side === "BOTTOM" ? { x: 1, y: 0 } : { x: 0, y: 1 };
+/** A half room's corner after the steps: both of its legs turn with the plan. */
+function mapHalf(half: HalfCorner, steps: Step[]): HalfCorner {
+  const legs = half.split("_").map((side) => mapSide(side as WallSide, steps));
+  const vertical = legs.find((side) => side === "TOP" || side === "BOTTOM")!;
+  return `${vertical}_${legs.find((side) => side !== vertical)}` as HalfCorner;
+}
+
+/**
+ * Whether a wall on this side runs the other way after the steps, so its low X or Y end becomes its high end. A
+ * diagonal counts from its low-X end, so it reverses when that end is no longer on the left.
+ */
+function reverses(side: WallName, steps: Step[], diagonal?: { x: number; y: number }): boolean {
+  let along = diagonal ?? (side === "TOP" || side === "BOTTOM" ? { x: 1, y: 0 } : { x: 0, y: 1 });
   for (const step of steps) along = step === "MIRROR" ? { x: -along.x, y: along.y } : { x: along.y, y: -along.x };
-  return along.x + along.y < 0;
+  return diagonal ? along.x < 0 : along.x + along.y < 0;
 }
 
 interface GridState {
@@ -133,7 +144,7 @@ class Line {
   }
 }
 
-function wallLength(plan: ResolvedPlan, room: string, side: WallSide, storey: string | undefined): number | undefined {
+function wallLength(plan: ResolvedPlan, room: string, side: WallName, storey: string | undefined): number | undefined {
   const space = allSpaces(plan).find((candidate) => candidate.name === room && candidate.storey === storey && candidate.wallLengths)
     ?? allSpaces(plan).find((candidate) => candidate.name === room && candidate.wallLengths);
   return space?.wallLengths?.[side];
@@ -160,6 +171,7 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       );
       line.set("X", `[${range.x.join(",")}]`);
       line.set("Y", `[${range.y.join(",")}]`);
+      if (definition.kind === "room" && definition.half) line.set("HALF", mapHalf(definition.half, steps));
       if (definition.kind === "stair") {
         if (definition.up) line.set("UP", mapSide(definition.up, steps));
         if (definition.turn && mirror) line.set("TURN", OTHER_END[definition.turn]!);
@@ -177,7 +189,7 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
     case "opening": {
       const opening = plan.openings.find((candidate) => !candidate.inferred && atLine(candidate));
       if (!opening) return false;
-      const flip = reverses(opening.side, steps);
+      const flip = reverses(opening.side, steps, opening.side === "DIAGONAL" ? { x: opening.end.x - opening.start.x, y: opening.end.y - opening.start.y } : undefined);
       const hinge = opening.hinge && (mirror ? OTHER_END[opening.hinge]! : opening.hinge);
       if (definition.between) {
         line.set("SIDE", mapSide(opening.side, steps));
