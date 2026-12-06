@@ -373,9 +373,15 @@ details.plandl-source-panel > summary span {
   color: var(--color-paper);
 }
 
+/* The Sun timeline, one line under the controls: Play, the day chip, the time scrubber with its light band from sunrise
+   to sunset, the clock, and the place and north chip. The chips open popovers under the line. */
 .plandl-sun-panel {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
   margin-top: var(--space-2xs);
-  padding: var(--space-sm) var(--space-md);
+  padding: var(--space-2xs) var(--space-sm);
   border: var(--rule-hair) solid var(--color-rule-2);
   border-radius: var(--radius-card);
   background: var(--color-paper);
@@ -383,22 +389,86 @@ details.plandl-source-panel > summary span {
   font-size: var(--text-sm);
 }
 
-.plandl-sun-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-lg);
+.plandl-sun-play {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #ef9f27;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
 }
 
-.plandl-sun-panel label {
+.plandl-sun-play:hover { background: #d98a17; }
+.plandl-sun-play[aria-pressed="true"] { background: var(--color-accent-deep); font-size: 11px; letter-spacing: -1px; }
+.plandl-sun-play:disabled { background: var(--color-rule-2); cursor: not-allowed; }
+
+/* The chips and their popovers. They outrank the site's ".content details". */
+.plandl-sun-panel details.plandl-sun-pop {
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.plandl-sun-panel details.plandl-sun-pop > summary {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-xs);
-  min-height: 44px;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  font-weight: 500;
+  white-space: nowrap;
+  list-style: none;
+  cursor: pointer;
 }
 
-.plandl-sun-panel select,
-.plandl-sun-panel input[type="number"] {
+.plandl-sun-panel details.plandl-sun-pop > summary::-webkit-details-marker { display: none; }
+.plandl-sun-panel details.plandl-sun-pop[open] > summary { border-color: var(--color-accent); color: var(--color-accent-deep); }
+.plandl-sun-caret { color: var(--color-ink-3, var(--color-ink-2)); font-size: 0.8em; }
+
+.plandl-sun-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  z-index: 6;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-xs);
+  width: min(24rem, 100%);
+  box-sizing: border-box;
+  padding: var(--space-sm) var(--space-md);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-card);
+  background: var(--color-paper);
+  box-shadow: 0 6px 20px oklch(0% 0 0 / 0.18);
+}
+
+.plandl-sun-day .plandl-sun-popover { left: 0; }
+.plandl-sun-place .plandl-sun-popover { right: 0; }
+
+.plandl-sun-popover label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 40px;
+}
+
+.plandl-sun-popover label { min-width: 0; }
+.plandl-sun-popover label > span:first-child { flex: none; min-width: 4.5em; }
+
+.plandl-sun-popover select,
+.plandl-sun-popover input[type="number"] {
+  min-width: 0;
   min-height: 32px;
   padding: 0 var(--space-xs);
   border: var(--rule-hair) solid var(--color-rule-2);
@@ -408,21 +478,109 @@ details.plandl-source-panel > summary span {
   font: inherit;
 }
 
-.plandl-sun-panel input.plandl-sun-coordinate { width: 6.5em; }
+.plandl-sun-popover select { flex: 1; }
+.plandl-sun-popover input[type="range"] { flex: 1; min-width: 0; accent-color: var(--color-accent); cursor: pointer; }
+.plandl-sun-popover output { min-width: 4em; color: var(--color-ink); font-variant-numeric: tabular-nums; }
 
-.plandl-sun-panel input[type="range"] {
-  width: 9rem;
-  accent-color: var(--color-accent);
+.plandl-sun-coordinates { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-sm); }
+.plandl-sun-coordinates label > span:first-child { min-width: 0; }
+/* On a phone Latitude and Longitude stack, lined up with Place and North. */
+@media (max-width: 480px) {
+  .plandl-sun-coordinates { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .plandl-sun-coordinates label > span:first-child { min-width: 4.5em; }
+}
+.plandl-sun-popover input.plandl-sun-coordinate { flex: 1; width: 0; }
+.plandl-sun-popover input.plandl-sun-degrees { width: 4em; text-align: right; }
+.plandl-sun-zone { margin: 0; color: var(--color-ink-2); font-size: var(--text-xs, 0.8rem); }
+
+.plandl-sun-seasons { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+
+.plandl-sun-seasons button {
+  min-height: 30px;
+  padding: 0 var(--space-sm);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  font: inherit;
   cursor: pointer;
 }
 
-.plandl-sun-panel output {
-  min-width: 4.5em;
-  color: var(--color-ink);
-  font-variant-numeric: tabular-nums;
+.plandl-sun-seasons button:hover { border-color: var(--color-accent); }
+
+/* The scrubber: night at both ends, the light band from sunrise to sunset, and the sun as its thumb. */
+.plandl-sun-panel input.plandl-sun-time {
+  --night: color-mix(in oklch, var(--color-ink) 22%, var(--color-paper));
+  --day: #fac775;
+  flex: 1;
+  min-width: 4rem;
+  height: 34px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  appearance: none;
 }
 
-.plandl-sun-panel input.plandl-sun-degrees { width: 4.5em; text-align: right; }
+.plandl-sun-time::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--night) var(--sunrise, 25%), var(--day) var(--sunrise, 25%), var(--day) var(--sunset, 75%), var(--night) var(--sunset, 75%));
+}
+
+.plandl-sun-time::-moz-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--night) var(--sunrise, 25%), var(--day) var(--sunrise, 25%), var(--day) var(--sunset, 75%), var(--night) var(--sunset, 75%));
+}
+
+.plandl-sun-time::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  margin-top: -6px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #ef9f27;
+  box-shadow: 0 1px 3px oklch(0% 0 0 / 0.35);
+  appearance: none;
+}
+
+.plandl-sun-time::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #ef9f27;
+  box-shadow: 0 1px 3px oklch(0% 0 0 / 0.35);
+}
+
+.plandl-sun-clock {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 3.2em;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.plandl-sun-clock > span:first-child { font-weight: 600; }
+.plandl-sun-where { color: var(--color-ink-2); font-size: var(--text-xs, 0.75rem); }
+
+/* The sentence for screen readers; the clock's title carries it for the eye. */
+.plandl-sun-readout {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.plandl-sun-panel :is(select, input, button, summary):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
 
 /* The compasses: the small one in the panel, the one on the drawing and the one over the model. Drag any to turn north. */
 .plandl-sun-north {
@@ -455,16 +613,6 @@ details.plandl-source-panel > summary span {
 .plandl-3d-compass[hidden] { display: none; }
 .plandl-3d-compass svg { display: block; width: 100%; height: 100%; }
 
-.plandl-sun-readout {
-  margin: var(--space-2xs) 0 0;
-  color: var(--color-ink);
-}
-
-.plandl-sun-panel :is(select, input):focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
 /* Top and Reset view, in the model's bottom-right corner. */
 .plandl-3d-camera {
   position: absolute;
@@ -493,25 +641,27 @@ details.plandl-source-panel > summary span {
 
 .plandl-3d-camera button:hover { background: var(--color-paper); }
 
-/* The Sun panel on a phone: one control a line, latitude and longitude side by side. */
+/* The Sun timeline on a phone: two lines, Play, the scrubber and the clock above the two chips; popovers span the width. */
 @media (max-width: 480px) {
-  .plandl-sun-panel { padding: var(--space-xs) var(--space-sm); }
-
-  .plandl-sun-row {
+  .plandl-sun-panel {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: var(--space-sm);
+    /* Four columns, so the day chip under Play does not push the scrubber away from it. */
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "play time time clock" "day day place place";
+    gap: var(--space-2xs) var(--space-xs);
+    padding: var(--space-2xs) var(--space-xs);
   }
 
-  .plandl-sun-row > label {
-    grid-column: 1 / -1;
-    min-height: 40px;
-  }
-
-  .plandl-sun-row > label:has(.plandl-sun-coordinate) { grid-column: auto; }
-  .plandl-sun-panel input.plandl-sun-coordinate { width: 100%; }
-  .plandl-sun-panel label > select { flex: 1; min-width: 0; }
-  .plandl-sun-panel input[type="range"] { flex: 1; width: auto; min-width: 0; }
+  .plandl-sun-play { grid-area: play; }
+  .plandl-sun-panel input.plandl-sun-time { grid-area: time; min-width: 0; }
+  .plandl-sun-clock { grid-area: clock; }
+  .plandl-sun-panel details.plandl-sun-day { grid-area: day; }
+  .plandl-sun-panel details.plandl-sun-place { grid-area: place; justify-self: end; min-width: 0; }
+  .plandl-sun-panel details.plandl-sun-place > summary { max-width: 100%; overflow: hidden; }
+  .plandl-sun-panel details.plandl-sun-place > summary > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  .plandl-sun-popover,
+  .plandl-sun-day .plandl-sun-popover,
+  .plandl-sun-place .plandl-sun-popover { left: 0; right: 0; width: auto; }
 }
 
 /* On a narrow phone, Walk, Top and Reset view stay right of the compass, wrapping upwards rather than over it. */

@@ -5,32 +5,38 @@ description: "Set a place, which way north is, a day and a time, and see where d
 weight: 9
 ---
 
-The **Sun** button beside **2D | 3D** under every plan on plandl.org opens a panel under the controls that shows where the sun shines into the house. Pick a place, say which way north is, and move the day and time sliders:
+The **Sun** button beside **2D | 3D** under every plan on plandl.org opens a timeline under the controls that shows where the sun shines into the house. Pick a place, say which way north is, choose a day, and drag through the hours or press **▶** to watch the light cross the rooms:
 
 - On the **drawing**, the floor the sun reaches through windows and openings is shaded orange.
 - In the [**3D view**](../3d-view/), the sun lights the model and casts its shadows, inside and out.
 
-When the sun is below the horizon nothing is lit. The panel says so, and the 3D view turns to dusk.
+When the sun is below the horizon nothing is lit. The timeline says so, and the 3D view turns to dusk.
 
 {{< plandl-view name="reference-house" alt="A single-storey house with three bedrooms, two bathrooms and an open living room" >}}
 
-## The panel
+## The timeline
 
-| Control | What it sets |
+One line holds, from left to right:
+
+| Control | What it does |
 |---|---|
-| **Place** | A city from a short built-in list, or **Custom** for any latitude and longitude. The place is remembered on this site and shared by every plan. |
-| **Latitude**, **Longitude** | Degrees, north and east positive. Typing one switches the place to Custom. |
-| **North** | Which way north points on the drawing, in whole degrees clockwise from its top: 0 when the top of the drawing faces north, 90 when north is to the right, and any angle between. Type it, slide it, or drag one of the compasses. North belongs to the house, so it is remembered for each plan on this site; a plan you have not set starts at 0. |
-| **Day** | From 1 January to 31 December. The panel opens on 21 March, the equinox, at 14:00, when windows facing the sun let light in, north or south of the equator. |
-| **Time** | The place's standard time, in 10-minute steps. Daylight saving is not applied, so in summer the clock in many places reads an hour later. A custom place keeps the time of its meridian, one hour for every 15° of longitude. |
+| **▶** | Plays the day from sunrise to sunset in about eight seconds, then stops. **❚❚** pauses it, and **▶** goes on from there. Its tooltip gives the times of sunrise and sunset. Where the sun does not rise that day, it is turned off. |
+| **Day** | The chip with the date, such as **21 Mar**, opens the day: a slider from 1 January to 31 December and buttons for the equinoxes and solstices, 21 March, 21 June, 23 September and 21 December. The timeline opens on 21 March, the equinox, at 14:00, when windows facing the sun let light in, north or south of the equator. |
+| **Time** | Drag through the day in 5-minute steps. The light band on the track runs from sunrise to sunset. Times are the place's standard time: daylight saving is not applied, so in summer the clock in many places reads an hour later. A custom place keeps the time of its meridian, one hour for every 15° of longitude. |
+| **Clock** | The time, and under it the sun's height above the horizon and the direction it shines from, such as **34° SW**; **sunrise**, **sunset** or **night** when it is at or below the horizon. |
+| **Place and north** | The chip with the place and north, such as **London · N 0°**, opens them: |
 
-The line under the sliders gives the sun's height above the horizon and the direction it shines from.
+- **Place**: a city from a short built-in list, or **Custom** for any latitude and longitude. The place is remembered on this site and shared by every plan.
+- **Latitude**, **Longitude**: degrees, north and east positive. Typing one switches the place to Custom.
+- **North**: which way north points on the drawing, in whole degrees clockwise from its top: 0 when the top of the drawing faces north, 90 when north is to the right, and any angle between. Type it, slide it, or drag one of the compasses. North belongs to the house, so it is remembered for each plan on this site; a plan you have not set starts at 0.
 
-While the panel is open, a compass shows where north is: on the drawing in its bottom-right corner, clear of the plan and the grid markers, and over the 3D view in its bottom-left corner, where it turns with the camera. A smaller one sits next to the North box. Drag any of them to turn north; the drawing itself never turns.
+Only one of the two chips is open at a time; **Esc** or a click elsewhere closes it. On a phone the timeline takes two lines, with the chips under the track.
+
+While the timeline is open, a compass shows where north is: on the drawing in its bottom-right corner, clear of the plan and the grid markers, and over the 3D view in its bottom-left corner, where it turns with the camera. A smaller one sits next to North under the place chip. Drag any of them to turn north; the drawing itself never turns.
 
 ### Which way is north
 
-PlanDL has no north. A room's sides are `TOP`, `BOTTOM`, `LEFT` and `RIGHT` as drawn, because a plan can be turned to suit its site: `plandl orient` and **Rotate** and **Mirror** in the viewers' **⋯** menu rewrite the source so that the wall named `_TOP` is always drawn at the top. North belongs to the site, not the plan, so it is set in the panel and measured on the drawing as it is shown. If you rotate a plan, north stays where you set it on the page.
+PlanDL has no north. A room's sides are `TOP`, `BOTTOM`, `LEFT` and `RIGHT` as drawn, because a plan can be turned to suit its site: `plandl orient` and **Rotate** and **Mirror** in the viewers' **⋯** menu rewrite the source so that the wall named `_TOP` is always drawn at the top. North belongs to the site, not the plan, so it is set in the timeline and measured on the drawing as it is shown. If you rotate a plan, north stays where you set it on the page.
 
 ## How it is worked out
 
