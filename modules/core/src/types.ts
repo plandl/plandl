@@ -46,7 +46,9 @@ export const ROOM_TYPES = [
   "CIRCULATION",
   "STORAGE",
   "UTILITY",
-  "OFFICE"
+  "OFFICE",
+  "SAUNA",
+  "GARAGE"
 ] as const;
 
 export type RoomType = typeof ROOM_TYPES[number];
@@ -73,6 +75,8 @@ export interface RoomDefinition extends DefinitionBase {
   merge: string[];
   /** ROOM OVERHANG=TRUE: an upper-storey room may project beyond the storey below. */
   overhang?: boolean;
+  /** ROOM HALF: the room is the triangle of its X/Y rectangle that keeps this corner, cut off by a diagonal wall. */
+  half?: HalfCorner;
   /** STAIR UP: the direction of travel going up (along the first flight). */
   up?: WallSide;
   /** STAIR SHAPE: one straight flight, an L (quarter turn), a U (half turn) or a C (two quarter turns). TURN alone means U. */
@@ -129,11 +133,22 @@ export const FURNITURE_TYPES = [
   "WASHER",
   "DISHWASHER",
   "LOUNGER",
-  "CAR"
+  "CAR",
+  "BENCH",
+  "HEATER",
+  "POOL"
 ] as const;
 
 export type FurnitureType = typeof FURNITURE_TYPES[number];
 export type WallSide = "TOP" | "BOTTOM" | "RIGHT" | "LEFT";
+/** The walls of a space by name: its four sides, and the diagonal of a HALF room. */
+export type WallName = WallSide | "DIAGONAL";
+/**
+ * ROOM HALF: the corner of its rectangle a half room keeps. A diagonal wall runs between the two corners next to it,
+ * so BOTTOM_LEFT is the triangle below the diagonal from the top-left corner to the bottom-right one.
+ */
+export type HalfCorner = "BOTTOM_LEFT" | "BOTTOM_RIGHT" | "TOP_LEFT" | "TOP_RIGHT";
+export const HALF_CORNERS: readonly HalfCorner[] = ["BOTTOM_LEFT", "BOTTOM_RIGHT", "TOP_LEFT", "TOP_RIGHT"];
 /** Which end of a piece along its wall: START is the low X or Y end, END the high one. */
 export type FurnitureEnd = "START" | "END";
 /** A side of a piece of furniture: FRONT away from its wall, BACK toward it, START and END its two ends. */
@@ -176,6 +191,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   reach?: Scalar;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
+  /** POOL STEPS=START|END: entry steps across that end. Without it the pool has a ladder. */
+  steps?: FurnitureEnd;
   inferred: InferredProperties;
 }
 
@@ -185,6 +202,13 @@ export type DoorPosition = "START" | "CENTER" | "END";
 export const OUTSIDE = "OUTSIDE";
 export type DoorHinge = "LEFT" | "RIGHT";
 export type DoorSwing = "INWARD" | "OUTWARD";
+/**
+ * DOOR TYPE: HINGED (the default) swings on its hinges. The others are garage doors that open overhead, with no leaf
+ * to swing: SECTIONAL (panels that run up and back under the ceiling), ROLLER (slats that roll up into a drum over
+ * the opening) and TILT (one panel that tilts up and over, its lower edge swinging out in front of the wall).
+ */
+export const DOOR_TYPES = ["HINGED", "SECTIONAL", "ROLLER", "TILT"] as const;
+export type GarageDoorType = "SECTIONAL" | "ROLLER" | "TILT";
 
 export interface OpeningDefinition extends DefinitionBase {
   kind: "opening";
@@ -195,11 +219,13 @@ export interface OpeningDefinition extends DefinitionBase {
   /** Two spaces (or OUTSIDE): the compiler finds their shared wall. A door swings into the second space. */
   between?: [string, string];
   /** With BETWEEN: which side of the space it opens into to use, when they share more than one wall. */
-  betweenSide?: WallSide;
+  betweenSide?: WallName;
   at?: DoorPosition;
   width: Scalar;
   hinge?: DoorHinge;
   swing?: DoorSwing;
+  /** DOOR TYPE=SECTIONAL|ROLLER|TILT: a garage door that opens overhead. Omitted for a hinged door. */
+  doorType?: GarageDoorType;
   /** WINDOW CURTAINS=TRUE: curtains hang in front of the window and take floor. */
   curtains?: boolean;
   /** CLEARANCE: how deep the clear floor in front of it is. 0 means none. */
@@ -293,6 +319,8 @@ export interface ResolvedRoom {
   storey?: string;
   overhang?: boolean;
   stair?: ResolvedStairFlight;
+  /** ROOM HALF: the triangle of the rectangle this room keeps. `bounds` stays the whole rectangle. */
+  half?: HalfCorner;
   x: [number, number];
   y: [number, number];
   bounds: { minX: number; maxX: number; minY: number; maxY: number };
@@ -301,7 +329,7 @@ export interface ResolvedRoom {
   innerDimensions?: [number, number];
   area: number;
   /** The usable length of each side, mm: the wall pieces OFFSET runs along, laid end to end. */
-  wallLengths?: Partial<Record<WallSide, number>>;
+  wallLengths?: Partial<Record<WallName, number>>;
   location: SourceLocation;
 }
 
@@ -375,6 +403,8 @@ export interface ResolvedFurniture {
   shape?: TableShape;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
+  /** POOL: the end with entry steps; omitted for a pool entered by a ladder. */
+  steps?: FurnitureEnd;
   /**
    * The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray, a
    * ROUND or OVAL tabletop (a convex polygon; its curves as short straight pieces).
@@ -389,11 +419,15 @@ export interface ResolvedOpening {
   wall: string;
   room: string;
   component: string;
-  side: WallSide;
+  side: WallName;
+  /** DIAGONAL: the unit vector from the wall into the named room (on the four sides it follows from `side`). */
+  normal?: Point;
   offset: number;
   width: number;
   hinge?: DoorHinge;
   swing?: DoorSwing;
+  /** A garage door that opens overhead (DOOR TYPE=SECTIONAL, ROLLER or TILT): no hinge, no swing. */
+  overhead?: GarageDoorType;
   start: Point;
   end: Point;
   wallThickness: number;

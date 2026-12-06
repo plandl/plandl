@@ -1,0 +1,45 @@
+VERSION 1.0
+# A small house with two diagonal walls. A ROOM with HALF keeps one triangle of its grid rectangle, the one with the
+# right angle at the corner HALF names, and a diagonal wall cuts it off from the other half.
+GRID LINES_X=[3.5m,6.5m,8.5m,10.5m] LINES_Y=[3.5m,7m]
+
+# An inner diagonal splits X=[1,2] Y=[0,1] in two. The lower-left half joins the bedroom on its left, and the
+# upper-right half joins the living room above it, so the wall between them runs at an angle.
+ROOM NAME=Bedroom TYPE=BEDROOM X=[0,1] Y=[0,1] MERGE=[BedroomNook]
+ROOM NAME=BedroomNook X=[1,2] Y=[0,1] HALF=BOTTOM_LEFT
+ROOM NAME=LivingNook X=[1,2] Y=[0,1] HALF=TOP_RIGHT
+ROOM NAME=Hall TYPE=CIRCULATION X=[2,3] Y=[0,1]
+ROOM NAME=Bathroom TYPE=BATHROOM X=[3,4] Y=[0,1]
+ROOM NAME=Kitchen TYPE=KITCHEN X=[0,1] Y=[1,2]
+ROOM NAME=Living TYPE=LIVING X=[1,3] Y=[1,2] MERGE=[LivingNook,Bay]
+# An outer diagonal cuts off the top-right corner of the house: the bay keeps the lower-left half of X=[3,4] Y=[1,2],
+# and the upper-right half is outside.
+ROOM NAME=Bay X=[3,4] Y=[1,2] HALF=BOTTOM_LEFT
+
+DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=1000mm AT=CENTER
+DOOR BETWEEN=[Hall,Bathroom] WIDTH=800mm AT=END
+OPENING BETWEEN=[Hall,Living] SIDE=RIGHT WIDTH=1.2m AT=END
+OPENING BETWEEN=[Living,Kitchen] WIDTH=1.2m AT=END
+# The living room and the bedroom share only the diagonal, so the door goes in it, in the middle.
+DOOR BETWEEN=[Living,Bedroom] WIDTH=900mm AT=CENTER
+# A window in the outer diagonal: OFFSET runs along its inner face from the end with the lower X.
+WINDOW WALL=Bay_DIAGONAL OFFSET=700mm WIDTH=2.4m
+WINDOW WALL=Living_TOP OFFSET=300mm WIDTH=2m
+WINDOW WALL=Kitchen_TOP OFFSET=1m WIDTH=1.5m
+WINDOW WALL=Bedroom_BOTTOM OFFSET=900mm WIDTH=1.5m
+WINDOW WALL=Bathroom_RIGHT OFFSET=2.2m WIDTH=800mm
+
+BED WALL=Bedroom_LEFT OFFSET=600mm WIDTH=1.6m NIGHTSTANDS=BOTH
+# Furniture stands on straight walls only. Bedroom_BOTTOM runs on along the nook's bottom leg, where the floor in
+# front narrows toward the diagonal.
+WARDROBE WALL=Bedroom_BOTTOM OFFSET=3.5m WIDTH=1.2m DEPTH=600mm
+FRIDGE WALL=Kitchen_LEFT OFFSET=0 WIDTH=700mm
+OVEN WALL=Kitchen_LEFT OFFSET=700mm WIDTH=600mm
+SINK WALL=Kitchen_LEFT OFFSET=1300mm WIDTH=800mm
+DISHWASHER WALL=Kitchen_LEFT OFFSET=2100mm WIDTH=600mm
+TV_STAND WALL=Living_BOTTOM OFFSET=0 WIDTH=1.6m
+SOFA WALL=Living_TOP OFFSET=2.75m WIDTH=2.1m
+ARMCHAIR WALL=Bay_BOTTOM OFFSET=100mm WIDTH=850mm
+SHOWER WALL=Bathroom_TOP OFFSET=1m WIDTH=900mm QUADRANT=END
+TOILET WALL=Bathroom_RIGHT OFFSET=200mm WIDTH=520mm
+SINK WALL=Bathroom_RIGHT OFFSET=1100mm WIDTH=600mm DEPTH=450mm

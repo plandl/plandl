@@ -1,5 +1,5 @@
-import { allSpaces, DOOR_LEAF_THICKNESS, formatArea, formatLength, doorFrame, doorLeafWidth, inwardOf, openingHostWalls, stairDrawing, stairReaches, storeyPlan, wallPoints } from "@plandl/core";
-import type { Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, Units } from "@plandl/core";
+import { allSpaces, DOOR_LEAF_THICKNESS, formatArea, formatLength, doorFrame, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, spaceOutline, stairDrawing, stairReaches, storeyPlan, wallPoints } from "@plandl/core";
+import type { Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, Units } from "@plandl/core";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
 import { renderFurniture } from "./furniture.js";
@@ -64,22 +64,60 @@ function roomRectangle(room: ResolvedRoom): Point[] {
   ];
 }
 
+/**
+ * Where a diagonal meets other walls, each pair of neighbouring walls (in turn round the point) is mitred: the faces
+ * that look at each other are carried on until they meet. The join is the polygon through each wall's end corners
+ * and those meeting points, so outer faces run on into a sharp corner and nothing pokes out of the inner faces.
+ */
+function mitredJoin(at: Point, ends: Array<{ wall: ResolvedWall; corners: [Point, Point] }>): Point[] {
+  const arms = ends.map(({ wall, corners }) => {
+    const far = endpointKey(wall.start) === endpointKey(at) ? wall.end : wall.start;
+    const span = Math.hypot(far.x - at.x, far.y - at.y);
+    const direction = { x: (far.x - at.x) / span, y: (far.y - at.y) / span };
+    // The corner on the left of the arm, looking away from the join, first.
+    const left = (point: Point): number => direction.x * (point.y - at.y) - direction.y * (point.x - at.x);
+    const [right, leftCorner] = left(corners[0]) > left(corners[1]) ? [corners[1], corners[0]] : corners;
+    return { direction, right, left: leftCorner, angle: Math.atan2(direction.y, direction.x), thickness: wall.thickness };
+  }).sort((a, b) => a.angle - b.angle);
+  const meet = (p: Point, d: Point, q: Point, e: Point): Point | undefined => {
+    const cross = d.x * e.y - d.y * e.x;
+    if (Math.abs(cross) < 1e-9) return undefined;
+    const t = ((q.x - p.x) * e.y - (q.y - p.y) * e.x) / cross;
+    return { x: p.x + d.x * t, y: p.y + d.y * t };
+  };
+  const points: Point[] = [];
+  arms.forEach((arm, index) => {
+    const next = arms[(index + 1) % arms.length]!;
+    points.push(arm.right, arm.left);
+    const mitre = meet(arm.left, arm.direction, next.right, next.direction);
+    // A very sharp corner is cut off square rather than drawn out to a long spike.
+    const limit = 3 * Math.max(arm.thickness, next.thickness);
+    if (mitre && Math.hypot(mitre.x - at.x, mitre.y - at.y) <= limit) points.push(mitre);
+  });
+  return points;
+}
+
 function wallJoins(plan: ResolvedPlan): Point[][] {
-  const endpoints = new Map<string, { walls: number; points: Point[] }>();
+  const endpoints = new Map<string, { walls: number; points: Point[]; at: Point; ends: Array<{ wall: ResolvedWall; corners: [Point, Point] }> }>();
   for (const wall of plan.walls) {
     if (wall.thickness <= 0) continue;
     const points = wallPoints(wall);
     for (const [endpoint, indices] of [[wall.start, [0, 3]], [wall.end, [1, 2]]] as const) {
       const key = endpointKey(endpoint);
-      const join = endpoints.get(key) ?? { walls: 0, points: [] };
+      const join = endpoints.get(key) ?? { walls: 0, points: [], at: endpoint, ends: [] };
       join.walls += 1;
       join.points.push(...indices.map((index) => points[index]!));
+      join.ends.push({ wall, corners: [points[indices[0]]!, points[indices[1]]!] });
       endpoints.set(key, join);
     }
   }
   const joins: Point[][] = [];
   for (const join of endpoints.values()) {
     if (join.walls < 2) continue;
+    if (join.ends.some(({ wall }) => isDiagonal(wall))) {
+      joins.push(mitredJoin(join.at, join.ends));
+      continue;
+    }
     const minX = Math.min(...join.points.map((point) => point.x));
     const maxX = Math.max(...join.points.map((point) => point.x));
     const minY = Math.min(...join.points.map((point) => point.y));
@@ -91,7 +129,7 @@ function wallJoins(plan: ResolvedPlan): Point[][] {
 
 /** The cut an opening makes through its wall, from the outer face to the inner face. */
 function openingGap(opening: ResolvedOpening): Point[] {
-  const inward = inwardOf(opening.side);
+  const inward = openingInward(opening);
   const inside = Math.max(5, opening.faces.inside + 1);
   const outside = Math.max(5, opening.faces.outside + 1);
   const shift = (point: Point, amount: number): Point => ({ x: point.x + inward.x * amount, y: point.y + inward.y * amount });
@@ -112,13 +150,12 @@ interface DoorDrawing {
 
 /** A door in plan: its two jambs, the leaf open at 90 degrees, and the quarter circle the leaf sweeps. */
 function doorDrawing(opening: ResolvedOpening): DoorDrawing {
-  const leftAtEnd = opening.side === "BOTTOM" || opening.side === "RIGHT";
-  const atEnd = opening.hinge === "LEFT" ? leftAtEnd : !leftAtEnd;
+  const atEnd = opening.hinge === "LEFT" ? leftAtEnd(opening) : !leftAtEnd(opening);
   const hingeEnd = atEnd ? opening.end : opening.start;
   const latchEnd = atEnd ? opening.start : opening.end;
   const span = Math.hypot(latchEnd.x - hingeEnd.x, latchEnd.y - hingeEnd.y) || 1;
   const along = { x: (latchEnd.x - hingeEnd.x) / span, y: (latchEnd.y - hingeEnd.y) / span };
-  const inward = inwardOf(opening.side);
+  const inward = openingInward(opening);
   const direction = opening.swing === "INWARD" ? 1 : -1;
   const open = { x: inward.x * direction, y: inward.y * direction };
   const face = opening.swing === "INWARD" ? opening.faces.inside : opening.faces.outside;
@@ -145,6 +182,25 @@ function doorDrawing(opening: ResolvedOpening): DoorDrawing {
     jambs: [jamb(hingeEnd, 1), jamb(latchEnd, -1)],
     radius
   };
+}
+
+/**
+ * A garage door in plan: the shut door across the opening on the inside face, and dashed, the door open overhead. A
+ * SECTIONAL door runs back under the ceiling as deep as it is tall; a ROLLER door rolls into a drum over the opening;
+ * a TILT door lies under the ceiling for two thirds of its height and juts out past the wall for the last third.
+ */
+function garageDoorDrawing(opening: ResolvedOpening): { panel: Point[]; overhead: Point[][] } {
+  const inward = openingInward(opening);
+  const at = (base: Point, depth: number): Point => ({ x: base.x + inward.x * depth, y: base.y + inward.y * depth });
+  const band = (from: number, to: number): Point[] => [at(opening.start, from), at(opening.end, from), at(opening.end, to), at(opening.start, to)];
+  const face = opening.faces.inside;
+  const panel = band(Math.max(0, face - DOOR_LEAF_THICKNESS * 1.5), face);
+  if (opening.overhead === "ROLLER") return { panel, overhead: [band(face, face + GARAGE_DOOR_DRUM)] };
+  if (opening.overhead === "TILT") {
+    const out = GARAGE_DOOR_HEIGHT * GARAGE_DOOR_TILT_OUT;
+    return { panel, overhead: [band(face, face + GARAGE_DOOR_HEIGHT - out), band(-opening.faces.outside, -opening.faces.outside - out)] };
+  }
+  return { panel, overhead: [band(face, face + GARAGE_DOOR_HEIGHT)] };
 }
 
 /** Curtains: a gathered zigzag along the wall face, as far as they run past the window. */
@@ -376,10 +432,11 @@ function planPoints(plan: ResolvedPlan, joins: Point[][]): Point[] {
     ...joins.flat(),
     ...plan.furniture.flatMap((furniture) => furniture.footprint),
     ...plan.openings.flatMap(openingGap),
-    ...plan.openings.filter((opening) => opening.type === "DOOR").flatMap((opening) => {
+    ...plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead).flatMap((opening) => {
       const door = doorDrawing(opening);
       return [door.hinge, door.end];
-    })
+    }),
+    ...plan.openings.filter((opening) => opening.overhead).flatMap((opening) => garageDoorDrawing(opening).overhead.flat())
   ];
 }
 
@@ -468,7 +525,7 @@ function drawPart(
   const carports = new Set(spaces.filter((room) => room.terraceType === "CARPORT").map((room) => room.name));
   for (const room of spaces) {
     const fill = room.terraceType === "CARPORT" ? "#e2e8f0" : room.type === "TERRACE" ? "#edf2f7" : room.type === "VOID" ? "white" : "#f7fafc";
-    output.push(polygon(roomRectangle(room), frame, `fill="${fill}" stroke="none"`));
+    output.push(polygon(room.half ? spaceOutline(room) : roomRectangle(room), frame, `fill="${fill}" stroke="none"`));
   }
   for (const room of spaces) {
     if (room.type === "VOID") output.push(voidSymbol(room, inset, frame));
@@ -500,6 +557,10 @@ function drawPart(
         output.push(line(gap[0]!, gap[1]!, frame, 'stroke="#3182ce" stroke-width="18"'));
         output.push(line(gap[3]!, gap[2]!, frame, 'stroke="#3182ce" stroke-width="18"'));
       }
+    } else if (opening.overhead) {
+      const door = garageDoorDrawing(opening);
+      for (const area of door.overhead) output.push(polygon(area, frame, 'fill="none" stroke="#2f855a" stroke-width="12" stroke-dasharray="40 30"'));
+      output.push(polygon(door.panel, frame, 'fill="#2f855a" stroke="none"'));
     } else if (opening.type === "DOOR") {
       const door = doorDrawing(opening);
       for (const jamb of door.jambs) output.push(polygon(jamb, frame, 'fill="white" stroke="#2f855a" stroke-width="10"'));
@@ -533,9 +594,11 @@ function drawPart(
     let weight = 0;
     const center = { x: 0, y: 0 };
     for (const member of members) {
-      const area = (member.bounds.maxX - member.bounds.minX) * (member.bounds.maxY - member.bounds.minY);
-      center.x += (member.bounds.minX + member.bounds.maxX) / 2 * area;
-      center.y += (member.bounds.minY + member.bounds.maxY) / 2 * area;
+      // A half room weighs half its rectangle, at the triangle's centroid.
+      const outline = member.half ? spaceOutline(member) : undefined;
+      const area = (member.bounds.maxX - member.bounds.minX) * (member.bounds.maxY - member.bounds.minY) / (outline ? 2 : 1);
+      center.x += (outline ? outline.reduce((sum, point) => sum + point.x, 0) / 3 : (member.bounds.minX + member.bounds.maxX) / 2) * area;
+      center.y += (outline ? outline.reduce((sum, point) => sum + point.y, 0) / 3 : (member.bounds.minY + member.bounds.maxY) / 2) * area;
       weight += area;
     }
     if (weight > 0) {

@@ -119,7 +119,7 @@ function roomTable(plan: ResolvedPlan, units: Units): string {
     ...(storeys ? [room.storey ?? "-"] : []),
     room.label !== undefined && room.label !== room.name ? `${room.label} (${room.name})` : room.name,
     room.type ?? "-",
-    room.innerDimensions ? formatSize(room.innerDimensions[0], room.innerDimensions[1], units) : "compound",
+    room.innerDimensions ? `${room.half ? "triangle " : ""}${formatSize(room.innerDimensions[0], room.innerDimensions[1], units)}` : "compound",
     formatArea(room.area, units),
     room.access.length > 0 ? room.access.join(", ") : "none",
     String(room.windows)

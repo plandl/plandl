@@ -1,0 +1,50 @@
+VERSION 1.0
+# A house with a garage, a sauna and an outdoor pool. The garage is a ROOM TYPE=GARAGE with a sectional garage door
+# to the street; the sauna opens outward into a washroom with a shower, which leads out to the pool terrace.
+GRID LINES_X=[3.4m,5.6m,7.8m,12m] LINES_Y=[4.2m,7m,14m]
+ROOM NAME=Garage TYPE=GARAGE X=[0,1] Y=[0,2]
+ROOM NAME=Hall TYPE=CIRCULATION X=[1,2] Y=[0,1]
+ROOM NAME=Washroom TYPE=BATHROOM X=[1,2] Y=[1,2]
+ROOM NAME=Sauna TYPE=SAUNA X=[2,3] Y=[1,2]
+ROOM NAME=Living TYPE=LIVING X=[2,4] Y=[0,1]
+ROOM NAME=Kitchen TYPE=KITCHEN X=[3,4] Y=[1,2]
+TERRACE NAME=Terrace X=[0,4] Y=[2,3]
+
+DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=1m AT=END
+# A sectional door opens up and back under the ceiling, so it needs no floor to swing: 2.5m takes one car.
+DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm AT=CENTER TYPE=SECTIONAL
+DOOR BETWEEN=[Hall,Garage] WIDTH=900mm
+DOOR BETWEEN=[Hall,Washroom] WIDTH=800mm
+DOOR BETWEEN=[Hall,Living] WIDTH=900mm AT=END
+# The sauna door opens outward, into the washroom, so a bather who faints cannot block it.
+DOOR BETWEEN=[Sauna,Washroom] WIDTH=700mm
+DOOR BETWEEN=[Washroom,Terrace] WIDTH=900mm AT=END
+DOOR BETWEEN=[Kitchen,Terrace] WIDTH=900mm AT=END
+OPENING BETWEEN=[Living,Kitchen] WIDTH=1.6m AT=END
+
+WINDOW WALL=Living_BOTTOM OFFSET=1.5m WIDTH=2.4m
+WINDOW WALL=Living_RIGHT OFFSET=1m WIDTH=1.6m
+WINDOW WALL=Kitchen_RIGHT OFFSET=600mm WIDTH=1.2m
+
+# Nose to the back wall with 700mm to walk round it, 750mm from each side to open the doors.
+CAR WALL=Garage_TOP OFFSET=750mm PADDING=700mm WIDTH=1800mm
+
+SINK WALL=Washroom_LEFT OFFSET=900mm WIDTH=600mm DEPTH=500mm
+SHOWER WALL=Washroom_LEFT OFFSET=1.8m WIDTH=900mm
+
+# A bench for four along the inner wall, and the heater on the far wall, its 500mm safety distance clear of the bench.
+BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2.7m
+HEATER WALL=Sauna_LEFT OFFSET=1.6m PADDING=100mm WIDTH=450mm
+
+FRIDGE WALL=Kitchen_LEFT OFFSET=0mm WIDTH=700mm
+OVEN WALL=Kitchen_LEFT OFFSET=700mm WIDTH=600mm
+SINK WALL=Kitchen_LEFT OFFSET=1.3m WIDTH=800mm
+CABINET WALL=Kitchen_LEFT OFFSET=2.1m WIDTH=600mm
+
+SOFA WALL=Living_BOTTOM OFFSET=2m WIDTH=2.2m
+TV_STAND WALL=Living_TOP OFFSET=2.4m WIDTH=1.6m
+
+# The pool keeps a 1.2m deck clear on its front and at both ends; PADDING leaves a deck behind it too.
+POOL WALL=Terrace_TOP OFFSET=3.2m PADDING=1.2m WIDTH=7m DEPTH=3.5m STEPS=START
+LOUNGER WALL=Terrace_LEFT OFFSET=2.6m WIDTH=700mm
+LOUNGER WALL=Terrace_LEFT OFFSET=4m WIDTH=700mm

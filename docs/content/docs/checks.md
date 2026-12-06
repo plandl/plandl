@@ -36,7 +36,7 @@ A misspelt room, wall or command is answered with the closest name in the plan. 
 
 ## Errors
 
-Errors cover syntax (including a name with a misplaced dash, `INVALID_NAME`, and a backslash escape other than `\"` or `\\` in quoted text, `INVALID_ESCAPE`), a [`VERSION`](../language/#version) this compiler does not read (`UNSUPPORTED_VERSION`, `INVALID_VERSION`) or that is not the first line (`VERSION_NOT_FIRST`, `DUPLICATE_VERSION`), unknown names and walls, the grid (unresolvable or non-increasing lines), overlapping spaces, rooms with no interior once walls are applied, invalid merges, furniture and openings that do not fit their wall or room, and `BETWEEN` spaces that share no wall or too little of it. See [Geometry and validation](../geometry/#validation).
+Errors cover syntax (including a name with a misplaced dash, `INVALID_NAME`, and a backslash escape other than `\"` or `\\` in quoted text, `INVALID_ESCAPE`), a [`VERSION`](../language/#version) this compiler does not read (`UNSUPPORTED_VERSION`, `INVALID_VERSION`) or that is not the first line (`VERSION_NOT_FIRST`, `DUPLICATE_VERSION`), unknown names and walls, the grid (unresolvable or non-increasing lines), overlapping spaces, rooms with no interior once walls are applied, invalid merges, furniture and openings that do not fit their wall or room, and `BETWEEN` spaces that share no wall or too little of it. [Half rooms](../language/#diagonal-walls) add one: furniture on a diagonal wall (`FURNITURE_ON_DIAGONAL`, which names the room's legs to use instead). A rectangle shared by anything but two opposite halves is `ROOM_OVERLAP`, which names the `HALF` that may share it. See [Geometry and validation](../geometry/#validation).
 
 Plans with [storeys](../language/#storeys-stairs-and-voids) add a few more: a space, door, or furniture line before the first `STOREY`; `DEFAULT` or `BEARING` inside a storey; a name used on two storeys; a line that names a room on another storey (`WRONG_STOREY`, which says where to move it); a `STAIR` on the top storey, with nowhere to rise to; a `VOID` on the first storey; and a room on the storey above a stair that uses the stair's cells. `STAIR` and `VOID` in a plan without `STOREY` lines are rejected with `STOREY_REQUIRED`.
 
@@ -50,15 +50,20 @@ Plans with [storeys](../language/#storeys-stairs-and-voids) add a few more: a sp
 | `UNREACHABLE_ROOM` | A room has no door or opening, or its doors lead only to rooms that cannot be reached from an entrance. The message lists what the room borders. |
 | `ACCESS_THROUGH_ROOM` | A typed room is entered only through a bathroom, WC, storage room, or (for bedrooms) a kitchen or another bedroom. |
 | `WET_ROOM_OFF_KITCHEN` | A bathroom or WC opens directly off a kitchen. |
-| `DOOR_INTO_CORRIDOR` | A door swings into a `CIRCULATION` room instead of into the room it serves. WCs and storage rooms are exempt. |
+| `DOOR_INTO_CORRIDOR` | A door swings into a `CIRCULATION` room instead of into the room it serves. WCs, storage rooms and saunas, whose doors open outward, are exempt. |
 | `NO_WINDOW` | A `LIVING`, `KITCHEN`, `DINING`, `BEDROOM`, or `OFFICE` room has no window in an outer wall. |
 | `WINDOW_IN_INNER_WALL` | A window sits in a wall between two rooms. |
 | `MISSING_FIXTURE` | A typed room lacks its fixtures (see below). |
-| `MISPLACED_FIXTURE` | A toilet, shower, or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC, or hall, or a `CAR` anywhere but a [carport](../language/#carports). |
-| `ROOM_TOO_SMALL` | A typed room is below its minimum area or width. |
+| `MISPLACED_FIXTURE` | A toilet, shower, or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC, or hall, a `CAR` anywhere but a [carport](../language/#carports) or a [garage](../language/#garages-and-garage-doors), a `HEATER` outside a [sauna](../language/#saunas), or a [`POOL`](../language/#swimming-pools) in a typed room or a carport. |
+| `ROOM_TOO_SMALL` | A typed room is below its minimum area or width, or a garage below its minimum length. |
 | `CARPORT_TOO_SMALL` | A carport is smaller inside than 3.0 × 5.5 m, the least for one car with room to open its doors and walk round it. |
 | `CARPORT_NO_ENTRY` | A carport has no edge to the outside with a way in at least 2.4 m wide between its posts, so no car can drive in. |
 | `CARPORT_NOT_ON_GROUND` | A carport is on an upper storey, where no car can reach it. |
+| `SAUNA_DOOR_OPENS_IN` | A door swings into a `SAUNA`. A sauna door opens outward, so a bather who faints against it cannot block it; the message gives the `BETWEEN` order or the `OPENING` that turns it. Sauna builders and suppliers give this rule; check your local code too. |
+| `SAUNA_NO_SHOWER` | No space next to a `SAUNA`, through its doors and openings, has a `SHOWER`. Bathers wash before the sauna and cool off after it. |
+| `GARAGE_NO_DOOR` | A `GARAGE` has no garage door (`DOOR TYPE=SECTIONAL`, `ROLLER` or `TILT`) to the outside or a terrace, so no car can drive in. The message gives a door to add on one of its outer sides. |
+| `GARAGE_DOOR_TOO_NARROW` | A garage door is narrower than 2400 mm, the standard single door (2.4 m in Australia and New Zealand; US singles are 8–9 ft, 2.44–2.74 m). A double door is 4800 mm. |
+| `GARAGE_DOOR_MISPLACED` | A garage door does not join a `GARAGE` or a carport to the outside or a terrace: it is between two rooms, or on a room that is not a garage. |
 | `CIRCULATION_SHARE` | `CIRCULATION` rooms and stairs take more than 20% of the net area. Typical homes use 10–15%. |
 | `FURNITURE_OVERLAP` | Two pieces of furniture overlap, most often in a corner between perpendicular walls, or a piece stands on a carport post. |
 | `FURNITURE_IN_DOOR_SWING` | Furniture stands in the quarter circle a door leaf sweeps. |
@@ -101,5 +106,13 @@ With storeys, reachability, the circulation share, and the room table cover the 
 | `STORAGE` | | | |
 | `UTILITY` | | | 1.5 m², 1.0 m wide |
 | `OFFICE` | required | | 4 m², 1.8 m wide |
+| `SAUNA` | | `BENCH`, `HEATER` | 1.8 m², 1.2 m wide; doors open outward, a `SHOWER` next door |
+| `GARAGE` | | | 19.2 m², 3.2 m wide, 6.0 m long; a garage door to the outside |
 
 Fixtures count when their footprint's centre lies in the room, so an open kitchen merged into a living room is checked on its own. These are deliberately modest defaults for catching mistakes, not a building code.
+
+The sauna and garage sizes come from these sources:
+
+- **Sauna:** sauna guides give 600 mm of bench a person, on an upper bench 500–600 mm deep (Harvia's sauna interiors use 500 or 600 mm, with a 400 mm lower bench). The smallest home saunas, for two, are about 1.2 × 1.5 m. Heater manuals give the safety distance in front of the heater, free of benches and anything else that burns: 50–870 mm depending on the model (Helo's Himalaya asks 870 mm, the Saunum Spa Session 50 mm). PlanDL keeps 500 mm; write the figure from your heater's manual with `CLEARANCE`.
+- **Garage:** the UK's *Manual for Streets* (DfT, 2007) asks at least 3.0 × 6.0 m inside a garage for one car. PlanDL asks 3.2 m wide, so the 1.8 m `CAR` keeps its 700 mm on each side to open its doors. Standard garage doors are 2.4 m wide for one car and 4.8 m for two, 2.1 m high.
+- **Pool:** US public-pool codes ask a continuous deck at least 4 ft (1.2 m) wide round the water (for example Idaho 16.02.14, Massachusetts 105 CMR 435.13, Oklahoma 310:315-7-6). A `POOL` keeps 1.2 m on its front and ends; see [Defaults](../defaults/#saunas-pools-and-garages).
