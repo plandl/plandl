@@ -2,18 +2,20 @@
 // Everything here is a warning: the plan is geometrically valid, but an architect would mark it up.
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
-import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
+import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
 import { outward, tableGeometry } from "./table.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
+import { isDiagonal, leftAtEnd, openingInward, spaceContains } from "./half.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 import type {
   Diagnostic,
   FurnitureFace,
   FurnitureType,
+  HalfCorner,
   InferredProperties,
   ParameterValue,
   PlanDocument,
@@ -41,10 +43,12 @@ export const REQUIRED_FIXTURES: Readonly<Partial<Record<RoomType, ReadonlyArray<
   KITCHEN: [["SINK"], ["OVEN"], ["FRIDGE"]],
   BATHROOM: [["SINK"], ["SHOWER", "BATHTUB"]],
   WC: [["TOILET"]],
-  BEDROOM: [["BED"]]
+  BEDROOM: [["BED"]],
+  SAUNA: [["BENCH"], ["HEATER"]]
 };
 
-export const MINIMUM_SIZES: Readonly<Partial<Record<RoomType, { area: number; width: number }>>> = {
+/** The least area and narrow side of a typed room, mm² and mm; `length`, where given, is the least long side. */
+export const MINIMUM_SIZES: Readonly<Partial<Record<RoomType, { area: number; width: number; length?: number }>>> = {
   LIVING: { area: 10e6, width: 2800 },
   KITCHEN: { area: 4e6, width: 1500 },
   DINING: { area: 5e6, width: 2000 },
@@ -53,7 +57,11 @@ export const MINIMUM_SIZES: Readonly<Partial<Record<RoomType, { area: number; wi
   WC: { area: 0.9e6, width: 800 },
   OFFICE: { area: 4e6, width: 1800 },
   CIRCULATION: { area: 0, width: 900 },
-  UTILITY: { area: 1.5e6, width: 1000 }
+  UTILITY: { area: 1.5e6, width: 1000 },
+  // Two on a 1.2m bench beside the heater: the smallest home saunas are about 1.2 x 1.5m.
+  SAUNA: { area: 1.8e6, width: 1200 },
+  // One car with room to open its doors on both sides and walk round it.
+  GARAGE: { area: GARAGE_MIN_SIZE.narrow * GARAGE_MIN_SIZE.long, width: GARAGE_MIN_SIZE.narrow, length: GARAGE_MIN_SIZE.long }
 };
 
 /** How far the chairs drawn at a TABLE or DESK reach beyond its top, and a chair's width, in millimetres. */
@@ -75,11 +83,16 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   NO_WINDOW: "a LIVING, KITCHEN, DINING, BEDROOM or OFFICE room has no window in an outer wall",
   WINDOW_IN_INNER_WALL: "a window is in a wall between two rooms",
   MISSING_FIXTURE: "a typed room lacks its required fixtures",
-  MISPLACED_FIXTURE: "a toilet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, or a car anywhere but a carport",
+  MISPLACED_FIXTURE: "a toilet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, a car anywhere but a carport or garage, a heater outside a sauna, or a pool in a typed room or a carport",
   ROOM_TOO_SMALL: "a typed room is below its minimum area or width",
   CARPORT_TOO_SMALL: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car`,
   CARPORT_NO_ENTRY: `a carport has no edge to the outside with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts`,
   CARPORT_NOT_ON_GROUND: "a carport is on an upper storey, where no car can reach it",
+  SAUNA_DOOR_OPENS_IN: "a door swings into a SAUNA; a sauna door opens outward, so a bather who faints cannot block it",
+  SAUNA_NO_SHOWER: "no space next to a SAUNA, through its doors and openings, has a SHOWER",
+  GARAGE_NO_DOOR: "a GARAGE has no garage door (DOOR TYPE=SECTIONAL, ROLLER or TILT) to the outside",
+  GARAGE_DOOR_TOO_NARROW: `a garage door is narrower than ${GARAGE_DOOR_MIN_WIDTH}mm, the least for one car`,
+  GARAGE_DOOR_MISPLACED: "a garage door does not lead from a GARAGE or carport to the outside or a terrace",
   CIRCULATION_SHARE: `CIRCULATION rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
   FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a piece stands on a carport post",
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings",
@@ -216,18 +229,12 @@ function center(points: Point[]): Point {
 }
 
 function inside(point: Point, room: ResolvedRoom): boolean {
+  if (room.half) return spaceContains(room, point);
   return point.x > room.bounds.minX - EPSILON && point.x < room.bounds.maxX + EPSILON
     && point.y > room.bounds.minY - EPSILON && point.y < room.bounds.maxY + EPSILON;
 }
 
 // ---------- doors ----------
-
-function inwardNormal(side: WallSide): Point {
-  if (side === "BOTTOM") return { x: 0, y: 1 };
-  if (side === "TOP") return { x: 0, y: -1 };
-  if (side === "LEFT") return { x: 1, y: 0 };
-  return { x: -1, y: 0 };
-}
 
 export interface DoorSweep {
   opening: ResolvedOpening;
@@ -239,12 +246,11 @@ export interface DoorSweep {
 
 /** The leaf geometry used by the renderer: hinge end, and the direction the leaf opens. */
 export function doorLeafGeometry(opening: ResolvedOpening): { hinge: Point; closed: Point; open: Point } {
-  const leftAtEnd = opening.side === "BOTTOM" || opening.side === "RIGHT";
-  const atEnd = opening.hinge === "LEFT" ? leftAtEnd : !leftAtEnd;
+  const atEnd = opening.hinge === "LEFT" ? leftAtEnd(opening) : !leftAtEnd(opening);
   const hinge = atEnd ? opening.end : opening.start;
   const other = atEnd ? opening.start : opening.end;
   const length = Math.hypot(other.x - hinge.x, other.y - hinge.y) || 1;
-  const inward = inwardNormal(opening.side);
+  const inward = openingInward(opening);
   const direction = opening.swing === "OUTWARD" ? -1 : 1;
   return {
     hinge,
@@ -326,6 +332,7 @@ function indexSpaces(plan: ResolvedPlan): SpaceIndex {
 }
 
 function sideOf(room: ResolvedRoom, wall: ResolvedWall): string {
+  if (isDiagonal(wall)) return "DIAGONAL";
   const vertical = Math.abs(wall.start.x - wall.end.x) < EPSILON;
   if (vertical) return Math.abs(wall.start.x - room.bounds.minX) < EPSILON ? "LEFT" : "RIGHT";
   return Math.abs(wall.start.y - room.bounds.minY) < EPSILON ? "BOTTOM" : "TOP";
@@ -362,6 +369,8 @@ export interface RoomSummary {
   type?: RoomType | "TERRACE" | "CARPORT" | "STAIR" | "VOID";
   /** With storeys: the storey the space is on (for a stair, the one it starts from). */
   storey?: string;
+  /** A ROOM with HALF: its innerDimensions are the triangle's two legs. */
+  half?: HalfCorner;
   innerDimensions?: [number, number];
   area: number;
   access: string[];
@@ -407,6 +416,7 @@ export function summarizePlan(plan: ResolvedPlan): PlanSummary {
       ...(room.label !== undefined ? { label: room.label } : {}),
       type: room.type === "ROOM" ? room.roomType : room.terraceType ?? room.type,
       ...(room.storey !== undefined ? { storey: room.storey } : {}),
+      ...(room.half ? { half: room.half } : {}),
       innerDimensions: room.innerDimensions,
       area: room.area,
       access: accessOf(plan, room.name),
@@ -568,10 +578,11 @@ function physicalOpenings(plan: ResolvedPlan): ResolvedOpening[] {
 /** The walls of the opening's own storey that it cuts through. */
 function hostWallsOf(plan: ResolvedPlan): (opening: ResolvedOpening) => ResolvedWall[] {
   return (opening: ResolvedOpening): ResolvedWall[] => {
+    if (opening.side === "DIAGONAL") return plan.walls.filter((wall) => isDiagonal(wall) && wall.rooms.includes(opening.component) && wall.storey === opening.storey);
     const horizontal = opening.side === "TOP" || opening.side === "BOTTOM";
     const along = (point: Point): number => horizontal ? point.x : point.y;
     return plan.walls.filter((wall) => {
-      if (!wall.rooms.includes(opening.component)) return false;
+      if (!wall.rooms.includes(opening.component) || isDiagonal(wall)) return false;
       const wallFixed = horizontal ? wall.start.y : wall.start.x;
       const openingFixed = horizontal ? opening.start.y : opening.start.x;
       if (Math.abs(wallFixed - openingFixed) > EPSILON) return false;
@@ -591,6 +602,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   for (const part of parts) checkRooms(part);
   checkCirculation(plan);
   checkCarports(plan);
+  checkGarages(plan);
   for (const part of parts) checkCollisions(part);
   checkFurnitureSizes(plan);
   checkGridLines(plan, document);
@@ -720,11 +732,19 @@ function checkRooms(plan: ResolvedPlan): void {
       const into = connection.swingsInto;
       const other = into === a ? b : a;
       const otherType = index.typeOf(other);
-      if (index.typeOf(into) === "CIRCULATION" && other !== OUTSIDE && otherType !== "CIRCULATION" && otherType !== "WC" && otherType !== "STORAGE" && otherType !== "TERRACE") {
+      if (index.typeOf(into) === "CIRCULATION" && other !== OUTSIDE && otherType !== "CIRCULATION" && otherType !== "WC" && otherType !== "STORAGE" && otherType !== "TERRACE" && otherType !== "SAUNA") {
         warn(
           plan,
           "DOOR_INTO_CORRIDOR",
           `The door between ${into} and ${other} swings into ${index.label(into)}. Doors normally open into the room: write DOOR BETWEEN=[${formatString(into)},${formatString(other)}], or set OPENING=${connection.wall.startsWith(`${into}_`) ? "OUTWARD" : "INWARD"} on ${connection.wall}.`,
+          connection.location
+        );
+      }
+      if (index.typeOf(into) === "SAUNA") {
+        warn(
+          plan,
+          "SAUNA_DOOR_OPENS_IN",
+          `The door between ${other === OUTSIDE ? "the outside" : other} and ${into} swings into ${index.label(into)}. A sauna door opens outward, so a bather who faints against it cannot block it: write DOOR BETWEEN=[${formatString(into)},${formatString(other)}], or set OPENING=${connection.wall.startsWith(`${into}_`) ? "OUTWARD" : "INWARD"} on ${connection.wall}.`,
           connection.location
         );
       }
@@ -747,7 +767,8 @@ function checkRooms(plan: ResolvedPlan): void {
       && hostsOf(opening).some((wall) => wall.type !== "INNER"));
     if (lit) continue;
     const outer = borders(plan, index, room.compound).filter((entry) => entry.name === OUTSIDE || index.typeOf(entry.name) === "TERRACE");
-    const sides = [...new Set(outer.map((entry) => entry.side))];
+    // A straight wall makes the simpler example; a diagonal is named after its half room.
+    const sides = [...new Set(outer.map((entry) => entry.side))].sort((a, b) => Number(a === "DIAGONAL") - Number(b === "DIAGONAL"));
     warn(
       plan,
       "NO_WINDOW",
@@ -786,14 +807,46 @@ function checkRooms(plan: ResolvedPlan): void {
       warn(plan, "MISPLACED_FIXTURE", `${item.type} on ${item.wall} stands in ${index.label(holder.name)}.`, item.location);
     }
   }
-  // A car parks in a carport: a room has no way in for it, and an open terrace is a patio.
+  // A car parks in a carport or a garage: another room has no way in for it, and an open terrace is a patio.
   for (const item of plan.furniture) {
     if (item.type !== "CAR") continue;
     const point = center(item.footprint);
     const holder = index.spaces.find((space) => inside(point, space));
-    if (!holder || holder.terraceType === "CARPORT") continue;
+    if (!holder || holder.terraceType === "CARPORT" || index.typeOf(holder.name) === "GARAGE") continue;
     const what = holder.type === "TERRACE" ? `${index.label(holder.name)}, an open terrace` : index.label(holder.name);
-    warn(plan, "MISPLACED_FIXTURE", `CAR on ${item.wall} stands in ${what}. A car parks in a carport: write TERRACE NAME=${formatString(holder.type === "TERRACE" ? holder.name : "Carport")} TYPE=CARPORT ... at the edge of the plan.`, item.location);
+    const fix = holder.type === "TERRACE"
+      ? `write TERRACE NAME=${formatString(holder.name)} TYPE=CARPORT`
+      : `make it ROOM NAME=${formatString(holder.name)} TYPE=GARAGE with a garage door to the outside, or park it in a TERRACE TYPE=CARPORT`;
+    warn(plan, "MISPLACED_FIXTURE", `CAR on ${item.wall} stands in ${what}. A car parks in a carport or a garage: ${fix}.`, item.location);
+  }
+  // A sauna heater belongs in a sauna; a pool on a terrace or in a room of its own (an untyped ROOM, a pool hall).
+  for (const item of plan.furniture) {
+    if (item.type !== "HEATER" && item.type !== "POOL") continue;
+    const point = center(item.footprint);
+    const holder = index.spaces.find((space) => inside(point, space));
+    if (!holder) continue;
+    const type = index.typeOf(holder.name);
+    if (item.type === "HEATER" && type !== "SAUNA") {
+      warn(plan, "MISPLACED_FIXTURE", `HEATER on ${item.wall} stands in ${index.label(holder.name)}. A HEATER is a sauna heater (stove): put it in a ROOM TYPE=SAUNA, or leave it out.`, item.location);
+    }
+    if (item.type === "POOL" && (holder.terraceType === "CARPORT" || (holder.type === "ROOM" && type !== undefined))) {
+      warn(plan, "MISPLACED_FIXTURE", `POOL on ${item.wall} stands in ${index.label(holder.name)}. A pool goes on a TERRACE outdoors, or indoors in a ROOM without TYPE (a pool hall).`, item.location);
+    }
+  }
+  // A sauna is used with a shower: bathers wash before and cool off after, through the door they come out of.
+  for (const room of index.spaces) {
+    if (room.type !== "ROOM" || room.roomType !== "SAUNA" || room.compound !== room.name) continue;
+    const neighbours = accessOf(plan, room.name).filter((name) => name !== OUTSIDE);
+    if (neighbours.length === 0) continue;
+    const showered = neighbours.some((name) => furnitureIn(index.root(name)?.name ?? name).some((item) => item.type === "SHOWER"));
+    if (showered) continue;
+    const wet = neighbours.find((name) => index.typeOf(name) === "BATHROOM" || index.typeOf(name) === "UTILITY") ?? neighbours[0]!;
+    warn(
+      plan,
+      "SAUNA_NO_SHOWER",
+      `${index.label(room.name)} opens onto ${neighbours.map((name) => index.label(name)).join(", ")}, and none has a SHOWER. Bathers shower before and after the sauna: add a SHOWER in ${index.label(wet)}, or a door from the sauna to a room with one.`,
+      room.location
+    );
   }
 
   // --- sizes ---
@@ -802,11 +855,13 @@ function checkRooms(plan: ResolvedPlan): void {
     const minimum = MINIMUM_SIZES[room.roomType];
     if (!minimum) continue;
     const isRoot = room.compound === room.name;
-    const area = isRoot ? room.area : (room.innerDimensions ? room.innerDimensions[0] * room.innerDimensions[1] : room.area);
+    const area = isRoot || room.half ? room.area : (room.innerDimensions ? room.innerDimensions[0] * room.innerDimensions[1] : room.area);
     const width = room.innerDimensions ? Math.min(...room.innerDimensions) : undefined;
     const problems: string[] = [];
     if (area + EPSILON < minimum.area) problems.push(`its area is ${sqm(area)} (minimum ${sqm(minimum.area)})`);
     if (width !== undefined && width + EPSILON < minimum.width) problems.push(`its narrow side is ${m(width)} (minimum ${m(minimum.width)})`);
+    const long = room.innerDimensions ? Math.max(...room.innerDimensions) : undefined;
+    if (minimum.length !== undefined && long !== undefined && long + EPSILON < minimum.length) problems.push(`its long side is ${m(long)} (minimum ${m(minimum.length)})`);
     if (problems.length > 0) warn(plan, "ROOM_TOO_SMALL", `${index.label(room.name)} is too small for its type: ${problems.join(" and ")}.`, room.location);
   }
 }
@@ -866,6 +921,57 @@ function checkCarports(plan: ResolvedPlan): void {
         root.location
       );
     }
+  }
+}
+
+/**
+ * Garages and garage doors. A GARAGE needs a garage door to the outside; a garage door (DOOR TYPE=SECTIONAL, ROLLER
+ * or TILT) is wide enough for a car and joins a garage, or a carport, to the outside or a terrace (a drive).
+ */
+function checkGarages(plan: ResolvedPlan): void {
+  const index = indexSpaces(plan);
+  const firstStorey = plan.storeys?.[0]?.name;
+  const outdoor = (name: string): boolean => name === OUTSIDE || (index.typeOf(name) === "TERRACE" && index.root(name)?.storey === firstStorey);
+  const garage = (name: string): boolean => index.typeOf(name) === "GARAGE" || index.root(name)?.terraceType === "CARPORT";
+  const doors = physicalOpenings(plan).filter((opening) => opening.overhead);
+  const connectionFor = (opening: ResolvedOpening): ResolvedConnection | undefined =>
+    plan.connections.find((connection) => connection.location.line === opening.location.line && connection.location.column === opening.location.column);
+  // Garages with a garage door to the outside, by compound.
+  const served = new Set<string>();
+  for (const opening of doors) {
+    const describe = `The ${opening.overhead} garage door on ${opening.wall} (OFFSET ${mm(opening.offset)}, WIDTH ${mm(opening.width)})`;
+    if (opening.width + EPSILON < GARAGE_DOOR_MIN_WIDTH) {
+      warn(plan, "GARAGE_DOOR_TOO_NARROW", `${describe} is too narrow for a car: make WIDTH at least ${mm(GARAGE_DOOR_MIN_WIDTH)} for one car, or 4800mm for two.`, opening.location);
+    }
+    const connection = connectionFor(opening);
+    if (!connection) continue;
+    const [a, b] = connection.rooms;
+    const inside = garage(a) && outdoor(b) ? a : garage(b) && outdoor(a) ? b : undefined;
+    if (inside) {
+      served.add(index.root(inside)?.name ?? inside);
+      continue;
+    }
+    const sides = connection.rooms.map((name) => index.label(name)).join(" and ");
+    warn(
+      plan,
+      "GARAGE_DOOR_MISPLACED",
+      `${describe} joins ${sides}. A garage door lets a car into a GARAGE (or a carport) from the outside or a terrace: move it to an outer wall of a ROOM TYPE=GARAGE, or make it a hinged DOOR (leave out TYPE).`,
+      opening.location
+    );
+  }
+  for (const room of plan.rooms) {
+    if (room.roomType !== "GARAGE" || room.compound !== room.name || served.has(room.name)) continue;
+    const outer = borders(plan, index, room.name).filter((entry) => entry.name === OUTSIDE || outdoor(entry.name)).map((entry) => entry.side);
+    // Suggest a straight wall first: a garage door on a diagonal is an odd choice.
+    const sides = [...new Set(outer)].sort((a, b) => Number(a === "DIAGONAL") - Number(b === "DIAGONAL"));
+    warn(
+      plan,
+      "GARAGE_NO_DOOR",
+      sides.length > 0
+        ? `${index.label(room.name)} has no garage door to the outside, so no car can drive in. Add for example DOOR BETWEEN=[OUTSIDE,${formatString(room.name)}] SIDE=${sides[0]} WIDTH=2500mm TYPE=SECTIONAL.`
+        : `${index.label(room.name)} has no outer wall, so no car can drive in. Put it at the edge of the plan and add DOOR BETWEEN=[OUTSIDE,${formatString(room.name)}] WIDTH=2500mm TYPE=SECTIONAL.`,
+      room.location
+    );
   }
 }
 
@@ -943,7 +1049,7 @@ function checkCollisions(plan: ResolvedPlan): void {
   // --- collisions: furniture, door swings, openings ---
   const swings: DoorSweep[] = [];
   for (const opening of openings) {
-    if (opening.type !== "DOOR") continue;
+    if (opening.type !== "DOOR" || opening.overhead) continue;
     const connection = connectionFor(opening);
     const into = connection?.swingsInto ?? (opening.swing === "OUTWARD" ? OUTSIDE : opening.component);
     swings.push(swingFor(plan, opening, hostsOf(opening), into));
@@ -972,7 +1078,7 @@ function checkCollisions(plan: ResolvedPlan): void {
   const describeDoor = (opening: ResolvedOpening): string =>
     `the door on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`;
   const describeOpening = (opening: ResolvedOpening): string =>
-    `the ${opening.type.toLowerCase()} on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`;
+    `the ${opening.overhead ? `${opening.overhead} garage door` : opening.type.toLowerCase()} on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`;
 
   for (let first = 0; first < plan.furniture.length; first += 1) {
     for (let second = first + 1; second < plan.furniture.length; second += 1) {
@@ -1044,6 +1150,8 @@ function checkCollisions(plan: ResolvedPlan): void {
   const blocks = (owner: Owner, other: ResolvedFurniture): boolean => {
     if (owner.item === other) return false;
     if (owner.opening?.type === "WINDOW") return TALL_FURNITURE.includes(other.type);
+    // A car drives through a garage door, so it may stand in the landing behind it.
+    if (owner.opening?.overhead && other.type === "CAR") return false;
     const item = owner.item;
     if (item && isHorizontal(item.side) !== isHorizontal(other.side)
       && RUNS.some((run) => run.includes(item.type) && run.includes(other.type))) return false;
@@ -1236,6 +1344,17 @@ function checkCollisions(plan: ResolvedPlan): void {
     for (let second = first + 1; second < openings.length; second += 1) {
       const a = openings[first]!;
       const b = openings[second]!;
+      if (a.side === "DIAGONAL" || b.side === "DIAGONAL") {
+        // Two openings in one diagonal: measured along it from a's start.
+        const span = Math.hypot(a.end.x - a.start.x, a.end.y - a.start.y);
+        const along = { x: (a.end.x - a.start.x) / span, y: (a.end.y - a.start.y) / span };
+        const off = (point: Point): number => Math.abs((point.x - a.start.x) * along.y - (point.y - a.start.y) * along.x);
+        if (off(b.start) > 1 || off(b.end) > 1) continue;
+        const at = (point: Point): number => (point.x - a.start.x) * along.x + (point.y - a.start.y) * along.y;
+        const shared = Math.min(span, Math.max(at(b.start), at(b.end))) - Math.max(0, Math.min(at(b.start), at(b.end)));
+        if (shared > 1) warn(plan, "OPENINGS_OVERLAP", `The ${b.type.toLowerCase()} on ${b.wall} (OFFSET ${mm(b.offset)}) overlaps the ${a.type.toLowerCase()} on ${a.wall} (OFFSET ${mm(a.offset)}) by ${mm(shared)}.`, b.location);
+        continue;
+      }
       const horizontalA = a.side === "TOP" || a.side === "BOTTOM";
       const horizontalB = b.side === "TOP" || b.side === "BOTTOM";
       if (horizontalA !== horizontalB) continue;

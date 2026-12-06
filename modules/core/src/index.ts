@@ -11,3 +11,4 @@ export * from "./table.js";
 export * from "./version.js";
 export * from "./names.js";
 export * from "./units.js";
+export * from "./half.js";
