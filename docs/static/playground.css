@@ -67,97 +67,7 @@
   height: auto;
 }
 
-.plandl-preview-controls {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  column-gap: var(--space-lg);
-  margin-top: var(--space-2xs);
-}
-
-.plandl-storey-label[hidden] {
-  display: none;
-}
-
-.plandl-grid-label,
-.plandl-storey-label,
-.plandl-units-label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  min-height: 44px;
-  color: var(--color-ink-2);
-  font-size: var(--text-sm);
-  cursor: pointer;
-  user-select: none;
-}
-
-.plandl-grid-label:hover { color: var(--color-ink); }
-.plandl-grid-label:active { color: var(--color-accent-deep); }
-
-.plandl-grid-label input {
-  width: 1rem;
-  height: 1rem;
-  margin: 0;
-  accent-color: var(--color-accent);
-  cursor: pointer;
-}
-
-.plandl-grid-label input:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.plandl-grid-label input:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-/* Rotate and Mirror: quiet text buttons beside the checkboxes. Mirror shows when it is on. */
-.plandl-orient-button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2xs);
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-ink-2);
-  font: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-  user-select: none;
-}
-
-.plandl-orient-button span { font-size: 1.15em; line-height: 1; }
-.plandl-orient-button:hover { color: var(--color-ink); }
-.plandl-orient-button:active { color: var(--color-accent-deep); }
-.plandl-orient-button[aria-pressed="true"] { color: var(--color-accent-deep); font-weight: 600; }
-
-.plandl-orient-button:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-#plandl-storey,
-#plandl-units,
-.plandl-storey-select {
-  min-height: 32px;
-  padding: 0 var(--space-xs);
-  border: var(--rule-hair) solid var(--color-rule-2);
-  border-radius: var(--radius-card);
-  background: var(--color-paper);
-  color: var(--color-ink);
-  font: inherit;
-  cursor: pointer;
-}
-
-#plandl-storey:focus-visible,
-#plandl-units:focus-visible,
-.plandl-storey-select:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
+/* The controls under the plan are in plandl-controls.css, shared with the plan viewers. */
 
 #plandl-status {
   max-width: none;
@@ -194,7 +104,7 @@
 }
 
 @media (min-width: 1100px) {
-  /* The editor stands exactly as tall as the plan plate; the toggle and status run under the plate. */
+  /* The editor stands exactly as tall as the plan plate; the controls (with the Sun panel) and status run under the plate. */
   .plandl-playground {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     column-gap: var(--space-lg);
@@ -223,7 +133,7 @@
     align-self: start;
   }
 
-  .plandl-preview-controls,
+  .plandl-controls,
   #plandl-status,
   #plandl-diagnostics {
     grid-column: 2;

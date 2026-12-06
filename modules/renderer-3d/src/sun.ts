@@ -103,6 +103,28 @@ export function sunVector(position: { azimuth: number; altitude: number }, north
   return { x: flat * Math.sin(bearing), y: flat * Math.cos(bearing), z: Math.sin(position.altitude * RADIANS) };
 }
 
+/** Brings an angle in degrees into 0 (inclusive) to 360 (exclusive). */
+export function normalizeDegrees(degrees: number): number {
+  return ((degrees % 360) + 360) % 360;
+}
+
+/**
+ * North as a unit vector in plan coordinates (X right, Y up the drawing), for north `north` degrees clockwise from the
+ * top of the drawing: 0 is straight up the drawing, 90 to the right.
+ */
+export function northVector(north: number): { x: number; y: number } {
+  const angle = north * RADIANS;
+  return { x: Math.sin(angle), y: Math.cos(angle) };
+}
+
+/**
+ * The bearing of a step on screen, in degrees clockwise from straight up: `dx` to the right and `dy` up, in the same
+ * units (for a three.js projection, scale the x step by the view's aspect ratio first).
+ */
+export function screenBearing(dx: number, dy: number): number {
+  return normalizeDegrees(Math.atan2(dx, dy) / RADIANS);
+}
+
 /** A city: its name, latitude and longitude (degrees, north and east positive) and standard UTC offset (hours). */
 export interface City {
   name: string;

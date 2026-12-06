@@ -2,46 +2,41 @@ import { resolvePlan } from "@plandl/core";
 import { orientSource, parsePlan, placementOptions } from "@plandl/parser";
 import type { FoundPlan, PlanFinder } from "@plandl/parser";
 import { renderSvg } from "@plandl/renderer";
+import { connectUnitsButtons, planControls, showUnits } from "./controls.js";
 import { gridPreference, setGridPreference } from "./grid-preference.js";
 import { figureStage } from "./stage.js";
 import { syncStoreyPicker } from "./storey-picker.js";
-import { connectUnitsSelect, onUnitsChange, unitsPreference } from "./units-preference.js";
+import { onUnitsChange, unitsPreference } from "./units-preference.js";
 
-// Renders every <figure class="plandl-view" data-source="..."> on the page in the browser,
-// with "Grid lines", "Clearances" and "Labels" checkboxes and a Units select (metric or U.S.). Each stays in sync across
-// the page; the grid and units choices are remembered, and the units are shared with the playground.
-// "Rotate" (a quarter turn clockwise) and "Mirror" (left to right) turn a plan to suit a site; like the storey select of
-// a plan with storeys, they apply to their own figure only. They turn the source (orientSource), not the picture, so the
+// Renders every <figure class="plandl-view" data-source="..."> on the page in the browser, with the controls of
+// _partials/plandl-controls.html (controls.ts) under it, in two rows.
+// The view bar acts on its own figure: "2D" / "3D" and "Sun" (stage.ts) show the plan as a 3D model and the sunlight
+// on its floor; the storey select picks a storey of a plan with storeys; "Rotate" (a quarter turn clockwise) and
+// "Mirror" (left to right) turn a plan to suit a site. They turn the source (orientSource), not the picture, so the
 // wall named _TOP is always the one drawn at the top. Under a tutorial step the Source tab shows the turned source too.
+// The display strip's Grid, Clearances and Labels toggles and m / ft switch stay in sync across the page; the grid and
+// units choices are remembered, and the units are shared with the playground.
 // An example with a "Source" button has no Rotate or Mirror: the button opens and closes the panel of Source, Inferred
 // and Check tabs under its figure, which describe the plan as written.
 // "Open in editor" (only on plans stored on plandl.com) always opens the plan as written; its title says so while turned.
-// "3D" and "Sun" (stage.ts) show the plan as a 3D model and the sunlight on its floor, for each figure on its own.
 
 const views = [...document.querySelectorAll<HTMLElement>(".plandl-view[data-source]")];
-const toggles = views
-  .map((view) => view.querySelector<HTMLInputElement>(".plandl-grid-toggle"))
-  .filter((toggle): toggle is HTMLInputElement => toggle !== null);
-
-const clearanceToggles = views
-  .map((view) => view.querySelector<HTMLInputElement>(".plandl-clearance-toggle"))
-  .filter((toggle): toggle is HTMLInputElement => toggle !== null);
+const controls = views.map((view) => planControls(view));
+const present = controls.filter((control) => control !== undefined);
 
 let showGrid = gridPreference();
 let showClearances = false;
 // Room names and areas: on unless the reader turns them off; like Clearances, the choice applies to every plan on the page.
 let showLabels = true;
-const labelToggles = views
-  .map((view) => view.querySelector<HTMLInputElement>(".plandl-label-toggle"))
-  .filter((toggle): toggle is HTMLInputElement => toggle !== null);
 const orientations = views.map(() => ({ rotate: 0, mirror: false }));
 // Metric (m, m²) or U.S. (feet and inches, ft²) for the numbers in the drawings: remembered across the site.
 let units = unitsPreference();
-const unitsSelects = views
-  .map((view) => view.querySelector<HTMLSelectElement>(".plandl-units-select"))
-  .filter((select): select is HTMLSelectElement => select !== null);
 
-const stages = views.map((view, index) => figureStage(view, () => render(view, index, showGrid)));
+// North is remembered for each plan (sun-panel.ts): by its name under static/examples, so a house shown on several pages
+// keeps one north, or else by the page and the figure's place on it.
+const stages = views.map((view, index) =>
+  figureStage(view, controls[index], () => render(view, index, showGrid), view.dataset.plan || `${location.pathname}#${index}`)
+);
 
 function render(view: HTMLElement, index: number, grid: boolean): void {
   const canvas = view.querySelector<HTMLElement>(".plandl-view-canvas");
@@ -60,7 +55,7 @@ function render(view: HTMLElement, index: number, grid: boolean): void {
     return;
   }
   showTurnedSource(view, source, rotate !== 0 || mirror);
-  const editorLink = view.querySelector<HTMLAnchorElement>(".plandl-editor-link");
+  const editorLink = controls[index]?.editorLink;
   if (editorLink) {
     editorLink.dataset.title ??= editorLink.title;
     editorLink.title =
@@ -79,9 +74,8 @@ function render(view: HTMLElement, index: number, grid: boolean): void {
     else canvas.replaceChildren(message);
     return;
   }
-  const select = view.querySelector<HTMLSelectElement>(".plandl-storey-select");
-  const control = select?.closest<HTMLElement>(".plandl-storey-label");
-  const storey = select && control ? syncStoreyPicker(select, control, plan) : undefined;
+  const { storeySelect, storeyLabel } = controls[index] ?? {};
+  const storey = storeySelect && storeyLabel ? syncStoreyPicker(storeySelect, storeyLabel, plan) : undefined;
   (stage?.drawing ?? canvas).innerHTML = renderSvg(plan, { grid, clearances: showClearances, labels: showLabels, storey, keepGridSpace: true, units, ...stage?.svgOptions(plan) });
   stage?.show(plan, storey);
   // Several plans share a page: give each SVG title a unique id and the figure's description.
@@ -143,8 +137,7 @@ function showTurnedSource(view: HTMLElement, source: string, turned: boolean): v
  * An example's "Source" button opens and closes the Source panel under its figure. The panel is a <details>, so it
  * opens on its own summary without JavaScript; with it, the button in the controls takes the summary's place.
  */
-function connectSourcePanel(view: HTMLElement): void {
-  const button = view.querySelector<HTMLButtonElement>(".plandl-source-toggle");
+function connectSourcePanel(button: HTMLButtonElement | undefined): void {
   const panelId = button?.getAttribute("aria-controls");
   const panel = panelId ? document.getElementById(panelId) : null;
   if (!button || !(panel instanceof HTMLDetailsElement)) return;
@@ -162,51 +155,45 @@ function connectSourcePanel(view: HTMLElement): void {
 function renderAll(grid: boolean): void {
   showGrid = grid;
   views.forEach((view, index) => render(view, index, grid));
-  for (const toggle of toggles) toggle.checked = grid;
+  for (const control of present) control.grid.checked = grid;
 }
 
-for (const toggle of toggles) {
-  toggle.closest<HTMLElement>(".plandl-view-controls")?.removeAttribute("hidden");
-  toggle.addEventListener("change", () => {
-    setGridPreference(toggle.checked);
-    renderAll(toggle.checked);
+for (const control of present) {
+  control.grid.addEventListener("change", () => {
+    setGridPreference(control.grid.checked);
+    renderAll(control.grid.checked);
   });
-}
-
-for (const toggle of clearanceToggles) {
-  toggle.addEventListener("change", () => {
-    showClearances = toggle.checked;
-    for (const other of clearanceToggles) other.checked = showClearances;
+  control.clearances.addEventListener("change", () => {
+    showClearances = control.clearances.checked;
+    for (const other of present) other.clearances.checked = showClearances;
     renderAll(showGrid);
   });
-}
-
-for (const toggle of labelToggles) {
-  toggle.addEventListener("change", () => {
-    showLabels = toggle.checked;
-    for (const other of labelToggles) other.checked = showLabels;
+  control.labels.addEventListener("change", () => {
+    showLabels = control.labels.checked;
+    for (const other of present) other.labels.checked = showLabels;
     renderAll(showGrid);
   });
+  connectUnitsButtons(control.units);
 }
 
-for (const select of unitsSelects) connectUnitsSelect(select);
 onUnitsChange((chosen) => {
   units = chosen;
-  for (const select of unitsSelects) select.value = units;
+  for (const control of present) showUnits(control.units, units);
   renderAll(showGrid);
 });
 
 views.forEach((view, index) => {
-  connectSourcePanel(view);
-  view.querySelector<HTMLSelectElement>(".plandl-storey-select")?.addEventListener("change", () => render(view, index, showGrid));
+  const control = controls[index];
+  if (!control) return;
+  connectSourcePanel(control.source);
+  control.storeySelect?.addEventListener("change", () => render(view, index, showGrid));
   const orientation = orientations[index]!;
-  const rotateButton = view.querySelector<HTMLButtonElement>(".plandl-rotate");
+  const { rotate: rotateButton, mirror: mirrorButton } = control;
   rotateButton?.addEventListener("click", () => {
     orientation.rotate = (orientation.rotate + 90) % 360;
     rotateButton.title = orientation.rotate === 0 ? "Rotate 90° clockwise" : `Turned ${orientation.rotate}° clockwise; rotate another 90°`;
     render(view, index, showGrid);
   });
-  const mirrorButton = view.querySelector<HTMLButtonElement>(".plandl-mirror");
   mirrorButton?.addEventListener("click", () => {
     orientation.mirror = !orientation.mirror;
     mirrorButton.setAttribute("aria-pressed", String(orientation.mirror));

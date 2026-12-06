@@ -22,7 +22,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Point } from "@plandl/core";
 import { anticlockwise } from "./geometry.js";
 import type { Material, Scene3D, Solid } from "./scene.js";
-import { sunVector } from "./sun.js";
+import { normalizeDegrees, northVector, screenBearing, sunVector } from "./sun.js";
 import { EYE_HEIGHT, WalkWorld } from "./walk.js";
 import type { Walker } from "./walk.js";
 
@@ -512,13 +512,32 @@ export class PlanViewer3D {
     this.render();
   }
 
+  /** Called after each frame is drawn, for overlays that follow the camera (the compass). */
+  onRender?: () => void;
+
   /** Draws on the next frame. */
   render(): void {
     if (this.frame) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
       this.renderer.render(this.scene, this.camera);
+      this.onRender?.();
     });
+  }
+
+  /**
+   * Which way north points on screen, in degrees clockwise from straight up, when north is `north` degrees clockwise
+   * from the top of the drawing: a step north on the ground at the point the camera looks at, projected to the screen.
+   * While walking, the camera looks along the walker's heading, so straight up is ahead and north is turned from it.
+   */
+  northOnScreen(north: number): number {
+    if (this.walking) return normalizeDegrees((this.walking.walker.heading * 180) / Math.PI - 90 + north);
+    const target = this.controls.target;
+    const step = Math.max(0.5, this.camera.position.distanceTo(target) * 0.05);
+    const direction = northVector(north);
+    const from = target.clone().project(this.camera);
+    const to = target.clone().add(new Vector3(direction.x * step, direction.y * step, 0)).project(this.camera);
+    return screenBearing((to.x - from.x) * this.camera.aspect, to.y - from.y);
   }
 
   dispose(): void {

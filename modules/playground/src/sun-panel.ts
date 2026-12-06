@@ -1,12 +1,19 @@
-import { CITIES, sunPosition } from "@plandl/renderer-3d";
+import { CITIES, normalizeDegrees, sunPosition } from "@plandl/renderer-3d";
+import { dragCompass } from "./compass-drag.js";
 import type { SolarPosition, SunSettings } from "@plandl/renderer-3d";
 
 // The Sun panel under a plan: where the house stands (a city from a short list, or latitude and longitude), which way
-// north points on the drawing, and the day and time. The place is remembered across the site; north, the day and the
-// time belong to the plan on screen.
+// north points on the drawing, and the day and time. The place is remembered across the site, under PLACE_KEY. North
+// belongs to the house, so it is remembered for each plan, under NORTH_KEY followed by the plan's key (stage.ts passes
+// it); a plan with none saved starts at 0. Both are read again each time the panel opens. The day and the time start
+// again on each page. North is any whole degree: type it, slide it, or drag the compass here, on the drawing or over the
+// 3D view (stage.ts calls setNorth). The drawing itself never turns.
 
 const PLACE_KEY = "plandl-sun-place";
+const NORTH_KEY = "plandl-sun-north:";
 const CUSTOM = "custom";
+/** 21 March. */
+const EQUINOX = 80;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 interface Place {
@@ -37,9 +44,26 @@ function rememberPlace(place: Place): void {
   }
 }
 
-/** 1 January is day 1. */
-function dayOfYear(date: Date): number {
-  return Math.min(365, Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(date.getFullYear(), 0, 1)) / 86400000) + 1);
+/** The north saved for the plan with this key, or 0. */
+export function rememberedNorth(key: string | undefined): number {
+  if (!key) return 0;
+  try {
+    const saved = Number(localStorage.getItem(NORTH_KEY + key) ?? "0");
+    return Number.isFinite(saved) ? Math.round(normalizeDegrees(saved)) % 360 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Saves north for the plan with this key; 0, the default, is saved by removing the entry. */
+export function rememberNorth(key: string | undefined, north: number): void {
+  if (!key) return;
+  try {
+    if (north === 0) localStorage.removeItem(NORTH_KEY + key);
+    else localStorage.setItem(NORTH_KEY + key, String(north));
+  } catch {
+    // Storage can be unavailable; north still applies on this page.
+  }
 }
 
 export function formatDay(day: number): string {
@@ -96,12 +120,26 @@ function number(value: number, step: number, min: number, max: number): HTMLInpu
   return input;
 }
 
-/** Builds the panel; `changed` is called with the new state whenever a control moves. */
-export function createSunPanel(changed: (state: SunState) => void): { element: HTMLElement; state: () => SunState } {
+export interface SunPanel {
+  element: HTMLElement;
+  state: () => SunState;
+  /** Sets north (degrees clockwise from the top of the drawing, any value; kept to a whole 0–359), remembers it for the
+   * plan and redraws. */
+  setNorth: (degrees: number) => void;
+  /** Reads the remembered place and the plan's north again, as the panel opens; the caller redraws. */
+  restore: () => void;
+}
+
+/**
+ * Builds the panel; `changed` is called with the new state whenever a control moves. `planKey` names the plan whose north
+ * is remembered (no key: north is not remembered).
+ */
+export function createSunPanel(changed: (state: SunState) => void, planKey?: string): SunPanel {
   const place = rememberedPlace();
-  const now = new Date();
-  let north = 0;
-  let day = dayOfYear(now);
+  let north = rememberedNorth(planKey);
+  // The panel opens on the March equinox at 14:00: the sun is high enough to light the floor through windows that face
+  // it, in either hemisphere. (Today's date left many plans unlit in winter, when the sun is low.)
+  let day = EQUINOX;
   let minutes = 14 * 60;
 
   const element = document.createElement("div");
@@ -115,8 +153,14 @@ export function createSunPanel(changed: (state: SunState) => void): { element: H
   const longitude = number(place.longitude, 0.01, -180, 180);
   latitude.className = longitude.className = "plandl-sun-coordinate";
 
-  const northInput = range(0, 355, 5, north);
-  const northOutput = document.createElement("output");
+  const northInput = range(0, 359, 1, north);
+  northInput.setAttribute("aria-label", "North, degrees clockwise from the top of the drawing");
+  const northNumber = number(north, 1, 0, 359);
+  northNumber.className = "plandl-sun-degrees";
+  northNumber.setAttribute("aria-label", "North in degrees");
+  const degreeSign = document.createElement("span");
+  degreeSign.textContent = "°";
+  degreeSign.setAttribute("aria-hidden", "true");
   const arrow = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   arrow.setAttribute("viewBox", "-12 -12 24 24");
   arrow.setAttribute("class", "plandl-sun-north");
@@ -133,9 +177,9 @@ export function createSunPanel(changed: (state: SunState) => void): { element: H
   const placeRow = document.createElement("div");
   placeRow.className = "plandl-sun-row";
   placeRow.append(control("Place", city), control("Latitude", latitude), control("Longitude", longitude));
-  const northLabel = control("North", northInput, northOutput);
-  northLabel.title = "Which way north points on the drawing, clockwise from the top";
-  northLabel.append(arrow);
+  const northLabel = control("North", northInput);
+  northLabel.title = "Which way north points on the drawing, clockwise from the top: type it, slide it, or drag a compass";
+  northLabel.append(northNumber, degreeSign, arrow);
   const sliders = document.createElement("div");
   sliders.className = "plandl-sun-row";
   sliders.append(northLabel, control("Day", dayInput, dayOutput), control("Time", timeInput, timeOutput));
@@ -157,7 +201,8 @@ export function createSunPanel(changed: (state: SunState) => void): { element: H
 
   const show = (): SunState => {
     const now = state();
-    northOutput.textContent = `${north}°`;
+    northInput.value = String(north);
+    if (document.activeElement !== northNumber) northNumber.value = String(north);
     arrow.style.transform = `rotate(${north}deg)`;
     dayOutput.textContent = formatDay(day);
     timeOutput.textContent = `${formatTime(minutes)} ${formatOffset(now.settings.utcOffset)}`;
@@ -185,10 +230,31 @@ export function createSunPanel(changed: (state: SunState) => void): { element: H
       update();
     });
   }
-  northInput.addEventListener("input", () => {
-    north = Number(northInput.value);
+  const setNorth = (degrees: number): void => {
+    const whole = Math.round(normalizeDegrees(degrees)) % 360;
+    if (whole === north) return;
+    north = whole;
+    rememberNorth(planKey, north);
     update();
+  };
+  // Another plan's panel, or another tab, may have changed the place, or this plan's north, since the panel was built.
+  const restore = (): void => {
+    const saved = rememberedPlace();
+    city.value = CITIES.some((entry) => entry.name === saved.city) ? saved.city : CUSTOM;
+    latitude.value = String(saved.latitude);
+    longitude.value = String(saved.longitude);
+    north = rememberedNorth(planKey);
+    show();
+  };
+  northInput.addEventListener("input", () => setNorth(Number(northInput.value)));
+  northNumber.addEventListener("input", () => {
+    if (northNumber.value.trim() !== "" && Number.isFinite(Number(northNumber.value))) setNorth(Number(northNumber.value));
   });
+  // Typing 360 or -10 is fine: it becomes 0 or 350 once the box is left.
+  northNumber.addEventListener("change", () => {
+    northNumber.value = String(north);
+  });
+  dragCompass(arrow, () => arrow, setNorth);
   dayInput.addEventListener("input", () => {
     day = Number(dayInput.value);
     update();
@@ -198,5 +264,5 @@ export function createSunPanel(changed: (state: SunState) => void): { element: H
     update();
   });
   show();
-  return { element, state };
+  return { element, state, setNorth, restore };
 }

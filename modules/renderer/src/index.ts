@@ -268,6 +268,38 @@ function sunlightOverlay(plan: ResolvedPlan, patches: NonNullable<RenderOptions[
   return ['<g class="plandl-sunlight">', ...shapes, "</g>"].join("");
 }
 
+/**
+ * Where the compass goes on a sheet `width` x `height`: the bottom-right corner, a square `corner` on a side that holds
+ * neither the plan nor a grid marker (the markers run along the top and down the left). Its centre and radius.
+ */
+export function compassPlacement(width: number, height: number, corner: number): { x: number; y: number; radius: number } {
+  return { x: width - corner / 2, y: height - corner / 2, radius: corner * 0.38 };
+}
+
+/**
+ * A compass: a ring, a needle whose dark half points north, and an upright N beyond its tip. `north` is degrees
+ * clockwise from the top of the drawing; the plan is not turned.
+ */
+function compass(north: number, place: { x: number; y: number; radius: number }): string {
+  const r = place.radius;
+  const turn = (((north % 360) + 360) % 360);
+  const angle = (turn * Math.PI) / 180;
+  const letter = { x: Math.sin(angle) * r * 0.72, y: -Math.cos(angle) * r * 0.72 };
+  const needle = r * 0.5;
+  const width = r * 0.2;
+  return [
+    `<g class="plandl-compass" data-north="${format(turn)}" transform="translate(${format(place.x)} ${format(place.y)})">`,
+    `<title>North ${format(turn)}° clockwise from the top of the drawing</title>`,
+    `<circle r="${format(r)}" fill="white" fill-opacity="0.92" stroke="#4a5568" stroke-width="${format(r * 0.05)}"/>`,
+    `<g transform="rotate(${format(turn)})">`,
+    `<polygon points="0,${format(-needle)} ${format(width)},0 ${format(-width)},0" fill="#c53030"/>`,
+    `<polygon points="0,${format(needle)} ${format(width)},0 ${format(-width)},0" fill="#a0aec0"/>`,
+    "</g>",
+    `<text x="${format(letter.x)}" y="${format(letter.y)}" text-anchor="middle" dominant-baseline="central" font-family="system-ui, sans-serif" font-size="${format(r * 0.36)}" font-weight="700" fill="#c53030">N</text>`,
+    "</g>"
+  ].join("");
+}
+
 export interface RenderOptions {
   /** Draw the grid lines with their index markers (X along the top, Y down the left). Off by default. */
   grid?: boolean;
@@ -292,6 +324,11 @@ export interface RenderOptions {
    * named storey (or on the plan without storeys). @plandl/renderer-3d's sunPatches computes them. None by default.
    */
   sunlight?: ReadonlyArray<{ storey?: string; plan?: string; polygon: Point[] }>;
+  /**
+   * Draw a compass in the sheet's bottom-right corner, clear of the plan and the grid markers, its needle pointing
+   * this many degrees clockwise from the top of the drawing. The plan itself is not turned. No compass by default.
+   */
+  north?: number;
 }
 
 /**
@@ -632,6 +669,9 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
     }
     if (storey !== undefined) output.push("</g>");
   });
+  if (options.north !== undefined && Number.isFinite(options.north)) {
+    output.push(compass(options.north, compassPlacement(width, height, farSpace + margin)));
+  }
   output.push("</svg>");
   return `${output.join("\n")}\n`;
 }
