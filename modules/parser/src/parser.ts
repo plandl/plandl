@@ -34,13 +34,16 @@ const FURNITURE_FIELDS = ["WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH", "CLEARA
 const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "CONNECTS", "SWINGS_INTO"];
 
 /** Every command keyword, for suggestions when a line starts with an unknown one. */
-const COMMANDS = ["VERSION", "GRID", "STOREY", "ROOM", "TERRACE", "STAIR", "VOID", "DEFAULT", "BEARING", "WINDOW", "OPENING", "DOOR", ...FURNITURE_TYPES];
+const COMMANDS = ["VERSION", "GRID", "STOREY", "PLOT", "ROOM", "TERRACE", "STAIR", "VOID", "DEFAULT", "BEARING", "WINDOW", "OPENING", "DOOR", "GATE", "WALKWAY", ...FURNITURE_TYPES];
 
 function commandFields(command: string): { explicit: string[]; inferred: string[] } | undefined {
   if (command === "GRID") return { explicit: ["LINES_X", "LINES_Y"], inferred: ["OUTER_DIMENSIONS", "OUTER_AREA", "PERIMETER", "TOTAL_AREA"] };
   if (command === "STOREY") return { explicit: ["NAME", "LABEL", "HEIGHT"], inferred: ["ELEVATION", "AREA"] };
   if (command === "ROOM") return { explicit: ROOM_FIELDS, inferred: ROOM_INFERENCE };
   if (command === "TERRACE") return { explicit: TERRACE_FIELDS, inferred: ROOM_INFERENCE };
+  if (command === "PLOT") return { explicit: ["NAME", "LABEL", "X", "Y"], inferred: [] };
+  if (command === "GATE") return { explicit: ["WALL", "OFFSET", "WIDTH"], inferred: [] };
+  if (command === "WALKWAY") return { explicit: ["NAME", "X", "Y"], inferred: [] };
   if (command === "STAIR") return { explicit: ["NAME", "LABEL", "X", "Y", "UP", "SHAPE", "TURN", "WINDERS", "WIDTH"], inferred: ["INNER_DIMENSIONS", "RISERS", "RISER", "GOING", "ACCESS"] };
   if (command === "VOID") return { explicit: ["NAME", "LABEL", "X", "Y"], inferred: ["INNER_DIMENSIONS", "AREA"] };
   if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
@@ -503,6 +506,38 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       inferred,
       location
     };
+  }
+
+  if (keyword === "PLOT" || keyword === "WALKWAY") {
+    if (keyword === "PLOT") missing("NAME");
+    missing("X");
+    missing("Y");
+    const name = stringValue(fields.NAME);
+    const x = scalarArray(fields.X);
+    const y = scalarArray(fields.Y);
+    if (fields.NAME !== undefined && !name) invalid("NAME", "a nonempty string");
+    if (x?.length !== 2) invalid("X", "an array of two grid indices");
+    if (y?.length !== 2) invalid("Y", "an array of two grid indices");
+    if (diagnostics.length > initialDiagnostics) return null;
+    if (keyword === "PLOT") {
+      noteQuotedName(name!);
+      return { kind: "plot", name: name!, ...labelled, x: x as [Scalar, Scalar], y: y as [Scalar, Scalar], inferred, location };
+    }
+    return { kind: "walkway", ...(name ? { name } : {}), x: x as [Scalar, Scalar], y: y as [Scalar, Scalar], inferred, location };
+  }
+
+  if (keyword === "GATE") {
+    missing("WALL");
+    missing("OFFSET");
+    missing("WIDTH");
+    const wall = stringValue(fields.WALL);
+    const offset = scalar(fields.OFFSET);
+    const width = scalar(fields.WIDTH);
+    if (fields.WALL !== undefined && !wall) invalid("WALL", "a fence side such as Garden_BOTTOM");
+    if (fields.OFFSET !== undefined && !offset) invalid("OFFSET", "a length");
+    if (fields.WIDTH !== undefined && !width) invalid("WIDTH", "a length");
+    if (diagnostics.length > initialDiagnostics) return null;
+    return { kind: "gate", wall: wall!, offset: offset!, width: width!, inferred, location };
   }
 
   if (keyword === "DEFAULT") {
