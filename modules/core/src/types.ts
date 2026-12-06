@@ -46,7 +46,9 @@ export const ROOM_TYPES = [
   "CIRCULATION",
   "STORAGE",
   "UTILITY",
-  "OFFICE"
+  "OFFICE",
+  "SAUNA",
+  "GARAGE"
 ] as const;
 
 export type RoomType = typeof ROOM_TYPES[number];
@@ -129,7 +131,10 @@ export const FURNITURE_TYPES = [
   "WASHER",
   "DISHWASHER",
   "LOUNGER",
-  "CAR"
+  "CAR",
+  "BENCH",
+  "HEATER",
+  "POOL"
 ] as const;
 
 export type FurnitureType = typeof FURNITURE_TYPES[number];
@@ -176,6 +181,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   reach?: Scalar;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
+  /** POOL STEPS=START|END: entry steps across that end. Without it the pool has a ladder. */
+  steps?: FurnitureEnd;
   inferred: InferredProperties;
 }
 
@@ -185,6 +192,13 @@ export type DoorPosition = "START" | "CENTER" | "END";
 export const OUTSIDE = "OUTSIDE";
 export type DoorHinge = "LEFT" | "RIGHT";
 export type DoorSwing = "INWARD" | "OUTWARD";
+/**
+ * DOOR TYPE: HINGED (the default) swings on its hinges. The others are garage doors that open overhead, with no leaf
+ * to swing: SECTIONAL (panels that run up and back under the ceiling), ROLLER (slats that roll up into a drum over
+ * the opening) and TILT (one panel that tilts up and over, its lower edge swinging out in front of the wall).
+ */
+export const DOOR_TYPES = ["HINGED", "SECTIONAL", "ROLLER", "TILT"] as const;
+export type GarageDoorType = "SECTIONAL" | "ROLLER" | "TILT";
 
 export interface OpeningDefinition extends DefinitionBase {
   kind: "opening";
@@ -200,6 +214,8 @@ export interface OpeningDefinition extends DefinitionBase {
   width: Scalar;
   hinge?: DoorHinge;
   swing?: DoorSwing;
+  /** DOOR TYPE=SECTIONAL|ROLLER|TILT: a garage door that opens overhead. Omitted for a hinged door. */
+  doorType?: GarageDoorType;
   /** WINDOW CURTAINS=TRUE: curtains hang in front of the window and take floor. */
   curtains?: boolean;
   /** CLEARANCE: how deep the clear floor in front of it is. 0 means none. */
@@ -375,6 +391,8 @@ export interface ResolvedFurniture {
   shape?: TableShape;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
+  /** POOL: the end with entry steps; omitted for a pool entered by a ladder. */
+  steps?: FurnitureEnd;
   /**
    * The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray, a
    * ROUND or OVAL tabletop (a convex polygon; its curves as short straight pieces).
@@ -394,6 +412,8 @@ export interface ResolvedOpening {
   width: number;
   hinge?: DoorHinge;
   swing?: DoorSwing;
+  /** A garage door that opens overhead (DOOR TYPE=SECTIONAL, ROLLER or TILT): no hinge, no swing. */
+  overhead?: GarageDoorType;
   start: Point;
   end: Point;
   wallThickness: number;

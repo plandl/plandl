@@ -15,9 +15,16 @@ import {
   FURNITURE_CLEARANCES,
   FURNITURE_DEPTHS,
   FURNITURE_TYPICAL_WIDTHS,
+  GARAGE_DOOR_MIN_WIDTH,
+  GARAGE_MIN_SIZE,
+  GARAGE_SOURCE,
+  HEATER_SAFETY_DISTANCE,
   NIGHTSTAND_DEPTH,
   NIGHTSTAND_WIDTH,
   PASSAGE_CLEARANCE,
+  POOL_DECK,
+  POOL_SOURCE,
+  SAUNA_SOURCE,
   SHOWER_SHAPE_RULES,
   SHOWER_SHAPE_SOURCE,
   OVAL_TABLE_DEPTH,
@@ -72,9 +79,11 @@ const roomRules = ROOM_TYPES.map((type) => {
   if (fixtures) rules.push(`needs ${fixtures.map((options) => options.length > 1 ? `(${options.join(" or ")})` : options[0]).join(" and ")}`);
   const minimum = MINIMUM_SIZES[type];
   if (minimum) {
-    const parts = [minimum.area > 0 ? `${minimum.area / 1e6}sqm` : "", `${minimum.width / 1000}m wide`].filter(Boolean);
+    const parts = [minimum.area > 0 ? `${minimum.area / 1e6}sqm` : "", `${minimum.width / 1000}m wide`, minimum.length ? `${minimum.length / 1000}m long` : ""].filter(Boolean);
     rules.push(`at least ${parts.join(" and ")}`);
   }
+  if (type === "SAUNA") rules.push("its doors open outward; a SHOWER in a space next to it");
+  if (type === "GARAGE") rules.push(`a garage door (DOOR TYPE=SECTIONAL|ROLLER|TILT) to the outside, at least ${GARAGE_DOOR_MIN_WIDTH}mm wide`);
   if (type === "CIRCULATION") rules.push(`counts toward the circulation share (warning above ${Math.round(CIRCULATION_LIMIT * 100)}%)`);
   return `  ${type.padEnd(12)} ${rules.length > 0 ? rules.join("; ") : "no extra rules"}`;
 }).join("\n");
@@ -125,9 +134,10 @@ BED ... [NIGHTSTANDS=START|END|BOTH]
 TABLE ... [SHAPE=RECTANGLE|ROUND|OVAL] [CHAIRS=[FRONT|BACK|START|END,...]]
 SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
 SHOWER ... [QUADRANT=START|END | PENTAGON=START|END | CORNER=START|END | WALK_IN=START|END]
+POOL ... [STEPS=START|END]
 WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [CURTAINS=TRUE] [CLEARANCE=length]
-DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [CLEARANCE=length]
-DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [CLEARANCE=length]
+DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
+DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
 OPENING BETWEEN=[a,b] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT] [AT=START|CENTER|END] [CLEARANCE=length]
 OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]
 
@@ -216,10 +226,34 @@ CARPORTS
 - Its roof stands on ${CARPORT_POST}mm posts inside its open edges: one at each end of an open edge, except where a wall of the
   building meets it and carries the roof, and more between them so no span is over ${CARPORT_POST_SPACING / 1000}m. Drawings show the open
   edges dashed (the roof's edge overhead) and the posts.
-- A CAR parks only in a carport. check warns CARPORT_TOO_SMALL below ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m inside, CARPORT_NO_ENTRY when no edge to the
+- A CAR parks only in a carport or a GARAGE. check warns CARPORT_TOO_SMALL below ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m inside, CARPORT_NO_ENTRY when no edge to the
   outside has ${CARPORT_MIN_ENTRY}mm clear between posts to drive in, and CARPORT_NOT_ON_GROUND above the first storey. A post in a
   clearance or under furniture is CLEARANCE_BLOCKED or FURNITURE_OVERLAP.
 - Sizes: ${CARPORT_SOURCE}.
+
+SAUNAS, POOLS AND GARAGES
+- ROOM ... TYPE=SAUNA is a sauna. It needs a BENCH and a HEATER (a sauna heater, MISPLACED_FIXTURE anywhere else) and no
+  window. Its door opens outward, out of the sauna (SAUNA_DOOR_OPENS_IN otherwise), so list the sauna first:
+  DOOR BETWEEN=[Sauna,Washroom] WIDTH=700mm. A space next to it, through its doors, has a SHOWER (SAUNA_NO_SHOWER).
+    ROOM NAME=Sauna TYPE=SAUNA X=[2,3] Y=[1,2]
+    BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2.4m
+    HEATER WALL=Sauna_LEFT OFFSET=1.6m PADDING=100mm WIDTH=450mm
+  The HEATER keeps its safety distance free in front (${HEATER_SAFETY_DISTANCE}mm; CLEARANCE= from the heater's manual): no BENCH there.
+- POOL is a swimming pool, placed like furniture: WIDTH along its wall, DEPTH out from it (the water). Outdoors it
+  stands on a TERRACE, indoors in a ROOM without TYPE (a pool hall); anywhere else is MISPLACED_FIXTURE. It keeps a
+  ${POOL_DECK}mm deck clear on its front and both ends, nothing behind, so it may stand against a wall; give it PADDING for a
+  deck behind. STEPS=START|END draws entry steps across that end; without STEPS it has a ladder.
+    POOL WALL=Terrace_TOP OFFSET=3m PADDING=1.2m WIDTH=8m DEPTH=4m STEPS=START
+- ROOM ... TYPE=GARAGE is a garage: a room with walls where a CAR parks (as in a carport). One car needs at least
+  ${GARAGE_MIN_SIZE.narrow / 1000} x ${GARAGE_MIN_SIZE.long / 1000}m inside (ROOM_TOO_SMALL). It needs a garage door to the outside (GARAGE_NO_DOOR).
+- DOOR ... TYPE=SECTIONAL|ROLLER|TILT is a garage door. It opens overhead, so it has no HINGE, OPENING or swing:
+  drawings show the shut door on the inside face and, dashed, where it lies open. A car may stand in its landing.
+  It is at least ${GARAGE_DOOR_MIN_WIDTH}mm wide for one car, 4800mm for two (GARAGE_DOOR_TOO_NARROW), and joins a GARAGE or carport to the
+  outside or a terrace (GARAGE_DOOR_MISPLACED). TYPE=HINGED, the default, is an ordinary swinging door.
+    DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm AT=CENTER TYPE=SECTIONAL
+- Saunas: ${SAUNA_SOURCE}.
+- Pools: ${POOL_SOURCE}.
+- Garages: ${GARAGE_SOURCE}.
 
 ROOM TYPES
 TYPE is optional. Typed rooms get extra checks; untyped rooms get only geometric checks.
@@ -296,7 +330,7 @@ ${tableShapeTable}
   ${FURNITURE_DEPTHS.SHOWER}mm, so write it for an offset tray (QUADRANT WIDTH=1200mm DEPTH=800mm). WALK_IN=START|END has a fixed screen
   along its front and the open entry at the end named.
 - ARMCHAIR is a single seat; LOUNGER is a sun lounger for a terrace, its backrest against the wall.
-- CAR is a car seen from above, parked nose to its wall in a carport: WIDTH is its width without mirrors (1800mm),
+- CAR is a car seen from above, parked nose to its wall in a carport or a garage: WIDTH is its width without mirrors (1800mm),
   DEPTH its length (default ${FURNITURE_DEPTHS.CAR}mm). It drives in from the side away from the wall, so nothing is kept clear there.
   Give it PADDING for the walk across its nose; against a house wall, add the wall's outer part (350mm by default).
 - TV_STAND is a low cabinet with the screen at its back. It keeps a ${FURNITURE_CLEARANCES.TV_STAND.depth}mm viewing zone in front; seat a sofa
