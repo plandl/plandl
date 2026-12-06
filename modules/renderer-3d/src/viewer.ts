@@ -66,6 +66,12 @@ const PANE_GLOW = 1.6;
 const GLOW_STRENGTH = 0.65;
 const PANE_OPACITY = { day: 0.25, night: 0.75 };
 
+/** The field of view from outside and while walking, degrees; and how long the camera takes between views, ms. */
+const VIEW_FOV = 40;
+const WALK_FOV = 70;
+const VIEW_FLIGHT = 700;
+const WALK_FLIGHT = 1000;
+
 /** The sun light's intensity with the sun overhead; daylight.ts scales it down towards the horizon. */
 const SUN_INTENSITY = 3.5;
 
@@ -182,17 +188,26 @@ export interface ViewOptions {
   sun?: ViewSun;
 }
 
+/** Which state of the doors a bucket draws: shut, as from outside, or open, while walking; or both, for the rest. */
+type DoorState = "shut" | "open" | undefined;
+
 interface Bucket extends MeshSink {
   material: Material;
   storey: number;
   ceiling: boolean;
+  doors: DoorState;
   mesh?: Mesh;
 }
 
-/** A solid's triangles: its parts in their forms, or its block, with the floor finish on top. */
-function draw(solid: Solid, index: number, bucket: (material: Material) => Bucket): void {
+/**
+ * A solid's triangles: its parts in their forms, or its block, with the floor finish on top. A door with an open
+ * state is drawn twice, shut and open, into buckets for each, so walking in shows it open.
+ */
+function draw(solid: Solid, index: number, bucket: (material: Material, doors?: DoorState) => Bucket): void {
   if (solid.parts) {
-    solid.parts.forEach((part, partIndex) => shaped(part.footprint, part.bottom, part.top, part.form, bucket(part.material), Math.floor(hash(index, partIndex) * 1e5)));
+    const shut: DoorState = solid.open ? "shut" : undefined;
+    solid.parts.forEach((part, partIndex) => shaped(part.footprint, part.bottom, part.top, part.form, bucket(part.material, shut), Math.floor(hash(index, partIndex) * 1e5)));
+    solid.open?.forEach((part, partIndex) => shaped(part.footprint, part.bottom, part.top, part.form, bucket(part.material, "open"), Math.floor(hash(index, partIndex) * 1e5)));
     return;
   }
   prism(solid.footprint, solid.bottom, solid.top, {
@@ -245,7 +260,11 @@ export class PlanViewer3D {
     last: number;
     loop: number;
     drag?: { x: number; y: number; moved: boolean };
+    /** True while the camera flies in from outside: the model is shown as from outside until it lands. */
+    arriving?: boolean;
   };
+  /** The camera's move from one view to another, while it lasts. */
+  private flight?: number;
   private readonly raycaster = new Raycaster();
   /** Called when walk mode starts or stops, so the host can show it. */
   onWalkChange?: (walking: boolean) => void;
@@ -349,39 +368,106 @@ export class PlanViewer3D {
     if (!walker) return false;
     const was = this.walking !== undefined;
     if (this.walking) cancelAnimationFrame(this.walking.loop);
-    this.walking = { world, walker, keys: new Set(), last: 0, loop: 0 };
+    this.walking = { world, walker, keys: new Set(), last: 0, loop: 0, arriving: !was };
     this.controls.enabled = false;
-    this.camera.fov = 70;
-    this.camera.updateProjectionMatrix();
     this.canvas.focus({ preventScroll: true });
-    this.set(this.options);
-    this.place();
-    if (!was) this.onWalkChange?.(true);
+    if (was) {
+      // Already inside, on another storey: go straight there.
+      this.cancelFlight();
+      this.camera.fov = WALK_FOV;
+      this.camera.updateProjectionMatrix();
+      this.set(this.options);
+      this.place();
+      return true;
+    }
+    // From outside: fly down to the walker's eyes with the model as it was, then put the roof on and open the doors.
+    const walking = this.walking;
+    const eye = this.eye(walker);
+    this.fly({ position: eye.position, target: eye.target, fov: WALK_FOV }, WALK_FLIGHT, () => {
+      if (this.walking !== walking) return;
+      walking.arriving = false;
+      this.set(this.options);
+      this.place();
+    });
+    this.onWalkChange?.(true);
     return true;
   }
 
-  /** Leaves walk mode and goes back to the view from outside. */
-  stopWalk(): void {
+  /** Leaves walk mode and flies back out: to the first view, or to the view from the top. */
+  stopWalk(to: "home" | "top" = "home"): void {
     if (!this.walking) return;
     cancelAnimationFrame(this.walking.loop);
     this.walking = undefined;
-    this.controls.enabled = true;
-    this.camera.fov = 40;
-    this.camera.updateProjectionMatrix();
     this.set(this.options);
-    this.resetView();
+    this.fly(to === "top" ? this.topCamera() : this.homeCamera(), WALK_FLIGHT);
     this.onWalkChange?.(false);
   }
 
-  /** Puts the camera at the walker's eyes. */
+  /** Where the camera is and what it looks at from the walker's eyes. */
+  private eye(walker: Walker): { position: Vector3; target: Vector3 } {
+    const { x, y, z, heading, pitch } = walker;
+    const position = new Vector3(x / 1000, y / 1000, (z + EYE_HEIGHT) / 1000);
+    const target = position.clone().add(new Vector3(Math.cos(heading) * Math.cos(pitch), Math.sin(heading) * Math.cos(pitch), Math.sin(pitch)));
+    return { position, target };
+  }
+
+  /** Puts the camera at the walker's eyes, unless it is still flying there. */
   private place(): void {
     const walking = this.walking;
-    if (!walking) return;
-    const { x, y, z, heading, pitch } = walking.walker;
-    const eye = new Vector3(x / 1000, y / 1000, (z + EYE_HEIGHT) / 1000);
-    this.camera.position.copy(eye);
-    this.camera.lookAt(eye.clone().add(new Vector3(Math.cos(heading) * Math.cos(pitch), Math.sin(heading) * Math.cos(pitch), Math.sin(pitch))));
+    if (!walking || walking.arriving) return;
+    const { position, target } = this.eye(walking.walker);
+    this.camera.position.copy(position);
+    this.camera.lookAt(target);
     this.render();
+  }
+
+  /**
+   * Moves the camera smoothly to a view: its position, the point it looks at and its field of view, eased in and out
+   * over `duration` ms; at once for a reader who asks for reduced motion. `done` runs when it is there.
+   */
+  private fly(to: { position: Vector3; target: Vector3; fov: number }, duration: number, done?: () => void): void {
+    this.cancelFlight();
+    const from = {
+      position: this.camera.position.clone(),
+      // Start looking where the camera looks now, as far off as the point it ends looking at.
+      target: this.camera.position.clone().add(this.camera.getWorldDirection(new Vector3()).multiplyScalar(Math.max(1, this.camera.position.distanceTo(to.target)))),
+      fov: this.camera.fov
+    };
+    const instant = duration <= 0 || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+    this.controls.enabled = false;
+    const start = performance.now();
+    const target = new Vector3();
+    const step = (now: number): void => {
+      const t = instant ? 1 : Math.min(1, (now - start) / duration);
+      const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      this.camera.position.lerpVectors(from.position, to.position, eased);
+      target.lerpVectors(from.target, to.target, eased);
+      this.camera.fov = from.fov + (to.fov - from.fov) * eased;
+      this.camera.updateProjectionMatrix();
+      this.camera.lookAt(target);
+      if (t < 1) {
+        this.flight = requestAnimationFrame(step);
+        this.render();
+        return;
+      }
+      this.flight = undefined;
+      if (!this.walking) {
+        this.controls.target.copy(to.target);
+        this.controls.enabled = true;
+        this.controls.update();
+      }
+      this.render();
+      done?.();
+    };
+    if (instant) step(start);
+    else this.flight = requestAnimationFrame(step);
+  }
+
+  private cancelFlight(): void {
+    if (this.flight === undefined) return;
+    cancelAnimationFrame(this.flight);
+    this.flight = undefined;
+    if (!this.walking) this.controls.enabled = true;
   }
 
   private walkPointerDown(event: PointerEvent): void {
@@ -498,16 +584,16 @@ export class PlanViewer3D {
       bucket.mesh.geometry.dispose();
     }
     const buckets = new Map<string, Bucket>();
-    const bucketFor = (material: Material, solid: Solid): Bucket => {
-      const name = `${material}|${solid.storey}|${solid.ceiling ? 1 : 0}`;
+    const bucketFor = (material: Material, solid: Solid, doors?: DoorState): Bucket => {
+      const name = `${material}|${solid.storey}|${solid.ceiling ? 1 : 0}|${doors ?? ""}`;
       let bucket = buckets.get(name);
       if (!bucket) {
-        bucket = { material, storey: solid.storey, ceiling: solid.ceiling === true, positions: [], normals: [] };
+        bucket = { material, storey: solid.storey, ceiling: solid.ceiling === true, doors, positions: [], normals: [] };
         buckets.set(name, bucket);
       }
       return bucket;
     };
-    model.solids.forEach((solid, index) => draw(solid, index, (material) => bucketFor(material, solid)));
+    model.solids.forEach((solid, index) => draw(solid, index, (material, doors) => bucketFor(material, solid, doors)));
     this.buckets = [...buckets.values()];
     for (const bucket of this.buckets) {
       const geometry = new BufferGeometry();
@@ -537,7 +623,7 @@ export class PlanViewer3D {
       const floor = world.floorAt(walker.x, walker.y, walker.z);
       if (Math.abs(floor - walker.z) <= 1 && !world.blocked(walker.x, walker.y, floor)) this.walking.world = world;
       else if (!this.startWalk(0)) this.stopWalk();
-    } else if (first || resetCamera) this.resetView();
+    } else if (first || resetCamera) this.fly(this.homeCamera(), 0);
     this.set(options);
   }
 
@@ -548,13 +634,15 @@ export class PlanViewer3D {
     if (!model) return;
     const highest = model.storeys.length - 1;
     // Walking, the whole house stands round you, roofed, with its doors open.
-    const walking = this.walking !== undefined;
+    const walking = this.walking !== undefined && !this.walking.arriving;
     const cut = walking ? highest : Math.min(options.storey ?? highest, highest);
     for (const bucket of this.buckets) {
-      const shown = (bucket.storey < cut || (bucket.storey === cut && (!bucket.ceiling || options.roof === true || walking))) && !(walking && bucket.material === "door");
+      // Doors stand open while walking and shut otherwise: the other state is not drawn at all, not even its shadow.
+      const door = bucket.doors === undefined || bucket.doors === (walking ? "open" : "shut");
+      const shown = bucket.storey < cut || (bucket.storey === cut && (!bucket.ceiling || options.roof === true || walking));
       // A cut-away solid still shades what is below it; those that cast no shadow simply go.
       bucket.mesh!.material = shown ? this.materials.get(bucket.material)! : this.ghost;
-      bucket.mesh!.visible = (shown || !NO_SHADOW.has(bucket.material)) && !(walking && bucket.material === "door");
+      bucket.mesh!.visible = door && (shown || !NO_SHADOW.has(bucket.material));
     }
     this.light.visible = true;
     const sun = options.sun;
@@ -674,35 +762,36 @@ export class PlanViewer3D {
     this.light.target.updateMatrixWorld();
   }
 
-  /** Puts the camera back: looking at the whole plan from the front left, above it. */
+  /** Puts the camera back, smoothly: looking at the whole plan from the front left, above it. */
   resetView(): void {
     if (!this.model) return;
-    if (this.walking) {
-      this.stopWalk();
-      return;
-    }
-    const { min, max } = this.model.bounds;
-    const centre = new Vector3((min.x + max.x) / 2000, (min.y + max.y) / 2000, (min.z + max.z) / 4000);
-    const radius = Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2000;
-    const distance = radius / Math.sin((this.camera.fov * Math.PI) / 360) * 1.05;
-    this.camera.position.copy(centre).addScaledVector(new Vector3(-0.45, -1, 1.05).normalize(), distance);
-    this.controls.target.copy(centre);
-    this.controls.update();
-    this.render();
+    if (this.walking) this.stopWalk("home");
+    else this.fly(this.homeCamera(), VIEW_FLIGHT);
   }
 
-  /** Looks straight down on the plan, top of the drawing up. */
+  /** Looks straight down on the plan, top of the drawing up, moving there smoothly. */
   topView(): void {
     if (!this.model) return;
-    if (this.walking) this.stopWalk();
-    const { min, max } = this.model.bounds;
+    if (this.walking) this.stopWalk("top");
+    else this.fly(this.topCamera(), VIEW_FLIGHT);
+  }
+
+  /** The first view: the whole plan from the front left, above it. */
+  private homeCamera(): { position: Vector3; target: Vector3; fov: number } {
+    const { min, max } = this.model!.bounds;
+    const centre = new Vector3((min.x + max.x) / 2000, (min.y + max.y) / 2000, (min.z + max.z) / 4000);
+    const radius = Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2000;
+    const distance = radius / Math.sin((VIEW_FOV * Math.PI) / 360) * 1.05;
+    return { position: centre.clone().addScaledVector(new Vector3(-0.45, -1, 1.05).normalize(), distance), target: centre, fov: VIEW_FOV };
+  }
+
+  /** Straight down on the plan, the top of the drawing up. */
+  private topCamera(): { position: Vector3; target: Vector3; fov: number } {
+    const { min, max } = this.model!.bounds;
     const centre = new Vector3((min.x + max.x) / 2000, (min.y + max.y) / 2000, 0);
     const radius = Math.max(max.x - min.x, (max.y - min.y) * this.camera.aspect) / 2000;
-    const distance = radius / Math.tan((this.camera.fov * Math.PI) / 360) / this.camera.aspect * 1.1 + max.z / 1000;
-    this.camera.position.set(centre.x, centre.y - 0.001, distance);
-    this.controls.target.copy(centre);
-    this.controls.update();
-    this.render();
+    const distance = radius / Math.tan((VIEW_FOV * Math.PI) / 360) / this.camera.aspect * 1.1 + max.z / 1000;
+    return { position: new Vector3(centre.x, centre.y - 0.001, distance), target: centre, fov: VIEW_FOV };
   }
 
   private fit(): void {
@@ -724,7 +813,7 @@ export class PlanViewer3D {
     if (this.frame) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
-      if (this.occlusion && !this.moving) this.withOcclusion().render();
+      if (this.occlusion && !this.moving && this.flight === undefined) this.withOcclusion().render();
       else this.renderer.render(this.scene, this.camera);
       this.onRender?.();
     });
@@ -772,6 +861,7 @@ export class PlanViewer3D {
 
   dispose(): void {
     if (this.walking) cancelAnimationFrame(this.walking.loop);
+    this.cancelFlight();
     this.resize.disconnect();
     cancelAnimationFrame(this.frame);
     this.controls.dispose();

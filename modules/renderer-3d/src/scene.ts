@@ -135,6 +135,11 @@ export interface Solid {
    * parts the furniture module names.
    */
   parts?: Part[];
+  /**
+   * A door's parts as they stand while someone walks through the model: a leaf swung open a quarter turn on its hinges,
+   * with its handles, or a garage door rolled or tilted up under its head.
+   */
+  open?: Part[];
 }
 
 export interface SceneStorey {
@@ -485,6 +490,18 @@ const LAMP_DROP = 400;
 const GLOW_DEPTH = 1800;
 const GLOW_SPREAD = 350;
 
+/** A garage roller door's drum, rolled up under the head, mm across. */
+const GARAGE_DOOR_DRUM = 300;
+
+/** A point turned `angle` radians anticlockwise about `pivot`. */
+function turn(point: Point, pivot: Point, angle: number): Point {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const dx = point.x - pivot.x;
+  const dy = point.y - pivot.y;
+  return { x: pivot.x + dx * cos - dy * sin, y: pivot.y + dx * sin + dy * cos };
+}
+
 /** Whether a point is inside a polygon (even-odd rule). */
 function inside(point: Point, polygon: readonly Point[]): boolean {
   let within = false;
@@ -626,9 +643,14 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
   const spills: Array<{ footprint: Point[]; storey: number; window: string; floor: number }> = [];
   const add = (solid: Solid): void => {
     if (solid.top - solid.bottom > EPSILON && solid.footprint.length >= 3 && area(solid.footprint) > 1) {
-      const parts = solid.parts?.filter((part) => part.top - part.bottom > EPSILON && part.footprint.length >= 3 && area(part.footprint) > 1)
+      const clean = (list: Part[]): Part[] => list.filter((part) => part.top - part.bottom > EPSILON && part.footprint.length >= 3 && area(part.footprint) > 1)
         .map((part) => ({ ...part, footprint: tidy(part.footprint), bottom: round(part.bottom), top: round(part.top) }));
-      solids.push({ ...solid, footprint: tidy(solid.footprint), ...(parts ? { parts } : {}) });
+      solids.push({
+        ...solid,
+        footprint: tidy(solid.footprint),
+        ...(solid.parts ? { parts: clean(solid.parts) } : {}),
+        ...(solid.open ? { open: clean(solid.open) } : {})
+      });
     }
   };
   const inset = plan.defaults.innerThickness / 2;
@@ -803,7 +825,11 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
           const ribs = Math.max(4, Math.round(width / 250));
           for (let k = 1; k < ribs; k += 1) parts.push(part("lacquer", width * k / ribs - 15, width * k / ribs + 15, face - GARAGE_DOOR_PANEL - 15, face - GARAGE_DOOR_PANEL, 40, heights.door - 40));
         }
-        add({ id: `door${line}`, kind: "door", material: "door", storey: index, footprint: frame(0, width, face - GARAGE_DOOR_PANEL, face), bottom: L, top: L + heights.door, parts });
+        // Open, a roller door is a drum under its head; a sectional or tilting door lies flat under the ceiling inside.
+        const open = opening.overhead === "ROLLER"
+          ? [part("lacquer", 0, width, face - GARAGE_DOOR_PANEL, face + GARAGE_DOOR_DRUM, heights.door, heights.door + GARAGE_DOOR_DRUM + GARAGE_DOOR_PANEL, { shape: "roller" })]
+          : [part("lacquer", 0, width, face, face + heights.door, heights.door + 20, heights.door + 20 + GARAGE_DOOR_PANEL)];
+        add({ id: `door${line}`, kind: "door", material: "door", storey: index, footprint: frame(0, width, face - GARAGE_DOOR_PANEL, face), bottom: L, top: L + heights.door, parts, open });
       } else if (opening.type === "WINDOW") {
         if (index === 0) spills.push({ footprint: frame(width + GLOW_SPREAD, -GLOW_SPREAD, -opening.faces.outside - 20, -opening.faces.outside - 20 - GLOW_DEPTH), storey: index, window: `window${line}`, floor: L });
         add({ id: `window${line}`, kind: "window", material: "glass", storey: index, footprint: frame(0, width, middle - 12, middle + 12), bottom: L + heights.sill, top: L + heights.head, parts: windowParts(part, width, middle, opening.faces, heights) });
@@ -824,7 +850,14 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
           parts.push(part("metal", handle - 28, handle + 28, Math.min(near, far), Math.max(near, far), HANDLE_HEIGHT - 28, HANDLE_HEIGHT + 28, { shape: "rounded", radius: 5 }));
           parts.push(part("metal", Math.min(handle, handle + toward * 130), Math.max(handle, handle + toward * 130), Math.min(far, lever), Math.max(far, lever), HANDLE_HEIGHT - 10, HANDLE_HEIGHT + 10, { shape: "rounded", radius: 8 }));
         }
-        add({ id: `door${line}`, kind: "door", material: "door", storey: index, footprint: frame(jamb, width - jamb, middle - leaf, middle + leaf), bottom: L, top: L + heights.door - jamb, parts });
+        // Open, the leaf and its handles turn a quarter turn about the hinge edge of the leaf's face on the side it
+        // opens to, so the leaf stands square to the wall beside the hinge jamb.
+        const geometry = doorLeafGeometry(opening);
+        const opensTo = opening.swing === "OUTWARD" ? -1 : 1;
+        const [pivot] = frame(hingeAtEnd ? width - jamb : jamb, 0, middle + opensTo * leaf, 0);
+        const angle = Math.atan2(geometry.closed.x * geometry.open.y - geometry.closed.y * geometry.open.x, geometry.closed.x * geometry.open.x + geometry.closed.y * geometry.open.y);
+        const open = parts.map((piece) => ({ ...piece, footprint: piece.footprint.map((point) => turn(point, pivot!, angle)) }));
+        add({ id: `door${line}`, kind: "door", material: "door", storey: index, footprint: frame(jamb, width - jamb, middle - leaf, middle + leaf), bottom: L, top: L + heights.door - jamb, parts, open });
       }
     }
 
@@ -989,7 +1022,8 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
         ...solid,
         id: `${placement.name}/${solid.id}`,
         footprint: move(solid.footprint),
-        ...(solid.parts ? { parts: solid.parts.map((part) => ({ ...part, footprint: move(part.footprint) })) } : {})
+        ...(solid.parts ? { parts: solid.parts.map((part) => ({ ...part, footprint: move(part.footprint) })) } : {}),
+        ...(solid.open ? { open: solid.open.map((part) => ({ ...part, footprint: move(part.footprint) })) } : {})
       });
     }
     for (const lamp of child.lamps) lamps.push({ ...lamp, x: lamp.x + offset.x, y: lamp.y + offset.y, room: `${placement.name}/${lamp.room}` });

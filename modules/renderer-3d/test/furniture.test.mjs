@@ -197,3 +197,44 @@ test("window light falls on a terrace or the plot's land at its height, else on 
   for (const glow of scene.glows) assert.ok(glow.z === 0 || glow.z === scene.ground, `${glow.window} at ${glow.z}`);
   assert.ok(scene.glows.some((glow) => glow.z === 0), "a window over the plot's lawn lights the lawn");
 });
+
+test("while walking a door stands open: its leaf square to the wall beside the hinge, on the side it swings to", async () => {
+  const { doorLeafGeometry } = await import("@plandl/core");
+  const plan = load(readFileSync(new URL("reference-house.plandl", EXAMPLES), "utf8"));
+  const scene = buildScene(plan);
+  const doors = plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead && !opening.inferred);
+  assert.ok(doors.length > 3);
+  for (const opening of doors) {
+    const solid = scene.solids.find((candidate) => candidate.id === `door@${opening.location.line}`);
+    assert.ok(solid?.open, `door on line ${opening.location.line} has an open state`);
+    assert.equal(solid.open.length, solid.parts.length);
+    // The leaf is the first part: shut, it runs along the wall; open, along the way it swings.
+    const { hinge, closed, open } = doorLeafGeometry(opening);
+    const along = (footprint, direction) => {
+      const xs = footprint.map((point) => point.x * direction.x + point.y * direction.y);
+      return Math.max(...xs) - Math.min(...xs);
+    };
+    const shut = solid.parts[0].footprint;
+    const swung = solid.open[0].footprint;
+    assert.ok(along(shut, closed) > 500 && along(shut, open) < 100, `line ${opening.location.line}: the shut leaf runs along the wall`);
+    assert.ok(along(swung, open) > 500 && along(swung, closed) < 100, `line ${opening.location.line}: the open leaf stands square to it`);
+    // It stands by the hinge, out on the side it opens to.
+    const middle = swung.reduce((sum, point) => ({ x: sum.x + point.x / swung.length, y: sum.y + point.y / swung.length }), { x: 0, y: 0 });
+    const out = (middle.x - hinge.x) * open.x + (middle.y - hinge.y) * open.y;
+    const sideways = (middle.x - hinge.x) * closed.x + (middle.y - hinge.y) * closed.y;
+    assert.ok(out > 200, `line ${opening.location.line}: the open leaf is ${out}mm out on its side`);
+    assert.ok(Math.abs(sideways) < 250, `line ${opening.location.line}: the open leaf is ${sideways}mm along from the hinge`);
+  }
+});
+
+test("while walking a garage door is up under its head", () => {
+  const plan = load(readFileSync(new URL("sauna-pool-garage.plandl", EXAMPLES), "utf8"));
+  const scene = buildScene(plan);
+  const garage = plan.openings.filter((opening) => opening.overhead);
+  assert.ok(garage.length > 0);
+  for (const opening of garage) {
+    const solid = scene.solids.find((candidate) => candidate.id === `door@${opening.location.line}`);
+    assert.ok(solid?.open?.length > 0);
+    for (const part of solid.open) assert.ok(part.bottom >= solid.top - 1, `open at ${part.bottom}, the head at ${solid.top}`);
+  }
+});

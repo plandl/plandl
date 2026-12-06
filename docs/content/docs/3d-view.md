@@ -19,11 +19,13 @@ Every plan on plandl.org, in the examples, the tutorial and the playground, has 
 | **Top**, in the model's corner | Look straight down, the top of the drawing up |
 | **Reset view**, beside it | Go back to the first view, from the front left and above |
 
+The camera glides from one view to the next rather than jumping; if your system asks for reduced motion, it moves at once.
+
 The **Storey** menu cuts the model away above the storey you pick, so you can look into it from above. **All storeys** shows the whole building. **Roof**, which takes the place of Rotate and Mirror in 3D, puts the roof, or the ceiling slab, back over the highest storey shown. Storeys you have cut away still cast their shadows when the [sun](../sunlight/) is on. With the sun on, a compass in the model's bottom-left corner shows where north is and turns with the camera; drag it to turn north.
 
 ## Walking through
 
-**Walk**, in the model's corner beside **Top** and **Reset view**, puts you inside the house, at eye height (1.6m), in the biggest room of the storey chosen in the **Storey** menu. The whole house stands round you with its roof on, and the doors stand open. A line along the top of the view says how to move, and with the sun on the compass turns as you do, its needle straight up when you face north.
+**Walk**, in the model's corner beside **Top** and **Reset view**, puts you inside the house, at eye height (1.6m), in the biggest room of the storey chosen in the **Storey** menu. The camera glides down into the room, then the roof goes on and the doors open: each leaf swings a quarter turn on its hinges into the room it opens into, handles and all, and a garage door rolls or tilts up under its head. A line along the top of the view says how to move, and with the sun on the compass turns as you do, its needle straight up when you face north.
 
 | Do this | To |
 |---|---|
@@ -32,7 +34,7 @@ The **Storey** menu cuts the model away above the storey you pick, so you can lo
 | <kbd>A</kbd> <kbd>D</kbd> | Step sideways |
 | <kbd>←</kbd> <kbd>→</kbd> | Turn |
 | Click or tap a floor | Walk there |
-| <kbd>Esc</kbd>, **Walk** again, **Top** or **Reset view** | Stop walking and look from outside again |
+| <kbd>Esc</kbd>, **Walk** again, **Top** or **Reset view** | Stop walking and glide back out, to the first view or the view from the top |
 
 Walls, furniture and the pool stop you, and you slide along a wall you walk into. You step up a stair's risers and a door's threshold, so you can walk up the stairs to the next storey and out through a door to the garden, but not off a balcony or down a stairwell. Choose another storey in the menu to go straight there.
 
