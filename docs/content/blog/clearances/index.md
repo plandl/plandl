@@ -98,7 +98,7 @@ The two plans converted from real drawings each have one bathroom that simply do
 
 ## Seeing them
 
-`plandl compile --clearances` shades every clearance: amber for furniture, green for the landings at doors and openings, blue in front of windows. They are translucent, so floor shared by two clearances shows darker, and a piece of furniture standing in one is obvious at a glance. The plan viewers on this site have a **Clearances** checkbox under each drawing, and the [playground](../../#try-plandl) has one beside Grid lines.
+`plandl compile --clearances` shades every clearance: amber for furniture, green for the landings at doors and openings, blue in front of windows. They are translucent, so floor shared by two clearances shows darker, and a piece of furniture standing in one is obvious at a glance. The plan viewers on this site have a **Clearances** toggle under each drawing, and so does the [playground](../../#try-plandl).
 
 Resolved JSON lists each item's clearances as rectangles with the side they are on (`FRONT`, `BACK`, `START`, `END`) and their depth, so a tool or an agent can reason about them without re-deriving the geometry.
 

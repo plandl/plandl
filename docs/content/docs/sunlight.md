@@ -5,7 +5,7 @@ description: "Set a place, which way north is, a day and a time, and see where d
 weight: 9
 ---
 
-The **Sun** button under every plan on plandl.org opens a panel that shows where the sun shines into the house. Pick a place, say which way north is, and move the day and time sliders:
+The **Sun** button at the end of the row under every plan on plandl.org opens a panel under that row that shows where the sun shines into the house. Pick a place, say which way north is, and move the day and time sliders:
 
 - On the **drawing**, the floor the sun reaches through windows and openings is shaded orange.
 - In the [**3D view**](../3d-view/), the sun lights the model and casts its shadows, inside and out.
@@ -21,7 +21,7 @@ When the sun is below the horizon nothing is lit. The panel says so, and the 3D 
 | **Place** | A city from a short built-in list, or **Custom** for any latitude and longitude. The place is remembered on this site. |
 | **Latitude**, **Longitude** | Degrees, north and east positive. Typing one switches the place to Custom. |
 | **North** | Which way north points on the drawing, in degrees clockwise from its top: 0 when the top of the drawing faces north, 90 when north is to the right. The arrow shows it. |
-| **Day** | From 1 January to 31 December. |
+| **Day** | From 1 January to 31 December. The panel opens on 21 March, the equinox, at 14:00, when windows facing the sun let light in, north or south of the equator. |
 | **Time** | The place's standard time, in 10-minute steps. Daylight saving is not applied, so in summer the clock in many places reads an hour later. A custom place keeps the time of its meridian, one hour for every 15° of longitude. |
 
 The line under the sliders gives the sun's height above the horizon and the direction it shines from.

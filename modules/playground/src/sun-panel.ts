@@ -7,6 +7,8 @@ import type { SolarPosition, SunSettings } from "@plandl/renderer-3d";
 
 const PLACE_KEY = "plandl-sun-place";
 const CUSTOM = "custom";
+/** 21 March. */
+const EQUINOX = 80;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 interface Place {
@@ -35,11 +37,6 @@ function rememberPlace(place: Place): void {
   } catch {
     // Storage can be unavailable; the panel still works for this page.
   }
-}
-
-/** 1 January is day 1. */
-function dayOfYear(date: Date): number {
-  return Math.min(365, Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(date.getFullYear(), 0, 1)) / 86400000) + 1);
 }
 
 export function formatDay(day: number): string {
@@ -99,9 +96,10 @@ function number(value: number, step: number, min: number, max: number): HTMLInpu
 /** Builds the panel; `changed` is called with the new state whenever a control moves. */
 export function createSunPanel(changed: (state: SunState) => void): { element: HTMLElement; state: () => SunState } {
   const place = rememberedPlace();
-  const now = new Date();
   let north = 0;
-  let day = dayOfYear(now);
+  // The panel opens on the March equinox at 14:00: the sun is high enough to light the floor through windows that face
+  // it, in either hemisphere. (Today's date left many plans unlit in winter, when the sun is low.)
+  let day = EQUINOX;
   let minutes = 14 * 60;
 
   const element = document.createElement("div");

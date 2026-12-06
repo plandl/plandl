@@ -1,4 +1,4 @@
-/* Hallmark · checked · plan viewer: the renderer's white sheet on a hairline plate, the grid and clearance toggles under it, check output on paper · theme: Cobalt, tokens from css/tokens.css · v2.0.0 */
+/* Hallmark · checked · plan viewer: the renderer's white sheet on a hairline plate, the controls under it (plandl-controls.css), check output on paper · theme: Cobalt, tokens from css/tokens.css · v2.0.0 */
 /* In-page plan viewers (partials/plandl-view.html) and the tutorial's check output. Tokens come from css/tokens.css. */
 
 .plandl-view {
@@ -20,115 +20,7 @@
   height: auto;
 }
 
-.plandl-view-controls {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--space-lg);
-  justify-content: flex-end;
-  margin-top: var(--space-2xs);
-  font-size: var(--text-sm);
-}
-
-.plandl-view-controls label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  min-height: 44px;
-  color: var(--color-ink-2);
-  cursor: pointer;
-  user-select: none;
-}
-
-.plandl-view-controls label:hover { color: var(--color-ink); }
-.plandl-view-controls label:active { color: var(--color-accent-deep); }
-
-/* Rotate, Mirror, Source and the "Open in editor" link: quiet text controls that sit with the checkboxes. Mirror and
-   Source show when they are on. */
-.plandl-view-controls button,
-.plandl-view-controls a {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2xs);
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-ink-2);
-  font: inherit;
-  text-decoration: none;
-  cursor: pointer;
-  user-select: none;
-}
-
-.plandl-view-controls button span,
-.plandl-view-controls a span {
-  font-size: 1.15em;
-  line-height: 1;
-}
-
-.plandl-view-controls button:hover,
-.plandl-view-controls a:hover { color: var(--color-ink); }
-.plandl-view-controls button:active,
-.plandl-view-controls a:active { color: var(--color-accent-deep); }
-.plandl-view-controls button[aria-pressed="true"],
-.plandl-view-controls button[aria-expanded="true"] { color: var(--color-accent-deep); font-weight: 600; }
-
-/* "Open in editor" sits inside .content, whose links are underlined in ink (css/site.css): set it like the buttons. */
-.plandl-view .plandl-view-controls a.plandl-editor-link { color: var(--color-ink-2); text-decoration: none; }
-.plandl-view .plandl-view-controls a.plandl-editor-link:hover { color: var(--color-ink); }
-.plandl-view .plandl-view-controls a.plandl-editor-link:active { color: var(--color-accent-deep); }
-
-/* The code sign of the Source button and summary: two glyphs, so set smaller than the single arrows. */
-.plandl-view-controls .plandl-source-toggle span,
-details.plandl-source-panel > summary span {
-  font: 500 0.85em / 1 var(--font-outlier);
-}
-
-.plandl-view-controls button:focus-visible,
-.plandl-view-controls a:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.plandl-view-controls input {
-  width: 1rem;
-  height: 1rem;
-  margin: 0;
-  accent-color: var(--color-accent);
-  cursor: pointer;
-}
-
-.plandl-view-controls input:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.plandl-view-controls input:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.plandl-view-controls[hidden],
-.plandl-view-controls label[hidden] {
-  display: none;
-}
-
-/* The Units select, and the storey select of plans with storeys. */
-.plandl-view-controls select {
-  min-height: 32px;
-  padding: 0 var(--space-xs);
-  border: var(--rule-hair) solid var(--color-rule-2);
-  border-radius: var(--radius-card);
-  background: var(--color-paper);
-  color: var(--color-ink);
-  font: inherit;
-  cursor: pointer;
-}
-
-.plandl-view-controls select:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
+/* The controls under the plan are in plandl-controls.css, shared with the playground. */
 
 .plandl-view-error {
   margin: 0;
