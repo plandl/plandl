@@ -21,6 +21,21 @@ Every plan on plandl.org, in the examples, the tutorial and the playground, has 
 
 The **Storey** menu cuts the model away above the storey you pick, so you can look into it from above. **All storeys** shows the whole building. **Roof** puts the roof, or the ceiling slab, back over the highest storey shown. Storeys you have cut away still cast their shadows when the [sun](../sunlight/) is on.
 
+## Walking through
+
+**Walk** puts you inside the house, at eye height (1.6m), in the biggest room of the storey chosen in the **Storey** menu. The whole house stands round you with its roof on, and the doors stand open.
+
+| Do this | To |
+|---|---|
+| Drag | Look round, and up and down |
+| <kbd>W</kbd> <kbd>S</kbd> or <kbd>↑</kbd> <kbd>↓</kbd> | Walk forward and back; hold <kbd>Shift</kbd> to run |
+| <kbd>A</kbd> <kbd>D</kbd> | Step sideways |
+| <kbd>←</kbd> <kbd>→</kbd> | Turn |
+| Click or tap a floor | Walk there |
+| <kbd>Esc</kbd>, **Walk** again, **Top** or **Reset view** | Stop walking and look from outside again |
+
+Walls, furniture and the pool stop you, and you slide along a wall you walk into. You step up a stair's risers and a door's threshold, so you can walk up the stairs to the next storey and out through a door to the garden, but not off a balcony or down a stairwell. Choose another storey in the menu to go straight there.
+
 ## What the model shows
 
 The model is built from the plan the checker resolves, the same one the drawing comes from, not from the drawing itself:
@@ -33,7 +48,7 @@ The model is built from the plan the checker resolves, the same one the drawing 
 - **Terraces** are paved. A `POOL` is water a little below the deck, in a hole in the terrace or floor; it casts no shadow. A terrace above the first storey, a balcony, gets a 1m guard on its open edges.
 - **Carports** stand on their posts, with a flat roof over the carport.
 
-It is a preview, not a model for construction. Roofs are flat, doors are always closed, and walls have no lintels, sills or skirting. Stairs have no handrails, and table chairs are not shown.
+It is a preview, not a model for construction. Roofs are flat, doors are closed except while you walk, and walls have no lintels, sills or skirting. Stairs have no handrails, and table chairs are not shown.
 
 ## Heights
 

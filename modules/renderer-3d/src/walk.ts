@@ -1,0 +1,190 @@
+import type { Point } from "@plandl/core";
+import type { Scene3D, Solid } from "./scene.js";
+
+// Walking through a Scene3D: a person as an upright cylinder who stands on whatever solid is under their feet, steps
+// up a stair's riser or a door's threshold, and cannot pass through walls, furniture or a pool. Doors are open: their
+// leaves do not stop anyone. Plain geometry in plan millimetres, so it is tested without a browser.
+
+/** Eyes above the floor, mm. */
+export const EYE_HEIGHT = 1600;
+/** A person, as a cylinder: how wide round (the radius) and how tall, mm. */
+export const BODY_RADIUS = 150;
+export const BODY_HEIGHT = 1800;
+/** The highest step up that can be walked onto, and the deepest step down, mm: more than that is a wall or a drop. */
+export const STEP_UP = 300;
+export const STEP_DOWN = 600;
+/**
+ * Furniture lower than this above the feet (a bed, a table) stops only the feet, which reach this far, mm. A stair's
+ * step stops nobody but someone standing on the spot below it: the steps are climbed one at a time.
+ */
+export const KNEE_HEIGHT = 1000;
+export const FOOT_RADIUS = 50;
+
+export interface Walker {
+  /** Where the feet are: plan millimetres, and the height of the floor stood on. */
+  x: number;
+  y: number;
+  z: number;
+  /** Which way they face, radians anticlockwise from the drawing's +X (to the right); and how far they look up. */
+  heading: number;
+  pitch: number;
+}
+
+interface Block {
+  solid: Solid;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+function inside(polygon: readonly Point[], x: number, y: number): boolean {
+  let result = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
+    const a = polygon[i]!;
+    const b = polygon[j]!;
+    if ((a.y > y) !== (b.y > y) && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) result = !result;
+  }
+  return result;
+}
+
+function distanceToEdges(polygon: readonly Point[], x: number, y: number): number {
+  let best = Infinity;
+  for (let i = 0; i < polygon.length; i += 1) {
+    const a = polygon[i]!;
+    const b = polygon[(i + 1) % polygon.length]!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const length = dx * dx + dy * dy;
+    const t = length > 0 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / length)) : 0;
+    best = Math.min(best, Math.hypot(a.x + dx * t - x, a.y + dy * t - y));
+  }
+  return best;
+}
+
+/** What can be stood on and walked into, from a scene. */
+export class WalkWorld {
+  private readonly blocks: Block[];
+
+  constructor(private readonly scene: Scene3D) {
+    // Glass and guards are see-through but solid; door leaves are open; a pool's water is walked round, never on.
+    this.blocks = scene.solids.filter((solid) => !(solid.kind === "door" && solid.material === "door")).map((solid) => {
+      const xs = solid.footprint.map((point) => point.x);
+      const ys = solid.footprint.map((point) => point.y);
+      return { solid, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+    });
+  }
+
+  /** The height of the floor under a point that can be reached from feet at `z`: the highest top no more than a step up. */
+  floorAt(x: number, y: number, z: number): number {
+    let floor = this.scene.ground;
+    for (const block of this.blocks) {
+      const { solid } = block;
+      if (solid.material === "water" || solid.material === "glass" || solid.material === "railing") continue;
+      if (solid.top > z + STEP_UP || solid.top <= floor) continue;
+      if (x < block.minX || x > block.maxX || y < block.minY || y > block.maxY) continue;
+      if (inside(solid.footprint, x, y)) floor = solid.top;
+    }
+    return floor;
+  }
+
+  /** Whether someone standing at a point, feet at `z`, would be inside a wall, a piece of furniture or a pool. */
+  blocked(x: number, y: number, z: number): boolean {
+    for (const block of this.blocks) {
+      const { solid } = block;
+      const water = solid.material === "water";
+      // A solid in the way reaches above a step and below the head; water stops you whatever its height.
+      if (!water && (solid.top <= z + STEP_UP || solid.bottom >= z + BODY_HEIGHT)) continue;
+      const radius = solid.kind === "stair" ? 0 : solid.kind === "furniture" && !water && solid.top <= z + KNEE_HEIGHT ? FOOT_RADIUS : BODY_RADIUS;
+      if (x < block.minX - radius || x > block.maxX + radius || y < block.minY - radius || y > block.maxY + radius) continue;
+      if (inside(solid.footprint, x, y) || distanceToEdges(solid.footprint, x, y) < radius) return true;
+    }
+    return false;
+  }
+
+  /** Whether a step to a point is allowed: nothing in the way, and no drop deeper than STEP_DOWN. */
+  private standing(x: number, y: number, z: number): number | undefined {
+    const floor = this.floorAt(x, y, z);
+    if (floor < z - STEP_DOWN) return undefined;
+    if (this.blocked(x, y, floor)) return undefined;
+    return floor;
+  }
+
+  /**
+   * Moves by (dx, dy) mm, in short steps so a wall is never jumped. Blocked straight ahead, it slides along the wall;
+   * blocked both ways, it stops. Returns the walker where it ends up, on the floor there.
+   */
+  move(walker: Walker, dx: number, dy: number): Walker {
+    let { x, y, z } = walker;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 25));
+    for (let step = 0; step < steps; step += 1) {
+      const sx = dx / steps;
+      const sy = dy / steps;
+      const tries: Array<[number, number]> = [[sx, sy], [sx, 0], [0, sy]];
+      let moved = false;
+      for (const [mx, my] of tries) {
+        if (mx === 0 && my === 0) continue;
+        const floor = this.standing(x + mx, y + my, z);
+        if (floor === undefined) continue;
+        x += mx;
+        y += my;
+        z = floor;
+        moved = true;
+        break;
+      }
+      if (!moved) break;
+    }
+    return { ...walker, x, y, z };
+  }
+
+  /** How far a point is from the nearest thing in the way for feet at `z`, up to `limit` mm. */
+  clearance(x: number, y: number, z: number, limit = 3000): number {
+    let best = limit;
+    for (const block of this.blocks) {
+      const { solid } = block;
+      if (solid.material !== "water" && (solid.top <= z + STEP_UP || solid.bottom >= z + BODY_HEIGHT)) continue;
+      if (x < block.minX - best || x > block.maxX + best || y < block.minY - best || y > block.maxY + best) continue;
+      if (inside(solid.footprint, x, y)) return 0;
+      best = Math.min(best, distanceToEdges(solid.footprint, x, y));
+    }
+    return best;
+  }
+
+  /**
+   * Where to start on a storey: the most open spot on its room floors (on its terraces, if it has no rooms), facing
+   * the longest clear view from there. Undefined when the storey has nowhere to stand.
+   */
+  start(storey = 0): Walker | undefined {
+    const level = this.scene.storeys[storey]?.elevation;
+    if (level === undefined) return undefined;
+    const slabs = this.scene.solids.filter((solid) => solid.kind === "slab" && solid.storey === storey && Math.abs(solid.top - level) < 1);
+    const rooms = slabs.filter((solid) => solid.material === "floor");
+    const floors = rooms.length > 0 ? rooms : slabs.filter((solid) => solid.material === "terrace" || solid.material === "carport");
+    let best: { x: number; y: number; room: number } | undefined;
+    for (const solid of floors) {
+      const xs = solid.footprint.map((point) => point.x);
+      const ys = solid.footprint.map((point) => point.y);
+      for (let x = Math.min(...xs) + 125; x < Math.max(...xs); x += 250) {
+        for (let y = Math.min(...ys) + 125; y < Math.max(...ys); y += 250) {
+          if (!inside(solid.footprint, x, y) || Math.abs(this.floorAt(x, y, level) - level) > 1) continue;
+          const room = this.clearance(x, y, level);
+          if (room > BODY_RADIUS && (!best || room > best.room + 1)) best = { x, y, room };
+        }
+      }
+    }
+    if (!best) return undefined;
+    // Look the way that is clear the furthest, in 16 directions.
+    let heading = Math.PI / 2;
+    let furthest = -1;
+    for (let index = 0; index < 16; index += 1) {
+      const angle = Math.PI / 2 + (index * Math.PI) / 8;
+      let reach = 0;
+      while (reach < 15000 && this.clearance(best.x + Math.cos(angle) * (reach + 250), best.y + Math.sin(angle) * (reach + 250), level, BODY_RADIUS) >= BODY_RADIUS / 2) reach += 250;
+      if (reach > furthest + 1) {
+        furthest = reach;
+        heading = angle;
+      }
+    }
+    return { x: best.x, y: best.y, z: level, heading, pitch: 0 };
+  }
+}

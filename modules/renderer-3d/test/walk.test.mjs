@@ -1,0 +1,104 @@
+// node --test modules/renderer-3d/test/*.test.mjs (after npm run build) — walking through the 3D model.
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+import { parsePlan } from "@plandl/parser";
+import { resolvePlan, SLAB_THICKNESS } from "@plandl/core";
+import { BODY_RADIUS, buildScene, WalkWorld } from "@plandl/renderer-3d";
+
+function sceneOf(source) {
+  const parsed = parsePlan(source);
+  return buildScene(resolvePlan(parsed.document, parsed.diagnostics));
+}
+
+const centre = (solid) => ({
+  x: solid.footprint.reduce((sum, point) => sum + point.x, 0) / solid.footprint.length,
+  y: solid.footprint.reduce((sum, point) => sum + point.y, 0) / solid.footprint.length
+});
+
+// One 4 x 3m room: a window in its top wall, a 900mm door to the outside in the middle of its bottom wall.
+const ROOM = [
+  "VERSION 1.0",
+  "GRID LINES_X=[4m] LINES_Y=[3m]",
+  "ROOM NAME=Room TYPE=LIVING X=[0,1] Y=[0,1]",
+  "WINDOW WALL=Room_TOP OFFSET=1000mm WIDTH=1200mm",
+  "DOOR BETWEEN=[OUTSIDE,Room] WIDTH=900mm AT=CENTER"
+].join("\n") + "\n";
+
+test("you start on the floor of the biggest room, and walls stop you", () => {
+  const world = new WalkWorld(sceneOf(ROOM));
+  const start = world.start();
+  assert.ok(start);
+  assert.equal(start.z, 0);
+  // Walk right into the right wall: you stop with your body against its inner face (4m less 50mm, half the inner part).
+  const right = world.move(start, 5000, 0);
+  assert.ok(right.x < 4000 - 50 - BODY_RADIUS + 1 && right.x > 4000 - 50 - BODY_RADIUS - 30, `stopped at ${right.x}`);
+  // The window's wall is solid below the sill: no way out through it.
+  const up = world.move({ ...start, x: 1600 }, 0, 5000);
+  assert.ok(up.y < 3000 - 50 - BODY_RADIUS + 1, `stopped at ${up.y}`);
+});
+
+test("you walk out through an open door, stepping down onto the ground", () => {
+  const scene = sceneOf(ROOM);
+  const world = new WalkWorld(scene);
+  const start = world.start();
+  const out = world.move({ ...start, x: 2000, y: 1500 }, 0, -3000);
+  assert.ok(out.y < -500, `stopped at ${out.y}`);
+  assert.equal(out.z, scene.ground);
+  assert.equal(scene.ground, -SLAB_THICKNESS);
+  // Beside the door the wall is in the way.
+  const beside = world.move({ ...start, x: 800, y: 1500 }, 0, -3000);
+  assert.ok(beside.y > 0);
+});
+
+test("up the half-turn stair to the floor above, step by step", () => {
+  const scene = sceneOf(readFileSync("examples/two-storey.plandl", "utf8"));
+  const world = new WalkWorld(scene);
+  const steps = scene.solids.filter((solid) => solid.kind === "stair").sort((a, b) => a.top - b.top);
+  // From the living room, down onto the first step, clear of the wall at its foot.
+  const first = centre(steps[0]);
+  let walker = { x: first.x + 120, y: 7400, z: 0, heading: 0, pitch: 0 };
+  assert.ok(!world.blocked(walker.x, walker.y, 0));
+  walker = world.move(walker, 0, first.y - walker.y);
+  assert.equal(walker.z, steps[0].top);
+  for (const step of steps.slice(1)) {
+    const target = centre(step);
+    walker = world.move(walker, target.x - walker.x, target.y - walker.y);
+    assert.equal(walker.z, step.top, step.id);
+  }
+  // On along the last flight, onto the landing upstairs.
+  const [a, b] = [centre(steps.at(-2)), centre(steps.at(-1))];
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  walker = world.move(walker, ((b.x - a.x) / length) * 800, ((b.y - a.y) / length) * 800);
+  assert.equal(walker.z, scene.storeys[1].elevation);
+  // Back over the lower flight the stairwell is a drop, not a step: you stop at its edge, still upstairs.
+  const back = world.move(walker, (a.x - b.x) / length * 600 + 0, 1050);
+  assert.ok(back.z >= steps.at(-1).top, `fell to ${back.z}`);
+});
+
+test("you walk round a pool, not into it", () => {
+  const scene = sceneOf(readFileSync("examples/sauna-pool-garage.plandl", "utf8"));
+  const world = new WalkWorld(scene);
+  const water = scene.solids.find((solid) => solid.material === "water");
+  const ys = water.footprint.map((point) => point.y);
+  const middle = centre(water);
+  // From the deck below the pool, straight up toward its middle.
+  const deck = { x: middle.x, y: Math.min(...ys) - 800, z: 0, heading: 0, pitch: 0 };
+  assert.ok(!world.blocked(deck.x, deck.y, 0));
+  const walked = world.move(deck, 0, 2000);
+  assert.ok(walked.y <= Math.min(...ys) - BODY_RADIUS + 1, `stopped at ${walked.y}`);
+  assert.equal(walked.z, 0);
+});
+
+test("every example has somewhere free to start on each storey", () => {
+  for (const file of readdirSync("examples").filter((name) => name.endsWith(".plandl"))) {
+    const scene = sceneOf(readFileSync(`examples/${file}`, "utf8"));
+    const world = new WalkWorld(scene);
+    scene.storeys.forEach((storey, index) => {
+      const start = world.start(index);
+      assert.ok(start, `${file} storey ${index}`);
+      assert.equal(start.z, storey.elevation, `${file} storey ${index}`);
+      assert.ok(!world.blocked(start.x, start.y, start.z));
+    });
+  }
+});

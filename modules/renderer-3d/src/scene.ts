@@ -54,7 +54,8 @@ export type Material =
   | "appliance"
   | "car"
   | "water"
-  | "foliage";
+  | "foliage"
+  | "ceiling";
 
 export type SolidKind =
   | "wall"
@@ -75,6 +76,8 @@ export interface Solid {
   /** Top and bottom faces; also the sides unless `sides` is set. */
   material: Material;
   sides?: Material;
+  /** The bottom face, where it is not `material`: the ceiling under a floor slab. */
+  under?: Material;
   /** Index of the storey it belongs to, lowest first (0 for a plan without STOREY). */
   storey: number;
   /** A roof or ceiling over its storey: hidden when the storeys are cut away at that storey, unless the roof is shown. */
@@ -508,6 +511,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
         kind: roof ? "roof" : "slab",
         material: kind,
         sides: OUTSIDE_MATERIAL,
+        under: "ceiling",
         storey: roof ? level - 1 : level,
         ...(roof ? { ceiling: true } : {}),
         footprint: rect,
@@ -516,7 +520,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       });
     });
     // Under each wall of the storey above, and over each wall of the storey below: the slab's edge, 1mm under the
-    // floor so it never fights the floor's surface.
+    // floor and 1mm above the ceiling, so it never fights either surface.
     for (const [from, ceiling] of [[level, false], [level - 1, true]] as const) {
       const storey = storeys[from];
       if (!storey) continue;
@@ -530,7 +534,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
           storey: from,
           ...(ceiling ? { ceiling: true } : {}),
           footprint,
-          bottom: L - SLAB_THICKNESS,
+          bottom: L - SLAB_THICKNESS + 1,
           top: L - 1
         });
       });
@@ -540,7 +544,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       for (const stair of storeys[level]!.part.stairs) {
         if (stair.stair?.part !== "TOP") continue;
         const { floor } = stairSteps(stair, inset);
-        if (floor) add({ id: `stair:${stair.name}:floor`, kind: "slab", material: "floor", sides: OUTSIDE_MATERIAL, storey: level, footprint: floor, bottom: L - SLAB_THICKNESS, top: L });
+        if (floor) add({ id: `stair:${stair.name}:floor`, kind: "slab", material: "floor", sides: OUTSIDE_MATERIAL, under: "ceiling", storey: level, footprint: floor, bottom: L - SLAB_THICKNESS, top: L });
       }
     }
   }
