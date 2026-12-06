@@ -50,10 +50,11 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
   BENCH: 600,
   HEATER: 450,
   POOL: 4000,
-  // A TREE or BUSH is round: its DEPTH is always its WIDTH (see PLANTS).
+  // A TREE or BUSH is round: its DEPTH is always its WIDTH (see ROUND_PLANTS).
   TREE: 0,
   BUSH: 0,
-  BARBECUE: 600
+  BARBECUE: 600,
+  FLOWERS: 1000
 });
 
 /** Typical widths along the wall, published in the spec so authors do not have to guess. */
@@ -82,13 +83,25 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   POOL: "the water: 6000-10000mm long, 3000-5000mm DEPTH; a plunge pool 2000-3000mm",
   TREE: "the crown across: 3000-5000mm a small garden tree (birch, rowan, crab apple), 6000-10000mm a large one",
   BUSH: "500-1500mm across; a hedge is a row of them",
-  BARBECUE: "600mm a kettle grill, 1200-1500mm a gas grill with its side shelves"
+  BARBECUE: "600mm a kettle grill, 1200-1500mm a gas grill with its side shelves",
+  FLOWERS: "any; a flower bed or border, 600-1500mm DEPTH"
 });
 
 /** Plants are round: WIDTH is how far they spread, and their DEPTH is always their WIDTH. */
-export const PLANTS: readonly FurnitureType[] = ["TREE", "BUSH"];
+export const ROUND_PLANTS: readonly FurnitureType[] = ["TREE", "BUSH"];
 /** TREE: the trunk, a square this wide at the middle of its crown, the only part of it on the ground, mm. */
 export const TREE_TRUNK = 400;
+/** Plants grow in the ground: on a PLOT, not on a terrace or indoors. */
+export const GARDEN_PLANTS: readonly FurnitureType[] = ["TREE", "BUSH", "FLOWERS"];
+/** What may stand in the garden, on a PLOT's land: plants, and furniture made for outdoors. */
+export const GARDEN_FURNITURE: readonly FurnitureType[] = [...GARDEN_PLANTS, "BARBECUE", "LOUNGER", "POOL", "TABLE", "BENCH"];
+/** WALKWAY: the least clear width of a path, mm (UK Approved Document M: 900mm for an approach route; US ADA: 36in). */
+export const WALKWAY_MIN_WIDTH = 900;
+/** GATE: the least width of a gate a car drives through, mm (gate makers ask 10-12ft, 3.0-3.7m, for one car). */
+export const DRIVEWAY_GATE_MIN_WIDTH = 3000;
+/** PLOT fence: the spacing of its posts as drawn, mm. */
+export const FENCE_POST_SPACING = 2400;
+export const PLOT_SOURCE = "a PLOT is the land the house stands on, fenced round its edge. Paths are WALKWAYs, at least 900mm wide (UK Approved Document M asks 900mm clear on an approach route; the US ADA 36in). A gate for a car is at least 3m wide: gate makers ask 10-12ft (3.0-3.7m) clear for one car";
 
 /**
  * Clearance: the floor next to a piece of furniture that has to stay free so it can be used, in mm.
@@ -191,7 +204,8 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   POOL: { depth: POOL_DECK, front: true, ends: true, reason: "a deck on the front and at both ends, with the corners: public-pool codes ask 4ft (1.2m) of clear deck round the water; none behind it, so it may stand against a wall or at the edge of a terrace" },
   TREE: { depth: 0, front: false, reason: "none: its crown is overhead and only its trunk stands on the ground, so furniture may stand under it, but not a BARBECUE" },
   BUSH: { depth: 0, front: false, reason: "none" },
-  BARBECUE: { depth: BARBECUE_CLEARANCE, front: true, back: true, ends: true, reason: "on every side, with the corners: anything that burns keeps 600mm away (Weber's manuals: 24in, 610mm), a house wall, a bush or a tree's crown included, and the cook stands in front" }
+  BARBECUE: { depth: BARBECUE_CLEARANCE, front: true, back: true, ends: true, reason: "on every side, with the corners: anything that burns keeps 600mm away (Weber's manuals: 24in, 610mm), a house wall, a bush or a tree's crown included, and the cook stands in front" },
+  FLOWERS: { depth: 0, front: false, reason: "none" }
 });
 
 /**
