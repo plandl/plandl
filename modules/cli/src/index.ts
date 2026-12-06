@@ -2,18 +2,20 @@ import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_SPEC, resolvePlan, SPEC_LABEL, summarizePlan } from "@plandl/core";
 import type { Diagnostic, PlanDocument, ResolvedPlan, Units } from "@plandl/core";
-import { orientSource, parsePlan } from "@plandl/parser";
+import { orientSource, parsePlan, placementOptions } from "@plandl/parser";
 import { renderSvg } from "@plandl/renderer";
 import { inferSource } from "./infer.js";
 import { DEFAULT_PNG_WIDTH, MAX_PNG_WIDTH, svgToPng } from "./png.js";
+import { hashOf, planFinder } from "./library.js";
 import { EDITOR_URL, MAX_PLAN_BYTES, PLAN_URL, planBytesOf, planId, uploadPlan } from "./plandl-com.js";
 
 export * from "./plandl-com.js";
+export { cacheDirectory, hashOf, planFinder } from "./library.js";
 
 const USAGE = `Usage: plandl <command> [arguments]
 
 Commands:
-  check <file> [--json] [--strict] [--quiet] [--units metric|us]
+  check <file> [--json] [--strict] [--quiet] [--units metric|us] [--offline]
                               Validate a plan, list warnings, and print a room table.
                               --strict fails on warnings; --quiet omits the room table;
                               --units us gives its sizes in feet and inches and ft².
@@ -41,9 +43,15 @@ Commands:
                               Rewrite the source turned and/or mirrored, so _TOP is the
                               wall drawn at the top. INFER facts are dropped
   describe <file>             Write normalized resolved JSON
+  hash <file>...              Print a plan's hash, its plandl.com id, for PLAN HASH=...
+                              (with several files, each id is followed by its file)
   defaults [--json]           List default wall thicknesses
   spec                        Print the compact language specification
   version                     Print the CLI version and the PlanDL spec version it reads
+
+A plan that places plans (PLAN HASH=...) finds each one by its hash: in the .plandl
+files in its folder and below, in the plan cache, then on plandl.com; --offline, on
+any command that reads a plan, skips plandl.com.
 
 Exit codes: 0 success; 1 the plan has errors (check --strict: or warnings), or
 publish could not store it; 2 bad arguments or a file that cannot be read.
@@ -61,7 +69,7 @@ function cliVersion(): string {
   }
 }
 
-function load(file: string, transform: (source: string) => string = (source) => source): { plan: ResolvedPlan; document: PlanDocument; source: string } {
+async function load(file: string, transform: (source: string) => string = (source) => source, args: string[] = []): Promise<{ plan: ResolvedPlan; document: PlanDocument; source: string }> {
   let text: string;
   try {
     text = readFileSync(file, "utf8");
@@ -71,7 +79,9 @@ function load(file: string, transform: (source: string) => string = (source) => 
   }
   const source = transform(text);
   const parsed = parsePlan(source);
-  return { plan: resolvePlan(parsed.document, parsed.diagnostics), document: parsed.document, source };
+  // Plans placed with PLAN lines are found by hash first: fetching may wait on the network, resolving does not.
+  const find = await planFinder(file, parsed.document, { offline: args.includes("--offline") });
+  return { plan: resolvePlan(parsed.document, parsed.diagnostics, find ? placementOptions(find) : {}), document: parsed.document, source };
 }
 
 function errors(plan: ResolvedPlan): Diagnostic[] {
@@ -133,7 +143,28 @@ function roomTable(plan: ResolvedPlan, units: Units): string {
     ? ` (${summary.storeys.map((storey) => `${storey.name} ${formatArea(storey.area, units)}`).join(", ")})`
     : "";
   lines.push(`Net area ${formatArea(summary.netArea, units)}${perStorey}${share}.`);
-  return lines.join("\n");
+  if (!summary.plans) return lines.join("\n");
+  // A site: its placed plans, after its own spaces (or instead of them, when it has none).
+  const placed = summary.plans.map((entry) => [
+    entry.label !== undefined && entry.label !== entry.name ? `${entry.label} (${entry.name})` : entry.name,
+    entry.source,
+    `X=${entry.x} Y=${entry.y}`,
+    [entry.mirror ? "mirrored" : "", entry.rotate ? `${entry.rotate}°` : ""].filter(Boolean).join(", ") || "-",
+    formatSize(entry.outerDimensions[0], entry.outerDimensions[1], units),
+    formatArea(entry.area, units),
+    String(entry.storeys)
+  ]);
+  const placedHeader = ["PLAN", "FILE", "AT", "TURN", "OUTER SIZE", "AREA", "STOREYS"];
+  const placedWidths = placedHeader.map((title, column) => Math.max(title.length, ...placed.map((row) => row[column]!.length)));
+  const formatPlaced = (row: string[]): string => row.map((cell, column) => cell.padEnd(placedWidths[column]!)).join("  ").trimEnd();
+  const placedArea = summary.plans.reduce((sum, entry) => sum + entry.area, 0);
+  const site = summary.rooms.length > 0 ? [...lines, ""] : [];
+  return [
+    ...site,
+    formatPlaced(placedHeader),
+    ...placed.map(formatPlaced),
+    `${count(summary.plans.length, "placed plan")}, net area ${formatArea(placedArea, units)}.`
+  ].join("\n");
 }
 
 function option(args: string[], name: string, short?: string): string | undefined {
@@ -156,7 +187,7 @@ function defaultPngPath(file: string, storey: string | undefined): string {
 
 /** plandl publish: check the plan, store it on plandl.com, print the editor link. */
 async function publish(file: string, rest: string[]): Promise<number> {
-  const { plan, source } = load(file);
+  const { plan, source, document } = await load(file, undefined, rest);
   const json = rest.includes("--json");
   const errorCount = errors(plan).length;
   if (errorCount > 0 && !rest.includes("--force")) {
@@ -194,6 +225,9 @@ async function publish(file: string, rest: string[]): Promise<number> {
     console.log(`${file}: ${result.created ? "published" : "already published"}${issues ? `, with ${issues}` : ""}. Anyone with the link can open it.`);
     console.log(`Editor: ${editor}`);
     console.log(`Plan text: ${text}`);
+    if (document.definitions.some((definition) => definition.kind === "plan")) {
+      console.log("It places plans by their hash: publish each of them too, so the link shows them.");
+    }
   }
   return 0;
 }
@@ -229,7 +263,7 @@ export async function runCli(args: string[]): Promise<number> {
         process.stderr.write(USAGE);
         return 2;
       }
-      const { plan, document, source } = load(file);
+      const { plan, document, source } = await load(file, undefined, rest);
       if (errors(plan).length > 0) {
         printDiagnostics(file, plan.diagnostics);
         return 1;
@@ -254,13 +288,31 @@ export async function runCli(args: string[]): Promise<number> {
       }
       return await publish(file, rest);
     }
+    if (command === "hash") {
+      const files = rest.filter((argument) => !argument.startsWith("-"));
+      if (files.length === 0) {
+        process.stderr.write(USAGE);
+        return 2;
+      }
+      for (const file of files) {
+        let text: string;
+        try {
+          text = readFileSync(file, "utf8");
+        } catch (error) {
+          const code = (error as NodeJS.ErrnoException).code;
+          throw new InputError(code === "ENOENT" ? `${file}: no such file.` : `cannot read ${file}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+        console.log(files.length === 1 ? hashOf(text) : `${hashOf(text)}  ${file}`);
+      }
+      return 0;
+    }
     if (command === "orient") {
       const file = rest[0];
       if (!file || file.startsWith("-")) {
         process.stderr.write(USAGE);
         return 2;
       }
-      const { plan, source } = load(file);
+      const { plan, source } = await load(file, undefined, rest);
       if (errors(plan).length > 0) {
         printDiagnostics(file, plan.diagnostics);
         return 1;
@@ -290,7 +342,7 @@ export async function runCli(args: string[]): Promise<number> {
         return 2;
       }
       const units = unitsOption(rest);
-      const { plan } = load(file);
+      const { plan } = await load(file, undefined, rest);
       const diagnostics = errors(plan);
       if (command === "describe") {
         console.log(JSON.stringify(plan, null, 2));
@@ -338,7 +390,7 @@ export async function runCli(args: string[]): Promise<number> {
         return 2;
       }
       const mirror = rest.includes("--mirror");
-      const drawn = rotate === 0 && !mirror ? plan : load(file, (source) => orientSource(source, rotate / 90, mirror)).plan;
+      const drawn = rotate === 0 && !mirror ? plan : (await load(file, (source) => orientSource(source, rotate / 90, mirror), rest)).plan;
       const svg = renderSvg(drawn, { grid: rest.includes("--grid"), clearances: rest.includes("--clearances"), labels: !rest.includes("--no-labels"), storey, units });
       if (command === "png") {
         const width = numberOption(rest, "--width", MAX_PNG_WIDTH);
