@@ -2,6 +2,7 @@ import { resolvePlan } from "@plandl/core";
 import { orientSource, parsePlan } from "@plandl/parser";
 import { renderSvg } from "@plandl/renderer";
 import { gridPreference, setGridPreference } from "./grid-preference.js";
+import { figureStage } from "./stage.js";
 import { syncStoreyPicker } from "./storey-picker.js";
 import { connectUnitsSelect, onUnitsChange, unitsPreference } from "./units-preference.js";
 
@@ -14,6 +15,7 @@ import { connectUnitsSelect, onUnitsChange, unitsPreference } from "./units-pref
 // An example with a "Source" button has no Rotate or Mirror: the button opens and closes the panel of Source, Inferred
 // and Check tabs under its figure, which describe the plan as written.
 // "Open in editor" (only on plans stored on plandl.com) always opens the plan as written; its title says so while turned.
+// "3D" and "Sun" (stage.ts) show the plan as a 3D model and the sunlight on its floor, for each figure on its own.
 
 const views = [...document.querySelectorAll<HTMLElement>(".plandl-view[data-source]")];
 const toggles = views
@@ -38,9 +40,12 @@ const unitsSelects = views
   .map((view) => view.querySelector<HTMLSelectElement>(".plandl-units-select"))
   .filter((select): select is HTMLSelectElement => select !== null);
 
+const stages = views.map((view, index) => figureStage(view, () => render(view, index, showGrid)));
+
 function render(view: HTMLElement, index: number, grid: boolean): void {
   const canvas = view.querySelector<HTMLElement>(".plandl-view-canvas");
   if (!canvas) return;
+  const stage = stages[index];
   const { rotate, mirror } = orientations[index]!;
   const source = orientSource(view.dataset.source ?? "", rotate / 90, mirror);
   showTurnedSource(view, source, rotate !== 0 || mirror);
@@ -59,13 +64,15 @@ function render(view: HTMLElement, index: number, grid: boolean): void {
     message.textContent = errors
       .map((diagnostic) => `${diagnostic.location ? `${diagnostic.location.line}:${diagnostic.location.column} ` : ""}${diagnostic.code} ${diagnostic.message}`)
       .join("\n");
-    canvas.replaceChildren(message);
+    if (stage) stage.showError(message);
+    else canvas.replaceChildren(message);
     return;
   }
   const select = view.querySelector<HTMLSelectElement>(".plandl-storey-select");
   const control = select?.closest<HTMLElement>(".plandl-storey-label");
   const storey = select && control ? syncStoreyPicker(select, control, plan) : undefined;
-  canvas.innerHTML = renderSvg(plan, { grid, clearances: showClearances, labels: showLabels, storey, keepGridSpace: true, units });
+  (stage?.drawing ?? canvas).innerHTML = renderSvg(plan, { grid, clearances: showClearances, labels: showLabels, storey, keepGridSpace: true, units, ...stage?.svgOptions(plan) });
+  stage?.show(plan, storey);
   // Several plans share a page: give each SVG title a unique id and the figure's description.
   const svg = canvas.querySelector("svg");
   const title = svg?.querySelector("title");

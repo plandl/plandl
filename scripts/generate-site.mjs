@@ -102,3 +102,5 @@ writeFileSync("docs/static/spec.txt", specification);
 const browserBundle = { bundle: true, format: "iife", platform: "browser", target: "es2022", minify: true };
 await build({ ...browserBundle, entryPoints: ["modules/playground/src/index.ts"], outfile: "docs/static/playground.js" });
 await build({ ...browserBundle, entryPoints: ["modules/playground/src/viewer.ts"], outfile: "docs/static/viewer.js" });
+// The 3D view with three.js, loaded by the two bundles above only when a reader turns 3D on (modules/playground/src/stage.ts).
+await build({ ...browserBundle, entryPoints: ["modules/renderer-3d/src/browser.ts"], outfile: "docs/static/plandl-3d.js", globalName: "PlanDL3D", legalComments: "eof" });

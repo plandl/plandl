@@ -10,6 +10,7 @@ docs/static/defaults.json
 docs/static/spec.txt
 docs/static/playground.js
 docs/static/viewer.js
+docs/static/plandl-3d.js
 .DS_Store
 .cache/
 packages/plandl/dist/

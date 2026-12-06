@@ -6,7 +6,8 @@
 {{- /* Load the plan viewer on pages whose source uses the plandl-view or plandl-step shortcodes. */ -}}
 {{- if or (strings.Contains .RawContent "plandl-view") (strings.Contains .RawContent "plandl-step") }}
 <link rel="stylesheet" href="{{ partial "versioned-url.html" "plandl-view.css" }}">
-<script defer src="{{ partial "versioned-url.html" "viewer.js" }}"></script>
+<link rel="stylesheet" href="{{ partial "versioned-url.html" "plandl-3d.css" }}">
+<script defer src="{{ partial "versioned-url.html" "viewer.js" }}" data-plandl-3d="{{ partial "versioned-url.html" "plandl-3d.js" }}"></script>
 {{- end }}
 {{- /* Umami analytics, production builds only (see params.umami in hugo.yaml). */ -}}
 {{- with and hugo.IsProduction site.Params.umami }}

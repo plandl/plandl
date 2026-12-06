@@ -259,6 +259,15 @@ function clearanceOverlay(plan: ResolvedPlan, frame: Frame): string {
   return output.join("");
 }
 
+/** Sunlit floor: warm translucent patches, so the floor and anything drawn on it still show through. */
+function sunlightOverlay(plan: ResolvedPlan, patches: NonNullable<RenderOptions["sunlight"]>, frame: Frame): string {
+  const storey = plan.storeys?.[0]?.name;
+  const shapes = patches
+    .filter((patch) => patch.storey === storey)
+    .map((patch) => polygon(patch.polygon, frame, 'fill="#f6ad55" fill-opacity="0.5" stroke="#dd6b20" stroke-width="10" stroke-opacity="0.6"'));
+  return ['<g class="plandl-sunlight">', ...shapes, "</g>"].join("");
+}
+
 export interface RenderOptions {
   /** Draw the grid lines with their index markers (X along the top, Y down the left). Off by default. */
   grid?: boolean;
@@ -278,6 +287,11 @@ export interface RenderOptions {
    * in whole ft² and lengths in feet and inches, to the nearest inch. The plan itself is unchanged.
    */
   units?: Units;
+  /**
+   * Floor patches to draw as sunlit, over the floors and under the walls: each a polygon in plan millimetres, on the
+   * named storey (or on the plan without storeys). @plandl/renderer-3d's sunPatches computes them. None by default.
+   */
+  sunlight?: ReadonlyArray<{ storey?: string; polygon: Point[] }>;
 }
 
 /**
@@ -516,6 +530,7 @@ function drawPart(
   for (const room of spaces) {
     if (room.type === "VOID") output.push(voidSymbol(room, inset, frame));
   }
+  if (options.sunlight) output.push(sunlightOverlay(plan, options.sunlight, frame));
   for (const wall of plan.walls) {
     if (wall.type === "TERRACE" && wall.rooms.some((name) => carports.has(name))) {
       output.push(line(wall.start, wall.end, frame, 'stroke="#4a5568" stroke-width="22" stroke-dasharray="120 70"'));

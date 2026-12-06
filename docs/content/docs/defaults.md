@@ -1,7 +1,7 @@
 ---
 title: Defaults
-seoTitle: "Wall thickness defaults"
-description: "Use DEFAULT to set inner, bearing, and outer wall thicknesses for a whole PlanDL plan: each setting, its built-in value, and what it changes."
+seoTitle: "Wall thickness, furniture and height defaults"
+description: "Use DEFAULT to set inner, bearing, and outer wall thicknesses for a whole PlanDL plan, and the standard furniture depths, clearances and heights the checker and the 3D view use."
 weight: 7
 ---
 
@@ -18,6 +18,41 @@ DEFAULT INNER_THICKNESS=120mm BEARING_THICKNESS=300mm OUTER_THICKNESS=450mm
 ```
 
 `DEFAULT` may appear once. Walls never get thinner from inner to bearing to outer: `INNER_THICKNESS` ≤ `BEARING_THICKNESS` ≤ `OUTER_THICKNESS`, counting the built-in values of any setting left out. So a plan with outer walls thinner than 250mm also sets `BEARING_THICKNESS`, even if it has no bearing lines.
+
+## Heights
+
+A plan states one height: each `STOREY`'s floor-to-floor `HEIGHT`. The [3D view](../3d-view/) and the [sunlight](../sunlight/) use the fixed heights below for everything else. They are not part of the language: no line sets them, and `plandl check` does not use them. All are measured up from the storey's finished floor.
+
+| Height | Value | What it is |
+|---|---:|---|
+| Storey | 3000mm | Floor-to-floor height of a `STOREY` without `HEIGHT`, and of a plan without `STOREY` |
+| Floor slab | 250mm | The floor structure at the bottom of each storey, inside its `HEIGHT`: a 3m storey has a 2.75m ceiling |
+| Door head | 2100mm | Top of a `DOOR` |
+| Opening head | 2100mm | Top of a doorless `OPENING` |
+| Window sill | 900mm | Bottom of a `WINDOW`'s glass |
+| Window head | 2100mm | Top of a `WINDOW`'s glass, level with the door heads |
+| Balcony guard | 1000mm | On the open edges of a `TERRACE` above the first storey |
+| Carport | 2400mm | Underside of a carport's roof, which is 150mm thick |
+
+In a storey too low for them, the heads come down to the ceiling, and a window keeps at least 300mm of glass.
+
+Furniture is shown as a block as tall as its type's standard height, the top of a worktop, a seat back or a mattress:
+
+| Height | Commands |
+|---:|---|
+| 0 | `POOL`: the water lies 150mm below the deck round it |
+| 350mm | `LOUNGER` |
+| 400mm | `TOILET` (the seat) |
+| 500mm | `TV_STAND` |
+| 550mm | `BED`, `BATHTUB`, and a bed's nightstands |
+| 750mm | `DESK`, `TABLE` |
+| 850mm | `SOFA`, `ARMCHAIR`, `WASHER`, `DISHWASHER` |
+| 900mm | `CABINET`, `SINK`, `OVEN`, `ISLAND`, `BENCH` (a sauna's upper bench) |
+| 700mm | `HEATER` |
+| 1450mm | `CAR` |
+| 1850mm | `FRIDGE` |
+| 2000mm | `SHOWER` (a 100mm tray under a glass enclosure) |
+| 2100mm | `WARDROBE` |
 
 ## Furniture depths
 

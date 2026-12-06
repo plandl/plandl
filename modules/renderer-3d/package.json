@@ -1,0 +1,29 @@
+{
+  "name": "@plandl/renderer-3d",
+  "version": "0.1.0",
+  "license": "MIT",
+  "author": "Dmitry Degtyarev <contact@plandl.org> (https://www.linkedin.com/in/mitek/)",
+  "description": "3D model, sun position and insolation for resolved PlanDL plans, and a three.js viewer",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./viewer": {
+      "types": "./dist/viewer.d.ts",
+      "import": "./dist/viewer.js"
+    }
+  },
+  "files": ["dist"],
+  "dependencies": {
+    "@plandl/core": "0.1.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0"
+  },
+  "engines": { "node": ">=26.13.0" }
+}

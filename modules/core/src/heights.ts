@@ -1,0 +1,95 @@
+import { DEFAULT_STOREY_HEIGHT } from "./defaults.js";
+import type { FurnitureType } from "./types.js";
+
+// Heights. A plan is drawn in plan view and says nothing about heights except each STOREY's floor-to-floor HEIGHT,
+// so the 3D view and the sunlight use these fixed values. They are not part of the language: no line sets them, and
+// check does not use them. All in mm, measured up from the finished floor of the storey.
+
+/** The floor structure at the bottom of every storey, inside its floor-to-floor height: ceiling height is HEIGHT less this. */
+export const SLAB_THICKNESS = 250;
+/** The top of a door opening (a door set's head). */
+export const DOOR_HEAD = 2100;
+/** The top of a doorless OPENING. */
+export const OPENING_HEAD = 2100;
+/** A window's sill: the bottom of the glass. */
+export const WINDOW_SILL = 900;
+/** A window's head: the top of the glass, level with the door heads. */
+export const WINDOW_HEAD = 2100;
+/** The guard round a TERRACE above the first storey (a balcony), on its edges that have no wall. */
+export const RAILING_HEIGHT = 1000;
+/** A carport: the underside of its roof, and the roof's thickness. */
+export const CARPORT_HEIGHT = 2400;
+export const CARPORT_ROOF_THICKNESS = 150;
+
+/** One height default, for the defaults page and `plandl defaults`. */
+export interface HeightEntry {
+  name: string;
+  value: number;
+  unit: "mm";
+  description: string;
+}
+
+export const HEIGHT_DEFINITIONS: readonly HeightEntry[] = [
+  { name: "STOREY_HEIGHT", value: DEFAULT_STOREY_HEIGHT, unit: "mm", description: "Floor-to-floor height of a storey without HEIGHT, and of a plan without STOREY" },
+  { name: "SLAB_THICKNESS", value: SLAB_THICKNESS, unit: "mm", description: "Floor structure, inside the floor-to-floor height: a 3m storey has a 2.75m ceiling" },
+  { name: "DOOR_HEAD", value: DOOR_HEAD, unit: "mm", description: "Top of a DOOR" },
+  { name: "OPENING_HEAD", value: OPENING_HEAD, unit: "mm", description: "Top of a doorless OPENING" },
+  { name: "WINDOW_SILL", value: WINDOW_SILL, unit: "mm", description: "Bottom of a WINDOW's glass" },
+  { name: "WINDOW_HEAD", value: WINDOW_HEAD, unit: "mm", description: "Top of a WINDOW's glass, level with the door heads" },
+  { name: "RAILING_HEIGHT", value: RAILING_HEIGHT, unit: "mm", description: "Guard on the open edges of a TERRACE above the first storey" },
+  { name: "CARPORT_HEIGHT", value: CARPORT_HEIGHT, unit: "mm", description: "Underside of a carport's roof" }
+] as const;
+
+/**
+ * How tall each piece of furniture stands, to its highest part: a worktop, a seat back, a mattress. Typical catalogue
+ * heights (Neufert, kitchen and furniture makers' standard units).
+ */
+export const FURNITURE_HEIGHTS: Readonly<Record<FurnitureType, number>> = Object.freeze({
+  BED: 550,
+  DESK: 750,
+  CABINET: 900,
+  SINK: 900,
+  FRIDGE: 1850,
+  OVEN: 900,
+  SOFA: 850,
+  ARMCHAIR: 850,
+  TV_STAND: 500,
+  TABLE: 750,
+  ISLAND: 900,
+  TOILET: 400,
+  SHOWER: 2000,
+  BATHTUB: 550,
+  WARDROBE: 2100,
+  WASHER: 850,
+  DISHWASHER: 850,
+  LOUNGER: 350,
+  CAR: 1450,
+  /** A sauna's upper bench, where bathers sit with their feet on a lower step. */
+  BENCH: 900,
+  /** A sauna heater (stove) with its stones. */
+  HEATER: 700,
+  /** The water lies below the deck (POOL_WATER_DROP), so a pool stands no height above the floor. */
+  POOL: 0
+});
+
+/** POOL: how far the water's surface lies below the deck round it, mm. */
+export const POOL_WATER_DROP = 150;
+
+/** A nightstand beside a BED, and a chair's seat at a TABLE or DESK, mm. */
+export const NIGHTSTAND_HEIGHT = 550;
+export const CHAIR_SEAT_HEIGHT = 450;
+
+/**
+ * The heights of one storey's openings, from its floor: a door, a doorless opening and a window's glass. A head never
+ * reaches past the ceiling, so in a low storey the heads drop to it and a window keeps at least 300mm of glass.
+ */
+export function openingHeights(storeyHeight: number): { door: number; opening: number; sill: number; head: number } {
+  const ceiling = storeyHeight - SLAB_THICKNESS;
+  const head = Math.min(WINDOW_HEAD, ceiling);
+  return {
+    door: Math.min(DOOR_HEAD, ceiling),
+    opening: Math.min(OPENING_HEAD, ceiling),
+    sill: Math.max(0, Math.min(WINDOW_SILL, head - 300)),
+    head
+  };
+}

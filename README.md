@@ -4,7 +4,7 @@
 
 **PlanDL 1.0 (work in progress).** Everything described here is version 1.0 of the language. It is still a draft: features are being added before 1.0 is released. Plans declare the version they are written in with `VERSION 1.0` on their first line.
 
-PlanDL is a small, strict, LLM-friendly language for grid-based floor plans. Plans define a rectangular grid, typed rooms and terraces by grid-index ranges, doors that connect named rooms, wall-attached furniture and windows, and wall thicknesses. The compiler validates the geometry, then checks the plan as a home: every room reachable, nothing in the way of a door, windows and fixtures where the room type needs them. Every warning carries the numbers needed to fix it. It infers dimensions, areas, and access, can write those facts back into the source, emits normalized JSON, and renders deterministic SVG.
+PlanDL is a small, strict, LLM-friendly language for grid-based floor plans. Plans define a rectangular grid, typed rooms and terraces by grid-index ranges, doors that connect named rooms, wall-attached furniture and windows, and wall thicknesses. The compiler validates the geometry, then checks the plan as a home: every room reachable, nothing in the way of a door, windows and fixtures where the room type needs them. Every warning carries the numbers needed to fix it. It infers dimensions, areas, and access, can write those facts back into the source, emits normalized JSON, and renders deterministic SVG. On [plandl.org](https://plandl.org/docs/3d-view/) every plan can also be turned into a 3D model, and lit by the [sun](https://plandl.org/docs/sunlight/) of a chosen place, day and time.
 
 The language exists so that AI agents can produce coherent floor plans. The grid and wall-relative placement remove most geometric errors; the checker reports the relational ones a model cannot see.
 
@@ -211,8 +211,9 @@ A door on an inner wall generates a mirrored definition for the adjoining room. 
 - `modules/parser` — line-oriented DSL parser.
 - `modules/core` — defaults, grid and room resolver, inference, normalized model, validation, and the relational checks.
 - `modules/renderer` — deterministic SVG renderer and furniture symbols.
+- `modules/renderer-3d` — the 3D view: a scene of solids built from the resolved plan, a three.js viewer, the sun's position (NOAA's equations) and the sunlit floor through windows.
 - `modules/cli` — `check` (`lint`), `infer`, `orient`, `compile`, `png`, `publish`, `describe`, `defaults`, `spec`, and `version` commands; `fonts/` holds the Roboto subset PNG text is set in.
-- `modules/playground` — the live browser editor used on the documentation front page.
+- `modules/playground` — the live browser editor used on the documentation front page, and the site's plan viewers with their 3D and Sun controls.
 - `examples` — open-plan, compound-room, diagonal-wall, terrace, single-storey and two-storey residential examples.
 - `packages/plandl` — the published [`plandl` npm package](https://www.npmjs.com/package/plandl): the CLI and workspaces bundled into one file by `npm run package:build` (`npm run package:pack` makes the tarball). The `@plandl/*` workspaces are internal.
 - `skills/plandl` — the agent skill installed by `npx skills add plandl/plandl`.
@@ -244,7 +245,7 @@ The maintainers publish plandl.org from a separate repository; this one holds no
 
 ## Project scope
 
-PlanDL 1.0 (work in progress) supports rectangular grids, typed rectangular and compound rooms, half rooms behind diagonal walls, terraces, several storeys on one grid joined by straight, L, U and C stairs with landings or winders, voids and overhangs, inner/bearing/outer walls, dimension, area and access inference, doors between named rooms, wall-attached furniture with clearances, windows, doors, openings, mirrored inner-door inference, relational checks, turning and mirroring a plan by rewriting its source, normalized JSON, and SVG. It does not currently target other off-grid geometry, curved rooms, automatic layout, DXF/PDF, IFC, or full BIM semantics.
+PlanDL 1.0 (work in progress) supports rectangular grids, typed rectangular and compound rooms, half rooms behind diagonal walls, terraces, several storeys on one grid joined by straight, L, U and C stairs with landings or winders, voids and overhangs, inner/bearing/outer walls, dimension, area and access inference, doors between named rooms, wall-attached furniture with clearances, windows, doors, openings, mirrored inner-door inference, relational checks, turning and mirroring a plan by rewriting its source, normalized JSON, SVG, and on the site a 3D preview with sunlight. It does not currently target other off-grid geometry, curved rooms, automatic layout, DXF/PDF, IFC, or full BIM semantics.
 
 ## License
 

@@ -1,0 +1,210 @@
+// node --test modules/renderer-3d/test/*.test.mjs (after npm run build) — the 3D model built from a resolved plan.
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+import { parsePlan } from "@plandl/parser";
+import { DOOR_HEAD, FURNITURE_HEIGHTS, POOL_WATER_DROP, resolvePlan, SLAB_THICKNESS, spaceContains, WINDOW_HEAD, WINDOW_SILL } from "@plandl/core";
+import { area, buildScene, clipConvex } from "@plandl/renderer-3d";
+
+function load(source) {
+  const parsed = parsePlan(source);
+  const plan = resolvePlan(parsed.document, parsed.diagnostics);
+  const errors = plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
+  assert.deepEqual(errors, []);
+  return plan;
+}
+
+// One 4 x 3m room: a window in its top wall, a door in its bottom wall, a table.
+const ROOM = [
+  "VERSION 1.0",
+  "GRID LINES_X=[4m] LINES_Y=[3m]",
+  "ROOM NAME=Room TYPE=LIVING X=[0,1] Y=[0,1]",
+  "WINDOW WALL=Room_TOP OFFSET=1000mm WIDTH=1200mm",
+  "DOOR BETWEEN=[OUTSIDE,Room] WIDTH=900mm AT=CENTER",
+  "TABLE WALL=Room_LEFT OFFSET=800mm PADDING=900mm WIDTH=1400mm"
+].join("\n") + "\n";
+
+const xRange = (solid) => [Math.min(...solid.footprint.map((p) => p.x)), Math.max(...solid.footprint.map((p) => p.x))];
+const yRange = (solid) => [Math.min(...solid.footprint.map((p) => p.y)), Math.max(...solid.footprint.map((p) => p.y))];
+/** No two edges that do not share a corner cross. */
+function simple(polygon) {
+  const n = polygon.length;
+  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + 1; j < n; j += 1) {
+      if (j === i + 1 || (i === 0 && j === n - 1)) continue;
+      const [a, b, c, d] = [polygon[i], polygon[(i + 1) % n], polygon[j], polygon[(j + 1) % n]];
+      if (cross(a, b, c) * cross(a, b, d) < -1e-3 && cross(c, d, a) * cross(c, d, b) < -1e-3) return false;
+    }
+  }
+  return true;
+}
+const diagonal = (solid) => solid.footprint.every((p, i, all) => {
+  const q = all[(i + 1) % all.length];
+  return Math.abs(p.x - q.x) > 1 && Math.abs(p.y - q.y) > 1;
+});
+const totalArea = (solids) => solids.reduce((sum, solid) => sum + area(solid.footprint), 0);
+const overlaps = (a, b) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 1e-6;
+
+test("one storey: walls from the floor to the slab above, a floor slab and a roof", () => {
+  const scene = buildScene(load(ROOM));
+  assert.deepEqual(scene.storeys, [{ elevation: 0, height: 3000 }]);
+  const walls = scene.solids.filter((solid) => solid.kind === "wall");
+  assert.ok(walls.length > 0);
+  for (const wall of walls) {
+    assert.equal(wall.bottom === 0 || wall.bottom === WINDOW_HEAD || wall.bottom === DOOR_HEAD, true, wall.id);
+    assert.ok(wall.top === 3000 - SLAB_THICKNESS || wall.top === WINDOW_SILL, wall.id);
+  }
+  const floor = scene.solids.filter((solid) => solid.kind === "slab" && solid.material === "floor");
+  assert.equal(floor.length, 1);
+  assert.deepEqual([floor[0].bottom, floor[0].top], [-SLAB_THICKNESS, 0]);
+  assert.deepEqual([xRange(floor[0]), yRange(floor[0])], [[0, 4000], [0, 3000]]);
+  const roof = scene.solids.filter((solid) => solid.kind === "roof" && solid.material === "roof" && solid.top === 3000);
+  assert.ok(roof.length > 0);
+  assert.ok(roof.every((solid) => solid.ceiling === true && solid.storey === 0));
+  assert.equal(scene.ground, -SLAB_THICKNESS);
+});
+
+test("a window is cut through its wall between sill and head, with glass in it", () => {
+  const plan = load(ROOM);
+  const scene = buildScene(plan);
+  const window = plan.openings.find((opening) => opening.type === "WINDOW");
+  const span = [Math.min(window.start.x, window.end.x), Math.max(window.start.x, window.end.x)];
+  // OFFSET runs along the inner face, which is the outer wall's inner part (half INNER_THICKNESS) in from the grid line.
+  assert.deepEqual(span, [1000 + window.faces.inside, 2200 + window.faces.inside]);
+  const glass = scene.solids.find((solid) => solid.kind === "window");
+  assert.deepEqual([glass.bottom, glass.top], [WINDOW_SILL, WINDOW_HEAD]);
+  assert.deepEqual(xRange(glass), span);
+  // Nothing of the wall is left in front of the glass.
+  const inTopWall = (solid) => solid.kind === "wall" && overlaps(yRange(solid), [2999, 3001]);
+  const blocking = scene.solids.filter((solid) => inTopWall(solid) && overlaps(xRange(solid), span) && solid.top > WINDOW_SILL && solid.bottom < WINDOW_HEAD);
+  assert.deepEqual(blocking.map((solid) => solid.id), []);
+  // Below the sill and above the head the wall goes on.
+  const sill = scene.solids.find((solid) => inTopWall(solid) && solid.id.endsWith(":sill"));
+  assert.deepEqual([xRange(sill), sill.bottom, sill.top], [span, 0, WINDOW_SILL]);
+  assert.ok(scene.solids.some((solid) => inTopWall(solid) && solid.bottom === WINDOW_HEAD && overlaps(xRange(solid), span)));
+});
+
+test("a door is cut from the floor to its head and shown closed between its jambs", () => {
+  const plan = load(ROOM);
+  const scene = buildScene(plan);
+  const door = plan.openings.find((opening) => opening.type === "DOOR");
+  const span = [Math.min(door.start.x, door.end.x), Math.max(door.start.x, door.end.x)];
+  const leaf = scene.solids.find((solid) => solid.kind === "door" && solid.material === "door");
+  assert.equal(leaf.bottom, 0);
+  assert.ok(leaf.top < DOOR_HEAD);
+  assert.deepEqual(xRange(leaf), [span[0] + 50, span[1] - 50]);
+  const jambs = scene.solids.filter((solid) => solid.kind === "door" && solid.material === "frame");
+  assert.equal(jambs.length, 2);
+  const head = scene.solids.find((solid) => solid.kind === "wall" && solid.bottom === DOOR_HEAD);
+  assert.deepEqual(xRange(head), span);
+  assert.ok(!scene.solids.some((solid) => solid.kind === "wall" && solid.bottom === 0 && overlaps(yRange(solid), [-1, 1]) && overlaps(xRange(solid), span)));
+});
+
+test("furniture is a block at its standard height", () => {
+  const plan = load(ROOM);
+  const table = buildScene(plan).solids.find((solid) => solid.kind === "furniture");
+  assert.equal(table.id, "furniture@6");
+  assert.deepEqual([table.bottom, table.top], [0, FURNITURE_HEIGHTS.TABLE]);
+  assert.equal(area(table.footprint), 1400 * 900);
+});
+
+test("two storeys: stacked at their elevations, the stair climbs one riser a step, the stairwell has no floor", () => {
+  const plan = load(readFileSync("examples/two-storey.plandl", "utf8"));
+  const scene = buildScene(plan);
+  assert.deepEqual(scene.storeys.map((storey) => [storey.name, storey.elevation, storey.height]), [["Ground", 0, 3200], ["Upper", 3200, 2800]]);
+  const upperWalls = scene.solids.filter((solid) => solid.kind === "wall" && solid.storey === 1);
+  assert.ok(upperWalls.every((wall) => wall.bottom >= 3200 && wall.top <= 6000 - SLAB_THICKNESS));
+  const stair = plan.stairs.find((space) => space.stair.part === "BOTTOM");
+  const steps = scene.solids.filter((solid) => solid.kind === "stair");
+  // A U stair with a flat landing: every riser but the last (the step onto the upper floor) is a step here.
+  assert.equal(steps.length, stair.stair.risers - 1);
+  const riser = stair.stair.rise / stair.stair.risers;
+  steps.forEach((step, index) => assert.ok(Math.abs(step.top - riser * (index + 1)) < 1e-6, step.id));
+  assert.ok(Math.abs(steps.at(-1).top + riser - 3200) < 1e-6);
+  // No floor over the stair on the upper storey.
+  const { minX, maxX, minY, maxY } = stair.bounds;
+  const upperFloor = scene.solids.filter((solid) => solid.kind === "slab" && solid.storey === 1 && solid.material === "floor");
+  assert.ok(upperFloor.length > 0);
+  for (const slab of upperFloor) {
+    assert.ok(!(overlaps(xRange(slab), [minX, maxX]) && overlaps(yRange(slab), [minY, maxY])), slab.id);
+  }
+  // The ground floor's porch is a terrace: paved, no roof over it.
+  assert.ok(scene.solids.some((solid) => solid.material === "terrace" && solid.top === 0));
+});
+
+test("every example builds: closed, non-empty solids with unique names", () => {
+  for (const file of readdirSync("examples").filter((name) => name.endsWith(".plandl"))) {
+    const scene = buildScene(load(readFileSync(`examples/${file}`, "utf8")));
+    const ids = new Set();
+    for (const solid of scene.solids) {
+      assert.ok(solid.top > solid.bottom, `${file} ${solid.id}`);
+      assert.ok(solid.footprint.length >= 3 && area(solid.footprint) > 0, `${file} ${solid.id}`);
+      assert.ok(simple(solid.footprint), `${file} ${solid.id} crosses itself`);
+      assert.ok(!ids.has(solid.id), `${file} ${solid.id} twice`);
+      ids.add(solid.id);
+    }
+  }
+});
+
+test("the same plan gives the same model", () => {
+  const plan = load(readFileSync("examples/reference-house.plandl", "utf8"));
+  assert.equal(JSON.stringify(buildScene(plan)), JSON.stringify(buildScene(plan)));
+});
+
+test("half rooms: floors and roofs follow the triangles, the outside half has none", () => {
+  const plan = load(readFileSync("examples/diagonal-walls.plandl", "utf8"));
+  const scene = buildScene(plan);
+  // 10.5 x 7m on the grid, less the half of the Bay's 2 x 3.5m rectangle that is outside.
+  const floors = scene.solids.filter((solid) => /^slab:0:\d+$/.test(solid.id));
+  const roofs = scene.solids.filter((solid) => /^slab:1:\d+$/.test(solid.id));
+  assert.ok(floors.every((solid) => solid.material === "floor") && roofs.every((solid) => solid.material === "roof"));
+  assert.ok(Math.abs(totalArea(floors) - (10500 * 7000 - 2000 * 3500 / 2)) < 1);
+  assert.ok(Math.abs(totalArea(roofs) - totalArea(floors)) < 1);
+  const bay = plan.rooms.find((room) => room.name === "Bay");
+  for (const solid of [...floors, ...roofs]) {
+    for (const point of solid.footprint) {
+      if (point.x > bay.bounds.minX + 1 && point.y > bay.bounds.minY + 1) assert.ok(spaceContains(bay, point), `${solid.id} reaches past the diagonal`);
+    }
+  }
+});
+
+test("diagonal walls stand along the diagonal, with their window and door cut into them", () => {
+  const scene = buildScene(load(readFileSync("examples/diagonal-walls.plandl", "utf8")));
+  const walls = scene.solids.filter((solid) => solid.kind === "wall" && diagonal(solid));
+  // The inner diagonal, round its door, and the outer one, round its window: pieces either side and over each.
+  assert.ok(walls.length >= 5, `${walls.length} diagonal wall pieces`);
+  const glass = scene.solids.find((solid) => solid.id === "window@26");
+  assert.ok(diagonal(glass));
+  assert.equal(glass.bottom, WINDOW_SILL);
+  assert.equal(glass.top, WINDOW_HEAD);
+  const sill = walls.find((solid) => solid.id.endsWith(":sill"));
+  assert.equal(sill.bottom, 0);
+  assert.equal(sill.top, WINDOW_SILL);
+  assert.ok(clipConvex(glass.footprint, sill.footprint).length > 0, "the glass stands in the wall");
+  const door = scene.solids.find((solid) => solid.id === "door@24");
+  assert.ok(diagonal(door));
+  const heads = walls.filter((solid) => solid.id.endsWith(":head"));
+  assert.ok(heads.some((head) => head.bottom === DOOR_HEAD && clipConvex(door.footprint, head.footprint).length > 0), "a head over the door");
+  assert.ok(!walls.some((solid) => solid.bottom < DOOR_HEAD && clipConvex(door.footprint, solid.footprint).length > 0), "nothing in the doorway");
+});
+
+test("sauna, pool and garage: bench and heater blocks, the pool's water below the deck, a shut garage door", () => {
+  const scene = buildScene(load(readFileSync("examples/sauna-pool-garage.plandl", "utf8")));
+  const byLine = (line) => scene.solids.find((solid) => solid.id === `furniture@${line}`);
+  assert.equal(byLine(36).top, FURNITURE_HEIGHTS.BENCH);
+  assert.equal(byLine(37).top, FURNITURE_HEIGHTS.HEATER);
+  const water = byLine(48);
+  assert.equal(water.material, "water");
+  assert.equal(water.top, -POOL_WATER_DROP);
+  assert.equal(water.bottom, -SLAB_THICKNESS);
+  // The terrace is paved round the pool, not under it: a hole as large as the water.
+  const terrace = scene.solids.filter((solid) => /^slab:0:\d+$/.test(solid.id) && solid.material === "terrace");
+  assert.ok(terrace.every((solid) => clipConvex(solid.footprint, water.footprint).length === 0));
+  assert.ok(Math.abs(totalArea(terrace) - (12000 * 7000 - area(water.footprint))) < 1);
+  // The sectional door: one panel across the whole 2.5m opening, up to the door head, without jambs.
+  const door = scene.solids.find((solid) => solid.id === "door@15");
+  assert.equal(door.top, DOOR_HEAD);
+  assert.deepEqual(xRange(door), [450, 2950]);
+  assert.ok(!scene.solids.some((solid) => solid.id.startsWith("door@15:")));
+});

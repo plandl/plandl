@@ -2,7 +2,7 @@
 title: Tooling
 seoTitle: "Tooling: the plandl CLI and npm packages"
 description: "The PlanDL toolchain: the plandl npm package and its commands check, png, compile, publish, infer, orient, describe, defaults, spec, and version, with JSON output for agent workflows."
-weight: 8
+weight: 10
 ---
 
 PlanDL provides deterministic output, normalized data, structured diagnostics, generated examples, and a compact specification suitable for agent workflows.
