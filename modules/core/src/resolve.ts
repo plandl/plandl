@@ -9,6 +9,7 @@ import {
   tableChairs,
   FURNITURE_CLEARANCES,
   FURNITURE_DEPTHS,
+  PLANTS,
   NIGHTSTAND_WIDTH,
   OVAL_TABLE_DEPTH,
   doorLeafWidth,
@@ -1080,7 +1081,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const tableShape = definition.furnitureType === "TABLE" ? definition.shape : undefined;
     const depth = definition.depth
       ? length(definition.depth, `${definition.furnitureType} DEPTH`, diagnostics)
-      : tableShape === "ROUND" ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : FURNITURE_DEPTHS[definition.furnitureType];
+      : tableShape === "ROUND" || PLANTS.includes(definition.furnitureType) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : FURNITURE_DEPTHS[definition.furnitureType];
     // A round top is as deep as it is wide; an oval one is longer along its wall than it is deep.
     if (tableShape === "ROUND" && Math.abs(depth - width) > EPSILON) {
       report(diagnostics, "INVALID_PARAMETER", `A ROUND TABLE is WIDTH across both ways, but its DEPTH ${mmText(depth)} differs from its WIDTH ${mmText(width)}. Leave DEPTH out, or write SHAPE=OVAL for a table longer than it is deep.`, definition.location);
