@@ -10,6 +10,7 @@ import {
   HalfFloatType,
   FrontSide,
   HemisphereLight,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -18,6 +19,7 @@ import {
   PlaneGeometry,
   PointLight,
   PMREMGenerator,
+  Quaternion,
   Raycaster,
   Scene,
   SRGBColorSpace,
@@ -433,27 +435,24 @@ export class PlanViewer3D {
   /**
    * Moves the camera smoothly to a view: its position, the point it looks at and its field of view, eased in and out
    * over `duration` ms; at once for a reader who asks for reduced motion. `done` runs when it is there.
+   * The camera turns from its own orientation to the end one along the shortest rotation. Aiming it at a point moving
+   * between the two would leave its roll undefined when it looks almost straight down: the top view would spin round
+   * in the last moments of the flight from the way the walker faced to the top of the drawing up.
    */
   private fly(to: { position: Vector3; target: Vector3; fov: number }, duration: number, done?: () => void): void {
     this.cancelFlight();
-    const from = {
-      position: this.camera.position.clone(),
-      // Start looking where the camera looks now, as far off as the point it ends looking at.
-      target: this.camera.position.clone().add(this.camera.getWorldDirection(new Vector3()).multiplyScalar(Math.max(1, this.camera.position.distanceTo(to.target)))),
-      fov: this.camera.fov
-    };
+    const from = { position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(), fov: this.camera.fov };
+    const turned = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(to.position, to.target, this.camera.up));
     const instant = duration <= 0 || reducedMotion();
     this.controls.enabled = false;
     const start = performance.now();
-    const target = new Vector3();
     const step = (now: number): void => {
       const t = instant ? 1 : Math.min(1, (now - start) / duration);
       const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       this.camera.position.lerpVectors(from.position, to.position, eased);
-      target.lerpVectors(from.target, to.target, eased);
+      this.camera.quaternion.slerpQuaternions(from.quaternion, turned, eased);
       this.camera.fov = from.fov + (to.fov - from.fov) * eased;
       this.camera.updateProjectionMatrix();
-      this.camera.lookAt(target);
       if (t < 1) {
         this.flight = requestAnimationFrame(step);
         this.render();
