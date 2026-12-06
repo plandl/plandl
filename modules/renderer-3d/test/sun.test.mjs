@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parsePlan } from "@plandl/parser";
-import { resolvePlan, WINDOW_HEAD, WINDOW_SILL } from "@plandl/core";
+import { readFileSync } from "node:fs";
+import { resolvePlan, spaceContains, WINDOW_HEAD, WINDOW_SILL } from "@plandl/core";
 import { area, CITIES, solarPosition, sunInstant, sunPatches, sunPosition, sunVector } from "@plandl/renderer-3d";
 
 const close = (actual, expected, tolerance, label) =>
@@ -90,4 +91,20 @@ test("lower sun at a slant: the patch is cut where it reaches the far wall", () 
   for (const point of patch.polygon) {
     assert.ok(point.x >= 0 && point.x <= 4000 && point.y >= 0 && point.y <= 3000, JSON.stringify(point));
   }
+});
+
+test("a window in a diagonal wall lights the half room behind it, and nothing past the diagonal", () => {
+  const parsed = parsePlan(readFileSync("examples/diagonal-walls.plandl", "utf8"));
+  const plan = resolvePlan(parsed.document, parsed.diagnostics);
+  const bay = plan.rooms.find((room) => room.name === "Bay");
+  const living = plan.rooms.find((room) => room.name === "Living");
+  // The Bay's diagonal faces up and right on the drawing: a sun from the north-east shines through it.
+  const patches = sunPatches(plan, { azimuth: 60, altitude: 35 }, 0).filter((patch) => patch.line === 26);
+  assert.ok(patches.length > 0 && patches.every((patch) => patch.room === "Living"));
+  assert.ok(patches.reduce((sum, patch) => sum + area(patch.polygon), 0) > 1e6);
+  for (const point of patches.flatMap((patch) => patch.polygon)) {
+    assert.ok(spaceContains(bay, point) || spaceContains(living, point), `(${point.x}, ${point.y}) is outside`);
+  }
+  // From the south-west the same window gets no sun.
+  assert.equal(sunPatches(plan, { azimuth: 240, altitude: 35 }, 0).filter((patch) => patch.line === 26).length, 0);
 });

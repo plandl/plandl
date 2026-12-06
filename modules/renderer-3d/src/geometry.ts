@@ -71,3 +71,41 @@ export function tidy(polygon: readonly Point[]): Point[] {
   const round = (value: number): number => Math.round(value * 10) / 10 + 0;
   return polygon.map((point) => ({ x: round(point.x), y: round(point.y) }));
 }
+
+/** The part of `polygon` on the left of the line from `a` to `b` (looking from `a` to `b`), or on its right. */
+function halfPlane(polygon: readonly Point[], a: Point, b: Point, left: boolean): Point[] {
+  const side = (p: Point): number => ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) * (left ? 1 : -1);
+  const output: Point[] = [];
+  for (let k = 0; k < polygon.length; k += 1) {
+    const current = polygon[k]!;
+    const previous = polygon[(k + polygon.length - 1) % polygon.length]!;
+    const dc = side(current);
+    const dp = side(previous);
+    if (dc >= -EPSILON) {
+      if (dp < -EPSILON) output.push(crossing(previous, current, dp, dc));
+      output.push(current);
+    } else if (dp >= -EPSILON) {
+      output.push(crossing(previous, current, dp, dc));
+    }
+  }
+  return area(output) > EPSILON ? dedupe(output) : [];
+}
+
+/**
+ * The convex polygon `subject` less the convex polygon `hole`, as convex pieces: the part outside each edge of the
+ * hole in turn, each piece cut from what is left.
+ */
+export function subtractConvex(subject: readonly Point[], hole: readonly Point[]): Point[][] {
+  if (clipConvex(subject, hole).length === 0) return [[...subject]];
+  const edges = anticlockwise(hole);
+  const pieces: Point[][] = [];
+  let rest: Point[] = [...subject];
+  for (let index = 0; index < edges.length && rest.length > 0; index += 1) {
+    const a = edges[index]!;
+    const b = edges[(index + 1) % edges.length]!;
+    const outside = halfPlane(rest, a, b, false);
+    if (outside.length > 0 && area(outside) > 1) pieces.push(outside);
+    rest = halfPlane(rest, a, b, true);
+  }
+  return pieces;
+}

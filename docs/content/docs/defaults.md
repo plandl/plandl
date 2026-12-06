@@ -40,13 +40,15 @@ Furniture is shown as a block as tall as its type's standard height, the top of 
 
 | Height | Commands |
 |---:|---|
+| 0 | `POOL`: the water lies 150mm below the deck round it |
 | 350mm | `LOUNGER` |
 | 400mm | `TOILET` (the seat) |
 | 500mm | `TV_STAND` |
 | 550mm | `BED`, `BATHTUB`, and a bed's nightstands |
 | 750mm | `DESK`, `TABLE` |
 | 850mm | `SOFA`, `ARMCHAIR`, `WASHER`, `DISHWASHER` |
-| 900mm | `CABINET`, `SINK`, `OVEN`, `ISLAND` |
+| 900mm | `CABINET`, `SINK`, `OVEN`, `ISLAND`, `BENCH` (a sauna's upper bench) |
+| 700mm | `HEATER` |
 | 1450mm | `CAR` |
 | 1850mm | `FRIDGE` |
 | 2000mm | `SHOWER` (a 100mm tray under a glass enclosure) |

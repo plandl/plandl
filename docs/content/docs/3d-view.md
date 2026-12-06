@@ -25,12 +25,12 @@ The **Storey** menu cuts the model away above the storey you pick, so you can lo
 
 The model is built from the plan the checker resolves, the same one the drawing comes from, not from the drawing itself:
 
-- **Walls** stand on the grid lines at their real thicknesses: inner, bearing and outer walls are placed exactly as in the drawing, including the outer wall's inner part. Their tops are dark, like the walls of the drawing.
-- **Windows** are cut through their wall from the sill to the head and glazed. **Doors** are cut from the floor to the head and shown closed, with a jamb on each side. **Openings** are cut from the floor to their head.
-- **Floors** are slabs under every room and stair. Each storey stands at its elevation, `HEIGHT` apart, and its floor slab is the ceiling of the storey below. A stairwell and a `VOID` leave a hole in the floor. Where a lower storey has nothing above it, a roof slab covers it.
+- **Walls** stand on the grid lines at their real thicknesses: inner, bearing and outer walls are placed exactly as in the drawing, including the outer wall's inner part. A half room's diagonal wall runs along its diagonal, mitred where it meets the others. Their tops are dark, like the walls of the drawing.
+- **Windows** are cut through their wall from the sill to the head and glazed. **Doors** are cut from the floor to the head and shown closed, with a jamb on each side; a garage door is one shut panel across its opening. **Openings** are cut from the floor to their head.
+- **Floors** are slabs under every room and stair, cut along the diagonal under a half room. Each storey stands at its elevation, `HEIGHT` apart, and its floor slab is the ceiling of the storey below. A stairwell and a `VOID` leave a hole in the floor. Where a lower storey has nothing above it, a roof slab covers it.
 - **Stairs** are solid steps, one riser up from the last, with the risers, goings, landings and winders that `plandl check` worked out. The last riser is the step onto the floor above.
 - **Furniture** is a block at its standard height. A bed's nightstands and a corner sofa's end are blocks too, and a shower is a tray with a glass enclosure.
-- **Terraces** are paved. A terrace above the first storey, a balcony, gets a 1m guard on its open edges.
+- **Terraces** are paved. A `POOL` is water a little below the deck, in a hole in the terrace or floor; it casts no shadow. A terrace above the first storey, a balcony, gets a 1m guard on its open edges.
 - **Carports** stand on their posts, with a flat roof over the carport.
 
 It is a preview, not a model for construction. Roofs are flat, doors are always closed, and walls have no lintels, sills or skirting. Stairs have no handrails, and table chairs are not shown.

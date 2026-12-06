@@ -47,10 +47,13 @@ const COLOURS: Readonly<Record<Material, string>> = {
   soft: "#8fa3b8",
   sanitary: "#fbfcfd",
   appliance: "#c3ccd6",
-  car: "#3f6aa6"
+  car: "#3f6aa6",
+  water: "#4f9fd6"
 };
 
 const SEE_THROUGH: ReadonlySet<Material> = new Set(["glass", "railing"]);
+/** Glass and guards let light through; a pool's water lies below the deck and shades nothing. */
+const NO_SHADOW: ReadonlySet<Material> = new Set([...SEE_THROUGH, "water"]);
 
 /** Where the sun is, and which way north points on the drawing (degrees clockwise from its top). */
 export interface ViewSun {
@@ -163,7 +166,7 @@ export class PlanViewer3D {
       const seeThrough = SEE_THROUGH.has(name);
       this.materials.set(name, new MeshStandardMaterial({
         color: colour,
-        roughness: name === "glass" ? 0.1 : 0.85,
+        roughness: name === "glass" ? 0.1 : name === "water" ? 0.25 : 0.85,
         metalness: 0,
         transparent: seeThrough,
         opacity: name === "glass" ? 0.3 : seeThrough ? 0.55 : 1,
@@ -201,7 +204,7 @@ export class PlanViewer3D {
       geometry.setAttribute("normal", new BufferAttribute(new Float32Array(bucket.normals), 3));
       geometry.computeBoundingSphere();
       const mesh = new Mesh(geometry, this.materials.get(bucket.material)!);
-      mesh.castShadow = !SEE_THROUGH.has(bucket.material);
+      mesh.castShadow = !NO_SHADOW.has(bucket.material);
       mesh.receiveShadow = !SEE_THROUGH.has(bucket.material);
       bucket.mesh = mesh;
       bucket.positions = [];
@@ -225,9 +228,9 @@ export class PlanViewer3D {
     const cut = Math.min(options.storey ?? highest, highest);
     for (const bucket of this.buckets) {
       const shown = bucket.storey < cut || (bucket.storey === cut && (!bucket.ceiling || options.roof === true));
-      // A cut-away solid still shades what is below it; see-through ones cast no shadow, so they simply go.
+      // A cut-away solid still shades what is below it; those that cast no shadow simply go.
       bucket.mesh!.material = shown ? this.materials.get(bucket.material)! : this.ghost;
-      bucket.mesh!.visible = shown || !SEE_THROUGH.has(bucket.material);
+      bucket.mesh!.visible = shown || !NO_SHADOW.has(bucket.material);
     }
     this.light.visible = true;
     const sun = options.sun;

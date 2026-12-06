@@ -63,8 +63,17 @@ export const FURNITURE_HEIGHTS: Readonly<Record<FurnitureType, number>> = Object
   WASHER: 850,
   DISHWASHER: 850,
   LOUNGER: 350,
-  CAR: 1450
+  CAR: 1450,
+  /** A sauna's upper bench, where bathers sit with their feet on a lower step. */
+  BENCH: 900,
+  /** A sauna heater (stove) with its stones. */
+  HEATER: 700,
+  /** The water lies below the deck (POOL_WATER_DROP), so a pool stands no height above the floor. */
+  POOL: 0
 });
+
+/** POOL: how far the water's surface lies below the deck round it, mm. */
+export const POOL_WATER_DROP = 150;
 
 /** A nightstand beside a BED, and a chair's seat at a TABLE or DESK, mm. */
 export const NIGHTSTAND_HEIGHT = 550;

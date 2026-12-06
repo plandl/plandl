@@ -1,6 +1,6 @@
-import { allSpaces, inwardOf, openingHeights, storeyPlan, DEFAULT_STOREY_HEIGHT } from "@plandl/core";
+import { allSpaces, openingHeights, openingInward, spaceContains, spaceOutline, storeyPlan, DEFAULT_STOREY_HEIGHT } from "@plandl/core";
 import type { Point, ResolvedOpening, ResolvedPlan, ResolvedRoom } from "@plandl/core";
-import { clipConvex, EPSILON, rectangle, tidy } from "./geometry.js";
+import { clipConvex, EPSILON, tidy } from "./geometry.js";
 import { sunVector } from "./sun.js";
 
 // Where direct sunlight reaches the floor through windows and doorless openings in walls to the outside, drawn on
@@ -24,9 +24,11 @@ function isHole(space: ResolvedRoom): boolean {
   return space.type === "VOID" || space.stair?.part === "TOP";
 }
 
+/** Whether a point lies inside a space: its rectangle, and for a half room its side of the diagonal. */
 function contains(space: ResolvedRoom, point: Point): boolean {
   const { minX, maxX, minY, maxY } = space.bounds;
-  return point.x > minX + EPSILON && point.x < maxX - EPSILON && point.y > minY + EPSILON && point.y < maxY - EPSILON;
+  const inBox = point.x > minX + EPSILON && point.x < maxX - EPSILON && point.y > minY + EPSILON && point.y < maxY - EPSILON;
+  return inBox && (!space.half || spaceContains(space, point));
 }
 
 /**
@@ -65,7 +67,7 @@ function throughOpening(
   reach: number,
   [low, high]: [number, number]
 ): Array<{ room: string; polygon: Point[] }> {
-  const named = inwardOf(opening.side);
+  const named = openingInward(opening);
   const middle = { x: (opening.start.x + opening.end.x) / 2, y: (opening.start.y + opening.end.y) / 2 };
   const probe = (sign: number, face: number): Point => ({ x: middle.x + named.x * sign * (face + 50), y: middle.y + named.y * sign * (face + 50) });
   const inside = interior.find((space) => contains(space, probe(1, opening.faces.inside)));
@@ -92,8 +94,7 @@ function throughOpening(
   const members = interior.filter((space) => space.compound === room.compound && !isHole(space));
   const pieces: Array<{ room: string; polygon: Point[] }> = [];
   for (const member of members) {
-    const { minX, maxX, minY, maxY } = member.bounds;
-    const piece = clipConvex(lit, rectangle(minX, minY, maxX, maxY));
+    const piece = clipConvex(lit, spaceOutline(member));
     if (piece.length === 0) continue;
     pieces.push({ room: member.compound, polygon: tidy(piece) });
   }

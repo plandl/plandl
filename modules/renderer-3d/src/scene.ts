@@ -8,18 +8,21 @@ import {
   doorFrame,
   FURNITURE_HEIGHTS,
   HEIGHT_DEFINITIONS,
-  inwardOf,
+  isDiagonal,
   NIGHTSTAND_HEIGHT,
   openingHeights,
+  openingInward,
+  POOL_WATER_DROP,
   RAILING_HEIGHT,
   SLAB_THICKNESS,
   stairFrame,
+  spaceOutline,
   storeyPlan,
   treadsPerFlight,
   wallPoints
 } from "@plandl/core";
 import type { FurnitureType, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall } from "@plandl/core";
-import { area, clipConvex, EPSILON, rectangle, tidy } from "./geometry.js";
+import { area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
 
 // The 3D model of a plan, as plain data: every solid is a floor polygon (plan millimetres, X right, Y up) raised
 // between two heights (Z up, 0 at the first storey's floor). It is built from the resolved plan, never from the SVG,
@@ -47,7 +50,8 @@ export type Material =
   | "soft"
   | "sanitary"
   | "appliance"
-  | "car";
+  | "car"
+  | "water";
 
 export type SolidKind =
   | "wall"
@@ -122,23 +126,61 @@ function lookup(values: readonly number[], value: number): number {
   return values.findIndex((candidate) => Math.abs(candidate - value) < 1e-6);
 }
 
-/** What occupies each grid cell of one storey. */
-function cellsOf(plan: ResolvedPlan, part: ResolvedPlan): Map<string, CellKind> {
+/**
+ * What occupies one storey: each grid cell a whole space fills, and the triangles of the half rooms, which split the
+ * cells of their rectangle along a diagonal (with another half room or with the outside).
+ */
+interface Occupancy {
+  cells: Map<string, CellKind>;
+  halves: Array<{ outline: Point[]; kind: CellKind; cells: string[] }>;
+}
+
+function kindOf(space: ResolvedRoom): CellKind {
+  return space.type === "ROOM" ? "room"
+    : space.type === "VOID" ? "void"
+    : space.type === "STAIR" ? (space.stair?.part === "TOP" ? "stair-top" : "stair-bottom")
+    : space.terraceType === "CARPORT" ? "carport" : "terrace";
+}
+
+function occupancyOf(plan: ResolvedPlan, part: ResolvedPlan): Occupancy {
   const grid = plan.grid!;
-  const cells = new Map<string, CellKind>();
+  const occupancy: Occupancy = { cells: new Map(), halves: [] };
   for (const space of allSpaces(part)) {
-    const kind: CellKind = space.type === "ROOM" ? "room"
-      : space.type === "VOID" ? "void"
-      : space.type === "STAIR" ? (space.stair?.part === "TOP" ? "stair-top" : "stair-bottom")
-      : space.terraceType === "CARPORT" ? "carport" : "terrace";
     const i0 = lookup(grid.x, space.bounds.minX);
     const i1 = lookup(grid.x, space.bounds.maxX);
     const j0 = lookup(grid.y, space.bounds.minY);
     const j1 = lookup(grid.y, space.bounds.maxY);
     if (i0 < 0 || i1 < 0 || j0 < 0 || j1 < 0) continue;
-    for (let i = i0; i < i1; i += 1) for (let j = j0; j < j1; j += 1) cells.set(`${i},${j}`, kind);
+    const cells: string[] = [];
+    for (let i = i0; i < i1; i += 1) for (let j = j0; j < j1; j += 1) cells.push(`${i},${j}`);
+    if (space.half) occupancy.halves.push({ outline: spaceOutline(space), kind: kindOf(space), cells });
+    else for (const cell of cells) occupancy.cells.set(cell, kindOf(space));
   }
-  return cells;
+  return occupancy;
+}
+
+/** The pieces of one grid cell and what occupies each: the whole cell, or the triangles of half rooms in it. */
+function cellPieces(occupancy: Occupancy | undefined, cell: string, rect: Point[]): Array<{ polygon: Point[]; kind: CellKind }> {
+  if (!occupancy) return [];
+  const whole = occupancy.cells.get(cell);
+  if (whole) return [{ polygon: rect, kind: whole }];
+  return occupancy.halves.filter((half) => half.cells.includes(cell))
+    .map((half) => ({ polygon: clipConvex(rect, half.outline), kind: half.kind }))
+    .filter((piece) => piece.polygon.length >= 3);
+}
+
+type SlabKey = "floor" | "terrace" | "carport" | "roof";
+
+/** The slab under a space of the storey above: its floor, or none for a stairwell or a void. */
+function slabAbove(kind: CellKind | undefined): SlabKey | undefined {
+  if (kind === "room" || kind === "stair-bottom") return "floor";
+  if (kind === "terrace" || kind === "carport") return kind;
+  return undefined;
+}
+
+/** Whether a space of the storey below needs a roof when nothing stands over it. */
+function roofed(kind: CellKind | undefined): boolean {
+  return kind === "room" || kind === "stair-bottom" || kind === "stair-top" || kind === "void";
 }
 
 /** Groups grid cells with the same key into rectangles: runs along X, then runs of equal rows along Y. */
@@ -177,77 +219,116 @@ function horizontal(wall: { start: Point; end: Point }): boolean {
   return Math.abs(wall.start.y - wall.end.y) < EPSILON;
 }
 
+/** A wall's length and the unit vector from its start to its end. */
+function direction(wall: { start: Point; end: Point }): { length: number; along: Point } {
+  const dx = wall.end.x - wall.start.x;
+  const dy = wall.end.y - wall.start.y;
+  const length = Math.hypot(dx, dy) || 1;
+  return { length, along: { x: dx / length, y: dy / length } };
+}
+
 function key(point: Point): string {
   return `${Math.round(point.x * 1000)}:${Math.round(point.y * 1000)}`;
 }
 
-/** The squares where two or more walls meet, as the 2D renderer fills them, with whether an outer wall meets there. */
+/**
+ * Where a diagonal meets other walls, as the 2D renderer draws it: each pair of neighbouring walls round the point is
+ * mitred, the faces that look at each other carried on until they meet, and a very sharp corner is cut off square.
+ */
+function mitredJoin(at: Point, ends: Array<{ wall: ResolvedWall; corners: [Point, Point] }>): Point[] {
+  const arms = ends.map(({ wall, corners }) => {
+    const far = key(wall.start) === key(at) ? wall.end : wall.start;
+    const span = Math.hypot(far.x - at.x, far.y - at.y);
+    const along = { x: (far.x - at.x) / span, y: (far.y - at.y) / span };
+    const left = (point: Point): number => along.x * (point.y - at.y) - along.y * (point.x - at.x);
+    const [right, leftCorner] = left(corners[0]) > left(corners[1]) ? [corners[1], corners[0]] : corners;
+    return { along, right, left: leftCorner, angle: Math.atan2(along.y, along.x), thickness: wall.thickness };
+  }).sort((a, b) => a.angle - b.angle);
+  const meet = (p: Point, d: Point, q: Point, e: Point): Point | undefined => {
+    const cross = d.x * e.y - d.y * e.x;
+    if (Math.abs(cross) < 1e-9) return undefined;
+    const t = ((q.x - p.x) * e.y - (q.y - p.y) * e.x) / cross;
+    return { x: p.x + d.x * t, y: p.y + d.y * t };
+  };
+  const points: Point[] = [];
+  arms.forEach((arm, index) => {
+    const next = arms[(index + 1) % arms.length]!;
+    points.push(arm.right, arm.left);
+    const mitre = meet(arm.left, arm.along, next.right, next.along);
+    if (mitre && Math.hypot(mitre.x - at.x, mitre.y - at.y) <= 3 * Math.max(arm.thickness, next.thickness)) points.push(mitre);
+  });
+  return points;
+}
+
+/**
+ * The squares where two or more walls meet, as the 2D renderer fills them, with whether an outer wall meets there.
+ * Where a diagonal meets them the join is mitred instead.
+ */
 function wallJoins(walls: ResolvedWall[]): Array<{ square: Point[]; outer: boolean }> {
-  const ends = new Map<string, { count: number; outer: boolean; points: Point[] }>();
+  const ends = new Map<string, { at: Point; count: number; outer: boolean; diagonal: boolean; points: Point[]; ends: Array<{ wall: ResolvedWall; corners: [Point, Point] }> }>();
   for (const wall of walls) {
     const points = wallPoints(wall);
     for (const [end, indices] of [[wall.start, [0, 3]], [wall.end, [1, 2]]] as const) {
-      const join = ends.get(key(end)) ?? { count: 0, outer: false, points: [] };
+      const join = ends.get(key(end)) ?? { at: end, count: 0, outer: false, diagonal: false, points: [], ends: [] };
       join.count += 1;
       join.outer ||= wall.type === "OUTER";
+      join.diagonal ||= isDiagonal(wall);
       join.points.push(...indices.map((index) => points[index]!));
+      join.ends.push({ wall, corners: [points[indices[0]]!, points[indices[1]]!] });
       ends.set(key(end), join);
     }
   }
-  return [...ends.values()].filter((join) => join.count >= 2).map((join) => {
+  return [...ends.values()].filter((join) => join.count >= 2).flatMap((join) => {
+    if (join.diagonal) {
+      // The mitred outline runs back and forth across the walls' ends, which the 2D fill rule covers; here it is a fan
+      // of triangles from the point the walls meet at.
+      const outline = mitredJoin(join.at, join.ends);
+      return outline.map((point, index) => [join.at, point, outline[(index + 1) % outline.length]!])
+        .filter((triangle) => area(triangle) > 1)
+        .map((square) => ({ square, outer: join.outer }));
+    }
     const xs = join.points.map((point) => point.x);
     const ys = join.points.map((point) => point.y);
-    return { square: rectangle(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)), outer: join.outer };
+    return [{ square: rectangle(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)), outer: join.outer }];
   });
 }
 
-/** The interval an opening takes along its grid line. */
-function span(opening: { start: Point; end: Point }, alongX: boolean): [number, number] {
-  const a = alongX ? opening.start.x : opening.start.y;
-  const b = alongX ? opening.end.x : opening.end.y;
-  return [Math.min(a, b), Math.max(a, b)];
-}
-
-/** Openings in a wall: on its grid line and overlapping it. Mirrored copies of one door are merged. */
+/**
+ * Openings in a wall, as distances from its start: on its line (a grid line, or a half room's grid diagonal) and
+ * overlapping it. Mirrored copies of one door are merged.
+ */
 function openingsIn(wall: ResolvedWall, openings: ResolvedOpening[]): Array<{ from: number; to: number; opening: ResolvedOpening }> {
-  const alongX = horizontal(wall);
-  const fixed = alongX ? wall.start.y : wall.start.x;
-  const [low, high] = span(wall, alongX);
+  const { length, along } = direction(wall);
+  const at = (point: Point): number => (point.x - wall.start.x) * along.x + (point.y - wall.start.y) * along.y;
+  const off = (point: Point): number => Math.abs((point.x - wall.start.x) * along.y - (point.y - wall.start.y) * along.x);
   const found: Array<{ from: number; to: number; opening: ResolvedOpening }> = [];
   for (const opening of openings) {
-    const openingAlongX = opening.side === "TOP" || opening.side === "BOTTOM";
-    if (openingAlongX !== alongX) continue;
-    if (Math.abs((alongX ? opening.start.y : opening.start.x) - fixed) > EPSILON) continue;
-    const [from, to] = span(opening, alongX);
-    const a = Math.max(from, low);
-    const b = Math.min(to, high);
+    if (off(opening.start) > 0.5 || off(opening.end) > 0.5) continue;
+    const a = Math.max(Math.min(at(opening.start), at(opening.end)), 0);
+    const b = Math.min(Math.max(at(opening.start), at(opening.end)), length);
     if (b - a <= EPSILON) continue;
-    if (found.some((item) => Math.abs(item.from - a) < EPSILON && Math.abs(item.to - b) < EPSILON)) continue;
+    if (found.some((item) => Math.abs(item.from - a) < 1e-3 && Math.abs(item.to - b) < 1e-3)) continue;
     found.push({ from: a, to: b, opening });
   }
   return found.sort((x, y) => x.from - y.from);
 }
 
-/** A wall's polygon between two positions along it. */
+/** A wall's polygon between two distances from its start. */
 function wallSlice(wall: ResolvedWall, from: number, to: number): Point[] {
-  const points = wallPoints(wall);
-  const alongX = horizontal(wall);
-  const across = points.map((point) => alongX ? point.y : point.x);
-  const low = Math.min(...across);
-  const high = Math.max(...across);
-  return alongX ? rectangle(from, low, to, high) : rectangle(low, from, high, to);
+  const [p0, p1, p2, p3] = wallPoints(wall) as [Point, Point, Point, Point];
+  const { length } = direction(wall);
+  const lerp = (a: Point, b: Point, t: number): Point => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  return [lerp(p0, p1, from / length), lerp(p0, p1, to / length), lerp(p3, p2, to / length), lerp(p3, p2, from / length)];
 }
 
 /**
- * An opening's own frame: `along` from its low end to its high end, `inward` into its named room, and the middle of
- * the wall's thickness. A rectangle a0..a1 along it and d0..d1 across, measured from the grid line.
+ * An opening's own frame: `along` from its start to its end, `inward` into its named room (across a diagonal too),
+ * and the middle of the wall's thickness. A rectangle a0..a1 along it and d0..d1 across, measured from its line.
  */
 function openingFrame(opening: ResolvedOpening): (a0: number, a1: number, d0: number, d1: number) => Point[] {
-  const alongX = opening.side === "TOP" || opening.side === "BOTTOM";
-  const inward = inwardOf(opening.side);
-  const [low] = span(opening, alongX);
-  const origin = alongX ? { x: low, y: opening.start.y } : { x: opening.start.x, y: low };
-  const along = alongX ? { x: 1, y: 0 } : { x: 0, y: 1 };
+  const inward = openingInward(opening);
+  const origin = opening.start;
+  const { along } = direction(opening);
   return (a0, a1, d0, d1) => {
     const at = (a: number, d: number): Point => ({ x: origin.x + along.x * a + inward.x * d, y: origin.y + along.y * a + inward.y * d });
     return [at(a0, d0), at(a1, d0), at(a1, d1), at(a0, d1)];
@@ -273,8 +354,14 @@ const FURNITURE_MATERIALS: Readonly<Record<FurnitureType, Material>> = {
   WASHER: "appliance",
   DISHWASHER: "appliance",
   LOUNGER: "soft",
-  CAR: "car"
+  CAR: "car",
+  BENCH: "wood",
+  HEATER: "appliance",
+  POOL: "water"
 };
+
+/** A garage door's panel, shut, mm thick. */
+const GARAGE_DOOR_PANEL = 50;
 
 /** A shower tray under its glass enclosure, mm. */
 const SHOWER_TRAY = 100;
@@ -349,7 +436,8 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
   if (plan.diagnostics.some((diagnostic) => diagnostic.severity === "error")) throw new Error("Cannot build a 3D model of a plan with errors.");
   if (!plan.grid) throw new Error("Cannot build a 3D model of a plan without a grid.");
   const storeys = storeysOf(plan);
-  const cells = storeys.map((storey) => cellsOf(plan, storey.part));
+  const occupancy = storeys.map((storey) => occupancyOf(plan, storey.part));
+  const grid = plan.grid;
   const levels = [...storeys.map((storey) => storey.elevation), storeys.at(-1)!.elevation + storeys.at(-1)!.height];
   const solids: Solid[] = [];
   const add = (solid: Solid): void => {
@@ -361,19 +449,41 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
   // no floor over it. Stairwells and voids are holes in it.
   for (let level = 0; level < levels.length; level += 1) {
     const L = levels[level]!;
-    const upper = level < storeys.length ? cells[level]! : undefined;
-    const lower = level > 0 ? cells[level - 1]! : undefined;
-    type SlabKey = "floor" | "terrace" | "carport" | "roof";
-    const pieces = cellRectangles<SlabKey>(plan, (i, j) => {
-      const above = upper?.get(`${i},${j}`);
-      const below = lower?.get(`${i},${j}`);
-      if (above === "room" || above === "stair-bottom") return "floor";
-      if (above === "terrace" || above === "carport") return above;
-      if (above === "stair-top" || above === "void") return undefined;
-      if (below === "room" || below === "stair-bottom" || below === "stair-top" || below === "void") return "roof";
-      return undefined;
+    const upper = level < storeys.length ? occupancy[level]! : undefined;
+    const lower = level > 0 ? occupancy[level - 1]! : undefined;
+    // Cells a half room's diagonal crosses, on either storey, are worked out piece by piece; the rest in rectangles.
+    const split = new Set([upper, lower].flatMap((storey) => storey?.halves.flatMap((half) => half.cells) ?? []));
+    const pieces: Array<{ key: SlabKey; rect: Point[] }> = cellRectangles<SlabKey>(plan, (i, j) => {
+      if (split.has(`${i},${j}`)) return undefined;
+      const above = upper?.cells.get(`${i},${j}`);
+      if (above) return slabAbove(above);
+      return roofed(lower?.cells.get(`${i},${j}`)) ? "roof" : undefined;
     });
-    pieces.forEach(({ key: kind, rect }, index) => {
+    for (const cell of [...split].sort()) {
+      const [i, j] = cell.split(",").map(Number) as [number, number];
+      const rect = rectangle(grid.x[i]!, grid.y[j]!, grid.x[i + 1]!, grid.y[j + 1]!);
+      const above = cellPieces(upper, cell, rect);
+      for (const piece of above) {
+        const kind = slabAbove(piece.kind);
+        if (kind) pieces.push({ key: kind, rect: piece.polygon });
+      }
+      // A roof over what the storey below has here, less whatever the storey above stands on.
+      for (const piece of cellPieces(lower, cell, rect)) {
+        if (!roofed(piece.kind)) continue;
+        let open = [piece.polygon];
+        for (const cover of above) open = open.flatMap((polygon) => subtractConvex(polygon, cover.polygon));
+        for (const polygon of open) pieces.push({ key: "roof", rect: polygon });
+      }
+    }
+    // A pool's water lies in a hole in the floor or terrace it stands on.
+    const pools = level < storeys.length ? storeys[level]!.part.furniture.filter((item) => item.type === "POOL").map((item) => item.outline ?? item.footprint) : [];
+    const slabs = pools.length === 0 ? pieces : pieces.flatMap((piece) => {
+      if (piece.key === "roof") return [piece];
+      let open = [piece.rect];
+      for (const pool of pools) open = open.flatMap((polygon) => subtractConvex(polygon, pool));
+      return open.map((rect) => ({ key: piece.key, rect }));
+    });
+    slabs.forEach(({ key: kind, rect }, index) => {
       const roof = kind === "roof";
       add({
         id: `slab:${level}:${index}`,
@@ -429,9 +539,8 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
     walls.forEach((wall, wallIndex) => {
       // Every wall's top is one colour, dark like the walls of the drawing, so walls running into each other show no seam.
       const sides: Material = wall.type === "OUTER" ? "outer-wall" : "inner-wall";
-      const alongX = horizontal(wall);
-      const [low, high] = span(wall, alongX);
-      let cursor = low;
+      const high = direction(wall).length;
+      let cursor = 0;
       const piece = (suffix: string, from: number, to: number, bottom: number, height: number): void =>
         add({ id: `wall:${storey.name ?? ""}:${wallIndex}${suffix}`, kind: "wall", material: "wall-top", sides, storey: index, footprint: wallSlice(wall, from, to), bottom, top: height });
       for (const [cut, { from, to, opening }] of openingsIn(wall, openings).entries()) {
@@ -455,7 +564,11 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       const middle = (opening.faces.inside - opening.faces.outside) / 2;
       const thickness = Math.max(opening.faces.inside + opening.faces.outside, 2 * DOOR_LEAF_THICKNESS);
       const line = `@${opening.location.line}`;
-      if (opening.type === "WINDOW") {
+      if (opening.overhead) {
+        // A garage door (sectional, roller or tilt) shown shut: one panel across the opening at its inside face.
+        const face = opening.faces.inside;
+        add({ id: `door${line}`, kind: "door", material: "door", storey: index, footprint: frame(0, width, face - GARAGE_DOOR_PANEL, face), bottom: L, top: L + heights.door });
+      } else if (opening.type === "WINDOW") {
         add({ id: `window${line}`, kind: "window", material: "glass", storey: index, footprint: frame(0, width, middle - 12, middle + 12), bottom: L + heights.sill, top: L + heights.head });
       } else if (opening.type === "DOOR") {
         const jamb = doorFrame(width);
@@ -469,10 +582,11 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
     if (index > 0) {
       const balconies = new Set(part.terraces.filter((terrace) => terrace.terraceType !== "CARPORT").map((terrace) => terrace.name));
       part.walls.forEach((wall, wallIndex) => {
-        if (wall.type !== "TERRACE" || wall.rooms.length !== 1 || !balconies.has(wall.rooms[0]!)) return;
+        if (wall.type !== "TERRACE" || wall.rooms.length !== 1 || !balconies.has(wall.rooms[0]!) || isDiagonal(wall)) return;
         const room = part.terraces.find((terrace) => terrace.name === wall.rooms[0])!;
         const alongX = horizontal(wall);
-        const [low, high] = span(wall, alongX);
+        const low = Math.min(alongX ? wall.start.x : wall.start.y, alongX ? wall.end.x : wall.end.y);
+        const high = Math.max(alongX ? wall.start.x : wall.start.y, alongX ? wall.end.x : wall.end.y);
         const fixed = alongX ? wall.start.y : wall.start.x;
         const into = alongX ? (Math.abs(room.bounds.minY - fixed) < EPSILON ? 1 : -1) : (Math.abs(room.bounds.minX - fixed) < EPSILON ? 1 : -1);
         const near = fixed + into * 5;
@@ -488,7 +602,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
         add({ id: `carport:${space.name}:post:${postIndex}`, kind: "post", material: "post", storey: index, footprint: post, bottom: L, top: L + CARPORT_HEIGHT });
       });
     }
-    const carportCells = cellRectangles<"carport">(plan, (i, j) => cells[index]!.get(`${i},${j}`) === "carport" ? "carport" : undefined);
+    const carportCells = cellRectangles<"carport">(plan, (i, j) => occupancy[index]!.cells.get(`${i},${j}`) === "carport" ? "carport" : undefined);
     carportCells.forEach(({ rect }, roofIndex) => {
       add({ id: `carport:${storey.name ?? ""}:roof:${roofIndex}`, kind: "carport-roof", material: "roof", sides: "post", storey: index, ceiling: true, footprint: rect, bottom: L + CARPORT_HEIGHT, top: L + CARPORT_HEIGHT + CARPORT_ROOF_THICKNESS });
     });
@@ -508,7 +622,10 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       const line = `@${item.location.line}`;
       const footprint = item.outline ?? item.footprint;
       const height = FURNITURE_HEIGHTS[item.type];
-      if (item.type === "SHOWER") {
+      if (item.type === "POOL") {
+        // The water, POOL_WATER_DROP below the deck, filling the hole in the slab down to the slab's underside.
+        add({ id: `furniture${line}`, kind: "furniture", material: "water", storey: index, footprint, bottom: L - SLAB_THICKNESS, top: L - POOL_WATER_DROP });
+      } else if (item.type === "SHOWER") {
         add({ id: `furniture${line}:tray`, kind: "furniture", material: "sanitary", storey: index, footprint, bottom: L, top: L + SHOWER_TRAY });
         add({ id: `furniture${line}`, kind: "furniture", material: "glass", storey: index, footprint, bottom: L + SHOWER_TRAY, top: L + height });
       } else {
