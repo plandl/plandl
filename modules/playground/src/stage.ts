@@ -1,15 +1,17 @@
 import type { ResolvedPlan } from "@plandl/core";
-import { buildScene, sunPatches } from "@plandl/renderer-3d";
+import { buildScene, normalizeDegrees, sunPatches } from "@plandl/renderer-3d";
 import type { SunPatch } from "@plandl/renderer-3d";
 import type { PlanViewer3D, ViewOptions } from "@plandl/renderer-3d/viewer";
 import type { PlanControls } from "./controls.js";
+import { dragCompass } from "./compass-drag.js";
 import { createSunPanel } from "./sun-panel.js";
-import type { SunState } from "./sun-panel.js";
 
 // The 2D / 3D switch and the Sun panel of one plan, shared by the plan viewers and the playground (controls.ts).
 // "3D" swaps the drawing for a three.js model you can orbit, pan and zoom, with a "Roof" checkbox in the view bar and
-// "Top" and "Reset view" in the model's corner; the storey select cuts the model away above the storey chosen. "Sun" opens the panel: in 2D the sunlit floor is
-// drawn over the plan, in 3D the sun lights the model and casts its shadows.
+// "Top" and "Reset view" in the model's corner; the storey select cuts the model away above the storey chosen.
+// "Sun" opens the panel: in 2D the sunlit floor is drawn over the plan, in 3D the sun lights the model and casts its
+// shadows. While Sun is on, a compass shows where north is: on the drawing in its bottom-right corner (drawn by the
+// renderer), and over the 3D view in its bottom-left corner, turning with the camera. Dragging either sets north.
 // three.js is not in this bundle: plandl-3d.js is loaded the first time a reader turns 3D on. Its address is the
 // data-plandl-3d attribute of the script tag that loaded this bundle (or of any script tag, if the page runs it later).
 
@@ -70,6 +72,9 @@ export class PlanStage {
   private readonly box: HTMLDivElement;
   private readonly status: HTMLParagraphElement;
   private readonly panel: ReturnType<typeof createSunPanel>;
+  private readonly compass: HTMLDivElement;
+  private readonly needle: SVGGElement;
+  private redrawing = 0;
   private mode: "2d" | "3d" = "2d";
   private sun = false;
   private viewer?: PlanViewer3D;
@@ -92,7 +97,14 @@ export class PlanStage {
     const top = button("plandl-3d-top", "Top", "Look straight down on the model, the top of the drawing up", "⊡");
     const reset = button("plandl-3d-reset", "Reset view", "Put the 3D view back where it started", "⌂");
     camera.append(top, reset);
-    this.box.append(this.status, camera);
+    // The compass over the model: drawn like the renderer's, turned to where north lies on screen.
+    this.compass = document.createElement("div");
+    this.compass.className = "plandl-3d-compass";
+    this.compass.hidden = true;
+    this.compass.title = "North. Drag to turn it";
+    this.compass.innerHTML = '<svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="46" fill="white" fill-opacity="0.92" stroke="#4a5568" stroke-width="2.5"/><g class="plandl-3d-needle"><polygon points="0,-26 10,0 -10,0" fill="#c53030"/><polygon points="0,26 10,0 -10,0" fill="#a0aec0"/><text y="-34" text-anchor="middle" dominant-baseline="central" font-family="system-ui, sans-serif" font-size="17" font-weight="700" fill="#c53030">N</text></g></svg>';
+    this.needle = this.compass.querySelector<SVGGElement>(".plandl-3d-needle")!;
+    this.box.append(this.status, camera, this.compass);
     parts.canvas.replaceChildren(this.drawing, this.box);
 
     // The Sun panel opens directly under the view bar that holds its button, above the display strip.
@@ -107,6 +119,21 @@ export class PlanStage {
       controls.sun.setAttribute("aria-expanded", String(this.sun));
       this.panel.element.hidden = !this.sun;
       parts.redraw();
+      this.turnCompass();
+    });
+    // Drag the compass on the drawing, or over the model, to set north. On the drawing its bearing is north itself; over
+    // the model the camera has turned and foreshortened it, so north moves by the angle between the pointer and the
+    // needle, a few times over, until the needle lies under the pointer.
+    dragCompass(this.drawing, (target) => target.closest(".plandl-compass"), (bearing) => this.panel.setNorth(bearing));
+    dragCompass(this.compass, () => this.compass, (bearing) => {
+      if (!this.viewer) return;
+      let north = this.panel.state().north;
+      for (let step = 0; step < 4; step += 1) {
+        const turn = normalizeDegrees(bearing - this.viewer.northOnScreen(north) + 180) - 180;
+        if (Math.abs(turn) < 0.5) break;
+        north += turn;
+      }
+      this.panel.setNorth(north);
     });
     reset.addEventListener("click", () => this.viewer?.resetView());
     top.addEventListener("click", () => this.viewer?.topView());
@@ -139,11 +166,18 @@ export class PlanStage {
     if (show) show.title = three ? "These change the 2D drawing" : "";
   }
 
-/** Extra options for renderSvg: the sunlit floor, while the Sun panel is open in 2D. */
-  svgOptions(plan: ResolvedPlan): { sunlight?: SunPatch[] } {
+  /** Extra options for renderSvg while the Sun panel is open in 2D: the sunlit floor, and the compass. */
+  svgOptions(plan: ResolvedPlan): { sunlight?: SunPatch[]; north?: number } {
     if (!this.sun) return {};
     const { position, north } = this.panel.state();
-    return { sunlight: sunPatches(plan, position, north) };
+    return { sunlight: sunPatches(plan, position, north), north };
+  }
+
+  /** Turns the compass over the model to where north lies on screen; hidden without the sun. */
+  private turnCompass(): void {
+    this.compass.hidden = !this.sun || !this.viewer;
+    if (this.compass.hidden || !this.viewer) return;
+    this.needle.setAttribute("transform", `rotate(${this.viewer.northOnScreen(this.panel.state().north).toFixed(1)})`);
   }
 
   /** Called after each redraw with the plan drawn and the storey chosen (undefined for all). */
@@ -179,7 +213,10 @@ export class PlanStage {
       this.status.textContent = "Loading the 3D view…";
       try {
         const module = await load3d();
-        this.viewer ??= new module.PlanViewer3D(this.box);
+        if (!this.viewer) {
+          this.viewer = new module.PlanViewer3D(this.box);
+          this.viewer.onRender = () => this.turnCompass();
+        }
         this.status.textContent = "";
       } catch (error) {
         this.status.textContent = error instanceof Error ? error.message : String(error);
@@ -195,9 +232,18 @@ export class PlanStage {
     this.viewer.show(buildScene(plan), this.viewOptions());
   }
 
+  /** A Sun control moved: light the model again, or draw the plan again once per frame while a slider or compass is dragged. */
   private sunChanged(): void {
-    if (this.mode === "3d") this.viewer?.set(this.viewOptions());
-    else this.parts.redraw();
+    if (this.mode === "3d") {
+      this.viewer?.set(this.viewOptions());
+      this.turnCompass();
+      return;
+    }
+    if (this.redrawing) return;
+    this.redrawing = requestAnimationFrame(() => {
+      this.redrawing = 0;
+      this.parts.redraw();
+    });
   }
 }
 

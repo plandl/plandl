@@ -1,0 +1,85 @@
+// node --test modules/renderer-3d/test/*.test.mjs (after npm run build): north at any angle, and the compass drawn with it.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { parsePlan } from "@plandl/parser";
+import { resolvePlan } from "@plandl/core";
+import { renderSvg } from "@plandl/renderer";
+import { normalizeDegrees, northVector, screenBearing } from "@plandl/renderer-3d";
+
+const close = (actual, expected, label) =>
+  assert.ok(Math.abs(actual - expected) <= 1e-9, `${label}: ${actual} is not ${expected}`);
+
+function example(name) {
+  const parsed = parsePlan(readFileSync(`examples/${name}.plandl`, "utf8"));
+  return resolvePlan(parsed.document, parsed.diagnostics);
+}
+
+test("north is kept to 0–360 degrees", () => {
+  assert.equal(normalizeDegrees(37), 37);
+  assert.equal(normalizeDegrees(360), 0);
+  assert.equal(normalizeDegrees(397), 37);
+  assert.equal(normalizeDegrees(-23), 337);
+  assert.equal(normalizeDegrees(-720), 0);
+});
+
+test("north points up the drawing at 0°, turning clockwise", () => {
+  // Plan coordinates: X to the right, Y up the drawing.
+  const up = northVector(0);
+  close(up.x, 0, "0° x");
+  close(up.y, 1, "0° y");
+  const right = northVector(90);
+  close(right.x, 1, "90° x");
+  close(right.y, 0, "90° y");
+  const turned = northVector(37);
+  close(turned.x, Math.sin((37 * Math.PI) / 180), "37° x");
+  close(turned.y, Math.cos((37 * Math.PI) / 180), "37° y");
+  close(Math.hypot(turned.x, turned.y), 1, "37° length");
+});
+
+test("a bearing on screen is measured clockwise from straight up", () => {
+  close(screenBearing(0, 1), 0, "up");
+  close(screenBearing(1, 0), 90, "right");
+  close(screenBearing(0, -1), 180, "down");
+  close(screenBearing(-1, 0), 270, "left");
+  // The way back from north's own vector gives north again.
+  for (const north of [0, 1, 37, 90, 179, 180, 271, 359]) {
+    const { x, y } = northVector(north);
+    close(screenBearing(x, y), north, `north ${north}`);
+  }
+});
+
+test("no compass without north", () => {
+  const plan = example("carport");
+  assert.doesNotMatch(renderSvg(plan, { grid: true, keepGridSpace: true }), /plandl-compass/);
+  assert.match(renderSvg(plan, { north: 0 }), /class="plandl-compass" data-north="0"/);
+});
+
+test("the compass turns to north in the corner, clear of the plan and the grid markers", () => {
+  for (const name of ["carport", "diagonal-walls"]) {
+    const plan = example(name);
+    for (const options of [{ grid: true, keepGridSpace: true }, { grid: false, keepGridSpace: true }, { grid: true }, {}]) {
+      const svg = renderSvg(plan, { ...options, north: 397 });
+      const label = `${name} ${JSON.stringify(options)}`;
+      const [, width, height] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/).map(Number);
+      const group = svg.match(/<g class="plandl-compass" data-north="37" transform="translate\(([\d.]+) ([\d.]+)\)">[\s\S]*?<\/text><\/g>/);
+      assert.ok(group, `${label}: a compass with north 37`);
+      const centre = { x: Number(group[1]), y: Number(group[2]) };
+      const radius = Number(group[0].match(/<circle r="([\d.]+)"/)[1]);
+      assert.match(group[0], /<g transform="rotate\(37\)">/, `${label}: the needle turned 37°`);
+      assert.ok(centre.x + radius <= width && centre.y + radius <= height, `${label}: inside the sheet`);
+      // Everything else on the sheet stays outside the compass's circle.
+      const rest = svg.replace(group[0], "");
+      for (const marker of rest.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)) {
+        const gap = Math.hypot(Number(marker[1]) - centre.x, Number(marker[2]) - centre.y) - Number(marker[3]) - radius;
+        assert.ok(gap > 0, `${label}: a grid marker at ${marker[1]},${marker[2]} overlaps the compass`);
+      }
+      for (const shape of rest.matchAll(/points="([^"]+)"/g)) {
+        for (const point of shape[1].trim().split(/\s+/)) {
+          const [x, y] = point.split(",").map(Number);
+          assert.ok(Math.hypot(x - centre.x, y - centre.y) > radius, `${label}: the drawing at ${x},${y} is under the compass`);
+        }
+      }
+    }
+  }
+});

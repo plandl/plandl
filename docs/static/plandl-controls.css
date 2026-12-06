@@ -304,11 +304,38 @@ details.plandl-source-panel > summary span {
   font-variant-numeric: tabular-nums;
 }
 
+.plandl-sun-panel input.plandl-sun-degrees { width: 4.5em; text-align: right; }
+
+/* The compasses: the small one in the panel, the one on the drawing and the one over the model. Drag any to turn north. */
 .plandl-sun-north {
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
+  flex: none;
   color: var(--color-ink);
+  cursor: grab;
+  touch-action: none;
 }
+
+.plandl-drawing .plandl-compass {
+  cursor: grab;
+  touch-action: none;
+}
+
+.plandl-3d-compass {
+  position: absolute;
+  left: var(--space-xs);
+  bottom: var(--space-xs);
+  z-index: 1;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px oklch(0% 0 0 / 0.18);
+  cursor: grab;
+  touch-action: none;
+}
+
+.plandl-3d-compass[hidden] { display: none; }
+.plandl-3d-compass svg { display: block; width: 100%; height: 100%; }
 
 .plandl-sun-readout {
   margin: var(--space-2xs) 0 0;

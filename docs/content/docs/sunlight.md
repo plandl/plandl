@@ -20,11 +20,13 @@ When the sun is below the horizon nothing is lit. The panel says so, and the 3D 
 |---|---|
 | **Place** | A city from a short built-in list, or **Custom** for any latitude and longitude. The place is remembered on this site. |
 | **Latitude**, **Longitude** | Degrees, north and east positive. Typing one switches the place to Custom. |
-| **North** | Which way north points on the drawing, in degrees clockwise from its top: 0 when the top of the drawing faces north, 90 when north is to the right. The arrow shows it. |
+| **North** | Which way north points on the drawing, in whole degrees clockwise from its top: 0 when the top of the drawing faces north, 90 when north is to the right, and any angle between. Type it, slide it, or drag one of the compasses. It starts at 0 on every page. |
 | **Day** | From 1 January to 31 December. The panel opens on 21 March, the equinox, at 14:00, when windows facing the sun let light in, north or south of the equator. |
 | **Time** | The place's standard time, in 10-minute steps. Daylight saving is not applied, so in summer the clock in many places reads an hour later. A custom place keeps the time of its meridian, one hour for every 15° of longitude. |
 
 The line under the sliders gives the sun's height above the horizon and the direction it shines from.
+
+While the panel is open, a compass shows where north is: on the drawing in its bottom-right corner, clear of the plan and the grid markers, and over the 3D view in its bottom-left corner, where it turns with the camera. A smaller one sits next to the North box. Drag any of them to turn north; the drawing itself never turns.
 
 ### Which way is north
 
