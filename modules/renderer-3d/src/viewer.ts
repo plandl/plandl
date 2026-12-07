@@ -77,14 +77,24 @@ const WALK_FOV = 70;
 const VIEW_FLIGHT = 700;
 const WALK_FLIGHT = 1000;
 
+/**
+ * The exposure inside, while walking: under the roof the rooms get no sun, and the eye opens up to the dimmer light,
+ * so white walls look white and not grey.
+ */
+const WALK_EXPOSURE = 1.3;
+
 /** The sun light's intensity with the sun overhead; daylight.ts scales it down towards the horizon. */
 const SUN_INTENSITY = 3.5;
 
-/** How each material looks: its colour (white under a texture, which brings its own), and how rough or shiny it is. */
-const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; metalness?: number; opacity?: number }>> = {
+/**
+ * How each material looks: its colour (white under a texture, which brings its own), and how rough or shiny it is.
+ * `bounce` strengthens the soft environment light on it: white paint indoors catches the light every white wall round
+ * it throws back, which the renderer does not trace, so the room's walls and ceiling read white and not grey.
+ */
+const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; metalness?: number; opacity?: number; bounce?: number }>> = {
   "wall-top": { colour: "#3d434d", roughness: 0.9 },
   "outer-wall": { colour: "#ffffff", roughness: 0.92 },
-  "inner-wall": { colour: "#ffffff", roughness: 0.92 },
+  "inner-wall": { colour: "#ffffff", roughness: 0.92, bounce: 2.4 },
   floor: { colour: "#ffffff", roughness: 0.6 },
   tile: { colour: "#ffffff", roughness: 0.35 },
   concrete: { colour: "#ffffff", roughness: 0.85 },
@@ -114,7 +124,7 @@ const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; meta
   leaf: { colour: "#76a052", roughness: 0.9 },
   bark: { colour: "#6b5340", roughness: 0.95 },
   lawn: { colour: "#ffffff", roughness: 0.95 },
-  ceiling: { colour: "#f1eee7", roughness: 0.9 },
+  ceiling: { colour: "#f6f5f1", roughness: 0.9, bounce: 2.6 },
   soil: { colour: "#5a4636", roughness: 1 },
   bloom: { colour: "#d9546e", roughness: 0.8 },
   petal: { colour: "#f2d65c", roughness: 0.8 }
@@ -224,11 +234,14 @@ function draw(solid: Solid, index: number, bucket: (material: Material, doors?: 
     solid.open?.forEach((part, partIndex) => shaped(part.footprint, part.bottom, part.top, part.form, bucket(part.material, "open"), Math.floor(hash(index, partIndex) * 1e5)));
     return;
   }
+  const sides = bucket(solid.sides ?? solid.material);
+  const inside = solid.inside ? bucket(solid.inside) : undefined;
+  const outdoors = solid.outdoors ?? [];
   prism(solid.footprint, solid.bottom, solid.top, {
     caps: bucket(solid.material),
     ...(solid.finish ? { top: bucket(solid.finish) } : {}),
     ...(solid.under ? { bottom: bucket(solid.under) } : {}),
-    sides: bucket(solid.sides ?? solid.material)
+    sides: inside ? (p, q) => (outdoors.some((m) => Math.hypot(m.x - (p.x + q.x) / 2, m.y - (p.y + q.y) / 2) < 1) ? sides : inside) : sides
   });
 }
 
@@ -342,6 +355,13 @@ export class PlanViewer3D {
         depthWrite: !seeThrough,
         flatShading: name === "foliage" || name === "leaf"
       }));
+    }
+    // Three.js gives every material the scene's environment strength, so the white paint takes the environment as its own.
+    for (const [name, look] of Object.entries(LOOKS) as Array<[Material, (typeof LOOKS)[Material]]>) {
+      if (look.bounce === undefined) continue;
+      const material = this.materials.get(name)!;
+      material.envMap = this.environment;
+      material.envMapRotation.copy(this.scene.environmentRotation);
     }
     const warm = kelvinColour(LAMP_TEMPERATURE);
     const pane = this.materials.get("pane")!;
@@ -657,6 +677,7 @@ export class PlanViewer3D {
       bucket.mesh!.material = shown ? this.materials.get(bucket.material)! : this.ghost;
       bucket.mesh!.visible = door && (shown || !NO_SHADOW.has(bucket.material));
     }
+    this.renderer.toneMappingExposure = walking ? WALK_EXPOSURE : 1;
     this.light.visible = true;
     const sun = options.sun;
     let direction: { x: number; y: number; z: number };
@@ -667,6 +688,9 @@ export class PlanViewer3D {
     this.hemisphere.intensity = sky.hemisphere;
     this.ambient.intensity = 0;
     this.scene.environmentIntensity = sky.environment;
+    for (const [name, look] of Object.entries(LOOKS) as Array<[Material, (typeof LOOKS)[Material]]>) {
+      if (look.bounce !== undefined) this.materials.get(name)!.envMapIntensity = sky.environment * look.bounce;
+    }
     (this.scene.background as Color).set(sun ? sky.background : "#eef2f6");
     // The sky is lit by the same sun as the model, or by the fixed light's direction without one.
     this.groundMaterial.setHaze(sun ? sky.background : "#dbe8f4");

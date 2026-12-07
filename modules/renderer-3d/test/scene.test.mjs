@@ -65,6 +65,29 @@ test("one storey: walls from the floor to the slab above, a floor slab and a roo
   assert.equal(scene.ground, -SLAB_THICKNESS);
 });
 
+test("an outer wall is rendered only outdoors: its faces into the room and its openings are painted inside", () => {
+  const scene = buildScene(load(ROOM));
+  const outer = scene.solids.filter((solid) => solid.kind === "wall" && solid.sides === "outer-wall");
+  assert.ok(outer.length > 0);
+  const outdoors = (point) => point.x < -1 || point.x > 4001 || point.y < -1 || point.y > 3001;
+  for (const wall of outer) {
+    assert.equal(wall.inside, "inner-wall", wall.id);
+    // Every face it keeps the render on lies beyond the room; every face it paints is on the room's side or across the wall.
+    for (const middle of wall.outdoors) assert.ok(outdoors(middle), `${wall.id} ${JSON.stringify(middle)}`);
+    const faces = wall.footprint.map((p, k) => {
+      const q = wall.footprint[(k + 1) % wall.footprint.length];
+      return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+    });
+    for (const face of faces.filter((middle) => !outdoors(middle))) {
+      assert.ok(!wall.outdoors.some((middle) => Math.hypot(middle.x - face.x, middle.y - face.y) < 1), `${wall.id} ${JSON.stringify(face)}`);
+    }
+    // A wall without an opening, and a corner, keep the render on their outside: one face, or two round the corner.
+    assert.equal(wall.outdoors.length, wall.id.includes(":join:") ? 2 : 1, wall.id);
+    // The underside of a head over a window or door is plaster, not the dark cut.
+    assert.equal(wall.under, wall.bottom > 0 ? "inner-wall" : undefined, wall.id);
+  }
+});
+
 test("a window is cut through its wall between sill and head, with glass in it", () => {
   const plan = load(ROOM);
   const scene = buildScene(plan);
