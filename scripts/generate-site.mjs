@@ -1,6 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";
+import { resolvePlan } from "@plandl/core";
+import { parsePlan, placementOptions } from "@plandl/parser";
+import { renderSvg } from "@plandl/renderer";
 import { editorUrl, examples, planBytes, planId, readStoredIds, sitePlans, stepsDirectory } from "./plandl-com.mjs";
 
 const cli = "modules/cli/dist/cli.js";
@@ -35,19 +38,30 @@ for (const example of examples) {
   copyFileSync(`examples/${example}.plandl`, `${outputDirectory}/${example}.plandl`);
   // The Inferred and Check tabs of the example's Source panel (plandl-view with source=true).
   writeInferredAndCheck(`examples/${example}.plandl`, `${outputDirectory}/${example}`);
-  writePlaced(example);
+  writeViewSvg(`examples/${example}.plandl`, `${outputDirectory}/${example}`, writePlaced(example));
 }
 
 // A site places plans by their hash. The viewer cannot look for them, so the texts of the plans an example places go in
 // <example>.placed.json ({ hash: { source, origin } }), which plandl-view puts on the figure for viewer.js.
 function writePlaced(example) {
   const plan = JSON.parse(execFileSync(process.execPath, [cli, "describe", `examples/${example}.plandl`, "--offline"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
-  if (!plan.plans) return;
+  if (!plan.plans) return undefined;
   const placed = {};
   for (const placement of plan.plans) {
     placed[placement.hash] = { source: readFileSync(`examples/${placement.source}`, "utf8"), origin: placement.source };
   }
   writeFileSync(`${outputDirectory}/${example}.placed.json`, `${JSON.stringify(placed)}\n`);
+  return placed;
+}
+
+// <base>.view.svg: the plan as viewer.js first draws it (modules/playground/src/viewer.ts), with the grid and its band
+// kept on every side. plandl-view shows it in the figure at its own size until viewer.js draws over it, so the page
+// does not move when the viewer starts and the picture does not change.
+function writeViewSvg(source, base, placed) {
+  const parsed = parsePlan(readFileSync(source, "utf8"));
+  const find = (hash) => placed?.[hash] ?? { missing: "among the plans this page carries" };
+  const plan = resolvePlan(parsed.document, parsed.diagnostics, placed ? placementOptions(find) : {});
+  writeFileSync(`${base}.view.svg`, renderSvg(plan, { grid: true, keepGridSpace: true }));
 }
 
 // Line diff (LCS) listing only removed and added lines, used to show what each step changes.
@@ -88,6 +102,7 @@ for (const file of readdirSync(stepsDirectory).filter((name) => name.endsWith(".
   checkAndCompile(source, `${stepsOutput}/${step}.svg`, { strict: false });
   copyFileSync(source, `${stepsOutput}/${file}`);
   writeInferredAndCheck(source, `${stepsOutput}/${step}`);
+  writeViewSvg(source, `${stepsOutput}/${step}`);
   const text = readFileSync(source, "utf8");
   // The first step's changes are all of its lines.
   writeFileSync(`${stepsOutput}/${step}.diff`, changedLines(previous ?? "", text));
