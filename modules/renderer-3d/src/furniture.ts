@@ -632,13 +632,29 @@ function hooks(frame: LocalFrame, H: number): Part[] {
   for (const a of at) {
     if (a < 200 || a > W - 200 || a - last < 450) continue;
     last = a;
-    const material: Material = coats % 2 === 0 ? "soft" : "linen";
+    // Every other one a long coat and a shorter jacket, in two colours.
+    parts.push(...coat(frame, a, board + 4, D - 6, coats % 2 === 0 ? "soft" : "linen", HOOKS_HEM + (coats % 2) * 200));
     coats += 1;
-    // Shoulders on the hook, and the body falling wider to the hem, flat against the wall under the hooks.
-    parts.push(frame.box(material, a - 150, board + 4, a + 150, D - 26, HOOKS_LINE - 260, HOOKS_LINE - 12, rounded(30)));
-    parts.push(frame.box(material, a - 190, board + 4, a + 190, D - 18, HOOKS_HEM, HOOKS_LINE - 240, rounded(30)));
   }
   return parts;
+}
+
+/**
+ * A coat hung by its collar from the hook at `a`, flat against the wall between d0 and d1: a collar round the hook,
+ * rounded shoulders, a body oval in plan that flares out to its hem, and a sleeve down each side.
+ */
+function coat(frame: LocalFrame, a: number, d0: number, d1: number, material: Material, hem: number): Part[] {
+  const d = (d0 + d1) / 2;
+  const half = (d1 - d0) / 2;
+  const top = HOOKS_LINE - 30;
+  const shoulders = top - 150;
+  const cuff = Math.max(hem + 60, shoulders - 430);
+  return [
+    frame.box(material, a - 70, d0 + 8, a + 70, d1, top - 90, top + 10, { shape: "ellipsoid" }),
+    frame.box(material, a - 165, d0, a + 165, d1, shoulders - 90, top - 40, { shape: "ellipsoid" }),
+    frame.ellipse(material, a, d, 180, half, hem, shoulders, { shape: "round", taper: 0.8 }),
+    ...[-1, 1].map((side) => frame.ellipse(material, a + side * 168, d + half * 0.15, 42, half * 0.7, cuff, shoulders - 20, { shape: "round", taper: 1.15 }, 16))
+  ];
 }
 
 /**
