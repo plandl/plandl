@@ -365,6 +365,16 @@ A door's `WIDTH` is the structural opening in the wall, between the outer edges 
 
 The leaf hangs on the inner edge of one jamb and sweeps a quarter circle as wide as the leaf, on the side the door opens to. `plandl check` uses that circle for furniture in a door swing and for two doors swinging into each other, and the door's landing on that side is at least as deep as the leaf is wide. Drawings show both jambs, the leaf open at 90°, and the arc from its free end back to the other jamb. An `OPENING` has no frame or leaf: its `WIDTH` is all clear. Nor has a [garage door](#garages-and-garage-doors) (`TYPE=SECTIONAL`, `ROLLER`, or `TILT`), which opens overhead: its `WIDTH` is the clear way in.
 
+### Tall windows
+
+```text
+WINDOW WALL=Living_RIGHT OFFSET=2600mm WIDTH=2000mm TALL=TRUE
+```
+
+`TALL=TRUE` takes a window's glass down to the floor: a French window onto the garden, or a floor-to-ceiling pane. A plan says nothing else about heights, so a tall window keeps the usual head, level with the doors, and loses its sill and the wall under it. Drawings tint its gap and draw the glass doubled, without the sill lines on the wall faces, so it reads apart from a window with a sill.
+
+Nothing stands under a tall window, so its 600 mm [clearance](#clearances) is kept free of all furniture, not only of a wardrobe or a fridge: a sofa or a desk stands 600 mm back from the glass. If the glass is fixed and a sofa may stand against it, write `CLEARANCE=0` on the window. A tall window is still a window: it lets in light, but it is not a way in or out, so a door onto a garden or a balcony is a `DOOR`. In the [3D view](../3d-view/) the sun reaches further into the room through it, and above the first storey a tall window with no floor outside it, terrace or room, has a glass guard across it outside, as high as a balcony's: a Juliet balcony.
+
 ### Curtains
 
 `CURTAINS=TRUE` on a `WINDOW` hangs curtains in front of it. They take floor like furniture: 150 mm out from the inner wall face, and 200 mm past each side of the window so they can be drawn clear of the glass, as far as the wall goes. Furniture may not stand there (`CURTAINS_BLOCKED`), so a desk or a counter under a curtained window needs `PADDING=150mm` or more. Drawings show the curtains as a gathered line along the wall.
@@ -450,7 +460,7 @@ Where two sides that meet at a corner both have a clearance, the corner between 
 - A `CAR` keeps 700 mm across its nose and 700 mm beside its doors, which is the middle of each long side, so the strips do not meet round its corners. A carport's posts count like walls: none may stand in those strips.
 - A `BED` keeps 600 mm at the foot. A double bed (`WIDTH` 1200 mm or more) also keeps 600 mm along both sides and both foot corners, to walk round it and make it. A single bed keeps 600 mm along one side and the foot corner on that side; its other side may stand against a wall. The clear side is the one with more free wall beside the bed, so a single bed pushed into a corner is used from its open side.
 
-Doors and openings keep a landing 800 mm deep and as wide as the opening, on each side that has a space. On the side a door swings into, the landing is at least as deep as the leaf is wide, so it covers the whole swing of the leaf. A window keeps 600 mm in front of it free of tall furniture (`WARDROBE` and `FRIDGE`): a desk, a bed, a sofa, a TV stand, or a counter may stand under a window, a wardrobe may not.
+Doors and openings keep a landing 800 mm deep and as wide as the opening, on each side that has a space. On the side a door swings into, the landing is at least as deep as the leaf is wide, so it covers the whole swing of the leaf. A window keeps 600 mm in front of it free of tall furniture (`WARDROBE` and `FRIDGE`): a desk, a bed, a sofa, a TV stand, or a counter may stand under a window, a wardrobe may not. A [tall window](#tall-windows) reaches the floor, so nothing stands under it and its 600 mm are kept free of all furniture.
 
 `CLEARANCE` overrides the standard depth on every side the item has one, corners included (a table's sides with and without chairs alike), and `CLEARANCE=0` turns it off. Use it for a deliberate exception, and say why in a comment:
 
