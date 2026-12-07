@@ -5,7 +5,7 @@ description: "The 3D view of a PlanDL floor plan: real wall thicknesses, doors a
 weight: 8
 ---
 
-Every plan on plandl.org, in the examples, the tutorial and the playground, has a **2D | 3D** switch at the start of the line of controls under it. **3D** swaps the drawing for a model of the same plan that you can turn around and look into. The Grid, Labels and Clearances icons only change the drawing, so in 3D the Roof icon takes their place. Try it on the two-storey example:
+Every plan on plandl.org, in the examples, the tutorial and the playground, has a **2D | 3D** switch at the start of the line of controls under it. **3D** swaps the drawing for a model of the same plan that you can turn around and look into. The Grid, Labels and Clearances icons only change the drawing, so they leave the line in 3D. Try it on the two-storey example:
 
 {{< plandl-view name="two-storey" alt="A two-storey house with a porch, a half-turn stair and two bedrooms upstairs" >}}
 
@@ -22,7 +22,7 @@ Every plan on plandl.org, in the examples, the tutorial and the playground, has 
 
 The camera glides from one view to the next rather than jumping; if your system asks for reduced motion, it moves at once.
 
-The **Storey** menu cuts the model away above the storey you pick, so you can look into it from above. **All storeys** shows the whole building. **Roof**, the house icon at the right in 3D, puts the roof, or the ceiling slab, back over the highest storey shown. Storeys you have cut away still cast their shadows when the [sun](../sunlight/) is on. With the sun on, a compass in the model's bottom-left corner shows where north is and turns with the camera; drag it to turn north.
+The **Storey** menu cuts the model away above the storey you pick, so you can look into it from above. **All storeys** shows the whole building. **Roof**, in the model's corner beside **Walk** and in full screen too, puts the roof, or the ceiling slab, back over the highest storey shown. Storeys you have cut away still cast their shadows when the [sun](../sunlight/) is on. With the sun on, a compass in the model's bottom-left corner shows where north is and turns with the camera; drag it to turn north.
 
 ## Walking through
 
@@ -61,7 +61,7 @@ The model is lit by a sky and a soft light from all round, the three.js room env
 
 Behind the model is a sky with clouds, worked out in a shader from the same sun that lights the model by the Preetham daylight model: blue overhead, paler and hazier at the horizon, brightest round the sun and glowing at sunset, so it never contradicts the shadows. Without the sun turned on it is lit from where the fixed light comes from. Once the sun is a degree from setting it hands over to the twilight and night colours above. The clouds stand still, so a view looks the same every time. The grass reaches out to the horizon in broad lighter, darker and drier patches, so it does not look tiled, and fades into the haze in the distance.
 
-As the sun nears the horizon the house lights come on, fully on once it is 6° down, at the end of civil twilight. Each room has a warm lamp under the middle of its ceiling, so rooms seen from above with the roof off are lit. The window panes glow, and light from the first storey's windows falls on the ground or terrace outside them. A lamp's light does not cast shadows. To keep phones smooth, a phone lights at most the 8 largest rooms on the storeys shown, and a computer the 12 largest.
+As the sun nears the horizon the house lights come on, fully on once it is 6° down, at the end of civil twilight. Each room has a warm lamp under the middle of its ceiling, so rooms seen from above with the roof off are lit. From outside the window panes glow, and light from the first storey's windows falls on the ground or terrace outside them; walking inside, the windows stay clear and show the dark outside. A lamp's light does not cast shadows. To keep phones smooth, a phone lights at most the 8 largest rooms on the storeys shown, and a computer the 12 largest.
 
 On a wide screen with a mouse, ambient occlusion darkens the corners where walls meet floors and furniture stands on them; it stays on while you drag the model or walk through it, and is off on phones and tablets, where it costs too much.
 

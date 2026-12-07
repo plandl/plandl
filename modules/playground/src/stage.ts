@@ -8,8 +8,8 @@ import { createSunPanel } from "./sun-panel.js";
 import { FullscreenToggle } from "./fullscreen.js";
 
 // The 2D / 3D switch and the Sun panel of one plan, shared by the plan viewers and the playground (controls.ts).
-// "3D" swaps the drawing for a three.js model you can orbit, pan and zoom, with a Roof toggle among the controls and
-// "Walk", "Top", "Reset view" and full screen (fullscreen.ts) in the model's corner; the storey select cuts the model away above the storey chosen.
+// "3D" swaps the drawing for a three.js model you can orbit, pan and zoom, with "Roof", "Walk", "Top", "Reset view" and
+// full screen (fullscreen.ts) in the model's corner; the storey select cuts the model away above the storey chosen.
 // "Walk" puts you inside, at eye height, on that storey, with a hint along the model's top edge on how to move,
 // shown for a few seconds with a mouse and not at all on a touch screen.
 // "Sun" opens the panel: in 2D the sunlit floor is drawn over the plan, in 3D the sun lights the model and casts its
@@ -84,6 +84,8 @@ export class PlanStage {
   private readonly fullscreen: FullscreenToggle;
   /** Sun in the model's corner, shown only in full screen, where the line of controls is not. */
   private readonly sunButton: HTMLButtonElement;
+  /** Roof in the model's corner, so it is at hand in full screen too; the line's Roof checkbox keeps its state. */
+  private readonly roofButton: HTMLButtonElement;
   private readonly hint: HTMLParagraphElement;
   private hintTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly panel: ReturnType<typeof createSunPanel>;
@@ -118,7 +120,10 @@ export class PlanStage {
     this.sunButton = button("plandl-3d-sun", "Sun", "Show the sun over the model, for a place, a day and a time", "☀");
     this.sunButton.setAttribute("aria-expanded", "false");
     this.fullscreen = new FullscreenToggle(this.box, (full) => this.fullscreenChanged(full));
-    camera.append(this.sunButton, this.walkButton, top, reset, this.fullscreen.button);
+    this.roofButton = button("plandl-3d-roof", "Roof", "Roof: the roof and the ceiling over the highest storey shown", "");
+    this.roofButton.querySelector("span")!.innerHTML = '<svg viewBox="0 0 16 16"><path d="M1.5 8.5 8 2.5l6.5 6M3.5 7v6.5h9V7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+    this.roofButton.setAttribute("aria-pressed", String(controls.roof.checked));
+    camera.append(this.sunButton, this.roofButton, this.walkButton, top, reset, this.fullscreen.button);
     // When walking starts: how to move, along the model's top edge, clear of the compass and the buttons in the bottom
     // corners. It shows only with a mouse, since it names keys and clicks, and fades after HINT_SECONDS (showHint).
     this.hint = document.createElement("p");
@@ -174,7 +179,11 @@ export class PlanStage {
       else this.viewer?.startWalk(this.storey ?? 0);
     });
     top.addEventListener("click", () => this.viewer?.topView());
-    controls.roof.addEventListener("change", () => this.viewer?.set(this.viewOptions()));
+    controls.roof.addEventListener("change", () => {
+      this.roofButton.setAttribute("aria-pressed", String(controls.roof.checked));
+      this.viewer?.set(this.viewOptions());
+    });
+    this.roofButton.addEventListener("click", () => controls.roof.click());
     this.layout();
   }
 
@@ -227,7 +236,7 @@ export class PlanStage {
     // m / ft only changes the drawing's numbers; Rotate and Mirror leave the menu in 3D (CSS).
     for (const button of controls.units) button.disabled = three;
     // Roof means nothing from inside: dimmed while walking, never removed, so the line keeps its shape.
-    controls.roof.disabled = this.viewer?.isWalking === true;
+    controls.roof.disabled = this.roofButton.disabled = this.viewer?.isWalking === true;
   }
 
   /** Extra options for renderSvg while the Sun panel is open in 2D: the sunlit floor, and the compass. */
@@ -308,7 +317,7 @@ export class PlanStage {
           this.viewer.onWalkChange = (walking) => {
             this.walkButton.setAttribute("aria-pressed", String(walking));
             this.showHint(walking);
-            this.parts.controls.roof.disabled = walking;
+            this.parts.controls.roof.disabled = this.roofButton.disabled = walking;
           };
         }
         this.status.textContent = "";

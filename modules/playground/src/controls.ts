@@ -4,7 +4,7 @@ import { setUnitsPreference, unitsPreference } from "./units-preference.js";
 
 // The controls under a plan (docs/layouts/_partials/plandl-controls.html), shared by the plan viewers and the playground.
 // One line: 2D / 3D and Sun, always shown by name; the Storey select; the Grid, Labels and Clearances toggles as icons
-// (Roof in 3D); Source on the examples; and a ⋯ menu with what is seldom needed: Rotate, Mirror, m / ft and Open in
+// (Roof, hidden, holds the state of the model's Roof button); Source on the examples; and a ⋯ menu with what is seldom needed: Rotate, Mirror, m / ft and Open in
 // editor. stage.ts drives the 2D / 3D switch, Roof and Sun; the hosts drive the rest.
 
 export interface PlanControls {
