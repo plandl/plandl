@@ -53,7 +53,7 @@ import type { Walker } from "./walk.js";
 // puts the camera back.
 // The look: soft light from a studio environment (three.js RoomEnvironment) and the sun, neutral tone mapping, textures
 // drawn in code (textures.ts), furniture drawn from its parts (furniture.ts, mesh.ts), and on a desktop ambient
-// occlusion (GTAO) once the model stops moving.
+// occlusion (GTAO) in every frame: from outside as while walking, and while the model turns or the camera flies.
 
 /**
  * At night: how many room lamps are lit at most (point lights cost every pixel a little, so fewer on a phone), and how
@@ -121,7 +121,6 @@ const SEE_THROUGH: ReadonlySet<Material> = new Set(["glass", "pane", "railing", 
 /** Glass and guards let light through; a pool's water lies below the deck and shades nothing. */
 const NO_SHADOW: ReadonlySet<Material> = new Set(SEE_THROUGH);
 
-/** Ambient occlusion only on a wide screen with a mouse: on a phone it costs too much for what it adds. */
 /**
  * Window light on the ground: brightest at the middle of its edge by the wall (v = 0), fading out to the far side and
  * the ends. Drawn once on a canvas; white, so the material's colour gives it its warmth.
@@ -148,6 +147,7 @@ function glowTexture(): CanvasTexture | undefined {
   return texture;
 }
 
+/** Ambient occlusion only on a wide screen with a mouse: on a phone it costs too much for what it adds. */
 function wantsOcclusion(): boolean {
   return typeof matchMedia === "function" && matchMedia("(min-width: 768px) and (pointer: fine)").matches;
 }
@@ -244,8 +244,6 @@ export class PlanViewer3D {
   private readonly materials = new Map<Material, MeshStandardMaterial>();
   private composer?: EffectComposer;
   private readonly occlusion = wantsOcclusion();
-  /** True while the reader turns, moves or zooms the model: it is drawn without ambient occlusion until they stop. */
-  private moving = false;
   /**
    * Draws nothing but still casts shadows: cut-away storeys keep shading the ones below. Its shadows are cast from the
    * faces towards the light (three.js uses the far faces by default): the far faces of a hidden roof sit just above the
@@ -307,13 +305,6 @@ export class PlanViewer3D {
     this.controls.screenSpacePanning = true;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.02;
     this.controls.addEventListener("change", () => this.render());
-    this.controls.addEventListener("start", () => {
-      this.moving = true;
-    });
-    this.controls.addEventListener("end", () => {
-      this.moving = false;
-      this.render();
-    });
     // The wheel scrolls the page until the reader starts using the model: then it zooms, while the pointer stays on it.
     this.controls.enableZoom = false;
     this.canvas.addEventListener("pointerdown", () => {
@@ -831,7 +822,8 @@ export class PlanViewer3D {
     if (this.frame) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
-      if (this.occlusion && !this.moving && this.flight === undefined) this.withOcclusion().render();
+      // The same shading in every frame, as while walking: dropping it while the model turns made it flicker on and off.
+      if (this.occlusion) this.withOcclusion().render();
       else this.renderer.render(this.scene, this.camera);
       this.onRender?.();
     });
