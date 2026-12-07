@@ -67,6 +67,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
   if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, ...SHOWER_SHAPES], inferred: ["DEPTH"] };
   if (command === "POOL") return { explicit: [...FURNITURE_FIELDS, "STEPS"], inferred: ["DEPTH"] };
+  if (command === "ISLAND") return { explicit: [...FURNITURE_FIELDS, "STOOLS", "SEATS"], inferred: ["DEPTH"] };
   // A TREE or BUSH is round, WIDTH across, so it takes no DEPTH.
   if (command === "TREE" || command === "BUSH") return { explicit: FURNITURE_FIELDS.filter((field) => field !== "DEPTH"), inferred: [] };
   if ((FURNITURE_TYPES as readonly string[]).includes(command)) return { explicit: FURNITURE_FIELDS, inferred: ["DEPTH"] };
@@ -765,6 +766,18 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   // POOL STEPS=START|END: entry steps across that end of the pool; without it, a ladder.
   const steps = stringValue(fields.STEPS);
   if (fields.STEPS !== undefined && steps !== "START" && steps !== "END") invalid("STEPS", "START or END, the end of the pool with the entry steps");
+  // ISLAND STOOLS=FRONT|BACK: bar stools along that long side; SEATS=n sets how many (by default one per 600mm).
+  const stools = stringValue(fields.STOOLS);
+  if (fields.STOOLS !== undefined && stools !== "FRONT" && stools !== "BACK") {
+    invalid("STOOLS", "FRONT or BACK, the long side of the island the stools stand at: FRONT away from its wall, BACK toward it");
+  }
+  const seats = scalar(fields.SEATS);
+  if (fields.SEATS !== undefined && (!seats || seats.unit !== undefined || !Number.isInteger(seats.value) || seats.value < 1)) {
+    invalid("SEATS", "a whole number of stools, at least 1, such as SEATS=3");
+  }
+  if (fields.SEATS !== undefined && fields.STOOLS === undefined) {
+    parser.error("MISSING_PARAMETER", "ISLAND SEATS is how many stools stand at it: write STOOLS=FRONT or STOOLS=BACK too, the side they stand at.", keywordToken);
+  }
   if (fields.CORNER !== undefined && fields.CHAISE !== undefined) {
     parser.error("CONFLICTING_PARAMETERS", "SOFA takes CORNER or CHAISE, not both.", keywordToken);
   }
@@ -790,6 +803,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     reach,
     enclosure,
     ...(steps === "START" || steps === "END" ? { steps } : {}),
+    ...(stools === "FRONT" || stools === "BACK" ? { stools } : {}),
+    ...(seats ? { seats } : {}),
     inferred,
     location
   };
