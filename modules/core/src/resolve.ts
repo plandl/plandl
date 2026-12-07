@@ -33,7 +33,7 @@ import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 import { didYouMean } from "./names.js";
 import { defaultPitch } from "./roofs.js";
-import type { GableWall, ResolvedRoof } from "./types.js";
+import type { GableWall, OutlineEdge, ResolvedOutline, ResolvedRoof } from "./types.js";
 import type {
   Definition,
   Diagnostic,
@@ -67,6 +67,7 @@ import type {
   WallSide
 } from "./types.js";
 import { carportFrame } from "./carport.js";
+import { outlines } from "./outline.js";
 import { diagonalEnds, halfLegs, halfTriangle, isDiagonal, leftAtEnd as leftAtEndOf, openingInward, otherHalf } from "./half.js";
 import { overlapArea } from "./analyze.js";
 import { placePlans, recordOuterBounds, rejectPlacementsWithStoreys } from "./compose.js";
@@ -799,6 +800,27 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const length = Math.hypot(end.x - start.x, end.y - start.y);
     return { start, along: { x: (end.x - start.x) / length, y: (end.y - start.y) / length }, length, inward: half.inward, room };
   };
+  // The ground of each terrace and carport: past its grid lines as far as the outer walls reach past theirs, up to
+  // the building's outer faces. Walkways keep to their grid lines. A site places plans with their outer faces on its
+  // grid lines, so there its terraces keep to the grid lines too.
+  const site = document.definitions.some((definition) => definition.kind === "plan");
+  const outsideOf = (axis: "X" | "Y", index: number): number => site ? 0 : outsideAt(axis, index);
+  const terraces = spaces.filter((space) => space.type === "TERRACE");
+  const grounds = outlines({
+    x,
+    y,
+    outside: outsideOf,
+    indoor: spaces.filter((space) => space.type !== "TERRACE").map((space) => ({
+      i: space.x,
+      j: space.y,
+      ...(space.half ? { legs: halfLegs(space.half), triangle: halfTriangle(space.bounds, space.half) } : {})
+    })),
+    items: terraces.map((space) => ({ i: space.x, j: space.y, compound: space.compound })),
+    walkways: walkways.map((walkway) => ({ i: walkway.x, j: walkway.y })),
+    ...(plot ? { clip: plot.bounds } : {})
+  });
+  terraces.forEach((space, index) => { space.outline = grounds[index]!; });
+
   const ownAreas = new Map<string, number>();
   const invalidInterior = new Set<string>();
 
@@ -842,7 +864,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         }
       }
     }
-    ownAreas.set(room.name, area);
+    ownAreas.set(room.name, room.type === "TERRACE" && room.outline ? room.outline.area : area);
 
     if (room.merge.length === 0) {
       const sideFullyOpen = (side: WallSide): boolean => {
@@ -864,7 +886,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       const south = sideFullyOpen("BOTTOM") ? 0 : insideAt("Y", room.y[0]);
       const north = sideFullyOpen("TOP") ? 0 : insideAt("Y", room.y[1]);
       room.innerDimensions = room.type === "TERRACE"
-        ? [room.bounds.maxX - room.bounds.minX, room.bounds.maxY - room.bounds.minY]
+        ? room.outline
+          ? [room.outline.bounds.maxX - room.outline.bounds.minX, room.outline.bounds.maxY - room.outline.bounds.minY]
+          : [room.bounds.maxX - room.bounds.minX, room.bounds.maxY - room.bounds.minY]
         : [room.bounds.maxX - room.bounds.minX - west - east, room.bounds.maxY - room.bounds.minY - south - north];
     }
   }
@@ -987,7 +1011,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   // A carport's roof stands on posts along its open edges.
   for (const root of spaces) {
     if (root.terraceType !== "CARPORT" || root.compound !== root.name) continue;
-    root.carport = carportFrame(spaces.filter((space) => space.compound === root.name), plan.walls);
+    root.carport = carportFrame(spaces.filter((space) => space.compound === root.name));
   }
 
   // The plot's fence runs along its edges, broken by its gates, and wherever a wall of the house stands on the edge,
@@ -1179,6 +1203,43 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     return spaces.filter((room) => members.has(room.name));
   };
 
+  // The side of a terrace an edge of its ground lies on: its ground is on the edge's left (outlines run anticlockwise).
+  const edgeSide = (edge: OutlineEdge): WallSide => {
+    if (Math.abs(edge.start.y - edge.end.y) <= EPSILON) return edge.end.x > edge.start.x ? "BOTTOM" : "TOP";
+    return edge.end.y > edge.start.y ? "RIGHT" : "LEFT";
+  };
+  // The grid line an edge of a terrace's ground belongs to: the wall's line where it meets the building (it lies the
+  // wall's outer part in from it), the line it grew past where it faces the open, the line itself elsewhere.
+  const edgeLine = (edge: OutlineEdge, side: WallSide): number => {
+    const horizontal = side === "BOTTOM" || side === "TOP";
+    const lines = horizontal ? y : x;
+    const fixed = horizontal ? edge.start.y : edge.start.x;
+    // Out of the ground, away from the terrace: down for its BOTTOM, left for its LEFT.
+    const out = side === "BOTTOM" || side === "LEFT" ? -1 : 1;
+    const shift = (index: number): number => edge.beyond === "BUILDING" ? -out : edge.beyond === "OUTSIDE" ? out : 0;
+    const found = lines.findIndex((line, index) => Math.abs(line + shift(index) * outsideOf(horizontal ? "Y" : "X", index) - fixed) <= EPSILON);
+    return found >= 0 ? lines[found]! : fixed;
+  };
+  // How deep a terrace's ground runs in from one of its edges across the whole of the edge's span, mm.
+  const groundDepth = (outline: ResolvedOutline, side: WallSide, fixed: number, start: number, end: number): number => {
+    const horizontal = side === "BOTTOM" || side === "TOP";
+    const inward = side === "BOTTOM" || side === "LEFT" ? 1 : -1;
+    const boxes = outline.pieces.map((piece) => ({ minX: piece[0]!.x, minY: piece[0]!.y, maxX: piece[2]!.x, maxY: piece[2]!.y }));
+    const covered = (deep: number): number => boxes.reduce((sum, box) => {
+      const [a0, a1] = horizontal ? [box.minX, box.maxX] : [box.minY, box.maxY];
+      const [d0, d1] = (horizontal ? [box.minY, box.maxY] : [box.minX, box.maxX]).map((value) => (value - fixed) * inward).sort((p, q) => p - q);
+      return sum + Math.max(0, Math.min(a1, end) - Math.max(a0, start)) * Math.max(0, Math.min(d1!, deep) - Math.max(d0!, 0));
+    }, 0);
+    const depths = [...new Set(boxes.flatMap((box) => (horizontal ? [box.minY, box.maxY] : [box.minX, box.maxX]).map((value) => (value - fixed) * inward)))]
+      .filter((deep) => deep > EPSILON).sort((p, q) => p - q);
+    let deepest = 0;
+    for (const deep of depths) {
+      if (covered(deep) + 1 < (end - start) * deep) break;
+      deepest = deep;
+    }
+    return deepest;
+  };
+
   const segmentsFor = (members: ResolvedRoom[], side: WallSide): WallSegment[] => {
     const segments: WallSegment[] = [];
     const inset = (room: ResolvedRoom, open: boolean, amount: number): number => room.type === "TERRACE" || open ? 0 : amount;
@@ -1195,6 +1256,19 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       }
     };
     for (const room of members) {
+      if (room.type === "TERRACE" && room.outline) {
+        // A terrace's sides are the edges of its ground: past the grid line where it faces the open, at the wall's
+        // outer face where it meets the building, on the grid line where it meets another terrace or a walkway.
+        for (const edge of room.outline.edges) {
+          if (edge.beyond === "MEMBER" || edgeSide(edge) !== side) continue;
+          const horizontal = side === "BOTTOM" || side === "TOP";
+          const fixed = horizontal ? edge.start.y : edge.start.x;
+          const ends = horizontal ? [edge.start.x, edge.end.x] : [edge.start.y, edge.end.y];
+          const [start, end] = [Math.min(...ends), Math.max(...ends)];
+          push({ start, end, fixed, centerFixed: edgeLine(edge, side), room, availableDepth: groundDepth(room.outline, side, fixed, start, end) });
+        }
+        continue;
+      }
       if (room.half) {
         // A leg runs from the corner to the diagonal, a piece for each cell it has a wall in. Its floor narrows toward
         // the diagonal, so furniture on it is always checked against the floor.
@@ -1272,6 +1346,11 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const cells: Array<{ minX: number; maxX: number; minY: number; maxY: number }> = [];
     for (const room of spaces) {
       if (room.compound !== compound || room.half) continue;
+      // A terrace's floor is its ground, which reaches past its grid lines as the outer walls do.
+      if (room.type === "TERRACE" && room.outline) {
+        for (const piece of room.outline.pieces) cells.push({ minX: piece[0]!.x, minY: piece[0]!.y, maxX: piece[2]!.x, maxY: piece[2]!.y });
+        continue;
+      }
       const inset = (open: boolean, amount: number): number => room.type === "TERRACE" || open ? 0 : amount;
       for (let xIndex = room.x[0]; xIndex < room.x[1]; xIndex += 1) {
         for (let yIndex = room.y[0]; yIndex < room.y[1]; yIndex += 1) {

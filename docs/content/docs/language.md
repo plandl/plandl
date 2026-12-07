@@ -557,7 +557,7 @@ A plan can place other plans on its grid: a plot with three houses, say, where e
 VERSION 1.0
 GRID LINES_X=[2m,16m,30m,42m] LINES_Y=[3m,16m,22m]
 TERRACE NAME=Path LABEL="Shared path" X=[0,4] Y=[0,1]
-PLAN NAME=CarportHouse HASH=2AhYb6bjWSN5ernsmX7oAu1MxZbiiJBHSumT8v2gE5A5 X=1 Y=1
+PLAN NAME=CarportHouse HASH=CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W X=1 Y=1
 PLAN NAME=PorchHouse HASH=3ohKomBaDbV8VT5WzXchbor38Vd1s4v6isui7mk4H2Wn X=2 Y=1 ROTATE=90
 PLAN NAME=CornerHouse HASH=9bgQZ5UtSD8eyMtqJmRPx8iu9iKhubeMB13EpuaoaeVm X=3 Y=1 ROTATE=270 MIRROR=TRUE
 ```

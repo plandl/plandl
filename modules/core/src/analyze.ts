@@ -10,6 +10,7 @@ import { outward, tableGeometry } from "./table.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_STOOL_SPACING, islandStools, STOOL_SIZE } from "./island.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
 import { checkRoofs } from "./roofs.js";
+import { outlineHolds } from "./outline.js";
 import { isDiagonal, leftAtEnd, openingInward, spaceContains } from "./half.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
@@ -275,6 +276,8 @@ function center(points: Point[]): Point {
 
 function inside(point: Point, room: ResolvedRoom): boolean {
   if (room.half) return spaceContains(room, point);
+  // A terrace covers its ground, past its grid lines as far as the outer walls reach.
+  if (room.outline) return outlineHolds(room.outline, point, EPSILON);
   return point.x > room.bounds.minX - EPSILON && point.x < room.bounds.maxX + EPSILON
     && point.y > room.bounds.minY - EPSILON && point.y < room.bounds.maxY + EPSILON;
 }
@@ -989,14 +992,17 @@ function checkRooms(plan: ResolvedPlan): void {
   }
 }
 
-/** The rectangle round a carport compound's members: its inside size, for the size check and for naming posts. */
+/**
+ * The rectangle round a carport compound's ground: its inside size, for the size check and for naming posts. The
+ * ground reaches past the grid lines where the outer walls do, and stops at the house wall's outer face.
+ */
 function carportShape(index: SpaceIndex, root: ResolvedRoom): { minX: number; maxX: number; minY: number; maxY: number } {
-  const members = index.members(root.name);
+  const boxes = index.members(root.name).map((member) => member.outline?.bounds ?? member.bounds);
   return {
-    minX: Math.min(...members.map((member) => member.bounds.minX)),
-    maxX: Math.max(...members.map((member) => member.bounds.maxX)),
-    minY: Math.min(...members.map((member) => member.bounds.minY)),
-    maxY: Math.max(...members.map((member) => member.bounds.maxY))
+    minX: Math.min(...boxes.map((box) => box.minX)),
+    maxX: Math.max(...boxes.map((box) => box.maxX)),
+    minY: Math.min(...boxes.map((box) => box.minY)),
+    maxY: Math.max(...boxes.map((box) => box.maxY))
   };
 }
 

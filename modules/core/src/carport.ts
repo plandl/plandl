@@ -1,9 +1,10 @@
 import { CARPORT_POST, CARPORT_POST_SPACING } from "./defaults.js";
-import type { Point, ResolvedCarport, ResolvedRoom, ResolvedWall } from "./types.js";
+import { outlineHolds } from "./outline.js";
+import type { Point, ResolvedCarport, ResolvedRoom } from "./types.js";
 
 const EPSILON = 1e-7;
 
-/** A straight piece of a carport's edge: `fixed` is its grid line, `from`-`to` its span along it. */
+/** A straight piece of a carport's edge: `fixed` is the line it lies on, `from`-`to` its span along it. */
 interface Edge {
   horizontal: boolean;
   fixed: number;
@@ -30,32 +31,32 @@ function samePoint(a: Point, b: Point): boolean {
 }
 
 /**
- * The posts of a carport compound and its widest way in. Its edges are the walls of the layout with one of its
- * members on one side and anything else on the other. An open edge (a terrace wall, no thickness) carries posts:
- * at each end, unless a wall of the building meets it there and carries the roof, and evenly between, so no span is
- * longer than CARPORT_POST_SPACING.
+ * The posts of a carport compound and its widest way in. Its edges are the edges of its members' ground (their
+ * outlines, which reach past the grid lines as the outer walls do), less those between two members. An open edge,
+ * one not against a wall of the building, carries posts: at each end, unless a wall of the building meets it there
+ * and carries the roof, and evenly between, so no span is longer than CARPORT_POST_SPACING.
  */
-export function carportFrame(members: ResolvedRoom[], walls: ResolvedWall[]): ResolvedCarport {
-  const names = new Set(members.map((member) => member.name));
+export function carportFrame(members: ResolvedRoom[]): ResolvedCarport {
   const edges: Edge[] = [];
-  for (const wall of walls) {
-    const own = wall.rooms.filter((name) => names.has(name));
-    if (own.length !== 1) continue;
-    const member = members.find((candidate) => candidate.name === own[0])!;
-    const horizontal = Math.abs(wall.start.y - wall.end.y) < EPSILON;
-    const fixed = horizontal ? wall.start.y : wall.start.x;
-    const low = horizontal ? member.bounds.minY : member.bounds.minX;
-    const a = horizontal ? wall.start.x : wall.start.y;
-    const b = horizontal ? wall.end.x : wall.end.y;
-    edges.push({
-      horizontal,
-      fixed,
-      from: Math.min(a, b),
-      to: Math.max(a, b),
-      inward: Math.abs(fixed - low) < EPSILON ? 1 : -1,
-      open: wall.thickness <= 0,
-      outside: wall.rooms.length === 1
-    });
+  for (const member of members) {
+    for (const edge of member.outline?.edges ?? []) {
+      if (edge.beyond === "MEMBER") continue;
+      const horizontal = Math.abs(edge.start.y - edge.end.y) < EPSILON;
+      const fixed = horizontal ? edge.start.y : edge.start.x;
+      const a = horizontal ? edge.start.x : edge.start.y;
+      const b = horizontal ? edge.end.x : edge.end.y;
+      // Outlines run anticlockwise, the ground on their left: above an edge running along +X, left of one along +Y.
+      const inward = horizontal ? Math.sign(b - a) : -Math.sign(b - a);
+      edges.push({
+        horizontal,
+        fixed,
+        from: Math.min(a, b),
+        to: Math.max(a, b),
+        inward,
+        open: edge.beyond !== "BUILDING",
+        outside: edge.beyond === "OUTSIDE" || edge.beyond === "WALKWAY"
+      });
+    }
   }
   // Join the open pieces along one line into runs.
   const runs: Run[] = [];
@@ -75,8 +76,7 @@ export function carportFrame(members: ResolvedRoom[], walls: ResolvedWall[]): Re
   const wallEnds = edges.filter((edge) => !edge.open).flatMap((edge) => [point(edge, edge.from), point(edge, edge.to)]);
   const held = (run: Run, along: number): boolean => wallEnds.some((end) => samePoint(end, point(run, along)));
 
-  const covered = (at: Point): boolean => members.some((member) =>
-    at.x > member.bounds.minX && at.x < member.bounds.maxX && at.y > member.bounds.minY && at.y < member.bounds.maxY);
+  const covered = (at: Point): boolean => members.some((member) => member.outline !== undefined && outlineHolds(member.outline, at, -EPSILON));
   // A corner post stands in the corner's one quadrant on the carport's floor, or at an inside corner (an L-shaped
   // compound) in the quadrant diagonally opposite the notch, so it touches both edges whichever way the plan is turned.
   const cornerQuadrant = (at: Point): Point | undefined => {

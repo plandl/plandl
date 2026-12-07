@@ -296,7 +296,9 @@ test("sauna, pool and garage: bench and heater blocks, the pool's water below th
   // The terrace is paved round the pool, not under it: a hole as large as the water.
   const terrace = scene.solids.filter((solid) => /^slab:0:\d+$/.test(solid.id) && solid.material === "terrace");
   assert.ok(terrace.every((solid) => clipConvex(solid.footprint, water.footprint).length === 0));
-  assert.ok(Math.abs(totalArea(terrace) - (12000 * 7000 - area(water.footprint))) < 1);
+  // Its 12 by 7m of grid cells, and its ground past them: it reaches 350mm past its open left, right and top edges,
+  // flush with the outer walls' faces, 12.7 by 7m from the house wall's outer face (its cells lose 350mm to the wall).
+  assert.ok(Math.abs(totalArea(terrace) - (12000 * 7000 + (12700 * 7000 - 12000 * 6650) - area(water.footprint))) < 1);
   // The sectional door: one panel across the whole 2.5m opening, up to the door head, without jambs.
   const door = scene.solids.find((solid) => solid.id === "door@24");
   assert.equal(door.top, DOOR_HEAD);
@@ -333,10 +335,12 @@ test("a plot: lawn round the house at its floor's level, walkways paved, a fence
   const scene = buildScene(plan);
   const land = scene.solids.filter((solid) => solid.id.startsWith("plot:Garden:"));
   assert.ok(land.every((solid) => solid.kind === "slab" && solid.top === 0 && solid.bottom === -SLAB_THICKNESS));
-  // The 18 by 26m plot less the house and its terrace, 12 by 14m; the drive and the path are 6m long.
+  // The 18 by 26m plot less the house and its terrace, 12 by 14m, and the terrace's ground past its grid lines (350mm
+  // wide on its open left and right sides, 7m long from the house wall's face, and along its open top), the drive and
+  // the path 6m long.
   const lawn = land.filter((solid) => solid.material === "lawn");
   const paving = land.filter((solid) => solid.material === "terrace");
-  assert.ok(Math.abs(totalArea(land) - (18000 * 26000 - 12000 * 14000)) < 1);
+  assert.ok(Math.abs(totalArea(land) - (18000 * 26000 - 12000 * 14000 - (2 * 350 * 7000 + 12000 * 350))) < 1);
   assert.ok(Math.abs(totalArea(paving) - (3400 + 2200) * 6000) < 1);
   assert.ok(lawn.length > 0);
   const fence = scene.solids.filter((solid) => /^fence:Garden:\d+$/.test(solid.id));
@@ -404,4 +408,37 @@ test("a site's placed plans: every storey in 3D, moved onto the site, and their 
   const svg = renderSvg(site, { sunlight: patches });
   const house3d = svg.slice(svg.indexOf('data-plan="House"'));
   assert.ok(house3d.includes('class="plandl-sunlight"><polygon'), "the patches are drawn in the placed plan's group");
+});
+
+test("a carport's roof, posts and floor cover its ground, flush with the house's outer faces; a balcony's guard stands at its edge", () => {
+  const scene = buildScene(load(readFileSync("examples/carport.plandl", "utf8")));
+  const xs = (solid) => solid.footprint.map((point) => point.x);
+  const ys = (solid) => solid.footprint.map((point) => point.y);
+  // The carport's ground runs from 350mm past its open left, bottom and top grid lines to the house wall's outer face.
+  const roof = scene.solids.filter((solid) => solid.kind === "carport-roof");
+  assert.equal(Math.round(totalArea(roof)), 3800 * 7200);
+  assert.deepEqual([Math.min(...roof.flatMap(xs)), Math.max(...roof.flatMap(xs)), Math.min(...roof.flatMap(ys)), Math.max(...roof.flatMap(ys))], [-350, 3450, -350, 6850]);
+  const posts = scene.solids.filter((solid) => /^carport:Carport:post:/.test(solid.id));
+  assert.ok(posts.length === 3 && posts.every((post) => Math.min(...xs(post)) === -350));
+  // The floor: its grid cells, and its ground past them.
+  const floor = scene.solids.filter((solid) => /^slab:0:\d+$/.test(solid.id) && solid.material === "carport");
+  assert.equal(Math.min(...floor.flatMap(xs)), -350);
+  assert.equal(Math.max(...floor.flatMap(ys)), 6850);
+
+  const balcony = buildScene(load([
+    "VERSION 1.0",
+    "GRID LINES_X=[4m,6m] LINES_Y=[4m]",
+    "STOREY NAME=Ground",
+    "ROOM NAME=Hall X=[0,2] Y=[0,1]",
+    "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=900mm",
+    "STOREY NAME=Upper",
+    "ROOM NAME=Bed X=[0,1] Y=[0,1]",
+    "TERRACE NAME=Balcony X=[1,2] Y=[0,1]",
+    "DOOR BETWEEN=[Bed,Balcony] WIDTH=900mm",
+    ""
+  ].join("\n")));
+  const guards = balcony.solids.filter((solid) => solid.id.startsWith("railing:Upper:Balcony:"));
+  // On its open right edge, 350mm past the grid line, flush with the outer face of the hall's wall below.
+  assert.ok(guards.some((guard) => Math.max(...xs(guard)) === 6350 - 5 && Math.min(...ys(guard)) === -350 && Math.max(...ys(guard)) === 4350));
+  assert.ok(guards.every((guard) => Math.min(...xs(guard)) >= 4350));
 });
