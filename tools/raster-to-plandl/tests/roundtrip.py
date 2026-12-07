@@ -25,7 +25,7 @@ from r2p.verify import verify  # noqa: E402
 
 
 def main() -> int:
-    # A fixed hand-written ten-room house (the reference house before it was itself converted by this tool),
+    # A fixed hand-written ten-room house (the three-bedroom house before it was itself converted by this tool),
     # so the test does not change when the docs examples do.
     src_plan = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "roundtrip-house.plandl")
     cli = ["node", os.path.join(REPO, "modules", "cli", "dist", "cli.js")]

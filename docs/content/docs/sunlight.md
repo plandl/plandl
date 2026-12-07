@@ -12,7 +12,7 @@ The **Sun** button beside **2D | 3D** under every plan on plandl.org opens a tim
 
 When the sun is below the horizon nothing is lit. The timeline says so. In the 3D view the sky darkens through dusk into night, and the house lights come on: see [light and surfaces](../3d-view/#light-and-surfaces). The drawing shows only sunlight, so it shows no patches at night.
 
-{{< plandl-view name="reference-house" alt="A single-storey house with three bedrooms, two bathrooms and an open living room" >}}
+{{< plandl-view name="three-bedroom-house" alt="A single-storey house with three bedrooms, two bathrooms and an open living room" >}}
 
 ## The timeline
 

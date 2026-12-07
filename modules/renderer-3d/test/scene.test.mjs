@@ -164,7 +164,7 @@ test("every example builds: closed, non-empty solids with unique names", async (
 });
 
 test("the same plan gives the same model", () => {
-  const plan = load(readFileSync("examples/reference-house.plandl", "utf8"));
+  const plan = load(readFileSync("examples/three-bedroom-house.plandl", "utf8"));
   assert.equal(JSON.stringify(buildScene(plan)), JSON.stringify(buildScene(plan)));
 });
 

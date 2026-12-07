@@ -42,7 +42,7 @@ PlanDL aims only to provide a compact grid language, normalized JSON, validation
 
 ## Try PlanDL
 
-Edit the [reference house](examples/reference-house/) and watch the real parser, validator, and SVG renderer update the plan in your browser.
+Edit the [three-bedroom house](examples/three-bedroom-house/) and watch the real parser, validator, and SVG renderer update the plan in your browser.
 
 </div>
 

@@ -5,7 +5,7 @@ description: "PlanDL doors now have a frame on each side and a leaf 100 mm narro
 linkTitle: Door sets
 date: 2026-12-03
 topic: Language
-plate: reference-house.svg
+plate: three-bedroom-house.svg
 teaser: "Doors now have a frame on each side and a real leaf, 100 mm narrower than the opening, and the checks use that leaf."
 sidebar:
   hide: true
@@ -31,7 +31,7 @@ A real door is a **door set**: a frame fixed into the opening, and a leaf hung o
   <div class="review-stat"><b>0</b><span>example plans whose check result changed</span></div>
 </div>
 
-{{< review-sheet src="close-up-before.svg" alt="Two doors off the hall of the reference house, each drawn as a thin line as long as the opening, hinged at the corner of the wall" label="before · a line as wide as the hole" src2="close-up-after.svg" alt2="The same two doors drawn with a jamb on each side, a thick leaf hinged on one jamb, and a smaller swing ending on the other jamb" label2="after · jambs, leaf, swing" caption="reference house · the hall's doors, close up" >}}
+{{< review-sheet src="close-up-before.svg" alt="Two doors off the hall of the three-bedroom house, each drawn as a thin line as long as the opening, hinged at the corner of the wall" label="before · a line as wide as the hole" src2="close-up-after.svg" alt2="The same two doors drawn with a jamb on each side, a thick leaf hinged on one jamb, and a smaller swing ending on the other jamb" label2="after · jambs, leaf, swing" caption="three-bedroom house · the hall's doors, close up" >}}
 - **Jambs.** Each side of the opening has a frame, drawn as a small outlined rectangle through the wall.
 - **Leaf.** A solid bar 40 mm thick, hinged on the inner edge of one jamb at the face of the wall it opens to. Open, its thickness lies inside the opening, which is why the clear way through a real door is narrower than its leaf.
 - **Swing.** The arc runs from the leaf's free end back to the other jamb. Its radius is the leaf, 100 mm less than before.
@@ -55,7 +55,7 @@ These are fixed for now. A front door is a few millimetres thicker and some fram
 
 So the drawing, the checks and the documentation describe the same door. Every rule got slightly smaller and none got stricter. A piece of furniture that stood 50 mm into the old swing may now be clear of it, which is right: the old swing was 100 mm bigger than any real door's. None of the example plans or tutorial steps on this site changed its check result.
 
-{{< review-sheet src="reference-house-before.svg" alt="The whole reference house with doors drawn as thin lines" label="before" src2="reference-house.svg" alt2="The whole reference house with doors drawn as door sets" label2="after" caption="reference house · page scale" >}}
+{{< review-sheet src="three-bedroom-house-before.svg" alt="The whole three-bedroom house with doors drawn as thin lines" label="before" src2="three-bedroom-house.svg" alt2="The whole three-bedroom house with doors drawn as door sets" label2="after" caption="three-bedroom house · page scale" >}}
 - At the size a plan is usually read, a door now shows as a green bar with a small block at each side of the opening, rather than a hairline.
 - Hinge side, swing direction, `Rotate` and `Mirror` work as before: every combination of `HINGE` and `OPENING` on every wall draws its leaf on the right jamb.
 {{< /review-sheet >}}

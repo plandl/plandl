@@ -115,7 +115,7 @@ test("wet rooms have tiled floors and a garage a concrete one", () => {
 });
 
 test("the scene is the same every time it is built", () => {
-  for (const name of ["reference-house.plandl", "sauna-pool-garage.plandl"]) {
+  for (const name of ["three-bedroom-house.plandl", "sauna-pool-garage.plandl"]) {
     const source = readFileSync(new URL(name, EXAMPLES), "utf8");
     assert.deepEqual(buildScene(load(source)), buildScene(load(source)), name);
   }
@@ -170,7 +170,7 @@ test("a rough ellipsoid is the same for the same seed and stays inside its box",
 });
 
 test("each room has a lamp under its ceiling, and outside windows of the first storey light the ground", () => {
-  const plan = load(readFileSync(new URL("reference-house.plandl", EXAMPLES), "utf8"));
+  const plan = load(readFileSync(new URL("three-bedroom-house.plandl", EXAMPLES), "utf8"));
   const scene = buildScene(plan);
   const rooms = new Set(plan.rooms.filter((room) => room.type === "ROOM").map((room) => room.compound));
   assert.equal(scene.lamps.length, rooms.size);
@@ -200,7 +200,7 @@ test("window light falls on a terrace or the plot's land at its height, else on 
 
 test("while walking a door stands open: its leaf square to the wall beside the hinge, on the side it swings to", async () => {
   const { doorLeafGeometry } = await import("@plandl/core");
-  const plan = load(readFileSync(new URL("reference-house.plandl", EXAMPLES), "utf8"));
+  const plan = load(readFileSync(new URL("three-bedroom-house.plandl", EXAMPLES), "utf8"));
   const scene = buildScene(plan);
   const doors = plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead && !opening.inferred);
   assert.ok(doors.length > 3);

@@ -1,14 +1,15 @@
 ---
-title: Reference house
-seoTitle: "Reference house: a single-storey floor plan"
-description: "A single-storey PlanDL house converted from a raster floor plan, then simplified: two bedrooms, a study, two bathrooms, and a living room with an island kitchen, a round dining table and a TV corner, passing plandl check --strict."
+title: Square three-bedroom house
+seoTitle: "Square three-bedroom house: a single-storey floor plan"
+description: "A square single-storey PlanDL house converted from a raster floor plan, then simplified: three bedrooms (one used as a study), two bathrooms, and a living room with an island kitchen, a round dining table and a TV corner, passing plandl check --strict."
 aliases:
   - /reference-house/
+  - /examples/reference-house/
 ---
 
-{{< plandl-view name="reference-house" alt="PlanDL plan of a single-storey reference house" source=true >}}
+{{< plandl-view name="three-bedroom-house" alt="PlanDL plan of a square single-storey three-bedroom house" source=true >}}
 
-This single-storey house on an 11.875 m square envelope has two bedrooms, a study, a bathroom, a shower room, a utility room, storage, a walk-in wardrobe, two halls, and a living room with an open kitchen, a round dining table, and a sofa and an armchair round a TV.
+This single-storey house on an 11.875 m square envelope has three bedrooms, one of them furnished as a study, a bathroom, a shower room, a utility room, storage, a walk-in wardrobe, two halls, and a living room with an open kitchen, a round dining table, and a sofa and an armchair round a TV.
 
 It was converted from a raster floor plan by [raster-to-plandl](../../blog/raster-to-plandl/). Computer vision measured the walls, grid lines, doors with their swings, and windows, and read the overall dimensions from the drawing; a vision model named the rooms and marked the fixtures. The outer dimensions match the drawing exactly, the walls overlap the drawing's walls by 0.85 (IoU), and seven of the eleven room areas are within 5% of the areas printed on the plan, and the rest are within 8%. Two items needed help: the sofa was pinned to the right wall in the labels, because the converter first attached it to the far wall of the open kitchen, and the dining table was moved onto one of the living room's two rectangles and sized by hand, because it straddled the seam between them. It is now a 1200 mm round table for five (`SHAPE=ROUND`), with a ring of clear floor round it.
 

@@ -54,8 +54,8 @@ node modules/cli/dist/cli.js check examples/open-plan.plandl
 node modules/cli/dist/cli.js infer examples/open-plan.plandl
 node modules/cli/dist/cli.js compile examples/open-plan.plandl -o open-plan.svg --grid
 node modules/cli/dist/cli.js compile examples/two-storey.plandl -o upper.svg --storey Upper
-node modules/cli/dist/cli.js compile examples/reference-house.plandl -o clearances.svg --clearances
-node modules/cli/dist/cli.js png examples/reference-house.plandl -o reference-house.png
+node modules/cli/dist/cli.js compile examples/three-bedroom-house.plandl -o clearances.svg --clearances
+node modules/cli/dist/cli.js png examples/three-bedroom-house.plandl -o three-bedroom-house.png
 ```
 
 Other commands:

@@ -99,11 +99,11 @@ test("north is remembered for each plan, and 0 for a plan with none saved", () =
   const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
   try {
-    assert.equal(rememberedNorth("reference-house"), 0);
-    rememberNorth("reference-house", 37);
+    assert.equal(rememberedNorth("three-bedroom-house"), 0);
+    rememberNorth("three-bedroom-house", 37);
     rememberNorth("playground", 200);
-    assert.equal(entries.get("plandl-sun-north:reference-house"), "37");
-    assert.equal(rememberedNorth("reference-house"), 37);
+    assert.equal(entries.get("plandl-sun-north:three-bedroom-house"), "37");
+    assert.equal(rememberedNorth("three-bedroom-house"), 37);
     assert.equal(rememberedNorth("playground"), 200);
     assert.equal(rememberedNorth("carport"), 0);
     // No key: nothing is remembered.
@@ -111,8 +111,8 @@ test("north is remembered for each plan, and 0 for a plan with none saved", () =
     rememberNorth(undefined, 90);
     assert.equal(entries.size, 2);
     // Back to 0 removes the entry; unreadable values read as 0, values past a turn are kept to 0–359.
-    rememberNorth("reference-house", 0);
-    assert.equal(entries.has("plandl-sun-north:reference-house"), false);
+    rememberNorth("three-bedroom-house", 0);
+    assert.equal(entries.has("plandl-sun-north:three-bedroom-house"), false);
     entries.set("plandl-sun-north:odd", "397");
     assert.equal(rememberedNorth("odd"), 37);
     entries.set("plandl-sun-north:odd", "north");

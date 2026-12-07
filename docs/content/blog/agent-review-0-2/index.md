@@ -24,7 +24,7 @@ This is a record of PlanDL 0.2 as it stood on 27 November 2026. The plans, synta
 
 **Did it succeed? At syntax and geometry, yes. At coherent plans, not yet.** The grid did what it was designed to do. Every agent wrote a valid plan from a 4 KB spec, 8 of 11 on the first `check`. Not one plan had an unclosed room, overlapping rooms, a wrong wall thickness or an opening off its wall.
 
-Coherence lives in relationships, though: which room opens onto which, what blocks what, how much floor goes to corridors. The language could not express those relationships and the validator never looked at them. 8 of the 11 valid plans contained a defect an architect would redline. The project's own reference house had three rooms with no door at all.
+Coherence lives in relationships, though: which room opens onto which, what blocks what, how much floor goes to corridors. The language could not express those relationships and the validator never looked at them. 8 of the 11 valid plans contained a defect an architect would redline. The project's own three-bedroom house had three rooms with no door at all.
 
 **What should change? Teach the checker to see relations before changing the grammar.** Agents knew what to worry about. Every one of them noted that overlaps and door swings went unchecked, or that it could not tell whether they were checked. Several guessed their own defects correctly. They lacked an instrument, not judgement.
 
@@ -65,7 +65,7 @@ BED WALL=Bedroom2_TOP OFFSET=0 WIDTH=1100mm
 
 ## The experiment
 
-Each agent ran as a subagent that could read only `plandl spec`. It received one brief and could run `check`. It had to save every attempt and log the validator output. Three runs could also render the plan to PNG and critique it, up to three times. The same audit ran on every final plan and on the reference house, and every render was then inspected by eye.
+Each agent ran as a subagent that could read only `plandl spec`. It received one brief and could run `check`. It had to save every attempt and log the validator output. Three runs could also render the plan to PNG and critique it, up to three times. The same audit ran on every final plan and on the three-bedroom house, and every render was then inspected by eye.
 
 | Brief | Runs |
 |---|---|
@@ -93,7 +93,7 @@ Each agent ran as a subagent that could read only `plandl spec`. It received one
 | A3 | Studio | Sonnet | 3 | none | 28.1 | 0% | 4 | The cabinet overlaps the desk, the sofa sits in two door swings, and the kitchen has a sink only. |
 | A4 | 1-bed flat | Sonnet | 1 | none | 43.4 | 7% | 0 | Clean by audit. The kitchen is 1.9 × 2.3 m with a 0.7 m aisle. |
 | A6 | Accessible 2-bed | Sonnet | 1 | none | 81.7 | 21% | 1 | The living-room doors collide. Turning circles cannot be stated or checked. |
-| REF | Reference house | hand-written | – | none | 132.0 | 6% | 10 | Wardrobe, Laundry and Shower have no doors. A bedroom is entered through the WC. The fridge overlaps a cabinet and the island. |
+| REF | Three-bedroom house | hand-written | – | none | 132.0 | 6% | 10 | Wardrobe, Laundry and Shower have no doors. A bedroom is entered through the WC. The fridge overlaps a cabinet and the island. |
 
 Check counts include two wasted runs where an agent's own `sed` edit failed (A1, R2). A3 ran `check` three times and every run was valid. Circulation counts rooms named hall, corridor or entrance; a common target for a dwelling is 10–15%.
 
@@ -101,8 +101,8 @@ Check counts include two wasted runs where an agent's own `sed` edit failed (A1,
 
 Red pins are hard defects and amber pins are blocked approaches. The drawings are unchanged `plandl compile` output from 0.2 with the audit overlay added.
 
-{{< review-sheet src="reference-house.svg" alt="Reference house with thirteen markers, three rooms shaded red as unreachable" caption="reference house · hand-written · check: valid" >}}
-### The reference house had the same problems
+{{< review-sheet src="three-bedroom-house.svg" alt="Three-bedroom house with thirteen markers, three rooms shaded red as unreachable" caption="three-bedroom house · hand-written · check: valid" >}}
+### The three-bedroom house had the same problems
 
 This shows the gap was not about LLMs. Without relational checks, a careful human author ships the same defects.
 
@@ -159,9 +159,9 @@ R1 declared the bedroom and bath doors from the hall side. Under the spec, `OPEN
 
 **Not prevented, and not reported.**
 
-- Rooms with no door, or entered only through a WC or a kitchen (the reference house, A1, the probe).
-- Furniture overlap, mostly at corners between perpendicular walls (A3, A5, H1, H2, the reference house).
-- Furniture inside door swings, and doors swinging into each other (5 agent runs and the reference house).
+- Rooms with no door, or entered only through a WC or a kitchen (the three-bedroom house, A1, the probe).
+- Furniture overlap, mostly at corners between perpendicular walls (A3, A5, H1, H2, the three-bedroom house).
+- Furniture inside door swings, and doors swinging into each other (5 agent runs and the three-bedroom house).
 - Doors that swing the wrong way for the room (R1 before its render).
 - Windows on internal walls, and windowless kitchens (A5).
 - Missing fixtures, and fixtures in the wrong room (A3, the probe).
@@ -191,18 +191,18 @@ The three wall thicknesses worked invisibly. `INFER` existed for generated sourc
 
 ## Recommendations, ranked by expected impact
 
-1. **Relational warnings in `check`, with geometry and a suggested fix.** Warn about rooms unreachable from an exterior door, furniture overlap, furniture inside a door swing or its approach, colliding door swings, windows on internal walls, doors spanning two neighbours, and enclosed cells that belong to no room. Print "valid, N warnings", emit them in `--json`, and add `--strict` for pipelines that should fail on them. On this sample these rules flag 13 defects in 8 plans and 10 in the reference house, all from data the resolver already produces. Put numbers in every message (the free range on the wall, the depth left, the nearest legal offset), and print a room table with net areas and the circulation share.
+1. **Relational warnings in `check`, with geometry and a suggested fix.** Warn about rooms unreachable from an exterior door, furniture overlap, furniture inside a door swing or its approach, colliding door swings, windows on internal walls, doors spanning two neighbours, and enclosed cells that belong to no room. Print "valid, N warnings", emit them in `--json`, and add `--strict` for pipelines that should fail on them. On this sample these rules flag 13 defects in 8 plans and 10 in the three-bedroom house, all from data the resolver already produces. Put numbers in every message (the free range on the wall, the depth left, the nearest legal offset), and print a room table with net areas and the circulation share.
 
    ```text
-   reference-house.plandl:8:1   warning UNREACHABLE_ROOM   Laundry has no door or opening. Neighbours: Wardrobe (S), Hall (E), WC (E), Shower (N).
-   reference-house.plandl:40:1  warning FURNITURE_OVERLAP  CABINET on Living_LEFT overlaps FRIDGE on Kitchen_LEFT by 0.40 m².
-   reference-house.plandl:47:1  warning DOOR_SWING_BLOCKED BATHTUB (depth 800) is inside the 800 mm swing of the door on Bathroom_BOTTOM; room depth is 1525 mm.
-   reference-house.plandl: valid, 3 warnings
+   three-bedroom-house.plandl:8:1   warning UNREACHABLE_ROOM   Laundry has no door or opening. Neighbours: Wardrobe (S), Hall (E), WC (E), Shower (N).
+   three-bedroom-house.plandl:40:1  warning FURNITURE_OVERLAP  CABINET on Living_LEFT overlaps FRIDGE on Kitchen_LEFT by 0.40 m².
+   three-bedroom-house.plandl:47:1  warning DOOR_SWING_BLOCKED BATHTUB (depth 800) is inside the 800 mm swing of the door on Bathroom_BOTTOM; room depth is 1525 mm.
+   three-bedroom-house.plandl: valid, 3 warnings
    ```
 
 2. **Close the spec gaps.** Give standard furniture sizes, a "what check verifies" section, the merge model with an L-shaped example, the numeric `OFFSET` origin, whether `OPENING` is mirrored, and a rule of thumb: declare a door from the room it opens into. Add wardrobe, washer and dishwasher types.
 
-3. **Declare doors as connections between two rooms.** With `DOOR BETWEEN=[Hall,Bed1] WIDTH=800mm`, the compiler finds the shared wall, rejects rooms that are not adjacent, places the leaf, and swings it into the room that is not circulation. The access graph is then written in the source, which removes R1's inverted doors and the reference house's bedroom-through-WC door.
+3. **Declare doors as connections between two rooms.** With `DOOR BETWEEN=[Hall,Bed1] WIDTH=800mm`, the compiler finds the shared wall, rejects rooms that are not adjacent, places the leaf, and swings it into the room that is not circulation. The access graph is then written in the source, which removes R1's inverted doors and the three-bedroom house's bedroom-through-WC door.
 
 4. **Optional room types that drive rules.** `ROOM NAME=Bed2 TYPE=BEDROOM` turns heuristics into rules: minimum sizes, required fixtures, external windows for habitable rooms, no wet rooms entered from a kitchen, no bedrooms as through-routes, doors swinging into rooms rather than corridors, and a measured circulation share.
 
@@ -232,7 +232,7 @@ PlanDL 0.4 shipped the same day. It took up recommendations 1 to 4, the first tw
 - Rooms take an optional `TYPE`, and `DOOR BETWEEN=[A,B]` finds the shared wall and swings into the second space.
 - `plandl infer` writes computed facts back after `INFER`, and `check` reports `INFER_MISMATCH` when a written value disagrees.
 - The spec lists standard furniture depths and typical widths, and adds `WARDROBE`, `WASHER` and `DISHWASHER`.
-- The reference house was fixed, and every example must now pass `check --strict` to build.
+- The three-bedroom house was fixed, and every example must now pass `check --strict` to build.
 
 Requirement assertions (recommendation 5), PNG output, and spec guidance toward finer grids are still open.
 
