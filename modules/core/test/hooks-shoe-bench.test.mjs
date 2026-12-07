@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parsePlan } from "@plandl/parser";
-import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, HOOKS_HEM, resolvePlan, PLANDL_SPEC } from "@plandl/core";
+import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, HOOKS_HEM, resolvePlan, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core";
 import { buildScene } from "@plandl/renderer-3d";
 import { renderSvg } from "@plandl/renderer";
 
@@ -30,15 +30,16 @@ function warnings(source) {
   return resolved.diagnostics.filter((diagnostic) => CODES.includes(diagnostic.code)).map((diagnostic) => [diagnostic.code, diagnostic.message]);
 }
 
-test("HOOKS and SHOE_BENCH take their standard depths and are in the spec", () => {
+test("HOOKS and SHOE_BENCH take their standard depths and are in the spec and guide", () => {
   const resolved = resolve(hall("HOOKS WALL=Hall_TOP OFFSET=200mm WIDTH=1.2m", "SHOE_BENCH WALL=Hall_TOP OFFSET=200mm WIDTH=1.2m"));
   assert.deepEqual(resolved.furniture.map((item) => [item.type, item.depth]), [["HOOKS", 100], ["SHOE_BENCH", 350]]);
   assert.equal(FURNITURE_DEPTHS.HOOKS, 100);
   assert.equal(FURNITURE_CLEARANCES.HOOKS.depth, 700);
   assert.equal(FURNITURE_CLEARANCES.SHOE_BENCH.depth, 600);
-  assert.match(PLANDL_SPEC, /^ {2}HOOKS {7}depth {2}100mm/m);
-  assert.match(PLANDL_SPEC, /^ {2}SHOE_BENCH {2}depth {2}350mm/m);
-  assert.match(PLANDL_SPEC, /tall furniture \(WARDROBE, FRIDGE, HOOKS\)/);
+  assert.match(PLANDL_SPEC, /^- Furniture types: .*\bHOOKS, SHOE_BENCH\b/m);
+  assert.match(PLANDL_GUIDE, /^ {2}HOOKS {7}depth {2}100mm/m);
+  assert.match(PLANDL_GUIDE, /^ {2}SHOE_BENCH {2}depth {2}350mm/m);
+  assert.match(PLANDL_GUIDE, /tall furniture \(WARDROBE, FRIDGE, HOOKS\)/);
 });
 
 test("a shoe bench or a bench may stand under hooks on the same wall", () => {

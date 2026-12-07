@@ -1,6 +1,6 @@
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_SPEC, resolvePlan, SPEC_LABEL, summarizePlan } from "@plandl/core";
+import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_GUIDE, PLANDL_SPEC, resolvePlan, SPEC_LABEL, summarizePlan } from "@plandl/core";
 import type { Diagnostic, PlanDocument, ResolvedPlan, Units } from "@plandl/core";
 import { orientSource, parsePlan, placementOptions } from "@plandl/parser";
 import { renderSvg } from "@plandl/renderer";
@@ -46,7 +46,9 @@ Commands:
   hash <file>...              Print a plan's hash, its plandl.com id, for PLAN HASH=...
                               (with several files, each id is followed by its file)
   defaults [--json]           List default wall thicknesses
-  spec                        Print the compact language specification
+  spec [--all]                Print the language specification; --all adds the guide after it
+  guide                       Print the guide: workflow, commands, defaults and standard sizes,
+                              room-type rules, clearances, inference and every check
   version                     Print the CLI version and the PlanDL spec version it reads
 
 A plan that places plans (PLAN HASH=...) finds each one by its hash: in the .plandl
@@ -244,7 +246,11 @@ export async function runCli(args: string[]): Promise<number> {
       return 0;
     }
     if (command === "spec") {
-      process.stdout.write(PLANDL_SPEC);
+      process.stdout.write(rest.includes("--all") ? `${PLANDL_SPEC}\n${PLANDL_GUIDE}` : PLANDL_SPEC);
+      return 0;
+    }
+    if (command === "guide") {
+      process.stdout.write(PLANDL_GUIDE);
       return 0;
     }
     if (command === "defaults") {
