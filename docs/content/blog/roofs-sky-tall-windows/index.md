@@ -19,7 +19,7 @@ imageAlt: "Three PlanDL houses on one site in the 3D view, each under a hipped c
 
 {{< plandl-view name="two-storey" alt="A two-storey house with a porch, a half-turn stair and two bedrooms upstairs" >}}
 
-The `plandl` package on npm is still 0.2.0, from 6 December, and does not have the new language yet.
+All of it is in [plandl 0.3.0](https://www.npmjs.com/package/plandl) on npm, published on 7 December: `npx plandl spec` describes it and `npx plandl check` reads it.
 
 ## Roofs for any outline
 
@@ -181,6 +181,5 @@ The example now steps onto the stair from the end of the hall, facing up the fli
 - **The drawing does not show the roof.** It is in the 3D view only.
 - **The drawing's sunlight ignores the eaves,** as it ignores every shade the building casts on itself. The 3D view's shadows include the roof.
 - **It is still a preview.** Doors are closed except while you walk, walls have no lintels or skirting, and stairs have no handrails.
-- **The new language is not on npm yet.** `npx plandl` reads 0.2.0's PlanDL, without `ROOF`, `TALL`, `STOOLS`, `HOOKS` and `SHOE_BENCH`.
 
 `ROOF` is described in the [language reference](../../docs/language/#roofs), the controls and the model in [3D view](../../docs/3d-view/), and the checks in [Checks](../../docs/checks/).
