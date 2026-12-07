@@ -1,12 +1,12 @@
 ---
 title: Roofs, sky and tall windows
-seoTitle: "PlanDL 3D: hipped roofs, sky, and tall windows"
-description: "The PlanDL 3D view gets hipped roofs, white walls, a sky and casings. The language gets tall windows, island stools, coat hooks and a stricter stair check."
+seoTitle: "PlanDL: a ROOF line, sky, curtains, tall windows"
+description: "PlanDL gets a ROOF line for hip, gable, shed and flat roofs, tall windows, island stools and coat hooks. The 3D view gets a sky, white walls and curtains."
 linkTitle: Roofs, sky and tall windows
 date: 2026-12-07T12:00:00+05:00
 topic: Tool
 plate: plate.png
-teaser: "Hipped roofs from a straight skeleton, a sky lit by the same sun, full screen, and four new words in the language."
+teaser: "A `ROOF` line for hip, gable, shed and flat roofs, all from one straight skeleton; a sky lit by the same sun; full screen; curtains, tall windows and stools."
 sidebar:
   hide: true
 images: ["/og/blog/roofs-sky-tall-windows.png"]
@@ -15,27 +15,66 @@ imageAlt: "Three PlanDL houses on one site in the 3D view, each under a hipped c
 
 {{< review-style >}}
 
-[Yesterday's post](../plandl-in-3d/) said of the 3D view that "roofs are flat". Since then, every plan has a hipped roof, walls painted white inside, a sky with clouds, and door casings. The view goes full screen with the sun's timeline over it. The language gained floor-length windows, stools at a kitchen island, coat hooks and a shoe bench, and the stair check got stricter. Turn 3D on, then **Roof** in the model's corner:
+[Yesterday's post](../plandl-in-3d/) said of the 3D view that "roofs are flat". Since then, every plan has a roof, hipped unless a new `ROOF` line asks for a gable, shed or flat roof. Walls are painted white inside, curtains hang at the windows, a sky with clouds stands over the grass, and doors have casings. The view goes full screen with the sun's timeline over it. The language also gained floor-length windows, stools at a kitchen island, coat hooks and a shoe bench, and the stair check got stricter. Turn 3D on, then **Roof** in the model's corner:
 
 {{< plandl-view name="two-storey" alt="A two-storey house with a porch, a half-turn stair and two bedrooms upstairs" >}}
 
-All of it is on plandl.org and in the [plandl.com](https://plandl.com) editor. The `plandl` package on npm is still 0.2.0, from 6 December, and does not have the new language yet.
+The `plandl` package on npm is still 0.2.0, from 6 December, and does not have the new language yet.
 
 ## Roofs for any outline
 
-A plan does not say what roof it has. The viewer gives every plan the same one: hipped, of clay tiles, at 35°. The eaves stand 400 mm out past the outer walls, with a fascia along them and a soffit underneath. It covers every part of a storey that has nothing above it, so a two-storey house gets one roof over the upper storey and another over any ground-floor part that sticks out.
+Every part of a storey with nothing above it now has a roof. Without a `ROOF` line it is hipped, of clay tiles, at 35°, with the eaves 400 mm out past the outer walls, a fascia along them and a soffit underneath. Where the storey above stands next to it, the roof stops and leans against that storey's wall, made flatter if need be so it stays below the sills of the windows above.
 
 The roofs come from a straight skeleton of the outline. Every eave moves inward at the same speed as the roof rises, and the faces the eaves sweep are the roof's slopes. Where two moving eaves meet, they leave a hip or a valley; where a part of the outline shrinks to nothing, a ridge ends. The method works for any outline, an L, a courtyard, a diagonal wall, and gives one answer for one outline, so a plan looks the same every time. CGAL builds roofs this way, and so do the 3D map renderers that put roofs on building outlines.
 
-The skeleton is weighted: each edge has its own speed. A weight of 0 gives a vertical face. Gables and lean-tos use that, and today the viewer uses it only where a roof meets the wall of the storey above. Such a roof is made flatter, so it stays below that storey's sills. The usual libraries were no use: CGAL is GPL, the npm wrappers bundle CGAL, and none of the permissively licensed ones are weighted. So `roof-skeleton.ts` is about 500 lines of TypeScript with no dependency. With `roof.ts`, which turns a plan into the regions to roof, it adds 6.8 KB gzipped. The [design note](https://github.com/plandl/plandl/blob/main/docs/notes/roofs.md) has the algorithm, the options and the edge cases.
+The skeleton is weighted: each edge moves at its own speed. An edge with a weight of 0 does not move, and its face stands upright: a gable, the sides of a shed roof, or the wall a lean-to stops against. So hip, gable, shed and lean-to are one algorithm with different weights. The usual libraries were no use: CGAL is GPL, the npm wrappers bundle CGAL, and none of the permissively licensed ones are weighted. PlanDL's own skeleton is about 500 lines of TypeScript with no dependency. It lives in `modules/core` with the roof outlines, because the checker needs them too. The [design note](https://github.com/plandl/plandl/blob/main/docs/notes/roofs.md) has the algorithm, the options and the edge cases.
 
-{{< review-sheet src="day.jpg" alt="The two-storey example in 3D on a spring afternoon: a hipped tile roof with white eaves, the porch step, a tall window upstairs behind a glass guard, and French windows on the right at ground level, under a blue sky" label="16:00" src2="night.jpg" alt2="The same view at night: the walls dark, the roof a dark silhouette, every window lit warm, and light falling on the grass under the ground-floor windows" label2="22:30" caption="two-storey · London, 30 April" >}}
-- **One roof, four hips.** The upper storey covers the whole ground floor, so there is one roof, over the upper storey, and the porch step stays open.
+## The ROOF line
+
+`ROOF` says what roof a storey has. It is written under its `STOREY`, or anywhere in a plan without storeys, at most once per storey:
+
+```text
+ROOF [TYPE=HIP|GABLE|SHED|FLAT] [PITCH=35] [OVERHANG=400mm] [DOWN=TOP|BOTTOM|LEFT|RIGHT] [GABLES=[Room_SIDE,...]]
+```
+
+- `TYPE=HIP`, the default, slopes up from every eave, so it fits any outline.
+- `TYPE=GABLE` ends some eaves in an upright gable wall: the walls `GABLES` names, or without `GABLES` the short ends of each wing, never two side by side.
+- `TYPE=SHED` is one slope falling towards `DOWN`, `BOTTOM` by default; its other sides are gables.
+- `TYPE=FLAT` is flat behind a 300 mm parapet, with no eaves.
+- `PITCH` is in degrees, from 5 to 60: 35 by default, 10 for a shed roof. `OVERHANG` is from 0 to 1 m.
+
+One line of each kind:
+
+```text
+ROOF                                  # hipped at 35°, eaves 400mm out: the same as no ROOF line
+ROOF PITCH=25 OVERHANG=600mm          # a lower hip roof with deeper eaves
+ROOF TYPE=GABLE                       # gables at the short ends of each wing
+ROOF TYPE=SHED PITCH=12 DOWN=TOP      # one slope, falling towards the top of the plan
+ROOF TYPE=FLAT                        # flat, behind a parapet
+```
+
+`GABLES` uses the wall names the language already has. A wall stands for the whole straight edge of the roof it lies along, so one room's wall can make a gable of a side several rooms share. The [two-storey example](../../examples/two-storey/) now has a steeper gable roof over its upper storey, with a gable at each end:
+
+```text
+STOREY NAME=Upper LABEL="First floor" HEIGHT=2.8m
+ROOF TYPE=GABLE PITCH=40 GABLES=[Bedroom2_LEFT,Bedroom3_RIGHT]
+```
+
+`plandl check` rejects a second `ROOF` on a storey (`DUPLICATE_ROOF`), a pitch or overhang out of range (`ROOF_PITCH_RANGE`, `ROOF_OVERHANG_RANGE`), a wall in `GABLES` that is not along an eave (`ROOF_GABLE_NOT_EAVE`, which lists the walls that are), and two gables that meet at a corner (`ROOF_GABLES_ADJACENT`). It warns when a `ROOF` sits on a storey the storey above covers completely (`ROOF_NOTHING_TO_COVER`). `plandl orient` turns `DOWN` and the sides in `GABLES` with the plan.
+
+{{< review-sheet src="day.jpg" alt="The two-storey example in 3D on a spring afternoon: a steep gable roof of clay tiles with white eaves, a gable wall on the right, the porch step, a tall window upstairs behind a glass guard, and French windows on the right at ground level, under a blue sky" label="16:00" src2="night.jpg" alt2="The same view at night: the walls dark, the roof a dark silhouette, every window lit warm, and light falling on the grass under the ground-floor windows" label2="22:30" caption="two-storey · ROOF TYPE=GABLE PITCH=40 · London, 30 April" >}}
+- **Gables at both ends,** the walls of Bedroom 2 and Bedroom 3 that `GABLES` names; the eaves along the front and back.
 - **The tall windows.** The one upstairs has a glass guard across it, a Juliet balcony; on the right, the ground floor's French windows go down to the floor.
 - **At night** the lamps come on, the panes glow from outside, and the ground-floor windows throw light onto the grass.
 {{< /review-sheet >}}
 
-## Inside: white walls, casings and night windows
+{{< review-sheet src="roof-shed.jpg" alt="The sauna, pool and garage house under a single-slope tile roof, with an upright gable at its side, in its fenced garden with the pool and trees" label="ROOF TYPE=SHED PITCH=12 DOWN=TOP" src2="roof-flat.jpg" alt2="The square three-bedroom house under a flat grey roof behind a low parapet, on grass" label2="ROOF TYPE=FLAT" caption="a shed and a flat roof" >}}
+- **A shed roof** on the [sauna, pool and garage](../../examples/sauna-pool-garage/) house: one slope at 12°, its high side and ends upright.
+- **A flat roof** on the [square three-bedroom house](../../examples/three-bedroom-house/), behind a 300 mm parapet. Its 13 m depth gives a tall hip roof, so it is the plan a flat roof suits best.
+- **For these pictures only.** The `ROOF` lines were added to the two examples to render them; the examples themselves keep the hip roof.
+{{< /review-sheet >}}
+
+## Inside: white walls, casings, curtains and night windows
 
 Indoors the model used to look grey. In walk mode the roof shuts out the sun, so walls got only the soft light from all round, and the inside face of every outer wall used the beige render of its outside. Now walls and ceilings are painted white, outer walls included, with the render only outdoors. The renderer does not bounce light from wall to wall, so the white paint takes more of the soft light, as white rooms do, and walking is exposed a little brighter, as the eye opens up indoors. A wall seen while walking went from `#90908d` to `#dbdbd8`.
 
@@ -49,8 +88,11 @@ Doors have casings, the trim round the frame: 70 mm wide and 18 mm proud of the 
 
 At night the window panes glow with lamplight, so a lit house shows from outside. Both faces of a pane share one material, so walking indoors, the windows glowed yellow too, as yesterday's post admitted. Now, while you walk, they stay clear and show the dark outside.
 
-{{< review-sheet src="french-windows.jpg" alt="Walk mode in the two-storey living room by day: white walls, a corner sofa with a chaise, and floor-length French windows onto the grass" label="16:00" src2="french-windows-night.jpg" alt2="The same view at night: the room lit warm by its lamp, and the French windows dark" label2="22:30" caption="walk mode · two-storey, the living room" >}}
+Curtains are drawn too. `WINDOW ... CURTAINS=TRUE` used to keep the floor under the curtains clear (`CURTAINS_BLOCKED`) without drawing them. Now the plan shows them open, a track across the window and the fabric gathered in a zigzag at each side. The 3D view hangs a dark rod on brackets 150 mm above the window's head, and at each side a stack of off-white linen to just above the floor. Walking stops at the fabric, but not at the glass between the stacks. The two-storey example has curtains at the living room's and the main bedroom's windows.
+
+{{< review-sheet src="french-windows.jpg" alt="Walk mode in the two-storey living room by day: white walls, a corner sofa with a chaise, floor-length French windows onto the grass with linen curtains gathered at each side, and a curtained window on the left" label="16:00" src2="french-windows-night.jpg" alt2="The same view at night: the room lit warm by its lamp, the curtains lit, and the French windows dark" label2="22:30" caption="walk mode · two-storey, the living room" >}}
 - **French windows,** a `WINDOW ... TALL=TRUE`, with no sill and no wall under the glass.
+- **Curtains** at both windows, `CURTAINS=TRUE`: a rod over the head and the linen gathered at each side.
 - **At night** the lamp lights the room, and the glass shows the dark garden, not a yellow glow.
 {{< /review-sheet >}}
 
@@ -72,7 +114,7 @@ The model's corner holds the camera buttons: **Roof**, **Walk**, **Top** and **R
 
 Flights between views turn smoothly now as well. Going from **Walk** to **Top** used to keep the plan turned the way you faced, then flip it upright at the very end; the camera now turns from where it is to where it ends along the shortest rotation.
 
-## Four new words in the language
+## Tall windows, stools and coat hooks
 
 `TALL=TRUE` takes a window's glass down to the floor: French windows onto the garden, or a floor-to-ceiling pane. A plan states no heights, so a tall window keeps the usual head, level with the doors, and loses its sill and the wall under it. Above the first storey, with no floor outside, the 3D view puts a glass guard across it. Nothing may stand in front of the glass: the window's 600 mm clearance, which a sofa or a desk may usually use, is kept free of all furniture.
 
@@ -133,10 +175,12 @@ The example now steps onto the stair from the end of the hall, facing up the fli
 
 ## Limits
 
-- **Every roof is hipped at 35°.** A plan cannot ask for a gable, a shed roof or a flat roof yet. A `ROOF` line is only proposed, `ROOF TYPE=HIP|GABLE|SHED|FLAT [PITCH=35] [OVERHANG=400mm]` and names for the gable ends, and the generator already handles all four.
-- **Deep plans get tall roofs.** The square three-bedroom house is about 13 m deep, so at 35° its ridge stands 7.2 m above the ground, more roof than house. Builders lower the pitch on deep plans; the viewer does not yet.
+- **One roof type per storey.** A `ROOF` line sets the type for every roof over its storey; a wing cannot have its own. There are no dormers or roof windows, and a carport keeps its flat roof on posts.
+- **Gables without `GABLES` are a guess.** The short ends of each wing suit rectangles and L, T, U and cross shapes; on an odd outline, name the walls.
+- **Deep plans get tall roofs.** The square three-bedroom house is about 13 m deep, so a hip roof at 35° puts its ridge 7.2 m above the ground, more roof than house. Write a lower `PITCH`, or `TYPE=FLAT`, as builders do; the default does not lower itself.
+- **The drawing does not show the roof.** It is in the 3D view only.
 - **The drawing's sunlight ignores the eaves,** as it ignores every shade the building casts on itself. The 3D view's shadows include the roof.
 - **It is still a preview.** Doors are closed except while you walk, walls have no lintels or skirting, and stairs have no handrails.
-- **The new language is not on npm yet.** `npx plandl` reads 0.2.0's PlanDL, without `TALL`, `STOOLS`, `HOOKS` and `SHOE_BENCH`.
+- **The new language is not on npm yet.** `npx plandl` reads 0.2.0's PlanDL, without `ROOF`, `TALL`, `STOOLS`, `HOOKS` and `SHOE_BENCH`.
 
-The controls and the model are described in [3D view](../../docs/3d-view/), and the checks in [Checks](../../docs/checks/).
+`ROOF` is described in the [language reference](../../docs/language/#roofs), the controls and the model in [3D view](../../docs/3d-view/), and the checks in [Checks](../../docs/checks/).
