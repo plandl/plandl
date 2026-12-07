@@ -420,6 +420,11 @@ export interface ResolvedRoom {
   terraceType?: TerraceType;
   /** A carport's roof and posts, on the compound's root only. */
   carport?: ResolvedCarport;
+  /**
+   * A terrace's (or carport's) ground: its cells, reaching past its grid lines as the outer walls do. Present on every
+   * terrace member; `bounds` stays its grid rectangle.
+   */
+  outline?: ResolvedOutline;
   /** The storey this space is on. Omitted when the plan declares no STOREY. */
   storey?: string;
   overhang?: boolean;
@@ -447,6 +452,33 @@ export interface ResolvedCarport {
   posts: Point[][];
   /** The widest clear way in for a car: the longest gap between posts (or a post and a wall) on an edge to the outside, mm. 0 when none. */
   entry: number;
+}
+
+/** What lies beyond a stretch of a terrace's edge. MEMBER: another member of the same compound terrace. */
+export type OutlineBeyond = "OUTSIDE" | "BUILDING" | "TERRACE" | "WALKWAY" | "MEMBER";
+
+/** A straight stretch of an outline's edge, the ground on its left (anticlockwise), and what lies beyond it. */
+export interface OutlineEdge {
+  start: Point;
+  end: Point;
+  beyond: OutlineBeyond;
+}
+
+/**
+ * The ground a terrace or carport covers. Where its edge faces the open it lies past its grid line by the outer part
+ * of an outer wall on that line (OUTER_THICKNESS less half INNER_THICKNESS, or half BEARING_THICKNESS on a BEARING
+ * line), flush with the building's outer faces; where it meets the building it stops at the wall's outer face; where
+ * it meets another terrace or a walkway it stays on their grid line. On a site it keeps to its grid lines.
+ */
+export interface ResolvedOutline {
+  /** Anticlockwise polygons; one unless the building cuts it apart. */
+  polygons: Point[][];
+  edges: OutlineEdge[];
+  /** The same ground as rectangles that do not overlap, each anticlockwise from its low corner. */
+  pieces: Point[][];
+  bounds: { minX: number; maxX: number; minY: number; maxY: number };
+  /** mm². */
+  area: number;
 }
 
 export interface ResolvedWall {
