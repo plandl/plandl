@@ -109,7 +109,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   WARDROBE_WALL_GAP: `a WARDROBE stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
   SHOWER_NOT_IN_CORNER: "a QUADRANT, PENTAGON or CORNER shower does not stand in a room corner, with its back and its corner end against walls",
   DOOR_SWINGS_COLLIDE: "two door leaves swing into the same floor",
-  CLEARANCE_BLOCKED: "furniture or a carport post stands in the clear floor another piece, a door or a window needs (tall furniture only, for a window)",
+  CLEARANCE_BLOCKED: "furniture or a carport post stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and HOOKS; any piece for a TALL=TRUE one)",
   CLEARANCE_INTO_WALL: "the clear floor a piece of furniture, a door or a window needs runs into a wall",
   CURTAINS_BLOCKED: "furniture stands where a window's curtains hang",
   OPENINGS_OVERLAP: "two openings overlap on the same wall",

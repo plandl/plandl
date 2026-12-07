@@ -10,7 +10,7 @@ teaser: "Doors now have a frame on each side and a real leaf, 100 mm narrower th
 sidebar:
   hide: true
 images: ["/og/blog/door-sets.png"]
-imageAlt: "The PlanDL reference house with its doors drawn as door sets: a frame on each side, a real leaf and its swing"
+imageAlt: "The PlanDL square three-bedroom house with its doors drawn as door sets: a frame on each side, a real leaf and its swing"
 ---
 
 {{< review-style >}}
