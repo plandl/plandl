@@ -51,6 +51,8 @@ import type { Shading } from "./shading.js";
 import { SkyDome } from "./sky.js";
 import { textureFor } from "./textures.js";
 import { EYE_HEIGHT, WalkWorld } from "./walk.js";
+import { HANDOVER, handover, walkFlight } from "./flight.js";
+import type { FlightPose } from "./flight.js";
 import type { Walker } from "./walk.js";
 
 // The three.js view of a Scene3D: drag to orbit, right-drag (or two fingers) to pan, pinch to zoom, or scroll once the
@@ -375,11 +377,14 @@ export class PlanViewer3D {
     drag?: { x: number; y: number; moved: boolean };
     /** True while the camera flies in from outside: the model is shown as from outside until it lands. */
     arriving?: boolean;
+    /** True while the camera flies to another storey or house chosen while walking: the model stays as walking shows it. */
+    switching?: boolean;
     /** On a site, the placed plan walking started in: another storey goes there when the walker stands in none. */
     plan?: string;
   };
-  /** The camera's move from one view to another, while it lasts. */
+  /** The camera's move from one view to another, while it lasts: its next frame, and where it has the camera when. */
   private flight?: number;
+  private course?: (now: number) => CameraPose;
   private readonly raycaster = new Raycaster();
   /** Called when walk mode starts or stops, so the host can show it. */
   onWalkChange?: (walking: boolean) => void;
@@ -501,7 +506,8 @@ export class PlanViewer3D {
    * Walks into the model on a storey (index, lowest first): the camera goes to eye height in its biggest room, every
    * storey and the roof are shown, and doors stand open. On a site, `plan` names the placed plan to walk into (its PLAN
    * line's NAME), on its ground floor when it has no such storey; without it, while walking, you stay in the house you
-   * are in, and otherwise go into the biggest room among the houses. False when there is no floor to stand on.
+   * are in, and otherwise go into the biggest room among the houses. While walking, the camera flies to the new
+   * walker (flyWalk). False when there is no floor to stand on.
    */
   startWalk(storey = 0, plan?: string): boolean {
     if (!this.model) return false;
@@ -510,29 +516,35 @@ export class PlanViewer3D {
     const house = plan ?? (current ? world.planAt(current.walker.x, current.walker.y) ?? current.plan : undefined);
     const walker = (house !== undefined ? world.start(storey, house) ?? world.start(0, house) : undefined) ?? world.start(storey) ?? world.start(0);
     if (!walker) return false;
-    const was = this.walking !== undefined;
-    if (this.walking) cancelAnimationFrame(this.walking.loop);
-    this.walking = { world, walker, keys: new Set(), last: 0, loop: 0, arriving: !was, ...(house !== undefined ? { plan: house } : {}) };
+    if (current) cancelAnimationFrame(current.loop);
+    // Chosen while still flying in from outside, the model stays as it was until the camera lands.
+    const arriving = !current || current.arriving === true;
+    this.walking = { world, walker, keys: new Set(), last: 0, loop: 0, arriving, switching: !arriving, ...(house !== undefined ? { plan: house } : {}) };
     this.controls.enabled = false;
     this.canvas.focus({ preventScroll: true });
-    if (was) {
-      // Already inside, on another storey: go straight there.
-      this.cancelFlight();
-      this.camera.fov = WALK_FOV;
-      this.camera.updateProjectionMatrix();
+    const walking = this.walking;
+    const land = (): void => {
+      if (this.walking !== walking) return;
+      walking.arriving = false;
+      walking.switching = false;
       this.set(this.options);
       this.place();
+    };
+    if (current) {
+      // Already inside: fly to the other storey, up and over the roofs to another house, or straight there with
+      // reduced motion. From the house walked in or flown to so far.
+      const from = world.planAt(current.walker.x, current.walker.y) ?? current.plan;
+      if (reducedMotion()) {
+        this.cancelFlight();
+        this.camera.fov = WALK_FOV;
+        this.camera.updateProjectionMatrix();
+        land();
+      } else this.flyWalk(walker, from === house ? undefined : { top: this.model.bounds.max.z / 1000 }, land);
       return true;
     }
     // From outside: fly down to the walker's eyes with the model as it was, then put the roof on and open the doors.
-    const walking = this.walking;
     const eye = this.eye(walker);
-    this.fly({ position: eye.position, target: eye.target, fov: WALK_FOV }, WALK_FLIGHT, () => {
-      if (this.walking !== walking) return;
-      walking.arriving = false;
-      this.set(this.options);
-      this.place();
-    });
+    this.fly({ position: eye.position, target: eye.target, fov: WALK_FOV }, WALK_FLIGHT, land);
     this.onWalkChange?.(true);
     return true;
   }
@@ -558,7 +570,7 @@ export class PlanViewer3D {
   /** Puts the camera at the walker's eyes, unless it is still flying there. */
   private place(): void {
     const walking = this.walking;
-    if (!walking || walking.arriving) return;
+    if (!walking || landing(walking)) return;
     const { position, target } = this.eye(walking.walker);
     this.camera.position.copy(position);
     this.camera.lookAt(target);
@@ -573,34 +585,87 @@ export class PlanViewer3D {
    * in the last moments of the flight from the way the walker faced to the top of the drawing up.
    */
   private fly(to: { position: Vector3; target: Vector3; fov: number }, duration: number, done?: () => void): void {
-    this.cancelFlight();
-    const from = { position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(), fov: this.camera.fov };
+    const from = this.cameraPose();
     const turned = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(to.position, to.target, this.camera.up));
     const instant = duration <= 0 || reducedMotion();
-    this.controls.enabled = false;
     const start = performance.now();
-    const step = (now: number): void => {
-      const t = instant ? 1 : Math.min(1, (now - start) / duration);
+    const course = (now: number): CameraPose => {
+      const t = instant ? 1 : Math.min(1, Math.max(0, (now - start) / duration));
       const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      this.camera.position.lerpVectors(from.position, to.position, eased);
-      this.camera.quaternion.slerpQuaternions(from.quaternion, turned, eased);
-      this.camera.fov = from.fov + (to.fov - from.fov) * eased;
-      this.camera.updateProjectionMatrix();
-      if (t < 1) {
-        this.flight = requestAnimationFrame(step);
-        this.render();
-        return;
-      }
-      this.flight = undefined;
+      return {
+        position: from.position.clone().lerp(to.position, eased),
+        quaternion: from.quaternion.clone().slerp(turned, eased),
+        fov: from.fov + (to.fov - from.fov) * eased
+      };
+    };
+    this.follow(course, instant ? start : start + duration, () => {
       if (!this.walking) {
         this.controls.target.copy(to.target);
         this.controls.enabled = true;
         this.controls.update();
       }
-      this.render();
       done?.();
+    });
+  }
+
+  /**
+   * Flies the camera, while walking, to a walker on another storey or in another house (`over` the roofs to it, with
+   * the top of the highest, metres): along walkFlight's path, which turns the camera from where it looks to where the
+   * walker will. Chosen again while it flies, the new flight takes over from the old one over HANDOVER ms, so the camera
+   * neither jumps nor stops dead. `done` runs when it is at the walker's eyes.
+   */
+  private flyWalk(walker: Walker, over: { top: number } | undefined, done: () => void): void {
+    const start = performance.now();
+    const previous = this.flight !== undefined ? this.course : undefined;
+    const from = previous?.(start) ?? this.cameraPose();
+    const eye = this.eye(walker);
+    const flight = walkFlight(poseOf(from), { x: eye.position.x, y: eye.position.y, z: eye.position.z, heading: walker.heading, pitch: walker.pitch }, over);
+    const fresh = (now: number): CameraPose => {
+      const t = Math.min(1, Math.max(0, (now - start) / flight.duration));
+      const pose = flight.at(t);
+      const eased = t * t * (3 - 2 * t);
+      return { ...cameraAt(pose, this.camera.up), fov: from.fov + (WALK_FOV - from.fov) * eased };
     };
-    if (instant) step(start);
+    const course = previous
+      ? (now: number): CameraPose => {
+          if (now >= start + HANDOVER) return fresh(now);
+          const old = previous(now);
+          const next = fresh(now);
+          const share = handover((now - start) / HANDOVER);
+          return { position: old.position.lerp(next.position, share), quaternion: old.quaternion.slerp(next.quaternion, share), fov: old.fov + (next.fov - old.fov) * share };
+        }
+      : fresh;
+    this.follow(course, start + Math.max(flight.duration, previous ? HANDOVER : 0), done);
+  }
+
+  /** Where the camera is now, as a pose a flight can start from. */
+  private cameraPose(): CameraPose {
+    return { position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(), fov: this.camera.fov };
+  }
+
+  /** Moves the camera along `course` every frame until `end` (performance.now() ms), then runs `done`. */
+  private follow(course: (now: number) => CameraPose, end: number, done: () => void): void {
+    this.cancelFlight();
+    this.controls.enabled = false;
+    this.course = course;
+    const step = (now: number): void => {
+      const pose = course(Math.min(now, end));
+      this.camera.position.copy(pose.position);
+      this.camera.quaternion.copy(pose.quaternion);
+      this.camera.fov = pose.fov;
+      this.camera.updateProjectionMatrix();
+      if (now < end) {
+        this.flight = requestAnimationFrame(step);
+        this.render();
+        return;
+      }
+      this.flight = undefined;
+      this.course = undefined;
+      this.render();
+      done();
+    };
+    const now = performance.now();
+    if (now >= end) step(now);
     else this.flight = requestAnimationFrame(step);
   }
 
@@ -608,11 +673,13 @@ export class PlanViewer3D {
     if (this.flight === undefined) return;
     cancelAnimationFrame(this.flight);
     this.flight = undefined;
+    this.course = undefined;
     if (!this.walking) this.controls.enabled = true;
   }
 
   private walkPointerDown(event: PointerEvent): void {
-    if (!this.walking) return;
+    // Flying to the walker's eyes, the view is not turned.
+    if (!this.walking || landing(this.walking)) return;
     this.walking.drag = { x: event.clientX, y: event.clientY, moved: false };
     this.canvas.setPointerCapture(event.pointerId);
     this.canvas.focus({ preventScroll: true });
@@ -862,6 +929,11 @@ export class PlanViewer3D {
     const key = { ArrowUp: "forward", w: "forward", W: "forward", ArrowDown: "back", s: "back", S: "back", ArrowLeft: "left", ArrowRight: "right", a: "strafe-left", A: "strafe-left", d: "strafe-right", D: "strafe-right", Shift: "run" }[event.key];
     if (!key) return;
     event.preventDefault();
+    // Flying to the walker's eyes, the walker waits for the camera: keys pressed meanwhile are let go.
+    if (landing(walking)) {
+      walking.keys.clear();
+      return;
+    }
     if (down) walking.keys.add(key);
     else walking.keys.delete(key);
     if (down && key !== "run") walking.target = undefined;
@@ -1383,4 +1455,29 @@ function degrees(value: number): number {
 
 function radians(value: number): number {
   return (value * Math.PI) / 180;
+}
+
+/** A camera's place, orientation and field of view, as a flight has it at a moment. */
+interface CameraPose {
+  position: Vector3;
+  quaternion: Quaternion;
+  fov: number;
+}
+
+/** Whether the camera is still flying to the walker's eyes, in from outside or to another storey or house. */
+function landing(walking: { arriving?: boolean; switching?: boolean }): boolean {
+  return walking.arriving === true || walking.switching === true;
+}
+
+/** A camera pose as walkFlight takes it: where it is, and the heading and pitch it looks along (it never rolls). */
+function poseOf(camera: CameraPose): FlightPose {
+  const look = new Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  return { x: camera.position.x, y: camera.position.y, z: camera.position.z, heading: Math.atan2(look.y, look.x), pitch: Math.asin(Math.max(-1, Math.min(1, look.z))) };
+}
+
+/** The camera's place and orientation for a pose of walkFlight's, its up `up`. */
+function cameraAt(pose: FlightPose, up: Vector3): { position: Vector3; quaternion: Quaternion } {
+  const position = new Vector3(pose.x, pose.y, pose.z);
+  const target = position.clone().add(new Vector3(Math.cos(pose.heading) * Math.cos(pose.pitch), Math.sin(pose.heading) * Math.cos(pose.pitch), Math.sin(pose.pitch)));
+  return { position, quaternion: new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(position, target, up)) };
 }
