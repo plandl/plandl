@@ -259,7 +259,7 @@ PLACING PLANS (SITES)
     GRID LINES_X=[2m,16m,30m,42m] LINES_Y=[3m,16m,22m]
     TERRACE NAME=Path X=[0,4] Y=[0,1]
     PLAN NAME=HouseA HASH=2AhYb6bjWSN5ernsmX7oAu1MxZbiiJBHSumT8v2gE5A5 X=1 Y=1
-    PLAN NAME=HouseB HASH=2ucWvGknYkWfvnKWCc8W96gTY4yKdyyVdcLWCr3Nq1wC X=2 Y=1 ROTATE=90
+    PLAN NAME=HouseB HASH=3ohKomBaDbV8VT5WzXchbor38Vd1s4v6isui7mk4H2Wn X=2 Y=1 ROTATE=90
 - The placed plan is mirrored left to right (MIRROR=TRUE), then turned clockwise by ROTATE degrees, as plandl orient
   does, so its walls still run along X and Y. Its outer bottom-left corner, the outside face of its walls, then lies
   on grid intersection X, Y. Its far sides need not be on grid lines.
