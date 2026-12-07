@@ -308,8 +308,33 @@ export interface WalkwayDefinition extends DefinitionBase {
   inferred: InferredProperties;
 }
 
+/**
+ * ROOF TYPE: HIP slopes up from every eave; GABLE ends some eaves in an upright gable wall; SHED is one slope, falling
+ * towards DOWN; FLAT is flat behind a parapet.
+ */
+export const ROOF_TYPES = ["HIP", "GABLE", "SHED", "FLAT"] as const;
+export type RoofType = (typeof ROOF_TYPES)[number];
+
+/**
+ * ROOF TYPE=GABLE PITCH=40 OVERHANG=500mm: the roof over the parts of its storey with nothing above them. One per
+ * storey, written under its STOREY; without one, a storey's roof is a hip roof with the defaults.
+ */
+export interface RoofDefinition extends DefinitionBase {
+  kind: "roof";
+  type?: RoofType;
+  /** Degrees from horizontal, a plain number. */
+  pitch?: Scalar;
+  overhang?: Scalar;
+  /** SHED: the side the slope falls towards. */
+  down?: WallSide;
+  /** Walls named as gable ends, such as Living_LEFT. */
+  gables?: string[];
+  inferred: InferredProperties;
+}
+
 export type Definition =
   | GridDefinition
+  | RoofDefinition
   | PlotDefinition
   | GateDefinition
   | WalkwayDefinition
@@ -582,6 +607,29 @@ export interface ResolvedWalkway {
   location: SourceLocation;
 }
 
+/** A wall named in ROOF GABLES: the space it belongs to (a compound's root name) and its side. */
+export interface GableWall {
+  wall: string;
+  room: string;
+  side: WallName;
+}
+
+/** A storey's ROOF, with every default filled in. */
+export interface ResolvedRoof {
+  type: RoofType;
+  /** Degrees from horizontal; 0 for FLAT. */
+  pitch: number;
+  /** How far the eaves stand out past the outer walls, mm; 0 for FLAT. */
+  overhang: number;
+  /** SHED: the side the slope falls towards (BOTTOM unless written). */
+  down?: WallSide;
+  /** The walls named as gable ends; empty unless GABLES was written. */
+  gables: GableWall[];
+  /** The storey it roofs; undefined for a plan without STOREY. */
+  storey?: string;
+  location: SourceLocation;
+}
+
 export interface ResolvedStorey {
   name: string;
   /** The storey's LABEL, drawn instead of its name. */
@@ -644,6 +692,8 @@ export interface ResolvedPlan {
   connections: ResolvedConnection[];
   /** Plans placed with PLAN lines, in source order. Present only when the plan has PLAN lines. */
   plans?: ResolvedPlacement[];
+  /** The ROOF lines, at most one a storey. Present only when the plan has any; a storey without one has a hip roof. */
+  roofs?: ResolvedRoof[];
   diagnostics: Diagnostic[];
 }
 
