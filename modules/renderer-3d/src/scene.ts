@@ -27,12 +27,15 @@ import {
   storeyPlan,
   treadsPerFlight,
   wallPoints,
-  windowGlass
+  windowGlass,
+  defaultPitch,
+  ROOF_OVERHANG,
+  roofOutlines
 } from "@plandl/core";
 import type { FurnitureType, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType } from "@plandl/core";
 import { chairsOf, furnitureParts } from "./furniture.js";
 import { area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
-import { buildRoofs, ROOF_DEFAULTS, SHED_PITCH } from "./roof.js";
+import { buildRoofs } from "./roof.js";
 import type { RoofMaterial, RoofOptions } from "./roof.js";
 
 // The 3D model of a plan, as plain data: every solid is a floor polygon (plan millimetres, X right, Y up) raised
@@ -1352,14 +1355,21 @@ function assumptions(plan: ResolvedPlan, options: SceneOptions): Assumption[] {
   list.push({ name: "FURNITURE_HEIGHTS", value: "standard", description: "Furniture stands as tall as its type's standard height, drawn as a typical piece of that size" });
   list.push({ name: "DOORS", value: "closed", description: "Doors are shown closed, so they block sunlight" });
   if (options.roof !== false) {
-    const type = options.roof?.type ?? ROOF_DEFAULTS.type;
-    const pitch = options.roof?.pitch ?? (type === "SHED" ? SHED_PITCH : ROOF_DEFAULTS.pitch);
-    const overhang = type === "FLAT" ? 0 : options.roof?.overhang ?? ROOF_DEFAULTS.overhang;
-    list.push({
-      name: "ROOF",
-      value: type === "FLAT" ? "FLAT" : `${type} ${pitch}°, eaves ${overhang}mm`,
-      description: "A pitched roof over every part of a storey with nothing above it, its eaves out past the outer walls; flatter where it leans on a wall, to stay under the windows above"
-    });
+    // The roof the plan does not state: that of every roofed storey without a ROOF line, or the one the options ask for.
+    const override = options.roof?.type !== undefined || options.roof?.pitch !== undefined || options.roof?.overhang !== undefined;
+    const unstated = roofOutlines(plan).some((outline) => !plan.roofs?.some((roof) => roof.storey === plan.storeys?.[outline.storey]?.name));
+    if (override || unstated) {
+      const type = options.roof?.type ?? "HIP";
+      const pitch = options.roof?.pitch ?? defaultPitch(type);
+      const overhang = type === "FLAT" ? 0 : options.roof?.overhang ?? ROOF_OVERHANG;
+      list.push({
+        name: "ROOF",
+        value: type === "FLAT" ? "FLAT" : `${type} ${pitch}°, eaves ${overhang}mm`,
+        description: override
+          ? "The roof over every part of a storey with nothing above it, whatever the plan's ROOF lines say"
+          : "The roof of a storey without a ROOF line: a hip roof over every part of it with nothing above it, its eaves out past the outer walls; flatter where it leans on a wall, to stay under the windows above"
+      });
+    }
   }
   return list;
 }

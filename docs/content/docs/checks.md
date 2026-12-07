@@ -40,6 +40,8 @@ Errors cover syntax (including a name with a misplaced dash, `INVALID_NAME`, and
 
 Plans with [storeys](../language/#storeys-stairs-and-voids) add a few more: a space, door, or furniture line before the first `STOREY`; `DEFAULT` or `BEARING` inside a storey; a name used on two storeys; a line that names a room on another storey (`WRONG_STOREY`, which says where to move it); a `STAIR` on the top storey, with nowhere to rise to; a `VOID` on the first storey; and a room on the storey above a stair that uses the stair's cells. `STAIR` and `VOID` in a plan without `STOREY` lines are rejected with `STOREY_REQUIRED`.
 
+A [`ROOF`](../language/#roofs) adds its own: a second `ROOF` on one storey (`DUPLICATE_ROOF`), a `PITCH` outside 5–60° (`ROOF_PITCH_RANGE`), an `OVERHANG` over 1 m (`ROOF_OVERHANG_RANGE`), a parameter its `TYPE` does not take (`CONFLICTING_PARAMETERS`), a wall in `GABLES` that is unknown (`UNKNOWN_ROOF_WALL`) or on another storey (`WRONG_STOREY`), a wall in `GABLES` that is not along an eave, an outer wall with open air above it (`ROOF_GABLE_NOT_EAVE`, which lists the walls that are), and two gables that meet at a corner (`ROOF_GABLES_ADJACENT`).
+
 A site that [places plans](../language/#placing-plans) with `PLAN` lines adds these:
 
 | Code | Reported when |
@@ -105,6 +107,7 @@ A [plot](../language/#gardens-the-plot-its-fence-gates-and-walkways) adds its ow
 | `STAIR_TOO_STEEP` | Even with risers of 200 mm, the straight flights leave treads shallower than 220 mm. The message gives the length needed. |
 | `STAIR_TOO_NARROW` | A flight is narrower than 800 mm: the stair's clear width, half of it for a U, or `WIDTH` for an L or C. |
 | `UNSUPPORTED_ROOM` | A room on an upper storey stands, at least in part, over no room or stair of the storey below, and is not marked `OVERHANG=TRUE`. |
+| `ROOF_NOTHING_TO_COVER` | A [`ROOF`](../language/#roofs) is on a storey with nothing open to the sky, because the storey above covers all of it. The message names the storey to move it to. |
 | `VOID_NOT_OVER_ROOM` | A `VOID` does not open onto a room of the storey below. |
 | `BEARING_NOT_STACKED` | A wall on a `BEARING` line of an upper storey has no wall under it on the storey below. |
 | `PLAN_WARNINGS` | A plan placed with `PLAN` has warnings of its own. One warning on the `PLAN` line counts them and quotes the first, with its line in the placed plan's file, so `check --strict` on a site fails until its plans pass `--strict` too. |

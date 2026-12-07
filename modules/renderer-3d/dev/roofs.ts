@@ -1,5 +1,5 @@
 // Dev page for the pitched roofs (roof.ts): the 3D model of a plan as the viewer shows it, with a roof of any type.
-// Query: ?plan=<name>&type=HIP|GABLE|SHED|FLAT|NONE&pitch=35&overhang=400&view=front|back|top&roof=0&sun=200,35&shot=1&fast=1
+// Query: ?plan=<name>&type=PLAN|HIP|GABLE|SHED|FLAT|NONE&pitch=35&overhang=400&view=front|back|top&roof=0&sun=200,35&shot=1&fast=1
 import type { Vector3 } from "three";
 import { resolvePlan } from "@plandl/core";
 import { parsePlan, placementOptions } from "@plandl/parser";
@@ -20,7 +20,7 @@ const viewSelect = $<HTMLSelectElement>("view");
 const shownInput = $<HTMLInputElement>("shown");
 for (const plan of plans) planSelect.append(new Option(plan.name, plan.name));
 planSelect.value = params.get("plan") ?? "dev/l-house";
-typeSelect.value = params.get("type") ?? "HIP";
+typeSelect.value = params.get("type") ?? "PLAN";
 pitchInput.value = params.get("pitch") ?? "35";
 overhangInput.value = params.get("overhang") ?? "400";
 viewSelect.value = params.get("view") ?? "front";
@@ -43,12 +43,13 @@ function show(): void {
   const entry = plans.find((plan) => plan.name === planSelect.value) ?? plans[0]!;
   const parsed = parsePlan(entry.source);
   const plan = resolvePlan(parsed.document, parsed.diagnostics, placementOptions((hash) => (placed[hash] ? { source: placed[hash]!, origin: hash } : { missing: "dev page" })));
-  const type = typeSelect.value as RoofType | "NONE";
-  const options = { type: type === "NONE" ? undefined : type, pitch: Number(pitchInput.value), overhang: Number(overhangInput.value) };
+  // PLAN: each storey's roof as its ROOF line says (pitch and overhang as written too); NONE: the flat slabs alone.
+  const type = typeSelect.value as RoofType | "PLAN" | "NONE";
+  const options = type === "PLAN" || type === "NONE" ? {} : { type, pitch: Number(pitchInput.value), overhang: Number(overhangInput.value) };
   const t0 = performance.now();
-  const scene = buildScene(plan, { roof: type === "NONE" ? false : { ...options, type: type as RoofType } });
+  const scene = buildScene(plan, { roof: type === "NONE" ? false : options });
   const ms = performance.now() - t0;
-  const roof = type === "NONE" ? undefined : buildRoofs(plan, { ...options, type: type as RoofType });
+  const roof = type === "NONE" ? undefined : buildRoofs(plan, options);
   viewer.show(scene, { roof: shownInput.checked, ...(sun ? { sun } : {}) }, true);
   const view = viewSelect.value;
   if (view === "top") viewer.topView();
