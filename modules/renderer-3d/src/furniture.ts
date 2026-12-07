@@ -924,7 +924,9 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
     case "SHOWER": return main(shower(item, floor, H));
     case "LOUNGER": return main(lounger(frame, H));
     case "CAR": {
-      const { body, doors } = carParts(frame, H);
+      // Its doors open as far as its clearance beside them reaches.
+      const reach = item.clearance.find((clearance) => clearance.where === "START" || clearance.where === "END")?.depth;
+      const { body, doors } = carParts(frame, H, reach);
       return { main: body, attached: attached.map(() => []), doors };
     }
     case "BENCH": return main(bench(frame, H));

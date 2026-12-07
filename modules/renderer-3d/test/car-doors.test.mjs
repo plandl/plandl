@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parsePlan } from "@plandl/parser";
-import { resolvePlan } from "@plandl/core";
+import { CAR_DOOR_SPAN, FURNITURE_CLEARANCES, resolvePlan } from "@plandl/core";
 import { buildScene, doorKey, DoorStates, opensForWalkers, swing, WalkWorld } from "@plandl/renderer-3d";
 
 const EXAMPLES = new URL("../../../examples/", import.meta.url);
@@ -30,13 +30,13 @@ const centre = middle(item.footprint);
 const out = (point) => Math.abs((point.x - centre.x) * acrossUnit.x + (point.y - centre.y) * acrossUnit.y);
 const back = (point) => (point.x - n0.x) * alongUnit.x + (point.y - n0.y) * alongUnit.y;
 
-test("a car has four doors that open and shut, each turning about a hinge at its front, about 65 degrees", () => {
+test("a car has four doors that open and shut, each turning about a hinge at its front", () => {
   assert.equal(doors.length, 4);
   assert.ok(body && !body.open, "the body stays put");
   for (const door of doors) {
     assert.ok(door.parts && door.open && door.hinge && door.grip, `${door.id}: parts, an open state, a hinge and a grip`);
     const degrees = (Math.abs(door.hinge.angle) * 180) / Math.PI;
-    assert.ok(degrees >= 60 && degrees <= 70, `${door.id}: opens ${degrees} degrees`);
+    assert.ok(degrees >= 15 && degrees <= 75, `${door.id}: opens ${degrees} degrees`);
     // The hinge stands on the car's side at the front of the door.
     assert.ok(Math.abs(out(door.hinge.pivot) - item.width / 2) < 2, `${door.id}: hinge ${out(door.hinge.pivot)} out from the middle`);
     const backs = door.footprint.map(back);
@@ -57,6 +57,35 @@ test("a car has four doors that open and shut, each turning about a hinge at its
   // Two on each side, a front door and a rear one, the rear one's hinge at the front door's back.
   const hinges = doors.map((door) => back(door.hinge.pivot)).sort((p, q) => p - q);
   assert.ok(Math.abs(hinges[0] - hinges[1]) < 1 && Math.abs(hinges[2] - hinges[3]) < 1 && hinges[2] - hinges[0] > 1000, `hinges ${hinges}`);
+});
+
+test("a car's doors stand over the stretch its clearance keeps beside them, and open as far out as it reaches", () => {
+  const L = item.depth;
+  const depth = item.clearance.find((clearance) => clearance.where === "END").depth;
+  assert.equal(depth, FURNITURE_CLEARANCES.CAR.depth);
+  // The front doors hinge where the stretch starts, and the rear doors end where it ends.
+  const fronts = doors.map((door) => Math.min(...door.footprint.map(back)));
+  const backs = doors.map((door) => Math.max(...door.footprint.map(back)));
+  assert.ok(Math.abs(Math.min(...fronts) - CAR_DOOR_SPAN.from * L) < 1, `doors start ${Math.min(...fronts)}mm back`);
+  assert.ok(Math.abs(Math.max(...backs) - CAR_DOOR_SPAN.to * L) < 1, `doors end ${Math.max(...backs)}mm back`);
+  const areas = item.clearance.filter((clearance) => clearance.where === "START" || clearance.where === "END").map((clearance) => clearance.area);
+  for (const door of doors) {
+    // Open, its skin's back edge stands as far out from the side as the clearance reaches.
+    const skin = door.open[0];
+    const reach = Math.max(...skin.footprint.map(out)) - item.width / 2;
+    assert.ok(Math.abs(reach - depth) < 2, `${door.id}: open, reaches ${reach}mm out`);
+    // Every part of it, open, stands on the car or in its door clearance (its handle 12mm proud of the skin).
+    for (const part of door.open) {
+      for (const point of part.footprint) {
+        const onCar = out(point) <= item.width / 2 + 1 && back(point) >= 0 && back(point) <= L;
+        const inClearance = areas.some((area) => {
+          const xs = area.map((p) => p.x), ys = area.map((p) => p.y);
+          return point.x >= Math.min(...xs) - 15 && point.x <= Math.max(...xs) + 15 && point.y >= Math.min(...ys) - 15 && point.y <= Math.max(...ys) + 15;
+        });
+        assert.ok(onCar || inClearance, `${door.id}: a ${part.material} part, open, at ${JSON.stringify(point)}, outside the car and its clearance`);
+      }
+    }
+  }
 });
 
 test("a car door swings out from the car: its handle, open, stands well out from the side", () => {
