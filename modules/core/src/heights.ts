@@ -11,7 +11,7 @@ export const SLAB_THICKNESS = 250;
 export const DOOR_HEAD = 2100;
 /** The top of a doorless OPENING. */
 export const OPENING_HEAD = 2100;
-/** A window's sill: the bottom of the glass. */
+/** A window's sill: the bottom of the glass. A TALL window has none: its glass reaches the floor. */
 export const WINDOW_SILL = 900;
 /** A window's head: the top of the glass, level with the door heads. */
 export const WINDOW_HEAD = 2100;
@@ -34,9 +34,9 @@ export const HEIGHT_DEFINITIONS: readonly HeightEntry[] = [
   { name: "SLAB_THICKNESS", value: SLAB_THICKNESS, unit: "mm", description: "Floor structure, inside the floor-to-floor height: a 3m storey has a 2.75m ceiling" },
   { name: "DOOR_HEAD", value: DOOR_HEAD, unit: "mm", description: "Top of a DOOR" },
   { name: "OPENING_HEAD", value: OPENING_HEAD, unit: "mm", description: "Top of a doorless OPENING" },
-  { name: "WINDOW_SILL", value: WINDOW_SILL, unit: "mm", description: "Bottom of a WINDOW's glass" },
+  { name: "WINDOW_SILL", value: WINDOW_SILL, unit: "mm", description: "Bottom of a WINDOW's glass; a TALL window's glass reaches the floor" },
   { name: "WINDOW_HEAD", value: WINDOW_HEAD, unit: "mm", description: "Top of a WINDOW's glass, level with the door heads" },
-  { name: "RAILING_HEIGHT", value: RAILING_HEIGHT, unit: "mm", description: "Guard on the open edges of a TERRACE above the first storey" },
+  { name: "RAILING_HEIGHT", value: RAILING_HEIGHT, unit: "mm", description: "Guard on the open edges of a TERRACE above the first storey, and across a TALL window above it with no floor outside" },
   { name: "CARPORT_HEIGHT", value: CARPORT_HEIGHT, unit: "mm", description: "Underside of a carport's roof" }
 ] as const;
 
@@ -89,6 +89,11 @@ export const POOL_WATER_DROP = 150;
 /** A nightstand beside a BED, and a chair's seat at a TABLE or DESK, mm. */
 export const NIGHTSTAND_HEIGHT = 550;
 export const CHAIR_SEAT_HEIGHT = 450;
+
+/** A window's glass, sill to head, from the floor: a TALL window's glass reaches down to the floor. */
+export function windowGlass(window: { tall?: boolean }, heights: { sill: number; head: number }): { sill: number; head: number } {
+  return { sill: window.tall ? 0 : heights.sill, head: heights.head };
+}
 
 /**
  * The heights of one storey's openings, from its floor: a door, a doorless opening and a window's glass. A head never

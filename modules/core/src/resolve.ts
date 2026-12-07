@@ -1800,6 +1800,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       hinge: swinging ? hingeChoice ?? "LEFT" : undefined,
       swing: swinging ? swingChoice ?? "INWARD" : undefined,
       ...(definition.doorType ? { overhead: definition.doorType } : {}),
+      ...(definition.tall && definition.openingType === "WINDOW" ? { tall: true as const } : {}),
       start: points.start,
       end: points.end,
       wallThickness: 0,
