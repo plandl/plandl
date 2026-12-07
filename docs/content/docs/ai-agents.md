@@ -30,7 +30,7 @@ The skill tells the agent to use it for floor plans, house and apartment layouts
 
 ## Sharing a plan
 
-When you ask for a link, the agent runs `npx -y plandl publish house.plandl`, which stores the plan on [plandl.com](https://plandl.com/) and prints its editor link, `https://plandl.com/#<id>`, for you to open, edit and pass on. No browser or account is involved. The plan is then readable by anyone with the link, so the skill tells the agent to publish only when you ask for a link or to share the plan. See [`publish`](../tooling/#commands).
+When you ask for a link, the agent runs `npx -y plandl publish house.plandl`, which stores the plan on [plandl.com](https://plandl.com/) and prints its editor link, `https://plandl.com/edit#<id>`, for you to open, edit and pass on. No browser or account is involved. The plan is then readable by anyone with the link, so the skill tells the agent to publish only when you ask for a link or to share the plan. See [`publish`](../tooling/#commands).
 
 ## Without the skill
 

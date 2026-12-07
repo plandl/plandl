@@ -74,7 +74,7 @@ npx -y plandl hash house.plandl          # a plan's hash, for PLAN HASH=... in a
 ## Sharing a plan
 
 `npx -y plandl publish plan.plandl` stores the plan on plandl.com, the PlanDL editor, and prints an `Editor:` link
-(`https://plandl.com/#<id>`) and a `Plan text:` link. Publishing makes the plan **publicly readable** by anyone
+(`https://plandl.com/edit#<id>`) and a `Plan text:` link. Publishing makes the plan **publicly readable** by anyone
 with the link, and it cannot be taken down from the CLI. Publish only when the user asks for a link or to share
 the plan, never as a routine step; then give the user the editor link. The id comes from the plan's text, so
 publishing the same text again gives the same link, and every edit gives a new one.
