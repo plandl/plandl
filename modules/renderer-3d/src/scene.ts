@@ -515,6 +515,55 @@ function inside(point: Point, polygon: readonly Point[]): boolean {
 
 /** A door handle's height above the floor, mm. */
 const HANDLE_HEIGHT = 1000;
+/** A door's casing (architrave): its face width, how far it stands proud of the wall, and how much of the frame it leaves showing, mm. */
+const CASING_WIDTH = 70;
+const CASING_DEPTH = 18;
+const CASING_REVEAL = 10;
+
+/**
+ * The faces of a wall a door's casing goes on, as +1 for the named room's face and -1 for the other: both faces of an
+ * inner wall, only the inside face of an outer wall (the facade keeps its plain reveal).
+ */
+function casedFaces(opening: ResolvedOpening, walls: readonly ResolvedWall[]): number[] {
+  const middle = { x: (opening.start.x + opening.end.x) / 2, y: (opening.start.y + opening.end.y) / 2 };
+  const wall = walls.find((candidate) => {
+    const { length, along } = direction(candidate);
+    const at = (middle.x - candidate.start.x) * along.x + (middle.y - candidate.start.y) * along.y;
+    const off = Math.abs((middle.x - candidate.start.x) * along.y - (middle.y - candidate.start.y) * along.x);
+    return off < 0.5 && at >= -EPSILON && at <= length + EPSILON;
+  });
+  if (!wall || wall.type !== "OUTER" || !wall.interiorSide) return [1, -1];
+  const { along } = direction(wall);
+  const sign = wall.interiorSide === "LEFT" ? 1 : -1;
+  const inward = openingInward(opening);
+  return [(-along.y * inward.x + along.x * inward.y) * sign > 0 ? 1 : -1];
+}
+
+/**
+ * A casing member on each cased face of a door: a0..a1 along the opening, z0..z1 from the floor, CASING_DEPTH proud of
+ * the face. Where a wall stands in the way (a door hard by a corner), the member is cut back to the wall's face.
+ */
+function casing(
+  frame: (a0: number, a1: number, d0: number, d1: number) => Point[],
+  faces: { inside: number; outside: number },
+  cased: readonly number[],
+  obstacles: readonly Point[][],
+  L: number,
+  a0: number, a1: number, z0: number, z1: number
+): Part[] {
+  return cased.flatMap((out) => {
+    const face = out > 0 ? faces.inside : -faces.outside;
+    const [d0, d1] = [face, face + out * CASING_DEPTH].sort((x, y) => x - y) as [number, number];
+    // Only walls the member really runs into: the door's own wall touches its back, which is no reason to cut it.
+    const probe = frame(a0 + 1, a1 - 1, d0 + 1, d1 - 1);
+    let pieces = [frame(a0, a1, d0, d1)];
+    for (const obstacle of obstacles) {
+      if (clipConvex(probe, obstacle).length === 0) continue;
+      pieces = pieces.flatMap((piece) => subtractConvex(piece, obstacle));
+    }
+    return pieces.map((footprint): Part => ({ material: "frame", footprint, bottom: L + z0, top: L + z1 }));
+  });
+}
 /** A window frame's members: their face width and their depth across the wall, mm. */
 const WINDOW_BAR = 60;
 const WINDOW_FRAME_DEPTH = 70;
@@ -834,9 +883,29 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
         if (index === 0) spills.push({ footprint: frame(width + GLOW_SPREAD, -GLOW_SPREAD, -opening.faces.outside - 20, -opening.faces.outside - 20 - GLOW_DEPTH), storey: index, window: `window${line}`, floor: L });
         add({ id: `window${line}`, kind: "window", material: "glass", storey: index, footprint: frame(0, width, middle - 12, middle + 12), bottom: L + heights.sill, top: L + heights.head, parts: windowParts(part, width, middle, opening.faces, heights) });
       } else if (opening.type === "DOOR") {
+        // The frame lines the reveal: a jamb each side and a head over the leaf, the wall's full thickness. A casing
+        // covers the joint between frame and wall on each cased face, leaving a little of the frame showing. The jambs'
+        // blocks stay the frame alone, so walking past a door meets what it met before; the casing is drawn as parts.
         const jamb = doorFrame(width);
-        add({ id: `door${line}:jamb:0`, kind: "door", material: "frame", storey: index, footprint: frame(0, jamb, middle - thickness / 2, middle + thickness / 2), bottom: L, top: L + heights.door });
-        add({ id: `door${line}:jamb:1`, kind: "door", material: "frame", storey: index, footprint: frame(width - jamb, width, middle - thickness / 2, middle + thickness / 2), bottom: L, top: L + heights.door });
+        const d0 = middle - thickness / 2;
+        const d1 = middle + thickness / 2;
+        const reveal = Math.min(CASING_REVEAL, jamb / 2);
+        const spring = heights.door - jamb + reveal;
+        const cased = casedFaces(opening, walls);
+        const obstacles = [...walls.map((wall) => wallPoints(wall)), ...joins.map((join) => join.square)];
+        const trim = (a0: number, a1: number, z0: number, z1: number): Part[] => casing(frame, opening.faces, cased, obstacles, L, a0, a1, z0, Math.min(z1, top - L));
+        add({
+          id: `door${line}:jamb:0`, kind: "door", material: "frame", storey: index, footprint: frame(0, jamb, d0, d1), bottom: L, top: L + heights.door,
+          parts: [part("frame", 0, jamb, d0, d1, 0, heights.door), ...trim(jamb - reveal - CASING_WIDTH, jamb - reveal, 0, spring)]
+        });
+        add({
+          id: `door${line}:jamb:1`, kind: "door", material: "frame", storey: index, footprint: frame(width - jamb, width, d0, d1), bottom: L, top: L + heights.door,
+          parts: [part("frame", width - jamb, width, d0, d1, 0, heights.door), ...trim(width - jamb + reveal, width - jamb + reveal + CASING_WIDTH, 0, spring)]
+        });
+        add({
+          id: `door${line}:head`, kind: "door", material: "frame", storey: index, footprint: frame(jamb, width - jamb, d0, d1), bottom: L + heights.door - jamb, top: L + heights.door,
+          parts: [part("frame", jamb, width - jamb, d0, d1, heights.door - jamb, heights.door), ...trim(jamb - reveal - CASING_WIDTH, width - jamb + reveal + CASING_WIDTH, spring, spring + CASING_WIDTH)]
+        });
         // The leaf, and a lever handle on each face at the end away from the hinges.
         const hingeAtEnd = Math.hypot(doorLeafGeometry(opening).hinge.x - opening.end.x, doorLeafGeometry(opening).hinge.y - opening.end.y) < 1;
         const handle = hingeAtEnd ? jamb + 70 : width - jamb - 70;
