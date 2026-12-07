@@ -13,7 +13,7 @@ import type { SunView } from "./view-state.js";
 
 // The 2D / 3D switch and the Sun panel of one plan, shared by the plan viewers and the playground (controls.ts).
 // "3D" swaps the drawing for a three.js model you can orbit, pan and zoom, with "Roof", "Walk", "Top", "Reset view" and
-// full screen (fullscreen.ts) in the model's corner; the storey select cuts the model away above the storey chosen
+// full screen (fullscreen.ts) in the model's corner, where full screen also puts the Storey select; the storey select cuts the model away above the storey chosen
 // (on a site, above a level of all its houses), and Roof puts back every roof and ceiling over the storeys shown.
 // "Walk" puts you inside, at eye height, on that storey, with a hint along the model's top edge on how to move,
 // shown for a few seconds with a mouse and not at all on a touch screen.
@@ -88,6 +88,8 @@ export class PlanStage {
   private readonly box: HTMLDivElement;
   private readonly status: HTMLParagraphElement;
   private readonly walkButton: HTMLButtonElement;
+  /** The model's corner: Sun, Roof, Walk, Top, Reset view and full screen, and in full screen the Storey select. */
+  private readonly camera: HTMLDivElement;
   private readonly fullscreen: FullscreenToggle;
   /** Sun in the model's corner, shown only in full screen, where the line of controls is not. */
   private readonly sunButton: HTMLButtonElement;
@@ -116,7 +118,7 @@ export class PlanStage {
     this.status = document.createElement("p");
     this.status.className = "plandl-3d-status";
     // Walk, Top and Reset view sit in the model's corner, where map and model viewers keep them, not in the rows under it.
-    const camera = document.createElement("div");
+    const camera = (this.camera = document.createElement("div"));
     camera.className = "plandl-3d-camera";
     const top = button("plandl-3d-top", "Top", "Look straight down on the model, the top of the drawing up", "⊡");
     const reset = button("plandl-3d-reset", "Reset view", "Put the 3D view back where it started", "⌂");
@@ -243,15 +245,21 @@ export class PlanStage {
   }
 
   /**
-   * The model entered or left full screen. The Sun timeline goes with it, over its top edge, and comes back under the
-   * line of controls after; the focus stays where it was, and while walking the model keeps it, so keys still walk.
+   * The model entered or left full screen. The Sun timeline goes with it, over its top edge, and the Storey select
+   * joins the buttons in its corner, first; both come back to the line of controls after. The focus stays where it
+   * was, and while walking the model keeps it, so keys still walk.
    */
   private fullscreenChanged(full: boolean): void {
     const panel = this.panel?.element;
     if (!panel) return;
-    const focused = document.activeElement instanceof HTMLElement && panel.contains(document.activeElement) ? document.activeElement : undefined;
+    const { controls } = this.parts;
+    const storey = controls.storeyLabel;
+    const active = document.activeElement;
+    const focused = active instanceof HTMLElement && (panel.contains(active) || storey?.contains(active)) ? active : undefined;
     if (full && panel.parentElement !== this.box) this.box.append(panel);
-    else if (!full && panel.parentElement === this.box) this.parts.controls.viewBar.after(panel);
+    else if (!full && panel.parentElement === this.box) controls.viewBar.after(panel);
+    if (storey && full && storey.parentElement !== this.camera) this.camera.prepend(storey);
+    else if (storey && !full && storey.parentElement === this.camera) controls.sun.after(storey);
     if (this.viewer?.isWalking) this.box.querySelector<HTMLCanvasElement>(".plandl-3d-canvas")?.focus({ preventScroll: true });
     else focused?.focus({ preventScroll: true });
     this.fitHint();
