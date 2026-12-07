@@ -2,7 +2,7 @@
 // Everything here is a warning: the plan is geometrically valid, but an architect would mark it up.
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
-import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
+import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
@@ -38,6 +38,8 @@ import type {
 const EPSILON = 1e-6;
 /** Overlaps smaller than this (0.01 m², a 10 × 10 cm corner) are ignored as touching. */
 const OVERLAP_TOLERANCE = 10_000;
+/** HANGS_OVER_WINDOW: a wall cabinet or hood this close in front of a window's wall, within its span, hangs over it, mm. */
+const WINDOW_FRONT = 300;
 
 export const HABITABLE_TYPES: readonly RoomType[] = ["LIVING", "KITCHEN", "DINING", "BEDROOM", "OFFICE"];
 
@@ -101,15 +103,17 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   WALKWAY_TOO_NARROW: `a WALKWAY is narrower than ${WALKWAY_MIN_WIDTH}mm`,
   WALKWAY_BLOCKED: "furniture or a plant stands on a WALKWAY (a tree on its trunk)",
   CIRCULATION_SHARE: `CIRCULATION rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
-  FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a piece stands on a carport post",
+  FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a piece stands on a carport post; a WALL_CABINET or HOOD overlaps only tall furniture under it and other pieces hung on the wall",
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings",
   WARDROBE_TOO_SHALLOW: `a WARDROBE is less than ${WARDROBE_MIN_DEPTH}mm deep`,
   ISLAND_TOO_MANY_STOOLS: `an ISLAND's SEATS asks more stools than fit along it at ${ISLAND_STOOL_SPACING}mm each`,
   ISLAND_TOO_SHALLOW: `an ISLAND with STOOLS is less than ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep: its ${ISLAND_OVERHANG}mm overhang for knees and a base under it`,
+  HANGS_OVER_WINDOW: "a WALL_CABINET or HOOD hangs in front of a window on its wall",
+  HOOD_NOT_OVER_OVEN: "a HOOD does not hang over the whole width of an OVEN (the hob) on its wall",
   WARDROBE_WALL_GAP: `a WARDROBE stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
   SHOWER_NOT_IN_CORNER: "a QUADRANT, PENTAGON or CORNER shower does not stand in a room corner, with its back and its corner end against walls",
   DOOR_SWINGS_COLLIDE: "two door leaves swing into the same floor",
-  CLEARANCE_BLOCKED: "furniture or a carport post stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and HOOKS; any piece for a TALL=TRUE one)",
+  CLEARANCE_BLOCKED: "furniture or a carport post stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and HOOKS; any piece for a TALL=TRUE one); a WALL_CABINET or HOOD takes no floor, so it blocks only a door's landing",
   CLEARANCE_INTO_WALL: "the clear floor a piece of furniture, a door or a window needs runs into a wall",
   CURTAINS_BLOCKED: "furniture stands where a window's curtains hang",
   OPENINGS_OVERLAP: "two openings overlap on the same wall",
@@ -144,6 +148,26 @@ function underHooks(a: ResolvedFurniture, b: ResolvedFurniture): boolean {
   const [hooks, seat] = a.type === "HOOKS" ? [a, b] : [b, a];
   if (hooks.type !== "HOOKS" || !UNDER_HOOKS.includes(seat.type) || hooks.wall !== seat.wall) return false;
   return Math.min(hooks.offset + hooks.width, seat.offset + seat.width) - Math.max(hooks.offset, seat.offset) > EPSILON;
+}
+
+/**
+ * A WALL_CABINET or HOOD hangs on the wall over a piece that does not reach up to it (anything but tall furniture):
+ * the two share the floor, and neither stands in the other's way.
+ */
+function hangsOver(a: ResolvedFurniture, b: ResolvedFurniture): boolean {
+  const hungA = WALL_HUNG.includes(a.type);
+  if (hungA === WALL_HUNG.includes(b.type)) return false;
+  return !TALL_FURNITURE.includes((hungA ? b : a).type);
+}
+
+function rectangle(minX: number, minY: number, maxX: number, maxY: number): Point[] {
+  return [{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }];
+}
+
+/** A piece's extent along its wall, in plan coordinates: x on a TOP or BOTTOM wall, y on a LEFT or RIGHT one. */
+function alongExtent(item: ResolvedFurniture): [number, number] {
+  const values = item.footprint.map((point) => isHorizontal(item.side) ? point.x : point.y);
+  return [Math.min(...values), Math.max(...values)];
 }
 
 function isHorizontal(side: WallSide): boolean {
@@ -1412,7 +1436,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     for (let second = first + 1; second < plan.furniture.length; second += 1) {
       const a = plan.furniture[first]!;
       const b = plan.furniture[second]!;
-      if (underHooks(a, b)) continue;
+      if (underHooks(a, b) || hangsOver(a, b)) continue;
       const area = overlapOf(occupied(a), occupied(b));
       if (area > OVERLAP_TOLERANCE) {
         warn(plan, "FURNITURE_OVERLAP", `${describeFurniture(b)} overlaps ${describeFurniture(a)} by ${sqm(area)}.`, b.location);
@@ -1425,6 +1449,43 @@ function checkCollisions(plan: ResolvedPlan): void {
     for (const post of posts) {
       const area = overlapOf(occupied(item), [post.area]);
       if (area > OVERLAP_TOLERANCE / 10) warn(plan, "FURNITURE_OVERLAP", `${capitalize(describeFurniture(item))} stands on ${post.describe} by ${sqm(area)}.`, item.location);
+    }
+  }
+  // Wall cabinets and hoods: never across a window on their wall, and a hood over the whole hob of an OVEN.
+  for (const item of plan.furniture) {
+    if (!WALL_HUNG.includes(item.type)) continue;
+    for (const opening of openings) {
+      if (opening.type !== "WINDOW" || opening.side === "DIAGONAL" || (opening.storey ?? "") !== (item.storey ?? "")) continue;
+      // The window's span, from the face of its wall on either side out to WINDOW_FRONT.
+      const horizontal = isHorizontal(opening.side);
+      const [low, high] = horizontal ? [Math.min(opening.start.x, opening.end.x), Math.max(opening.start.x, opening.end.x)] : [Math.min(opening.start.y, opening.end.y), Math.max(opening.start.y, opening.end.y)];
+      const line = horizontal ? opening.start.y : opening.start.x;
+      const reach = Math.max(opening.faces.inside, opening.faces.outside) + WINDOW_FRONT;
+      const strip = horizontal ? rectangle(low, line - reach, high, line + reach) : rectangle(line - reach, low, line + reach, high);
+      if (overlapArea(item.footprint, strip) <= OVERLAP_TOLERANCE / 10) continue;
+      const [from, to] = alongExtent(item);
+      const across = Math.min(to, high) - Math.max(from, low);
+      const what = item.type === "HOOD" ? "A cooker hood" : "A wall cabinet";
+      warn(plan, "HANGS_OVER_WINDOW", `${capitalize(describeFurniture(item))} hangs in front of ${describeOpening(opening)}${across > EPSILON && item.side === opening.side ? ` for ${mm(across)}` : ""}. ${what} would block its glass and the reach to open it: stop it at the window's edge, or move the window.`, item.location);
+    }
+    if (item.type !== "HOOD") continue;
+    const [from, to] = alongExtent(item);
+    const ovens = plan.furniture.filter((other) => other.type === "OVEN" && (other.storey ?? "") === (item.storey ?? "") && other.side === item.side && overlapArea(other.footprint, item.footprint) > OVERLAP_TOLERANCE / 10);
+    if (ovens.length === 0) {
+      const nearby = plan.furniture.find((other) => other.type === "OVEN" && (other.storey ?? "") === (item.storey ?? "") && other.room === item.room);
+      const fix = nearby
+        ? ` Hang it over the OVEN on ${nearby.wall}: HOOD WALL=${nearby.wall} OFFSET=${mm(Math.max(0, nearby.offset - Math.max(0, item.width - nearby.width) / 2))} WIDTH=${mm(Math.max(item.width, nearby.width))}.`
+        : " Put it on the wall of an OVEN, over its hob.";
+      warn(plan, "HOOD_NOT_OVER_OVEN", `${capitalize(describeFurniture(item))} hangs over no OVEN. A cooker hood belongs over the hob, to draw off its steam and fumes.${fix}`, item.location);
+      continue;
+    }
+    for (const oven of ovens) {
+      const [low, high] = alongExtent(oven);
+      const covered = Math.min(to, high) - Math.max(from, low);
+      if (covered >= high - low - 1) continue;
+      const width = Math.max(item.width, oven.width);
+      const offset = item.offset + (low - from) - (width - oven.width) / 2;
+      warn(plan, "HOOD_NOT_OVER_OVEN", `${capitalize(describeFurniture(item))} covers ${mm(Math.max(0, covered))} of the ${mm(high - low)} hob of ${describeFurniture(oven)}. A hood is at least as wide as the hob and centred over it: write OFFSET=${mm(Math.max(0, offset))} WIDTH=${mm(width)}.`, item.location);
     }
   }
   for (const swing of swings) {
@@ -1479,6 +1540,9 @@ function checkCollisions(plan: ResolvedPlan): void {
   const kind = (owner: Owner): string => owner.opening && owner.opening.type !== "WINDOW" ? "landing" : "clearance";
   const blocks = (owner: Owner, other: ResolvedFurniture): boolean => {
     if (owner.item === other) return false;
+    // A wall cabinet or hood takes no floor: it hangs over the clear floor of furniture and windows. A door's landing,
+    // walked through at its height, it does block.
+    if (WALL_HUNG.includes(other.type) && (owner.item || owner.opening?.type === "WINDOW")) return false;
     if (owner.opening?.type === "WINDOW") return owner.opening.tall === true || TALL_FURNITURE.includes(other.type);
     // A car drives through a garage door, so it may stand in the landing behind it.
     if (owner.opening?.overhead && other.type === "CAR") return false;
