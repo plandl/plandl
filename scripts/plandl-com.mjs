@@ -19,7 +19,7 @@ export const storedRecord = ".cache/plandl-com-stored.json";
 
 // The examples shown on the site, in examples/<name>.plandl; the tutorial steps are every examples/step-by-step/*.plandl.
 // The plans a site example places by hash, such as the houses in examples/site-three-houses/, are uploaded with them.
-export const examples = ["open-plan", "terrace", "auto-extend", "three-bedroom-house", "headline-house", "two-storey", "stair-shapes", "shower-shapes", "table-shapes", "carport", "sauna-pool-garage", "diagonal-walls", "site-three-houses"];
+export const examples = ["open-plan", "terrace", "auto-extend", "three-bedroom-house", "headline-house", "two-storey", "stair-shapes", "shower-shapes", "table-shapes", "carport", "sauna-pool-garage", "diagonal-walls", "site-three-houses", "chat-flat"];
 export const stepsDirectory = "examples/step-by-step";
 
 /**

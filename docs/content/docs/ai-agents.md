@@ -34,4 +34,4 @@ When you ask for a link, the agent runs `npx -y plandl publish house.plandl`, wh
 
 ## Without the skill
 
-Any agent that can run commands can use PlanDL from a prompt. Give it the specification, from `npx plandl spec` or [plandl.org/spec.txt](../../spec.txt), and the loop above. The [agent review](../../blog/agent-review-0-2/) shows what models produce from the specification alone, and which checks were added because of it.
+Any agent that can run commands can use PlanDL from a prompt. Give it the specification, from `npx plandl spec` or [plandl.org/spec.txt](../../spec.txt), and the loop above. A chat model that cannot run commands works too, with you running `check` and pasting the result back: see [How to get ChatGPT or Claude to draw a floor plan that works](../chatgpt-claude-floor-plans/). The [agent review](../../blog/agent-review-0-2/) shows what models produce from the specification alone, and which checks were added because of it.
