@@ -46,9 +46,9 @@ ArchLang draws the walls as a polyline of millimetre coordinates and places the 
 | Shapes | Rectangles, and rooms merged from rectangles | Any polygon, with exact arcs and bowed bays |
 | Language | One command per line with `KEY=value` parameters; no variables, loops or functions | Blocks, with `let`, `for`, `if`, `while`, functions and reusable components |
 | Doors and openings | Hinged doors and plain openings | Hinged, sliding, pocket and other door kinds |
-| Furniture | 19 kinds that attach to a wall, each with a standard size and clearance | About 200 symbol names across more than 100 families |
+| Furniture | 28 kinds placed along a wall or a fence, each with a standard size and clearance, from beds and counters to coat hooks, a car, a pool and trees | About 200 symbol names across more than 100 families |
 | Storeys | Storeys, straight, L, U and C stairs with landings or winders, and voids | Storeys, stairs with winders, voids and stacked cores |
-| Outside | Terraces and carports | Site, lot boundary, garden, fences, roof overhang, north arrow |
+| Outside | Terraces, balconies and carports; a fenced plot with gates, walkways and plants; site plans that place whole houses; a compass in the viewer | Site, lot boundary, garden, fences, roof overhang, north arrow |
 | Drawing extras | Grid, clearances and labels in the viewer | Dimension strings, title block, room schedule, legend, scale bar, paper sizes |
 | Outputs | SVG, PNG, normalized JSON, and the source with computed facts written back; the site's viewers add a [3D view](../3d-view/) with [sunlight](../sunlight/) | SVG, DXF, PDF, PNG and ASCII text; a separate package gives a 3D preview |
 | Checks | Errors for broken geometry; warnings for rooms nobody can reach, furniture in a door swing or a clearance, missing windows and fixtures, rooms below a minimum size | Errors and lint warnings for rooms reachable only through a bedroom, wet rooms not walled in, door swings hitting furniture, windowless bedrooms, unenterable rooms, narrow doors and missing fixtures; walk-route analysis |

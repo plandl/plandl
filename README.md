@@ -246,7 +246,7 @@ A door on an inner wall generates a mirrored definition for the adjoining room. 
 - `modules/parser` — line-oriented DSL parser.
 - `modules/core` — defaults, grid and room resolver, inference, normalized model, validation, and the relational checks.
 - `modules/renderer` — deterministic SVG renderer and furniture symbols.
-- `modules/renderer-3d` — the 3D view: a scene of solids built from the resolved plan, a three.js viewer, the sun's position (NOAA's equations) and the sunlit floor through windows.
+- `modules/renderer-3d` — the 3D view: a scene of solids built from the resolved plan, hipped roofs from a weighted straight skeleton of each storey's outline, a three.js viewer with a sky and grass, the sun's position (NOAA's equations) and the sunlit floor through windows.
 - `modules/cli` — `check` (`lint`), `infer`, `orient`, `compile`, `png`, `publish`, `describe`, `hash`, `defaults`, `spec`, and `version` commands, and finding placed plans by hash (`src/library.ts`); `fonts/` holds the Roboto subset PNG text is set in.
 - `modules/playground` — the live browser editor used on the documentation front page, and the site's plan viewers with their 3D and Sun controls.
 - `examples` — open-plan, compound-room, diagonal-wall, terrace, single-storey and two-storey residential examples.
