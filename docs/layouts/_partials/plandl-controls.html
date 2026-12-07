@@ -7,8 +7,9 @@
   - Toggled often, so shown as icons at the right: Grid, Labels and Clearances in 2D. The Roof checkbox below is hidden: it holds the state of the Roof button in the model's corner (stage.ts).
     Their names are in their titles and for screen readers.
   - Source, on the examples, beside them (inside the menu on a phone).
-  - Seldom needed, so in the ⋯ menu at the end: Rotate and Mirror (only where "turn" is true, and only in 2D), m / ft,
-    and Open in editor.
+  - Seldom needed, so in the ⋯ menu at the end: Rotate and Mirror (only where "turn" is true, and only in 2D), m / ft
+    (dimmed in 3D), Shading (the 3D view's ambient occlusion: Auto, On or Off; dimmed in 2D), and Open in editor.
+    Units and Shading are remembered on this site, for every plan and the playground.
   Nothing left of the icons moves when the mode changes. The Sun panel opens under the line.
   Context: dict "turn" (bool), "sourcePanel" (the id of the Source panel, or ""), "editorLink" (a URL, or "").
 */ -}}
@@ -27,13 +28,14 @@
     <button type="button" class="plandl-tool plandl-source-toggle" aria-expanded="false" aria-controls="{{ . }}" title="Show the source, the inferred values and the check"><span aria-hidden="true">&lt;/&gt;</span> Source</button>
     {{- end }}
     <details class="plandl-more">
-      <summary class="plandl-tool" title="More: {{ if .turn }}rotate, mirror, {{ end }}units{{ if .editorLink }}, open in the editor{{ end }}"><span aria-hidden="true">⋯</span><span class="plandl-word">More</span></summary>
+      <summary class="plandl-tool" title="More: {{ if .turn }}rotate, mirror, {{ end }}units, shading{{ if .editorLink }}, open in the editor{{ end }}"><span aria-hidden="true">⋯</span><span class="plandl-word">More</span></summary>
       <div class="plandl-more-menu">
         {{- if .turn }}
         <button type="button" class="plandl-menu-item plandl-rotate plandl-2d-only" title="Rotate the plan 90° clockwise"><span aria-hidden="true">↻</span> Rotate 90°</button>
         <button type="button" class="plandl-menu-item plandl-mirror plandl-2d-only" aria-pressed="false" title="Mirror the plan left to right"><span aria-hidden="true">⇋</span> Mirror</button>
         {{- end }}
-        <div class="plandl-menu-units"><span>Units</span><span class="plandl-segmented plandl-units" role="group" aria-label="Units"><button type="button" data-units="metric" aria-pressed="true" title="Metric: m and m²; remembered on this site">m</button><button type="button" data-units="us" aria-pressed="false" title="U.S. units: feet and inches, ft²; remembered on this site">ft</button></span></div>
+        <div class="plandl-menu-row plandl-menu-units"><span>Units</span><span class="plandl-segmented plandl-units" role="group" aria-label="Units"><button type="button" data-units="metric" aria-pressed="true" title="Metric: m and m²; remembered on this site">m</button><button type="button" data-units="us" aria-pressed="false" title="U.S. units: feet and inches, ft²; remembered on this site">ft</button></span></div>
+        <div class="plandl-menu-row plandl-menu-shading"><span>Shading</span><span class="plandl-segmented plandl-shading" role="group" aria-label="Shading in 3D: ambient occlusion"><button type="button" data-shading="auto" aria-pressed="true" title="Auto: on with a wide screen and a mouse, off on a phone or a tablet; remembered on this site">Auto</button><button type="button" data-shading="on" aria-pressed="false" title="On: soft shade in corners and under furniture in 3D; slower on a phone; remembered on this site">On</button><button type="button" data-shading="off" aria-pressed="false" title="Off: no soft shade in 3D, for a faster view; remembered on this site">Off</button></span></div>
         {{- with .sourcePanel }}
         <button type="button" class="plandl-menu-item plandl-source-item" aria-controls="{{ . }}"><span aria-hidden="true">&lt;/&gt;</span> Source</button>
         {{- end }}

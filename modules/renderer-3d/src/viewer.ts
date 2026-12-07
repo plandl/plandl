@@ -45,6 +45,8 @@ import { DOOR_SWING, DoorStates, doorKey, swing, swingEase } from "./doors.js";
 import { kelvinColour, LAMP_TEMPERATURE, lampsOn, skyLight, sunColour, sunStrength } from "./daylight.js";
 import { normalizeDegrees, northVector, screenBearing, sunVector } from "./sun.js";
 import { GROUND_REACH, GroundMaterial } from "./ground.js";
+import { deviceWantsOcclusion, occlusionFor } from "./shading.js";
+import type { Shading } from "./shading.js";
 import { SkyDome } from "./sky.js";
 import { textureFor } from "./textures.js";
 import { EYE_HEIGHT, WalkWorld } from "./walk.js";
@@ -58,8 +60,9 @@ import type { Walker } from "./walk.js";
 // Ideas from @chanmeng666/archlang-3d (MIT): cut the building away above a chosen storey, and keep a view button that
 // puts the camera back.
 // The look: soft light from a studio environment (three.js RoomEnvironment) and the sun, neutral tone mapping, textures
-// drawn in code (textures.ts), furniture drawn from its parts (furniture.ts, mesh.ts), and on a desktop ambient
-// occlusion (GTAO) in every frame: from outside as while walking, and while the model turns or the camera flies.
+// drawn in code (textures.ts), furniture drawn from its parts (furniture.ts, mesh.ts), and ambient occlusion (GTAO) in
+// every frame, from outside as while walking, and while the model turns or the camera flies: on a desktop unless the
+// reader turns it off, on a phone only if they turn it on (setShading, shading.ts).
 // Behind it, a sky lit by the same sun (sky.ts) over grass out to the horizon (ground.ts).
 
 /**
@@ -171,11 +174,6 @@ function glowTexture(): CanvasTexture | undefined {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   return texture;
-}
-
-/** Ambient occlusion only on a wide screen with a mouse: on a phone it costs too much for what it adds. */
-function wantsOcclusion(): boolean {
-  return typeof matchMedia === "function" && matchMedia("(min-width: 768px) and (pointer: fine)").matches;
 }
 
 /** Whether the reader's system asks for reduced motion: the camera then moves at once instead of gliding or turning. */
@@ -297,7 +295,8 @@ export class PlanViewer3D {
   private readonly sky = new SkyDome();
   private readonly materials = new Map<Material, MeshStandardMaterial>();
   private composer?: EffectComposer;
-  private readonly occlusion = wantsOcclusion();
+  /** Whether frames are drawn with ambient occlusion: the device's choice until setShading. */
+  private occlusion = occlusionFor("auto");
   /**
    * Draws nothing but still casts shadows: cut-away storeys keep shading the ones below. Its shadows are cast from the
    * faces towards the light (three.js uses the far faces by default): the far faces of a hidden roof sit just above the
@@ -311,7 +310,8 @@ export class PlanViewer3D {
   private beams?: Mesh;
   private readonly beamMaterial: MeshBasicMaterial;
   private readonly glowMaterial: MeshBasicMaterial;
-  private readonly lampLimit = wantsOcclusion() ? LAMP_LIMIT.desktop : LAMP_LIMIT.phone;
+  // Set by the device, not by the Shading choice: changing the number of lights recompiles every material's shader.
+  private readonly lampLimit = deviceWantsOcclusion() ? LAMP_LIMIT.desktop : LAMP_LIMIT.phone;
   private readonly ghost = new MeshStandardMaterial({ colorWrite: false, depthWrite: false, shadowSide: FrontSide });
   private buckets: Bucket[] = [];
   /** The doors that open and shut, which the reader left open or shut, and the frame that moves them while they swing. */
@@ -1155,6 +1155,31 @@ export class PlanViewer3D {
     });
   }
 
+  /**
+   * Ambient occlusion on ("on"), off ("off") or as the device decides ("auto"), from the next frame. Off frees the
+   * passes and their render targets; on builds them again when the next frame is drawn.
+   */
+  setShading(shading: Shading): void {
+    const occlusion = occlusionFor(shading);
+    if (occlusion === this.occlusion) return;
+    this.occlusion = occlusion;
+    if (!occlusion) this.dropOcclusion();
+    this.render();
+  }
+
+  /** Whether frames are drawn with ambient occlusion now. */
+  get shaded(): boolean {
+    return this.occlusion;
+  }
+
+  /** Frees the ambient occlusion passes and their render targets; withOcclusion builds them again. */
+  private dropOcclusion(): void {
+    if (!this.composer) return;
+    for (const pass of this.composer.passes) pass.dispose();
+    this.composer.dispose();
+    this.composer = undefined;
+  }
+
   /** The passes that add ambient occlusion: the scene, GTAO over it, then tone mapping and colour space. */
   private withOcclusion(): EffectComposer {
     if (this.composer) return this.composer;
@@ -1220,7 +1245,7 @@ export class PlanViewer3D {
     for (const { light } of this.lamps) light.dispose();
     this.environment.dispose();
     this.sky.dispose();
-    this.composer?.dispose();
+    this.dropOcclusion();
     this.ghost.dispose();
     this.renderer.dispose();
     this.canvas.remove();

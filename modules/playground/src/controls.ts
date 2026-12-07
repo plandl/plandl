@@ -1,11 +1,15 @@
 import { parseUnits } from "@plandl/core";
 import type { Units } from "@plandl/core";
+import { deviceWantsOcclusion, parseShading } from "@plandl/renderer-3d";
+import type { Shading } from "@plandl/renderer-3d";
+import { setShadingPreference, shadingPreference } from "./shading-preference.js";
 import { setUnitsPreference, unitsPreference } from "./units-preference.js";
 
 // The controls under a plan (docs/layouts/_partials/plandl-controls.html), shared by the plan viewers and the playground.
 // One line: 2D / 3D and Sun, always shown by name; the Storey select; the Grid, Labels and Clearances toggles as icons
-// (Roof, hidden, holds the state of the model's Roof button); Source on the examples; and a ⋯ menu with what is seldom needed: Rotate, Mirror, m / ft and Open in
-// editor. stage.ts drives the 2D / 3D switch, Roof and Sun; the hosts drive the rest.
+// (Roof, hidden, holds the state of the model's Roof button); Source on the examples; and a ⋯ menu with what is seldom
+// needed: Rotate, Mirror, m / ft, Shading (Auto / On / Off, 3D only) and Open in editor. stage.ts drives the 2D / 3D
+// switch, Roof, Sun and Shading; the hosts drive the rest.
 
 export interface PlanControls {
   /** The whole block: its data-mode is "2d" or "3d", and the CSS shows the controls of that mode. */
@@ -26,6 +30,8 @@ export interface PlanControls {
   clearances: HTMLInputElement;
   labels: HTMLInputElement;
   units: HTMLButtonElement[];
+  /** The Auto / On / Off switch for the 3D view's ambient occlusion; empty in an older markup. */
+  shading: HTMLButtonElement[];
   source?: HTMLButtonElement;
   editorLink?: HTMLAnchorElement;
 }
@@ -73,6 +79,7 @@ export function planControls(container: ParentNode | null | undefined): PlanCont
     clearances,
     labels,
     units: [...root.querySelectorAll<HTMLButtonElement>(".plandl-units [data-units]")],
+    shading: [...root.querySelectorAll<HTMLButtonElement>(".plandl-shading [data-shading]")],
     source,
     editorLink: find<HTMLAnchorElement>(root, ".plandl-editor-link")
   };
@@ -101,5 +108,24 @@ export function connectUnitsButtons(buttons: HTMLButtonElement[]): void {
   showUnits(buttons, unitsPreference());
   for (const button of buttons) {
     button.addEventListener("click", () => setUnitsPreference(parseUnits(button.dataset.units ?? null) ?? "metric"));
+  }
+}
+
+/** Shows `shading` as the pressed button of an Auto / On / Off switch. */
+export function showShading(buttons: HTMLButtonElement[], shading: Shading): void {
+  for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.shading === shading));
+}
+
+/**
+ * Sets a Shading switch to the remembered choice and connects it: choosing remembers it and tells every 3D view. Auto's
+ * title says what it means on this device.
+ */
+export function connectShadingButtons(buttons: HTMLButtonElement[]): void {
+  showShading(buttons, shadingPreference());
+  for (const button of buttons) {
+    if (button.dataset.shading === "auto") {
+      button.title = `Auto: ${deviceWantsOcclusion() ? "on here, a wide screen with a mouse" : "off here, a phone or a tablet"}; remembered on this site`;
+    }
+    button.addEventListener("click", () => setShadingPreference(parseShading(button.dataset.shading) ?? "auto"));
   }
 }

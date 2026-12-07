@@ -2,7 +2,9 @@ import type { ResolvedPlan } from "@plandl/core";
 import { buildScene, normalizeDegrees, sunPatches } from "@plandl/renderer-3d";
 import type { SunPatch } from "@plandl/renderer-3d";
 import type { PlanViewer3D, ViewOptions } from "@plandl/renderer-3d/viewer";
+import { connectShadingButtons, showShading } from "./controls.js";
 import type { PlanControls } from "./controls.js";
+import { onShadingChange, shadingPreference } from "./shading-preference.js";
 import { dragCompass } from "./compass-drag.js";
 import { createSunPanel } from "./sun-panel.js";
 import { FullscreenToggle } from "./fullscreen.js";
@@ -12,6 +14,8 @@ import { FullscreenToggle } from "./fullscreen.js";
 // full screen (fullscreen.ts) in the model's corner; the storey select cuts the model away above the storey chosen.
 // "Walk" puts you inside, at eye height, on that storey, with a hint along the model's top edge on how to move,
 // shown for a few seconds with a mouse and not at all on a touch screen.
+// Shading, in the ⋯ menu, turns the model's ambient occlusion on or off, or leaves it to the device (Auto); it applies
+// to every 3D view on the site and is remembered (shading-preference.ts). It is dimmed in 2D, where it means nothing.
 // "Sun" opens the panel: in 2D the sunlit floor is drawn over the plan, in 3D the sun lights the model and casts its
 // shadows. While Sun is on, a compass shows where north is: on the drawing in its bottom-right corner (drawn by the
 // renderer), and over the 3D view in its bottom-left corner, turning with the camera. Dragging either sets north.
@@ -184,6 +188,11 @@ export class PlanStage {
       this.viewer?.set(this.viewOptions());
     });
     this.roofButton.addEventListener("click", () => controls.roof.click());
+    connectShadingButtons(controls.shading);
+    onShadingChange((shading) => {
+      showShading(controls.shading, shading);
+      this.viewer?.setShading(shading);
+    });
     this.layout();
   }
 
@@ -233,8 +242,9 @@ export class PlanStage {
     controls.root.dataset.mode = this.mode;
     controls.mode2d.setAttribute("aria-pressed", String(!three));
     controls.mode3d.setAttribute("aria-pressed", String(three));
-    // m / ft only changes the drawing's numbers; Rotate and Mirror leave the menu in 3D (CSS).
+    // m / ft only changes the drawing's numbers, Shading only the model's; Rotate and Mirror leave the menu in 3D (CSS).
     for (const button of controls.units) button.disabled = three;
+    for (const button of controls.shading) button.disabled = !three;
     // Roof means nothing from inside: dimmed while walking, never removed, so the line keeps its shape.
     controls.roof.disabled = this.roofButton.disabled = this.viewer?.isWalking === true;
   }
@@ -313,6 +323,7 @@ export class PlanStage {
         const module = await load3d();
         if (!this.viewer) {
           this.viewer = new module.PlanViewer3D(this.box);
+          this.viewer.setShading(shadingPreference());
           this.viewer.onRender = () => this.turnCompass();
           this.viewer.onWalkChange = (walking) => {
             this.walkButton.setAttribute("aria-pressed", String(walking));
