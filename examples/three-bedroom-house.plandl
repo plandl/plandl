@@ -51,7 +51,8 @@ SINK WALL=LivingExt_LEFT OFFSET=3195mm WIDTH=730mm DEPTH=620mm
 OVEN WALL=LivingExt_LEFT OFFSET=1665mm WIDTH=810mm DEPTH=620mm
 FRIDGE WALL=LivingExt_BOTTOM OFFSET=1.32m WIDTH=1.65m DEPTH=520mm
 # The kitchen island stands 1m from the counters on the left wall and clear of the aisle in front of the bottom run.
-ISLAND WALL=LivingExt_LEFT OFFSET=1665mm PADDING=1680mm WIDTH=1.8m DEPTH=900mm
+# Three stools face the cook from its living-room side, with 1.1m behind them to walk past.
+ISLAND WALL=LivingExt_LEFT OFFSET=1665mm PADDING=1680mm WIDTH=1.8m DEPTH=900mm STOOLS=FRONT
 # A round dining table for 5 stands right of the island, under the top window, with 1.1m clear all round it.
 TABLE WALL=Living_TOP OFFSET=5180mm PADDING=1100mm WIDTH=1200mm SHAPE=ROUND
 # The sitting area: the TV on the right wall, the sofa facing it from 1.5m away and an armchair facing down between

@@ -53,6 +53,7 @@ import {
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
 import { FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "./types.js";
+import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SEATING_CLEARANCE, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
 import { SPEC_VERSION, SPEC_WORK_IN_PROGRESS, SUPPORTED_VERSIONS } from "./version.js";
 
 // The compact specification printed by `plandl spec`. The furniture table, room-type rules and
@@ -147,6 +148,7 @@ TABLE ... [SHAPE=RECTANGLE|ROUND|OVAL] [CHAIRS=[FRONT|BACK|START|END,...]]
 SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
 SHOWER ... [QUADRANT=START|END | PENTAGON=START|END | CORNER=START|END | WALK_IN=START|END]
 POOL ... [STEPS=START|END]
+ISLAND ... [STOOLS=FRONT|BACK] [SEATS=n]
 TREE|BUSH WALL=PlotName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (round: no DEPTH)
 WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [TALL=TRUE] [CURTAINS=TRUE] [CLEARANCE=length]
 DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
@@ -424,6 +426,13 @@ FURNITURE
   oval's straight side, so CHAIRS works as for a rectangle and spreads the chairs evenly over the sides it names:
   TABLE WALL=Nook_BOTTOM OFFSET=1.7m WIDTH=900mm SHAPE=ROUND CHAIRS=[FRONT,START,END]
 ${tableShapeTable}
+- ISLAND STOOLS=FRONT|BACK puts counter stools along that long side: FRONT away from its wall, BACK toward it, one
+  per ${ISLAND_STOOL_SPACING}mm of WIDTH, or SEATS=n of them (ISLAND_TOO_MANY_STOOLS when n x ${ISLAND_STOOL_SPACING}mm is longer than WIDTH). WIDTH x DEPTH
+  is the worktop; it overhangs the base ${ISLAND_OVERHANG}mm on the stools' side for knees, so DEPTH is at least ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm
+  (ISLAND_TOO_SHALLOW), and the default ${FURNITURE_DEPTHS.ISLAND}mm leaves a 600mm base. The seats are ${STOOL_SEAT_HEIGHT}mm high, the stools reach
+  ${STOOL_REACH}mm out from the worktop, and that side keeps ${ISLAND_SEATING_CLEARANCE}mm clear from it. Seat the side away from the kitchen run:
+    ISLAND WALL=Kitchen_LEFT OFFSET=1.5m PADDING=1.6m WIDTH=1.8m STOOLS=FRONT
+  Sizes: ${ISLAND_SOURCE}.
 - A SHOWER without a shape is a tray with its door along the front. QUADRANT=START|END (a curved door), PENTAGON
   (a door on the diagonal) and CORNER (two sliding doors meeting at the outer corner) stand in a room corner, entered
   across it: the end named is the one in the corner, so write OFFSET=0 for START, or OFFSET = wall length - WIDTH for
@@ -459,6 +468,7 @@ ${showerTable}
   or nothing where a wall is nearer than that (PADDING behind the table, the free wall beyond an end). A ROUND or
   OVAL table keeps a ring round its top instead, as deep beside each side as that side's clearance; beside a side
   with none, the ring stops level with the top, so a round table may stand against its wall.
+- An ISLAND keeps ${FURNITURE_CLEARANCES.ISLAND.depth}mm on both long sides, and ${ISLAND_SEATING_CLEARANCE}mm from the worktop's edge on the side with STOOLS.
 - A CAR keeps ${FURNITURE_CLEARANCES.CAR.depth}mm across its nose and ${FURNITURE_CLEARANCES.CAR.depth}mm beside its doors: along each long side from ${CAR_DOOR_SPAN.from * 100}% to ${CAR_DOOR_SPAN.to * 100}% of
   its length back from the nose. These strips do not meet round its corners. Carport posts may not stand in them.
 - A single BED (WIDTH under ${DOUBLE_BED_WIDTH}mm) keeps its side clearance on one end only: the one with more free wall

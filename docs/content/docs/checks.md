@@ -87,6 +87,8 @@ A [plot](../language/#gardens-the-plot-its-fence-gates-and-walkways) adds its ow
 | `FURNITURE_OVERLAP` | Two pieces of furniture overlap, most often in a corner between perpendicular walls, or a piece stands on a carport post. |
 | `FURNITURE_IN_DOOR_SWING` | Furniture stands in the quarter circle a door leaf sweeps. |
 | `WARDROBE_TOO_SHALLOW` | A `WARDROBE` is less than 600 mm deep, too shallow for coat hangers. 700 mm is usual. |
+| `ISLAND_TOO_MANY_STOOLS` | An `ISLAND`'s `SEATS` asks more stools than fit along it at 600 mm of counter each. The message gives the `SEATS` that fit and the `WIDTH` the stools need. |
+| `ISLAND_TOO_SHALLOW` | An `ISLAND` with `STOOLS` is less than 600 mm deep: its worktop overhangs 300 mm on the stools' side for knees, over a base at least 300 mm deep. 900 mm is usual. |
 | `WARDROBE_WALL_GAP` | A `WARDROBE` end stops less than 150 mm short of a wall, a slot too narrow to use or clean. The message gives the `OFFSET` and `WIDTH` that run it to the wall. A piece of furniture standing in the gap is fine. |
 | `SHOWER_NOT_IN_CORNER` | A `QUADRANT`, `PENTAGON` or `CORNER` shower is not in a room corner: its back stands off its wall (`PADDING`), or its named end stops short of the wall beside it. These showers are entered across the corner, so the message gives the `OFFSET` that puts them in it. |
 | `DOOR_SWINGS_COLLIDE` | Two door leaves sweep the same floor. |

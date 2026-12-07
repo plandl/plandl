@@ -1,4 +1,4 @@
-import { NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry } from "@plandl/core";
+import { islandStools, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry } from "@plandl/core";
 import type { FurnitureFace, ResolvedFurniture, TableShape } from "@plandl/core";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
@@ -216,6 +216,25 @@ function shapedTable(width: number, depth: number, shape: TableShape, sides: rea
     shapes.push(path(`M ${format(radius)} 0 H ${format(width - radius)} ${arc} ${format(width - radius)} ${format(depth)} H ${format(radius)} ${arc} ${format(radius)} 0 Z`, FILLED_DETAIL));
   }
   return shapes.join("");
+}
+
+/**
+ * A kitchen ISLAND: the worktop over its base. With STOOLS, round bar stools stand along that side, tucked slightly
+ * under the worktop, which overhangs the base there for knees: the inner outline, the base, stops short of that edge,
+ * so the overhang reads as the wider band between them.
+ */
+function island(furniture: ResolvedFurniture): string {
+  const { width, depth, stools } = furniture;
+  if (!stools) return [rect(0, 0, width, depth, FILLED_DETAIL), rect(width * 0.08, depth * 0.08, width * 0.84, depth * 0.84)].join("");
+  const layout = islandStools(width, depth, stools);
+  const inset = Math.min(width, depth) * 0.08;
+  const base = { d0: layout.base.d0 + (layout.base.d0 > 0 ? 0 : inset), d1: layout.base.d1 - (layout.base.d1 < depth ? 0 : inset) };
+  const radius = STOOL_SIZE / 2;
+  return [
+    ...layout.stools.flatMap(({ a, d }) => [ellipse(a, d, radius, radius, OUTLINE), ellipse(a, d, radius * 0.55, radius * 0.55)]),
+    rect(0, 0, width, depth, FILLED_DETAIL),
+    rect(inset, base.d0, width - 2 * inset, base.d1 - base.d0)
+  ].join("");
 }
 
 /** WIDTH x DEPTH is the desktop; one real-size chair sits in front of it, tucked slightly under. */
@@ -551,7 +570,7 @@ function symbol(furniture: ResolvedFurniture): string {
     case "SHOWER": return furniture.enclosure ? shapedShower(furniture) : shower(width, depth);
     case "DESK": return desk(width, depth);
     case "CAR": return car(width, depth);
-    case "ISLAND": return [rect(0, 0, width, depth, FILLED_DETAIL), rect(width * 0.08, depth * 0.08, width * 0.84, depth * 0.84)].join("");
+    case "ISLAND": return island(furniture);
     case "BENCH": return bench(width, depth);
     case "HEATER": return heater(width, depth);
     case "POOL": {
