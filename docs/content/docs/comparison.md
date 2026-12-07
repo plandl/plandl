@@ -60,7 +60,7 @@ ArchLang draws the walls as a polyline of millimetre coordinates and places the 
 
 ## Where they differ
 
-**How much there is to learn.** PlanDL's whole specification, from `plandl spec`, is about 9,600 words, small enough to put in a prompt beside the plan. ArchLang covers far more: curved walls, remodels, sites, schedules and its own scripting. An agent gets more to work with, and more to get wrong.
+**How much there is to learn.** Both put the whole language in one file for an agent's prompt. ArchLang's, from `archlang spec`, is about 4,500 words, one dense line of grammar per element; its full agent context, `llms-full.txt`, adds the workflow and the CLI for about 30,000. PlanDL's, from `plandl spec`, is about 9,600 words, twice ArchLang's for a smaller language: about 4,000 of those words are the standard furniture sizes, the clearances and the warnings `check` gives, written out so an agent can meet them on the first try. ArchLang covers far more: curved walls, remodels, schedules and its own scripting. An agent gets more to work with, and more to get wrong.
 
 **Where walls come from.** In PlanDL there are no walls to write: rooms pick cells of the grid, and the compiler draws inner, bearing and outer walls with their thicknesses. Every wall is straight and runs along a grid line or across one rectangle's diagonal, which rules out most geometry mistakes, and rules out curved walls and walls at other angles. ArchLang draws what you write, on any line or curve.
 
@@ -74,4 +74,4 @@ ArchLang draws the walls as a polyline of millimetre coordinates and places the 
 
 Use **ArchLang** if you need curved walls or walls at any angle, DXF or PDF, dimensioned drawings, remodel plans, an editor with a language server, or an MCP server.
 
-Use **PlanDL** if your plans fit on a rectangular grid and you want an agent to write them in one pass from a short specification, with checks that every room can be reached, used and furnished. To try it, see [Getting started](../getting-started/).
+Use **PlanDL** if your plans fit on a rectangular grid and you want an agent to write them in one pass from a specification that spells out what the checks expect, with checks that every room can be reached, used and furnished. To try it, see [Getting started](../getting-started/).

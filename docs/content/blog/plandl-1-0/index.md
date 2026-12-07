@@ -32,7 +32,7 @@ A plan that carries its version can be read correctly later, and a compiler can 
 
 When 1.0 is released, its rules are fixed: a plan that declares `VERSION 1.0` keeps meaning the same thing, and later changes get a new version number.
 
-The site says so where it matters: the home page, the [documentation](../../docs/), and the [language reference](../../docs/language/#version). `plandl spec` and [spec.txt](../../spec.txt) open with "PlanDL 1.0 — work in progress".
+The site says so where it matters: the home page, the [documentation](../../docs/), and the [language reference](../../docs/language/#version).
 
 ## The rules
 

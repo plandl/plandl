@@ -61,7 +61,7 @@ import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
 import { FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "./types.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SEATING_CLEARANCE, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
-import { SPEC_VERSION, SPEC_WORK_IN_PROGRESS, SUPPORTED_VERSIONS } from "./version.js";
+import { SPEC_VERSION, SUPPORTED_VERSIONS } from "./version.js";
 
 // The compact specification printed by `plandl spec`. The furniture table, room-type rules and
 // warning list are generated from the same constants the checker uses, so they cannot drift.
@@ -106,11 +106,7 @@ const roomRules = ROOM_TYPES.map((type) => {
 
 const warningList = Object.entries(WARNING_CODES).map(([code, description]) => `  ${code.padEnd(23)} ${description}`).join("\n");
 
-const versionStatus = SPEC_WORK_IN_PROGRESS
-  ? ` — work in progress: the language may still change before ${SPEC_VERSION} is released`
-  : "";
-
-export const PLANDL_SPEC = `PlanDL ${SPEC_VERSION}${versionStatus}
+export const PLANDL_SPEC = `PlanDL ${SPEC_VERSION}
 
 PlanDL is a line-oriented DSL for rectangular grid-based floor plans. Write a plan, run
 plandl check, fix what it reports, and repeat until it reports no warnings.
