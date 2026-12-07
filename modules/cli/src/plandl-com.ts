@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 
 /** A stored plan opens in the editor at EDITOR_URL + id. */
-export const EDITOR_URL = "https://plandl.com/#";
+export const EDITOR_URL = "https://plandl.com/edit#";
 /** A stored plan's text is served at PLAN_URL + id. */
 export const PLAN_URL = "https://plandl.com/p/";
 /** Where plans are saved. PLANDL_COM_SAVE_URL points it elsewhere, for testing. */
