@@ -353,6 +353,14 @@ export const CURTAIN_STACK = 200;
 
 /** Floor-to-floor height of a STOREY written without HEIGHT, mm. */
 export const DEFAULT_STOREY_HEIGHT = 3000;
+/** ROOF: the pitch of a hip or gable roof without PITCH, and of a shed roof, degrees; and the range PITCH may take. */
+export const ROOF_PITCH = 35;
+export const ROOF_SHED_PITCH = 10;
+export const ROOF_PITCH_MIN = 5;
+export const ROOF_PITCH_MAX = 60;
+/** ROOF: how far the eaves stand out past the outer walls without OVERHANG, and the most OVERHANG may be, mm. */
+export const ROOF_OVERHANG = 400;
+export const ROOF_OVERHANG_MAX = 1000;
 /** Stair limits used by check: the tallest comfortable riser, the shortest going (tread depth) and the narrowest clear width, mm. */
 export const STAIR_MAX_RISER = 200;
 export const STAIR_MIN_RISER = 150;

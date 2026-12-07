@@ -9,6 +9,7 @@ import { formatString } from "./names.js";
 import { outward, tableGeometry } from "./table.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_STOOL_SPACING, islandStools, STOOL_SIZE } from "./island.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
+import { checkRoofs } from "./roofs.js";
 import { isDiagonal, leftAtEnd, openingInward, spaceContains } from "./half.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
@@ -116,6 +117,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   ENCLOSED_EMPTY_CELL: "a grid cell surrounded by rooms belongs to no room",
   UNUSED_GRID_LINE: "a GRID line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey (nor, on a site, the plot's edge or a PLAN's corner), so it can be dropped",
   STOREY_NOT_REACHED: "no space on a storey can be reached from an entrance, because no connected stair arrives there",
+  ROOF_NOTHING_TO_COVER: "a ROOF is on a storey with nothing open to the sky: the storey above covers all of it",
   STAIR_NOT_CONNECTED: "a stair has no door or opening on one of the two storeys it joins",
   STAIR_WRONG_END: "on the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head: an opening in the side of a flight counts only beside its first or last tread",
   STAIR_TOO_STEEP: `a stair's flights give treads shallower than ${STAIR_MIN_GOING}mm for its rise (risers are at most 200mm)`,
@@ -672,6 +674,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   checkFurnitureSizes(plan);
   checkGridLines(plan, document);
   if (plan.storeys) checkStoreys(plan, parts);
+  plan.diagnostics.push(...checkRoofs(plan));
   checkClaims(plan, document);
 }
 
