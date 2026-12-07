@@ -309,6 +309,24 @@ main#content:not(.pd-home) h1:first-of-type {
   max-width: 11ch;
   color: var(--color-ink);
 }
+/* The name leads the heading on its own line, so search engines read "PlanDL: Floor plans on a grid." */
+.pd-hero-name {
+  display: block;
+  margin-bottom: var(--space-sm);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--color-accent);
+}
+.pd-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .pd-lead {
   margin-top: var(--space-lg);
   max-width: 30ch;
