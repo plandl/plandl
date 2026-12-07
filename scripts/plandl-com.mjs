@@ -6,8 +6,9 @@
 // The hashing and upload logic lives in @plandl/cli (modules/cli/src/plandl-com.ts), shared with plandl publish; build the
 // workspaces (npm run build) before running these scripts.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { base58, EDITOR_URL, planBytesOf, planId, saveUrl, sha256Hex, uploadPlan } from "@plandl/cli";
+import { parsePlan } from "@plandl/parser";
 
 export { base58, planId, saveUrl, sha256Hex, uploadPlan };
 export const editorUrl = EDITOR_URL;
@@ -17,16 +18,76 @@ export const editorUrl = EDITOR_URL;
 export const storedRecord = ".cache/plandl-com-stored.json";
 
 // The examples shown on the site, in examples/<name>.plandl; the tutorial steps are every examples/step-by-step/*.plandl.
+// The plans a site example places by hash, such as the houses in examples/site-three-houses/, are uploaded with them.
 export const examples = ["open-plan", "terrace", "auto-extend", "three-bedroom-house", "headline-house", "two-storey", "stair-shapes", "shower-shapes", "table-shapes", "carport", "sauna-pool-garage", "diagonal-walls", "site-three-houses"];
 export const stepsDirectory = "examples/step-by-step";
 
-/** Every plan the site shows: { name (as plandl-view names it), path }. */
+/**
+ * Every plan the site shows, and every plan those place by hash: { name, path }. A shown plan is named as plandl-view
+ * names it; a placed plan by its path under examples/ without .plandl, such as site-three-houses/carport-house. Placed
+ * plans come before the plan that places them, so plandl.com holds them by the time it reads the placing plan, and so
+ * plandl check on a site file alone finds its houses on plandl.com.
+ */
 export function sitePlans() {
   const steps = readdirSync(stepsDirectory).filter((file) => file.endsWith(".plandl")).sort();
-  return [
+  const shown = [
     ...examples.map((name) => ({ name, path: `examples/${name}.plandl` })),
     ...steps.map((file) => ({ name: `step-by-step/${file.replace(/\.plandl$/, "")}`, path: `${stepsDirectory}/${file}` }))
   ];
+  const plans = [];
+  const added = new Set();
+  const add = (plan, placedBy = []) => {
+    if (added.has(plan.path)) return;
+    if (placedBy.includes(plan.path)) throw new Error(`${plan.path} places itself through ${placedBy.join(", ")}`);
+    for (const path of placedPlanPaths(plan.path)) {
+      add({ name: relative("examples", path).split(sep).join("/").replace(/\.plandl$/, ""), path }, [...placedBy, plan.path]);
+    }
+    added.add(plan.path);
+    plans.push(plan);
+  };
+  for (const plan of shown) add(plan);
+  return plans;
+}
+
+/**
+ * The files of the plans a plan places by hash (PLAN ... HASH=), found as plandl check finds them locally: among the
+ * .plandl files in the plan's folder and the folders below it. A placed plan that is not there throws: the site would
+ * show a plan whose houses plandl.com never receives, so plandl check on it alone could not resolve them.
+ */
+export function placedPlanPaths(path) {
+  const hashes = [...new Set(parsePlan(readFileSync(path, "utf8")).document.definitions.flatMap((definition) => (definition.kind === "plan" ? [definition.hash] : [])))];
+  if (hashes.length === 0) return [];
+  const byId = plansById(dirname(path));
+  return hashes.map((hash) => {
+    const found = byId.get(hash);
+    if (found === undefined || found === path) {
+      throw new Error(`${path} places a plan with HASH=${hash}, but no .plandl file in ${dirname(path)}/ or below hashes to it, so it would not be uploaded to plandl.com. Put the placed plan there, or set HASH to what plandl hash prints for it.`);
+    }
+    return found;
+  });
+}
+
+const idIndexes = new Map();
+
+/** Every .plandl file in `folder` and below (not hidden folders), by plandl.com id; the first in sorted order wins. */
+function plansById(folder) {
+  if (idIndexes.has(folder)) return idIndexes.get(folder);
+  const byId = new Map();
+  const walk = (directory) => {
+    const entries = readdirSync(directory, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const entry of entries) {
+      if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.isFile() && entry.name.endsWith(".plandl")) {
+        const id = planId(planBytes(path));
+        if (!byId.has(id)) byId.set(id, path);
+      }
+    }
+  };
+  walk(folder);
+  idIndexes.set(folder, byId);
+  return byId;
 }
 
 /** The bytes uploaded for a plan file: UTF-8 with LF line endings (plandl.com does no normalisation). */
