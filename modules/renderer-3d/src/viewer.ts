@@ -727,7 +727,7 @@ export class PlanViewer3D {
       this.light.color.setRGB(colour.r, colour.g, colour.b, SRGBColorSpace);
       this.light.intensity = SUN_INTENSITY * (0.4 + 0.6 * sunStrength(sun.altitude));
     }
-    this.lightHouse(sun ? lampsOn(sun.altitude) : 0, cut);
+    this.lightHouse(sun ? lampsOn(sun.altitude) : 0, cut, walking);
     this.aimLight(direction);
     this.render();
   }
@@ -780,11 +780,14 @@ export class PlanViewer3D {
   /**
    * The house lit from inside, `on` from 0 by day to 1 at night: the window panes glow, light falls on the ground
    * outside them, and a lamp lights each room on the storeys shown, the largest rooms first up to the lamp limit.
+   * The glow is the lamplight seen from outside. From inside, `walking`, a window at night shows the dark outside,
+   * so its panes stay as clear as by day and do not glow: both faces of a pane share one material.
    */
-  private lightHouse(on: number, cut: number): void {
+  private lightHouse(on: number, cut: number, walking: boolean): void {
     const pane = this.materials.get("pane")!;
-    pane.emissiveIntensity = on * PANE_GLOW;
-    pane.opacity = PANE_OPACITY.day + (PANE_OPACITY.night - PANE_OPACITY.day) * on;
+    const glow = walking ? 0 : on;
+    pane.emissiveIntensity = glow * PANE_GLOW;
+    pane.opacity = PANE_OPACITY.day + (PANE_OPACITY.night - PANE_OPACITY.day) * glow;
     if (this.glow) {
       this.glow.visible = on > 0.01;
       this.glowMaterial.opacity = on * GLOW_STRENGTH;
