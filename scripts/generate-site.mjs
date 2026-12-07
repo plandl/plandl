@@ -9,6 +9,9 @@ const outputDirectory = "docs/static/examples";
 rmSync(outputDirectory, { recursive: true, force: true });
 mkdirSync(outputDirectory, { recursive: true });
 
+// The plandl.com ids of every plan npm run site:plans uploads (sitePlans: the examples, the steps and the plans they place).
+const uploadedIds = new Set(sitePlans().map(({ path }) => planId(planBytes(path))));
+
 function checkAndCompile(source, output, { strict = true } = {}) {
   // Examples must pass with no warnings; tutorial steps may have warnings, which the page shows.
   execFileSync(process.execPath, [cli, "check", source, "--quiet", ...(strict ? ["--strict"] : [])], { stdio: "inherit" });
@@ -40,11 +43,16 @@ for (const example of examples) {
 
 // A site places plans by their hash. The viewer cannot look for them, so the texts of the plans an example places go in
 // <example>.placed.json ({ hash: { source, origin } }), which plandl-view puts on the figure for viewer.js.
+// Every placed plan must also be among the plans uploaded to plandl.com (uploadedIds), or plandl check on the site file
+// alone, as in the plandl.com editor, cannot find it: the build stops if one is not.
 function writePlaced(example) {
   const plan = JSON.parse(execFileSync(process.execPath, [cli, "describe", `examples/${example}.plandl`, "--offline"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
   if (!plan.plans) return;
   const placed = {};
   for (const placement of plan.plans) {
+    if (!uploadedIds.has(placement.hash)) {
+      throw new Error(`examples/${example}.plandl places examples/${placement.source} (${placement.hash}), which npm run site:plans would not upload to plandl.com; see sitePlans in scripts/plandl-com.mjs`);
+    }
     placed[placement.hash] = { source: readFileSync(`examples/${placement.source}`, "utf8"), origin: placement.source };
   }
   writeFileSync(`${outputDirectory}/${example}.placed.json`, `${JSON.stringify(placed)}\n`);
