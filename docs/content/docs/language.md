@@ -255,7 +255,7 @@ STAIR NAME=Stair X=[2,3] Y=[1,2] UP=BOTTOM SHAPE=L TURN=LEFT WIDTH=900mm WINDERS
 STAIR NAME=Stair X=[2,3] Y=[1,2] UP=BOTTOM SHAPE=C TURN=LEFT
 ```
 
-A `STAIR` is written once, under the storey it starts from, and rises to the next storey. It takes the same grid cells on both storeys: on the lower one it is the flight, on the upper one the stairwell. Nothing else on either storey may use those cells. The stair keeps its name on both storeys: connect it with an `OPENING` (or `DOOR`) under each storey, near its foot on the lower one and near its head on the upper one.
+A `STAIR` is written once, under the storey it starts from, and rises to the next storey. It takes the same grid cells on both storeys: on the lower one it is the flight, on the upper one the stairwell. Nothing else on either storey may use those cells. The stair keeps its name on both storeys: connect it with an `OPENING` (or `DOOR`) under each storey, at its foot on the lower one and at its head on the upper one. Put each opening in the wall across the end of the flight, so you step on and off facing along it. An opening in the wall along a flight's side counts only with its middle within one tread of the first or last step: further along, it opens onto steps already above the floor, or onto a drop to the storey below, and `plandl check` warns `STAIR_WRONG_END`.
 
 `UP` is the direction you walk up the first flight, and `SHAPE` says how the stair turns:
 

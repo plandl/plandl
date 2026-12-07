@@ -117,7 +117,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   UNUSED_GRID_LINE: "a GRID line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey (nor, on a site, the plot's edge or a PLAN's corner), so it can be dropped",
   STOREY_NOT_REACHED: "no space on a storey can be reached from an entrance, because no connected stair arrives there",
   STAIR_NOT_CONNECTED: "a stair has no door or opening on one of the two storeys it joins",
-  STAIR_WRONG_END: "on the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head",
+  STAIR_WRONG_END: "on the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head: an opening in the side of a flight counts only beside its first or last tread",
   STAIR_TOO_STEEP: `a stair's flights give treads shallower than ${STAIR_MIN_GOING}mm for its rise (risers are at most 200mm)`,
   STAIR_TOO_NARROW: `a stair flight is narrower than ${STAIR_MIN_WIDTH}mm clear`,
   UNSUPPORTED_ROOM: "an upper-storey room stands over no room of the storey below and is not marked OVERHANG=TRUE",
@@ -1909,8 +1909,8 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
             plan,
             "STAIR_WRONG_END",
             flight.part === "BOTTOM"
-              ? `On ${storey}, ${stair.name} (${shape}) is entered only away from its foot, where the steps are already above this floor. Its foot is at ${describeStairEnd(stair, "FOOT")}: put the opening there, or change ${change}.`
-              : `On ${storey}, ${stair.name} (${shape}) is left only away from its head, which is a drop to the storey below. Its head is at ${describeStairEnd(stair, "HEAD")}: put the opening there, or change ${change}.`,
+              ? `On ${storey}, ${stair.name} (${shape}) is entered only away from its foot, where the steps are already above this floor. Its foot is at ${describeStairEnd(stair, "FOOT")}: put the opening in the wall across that end, facing up the flight, or in the side wall with its middle within one tread (${mm(flight.going)}) of the first step; or change ${change}.`
+              : `On ${storey}, ${stair.name} (${shape}) is left only away from its head, which is a drop to the storey below. Its head is at ${describeStairEnd(stair, "HEAD")}: put the opening in the wall across that end, facing along the last flight, or in the side wall with its middle within one tread (${mm(flight.going)}) of the last step; or change ${change}.`,
             stair.location
           );
         }
