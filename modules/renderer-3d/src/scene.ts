@@ -175,6 +175,16 @@ export interface Solid {
    * with its handles, or a garage door rolled or tilted up under its head.
    */
   open?: Part[];
+  /**
+   * A hinged door's swing: its parts, shut, turn `angle` radians anticlockwise about the upright through `pivot` to
+   * stand as `open` has them. The viewer turns the leaf through it when a reader clicks a handle.
+   */
+  hinge?: { pivot: Point; angle: number };
+  /**
+   * Where a click takes hold of a door that opens and shuts, as it stands shut: a box round a hinged door's lever
+   * handles, larger than they are so they are easy to hit, or a garage door's panel.
+   */
+  grip?: { footprint: Point[]; bottom: number; top: number };
   /** What the viewer draws in place of the block, as triangles: a pitched roof. The block stays its extent. */
   surfaces?: Surface[];
 }
@@ -595,8 +605,9 @@ function inside(point: Point, polygon: readonly Point[]): boolean {
   return within;
 }
 
-/** A door handle's height above the floor, mm. */
+/** A door handle's height above the floor, and how far round it a click still takes hold of it, mm. */
 const HANDLE_HEIGHT = 1000;
+const HANDLE_GRIP = 70;
 /** A door's casing (architrave): its face width, how far it stands proud of the wall, and how much of the frame it leaves showing, mm. */
 const CASING_WIDTH = 70;
 const CASING_DEPTH = 18;
@@ -870,7 +881,8 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         ...solid,
         footprint: tidy(solid.footprint),
         ...(solid.parts ? { parts: clean(solid.parts) } : {}),
-        ...(solid.open ? { open: clean(solid.open) } : {})
+        ...(solid.open ? { open: clean(solid.open) } : {}),
+        ...(solid.grip ? { grip: { ...solid.grip, footprint: tidy(solid.grip.footprint) } } : {})
       });
     }
   };
@@ -1084,7 +1096,10 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         const open = opening.overhead === "ROLLER"
           ? [part("lacquer", 0, width, face - GARAGE_DOOR_PANEL, face + GARAGE_DOOR_DRUM, heights.door, heights.door + GARAGE_DOOR_DRUM + GARAGE_DOOR_PANEL, { shape: "roller" })]
           : [part("lacquer", 0, width, face, face + heights.door, heights.door + 20, heights.door + 20 + GARAGE_DOOR_PANEL)];
-        add({ id: `door${line}`, kind: "door", material: "door", storey: index, footprint: frame(0, width, face - GARAGE_DOOR_PANEL, face), bottom: L, top: L + heights.door, parts, open });
+        add({
+          id: `door${line}`, kind: "door", material: "door", storey: index, footprint: frame(0, width, face - GARAGE_DOOR_PANEL, face), bottom: L, top: L + heights.door, parts, open,
+          grip: { footprint: frame(0, width, face - GARAGE_DOOR_PANEL - 30, face), bottom: L, top: L + heights.door }
+        });
       } else if (opening.type === "WINDOW") {
         if (index === 0) spills.push({ footprint: frame(width + GLOW_SPREAD, -GLOW_SPREAD, -opening.faces.outside - 20, -opening.faces.outside - 20 - GLOW_DEPTH), storey: index, window: `window${line}`, floor: L });
         const glass = windowGlass(opening, heights);
@@ -1157,7 +1172,14 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         const [pivot] = frame(hingeAtEnd ? width - jamb : jamb, 0, middle + opensTo * leaf, 0);
         const angle = Math.atan2(geometry.closed.x * geometry.open.y - geometry.closed.y * geometry.open.x, geometry.closed.x * geometry.open.x + geometry.closed.y * geometry.open.y);
         const open = parts.map((piece) => ({ ...piece, footprint: piece.footprint.map((point) => turn(point, pivot!, angle)) }));
-        add({ id: `door${line}`, kind: "door", material: "door", storey: index, footprint: frame(jamb, width - jamb, middle - leaf, middle + leaf), bottom: L, top: L + heights.door - jamb, parts, open });
+        // A click takes hold of the handles anywhere within HANDLE_GRIP of them, on either face.
+        const reach = leaf + 50 + HANDLE_GRIP;
+        const grip = {
+          footprint: frame(Math.min(handle - 28, handle + toward * 130) - HANDLE_GRIP, Math.max(handle + 28, handle + toward * 130) + HANDLE_GRIP, middle - reach, middle + reach),
+          bottom: L + HANDLE_HEIGHT - 28 - HANDLE_GRIP,
+          top: L + HANDLE_HEIGHT + 28 + HANDLE_GRIP
+        };
+        add({ id: `door${line}`, kind: "door", material: "door", storey: index, footprint: frame(jamb, width - jamb, middle - leaf, middle + leaf), bottom: L, top: L + heights.door - jamb, parts, open, hinge: { pivot: pivot!, angle }, grip });
       }
     }
 
@@ -1334,6 +1356,8 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         footprint: move(solid.footprint),
         ...(solid.parts ? { parts: solid.parts.map((part) => ({ ...part, footprint: move(part.footprint) })) } : {}),
         ...(solid.open ? { open: solid.open.map((part) => ({ ...part, footprint: move(part.footprint) })) } : {}),
+        ...(solid.hinge ? { hinge: { ...solid.hinge, pivot: move([solid.hinge.pivot])[0]! } } : {}),
+        ...(solid.grip ? { grip: { ...solid.grip, footprint: move(solid.grip.footprint) } } : {}),
         ...(solid.surfaces ? { surfaces: solid.surfaces.map((surface) => ({ ...surface, positions: surface.positions.map((value, k) => (k % 3 === 0 ? value + offset.x : k % 3 === 1 ? value + offset.y : value)) })) } : {})
       });
     }

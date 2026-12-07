@@ -9,6 +9,7 @@ import {
   DirectionalLight,
   HalfFloatType,
   FrontSide,
+  Group,
   HemisphereLight,
   Matrix4,
   Mesh,
@@ -38,7 +39,8 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { hash, planarUvs, prism, shaped, triangles } from "./mesh.js";
 import type { MeshSink } from "./mesh.js";
 import type { Point } from "@plandl/core";
-import type { Material, Scene3D, Solid } from "./scene.js";
+import type { Material, Part, Scene3D, Solid } from "./scene.js";
+import { DOOR_SWING, DoorStates, doorKey, swing, swingEase } from "./doors.js";
 import { kelvinColour, LAMP_TEMPERATURE, lampsOn, skyLight, sunColour, sunStrength } from "./daylight.js";
 import { normalizeDegrees, northVector, screenBearing, sunVector } from "./sun.js";
 import { GROUND_REACH, GroundMaterial } from "./ground.js";
@@ -49,7 +51,8 @@ import type { Walker } from "./walk.js";
 
 // The three.js view of a Scene3D: drag to orbit, right-drag (or two fingers) to pan, pinch to zoom, or scroll once the
 // model has been clicked. Walk mode puts the camera at eye height inside the house instead (walk.ts moves it): drag
-// to look round, W A S D or the arrow keys to walk, click the floor to walk there, Esc to stop.
+// to look round, W A S D or the arrow keys to walk, click the floor to walk there, Esc to stop. Clicking a door's
+// handle shuts it or opens it again, from outside as while walking (doors.ts keeps which).
 // It draws only when something changes. The world is in metres with Z up, the plan's X and Y as drawn.
 // Ideas from @chanmeng666/archlang-3d (MIT): cut the building away above a chosen storey, and keep a view button that
 // puts the camera back.
@@ -215,24 +218,38 @@ export interface ViewOptions {
   sun?: ViewSun;
 }
 
-/** Which state of the doors a bucket draws: shut, as from outside, or open, while walking; or both, for the rest. */
-type DoorState = "shut" | "open" | undefined;
-
 interface Bucket extends MeshSink {
   material: Material;
   storey: number;
   ceiling: boolean;
-  doors: DoorState;
   mesh?: Mesh;
   /** Texture coordinates given with a surface, from its first corner on; the rest are laid flat (planarUvs). */
   uvs?: Array<{ at: number; uvs: number[] }>;
 }
 
 /**
- * A solid's triangles: its parts in their forms, or its block, with the floor finish on top. A door with an open
- * state is drawn twice, shut and open, into buckets for each, so walking in shows it open.
+ * A door that opens and shuts, drawn apart from the merged buckets so it can move: its leaf and handles in a group
+ * that turns about the hinge, or a garage door's panel in one that rolls up into its head, with the panel as it
+ * stands open beside it. The rest of the model stays merged by material.
  */
-function draw(solid: Solid, index: number, bucket: (material: Material, doors?: DoorState) => Bucket): void {
+interface DoorView {
+  solid: Solid;
+  key: string;
+  leaf: Group;
+  /** A garage door as it stands open: shown once it is all the way up. */
+  raised?: Group;
+  /** The box a click takes hold of: never drawn, only picked. */
+  grip: Mesh;
+  meshes: Mesh[];
+  /** 0 shut to 1 open, and where it is heading. */
+  openness: number;
+  target: number;
+  /** Whether its storey is shown: a cut-away door only casts its shadow, and cannot be clicked. */
+  shown: boolean;
+}
+
+/** A solid's triangles: its parts in their forms, or its block, with the floor finish on top. */
+function draw(solid: Solid, index: number, bucket: (material: Material) => Bucket): void {
   if (solid.surfaces) {
     for (const surface of solid.surfaces) {
       const sink = bucket(surface.material);
@@ -243,9 +260,7 @@ function draw(solid: Solid, index: number, bucket: (material: Material, doors?: 
     return;
   }
   if (solid.parts) {
-    const shut: DoorState = solid.open ? "shut" : undefined;
-    solid.parts.forEach((part, partIndex) => shaped(part.footprint, part.bottom, part.top, part.form, bucket(part.material, shut), Math.floor(hash(index, partIndex) * 1e5)));
-    solid.open?.forEach((part, partIndex) => shaped(part.footprint, part.bottom, part.top, part.form, bucket(part.material, "open"), Math.floor(hash(index, partIndex) * 1e5)));
+    solid.parts.forEach((part, partIndex) => shaped(part.footprint, part.bottom, part.top, part.form, bucket(part.material), Math.floor(hash(index, partIndex) * 1e5)));
     return;
   }
   const sides = bucket(solid.sides ?? solid.material);
@@ -289,6 +304,16 @@ export class PlanViewer3D {
   private readonly lampLimit = wantsOcclusion() ? LAMP_LIMIT.desktop : LAMP_LIMIT.phone;
   private readonly ghost = new MeshStandardMaterial({ colorWrite: false, depthWrite: false, shadowSide: FrontSide });
   private buckets: Bucket[] = [];
+  /** The doors that open and shut, which the reader left open or shut, and the frame that moves them while they swing. */
+  private doors: DoorView[] = [];
+  private readonly doorStates = new DoorStates();
+  private swinging = 0;
+  /** A grip is never drawn: it only catches clicks. */
+  private readonly gripMaterial = new MeshBasicMaterial({ visible: false });
+  /** Where a press began, to tell a click from a drag; and the pointer to look under for a handle on the next frame. */
+  private press?: { x: number; y: number };
+  private hover?: { x: number; y: number };
+  private hoverFrame = 0;
   private model?: Scene3D;
   private options: ViewOptions = {};
   private frame = 0;
@@ -389,6 +414,22 @@ export class PlanViewer3D {
     this.canvas.addEventListener("pointerdown", (event) => this.walkPointerDown(event));
     this.canvas.addEventListener("pointermove", (event) => this.walkPointerMove(event));
     this.canvas.addEventListener("pointerup", (event) => this.walkPointerUp(event));
+    // From outside, a click without a drag on a door's handle shuts or opens it; the orbit controls take the drags.
+    this.canvas.addEventListener("pointerdown", (event) => {
+      if (!this.walking) this.press = { x: event.clientX, y: event.clientY };
+    });
+    this.canvas.addEventListener("pointerup", (event) => {
+      const press = this.press;
+      this.press = undefined;
+      if (this.walking || !press || Math.hypot(event.clientX - press.x, event.clientY - press.y) >= 4) return;
+      const door = this.pickDoor(event);
+      if (door) this.toggleDoor(door);
+    });
+    this.canvas.addEventListener("pointermove", (event) => this.hoverDoor(event));
+    this.canvas.addEventListener("pointerleave", () => {
+      this.hover = undefined;
+      this.canvas.style.cursor = "";
+    });
     this.canvas.addEventListener("keydown", (event) => this.walkKey(event, true));
     this.canvas.addEventListener("keyup", (event) => this.walkKey(event, false));
     this.canvas.addEventListener("blur", () => this.walking?.keys.clear());
@@ -405,7 +446,7 @@ export class PlanViewer3D {
    */
   startWalk(storey = 0): boolean {
     if (!this.model) return false;
-    const world = new WalkWorld(this.model);
+    const world = this.walkWorld(this.model);
     const walker = world.start(storey) ?? world.start(0);
     if (!walker) return false;
     const was = this.walking !== undefined;
@@ -537,14 +578,212 @@ export class PlanViewer3D {
     const clicked = !walking.drag.moved;
     walking.drag = undefined;
     if (!clicked) return;
-    const box = this.canvas.getBoundingClientRect();
-    const pointer = new Vector2(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1);
-    this.raycaster.setFromCamera(pointer, this.camera);
-    const meshes = this.buckets.map((bucket) => bucket.mesh!).filter((mesh) => mesh.visible && mesh.material !== this.ghost);
-    const hit = this.raycaster.intersectObjects([...meshes, this.ground], false)[0];
+    // A door's handle: shut the door, or open it again.
+    const door = this.pickDoor(event);
+    if (door) {
+      this.toggleDoor(door);
+      return;
+    }
+    this.aim(event);
+    const hit = this.raycaster.intersectObjects([...this.drawnMeshes(), this.ground], false)[0];
     if (!hit || !hit.face || hit.face.normal.z < 0.7) return;
     walking.target = { x: hit.point.x * 1000, y: hit.point.y * 1000 };
     this.walkLoop();
+  }
+
+  /** Points the raycaster from the camera through the pointer. */
+  private aim(event: { clientX: number; clientY: number }): void {
+    const box = this.canvas.getBoundingClientRect();
+    const pointer = new Vector2(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1);
+    this.raycaster.setFromCamera(pointer, this.camera);
+  }
+
+  /** The meshes drawn as they are: the merged buckets and the doors, not what is cut away or the other state of a door. */
+  private drawnMeshes(): Mesh[] {
+    const meshes = this.buckets.map((bucket) => bucket.mesh!);
+    for (const door of this.doors) meshes.push(...door.meshes.filter((mesh) => mesh.parent!.visible));
+    return meshes.filter((mesh) => mesh.visible && mesh.material !== this.ghost);
+  }
+
+  /**
+   * The door whose handle (or garage door) is under the pointer, unless something drawn stands in front of it. The
+   * grips are boxes, a few dozen at most, so they are tried first; only over one is the whole model tried, and only as
+   * far as the grip. See-through glass and guards are clicked through.
+   */
+  private pickDoor(event: { clientX: number; clientY: number }): DoorView | undefined {
+    if (!this.model || this.flight !== undefined || this.walking?.arriving) return undefined;
+    const grips = new Map<Mesh, DoorView>();
+    for (const door of this.doors) {
+      if (!door.shown) continue;
+      if (door.leaf.visible) grips.set(door.grip, door);
+      // A garage door that is up is taken hold of where it lies under the head.
+      if (door.raised?.visible) for (const child of door.raised.children) grips.set(child as Mesh, door);
+    }
+    if (grips.size === 0) return undefined;
+    this.aim(event);
+    const hit = this.raycaster.intersectObjects([...grips.keys()], false)[0];
+    if (!hit) return undefined;
+    const blockers = this.drawnMeshes().filter((mesh) => !SEE_THROUGH.has(this.materialOf(mesh)) && !grips.has(mesh));
+    this.raycaster.far = hit.distance;
+    const nearer = this.raycaster.intersectObjects([...blockers, this.ground], false)[0];
+    this.raycaster.far = Infinity;
+    return nearer ? undefined : grips.get(hit.object as Mesh);
+  }
+
+  /** The material a mesh is drawn in, whether it is drawn now or cut away. */
+  private materialOf(mesh: Mesh): Material {
+    return mesh.userData.material as Material;
+  }
+
+  /** Shows a pointer over a handle, looking on the next frame so a fast move costs one look a frame. */
+  private hoverDoor(event: PointerEvent): void {
+    if (event.pointerType === "touch") return;
+    // Dragging the model or the view: no handle to point at.
+    if (event.buttons !== 0) {
+      this.canvas.style.cursor = "";
+      return;
+    }
+    this.hover = { x: event.clientX, y: event.clientY };
+    if (this.hoverFrame) return;
+    this.hoverFrame = requestAnimationFrame(() => {
+      this.hoverFrame = 0;
+      if (!this.hover) return;
+      const door = this.pickDoor({ clientX: this.hover.x, clientY: this.hover.y });
+      this.canvas.style.cursor = door ? "pointer" : "";
+    });
+  }
+
+  /**
+   * Shuts a door, or opens it again, swinging it there. Walking, a door is not shut on someone standing in its way:
+   * its leaf would close round them.
+   */
+  private toggleDoor(door: DoorView): void {
+    const open = door.target < 1;
+    const walking = this.walking;
+    if (!open && walking && walking.world.inTheWay(door.solid, walking.walker.x, walking.walker.y, walking.walker.z)) return;
+    this.doorStates.set(door.key, open);
+    door.target = open ? 1 : 0;
+    walking?.world.shut(door.solid, !open);
+    this.swingDoors();
+  }
+
+  /** A walking world with the doors shut that stand shut now. */
+  private walkWorld(model: Scene3D): WalkWorld {
+    const shut = new Set(this.doors.filter((door) => door.target < 1).map((door) => door.solid));
+    return new WalkWorld(model, (solid) => shut.has(solid));
+  }
+
+  /**
+   * Sets where each door is heading: as the reader left it, else open while walking and shut from outside. `instant`
+   * puts it there at once (a new model); otherwise it swings there.
+   */
+  private aimDoors(walking: boolean, instant: boolean): void {
+    for (const door of this.doors) {
+      door.target = this.doorStates.isOpen(door.key, walking) ? 1 : 0;
+      this.walking?.world.shut(door.solid, door.target < 1);
+      if (instant) {
+        door.openness = door.target;
+        this.poseDoor(door);
+      }
+    }
+    if (!instant) this.swingDoors();
+  }
+
+  /** Turns a door's leaf about its hinge as far as it is open, or rolls a garage door up into its head. */
+  private poseDoor(door: DoorView): void {
+    const turned = swingEase(door.openness);
+    const hinge = door.solid.hinge;
+    if (hinge) {
+      door.leaf.rotation.z = hinge.angle * turned;
+      return;
+    }
+    door.leaf.scale.z = Math.max(0.02, 1 - turned);
+    door.leaf.visible = door.openness < 1;
+    if (door.raised) door.raised.visible = door.openness >= 1;
+  }
+
+  /** Moves every door that is not where it is heading, a frame at a time, drawing each frame. */
+  private swingDoors(): void {
+    if (this.swinging) return;
+    let last = performance.now();
+    const tick = (now: number): void => {
+      this.swinging = 0;
+      const ms = Math.min(100, now - last);
+      last = now;
+      const duration = reducedMotion() ? 0 : DOOR_SWING;
+      let moving = false;
+      for (const door of this.doors) {
+        if (door.openness === door.target) continue;
+        door.openness = swing(door.openness, door.target, ms, duration);
+        this.poseDoor(door);
+        if (door.openness !== door.target) moving = true;
+      }
+      this.render();
+      if (moving) this.swinging = requestAnimationFrame(tick);
+    };
+    this.swinging = requestAnimationFrame(tick);
+  }
+
+  /** A mesh of triangles in one material, as the buckets and doors are drawn. */
+  private meshOf(material: Material, sink: MeshSink & { uvs?: Array<{ at: number; uvs: number[] }> }): Mesh {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new BufferAttribute(new Float32Array(sink.positions), 3));
+    geometry.setAttribute("normal", new BufferAttribute(new Float32Array(sink.normals), 3));
+    const uvs = planarUvs(sink.positions, sink.normals);
+    for (const given of sink.uvs ?? []) uvs.set(given.uvs, given.at * 2);
+    geometry.setAttribute("uv", new BufferAttribute(uvs, 2));
+    geometry.computeBoundingSphere();
+    const mesh = new Mesh(geometry, this.materials.get(material)!);
+    mesh.userData.material = material;
+    mesh.castShadow = !NO_SHADOW.has(material);
+    mesh.receiveShadow = !SEE_THROUGH.has(material);
+    return mesh;
+  }
+
+  /** Parts drawn into a group, one mesh a material, moved by (dx, dy, dz) mm: to the group's origin at a hinge or a head. */
+  private partsGroup(parts: readonly Part[], index: number, dx: number, dy: number, dz: number): Group {
+    const sinks = new Map<Material, MeshSink>();
+    parts.forEach((part, partIndex) => {
+      let sink = sinks.get(part.material);
+      if (!sink) sinks.set(part.material, (sink = { positions: [], normals: [] }));
+      const footprint = part.footprint.map((point) => ({ x: point.x + dx, y: point.y + dy }));
+      shaped(footprint, part.bottom + dz, part.top + dz, part.form, sink, Math.floor(hash(index, partIndex) * 1e5));
+    });
+    const group = new Group();
+    for (const [material, sink] of sinks) group.add(this.meshOf(material, sink));
+    return group;
+  }
+
+  /** Draws each door that opens and shuts on its own, standing as it stood (or as the reader left it). */
+  private buildDoors(model: Scene3D): void {
+    for (const door of this.doors) {
+      this.scene.remove(door.leaf);
+      if (door.raised) this.scene.remove(door.raised);
+      for (const mesh of [...door.meshes, door.grip]) mesh.geometry.dispose();
+    }
+    this.doors = [];
+    model.solids.forEach((solid, index) => {
+      if (!solid.open || !solid.parts || !solid.grip) return;
+      // A hinged leaf is drawn about its hinge, which the group stands on and turns about; a garage door's panel hangs
+      // from its head, which the group shrinks it up into.
+      const origin = solid.hinge ? { x: solid.hinge.pivot.x, y: solid.hinge.pivot.y, z: 0 } : { x: 0, y: 0, z: solid.top };
+      const leaf = this.partsGroup(solid.parts, index, -origin.x, -origin.y, -origin.z);
+      leaf.position.set(origin.x / 1000, origin.y / 1000, origin.z / 1000);
+      const sink: MeshSink = { positions: [], normals: [] };
+      const grip = solid.grip.footprint.map((point) => ({ x: point.x - origin.x, y: point.y - origin.y }));
+      prism(grip, solid.grip.bottom - origin.z, solid.grip.top - origin.z, { caps: sink, sides: sink });
+      const gripGeometry = new BufferGeometry();
+      gripGeometry.setAttribute("position", new BufferAttribute(new Float32Array(sink.positions), 3));
+      gripGeometry.computeBoundingSphere();
+      const gripMesh = new Mesh(gripGeometry, this.gripMaterial);
+      gripMesh.visible = false;
+      const meshes = [...leaf.children] as Mesh[];
+      leaf.add(gripMesh);
+      this.scene.add(leaf);
+      const raised = solid.hinge ? undefined : this.partsGroup(solid.open, index, 0, 0, 0);
+      if (raised) this.scene.add(raised);
+      this.doors.push({ solid, key: doorKey(solid), leaf, ...(raised ? { raised } : {}), grip: gripMesh, meshes: [...meshes, ...(raised?.children as Mesh[] ?? [])], openness: 0, target: 0, shown: true });
+    });
   }
 
   private walkKey(event: KeyboardEvent, down: boolean): void {
@@ -633,28 +872,22 @@ export class PlanViewer3D {
       bucket.mesh.geometry.dispose();
     }
     const buckets = new Map<string, Bucket>();
-    const bucketFor = (material: Material, solid: Solid, doors?: DoorState): Bucket => {
-      const name = `${material}|${solid.storey}|${solid.ceiling ? 1 : 0}|${doors ?? ""}`;
+    const bucketFor = (material: Material, solid: Solid): Bucket => {
+      const name = `${material}|${solid.storey}|${solid.ceiling ? 1 : 0}`;
       let bucket = buckets.get(name);
       if (!bucket) {
-        bucket = { material, storey: solid.storey, ceiling: solid.ceiling === true, doors, positions: [], normals: [] };
+        bucket = { material, storey: solid.storey, ceiling: solid.ceiling === true, positions: [], normals: [] };
         buckets.set(name, bucket);
       }
       return bucket;
     };
-    model.solids.forEach((solid, index) => draw(solid, index, (material, doors) => bucketFor(material, solid, doors)));
+    // Doors that open and shut are drawn on their own (buildDoors); everything else merged, a mesh a material and storey.
+    model.solids.forEach((solid, index) => {
+      if (!(solid.open && solid.parts && solid.grip)) draw(solid, index, (material) => bucketFor(material, solid));
+    });
     this.buckets = [...buckets.values()];
     for (const bucket of this.buckets) {
-      const geometry = new BufferGeometry();
-      geometry.setAttribute("position", new BufferAttribute(new Float32Array(bucket.positions), 3));
-      geometry.setAttribute("normal", new BufferAttribute(new Float32Array(bucket.normals), 3));
-      const uvs = planarUvs(bucket.positions, bucket.normals);
-      for (const given of bucket.uvs ?? []) uvs.set(given.uvs, given.at * 2);
-      geometry.setAttribute("uv", new BufferAttribute(uvs, 2));
-      geometry.computeBoundingSphere();
-      const mesh = new Mesh(geometry, this.materials.get(bucket.material)!);
-      mesh.castShadow = !NO_SHADOW.has(bucket.material);
-      mesh.receiveShadow = !SEE_THROUGH.has(bucket.material);
+      const mesh = this.meshOf(bucket.material, bucket);
       bucket.mesh = mesh;
       bucket.positions = [];
       bucket.normals = [];
@@ -662,13 +895,15 @@ export class PlanViewer3D {
       this.scene.add(mesh);
     }
     this.buildLights(model);
+    this.buildDoors(model);
+    this.aimDoors(this.walking !== undefined && !this.walking.arriving, true);
     const { min, max } = model.bounds;
     // Grass out to the horizon (ground.ts), its texture repeated at its real size.
     this.ground.scale.set(2 * GROUND_REACH, 2 * GROUND_REACH, 1);
     this.ground.position.set((min.x + max.x) / 2000, (min.y + max.y) / 2000, model.ground / 1000 - 0.002);
     if (this.walking) {
       // The plan changed while walking: keep walking from the same spot if it is still free, else start again.
-      const world = new WalkWorld(model);
+      const world = this.walkWorld(model);
       const { walker } = this.walking;
       const floor = world.floorAt(walker.x, walker.y, walker.z);
       if (Math.abs(floor - walker.z) <= 1 && !world.blocked(walker.x, walker.y, floor)) this.walking.world = world;
@@ -687,13 +922,17 @@ export class PlanViewer3D {
     const walking = this.walking !== undefined && !this.walking.arriving;
     const cut = walking ? highest : Math.min(options.storey ?? highest, highest);
     for (const bucket of this.buckets) {
-      // Doors stand open while walking and shut otherwise: the other state is not drawn at all, not even its shadow.
-      const door = bucket.doors === undefined || bucket.doors === (walking ? "open" : "shut");
       const shown = bucket.storey < cut || (bucket.storey === cut && (!bucket.ceiling || options.roof === true || walking));
       // A cut-away solid still shades what is below it; those that cast no shadow simply go.
       bucket.mesh!.material = shown ? this.materials.get(bucket.material)! : this.ghost;
-      bucket.mesh!.visible = door && (shown || !NO_SHADOW.has(bucket.material));
+      bucket.mesh!.visible = shown || !NO_SHADOW.has(bucket.material);
     }
+    // Each door as the reader left it, else open while walking and shut from outside, swinging there from where it is.
+    for (const door of this.doors) {
+      door.shown = door.solid.storey <= cut;
+      for (const mesh of door.meshes) mesh.material = door.shown ? this.materials.get(this.materialOf(mesh))! : this.ghost;
+    }
+    this.aimDoors(walking, false);
     this.renderer.toneMappingExposure = walking ? WALK_EXPOSURE : 1;
     this.light.visible = true;
     const sun = options.sun;
@@ -928,6 +1167,10 @@ export class PlanViewer3D {
     cancelAnimationFrame(this.frame);
     this.controls.dispose();
     for (const bucket of this.buckets) bucket.mesh?.geometry.dispose();
+    cancelAnimationFrame(this.swinging);
+    cancelAnimationFrame(this.hoverFrame);
+    for (const door of this.doors) for (const mesh of [...door.meshes, door.grip]) mesh.geometry.dispose();
+    this.gripMaterial.dispose();
     for (const material of this.materials.values()) {
       material.map?.dispose();
       material.dispose();

@@ -128,7 +128,7 @@ export class PlanStage {
     // corners. It shows only with a mouse, since it names keys and clicks, and fades after HINT_SECONDS (showHint).
     this.hint = document.createElement("p");
     this.hint.className = "plandl-3d-hint";
-    this.hint.textContent = "Drag to look round. W A S D or the arrow keys to walk, Shift to run; click the floor to go there. Esc to stop.";
+    this.hint.textContent = "Drag to look round. W A S D or the arrow keys to walk, Shift to run; click the floor to go there, a door handle to shut or open the door. Esc to stop.";
     this.hint.hidden = true;
     // The compass over the model: drawn like the renderer's, turned to where north lies on screen.
     this.compass = document.createElement("div");
