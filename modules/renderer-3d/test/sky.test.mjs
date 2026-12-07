@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { sunVector } from "@plandl/renderer-3d";
-import { SkyDome, twilight } from "../dist/sky.js";
+import { afterglow, SkyDome, twilight } from "../dist/sky.js";
 
 test("the sky's sun is the sun that lights the model", () => {
   const sky = new SkyDome();
@@ -24,4 +24,17 @@ test("the sky hands over to the twilight colours as the sun sets", () => {
     assert.ok(twilight(altitude) >= last);
     last = twilight(altitude);
   }
+});
+
+test("an afterglow lasts through twilight, after sunset and before sunrise", () => {
+  assert.equal(afterglow(10).strength, 0);
+  assert.equal(afterglow(1).strength, 0);
+  for (const altitude of [-2, -3, -4]) assert.equal(afterglow(altitude).strength, 1, `${altitude}°`);
+  assert.ok(afterglow(-8).strength > 0.3 && afterglow(-8).strength < 0.7);
+  assert.equal(afterglow(-12).strength, 0);
+  assert.equal(afterglow(-40).strength, 0);
+  assert.equal(afterglow(0).colour, "#ff9650");
+  assert.equal(afterglow(-10).colour, "#5c3670");
+  const red = (hex) => parseInt(hex.slice(1, 3), 16);
+  assert.ok(red(afterglow(-2).colour) > red(afterglow(-7).colour), "it reddens and darkens as the sun sinks");
 });

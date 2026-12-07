@@ -611,8 +611,8 @@ details.plandl-source-panel > summary span {
   left: var(--space-xs);
   bottom: var(--space-xs);
   z-index: 1;
-  width: 52px;
-  height: 52px;
+  width: var(--plandl-3d-compass);
+  height: var(--plandl-3d-compass);
   border-radius: 50%;
   box-shadow: 0 1px 3px oklch(0% 0 0 / 0.18);
   cursor: grab;
@@ -658,6 +658,14 @@ details.plandl-source-panel > summary span {
 }
 
 .plandl-3d-fullscreen svg { display: block; width: 16px; height: 16px; flex: none; }
+
+/* The compass over the model is bigger in full screen, so it is easy to grab and turn (smaller on a phone). */
+.plandl-3d { --plandl-3d-compass: 52px; }
+.plandl-3d-full { --plandl-3d-compass: 96px; }
+
+@media (max-width: 480px) {
+  .plandl-3d-full { --plandl-3d-compass: 72px; }
+}
 
 /* Full screen (fullscreen.ts): the model alone fills the screen, whatever height the page gave it. Where the browser
    cannot show an element full screen (Safari on iPhone), it is laid over the page instead, fixed to the window. */
@@ -785,7 +793,7 @@ html.plandl-3d-overlay-open { overflow: hidden; }
 /* On a narrow phone, Walk, Top and Reset view stay right of the compass, wrapping upwards rather than over it. */
 @media (max-width: 480px) {
   .plandl-3d-camera {
-    left: calc(var(--space-xs) + 52px + var(--space-2xs));
+    left: calc(var(--space-xs) + var(--plandl-3d-compass) + var(--space-2xs));
     flex-wrap: wrap-reverse;
     justify-content: flex-end;
   }
