@@ -116,6 +116,12 @@ export interface Solid {
   /** Top and bottom faces; also the sides unless `sides` is set. */
   material: Material;
   sides?: Material;
+  /**
+   * The side faces that look indoors, where they are not `sides`: the white plaster inside an outer wall. With it, only
+   * the side faces whose middle is one of `outdoors` take `sides`.
+   */
+  inside?: Material;
+  outdoors?: Point[];
   /** The bottom face, where it is not `material`: the ceiling under a floor slab. */
   under?: Material;
   /** Index of the storey it belongs to, lowest first (0 for a plan without STOREY). */
@@ -416,6 +422,35 @@ function openingsIn(wall: ResolvedWall, openings: ResolvedOpening[]): Array<{ fr
 }
 
 /** A wall's polygon between two distances from its start. */
+/**
+ * For a wall piece or join with the outer walls' render on its sides: the inside plaster, and the middles of the side
+ * faces that lie along an outer wall's outdoor face, the only ones that keep the render.
+ */
+function outerFaces(walls: ResolvedWall[]): (sides: Material, footprint: Point[]) => { inside?: Material; outdoors?: Point[] } {
+  const reach = Math.max(0, ...walls.map((wall) => wall.thickness));
+  const lines = walls.filter((wall) => wall.type === "OUTER").map((wall) => {
+    const points = wallPoints(wall);
+    const from = points[3]!;
+    const { length, along } = direction({ start: from, end: points[2]! });
+    return { from, length, along };
+  });
+  const on = ({ from, length, along }: (typeof lines)[number], point: Point): boolean => {
+    const dx = point.x - from.x;
+    const dy = point.y - from.y;
+    const t = dx * along.x + dy * along.y;
+    return Math.abs(dx * along.y - dy * along.x) < 1 && t > -reach && t < length + reach;
+  };
+  return (sides, footprint) => {
+    if (sides !== "outer-wall") return {};
+    const outdoors: Point[] = [];
+    footprint.forEach((p, k) => {
+      const q = footprint[(k + 1) % footprint.length]!;
+      if (lines.some((line) => on(line, p) && on(line, q))) outdoors.push({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
+    });
+    return { inside: "inner-wall", outdoors };
+  };
+}
+
 function wallSlice(wall: ResolvedWall, from: number, to: number): Point[] {
   const [p0, p1, p2, p3] = wallPoints(wall) as [Point, Point, Point, Point];
   const { length } = direction(wall);
@@ -775,6 +810,8 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
     // Where walls meet, a join fills the corner. The walls run into it, so they are cut back to its edge: two tops in
     // one plane would fight in the shadow map and show the junction darker than the walls.
     const joins = wallJoins(walls);
+    // An outer wall's render shows only on its faces outdoors; the rest are painted inside, as the inner walls are.
+    const faces = outerFaces(walls);
     walls.forEach((wall, wallIndex) => {
       // Every wall's top is one colour, dark like the walls of the drawing, so walls running into each other show no seam.
       const sides: Material = wall.type === "OUTER" ? "outer-wall" : "inner-wall";
@@ -784,7 +821,8 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
         let footprints = [wallSlice(wall, from, to)];
         for (const join of joins) footprints = footprints.flatMap((footprint) => subtractConvex(footprint, join.square));
         footprints.forEach((footprint, part) => {
-          add({ id: `wall:${storey.name ?? ""}:${wallIndex}${suffix}${part > 0 ? `~${part}` : ""}`, kind: "wall", material: "wall-top", sides, storey: index, footprint, bottom, top: height });
+          // A head's underside is the plaster of the opening, not the cut.
+          add({ id: `wall:${storey.name ?? ""}:${wallIndex}${suffix}${part > 0 ? `~${part}` : ""}`, kind: "wall", material: "wall-top", sides, ...faces(sides, footprint), ...(bottom > L ? { under: "inner-wall" as Material } : {}), storey: index, footprint, bottom, top: height });
         });
       };
       for (const [cut, { from, to, opening }] of openingsIn(wall, openings).entries()) {
@@ -797,7 +835,8 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       if (high > cursor + EPSILON) piece(":end", cursor, high, L, top);
     });
     joins.forEach((join, joinIndex) => {
-      add({ id: `wall:${storey.name ?? ""}:join:${joinIndex}`, kind: "wall", material: "wall-top", sides: join.outer ? "outer-wall" : "inner-wall", storey: index, footprint: join.square, bottom: L, top });
+      const sides: Material = join.outer ? "outer-wall" : "inner-wall";
+      add({ id: `wall:${storey.name ?? ""}:join:${joinIndex}`, kind: "wall", material: "wall-top", sides, ...faces(sides, join.square), storey: index, footprint: join.square, bottom: L, top });
     });
 
     // Windows as glass in the middle of the wall; doors closed, their leaf between two jambs.

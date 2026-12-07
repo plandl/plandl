@@ -140,7 +140,7 @@ const RECIPES: Partial<Record<Material | "ground", TextureRecipe>> = {
   concrete: { px: 256, size: 2.5, paint: speckle("#b9b7b2", 2500, 0.12, [0.6, 3]) },
   terrace: { px: 512, size: 2.4, paint: tiles([38, 9, 74], 4, "#8d8a83", 5, 8, true) },
   "outer-wall": { px: 256, size: 2, paint: speckle("#ece6da", 4000, 0.035, [0.8, 3]) },
-  "inner-wall": { px: 256, size: 2, paint: speckle("#f6f3ec", 2000, 0.02, [1, 4]) },
+  "inner-wall": { px: 256, size: 2, paint: speckle("#efeeea", 2000, 0.02, [1, 4]) },
   roof: { px: 256, size: 2, paint: speckle("#8b939c", 4000, 0.1, [0.6, 2.5]) },
   carport: { px: 256, size: 2, paint: speckle("#b4bbc3", 3000, 0.08, [0.6, 2.5]) },
   stone: { px: 256, size: 0.8, paint: speckle("#d8d3c9", 3500, 0.12, [0.5, 2]) },
