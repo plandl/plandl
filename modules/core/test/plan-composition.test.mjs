@@ -49,6 +49,24 @@ test("a placed plan's outer bottom-left corner lies on its grid intersection", (
   assert.equal(Math.round(placed.area / 1e4) / 100, 38.22);
 });
 
+test("a site's terraces keep to its grid lines, flush with the placed plans' outer faces; a placed plan's terraces grow", () => {
+  const terraced = plan("GRID LINES_X=[4m] LINES_Y=[3m]", "TERRACE NAME=Deck X=[0,1] Y=[0,1]");
+  const own = new Map([[hashOf(terraced), { source: terraced, origin: "deck.plandl" }]]);
+  const resolved = resolveSource(plan(
+    "GRID LINES_X=[2m,6.7m,10m] LINES_Y=[3m,6.7m,9m]",
+    "TERRACE NAME=Path X=[0,3] Y=[0,1]",
+    `PLAN NAME=Deck HASH=${hashOf(terraced)} X=1 Y=1`
+  ), (hash) => own.get(hash) ?? { missing: "in the test library" }).plan;
+  assert.deepEqual(codes(resolved, "error"), []);
+  // The site's path stays on its grid lines, whatever is round it.
+  const path = resolved.terraces.find((terrace) => terrace.name === "Path");
+  assert.deepEqual(path.outline.bounds, { minX: 0, minY: 0, maxX: 10000, maxY: 3000 });
+  // The placed plan's deck reaches 350mm past its own grid lines: its outer rectangle, 4.7 x 3.7m.
+  const [placed] = resolved.plans;
+  assert.deepEqual(placed.plan.terraces[0].outline.bounds, { minX: -350, minY: -350, maxX: 4350, maxY: 3350 });
+  assert.deepEqual(placed.outerDimensions, [4700, 3700]);
+});
+
 test("ROTATE turns a placed plan clockwise and MIRROR flips it first, as plandl orient does", () => {
   const turned = site("GRID LINES_X=[2m,20m] LINES_Y=[3m,15m]", `PLAN NAME=Home HASH=${houseHash} X=1 Y=1 ROTATE=90`);
   assert.deepEqual(codes(turned), []);

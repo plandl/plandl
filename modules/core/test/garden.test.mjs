@@ -268,14 +268,18 @@ test("a tree or a bush is round, WIDTH across, and takes no DEPTH", () => {
 
 // ---------- barbecues ----------
 
-test("a barbecue keeps 600mm from the house wall: PADDING counts the wall's outer part", () => {
+test("a barbecue keeps 600mm from the house wall: PADDING counts from the wall's outer face, the patio's edge", () => {
+  // The patio's ground reaches 350mm past its grid line on its open left side, so OFFSET counts from there.
   const message = [[
     "CLEARANCE_INTO_WALL",
-    "BARBECUE on Patio_BOTTOM (OFFSET 1000mm, WIDTH 1400mm) needs 600mm clear behind it, toward its wall, but a wall is 0mm away. A barbecue keeps 600mm from anything that burns, the house wall included: make PADDING at least 950mm."
+    "BARBECUE on Patio_BOTTOM (OFFSET 1400mm, WIDTH 1400mm) needs 600mm clear behind it, toward its wall, but a wall is 0mm away. A barbecue keeps 600mm from anything that burns, the house wall included: make PADDING at least 600mm."
   ]];
-  assert.deepEqual(warnings(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1m WIDTH=1.4m")), message);
-  assert.deepEqual(warnings(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=300mm WIDTH=1.4m")), message);
-  assert.deepEqual(warnings(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=950mm WIDTH=1.4m")), []);
+  assert.deepEqual(warnings(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1.4m WIDTH=1.4m")), message);
+  assert.deepEqual(warnings(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1.4m PADDING=300mm WIDTH=1.4m")), [[
+    "CLEARANCE_INTO_WALL",
+    "BARBECUE on Patio_BOTTOM (OFFSET 1400mm, WIDTH 1400mm) needs 600mm clear behind it, toward its wall, but a wall is 300mm away. A barbecue keeps 600mm from anything that burns, the house wall included: make PADDING at least 600mm."
+  ]]);
+  assert.deepEqual(warnings(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1.4m PADDING=600mm WIDTH=1.4m")), []);
 });
 
 test("nothing that burns stands by a barbecue: a bush, or a tree's crown overhead", () => {
