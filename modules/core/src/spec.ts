@@ -330,8 +330,8 @@ CARPORTS
   outdoor ground on the first storey (a door from it is an entrance), and no part of the net area.
     TERRACE NAME=Carport TYPE=CARPORT X=[0,1] Y=[0,2]
     DOOR BETWEEN=[Carport,Hall] WIDTH=900mm AT=END
-    CAR WALL=Carport_TOP OFFSET=850mm PADDING=700mm WIDTH=1800mm
-- Its roof stands on ${CARPORT_POST}mm posts inside its open edges: one at each end of an open edge, except where a wall of the
+    CAR WALL=Carport_TOP OFFSET=1m PADDING=700mm WIDTH=1800mm
+- Its roof covers its ground (see WALLS) and stands on ${CARPORT_POST}mm posts inside the ground's open edges: one at each end of an open edge, except where a wall of the
   building meets it and carries the roof, and more between them so no span is over ${CARPORT_POST_SPACING / 1000}m. Drawings show the open
   edges dashed (the roof's edge overhead) and the posts.
 - A CAR parks in a carport or a GARAGE.
@@ -385,7 +385,7 @@ GARDENS
     FLOWERS WALL=Garden_TOP OFFSET=6m PADDING=300mm WIDTH=4m DEPTH=1m
 - BARBECUE is a grill: below 900mm WIDTH a round kettle, wider a gas grill with side shelves. It stands in the open
   air, on an open TERRACE or the plot.
-    BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=950mm WIDTH=1.4m
+    BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=600mm WIDTH=1.4m
 
 ROOM TYPES
 - TYPE says what a room is for: ${ROOM_TYPES.join(", ")}. CIRCULATION is a hall, landing or corridor.
@@ -400,7 +400,16 @@ WALLS
 - Inner and bearing walls are centered on their grid lines.
 - An outer wall extends half the inner thickness inside, or half the bearing thickness on a bearing line.
   The rest extends outside: a 400mm outer wall with 100mm inner walls is 50mm inside the grid line and 350mm outside.
-- Terrace outer walls have zero thickness.
+- A terrace has no walls. Its ground reaches past its grid lines by the same rule, so its edges line up with the
+  building's outer faces. Each stretch of its edge goes by what lies beyond it: open ground or the outside, the outer
+  wall's outer part past the grid line (350mm by default, 275mm on a bearing line), with the corner filled where two
+  such edges meet; a wall of the building, that wall's outer face (the terrace butts it); another terrace, a WALKWAY
+  or a HALF room's rectangle, the grid line itself. Where two terraces would reach into one corner, the first written
+  keeps it. The plot's fence stops it. Walkways keep to their grid lines, and so do the terraces of a site.
+- A terrace on its own on a 6 x 4m grid is 6.7 x 4.7m, the grid's outer dimensions. Its ground is what is drawn, in 2D
+  and 3D, and what INNER_DIMENSIONS and AREA measure. Furniture on it stands from the edge of its ground, as in a room
+  from the walls' inner faces: PADDING from the edge (at the house, the wall's outer face), OFFSET from the corner
+  where that edge starts.
 
 WALL COORDINATES
 - RoomName_SIDE names one side of a room as drawn: TOP, BOTTOM, LEFT, or RIGHT (or DIAGONAL for a HALF room). Sides are not compass
@@ -564,7 +573,7 @@ STAIRS
   or last tread (STAIR_WRONG_END).
 
 CARPORTS, GARAGES, SAUNAS AND POOLS
-- A carport needs at least ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m inside for one car (CARPORT_TOO_SMALL), an edge to the outside with
+- A carport needs at least ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m inside for one car, measured on its ground (CARPORT_TOO_SMALL), an edge to the outside with
   ${CARPORT_MIN_ENTRY}mm clear between posts to drive in (CARPORT_NO_ENTRY), and the first storey (CARPORT_NOT_ON_GROUND). A post in a
   clearance or under furniture is CLEARANCE_BLOCKED or FURNITURE_OVERLAP.
 - A GARAGE needs at least ${GARAGE_MIN_SIZE.narrow / 1000} x ${GARAGE_MIN_SIZE.long / 1000}m inside for one car (ROOM_TOO_SMALL) and a garage door to the outside
@@ -575,7 +584,7 @@ CARPORTS, GARAGES, SAUNAS AND POOLS
   distance free in front (${HEATER_SAFETY_DISTANCE}mm; CLEARANCE= from the heater's manual): no BENCH there.
 - A POOL keeps a ${POOL_DECK}mm deck clear on its front and both ends, nothing behind. In a typed room or a carport it is
   MISPLACED_FIXTURE.
-- Give a CAR PADDING for the walk across its nose; against a house wall, add the wall's outer part (350mm by default).
+- Give a CAR PADDING for the walk across its nose; against a house wall it counts from the wall's outer face.
 
 GARDENS
 - A fence needs a gate (PLOT_NO_GATE); a walkway (or terrace) leads from a gate to an entrance door (PLOT_NO_WALKWAY);
@@ -586,7 +595,7 @@ GARDENS
   for outdoors on the plot. A tree's trunk under furniture is FURNITURE_OVERLAP.
 - A BARBECUE indoors or in a carport is MISPLACED_FIXTURE. Anything that burns keeps ${BARBECUE_CLEARANCE}mm from it on every side:
   a bush or a tree's crown there is CLEARANCE_BLOCKED, and a house wall CLEARANCE_INTO_WALL, which says the PADDING to
-  give it (the wall's outer part counts: 950mm by default).
+  give it (on a terrace it counts from the house wall's outer face: 600mm).
 
 DOORS AND WINDOWS
 - Leave the floor a door leaf sweeps clear: a door of WIDTH W sweeps a quarter circle of radius W - ${2 * DOOR_FRAME}mm (its leaf) on
@@ -653,7 +662,7 @@ INFERENCE
   doors and openings); STAIR INNER_DIMENSIONS, RISERS, RISER, GOING (tread depth), ACCESS; VOID INNER_DIMENSIONS, AREA; PLAN OUTER_DIMENSIONS
   (after the turn) and AREA (net, all storeys); DOOR and
   OPENING CONNECTS, SWINGS_INTO, and for BETWEEN also WALL, OFFSET, HINGE, OPENING; furniture DEPTH.
-- A TERRACE's AREA (a carport's too) is its whole grid rectangle. Terraces, carports, voids and stairwells are not in
+- A TERRACE's AREA (a carport's too) is its ground's: past its grid lines on its open edges, up to the house wall. Terraces, carports, voids and stairwells are not in
   the net area, a STOREY's AREA or TOTAL_AREA; OUTER_AREA is the grid's outer rectangle.
 - check compares INFER values you write with the computed ones and warns INFER_MISMATCH. Writing your expectation,
   such as INFER AREA=12sqm on a bedroom, is a cheap way to catch a wrong mental picture of the plan.
