@@ -2,7 +2,7 @@
 // Everything here is a warning: the plan is geometrically valid, but an architect would mark it up.
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
-import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
+import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
@@ -133,6 +133,16 @@ const WET_FIXTURES: readonly FurnitureType[] = ["TOILET", "SHOWER", "BATHTUB"];
  * rails in a walk-in wardrobe). Two units of one run on perpendicular walls do not block each other's clearance.
  */
 const RUNS: ReadonlyArray<readonly FurnitureType[]> = [["CABINET", "SINK", "OVEN", "FRIDGE", "DISHWASHER", "WASHER"], ["WARDROBE"]];
+
+/**
+ * HOOKS hang on the wall above a bench on the same wall: the two share the floor, and neither stands in the other's
+ * clearance. A bench elsewhere is furniture like any other.
+ */
+function underHooks(a: ResolvedFurniture, b: ResolvedFurniture): boolean {
+  const [hooks, seat] = a.type === "HOOKS" ? [a, b] : [b, a];
+  if (hooks.type !== "HOOKS" || !UNDER_HOOKS.includes(seat.type) || hooks.wall !== seat.wall) return false;
+  return Math.min(hooks.offset + hooks.width, seat.offset + seat.width) - Math.max(hooks.offset, seat.offset) > EPSILON;
+}
 
 function isHorizontal(side: WallSide): boolean {
   return side === "TOP" || side === "BOTTOM";
@@ -1399,6 +1409,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     for (let second = first + 1; second < plan.furniture.length; second += 1) {
       const a = plan.furniture[first]!;
       const b = plan.furniture[second]!;
+      if (underHooks(a, b)) continue;
       const area = overlapOf(occupied(a), occupied(b));
       if (area > OVERLAP_TOLERANCE) {
         warn(plan, "FURNITURE_OVERLAP", `${describeFurniture(b)} overlaps ${describeFurniture(a)} by ${sqm(area)}.`, b.location);
@@ -1469,6 +1480,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     // A car drives through a garage door, so it may stand in the landing behind it.
     if (owner.opening?.overhead && other.type === "CAR") return false;
     const item = owner.item;
+    if (item && underHooks(item, other)) return false;
     if (item && isHorizontal(item.side) !== isHorizontal(other.side)
       && RUNS.some((run) => run.includes(item.type) && run.includes(other.type))) return false;
     return true;

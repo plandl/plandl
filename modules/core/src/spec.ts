@@ -50,6 +50,7 @@ import {
   WARDROBE_WALL_GAP,
   WINDOW_CLEARANCE
 } from "./defaults.js";
+import { HOOKS_LINE } from "./heights.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
 import { FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "./types.js";
@@ -447,6 +448,12 @@ ${tableShapeTable}
   facing it about 2-3m from the screen: on the opposite wall, or on the same side with PADDING so it stands free.
 - A WARDROBE is never less than ${WARDROBE_MIN_DEPTH}mm deep; ${FURNITURE_DEPTHS.WARDROBE}mm is usual. check warns WARDROBE_TOO_SHALLOW below that.
   Run a WARDROBE near a side wall right to it: check warns WARDROBE_WALL_GAP when an end stops less than ${WARDROBE_WALL_GAP}mm short.
+- HOOKS is a row of coat hooks on a board, hung on the wall with the hooks ${HOOKS_LINE}mm up; DEPTH (${FURNITURE_DEPTHS.HOOKS}mm) is the board
+  and hooks, and it keeps ${FURNITURE_CLEARANCES.HOOKS.depth}mm in front for the coats and someone taking one. SHOE_BENCH is a seat over open
+  shoe shelves, ${FURNITURE_DEPTHS.SHOE_BENCH}mm deep. A SHOE_BENCH or BENCH may stand under HOOKS on the same wall:
+    HOOKS WALL=Hall_LEFT OFFSET=300mm WIDTH=1m
+    SHOE_BENCH WALL=Hall_LEFT OFFSET=300mm WIDTH=1m
+  Any other piece under HOOKS overlaps them, and HOOKS block a window like tall furniture.
 - Leave the floor a door leaf sweeps clear: a door of WIDTH W sweeps a quarter circle of radius W - ${2 * DOOR_FRAME}mm (its leaf) on
   the side it opens to.
 - Types, standard depths, and typical widths:
