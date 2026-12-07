@@ -3,6 +3,9 @@
 Exploration note and prototype report. Not published on the site (Hugo builds only `docs/content`). Nothing here
 changes the language yet: the syntax at the end is a proposal for the user to agree or change first.
 
+**Status:** step 1 of the recommendation is done. The user agreed to "viewer first": every plan's 3D model now has a
+hipped roof (see [In the viewer](#in-the-viewer)). There is no `ROOF` line yet.
+
 ## Where roofs are today
 
 - `scene.ts` builds one slab at each level. Where a room, stair or void of the storey below has nothing above it, the
@@ -143,13 +146,14 @@ Defaults used by the prototype:
 ## Prototype results
 
 Dev page: `npm run build && node modules/renderer-3d/dev/build.mjs`, then open
-`modules/renderer-3d/dev/out/roofs.html`. It lets you pick the plan, roof type, pitch, overhang and view. It reaches
-into the viewer's private scene, so `viewer.ts` is unchanged.
+`modules/renderer-3d/dev/out/roofs.html`. It lets you pick the plan, roof type, pitch, overhang and view, and show or
+hide the roof as the Roof toggle does. It builds the scene with `buildScene(plan, { roof })` and shows it in the real
+viewer. Query `?sun=<azimuth>,<altitude>` lights it by the sun, to see the roof's shadows.
 
 Screenshots of every example and test house, hip and gable, plus back views and a few shed and flat ones, are in
 `docs/notes/roofs/` and listed in [the screenshot index](roofs/README.md).
 
-Tests (`modules/renderer-3d/test/roof.test.mjs`, 16):
+Tests (`modules/renderer-3d/test/roof.test.mjs`, 20):
 - Every facet lies in its own edge's plane.
 - Sloping facets face up.
 - Seen from above, the roof covers the footprint exactly once: rectangle, square, L, T, U, cross, courtyard, diagonal.
@@ -163,6 +167,31 @@ Tests (`modules/renderer-3d/test/roof.test.mjs`, 16):
 - The wing house leans on the upper storey, under the sills.
 - Gables are placed on a rectangle and on an L.
 - A building standing in a courtyard gets a roof of its own, and the courtyard stays a hole in the ring's roof.
+- The scene has one roof solid per region, on its storey, shown with the roof; its tiles carry their texture
+  coordinates; the model's height takes in the ridge; `roof: false` leaves the flat roofs alone.
+- A placed plan's roof moves onto the site with it.
+- Walking, nobody stands on the roof.
+- A surface's texture coordinates stay with their triangles when a sliver is dropped.
+
+### In the viewer
+
+- `scene.ts` calls `buildRoofs` for each plan's own storeys (`placed: false`; a placed plan's scene builds its own and
+  is moved onto the site). Each roof region becomes one `Solid` of kind `roof`, `ceiling: true`, on the storey it
+  stands on. Its block (footprint = the eaves' outline, bottom and top = the lowest and highest corner) is its extent;
+  what is drawn is its new `surfaces` field: triangles in plan millimetres, one list a material, with `uvs` for the
+  tiles, fascia and soffit.
+- New materials `roof-tile` (a canvas texture of clay tile courses, 30 cm a course), `fascia` and `soffit`. Gables
+  and parapets use `outer-wall`; a flat roof's top uses `roof`.
+- `buildScene(plan, { roof })` takes the roof's options (type, pitch, overhang), or `false` for the flat slabs alone.
+  The playground and the site call it with none, so they get the hipped roof at 35°. The model's assumptions list a
+  `ROOF` entry.
+- The viewer draws `surfaces` into its usual buckets (`material|storey|ceiling`), so the **Roof** toggle shows and
+  hides the roof, and a hidden roof still casts its shadow, as the flat slab did. The sun's shadows in 3D come from
+  the shadow map, so they now fall from the pitched roof and its eaves.
+- Walk mode leaves roof solids out of what can be stood on or walked into.
+- The flat slab stays under the pitched roof as the top storey's ceiling.
+- Cost: `buildRoofs` takes 0.1–0.3 ms per example, against 1–3 ms for the rest of the scene (Node, M-series Mac).
+  `roof.ts` and `roof-skeleton.ts` are now in the playground bundle.
 
 ### Edge cases and known failures
 
@@ -196,9 +225,9 @@ Known limits:
 - **Lean-tos are made flat, not capped.** A deep single-storey part against a two-storey block gets a low pitch, 12–17°
   here. The alternative is a hip that is cut off flat (a mansard-like top), which the skeleton supports with
   `maxHeight` but the prototype does not use.
-- **Sunlight.** `insolation.ts` and the sun overlay still see the flat slab, not the pitched roof. The overhang's
-  shade on windows is not counted.
-- **Walk mode and the Roof toggle.** The prototype roof is outside the viewer's buckets, so it is always drawn.
+- **Sunlight in 2D.** The 3D view's shadows include the roof. The 2D sunlit patches (`insolation.ts`) never counted
+  shade from the building itself (an overhang, a storey above, a carport roof), and still do not, so the eaves do not
+  shorten the patches on the plan. This was wrongly listed as a small change before: it is a feature of its own.
 - **Carports** keep their flat roof. Putting a mono-pitch roof on a carport would be easy, but is not done here.
 
 ## Recommendation
@@ -206,13 +235,12 @@ Known limits:
 **Ship the weighted straight skeleton as the one roof generator, with `HIP` as the default.**
 
 1. **Viewer change, no language change.**
-   - Fold `roof.ts` into the scene. Either add a `roof` solid that carries triangles (a new `mesh` field next to
-     `parts`), or add a Part form `"mesh"`.
-   - Draw it in the roof buckets, so the **Roof** toggle shows and hides it as it does the slab now.
-   - Add `tiles` and `fascia` materials, with a tile texture in `textures.ts`.
-   - Every plan gets a deterministic hipped roof with no edits to its text.
-   - Sunlight shading should then use the roof's triangles. Ray against triangles instead of the slab box; this is a
-     small change in `insolation.ts` and `daylight.ts`.
+   **Done** (see [In the viewer](#in-the-viewer)):
+   - a `roof` solid that carries triangles (a new `surfaces` field next to `parts`);
+   - drawn in the roof buckets, so the **Roof** toggle shows and hides it as it does the slab;
+   - `roof-tile`, `fascia` and `soffit` materials, with a tile texture in `textures.ts`;
+   - every plan gets a deterministic hipped roof with no edits to its text;
+   - the 3D sun's shadows fall from it.
 2. **Then the language, after the user agrees:** a `ROOF` line, one per storey, which applies to the roofs over that
    storey. The proposal:
 
@@ -242,8 +270,8 @@ Known limits:
 ## Files
 
 - `modules/renderer-3d/src/roof-skeleton.ts`: the weighted straight skeleton, offsets and outline union.
-- `modules/renderer-3d/src/roof.ts`: plan to roof regions and surfaces. Not exported from the package index, so it is
-  not in any bundle yet.
-- `modules/renderer-3d/test/roof.test.mjs`: 16 tests.
+- `modules/renderer-3d/src/roof.ts`: plan to roof regions and surfaces. Its types are exported from the package index.
+- `modules/renderer-3d/src/scene.ts`, `viewer.ts`, `mesh.ts`, `textures.ts`, `walk.ts`: the roof in the model.
+- `modules/renderer-3d/test/roof.test.mjs`: 20 tests.
 - `modules/renderer-3d/dev/`: dev page, build script and test houses. Its `out/` folder is ignored by git.
 - `docs/notes/roofs/`: screenshots.

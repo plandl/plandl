@@ -35,7 +35,7 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { hash, planarUvs, prism, shaped } from "./mesh.js";
+import { hash, planarUvs, prism, shaped, triangles } from "./mesh.js";
 import type { MeshSink } from "./mesh.js";
 import type { Point } from "@plandl/core";
 import type { Material, Scene3D, Solid } from "./scene.js";
@@ -99,6 +99,9 @@ const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; meta
   tile: { colour: "#ffffff", roughness: 0.35 },
   concrete: { colour: "#ffffff", roughness: 0.85 },
   roof: { colour: "#ffffff", roughness: 0.9 },
+  "roof-tile": { colour: "#ffffff", roughness: 0.8 },
+  fascia: { colour: "#f4f2ee", roughness: 0.6 },
+  soffit: { colour: "#e8e2d6", roughness: 0.9 },
   terrace: { colour: "#ffffff", roughness: 0.85 },
   carport: { colour: "#ffffff", roughness: 0.8 },
   glass: { colour: "#cfe6f5", roughness: 0.05, opacity: 0.25 },
@@ -221,6 +224,8 @@ interface Bucket extends MeshSink {
   ceiling: boolean;
   doors: DoorState;
   mesh?: Mesh;
+  /** Texture coordinates given with a surface, from its first corner on; the rest are laid flat (planarUvs). */
+  uvs?: Array<{ at: number; uvs: number[] }>;
 }
 
 /**
@@ -228,6 +233,15 @@ interface Bucket extends MeshSink {
  * state is drawn twice, shut and open, into buckets for each, so walking in shows it open.
  */
 function draw(solid: Solid, index: number, bucket: (material: Material, doors?: DoorState) => Bucket): void {
+  if (solid.surfaces) {
+    for (const surface of solid.surfaces) {
+      const sink = bucket(surface.material);
+      const at = sink.positions.length / 3;
+      const uvs = triangles(sink, surface.positions, surface.uvs);
+      if (surface.uvs) (sink.uvs ??= []).push({ at, uvs });
+    }
+    return;
+  }
   if (solid.parts) {
     const shut: DoorState = solid.open ? "shut" : undefined;
     solid.parts.forEach((part, partIndex) => shaped(part.footprint, part.bottom, part.top, part.form, bucket(part.material, shut), Math.floor(hash(index, partIndex) * 1e5)));
@@ -634,7 +648,9 @@ export class PlanViewer3D {
       const geometry = new BufferGeometry();
       geometry.setAttribute("position", new BufferAttribute(new Float32Array(bucket.positions), 3));
       geometry.setAttribute("normal", new BufferAttribute(new Float32Array(bucket.normals), 3));
-      geometry.setAttribute("uv", new BufferAttribute(planarUvs(bucket.positions, bucket.normals), 2));
+      const uvs = planarUvs(bucket.positions, bucket.normals);
+      for (const given of bucket.uvs ?? []) uvs.set(given.uvs, given.at * 2);
+      geometry.setAttribute("uv", new BufferAttribute(uvs, 2));
       geometry.computeBoundingSphere();
       const mesh = new Mesh(geometry, this.materials.get(bucket.material)!);
       mesh.castShadow = !NO_SHADOW.has(bucket.material);
@@ -642,6 +658,7 @@ export class PlanViewer3D {
       bucket.mesh = mesh;
       bucket.positions = [];
       bucket.normals = [];
+      delete bucket.uvs;
       this.scene.add(mesh);
     }
     this.buildLights(model);

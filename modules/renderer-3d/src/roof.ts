@@ -5,8 +5,8 @@ import { anticlockwise, subtractConvex } from "./geometry.js";
 import { offsetRings, offsetRingsWithSources, straightSkeleton, unionOutline } from "./roof-skeleton.js";
 import type { OffsetRing, Point3 } from "./roof-skeleton.js";
 
-// PROTOTYPE: pitched roofs for any footprint, from the straight skeleton (roof-skeleton.ts). Not wired into the scene
-// or the viewer yet; the dev page (modules/renderer-3d/dev) draws it over the model. See docs/notes/roofs.md.
+// Pitched roofs for any footprint, from the straight skeleton (roof-skeleton.ts). The scene (scene.ts) puts a hipped
+// roof on every plan; the dev page (modules/renderer-3d/dev) tries the other types. See docs/notes/roofs.md.
 //
 // Over each storey, the part with nothing above it gets a roof: its rooms, stairs and voids, less whatever the storey
 // above stands on. Its outline runs on the grid; each edge is one of three kinds, by what lies just outside it:
@@ -29,10 +29,12 @@ export interface RoofOptions {
   down?: "TOP" | "BOTTOM" | "LEFT" | "RIGHT";
   /** How high a roof leaning on a wall may rise above its eaves' storey top, mm. */
   leanToRise?: number;
+  /** Whether to roof the plans a site places too (default true). The scene builds each placed plan's own. */
+  placed?: boolean;
 }
 
 /** A shed roof's pitch unless one is given: a mono-pitch roof is usually shallow. */
-const SHED_PITCH = 10;
+export const SHED_PITCH = 10;
 
 export const ROOF_DEFAULTS = { type: "HIP" as RoofType, pitch: 35, overhang: 400, thickness: 250, parapet: 300, parapetWidth: 200 };
 
@@ -60,6 +62,8 @@ export interface RoofRegion {
   pitch: number;
   ridge: number;
   gables: Array<[number, number]>;
+  /** This region's triangles, one surface a material. */
+  surfaces: RoofSurface[];
 }
 
 export interface RoofModel {
@@ -181,23 +185,31 @@ function collinear(from: Point, to: Point, ux: number, uy: number): boolean {
 /** The roof of a resolved plan without errors (and of the plans a site places). */
 export function buildRoofs(plan: ResolvedPlan, options: RoofOptions = {}): RoofModel {
   const model: RoofModel = { regions: [], surfaces: [], failures: [] };
-  const surfaces = new Map<RoofMaterial, RoofSurface>();
-  const sink: Sink = {
-    get(material) {
-      let surface = surfaces.get(material);
-      if (!surface) {
-        surface = { material, positions: [], uvs: [] };
-        surfaces.set(material, surface);
-      }
-      return surface;
-    }
-  };
-  roofsOf(plan, options, { x: 0, y: 0 }, model, sink);
-  model.surfaces = [...surfaces.values()];
+  const all = sinkOf();
+  roofsOf(plan, options, { x: 0, y: 0 }, model, all.sink);
+  model.surfaces = all.surfaces();
   return model;
 }
 
-function roofsOf(plan: ResolvedPlan, options: RoofOptions, offset: Point, model: RoofModel, sink: Sink): void {
+/** A sink that keeps one surface a material, in the order they are first asked for. */
+function sinkOf(): { sink: Sink; surfaces: () => RoofSurface[] } {
+  const surfaces = new Map<RoofMaterial, RoofSurface>();
+  return {
+    sink: {
+      get(material) {
+        let surface = surfaces.get(material);
+        if (!surface) {
+          surface = { material, positions: [], uvs: [] };
+          surfaces.set(material, surface);
+        }
+        return surface;
+      }
+    },
+    surfaces: () => [...surfaces.values()].filter((surface) => surface.positions.length > 0)
+  };
+}
+
+function roofsOf(plan: ResolvedPlan, options: RoofOptions, offset: Point, model: RoofModel, all: Sink): void {
   const storeys = storeysOf(plan);
   const fallback = plan.defaults.outerThickness - plan.defaults.innerThickness / 2;
   storeys.forEach((storey, index) => {
@@ -226,13 +238,23 @@ function roofsOf(plan: ResolvedPlan, options: RoofOptions, offset: Point, model:
     const upperWalls = index + 1 < storeys.length ? movedWalls(storeys[index + 1]!.part.walls) : [];
     for (const group of groups(outline)) {
       try {
-        roofRegion(group, upper, walls, upperWalls, fallback, index, storey.top, options, model, sink);
+        // A region's triangles are kept apart until it is done, so a failed region adds none.
+        const own = sinkOf();
+        const region = roofRegion(group, upper, walls, upperWalls, fallback, index, storey.top, options, own.sink);
+        region.surfaces = own.surfaces();
+        model.regions.push(region);
+        for (const surface of region.surfaces) {
+          const into = all.get(surface.material);
+          into.positions.push(...surface.positions);
+          into.uvs.push(...surface.uvs);
+        }
       } catch (error) {
         model.failures.push(`storey ${index}: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
   });
-  for (const placement of plan.plans ?? []) roofsOf(placement.plan, options, { x: offset.x + placement.offset.x, y: offset.y + placement.offset.y }, model, sink);
+  if (options.placed === false) return;
+  for (const placement of plan.plans ?? []) roofsOf(placement.plan, options, { x: offset.x + placement.offset.x, y: offset.y + placement.offset.y }, model, all);
 }
 
 /** Sorts rings into outlines, each with the holes that lie in it. */
@@ -269,9 +291,8 @@ function roofRegion(
   storey: number,
   base: number,
   options: RoofOptions,
-  model: RoofModel,
   sink: Sink
-): void {
+): RoofRegion {
   const type = options.type ?? ROOF_DEFAULTS.type;
   const overhang = options.overhang ?? ROOF_DEFAULTS.overhang;
   const thickness = options.thickness ?? ROOF_DEFAULTS.thickness;
@@ -293,13 +314,12 @@ function roofRegion(
   const wallFaces = wallRings.map((ring) => ring.points);
   const kindOf = (source: [number, number]): EdgeKind => kinds[source[0]]![source[1]]!;
   const eaveKinds = eaveRings.map((ring) => ring.sources.map(kindOf));
-  const region: RoofRegion = { storey, base, outline, kinds, eaves, walls: wallFaces, pitch: options.pitch ?? ROOF_DEFAULTS.pitch, ridge: base, gables: [] };
-  model.regions.push(region);
+  const region: RoofRegion = { storey, base, outline, kinds, eaves, walls: wallFaces, pitch: options.pitch ?? ROOF_DEFAULTS.pitch, ridge: base, gables: [], surfaces: [] };
 
   if (flat) {
     flatRoof(wallFaces, base, sink);
     region.ridge = base + ROOF_DEFAULTS.parapet;
-    return;
+    return region;
   }
 
   let pitch = options.pitch ?? (type === "SHED" ? SHED_PITCH : ROOF_DEFAULTS.pitch);
@@ -388,6 +408,7 @@ function roofRegion(
       polygon(sink.get("gable"), facet.points.map((p) => ({ x: p.x, y: p.y, z: base + p.z })), alongAndUp(line), outwardOf(line));
     }
   }
+  return region;
 }
 
 /**

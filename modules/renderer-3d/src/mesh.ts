@@ -31,6 +31,20 @@ function flat(sink: MeshSink, a: number[], b: number[], c: number[]): void {
   for (const p of [a, b, c]) push(sink, p[0]!, p[1]!, p[2]!, nx, ny, nz);
 }
 
+/**
+ * Triangles given as they are, in plan millimetres (nine values each), each with its own plane's normal. Returns the
+ * `uvs` (six values a triangle) of the triangles drawn: one too thin to have a plane is left out.
+ */
+export function triangles(sink: MeshSink, positions: readonly number[], uvs: readonly number[] = []): number[] {
+  const kept: number[] = [];
+  for (let t = 0; t + 9 <= positions.length; t += 9) {
+    const before = sink.positions.length;
+    flat(sink, positions.slice(t, t + 3), positions.slice(t + 3, t + 6), positions.slice(t + 6, t + 9));
+    if (sink.positions.length > before) kept.push(...uvs.slice((t / 9) * 6, (t / 9) * 6 + 6));
+  }
+  return kept;
+}
+
 function centroid(outline: readonly Point[]): Point {
   const xs = outline.map((point) => point.x);
   const ys = outline.map((point) => point.y);

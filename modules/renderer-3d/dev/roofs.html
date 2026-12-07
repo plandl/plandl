@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Roof prototype</title>
+<title>Roofs</title>
 <style>
   html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, sans-serif; background: #eef2f6; color: #1d232b; }
   #stage { position: fixed; inset: 0; }
@@ -21,6 +21,7 @@
   <label>Roof <select id="type"><option>HIP</option><option>GABLE</option><option>SHED</option><option>FLAT</option><option>NONE</option></select></label>
   <label>Pitch <input id="pitch" type="number" min="5" max="60" step="5" value="35" style="width:4em">°</label>
   <label>Overhang <input id="overhang" type="number" min="0" max="1000" step="50" value="400" style="width:5em">mm</label>
+  <label><input id="shown" type="checkbox" checked> Show roof</label>
   <label>View <select id="view"><option>front</option><option>back</option><option>top</option></select></label>
 </div>
 <div id="info"></div>

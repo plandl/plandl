@@ -6,6 +6,8 @@ import { parsePlan } from "@plandl/parser";
 import { resolvePlan } from "@plandl/core";
 import { offsetRings, straightSkeleton, unionOutline } from "../dist/roof-skeleton.js";
 import { buildRoofs } from "../dist/roof.js";
+import { triangles } from "../dist/mesh.js";
+import { buildScene, WalkWorld } from "@plandl/renderer-3d";
 
 const R = (x0, y0, x1, y1) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
 const P = (...xy) => xy.reduce((points, value, index) => (index % 2 ? [...points.slice(0, -1), { x: points.at(-1), y: value }] : [...points, value]), []);
@@ -221,4 +223,67 @@ test("a building standing in a courtyard gets its own roof, and the courtyard st
   const [ring, pavilion] = [...model.regions].sort((a, b) => b.outline.length - a.outline.length);
   assert.equal(ring.outline.length, 2);
   assert.equal(pavilion.outline.length, 1);
+});
+
+test("the scene puts a roof solid on each region, over its storey, carrying the roof's triangles", () => {
+  const plan = load(new URL("../dev/plans/wing-house.plandl", import.meta.url));
+  const scene = buildScene(plan);
+  const roofs = scene.solids.filter((solid) => solid.surfaces);
+  const model = buildRoofs(plan);
+  assert.equal(roofs.length, model.regions.length);
+  assert.deepEqual(roofs.map((solid) => solid.storey).sort(), model.regions.map((region) => region.storey).sort());
+  for (const solid of roofs) {
+    assert.equal(solid.kind, "roof");
+    assert.equal(solid.ceiling, true, "shown and hidden with the roof");
+    const zs = solid.surfaces.flatMap((surface) => surface.positions.filter((_, k) => k % 3 === 2));
+    assert.equal(solid.top, Math.max(...zs));
+    assert.equal(solid.bottom, Math.min(...zs));
+    const tiles = solid.surfaces.find((surface) => surface.material === "roof-tile");
+    assert.equal(tiles.uvs.length, (tiles.positions.length / 3) * 2, "the tiles run along the eaves");
+  }
+  // The model's height takes in the ridge.
+  assert.equal(scene.bounds.max.z, Math.max(...roofs.map((solid) => solid.top)));
+  assert.ok(scene.assumptions.some((entry) => entry.name === "ROOF" && entry.value === "HIP 35°, eaves 400mm"));
+  // Without: the flat roofs alone, as before.
+  const flat = buildScene(plan, { roof: false });
+  assert.equal(flat.solids.filter((solid) => solid.surfaces).length, 0);
+  assert.equal(flat.solids.length, scene.solids.length - roofs.length);
+  assert.ok(!flat.assumptions.some((entry) => entry.name === "ROOF"));
+  const gable = buildScene(plan, { roof: { type: "GABLE", pitch: 40 } });
+  assert.ok(gable.assumptions.some((entry) => entry.name === "ROOF" && entry.value === "GABLE 40°, eaves 400mm"));
+});
+
+test("a placed plan's roof moves onto the site with it", async () => {
+  const { hashOf } = await import("@plandl/cli");
+  const { resolveSource } = await import("@plandl/parser");
+  const house = readFileSync(new URL("../../../examples/two-storey.plandl", import.meta.url), "utf8");
+  const source = ["VERSION 1.0", "GRID LINES_X=[5m,40m] LINES_Y=[5m,40m]", `PLAN NAME=House HASH=${hashOf(house)} X=1 Y=1`].join("\n") + "\n";
+  const site = resolveSource(source, (hash) => (hash === hashOf(house) ? { source: house, origin: "two-storey.plandl" } : { missing: "here" })).plan;
+  const { offset } = site.plans[0];
+  const alone = buildScene(site.plans[0].plan).solids.find((solid) => solid.surfaces);
+  const moved = buildScene(site).solids.find((solid) => solid.id === `House/${alone.id}`);
+  assert.ok(moved);
+  const shift = (positions) => positions.map((value, k) => (k % 3 === 0 ? value + offset.x : k % 3 === 1 ? value + offset.y : value));
+  assert.deepEqual(moved.surfaces.map((surface) => surface.positions), alone.surfaces.map((surface) => shift(surface.positions)));
+});
+
+test("nobody stands on the roof: walking, the floor under the attic is the top storey's ceiling at most", () => {
+  const plan = load(new URL("../../../examples/three-bedroom-house.plandl", import.meta.url));
+  const scene = buildScene(plan);
+  const roof = scene.solids.find((solid) => solid.surfaces);
+  const world = new WalkWorld(scene);
+  const xs = roof.footprint.map((point) => point.x);
+  const ys = roof.footprint.map((point) => point.y);
+  const middle = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+  assert.ok(world.floorAt(middle.x, middle.y, roof.top + 1000) < roof.bottom + 1000);
+});
+
+test("a surface's triangles keep their texture coordinates, less those too thin to draw", () => {
+  const sink = { positions: [], normals: [] };
+  const positions = [0, 0, 0, 1000, 0, 0, 0, 1000, 0, /* a sliver */ 0, 0, 0, 1000, 0, 0, 2000, 0, 0, 0, 0, 0, 0, 1000, 0, 0, 0, 1000];
+  const uvs = [0, 0, 1, 0, 0, 1, 9, 9, 9, 9, 9, 9, 5, 5, 6, 5, 5, 6];
+  assert.deepEqual(triangles(sink, positions, uvs), [0, 0, 1, 0, 0, 1, 5, 5, 6, 5, 5, 6]);
+  assert.equal(sink.positions.length, 18);
+  assert.deepEqual(sink.normals.slice(0, 3), [0, 0, 1]);
+  assert.deepEqual(sink.normals.slice(9, 12), [1, 0, 0]);
 });
