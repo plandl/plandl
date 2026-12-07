@@ -19,6 +19,15 @@ export function doorKey(door: Solid): string {
   return `${door.storey}:${Math.round(x)}:${Math.round(y)}`;
 }
 
+/**
+ * The doors a click on one of them opens or shuts together: a car's four doors, all at once, so the open car shows the
+ * whole of its door clearance; any other door alone. Its solid's id up to ":door:" for a car's, else the id itself.
+ */
+export function doorGroup(door: Solid): string {
+  const at = door.id.indexOf(":door:");
+  return at < 0 ? door.id : door.id.slice(0, at);
+}
+
 /** Whether a door stands open while walking until a reader shuts it: a house's doors do; a car's stay shut. */
 export function opensForWalkers(door: Solid): boolean {
   return door.kind === "door";

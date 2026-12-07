@@ -26,13 +26,13 @@ Click the mode you are in again to put its view back: **Top** looks straight dow
 | Drag | Turn the model round its middle |
 | Right-drag, or drag with two fingers | Move it |
 | Click it, then scroll; or pinch | Zoom. Until you click the model, scrolling scrolls the page |
-| Click or tap a door's handle | Open the door, or shut it again; a garage door opens and shuts on a click on its panel, and a car's doors on their handles too |
+| Click or tap a door's handle | Open the door, or shut it again; a garage door opens and shuts on a click on its panel, and a car's four doors all together on a click on any of their handles |
 | **Top** or **Outside**, in the model's corner, again | Put that mode's view back: straight down, or from the front left and above |
 | **Full screen**, the four-corners icon at the right | Show the model alone, filling the screen; the icon or <kbd>Esc</kbd> brings it back. **Sun** and the **Storey** menu join the buttons in the corner there, and with the sun on its timeline lies over the top of the model. Where a phone cannot show a page element full screen (Safari on iPhone), the model fills the browser window instead |
 
 The camera glides from one view to the next rather than jumping; if your system asks for reduced motion, it moves at once.
 
-Doors are shut from outside, so they block the sunlight, but you can open one where you can see it, with the roof off or through a window: the pointer turns into a hand over a handle you can click, and the leaf swings open on its hinges in a little over half a second, letting the sun through. A car's four side doors open the same way: click a door's handle and it swings out on its front hinge, its window and mirror with it, until its back edge stands 700mm out from the side, as far as the car's [clearance](../defaults/#carports-and-cars) beside its doors reaches (or its `CLEARANCE`). The doors stand over the same stretch of each side as that clearance, so open doors show the floor it keeps free, and whether a wall, a post or another car is in their way; inside is a dark cabin with seats. Click a handle again to shut the door. A door on a storey you have cut away, or behind a wall, cannot be clicked.
+Doors are shut from outside, so they block the sunlight, but you can open one where you can see it, with the roof off or through a window: the pointer turns into a hand over a handle you can click, and the leaf swings open on its hinges in a little over half a second, letting the sun through. A car's four side doors open together: click any of their handles and all four swing out on their front hinges, their windows and mirrors with them, until each one's back edge stands 700mm out from the side, as far as the car's [clearance](../defaults/#carports-and-cars) beside its doors reaches (or its `CLEARANCE`). The doors stand over the same stretch of each side as that clearance, so open doors show the floor it keeps free, and whether a wall, a post or another car is in their way; inside is a dark cabin with seats. Click a handle again to shut the door, or a car's four doors. A door on a storey you have cut away, or behind a wall, cannot be clicked.
 
 The **Storey** menu cuts the model away above the storey you pick, so you can look into it from above. **All storeys** shows the whole building. In **Outside** every roof and ceiling over the storeys shown is on: the roof over the top storey, and the roof of a one-storey wing or porch beside a taller part. In **Top** they all come off, so you can look into every room shown. Storeys and roofs you have cut away still cast their shadows when the [sun](../sunlight/) is on.
 
@@ -49,14 +49,14 @@ On a [site](../language/#placing-plans), every house stands with all its storeys
 | <kbd>A</kbd> <kbd>D</kbd> | Step sideways |
 | <kbd>←</kbd> <kbd>→</kbd> | Turn |
 | Click or tap a floor | Walk there |
-| Click or tap a door's handle | Shut the door, or open it again; a garage door shuts and opens on a click on its panel, and a car door opens and shuts on a click on its handle |
+| Click or tap a door's handle | Shut the door, or open it again; a garage door shuts and opens on a click on its panel, and a car's four doors open and shut together on a click on any of their handles |
 | **▾**, beside **Walk** | Open the menu again, to go to another house or storey; where you are is ticked |
 | <kbd>Esc</kbd> or **Walk** again | Stop walking and glide back out, to **Top** or **Outside**, whichever you came from |
 | **Top** or **Outside** | Stop walking and glide out to that view |
 
 Walls, furniture, the pool and shut doors stop you, and you slide along a wall you walk into. You step up a stair's risers and a door's threshold, so you can walk up the stairs to the next storey and out through a door to the garden, but not off a balcony or down a stairwell. Choose another storey or house in **Walk**'s menu to go straight there; the **Storey** menu hides while you walk.
 
-Each door keeps the state you give it. A door you shut while walking is still shut when you walk in again, and a door you opened from outside stays open after you walk out. The doors you have not clicked stand open while you walk and shut from outside, and swing there when you walk in or out; a car's doors stand shut until you open them. A car is in your way, its doors open or shut. A door swings on its hinges, and a garage door rolls up into its head, rather than jumping. You cannot shut a door while you stand in its doorway. Click a handle you can see; the lever does not have to be hit exactly. With reduced motion, doors open and shut at once. Gates in a plot's fence are always shut, and you walk through them.
+Each door keeps the state you give it. A door you shut while walking is still shut when you walk in again, and a door you opened from outside stays open after you walk out. The doors you have not clicked stand open while you walk and shut from outside, and swing there when you walk in or out; a car's doors stand shut until you open them. A car is in your way, its doors open or shut. A door swings on its hinges, and a garage door rolls up into its head, rather than jumping. You cannot shut a door while you stand in its doorway, nor a car's doors while you stand where one of them swings. Click a handle you can see; the lever does not have to be hit exactly. With reduced motion, doors open and shut at once. Gates in a plot's fence are always shut, and you walk through them.
 
 ## What the model shows
 

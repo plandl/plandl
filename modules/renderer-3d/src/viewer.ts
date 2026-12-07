@@ -41,7 +41,7 @@ import { hash, planarUvs, prism, shaped, triangles } from "./mesh.js";
 import type { MeshSink } from "./mesh.js";
 import type { Point } from "@plandl/core";
 import type { Material, Part, Scene3D, Solid } from "./scene.js";
-import { DOOR_SWING, DoorStates, doorKey, opensForWalkers, swing, swingEase } from "./doors.js";
+import { DOOR_SWING, DoorStates, doorGroup, doorKey, opensForWalkers, swing, swingEase } from "./doors.js";
 import { kelvinColour, LAMP_TEMPERATURE, lampsOn, skyLight, sunColour, sunStrength } from "./daylight.js";
 import { normalizeDegrees, northVector, screenBearing, sunVector } from "./sun.js";
 import { GROUND_REACH, GroundMaterial } from "./ground.js";
@@ -715,16 +715,20 @@ export class PlanViewer3D {
   }
 
   /**
-   * Shuts a door, or opens it again, swinging it there. Walking, a door is not shut on someone standing in its way:
-   * its leaf would close round them.
+   * Shuts a door, or opens it again, swinging it there, with the doors it goes with (doorGroup): a car's four together.
+   * Walking, a door is not shut on someone standing in its way: its leaf would close round them.
    */
   private toggleDoor(door: DoorView): void {
     const open = door.target < 1;
     const walking = this.walking;
-    if (!open && walking && walking.world.inTheWay(door.solid, walking.walker.x, walking.walker.y, walking.walker.z)) return;
-    this.doorStates.set(door.key, open);
-    door.target = open ? 1 : 0;
-    walking?.world.shut(door.solid, !open);
+    const group = doorGroup(door.solid);
+    const together = this.doors.filter((other) => doorGroup(other.solid) === group);
+    if (!open && walking && together.some((other) => walking.world.inTheWay(other.solid, walking.walker.x, walking.walker.y, walking.walker.z))) return;
+    for (const other of together) {
+      this.doorStates.set(other.key, open);
+      other.target = open ? 1 : 0;
+      walking?.world.shut(other.solid, !open);
+    }
     this.swingDoors();
   }
 

@@ -251,9 +251,10 @@ export const SAUNA_SOURCE = "a sauna seats one person per 600mm of BENCH, on an 
 export const CARPORT_SOURCE = "a CAR is 1.8m across without mirrors and 4.7m long, the size of a family car (VW Golf 4.28 x 1.79m, Skoda Octavia 4.69 x 1.83m). It keeps 700mm beside its doors on each long side to open them (guidance asks 600-900mm) and 700mm across its nose to walk round it. One car needs a carport at least 3.0 x 5.5m inside (US carport guidance, 10 x 18ft; 3 x 6m is usual); a garage, closed at the sides, needs 3.0 x 6.0m (UK Manual for Streets, 2007)";
 /**
  * CAR: the stretch of each long side its doors open over, as shares of its length from the nose. Front doors start
- * behind the bonnet, about a fifth of the way back, and rear doors end about three quarters of the way back.
+ * just behind the front wheel arch, 27% of the way back (1.27m on a 4.7m car), and rear doors end just ahead of the rear
+ * one, 73% of the way back (3.43m): a front door about 1.1m long and a rear one about 1.0m, as on a family car.
  */
-export const CAR_DOOR_SPAN = Object.freeze({ from: 0.2, to: 0.75 });
+export const CAR_DOOR_SPAN = Object.freeze({ from: 0.27, to: 0.73 });
 /** The least inside size of a carport for one car, narrow side x long side, mm. */
 export const CARPORT_MIN_SIZE = Object.freeze({ narrow: 3000, long: 5500 });
 /** A carport post: a square this wide, standing inside the carport flush with its edges, mm (timber 120mm, steel 100mm). */

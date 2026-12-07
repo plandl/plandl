@@ -38,7 +38,7 @@ const AXLES = [0.2, 0.8];
 /** Where the windscreen meets the roof, the roof the rear window, and the B pillar between the doors. */
 const ROOF = { from: 0.475, to: 0.795 };
 const A_PILLAR = { from: 0.31, to: 0.48 };
-const B_PILLAR = { from: 0.553, to: 0.573 };
+const B_PILLAR = { from: 0.51, to: 0.53 };
 const C_PILLAR = { from: 0.765, to: 0.905 };
 /**
  * The doors: on each side a front and a rear door over the stretch the car's clearance keeps free beside its doors

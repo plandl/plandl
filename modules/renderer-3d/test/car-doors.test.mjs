@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parsePlan } from "@plandl/parser";
 import { CAR_DOOR_SPAN, FURNITURE_CLEARANCES, resolvePlan } from "@plandl/core";
-import { buildScene, doorKey, DoorStates, opensForWalkers, swing, WalkWorld } from "@plandl/renderer-3d";
+import { buildScene, doorGroup, doorKey, DoorStates, opensForWalkers, swing, WalkWorld } from "@plandl/renderer-3d";
 
 const EXAMPLES = new URL("../../../examples/", import.meta.url);
 const parsed = parsePlan(readFileSync(new URL("carport.plandl", EXAMPLES), "utf8"));
@@ -138,4 +138,31 @@ test("walking, a car stands in the way, its doors shut or open", () => {
   assert.ok(world.blocked(centre.x, centre.y, floor), "the car's middle is in the way");
   const side = { x: centre.x + acrossUnit.x * (item.width / 2 - 100), y: centre.y + acrossUnit.y * (item.width / 2 - 100) };
   assert.ok(world.blocked(side.x, side.y, floor), "and its side");
+});
+
+test("a car's doors are as long as a family car's, and open to the clearance at a usual stop", () => {
+  // On the 4.7m car: a front door about 1.1m long, from behind the front wheel arch, and a rear one about 1.0m, ending
+  // ahead of the rear one.
+  assert.equal(item.depth, 4700);
+  const lengths = (side) => doors
+    .filter((door) => Math.sign((middle(door.footprint).x - centre.x) * acrossUnit.x + (middle(door.footprint).y - centre.y) * acrossUnit.y) === side)
+    .map((door) => ({ from: Math.min(...door.footprint.map(back)), length: Math.max(...door.footprint.map(back)) - Math.min(...door.footprint.map(back)), degrees: (Math.abs(door.hinge.angle) * 180) / Math.PI }))
+    .sort((p, q) => p.from - q.from);
+  for (const side of [1, -1]) {
+    const [front, rear] = lengths(side);
+    assert.ok(front.from > 1200 && front.from < 1350, `front door starts ${front.from}mm back`);
+    assert.ok(front.length > 1050 && front.length < 1250, `front door ${front.length}mm long`);
+    assert.ok(rear.length > 900 && rear.length < 1100, `rear door ${rear.length}mm long`);
+    // Standing 700mm out takes the front door to its first or second stop, 30-45 degrees, not barely ajar.
+    assert.ok(front.degrees > 30 && front.degrees < 45, `front door opens ${front.degrees} degrees`);
+    assert.ok(rear.degrees > 35 && rear.degrees < 55, `rear door opens ${rear.degrees} degrees`);
+  }
+});
+
+test("a click on any of a car's doors opens or shuts all four together; a house's doors go one by one", () => {
+  assert.equal(new Set(doors.map(doorGroup)).size, 1);
+  assert.equal(doorGroup(doors[0]), carId);
+  const houseDoors = scene.solids.filter((solid) => solid.kind === "door" && solid.grip);
+  assert.ok(houseDoors.length > 1);
+  assert.equal(new Set(houseDoors.map(doorGroup)).size, houseDoors.length);
 });
