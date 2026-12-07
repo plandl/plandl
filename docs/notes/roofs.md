@@ -168,7 +168,7 @@ Tests (`modules/renderer-3d/test/roof.test.mjs`, 16):
 
 See the screenshot index for what each picture shows. Seen in the screenshots:
 
-- **Deep plans get tall roofs.** `reference-house` is a single storey about 13 m deep. At 35° its hipped roof rises
+- **Deep plans get tall roofs.** `three-bedroom-house` is a single storey about 13 m deep. At 35° its hipped roof rises
   about 4.5 m, with the ridge 7.2 m above the ground, which is more roof than house. Builders lower the pitch on deep
   plans. Either default to 30°, or cap the rise (for example at the storey height) by lowering the pitch the way
   lean-tos are lowered. This is a defaults question for the user.

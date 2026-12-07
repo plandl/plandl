@@ -194,7 +194,7 @@ test("a single-storey wing leans on the storey above, no higher than its windows
 });
 
 test("a gable roof puts gables on a rectangle's short ends and the L's wing ends", () => {
-  const rect = buildRoofs(load(new URL("../../../examples/reference-house.plandl", import.meta.url)), { type: "GABLE" });
+  const rect = buildRoofs(load(new URL("../../../examples/three-bedroom-house.plandl", import.meta.url)), { type: "GABLE" });
   assert.equal(rect.regions[0].gables.length, 2);
   assert.ok(rect.surfaces.some((surface) => surface.material === "gable" && surface.positions.length > 0));
   const l = buildRoofs(load(new URL("../dev/plans/l-house.plandl", import.meta.url)), { type: "GABLE" });
