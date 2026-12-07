@@ -6,7 +6,7 @@ weight: 4
 ---
 
 {{< callout type="info" >}}
-This page describes **PlanDL 1.0 (work in progress)**. Version 1.0 is a draft: features are still being added, and a rule may still change before 1.0 is released. When one does, `plandl check` says what to write instead. [Why 1.0 is a work in progress](../../blog/plandl-1-0/).
+This page describes **PlanDL 1.0 (work in progress)**. Version 1.0 is a draft: features are still being added, and a rule may still change before 1.0 is released. When one does, `plandl check` says what to write instead. [Why 1.0 is a work in progress](../../blog/plandl-1-0/). The same language in one plain-text file, for an agent's prompt: [spec.txt](../../spec.txt).
 {{< /callout >}}
 
 ## Version

@@ -7,7 +7,7 @@ weight: 1
 ---
 
 {{< callout type="info" >}}
-This documentation describes **PlanDL 1.0 (work in progress)**. Version 1.0 is a draft: features are still being added before it is released. Plans declare it on their first line with [`VERSION 1.0`](language/#version).
+This documentation describes **PlanDL 1.0 (work in progress)**. Version 1.0 is a draft: features are still being added before it is released. Plans declare it on their first line with [`VERSION 1.0`](language/#version). The whole language is also one plain-text file, [spec.txt](../spec.txt), the text `plandl spec` prints: give it to an agent before it writes a plan.
 {{< /callout >}}
 
 PlanDL is a domain-specific language (DSL) for floor plans. A plan is plain text, one command per line, on a rectangular grid. It is designed for straightforward generation, parsing, validation, and repair by people and language models. The grid and wall-relative placement keep geometry simple enough that a model rarely gets it wrong, and the checker catches what geometry cannot: rooms nobody can enter, furniture in the way of doors, rooms without windows or fixtures.
