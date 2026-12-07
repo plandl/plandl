@@ -18,8 +18,9 @@ WINDOW WALL=Living_RIGHT OFFSET=1m WIDTH=1.6m
 WINDOW WALL=Kitchen_BOTTOM OFFSET=1.8m WIDTH=1.2m
 WINDOW WALL=WC_BOTTOM OFFSET=1.2m WIDTH=600mm
 # The car parks nose to the top edge, 700mm in, so there is room to walk round its nose, and drives in from below.
-# 850mm from the left edge, it keeps 700mm beside each side for the doors, clear of the posts and the house wall.
-CAR WALL=Carport_TOP OFFSET=850mm PADDING=700mm WIDTH=1800mm
+# In the middle of the 3.8m carport, 1m from its left edge and the house wall, it keeps 700mm beside each side for the
+# doors, clear of the posts and the wall.
+CAR WALL=Carport_TOP OFFSET=1m PADDING=700mm WIDTH=1800mm
 SINK WALL=Kitchen_BOTTOM OFFSET=600mm WIDTH=800mm
 OVEN WALL=Kitchen_BOTTOM OFFSET=3.1m WIDTH=600mm
 FRIDGE WALL=Kitchen_RIGHT OFFSET=0mm WIDTH=700mm

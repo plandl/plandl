@@ -72,7 +72,7 @@ A [plot](../language/#gardens-the-plot-its-fence-gates-and-walkways) adds its ow
 | `MISSING_FIXTURE` | A typed room lacks its fixtures (see below). |
 | `MISPLACED_FIXTURE` | A toilet, shower, or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC, or hall, a `CAR` anywhere but a [carport](../language/#carports) or a [garage](../language/#garages-and-garage-doors), a `HEATER` outside a [sauna](../language/#saunas), a [`POOL`](../language/#swimming-pools) in a typed room or a carport, a [`TREE`, `BUSH`, or `FLOWERS`](../language/#gardens-trees-bushes-flowers-and-barbecues) anywhere but on the plot, a `BARBECUE` in a room or under a carport's roof, or indoor furniture on the plot. |
 | `ROOM_TOO_SMALL` | A typed room is below its minimum area or width, or a garage below its minimum length. |
-| `CARPORT_TOO_SMALL` | A carport is smaller inside than 3.0 × 5.5 m, the least for one car with room to open its doors and walk round it. |
+| `CARPORT_TOO_SMALL` | A carport's [ground](../language/#a-terraces-ground) is smaller than 3.0 × 5.5 m, the least for one car with room to open its doors and walk round it. The ground reaches past its grid lines on its open edges, 350 mm with the default walls, and stops at the house wall's outer face. |
 | `CARPORT_NO_ENTRY` | A carport has no edge to the outside with a way in at least 2.4 m wide between its posts, so no car can drive in. |
 | `CARPORT_NOT_ON_GROUND` | A carport is on an upper storey, where no car can reach it. |
 | `SAUNA_DOOR_OPENS_IN` | A door swings into a `SAUNA`. A sauna door opens outward, so a bather who faints against it cannot block it; the message gives the `BETWEEN` order or the `OPENING` that turns it. Sauna builders and suppliers give this rule; check your local code too. |

@@ -22,7 +22,7 @@ Outer walls use an asymmetric placement so an outer wall can continue into an in
 
 Grid outer dimensions include these exterior projections on both sides. An 8m × 4m grid with default non-bearing boundary lines consequently has 8.7m × 4.7m outer dimensions, a 40.89m² outer area, and a 26.8m perimeter.
 
-Terrace outer walls have zero thickness. A wall between a room and a terrace uses outer-wall placement on the room side.
+A terrace has no walls of its own. A wall between a room and a terrace uses outer-wall placement on the room side, and the terrace's ground stops at its outer face. Where a terrace faces the open, its ground reaches past the grid line by the same exterior projection, 350mm or 275mm, so its edges line up with the outer faces: a free-standing 6m × 4m terrace is 6.7m × 4.7m. Beside another terrace, a walkway or a half room, and on a site, it stays on the grid line (see [A terrace's ground](../language/#a-terraces-ground)).
 
 ## Compound spaces
 

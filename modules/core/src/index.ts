@@ -18,3 +18,4 @@ export { anticlockwise, area, clipConvex, EPSILON, rectangle, signedArea, subtra
 export { offsetRings, offsetRingsWithSources, relink, straighten, straightSkeleton, unionOutline } from "./skeleton.js";
 export type { Facet, LinkedRing, OffsetRing, Point3, Segment, SkeletonOptions, SkeletonResult } from "./skeleton.js";
 export * from "./roofs.js";
+export { boxPolygon, outlineHolds } from "./outline.js";

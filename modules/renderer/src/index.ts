@@ -55,6 +55,35 @@ function endpointKey(point: Point): string {
   return `${Math.round(point.x * 1e7)}:${Math.round(point.y * 1e7)}`;
 }
 
+const CARPORT_EDGE = 'stroke="#4a5568" stroke-width="22" stroke-dasharray="120 70"';
+const TERRACE_EDGE = 'stroke="#718096" stroke-width="18"';
+
+/**
+ * The edges of the terraces' ground, past the grid lines where they face the open: a line along each stretch not
+ * against the building nor between two members of one compound, dashed for a carport (the roof's edge overhead). An
+ * edge two terraces share is drawn once, dashed if either is a carport.
+ */
+function terraceEdges(spaces: ResolvedRoom[], carports: Set<string>, frame: Frame): string[] {
+  const shared = new Map<string, { start: Point; end: Point; carport: boolean }>();
+  const output: string[] = [];
+  for (const room of spaces) {
+    for (const edge of room.outline?.edges ?? []) {
+      if (edge.beyond === "BUILDING" || edge.beyond === "MEMBER") continue;
+      const carport = carports.has(room.name);
+      if (edge.beyond !== "TERRACE") {
+        output.push(line(edge.start, edge.end, frame, carport ? CARPORT_EDGE : TERRACE_EDGE));
+        continue;
+      }
+      const key = [endpointKey(edge.start), endpointKey(edge.end)].sort().join("|");
+      const seen = shared.get(key);
+      if (seen) seen.carport ||= carport;
+      else shared.set(key, { start: edge.start, end: edge.end, carport });
+    }
+  }
+  for (const edge of shared.values()) output.push(line(edge.start, edge.end, frame, edge.carport ? CARPORT_EDGE : TERRACE_EDGE));
+  return output;
+}
+
 function roomRectangle(room: ResolvedRoom): Point[] {
   return [
     { x: room.bounds.minX, y: room.bounds.minY },
@@ -564,6 +593,7 @@ function planPoints(plan: ResolvedPlan, joins: Point[][]): Point[] {
     { x: 0, y: 0 },
     { x: grid.x[grid.x.length - 1]!, y: grid.y[grid.y.length - 1]! },
     ...allSpaces(plan).flatMap(roomRectangle),
+    ...allSpaces(plan).flatMap((room) => room.outline?.polygons.flat() ?? []),
     ...plan.walls.flatMap(wallPoints),
     ...plan.walls.flatMap((wall) => [wall.start, wall.end]),
     ...joins.flat(),
@@ -749,21 +779,26 @@ function drawPart(
   if (plan.plot) output.push(plotGround(plan.plot, plan.walkways ?? [], frame));
   for (const room of spaces) {
     const fill = room.terraceType === "CARPORT" ? "#e2e8f0" : room.type === "TERRACE" ? "#edf2f7" : room.type === "VOID" ? "white" : "#f7fafc";
-    output.push(polygon(room.half ? spaceOutline(room) : roomRectangle(room), frame, `fill="${fill}" stroke="none"`));
+    // A terrace's ground reaches past its grid lines where it faces the open, flush with the outer walls' faces.
+    const shapes = room.outline ? room.outline.polygons : [room.half ? spaceOutline(room) : roomRectangle(room)];
+    for (const shape of shapes) output.push(polygon(shape, frame, `fill="${fill}" stroke="none"`));
   }
   for (const room of spaces) {
     if (room.type === "VOID") output.push(voidSymbol(room, inset, frame));
   }
   if (options.sunlight) output.push(sunlightOverlay(plan, options.sunlight, frame));
   for (const wall of plan.walls) {
+    // A terrace's edges are drawn from its ground below, where they lie; a wall of the building over them.
+    if (wall.type === "TERRACE" && spaces.some((room) => room.outline && wall.rooms.includes(room.name))) continue;
     if (wall.type === "TERRACE" && wall.rooms.some((name) => carports.has(name))) {
-      output.push(line(wall.start, wall.end, frame, 'stroke="#4a5568" stroke-width="22" stroke-dasharray="120 70"'));
+      output.push(line(wall.start, wall.end, frame, CARPORT_EDGE));
     } else if (wall.type === "TERRACE") {
-      output.push(line(wall.start, wall.end, frame, 'stroke="#718096" stroke-width="18"'));
+      output.push(line(wall.start, wall.end, frame, TERRACE_EDGE));
     } else {
       output.push(polygon(wallPoints(wall), frame, `fill="${wall.type === "OUTER" ? "#2d3748" : "#4a5568"}" stroke="none"`));
     }
   }
+  output.push(...terraceEdges(spaces, carports, frame));
   for (const join of joins) {
     output.push(polygon(join, frame, 'fill="#2d3748" stroke="none"'));
   }

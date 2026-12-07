@@ -408,6 +408,16 @@ function cellRectangles<K extends string>(plan: ResolvedPlan, keyOf: (i: number,
   return done.map((block) => ({ key: block.key, rect: rectangle(grid.x[block.i0]!, grid.y[block.j0]!, grid.x[block.i1]!, grid.y[block.j1]!) }));
 }
 
+/**
+ * The ground of a terrace or carport outside its grid rectangle: where it reaches past its grid lines as the outer
+ * walls do. The rectangle itself is slabbed cell by cell with the rest of the storey.
+ */
+function groundPastGrid(space: ResolvedRoom): Point[][] {
+  if (!space.outline) return [];
+  const cells = rectangle(space.bounds.minX, space.bounds.minY, space.bounds.maxX, space.bounds.maxY);
+  return space.outline.pieces.flatMap((piece) => subtractConvex(piece, cells)).filter((piece) => area(piece) > 1);
+}
+
 function horizontal(wall: { start: Point; end: Point }): boolean {
   return Math.abs(wall.start.y - wall.end.y) < EPSILON;
 }
@@ -952,6 +962,12 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         for (const polygon of open) pieces.push({ key: "roof", rect: polygon });
       }
     }
+    // A terrace's ground past its grid lines, flush with the outer walls' faces.
+    if (level < storeys.length) {
+      for (const terrace of storeys[level]!.part.terraces) {
+        for (const piece of groundPastGrid(terrace)) pieces.push({ key: terrace.terraceType === "CARPORT" ? "carport" : "terrace", rect: piece });
+      }
+    }
     // A pool's water lies in a hole in the floor or terrace it stands on.
     const pools = level < storeys.length ? storeys[level]!.part.furniture.filter((item) => item.type === "POOL").map((item) => item.outline ?? item.footprint) : [];
     const slabs = pools.length === 0 ? pieces : pieces.flatMap((piece) => {
@@ -1218,20 +1234,23 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
 
     // Balconies: a guard on the open edges of a terrace above the first storey.
     if (index > 0) {
-      const balconies = new Set(part.terraces.filter((terrace) => terrace.terraceType !== "CARPORT").map((terrace) => terrace.name));
-      part.walls.forEach((wall, wallIndex) => {
-        if (wall.type !== "TERRACE" || wall.rooms.length !== 1 || !balconies.has(wall.rooms[0]!) || isDiagonal(wall)) return;
-        const room = part.terraces.find((terrace) => terrace.name === wall.rooms[0])!;
-        const alongX = horizontal(wall);
-        const low = Math.min(alongX ? wall.start.x : wall.start.y, alongX ? wall.end.x : wall.end.y);
-        const high = Math.max(alongX ? wall.start.x : wall.start.y, alongX ? wall.end.x : wall.end.y);
-        const fixed = alongX ? wall.start.y : wall.start.x;
-        const into = alongX ? (Math.abs(room.bounds.minY - fixed) < EPSILON ? 1 : -1) : (Math.abs(room.bounds.minX - fixed) < EPSILON ? 1 : -1);
-        const near = fixed + into * 5;
-        const far = fixed + into * 45;
-        const footprint = alongX ? rectangle(low, Math.min(near, far), high, Math.max(near, far)) : rectangle(Math.min(near, far), low, Math.max(near, far), high);
-        add({ id: `railing:${storey.name ?? ""}:${wallIndex}`, kind: "railing", material: "railing", storey: index, footprint, bottom: L, top: L + RAILING_HEIGHT });
-      });
+      // Along the edges of its ground that face the open or a walkway, past its grid lines where the outer walls'
+      // faces are. The ground lies on the left of each edge (outlines run anticlockwise).
+      for (const terrace of part.terraces) {
+        if (terrace.terraceType === "CARPORT") continue;
+        (terrace.outline?.edges ?? []).forEach((edge, edgeIndex) => {
+          if (edge.beyond !== "OUTSIDE" && edge.beyond !== "WALKWAY") return;
+          const alongX = horizontal(edge);
+          const low = Math.min(alongX ? edge.start.x : edge.start.y, alongX ? edge.end.x : edge.end.y);
+          const high = Math.max(alongX ? edge.start.x : edge.start.y, alongX ? edge.end.x : edge.end.y);
+          const fixed = alongX ? edge.start.y : edge.start.x;
+          const into = alongX ? Math.sign(edge.end.x - edge.start.x) : -Math.sign(edge.end.y - edge.start.y);
+          const near = fixed + into * 5;
+          const far = fixed + into * 45;
+          const footprint = alongX ? rectangle(low, Math.min(near, far), high, Math.max(near, far)) : rectangle(Math.min(near, far), low, Math.max(near, far), high);
+          add({ id: `railing:${storey.name ?? ""}:${terrace.name}:${edgeIndex}`, kind: "railing", material: "railing", storey: index, footprint, bottom: L, top: L + RAILING_HEIGHT });
+        });
+      }
     }
 
     // Carports: posts, and a roof over the whole compound.
@@ -1240,7 +1259,10 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         add({ id: `carport:${space.name}:post:${postIndex}`, kind: "post", material: "post", storey: index, footprint: post, bottom: L, top: L + CARPORT_HEIGHT });
       });
     }
-    const carportCells = cellRectangles<"carport">(plan, (i, j) => occupancy[index]!.cells.get(`${i},${j}`) === "carport" ? "carport" : undefined);
+    // The roof covers the carport's ground, which reaches past its grid lines as the outer walls do.
+    const carportCells = part.terraces.filter((terrace) => terrace.terraceType === "CARPORT")
+      .flatMap((terrace) => terrace.outline ? terrace.outline.pieces : [rectangle(terrace.bounds.minX, terrace.bounds.minY, terrace.bounds.maxX, terrace.bounds.maxY)])
+      .map((rect) => ({ rect }));
     carportCells.forEach(({ rect }, roofIndex) => {
       add({ id: `carport:${storey.name ?? ""}:roof:${roofIndex}`, kind: "carport-roof", material: "roof", sides: "post", storey: index, ceiling: true, footprint: rect, bottom: L + CARPORT_HEIGHT, top: L + CARPORT_HEIGHT + CARPORT_ROOF_THICKNESS });
     });
@@ -1343,7 +1365,14 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       for (const piece of cellPieces(ground, cell, open[0]!)) open = open.flatMap((polygon) => subtractConvex(polygon, piece.polygon));
       for (const polygon of open) land.push({ key: landOf(i, j), rect: polygon });
     }
-    land.forEach(({ key, rect }, n) => add({ id: `plot:${plot.name}:${n}`, kind: "slab", material: key, storey: 0, footprint: rect, bottom: -SLAB_THICKNESS, top: 0 }));
+    // The terraces' ground past their grid lines lies on the land: the lawn goes round it.
+    const strips = storeys[0]!.part.terraces.flatMap(groundPastGrid);
+    const bare = strips.length === 0 ? land : land.flatMap(({ key, rect }) => {
+      let open = [rect];
+      for (const strip of strips) open = open.flatMap((polygon) => subtractConvex(polygon, strip));
+      return open.map((polygon) => ({ key, rect: polygon }));
+    });
+    bare.forEach(({ key, rect }, n) => add({ id: `plot:${plot.name}:${n}`, kind: "slab", material: key, storey: 0, footprint: rect, bottom: -SLAB_THICKNESS, top: 0 }));
 
     // The plot's edges run along X or Y: a band `half` either side of a piece of one, and past its ends if `ends`.
     const band = (start: Point, end: Point, half: number, ends = true): Point[] => {
