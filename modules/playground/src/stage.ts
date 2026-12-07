@@ -13,12 +13,12 @@ import { onlyHouse, walkAsks, walkHouses, walkStoreys } from "./walk-choices.js"
 import type { Look, SunView } from "./view-state.js";
 
 // The 2D / 3D switch and the Sun panel of one plan, shared by the plan viewers and the playground (controls.ts).
-// "3D" swaps the drawing for a three.js model you can orbit, pan and zoom. Its corner holds Roof, the three modes of the
-// view, Top, Outside and Walk, as one group, and full screen (fullscreen.ts), where Sun and the Storey select join them.
-// Top, where 3D opens each time, looks straight down with the roofs off; Outside (VIEW_NAMES) looks from the front left,
-// above, with the roofs on. Clicking the mode you are in puts its view back. In both the Storey select cuts the model
-// away above the storey chosen (on a site, above a level of all its houses), and Roof puts back, or takes off, every
-// roof and ceiling over the storeys shown. "Walk" puts you inside, at eye height, with a hint along the model's top edge
+// "3D" swaps the drawing for a three.js model you can orbit, pan and zoom. Its corner holds the three modes of the view,
+// Top, Outside and Walk, as one group, and full screen (fullscreen.ts), where Sun and the Storey select join them. The
+// mode decides the roofs: Top, where 3D opens each time, looks straight down with every roof and ceiling off; Outside
+// (VIEW_NAMES) looks from the front left, above, with them on; and walking puts them on (PlanViewer3D). Clicking the mode
+// you are in puts its view back. In Top and Outside the Storey select cuts the model away above the storey chosen (on a
+// site, above a level of all its houses). "Walk" puts you inside, at eye height, with a hint along the model's top edge
 // on how to move, shown for a few seconds with a mouse and not at all on a touch screen. Where there is something to
 // choose, the houses of a site or the storeys of a house (walk-choices.ts), Walk opens a menu of them over itself, and
 // the ▾ beside it opens that menu again while you walk; the Storey select hides meanwhile. Esc, Walk again, or Top or
@@ -83,8 +83,7 @@ function button(className: string, label: string, title: string, glyph: string):
 /** The stage's part of a figure's view (view-state.ts). */
 export interface StageView {
   mode: "2d" | "3d";
-  roof: boolean;
-  /** In 3D: Top or Outside; while walking, the one Esc goes back to. */
+  /** In 3D: Top or Outside, which decides the roofs; while walking, the one Esc goes back to. */
   look?: Look;
   sun?: SunView;
   model?: ModelView;
@@ -113,13 +112,11 @@ export class PlanStage {
   private readonly walkMore: HTMLButtonElement;
   /** The houses and storeys to walk into (openWalkMenu). */
   private readonly walkMenu: HTMLDivElement;
-  /** The model's corner: Sun, Roof, Top, Outside, Walk and full screen, and in full screen the Storey select. */
+  /** The model's corner: Sun, Top, Outside, Walk and full screen, and in full screen the Storey select. */
   private readonly camera: HTMLDivElement;
   private readonly fullscreen: FullscreenToggle;
   /** Sun in the model's corner, shown only in full screen, where the line of controls is not. */
   private readonly sunButton: HTMLButtonElement;
-  /** Roof in the model's corner, so it is at hand in full screen too; the line's Roof checkbox keeps its state. */
-  private readonly roofButton: HTMLButtonElement;
   private readonly hint: HTMLParagraphElement;
   private hintTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly panel: ReturnType<typeof createSunPanel>;
@@ -170,9 +167,6 @@ export class PlanStage {
     this.sunButton = button("plandl-3d-sun", "Sun", "Show the sun over the model, for a place, a day and a time", "☀");
     this.sunButton.setAttribute("aria-expanded", "false");
     this.fullscreen = new FullscreenToggle(this.box, (full) => this.fullscreenChanged(full));
-    this.roofButton = button("plandl-3d-roof", "Roof", "Roof: every roof and ceiling over the storeys shown", "");
-    this.roofButton.querySelector("span")!.innerHTML = '<svg viewBox="0 0 16 16"><path d="M1.5 8.5 8 2.5l6.5 6M3.5 7v6.5h9V7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
-    this.roofButton.setAttribute("aria-pressed", String(controls.roof.checked));
     // The three modes, one group, with ▾ and the menu of houses and storeys, which opens upwards over them, inside the
     // box so that full screen keeps it.
     const modes = document.createElement("span");
@@ -189,7 +183,7 @@ export class PlanStage {
     this.walkMore.setAttribute("aria-controls", this.walkMenu.id);
     this.walkMore.setAttribute("aria-expanded", "false");
     modes.append(this.topButton, this.outsideButton, this.walkButton, this.walkMore, this.walkMenu);
-    camera.append(this.sunButton, this.roofButton, modes, this.fullscreen.button);
+    camera.append(this.sunButton, modes, this.fullscreen.button);
     // When walking starts: how to move, along the model's top edge, clear of the compass and the buttons in the bottom
     // corners. It shows only with a mouse, since it names keys and clicks, and fades after HINT_SECONDS (showHint).
     this.hint = document.createElement("p");
@@ -262,11 +256,6 @@ export class PlanStage {
         go(event.key === "Home" ? 0 : -1);
       } else if (event.key === "Tab") this.openWalkMenu(false);
     });
-    controls.roof.addEventListener("change", () => {
-      this.roofButton.setAttribute("aria-pressed", String(controls.roof.checked));
-      this.viewer?.set(this.viewOptions());
-    });
-    this.roofButton.addEventListener("click", () => controls.roof.click());
     connectShadingButtons(controls.shading);
     onShadingChange((shading) => {
       showShading(controls.shading, shading);
@@ -277,12 +266,12 @@ export class PlanStage {
 
   /**
    * Shows how the model is seen from outside: Top, straight down with the roofs off, or Outside, from the front left
-   * with the roofs on. Choosing it again puts its view and its roofs back; while walking it stops, flying out to it.
+   * with the roofs on. Choosing it again puts its view back; while walking it stops, flying out to it.
    */
   private chooseLook(look: Look): void {
     this.look = look;
     this.openWalkMenu(false);
-    this.setRoof(look === "outside");
+    if (this.mode === "3d") this.viewer?.set(this.viewOptions());
     this.leaving = true;
     try {
       if (look === "top") this.viewer?.topView();
@@ -291,14 +280,6 @@ export class PlanStage {
       this.leaving = false;
     }
     this.showModes();
-  }
-
-  /** Sets Roof, in the corner and in the line, and shows the model with it. */
-  private setRoof(on: boolean): void {
-    const { controls } = this.parts;
-    controls.roof.checked = on;
-    this.roofButton.setAttribute("aria-pressed", String(on));
-    if (this.mode === "3d") this.viewer?.set(this.viewOptions());
   }
 
   /**
@@ -457,11 +438,11 @@ export class PlanStage {
   }
 
   /**
-   * The stage's part of the figure's view (view-state.ts): 2D or 3D, Roof, the Sun panel, and in 3D how the model is
-   * seen, with its look, Top or Outside (while walking, the one Esc goes back to).
+   * The stage's part of the figure's view (view-state.ts): 2D or 3D, the Sun panel, and in 3D how the model is seen,
+   * with its look, Top or Outside (while walking, the one Esc goes back to).
    */
   view(): StageView {
-    const view: StageView = { mode: this.mode, roof: this.parts.controls.roof.checked };
+    const view: StageView = { mode: this.mode };
     if (this.mode === "3d") view.look = this.look;
     if (this.sun) {
       const { settings, north } = this.panel.state();
@@ -482,7 +463,7 @@ export class PlanStage {
         this.panel.set(view.sun);
       } else if (this.sun) this.showSun(false);
     }
-    // Turning 3D on opens on Top, with the roofs off: the view's own look and Roof then go over that.
+    // Turning 3D on opens on Top, with the roofs off: the view's own look then goes over that.
     const changed = view.mode !== undefined && view.mode !== this.mode;
     if (view.mode) this.setMode(view.mode);
     if (view.look) {
@@ -490,7 +471,6 @@ export class PlanStage {
       if (this.mode === "3d") this.pendingLook = view.look;
     }
     if (view.model?.camera || view.model?.walk) this.pendingLook = undefined;
-    if (view.roof !== undefined) this.setRoof(view.roof);
     this.showModes();
     if (!changed) this.parts.redraw();
     if (this.mode !== "3d") return;
@@ -547,9 +527,6 @@ export class PlanStage {
     } else {
       this.look = "top";
       this.pendingLook = "top";
-      const { controls } = this.parts;
-      controls.roof.checked = false;
-      this.roofButton.setAttribute("aria-pressed", "false");
     }
     if (mode === "3d") this.box.style.height = `${Math.max(320, Math.min(this.drawing.offsetHeight || 480, window.innerHeight * 0.8))}px`;
     this.mode = mode;
@@ -558,8 +535,8 @@ export class PlanStage {
   }
 
   /**
-   * Shows the drawing or the model. The line keeps its shape left of the icons: the CSS swaps the Grid, Labels and
-   * Clearances icons for Roof, which sit right of 2D / 3D, Sun and Storey.
+   * Shows the drawing or the model. The line keeps its shape left of the icons: the CSS hides the Grid, Labels and
+   * Clearances icons in 3D, right of 2D / 3D, Sun and Storey.
    */
   private layout(): void {
     const three = this.mode === "3d";
@@ -572,8 +549,6 @@ export class PlanStage {
     // m / ft only changes the drawing's numbers, Shading only the model's; Rotate and Mirror leave the menu in 3D (CSS).
     for (const button of controls.units) button.disabled = three;
     for (const button of controls.shading) button.disabled = !three;
-    // Roof means nothing from inside: dimmed while walking, never removed, so the line keeps its shape.
-    controls.roof.disabled = this.roofButton.disabled = this.viewer?.isWalking === true;
     this.showModes();
   }
 
@@ -631,7 +606,8 @@ export class PlanStage {
   }
 
   private viewOptions(): ViewOptions {
-    const options: ViewOptions = { roof: this.parts.controls.roof.checked };
+    // The mode decides the roofs: on Outside, off on Top; walking puts them on whatever this says (PlanViewer3D).
+    const options: ViewOptions = { roof: this.look === "outside" };
     if (this.storey !== undefined) options.storey = this.storey;
     if (this.sun) {
       const { position, north } = this.panel.state();

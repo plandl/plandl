@@ -33,9 +33,16 @@ export interface PlanViewState {
   labels: boolean;
   clearances: boolean;
   units: Units;
-  roof: boolean;
-  /** In 3D: Top or Outside, the mode pressed in the model's corner, or while walking the one Esc goes back to. */
+  /**
+   * In 3D: Top or Outside, the mode pressed in the model's corner, or while walking the one Esc goes back to. The mode
+   * decides the roofs: off on Top, on Outside and while walking.
+   */
   look?: Look;
+  /**
+   * From links made before the mode decided the roofs, when the model had a Roof switch: no longer written. Read only
+   * when `look` is absent, as the look it stands for: roofs on is Outside, off is Top.
+   */
+  roof?: boolean;
   /** Present while the Sun panel is open. */
   sun?: SunView;
   /** In 3D: the camera outside the model, or the walker inside it. */

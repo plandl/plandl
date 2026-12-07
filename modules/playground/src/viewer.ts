@@ -210,7 +210,7 @@ views.forEach((view, index) => {
   const orientation = orientations[index]!;
   const handle: PlanViewHandle = {
     state(): PlanViewState {
-      const { mode, roof, look, sun, model } = stage.view();
+      const { mode, look, sun, model } = stage.view();
       const state: PlanViewState = {
         mode,
         rotate: orientation.rotate,
@@ -218,8 +218,7 @@ views.forEach((view, index) => {
         grid: showGrid,
         labels: showLabels,
         clearances: showClearances,
-        units,
-        roof
+        units
       };
       const storey = control.storeySelect && control.storeyLabel && !control.storeyLabel.hidden ? control.storeySelect.value : "";
       if (storey) state.storey = storey;
@@ -258,8 +257,8 @@ views.forEach((view, index) => {
       };
       await stage.applyView({
         ...(state.mode ? { mode: state.mode } : {}),
-        ...(state.roof !== undefined ? { roof: state.roof } : {}),
-        ...(state.look ? { look: state.look } : {}),
+        // An older link's Roof stands for the look: roofs on is Outside, off is Top.
+        ...(state.look ? { look: state.look } : state.roof !== undefined ? { look: state.roof ? "outside" : "top" } : {}),
         ...("sun" in state ? { sun: state.sun } : {}),
         ...(Object.keys(model).length > 0 ? { model } : {})
       });

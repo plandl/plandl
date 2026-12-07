@@ -11,13 +11,13 @@ Every plan on plandl.org, in the examples, the tutorial and the playground, has 
 
 ## Top, Outside and Walk
 
-The model's bottom-right corner holds its three modes, side by side, with the one you are in filled:
+The model's bottom-right corner holds its three modes, side by side, with the one you are in filled. The mode decides the roofs:
 
 - **Top**, where the model opens each time you turn 3D on, looks straight down on it, the top of the drawing up, with the roofs off, so you see into every room.
 - **Outside** looks at it from the front left and above, with the roofs on.
-- **Walk** takes you inside, at eye height; see [Walking through](#walking-through).
+- **Walk** takes you inside, at eye height, with the roofs on; see [Walking through](#walking-through).
 
-Click the mode you are in again to put its view back: **Top** looks straight down again and **Outside** goes back to the front left. **Roof**, beside them, still turns the roofs on and off in either. The **Storey** menu shows in **Top** and **Outside** and hides while you walk, where **Walk** chooses the storey.
+Click the mode you are in again to put its view back: **Top** looks straight down again and **Outside** goes back to the front left. You can still turn the model round in either; the roofs stay as the mode has them. The **Storey** menu shows in **Top** and **Outside** and hides while you walk, where **Walk** chooses the storey.
 
 ## Moving around
 
@@ -34,9 +34,9 @@ The camera glides from one view to the next rather than jumping; if your system 
 
 Doors are shut from outside, so they block the sunlight, but you can open one where you can see it, with the roof off or through a window: the pointer turns into a hand over a handle you can click, and the leaf swings open on its hinges in a little over half a second, letting the sun through. A door on a storey you have cut away, or behind a wall, cannot be clicked.
 
-The **Storey** menu cuts the model away above the storey you pick, so you can look into it from above. **All storeys** shows the whole building. **Roof**, in the model's corner beside **Top** and in full screen too, puts back every roof and ceiling over the storeys shown: the roof over the top storey, and the roof of a one-storey wing or porch beside a taller part. Off, they all come off, so you can look into every room shown. Storeys and roofs you have cut away still cast their shadows when the [sun](../sunlight/) is on.
+The **Storey** menu cuts the model away above the storey you pick, so you can look into it from above. **All storeys** shows the whole building. In **Outside** every roof and ceiling over the storeys shown is on: the roof over the top storey, and the roof of a one-storey wing or porch beside a taller part. In **Top** they all come off, so you can look into every room shown. Storeys and roofs you have cut away still cast their shadows when the [sun](../sunlight/) is on.
 
-On a [site](../language/#placing-plans), every house stands with all its storeys, and the **Storey** menu, shown in 3D, cuts all of them away above one level, as high as the tallest house. The levels take the houses' storey labels when the houses agree on them, and are named **Ground floor**, **First floor** and so on otherwise. **Roof** takes the roofs off every house at once. In 2D a site draws each house's ground floor, so it has no **Storey** menu there. With the sun on, a compass in the model's bottom-left corner shows where north is and turns with the camera; drag it to turn north. In full screen it is larger, so it is easy to grab.
+On a [site](../language/#placing-plans), every house stands with all its storeys, and the **Storey** menu, shown in 3D, cuts all of them away above one level, as high as the tallest house. The levels take the houses' storey labels when the houses agree on them, and are named **Ground floor**, **First floor** and so on otherwise. **Top** takes the roofs off every house at once, and **Outside** puts them back. In 2D a site draws each house's ground floor, so it has no **Storey** menu there. With the sun on, a compass in the model's bottom-left corner shows where north is and turns with the camera; drag it to turn north. In full screen it is larger, so it is easy to grab.
 
 ## Walking through
 
