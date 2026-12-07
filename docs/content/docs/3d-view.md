@@ -31,7 +31,7 @@ On a [site](../language/#placing-plans), every house stands with all its storeys
 
 ## Walking through
 
-**Walk**, in the model's corner beside **Top** and **Reset view**, puts you inside the house, at eye height (1.6m), in the biggest room of the storey chosen in the **Storey** menu; on a site, in the biggest room on that level among the houses. The camera glides down into the room, then the roof goes on and the doors open: each leaf swings a quarter turn on its hinges into the room it opens into, handles and all, and a garage door rolls or tilts up under its head. With a mouse, a line along the top of the view says how to move for the first few seconds; on a touch screen it is left out. With the sun on the compass turns as you do, its needle straight up when you face north.
+**Walk**, in the model's corner beside **Top** and **Reset view**, puts you inside the house, at eye height (1.6m), in the biggest room of the storey chosen in the **Storey** menu. On a site with two or more houses, **Walk** first opens a menu of the houses, by their `LABEL` (or `NAME`), and takes you into the biggest room of the one you choose on that level, or on its ground floor if it is not that high. The camera glides down into the room, then the roof goes on and the doors open: each leaf swings a quarter turn on its hinges into the room it opens into, handles and all, and a garage door rolls or tilts up under its head. With a mouse, a line along the top of the view says how to move for the first few seconds; on a touch screen it is left out. With the sun on the compass turns as you do, its needle straight up when you face north.
 
 | Do this | To |
 |---|---|
@@ -43,7 +43,7 @@ On a [site](../language/#placing-plans), every house stands with all its storeys
 | Click or tap a door's handle | Shut the door, or open it again; a garage door shuts and opens on a click on its panel |
 | <kbd>Esc</kbd>, **Walk** again, **Top** or **Reset view** | Stop walking and glide back out, to the first view or the view from the top |
 
-Walls, furniture, the pool and shut doors stop you, and you slide along a wall you walk into. You step up a stair's risers and a door's threshold, so you can walk up the stairs to the next storey and out through a door to the garden, but not off a balcony or down a stairwell. Choose another storey in the menu to go straight there.
+Walls, furniture, the pool and shut doors stop you, and you slide along a wall you walk into. You step up a stair's risers and a door's threshold, so you can walk up the stairs to the next storey and out through a door to the garden, but not off a balcony or down a stairwell. Choose another storey in the menu to go straight there; on a site you stay in the house you are in, or the one you chose if you have walked out into the garden.
 
 Each door keeps the state you give it. A door you shut while walking is still shut when you walk in again, and a door you opened from outside stays open after you walk out. The doors you have not clicked stand open while you walk and shut from outside, and swing there when you walk in or out. A door swings on its hinges, and a garage door rolls up into its head, rather than jumping. You cannot shut a door while you stand in its doorway. Click a handle you can see; the lever does not have to be hit exactly. With reduced motion, doors open and shut at once. Gates in a plot's fence are always shut, and you walk through them.
 

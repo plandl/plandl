@@ -103,6 +103,48 @@ test("you bump into an island's stools, not just the island", () => {
   assert.ok(walked.x > 2500 && walked.x <= 2500 + BODY_RADIUS + 1, `stopped at ${walked.x}`);
 });
 
+async function siteScene(file) {
+  const parsed = parsePlan(readFileSync(file, "utf8"));
+  const finder = await planFinder(file, parsed.document, { offline: true });
+  return buildScene(resolvePlan(parsed.document, parsed.diagnostics, finder ? placementOptions(finder) : undefined));
+}
+
+test("on a site you start in the house chosen, on its ground floor or upstairs", async () => {
+  const scene = await siteScene("examples/site-three-houses.plandl");
+  const world = new WalkWorld(scene);
+  const houses = ["CarportHouse", "TwoStorey", "CornerHouse"];
+  const starts = houses.map((house) => {
+    const start = world.start(0, house);
+    assert.ok(start, house);
+    assert.equal(start.z, 0, house);
+    assert.ok(!world.blocked(start.x, start.y, start.z), house);
+    // The spot is on that house's own floor, so it is in that house.
+    assert.equal(world.planAt(start.x, start.y), house);
+    return start;
+  });
+  // Without a choice, still the most open spot among them all: one of the three.
+  const any = world.start(0);
+  assert.ok(starts.some((start) => start.x === any.x && start.y === any.y));
+  // Upstairs only the house with a first floor has anywhere to start; the site's shared garden is in no house.
+  const upstairs = world.start(1, "TwoStorey");
+  assert.ok(upstairs);
+  assert.equal(upstairs.z, scene.storeys[1].elevation);
+  assert.equal(world.planAt(upstairs.x, upstairs.y), "TwoStorey");
+  assert.equal(world.start(1, "CarportHouse"), undefined);
+  assert.equal(world.start(0, "NoSuchHouse"), undefined);
+  // The site's own terraces, the shared path and the garden, are in no house.
+  const shared = scene.solids.filter((solid) => solid.kind === "slab" && !solid.id.includes("/"));
+  assert.equal(shared.length, 2);
+  for (const terrace of shared) assert.equal(world.planAt(centre(terrace).x, centre(terrace).y), undefined, terrace.id);
+});
+
+test("a plan that places none starts as before, whatever house is named", () => {
+  const world = new WalkWorld(sceneOf(ROOM));
+  assert.equal(world.planAt(2000, 1500), undefined);
+  assert.ok(world.start(0));
+  assert.equal(world.start(0, "House"), undefined);
+});
+
 test("every example has somewhere free to start on each storey", async () => {
   for (const file of readdirSync("examples").filter((name) => name.endsWith(".plandl"))) {
     // A site finds its placed plans in the folder next to it, as plandl check does.

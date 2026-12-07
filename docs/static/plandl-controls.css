@@ -816,3 +816,40 @@ html.plandl-3d-overlay-open { overflow: hidden; }
     white-space: nowrap;
   }
 }
+
+/* On a site with two or more houses, Walk opens a menu of them over itself (stage.ts), inside the model's box so that
+   full screen keeps it; items tall enough to tap on a phone. */
+.plandl-3d-walk-wrap { position: relative; display: flex; }
+
+.plandl-3d-walk-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2xs));
+  z-index: 3;
+  display: grid;
+  min-width: 10rem;
+  max-width: calc(100vw - 2 * var(--space-xs));
+  padding: var(--space-2xs) 0;
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-card);
+  background: var(--color-paper);
+  box-shadow: 0 6px 20px oklch(0% 0 0 / 0.18);
+}
+
+.plandl-3d-walk-menu[hidden] { display: none; }
+
+.plandl-3d-camera .plandl-3d-walk-menu button {
+  min-height: 40px;
+  padding: 0 var(--space-md);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.plandl-3d-camera .plandl-3d-walk-menu button:hover,
+.plandl-3d-camera .plandl-3d-walk-menu button:focus-visible { background: var(--color-paper-2); }
+
+.plandl-3d-camera .plandl-3d-walk-menu button:focus-visible { outline-offset: -3px; }

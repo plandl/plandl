@@ -16,7 +16,8 @@ import type { SunView } from "./view-state.js";
 // full screen (fullscreen.ts) in the model's corner, where full screen also puts the Storey select; the storey select cuts the model away above the storey chosen
 // (on a site, above a level of all its houses), and Roof puts back every roof and ceiling over the storeys shown.
 // "Walk" puts you inside, at eye height, on that storey, with a hint along the model's top edge on how to move,
-// shown for a few seconds with a mouse and not at all on a touch screen.
+// shown for a few seconds with a mouse and not at all on a touch screen. On a site with two or more houses it first
+// opens a menu over itself, of the houses by LABEL (or NAME), and walks into the one chosen.
 // Shading, in the ⋯ menu, turns the model's ambient occlusion on or off, or leaves it to the device (Auto); it applies
 // to every 3D view on the site and is remembered (shading-preference.ts). It is dimmed in 2D, where it means nothing.
 // "Sun" opens the panel: in 2D the sunlit floor is drawn over the plan, in 3D the sun lights the model and casts its
@@ -88,6 +89,8 @@ export class PlanStage {
   private readonly box: HTMLDivElement;
   private readonly status: HTMLParagraphElement;
   private readonly walkButton: HTMLButtonElement;
+  /** On a site with two or more houses, the menu Walk opens to choose which to walk into (walkMenuOpen). */
+  private readonly walkMenu: HTMLDivElement;
   /** The model's corner: Sun, Roof, Walk, Top, Reset view and full screen, and in full screen the Storey select. */
   private readonly camera: HTMLDivElement;
   private readonly fullscreen: FullscreenToggle;
@@ -132,7 +135,17 @@ export class PlanStage {
     this.roofButton = button("plandl-3d-roof", "Roof", "Roof: every roof and ceiling over the storeys shown", "");
     this.roofButton.querySelector("span")!.innerHTML = '<svg viewBox="0 0 16 16"><path d="M1.5 8.5 8 2.5l6.5 6M3.5 7v6.5h9V7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
     this.roofButton.setAttribute("aria-pressed", String(controls.roof.checked));
-    camera.append(this.sunButton, this.roofButton, this.walkButton, top, reset, this.fullscreen.button);
+    // Walk and its menu of houses, which opens upwards over it, inside the box so that full screen keeps it.
+    const walk = document.createElement("span");
+    walk.className = "plandl-3d-walk-wrap";
+    this.walkMenu = document.createElement("div");
+    this.walkMenu.className = "plandl-3d-walk-menu";
+    this.walkMenu.setAttribute("role", "menu");
+    this.walkMenu.setAttribute("aria-label", "Walk into");
+    this.walkMenu.id = `plandl-walk-${Math.random().toString(36).slice(2, 10)}`;
+    this.walkMenu.hidden = true;
+    walk.append(this.walkButton, this.walkMenu);
+    camera.append(this.sunButton, this.roofButton, walk, top, reset, this.fullscreen.button);
     // When walking starts: how to move, along the model's top edge, clear of the compass and the buttons in the bottom
     // corners. It shows only with a mouse, since it names keys and clicks, and fades after HINT_SECONDS (showHint).
     this.hint = document.createElement("p");
@@ -177,7 +190,26 @@ export class PlanStage {
     reset.addEventListener("click", () => this.viewer?.resetView());
     this.walkButton.addEventListener("click", () => {
       if (this.viewer?.isWalking) this.viewer.stopWalk();
+      else if (this.houses().length > 1) this.openWalkMenu(this.walkMenu.hidden !== false);
       else this.viewer?.startWalk(this.storey ?? 0);
+    });
+    // The menu of houses closes on Escape, back to Walk, and on a press anywhere else; the arrow keys go up and down it.
+    document.addEventListener("pointerdown", (event) => {
+      if (!this.walkMenu.hidden && event.target instanceof Node && !walk.contains(event.target)) this.openWalkMenu(false);
+    });
+    this.walkMenu.addEventListener("keydown", (event) => {
+      const items = [...this.walkMenu.querySelectorAll<HTMLButtonElement>("button")];
+      const at = items.indexOf(document.activeElement as HTMLButtonElement);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        this.openWalkMenu(false);
+        this.walkButton.focus({ preventScroll: true });
+      } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        items[(at + step + items.length) % items.length]?.focus({ preventScroll: true });
+      } else if (event.key === "Tab") this.openWalkMenu(false);
     });
     top.addEventListener("click", () => this.viewer?.topView());
     controls.roof.addEventListener("change", () => {
@@ -191,6 +223,50 @@ export class PlanStage {
       this.viewer?.setShading(shading);
     });
     this.layout();
+  }
+
+  /** The houses Walk can go into: on a site, the plans it places (PLAN lines), each by its LABEL or NAME. */
+  private houses(): Array<{ name: string; label: string }> {
+    return (this.plan?.plans ?? []).map((placement) => ({ name: placement.name, label: placement.label ?? placement.name }));
+  }
+
+  /** Opens the menu of houses over Walk, its first house focused, or closes it. */
+  private openWalkMenu(open: boolean): void {
+    if (open) {
+      this.walkMenu.replaceChildren(...this.houses().map(({ name, label }) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.setAttribute("role", "menuitem");
+        item.textContent = label;
+        item.addEventListener("click", () => {
+          this.openWalkMenu(false);
+          this.viewer?.startWalk(this.storey ?? 0, name);
+        });
+        return item;
+      }));
+    }
+    this.walkMenu.hidden = !open;
+    this.walkButton.setAttribute("aria-expanded", String(open));
+    if (!open) return;
+    // It lines up with Walk's right edge, unless that takes it past the model's left edge, as where the buttons wrap
+    // on a phone and Walk starts a row: then it moves right, inside the box.
+    this.walkMenu.style.right = "";
+    const past = this.box.getBoundingClientRect().left + 4 - this.walkMenu.getBoundingClientRect().left;
+    if (past > 0) this.walkMenu.style.right = `${-past}px`;
+    this.walkMenu.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+  }
+
+  /** Walk names its menu of houses on a site with two or more, and is a plain button otherwise. */
+  private fitWalkButton(): void {
+    const menu = this.houses().length > 1;
+    if (!menu) this.openWalkMenu(false);
+    for (const [name, value] of [["aria-haspopup", "menu"], ["aria-controls", this.walkMenu.id]] as const) {
+      if (menu) this.walkButton.setAttribute(name, value);
+      else this.walkButton.removeAttribute(name);
+    }
+    if (!menu) this.walkButton.removeAttribute("aria-expanded");
+    else if (!this.walkButton.hasAttribute("aria-expanded")) this.walkButton.setAttribute("aria-expanded", "false");
+    this.walkButton.title = menu ? "Walk through one of the houses at eye height, on the storey chosen" : "Walk through the house at eye height, on the storey chosen";
   }
 
   /** Opens or closes the Sun panel; opening it reads the remembered place and north, unless `restore` is false. */
@@ -275,6 +351,7 @@ export class PlanStage {
   private setMode(mode: "2d" | "3d"): void {
     if (mode === this.mode) return;
     if (mode === "2d") {
+      this.openWalkMenu(false);
       this.viewer?.stopWalk();
       void this.fullscreen.exit();
     }
@@ -340,11 +417,12 @@ export class PlanStage {
   /** Called after each redraw with the plan drawn and the storey chosen (undefined for all). */
   show(plan: ResolvedPlan, storey?: string): void {
     this.plan = plan;
+    this.fitWalkButton();
     // A storey's name, or on a site a level (storey-picker.ts), as the index the model counts storeys by.
     const chosen = storeyIndex(plan, storey);
     const moved = chosen !== this.storey;
     this.storey = chosen;
-    // Choosing another storey while walking takes you there.
+    // Choosing another storey while walking takes you there, in the house you are in (PlanViewer3D.startWalk).
     if (this.mode === "3d") void this.show3d().then(() => {
       if (moved && this.viewer?.isWalking) this.viewer.startWalk(this.storey ?? 0);
     });
@@ -381,6 +459,7 @@ export class PlanStage {
           this.viewer.onRender = () => this.turnCompass();
           this.viewer.onWalkChange = (walking) => {
             this.walkButton.setAttribute("aria-pressed", String(walking));
+            if (walking) this.openWalkMenu(false);
             this.showHint(walking);
             this.parts.controls.roof.disabled = this.roofButton.disabled = walking;
           };
