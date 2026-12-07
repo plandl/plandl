@@ -203,8 +203,21 @@ function garageDoorDrawing(opening: ResolvedOpening): { panel: Point[]; overhead
   return { panel, overhead: [band(face, face + GARAGE_DOOR_HEIGHT)] };
 }
 
-/** Curtains: a gathered zigzag along the wall face, as far as they run past the window. */
-function curtainSymbol(area: Point[], frame: Frame): string {
+/** A curtain stack is drawn at least this wide where the wall ends close to the window, mm. */
+const CURTAIN_MIN_STACK = 120;
+/** Drawn open, each stack laps this far over the window's frame, mm, as curtains do. */
+const CURTAIN_OVERLAP = 60;
+/** The curtains' folds, drawn open: one this wide, mm. */
+const CURTAIN_FOLD = 65;
+const CURTAIN_TRACK = 'stroke="#718096" stroke-width="12" stroke-linecap="round"';
+const CURTAIN_FILL = 'fill="#e2e8f0" stroke="none"';
+const CURTAIN_FOLDS = 'fill="none" stroke="#4a5568" stroke-width="16" stroke-linejoin="round"';
+
+/**
+ * Curtains drawn open: the track along the wall face from one end of the curtains to the other, across the window, and
+ * the fabric gathered in a zigzag stack at each side of it, as far as the curtains run past the window.
+ */
+function curtainSymbol(opening: ResolvedOpening, area: Point[], frame: Frame): string {
   const [a, b, , d] = area as [Point, Point, Point, Point];
   const length = Math.hypot(b.x - a.x, b.y - a.y);
   const depth = Math.hypot(d.x - a.x, d.y - a.y);
@@ -212,13 +225,28 @@ function curtainSymbol(area: Point[], frame: Frame): string {
   const along = { x: (b.x - a.x) / length, y: (b.y - a.y) / length };
   const out = { x: (d.x - a.x) / depth, y: (d.y - a.y) / depth };
   const at = (s: number, t: number): Point => ({ x: a.x + along.x * s + out.x * t, y: a.y + along.y * s + out.y * t });
-  const folds = Math.max(2, Math.round(length / 90));
-  const points: Point[] = [];
-  for (let index = 0; index <= folds; index += 1) points.push(at(length * index / folds, index % 2 === 0 ? depth * 0.2 : depth * 0.85));
+  // Where the window's glass lies along the curtains.
+  const position = (point: Point): number => (point.x - a.x) * along.x + (point.y - a.y) * along.y;
+  const glassFrom = Math.max(0, Math.min(position(opening.start), position(opening.end)));
+  const glassTo = Math.min(length, Math.max(position(opening.start), position(opening.end)));
+  // Each stack covers the wall beside the window and laps over its frame, and reaches further onto the glass where the
+  // wall stops short of it.
+  const reach = Math.min(CURTAIN_MIN_STACK, length / 2);
+  const overlap = Math.min(CURTAIN_OVERLAP, (glassTo - glassFrom) / 4);
+  const stacks: Array<[number, number]> = [
+    [0, Math.min(Math.max(glassFrom + overlap, reach), length / 2)],
+    [Math.max(Math.min(glassTo - overlap, length - reach), length / 2), length]
+  ];
+  const stack = ([from, to]: [number, number]): string => {
+    const folds = Math.max(2, Math.round((to - from) / CURTAIN_FOLD));
+    const points: Point[] = [];
+    for (let index = 0; index <= folds; index += 1) points.push(at(from + (to - from) * index / folds, index % 2 === 0 ? depth * 0.15 : depth * 0.9));
+    return polygon([...points, at(to, depth * 0.15)], frame, CURTAIN_FILL) + `<polyline points="${pointsAttribute(points, frame)}" ${CURTAIN_FOLDS}/>`;
+  };
   return [
     '<g class="plandl-curtains">',
-    line(at(0, depth * 0.1), at(length, depth * 0.1), frame, 'stroke="#975a16" stroke-width="10"'),
-    `<polyline points="${pointsAttribute(points, frame)}" fill="none" stroke="#975a16" stroke-width="12" stroke-linejoin="round"/>`,
+    line(at(0, depth * 0.5), at(length, depth * 0.5), frame, CURTAIN_TRACK),
+    ...stacks.map(stack),
     "</g>"
   ].join("");
 }
@@ -784,7 +812,7 @@ function drawPart(
     if (room.stair) output.push(stairSymbol(plan, room, inset, frame, areaSize));
   }
   for (const opening of plan.openings) {
-    if (opening.curtains) output.push(curtainSymbol(opening.curtains, frame));
+    if (opening.curtains) output.push(curtainSymbol(opening, opening.curtains, frame));
   }
   if (options.clearances) output.push(clearanceOverlay(plan, frame));
   // Hooks on the wall over the bench beneath them, and trees last: their crowns spread overhead.
