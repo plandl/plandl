@@ -2,8 +2,9 @@ import type { Point } from "@plandl/core";
 import type { Scene3D, Solid } from "./scene.js";
 
 // Walking through a Scene3D: a person as an upright cylinder who stands on whatever solid is under their feet, steps
-// up a stair's riser or a door's threshold, and cannot pass through walls, furniture or a pool. Doors are open: their
-// leaves do not stop anyone. Plain geometry in plan millimetres, so it is tested without a browser.
+// up a stair's riser or a door's threshold, and cannot pass through walls, furniture or a pool. A door that opens and
+// shuts stops nobody while it stands open; shut, its leaf (or a garage door's panel) is in the way. Plain geometry in
+// plan millimetres, so it is tested without a browser.
 
 /** Eyes above the floor, mm. */
 export const EYE_HEIGHT = 1600;
@@ -62,24 +63,68 @@ function distanceToEdges(polygon: readonly Point[], x: number, y: number): numbe
   return best;
 }
 
+function blockOf(solid: Solid): Block {
+  const xs = solid.footprint.map((point) => point.x);
+  const ys = solid.footprint.map((point) => point.y);
+  return { solid, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+}
+
+/** Whether a solid is a door leaf: a hinged door's leaf, a garage door, or a gate. */
+function isLeaf(solid: Solid): boolean {
+  return solid.kind === "door" && solid.material === "door";
+}
+
 /** What can be stood on and walked into, from a scene. */
 export class WalkWorld {
-  private readonly blocks: Block[];
+  /** What stands in the way whatever the doors do. */
+  private readonly fixed: Block[];
+  /** The leaves of the doors that open and shut, which stand in the way while they are shut. */
+  private readonly leaves = new Map<Solid, Block>();
+  /** Everything in the way: the fixed blocks and the shut leaves. */
+  private blocks: Block[];
 
-  constructor(private readonly scene: Scene3D) {
-    // Glass and guards are see-through but solid; door leaves are open; a pool's water is walked round, never on. A
-    // pitched roof is out of reach over the top ceiling, and its box is no shape to stand on.
-    this.blocks = scene.solids.filter((solid) => !(solid.kind === "door" && solid.material === "door") && !solid.surfaces).map((solid) => {
-      const xs = solid.footprint.map((point) => point.x);
-      const ys = solid.footprint.map((point) => point.y);
-      return { solid, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
-    });
+  /** `shut` says which doors start shut; without it every door stands open. */
+  constructor(private readonly scene: Scene3D, shut: (solid: Solid) => boolean = () => false) {
+    // Glass and guards are see-through but solid; a gate is walked through, shut as it is; a pool's water is walked
+    // round, never on. A pitched roof is out of reach over the top ceiling, and its box is no shape to stand on.
+    this.fixed = scene.solids.filter((solid) => !isLeaf(solid) && !solid.surfaces).map(blockOf);
+    for (const solid of scene.solids) if (isLeaf(solid) && solid.open) this.leaves.set(solid, blockOf(solid));
+    this.blocks = this.fixed;
+    for (const solid of this.leaves.keys()) if (shut(solid)) this.shut(solid, true);
+  }
+
+  /** The doors that open and shut: their leaves, as the scene gives them. */
+  get doors(): Solid[] {
+    return [...this.leaves.keys()];
+  }
+
+  /** Shuts a door, so its leaf is in the way, or opens it. */
+  shut(door: Solid, shut: boolean): void {
+    const block = this.leaves.get(door);
+    if (!block) return;
+    const others = this.blocks.filter((candidate) => candidate !== block);
+    this.blocks = shut ? [...others, block] : others;
+  }
+
+  /** Whether a door is shut, as far as walking goes. */
+  isShut(door: Solid): boolean {
+    const block = this.leaves.get(door);
+    return block !== undefined && this.blocks.includes(block);
+  }
+
+  /** Whether a door, shut, would stand where someone stands at a point with feet at `z`: then it cannot be shut. */
+  inTheWay(door: Solid, x: number, y: number, z: number): boolean {
+    const block = this.leaves.get(door);
+    if (!block) return false;
+    const { solid } = block;
+    if (solid.top <= z + STEP_UP || solid.bottom >= z + BODY_HEIGHT) return false;
+    return inside(solid.footprint, x, y) || distanceToEdges(solid.footprint, x, y) < BODY_RADIUS;
   }
 
   /** The height of the floor under a point that can be reached from feet at `z`: the highest top no more than a step up. */
   floorAt(x: number, y: number, z: number): number {
     let floor = this.scene.ground;
-    for (const block of this.blocks) {
+    for (const block of this.fixed) {
       const { solid } = block;
       if (solid.material === "water" || solid.material === "glass" || solid.material === "railing") continue;
       if (solid.top > z + STEP_UP || solid.top <= floor) continue;
