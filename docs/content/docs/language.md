@@ -422,7 +422,7 @@ Nothing stands under a tall window, so its 600 mm [clearance](#clearances) is ke
 
 ## Furniture
 
-The furniture commands are `BED`, `DESK`, `CABINET`, `SINK`, `FRIDGE`, `OVEN`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `HOOKS`, `SHOE_BENCH`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`. Their standard depths and typical widths are listed in the [specification](../../spec.txt) and on the [Defaults](../defaults/) page.
+The furniture commands are `BED`, `DESK`, `CABINET`, `WALL_CABINET`, `SINK`, `FRIDGE`, `OVEN`, `HOOD`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `HOOKS`, `SHOE_BENCH`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`. Their standard depths and typical widths are listed in the [specification](../../spec.txt) and on the [Defaults](../defaults/) page.
 
 ```text
 BED WALL=Bedroom_BOTTOM OFFSET=1m PADDING=50mm WIDTH=1.8m
@@ -502,6 +502,24 @@ HOOKS WALL=Hall_RIGHT OFFSET=1.1m WIDTH=1m
 SHOE_BENCH WALL=Hall_RIGHT OFFSET=1.1m WIDTH=1m
 ```
 
+### Wall cabinets and hoods
+
+`WALL_CABINET` is a run of kitchen wall units, the upper cabinets over the worktop, and `HOOD` is a chimney cooker hood over the hob of an `OVEN`. Both are written like any other furniture, on the wall they hang on. Wall units are 350 mm deep and hang with their underside 1.45 m up, 550 mm over the 900 mm worktop, to 2.17 m: kitchen makers hang them 500–600 mm over the worktop, and the units are 300–350 mm deep (US wall cabinets are 12 in, 305 mm). A hood is 500 mm deep and 600–900 mm wide, at least as wide as the hob, with its canopy 1.55 m up, 650 mm over the hob, where hood makers ask 650–750 mm over a gas hob and 550–650 mm over an electric one; its chimney runs up to the ceiling.
+
+They take no floor, so they keep no clearance of their own and hang over the base units, the sink and the oven below them without overlapping them or standing in their work aisle. Drawings show them dashed over the units below, as plans draw wall units:
+
+```text
+CABINET WALL=Kitchen_TOP OFFSET=0 WIDTH=1300mm DEPTH=650mm
+OVEN WALL=Kitchen_TOP OFFSET=1300mm WIDTH=600mm DEPTH=650mm
+SINK WALL=Kitchen_TOP OFFSET=1900mm WIDTH=1000mm DEPTH=650mm
+# Over the worktop: wall units either side of a 900mm hood, centred on the oven.
+WALL_CABINET WALL=Kitchen_TOP OFFSET=0 WIDTH=1150mm
+HOOD WALL=Kitchen_TOP OFFSET=1150mm WIDTH=900mm
+WALL_CABINET WALL=Kitchen_TOP OFFSET=2050mm WIDTH=850mm
+```
+
+`plandl check` still keeps them apart from what reaches up to them: they overlap tall furniture under them (a `FRIDGE`, a `WARDROBE`, `HOOKS`) and each other (`FURNITURE_OVERLAP`), and they block a door's landing and swing. A wall unit or a hood never hangs in front of a window on its wall (`HANGS_OVER_WINDOW`): stop the run at the window's edge. A hood hangs over the whole width of an `OVEN` on its wall (`HOOD_NOT_OVER_OVEN`), and the warning gives the `OFFSET` and `WIDTH` that centre it there. The [open-plan example](../../examples/open-plan/) has both.
+
 ## Clearances
 
 Furniture is only usable with free floor next to it: an aisle to work at a counter, room to pull out a chair, space to walk round a bed. PlanDL calls that floor a **clearance**. Every piece of furniture, door, opening, and window has one, and `plandl check` keeps it free:
@@ -510,7 +528,7 @@ Furniture is only usable with free floor next to it: an aisle to work at a count
 - A clearance may not run into a wall (`CLEARANCE_INTO_WALL`): a kitchen counter needs 1 m of floor in front of it, not a wall at 800 mm.
 - Clearances may overlap each other. One aisle serves the counters on both sides of a galley, and a bed's side and a wardrobe's front can share the same strip of floor.
 
-Each furniture type has a standard clearance, measured from its footprint (for `TABLE` and `DESK`, from the top, so the chairs stand in it). The values are listed on the [Defaults](../defaults/#clearances) page: 1 m in front of kitchen units, 900 mm in front of a desk or a wardrobe, a 1.2 m viewing zone in front of a TV stand, and an activity space 800 mm wide and 600 mm deep in front of a toilet. A plain shower keeps 700 mm along its front; a `QUADRANT`, `PENTAGON` or `CORNER` shower only a 700 × 700 mm square in front of its corner door, turned to face it, and a `WALK_IN` shower 700 mm in front of its opening, as wide as the opening. Kitchen units on perpendicular walls meet in the corner of an L and do not block each other; neither do two wardrobes, nor a bench under coat hooks.
+Each furniture type has a standard clearance, measured from its footprint (for `TABLE` and `DESK`, from the top, so the chairs stand in it). The values are listed on the [Defaults](../defaults/#clearances) page: 1 m in front of kitchen units, 900 mm in front of a desk or a wardrobe, a 1.2 m viewing zone in front of a TV stand, and an activity space 800 mm wide and 600 mm deep in front of a toilet. A plain shower keeps 700 mm along its front; a `QUADRANT`, `PENTAGON` or `CORNER` shower only a 700 × 700 mm square in front of its corner door, turned to face it, and a `WALK_IN` shower 700 mm in front of its opening, as wide as the opening. Kitchen units on perpendicular walls meet in the corner of an L and do not block each other; neither do two wardrobes, nor a bench under coat hooks. [Wall cabinets and hoods](#wall-cabinets-and-hoods) take no floor and may hang in any clearance but a door's landing.
 
 Where two sides that meet at a corner both have a clearance, the corner between them is clear too, so the free floor runs on round the item and you can walk round it:
 

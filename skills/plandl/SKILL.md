@@ -96,6 +96,7 @@ with a `BENCH` and a `HEATER`, its door opening outward), pools (`POOL` on a ter
 from its fence, `WALL=Garden_TOP`; `BARBECUE` on a terrace or the plot), round and oval tables
 (`TABLE SHAPE=ROUND|OVAL`), floor-length windows (`WINDOW ... TALL=TRUE`, nothing may stand in front), curtains (`WINDOW ... CURTAINS=TRUE`, which
 keep the floor under them clear), counter stools at
-a kitchen island (`ISLAND ... STOOLS=FRONT|BACK [SEATS=n]`), coat `HOOKS` over a `SHOE_BENCH` in the hall, and every
-furniture type. Enter a stair at its foot and leave it at its head: an opening in the side of a flight counts only
+a kitchen island (`ISLAND ... STOOLS=FRONT|BACK [SEATS=n]`), coat `HOOKS` over a `SHOE_BENCH` in the hall, kitchen
+wall units (`WALL_CABINET`) and a cooker `HOOD` over the `OVEN`, written on the same wall as the base units under them
+(they take no floor, but never hang over a window), and every furniture type. Enter a stair at its foot and leave it at its head: an opening in the side of a flight counts only
 beside its first or last step (`STAIR_WRONG_END`).

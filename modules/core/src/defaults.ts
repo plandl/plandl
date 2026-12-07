@@ -31,9 +31,11 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
   BED: 2000,
   DESK: 600,
   CABINET: 600,
+  WALL_CABINET: 350,
   SINK: 600,
   FRIDGE: 700,
   OVEN: 600,
+  HOOD: 500,
   SOFA: 900,
   ARMCHAIR: 850,
   TV_STAND: 450,
@@ -64,9 +66,11 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   BED: `900mm single, 1400-1800mm double, plus ${NIGHTSTAND_WIDTH}mm for each nightstand`,
   DESK: "1200-1600mm; WIDTH x DEPTH is the desktop, a chair is drawn in front of it, so keep about 600mm clear there",
   CABINET: "any; kitchen base units 600mm each",
+  WALL_CABINET: "any; wall units 300-1000mm each, usually 600mm, in a run over the base units; 300-350mm deep (US wall cabinets 12in, 305mm; IKEA METOD 370mm with doors)",
   SINK: "600-1000mm",
   FRIDGE: "600-700mm",
   OVEN: "600mm",
+  HOOD: "600-900mm (600, 700, 900mm hoods are standard); at least as wide as the OVEN (hob) under it, a chimney hood 450-500mm deep",
   SOFA: "1800-2600mm; a CORNER or CHAISE sofa 2400-3000mm",
   ARMCHAIR: "800-950mm",
   TV_STAND: "1200-2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen",
@@ -142,6 +146,13 @@ export const KITCHEN_CLEARANCE = 1000;
 export const HOOKS_CLEARANCE = 700;
 /** Seats that may stand under HOOKS, in their clearance: a bench under a row of coat hooks is the usual hall layout. */
 export const UNDER_HOOKS: readonly FurnitureType[] = ["SHOE_BENCH", "BENCH"];
+/**
+ * Pieces that hang on the wall above the floor: kitchen wall units and a cooker hood. They take no floor, so they may
+ * hang over any piece below them and stand in its clearance, except tall furniture (TALL_FURNITURE) that reaches up
+ * to them, and another piece hung on the wall. Doors still sweep and land under them, and curtains still hang there.
+ */
+export const WALL_HUNG: readonly FurnitureType[] = ["WALL_CABINET", "HOOD"];
+export const WALL_UNITS_SOURCE = "kitchen wall units are 300-350mm deep (US wall cabinets 12in, 305mm; European units 320-370mm with doors) and hang with their underside 500-600mm above the worktop (NKBA asks at least 15in, 380mm; European makers 500-600mm), here 550mm, so 1450mm above the floor; they are 720mm tall (UK standard units 720mm, IKEA METOD 800mm). A cooker hood is 600-900mm wide, at least as wide as the hob, and hangs 650mm above it (makers ask 650-750mm over a gas hob, 550-650mm over an electric or induction one; NKBA 24-30in, 610-760mm), with its chimney up to the ceiling. Neither takes floor: both hang over the base units, whose work aisle serves them";
 /** HEATER: the safety distance kept free in front of a sauna heater, mm (manuals ask 50-870mm; about 500mm for a usual wall heater). */
 export const HEATER_SAFETY_DISTANCE = 500;
 /** POOL: the clear deck round the water, mm: 4ft, the width US public-pool codes ask (Idaho, Massachusetts, Oklahoma). */
@@ -194,9 +205,11 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   BED: { depth: 600, front: true, ends: "BED", reason: "at the foot and on both sides of a double bed (WIDTH 1200mm or more), to walk round it and make it; a single bed needs only the side with more free wall beside it, so its other side may stand against a wall" },
   DESK: { depth: 900, front: true, reason: "in front, to pull out the chair and stand up" },
   CABINET: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front: the kitchen work aisle" },
+  WALL_CABINET: { depth: 0, front: false, reason: "none: it hangs on the wall over the worktop, and the base units under it keep the work aisle" },
   SINK: { depth: KITCHEN_CLEARANCE, front: true, reason: `in front: the kitchen work aisle; ${BASIN_CLEARANCE}mm for a basin in a BATHROOM, WC or UTILITY room` },
   FRIDGE: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and the work aisle" },
   OVEN: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and the work aisle" },
+  HOOD: { depth: 0, front: false, reason: "none: it hangs on the wall over the OVEN, whose work aisle serves it" },
   SOFA: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
   ARMCHAIR: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
   TV_STAND: { depth: TV_VIEWING_CLEARANCE, front: true, reason: "in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2-3m from the screen" },

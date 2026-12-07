@@ -10,6 +10,7 @@ import {
   doorLeafGeometry,
   FENCE_POST_SPACING,
   FURNITURE_HEIGHTS,
+  HOOD_BOTTOM,
   HOOKS_HEM,
   HEIGHT_DEFINITIONS,
   isDiagonal,
@@ -20,6 +21,7 @@ import {
   spaceContains,
   TREE_CROWN_BASE,
   TREE_TRUNK,
+  WALL_CABINET_BOTTOM,
   RAILING_HEIGHT,
   SLAB_THICKNESS,
   stairFrame,
@@ -517,9 +519,11 @@ const FURNITURE_MATERIALS: Readonly<Record<FurnitureType, Material>> = {
   BED: "soft",
   DESK: "wood",
   CABINET: "wood",
+  WALL_CABINET: "wood",
   SINK: "sanitary",
   FRIDGE: "appliance",
   OVEN: "appliance",
+  HOOD: "appliance",
   SOFA: "soft",
   ARMCHAIR: "soft",
   TV_STAND: "wood",
@@ -1201,8 +1205,9 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     for (const item of part.furniture) {
       const line = `@${item.location.line}`;
       const footprint = item.outline ?? item.footprint;
+      const ceiling = top - L;
       const height = FURNITURE_HEIGHTS[item.type];
-      const looks = furnitureParts(item, L);
+      const looks = furnitureParts(item, L, ceiling);
       const parts = looks.main;
       if (item.type === "POOL") {
         // The water, POOL_WATER_DROP below the deck, filling the hole in the slab down to the slab's underside.
@@ -1222,6 +1227,12 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       } else if (item.type === "HOOKS") {
         // Hung on the wall: the coats come down to HOOKS_HEM, and below them the floor is free for a bench.
         add({ id: `furniture${line}`, kind: "furniture", material: "wood", storey: index, footprint, bottom: L + HOOKS_HEM, top: L + height, parts });
+      } else if (item.type === "WALL_CABINET") {
+        // Hung on the wall over the worktop: the floor and the counter under it are free.
+        add({ id: `furniture${line}`, kind: "furniture", material: "wood", storey: index, footprint, bottom: L + WALL_CABINET_BOTTOM, top: L + Math.min(height, ceiling), parts });
+      } else if (item.type === "HOOD") {
+        // Hung over the hob, its chimney up to the ceiling.
+        add({ id: `furniture${line}`, kind: "furniture", material: "appliance", storey: index, footprint, bottom: L + HOOD_BOTTOM, top: L + Math.max(height, ceiling), parts });
       } else if (item.type === "SHOWER") {
         // The tray's block and the enclosure's: the enclosure's parts draw both.
         add({ id: `furniture${line}:tray`, kind: "furniture", material: "sanitary", storey: index, footprint, bottom: L, top: L + SHOWER_TRAY, parts: [] });

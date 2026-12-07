@@ -3,6 +3,7 @@ import {
   CHAIR_SEAT_HEIGHT,
   FURNITURE_HEIGHTS,
   islandStools,
+  HOOD_BOTTOM,
   HOOKS_HEM,
   HOOKS_LINE,
   NIGHTSTAND_DEPTH,
@@ -17,7 +18,8 @@ import {
   tableChairs,
   tableGeometry,
   TREE_CROWN_BASE,
-  TREE_TRUNK
+  TREE_TRUNK,
+  WALL_CABINET_BOTTOM
 } from "@plandl/core";
 import type { LocalPoint, Point, ResolvedFurniture } from "@plandl/core";
 import { hash } from "./mesh.js";
@@ -403,6 +405,48 @@ function oven(frame: LocalFrame, H: number): Part[] {
 
 function cabinet(frame: LocalFrame, H: number): Part[] {
   return baseUnit(frame, H, true);
+}
+
+/**
+ * Kitchen wall units, hung from WALL_CABINET_BOTTOM up to H: a carcass against the wall, a door about every 600mm
+ * with a bar handle near its lower edge, where it is reached from below.
+ */
+function wallCabinet(frame: LocalFrame, H: number): Part[] {
+  const { width: W, depth: D } = frame;
+  const z0 = WALL_CABINET_BOTTOM;
+  const doors = Math.max(1, Math.round(W / 600));
+  const door = W / doors;
+  const parts: Part[] = [
+    frame.box("lacquer", 0, 0, W, D - 20, z0, H),
+    frame.box("lacquer", 2, D - 20, W - 2, D - 2, z0 + 2, H - 2, rounded(4))
+  ];
+  for (let index = 1; index < doors; index += 1) parts.push(frame.box("dark", door * index - 2, D - 3, door * index + 2, D, z0 + 10, H - 10));
+  for (let index = 0; index < doors; index += 1) {
+    const middle = door * (index + 0.5);
+    const half = Math.min(110, door * 0.3);
+    parts.push(frame.box("metal", middle - half, D - 2, middle + half, D + 20, z0 + 45, z0 + 60, rounded(6)));
+  }
+  return parts;
+}
+
+/**
+ * A chimney cooker hood: the grease filters under a slim steel canopy at HOOD_BOTTOM, a light at each end, the hood's
+ * body narrowing up to H, and its chimney from the middle of the back up to the ceiling.
+ */
+function hood(frame: LocalFrame, H: number, ceiling: number): Part[] {
+  const { width: W, depth: D } = frame;
+  const z0 = HOOD_BOTTOM;
+  const rim = Math.min(H, z0 + 60);
+  const chimney = Math.min(300, W * 0.5);
+  const back = Math.min(250, D * 0.6);
+  const parts: Part[] = [
+    frame.box("dark", 40, 30, W - 40, D - 40, z0 + 2, z0 + 6),
+    frame.box("metal", 0, 0, W, D, z0 + 6, rim, rounded(6)),
+    ...[W * 0.2, W * 0.8].map((a) => frame.ellipse("linen", a, D * 0.75, 22, 22, z0, z0 + 2, ROUND, 16))
+  ];
+  if (H > rim) parts.push(frame.box("metal", 0, 0, W, D, rim, H, { shape: "rounded", radius: 4, taper: 0.45 }));
+  if (ceiling > H) parts.push(frame.box("metal", (W - chimney) / 2, 0, (W + chimney) / 2, back, H, ceiling));
+  return parts;
 }
 
 /**
@@ -846,7 +890,8 @@ export interface FurnitureParts {
   trunk?: Part[];
 }
 
-export function furnitureParts(item: ResolvedFurniture, floor: number): FurnitureParts {
+/** `ceiling`: how high the storey's ceiling is above `floor`, which a wall unit stops under and a hood's chimney reaches. */
+export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling = Infinity): FurnitureParts {
   const H = FURNITURE_HEIGHTS[item.type];
   const frame = LocalFrame.of(item, floor);
   const attached = attachedParts(item);
@@ -868,6 +913,8 @@ export function furnitureParts(item: ResolvedFurniture, floor: number): Furnitur
     case "TABLE": return main(table(item, frame, H));
     case "DESK": return main(desk(frame, H));
     case "CABINET": return main(cabinet(frame, H));
+    case "WALL_CABINET": return main(wallCabinet(frame, Math.min(H, ceiling)));
+    case "HOOD": return main(hood(frame, Math.min(H, ceiling), Number.isFinite(ceiling) ? ceiling : H));
     case "SINK": return main(sink(frame, H));
     case "OVEN": return main(oven(frame, H));
     case "ISLAND": return main(island(item, frame, H));
