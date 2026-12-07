@@ -56,10 +56,12 @@ import {
   TALL_FURNITURE,
   UNDER_HOOKS,
   WARDROBE_MIN_DEPTH,
+  WALL_HUNG,
+  WALL_UNITS_SOURCE,
   WARDROBE_WALL_GAP,
   WINDOW_CLEARANCE
 } from "./defaults.js";
-import { HOOKS_LINE } from "./heights.js";
+import { HOOD_BOTTOM, HOOKS_LINE, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS } from "./heights.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
 import { FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "./types.js";
@@ -76,12 +78,15 @@ import { SPEC_VERSION, SUPPORTED_VERSIONS } from "./version.js";
 /** Where the guide is, for the language to point to. */
 const GUIDE_REF = "the guide (plandl guide, or plandl.org/guide.txt)";
 
+/** The furniture tables' first column is as wide as the longest type's name. */
+const TYPE_COLUMN = Math.max(...FURNITURE_TYPES.map((type) => type.length));
+
 const furnitureTable = FURNITURE_TYPES
-  .map((type) => `  ${type.padEnd(11)} depth ${ROUND_PLANTS.includes(type) ? "= WIDTH" : `${String(FURNITURE_DEPTHS[type]).padStart(4)}mm`}  width ${FURNITURE_TYPICAL_WIDTHS[type]}`)
+  .map((type) => `  ${type.padEnd(TYPE_COLUMN)} depth ${ROUND_PLANTS.includes(type) ? "= WIDTH" : `${String(FURNITURE_DEPTHS[type]).padStart(4)}mm`}  width ${FURNITURE_TYPICAL_WIDTHS[type]}`)
   .join("\n");
 
 const clearanceTable = FURNITURE_TYPES
-  .map((type) => `  ${type.padEnd(11)} ${String(FURNITURE_CLEARANCES[type].depth).padStart(4)}mm  ${FURNITURE_CLEARANCES[type].reason}`)
+  .map((type) => `  ${type.padEnd(TYPE_COLUMN)} ${String(FURNITURE_CLEARANCES[type].depth).padStart(4)}mm  ${FURNITURE_CLEARANCES[type].reason}`)
   .join("\n");
 
 const wallTable = DEFAULT_DEFINITIONS
@@ -478,6 +483,18 @@ FURNITURE
     HOOKS WALL=Hall_LEFT OFFSET=300mm WIDTH=1m
     SHOE_BENCH WALL=Hall_LEFT OFFSET=300mm WIDTH=1m
   Any other piece under HOOKS overlaps them.
+- WALL_CABINET is a run of kitchen wall units (upper cabinets), hung on the wall ${WALL_CABINET_BOTTOM}mm up (550mm over the worktop) to
+  ${FURNITURE_HEIGHTS.WALL_CABINET}mm, ${FURNITURE_DEPTHS.WALL_CABINET}mm deep. HOOD is a chimney cooker hood over an OVEN's hob: its canopy ${HOOD_BOTTOM}mm up (650mm over
+  the hob), ${FURNITURE_DEPTHS.HOOD}mm deep, its chimney up to the ceiling. Neither takes floor, so they hang over the base units, the
+  SINK and the OVEN on the same wall; plans draw them dashed:
+    CABINET WALL=Kitchen_TOP OFFSET=0mm WIDTH=1.2m
+    OVEN WALL=Kitchen_TOP OFFSET=1.2m WIDTH=600mm
+    CABINET WALL=Kitchen_TOP OFFSET=1.8m WIDTH=1.2m
+    WALL_CABINET WALL=Kitchen_TOP OFFSET=0mm WIDTH=1.05m
+    HOOD WALL=Kitchen_TOP OFFSET=1.05m WIDTH=900mm
+    WALL_CABINET WALL=Kitchen_TOP OFFSET=1.95m WIDTH=1.05m
+  They overlap only tall furniture (${TALL_FURNITURE.join(", ")}) and each other. A HOOD hangs over the whole width of an
+  OVEN on its wall, and neither hangs in front of a window on its wall: stop the run at the window's edge.
 - BENCH is a bench, also a sauna's bench; HEATER is a sauna heater. POOL, TREE, BUSH, FLOWERS and BARBECUE are
   described under SAUNAS, POOLS AND GARAGES and GARDENS.
 `;
@@ -589,6 +606,10 @@ FURNITURE
 - A TV_STAND keeps a ${FURNITURE_CLEARANCES.TV_STAND.depth}mm viewing zone in front; seat a sofa facing it about 2-3m from the screen: on the
   opposite wall, or on the same side with PADDING so it stands free.
 - HOOKS keep ${FURNITURE_CLEARANCES.HOOKS.depth}mm in front for the coats and someone taking one, and block a window like tall furniture.
+- WALL_CABINET and HOOD hang over the base units, the SINK and the OVEN, whose work aisle serves them. A HOOD that does not
+  hang over the whole width of an OVEN on its wall is HOOD_NOT_OVER_OVEN, and the message gives the OFFSET and WIDTH that
+  centre it; either one in front of a window on its wall is HANGS_OVER_WINDOW. Doors still sweep and land under them, and
+  curtains still hang there.
 - BED nightstands count as part of the bed for overlaps and clearances.
 
 CLEARANCES
@@ -621,6 +642,8 @@ ${showerTable}
 - WINDOW keeps ${WINDOW_CLEARANCE}mm in front of it free of tall furniture (${TALL_FURNITURE.join(", ")}), to let in light and reach it.
   Low furniture such as a desk, a bed, a sofa, a TV stand or a counter may stand under a window, but not in front of a
   TALL=TRUE window, which reaches the floor: its clearance is kept free of all furniture.
+- ${WALL_HUNG.join(" and ")} hang on the wall and take no floor: they may hang in any piece's clearance or a window's, but not in a
+  door's landing.
 - CLEARANCE=length overrides the depth on every side and corner the item has one; CLEARANCE=0 turns it off.
 - plandl compile --clearances shades every clearance: furniture amber, doors and openings green, windows blue.
 
@@ -657,6 +680,7 @@ check --strict exits with an error when there are warnings.
 
 SOURCES
 - Carports: ${CARPORT_SOURCE}.
+- Kitchen wall units and hoods: ${WALL_UNITS_SOURCE}.
 - Saunas: ${SAUNA_SOURCE}.
 - Pools: ${POOL_SOURCE}.
 - Garages: ${GARAGE_SOURCE}.
