@@ -73,6 +73,8 @@ const PANE_GLOW = 1.6;
 /** How strong the window light on the ground is at night, at its brightest by the wall. */
 const GLOW_STRENGTH = 0.65;
 const PANE_OPACITY = { day: 0.25, night: 0.75 };
+/** A car's lamps at night: its headlights' cool white and its tail lights' red, and how brightly each glows. */
+const CAR_LAMPS = { lens: { colour: "#eef4ff", glow: 2.4 }, brake: { colour: "#ff2a12", glow: 1.8 } } as const;
 
 /** The field of view from outside and while walking, degrees; and how long the camera takes between views, ms. */
 const VIEW_FOV = 40;
@@ -124,7 +126,9 @@ const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; meta
   metal: { colour: "#c9cdd2", roughness: 0.3, metalness: 0.85 },
   dark: { colour: "#2b2f35", roughness: 0.45, metalness: 0.1 },
   car: { colour: "#2f5d9a", roughness: 0.28, metalness: 0.55 },
-  brake: { colour: "#b3261e", roughness: 0.4 },
+  brake: { colour: "#b3261e", roughness: 0.25 },
+  tint: { colour: "#1a2129", roughness: 0.08, metalness: 0.6 },
+  lens: { colour: "#eef2f5", roughness: 0.12, metalness: 0.2 },
   water: { colour: "#3f93c4", roughness: 0.05, opacity: 0.85 },
   foliage: { colour: "#5e8a46", roughness: 0.9 },
   leaf: { colour: "#76a052", roughness: 0.9 },
@@ -406,6 +410,11 @@ export class PlanViewer3D {
     const pane = this.materials.get("pane")!;
     pane.emissive.setRGB(warm.r, warm.g, warm.b, SRGBColorSpace);
     pane.emissiveIntensity = 0;
+    for (const [name, lamp] of Object.entries(CAR_LAMPS) as Array<[keyof typeof CAR_LAMPS, (typeof CAR_LAMPS)[keyof typeof CAR_LAMPS]]>) {
+      const material = this.materials.get(name)!;
+      material.emissive.set(lamp.colour);
+      material.emissiveIntensity = 0;
+    }
     this.glowMaterial = new MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2 });
     this.glowMaterial.color.setRGB(warm.r, warm.g, warm.b, SRGBColorSpace);
     this.resize = new ResizeObserver(() => this.fit());
@@ -1020,9 +1029,13 @@ export class PlanViewer3D {
    * The house lit from inside, `on` from 0 by day to 1 at night: the window panes glow, light falls on the ground
    * outside them, and a lamp lights each room on the storeys shown, the largest rooms first up to the lamp limit.
    * The glow is the lamplight seen from outside. From inside, `walking`, a window at night shows the dark outside,
-   * so its panes stay as clear as by day and do not glow: both faces of a pane share one material.
+   * so its panes stay as clear as by day and do not glow: both faces of a pane share one material. A car's lamps come
+   * on with the house's, seen from outside and inside alike.
    */
   private lightHouse(on: number, cut: number, walking: boolean): void {
+    for (const [name, lamp] of Object.entries(CAR_LAMPS) as Array<[keyof typeof CAR_LAMPS, (typeof CAR_LAMPS)[keyof typeof CAR_LAMPS]]>) {
+      this.materials.get(name)!.emissiveIntensity = on * lamp.glow;
+    }
     const pane = this.materials.get("pane")!;
     const glow = walking ? 0 : on;
     pane.emissiveIntensity = glow * PANE_GLOW;

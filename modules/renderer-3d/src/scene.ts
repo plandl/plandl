@@ -82,6 +82,8 @@ export type Material =
   | "metal"
   | "dark"
   | "brake"
+  | "tint"
+  | "lens"
   | "lawn"
   | "ceiling"
   | "soil"
@@ -93,13 +95,28 @@ export type Material =
  * How the viewer draws a part inside the box of its footprint and heights. Without one it is a plain prism. `rounded`:
  * a convex footprint with its edges rounded off by `radius`; `round`: a curved side, for a footprint that is a circle
  * or an oval in short pieces; `ellipsoid`: an ellipsoid filling the box, bumped in by up to `rough` of its radius;
- * `roller`: a cylinder lying along the footprint's first edge. `taper` scales a prism's top face about its middle.
+ * `roller`: a cylinder lying along the footprint's first edge; `loft`: a skin through the cross-sections `sections`
+ * (a car's body). `taper` scales a prism's top face about its middle.
  */
 export interface Form {
-  shape?: "rounded" | "round" | "ellipsoid" | "roller";
+  shape?: "rounded" | "round" | "ellipsoid" | "roller" | "loft";
   radius?: number;
   taper?: number;
   rough?: number;
+  /** For `roller`: how many flat sides its curve is drawn with, 20 without it. */
+  segments?: number;
+  /** For `loft`: its cross-sections, along the footprint's second edge. */
+  sections?: LoftSection[];
+}
+
+/**
+ * One cross-section of a `loft`: at `v` along the footprint's second edge (0 at its first corner, 1 at its far end), a
+ * closed ring of points `[u, w]`, u along the first edge and w up from bottom to top, each 0 to 1 of the box. Every
+ * section of a loft has as many points, and the loft joins point k of each to point k of the next.
+ */
+export interface LoftSection {
+  v: number;
+  ring: Array<[number, number]>;
 }
 
 /** One piece of what a solid looks like: a footprint raised between two heights, of one material, in some form. */
