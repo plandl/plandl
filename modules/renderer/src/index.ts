@@ -1,5 +1,5 @@
 import { allSpaces, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, spaceOutline, stairDrawing, stairReaches, storeyPlan, wallPoints } from "@plandl/core";
-import type { Point, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core";
+import type { Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
 import { renderFurniture } from "./furniture.js";
@@ -749,7 +749,15 @@ function drawPart(
     output.push(polygon(gap, frame, 'fill="white" stroke="none"'));
     output.push(line(gap[0]!, gap[3]!, frame, 'stroke="#4a5568" stroke-width="18"'));
     output.push(line(gap[1]!, gap[2]!, frame, 'stroke="#4a5568" stroke-width="18"'));
-    if (opening.type === "WINDOW") {
+    if (opening.type === "WINDOW" && opening.tall) {
+      // A tall window has no sill: the cut shows glass reaching the floor, tinted across the wall, with no sill lines
+      // on the faces, and the glass doubled in the middle of the wall, where it stands.
+      const middle = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+      const [from, to] = [middle(gap[0]!, gap[3]!), middle(gap[1]!, gap[2]!)];
+      output.push(polygon(gap, frame, 'fill="#bee3f8" stroke="none"'));
+      output.push(line(from, to, frame, 'stroke="#3182ce" stroke-width="48"'));
+      output.push(line(from, to, frame, 'stroke="#bee3f8" stroke-width="16"'));
+    } else if (opening.type === "WINDOW") {
       output.push(line(opening.start, opening.end, frame, 'stroke="#3182ce" stroke-width="24"'));
       if (opening.wallThickness > 0) {
         output.push(line(gap[0]!, gap[1]!, frame, 'stroke="#3182ce" stroke-width="18"'));
@@ -779,8 +787,9 @@ function drawPart(
     if (opening.curtains) output.push(curtainSymbol(opening.curtains, frame));
   }
   if (options.clearances) output.push(clearanceOverlay(plan, frame));
-  // Trees last: their crowns spread overhead, over the furniture beneath them.
-  for (const furniture of [...plan.furniture.filter((item) => item.type !== "TREE"), ...plan.furniture.filter((item) => item.type === "TREE")]) {
+  // Hooks on the wall over the bench beneath them, and trees last: their crowns spread overhead.
+  const overhead = (item: ResolvedFurniture): number => item.type === "TREE" ? 2 : item.type === "HOOKS" ? 1 : 0;
+  for (const furniture of [...plan.furniture].sort((a, b) => overhead(a) - overhead(b))) {
     output.push(renderFurniture(furniture, frame));
   }
   if (options.grid) output.push(gridOverlay(plan, frame, planBounds, gridRadius, options.units ?? "metric"));

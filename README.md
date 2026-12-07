@@ -54,8 +54,8 @@ node modules/cli/dist/cli.js check examples/open-plan.plandl
 node modules/cli/dist/cli.js infer examples/open-plan.plandl
 node modules/cli/dist/cli.js compile examples/open-plan.plandl -o open-plan.svg --grid
 node modules/cli/dist/cli.js compile examples/two-storey.plandl -o upper.svg --storey Upper
-node modules/cli/dist/cli.js compile examples/reference-house.plandl -o clearances.svg --clearances
-node modules/cli/dist/cli.js png examples/reference-house.plandl -o reference-house.png
+node modules/cli/dist/cli.js compile examples/three-bedroom-house.plandl -o clearances.svg --clearances
+node modules/cli/dist/cli.js png examples/three-bedroom-house.plandl -o three-bedroom-house.png
 ```
 
 Other commands:
@@ -178,7 +178,7 @@ VERSION 1.0
 GRID LINES_X=[2m,16m,30m,42m] LINES_Y=[3m,16m,22m]
 TERRACE NAME=Path X=[0,4] Y=[0,1]
 PLAN NAME=CarportHouse HASH=2AhYb6bjWSN5ernsmX7oAu1MxZbiiJBHSumT8v2gE5A5 X=1 Y=1
-PLAN NAME=PorchHouse HASH=2ucWvGknYkWfvnKWCc8W96gTY4yKdyyVdcLWCr3Nq1wC X=2 Y=1 ROTATE=90
+PLAN NAME=PorchHouse HASH=3ohKomBaDbV8VT5WzXchbor38Vd1s4v6isui7mk4H2Wn X=2 Y=1 ROTATE=90
 PLAN NAME=CornerHouse HASH=9bgQZ5UtSD8eyMtqJmRPx8iu9iKhubeMB13EpuaoaeVm X=3 Y=1 ROTATE=270 MIRROR=TRUE
 ```
 
@@ -206,14 +206,14 @@ Inner and bearing walls are centered on grid lines. Outer walls put half the app
 
 ## Furniture
 
-The furniture commands are `BED`, `DESK`, `CABINET`, `SINK`, `FRIDGE`, `OVEN`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`:
+The furniture commands are `BED`, `DESK`, `CABINET`, `SINK`, `FRIDGE`, `OVEN`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `HOOKS`, `SHOE_BENCH`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`:
 
 ```text
 BED WALL=Bedroom_BOTTOM OFFSET=1m PADDING=50mm WIDTH=1.8m
 SOFA WALL=Living_TOP OFFSET=500mm WIDTH=2.5m DEPTH=900mm
 ```
 
-`BED` takes `NIGHTSTANDS=START|END|BOTH`, nightstands that are part of the bed. `SOFA` takes `CORNER=START|END` for an L-shaped corner sofa or `CHAISE=START|END` for a chaise longue, with an optional `RETURN` for how far that end reaches from the wall. `TABLE` takes `CHAIRS=[FRONT,START,END]`, the sides chairs stand on; leave out `BACK` to stand it against its wall. `SHAPE=ROUND` makes the top a circle `WIDTH` across, and `SHAPE=OVAL` a stadium `WIDTH` long and `DEPTH` deep, with chairs spaced round the edge and a ring of clear floor round it. `ARMCHAIR` is a single seat, `TV_STAND` a low cabinet with the screen on it, and `LOUNGER` a sun lounger for terraces. A `WARDROBE` is 700 mm deep by default and never less than 600 mm. `CAR` parks in a carport or a garage. `BENCH` and `HEATER` furnish a sauna. `POOL` is a swimming pool on a terrace or in an untyped room, with a 1.2 m deck clear round it and `STEPS=START|END` for entry steps (a ladder without). `TREE`, `BUSH`, and `FLOWERS` grow on the plot (below), placed from its fence; a tree or a bush is round, `WIDTH` across, and only a tree's trunk stands on the ground. A `BARBECUE` stands on an open terrace or the plot and keeps anything that burns, the house wall included, 600 mm away.
+`BED` takes `NIGHTSTANDS=START|END|BOTH`, nightstands that are part of the bed. `SOFA` takes `CORNER=START|END` for an L-shaped corner sofa or `CHAISE=START|END` for a chaise longue, with an optional `RETURN` for how far that end reaches from the wall. `TABLE` takes `CHAIRS=[FRONT,START,END]`, the sides chairs stand on; leave out `BACK` to stand it against its wall. `SHAPE=ROUND` makes the top a circle `WIDTH` across, and `SHAPE=OVAL` a stadium `WIDTH` long and `DEPTH` deep, with chairs spaced round the edge and a ring of clear floor round it. `ISLAND` takes `STOOLS=FRONT|BACK`, counter stools along that long side, one per 600 mm of `WIDTH` or `SEATS=n`; the worktop overhangs 300 mm there and that side keeps 1.1 m clear. `ARMCHAIR` is a single seat, `TV_STAND` a low cabinet with the screen on it, and `LOUNGER` a sun lounger for terraces. A `WARDROBE` is 700 mm deep by default and never less than 600 mm. `CAR` parks in a carport or a garage. `HOOKS` is a row of coat hooks on the wall and `SHOE_BENCH` a seat over shoe shelves, which may stand under them. `BENCH` and `HEATER` furnish a sauna. `POOL` is a swimming pool on a terrace or in an untyped room, with a 1.2 m deck clear round it and `STEPS=START|END` for entry steps (a ladder without). `TREE`, `BUSH`, and `FLOWERS` grow on the plot (below), placed from its fence; a tree or a bush is round, `WIDTH` across, and only a tree's trunk stands on the ground. A `BARBECUE` stands on an open terrace or the plot and keeps anything that burns, the house wall included, 600 mm away.
 
 `WALL` combines a room name with `TOP`, `BOTTOM`, `LEFT`, or `RIGHT`, the room's sides as drawn. They are not compass directions, so a plan can be turned to suit its site without renaming anything. `OFFSET` and `WIDTH` run along the inner wall face from its lowest X or Y coordinate. `PADDING` defaults to zero. `DEPTH` extends into the room and uses the furniture type's standard depth when omitted.
 
@@ -237,7 +237,7 @@ DOOR WALL=Bedroom_LEFT OFFSET=1m WIDTH=0.8m HINGE=LEFT OPENING=INWARD
 OPENING WALL=Living_LEFT OFFSET=1m WIDTH=3m
 ```
 
-Openings use the same wall coordinates as furniture. `CURTAINS=TRUE` hangs curtains at a window: they take 150 mm from the wall and run 200 mm past each side, and furniture may not stand there. `HINGE` is `LEFT` or `RIGHT` as seen from inside the named room and defaults to `LEFT`. `OPENING` is `INWARD` or `OUTWARD` relative to that room and defaults to `INWARD`. `TYPE=SECTIONAL`, `ROLLER`, or `TILT` makes a door a garage door, which opens overhead with no hinge or swing: `DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm TYPE=SECTIONAL`.
+Openings use the same wall coordinates as furniture. `TALL=TRUE` takes a window's glass down to the floor, a French window or a floor-to-ceiling pane; nothing may stand in front of it. `CURTAINS=TRUE` hangs curtains at a window: they take 150 mm from the wall and run 200 mm past each side, and furniture may not stand there. `HINGE` is `LEFT` or `RIGHT` as seen from inside the named room and defaults to `LEFT`. `OPENING` is `INWARD` or `OUTWARD` relative to that room and defaults to `INWARD`. `TYPE=SECTIONAL`, `ROLLER`, or `TILT` makes a door a garage door, which opens overhead with no hinge or swing: `DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm TYPE=SECTIONAL`.
 
 A door on an inner wall generates a mirrored definition for the adjoining room. The compass side, hinge, and swing are reversed, and the offset is recomputed from the adjoining room's inner wall face. Resolved JSON includes explicit and inferred openings with an `inferred` flag. Leading `INFER DOOR`, `INFER WINDOW`, and `INFER OPENING` definitions are also accepted for generated source.
 
@@ -270,7 +270,7 @@ npm run site:serve
 
 ### Plans on plandl.com
 
-Every plan the site shows, the examples and each tutorial step, is also stored on [plandl.com](https://plandl.com/), the visual editor, so its viewer can offer an **Open in editor** link to `https://plandl.com/#<id>`. A plan's id is the base58 (Bitcoin alphabet) of the SHA-256 of its bytes, the plan file with LF line endings, so the build computes every id offline.
+Every plan the site shows, the examples and each tutorial step, is also stored on [plandl.com](https://plandl.com/), the visual editor, so its viewer can offer an **Open in editor** link to `https://plandl.com/edit#<id>`. A plan's id is the base58 (Bitcoin alphabet) of the SHA-256 of its bytes, the plan file with LF line endings, so the build computes every id offline.
 
 `npm run site:plans` posts each plan to `https://plandl.com/api/plans` one at a time, retries when plandl.com throttles (429), checks that the id it returns matches the computed one, and records the ids plandl.com confirmed it stores in `.cache/plandl-com-stored.json` (not committed). `npm run site:plans -- open-plan step-by-step/03-windows` uploads only those plans and keeps the recorded results for the rest. The hashing and upload code is shared with [`plandl publish`](https://plandl.org/docs/tooling/#commands) and lives in `modules/cli/src/plandl-com.ts`, so run `npm run build` first.
 

@@ -91,6 +91,18 @@ test("you walk round a pool, not into it", () => {
   assert.equal(walked.z, 0);
 });
 
+test("you bump into an island's stools, not just the island", () => {
+  // The island's front faces +x at x = 50 + 1.2m + 900mm = 2150mm; its stools reach 350mm past it, to 2500mm.
+  const scene = sceneOf(ROOM.replace("WINDOW", "ISLAND WALL=Room_LEFT OFFSET=600mm PADDING=1.2m WIDTH=1.8m STOOLS=FRONT\nWINDOW"));
+  const world = new WalkWorld(scene);
+  const stools = scene.solids.filter((solid) => solid.id.includes(":chair:"));
+  assert.equal(stools.length, 3);
+  const stool = centre(stools[1]);
+  // Walk left toward the middle stool from the right of the room: you stop before it, short of the island.
+  const walked = world.move({ x: 3400, y: stool.y, z: 0, heading: 0, pitch: 0 }, -2000, 0);
+  assert.ok(walked.x > 2500 && walked.x <= 2500 + BODY_RADIUS + 1, `stopped at ${walked.x}`);
+});
+
 test("every example has somewhere free to start on each storey", async () => {
   for (const file of readdirSync("examples").filter((name) => name.endsWith(".plandl"))) {
     // A site finds its placed plans in the folder next to it, as plandl check does.

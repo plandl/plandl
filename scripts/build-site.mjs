@@ -9,3 +9,9 @@ if (process.env.PLANDL_BASE_URL) {
   args.push("--baseURL", process.env.PLANDL_BASE_URL);
 }
 execFileSync(hugo, args, { stdio: "inherit" });
+// Fail the build when a page's <title> is over 60 characters or its meta description over 160.
+try {
+  execFileSync(process.execPath, ["scripts/check-meta.mjs", "docs/public"], { stdio: "inherit" });
+} catch {
+  process.exit(1);
+}

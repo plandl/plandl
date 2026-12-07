@@ -5,6 +5,8 @@ description: "Compound rooms in PlanDL: MERGE joins rectangles into one L-shaped
 aliases:
   - /auto-extend/
   - /compound-rooms/
+images: ["/og/examples/auto-extend.png"]
+imageAlt: "PlanDL plan: bedroom with a merged wardrobe"
 ---
 
 {{< plandl-view name="auto-extend" alt="Bedroom with a merged wardrobe" source=true >}}

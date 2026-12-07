@@ -152,6 +152,8 @@ export const FURNITURE_TYPES = [
   "SHOWER",
   "BATHTUB",
   "WARDROBE",
+  "HOOKS",
+  "SHOE_BENCH",
   "WASHER",
   "DISHWASHER",
   "LOUNGER",
@@ -213,6 +215,9 @@ export interface FurnitureDefinition extends DefinitionBase {
   chairs?: FurnitureFace[];
   /** TABLE SHAPE=ROUND|OVAL: a round or oval top. Omitted for the plain rectangle. */
   shape?: TableShape;
+  /** ISLAND STOOLS=FRONT|BACK: the long side bar stools stand on, and SEATS=n, how many, as written. */
+  stools?: "FRONT" | "BACK";
+  seats?: Scalar;
   /** SOFA with CORNER or CHAISE: how far that end reaches from the wall. */
   reach?: Scalar;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
@@ -254,6 +259,8 @@ export interface OpeningDefinition extends DefinitionBase {
   doorType?: GarageDoorType;
   /** WINDOW CURTAINS=TRUE: curtains hang in front of the window and take floor. */
   curtains?: boolean;
+  /** WINDOW TALL=TRUE: the glass reaches down to the floor, with no sill and no wall under it. */
+  tall?: boolean;
   /** CLEARANCE: how deep the clear floor in front of it is. 0 means none. */
   clearance?: Scalar;
   isInferred: boolean;
@@ -472,6 +479,8 @@ export interface ResolvedFurniture {
   chairs?: FurnitureFace[];
   /** TABLE: a round or oval top, drawn and checked by its real shape. Omitted for a rectangular one. */
   shape?: TableShape;
+  /** ISLAND: the long side its bar stools stand on, and how many (SEATS, or one per 600mm of WIDTH). */
+  stools?: { side: "FRONT" | "BACK"; count: number };
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
   /** POOL: the end with entry steps; omitted for a pool entered by a ladder. */
@@ -506,9 +515,11 @@ export interface ResolvedOpening {
   faces: { inside: number; outside: number };
   /** Windows with CURTAINS=TRUE: the floor the curtains take, along the inner wall face. */
   curtains?: Point[];
+  /** WINDOW TALL=TRUE: the glass reaches down to the floor, and nothing may stand in front of it. */
+  tall?: true;
   /**
    * Doors and openings: a landing on each side that has a space. Windows: the floor in front, which only tall
-   * furniture (TALL_FURNITURE) may not take.
+   * furniture (TALL_FURNITURE) may not take, and no furniture at all in front of a TALL window.
    */
   clearance: ResolvedClearance[];
   inferred: boolean;

@@ -2,13 +2,15 @@
 title: Two-storey house
 seoTitle: "Two-storey house: storeys, a stair, and a porch"
 description: "A two-storey house in PlanDL: two storeys on one grid, a half-turn stair with two flights and a landing, and a porch, passing plandl check --strict."
+images: ["/og/examples/two-storey.png"]
+imageAlt: "PlanDL plan of a two-storey house, ground and upper storeys side by side, joined by a two-flight stair"
 ---
 
 {{< plandl-view name="two-storey" alt="PlanDL plan of a two-storey house, ground and upper storeys side by side, joined by a two-flight stair" source=true >}}
 
 This is a schematic two-storey house on a 10 × 10 m block, with an entrance porch at the bottom of the plan. Use the **Storey** menu under the drawing to show one storey at a time.
 
-- **Ground** (3.2 m floor to floor): a hall from the porch to the foot of the stair and on into the living room, a boiler room, a pantry off the kitchen, a guest shower room, a guest bedroom, and a living room with an open L-shaped kitchen.
+- **Ground** (3.2 m floor to floor): a hall from the porch to the foot of the stair and on into the living room, with coat hooks over a shoe bench inside the front door, a boiler room, a pantry off the kitchen, a guest shower room, a guest bedroom, and a living room with an open L-shaped kitchen.
 - **Upper** (2.8 m): a landing at the head of the stair, a main bedroom with its own bathroom and dressing room, two more bedrooms, a family bathroom, and a linen store.
 
 Both storeys share one `GRID`, so every wall of the upper storey stands on a grid line of the ground storey. `STOREY` lines start each floor, and every room, door, window, and piece of furniture after one belongs to it. Room names are unique across the house, so `Master_BOTTOM` and `DOOR BETWEEN=[Landing,Master]` need no storey prefix.

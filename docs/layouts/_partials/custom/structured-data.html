@@ -1,0 +1,126 @@
+{{- /* JSON-LD for every page, as one @graph. PlanDL is a single Organization, https://plandl.org/#organization, which
+       plandl.com's own markup names as its publisher too. The front page describes it in full, with the site, the
+       source code and the CLI; every other page refers to it by @id as the publisher of the page, which is a
+       BlogPosting (blog posts), a TechArticle (docs pages) or a WebPage, followed by its breadcrumb trail.
+       Every value goes through jsonify, so text from front matter is escaped. */ -}}
+{{- $home := site.Home.Permalink }}
+{{- $orgID := printf "%s#organization" $home }}
+{{- $siteID := printf "%s#website" $home }}
+{{- $personID := printf "%s#author" $home }}
+{{- $logo := dict "@type" "ImageObject" "url" ("android-chrome-512x512.png" | absURL) "width" 512 "height" 512 }}
+{{- $person := dict "@type" "Person" "@id" $personID "name" site.Params.author.name "url" site.Params.author.url }}
+{{- $github := "https://github.com/plandl/plandl" }}
+{{- $npm := "https://www.npmjs.com/package/plandl" }}
+{{- $graph := slice }}
+
+{{- if .IsHome }}
+  {{- $graph = $graph | append (dict
+    "@type" "Organization"
+    "@id" $orgID
+    "name" site.Title
+    "url" $home
+    "logo" $logo
+    "description" site.Params.description
+    "founder" $person
+    "sameAs" (slice $github $npm "https://plandl.com/" "https://www.skills.sh/plandl/plandl")
+  ) }}
+  {{- $graph = $graph | append (dict
+    "@type" "WebSite"
+    "@id" $siteID
+    "url" $home
+    "name" site.Title
+    "description" site.Params.description
+    "inLanguage" "en"
+    "publisher" (dict "@id" $orgID)
+    "author" (dict "@id" $personID)
+  ) }}
+  {{- $graph = $graph | append (dict
+    "@type" "SoftwareSourceCode"
+    "@id" (printf "%s#source" $home)
+    "name" site.Title
+    "description" site.Params.description
+    "url" $home
+    "codeRepository" $github
+    "sameAs" (slice $github $npm)
+    "programmingLanguage" "TypeScript"
+    "runtimePlatform" "Node.js"
+    "license" "https://opensource.org/licenses/MIT"
+    "author" (dict "@id" $personID)
+    "publisher" (dict "@id" $orgID)
+    "targetProduct" (dict "@id" (printf "%s#cli" $home))
+  ) }}
+  {{- $graph = $graph | append (dict
+    "@type" "SoftwareApplication"
+    "@id" (printf "%s#cli" $home)
+    "name" "plandl CLI"
+    "description" "The plandl command: checks PlanDL floor plans, renders them as SVG or PNG, and prints the language specification for agents."
+    "url" ("docs/tooling/" | absURL)
+    "applicationCategory" "DeveloperApplication"
+    "operatingSystem" "any (Node.js)"
+    "downloadUrl" $npm
+    "installUrl" $npm
+    "license" "https://opensource.org/licenses/MIT"
+    "offers" (dict "@type" "Offer" "price" "0" "priceCurrency" "USD")
+    "author" (dict "@id" $personID)
+    "publisher" (dict "@id" $orgID)
+  ) }}
+{{- else }}
+  {{- $publisher := dict "@type" "Organization" "@id" $orgID "name" site.Title "url" $home "logo" $logo }}
+  {{- $description := partial "utils/page-description.html" . | replaceRE `\s+` " " | strings.TrimSpace }}
+  {{- $isPost := and (eq .Section "blog") .IsPage }}
+  {{- $isDoc := eq .Section "docs" }}
+  {{- $node := dict
+    "@id" (printf "%s#page" .Permalink)
+    "url" .Permalink
+    "name" (.Params.seoTitle | default .Title)
+    "description" $description
+    "inLanguage" "en"
+    "isPartOf" (dict "@type" "WebSite" "@id" $siteID "name" site.Title "url" $home)
+    "publisher" $publisher
+  }}
+  {{- /* breadcrumb is a WebPage property: an article carries it on the WebPage it is the main entity of. */ -}}
+  {{- $breadcrumb := dict "@id" (printf "%s#breadcrumb" .Permalink) }}
+  {{- if or $isPost $isDoc }}
+    {{- /* The image: the page's first `images` entry (a page resource or a path under static/), else params.images,
+           else the logo. */ -}}
+    {{- $image := $logo.url }}
+    {{- with or .Params.images site.Params.images }}
+      {{- $src := index . 0 }}
+      {{- with $.Resources.GetMatch $src }}
+        {{- $image = .Permalink }}
+      {{- else }}
+        {{- $image = strings.TrimPrefix "/" $src | absURL }}
+      {{- end }}
+    {{- end }}
+    {{- $node = merge $node (dict
+      "@type" (cond $isPost "BlogPosting" "TechArticle")
+      "headline" .Title
+      "author" $person
+      "image" $image
+      "mainEntityOfPage" (dict "@type" "WebPage" "@id" .Permalink "breadcrumb" $breadcrumb)
+    ) }}
+    {{- $iso8601 := "2006-01-02T15:04:05-07:00" }}
+    {{- $published := .PublishDate }}
+    {{- if not $published.IsZero }}
+      {{- $node = merge $node (dict "datePublished" ($published.Format $iso8601)) }}
+    {{- end }}
+    {{- /* The last commit to touch the page (enableGitInfo), never earlier than the publication date. */ -}}
+    {{- $modified := .Lastmod }}
+    {{- if and (not $published.IsZero) ($modified.Before $published) }}
+      {{- $modified = $published }}
+    {{- end }}
+    {{- if not $modified.IsZero }}
+      {{- $node = merge $node (dict "dateModified" ($modified.Format $iso8601)) }}
+    {{- end }}
+  {{- else }}
+    {{- $node = merge $node (dict "@type" (cond .IsPage "WebPage" "CollectionPage") "breadcrumb" $breadcrumb) }}
+  {{- end }}
+  {{- $graph = $graph | append $node }}
+
+  {{- $items := slice }}
+  {{- range $i, $p := .Ancestors.Reverse | append . }}
+    {{- $items = $items | append (dict "@type" "ListItem" "position" (add $i 1) "name" (cond $p.IsHome "Home" ($p.LinkTitle)) "item" $p.Permalink) }}
+  {{- end }}
+  {{- $graph = $graph | append (dict "@type" "BreadcrumbList" "@id" (printf "%s#breadcrumb" .Permalink) "itemListElement" $items) }}
+{{- end }}
+<script type="application/ld+json">{{ dict "@context" "https://schema.org" "@graph" $graph | jsonify | safeJS }}</script>

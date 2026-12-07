@@ -2,6 +2,8 @@
 title: Stair shapes
 seoTitle: "Stair shapes: L, C and U stairs, landings, winders"
 description: "PlanDL stairs that turn: L stairs with a landing or winders, C stairs that turn twice, and a U stair with winders, each joining two storeys and passing check."
+images: ["/og/examples/stair-shapes.png"]
+imageAlt: "PlanDL plan of a living room with five stairs: two L stairs along the top, two C stairs and a U stair along the bottom, each rising to its own bedroom"
 ---
 
 {{< plandl-view name="stair-shapes" alt="PlanDL plan of a living room with five stairs: two L stairs along the top, two C stairs and a U stair along the bottom, each rising to its own bedroom" source=true >}}

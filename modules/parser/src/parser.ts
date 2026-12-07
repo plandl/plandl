@@ -59,7 +59,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "PLAN") return { explicit: ["NAME", "LABEL", "HASH", "X", "Y", "ROTATE", "MIRROR"], inferred: ["OUTER_DIMENSIONS", "AREA"] };
   if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
-  if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "CURTAINS", "CLEARANCE"], inferred: [] };
+  if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "TALL", "CURTAINS", "CLEARANCE"], inferred: [] };
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS"], inferred: ["DEPTH"] };
@@ -67,6 +67,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
   if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, ...SHOWER_SHAPES], inferred: ["DEPTH"] };
   if (command === "POOL") return { explicit: [...FURNITURE_FIELDS, "STEPS"], inferred: ["DEPTH"] };
+  if (command === "ISLAND") return { explicit: [...FURNITURE_FIELDS, "STOOLS", "SEATS"], inferred: ["DEPTH"] };
   // A TREE or BUSH is round, WIDTH across, so it takes no DEPTH.
   if (command === "TREE" || command === "BUSH") return { explicit: FURNITURE_FIELDS.filter((field) => field !== "DEPTH"), inferred: [] };
   if ((FURNITURE_TYPES as readonly string[]).includes(command)) return { explicit: FURNITURE_FIELDS, inferred: ["DEPTH"] };
@@ -682,6 +683,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (swing !== undefined && swing !== "INWARD" && swing !== "OUTWARD") invalid("OPENING", "INWARD or OUTWARD");
     const curtains = stringValue(fields.CURTAINS);
     if (fields.CURTAINS !== undefined && curtains !== "TRUE" && curtains !== "FALSE") invalid("CURTAINS", "TRUE or FALSE");
+    // TALL=TRUE: a window whose glass reaches down to the floor, a French window or a floor-to-ceiling pane.
+    const tall = stringValue(fields.TALL);
+    if (fields.TALL !== undefined && tall !== "TRUE" && tall !== "FALSE") invalid("TALL", "TRUE or FALSE: TRUE takes the glass down to the floor");
     // TYPE=SECTIONAL|ROLLER|TILT: a garage door, which opens overhead and has no hinge or swing; HINGED is the default.
     const doorType = stringValue(fields.TYPE);
     if (fields.TYPE !== undefined && !(DOOR_TYPES as readonly string[]).includes(doorType ?? "")) {
@@ -707,6 +711,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       hinge: hinge as "LEFT" | "RIGHT" | undefined,
       swing: swing as "INWARD" | "OUTWARD" | undefined,
       curtains: curtains === "TRUE" ? true : undefined,
+      ...(tall === "TRUE" ? { tall: true } : {}),
       ...(overhead ? { doorType: doorType as "SECTIONAL" | "ROLLER" | "TILT" } : {}),
       clearance,
       isInferred: inferredDefinition,
@@ -765,6 +770,18 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   // POOL STEPS=START|END: entry steps across that end of the pool; without it, a ladder.
   const steps = stringValue(fields.STEPS);
   if (fields.STEPS !== undefined && steps !== "START" && steps !== "END") invalid("STEPS", "START or END, the end of the pool with the entry steps");
+  // ISLAND STOOLS=FRONT|BACK: bar stools along that long side; SEATS=n sets how many (by default one per 600mm).
+  const stools = stringValue(fields.STOOLS);
+  if (fields.STOOLS !== undefined && stools !== "FRONT" && stools !== "BACK") {
+    invalid("STOOLS", "FRONT or BACK, the long side of the island the stools stand at: FRONT away from its wall, BACK toward it");
+  }
+  const seats = scalar(fields.SEATS);
+  if (fields.SEATS !== undefined && (!seats || seats.unit !== undefined || !Number.isInteger(seats.value) || seats.value < 1)) {
+    invalid("SEATS", "a whole number of stools, at least 1, such as SEATS=3");
+  }
+  if (fields.SEATS !== undefined && fields.STOOLS === undefined) {
+    parser.error("MISSING_PARAMETER", "ISLAND SEATS is how many stools stand at it: write STOOLS=FRONT or STOOLS=BACK too, the side they stand at.", keywordToken);
+  }
   if (fields.CORNER !== undefined && fields.CHAISE !== undefined) {
     parser.error("CONFLICTING_PARAMETERS", "SOFA takes CORNER or CHAISE, not both.", keywordToken);
   }
@@ -790,6 +807,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     reach,
     enclosure,
     ...(steps === "START" || steps === "END" ? { steps } : {}),
+    ...(stools === "FRONT" || stools === "BACK" ? { stools } : {}),
+    ...(seats ? { seats } : {}),
     inferred,
     location
   };

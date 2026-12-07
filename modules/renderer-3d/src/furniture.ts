@@ -2,6 +2,9 @@ import {
   attachedParts,
   CHAIR_SEAT_HEIGHT,
   FURNITURE_HEIGHTS,
+  islandStools,
+  HOOKS_HEM,
+  HOOKS_LINE,
   NIGHTSTAND_DEPTH,
   NIGHTSTAND_HEIGHT,
   NIGHTSTAND_WIDTH,
@@ -9,6 +12,8 @@ import {
   POOL_WATER_DROP,
   showerGeometry,
   SLAB_THICKNESS,
+  STOOL_SEAT_HEIGHT,
+  STOOL_SIZE,
   tableChairs,
   tableGeometry,
   TREE_CROWN_BASE,
@@ -273,10 +278,27 @@ function chair(frame: LocalFrame, centre: LocalPoint, out: LocalPoint): { footpr
   return { footprint: square(-half, -half, half, half).map((point) => frame.at(point.a, point.d)), parts };
 }
 
-/** The chairs round a TABLE, or the one in front of a DESK, where the 2D drawing puts them. */
+/** A backless counter stool: a round seat on a post, a footrest ring and a round foot. */
+function stool(frame: LocalFrame, centre: LocalPoint): { footprint: Point[]; parts: Part[]; top: number } {
+  const { a, d } = centre;
+  const half = STOOL_SIZE / 2;
+  const seat = STOOL_SEAT_HEIGHT;
+  const parts: Part[] = [
+    frame.ellipse("dark", a, d, half * 0.8, half * 0.8, 0, 15, { shape: "round", taper: 0.9 }, 24),
+    frame.ellipse("metal", a, d, 22, 22, 15, seat - 50, ROUND, 12),
+    frame.ellipse("metal", a, d, half * 0.72, half * 0.72, 260, 275, ROUND, 24),
+    frame.ellipse("dark", a, d, 60, 60, seat - 70, seat - 50, ROUND, 16),
+    frame.ellipse("wood", a, d, half - 10, half - 10, seat - 50, seat, { shape: "round", taper: 0.92 }, 28)
+  ];
+  const footprint = [frame.at(a - half, d - half), frame.at(a + half, d - half), frame.at(a + half, d + half), frame.at(a - half, d + half)];
+  return { footprint, parts, top: frame.floor + seat };
+}
+
+/** The chairs round a TABLE, the one in front of a DESK, or the stools at an ISLAND, where the 2D drawing puts them. */
 export function chairsOf(item: ResolvedFurniture, floor: number): Array<{ footprint: Point[]; parts: Part[]; top: number }> {
   const frame = LocalFrame.of(item, floor);
   const { width: W, depth: D } = item;
+  if (item.type === "ISLAND") return item.stools ? islandStools(W, D, item.stools).stools.map((centre) => stool(frame, centre)) : [];
   const reach = CHAIR / 2 - CHAIR_TUCK;
   const placed: Array<{ centre: LocalPoint; out: LocalPoint }> = [];
   if (item.type === "DESK") {
@@ -383,13 +405,23 @@ function cabinet(frame: LocalFrame, H: number): Part[] {
   return baseUnit(frame, H, true);
 }
 
-function island(frame: LocalFrame, H: number): Part[] {
+/**
+ * A kitchen island: plinth, carcass with drawers on its front, and a stone worktop. With STOOLS the carcass stops
+ * short of the stools' side, where the worktop overhangs it for knees, and the drawers face the other side, the
+ * cook's. It is built in a frame turned so the stools are at its back, and the drawers on its front.
+ */
+function island(item: ResolvedFurniture, frame: LocalFrame, H: number): Part[] {
   const { width: W, depth: D } = frame;
+  const layout = item.stools ? islandStools(W, D, item.stools) : undefined;
+  const [p0, p1, p2, p3] = item.footprint as [Point, Point, Point, Point];
+  const turned = item.stools?.side === "FRONT" ? new LocalFrame([p2, p3, p0, p1], W, D, frame.floor) : frame;
+  // The carcass, from its back in the turned frame: behind the overhang when there are stools.
+  const back = layout ? D - (layout.base.d1 - layout.base.d0) : 0;
   return [
-    frame.box("dark", PLINTH_RECESS, PLINTH_RECESS, W - PLINTH_RECESS, D - PLINTH_RECESS, 0, PLINTH),
-    frame.box("lacquer", 20, 20, W - 20, D - 20, PLINTH, H - WORKTOP),
-    frame.box("stone", 0, 0, W, D, H - WORKTOP, H, rounded(6)),
-    ...fronts(frame, 20, W - 20, D - 20, PLINTH, H - WORKTOP, Math.max(1, Math.round(W / 600)), "top")
+    turned.box("dark", PLINTH_RECESS, back + PLINTH_RECESS, W - PLINTH_RECESS, D - PLINTH_RECESS, 0, PLINTH),
+    turned.box("lacquer", 20, back + 20, W - 20, D - 20, PLINTH, H - WORKTOP),
+    turned.box("stone", 0, 0, W, D, H - WORKTOP, H, rounded(6)),
+    ...fronts(turned, 20, W - 20, D - 20, PLINTH, H - WORKTOP, Math.max(1, Math.round(W / 600)), "top")
   ];
 }
 
@@ -580,6 +612,90 @@ function bench(frame: LocalFrame, H: number): Part[] {
   return parts;
 }
 
+/**
+ * A row of coat hooks on the wall: a board up to H, a hook every 150mm or so at HOOKS_LINE, and a coat hanging down to
+ * HOOKS_HEM from some of them, at least 450mm apart and clear of the ends. All of it stays within its DEPTH.
+ */
+function hooks(frame: LocalFrame, H: number): Part[] {
+  const { width: W, depth: D } = frame;
+  const board = Math.min(22, D * 0.25);
+  const parts: Part[] = [frame.box("wood", 0, 0, W, board, HOOKS_LINE - 80, H, rounded(4))];
+  const count = Math.max(2, Math.round(W / 150));
+  const at = Array.from({ length: count }, (_, index) => W * (index + 0.5) / count);
+  for (const a of at) {
+    // The stem out from the board, and its tip turned up.
+    parts.push(frame.box("metal", a - 8, board, a + 8, D - 12, HOOKS_LINE - 10, HOOKS_LINE + 6, rounded(4)));
+    parts.push(frame.box("metal", a - 8, D - 24, a + 8, D - 6, HOOKS_LINE - 10, HOOKS_LINE + 40, rounded(4)));
+  }
+  let last = -Infinity;
+  let coats = 0;
+  for (const a of at) {
+    if (a < 200 || a > W - 200 || a - last < 450) continue;
+    last = a;
+    // Every other one a long coat and a shorter jacket, in two colours.
+    parts.push(...coat(frame, a, board + 4, D - 6, coats % 2 === 0 ? "soft" : "linen", HOOKS_HEM + (coats % 2) * 200));
+    coats += 1;
+  }
+  return parts;
+}
+
+/**
+ * A coat hung by its collar from the hook at `a`, flat against the wall between d0 and d1: a collar round the hook,
+ * rounded shoulders, a body oval in plan that flares out to its hem, and a sleeve down each side.
+ */
+function coat(frame: LocalFrame, a: number, d0: number, d1: number, material: Material, hem: number): Part[] {
+  const d = (d0 + d1) / 2;
+  const half = (d1 - d0) / 2;
+  const top = HOOKS_LINE - 30;
+  const shoulders = top - 150;
+  const cuff = Math.max(hem + 60, shoulders - 430);
+  return [
+    frame.box(material, a - 70, d0 + 8, a + 70, d1, top - 90, top + 10, { shape: "ellipsoid" }),
+    frame.box(material, a - 165, d0, a + 165, d1, shoulders - 90, top - 40, { shape: "ellipsoid" }),
+    frame.ellipse(material, a, d, 180, half, hem, shoulders, { shape: "round", taper: 0.8 }),
+    ...[-1, 1].map((side) => frame.ellipse(material, a + side * 168, d + half * 0.15, 42, half * 0.7, cuff, shoulders - 20, { shape: "round", taper: 1.15 }, 16))
+  ];
+}
+
+/**
+ * A shoe bench: two sides, a padded seat at H, and open shelves under it, divided into bays about 400mm wide with a
+ * pair of shoes in each.
+ */
+function shoeBench(frame: LocalFrame, H: number): Part[] {
+  const { width: W, depth: D } = frame;
+  const side = 18;
+  const cushion = 40;
+  const seat = H - cushion;
+  const shelf = (seat - 25) / 2;
+  const parts: Part[] = [
+    frame.box("wood", 0, 0, side, D, 0, seat - 20),
+    frame.box("wood", W - side, 0, W, D, 0, seat - 20),
+    frame.box("wood", 0, 0, W, D, seat - 20, seat, rounded(4)),
+    frame.box("soft", 10, 10, W - 10, D - 10, seat, H, rounded(15)),
+    frame.box("wood", side, 0, W - side, 12, 30, seat - 20),
+    frame.box("wood", side, 0, W - side, D - 10, 30, 48),
+    frame.box("wood", side, 0, W - side, D - 10, shelf, shelf + 18)
+  ];
+  const bays = Math.max(2, Math.round(W / 400));
+  const bay = (W - 2 * side) / bays;
+  for (let index = 1; index < bays; index += 1) {
+    const a = side + bay * index;
+    parts.push(frame.box("wood", a - 8, 12, a + 8, D - 10, 48, seat - 20));
+  }
+  // A pair of shoes in each bay, on the lower shelf and on the upper one, toes out.
+  const length = Math.min(260, D - 50);
+  for (let index = 0; index < bays; index += 1) {
+    const middle = side + bay * (index + 0.5);
+    const shoe = Math.min(95, bay / 2 - 20);
+    for (const [z, material] of [[48, "dark"], [shelf + 18, index % 2 === 0 ? "linen" : "dark"]] as const) {
+      for (const a of [middle - shoe - 6, middle + 6]) {
+        parts.push(frame.box(material, a, D - 20 - length, a + shoe, D - 20, z, z + Math.min(90, shelf - 70), rounded(30)));
+      }
+    }
+  }
+  return parts;
+}
+
 function heater(frame: LocalFrame, H: number): Part[] {
   const { width: W, depth: D } = frame;
   const casing = H * 0.78;
@@ -754,9 +870,11 @@ export function furnitureParts(item: ResolvedFurniture, floor: number): Furnitur
     case "CABINET": return main(cabinet(frame, H));
     case "SINK": return main(sink(frame, H));
     case "OVEN": return main(oven(frame, H));
-    case "ISLAND": return main(island(frame, H));
+    case "ISLAND": return main(island(item, frame, H));
     case "FRIDGE": return main(fridge(frame, H));
     case "WARDROBE": return main(wardrobe(frame, H));
+    case "HOOKS": return main(hooks(frame, H));
+    case "SHOE_BENCH": return main(shoeBench(frame, H));
     case "WASHER": return main(washer(frame, H, true));
     case "DISHWASHER": return main(washer(frame, H, false));
     case "TV_STAND": return main(tvStand(frame, H));

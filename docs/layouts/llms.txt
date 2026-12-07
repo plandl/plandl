@@ -4,7 +4,7 @@
 
 The complete language in one plain-text file, written for agents to read before writing a plan: [PlanDL specification]({{ "spec.txt" | absURL }}). The same text is printed by `plandl spec`. It describes PlanDL 1.0, a work in progress: features are still being added before 1.0 is released. Every plan starts with `VERSION 1.0`.
 {{ range where site.Sections "Params.llms" "ne" false }}
-## {{ .Title }}
+## {{ .LinkTitle }}
 
 - [{{ .Title }}]({{ .Permalink }}): {{ .Description }}
 {{- range where .RegularPages "Params.llms" "ne" false }}

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parsePlan } from "@plandl/parser";
-import { resolvePlan, tableChairs, tableGeometry } from "@plandl/core";
+import { islandStools, resolvePlan, STOOL_SEAT_HEIGHT, tableChairs, tableGeometry } from "@plandl/core";
 import { area, buildScene } from "@plandl/renderer-3d";
 import { ellipsoid, roller, rounded } from "../dist/mesh.js";
 
@@ -96,6 +96,38 @@ test("a round or oval table gets the chairs of its core geometry", () => {
   }
 });
 
+test("an island's stools are pieces of their own beside it, and its base stops short of them", () => {
+  const source = (stools) => [
+    "VERSION 1.0",
+    "GRID LINES_X=[5m] LINES_Y=[4m]",
+    "ROOM NAME=Room TYPE=LIVING X=[0,1] Y=[0,1]",
+    `ISLAND WALL=Room_LEFT OFFSET=1m PADDING=1.2m WIDTH=1800mm ${stools}`
+  ].join("\n") + "\n";
+  for (const side of ["FRONT", "BACK"]) {
+    const plan = load(source(`STOOLS=${side}`));
+    const item = plan.furniture[0];
+    const scene = buildScene(plan);
+    const stools = scene.solids.filter((solid) => solid.id.includes(":chair:"));
+    assert.equal(stools.length, islandStools(item.width, item.depth, item.stools).stools.length);
+    assert.equal(stools.length, 3);
+    // Room_LEFT: the island's front faces +x, from x = 50 + 1200 to 50 + 2100 (the room's inner face is at 50mm).
+    for (const stool of stools) {
+      const { x0, x1 } = bounds(stool.footprint);
+      // Each tucks 50mm under the worktop and reaches 350mm out from it.
+      assert.deepEqual([Math.round(x0), Math.round(x1)], side === "FRONT" ? [2100, 2500] : [900, 1300], `${side} stool`);
+      assert.equal(stool.top, STOOL_SEAT_HEIGHT);
+    }
+    // The carcass (lacquer) stops 300mm short of the stools' side; the worktop (stone) covers the whole island.
+    const parts = scene.solids.find((solid) => solid.id === `furniture@${item.location.line}`).parts;
+    const carcass = bounds(parts.find((part) => part.material === "lacquer").footprint);
+    const worktop = bounds(parts.find((part) => part.material === "stone").footprint);
+    assert.deepEqual([worktop.x0, worktop.x1], [1250, 2150]);
+    if (side === "FRONT") assert.ok(carcass.x1 <= 2150 - 300 + 1, `carcass reaches ${carcass.x1}`);
+    else assert.ok(carcass.x0 >= 1250 + 300 - 1, `carcass starts at ${carcass.x0}`);
+  }
+  assert.equal(buildScene(load(source(""))).solids.filter((solid) => solid.id.includes(":chair:")).length, 0);
+});
+
 test("wet rooms have tiled floors and a garage a concrete one", () => {
   const plan = load([
     "VERSION 1.0",
@@ -115,7 +147,7 @@ test("wet rooms have tiled floors and a garage a concrete one", () => {
 });
 
 test("the scene is the same every time it is built", () => {
-  for (const name of ["reference-house.plandl", "sauna-pool-garage.plandl"]) {
+  for (const name of ["three-bedroom-house.plandl", "sauna-pool-garage.plandl"]) {
     const source = readFileSync(new URL(name, EXAMPLES), "utf8");
     assert.deepEqual(buildScene(load(source)), buildScene(load(source)), name);
   }
@@ -170,7 +202,7 @@ test("a rough ellipsoid is the same for the same seed and stays inside its box",
 });
 
 test("each room has a lamp under its ceiling, and outside windows of the first storey light the ground", () => {
-  const plan = load(readFileSync(new URL("reference-house.plandl", EXAMPLES), "utf8"));
+  const plan = load(readFileSync(new URL("three-bedroom-house.plandl", EXAMPLES), "utf8"));
   const scene = buildScene(plan);
   const rooms = new Set(plan.rooms.filter((room) => room.type === "ROOM").map((room) => room.compound));
   assert.equal(scene.lamps.length, rooms.size);
@@ -200,7 +232,7 @@ test("window light falls on a terrace or the plot's land at its height, else on 
 
 test("while walking a door stands open: its leaf square to the wall beside the hinge, on the side it swings to", async () => {
   const { doorLeafGeometry } = await import("@plandl/core");
-  const plan = load(readFileSync(new URL("reference-house.plandl", EXAMPLES), "utf8"));
+  const plan = load(readFileSync(new URL("three-bedroom-house.plandl", EXAMPLES), "utf8"));
   const scene = buildScene(plan);
   const doors = plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead && !opening.inferred);
   assert.ok(doors.length > 3);

@@ -1,7 +1,7 @@
 ---
 title: An agent designs a house
-seoTitle: "An agent designs a house: Claude Code, the PlanDL skill, and one unedited run"
-description: "We gave Claude Code the PlanDL skill and a one-paragraph brief for a 110 m² family house. In four minutes it read the specification, wrote an 86-line plan, fixed one error and three warnings from plandl check, and looked at its own drawing. Here is the run, step by step."
+seoTitle: "Claude Code designs a house with the PlanDL skill"
+description: "Claude Code with the PlanDL skill turns a one-paragraph brief into a checked 110 m² floor plan in four minutes, fixing one error and three warnings on the way."
 linkTitle: An agent designs a house
 date: 2026-12-04
 topic: Review
@@ -9,6 +9,8 @@ plate: house.svg
 teaser: "Claude Code with the PlanDL skill designs a 110 m² house in four minutes: one error, then three warnings, then a clean plan."
 sidebar:
   hide: true
+images: ["/og/blog/agents.png"]
+imageAlt: "The house Claude Code designed with the PlanDL skill: three bedrooms, a family bathroom, a shower room, a WC and utility room, and a large living, dining and kitchen area off a straight hall"
 ---
 
 {{< review-style >}}

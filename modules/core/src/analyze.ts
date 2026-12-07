@@ -2,11 +2,12 @@
 // Everything here is a warning: the plan is geometrically valid, but an architect would mark it up.
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
-import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
+import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
 import { outward, tableGeometry } from "./table.js";
+import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_STOOL_SPACING, islandStools, STOOL_SIZE } from "./island.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
 import { isDiagonal, leftAtEnd, openingInward, spaceContains } from "./half.js";
 import { OUTSIDE } from "./types.js";
@@ -102,6 +103,8 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a piece stands on a carport post",
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings",
   WARDROBE_TOO_SHALLOW: `a WARDROBE is less than ${WARDROBE_MIN_DEPTH}mm deep`,
+  ISLAND_TOO_MANY_STOOLS: `an ISLAND's SEATS asks more stools than fit along it at ${ISLAND_STOOL_SPACING}mm each`,
+  ISLAND_TOO_SHALLOW: `an ISLAND with STOOLS is less than ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep: its ${ISLAND_OVERHANG}mm overhang for knees and a base under it`,
   WARDROBE_WALL_GAP: `a WARDROBE stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
   SHOWER_NOT_IN_CORNER: "a QUADRANT, PENTAGON or CORNER shower does not stand in a room corner, with its back and its corner end against walls",
   DOOR_SWINGS_COLLIDE: "two door leaves swing into the same floor",
@@ -114,7 +117,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   UNUSED_GRID_LINE: "a GRID line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey (nor, on a site, the plot's edge or a PLAN's corner), so it can be dropped",
   STOREY_NOT_REACHED: "no space on a storey can be reached from an entrance, because no connected stair arrives there",
   STAIR_NOT_CONNECTED: "a stair has no door or opening on one of the two storeys it joins",
-  STAIR_WRONG_END: "on the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head",
+  STAIR_WRONG_END: "on the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head: an opening in the side of a flight counts only beside its first or last tread",
   STAIR_TOO_STEEP: `a stair's flights give treads shallower than ${STAIR_MIN_GOING}mm for its rise (risers are at most 200mm)`,
   STAIR_TOO_NARROW: `a stair flight is narrower than ${STAIR_MIN_WIDTH}mm clear`,
   UNSUPPORTED_ROOM: "an upper-storey room stands over no room of the storey below and is not marked OVERHANG=TRUE",
@@ -130,6 +133,16 @@ const WET_FIXTURES: readonly FurnitureType[] = ["TOILET", "SHOWER", "BATHTUB"];
  * rails in a walk-in wardrobe). Two units of one run on perpendicular walls do not block each other's clearance.
  */
 const RUNS: ReadonlyArray<readonly FurnitureType[]> = [["CABINET", "SINK", "OVEN", "FRIDGE", "DISHWASHER", "WASHER"], ["WARDROBE"]];
+
+/**
+ * HOOKS hang on the wall above a bench on the same wall: the two share the floor, and neither stands in the other's
+ * clearance. A bench elsewhere is furniture like any other.
+ */
+function underHooks(a: ResolvedFurniture, b: ResolvedFurniture): boolean {
+  const [hooks, seat] = a.type === "HOOKS" ? [a, b] : [b, a];
+  if (hooks.type !== "HOOKS" || !UNDER_HOOKS.includes(seat.type) || hooks.wall !== seat.wall) return false;
+  return Math.min(hooks.offset + hooks.width, seat.offset + seat.width) - Math.max(hooks.offset, seat.offset) > EPSILON;
+}
 
 function isHorizontal(side: WallSide): boolean {
   return side === "TOP" || side === "BOTTOM";
@@ -1326,6 +1339,18 @@ function checkFurnitureSizes(plan: ResolvedPlan): void {
     if (item.type === "WARDROBE" && item.depth + EPSILON < WARDROBE_MIN_DEPTH) {
       warn(plan, "WARDROBE_TOO_SHALLOW", `WARDROBE on ${item.wall} is ${mm(item.depth)} deep; hangers need at least ${mm(WARDROBE_MIN_DEPTH)}, and 700mm is usual.`, item.location);
     }
+    if (item.type === "ISLAND" && item.stools) {
+      const { side, count } = item.stools;
+      const fits = Math.floor((item.width + EPSILON) / ISLAND_STOOL_SPACING);
+      if (count > fits) {
+        const fix = fits > 0 ? `write SEATS=${fits}, or make WIDTH at least ${mm(count * ISLAND_STOOL_SPACING)}` : `make WIDTH at least ${mm(count * ISLAND_STOOL_SPACING)}`;
+        warn(plan, "ISLAND_TOO_MANY_STOOLS", `ISLAND on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)}) has SEATS=${count}, but each stool needs ${mm(ISLAND_STOOL_SPACING)} of counter, so it seats ${fits}: ${fix}.`, item.location);
+      }
+      const least = ISLAND_OVERHANG + ISLAND_MIN_BASE;
+      if (item.depth + EPSILON < least) {
+        warn(plan, "ISLAND_TOO_SHALLOW", `ISLAND on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)}) is ${mm(item.depth)} deep, too shallow for stools at its ${side}: the worktop overhangs ${mm(ISLAND_OVERHANG)} there for knees, over a base at least ${mm(ISLAND_MIN_BASE)} deep. Make DEPTH at least ${mm(least)}; 900mm is usual.`, item.location);
+      }
+    }
   }
 }
 
@@ -1347,7 +1372,7 @@ function checkCollisions(plan: ResolvedPlan): void {
   }
   const describeFurniture = (item: ResolvedFurniture): string => {
     const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.shape ? `${item.shape} TABLE` : item.type;
-    const extra = item.type === "TABLE" ? (item.chairs?.length ? " with its chairs" : "") : item.type === "DESK" ? " with its chair" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : "";
+    const extra = item.type === "TABLE" ? (item.chairs?.length ? " with its chairs" : "") : item.type === "DESK" ? " with its chair" : item.stools ? " with its stools" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : "";
     return `${name}${extra} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)})`;
   };
   // A TABLE's or DESK's WIDTH x DEPTH is its top. The renderer draws real-size chairs beyond it: on the sides of a
@@ -1363,6 +1388,10 @@ function checkCollisions(plan: ResolvedPlan): void {
       const reach = (face: FurnitureFace): number => item.chairs?.includes(face) ? CHAIR_REACH : 0;
       return [localRectangle(item, -reach("START"), -reach("BACK"), item.width + reach("END"), item.depth + reach("FRONT"))];
     }
+    if (item.type === "ISLAND" && item.stools) {
+      const half = STOOL_SIZE / 2;
+      return [item.footprint, ...islandStools(item.width, item.depth, item.stools).stools.map(({ a, d }) => localRectangle(item, a - half, d - half, a + half, d + half))];
+    }
     if (item.type === "DESK") {
       const left = item.width / 2 - CHAIR_SIZE / 2;
       const right = item.width / 2 + CHAIR_SIZE / 2;
@@ -1374,12 +1403,13 @@ function checkCollisions(plan: ResolvedPlan): void {
   const describeDoor = (opening: ResolvedOpening): string =>
     `the door on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`;
   const describeOpening = (opening: ResolvedOpening): string =>
-    `the ${opening.overhead ? `${opening.overhead} garage door` : opening.type.toLowerCase()} on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`;
+    `the ${opening.overhead ? `${opening.overhead} garage door` : opening.tall ? "tall window" : opening.type.toLowerCase()} on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`;
 
   for (let first = 0; first < plan.furniture.length; first += 1) {
     for (let second = first + 1; second < plan.furniture.length; second += 1) {
       const a = plan.furniture[first]!;
       const b = plan.furniture[second]!;
+      if (underHooks(a, b)) continue;
       const area = overlapOf(occupied(a), occupied(b));
       if (area > OVERLAP_TOLERANCE) {
         warn(plan, "FURNITURE_OVERLAP", `${describeFurniture(b)} overlaps ${describeFurniture(a)} by ${sqm(area)}.`, b.location);
@@ -1409,7 +1439,8 @@ function checkCollisions(plan: ResolvedPlan): void {
   // --- clearances: the floor furniture, doors and windows need to be used ---
   // Clearances may overlap each other, but no other furniture may stand in one and none may run into a wall.
   // Kitchen units, or wardrobes, on perpendicular walls meet in the corner of an L and do not block each other.
-  // A window's clearance is only blocked by tall furniture: a desk, a bed or a counter may stand under a window.
+  // A window's clearance is only blocked by tall furniture: a desk, a bed or a counter may stand under a window. A
+  // TALL window's glass reaches the floor, so nothing stands under it and any piece blocks it.
   type Owner = { describe: string; location: SourceLocation; clearance: ResolvedClearance[]; item?: ResolvedFurniture; opening?: ResolvedOpening };
   const owners: Owner[] = [
     ...plan.furniture.map((item): Owner => ({ describe: describeFurniture(item), location: item.location, clearance: item.clearance, item })),
@@ -1445,10 +1476,11 @@ function checkCollisions(plan: ResolvedPlan): void {
   const kind = (owner: Owner): string => owner.opening && owner.opening.type !== "WINDOW" ? "landing" : "clearance";
   const blocks = (owner: Owner, other: ResolvedFurniture): boolean => {
     if (owner.item === other) return false;
-    if (owner.opening?.type === "WINDOW") return TALL_FURNITURE.includes(other.type);
+    if (owner.opening?.type === "WINDOW") return owner.opening.tall === true || TALL_FURNITURE.includes(other.type);
     // A car drives through a garage door, so it may stand in the landing behind it.
     if (owner.opening?.overhead && other.type === "CAR") return false;
     const item = owner.item;
+    if (item && underHooks(item, other)) return false;
     if (item && isHorizontal(item.side) !== isHorizontal(other.side)
       && RUNS.some((run) => run.includes(item.type) && run.includes(other.type))) return false;
     return true;
@@ -1472,9 +1504,14 @@ function checkCollisions(plan: ResolvedPlan): void {
       }
       const area = hits.reduce((sum, hit) => sum + hit.area, 0);
       const first = hits[0]!.clearance;
-      const why = owner.opening?.type === "WINDOW"
-        ? ` Tall furniture in front of a window blocks the light and the reach to open it; keep ${other.type} ${mm(first.depth)} away from it.`
-        : "";
+      const stools = owner.item?.stools;
+      const why = owner.opening?.tall
+        ? ` A tall window's glass reaches the floor, so nothing stands under it; keep ${other.type} ${mm(first.depth)} away from it, or write CLEARANCE=0 on the window if it is fixed glass.`
+        : owner.opening?.type === "WINDOW"
+          ? ` Tall furniture in front of a window blocks the light and the reach to open it; keep ${other.type} ${mm(first.depth)} away from it.`
+          : stools && first.where === stools.side
+            ? ` The island's stools stand there, with room to walk past behind them: move ${other.type} ${mm(first.depth)} clear of the worktop's edge, or seat them on the other side with STOOLS=${stools.side === "FRONT" ? "BACK" : "FRONT"}.`
+            : "";
       warn(
         plan,
         "CLEARANCE_BLOCKED",
@@ -1553,8 +1590,13 @@ function checkCollisions(plan: ResolvedPlan): void {
       intoWall.add(clearance.where);
       // A table side with chairs against a wall: say how to take the chairs off that side.
       const seated = owner.item?.type === "TABLE" && owner.item.chairs?.includes(clearance.where as FurnitureFace);
+      const stoolSide = owner.item?.stools?.side === clearance.where ? owner.item.stools : undefined;
       const hint = seated
         ? ` If nobody sits on that side, write CHAIRS=[${owner.item!.chairs!.filter((face) => face !== clearance.where).join(",")}] and it may stand against the wall.`
+        : stoolSide
+          ? ` Its stools stand there, and people walk past behind them: ${ahead === Infinity ? "" : stoolSide.side === "BACK"
+            ? `make PADDING at least ${mm(owner.item!.padding + clearance.depth - face)}, `
+            : `move it ${mm(clearance.depth - face)} further from that wall, `}or seat them on the other side with STOOLS=${stoolSide.side === "FRONT" ? "BACK" : "FRONT"}.`
         : owner.item?.type === "BARBECUE" && ahead !== Infinity
           ? ` A barbecue keeps ${mm(clearance.depth)} from anything that burns, the house wall included: ${clearance.where === "BACK"
             ? `make PADDING at least ${mm(owner.item.padding + clearance.depth - face)}`
@@ -1867,8 +1909,8 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
             plan,
             "STAIR_WRONG_END",
             flight.part === "BOTTOM"
-              ? `On ${storey}, ${stair.name} (${shape}) is entered only away from its foot, where the steps are already above this floor. Its foot is at ${describeStairEnd(stair, "FOOT")}: put the opening there, or change ${change}.`
-              : `On ${storey}, ${stair.name} (${shape}) is left only away from its head, which is a drop to the storey below. Its head is at ${describeStairEnd(stair, "HEAD")}: put the opening there, or change ${change}.`,
+              ? `On ${storey}, ${stair.name} (${shape}) is entered only away from its foot, where the steps are already above this floor. Its foot is at ${describeStairEnd(stair, "FOOT")}: put the opening in the wall across that end, facing up the flight, or in the side wall with its middle within one tread (${mm(flight.going)}) of the first step; or change ${change}.`
+              : `On ${storey}, ${stair.name} (${shape}) is left only away from its head, which is a drop to the storey below. Its head is at ${describeStairEnd(stair, "HEAD")}: put the opening in the wall across that end, facing along the last flight, or in the side wall with its middle within one tread (${mm(flight.going)}) of the last step; or change ${change}.`,
             stair.location
           );
         }

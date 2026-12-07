@@ -1,0 +1,12 @@
+{{- /* Replaces Hugo's embedded twitter_cards.html, which head.html calls. Every page has an image (its own or the site's,
+       see social-meta.html), so every card is summary_large_image, with the same title and description as Open Graph. */ -}}
+{{- $social := partial "social-meta.html" . -}}
+{{- with $social.image }}
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{{ .url }}">
+<meta name="twitter:image:alt" content="{{ .alt }}">
+{{- else }}
+<meta name="twitter:card" content="summary">
+{{- end }}
+<meta name="twitter:title" content="{{ $social.title }}">
+<meta name="twitter:description" content="{{ $social.description }}">

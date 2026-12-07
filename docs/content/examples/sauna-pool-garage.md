@@ -1,7 +1,9 @@
 ---
 title: Sauna, pool and garage
-seoTitle: "Sauna, pool and garage: a house with a garage door, a sauna and a pool"
-description: "A PlanDL house on a fenced plot: a garage behind a sectional door with a drive and a gate for the car, a sauna that opens outward into a washroom with a shower, a pool terrace with a barbecue, and a garden of trees, bushes and flower beds."
+seoTitle: "Floor plan with a sauna, a pool and a garage"
+description: "A PlanDL floor plan on a fenced plot: a garage with a sectional door and drive, a sauna opening into a washroom, a pool terrace with a barbecue, and a garden."
+images: ["/og/examples/sauna-pool-garage.png"]
+imageAlt: "PlanDL plan of a fenced plot: a garage with a car, a hall, a washroom and a sauna, a living room and a kitchen, a terrace with a pool, loungers and a barbecue, and a lawn with trees, bushes and flower beds"
 ---
 
 {{< plandl-view name="sauna-pool-garage" alt="A fenced plot with two gates in the street fence, a paved drive to a garage holding a car behind a sectional door and a path to the front door; a hall, a washroom and a sauna side by side, a living room and a kitchen; a terrace behind with a pool, entry steps at its left end, two loungers and a barbecue by the kitchen door; and round the house a lawn with two trees, two bushes and three flower beds" source=true >}}

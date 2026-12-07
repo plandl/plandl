@@ -1,7 +1,7 @@
 ---
 title: AI agents
-seoTitle: "AI agents: let a coding agent write and draw floor plans"
-description: "Install the PlanDL skill so Claude Code, Codex, Cursor and other coding agents write floor plans, check them with npx plandl, render them to PNG, fix what they see, and share them on plandl.com."
+seoTitle: "AI agents: let a coding agent write floor plans"
+description: "With the PlanDL skill, AI agents such as Claude Code, Codex and Cursor write floor plans, check them with npx plandl, render them and fix what they see."
 weight: 3
 ---
 
@@ -30,8 +30,8 @@ The skill tells the agent to use it for floor plans, house and apartment layouts
 
 ## Sharing a plan
 
-When you ask for a link, the agent runs `npx -y plandl publish house.plandl`, which stores the plan on [plandl.com](https://plandl.com/) and prints its editor link, `https://plandl.com/#<id>`, for you to open, edit and pass on. No browser or account is involved. The plan is then readable by anyone with the link, so the skill tells the agent to publish only when you ask for a link or to share the plan. See [`publish`](../tooling/#commands).
+When you ask for a link, the agent runs `npx -y plandl publish house.plandl`, which stores the plan on [plandl.com](https://plandl.com/) and prints its editor link, `https://plandl.com/edit#<id>`, for you to open, edit and pass on. No browser or account is involved. The plan is then readable by anyone with the link, so the skill tells the agent to publish only when you ask for a link or to share the plan. See [`publish`](../tooling/#commands).
 
 ## Without the skill
 
-Any agent that can run commands can use PlanDL from a prompt. Give it the specification, from `npx plandl spec` or [plandl.org/spec.txt](../../spec.txt), and the loop above. The [agent review](../../blog/agent-review-0-2/) shows what models produce from the specification alone, and which checks were added because of it.
+Any agent that can run commands can use PlanDL from a prompt. Give it the specification, from `npx plandl spec` or [plandl.org/spec.txt](../../spec.txt), and the loop above. A chat model that cannot run commands works too, with you running `check` and pasting the result back: see [How to get ChatGPT or Claude to draw a floor plan that works](../chatgpt-claude-floor-plans/). The [agent review](../../blog/agent-review-0-2/) shows what models produce from the specification alone, and which checks were added because of it.

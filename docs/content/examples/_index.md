@@ -1,14 +1,14 @@
 ---
 title: Examples
 seoTitle: "Floor plan examples, validated at every build"
-description: "PlanDL floor plan examples, validated and rendered at every build: one- and two-storey houses, stair, shower and table shapes, an open plan, a terrace, a carport, a sauna, pool and garage with a garden, compound rooms, diagonal walls, and a plot with three houses."
+description: "PlanDL floor plan examples, validated and rendered at every build: one- and two-storey houses, stairs, showers, tables, a sauna and pool, and a site plan."
 ---
 
 These examples are validated and rendered during every documentation build.
 
 <ul class="pd-examples">
 {{< plandl-example href="step-by-step/" plan="step-by-step/07-bedroom-furniture" title="Step by step" >}}One house built up in seven validated steps: a single room, a door, windows, a second room, its openings, and furniture.{{< /plandl-example >}}
-{{< plandl-example href="reference-house/" plan="reference-house" title="Reference house" >}}A single-storey house with compound spaces, doors between rooms, windows, and furniture.{{< /plandl-example >}}
+{{< plandl-example href="three-bedroom-house/" plan="three-bedroom-house" title="Square three-bedroom house" >}}A square single-storey house with compound spaces, doors between rooms, windows, and furniture.{{< /plandl-example >}}
 {{< plandl-example href="two-storey/" plan="two-storey" title="Two-storey house" >}}Two storeys on one grid, joined by a two-flight stair with a landing, with a porch and a main bedroom suite.{{< /plandl-example >}}
 {{< plandl-example href="stair-shapes/" plan="stair-shapes" title="Stair shapes" >}}L stairs with a landing and with winders, C stairs that turn twice, and a U with winders, each rising from a living room to its own bedroom.{{< /plandl-example >}}
 {{< plandl-example href="shower-shapes/" plan="shower-shapes" title="Shower shapes" >}}Six shower rooms, one per enclosure: a plain tray, quadrants, a pentagon, a corner shower and a walk-in, each with the clear floor its entry needs.{{< /plandl-example >}}

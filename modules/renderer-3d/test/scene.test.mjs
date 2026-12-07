@@ -65,6 +65,29 @@ test("one storey: walls from the floor to the slab above, a floor slab and a roo
   assert.equal(scene.ground, -SLAB_THICKNESS);
 });
 
+test("an outer wall is rendered only outdoors: its faces into the room and its openings are painted inside", () => {
+  const scene = buildScene(load(ROOM));
+  const outer = scene.solids.filter((solid) => solid.kind === "wall" && solid.sides === "outer-wall");
+  assert.ok(outer.length > 0);
+  const outdoors = (point) => point.x < -1 || point.x > 4001 || point.y < -1 || point.y > 3001;
+  for (const wall of outer) {
+    assert.equal(wall.inside, "inner-wall", wall.id);
+    // Every face it keeps the render on lies beyond the room; every face it paints is on the room's side or across the wall.
+    for (const middle of wall.outdoors) assert.ok(outdoors(middle), `${wall.id} ${JSON.stringify(middle)}`);
+    const faces = wall.footprint.map((p, k) => {
+      const q = wall.footprint[(k + 1) % wall.footprint.length];
+      return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+    });
+    for (const face of faces.filter((middle) => !outdoors(middle))) {
+      assert.ok(!wall.outdoors.some((middle) => Math.hypot(middle.x - face.x, middle.y - face.y) < 1), `${wall.id} ${JSON.stringify(face)}`);
+    }
+    // A wall without an opening, and a corner, keep the render on their outside: one face, or two round the corner.
+    assert.equal(wall.outdoors.length, wall.id.includes(":join:") ? 2 : 1, wall.id);
+    // The underside of a head over a window or door is plaster, not the dark cut.
+    assert.equal(wall.under, wall.bottom > 0 ? "inner-wall" : undefined, wall.id);
+  }
+});
+
 test("a window is cut through its wall between sill and head, with glass in it", () => {
   const plan = load(ROOM);
   const scene = buildScene(plan);
@@ -94,11 +117,67 @@ test("a door is cut from the floor to its head and shown closed between its jamb
   assert.equal(leaf.bottom, 0);
   assert.ok(leaf.top < DOOR_HEAD);
   assert.deepEqual(xRange(leaf), [span[0] + 50, span[1] - 50]);
-  const jambs = scene.solids.filter((solid) => solid.kind === "door" && solid.material === "frame");
-  assert.equal(jambs.length, 2);
+  const frame = scene.solids.filter((solid) => solid.kind === "door" && solid.material === "frame");
+  assert.deepEqual(frame.map((solid) => solid.id), ["door@5:jamb:0", "door@5:jamb:1", "door@5:head"]);
+  // The head of the frame closes the gap over the leaf, the wall's full thickness.
+  const lining = frame[2];
+  assert.deepEqual([xRange(lining), lining.bottom, lining.top], [[span[0] + 50, span[1] - 50], leaf.top, DOOR_HEAD]);
+  assert.deepEqual(yRange(lining), [-door.faces.outside, door.faces.inside].sort((a, b) => a - b));
   const head = scene.solids.find((solid) => solid.kind === "wall" && solid.bottom === DOOR_HEAD);
   assert.deepEqual(xRange(head), span);
   assert.ok(!scene.solids.some((solid) => solid.kind === "wall" && solid.bottom === 0 && overlaps(yRange(solid), [-1, 1]) && overlaps(xRange(solid), span)));
+});
+
+test("a door's casing: on both faces of an inner wall, inside only on an outer wall, cut back where a wall is in the way", () => {
+  // A door to the outside in Living's bottom wall; a door between the rooms hard against the bottom wall's inner face.
+  const plan = load([
+    "VERSION 1.0",
+    "GRID LINES_X=[4m,7m] LINES_Y=[3m]",
+    "ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]",
+    "ROOM NAME=Bedroom TYPE=BEDROOM X=[1,2] Y=[0,1]",
+    "DOOR BETWEEN=[OUTSIDE,Living] WIDTH=900mm AT=CENTER",
+    "DOOR WALL=Living_RIGHT OFFSET=0mm WIDTH=800mm"
+  ].join("\n") + "\n");
+  const scene = buildScene(plan);
+  const casings = (line) => scene.solids.filter((solid) => solid.id.startsWith(`door@${line}:`) && solid.material === "frame")
+    .flatMap((solid) => solid.parts.slice(1));
+  // The front door: two legs and a head, 70mm wide and 18mm proud of the inner face (y = 50), none outside.
+  const front = casings(5);
+  assert.equal(front.length, 3);
+  for (const part of front) assert.deepEqual(yRange(part), [50, 68]);
+  assert.deepEqual(front.slice(0, 2).map(xRange), [[1520, 1590], [2410, 2480]]);
+  assert.deepEqual([front[2].bottom, front[2].top], [DOOR_HEAD - 40, DOOR_HEAD + 30]);
+  // The inner door: everything on both faces of the wall at x = 4000, whose faces are 50mm either side.
+  const inner = casings(6);
+  assert.equal(inner.length, 6);
+  assert.deepEqual(inner.map((part) => xRange(part)[0] < 4000 ? "Living" : "Bedroom"), ["Living", "Bedroom", "Living", "Bedroom", "Living", "Bedroom"]);
+  for (const part of inner) assert.ok(xRange(part)[1] === 3950 || xRange(part)[0] === 4050);
+  // Its legs by the bottom wall stop at that wall's face instead of running into it.
+  for (const part of inner) assert.ok(yRange(part)[0] >= 50, `${JSON.stringify(yRange(part))} runs into the bottom wall`);
+  assert.deepEqual(yRange(inner[0]), [50, 90]);
+  assert.deepEqual(yRange(inner[2]), [810, 880]);
+});
+
+test("door casings never run into a wall, and the frame alone is what walking meets", async () => {
+  for (const name of readdirSync("examples").filter((file) => file.endsWith(".plandl"))) {
+    const { planFinder } = await import("@plandl/cli");
+    const { placementOptions } = await import("@plandl/parser");
+    const parsed = parsePlan(readFileSync(`examples/${name}`, "utf8"));
+    const finder = await planFinder(`examples/${name}`, parsed.document, { offline: true });
+    const scene = buildScene(resolvePlan(parsed.document, parsed.diagnostics, finder ? placementOptions(finder) : undefined));
+    const walls = scene.solids.filter((solid) => solid.kind === "wall");
+    for (const solid of scene.solids.filter((candidate) => candidate.kind === "door" && candidate.material === "frame")) {
+      // The first part is the frame member itself, the solid's own block: walking collides with that block only.
+      assert.deepEqual([solid.parts[0].footprint, solid.parts[0].bottom, solid.parts[0].top], [solid.footprint, solid.bottom, solid.top], `${name} ${solid.id}`);
+      for (const part of solid.parts.slice(1)) {
+        for (const wall of walls) {
+          if (wall.bottom >= part.top || wall.top <= part.bottom) continue;
+          const overlap = clipConvex(part.footprint, wall.footprint);
+          assert.ok(overlap.length === 0 || area(overlap) < 1, `${name} ${solid.id}: casing runs ${area(overlap)}mm² into ${wall.id}`);
+        }
+      }
+    }
+  }
 });
 
 test("furniture is a block at its standard height", () => {
@@ -164,7 +243,7 @@ test("every example builds: closed, non-empty solids with unique names", async (
 });
 
 test("the same plan gives the same model", () => {
-  const plan = load(readFileSync("examples/reference-house.plandl", "utf8"));
+  const plan = load(readFileSync("examples/three-bedroom-house.plandl", "utf8"));
   assert.equal(JSON.stringify(buildScene(plan)), JSON.stringify(buildScene(plan)));
 });
 

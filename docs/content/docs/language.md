@@ -255,7 +255,7 @@ STAIR NAME=Stair X=[2,3] Y=[1,2] UP=BOTTOM SHAPE=L TURN=LEFT WIDTH=900mm WINDERS
 STAIR NAME=Stair X=[2,3] Y=[1,2] UP=BOTTOM SHAPE=C TURN=LEFT
 ```
 
-A `STAIR` is written once, under the storey it starts from, and rises to the next storey. It takes the same grid cells on both storeys: on the lower one it is the flight, on the upper one the stairwell. Nothing else on either storey may use those cells. The stair keeps its name on both storeys: connect it with an `OPENING` (or `DOOR`) under each storey, near its foot on the lower one and near its head on the upper one.
+A `STAIR` is written once, under the storey it starts from, and rises to the next storey. It takes the same grid cells on both storeys: on the lower one it is the flight, on the upper one the stairwell. Nothing else on either storey may use those cells. The stair keeps its name on both storeys: connect it with an `OPENING` (or `DOOR`) under each storey, at its foot on the lower one and at its head on the upper one. Put each opening in the wall across the end of the flight, so you step on and off facing along it. An opening in the wall along a flight's side counts only with its middle within one tread of the first or last step: further along, it opens onto steps already above the floor, or onto a drop to the storey below, and `plandl check` warns `STAIR_WRONG_END`.
 
 `UP` is the direction you walk up the first flight, and `SHAPE` says how the stair turns:
 
@@ -365,13 +365,23 @@ A door's `WIDTH` is the structural opening in the wall, between the outer edges 
 
 The leaf hangs on the inner edge of one jamb and sweeps a quarter circle as wide as the leaf, on the side the door opens to. `plandl check` uses that circle for furniture in a door swing and for two doors swinging into each other, and the door's landing on that side is at least as deep as the leaf is wide. Drawings show both jambs, the leaf open at 90°, and the arc from its free end back to the other jamb. An `OPENING` has no frame or leaf: its `WIDTH` is all clear. Nor has a [garage door](#garages-and-garage-doors) (`TYPE=SECTIONAL`, `ROLLER`, or `TILT`), which opens overhead: its `WIDTH` is the clear way in.
 
+### Tall windows
+
+```text
+WINDOW WALL=Living_RIGHT OFFSET=2600mm WIDTH=2000mm TALL=TRUE
+```
+
+`TALL=TRUE` takes a window's glass down to the floor: a French window onto the garden, or a floor-to-ceiling pane. A plan says nothing else about heights, so a tall window keeps the usual head, level with the doors, and loses its sill and the wall under it. Drawings tint its gap and draw the glass doubled, without the sill lines on the wall faces, so it reads apart from a window with a sill.
+
+Nothing stands under a tall window, so its 600 mm [clearance](#clearances) is kept free of all furniture, not only of a wardrobe or a fridge: a sofa or a desk stands 600 mm back from the glass. If the glass is fixed and a sofa may stand against it, write `CLEARANCE=0` on the window. A tall window is still a window: it lets in light, but it is not a way in or out, so a door onto a garden or a balcony is a `DOOR`. In the [3D view](../3d-view/) the sun reaches further into the room through it, and above the first storey a tall window with no floor outside it, terrace or room, has a glass guard across it outside, as high as a balcony's: a Juliet balcony.
+
 ### Curtains
 
 `CURTAINS=TRUE` on a `WINDOW` hangs curtains in front of it. They take floor like furniture: 150 mm out from the inner wall face, and 200 mm past each side of the window so they can be drawn clear of the glass, as far as the wall goes. Furniture may not stand there (`CURTAINS_BLOCKED`), so a desk or a counter under a curtained window needs `PADDING=150mm` or more. Drawings show the curtains as a gathered line along the wall.
 
 ## Furniture
 
-The furniture commands are `BED`, `DESK`, `CABINET`, `SINK`, `FRIDGE`, `OVEN`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`. Their standard depths and typical widths are listed in the [specification](../../spec.txt) and on the [Defaults](../defaults/) page.
+The furniture commands are `BED`, `DESK`, `CABINET`, `SINK`, `FRIDGE`, `OVEN`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `HOOKS`, `SHOE_BENCH`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`. Their standard depths and typical widths are listed in the [specification](../../spec.txt) and on the [Defaults](../defaults/) page.
 
 ```text
 BED WALL=Bedroom_BOTTOM OFFSET=1m PADDING=50mm WIDTH=1.8m
@@ -411,6 +421,15 @@ TABLE WALL=Nook_BOTTOM OFFSET=1.7m WIDTH=900mm SHAPE=ROUND CHAIRS=[FRONT,START,E
 
 Chairs stand round a round or oval top, facing its middle, one per 650 mm of its edge. With chairs all round, a round table has one facing its front, and an oval one at each end; an oval always seats an even number, so a 900–1000 mm round table seats 4 and a 1600–1800 × 900–1000 mm oval seats 6. `CHAIRS` names sides here too: each side is the quarter of the edge that faces that way, along with an oval's straight side, and the chairs are spread evenly over the sides you name. Leave `BACK` out to push a round table against its wall, as in the nook above. The [table shapes example](../../examples/table-shapes/) shows a rectangular, a round, and an oval table, and a round one against its wall.
 
+An `ISLAND` is a freestanding kitchen counter, placed from a wall with `PADDING` like any piece; its `WIDTH` × `DEPTH` is the worktop. `STOOLS=FRONT` or `STOOLS=BACK` seats counter stools along that long side, `FRONT` away from the island's wall and `BACK` toward it, one per 600 mm of `WIDTH`. `SEATS=n` sets how many; `check` warns `ISLAND_TOO_MANY_STOOLS` when they need more than 600 mm each. `STOOLS` names a side, like a table's `CHAIRS`, and the count follows from the length, so `SEATS` is only needed to seat fewer. On the stools' side the worktop overhangs the base by 300 mm for knees, so the island is at least 600 mm deep (`ISLAND_TOO_SHALLOW`); the default 900 mm leaves a standard 600 mm base. That side keeps 1100 mm of floor clear instead of the 1000 mm work aisle, so people can walk past behind the stools. Seat the side away from the kitchen run, where nobody cooks:
+
+```text
+ISLAND WALL=Kitchen_LEFT OFFSET=1.5m PADDING=1.6m WIDTH=1.8m STOOLS=FRONT
+ISLAND WALL=Kitchen_LEFT OFFSET=1.5m PADDING=1.6m WIDTH=2.4m STOOLS=FRONT SEATS=3
+```
+
+The sizes follow the NKBA kitchen planning guidelines: 24 in (600 mm) of counter a seat, 15 in (380 mm) of knee space at a 36 in counter, and 44 in (about 1100 mm) from the counter to anything behind a seated diner where people walk past. Kitchen makers overhang a breakfast bar 250–300 mm. The stools are counter stools, seats 650 mm high at the 900 mm worktop, and the 3D view and walk mode treat them as pieces of their own, like a table's chairs.
+
 `CORNER=START` or `CORNER=END` makes a sofa L-shaped. `WIDTH` is its whole length on the wall, `DEPTH` is the seat, and at that end a second seated side reaches `RETURN` from the wall (1700 mm by default). Put that end in the room's corner and the sofa uses both walls. `CHAISE=START` or `CHAISE=END` adds a chaise longue at that end instead, with `RETURN` 1600 mm by default. `ARMCHAIR` is a single seat. `TV_STAND` is a low cabinet, 450 mm deep by default, drawn with the screen along its back; it is low enough to stand under a window, and keeps a 1.2 m viewing zone free in front of it, so a sofa facing it sits about 2 to 3 m from the screen. Furniture faces away from its wall, so a sofa faces the TV when it is on the opposite wall, or on the same side with `PADDING` so it stands free in the room. `LOUNGER` is a sun lounger for a terrace, drawn with its backrest against the wall.
 
 A plain `SHOWER` is a tray with its door along the front. Four other enclosures, the common shapes in bathroom catalogues, are written like a corner sofa, with the shape set to the end it belongs at:
@@ -434,6 +453,14 @@ CAR WALL=Carport_LEFT OFFSET=1m PADDING=700mm WIDTH=1750mm DEPTH=4.2m
 
 A `WARDROBE` is 700 mm deep unless `DEPTH` says otherwise, and never less than 600 mm: `plandl check` warns `WARDROBE_TOO_SHALLOW` below that. A wardrobe near the end of its wall should run right to the side wall: `plandl check` warns `WARDROBE_WALL_GAP` when an end stops less than 150 mm short of it, a slot too narrow to use.
 
+`HOOKS` is a row of coat hooks on a board, hung on the wall with the hooks 1.6 m up. Its `DEPTH`, 100 mm, is only the board and the hooks, and it keeps 700 mm in front for the coats, which hang about 300 mm out, and for someone taking one. `SHOE_BENCH` is a bench to sit on while you put your shoes on, a seat 450 mm high over open shoe shelves, 350 mm deep. A `SHOE_BENCH` or a `BENCH` may stand under `HOOKS` on the same wall, in each other's clearance, the usual layout of a hall; any other piece under the hooks overlaps them, and hooks keep clear of a window like tall furniture:
+
+```text
+# Inside the front door: coat hooks over a shoe bench.
+HOOKS WALL=Hall_RIGHT OFFSET=1.1m WIDTH=1m
+SHOE_BENCH WALL=Hall_RIGHT OFFSET=1.1m WIDTH=1m
+```
+
 ## Clearances
 
 Furniture is only usable with free floor next to it: an aisle to work at a counter, room to pull out a chair, space to walk round a bed. PlanDL calls that floor a **clearance**. Every piece of furniture, door, opening, and window has one, and `plandl check` keeps it free:
@@ -442,15 +469,16 @@ Furniture is only usable with free floor next to it: an aisle to work at a count
 - A clearance may not run into a wall (`CLEARANCE_INTO_WALL`): a kitchen counter needs 1 m of floor in front of it, not a wall at 800 mm.
 - Clearances may overlap each other. One aisle serves the counters on both sides of a galley, and a bed's side and a wardrobe's front can share the same strip of floor.
 
-Each furniture type has a standard clearance, measured from its footprint (for `TABLE` and `DESK`, from the top, so the chairs stand in it). The values are listed on the [Defaults](../defaults/#clearances) page: 1 m in front of kitchen units, 900 mm in front of a desk or a wardrobe, a 1.2 m viewing zone in front of a TV stand, and an activity space 800 mm wide and 600 mm deep in front of a toilet. A plain shower keeps 700 mm along its front; a `QUADRANT`, `PENTAGON` or `CORNER` shower only a 700 × 700 mm square in front of its corner door, turned to face it, and a `WALK_IN` shower 700 mm in front of its opening, as wide as the opening. Kitchen units on perpendicular walls meet in the corner of an L and do not block each other; neither do two wardrobes.
+Each furniture type has a standard clearance, measured from its footprint (for `TABLE` and `DESK`, from the top, so the chairs stand in it). The values are listed on the [Defaults](../defaults/#clearances) page: 1 m in front of kitchen units, 900 mm in front of a desk or a wardrobe, a 1.2 m viewing zone in front of a TV stand, and an activity space 800 mm wide and 600 mm deep in front of a toilet. A plain shower keeps 700 mm along its front; a `QUADRANT`, `PENTAGON` or `CORNER` shower only a 700 × 700 mm square in front of its corner door, turned to face it, and a `WALK_IN` shower 700 mm in front of its opening, as wide as the opening. Kitchen units on perpendicular walls meet in the corner of an L and do not block each other; neither do two wardrobes, nor a bench under coat hooks.
 
 Where two sides that meet at a corner both have a clearance, the corner between them is clear too, so the free floor runs on round the item and you can walk round it:
 
 - A dining `TABLE` keeps 1100 mm clear on every side its chairs stand on (see `CHAIRS` under [Furniture](#furniture)): 750 mm to pull a chair out and sit, and room to walk behind it. A side without chairs keeps a 700 mm walkway, unless a wall is nearer than that: nobody walks between a table and a wall 300 mm away, so a side without chairs may stand against its wall (`PADDING` behind the table) or a side wall (the free wall beyond an end). If a table's chairs back onto a wall, `check` says which side to leave out of `CHAIRS`. The corners are clear as well. A `ROUND` or `OVAL` table keeps a ring of clear floor round its top instead, 1100 mm deep beside the sides with chairs and 700 mm beside the others, measured from the edge of the top. Like the corners of a rectangular table, the ring only runs on past the line of a side that keeps a clearance itself, so it stops level with the back of a round table pushed against its wall.
+- An `ISLAND` keeps 1000 mm on both long sides, the work aisles, and 1100 mm from the worktop's edge on the side with `STOOLS`, room to sit and to walk past behind the stools. If that side runs into a wall or another piece, `check` gives the distance to move it, or suggests seating the other side.
 - A `CAR` keeps 700 mm across its nose and 700 mm beside its doors, which is the middle of each long side, so the strips do not meet round its corners. A carport's posts count like walls: none may stand in those strips.
 - A `BED` keeps 600 mm at the foot. A double bed (`WIDTH` 1200 mm or more) also keeps 600 mm along both sides and both foot corners, to walk round it and make it. A single bed keeps 600 mm along one side and the foot corner on that side; its other side may stand against a wall. The clear side is the one with more free wall beside the bed, so a single bed pushed into a corner is used from its open side.
 
-Doors and openings keep a landing 800 mm deep and as wide as the opening, on each side that has a space. On the side a door swings into, the landing is at least as deep as the leaf is wide, so it covers the whole swing of the leaf. A window keeps 600 mm in front of it free of tall furniture (`WARDROBE` and `FRIDGE`): a desk, a bed, a sofa, a TV stand, or a counter may stand under a window, a wardrobe may not.
+Doors and openings keep a landing 800 mm deep and as wide as the opening, on each side that has a space. On the side a door swings into, the landing is at least as deep as the leaf is wide, so it covers the whole swing of the leaf. A window keeps 600 mm in front of it free of tall furniture (`WARDROBE` and `FRIDGE`) and of `HOOKS`, whose coats would hang over it: a desk, a bed, a sofa, a TV stand, or a counter may stand under a window, a wardrobe may not. A [tall window](#tall-windows) reaches the floor, so nothing stands under it and its 600 mm are kept free of all furniture.
 
 `CLEARANCE` overrides the standard depth on every side the item has one, corners included (a table's sides with and without chairs alike), and `CLEARANCE=0` turns it off. Use it for a deliberate exception, and say why in a comment:
 
@@ -471,7 +499,7 @@ VERSION 1.0
 GRID LINES_X=[2m,16m,30m,42m] LINES_Y=[3m,16m,22m]
 TERRACE NAME=Path LABEL="Shared path" X=[0,4] Y=[0,1]
 PLAN NAME=CarportHouse HASH=2AhYb6bjWSN5ernsmX7oAu1MxZbiiJBHSumT8v2gE5A5 X=1 Y=1
-PLAN NAME=PorchHouse HASH=2ucWvGknYkWfvnKWCc8W96gTY4yKdyyVdcLWCr3Nq1wC X=2 Y=1 ROTATE=90
+PLAN NAME=PorchHouse HASH=3ohKomBaDbV8VT5WzXchbor38Vd1s4v6isui7mk4H2Wn X=2 Y=1 ROTATE=90
 PLAN NAME=CornerHouse HASH=9bgQZ5UtSD8eyMtqJmRPx8iu9iKhubeMB13EpuaoaeVm X=3 Y=1 ROTATE=270 MIRROR=TRUE
 ```
 

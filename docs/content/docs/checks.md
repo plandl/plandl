@@ -84,13 +84,15 @@ A [plot](../language/#gardens-the-plot-its-fence-gates-and-walkways) adds its ow
 | `WALKWAY_TOO_NARROW` | A walkway is less than 900 mm across. The message gives how much to widen it. |
 | `WALKWAY_BLOCKED` | Furniture, a bush, or a tree's trunk stands on a walkway. |
 | `CIRCULATION_SHARE` | `CIRCULATION` rooms and stairs take more than 20% of the net area. Typical homes use 10–15%. |
-| `FURNITURE_OVERLAP` | Two pieces of furniture overlap, most often in a corner between perpendicular walls, or a piece stands on a carport post. |
+| `FURNITURE_OVERLAP` | Two pieces of furniture overlap, most often in a corner between perpendicular walls, or a piece stands on a carport post. A `SHOE_BENCH` or `BENCH` under `HOOKS` on the same wall does not count. |
 | `FURNITURE_IN_DOOR_SWING` | Furniture stands in the quarter circle a door leaf sweeps. |
 | `WARDROBE_TOO_SHALLOW` | A `WARDROBE` is less than 600 mm deep, too shallow for coat hangers. 700 mm is usual. |
+| `ISLAND_TOO_MANY_STOOLS` | An `ISLAND`'s `SEATS` asks more stools than fit along it at 600 mm of counter each. The message gives the `SEATS` that fit and the `WIDTH` the stools need. |
+| `ISLAND_TOO_SHALLOW` | An `ISLAND` with `STOOLS` is less than 600 mm deep: its worktop overhangs 300 mm on the stools' side for knees, over a base at least 300 mm deep. 900 mm is usual. |
 | `WARDROBE_WALL_GAP` | A `WARDROBE` end stops less than 150 mm short of a wall, a slot too narrow to use or clean. The message gives the `OFFSET` and `WIDTH` that run it to the wall. A piece of furniture standing in the gap is fine. |
 | `SHOWER_NOT_IN_CORNER` | A `QUADRANT`, `PENTAGON` or `CORNER` shower is not in a room corner: its back stands off its wall (`PADDING`), or its named end stops short of the wall beside it. These showers are entered across the corner, so the message gives the `OFFSET` that puts them in it. |
 | `DOOR_SWINGS_COLLIDE` | Two door leaves sweep the same floor. |
-| `CLEARANCE_BLOCKED` | Furniture stands in another item's [clearance](../language/#clearances): the aisle in front of a counter, the space round a table or a bed, the landing at a door. A carport's posts count too: a post in the strip beside a car where its doors open. For a window, only tall furniture (`WARDROBE`, `FRIDGE`) counts. |
+| `CLEARANCE_BLOCKED` | Furniture stands in another item's [clearance](../language/#clearances): the aisle in front of a counter, the space round a table or a bed, the landing at a door. A carport's posts count too: a post in the strip beside a car where its doors open. For a window, only tall furniture (`WARDROBE`, `FRIDGE`) and `HOOKS` count; for a [tall window](../language/#tall-windows), which reaches the floor, every piece does. |
 | `CLEARANCE_INTO_WALL` | A clearance runs into a wall. The message says how far away the wall is, or how much it cuts off the side. |
 | `CURTAINS_BLOCKED` | Furniture stands where a window's curtains hang. |
 | `OPENINGS_OVERLAP` | Two openings overlap on the same wall. |
@@ -99,7 +101,7 @@ A [plot](../language/#gardens-the-plot-its-fence-gates-and-walkways) adds its ow
 | `UNUSED_GRID_LINE` | A [grid line](../language/#grid) is the edge of no `ROOM`, `TERRACE`, `STAIR`, `VOID`, `PLOT` or `WALKWAY` on any storey, and on a site neither the plot's edge nor the corner of a `PLAN`: it draws no wall and can go. Plans converted from drawings or edited by hand often keep one. A line between `MERGE` members counts as used; a `BEARING` index alone does not. The message gives the `LINES_X` or `LINES_Y` to write without the line (relative entries rewritten so the other lines stay put) and says to lower the indices above it by one. Line 0 always exists, so for it the message moves the grid down to start at the lowest used line. |
 | `STOREY_NOT_REACHED` | No space on a storey can be reached from an entrance, because no connected stair arrives there. Reported once instead of a warning per room. |
 | `STAIR_NOT_CONNECTED` | A stair has no door or opening on one of the two storeys it joins. The message lists what it borders there. |
-| `STAIR_WRONG_END` | On the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head. The message says where the foot or head is: an end, the half of a U, or the side of an L or C and the floor inside it. |
+| `STAIR_WRONG_END` | On the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head. An opening in the wall across the end of a flight counts; one in the wall along a flight's side counts only with its middle within one tread of the first or last step. The message says where the foot or head is (an end, the half of a U, or the side of an L or C and the floor inside it) and gives the tread depth. |
 | `STAIR_TOO_STEEP` | Even with risers of 200 mm, the straight flights leave treads shallower than 220 mm. The message gives the length needed. |
 | `STAIR_TOO_NARROW` | A flight is narrower than 800 mm: the stair's clear width, half of it for a U, or `WIDTH` for an L or C. |
 | `UNSUPPORTED_ROOM` | A room on an upper storey stands, at least in part, over no room or stair of the storey below, and is not marked `OVERHANG=TRUE`. |

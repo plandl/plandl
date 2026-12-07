@@ -43,6 +43,8 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
   SHOWER: 900,
   BATHTUB: 800,
   WARDROBE: 700,
+  HOOKS: 100,
+  SHOE_BENCH: 350,
   WASHER: 600,
   DISHWASHER: 600,
   LOUNGER: 1900,
@@ -69,11 +71,13 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   ARMCHAIR: "800-950mm",
   TV_STAND: "1200-2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen",
   TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep; CHAIRS lists the sides; SHAPE=ROUND 900-1500mm across, SHAPE=OVAL 1600-2400mm long",
-  ISLAND: "1200-2000mm",
+  ISLAND: "1200-2000mm; with STOOLS, 600mm of WIDTH a stool",
   TOILET: "400-600mm",
   SHOWER: "800-1000mm; a QUADRANT, PENTAGON or CORNER tray 800x800 to 1000x1000 (DEPTH = WIDTH unless offset), a WALK_IN tray 1200-1700mm",
   BATHTUB: "1500-1800mm",
   WARDROBE: `1000-2400mm; never less than ${WARDROBE_MIN_DEPTH}mm deep`,
+  HOOKS: "600-1200mm, one hook about every 150mm; a row of coat hooks on a board on the wall, the hooks 1.6m up (guides ask 60-66in, 1.5-1.7m), so DEPTH is only the board and hooks; a SHOE_BENCH or BENCH may stand under them",
+  SHOE_BENCH: "600-1200mm, 600mm a person; a seat 450-500mm high over open shoe shelves, 300-400mm deep (IKEA TJUSIG is 1080 x 340mm, 500mm high, for 8 pairs)",
   WASHER: "600mm",
   DISHWASHER: "450-600mm",
   LOUNGER: "650-750mm; a sun lounger for a terrace",
@@ -131,6 +135,13 @@ export interface ClearanceRule {
 
 /** Kitchen work aisle in front of counters and appliances: about 1m (NKBA asks 42in, 1070mm, for one cook). */
 export const KITCHEN_CLEARANCE = 1000;
+/**
+ * HOOKS: the floor kept free in front of a row of coat hooks, mm. Coats on hooks hang about 300mm out from the wall,
+ * and a person needs about 400mm more to stand at them and take one down.
+ */
+export const HOOKS_CLEARANCE = 700;
+/** Seats that may stand under HOOKS, in their clearance: a bench under a row of coat hooks is the usual hall layout. */
+export const UNDER_HOOKS: readonly FurnitureType[] = ["SHOE_BENCH", "BENCH"];
 /** HEATER: the safety distance kept free in front of a sauna heater, mm (manuals ask 50-870mm; about 500mm for a usual wall heater). */
 export const HEATER_SAFETY_DISTANCE = 500;
 /** POOL: the clear deck round the water, mm: 4ft, the width US public-pool codes ask (Idaho, Massachusetts, Oklahoma). */
@@ -190,11 +201,13 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   ARMCHAIR: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
   TV_STAND: { depth: TV_VIEWING_CLEARANCE, front: true, reason: "in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2-3m from the screen" },
   TABLE: { depth: 1100, front: true, back: true, ends: true, walkway: 700, reason: "on every side of the top that has chairs: 750mm to pull a chair out and sit, and room to walk behind it (NKBA asks 44in, about 1100mm, to pass a seated diner); 700mm on a side without chairs, a walkway past it, unless a wall is nearer than that (CHAIRS=[FRONT,START,END] for a table against its wall); round a ROUND or OVAL top, a ring just as deep" },
-  ISLAND: { depth: KITCHEN_CLEARANCE, front: true, back: true, reason: "on both long sides: the work aisles" },
+  ISLAND: { depth: KITCHEN_CLEARANCE, front: true, back: true, reason: "on both long sides: the work aisles; 1100mm on the side with STOOLS, to sit and walk past behind the sitters (NKBA asks 44in)" },
   TOILET: { depth: 600, front: true, minWidth: 800, reason: "in front, at least 800mm wide, centred: the activity space" },
   SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off; a shaped enclosure (QUADRANT, PENTAGON, CORNER, WALK_IN) keeps a smaller space in front of its entry instead" },
   BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off" },
   WARDROBE: { depth: 900, front: true, reason: "in front, for the open doors and to stand at them" },
+  HOOKS: { depth: HOOKS_CLEARANCE, front: true, reason: "in front: coats hang about 300mm out from the wall, and you stand in front of them to take one; a SHOE_BENCH or BENCH may stand under the hooks, on the same wall, and in this clearance" },
+  SHOE_BENCH: { depth: 600, front: true, reason: "in front, for legs and to bend down to your shoes" },
   WASHER: { depth: 900, front: true, reason: "in front, for the open door and to load it" },
   DISHWASHER: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and to load it" },
   LOUNGER: { depth: 600, front: false, ends: true, reason: "beside it on both sides, to get on and off" },
@@ -328,8 +341,11 @@ export function doorLeafWidth(width: number): number {
 }
 /** A window keeps this much floor in front of it free of tall furniture, to reach and open it, mm. */
 export const WINDOW_CLEARANCE = 600;
-/** Furniture tall enough to block a window. Lower furniture (a desk, a bed, a counter) may stand under one. */
-export const TALL_FURNITURE: readonly FurnitureType[] = ["WARDROBE", "FRIDGE"];
+/**
+ * Furniture tall enough to block a window, and HOOKS, whose coats would hang over it. Lower furniture (a desk, a bed,
+ * a counter) may stand under one.
+ */
+export const TALL_FURNITURE: readonly FurnitureType[] = ["WARDROBE", "FRIDGE", "HOOKS"];
 /** CURTAINS=TRUE: the track and fabric stand this far out from the wall, mm. */
 export const CURTAIN_DEPTH = 150;
 /** CURTAINS=TRUE: the curtains run on past each side of the window, so they can be drawn clear of the glass, mm. */

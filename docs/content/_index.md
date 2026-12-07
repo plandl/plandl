@@ -5,7 +5,7 @@ title: PlanDL
 <section class="pd-hero">
 <div class="pd-hero-text">
 
-# Floor plans on a grid.
+<h1><span class="pd-hero-name">PlanDL<span class="pd-sr-only">: </span></span> Floor plans on a grid.</h1>
 
 <p class="pd-lead">PlanDL is a small, strict, LLM-friendly language for floor plans.</p>
 
@@ -42,7 +42,7 @@ PlanDL aims only to provide a compact grid language, normalized JSON, validation
 
 ## Try PlanDL
 
-Edit the [reference house](examples/reference-house/) and watch the real parser, validator, and SVG renderer update the plan in your browser.
+Edit the [three-bedroom house](examples/three-bedroom-house/) and watch the real parser, validator, and SVG renderer update the plan in your browser.
 
 </div>
 

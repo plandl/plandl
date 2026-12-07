@@ -1,0 +1,28 @@
+{{- /* Replaces Hextra v0.13.0 _partials/opengraph.html. The title, description and image come from social-meta.html:
+       og:title is the seoTitle like <title>, the description is on one line, and og:image is absolute with its width,
+       height and alt. Hextra's audio, video, series and Facebook admin tags are left out: the site sets none of them. */ -}}
+{{- $social := partial "social-meta.html" . -}}
+<meta property="og:title" content="{{ $social.title }}">
+<meta property="og:description" content="{{ $social.description }}">
+<meta property="og:type" content="{{ if .IsPage }}article{{ else }}website{{ end }}">
+<meta property="og:url" content="{{ .Permalink }}">
+{{- with $social.image }}
+<meta property="og:image" content="{{ .url }}">
+<meta property="og:image:width" content="{{ .width }}">
+<meta property="og:image:height" content="{{ .height }}">
+<meta property="og:image:alt" content="{{ .alt }}">
+{{- end }}
+<meta property="og:site_name" content="{{ site.Title }}">
+{{- if .IsPage }}
+{{- $iso8601 := "2006-01-02T15:04:05-07:00" }}
+<meta property="article:section" content="{{ .Section }}">
+{{- with .PublishDate }}
+<meta property="article:published_time" {{ .Format $iso8601 | printf "content=%q" | safeHTMLAttr }}>
+{{- end }}
+{{- with .Lastmod }}
+<meta property="article:modified_time" {{ .Format $iso8601 | printf "content=%q" | safeHTMLAttr }}>
+{{- end }}
+{{- end }}
+{{- with .Params.locale }}
+<meta property="og:locale" content="{{ . }}">
+{{- end }}

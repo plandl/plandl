@@ -1,6 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";
+import { checkImageReferences, resetImages, writeBlogImages, writeExampleImage } from "./og-images.mjs";
+import { resolvePlan } from "@plandl/core";
+import { parsePlan, placementOptions } from "@plandl/parser";
+import { renderSvg } from "@plandl/renderer";
 import { editorUrl, examples, planBytes, planId, readStoredIds, sitePlans, stepsDirectory } from "./plandl-com.mjs";
 
 const cli = "modules/cli/dist/cli.js";
@@ -8,6 +12,10 @@ const outputDirectory = "docs/static/examples";
 // Generated output only (gitignored): start clean so removed examples are not published.
 rmSync(outputDirectory, { recursive: true, force: true });
 mkdirSync(outputDirectory, { recursive: true });
+resetImages();
+
+// The plandl.com ids of every plan npm run site:plans uploads (sitePlans: the examples, the steps and the plans they place).
+const uploadedIds = new Set(sitePlans().map(({ path }) => planId(planBytes(path))));
 
 function checkAndCompile(source, output, { strict = true } = {}) {
   // Examples must pass with no warnings; tutorial steps may have warnings, which the page shows.
@@ -35,19 +43,37 @@ for (const example of examples) {
   copyFileSync(`examples/${example}.plandl`, `${outputDirectory}/${example}.plandl`);
   // The Inferred and Check tabs of the example's Source panel (plandl-view with source=true).
   writeInferredAndCheck(`examples/${example}.plandl`, `${outputDirectory}/${example}`);
-  writePlaced(example);
+  writeViewSvg(`examples/${example}.plandl`, `${outputDirectory}/${example}`, writePlaced(example));
+  // The page's social preview (og:image), docs/static/og/examples/<example>.png.
+  writeExampleImage(example, `examples/${example}.plandl`, `${outputDirectory}/${example}.svg`);
 }
 
 // A site places plans by their hash. The viewer cannot look for them, so the texts of the plans an example places go in
 // <example>.placed.json ({ hash: { source, origin } }), which plandl-view puts on the figure for viewer.js.
+// Every placed plan must also be among the plans uploaded to plandl.com (uploadedIds), or plandl check on the site file
+// alone, as in the plandl.com editor, cannot find it: the build stops if one is not.
 function writePlaced(example) {
   const plan = JSON.parse(execFileSync(process.execPath, [cli, "describe", `examples/${example}.plandl`, "--offline"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
-  if (!plan.plans) return;
+  if (!plan.plans) return undefined;
   const placed = {};
   for (const placement of plan.plans) {
+    if (!uploadedIds.has(placement.hash)) {
+      throw new Error(`examples/${example}.plandl places examples/${placement.source} (${placement.hash}), which npm run site:plans would not upload to plandl.com; see sitePlans in scripts/plandl-com.mjs`);
+    }
     placed[placement.hash] = { source: readFileSync(`examples/${placement.source}`, "utf8"), origin: placement.source };
   }
   writeFileSync(`${outputDirectory}/${example}.placed.json`, `${JSON.stringify(placed)}\n`);
+  return placed;
+}
+
+// <base>.view.svg: the plan as viewer.js first draws it (modules/playground/src/viewer.ts), with the grid and its band
+// kept on every side. plandl-view shows it in the figure at its own size until viewer.js draws over it, so the page
+// does not move when the viewer starts and the picture does not change.
+function writeViewSvg(source, base, placed) {
+  const parsed = parsePlan(readFileSync(source, "utf8"));
+  const find = (hash) => placed?.[hash] ?? { missing: "among the plans this page carries" };
+  const plan = resolvePlan(parsed.document, parsed.diagnostics, placed ? placementOptions(find) : {});
+  writeFileSync(`${base}.view.svg`, renderSvg(plan, { grid: true, keepGridSpace: true }));
 }
 
 // Line diff (LCS) listing only removed and added lines, used to show what each step changes.
@@ -82,17 +108,26 @@ function changedLines(before, after) {
 const stepsOutput = `${outputDirectory}/step-by-step`;
 mkdirSync(stepsOutput, { recursive: true });
 let previous;
+let previousFile;
 for (const file of readdirSync(stepsDirectory).filter((name) => name.endsWith(".plandl")).sort()) {
   const step = file.replace(/\.plandl$/, "");
   const source = `${stepsDirectory}/${file}`;
   checkAndCompile(source, `${stepsOutput}/${step}.svg`, { strict: false });
   copyFileSync(source, `${stepsOutput}/${file}`);
   writeInferredAndCheck(source, `${stepsOutput}/${step}`);
+  writeViewSvg(source, `${stepsOutput}/${step}`);
   const text = readFileSync(source, "utf8");
   // The first step's changes are all of its lines.
   writeFileSync(`${stepsOutput}/${step}.diff`, changedLines(previous ?? "", text));
   previous = text;
+  previousFile = file;
 }
+// The step-by-step page's social preview is the finished house, its last step.
+writeExampleImage("step-by-step", `${stepsDirectory}/${previousFile}`, `${stepsOutput}/${previousFile.replace(/\.plandl$/, "")}.svg`);
+
+// Every blog post's social preview, from its plate; then every page's images front matter must name a file that exists.
+writeBlogImages();
+checkImageReferences();
 
 // The plandl.com id of every plan the site shows (the hash of the bytes scripts/upload-plans.mjs uploads), and whether the
 // last upload confirmed plandl.com stores it. The plan viewers (partials/plandl-view.html) link stored plans to the editor.

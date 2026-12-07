@@ -44,10 +44,11 @@ function triangulate(outline: readonly Point[]): Array<[number, number, number]>
 
 /**
  * A prism: the outline raised from `bottom` to `top`, its top face the outline scaled by `taper` about its middle.
- * Caps go to `caps` (the top to `top` and the bottom to `bottom` when given), sides to `sides`. A `smooth` side shades as one curve, for an
- * outline that is a circle or an oval in short pieces.
+ * Caps go to `caps` (the top to `top` and the bottom to `bottom` when given), sides to `sides`, or to the sink `sides`
+ * picks for the side from p to q. A `smooth` side shades as one curve, for an outline that is a circle or an oval in
+ * short pieces.
  */
-export function prism(footprint: readonly Point[], bottom: number, top: number, sinks: { caps: MeshSink; top?: MeshSink; bottom?: MeshSink; sides: MeshSink }, smooth = false, taper = 1): void {
+export function prism(footprint: readonly Point[], bottom: number, top: number, sinks: { caps: MeshSink; top?: MeshSink; bottom?: MeshSink; sides: MeshSink | ((p: Point, q: Point) => MeshSink) }, smooth = false, taper = 1): void {
   const outline = anticlockwise(footprint);
   const middle = centroid(outline);
   const upper = outline.map((point) => ({ x: middle.x + (point.x - middle.x) * taper, y: middle.y + (point.y - middle.y) * taper }));
@@ -68,6 +69,7 @@ export function prism(footprint: readonly Point[], bottom: number, top: number, 
     const p = outline[index]!;
     const q = outline[(index + 1) % n]!;
     if (Math.hypot(q.x - p.x, q.y - p.y) < 1e-6) continue;
+    const side = typeof sinks.sides === "function" ? sinks.sides(p, q) : sinks.sides;
     const vertexNormal = (at: number): Point => {
       if (!smooth) return edgeNormal(index);
       const a = edgeNormal(at + n - 1);
@@ -79,7 +81,7 @@ export function prism(footprint: readonly Point[], bottom: number, top: number, 
       const normal = vertexNormal(at);
       const lean = taper === 1 ? 0 : (Math.hypot(point.x - middle.x, point.y - middle.y) * (1 - taper)) / rise;
       const length = Math.hypot(1, lean);
-      push(sinks.sides, raised.x, raised.y, z, normal.x / length, normal.y / length, lean / length);
+      push(side, raised.x, raised.y, z, normal.x / length, normal.y / length, lean / length);
     };
     const pu = upper[index]!;
     const qu = upper[(index + 1) % n]!;

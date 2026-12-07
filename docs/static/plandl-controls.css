@@ -647,6 +647,47 @@ details.plandl-source-panel > summary span {
 
 .plandl-3d-camera button:hover { background: var(--color-paper); }
 
+/* Full screen is an icon: square, the size of the others' height. */
+.plandl-3d-camera .plandl-3d-fullscreen {
+  justify-content: center;
+  min-width: 32px;
+  padding: 0;
+}
+
+.plandl-3d-fullscreen svg { display: block; width: 16px; height: 16px; flex: none; }
+
+/* Full screen (fullscreen.ts): the model alone fills the screen, whatever height the page gave it. Where the browser
+   cannot show an element full screen (Safari on iPhone), it is laid over the page instead, fixed to the window. */
+.plandl-3d.plandl-3d-full {
+  width: 100%;
+  height: 100% !important;
+  min-height: 0;
+  background: var(--color-paper);
+}
+
+.plandl-3d.plandl-3d-overlaid {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  height: 100vh !important;
+  height: 100dvh !important;
+}
+
+html.plandl-3d-overlay-open { overflow: hidden; }
+
+/* Clear of a phone's notch and home bar. */
+.plandl-3d-full .plandl-3d-camera {
+  right: max(var(--space-xs), env(safe-area-inset-right));
+  bottom: max(var(--space-xs), env(safe-area-inset-bottom));
+}
+
+.plandl-3d-full .plandl-3d-compass {
+  left: max(var(--space-xs), env(safe-area-inset-left));
+  bottom: max(var(--space-xs), env(safe-area-inset-bottom));
+}
+
+.plandl-3d-full .plandl-3d-hint { top: max(var(--space-xs), env(safe-area-inset-top)); }
+
 /* The Sun timeline on a phone: two lines, Play, the scrubber and the clock above the two chips; popovers span the width. */
 @media (max-width: 480px) {
   .plandl-sun-panel {

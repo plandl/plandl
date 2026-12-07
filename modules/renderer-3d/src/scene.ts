@@ -9,12 +9,14 @@ import {
   doorLeafGeometry,
   FENCE_POST_SPACING,
   FURNITURE_HEIGHTS,
+  HOOKS_HEM,
   HEIGHT_DEFINITIONS,
   isDiagonal,
   NIGHTSTAND_HEIGHT,
   openingHeights,
   openingInward,
   POOL_WATER_DROP,
+  spaceContains,
   TREE_CROWN_BASE,
   TREE_TRUNK,
   RAILING_HEIGHT,
@@ -23,7 +25,8 @@ import {
   spaceOutline,
   storeyPlan,
   treadsPerFlight,
-  wallPoints
+  wallPoints,
+  windowGlass
 } from "@plandl/core";
 import type { FurnitureType, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType } from "@plandl/core";
 import { chairsOf, furnitureParts } from "./furniture.js";
@@ -116,6 +119,12 @@ export interface Solid {
   /** Top and bottom faces; also the sides unless `sides` is set. */
   material: Material;
   sides?: Material;
+  /**
+   * The side faces that look indoors, where they are not `sides`: the white plaster inside an outer wall. With it, only
+   * the side faces whose middle is one of `outdoors` take `sides`.
+   */
+  inside?: Material;
+  outdoors?: Point[];
   /** The bottom face, where it is not `material`: the ceiling under a floor slab. */
   under?: Material;
   /** Index of the storey it belongs to, lowest first (0 for a plan without STOREY). */
@@ -416,6 +425,35 @@ function openingsIn(wall: ResolvedWall, openings: ResolvedOpening[]): Array<{ fr
 }
 
 /** A wall's polygon between two distances from its start. */
+/**
+ * For a wall piece or join with the outer walls' render on its sides: the inside plaster, and the middles of the side
+ * faces that lie along an outer wall's outdoor face, the only ones that keep the render.
+ */
+function outerFaces(walls: ResolvedWall[]): (sides: Material, footprint: Point[]) => { inside?: Material; outdoors?: Point[] } {
+  const reach = Math.max(0, ...walls.map((wall) => wall.thickness));
+  const lines = walls.filter((wall) => wall.type === "OUTER").map((wall) => {
+    const points = wallPoints(wall);
+    const from = points[3]!;
+    const { length, along } = direction({ start: from, end: points[2]! });
+    return { from, length, along };
+  });
+  const on = ({ from, length, along }: (typeof lines)[number], point: Point): boolean => {
+    const dx = point.x - from.x;
+    const dy = point.y - from.y;
+    const t = dx * along.x + dy * along.y;
+    return Math.abs(dx * along.y - dy * along.x) < 1 && t > -reach && t < length + reach;
+  };
+  return (sides, footprint) => {
+    if (sides !== "outer-wall") return {};
+    const outdoors: Point[] = [];
+    footprint.forEach((p, k) => {
+      const q = footprint[(k + 1) % footprint.length]!;
+      if (lines.some((line) => on(line, p) && on(line, q))) outdoors.push({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
+    });
+    return { inside: "inner-wall", outdoors };
+  };
+}
+
 function wallSlice(wall: ResolvedWall, from: number, to: number): Point[] {
   const [p0, p1, p2, p3] = wallPoints(wall) as [Point, Point, Point, Point];
   const { length } = direction(wall);
@@ -453,6 +491,8 @@ const FURNITURE_MATERIALS: Readonly<Record<FurnitureType, Material>> = {
   SHOWER: "glass",
   BATHTUB: "sanitary",
   WARDROBE: "wood",
+  HOOKS: "wood",
+  SHOE_BENCH: "wood",
   WASHER: "appliance",
   DISHWASHER: "appliance",
   LOUNGER: "soft",
@@ -515,6 +555,55 @@ function inside(point: Point, polygon: readonly Point[]): boolean {
 
 /** A door handle's height above the floor, mm. */
 const HANDLE_HEIGHT = 1000;
+/** A door's casing (architrave): its face width, how far it stands proud of the wall, and how much of the frame it leaves showing, mm. */
+const CASING_WIDTH = 70;
+const CASING_DEPTH = 18;
+const CASING_REVEAL = 10;
+
+/**
+ * The faces of a wall a door's casing goes on, as +1 for the named room's face and -1 for the other: both faces of an
+ * inner wall, only the inside face of an outer wall (the facade keeps its plain reveal).
+ */
+function casedFaces(opening: ResolvedOpening, walls: readonly ResolvedWall[]): number[] {
+  const middle = { x: (opening.start.x + opening.end.x) / 2, y: (opening.start.y + opening.end.y) / 2 };
+  const wall = walls.find((candidate) => {
+    const { length, along } = direction(candidate);
+    const at = (middle.x - candidate.start.x) * along.x + (middle.y - candidate.start.y) * along.y;
+    const off = Math.abs((middle.x - candidate.start.x) * along.y - (middle.y - candidate.start.y) * along.x);
+    return off < 0.5 && at >= -EPSILON && at <= length + EPSILON;
+  });
+  if (!wall || wall.type !== "OUTER" || !wall.interiorSide) return [1, -1];
+  const { along } = direction(wall);
+  const sign = wall.interiorSide === "LEFT" ? 1 : -1;
+  const inward = openingInward(opening);
+  return [(-along.y * inward.x + along.x * inward.y) * sign > 0 ? 1 : -1];
+}
+
+/**
+ * A casing member on each cased face of a door: a0..a1 along the opening, z0..z1 from the floor, CASING_DEPTH proud of
+ * the face. Where a wall stands in the way (a door hard by a corner), the member is cut back to the wall's face.
+ */
+function casing(
+  frame: (a0: number, a1: number, d0: number, d1: number) => Point[],
+  faces: { inside: number; outside: number },
+  cased: readonly number[],
+  obstacles: readonly Point[][],
+  L: number,
+  a0: number, a1: number, z0: number, z1: number
+): Part[] {
+  return cased.flatMap((out) => {
+    const face = out > 0 ? faces.inside : -faces.outside;
+    const [d0, d1] = [face, face + out * CASING_DEPTH].sort((x, y) => x - y) as [number, number];
+    // Only walls the member really runs into: the door's own wall touches its back, which is no reason to cut it.
+    const probe = frame(a0 + 1, a1 - 1, d0 + 1, d1 - 1);
+    let pieces = [frame(a0, a1, d0, d1)];
+    for (const obstacle of obstacles) {
+      if (clipConvex(probe, obstacle).length === 0) continue;
+      pieces = pieces.flatMap((piece) => subtractConvex(piece, obstacle));
+    }
+    return pieces.map((footprint): Part => ({ material: "frame", footprint, bottom: L + z0, top: L + z1 }));
+  });
+}
 /** A window frame's members: their face width and their depth across the wall, mm. */
 const WINDOW_BAR = 60;
 const WINDOW_FRAME_DEPTH = 70;
@@ -775,6 +864,8 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
     // Where walls meet, a join fills the corner. The walls run into it, so they are cut back to its edge: two tops in
     // one plane would fight in the shadow map and show the junction darker than the walls.
     const joins = wallJoins(walls);
+    // An outer wall's render shows only on its faces outdoors; the rest are painted inside, as the inner walls are.
+    const faces = outerFaces(walls);
     walls.forEach((wall, wallIndex) => {
       // Every wall's top is one colour, dark like the walls of the drawing, so walls running into each other show no seam.
       const sides: Material = wall.type === "OUTER" ? "outer-wall" : "inner-wall";
@@ -784,12 +875,13 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
         let footprints = [wallSlice(wall, from, to)];
         for (const join of joins) footprints = footprints.flatMap((footprint) => subtractConvex(footprint, join.square));
         footprints.forEach((footprint, part) => {
-          add({ id: `wall:${storey.name ?? ""}:${wallIndex}${suffix}${part > 0 ? `~${part}` : ""}`, kind: "wall", material: "wall-top", sides, storey: index, footprint, bottom, top: height });
+          // A head's underside is the plaster of the opening, not the cut.
+          add({ id: `wall:${storey.name ?? ""}:${wallIndex}${suffix}${part > 0 ? `~${part}` : ""}`, kind: "wall", material: "wall-top", sides, ...faces(sides, footprint), ...(bottom > L ? { under: "inner-wall" as Material } : {}), storey: index, footprint, bottom, top: height });
         });
       };
       for (const [cut, { from, to, opening }] of openingsIn(wall, openings).entries()) {
         if (from > cursor + EPSILON) piece(`:${cut}`, cursor, from, L, top);
-        if (opening.type === "WINDOW") piece(`:${cut}:sill`, from, to, L, L + heights.sill);
+        if (opening.type === "WINDOW" && !opening.tall) piece(`:${cut}:sill`, from, to, L, L + heights.sill);
         const head = opening.type === "WINDOW" ? heights.head : opening.type === "DOOR" ? heights.door : heights.opening;
         piece(`:${cut}:head`, from, to, L + head, top);
         cursor = Math.max(cursor, to);
@@ -797,7 +889,8 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       if (high > cursor + EPSILON) piece(":end", cursor, high, L, top);
     });
     joins.forEach((join, joinIndex) => {
-      add({ id: `wall:${storey.name ?? ""}:join:${joinIndex}`, kind: "wall", material: "wall-top", sides: join.outer ? "outer-wall" : "inner-wall", storey: index, footprint: join.square, bottom: L, top });
+      const sides: Material = join.outer ? "outer-wall" : "inner-wall";
+      add({ id: `wall:${storey.name ?? ""}:join:${joinIndex}`, kind: "wall", material: "wall-top", sides, ...faces(sides, join.square), storey: index, footprint: join.square, bottom: L, top });
     });
 
     // Windows as glass in the middle of the wall; doors closed, their leaf between two jambs.
@@ -832,11 +925,42 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
         add({ id: `door${line}`, kind: "door", material: "door", storey: index, footprint: frame(0, width, face - GARAGE_DOOR_PANEL, face), bottom: L, top: L + heights.door, parts, open });
       } else if (opening.type === "WINDOW") {
         if (index === 0) spills.push({ footprint: frame(width + GLOW_SPREAD, -GLOW_SPREAD, -opening.faces.outside - 20, -opening.faces.outside - 20 - GLOW_DEPTH), storey: index, window: `window${line}`, floor: L });
-        add({ id: `window${line}`, kind: "window", material: "glass", storey: index, footprint: frame(0, width, middle - 12, middle + 12), bottom: L + heights.sill, top: L + heights.head, parts: windowParts(part, width, middle, opening.faces, heights) });
+        const glass = windowGlass(opening, heights);
+        add({ id: `window${line}`, kind: "window", material: "glass", storey: index, footprint: frame(0, width, middle - 12, middle + 12), bottom: L + glass.sill, top: L + glass.head, parts: windowParts(part, width, middle, opening.faces, glass) });
+        // A tall window above the first storey with no floor outside it (a French window onto the drop) has a guard
+        // across it outside, as high as a balcony's: a Juliet balcony.
+        if (opening.tall && index > 0) {
+          const inward = openingInward(opening);
+          const out = opening.faces.outside + 300;
+          const probe = { x: (opening.start.x + opening.end.x) / 2 - inward.x * out, y: (opening.start.y + opening.end.y) / 2 - inward.y * out };
+          if (!allSpaces(storey.part).some((space) => space.type !== "VOID" && spaceContains(space, probe))) {
+            add({ id: `window${line}:guard`, kind: "railing", material: "railing", storey: index, footprint: frame(0, width, -opening.faces.outside - 45, -opening.faces.outside - 5), bottom: L, top: L + RAILING_HEIGHT });
+          }
+        }
       } else if (opening.type === "DOOR") {
+        // The frame lines the reveal: a jamb each side and a head over the leaf, the wall's full thickness. A casing
+        // covers the joint between frame and wall on each cased face, leaving a little of the frame showing. The jambs'
+        // blocks stay the frame alone, so walking past a door meets what it met before; the casing is drawn as parts.
         const jamb = doorFrame(width);
-        add({ id: `door${line}:jamb:0`, kind: "door", material: "frame", storey: index, footprint: frame(0, jamb, middle - thickness / 2, middle + thickness / 2), bottom: L, top: L + heights.door });
-        add({ id: `door${line}:jamb:1`, kind: "door", material: "frame", storey: index, footprint: frame(width - jamb, width, middle - thickness / 2, middle + thickness / 2), bottom: L, top: L + heights.door });
+        const d0 = middle - thickness / 2;
+        const d1 = middle + thickness / 2;
+        const reveal = Math.min(CASING_REVEAL, jamb / 2);
+        const spring = heights.door - jamb + reveal;
+        const cased = casedFaces(opening, walls);
+        const obstacles = [...walls.map((wall) => wallPoints(wall)), ...joins.map((join) => join.square)];
+        const trim = (a0: number, a1: number, z0: number, z1: number): Part[] => casing(frame, opening.faces, cased, obstacles, L, a0, a1, z0, Math.min(z1, top - L));
+        add({
+          id: `door${line}:jamb:0`, kind: "door", material: "frame", storey: index, footprint: frame(0, jamb, d0, d1), bottom: L, top: L + heights.door,
+          parts: [part("frame", 0, jamb, d0, d1, 0, heights.door), ...trim(jamb - reveal - CASING_WIDTH, jamb - reveal, 0, spring)]
+        });
+        add({
+          id: `door${line}:jamb:1`, kind: "door", material: "frame", storey: index, footprint: frame(width - jamb, width, d0, d1), bottom: L, top: L + heights.door,
+          parts: [part("frame", width - jamb, width, d0, d1, 0, heights.door), ...trim(width - jamb + reveal, width - jamb + reveal + CASING_WIDTH, 0, spring)]
+        });
+        add({
+          id: `door${line}:head`, kind: "door", material: "frame", storey: index, footprint: frame(jamb, width - jamb, d0, d1), bottom: L + heights.door - jamb, top: L + heights.door,
+          parts: [part("frame", jamb, width - jamb, d0, d1, heights.door - jamb, heights.door), ...trim(jamb - reveal - CASING_WIDTH, width - jamb + reveal + CASING_WIDTH, spring, spring + CASING_WIDTH)]
+        });
         // The leaf, and a lever handle on each face at the end away from the hinges.
         const hingeAtEnd = Math.hypot(doorLeafGeometry(opening).hinge.x - opening.end.x, doorLeafGeometry(opening).hinge.y - opening.end.y) < 1;
         const handle = hingeAtEnd ? jamb + 70 : width - jamb - 70;
@@ -923,6 +1047,9 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
         add({ id: `furniture${line}`, kind: "furniture", material: "foliage", storey: index, footprint: crown, bottom: L + TREE_CROWN_BASE, top: L + height, parts });
       } else if (item.type === "BUSH") {
         add({ id: `furniture${line}`, kind: "furniture", material: "foliage", storey: index, footprint: roundOutline(item.footprint), bottom: L, top: L + height, parts });
+      } else if (item.type === "HOOKS") {
+        // Hung on the wall: the coats come down to HOOKS_HEM, and below them the floor is free for a bench.
+        add({ id: `furniture${line}`, kind: "furniture", material: "wood", storey: index, footprint, bottom: L + HOOKS_HEM, top: L + height, parts });
       } else if (item.type === "SHOWER") {
         // The tray's block and the enclosure's: the enclosure's parts draw both.
         add({ id: `furniture${line}:tray`, kind: "furniture", material: "sanitary", storey: index, footprint, bottom: L, top: L + SHOWER_TRAY, parts: [] });

@@ -11,6 +11,8 @@ sidebar:
   hide: true
 aliases:
   - /history/raster-to-plandl/
+images: ["/og/blog/raster-to-plandl.png"]
+imageAlt: "Plan A converted from a raster image into PlanDL: ten rooms around a central living room"
 ---
 
 {{< review-style >}}
@@ -45,11 +47,11 @@ The pipeline has eight steps. Each one is a deterministic pass over the image ex
 7. **Writing.** `OFFSET` runs along the compiler's usable wall pieces laid end to end. The converter reproduces that layout exactly, so items land where they were measured. Overlaps the drawing allows are resolved by priority: a hob drawn on a counter splits the counter, and a bedside table touching a bed is trimmed. Doors become `DOOR BETWEEN=[a,b]` wherever that form lands in the same place.
 8. **Verification.** `raster-to-plandl verify` scores any `.plandl` against an image, including one written by hand or by a model. It reports `check`, outer dimensions against the labels, wall IoU, the area of the room under each area label, and optional ground truth for types, links and swings.
 
-## Round trip on the reference house
+## Round trip on the three-bedroom house
 
-The first check uses a plan whose truth is known exactly: the [reference house](../../examples/reference-house/). It was rendered with `plandl compile`, rasterised at 900 × 900 pixels, and converted back with no model and no labels except the outer size. Its drawing style is unlike the test plans: rendered window frames, room names instead of area figures, and no door arcs, because the rasteriser drops them.
+The first check uses a plan whose truth is known exactly: the [three-bedroom house](../../examples/three-bedroom-house/). It was rendered with `plandl compile`, rasterised at 900 × 900 pixels, and converted back with no model and no labels except the outer size. Its drawing style is unlike the test plans: rendered window frames, room names instead of area figures, and no door arcs, because the rasteriser drops them.
 
-{{< review-sheet src="reference.svg" alt="The reference house as rendered from its source" label="source plan" src2="roundtrip.svg" alt2="The reference house converted back from a raster image" label2="converted back from 900 × 900 px" caption="round trip · geometry only, no model" >}}
+{{< review-sheet src="three-bedroom-house.svg" alt="The three-bedroom house as rendered from its source" label="source plan" src2="roundtrip.svg" alt2="The three-bedroom house converted back from a raster image" label2="converted back from 900 × 900 px" caption="round trip · geometry only, no model" >}}
 - All 10 rooms come back. Their areas are within 0.7% of the source on average and within 1.8% at worst.
 - The outer dimensions are exact. The grid lines land within 25 mm of the source (2525 mm against 2500 mm, for example), because the outer wall is measured at 390 mm instead of 400 mm.
 - `BEARING X=[2]` is recovered from wall thickness alone.

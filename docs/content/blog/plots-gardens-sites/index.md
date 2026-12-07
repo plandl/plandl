@@ -1,7 +1,7 @@
 ---
 title: Plots, gardens and sites
-seoTitle: "Plots, gardens and sites: fences, gates, plants, and plans placed by hash"
-description: "PlanDL plans now reach past the house's walls: a fenced PLOT with gates and walkways, trees, bushes, flowers and barbecues placed from the fence, and site plans that place whole houses by the hash of their text. What each does, what check asks of it, and where the two ideas of a plot still meet."
+seoTitle: "Plots, gardens and site plans placed by hash"
+description: "PlanDL plans now reach past the walls: a fenced PLOT with gates and walkways, trees, bushes and flowers, and site plans that place whole houses by their hash."
 linkTitle: Plots, gardens and sites
 date: 2026-12-06T17:00:00+05:00
 topic: Language
@@ -9,6 +9,8 @@ plate: site-three-houses.svg
 teaser: "A fenced `PLOT` with gates, walkways and plants, and site plans that place whole houses by the hash of their text."
 sidebar:
   hide: true
+images: ["/og/blog/plots-gardens-sites.png"]
+imageAlt: "A PlanDL site plan: three houses placed by their hash between a shared path and a shared garden"
 ---
 
 {{< review-style >}}

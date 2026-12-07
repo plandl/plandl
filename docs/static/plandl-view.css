@@ -13,6 +13,13 @@
   box-shadow: var(--shadow-card);
 }
 
+/* Until viewer.js draws the plan, the canvas holds only the build-time image (or nothing, if it has not loaded): keep the
+   plan's proportions (--plandl-aspect, set by partials/plandl-view.html) so the page does not move when it is drawn.
+   "auto" applies the ratio inside the border, where the drawing goes. */
+.plandl-view-canvas:not(:has(> :not(img))) {
+  aspect-ratio: auto var(--plandl-aspect);
+}
+
 .plandl-view-canvas svg,
 .plandl-view-canvas img {
   display: block;

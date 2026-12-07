@@ -5,10 +5,11 @@ import type { PlanViewer3D, ViewOptions } from "@plandl/renderer-3d/viewer";
 import type { PlanControls } from "./controls.js";
 import { dragCompass } from "./compass-drag.js";
 import { createSunPanel } from "./sun-panel.js";
+import { FullscreenToggle } from "./fullscreen.js";
 
 // The 2D / 3D switch and the Sun panel of one plan, shared by the plan viewers and the playground (controls.ts).
 // "3D" swaps the drawing for a three.js model you can orbit, pan and zoom, with a Roof toggle among the controls and
-// "Walk", "Top" and "Reset view" in the model's corner; the storey select cuts the model away above the storey chosen.
+// "Walk", "Top", "Reset view" and full screen (fullscreen.ts) in the model's corner; the storey select cuts the model away above the storey chosen.
 // "Walk" puts you inside, at eye height, on that storey, with a hint along the model's top edge on how to move,
 // shown for a few seconds with a mouse and not at all on a touch screen.
 // "Sun" opens the panel: in 2D the sunlit floor is drawn over the plan, in 3D the sun lights the model and casts its
@@ -80,6 +81,7 @@ export class PlanStage {
   private readonly box: HTMLDivElement;
   private readonly status: HTMLParagraphElement;
   private readonly walkButton: HTMLButtonElement;
+  private readonly fullscreen: FullscreenToggle;
   private readonly hint: HTMLParagraphElement;
   private hintTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly panel: ReturnType<typeof createSunPanel>;
@@ -109,7 +111,12 @@ export class PlanStage {
     const reset = button("plandl-3d-reset", "Reset view", "Put the 3D view back where it started", "⌂");
     this.walkButton = button("plandl-3d-walk", "Walk", "Walk through the house at eye height, on the storey chosen", "\u{1F6B6}\u{FE0E}");
     this.walkButton.setAttribute("aria-pressed", "false");
-    camera.append(this.walkButton, top, reset);
+    // Full screen shows the model alone, with these buttons, the hint and the compass, all inside the box. Keys still
+    // walk there: the model takes the focus back from the button when walking.
+    this.fullscreen = new FullscreenToggle(this.box, () => {
+      if (this.viewer?.isWalking) this.box.querySelector<HTMLCanvasElement>(".plandl-3d-canvas")?.focus({ preventScroll: true });
+    });
+    camera.append(this.walkButton, top, reset, this.fullscreen.button);
     // When walking starts: how to move, along the model's top edge, clear of the compass and the buttons in the bottom
     // corners. It shows only with a mouse, since it names keys and clicks, and fades after HINT_SECONDS (showHint).
     this.hint = document.createElement("p");
@@ -167,7 +174,10 @@ export class PlanStage {
 
   private setMode(mode: "2d" | "3d"): void {
     if (mode === this.mode) return;
-    if (mode === "2d") this.viewer?.stopWalk();
+    if (mode === "2d") {
+      this.viewer?.stopWalk();
+      void this.fullscreen.exit();
+    }
     if (mode === "3d") this.box.style.height = `${Math.max(320, Math.min(this.drawing.offsetHeight || 480, window.innerHeight * 0.8))}px`;
     this.mode = mode;
     this.layout();

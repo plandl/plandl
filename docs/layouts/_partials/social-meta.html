@@ -1,0 +1,43 @@
+{{- /* The title, description and image that opengraph.html and twitter_cards.html put in a page's social preview.
+       title: the front page's params.homeTitle, otherwise the page's seoTitle or its title, as <title> in head.html.
+       description: the meta description (utils/page-description.html) on one line, without surrounding space.
+       image: the page's first `images` entry (a page resource, or a path under static/), otherwise params.images; its
+       absolute url, width and height (read from the file) and alt (the page's imageAlt, or params.imageAlt for the
+       site image). A path that is not in static/ stops the build. scripts/og-images.mjs writes the images under og/. */ -}}
+{{- $title := "" -}}
+{{- if .IsHome -}}
+  {{- $title = site.Params.homeTitle | default site.Title -}}
+{{- else -}}
+  {{- $title = .Params.seoTitle | default .Title -}}
+{{- end -}}
+{{- $description := partial "utils/page-description.html" . | replaceRE `\s+` " " | strings.TrimSpace -}}
+
+{{- $source := "" -}}
+{{- $alt := "" -}}
+{{- with .Params.images -}}
+  {{- $source = index . 0 -}}
+  {{- $alt = $.Params.imageAlt | default $title -}}
+{{- else -}}
+  {{- with site.Params.images -}}
+    {{- $source = index . 0 -}}
+    {{- $alt = site.Params.imageAlt | default site.Title -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $image := dict -}}
+{{- with $source -}}
+  {{- with $.Resources.GetMatch . -}}
+    {{- $image = dict "url" .Permalink "width" .Width "height" .Height -}}
+  {{- else -}}
+    {{- $path := strings.TrimPrefix "/" . -}}
+    {{- $file := printf "static/%s" $path -}}
+    {{- if not (fileExists $file) -}}
+      {{- errorf "%s: images names %q, which is neither a page resource nor a file in docs/%s" $.File.Path . $file -}}
+    {{- end -}}
+    {{- $config := images.Config $file -}}
+    {{- $image = dict "url" ($path | absURL) "width" $config.Width "height" $config.Height -}}
+  {{- end -}}
+  {{- $image = merge $image (dict "alt" $alt) -}}
+{{- end -}}
+
+{{- return dict "title" $title "description" $description "image" $image -}}

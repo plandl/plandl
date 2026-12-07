@@ -9,6 +9,8 @@ plate: after.svg
 teaser: "`check` now models the free floor that furniture, doors and windows need, and keeps everything else out of it."
 sidebar:
   hide: true
+images: ["/og/blog/clearances.png"]
+imageAlt: "A small flat drawn by PlanDL with clearances shaded: a galley kitchen, a bedroom and a desk, with nothing standing in the free floor furniture needs"
 ---
 
 {{< review-style >}}
@@ -90,7 +92,7 @@ WARDROBE WALL=Dressing_TOP OFFSET=200mm WIDTH=2400mm DEPTH=600mm CLEARANCE=700mm
 
 The two plans converted from real drawings each have one bathroom that simply does not fit: a bath, a shower, a toilet and a basin in 4.9 m² or 5.9 m², with the basin standing where you would step out of the bath. Moving the basin only puts it in another fixture's way. Those baths carry an override and a comment saying so. That is the honest result: the drawings are of real flats, and real bathrooms are often tighter than the guidance.
 
-{{< review-sheet src="reference-house-before.svg" alt="The reference house before the clearance edits, with the dining table in the kitchen aisle" label="before · 15 clearance warnings" src2="reference-house.svg" alt2="The reference house after the edits, every clearance free" label2="after · no warnings" caption="reference house · converted from a raster plan" >}}
+{{< review-sheet src="three-bedroom-house-before.svg" alt="The three-bedroom house before the clearance edits, with the dining table in the kitchen aisle" label="before · 15 clearance warnings" src2="three-bedroom-house.svg" alt2="The three-bedroom house after the edits, every clearance free" label2="after · no warnings" caption="three-bedroom house · converted from a raster plan" >}}
 - The dining table stood in the kitchen's L, in the aisles of five units. It moved into the living room, by the top window.
 - The converter had measured the bedside tables into the beds, making them 2.1 to 2.6 m wide, one of them wall to wall. They are now 1.6 m beds with 600 mm free on each side.
 - In the bathroom the toilet moved 115 mm out of its corner and the shower narrowed to 800 mm; the bath's clearance is switched off with a comment.

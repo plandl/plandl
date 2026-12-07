@@ -22,6 +22,7 @@ import {
 import { layOutFlights, winderCount } from "./stairs.js";
 import { showerGeometry } from "./shower.js";
 import { tableGeometry } from "./table.js";
+import { ISLAND_SEATING_CLEARANCE, islandSeats } from "./island.js";
 import type { LocalPoint } from "./shower.js";
 import { analyzePlan } from "./analyze.js";
 import { OUTSIDE } from "./types.js";
@@ -236,7 +237,8 @@ function edgeRectangle(a: Point, b: Point, out: Point, depth: number): Point[] {
  * with chairs and the rule's walkway on the others, unless `override` (CLEARANCE=length) sets every side.
  * `room` is the free wall beside each end of the piece, which picks the side a single bed is used from. A TABLE's
  * side without chairs nearer a wall than the walkway (its PADDING behind it, the free wall beyond an end) keeps no
- * clearance: nobody walks there, so a table can stand against its wall or in a corner.
+ * clearance: nobody walks there, so a table can stand against its wall or in a corner. An ISLAND's side with stools
+ * keeps ISLAND_SEATING_CLEARANCE, to sit and to walk past behind the sitters.
  * Where two sides that meet at a corner both have a clearance, a corner piece fills the gap between them.
  */
 function furnitureClearance(
@@ -256,6 +258,8 @@ function furnitureClearance(
   const chairs = furniture.chairs;
   const gap: Record<FurnitureFace, number> = { FRONT: Infinity, BACK: furniture.padding, START: room.start, END: room.end };
   const sideDepth = (face: FurnitureFace): number => {
+    // An island's stools: their side keeps room to sit and to walk past behind the sitters.
+    if (furniture.stools?.side === face) return override ?? ISLAND_SEATING_CLEARANCE;
     if (!chairs || chairs.includes(face)) return override ?? depth;
     const walkway = rule.walkway ?? depth;
     return gap[face] < walkway - EPSILON ? 0 : override ?? walkway;
@@ -1493,6 +1497,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         : {}),
       ...(tableShape ? { shape: tableShape } : {}),
       ...(definition.steps ? { steps: definition.steps } : {}),
+      ...(definition.stools ? { stools: { side: definition.stools, count: definition.seats?.value ?? islandSeats(width) } } : {}),
       location: definition.location
     };
     const roomType = segment.room.roomType ?? room.roomType;
@@ -1800,6 +1805,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       hinge: swinging ? hingeChoice ?? "LEFT" : undefined,
       swing: swinging ? swingChoice ?? "INWARD" : undefined,
       ...(definition.doorType ? { overhead: definition.doorType } : {}),
+      ...(definition.tall && definition.openingType === "WINDOW" ? { tall: true as const } : {}),
       start: points.start,
       end: points.end,
       wallThickness: 0,

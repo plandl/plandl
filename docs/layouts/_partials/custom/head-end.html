@@ -1,3 +1,4 @@
+{{- partial "custom/meta-limits.html" . -}}
 {{- /* Site type and theme (Cobalt): fonts, then tokens, base rules and the site stylesheet, after Hextra's own CSS. */ -}}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,20 +17,5 @@
 {{- with site.Params.author }}
 <meta name="author" content="{{ .name }}">
 {{- end }}
-{{- /* Structured data: the site and the language on the front page, a breadcrumb trail on every other page. */ -}}
-{{- if .IsHome }}
-{{- $author := dict "@type" "Person" "name" site.Params.author.name "url" site.Params.author.url }}
-{{- $data := dict
-  "@context" "https://schema.org"
-  "@graph" (slice
-    (dict "@type" "WebSite" "@id" (printf "%s#website" site.Home.Permalink) "url" site.Home.Permalink "name" site.Title "description" site.Params.description "inLanguage" "en" "author" $author)
-    (dict "@type" "SoftwareSourceCode" "name" site.Title "description" site.Params.description "url" site.Home.Permalink "codeRepository" "https://github.com/plandl/plandl" "programmingLanguage" "TypeScript" "runtimePlatform" "Node.js" "author" $author "license" "https://opensource.org/licenses/MIT")
-  ) }}
-<script type="application/ld+json">{{ $data | jsonify | safeJS }}</script>
-{{- else }}
-{{- $items := slice }}
-{{- range $i, $p := .Ancestors.Reverse | append . }}
-  {{- $items = $items | append (dict "@type" "ListItem" "position" (add $i 1) "name" (cond $p.IsHome "Home" ($p.LinkTitle)) "item" $p.Permalink) }}
-{{- end }}
-<script type="application/ld+json">{{ dict "@context" "https://schema.org" "@type" "BreadcrumbList" "itemListElement" $items | jsonify | safeJS }}</script>
-{{- end }}
+{{- /* Structured data (JSON-LD): the PlanDL organization, and the page as an article or web page. */ -}}
+{{- partial "custom/structured-data.html" . }}

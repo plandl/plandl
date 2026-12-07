@@ -24,12 +24,17 @@ menu:
     - name: Examples
       pageRef: /examples
       weight: 2
+    - name: Editor
+      url: https://plandl.com/
+      weight: 3
+      params:
+        footer: PlanDL Editor, a free floor plan editor
     - name: Blog
       pageRef: /blog
-      weight: 3
+      weight: 4
     - name: GitHub
       url: https://github.com/plandl/plandl
-      weight: 4
+      weight: 5
       params:
         icon: github
 params:
@@ -45,6 +50,11 @@ params:
     websiteID: d5d0d055-b5f4-40a7-b414-5bfaad866561
     domains: plandl.org
   homeTitle: "PlanDL – a floor-plan language for LLM agents"
+  # The social preview (og:image, twitter:image) of every page without its own `images` front matter. Examples and
+  # blog posts have their own, written by scripts/og-images.mjs; see layouts/_partials/social-meta.html.
+  images:
+    - og-image.jpg
+  imageAlt: "3D view of a house drawn from a PlanDL plan: open-topped rooms on a fenced lawn, a paved terrace with a pool and loungers, two trees and flower beds along the fence"
   description: "PlanDL is a small, strict language for floor plans that LLM agents can write. Rooms sit on a grid; the compiler checks the plan works as a home and renders SVG."
   search:
     enable: false

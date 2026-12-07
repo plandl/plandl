@@ -50,9 +50,11 @@ import {
   WARDROBE_WALL_GAP,
   WINDOW_CLEARANCE
 } from "./defaults.js";
+import { HOOKS_LINE } from "./heights.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
 import { FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "./types.js";
+import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SEATING_CLEARANCE, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
 import { SPEC_VERSION, SPEC_WORK_IN_PROGRESS, SUPPORTED_VERSIONS } from "./version.js";
 
 // The compact specification printed by `plandl spec`. The furniture table, room-type rules and
@@ -147,8 +149,9 @@ TABLE ... [SHAPE=RECTANGLE|ROUND|OVAL] [CHAIRS=[FRONT|BACK|START|END,...]]
 SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
 SHOWER ... [QUADRANT=START|END | PENTAGON=START|END | CORNER=START|END | WALK_IN=START|END]
 POOL ... [STEPS=START|END]
+ISLAND ... [STOOLS=FRONT|BACK] [SEATS=n]
 TREE|BUSH WALL=PlotName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (round: no DEPTH)
-WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [CURTAINS=TRUE] [CLEARANCE=length]
+WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [TALL=TRUE] [CURTAINS=TRUE] [CLEARANCE=length]
 DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
 DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
 OPENING BETWEEN=[a,b] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [CLEARANCE=length]
@@ -234,9 +237,11 @@ STOREYS AND STAIRS
   the left side, turns in the bottom-left and bottom-right corners, head at the top end of the right side.
 - TURN is the way you turn between the flights, so each flight lies on that side of the one before.
 - Each turn of an L, U or C is a flat landing, or WINDERS=TRUE for winder steps: three per quarter turn.
-- The stair keeps its name on both storeys. Connect it under each storey: near its foot on the lower storey and near
-  its head on the upper one, for example OPENING BETWEEN=[Living,Stair] WIDTH=1m AT=END under the lower STOREY and
-  OPENING BETWEEN=[Landing,Stair] WIDTH=1m under the upper one.
+- The stair keeps its name on both storeys. Connect it under each storey: at its foot on the lower storey and at its
+  head on the upper one, for example OPENING BETWEEN=[Hall,Stair] WIDTH=1m AT=END under the lower STOREY and
+  OPENING BETWEEN=[Landing,Stair] WIDTH=1m under the upper one. Put each opening in the wall across the end of the
+  flight, facing along it. An opening in the wall along a flight's side reaches the foot or head only with its middle
+  within one tread of the first or last step: further along it opens onto steps above the floor, or a drop below.
 - check picks the number of risers: risers of ${STAIR_MIN_RISER}-${STAIR_MAX_RISER}mm and treads (goings) of at least ${STAIR_MIN_GOING}mm, with 2 x riser + going
   closest to ${STAIR_STRIDE}mm. A straight flight for a 3m storey needs a run of about 3.1m; an L, U or C the same length
   of flights in all, plus the turns. Winders take three risers per quarter turn where a landing takes one, so they
@@ -254,7 +259,7 @@ PLACING PLANS (SITES)
     GRID LINES_X=[2m,16m,30m,42m] LINES_Y=[3m,16m,22m]
     TERRACE NAME=Path X=[0,4] Y=[0,1]
     PLAN NAME=HouseA HASH=2AhYb6bjWSN5ernsmX7oAu1MxZbiiJBHSumT8v2gE5A5 X=1 Y=1
-    PLAN NAME=HouseB HASH=2ucWvGknYkWfvnKWCc8W96gTY4yKdyyVdcLWCr3Nq1wC X=2 Y=1 ROTATE=90
+    PLAN NAME=HouseB HASH=3ohKomBaDbV8VT5WzXchbor38Vd1s4v6isui7mk4H2Wn X=2 Y=1 ROTATE=90
 - The placed plan is mirrored left to right (MIRROR=TRUE), then turned clockwise by ROTATE degrees, as plandl orient
   does, so its walls still run along X and Y. Its outer bottom-left corner, the outside face of its walls, then lies
   on grid intersection X, Y. Its far sides need not be on grid lines.
@@ -389,6 +394,11 @@ DOORS, OPENINGS, AND WINDOWS
   relative to the named room (default INWARD): an INWARD door on Hall_RIGHT swings into Hall.
 - A door in an inner wall belongs to both rooms. Declare it once, from either side, never from both.
 - Windows go in outer walls: walls to OUTSIDE or to a terrace.
+- WINDOW TALL=TRUE takes the glass down to the floor: a French window or a floor-to-ceiling pane, with no sill. Nothing
+  stands under it, so any furniture in the ${WINDOW_CLEARANCE}mm in front of it is CLEARANCE_BLOCKED, not only tall furniture;
+  write CLEARANCE=0 on fixed glass that may have a sofa against it. It is still a window, not a way in or out: a door
+  to a garden or balcony is a DOOR. Above the first storey, a tall window with no floor outside it has a guard across it
+  outside (a Juliet balcony).
 - WINDOW CURTAINS=TRUE hangs curtains in front of the window. They take ${CURTAIN_DEPTH}mm from the inner wall face and run
   ${CURTAIN_STACK}mm past each side of the window (as far as the wall goes), and furniture may not stand there. A desk or
   counter under a curtained window needs PADDING of at least ${CURTAIN_DEPTH}mm.
@@ -419,6 +429,13 @@ FURNITURE
   oval's straight side, so CHAIRS works as for a rectangle and spreads the chairs evenly over the sides it names:
   TABLE WALL=Nook_BOTTOM OFFSET=1.7m WIDTH=900mm SHAPE=ROUND CHAIRS=[FRONT,START,END]
 ${tableShapeTable}
+- ISLAND STOOLS=FRONT|BACK puts counter stools along that long side: FRONT away from its wall, BACK toward it, one
+  per ${ISLAND_STOOL_SPACING}mm of WIDTH, or SEATS=n of them (ISLAND_TOO_MANY_STOOLS when n x ${ISLAND_STOOL_SPACING}mm is longer than WIDTH). WIDTH x DEPTH
+  is the worktop; it overhangs the base ${ISLAND_OVERHANG}mm on the stools' side for knees, so DEPTH is at least ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm
+  (ISLAND_TOO_SHALLOW), and the default ${FURNITURE_DEPTHS.ISLAND}mm leaves a 600mm base. The seats are ${STOOL_SEAT_HEIGHT}mm high, the stools reach
+  ${STOOL_REACH}mm out from the worktop, and that side keeps ${ISLAND_SEATING_CLEARANCE}mm clear from it. Seat the side away from the kitchen run:
+    ISLAND WALL=Kitchen_LEFT OFFSET=1.5m PADDING=1.6m WIDTH=1.8m STOOLS=FRONT
+  Sizes: ${ISLAND_SOURCE}.
 - A SHOWER without a shape is a tray with its door along the front. QUADRANT=START|END (a curved door), PENTAGON
   (a door on the diagonal) and CORNER (two sliding doors meeting at the outer corner) stand in a room corner, entered
   across it: the end named is the one in the corner, so write OFFSET=0 for START, or OFFSET = wall length - WIDTH for
@@ -433,6 +450,12 @@ ${tableShapeTable}
   facing it about 2-3m from the screen: on the opposite wall, or on the same side with PADDING so it stands free.
 - A WARDROBE is never less than ${WARDROBE_MIN_DEPTH}mm deep; ${FURNITURE_DEPTHS.WARDROBE}mm is usual. check warns WARDROBE_TOO_SHALLOW below that.
   Run a WARDROBE near a side wall right to it: check warns WARDROBE_WALL_GAP when an end stops less than ${WARDROBE_WALL_GAP}mm short.
+- HOOKS is a row of coat hooks on a board, hung on the wall with the hooks ${HOOKS_LINE}mm up; DEPTH (${FURNITURE_DEPTHS.HOOKS}mm) is the board
+  and hooks, and it keeps ${FURNITURE_CLEARANCES.HOOKS.depth}mm in front for the coats and someone taking one. SHOE_BENCH is a seat over open
+  shoe shelves, ${FURNITURE_DEPTHS.SHOE_BENCH}mm deep. A SHOE_BENCH or BENCH may stand under HOOKS on the same wall:
+    HOOKS WALL=Hall_LEFT OFFSET=300mm WIDTH=1m
+    SHOE_BENCH WALL=Hall_LEFT OFFSET=300mm WIDTH=1m
+  Any other piece under HOOKS overlaps them, and HOOKS block a window like tall furniture.
 - Leave the floor a door leaf sweeps clear: a door of WIDTH W sweeps a quarter circle of radius W - ${2 * DOOR_FRAME}mm (its leaf) on
   the side it opens to.
 - Types, standard depths, and typical widths:
@@ -454,6 +477,7 @@ ${showerTable}
   or nothing where a wall is nearer than that (PADDING behind the table, the free wall beyond an end). A ROUND or
   OVAL table keeps a ring round its top instead, as deep beside each side as that side's clearance; beside a side
   with none, the ring stops level with the top, so a round table may stand against its wall.
+- An ISLAND keeps ${FURNITURE_CLEARANCES.ISLAND.depth}mm on both long sides, and ${ISLAND_SEATING_CLEARANCE}mm from the worktop's edge on the side with STOOLS.
 - A CAR keeps ${FURNITURE_CLEARANCES.CAR.depth}mm across its nose and ${FURNITURE_CLEARANCES.CAR.depth}mm beside its doors: along each long side from ${CAR_DOOR_SPAN.from * 100}% to ${CAR_DOOR_SPAN.to * 100}% of
   its length back from the nose. These strips do not meet round its corners. Carport posts may not stand in them.
 - A single BED (WIDTH under ${DOUBLE_BED_WIDTH}mm) keeps its side clearance on one end only: the one with more free wall
@@ -464,7 +488,8 @@ ${showerTable}
 - DOOR and OPENING keep a landing ${PASSAGE_CLEARANCE}mm deep and as wide as the opening on each side that has a space.
   On the side a DOOR swings into, the landing is at least as deep as the leaf is wide, so it covers the leaf's swing.
 - WINDOW keeps ${WINDOW_CLEARANCE}mm in front of it free of tall furniture (${TALL_FURNITURE.join(", ")}), to let in light and reach it.
-  Low furniture such as a desk, a bed, a sofa, a TV stand or a counter may stand under a window.
+  Low furniture such as a desk, a bed, a sofa, a TV stand or a counter may stand under a window, but not in front of a
+  TALL=TRUE window, which reaches the floor: its clearance is kept free of all furniture.
 - CLEARANCE=length overrides the depth on every side and corner the item has one; CLEARANCE=0 turns it off.
 - plandl compile --clearances shades every clearance: furniture amber, doors and openings green, windows blue.
 
@@ -505,7 +530,7 @@ plandl check <file> [--json] [--strict] [--quiet] [--units metric|us]   (lint is
 plandl infer <file> [--write | -o file]
 plandl compile <file> [--output file.svg] [--grid] [--clearances] [--no-labels] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (storeys side by side unless --storey; --units us labels areas in ft² and lengths in feet and inches)
 plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--clearances] [--no-labels] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (writes <file>.png, 1600px wide by default)
-plandl publish <file> [--force] [--json]   (stores the plan on plandl.com and prints its editor link, https://plandl.com/#<id>; anyone with the link can read it; refuses a plan with errors unless --force)
+plandl publish <file> [--force] [--json]   (stores the plan on plandl.com and prints its editor link, https://plandl.com/edit#<id>; anyone with the link can read it; refuses a plan with errors unless --force)
 plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the source turned: _TOP stays the wall drawn on top)
 plandl describe <file>
 plandl hash <file>...   (a plan's id, for PLAN HASH=...; any command that reads a plan takes --offline, so placed plans are not fetched from plandl.com)
