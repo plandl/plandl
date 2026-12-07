@@ -14,3 +14,7 @@ export * from "./names.js";
 export * from "./units.js";
 export * from "./half.js";
 export * from "./compose.js";
+export { anticlockwise, area, clipConvex, EPSILON, rectangle, signedArea, subtractConvex, tidy } from "./polygons.js";
+export { offsetRings, offsetRingsWithSources, relink, straighten, straightSkeleton, unionOutline } from "./skeleton.js";
+export type { Facet, LinkedRing, OffsetRing, Point3, Segment, SkeletonOptions, SkeletonResult } from "./skeleton.js";
+export * from "./roofs.js";

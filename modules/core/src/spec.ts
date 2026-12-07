@@ -9,6 +9,12 @@ import {
   CURTAIN_DEPTH,
   CURTAIN_STACK,
   DEFAULT_STOREY_HEIGHT,
+  ROOF_OVERHANG,
+  ROOF_OVERHANG_MAX,
+  ROOF_PITCH,
+  ROOF_PITCH_MAX,
+  ROOF_PITCH_MIN,
+  ROOF_SHED_PITCH,
   DOOR_FRAME,
   DOOR_LEAF_THICKNESS,
   DOUBLE_BED_WIDTH,
@@ -135,6 +141,7 @@ GRID LINES_X=[line,...] LINES_Y=[line,...] [INFER OUTER_DIMENSIONS=[length,lengt
 ROOM NAME=name [LABEL="text"] [TYPE=type] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [HALF=BOTTOM_LEFT|BOTTOM_RIGHT|TOP_LEFT|TOP_RIGHT] [OVERHANG=TRUE] [INFER INNER_DIMENSIONS=[length,length] AREA=area ACCESS=[name,...]]
 TERRACE NAME=name [LABEL="text"] [TYPE=CARPORT] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [INFER ...]
 STOREY NAME=name [LABEL="text"] [HEIGHT=length] [INFER ELEVATION=length AREA=area]
+ROOF [TYPE=HIP|GABLE|SHED|FLAT] [PITCH=degrees] [OVERHANG=length] [DOWN=TOP|BOTTOM|LEFT|RIGHT] [GABLES=[RoomName_SIDE,...]]
 STAIR NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] UP=TOP|BOTTOM|LEFT|RIGHT [SHAPE=STRAIGHT|L|U|C] [TURN=LEFT|RIGHT] [WINDERS=TRUE] [WIDTH=length] [INFER INNER_DIMENSIONS=[length,length] RISERS=n RISER=length GOING=length ACCESS=[name,...]]
 VOID NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] [INFER INNER_DIMENSIONS=[length,length] AREA=area]
 PLAN NAME=name [LABEL="text"] HASH=plan_id X=grid_index Y=grid_index [ROTATE=0|90|180|270] [MIRROR=TRUE] [INFER OUTER_DIMENSIONS=[length,length] AREA=area]
@@ -210,7 +217,7 @@ DIAGONAL WALLS (HALF)
 
 STOREYS AND STAIRS
 - Without STOREY lines a plan is one storey. For several floors, start each floor with STOREY NAME=Ground HEIGHT=3m,
-  lowest first. Every ROOM, TERRACE, STAIR, VOID, DOOR, OPENING, WINDOW and furniture line after it belongs to that
+  lowest first. Every ROOM, TERRACE, STAIR, VOID, DOOR, OPENING, WINDOW, ROOF and furniture line after it belongs to that
   storey, up to the next STOREY. GRID, DEFAULT and BEARING come before the first STOREY and apply to every storey.
 - All storeys share the one GRID: X and Y name the same place on every floor, so walls line up between floors.
 - HEIGHT is the floor-to-floor height (default ${DEFAULT_STOREY_HEIGHT / 1000}m).
@@ -251,6 +258,25 @@ STOREYS AND STAIRS
   storey below OVERHANG=TRUE. A TERRACE on an upper storey is a balcony: it needs nothing below and is not an entrance.
 - VOID is an opening in the floor above a room of the storey below (a double-height space). It has no floor area.
 - Entrances (doors to OUTSIDE or to a terrace) are usually on the first storey. Every other storey is reached by stairs.
+
+ROOFS
+- Every part of a storey with nothing above it has a roof: its rooms, stairs and voids, less what the storey above
+  stands on. Its edges are eaves where open air is outside; where a room or terrace of the storey above is, the roof
+  stops at it and leans against that storey's wall, made flatter if need be to stay below the sills of its windows.
+- ROOF describes that roof. Write it under its STOREY (anywhere in a plan without STOREY), at most one per storey
+  (DUPLICATE_ROOF). A storey without one has a hip roof at ${ROOF_PITCH} degrees with eaves ${ROOF_OVERHANG}mm out.
+- TYPE=HIP (the default) slopes up from every eave. TYPE=GABLE ends some eaves in an upright gable: those GABLES
+  names, or without GABLES the short ends of each wing, never two side by side. TYPE=SHED is one slope falling towards
+  DOWN (default BOTTOM), its other sides gables. TYPE=FLAT is flat behind a parapet, with no eaves.
+- PITCH is the slope in degrees, a plain number from ${ROOF_PITCH_MIN} to ${ROOF_PITCH_MAX} (ROOF_PITCH_RANGE); default ${ROOF_PITCH}, or ${ROOF_SHED_PITCH} for SHED.
+  OVERHANG is how far the eaves stand out past the outer walls, 0 to ${ROOF_OVERHANG_MAX / 1000}m (ROOF_OVERHANG_RANGE).
+- GABLES=[Living_LEFT,Bed2_RIGHT] names the walls whose eaves end in a gable, with TYPE=GABLE or TYPE=HIP (a hip
+  roof with gable ends). Each must lie along an eave, an outer wall with open air above it (ROOF_GABLE_NOT_EAVE, which
+  lists the walls that do), and no two may meet at a corner (ROOF_GABLES_ADJACENT).
+- FLAT takes no PITCH, OVERHANG, DOWN or GABLES; SHED takes no GABLES; HIP and GABLE take no DOWN.
+- The roof is drawn in 3D only. plandl orient turns DOWN and the sides in GABLES with the plan.
+    STOREY NAME=Upper HEIGHT=2.8m
+    ROOF TYPE=GABLE PITCH=40 GABLES=[Bed1_LEFT,Bed2_RIGHT]
 
 PLACING PLANS (SITES)
 - PLAN places another plan on this plan's grid, such as three houses on a plot. Each house is a plan of its own;
@@ -512,6 +538,8 @@ furniture and openings that do not fit their wall or room, and BETWEEN spaces th
 With storeys also: lines before the first STOREY, DEFAULT or BEARING inside a storey, names reused across storeys,
 lines naming a room on another storey, a STAIR on the top storey, a VOID on the first storey, and rooms in the cells
 of a stair arriving from below. STAIR and VOID need STOREY lines.
+ROOF lines add: two on one storey, a PITCH or OVERHANG out of range, parameters that do not fit the TYPE, a wall in
+GABLES that is unknown, on another storey or not along an eave, and two gables meeting at a corner.
 With PLAN lines also: a hash no plan has, a placed plan with errors, one past the grid's outer lines or overlapping
 another or a space, a placed plan that places plans, and STOREY lines in a site.
 Warnings leave the plan valid but mark what an architect would redline:
