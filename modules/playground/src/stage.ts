@@ -284,7 +284,7 @@ export class PlanStage {
 
   /**
    * Walks into a house (on a site; undefined elsewhere) on a storey, or on its ground floor when it is not that high, as
-   * PlanViewer3D.startWalk does; while walking, it goes straight there.
+   * PlanViewer3D.startWalk does; while walking, the camera flies there.
    */
   private walkInto(house: string | undefined, storey: number): void {
     if (!this.viewer || !this.plan) return;
