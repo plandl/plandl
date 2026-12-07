@@ -686,7 +686,34 @@ html.plandl-3d-overlay-open { overflow: hidden; }
   bottom: max(var(--space-xs), env(safe-area-inset-bottom));
 }
 
-.plandl-3d-full .plandl-3d-hint { top: max(var(--space-xs), env(safe-area-inset-top)); }
+/* The walking hint goes under the Sun timeline when that lies over the model (stage.ts sets --plandl-3d-top). */
+.plandl-3d-full .plandl-3d-hint { top: calc(max(var(--space-xs), env(safe-area-inset-top)) + var(--plandl-3d-top, 0px)); }
+
+/* In full screen the Sun timeline lies over the model's top edge (stage.ts moves it into the box), and Sun joins the
+   buttons in the corner, where the line of controls is out of reach. */
+.plandl-3d-full > .plandl-sun-panel {
+  position: absolute;
+  top: max(var(--space-xs), env(safe-area-inset-top));
+  left: 0;
+  right: 0;
+  z-index: 2;
+  width: min(48rem, calc(100% - 2 * var(--space-xs)));
+  box-sizing: border-box;
+  margin: 0 auto;
+  background: color-mix(in oklch, var(--color-paper) 92%, transparent);
+  box-shadow: 0 1px 3px oklch(0% 0 0 / 0.18);
+}
+
+/* Inside the model's box the site's ".plandl-view-canvas svg" would stretch the panel's small compass. */
+.plandl-3d-full > .plandl-sun-panel .plandl-sun-north { width: 28px; height: 28px; }
+
+.plandl-3d:not(.plandl-3d-full) .plandl-3d-sun { display: none; }
+
+.plandl-3d-camera .plandl-3d-sun[aria-expanded="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-paper);
+}
 
 /* The Sun timeline on a phone: two lines, Play, the scrubber and the clock above the two chips; popovers span the width. */
 @media (max-width: 480px) {
