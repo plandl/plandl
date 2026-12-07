@@ -152,6 +152,8 @@ export const FURNITURE_TYPES = [
   "SHOWER",
   "BATHTUB",
   "WARDROBE",
+  "HOOKS",
+  "SHOE_BENCH",
   "WASHER",
   "DISHWASHER",
   "LOUNGER",

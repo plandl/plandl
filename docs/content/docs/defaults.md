@@ -44,6 +44,7 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 | 0 | `POOL`: the water lies 150mm below the deck round it |
 | 350mm | `LOUNGER` |
 | 400mm | `TOILET` (the seat) |
+| 450mm | `SHOE_BENCH` (the seat) |
 | 500mm | `TV_STAND` |
 | 550mm | `BED`, `BATHTUB`, and a bed's nightstands |
 | 700mm | `HEATER` |
@@ -53,6 +54,7 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 | 1000mm | `BUSH`, round |
 | 1100mm | `BARBECUE`, its lid shut |
 | 1450mm | `CAR` |
+| 1700mm | `HOOKS`: a board on the wall with the hooks 1600mm up and coats hanging to 900mm; the floor under them is free |
 | 1850mm | `FRIDGE` |
 | 2000mm | `SHOWER` (a 100mm tray under a glass enclosure) |
 | 2100mm | `WARDROBE` |
@@ -79,6 +81,8 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `SHOWER` | 900mm | 800–1000mm; a `QUADRANT`, `PENTAGON` or `CORNER` tray 800×800 to 1000×1000 (write `DEPTH` for an offset one, such as 1200×800), a `WALK_IN` tray 1200–1700mm |
 | `BATHTUB` | 800mm | 1500–1800mm |
 | `WARDROBE` | 700mm | 1000–2400mm; never less than 600mm deep |
+| `HOOKS` | 100mm | 600–1200mm, a hook about every 150mm; a row of coat hooks on a board, the hooks 1.6m up (guides ask 60–66in, 1.5–1.7m), so `DEPTH` is only the board and hooks; a `SHOE_BENCH` or `BENCH` may stand under them |
+| `SHOE_BENCH` | 350mm | 600–1200mm, 600mm a person; a seat 450–500mm high over open shoe shelves, 300–400mm deep (IKEA TJUSIG is 1080 × 340mm, 500mm high, for 8 pairs) |
 | `WASHER` | 600mm | 600mm |
 | `DISHWASHER` | 600mm | 450–600mm |
 | `LOUNGER` | 1900mm | 650–750mm; a sun lounger for a terrace or the garden |
@@ -108,6 +112,8 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `TOILET` | 600mm | in front, at least 800mm wide and centred |
 | `SHOWER`, `BATHTUB` | 700mm | in front, to step out and dry off; a shaped shower keeps the smaller space below instead |
 | `WARDROBE` | 900mm | in front, for the open doors |
+| `HOOKS` | 700mm | in front: coats hang about 300mm out from the wall, and you stand in front of them to take one; a `SHOE_BENCH` or `BENCH` on the same wall may stand under the hooks and in this clearance |
+| `SHOE_BENCH` | 600mm | in front, for legs and to bend down to your shoes |
 | `WASHER` | 900mm | in front, to load it |
 | `LOUNGER` | 600mm | beside it on both sides, to get on and off |
 | `CAR` | 700mm | beside both long sides where the doors open (from a fifth of its length behind the nose to three quarters), and across its nose, between it and its wall; none behind its tail, where it drives in |
@@ -117,7 +123,7 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `TREE`, `BUSH`, `FLOWERS` | none | a tree's crown is overhead and only its 400mm trunk stands on the ground, so furniture may stand under it, but not a `BARBECUE` |
 | `BARBECUE` | 600mm | on every side, with the corners: anything that burns keeps away, a house wall, a bush or a tree's crown included, and the cook stands in front |
 | `DOOR`, `OPENING` | 800mm | on each side that has a space, as wide as the opening; on the side a door swings into, at least as deep as the leaf is wide (`WIDTH` − 100mm), so it covers the swing; a car may stand in a garage door's landing |
-| `WINDOW` | 600mm | in front, kept free of tall furniture (`WARDROBE`, `FRIDGE`) only |
+| `WINDOW` | 600mm | in front, kept free of tall furniture (`WARDROBE`, `FRIDGE`) and `HOOKS` only |
 
 ### Shaped showers
 

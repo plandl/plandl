@@ -1,5 +1,5 @@
 import { allSpaces, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, spaceOutline, stairDrawing, stairReaches, storeyPlan, wallPoints } from "@plandl/core";
-import type { Point, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core";
+import type { Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
 import { renderFurniture } from "./furniture.js";
@@ -779,8 +779,9 @@ function drawPart(
     if (opening.curtains) output.push(curtainSymbol(opening.curtains, frame));
   }
   if (options.clearances) output.push(clearanceOverlay(plan, frame));
-  // Trees last: their crowns spread overhead, over the furniture beneath them.
-  for (const furniture of [...plan.furniture.filter((item) => item.type !== "TREE"), ...plan.furniture.filter((item) => item.type === "TREE")]) {
+  // Hooks on the wall over the bench beneath them, and trees last: their crowns spread overhead.
+  const overhead = (item: ResolvedFurniture): number => item.type === "TREE" ? 2 : item.type === "HOOKS" ? 1 : 0;
+  for (const furniture of [...plan.furniture].sort((a, b) => overhead(a) - overhead(b))) {
     output.push(renderFurniture(furniture, frame));
   }
   if (options.grid) output.push(gridOverlay(plan, frame, planBounds, gridRadius, options.units ?? "metric"));

@@ -84,13 +84,13 @@ A [plot](../language/#gardens-the-plot-its-fence-gates-and-walkways) adds its ow
 | `WALKWAY_TOO_NARROW` | A walkway is less than 900 mm across. The message gives how much to widen it. |
 | `WALKWAY_BLOCKED` | Furniture, a bush, or a tree's trunk stands on a walkway. |
 | `CIRCULATION_SHARE` | `CIRCULATION` rooms and stairs take more than 20% of the net area. Typical homes use 10–15%. |
-| `FURNITURE_OVERLAP` | Two pieces of furniture overlap, most often in a corner between perpendicular walls, or a piece stands on a carport post. |
+| `FURNITURE_OVERLAP` | Two pieces of furniture overlap, most often in a corner between perpendicular walls, or a piece stands on a carport post. A `SHOE_BENCH` or `BENCH` under `HOOKS` on the same wall does not count. |
 | `FURNITURE_IN_DOOR_SWING` | Furniture stands in the quarter circle a door leaf sweeps. |
 | `WARDROBE_TOO_SHALLOW` | A `WARDROBE` is less than 600 mm deep, too shallow for coat hangers. 700 mm is usual. |
 | `WARDROBE_WALL_GAP` | A `WARDROBE` end stops less than 150 mm short of a wall, a slot too narrow to use or clean. The message gives the `OFFSET` and `WIDTH` that run it to the wall. A piece of furniture standing in the gap is fine. |
 | `SHOWER_NOT_IN_CORNER` | A `QUADRANT`, `PENTAGON` or `CORNER` shower is not in a room corner: its back stands off its wall (`PADDING`), or its named end stops short of the wall beside it. These showers are entered across the corner, so the message gives the `OFFSET` that puts them in it. |
 | `DOOR_SWINGS_COLLIDE` | Two door leaves sweep the same floor. |
-| `CLEARANCE_BLOCKED` | Furniture stands in another item's [clearance](../language/#clearances): the aisle in front of a counter, the space round a table or a bed, the landing at a door. A carport's posts count too: a post in the strip beside a car where its doors open. For a window, only tall furniture (`WARDROBE`, `FRIDGE`) counts. |
+| `CLEARANCE_BLOCKED` | Furniture stands in another item's [clearance](../language/#clearances): the aisle in front of a counter, the space round a table or a bed, the landing at a door. A carport's posts count too: a post in the strip beside a car where its doors open. For a window, only tall furniture (`WARDROBE`, `FRIDGE`) and `HOOKS` count. |
 | `CLEARANCE_INTO_WALL` | A clearance runs into a wall. The message says how far away the wall is, or how much it cuts off the side. |
 | `CURTAINS_BLOCKED` | Furniture stands where a window's curtains hang. |
 | `OPENINGS_OVERLAP` | Two openings overlap on the same wall. |

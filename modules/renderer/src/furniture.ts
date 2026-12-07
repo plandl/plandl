@@ -395,6 +395,29 @@ function bench(width: number, depth: number): string {
   return shapes.join("");
 }
 
+/** A row of coat hooks: the board along the wall, and each hook reaching out from it to a round tip. */
+function hooks(width: number, depth: number): string {
+  const board = depth * 0.3;
+  const shapes = [rect(0, 0, width, board, FILLED_DETAIL)];
+  const count = Math.max(2, Math.round(width / 150));
+  const tip = Math.min(depth * 0.12, width / count / 4);
+  for (let index = 0; index < count; index += 1) {
+    const x = width * (index + 0.5) / count;
+    shapes.push(line(x, board, x, depth - tip), ellipse(x, depth - tip, tip, tip, FILLED_DETAIL));
+  }
+  return shapes.join("");
+}
+
+/** A shoe bench: its padded seat, and dashed, as hidden below it, the uprights between the shoe shelves. */
+function shoeBench(width: number, depth: number): string {
+  const inset = Math.min(width, depth) * 0.1;
+  const shapes = [rect(0, 0, width, depth, OUTLINE, 20), rect(inset, inset, width - 2 * inset, depth - 2 * inset, FILLED_DETAIL, 30)];
+  const bays = Math.max(2, Math.round(width / 400));
+  const hidden = 'fill="none" stroke="#2d3748" stroke-width="16" stroke-dasharray="40 30"';
+  for (let index = 1; index < bays; index += 1) shapes.push(line(width * index / bays, inset, width * index / bays, depth - inset, hidden));
+  return shapes.join("");
+}
+
 /** A sauna heater: its casing, and the stones heaped on top. */
 function heater(width: number, depth: number): string {
   const shapes = [rect(0, 0, width, depth, FILLED_DETAIL, 30), rect(width * 0.12, depth * 0.12, width * 0.76, depth * 0.76, OUTLINE, 20)];
@@ -545,6 +568,8 @@ function symbol(furniture: ResolvedFurniture): string {
     case "CABINET": return cabinet(width, depth);
     case "FRIDGE": return fridge(width, depth);
     case "WARDROBE": return wardrobe(width, depth);
+    case "HOOKS": return hooks(width, depth);
+    case "SHOE_BENCH": return shoeBench(width, depth);
     case "WASHER": return washer(width, depth);
     case "DISHWASHER": return dishwasher(width, depth);
     case "OVEN": return oven(width, depth);
