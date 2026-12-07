@@ -1,0 +1,16 @@
+{{- /* Warns while Hugo builds when a page's <title> or meta description is too long for search results.
+       Mirrors the title in _partials/head.html. scripts/check-meta.mjs enforces the same limits on the built
+       site and fails `npm run site:build`. */ -}}
+{{- $title := "" }}
+{{- if .IsHome }}
+  {{- $title = site.Params.homeTitle | default site.Title }}
+{{- else }}
+  {{- $title = printf "%s – %s" (.Params.seoTitle | default .Title) site.Title }}
+{{- end }}
+{{- $description := partial "utils/page-description.html" . | plainify | htmlUnescape | strings.TrimSpace }}
+{{- if gt (strings.RuneCount $title) 60 }}
+  {{- warnf "%s: title is %d characters, over 60: shorten seoTitle or title" .RelPermalink (strings.RuneCount $title) }}
+{{- end }}
+{{- if gt (strings.RuneCount $description) 160 }}
+  {{- warnf "%s: description is %d characters, over 160: shorten description" .RelPermalink (strings.RuneCount $description) }}
+{{- end }}

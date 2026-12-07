@@ -1,8 +1,8 @@
 ---
 title: PlanDL and ArchLang
 linkTitle: Comparison
-seoTitle: "PlanDL and ArchLang compared: two floor-plan languages for AI agents"
-description: "How PlanDL and ArchLang differ: grid rooms against millimetre walls, a one-line-per-command language against a scripting language, what each checks, what each outputs, and when to use which."
+seoTitle: "PlanDL and ArchLang: two floor-plan languages"
+description: "PlanDL and ArchLang compared: grid rooms against millimetre walls, one command per line against scripting, what each checks and outputs, and when to use which."
 weight: 11
 ---
 

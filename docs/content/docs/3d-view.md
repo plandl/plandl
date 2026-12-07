@@ -1,7 +1,7 @@
 ---
 title: 3D view
 seoTitle: "3D view of a PlanDL floor plan"
-description: "Turn any PlanDL plan on plandl.org into a 3D model: walls at their real thicknesses, doors and windows cut through them, storeys stacked with their stairs, furniture shaped to its exact footprint. Orbit, pan, zoom, and cut away the upper storeys."
+description: "The 3D view of a PlanDL floor plan: real wall thicknesses, doors and windows, storeys and stairs, and furniture. Orbit, zoom and cut away the upper storeys."
 weight: 8
 ---
 

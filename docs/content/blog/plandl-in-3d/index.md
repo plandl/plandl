@@ -1,7 +1,7 @@
 ---
 title: PlanDL in 3D
-seoTitle: "PlanDL in 3D: a model, sunlight and a walk through every plan"
-description: "Every plan on plandl.org now has a 3D view built from the plan the checker resolves, sunlight for any place, day and time, a walk mode, and a lit house at night. How the model and the sunlit floor are worked out, and what they leave out."
+seoTitle: "PlanDL in 3D: a model, sunlight and walk mode"
+description: "Every PlanDL plan on plandl.org has a 3D view built from the resolved plan, with sunlight for any place, day and time, a walk mode, and a lit house at night."
 linkTitle: PlanDL in 3D
 date: 2026-12-06T18:00:00+05:00
 topic: Tool

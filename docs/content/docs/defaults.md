@@ -1,7 +1,7 @@
 ---
 title: Defaults
 seoTitle: "Wall thickness, furniture and height defaults"
-description: "Use DEFAULT to set inner, bearing, and outer wall thicknesses for a whole PlanDL plan, and the standard furniture depths, clearances and heights the checker and the 3D view use."
+description: "Wall thickness defaults in PlanDL: DEFAULT sets inner, bearing and outer walls, plus the furniture depths, clearances and heights the checks and 3D view use."
 weight: 7
 ---
 
