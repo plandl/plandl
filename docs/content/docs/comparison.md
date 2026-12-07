@@ -8,7 +8,7 @@ weight: 11
 
 [ArchLang](https://github.com/ChanMeng666/archlang) and PlanDL are both text languages for floor plans that compile to drawings, are released under the MIT License, and are written with AI agents in mind. ArchLang is the larger project, with a broader language and toolchain. PlanDL deliberately stays small: a grid, typed rooms, and checks that the plan works as a home.
 
-This page compares ArchLang 1.70 and the PlanDL 1.0 draft as of December 2026. What it says about ArchLang comes from its [README](https://github.com/ChanMeng666/archlang) and [overview](https://github.com/ChanMeng666/archlang/blob/main/docs/overview.md); check there for what has changed since.
+This page compares ArchLang 1.72 and the PlanDL 1.0 draft as of December 2026. What it says about ArchLang comes from its [README](https://github.com/ChanMeng666/archlang), [overview](https://github.com/ChanMeng666/archlang/blob/main/docs/overview.md) and [specification](https://github.com/ChanMeng666/archlang/blob/main/spec.llm.md); check there for what has changed since.
 
 ## The same studio in both
 
@@ -43,12 +43,13 @@ ArchLang draws the walls as a polyline of millimetre coordinates and places the 
 | | PlanDL | ArchLang |
 |---|---|---|
 | Geometry | Rooms select rectangles on one rectangular grid; walls follow from the rooms | Walls are polylines in integer millimetres; rooms, strips and polygons, with placement relative to named walls and rooms |
-| Shapes | Rectangles, and rooms merged from rectangles | Any polygon, with exact arcs and bowed bays |
+| Shapes | Rectangles, rooms merged from rectangles, and half a rectangle cut along its diagonal | Any polygon, with exact arcs and bowed bays |
+| Structure | Bearing walls: whole grid lines marked `BEARING`, with their own thickness, and a warning when a bearing wall upstairs has no wall under it | No load-bearing walls: a wall has a free-form category such as `exterior` or `partition` and a material for its hatch, neither of which says whether it carries load; columns are drawn |
 | Language | One command per line with `KEY=value` parameters; no variables, loops or functions | Blocks, with `let`, `for`, `if`, `while`, functions and reusable components |
 | Doors and openings | Hinged doors and plain openings | Hinged, sliding, pocket and other door kinds |
 | Furniture | 28 kinds placed along a wall or a fence, each with a standard size and clearance, from beds and counters to coat hooks, a car, a pool and trees | About 200 symbol names across more than 100 families |
 | Storeys | Storeys, straight, L, U and C stairs with landings or winders, and voids | Storeys, stairs with winders, voids and stacked cores |
-| Outside | Terraces, balconies and carports; a fenced plot with gates, walkways and plants; site plans that place whole houses; a compass in the viewer | Site, lot boundary, garden, fences, roof overhang, north arrow |
+| Outside | Terraces, balconies and carports; a fenced plot with gates, walkways and plants; site plans that place whole houses; hip, gable, shed and flat roofs in the 3D view; a compass in the viewer | Site, lot boundary, garden, fences, roof overhang, north arrow |
 | Drawing extras | Grid, clearances and labels in the viewer | Dimension strings, title block, room schedule, legend, scale bar, paper sizes |
 | Outputs | SVG, PNG, normalized JSON, and the source with computed facts written back; the site's viewers add a [3D view](../3d-view/) with [sunlight](../sunlight/) | SVG, DXF, PDF, PNG and ASCII text; a separate package gives a 3D preview |
 | Checks | Errors for broken geometry; warnings for rooms nobody can reach, furniture in a door swing or a clearance, missing windows and fixtures, rooms below a minimum size | Errors and lint warnings for rooms reachable only through a bedroom, wet rooms not walled in, door swings hitting furniture, windowless bedrooms, unenterable rooms, narrow doors and missing fixtures; walk-route analysis |
@@ -59,9 +60,11 @@ ArchLang draws the walls as a polyline of millimetre coordinates and places the 
 
 ## Where they differ
 
-**How much there is to learn.** PlanDL's whole specification, from `plandl spec`, is about 6,000 words, small enough to put in a prompt beside the plan. ArchLang covers far more: curved walls, remodels, sites, schedules and its own scripting. An agent gets more to work with, and more to get wrong.
+**How much there is to learn.** PlanDL's whole specification, from `plandl spec`, is about 9,600 words, small enough to put in a prompt beside the plan. ArchLang covers far more: curved walls, remodels, sites, schedules and its own scripting. An agent gets more to work with, and more to get wrong.
 
-**Where walls come from.** In PlanDL there are no walls to write: rooms pick cells of the grid, and the compiler draws inner, bearing and outer walls with their thicknesses. Every wall is straight and on a grid line, which rules out most geometry mistakes, and rules out angled and curved walls. ArchLang draws what you write, on any line or curve.
+**Where walls come from.** In PlanDL there are no walls to write: rooms pick cells of the grid, and the compiler draws inner, bearing and outer walls with their thicknesses. Every wall is straight and runs along a grid line or across one rectangle's diagonal, which rules out most geometry mistakes, and rules out curved walls and walls at other angles. ArchLang draws what you write, on any line or curve.
+
+**Which walls carry the building.** PlanDL knows which walls are bearing: `BEARING` marks whole grid lines, every wall on them takes the bearing thickness, and on a plan with storeys a bearing wall upstairs that has nothing under it is flagged. ArchLang has no load-bearing walls. A wall's category, such as `exterior` or `partition`, names it, and its material sets the hatch; neither says whether the wall carries load, and nothing warns when a remodel demolishes one that does.
 
 **What the checks are for.** Both check more than syntax. PlanDL's warnings measure the plan as somewhere to live: what each room type needs, and the clear floor that doors, beds, tables, showers and kitchen units need, taken from standards such as BS 6465-2 and listed in [Checks](../checks/). ArchLang's lint covers circulation and wet rooms, analyses walking routes, and lets you lock elements and see what a change affects.
 
@@ -69,6 +72,6 @@ ArchLang draws the walls as a polyline of millimetre coordinates and places the 
 
 ## Which to use
 
-Use **ArchLang** if you need angled or curved walls, DXF or PDF, dimensioned drawings, remodel plans, an editor with a language server, or an MCP server.
+Use **ArchLang** if you need curved walls or walls at any angle, DXF or PDF, dimensioned drawings, remodel plans, an editor with a language server, or an MCP server.
 
 Use **PlanDL** if your plans fit on a rectangular grid and you want an agent to write them in one pass from a short specification, with checks that every room can be reached, used and furnished. To try it, see [Getting started](../getting-started/).
