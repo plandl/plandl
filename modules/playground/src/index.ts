@@ -57,7 +57,7 @@ if (editor && preview && status && diagnostics) {
     }
 
     const { storeySelect, storeyLabel } = controls ?? {};
-    const storey = storeySelect && storeyLabel ? syncStoreyPicker(storeySelect, storeyLabel, plan) : undefined;
+    const storey = storeySelect && storeyLabel ? syncStoreyPicker(storeySelect, storeyLabel, plan, stage?.threeD) : undefined;
     (stage?.drawing ?? preview).innerHTML = renderSvg(plan, { grid: controls?.grid.checked ?? true, clearances: controls?.clearances.checked ?? false, labels: controls?.labels.checked ?? true, storey, keepGridSpace: true, units, ...stage?.svgOptions(plan) });
     stage?.show(plan, storey);
     const warnings = plan.diagnostics.filter((diagnostic) => diagnostic.severity === "warning");

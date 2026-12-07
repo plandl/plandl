@@ -3,8 +3,8 @@
   (shortcodes/plandl-playground.html). Styles are in static/plandl-controls.css; viewer.js and playground.js connect them,
   with stage.ts for 3D and Sun. Without JavaScript they stay hidden.
   One line, by how often each control is used:
-  - Always shown, with their names: the 2D / 3D switch and Sun, then the Storey select for plans with storeys.
-  - Toggled often, so shown as icons at the right: Grid, Labels and Clearances in 2D. The Roof checkbox below is hidden: it holds the state of the Roof button in the model's corner (stage.ts).
+  - Always shown, with their names: the 2D / 3D switch and Sun, then the Storey select for plans with storeys, and for a site whose houses have storeys in 3D (storey-picker.ts).
+  - Toggled often, so shown as icons at the right: Grid, Labels and Clearances in 2D. The Roof checkbox below is hidden: it holds the state of the Roof button in the model's corner (stage.ts), which puts back every roof and ceiling over the storeys shown.
     Their names are in their titles and for screen readers.
   - Source, on the examples, beside them (inside the menu on a phone).
   - Seldom needed, so in the ⋯ menu at the end: Rotate and Mirror (only where "turn" is true, and only in 2D), m / ft
@@ -22,7 +22,7 @@
       <label class="plandl-chip plandl-2d-only" title="Grid lines with numbered markers; remembered on this site"><input type="checkbox" class="plandl-grid-toggle" checked><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 1.5v13M10.5 1.5v13M1.5 5.5h13M1.5 10.5h13" stroke-dasharray="2.2 1.4"/></svg><span class="plandl-word">Grid</span></span></label>
       <label class="plandl-chip plandl-2d-only" title="Room names and areas"><input type="checkbox" class="plandl-label-toggle" checked><span><b aria-hidden="true">Aa</b><span class="plandl-word">Labels</span></span></label>
       <label class="plandl-chip plandl-2d-only" title="Clearances: the clear floor furniture, doors and windows need"><input type="checkbox" class="plandl-clearance-toggle"><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="1" stroke-dasharray="2.2 1.4"/><rect x="5" y="5" width="6" height="6" fill="currentColor" stroke="none"/></svg><span class="plandl-word">Clearances</span></span></label>
-      <label class="plandl-chip plandl-roof-label plandl-3d-only" title="Roof: the roof and the ceiling over the highest storey shown"><input type="checkbox" class="plandl-roof-toggle"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8.5 8 2.5l6.5 6M3.5 7v6.5h9V7"/></svg><span class="plandl-word">Roof</span></span></label>
+      <label class="plandl-chip plandl-roof-label plandl-3d-only" title="Roof: every roof and ceiling over the storeys shown"><input type="checkbox" class="plandl-roof-toggle"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8.5 8 2.5l6.5 6M3.5 7v6.5h9V7"/></svg><span class="plandl-word">Roof</span></span></label>
     </span>
     {{- with .sourcePanel }}
     <button type="button" class="plandl-tool plandl-source-toggle" aria-expanded="false" aria-controls="{{ . }}" title="Show the source, the inferred values and the check"><span aria-hidden="true">&lt;/&gt;</span> Source</button>
