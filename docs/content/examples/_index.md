@@ -1,7 +1,7 @@
 ---
 title: Examples
 seoTitle: "Floor plan examples, validated at every build"
-description: "PlanDL floor plan examples, validated and rendered at every build: one- and two-storey houses, stair, shower and table shapes, an open plan, a terrace, a carport, a sauna, pool and garage with a garden, compound rooms, diagonal walls, and a plot with three houses."
+description: "PlanDL floor plan examples, validated and rendered at every build: one- and two-storey houses, stairs, showers, tables, a sauna and pool, and a site plan."
 ---
 
 These examples are validated and rendered during every documentation build.

@@ -1,7 +1,7 @@
 ---
 title: AI agents
-seoTitle: "AI agents: let a coding agent write and draw floor plans"
-description: "Install the PlanDL skill so Claude Code, Codex, Cursor and other coding agents write floor plans, check them with npx plandl, render them to PNG, fix what they see, and share them on plandl.com."
+seoTitle: "AI agents: let a coding agent write floor plans"
+description: "With the PlanDL skill, AI agents such as Claude Code, Codex and Cursor write floor plans, check them with npx plandl, render them and fix what they see."
 weight: 3
 ---
 

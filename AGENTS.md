@@ -29,6 +29,8 @@ npm run site:build
 npm run package:build
 ```
 
+`npm run site:build` ends with `scripts/check-meta.mjs`, which fails the build if a page's `<title>` is over 60 characters or its meta description over 160: shorten `seoTitle` or `description` in its front matter.
+
 Give `check` the file before its flags. A language change usually touches the parser, core, renderer, `modules/core/src/spec.ts`, the docs and the README, and often an example. Every diagnostic says what to change, with numbers. Keep output deterministic.
 
 ## Contributing

@@ -1,7 +1,7 @@
 ---
 title: Sunlight
 seoTitle: "Sunlight and insolation on a PlanDL floor plan"
-description: "Set a place, which way north is, a day and a time, and see where direct sunlight reaches the floor through the windows of a PlanDL plan: as lit patches on the drawing and as light and shadows in the 3D view."
+description: "Sunlight on a PlanDL floor plan: set a place, north, a day and a time, and see where the sun reaches the floor through windows, on the drawing and in 3D."
 weight: 9
 ---
 

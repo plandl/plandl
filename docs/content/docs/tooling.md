@@ -1,7 +1,7 @@
 ---
 title: Tooling
 seoTitle: "Tooling: the plandl CLI and npm packages"
-description: "The PlanDL toolchain: the plandl npm package and its commands check, png, compile, publish, infer, orient, describe, hash, defaults, spec, and version, with JSON output for agent workflows."
+description: "The PlanDL toolchain: the plandl npm package and its commands check, png, compile, publish, infer, orient, describe, hash and spec, with JSON output."
 weight: 10
 ---
 

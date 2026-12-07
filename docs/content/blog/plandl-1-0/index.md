@@ -1,6 +1,6 @@
 ---
 title: PlanDL 1.0, a work in progress
-seoTitle: "PlanDL 1.0: plans now declare their language version"
+seoTitle: "PlanDL 1.0: plans declare their language version"
 description: "Every PlanDL plan now starts with VERSION 1.0. Everything the language does today is version 1.0, a draft that keeps growing until it is released."
 linkTitle: PlanDL 1.0
 date: 2026-12-03

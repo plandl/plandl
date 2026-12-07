@@ -1,7 +1,7 @@
 ---
 title: Square three-bedroom house
-seoTitle: "Square three-bedroom house: a single-storey floor plan"
-description: "A square single-storey PlanDL house converted from a raster floor plan, then simplified: three bedrooms (one used as a study), two bathrooms, and a living room with an island kitchen, a round dining table and a TV corner, passing plandl check --strict."
+seoTitle: "Square three-bedroom house: one-storey floor plan"
+description: "A square single-storey PlanDL house converted from a raster floor plan: three bedrooms (one a study), two bathrooms and a living room with an island kitchen."
 aliases:
   - /reference-house/
   - /examples/reference-house/
