@@ -9,8 +9,16 @@ PlanDL describes a floor plan as text: a rectangular grid, rooms as ranges of gr
 by name, and windows and furniture placed along room walls. The `plandl` CLI checks a plan as a home (reachable
 rooms, door swings, windows, fixtures, clearances) and renders it to PNG so you can look at it.
 
-Run it with `npx -y plandl <command>` (Node.js 18+, nothing to install). Read the whole language once with
-`npx -y plandl spec` before writing a plan; it is compact and is the reference for every command and parameter.
+Run it with `npx -y plandl <command>` (Node.js 18+, nothing to install). Before writing a plan, read both parts
+of the specification once:
+
+- `npx -y plandl spec`, the language: every line a plan can hold, each parameter and what it means. Read it to write
+  the plan.
+- `npx -y plandl guide`, what `check` expects of a plan: each room type's rules, the standard furniture sizes, the
+  clearances and every warning, with the commands. Read it so the plan meets them on the first try, and to look up a
+  warning check gives.
+
+`npx -y plandl spec --all` prints both, the language first.
 
 ## Workflow
 
@@ -61,7 +69,8 @@ the wall the two spaces share; `OUTSIDE` is outside the building.
 ## Commands
 
 ```sh
-npx -y plandl spec                       # the full language: definitions, room-type rules, furniture sizes
+npx -y plandl spec                       # the language: every line, parameter and what it means
+npx -y plandl guide                      # what check expects: room-type rules, furniture sizes, clearances, warnings
 npx -y plandl check plan.plandl          # errors, warnings, room table (areas, access, windows)
 npx -y plandl check plan.plandl --json   # the same as data
 npx -y plandl png plan.plandl [-o out.png] [--width 1600] [--clearances] [--grid] [--storey Name] [--units us]

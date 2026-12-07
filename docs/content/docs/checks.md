@@ -5,7 +5,7 @@ description: "What plandl check reports: errors that reject a floor plan, and wa
 weight: 6
 ---
 
-`plandl check` reports two kinds of problems. **Errors** reject the plan: it cannot be resolved or drawn. **Warnings** leave the plan valid but mark what an architect would redline: a room nobody can enter, a wardrobe in the way of a door, a bedroom without a window. Every message names the lines involved and gives numbers (offsets, widths, areas) so it can be fixed in one edit.
+`plandl check` reports two kinds of problems. **Errors** reject the plan: it cannot be resolved or drawn. **Warnings** leave the plan valid but mark what an architect would redline: a room nobody can enter, a wardrobe in the way of a door, a bedroom without a window. Every message names the lines involved and gives numbers (offsets, widths, areas) so it can be fixed in one edit. For an agent's prompt, the same checks are in one plain-text file, [guide.txt](../../guide.txt), the text `plandl guide` prints.
 
 ```text
 $ plandl check house.plandl

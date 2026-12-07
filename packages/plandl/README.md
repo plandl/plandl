@@ -19,6 +19,7 @@ No install needed (Node.js 18 or newer):
 
 ```sh
 npx plandl spec                    # the whole language, compact enough for an agent's prompt
+npx plandl guide                   # what check expects: sizes, room rules, clearances, warnings
 npx plandl check house.plandl      # errors, warnings, and a room table
 npx plandl png house.plandl        # writes house.png
 ```
@@ -48,7 +49,8 @@ BED WALL=Bedroom_TOP OFFSET=3m PADDING=50mm WIDTH=1.6m
 | `plandl orient <file> --rotate 90 [--mirror]` | Turn or mirror the source. |
 | `plandl describe <file>` | Print the resolved plan as JSON. |
 | `plandl hash <file>...` | Print each plan's hash (its plandl.com id), for `PLAN HASH=...` in a site plan that places other plans. |
-| `plandl spec`, `defaults`, `version` | The language specification, default wall thicknesses, versions. |
+| `plandl spec [--all]`, `guide` | The language specification; the guide (workflow, commands, standard sizes, room-type rules, clearances, every check); `--all` prints both. |
+| `plandl defaults`, `version` | Default wall thicknesses, versions. |
 
 `png` and `compile` take `--grid`, `--clearances`, `--no-labels`, `--storey <name>`, `--rotate 90|180|270`,
 `--mirror` and `--units metric|us`. Plans are written in metric; `--units us` labels the drawing in ft² and feet and
@@ -77,5 +79,5 @@ characters it lacks. Every other command works without the native binary.
 ## Links
 
 - Documentation, examples and a live playground: [plandl.org](https://plandl.org)
-- The language for an agent's prompt: [plandl.org/spec.txt](https://plandl.org/spec.txt)
+- The language for an agent's prompt: [plandl.org/spec.txt](https://plandl.org/spec.txt), and what `check` expects: [plandl.org/guide.txt](https://plandl.org/guide.txt)
 - Source: [github.com/plandl/plandl](https://github.com/plandl/plandl)

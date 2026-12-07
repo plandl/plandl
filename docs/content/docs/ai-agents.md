@@ -17,7 +17,7 @@ npx skills add plandl/plandl
 
 The skill is listed on [skills.sh](https://skills.sh/plandl/plandl). The [`skills`](https://www.npmjs.com/package/skills) CLI copies `skills/plandl/SKILL.md` from the [PlanDL repository](https://github.com/plandl/plandl/tree/main/skills/plandl) into `.agents/skills/plandl/`, where Codex, Cursor and other agents read it, and links it into `.claude/skills/plandl/` for Claude Code. Add `-g` to install it for your user instead of one project, and `-a <agent>` to pick the agents.
 
-The skill tells the agent to use it for floor plans, house and apartment layouts, and `.plandl` files, and keeps itself short: one example plan and the commands. For the language it sends the agent to `npx plandl spec`, so it always reads the specification of the [`plandl` package](https://www.npmjs.com/package/plandl) it runs.
+The skill tells the agent to use it for floor plans, house and apartment layouts, and `.plandl` files, and keeps itself short: one example plan and the commands. For the language it sends the agent to `npx plandl spec`, and for what `check` expects of a plan (standard sizes, room-type rules, clearances, warnings) to `npx plandl guide`, so it always reads the specification of the [`plandl` package](https://www.npmjs.com/package/plandl) it runs.
 
 ## The loop
 
@@ -34,4 +34,4 @@ When you ask for a link, the agent runs `npx -y plandl publish house.plandl`, wh
 
 ## Without the skill
 
-Any agent that can run commands can use PlanDL from a prompt. Give it the specification, from `npx plandl spec` or [plandl.org/spec.txt](../../spec.txt), and the loop above. A chat model that cannot run commands works too, with you running `check` and pasting the result back: see [How to get ChatGPT or Claude to draw a floor plan that works](../chatgpt-claude-floor-plans/). The [agent review](../../blog/agent-review-0-2/) shows what models produce from the specification alone, and which checks were added because of it.
+Any agent that can run commands can use PlanDL from a prompt. Give it the specification and the guide, from `npx plandl spec --all` or [plandl.org/spec.txt](../../spec.txt) and [plandl.org/guide.txt](../../guide.txt), and the loop above. A chat model that cannot run commands works too, with you running `check` and pasting the result back: see [How to get ChatGPT or Claude to draw a floor plan that works](../chatgpt-claude-floor-plans/). The [agent review](../../blog/agent-review-0-2/) shows what models produce from the specification alone, and which checks were added because of it.

@@ -144,8 +144,10 @@ console.log(`plandl.com: ${storedCount} of ${Object.keys(plans).length} plans re
 
 const defaults = execFileSync(process.execPath, [cli, "defaults", "--json"], { encoding: "utf8" });
 const specification = execFileSync(process.execPath, [cli, "spec"], { encoding: "utf8" });
+const guide = execFileSync(process.execPath, [cli, "guide"], { encoding: "utf8" });
 writeFileSync("docs/static/defaults.json", defaults);
 writeFileSync("docs/static/spec.txt", specification);
+writeFileSync("docs/static/guide.txt", guide);
 
 const browserBundle = { bundle: true, format: "iife", platform: "browser", target: "es2022", minify: true };
 await build({ ...browserBundle, entryPoints: ["modules/playground/src/index.ts"], outfile: "docs/static/playground.js" });

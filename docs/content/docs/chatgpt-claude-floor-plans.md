@@ -18,13 +18,13 @@ You need [Node.js](https://nodejs.org/) 18 or newer for the commands. `npx -y` r
 
 ### 1. Give the model the specification
 
-The model has to know the language before it writes it. Save the specification to a file:
+The model has to know the language before it writes it, and what `check` will ask of the plan. Save both, the language and the guide, to one file:
 
 ```sh
-npx -y plandl spec > spec.txt
+npx -y plandl spec --all > plandl.txt
 ```
 
-Paste it into the chat or attach the file. It is about 55 KB of plain text. If the model can read web pages, you can give it [plandl.org/spec.txt](https://plandl.org/spec.txt) instead, which is the same text, or [plandl.org/llms.txt](https://plandl.org/llms.txt), an index of these docs that links to it.
+Paste it into the chat or attach the file. It is about 63 KB of plain text: the language, then the guide with the standard sizes, each room type's rules, the clearances and the warnings. If the model can read web pages, you can give it [plandl.org/spec.txt](https://plandl.org/spec.txt) and [plandl.org/guide.txt](https://plandl.org/guide.txt) instead, the same two texts, or [plandl.org/llms.txt](https://plandl.org/llms.txt), an index of these docs that links to them.
 
 ### 2. Ask for a plan
 
