@@ -254,6 +254,8 @@ export interface OpeningDefinition extends DefinitionBase {
   doorType?: GarageDoorType;
   /** WINDOW CURTAINS=TRUE: curtains hang in front of the window and take floor. */
   curtains?: boolean;
+  /** WINDOW TALL=TRUE: the glass reaches down to the floor, with no sill and no wall under it. */
+  tall?: boolean;
   /** CLEARANCE: how deep the clear floor in front of it is. 0 means none. */
   clearance?: Scalar;
   isInferred: boolean;
@@ -506,9 +508,11 @@ export interface ResolvedOpening {
   faces: { inside: number; outside: number };
   /** Windows with CURTAINS=TRUE: the floor the curtains take, along the inner wall face. */
   curtains?: Point[];
+  /** WINDOW TALL=TRUE: the glass reaches down to the floor, and nothing may stand in front of it. */
+  tall?: true;
   /**
    * Doors and openings: a landing on each side that has a space. Windows: the floor in front, which only tall
-   * furniture (TALL_FURNITURE) may not take.
+   * furniture (TALL_FURNITURE) may not take, and no furniture at all in front of a TALL window.
    */
   clearance: ResolvedClearance[];
   inferred: boolean;

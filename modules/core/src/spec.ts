@@ -148,7 +148,7 @@ SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
 SHOWER ... [QUADRANT=START|END | PENTAGON=START|END | CORNER=START|END | WALK_IN=START|END]
 POOL ... [STEPS=START|END]
 TREE|BUSH WALL=PlotName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (round: no DEPTH)
-WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [CURTAINS=TRUE] [CLEARANCE=length]
+WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [TALL=TRUE] [CURTAINS=TRUE] [CLEARANCE=length]
 DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
 DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
 OPENING BETWEEN=[a,b] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [CLEARANCE=length]
@@ -389,6 +389,11 @@ DOORS, OPENINGS, AND WINDOWS
   relative to the named room (default INWARD): an INWARD door on Hall_RIGHT swings into Hall.
 - A door in an inner wall belongs to both rooms. Declare it once, from either side, never from both.
 - Windows go in outer walls: walls to OUTSIDE or to a terrace.
+- WINDOW TALL=TRUE takes the glass down to the floor: a French window or a floor-to-ceiling pane, with no sill. Nothing
+  stands under it, so any furniture in the ${WINDOW_CLEARANCE}mm in front of it is CLEARANCE_BLOCKED, not only tall furniture;
+  write CLEARANCE=0 on fixed glass that may have a sofa against it. It is still a window, not a way in or out: a door
+  to a garden or balcony is a DOOR. Above the first storey, a tall window with no floor outside it has a guard across it
+  outside (a Juliet balcony).
 - WINDOW CURTAINS=TRUE hangs curtains in front of the window. They take ${CURTAIN_DEPTH}mm from the inner wall face and run
   ${CURTAIN_STACK}mm past each side of the window (as far as the wall goes), and furniture may not stand there. A desk or
   counter under a curtained window needs PADDING of at least ${CURTAIN_DEPTH}mm.
@@ -464,7 +469,8 @@ ${showerTable}
 - DOOR and OPENING keep a landing ${PASSAGE_CLEARANCE}mm deep and as wide as the opening on each side that has a space.
   On the side a DOOR swings into, the landing is at least as deep as the leaf is wide, so it covers the leaf's swing.
 - WINDOW keeps ${WINDOW_CLEARANCE}mm in front of it free of tall furniture (${TALL_FURNITURE.join(", ")}), to let in light and reach it.
-  Low furniture such as a desk, a bed, a sofa, a TV stand or a counter may stand under a window.
+  Low furniture such as a desk, a bed, a sofa, a TV stand or a counter may stand under a window, but not in front of a
+  TALL=TRUE window, which reaches the floor: its clearance is kept free of all furniture.
 - CLEARANCE=length overrides the depth on every side and corner the item has one; CLEARANCE=0 turns it off.
 - plandl compile --clearances shades every clearance: furniture amber, doors and openings green, windows blue.
 
