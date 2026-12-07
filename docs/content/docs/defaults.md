@@ -13,6 +13,8 @@ weight: 7
 | `BEARING_THICKNESS` | 250mm | Bearing inner walls and the inside portion of bearing outer walls |
 | `OUTER_THICKNESS` | 400mm | Total outer wall thickness |
 
+An outer wall's outer part, `OUTER_THICKNESS` less half `INNER_THICKNESS` (half `BEARING_THICKNESS` on a `BEARING` line), stands outside its grid line: 350 mm with these defaults, 275 mm on a bearing line. A terrace's or carport's edge to the open lies as far past its grid line, flush with the outer faces (see [A terrace's ground](../language/#a-terraces-ground)).
+
 ```text
 DEFAULT INNER_THICKNESS=120mm BEARING_THICKNESS=300mm OUTER_THICKNESS=450mm
 ```
@@ -190,13 +192,13 @@ A `WALL_CABINET` is a run of kitchen wall units and a `HOOD` a chimney cooker ho
 
 A `CAR` is a typical family car seen from above: 1.8 m across without its mirrors and 4.7 m long, the size of a VW Golf (4.28 × 1.79 m), a Toyota RAV4 (4.60 × 1.86 m), or a Skoda Octavia (4.69 × 1.83 m). Write `WIDTH` and, for a smaller or larger car, `DEPTH`. It keeps 700 mm beside each long side where its doors open, which is the middle of the side, from just behind the front wheel arch to just ahead of the rear one: 27% of its length behind the nose to 73%, so 1.27 m to 3.43 m on a 4.7 m car, a front door about 1.1 m long and a rear one about 1.0 m. Car door guidance asks 600–900 mm beside them; a 1.1 m front door stands 700 mm out at about 40°, its first or second stop. It also keeps 700 mm across its nose so you can walk round it. A carport's corner posts may stand by its bonnet and its tail, but not beside its doors. In the [3D view](../3d-view/) the car's doors stand over that stretch and open to it: click any of their handles and all four swing open, each one's back edge out to the clearance's depth, so the open doors show the floor the clearance keeps.
 
-A `TERRACE ... TYPE=CARPORT` for one car should be at least 3.0 × 5.5 m inside. US carport guidance gives 10 × 18 ft (3.05 × 5.5 m) as the least for one car and 3 × 6 m as usual. A garage, closed at both sides, needs more: the UK's *Manual for Streets* (DfT, 2007) asks 3.0 × 6.0 m inside, and a `ROOM ... TYPE=GARAGE` asks 3.2 × 6.0 m (see [below](#saunas-pools-and-garages)). Its roof stands on posts along its open edges, where no wall of the building carries it:
+A `TERRACE ... TYPE=CARPORT` for one car should be at least 3.0 × 5.5 m inside, measured on its [ground](../language/#a-terraces-ground): 350 mm past its grid lines on its open edges with the default walls, and up to the house wall's outer face. US carport guidance gives 10 × 18 ft (3.05 × 5.5 m) as the least for one car and 3 × 6 m as usual. A garage, closed at both sides, needs more: the UK's *Manual for Streets* (DfT, 2007) asks 3.0 × 6.0 m inside, and a `ROOM ... TYPE=GARAGE` asks 3.2 × 6.0 m (see [below](#saunas-pools-and-garages)). Its roof stands on posts along its open edges, where no wall of the building carries it:
 
 | Setting | Value | Why |
 |---|---:|---|
 | Least inside size | 3.0 × 5.5m | one 1.8m car with room to open its doors, and 4.7m long with room to walk round its nose (`CARPORT_TOO_SMALL`) |
 | Way in | 2400mm | clear between posts on an edge to the outside: a 2.4m parking bay; single garage doors are 2.25–2.4m (`CARPORT_NO_ENTRY`) |
-| Post | 120mm square | inside the carport, flush with its edges: a timber post, a steel one is about 100mm |
+| Post | 120mm square | inside the carport, flush with the edges of its ground: a timber post, a steel one is about 100mm |
 | Post spacing | 6000mm at most | a post at each end of an open edge, and more between on longer edges: a single carport up to 6m long stands on four corner posts |
 
 ### Saunas, pools, and garages
@@ -229,7 +231,7 @@ One car in a `GARAGE` needs the car and room to open its doors on both sides. Th
 
 A `WALKWAY` is at least 900 mm wide: the UK's Approved Document M asks 900 mm clear on an approach route to a dwelling, and the US ADA 36 in (915 mm) for an accessible route. A gate a car drives through is at least 3 m wide; gate makers ask 10–12 ft (3.0–3.7 m) clear for one car. A gate is drawn with one leaf up to 1.5 m and two above.
 
-A `BARBECUE` keeps anything that burns 600 mm away on every side: Weber's grill manuals ask that no combustible material be within 24 in (610 mm) of the grill. A house wall counts, and so does its outer part, which stands 350 mm out from the grid line with the default walls, so a barbecue backed onto the house needs `PADDING=950mm`. The US fire codes (IFC 308.1.4, NFPA 1) keep charcoal and other open-flame cooking 10 ft (3 m) from combustible construction, except at one- and two-family houses; write `CLEARANCE=3m` at a block of flats.
+A `BARBECUE` keeps anything that burns 600 mm away on every side: Weber's grill manuals ask that no combustible material be within 24 in (610 mm) of the grill. A house wall counts: on a terrace against the house, `PADDING` counts from the wall's outer face, so a barbecue backed onto the house needs `PADDING=600mm`. The US fire codes (IFC 308.1.4, NFPA 1) keep charcoal and other open-flame cooking 10 ft (3 m) from combustible construction, except at one- and two-family houses; write `CLEARANCE=3m` at a block of flats.
 
 A `TREE` is drawn as its crown, `WIDTH` across. Only its trunk, 400 mm square at the middle, stands on the ground and is checked against other furniture. Roots reach about as far as a tree is tall: on shrinkable clay soils, NHBC Standards 4.2 sets the foundations of a house by each tree's mature height and its distance, deeper within about 1.25 times the height of a thirsty tree (oak, poplar, willow). PlanDL does not check this, so keep big trees well away from the house.
 

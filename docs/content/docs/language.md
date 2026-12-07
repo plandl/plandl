@@ -75,6 +75,18 @@ TERRACE NAME=Patio X=[0,1] Y=[0,1]
 
 `X` and `Y` contain start and end grid-line indices. The selected rectangle must be nonempty, and every wall lies on a grid line. Names are unique across rooms and terraces. X runs to the right and Y runs up the drawing, so a room's `TOP` side is at its high Y and its `RIGHT` side at its high X.
 
+### A terrace's ground
+
+An outer wall stands on its grid line with its inner part inside, half `INNER_THICKNESS` (half `BEARING_THICKNESS` on a `BEARING` line), and the rest outside: 350 mm with the default walls, 275 mm on a bearing line. A terrace or carport reaches past its grid lines by the same rule, so its edges line up with the building's outer faces. Each stretch of its edge goes by what lies beyond it:
+
+- Open ground, or the outside: the edge lies the outer wall's outer part past its grid line, as an outer wall's outer face would. Where two such edges meet at a corner, the ground fills the corner too.
+- A wall of the building: the edge is the wall's outer face. The terrace butts the wall and never runs under it.
+- Another terrace or carport, a [walkway](#gardens-the-plot-its-fence-gates-and-walkways), or the rectangle of a [half room](#diagonal-walls): the edge stays on the grid line they share. Where two terraces would both reach into one corner, the one written first keeps it.
+
+A terrace on its own, `TERRACE NAME=Patio X=[0,1] Y=[0,1]` on a 6 × 4 m grid, is 6.7 × 4.7 m, the grid's outer dimensions. One beside a house runs from the house wall's outer face to 350 mm past its open grid lines. The plot's fence stops it, and on a [site](#placing-plans), where placed plans stand with their outer faces on the grid lines, a terrace keeps to its grid lines. Walkways keep to their grid lines too. A balcony upstairs reaches past its grid lines like any terrace.
+
+Its ground is what is drawn, in 2D and in 3D, and what the [inferred](#inference) `INNER_DIMENSIONS` and `AREA` measure. Furniture on a terrace stands from the edge of its ground, as furniture in a room stands from its walls' inner faces: `PADDING` from the edge, `OFFSET` from the corner where the edge starts. Against the house that edge is the wall's outer face, so a piece with no `PADDING` stands against the wall. Where the ground steps round a corner of the house, its side is the stretches facing that way, laid end to end, as a room's wall is round a step.
+
 ### Room types
 
 `TYPE` is optional on `ROOM`: `LIVING`, `KITCHEN`, `DINING`, `BEDROOM`, `BATHROOM`, `WC`, `CIRCULATION`, `STORAGE`, `UTILITY`, `OFFICE`, `SAUNA`, or `GARAGE`. A type tells `plandl check` what the room is for, so it can report problems such as a bedroom without a window or bed, a kitchen without a cooker, a bedroom entered through the kitchen, or a hall that takes too much of the floor. Untyped rooms get only the geometric checks. The rules for each type are listed in [Checks](../checks/).
@@ -84,12 +96,12 @@ TERRACE NAME=Patio X=[0,1] Y=[0,1]
 ```text
 TERRACE NAME=Carport TYPE=CARPORT X=[0,1] Y=[0,2]
 DOOR BETWEEN=[Carport,Hall] WIDTH=900mm AT=END
-CAR WALL=Carport_TOP OFFSET=850mm PADDING=700mm WIDTH=1800mm
+CAR WALL=Carport_TOP OFFSET=1m PADDING=700mm WIDTH=1800mm
 ```
 
 A carport is a terrace with a roof: `TYPE=CARPORT` on a `TERRACE`. It is open ground with no outer walls of its own, so everything a terrace does it does too. Its edges are named `_TOP`, `_BOTTOM`, `_LEFT`, and `_RIGHT`, a door or opening joins it to the house, and on the first storey it counts as outdoor ground, so a door from it is an entrance. Like a terrace, it is not part of the net floor area. A carport merges only with carports, so a double carport is two carports with `MERGE`. To join a carport to an open terrace, use an `OPENING`.
 
-The roof stands on posts along its open edges. Where it meets a wall of the house, the wall carries the roof and no post stands there. The drawing shows the open edges as a dashed line, the roof's edge overhead, with a 120 mm post at each corner and more along an edge longer than 6 m. A `CAR` parks only in a carport or a [garage](#garages-and-garage-doors); anywhere else, `plandl check` reports it as `MISPLACED_FIXTURE`. `check` warns when a carport is smaller than 3.0 × 5.5 m inside, when it has no edge to the outside wide enough to drive in, and when it is on an upper storey. It also warns when a post stands in a car's clearance or under any piece of furniture. The [carport example](../../examples/carport/) shows a house with a carport and a car, and the [Defaults](../defaults/#carports-and-cars) page gives the sizes and their sources.
+Its [ground](#a-terraces-ground), and the roof over it, reach past its grid lines as the house's outer walls do, and stop at the house wall's outer face. The roof stands on posts along its open edges. Where it meets a wall of the house, the wall carries the roof and no post stands there. The drawing shows the open edges as a dashed line, the roof's edge overhead, with a 120 mm post at each corner and more along an edge longer than 6 m. A `CAR` parks only in a carport or a [garage](#garages-and-garage-doors); anywhere else, `plandl check` reports it as `MISPLACED_FIXTURE`. `check` warns when a carport's ground is smaller than 3.0 × 5.5 m, when it has no edge to the outside wide enough to drive in, and when it is on an upper storey. It also warns when a post stands in a car's clearance or under any piece of furniture. The [carport example](../../examples/carport/) shows a house with a carport and a car, and the [Defaults](../defaults/#carports-and-cars) page gives the sizes and their sources.
 
 A carport is a `TYPE` on `TERRACE` rather than a command of its own because it adds nothing a terrace lacks in geometry. Merging, doors, inference, and areas all stay as they are. Like a room's `TYPE`, it only says what the space is for, and that is what the carport checks need to know.
 
@@ -168,7 +180,7 @@ A `WALKWAY` is a paved path or drive: grid cells on the plot, off the house and 
 TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m
 BUSH WALL=Garden_RIGHT OFFSET=15m PADDING=300mm WIDTH=1m
 FLOWERS WALL=Garden_TOP OFFSET=6m PADDING=300mm WIDTH=4m DEPTH=1m
-BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=950mm WIDTH=1.4m
+BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=600mm WIDTH=1.4m
 ```
 
 `TREE`, `BUSH`, and `FLOWERS` grow in the ground, on the plot. They are placed from its fence like furniture from a wall: `WALL=Garden_TOP`, `OFFSET` along the fence, `PADDING` out from it. A plant stands on open land or a walkway, never on the house or a terrace; one that does is `FURNITURE_OUTSIDE_ROOM`, which gives the `PADDING` that keeps it clear. On a `TERRACE`, in a `ROOM`, or on a plan with no `PLOT` a plant is `MISPLACED_FIXTURE`. Besides plants, only furniture made for outdoors stands on the plot: `BARBECUE`, `LOUNGER`, `POOL`, `TABLE`, and `BENCH`. A `CAR` there is told to park in a carport or a garage.
@@ -177,7 +189,7 @@ A `TREE` or `BUSH` is round: `WIDTH` is how far it spreads, a tree's crown, and 
 
 `FLOWERS` is a flower bed or border: `WIDTH` along the fence and `DEPTH` out from it, 1000 mm by default.
 
-A `BARBECUE` is a grill, 600 mm deep: below 900 mm `WIDTH` it is drawn as a round kettle grill, wider as a gas grill with side shelves. It stands in the open air, on an open terrace or on the plot; in a `ROOM` or under a carport's roof it is `MISPLACED_FIXTURE`. Anything that burns keeps 600 mm from it on every side and round its corners, as grill manuals ask. A bush or a tree's crown there is `CLEARANCE_BLOCKED`. A house wall there is `CLEARANCE_INTO_WALL`, which gives the `PADDING` to write; the wall's outer part counts, so a barbecue backed onto a house wall needs `PADDING=950mm` with the default walls. Where a fire code asks more, as US codes ask 10 ft (3 m) at a block of flats, write it with `CLEARANCE`.
+A `BARBECUE` is a grill, 600 mm deep: below 900 mm `WIDTH` it is drawn as a round kettle grill, wider as a gas grill with side shelves. It stands in the open air, on an open terrace or on the plot; in a `ROOM` or under a carport's roof it is `MISPLACED_FIXTURE`. Anything that burns keeps 600 mm from it on every side and round its corners, as grill manuals ask. A bush or a tree's crown there is `CLEARANCE_BLOCKED`. A house wall there is `CLEARANCE_INTO_WALL`, which gives the `PADDING` to write. On a terrace against the house, `PADDING` counts from the wall's outer face, so a barbecue backed onto the house needs `PADDING=600mm`. Where a fire code asks more, as US codes ask 10 ft (3 m) at a block of flats, write it with `CLEARANCE`.
 
 ### Compound rooms
 
@@ -352,7 +364,7 @@ The facts are:
 |---|---|
 | `GRID` | `OUTER_DIMENSIONS`, `OUTER_AREA`, `PERIMETER`, and with storeys `TOTAL_AREA` (all storeys) |
 | `STOREY` | `ELEVATION` (floor level above the first storey), `AREA` (net area of its rooms and stairs) |
-| `ROOM`, `TERRACE` | `INNER_DIMENSIONS`, `AREA`, `ACCESS` (the spaces its doors and openings lead to); a terrace's or carport's `AREA` is its whole grid rectangle, with no walls taken off |
+| `ROOM`, `TERRACE` | `INNER_DIMENSIONS`, `AREA`, `ACCESS` (the spaces its doors and openings lead to); for a terrace or carport, `INNER_DIMENSIONS` and `AREA` measure its [ground](#a-terraces-ground): past its grid lines where it faces the open, up to the house wall's outer face |
 | `STAIR` | `INNER_DIMENSIONS`, `RISERS`, `RISER` (riser height), `GOING` (tread depth), `ACCESS` (on both storeys) |
 | `VOID` | `INNER_DIMENSIONS`, `AREA` |
 | `PLAN` | `OUTER_DIMENSIONS` (after the turn), `AREA` (the placed plan's net area, all storeys) |
@@ -485,10 +497,10 @@ SHOWER WALL=Bathroom_BOTTOM OFFSET=0 WIDTH=1400mm WALK_IN=END
 
 `QUADRANT` has a curved sliding door, `PENTAGON` a door on the diagonal, and `CORNER` two sliding doors that meet at the outer corner. All three stand in a room corner and are entered across it, so the end you name must be in the corner: `OFFSET=0` for `START`, or the wall's length minus `WIDTH` for `END`, with no `PADDING`. `plandl check` warns `SHOWER_NOT_IN_CORNER` otherwise, and says which `OFFSET` puts it there. `WIDTH` × `DEPTH` is the tray; `DEPTH` defaults to 900 mm, so write it for an 800 mm or an offset tray. `WALK_IN` has a fixed glass screen along its front and the open entry at the end you name. A shaped shower needs less free floor than a plain one: only the space in front of its entry (see [Clearances](#clearances)).
 
-A `CAR` is a car seen from above, parked nose to its wall: `WIDTH` is its width across, without mirrors (1800 mm for a family car), and `DEPTH` its length, 4700 mm unless you write it. It drives in from the side away from its wall, so it keeps no clearance there. It keeps 700 mm beside its doors on both long sides and 700 mm across its nose, so stand it off its wall with `PADDING`. Against a house wall, the wall's outer part stands in the carport (350 mm with the default walls), so the car needs `PADDING` of about 1050 mm there; `check` gives the distance. A car belongs in a [carport](#carports).
+A `CAR` is a car seen from above, parked nose to its wall: `WIDTH` is its width across, without mirrors (1800 mm for a family car), and `DEPTH` its length, 4700 mm unless you write it. It drives in from the side away from its wall, so it keeps no clearance there. It keeps 700 mm beside its doors on both long sides and 700 mm across its nose, so stand it off its wall with `PADDING`. Against a house wall, `PADDING` counts from the wall's outer face, the edge of the carport's [ground](#a-terraces-ground), so 700 mm keeps the nose clear; `check` gives the distance. A car belongs in a [carport](#carports).
 
 ```text
-CAR WALL=Carport_TOP OFFSET=850mm PADDING=700mm WIDTH=1800mm
+CAR WALL=Carport_TOP OFFSET=1m PADDING=700mm WIDTH=1800mm
 CAR WALL=Carport_LEFT OFFSET=1m PADDING=700mm WIDTH=1750mm DEPTH=4.2m
 ```
 
