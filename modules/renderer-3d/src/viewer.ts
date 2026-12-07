@@ -41,6 +41,8 @@ import type { Point } from "@plandl/core";
 import type { Material, Scene3D, Solid } from "./scene.js";
 import { kelvinColour, LAMP_TEMPERATURE, lampsOn, skyLight, sunColour, sunStrength } from "./daylight.js";
 import { normalizeDegrees, northVector, screenBearing, sunVector } from "./sun.js";
+import { GROUND_REACH, GroundMaterial } from "./ground.js";
+import { SkyDome } from "./sky.js";
 import { textureFor } from "./textures.js";
 import { EYE_HEIGHT, WalkWorld } from "./walk.js";
 import type { Walker } from "./walk.js";
@@ -54,6 +56,7 @@ import type { Walker } from "./walk.js";
 // The look: soft light from a studio environment (three.js RoomEnvironment) and the sun, neutral tone mapping, textures
 // drawn in code (textures.ts), furniture drawn from its parts (furniture.ts, mesh.ts), and on a desktop ambient
 // occlusion (GTAO) in every frame: from outside as while walking, and while the model turns or the camera flies.
+// Behind it, a sky lit by the same sun (sky.ts) over grass out to the horizon (ground.ts).
 
 /**
  * At night: how many room lamps are lit at most (point lights cost every pixel a little, so fewer on a phone), and how
@@ -240,7 +243,9 @@ export class PlanViewer3D {
   private readonly light = new DirectionalLight("#ffffff", 2.2);
   private readonly ground: Mesh;
   private readonly groundTexture?: Texture;
+  private readonly groundMaterial: GroundMaterial;
   private readonly environment: Texture;
+  private readonly sky = new SkyDome();
   private readonly materials = new Map<Material, MeshStandardMaterial>();
   private composer?: EffectComposer;
   private readonly occlusion = wantsOcclusion();
@@ -318,9 +323,10 @@ export class PlanViewer3D {
     this.light.shadow.bias = -0.0004;
     this.light.shadow.normalBias = 0.02;
     this.light.shadow.radius = 3;
-    this.scene.add(this.hemisphere, this.ambient, this.light, this.light.target);
+    this.scene.add(this.hemisphere, this.ambient, this.light, this.light.target, this.sky.mesh);
     this.groundTexture = textureFor("ground");
-    this.ground = new Mesh(new PlaneGeometry(1, 1), new MeshStandardMaterial({ color: this.groundTexture ? "#ffffff" : "#e4eadf", roughness: 1, ...(this.groundTexture ? { map: this.groundTexture } : {}) }));
+    this.groundMaterial = new GroundMaterial(this.groundTexture);
+    this.ground = new Mesh(new PlaneGeometry(1, 1), this.groundMaterial);
     this.ground.receiveShadow = true;
     this.scene.add(this.ground);
     for (const [name, look] of Object.entries(LOOKS) as Array<[Material, (typeof LOOKS)[Material]]>) {
@@ -620,10 +626,8 @@ export class PlanViewer3D {
     }
     this.buildLights(model);
     const { min, max } = model.bounds;
-    const size = Math.max(max.x - min.x, max.y - min.y) / 1000;
-    this.ground.scale.set(size * 6, size * 6, 1);
-    // The grass keeps its real size however large the ground is.
-    this.groundTexture?.repeat.set(size * 6 / 1.5, size * 6 / 1.5);
+    // Grass out to the horizon (ground.ts), its texture repeated at its real size.
+    this.ground.scale.set(2 * GROUND_REACH, 2 * GROUND_REACH, 1);
     this.ground.position.set((min.x + max.x) / 2000, (min.y + max.y) / 2000, model.ground / 1000 - 0.002);
     if (this.walking) {
       // The plan changed while walking: keep walking from the same spot if it is still free, else start again.
@@ -664,6 +668,9 @@ export class PlanViewer3D {
     this.ambient.intensity = 0;
     this.scene.environmentIntensity = sky.environment;
     (this.scene.background as Color).set(sun ? sky.background : "#eef2f6");
+    // The sky is lit by the same sun as the model, or by the fixed light's direction without one.
+    this.groundMaterial.setHaze(sun ? sky.background : "#dbe8f4");
+    this.sky.update(sunVector(sun ?? { azimuth: 215, altitude: 48 }, sun ? sun.north : 0), sun ? sun.altitude : 48, sky.background);
     if (!sun) {
       direction = sunVector({ azimuth: 215, altitude: 48 }, 0);
       this.light.color.set("#fff8ec");
@@ -822,6 +829,7 @@ export class PlanViewer3D {
     if (this.frame) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
+      this.sky.follow(this.camera.position);
       // The same shading in every frame, as while walking: dropping it while the model turns made it flicker on and off.
       if (this.occlusion) this.withOcclusion().render();
       else this.renderer.render(this.scene, this.camera);
@@ -843,7 +851,7 @@ export class PlanViewer3D {
     const skip = (object: Object3D): boolean => {
       if (!(object instanceof Mesh)) return false;
       const material = object.material as MeshStandardMaterial;
-      return material === this.ghost || material.transparent;
+      return material === this.ghost || material.transparent || object === this.sky.mesh;
     };
     const occlusion = new SolidOcclusion(this.scene, this.camera, width, height, skip);
     occlusion.updateGtaoMaterial({ radius: 0.5, distanceExponent: 1, thickness: 1, scale: 1.4, samples: 16 });
@@ -881,11 +889,13 @@ export class PlanViewer3D {
       material.dispose();
     }
     this.groundTexture?.dispose();
+    this.groundMaterial.dispose();
     this.glow?.geometry.dispose();
     this.glowMaterial.map?.dispose();
     this.glowMaterial.dispose();
     for (const { light } of this.lamps) light.dispose();
     this.environment.dispose();
+    this.sky.dispose();
     this.composer?.dispose();
     this.ghost.dispose();
     this.renderer.dispose();
