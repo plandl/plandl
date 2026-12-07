@@ -237,9 +237,11 @@ STOREYS AND STAIRS
   the left side, turns in the bottom-left and bottom-right corners, head at the top end of the right side.
 - TURN is the way you turn between the flights, so each flight lies on that side of the one before.
 - Each turn of an L, U or C is a flat landing, or WINDERS=TRUE for winder steps: three per quarter turn.
-- The stair keeps its name on both storeys. Connect it under each storey: near its foot on the lower storey and near
-  its head on the upper one, for example OPENING BETWEEN=[Living,Stair] WIDTH=1m AT=END under the lower STOREY and
-  OPENING BETWEEN=[Landing,Stair] WIDTH=1m under the upper one.
+- The stair keeps its name on both storeys. Connect it under each storey: at its foot on the lower storey and at its
+  head on the upper one, for example OPENING BETWEEN=[Hall,Stair] WIDTH=1m AT=END under the lower STOREY and
+  OPENING BETWEEN=[Landing,Stair] WIDTH=1m under the upper one. Put each opening in the wall across the end of the
+  flight, facing along it. An opening in the wall along a flight's side reaches the foot or head only with its middle
+  within one tread of the first or last step: further along it opens onto steps above the floor, or a drop below.
 - check picks the number of risers: risers of ${STAIR_MIN_RISER}-${STAIR_MAX_RISER}mm and treads (goings) of at least ${STAIR_MIN_GOING}mm, with 2 x riser + going
   closest to ${STAIR_STRIDE}mm. A straight flight for a 3m storey needs a run of about 3.1m; an L, U or C the same length
   of flights in all, plus the turns. Winders take three risers per quarter turn where a landing takes one, so they

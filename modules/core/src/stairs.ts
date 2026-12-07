@@ -140,32 +140,49 @@ export function stairFrame(stair: ResolvedRoom, inset = 0): StairFrame {
 
 /**
  * Whether a point on a stair's edge (the middle of an opening) reaches its foot, where you step on from the lower
- * storey, or its head, where you step off onto the upper one. The floor inside an L reaches both.
+ * storey, or its head, where you step off onto the upper one. An opening in the wall across the end of a flight faces
+ * along it; one in the wall along a flight's side reaches it only beside its first or last tread, since further along
+ * it opens onto steps already above the floor, or a drop to the one below. The floor inside an L or C reaches both.
  */
 export function stairReaches(stair: ResolvedRoom, point: Point, end: "FOOT" | "HEAD"): boolean {
   const flight = stair.stair!;
   const frame = stairFrame(stair);
-  const { a, c } = frame.local(point);
-  const length = frame.length;
-  const across = frame.across;
-  if (flight.shape === "STRAIGHT") return end === "FOOT" ? a <= length / 2 + EPSILON : a >= length / 2 - EPSILON;
+  const raw = frame.local(point);
+  // Which wall the point is in: the end the stair starts from, the far end, the first flight's side, or the other side.
+  const distances = { START: Math.abs(raw.a), FAR: Math.abs(raw.a - frame.length), FIRST: Math.abs(raw.c), OTHER: Math.abs(raw.c - frame.across) };
+  const wall = (Object.keys(distances) as Array<keyof typeof distances>).reduce((best, key) => distances[key] < distances[best] ? key : best, "START");
+  // Positions on the clear rectangle inside the walls, where the flights are laid out.
+  const alongX = flight.up === "RIGHT" || flight.up === "LEFT";
+  const [clearX, clearY] = stair.innerDimensions ?? [frame.length, frame.across];
+  const length = alongX ? clearX : clearY;
+  const across = alongX ? clearY : clearX;
+  const a = raw.a - (frame.length - length) / 2;
+  const c = raw.c - (frame.across - across) / 2;
+  const going = flight.going + EPSILON;
+  const foot = end === "FOOT";
+  if (flight.shape === "STRAIGHT") {
+    if (wall === "START") return foot;
+    if (wall === "FAR") return !foot;
+    return foot ? a <= going : a >= length - going;
+  }
   if (flight.shape === "U") {
-    if (a > length / 2 + EPSILON) return false;
-    // An opening across the middle line serves both flights.
-    return end === "FOOT" ? c <= across * 0.6 : c >= across * 0.4;
+    // An opening across the middle line of the start end serves both flights; the far end is the landing at the turn.
+    if (wall === "START") return foot ? c <= across * 0.6 : c >= across * 0.4;
+    if (wall === "FAR") return false;
+    return (wall === "FIRST") === foot && a <= going;
   }
   const width = flight.width;
   if (flight.shape === "C") {
     const insideC = a <= length - width + EPSILON && c >= width - EPSILON && c <= across - width + EPSILON;
     if (insideC) return true;
-    if (a > (length - width) / 2 + EPSILON) return false;
-    return end === "FOOT" ? c <= width + EPSILON : c >= across - width - EPSILON;
+    if (wall === "START") return foot ? c <= width + EPSILON : c >= across - width - EPSILON;
+    if (wall === "FAR") return false;
+    return (wall === "FIRST") === foot && a <= going;
   }
   const insideL = a <= length - width + EPSILON && c >= width - EPSILON;
   if (insideL) return true;
-  return end === "FOOT"
-    ? c <= width + EPSILON && a <= (length - width) / 2 + EPSILON
-    : a >= length - width - EPSILON && c >= (across + width) / 2 - EPSILON;
+  if (foot) return (wall === "START" && c <= width + EPSILON) || (wall === "FIRST" && a <= going);
+  return (wall === "OTHER" && a >= length - width - EPSILON) || (wall === "FAR" && c >= across - going);
 }
 
 /** Where a stair's foot or head is, in words, for messages. */
