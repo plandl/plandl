@@ -272,9 +272,15 @@ ROOFS
   OVERHANG is how far the eaves stand out past the outer walls, 0 to ${ROOF_OVERHANG_MAX / 1000}m (ROOF_OVERHANG_RANGE).
 - GABLES=[Living_LEFT,Bed2_RIGHT] names the walls whose eaves end in a gable, with TYPE=GABLE or TYPE=HIP (a hip
   roof with gable ends). Each must lie along an eave, an outer wall with open air above it (ROOF_GABLE_NOT_EAVE, which
-  lists the walls that do), and no two may meet at a corner (ROOF_GABLES_ADJACENT).
+  lists the walls that do), and no two may meet at a corner (ROOF_GABLES_ADJACENT). A wall stands for the whole
+  straight edge of the roof it lies along.
 - FLAT takes no PITCH, OVERHANG, DOWN or GABLES; SHED takes no GABLES; HIP and GABLE take no DOWN.
 - The roof is drawn in 3D only. plandl orient turns DOWN and the sides in GABLES with the plan.
+- Each kind of roof (one of these per storey), then gables named wall by wall:
+    ROOF                                # hipped at ${ROOF_PITCH} degrees: the same as no ROOF line
+    ROOF TYPE=GABLE                     # gables at the short ends of each wing
+    ROOF TYPE=SHED PITCH=12 DOWN=TOP    # one slope, falling towards the top
+    ROOF TYPE=FLAT                      # flat, behind a parapet
     STOREY NAME=Upper HEIGHT=2.8m
     ROOF TYPE=GABLE PITCH=40 GABLES=[Bed1_LEFT,Bed2_RIGHT]
 

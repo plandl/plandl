@@ -300,7 +300,19 @@ ROOF [TYPE=HIP|GABLE|SHED|FLAT] [PITCH=35] [OVERHANG=400mm] [DOWN=TOP|BOTTOM|LEF
 - `TYPE=FLAT` is flat behind a 300 mm parapet, with no eaves. It takes no `PITCH`, `OVERHANG`, `DOWN`, or `GABLES`.
 - `PITCH` is the slope in degrees, a plain number from 5 to 60: 35 by default, 10 for `SHED`.
 - `OVERHANG` is how far the eaves stand out past the outer walls, from 0 to 1 m.
-- `GABLES` names the walls whose eaves end in a gable, by the wall names the language already uses. With `TYPE=HIP` it gives a hip roof with gable ends. Each wall must lie along an eave, an outer wall with open air above it, and no two may meet at a corner.
+- `GABLES` names the walls whose eaves end in a gable, by the wall names the language already uses. A wall stands for the whole straight edge of the roof it lies along, so one room's wall can make a gable of a side several rooms share. With `TYPE=HIP` it gives a hip roof with gable ends. Each wall must lie along an eave, an outer wall with open air above it, and no two may meet at a corner.
+
+Each kind of roof, any one of them on a storey:
+
+```text
+ROOF                                  # hipped at 35°, eaves 400mm out: the same as no ROOF line
+ROOF PITCH=25 OVERHANG=600mm          # a lower hip roof with deeper eaves
+ROOF TYPE=GABLE                       # gables at the short ends of each wing
+ROOF TYPE=SHED PITCH=12 DOWN=TOP      # one slope, falling towards the top of the plan
+ROOF TYPE=FLAT                        # flat, behind a parapet
+```
+
+Gables named wall by wall, on a two-room upper storey:
 
 ```text
 STOREY NAME=Upper HEIGHT=2.8m
@@ -308,6 +320,8 @@ ROOF TYPE=GABLE PITCH=40 GABLES=[Bed1_LEFT,Bed2_RIGHT]
 ROOM NAME=Bed1 TYPE=BEDROOM X=[0,1] Y=[0,1]
 ROOM NAME=Bed2 TYPE=BEDROOM X=[1,2] Y=[0,1]
 ```
+
+The [two-storey example](../../examples/two-storey/) has this roof. Its defaults are listed under [Defaults](../defaults/#roofs).
 
 `plandl check` rejects a second `ROOF` on a storey (`DUPLICATE_ROOF`), a pitch or overhang out of range (`ROOF_PITCH_RANGE`, `ROOF_OVERHANG_RANGE`), a wall in `GABLES` that is not along an eave (`ROOF_GABLE_NOT_EAVE`, which lists the walls that are), and two gables meeting at a corner (`ROOF_GABLES_ADJACENT`). It warns when a `ROOF` is on a storey that the storey above covers completely (`ROOF_NOTHING_TO_COVER`). `plandl orient` turns `DOWN` and the sides in `GABLES` with the plan.
 
