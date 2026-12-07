@@ -55,9 +55,11 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 | 1100mm | `BARBECUE`, its lid shut |
 | 1450mm | `CAR` |
 | 1700mm | `HOOKS`: a board on the wall with the hooks 1600mm up and coats hanging to 900mm; the floor under them is free |
+| 1700mm | `HOOD`: a chimney cooker hood, its canopy from 1550mm up (650mm over the hob), its chimney on up to the ceiling |
 | 1850mm | `FRIDGE` |
 | 2000mm | `SHOWER` (a 100mm tray under a glass enclosure) |
 | 2100mm | `WARDROBE` |
+| 2170mm | `WALL_CABINET`: kitchen wall units 720mm tall, hung from 1450mm up (550mm over the worktop); the worktop under them is free |
 | 6000mm | `TREE`: a round crown from 2200mm up, on its 400mm trunk |
 
 ## Roofs
@@ -85,9 +87,11 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `BED` | 2000mm | 900mm single, 1400–1800mm double, plus 450mm for each nightstand (`NIGHTSTANDS=START`, `END` or `BOTH`; a nightstand is 400mm deep) |
 | `DESK` | 600mm | 1200–1600mm; `WIDTH` × `DEPTH` is the desktop, and a chair is drawn in front of it, so keep about 600mm clear there |
 | `CABINET` | 600mm | any; kitchen base units 600mm each |
+| `WALL_CABINET` | 350mm | any; wall units 300–1000mm each, usually 600mm, in a run over the base units; 300–350mm deep (US wall cabinets 12in, 305mm; IKEA METOD 370mm with doors) |
 | `SINK` | 600mm | 600–1000mm |
 | `FRIDGE` | 700mm | 600–700mm |
 | `OVEN` | 600mm | 600mm |
+| `HOOD` | 500mm | 600–900mm (600, 700 and 900mm hoods are standard); at least as wide as the `OVEN` (hob) under it; a chimney hood is 450–500mm deep |
 | `SOFA` | 900mm | 1800–2600mm; a `CORNER` or `CHAISE` sofa 2400–3000mm, its deeper end reaching `RETURN` from the wall (1700mm for a corner, 1600mm for a chaise) |
 | `ARMCHAIR` | 850mm | 800–950mm |
 | `TV_STAND` | 450mm | 1200–2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen |
@@ -128,6 +132,7 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `TOILET` | 600mm | in front, at least 800mm wide and centred |
 | `SHOWER`, `BATHTUB` | 700mm | in front, to step out and dry off; a shaped shower keeps the smaller space below instead |
 | `WARDROBE` | 900mm | in front, for the open doors |
+| `WALL_CABINET`, `HOOD` | none | they hang on the wall over the worktop and the hob, whose work aisle serves them; they may hang in any clearance but a door's landing |
 | `HOOKS` | 700mm | in front: coats hang about 300mm out from the wall, and you stand in front of them to take one; a `SHOE_BENCH` or `BENCH` on the same wall may stand under the hooks and in this clearance |
 | `SHOE_BENCH` | 600mm | in front, for legs and to bend down to your shoes |
 | `WASHER` | 900mm | in front, to load it |
@@ -167,6 +172,19 @@ A shaped `SHOWER` keeps an activity space in front of its entry instead of a str
 | `OVAL` | 1800×1000mm | 6 |
 | `OVAL` | 2000×1100mm | 8 |
 | `OVAL` | 2400×1100mm | 8 |
+
+### Kitchen wall units and hoods
+
+A `WALL_CABINET` is a run of kitchen wall units and a `HOOD` a chimney cooker hood. They hang on the wall, so neither takes floor or keeps a clearance: they hang over the base units and the hob below them, whose work aisle serves them. They overlap only tall furniture under them and each other, and `plandl check` keeps them out of a door's landing and off a window on their wall.
+
+| Setting | Value | Why |
+|---|---:|---|
+| Wall unit depth | 350mm | wall units are 300–350mm deep; US wall cabinets are 12in (305mm), European ones 320–370mm with their doors (IKEA METOD 370mm) |
+| Wall unit underside | 1450mm | 550mm over the 900mm worktop: European kitchen makers hang them 500–600mm over it, the NKBA asks at least 15in (380mm) |
+| Wall unit height | 720mm | to 2170mm: UK standard wall units are 720mm tall, IKEA METOD 800mm |
+| Hood width | 600–900mm | at least as wide as the hob (`HOOD_NOT_OVER_OVEN`); 600, 700 and 900mm are standard |
+| Hood depth | 500mm | a chimney hood's canopy is 450–500mm deep |
+| Hood underside | 1550mm | 650mm over the hob: hood makers ask 650–750mm over a gas hob and 550–650mm over an electric or induction one; the NKBA 24–30in (610–760mm) |
 
 ### Carports and cars
 

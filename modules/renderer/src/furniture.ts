@@ -283,6 +283,28 @@ function cabinet(width: number, height: number): string {
   return shapes.join("");
 }
 
+/** Drawn dashed: a piece that hangs on the wall above the floor, as plans draw wall units and a hood over the counter. */
+const OVERHEAD = 'fill="none" stroke="#2d3748" stroke-width="18" stroke-dasharray="70 45" stroke-linejoin="round"';
+
+/** Kitchen wall units: the run's outline and the seams between doors about 600mm wide, all dashed. */
+function wallCabinet(width: number, depth: number): string {
+  const shapes = [rect(0, 0, width, depth, OVERHEAD)];
+  const doors = Math.max(1, Math.round(width / 600));
+  for (let index = 1; index < doors; index += 1) shapes.push(line(width * index / doors, 0, width * index / doors, depth, OVERHEAD));
+  return shapes.join("");
+}
+
+/** A cooker hood: its canopy, crossed, and the chimney at the back of its middle, all dashed. */
+function hood(width: number, depth: number): string {
+  const chimney = Math.min(300, width * 0.5);
+  return [
+    rect(0, 0, width, depth, OVERHEAD),
+    line(0, 0, width, depth, OVERHEAD),
+    line(width, 0, 0, depth, OVERHEAD),
+    rect((width - chimney) / 2, 0, chimney, Math.min(250, depth * 0.5), OVERHEAD)
+  ].join("");
+}
+
 function oven(width: number, height: number): string {
   return [
     rect(0, 0, width, height),
@@ -585,6 +607,8 @@ function symbol(furniture: ResolvedFurniture): string {
     case "TOILET": return toilet(width, depth);
     case "BATHTUB": return bath(width, depth);
     case "CABINET": return cabinet(width, depth);
+    case "WALL_CABINET": return wallCabinet(width, depth);
+    case "HOOD": return hood(width, depth);
     case "FRIDGE": return fridge(width, depth);
     case "WARDROBE": return wardrobe(width, depth);
     case "HOOKS": return hooks(width, depth);

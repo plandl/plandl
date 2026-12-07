@@ -86,15 +86,17 @@ A [plot](../language/#gardens-the-plot-its-fence-gates-and-walkways) adds its ow
 | `WALKWAY_TOO_NARROW` | A walkway is less than 900 mm across. The message gives how much to widen it. |
 | `WALKWAY_BLOCKED` | Furniture, a bush, or a tree's trunk stands on a walkway. |
 | `CIRCULATION_SHARE` | `CIRCULATION` rooms and stairs take more than 20% of the net area. Typical homes use 10–15%. |
-| `FURNITURE_OVERLAP` | Two pieces of furniture overlap, most often in a corner between perpendicular walls, or a piece stands on a carport post. A `SHOE_BENCH` or `BENCH` under `HOOKS` on the same wall does not count. |
+| `FURNITURE_OVERLAP` | Two pieces of furniture overlap, most often in a corner between perpendicular walls, or a piece stands on a carport post. A `SHOE_BENCH` or `BENCH` under `HOOKS` on the same wall does not count, nor does a `WALL_CABINET` or `HOOD` hanging over anything but tall furniture (`FRIDGE`, `WARDROBE`, `HOOKS`). |
 | `FURNITURE_IN_DOOR_SWING` | Furniture stands in the quarter circle a door leaf sweeps. |
 | `WARDROBE_TOO_SHALLOW` | A `WARDROBE` is less than 600 mm deep, too shallow for coat hangers. 700 mm is usual. |
 | `ISLAND_TOO_MANY_STOOLS` | An `ISLAND`'s `SEATS` asks more stools than fit along it at 600 mm of counter each. The message gives the `SEATS` that fit and the `WIDTH` the stools need. |
 | `ISLAND_TOO_SHALLOW` | An `ISLAND` with `STOOLS` is less than 600 mm deep: its worktop overhangs 300 mm on the stools' side for knees, over a base at least 300 mm deep. 900 mm is usual. |
+| `HANGS_OVER_WINDOW` | A `WALL_CABINET` or `HOOD` hangs in front of a window on its wall, over its glass and where you reach to open it. The message gives how much of the window it covers; stop the run at the window's edge. |
+| `HOOD_NOT_OVER_OVEN` | A `HOOD` hangs over no `OVEN`, or covers only part of the oven's hob. A hood is at least as wide as the hob and centred over it, so the message gives the `OFFSET` and `WIDTH` that put it there. |
 | `WARDROBE_WALL_GAP` | A `WARDROBE` end stops less than 150 mm short of a wall, a slot too narrow to use or clean. The message gives the `OFFSET` and `WIDTH` that run it to the wall. A piece of furniture standing in the gap is fine. |
 | `SHOWER_NOT_IN_CORNER` | A `QUADRANT`, `PENTAGON` or `CORNER` shower is not in a room corner: its back stands off its wall (`PADDING`), or its named end stops short of the wall beside it. These showers are entered across the corner, so the message gives the `OFFSET` that puts them in it. |
 | `DOOR_SWINGS_COLLIDE` | Two door leaves sweep the same floor. |
-| `CLEARANCE_BLOCKED` | Furniture stands in another item's [clearance](../language/#clearances): the aisle in front of a counter, the space round a table or a bed, the landing at a door. A carport's posts count too: a post in the strip beside a car where its doors open. For a window, only tall furniture (`WARDROBE`, `FRIDGE`) and `HOOKS` count; for a [tall window](../language/#tall-windows), which reaches the floor, every piece does. |
+| `CLEARANCE_BLOCKED` | Furniture stands in another item's [clearance](../language/#clearances): the aisle in front of a counter, the space round a table or a bed, the landing at a door. A carport's posts count too: a post in the strip beside a car where its doors open. For a window, only tall furniture (`WARDROBE`, `FRIDGE`) and `HOOKS` count; for a [tall window](../language/#tall-windows), which reaches the floor, every piece does. A `WALL_CABINET` or `HOOD` takes no floor, so it blocks only a door's landing. |
 | `CLEARANCE_INTO_WALL` | A clearance runs into a wall. The message says how far away the wall is, or how much it cuts off the side. |
 | `CURTAINS_BLOCKED` | Furniture stands where a window's curtains hang. |
 | `OPENINGS_OVERLAP` | Two openings overlap on the same wall. |

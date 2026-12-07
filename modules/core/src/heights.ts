@@ -48,9 +48,13 @@ export const FURNITURE_HEIGHTS: Readonly<Record<FurnitureType, number>> = Object
   BED: 550,
   DESK: 750,
   CABINET: 900,
+  /** The top of a kitchen wall unit, 720mm tall (UK standard units), hung from WALL_CABINET_BOTTOM. */
+  WALL_CABINET: 2170,
   SINK: 900,
   FRIDGE: 1850,
   OVEN: 900,
+  /** The top of a cooker hood's canopy, from HOOD_BOTTOM; its chimney runs on up to the ceiling. */
+  HOOD: 1700,
   SOFA: 850,
   ARMCHAIR: 850,
   TV_STAND: 500,
@@ -90,6 +94,14 @@ export const FURNITURE_HEIGHTS: Readonly<Record<FurnitureType, number>> = Object
  */
 export const HOOKS_LINE = 1600;
 export const HOOKS_HEM = 900;
+
+/**
+ * Kitchen wall units hang with their underside 550mm above the 900mm worktop (European makers ask 500-600mm, NKBA at
+ * least 15in, 380mm), and a cooker hood 650mm above the hob (makers ask 650-750mm over gas, 550-650mm over electric
+ * or induction; NKBA 24-30in). Below them the floor and the worktop are free.
+ */
+export const WALL_CABINET_BOTTOM = 1450;
+export const HOOD_BOTTOM = 1550;
 
 /** TREE: the underside of its crown, high enough to sit and walk beneath, mm. */
 export const TREE_CROWN_BASE = 2200;
