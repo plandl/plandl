@@ -1,0 +1,9 @@
+VERSION 1.0
+# A U with a 1 m slot: narrower than the two eaves' overhangs, so the eaves close it up.
+GRID LINES_X=[5m,6m,11m] LINES_Y=[4m,10m]
+ROOM NAME=Base TYPE=LIVING X=[0,3] Y=[0,1]
+ROOM NAME=WingA TYPE=BEDROOM X=[0,1] Y=[1,2]
+ROOM NAME=WingB TYPE=BEDROOM X=[2,3] Y=[1,2]
+DOOR BETWEEN=[OUTSIDE,Base] SIDE=BOTTOM WIDTH=1000mm AT=CENTER
+DOOR BETWEEN=[Base,WingA] WIDTH=900mm AT=CENTER
+DOOR BETWEEN=[Base,WingB] WIDTH=900mm AT=CENTER

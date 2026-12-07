@@ -16,3 +16,6 @@ docs/static/plandl-3d.js
 packages/plandl/dist/
 packages/plandl/fonts/
 packages/plandl/*.tgz
+
+# Roof prototype dev page build
+modules/renderer-3d/dev/out/

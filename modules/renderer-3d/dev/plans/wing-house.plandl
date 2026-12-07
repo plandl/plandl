@@ -1,0 +1,12 @@
+VERSION 1.0
+# A two-storey block with a single-storey wing: the wing's roof leans on the upper storey's wall.
+GRID LINES_X=[6m,11m] LINES_Y=[5m,8m]
+STOREY NAME=Ground HEIGHT=3m
+ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]
+ROOM NAME=Kitchen TYPE=KITCHEN X=[1,2] Y=[0,1]
+ROOM NAME=Garden TYPE=LIVING X=[0,1] Y=[1,2]
+DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=1000mm AT=CENTER
+OPENING BETWEEN=[Living,Kitchen] WIDTH=1.2m AT=CENTER
+OPENING BETWEEN=[Living,Garden] WIDTH=1.2m AT=CENTER
+STOREY NAME=Upper HEIGHT=2.8m
+ROOM NAME=Bedroom TYPE=BEDROOM X=[0,1] Y=[0,1]

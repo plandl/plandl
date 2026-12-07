@@ -1,0 +1,10 @@
+VERSION 1.0
+# An upper storey with a balcony over part of the ground floor, and a single-storey end beyond it.
+GRID LINES_X=[5m,9m,13m] LINES_Y=[5m]
+STOREY NAME=Ground HEIGHT=3m
+ROOM NAME=Living TYPE=LIVING X=[0,3] Y=[0,1]
+DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=1000mm AT=CENTER
+STOREY NAME=Upper HEIGHT=2.8m
+ROOM NAME=Bedroom TYPE=BEDROOM X=[0,1] Y=[0,1]
+TERRACE NAME=Balcony X=[1,2] Y=[0,1]
+DOOR BETWEEN=[Bedroom,Balcony] WIDTH=900mm AT=CENTER
