@@ -123,13 +123,68 @@ function grain(base: string): Paint {
   };
 }
 
-/** Blades of grass over a green ground. */
-const grass = (base: string): Paint => (g, px, random) => {
-  g.fillStyle = base;
+/**
+ * A lawn: soft patches of lighter, darker and yellower green, then thousands of short blades leaning a little either
+ * way, a few dry ones and a few shadows between the clumps. Everything wraps at the edges, so it tiles without a seam.
+ */
+const grass = (hue: number, saturation: number, lightness: number): Paint => (g, px, random) => {
+  const wrapped = (x: number, y: number, reach: number, draw: (x: number, y: number) => void): void => {
+    for (const dx of [0, -px, px]) {
+      for (const dy of [0, -px, px]) {
+        if (x + dx < -reach || x + dx > px + reach || y + dy < -reach || y + dy > px + reach) continue;
+        draw(x + dx, y + dy);
+      }
+    }
+  };
+  g.fillStyle = `hsl(${hue} ${saturation}% ${lightness}%)`;
   g.fillRect(0, 0, px, px);
-  for (let k = 0; k < px * px * 0.12; k += 1) {
-    g.fillStyle = `hsla(${72 + random() * 30} ${18 + random() * 16}% ${38 + random() * 26}% / 0.5)`;
-    g.fillRect(random() * px, random() * px, 1.2, 2.5 + random() * 2);
+  // Patches a few blades across.
+  for (let k = 0; k < 90; k += 1) {
+    const r = px * (0.04 + random() * 0.1);
+    const shade = `hsla(${hue + (random() - 0.5) * 24} ${saturation + (random() - 0.3) * 20}% ${lightness + (random() - 0.5) * 18}%`;
+    wrapped(random() * px, random() * px, r, (x, y) => {
+      const patch = g.createRadialGradient(x, y, 0, x, y, r);
+      patch.addColorStop(0, `${shade} / 0.35)`);
+      patch.addColorStop(1, `${shade} / 0)`);
+      g.fillStyle = patch;
+      g.fillRect(x - r, y - r, 2 * r, 2 * r);
+    });
+  }
+  // Blades in a few dozen shades, drawn darkest first so the light tips lie on top; each shade is one stroke.
+  const shades = Array.from({ length: 40 }, (_, k) => {
+    const dry = k % 20 === 19;
+    const l = dry ? 58 : lightness - 16 + (k / 40) * 26 + (random() - 0.5) * 8;
+    return {
+      l,
+      style: dry
+        ? `hsla(${48 + random() * 10} ${30 + random() * 15}% ${l}% / 0.8)`
+        : `hsla(${hue - 10 + random() * 26} ${saturation - 6 + random() * 22}% ${l}% / ${0.55 + random() * 0.4})`,
+      width: 0.7 + random() * 0.8,
+      blades: [] as number[]
+    };
+  });
+  const blades = Math.round(px * px * 0.09);
+  for (let k = 0; k < blades; k += 1) {
+    const shade = shades[Math.floor(random() * shades.length)]!;
+    shade.blades.push(random() * px, random() * px, (random() - 0.5) * 2.4, 2.5 + random() * 4);
+  }
+  for (const shade of [...shades].sort((p, q) => p.l - q.l)) {
+    g.strokeStyle = shade.style;
+    g.lineWidth = shade.width;
+    g.beginPath();
+    for (let k = 0; k < shade.blades.length; k += 4) {
+      const [x0, y0, lean, length] = shade.blades.slice(k, k + 4) as [number, number, number, number];
+      wrapped(x0, y0, 8, (x, y) => {
+        g.moveTo(x, y);
+        g.lineTo(x + lean, y - length);
+      });
+    }
+    g.stroke();
+  }
+  // Specks of shade down among the blades.
+  for (let k = 0; k < px * 1.5; k += 1) {
+    g.fillStyle = `hsla(${hue + 10} 40% 14% / ${0.15 + random() * 0.2})`;
+    g.fillRect(random() * px, random() * px, 1 + random() * 1.5, 1 + random() * 1.5);
   }
 };
 
@@ -147,8 +202,8 @@ const RECIPES: Partial<Record<Material | "ground", TextureRecipe>> = {
   soft: { px: 128, size: 0.3, paint: weave("#9aa7b4") },
   linen: { px: 128, size: 0.25, paint: weave("#f3f0e9") },
   wood: { px: 256, size: 1, paint: grain("#b58c62") },
-  lawn: { px: 256, size: 1.5, paint: grass("#9dbb7c") },
-  ground: { px: 256, size: 1.5, paint: grass("#a3b486") }
+  lawn: { px: 512, size: 2, paint: grass(88, 34, 44) },
+  ground: { px: 512, size: 2, paint: grass(84, 30, 45) }
 };
 
 /** The texture for a material, drawn now, or undefined for a plain colour. Each call draws a new one. */
