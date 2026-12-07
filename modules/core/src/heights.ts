@@ -60,6 +60,10 @@ export const FURNITURE_HEIGHTS: Readonly<Record<FurnitureType, number>> = Object
   SHOWER: 2000,
   BATHTUB: 550,
   WARDROBE: 2100,
+  /** The top of the board a row of coat hooks is screwed to; the board hangs on the wall, HOOKS_LINE is the hooks. */
+  HOOKS: 1700,
+  /** The seat of a shoe bench, with shoe shelves under it. */
+  SHOE_BENCH: 450,
   WASHER: 850,
   DISHWASHER: 850,
   LOUNGER: 350,
@@ -79,6 +83,13 @@ export const FURNITURE_HEIGHTS: Readonly<Record<FurnitureType, number>> = Object
   /** A grill with its lid shut. */
   BARBECUE: 1100
 });
+
+/**
+ * HOOKS hang on the wall: the hooks are HOOKS_LINE up (guides ask 60-66in, 1.5-1.7m, for adults), and the coats on
+ * them hang down to HOOKS_HEM, the lowest part of the piece. Below that the floor is free, for a bench.
+ */
+export const HOOKS_LINE = 1600;
+export const HOOKS_HEM = 900;
 
 /** TREE: the underside of its crown, high enough to sit and walk beneath, mm. */
 export const TREE_CROWN_BASE = 2200;
