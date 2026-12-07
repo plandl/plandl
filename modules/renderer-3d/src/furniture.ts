@@ -3,6 +3,8 @@ import {
   CHAIR_SEAT_HEIGHT,
   FURNITURE_HEIGHTS,
   islandStools,
+  HOOKS_HEM,
+  HOOKS_LINE,
   NIGHTSTAND_DEPTH,
   NIGHTSTAND_HEIGHT,
   NIGHTSTAND_WIDTH,
@@ -610,6 +612,74 @@ function bench(frame: LocalFrame, H: number): Part[] {
   return parts;
 }
 
+/**
+ * A row of coat hooks on the wall: a board up to H, a hook every 150mm or so at HOOKS_LINE, and a coat hanging down to
+ * HOOKS_HEM from some of them, at least 450mm apart and clear of the ends. All of it stays within its DEPTH.
+ */
+function hooks(frame: LocalFrame, H: number): Part[] {
+  const { width: W, depth: D } = frame;
+  const board = Math.min(22, D * 0.25);
+  const parts: Part[] = [frame.box("wood", 0, 0, W, board, HOOKS_LINE - 80, H, rounded(4))];
+  const count = Math.max(2, Math.round(W / 150));
+  const at = Array.from({ length: count }, (_, index) => W * (index + 0.5) / count);
+  for (const a of at) {
+    // The stem out from the board, and its tip turned up.
+    parts.push(frame.box("metal", a - 8, board, a + 8, D - 12, HOOKS_LINE - 10, HOOKS_LINE + 6, rounded(4)));
+    parts.push(frame.box("metal", a - 8, D - 24, a + 8, D - 6, HOOKS_LINE - 10, HOOKS_LINE + 40, rounded(4)));
+  }
+  let last = -Infinity;
+  let coats = 0;
+  for (const a of at) {
+    if (a < 200 || a > W - 200 || a - last < 450) continue;
+    last = a;
+    const material: Material = coats % 2 === 0 ? "soft" : "linen";
+    coats += 1;
+    // Shoulders on the hook, and the body falling wider to the hem, flat against the wall under the hooks.
+    parts.push(frame.box(material, a - 150, board + 4, a + 150, D - 26, HOOKS_LINE - 260, HOOKS_LINE - 12, rounded(30)));
+    parts.push(frame.box(material, a - 190, board + 4, a + 190, D - 18, HOOKS_HEM, HOOKS_LINE - 240, rounded(30)));
+  }
+  return parts;
+}
+
+/**
+ * A shoe bench: two sides, a padded seat at H, and open shelves under it, divided into bays about 400mm wide with a
+ * pair of shoes in each.
+ */
+function shoeBench(frame: LocalFrame, H: number): Part[] {
+  const { width: W, depth: D } = frame;
+  const side = 18;
+  const cushion = 40;
+  const seat = H - cushion;
+  const shelf = (seat - 25) / 2;
+  const parts: Part[] = [
+    frame.box("wood", 0, 0, side, D, 0, seat - 20),
+    frame.box("wood", W - side, 0, W, D, 0, seat - 20),
+    frame.box("wood", 0, 0, W, D, seat - 20, seat, rounded(4)),
+    frame.box("soft", 10, 10, W - 10, D - 10, seat, H, rounded(15)),
+    frame.box("wood", side, 0, W - side, 12, 30, seat - 20),
+    frame.box("wood", side, 0, W - side, D - 10, 30, 48),
+    frame.box("wood", side, 0, W - side, D - 10, shelf, shelf + 18)
+  ];
+  const bays = Math.max(2, Math.round(W / 400));
+  const bay = (W - 2 * side) / bays;
+  for (let index = 1; index < bays; index += 1) {
+    const a = side + bay * index;
+    parts.push(frame.box("wood", a - 8, 12, a + 8, D - 10, 48, seat - 20));
+  }
+  // A pair of shoes in each bay, on the lower shelf and on the upper one, toes out.
+  const length = Math.min(260, D - 50);
+  for (let index = 0; index < bays; index += 1) {
+    const middle = side + bay * (index + 0.5);
+    const shoe = Math.min(95, bay / 2 - 20);
+    for (const [z, material] of [[48, "dark"], [shelf + 18, index % 2 === 0 ? "linen" : "dark"]] as const) {
+      for (const a of [middle - shoe - 6, middle + 6]) {
+        parts.push(frame.box(material, a, D - 20 - length, a + shoe, D - 20, z, z + Math.min(90, shelf - 70), rounded(30)));
+      }
+    }
+  }
+  return parts;
+}
+
 function heater(frame: LocalFrame, H: number): Part[] {
   const { width: W, depth: D } = frame;
   const casing = H * 0.78;
@@ -787,6 +857,8 @@ export function furnitureParts(item: ResolvedFurniture, floor: number): Furnitur
     case "ISLAND": return main(island(item, frame, H));
     case "FRIDGE": return main(fridge(frame, H));
     case "WARDROBE": return main(wardrobe(frame, H));
+    case "HOOKS": return main(hooks(frame, H));
+    case "SHOE_BENCH": return main(shoeBench(frame, H));
     case "WASHER": return main(washer(frame, H, true));
     case "DISHWASHER": return main(washer(frame, H, false));
     case "TV_STAND": return main(tvStand(frame, H));

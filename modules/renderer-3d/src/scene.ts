@@ -9,6 +9,7 @@ import {
   doorLeafGeometry,
   FENCE_POST_SPACING,
   FURNITURE_HEIGHTS,
+  HOOKS_HEM,
   HEIGHT_DEFINITIONS,
   isDiagonal,
   NIGHTSTAND_HEIGHT,
@@ -455,6 +456,8 @@ const FURNITURE_MATERIALS: Readonly<Record<FurnitureType, Material>> = {
   SHOWER: "glass",
   BATHTUB: "sanitary",
   WARDROBE: "wood",
+  HOOKS: "wood",
+  SHOE_BENCH: "wood",
   WASHER: "appliance",
   DISHWASHER: "appliance",
   LOUNGER: "soft",
@@ -1005,6 +1008,9 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
         add({ id: `furniture${line}`, kind: "furniture", material: "foliage", storey: index, footprint: crown, bottom: L + TREE_CROWN_BASE, top: L + height, parts });
       } else if (item.type === "BUSH") {
         add({ id: `furniture${line}`, kind: "furniture", material: "foliage", storey: index, footprint: roundOutline(item.footprint), bottom: L, top: L + height, parts });
+      } else if (item.type === "HOOKS") {
+        // Hung on the wall: the coats come down to HOOKS_HEM, and below them the floor is free for a bench.
+        add({ id: `furniture${line}`, kind: "furniture", material: "wood", storey: index, footprint, bottom: L + HOOKS_HEM, top: L + height, parts });
       } else if (item.type === "SHOWER") {
         // The tray's block and the enclosure's: the enclosure's parts draw both.
         add({ id: `furniture${line}:tray`, kind: "furniture", material: "sanitary", storey: index, footprint, bottom: L, top: L + SHOWER_TRAY, parts: [] });
