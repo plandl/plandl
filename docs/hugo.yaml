@@ -24,12 +24,17 @@ menu:
     - name: Examples
       pageRef: /examples
       weight: 2
+    - name: Editor
+      url: https://plandl.com/
+      weight: 3
+      params:
+        footer: PlanDL Editor, a free floor plan editor
     - name: Blog
       pageRef: /blog
-      weight: 3
+      weight: 4
     - name: GitHub
       url: https://github.com/plandl/plandl
-      weight: 4
+      weight: 5
       params:
         icon: github
 params:

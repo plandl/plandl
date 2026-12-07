@@ -270,7 +270,7 @@ npm run site:serve
 
 ### Plans on plandl.com
 
-Every plan the site shows, the examples and each tutorial step, is also stored on [plandl.com](https://plandl.com/), the visual editor, so its viewer can offer an **Open in editor** link to `https://plandl.com/#<id>`. A plan's id is the base58 (Bitcoin alphabet) of the SHA-256 of its bytes, the plan file with LF line endings, so the build computes every id offline.
+Every plan the site shows, the examples and each tutorial step, is also stored on [plandl.com](https://plandl.com/), the visual editor, so its viewer can offer an **Open in editor** link to `https://plandl.com/edit#<id>`. A plan's id is the base58 (Bitcoin alphabet) of the SHA-256 of its bytes, the plan file with LF line endings, so the build computes every id offline.
 
 `npm run site:plans` posts each plan to `https://plandl.com/api/plans` one at a time, retries when plandl.com throttles (429), checks that the id it returns matches the computed one, and records the ids plandl.com confirmed it stores in `.cache/plandl-com-stored.json` (not committed). `npm run site:plans -- open-plan step-by-step/03-windows` uploads only those plans and keeps the recorded results for the rest. The hashing and upload code is shared with [`plandl publish`](https://plandl.org/docs/tooling/#commands) and lives in `modules/cli/src/plandl-com.ts`, so run `npm run build` first.
 

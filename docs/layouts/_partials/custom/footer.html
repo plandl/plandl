@@ -1,11 +1,11 @@
-{{- /* Footer mast: the wordmark over the site's own links, then a line with the author and the license. Hextra adds "Powered by Hextra" below. */ -}}
+{{- /* Footer mast: the wordmark over the site's own links (a menu item's params.footer, when set, is its fuller footer text), then a line with the author and the license. Hextra adds "Powered by Hextra" below. */ -}}
 <div class="pd-footer">
   <a class="pd-footer-mark" href="{{ site.Home.RelPermalink }}">{{ site.Title }}</a>
   <ul class="pd-footer-links">
     {{- range site.Menus.main }}
       {{- $link := .URL -}}
       {{- with .PageRef }}{{ $link = relLangURL (strings.TrimPrefix "/" .) }}{{ end }}
-      <li><a href="{{ $link }}">{{ .Name }}</a></li>
+      <li><a href="{{ $link }}">{{ .Params.footer | default .Name }}</a></li>
     {{- end }}
     <li><a href="https://www.npmjs.com/package/plandl">npm</a></li>
     {{- with site.Params.contact }}
