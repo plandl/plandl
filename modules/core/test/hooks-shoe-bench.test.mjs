@@ -36,8 +36,8 @@ test("HOOKS and SHOE_BENCH take their standard depths and are in the spec", () =
   assert.equal(FURNITURE_DEPTHS.HOOKS, 100);
   assert.equal(FURNITURE_CLEARANCES.HOOKS.depth, 700);
   assert.equal(FURNITURE_CLEARANCES.SHOE_BENCH.depth, 600);
-  assert.match(PLANDL_SPEC, /^ {2}HOOKS {8}depth {2}100mm/m);
-  assert.match(PLANDL_SPEC, /^ {2}SHOE_BENCH {3}depth {2}350mm/m);
+  assert.match(PLANDL_SPEC, /^ {2}HOOKS {7}depth {2}100mm/m);
+  assert.match(PLANDL_SPEC, /^ {2}SHOE_BENCH {2}depth {2}350mm/m);
   assert.match(PLANDL_SPEC, /tall furniture \(WARDROBE, FRIDGE, HOOKS\)/);
 });
 

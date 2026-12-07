@@ -51,7 +51,7 @@ test("WALL_CABINET and HOOD take their standard depths, keep no clearance and ar
   assert.equal(FURNITURE_CLEARANCES.WALL_CABINET.depth, 0);
   assert.equal(FURNITURE_CLEARANCES.HOOD.depth, 0);
   assert.match(PLANDL_SPEC, /^ {2}WALL_CABINET depth {2}350mm/m);
-  assert.match(PLANDL_SPEC, /^ {2}HOOD {9}depth {2}500mm/m);
+  assert.match(PLANDL_SPEC, /^ {2}HOOD {8}depth {2}500mm/m);
   assert.match(PLANDL_SPEC, /HANGS_OVER_WINDOW/);
   assert.match(PLANDL_SPEC, /HOOD_NOT_OVER_OVEN/);
 });
