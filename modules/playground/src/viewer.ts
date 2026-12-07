@@ -210,7 +210,7 @@ views.forEach((view, index) => {
   const orientation = orientations[index]!;
   const handle: PlanViewHandle = {
     state(): PlanViewState {
-      const { mode, roof, sun, model } = stage.view();
+      const { mode, roof, look, sun, model } = stage.view();
       const state: PlanViewState = {
         mode,
         rotate: orientation.rotate,
@@ -223,6 +223,7 @@ views.forEach((view, index) => {
       };
       const storey = control.storeySelect && control.storeyLabel && !control.storeyLabel.hidden ? control.storeySelect.value : "";
       if (storey) state.storey = storey;
+      if (look) state.look = look;
       if (sun) state.sun = sun;
       if (model?.camera) state.camera = model.camera;
       if (model?.walk) state.walk = model.walk;
@@ -258,6 +259,7 @@ views.forEach((view, index) => {
       await stage.applyView({
         ...(state.mode ? { mode: state.mode } : {}),
         ...(state.roof !== undefined ? { roof: state.roof } : {}),
+        ...(state.look ? { look: state.look } : {}),
         ...("sun" in state ? { sun: state.sun } : {}),
         ...(Object.keys(model).length > 0 ? { model } : {})
       });
