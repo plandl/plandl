@@ -213,6 +213,9 @@ export interface FurnitureDefinition extends DefinitionBase {
   chairs?: FurnitureFace[];
   /** TABLE SHAPE=ROUND|OVAL: a round or oval top. Omitted for the plain rectangle. */
   shape?: TableShape;
+  /** ISLAND STOOLS=FRONT|BACK: the long side bar stools stand on, and SEATS=n, how many, as written. */
+  stools?: "FRONT" | "BACK";
+  seats?: Scalar;
   /** SOFA with CORNER or CHAISE: how far that end reaches from the wall. */
   reach?: Scalar;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
@@ -474,6 +477,8 @@ export interface ResolvedFurniture {
   chairs?: FurnitureFace[];
   /** TABLE: a round or oval top, drawn and checked by its real shape. Omitted for a rectangular one. */
   shape?: TableShape;
+  /** ISLAND: the long side its bar stools stand on, and how many (SEATS, or one per 600mm of WIDTH). */
+  stools?: { side: "FRONT" | "BACK"; count: number };
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
   /** POOL: the end with entry steps; omitted for a pool entered by a ladder. */
