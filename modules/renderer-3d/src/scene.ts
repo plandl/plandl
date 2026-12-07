@@ -190,7 +190,7 @@ export interface Solid {
   parts?: Part[];
   /**
    * A door's parts as they stand while someone walks through the model: a leaf swung open a quarter turn on its hinges,
-   * with its handles, or a garage door rolled or tilted up under its head.
+   * with its handles, or a garage door rolled or tilted up under its head. A car's door, swung open on its front hinge.
    */
   open?: Part[];
   /**
@@ -200,7 +200,7 @@ export interface Solid {
   hinge?: { pivot: Point; angle: number };
   /**
    * Where a click takes hold of a door that opens and shuts, as it stands shut: a box round a hinged door's lever
-   * handles, larger than they are so they are easy to hit, or a garage door's panel.
+   * handles or a car door's handle, larger than they are so they are easy to hit, or a garage door's panel.
    */
   grip?: { footprint: Point[]; bottom: number; top: number };
   /** What the viewer draws in place of the block, as triangles: a pitched roof. The block stays its extent. */
@@ -1266,6 +1266,11 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       const parts = looks.main;
       if (item.type === "CAR") {
         for (const footprint of headlightPools(LocalFrame.of(item, L), FURNITURE_HEIGHTS.CAR, item.padding)) beams.push({ footprint, z: L, storey: index, car: `furniture${line}` });
+        // Each door a solid of its own, which the viewer swings open on its hinge when a reader clicks its handle.
+        (looks.doors ?? []).forEach((door, doorIndex) => {
+          const open = door.parts.map((piece) => ({ ...piece, footprint: piece.footprint.map((point) => turn(point, door.hinge.pivot, door.hinge.angle)) }));
+          add({ id: `furniture${line}:door:${doorIndex}`, kind: "furniture", material: "car", storey: index, footprint: door.footprint, bottom: door.bottom, top: door.top, parts: door.parts, open, hinge: door.hinge, grip: door.grip });
+        });
       }
       if (item.type === "POOL") {
         // The water, POOL_WATER_DROP below the deck, filling the hole in the slab down to the slab's underside.

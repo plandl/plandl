@@ -1,3 +1,4 @@
+import { CAR_DOOR_SPAN, FURNITURE_CLEARANCES, type Point } from "@plandl/core";
 import type { LocalFrame, LocalRing } from "./furniture.js";
 import type { Material, Part } from "./scene.js";
 
@@ -39,9 +40,19 @@ const ROOF = { from: 0.475, to: 0.795 };
 const A_PILLAR = { from: 0.31, to: 0.48 };
 const B_PILLAR = { from: 0.553, to: 0.573 };
 const C_PILLAR = { from: 0.765, to: 0.905 };
-/** The door shut lines, and the door handles. */
-const SEAMS = [0.3, 0.563, 0.79];
-const HANDLES = [0.5, 0.745];
+/**
+ * The doors: on each side a front and a rear door over the stretch the car's clearance keeps free beside its doors
+ * (CAR_DOOR_SPAN, shares of its length from the nose), meeting under the B pillar. A handle stands this far, as a share
+ * of the length, in from the back of its door.
+ */
+const DOOR_MEET = (B_PILLAR.from + B_PILLAR.to) / 2;
+const HANDLE_IN = 0.056;
+/** The widest a car door swings open, radians. */
+const CAR_DOOR_WIDEST = (75 * Math.PI) / 180;
+/** A door's skin, mm thick. */
+const SKIN = 30;
+/** How far round a door handle a click takes hold of it, mm. */
+const CAR_HANDLE_GRIP = 70;
 /** A headlight's outline: shares across from the middle towards the side, and down from the top by its corner's radius. */
 const HEAD_SHAPE = [[0.45, 0.8], [1, 0.75], [1, 0.05], [0.5, 0.25]] as const;
 /** The gap kept at the nose and the tail for the lamps standing proud of the body. */
@@ -90,6 +101,25 @@ function strip(ring: LocalRing, first: number, last: number, before: number, aft
   return [...outer, ...inner];
 }
 
+/**
+ * The part of a ring from point `first` round to point `last`, as a closed ring `out` outside it and `inward` inside it:
+ * a door's skin cut from the body, so that shut it is the body. Neighbouring bands meet along the same line.
+ */
+function band(ring: LocalRing, first: number, last: number, out: number, inward: number): LocalRing {
+  const n = ring.length;
+  const point = (k: number) => ring[((k % n) + n) % n]!;
+  const samples: Array<{ at: { a: number; z: number }; normal: { a: number; z: number } }> = [];
+  for (let k = first; ; k += 1) {
+    const a = outward(point(k - 1), point(k)), b = outward(point(k), point(k + 1));
+    const length = Math.hypot(a.a + b.a, a.z + b.z) || 1;
+    samples.push({ at: point(k), normal: { a: (a.a + b.a) / length, z: (a.z + b.z) / length } });
+    if (((k - last) % n + n) % n === 0) break;
+  }
+  const outer = samples.map(({ at, normal }) => ({ a: at.a + normal.a * out, z: at.z + normal.z * out }));
+  const inner = [...samples].reverse().map(({ at, normal }) => ({ a: at.a - normal.a * inward, z: at.z - normal.z * inward }));
+  return [...outer, ...inner];
+}
+
 /** An oval ring round (a, z), in `count` points. */
 function oval(a: number, z: number, ra: number, rz: number, count = 10): LocalRing {
   return Array.from({ length: count }, (_, k) => {
@@ -98,7 +128,33 @@ function oval(a: number, z: number, ra: number, rz: number, count = 10): LocalRi
   });
 }
 
+/**
+ * A car door, as it stands shut: its leaf's parts, the upright through `pivot` the leaf turns `angle` radians
+ * anticlockwise about to stand open, and the box round its handle that a click takes hold of. `footprint`, `bottom` and
+ * `top` are the box round its skin.
+ */
+export interface CarDoor {
+  parts: Part[];
+  hinge: { pivot: Point; angle: number };
+  grip: { footprint: Point[]; bottom: number; top: number };
+  footprint: Point[];
+  bottom: number;
+  top: number;
+}
+
+/** A car as it stands shut: all its parts, its doors' with them. */
 export function car(frame: LocalFrame, H: number): Part[] {
+  const { body, doors } = carParts(frame, H);
+  return [...body, ...doors.flatMap((door) => door.parts)];
+}
+
+/**
+ * A car: its `body`, which stays put, and its four side `doors`, each a leaf that swings open on its front hinge with
+ * its window, handle and shut line, the front ones with their mirrors. Open, each door's back edge stands `reach` mm out
+ * from the car's side, the depth of its clearance beside the doors, so the open doors show the floor that clearance
+ * keeps. Behind the doors a dark cabin, seen when one is open: a floor, seats, a dashboard and a steering wheel.
+ */
+export function carParts(frame: LocalFrame, H: number, reach: number = FURNITURE_CLEARANCES.CAR.depth): { body: Part[]; doors: CarDoor[] } {
   const { width: W, depth: L } = frame;
   const c = W / 2;
   const top = curve(BODY_TOP), bottom = curve(BODY_BOTTOM), half = curve(BODY_HALF), glassTop = curve(GLASS_TOP);
@@ -150,7 +206,32 @@ export function car(frame: LocalFrame, H: number): Part[] {
     for (const d of [centre - arch - 1, ...here, centre + arch + 1]) stations.add(d);
   }
   const bodyStations = [...stations].sort((p, q) => p - q).filter((d, k, all) => k === 0 || d - all[k - 1]! > 0.5);
-  const parts: Part[] = [frame.loft("car", bodyStations.map((d) => ({ d, ring: bodyRing(d) })))];
+  const front = CAR_DOOR_SPAN.from * L, middle = dOf(DOOR_MEET), back = CAR_DOOR_SPAN.to * L;
+  /** The body's stations from `from` to `to`, with both. */
+  const span = (from: number, to: number): number[] => [from, ...bodyStations.filter((d) => d > from + 0.5 && d < to - 0.5), to];
+  const loftOf = (material: Material, ds: readonly number[], ring: (d: number) => LocalRing): Part => frame.loft(material, ds.map((d) => ({ d, ring: ring(d) })));
+  // The body whole ahead of the doors and behind them. Between, only its floor and sills, and its top ahead of the
+  // windscreen; the doors' skins stand on them, cut from the same rings, so shut they are the body. A door over a
+  // wheel's arch is cut round it. Body ring points: 3 and 15 the foot of each side, 8 and 10 the top of each shoulder.
+  const cowl = dOf(GLASS_TOP[0]![0] + 0.015);
+  const parts: Part[] = [
+    loftOf("car", span(bodyStations[0]!, front), bodyRing),
+    loftOf("car", span(back, bodyStations[bodyStations.length - 1]!), bodyRing),
+    loftOf("car", span(front, back), (d) => band(bodyRing(d), 15, 3, 0, SKIN)),
+    ...(cowl > front ? [loftOf("car", span(front, cowl), (d) => band(bodyRing(d), 8, 10, 0, SKIN))] : [])
+  ];
+  // The doors, front and rear on each side, each its skin.
+  const leaves = ([[front, middle], [middle, back]] as const).flatMap(([from, to]) => ([1, -1] as const).map((side) => ({ from, to, side, parts: [] as Part[], grip: undefined as CarDoor["grip"] | undefined })));
+  const leafAt = (d: number, side: 1 | -1) => leaves.find((leaf) => leaf.side === side && d >= leaf.from - 0.5 && d < leaf.to - 0.5);
+  for (const leaf of leaves) {
+    const [first, last] = leaf.side > 0 ? [3, 8] : [10, 15];
+    const ds = span(leaf.from, leaf.to);
+    leaf.parts.push(loftOf("car", ds, (d) => band(bodyRing(d), first, last, 0, SKIN)));
+  }
+  // The B pillar below the windows, inside the doors, seen when one of them is open.
+  for (const [first, last] of [[3, 8], [10, 15]] as const) {
+    parts.push(loftOf("car", span(middle - 0.01 * L, middle + 0.01 * L), (d) => band(bodyRing(d), first, last, -SKIN - 1, SKIN + 50)));
+  }
 
   // The wheel arches' inner walls, dark, behind the tyres.
   for (const here of archStations) {
@@ -182,26 +263,44 @@ export function car(frame: LocalFrame, H: number): Part[] {
   };
   const glassStations = (from: number, to: number): number[] => [from, ...GLASS_TOP.map(([t]) => t).filter((t) => t > from + 0.002 && t < to - 0.002), to];
   const glassFrom = GLASS_TOP[0]![0], glassTo = GLASS_TOP[GLASS_TOP.length - 1]![0];
-  parts.push(frame.loft("tint", glassStations(glassFrom, glassTo).map((t) => ({ d: dOf(t), ring: glassRing(t) }))));
+  // Glass ring points: 0 and 1 the bottom corners, 2-5 the right roof corner, 6 the crown, 7-10 the left roof corner.
+  // The windscreen, the roof and the rear window stay; each side window goes with its door.
+  parts.push(frame.loft("tint", glassStations(glassFrom, glassTo).map((t) => ({ d: dOf(t), ring: band(glassRing(t), 2, 10, 3, 3) }))));
+  for (const leaf of leaves) {
+    const [first, last] = leaf.side > 0 ? [1, 2] : [10, 0];
+    const from = Math.max(glassFrom, tOf(leaf.from)), to = Math.min(glassTo, tOf(leaf.to));
+    leaf.parts.push(frame.loft("tint", glassStations(from, to).map((t) => ({ d: dOf(t), ring: band(glassRing(t), first, last, 3, 3) }))));
+  }
+  // Behind the rear doors, under the C pillar, the side windows stay.
+  if (tOf(back) < glassTo) {
+    for (const [first, last] of [[1, 2], [10, 0]] as const) {
+      parts.push(frame.loft("tint", glassStations(tOf(back), glassTo).map((t) => ({ d: dOf(t), ring: band(glassRing(t), first, last, 3, 3) }))));
+    }
+  }
   const over = (span: { from: number; to: number }, first: number, last: number, before: number, after: number, lift = 7): Part =>
     frame.loft("car", glassStations(span.from, span.to).map((t) => ({ d: dOf(t), ring: strip(glassRing(t), first, last, before, after, lift) })));
-  // Ring points: 0 and 1 the bottom corners, 2-5 the right roof corner, 6 the crown, 7-10 the left roof corner.
   parts.push(over(ROOF, 2, 10, 40, 40));
   parts.push(over(A_PILLAR, 2, 4, 35, 25), over(A_PILLAR, 8, 10, 25, 35));
   for (const span of [B_PILLAR, C_PILLAR]) parts.push(over(span, 1, 4, 10, 25), over(span, 8, 0, 25, 10));
 
-  // Shut lines round the doors, and their handles.
-  for (const t of SEAMS) {
-    const d = dOf(t);
+  // Shut lines round the doors, on the door behind each but the last, and their handles, each with the box round it
+  // that a click takes hold of.
+  for (const d of [front, middle, back]) {
     // Body ring points: 3 and 15 the foot of each side, 5 and 13 where it rounds over to the top.
-    for (const [first, last, before, after] of [[3, 5, 1, 10], [13, 15, 10, 1]] as const) {
-      parts.push(frame.loft("dark", [d, d + 5].map((at) => ({ d: at, ring: strip(bodyRing(at), first, last, before, after, 1.5) }))));
+    for (const [first, last, before, after, side] of [[3, 5, 1, 10, 1], [13, 15, 10, 1, -1]] as const) {
+      const line = frame.loft("dark", [d, d + 5].map((at) => ({ d: at, ring: strip(bodyRing(at), first, last, before, after, 1.5) })));
+      (leafAt(d, side)?.parts ?? parts).push(line);
     }
   }
-  for (const t of HANDLES) {
-    const d = dOf(t), z = 0.5 * H;
-    parts.push(frame.box("metal", W - 2, d, W + 12, d + 0.026 * L, z, z + 0.022 * H));
-    parts.push(frame.box("metal", -12, d, 2, d + 0.026 * L, z, z + 0.022 * H));
+  for (const end of [middle, back]) {
+    const d = end - HANDLE_IN * L, z = 0.5 * H, d1 = d + 0.026 * L, z1 = z + 0.022 * H;
+    for (const side of [1, -1] as const) {
+      const leaf = leafAt(d, side)!;
+      leaf.parts.push(side > 0 ? frame.box("metal", W - 2, d, W + 12, d1, z, z1) : frame.box("metal", -12, d, 2, d1, z, z1));
+      const [a0, a1] = side > 0 ? [W - 30, W + 12 + CAR_HANDLE_GRIP] : [-12 - CAR_HANDLE_GRIP, 30];
+      const grip = frame.box("metal", a0, d - CAR_HANDLE_GRIP, a1, d1 + CAR_HANDLE_GRIP, z - CAR_HANDLE_GRIP, z1 + CAR_HANDLE_GRIP);
+      leaf.grip = { footprint: grip.footprint, bottom: grip.bottom, top: grip.top };
+    }
   }
 
   // Lamps on the nose and the tail, each a lens bevelled back to the body, set inside the curve of its corner.
@@ -235,17 +334,18 @@ export function car(frame: LocalFrame, H: number): Part[] {
     parts.push(frame.box("linen", c - plate / 2, L - LAMP_GAP - 1, c + plate / 2, L - 3, zb1 + 0.3 * (zt1 - zb1), zb1 + 0.3 * (zt1 - zb1) + plate * 0.21));
   }
 
-  // Mirrors at the foot of each A pillar, on a short arm out from the door.
+  // Mirrors at the foot of each A pillar, on a short arm out from the door, which they swing open with.
   const mirrorT = 0.335, mirrorD = dOf(mirrorT), mirrorZ = top(mirrorT) * H + 0.075 * H;
   for (const side of [1, -1] as const) {
+    const leaf = leafAt(mirrorD, side)!;
     const a = side > 0 ? W + 20 : -20;
     // Narrow at its front, full at its back, where its glass faces the driver.
     const sections = ([[0, 0.55], [0.0095, 1], [0.023, 0.92]] as const).map(([d, scale]) => {
       return { d: mirrorD + d * L, ring: oval(a, mirrorZ, Math.min(0.042 * W, 75) * scale, 0.04 * H * scale) };
     });
-    parts.push(frame.loft("car", sections));
+    leaf.parts.push(frame.loft("car", sections));
     const [a0, a1] = side > 0 ? [W - 0.06 * W, W - 40] : [40, 0.06 * W];
-    parts.push(frame.box("dark", a0, mirrorD + 0.006 * L, a1, mirrorD + 0.018 * L, mirrorZ - 0.025 * H, mirrorZ - 0.005 * H));
+    leaf.parts.push(frame.box("dark", a0, mirrorD + 0.006 * L, a1, mirrorD + 0.018 * L, mirrorZ - 0.025 * H, mirrorZ - 0.005 * H));
   }
 
   // Wheels: a dark tyre, a lighter rim standing a little proud of it with a dark dish inside, and a hub.
@@ -264,7 +364,40 @@ export function car(frame: LocalFrame, H: number): Part[] {
       parts.push(disc("metal", 0.15 * R, -10, 0, 12));
     }
   }
-  return parts;
+
+  // The cabin, seen when a door is open: a dark floor up to the rear wheels, a dashboard under the windscreen, two
+  // seats in front and a bench behind, between the rear wheels' arches, and a steering wheel on the driver's side: the
+  // left as the car faces forward, in the scene as the viewer draws it.
+  const wall = SKIN + 2;
+  const floor = 0.24 * H;
+  const inner = notch + 20;
+  parts.push(frame.box("dark", wall, Math.max(front, dOf(AXLES[0]!) + arch), W - wall, dOf(AXLES[1]!) - arch, bottom(0.5) * H, floor));
+  parts.push(frame.box("dark", inner, front, W - inner, dOf(0.4), 0.33 * H, 0.56 * H));
+  for (const side of [1, -1] as const) {
+    const [a0, a1] = [c + side * 0.09 * W, c + side * 0.35 * W].sort((p, q) => p - q) as [number, number];
+    parts.push(frame.box("soft", a0, dOf(0.46), a1, dOf(0.55), floor, 0.36 * H));
+    parts.push(frame.box("soft", a0, dOf(0.53), a1, dOf(0.56), floor, 0.68 * H));
+  }
+  const benchBack = Math.min(back, dOf(0.775));
+  parts.push(frame.box("soft", inner, benchBack - 0.12 * L, W - inner, benchBack - 0.02 * L, bottom(0.7) * H, 0.38 * H));
+  parts.push(frame.box("soft", inner, benchBack - 0.035 * L, W - inner, benchBack, bottom(0.75) * H, 0.66 * H));
+  const ahead = { x: frame.at(c, 0).x - frame.at(c, 100).x, y: frame.at(c, 0).y - frame.at(c, 100).y };
+  const across = { x: frame.at(W, 0).x - frame.at(0, 0).x, y: frame.at(W, 0).y - frame.at(0, 0).y };
+  const driver = -ahead.y * across.x + ahead.x * across.y > 0 ? 1 : -1;
+  const wheel = c + driver * 0.21 * W, wheelR = Math.min(185, 0.11 * W), wheelZ = 0.6 * H;
+  parts.push(frame.box("dark", wheel - wheelR, dOf(0.43), wheel + wheelR, dOf(0.43) + 35, wheelZ - wheelR, wheelZ + wheelR, { shape: "roller", segments: 16 }, true));
+
+  // Each door turns on the upright at the front of its skin, its back swinging out from the car until it stands `reach`
+  // out from the side: the open doors cover the floor the clearance keeps beside them.
+  const doors = leaves.map((leaf): CarDoor => {
+    const a = c + leaf.side * half(tOf(leaf.from)) * c;
+    const pivot = frame.at(a, leaf.from), behind = frame.at(a, leaf.to), out = frame.at(a + leaf.side * 100, leaf.from);
+    const turn = (behind.x - pivot.x) * (out.y - pivot.y) - (behind.y - pivot.y) * (out.x - pivot.x);
+    const open = Math.min(CAR_DOOR_WIDEST, Math.asin(Math.min(1, reach / (leaf.to - leaf.from))));
+    const skin = leaf.parts[0]!;
+    return { parts: leaf.parts, hinge: { pivot, angle: Math.sign(turn) * open }, grip: leaf.grip!, footprint: skin.footprint, bottom: skin.bottom, top: skin.top };
+  });
+  return { body: parts, doors };
 }
 
 /** How far a headlight's pool of light reaches across the floor at most, mm, and how much it spreads to each side. */
