@@ -42,9 +42,12 @@ export class FullscreenToggle {
     this.button.addEventListener("click", () => void this.toggle());
     for (const name of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(name, () => this.update());
     // Esc leaves the overlay; real full screen is left by the browser itself. Walk mode's own Esc (stop walking) goes
-    // first: it marks the key as handled, and a second Esc then leaves.
+    // first: it marks the key as handled, and a second Esc then leaves. So does closing a popover of the Sun timeline,
+    // seen before it closes.
+    let popoverOpen = false;
+    document.addEventListener("keydown", () => (popoverOpen = this.box.querySelector("details[open]") !== null), true);
     document.addEventListener("keydown", (event) => {
-      if (this.overlaid && event.key === "Escape" && !event.defaultPrevented) {
+      if (this.overlaid && event.key === "Escape" && !event.defaultPrevented && !popoverOpen) {
         event.preventDefault();
         this.setOverlay(false);
       }

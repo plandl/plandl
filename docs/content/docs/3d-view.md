@@ -18,7 +18,7 @@ Every plan on plandl.org, in the examples, the tutorial and the playground, has 
 | Click it, then scroll; or pinch | Zoom. Until you click the model, scrolling scrolls the page |
 | **Top**, in the model's corner | Look straight down, the top of the drawing up |
 | **Reset view**, beside it | Go back to the first view, from the front left and above |
-| **Full screen**, the four-corners icon at the right | Show the model alone, filling the screen; the icon or <kbd>Esc</kbd> brings it back. Where a phone cannot show a page element full screen (Safari on iPhone), the model fills the browser window instead |
+| **Full screen**, the four-corners icon at the right | Show the model alone, filling the screen; the icon or <kbd>Esc</kbd> brings it back. **Sun** joins the buttons in the corner there, and with the sun on its timeline lies over the top of the model. Where a phone cannot show a page element full screen (Safari on iPhone), the model fills the browser window instead |
 
 The camera glides from one view to the next rather than jumping; if your system asks for reduced motion, it moves at once.
 
