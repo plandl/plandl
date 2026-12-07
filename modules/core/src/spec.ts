@@ -530,7 +530,7 @@ plandl check <file> [--json] [--strict] [--quiet] [--units metric|us]   (lint is
 plandl infer <file> [--write | -o file]
 plandl compile <file> [--output file.svg] [--grid] [--clearances] [--no-labels] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (storeys side by side unless --storey; --units us labels areas in ft² and lengths in feet and inches)
 plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--clearances] [--no-labels] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (writes <file>.png, 1600px wide by default)
-plandl publish <file> [--force] [--json]   (stores the plan on plandl.com and prints its editor link, https://plandl.com/#<id>; anyone with the link can read it; refuses a plan with errors unless --force)
+plandl publish <file> [--force] [--json]   (stores the plan on plandl.com and prints its editor link, https://plandl.com/edit#<id>; anyone with the link can read it; refuses a plan with errors unless --force)
 plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the source turned: _TOP stays the wall drawn on top)
 plandl describe <file>
 plandl hash <file>...   (a plan's id, for PLAN HASH=...; any command that reads a plan takes --offline, so placed plans are not fetched from plandl.com)
