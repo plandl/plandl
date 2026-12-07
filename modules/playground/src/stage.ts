@@ -1,13 +1,14 @@
 import type { ResolvedPlan } from "@plandl/core";
 import { buildScene, normalizeDegrees, sunPatches } from "@plandl/renderer-3d";
 import type { SunPatch } from "@plandl/renderer-3d";
-import type { PlanViewer3D, ViewOptions } from "@plandl/renderer-3d/viewer";
+import type { ModelView, PlanViewer3D, ViewOptions } from "@plandl/renderer-3d/viewer";
 import { connectShadingButtons, showShading } from "./controls.js";
 import type { PlanControls } from "./controls.js";
 import { onShadingChange, shadingPreference } from "./shading-preference.js";
 import { dragCompass } from "./compass-drag.js";
 import { createSunPanel } from "./sun-panel.js";
 import { FullscreenToggle } from "./fullscreen.js";
+import type { SunView } from "./view-state.js";
 
 // The 2D / 3D switch and the Sun panel of one plan, shared by the plan viewers and the playground (controls.ts).
 // "3D" swaps the drawing for a three.js model you can orbit, pan and zoom, with "Roof", "Walk", "Top", "Reset view" and
@@ -154,15 +155,7 @@ export class PlanStage {
 
     controls.mode2d.addEventListener("click", () => this.setMode("2d"));
     controls.mode3d.addEventListener("click", () => this.setMode("3d"));
-    controls.sun.addEventListener("click", () => {
-      this.sun = !this.sun;
-      controls.sun.setAttribute("aria-expanded", String(this.sun));
-      this.sunButton.setAttribute("aria-expanded", String(this.sun));
-      this.panel.element.hidden = !this.sun;
-      if (this.sun) this.panel.restore();
-      parts.redraw();
-      this.turnCompass();
-    });
+    controls.sun.addEventListener("click", () => this.showSun(!this.sun));
     // Drag the compass on the drawing, or over the model, to set north. On the drawing its bearing is north itself; over
     // the model the camera has turned and foreshortened it, so north moves by the angle between the pointer and the
     // needle, a few times over, until the needle lies under the pointer.
@@ -194,6 +187,52 @@ export class PlanStage {
       this.viewer?.setShading(shading);
     });
     this.layout();
+  }
+
+  /** Opens or closes the Sun panel; opening it reads the remembered place and north, unless `restore` is false. */
+  private showSun(on: boolean, restore = true): void {
+    const { controls } = this.parts;
+    this.sun = on;
+    controls.sun.setAttribute("aria-expanded", String(on));
+    this.sunButton.setAttribute("aria-expanded", String(on));
+    this.panel.element.hidden = !on;
+    if (on && restore) this.panel.restore();
+    this.parts.redraw();
+    this.turnCompass();
+  }
+
+  /** The stage's part of the figure's view (view-state.ts): 2D or 3D, Roof, the Sun panel, and how the model is seen. */
+  view(): { mode: "2d" | "3d"; roof: boolean; sun?: SunView; model?: ModelView } {
+    const view: { mode: "2d" | "3d"; roof: boolean; sun?: SunView; model?: ModelView } = { mode: this.mode, roof: this.parts.controls.roof.checked };
+    if (this.sun) {
+      const { settings, north } = this.panel.state();
+      view.sun = { latitude: settings.latitude, longitude: settings.longitude, dayOfYear: settings.dayOfYear, minutes: settings.minutes, north };
+    }
+    if (this.mode === "3d" && this.viewer) view.model = this.viewer.modelView;
+    return view;
+  }
+
+  /**
+   * Shows the stage's part of a view: what is left out stays, except the Sun panel, which `sun: undefined` closes. The
+   * model view applies once the 3D view has the plan, which this waits for.
+   */
+  async applyView(view: { mode?: "2d" | "3d"; roof?: boolean; sun?: SunView; model?: ModelView }): Promise<void> {
+    const { controls } = this.parts;
+    if (view.roof !== undefined && view.roof !== controls.roof.checked) {
+      controls.roof.checked = view.roof;
+      this.roofButton.setAttribute("aria-pressed", String(view.roof));
+    }
+    if ("sun" in view) {
+      if (view.sun) {
+        if (!this.sun) this.showSun(true, false);
+        this.panel.set(view.sun);
+      } else if (this.sun) this.showSun(false);
+    }
+    if (view.mode) this.setMode(view.mode);
+    else this.parts.redraw();
+    if (this.mode !== "3d") return;
+    await this.show3d();
+    if (view.model) this.viewer?.setModelView(view.model);
   }
 
   /**

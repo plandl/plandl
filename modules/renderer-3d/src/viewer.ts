@@ -214,6 +214,42 @@ export interface ViewSun {
   north: number;
 }
 
+/** A point in the model: plan millimetres, z up from the ground the plan stands on. */
+export interface ModelPoint {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** A camera looking at the model from outside: where it stands, the point it turns round, its field of view (degrees). */
+export interface CameraView {
+  position: ModelPoint;
+  target: ModelPoint;
+  fov: number;
+}
+
+/**
+ * Someone walking through the model: where they stand (plan millimetres) on a storey (index, lowest first), which way
+ * they face (degrees anticlockwise from the drawing's +X, to the right) and how far they look up (degrees).
+ */
+export interface WalkView {
+  storey: number;
+  x: number;
+  y: number;
+  heading: number;
+  pitch: number;
+}
+
+/**
+ * How the model is seen, for a link that opens it the same way: the camera, or the walker while walking, and the doors
+ * the reader opened (true) or shut (false), by key. Doors left alone stand as the view has them.
+ */
+export interface ModelView {
+  camera?: CameraView;
+  walk?: WalkView;
+  doors?: Record<string, boolean>;
+}
+
 export interface ViewOptions {
   /** Show the storeys up to this one (index, lowest first); higher storeys are cut away. Default: all. */
   storey?: number;
@@ -1110,6 +1146,80 @@ export class PlanViewer3D {
     else this.fly(this.topCamera(), VIEW_FLIGHT);
   }
 
+  /**
+   * How the model is seen now: the camera, or the walker while walking, and the doors the reader opened or shut. Read
+   * while the camera flies somewhere, it is where the camera is on its way.
+   */
+  get modelView(): ModelView {
+    // Only doors this model has: a door's key is its place, which turning or editing the plan can leave behind.
+    const doors = Object.fromEntries(Object.entries(this.doorStates.chosen()).filter(([key]) => this.doors.some((door) => door.key === key)));
+    const view: ModelView = Object.keys(doors).length > 0 ? { doors } : {};
+    const walking = this.walking;
+    if (walking && !walking.arriving) {
+      const { walker } = walking;
+      const level = this.model?.storeys.findIndex((storey, index, all) => walker.z < (all[index + 1]?.elevation ?? Infinity) - 1) ?? 0;
+      return {
+        ...view,
+        walk: { storey: Math.max(0, level), x: Math.round(walker.x), y: Math.round(walker.y), heading: degrees(walker.heading), pitch: degrees(walker.pitch) }
+      };
+    }
+    const target = walking ? this.camera.position.clone().add(this.camera.getWorldDirection(new Vector3())) : this.controls.target;
+    return { ...view, camera: { position: millimetres(this.camera.position), target: millimetres(target), fov: this.camera.fov } };
+  }
+
+  /**
+   * Shows the model as `view` says, at once: from its camera, or walking where its walker stands (on the floor there,
+   * or where walking starts on that storey when the spot is not free), with its doors opened or shut (keys as doorKey
+   * makes them: storey, x and y of the door's middle). Without a camera or a walker the camera, or the walk, stays as
+   * it is. A door key the model does not have is passed over.
+   */
+  setModelView(view: ModelView): void {
+    if (!this.model) return;
+    if (view.doors) {
+      this.doorStates.clear();
+      for (const [key, open] of Object.entries(view.doors)) if (this.doors.some((door) => door.key === key)) this.doorStates.set(key, open);
+    }
+    if (!view.camera && !view.walk) {
+      this.aimDoors(this.walking !== undefined && !this.walking.arriving, true);
+      this.render();
+      return;
+    }
+    if (view.walk) {
+      const world = this.walkWorld(this.model);
+      const level = this.model.storeys[view.walk.storey]?.elevation ?? this.model.storeys[0]?.elevation ?? 0;
+      const floor = world.floorAt(view.walk.x, view.walk.y, level);
+      const free = Math.abs(floor - level) <= 1 && !world.blocked(view.walk.x, view.walk.y, floor);
+      const start = free ? { x: view.walk.x, y: view.walk.y, z: floor } : world.start(view.walk.storey) ?? world.start(0);
+      if (start) {
+        const was = this.walking !== undefined;
+        if (this.walking) cancelAnimationFrame(this.walking.loop);
+        this.cancelFlight();
+        const walker: Walker = { x: start.x, y: start.y, z: start.z, heading: radians(view.walk.heading), pitch: radians(view.walk.pitch) };
+        this.walking = { world, walker, keys: new Set(), last: 0, loop: 0, arriving: false };
+        this.controls.enabled = false;
+        this.camera.fov = WALK_FOV;
+        this.camera.updateProjectionMatrix();
+        this.set(this.options);
+        this.aimDoors(true, true);
+        this.place();
+        if (!was) this.onWalkChange?.(true);
+        return;
+      }
+    }
+    if (this.walking) {
+      cancelAnimationFrame(this.walking.loop);
+      this.walking = undefined;
+      this.controls.enabled = true;
+      this.set(this.options);
+      this.onWalkChange?.(false);
+    }
+    this.aimDoors(false, true);
+    if (view.camera) {
+      const { position, target, fov } = view.camera;
+      this.fly({ position: new Vector3(position.x / 1000, position.y / 1000, position.z / 1000), target: new Vector3(target.x / 1000, target.y / 1000, target.z / 1000), fov }, 0);
+    } else this.render();
+  }
+
   /** The first view: the whole plan from the front left, above it. */
   private homeCamera(): { position: Vector3; target: Vector3; fov: number } {
     const { min, max } = this.model!.bounds;
@@ -1250,4 +1360,17 @@ export class PlanViewer3D {
     this.renderer.dispose();
     this.canvas.remove();
   }
+}
+
+/** A point of the scene (metres) in plan millimetres, rounded to the millimetre. */
+function millimetres(point: Vector3): ModelPoint {
+  return { x: Math.round(point.x * 1000), y: Math.round(point.y * 1000), z: Math.round(point.z * 1000) };
+}
+
+function degrees(value: number): number {
+  return Math.round(((value * 180) / Math.PI) * 10) / 10;
+}
+
+function radians(value: number): number {
+  return (value * Math.PI) / 180;
 }

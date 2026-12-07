@@ -20,21 +20,26 @@ export function doorKey(door: Solid): string {
 
 /** The doors a reader has opened or shut, by key; the rest stand as the view has them. */
 export class DoorStates {
-  private readonly chosen = new Map<string, boolean>();
+  private readonly choices = new Map<string, boolean>();
 
   /** Whether a door stands open: as the reader left it, else open while walking and shut from outside. */
   isOpen(key: string, walking: boolean): boolean {
-    return this.chosen.get(key) ?? walking;
+    return this.choices.get(key) ?? walking;
   }
 
   /** Opens or shuts a door, from now on whatever the view. */
   set(key: string, open: boolean): void {
-    this.chosen.set(key, open);
+    this.choices.set(key, open);
+  }
+
+  /** The doors the reader opened or shut, by key: true for open. */
+  chosen(): Record<string, boolean> {
+    return Object.fromEntries(this.choices);
   }
 
   /** Forgets every choice: each door stands as the view has it. */
   clear(): void {
-    this.chosen.clear();
+    this.choices.clear();
   }
 }
 

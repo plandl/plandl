@@ -1,5 +1,6 @@
 import { CITIES, daylight, normalizeDegrees, sunPosition } from "@plandl/renderer-3d";
 import { dragCompass } from "./compass-drag.js";
+import type { SunView } from "./view-state.js";
 import type { SolarPosition, SunSettings } from "@plandl/renderer-3d";
 
 // The Sun panel under a plan, a timeline in one line: Play, the day, the time, and where the house stands and which way
@@ -160,6 +161,11 @@ export interface SunPanel {
   setNorth: (degrees: number) => void;
   /** Reads the remembered place and the plan's north again, as the panel opens; the caller redraws. */
   restore: () => void;
+  /**
+   * Shows a place, day, time and north (from a link), without remembering the place or north: a city on the list when
+   * the latitude and longitude are that city's, else those coordinates. Stops the day playing; redraws.
+   */
+  set: (view: SunView) => void;
 }
 
 /**
@@ -428,7 +434,21 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
     for (const pop of pops) if (pop.open && event.target instanceof Node && !pop.contains(event.target)) pop.open = false;
   });
 
+  const set = (view: SunView): void => {
+    stop();
+    paused = false;
+    const chosen = CITIES.find((entry) => Math.abs(entry.latitude - view.latitude) < 1e-6 && Math.abs(entry.longitude - view.longitude) < 1e-6);
+    city.value = chosen ? chosen.name : CUSTOM;
+    latitude.value = String(Math.max(-90, Math.min(90, view.latitude)));
+    longitude.value = String(Math.max(-180, Math.min(180, view.longitude)));
+    day = Math.max(1, Math.min(365, Math.round(view.dayOfYear)));
+    minutes = Math.max(0, Math.min(1435, view.minutes));
+    north = Math.round(normalizeDegrees(view.north)) % 360;
+    findLight();
+    update();
+  };
+
   findLight();
   show();
-  return { element, state, setNorth, restore };
+  return { element, state, setNorth, restore, set };
 }
