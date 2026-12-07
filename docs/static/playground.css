@@ -61,7 +61,7 @@
   box-shadow: var(--shadow-card);
 }
 
-/* The drawing only: the 3D view's icons (Roof, full screen, the compass) keep their own sizes in plandl-controls.css. */
+/* The drawing only: the 3D view's icons (full screen, the compass) keep their own sizes in plandl-controls.css. */
 #plandl-preview > svg,
 #plandl-preview > .plandl-drawing > svg {
   display: block;

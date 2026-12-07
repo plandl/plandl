@@ -1,5 +1,5 @@
-// Which storeys the 3D view shows, and which of their solids: the rule behind the Storey select and the Roof switch. No
-// three.js here, so it is tested without a browser.
+// Which storeys the 3D view shows, and which of their solids: the rule behind the Storey select and the roofs (off on Top,
+// on Outside and while walking). No three.js here, so it is tested without a browser.
 
 /**
  * The highest storey shown (index, lowest first): the one chosen, or the highest of `storeys`. Walking, every storey

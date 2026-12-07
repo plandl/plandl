@@ -6,10 +6,10 @@ import { setShadingPreference, shadingPreference } from "./shading-preference.js
 import { setUnitsPreference, unitsPreference } from "./units-preference.js";
 
 // The controls under a plan (docs/layouts/_partials/plandl-controls.html), shared by the plan viewers and the playground.
-// One line: 2D / 3D and Sun, always shown by name; the Storey select; the Grid, Labels and Clearances toggles as icons
-// (Roof, hidden, holds the state of the model's Roof button); Source on the examples; and a ⋯ menu with what is seldom
-// needed: Rotate, Mirror, m / ft, Shading (Auto / On / Off, 3D only) and Open in editor. stage.ts drives the 2D / 3D
-// switch, Roof, Sun and Shading; the hosts drive the rest.
+// One line: 2D / 3D and Sun, always shown by name; the Storey select; the Grid, Labels and Clearances toggles as icons;
+// Source on the examples; and a ⋯ menu with what is seldom needed: Rotate, Mirror, m / ft, Shading (Auto / On / Off,
+// 3D only) and Open in editor. stage.ts drives the 2D / 3D switch, Sun and Shading; the hosts drive the rest. The roofs
+// of the 3D model follow its mode (stage.ts), so there is no Roof control; an older markup's Roof checkbox is ignored.
 
 export interface PlanControls {
   /** The whole block: its data-mode is "2d" or "3d", and the CSS shows the controls of that mode. */
@@ -24,7 +24,6 @@ export interface PlanControls {
   storeyLabel?: HTMLElement;
   rotate?: HTMLButtonElement;
   mirror?: HTMLButtonElement;
-  roof: HTMLInputElement;
   sun: HTMLButtonElement;
   grid: HTMLInputElement;
   clearances: HTMLInputElement;
@@ -48,12 +47,11 @@ export function planControls(container: ParentNode | null | undefined): PlanCont
   const more = find<HTMLDetailsElement>(root, ".plandl-more");
   const mode2d = find<HTMLButtonElement>(root, ".plandl-mode-2d");
   const mode3d = find<HTMLButtonElement>(root, ".plandl-mode-3d");
-  const roof = find<HTMLInputElement>(root, ".plandl-roof-toggle");
   const sun = find<HTMLButtonElement>(root, ".plandl-sun-toggle");
   const grid = find<HTMLInputElement>(root, ".plandl-grid-toggle");
   const clearances = find<HTMLInputElement>(root, ".plandl-clearance-toggle");
   const labels = find<HTMLInputElement>(root, ".plandl-label-toggle");
-  if (!viewBar || !more || !mode2d || !mode3d || !roof || !sun || !grid || !clearances || !labels) return undefined;
+  if (!viewBar || !more || !mode2d || !mode3d || !sun || !grid || !clearances || !labels) return undefined;
   const storeySelect = find<HTMLSelectElement>(root, ".plandl-storey-select");
   root.hidden = false;
   connectMenu(more);
@@ -73,7 +71,6 @@ export function planControls(container: ParentNode | null | undefined): PlanCont
     storeyLabel: storeySelect?.closest<HTMLElement>(".plandl-storey-label") ?? undefined,
     rotate: find<HTMLButtonElement>(root, ".plandl-rotate"),
     mirror: find<HTMLButtonElement>(root, ".plandl-mirror"),
-    roof,
     sun,
     grid,
     clearances,

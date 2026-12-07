@@ -7,6 +7,12 @@ import type { CameraView, WalkView } from "@plandl/renderer-3d/viewer";
 
 export type { CameraView, ModelPoint, WalkView } from "@plandl/renderer-3d/viewer";
 
+/**
+ * How the 3D model is seen from outside: "top", straight down with the roofs off, where 3D opens, or "outside", from
+ * the front left and above with the roofs on. While walking, the one the reader goes back to.
+ */
+export type Look = "top" | "outside";
+
 /** The Sun panel: the place, the day (1 to 365) and the clock time (minutes after midnight, the place's standard time), and north (degrees clockwise from the top of the drawing). */
 export interface SunView {
   latitude: number;
@@ -27,7 +33,16 @@ export interface PlanViewState {
   labels: boolean;
   clearances: boolean;
   units: Units;
-  roof: boolean;
+  /**
+   * In 3D: Top or Outside, the mode pressed in the model's corner, or while walking the one Esc goes back to. The mode
+   * decides the roofs: off on Top, on Outside and while walking.
+   */
+  look?: Look;
+  /**
+   * From links made before the mode decided the roofs, when the model had a Roof switch: no longer written. Read only
+   * when `look` is absent, as the look it stands for: roofs on is Outside, off is Top.
+   */
+  roof?: boolean;
   /** Present while the Sun panel is open. */
   sun?: SunView;
   /** In 3D: the camera outside the model, or the walker inside it. */

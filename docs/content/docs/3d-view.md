@@ -9,6 +9,16 @@ Every plan on plandl.org, in the examples, the tutorial and the playground, has 
 
 {{< plandl-view name="two-storey" alt="A two-storey house with a porch, a half-turn stair and two bedrooms upstairs" >}}
 
+## Top, Outside and Walk
+
+The model's bottom-right corner holds its three modes, side by side, with the one you are in filled. The mode decides the roofs:
+
+- **Top**, where the model opens each time you turn 3D on, looks straight down on it, the top of the drawing up, with the roofs off, so you see into every room.
+- **Outside** looks at it from the front left and above, with the roofs on.
+- **Walk** takes you inside, at eye height, with the roofs on; see [Walking through](#walking-through).
+
+Click the mode you are in again to put its view back: **Top** looks straight down again and **Outside** goes back to the front left. You can still turn the model round in either; the roofs stay as the mode has them. The **Storey** menu shows in **Top** and **Outside** and hides while you walk, where **Walk** chooses the storey.
+
 ## Moving around
 
 | Do this | To |
@@ -17,21 +27,20 @@ Every plan on plandl.org, in the examples, the tutorial and the playground, has 
 | Right-drag, or drag with two fingers | Move it |
 | Click it, then scroll; or pinch | Zoom. Until you click the model, scrolling scrolls the page |
 | Click or tap a door's handle | Open the door, or shut it again; a garage door opens and shuts on a click on its panel, and a car's doors on their handles too |
-| **Top**, in the model's corner | Look straight down, the top of the drawing up |
-| **Reset view**, beside it | Go back to the first view, from the front left and above |
+| **Top** or **Outside**, in the model's corner, again | Put that mode's view back: straight down, or from the front left and above |
 | **Full screen**, the four-corners icon at the right | Show the model alone, filling the screen; the icon or <kbd>Esc</kbd> brings it back. **Sun** and the **Storey** menu join the buttons in the corner there, and with the sun on its timeline lies over the top of the model. Where a phone cannot show a page element full screen (Safari on iPhone), the model fills the browser window instead |
 
 The camera glides from one view to the next rather than jumping; if your system asks for reduced motion, it moves at once.
 
 Doors are shut from outside, so they block the sunlight, but you can open one where you can see it, with the roof off or through a window: the pointer turns into a hand over a handle you can click, and the leaf swings open on its hinges in a little over half a second, letting the sun through. A car's four side doors open the same way: click a door's handle and it swings out on its front hinge, its window and mirror with it, until its back edge stands 700mm out from the side, as far as the car's [clearance](../defaults/#carports-and-cars) beside its doors reaches (or its `CLEARANCE`). The doors stand over the same stretch of each side as that clearance, so open doors show the floor it keeps free, and whether a wall, a post or another car is in their way; inside is a dark cabin with seats. Click a handle again to shut the door. A door on a storey you have cut away, or behind a wall, cannot be clicked.
 
-The **Storey** menu cuts the model away above the storey you pick, so you can look into it from above. **All storeys** shows the whole building. **Roof**, in the model's corner beside **Walk** and in full screen too, puts back every roof and ceiling over the storeys shown: the roof over the top storey, and the roof of a one-storey wing or porch beside a taller part. Off, they all come off, so you can look into every room shown. Storeys and roofs you have cut away still cast their shadows when the [sun](../sunlight/) is on.
+The **Storey** menu cuts the model away above the storey you pick, so you can look into it from above. **All storeys** shows the whole building. In **Outside** every roof and ceiling over the storeys shown is on: the roof over the top storey, and the roof of a one-storey wing or porch beside a taller part. In **Top** they all come off, so you can look into every room shown. Storeys and roofs you have cut away still cast their shadows when the [sun](../sunlight/) is on.
 
-On a [site](../language/#placing-plans), every house stands with all its storeys, and the **Storey** menu, shown in 3D, cuts all of them away above one level, as high as the tallest house. The levels take the houses' storey labels when the houses agree on them, and are named **Ground floor**, **First floor** and so on otherwise. **Roof** takes the roofs off every house at once. In 2D a site draws each house's ground floor, so it has no **Storey** menu there. With the sun on, a compass in the model's bottom-left corner shows where north is and turns with the camera; drag it to turn north. In full screen it is larger, so it is easy to grab.
+On a [site](../language/#placing-plans), every house stands with all its storeys, and the **Storey** menu, shown in 3D, cuts all of them away above one level, as high as the tallest house. The levels take the houses' storey labels when the houses agree on them, and are named **Ground floor**, **First floor** and so on otherwise. **Top** takes the roofs off every house at once, and **Outside** puts them back. In 2D a site draws each house's ground floor, so it has no **Storey** menu there. With the sun on, a compass in the model's bottom-left corner shows where north is and turns with the camera; drag it to turn north. In full screen it is larger, so it is easy to grab.
 
 ## Walking through
 
-**Walk**, in the model's corner beside **Top** and **Reset view**, puts you inside the house, at eye height (1.6m), in the biggest room of the storey chosen in the **Storey** menu. On a site with two or more houses, **Walk** first opens a menu of the houses, by their `LABEL` (or `NAME`), and takes you into the biggest room of the one you choose on that level, or on its ground floor if it is not that high. The camera glides down into the room, then the roof goes on and the doors open: each leaf swings a quarter turn on its hinges into the room it opens into, handles and all, and a garage door rolls or tilts up under its head. With a mouse, a line along the top of the view says how to move for the first few seconds; on a touch screen it is left out. With the sun on the compass turns as you do, its needle straight up when you face north.
+**Walk**, in the model's corner after **Top** and **Outside**, puts you inside the house, at eye height (1.6m), in the biggest room of a storey. Where there is something to choose, it first opens a menu over itself. On a site with two or more houses it lists the houses, by their `LABEL` (or `NAME`): choose one and you walk into it, on the level the **Storey** menu showed, or on its ground floor if it is not that high, and the menu stays open on that house's storeys if it has two or more. A house with two or more storeys lists its storeys, and walks you onto the one you choose. With one house of one storey there is nothing to choose, and **Walk** walks in at once. The menu works with the arrow keys and <kbd>Esc</kbd> too. The camera glides down into the room, then the roof goes on and the doors open: each leaf swings a quarter turn on its hinges into the room it opens into, handles and all, and a garage door rolls or tilts up under its head. With a mouse, a line along the top of the view says how to move for the first few seconds; on a touch screen it is left out. With the sun on the compass turns as you do, its needle straight up when you face north.
 
 | Do this | To |
 |---|---|
@@ -41,9 +50,11 @@ On a [site](../language/#placing-plans), every house stands with all its storeys
 | <kbd>←</kbd> <kbd>→</kbd> | Turn |
 | Click or tap a floor | Walk there |
 | Click or tap a door's handle | Shut the door, or open it again; a garage door shuts and opens on a click on its panel, and a car door opens and shuts on a click on its handle |
-| <kbd>Esc</kbd>, **Walk** again, **Top** or **Reset view** | Stop walking and glide back out, to the first view or the view from the top |
+| **▾**, beside **Walk** | Open the menu again, to go to another house or storey; where you are is ticked |
+| <kbd>Esc</kbd> or **Walk** again | Stop walking and glide back out, to **Top** or **Outside**, whichever you came from |
+| **Top** or **Outside** | Stop walking and glide out to that view |
 
-Walls, furniture, the pool and shut doors stop you, and you slide along a wall you walk into. You step up a stair's risers and a door's threshold, so you can walk up the stairs to the next storey and out through a door to the garden, but not off a balcony or down a stairwell. Choose another storey in the menu to go straight there; on a site you stay in the house you are in, or the one you chose if you have walked out into the garden.
+Walls, furniture, the pool and shut doors stop you, and you slide along a wall you walk into. You step up a stair's risers and a door's threshold, so you can walk up the stairs to the next storey and out through a door to the garden, but not off a balcony or down a stairwell. Choose another storey or house in **Walk**'s menu to go straight there; the **Storey** menu hides while you walk.
 
 Each door keeps the state you give it. A door you shut while walking is still shut when you walk in again, and a door you opened from outside stays open after you walk out. The doors you have not clicked stand open while you walk and shut from outside, and swing there when you walk in or out; a car's doors stand shut until you open them. A car is in your way, its doors open or shut. A door swings on its hinges, and a garage door rolls up into its head, rather than jumping. You cannot shut a door while you stand in its doorway. Click a handle you can see; the lever does not have to be hit exactly. With reduced motion, doors open and shut at once. Gates in a plot's fence are always shut, and you walk through them.
 
