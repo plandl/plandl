@@ -1,7 +1,7 @@
 import { ShapeUtils, Vector2 } from "three";
 import type { Point } from "@plandl/core";
 import { anticlockwise } from "./geometry.js";
-import type { Form } from "./scene.js";
+import type { Form, LoftSection } from "./scene.js";
 
 // Triangles for the viewer, in metres with Z up: a solid's footprint and heights become a plain prism, or one of the
 // shapes its Form asks for, always inside the box the footprint and heights describe. Plain data in, plain arrays out,
@@ -275,13 +275,113 @@ export function roller(footprint: readonly Point[], bottom: number, top: number,
   }
 }
 
+type Vec = [number, number, number];
+const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a: Vec, b: Vec): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (a: Vec): Vec => { const length = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / length, a[1] / length, a[2] / length]; };
+
+/**
+ * A skin through cross-sections (a car's body, its glasshouse): each section a closed ring across the box of the
+ * footprint and heights, at its place along the footprint's second edge; see LoftSection. Point k of each ring joins
+ * point k of the next, and the first and last rings are closed with flat caps. It shades smooth where neighbouring faces
+ * turn by less than `crease` degrees and sharp where they turn more, so a rounded shoulder reads as one curve and a
+ * wheel arch's edge as an edge. Rings that shrink to a line or a point need no cap: a nose, the foot of a windscreen.
+ */
+export function loft(footprint: readonly Point[], bottom: number, top: number, sections: readonly LoftSection[], sink: MeshSink, crease = 50): void {
+  const ordered = [...sections].sort((p, q) => p.v - q.v);
+  const count = ordered[0]?.ring.length ?? 0;
+  if (ordered.length < 2 || count < 3 || ordered.some((section) => section.ring.length !== count)) return;
+  const [c0, c1, , c3] = footprint as [Point, Point, Point, Point];
+  const e1 = { x: c1.x - c0.x, y: c1.y - c0.y };
+  const e2 = { x: c3.x - c0.x, y: c3.y - c0.y };
+  const at = (u: number, v: number, w: number): Vec => [c0.x + e1.x * u + e2.x * v, c0.y + e1.y * u + e2.y * v, bottom + (top - bottom) * w];
+  const points = ordered.map((section) => section.ring.map(([u, w]) => at(u, section.v, w)));
+  // Which way is out: the rings' turn in (u, w), and whether the footprint's corners run anticlockwise.
+  const ringArea = (ring: ReadonlyArray<readonly [number, number]>): number => ring.reduce((sum, [u, w], k) => {
+    const [nu, nw] = ring[(k + 1) % ring.length]!;
+    return sum + u * nw - nu * w;
+  }, 0);
+  const widest = ordered.reduce((best, section) => Math.abs(ringArea(section.ring)) > Math.abs(ringArea(best.ring)) ? section : best);
+  const handed = Math.sign(e1.x * e2.y - e1.y * e2.x) || 1;
+  const outward = (Math.sign(ringArea(widest.ring)) || 1) * handed;
+  // Each face's normal, out, as long as twice its area: zero for a face that has none.
+  const sectionsCount = points.length;
+  const faces: Vec[][] = [];
+  for (let i = 0; i < sectionsCount - 1; i += 1) {
+    const row: Vec[] = [];
+    for (let j = 0; j < count; j += 1) {
+      const a = points[i]![j]!, b = points[i]![(j + 1) % count]!, c = points[i + 1]![(j + 1) % count]!, d = points[i + 1]![j]!;
+      const n = cross(sub(c, a), sub(d, b));
+      row.push([-outward * n[0], -outward * n[1], -outward * n[2]]);
+    }
+    faces.push(row);
+  }
+  const cosine = Math.cos((crease * Math.PI) / 180);
+  const smallest = 1e-6;
+  const usable = (n: Vec): boolean => Math.hypot(n[0], n[1], n[2]) > smallest;
+  // A corner's normal on one face: the faces round that corner that turn from it by less than the crease, together.
+  const normalAt = (i: number, j: number, face: Vec): Vec => {
+    const own = unit(face);
+    let sum: Vec = [0, 0, 0];
+    for (const fi of [i - 1, i]) {
+      if (fi < 0 || fi >= sectionsCount - 1) continue;
+      for (const fj of [(j + count - 1) % count, j]) {
+        const other = faces[fi]![fj]!;
+        if (!usable(other) || dot(unit(other), own) < cosine) continue;
+        sum = [sum[0] + other[0], sum[1] + other[1], sum[2] + other[2]];
+      }
+    }
+    return usable(sum) ? unit(sum) : own;
+  };
+  const corner = (i: number, j: number, face: Vec): void => {
+    const p = points[i]![j % count]!;
+    const n = normalAt(i, j % count, face);
+    push(sink, p[0], p[1], p[2], n[0], n[1], n[2]);
+  };
+  const triangle = (corners: Array<[number, number]>, face: Vec): void => {
+    const [a, b, c] = corners.map(([i, j]) => points[i]![j % count]!) as [Vec, Vec, Vec];
+    const n = cross(sub(b, a), sub(c, a));
+    if (Math.hypot(n[0], n[1], n[2]) < smallest) return;
+    const order = dot(n, face) >= 0 ? corners : [corners[0]!, corners[2]!, corners[1]!];
+    for (const [i, j] of order) corner(i, j, face);
+  };
+  for (let i = 0; i < sectionsCount - 1; i += 1) {
+    for (let j = 0; j < count; j += 1) {
+      const face = faces[i]![j]!;
+      if (!usable(face)) continue;
+      triangle([[i, j], [i + 1, j], [i + 1, j + 1]], face);
+      triangle([[i, j], [i + 1, j + 1], [i, j + 1]], face);
+    }
+  }
+  // The caps, facing away from the loft, flat.
+  const across = unit([e1.y, -e1.x, 0]);
+  const along: Vec = [e2.x, e2.y, 0];
+  for (const [index, sign] of [[0, -1], [sectionsCount - 1, 1]] as const) {
+    const ring = ordered[index]!.ring.filter(([u, w], k, all) => {
+      const [pu, pw] = all[(k + all.length - 1) % all.length]!;
+      return Math.hypot(u - pu, w - pw) > 1e-9;
+    });
+    if (ring.length < 3 || Math.abs(ringArea(ring)) < 1e-9) continue;
+    const normal: Vec = dot(across, along) * sign >= 0 ? across : [-across[0], -across[1], -across[2]];
+    const v = ordered[index]!.v;
+    for (const [a, b, c] of triangulate(ring.map(([u, w]) => ({ x: u, y: w })))) {
+      const [pa, pb, pc] = [a, b, c].map((k) => at(ring[k]![0], v, ring[k]![1])) as [Vec, Vec, Vec];
+      const n = cross(sub(pb, pa), sub(pc, pa));
+      const order = dot(n, normal) >= 0 ? [pa, pb, pc] : [pa, pc, pb];
+      for (const p of order) push(sink, p[0], p[1], p[2], normal[0], normal[1], normal[2]);
+    }
+  }
+}
+
 /** Draws a footprint and its heights in the shape the form asks for: a plain prism without one. */
 export function shaped(footprint: readonly Point[], bottom: number, top: number, form: Form | undefined, sink: MeshSink, seed = 0): void {
   switch (form?.shape) {
     case "rounded": rounded(footprint, bottom, top, form.radius ?? 20, sink); break;
     case "round": prism(footprint, bottom, top, { caps: sink, sides: sink }, true, form.taper ?? 1); break;
     case "ellipsoid": ellipsoid(footprint, bottom, top, sink, form.rough ?? 0, seed); break;
-    case "roller": roller(footprint, bottom, top, sink); break;
+    case "roller": roller(footprint, bottom, top, sink, form.segments); break;
+    case "loft": loft(footprint, bottom, top, form.sections ?? [], sink); break;
     default: prism(footprint, bottom, top, { caps: sink, sides: sink }, false, form?.taper ?? 1);
   }
 }

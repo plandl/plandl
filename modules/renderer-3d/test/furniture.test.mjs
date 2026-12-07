@@ -6,7 +6,9 @@ import { test } from "node:test";
 import { parsePlan } from "@plandl/parser";
 import { islandStools, resolvePlan, STOOL_SEAT_HEIGHT, tableChairs, tableGeometry } from "@plandl/core";
 import { area, buildScene } from "@plandl/renderer-3d";
-import { ellipsoid, roller, rounded } from "../dist/mesh.js";
+import { ellipsoid, loft, roller, rounded, shaped } from "../dist/mesh.js";
+import { car } from "../dist/car.js";
+import { LocalFrame } from "../dist/furniture.js";
 
 function load(source) {
   const parsed = parsePlan(source);
@@ -189,6 +191,97 @@ test("rounded blocks, ellipsoids and rollers stay inside their box and reach its
     const box = { x0: Math.min(...points.map((p) => p.x)), x1: Math.max(...points.map((p) => p.x)) };
     assert.ok(box.x0 < 101 && box.x1 > 899, `${name} spans ${box.x0}..${box.x1}`);
   }
+});
+
+test("a loft stays inside its box, faces out whichever way its footprint runs, and keeps sharp edges sharp", () => {
+  const square = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const circle = Array.from({ length: 24 }, (_, k) => [0.5 + 0.5 * Math.cos((2 * Math.PI * k) / 24), 0.5 + 0.5 * Math.sin((2 * Math.PI * k) / 24)]);
+  const forward = [{ x: 100, y: 200 }, { x: 900, y: 200 }, { x: 900, y: 1200 }, { x: 100, y: 1200 }];
+  // The same box with its corners the other way round, as a mirrored piece's are.
+  const mirrored = [{ x: 900, y: 200 }, { x: 100, y: 200 }, { x: 100, y: 1200 }, { x: 900, y: 1200 }];
+  for (const [name, ring] of [["square", square], ["circle", circle], ["square reversed", [...square].reverse()]]) {
+    for (const footprint of [forward, mirrored]) {
+      const sections = [0, 0.5, 1].map((v) => ({ v, ring }));
+      const sink = { positions: [], normals: [] };
+      loft(footprint, 100, 500, sections, sink);
+      const points = vertices(sink);
+      inside(points, footprint, 100, 500);
+      const box = bounds(points);
+      assert.ok(box.x0 < 101 && box.x1 > 899 && box.y0 < 201 && box.y1 > 1199, `${name} spans its box`);
+      const middle = { x: 500, y: 700, z: 300 };
+      for (let t = 0; t < points.length; t += 3) {
+        const [a, b, c] = [points[t], points[t + 1], points[t + 2]];
+        const u = [b.x - a.x, b.y - a.y, b.z - a.z], v = [c.x - a.x, c.y - a.y, c.z - a.z];
+        const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        const centre = [(a.x + b.x + c.x) / 3 - middle.x, (a.y + b.y + c.y) / 3 - middle.y, (a.z + b.z + c.z) / 3 - middle.z];
+        assert.ok(n[0] * centre[0] + n[1] * centre[1] + n[2] * centre[2] > 0, `${name}: triangle ${t / 3} faces in`);
+        for (let k = 0; k < 3; k += 1) {
+          const normal = sink.normals.slice((t + k) * 3, (t + k) * 3 + 3);
+          assert.ok(normal[0] * n[0] + normal[1] * n[1] + normal[2] * n[2] > 0, `${name}: corner ${t + k} is shaded from inside`);
+          // A square's sides meet at right angles, so every corner keeps its own side's normal.
+          if (name.startsWith("square")) assert.ok(Math.max(...normal.map(Math.abs)) > 0.999, `${name}: corner ${t + k} is shaded round an edge`);
+        }
+      }
+    }
+  }
+  // A ring shrunk to a line closes the loft without a cap, and a ring of the wrong length draws nothing.
+  const sink = { positions: [], normals: [] };
+  loft(forward, 0, 400, [{ v: 0, ring: [[0, 0.5], [1, 0.5], [1, 0.5], [0, 0.5]] }, { v: 1, ring: square }], sink);
+  assert.ok(sink.positions.length > 0);
+  const none = { positions: [], normals: [] };
+  loft(forward, 0, 400, [{ v: 0, ring: square }, { v: 1, ring: square.slice(1) }], none);
+  assert.equal(none.positions.length, 0);
+});
+
+test("a car of any size stays in its footprint and under its height, but for its mirrors and handles", () => {
+  for (const [W, L] of [[1800, 4700], [1700, 4200], [1900, 5000], [1600, 3500], [2200, 6000]]) {
+    for (const mirrored of [false, true]) {
+      // Its wall along y = 0, the car reaching into the room along y, nose at the wall.
+      const footprint = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: L }, { x: 0, y: L }];
+      const parts = car(new LocalFrame(footprint, W, L, 0, mirrored), 1450);
+      let triangles = 0;
+      for (const part of parts) {
+        const sink = { positions: [], normals: [] };
+        shaped(part.footprint, part.bottom, part.top, part.form, sink);
+        triangles += sink.positions.length / 9;
+        for (const p of vertices(sink)) {
+          assert.ok(p.y >= -0.5 && p.y <= L + 0.5, `${W}x${L}: ${part.material} reaches ${p.y} along the car`);
+          assert.ok(p.z >= -0.5 && p.z <= 1450.5, `${W}x${L}: ${part.material} reaches ${p.z} up`);
+          assert.ok(p.x >= -110 && p.x <= W + 110, `${W}x${L}: ${part.material} reaches ${p.x} across`);
+        }
+        // Only the mirrors and the door handles stand out past its sides; a shut line lies on them.
+        const xs = part.footprint.map((point) => point.x);
+        if (Math.min(...xs) < -3 || Math.max(...xs) > W + 3) assert.ok(part.material === "metal" || part.top - part.bottom < 150, `${W}x${L}: a ${part.material} part stands out past the side`);
+      }
+      assert.ok(triangles < 6000, `${W}x${L}: ${triangles} triangles`);
+      // Round wheels on the ground, and lamps at both ends.
+      const tyres = parts.filter((part) => part.form?.shape === "roller" && part.bottom <= 0.5);
+      assert.equal(tyres.length, 4);
+      assert.ok(parts.some((part) => part.material === "lens") && parts.some((part) => part.material === "brake"));
+    }
+  }
+});
+
+test("a car's headlights light the floor between its nose and its wall, and none when it is parked against it", () => {
+  const source = readFileSync(new URL("carport.plandl", EXAMPLES), "utf8");
+  const plan = load(source);
+  const car = plan.furniture.find((item) => item.type === "CAR");
+  const scene = buildScene(plan);
+  const beams = scene.beams.filter((beam) => beam.car === `furniture@${car.location.line}`);
+  assert.equal(beams.length, 2);
+  // The car's nose is its footprint's first edge, on y = 5800, and it faces the wall PADDING beyond it.
+  const nose = car.footprint[0].y;
+  const away = Math.sign(car.footprint[0].y - car.footprint[3].y);
+  for (const beam of beams) {
+    assert.equal(beam.z, 0);
+    const ahead = beam.footprint.map((point) => (point.y - nose) * away);
+    assert.ok(Math.max(...ahead) <= car.padding + 0.5 && Math.max(...ahead) > car.padding - 1, `reaches ${Math.max(...ahead)} ahead`);
+    assert.ok(Math.min(...ahead) < 0, "starts under the nose");
+    const xs = beam.footprint.map((point) => point.x);
+    assert.ok(Math.min(...xs) > car.footprint[0].x - 500 && Math.max(...xs) < car.footprint[1].x + 500);
+  }
+  const against = buildScene(load(source.replace("PADDING=700mm", "PADDING=0mm")));
+  assert.equal(against.beams.length, 0);
 });
 
 test("a rough ellipsoid is the same for the same seed and stays inside its box", () => {

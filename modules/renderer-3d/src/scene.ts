@@ -35,7 +35,8 @@ import {
   roofOutlines
 } from "@plandl/core";
 import type { FurnitureType, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType } from "@plandl/core";
-import { chairsOf, furnitureParts } from "./furniture.js";
+import { headlightPools } from "./car.js";
+import { chairsOf, furnitureParts, LocalFrame } from "./furniture.js";
 import { area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
 import { buildRoofs } from "./roof.js";
 import type { RoofMaterial, RoofOptions } from "./roof.js";
@@ -82,6 +83,8 @@ export type Material =
   | "metal"
   | "dark"
   | "brake"
+  | "tint"
+  | "lens"
   | "lawn"
   | "ceiling"
   | "soil"
@@ -93,13 +96,28 @@ export type Material =
  * How the viewer draws a part inside the box of its footprint and heights. Without one it is a plain prism. `rounded`:
  * a convex footprint with its edges rounded off by `radius`; `round`: a curved side, for a footprint that is a circle
  * or an oval in short pieces; `ellipsoid`: an ellipsoid filling the box, bumped in by up to `rough` of its radius;
- * `roller`: a cylinder lying along the footprint's first edge. `taper` scales a prism's top face about its middle.
+ * `roller`: a cylinder lying along the footprint's first edge; `loft`: a skin through the cross-sections `sections`
+ * (a car's body). `taper` scales a prism's top face about its middle.
  */
 export interface Form {
-  shape?: "rounded" | "round" | "ellipsoid" | "roller";
+  shape?: "rounded" | "round" | "ellipsoid" | "roller" | "loft";
   radius?: number;
   taper?: number;
   rough?: number;
+  /** For `roller`: how many flat sides its curve is drawn with, 20 without it. */
+  segments?: number;
+  /** For `loft`: its cross-sections, along the footprint's second edge. */
+  sections?: LoftSection[];
+}
+
+/**
+ * One cross-section of a `loft`: at `v` along the footprint's second edge (0 at its first corner, 1 at its far end), a
+ * closed ring of points `[u, w]`, u along the first edge and w up from bottom to top, each 0 to 1 of the box. Every
+ * section of a loft has as many points, and the loft joins point k of each to point k of the next.
+ */
+export interface LoftSection {
+  v: number;
+  ring: Array<[number, number]>;
 }
 
 /** One piece of what a solid looks like: a footprint raised between two heights, of one material, in some form. */
@@ -227,6 +245,18 @@ export interface Glow {
   window: string;
 }
 
+/**
+ * A car's headlight on the floor ahead of it, at night: a patch at height `z`, its first edge across the nose where the
+ * light is brightest, the rest reaching towards the wall the car faces.
+ */
+export interface Beam {
+  footprint: Point[];
+  z: number;
+  storey: number;
+  /** The car it comes from, as its solid is named. */
+  car: string;
+}
+
 export interface Scene3D {
   storeys: SceneStorey[];
   solids: Solid[];
@@ -234,6 +264,8 @@ export interface Scene3D {
   lamps: Lamp[];
   /** Window light on the ground outside the first storey's windows, for the night. */
   glows: Glow[];
+  /** The pools of light cars' headlights throw on the floor ahead of them, for the night. */
+  beams: Beam[];
   /** The ground: a plane at this height, under the first storey's floor slab. */
   ground: number;
   bounds: { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } };
@@ -871,6 +903,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
   const levels = [...storeys.map((storey) => storey.elevation), storeys.at(-1)!.elevation + storeys.at(-1)!.height];
   const solids: Solid[] = [];
   const lamps: Lamp[] = [];
+  const beams: Beam[] = [];
   // Window light outside the first storey, before it is known whether a terrace or the ground is under it.
   const spills: Array<{ footprint: Point[]; storey: number; window: string; floor: number }> = [];
   const add = (solid: Solid): void => {
@@ -1231,6 +1264,9 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       const height = FURNITURE_HEIGHTS[item.type];
       const looks = furnitureParts(item, L, ceiling);
       const parts = looks.main;
+      if (item.type === "CAR") {
+        for (const footprint of headlightPools(LocalFrame.of(item, L), FURNITURE_HEIGHTS.CAR, item.padding)) beams.push({ footprint, z: L, storey: index, car: `furniture${line}` });
+      }
       if (item.type === "POOL") {
         // The water, POOL_WATER_DROP below the deck, filling the hole in the slab down to the slab's underside.
         add({ id: `furniture${line}`, kind: "furniture", material: "water", storey: index, footprint, bottom: L - SLAB_THICKNESS, top: L - POOL_WATER_DROP, parts });
@@ -1362,6 +1398,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       });
     }
     for (const lamp of child.lamps) lamps.push({ ...lamp, x: lamp.x + offset.x, y: lamp.y + offset.y, room: `${placement.name}/${lamp.room}` });
+    for (const beam of child.beams) beams.push({ ...beam, footprint: move(beam.footprint), car: `${placement.name}/${beam.car}` });
     for (const glow of child.glows) glows.push({ ...glow, footprint: move(glow.footprint), window: `${placement.name}/${glow.window}` });
     if (child.storeys.length > sceneStoreys.length) sceneStoreys = [sceneStoreys[0]!, ...child.storeys.slice(1)];
   }
@@ -1374,6 +1411,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     solids,
     lamps,
     glows,
+    beams,
     ground: -SLAB_THICKNESS,
     bounds: {
       min: { x: Math.min(...xs), y: Math.min(...ys), z: Math.min(...zs) },

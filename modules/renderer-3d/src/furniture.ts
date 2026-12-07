@@ -22,8 +22,12 @@ import {
   WALL_CABINET_BOTTOM
 } from "@plandl/core";
 import type { LocalPoint, Point, ResolvedFurniture } from "@plandl/core";
+import { car } from "./car.js";
 import { hash } from "./mesh.js";
 import type { Form, Material, Part } from "./scene.js";
+
+/** A cross-section in a piece's frame: `a` along its wall, `z` up from its floor. */
+export type LocalRing = Array<{ a: number; z: number }>;
 
 // How each piece of furniture looks in 3D: parts (a frame, a mattress, cushions, legs, doors, a worktop...) built in the
 // piece's own frame, `a` along its wall from its START end, `d` into the room from its back, `z` up from its floor. Every
@@ -75,6 +79,23 @@ export class LocalFrame {
 
   polygon(material: Material, points: readonly LocalPoint[], z0: number, z1: number, form?: Form): Part {
     return { material, footprint: points.map((point) => this.at(point.a, point.d)), bottom: this.floor + z0, top: this.floor + z1, ...(form ? { form } : {}) };
+  }
+
+  /**
+   * A loft through cross-sections across the piece, each a ring at its `d` (see the loft form): a car's body. Its part's
+   * footprint and heights are the box round all the rings.
+   */
+  loft(material: Material, sections: ReadonlyArray<{ d: number; ring: LocalRing }>): Part {
+    const as = sections.flatMap((section) => section.ring.map((point) => point.a));
+    const zs = sections.flatMap((section) => section.ring.map((point) => point.z));
+    const ds = sections.map((section) => section.d);
+    const [a0, a1, d0, d1, z0, z1] = [Math.min(...as), Math.max(...as), Math.min(...ds), Math.max(...ds), Math.min(...zs), Math.max(...zs)];
+    const across = a1 - a0 || 1, along = d1 - d0 || 1, up = z1 - z0 || 1;
+    const form: Form = {
+      shape: "loft",
+      sections: sections.map((section) => ({ v: (section.d - d0) / along, ring: section.ring.map((point) => [(point.a - a0) / across, (point.z - z0) / up] as [number, number]) }))
+    };
+    return this.box(material, a0, d0, a1, d1, z0, z1, form);
   }
 
   /** An ellipse round (a, d), in `segments` straight pieces. */
@@ -610,34 +631,6 @@ function lounger(frame: LocalFrame, H: number): Part[] {
     // The raised backrest at the head.
     frame.box("linen", 20, 10, W - 20, head + 20, H - 110, H + 330, { shape: "rounded", radius: 35, taper: 1 })
   ];
-}
-
-function car(frame: LocalFrame, H: number): Part[] {
-  const { width: W, depth: L } = frame;
-  const wheel = Math.min(660, H * 0.46);
-  const tyre = Math.min(220, W * 0.13);
-  const parts: Part[] = [
-    frame.box("car", 0, L * 0.01, W, L * 0.99, wheel * 0.35, H * 0.58, rounded(Math.min(140, W * 0.08))),
-    // The cabin: tinted windows all round under a roof in the body colour.
-    frame.box("dark", W * 0.08, L * 0.3, W * 0.92, L * 0.76, H * 0.55, H * 0.94, { shape: "rounded", radius: 40, taper: 0.8 }),
-    frame.box("car", W * 0.15, L * 0.38, W * 0.85, L * 0.7, H * 0.92, H, rounded(30)),
-    // Headlights at the nose (d = 0), tail lights at the back.
-    frame.box("linen", W * 0.1, L * 0.006, W * 0.3, L * 0.03, H * 0.42, H * 0.5),
-    frame.box("linen", W * 0.7, L * 0.006, W * 0.9, L * 0.03, H * 0.42, H * 0.5),
-    frame.box("brake", W * 0.08, L * 0.97, W * 0.3, L * 0.994, H * 0.44, H * 0.52),
-    frame.box("brake", W * 0.7, L * 0.97, W * 0.92, L * 0.994, H * 0.44, H * 0.52),
-    // Mirrors by the windscreen.
-    frame.box("car", -60, L * 0.3, 10, L * 0.33, H * 0.58, H * 0.66, rounded(12)),
-    frame.box("car", W - 10, L * 0.3, W + 60, L * 0.33, H * 0.58, H * 0.66, rounded(12))
-  ];
-  for (const d of [L * 0.18, L * 0.8]) {
-    for (const [a0, a1] of [[-10, tyre - 10], [W - tyre + 10, W + 10]] as const) {
-      parts.push(frame.box("dark", a0, d - wheel / 2, a1, d + wheel / 2, 0, wheel, ROLLER));
-      const hub = a0 < W / 2 ? a0 - 4 : a1 - tyre * 0.3;
-      parts.push(frame.box("metal", hub, d - wheel * 0.3, hub + tyre * 0.34, d + wheel * 0.3, wheel * 0.2, wheel * 0.8, ROLLER));
-    }
-  }
-  return parts;
 }
 
 function bench(frame: LocalFrame, H: number): Part[] {
