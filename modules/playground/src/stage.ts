@@ -82,6 +82,8 @@ export class PlanStage {
   private readonly status: HTMLParagraphElement;
   private readonly walkButton: HTMLButtonElement;
   private readonly fullscreen: FullscreenToggle;
+  /** Sun in the model's corner, shown only in full screen, where the line of controls is not. */
+  private readonly sunButton: HTMLButtonElement;
   private readonly hint: HTMLParagraphElement;
   private hintTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly panel: ReturnType<typeof createSunPanel>;
@@ -111,12 +113,12 @@ export class PlanStage {
     const reset = button("plandl-3d-reset", "Reset view", "Put the 3D view back where it started", "⌂");
     this.walkButton = button("plandl-3d-walk", "Walk", "Walk through the house at eye height, on the storey chosen", "\u{1F6B6}\u{FE0E}");
     this.walkButton.setAttribute("aria-pressed", "false");
-    // Full screen shows the model alone, with these buttons, the hint and the compass, all inside the box. Keys still
-    // walk there: the model takes the focus back from the button when walking.
-    this.fullscreen = new FullscreenToggle(this.box, () => {
-      if (this.viewer?.isWalking) this.box.querySelector<HTMLCanvasElement>(".plandl-3d-canvas")?.focus({ preventScroll: true });
-    });
-    camera.append(this.walkButton, top, reset, this.fullscreen.button);
+    // Full screen shows the model alone, with these buttons, the hint and the compass, all inside the box, and the Sun
+    // timeline over its top edge while Sun is on (fullscreenChanged); Sun joins the buttons there to turn it on and off.
+    this.sunButton = button("plandl-3d-sun", "Sun", "Show the sun over the model, for a place, a day and a time", "☀");
+    this.sunButton.setAttribute("aria-expanded", "false");
+    this.fullscreen = new FullscreenToggle(this.box, (full) => this.fullscreenChanged(full));
+    camera.append(this.sunButton, this.walkButton, top, reset, this.fullscreen.button);
     // When walking starts: how to move, along the model's top edge, clear of the compass and the buttons in the bottom
     // corners. It shows only with a mouse, since it names keys and clicks, and fades after HINT_SECONDS (showHint).
     this.hint = document.createElement("p");
@@ -137,12 +139,16 @@ export class PlanStage {
     this.panel = createSunPanel(() => this.sunChanged(), parts.planKey);
     controls.viewBar.after(this.panel.element);
     controls.sun.setAttribute("aria-controls", this.panel.element.id = `plandl-sun-${Math.random().toString(36).slice(2, 10)}`);
+    this.sunButton.setAttribute("aria-controls", this.panel.element.id);
+    this.sunButton.addEventListener("click", () => controls.sun.click());
+    new ResizeObserver(() => this.fitHint()).observe(this.panel.element);
 
     controls.mode2d.addEventListener("click", () => this.setMode("2d"));
     controls.mode3d.addEventListener("click", () => this.setMode("3d"));
     controls.sun.addEventListener("click", () => {
       this.sun = !this.sun;
       controls.sun.setAttribute("aria-expanded", String(this.sun));
+      this.sunButton.setAttribute("aria-expanded", String(this.sun));
       this.panel.element.hidden = !this.sun;
       if (this.sun) this.panel.restore();
       parts.redraw();
@@ -170,6 +176,28 @@ export class PlanStage {
     top.addEventListener("click", () => this.viewer?.topView());
     controls.roof.addEventListener("change", () => this.viewer?.set(this.viewOptions()));
     this.layout();
+  }
+
+  /**
+   * The model entered or left full screen. The Sun timeline goes with it, over its top edge, and comes back under the
+   * line of controls after; the focus stays where it was, and while walking the model keeps it, so keys still walk.
+   */
+  private fullscreenChanged(full: boolean): void {
+    const panel = this.panel?.element;
+    if (!panel) return;
+    const focused = document.activeElement instanceof HTMLElement && panel.contains(document.activeElement) ? document.activeElement : undefined;
+    if (full && panel.parentElement !== this.box) this.box.append(panel);
+    else if (!full && panel.parentElement === this.box) this.parts.controls.viewBar.after(panel);
+    if (this.viewer?.isWalking) this.box.querySelector<HTMLCanvasElement>(".plandl-3d-canvas")?.focus({ preventScroll: true });
+    else focused?.focus({ preventScroll: true });
+    this.fitHint();
+  }
+
+  /** In full screen with the Sun timeline over the model, the walking hint goes under it (plandl-controls.css). */
+  private fitHint(): void {
+    const panel = this.panel?.element;
+    const over = panel !== undefined && panel.parentElement === this.box && !panel.hidden;
+    this.box.style.setProperty("--plandl-3d-top", over ? `${panel.offsetHeight + 4}px` : "0px");
   }
 
   private setMode(mode: "2d" | "3d"): void {
