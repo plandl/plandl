@@ -10,6 +10,8 @@ sidebar:
   hide: true
 aliases:
   - /history/agent-review-0-2/
+images: ["/og/blog/agent-review-0-2.png"]
+imageAlt: "A two-bedroom flat an agent wrote from the PlanDL 0.2 specification, with a bedroom shaded red and a door collision marked in the hall"
 ---
 
 {{< review-style >}}

@@ -9,6 +9,8 @@ plate: diagonal-walls.svg
 teaser: "`ROOM HALF` keeps one triangle of a grid rectangle, so a wall can run at an angle without leaving the grid."
 sidebar:
   hide: true
+images: ["/og/blog/diagonal-walls.png"]
+imageAlt: "A PlanDL house with diagonal walls: an angled wall with a door between the bedroom and the living room, and the top-right corner cut off by a diagonal wall with a window"
 ---
 
 {{< review-style >}}

@@ -5,6 +5,8 @@ description: "Build a small house in PlanDL in seven validated steps, with the r
 weight: 1
 aliases:
   - /step-by-step/
+images: ["/og/examples/step-by-step.png"]
+imageAlt: "PlanDL plan of the house the tutorial builds, its last step: rooms, doors, windows and furniture"
 ---
 
 This page builds one small house in seven steps, the way an author (or an agent) would: add something, run `plandl check`, read what it reports, and fix that next. Each step is a complete plan. Under each drawing you can switch between the lines that changed, the full source, the source with everything the compiler infers written after `INFER` (what `plandl infer` writes), and the real output of `plandl check` for that step. The documentation build runs every step through the compiler, so the page cannot drift from what the tools say.

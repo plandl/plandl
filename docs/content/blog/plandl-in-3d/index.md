@@ -9,6 +9,8 @@ plate: plate.png
 teaser: "A 3D view of every plan on the site, built from the resolved plan rather than the drawing, with the sun for any place, day and time."
 sidebar:
   hide: true
+images: ["/og/blog/plandl-in-3d.png"]
+imageAlt: "3D view of a PlanDL house on a fenced plot: a garage, open-topped rooms, a terrace with a pool, trees and flower beds"
 ---
 
 {{< review-style >}}
