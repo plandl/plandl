@@ -7,6 +7,7 @@ import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
 import { outward, tableGeometry } from "./table.js";
+import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_STOOL_SPACING, islandStools, STOOL_SIZE } from "./island.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
 import { isDiagonal, leftAtEnd, openingInward, spaceContains } from "./half.js";
 import { OUTSIDE } from "./types.js";
@@ -102,6 +103,8 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a piece stands on a carport post",
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings",
   WARDROBE_TOO_SHALLOW: `a WARDROBE is less than ${WARDROBE_MIN_DEPTH}mm deep`,
+  ISLAND_TOO_MANY_STOOLS: `an ISLAND's SEATS asks more stools than fit along it at ${ISLAND_STOOL_SPACING}mm each`,
+  ISLAND_TOO_SHALLOW: `an ISLAND with STOOLS is less than ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep: its ${ISLAND_OVERHANG}mm overhang for knees and a base under it`,
   WARDROBE_WALL_GAP: `a WARDROBE stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
   SHOWER_NOT_IN_CORNER: "a QUADRANT, PENTAGON or CORNER shower does not stand in a room corner, with its back and its corner end against walls",
   DOOR_SWINGS_COLLIDE: "two door leaves swing into the same floor",
@@ -1326,6 +1329,18 @@ function checkFurnitureSizes(plan: ResolvedPlan): void {
     if (item.type === "WARDROBE" && item.depth + EPSILON < WARDROBE_MIN_DEPTH) {
       warn(plan, "WARDROBE_TOO_SHALLOW", `WARDROBE on ${item.wall} is ${mm(item.depth)} deep; hangers need at least ${mm(WARDROBE_MIN_DEPTH)}, and 700mm is usual.`, item.location);
     }
+    if (item.type === "ISLAND" && item.stools) {
+      const { side, count } = item.stools;
+      const fits = Math.floor((item.width + EPSILON) / ISLAND_STOOL_SPACING);
+      if (count > fits) {
+        const fix = fits > 0 ? `write SEATS=${fits}, or make WIDTH at least ${mm(count * ISLAND_STOOL_SPACING)}` : `make WIDTH at least ${mm(count * ISLAND_STOOL_SPACING)}`;
+        warn(plan, "ISLAND_TOO_MANY_STOOLS", `ISLAND on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)}) has SEATS=${count}, but each stool needs ${mm(ISLAND_STOOL_SPACING)} of counter, so it seats ${fits}: ${fix}.`, item.location);
+      }
+      const least = ISLAND_OVERHANG + ISLAND_MIN_BASE;
+      if (item.depth + EPSILON < least) {
+        warn(plan, "ISLAND_TOO_SHALLOW", `ISLAND on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)}) is ${mm(item.depth)} deep, too shallow for stools at its ${side}: the worktop overhangs ${mm(ISLAND_OVERHANG)} there for knees, over a base at least ${mm(ISLAND_MIN_BASE)} deep. Make DEPTH at least ${mm(least)}; 900mm is usual.`, item.location);
+      }
+    }
   }
 }
 
@@ -1347,7 +1362,7 @@ function checkCollisions(plan: ResolvedPlan): void {
   }
   const describeFurniture = (item: ResolvedFurniture): string => {
     const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.shape ? `${item.shape} TABLE` : item.type;
-    const extra = item.type === "TABLE" ? (item.chairs?.length ? " with its chairs" : "") : item.type === "DESK" ? " with its chair" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : "";
+    const extra = item.type === "TABLE" ? (item.chairs?.length ? " with its chairs" : "") : item.type === "DESK" ? " with its chair" : item.stools ? " with its stools" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : "";
     return `${name}${extra} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)})`;
   };
   // A TABLE's or DESK's WIDTH x DEPTH is its top. The renderer draws real-size chairs beyond it: on the sides of a
@@ -1362,6 +1377,10 @@ function checkCollisions(plan: ResolvedPlan): void {
     if (item.type === "TABLE") {
       const reach = (face: FurnitureFace): number => item.chairs?.includes(face) ? CHAIR_REACH : 0;
       return [localRectangle(item, -reach("START"), -reach("BACK"), item.width + reach("END"), item.depth + reach("FRONT"))];
+    }
+    if (item.type === "ISLAND" && item.stools) {
+      const half = STOOL_SIZE / 2;
+      return [item.footprint, ...islandStools(item.width, item.depth, item.stools).stools.map(({ a, d }) => localRectangle(item, a - half, d - half, a + half, d + half))];
     }
     if (item.type === "DESK") {
       const left = item.width / 2 - CHAIR_SIZE / 2;
@@ -1472,9 +1491,12 @@ function checkCollisions(plan: ResolvedPlan): void {
       }
       const area = hits.reduce((sum, hit) => sum + hit.area, 0);
       const first = hits[0]!.clearance;
+      const stools = owner.item?.stools;
       const why = owner.opening?.type === "WINDOW"
         ? ` Tall furniture in front of a window blocks the light and the reach to open it; keep ${other.type} ${mm(first.depth)} away from it.`
-        : "";
+        : stools && first.where === stools.side
+          ? ` The island's stools stand there, with room to walk past behind them: move ${other.type} ${mm(first.depth)} clear of the worktop's edge, or seat them on the other side with STOOLS=${stools.side === "FRONT" ? "BACK" : "FRONT"}.`
+          : "";
       warn(
         plan,
         "CLEARANCE_BLOCKED",
@@ -1553,8 +1575,13 @@ function checkCollisions(plan: ResolvedPlan): void {
       intoWall.add(clearance.where);
       // A table side with chairs against a wall: say how to take the chairs off that side.
       const seated = owner.item?.type === "TABLE" && owner.item.chairs?.includes(clearance.where as FurnitureFace);
+      const stoolSide = owner.item?.stools?.side === clearance.where ? owner.item.stools : undefined;
       const hint = seated
         ? ` If nobody sits on that side, write CHAIRS=[${owner.item!.chairs!.filter((face) => face !== clearance.where).join(",")}] and it may stand against the wall.`
+        : stoolSide
+          ? ` Its stools stand there, and people walk past behind them: ${ahead === Infinity ? "" : stoolSide.side === "BACK"
+            ? `make PADDING at least ${mm(owner.item!.padding + clearance.depth - face)}, `
+            : `move it ${mm(clearance.depth - face)} further from that wall, `}or seat them on the other side with STOOLS=${stoolSide.side === "FRONT" ? "BACK" : "FRONT"}.`
         : owner.item?.type === "BARBECUE" && ahead !== Infinity
           ? ` A barbecue keeps ${mm(clearance.depth)} from anything that burns, the house wall included: ${clearance.where === "BACK"
             ? `make PADDING at least ${mm(owner.item.padding + clearance.depth - face)}`

@@ -2,6 +2,7 @@ import {
   attachedParts,
   CHAIR_SEAT_HEIGHT,
   FURNITURE_HEIGHTS,
+  islandStools,
   NIGHTSTAND_DEPTH,
   NIGHTSTAND_HEIGHT,
   NIGHTSTAND_WIDTH,
@@ -9,6 +10,8 @@ import {
   POOL_WATER_DROP,
   showerGeometry,
   SLAB_THICKNESS,
+  STOOL_SEAT_HEIGHT,
+  STOOL_SIZE,
   tableChairs,
   tableGeometry,
   TREE_CROWN_BASE,
@@ -273,10 +276,27 @@ function chair(frame: LocalFrame, centre: LocalPoint, out: LocalPoint): { footpr
   return { footprint: square(-half, -half, half, half).map((point) => frame.at(point.a, point.d)), parts };
 }
 
-/** The chairs round a TABLE, or the one in front of a DESK, where the 2D drawing puts them. */
+/** A backless counter stool: a round seat on a post, a footrest ring and a round foot. */
+function stool(frame: LocalFrame, centre: LocalPoint): { footprint: Point[]; parts: Part[]; top: number } {
+  const { a, d } = centre;
+  const half = STOOL_SIZE / 2;
+  const seat = STOOL_SEAT_HEIGHT;
+  const parts: Part[] = [
+    frame.ellipse("dark", a, d, half * 0.8, half * 0.8, 0, 15, { shape: "round", taper: 0.9 }, 24),
+    frame.ellipse("metal", a, d, 22, 22, 15, seat - 50, ROUND, 12),
+    frame.ellipse("metal", a, d, half * 0.72, half * 0.72, 260, 275, ROUND, 24),
+    frame.ellipse("dark", a, d, 60, 60, seat - 70, seat - 50, ROUND, 16),
+    frame.ellipse("wood", a, d, half - 10, half - 10, seat - 50, seat, { shape: "round", taper: 0.92 }, 28)
+  ];
+  const footprint = [frame.at(a - half, d - half), frame.at(a + half, d - half), frame.at(a + half, d + half), frame.at(a - half, d + half)];
+  return { footprint, parts, top: frame.floor + seat };
+}
+
+/** The chairs round a TABLE, the one in front of a DESK, or the stools at an ISLAND, where the 2D drawing puts them. */
 export function chairsOf(item: ResolvedFurniture, floor: number): Array<{ footprint: Point[]; parts: Part[]; top: number }> {
   const frame = LocalFrame.of(item, floor);
   const { width: W, depth: D } = item;
+  if (item.type === "ISLAND") return item.stools ? islandStools(W, D, item.stools).stools.map((centre) => stool(frame, centre)) : [];
   const reach = CHAIR / 2 - CHAIR_TUCK;
   const placed: Array<{ centre: LocalPoint; out: LocalPoint }> = [];
   if (item.type === "DESK") {
@@ -383,13 +403,23 @@ function cabinet(frame: LocalFrame, H: number): Part[] {
   return baseUnit(frame, H, true);
 }
 
-function island(frame: LocalFrame, H: number): Part[] {
+/**
+ * A kitchen island: plinth, carcass with drawers on its front, and a stone worktop. With STOOLS the carcass stops
+ * short of the stools' side, where the worktop overhangs it for knees, and the drawers face the other side, the
+ * cook's. It is built in a frame turned so the stools are at its back, and the drawers on its front.
+ */
+function island(item: ResolvedFurniture, frame: LocalFrame, H: number): Part[] {
   const { width: W, depth: D } = frame;
+  const layout = item.stools ? islandStools(W, D, item.stools) : undefined;
+  const [p0, p1, p2, p3] = item.footprint as [Point, Point, Point, Point];
+  const turned = item.stools?.side === "FRONT" ? new LocalFrame([p2, p3, p0, p1], W, D, frame.floor) : frame;
+  // The carcass, from its back in the turned frame: behind the overhang when there are stools.
+  const back = layout ? D - (layout.base.d1 - layout.base.d0) : 0;
   return [
-    frame.box("dark", PLINTH_RECESS, PLINTH_RECESS, W - PLINTH_RECESS, D - PLINTH_RECESS, 0, PLINTH),
-    frame.box("lacquer", 20, 20, W - 20, D - 20, PLINTH, H - WORKTOP),
-    frame.box("stone", 0, 0, W, D, H - WORKTOP, H, rounded(6)),
-    ...fronts(frame, 20, W - 20, D - 20, PLINTH, H - WORKTOP, Math.max(1, Math.round(W / 600)), "top")
+    turned.box("dark", PLINTH_RECESS, back + PLINTH_RECESS, W - PLINTH_RECESS, D - PLINTH_RECESS, 0, PLINTH),
+    turned.box("lacquer", 20, back + 20, W - 20, D - 20, PLINTH, H - WORKTOP),
+    turned.box("stone", 0, 0, W, D, H - WORKTOP, H, rounded(6)),
+    ...fronts(turned, 20, W - 20, D - 20, PLINTH, H - WORKTOP, Math.max(1, Math.round(W / 600)), "top")
   ];
 }
 
@@ -754,7 +784,7 @@ export function furnitureParts(item: ResolvedFurniture, floor: number): Furnitur
     case "CABINET": return main(cabinet(frame, H));
     case "SINK": return main(sink(frame, H));
     case "OVEN": return main(oven(frame, H));
-    case "ISLAND": return main(island(frame, H));
+    case "ISLAND": return main(island(item, frame, H));
     case "FRIDGE": return main(fridge(frame, H));
     case "WARDROBE": return main(wardrobe(frame, H));
     case "WASHER": return main(washer(frame, H, true));

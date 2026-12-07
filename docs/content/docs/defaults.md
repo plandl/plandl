@@ -74,7 +74,7 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `ARMCHAIR` | 850mm | 800–950mm |
 | `TV_STAND` | 450mm | 1200–2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen |
 | `TABLE` | 900mm | 1200–1800mm; `WIDTH` × `DEPTH` is the tabletop, and chairs are drawn around it: one per 650mm on the front and back, and one at each end of a table 700mm or more deep; `CHAIRS=[FRONT,START,END]` lists the sides yourself; `SHAPE=ROUND` 900–1500mm across, `SHAPE=OVAL` 1600–2400mm long (see [below](#round-and-oval-tables)) |
-| `ISLAND` | 900mm | 1200–2000mm |
+| `ISLAND` | 900mm | 1200–2000mm; with `STOOLS`, 600mm of `WIDTH` a stool, and the worktop overhangs the base 300mm on that side |
 | `TOILET` | 700mm | 400–600mm |
 | `SHOWER` | 900mm | 800–1000mm; a `QUADRANT`, `PENTAGON` or `CORNER` tray 800×800 to 1000×1000 (write `DEPTH` for an offset one, such as 1200×800), a `WALK_IN` tray 1200–1700mm |
 | `BATHTUB` | 800mm | 1500–1800mm |
@@ -104,7 +104,7 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `SOFA`, `ARMCHAIR` | 600mm | in front |
 | `TV_STAND` | 1200mm | in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2–3m away |
 | `TABLE` | 1100mm | on every side of the top that has chairs (`CHAIRS`), to pull a chair out and walk behind it; 700mm on a side without chairs, or none where a wall is nearer than that; the corners too; round a `ROUND` or `OVAL` top, a ring just as deep |
-| `ISLAND` | 1000mm | on both long sides |
+| `ISLAND` | 1000mm | on both long sides: the work aisles; 1100mm on the side with `STOOLS`, to sit and walk past behind the stools (NKBA asks 44in) |
 | `TOILET` | 600mm | in front, at least 800mm wide and centred |
 | `SHOWER`, `BATHTUB` | 700mm | in front, to step out and dry off; a shaped shower keeps the smaller space below instead |
 | `WARDROBE` | 900mm | in front, for the open doors |

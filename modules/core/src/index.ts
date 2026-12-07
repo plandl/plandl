@@ -8,6 +8,7 @@ export * from "./storeys.js";
 export * from "./stairs.js";
 export * from "./shower.js";
 export * from "./table.js";
+export * from "./island.js";
 export * from "./version.js";
 export * from "./names.js";
 export * from "./units.js";
