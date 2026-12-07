@@ -197,15 +197,31 @@ export class WalkWorld {
   }
 
   /**
-   * Where to start on a storey: the most open spot on its room floors (on its terraces, if it has no rooms), facing
-   * the longest clear view from there; on a site, the most open among its houses' rooms on that storey, so in the
-   * biggest. Undefined when the storey has nowhere to stand.
+   * The placed plan a point stands in, on a site: the one whose floor, terrace or lawn is under it (its PLAN line's
+   * NAME, which begins the ids of its solids). Undefined off them, and in a plan that places none.
    */
-  start(storey = 0): Walker | undefined {
+  planAt(x: number, y: number): string | undefined {
+    for (const solid of this.scene.solids) {
+      const slash = solid.id.indexOf("/");
+      if (solid.kind !== "slab" || slash < 0) continue;
+      if (inside(solid.footprint, x, y)) return solid.id.slice(0, slash);
+    }
+    return undefined;
+  }
+
+  /**
+   * Where to start on a storey: the most open spot on its room floors (on its terraces, if it has no rooms), facing
+   * the longest clear view from there. On a site, `plan` names the placed plan to start in (its PLAN line's NAME);
+   * without it, the most open spot among its houses' rooms on that storey, so in the biggest. Undefined when the
+   * storey has nowhere to stand, or the plan named has nothing on it.
+   */
+  start(storey = 0, plan?: string): Walker | undefined {
     const elevation = this.scene.storeys[storey]?.elevation;
     if (elevation === undefined) return undefined;
-    // A storey's floor slabs. On a site each placed plan's stand at its own storey's height, which may not be the site's.
-    const slabs = this.scene.solids.filter((solid) => solid.kind === "slab" && solid.storey === storey && (Math.abs(solid.top - elevation) < 1 || solid.material === "floor"));
+    // A storey's floor slabs, in the placed plan named if any. On a site each placed plan's stand at its own storey's
+    // height, which may not be the site's.
+    const slabs = this.scene.solids.filter((solid) => solid.kind === "slab" && solid.storey === storey && (Math.abs(solid.top - elevation) < 1 || solid.material === "floor")
+      && (plan === undefined || solid.id.startsWith(`${plan}/`)));
     const rooms = slabs.filter((solid) => solid.material === "floor");
     const floors = rooms.length > 0 ? rooms : slabs.filter((solid) => solid.material === "terrace" || solid.material === "carport");
     let best: { x: number; y: number; level: number; room: number } | undefined;

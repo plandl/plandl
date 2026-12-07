@@ -375,6 +375,8 @@ export class PlanViewer3D {
     drag?: { x: number; y: number; moved: boolean };
     /** True while the camera flies in from outside: the model is shown as from outside until it lands. */
     arriving?: boolean;
+    /** On a site, the placed plan walking started in: another storey goes there when the walker stands in none. */
+    plan?: string;
   };
   /** The camera's move from one view to another, while it lasts. */
   private flight?: number;
@@ -497,16 +499,20 @@ export class PlanViewer3D {
 
   /**
    * Walks into the model on a storey (index, lowest first): the camera goes to eye height in its biggest room, every
-   * storey and the roof are shown, and doors stand open. False when there is no floor to stand on.
+   * storey and the roof are shown, and doors stand open. On a site, `plan` names the placed plan to walk into (its PLAN
+   * line's NAME), on its ground floor when it has no such storey; without it, while walking, you stay in the house you
+   * are in, and otherwise go into the biggest room among the houses. False when there is no floor to stand on.
    */
-  startWalk(storey = 0): boolean {
+  startWalk(storey = 0, plan?: string): boolean {
     if (!this.model) return false;
     const world = this.walkWorld(this.model);
-    const walker = world.start(storey) ?? world.start(0);
+    const current = this.walking;
+    const house = plan ?? (current ? world.planAt(current.walker.x, current.walker.y) ?? current.plan : undefined);
+    const walker = (house !== undefined ? world.start(storey, house) ?? world.start(0, house) : undefined) ?? world.start(storey) ?? world.start(0);
     if (!walker) return false;
     const was = this.walking !== undefined;
     if (this.walking) cancelAnimationFrame(this.walking.loop);
-    this.walking = { world, walker, keys: new Set(), last: 0, loop: 0, arriving: !was };
+    this.walking = { world, walker, keys: new Set(), last: 0, loop: 0, arriving: !was, ...(house !== undefined ? { plan: house } : {}) };
     this.controls.enabled = false;
     this.canvas.focus({ preventScroll: true });
     if (was) {
