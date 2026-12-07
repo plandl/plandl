@@ -115,6 +115,55 @@ export function daylight(settings: Omit<SunSettings, "minutes">): { sunrise: num
   return { sunrise: sunrise ?? 0, sunset: sunset !== undefined && sunset > (sunrise ?? 0) ? sunset : 1440 };
 }
 
+/** How far below the horizon the sun is in deep night, degrees: the end of nautical twilight, when the sky is dark. */
+export const NIGHT_DEPTH = 12;
+/** How long a played day stays in deep night at each end, minutes. */
+const NIGHT_MARGIN = 15;
+
+/**
+ * The span a played day runs through, in minutes of the place's standard time: from deep night before sunrise to
+ * deep night after sunset, so dawn and dusk play in full. It starts NIGHT_MARGIN minutes before the sun rises past
+ * NIGHT_DEPTH below the horizon, and ends NIGHT_MARGIN minutes after it sinks below it again. Where it never sinks that
+ * far, as in a northern summer, it runs from the darkest moment before sunrise to the darkest after sunset. Under the
+ * midnight sun and in the polar night it is the whole day, 0 to 1440.
+ */
+export function nightToNight(settings: Omit<SunSettings, "minutes">): { start: number; end: number } {
+  const light = daylight(settings);
+  if (!light || (light.sunrise === 0 && light.sunset === 1440)) return { start: 0, end: 1440 };
+  const step = 5;
+  const altitude = (minutes: number): number => sunPosition({ ...settings, minutes }).altitude;
+  // Before sunrise: back from sunrise to where the sun was NIGHT_DEPTH down, or else to its lowest.
+  let start = 0;
+  let lowest = Infinity;
+  for (let minutes = Math.floor(light.sunrise / step) * step; minutes >= 0; minutes -= step) {
+    const here = altitude(minutes);
+    if (here <= -NIGHT_DEPTH) {
+      start = Math.max(0, minutes - NIGHT_MARGIN);
+      lowest = -Infinity;
+      break;
+    }
+    if (here < lowest) {
+      lowest = here;
+      start = minutes;
+    }
+  }
+  // After sunset: on from sunset the same way.
+  let end = 1440;
+  lowest = Infinity;
+  for (let minutes = Math.ceil(light.sunset / step) * step; minutes <= 1440; minutes += step) {
+    const here = altitude(minutes);
+    if (here <= -NIGHT_DEPTH) {
+      end = Math.min(1440, minutes + NIGHT_MARGIN);
+      break;
+    }
+    if (here < lowest) {
+      lowest = here;
+      end = minutes;
+    }
+  }
+  return { start, end };
+}
+
 /**
  * The direction toward the sun in plan coordinates (X right, Y up the drawing, Z up), as a unit vector. `north` is
  * where north points on the drawing, in degrees clockwise from the top: 0 when the top of the drawing faces north,

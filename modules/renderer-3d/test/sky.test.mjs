@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { sunVector } from "@plandl/renderer-3d";
-import { afterglow, SkyDome, twilight } from "../dist/sky.js";
+import { afterglow, antitwilight, SkyDome, twilight } from "../dist/sky.js";
 
 test("the sky's sun is the sun that lights the model", () => {
   const sky = new SkyDome();
@@ -37,4 +37,16 @@ test("an afterglow lasts through twilight, after sunset and before sunrise", () 
   assert.equal(afterglow(-10).colour, "#5c3670");
   const red = (hex) => parseInt(hex.slice(1, 3), 16);
   assert.ok(red(afterglow(-2).colour) > red(afterglow(-7).colour), "it reddens and darkens as the sun sinks");
+});
+
+test("away from the sun, the Earth's shadow and the Belt of Venus come and go round sunset", () => {
+  assert.equal(antitwilight(30).strength, 0);
+  assert.equal(antitwilight(6).strength, 0);
+  for (const altitude of [1, 0, -2, -4]) assert.equal(antitwilight(altitude).strength, 1, `${altitude}°`);
+  assert.equal(antitwilight(-9).strength, 0);
+  assert.equal(antitwilight(-30).strength, 0);
+  // The shadow sits on the horizon until sunset, then rises as the sun sinks; the colours dim.
+  assert.equal(antitwilight(2).shadow, 0);
+  assert.ok(antitwilight(-3).shadow > 0 && antitwilight(-3).shadow < antitwilight(-6).shadow);
+  assert.ok(antitwilight(-6).light < antitwilight(0).light);
 });

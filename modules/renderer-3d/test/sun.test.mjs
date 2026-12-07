@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { parsePlan } from "@plandl/parser";
 import { readFileSync } from "node:fs";
 import { resolvePlan, spaceContains, WINDOW_HEAD, WINDOW_SILL } from "@plandl/core";
-import { area, CITIES, daylight, solarPosition, sunInstant, sunPatches, sunPosition, sunVector } from "@plandl/renderer-3d";
+import { area, CITIES, daylight, nightToNight, NIGHT_DEPTH, solarPosition, sunInstant, sunPatches, sunPosition, sunVector } from "@plandl/renderer-3d";
 
 const close = (actual, expected, tolerance, label) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} is not within ${tolerance} of ${expected}`);
@@ -136,4 +136,26 @@ test("daylight runs from sunrise to sunset, all day in the midnight sun and not 
   assert.ok(sunPosition({ ...london, minutes: light.sunrise - 2 }).altitude < 0);
   assert.ok(sunPosition({ ...london, minutes: light.sunset - 2 }).altitude > 0);
   assert.ok(sunPosition({ ...london, minutes: light.sunset + 2 }).altitude < 0);
+});
+
+test("a played day runs from deep night to deep night", () => {
+  const at = (name) => CITIES.find((city) => city.name === name);
+  // London at the equinox: from before the sun climbs past 12° down to after it sinks below it again.
+  const london = { ...at("London"), dayOfYear: 80 };
+  const { start, end } = nightToNight(london);
+  const light = daylight(london);
+  assert.ok(start < light.sunrise - 60 && end > light.sunset + 60, `${start}-${end}`);
+  assert.ok(sunPosition({ ...london, minutes: start }).altitude < -NIGHT_DEPTH);
+  assert.ok(sunPosition({ ...london, minutes: end }).altitude < -NIGHT_DEPTH);
+  assert.ok(sunPosition({ ...london, minutes: start + 30 }).altitude > -NIGHT_DEPTH, "not much more night than that");
+  // Edinburgh in June never gets that dark: from the darkest moment before sunrise to the darkest after sunset.
+  const edinburgh = { latitude: 55.95, longitude: -3.19, utcOffset: 0, dayOfYear: 172 };
+  const summer = nightToNight(edinburgh);
+  const low = (minutes) => sunPosition({ ...edinburgh, minutes }).altitude;
+  assert.ok(low(summer.start) <= low(summer.start + 10) && low(summer.start) <= low(Math.max(0, summer.start - 10)) + 1e-9);
+  assert.ok(summer.end > daylight(edinburgh).sunset && low(summer.end) <= low(summer.end - 10));
+  // The midnight sun and the polar night play the whole day.
+  const tromso = { latitude: 69.65, longitude: 18.96, utcOffset: 1 };
+  assert.deepEqual(nightToNight({ ...tromso, dayOfYear: 172 }), { start: 0, end: 1440 });
+  assert.deepEqual(nightToNight({ ...tromso, dayOfYear: 355 }), { start: 0, end: 1440 });
 });

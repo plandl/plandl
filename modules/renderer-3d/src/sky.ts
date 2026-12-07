@@ -7,7 +7,9 @@ import type { ShaderMaterial } from "three";
 // stand still (fixed time), so the same plan, day and hour look the same every time.
 // The Sky shader has Y up; the model has Z up, so the view direction and the sun are turned to its axes. After dusk
 // the sky fades to the flat night colours of daylight.ts, which the Preetham model does not draw, with an afterglow
-// along the horizon on the sun's side (afterglow), so dusk and dawn stay dramatic through twilight.
+// along the horizon on the sun's side (afterglow), so dusk and dawn stay dramatic through twilight. Facing away from the
+// sun round sunset (antitwilight), the Preetham sky has dimmed to a dull brown; there a blue-grey band, the Earth's
+// shadow, rises from the horizon under the pink Belt of Venus, with a dusky blue above.
 
 /** How far the sky box reaches round the camera, in metres: inside the camera's far plane in every direction. */
 const SKY_SIZE = 400;
@@ -52,6 +54,25 @@ export function afterglow(altitude: number): { colour: string; strength: number 
   return { colour: `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, "0")).join("")}`, strength };
 }
 
+const smooth = (t: number): number => {
+  const c = Math.min(1, Math.max(0, t));
+  return c * c * (3 - 2 * c);
+};
+
+/**
+ * The sky facing away from the sun round sunset and sunrise, with the sun `altitude` degrees up: how strong the
+ * Earth's shadow and the Belt of Venus are, from 0 to 1 (coming in from 6° up, full from 1° up to 4° down, gone by 9°
+ * down); how high the shadow's top stands above the horizon, as the sine of its elevation (on the horizon until the sun
+ * sets, about 7° up once it is 6° down); and how bright they are, dimming as the sun sinks.
+ */
+export function antitwilight(altitude: number): { strength: number; shadow: number; light: number } {
+  return {
+    strength: smooth((6 - altitude) / 5) * (1 - smooth((-4 - altitude) / 5)),
+    shadow: 0.12 * Math.min(1, Math.max(0, -altitude / 6)),
+    light: 0.75 - 0.4 * Math.min(1, Math.max(0, -altitude / 8))
+  };
+}
+
 export class SkyDome {
   readonly mesh = new Sky();
   private readonly material = this.mesh.material as ShaderMaterial;
@@ -59,6 +80,9 @@ export class SkyDome {
   private readonly fade = { value: 0 };
   private readonly glowColour = { value: new Color("#ff9650") };
   private readonly glowStrength = { value: 0 };
+  private readonly antiStrength = { value: 0 };
+  private readonly shadowRise = { value: 0 };
+  private readonly antiLight = { value: 0.75 };
 
   constructor() {
     this.mesh.scale.setScalar(SKY_SIZE);
@@ -76,9 +100,12 @@ export class SkyDome {
     uniforms["nightFade"] = this.fade;
     uniforms["glowColour"] = this.glowColour;
     uniforms["glowStrength"] = this.glowStrength;
+    uniforms["antiStrength"] = this.antiStrength;
+    uniforms["shadowRise"] = this.shadowRise;
+    uniforms["antiLight"] = this.antiLight;
     // Z up to Y up: (x, y, z) becomes (x, z, -y), a turn about the X axis.
     this.material.fragmentShader = this.material.fragmentShader
-      .replace("uniform float time;", "uniform float time;\n\t\tuniform vec3 nightColour;\n\t\tuniform float nightFade;\n\t\tuniform vec3 glowColour;\n\t\tuniform float glowStrength;")
+      .replace("uniform float time;", "uniform float time;\n\t\tuniform vec3 nightColour;\n\t\tuniform float nightFade;\n\t\tuniform vec3 glowColour;\n\t\tuniform float glowStrength;\n\t\tuniform float antiStrength;\n\t\tuniform float shadowRise;\n\t\tuniform float antiLight;")
       .replace(
         "vec3 direction = normalize( vWorldPosition - cameraPosition );",
         "vec3 toward = normalize( vWorldPosition - cameraPosition );\n\t\t\tvec3 direction = vec3( toward.x, toward.z, -toward.y );"
@@ -95,7 +122,17 @@ export class SkyDome {
 			float glow = pow( low, 3.0 ) * ( 0.5 + 0.5 * sunSide );
 			vec3 twilight = nightColour * ( 0.7 + 0.7 * glow );
 			twilight = mix( twilight, glowColour * 0.8, glowStrength * pow( low, 5.0 ) * ( 0.15 + 0.85 * pow( sunSide, 2.0 ) ) );
-			gl_FragColor = vec4( mix( texColor, twilight, nightFade ), 1.0 );`
+			vec3 sky = mix( texColor, twilight, nightFade );
+			// Away from the sun: the Earth's shadow, blue-grey, up to shadowRise; the pink Belt of Venus over it; a dusky
+			// blue above; most opposite the sun, and none towards the zenith.
+			float away = smoothstep( 0.3, 1.0, 0.5 - 0.5 * dot( flatSun, flatView ) );
+			float rise = max( direction.y, 0.0 );
+			float belt = shadowRise + 0.07;
+			vec3 band = mix( vec3( 0.66, 0.40, 0.50 ), vec3( 0.30, 0.34, 0.52 ), smoothstep( belt, belt + 0.3, rise ) );
+			band = mix( vec3( 0.22, 0.26, 0.38 ), band, smoothstep( shadowRise - 0.025, shadowRise + 0.005, rise ) );
+			float reach = 1.0 - smoothstep( 0.35, 0.8, rise );
+			sky = mix( sky, band * antiLight, antiStrength * away * reach );
+			gl_FragColor = vec4( sky, 1.0 );`
       );
   }
 
@@ -111,6 +148,10 @@ export class SkyDome {
     const glow = afterglow(altitude);
     this.glowColour.value.set(glow.colour);
     this.glowStrength.value = glow.strength;
+    const anti = antitwilight(altitude);
+    this.antiStrength.value = anti.strength;
+    this.shadowRise.value = anti.shadow;
+    this.antiLight.value = anti.light;
   }
 
   /** The sun the sky is lit by, as a unit vector towards it in the model's axes (Z up). */

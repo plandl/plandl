@@ -1,11 +1,12 @@
-import { CITIES, daylight, normalizeDegrees, sunPosition } from "@plandl/renderer-3d";
+import { CITIES, daylight, nightToNight, normalizeDegrees, sunPosition } from "@plandl/renderer-3d";
 import { dragCompass } from "./compass-drag.js";
 import type { SunView } from "./view-state.js";
 import type { SolarPosition, SunSettings } from "@plandl/renderer-3d";
 
 // The Sun panel under a plan, a timeline in one line: Play, the day, the time, and where the house stands and which way
 // north points. The time is a scrubber whose light band runs from sunrise to sunset; Play sweeps it through the day in a
-// few seconds, so the light can be watched crossing the rooms. The day, and the place and north, open small popovers
+// few seconds, from deep night through dawn, the day and dusk to deep night again (nightToNight), so the light can be
+// watched crossing the rooms and the sky and the house lights can be watched changing. The day, and the place and north, open small popovers
 // from their chips: a day slider with the solstices and equinoxes, and a city from a short list (or latitude and
 // longitude) with north as a slider, a number and a compass. The place is remembered across the site, under PLACE_KEY. North
 // belongs to the house, so it is remembered for each plan, under NORTH_KEY followed by the plan's key (stage.ts passes
@@ -150,8 +151,9 @@ const SEASONS = [
   { day: 355, name: "December solstice" }
 ];
 
-/** How long Play takes to sweep from sunrise to sunset, in milliseconds. */
-const PLAY_MS = 8000;
+/** How fast Play sweeps the day, in minutes of the day for each millisecond: a whole day in 16 seconds, so 12 hours of
+ * daylight take 8. */
+const PLAY_RATE = 1440 / 16000;
 
 export interface SunPanel {
   element: HTMLElement;
@@ -180,6 +182,8 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
   let day = EQUINOX;
   let minutes = 14 * 60;
   let light: { sunrise: number; sunset: number } | undefined;
+  /** What Play sweeps through, deep night to deep night. */
+  let span = { start: 0, end: 1440 };
   let playing = 0;
   // Set when Pause stops the day, so that Play goes on from there; any other change of time starts the next play afresh.
   let paused = false;
@@ -277,16 +281,17 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
   /** Sunrise and sunset for the day and place, drawn as the scrubber's light band. */
   const findLight = (): void => {
     const where = current();
-    light = daylight({ latitude: where.latitude, longitude: where.longitude, utcOffset: where.utcOffset, dayOfYear: day });
+    const place = { latitude: where.latitude, longitude: where.longitude, utcOffset: where.utcOffset, dayOfYear: day };
+    light = daylight(place);
+    span = nightToNight(place);
     const percent = (value: number): string => `${((value / 1440) * 100).toFixed(2)}%`;
     timeInput.style.setProperty("--sunrise", percent(light?.sunrise ?? 720));
     timeInput.style.setProperty("--sunset", percent(light?.sunset ?? 720));
-    play.disabled = light === undefined;
     play.title = !light
-      ? "The sun does not rise on this day"
+      ? "Play the day: the sun does not rise, only the twilight at noon"
       : light.sunrise === 0 && light.sunset === 1440
         ? "Play the day: the sun does not set"
-        : `Play the day, sunrise ${formatTime(Math.round(light.sunrise))} to sunset ${formatTime(Math.round(light.sunset) % 1440)}`;
+        : `Play the day, from night at ${formatTime(Math.round(span.start) % 1440)} to night at ${formatTime(Math.round(span.end) % 1440)}; sunrise ${formatTime(Math.round(light.sunrise))}, sunset ${formatTime(Math.round(light.sunset) % 1440)}`;
   };
 
   const show = (): SunState => {
@@ -325,22 +330,21 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
     show();
   };
 
-  // Play sweeps the day from sunrise to sunset, then stops there; after Pause it goes on from where it stopped.
+  // Play sweeps the day from deep night to deep night, then stops there; after Pause it goes on from where it stopped.
   const start = (): void => {
-    if (!light) return;
-    if (!paused || minutes < light.sunrise || minutes >= light.sunset - 1) minutes = light.sunrise;
+    const { start: from, end } = span;
+    if (!paused || minutes < from || minutes >= end - 1) minutes = from;
     paused = false;
-    const perMs = (light.sunset - light.sunrise) / PLAY_MS;
     let last = performance.now();
     const frame = (now: number): void => {
-      if (element.hidden || !light) {
+      if (element.hidden) {
         playing = 0;
         show();
         return;
       }
-      minutes = Math.min(light.sunset, minutes + (now - last) * perMs);
+      minutes = Math.min(end, minutes + (now - last) * PLAY_RATE);
       last = now;
-      if (minutes >= light.sunset) {
+      if (minutes >= end) {
         playing = 0;
         update();
         return;
