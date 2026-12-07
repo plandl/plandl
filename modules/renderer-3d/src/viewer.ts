@@ -8,6 +8,7 @@ import {
   Color,
   DirectionalLight,
   HalfFloatType,
+  DoubleSide,
   FrontSide,
   Group,
   HemisphereLight,
@@ -74,6 +75,8 @@ const PANE_GLOW = 1.6;
 const GLOW_STRENGTH = 0.65;
 const PANE_OPACITY = { day: 0.25, night: 0.75 };
 /** A car's lamps at night: its headlights' cool white and its tail lights' red, and how brightly each glows. */
+/** How strong a headlight's light on the floor ahead is at night, at its brightest by the nose. */
+const BEAM_STRENGTH = 0.6;
 const CAR_LAMPS = { lens: { colour: "#eef4ff", glow: 2.4 }, brake: { colour: "#ff2a12", glow: 1.8 } } as const;
 
 /** The field of view from outside and while walking, degrees; and how long the camera takes between views, ms. */
@@ -304,6 +307,9 @@ export class PlanViewer3D {
   /** The room lamps, brightest rooms first, lit at night; and the window light on the ground outside. */
   private lamps: Array<{ light: PointLight; storey: number }> = [];
   private glow?: Mesh;
+  /** Cars' headlights on the floor ahead of them, at night. */
+  private beams?: Mesh;
+  private readonly beamMaterial: MeshBasicMaterial;
   private readonly glowMaterial: MeshBasicMaterial;
   private readonly lampLimit = wantsOcclusion() ? LAMP_LIMIT.desktop : LAMP_LIMIT.phone;
   private readonly ghost = new MeshStandardMaterial({ colorWrite: false, depthWrite: false, shadowSide: FrontSide });
@@ -417,6 +423,9 @@ export class PlanViewer3D {
     }
     this.glowMaterial = new MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2 });
     this.glowMaterial.color.setRGB(warm.r, warm.g, warm.b, SRGBColorSpace);
+    this.beamMaterial = this.glowMaterial.clone();
+    this.beamMaterial.side = DoubleSide;
+    this.beamMaterial.color.set(CAR_LAMPS.lens.colour);
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(this.canvas);
     this.canvas.tabIndex = 0;
@@ -996,22 +1005,30 @@ export class PlanViewer3D {
       this.scene.add(light);
       return { light, storey: lamp.storey };
     });
-    if (this.glow) {
-      this.scene.remove(this.glow);
-      this.glow.geometry.dispose();
-      this.glow = undefined;
+    for (const mesh of [this.glow, this.beams]) {
+      if (!mesh) continue;
+      this.scene.remove(mesh);
+      mesh.geometry.dispose();
     }
-    if (model.glows.length === 0) return;
+    this.glow = this.patches(model.glows, this.glowMaterial);
+    this.beams = this.patches(model.beams, this.beamMaterial);
+  }
+
+  /**
+   * Patches of light on the ground, as one mesh, hidden until night: each patch's first edge is where the light comes
+   * from (v = 0), and it fades towards the opposite edge.
+   */
+  private patches(patches: ReadonlyArray<{ footprint: Point[]; z: number }>, material: MeshBasicMaterial): Mesh | undefined {
+    if (patches.length === 0) return undefined;
     const positions: number[] = [];
     const uvs: number[] = [];
-    for (const glow of model.glows) {
-      const [a, b, c, d] = glow.footprint as [Point, Point, Point, Point];
-      const z = glow.z / 1000 + 0.004;
+    for (const patch of patches) {
+      const [a, b, c, d] = patch.footprint as [Point, Point, Point, Point];
+      const z = patch.z / 1000 + 0.004;
       const corner = (point: Point, u: number, v: number): void => {
         positions.push(point.x / 1000, point.y / 1000, z);
         uvs.push(u, v);
       };
-      // The first edge runs along the wall (v = 0), the opposite edge is the far side of the patch.
       corner(a, 0, 0); corner(b, 1, 0); corner(c, 1, 1);
       corner(a, 0, 0); corner(c, 1, 1); corner(d, 0, 1);
     }
@@ -1019,10 +1036,11 @@ export class PlanViewer3D {
     geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
     geometry.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2));
     geometry.computeBoundingSphere();
-    this.glow = new Mesh(geometry, this.glowMaterial);
-    this.glow.renderOrder = 1;
-    this.glow.visible = false;
-    this.scene.add(this.glow);
+    const mesh = new Mesh(geometry, material);
+    mesh.renderOrder = 1;
+    mesh.visible = false;
+    this.scene.add(mesh);
+    return mesh;
   }
 
   /**
@@ -1040,6 +1058,10 @@ export class PlanViewer3D {
     const glow = walking ? 0 : on;
     pane.emissiveIntensity = glow * PANE_GLOW;
     pane.opacity = PANE_OPACITY.day + (PANE_OPACITY.night - PANE_OPACITY.day) * glow;
+    if (this.beams) {
+      this.beams.visible = on > 0.01;
+      this.beamMaterial.opacity = on * BEAM_STRENGTH;
+    }
     if (this.glow) {
       this.glow.visible = on > 0.01;
       this.glowMaterial.opacity = on * GLOW_STRENGTH;
@@ -1191,6 +1213,8 @@ export class PlanViewer3D {
     this.groundTexture?.dispose();
     this.groundMaterial.dispose();
     this.glow?.geometry.dispose();
+    this.beams?.geometry.dispose();
+    this.beamMaterial.dispose();
     this.glowMaterial.map?.dispose();
     this.glowMaterial.dispose();
     for (const { light } of this.lamps) light.dispose();

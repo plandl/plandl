@@ -262,6 +262,28 @@ test("a car of any size stays in its footprint and under its height, but for its
   }
 });
 
+test("a car's headlights light the floor between its nose and its wall, and none when it is parked against it", () => {
+  const source = readFileSync(new URL("carport.plandl", EXAMPLES), "utf8");
+  const plan = load(source);
+  const car = plan.furniture.find((item) => item.type === "CAR");
+  const scene = buildScene(plan);
+  const beams = scene.beams.filter((beam) => beam.car === `furniture@${car.location.line}`);
+  assert.equal(beams.length, 2);
+  // The car's nose is its footprint's first edge, on y = 5800, and it faces the wall PADDING beyond it.
+  const nose = car.footprint[0].y;
+  const away = Math.sign(car.footprint[0].y - car.footprint[3].y);
+  for (const beam of beams) {
+    assert.equal(beam.z, 0);
+    const ahead = beam.footprint.map((point) => (point.y - nose) * away);
+    assert.ok(Math.max(...ahead) <= car.padding + 0.5 && Math.max(...ahead) > car.padding - 1, `reaches ${Math.max(...ahead)} ahead`);
+    assert.ok(Math.min(...ahead) < 0, "starts under the nose");
+    const xs = beam.footprint.map((point) => point.x);
+    assert.ok(Math.min(...xs) > car.footprint[0].x - 500 && Math.max(...xs) < car.footprint[1].x + 500);
+  }
+  const against = buildScene(load(source.replace("PADDING=700mm", "PADDING=0mm")));
+  assert.equal(against.beams.length, 0);
+});
+
 test("a rough ellipsoid is the same for the same seed and stays inside its box", () => {
   const footprint = [{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 1000 }, { x: 0, y: 1000 }];
   const first = { positions: [], normals: [] };

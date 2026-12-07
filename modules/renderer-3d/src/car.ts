@@ -42,6 +42,8 @@ const C_PILLAR = { from: 0.765, to: 0.905 };
 /** The door shut lines, and the door handles. */
 const SEAMS = [0.3, 0.563, 0.79];
 const HANDLES = [0.5, 0.745];
+/** A headlight's outline: shares across from the middle towards the side, and down from the top by its corner's radius. */
+const HEAD_SHAPE = [[0.45, 0.8], [1, 0.75], [1, 0.05], [0.5, 0.25]] as const;
 /** The gap kept at the nose and the tail for the lamps standing proud of the body. */
 const LAMP_GAP = 10;
 
@@ -210,7 +212,6 @@ export function car(frame: LocalFrame, H: number): Part[] {
     const rt = Math.min(0.1 * H, (zt - zb) * 0.45, x * 0.4);
     return shape.map(([across, down]) => ({ a: c + side * across * (x - 0.32 * rt), z: zt - 0.45 * rt - down * rt }));
   };
-  const HEAD = [[0.45, 0.8], [1, 0.75], [1, 0.05], [0.5, 0.25]] as const;
   const TAIL = [[0.5, 0.95], [1, 1], [1, 0], [0.55, 0.1]] as const;
   /** The lens: its face at `face`, bevelled back by `bevel` to its full outline at `base`, on the body. */
   const lens = (ring: LocalRing, face: number, base: number, bevel: number): Array<{ d: number; ring: LocalRing }> => {
@@ -222,7 +223,7 @@ export function car(frame: LocalFrame, H: number): Part[] {
     return [{ d: face, ring: shrunk }, { d: base, ring }];
   };
   for (const side of [1, -1] as const) {
-    parts.push(frame.loft("lens", lens(lamp(0, side, HEAD), 2, LAMP_GAP + 1, 6)));
+    parts.push(frame.loft("lens", lens(lamp(0, side, HEAD_SHAPE), 2, LAMP_GAP + 1, 6)));
     parts.push(frame.loft("brake", lens(lamp(1, side, TAIL), L - 2, L - LAMP_GAP - 1, 6)));
   }
   // A dark grille between the headlights, and the number plate on the tail.
@@ -264,4 +265,32 @@ export function car(frame: LocalFrame, H: number): Part[] {
     }
   }
   return parts;
+}
+
+/** How far a headlight's pool of light reaches across the floor at most, mm, and how much it spreads to each side. */
+const BEAM_REACH = 2500;
+const BEAM_SPREAD = 0.15;
+
+/**
+ * The pools of light the headlights throw on the floor ahead at night, one under each lamp, out to `clear` mm ahead of
+ * the nose (the gap to its wall, its PADDING), at most BEAM_REACH. Each is four points, its first edge across the
+ * nose, where the light is brightest, and widening a little to its far edge. None when the nose is at its wall.
+ */
+export function headlightPools(frame: LocalFrame, H: number, clear: number): Array<Array<{ x: number; y: number }>> {
+  const reach = Math.min(clear, BEAM_REACH);
+  if (reach < 200) return [];
+  const { width: W } = frame;
+  const c = W / 2;
+  const x = curve(BODY_HALF)(0) * c, zb = curve(BODY_BOTTOM)(0) * H, zt = curve(BODY_TOP)(0) * H;
+  const rt = Math.min(0.1 * H, (zt - zb) * 0.45, x * 0.4);
+  // The middle of a lamp, across from the car's middle, as its outline in car() puts it.
+  const across = (HEAD_SHAPE.reduce((sum, [share]) => sum + share, 0) / HEAD_SHAPE.length) * (x - 0.32 * rt);
+  const half = 0.42 * W;
+  const spread = BEAM_SPREAD * reach;
+  // From a little under the nose, so the pool meets the car without a line.
+  const start = 0.02 * frame.depth;
+  return [1, -1].map((side) => {
+    const a = c + side * across;
+    return [frame.at(a - half, start), frame.at(a + half, start), frame.at(a + half + spread, -reach), frame.at(a - half - spread, -reach)];
+  });
 }
