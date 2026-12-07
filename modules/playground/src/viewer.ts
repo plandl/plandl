@@ -12,7 +12,7 @@ import type { PlanViewHandle, PlanViewState } from "./view-state.js";
 // Renders every <figure class="plandl-view" data-source="..."> on the page in the browser, with the controls of
 // _partials/plandl-controls.html (controls.ts) under it, in one line.
 // Most act on their own figure: "2D" / "3D" and "Sun" (stage.ts) show the plan as a 3D model and the sunlight on its
-// floor; the storey select picks a storey of a plan with storeys; "Rotate" (a quarter turn clockwise) and "Mirror" (left
+// floor; the storey select picks a storey of a plan with storeys, or in 3D a level of a site's houses; "Rotate" (a quarter turn clockwise) and "Mirror" (left
 // to right), in the ⋯ menu, turn a plan to suit a site. They turn the source (orientSource), not the picture, so the
 // wall named _TOP is always the one drawn at the top. Under a tutorial step the Source tab shows the turned source too.
 // The Grid, Labels and Clearances icons and the menu's m / ft switch stay in sync across the page; the grid and units
@@ -77,7 +77,7 @@ function render(view: HTMLElement, index: number, grid: boolean): void {
     return;
   }
   const { storeySelect, storeyLabel } = controls[index] ?? {};
-  const storey = storeySelect && storeyLabel ? syncStoreyPicker(storeySelect, storeyLabel, plan) : undefined;
+  const storey = storeySelect && storeyLabel ? syncStoreyPicker(storeySelect, storeyLabel, plan, stage?.threeD) : undefined;
   (stage?.drawing ?? canvas).innerHTML = renderSvg(plan, { grid, clearances: showClearances, labels: showLabels, storey, keepGridSpace: true, units, ...stage?.svgOptions(plan) });
   stage?.show(plan, storey);
   // Several plans share a page: give each SVG title a unique id and the figure's description.

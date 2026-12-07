@@ -45,6 +45,7 @@ import { DOOR_SWING, DoorStates, doorKey, swing, swingEase } from "./doors.js";
 import { kelvinColour, LAMP_TEMPERATURE, lampsOn, skyLight, sunColour, sunStrength } from "./daylight.js";
 import { normalizeDegrees, northVector, screenBearing, sunVector } from "./sun.js";
 import { GROUND_REACH, GroundMaterial } from "./ground.js";
+import { cutStorey, solidShown } from "./cut.js";
 import { deviceWantsOcclusion, occlusionFor } from "./shading.js";
 import type { Shading } from "./shading.js";
 import { SkyDome } from "./sky.js";
@@ -253,7 +254,7 @@ export interface ModelView {
 export interface ViewOptions {
   /** Show the storeys up to this one (index, lowest first); higher storeys are cut away. Default: all. */
   storey?: number;
-  /** Show the roof over the highest storey shown. Off by default, so its rooms can be seen from above. */
+  /** Show every roof and ceiling over the storeys shown. Off by default, so their rooms can be seen from above. */
   roof?: boolean;
   /** Light the model by the sun from here; without it a soft fixed light. Below the horizon nothing is sunlit. */
   sun?: ViewSun;
@@ -971,12 +972,11 @@ export class PlanViewer3D {
     this.options = options;
     const model = this.model;
     if (!model) return;
-    const highest = model.storeys.length - 1;
     // Walking, the whole house stands round you, roofed, with its doors open.
     const walking = this.walking !== undefined && !this.walking.arriving;
-    const cut = walking ? highest : Math.min(options.storey ?? highest, highest);
+    const cut = cutStorey(model.storeys.length, options.storey, walking);
     for (const bucket of this.buckets) {
-      const shown = bucket.storey < cut || (bucket.storey === cut && (!bucket.ceiling || options.roof === true || walking));
+      const shown = solidShown(bucket, cut, options.roof === true || walking);
       // A cut-away solid still shades what is below it; those that cast no shadow simply go.
       bucket.mesh!.material = shown ? this.materials.get(bucket.material)! : this.ghost;
       bucket.mesh!.visible = shown || !NO_SHADOW.has(bucket.material);

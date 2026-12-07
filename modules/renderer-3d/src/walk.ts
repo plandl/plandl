@@ -198,27 +198,31 @@ export class WalkWorld {
 
   /**
    * Where to start on a storey: the most open spot on its room floors (on its terraces, if it has no rooms), facing
-   * the longest clear view from there. Undefined when the storey has nowhere to stand.
+   * the longest clear view from there; on a site, the most open among its houses' rooms on that storey, so in the
+   * biggest. Undefined when the storey has nowhere to stand.
    */
   start(storey = 0): Walker | undefined {
-    const level = this.scene.storeys[storey]?.elevation;
-    if (level === undefined) return undefined;
-    const slabs = this.scene.solids.filter((solid) => solid.kind === "slab" && solid.storey === storey && Math.abs(solid.top - level) < 1);
+    const elevation = this.scene.storeys[storey]?.elevation;
+    if (elevation === undefined) return undefined;
+    // A storey's floor slabs. On a site each placed plan's stand at its own storey's height, which may not be the site's.
+    const slabs = this.scene.solids.filter((solid) => solid.kind === "slab" && solid.storey === storey && (Math.abs(solid.top - elevation) < 1 || solid.material === "floor"));
     const rooms = slabs.filter((solid) => solid.material === "floor");
     const floors = rooms.length > 0 ? rooms : slabs.filter((solid) => solid.material === "terrace" || solid.material === "carport");
-    let best: { x: number; y: number; room: number } | undefined;
+    let best: { x: number; y: number; level: number; room: number } | undefined;
     for (const solid of floors) {
+      const level = solid.top;
       const xs = solid.footprint.map((point) => point.x);
       const ys = solid.footprint.map((point) => point.y);
       for (let x = Math.min(...xs) + 125; x < Math.max(...xs); x += 250) {
         for (let y = Math.min(...ys) + 125; y < Math.max(...ys); y += 250) {
           if (!inside(solid.footprint, x, y) || Math.abs(this.floorAt(x, y, level) - level) > 1) continue;
           const room = this.clearance(x, y, level);
-          if (room > BODY_RADIUS && (!best || room > best.room + 1)) best = { x, y, room };
+          if (room > BODY_RADIUS && (!best || room > best.room + 1)) best = { x, y, level, room };
         }
       }
     }
     if (!best) return undefined;
+    const level = best.level;
     // Look the way that is clear the furthest, in 16 directions.
     let heading = Math.PI / 2;
     let furthest = -1;

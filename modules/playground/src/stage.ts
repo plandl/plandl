@@ -8,11 +8,13 @@ import { onShadingChange, shadingPreference } from "./shading-preference.js";
 import { dragCompass } from "./compass-drag.js";
 import { createSunPanel } from "./sun-panel.js";
 import { FullscreenToggle } from "./fullscreen.js";
+import { storeyIndex } from "./storey-picker.js";
 import type { SunView } from "./view-state.js";
 
 // The 2D / 3D switch and the Sun panel of one plan, shared by the plan viewers and the playground (controls.ts).
 // "3D" swaps the drawing for a three.js model you can orbit, pan and zoom, with "Roof", "Walk", "Top", "Reset view" and
-// full screen (fullscreen.ts) in the model's corner; the storey select cuts the model away above the storey chosen.
+// full screen (fullscreen.ts) in the model's corner; the storey select cuts the model away above the storey chosen
+// (on a site, above a level of all its houses), and Roof puts back every roof and ceiling over the storeys shown.
 // "Walk" puts you inside, at eye height, on that storey, with a hint along the model's top edge on how to move,
 // shown for a few seconds with a mouse and not at all on a touch screen.
 // Shading, in the ⋯ menu, turns the model's ambient occlusion on or off, or leaves it to the device (Auto); it applies
@@ -125,7 +127,7 @@ export class PlanStage {
     this.sunButton = button("plandl-3d-sun", "Sun", "Show the sun over the model, for a place, a day and a time", "☀");
     this.sunButton.setAttribute("aria-expanded", "false");
     this.fullscreen = new FullscreenToggle(this.box, (full) => this.fullscreenChanged(full));
-    this.roofButton = button("plandl-3d-roof", "Roof", "Roof: the roof and the ceiling over the highest storey shown", "");
+    this.roofButton = button("plandl-3d-roof", "Roof", "Roof: every roof and ceiling over the storeys shown", "");
     this.roofButton.querySelector("span")!.innerHTML = '<svg viewBox="0 0 16 16"><path d="M1.5 8.5 8 2.5l6.5 6M3.5 7v6.5h9V7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
     this.roofButton.setAttribute("aria-pressed", String(controls.roof.checked));
     camera.append(this.sunButton, this.roofButton, this.walkButton, top, reset, this.fullscreen.button);
@@ -199,6 +201,11 @@ export class PlanStage {
     if (on && restore) this.panel.restore();
     this.parts.redraw();
     this.turnCompass();
+  }
+
+  /** Whether the model is shown, not the drawing: a site's Storey select shows only then (storey-picker.ts). */
+  get threeD(): boolean {
+    return this.mode === "3d";
   }
 
   /** The stage's part of the figure's view (view-state.ts): 2D or 3D, Roof, the Sun panel, and how the model is seen. */
@@ -325,8 +332,8 @@ export class PlanStage {
   /** Called after each redraw with the plan drawn and the storey chosen (undefined for all). */
   show(plan: ResolvedPlan, storey?: string): void {
     this.plan = plan;
-    const index = storey === undefined ? undefined : plan.storeys?.findIndex((candidate) => candidate.name === storey);
-    const chosen = index === undefined || index < 0 ? undefined : index;
+    // A storey's name, or on a site a level (storey-picker.ts), as the index the model counts storeys by.
+    const chosen = storeyIndex(plan, storey);
     const moved = chosen !== this.storey;
     this.storey = chosen;
     // Choosing another storey while walking takes you there.

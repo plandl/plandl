@@ -173,7 +173,7 @@ export interface Solid {
   under?: Material;
   /** Index of the storey it belongs to, lowest first (0 for a plan without STOREY). */
   storey: number;
-  /** A roof or ceiling over its storey: hidden when the storeys are cut away at that storey, unless the roof is shown. */
+  /** A roof or ceiling over its storey, with nothing above it: hidden unless the roof is shown (cut.ts). */
   ceiling?: boolean;
   /** Floor polygon, plan millimetres. */
   footprint: Point[];
