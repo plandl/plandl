@@ -1145,11 +1145,11 @@ export class PlanViewer3D {
     else this.fly(this.homeCamera(), VIEW_FLIGHT);
   }
 
-  /** Looks straight down on the plan, top of the drawing up, moving there smoothly. */
-  topView(): void {
+  /** Looks straight down on the plan, top of the drawing up, moving there smoothly, or at once when `instant`. */
+  topView(instant = false): void {
     if (!this.model) return;
     if (this.walking) this.stopWalk("top");
-    else this.fly(this.topCamera(), VIEW_FLIGHT);
+    else this.fly(this.topCamera(), instant ? 0 : VIEW_FLIGHT);
   }
 
   /**
