@@ -2,6 +2,8 @@
 title: Table shapes
 seoTitle: "Table shapes: rectangular, round and oval tables"
 description: "PlanDL dining table shapes: a rectangle, a round table for 4, an oval for 6 and a small round table against a wall, each with the clear floor its chairs need."
+images: ["/og/examples/table-shapes.png"]
+imageAlt: "PlanDL plan of four dining rooms either side of a hall, one table shape in each: a rectangular and an oval table along the top, a round table and a small round table against its wall along the bottom"
 ---
 
 {{< plandl-view name="table-shapes" alt="PlanDL plan of four dining rooms either side of a hall, one table shape in each: a rectangular and an oval table along the top, a round table and a small round table against its wall along the bottom" source=true >}}

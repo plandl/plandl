@@ -5,6 +5,8 @@ description: "A square single-storey PlanDL house converted from a raster floor 
 aliases:
   - /reference-house/
   - /examples/reference-house/
+images: ["/og/examples/three-bedroom-house.png"]
+imageAlt: "PlanDL plan of a square single-storey three-bedroom house"
 ---
 
 {{< plandl-view name="three-bedroom-house" alt="PlanDL plan of a square single-storey three-bedroom house" source=true >}}

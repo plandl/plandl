@@ -9,6 +9,8 @@ plate: after.svg
 teaser: "`check` now models the free floor that furniture, doors and windows need, and keeps everything else out of it."
 sidebar:
   hide: true
+images: ["/og/blog/clearances.png"]
+imageAlt: "A small flat drawn by PlanDL with clearances shaded: a galley kitchen, a bedroom and a desk, with nothing standing in the free floor furniture needs"
 ---
 
 {{< review-style >}}

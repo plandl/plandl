@@ -2,6 +2,8 @@
 title: Shower shapes
 seoTitle: "Shower shapes: quadrant, pentagon and walk-in"
 description: "PlanDL shower shapes side by side: tray, quadrant, offset quadrant, pentagon, corner and walk-in showers, each with the clear floor its entry needs."
+images: ["/og/examples/shower-shapes.png"]
+imageAlt: "PlanDL plan of six shower rooms on either side of a deck, one shower shape in each: a plain tray, a quadrant and an offset quadrant along the top, a pentagon, a corner shower and a walk-in along the bottom"
 ---
 
 {{< plandl-view name="shower-shapes" alt="PlanDL plan of six shower rooms on either side of a deck, one shower shape in each: a plain tray, a quadrant and an offset quadrant along the top, a pentagon, a corner shower and a walk-in along the bottom" source=true >}}

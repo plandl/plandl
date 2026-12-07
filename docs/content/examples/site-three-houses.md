@@ -2,6 +2,8 @@
 title: Three houses on a plot
 seoTitle: "Site plan: three houses placed by their hash"
 description: "A PlanDL site plan that places three house plans by their hash, one as written, one turned and one mirrored and turned, between a shared path and garden."
+images: ["/og/examples/site-three-houses.png"]
+imageAlt: "PlanDL plan: a 42 by 22 metre plot with a shared path along the bottom and a shared garden along the top, and three houses between them: a small house with a carport, a two-storey house turned a quarter, and a house mirrored and turned"
 ---
 
 {{< plandl-view name="site-three-houses" alt="A 42 by 22 metre plot with a shared path along the bottom and a shared garden along the top, and three houses between them: a small house with a carport, a two-storey house turned a quarter, and a house mirrored and turned" source=true >}}

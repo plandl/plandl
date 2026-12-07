@@ -4,6 +4,8 @@ seoTitle: "Open plan: living room and kitchen floor plan"
 description: "An open-plan living room and kitchen in PlanDL: a door placed by the compiler, room types, required kitchen fixtures, and values written by plandl infer."
 aliases:
   - /open-plan/
+images: ["/og/examples/open-plan.png"]
+imageAlt: "PlanDL plan: open living room and kitchen"
 ---
 
 {{< plandl-view name="open-plan" alt="Open living room and kitchen" source=true >}}

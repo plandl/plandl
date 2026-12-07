@@ -11,6 +11,8 @@ sidebar:
   hide: true
 aliases:
   - /history/raster-to-plandl/
+images: ["/og/blog/raster-to-plandl.png"]
+imageAlt: "Plan A converted from a raster image into PlanDL: ten rooms around a central living room"
 ---
 
 {{< review-style >}}

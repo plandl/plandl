@@ -9,6 +9,8 @@ plate: site-three-houses.svg
 teaser: "A fenced `PLOT` with gates, walkways and plants, and site plans that place whole houses by the hash of their text."
 sidebar:
   hide: true
+images: ["/og/blog/plots-gardens-sites.png"]
+imageAlt: "A PlanDL site plan: three houses placed by their hash between a shared path and a shared garden"
 ---
 
 {{< review-style >}}

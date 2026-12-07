@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";
+import { checkImageReferences, resetImages, writeBlogImages, writeExampleImage } from "./og-images.mjs";
 import { editorUrl, examples, planBytes, planId, readStoredIds, sitePlans, stepsDirectory } from "./plandl-com.mjs";
 
 const cli = "modules/cli/dist/cli.js";
@@ -8,6 +9,7 @@ const outputDirectory = "docs/static/examples";
 // Generated output only (gitignored): start clean so removed examples are not published.
 rmSync(outputDirectory, { recursive: true, force: true });
 mkdirSync(outputDirectory, { recursive: true });
+resetImages();
 
 function checkAndCompile(source, output, { strict = true } = {}) {
   // Examples must pass with no warnings; tutorial steps may have warnings, which the page shows.
@@ -36,6 +38,8 @@ for (const example of examples) {
   // The Inferred and Check tabs of the example's Source panel (plandl-view with source=true).
   writeInferredAndCheck(`examples/${example}.plandl`, `${outputDirectory}/${example}`);
   writePlaced(example);
+  // The page's social preview (og:image), docs/static/og/examples/<example>.png.
+  writeExampleImage(example, `examples/${example}.plandl`, `${outputDirectory}/${example}.svg`);
 }
 
 // A site places plans by their hash. The viewer cannot look for them, so the texts of the plans an example places go in
@@ -82,6 +86,7 @@ function changedLines(before, after) {
 const stepsOutput = `${outputDirectory}/step-by-step`;
 mkdirSync(stepsOutput, { recursive: true });
 let previous;
+let previousFile;
 for (const file of readdirSync(stepsDirectory).filter((name) => name.endsWith(".plandl")).sort()) {
   const step = file.replace(/\.plandl$/, "");
   const source = `${stepsDirectory}/${file}`;
@@ -92,7 +97,14 @@ for (const file of readdirSync(stepsDirectory).filter((name) => name.endsWith(".
   // The first step's changes are all of its lines.
   writeFileSync(`${stepsOutput}/${step}.diff`, changedLines(previous ?? "", text));
   previous = text;
+  previousFile = file;
 }
+// The step-by-step page's social preview is the finished house, its last step.
+writeExampleImage("step-by-step", `${stepsDirectory}/${previousFile}`, `${stepsOutput}/${previousFile.replace(/\.plandl$/, "")}.svg`);
+
+// Every blog post's social preview, from its plate; then every page's images front matter must name a file that exists.
+writeBlogImages();
+checkImageReferences();
 
 // The plandl.com id of every plan the site shows (the hash of the bytes scripts/upload-plans.mjs uploads), and whether the
 // last upload confirmed plandl.com stores it. The plan viewers (partials/plandl-view.html) link stored plans to the editor.

@@ -9,6 +9,8 @@ plate: house.svg
 teaser: "Claude Code with the PlanDL skill designs a 110 m² house in four minutes: one error, then three warnings, then a clean plan."
 sidebar:
   hide: true
+images: ["/og/blog/agents.png"]
+imageAlt: "The house Claude Code designed with the PlanDL skill: three bedrooms, a family bathroom, a shower room, a WC and utility room, and a large living, dining and kitchen area off a straight hall"
 ---
 
 {{< review-style >}}

@@ -2,6 +2,8 @@
 title: Diagonal walls
 seoTitle: "Diagonal walls: half rooms with angled walls"
 description: "A PlanDL floor plan with two diagonal walls: an inner one at an angle between bedroom and living room, and an outer one that cuts off a corner, with a window."
+images: ["/og/examples/diagonal-walls.png"]
+imageAlt: "PlanDL plan: a small house with a bedroom, hall and bathroom along the bottom, a kitchen and living room above, an angled wall with a door between the bedroom and the living room, and the top-right corner of the house cut off by a diagonal wall with a window"
 ---
 
 {{< plandl-view name="diagonal-walls" alt="A small house with a bedroom, hall and bathroom along the bottom, a kitchen and living room above, an angled wall with a door between the bedroom and the living room, and the top-right corner of the house cut off by a diagonal wall with a window" source=true >}}
