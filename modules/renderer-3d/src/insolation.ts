@@ -1,4 +1,4 @@
-import { allSpaces, openingHeights, openingInward, spaceContains, spaceOutline, storeyPlan, DEFAULT_STOREY_HEIGHT } from "@plandl/core";
+import { allSpaces, openingHeights, openingInward, spaceContains, spaceOutline, storeyPlan, windowGlass, DEFAULT_STOREY_HEIGHT } from "@plandl/core";
 import type { Point, ResolvedOpening, ResolvedPlan, ResolvedRoom } from "@plandl/core";
 import { clipConvex, EPSILON, tidy } from "./geometry.js";
 import { sunVector } from "./sun.js";
@@ -55,7 +55,7 @@ export function sunPatches(plan: ResolvedPlan, position: { azimuth: number; alti
       const id = `${Math.round(opening.start.x)},${Math.round(opening.start.y)},${Math.round(opening.end.x)},${Math.round(opening.end.y)}`;
       if (seen.has(id)) continue;
       seen.add(id);
-      const patch = throughOpening(opening, interior, travel, reach, opening.type === "WINDOW" ? [heights.sill, heights.head] : [0, heights.opening]);
+      const patch = throughOpening(opening, interior, travel, reach, opening.type === "WINDOW" ? [windowGlass(opening, heights).sill, heights.head] : [0, heights.opening]);
       for (const piece of patch) patches.push({ ...(name !== undefined ? { storey: name } : {}), ...piece, line: opening.location.line });
     }
   }

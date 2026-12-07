@@ -29,9 +29,9 @@ A plan states one height: each `STOREY`'s floor-to-floor `HEIGHT`. The [3D view]
 | Floor slab | 250mm | The floor structure at the bottom of each storey, inside its `HEIGHT`: a 3m storey has a 2.75m ceiling |
 | Door head | 2100mm | Top of a `DOOR` |
 | Opening head | 2100mm | Top of a doorless `OPENING` |
-| Window sill | 900mm | Bottom of a `WINDOW`'s glass |
+| Window sill | 900mm | Bottom of a `WINDOW`'s glass; a `TALL=TRUE` window's glass reaches the floor |
 | Window head | 2100mm | Top of a `WINDOW`'s glass, level with the door heads |
-| Balcony guard | 1000mm | On the open edges of a `TERRACE` above the first storey |
+| Balcony guard | 1000mm | On the open edges of a `TERRACE` above the first storey, and across a tall window above it with no floor outside |
 | Carport | 2400mm | Underside of a carport's roof, which is 150mm thick |
 | Fence | 1200mm | Top of a `PLOT`'s fence, board or open (`FENCE=OPEN`), on posts 100mm taller |
 
@@ -117,7 +117,7 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `TREE`, `BUSH`, `FLOWERS` | none | a tree's crown is overhead and only its 400mm trunk stands on the ground, so furniture may stand under it, but not a `BARBECUE` |
 | `BARBECUE` | 600mm | on every side, with the corners: anything that burns keeps away, a house wall, a bush or a tree's crown included, and the cook stands in front |
 | `DOOR`, `OPENING` | 800mm | on each side that has a space, as wide as the opening; on the side a door swings into, at least as deep as the leaf is wide (`WIDTH` − 100mm), so it covers the swing; a car may stand in a garage door's landing |
-| `WINDOW` | 600mm | in front, kept free of tall furniture (`WARDROBE`, `FRIDGE`) only |
+| `WINDOW` | 600mm | in front, kept free of tall furniture (`WARDROBE`, `FRIDGE`) only; of all furniture for a `TALL=TRUE` window |
 
 ### Shaped showers
 

@@ -1374,7 +1374,7 @@ function checkCollisions(plan: ResolvedPlan): void {
   const describeDoor = (opening: ResolvedOpening): string =>
     `the door on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`;
   const describeOpening = (opening: ResolvedOpening): string =>
-    `the ${opening.overhead ? `${opening.overhead} garage door` : opening.type.toLowerCase()} on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`;
+    `the ${opening.overhead ? `${opening.overhead} garage door` : opening.tall ? "tall window" : opening.type.toLowerCase()} on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`;
 
   for (let first = 0; first < plan.furniture.length; first += 1) {
     for (let second = first + 1; second < plan.furniture.length; second += 1) {
@@ -1409,7 +1409,8 @@ function checkCollisions(plan: ResolvedPlan): void {
   // --- clearances: the floor furniture, doors and windows need to be used ---
   // Clearances may overlap each other, but no other furniture may stand in one and none may run into a wall.
   // Kitchen units, or wardrobes, on perpendicular walls meet in the corner of an L and do not block each other.
-  // A window's clearance is only blocked by tall furniture: a desk, a bed or a counter may stand under a window.
+  // A window's clearance is only blocked by tall furniture: a desk, a bed or a counter may stand under a window. A
+  // TALL window's glass reaches the floor, so nothing stands under it and any piece blocks it.
   type Owner = { describe: string; location: SourceLocation; clearance: ResolvedClearance[]; item?: ResolvedFurniture; opening?: ResolvedOpening };
   const owners: Owner[] = [
     ...plan.furniture.map((item): Owner => ({ describe: describeFurniture(item), location: item.location, clearance: item.clearance, item })),
@@ -1445,7 +1446,7 @@ function checkCollisions(plan: ResolvedPlan): void {
   const kind = (owner: Owner): string => owner.opening && owner.opening.type !== "WINDOW" ? "landing" : "clearance";
   const blocks = (owner: Owner, other: ResolvedFurniture): boolean => {
     if (owner.item === other) return false;
-    if (owner.opening?.type === "WINDOW") return TALL_FURNITURE.includes(other.type);
+    if (owner.opening?.type === "WINDOW") return owner.opening.tall === true || TALL_FURNITURE.includes(other.type);
     // A car drives through a garage door, so it may stand in the landing behind it.
     if (owner.opening?.overhead && other.type === "CAR") return false;
     const item = owner.item;
@@ -1472,9 +1473,11 @@ function checkCollisions(plan: ResolvedPlan): void {
       }
       const area = hits.reduce((sum, hit) => sum + hit.area, 0);
       const first = hits[0]!.clearance;
-      const why = owner.opening?.type === "WINDOW"
-        ? ` Tall furniture in front of a window blocks the light and the reach to open it; keep ${other.type} ${mm(first.depth)} away from it.`
-        : "";
+      const why = owner.opening?.tall
+        ? ` A tall window's glass reaches the floor, so nothing stands under it; keep ${other.type} ${mm(first.depth)} away from it, or write CLEARANCE=0 on the window if it is fixed glass.`
+        : owner.opening?.type === "WINDOW"
+          ? ` Tall furniture in front of a window blocks the light and the reach to open it; keep ${other.type} ${mm(first.depth)} away from it.`
+          : "";
       warn(
         plan,
         "CLEARANCE_BLOCKED",

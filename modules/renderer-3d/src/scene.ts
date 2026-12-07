@@ -15,6 +15,7 @@ import {
   openingHeights,
   openingInward,
   POOL_WATER_DROP,
+  spaceContains,
   TREE_CROWN_BASE,
   TREE_TRUNK,
   RAILING_HEIGHT,
@@ -23,7 +24,8 @@ import {
   spaceOutline,
   storeyPlan,
   treadsPerFlight,
-  wallPoints
+  wallPoints,
+  windowGlass
 } from "@plandl/core";
 import type { FurnitureType, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType } from "@plandl/core";
 import { chairsOf, furnitureParts } from "./furniture.js";
@@ -838,7 +840,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       };
       for (const [cut, { from, to, opening }] of openingsIn(wall, openings).entries()) {
         if (from > cursor + EPSILON) piece(`:${cut}`, cursor, from, L, top);
-        if (opening.type === "WINDOW") piece(`:${cut}:sill`, from, to, L, L + heights.sill);
+        if (opening.type === "WINDOW" && !opening.tall) piece(`:${cut}:sill`, from, to, L, L + heights.sill);
         const head = opening.type === "WINDOW" ? heights.head : opening.type === "DOOR" ? heights.door : heights.opening;
         piece(`:${cut}:head`, from, to, L + head, top);
         cursor = Math.max(cursor, to);
@@ -881,7 +883,18 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
         add({ id: `door${line}`, kind: "door", material: "door", storey: index, footprint: frame(0, width, face - GARAGE_DOOR_PANEL, face), bottom: L, top: L + heights.door, parts, open });
       } else if (opening.type === "WINDOW") {
         if (index === 0) spills.push({ footprint: frame(width + GLOW_SPREAD, -GLOW_SPREAD, -opening.faces.outside - 20, -opening.faces.outside - 20 - GLOW_DEPTH), storey: index, window: `window${line}`, floor: L });
-        add({ id: `window${line}`, kind: "window", material: "glass", storey: index, footprint: frame(0, width, middle - 12, middle + 12), bottom: L + heights.sill, top: L + heights.head, parts: windowParts(part, width, middle, opening.faces, heights) });
+        const glass = windowGlass(opening, heights);
+        add({ id: `window${line}`, kind: "window", material: "glass", storey: index, footprint: frame(0, width, middle - 12, middle + 12), bottom: L + glass.sill, top: L + glass.head, parts: windowParts(part, width, middle, opening.faces, glass) });
+        // A tall window above the first storey with no floor outside it (a French window onto the drop) has a guard
+        // across it outside, as high as a balcony's: a Juliet balcony.
+        if (opening.tall && index > 0) {
+          const inward = openingInward(opening);
+          const out = opening.faces.outside + 300;
+          const probe = { x: (opening.start.x + opening.end.x) / 2 - inward.x * out, y: (opening.start.y + opening.end.y) / 2 - inward.y * out };
+          if (!allSpaces(storey.part).some((space) => space.type !== "VOID" && spaceContains(space, probe))) {
+            add({ id: `window${line}:guard`, kind: "railing", material: "railing", storey: index, footprint: frame(0, width, -opening.faces.outside - 45, -opening.faces.outside - 5), bottom: L, top: L + RAILING_HEIGHT });
+          }
+        }
       } else if (opening.type === "DOOR") {
         // The frame lines the reveal: a jamb each side and a head over the leaf, the wall's full thickness. A casing
         // covers the joint between frame and wall on each cased face, leaving a little of the frame showing. The jambs'

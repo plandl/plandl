@@ -237,7 +237,7 @@ DOOR WALL=Bedroom_LEFT OFFSET=1m WIDTH=0.8m HINGE=LEFT OPENING=INWARD
 OPENING WALL=Living_LEFT OFFSET=1m WIDTH=3m
 ```
 
-Openings use the same wall coordinates as furniture. `CURTAINS=TRUE` hangs curtains at a window: they take 150 mm from the wall and run 200 mm past each side, and furniture may not stand there. `HINGE` is `LEFT` or `RIGHT` as seen from inside the named room and defaults to `LEFT`. `OPENING` is `INWARD` or `OUTWARD` relative to that room and defaults to `INWARD`. `TYPE=SECTIONAL`, `ROLLER`, or `TILT` makes a door a garage door, which opens overhead with no hinge or swing: `DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm TYPE=SECTIONAL`.
+Openings use the same wall coordinates as furniture. `TALL=TRUE` takes a window's glass down to the floor, a French window or a floor-to-ceiling pane; nothing may stand in front of it. `CURTAINS=TRUE` hangs curtains at a window: they take 150 mm from the wall and run 200 mm past each side, and furniture may not stand there. `HINGE` is `LEFT` or `RIGHT` as seen from inside the named room and defaults to `LEFT`. `OPENING` is `INWARD` or `OUTWARD` relative to that room and defaults to `INWARD`. `TYPE=SECTIONAL`, `ROLLER`, or `TILT` makes a door a garage door, which opens overhead with no hinge or swing: `DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm TYPE=SECTIONAL`.
 
 A door on an inner wall generates a mirrored definition for the adjoining room. The compass side, hinge, and swing are reversed, and the offset is recomputed from the adjoining room's inner wall face. Resolved JSON includes explicit and inferred openings with an `inferred` flag. Leading `INFER DOOR`, `INFER WINDOW`, and `INFER OPENING` definitions are also accepted for generated source.
 
