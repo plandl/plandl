@@ -7,6 +7,7 @@ import { gridPreference, setGridPreference } from "./grid-preference.js";
 import { figureStage } from "./stage.js";
 import { syncStoreyPicker } from "./storey-picker.js";
 import { onUnitsChange, unitsPreference } from "./units-preference.js";
+import type { PlanViewHandle, PlanViewState } from "./view-state.js";
 
 // Renders every <figure class="plandl-view" data-source="..."> on the page in the browser, with the controls of
 // _partials/plandl-controls.html (controls.ts) under it, in one line.
@@ -19,6 +20,7 @@ import { onUnitsChange, unitsPreference } from "./units-preference.js";
 // An example with a "Source" button has no Rotate or Mirror: the button opens and closes the panel of Source, Inferred
 // and Check tabs under its figure, which describe the plan as written.
 // "Open in editor" (only on plans stored on plandl.com) always opens the plan as written; its title says so while turned.
+// Each figure carries `plandlView` (view-state.ts): its whole view as JSON, and a way to show a view, for links to it.
 
 const views = [...document.querySelectorAll<HTMLElement>(".plandl-view[data-source]")];
 const controls = views.map((view) => planControls(view));
@@ -199,6 +201,69 @@ views.forEach((view, index) => {
     mirrorButton.setAttribute("aria-pressed", String(orientation.mirror));
     render(view, index, showGrid);
   });
+});
+
+views.forEach((view, index) => {
+  const control = controls[index];
+  const stage = stages[index];
+  if (!control || !stage) return;
+  const orientation = orientations[index]!;
+  const handle: PlanViewHandle = {
+    state(): PlanViewState {
+      const { mode, roof, sun, model } = stage.view();
+      const state: PlanViewState = {
+        mode,
+        rotate: orientation.rotate,
+        mirror: orientation.mirror,
+        grid: showGrid,
+        labels: showLabels,
+        clearances: showClearances,
+        units,
+        roof
+      };
+      const storey = control.storeySelect && control.storeyLabel && !control.storeyLabel.hidden ? control.storeySelect.value : "";
+      if (storey) state.storey = storey;
+      if (sun) state.sun = sun;
+      if (model?.camera) state.camera = model.camera;
+      if (model?.walk) state.walk = model.walk;
+      if (model?.doors) state.doors = model.doors;
+      return state;
+    },
+    async apply(state: Partial<PlanViewState>): Promise<void> {
+      if (state.rotate !== undefined) {
+        orientation.rotate = (((Math.round(state.rotate / 90) * 90) % 360) + 360) % 360;
+        if (control.rotate) control.rotate.title = orientation.rotate === 0 ? "Rotate 90° clockwise" : `Turned ${orientation.rotate}° clockwise; rotate another 90°`;
+      }
+      if (state.mirror !== undefined) {
+        orientation.mirror = state.mirror;
+        control.mirror?.setAttribute("aria-pressed", String(orientation.mirror));
+      }
+      // Page-wide, as when the reader sets them, but not remembered for the site.
+      if (state.grid !== undefined) showGrid = state.grid;
+      if (state.labels !== undefined) showLabels = state.labels;
+      if (state.clearances !== undefined) showClearances = state.clearances;
+      if (state.units !== undefined) units = state.units;
+      for (const other of present) {
+        other.labels.checked = showLabels;
+        other.clearances.checked = showClearances;
+        showUnits(other.units, units);
+      }
+      if (state.storey !== undefined && control.storeySelect) control.storeySelect.value = state.storey;
+      renderAll(showGrid);
+      const model = {
+        ...(state.camera ? { camera: state.camera } : {}),
+        ...(state.walk ? { walk: state.walk } : {}),
+        ...(state.doors ? { doors: state.doors } : {})
+      };
+      await stage.applyView({
+        ...(state.mode ? { mode: state.mode } : {}),
+        ...(state.roof !== undefined ? { roof: state.roof } : {}),
+        ...("sun" in state ? { sun: state.sun } : {}),
+        ...(Object.keys(model).length > 0 ? { model } : {})
+      });
+    }
+  };
+  (view as HTMLElement & { plandlView?: PlanViewHandle }).plandlView = handle;
 });
 
 renderAll(showGrid);
