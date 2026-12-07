@@ -1,8 +1,8 @@
 /* The controls under a plan (_partials/plandl-controls.html, modules/playground/src/controls.ts and stage.ts), the same
    under the plan viewers and in the playground, with the 3D view and the Sun panel. Tokens come from css/tokens.css.
    One line that never wraps: 2D / 3D and Sun by name, then Storey, which gives way when space runs short; at the right
-   the Grid, Labels and Clearances icons, Source, and the ⋯ menu with Rotate, Mirror, m / ft and Open in
-   editor. Only the icons change with the mode, and they sit right of everything else, so nothing moves. */
+   the Grid, Labels and Clearances icons, Source, and the ⋯ menu with Rotate, Mirror, m / ft, Shading (3D) and Open
+   in editor. Only the icons change with the mode, and they sit right of everything else, so nothing moves. */
 
 .plandl-controls {
   margin-top: var(--space-2xs);
@@ -259,7 +259,8 @@ details.plandl-source-panel > summary span {
 .plandl-menu-item > span[aria-hidden="true"]:first-child { width: 1.2em; text-align: center; }
 .plandl-menu-item[aria-pressed="true"]::after { content: "✓"; margin-left: auto; color: var(--color-accent-deep); }
 
-.plandl-menu-units {
+/* A label and a switch on one line of the menu: Units, Shading. The label dims with the switch (Units in 3D, Shading in 2D). */
+.plandl-menu-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -268,6 +269,8 @@ details.plandl-source-panel > summary span {
   padding: 0 var(--space-md);
   color: var(--color-ink);
 }
+
+.plandl-menu-row:has(button:disabled) > span:first-child { opacity: 0.45; }
 
 /* Source is in the line on a wide screen, and in the menu on a phone. */
 .plandl-source-item { display: none; }
