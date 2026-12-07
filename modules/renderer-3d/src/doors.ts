@@ -1,8 +1,9 @@
 import type { Solid } from "./scene.js";
 
-// Which doors stand open in the 3D view. Every door that opens and shuts (a hinged door or a garage door, not a gate)
-// stands shut from outside and open while walking, until a reader clicks its handle: from then on it keeps the state
-// they gave it, from outside and walking alike. Plain data, so it is tested without a browser.
+// Which doors stand open in the 3D view. Every door of a house that opens and shuts (a hinged door or a garage door, not
+// a gate) stands shut from outside and open while walking, and a car's doors stand shut, until a reader clicks a handle:
+// from then on the door keeps the state they gave it, from outside and walking alike. Plain data, so it is tested
+// without a browser.
 
 /** How long a door takes to swing open or shut, ms. */
 export const DOOR_SWING = 650;
@@ -16,6 +17,11 @@ export function doorKey(door: Solid): string {
   const x = door.footprint.reduce((sum, point) => sum + point.x, 0) / n;
   const y = door.footprint.reduce((sum, point) => sum + point.y, 0) / n;
   return `${door.storey}:${Math.round(x)}:${Math.round(y)}`;
+}
+
+/** Whether a door stands open while walking until a reader shuts it: a house's doors do; a car's stay shut. */
+export function opensForWalkers(door: Solid): boolean {
+  return door.kind === "door";
 }
 
 /** The doors a reader has opened or shut, by key; the rest stand as the view has them. */

@@ -22,7 +22,7 @@ import {
   WALL_CABINET_BOTTOM
 } from "@plandl/core";
 import type { LocalPoint, Point, ResolvedFurniture } from "@plandl/core";
-import { car } from "./car.js";
+import { type CarDoor, carParts } from "./car.js";
 import { hash } from "./mesh.js";
 import type { Form, Material, Part } from "./scene.js";
 
@@ -875,12 +875,13 @@ function flowers(frame: LocalFrame, H: number): Part[] {
 
 /**
  * The parts of one piece: `main` for its WIDTH x DEPTH, and `attached` for each of its attachedParts in order (a bed's
- * nightstands, a sofa's wing). A tree's trunk is a solid of its own: `trunk`.
+ * nightstands, a sofa's wing). A tree's trunk is a solid of its own: `trunk`; so is each of a car's `doors`.
  */
 export interface FurnitureParts {
   main: Part[];
   attached: Part[][];
   trunk?: Part[];
+  doors?: CarDoor[];
 }
 
 /** `ceiling`: how high the storey's ceiling is above `floor`, which a wall unit stops under and a hood's chimney reaches. */
@@ -922,7 +923,10 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
     case "BATHTUB": return main(bathtub(frame, H));
     case "SHOWER": return main(shower(item, floor, H));
     case "LOUNGER": return main(lounger(frame, H));
-    case "CAR": return main(car(frame, H));
+    case "CAR": {
+      const { body, doors } = carParts(frame, H);
+      return { main: body, attached: attached.map(() => []), doors };
+    }
     case "BENCH": return main(bench(frame, H));
     case "HEATER": return main(heater(frame, H));
     case "BARBECUE": return main(barbecue(frame, H));

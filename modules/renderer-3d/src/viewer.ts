@@ -41,7 +41,7 @@ import { hash, planarUvs, prism, shaped, triangles } from "./mesh.js";
 import type { MeshSink } from "./mesh.js";
 import type { Point } from "@plandl/core";
 import type { Material, Part, Scene3D, Solid } from "./scene.js";
-import { DOOR_SWING, DoorStates, doorKey, swing, swingEase } from "./doors.js";
+import { DOOR_SWING, DoorStates, doorKey, opensForWalkers, swing, swingEase } from "./doors.js";
 import { kelvinColour, LAMP_TEMPERATURE, lampsOn, skyLight, sunColour, sunStrength } from "./daylight.js";
 import { normalizeDegrees, northVector, screenBearing, sunVector } from "./sun.js";
 import { GROUND_REACH, GroundMaterial } from "./ground.js";
@@ -735,12 +735,12 @@ export class PlanViewer3D {
   }
 
   /**
-   * Sets where each door is heading: as the reader left it, else open while walking and shut from outside. `instant`
-   * puts it there at once (a new model); otherwise it swings there.
+   * Sets where each door is heading: as the reader left it, else a house's open while walking and shut from outside,
+   * and a car's shut. `instant` puts it there at once (a new model); otherwise it swings there.
    */
   private aimDoors(walking: boolean, instant: boolean): void {
     for (const door of this.doors) {
-      door.target = this.doorStates.isOpen(door.key, walking) ? 1 : 0;
+      door.target = this.doorStates.isOpen(door.key, walking && opensForWalkers(door.solid)) ? 1 : 0;
       this.walking?.world.shut(door.solid, door.target < 1);
       if (instant) {
         door.openness = door.target;

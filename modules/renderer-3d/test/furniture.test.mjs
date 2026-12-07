@@ -233,7 +233,7 @@ test("a loft stays inside its box, faces out whichever way its footprint runs, a
   assert.equal(none.positions.length, 0);
 });
 
-test("a car of any size stays in its footprint and under its height, but for its mirrors and handles", () => {
+test("a car of any size, its doors shut, stays in its footprint and under its height, but for its mirrors and handles", () => {
   for (const [W, L] of [[1800, 4700], [1700, 4200], [1900, 5000], [1600, 3500], [2200, 6000]]) {
     for (const mirrored of [false, true]) {
       // Its wall along y = 0, the car reaching into the room along y, nose at the wall.
@@ -253,7 +253,7 @@ test("a car of any size stays in its footprint and under its height, but for its
         const xs = part.footprint.map((point) => point.x);
         if (Math.min(...xs) < -3 || Math.max(...xs) > W + 3) assert.ok(part.material === "metal" || part.top - part.bottom < 150, `${W}x${L}: a ${part.material} part stands out past the side`);
       }
-      assert.ok(triangles < 6000, `${W}x${L}: ${triangles} triangles`);
+      assert.ok(triangles < 6500, `${W}x${L}: ${triangles} triangles`);
       // Round wheels on the ground, and lamps at both ends.
       const tyres = parts.filter((part) => part.form?.shape === "roller" && part.bottom <= 0.5);
       assert.equal(tyres.length, 4);
