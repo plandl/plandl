@@ -1,6 +1,6 @@
 # PlanDL
 
-**Documentation, examples and a live playground: [plandl.org](https://plandl.org/).** The whole language for an agent's prompt: [plandl.org/spec.txt](https://plandl.org/spec.txt).
+**Documentation, examples and a live playground: [plandl.org](https://plandl.org/).** For an agent's prompt, the whole language: [plandl.org/spec.txt](https://plandl.org/spec.txt), and what `check` expects of a plan: [plandl.org/guide.txt](https://plandl.org/guide.txt).
 
 <table>
   <tr>
@@ -27,6 +27,7 @@ Run the CLI, the [`plandl` npm package](https://www.npmjs.com/package/plandl), w
 
 ```sh
 npx plandl spec                          # the whole language, compact enough for a prompt
+npx plandl guide                         # what check expects: sizes, room rules, clearances, warnings
 npx plandl check house.plandl            # errors, warnings and a room table (alias: lint)
 npx plandl png house.plandl              # writes house.png, 1600px wide
 npx plandl png house.plandl --units us   # areas in ft², lengths in feet and inches
