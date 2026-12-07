@@ -67,8 +67,9 @@ export class WalkWorld {
   private readonly blocks: Block[];
 
   constructor(private readonly scene: Scene3D) {
-    // Glass and guards are see-through but solid; door leaves are open; a pool's water is walked round, never on.
-    this.blocks = scene.solids.filter((solid) => !(solid.kind === "door" && solid.material === "door")).map((solid) => {
+    // Glass and guards are see-through but solid; door leaves are open; a pool's water is walked round, never on. A
+    // pitched roof is out of reach over the top ceiling, and its box is no shape to stand on.
+    this.blocks = scene.solids.filter((solid) => !(solid.kind === "door" && solid.material === "door") && !solid.surfaces).map((solid) => {
       const xs = solid.footprint.map((point) => point.x);
       const ys = solid.footprint.map((point) => point.y);
       return { solid, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };

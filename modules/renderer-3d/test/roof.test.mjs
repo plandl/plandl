@@ -1,0 +1,289 @@
+// node --test modules/renderer-3d/test/roof.test.mjs (after npm run build): the straight-skeleton roof prototype.
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+import { parsePlan } from "@plandl/parser";
+import { resolvePlan } from "@plandl/core";
+import { offsetRings, straightSkeleton, unionOutline } from "../dist/roof-skeleton.js";
+import { buildRoofs } from "../dist/roof.js";
+import { triangles } from "../dist/mesh.js";
+import { buildScene, WalkWorld } from "@plandl/renderer-3d";
+
+const R = (x0, y0, x1, y1) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+const P = (...xy) => xy.reduce((points, value, index) => (index % 2 ? [...points.slice(0, -1), { x: points.at(-1), y: value }] : [...points, value]), []);
+const ones = (rings, w = 1) => rings.map((ring) => ring.map(() => w));
+
+function area2d(points) {
+  let sum = 0;
+  points.forEach((a, i) => {
+    const b = points[(i + 1) % points.length];
+    sum += a.x * b.y - b.x * a.y;
+  });
+  return sum / 2;
+}
+
+/** Runs a skeleton and checks what every roof must satisfy, returning the result. */
+function roof(rings, weights = ones(rings), options = {}) {
+  const result = straightSkeleton(rings, { weights, ...options });
+  for (const facet of result.facets) {
+    const ring = rings[facet.ring];
+    const a = ring[facet.edge];
+    const b = ring[(facet.edge + 1) % ring.length];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const w = weights[facet.ring][facet.edge];
+    for (const p of facet.points) {
+      // On its edge's plane: as far in from the edge's line as the weight times its height.
+      const inward = ((p.x - a.x) * -(b.y - a.y) + (p.y - a.y) * (b.x - a.x)) / length;
+      assert.ok(Math.abs(inward - w * p.z) < 1e-6, `facet of edge ${facet.ring}:${facet.edge} leaves its plane: ${inward} vs ${w * p.z}`);
+      assert.ok(p.z >= -1e-9);
+    }
+    // Sloping facets face up.
+    if (w > 0) assert.ok(area2d(facet.points) > -1e-9, "a sloping facet faces down");
+  }
+  return result;
+}
+
+/** The roof's area seen from above: the footprint's, when the roof covers it once. */
+function covered(result) {
+  return result.facets.reduce((sum, facet) => sum + area2d(facet.points), 0);
+}
+
+const L = P(0, 0, 10, 0, 10, 4, 4, 4, 4, 10, 0, 10);
+const U = P(0, 0, 12, 0, 12, 10, 8, 10, 8, 4, 4, 4, 4, 10, 0, 10);
+const T = P(0, 0, 12, 0, 12, 4, 8, 4, 8, 10, 4, 10, 4, 4, 0, 4);
+const PLUS = P(4, 0, 8, 0, 8, 4, 12, 4, 12, 8, 8, 8, 8, 12, 4, 12, 4, 8, 0, 8, 0, 4, 4, 4);
+const BAY = P(0, 0, 10, 0, 10, 4, 8, 7, 0, 7);
+
+test("a rectangle's hipped roof rises half its width, with hip ends at the short sides", () => {
+  const result = roof([R(0, 0, 10, 4)]);
+  assert.equal(result.height, 2);
+  assert.equal(covered(result), 40);
+  assert.deepEqual(result.ends, [["ridge", "point", "ridge", "point"]]);
+});
+
+test("a square's roof is a pyramid: four faces meet at one point at once", () => {
+  const result = roof([R(0, 0, 4, 4)]);
+  assert.equal(result.height, 2);
+  assert.equal(covered(result), 16);
+  const apex = result.facets.flatMap((facet) => facet.points).filter((p) => p.z === 2);
+  assert.ok(apex.every((p) => Math.abs(p.x - 2) < 1e-9 && Math.abs(p.y - 2) < 1e-9));
+});
+
+test("L, T, U and cross footprints are covered exactly once, each wing ridged at half its width", () => {
+  for (const [name, ring, expected] of [["L", L, 64], ["T", T, 72], ["U", U, 96], ["plus", PLUS, 80]]) {
+    const result = roof([ring]);
+    assert.ok(Math.abs(covered(result) - expected) < 1e-6, `${name}: ${covered(result)}`);
+    assert.ok(Math.abs(result.height - 2) < 1e-9, `${name}: ${result.height}`);
+  }
+});
+
+test("a courtyard is a hole: the roof slopes down to it as well", () => {
+  const result = roof([R(0, 0, 12, 12), R(4, 4, 8, 8).reverse()]);
+  assert.equal(covered(result), 128);
+  assert.equal(result.height, 2);
+  // Its edges carry faces of their own.
+  assert.ok(result.facets.some((facet) => facet.ring === 1));
+});
+
+test("a diagonal wall gets a face of its own, as steep as the rest", () => {
+  const result = roof([BAY]);
+  assert.ok(Math.abs(covered(result) - 67) < 1e-6);
+  assert.ok(result.facets.some((facet) => facet.edge === 3));
+});
+
+test("a weight of 0 makes a gable: the face stands upright and the ridge runs to the wall", () => {
+  const result = roof([R(0, 0, 10, 4)], [[1, 0, 1, 0]]);
+  assert.equal(result.height, 2);
+  assert.equal(covered(result), 40);
+  const ridge = result.facets.flatMap((facet) => facet.points).filter((p) => p.z === 2);
+  assert.deepEqual([Math.min(...ridge.map((p) => p.x)), Math.max(...ridge.map((p) => p.x))], [0, 10]);
+});
+
+test("edges of different pitches meet where their planes do", () => {
+  // A shallower front (weight 2) and a steeper back (weight 1) on a 6 m deep box: the ridge is 2 m from the back.
+  const result = roof([R(0, 0, 20, 6)], [[2, 1, 1, 1]]);
+  assert.equal(covered(result), 120);
+  assert.ok(Math.abs(result.height - 2) < 1e-9);
+});
+
+test("a height limit leaves a flat top", () => {
+  const result = roof([R(0, 0, 10, 8)], ones([R(0, 0, 10, 8)]), { maxHeight: 1 });
+  assert.equal(result.height, 1);
+  assert.equal(result.tops.length, 1);
+  assert.equal(area2d(result.tops[0]), 8 * 6);
+  assert.equal(covered(result), 80 - 48);
+});
+
+test("the same footprint gives the same roof", () => {
+  assert.equal(JSON.stringify(straightSkeleton([PLUS], { weights: ones([PLUS]) })), JSON.stringify(straightSkeleton([PLUS], { weights: ones([PLUS]) })));
+});
+
+test("offsetting moves each edge by its own distance, and closes a notch narrower than twice it", () => {
+  // (Through JSON, so -0 is 0.)
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  assert.deepEqual(plain(offsetRings([R(0, 0, 4, 2)], [[1, 1, 1, 1]])), [R(-1, -1, 5, 3)]);
+  assert.deepEqual(plain(offsetRings([R(0, 0, 4, 2)], [[0, 1, 0, -0.5]])), [R(0.5, 0, 5, 2)]);
+  // A U with a 1 m slot: out by 0.75, its sides have met and it is a rectangle. Its top keeps one straight-through
+  // point, where the two top edges it comes from meet.
+  const slot = P(0, 0, 11, 0, 11, 6, 6, 6, 6, 2, 5, 2, 5, 6, 0, 6);
+  const [ring, ...rest] = offsetRings([slot], ones([slot], 0.75));
+  assert.equal(rest.length, 0);
+  assert.deepEqual(plain(ring), P(-0.75, -0.75, 11.75, -0.75, 11.75, 6.75, 5.5, 6.75, -0.75, 6.75));
+  assert.ok(Math.abs(area2d(ring) - 12.5 * 7.5) < 1e-6);
+});
+
+test("cells and half cells join into one outline", () => {
+  const outline = unionOutline([R(0, 0, 1, 1), R(1, 0, 2, 1), R(0, 1, 1, 2), [{ x: 1, y: 1 }, { x: 2, y: 1 }, { x: 1, y: 2 }]]);
+  assert.equal(outline.length, 1);
+  assert.equal(outline[0].length, 5);
+  assert.equal(area2d(outline[0]), 3.5);
+});
+
+function load(path) {
+  const parsed = parsePlan(readFileSync(path, "utf8"));
+  const plan = resolvePlan(parsed.document, parsed.diagnostics);
+  assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), [], path);
+  return plan;
+}
+
+const plans = [
+  ...readdirSync(new URL("../../../examples/", import.meta.url)).filter((name) => name.endsWith(".plandl") && !name.startsWith("site-")).map((name) => new URL(`../../../examples/${name}`, import.meta.url)),
+  ...readdirSync(new URL("../dev/plans/", import.meta.url)).map((name) => new URL(`../dev/plans/${name}`, import.meta.url))
+];
+
+test("every example and test house gets a roof of every type, the same each time", () => {
+  for (const url of plans) {
+    const plan = load(url);
+    for (const type of ["HIP", "GABLE", "SHED", "FLAT"]) {
+      const first = buildRoofs(plan, { type });
+      assert.deepEqual(first.failures, [], `${url.pathname} ${type}`);
+      if (plan.rooms.length > 0) assert.ok(first.surfaces.some((surface) => surface.positions.length > 0), `${url.pathname} ${type}`);
+      assert.equal(JSON.stringify(buildRoofs(plan, { type })), JSON.stringify(first));
+    }
+  }
+});
+
+test("a hipped roof's tiles cover the eaves' outline once, seen from above", () => {
+  for (const url of plans) {
+    const model = buildRoofs(load(url), { type: "HIP" });
+    const tiles = model.surfaces.find((surface) => surface.material === "tiles");
+    if (!tiles) continue;
+    let sum = 0;
+    for (let k = 0; k < tiles.positions.length; k += 9) {
+      const [ax, ay, , bx, by, , cx, cy] = tiles.positions.slice(k, k + 9);
+      sum += ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / 2;
+    }
+    const flat = model.surfaces.find((surface) => surface.material === "flat");
+    let flatArea = 0;
+    for (let k = 0; flat && k < flat.positions.length; k += 9) {
+      const [ax, ay, , bx, by, , cx, cy] = flat.positions.slice(k, k + 9);
+      flatArea += ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / 2;
+    }
+    const eaves = model.regions.reduce((total, region) => total + region.eaves.reduce((s, ring) => s + area2d(ring), 0), 0);
+    assert.ok(Math.abs(sum + flatArea - eaves) < 1, `${url.pathname}: tiles ${sum} + flat ${flatArea} vs eaves ${eaves}`);
+  }
+});
+
+test("a single-storey wing leans on the storey above, no higher than its windows' sills", () => {
+  const model = buildRoofs(load(new URL("../dev/plans/wing-house.plandl", import.meta.url)), { type: "HIP" });
+  const ground = model.regions.filter((region) => region.storey === 0);
+  assert.equal(ground.length, 2);
+  for (const region of ground) {
+    assert.ok(region.kinds.flat().includes("abut"));
+    assert.ok(region.ridge <= region.base + 750 + 1e-6, `ridge ${region.ridge} over ${region.base}`);
+    assert.ok(region.pitch < 35);
+  }
+});
+
+test("a gable roof puts gables on a rectangle's short ends and the L's wing ends", () => {
+  const rect = buildRoofs(load(new URL("../../../examples/three-bedroom-house.plandl", import.meta.url)), { type: "GABLE" });
+  assert.equal(rect.regions[0].gables.length, 2);
+  assert.ok(rect.surfaces.some((surface) => surface.material === "gable" && surface.positions.length > 0));
+  const l = buildRoofs(load(new URL("../dev/plans/l-house.plandl", import.meta.url)), { type: "GABLE" });
+  assert.equal(l.regions[0].gables.length, 2);
+});
+
+test("a building standing in a courtyard gets its own roof, and the courtyard stays open round it", () => {
+  const source = [
+    "VERSION 1.0",
+    "GRID LINES_X=[4m,6m,9m,11m,15m] LINES_Y=[4m,6m,9m,11m,15m]",
+    "ROOM NAME=Front TYPE=LIVING X=[0,5] Y=[0,1]",
+    "ROOM NAME=Back TYPE=LIVING X=[0,5] Y=[4,5]",
+    "ROOM NAME=Left TYPE=BEDROOM X=[0,1] Y=[1,4]",
+    "ROOM NAME=Right TYPE=BEDROOM X=[4,5] Y=[1,4]",
+    "ROOM NAME=Pavilion TYPE=LIVING X=[2,3] Y=[2,3]",
+    "DOOR BETWEEN=[OUTSIDE,Front] SIDE=BOTTOM WIDTH=1000mm AT=CENTER"
+  ].join("\n") + "\n";
+  const parsed = parsePlan(source);
+  const plan = resolvePlan(parsed.document, parsed.diagnostics);
+  assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+  const model = buildRoofs(plan, { type: "HIP" });
+  assert.deepEqual(model.failures, []);
+  assert.equal(model.regions.length, 2);
+  const [ring, pavilion] = [...model.regions].sort((a, b) => b.outline.length - a.outline.length);
+  assert.equal(ring.outline.length, 2);
+  assert.equal(pavilion.outline.length, 1);
+});
+
+test("the scene puts a roof solid on each region, over its storey, carrying the roof's triangles", () => {
+  const plan = load(new URL("../dev/plans/wing-house.plandl", import.meta.url));
+  const scene = buildScene(plan);
+  const roofs = scene.solids.filter((solid) => solid.surfaces);
+  const model = buildRoofs(plan);
+  assert.equal(roofs.length, model.regions.length);
+  assert.deepEqual(roofs.map((solid) => solid.storey).sort(), model.regions.map((region) => region.storey).sort());
+  for (const solid of roofs) {
+    assert.equal(solid.kind, "roof");
+    assert.equal(solid.ceiling, true, "shown and hidden with the roof");
+    const zs = solid.surfaces.flatMap((surface) => surface.positions.filter((_, k) => k % 3 === 2));
+    assert.equal(solid.top, Math.max(...zs));
+    assert.equal(solid.bottom, Math.min(...zs));
+    const tiles = solid.surfaces.find((surface) => surface.material === "roof-tile");
+    assert.equal(tiles.uvs.length, (tiles.positions.length / 3) * 2, "the tiles run along the eaves");
+  }
+  // The model's height takes in the ridge.
+  assert.equal(scene.bounds.max.z, Math.max(...roofs.map((solid) => solid.top)));
+  assert.ok(scene.assumptions.some((entry) => entry.name === "ROOF" && entry.value === "HIP 35°, eaves 400mm"));
+  // Without: the flat roofs alone, as before.
+  const flat = buildScene(plan, { roof: false });
+  assert.equal(flat.solids.filter((solid) => solid.surfaces).length, 0);
+  assert.equal(flat.solids.length, scene.solids.length - roofs.length);
+  assert.ok(!flat.assumptions.some((entry) => entry.name === "ROOF"));
+  const gable = buildScene(plan, { roof: { type: "GABLE", pitch: 40 } });
+  assert.ok(gable.assumptions.some((entry) => entry.name === "ROOF" && entry.value === "GABLE 40°, eaves 400mm"));
+});
+
+test("a placed plan's roof moves onto the site with it", async () => {
+  const { hashOf } = await import("@plandl/cli");
+  const { resolveSource } = await import("@plandl/parser");
+  const house = readFileSync(new URL("../../../examples/two-storey.plandl", import.meta.url), "utf8");
+  const source = ["VERSION 1.0", "GRID LINES_X=[5m,40m] LINES_Y=[5m,40m]", `PLAN NAME=House HASH=${hashOf(house)} X=1 Y=1`].join("\n") + "\n";
+  const site = resolveSource(source, (hash) => (hash === hashOf(house) ? { source: house, origin: "two-storey.plandl" } : { missing: "here" })).plan;
+  const { offset } = site.plans[0];
+  const alone = buildScene(site.plans[0].plan).solids.find((solid) => solid.surfaces);
+  const moved = buildScene(site).solids.find((solid) => solid.id === `House/${alone.id}`);
+  assert.ok(moved);
+  const shift = (positions) => positions.map((value, k) => (k % 3 === 0 ? value + offset.x : k % 3 === 1 ? value + offset.y : value));
+  assert.deepEqual(moved.surfaces.map((surface) => surface.positions), alone.surfaces.map((surface) => shift(surface.positions)));
+});
+
+test("nobody stands on the roof: walking, the floor under the attic is the top storey's ceiling at most", () => {
+  const plan = load(new URL("../../../examples/three-bedroom-house.plandl", import.meta.url));
+  const scene = buildScene(plan);
+  const roof = scene.solids.find((solid) => solid.surfaces);
+  const world = new WalkWorld(scene);
+  const xs = roof.footprint.map((point) => point.x);
+  const ys = roof.footprint.map((point) => point.y);
+  const middle = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+  assert.ok(world.floorAt(middle.x, middle.y, roof.top + 1000) < roof.bottom + 1000);
+});
+
+test("a surface's triangles keep their texture coordinates, less those too thin to draw", () => {
+  const sink = { positions: [], normals: [] };
+  const positions = [0, 0, 0, 1000, 0, 0, 0, 1000, 0, /* a sliver */ 0, 0, 0, 1000, 0, 0, 2000, 0, 0, 0, 0, 0, 0, 1000, 0, 0, 0, 1000];
+  const uvs = [0, 0, 1, 0, 0, 1, 9, 9, 9, 9, 9, 9, 5, 5, 6, 5, 5, 6];
+  assert.deepEqual(triangles(sink, positions, uvs), [0, 0, 1, 0, 0, 1, 5, 5, 6, 5, 5, 6]);
+  assert.equal(sink.positions.length, 18);
+  assert.deepEqual(sink.normals.slice(0, 3), [0, 0, 1]);
+  assert.deepEqual(sink.normals.slice(9, 12), [1, 0, 0]);
+});

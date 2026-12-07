@@ -90,6 +90,32 @@ function tiles(base: [number, number, number], across: number, joint: string, jo
   };
 }
 
+/**
+ * Clay roof tiles in courses, each course half a tile along from the last, a shade apart, darker at its foot where the
+ * next course overlaps it. Courses run along x (the eaves), and up the slope is y.
+ */
+function rooftiles(courses: number, across: number): Paint {
+  return (g, px, random) => {
+    const h = px / courses;
+    const w = px / across;
+    g.fillStyle = "#4a2a20";
+    g.fillRect(0, 0, px, px);
+    for (let row = 0; row < courses; row += 1) {
+      const shift = row % 2 === 0 ? 0 : w / 2;
+      for (let column = -1; column < across; column += 1) {
+        const tint = (random() - 0.5) * 18;
+        const y = px - (row + 1) * h;
+        const shade = g.createLinearGradient(0, y, 0, y + h);
+        shade.addColorStop(0, `rgb(${142 + tint},${70 + tint / 2},${50 + tint / 4})`);
+        shade.addColorStop(1, `rgb(${110 + tint},${50 + tint / 2},${38 + tint / 4})`);
+        g.fillStyle = shade;
+        g.fillRect(column * w + shift + 1, y, w - 2, h - 2);
+      }
+    }
+    speckle("rgba(0,0,0,0)", px * 2, 0.08, [0.5, 1.5])(g, px, random);
+  };
+}
+
 /** A woven cloth: fine threads both ways over a base colour. */
 function weave(base: string): Paint {
   return (g, px, random) => {
@@ -197,6 +223,7 @@ const RECIPES: Partial<Record<Material | "ground", TextureRecipe>> = {
   "outer-wall": { px: 256, size: 2, paint: speckle("#ece6da", 4000, 0.035, [0.8, 3]) },
   "inner-wall": { px: 256, size: 2, paint: speckle("#efeeea", 2000, 0.02, [1, 4]) },
   roof: { px: 256, size: 2, paint: speckle("#8b939c", 4000, 0.1, [0.6, 2.5]) },
+  "roof-tile": { px: 256, size: 2.4, paint: rooftiles(8, 8) },
   carport: { px: 256, size: 2, paint: speckle("#b4bbc3", 3000, 0.08, [0.6, 2.5]) },
   stone: { px: 256, size: 0.8, paint: speckle("#d8d3c9", 3500, 0.12, [0.5, 2]) },
   soft: { px: 128, size: 0.3, paint: weave("#9aa7b4") },

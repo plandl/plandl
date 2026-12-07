@@ -31,6 +31,8 @@ import {
 import type { FurnitureType, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType } from "@plandl/core";
 import { chairsOf, furnitureParts } from "./furniture.js";
 import { area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
+import { buildRoofs, ROOF_DEFAULTS, SHED_PITCH } from "./roof.js";
+import type { RoofMaterial, RoofOptions } from "./roof.js";
 
 // The 3D model of a plan, as plain data: every solid is a floor polygon (plan millimetres, X right, Y up) raised
 // between two heights (Z up, 0 at the first storey's floor). It is built from the resolved plan, never from the SVG,
@@ -48,6 +50,9 @@ export type Material =
   | "tile"
   | "concrete"
   | "roof"
+  | "roof-tile"
+  | "fascia"
+  | "soffit"
   | "terrace"
   | "carport"
   | "glass"
@@ -100,6 +105,17 @@ export interface Part {
   form?: Form;
 }
 
+/**
+ * Triangles drawn as they are, for a shape no footprint raised between two heights can give: a pitched roof. Three
+ * values a corner, plan millimetres with Z up, each triangle anticlockwise seen from outside; `uvs`, two a corner in
+ * metres, lay a texture along the faces (the rows of roof tiles along the eaves), or the viewer lays it flat.
+ */
+export interface Surface {
+  material: Material;
+  positions: number[];
+  uvs?: number[];
+}
+
 export type SolidKind =
   | "wall"
   | "slab"
@@ -149,6 +165,8 @@ export interface Solid {
    * with its handles, or a garage door rolled or tilted up under its head.
    */
   open?: Part[];
+  /** What the viewer draws in place of the block, as triangles: a pitched roof. The block stays its extent. */
+  surfaces?: Surface[];
 }
 
 export interface SceneStorey {
@@ -203,6 +221,18 @@ export interface Scene3D {
 }
 
 const OUTSIDE_MATERIAL: Material = "outer-wall";
+
+/** What each surface of a pitched roof is made of: tiles, a white fascia and soffit, gables and parapets rendered. */
+const ROOF_MATERIALS: Readonly<Record<RoofMaterial, Material>> = {
+  tiles: "roof-tile",
+  soffit: "soffit",
+  fascia: "fascia",
+  gable: "outer-wall",
+  flat: "roof",
+  parapet: "outer-wall"
+};
+/** The surfaces whose texture runs along the eaves and up the slope; the rest are laid flat like the walls. */
+const TEXTURED_ALONG: ReadonlySet<RoofMaterial> = new Set(["tiles", "soffit", "fascia"]);
 
 /** Rounds a height to a tenth of a millimetre, like tidy() does footprints. */
 function round(value: number): number {
@@ -719,7 +749,12 @@ function stairSteps(stair: ResolvedRoom, inset: number): { steps: Point[][]; flo
  * fixed heights in @plandl/core (heights.ts), stairs as solid steps, and furniture as blocks at their standard heights
  * with the shaped parts drawn in their place (furniture.ts).
  */
-export function buildScene(plan: ResolvedPlan): Scene3D {
+export interface SceneOptions {
+  /** The pitched roofs: their type, pitch and overhang (roof.ts), or false for the flat roofs alone. Hipped by default. */
+  roof?: RoofOptions | false;
+}
+
+export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scene3D {
   if (plan.diagnostics.some((diagnostic) => diagnostic.severity === "error")) throw new Error("Cannot build a 3D model of a plan with errors.");
   if (!plan.grid) throw new Error("Cannot build a 3D model of a plan without a grid.");
   const storeys = storeysOf(plan);
@@ -829,6 +864,36 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       }
     }
   }
+
+  // Pitched roofs over the flat ones (roof.ts): a hipped roof unless the options say otherwise, on each part of a
+  // storey with nothing above it, out past the walls to the eaves. Each is a roof over its storey, shown with the roof.
+  // A part the skeleton cannot roof keeps its flat roof alone.
+  let roofs: ReturnType<typeof buildRoofs> | undefined;
+  try {
+    roofs = options.roof === false ? undefined : buildRoofs(plan, { ...options.roof, placed: false });
+  } catch {
+    roofs = undefined;
+  }
+  roofs?.regions.forEach((region, index) => {
+    const surfaces: Surface[] = region.surfaces.map((surface) => ({
+      material: ROOF_MATERIALS[surface.material],
+      positions: surface.positions.map(round),
+      ...(TEXTURED_ALONG.has(surface.material) ? { uvs: surface.uvs.map((value) => Math.round(value * 1e4) / 1e4 + 0) } : {})
+    }));
+    const zs = surfaces.flatMap((surface) => surface.positions.filter((_, k) => k % 3 === 2));
+    if (zs.length === 0) return;
+    add({
+      id: `roof:${region.storey}:${index}`,
+      kind: "roof",
+      material: "roof-tile",
+      storey: region.storey,
+      ceiling: true,
+      footprint: region.eaves[0]!,
+      bottom: Math.min(...zs),
+      top: Math.max(...zs),
+      surfaces
+    });
+  });
 
   storeys.forEach((storey, index) => {
     const L = storey.elevation;
@@ -1141,7 +1206,7 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
   // level, so its storey list runs as high as its tallest placed plan, for cutting the houses away storey by storey.
   let sceneStoreys: SceneStorey[] = storeys.map(({ part: _part, ...storey }) => storey);
   for (const placement of plan.plans ?? []) {
-    const child = buildScene(placement.plan);
+    const child = buildScene(placement.plan, options);
     const { offset } = placement;
     const move = (footprint: Point[]): Point[] => footprint.map((point) => ({ x: point.x + offset.x, y: point.y + offset.y }));
     for (const solid of child.solids) {
@@ -1150,7 +1215,8 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
         id: `${placement.name}/${solid.id}`,
         footprint: move(solid.footprint),
         ...(solid.parts ? { parts: solid.parts.map((part) => ({ ...part, footprint: move(part.footprint) })) } : {}),
-        ...(solid.open ? { open: solid.open.map((part) => ({ ...part, footprint: move(part.footprint) })) } : {})
+        ...(solid.open ? { open: solid.open.map((part) => ({ ...part, footprint: move(part.footprint) })) } : {}),
+        ...(solid.surfaces ? { surfaces: solid.surfaces.map((surface) => ({ ...surface, positions: surface.positions.map((value, k) => (k % 3 === 0 ? value + offset.x : k % 3 === 1 ? value + offset.y : value)) })) } : {})
       });
     }
     for (const lamp of child.lamps) lamps.push({ ...lamp, x: lamp.x + offset.x, y: lamp.y + offset.y, room: `${placement.name}/${lamp.room}` });
@@ -1171,15 +1237,25 @@ export function buildScene(plan: ResolvedPlan): Scene3D {
       min: { x: Math.min(...xs), y: Math.min(...ys), z: Math.min(...zs) },
       max: { x: Math.max(...xs), y: Math.max(...ys), z: Math.max(...zs) }
     },
-    assumptions: assumptions(plan)
+    assumptions: assumptions(plan, options)
   };
 }
 
-function assumptions(plan: ResolvedPlan): Assumption[] {
+function assumptions(plan: ResolvedPlan, options: SceneOptions): Assumption[] {
   const list: Assumption[] = HEIGHT_DEFINITIONS
     .filter((entry) => entry.name !== "STOREY_HEIGHT" || !plan.storeys)
     .map((entry) => ({ name: entry.name, value: `${entry.value}mm`, description: entry.description }));
   list.push({ name: "FURNITURE_HEIGHTS", value: "standard", description: "Furniture stands as tall as its type's standard height, drawn as a typical piece of that size" });
   list.push({ name: "DOORS", value: "closed", description: "Doors are shown closed, so they block sunlight" });
+  if (options.roof !== false) {
+    const type = options.roof?.type ?? ROOF_DEFAULTS.type;
+    const pitch = options.roof?.pitch ?? (type === "SHED" ? SHED_PITCH : ROOF_DEFAULTS.pitch);
+    const overhang = type === "FLAT" ? 0 : options.roof?.overhang ?? ROOF_DEFAULTS.overhang;
+    list.push({
+      name: "ROOF",
+      value: type === "FLAT" ? "FLAT" : `${type} ${pitch}°, eaves ${overhang}mm`,
+      description: "A pitched roof over every part of a storey with nothing above it, its eaves out past the outer walls; flatter where it leans on a wall, to stay under the windows above"
+    });
+  }
   return list;
 }

@@ -17,3 +17,6 @@ packages/plandl/dist/
 packages/plandl/fonts/
 packages/plandl/*.tgz
 docs/static/og/
+
+# Roof dev page build
+modules/renderer-3d/dev/out/

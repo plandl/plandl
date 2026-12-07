@@ -1,0 +1,8 @@
+VERSION 1.0
+# A small upper storey in the middle of a wide ground floor: the ground floor's roof is a ring leaning on it.
+GRID LINES_X=[3.5m,9.5m,13m] LINES_Y=[3.5m,8.5m,12m]
+STOREY NAME=Ground HEIGHT=3m
+ROOM NAME=Living TYPE=LIVING X=[0,3] Y=[0,3]
+DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=1000mm AT=CENTER
+STOREY NAME=Upper HEIGHT=2.8m
+ROOM NAME=Study TYPE=BEDROOM X=[1,2] Y=[1,2]
