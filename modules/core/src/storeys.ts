@@ -20,8 +20,9 @@ export function storeyPlan(plan: ResolvedPlan, storey: string): ResolvedPlan {
   if (!resolved) throw new Error(`Unknown storey ${storey}. Storeys: ${storeyNames(plan).join(", ")}.`);
   const on = <T extends { storey?: string }>(items: T[]): T[] => items.filter((item) => item.storey === storey);
   // The plot and its walkways are the ground round the first storey.
-  const { plot, walkways, ...shared } = plan;
+  const { plot, walkways, roofs, ...shared } = plan;
   const ground = plan.storeys[0]?.name === storey ? { ...(plot ? { plot } : {}), ...(walkways ? { walkways } : {}) } : {};
+  const roof = roofs ? on(roofs) : [];
   return {
     ...shared,
     ...ground,
@@ -34,6 +35,7 @@ export function storeyPlan(plan: ResolvedPlan, storey: string): ResolvedPlan {
     walls: on(plan.walls),
     furniture: on(plan.furniture),
     openings: on(plan.openings),
-    connections: on(plan.connections)
+    connections: on(plan.connections),
+    ...(roof.length > 0 ? { roofs: roof } : {})
   };
 }

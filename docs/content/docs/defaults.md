@@ -1,7 +1,7 @@
 ---
 title: Defaults
 seoTitle: "Wall thickness, furniture and height defaults"
-description: "Wall thickness defaults in PlanDL: DEFAULT sets inner, bearing and outer walls, plus the furniture depths, clearances and heights the checks and 3D view use."
+description: "PlanDL defaults: DEFAULT sets inner, bearing and outer walls; plus roof, height, furniture depth and clearance defaults for the checks and 3D view."
 weight: 7
 ---
 
@@ -59,6 +59,22 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 | 2000mm | `SHOWER` (a 100mm tray under a glass enclosure) |
 | 2100mm | `WARDROBE` |
 | 6000mm | `TREE`: a round crown from 2200mm up, on its 400mm trunk |
+
+## Roofs
+
+A [`ROOF`](../language/#roofs) line sets a storey's roof type, pitch and overhang. What it leaves out, and a storey without one, takes these values; the last three are fixed, for the [3D view](../3d-view/) only.
+
+| Setting | Default | What it is |
+| --- | --- | --- |
+| `TYPE` | `HIP` | Slopes up from every eave |
+| `PITCH` | 35° | The slope of a `HIP` or `GABLE` roof; 5° to 60° |
+| `PITCH`, `TYPE=SHED` | 10° | The slope of a shed roof |
+| `OVERHANG` | 400mm | How far the eaves stand out past the outer walls; 0 to 1m. A `FLAT` roof has none |
+| `DOWN` | `BOTTOM` | The side a `SHED` roof falls towards |
+| `GABLES` | none | With `TYPE=GABLE`, the short ends of each wing are gables |
+| Roof thickness | 250mm | Rafters, battens and tiles, square to the slope; the fascia along the eaves is as deep |
+| Parapet | 300mm | Height of a `FLAT` roof's parapet above the top of the storey below it |
+| Parapet width | 200mm | Thickness of that parapet, over the outer walls |
 
 ## Furniture depths
 

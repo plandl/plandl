@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parsePlan } from "@plandl/parser";
 import { resolvePlan } from "@plandl/core";
-import { offsetRings, straightSkeleton, unionOutline } from "../dist/roof-skeleton.js";
+import { offsetRings, straightSkeleton, unionOutline } from "@plandl/core";
 import { buildRoofs } from "../dist/roof.js";
 import { triangles } from "../dist/mesh.js";
 import { buildScene, WalkWorld } from "@plandl/renderer-3d";
@@ -286,4 +286,55 @@ test("a surface's triangles keep their texture coordinates, less those too thin 
   assert.equal(sink.positions.length, 18);
   assert.deepEqual(sink.normals.slice(0, 3), [0, 0, 1]);
   assert.deepEqual(sink.normals.slice(9, 12), [1, 0, 0]);
+});
+
+test("the plan's ROOF lines choose each storey's roof; options override them", () => {
+  const plan = load(new URL("../../../examples/two-storey.plandl", import.meta.url));
+  const model = buildRoofs(plan);
+  assert.deepEqual(model.failures, []);
+  // The upper storey: TYPE=GABLE PITCH=40 with its left and right walls as gables.
+  const [roof] = model.regions;
+  assert.equal(model.regions.length, 1);
+  assert.equal(roof.pitch, 40);
+  assert.equal(roof.gables.length, 2);
+  const gables = roof.gables.map(([r, i]) => {
+    const ring = roof.eaves[r];
+    const [a, b] = [ring[i], ring[(i + 1) % ring.length]];
+    return Math.abs(a.x - b.x) < 1 ? (a.x < 5000 ? "LEFT" : "RIGHT") : "LEVEL";
+  });
+  assert.deepEqual(gables.sort(), ["LEFT", "RIGHT"]);
+  assert.ok(model.surfaces.some((surface) => surface.material === "gable" && surface.positions.length > 0));
+  // The scene says nothing about the roof: the plan states it.
+  const scene = buildScene(plan);
+  assert.ok(!scene.assumptions.some((entry) => entry.name === "ROOF"));
+  // A type given in the options replaces the plan's roof, gables and all.
+  const hip = buildRoofs(plan, { type: "HIP" });
+  assert.equal(hip.regions[0].gables.length, 0);
+  assert.equal(hip.regions[0].pitch, 35);
+});
+
+test("a hip roof with named gable ends, and a flat roof over one storey only", () => {
+  const source = (roof) => [
+    "VERSION 1.0",
+    "GRID LINES_X=[10m] LINES_Y=[6m]",
+    "ROOM NAME=Room TYPE=LIVING X=[0,1] Y=[0,1]",
+    "WINDOW WALL=Room_TOP OFFSET=1m WIDTH=1.2m",
+    "DOOR BETWEEN=[OUTSIDE,Room] SIDE=BOTTOM WIDTH=900mm AT=CENTER",
+    roof
+  ].join("\n") + "\n";
+  const parse = (text) => {
+    const parsed = parsePlan(text);
+    const plan = resolvePlan(parsed.document, parsed.diagnostics);
+    assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+    return plan;
+  };
+  const named = buildRoofs(parse(source("ROOF GABLES=[Room_RIGHT]")));
+  assert.equal(named.regions[0].gables.length, 1);
+  // One gable, on the right: the tiles run out over it to the barge board.
+  const tiles = named.surfaces.find((surface) => surface.material === "tiles");
+  const xs = tiles.positions.filter((_, k) => k % 3 === 0);
+  assert.ok(Math.max(...xs) > 10000, "the tiles reach past the right wall, over the gable's barge");
+  const flat = buildRoofs(parse(source("ROOF TYPE=FLAT")));
+  assert.deepEqual(flat.surfaces.map((surface) => surface.material).sort(), ["flat", "parapet"]);
+  assert.equal(flat.regions[0].ridge, 3000 + 300);
 });

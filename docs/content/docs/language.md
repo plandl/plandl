@@ -284,6 +284,47 @@ A `TERRACE` on an upper storey is a balcony or roof terrace: it needs nothing be
 VOID NAME=LivingVoid X=[0,1] Y=[2,3]
 ```
 
+## Roofs
+
+Every part of a storey with nothing above it has a roof: its rooms, stairs, and voids, less whatever the storey above stands on. Where open air is outside, the roof's edge is an eave, standing out past the outer wall. Where a room or terrace of the storey above is outside, the roof stops there and leans against that storey's wall, made flatter if need be so it stays below the sills of the windows above. The roof is drawn in the [3D view](../3d-view/); the plan drawing does not show it.
+
+`ROOF` says what that roof is. Write it under its `STOREY`, or anywhere in a plan without storeys, at most once per storey. A storey without one has a hip roof at 35° with its eaves 400 mm out:
+
+```text
+ROOF [TYPE=HIP|GABLE|SHED|FLAT] [PITCH=35] [OVERHANG=400mm] [DOWN=TOP|BOTTOM|LEFT|RIGHT] [GABLES=[Room_SIDE,...]]
+```
+
+- `TYPE=HIP`, the default, slopes up from every eave, so it fits any outline: an L, a courtyard, a diagonal wall.
+- `TYPE=GABLE` ends some eaves in an upright gable wall instead of a slope: the walls `GABLES` names, or without `GABLES` the short ends of each wing, never two side by side.
+- `TYPE=SHED` is a single slope falling towards `DOWN` (default `BOTTOM`); its other sides are gables.
+- `TYPE=FLAT` is flat behind a 300 mm parapet, with no eaves. It takes no `PITCH`, `OVERHANG`, `DOWN`, or `GABLES`.
+- `PITCH` is the slope in degrees, a plain number from 5 to 60: 35 by default, 10 for `SHED`.
+- `OVERHANG` is how far the eaves stand out past the outer walls, from 0 to 1 m.
+- `GABLES` names the walls whose eaves end in a gable, by the wall names the language already uses. A wall stands for the whole straight edge of the roof it lies along, so one room's wall can make a gable of a side several rooms share. With `TYPE=HIP` it gives a hip roof with gable ends. Each wall must lie along an eave, an outer wall with open air above it, and no two may meet at a corner.
+
+Each kind of roof, any one of them on a storey:
+
+```text
+ROOF                                  # hipped at 35°, eaves 400mm out: the same as no ROOF line
+ROOF PITCH=25 OVERHANG=600mm          # a lower hip roof with deeper eaves
+ROOF TYPE=GABLE                       # gables at the short ends of each wing
+ROOF TYPE=SHED PITCH=12 DOWN=TOP      # one slope, falling towards the top of the plan
+ROOF TYPE=FLAT                        # flat, behind a parapet
+```
+
+Gables named wall by wall, on a two-room upper storey:
+
+```text
+STOREY NAME=Upper HEIGHT=2.8m
+ROOF TYPE=GABLE PITCH=40 GABLES=[Bed1_LEFT,Bed2_RIGHT]
+ROOM NAME=Bed1 TYPE=BEDROOM X=[0,1] Y=[0,1]
+ROOM NAME=Bed2 TYPE=BEDROOM X=[1,2] Y=[0,1]
+```
+
+The [two-storey example](../../examples/two-storey/) has this roof. Its defaults are listed under [Defaults](../defaults/#roofs).
+
+`plandl check` rejects a second `ROOF` on a storey (`DUPLICATE_ROOF`), a pitch or overhang out of range (`ROOF_PITCH_RANGE`, `ROOF_OVERHANG_RANGE`), a wall in `GABLES` that is not along an eave (`ROOF_GABLE_NOT_EAVE`, which lists the walls that are), and two gables meeting at a corner (`ROOF_GABLES_ADJACENT`). It warns when a `ROOF` is on a storey that the storey above covers completely (`ROOF_NOTHING_TO_COVER`). `plandl orient` turns `DOWN` and the sides in `GABLES` with the plan.
+
 ## Wall defaults and bearing lines
 
 ```text

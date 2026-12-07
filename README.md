@@ -169,6 +169,12 @@ OPENING BETWEEN=[Landing,Stair] WIDTH=1m
 
 A `STAIR` is written once, under the storey it starts from, and takes the same cells on the storey above, where it is the stairwell; `UP` is the direction you walk going up. `SHAPE=U` or `SHAPE=L` with `TURN=LEFT|RIGHT` makes a half-turn or quarter-turn stair, two flights joined by a landing, or by winder steps with `WINDERS=TRUE`; `SHAPE=C` turns twice, three flights round three sides; `WIDTH` sets the flight width of an L or C. It keeps its name on both storeys, so each storey connects to it by name. Room names are unique across the building, so wall names such as `Landing_TOP` need no storey prefix. A room upstairs that projects beyond the storey below is marked `OVERHANG=TRUE`; a terrace upstairs is a balcony; `VOID` opens a floor onto a double-height room below. `GRID`, `DEFAULT`, and `BEARING` apply to every storey. See `examples/two-storey.plandl`.
 
+Every part of a storey with nothing above it gets a roof in 3D, hipped at 35° unless a `ROOF` line under that storey says otherwise: `TYPE=HIP|GABLE|SHED|FLAT`, `PITCH` in degrees, `OVERHANG`, `DOWN` for a shed roof, and `GABLES` to name the walls that end in a gable:
+
+```text
+ROOF TYPE=GABLE PITCH=40 GABLES=[Bed1_LEFT,Bed2_RIGHT]
+```
+
 ## Placing plans
 
 A plan can place other plans: a plot with three houses, each a plan of its own. `PLAN` names a house by its hash, base58 of the SHA-256 of its bytes (its plandl.com id, which `plandl hash house.plandl` prints), puts its outer bottom-left corner on a grid intersection, and turns it by quarter turns, optionally mirrored first:

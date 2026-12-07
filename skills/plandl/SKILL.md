@@ -88,7 +88,8 @@ Keep the houses in the site's folder (or below it); `check` finds them by hash a
 `PLAN` line. Editing a house changes its hash, so run `plandl hash` again and update `HASH`.
 
 Multi-storey houses use `STOREY` lines and `STAIR`; `png` draws the storeys side by side, or one with
-`--storey`. See `npx -y plandl spec` for storeys, stairs, MERGE (L-shaped rooms), carports (`TERRACE TYPE=CARPORT`
+`--storey`. A `ROOF` line under a storey sets its roof in 3D (`TYPE=HIP|GABLE|SHED|FLAT`, `PITCH`, `OVERHANG`,
+`DOWN`, `GABLES=[Room_SIDE,...]`); without one it is hipped at 35°. See `npx -y plandl spec` for storeys, stairs, MERGE (L-shaped rooms), carports (`TERRACE TYPE=CARPORT`
 with a `CAR`), garages (`ROOM TYPE=GARAGE` with `DOOR ... TYPE=SECTIONAL|ROLLER|TILT`), saunas (`ROOM TYPE=SAUNA`
 with a `BENCH` and a `HEATER`, its door opening outward), pools (`POOL` on a terrace), gardens (a fenced `PLOT` with
 `GATE` and `WALKWAY`, `FENCE=OPEN` or `FENCE_BOTTOM=OPEN` for a see-through fence; `TREE`, `BUSH`, `FLOWERS` placed
