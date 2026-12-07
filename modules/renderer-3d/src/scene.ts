@@ -3,6 +3,7 @@ import {
   attachedParts,
   CARPORT_HEIGHT,
   CARPORT_ROOF_THICKNESS,
+  CURTAIN_DEPTH,
   DEFAULT_STOREY_HEIGHT,
   DOOR_LEAF_THICKNESS,
   doorFrame,
@@ -126,10 +127,14 @@ export type SolidKind =
   | "furniture"
   | "railing"
   | "post"
-  | "carport-roof";
+  | "carport-roof"
+  | "curtain";
 
 export interface Solid {
-  /** Names the plan element: wall:<storey>:<n>, window@<line>, furniture@<line>, stair:<name>:<step>, slab:<level>:<n>. */
+  /**
+   * Names the plan element: wall:<storey>:<n>, window@<line>, curtains@<line>:<part>, furniture@<line>,
+   * stair:<name>:<step>, slab:<level>:<n>.
+   */
   id: string;
   kind: SolidKind;
   /** Top and bottom faces; also the sides unless `sides` is set. */
@@ -673,6 +678,91 @@ function windowParts(
   return parts;
 }
 
+/** Curtains: the rod's middle stands this far above the window head, or CURTAIN_ROD_CEILING under the ceiling, mm. */
+const CURTAIN_ROD_RISE = 150;
+const CURTAIN_ROD_CEILING = 60;
+const CURTAIN_ROD = 25;
+/** The fabric hangs this far under the rod's middle, on its rings, and stops this far above the floor, mm. */
+const CURTAIN_DROP = 25;
+const CURTAIN_HEM = 15;
+/**
+ * Drawn open, as in the plan drawing, each stack laps this far over the window's frame, and is at least
+ * CURTAIN_MIN_STACK wide where the wall stops close to the window, mm.
+ */
+const CURTAIN_OVERLAP = 60;
+const CURTAIN_MIN_STACK = 120;
+/** The gathered fabric: how thick, the depth of its folds either side of the rod's line, and one wave's length, mm. */
+const CURTAIN_FABRIC = 14;
+const CURTAIN_WAVE_DEPTH = 42;
+const CURTAIN_WAVE = 90;
+
+/**
+ * A window's curtains, drawn open: a rod along the inside wall face over the window, a little above its head, from one
+ * end of the curtains to the other; and at each side of the glass a stack of gathered fabric hanging from the rod to
+ * just above the floor, folded in a wave along the wall. The curtains take the floor the plan gives them (`low` to
+ * `high` along the opening, CURTAIN_DEPTH from the inside face), so they reach the floor for every window: that floor
+ * is kept free of furniture (CURTAINS_BLOCKED), and a TALL window's glass reaches it too. `part` is the window's.
+ */
+function curtainParts(
+  part: (material: Material, a0: number, a1: number, d0: number, d1: number, z0: number, z1: number, form?: Form) => Part,
+  at: (a: number, d: number) => Point,
+  floor: number,
+  width: number,
+  range: { low: number; high: number },
+  face: number,
+  heights: { head: number; ceiling: number }
+): { rod: { parts: Part[]; bottom: number; top: number }; stacks: Array<{ side: "start" | "end"; parts: Part[]; a0: number; a1: number; bottom: number; top: number }> } {
+  const { low, high } = range;
+  const rod = Math.min(heights.head + CURTAIN_ROD_RISE, heights.ceiling - CURTAIN_ROD_CEILING);
+  const line = face + CURTAIN_DEPTH / 2;
+  const r = CURTAIN_ROD / 2;
+  const rodParts: Part[] = [
+    part("dark", low + 10, high - 10, line - r, line + r, rod - r, rod + r, { shape: "roller" }),
+    // A round knob on each end, and a bracket to the wall near each end and every 1.5m or so between.
+    part("dark", low + 10, low + 40, line - 18, line + 18, rod - 18, rod + 18, { shape: "ellipsoid" }),
+    part("dark", high - 40, high - 10, line - 18, line + 18, rod - 18, rod + 18, { shape: "ellipsoid" })
+  ];
+  const brackets = Math.max(2, Math.round((high - low) / 1500) + 1);
+  for (let k = 0; k < brackets; k += 1) {
+    const a = low + 70 + (high - low - 140) * k / (brackets - 1);
+    rodParts.push(part("dark", a - 8, a + 8, face, line, rod - 6, rod + 6));
+  }
+  const reach = Math.min(CURTAIN_MIN_STACK, (high - low) / 2);
+  const overlap = Math.min(CURTAIN_OVERLAP, width / 4);
+  const half = (low + high) / 2;
+  const top = rod - CURTAIN_DROP;
+  const sides = [
+    ["start", low, Math.min(Math.max(overlap, low + reach), half)],
+    ["end", Math.max(Math.min(width - overlap, high - reach), half), high]
+  ] as const;
+  const stacks = sides.map(([side, a0, a1]) => {
+    const fabric: Part = { material: "linen", footprint: curtainWave(a0, a1, line).map((p) => at(p.a, p.d)), bottom: floor + CURTAIN_HEM, top: floor + top, form: { shape: "round" } };
+    return { side, parts: [fabric], a0, a1, bottom: CURTAIN_HEM, top };
+  });
+  return { rod: { parts: rodParts, bottom: rod - 18, top: rod + 18 }, stacks };
+}
+
+/**
+ * The outline of gathered fabric seen from above: CURTAIN_FABRIC thick, folded in waves along `a0`..`a1` about the line
+ * `d` from the opening's grid line, in the opening's local (a, d) coordinates. Drawn with a smooth side, it shades as
+ * soft folds, not a flat box.
+ */
+function curtainWave(a0: number, a1: number, d: number): Array<{ a: number; d: number }> {
+  const waves = Math.max(2, Math.round((a1 - a0) / CURTAIN_WAVE));
+  const samples = waves * 8;
+  const front: Array<{ a: number; d: number }> = [];
+  const back: Array<{ a: number; d: number }> = [];
+  for (let k = 0; k <= samples; k += 1) {
+    const t = k / samples;
+    const a = a0 + (a1 - a0) * t;
+    // The folds flatten towards the stack's ends, where the fabric turns back to the wall and onto the glass.
+    const fold = CURTAIN_WAVE_DEPTH * Math.sin(2 * Math.PI * waves * t) * Math.min(1, Math.sin(Math.PI * t) * 3);
+    front.push({ a, d: d + fold + CURTAIN_FABRIC / 2 });
+    back.push({ a, d: d + fold - CURTAIN_FABRIC / 2 });
+  }
+  return [...front, ...back.reverse()];
+}
+
 /** A PLOT's fence: boards this high and thick, on square posts a little taller; a gate stands this far off the ground. */
 const FENCE_HEIGHT = 1200;
 const FENCE_THICKNESS = 40;
@@ -992,6 +1082,20 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         if (index === 0) spills.push({ footprint: frame(width + GLOW_SPREAD, -GLOW_SPREAD, -opening.faces.outside - 20, -opening.faces.outside - 20 - GLOW_DEPTH), storey: index, window: `window${line}`, floor: L });
         const glass = windowGlass(opening, heights);
         add({ id: `window${line}`, kind: "window", material: "glass", storey: index, footprint: frame(0, width, middle - 12, middle + 12), bottom: L + glass.sill, top: L + glass.head, parts: windowParts(part, width, middle, opening.faces, glass) });
+        if (opening.curtains) {
+          // The curtains hang in the floor the plan gives them: their span along the opening, from the inside face.
+          const { along } = direction(opening);
+          const spans = opening.curtains.map((point) => (point.x - opening.start.x) * along.x + (point.y - opening.start.y) * along.y);
+          const low = Math.min(...spans);
+          const high = Math.max(...spans);
+          const face = opening.faces.inside;
+          const at = (a: number, d: number): Point => frame(a, a, d, d)[0]!;
+          const curtains = curtainParts(part, at, L, width, { low, high }, face, { head: glass.head, ceiling: top - L });
+          add({ id: `curtains${line}:rod`, kind: "curtain", material: "dark", storey: index, footprint: frame(low, high, face, face + CURTAIN_DEPTH), bottom: L + curtains.rod.bottom, top: L + curtains.rod.top, parts: curtains.rod.parts });
+          curtains.stacks.forEach((stack) => {
+            add({ id: `curtains${line}:${stack.side}`, kind: "curtain", material: "linen", storey: index, footprint: frame(stack.a0, stack.a1, face, face + CURTAIN_DEPTH), bottom: L + stack.bottom, top: L + stack.top, parts: stack.parts });
+          });
+        }
         // A tall window above the first storey with no floor outside it (a French window onto the drop) has a guard
         // across it outside, as high as a balcony's: a Juliet balcony.
         if (opening.tall && index > 0) {

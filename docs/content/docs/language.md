@@ -377,7 +377,7 @@ Nothing stands under a tall window, so its 600 mm [clearance](#clearances) is ke
 
 ### Curtains
 
-`CURTAINS=TRUE` on a `WINDOW` hangs curtains in front of it. They take floor like furniture: 150 mm out from the inner wall face, and 200 mm past each side of the window so they can be drawn clear of the glass, as far as the wall goes. Furniture may not stand there (`CURTAINS_BLOCKED`), so a desk or a counter under a curtained window needs `PADDING=150mm` or more. Drawings show the curtains as a gathered line along the wall.
+`CURTAINS=TRUE` on a `WINDOW` hangs curtains in front of it. They take floor like furniture: 150 mm out from the inner wall face, and 200 mm past each side of the window so they can be drawn clear of the glass, as far as the wall goes. Furniture may not stand there (`CURTAINS_BLOCKED`), so a desk or a counter under a curtained window needs `PADDING=150mm` or more. Drawings show the curtains drawn open: the track along the wall across the window, and the fabric gathered in a zigzag at each side. The [3D view](../3d-view/) hangs them from a rod over the window, down to the floor.
 
 ## Furniture
 
