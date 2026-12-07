@@ -1,4 +1,5 @@
-import type { Point } from "@plandl/core";
+import { signedArea } from "./polygons.js";
+import type { Point } from "./types.js";
 
 // A weighted straight skeleton, as a roof: every edge of a footprint moves inwards, parallel to itself, as the roof
 // rises, and the faces it sweeps are the roof's planes. An edge's weight is how far it moves for each unit it rises:
@@ -242,16 +243,6 @@ export function relink(segments: readonly Segment[], snap = SNAP): LinkedRing[] 
     rings.push({ points, labels: merged.map((piece) => piece.label) });
   }
   return rings;
-}
-
-export function signedArea(polygon: readonly Point[]): number {
-  let sum = 0;
-  for (let index = 0; index < polygon.length; index += 1) {
-    const a = polygon[index]!;
-    const b = polygon[(index + 1) % polygon.length]!;
-    sum += a.x * b.y - b.x * a.y;
-  }
-  return sum / 2;
 }
 
 /** The lines of a footprint's edges; footprint rings have the inside on their left. */

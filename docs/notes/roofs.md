@@ -3,8 +3,9 @@
 Exploration note and prototype report. Not published on the site (Hugo builds only `docs/content`). Nothing here
 changes the language yet: the syntax at the end is a proposal for the user to agree or change first.
 
-**Status:** step 1 of the recommendation is done. The user agreed to "viewer first": every plan's 3D model now has a
-hipped roof (see [In the viewer](#in-the-viewer)). There is no `ROOF` line yet.
+**Status:** both steps of the recommendation are done. The user agreed to "viewer first", then to "implement it as
+proposed": every plan's 3D model has a roof (see [In the viewer](#in-the-viewer)), and the `ROOF` line sets it
+(see [The ROOF line](#the-roof-line)).
 
 ## Where roofs are today
 
@@ -67,7 +68,7 @@ PlanDL is MIT and bundles everything into one file, so a GPL dependency is out. 
 weighted. The prototype's own implementation is about 500 lines of TypeScript. For both roof files together it adds
 **6.8 KB gzipped** (minified, three.js and core excluded), and it has no WebAssembly and no dependency.
 
-## The algorithm (`modules/renderer-3d/src/roof-skeleton.ts`)
+## The algorithm (`modules/core/src/skeleton.ts`)
 
 It is a wavefront simulation that relinks the whole wavefront at each event, instead of patching it case by case.
 
@@ -191,7 +192,7 @@ Tests (`modules/renderer-3d/test/roof.test.mjs`, 20):
 - Walk mode leaves roof solids out of what can be stood on or walked into.
 - The flat slab stays under the pitched roof as the top storey's ceiling.
 - Cost: `buildRoofs` takes 0.1–0.3 ms per example, against 1–3 ms for the rest of the scene (Node, M-series Mac).
-  `roof.ts` and `roof-skeleton.ts` are now in the playground bundle.
+  `roof.ts` and the skeleton are now in the playground bundle.
 
 ### Edge cases and known failures
 
@@ -230,6 +231,33 @@ Known limits:
   shorten the patches on the plan. This was wrongly listed as a small change before: it is a feature of its own.
 - **Carports** keep their flat roof. Putting a mono-pitch roof on a carport would be easy, but is not done here.
 
+## The ROOF line
+
+Implemented as proposed below, with these decisions on the details:
+
+- A `ROOF` belongs to the `STOREY` it is written under, like every other line; in a plan without storeys it may be
+  anywhere. Before the first `STOREY` it is `DEFINITION_BEFORE_STOREY`.
+- Parser (`modules/parser/src/parser.ts`): `TYPE`, `PITCH` (a unitless number), `OVERHANG` (a length), `DOWN`,
+  `GABLES` (an array of wall names). Parameters that do not fit the type are `CONFLICTING_PARAMETERS`: `FLAT` takes no
+  `PITCH`, `OVERHANG`, `DOWN` or `GABLES`; `SHED` no `GABLES`; `HIP` and `GABLE` no `DOWN`.
+- Resolver (`modules/core/src/resolve.ts`): `DUPLICATE_ROOF`, `ROOF_PITCH_RANGE` (5–60), `ROOF_OVERHANG_RANGE`
+  (0–1 m), `UNKNOWN_ROOF_WALL` and `WRONG_STOREY` for `GABLES`. The result is `plan.roofs`, each with its storey and
+  every default filled in (`ResolvedRoof`), so `plandl describe` prints it.
+- Checks (`modules/core/src/roofs.ts`): `ROOF_GABLE_NOT_EAVE` (error; lists the walls along the eaves),
+  `ROOF_GABLES_ADJACENT` (error), `ROOF_NOTHING_TO_COVER` (warning, a `ROOF` on a storey covered by the one above).
+  They need the roof's outline, so the outline and the skeleton moved into core (`roofs.ts`, `skeleton.ts`, and the
+  plane geometry as `polygons.ts`), and the 3D roof builds on the same outline. A gable wall matches an outline edge
+  when one of its room's (or compound's) outline edges on that side lies along it, facing the same way.
+- `plandl orient` turns `DOWN` and the sides in `GABLES`.
+- The 3D roof: each storey's roof as its `ROOF` says. `buildScene(plan, { roof })` still overrides it (the dev page's
+  type menu, whose first entry "as written" uses the plan's). The scene's `ROOF` assumption is listed only when a
+  roofed storey has no `ROOF` line.
+- `examples/two-storey.plandl` has `ROOF TYPE=GABLE PITCH=40 GABLES=[Bedroom2_LEFT,Bedroom3_RIGHT]`.
+- Docs: the language reference has a Roofs section; the checks page, the 3D view page, the README, the specification
+  and the agent skill mention it. Screenshots: `roofs/roof-line.jpg`.
+- Not done: the ridge height in `describe` (it would need the skeleton in the resolved plan), and anything on the 2D
+  drawing.
+
 ## Recommendation
 
 **Ship the weighted straight skeleton as the one roof generator, with `HIP` as the default.**
@@ -241,7 +269,7 @@ Known limits:
    - `roof-tile`, `fascia` and `soffit` materials, with a tile texture in `textures.ts`;
    - every plan gets a deterministic hipped roof with no edits to its text;
    - the 3D sun's shadows fall from it.
-2. **Then the language, after the user agrees:** a `ROOF` line, one per storey, which applies to the roofs over that
+2. **Then the language, after the user agrees** (**done**, see [The ROOF line](#the-roof-line)): a `ROOF` line, one per storey, which applies to the roofs over that
    storey. The proposal:
 
    ```
@@ -269,9 +297,13 @@ Known limits:
 
 ## Files
 
-- `modules/renderer-3d/src/roof-skeleton.ts`: the weighted straight skeleton, offsets and outline union.
+- `modules/core/src/skeleton.ts` (was `renderer-3d/src/roof-skeleton.ts`): the weighted straight skeleton, offsets and
+  outline union.
+- `modules/core/src/roofs.ts`: the roof outlines per storey, gable matching and the `ROOF` checks.
+- `modules/core/src/polygons.ts` (was `renderer-3d/src/geometry.ts`, which now re-exports it): plane geometry.
+- `modules/core/test/roof.test.mjs`: 8 tests of the `ROOF` line.
 - `modules/renderer-3d/src/roof.ts`: plan to roof regions and surfaces. Its types are exported from the package index.
 - `modules/renderer-3d/src/scene.ts`, `viewer.ts`, `mesh.ts`, `textures.ts`, `walk.ts`: the roof in the model.
-- `modules/renderer-3d/test/roof.test.mjs`: 20 tests.
+- `modules/renderer-3d/test/roof.test.mjs`: 22 tests.
 - `modules/renderer-3d/dev/`: dev page, build script and test houses. Its `out/` folder is ignored by git.
 - `docs/notes/roofs/`: screenshots.

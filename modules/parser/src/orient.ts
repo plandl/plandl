@@ -246,6 +246,17 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       }
       return true;
     }
+    case "roof": {
+      // The side a shed roof falls to, and the gable walls' sides, turn with the plan.
+      if (definition.down) line.set("DOWN", mapSide(definition.down, steps));
+      if (definition.gables) {
+        line.set("GABLES", `[${definition.gables.map((wall) => {
+          const match = /^(.*)_(TOP|BOTTOM|LEFT|RIGHT|DIAGONAL)$/.exec(wall);
+          return match ? formatString(`${match[1]}_${mapSide(match[2] as WallName, steps)}`) : formatString(wall);
+        }).join(",")}]`);
+      }
+      return true;
+    }
     default:
       return true;
   }

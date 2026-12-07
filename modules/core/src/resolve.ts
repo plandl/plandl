@@ -15,6 +15,10 @@ import {
   OVAL_TABLE_DEPTH,
   doorLeafWidth,
   PASSAGE_CLEARANCE,
+  ROOF_OVERHANG,
+  ROOF_OVERHANG_MAX,
+  ROOF_PITCH_MAX,
+  ROOF_PITCH_MIN,
   SHOWER_SHAPE_RULES,
   SOFA_RETURNS,
   WINDOW_CLEARANCE
@@ -28,6 +32,8 @@ import { analyzePlan } from "./analyze.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 import { didYouMean } from "./names.js";
+import { defaultPitch } from "./roofs.js";
+import type { GableWall, ResolvedRoof } from "./types.js";
 import type {
   Definition,
   Diagnostic,
@@ -1950,13 +1956,62 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     space.wallLengths = lengths;
   }
 
+  // ROOF: one a storey, its pitch and overhang in range, and the walls GABLES names on this storey.
+  const roofs: ResolvedRoof[] = [];
+  for (const definition of document.definitions) {
+    if (definition.kind !== "roof") continue;
+    if (roofs.length > 0) {
+      const where = context.storey ? `STOREY ${context.storey}` : "The plan";
+      report(diagnostics, "DUPLICATE_ROOF", `${where} already has a ROOF on line ${roofs[0]!.location.line}: one ROOF line covers every part of a storey with nothing above it. Remove this one, or merge the two.`, definition.location);
+      continue;
+    }
+    const type = definition.type ?? "HIP";
+    const pitch = definition.pitch?.value ?? defaultPitch(type);
+    if (definition.pitch && (pitch < ROOF_PITCH_MIN || pitch > ROOF_PITCH_MAX)) {
+      report(diagnostics, "ROOF_PITCH_RANGE", `ROOF PITCH=${definition.pitch.raw} is outside ${ROOF_PITCH_MIN} to ${ROOF_PITCH_MAX} degrees. Write PITCH=${Math.min(ROOF_PITCH_MAX, Math.max(ROOF_PITCH_MIN, Math.round(pitch)))}${pitch < ROOF_PITCH_MIN ? ", or TYPE=FLAT for a flat roof" : ""}.`, definition.location);
+    }
+    const overhang = definition.overhang ? length(definition.overhang, "ROOF OVERHANG", diagnostics, true) : type === "FLAT" ? 0 : ROOF_OVERHANG;
+    if (overhang > ROOF_OVERHANG_MAX) {
+      report(diagnostics, "ROOF_OVERHANG_RANGE", `ROOF OVERHANG=${definition.overhang!.raw} is more than ${mmText(ROOF_OVERHANG_MAX)}: eaves stand out at most ${ROOF_OVERHANG_MAX / 1000}m past the walls. Write OVERHANG=${mmText(ROOF_OVERHANG_MAX)} or less; for a covered space beyond, draw a TERRACE TYPE=CARPORT.`, definition.location);
+    }
+    const gables: GableWall[] = [];
+    for (const wall of definition.gables ?? []) {
+      const match = wall.match(/^(.*)_(TOP|BOTTOM|LEFT|RIGHT|DIAGONAL)$/);
+      if (!match || !match[1]) {
+        report(diagnostics, "INVALID_WALL_REFERENCE", `ROOF GABLES: ${wallReferenceMessage(wall)}`, definition.location);
+        continue;
+      }
+      const space = spaceByName.get(match[1]);
+      if (!space) {
+        if (wrongStorey(match[1], definition.location)) continue;
+        report(diagnostics, "UNKNOWN_ROOF_WALL", `ROOF GABLES names ${wall}, but there is no ${match[1]} here.${didYouMean(match[1], spaceByName.keys()).replace(/\?$/, `_${match[2]}?`) || ` Rooms: ${spaces.map((room) => room.name).join(", ")}.`}`, definition.location);
+        continue;
+      }
+      if (gables.some((gable) => gable.wall === wall)) {
+        report(diagnostics, "DUPLICATE_PARAMETER", `ROOF GABLES names ${wall} twice. Remove one.`, definition.location);
+        continue;
+      }
+      gables.push({ wall, room: space.compound, side: match[2] as WallName });
+    }
+    roofs.push({
+      type,
+      pitch,
+      overhang,
+      ...(type === "SHED" ? { down: definition.down ?? "BOTTOM" } : {}),
+      gables,
+      ...(context.storey ? { storey: context.storey } : {}),
+      location: definition.location
+    });
+  }
+
   if (plot) plan.plot = plot;
   if (walkways.length > 0) plan.walkways = walkways;
+  if (roofs.length > 0) plan.roofs = roofs;
   return plan;
 }
 
 const SPACE_KINDS = new Set(["room", "terrace", "stair", "void", "plot"]);
-const STOREY_KINDS = new Set(["room", "terrace", "stair", "void", "opening", "furniture", "plot", "gate", "walkway"]);
+const STOREY_KINDS = new Set(["room", "terrace", "stair", "void", "opening", "furniture", "plot", "gate", "walkway", "roof"]);
 
 function hasErrors(diagnostics: Diagnostic[]): boolean {
   return diagnostics.some((diagnostic) => diagnostic.severity === "error");
@@ -2015,7 +2070,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     }
     if (STOREY_KINDS.has(definition.kind)) {
       if (current < 0) {
-        report(diagnostics, "DEFINITION_BEFORE_STOREY", `This plan has storeys, so every space, opening and furniture line belongs under a STOREY line. Move this line below STOREY NAME=${storeyDefinitions[0]!.name}.`, definition.location);
+        report(diagnostics, "DEFINITION_BEFORE_STOREY", `This plan has storeys, so every space, opening, furniture and ROOF line belongs under a STOREY line. Move this line below STOREY NAME=${storeyDefinitions[0]!.name}.`, definition.location);
         continue;
       }
       storeyOf.set(definition, current);
@@ -2112,6 +2167,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     tag(layout.furniture, plan.furniture);
     tag(layout.openings, plan.openings);
     tag(layout.connections, plan.connections);
+    if (layout.roofs) tag(layout.roofs, (plan.roofs ??= []));
     const definition = storeyDefinitions[index]!;
     const area = layout.rooms.filter((room) => room.compound === room.name).reduce((sum, room) => sum + room.area, 0)
       + layout.stairs.filter((stair) => stair.stair?.part === "BOTTOM").reduce((sum, stair) => sum + stair.area, 0)
