@@ -41,6 +41,14 @@ Let a coding agent (Claude Code, Codex, Cursor and others) write, check and draw
 npx skills add plandl/plandl
 ```
 
+In Claude Code, install it as a plugin instead. The plugin adds the skill and the [plandl.com MCP server](https://plandl.com/mcp), which loads, saves, checks and renders plans with no sign-in:
+
+```
+/plugin install plandl --marketplace plandl/plandl
+```
+
+The MCP server works on its own too: add `https://plandl.com/mcp` as a remote MCP server in any client. Its privacy policy is at [plandl.com/privacy](https://plandl.com/privacy).
+
 See [AI agents](https://plandl.org/docs/ai-agents/).
 
 ## Development

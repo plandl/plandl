@@ -1,0 +1,22 @@
+{
+  "name": "plandl",
+  "owner": {
+    "name": "PlanDL",
+    "email": "contact@plandl.org"
+  },
+  "metadata": {
+    "description": "PlanDL: a floor plan language for AI agents, with its skill and MCP server."
+  },
+  "plugins": [
+    {
+      "name": "plandl",
+      "source": "./",
+      "description": "Design, check and draw floor plans with PlanDL: the skill plus the plandl.com MCP server.",
+      "homepage": "https://plandl.org/",
+      "repository": "https://github.com/plandl/plandl",
+      "license": "MIT",
+      "category": "design",
+      "keywords": ["floor-plan", "architecture", "mcp"]
+    }
+  ]
+}
