@@ -1,6 +1,7 @@
 import type { ResolvedPlan } from "@plandl/core";
-import { buildScene, normalizeDegrees, sunPatches } from "@plandl/renderer-3d";
-import type { SunPatch } from "@plandl/renderer-3d";
+import { renderSvg } from "@plandl/renderer";
+import { buildScene, normalizeDegrees, sunPatches, WalkWorld } from "@plandl/renderer-3d";
+import type { Scene3D, SunPatch } from "@plandl/renderer-3d";
 import type { ModelView, PlanViewer3D, ViewOptions } from "@plandl/renderer-3d/viewer";
 import { connectShadingButtons, showShading } from "./controls.js";
 import type { PlanControls } from "./controls.js";
@@ -10,6 +11,10 @@ import { createSunPanel } from "./sun-panel.js";
 import { FullscreenToggle } from "./fullscreen.js";
 import { storeyChoices, storeyIndex } from "./storey-picker.js";
 import { onlyHouse, walkAsks, walkHouses, walkStoreys } from "./walk-choices.js";
+import { connectWalkPress } from "./walk-press.js";
+import type { WalkSpot } from "./walk-press.js";
+import { sheetFrame } from "./drawing-point.js";
+import type { SheetFrame } from "./drawing-point.js";
 import type { Look, SunView } from "./view-state.js";
 
 // The 2D / 3D switch and the Sun panel of one plan, shared by the plan viewers and the playground (controls.ts).
@@ -26,6 +31,9 @@ import type { Look, SunView } from "./view-state.js";
 // house (walk-choices.ts), Walk opens a menu of them over itself, and the ▾ beside it opens that menu again while you
 // walk. Esc, Walk again, or Top or Outside stop walking, back to the mode you came from or the one clicked; choosing a
 // storey in Top's menu stops walking too, flying out to Top.
+// A press on the 2D drawing walks in there (walk-press.ts): on a floor someone could stand on, a person shows with the
+// way they look; dragging turns them, and letting go turns 3D on and flies down from Top to their eyes, on the storey
+// drawn (the one pressed, where storeys stand side by side) and in the house pressed on a site. Esc goes back to Top.
 // Shading, in the ⋯ menu, turns the model's ambient occlusion on or off, or leaves it to the device (Auto); it applies
 // to every 3D view on the site and is remembered (shading-preference.ts). It is dimmed in 2D, where it means nothing.
 // "Sun" opens the panel: in 2D the sunlit floor is drawn over the plan, in 3D the sun lights the model and casts its
@@ -199,6 +207,12 @@ export class PlanStage {
   private plan?: ResolvedPlan;
   private storey?: number;
   private shownPlan?: ResolvedPlan;
+  /** The plan's model and what can be stood on in it, built once for both the drawing's presses and the 3D view. */
+  private built?: { plan: ResolvedPlan; scene: Scene3D; world?: WalkWorld };
+  /** The frames of drawings without their grid drawn (drawing-point.ts), found by drawing them again with it. */
+  private readonly frames = new WeakMap<SVGSVGElement, SheetFrame | undefined>();
+  /** Where a press on the drawing walks in, once the model is shown. */
+  private pendingWalk?: WalkSpot;
 
   constructor(private readonly parts: StageParts) {
     const { controls } = parts;
@@ -248,6 +262,15 @@ export class PlanStage {
     this.needle = this.compass.querySelector<SVGGElement>(".plandl-3d-needle")!;
     this.box.append(this.status, this.hint, camera, this.compass);
     parts.canvas.replaceChildren(this.drawing, this.box);
+    // The person a press puts down is drawn over the SVG, in its box (walk-press.ts).
+    this.drawing.style.position = "relative";
+    connectWalkPress(this.drawing, {
+      plan: () => this.plan,
+      world: () => this.walkWorld(),
+      frame: (svg) => this.frameOf(svg),
+      enabled: () => this.mode === "2d" && !this.drawing.hidden,
+      walk: (spot) => this.walkFromDrawing(spot)
+    });
 
     // The Sun panel opens directly under the line of controls that holds its button.
     this.panel = createSunPanel(() => this.sunChanged(), parts.planKey);
@@ -347,6 +370,68 @@ export class PlanStage {
     this.walkStorey = level;
     this.viewer.startWalk(level, house);
     this.showModes();
+  }
+
+  /**
+   * A press on the drawing let go: 3D opens on Top, as it always does, and flies down into Walk at that spot, facing
+   * the way the person on the drawing faced (show3d).
+   */
+  private walkFromDrawing(spot: WalkSpot): void {
+    if (!this.plan) return;
+    this.walkHouse = spot.house;
+    this.walkStorey = spot.storey;
+    this.pendingWalk = spot;
+    if (this.mode === "3d") void this.show3d();
+    else this.setMode("3d");
+    // The model's box is no taller than most of the window, so a press low on a tall drawing could leave it above the
+    // view: bring it in.
+    const box = this.box.getBoundingClientRect();
+    if (box.top < 0 || box.bottom > window.innerHeight) {
+      const smooth = typeof matchMedia === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      this.box.scrollIntoView({ block: "nearest", behavior: smooth ? "smooth" : "auto" });
+    }
+  }
+
+  /** The model of the plan shown, built once for it. */
+  private sceneOf(plan: ResolvedPlan): Scene3D {
+    if (this.built?.plan !== plan) this.built = { plan, scene: buildScene(plan) };
+    return this.built.scene;
+  }
+
+  /** What can be stood on in the plan shown, with every door open, as walking has them. */
+  private walkWorld(): WalkWorld | undefined {
+    const plan = this.plan;
+    if (!plan) return undefined;
+    const scene = this.sceneOf(plan);
+    this.built!.world ??= new WalkWorld(scene);
+    return this.built!.world;
+  }
+
+  /**
+   * Where plan (0, 0) is on a drawing: from its grid, or with the grid off, from the same drawing with it on. The
+   * renderer keeps the grid's band either way (keepGridSpace), so the frame is the same; the label style that gives
+   * the drawing's own viewBox is the one drawn.
+   */
+  private frameOf(svg: SVGSVGElement): SheetFrame | undefined {
+    const plan = this.plan;
+    if (!plan?.grid) return undefined;
+    const grid = svg.querySelector("g.plandl-grid");
+    if (grid) return sheetFrame(grid.outerHTML, plan.grid);
+    if (this.frames.has(svg)) return this.frames.get(svg);
+    const groups = svg.querySelectorAll("g.plandl-storey");
+    const storey = groups.length === 1 && (plan.storeys?.length ?? 0) > 1 ? groups[0]!.getAttribute("data-storey") ?? undefined : undefined;
+    const viewBox = svg.getAttribute("viewBox");
+    let frame: SheetFrame | undefined;
+    for (const gridLabels of ["dimensions", "numbers"] as const) {
+      const markup = renderSvg(plan, { grid: true, keepGridSpace: true, gridLabels, labels: false, ...(storey !== undefined ? { storey } : {}) });
+      frame ??= sheetFrame(markup, plan.grid);
+      if (viewBox && markup.includes(`viewBox="${viewBox}"`)) {
+        frame = sheetFrame(markup, plan.grid);
+        break;
+      }
+    }
+    this.frames.set(svg, frame);
+    return frame;
   }
 
   /** The storey the walker stands on now, lowest first, as they may have climbed the stairs; else the one walked onto. */
@@ -728,16 +813,23 @@ export class PlanStage {
     if (this.shownPlan === plan) this.viewer.set(this.viewOptions());
     else {
       this.shownPlan = plan;
-      this.viewer.show(buildScene(plan), this.viewOptions());
+      this.viewer.show(this.sceneOf(plan), this.viewOptions());
     }
-    if (!this.pendingLook) return;
+    if (!this.pendingLook && !this.pendingWalk) return;
     // A new view sizes its canvas on the next frame (PlanViewer3D.fit), and the top view fits the model to its shape.
     if (created) await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const look = this.pendingLook;
+    const spot = this.pendingWalk;
     this.pendingLook = undefined;
-    if (!look || this.mode !== "3d" || this.viewer.isWalking) return;
+    this.pendingWalk = undefined;
+    if (this.mode !== "3d" || this.viewer.isWalking) return;
     if (look === "top") this.viewer.topView(true);
-    else this.viewer.resetView();
+    else if (look) this.viewer.resetView();
+    // A press on the drawing: down from Top into that spot (straight there with reduced motion, PlanViewer3D.fly).
+    if (spot && this.plan === plan) {
+      this.viewer.startWalk(spot.storey, spot.house, spot);
+      this.showModes();
+    }
   }
 
   /**

@@ -238,19 +238,48 @@ export class WalkWorld {
       }
     }
     if (!best) return undefined;
-    const level = best.level;
-    // Look the way that is clear the furthest, in 16 directions.
+    return { x: best.x, y: best.y, z: best.level, heading: this.viewFrom(best.x, best.y, best.level), pitch: 0 };
+  }
+
+  /**
+   * The way that is clear the furthest from a point, feet at `z`, in 16 directions from the drawing's up: radians
+   * anticlockwise from +X, as a Walker's heading. Up (π/2) when nothing is clearer than that.
+   */
+  viewFrom(x: number, y: number, z: number): number {
     let heading = Math.PI / 2;
     let furthest = -1;
     for (let index = 0; index < 16; index += 1) {
       const angle = Math.PI / 2 + (index * Math.PI) / 8;
       let reach = 0;
-      while (reach < 15000 && this.clearance(best.x + Math.cos(angle) * (reach + 250), best.y + Math.sin(angle) * (reach + 250), level, BODY_RADIUS) >= BODY_RADIUS / 2) reach += 250;
+      while (reach < 15000 && this.clearance(x + Math.cos(angle) * (reach + 250), y + Math.sin(angle) * (reach + 250), z, BODY_RADIUS) >= BODY_RADIUS / 2) reach += 250;
       if (reach > furthest + 1) {
         furthest = reach;
         heading = angle;
       }
     }
-    return { x: best.x, y: best.y, z: level, heading, pitch: 0 };
+    return heading;
+  }
+
+  /**
+   * Where someone put down at a point on a storey (index, lowest first) would stand: on a floor of that storey (a
+   * room's, a stair's landing, a terrace, a carport, or a plot's lawn and walkways on the ground storey) with nothing in
+   * the way there, walls, furniture and pools as walking finds them. `ground` is where the open ground counts as a
+   * floor too, on the ground storey: a site's, inside its grid, which the model has no slab for. The height of the
+   * floor stood on, or undefined where there is no such floor (outside the plot or the site, over a void, off the
+   * storey) or something stands in the way.
+   */
+  standAt(x: number, y: number, storey = 0, ground?: readonly Point[]): number | undefined {
+    if (this.scene.storeys[storey] === undefined) return undefined;
+    let top: number | undefined;
+    for (const solid of this.scene.solids) {
+      if (solid.kind !== "slab" || solid.storey !== storey || solid.surfaces) continue;
+      if (solid.material === "water" || solid.material === "glass" || solid.material === "railing") continue;
+      if ((top === undefined || solid.top > top) && inside(solid.footprint, x, y)) top = solid.top;
+    }
+    if (top === undefined && storey === 0 && ground && inside(ground, x, y)) top = this.scene.ground;
+    if (top === undefined) return undefined;
+    const floor = this.floorAt(x, y, top);
+    if (floor < top - STEP_DOWN || this.blocked(x, y, floor)) return undefined;
+    return floor;
   }
 }
