@@ -52,7 +52,8 @@ BED WALL=Bedroom_TOP OFFSET=3m PADDING=50mm WIDTH=1.6m
 | `plandl spec [--all]`, `guide` | The language specification; the guide (workflow, commands, standard sizes, room-type rules, clearances, every check); `--all` prints both. |
 | `plandl defaults`, `version` | Default wall thicknesses, versions. |
 
-`png` and `compile` take `--grid`, `--clearances`, `--no-labels`, `--storey <name>`, `--rotate 90|180|270`,
+`png` and `compile` take `--grid` (the grid with the distances between its lines; `--grid-labels numbers` numbers
+them instead), `--clearances`, `--no-labels`, `--storey <name>`, `--rotate 90|180|270`,
 `--mirror` and `--units metric|us`. Plans are written in metric; `--units us` labels the drawing in ft² and feet and
 inches.
 

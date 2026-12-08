@@ -529,8 +529,8 @@ COMMANDS
 Run them with npx -y plandl <command> (Node.js 18 or newer), or install the plandl npm package.
 plandl check <file> [--json] [--strict] [--quiet] [--units metric|us]   (lint is the same command; exit 0 valid, 1 errors or --strict warnings, 2 bad arguments)
 plandl infer <file> [--write | -o file]
-plandl compile <file> [--output file.svg] [--grid] [--clearances] [--no-labels] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (storeys side by side unless --storey; --units us labels areas in ft² and lengths in feet and inches)
-plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--clearances] [--no-labels] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (writes <file>.png, 1600px wide by default)
+plandl compile <file> [--output file.svg] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (storeys side by side unless --storey; --units us labels areas in ft² and lengths in feet and inches)
+plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (writes <file>.png, 1600px wide by default)
 plandl publish <file> [--force] [--json]   (stores the plan on plandl.com and prints its editor link, https://plandl.com/edit#<id>; anyone with the link can read it; refuses a plan with errors unless --force)
 plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the source turned: _TOP stays the wall drawn on top)
 plandl describe <file>
@@ -539,8 +539,9 @@ plandl defaults [--json]   (the default wall thicknesses)
 plandl spec [--all]   (the language; --all adds this guide after it)
 plandl guide   (this guide)
 plandl version   (the CLI version and the spec version it reads)
-- --grid draws the grid lines with their indices, the numbers X=[..] and Y=[..] use. --clearances shades every
-  clearance: furniture amber, doors and openings green, windows blue.
+- --grid draws the grid lines with the distances between them and overall, along the top and down the left.
+  --grid-labels numbers draws them with their indices instead, the numbers X=[..] and Y=[..] use. --clearances shades
+  every clearance: furniture amber, doors and openings green, windows blue.
 - A site finds each plan it places by its hash: in the .plandl files in the site's folder and the folders below it,
   then in the plan cache (~/.cache/plandl/plans), then on plandl.com, checking every text against its hash; --offline
   skips plandl.com. PLAN_NOT_FOUND says where it looked. A placed plan's errors are one PLAN_INVALID error, and its

@@ -1,7 +1,7 @@
 import { resolvePlan } from "@plandl/core";
 import { highlightPlandl, orientSource, parsePlan, placementOptions } from "@plandl/parser";
 import type { FoundPlan, PlanFinder } from "@plandl/parser";
-import { renderSvg } from "@plandl/renderer";
+import { parseGridLabels, renderSvg } from "@plandl/renderer";
 import { connectUnitsButtons, planControls, showUnits } from "./controls.js";
 import { gridPreference, setGridPreference } from "./grid-preference.js";
 import { figureStage } from "./stage.js";
@@ -17,6 +17,8 @@ import type { PlanViewHandle, PlanViewState } from "./view-state.js";
 // wall named _TOP is always the one drawn at the top. Under a tutorial step the Source tab shows the turned source too.
 // The Grid, Labels and Clearances icons and the menu's m / ft switch stay in sync across the page; the grid and units
 // choices are remembered, and the units are shared with the playground.
+// The grid's lines are labelled with the distances between them, in the chosen units, unless the figure asks for
+// data-grid-labels="numbers": each line's index, as plandl.org's pages show them to readers learning the language.
 // An example with a "Source" button has no Rotate or Mirror: the button opens and closes the panel of Source, Inferred
 // and Check tabs under its figure, which describe the plan as written.
 // "Open in editor" (only on plans stored on plandl.com) always opens the plan as written; its title says so while turned.
@@ -78,7 +80,7 @@ function render(view: HTMLElement, index: number, grid: boolean): void {
   }
   const { storeySelect, storeyLabel } = controls[index] ?? {};
   const storey = storeySelect && storeyLabel ? syncStoreyPicker(storeySelect, storeyLabel, plan, stage?.threeD) : undefined;
-  (stage?.drawing ?? canvas).innerHTML = renderSvg(plan, { grid, clearances: showClearances, labels: showLabels, storey, keepGridSpace: true, units, ...stage?.svgOptions(plan) });
+  (stage?.drawing ?? canvas).innerHTML = renderSvg(plan, { grid, gridLabels: parseGridLabels(view.dataset.gridLabels) ?? "dimensions", clearances: showClearances, labels: showLabels, storey, keepGridSpace: true, units, ...stage?.svgOptions(plan) });
   stage?.show(plan, storey);
   // Several plans share a page: give each SVG title a unique id and the figure's description.
   const svg = canvas.querySelector("svg");

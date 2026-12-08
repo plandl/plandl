@@ -1,6 +1,6 @@
 import { resolvePlan } from "@plandl/core";
 import { highlightPlandl, orientSource, parsePlan } from "@plandl/parser";
-import { renderSvg } from "@plandl/renderer";
+import { parseGridLabels, renderSvg } from "@plandl/renderer";
 import { connectUnitsButtons, planControls, showUnits } from "./controls.js";
 import { gridPreference, setGridPreference } from "./grid-preference.js";
 import { PlanStage } from "./stage.js";
@@ -15,6 +15,9 @@ const diagnostics = document.querySelector<HTMLUListElement>("#plandl-diagnostic
 const highlight = document.querySelector<HTMLPreElement>(".plandl-editor-highlight");
 // The controls under the plan, the same as under the plan viewers (_partials/plandl-controls.html, controls.ts).
 const controls = planControls(document.querySelector(".plandl-preview"));
+// The grid's labels: the distances between its lines, or with data-grid-labels="numbers" (as on plandl.org, where
+// readers learn the language) each line's index.
+const gridLabels = parseGridLabels(preview?.dataset.gridLabels) ?? "dimensions";
 
 if (editor && preview && status && diagnostics) {
   let scheduled = false;
@@ -71,7 +74,7 @@ if (editor && preview && status && diagnostics) {
 
     const { storeySelect, storeyLabel } = controls ?? {};
     const storey = storeySelect && storeyLabel ? syncStoreyPicker(storeySelect, storeyLabel, plan, stage?.threeD) : undefined;
-    (stage?.drawing ?? preview).innerHTML = renderSvg(plan, { grid: controls?.grid.checked ?? true, clearances: controls?.clearances.checked ?? false, labels: controls?.labels.checked ?? true, storey, keepGridSpace: true, units, ...stage?.svgOptions(plan) });
+    (stage?.drawing ?? preview).innerHTML = renderSvg(plan, { grid: controls?.grid.checked ?? true, gridLabels, clearances: controls?.clearances.checked ?? false, labels: controls?.labels.checked ?? true, storey, keepGridSpace: true, units, ...stage?.svgOptions(plan) });
     stage?.show(plan, storey);
     const warnings = plan.diagnostics.filter((diagnostic) => diagnostic.severity === "warning");
     const storeys = plan.storeys && plan.storeys.length > 1 ? `${plan.storeys.length} storeys · ` : "";

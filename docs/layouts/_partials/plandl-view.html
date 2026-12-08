@@ -14,6 +14,8 @@
   the page does not move when the viewer starts. Without JavaScript the image stays, and the panel is a plain <details>
   that opens on its own "Source" summary.
   data-plan carries the name, which viewer.js uses to remember the plan's north for the Sun panel.
+  data-grid-labels="numbers" has viewer.js number the grid lines, the indices X=[..] and Y=[..] use: readers here are
+  learning the language. Without it (plandl.com's viewer) the lines are labelled with the distances between them.
   viewer.js and the stylesheets are loaded in the page head by _partials/custom/head-end.html.
 */ -}}
 {{- $base := printf "static/examples/%s" .name -}}
@@ -39,9 +41,9 @@
 {{- $placed := "" -}}
 {{- if fileExists (printf "%s.placed.json" $base) -}}{{- $placed = readFile (printf "%s.placed.json" $base) -}}{{- end -}}
 {{- /* The front page's plan is the first thing in view; elsewhere the image waits until it nears the screen. */ -}}
-<figure class="plandl-view not-prose" data-plan="{{ .name }}" data-source="{{ $source }}" data-alt="{{ $alt }}"{{ with $placed }} data-placed="{{ . }}"{{ end }}>
+<figure class="plandl-view not-prose" data-plan="{{ .name }}" data-grid-labels="numbers" data-source="{{ $source }}" data-alt="{{ $alt }}"{{ with $placed }} data-placed="{{ . }}"{{ end }}>
   <div class="plandl-view-canvas" style="--plandl-aspect: {{ index $viewBox 3 }} / {{ index $viewBox 4 }}"><img src="{{ printf "examples/%s.view.svg" .name | relURL }}" alt="{{ $alt }}" width="{{ index $viewBox 1 }}" height="{{ index $viewBox 2 }}"{{ if not .page.IsHome }} loading="lazy"{{ end }} decoding="async"></div>
-  <figcaption>{{ partial "plandl-controls.html" (dict "turn" (not .sourcePanel) "sourcePanel" (cond .sourcePanel $panelID "") "editorLink" $editorLink) }}</figcaption>
+  <figcaption>{{ partial "plandl-controls.html" (dict "turn" (not .sourcePanel) "sourcePanel" (cond .sourcePanel $panelID "") "editorLink" $editorLink "gridLabels" "numbers") }}</figcaption>
 </figure>
 {{- if .sourcePanel }}
 {{- $inferred := readFile (printf "%s.inferred.plandl" $base) -}}

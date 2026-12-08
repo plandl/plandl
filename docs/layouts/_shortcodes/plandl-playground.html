@@ -11,8 +11,8 @@
     </div>
   </div>
   <div class="plandl-preview">
-    <div id="plandl-preview" aria-label="Rendered plan"></div>
-    {{ partial "plandl-controls.html" (dict "turn" true "sourcePanel" "" "editorLink" "") }}
+    <div id="plandl-preview" data-grid-labels="numbers" aria-label="Rendered plan"></div>
+    {{ partial "plandl-controls.html" (dict "turn" true "sourcePanel" "" "editorLink" "" "gridLabels" "numbers") }}
     <p id="plandl-status" aria-live="polite"></p>
     <ul id="plandl-diagnostics"></ul>
   </div>

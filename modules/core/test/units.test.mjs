@@ -70,7 +70,8 @@ test("units: us labels room areas in ft² and grid lines in feet and inches", ()
   const svg = renderSvg(plan, { units: "us", grid: true });
   const area = formatArea(plan.rooms[0].area, "us");
   assert.match(svg, new RegExp(`>${area}<`));
-  assert.match(svg, /X grid line 1 at 11′ 10″/);
+  assert.match(svg, />11′ 10″</);
+  assert.match(renderSvg(plan, { units: "us", grid: true, gridLabels: "numbers" }), /X grid line 1 at 11′ 10″/);
   assert.doesNotMatch(svg, / m²| m</);
   // Only the labels change: the geometry is the same.
   const shapes = (text) => text.replace(/<text[^>]*>[^<]*<\/text>|<title>[^<]*<\/title>/g, "");

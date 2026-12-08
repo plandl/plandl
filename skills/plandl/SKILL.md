@@ -44,7 +44,8 @@ link.
    `valid` with no warnings. Exit code 0 means valid; 1 means errors (with `--strict`, warnings too).
 4. `npx -y plandl png <name>.plandl` writes `<name>.png`. Open the image and look at it: room proportions,
    where doors and furniture landed, labels that collide. Add `--clearances` to see the free floor each item
-   needs (the areas warnings talk about) and `--grid` to see the grid-line indices that X=[..] and Y=[..] use.
+   needs (the areas warnings talk about) `--grid-labels numbers` to see the grid-line indices that X=[..] and Y=[..] use, and `--grid` for the grid
+   with the distances between its lines.
 5. Change the plan and go back to step 3 until the plan both checks clean and looks right.
 
 ## Example
@@ -88,7 +89,7 @@ npx -y plandl spec                       # the language: every line, parameter a
 npx -y plandl guide                      # what check expects: room-type rules, furniture sizes, clearances, warnings
 npx -y plandl check plan.plandl          # errors, warnings, room table (areas, access, windows)
 npx -y plandl check plan.plandl --json   # the same as data
-npx -y plandl png plan.plandl [-o out.png] [--width 1600] [--clearances] [--grid] [--storey Name] [--units us]
+npx -y plandl png plan.plandl [-o out.png] [--width 1600] [--clearances] [--grid | --grid-labels numbers] [--storey Name] [--units us]
 npx -y plandl compile plan.plandl -o plan.svg   # SVG, same drawing options as png
 npx -y plandl infer plan.plandl --write  # write computed sizes, areas and access into the source
 npx -y plandl publish plan.plandl        # store on plandl.com, print the editor link (see below)

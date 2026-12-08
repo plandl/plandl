@@ -67,13 +67,14 @@ function writePlaced(example) {
 }
 
 // <base>.view.svg: the plan as viewer.js first draws it (modules/playground/src/viewer.ts), with the grid and its band
-// kept on every side. plandl-view shows it in the figure at its own size until viewer.js draws over it, so the page
-// does not move when the viewer starts and the picture does not change.
+// kept on every side, its lines numbered as plandl-view asks of viewer.js on this site (data-grid-labels). plandl-view
+// shows it in the figure at its own size until viewer.js draws over it, so the page does not move when the viewer
+// starts and the picture does not change.
 function writeViewSvg(source, base, placed) {
   const parsed = parsePlan(readFileSync(source, "utf8"));
   const find = (hash) => placed?.[hash] ?? { missing: "among the plans this page carries" };
   const plan = resolvePlan(parsed.document, parsed.diagnostics, placed ? placementOptions(find) : {});
-  writeFileSync(`${base}.view.svg`, renderSvg(plan, { grid: true, keepGridSpace: true }));
+  writeFileSync(`${base}.view.svg`, renderSvg(plan, { grid: true, gridLabels: "numbers", keepGridSpace: true }));
 }
 
 // Line diff (LCS) listing only removed and added lines, used to show what each step changes.
