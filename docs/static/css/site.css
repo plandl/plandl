@@ -547,13 +547,13 @@ main#content:not(.pd-home) h1:first-of-type {
 .pd-home .subheading-anchor:focus-visible { opacity: 1; }
 .pd-home .subheading-anchor:active { color: var(--color-accent-deep); }
 
-/* Try PlanDL: the workbench, one paper-2 band edge to edge. */
+/* Try PlanDL: the workbench, one paper-2 band edge to edge. The band is a border image filled and pushed out sideways:
+   it paints past the column without scrolling the page, and clips nothing, so the viewer's ⋯ menu and the Sun panel
+   can open over the footer below. */
 .pd-try {
   margin-top: var(--section-gap-l);
   padding-block: var(--space-3xl);
-  background: var(--color-paper-2);
-  box-shadow: 0 0 0 100vmax var(--color-paper-2);
-  clip-path: inset(0 -100vmax);
+  border-image: conic-gradient(var(--color-paper-2) 0 0) fill 0 / / 0 100vmax;
 }
 .pd-try-head { margin-bottom: var(--space-xl); }
 .pd-try-head p { margin-top: var(--space-md); max-width: 52ch; font-size: var(--text-lead); line-height: 1.5; color: var(--color-ink-2); }
