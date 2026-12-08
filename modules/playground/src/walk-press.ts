@@ -79,8 +79,16 @@ interface Pressing {
   overlay: SVGSVGElement;
 }
 
+/** What the stage can ask of the presses on its drawing: the zoom (pan-zoom.ts) needs both. */
+export interface WalkPress {
+  /** Whether a person is down, and the pointer turns them. */
+  readonly pressing: boolean;
+  /** Puts the person away, or stops waiting for a finger to rest: nothing walks in. */
+  cancel(): void;
+}
+
 /** Listens on `drawing` (the element holding the SVG) for presses that walk in, as described above. */
-export function connectWalkPress(drawing: HTMLElement, host: WalkPressHost): void {
+export function connectWalkPress(drawing: HTMLElement, host: WalkPressHost): WalkPress {
   let pressing: Pressing | undefined;
   let waiting: { pointer: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | undefined;
   let hover = 0;
@@ -285,4 +293,13 @@ export function connectWalkPress(drawing: HTMLElement, host: WalkPressHost): voi
     event.preventDefault();
     putAway();
   });
+  return {
+    get pressing() {
+      return pressing !== undefined;
+    },
+    cancel: () => {
+      putAway();
+      drawing.style.cursor = "";
+    }
+  };
 }

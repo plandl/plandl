@@ -84,7 +84,7 @@ function render(view: HTMLElement, index: number, grid: boolean): void {
   (stage?.drawing ?? canvas).innerHTML = renderSvg(plan, { grid, gridLabels: parseGridLabels(view.dataset.gridLabels) ?? "dimensions", clearances: showClearances, labels: showLabels, storey, keepGridSpace: true, units, ...stage?.svgOptions(plan) });
   stage?.show(plan, storey);
   // Several plans share a page: give each SVG title a unique id and the figure's description.
-  const svg = canvas.querySelector("svg");
+  const svg = (stage?.drawing ?? canvas).querySelector("svg");
   const title = svg?.querySelector("title");
   if (svg && title) {
     title.id = `plandl-view-title-${index}`;

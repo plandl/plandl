@@ -46,12 +46,16 @@ if (editor && preview && status && diagnostics) {
     }
     const turned = orientSource(editor.value, quarterTurns, mirror);
     if (turned === editor.value) return;
-    // Replace the text as an edit, so the browser's undo takes the turn back.
-    editor.focus();
+    // Replace the text as an edit, so the browser's undo takes the turn back. In full screen the editor is out of sight:
+    // the focus and the page under it stay where they were.
+    const full = stage?.fullscreen === true;
+    const back = document.activeElement;
+    editor.focus({ preventScroll: full });
     editor.select();
     if (!document.execCommand("insertText", false, turned)) editor.value = turned;
     paint();
     update();
+    if (full && back instanceof HTMLElement) back.focus({ preventScroll: true });
   };
 
   const update = () => {

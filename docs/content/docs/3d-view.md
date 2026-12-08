@@ -9,6 +9,24 @@ Every plan on plandl.org, in the examples, the tutorial and the playground, has 
 
 {{< plandl-view name="two-storey" alt="A two-storey house with a porch, a half-turn stair and two bedrooms upstairs" >}}
 
+## Full screen
+
+The four-corners icon in the bottom-right corner, of the drawing or of the model, shows the plan alone, filling the screen; the same icon, now four corners pointing in, or <kbd>Esc</kbd> brings the page back as it was. Where a phone cannot show a page element full screen (Safari on iPhone), the plan fills the browser window instead.
+
+In 2D the drawing fills the screen at the largest size that fits, with the line of controls along the top: **2D | 3D**, **Sun** and its timeline, **Storey**, the Grid, Labels and Clearances icons, and the **⋯** menu with Rotate, Mirror and Units. With the sun on, the icon steps left of the drawing's compass. The compass still turns north as you drag it, and a press on a floor still [walks in](#walking-in-from-the-drawing). In 3D the model fills the screen alone, as below, with **2D** and **Sun** joining the buttons in its corner. Switching between them, or walking in from the drawing, stays full screen.
+
+In full screen the drawing zooms and pans:
+
+| Do this | To |
+|---|---|
+| Scroll, or pinch | Zoom in or out, about the pointer or between your fingers |
+| <kbd>+</kbd> or <kbd>−</kbd> | Zoom in or out, about the middle |
+| Drag, once zoomed in, from a spot that is not a floor you could walk in on: a wall, furniture, the margin | Move the drawing. A drag from a floor still puts a person there to walk in |
+| Drag with one finger, once zoomed in | Move the drawing. Hold the finger still a moment first to put a person there instead |
+| Double-click such a spot, or <kbd>0</kbd> | Fit the whole drawing again |
+
+Leaving full screen fits it again, and so does a drawing of another shape: the plan turned, or one storey in place of all of them. Going to 3D and back keeps the zoom.
+
 ## Top, Outside and Walk
 
 The model's bottom-right corner holds its three modes, side by side, with the one you are in filled. The mode decides the roofs:
@@ -29,7 +47,7 @@ Click the mode you are in again to put its view back: **Top** looks straight dow
 | Click or tap a door's handle | Open the door, or shut it again; a garage door opens and shuts on a click on its panel, a French window's pair of leaves together on a click on either handle, and a car's four doors all together on a click on any of their handles |
 | **Top** or **Outside**, in the model's corner, again | Put that mode's view back: straight down, or from the front left and above |
 | **▾**, beside **Top** | Choose the storey to look down on; see [Storeys](#storeys) |
-| **Full screen**, the four-corners icon at the right | Show the model alone, filling the screen; the icon or <kbd>Esc</kbd> brings it back. **Sun** joins the buttons in the corner there, and with the sun on its timeline lies over the top of the model. Where a phone cannot show a page element full screen (Safari on iPhone), the model fills the browser window instead |
+| **Full screen**, the four-corners icon at the right | Show the model alone, filling the screen; the icon or <kbd>Esc</kbd> brings it back. **2D** and **Sun** join the buttons in the corner there, and with the sun on its timeline lies over the top of the model. See [Full screen](#full-screen) |
 
 The camera glides from one view to the next rather than jumping; if your system asks for reduced motion, it moves at once.
 
