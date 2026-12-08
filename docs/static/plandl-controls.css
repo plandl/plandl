@@ -604,7 +604,8 @@ details.plandl-source-panel > summary span {
 
 /* A long press on the drawing puts a person down to walk in there (walk-press.ts): no callout, magnifier or text
    selection on the way. The person is drawn over the SVG, in the drawing's box. */
-.plandl-drawing > svg {
+.plandl-drawing > svg,
+.plandl-drawing.plandl-walk-armed {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
@@ -687,9 +688,24 @@ details.plandl-source-panel > summary span {
   gap: var(--space-2xs);
 }
 
-.plandl-drawing-corner .plandl-drawing-fit {
+.plandl-drawing-corner :is(.plandl-drawing-fit, .plandl-drawing-walk) {
+  gap: var(--space-2xs);
   padding: 0 var(--space-sm);
   font-size: var(--text-sm);
+}
+
+/* Walk, on a touch screen: pressed while walk-in is armed, as the model's Walk is while walking. */
+.plandl-drawing-corner .plandl-drawing-walk[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-paper);
+}
+
+/* While armed: what the next touch does, along the drawing's top edge as the model's walking hint is. */
+.plandl-stage-full > .plandl-drawing-hint {
+  grid-row: 1;
+  grid-column: 1;
+  top: max(var(--space-xs), env(safe-area-inset-top));
 }
 
 .plandl-drawing-corner button[hidden] { display: none; }
