@@ -3,7 +3,8 @@ import { dirname, resolve } from "node:path";
 import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_GUIDE, PLANDL_SPEC, resolvePlan, SPEC_LABEL, summarizePlan } from "@plandl/core";
 import type { Diagnostic, PlanDocument, ResolvedPlan, Units } from "@plandl/core";
 import { orientSource, parsePlan, placementOptions } from "@plandl/parser";
-import { renderSvg } from "@plandl/renderer";
+import { parseGridLabels, renderSvg } from "@plandl/renderer";
+import type { GridLabels } from "@plandl/renderer";
 import { inferSource } from "./infer.js";
 import { DEFAULT_PNG_WIDTH, MAX_PNG_WIDTH, svgToPng } from "./png.js";
 import { hashOf, planFinder } from "./library.js";
@@ -22,16 +23,19 @@ Commands:
                               lint is the same command
   infer <file> [--write | -o file]
                               Write computed facts back into the source after INFER
-  compile <file> [-o file] [--grid] [--clearances] [--no-labels] [--storey name] [--rotate deg] [--mirror]
-      [--units metric|us]
+  compile <file> [-o file] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels]
+      [--storey name] [--rotate deg] [--mirror] [--units metric|us]
                               Render a plan as deterministic SVG, optionally with grid lines
                               and the clear floor furniture, doors and windows need.
+                              --grid labels the lines with the distances between them;
+                              --grid-labels numbers draws them with their indices instead,
+                              the numbers X=[..] and Y=[..] use.
                               Storeys are drawn side by side; --storey draws one.
                               --rotate 90|180|270 turns it clockwise; --mirror flips it
                               left to right first, as plandl orient does.
                               --units us labels areas in ft² and lengths in feet and inches
-  png <file> [-o file.png] [--width px | --scale n] [--grid] [--clearances] [--no-labels]
-      [--storey name] [--rotate deg] [--mirror] [--units metric|us]
+  png <file> [-o file.png] [--width px | --scale n] [--grid] [--grid-labels dimensions|numbers]
+      [--clearances] [--no-labels] [--storey name] [--rotate deg] [--mirror] [--units metric|us]
                               Render a plan as PNG, with the options of compile. Writes
                               <file>.png beside the plan unless -o is given (-o - for stdout).
                               ${DEFAULT_PNG_WIDTH}px wide by default; --scale multiplies the SVG's 1200px
@@ -122,6 +126,17 @@ function unitsOption(args: string[]): Units {
   const units = parseUnits(option(args, "--units"));
   if (!units) throw new InputError("--units takes metric or us.");
   return units;
+}
+
+/**
+ * --grid and --grid-labels dimensions|numbers: whether to draw the grid, and how its lines are labelled. --grid-labels
+ * draws the grid on its own. Dimensions unless given; InputError for anything else.
+ */
+function gridOptions(args: string[]): { grid: boolean; gridLabels: GridLabels } {
+  if (!args.includes("--grid-labels")) return { grid: args.includes("--grid"), gridLabels: "dimensions" };
+  const gridLabels = parseGridLabels(option(args, "--grid-labels"));
+  if (!gridLabels) throw new InputError("--grid-labels takes dimensions or numbers.");
+  return { grid: true, gridLabels };
 }
 
 function roomTable(plan: ResolvedPlan, units: Units): string {
@@ -397,7 +412,7 @@ export async function runCli(args: string[]): Promise<number> {
       }
       const mirror = rest.includes("--mirror");
       const drawn = rotate === 0 && !mirror ? plan : (await load(file, (source) => orientSource(source, rotate / 90, mirror), rest)).plan;
-      const svg = renderSvg(drawn, { grid: rest.includes("--grid"), clearances: rest.includes("--clearances"), labels: !rest.includes("--no-labels"), storey, units });
+      const svg = renderSvg(drawn, { ...gridOptions(rest), clearances: rest.includes("--clearances"), labels: !rest.includes("--no-labels"), storey, units });
       if (command === "png") {
         const width = numberOption(rest, "--width", MAX_PNG_WIDTH);
         const scale = numberOption(rest, "--scale", MAX_PNG_WIDTH / 1200);
