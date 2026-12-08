@@ -81,7 +81,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "PLAN") return { explicit: ["NAME", "LABEL", "HASH", "X", "Y", "ROTATE", "MIRROR"], inferred: ["OUTER_DIMENSIONS", "AREA"] };
   if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
-  if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "TALL", "CURTAINS", "CLEARANCE"], inferred: [] };
+  if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "TALL", "OPENING", "LEAVES", "HINGE", "CURTAINS", "CLEARANCE"], inferred: [] };
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS"], inferred: ["DEPTH"] };
@@ -752,6 +752,23 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     // TALL=TRUE: a window whose glass reaches down to the floor, a French window or a floor-to-ceiling pane.
     const tall = stringValue(fields.TALL);
     if (fields.TALL !== undefined && tall !== "TRUE" && tall !== "FALSE") invalid("TALL", "TRUE or FALSE: TRUE takes the glass down to the floor");
+    // A French window: WINDOW TALL=TRUE OPENING=INWARD|OUTWARD, its leaves swinging like a door's. LEAVES=2 (the
+    // default) is a pair, one on each jamb; LEAVES=1 is one leaf, hung on HINGE.
+    const leaves = scalar(fields.LEAVES);
+    if (fields.LEAVES !== undefined && (!leaves || leaves.unit !== undefined || (leaves.value !== 1 && leaves.value !== 2))) {
+      invalid("LEAVES", "1 or 2: LEAVES=2 is a pair of leaves meeting in the middle, LEAVES=1 one leaf hung on HINGE");
+    }
+    if (keyword === "WINDOW") {
+      const leafFields = ["OPENING", "LEAVES", "HINGE"].filter((field) => fields[field] !== undefined);
+      if (leafFields.length > 0 && tall !== "TRUE") {
+        const written = leafFields.join(" and ");
+        parser.error("CONFLICTING_PARAMETERS", `Only a WINDOW with TALL=TRUE opens like a door, as a French window: its leaves reach the floor and sweep it. A window with a sill opens over the sill, so it takes no ${written}. Write TALL=TRUE, or remove ${written}.`, keywordToken);
+      } else if (leafFields.length > 0 && fields.OPENING === undefined) {
+        parser.error("MISSING_PARAMETER", `A WINDOW opens like a door only with OPENING: write OPENING=INWARD (into the room) or OPENING=OUTWARD, or remove ${leafFields.join(" and ")} to keep it fixed glass.`, keywordToken);
+      } else if (fields.HINGE !== undefined && leaves?.value !== 1) {
+        parser.error("CONFLICTING_PARAMETERS", `A pair of leaves hangs one on each jamb, so HINGE needs LEAVES=1: write LEAVES=1 HINGE=${hinge ?? "LEFT"} for one leaf, or remove HINGE for a pair.`, keywordToken);
+      }
+    }
     // TYPE=SECTIONAL|ROLLER|TILT: a garage door, which opens overhead and has no hinge or swing; HINGED is the default.
     const doorType = stringValue(fields.TYPE);
     if (fields.TYPE !== undefined && !(DOOR_TYPES as readonly string[]).includes(doorType ?? "")) {
@@ -778,6 +795,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       swing: swing as "INWARD" | "OUTWARD" | undefined,
       curtains: curtains === "TRUE" ? true : undefined,
       ...(tall === "TRUE" ? { tall: true } : {}),
+      ...(leaves && (leaves.value === 1 || leaves.value === 2) ? { leaves: leaves.value as 1 | 2 } : {}),
       ...(overhead ? { doorType: doorType as "SECTIONAL" | "ROLLER" | "TILT" } : {}),
       clearance,
       isInferred: inferredDefinition,

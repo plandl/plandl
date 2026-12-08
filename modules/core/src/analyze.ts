@@ -12,6 +12,7 @@ import { allSpaces, storeyPlan } from "./storeys.js";
 import { checkRoofs, checkTerraceRoofs } from "./roofs.js";
 import { outlineHolds } from "./outline.js";
 import { isDiagonal, leftAtEnd, openingInward, spaceContains } from "./half.js";
+import { openingLeaves, swingsOpen } from "./leaves.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 import type {
@@ -105,7 +106,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   WALKWAY_BLOCKED: "furniture or a plant stands on a WALKWAY (a tree on its trunk)",
   CIRCULATION_SHARE: `CIRCULATION rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
   FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a piece stands on a post of a carport's or covered terrace's roof; a WALL_CABINET or HOOD overlaps only tall furniture under it and other pieces hung on the wall",
-  FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings",
+  FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings, or a French window's",
   WARDROBE_TOO_SHALLOW: `a WARDROBE is less than ${WARDROBE_MIN_DEPTH}mm deep`,
   ISLAND_TOO_MANY_STOOLS: `an ISLAND's SEATS asks more stools than fit along it at ${ISLAND_STOOL_SPACING}mm each`,
   ISLAND_TOO_SHALLOW: `an ISLAND with STOOLS is less than ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep: its ${ISLAND_OVERHANG}mm overhang for knees and a base under it`,
@@ -113,7 +114,8 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   HOOD_NOT_OVER_OVEN: "a HOOD does not hang over the whole width of an OVEN (the hob) on its wall",
   WARDROBE_WALL_GAP: `a WARDROBE stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
   SHOWER_NOT_IN_CORNER: "a QUADRANT, PENTAGON or CORNER shower does not stand in a room corner, with its back and its corner end against walls",
-  DOOR_SWINGS_COLLIDE: "two door leaves swing into the same floor",
+  FRENCH_WINDOW_OVER_DROP: "a French window above the first storey opens OUTWARD with no floor outside it, where a guard stands across it",
+  DOOR_SWINGS_COLLIDE: "two door leaves, or a door's and a French window's, swing into the same floor",
   CLEARANCE_BLOCKED: "furniture or a post of a carport's or covered terrace's roof stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and HOOKS; any piece for a TALL=TRUE one); a WALL_CABINET or HOOD takes no floor, so it blocks only a door's landing",
   CLEARANCE_INTO_WALL: "the clear floor a piece of furniture, a door or a window needs runs into a wall",
   CURTAINS_BLOCKED: "furniture stands where a window's curtains hang",
@@ -290,6 +292,8 @@ export interface DoorSweep {
   /** The quarter disk the leaf sweeps, as a convex polygon. */
   area: Point[];
   swingsInto: string;
+  /** The leaf's width: how far it sweeps from its hinge, mm. */
+  radius: number;
 }
 
 /** The leaf geometry used by the renderer: hinge end, and the direction the leaf opens. */
@@ -307,29 +311,29 @@ export function doorLeafGeometry(opening: ResolvedOpening): { hinge: Point; clos
   };
 }
 
-function swingFor(plan: ResolvedPlan, opening: ResolvedOpening, hosts: ResolvedWall[], swingsInto: string): DoorSweep {
-  const leaf = doorLeafGeometry(opening);
+/** The floor each leaf of a door or French window sweeps, swinging into `swingsInto`: a quarter disk per leaf. */
+function sweepsFor(plan: ResolvedPlan, opening: ResolvedOpening, hosts: ResolvedWall[], swingsInto: string): DoorSweep[] {
   const wall = hosts[0];
   const room = allSpaces(plan).find((candidate) => candidate.name === swingsInto);
   // Start the sweep at the wall face on the side the door opens to.
   const face = !wall ? 0 : wall.type === "OUTER" ? room && room.type !== "TERRACE" ? wall.inside : wall.outside : wall.thickness / 2;
-  // The leaf hangs on the inner edge of the hinge-side jamb and sweeps a quarter circle as wide as the leaf.
-  const frame = doorFrame(opening.width);
-  const radius = doorLeafWidth(opening.width);
-  const hinge = {
-    x: leaf.hinge.x + leaf.open.x * face + leaf.closed.x * frame,
-    y: leaf.hinge.y + leaf.open.y * face + leaf.closed.y * frame
-  };
-  const area: Point[] = [hinge];
-  const steps = 8;
-  for (let step = 0; step <= steps; step += 1) {
-    const angle = (Math.PI / 2) * (step / steps);
-    area.push({
-      x: hinge.x + radius * (Math.cos(angle) * leaf.closed.x + Math.sin(angle) * leaf.open.x),
-      y: hinge.y + radius * (Math.cos(angle) * leaf.closed.y + Math.sin(angle) * leaf.open.y)
-    });
-  }
-  return { opening, hinge, area, swingsInto };
+  // A leaf hangs on the inner edge of its jamb and sweeps a quarter circle as wide as the leaf.
+  return openingLeaves(opening).map((leaf) => {
+    const hinge = {
+      x: leaf.jamb.x + leaf.open.x * face + leaf.closed.x * leaf.frame,
+      y: leaf.jamb.y + leaf.open.y * face + leaf.closed.y * leaf.frame
+    };
+    const area: Point[] = [hinge];
+    const steps = 8;
+    for (let step = 0; step <= steps; step += 1) {
+      const angle = (Math.PI / 2) * (step / steps);
+      area.push({
+        x: hinge.x + leaf.width * (Math.cos(angle) * leaf.closed.x + Math.sin(angle) * leaf.open.x),
+        y: hinge.y + leaf.width * (Math.cos(angle) * leaf.closed.y + Math.sin(angle) * leaf.open.y)
+      });
+    }
+    return { opening, hinge, area, swingsInto, radius: leaf.width };
+  });
 }
 
 // ---------- spaces ----------
@@ -1402,10 +1406,13 @@ function checkCollisions(plan: ResolvedPlan): void {
   // --- collisions: furniture, door swings, openings ---
   const swings: DoorSweep[] = [];
   for (const opening of openings) {
-    if (opening.type !== "DOOR" || opening.overhead) continue;
+    if (!swingsOpen(opening)) continue;
+    // A French window is no connection: an outward one swings into the space beyond its wall, or the outside.
+    const hosts = hostsOf(opening);
+    const beyond = opening.type === "WINDOW" ? hosts.flatMap((wall) => wall.rooms).find((name) => name !== opening.component) : undefined;
     const connection = connectionFor(opening);
-    const into = connection?.swingsInto ?? (opening.swing === "OUTWARD" ? OUTSIDE : opening.component);
-    swings.push(swingFor(plan, opening, hostsOf(opening), into));
+    const into = connection?.swingsInto ?? (opening.swing === "OUTWARD" ? beyond ?? OUTSIDE : opening.component);
+    swings.push(...sweepsFor(plan, opening, hosts, into));
   }
   const describeFurniture = (item: ResolvedFurniture): string => {
     const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.shape ? `${item.shape} TABLE` : item.type;
@@ -1438,9 +1445,16 @@ function checkCollisions(plan: ResolvedPlan): void {
   };
   const overlapOf = (a: Point[][], b: Point[][]): number => a.reduce((sum, first) => sum + b.reduce((inner, second) => inner + overlapArea(first, second), 0), 0);
   const describeDoor = (opening: ResolvedOpening): string =>
-    `the door on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`;
+    `the ${opening.type === "WINDOW" ? "French window" : "door"} on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`;
   const describeOpening = (opening: ResolvedOpening): string =>
-    `the ${opening.overhead ? `${opening.overhead} garage door` : opening.tall ? "tall window" : opening.type.toLowerCase()} on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`;
+    `the ${opening.overhead ? `${opening.overhead} garage door` : opening.leaves ? "French window" : opening.tall ? "tall window" : opening.type.toLowerCase()} on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`;
+
+  // Above the first storey, a French window with no floor outside it has a guard across it: its leaves open inward.
+  for (const opening of new Set(swings.filter((swing) => swing.opening.type === "WINDOW" && swing.swingsInto === OUTSIDE).map((swing) => swing.opening))) {
+    const storey = plan.storeys?.[0];
+    if (!storey || storey.elevation <= 0) continue;
+    warn(plan, "FRENCH_WINDOW_OVER_DROP", `${capitalize(describeOpening(opening))} opens OUTWARD over the drop: no floor lies outside it on ${storey.name}, so a guard stands across it and its leaves would swing into the guard. Write OPENING=INWARD, or put a TERRACE outside it.`, opening.location);
+  }
 
   for (let first = 0; first < plan.furniture.length; first += 1) {
     for (let second = first + 1; second < plan.furniture.length; second += 1) {
@@ -1505,7 +1519,7 @@ function checkCollisions(plan: ResolvedPlan): void {
         const sameWall = item.wall === swing.opening.wall;
         const hint = sameWall
           ? ` Keep furniture on ${item.wall} outside OFFSET ${mm(swing.opening.offset)}-${mm(swing.opening.offset + swing.opening.width)}.`
-          : ` The leaf sweeps ${mm(doorLeafWidth(swing.opening.width))} into ${swing.swingsInto === OUTSIDE ? "the outside" : swing.swingsInto}.`;
+          : ` ${swing.opening.leaves === 2 ? "Each leaf sweeps" : "The leaf sweeps"} ${mm(swing.radius)} into ${swing.swingsInto === OUTSIDE ? "the outside" : swing.swingsInto}.`;
         warn(plan, "FURNITURE_IN_DOOR_SWING", `${describeFurniture(item)} is in the swing of ${describeDoor(swing.opening)} by ${sqm(area)}.${hint}`, item.location);
       }
     }
@@ -1777,6 +1791,8 @@ function checkCollisions(plan: ResolvedPlan): void {
     for (let second = first + 1; second < swings.length; second += 1) {
       const a = swings[first]!;
       const b = swings[second]!;
+      // A pair's two leaves meet in the middle of their window; they never swing into each other.
+      if (a.opening === b.opening) continue;
       const area = overlapArea(a.area, b.area);
       if (area > OVERLAP_TOLERANCE) {
         warn(plan, "DOOR_SWINGS_COLLIDE", `${describeDoor(b.opening)} and ${describeDoor(a.opening)} swing into the same ${sqm(area)}. Move one door, or change HINGE or OPENING.`, b.opening.location);

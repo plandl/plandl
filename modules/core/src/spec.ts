@@ -181,7 +181,7 @@ SHOWER ... [QUADRANT=START|END | PENTAGON=START|END | CORNER=START|END | WALK_IN
 POOL ... [STEPS=START|END]
 ISLAND ... [STOOLS=FRONT|BACK] [SEATS=n]
 TREE|BUSH WALL=PlotName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (round: no DEPTH)
-WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [TALL=TRUE] [CURTAINS=TRUE] [CLEARANCE=length]
+WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [TALL=TRUE [OPENING=INWARD|OUTWARD [LEAVES=1|2] [HINGE=LEFT|RIGHT]]] [CURTAINS=TRUE] [CLEARANCE=length]
 DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
 DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
 OPENING BETWEEN=[a,b] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [CLEARANCE=length]
@@ -460,6 +460,11 @@ DOORS, OPENINGS, AND WINDOWS
 - WINDOW TALL=TRUE takes the glass down to the floor: a French window or a floor-to-ceiling pane, with no sill. It is
   still a window, not a way in or out: a door to a garden or balcony is a DOOR. Above the first storey, a tall window
   with no floor outside it has a guard across it outside (a Juliet balcony).
+- WINDOW TALL=TRUE OPENING=INWARD|OUTWARD is a French window: glazed leaves that swing like a door's, INWARD into the
+  named room. LEAVES=2 (the default) hangs a pair, one on each jamb, meeting in the middle; LEAVES=1 hangs one leaf on
+  HINGE (LEFT or RIGHT from inside the room, default LEFT). Each leaf is a door leaf's width less a frame: a pair in a
+  2m window has two ${(2000 - 2 * DOOR_FRAME) / 2}mm leaves. Only a TALL window opens: OPENING, LEAVES or HINGE on a window with a sill, or
+  HINGE on a pair, is an error. It still connects nothing: rooms still need a DOOR or OPENING.
 - WINDOW CURTAINS=TRUE hangs curtains in front of the window. They take ${CURTAIN_DEPTH}mm from the inner wall face and run
   ${CURTAIN_STACK}mm past each side of the window (as far as the wall goes).
 - CLEARANCE=length on a door, opening or window sets the depth of the floor kept free in front of it (CLEARANCE=0
@@ -630,6 +635,9 @@ DOORS AND WINDOWS
 - A window in a wall between two rooms is WINDOW_IN_INNER_WALL.
 - Nothing stands in front of a TALL=TRUE window: any furniture in its ${WINDOW_CLEARANCE}mm clearance is CLEARANCE_BLOCKED, not only
   tall furniture. Write CLEARANCE=0 on fixed glass that may have a sofa against it.
+- A French window (TALL=TRUE with OPENING) keeps its leaves' swing clear as a door does: each leaf sweeps a quarter
+  circle as wide as the leaf (FURNITURE_IN_DOOR_SWING, DOOR_SWINGS_COLLIDE), on top of its ${WINDOW_CLEARANCE}mm clearance. Above the
+  first storey with no floor outside it, it opens INWARD: OUTWARD there is FRENCH_WINDOW_OVER_DROP.
 - Curtains keep their floor free of furniture (CURTAINS_BLOCKED): a desk or counter under a curtained window needs
   PADDING of at least ${CURTAIN_DEPTH}mm.
 
