@@ -19,7 +19,7 @@ imageAlt: "The veranda example in 3D: a cottage under a hipped tile roof, a vera
 
 {{< plandl-view name="veranda" alt="A cottage with a veranda along its garden side and a pavilion at the end of the garden" >}}
 
-The language changes, `ROOF OVER`, French windows and the wider terrace ground, are on plandl.org and in the repository. [plandl 0.4.0](https://www.npmjs.com/package/plandl) on npm is from 7 December and does not have them yet.
+`ROOF OVER`, French windows, the wider terrace ground and the grid's dimension strings are in [plandl 0.5.0](https://www.npmjs.com/package/plandl) on npm, published today: `npx plandl spec` describes the language, `npx plandl check` reads it, and `npx plandl compile --grid` draws the dimension strings. Walking in, walking through walls and the flights are in the viewer on plandl.org.
 
 ## Walk in from the drawing
 
@@ -161,7 +161,7 @@ The repository is now a Claude Code plugin. It installs the PlanDL skill togethe
 /plugin install plandl --marketplace plandl/plandl
 ```
 
-The skill now says what the MCP tools are for, with the CLI command each one stands for, and warns that the render tools save the plan where anyone with the link can read it, unless they are called with `link: false`. `npx skills add plandl/plandl` still installs the skill alone, for Codex, Cursor and other agents. The plugin's version follows the npm package, 0.4.0.
+The skill now says what the MCP tools are for, with the CLI command each one stands for, and warns that the render tools save the plan where anyone with the link can read it, unless they are called with `link: false`. `npx skills add plandl/plandl` still installs the skill alone, for Codex, Cursor and other agents. The plugin is at version 0.4.0.
 
 ## Also since the last post
 
@@ -173,7 +173,7 @@ Some changes shipped late on 7 December, after the last post:
 - **The car** is shaped like a car, with round wheels, mirrors and lamps, and at night its headlights light the floor ahead of it.
 - **Shading** in the ⋯ menu turns the 3D view's ambient occlusion on or off, or leaves it on Auto.
 - **Sun's Play** runs from deep night to deep night. Facing away from the sunset, the Earth's shadow rises from the horizon under the pink Belt of Venus.
-- **`WALL_CABINET` and `HOOD`,** kitchen wall units and a cooker hood, with `HANGS_OVER_WINDOW` and `HOOD_NOT_OVER_OVEN`. They are in plandl 0.4.0 on npm.
+- **`WALL_CABINET` and `HOOD`,** kitchen wall units and a cooker hood, with `HANGS_OVER_WINDOW` and `HOOD_NOT_OVER_OVEN`. They came out in plandl 0.4.0 on npm.
 - **`plandl spec` and `plandl guide`.** The specification is split in two: `spec` prints the language, `guide` the workflow, commands, sizes, clearances and checks, and `spec --all` both.
 
 ## Limits
@@ -182,6 +182,5 @@ Some changes shipped late on 7 December, after the last post:
 - **French windows are windows.** They do not connect a room to the terrace, and only a `TALL=TRUE` window opens.
 - **One roof per terrace.** One `ROOF OVER` covers a terrace and every terrace merged with it; a second is `DUPLICATE_ROOF`.
 - **plandl.org numbers its grids.** The dimension strings are in the CLI with `--grid` and on plandl.com; the docs keep the markers that `X=[..]` and `Y=[..]` count.
-- **Not on npm yet.** plandl 0.4.0 does not know `ROOF OVER`, French windows or `--grid-labels`; until the next release they need a build of the repository.
 
 `ROOF OVER` and French windows are in the [language reference](../../docs/language/#covered-terraces), walking in and the flights in [3D view](../../docs/3d-view/#walking-in-from-the-drawing), the grid options in [Tooling](../../docs/tooling/), and the checks in [Checks](../../docs/checks/).
