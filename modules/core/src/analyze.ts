@@ -9,7 +9,7 @@ import { formatString } from "./names.js";
 import { outward, tableGeometry } from "./table.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_STOOL_SPACING, islandStools, STOOL_SIZE } from "./island.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
-import { checkRoofs } from "./roofs.js";
+import { checkRoofs, checkTerraceRoofs } from "./roofs.js";
 import { outlineHolds } from "./outline.js";
 import { isDiagonal, leftAtEnd, openingInward, spaceContains } from "./half.js";
 import { OUTSIDE } from "./types.js";
@@ -88,7 +88,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   NO_WINDOW: "a LIVING, KITCHEN, DINING, BEDROOM or OFFICE room has no window in an outer wall",
   WINDOW_IN_INNER_WALL: "a window is in a wall between two rooms",
   MISSING_FIXTURE: "a typed room lacks its required fixtures",
-  MISPLACED_FIXTURE: "a toilet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, a car anywhere but a carport or garage, a heater outside a sauna, a pool in a typed room or a carport, a tree, bush or flower bed anywhere but the plot's land, a barbecue indoors or under a carport roof, or furniture not made for outdoors on the plot",
+  MISPLACED_FIXTURE: "a toilet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, a car anywhere but a carport or garage, a heater outside a sauna, a pool in a typed room or a carport, a tree, bush or flower bed anywhere but the plot's land, a barbecue indoors or under a roof over a carport or terrace, or furniture not made for outdoors on the plot",
   ROOM_TOO_SMALL: "a typed room is below its minimum area or width",
   CARPORT_TOO_SMALL: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car`,
   CARPORT_NO_ENTRY: `a carport has no edge to the outside with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts`,
@@ -104,7 +104,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   WALKWAY_TOO_NARROW: `a WALKWAY is narrower than ${WALKWAY_MIN_WIDTH}mm`,
   WALKWAY_BLOCKED: "furniture or a plant stands on a WALKWAY (a tree on its trunk)",
   CIRCULATION_SHARE: `CIRCULATION rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
-  FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a piece stands on a carport post; a WALL_CABINET or HOOD overlaps only tall furniture under it and other pieces hung on the wall",
+  FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a piece stands on a post of a carport's or covered terrace's roof; a WALL_CABINET or HOOD overlaps only tall furniture under it and other pieces hung on the wall",
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings",
   WARDROBE_TOO_SHALLOW: `a WARDROBE is less than ${WARDROBE_MIN_DEPTH}mm deep`,
   ISLAND_TOO_MANY_STOOLS: `an ISLAND's SEATS asks more stools than fit along it at ${ISLAND_STOOL_SPACING}mm each`,
@@ -114,7 +114,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   WARDROBE_WALL_GAP: `a WARDROBE stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
   SHOWER_NOT_IN_CORNER: "a QUADRANT, PENTAGON or CORNER shower does not stand in a room corner, with its back and its corner end against walls",
   DOOR_SWINGS_COLLIDE: "two door leaves swing into the same floor",
-  CLEARANCE_BLOCKED: "furniture or a carport post stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and HOOKS; any piece for a TALL=TRUE one); a WALL_CABINET or HOOD takes no floor, so it blocks only a door's landing",
+  CLEARANCE_BLOCKED: "furniture or a post of a carport's or covered terrace's roof stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and HOOKS; any piece for a TALL=TRUE one); a WALL_CABINET or HOOD takes no floor, so it blocks only a door's landing",
   CLEARANCE_INTO_WALL: "the clear floor a piece of furniture, a door or a window needs runs into a wall",
   CURTAINS_BLOCKED: "furniture stands where a window's curtains hang",
   OPENINGS_OVERLAP: "two openings overlap on the same wall",
@@ -122,7 +122,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   ENCLOSED_EMPTY_CELL: "a grid cell surrounded by rooms belongs to no room",
   UNUSED_GRID_LINE: "a GRID line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey (nor, on a site, the plot's edge or a PLAN's corner), so it can be dropped",
   STOREY_NOT_REACHED: "no space on a storey can be reached from an entrance, because no connected stair arrives there",
-  ROOF_NOTHING_TO_COVER: "a ROOF is on a storey with nothing open to the sky: the storey above covers all of it",
+  ROOF_NOTHING_TO_COVER: "a ROOF is on a storey with nothing open to the sky, or a ROOF OVER is on a terrace, and the storey above covers all of it",
   STAIR_NOT_CONNECTED: "a stair has no door or opening on one of the two storeys it joins",
   STAIR_WRONG_END: "on the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head: an opening in the side of a flight counts only beside its first or last tread",
   STAIR_TOO_STEEP: `a stair's flights give treads shallower than ${STAIR_MIN_GOING}mm for its rise (risers are at most 200mm)`,
@@ -702,6 +702,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   checkGridLines(plan, document);
   if (plan.storeys) checkStoreys(plan, parts);
   plan.diagnostics.push(...checkRoofs(plan));
+  plan.diagnostics.push(...checkTerraceRoofs(plan));
   checkClaims(plan, document);
 }
 
@@ -948,9 +949,12 @@ function checkRooms(plan: ResolvedPlan): void {
       warn(plan, "MISPLACED_FIXTURE", `${item.type} on ${item.wall} stands in ${where}. ${grows} in the ground: ${fix}.`, item.location);
       continue;
     }
-    if (item.type === "BARBECUE" && holder && (holder.type !== "TERRACE" || holder.terraceType === "CARPORT")) {
-      const under = holder.type === "TERRACE" ? `${index.label(holder.name)}, under the carport's roof` : `${index.label(holder.name)}, indoors`;
-      warn(plan, "MISPLACED_FIXTURE", `BARBECUE on ${item.wall} stands in ${under}. A barbecue's smoke and carbon monoxide need the open air: put it on an open TERRACE or on the plot, away from the house wall.`, item.location);
+    const roofed = holder?.type === "TERRACE" && index.root(holder.name)?.roof !== undefined;
+    if (item.type === "BARBECUE" && holder && (holder.type !== "TERRACE" || roofed)) {
+      const carport = holder.terraceType === "CARPORT";
+      const root = index.root(holder.name)!;
+      const under = holder.type === "TERRACE" ? `${index.label(holder.name)}, under the ${carport ? "carport's roof" : `roof over it (ROOF OVER=${root.name}, line ${root.roof?.location?.line})`}` : `${index.label(holder.name)}, indoors`;
+      warn(plan, "MISPLACED_FIXTURE", `BARBECUE on ${item.wall} stands in ${under}. A barbecue's smoke and carbon monoxide need the open air: put it on an open TERRACE or on the plot, away from the house wall${holder.type === "TERRACE" && !carport ? ", or remove the ROOF OVER line" : ""}.`, item.location);
       continue;
     }
     if (onPlot && !holder && !GARDEN_FURNITURE.includes(item.type) && (item.storey === undefined || item.storey === firstStorey)) {
@@ -1006,7 +1010,7 @@ function carportShape(index: SpaceIndex, root: ResolvedRoom): { minX: number; ma
   };
 }
 
-/** A carport post as diagnostics name it: "the post at the BOTTOM-LEFT corner of Carport", "the post on Carport_LEFT, 3.25m along", or for one inside the rectangle round a compound carport, how far it is from that rectangle's left and bottom. */
+/** A post of a carport's roof, or a covered terrace's, as diagnostics name it: "the post at the BOTTOM-LEFT corner of Carport", "the post on Carport_LEFT, 3.25m along", or for one inside the rectangle round a compound carport, how far it is from that rectangle's left and bottom. */
 function describePost(index: SpaceIndex, root: ResolvedRoom, post: Point[]): string {
   const box = carportShape(index, root);
   const middle = center(post);
@@ -1449,8 +1453,8 @@ function checkCollisions(plan: ResolvedPlan): void {
       }
     }
   }
-  // The posts that carry a carport's roof stand on its floor, as solid as a wall.
-  const posts = plan.terraces.flatMap((root) => (root.carport?.posts ?? []).map((area) => ({ area, describe: describePost(index, root, area) })));
+  // The posts that carry a carport's roof, or a covered terrace's, stand on its floor, as solid as a wall.
+  const posts = plan.terraces.flatMap((root) => (root.roof?.posts ?? root.carport?.posts ?? []).map((area) => ({ area, describe: describePost(index, root, area) })));
   for (const item of plan.furniture) {
     for (const post of posts) {
       const area = overlapOf(occupied(item), [post.area]);
@@ -1597,7 +1601,24 @@ function checkCollisions(plan: ResolvedPlan): void {
         const hits = owner.clearance.filter((clearance) => overlapArea(clearance.area, post.area) > OVERLAP_TOLERANCE / 10);
         if (hits.length === 0) continue;
         const area = hits.reduce((sum, clearance) => sum + overlapArea(clearance.area, post.area), 0);
-        warn(plan, "CLEARANCE_BLOCKED", `${capitalize(post.describe)} stands by ${sqm(area)} in the ${mm(hits[0]!.depth)} ${kind(owner)} ${where(owner, hits[0]!, owner.describe)}. Move the ${owner.item ? owner.item.type : owner.opening!.type} clear of the post.`, owner.location);
+        // How far along its wall the owner moves so the post stands clear of the clearance, one way or the other.
+        const side = owner.opening?.side ?? owner.item?.side;
+        let fix = `Move the ${owner.item ? owner.item.type : owner.opening!.type} clear of the post.`;
+        if (side && side !== "DIAGONAL") {
+          const alongX = side === "TOP" || side === "BOTTOM";
+          const span = (points: Point[]): [number, number] => {
+            const values = points.map((point) => (alongX ? point.x : point.y));
+            return [Math.min(...values), Math.max(...values)];
+          };
+          const [p0, p1] = span(post.area);
+          const [c0, c1] = span(hits.flatMap((clearance) => clearance.area));
+          const [up, back] = [p1 - c0, c1 - p0];
+          // OFFSET runs from the wall's low X or Y end, so up the wall is a larger OFFSET.
+          const what = owner.item ? owner.item.type : owner.opening!.type;
+          const [near, far] = [Math.ceil(Math.min(up, back)), Math.ceil(Math.max(up, back))];
+          fix = `Move the ${what} along its wall so the post stands beside it: OFFSET ${mm(near)} ${up <= back ? "more" : "less"}, or ${mm(far)} ${up <= back ? "less" : "more"}.`;
+        }
+        warn(plan, "CLEARANCE_BLOCKED", `${capitalize(post.describe)} stands by ${sqm(area)} in the ${mm(hits[0]!.depth)} ${kind(owner)} ${where(owner, hits[0]!, owner.describe)}. ${fix}`, owner.location);
       }
     }
     // A corner carries on from the sides beside it: a wall that already stops one of them is reported once, there.

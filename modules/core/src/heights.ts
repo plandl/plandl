@@ -20,6 +20,17 @@ export const RAILING_HEIGHT = 1000;
 /** A carport: the underside of its roof, and the roof's thickness. */
 export const CARPORT_HEIGHT = 2400;
 export const CARPORT_ROOF_THICKNESS = 150;
+/**
+ * A roof over a terrace (ROOF OVER), and a carport's roof: the underside at its eaves, over the posts on its open
+ * edges, as high as a carport's roof and a usual patio cover (8ft, 2.44m). Where it leans on the house it keeps
+ * TERRACE_ROOF_GAP under the house's eaves, or 150mm under the sills of the windows above, by bringing its eaves down
+ * to TERRACE_ROOF_MIN_HEIGHT, a door's height, and then by flattening. Its build-up, rafters and sheet, is as thick as
+ * a carport's roof.
+ */
+export const TERRACE_ROOF_HEIGHT = 2400;
+export const TERRACE_ROOF_MIN_HEIGHT = 2100;
+export const TERRACE_ROOF_THICKNESS = CARPORT_ROOF_THICKNESS;
+export const TERRACE_ROOF_GAP = 50;
 
 /** One height default, for the defaults page and `plandl defaults`. */
 export interface HeightEntry {
@@ -37,7 +48,8 @@ export const HEIGHT_DEFINITIONS: readonly HeightEntry[] = [
   { name: "WINDOW_SILL", value: WINDOW_SILL, unit: "mm", description: "Bottom of a WINDOW's glass; a TALL window's glass reaches the floor" },
   { name: "WINDOW_HEAD", value: WINDOW_HEAD, unit: "mm", description: "Top of a WINDOW's glass, level with the door heads" },
   { name: "RAILING_HEIGHT", value: RAILING_HEIGHT, unit: "mm", description: "Guard on the open edges of a TERRACE above the first storey, and across a TALL window above it with no floor outside" },
-  { name: "CARPORT_HEIGHT", value: CARPORT_HEIGHT, unit: "mm", description: "Underside of a carport's roof" }
+  { name: "CARPORT_HEIGHT", value: CARPORT_HEIGHT, unit: "mm", description: "Underside of a carport's roof" },
+  { name: "TERRACE_ROOF_HEIGHT", value: TERRACE_ROOF_HEIGHT, unit: "mm", description: "Underside of a covered terrace's roof (ROOF OVER) at its eaves, over its posts; down to 2100mm where a lean-to must stay under the house's eaves" }
 ] as const;
 
 /**

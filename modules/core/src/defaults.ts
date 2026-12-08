@@ -265,6 +265,20 @@ export const CARPORT_POST_SPACING = 6000;
 export const CARPORT_MIN_ENTRY = 2400;
 
 /**
+ * Covered terraces: a ROOF OVER line puts a roof on posts over a terrace, a veranda, a covered patio or a porch. Without
+ * TYPE it is a lean-to, a SHED roof falling away from the house wall it is fixed to, at 10° (the ROOF line's shed pitch;
+ * metal and polycarbonate veranda sheets ask at least 5°, interlocking tiles about 15°). It covers the terrace's ground,
+ * its edge over the posts, as a carport's roof does; OVERHANG carries it further out. Its posts are a carport's, closer:
+ * a timber veranda beam spans about 3-4.5m between posts (a 190 x 45mm pair about 3.6m), so no span is longer than 4.5m.
+ */
+export const TERRACE_ROOF_TYPE = "SHED";
+/** ROOF OVER: how far the roof reaches past the edge of the terrace's ground without OVERHANG, mm. */
+export const TERRACE_ROOF_OVERHANG = 0;
+/** The longest span between the posts of a covered terrace's roof along an open edge, mm. */
+export const TERRACE_POST_SPACING = 4500;
+export const TERRACE_ROOF_SOURCE = "a ROOF OVER line covers a terrace with a roof on posts: without TYPE a lean-to, one SHED slope at 10° falling away from the house wall it is fixed to (metal and polycarbonate veranda sheets ask at least 5°, interlocking tiles about 15°). It covers the terrace's ground, its edge over the posts as on a carport; OVERHANG carries it further out. Posts are 120mm square, at the ends of each open edge and no more than 4.5m apart (a timber veranda beam spans about 3-4.5m). In the 3D view its eaves are 2.4m up, the height of a carport's roof and of a usual patio cover (8ft); a lean-to keeps 50mm under the house's eaves, or 150mm under the sills of the windows above, by bringing its eaves down to 2.1m, the height of a door, and then by flattening";
+
+/**
  * Gardens. A TREE is drawn as its crown, WIDTH across; only its trunk stands on the ground. A BARBECUE keeps anything
  * that burns 600mm away: Weber's manuals ask that no combustible material be within 24in (610mm) of the grill. The US
  * fire codes (IFC 308.1.4, NFPA 1) keep open-flame cooking 10ft (3m) from combustible construction, but not at one- and
