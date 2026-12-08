@@ -1,88 +1,116 @@
 VERSION 1.0
-# Converted from a raster floor plan by tools/raster-to-plandl, with room types and fixtures labelled by a vision model.
-# Scale 0.05162 x 0.05171 px/mm (width 11875 from label; height 11875 from label); semantics: semantics.json.
-GRID LINES_X=[3425mm,5225mm,7.9m,9.25m,11295mm] LINES_Y=[1.8m,4025mm,6925mm,11295mm]
+# A square single-storey house on a fenced plot: a carport and a path to the front door from the street, and a
+# terrace off the living room facing the back garden.
+GRID LINES_X=[1.5m,4925mm,6725mm,9.4m,10750mm,12795mm,13795mm] LINES_Y=[1.7m,7.7m,9.5m,11725mm,14625mm,18995mm,22.2m,24.7m]
 DEFAULT INNER_THICKNESS=220mm BEARING_THICKNESS=400mm OUTER_THICKNESS=400mm
-# Living: plan label 42.0 sqm
-ROOM NAME=LivingExt X=[0,1] Y=[3,4]
-ROOM NAME=Living LABEL="Living room" TYPE=LIVING X=[1,3] Y=[2,4] MERGE=[LivingExt]
-# MainBedroom: plan label 13,4 sqm
-ROOM NAME=MainBedroom LABEL="Main bedroom" TYPE=BEDROOM X=[3,5] Y=[3,4]
-# Study: the plan's 12,3 sqm Bedroom2, made smaller when its grid lines were merged with the hall's
-ROOM NAME=Study TYPE=OFFICE X=[0,1] Y=[2,3]
-# Hall: plan label 3,1 sqm
-ROOM NAME=Hall TYPE=CIRCULATION X=[3,4] Y=[2,3]
-# Bathroom: plan label 5,2 sqm (OCR read it as 3,2)
-ROOM NAME=Bathroom TYPE=BATHROOM X=[4,5] Y=[2,3]
-# EntranceHall: plan label 6,4 sqm
-ROOM NAME=EntranceHall LABEL="Entrance hall" TYPE=CIRCULATION X=[1,2] Y=[0,2]
-# ShowerRoom: plan label 5,0 sqm
-ROOM NAME=ShowerRoom LABEL="Shower room" TYPE=BATHROOM X=[2,3] Y=[1,2]
-# Bedroom3: plan label 12,3 sqm
-ROOM NAME=Bedroom3 LABEL="Bedroom 3" TYPE=BEDROOM X=[3,5] Y=[0,2]
-# Utility: plan label 5,0 sqm
-ROOM NAME=Utility TYPE=UTILITY X=[0,1] Y=[1,2]
-# Storage: plan label 5,0 sqm
-ROOM NAME=Storage TYPE=STORAGE X=[0,1] Y=[0,1]
-# Wardrobe: plan label 4,2 sqm
-ROOM NAME=Wardrobe LABEL="Walk-in wardrobe" TYPE=STORAGE X=[2,3] Y=[0,1]
+PLOT NAME=Garden X=[0,7] Y=[0,8] FENCE_BOTTOM=OPEN
+
+ROOM NAME=Kitchen TYPE=KITCHEN X=[1,2] Y=[5,6]
+ROOM NAME=Living LABEL="Living room" TYPE=LIVING X=[2,4] Y=[4,6] MERGE=[Kitchen]
+ROOM NAME=MainBedroom LABEL="Main bedroom" TYPE=BEDROOM X=[4,6] Y=[5,6]
+ROOM NAME=Study TYPE=OFFICE X=[1,2] Y=[4,5]
+ROOM NAME=Hall TYPE=CIRCULATION X=[4,5] Y=[4,5]
+ROOM NAME=Bathroom TYPE=BATHROOM X=[5,6] Y=[4,5]
+ROOM NAME=EntranceHall LABEL="Entrance hall" TYPE=CIRCULATION X=[2,3] Y=[2,4]
+ROOM NAME=ShowerRoom LABEL="Shower room" TYPE=BATHROOM X=[3,4] Y=[3,4]
+ROOM NAME=Bedroom3 LABEL="Bedroom 3" TYPE=BEDROOM X=[4,6] Y=[2,4]
+ROOM NAME=Utility TYPE=UTILITY X=[1,2] Y=[3,4]
+ROOM NAME=Storage TYPE=STORAGE X=[1,2] Y=[2,3]
+ROOM NAME=Wardrobe LABEL="Walk-in wardrobe" TYPE=STORAGE X=[3,4] Y=[2,3]
+TERRACE NAME=Terrace X=[1,4] Y=[6,7]
+TERRACE NAME=Carport TYPE=CARPORT X=[1,2] Y=[1,2]
+
+# A path from the street gate to the front door, and a drive to the carport behind a gate wide enough for a car.
+WALKWAY NAME=Path X=[2,3] Y=[0,2]
+WALKWAY NAME=Drive X=[1,2] Y=[0,1]
+GATE WALL=Garden_BOTTOM OFFSET=1.5m WIDTH=3.2m
+GATE WALL=Garden_BOTTOM OFFSET=5.3m WIDTH=1.1m
+
+DOOR WALL=EntranceHall_BOTTOM OFFSET=320mm WIDTH=970mm HINGE=LEFT OPENING=OUTWARD
 DOOR WALL=Study_RIGHT OFFSET=720mm WIDTH=870mm HINGE=RIGHT
 DOOR WALL=Utility_RIGHT OFFSET=290mm WIDTH=770mm HINGE=RIGHT
 DOOR BETWEEN=[EntranceHall,Storage] WIDTH=750mm
 DOOR WALL=ShowerRoom_LEFT OFFSET=290mm WIDTH=770mm HINGE=LEFT
 DOOR WALL=Living_RIGHT OFFSET=195mm WIDTH=870mm HINGE=RIGHT
-DOOR WALL=EntranceHall_BOTTOM OFFSET=320mm WIDTH=970mm HINGE=LEFT OPENING=OUTWARD
 DOOR BETWEEN=[Hall,Bedroom3] WIDTH=870mm
 DOOR BETWEEN=[Hall,MainBedroom] WIDTH=870mm
+DOOR BETWEEN=[Living,Terrace] WIDTH=1m AT=END
 OPENING BETWEEN=[EntranceHall,Wardrobe] WIDTH=750mm
 OPENING BETWEEN=[Hall,Bathroom] WIDTH=770mm AT=CENTER
 OPENING BETWEEN=[EntranceHall,Living] WIDTH=1.06m AT=CENTER
-WINDOW WALL=LivingExt_LEFT OFFSET=1145mm WIDTH=3m
+
+WINDOW WALL=Kitchen_LEFT OFFSET=3.05m WIDTH=1m
+WINDOW WALL=Kitchen_TOP OFFSET=875mm WIDTH=1.55m
+WINDOW WALL=Living_TOP OFFSET=4.2m WIDTH=2m TALL=TRUE CURTAINS=TRUE
 WINDOW WALL=Study_LEFT OFFSET=1205mm WIDTH=1.45m
 WINDOW WALL=Utility_LEFT OFFSET=330mm WIDTH=660mm
 WINDOW WALL=Bathroom_RIGHT OFFSET=0m WIDTH=730mm
 WINDOW WALL=Storage_BOTTOM OFFSET=1495mm WIDTH=970mm
 WINDOW WALL=Wardrobe_BOTTOM OFFSET=765mm WIDTH=850mm
-WINDOW WALL=Bedroom3_BOTTOM OFFSET=840mm WIDTH=1.47m
-WINDOW WALL=LivingExt_TOP OFFSET=875mm WIDTH=1.55m
-WINDOW WALL=Living_TOP OFFSET=4365mm WIDTH=2.36m
-WINDOW WALL=MainBedroom_TOP OFFSET=725mm WIDTH=1.59m
-SINK WALL=LivingExt_LEFT OFFSET=3195mm WIDTH=730mm DEPTH=620mm
-OVEN WALL=LivingExt_LEFT OFFSET=1665mm WIDTH=810mm DEPTH=620mm
-FRIDGE WALL=LivingExt_BOTTOM OFFSET=1.32m WIDTH=1.65m DEPTH=520mm
-# The kitchen island stands 1m from the counters on the left wall and clear of the aisle in front of the bottom run.
-# Three stools face the cook from its living-room side, with 1.1m behind them to walk past.
-ISLAND WALL=LivingExt_LEFT OFFSET=1665mm PADDING=1680mm WIDTH=1.8m DEPTH=900mm STOOLS=FRONT
-# A round dining table for 5 stands right of the island, under the top window, with 1.1m clear all round it.
+WINDOW WALL=Bedroom3_BOTTOM OFFSET=840mm WIDTH=1.47m CURTAINS=TRUE
+WINDOW WALL=MainBedroom_TOP OFFSET=725mm WIDTH=1.59m CURTAINS=TRUE
+
+# Inside the front door: coat hooks over a shoe bench, between the storage and utility doors.
+HOOKS WALL=EntranceHall_LEFT OFFSET=950mm WIDTH=1m
+SHOE_BENCH WALL=EntranceHall_LEFT OFFSET=950mm WIDTH=1m
+
+# The kitchen: an L of units along the left wall and the study wall, wall units over them, a hood over the hob,
+# and the sink under the window. The island stands 1m from the counters, its stools facing the living room.
+CABINET WALL=Kitchen_LEFT OFFSET=0mm WIDTH=1665mm DEPTH=680mm
+OVEN WALL=Kitchen_LEFT OFFSET=1665mm WIDTH=810mm DEPTH=620mm
+CABINET WALL=Kitchen_LEFT OFFSET=2475mm WIDTH=710mm DEPTH=680mm
+SINK WALL=Kitchen_LEFT OFFSET=3195mm WIDTH=730mm DEPTH=620mm
+WALL_CABINET WALL=Kitchen_LEFT OFFSET=0mm WIDTH=1620mm
+HOOD WALL=Kitchen_LEFT OFFSET=1620mm WIDTH=900mm
+WALL_CABINET WALL=Kitchen_LEFT OFFSET=2520mm WIDTH=530mm
+DISHWASHER WALL=Kitchen_BOTTOM OFFSET=720mm WIDTH=600mm DEPTH=520mm
+CABINET WALL=Kitchen_BOTTOM OFFSET=1320mm WIDTH=900mm DEPTH=600mm
+FRIDGE WALL=Kitchen_BOTTOM OFFSET=2220mm WIDTH=750mm DEPTH=650mm
+WALL_CABINET WALL=Kitchen_BOTTOM OFFSET=720mm WIDTH=1500mm
+ISLAND WALL=Kitchen_LEFT OFFSET=1665mm PADDING=1680mm WIDTH=1.8m DEPTH=900mm STOOLS=FRONT
+
+# A round table for five under the garden window; the TV, a sofa facing it and an armchair by the hall door.
 TABLE WALL=Living_TOP OFFSET=5180mm PADDING=1100mm WIDTH=1200mm SHAPE=ROUND
-# The sitting area: the TV on the right wall, the sofa facing it from 1.5m away and an armchair facing down between
-# them, all above the walk from the entrance to the hall door.
 TV_STAND WALL=Living_RIGHT OFFSET=1090mm WIDTH=1.6m
 SOFA WALL=Living_LEFT OFFSET=990mm PADDING=1355mm WIDTH=1.8m DEPTH=950mm
 ARMCHAIR WALL=Living_TOP OFFSET=6055mm PADDING=3335mm WIDTH=850mm
+
 BED WALL=MainBedroom_RIGHT OFFSET=1950mm WIDTH=1.6m DEPTH=2.07m NIGHTSTANDS=BOTH
 WARDROBE WALL=MainBedroom_BOTTOM OFFSET=975mm WIDTH=2.2m DEPTH=600mm
-# The study: a sofa in the bottom left corner, a desk in the top left corner under the window.
 SOFA WALL=Study_BOTTOM OFFSET=0mm WIDTH=2m
 DESK WALL=Study_TOP OFFSET=0mm WIDTH=1.4m DEPTH=700mm
-# The bathroom fits a bath, a shower, a toilet and a basin into 4.9 m² with every clearance kept: a quadrant shower
-# in the top left corner, entered across it, needs floor only in front of its curved door, so the toilet fits in the
-# top right corner, a compact 1.5m bath runs under the window and the basin stands beside the door.
+BED WALL=Bedroom3_LEFT OFFSET=600mm WIDTH=1.6m DEPTH=2.05m NIGHTSTANDS=BOTH
+WARDROBE WALL=Bedroom3_TOP OFFSET=1.2m WIDTH=1975mm DEPTH=600mm
+WARDROBE WALL=Wardrobe_TOP OFFSET=0mm WIDTH=2455mm DEPTH=600mm
+WARDROBE WALL=Wardrobe_RIGHT OFFSET=0mm WIDTH=980mm DEPTH=600mm
+
+# Corner showers keep only a square of floor in front of their curved doors, so both bathrooms keep every clearance.
 SHOWER WALL=Bathroom_TOP OFFSET=0mm WIDTH=800mm DEPTH=800mm QUADRANT=START
 TOILET WALL=Bathroom_TOP OFFSET=1165mm WIDTH=520mm DEPTH=560mm
 BATHTUB WALL=Bathroom_RIGHT OFFSET=0mm WIDTH=1.5m DEPTH=700mm
 SINK WALL=Bathroom_LEFT OFFSET=200mm WIDTH=600mm DEPTH=400mm
-# The shower room: a quadrant shower in the top right corner, the toilet below it against the right wall, and a
-# full-size basin on the top wall where the shower used to stand.
 SHOWER WALL=ShowerRoom_TOP OFFSET=1555mm WIDTH=900mm QUADRANT=END
 TOILET WALL=ShowerRoom_RIGHT OFFSET=275mm WIDTH=540mm DEPTH=560mm
 SINK WALL=ShowerRoom_TOP OFFSET=300mm WIDTH=600mm DEPTH=450mm
-# The bed stands on the left wall, clear of the wardrobe that runs from the door to the right wall.
-BED WALL=Bedroom3_LEFT OFFSET=600mm WIDTH=1.6m DEPTH=2.05m NIGHTSTANDS=BOTH
-WARDROBE WALL=Bedroom3_TOP OFFSET=1.2m WIDTH=1975mm DEPTH=600mm
-# The walk-in wardrobe: one unit along the top wall from wall to wall, and one down the right wall to meet it.
-WARDROBE WALL=Wardrobe_TOP OFFSET=0mm WIDTH=2455mm DEPTH=600mm
-WARDROBE WALL=Wardrobe_RIGHT OFFSET=0mm WIDTH=980mm DEPTH=600mm
-CABINET WALL=LivingExt_LEFT OFFSET=1010mm WIDTH=650mm DEPTH=680mm
-CABINET WALL=LivingExt_LEFT OFFSET=2475mm WIDTH=710mm DEPTH=680mm
-DISHWASHER WALL=LivingExt_BOTTOM OFFSET=720mm WIDTH=600mm DEPTH=520mm
+
+# The utility room: a washer and a dryer, a utility sink and a tall cupboard.
+WASHER WALL=Utility_TOP OFFSET=0mm WIDTH=600mm
+WASHER WALL=Utility_TOP OFFSET=600mm WIDTH=600mm
+SINK WALL=Utility_TOP OFFSET=1300mm WIDTH=600mm DEPTH=500mm
+WARDROBE WALL=Utility_TOP OFFSET=2205mm WIDTH=1m DEPTH=600mm
+
+# The car parks nose to the house wall, with 700mm to walk round its nose and 950mm beside each side.
+CAR WALL=Carport_TOP OFFSET=950mm PADDING=700mm WIDTH=1800mm
+
+# The terrace: a table for six, a gas barbecue 600mm clear of everything, and two loungers by the living-room door.
+TABLE WALL=Terrace_TOP OFFSET=1.2m PADDING=1.2m WIDTH=1.8m
+BARBECUE WALL=Terrace_TOP OFFSET=4.2m PADDING=600mm WIDTH=1.2m
+LOUNGER WALL=Terrace_TOP OFFSET=6.1m WIDTH=700mm
+LOUNGER WALL=Terrace_TOP OFFSET=7.4m WIDTH=700mm
+
+TREE WALL=Garden_BOTTOM OFFSET=9.5m PADDING=1.2m WIDTH=3.5m
+FLOWERS WALL=Garden_BOTTOM OFFSET=7.2m PADDING=300mm WIDTH=2m DEPTH=1m
+TREE WALL=Garden_TOP OFFSET=9.8m PADDING=500mm WIDTH=3m
+FLOWERS WALL=Garden_TOP OFFSET=1m PADDING=300mm WIDTH=7.5m DEPTH=1m
+BUSH WALL=Garden_LEFT OFFSET=9m PADDING=200mm WIDTH=1m
+BUSH WALL=Garden_LEFT OFFSET=11.5m PADDING=200mm WIDTH=1m
