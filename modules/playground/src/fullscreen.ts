@@ -1,7 +1,10 @@
-// Full screen for the 3D view: the button in the model's corner (stage.ts) shows the model alone, filling the screen.
-// It uses the Fullscreen API on the model's box, or its webkit-prefixed form in Safari. Where an element cannot go full
-// screen at all (Safari on iPhone), the box is laid over the page instead, fixed to the whole window, and Esc or the
-// button puts it back. Either way the box changes size, so the viewer's ResizeObserver fits the renderer to it.
+// Full screen for a plan's stage (stage.ts): the box that holds both the 2D drawing and the 3D model, so that switching
+// between them, or walking in from the drawing, stays full screen. A button in the drawing's corner and one in the
+// model's show it filling the screen; stage.ts brings the line of controls into it for the drawing.
+// It uses the Fullscreen API on the box, or its webkit-prefixed form in Safari. Where an element cannot go full screen
+// at all (Safari on iPhone), the box is laid over the page instead, fixed to the whole window, and Esc or the button
+// puts it back. Either way the box changes size, so the 3D viewer's ResizeObserver fits the renderer to it, and the
+// drawing fits itself by CSS.
 
 type WebkitDocument = Document & {
   webkitFullscreenElement?: Element | null;
@@ -30,29 +33,41 @@ function canGoFullscreen(element: HTMLElement): boolean {
 }
 
 export class FullscreenToggle {
-  readonly button: HTMLButtonElement;
+  /** The buttons that show the box full screen and bring it back, each naming what it shows (button). */
+  private readonly buttons: Array<{ element: HTMLButtonElement; what: string }> = [];
   /** True while the box is laid over the page because the browser cannot show it full screen. */
   private overlaid = false;
+  /** Whether the box filled the screen when `changed` was last called: it is called only when that changes. */
+  private shown = false;
 
-  /** `box` is what fills the screen; `changed` is called after it enters or leaves full screen. */
-  constructor(private readonly box: HTMLElement, private readonly changed: (full: boolean) => void) {
-    this.button = document.createElement("button");
-    this.button.type = "button";
-    this.button.className = "plandl-3d-fullscreen";
-    this.button.addEventListener("click", () => void this.toggle());
+  /**
+   * `box` is what fills the screen; `changed` is called after it enters or leaves full screen, and `entering` just
+   * before it asks to enter, while the page is still as it was.
+   */
+  constructor(private readonly box: HTMLElement, private readonly changed: (full: boolean) => void, private readonly entering?: () => void) {
     for (const name of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(name, () => this.update());
-    // Esc leaves the overlay; real full screen is left by the browser itself. Walk mode's own Esc (stop walking) goes
-    // first: it marks the key as handled, and a second Esc then leaves. So does closing a popover of the Sun timeline,
-    // seen before it closes.
+    // Esc leaves the overlay; real full screen is left by the browser itself. Walk mode's own Esc (stop walking) and
+    // the drawing's (put a pressed person away) go first: they mark the key as handled, and a second Esc then leaves.
+    // So does closing a popover of the Sun timeline or the ⋯ menu, seen before it closes, or a menu over the modes.
     let popoverOpen = false;
-    document.addEventListener("keydown", () => (popoverOpen = this.box.querySelector("details[open]") !== null), true);
+    document.addEventListener("keydown", () => (popoverOpen = this.box.querySelector("details[open], [role='menu']:not([hidden])") !== null), true);
     document.addEventListener("keydown", (event) => {
       if (this.overlaid && event.key === "Escape" && !event.defaultPrevented && !popoverOpen) {
         event.preventDefault();
         this.setOverlay(false);
       }
     });
-    this.update();
+  }
+
+  /** A button for the box, naming what it shows full screen, "the drawing" or "the model", in its title. */
+  button(className: string, what: string): HTMLButtonElement {
+    const element = document.createElement("button");
+    element.type = "button";
+    element.className = `plandl-fullscreen ${className}`;
+    element.addEventListener("click", () => void this.toggle());
+    this.buttons.push({ element, what });
+    this.show(element, what);
+    return element;
   }
 
   /** Whether the box fills the screen, either way. */
@@ -66,6 +81,8 @@ export class FullscreenToggle {
   }
 
   async enter(): Promise<void> {
+    if (this.active) return;
+    this.entering?.();
     if (!canGoFullscreen(this.box)) {
       this.setOverlay(true);
       return;
@@ -99,25 +116,31 @@ export class FullscreenToggle {
   private setOverlay(on: boolean): void {
     if (this.overlaid === on) return;
     this.overlaid = on;
-    this.box.classList.toggle("plandl-3d-overlaid", on);
-    // The page under the overlay must not scroll with the fingers that turn the model.
-    document.documentElement.classList.toggle("plandl-3d-overlay-open", on);
+    this.box.classList.toggle("plandl-stage-overlaid", on);
+    // The page under the overlay must not scroll with the fingers that turn the model or pan the drawing.
+    document.documentElement.classList.toggle("plandl-stage-overlay-open", on);
     this.update();
   }
 
-  /** The icon and the name follow the state, whoever changed it (the button, Esc, the browser). */
+  private show(element: HTMLButtonElement, what: string): void {
+    const full = this.active;
+    element.innerHTML = full ? EXIT_ICON : ENTER_ICON;
+    element.setAttribute("aria-label", full ? "Exit full screen" : "Full screen");
+    element.title = full ? "Exit full screen (Esc)" : `Show ${what} full screen`;
+  }
+
+  /** The icons and the names follow the state, whoever changed it (a button, Esc, the browser). */
   private update(): void {
     if (this.overlaid && fullscreenElement() === this.box) {
       this.overlaid = false;
-      this.box.classList.remove("plandl-3d-overlaid");
-      document.documentElement.classList.remove("plandl-3d-overlay-open");
+      this.box.classList.remove("plandl-stage-overlaid");
+      document.documentElement.classList.remove("plandl-stage-overlay-open");
     }
     const full = this.active;
-    const label = full ? "Exit full screen" : "Full screen";
-    this.button.innerHTML = full ? EXIT_ICON : ENTER_ICON;
-    this.button.setAttribute("aria-label", label);
-    this.button.title = full ? "Exit full screen (Esc)" : "Show the model full screen";
-    this.box.classList.toggle("plandl-3d-full", full);
+    for (const { element, what } of this.buttons) this.show(element, what);
+    this.box.classList.toggle("plandl-stage-full", full);
+    if (full === this.shown) return;
+    this.shown = full;
     this.changed(full);
   }
 }

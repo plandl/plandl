@@ -20,8 +20,10 @@
   aspect-ratio: auto var(--plandl-aspect);
 }
 
-.plandl-view-canvas svg,
-.plandl-view-canvas img {
+/* The drawing only: the buttons and the compasses over it keep their own sizes (plandl-controls.css). */
+.plandl-view-canvas > svg,
+.plandl-view-canvas > img,
+.plandl-view-canvas > .plandl-drawing > svg {
   display: block;
   width: 100%;
   height: auto;
