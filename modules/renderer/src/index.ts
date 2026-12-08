@@ -362,7 +362,7 @@ export interface RenderOptions {
   grid?: boolean;
   /**
    * How the grid lines are labelled when drawn: "dimensions" (the default), the distance between neighbouring lines
-   * and the overall distance, in the drawing's units; or "numbers", each line's index in a bubble, the numbers
+   * and the overall distance outside to outside, in the drawing's units; or "numbers", each line's index in a bubble, the numbers
    * X=[..] and Y=[..] use, for learning the language. The band kept for them (keepGridSpace) follows the choice.
    */
   gridLabels?: GridLabels;
@@ -480,8 +480,9 @@ function voidSymbol(space: ResolvedRoom, inset: number, frame: Frame): string {
 
 /**
  * How the grid lines are labelled. "dimensions" (the default) writes the distance between each pair of neighbouring
- * lines, and the overall distance, along the top and down the left, as on a builder's drawing. "numbers" puts each
- * line's index in a bubble, the numbers X=[..] and Y=[..] use: for learning the language and writing plans.
+ * lines, and the overall distance outside to outside, along the top and down the left, as on a builder's drawing.
+ * "numbers" puts each line's index in a bubble, the numbers X=[..] and Y=[..] use: for learning the language and
+ * writing plans.
  */
 export type GridLabels = "dimensions" | "numbers";
 
@@ -617,8 +618,19 @@ function gridOverlay(plan: ResolvedPlan, frame: Frame, bounds: Bounds, style: Gr
   for (const x of grid.x) output.push(line({ x, y: bounds.minY - gap }, { x, y: bounds.maxY + reach }, frame, lineStyle));
   for (const y of grid.y) output.push(line({ x: bounds.minX - reach, y }, { x: bounds.maxX + gap, y }, frame, lineStyle));
   if (dimensions) {
-    output.push(dimensionString(grid.x, "X", frame, bounds, size, stroke, units));
-    output.push(dimensionString(grid.y, "Y", frame, bounds, size, stroke, units));
+    // The overall distance is measured outside to outside, as the grid's OUTER_DIMENSIONS are: to the walls' outer
+    // faces, and a terrace's ground flush with them, where they reach beyond the outer grid lines; or else (a plot's
+    // fence, a site's edge) to the grid lines.
+    const faces = [
+      ...plan.walls.filter((wall) => wall.type !== "TERRACE").flatMap(wallPoints),
+      ...allSpaces(plan).flatMap((room) => room.outline?.polygons.flat() ?? [])
+    ];
+    const extent = (lines: number[], along: (point: Point) => number): [number, number] => [
+      Math.min(lines[0]!, ...faces.map(along)),
+      Math.max(lines[lines.length - 1]!, ...faces.map(along))
+    ];
+    output.push(dimensionString(grid.x, extent(grid.x, (point) => point.x), "X", frame, bounds, size, stroke, units));
+    output.push(dimensionString(grid.y, extent(grid.y, (point) => point.y), "Y", frame, bounds, size, stroke, units));
   } else {
     const radius = style.radius;
     const bubble = (center: Point, label: string, tooltip: string): string => {
@@ -641,10 +653,11 @@ function gridOverlay(plan: ResolvedPlan, frame: Frame, bounds: Bounds, style: Gr
 /**
  * One axis's dimension string, outside the plan: X along the top, Y down the left, its text reading up the sheet. A line
  * with a slash at every grid line and each spacing written between its two lines; a spacing too narrow for its text
- * shares the room of its neighbours, and one moved off its own span gets a leader back to it. Beyond it, an overall
- * line from the first grid line to the last, when there are more than two.
+ * shares the room of its neighbours, and one moved off its own span gets a leader back to it. Beyond it, the overall
+ * line across `outside`, from one outer face to the other, with extension lines from the faces; it is left out when it
+ * would only repeat a single spacing.
  */
-function dimensionString(lines: number[], axis: "X" | "Y", frame: Frame, bounds: Bounds, size: number, stroke: number, units: Units): string {
+function dimensionString(lines: number[], outside: [number, number], axis: "X" | "Y", frame: Frame, bounds: Bounds, size: number, stroke: number, units: Units): string {
   if (lines.length < 2) return "";
   // u runs along the axis, v outward from the plan's edge.
   const at = (u: number, v: number): Point => axis === "X" ? { x: u, y: bounds.maxY + v } : { x: bounds.minX - v, y: u };
@@ -675,13 +688,21 @@ function dimensionString(lines: number[], axis: "X" | "Y", frame: Frame, bounds:
     if (centre < span.start || centre > span.end) output.push(line(at(middle, chain), at(centre, chain + lift * 0.8), frame, thin));
     output.push(label(centre, chain, span.text, `${axis} grid lines ${span.index} to ${span.index + 1}: ${formatLength(span.end - span.start, units)} apart`));
   });
-  if (lines.length > 2) {
+  const [from, to] = outside;
+  const walled = from < first - 1 || to > last + 1;
+  if (lines.length > 2 || walled) {
     const overall = size * DIMENSION.overall;
-    // The outer grid lines run on out to the overall line.
-    for (const u of [first, last]) output.push(line(at(u, chain + overrun), at(u, overall + overrun), frame, thin));
-    output.push(line(at(first - overrun, overall), at(last + overrun, overall), frame, thin));
-    output.push(slash(first, overall), slash(last, overall));
-    output.push(label((first + last) / 2, overall, dimensionText(last - first, units), `${axis} grid lines 0 to ${lines.length - 1}: ${formatLength(last - first, units)} overall`));
+    // An outer grid line runs on out to the overall line; an outer face beyond it has an extension line of its own,
+    // from just off the building.
+    for (const [face, grid] of [[from, first], [to, last]] as const) {
+      output.push(Math.abs(face - grid) <= 1
+        ? line(at(face, chain + overrun), at(face, overall + overrun), frame, thin)
+        : line(at(face, size * 0.3), at(face, overall + overrun), frame, thin));
+    }
+    output.push(line(at(from - overrun, overall), at(to + overrun, overall), frame, thin));
+    output.push(slash(from, overall), slash(to, overall));
+    const what = walled ? "outside to outside" : `grid lines 0 to ${lines.length - 1}`;
+    output.push(label((from + to) / 2, overall, dimensionText(to - from, units), `${axis} overall, ${what}: ${formatLength(to - from, units)}`));
   }
   output.push("</g>");
   return output.join("");
