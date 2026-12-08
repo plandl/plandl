@@ -6,7 +6,7 @@ linkTitle: Walking in, French windows and verandas
 date: 2026-12-08T12:00:00+05:00
 topic: Tool
 plate: plate.png
-teaser: "Press a floor in the drawing to walk in there; flights between houses; French windows that open; `ROOF OVER` for verandas; distances between grid lines; PlanDL highlighted; a Claude Code plugin."
+teaser: "Press a floor in the drawing to walk in there, then walk through walls; flights between houses; French windows that open; `ROOF OVER` for verandas; distances between grid lines; PlanDL highlighted; a Claude Code plugin."
 sidebar:
   hide: true
 images: ["/og/blog/walk-in-french-windows-verandas.png"]
@@ -15,7 +15,7 @@ imageAlt: "The veranda example in 3D: a cottage under a hipped tile roof, a vera
 
 {{< review-style >}}
 
-[Yesterday's post](../roofs-sky-tall-windows/) put roofs on every plan and brought floor-length windows. Today those windows open: `OPENING` on a tall window makes it a French window, with leaves that swing like a door's. A terrace can have a roof of its own on posts, a veranda or a pavilion, and terraces and carports now reach past their grid lines the way outer walls do. In the browser you can walk into a plan straight from the drawing, at the spot you press, and the camera flies between storeys and houses instead of jumping. The grid in the drawing gets dimension strings, as on a builder's drawing. PlanDL code is now highlighted on plandl.org and in the playground, and Claude Code can install PlanDL as a plugin. Here is the new veranda example; press a floor in the drawing to walk in there:
+[Yesterday's post](../roofs-sky-tall-windows/) put roofs on every plan and brought floor-length windows. Today those windows open: `OPENING` on a tall window makes it a French window, with leaves that swing like a door's. A terrace can have a roof of its own on posts, a veranda or a pavilion, and terraces and carports now reach past their grid lines the way outer walls do. In the browser you can walk into a plan straight from the drawing, at the spot you press, walk through furniture and inner walls, and fly between storeys and houses instead of jumping. The grid in the drawing gets dimension strings, as on a builder's drawing. PlanDL code is now highlighted on plandl.org and in the playground, and Claude Code can install PlanDL as a plugin. Here is the new veranda example; press a floor in the drawing to walk in there:
 
 {{< plandl-view name="veranda" alt="A cottage with a veranda along its garden side and a pavilion at the end of the garden" >}}
 
@@ -31,6 +31,17 @@ Over such a floor the mouse pointer becomes a small person, and the drawing's to
 - **The person and the wedge.** The press set the spot, and the drag turned the wedge towards the table and the French windows.
 - **Letting go** turned 3D on and flew down from **Top** to eye height, facing that way.
 - **The French windows** stand open while you walk, as the doors do: a pair of leaves opening into the room, with the curtains drawn back.
+{{< /review-sheet >}}
+
+## Walking through walls and furniture
+
+Walking used to stop you at every wall and piece of furniture, and you slid along whatever you walked into. Now the ⋯ menu under the plan has a **Walking** setting, next to **Shading**: **Free** or **Solid**. **Free** is the default. It lets you walk through furniture, inner walls and doors, shut or open, with no bumping and no sliding, so you can cross a plan the short way to look at it. The house's envelope still stops you: its outer walls and windows, so you go in and out through a door or an opening, and the railings of a terrace or balcony. Outside you pass through the pool, at the height of its deck, through a car, the trees and the posts of a carport or covered terrace, but a plot's fence still stops you and you leave by a gate. A click on the floor walks you there in a straight line, through furniture and inner walls on the way.
+
+If you stop with your eyes inside a wall or a tall cupboard, the view glides out to the nearest spot where you can see. **Solid** is the old behaviour: walls, furniture, the pool and shut doors stop you. The setting is dimmed in 2D, can be changed while you walk, and is remembered on the site for every plan and the playground. Pressing the drawing to walk in still refuses furniture and walls, whichever is set.
+
+{{< review-sheet src="walk-free-before.jpg" alt="Walk mode in the square three-bedroom house's living room, facing the white wall between it and the main bedroom, with a television on a low cabinet and a sofa on the right and the dining chairs on the left" label="holding W" src2="walk-free-after.jpg" alt2="A moment later, through that wall in the main bedroom: a double bed between two bedside tables, a curtained window on the left and a wall of wardrobes on the right" label2="through the wall" caption="square three-bedroom house · Walking: Free" >}}
+- **Before:** in the living room, facing the wall it shares with the main bedroom.
+- **After:** about 1.7 seconds of holding <kbd>W</kbd> later, through the wall and into the bedroom, with no door on the way. With **Solid** the wall would have stopped you.
 {{< /review-sheet >}}
 
 ## Flights between storeys and houses
@@ -158,7 +169,7 @@ Some changes shipped late on 7 December, after the last post:
 
 - **Top, Outside and Walk.** The model's corner now has three modes. **Top**, where 3D opens, looks straight down with the roofs off; **Outside**, the old **Reset view**, looks from the front left with the roofs on. The **Roof** button is gone: the mode decides. Click the mode you are in to put its view back.
 - **Walk on a site** asks which house to walk into, by `LABEL` or `NAME`, then which storey.
-- **Doors open and shut** on a click on the handle, from outside or while walking, and each keeps the state you gave it. A shut door stops you.
+- **Doors open and shut** on a click on the handle, from outside or while walking, and each keeps the state you gave it. With **Walking** on **Solid**, a shut door stops you.
 - **The car** is shaped like a car, with round wheels, mirrors and lamps, and at night its headlights light the floor ahead of it.
 - **Shading** in the ⋯ menu turns the 3D view's ambient occlusion on or off, or leaves it on Auto.
 - **Sun's Play** runs from deep night to deep night. Facing away from the sunset, the Earth's shadow rises from the horizon under the pink Belt of Venus.
