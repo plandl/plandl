@@ -13,7 +13,7 @@ PlanDL is a small, strict, LLM-friendly language for grid-based floor plans. Thi
 - `skills/plandl`: the agent skill installed with `npx skills add plandl/plandl`.
 - `examples`: example plans. The site builds every one with `--strict`, so each must check with no warnings. `examples/step-by-step` is the tutorial, whose steps may have warnings. `examples/site-three-houses/` holds the houses `site-three-houses.plandl` places by hash: editing one changes its hash, so update the site's `HASH` too.
 - `docs`: the Hugo/Hextra site published at plandl.org. The language reference is `docs/content/docs/language.md`, the checks are listed in `docs/content/docs/checks.md`.
-- `scripts`: example generation, site build and preview, and storing the site's plans on plandl.com.
+- `scripts`: example generation, site build and preview, and storing the site's plans on plandl.com. `capture-home-clips.mjs` (`npm run site:clips`, with `npm run site:serve` running) records the front page's clips from the site in headless Chrome into `docs/static/home/` as MP4s with WebP posters; it needs ffmpeg and cwebp. Re-record them when the playground or the viewers change how they look.
 - `tools/raster-to-plandl`: converts a raster floor plan into PlanDL.
 
 ## Working on it

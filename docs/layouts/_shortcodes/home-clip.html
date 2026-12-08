@@ -1,0 +1,26 @@
+{{- /*
+  A short looping clip on the front page, recorded from the site itself by scripts/capture-home-clips.mjs:
+  {{< home-clip name="write" title="Write it." alt="..." link="docs/language/" linkText="The language" >}}One line.{{< /home-clip >}}
+  plays static/home/<name>.mp4 over its poster, static/home/<name>.webp. Without JavaScript the browser's controls show,
+  so the reader plays it; static/home/clips.js (loaded once, by the first clip) takes them away and plays each clip
+  while it is on screen, with a pause button, unless the reader prefers reduced motion: then the poster stays, with the
+  controls. preload="none": a clip is fetched only when it plays.
+*/ -}}
+{{- $name := .Get "name" -}}
+{{- $video := printf "home/%s.mp4" $name -}}
+{{- $poster := printf "home/%s.webp" $name -}}
+<figure class="pd-clip">
+  <div class="pd-clip-frame">
+    <video class="pd-clip-video" width="960" height="600" muted loop playsinline controls preload="none" poster="{{ partial "versioned-url.html" $poster }}" aria-label="{{ .Get "alt" }}">
+      <source src="{{ partial "versioned-url.html" $video }}" type="video/mp4">
+    </video>
+  </div>
+  <figcaption>
+    <span class="pd-clip-title">{{ .Get "title" }}</span> {{ .Inner | .Page.RenderString }}
+    {{- with .Get "link" }} <a class="pd-clip-link" href="{{ . }}">{{ $.Get "linkText" }}</a>{{ end }}
+  </figcaption>
+</figure>
+{{- if not (.Page.Store.Get "homeClipScript") }}
+{{- .Page.Store.Set "homeClipScript" true }}
+<script defer src="{{ partial "versioned-url.html" "home/clips.js" }}"></script>
+{{- end }}

@@ -4,7 +4,7 @@
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V4 · weakest: P, a docs site argues little; the hero leads with a real compiled plan instead of a slogan, and the page ends on the working playground */
 /* Hallmark · finish-review: subagent · 6 findings · 6 resolved (hero fold, editor height and status rule, dark graphite, footer credit, theme switch row, phone hero gap) · owner: examples index order differs from the sidebar */
 /* Hallmark · waive 42 · kept Hextra bar, a wordmark left and three links right · the docs nav and its mobile menu are the theme's own wiring */
-/* Hallmark · waive 77 · section.pd-statement and the Deliberately small section are the owner's prose set as statements · the page's pictures are the compiled plan in the hero and the playground below, and copy is kept verbatim */
+/* Hallmark · waive 77 · section.pd-statement and the Deliberately small section are the owner's prose set as statements · the page's pictures are the compiled plan in the hero, the clips of the site itself under From text to a house, and the playground below, and copy is kept verbatim */
 /* Hallmark · waive 49b · the docs pager links are real page titles, Geometry and validation among them · Hextra caps each at half the 320px row */
 /* Hallmark · dropped https://github.com/plandl/plandl/edit/main/docs/content/_index.md, plandl · the front page's edit link and duplicate PlanDL title heading go; the front page no longer carries the docs table of contents or title; every docs and example page keeps both */
 /* Hallmark · waive 59 · docs and example pages are a Long Document separated by hairline rules above each h2 · section heads sit 64 to 96px apart so reference reading stays dense */
@@ -431,6 +431,69 @@ main#content:not(.pd-home) h1:first-of-type {
   color: var(--color-ink);
 }
 
+/* From text to a house: short clips of the site itself (shortcodes/home-clip.html, home/clips.js), two to a row, each
+   on the plan plate with its caption under it. One to a row under 48rem. */
+.pd-tour { margin-top: var(--section-gap); }
+.pd-tour-head p {
+  margin-top: var(--space-md);
+  max-width: 52ch;
+  font-size: var(--text-lead);
+  line-height: 1.5;
+  color: var(--color-ink-2);
+}
+.pd-tour-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2xl) var(--space-xl);
+  margin-top: var(--space-xl);
+}
+.pd-clip { margin: 0; }
+.pd-clip-frame {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-card);
+  background: var(--color-plate);
+  box-shadow: var(--shadow-card);
+}
+.pd-clip-video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pd-clip figcaption {
+  margin-top: var(--space-md);
+  max-width: 56ch;
+  font-size: var(--text-md);
+  line-height: 1.55;
+  color: var(--color-ink-2);
+}
+.pd-clip-title { font-family: var(--font-display); font-weight: 600; color: var(--color-ink); }
+.pd-clip figcaption code { font-size: 0.9em; }
+.pd-home a.pd-clip-link { white-space: nowrap; }
+.pd-home a.pd-clip-link::after { content: " →"; }
+/* Pause and play: a small dark key in the clip's top-right corner, clear of the 3D view's own buttons at the bottom. */
+.pd-clip-toggle {
+  position: absolute;
+  top: var(--space-xs);
+  right: var(--space-xs);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: oklch(21% 0.028 262 / 0.55);
+  color: oklch(98.6% 0.005 250);
+  cursor: pointer;
+  opacity: 0.7;
+  transition: opacity var(--dur-micro) var(--ease-out);
+}
+.pd-clip-toggle[hidden] { display: none; }
+.pd-clip-frame:hover .pd-clip-toggle, .pd-clip-toggle:focus-visible { opacity: 1; }
+.pd-clip-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.pd-clip-toggle svg { width: 14px; height: 14px; fill: currentColor; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.pd-clip-toggle .pd-clip-pause { fill: none; }
+.pd-clip-toggle .pd-clip-play { stroke: none; }
+.pd-clip-toggle[data-state="playing"] .pd-clip-play, .pd-clip-toggle[data-state="paused"] .pd-clip-pause { display: none; }
+
 /* Deliberately small: the head on five tracks, the reason on seven. */
 .pd-small {
   display: grid;
@@ -498,9 +561,14 @@ main#content:not(.pd-home) h1:first-of-type {
     padding-block: var(--space-xl) 0;
   }
   .pd-statement { padding-top: 0; }
+  .pd-tour { margin-top: var(--section-gap-s); }
   .pd-small { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); margin-top: var(--section-gap-s); }
   .pd-try { margin-top: var(--section-gap); padding-block: var(--space-2xl); }
   .pd-home > section { padding-inline: var(--space-md); }
+}
+
+@media (max-width: 48rem) {
+  .pd-tour-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); }
 }
 
 @media (max-width: 40rem) {
