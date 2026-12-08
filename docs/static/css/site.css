@@ -470,7 +470,7 @@ main#content:not(.pd-home) h1:first-of-type {
 .pd-home a.pd-clip-link { white-space: nowrap; }
 .pd-home a.pd-clip-link::after { content: " →"; }
 /* Play and pause (home/clips.js): the whole clip is one button. Paused, a round play mark sits in the middle of the
-   poster; playing, it fades, and shows as a pause mark while the mouse is on the clip. */
+   poster; playing, it is hidden, and shows as a pause mark only when the keyboard focuses the clip. */
 .pd-clip-toggle {
   position: absolute;
   inset: 0;
@@ -495,7 +495,6 @@ main#content:not(.pd-home) h1:first-of-type {
 }
 .pd-clip-toggle:hover .pd-clip-badge { transform: scale(1.06); }
 .pd-clip-toggle[data-state="playing"] .pd-clip-badge { opacity: 0; }
-.pd-clip-toggle[data-state="playing"]:hover .pd-clip-badge,
 .pd-clip-toggle[data-state="playing"]:focus-visible .pd-clip-badge { opacity: 0.85; }
 .pd-clip-toggle svg { width: 22px; height: 22px; fill: currentColor; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .pd-clip-toggle .pd-clip-play { stroke: none; transform: translateX(1px); }
