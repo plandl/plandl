@@ -107,7 +107,9 @@ export interface PanZoomHost {
 }
 
 export interface PanZoom {
-  /** Fits the drawing again (on leaving full screen, or when its proportions change). */
+  /** Whether the drawing is zoomed in, in full screen. */
+  readonly zoomed: boolean;
+  /** Fits the drawing again (on leaving full screen, when its proportions change, or from Fit). */
   reset: () => void;
   /** Shows the view again, on the SVG drawn since (the host calls this after each redraw). */
   apply: () => void;
@@ -296,5 +298,11 @@ export function connectPanZoom(drawing: HTMLElement, host: PanZoomHost): PanZoom
     event.preventDefault();
   });
 
-  return { reset, apply };
+  return {
+    get zoomed() {
+      return host.enabled() && view.scale > 1;
+    },
+    reset,
+    apply
+  };
 }

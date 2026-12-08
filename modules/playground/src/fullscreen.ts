@@ -1,6 +1,6 @@
 // Full screen for a plan's stage (stage.ts): the box that holds both the 2D drawing and the 3D model, so that switching
 // between them, or walking in from the drawing, stays full screen. A button in the drawing's corner and one in the
-// model's show it filling the screen; stage.ts brings the line of controls into it for the drawing.
+// model's, both bottom right, show it filling the screen; stage.ts brings the line of controls into it, under the view.
 // It uses the Fullscreen API on the box, or its webkit-prefixed form in Safari. Where an element cannot go full screen
 // at all (Safari on iPhone), the box is laid over the page instead, fixed to the whole window, and Esc or the button
 // puts it back. Either way the box changes size, so the 3D viewer's ResizeObserver fits the renderer to it, and the
@@ -68,6 +68,11 @@ export class FullscreenToggle {
     this.buttons.push({ element, what });
     this.show(element, what);
     return element;
+  }
+
+  /** Focuses this toggle's button inside `within` (a corner), without scrolling. */
+  focusButton(within: Element): void {
+    this.buttons.find(({ element }) => within.contains(element))?.element.focus({ preventScroll: true });
   }
 
   /** Whether the box fills the screen, either way. */
