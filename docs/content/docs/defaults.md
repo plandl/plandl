@@ -15,7 +15,7 @@ weight: 7
 
 An outer wall's outer part, `OUTER_THICKNESS` less half `INNER_THICKNESS` (half `BEARING_THICKNESS` on a `BEARING` line), stands outside its grid line: 350 mm with these defaults, 275 mm on a bearing line. A terrace's or carport's edge to the open lies as far past its grid line, flush with the outer faces (see [A terrace's ground](../language/#a-terraces-ground)).
 
-```text
+```plandl
 DEFAULT INNER_THICKNESS=120mm BEARING_THICKNESS=300mm OUTER_THICKNESS=450mm
 ```
 

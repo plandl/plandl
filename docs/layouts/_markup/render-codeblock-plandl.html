@@ -1,0 +1,31 @@
+{{- /*
+  A ```plandl block, highlighted at build time. Chroma has no PlanDL lexer, so this runs the playground's highlighter
+  (modules/parser/src/highlight.ts) instead: data/plandl-highlight.json, written by scripts/generate-site.mjs, holds its
+  regular expression and the Chroma class of each capturing group. Every match writes the groups that matched, each in
+  a span of its class ("" is plain text). The block is otherwise Hextra's (_markup/render-codeblock.html): the same
+  frame, the copy button, and the colours of site.css.
+*/ -}}
+{{- $grammar := readFile "data/plandl-highlight.json" -}}
+{{- if not $grammar -}}
+  {{- errorf "render-codeblock-plandl: data/plandl-highlight.json was not generated; run npm run site:generate" -}}
+{{- end -}}
+{{- $grammar = transform.Unmarshal $grammar -}}
+{{- $classes := $grammar.classes -}}
+{{- $html := slice -}}
+{{- range findRESubmatch $grammar.pattern .Inner -}}
+  {{- range $index, $text := after 1 . -}}
+    {{- with $text -}}
+      {{- with index $classes $index -}}
+        {{- $html = $html | append (printf `<span class="%s">%s</span>` . (htmlEscape $text)) -}}
+      {{- else -}}
+        {{- $html = $html | append (htmlEscape $text) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+<div class="hextra-code-block hx:relative hx:mt-6 hx:first:mt-0 hx:group/code">
+  <div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-plandl" data-lang="plandl">{{ delimit $html "" | safeHTML }}</code></pre></div></div>
+  {{- if or (eq site.Params.highlight.copy.enable nil) (site.Params.highlight.copy.enable) -}}
+    {{- partialCached "components/codeblock-copy-button" (dict "filename" "") "" -}}
+  {{- end -}}
+</div>

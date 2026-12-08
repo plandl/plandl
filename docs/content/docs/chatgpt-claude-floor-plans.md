@@ -79,7 +79,7 @@ Claude Sonnet's first answer to the same request passed `check --strict` with no
 
 {{< plandl-view name="chat-flat" source=true alt="The one-bedroom flat Claude Sonnet wrote: a bedroom with a double bed and a bathroom with a shower on the left, a narrow hall from the front door between the bathroom and the living room, and an open kitchen along the top of the living room" >}}
 
-```text
+```plandl
 VERSION 1.0
 GRID LINES_X=[2.4m,3.6m,7.5m] LINES_Y=[3m,6m]
 

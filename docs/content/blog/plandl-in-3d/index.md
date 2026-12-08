@@ -29,7 +29,7 @@ The model is not traced from the SVG. A drawing is lines and fills: it does not 
 
 `buildScene` returns plain data, not three.js objects. Each solid is a floor polygon in plan millimetres, raised between two heights, and named after the plan line it comes from. For this plan:
 
-```text
+```plandl
 VERSION 1.0
 GRID LINES_X=[5m] LINES_Y=[4m]
 ROOM NAME=Studio TYPE=LIVING X=[0,1] Y=[0,1]

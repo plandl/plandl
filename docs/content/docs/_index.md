@@ -12,7 +12,7 @@ This documentation describes **PlanDL 1.0 (work in progress)**. Version 1.0 is a
 
 PlanDL is a domain-specific language (DSL) for floor plans. A plan is plain text, one command per line, on a rectangular grid. It is designed for straightforward generation, parsing, validation, and repair by people and language models. The grid and wall-relative placement keep geometry simple enough that a model rarely gets it wrong, and the checker catches what geometry cannot: rooms nobody can enter, furniture in the way of doors, rooms without windows or fixtures.
 
-```text
+```plandl
 VERSION 1.0
 GRID LINES_X=[+5m,+3m] LINES_Y=[5m]
 ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]

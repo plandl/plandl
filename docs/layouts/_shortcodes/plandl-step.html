@@ -16,8 +16,8 @@
 {{- $check := readFile (printf "%s.check" $base) -}}
 {{- $tabs := slice
   (dict "id" 0 "name" "Changes" "content" (printf "```diff\n%s\n```" (chomp $diff)))
-  (dict "id" 1 "name" "Source" "content" (printf "```text\n%s\n```" (chomp $source)))
-  (dict "id" 2 "name" "Inferred" "content" (printf "<div class=\"plandl-inferred\">\n\n```text\n%s\n```\n\n</div>" (chomp $inferred)))
+  (dict "id" 1 "name" "Source" "content" (printf "```plandl\n%s\n```" (chomp $source)))
+  (dict "id" 2 "name" "Inferred" "content" (printf "<div class=\"plandl-inferred\">\n\n```plandl\n%s\n```\n\n</div>" (chomp $inferred)))
   (dict "id" 3 "name" "Check" "content" (printf "<div class=\"plandl-check\">\n\n```text\n%s\n```\n\n</div>" (chomp $check)))
 -}}
 {{ partial "plandl-view.html" (dict "page" .Page "name" (printf "step-by-step/%s" $name) "alt" (.Get "alt")) }}

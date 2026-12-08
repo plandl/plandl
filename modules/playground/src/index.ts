@@ -1,5 +1,5 @@
 import { resolvePlan } from "@plandl/core";
-import { orientSource, parsePlan } from "@plandl/parser";
+import { highlightPlandl, orientSource, parsePlan } from "@plandl/parser";
 import { renderSvg } from "@plandl/renderer";
 import { connectUnitsButtons, planControls, showUnits } from "./controls.js";
 import { gridPreference, setGridPreference } from "./grid-preference.js";
@@ -11,11 +11,23 @@ const editor = document.querySelector<HTMLTextAreaElement>("#plandl-editor");
 const preview = document.querySelector<HTMLDivElement>("#plandl-preview");
 const status = document.querySelector<HTMLParagraphElement>("#plandl-status");
 const diagnostics = document.querySelector<HTMLUListElement>("#plandl-diagnostics");
+// The highlighted source under the textarea's transparent text (shortcodes/plandl-playground.html, playground.css).
+const highlight = document.querySelector<HTMLPreElement>(".plandl-editor-highlight");
 // The controls under the plan, the same as under the plan viewers (_partials/plandl-controls.html, controls.ts).
 const controls = planControls(document.querySelector(".plandl-preview"));
 
 if (editor && preview && status && diagnostics) {
   let scheduled = false;
+  // Repaint the highlight at once on every edit, not on the next frame, so new text never shows unhighlighted. A last
+  // empty line still needs its height, so a source ending in a line break gets a space after it.
+  const paint = (): void => {
+    if (!highlight) return;
+    highlight.innerHTML = highlightPlandl(editor.value.endsWith("\n") ? `${editor.value} ` : editor.value);
+  };
+  if (highlight) {
+    paint();
+    highlight.parentElement?.classList.add("is-highlighted");
+  }
   // Metric or U.S.: remembered, and shared with the plan viewers on the same page and the rest of the site.
   let units = unitsPreference();
   // "3D" and "Sun" (stage.ts): the plan as a 3D model, and the sunlight on its floor.
@@ -35,6 +47,7 @@ if (editor && preview && status && diagnostics) {
     editor.focus();
     editor.select();
     if (!document.execCommand("insertText", false, turned)) editor.value = turned;
+    paint();
     update();
   };
 
@@ -82,7 +95,10 @@ if (editor && preview && status && diagnostics) {
     });
   };
 
-  editor.addEventListener("input", schedule);
+  editor.addEventListener("input", () => {
+    paint();
+    schedule();
+  });
   if (controls) {
     controls.storeySelect?.addEventListener("change", update);
     controls.clearances.addEventListener("change", update);

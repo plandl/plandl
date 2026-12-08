@@ -85,7 +85,7 @@ A few rules exist because the naive version reported things that are fine.
 
 Some plans are tight on purpose. `CLEARANCE` overrides the depth on every side the item has one, and `CLEARANCE=0` turns it off. The convention is to say why in a comment, so the exception is visible to the next reader and to the next agent:
 
-```text
+```plandl
 # A walk-in dressing room: 700mm in front of the rail is enough, so CLEARANCE narrows the standard 900mm.
 WARDROBE WALL=Dressing_TOP OFFSET=200mm WIDTH=2400mm DEPTH=600mm CLEARANCE=700mm
 ```

@@ -26,26 +26,71 @@
   font: 500 var(--text-sm) / 1.4 var(--font-display);
 }
 
-#plandl-editor {
-  flex: 1;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 32rem;
-  margin: 0;
-  padding: var(--space-md);
+/* The frame scrolls; in it the highlighted source (a <pre>, drawn by playground.js) and the textarea share one grid cell,
+   so they are as wide and as tall as each other and wrap the same lines. The textarea's text is transparent over the
+   highlight, so its caret, selection, undo and scrolling stay the browser's own. Without JavaScript the textarea shows
+   its text and the highlight stays empty. */
+.plandl-editor-frame {
+  flex: none;
+  display: grid;
+  height: 32rem;
+  overflow: auto;
   border: var(--rule-hair) solid var(--color-editor-edge);
   border-top: 0;
   border-radius: 0 0 var(--radius-card) var(--radius-card);
   background: var(--color-graphite);
-  color: var(--color-graphite-ink);
-  caret-color: var(--color-accent-2);
-  font: 400 0.8125rem / 1.6 var(--font-outlier);
   resize: vertical;
 }
 
-#plandl-editor:focus-visible {
+.plandl-editor-frame:has(> #plandl-editor:focus-visible) {
   outline: 2px solid var(--color-accent-2);
   outline-offset: -2px;
+}
+
+/* With the textarea's id, so no rule of the page's own for pre or textarea gives one of them other metrics. */
+.plandl-editor-frame > :is(#plandl-editor, .plandl-editor-highlight) {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-md);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-graphite-ink);
+  font: 400 0.8125rem / 1.6 var(--font-outlier);
+  font-variant-ligatures: none;
+  letter-spacing: normal;
+  tab-size: 8;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+#plandl-editor {
+  caret-color: var(--color-accent-2);
+  resize: none;
+  outline: none;
+}
+
+.plandl-editor-highlight {
+  display: none;
+  pointer-events: none;
+}
+
+.plandl-editor-frame.is-highlighted .plandl-editor-highlight {
+  display: block;
+}
+
+.plandl-editor-frame.is-highlighted #plandl-editor {
+  overflow: hidden;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.plandl-editor-frame.is-highlighted #plandl-editor::selection {
+  background: oklch(79% 0.12 254 / 0.32);
 }
 
 .plandl-preview {
@@ -123,9 +168,12 @@
     grid-row: 1;
   }
 
-  #plandl-editor {
+  /* Its source never sizes it (contain: size), or the plate's row would grow to the whole source. */
+  .plandl-editor-frame {
+    flex: 1 1 0px;
     height: 0;
     min-height: 0;
+    contain: size;
     resize: none;
   }
 

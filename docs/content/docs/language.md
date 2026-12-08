@@ -13,7 +13,7 @@ This page describes **PlanDL 1.0 (work in progress)**. Version 1.0 is a draft: f
 
 Every plan starts by naming the version of the language it is written in:
 
-```text
+```plandl
 VERSION 1.0
 GRID LINES_X=[4m] LINES_Y=[3m]
 ROOM NAME=Studio X=[0,1] Y=[0,1]
@@ -38,7 +38,7 @@ Each nonempty line contains one command followed by space-separated parameters. 
 
 Values can be strings, scalars, or arrays. Strings can be bare words such as `Bedroom` or `En-suite`, or double-quoted text such as `"Main bedroom"`. A bare word starts with a letter or `_` and goes on with letters, digits, `_` and `-`, where every `-` is followed by a letter, digit or `_`: `Bed-2` is one word, while `Bed-` and `Bed--2` are `INVALID_NAME` errors. Quoted text can hold anything on the line, including spaces and `#`; write `\"` for a double quote and `\\` for a backslash. Those are the only escapes, and any other backslash pair is an `INVALID_ESCAPE` error. Arrays use commas:
 
-```text
+```plandl
 GRID LINES_X=[3m,+2m,8m] LINES_Y=[1m,4m]
 ```
 
@@ -54,7 +54,7 @@ After `VERSION`, a plan starts with one `GRID` definition. There is always a gri
 
 You can mix the three forms in one list. These three lists produce the same lines, at 0, 3, 6, 9 and 12 m:
 
-```text
+```plandl
 GRID LINES_X=[3m,6m,9m,12m] LINES_Y=[4m]
 GRID LINES_X=[+3m,+3m,+3m,+3m] LINES_Y=[4m]
 GRID LINES_X=[3m,+3m,-3m,12m] LINES_Y=[4m]
@@ -68,7 +68,7 @@ A `-` entry needs a next line that is absolute or another `-` entry. A trailing 
 
 ## Rooms and terraces
 
-```text
+```plandl
 ROOM NAME=Bedroom TYPE=BEDROOM X=[1,3] Y=[1,2]
 TERRACE NAME=Patio X=[0,1] Y=[0,1]
 ```
@@ -93,7 +93,7 @@ Its ground is what is drawn, in 2D and in 3D, and what the [inferred](#inference
 
 ### Carports
 
-```text
+```plandl
 TERRACE NAME=Carport TYPE=CARPORT X=[0,1] Y=[0,2]
 DOOR BETWEEN=[Carport,Hall] WIDTH=900mm AT=END
 CAR WALL=Carport_TOP OFFSET=1m PADDING=700mm WIDTH=1800mm
@@ -107,7 +107,7 @@ A carport is a `TYPE` on `TERRACE` rather than a command of its own because it a
 
 ### Saunas
 
-```text
+```plandl
 ROOM NAME=Sauna TYPE=SAUNA X=[2,3] Y=[1,2]
 DOOR BETWEEN=[Sauna,Washroom] WIDTH=700mm
 BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2.4m
@@ -118,7 +118,7 @@ A sauna is a `ROOM` with `TYPE=SAUNA`. It needs a `BENCH` and a `HEATER`, the sa
 
 ### Swimming pools
 
-```text
+```plandl
 POOL WALL=Terrace_TOP OFFSET=3m PADDING=1.2m WIDTH=8m DEPTH=4m STEPS=START
 ```
 
@@ -128,7 +128,7 @@ A pool is furniture rather than a space because it sits on a floor that is alrea
 
 ### Garages and garage doors
 
-```text
+```plandl
 ROOM NAME=Garage TYPE=GARAGE X=[0,1] Y=[0,2]
 DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm AT=CENTER TYPE=SECTIONAL
 DOOR BETWEEN=[Hall,Garage] WIDTH=900mm
@@ -143,7 +143,7 @@ A garage door is a `DOOR` with `TYPE=SECTIONAL`, `ROLLER`, or `TILT`. It opens o
 
 ### Gardens: the plot, its fence, gates, and walkways
 
-```text
+```plandl
 GRID LINES_X=[3m,9m,12m] LINES_Y=[6m,10m,13m,20m]
 PLOT NAME=Garden X=[0,3] Y=[0,4]
 ROOM NAME=House X=[1,2] Y=[1,2]
@@ -160,7 +160,7 @@ The plot's edge is a fence. Where a wall of the house is built on the edge, that
 
 `FENCE` says what kind of fence it is. `FENCE=SOLID`, the default, is a close-boarded fence that nobody sees through: a thick line in the drawing and a 1.2 m board fence in 3D. `FENCE=OPEN` is a see-through fence of rails, pickets, or mesh: a thin rail with pickets in the drawing and a see-through panel between metal posts in 3D, which casts no shadow. `FENCE` sets every side; `FENCE_TOP`, `FENCE_BOTTOM`, `FENCE_LEFT`, and `FENCE_RIGHT` set one side over it, so a plot can have an open fence to the street and a solid one round the back garden:
 
-```text
+```plandl
 PLOT NAME=Garden X=[0,3] Y=[0,4] FENCE_BOTTOM=OPEN
 ```
 
@@ -176,7 +176,7 @@ A `WALKWAY` is a paved path or drive: grid cells on the plot, off the house and 
 
 ### Gardens: trees, bushes, flowers, and barbecues
 
-```text
+```plandl
 TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m
 BUSH WALL=Garden_RIGHT OFFSET=15m PADDING=300mm WIDTH=1m
 FLOWERS WALL=Garden_TOP OFFSET=6m PADDING=300mm WIDTH=4m DEPTH=1m
@@ -193,7 +193,7 @@ A `BARBECUE` is a grill, 600 mm deep: below 900 mm `WIDTH` it is drawn as a roun
 
 ### Compound rooms
 
-```text
+```plandl
 VERSION 1.0
 GRID LINES_X=[+2m,+2m] LINES_Y=[+3m,+0.6m]
 ROOM NAME=Wardrobe X=[0,1] Y=[1,2]
@@ -204,7 +204,7 @@ A compound room combines rectangles into a more complex space. Each member is it
 
 ### Diagonal walls
 
-```text
+```plandl
 VERSION 1.0
 GRID LINES_X=[4m,7m] LINES_Y=[3m,6m]
 ROOM NAME=Bedroom X=[0,1] Y=[0,1] MERGE=[BedNook]
@@ -227,7 +227,7 @@ Furniture stands only against straight walls: furniture on a diagonal is `FURNIT
 
 `LABEL` is the text drawn on the plan instead of the name. `ROOM`, `TERRACE`, `STAIR`, `VOID`, and `STOREY` take it, and every reference keeps using `NAME`:
 
-```text
+```plandl
 ROOM NAME=MainBedroom LABEL="Main bedroom" TYPE=BEDROOM X=[0,2] Y=[0,1]
 ROOM NAME=En-suite TYPE=BATHROOM X=[2,3] Y=[0,1]
 DOOR BETWEEN=[MainBedroom,En-suite] WIDTH=700mm
@@ -242,7 +242,7 @@ A quoted name such as `NAME="Main bedroom"` still works, but then every referenc
 
 A plan without `STOREY` lines is a single storey, exactly as above. A house with several floors starts each floor with a `STOREY` line, lowest first. Every space, door, opening, window, and furniture line after it belongs to that storey, up to the next `STOREY`:
 
-```text
+```plandl
 VERSION 1.0
 GRID LINES_X=[4m,+1.6m,9.3m] LINES_Y=[3.6m,+1.6m,9.3m]
 
@@ -260,7 +260,7 @@ All storeys share the one `GRID`, so a wall upstairs always lies on a grid line 
 
 ### Stairs
 
-```text
+```plandl
 STAIR NAME=Stair X=[2,3] Y=[1,2] UP=LEFT
 STAIR NAME=Stair X=[2,3] Y=[1,2] UP=RIGHT SHAPE=U TURN=RIGHT
 STAIR NAME=Stair X=[2,3] Y=[1,2] UP=BOTTOM SHAPE=L TURN=LEFT WIDTH=900mm WINDERS=TRUE
@@ -286,13 +286,13 @@ Drawings show every tread, the edges where flights meet the floor or each other,
 
 Every room on an upper storey should stand over a room or stair of the storey below. A room that is meant to project beyond the storey below is marked `OVERHANG=TRUE`:
 
-```text
+```plandl
 ROOM NAME=Studio TYPE=OFFICE X=[0,2] Y=[3,4] OVERHANG=TRUE
 ```
 
 A `TERRACE` on an upper storey is a balcony or roof terrace: it needs nothing below it, and it is not an entrance. A `VOID` is an opening in a floor over a room of the storey below, such as the upper half of a double-height living room. It has no floor area, no doors, and is drawn crossed:
 
-```text
+```plandl
 VOID NAME=LivingVoid X=[0,1] Y=[2,3]
 ```
 
@@ -302,7 +302,7 @@ Every part of a storey with nothing above it has a roof: its rooms, stairs, and 
 
 `ROOF` says what that roof is. Write it under its `STOREY`, or anywhere in a plan without storeys, at most once per storey. A storey without one has a hip roof at 35° with its eaves 400 mm out:
 
-```text
+```plandl
 ROOF [TYPE=HIP|GABLE|SHED|FLAT] [PITCH=35] [OVERHANG=400mm] [DOWN=TOP|BOTTOM|LEFT|RIGHT] [GABLES=[Room_SIDE,...]]
 ```
 
@@ -316,7 +316,7 @@ ROOF [TYPE=HIP|GABLE|SHED|FLAT] [PITCH=35] [OVERHANG=400mm] [DOWN=TOP|BOTTOM|LEF
 
 Each kind of roof, any one of them on a storey:
 
-```text
+```plandl
 ROOF                                  # hipped at 35°, eaves 400mm out: the same as no ROOF line
 ROOF PITCH=25 OVERHANG=600mm          # a lower hip roof with deeper eaves
 ROOF TYPE=GABLE                       # gables at the short ends of each wing
@@ -326,7 +326,7 @@ ROOF TYPE=FLAT                        # flat, behind a parapet
 
 Gables named wall by wall, on a two-room upper storey:
 
-```text
+```plandl
 STOREY NAME=Upper HEIGHT=2.8m
 ROOF TYPE=GABLE PITCH=40 GABLES=[Bed1_LEFT,Bed2_RIGHT]
 ROOM NAME=Bed1 TYPE=BEDROOM X=[0,1] Y=[0,1]
@@ -339,7 +339,7 @@ The [two-storey example](../../examples/two-storey/) has this roof. Its defaults
 
 ## Wall defaults and bearing lines
 
-```text
+```plandl
 DEFAULT INNER_THICKNESS=100mm BEARING_THICKNESS=250mm OUTER_THICKNESS=400mm
 BEARING X=[2,4]
 BEARING Y=[1]
@@ -349,7 +349,7 @@ BEARING Y=[1]
 
 ## Inference
 
-```text
+```plandl
 GRID LINES_X=[+3m,+2m,+3m] LINES_Y=[+1m,+3m] INFER OUTER_DIMENSIONS=[8.7m,4.7m] OUTER_AREA=40.89sqm PERIMETER=26.8m
 ROOM NAME=Bedroom TYPE=BEDROOM X=[1,3] Y=[1,2] INFER INNER_DIMENSIONS=[4.9m,2.9m] AREA=14.21sqm ACCESS=[Hall]
 DOOR BETWEEN=[Hall,Bedroom] WIDTH=800mm INFER WALL=Bedroom_LEFT OFFSET=100mm HINGE=LEFT OPENING=INWARD CONNECTS=[Bedroom,Hall] SWINGS_INTO=Bedroom
@@ -379,7 +379,7 @@ If you write a value after `INFER` yourself, `plandl check` compares it with the
 
 ### Between two spaces
 
-```text
+```plandl
 DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=900mm
 DOOR BETWEEN=[Hall,Bedroom] WIDTH=800mm AT=END
 OPENING BETWEEN=[Kitchen,Dining] WIDTH=1.2m AT=CENTER
@@ -393,7 +393,7 @@ When the spaces share more than one wall, which is always the case with `OUTSIDE
 
 ### On a named wall
 
-```text
+```plandl
 WINDOW WALL=Bedroom_RIGHT OFFSET=1m WIDTH=2m CURTAINS=TRUE
 DOOR WALL=Bedroom_LEFT OFFSET=3m WIDTH=0.8m HINGE=LEFT OPENING=INWARD
 OPENING WALL=Living_LEFT OFFSET=1m WIDTH=3m
@@ -403,7 +403,7 @@ Windows are always written this way, and doors and openings can be when the exac
 
 A door on an inner wall generates a mirrored definition for the adjoining room. Its compass side, hinge, and swing are reversed, and its offset is recomputed from the adjoining room's inner wall face:
 
-```text
+```plandl
 DOOR WALL=Bedroom_LEFT OFFSET=1m WIDTH=0.8m HINGE=LEFT OPENING=INWARD
 INFER DOOR WALL=Hall_RIGHT OFFSET=1m WIDTH=0.8m HINGE=RIGHT OPENING=OUTWARD
 ```
@@ -420,7 +420,7 @@ The leaf hangs on the inner edge of one jamb and sweeps a quarter circle as wide
 
 ### Tall windows
 
-```text
+```plandl
 WINDOW WALL=Living_RIGHT OFFSET=2600mm WIDTH=2000mm TALL=TRUE
 ```
 
@@ -436,7 +436,7 @@ Nothing stands under a tall window, so its 600 mm [clearance](#clearances) is ke
 
 The furniture commands are `BED`, `DESK`, `CABINET`, `WALL_CABINET`, `SINK`, `FRIDGE`, `OVEN`, `HOOD`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `HOOKS`, `SHOE_BENCH`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`. Their standard depths and typical widths are listed in the [guide](../../guide.txt) and on the [Defaults](../defaults/) page.
 
-```text
+```plandl
 BED WALL=Bedroom_BOTTOM OFFSET=1m PADDING=50mm WIDTH=1.8m
 ```
 
@@ -448,7 +448,7 @@ Outside such a step, furniture must fit on one wall segment and within the room 
 
 A bed's nightstands are part of the bed. `NIGHTSTANDS=START`, `END`, or `BOTH` puts a 450 mm wide, 400 mm deep nightstand against the wall beside the headboard. `START` is the end at the lowest X or Y coordinate. `OFFSET` and `WIDTH` stay the bed's own, so the nightstands stand on the wall beyond them. They must fit on that wall, and `plandl check` counts them for overlaps and door swings.
 
-```text
+```plandl
 BED WALL=Bedroom_TOP OFFSET=1m WIDTH=1.6m NIGHTSTANDS=BOTH
 SOFA WALL=Living_TOP OFFSET=0 WIDTH=2.8m CORNER=START
 SOFA WALL=Living_BOTTOM OFFSET=0 WIDTH=2.6m CHAISE=END RETURN=1.7m
@@ -459,14 +459,14 @@ LOUNGER WALL=Patio_TOP OFFSET=500mm WIDTH=700mm
 
 A `TABLE`'s `WIDTH` × `DEPTH` is its top, and chairs are drawn round it. `CHAIRS` lists the sides they stand on: `FRONT` (away from the wall), `BACK` (toward it), `START`, and `END`, or `[]` for none. Without it, chairs stand on the front and back, one per 650 mm of `WIDTH`, and at both ends of a table 700 mm or more deep. Leave `BACK` out to push a table against its wall, or leave out an end as well to put it in a corner:
 
-```text
+```plandl
 TABLE WALL=Kitchen_TOP OFFSET=1m WIDTH=1.2m CHAIRS=[FRONT,START,END]
 TABLE WALL=Dining_TOP OFFSET=0 WIDTH=1.2m DEPTH=800mm CHAIRS=[FRONT,END]
 ```
 
 `SHAPE=ROUND` makes the top round, `WIDTH` across. A round table is as deep as it is wide, so leave `DEPTH` out: a different `DEPTH` is an error that points you to `SHAPE=OVAL`. An oval is drawn as a stadium, two semicircles `DEPTH` across joined by straight sides, the shape an extending round table takes with its leaf in. Its `WIDTH` runs along the wall and must be longer than its `DEPTH`, which is 1000 mm unless you write it; to turn an oval the other way, stand it on a wall at right angles.
 
-```text
+```plandl
 TABLE WALL=Dining_TOP OFFSET=1.5m PADDING=1.1m WIDTH=1000mm SHAPE=ROUND
 TABLE WALL=Dining_LEFT OFFSET=1.2m PADDING=1.1m WIDTH=1800mm SHAPE=OVAL
 TABLE WALL=Nook_BOTTOM OFFSET=1.7m WIDTH=900mm SHAPE=ROUND CHAIRS=[FRONT,START,END]
@@ -476,7 +476,7 @@ Chairs stand round a round or oval top, facing its middle, one per 650 mm of its
 
 An `ISLAND` is a freestanding kitchen counter, placed from a wall with `PADDING` like any piece; its `WIDTH` × `DEPTH` is the worktop. `STOOLS=FRONT` or `STOOLS=BACK` seats counter stools along that long side, `FRONT` away from the island's wall and `BACK` toward it, one per 600 mm of `WIDTH`. `SEATS=n` sets how many; `check` warns `ISLAND_TOO_MANY_STOOLS` when they need more than 600 mm each. `STOOLS` names a side, like a table's `CHAIRS`, and the count follows from the length, so `SEATS` is only needed to seat fewer. On the stools' side the worktop overhangs the base by 300 mm for knees, so the island is at least 600 mm deep (`ISLAND_TOO_SHALLOW`); the default 900 mm leaves a standard 600 mm base. That side keeps 1100 mm of floor clear instead of the 1000 mm work aisle, so people can walk past behind the stools. Seat the side away from the kitchen run, where nobody cooks:
 
-```text
+```plandl
 ISLAND WALL=Kitchen_LEFT OFFSET=1.5m PADDING=1.6m WIDTH=1.8m STOOLS=FRONT
 ISLAND WALL=Kitchen_LEFT OFFSET=1.5m PADDING=1.6m WIDTH=2.4m STOOLS=FRONT SEATS=3
 ```
@@ -487,7 +487,7 @@ The sizes follow the NKBA kitchen planning guidelines: 24 in (600 mm) of counter
 
 A plain `SHOWER` is a tray with its door along the front. Four other enclosures, the common shapes in bathroom catalogues, are written like a corner sofa, with the shape set to the end it belongs at:
 
-```text
+```plandl
 SHOWER WALL=Bathroom_TOP OFFSET=0 WIDTH=900mm QUADRANT=START
 SHOWER WALL=Ensuite_RIGHT OFFSET=1.1m WIDTH=1200mm DEPTH=800mm QUADRANT=END
 SHOWER WALL=ShowerRoom_TOP OFFSET=0 WIDTH=900mm PENTAGON=START
@@ -499,7 +499,7 @@ SHOWER WALL=Bathroom_BOTTOM OFFSET=0 WIDTH=1400mm WALK_IN=END
 
 A `CAR` is a car seen from above, parked nose to its wall: `WIDTH` is its width across, without mirrors (1800 mm for a family car), and `DEPTH` its length, 4700 mm unless you write it. It drives in from the side away from its wall, so it keeps no clearance there. It keeps 700 mm beside its doors on both long sides and 700 mm across its nose, so stand it off its wall with `PADDING`. Against a house wall, `PADDING` counts from the wall's outer face, the edge of the carport's [ground](#a-terraces-ground), so 700 mm keeps the nose clear; `check` gives the distance. A car belongs in a [carport](#carports).
 
-```text
+```plandl
 CAR WALL=Carport_TOP OFFSET=1m PADDING=700mm WIDTH=1800mm
 CAR WALL=Carport_LEFT OFFSET=1m PADDING=700mm WIDTH=1750mm DEPTH=4.2m
 ```
@@ -508,7 +508,7 @@ A `WARDROBE` is 700 mm deep unless `DEPTH` says otherwise, and never less than 6
 
 `HOOKS` is a row of coat hooks on a board, hung on the wall with the hooks 1.6 m up. Its `DEPTH`, 100 mm, is only the board and the hooks, and it keeps 700 mm in front for the coats, which hang about 300 mm out, and for someone taking one. `SHOE_BENCH` is a bench to sit on while you put your shoes on, a seat 450 mm high over open shoe shelves, 350 mm deep. A `SHOE_BENCH` or a `BENCH` may stand under `HOOKS` on the same wall, in each other's clearance, the usual layout of a hall; any other piece under the hooks overlaps them, and hooks keep clear of a window like tall furniture:
 
-```text
+```plandl
 # Inside the front door: coat hooks over a shoe bench.
 HOOKS WALL=Hall_RIGHT OFFSET=1.1m WIDTH=1m
 SHOE_BENCH WALL=Hall_RIGHT OFFSET=1.1m WIDTH=1m
@@ -520,7 +520,7 @@ SHOE_BENCH WALL=Hall_RIGHT OFFSET=1.1m WIDTH=1m
 
 They take no floor, so they keep no clearance of their own and hang over the base units, the sink and the oven below them without overlapping them or standing in their work aisle. Drawings show them dashed over the units below, as plans draw wall units:
 
-```text
+```plandl
 CABINET WALL=Kitchen_TOP OFFSET=0 WIDTH=1300mm DEPTH=650mm
 OVEN WALL=Kitchen_TOP OFFSET=1300mm WIDTH=600mm DEPTH=650mm
 SINK WALL=Kitchen_TOP OFFSET=1900mm WIDTH=1000mm DEPTH=650mm
@@ -553,7 +553,7 @@ Doors and openings keep a landing 800 mm deep and as wide as the opening, on eac
 
 `CLEARANCE` overrides the standard depth on every side the item has one, corners included (a table's sides with and without chairs alike), and `CLEARANCE=0` turns it off. Use it for a deliberate exception, and say why in a comment:
 
-```text
+```plandl
 # A walk-in dressing room: 700mm in front of the rail is enough.
 WARDROBE WALL=Dressing_TOP OFFSET=200mm WIDTH=2400mm CLEARANCE=700mm
 DOOR BETWEEN=[Hall,Bedroom] WIDTH=800mm CLEARANCE=1.2m
@@ -565,7 +565,7 @@ DOOR BETWEEN=[Hall,Bedroom] WIDTH=800mm CLEARANCE=1.2m
 
 A plan can place other plans on its grid: a plot with three houses, say, where each house is a plan of its own. The plan that places them is a site:
 
-```text
+```plandl
 VERSION 1.0
 GRID LINES_X=[2m,16m,30m,42m] LINES_Y=[3m,16m,22m]
 TERRACE NAME=Path LABEL="Shared path" X=[0,4] Y=[0,1]

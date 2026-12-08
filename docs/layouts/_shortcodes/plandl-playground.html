@@ -5,7 +5,10 @@
 <div class="plandl-playground">
   <div class="plandl-editor">
     <label for="plandl-editor">PlanDL source</label>
-    <textarea id="plandl-editor" rows="22" spellcheck="false">{{ readFile "static/examples/three-bedroom-house.plandl" }}</textarea>
+    <div class="plandl-editor-frame">
+      <pre class="plandl-editor-highlight" aria-hidden="true"></pre>
+      <textarea id="plandl-editor" rows="22" spellcheck="false" autocapitalize="off" autocomplete="off">{{ readFile "static/examples/three-bedroom-house.plandl" }}</textarea>
+    </div>
   </div>
   <div class="plandl-preview">
     <div id="plandl-preview" aria-label="Rendered plan"></div>

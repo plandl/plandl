@@ -29,7 +29,7 @@ So a diagonal had to fit the grid rather than replace it. Three other designs we
 
 ## Half a rectangle
 
-```text
+```plandl
 VERSION 1.0
 GRID LINES_X=[4m,7m] LINES_Y=[3m,6m]
 ROOM NAME=Bedroom TYPE=BEDROOM X=[0,1] Y=[0,1] MERGE=[BedNook]

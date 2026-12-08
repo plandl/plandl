@@ -27,7 +27,7 @@ plan "Tiny" {
 
 About the same studio in PlanDL:
 
-```text
+```plandl
 VERSION 1.0
 GRID LINES_X=[4m] LINES_Y=[3m]
 DEFAULT BEARING_THICKNESS=200mm OUTER_THICKNESS=200mm

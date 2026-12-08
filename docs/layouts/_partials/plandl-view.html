@@ -50,8 +50,8 @@
   {{- errorf "plandl-view: %s.inferred.plandl or .check was not generated; run npm run site:generate" $base -}}
 {{- end -}}
 {{- $tabs := slice
-  (dict "id" 0 "name" "Source" "content" (printf "```text\n%s\n```" (chomp $source)))
-  (dict "id" 1 "name" "Inferred" "content" (printf "<div class=\"plandl-inferred\">\n\n```text\n%s\n```\n\n</div>" (chomp $inferred)))
+  (dict "id" 0 "name" "Source" "content" (printf "```plandl\n%s\n```" (chomp $source)))
+  (dict "id" 1 "name" "Inferred" "content" (printf "<div class=\"plandl-inferred\">\n\n```plandl\n%s\n```\n\n</div>" (chomp $inferred)))
   (dict "id" 2 "name" "Check" "content" (printf "<div class=\"plandl-check\">\n\n```text\n%s\n```\n\n</div>" (chomp $check)))
 }}
 <details class="plandl-source-panel" id="{{ $panelID }}">

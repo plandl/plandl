@@ -7,7 +7,7 @@ weight: 6
 
 `plandl check` reports two kinds of problems. **Errors** reject the plan: it cannot be resolved or drawn. **Warnings** leave the plan valid but mark what an architect would redline: a room nobody can enter, a wardrobe in the way of a door, a bedroom without a window. Every message names the lines involved and gives numbers (offsets, widths, areas) so it can be fixed in one edit. For an agent's prompt, the same checks are in one plain-text file, [guide.txt](../../guide.txt), the text `plandl guide` prints.
 
-```text
+```console
 $ plandl check house.plandl
 house.plandl: valid, 13 warnings
 house.plandl:2:1: warning NO_WINDOW Kitchen (KITCHEN) has no window. It has outer walls on side LEFT, BOTTOM, TOP; add for example WINDOW WALL=Kitchen_LEFT OFFSET=500mm WIDTH=1200mm.
@@ -25,7 +25,7 @@ This is a deliberately broken 13-line plan with a defect on almost every line. A
 
 Each diagnostic reads `file:line:column: error|warning CODE message`, in source order, so problems can be fixed from the top down. A plan with errors is reported on standard error with a summary line first:
 
-```text
+```console
 $ plandl check house.plandl
 house.plandl: invalid, 2 errors
 house.plandl:5:1: error UNKNOWN_ROOM DOOR BETWEEN names unknown room Livng. Did you mean Living?

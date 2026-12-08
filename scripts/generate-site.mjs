@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { build } from "esbuild";
 import { checkImageReferences, resetImages, writeBlogImages, writeExampleImage } from "./og-images.mjs";
 import { resolvePlan } from "@plandl/core";
-import { parsePlan, placementOptions } from "@plandl/parser";
+import { highlightGrammar, parsePlan, placementOptions } from "@plandl/parser";
 import { renderSvg } from "@plandl/renderer";
 import { editorUrl, examples, planBytes, planId, readStoredIds, sitePlans, stepsDirectory } from "./plandl-com.mjs";
 
@@ -148,6 +148,10 @@ const guide = execFileSync(process.execPath, [cli, "guide"], { encoding: "utf8" 
 writeFileSync("docs/static/defaults.json", defaults);
 writeFileSync("docs/static/spec.txt", specification);
 writeFileSync("docs/static/guide.txt", guide);
+// The PlanDL highlighter's expression and classes (modules/parser/src/highlight.ts), which the render hook for ```plandl
+// blocks (layouts/_markup/render-codeblock-plandl.html) runs at build time: the same one the playground runs as you type.
+mkdirSync("docs/data", { recursive: true });
+writeFileSync("docs/data/plandl-highlight.json", `${JSON.stringify(highlightGrammar(), null, 2)}\n`);
 
 const browserBundle = { bundle: true, format: "iife", platform: "browser", target: "es2022", minify: true };
 await build({ ...browserBundle, entryPoints: ["modules/playground/src/index.ts"], outfile: "docs/static/playground.js" });

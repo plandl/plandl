@@ -19,7 +19,7 @@ Until this week a plan stopped at the house's outer walls and its terraces. Sinc
 
 ## The plot
 
-```text
+```plandl
 VERSION 1.0
 GRID LINES_X=[3m,9m,12m] LINES_Y=[6m,10m,13m,20m]
 PLOT NAME=Garden X=[0,3] Y=[0,4] FENCE_BOTTOM=OPEN
@@ -87,7 +87,7 @@ The [sauna, pool and garage example](../../examples/sauna-pool-garage/) puts all
 
 A site is a plan with `PLAN` lines. Each one places a whole house, a plan of its own, on the site's grid:
 
-```text
+```plandl
 VERSION 1.0
 GRID LINES_X=[2m,16m,30m,42m] LINES_Y=[3m,16m,22m]
 TERRACE NAME=Path LABEL="Shared path" X=[0,4] Y=[0,1]
@@ -121,7 +121,7 @@ Any edit to the house, even a comment or `plandl infer`, gives it a new hash, an
 
 To see it at work, put a copy of the carport house in a folder as `house.plandl`, with this `site.plandl` beside it:
 
-```text
+```plandl
 VERSION 1.0
 GRID LINES_X=[2m,16m] LINES_Y=[3m,12m]
 TERRACE NAME=Path X=[0,2] Y=[0,1]
