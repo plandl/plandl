@@ -18,8 +18,8 @@ The [three-bedroom house](https://plandl.org/examples/three-bedroom-house/) exam
 No install needed (Node.js 18 or newer):
 
 ```sh
-npx plandl spec                    # the whole language, compact enough for an agent's prompt
-npx plandl guide                   # what check expects: sizes, room rules, clearances, warnings
+npx plandl spec                    # the core for an agent's prompt, ending with an index of sections
+npx plandl spec clearances         # one section; spec --all prints the whole language and guide
 npx plandl check house.plandl      # errors, warnings, and a room table
 npx plandl png house.plandl        # writes house.png
 ```
@@ -49,7 +49,7 @@ BED WALL=Bedroom_TOP OFFSET=3m PADDING=50mm WIDTH=1.6m
 | `plandl orient <file> --rotate 90 [--mirror]` | Turn or mirror the source. |
 | `plandl describe <file>` | Print the resolved plan as JSON. |
 | `plandl hash <file>...` | Print each plan's hash (its plandl.com id), for `PLAN HASH=...` in a site plan that places other plans. |
-| `plandl spec [--all]`, `guide` | The language specification; the guide (workflow, commands, standard sizes, room-type rules, clearances, every check); `--all` prints both. |
+| `plandl spec [<section>] [--all]`, `guide` | The core of the specification (syntax, every line, essentials, an example, the workflow) and an index of sections; one section by its id; `--all` the whole language and guide. `guide` lists the guide's sections, `guide --all` prints it whole. |
 | `plandl defaults`, `version` | Default wall thicknesses, versions. |
 
 `png` and `compile` take `--grid` (the grid with the distances between its lines; `--grid-labels numbers` numbers
@@ -80,5 +80,5 @@ characters it lacks. Every other command works without the native binary.
 ## Links
 
 - Documentation, examples and a live playground: [plandl.org](https://plandl.org)
-- The language for an agent's prompt: [plandl.org/spec.txt](https://plandl.org/spec.txt), and what `check` expects: [plandl.org/guide.txt](https://plandl.org/guide.txt)
+- For an agent's prompt, the core: [plandl.org/spec/core.txt](https://plandl.org/spec/core.txt), its sections at `plandl.org/spec/<section>.txt`. The whole language is [plandl.org/spec.txt](https://plandl.org/spec.txt), and what `check` expects is [plandl.org/guide.txt](https://plandl.org/guide.txt)
 - Source: [github.com/plandl/plandl](https://github.com/plandl/plandl)

@@ -9,23 +9,24 @@ PlanDL describes a floor plan as text: a rectangular grid, rooms as ranges of gr
 by name, and windows and furniture placed along room walls. The `plandl` CLI checks a plan as a home (reachable
 rooms, door swings, windows, fixtures, clearances) and renders it to PNG so you can look at it.
 
-Run it with `npx -y plandl <command>` (Node.js 18+, nothing to install). Before writing a plan, read both parts
-of the specification once:
+Run it with `npx -y plandl <command>` (Node.js 18+, nothing to install). Read the specification a part at a time:
 
-- `npx -y plandl spec`, the language: every line a plan can hold, each parameter and what it means. Read it to write
-  the plan.
-- `npx -y plandl guide`, what `check` expects of a plan: each room type's rules, the standard furniture sizes, the
-  clearances and every warning, with the commands. Read it so the plan meets them on the first try, and to look up a
-  warning check gives.
+- `npx -y plandl spec` prints the core, about 14 KB. Read all of it before writing a plan. It has the syntax, every
+  line a plan can hold with its parameters, the essentials of grid, walls, doors, windows, furniture and room types,
+  an example and the workflow. It ends with an index of sections, each with its size.
+- `npx -y plandl spec <section>` prints one section, such as `storeys-stairs`, `furniture`, `clearances`, `roofs` or
+  `gardens`. Load a section when the plan needs that topic, or to look up a warning: `checks` lists every warning code.
+  A topic's section gives the language's lines first, then the guide's rules and checks for them.
+- `npx -y plandl spec --all` prints everything, about 72 KB. Don't load it whole into a prompt.
 
-`npx -y plandl spec --all` prints both, the language first. The same reference is online at
-[plandl.org/docs/language](https://plandl.org/docs/language/), and [plandl.org/docs/ai-agents](https://plandl.org/docs/ai-agents/)
-explains how agents use PlanDL.
+The same text is online. [plandl.org/spec/core.txt](https://plandl.org/spec/core.txt) is the core and
+`plandl.org/spec/<section>.txt` is each section; spec.txt and guide.txt there are the whole thing.
+[plandl.org/docs/ai-agents](https://plandl.org/docs/ai-agents/) explains how agents use PlanDL.
 
-If the PlanDL MCP server (`https://plandl.com/mcp`, which the Claude Code plugin installs) is connected, its tools
-do the same work without the CLI. The workflow below does not change:
+If the PlanDL MCP server is connected, its tools do the same work without the CLI. It is `https://plandl.com/mcp`,
+which the Claude Code plugin installs. The workflow below does not change:
 
-- `get_plandl_spec` gives the specification.
+- `get_plandl_spec` gives the core and its index. Call it again with `section` for each section you need.
 - `check_plan` checks a plan, and `infer_plan` and `orient_plan` work like `infer` and `orient`.
 - `render_svg` draws the 2D plan as SVG or PNG. `render_3d` draws the 3D model, from above, from outside or from
   inside a room, optionally lit by the sun.
@@ -85,8 +86,8 @@ the wall the two spaces share; `OUTSIDE` is outside the building.
 ## Commands
 
 ```sh
-npx -y plandl spec                       # the language: every line, parameter and what it means
-npx -y plandl guide                      # what check expects: room-type rules, furniture sizes, clearances, warnings
+npx -y plandl spec                       # the core: syntax, every line, essentials, workflow, index of sections
+npx -y plandl spec furniture             # one section (spec storeys-stairs, spec clearances, spec checks, ...)
 npx -y plandl check plan.plandl          # errors, warnings, room table (areas, access, windows)
 npx -y plandl check plan.plandl --json   # the same as data
 npx -y plandl png plan.plandl [-o out.png] [--width 1600] [--clearances] [--grid | --grid-labels numbers] [--storey Name] [--units us]
@@ -115,7 +116,7 @@ Keep the houses in the site's folder (or below it); `check` finds them by hash a
 Multi-storey houses use `STOREY` lines and `STAIR`; `png` draws the storeys side by side, or one with
 `--storey`. A `ROOF` line under a storey sets its roof in 3D (`TYPE=HIP|GABLE|SHED|FLAT`, `PITCH`, `OVERHANG`,
 `DOWN`, `GABLES=[Room_SIDE,...]`); without one it is hipped at 35°. `ROOF OVER=Terrace` roofs a terrace on posts
-(a veranda: a lean-to falling away from the house unless `TYPE=FLAT|HIP|GABLE`); keep doors and furniture clear of its posts. See `npx -y plandl spec` for storeys, stairs, MERGE (L-shaped rooms), carports (`TERRACE TYPE=CARPORT`
+(a veranda: a lean-to falling away from the house unless `TYPE=FLAT|HIP|GABLE`); keep doors and furniture clear of its posts. The sections (`npx -y plandl spec <section>`) cover storeys and stairs, MERGE (L-shaped rooms), carports (`TERRACE TYPE=CARPORT`
 with a `CAR`), garages (`ROOM TYPE=GARAGE` with `DOOR ... TYPE=SECTIONAL|ROLLER|TILT`), saunas (`ROOM TYPE=SAUNA`
 with a `BENCH` and a `HEATER`, its door opening outward), pools (`POOL` on a terrace), gardens (a fenced `PLOT` with
 `GATE` and `WALKWAY`, `FENCE=OPEN` or `FENCE_BOTTOM=OPEN` for a see-through fence; `TREE`, `BUSH`, `FLOWERS` placed

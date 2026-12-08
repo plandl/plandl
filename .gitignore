@@ -9,6 +9,7 @@ docs/static/examples/
 docs/static/defaults.json
 docs/static/spec.txt
 docs/static/guide.txt
+docs/static/spec/
 docs/data/plandl-highlight.json
 docs/static/playground.js
 docs/static/viewer.js

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";
 import { checkImageReferences, resetImages, writeBlogImages, writeExampleImage } from "./og-images.mjs";
-import { resolvePlan } from "@plandl/core";
+import { PLANDL_CORE, PLANDL_GUIDE, PLANDL_SPEC, SPEC_SECTIONS, resolvePlan } from "@plandl/core";
 import { highlightGrammar, parsePlan, placementOptions } from "@plandl/parser";
 import { renderSvg } from "@plandl/renderer";
 import { editorUrl, examples, planBytes, planId, readStoredIds, sitePlans, stepsDirectory } from "./plandl-com.mjs";
@@ -144,11 +144,15 @@ const storedCount = Object.values(plans).filter((plan) => plan.stored).length;
 console.log(`plandl.com: ${storedCount} of ${Object.keys(plans).length} plans recorded as stored get an "Open in editor" link.`);
 
 const defaults = execFileSync(process.execPath, [cli, "defaults", "--json"], { encoding: "utf8" });
-const specification = execFileSync(process.execPath, [cli, "spec"], { encoding: "utf8" });
-const guide = execFileSync(process.execPath, [cli, "guide"], { encoding: "utf8" });
 writeFileSync("docs/static/defaults.json", defaults);
-writeFileSync("docs/static/spec.txt", specification);
-writeFileSync("docs/static/guide.txt", guide);
+// spec.txt and guide.txt stay whole: agents and llms.txt link to them. The core (what plandl spec prints) and each
+// section (plandl spec <section>) are also served on their own, as spec/core.txt and spec/<section>.txt.
+writeFileSync("docs/static/spec.txt", PLANDL_SPEC);
+writeFileSync("docs/static/guide.txt", PLANDL_GUIDE);
+rmSync("docs/static/spec", { recursive: true, force: true });
+mkdirSync("docs/static/spec", { recursive: true });
+writeFileSync("docs/static/spec/core.txt", PLANDL_CORE);
+for (const section of SPEC_SECTIONS) writeFileSync(`docs/static/spec/${section.id}.txt`, section.text);
 // The PlanDL highlighter's expression and classes (modules/parser/src/highlight.ts), which the render hook for ```plandl
 // blocks (layouts/_markup/render-codeblock-plandl.html) runs at build time: the same one the playground runs as you type.
 mkdirSync("docs/data", { recursive: true });

@@ -1,6 +1,6 @@
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_GUIDE, PLANDL_SPEC, resolvePlan, SPEC_LABEL, summarizePlan } from "@plandl/core";
+import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_SPEC, resolvePlan, SPEC_LABEL, SPEC_SECTIONS, specSection, summarizePlan } from "@plandl/core";
 import type { Diagnostic, PlanDocument, ResolvedPlan, Units } from "@plandl/core";
 import { orientSource, parsePlan, placementOptions } from "@plandl/parser";
 import { parseGridLabels, renderSvg } from "@plandl/renderer";
@@ -50,9 +50,13 @@ Commands:
   hash <file>...              Print a plan's hash, its plandl.com id, for PLAN HASH=...
                               (with several files, each id is followed by its file)
   defaults [--json]           List default wall thicknesses
-  spec [--all]                Print the language specification; --all adds the guide after it
-  guide                       Print the guide: workflow, commands, defaults and standard sizes,
-                              room-type rules, clearances, inference and every check
+  spec [<section>] [--all]    Print the core of the specification: the syntax, every line, the
+                              essentials, an example and the workflow, then an index of sections.
+                              With a section id (or --section id), print that section; --all
+                              prints the whole language and then the whole guide
+  guide [<section>] [--all]   Print the guide's index of sections (workflow, commands, standard
+                              sizes, room-type rules, clearances, inference, every check); a
+                              section by its id; --all the whole guide
   version                     Print the CLI version and the PlanDL spec version it reads
 
 A plan that places plans (PLAN HASH=...) finds each one by its hash: in the .plandl
@@ -249,6 +253,23 @@ async function publish(file: string, rest: string[]): Promise<number> {
   return 0;
 }
 
+/** What plandl spec and plandl guide print: the core or the guide's index, one section, or everything. */
+function specText(command: "spec" | "guide", args: string[]): string {
+  const sectionAt = args.indexOf("--section");
+  const named = sectionAt >= 0 ? args[sectionAt + 1] : args.find((argument) => !argument.startsWith("-"));
+  const unknown = args.find((argument, index) => argument.startsWith("-") && argument !== "--all" && argument !== "--section" && (sectionAt < 0 || index !== sectionAt + 1));
+  if (unknown) throw new InputError(`${command}: unknown option ${unknown}. Use plandl ${command} [<section> | --section <section>] [--all].`);
+  if (sectionAt >= 0 && (!named || named.startsWith("-"))) throw new InputError(`${command}: --section needs a section id: ${SPEC_SECTIONS.map((entry) => entry.id).join(", ")}.`);
+  if (named !== undefined) {
+    if (args.includes("--all")) throw new InputError(`${command}: give a section or --all, not both.`);
+    const found = specSection(named);
+    if (!found) throw new InputError(`${command}: no section ${named}. The sections are ${SPEC_SECTIONS.map((entry) => entry.id).join(", ")}.`);
+    return found.text;
+  }
+  if (command === "guide") return args.includes("--all") ? PLANDL_GUIDE : PLANDL_GUIDE_INDEX;
+  return args.includes("--all") ? `${PLANDL_SPEC}\n${PLANDL_GUIDE}` : PLANDL_CORE;
+}
+
 export async function runCli(args: string[]): Promise<number> {
   const [command, ...rest] = args;
   if (rest.includes("--help") || rest.includes("-h")) {
@@ -260,12 +281,8 @@ export async function runCli(args: string[]): Promise<number> {
       console.log(`plandl ${cliVersion()}, ${SPEC_LABEL}`);
       return 0;
     }
-    if (command === "spec") {
-      process.stdout.write(rest.includes("--all") ? `${PLANDL_SPEC}\n${PLANDL_GUIDE}` : PLANDL_SPEC);
-      return 0;
-    }
-    if (command === "guide") {
-      process.stdout.write(PLANDL_GUIDE);
+    if (command === "spec" || command === "guide") {
+      process.stdout.write(specText(command, rest));
       return 0;
     }
     if (command === "defaults") {
