@@ -661,6 +661,36 @@ const GLOW_SPREAD = 350;
 /** A garage roller door's drum, rolled up under the head, mm across. */
 const GARAGE_DOOR_DRUM = 300;
 
+/** How finely clearSwing tries a leaf's swing, radians: 3 degrees. */
+const SWING_STEP = Math.PI / 60;
+
+/**
+ * How far a hinged leaf swings, up to `angle` radians about its hinge, before it would run into one of `others`: a wall,
+ * a post, a stair, a railing, a door's frame or a piece of furniture at its height. Tried every SWING_STEP; the last
+ * angle clear of them all, 0 if the first step is not. Other furniture's doors and window glass are left out: they move,
+ * or stand in a wall that stops the leaf first.
+ */
+export function clearSwing(leaf: Solid, angle: number, others: readonly Solid[]): number {
+  const pivot = leaf.hinge?.pivot;
+  if (!pivot) return 0;
+  const reach = Math.max(...leaf.footprint.map((point) => Math.hypot(point.x - pivot.x, point.y - pivot.y))) + 1;
+  const near = others.filter((other) => {
+    if (other.top <= leaf.bottom + 1 || other.bottom >= leaf.top - 1) return false;
+    if (other.kind === "furniture" ? other.id.includes(":door:") : !["wall", "post", "stair", "railing"].includes(other.kind) && !(other.kind === "door" && other.material === "frame")) return false;
+    return Math.min(...other.footprint.map((p) => p.x)) < pivot.x + reach && Math.max(...other.footprint.map((p) => p.x)) > pivot.x - reach
+      && Math.min(...other.footprint.map((p) => p.y)) < pivot.y + reach && Math.max(...other.footprint.map((p) => p.y)) > pivot.y - reach;
+  });
+  const steps = Math.ceil(Math.abs(angle) / SWING_STEP);
+  let clear = 0;
+  for (let step = 1; step <= steps; step += 1) {
+    const turned = (angle * step) / steps;
+    const footprint = leaf.footprint.map((point) => turn(point, pivot, turned));
+    if (near.some((other) => area(clipConvex(other.footprint, footprint)) > 1)) break;
+    clear = turned;
+  }
+  return clear;
+}
+
 /** A point turned `angle` radians anticlockwise about `pivot`. */
 function turn(point: Point, pivot: Point, angle: number): Point {
   const cos = Math.cos(angle);
@@ -1023,6 +1053,8 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
   const solids: Solid[] = [];
   const lamps: Lamp[] = [];
   const beams: Beam[] = [];
+  /** The ids of the wardrobes' leaves, whose swing is cut down to what is clear once every solid is in. */
+  const swingLeaves: string[] = [];
   // Window light outside the first storey, before it is known whether a terrace or the ground is under it.
   const spills: Array<{ footprint: Point[]; storey: number; window: string; floor: number }> = [];
   const add = (solid: Solid): void => {
@@ -1438,12 +1470,15 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       const parts = looks.main;
       if (item.type === "CAR") {
         for (const footprint of headlightPools(LocalFrame.of(item, L), FURNITURE_HEIGHTS.CAR, item.padding)) beams.push({ footprint, z: L, storey: index, car: `furniture${line}` });
-        // Each door a solid of its own, which the viewer swings open on its hinge when a reader clicks its handle.
-        (looks.doors ?? []).forEach((door, doorIndex) => {
-          const open = door.parts.map((piece) => ({ ...piece, footprint: piece.footprint.map((point) => turn(point, door.hinge.pivot, door.hinge.angle)) }));
-          add({ id: `furniture${line}:door:${doorIndex}`, kind: "furniture", material: "car", storey: index, footprint: door.footprint, bottom: door.bottom, top: door.top, parts: door.parts, open, hinge: door.hinge, grip: door.grip });
-        });
       }
+      // A car's or a wardrobe's doors: each a solid of its own, which the viewer swings open on its hinge when a reader
+      // clicks its handle. A wardrobe's swing is cut down below to what the room leaves clear (clearSwing).
+      (looks.doors ?? []).forEach((door, doorIndex) => {
+        const id = `furniture${line}:door:${doorIndex}`;
+        if (item.type === "WARDROBE") swingLeaves.push(id);
+        const open = door.parts.map((piece) => ({ ...piece, footprint: piece.footprint.map((point) => turn(point, door.hinge.pivot, door.hinge.angle)) }));
+        add({ id, kind: "furniture", material: item.type === "CAR" ? "car" : "lacquer", storey: index, footprint: door.footprint, bottom: door.bottom, top: door.top, parts: door.parts, open, hinge: door.hinge, grip: door.grip });
+      });
       if (item.type === "POOL") {
         // The water, POOL_WATER_DROP below the deck, filling the hole in the slab down to the slab's underside.
         add({ id: `furniture${line}`, kind: "furniture", material: "water", storey: index, footprint, bottom: L - SLAB_THICKNESS, top: L - POOL_WATER_DROP, parts });
@@ -1560,6 +1595,19 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     const deck = solids.find((solid) => solid.kind === "slab" && solid.storey === spill.storey && Math.abs(solid.top - spill.floor) < 1
       && (solid.material === "terrace" || solid.material === "lawn" || solid.material === "carport") && inside(centre, solid.footprint));
     glows.push({ footprint: spill.footprint, z: deck ? deck.top : -SLAB_THICKNESS, storey: spill.storey, window: spill.window });
+  }
+
+  // A wardrobe's leaves open as far as the walls and furniture in front of it let them.
+  for (const id of swingLeaves) {
+    const at = solids.findIndex((solid) => solid.id === id);
+    const leaf = solids[at];
+    if (!leaf?.hinge || !leaf.parts) continue;
+    const owner = id.slice(0, id.indexOf(":door:"));
+    const angle = clearSwing(leaf, leaf.hinge.angle, solids.filter((solid) => solid.storey === leaf.storey && solid.id !== owner && !solid.id.startsWith(`${owner}:`)));
+    // A leaf with no room to open at all stays shut, as a plain part of the wardrobe that a click does not take hold of.
+    const { open: _open, hinge: _hinge, grip: _grip, ...shut } = leaf;
+    const hinge = { pivot: leaf.hinge.pivot, angle };
+    solids[at] = angle === 0 ? shut : { ...leaf, hinge, open: leaf.parts.map((piece) => ({ ...piece, footprint: piece.footprint.map((point) => turn(point, hinge.pivot, angle)) })) };
   }
 
   // A site's placed plans: each built as a model of its own, every storey, and moved onto the site. The site is one

@@ -797,7 +797,8 @@ export class PlanViewer3D {
   }
 
   /**
-   * Shuts a door, or opens it again, swinging it there, with the doors it goes with (doorGroup): a car's four together.
+   * Shuts a door, or opens it again, swinging it there, with the doors it goes with (doorGroup): a car's four together,
+   * a wardrobe's leaves together.
    * Walking, a door is not shut on someone standing in its way: its leaf would close round them.
    */
   private toggleDoor(door: DoorView): void {
