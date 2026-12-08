@@ -15,7 +15,7 @@
   "scripts": {
     "build": "tsc -b",
     "clean": "tsc -b --clean",
-    "test": "tsc -b && node --test modules/core/test/*.test.mjs modules/renderer-3d/test/*.test.mjs modules/playground/test/*.test.mjs scripts/*.test.mjs",
+    "test": "tsc -b && node --test modules/core/test/*.test.mjs modules/renderer/test/*.test.mjs modules/renderer-3d/test/*.test.mjs modules/playground/test/*.test.mjs scripts/*.test.mjs",
     "cli": "node modules/cli/dist/cli.js",
     "package:build": "npm run build && node scripts/build-package.mjs",
     "package:pack": "npm run package:build && npm pack ./packages/plandl --pack-destination packages/plandl",

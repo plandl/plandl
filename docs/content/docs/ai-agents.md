@@ -23,7 +23,7 @@ The skill tells the agent to use it for floor plans, house and apartment layouts
 
 1. Write `house.plandl`, starting with `VERSION 1.0`.
 2. `npx -y plandl check house.plandl` and fix every error, then every warning. Each line reads `file:line:column: error|warning CODE message`, in source order, and the message gives the values to change. Exit code `0` means valid.
-3. `npx -y plandl png house.plandl` writes `house.png`. The agent opens the image: proportions, door swings, where the furniture went. `--clearances` shades the floor each item needs, the areas the warnings speak of; `--grid` numbers the grid lines that `X=[..]` and `Y=[..]` refer to.
+3. `npx -y plandl png house.plandl` writes `house.png`. The agent opens the image: proportions, door swings, where the furniture went. `--clearances` shades the floor each item needs, the areas the warnings speak of; `--grid-labels numbers` numbers the grid lines that `X=[..]` and `Y=[..]` refer to, and `--grid` writes the distances between them.
 4. Edit and go back to step 2.
 
 `-y` stops `npx` asking before it downloads the package the first time. Nothing else is installed: the `plandl` package needs Node.js 18 or newer, and `png` uses prebuilt [resvg](https://github.com/linebender/resvg) binaries with a bundled font, so images look the same on every machine.

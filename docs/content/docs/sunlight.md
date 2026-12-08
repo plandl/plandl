@@ -32,7 +32,7 @@ One line holds, from left to right:
 
 Only one of the two chips is open at a time; **Esc** or a click elsewhere closes it. On a phone the timeline takes two lines, with the chips under the track.
 
-While the timeline is open, a compass shows where north is: on the drawing in its bottom-right corner, clear of the plan and the grid markers, and over the 3D view in its bottom-left corner, where it turns with the camera. A smaller one sits next to North under the place chip. Drag any of them to turn north; the drawing itself never turns.
+While the timeline is open, a compass shows where north is: on the drawing in its bottom-right corner, clear of the plan and the grid's labels, and over the 3D view in its bottom-left corner, where it turns with the camera. A smaller one sits next to North under the place chip. Drag any of them to turn north; the drawing itself never turns.
 
 ### Which way is north
 

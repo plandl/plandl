@@ -1,0 +1,198 @@
+// node --test modules/renderer/test/*.test.mjs (after npm run build) — how the grid lines are labelled: the distances
+// between them (the default) or their indices.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { test } from "node:test";
+import { parsePlan } from "@plandl/parser";
+import { resolvePlan } from "@plandl/core";
+import { dimensionText, parseGridLabels, renderSvg, spreadLabels } from "@plandl/renderer";
+
+function resolved(text) {
+  const parsed = parsePlan(text);
+  const plan = resolvePlan(parsed.document, parsed.diagnostics);
+  assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+  return plan;
+}
+
+// Three rooms either side of a 900mm path, and a grid with spacings down to 150mm.
+const house = resolved([
+  "VERSION 1.0",
+  "GRID LINES_X=[3.425m,+0.9m,+3.6m] LINES_Y=[4.2m,+0.3m,+0.15m]",
+  "ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,3]",
+  "ROOM NAME=Path TYPE=CIRCULATION X=[1,2] Y=[0,3]",
+  "ROOM NAME=Bedroom TYPE=BEDROOM X=[2,3] Y=[0,3]",
+  ""
+].join("\n"));
+
+/** One axis's dimension string: a line of the SVG of its own. */
+function dimensions(svg, axis) {
+  const start = svg.indexOf(`<g class="plandl-dimensions" data-axis="${axis}">`);
+  return start < 0 ? "" : svg.slice(start, svg.indexOf("\n", start));
+}
+
+/** The text of every label in one axis's dimension string, in order: the spacings, then the overall distance. */
+function texts(svg, axis) {
+  return [...dimensions(svg, axis).matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((match) => match[1]);
+}
+
+/** Each label of one axis's dimension string: its centre on the sheet and its text. */
+function placedLabels(svg, axis) {
+  // Y's labels read up the sheet: placed by a transform, at x="0" y="0".
+  const pattern = /<text (?:x="0" y="0" transform="translate\(([-\d.]+) ([-\d.]+)\) rotate\(-90\)"|x="([-\d.]+)" y="([-\d.]+)")[^>]*>([^<]*)<\/text>/g;
+  return [...dimensions(svg, axis).matchAll(pattern)].map((match) => ({ x: Number(match[1] ?? match[3]), y: Number(match[2] ?? match[4]), text: match[5] }));
+}
+
+test("parseGridLabels takes dimensions or numbers, in any case, and nothing else", () => {
+  assert.equal(parseGridLabels("dimensions"), "dimensions");
+  assert.equal(parseGridLabels(" Numbers "), "numbers");
+  assert.equal(parseGridLabels("indices"), undefined);
+  assert.equal(parseGridLabels(undefined), undefined);
+});
+
+test("a spacing is written in metres to the millimetre, or in feet and inches to the inch", () => {
+  assert.equal(dimensionText(3600), "3.6 m");
+  assert.equal(dimensionText(3425), "3.425 m");
+  assert.equal(dimensionText(900), "0.9 m");
+  assert.equal(dimensionText(12000), "12 m");
+  assert.equal(dimensionText(900, "us"), "2′ 11″");
+  assert.equal(dimensionText(3600, "us"), "11′ 10″");
+  assert.equal(dimensionText(150, "us"), "6″");
+});
+
+test("the grid is labelled with the distances between its lines by default", () => {
+  const svg = renderSvg(house, { grid: true });
+  assert.match(svg, /<g class="plandl-grid" data-labels="dimensions">/);
+  assert.equal(svg, renderSvg(house, { grid: true, gridLabels: "dimensions" }));
+  // No numbered bubbles.
+  assert.doesNotMatch(svg, /X grid line \d+ at/);
+  assert.doesNotMatch(svg.slice(svg.indexOf("plandl-grid")), /<circle/);
+  // The spacings along X, then the overall distance.
+  assert.deepEqual(texts(svg, "X"), ["3.425 m", "0.9 m", "3.6 m", "7.925 m"]);
+  assert.deepEqual(texts(svg, "Y"), ["4.2 m", "0.3 m", "0.15 m", "4.65 m"]);
+  assert.match(svg, /<title>X grid lines 1 to 2: 0\.9 m apart<\/title>/);
+  assert.match(svg, /<title>Y grid lines 0 to 3: 4\.65 m overall<\/title>/);
+});
+
+test("U.S. units write the spacings in feet and inches", () => {
+  const svg = renderSvg(house, { grid: true, units: "us" });
+  assert.deepEqual(texts(svg, "X"), ["11′ 3″", "2′ 11″", "11′ 10″", "26′ 0″"]);
+  assert.deepEqual(texts(svg, "Y"), ["13′ 9″", "1′ 0″", "6″", "15′ 3″"]);
+  assert.doesNotMatch(svg.slice(svg.indexOf("plandl-grid")), / m</);
+});
+
+test("gridLabels numbers draws each line's index in a bubble, as before", () => {
+  const svg = renderSvg(house, { grid: true, gridLabels: "numbers" });
+  assert.match(svg, /<g class="plandl-grid" data-labels="numbers">/);
+  assert.doesNotMatch(svg, /plandl-dimensions/);
+  for (const index of [0, 1, 2, 3]) assert.match(svg, new RegExp(`<title>X grid line ${index} at `));
+  assert.match(svg, /<title>Y grid line 3 at 4\.65 m<\/title>/);
+  assert.equal(svg.slice(svg.indexOf("plandl-grid")).match(/<circle/g).length, 8);
+});
+
+test("every grid line comes first in the group, X lines then Y lines, in both styles", () => {
+  for (const gridLabels of ["dimensions", "numbers"]) {
+    const svg = renderSvg(house, { grid: true, gridLabels });
+    const group = svg.slice(svg.indexOf('class="plandl-grid"'));
+    const lines = [...group.matchAll(/<line x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"/g)].slice(0, 8);
+    // Four vertical X lines, left to right, then four horizontal Y lines, top to bottom on the sheet.
+    for (const [index, line] of lines.entries()) {
+      if (index < 4) assert.equal(line[1], line[3], `${gridLabels}: line ${index} is an X grid line`);
+      else assert.equal(line[2], line[4], `${gridLabels}: line ${index} is a Y grid line`);
+    }
+    assert.ok(Number(lines[1][1]) > Number(lines[0][1]));
+    assert.ok(Number(lines[5][2]) < Number(lines[4][2]));
+  }
+});
+
+test("narrow spacings do not overlap: crowded labels move apart, with a leader back to their span", () => {
+  const svg = renderSvg(house, { grid: true });
+  const size = Number(/<g class="plandl-dimensions"[^]*?font-size="([\d.]+)"/.exec(svg)[1]);
+  for (const axis of ["X", "Y"]) {
+    const labels = placedLabels(svg, axis).slice(0, 3);
+    const along = labels.map((label) => (axis === "X" ? label.x : -label.y));
+    // The renderer's own estimate: narrow glyphs (space, point, feet and inch marks) count about half.
+    const widths = labels.map((label) => [...label.text].reduce((sum, char) => sum + (/[ .′″]/.test(char) ? 0.3 : 0.58), 0) * size);
+    for (let index = 1; index < labels.length; index += 1) {
+      assert.ok(along[index] - widths[index] / 2 >= along[index - 1] + widths[index - 1] / 2, `${axis}: "${labels[index - 1].text}" and "${labels[index].text}" overlap`);
+    }
+  }
+});
+
+test("spreadLabels keeps labels where they want to be when they fit, and apart when they do not", () => {
+  assert.deepEqual(spreadLabels([100, 500, 900], [100, 100, 100], 20), [100, 500, 900]);
+  const crowded = spreadLabels([0, 50, 100, 1000], [100, 100, 100, 100], 20);
+  for (let index = 1; index < crowded.length; index += 1) assert.ok(crowded[index] - crowded[index - 1] >= 120 - 1e-9);
+  // The crowded run stays centred on its labels' wanted centres; the far one does not move.
+  assert.equal((crowded[0] + crowded[1] + crowded[2]) / 3, 50);
+  assert.equal(crowded[3], 1000);
+  // Kept between low and high where there is room.
+  const kept = spreadLabels([0, 50, 100], [100, 100, 100], 20, 0, 1000);
+  assert.ok(kept[0] - 50 >= 0);
+  for (let index = 1; index < kept.length; index += 1) assert.ok(kept[index] - kept[index - 1] >= 120 - 1e-9);
+});
+
+test("the dimensions sit in a band of their own, which keepGridSpace keeps whether the grid is on or off", () => {
+  const viewBox = (svg) => /viewBox="([^"]+)"/.exec(svg)[1];
+  for (const gridLabels of ["dimensions", "numbers"]) {
+    assert.equal(viewBox(renderSvg(house, { grid: false, keepGridSpace: true, gridLabels })), viewBox(renderSvg(house, { grid: true, keepGridSpace: true, gridLabels })));
+  }
+  const height = (svg) => Number(viewBox(svg).split(" ")[3]);
+  assert.ok(height(renderSvg(house, { grid: true })) > height(renderSvg(house, { grid: true, gridLabels: "numbers" })));
+  // Every label lies inside the sheet.
+  const svg = renderSvg(house, { grid: true });
+  const [, , width, sheetHeight] = viewBox(svg).split(" ").map(Number);
+  for (const label of [...placedLabels(svg, "X"), ...placedLabels(svg, "Y")]) {
+    assert.ok(label.x > 0 && label.x < width && label.y > 0 && label.y < sheetHeight, `${label.text} is on the sheet`);
+  }
+});
+
+test("the dimensions keep clear of the compass", () => {
+  const svg = renderSvg(house, { grid: true, keepGridSpace: true, north: 30 });
+  const compass = /<g class="plandl-compass"[^>]*translate\(([\d.]+) ([\d.]+)\)[^]*?<circle r="([\d.]+)"/.exec(svg);
+  const [cx, cy, r] = compass.slice(1).map(Number);
+  for (const label of [...placedLabels(svg, "X"), ...placedLabels(svg, "Y")]) {
+    assert.ok(label.x < cx - r * 2 || label.y < cy - r * 2, `${label.text} is clear of the compass`);
+  }
+});
+
+test("a grid of two lines on an axis has its one spacing and no overall line", () => {
+  const plan = resolved(["VERSION 1.0", "GRID LINES_X=[3.6m] LINES_Y=[4.2m]", "ROOM NAME=Bedroom TYPE=BEDROOM X=[0,1] Y=[0,1]", ""].join("\n"));
+  const svg = renderSvg(plan, { grid: true });
+  assert.deepEqual(texts(svg, "X"), ["3.6 m"]);
+  assert.deepEqual(texts(svg, "Y"), ["4.2 m"]);
+  assert.doesNotMatch(svg, /overall/);
+});
+
+test("the drawing is deterministic", () => {
+  assert.equal(renderSvg(house, { grid: true, units: "us", keepGridSpace: true }), renderSvg(house, { grid: true, units: "us", keepGridSpace: true }));
+});
+
+const cli = new URL("../../cli/dist/cli.js", import.meta.url).pathname;
+const example = new URL("../../../examples/open-plan.plandl", import.meta.url).pathname;
+const site = new URL("../../../examples/site-three-houses.plandl", import.meta.url).pathname;
+
+test("plandl compile --grid draws dimensions; --grid-labels numbers draws the indices; a bad value is exit code 2", () => {
+  const run = (...args) => spawnSync(process.execPath, [cli, "compile", example, ...args], { encoding: "utf8" });
+  assert.match(run("--grid").stdout, /data-labels="dimensions"/);
+  assert.match(run("--grid", "--grid-labels", "dimensions").stdout, /data-labels="dimensions"/);
+  // --grid-labels draws the grid on its own.
+  assert.match(run("--grid-labels", "numbers").stdout, /data-labels="numbers"[^]*X grid line 0 at/);
+  assert.doesNotMatch(run().stdout, /plandl-grid/);
+  const bad = run("--grid-labels", "indices");
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /--grid-labels takes dimensions or numbers/);
+});
+
+test("a site's dimensions measure the plot, outside it", () => {
+  const result = spawnSync(process.execPath, [cli, "compile", site, "--grid", "--offline"], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  const svg = result.stdout;
+  assert.ok(texts(svg, "X").includes("42 m"));
+  assert.ok(texts(svg, "Y").includes("22 m"));
+  // The plot's edge is the grid's outer lines: every label is above it or to its left.
+  const plot = /<g class="plandl-plot"><polygon points="([-\d.]+),([-\d.]+) /.exec(svg);
+  const [left, bottom] = [Number(plot[1]), Number(plot[2])];
+  const top = Math.min(...plot.input.slice(plot.index).match(/points="([^"]+)"/)[1].split(" ").map((point) => Number(point.split(",")[1])));
+  for (const label of placedLabels(svg, "X")) assert.ok(label.y < top, `${label.text} is above the plot`);
+  for (const label of placedLabels(svg, "Y")) assert.ok(label.x < left && label.y <= bottom, `${label.text} is left of the plot`);
+});

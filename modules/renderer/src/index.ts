@@ -1,4 +1,4 @@
-import { allSpaces, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints } from "@plandl/core";
+import { allSpaces, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints } from "@plandl/core";
 import type { Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
@@ -327,7 +327,7 @@ function sunlightOverlay(plan: ResolvedPlan, patches: NonNullable<RenderOptions[
 
 /**
  * Where the compass goes on a sheet `width` x `height`: the bottom-right corner, a square `corner` on a side that holds
- * neither the plan nor a grid marker (the markers run along the top and down the left). Its centre and radius.
+ * neither the plan nor a grid label (the labels run along the top and down the left). Its centre and radius.
  */
 export function compassPlacement(width: number, height: number, corner: number): { x: number; y: number; radius: number } {
   return { x: width - corner / 2, y: height - corner / 2, radius: corner * 0.38 };
@@ -358,14 +358,20 @@ function compass(north: number, place: { x: number; y: number; radius: number })
 }
 
 export interface RenderOptions {
-  /** Draw the grid lines with their index markers (X along the top, Y down the left). Off by default. */
+  /** Draw the grid lines, labelled as gridLabels says (along the top and down the left). Off by default. */
   grid?: boolean;
+  /**
+   * How the grid lines are labelled when drawn: "dimensions" (the default), the distance between neighbouring lines
+   * and the overall distance, in the drawing's units; or "numbers", each line's index in a bubble, the numbers
+   * X=[..] and Y=[..] use, for learning the language. The band kept for them (keepGridSpace) follows the choice.
+   */
+  gridLabels?: GridLabels;
   /** For a plan with storeys: draw only this storey. Without it every storey is drawn side by side, lowest first. */
   storey?: string;
   /** Shade the clear floor furniture, doors and windows need (their clearances). Off by default. */
   clearances?: boolean;
   /**
-   * Keep room for the grid markers on every side even when the grid is off, so turning the grid on and off neither
+   * Keep room for the grid's labels on every side even when the grid is off, so turning the grid on and off neither
    * moves nor rescales the plan. Used by the interactive viewers.
    */
   keepGridSpace?: boolean;
@@ -382,7 +388,7 @@ export interface RenderOptions {
    */
   sunlight?: ReadonlyArray<{ storey?: string; plan?: string; polygon: Point[] }>;
   /**
-   * Draw a compass in the sheet's bottom-right corner, clear of the plan and the grid markers, its needle pointing
+   * Draw a compass in the sheet's bottom-right corner, clear of the plan and the grid's labels, its needle pointing
    * this many degrees clockwise from the top of the drawing. The plan itself is not turned. No compass by default.
    */
   north?: number;
@@ -472,41 +478,213 @@ function voidSymbol(space: ResolvedRoom, inset: number, frame: Frame): string {
   ].join("");
 }
 
-function gridOverlay(
-  plan: ResolvedPlan,
-  frame: Frame,
-  bounds: { minX: number; maxX: number; minY: number; maxY: number },
-  radius: number,
-  units: Units
-): string {
-  const grid = plan.grid!;
-  const stroke = Math.max(12, radius / 9);
-  const lineStyle = `stroke="#c05621" stroke-width="${format(stroke)}" stroke-dasharray="${format(stroke * 8)} ${format(stroke * 5)}" stroke-opacity="0.7"`;
-  const bubbleStyle = `fill="white" stroke="#c05621" stroke-width="${format(stroke)}"`;
-  const gap = radius * 1.1;
-  const output = ['<g class="plandl-grid">'];
-  const bubble = (center: Point, label: string, tooltip: string): string => {
-    const projected = project(center, frame);
-    return [
-      "<g>",
-      `<title>${escapeXml(tooltip)}</title>`,
-      `<circle cx="${format(projected.x)}" cy="${format(projected.y)}" r="${format(radius)}" ${bubbleStyle}/>`,
-      `<text x="${format(projected.x)}" y="${format(projected.y)}" text-anchor="middle" dominant-baseline="central" font-family="system-ui, sans-serif" font-size="${format(radius * 1.1)}" font-weight="600" fill="#9c4221">${escapeXml(label)}</text>`,
-      "</g>"
-    ].join("");
+/**
+ * How the grid lines are labelled. "dimensions" (the default) writes the distance between each pair of neighbouring
+ * lines, and the overall distance, along the top and down the left, as on a builder's drawing. "numbers" puts each
+ * line's index in a bubble, the numbers X=[..] and Y=[..] use: for learning the language and writing plans.
+ */
+export type GridLabels = "dimensions" | "numbers";
+
+export const GRID_LABELS: readonly GridLabels[] = ["dimensions", "numbers"];
+
+/** "dimensions" or "numbers" (any case) from a flag or a stored choice, or undefined for anything else. */
+export function parseGridLabels(value: string | null | undefined): GridLabels | undefined {
+  const normalized = value?.trim().toLowerCase();
+  return normalized === "dimensions" || normalized === "numbers" ? normalized : undefined;
+}
+
+/** The sizes the grid's labels are drawn at, and the band they take outside the plan on the top and left. */
+interface GridStyle {
+  labels: GridLabels;
+  /** A numbered marker's radius; the stroke of the grid lines follows it in both styles. */
+  radius: number;
+  /** The text size of a dimension string. */
+  textSize: number;
+  /** The band outside the plan the labels need, on the top and on the left. */
+  band: number;
+}
+
+const GRID_COLOUR = "#c05621";
+const GRID_TEXT = "#9c4221";
+
+/** Where each part of a dimension string lies, outward from the plan's edge, in multiples of its text size. */
+const DIMENSION = {
+  /** The spacings' line. */
+  chain: 1.3,
+  /** The overall line. */
+  overall: 2.9,
+  /** Text stands this far off its line. */
+  lift: 0.35,
+  /** Extension lines and dimension lines run on past what they meet by this much. */
+  overrun: 0.35,
+  /** The whole band: the overall text's top, and a little air. */
+  band: 4.2
+};
+
+function gridStyle(labels: GridLabels, bounds: Bounds, site: boolean): GridStyle {
+  const radius = Math.max(140, (bounds.maxX - bounds.minX) / 70);
+  // Dimension strings are read, not just found: about the size of a room's area, which follows the drawing's width too,
+  // and two thirds of that on a site.
+  const textSize = Math.max(160, (bounds.maxX - bounds.minX) / (site ? 60 : 40));
+  return { labels, radius, textSize, band: labels === "numbers" ? radius * 3.4 : textSize * DIMENSION.band };
+}
+
+/**
+ * A grid spacing as its dimension string writes it: metres to the millimetre with trailing zeros dropped ("3.6 m",
+ * "0.925 m"), or feet and inches to the nearest inch ("11′ 10″").
+ */
+export function dimensionText(millimetres: number, units: Units = "metric"): string {
+  return units === "us" ? lengthValue(millimetres, "us") : `${Number((millimetres / 1000).toFixed(3))} m`;
+}
+
+/** A rough width for a line of text, for laying labels out: narrow glyphs (space, point, feet and inch marks) count less. */
+function textWidth(value: string, size: number): number {
+  let width = 0;
+  for (const char of value) width += /[ .′″,]/.test(char) ? 0.3 : 0.58;
+  return width * size;
+}
+
+/**
+ * Centres for labels of the given widths, in order along a line, each wanting to sit at its own centre, so that no two
+ * overlap and each moves as little as it can: overlapping labels are gathered into a run, laid side by side `gap` apart
+ * and centred where their own centres average. Then they are kept between `low` and `high` where there is room, without
+ * overlapping again. Deterministic.
+ */
+export function spreadLabels(wanted: number[], widths: number[], gap: number, low = -Infinity, high = Infinity): number[] {
+  interface Run { first: number; count: number; start: number; width: number }
+  const runs: Run[] = [];
+  const place = (run: Run): void => {
+    // Centre the run so its labels' offsets from their wanted centres sum to nothing.
+    let offset = 0;
+    let shift = 0;
+    for (let index = run.first; index < run.first + run.count; index += 1) {
+      shift += wanted[index]! - (offset + widths[index]! / 2);
+      offset += widths[index]! + gap;
+    }
+    run.start = shift / run.count;
+    run.width = offset - gap;
   };
-  grid.x.forEach((x, index) => {
-    const top = bounds.maxY + gap;
-    output.push(line({ x, y: bounds.minY - gap }, { x, y: top }, frame, lineStyle));
-    output.push(bubble({ x, y: top + radius }, String(index), `X grid line ${index} at ${formatLength(x, units)}`));
+  wanted.forEach((_, index) => {
+    const run: Run = { first: index, count: 1, start: 0, width: 0 };
+    place(run);
+    runs.push(run);
+    while (runs.length > 1) {
+      const last = runs[runs.length - 1]!;
+      const before = runs[runs.length - 2]!;
+      if (before.start + before.width + gap <= last.start) break;
+      runs.pop();
+      before.count += last.count;
+      place(before);
+    }
   });
-  grid.y.forEach((y, index) => {
-    const left = bounds.minX - gap;
-    output.push(line({ x: left, y }, { x: bounds.maxX + gap, y }, frame, lineStyle));
-    output.push(bubble({ x: left - radius, y }, String(index), `Y grid line ${index} at ${formatLength(y, units)}`));
+  const centres: number[] = [];
+  for (const run of runs) {
+    let at = run.start;
+    for (let index = run.first; index < run.first + run.count; index += 1) {
+      centres.push(at + widths[index]! / 2);
+      at += widths[index]! + gap;
+    }
+  }
+  // Push right off the low end, then left off the high end; only a line too crowded for them all leaves one past low.
+  let floor = low;
+  centres.forEach((centre, index) => {
+    centres[index] = Math.max(centre, floor + widths[index]! / 2);
+    floor = centres[index]! + widths[index]! / 2 + gap;
   });
+  let ceiling = high;
+  for (let index = centres.length - 1; index >= 0; index -= 1) {
+    centres[index] = Math.min(centres[index]!, ceiling - widths[index]! / 2);
+    ceiling = centres[index]! - widths[index]! / 2 - gap;
+  }
+  return centres;
+}
+
+/**
+ * The grid lines, dashed across the plan, and their labels: by default a dimension string along the top and down the
+ * left, or with "numbers" a numbered bubble at the end of each line. Every grid line is drawn before any label, X lines
+ * first, so the first line of the group is X line 0 and the one after the last X line is Y line 0.
+ */
+function gridOverlay(plan: ResolvedPlan, frame: Frame, bounds: Bounds, style: GridStyle, units: Units): string {
+  const grid = plan.grid!;
+  const stroke = Math.max(12, style.radius / 9);
+  const lineStyle = `stroke="${GRID_COLOUR}" stroke-width="${format(stroke)}" stroke-dasharray="${format(stroke * 8)} ${format(stroke * 5)}" stroke-opacity="0.7"`;
+  const gap = style.radius * 1.1;
+  const dimensions = style.labels === "dimensions";
+  const size = style.textSize;
+  // With dimensions the lines run out to the spacings' line, where they are the extension lines.
+  const reach = dimensions ? size * (DIMENSION.chain + DIMENSION.overrun) : gap;
+  const output = [`<g class="plandl-grid" data-labels="${style.labels}">`];
+  for (const x of grid.x) output.push(line({ x, y: bounds.minY - gap }, { x, y: bounds.maxY + reach }, frame, lineStyle));
+  for (const y of grid.y) output.push(line({ x: bounds.minX - reach, y }, { x: bounds.maxX + gap, y }, frame, lineStyle));
+  if (dimensions) {
+    output.push(dimensionString(grid.x, "X", frame, bounds, size, stroke, units));
+    output.push(dimensionString(grid.y, "Y", frame, bounds, size, stroke, units));
+  } else {
+    const radius = style.radius;
+    const bubble = (center: Point, label: string, tooltip: string): string => {
+      const projected = project(center, frame);
+      return [
+        "<g>",
+        `<title>${escapeXml(tooltip)}</title>`,
+        `<circle cx="${format(projected.x)}" cy="${format(projected.y)}" r="${format(radius)}" fill="white" stroke="${GRID_COLOUR}" stroke-width="${format(stroke)}"/>`,
+        `<text x="${format(projected.x)}" y="${format(projected.y)}" text-anchor="middle" dominant-baseline="central" font-family="system-ui, sans-serif" font-size="${format(radius * 1.1)}" font-weight="600" fill="${GRID_TEXT}">${escapeXml(label)}</text>`,
+        "</g>"
+      ].join("");
+    };
+    grid.x.forEach((x, index) => output.push(bubble({ x, y: bounds.maxY + gap + radius }, String(index), `X grid line ${index} at ${formatLength(x, units)}`)));
+    grid.y.forEach((y, index) => output.push(bubble({ x: bounds.minX - gap - radius, y }, String(index), `Y grid line ${index} at ${formatLength(y, units)}`)));
+  }
   output.push("</g>");
   return output.join("\n");
+}
+
+/**
+ * One axis's dimension string, outside the plan: X along the top, Y down the left, its text reading up the sheet. A line
+ * with a slash at every grid line and each spacing written between its two lines; a spacing too narrow for its text
+ * shares the room of its neighbours, and one moved off its own span gets a leader back to it. Beyond it, an overall
+ * line from the first grid line to the last, when there are more than two.
+ */
+function dimensionString(lines: number[], axis: "X" | "Y", frame: Frame, bounds: Bounds, size: number, stroke: number, units: Units): string {
+  if (lines.length < 2) return "";
+  // u runs along the axis, v outward from the plan's edge.
+  const at = (u: number, v: number): Point => axis === "X" ? { x: u, y: bounds.maxY + v } : { x: bounds.minX - v, y: u };
+  const thin = `stroke="${GRID_COLOUR}" stroke-width="${format(stroke * 0.8)}"`;
+  const tick = `stroke="${GRID_COLOUR}" stroke-width="${format(stroke * 1.8)}" stroke-linecap="round"`;
+  const lift = size * DIMENSION.lift;
+  const overrun = size * DIMENSION.overrun;
+  const label = (u: number, v: number, value: string, tooltip: string): string => {
+    const point = project(at(u, v + lift), frame);
+    const place = axis === "X" ? `x="${format(point.x)}" y="${format(point.y)}"` : `x="0" y="0" transform="translate(${format(point.x)} ${format(point.y)}) rotate(-90)"`;
+    return `<g><title>${escapeXml(tooltip)}</title><text ${place} text-anchor="middle" font-family="system-ui, sans-serif" font-size="${format(size)}" font-weight="500" fill="${GRID_TEXT}">${escapeXml(value)}</text></g>`;
+  };
+  const slash = (u: number, v: number): string => line(at(u - size * 0.22, v - size * 0.22), at(u + size * 0.22, v + size * 0.22), frame, tick);
+  const first = lines[0]!;
+  const last = lines[lines.length - 1]!;
+  const chain = size * DIMENSION.chain;
+  const output = [`<g class="plandl-dimensions" data-axis="${axis}">`];
+  output.push(line(at(first - overrun, chain), at(last + overrun, chain), frame, thin));
+  for (const u of lines) output.push(slash(u, chain));
+  const spans = lines.slice(1).map((end, index) => ({ index, start: lines[index]!, end, text: dimensionText(end - lines[index]!, units) }));
+  const widths = spans.map((span) => textWidth(span.text, size));
+  // Labels stay within the plan's extent along their axis, out of the corner the two strings share and on the sheet.
+  const [low, high] = axis === "X" ? [bounds.minX, bounds.maxX] : [bounds.minY, bounds.maxY];
+  const centres = spreadLabels(spans.map((span) => (span.start + span.end) / 2), widths, size * 0.8, low, high);
+  spans.forEach((span, index) => {
+    const centre = centres[index]!;
+    const middle = (span.start + span.end) / 2;
+    if (centre < span.start || centre > span.end) output.push(line(at(middle, chain), at(centre, chain + lift * 0.8), frame, thin));
+    output.push(label(centre, chain, span.text, `${axis} grid lines ${span.index} to ${span.index + 1}: ${formatLength(span.end - span.start, units)} apart`));
+  });
+  if (lines.length > 2) {
+    const overall = size * DIMENSION.overall;
+    // The outer grid lines run on out to the overall line.
+    for (const u of [first, last]) output.push(line(at(u, chain + overrun), at(u, overall + overrun), frame, thin));
+    output.push(line(at(first - overrun, overall), at(last + overrun, overall), frame, thin));
+    output.push(slash(first, overall), slash(last, overall));
+    output.push(label((first + last) / 2, overall, dimensionText(last - first, units), `${axis} grid lines 0 to ${lines.length - 1}: ${formatLength(last - first, units)} overall`));
+  }
+  output.push("</g>");
+  return output.join("");
 }
 
 const FENCE = 'stroke="#975a16" stroke-width="40" stroke-linecap="square"';
@@ -678,9 +856,11 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
     minY: Math.min(...allPoints.map((point) => point.y)),
     maxY: Math.max(...allPoints.map((point) => point.y))
   };
-  // Grid markers sit outside the plan: X markers above it, Y markers to its left.
-  const gridRadius = Math.max(140, (planBounds.maxX - planBounds.minX) / 70);
-  const gridSpace = options.grid || options.keepGridSpace ? gridRadius * 3.4 : 0;
+  // A site, which places plans, is wider than a house: its labels are half as large, so the houses' rooms still read.
+  const siteScale = plan.plans ? 2 : 1;
+  // The grid's labels sit outside the plan: X's above it, Y's to its left.
+  const style = gridStyle(options.gridLabels ?? "dimensions", planBounds, siteScale > 1);
+  const gridSpace = options.grid || options.keepGridSpace ? style.band : 0;
   // keepGridSpace keeps the same band on the far sides too, so the plan stays centred and the sheet keeps its size
   // whether or not the grid is drawn.
   const farSpace = options.keepGridSpace ? gridSpace : 0;
@@ -690,8 +870,6 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
   // a name is 1/32 of the width (about 18px when the drawing is shown 580px wide), never below the old fixed sizes.
   // Storeys drawn side by side keep the size of a single storey, so labels still fit their rooms.
   const sheetWidth = panelWidth + 1000;
-  // A site, which places plans, is wider than a house: its labels are half as large, so the houses' rooms still read.
-  const siteScale = plan.plans ? 2 : 1;
   const nameSize = Math.max(180, sheetWidth / 32 / siteScale);
   const areaSize = Math.max(140, sheetWidth / 40 / siteScale);
   const titleSpace = plan.storeys ? nameSize * 2.2 : 0;
@@ -720,13 +898,13 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
     }
     // On a site, each placed plan draws its own sunlit patches, which are in its own coordinates.
     const own = placed.length > 0 && options.sunlight ? { ...options, sunlight: options.sunlight.filter((patch) => patch.plan === undefined) } : options;
-    output.push(drawPart(part, joins[index]!, frame, own, planBounds, gridRadius, nameSize, areaSize, placed.length > 0));
+    output.push(drawPart(part, joins[index]!, frame, own, planBounds, style, nameSize, areaSize, placed.length > 0));
     for (const drawing of placed) {
       // Drawn in its own coordinates, moved by its offset: the sheet's Y runs down, so the offset's Y is negated.
       const { offset, name } = drawing.placement;
       output.push(`<g class="plandl-plan" data-plan="${escapeXml(name)}" transform="translate(${format(offset.x)} ${format(-offset.y)})">`);
       const sunlight = options.sunlight?.filter((patch) => patch.plan === name);
-      output.push(drawPart(drawing.part, drawing.joins, frame, { ...options, grid: false, ...(sunlight ? { sunlight } : {}) }, planBounds, gridRadius, drawing.nameSize, drawing.areaSize));
+      output.push(drawPart(drawing.part, drawing.joins, frame, { ...options, grid: false, ...(sunlight ? { sunlight } : {}) }, planBounds, style, drawing.nameSize, drawing.areaSize));
       output.push("</g>");
     }
     if (options.labels !== false) {
@@ -764,7 +942,7 @@ function drawPart(
   frame: Frame,
   options: RenderOptions,
   planBounds: Bounds,
-  gridRadius: number,
+  gridStyle: GridStyle,
   nameSize: number,
   areaSize: number,
   site = false
@@ -855,7 +1033,7 @@ function drawPart(
   for (const furniture of [...plan.furniture].sort((a, b) => overhead(a) - overhead(b))) {
     output.push(renderFurniture(furniture, frame));
   }
-  if (options.grid) output.push(gridOverlay(plan, frame, planBounds, gridRadius, options.units ?? "metric"));
+  if (options.grid) output.push(gridOverlay(plan, frame, planBounds, gridStyle, options.units ?? "metric"));
 
   const mergedChildren = new Set(spaces.flatMap((room) => room.merge));
   for (const room of spaces) {
