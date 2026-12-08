@@ -25,8 +25,8 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 
 /** The pointer over a floor you can walk in on: a small person, standing on the point. */
 const CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
-  `<svg xmlns="${SVG_NS}" width="24" height="24" viewBox="0 0 24 24"><g fill="${FIGURE_COLOUR}" stroke="white" stroke-width="1.4" stroke-linejoin="round"><circle cx="12" cy="5" r="3.2"/><path d="M8 9.6h8l-1.2 6.4h-1.6l-.6 6.4h-1.2l-.6-6.4H9.2z"/></g></svg>`
-)}") 12 22, crosshair`;
+  `<svg xmlns="${SVG_NS}" width="32" height="32" viewBox="0 0 24 24"><g fill="${FIGURE_COLOUR}" stroke="white" stroke-width="1.4" stroke-linejoin="round"><circle cx="12" cy="5" r="3.2"/><path d="M8 9.6h8l-1.2 6.4h-1.6l-.6 6.4h-1.2l-.6-6.4H9.2z"/></g></svg>`
+)}") 16 29, crosshair`;
 
 /** Where to walk in: a plan point on a storey (index, lowest first), facing `heading`, in a site's house if any. */
 export interface WalkSpot {
