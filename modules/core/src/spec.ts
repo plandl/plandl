@@ -887,8 +887,8 @@ GRID AND ROOMS
   line before). X and Y are grid-line indices: index 0 is the line at 0, so X=[0,1] runs from 0 to 4m.
 - X runs to the right and Y up the drawing: a room's TOP side is at its high Y, its RIGHT side at its high X.
 - ROOM X=[i,j] Y=[k,l] is a rectangle of cells. Walls lie only on grid lines, so add a line wherever a wall starts or
-  stops. Spaces may not overlap, every cell inside the building belongs to a room, and every grid line should be the
-  edge of some space.
+  stops. A room may span several cells, across lines other rooms use. Spaces may not overlap, every cell inside the
+  building belongs to a room, and every grid line should be the edge of some space.
 - NAME is a bare word (MainBedroom, Bed-2), unique and case-sensitive; LABEL="Main bedroom" is drawn instead.
 - An L-shaped room is rectangles joined with MERGE (section merge). A TERRACE is open ground outside the walls.
 
@@ -920,13 +920,15 @@ FURNITURE
   clearances may overlap each other. Depths in mm: ${clearanceList}.
   Doors and openings keep a landing ${PASSAGE_CLEARANCE}mm deep on each side. A window keeps ${WINDOW_CLEARANCE}mm in front of it free of tall
   furniture (${TALL_FURNITURE.join(", ")}); low furniture may stand under it.
-- BED NIGHTSTANDS=BOTH adds a nightstand each side of the headboard, beyond WIDTH. A TABLE seats chairs front and back.
+  A BED keeps its clearance at the foot and on both sides (a single bed on one side); a table all round.
+- BED NIGHTSTANDS=BOTH adds a ${NIGHTSTAND_WIDTH}mm nightstand each side of the headboard, beyond WIDTH. A TABLE seats chairs front and back.
 
 ROOM TYPES
 TYPE is optional. plandl check holds a typed room to its type's rules; an untyped room gets only geometric checks.
 ${roomRules}
-A typed room should not be entered only through a bathroom, WC, kitchen or bedroom, nor a BATHROOM or WC off a
-KITCHEN. A TOILET, SHOWER or BATHTUB goes in a BATHROOM or WC, a BED in a BEDROOM.
+A type with no window rule, such as BATHROOM or WC, needs no window. A typed room should not be entered only
+through a bathroom, WC, kitchen or bedroom, nor a BATHROOM or WC off a KITCHEN. A TOILET, SHOWER or BATHTUB goes
+in a BATHROOM or WC, a BED in a BEDROOM.
 
 EXAMPLE (passes plandl check --strict)
 ${CORE_EXAMPLE}
