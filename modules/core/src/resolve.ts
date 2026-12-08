@@ -1937,6 +1937,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const points = placed.segment ? openingPoints(placed.segment, side as WallSide, alongStart, alongStart + width) : { start: at(offset), end: at(offset + width) };
     // A garage door opens overhead: it has no hinge and no swing.
     const swinging = definition.openingType === "DOOR" && !definition.doorType;
+    // A French window (TALL=TRUE with OPENING): its leaves swing like a door's, a pair unless LEAVES=1.
+    const french = definition.openingType === "WINDOW" && definition.tall === true && definition.swing !== undefined;
+    const leaves = french ? definition.leaves ?? 2 : undefined;
     const opening: ResolvedOpening = {
       type: definition.openingType,
       wall: wallName,
@@ -1946,8 +1949,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(face ? { normal: face.inward } : {}),
       offset,
       width,
-      hinge: swinging ? hingeChoice ?? "LEFT" : undefined,
-      swing: swinging ? swingChoice ?? "INWARD" : undefined,
+      hinge: swinging || leaves === 1 ? hingeChoice ?? "LEFT" : undefined,
+      swing: swinging ? swingChoice ?? "INWARD" : french ? definition.swing : undefined,
+      ...(leaves ? { leaves } : {}),
       ...(definition.doorType ? { overhead: definition.doorType } : {}),
       ...(definition.tall && definition.openingType === "WINDOW" ? { tall: true as const } : {}),
       start: points.start,

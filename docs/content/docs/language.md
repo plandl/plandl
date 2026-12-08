@@ -451,9 +451,20 @@ The leaf hangs on the inner edge of one jamb and sweeps a quarter circle as wide
 WINDOW WALL=Living_RIGHT OFFSET=2600mm WIDTH=2000mm TALL=TRUE
 ```
 
-`TALL=TRUE` takes a window's glass down to the floor: a French window onto the garden, or a floor-to-ceiling pane. A plan says nothing else about heights, so a tall window keeps the usual head, level with the doors, and loses its sill and the wall under it. Drawings tint its gap and draw the glass doubled, without the sill lines on the wall faces, so it reads apart from a window with a sill.
+`TALL=TRUE` takes a window's glass down to the floor: a French window onto the garden, or a floor-to-ceiling pane. A plan says nothing else about heights, so a tall window keeps the usual head, level with the doors, and loses its sill and the wall under it. Drawings show it in the blue of the other windows, with the gap through the wall white between grey jamb lines, and tell it apart in two ways: there are no sill lines on the wall faces, its glass is drawn doubled in the middle of the wall, and a thin grey threshold runs across the opening just inside the outer face, where the floor runs out to the outside.
 
 Nothing stands under a tall window, so its 600 mm [clearance](#clearances) is kept free of all furniture, not only of a wardrobe or a fridge: a sofa or a desk stands 600 mm back from the glass. If the glass is fixed and a sofa may stand against it, write `CLEARANCE=0` on the window. A tall window is still a window: it lets in light, but it is not a way in or out, so a door onto a garden or a balcony is a `DOOR`. In the [3D view](../3d-view/) the sun reaches further into the room through it, and above the first storey a tall window with no floor outside it, terrace or room, has a glass guard across it outside, as high as a balcony's: a Juliet balcony.
+
+### French windows
+
+```plandl
+WINDOW WALL=Living_TOP OFFSET=4.2m WIDTH=2m TALL=TRUE OPENING=INWARD
+WINDOW WALL=Bedroom_TOP OFFSET=1m WIDTH=900mm TALL=TRUE OPENING=OUTWARD LEAVES=1 HINGE=RIGHT
+```
+
+`OPENING` on a tall window makes it open like a door: a French window, whose glazed leaves swing on hinges. It takes the door's words with the door's meaning: `OPENING=INWARD` swings the leaves into the named room, `OUTWARD` out of it, and `HINGE` is `LEFT` or `RIGHT` as seen from inside the room. `LEAVES=2`, the default, is a pair, one leaf on each jamb, meeting in the middle; `LEAVES=1` is one leaf, hung on `HINGE` (default `LEFT`). Like a door's, the frame takes 50 mm on each side, so a pair in a 2 m window has two 950 mm leaves, and one leaf in a 900 mm window is 800 mm wide. A window without `OPENING` stays fixed glass. Only a `TALL=TRUE` window opens this way: a window with a sill opens over the sill and sweeps no floor, so `OPENING`, `LEAVES` or `HINGE` on it is an error, and so is `HINGE` on a pair.
+
+Drawings show the leaves open at 90° from their jambs, each with the dashed arc its free edge sweeps, as a door's are, but in the window blue: a pair swings out from the jambs and meets in the middle. The threshold stays across the opening. `plandl check` keeps the swing clear as it does a door's: furniture where a leaf sweeps is `FURNITURE_IN_DOOR_SWING`, and a leaf and a door's that sweep the same floor are `DOOR_SWINGS_COLLIDE`. The window's own 600 mm [clearance](#clearances) still applies in front of the glass, and the swing reaches beyond it wherever a leaf is wider than 600 mm. Above the first storey, a French window with no floor outside it has a guard across it, so it opens inward: `OUTWARD` there is `FRENCH_WINDOW_OVER_DROP`. A French window is still a window: it lets in light, but it does not connect the room to the terrace or the garden, so every room still needs a `DOOR` or `OPENING`. In the [3D view](../3d-view/) its leaves open and shut as a door's do.
 
 ### Curtains
 
@@ -576,7 +587,7 @@ Where two sides that meet at a corner both have a clearance, the corner between 
 - A `CAR` keeps 700 mm across its nose and 700 mm beside its doors, which is the middle of each long side, so the strips do not meet round its corners. A carport's posts count like walls: none may stand in those strips.
 - A `BED` keeps 600 mm at the foot. A double bed (`WIDTH` 1200 mm or more) also keeps 600 mm along both sides and both foot corners, to walk round it and make it. A single bed keeps 600 mm along one side and the foot corner on that side; its other side may stand against a wall. The clear side is the one with more free wall beside the bed, so a single bed pushed into a corner is used from its open side.
 
-Doors and openings keep a landing 800 mm deep and as wide as the opening, on each side that has a space. On the side a door swings into, the landing is at least as deep as the leaf is wide, so it covers the whole swing of the leaf. A window keeps 600 mm in front of it free of tall furniture (`WARDROBE` and `FRIDGE`) and of `HOOKS`, whose coats would hang over it: a desk, a bed, a sofa, a TV stand, or a counter may stand under a window, a wardrobe may not. A [tall window](#tall-windows) reaches the floor, so nothing stands under it and its 600 mm are kept free of all furniture.
+Doors and openings keep a landing 800 mm deep and as wide as the opening, on each side that has a space. On the side a door swings into, the landing is at least as deep as the leaf is wide, so it covers the whole swing of the leaf. A window keeps 600 mm in front of it free of tall furniture (`WARDROBE` and `FRIDGE`) and of `HOOKS`, whose coats would hang over it: a desk, a bed, a sofa, a TV stand, or a counter may stand under a window, a wardrobe may not. A [tall window](#tall-windows) reaches the floor, so nothing stands under it and its 600 mm are kept free of all furniture. A [French window](#french-windows) keeps its leaves' swing clear too, as a door does.
 
 `CLEARANCE` overrides the standard depth on every side the item has one, corners included (a table's sides with and without chairs alike), and `CLEARANCE=0` turns it off. Use it for a deliberate exception, and say why in a comment:
 

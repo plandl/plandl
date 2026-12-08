@@ -120,7 +120,7 @@ with a `CAR`), garages (`ROOM TYPE=GARAGE` with `DOOR ... TYPE=SECTIONAL|ROLLER|
 with a `BENCH` and a `HEATER`, its door opening outward), pools (`POOL` on a terrace), gardens (a fenced `PLOT` with
 `GATE` and `WALKWAY`, `FENCE=OPEN` or `FENCE_BOTTOM=OPEN` for a see-through fence; `TREE`, `BUSH`, `FLOWERS` placed
 from its fence, `WALL=Garden_TOP`; `BARBECUE` on a terrace or the plot), round and oval tables
-(`TABLE SHAPE=ROUND|OVAL`), floor-length windows (`WINDOW ... TALL=TRUE`, nothing may stand in front), curtains (`WINDOW ... CURTAINS=TRUE`, which
+(`TABLE SHAPE=ROUND|OVAL`), floor-length windows (`WINDOW ... TALL=TRUE`, nothing may stand in front; add `OPENING=INWARD|OUTWARD` for French windows that open like doors, a pair unless `LEAVES=1 HINGE=LEFT|RIGHT`), curtains (`WINDOW ... CURTAINS=TRUE`, which
 keep the floor under them clear), counter stools at
 a kitchen island (`ISLAND ... STOOLS=FRONT|BACK [SEATS=n]`), coat `HOOKS` over a `SHOE_BENCH` in the hall, kitchen
 wall units (`WALL_CABINET`) and a cooker `HOOD` over the `OVEN`, written on the same wall as the base units under them

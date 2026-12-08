@@ -19,7 +19,7 @@ This single-storey house on an 11.3 m square grid has three bedrooms, one of the
 
 **The kitchen** is `ROOM NAME=Kitchen TYPE=KITCHEN`, merged into the living room (`MERGE=[Kitchen]`), so it is checked as a kitchen while it stays open to the living room. Its units form an L along the outer wall and the study wall: the oven between base cabinets, the sink under a window, and a dishwasher, a cabinet and the fridge along the study wall. `WALL_CABINET` runs hang over the worktops and a 900 mm `HOOD` over the 810 mm hob; both stop short of the window, since neither may hang in front of one. An `ISLAND` 1.8 m long stands 1 m from the counters, with three stools on its living-room side (`STOOLS=FRONT`) and 1.1 m of floor behind them.
 
-**The living room** has a round table for five under a `TALL=TRUE` window onto the terrace, a TV on the right wall with a sofa facing it from 1.5 m away, and an armchair between them. A 1 m door at the end of the same wall opens onto the terrace.
+**The living room** has a round table for five by a [French window](../../docs/language/#french-windows) onto the terrace (`TALL=TRUE OPENING=INWARD`), a pair of glazed leaves that swing into the room clear of the table's chairs, a TV on the right wall with a sofa facing it from 1.5 m away, and an armchair between them. A 1 m door at the end of the same wall opens onto the terrace.
 
 **The terrace** runs the width of the kitchen and the living room, 8.5 × 3.2 m, with a table for six, a gas `BARBECUE` that keeps 600 mm clear on every side, and two `LOUNGER`s by the door.
 

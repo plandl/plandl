@@ -222,7 +222,7 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
         line.set("WALL", formatString(`${room}_${mapSide(opening.side, steps)}`));
         line.set("OFFSET", mm(flip ? total - opening.offset - opening.width : opening.offset));
       }
-      if (hinge && opening.type === "DOOR") line.set("HINGE", hinge);
+      if (hinge && (opening.type === "DOOR" || opening.leaves === 1)) line.set("HINGE", hinge);
       return true;
     }
     case "furniture": {

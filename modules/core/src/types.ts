@@ -242,6 +242,8 @@ export type DoorSwing = "INWARD" | "OUTWARD";
  */
 export const DOOR_TYPES = ["HINGED", "SECTIONAL", "ROLLER", "TILT"] as const;
 export type GarageDoorType = "SECTIONAL" | "ROLLER" | "TILT";
+/** WINDOW LEAVES: a French window's one leaf, or its pair. */
+export type WindowLeaves = 1 | 2;
 
 export interface OpeningDefinition extends DefinitionBase {
   kind: "opening";
@@ -263,6 +265,11 @@ export interface OpeningDefinition extends DefinitionBase {
   curtains?: boolean;
   /** WINDOW TALL=TRUE: the glass reaches down to the floor, with no sill and no wall under it. */
   tall?: boolean;
+  /**
+   * WINDOW TALL=TRUE with OPENING: a French window, whose glazed leaves swing like a door's. LEAVES=1 hangs one leaf (on
+   * HINGE), LEAVES=2, the default, a pair, one on each jamb. Only what was written.
+   */
+  leaves?: WindowLeaves;
   /** CLEARANCE: how deep the clear floor in front of it is. 0 means none. */
   clearance?: Scalar;
   isInferred: boolean;
@@ -601,6 +608,11 @@ export interface ResolvedOpening {
   curtains?: Point[];
   /** WINDOW TALL=TRUE: the glass reaches down to the floor, and nothing may stand in front of it. */
   tall?: true;
+  /**
+   * A French window (WINDOW TALL=TRUE with OPENING): how many glazed leaves swing open like a door's, with `swing` the
+   * way they open and, for one leaf, `hinge` the jamb it hangs on. Omitted for a window that does not open.
+   */
+  leaves?: WindowLeaves;
   /**
    * Doors and openings: a landing on each side that has a space. Windows: the floor in front, which only tall
    * furniture (TALL_FURNITURE) may not take, and no furniture at all in front of a TALL window.

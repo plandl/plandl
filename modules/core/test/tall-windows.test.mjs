@@ -57,14 +57,19 @@ test("a tall window counts as a window for daylight", () => {
   assert.deepEqual(found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE"), "NO_WINDOW"), []);
 });
 
-test("the drawing tints a tall window's gap and leaves out the sill lines", () => {
+test("the drawing shows a tall window like the others in blue, with doubled glass, a threshold and no sill lines", () => {
   const svg = (window) => renderSvg(resolve(plan(window)));
   const tall = svg("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE");
   const plain = svg("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m");
-  assert.ok(tall.includes('fill="#bee3f8"'));
-  assert.ok(!plain.includes('fill="#bee3f8"'));
-  // A plain window draws its glass and a sill line on each face; a tall one only its doubled glass.
-  const lines = (text, colour) => (text.match(new RegExp(`stroke="${colour}" stroke-width="18"`, "g")) ?? []).length;
-  assert.equal(lines(plain, "#3182ce"), 2);
-  assert.equal(lines(tall, "#3182ce"), 0);
+  // No tint: the gap stays white, as every other window's.
+  assert.ok(!tall.includes('fill="#bee3f8"'));
+  // A plain window draws a sill line on each face (and its glass, thicker); a tall one draws its glass as two thin
+  // lines in the same blue and widths, and a thin grey threshold.
+  const lines = (text, colour, width) => (text.match(new RegExp(`stroke="${colour}" stroke-width="${width}"`, "g")) ?? []).length;
+  assert.equal(lines(plain, "#3182ce", 18), 2);
+  assert.equal(lines(plain, "#3182ce", 24), 1);
+  assert.equal(lines(tall, "#3182ce", 18), 2);
+  assert.equal(lines(tall, "#3182ce", 24), 0);
+  assert.equal(lines(tall, "#4a5568", 12), 1);
+  assert.equal(lines(plain, "#4a5568", 12), 0);
 });
