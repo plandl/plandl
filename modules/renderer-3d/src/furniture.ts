@@ -22,7 +22,7 @@ import {
   WALL_CABINET_BOTTOM
 } from "@plandl/core";
 import type { LocalPoint, Point, ResolvedFurniture } from "@plandl/core";
-import { type CarDoor, carParts } from "./car.js";
+import { type FurnitureDoor, carParts } from "./car.js";
 import { hash } from "./mesh.js";
 import type { Form, Material, Part } from "./scene.js";
 
@@ -119,8 +119,8 @@ function legs(frame: LocalFrame, material: Material, a0: number, d0: number, a1:
   return as.flatMap((a) => ds.map((d) => frame.box(material, a, d, a + size, d + size, z0, z0 + height)));
 }
 
-/** Seams between doors or drawers on a front at d: thin dark strips, and a bar handle by each door's edge. */
-function fronts(frame: LocalFrame, a0: number, a1: number, d: number, z0: number, z1: number, count: number, handles: "top" | "edge" | "none"): Part[] {
+/** Seams between doors or drawers on a front at d: thin dark strips, and a bar handle at the top of each. */
+function fronts(frame: LocalFrame, a0: number, a1: number, d: number, z0: number, z1: number, count: number, handles: "top" | "none"): Part[] {
   const parts: Part[] = [];
   const width = (a1 - a0) / count;
   for (let index = 1; index < count; index += 1) {
@@ -129,17 +129,9 @@ function fronts(frame: LocalFrame, a0: number, a1: number, d: number, z0: number
   }
   if (handles === "none") return parts;
   for (let index = 0; index < count; index += 1) {
-    const left = a0 + width * index;
-    if (handles === "top") {
-      const middle = left + width / 2;
-      const half = Math.min(120, width * 0.3);
-      parts.push(frame.box("metal", middle - half, d, middle + half, d + 22, z1 - 70, z1 - 55, undefined));
-    } else {
-      // On the edge that meets the next door, or the right-hand edge of a single door.
-      const edge = index % 2 === 0 && index + 1 < count ? left + width - 50 : index % 2 === 1 ? left + 35 : left + width - 50;
-      const middle = (z0 + z1) / 2;
-      parts.push(frame.box("metal", edge, d, edge + 15, d + 25, middle - 150, middle + 150));
-    }
+    const middle = a0 + width * index + width / 2;
+    const half = Math.min(120, width * 0.3);
+    parts.push(frame.box("metal", middle - half, d, middle + half, d + 22, z1 - 70, z1 - 55, undefined));
   }
   return parts;
 }
@@ -378,20 +370,123 @@ function desk(frame: LocalFrame, H: number): Part[] {
   ];
 }
 
-function wardrobe(frame: LocalFrame, H: number): Part[] {
-  const { width: W, depth: D } = frame;
-  const doors = Math.max(2, Math.round(W / 500));
-  const width = W / doors;
-  const parts: Part[] = [
-    frame.box("dark", 20, 0, W - 20, D - 60, 0, 70),
-    frame.box("lacquer", 0, 0, W, D - 22, 70, H, rounded(6))
-  ];
-  for (let index = 0; index < doors; index += 1) {
-    const a = index * width;
-    parts.push(frame.box("lacquer", a + 2, D - 22, a + width - 2, D - 2, 72, H - 4, rounded(4)));
+/** A wardrobe leaf's widest, mm: wider than this, a front takes one more leaf. Pairs are kept down to the narrowest. */
+const WARDROBE_LEAF_WIDEST = 600;
+const WARDROBE_LEAF_NARROWEST = 450;
+/** A front this narrow or narrower is one leaf. */
+const WARDROBE_ONE_LEAF = 700;
+/** The carcass's boards, the leaves' thickness, and the plinth under it all, mm. */
+const WARDROBE_BOARD = 18;
+const WARDROBE_LEAF = 20;
+const WARDROBE_PLINTH = 70;
+
+/**
+ * A wardrobe's leaves along its front, from its START end: each from `a0` to `a1`, hinged at its `hinge` end. As many
+ * equal leaves as keep them WARDROBE_LEAF_NARROWEST to WARDROBE_LEAF_WIDEST wide, or nearest that; an even count where
+ * both fit. They go in pairs, each pair hinged on its outer sides and meeting in its middle; with an odd count the last
+ * leaf is single, hinged at the wardrobe's END. A front of WARDROBE_ONE_LEAF or less is one leaf, hinged at START.
+ */
+export function wardrobeLeaves(width: number): Array<{ a0: number; a1: number; hinge: "a0" | "a1" }> {
+  const off = (n: number): number => Math.max(0, WARDROBE_LEAF_NARROWEST - width / n, width / n - WARDROBE_LEAF_WIDEST);
+  let count = 1;
+  if (width > WARDROBE_ONE_LEAF) {
+    count = 2;
+    for (let n = 3; n <= Math.ceil(width / WARDROBE_LEAF_NARROWEST) + 1; n += 1) {
+      if (off(n) < off(count) || (off(n) === off(count) && n % 2 === 0)) count = n;
+    }
   }
-  parts.push(...fronts(frame, 0, W, D - 2, 72, H - 4, doors, "edge").filter((part) => part.material === "metal"));
-  return parts;
+  const leaf = width / count;
+  return Array.from({ length: count }, (_, index) => ({
+    a0: leaf * index,
+    a1: leaf * (index + 1),
+    hinge: count === 1 || index % 2 === 0 && index + 1 < count ? "a0" as const : "a1" as const
+  }));
+}
+
+/**
+ * A wardrobe: a carcass open at the front on a dark plinth, and its leaves, each a door of its own that a click swings
+ * open on its hinge (scene.ts limits the swing to what the room leaves clear). Behind each pair of leaves a hanging
+ * rail under a hat shelf, with clothes on it edge on, as they hang; behind a single leaf shelves with folded clothes.
+ * Sections are divided by a board where a pair meets a single leaf or the next pair.
+ */
+function wardrobe(frame: LocalFrame, H: number): { body: Part[]; doors: FurnitureDoor[] } {
+  const { width: W, depth: D } = frame;
+  const b = WARDROBE_BOARD;
+  const front = D - WARDROBE_LEAF - 2;
+  const z0 = WARDROBE_PLINTH;
+  const parts: Part[] = [
+    frame.box("dark", 20, 0, W - 20, D - 60, 0, z0),
+    frame.box("lacquer", 0, 0, W, front, z0, z0 + b),
+    frame.box("lacquer", 0, 0, W, front, H - b, H),
+    frame.box("lacquer", 0, 0, b, front, z0 + b, H - b),
+    frame.box("lacquer", W - b, 0, W, front, z0 + b, H - b),
+    // The back, dark inside.
+    frame.box("dark", b, 0, W - b, 12, z0 + b, H - b)
+  ];
+  const leaves = wardrobeLeaves(W);
+  // Sections: a pair of leaves, or a single one.
+  const sections: Array<{ a0: number; a1: number; rail: boolean }> = [];
+  for (let index = 0; index < leaves.length; index += 1) {
+    const leaf = leaves[index]!;
+    const pair = leaf.hinge === "a0" && index + 1 < leaves.length;
+    sections.push({ a0: leaf.a0, a1: pair ? leaves[index + 1]!.a1 : leaf.a1, rail: pair || leaves.length === 1 });
+    if (pair) index += 1;
+  }
+  const shelf = H - 380;
+  sections.forEach((section, index) => {
+    const s0 = index === 0 ? b : section.a0 + b / 2;
+    const s1 = index === sections.length - 1 ? W - b : section.a1 - b / 2;
+    if (index > 0) parts.push(frame.box("lacquer", section.a0 - b / 2, 12, section.a0 + b / 2, front, z0 + b, H - b));
+    if (section.rail) {
+      parts.push(frame.box("lacquer", s0, 12, s1, front - 20, shelf, shelf + b));
+      const rail = shelf - 70;
+      const middle = (12 + front) / 2;
+      parts.push(frame.box("metal", s0, middle - 12, s1, middle + 12, rail - 12, rail + 12, { shape: "roller", segments: 8 }));
+      // Clothes on hangers, edge on, every 90mm or so, of a few lengths and colours.
+      const half = Math.min(220, (front - 12) / 2 - 30);
+      const count = Math.max(1, Math.floor((s1 - s0 - 120) / 90) + 1);
+      const pitch = count > 1 ? (s1 - s0 - 120) / (count - 1) : 0;
+      for (let k = 0; k < count; k += 1) {
+        const a = count > 1 ? s0 + 60 + pitch * k : (s0 + s1) / 2;
+        const long = hash(index, k, 1);
+        const hem = Math.max(z0 + b + 80, rail - (long < 0.3 ? 1150 : long < 0.7 ? 900 : 650));
+        const material: Material = (["linen", "soft", "linen", "dark"] as const)[Math.floor(hash(index, k, 2) * 4)]!;
+        parts.push(frame.box(material, a - 18, middle - half, a + 18, middle + half, hem, rail - 30, { taper: 0.85 }));
+      }
+    } else {
+      // Shelves about every 350mm, a stack or two of folded clothes on each.
+      const count = Math.max(1, Math.floor((H - b - z0) / 350) - 1);
+      const pitch = (H - b - z0 - b) / (count + 1);
+      for (let k = 0; k <= count; k += 1) {
+        const z = z0 + b + pitch * k;
+        if (k > 0) parts.push(frame.box("lacquer", s0, 12, s1, front - 20, z, z + b));
+        const stacks = Math.max(1, Math.floor((s1 - s0 - 40) / 220));
+        const width = (s1 - s0 - 40) / stacks;
+        for (let j = 0; j < stacks; j += 1) {
+          const a = s0 + 20 + width * j;
+          const material: Material = (["linen", "soft", "dark"] as const)[Math.floor(hash(index, k, j + 3) * 3)]!;
+          parts.push(frame.box(material, a + 10, 60, a + width - 10, Math.min(front - 40, 360), z + (k > 0 ? b : 0), z + (k > 0 ? b : 0) + 80 + 100 * hash(index, k, j + 7)));
+        }
+      }
+    }
+  });
+  // The leaves: each turns about the upright at its hinge edge, on its front face, out into the room; a bar handle near
+  // its other edge.
+  const top = H - 4;
+  const doors = leaves.map((leaf): FurnitureDoor => {
+    const [a0, a1] = [leaf.a0 + 2, leaf.a1 - 2];
+    const [hingeA, freeA] = leaf.hinge === "a0" ? [a0, a1] : [a1, a0];
+    const toFree = Math.sign(freeA - hingeA);
+    const handle = freeA - toFree * 50;
+    const middle = Math.min(1100, (z0 + top) / 2);
+    const panel = frame.box("lacquer", a0, front, a1, D - 2, z0 + 2, top);
+    const bar = frame.box("metal", handle - 8, D - 2, handle + 8, D + 23, middle - 150, middle + 150);
+    const pivot = frame.at(hingeA, D - 2), free = frame.at(freeA, D - 2), out = frame.at(hingeA, D + 100);
+    const turn = (free.x - pivot.x) * (out.y - pivot.y) - (free.y - pivot.y) * (out.x - pivot.x);
+    const grip = frame.box("metal", Math.min(handle - 45, handle + toFree * 45), D - 2, Math.max(handle + 45, handle + toFree * 45), D + 70, middle - 260, middle + 260);
+    return { parts: [panel, bar], hinge: { pivot, angle: Math.sign(turn) * Math.PI / 2 }, grip: { footprint: grip.footprint, bottom: grip.bottom, top: grip.top }, footprint: panel.footprint, bottom: panel.bottom, top: panel.top };
+  });
+  return { body: parts, doors };
 }
 
 function fridge(frame: LocalFrame, H: number): Part[] {
@@ -875,13 +970,14 @@ function flowers(frame: LocalFrame, H: number): Part[] {
 
 /**
  * The parts of one piece: `main` for its WIDTH x DEPTH, and `attached` for each of its attachedParts in order (a bed's
- * nightstands, a sofa's wing). A tree's trunk is a solid of its own: `trunk`; so is each of a car's `doors`.
+ * nightstands, a sofa's wing). A tree's trunk is a solid of its own: `trunk`; so is each of a car's or a wardrobe's
+ * `doors`, shut.
  */
 export interface FurnitureParts {
   main: Part[];
   attached: Part[][];
   trunk?: Part[];
-  doors?: CarDoor[];
+  doors?: FurnitureDoor[];
 }
 
 /** `ceiling`: how high the storey's ceiling is above `floor`, which a wall unit stops under and a hood's chimney reaches. */
@@ -913,7 +1009,10 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
     case "OVEN": return main(oven(frame, H));
     case "ISLAND": return main(island(item, frame, H));
     case "FRIDGE": return main(fridge(frame, H));
-    case "WARDROBE": return main(wardrobe(frame, H));
+    case "WARDROBE": {
+      const { body, doors } = wardrobe(frame, H);
+      return { main: body, attached: attached.map(() => []), doors };
+    }
     case "HOOKS": return main(hooks(frame, H));
     case "SHOE_BENCH": return main(shoeBench(frame, H));
     case "WASHER": return main(washer(frame, H, true));

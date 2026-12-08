@@ -129,11 +129,11 @@ function oval(a: number, z: number, ra: number, rz: number, count = 10): LocalRi
 }
 
 /**
- * A car door, as it stands shut: its leaf's parts, the upright through `pivot` the leaf turns `angle` radians
- * anticlockwise about to stand open, and the box round its handle that a click takes hold of. `footprint`, `bottom` and
- * `top` are the box round its skin.
+ * A door of a piece of furniture (a car's, a wardrobe's), as it stands shut: its leaf's parts, the upright through
+ * `pivot` the leaf turns `angle` radians anticlockwise about to stand open, and the box round its handle that a click
+ * takes hold of. `footprint`, `bottom` and `top` are the box round its leaf.
  */
-export interface CarDoor {
+export interface FurnitureDoor {
   parts: Part[];
   hinge: { pivot: Point; angle: number };
   grip: { footprint: Point[]; bottom: number; top: number };
@@ -154,7 +154,7 @@ export function car(frame: LocalFrame, H: number): Part[] {
  * from the car's side, the depth of its clearance beside the doors, so the open doors show the floor that clearance
  * keeps. Behind the doors a dark cabin, seen when one is open: a floor, seats, a dashboard and a steering wheel.
  */
-export function carParts(frame: LocalFrame, H: number, reach: number = FURNITURE_CLEARANCES.CAR.depth): { body: Part[]; doors: CarDoor[] } {
+export function carParts(frame: LocalFrame, H: number, reach: number = FURNITURE_CLEARANCES.CAR.depth): { body: Part[]; doors: FurnitureDoor[] } {
   const { width: W, depth: L } = frame;
   const c = W / 2;
   const top = curve(BODY_TOP), bottom = curve(BODY_BOTTOM), half = curve(BODY_HALF), glassTop = curve(GLASS_TOP);
@@ -221,7 +221,7 @@ export function carParts(frame: LocalFrame, H: number, reach: number = FURNITURE
     ...(cowl > front ? [loftOf("car", span(front, cowl), (d) => band(bodyRing(d), 8, 10, 0, SKIN))] : [])
   ];
   // The doors, front and rear on each side, each its skin.
-  const leaves = ([[front, middle], [middle, back]] as const).flatMap(([from, to]) => ([1, -1] as const).map((side) => ({ from, to, side, parts: [] as Part[], grip: undefined as CarDoor["grip"] | undefined })));
+  const leaves = ([[front, middle], [middle, back]] as const).flatMap(([from, to]) => ([1, -1] as const).map((side) => ({ from, to, side, parts: [] as Part[], grip: undefined as FurnitureDoor["grip"] | undefined })));
   const leafAt = (d: number, side: 1 | -1) => leaves.find((leaf) => leaf.side === side && d >= leaf.from - 0.5 && d < leaf.to - 0.5);
   for (const leaf of leaves) {
     const [first, last] = leaf.side > 0 ? [3, 8] : [10, 15];
@@ -389,7 +389,7 @@ export function carParts(frame: LocalFrame, H: number, reach: number = FURNITURE
 
   // Each door turns on the upright at the front of its skin, its back swinging out from the car until it stands `reach`
   // out from the side: the open doors cover the floor the clearance keeps beside them.
-  const doors = leaves.map((leaf): CarDoor => {
+  const doors = leaves.map((leaf): FurnitureDoor => {
     const a = c + leaf.side * half(tOf(leaf.from)) * c;
     const pivot = frame.at(a, leaf.from), behind = frame.at(a, leaf.to), out = frame.at(a + leaf.side * 100, leaf.from);
     const turn = (behind.x - pivot.x) * (out.y - pivot.y) - (behind.y - pivot.y) * (out.x - pivot.x);
