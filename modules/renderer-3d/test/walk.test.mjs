@@ -160,3 +160,64 @@ test("every example has somewhere free to start on each storey", async () => {
     });
   }
 });
+
+test("put down on a floor you stand on it; on a wall, outside or off the storey there is nowhere to stand", () => {
+  const world = new WalkWorld(sceneOf(ROOM));
+  assert.equal(world.standAt(2000, 1500, 0), 0);
+  // The right wall, the open ground round a house with no plot, and a storey the plan does not have.
+  assert.equal(world.standAt(3990, 1500, 0), undefined);
+  assert.equal(world.standAt(6000, 1500, 0), undefined);
+  assert.equal(world.standAt(2000, 1500, 1), undefined);
+  // From the middle of the room the clearest view is out through the open door, down the drawing.
+  const heading = world.viewFrom(2000, 1500, 0);
+  assert.ok(Math.sin(heading) < -0.9, `looks along ${heading}`);
+});
+
+test("a plot's open ground is a floor; past the plot and on the furniture there is none", async () => {
+  const scene = await siteScene("examples/three-bedroom-house.plandl");
+  const world = new WalkWorld(scene);
+  const lawn = scene.solids.find((solid) => solid.id.startsWith("plot:") && solid.material === "lawn");
+  assert.ok(lawn);
+  const free = lawn.footprint.map((corner) => ({ x: (corner.x + centre(lawn).x) / 2, y: (corner.y + centre(lawn).y) / 2 }))
+    .find((point) => !world.blocked(point.x, point.y, 0));
+  assert.ok(free);
+  assert.equal(world.standAt(free.x, free.y, 0), 0);
+  const xs = scene.solids.flatMap((solid) => solid.footprint.map((point) => point.x));
+  assert.equal(world.standAt(Math.min(...xs) - 2000, free.y, 0), undefined);
+  const parsed = parsePlan(readFileSync("examples/three-bedroom-house.plandl", "utf8"));
+  const bed = resolvePlan(parsed.document, parsed.diagnostics).furniture.find((item) => item.type === "BED");
+  assert.ok(bed, "a bed");
+  assert.equal(world.standAt(centre({ footprint: bed.footprint }).x, centre({ footprint: bed.footprint }).y, 0), undefined);
+});
+
+test("upstairs you stand on that storey's floor, at its height, and not on the air beside the house", async () => {
+  const scene = await siteScene("examples/two-storey.plandl");
+  const world = new WalkWorld(scene);
+  const start = world.start(1);
+  assert.equal(world.standAt(start.x, start.y, 1), scene.storeys[1].elevation);
+  assert.notEqual(world.standAt(start.x, start.y, 0), scene.storeys[1].elevation);
+  const xs = scene.solids.flatMap((solid) => solid.footprint.map((point) => point.x));
+  assert.equal(world.standAt(Math.max(...xs) + 1000, start.y, 1), undefined);
+});
+
+test("on a site the shared garden is a floor too, and in no house", async () => {
+  const scene = await siteScene("examples/site-three-houses.plandl");
+  const world = new WalkWorld(scene);
+  const shared = scene.solids.filter((solid) => solid.kind === "slab" && !solid.id.includes("/"));
+  const spot = shared.flatMap((solid) => solid.footprint.map((corner) => ({ x: (corner.x * 3 + centre(solid).x) / 4, y: (corner.y * 3 + centre(solid).y) / 4 })))
+    .find((point) => world.standAt(point.x, point.y, 0) !== undefined);
+  assert.ok(spot, "somewhere free in the garden or on the path");
+  assert.equal(world.planAt(spot.x, spot.y), undefined);
+  // The site's own grass between the houses has no slab: it is a floor only where the site's ground is given.
+  const xs = scene.solids.filter((solid) => solid.id.includes("/")).flatMap((solid) => solid.footprint.map((point) => point.x));
+  const ys = scene.solids.filter((solid) => solid.id.includes("/")).flatMap((solid) => solid.footprint.map((point) => point.y));
+  const grass = { x: Math.min(...xs) - 400, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+  const ground = [{ x: 0, y: 0 }, { x: 1e6, y: 0 }, { x: 1e6, y: 1e6 }, { x: 0, y: 1e6 }];
+  assert.equal(world.standAt(grass.x, grass.y, 0), undefined);
+  assert.equal(world.standAt(grass.x, grass.y, 0, ground), scene.ground);
+  assert.equal(world.standAt(-1000, grass.y, 0, ground), undefined);
+  assert.equal(world.standAt(grass.x, grass.y, 1, ground), undefined);
+  const inside = world.start(0, "CornerHouse");
+  assert.equal(world.standAt(inside.x, inside.y, 0), inside.z);
+  assert.equal(world.planAt(inside.x, inside.y), "CornerHouse");
+});

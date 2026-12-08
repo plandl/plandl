@@ -507,14 +507,19 @@ export class PlanViewer3D {
    * storey and the roof are shown, and doors stand open. On a site, `plan` names the placed plan to walk into (its PLAN
    * line's NAME), on its ground floor when it has no such storey; without it, while walking, you stay in the house you
    * are in, and otherwise go into the biggest room among the houses. While walking, the camera flies to the new
-   * walker (flyWalk). False when there is no floor to stand on.
+   * walker (flyWalk). `at` puts the walker at a point of that storey instead (plan millimetres), facing `heading`
+   * (radians anticlockwise from the drawing's +X), where WalkWorld.standAt finds a floor with the doors open, as they
+   * are once walking (on a site's open ground too, given its outline as `ground`); elsewhere it starts as without it.
+   * False when there is no floor to stand on.
    */
-  startWalk(storey = 0, plan?: string): boolean {
+  startWalk(storey = 0, plan?: string, at?: { x: number; y: number; heading: number; ground?: readonly Point[] }): boolean {
     if (!this.model) return false;
     const world = this.walkWorld(this.model);
     const current = this.walking;
     const house = plan ?? (current ? world.planAt(current.walker.x, current.walker.y) ?? current.plan : undefined);
-    const walker = (house !== undefined ? world.start(storey, house) ?? world.start(0, house) : undefined) ?? world.start(storey) ?? world.start(0);
+    const floor = at ? new WalkWorld(this.model).standAt(at.x, at.y, storey, at.ground) : undefined;
+    const walker = (at && floor !== undefined ? { x: at.x, y: at.y, z: floor, heading: at.heading, pitch: 0 } : undefined)
+      ?? (house !== undefined ? world.start(storey, house) ?? world.start(0, house) : undefined) ?? world.start(storey) ?? world.start(0);
     if (!walker) return false;
     if (current) cancelAnimationFrame(current.loop);
     // Chosen while still flying in from outside, the model stays as it was until the camera lands.

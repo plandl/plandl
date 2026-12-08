@@ -602,6 +602,14 @@ details.plandl-source-panel > summary span {
   touch-action: none;
 }
 
+/* A long press on the drawing puts a person down to walk in there (walk-press.ts): no callout, magnifier or text
+   selection on the way. The person is drawn over the SVG, in the drawing's box. */
+.plandl-drawing > svg {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .plandl-3d-compass {
   position: absolute;
   left: var(--space-xs);
