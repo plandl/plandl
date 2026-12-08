@@ -4,14 +4,15 @@ import { figureTransform, nearestPanel, sheetHeading, siteGround, sheetToPlan } 
 import type { PlanPoint, SheetFrame } from "./drawing-point.js";
 
 // Walking in from the 2D drawing (stage.ts). A press on a floor someone could stand on, a room's, a terrace's, a
-// plot's lawn and walkways, or a site's open ground, puts a small person there, seen from above, with a wedge showing
-// which way they look: at first the way that is clear the furthest (WalkWorld.viewFrom). Dragging turns them to face
-// the pointer. Letting go walks in there in 3D, facing that way. Esc, or a press the browser takes back, puts the
-// person away. A press on a wall, on furniture, off the plot or on the compass does nothing here (the compass keeps
-// its own drag).
+// plot's lawn and walkways, a site's open ground, or a stair's step (WalkWorld.standAt), puts a small person there,
+// seen from above, with a wedge showing which way they look: at first the way that is clear the furthest, or up the
+// stair (WalkWorld.viewFrom). Dragging turns them to face the pointer. Letting go walks in there in 3D, facing that
+// way. Esc, or a press the browser takes back, puts the person away. A press on a wall, on furniture, off the plot or
+// on the compass does nothing here (the compass keeps its own drag).
 // With a mouse or a pen the person shows at once, and over such a floor the pointer turns into a small person and the
-// drawing's tooltip says what a press does (HINT; elsewhere it keeps its own title, showTip). On a touch screen they show only after the finger rests still for LONG_PRESS ms: a swipe still scrolls the page, and a tap
-// does nothing. Keys do nothing here.
+// drawing's tooltip says what a press does (WALK_HINT; elsewhere it keeps its own title, showTip). On a touch screen
+// they show only after the finger rests still for LONG_PRESS ms: a swipe still scrolls the page, and a tap does
+// nothing. Keys do nothing here.
 
 /** How long a finger rests still before the person shows, ms, and how far it may wander meanwhile, CSS px. */
 const LONG_PRESS = 400;

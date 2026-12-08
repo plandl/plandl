@@ -63,6 +63,15 @@ function distanceToEdges(polygon: readonly Point[], x: number, y: number): numbe
   return best;
 }
 
+/** The middle of a footprint: the average of its corners. */
+function middle(solid: Solid): Point {
+  const count = solid.footprint.length;
+  return {
+    x: solid.footprint.reduce((sum, point) => sum + point.x, 0) / count,
+    y: solid.footprint.reduce((sum, point) => sum + point.y, 0) / count
+  };
+}
+
 function blockOf(solid: Solid): Block {
   const xs = solid.footprint.map((point) => point.x);
   const ys = solid.footprint.map((point) => point.y);
@@ -82,6 +91,7 @@ export class WalkWorld {
   private readonly leaves = new Map<Solid, Block>();
   /** Everything in the way: the fixed blocks and the shut leaves. */
   private blocks: Block[];
+  private stairSteps?: Solid[];
 
   /** `shut` says which doors start shut; without it every door stands open. */
   constructor(private readonly scene: Scene3D, shut: (solid: Solid) => boolean = () => false) {
@@ -91,6 +101,12 @@ export class WalkWorld {
     for (const solid of scene.solids) if (isLeaf(solid) && solid.open) this.leaves.set(solid, blockOf(solid));
     this.blocks = this.fixed;
     for (const solid of this.leaves.keys()) if (shut(solid)) this.shut(solid, true);
+  }
+
+  /** The stairs' steps, each a solid of its own: `<stair>:<n>`, numbered up from 1. */
+  private steps(): Solid[] {
+    this.stairSteps ??= this.scene.solids.filter((solid) => solid.kind === "stair");
+    return this.stairSteps;
   }
 
   /** The doors that open and shut: their leaves, as the scene gives them. */
@@ -242,10 +258,21 @@ export class WalkWorld {
   }
 
   /**
-   * The way that is clear the furthest from a point, feet at `z`, in 16 directions from the drawing's up: radians
-   * anticlockwise from +X, as a Walker's heading. Up (π/2) when nothing is clearer than that.
+   * The way to look from a point, feet at `z`, as a Walker's heading (radians anticlockwise from +X). On a stair's step,
+   * up the stair: towards the middle of the next step, or on the top step on along the way the last step came. Else the
+   * way that is clear the furthest, in 16 directions from the drawing's up; up (π/2) when nothing is clearer than that.
    */
   viewFrom(x: number, y: number, z: number): number {
+    const step = this.steps().find((solid) => Math.abs(solid.top - z) < 1 && inside(solid.footprint, x, y));
+    if (step) {
+      const match = /^(.*:)(\d+)$/.exec(step.id);
+      const number = match ? Number(match[2]) : NaN;
+      const byNumber = (n: number): Solid | undefined => this.steps().find((solid) => solid.id === `${match?.[1]}${n}`);
+      const next = byNumber(number + 1);
+      const previous = byNumber(number - 1);
+      const [from, to] = next ? [{ x, y }, middle(next)] : previous ? [middle(previous), middle(step)] : [undefined, undefined];
+      if (from && to && (to.x !== from.x || to.y !== from.y)) return Math.atan2(to.y - from.y, to.x - from.x);
+    }
     let heading = Math.PI / 2;
     let furthest = -1;
     for (let index = 0; index < 16; index += 1) {
@@ -262,8 +289,8 @@ export class WalkWorld {
 
   /**
    * Where someone put down at a point on a storey (index, lowest first) would stand: on a floor of that storey (a
-   * room's, a stair's landing, a terrace, a carport, or a plot's lawn and walkways on the ground storey) with nothing in
-   * the way there, walls, furniture and pools as walking finds them. `ground` is where the open ground counts as a
+   * room's, a stair's landing, a terrace, a carport, or a plot's lawn and walkways on the ground storey), or on the step
+   * of a stair there (going up from it, or in its stairwell coming up from below), with nothing in the way there, walls, furniture and pools as walking finds them. `ground` is where the open ground counts as a
    * floor too, on the ground storey: a site's, inside its grid, which the model has no slab for. The height of the
    * floor stood on, or undefined where there is no such floor (outside the plot or the site, over a void, off the
    * storey) or something stands in the way.
@@ -276,6 +303,11 @@ export class WalkWorld {
       if (solid.material === "water" || solid.material === "glass" || solid.material === "railing") continue;
       if ((top === undefined || solid.top > top) && inside(solid.footprint, x, y)) top = solid.top;
     }
+    // A stair's step: one going up from this storey stands on its floor; one coming up from the storey below shows in
+    // the stairwell, where this storey has no floor.
+    const step = (from: number): Solid | undefined => this.steps().find((solid) => solid.storey === from && inside(solid.footprint, x, y));
+    const stair = step(storey) ?? (top === undefined ? step(storey - 1) : undefined);
+    if (stair) top = stair.top;
     if (top === undefined && storey === 0 && ground && inside(ground, x, y)) top = this.scene.ground;
     if (top === undefined) return undefined;
     const floor = this.floorAt(x, y, top);
