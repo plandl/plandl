@@ -3,9 +3,10 @@ import { renderSvg } from "@plandl/renderer";
 import { buildScene, normalizeDegrees, sunPatches, WalkWorld } from "@plandl/renderer-3d";
 import type { Scene3D, SunPatch } from "@plandl/renderer-3d";
 import type { ModelView, PlanViewer3D, ViewOptions } from "@plandl/renderer-3d/viewer";
-import { connectShadingButtons, showShading } from "./controls.js";
+import { connectShadingButtons, connectWalkingButtons, showShading, showWalking } from "./controls.js";
 import type { PlanControls } from "./controls.js";
 import { onShadingChange, shadingPreference } from "./shading-preference.js";
+import { onWalkingChange, walkingPreference } from "./walking-preference.js";
 import { dragCompass } from "./compass-drag.js";
 import { createSunPanel } from "./sun-panel.js";
 import { FullscreenToggle } from "./fullscreen.js";
@@ -36,6 +37,9 @@ import type { Look, SunView } from "./view-state.js";
 // drawn (the one pressed, where storeys stand side by side) and in the house pressed on a site. Esc goes back to Top.
 // Shading, in the ⋯ menu, turns the model's ambient occlusion on or off, or leaves it to the device (Auto); it applies
 // to every 3D view on the site and is remembered (shading-preference.ts). It is dimmed in 2D, where it means nothing.
+// Walking, beside it, lets Walk pass through furniture, inner walls and shut doors (Free, the default) or stops it at
+// them (Solid), while walking too; remembered the same way (walking-preference.ts), and dimmed in 2D. A press on the
+// drawing is refused on furniture or in a wall either way.
 // "Sun" opens the panel: in 2D the sunlit floor is drawn over the plan, in 3D the sun lights the model and casts its
 // shadows. While Sun is on, a compass shows where north is: on the drawing in its bottom-right corner (drawn by the
 // renderer), and over the 3D view in its bottom-left corner, turning with the camera. Dragging either sets north.
@@ -336,6 +340,11 @@ export class PlanStage {
     onShadingChange((shading) => {
       showShading(controls.shading, shading);
       this.viewer?.setShading(shading);
+    });
+    connectWalkingButtons(controls.walking);
+    onWalkingChange((walking) => {
+      showWalking(controls.walking, walking);
+      this.viewer?.setWalking(walking);
     });
     this.layout();
   }
@@ -715,9 +724,10 @@ export class PlanStage {
     controls.root.dataset.mode = this.mode;
     controls.mode2d.setAttribute("aria-pressed", String(!three));
     controls.mode3d.setAttribute("aria-pressed", String(three));
-    // m / ft only changes the drawing's numbers, Shading only the model's; Rotate and Mirror leave the menu in 3D (CSS).
+    // m / ft only changes the drawing's numbers, Shading and Walking only the model's; Rotate and Mirror leave the menu
+    // in 3D (CSS).
     for (const button of controls.units) button.disabled = three;
-    for (const button of controls.shading) button.disabled = !three;
+    for (const button of [...controls.shading, ...controls.walking]) button.disabled = !three;
     this.showModes();
   }
 
@@ -800,6 +810,7 @@ export class PlanStage {
           created = true;
           this.viewer = new module.PlanViewer3D(this.box);
           this.viewer.setShading(shadingPreference());
+          this.viewer.setWalking(walkingPreference());
           this.viewer.onRender = () => this.turnCompass();
           this.viewer.onWalkChange = (walking) => this.walkChanged(walking);
         }
