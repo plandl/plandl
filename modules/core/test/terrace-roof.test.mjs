@@ -1,0 +1,264 @@
+// node --test modules/core/test/*.test.mjs (after npm run build) — ROOF OVER: a roof on posts over a terrace (a veranda,
+// a covered patio, a porch): parsing, defaults, posts, the checks, and its heights for the 3D view.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { orientSource, parsePlan } from "@plandl/parser";
+import { resolvePlan, terraceRoofs, TERRACE_POST_SPACING, TERRACE_ROOF_HEIGHT, TERRACE_ROOF_MIN_HEIGHT, CARPORT_HEIGHT } from "@plandl/core";
+import { renderSvg } from "@plandl/renderer";
+
+const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
+
+function resolve(source) {
+  const parsed = parsePlan(source);
+  return resolvePlan(parsed.document, parsed.diagnostics);
+}
+
+/** Every diagnostic with one of these codes, as [code, message] pairs. */
+function found(source, ...codes) {
+  return resolve(source).diagnostics.filter((diagnostic) => codes.includes(diagnostic.code)).map((diagnostic) => [diagnostic.code, diagnostic.message]);
+}
+
+function errors(source) {
+  return resolve(source).diagnostics.filter((diagnostic) => diagnostic.severity === "error").map((diagnostic) => [diagnostic.code, diagnostic.message]);
+}
+
+// An 8 x 4m house with a 3m deep terrace along its bottom wall: 8.7 x 3m of ground, the house wall along its top.
+const HOUSE = [
+  "GRID LINES_X=[4m,8m] LINES_Y=[3m,7m]",
+  "TERRACE NAME=Veranda X=[0,2] Y=[0,1]",
+  "ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[1,2]",
+  "ROOM NAME=Kitchen TYPE=KITCHEN X=[1,2] Y=[1,2]",
+  "DOOR BETWEEN=[OUTSIDE,Living] SIDE=TOP WIDTH=1m",
+  "DOOR BETWEEN=[Veranda,Living] WIDTH=900mm",
+  "OPENING BETWEEN=[Living,Kitchen] WIDTH=1.6m",
+  "WINDOW WALL=Living_LEFT OFFSET=1m WIDTH=1.5m",
+  "WINDOW WALL=Kitchen_BOTTOM OFFSET=1m WIDTH=1.5m"
+];
+
+const strip = ({ location, posts, ...roof }) => roof;
+
+test("ROOF OVER covers a terrace: a lean-to falling away from the house unless TYPE says otherwise", () => {
+  const resolved = resolve(plan(...HOUSE, "ROOF OVER=Veranda"));
+  assert.deepEqual(errors(plan(...HOUSE, "ROOF OVER=Veranda")), []);
+  const veranda = resolved.terraces.find((terrace) => terrace.name === "Veranda");
+  assert.deepEqual(strip(veranda.roof), { type: "SHED", pitch: 10, overhang: 0, down: "BOTTOM" });
+  assert.deepEqual(veranda.roof.location, { line: 11, column: 1 });
+  // It is not the storey's roof: the house keeps its hip roof.
+  assert.equal(resolved.roofs, undefined);
+  // The house on its right: it falls to the left.
+  const side = plan("GRID LINES_X=[3m,8m] LINES_Y=[5m]", "TERRACE NAME=Deck X=[0,1] Y=[0,1]", "ROOF OVER=Deck PITCH=7", "ROOM NAME=Living TYPE=LIVING X=[1,2] Y=[0,1]", "DOOR BETWEEN=[OUTSIDE,Living] SIDE=TOP WIDTH=1m");
+  assert.deepEqual(strip(resolve(side).terraces[0].roof), { type: "SHED", pitch: 7, overhang: 0, down: "LEFT" });
+  // Written type, pitch, overhang and side.
+  assert.deepEqual(strip(resolve(plan(...HOUSE, "ROOF OVER=Veranda TYPE=HIP")).terraces[0].roof), { type: "HIP", pitch: 35, overhang: 0 });
+  assert.deepEqual(strip(resolve(plan(...HOUSE, "ROOF OVER=Veranda TYPE=FLAT")).terraces[0].roof), { type: "FLAT", pitch: 0, overhang: 0 });
+  assert.deepEqual(strip(resolve(plan(...HOUSE, "ROOF OVER=Veranda TYPE=GABLE PITCH=25 OVERHANG=300mm")).terraces[0].roof), { type: "GABLE", pitch: 25, overhang: 300 });
+  assert.deepEqual(strip(resolve(plan(...HOUSE, "ROOF OVER=Veranda DOWN=LEFT")).terraces[0].roof), { type: "SHED", pitch: 10, overhang: 0, down: "LEFT" });
+  // An open terrace has none.
+  assert.equal(resolve(plan(...HOUSE)).terraces[0].roof, undefined);
+});
+
+test("its posts stand along the open edges, no more than 4.5m apart, and none where the house wall carries the roof", () => {
+  const veranda = resolve(plan(...HOUSE, "ROOF OVER=Veranda")).terraces[0];
+  assert.equal(TERRACE_POST_SPACING, 4500);
+  const corners = veranda.roof.posts.map((post) => [post[0].x, post[0].y]).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  // The 8.7m bottom edge: two spans, a post in the middle; the side edges end at the house wall, which holds them.
+  assert.deepEqual(corners, [[-350, -350], [4000 - 60, -350], [8350 - 120, -350]]);
+  // A carport keeps its 6m spacing and its flat roof.
+  const carport = resolve(readFileSync("examples/carport.plandl", "utf8")).terraces.find((terrace) => terrace.name === "Carport");
+  assert.deepEqual(strip(carport.roof), { type: "FLAT", pitch: 0, overhang: 0 });
+  assert.deepEqual(carport.roof.posts, carport.carport.posts);
+  assert.equal(carport.roof.location, undefined);
+});
+
+test("ROOF OVER names a terrace on its storey, once", () => {
+  assert.deepEqual(errors(plan(...HOUSE, "ROOF OVER=Verandah")), [[
+    "UNKNOWN_ROOF_TERRACE",
+    "ROOF OVER=Verandah: OVER names the TERRACE the roof covers, and there is no terrace Verandah here. Did you mean Veranda? Terraces: Veranda."
+  ]]);
+  assert.deepEqual(errors(plan(...HOUSE, "ROOF OVER=Kitchen")), [[
+    "UNKNOWN_ROOF_TERRACE",
+    "ROOF OVER=Kitchen: OVER names the TERRACE the roof covers, and Kitchen is a room, and a room's roof is its storey's ROOF line. Terraces: Veranda."
+  ]]);
+  // Two roofs over one compound, even by its members' names.
+  const merged = [
+    "GRID LINES_X=[4m,8m] LINES_Y=[3m,7m]",
+    "TERRACE NAME=Veranda X=[0,1] Y=[0,1] MERGE=[East]",
+    "TERRACE NAME=East X=[1,2] Y=[0,1]",
+    "ROOM NAME=Living TYPE=LIVING X=[0,2] Y=[1,2]",
+    "DOOR BETWEEN=[OUTSIDE,Living] SIDE=TOP WIDTH=1m"
+  ];
+  assert.deepEqual(errors(plan(...merged, "ROOF OVER=Veranda", "ROOF OVER=East TYPE=FLAT")), [[
+    "DUPLICATE_ROOF",
+    "Veranda already has a ROOF on line 7: one ROOF OVER line covers a terrace and every terrace merged with it. Remove this one, or merge the two."
+  ]]);
+  assert.deepEqual(errors(plan(...merged, "ROOF OVER=East")), []);
+  assert.equal(resolve(plan(...merged, "ROOF OVER=East")).terraces.find((terrace) => terrace.name === "Veranda").roof.type, "SHED");
+  // On another storey.
+  const storeys = plan("GRID LINES_X=[4m] LINES_Y=[3m,7m]", "STOREY NAME=Ground", "TERRACE NAME=Patio X=[0,1] Y=[0,1]", "ROOM NAME=Hall X=[0,1] Y=[1,2]", "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=TOP WIDTH=1m", "STOREY NAME=Upper", "ROOM NAME=Bed X=[0,1] Y=[1,2]", "ROOF OVER=Patio");
+  assert.deepEqual(errors(storeys).map(([code]) => code), ["WRONG_STOREY"]);
+  // The storey's own ROOF line and a ROOF OVER do not clash.
+  assert.deepEqual(errors(plan(...HOUSE, "ROOF TYPE=GABLE", "ROOF OVER=Veranda")), []);
+});
+
+test("a roof over a terrace takes the ROOF line's parameters, and says which do not fit", () => {
+  assert.deepEqual(errors(plan(...HOUSE, "ROOF OVER=Veranda TYPE=HIP DOWN=LEFT")), [[
+    "CONFLICTING_PARAMETERS",
+    "ROOF OVER=Veranda TYPE=HIP takes no DOWN: DOWN is the side a SHED roof falls towards. Remove DOWN, or write TYPE=SHED."
+  ]]);
+  assert.deepEqual(errors(plan(...HOUSE, "ROOF OVER=Veranda TYPE=FLAT PITCH=5")), [[
+    "CONFLICTING_PARAMETERS",
+    "ROOF OVER=Veranda TYPE=FLAT takes no PITCH: a flat roof over a terrace covers its ground, with no slope. Remove PITCH."
+  ]]);
+  assert.deepEqual(errors(plan(...HOUSE, "ROOF OVER=Veranda TYPE=GABLE GABLES=[Veranda_LEFT]")), [[
+    "CONFLICTING_PARAMETERS",
+    "ROOF OVER=Veranda takes no GABLES: a TYPE=GABLE roof over a terrace has its gables at its short ends. Remove GABLES."
+  ]]);
+  assert.deepEqual(errors(plan(...HOUSE, "ROOF OVER=Veranda PITCH=2")).map(([code]) => code), ["ROOF_PITCH_RANGE"]);
+  assert.deepEqual(errors(plan(...HOUSE, "ROOF OVER=Veranda OVERHANG=1.2m")), [[
+    "ROOF_OVERHANG_RANGE",
+    "ROOF OVERHANG=1.2m is more than 1000mm: a roof over a terrace reaches at most 1m past its ground. Write OVERHANG=1000mm or less, or make the TERRACE larger."
+  ]]);
+  // ROOF= on the TERRACE line points to the ROOF line.
+  assert.deepEqual(errors(plan("GRID LINES_X=[4m] LINES_Y=[3m]", "TERRACE NAME=Patio X=[0,1] Y=[0,1] ROOF=SHED")), [[
+    "UNKNOWN_PARAMETER",
+    "A TERRACE takes no ROOF parameter: cover it with a ROOF line of its own, ROOF OVER=<the terrace's NAME>, which is a lean-to against the house unless it says TYPE=FLAT, HIP or GABLE."
+  ]]);
+});
+
+test("a lean-to falls to an open side, never into the house wall", () => {
+  assert.deepEqual(errors(plan(...HOUSE, "ROOF OVER=Veranda DOWN=TOP")), [[
+    "ROOF_DOWN_TO_WALL",
+    "ROOF OVER=Veranda DOWN=TOP falls towards TOP, and every edge of Veranda on that side is a wall of the house, which would take its rain. Write DOWN=BOTTOM, a side open to the air (open sides: BOTTOM, LEFT, RIGHT)."
+  ]]);
+});
+
+test("its posts count as walls for furniture and doors, and a barbecue does not stand under it", () => {
+  const source = plan(
+    ...HOUSE,
+    "ROOF OVER=Veranda",
+    "LOUNGER WALL=Veranda_BOTTOM OFFSET=3.7m WIDTH=700mm",
+    "BARBECUE WALL=Veranda_LEFT OFFSET=500mm PADDING=500mm WIDTH=600mm"
+  );
+  assert.deepEqual(found(source, "FURNITURE_OVERLAP", "MISPLACED_FIXTURE"), [
+    ["MISPLACED_FIXTURE", "BARBECUE on Veranda_LEFT stands in Veranda, under the roof over it (ROOF OVER=Veranda, line 11). A barbecue's smoke and carbon monoxide need the open air: put it on an open TERRACE or on the plot, away from the house wall, or remove the ROOF OVER line."],
+    ["FURNITURE_OVERLAP", "LOUNGER on Veranda_BOTTOM (OFFSET 3700mm, WIDTH 700mm) stands on the post on Veranda_BOTTOM, 4.35m along by 0.01 m²."]
+  ]);
+  // A post in a door's landing: the door moves along its wall, by so much one way or the other. A 9.7m porch, 950mm deep,
+  // has two posts between its corners.
+  const porch = plan(
+    "GRID LINES_X=[9m] LINES_Y=[600mm,5m]",
+    "TERRACE NAME=Porch X=[0,1] Y=[0,1]",
+    "ROOF OVER=Porch",
+    "ROOM NAME=Hall X=[0,1] Y=[1,2]",
+    "DOOR WALL=Hall_BOTTOM OFFSET=2.4m WIDTH=900mm",
+    "WINDOW WALL=Hall_TOP OFFSET=1m WIDTH=1.2m"
+  );
+  assert.deepEqual(found(porch, "CLEARANCE_BLOCKED"), [[
+    "CLEARANCE_BLOCKED",
+    "The post on Porch_BOTTOM, 3.23m along stands by 0.01 m² in the 800mm landing on the Porch side of the door on Hall_BOTTOM (OFFSET 2400mm-3300mm). Move the DOOR along its wall so the post stands beside it: OFFSET 494mm more, or 527mm less."
+  ]]);
+  assert.deepEqual(found(porch.replace("OFFSET=2.4m", "OFFSET=2894mm"), "CLEARANCE_BLOCKED"), []);
+  assert.deepEqual(found(porch.replace("OFFSET=2.4m", "OFFSET=1873mm"), "CLEARANCE_BLOCKED"), []);
+  // An open terrace takes a barbecue.
+  assert.deepEqual(found(plan(...HOUSE, "BARBECUE WALL=Veranda_LEFT OFFSET=500mm PADDING=500mm WIDTH=600mm"), "MISPLACED_FIXTURE"), []);
+});
+
+test("a ROOF OVER a terrace the storey above stands over covers nothing", () => {
+  // The upper storey's West room reaches out over the loggia's cells: only the 350mm lip of its ground stays open.
+  const source = (west) => plan(
+    "GRID LINES_X=[3m,7m,10m] LINES_Y=[2m,3.2m,5.2m]",
+    "STOREY NAME=Ground HEIGHT=3m",
+    "ROOM NAME=Hall X=[0,1] Y=[0,2]",
+    "ROOM NAME=Below X=[1,2] Y=[0,1]",
+    "ROOM NAME=East X=[2,3] Y=[0,2]",
+    "STAIR NAME=Stair X=[1,2] Y=[1,2] UP=RIGHT",
+    "TERRACE NAME=Loggia X=[0,1] Y=[2,3]",
+    "ROOF OVER=Loggia",
+    "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=LEFT WIDTH=1m",
+    "DOOR BETWEEN=[Loggia,Hall] WIDTH=900mm",
+    "DOOR BETWEEN=[Hall,Below] WIDTH=800mm",
+    "DOOR BETWEEN=[Below,East] WIDTH=800mm",
+    "OPENING BETWEEN=[Hall,Stair] WIDTH=900mm",
+    "STOREY NAME=Upper HEIGHT=3m",
+    west,
+    "ROOM NAME=Above X=[1,2] Y=[0,1]",
+    "ROOM NAME=Landing X=[2,3] Y=[0,2]",
+    "OPENING BETWEEN=[Landing,Stair] WIDTH=900mm",
+    "DOOR BETWEEN=[Landing,Above] WIDTH=800mm",
+    "DOOR BETWEEN=[Above,West] WIDTH=800mm"
+  );
+  assert.deepEqual(found(source("ROOM NAME=West X=[0,1] Y=[0,3] OVERHANG=TRUE"), "ROOF_NOTHING_TO_COVER"), [[
+    "ROOF_NOTHING_TO_COVER",
+    "ROOF OVER=Loggia covers nothing: STOREY Upper stands over all of Loggia, and its floor is the roof there. Remove the ROOF line."
+  ]]);
+  assert.deepEqual(found(source("ROOM NAME=West X=[0,1] Y=[0,2]"), "ROOF_NOTHING_TO_COVER"), []);
+});
+
+test("plandl orient turns a lean-to's DOWN with the plan", () => {
+  assert.match(orientSource(plan(...HOUSE, "ROOF OVER=Veranda DOWN=LEFT"), 1), /^ROOF OVER=Veranda DOWN=TOP$/m);
+});
+
+test("its heights: eaves 2.4m up over the posts, coming down to 2.1m and flattening to stay under the house's eaves", () => {
+  assert.equal(TERRACE_ROOF_HEIGHT, 2400);
+  assert.equal(TERRACE_ROOF_MIN_HEIGHT, 2100);
+  // Against a single storey with a 35° hip roof, eaves 400mm out: the eaves' underside is at 3000 - 400 tan 35° = 2720mm,
+  // and the lean-to's top keeps 50mm under it. At 10° from 2.4m it would reach 3.08m, so its eaves come down to 2.1m
+  // and it flattens to fit.
+  const [lean] = terraceRoofs(resolve(plan(...HOUSE, "ROOF OVER=Veranda")));
+  assert.equal(lean.type, "SHED");
+  assert.equal(lean.eaves, 2100);
+  assert.ok(Math.abs(lean.limit - (3000 - 400 * Math.tan((35 * Math.PI) / 180) - 50)) < 1e-6);
+  assert.equal(lean.pitch, 7.9);
+  assert.ok(lean.top <= lean.limit && lean.top > lean.limit - 5);
+  assert.deepEqual(lean.kinds, [["eave", "eave", "abut", "eave"]]);
+  // Under a flat roof, the house wall runs up to the storey's top: the lean-to has room to keep its eaves.
+  const [underFlat] = terraceRoofs(resolve(plan(...HOUSE, "ROOF TYPE=FLAT", "ROOF OVER=Veranda PITCH=5")));
+  assert.equal(underFlat.eaves, 2400);
+  assert.equal(underFlat.pitch, 5);
+  // Against a storey above, it stays 150mm under that storey's sills: 3000 + 900 - 150.
+  const twoStorey = plan(
+    "GRID LINES_X=[4m,8m] LINES_Y=[3m,7m]",
+    "STOREY NAME=Ground",
+    "TERRACE NAME=Veranda X=[0,2] Y=[0,1]",
+    "ROOF OVER=Veranda",
+    "ROOM NAME=Living TYPE=LIVING X=[0,2] Y=[1,2]",
+    "DOOR BETWEEN=[OUTSIDE,Living] SIDE=TOP WIDTH=1m",
+    "STOREY NAME=Upper",
+    "ROOM NAME=Bed TYPE=BEDROOM X=[0,2] Y=[1,2]"
+  );
+  const [high] = terraceRoofs(resolve(twoStorey));
+  assert.equal(high.limit, 3750);
+  assert.equal(high.eaves, 2400);
+  assert.equal(high.pitch, 10);
+  // On its own it keeps its pitch and its eaves, and nothing limits it.
+  const [alone] = terraceRoofs(resolve(plan("GRID LINES_X=[4m] LINES_Y=[4m]", "TERRACE NAME=Gazebo X=[0,1] Y=[0,1]", "ROOF OVER=Gazebo TYPE=HIP PITCH=30")));
+  assert.deepEqual([alone.type, alone.pitch, alone.eaves, alone.limit], ["HIP", 30, 2400, undefined]);
+  // Half the 4.7m square at 30°, and the roof's 150mm build-up square to its slope.
+  assert.ok(Math.abs(alone.top - (2400 + 2350 * Math.tan(Math.PI / 6) + 150 / Math.cos(Math.PI / 6))) < 1e-6);
+  // A carport's flat roof stays at its 2.4m.
+  const [carport] = terraceRoofs(resolve(readFileSync("examples/carport.plandl", "utf8")));
+  assert.deepEqual([carport.type, carport.eaves], ["FLAT", CARPORT_HEIGHT]);
+});
+
+test("the drawing shows a covered terrace as a carport: a darker floor, its open edges dashed, and its posts", () => {
+  const open = renderSvg(resolve(plan(...HOUSE)));
+  const covered = renderSvg(resolve(plan(...HOUSE, "ROOF OVER=Veranda")));
+  const dashed = (svg) => (svg.match(/stroke-dasharray="120 70"/g) ?? []).length;
+  assert.equal(dashed(open), 0);
+  assert.equal(dashed(covered), 3);
+  assert.ok(covered.includes('fill="#e2e8f0"') && !open.includes('fill="#e2e8f0"'));
+  // With OVERHANG the roof's edge is drawn out past the ground, and the ground's edges are plain.
+  const out = renderSvg(resolve(plan(...HOUSE, "ROOF OVER=Veranda OVERHANG=500mm")));
+  assert.equal(dashed(out), 3);
+  assert.ok(out.includes('stroke="#718096" stroke-width="18"'));
+  // The same plan draws the same.
+  assert.equal(renderSvg(resolve(plan(...HOUSE, "ROOF OVER=Veranda"))), covered);
+});
+
+test("the veranda example checks clean", () => {
+  const resolved = resolve(readFileSync("examples/veranda.plandl", "utf8"));
+  assert.deepEqual(resolved.diagnostics, []);
+  const shapes = terraceRoofs(resolved).map((shape) => [shape.terrace.name, shape.type, shape.pitch, shape.eaves]);
+  assert.deepEqual(shapes, [["Veranda", "SHED", 6.8, 2100], ["Pavilion", "HIP", 30, 2400]]);
+});

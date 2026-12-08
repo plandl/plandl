@@ -105,6 +105,33 @@ Its [ground](#a-terraces-ground), and the roof over it, reach past its grid line
 
 A carport is a `TYPE` on `TERRACE` rather than a command of its own because it adds nothing a terrace lacks in geometry. Merging, doors, inference, and areas all stay as they are. Like a room's `TYPE`, it only says what the space is for, and that is what the carport checks need to know.
 
+### Covered terraces
+
+```plandl
+TERRACE NAME=Veranda X=[1,3] Y=[2,3]
+ROOF OVER=Veranda                          # a lean-to against the house, falling away from it at 10°
+TERRACE NAME=Pavilion X=[2,3] Y=[0,1]
+ROOF OVER=Pavilion TYPE=HIP PITCH=30       # a free-standing hipped roof on four posts
+```
+
+`ROOF OVER=` puts a roof on posts over a terrace: a veranda, a covered patio, a porch, a pavilion. `OVER` names the `TERRACE`, and the line takes the [`ROOF`](#roofs) line's other parameters, which here describe that roof alone and leave the storey's roof as it is:
+
+```plandl
+ROOF OVER=Terrace [TYPE=SHED|FLAT|HIP|GABLE] [PITCH=10] [OVERHANG=0] [DOWN=TOP|BOTTOM|LEFT|RIGHT]
+```
+
+- `TYPE=SHED`, the default, is a lean-to: one slope falling towards `DOWN`. Without `DOWN` it falls away from the house, to the side opposite the one where most of the terrace meets the house wall, and a free-standing terrace falls towards `BOTTOM`. A `DOWN` towards a side that is all house wall is `ROOF_DOWN_TO_WALL`, which names the open sides.
+- `TYPE=FLAT` is a flat roof, as a carport's: no parapet, and no `PITCH`, `OVERHANG`, or `DOWN`.
+- `TYPE=HIP` slopes up from every edge, and `TYPE=GABLE` has gables at its short ends. Both take no `DOWN` or `GABLES`.
+- `PITCH` is 10° for `SHED` and 35° for `HIP` and `GABLE`, from 5 to 60.
+- `OVERHANG` is how far the roof reaches past the terrace's ground, from 0, the default, to 1 m. Where the terrace meets the house, the roof stops at the wall.
+
+The roof covers the terrace's [ground](#a-terraces-ground), 350 mm past its open grid lines, and every terrace [merged](#compound-rooms) with it, so one `ROOF OVER` line, naming any of them, covers the compound; a second is `DUPLICATE_ROOF`. It stands on 120 mm posts along the open edges, one at each corner and more where an edge is longer than 4.5 m. Where the terrace meets a wall of the house, the wall carries the roof and no post stands there. The drawing shades the covered ground and dashes its open edges, the roof's edge overhead, as for a carport; with an `OVERHANG` the dashed line is the roof's edge, out past the ground. The terrace stays outdoor ground: it is not part of the net floor area, and a door from it on the first storey is an entrance.
+
+In the [3D view](../3d-view/) the eaves stand 2.4 m above the terrace. A lean-to against the house stays under it: its top keeps 50 mm below the underside of the house's eaves, or 150 mm below the sills of the storey above where that storey's wall stands over it. To fit, its eaves come down to 2.1 m, and then its slope flattens. Below 15° the roof is a metal sheet, from 15° tiles. `TYPE=CARPORT` terraces have a flat roof without a `ROOF` line; `ROOF OVER=` a carport gives it another.
+
+A post is as solid as a wall: furniture on one is `FURNITURE_OVERLAP`, and a post in a door's landing or a piece of furniture's clearance is `CLEARANCE_BLOCKED`, which gives the `OFFSET` that moves the door or the furniture beside it. A `BARBECUE` under the roof is `MISPLACED_FIXTURE`. `OVER` must name a terrace on the `ROOF` line's own storey (`UNKNOWN_ROOF_TERRACE`, `WRONG_STOREY`), and `check` warns when the storey above already stands over the whole terrace (`ROOF_NOTHING_TO_COVER`). `plandl orient` turns `DOWN` with the plan. The [veranda example](../../examples/veranda/) has a lean-to and a pavilion, and the [Defaults](../defaults/#covered-terraces) page gives the sizes and their sources.
+
 ### Saunas
 
 ```plandl
@@ -189,7 +216,7 @@ A `TREE` or `BUSH` is round: `WIDTH` is how far it spreads, a tree's crown, and 
 
 `FLOWERS` is a flower bed or border: `WIDTH` along the fence and `DEPTH` out from it, 1000 mm by default.
 
-A `BARBECUE` is a grill, 600 mm deep: below 900 mm `WIDTH` it is drawn as a round kettle grill, wider as a gas grill with side shelves. It stands in the open air, on an open terrace or on the plot; in a `ROOM` or under a carport's roof it is `MISPLACED_FIXTURE`. Anything that burns keeps 600 mm from it on every side and round its corners, as grill manuals ask. A bush or a tree's crown there is `CLEARANCE_BLOCKED`. A house wall there is `CLEARANCE_INTO_WALL`, which gives the `PADDING` to write. On a terrace against the house, `PADDING` counts from the wall's outer face, so a barbecue backed onto the house needs `PADDING=600mm`. Where a fire code asks more, as US codes ask 10 ft (3 m) at a block of flats, write it with `CLEARANCE`.
+A `BARBECUE` is a grill, 600 mm deep: below 900 mm `WIDTH` it is drawn as a round kettle grill, wider as a gas grill with side shelves. It stands in the open air, on an open terrace or on the plot; in a `ROOM`, or under a carport's roof or a [covered terrace's](#covered-terraces), it is `MISPLACED_FIXTURE`. Anything that burns keeps 600 mm from it on every side and round its corners, as grill manuals ask. A bush or a tree's crown there is `CLEARANCE_BLOCKED`. A house wall there is `CLEARANCE_INTO_WALL`, which gives the `PADDING` to write. On a terrace against the house, `PADDING` counts from the wall's outer face, so a barbecue backed onto the house needs `PADDING=600mm`. Where a fire code asks more, as US codes ask 10 ft (3 m) at a block of flats, write it with `CLEARANCE`.
 
 ### Compound rooms
 
@@ -300,7 +327,7 @@ VOID NAME=LivingVoid X=[0,1] Y=[2,3]
 
 Every part of a storey with nothing above it has a roof: its rooms, stairs, and voids, less whatever the storey above stands on. Where open air is outside, the roof's edge is an eave, standing out past the outer wall. Where a room or terrace of the storey above is outside, the roof stops there and leans against that storey's wall, made flatter if need be so it stays below the sills of the windows above. The roof is drawn in the [3D view](../3d-view/); the plan drawing does not show it.
 
-`ROOF` says what that roof is. Write it under its `STOREY`, or anywhere in a plan without storeys, at most once per storey. A storey without one has a hip roof at 35° with its eaves 400 mm out:
+`ROOF` says what that roof is. Write it under its `STOREY`, or anywhere in a plan without storeys, at most once per storey. A `ROOF` line with `OVER=` is not the storey's roof but one on posts over a terrace: see [Covered terraces](#covered-terraces). A storey without one has a hip roof at 35° with its eaves 400 mm out:
 
 ```plandl
 ROOF [TYPE=HIP|GABLE|SHED|FLAT] [PITCH=35] [OVERHANG=400mm] [DOWN=TOP|BOTTOM|LEFT|RIGHT] [GABLES=[Room_SIDE,...]]

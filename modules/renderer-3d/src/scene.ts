@@ -1,8 +1,6 @@
 import {
   allSpaces,
   attachedParts,
-  CARPORT_HEIGHT,
-  CARPORT_ROOF_THICKNESS,
   CURTAIN_DEPTH,
   DEFAULT_STOREY_HEIGHT,
   DOOR_LEAF_THICKNESS,
@@ -32,14 +30,15 @@ import {
   windowGlass,
   defaultPitch,
   ROOF_OVERHANG,
-  roofOutlines
+  roofOutlines,
+  terraceRoofs
 } from "@plandl/core";
-import type { FurnitureType, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType } from "@plandl/core";
+import type { FurnitureType, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core";
 import { headlightPools } from "./car.js";
 import { chairsOf, furnitureParts, LocalFrame } from "./furniture.js";
 import { area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
-import { buildRoofs } from "./roof.js";
-import type { RoofMaterial, RoofOptions } from "./roof.js";
+import { buildRoofs, buildTerraceRoof } from "./roof.js";
+import type { RoofMaterial, RoofOptions, RoofRegion, RoofSurface } from "./roof.js";
 
 // The 3D model of a plan, as plain data: every solid is a floor polygon (plan millimetres, X right, Y up) raised
 // between two heights (Z up, 0 at the first storey's floor). It is built from the resolved plan, never from the SVG,
@@ -285,6 +284,40 @@ const ROOF_MATERIALS: Readonly<Record<RoofMaterial, Material>> = {
 };
 /** The surfaces whose texture runs along the eaves and up the slope; the rest are laid flat like the walls. */
 const TEXTURED_ALONG: ReadonlySet<RoofMaterial> = new Set(["tiles", "soffit", "fascia"]);
+
+/**
+ * A roof over a terrace flatter than this is sheet (metal or polycarbonate), drawn as a flat roof is; steeper, it is
+ * tiled like the house. Interlocking tiles ask at least 15° (BS 5534 and makers' minimums are 12.5-17.5°).
+ */
+const TILED_PITCH = 15;
+
+/** A terrace's pitched roof, or none when the skeleton cannot roof its outline: it is then flat. */
+function terraceRegion(shape: TerraceRoofShape): RoofRegion | undefined {
+  try {
+    const region = buildTerraceRoof(shape);
+    return region.surfaces.length > 0 ? region : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The height of a roof's underside (its soffit) over a point, or undefined when the soffit is not over it. */
+function undersideAt(surfaces: readonly RoofSurface[], at: Point): number | undefined {
+  const soffit = surfaces.find((surface) => surface.material === "soffit");
+  if (!soffit) return undefined;
+  const p = soffit.positions;
+  for (let k = 0; k + 8 < p.length; k += 9) {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = p.slice(k, k + 9) as [number, number, number, number, number, number, number, number, number];
+    const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+    if (Math.abs(det) < 1e-9) continue;
+    const u = ((by - cy) * (at.x - cx) + (cx - bx) * (at.y - cy)) / det;
+    const v = ((cy - ay) * (at.x - cx) + (ax - cx) * (at.y - cy)) / det;
+    const w = 1 - u - v;
+    if (u < -1e-6 || v < -1e-6 || w < -1e-6) continue;
+    return u * az + v * bz + w * cz;
+  }
+  return undefined;
+}
 
 /** Rounds a height to a tenth of a millimetre, like tidy() does footprints. */
 function round(value: number): number {
@@ -1053,6 +1086,9 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     });
   });
 
+  // The roofs over carports and covered terraces (ROOF OVER), with their heights (core terraceRoofs()).
+  const coverShapes = terraceRoofs(plan);
+
   storeys.forEach((storey, index) => {
     const L = storey.elevation;
     const top = levels[index + 1]! - SLAB_THICKNESS;
@@ -1253,19 +1289,53 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       }
     }
 
-    // Carports: posts, and a roof over the whole compound.
-    for (const space of part.terraces) {
-      space.carport?.posts.forEach((post, postIndex) => {
-        add({ id: `carport:${space.name}:post:${postIndex}`, kind: "post", material: "post", storey: index, footprint: post, bottom: L, top: L + CARPORT_HEIGHT });
+    // Carports and covered terraces: a roof over the whole compound, on posts along its open edges. A flat roof is a
+    // slab over the ground, which reaches past its grid lines as the outer walls do; a pitched one slopes up from the
+    // eaves and stops against the house wall it leans on (roof.ts). Each post reaches up to the roof's underside.
+    let carportPiece = 0;
+    for (const root of part.terraces) {
+      const shapes = coverShapes.filter((shape) => shape.terrace.name === root.name && shape.storey === index);
+      if (shapes.length === 0) continue;
+      const carport = root.terraceType === "CARPORT";
+      const prefix = carport ? "carport" : "terrace-roof";
+      const regions: RoofRegion[] = [];
+      for (const shape of shapes) {
+        const region = shape.type === "FLAT" || options.roof === false ? undefined : terraceRegion(shape);
+        if (region) {
+          regions.push(region);
+          const surfaces: Surface[] = region.surfaces.map((surface) => ({
+            material: surface.material === "tiles" && shape.pitch < TILED_PITCH ? "roof" : ROOF_MATERIALS[surface.material],
+            positions: surface.positions.map(round),
+            ...(TEXTURED_ALONG.has(surface.material) ? { uvs: surface.uvs.map((value) => Math.round(value * 1e4) / 1e4 + 0) } : {})
+          }));
+          const zs = surfaces.flatMap((surface) => surface.positions.filter((_, k) => k % 3 === 2));
+          add({
+            id: `${prefix}:${root.name}:roof:${regions.length - 1}`,
+            kind: "roof",
+            material: shape.pitch < TILED_PITCH ? "roof" : "roof-tile",
+            storey: index,
+            ceiling: true,
+            footprint: region.eaves[0]!,
+            bottom: Math.min(...zs),
+            top: Math.max(...zs),
+            surfaces
+          });
+          continue;
+        }
+        const pieces = part.terraces.filter((terrace) => terrace.compound === root.name)
+          .flatMap((terrace) => terrace.outline ? terrace.outline.pieces : [rectangle(terrace.bounds.minX, terrace.bounds.minY, terrace.bounds.maxX, terrace.bounds.maxY)]);
+        pieces.forEach((rect, pieceIndex) => {
+          const id = carport ? `carport:${storey.name ?? ""}:roof:${carportPiece++}` : `${prefix}:${root.name}:slab:${pieceIndex}`;
+          add({ id, kind: "carport-roof", material: "roof", sides: "post", storey: index, ceiling: true, footprint: rect, bottom: shape.eaves, top: shape.eaves + shape.thickness });
+        });
+      }
+      const eaves = Math.min(...shapes.map((shape) => shape.eaves));
+      (root.roof?.posts ?? []).forEach((post, postIndex) => {
+        const middle = { x: post.reduce((sum, p) => sum + p.x, 0) / post.length, y: post.reduce((sum, p) => sum + p.y, 0) / post.length };
+        const under = regions.map((region) => undersideAt(region.surfaces, middle)).find((z) => z !== undefined);
+        add({ id: `${prefix}:${root.name}:post:${postIndex}`, kind: "post", material: "post", storey: index, footprint: post, bottom: L, top: under ?? eaves });
       });
     }
-    // The roof covers the carport's ground, which reaches past its grid lines as the outer walls do.
-    const carportCells = part.terraces.filter((terrace) => terrace.terraceType === "CARPORT")
-      .flatMap((terrace) => terrace.outline ? terrace.outline.pieces : [rectangle(terrace.bounds.minX, terrace.bounds.minY, terrace.bounds.maxX, terrace.bounds.maxY)])
-      .map((rect) => ({ rect }));
-    carportCells.forEach(({ rect }, roofIndex) => {
-      add({ id: `carport:${storey.name ?? ""}:roof:${roofIndex}`, kind: "carport-roof", material: "roof", sides: "post", storey: index, ceiling: true, footprint: rect, bottom: L + CARPORT_HEIGHT, top: L + CARPORT_HEIGHT + CARPORT_ROOF_THICKNESS });
-    });
 
     // Stairs: each tread a solid block, one riser above the last; the head is the floor of the storey above.
     for (const stair of part.stairs) {

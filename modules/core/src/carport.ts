@@ -31,12 +31,13 @@ function samePoint(a: Point, b: Point): boolean {
 }
 
 /**
- * The posts of a carport compound and its widest way in. Its edges are the edges of its members' ground (their
- * outlines, which reach past the grid lines as the outer walls do), less those between two members. An open edge,
- * one not against a wall of the building, carries posts: at each end, unless a wall of the building meets it there
- * and carries the roof, and evenly between, so no span is longer than CARPORT_POST_SPACING.
+ * The posts of a carport compound, or of a terrace a ROOF OVER covers, and its widest way in. Its edges are the edges
+ * of its members' ground (their outlines, which reach past the grid lines as the outer walls do), less those between
+ * two members. An open edge, one not against a wall of the building, carries posts: at each end, unless a wall of the
+ * building meets it there and carries the roof, and evenly between, so no span is longer than `spacing`
+ * (CARPORT_POST_SPACING for a carport, TERRACE_POST_SPACING for a covered terrace).
  */
-export function carportFrame(members: ResolvedRoom[]): ResolvedCarport {
+export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_POST_SPACING): ResolvedCarport {
   const edges: Edge[] = [];
   for (const member of members) {
     for (const edge of member.outline?.edges ?? []) {
@@ -90,7 +91,7 @@ export function carportFrame(members: ResolvedRoom[]): ResolvedCarport {
   const spans: Array<{ run: Run; low: number; high: number }> = [];
   for (const run of runs) {
     const length = run.to - run.from;
-    const count = Math.max(1, Math.ceil(length / CARPORT_POST_SPACING - EPSILON));
+    const count = Math.max(1, Math.ceil(length / spacing - EPSILON));
     const size = Math.min(CARPORT_POST, length);
     for (let index = 0; index <= count; index += 1) {
       if (index === 0 && held(run, run.from)) continue;

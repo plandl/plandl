@@ -319,10 +319,14 @@ export type RoofType = (typeof ROOF_TYPES)[number];
 
 /**
  * ROOF TYPE=GABLE PITCH=40 OVERHANG=500mm: the roof over the parts of its storey with nothing above them. One per
- * storey, written under its STOREY; without one, a storey's roof is a hip roof with the defaults.
+ * storey, written under its STOREY; without one, a storey's roof is a hip roof with the defaults. ROOF OVER=Veranda:
+ * a roof on posts over a terrace (a veranda, a covered patio, a porch), a lean-to against the house unless TYPE says
+ * otherwise.
  */
 export interface RoofDefinition extends DefinitionBase {
   kind: "roof";
+  /** OVER: the terrace (or carport) this roof covers, instead of its storey. */
+  over?: string;
   type?: RoofType;
   /** Degrees from horizontal, a plain number. */
   pitch?: Scalar;
@@ -418,8 +422,10 @@ export interface ResolvedRoom {
   roomType?: RoomType;
   /** TERRACE TYPE=CARPORT, on every member of a carport compound. */
   terraceType?: TerraceType;
-  /** A carport's roof and posts, on the compound's root only. */
+  /** A carport's posts and its way in, on the compound's root only. */
   carport?: ResolvedCarport;
+  /** The roof over a carport or a covered terrace (ROOF OVER), with its posts, on the compound's root only. */
+  roof?: ResolvedTerraceRoof;
   /**
    * A terrace's (or carport's) ground: its cells, reaching past its grid lines as the outer walls do. Present on every
    * terrace member; `bounds` stays its grid rectangle.
@@ -452,6 +458,25 @@ export interface ResolvedCarport {
   posts: Point[][];
   /** The widest clear way in for a car: the longest gap between posts (or a post and a wall) on an edge to the outside, mm. 0 when none. */
   entry: number;
+}
+
+/**
+ * The roof over a terrace compound: a carport's (flat unless a ROOF OVER line says otherwise) or a terrace's that a
+ * ROOF OVER line covers. It covers the ground, out to OVERHANG past its open edges, and stands on posts there as a
+ * carport's does; the house wall carries it where it meets the house. Its heights are not part of the language: see
+ * terraceRoofs() in roofs.ts.
+ */
+export interface ResolvedTerraceRoof {
+  type: RoofType;
+  /** Degrees from horizontal, as written or the type's default; 0 for FLAT. The 3D view may make it flatter (roofs.ts). */
+  pitch: number;
+  /** How far the roof reaches past the ground's open edges, mm. */
+  overhang: number;
+  /** SHED: the side it falls towards, away from the house unless DOWN says otherwise. */
+  down?: WallSide;
+  posts: Point[][];
+  /** The ROOF OVER line; absent on a carport without one. */
+  location?: SourceLocation;
 }
 
 /** What lies beyond a stretch of a terrace's edge. MEMBER: another member of the same compound terrace. */

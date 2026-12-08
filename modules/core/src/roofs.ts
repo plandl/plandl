@@ -1,9 +1,10 @@
 import { DEFAULT_STOREY_HEIGHT, ROOF_OVERHANG, ROOF_PITCH, ROOF_SHED_PITCH } from "./defaults.js";
+import { CARPORT_HEIGHT, TERRACE_ROOF_GAP, TERRACE_ROOF_HEIGHT, TERRACE_ROOF_MIN_HEIGHT, TERRACE_ROOF_THICKNESS, WINDOW_SILL } from "./heights.js";
 import { spaceOutline } from "./half.js";
-import { anticlockwise, subtractConvex } from "./polygons.js";
-import { unionOutline } from "./skeleton.js";
+import { anticlockwise, area as polygonArea, subtractConvex } from "./polygons.js";
+import { straightSkeleton, unionOutline } from "./skeleton.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
-import type { Diagnostic, GableWall, Point, ResolvedPlan, ResolvedRoof, ResolvedRoom, WallName } from "./types.js";
+import type { Diagnostic, GableWall, Point, ResolvedPlan, ResolvedRoof, ResolvedRoom, RoofType, WallName, WallSide } from "./types.js";
 
 // Where the roofs go, and the ROOF checks that need their shape. Over each storey, the part with nothing above it is
 // roofed: its rooms, stairs and voids, less whatever the storey above stands on. Its outline runs on the grid, and
@@ -307,4 +308,238 @@ export function checkRoofs(plan: ResolvedPlan): Diagnostic[] {
 
 function m(value: number): string {
   return `${Number((value / 1000).toFixed(2))}m`;
+}
+
+/**
+ * A roof over a terrace compound (a carport's, or one a ROOF OVER line puts over a terrace), with its heights. The
+ * language says nothing about heights, so these are for the 3D view: the roof's eaves, over the posts on its open
+ * edges, are TERRACE_ROOF_HEIGHT up (a carport's CARPORT_HEIGHT), and it rises from them at its pitch. Where it leans on
+ * a wall of the house its top stays TERRACE_ROOF_GAP under the house's eaves, or 150mm under the sills of the windows
+ * of the storey above where that storey's wall stands on it: first its eaves come down, to TERRACE_ROOF_MIN_HEIGHT at
+ * the lowest, then it is made flatter.
+ */
+export interface TerraceRoofShape {
+  /** The compound's root. */
+  terrace: ResolvedRoom;
+  /** The storey it stands on (its index, lowest first), and that storey's floor level, mm. */
+  storey: number;
+  floor: number;
+  /** The ground's outline: the outer ring anticlockwise, then any holes clockwise, the ground on the left. */
+  rings: Point[][];
+  /** Each edge's kind: abut where a wall of the house carries the roof, eave where it is open. */
+  kinds: RoofEdgeKind[][];
+  type: RoofType;
+  /** Degrees, after any flattening; 0 for FLAT. */
+  pitch: number;
+  overhang: number;
+  down: WallSide;
+  thickness: number;
+  /** The underside of the roof at the edge of the ground's open edges, over the posts: a level, mm. */
+  eaves: number;
+  /** The top of the roof at its highest, mm. */
+  top: number;
+  /** The most the top may reach where the roof leans on the house; absent for a roof standing on its own. */
+  limit?: number;
+}
+
+const ROOF_GROUND_SIDES: ReadonlyArray<[WallSide, Point]> = [["TOP", { x: 0, y: 1 }], ["BOTTOM", { x: 0, y: -1 }], ["LEFT", { x: -1, y: 0 }], ["RIGHT", { x: 1, y: 0 }]];
+
+/** Every roofed terrace compound of a plan (not the plans a site places), with its shape and heights. */
+export function terraceRoofs(plan: ResolvedPlan): TerraceRoofShape[] {
+  const storeys = plan.storeys
+    ? plan.storeys.map((storey) => ({ name: storey.name as string | undefined, part: storeyPlan(plan, storey.name), floor: storey.elevation, top: storey.elevation + storey.height }))
+    : [{ name: undefined as string | undefined, part: plan, floor: 0, top: DEFAULT_STOREY_HEIGHT }];
+  const shapes: TerraceRoofShape[] = [];
+  storeys.forEach((storey, index) => {
+    const above = index + 1 < storeys.length ? allSpaces(storeys[index + 1]!.part) : [];
+    for (const root of storey.part.terraces) {
+      if (!root.roof || root.compound !== root.name) continue;
+      const members = storey.part.terraces.filter((space) => space.compound === root.name);
+      const pieces = members.flatMap((member) => member.outline?.pieces ?? []);
+      if (pieces.length === 0) continue;
+      const edges = members.flatMap((member) => (member.outline?.edges ?? []).filter((edge) => edge.beyond !== "MEMBER"));
+      for (const group of ringGroups(unionOutline(pieces))) {
+        const { rings, kinds } = groundKinds(group, edges);
+        shapes.push(fitTerraceRoof(plan, root, index, storey, above, rings, kinds));
+      }
+    }
+  });
+  return shapes;
+}
+
+/** Splits the ground's outline where what lies beyond it changes: a wall of the house (abut), or open (eave). */
+function groundKinds(rings: Point[][], edges: ReadonlyArray<{ start: Point; end: Point; beyond: string }>): { rings: Point[][]; kinds: RoofEdgeKind[][] } {
+  const outRings: Point[][] = [];
+  const outKinds: RoofEdgeKind[][] = [];
+  const kindAt = (point: Point): RoofEdgeKind => {
+    for (const edge of edges) {
+      const length = Math.hypot(edge.end.x - edge.start.x, edge.end.y - edge.start.y);
+      if (length < 1e-6) continue;
+      const ux = (edge.end.x - edge.start.x) / length;
+      const uy = (edge.end.y - edge.start.y) / length;
+      const along = (point.x - edge.start.x) * ux + (point.y - edge.start.y) * uy;
+      const off = Math.abs((point.x - edge.start.x) * uy - (point.y - edge.start.y) * ux);
+      if (off < 1 && along > -1 && along < length + 1) return edge.beyond === "BUILDING" ? "abut" : "eave";
+    }
+    return "eave";
+  };
+  const stops = edges.flatMap((edge) => [edge.start, edge.end]);
+  for (const ring of rings) {
+    const points: Point[] = [];
+    const kinds: RoofEdgeKind[] = [];
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length]!;
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      const ux = (b.x - a.x) / length;
+      const uy = (b.y - a.y) / length;
+      const cuts = [0, length, ...stops.map((p) => ({ s: (p.x - a.x) * ux + (p.y - a.y) * uy, off: (p.x - a.x) * uy - (p.y - a.y) * ux }))
+        .filter(({ s, off }) => Math.abs(off) < 1 && s > 1 && s < length - 1).map(({ s }) => s)];
+      const sorted = [...new Set(cuts.map((s) => Math.round(s * 1000) / 1000))].sort((p, q) => p - q);
+      for (let k = 0; k + 1 < sorted.length; k += 1) {
+        const mid = (sorted[k]! + sorted[k + 1]!) / 2;
+        const kind = kindAt({ x: a.x + ux * mid, y: a.y + uy * mid });
+        const start = { x: a.x + ux * sorted[k]!, y: a.y + uy * sorted[k]! };
+        if (kinds.length > 0 && kinds.at(-1) === kind && collinear(points.at(-1)!, start, ux, uy)) continue;
+        points.push(start);
+        kinds.push(kind);
+      }
+    });
+    if (kinds.length > 1 && kinds[0] === kinds.at(-1)) {
+      const last = points.at(-1)!;
+      const first = points[0]!;
+      const second = points[1]!;
+      const ux = second.x - first.x;
+      const uy = second.y - first.y;
+      if (Math.abs((first.x - last.x) * uy - (first.y - last.y) * ux) < 1e-6 * Math.hypot(ux, uy) * Math.hypot(first.x - last.x, first.y - last.y)) {
+        points.shift();
+        kinds.shift();
+      }
+    }
+    outRings.push(points);
+    outKinds.push(kinds);
+  }
+  return { rings: outRings, kinds: outKinds };
+}
+
+/** Which edges of a terrace roof slope up from their eave: every open edge, or for a lean-to the open edges facing DOWN. */
+export function terraceRoofSlopes(rings: Point[][], kinds: RoofEdgeKind[][], type: RoofType, down: WallSide): boolean[][] {
+  const want = ROOF_GROUND_SIDES.find(([side]) => side === down)![1];
+  return rings.map((ring, r) => ring.map((a, i) => {
+    if (type === "FLAT" || kinds[r]![i] !== "eave") return false;
+    if (type !== "SHED") return true;
+    const b = ring[(i + 1) % ring.length]!;
+    const outward = { x: b.y - a.y, y: -(b.x - a.x) };
+    return outward.x * want.x + outward.y * want.y > 1e-6 * Math.hypot(outward.x, outward.y);
+  }));
+}
+
+function fitTerraceRoof(
+  plan: ResolvedPlan,
+  root: ResolvedRoom,
+  index: number,
+  storey: { name?: string; part: ResolvedPlan; floor: number; top: number },
+  above: readonly ResolvedRoom[],
+  rings: Point[][],
+  kinds: RoofEdgeKind[][]
+): TerraceRoofShape {
+  const written = root.roof!;
+  const down = written.down ?? "BOTTOM";
+  const thickness = TERRACE_ROOF_THICKNESS;
+  let type = written.type;
+  // How far the roof runs up from its eaves to its highest point, at 45°: the skeleton of the edges that slope.
+  let run = 0;
+  if (type !== "FLAT") {
+    const slopes = terraceRoofSlopes(rings, kinds, type, down);
+    if (!slopes.some((ring) => ring.some(Boolean))) type = "FLAT";
+    else {
+      try {
+        run = straightSkeleton(rings, { weights: slopes.map((ring) => ring.map((slope) => (slope ? 1 : 0))) }).height;
+      } catch {
+        type = "FLAT";
+      }
+    }
+  }
+  // The highest the top may reach where the roof leans on the house: under the eaves of the house's roof, or under the
+  // sills of the storey above where its wall stands on the wall the roof leans on.
+  let limit: number | undefined;
+  const house = roofOf(plan, storey.name);
+  const reach = plan.defaults.outerThickness + 100;
+  rings.forEach((ring, r) => ring.forEach((a, i) => {
+    if (kinds[r]![i] !== "abut") return;
+    const b = ring[(i + 1) % ring.length]!;
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    // Just inside the house, beyond the edge (the ground is on the edge's left).
+    const probe = { x: (a.x + b.x) / 2 + ((b.y - a.y) / length) * reach, y: (a.y + b.y) / 2 - ((b.x - a.x) / length) * reach };
+    const over = above.find((space) => containsStrictly(spaceOutline(space), probe));
+    const cap = over && over.type !== "TERRACE"
+      ? storey.top + WINDOW_SILL - 150
+      : over || house.type === "FLAT" ? storey.top - TERRACE_ROOF_GAP
+        : storey.top - house.overhang * Math.tan((house.pitch * Math.PI) / 180) - TERRACE_ROOF_GAP;
+    limit = limit === undefined ? cap : Math.min(limit, cap);
+  }));
+  const highest = (eaves: number, pitch: number): number => {
+    const radians = (pitch * Math.PI) / 180;
+    return eaves + run * Math.tan(radians) + thickness / Math.cos(radians);
+  };
+  let pitch = type === "FLAT" ? 0 : written.pitch;
+  let eaves = storey.floor + (root.terraceType === "CARPORT" ? CARPORT_HEIGHT : TERRACE_ROOF_HEIGHT);
+  if (limit !== undefined && highest(eaves, pitch) > limit + 1e-6) {
+    // First the eaves come down, then the roof flattens.
+    eaves = Math.max(storey.floor + TERRACE_ROOF_MIN_HEIGHT, eaves - (highest(eaves, pitch) - limit));
+    if (highest(eaves, pitch) > limit + 1e-6 && pitch > 0) {
+      let low = 0;
+      let high = pitch;
+      for (let step = 0; step < 50; step += 1) {
+        const middle = (low + high) / 2;
+        if (highest(eaves, middle) <= limit) low = middle;
+        else high = middle;
+      }
+      pitch = Math.floor(low * 10) / 10;
+    }
+    eaves = Math.floor(eaves);
+  }
+  return {
+    terrace: root,
+    storey: index,
+    floor: storey.floor,
+    rings,
+    kinds,
+    type,
+    pitch,
+    overhang: written.overhang,
+    down,
+    thickness,
+    eaves,
+    top: highest(eaves, pitch),
+    ...(limit !== undefined ? { limit } : {})
+  };
+}
+
+/**
+ * The checks on roofs over terraces that need the storeys: a ROOF OVER a terrace whose cells the storey above
+ * stands over completely, whose floor is its roof already.
+ */
+export function checkTerraceRoofs(plan: ResolvedPlan): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  if (!plan.storeys) return diagnostics;
+  plan.storeys.forEach((storey, index) => {
+    const upper = plan.storeys![index + 1];
+    if (!upper) return;
+    const part = storeyPlan(plan, storey.name);
+    const above = allSpaces(storeyPlan(plan, upper.name));
+    for (const root of part.terraces) {
+      if (!root.roof?.location || root.compound !== root.name) continue;
+      // Its cells, not the 350mm its ground reaches past them: a storey over the cells leaves only that lip outside.
+      let open = part.terraces.filter((space) => space.compound === root.name).map((member) => anticlockwise(spaceOutline(member)));
+      for (const cover of above) open = open.flatMap((polygon) => subtractConvex(polygon, anticlockwise(spaceOutline(cover))));
+      if (open.reduce((sum, polygon) => sum + polygonArea(polygon), 0) > 1e4) continue;
+      diagnostics.push({
+        code: "ROOF_NOTHING_TO_COVER",
+        message: `ROOF OVER=${root.name} covers nothing: STOREY ${upper.name} stands over all of ${root.name}, and its floor is the roof there. Remove the ROOF line.`,
+        severity: "warning",
+        location: root.roof.location
+      });
+    }
+  });
+  return diagnostics;
 }

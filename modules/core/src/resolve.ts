@@ -19,6 +19,10 @@ import {
   ROOF_OVERHANG_MAX,
   ROOF_PITCH_MAX,
   ROOF_PITCH_MIN,
+  CARPORT_POST_SPACING,
+  TERRACE_POST_SPACING,
+  TERRACE_ROOF_OVERHANG,
+  TERRACE_ROOF_TYPE,
   SHOWER_SHAPE_RULES,
   SOFA_RETURNS,
   WINDOW_CLEARANCE
@@ -33,7 +37,7 @@ import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 import { didYouMean } from "./names.js";
 import { defaultPitch } from "./roofs.js";
-import type { GableWall, OutlineEdge, ResolvedOutline, ResolvedRoof } from "./types.js";
+import type { GableWall, OutlineEdge, ResolvedOutline, ResolvedRoof, ResolvedTerraceRoof, RoofDefinition, RoofType } from "./types.js";
 import type {
   Definition,
   Diagnostic,
@@ -1008,10 +1012,65 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (wall) plan.walls.push(wall);
   }
 
-  // A carport's roof stands on posts along its open edges.
+  // ROOF OVER: a roof over a terrace (a veranda, a covered patio, a porch) or a carport, on posts like a carport's.
+  const roofsOver = new Map<string, { definition: RoofDefinition; type: RoofType; pitch: number; overhang: number }>();
+  for (const definition of document.definitions) {
+    if (definition.kind !== "roof" || definition.over === undefined) continue;
+    const name = definition.over;
+    const space = spaceByName.get(name);
+    if (!space || space.type !== "TERRACE") {
+      if (!space && wrongStorey(name, definition.location)) continue;
+      const terraces = spaces.filter((candidate) => candidate.type === "TERRACE").map((candidate) => candidate.name);
+      const what = space
+        ? `${name} is a ${space.type === "ROOM" ? "room" : space.type.toLowerCase()}, and a room's roof is its storey's ROOF line.`
+        : `there is no terrace ${name} here.${didYouMean(name, terraces)}`;
+      report(diagnostics, "UNKNOWN_ROOF_TERRACE", `ROOF OVER=${name}: OVER names the TERRACE the roof covers, and ${what}${terraces.length > 0 ? ` Terraces: ${terraces.join(", ")}.` : " Add the TERRACE first."}`, definition.location);
+      continue;
+    }
+    const root = space.compound;
+    const before = roofsOver.get(root);
+    if (before) {
+      report(diagnostics, "DUPLICATE_ROOF", `${root} already has a ROOF on line ${before.definition.location.line}: one ROOF OVER line covers a terrace and every terrace merged with it. Remove this one, or merge the two.`, definition.location);
+      continue;
+    }
+    const type = definition.type ?? TERRACE_ROOF_TYPE;
+    const pitch = definition.pitch?.value ?? defaultPitch(type);
+    if (definition.pitch && (pitch < ROOF_PITCH_MIN || pitch > ROOF_PITCH_MAX)) {
+      report(diagnostics, "ROOF_PITCH_RANGE", `ROOF PITCH=${definition.pitch.raw} is outside ${ROOF_PITCH_MIN} to ${ROOF_PITCH_MAX} degrees. Write PITCH=${Math.min(ROOF_PITCH_MAX, Math.max(ROOF_PITCH_MIN, Math.round(pitch)))}${pitch < ROOF_PITCH_MIN ? ", or TYPE=FLAT for a flat roof" : ""}.`, definition.location);
+    }
+    const overhang = definition.overhang ? length(definition.overhang, "ROOF OVERHANG", diagnostics, true) : type === "FLAT" ? 0 : TERRACE_ROOF_OVERHANG;
+    if (overhang > ROOF_OVERHANG_MAX) {
+      report(diagnostics, "ROOF_OVERHANG_RANGE", `ROOF OVERHANG=${definition.overhang!.raw} is more than ${mmText(ROOF_OVERHANG_MAX)}: a roof over a terrace reaches at most ${ROOF_OVERHANG_MAX / 1000}m past its ground. Write OVERHANG=${mmText(ROOF_OVERHANG_MAX)} or less, or make the TERRACE larger.`, definition.location);
+    }
+    roofsOver.set(root, { definition, type, pitch, overhang });
+  }
+  // A carport's roof, and a covered terrace's, stands on posts along its open edges.
   for (const root of spaces) {
-    if (root.terraceType !== "CARPORT" || root.compound !== root.name) continue;
-    root.carport = carportFrame(spaces.filter((space) => space.compound === root.name));
+    if (root.type !== "TERRACE" || root.compound !== root.name) continue;
+    const cover = roofsOver.get(root.name);
+    const carport = root.terraceType === "CARPORT";
+    if (!carport && !cover) continue;
+    const members = spaces.filter((space) => space.compound === root.name);
+    const frame = carportFrame(members, carport ? CARPORT_POST_SPACING : TERRACE_POST_SPACING);
+    if (carport) root.carport = frame;
+    const type = cover?.type ?? "FLAT";
+    const roof: ResolvedTerraceRoof = { type, pitch: cover?.pitch ?? 0, overhang: cover?.overhang ?? 0, posts: frame.posts };
+    if (type === "SHED") {
+      const written = cover!.definition.down;
+      const down = written ?? awayFromHouse(members);
+      if (!fallsToOpen(members, down)) {
+        const open = (["BOTTOM", "TOP", "LEFT", "RIGHT"] as const).filter((side) => fallsToOpen(members, side));
+        report(
+          diagnostics,
+          "ROOF_DOWN_TO_WALL",
+          `ROOF OVER=${cover!.definition.over}${written ? ` DOWN=${written}` : ""} falls towards ${down}, and every edge of ${root.name} on that side is a wall of the house, which would take its rain. ${open.length > 0 ? `Write DOWN=${open[0]}, a side open to the air${open.length > 1 ? ` (open sides: ${open.join(", ")})` : ""}.` : "It has no open side to fall towards: write TYPE=FLAT."}`,
+          cover!.definition.location
+        );
+      }
+      roof.down = down;
+    }
+    if (cover) roof.location = cover.definition.location;
+    root.roof = roof;
   }
 
   // The plot's fence runs along its edges, broken by its gates, and wherever a wall of the house stands on the edge,
@@ -2038,7 +2097,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   // ROOF: one a storey, its pitch and overhang in range, and the walls GABLES names on this storey.
   const roofs: ResolvedRoof[] = [];
   for (const definition of document.definitions) {
-    if (definition.kind !== "roof") continue;
+    if (definition.kind !== "roof" || definition.over !== undefined) continue;
     if (roofs.length > 0) {
       const where = context.storey ? `STOREY ${context.storey}` : "The plan";
       report(diagnostics, "DUPLICATE_ROOF", `${where} already has a ROOF on line ${roofs[0]!.location.line}: one ROOF line covers every part of a storey with nothing above it. Remove this one, or merge the two.`, definition.location);
@@ -2087,6 +2146,40 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   if (walkways.length > 0) plan.walkways = walkways;
   if (roofs.length > 0) plan.roofs = roofs;
   return plan;
+}
+
+/** The side of a terrace compound's ground an edge of its outline is on, by the way the ground faces out across it. */
+function edgeSide(edge: OutlineEdge): WallSide {
+  // Outlines run anticlockwise, the ground on their left, so the outside is on the right.
+  const dx = edge.end.x - edge.start.x;
+  const dy = edge.end.y - edge.start.y;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? "BOTTOM" : "TOP";
+  return dy > 0 ? "RIGHT" : "LEFT";
+}
+
+const OPPOSITE: Readonly<Record<WallSide, WallSide>> = { TOP: "BOTTOM", BOTTOM: "TOP", LEFT: "RIGHT", RIGHT: "LEFT" };
+
+/**
+ * The side a lean-to over a terrace falls towards: away from the house wall it leans on, the side of the terrace with
+ * the most of its edge against the house, or BOTTOM for a terrace on its own.
+ */
+function awayFromHouse(members: ResolvedRoom[]): WallSide {
+  const against: Record<WallSide, number> = { TOP: 0, BOTTOM: 0, LEFT: 0, RIGHT: 0 };
+  for (const member of members) {
+    for (const edge of member.outline?.edges ?? []) {
+      if (edge.beyond === "BUILDING") against[edgeSide(edge)] += Math.hypot(edge.end.x - edge.start.x, edge.end.y - edge.start.y);
+    }
+  }
+  let house: WallSide | undefined;
+  for (const side of ["TOP", "BOTTOM", "LEFT", "RIGHT"] as const) {
+    if (against[side] > EPSILON && (house === undefined || against[side] > against[house] + EPSILON)) house = side;
+  }
+  return house ? OPPOSITE[house] : "BOTTOM";
+}
+
+/** Whether some edge of a terrace compound's ground on side `down` is open to the air, for a lean-to to fall towards. */
+function fallsToOpen(members: ResolvedRoom[], down: WallSide): boolean {
+  return members.some((member) => (member.outline?.edges ?? []).some((edge) => edge.beyond !== "BUILDING" && edge.beyond !== "MEMBER" && edgeSide(edge) === down));
 }
 
 const SPACE_KINDS = new Set(["room", "terrace", "stair", "void", "plot"]);
