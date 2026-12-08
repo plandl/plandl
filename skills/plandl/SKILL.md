@@ -22,6 +22,19 @@ of the specification once:
 [plandl.org/docs/language](https://plandl.org/docs/language/), and [plandl.org/docs/ai-agents](https://plandl.org/docs/ai-agents/)
 explains how agents use PlanDL.
 
+If the PlanDL MCP server (`https://plandl.com/mcp`, which the Claude Code plugin installs) is connected, its tools
+do the same work without the CLI. The workflow below does not change:
+
+- `get_plandl_spec` gives the specification.
+- `check_plan` checks a plan, and `infer_plan` and `orient_plan` work like `infer` and `orient`.
+- `render_svg` draws the 2D plan as SVG or PNG. `render_3d` draws the 3D model, from above, from outside or from
+  inside a room, optionally lit by the sun.
+- `save_plan` stores a plan and returns its editor link, like `publish`.
+- `load_plan` reads a saved plan from its id or link.
+
+The render tools also save the plan, publicly, to return a view link. Pass `link: false` unless the user wants a
+link.
+
 ## Workflow
 
 1. List the rooms the brief needs, each with a TYPE and a target size.
