@@ -42,7 +42,7 @@ Coherence lives in relationships, though: which room opens onto which, what bloc
 Before the experiment, a 13-line probe put one defect on almost every line. `check` printed `p1.plandl: valid`. The redlines on this page come from a scratch audit (about 330 lines of JavaScript over `plandl describe` JSON) that was written for the review.
 
 {{< review-sheet src="probe.svg" alt="Probe plan: kitchen, bedroom and a narrow sealed bedroom, with eleven red markers" caption="probe · check: valid" >}}
-```text
+```plandl
 GRID STEPS_X=[4m,3m,1.3m] STEPS_Y=[4m]
 ROOM NAME=Kitchen X=[0,1] Y=[0,1]
 ROOM NAME=Bedroom X=[1,2] Y=[0,1]

@@ -252,6 +252,24 @@ main#content:not(.pd-home) h1:first-of-type {
 .highlight .chroma .gd { color: var(--color-diff-del); background: var(--color-diff-del-wash); }
 .highlight .chroma .line:has(> .cl > .gi) { background: var(--color-diff-add-wash); }
 .highlight .chroma .line:has(> .cl > .gd) { background: var(--color-diff-del-wash); }
+/* Shell (```sh, ```bash, ```console): prompts, comments and options recede, strings and variables take the PlanDL colours. */
+.highlight .chroma :is([data-lang="sh"], [data-lang="bash"], [data-lang="console"]) :is(.gp, .o) { color: var(--color-code-punctuation); }
+.highlight .chroma :is([data-lang="sh"], [data-lang="bash"], [data-lang="console"]) :is(.s, .s1, .s2) { color: var(--color-code-string); }
+.highlight .chroma :is([data-lang="sh"], [data-lang="bash"], [data-lang="console"]) :is(.nv, .nb, .k) { color: var(--color-code-command); }
+.highlight .chroma [data-lang="console"] .go { color: var(--color-graphite-ink); }
+/* PlanDL: ```plandl blocks (_markup/render-codeblock-plandl.html) and the playground editor, both highlighted by
+   modules/parser/src/highlight.ts with Chroma's classes. Weight and style stay plain in the editor, whose highlight lies
+   under the text you type and must keep its width. */
+.highlight .chroma [data-lang="plandl"] :is(.k, .kt, .kd) { font-weight: 500; }
+:is(.highlight .chroma [data-lang="plandl"], .plandl-editor-highlight) .k { color: var(--color-code-command); }
+:is(.highlight .chroma [data-lang="plandl"], .plandl-editor-highlight) .kt { color: var(--color-code-furniture); }
+:is(.highlight .chroma [data-lang="plandl"], .plandl-editor-highlight) .kd { color: var(--color-code-infer); }
+:is(.highlight .chroma [data-lang="plandl"], .plandl-editor-highlight) :is(.kc, .nb) { color: var(--color-code-constant); }
+:is(.highlight .chroma [data-lang="plandl"], .plandl-editor-highlight) .m { color: var(--color-code-number); }
+:is(.highlight .chroma [data-lang="plandl"], .plandl-editor-highlight) :is(.s2, .ss) { color: var(--color-code-string); }
+:is(.highlight .chroma [data-lang="plandl"], .plandl-editor-highlight) .na { color: var(--color-code-parameter); }
+:is(.highlight .chroma [data-lang="plandl"], .plandl-editor-highlight) :is(.o, .p) { color: var(--color-code-punctuation); }
+:is(.highlight .chroma [data-lang="plandl"], .plandl-editor-highlight) .c1 { color: var(--color-graphite-muted); }
 
 .hextra-code-copy-btn-container { opacity: 0; transition: opacity var(--dur-micro) var(--ease-out); }
 .hextra-code-block:hover .hextra-code-copy-btn-container,

@@ -4,7 +4,7 @@ PlanDL is a small, strict, LLM-friendly language for grid-based floor plans. Thi
 
 ## Repository structure
 
-- `modules/parser`: the line-oriented parser.
+- `modules/parser`: the line-oriented parser, and the PlanDL syntax highlighter (`src/highlight.ts`) shared by the playground and the site's ```plandl blocks.
 - `modules/core`: defaults, the grid and room resolver, inference, the normalized model, validation and the relational checks (`src/analyze.ts`). `src/spec.ts` holds the specification in two parts: the language, which `plandl spec` prints (it names no warning code), and the guide, which `plandl guide` prints (workflow, commands, defaults, room-type rules, clearances and every check). Tests are in `modules/core/test`.
 - `modules/renderer`: the deterministic SVG renderer and furniture symbols.
 - `modules/cli`: the `plandl` commands (`check`/`lint`, `infer`, `orient`, `compile`, `png`, `publish`, `describe`, `hash`, `defaults`, `spec`, `version`), and finding the plans a site places by their hash.

@@ -12,7 +12,7 @@ sidebar:
 
 Every PlanDL plan now starts with one more line:
 
-```text
+```plandl
 VERSION 1.0
 GRID LINES_X=[9m] LINES_Y=[6m]
 ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]

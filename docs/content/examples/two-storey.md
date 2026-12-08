@@ -17,7 +17,7 @@ Both storeys share one `GRID`, so every wall of the upper storey stands on a gri
 
 The stair has two flights and a landing between them. It is written once, on the storey it starts from:
 
-```text
+```plandl
 STAIR NAME=Stair X=[3,4] Y=[3,4] UP=RIGHT TURN=RIGHT
 ```
 
@@ -27,7 +27,7 @@ You step on at the left end of its top half, straight from the hall, climb towar
 
 The upper storey has a `ROOF` line, so the house is not hipped at the default 35° but gabled, at 40°, with gables over its whole left and right sides. `GABLES` names each side by one wall along it, of Bedroom 2 and Bedroom 3:
 
-```text
+```plandl
 ROOF TYPE=GABLE PITCH=40 GABLES=[Bedroom2_LEFT,Bedroom3_RIGHT]
 ```
 

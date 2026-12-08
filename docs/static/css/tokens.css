@@ -34,6 +34,11 @@
   --color-diff-add: oklch(82% 0.11 150); --color-diff-add-wash: oklch(30% 0.05 150); --color-diff-del: oklch(78% 0.1 25); --color-diff-del-wash: oklch(29% 0.05 25);
   --color-warning: oklch(52% 0.13 65);
   --color-editor-edge: oklch(21% 0.024 262);
+  /* PlanDL source on graphite (code blocks and the playground editor are graphite in both modes): commands blue,
+     furniture cyan, INFER pink, constants violet, lengths green, strings amber, parameters and punctuation receding. */
+  --color-code-command: oklch(79% 0.12 254); --color-code-furniture: oklch(82% 0.09 205); --color-code-infer: oklch(78% 0.13 345);
+  --color-code-constant: oklch(80% 0.1 300); --color-code-number: oklch(83% 0.11 155); --color-code-string: oklch(84% 0.1 80);
+  --color-code-parameter: oklch(74% 0.045 256); --color-code-punctuation: oklch(66% 0.03 258);
   --content-measure: 68ch; --site-width: 80rem;
   --text-hero: clamp(2.75rem, 3.6vw + 1rem, 4.25rem);
   --text-statement: clamp(1.375rem, 1vw + 1rem, 2rem);

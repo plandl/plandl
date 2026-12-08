@@ -41,8 +41,28 @@ const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "CONNECTS", "SW
 /** PLOT FENCE_TOP=OPEN and the like: one side's fence, over FENCE for the rest. */
 const FENCE_SIDES = ["FENCE_TOP", "FENCE_BOTTOM", "FENCE_LEFT", "FENCE_RIGHT"];
 
-/** Every command keyword, for suggestions when a line starts with an unknown one. */
-const COMMANDS = ["VERSION", "GRID", "STOREY", "ROOF", "PLOT", "ROOM", "TERRACE", "STAIR", "VOID", "PLAN", "DEFAULT", "BEARING", "WINDOW", "OPENING", "DOOR", "GATE", "WALKWAY", ...FURNITURE_TYPES];
+/** Every command keyword, for suggestions when a line starts with an unknown one, and for highlighting. */
+export const COMMANDS = ["VERSION", "GRID", "STOREY", "ROOF", "PLOT", "ROOM", "TERRACE", "STAIR", "VOID", "PLAN", "DEFAULT", "BEARING", "WINDOW", "OPENING", "DOOR", "GATE", "WALKWAY", ...FURNITURE_TYPES];
+
+/**
+ * The bare words a parameter may take besides names, lengths and the types and shapes core lists (ROOM_TYPES and the
+ * like): what the checks below compare values with. highlight.ts shows them as constants; test/highlight.test.mjs
+ * fails when a check here compares a value with a word missing from this list.
+ */
+export const VALUE_WORDS = [
+  "OUTSIDE", "TOP", "BOTTOM", "LEFT", "RIGHT", "DIAGONAL", "START", "CENTER", "END", "BOTH", "FRONT", "BACK",
+  "INWARD", "OUTWARD", "TRUE", "FALSE", "STRAIGHT", "L", "U", "C", "RECTANGLE"
+] as const;
+
+/** Every parameter name any command takes, written or inferred. */
+export function parameterNames(): string[] {
+  const names = new Set<string>(FENCE_SIDES);
+  for (const command of COMMANDS) {
+    const fields = commandFields(command);
+    for (const name of [...(fields?.explicit ?? []), ...(fields?.inferred ?? [])]) names.add(name);
+  }
+  return [...names].sort();
+}
 
 /** A plan's hash, its plandl.com id: base58 (no 0, O, I or l) of a SHA-256, so at most 44 characters. */
 const PLAN_HASH = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;

@@ -33,7 +33,7 @@ The skeleton is weighted: each edge moves at its own speed. An edge with a weigh
 
 `ROOF` says what roof a storey has. It is written under its `STOREY`, or anywhere in a plan without storeys, at most once per storey:
 
-```text
+```plandl
 ROOF [TYPE=HIP|GABLE|SHED|FLAT] [PITCH=35] [OVERHANG=400mm] [DOWN=TOP|BOTTOM|LEFT|RIGHT] [GABLES=[Room_SIDE,...]]
 ```
 
@@ -45,7 +45,7 @@ ROOF [TYPE=HIP|GABLE|SHED|FLAT] [PITCH=35] [OVERHANG=400mm] [DOWN=TOP|BOTTOM|LEF
 
 One line of each kind:
 
-```text
+```plandl
 ROOF                                  # hipped at 35°, eaves 400mm out: the same as no ROOF line
 ROOF PITCH=25 OVERHANG=600mm          # a lower hip roof with deeper eaves
 ROOF TYPE=GABLE                       # gables at the short ends of each wing
@@ -55,7 +55,7 @@ ROOF TYPE=FLAT                        # flat, behind a parapet
 
 `GABLES` uses the wall names the language already has. A wall stands for the whole straight edge of the roof it lies along, so one room's wall can make a gable of a side several rooms share. The [two-storey example](../../examples/two-storey/) now has a steeper gable roof over its upper storey, with a gable at each end:
 
-```text
+```plandl
 STOREY NAME=Upper LABEL="First floor" HEIGHT=2.8m
 ROOF TYPE=GABLE PITCH=40 GABLES=[Bedroom2_LEFT,Bedroom3_RIGHT]
 ```
@@ -118,13 +118,13 @@ Flights between views turn smoothly now as well. Going from **Walk** to **Top** 
 
 `TALL=TRUE` takes a window's glass down to the floor: French windows onto the garden, or a floor-to-ceiling pane. A plan states no heights, so a tall window keeps the usual head, level with the doors, and loses its sill and the wall under it. Above the first storey, with no floor outside, the 3D view puts a glass guard across it. Nothing may stand in front of the glass: the window's 600 mm clearance, which a sofa or a desk may usually use, is kept free of all furniture.
 
-```text
+```plandl
 WINDOW WALL=Living_RIGHT OFFSET=2600mm WIDTH=2000mm TALL=TRUE
 ```
 
 `STOOLS=FRONT` or `STOOLS=BACK` seats counter stools along one long side of an `ISLAND`, one per 600 mm of its `WIDTH`. `SEATS=n` asks for fewer. The worktop overhangs the base by 300 mm on that side for knees, and that side keeps 1100 mm of floor clear instead of the 1000 mm work aisle, so people can walk past behind the stools. The sizes follow the NKBA kitchen planning guidelines. `check` warns `ISLAND_TOO_MANY_STOOLS` when `SEATS` asks for more than fit, and `ISLAND_TOO_SHALLOW` when the island is less than 600 mm deep.
 
-```text
+```plandl
 ISLAND WALL=LivingExt_LEFT OFFSET=1665mm PADDING=1680mm WIDTH=1.8m DEPTH=900mm STOOLS=FRONT
 ```
 
@@ -136,7 +136,7 @@ ISLAND WALL=LivingExt_LEFT OFFSET=1665mm PADDING=1680mm WIDTH=1.8m DEPTH=900mm S
 
 `HOOKS` is a row of coat hooks on a board, with the hooks 1.6 m up. Its depth, 100 mm, is only the board and the hooks, and it keeps 700 mm in front for the coats and someone taking one. `SHOE_BENCH` is a seat 450 mm high over open shoe shelves, 350 mm deep. The two go together in a hall, so a `SHOE_BENCH` or a sauna `BENCH` may stand under `HOOKS` on the same wall, in each other's clearance; any other piece under the hooks overlaps them.
 
-```text
+```plandl
 HOOKS WALL=Hall_RIGHT OFFSET=1100mm WIDTH=1000mm
 SHOE_BENCH WALL=Hall_RIGHT OFFSET=1100mm WIDTH=1000mm
 ```

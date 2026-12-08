@@ -1,5 +1,5 @@
 import { resolvePlan } from "@plandl/core";
-import { orientSource, parsePlan, placementOptions } from "@plandl/parser";
+import { highlightPlandl, orientSource, parsePlan, placementOptions } from "@plandl/parser";
 import type { FoundPlan, PlanFinder } from "@plandl/parser";
 import { renderSvg } from "@plandl/renderer";
 import { connectUnitsButtons, planControls, showUnits } from "./controls.js";
@@ -108,9 +108,12 @@ function tabsAfter(view: HTMLElement): HTMLElement | undefined {
   return undefined;
 }
 
+/** The Source tab's code as the page has it, the plan as written and highlighted at build time, to put back. */
+const writtenSource = new WeakMap<HTMLElement, string>();
+
 /**
- * While the plan is turned, the Source tab after its figure shows the turned source, and a note says the other tabs
- * still describe the plan as written.
+ * While the plan is turned, the Source tab after its figure shows the turned source, highlighted as the page
+ * highlights it (highlight.ts), and a note says the other tabs still describe the plan as written.
  */
 function showTurnedSource(view: HTMLElement, source: string, turned: boolean): void {
   const tabs = tabsAfter(view);
@@ -120,8 +123,8 @@ function showTurnedSource(view: HTMLElement, source: string, turned: boolean): v
   const panelId = button?.getAttribute("aria-controls");
   const code = panelId ? document.getElementById(panelId)?.querySelector<HTMLElement>("pre code") : undefined;
   if (code) {
-    code.dataset.written ??= code.textContent ?? "";
-    code.textContent = turned ? source : code.dataset.written;
+    if (!writtenSource.has(code)) writtenSource.set(code, code.innerHTML);
+    code.innerHTML = turned ? highlightPlandl(source) : writtenSource.get(code)!;
   }
   let note = tabs.querySelector<HTMLElement>(".plandl-turned-note");
   if (turned && !note) {
