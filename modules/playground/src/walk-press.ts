@@ -9,8 +9,8 @@ import type { PlanPoint, SheetFrame } from "./drawing-point.js";
 // the pointer. Letting go walks in there in 3D, facing that way. Esc, or a press the browser takes back, puts the
 // person away. A press on a wall, on furniture, off the plot or on the compass does nothing here (the compass keeps
 // its own drag).
-// With a mouse or a pen the person shows at once, and the pointer turns into a small person over such a floor. On a
-// touch screen they show only after the finger rests still for LONG_PRESS ms: a swipe still scrolls the page, and a tap
+// With a mouse or a pen the person shows at once, and over such a floor the pointer turns into a small person and the
+// drawing's tooltip says what a press does (HINT; elsewhere it keeps its own title, showTip). On a touch screen they show only after the finger rests still for LONG_PRESS ms: a swipe still scrolls the page, and a tap
 // does nothing. Keys do nothing here.
 
 /** How long a finger rests still before the person shows, ms, and how far it may wander meanwhile, CSS px. */
@@ -22,11 +22,13 @@ const TURN_AFTER = 6;
 const HALF_VIEW = (35 * Math.PI) / 180;
 const FIGURE_COLOUR = "#2f5fd0";
 const SVG_NS = "http://www.w3.org/2000/svg";
+/** The tooltip over a floor you can walk in on. */
+export const WALK_HINT = "Click to walk in here; drag to face a way";
 
 /** The pointer over a floor you can walk in on: a small person, standing on the point. */
 const CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
-  `<svg xmlns="${SVG_NS}" width="24" height="24" viewBox="0 0 24 24"><g fill="${FIGURE_COLOUR}" stroke="white" stroke-width="1.4" stroke-linejoin="round"><circle cx="12" cy="5" r="3.2"/><path d="M8 9.6h8l-1.2 6.4h-1.6l-.6 6.4h-1.2l-.6-6.4H9.2z"/></g></svg>`
-)}") 12 22, crosshair`;
+  `<svg xmlns="${SVG_NS}" width="32" height="32" viewBox="0 0 24 24"><g fill="${FIGURE_COLOUR}" stroke="white" stroke-width="1.4" stroke-linejoin="round"><circle cx="12" cy="5" r="3.2"/><path d="M8 9.6h8l-1.2 6.4h-1.6l-.6 6.4h-1.2l-.6-6.4H9.2z"/></g></svg>`
+)}") 16 29, crosshair`;
 
 /** Where to walk in: a plan point on a storey (index, lowest first), facing `heading`, in a site's house if any. */
 export interface WalkSpot {
@@ -220,11 +222,33 @@ export function connectWalkPress(drawing: HTMLElement, host: WalkPressHost): voi
     hover = requestAnimationFrame(() => {
       hover = 0;
       const compass = target instanceof Element && target.closest(".plandl-compass") !== null;
-      drawing.style.cursor = !compass && host.enabled() && locate(clientX, clientY) ? CURSOR : "";
+      const walkable = !compass && host.enabled() && locate(clientX, clientY) !== undefined;
+      drawing.style.cursor = walkable ? CURSOR : "";
+      showTip(walkable);
     });
   });
 
+  /**
+   * The drawing's tooltip is its SVG's <title>, which also names it for screen readers. Over a floor you can walk in on
+   * it says WALK_HINT instead; the name moves to aria-label the first time, so screen readers keep it whatever the
+   * tooltip says.
+   */
+  const showTip = (walkable: boolean): void => {
+    const svg = drawing.querySelector<SVGSVGElement>(":scope > svg");
+    const title = svg?.querySelector(":scope > title");
+    if (!svg || !title) return;
+    if (svg.dataset.plandlTitle === undefined) {
+      const name = title.textContent ?? "";
+      svg.dataset.plandlTitle = name;
+      svg.removeAttribute("aria-labelledby");
+      svg.setAttribute("aria-label", name);
+    }
+    const text = walkable ? WALK_HINT : svg.dataset.plandlTitle;
+    if (title.textContent !== text) title.textContent = text;
+  };
+
   drawing.addEventListener("pointerleave", () => {
+    showTip(false);
     if (!pressing) drawing.style.cursor = "";
   });
 
