@@ -261,7 +261,7 @@ details.plandl-source-panel > summary span {
 .plandl-menu-item > span[aria-hidden="true"]:first-child { width: 1.2em; text-align: center; }
 .plandl-menu-item[aria-pressed="true"]::after { content: "✓"; margin-left: auto; color: var(--color-accent-deep); }
 
-/* A label and a switch on one line of the menu: Units, Shading. The label dims with the switch (Units in 3D, Shading in 2D). */
+/* A label and a switch on one line of the menu: Units, Shading, Walking. The label dims with the switch (Units in 3D, Shading and Walking in 2D). */
 .plandl-menu-row {
   display: flex;
   align-items: center;

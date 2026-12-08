@@ -5,6 +5,12 @@ import type { Scene3D, Solid } from "./scene.js";
 // up a stair's riser or a door's threshold, and cannot pass through walls, furniture or a pool. A door that opens and
 // shuts stops nobody while it stands open; shut, its leaf (or a garage door's panel) is in the way. Plain geometry in
 // plan millimetres, so it is tested without a browser.
+// That is "solid" walking. "Free" walking, the site's default (the ⋯ menu's Walking switch), passes through what is
+// indoors and in the garden: furniture, inner walls, doors shut or open, the pool, posts. The house's envelope still
+// stops you, so you go in and out through its doors and openings: outer walls, windows and their guards, railings, and a
+// plot's fence (a gate is walked through either way). Floors and stairs are the same either way: you step up a stair,
+// and a floor's edge is a drop no one walks off. Where free walking stops with the eyes in something (a wall, a tall
+// cupboard, a shut door), settle() finds the nearest spot that is clear of it.
 
 /** Eyes above the floor, mm. */
 export const EYE_HEIGHT = 1600;
@@ -20,6 +26,21 @@ export const STEP_DOWN = 600;
  */
 export const KNEE_HEIGHT = 1000;
 export const FOOT_RADIUS = 50;
+/** How close the eyes may come to something at their height at rest, mm: nearer, the camera would show its inside. */
+export const EYE_ROOM = 120;
+/** How far settle() looks for a clear spot, mm. */
+export const SETTLE_REACH = 1000;
+
+/** How walking meets what is in the way: "free" passes through all but the house's envelope and the fence; "solid" is stopped by it all. */
+export type Walking = "free" | "solid";
+
+export const WALKINGS: readonly Walking[] = ["free", "solid"];
+
+/** A stored or written way of walking, or undefined for anything else (missing, misspelt, from an older site). */
+export function parseWalking(value: string | null | undefined): Walking | undefined {
+  const text = value?.trim().toLowerCase();
+  return WALKINGS.find((walking) => walking === text);
+}
 
 export interface Walker {
   /** Where the feet are: plan millimetres, and the height of the floor stood on. */
@@ -83,8 +104,35 @@ function isLeaf(solid: Solid): boolean {
   return solid.kind === "door" && solid.material === "door";
 }
 
+/** Whether an id names a plot's fence or one of its posts, on a site inside a placed plan's NAME/ too. */
+function isFence(solid: Solid): boolean {
+  return /(^|\/)fence:/.test(solid.id);
+}
+
+/**
+ * Whether free walking passes through a solid: furniture (a car, a tree and a pool's water among it), curtains, a
+ * door's leaf, jambs and head, an inner wall and where inner walls meet, and posts other than a fence's. Outer walls and
+ * where they meet others, windows, railings and guards, the fence, floors, stairs and roofs stop you still.
+ */
+export function passable(solid: Solid): boolean {
+  switch (solid.kind) {
+    case "furniture":
+    case "curtain":
+    case "door":
+      return true;
+    case "wall":
+      return solid.sides === "inner-wall";
+    case "post":
+      return !isFence(solid);
+    default:
+      return false;
+  }
+}
+
 /** What can be stood on and walked into, from a scene. */
 export class WalkWorld {
+  /** How move() meets what is in the way; "solid" until set. */
+  walking: Walking = "solid";
   /** What stands in the way whatever the doors do. */
   private readonly fixed: Block[];
   /** The leaves of the doors that open and shut, which stand in the way while they are shut. */
@@ -150,10 +198,24 @@ export class WalkWorld {
     return floor;
   }
 
-  /** Whether someone standing at a point, feet at `z`, would be inside a wall, a piece of furniture or a pool. */
+  /**
+   * Whether someone standing at a point, feet at `z`, would be inside a wall, a piece of furniture or a pool, as solid
+   * walking finds them: where someone may be put down, whichever way they then walk.
+   */
   blocked(x: number, y: number, z: number): boolean {
+    return this.hits(x, y, z, false);
+  }
+
+  /** Whether someone may stay at a point, feet at `z`, as walking goes now: nothing in the way that stops them. */
+  clear(x: number, y: number, z: number): boolean {
+    return !this.hits(x, y, z, this.walking === "free");
+  }
+
+  /** Whether a point is in the way for walking `free`ly, which passes through what passable() says, or solidly. */
+  private hits(x: number, y: number, z: number, free: boolean): boolean {
     for (const block of this.blocks) {
       const { solid } = block;
+      if (free && passable(solid)) continue;
       const water = solid.material === "water";
       // A solid in the way reaches above a step and below the head; water stops you whatever its height.
       if (!water && (solid.top <= z + STEP_UP || solid.bottom >= z + BODY_HEIGHT)) continue;
@@ -165,19 +227,22 @@ export class WalkWorld {
   }
 
   /** Whether a step to a point is allowed: nothing in the way, and no drop deeper than STEP_DOWN. */
-  private standing(x: number, y: number, z: number): number | undefined {
+  private standing(x: number, y: number, z: number, free: boolean): number | undefined {
     const floor = this.floorAt(x, y, z);
     if (floor < z - STEP_DOWN) return undefined;
-    if (this.blocked(x, y, floor)) return undefined;
+    if (this.hits(x, y, floor, free)) return undefined;
     return floor;
   }
 
   /**
    * Moves by (dx, dy) mm, in short steps so a wall is never jumped. Blocked straight ahead, it slides along the wall;
-   * blocked both ways, it stops. Returns the walker where it ends up, on the floor there.
+   * blocked both ways, it stops. Returns the walker where it ends up, on the floor there. Walking "free", what passable()
+   * says is not in the way; walking "solid" from inside something (put there while walking free), it is not either until
+   * the walker is out of it, so no one is stuck where they stand.
    */
   move(walker: Walker, dx: number, dy: number): Walker {
     let { x, y, z } = walker;
+    const free = this.walking === "free" || this.hits(x, y, z, false);
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 25));
     for (let step = 0; step < steps; step += 1) {
       const sx = dx / steps;
@@ -186,7 +251,7 @@ export class WalkWorld {
       let moved = false;
       for (const [mx, my] of tries) {
         if (mx === 0 && my === 0) continue;
-        const floor = this.standing(x + mx, y + my, z);
+        const floor = this.standing(x + mx, y + my, z, free);
         if (floor === undefined) continue;
         x += mx;
         y += my;
@@ -197,6 +262,47 @@ export class WalkWorld {
       if (!moved) break;
     }
     return { ...walker, x, y, z };
+  }
+
+  /**
+   * Whether the eyes of someone at a point, feet at `z`, are in something or within EYE_ROOM of it. A stair is left out:
+   * its steps are walked beside as before, whichever way you walk.
+   */
+  private eyesIn(x: number, y: number, z: number): boolean {
+    const eye = z + EYE_HEIGHT;
+    for (const block of this.blocks) {
+      const { solid } = block;
+      if (solid.kind === "stair" || solid.bottom >= eye + EYE_ROOM || solid.top <= eye - EYE_ROOM) continue;
+      if (x < block.minX - EYE_ROOM || x > block.maxX + EYE_ROOM || y < block.minY - EYE_ROOM || y > block.maxY + EYE_ROOM) continue;
+      if (inside(solid.footprint, x, y) || distanceToEdges(solid.footprint, x, y) < EYE_ROOM) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Where a walker at rest should stand: where they are, if it is clear; else the nearest clear spot within SETTLE_REACH
+   * that a walk from there reaches on the same floor; else where they are. Walking "free", clear is the eyes in nothing
+   * (a wall, a tall cupboard, a shut door): passing through a sofa or a bed they stay over it. Walking "solid", it is
+   * also nothing in the way, as for anyone who walked there solidly; so it moves only someone left inside something by
+   * walking free.
+   */
+  settle(walker: Walker): Walker {
+    const { x, y, z } = walker;
+    const solid = this.walking === "solid";
+    const clear = (px: number, py: number, pz: number): boolean => !this.eyesIn(px, py, pz) && !(solid && this.hits(px, py, pz, false));
+    if (clear(x, y, z)) return walker;
+    for (let reach = 25; reach <= SETTLE_REACH; reach += 25) {
+      const turns = Math.max(8, Math.ceil((2 * Math.PI * reach) / 50));
+      for (let turn = 0; turn < turns; turn += 1) {
+        const angle = (turn * 2 * Math.PI) / turns;
+        const dx = Math.cos(angle) * reach;
+        const dy = Math.sin(angle) * reach;
+        if (this.eyesIn(x + dx, y + dy, z)) continue;
+        const moved = this.move(walker, dx, dy);
+        if (Math.hypot(moved.x - x - dx, moved.y - y - dy) < 1 && Math.abs(moved.z - z) <= STEP_UP && clear(moved.x, moved.y, moved.z)) return moved;
+      }
+    }
+    return walker;
   }
 
   /** How far a point is from the nearest thing in the way for feet at `z`, up to `limit` mm. */

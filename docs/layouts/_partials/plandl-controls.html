@@ -11,8 +11,10 @@
     Their names are in their titles and for screen readers.
   - Source, on the examples, beside them (inside the menu on a phone).
   - Seldom needed, so in the ⋯ menu at the end: Rotate and Mirror (only where "turn" is true, and only in 2D), m / ft
-    (dimmed in 3D), Shading (the 3D view's ambient occlusion: Auto, On or Off; dimmed in 2D), and Open in editor.
-    Units and Shading are remembered on this site, for every plan and the playground.
+    (dimmed in 3D), Shading (the 3D view's ambient occlusion: Auto, On or Off; dimmed in 2D), Walking (how Walk mode
+    meets walls and furniture: Free, through furniture, inner walls and shut doors but not the outer walls, windows,
+    railings or a plot's fence, or Solid, stopped by them all; dimmed in 2D), and Open in editor.
+    Units, Shading and Walking are remembered on this site, for every plan and the playground.
   Nothing left of the icons moves when the mode changes. The Sun panel opens under the line.
   The drawing itself takes presses too (walk-press.ts, from stage.ts): a press on a floor someone could stand on (a room, a terrace, a plot's
   lawn or walkways) puts a person there with a wedge for the way they look, a drag turns them, and letting go turns 3D on and flies from Top
@@ -36,7 +38,7 @@
     <button type="button" class="plandl-tool plandl-source-toggle" aria-expanded="false" aria-controls="{{ . }}" title="Show the source, the inferred values and the check"><span aria-hidden="true">&lt;/&gt;</span> Source</button>
     {{- end }}
     <details class="plandl-more">
-      <summary class="plandl-tool" title="More: {{ if .turn }}rotate, mirror, {{ end }}units, shading{{ if .editorLink }}, open in the editor{{ end }}"><span aria-hidden="true">⋯</span><span class="plandl-word">More</span></summary>
+      <summary class="plandl-tool" title="More: {{ if .turn }}rotate, mirror, {{ end }}units, shading, walking{{ if .editorLink }}, open in the editor{{ end }}"><span aria-hidden="true">⋯</span><span class="plandl-word">More</span></summary>
       <div class="plandl-more-menu">
         {{- if .turn }}
         <button type="button" class="plandl-menu-item plandl-rotate plandl-2d-only" title="Rotate the plan 90° clockwise"><span aria-hidden="true">↻</span> Rotate 90°</button>
@@ -44,6 +46,7 @@
         {{- end }}
         <div class="plandl-menu-row plandl-menu-units"><span>Units</span><span class="plandl-segmented plandl-units" role="group" aria-label="Units"><button type="button" data-units="metric" aria-pressed="true" title="Metric: m and m²; remembered on this site">m</button><button type="button" data-units="us" aria-pressed="false" title="U.S. units: feet and inches, ft²; remembered on this site">ft</button></span></div>
         <div class="plandl-menu-row plandl-menu-shading"><span>Shading</span><span class="plandl-segmented plandl-shading" role="group" aria-label="Shading in 3D: ambient occlusion"><button type="button" data-shading="auto" aria-pressed="true" title="Auto: on with a wide screen and a mouse, off on a phone or a tablet; remembered on this site">Auto</button><button type="button" data-shading="on" aria-pressed="false" title="On: soft shade in corners and under furniture in 3D; slower on a phone; remembered on this site">On</button><button type="button" data-shading="off" aria-pressed="false" title="Off: no soft shade in 3D, for a faster view; remembered on this site">Off</button></span></div>
+        <div class="plandl-menu-row plandl-menu-walking"><span>Walking</span><span class="plandl-segmented plandl-walking" role="group" aria-label="Walking in 3D: through walls and furniture, or stopped by them"><button type="button" data-walking="free" aria-pressed="true" title="Free: walk through furniture, inner walls and shut doors; the outer walls, windows, railings and a plot's fence still stop you; remembered on this site">Free</button><button type="button" data-walking="solid" aria-pressed="false" title="Solid: walls, furniture, the pool and shut doors stop you, and you slide along them; remembered on this site">Solid</button></span></div>
         {{- with .sourcePanel }}
         <button type="button" class="plandl-menu-item plandl-source-item" aria-controls="{{ . }}"><span aria-hidden="true">&lt;/&gt;</span> Source</button>
         {{- end }}
