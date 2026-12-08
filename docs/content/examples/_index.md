@@ -8,7 +8,7 @@ These examples are validated and rendered during every documentation build.
 
 <ul class="pd-examples">
 {{< plandl-example href="step-by-step/" plan="step-by-step/07-bedroom-furniture" title="Step by step" >}}One house built up in seven validated steps: a single room, a door, windows, a second room, its openings, and furniture.{{< /plandl-example >}}
-{{< plandl-example href="three-bedroom-house/" plan="three-bedroom-house" title="Square three-bedroom house" >}}A square single-storey house on a fenced plot: an island kitchen open to the living room, curtained windows, a carport, a terrace and a garden.{{< /plandl-example >}}
+{{< plandl-example href="three-bedroom-house/" plan="three-bedroom-house" title="Square three-bedroom house" >}}A square single-storey house on a fenced plot: an island kitchen open to the living room, curtained windows, a terrace and a garden, with comments that explain the language.{{< /plandl-example >}}
 {{< plandl-example href="two-storey/" plan="two-storey" title="Two-storey house" >}}Two storeys on one grid, joined by a two-flight stair with a landing, with a porch and a main bedroom suite.{{< /plandl-example >}}
 {{< plandl-example href="stair-shapes/" plan="stair-shapes" title="Stair shapes" >}}L stairs with a landing and with winders, C stairs that turn twice, and a U with winders, each rising from a living room to its own bedroom.{{< /plandl-example >}}
 {{< plandl-example href="shower-shapes/" plan="shower-shapes" title="Shower shapes" >}}Six shower rooms, one per enclosure: a plain tray, quadrants, a pentagon, a corner shower and a walk-in, each with the clear floor its entry needs.{{< /plandl-example >}}
