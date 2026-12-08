@@ -8,21 +8,24 @@ import { onShadingChange, shadingPreference } from "./shading-preference.js";
 import { dragCompass } from "./compass-drag.js";
 import { createSunPanel } from "./sun-panel.js";
 import { FullscreenToggle } from "./fullscreen.js";
-import { storeyIndex } from "./storey-picker.js";
+import { storeyChoices, storeyIndex } from "./storey-picker.js";
 import { onlyHouse, walkAsks, walkHouses, walkStoreys } from "./walk-choices.js";
 import type { Look, SunView } from "./view-state.js";
 
 // The 2D / 3D switch and the Sun panel of one plan, shared by the plan viewers and the playground (controls.ts).
 // "3D" swaps the drawing for a three.js model you can orbit, pan and zoom. Its corner holds the three modes of the view,
-// Top, Outside and Walk, as one group, and full screen (fullscreen.ts), where Sun and the Storey select join them. The
-// mode decides the roofs: Top, where 3D opens each time, looks straight down with every roof and ceiling off; Outside
-// (VIEW_NAMES) looks from the front left, above, with them on; and walking puts them on (PlanViewer3D). Clicking the mode
-// you are in puts its view back. In Top and Outside the Storey select cuts the model away above the storey chosen (on a
-// site, above a level of all its houses). "Walk" puts you inside, at eye height, with a hint along the model's top edge
-// on how to move, shown for a few seconds with a mouse and not at all on a touch screen. Where there is something to
-// choose, the houses of a site or the storeys of a house (walk-choices.ts), Walk opens a menu of them over itself, and
-// the ▾ beside it opens that menu again while you walk; the Storey select hides meanwhile. Esc, Walk again, or Top or
-// Outside stop walking, back to the mode you came from or the one clicked.
+// Top, Outside and Walk, as one group, and full screen (fullscreen.ts), where Sun joins them. The mode decides the
+// roofs: Top, where 3D opens each time, looks straight down with every roof and ceiling off; Outside (VIEW_NAMES) looks
+// from the front left, above, with them on; and walking puts them on (PlanViewer3D). Clicking the mode you are in puts
+// its view back. In 3D the line's Storey select hides (plandl-controls.css): where there are storeys, a ▾ beside Top
+// opens a menu of them instead (fillTopMenu), and Top cuts the model away above the storey chosen (on a site, above a
+// level of all its houses). The select stays the record of the choice, so 2D and Top show the same storey, and the
+// menu sets it. Outside shows the whole house, its roofs on, and keeps the storey for when Top comes back. "Walk" puts
+// you inside, at eye height, with a hint along the model's top edge on how to move, shown for a few seconds with a
+// mouse and not at all on a touch screen. Where there is something to choose, the houses of a site or the storeys of a
+// house (walk-choices.ts), Walk opens a menu of them over itself, and the ▾ beside it opens that menu again while you
+// walk. Esc, Walk again, or Top or Outside stop walking, back to the mode you came from or the one clicked; choosing a
+// storey in Top's menu stops walking too, flying out to Top.
 // Shading, in the ⋯ menu, turns the model's ambient occlusion on or off, or leaves it to the device (Auto); it applies
 // to every 3D view on the site and is remembered (shading-preference.ts). It is dimmed in 2D, where it means nothing.
 // "Sun" opens the panel: in 2D the sunlit floor is drawn over the plan, in 3D the sun lights the model and casts its
@@ -68,6 +71,9 @@ function load3d(): Promise<Viewer3DModule> {
   return loading;
 }
 
+/** The menus over the modes: Top's storeys, and Walk's houses and storeys. */
+type MenuName = "top" | "walk";
+
 function button(className: string, label: string, title: string, glyph: string): HTMLButtonElement {
   const element = document.createElement("button");
   element.type = "button";
@@ -78,6 +84,57 @@ function button(className: string, label: string, title: string, glyph: string):
   icon.textContent = glyph;
   element.append(icon, ` ${label}`);
   return element;
+}
+
+/** A ▾ that opens a menu: hidden until there is something in it. */
+function menuButton(className: string, menu: HTMLElement): HTMLButtonElement {
+  const element = document.createElement("button");
+  element.type = "button";
+  element.className = `plandl-3d-more ${className}`;
+  element.innerHTML = '<span aria-hidden="true">▾</span>';
+  element.hidden = true;
+  element.setAttribute("aria-haspopup", "menu");
+  element.setAttribute("aria-controls", menu.id);
+  element.setAttribute("aria-expanded", "false");
+  return element;
+}
+
+/** A menu that opens over the modes, closed. */
+function menuElement(className: string, label: string): HTMLDivElement {
+  const element = document.createElement("div");
+  element.className = `plandl-3d-menu ${className}`;
+  element.setAttribute("role", "menu");
+  element.setAttribute("aria-label", label);
+  element.id = `${className}-${Math.random().toString(36).slice(2, 10)}`;
+  element.hidden = true;
+  return element;
+}
+
+/** One of a menu's choices: where you are is checked. */
+function menuItem(label: string, checked: boolean, choose: () => void): HTMLButtonElement {
+  const element = document.createElement("button");
+  element.type = "button";
+  element.setAttribute("role", "menuitemradio");
+  element.setAttribute("aria-checked", String(checked));
+  element.textContent = label;
+  element.addEventListener("click", choose);
+  return element;
+}
+
+/** A titled group of a menu's items, or nothing without items. */
+function menuSection(menu: HTMLElement, title: string, items: HTMLButtonElement[]): HTMLElement[] {
+  if (items.length === 0) return [];
+  const group = document.createElement("div");
+  group.className = "plandl-3d-menu-group";
+  group.setAttribute("role", "group");
+  const heading = document.createElement("div");
+  heading.className = "plandl-3d-menu-heading";
+  heading.id = `${menu.id}-${title.toLowerCase()}`;
+  heading.textContent = title;
+  heading.setAttribute("aria-hidden", "true");
+  group.setAttribute("aria-labelledby", heading.id);
+  group.append(heading, ...items);
+  return [group];
 }
 
 /** The stage's part of a figure's view (view-state.ts). */
@@ -108,12 +165,14 @@ export class PlanStage {
   private readonly topButton: HTMLButtonElement;
   private readonly outsideButton: HTMLButtonElement;
   private readonly walkButton: HTMLButtonElement;
+  /** ▾ beside Top, for a plan or site with storeys: opens the menu of storeys to cut the model away above. */
+  private readonly topMore: HTMLButtonElement;
+  /** The storeys Top shows (fillTopMenu). */
+  private readonly topMenu: HTMLDivElement;
   /** ▾ beside Walk, where there is something to choose: opens the menu of houses and storeys, while walking too. */
   private readonly walkMore: HTMLButtonElement;
-  /** The houses and storeys to walk into (openWalkMenu). */
+  /** The houses and storeys to walk into (fillWalkMenu). */
   private readonly walkMenu: HTMLDivElement;
-  /** The model's corner: Sun, Top, Outside, Walk and full screen, and in full screen the Storey select. */
-  private readonly camera: HTMLDivElement;
   private readonly fullscreen: FullscreenToggle;
   /** Sun in the model's corner, shown only in full screen, where the line of controls is not. */
   private readonly sunButton: HTMLButtonElement;
@@ -151,38 +210,28 @@ export class PlanStage {
     this.status = document.createElement("p");
     this.status.className = "plandl-3d-status";
     // Top, Outside and Walk sit in the model's corner, where map and model viewers keep them, not in the rows under it.
-    const camera = (this.camera = document.createElement("div"));
+    const camera = document.createElement("div");
     camera.className = "plandl-3d-camera";
     this.topButton = button("plandl-3d-top", VIEW_NAMES.top, `${VIEW_NAMES.top}: look straight down on the model, the top of the drawing up, with the roofs off`, "⊡");
     this.outsideButton = button("plandl-3d-outside", VIEW_NAMES.outside, `${VIEW_NAMES.outside}: look at the model from the front left, above it, with the roofs on`, "⌂");
     this.walkButton = button("plandl-3d-walk", VIEW_NAMES.walk, "", "\u{1F6B6}\u{FE0E}");
-    this.walkMore = document.createElement("button");
-    this.walkMore.type = "button";
-    this.walkMore.className = "plandl-3d-walk-more";
-    this.walkMore.innerHTML = '<span aria-hidden="true">▾</span>';
-    this.walkMore.hidden = true;
+    this.topMenu = menuElement("plandl-3d-top-menu", "Storey");
+    this.topMore = menuButton("plandl-3d-top-more", this.topMenu);
+    this.walkMenu = menuElement("plandl-3d-walk-menu", "Walk into");
+    this.walkMore = menuButton("plandl-3d-walk-more", this.walkMenu);
     for (const mode of [this.topButton, this.outsideButton, this.walkButton]) mode.setAttribute("aria-pressed", "false");
     // Full screen shows the model alone, with these buttons, the hint and the compass, all inside the box, and the Sun
     // timeline over its top edge while Sun is on (fullscreenChanged); Sun joins the buttons there to turn it on and off.
     this.sunButton = button("plandl-3d-sun", "Sun", "Show the sun over the model, for a place, a day and a time", "☀");
     this.sunButton.setAttribute("aria-expanded", "false");
     this.fullscreen = new FullscreenToggle(this.box, (full) => this.fullscreenChanged(full));
-    // The three modes, one group, with ▾ and the menu of houses and storeys, which opens upwards over them, inside the
-    // box so that full screen keeps it.
+    // The three modes, one group, with a ▾ beside Top for the storeys and one beside Walk for the houses and storeys to
+    // walk into. Their menus open upwards over the group, inside the box so that full screen keeps them.
     const modes = document.createElement("span");
     modes.className = "plandl-3d-modes";
     modes.setAttribute("role", "group");
     modes.setAttribute("aria-label", "View");
-    this.walkMenu = document.createElement("div");
-    this.walkMenu.className = "plandl-3d-walk-menu";
-    this.walkMenu.setAttribute("role", "menu");
-    this.walkMenu.setAttribute("aria-label", "Walk into");
-    this.walkMenu.id = `plandl-walk-${Math.random().toString(36).slice(2, 10)}`;
-    this.walkMenu.hidden = true;
-    this.walkMore.setAttribute("aria-haspopup", "menu");
-    this.walkMore.setAttribute("aria-controls", this.walkMenu.id);
-    this.walkMore.setAttribute("aria-expanded", "false");
-    modes.append(this.topButton, this.outsideButton, this.walkButton, this.walkMore, this.walkMenu);
+    modes.append(this.topButton, this.topMore, this.outsideButton, this.walkButton, this.walkMore, this.topMenu, this.walkMenu);
     camera.append(this.sunButton, modes, this.fullscreen.button);
     // When walking starts: how to move, along the model's top edge, clear of the compass and the buttons in the bottom
     // corners. It shows only with a mouse, since it names keys and clicks, and fades after HINT_SECONDS (showHint).
@@ -230,32 +279,36 @@ export class PlanStage {
     // Walk walks in, or asks where first; while walking it stops, and ▾ asks again.
     this.walkButton.addEventListener("click", () => {
       if (this.viewer?.isWalking) this.chooseLook(this.look);
-      else if (this.plan && walkAsks(this.plan)) this.openWalkMenu(this.walkMenu.hidden !== false);
+      else if (this.plan && walkAsks(this.plan)) this.toggleMenu("walk");
       else this.walkInto(this.plan ? onlyHouse(this.plan) : undefined, this.storey ?? 0);
     });
-    this.walkMore.addEventListener("click", () => this.openWalkMenu(this.walkMenu.hidden !== false));
-    // The menu closes on Escape, back to Walk (or into the model while walking, so keys walk), and on a press anywhere
-    // else; the arrow keys, Home and End go through it.
+    this.walkMore.addEventListener("click", () => this.toggleMenu("walk"));
+    this.topMore.addEventListener("click", () => this.toggleMenu("top"));
+    // A menu closes on Escape, back to its ▾ (or Walk's into the model while walking, so keys walk), and on a press
+    // anywhere else; the arrow keys, Home and End go through it.
     document.addEventListener("pointerdown", (event) => {
-      if (!this.walkMenu.hidden && event.target instanceof Node && !modes.contains(event.target)) this.openWalkMenu(false);
+      if ((!this.walkMenu.hidden || !this.topMenu.hidden) && event.target instanceof Node && !modes.contains(event.target)) this.openMenu();
     });
-    this.walkMenu.addEventListener("keydown", (event) => {
-      const items = [...this.walkMenu.querySelectorAll<HTMLButtonElement>("button")];
-      const at = items.indexOf(document.activeElement as HTMLButtonElement);
-      const go = (index: number): void => items[(index + items.length) % items.length]?.focus({ preventScroll: true });
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        this.openWalkMenu(false);
-        this.focusAfterMenu();
-      } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        go(at + (event.key === "ArrowDown" ? 1 : -1));
-      } else if (event.key === "Home" || event.key === "End") {
-        event.preventDefault();
-        go(event.key === "Home" ? 0 : -1);
-      } else if (event.key === "Tab") this.openWalkMenu(false);
-    });
+    for (const menu of [this.topMenu, this.walkMenu]) {
+      menu.addEventListener("keydown", (event) => {
+        const items = [...menu.querySelectorAll<HTMLButtonElement>("button")];
+        const at = items.indexOf(document.activeElement as HTMLButtonElement);
+        const go = (index: number): void => items[(index + items.length) % items.length]?.focus({ preventScroll: true });
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          this.openMenu();
+          if (menu === this.topMenu) this.topMore.focus({ preventScroll: true });
+          else this.focusAfterMenu();
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          go(at + (event.key === "ArrowDown" ? 1 : -1));
+        } else if (event.key === "Home" || event.key === "End") {
+          event.preventDefault();
+          go(event.key === "Home" ? 0 : -1);
+        } else if (event.key === "Tab") this.openMenu();
+      });
+    }
     connectShadingButtons(controls.shading);
     onShadingChange((shading) => {
       showShading(controls.shading, shading);
@@ -270,7 +323,7 @@ export class PlanStage {
    */
   private chooseLook(look: Look): void {
     this.look = look;
-    this.openWalkMenu(false);
+    this.openMenu();
     if (this.mode === "3d") this.viewer?.set(this.viewOptions());
     this.leaving = true;
     try {
@@ -311,76 +364,104 @@ export class PlanStage {
     const walking = this.viewer?.isWalking === true;
     const house = walking ? this.walkHouse ?? onlyHouse(plan) : onlyHouse(plan);
     const storey = walking ? this.currentStorey() : undefined;
-    const section = (title: string, items: HTMLButtonElement[]): HTMLElement[] => {
-      if (items.length === 0) return [];
-      const group = document.createElement("div");
-      group.className = "plandl-3d-walk-group";
-      group.setAttribute("role", "group");
-      const heading = document.createElement("div");
-      heading.className = "plandl-3d-walk-heading";
-      heading.id = `${this.walkMenu.id}-${title.toLowerCase()}`;
-      heading.textContent = title;
-      heading.setAttribute("aria-hidden", "true");
-      group.setAttribute("aria-labelledby", heading.id);
-      group.append(heading, ...items);
-      return [group];
-    };
-    const item = (label: string, checked: boolean, choose: () => void): HTMLButtonElement => {
-      const element = document.createElement("button");
-      element.type = "button";
-      element.setAttribute("role", "menuitemradio");
-      element.setAttribute("aria-checked", String(checked));
-      element.textContent = label;
-      element.addEventListener("click", choose);
-      return element;
-    };
-    // A house walks you in at once, on the storey you are on (or the one the Storey select shows), and the menu stays
-    // open on its storeys, if it has two or more; a storey walks you there and closes the menu.
+    // A house walks you in at once, on the storey you are on (or the one Top shows), and the menu stays open on its
+    // storeys, if it has two or more; a storey walks you there and closes the menu.
     const houses = walkHouses(plan).map(({ name, label }, index) =>
-      item(label, walking && name === this.walkHouse, () => {
+      menuItem(label, walking && name === this.walkHouse, () => {
         this.walkInto(name, this.viewer?.isWalking ? this.currentStorey() : this.storey ?? 0);
         if (walkStoreys(plan, name).length === 0) {
-          this.openWalkMenu(false);
+          this.openMenu();
           return;
         }
         this.fillWalkMenu();
-        this.placeWalkMenu();
+        this.placeMenu(this.walkMenu);
         this.walkMenu.querySelectorAll<HTMLButtonElement>("button")[index]?.focus({ preventScroll: true });
       })
     );
     const storeys = walkStoreys(plan, house).map(({ index, label }) =>
-      item(label, storey === index, () => {
-        this.openWalkMenu(false);
+      menuItem(label, storey === index, () => {
+        this.openMenu();
         this.walkInto(house, index);
       })
     );
-    this.walkMenu.replaceChildren(...section("House", houses), ...section("Storey", storeys));
+    this.walkMenu.replaceChildren(...menuSection(this.walkMenu, "House", houses), ...menuSection(this.walkMenu, "Storey", storeys));
   }
 
-  /** Opens the menu of houses and storeys over Walk, where you are (or the first) focused, or closes it. */
-  private openWalkMenu(open: boolean): void {
-    if (open) this.fillWalkMenu();
-    this.walkMenu.hidden = !open;
-    this.walkMore.setAttribute("aria-expanded", String(open));
-    if (this.walkButton.hasAttribute("aria-haspopup")) this.walkButton.setAttribute("aria-expanded", String(open));
-    if (!open) return;
-    this.placeWalkMenu();
-    const items = [...this.walkMenu.querySelectorAll<HTMLButtonElement>("button")];
+  /**
+   * Fills Top's menu: All storeys, then the plan's storeys, or a site's levels (storey-picker.ts), as the Storey select
+   * lists them, with the one the select holds checked.
+   */
+  private fillTopMenu(): void {
+    const plan = this.plan;
+    const select = this.parts.controls.storeySelect;
+    if (!plan || !select) return;
+    const choices = [{ value: "", label: "All storeys" }, ...storeyChoices(plan)];
+    const items = choices.map(({ value, label }) => menuItem(label, select.value === value, () => this.chooseStorey(value)));
+    this.topMenu.replaceChildren(...menuSection(this.topMenu, "Storey", items));
+  }
+
+  /**
+   * Shows a storey from above: the Storey select takes it, as if the reader had chosen it there, so the host draws the
+   * plan again and the 2D drawing shows the same storey. From Outside or while walking, it goes to Top.
+   */
+  private chooseStorey(value: string): void {
+    const select = this.parts.controls.storeySelect;
+    if (!select) return;
+    this.openMenu();
+    if (select.value !== value) {
+      select.value = value;
+      select.dispatchEvent(new Event("change"));
+    }
+    if (this.viewer?.isWalking || this.look !== "top") this.chooseLook("top");
+    this.topMore.focus({ preventScroll: true });
+  }
+
+  /** Opens a menu, closing the other, or closes it if it is open; not while its ▾ is hidden, with nothing to choose. */
+  private toggleMenu(name: MenuName): void {
+    const [menu, more] = name === "top" ? [this.topMenu, this.topMore] : [this.walkMenu, this.walkMore];
+    if (more.hidden) return;
+    this.openMenu(menu.hidden ? name : undefined);
+  }
+
+  /**
+   * Opens a menu over the modes, Top's or Walk's, where you are (or the first) focused, and closes the other; without
+   * a name, closes both.
+   */
+  private openMenu(name?: MenuName): void {
+    const menus: Array<[MenuName, HTMLDivElement, HTMLButtonElement]> = [
+      ["top", this.topMenu, this.topMore],
+      ["walk", this.walkMenu, this.walkMore]
+    ];
+    for (const [which, menu, more] of menus) {
+      const open = which === name;
+      if (open) {
+        if (which === "top") this.fillTopMenu();
+        else this.fillWalkMenu();
+      }
+      menu.hidden = !open;
+      more.setAttribute("aria-expanded", String(open));
+    }
+    if (this.walkButton.hasAttribute("aria-haspopup")) this.walkButton.setAttribute("aria-expanded", String(name === "walk"));
+    const menu = name === "top" ? this.topMenu : name === "walk" ? this.walkMenu : undefined;
+    if (!menu) return;
+    this.placeMenu(menu);
+    const items = [...menu.querySelectorAll<HTMLButtonElement>("button")];
     (items.find((item) => item.getAttribute("aria-checked") === "true") ?? items[0])?.focus({ preventScroll: true });
   }
 
   /**
-   * It lines up with the group's right edge, unless that takes it past the model's left edge, as where the buttons wrap
-   * on a phone: then it moves right, inside the box. It is no taller than the room above the buttons, and scrolls.
+   * Walk's menu lines up with the group's right edge, Top's with its left (plandl-controls.css), unless that takes it
+   * past an edge of the model, as where the buttons wrap on a phone: then it moves back inside the box. It is no taller
+   * than the room above the buttons, and scrolls.
    */
-  private placeWalkMenu(): void {
-    const menu = this.walkMenu;
-    menu.style.right = "";
+  private placeMenu(menu: HTMLDivElement): void {
+    menu.style.translate = "";
     menu.style.maxHeight = "";
     const box = this.box.getBoundingClientRect();
-    const past = box.left + 4 - menu.getBoundingClientRect().left;
-    if (past > 0) menu.style.right = `${-past}px`;
-    const room = menu.getBoundingClientRect().bottom - box.top - 8;
+    const placed = menu.getBoundingClientRect();
+    const shift = Math.max(0, box.left + 4 - placed.left) || -Math.max(0, placed.right - (box.right - 4));
+    if (shift !== 0) menu.style.translate = `${shift}px 0`;
+    const room = placed.bottom - box.top - 8;
     if (menu.offsetHeight > room) menu.style.maxHeight = `${Math.max(120, room)}px`;
   }
 
@@ -391,12 +472,13 @@ export class PlanStage {
   }
 
   /**
-   * Shows which mode is on, Top, Outside or Walk, and what Walk does: ask where (with ▾ beside it, to ask again while
-   * walking), walk in at once, or stop. The Storey select hides while walking (plandl-controls.css).
+   * Shows which mode is on, Top, Outside or Walk; whether Top has storeys to choose, with ▾ beside it; and what Walk
+   * does: ask where (with ▾ beside it, to ask again while walking), walk in at once, or stop.
    */
   private showModes(): void {
     const walking = this.viewer?.isWalking === true;
     const asks = this.plan !== undefined && walkAsks(this.plan);
+    const storeys = this.plan !== undefined && this.parts.controls.storeySelect !== undefined && storeyChoices(this.plan).length > 1;
     this.topButton.setAttribute("aria-pressed", String(!walking && this.look === "top"));
     this.outsideButton.setAttribute("aria-pressed", String(!walking && this.look === "outside"));
     this.walkButton.setAttribute("aria-pressed", String(walking));
@@ -404,8 +486,13 @@ export class PlanStage {
       if (walking) element.dataset.walking = "";
       else delete element.dataset.walking;
     }
+    this.topMore.hidden = !storeys;
+    if (!storeys && !this.topMenu.hidden) this.openMenu();
+    const site = this.plan?.storeys === undefined && (this.plan?.plans?.length ?? 0) > 0;
+    this.topMore.title = `Choose the storey to look down on${site ? ", on every house" : ""}: the model is cut away above it`;
+    this.topMore.setAttribute("aria-label", this.topMore.title);
     this.walkMore.hidden = !asks;
-    if (!asks && !this.walkMenu.hidden) this.openWalkMenu(false);
+    if (!asks && !this.walkMenu.hidden) this.openMenu();
     const houses = this.plan !== undefined && walkHouses(this.plan).length > 0;
     const where = houses ? "the house and the storey" : "the storey";
     this.walkMore.title = `Choose ${where} to walk in`;
@@ -432,7 +519,7 @@ export class PlanStage {
     this.turnCompass();
   }
 
-  /** Whether the model is shown, not the drawing: a site's Storey select shows only then (storey-picker.ts). */
+  /** Whether the model is shown, not the drawing: a site's storey counts only then (storey-picker.ts). */
   get threeD(): boolean {
     return this.mode === "3d";
   }
@@ -485,21 +572,18 @@ export class PlanStage {
   }
 
   /**
-   * The model entered or left full screen. The Sun timeline goes with it, over its top edge, and the Storey select
-   * joins the buttons in its corner, first; both come back to the line of controls after. The focus stays where it
-   * was, and while walking the model keeps it, so keys still walk.
+   * The model entered or left full screen. The Sun timeline goes with it, over its top edge, and comes back under the
+   * line of controls after; Top's ▾ is in the corner already. The focus stays where it was, and while walking the model
+   * keeps it, so keys still walk.
    */
   private fullscreenChanged(full: boolean): void {
     const panel = this.panel?.element;
     if (!panel) return;
     const { controls } = this.parts;
-    const storey = controls.storeyLabel;
     const active = document.activeElement;
-    const focused = active instanceof HTMLElement && (panel.contains(active) || storey?.contains(active)) ? active : undefined;
+    const focused = active instanceof HTMLElement && panel.contains(active) ? active : undefined;
     if (full && panel.parentElement !== this.box) this.box.append(panel);
     else if (!full && panel.parentElement === this.box) controls.viewBar.after(panel);
-    if (storey && full && storey.parentElement !== this.camera) this.camera.prepend(storey);
-    else if (storey && !full && storey.parentElement === this.camera) controls.sun.after(storey);
     if (this.viewer?.isWalking) this.box.querySelector<HTMLCanvasElement>(".plandl-3d-canvas")?.focus({ preventScroll: true });
     else focused?.focus({ preventScroll: true });
     this.fitHint();
@@ -516,7 +600,7 @@ export class PlanStage {
   private setMode(mode: "2d" | "3d"): void {
     if (mode === this.mode) return;
     if (mode === "2d") {
-      this.openWalkMenu(false);
+      this.openMenu();
       this.leaving = true;
       try {
         this.viewer?.stopWalk();
@@ -595,6 +679,7 @@ export class PlanStage {
     if (this.walkHouse !== undefined && !(plan.plans ?? []).some((placement) => placement.name === this.walkHouse)) this.walkHouse = undefined;
     this.showModes();
     if (!this.walkMenu.hidden) this.fillWalkMenu();
+    if (!this.topMenu.hidden) this.fillTopMenu();
     if (this.mode === "3d") void this.show3d();
   }
 
@@ -606,9 +691,10 @@ export class PlanStage {
   }
 
   private viewOptions(): ViewOptions {
-    // The mode decides the roofs: on Outside, off on Top; walking puts them on whatever this says (PlanViewer3D).
+    // The mode decides the roofs: on Outside, off on Top; walking puts them on whatever this says (PlanViewer3D). Only
+    // Top cuts the model away above a storey: Outside shows the whole house, and walking every storey.
     const options: ViewOptions = { roof: this.look === "outside" };
-    if (this.storey !== undefined) options.storey = this.storey;
+    if (this.storey !== undefined && this.look === "top") options.storey = this.storey;
     if (this.sun) {
       const { position, north } = this.panel.state();
       options.sun = { azimuth: position.azimuth, altitude: position.altitude, north };
@@ -660,7 +746,7 @@ export class PlanStage {
    */
   private walkChanged(walking: boolean): void {
     if (!walking && !this.leaving && !this.applying && this.look === "top") this.viewer?.topView();
-    if (!walking) this.openWalkMenu(false);
+    if (!walking) this.openMenu();
     this.showHint(walking);
     this.layout();
   }

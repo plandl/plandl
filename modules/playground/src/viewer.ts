@@ -12,8 +12,9 @@ import type { PlanViewHandle, PlanViewState } from "./view-state.js";
 // Renders every <figure class="plandl-view" data-source="..."> on the page in the browser, with the controls of
 // _partials/plandl-controls.html (controls.ts) under it, in one line.
 // Most act on their own figure: "2D" / "3D" and "Sun" (stage.ts) show the plan as a 3D model and the sunlight on its
-// floor; the storey select picks a storey of a plan with storeys, or in 3D a level of a site's houses; "Rotate" (a quarter turn clockwise) and "Mirror" (left
-// to right), in the ⋯ menu, turn a plan to suit a site. They turn the source (orientSource), not the picture, so the
+// floor; the storey select picks a storey of a plan with storeys in 2D, and in 3D, hidden, keeps the storey (or a
+// site's level) Top's menu chose (stage.ts); "Rotate" (a quarter turn clockwise) and "Mirror" (left to right), in the
+// ⋯ menu, turn a plan to suit a site. They turn the source (orientSource), not the picture, so the
 // wall named _TOP is always the one drawn at the top. Under a tutorial step the Source tab shows the turned source too.
 // The Grid, Labels and Clearances icons and the menu's m / ft switch stay in sync across the page; the grid and units
 // choices are remembered, and the units are shared with the playground.
