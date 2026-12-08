@@ -51,6 +51,7 @@ import type { Shading } from "./shading.js";
 import { SkyDome } from "./sky.js";
 import { textureFor } from "./textures.js";
 import { EYE_HEIGHT, WalkWorld } from "./walk.js";
+import type { Walking } from "./walk.js";
 import { HANDOVER, handover, walkFlight } from "./flight.js";
 import type { FlightPose } from "./flight.js";
 import type { Walker } from "./walk.js";
@@ -58,7 +59,9 @@ import type { Walker } from "./walk.js";
 // The three.js view of a Scene3D: drag to orbit, right-drag (or two fingers) to pan, pinch to zoom, or scroll once the
 // model has been clicked. Walk mode puts the camera at eye height inside the house instead (walk.ts moves it): drag
 // to look round, W A S D or the arrow keys to walk, click the floor to walk there, Esc to stop. Clicking a door's
-// handle shuts it or opens it again, from outside as while walking (doors.ts keeps which).
+// handle shuts it or opens it again, from outside as while walking (doors.ts keeps which). Walking is free by default,
+// through furniture, inner walls and shut doors but not out through an outer wall, or solid, stopped by them all
+// (setWalking, walk.ts); a free walk that ends with the eyes in something glides to the nearest clear spot.
 // It draws only when something changes. The world is in metres with Z up, the plan's X and Y as drawn.
 // Ideas from @chanmeng666/archlang-3d (MIT): cut the building away above a chosen storey, and keep a view button that
 // puts the camera back.
@@ -187,6 +190,8 @@ function reducedMotion(): boolean {
 /** Walking to a clicked spot: how fast the walker turns to face it (radians a second), and the distance over which it slows to a stop (mm). */
 const WALK_TURN_RATE = 4;
 const WALK_EASE = 600;
+/** How fast a walker at rest glides out of something its eyes are in (WalkWorld.settle), mm a second. */
+const SETTLE_SPEED = 900;
 
 /**
  * GTAO that leaves out what cannot be seen or is see-through: glass, water, and cut-away storeys, which are only there
@@ -372,6 +377,8 @@ export class PlanViewer3D {
     walker: Walker;
     keys: Set<string>;
     target?: { x: number; y: number };
+    /** Where the walker glides to, without turning, so the eyes are in nothing at rest (WalkWorld.settle). */
+    nudge?: { x: number; y: number };
     last: number;
     loop: number;
     drag?: { x: number; y: number; moved: boolean };
@@ -386,6 +393,8 @@ export class PlanViewer3D {
   private flight?: number;
   private course?: (now: number) => CameraPose;
   private readonly raycaster = new Raycaster();
+  /** How walking meets walls and furniture: free through all but the house's envelope, or solid (setWalking). */
+  private walkingMode: Walking = "free";
   /** Called when walk mode starts or stops, so the host can show it. */
   onWalkChange?: (walking: boolean) => void;
 
@@ -721,6 +730,7 @@ export class PlanViewer3D {
     const hit = this.raycaster.intersectObjects([...this.drawnMeshes(), this.ground], false)[0];
     if (!hit || !hit.face || hit.face.normal.z < 0.7) return;
     walking.target = { x: hit.point.x * 1000, y: hit.point.y * 1000 };
+    walking.nudge = undefined;
     this.walkLoop();
   }
 
@@ -804,10 +814,31 @@ export class PlanViewer3D {
     this.swingDoors();
   }
 
-  /** A walking world with the doors shut that stand shut now. */
+  /** A walking world with the doors shut that stand shut now, walked as the reader chose. */
   private walkWorld(model: Scene3D): WalkWorld {
     const shut = new Set(this.doors.filter((door) => door.target < 1).map((door) => door.solid));
-    return new WalkWorld(model, (solid) => shut.has(solid));
+    const world = new WalkWorld(model, (solid) => shut.has(solid));
+    world.walking = this.walkingMode;
+    return world;
+  }
+
+  /**
+   * Walking free, through furniture, inner walls and shut doors, with only the house's outer walls, windows, railings
+   * and a plot's fence in the way; or solid, stopped by them all and sliding along them. While walking it applies at
+   * once, and a walker left inside something glides out of it (WalkWorld.settle).
+   */
+  setWalking(walking: Walking): void {
+    if (walking === this.walkingMode) return;
+    this.walkingMode = walking;
+    if (!this.walking) return;
+    this.walking.world.walking = walking;
+    // At rest, a walker now inside something glides out of it; one flying in is put down clear of everything.
+    if (!landing(this.walking)) this.walkLoop();
+  }
+
+  /** How walking meets walls and furniture now. */
+  get walkingThrough(): Walking {
+    return this.walkingMode;
   }
 
   /**
@@ -941,7 +972,7 @@ export class PlanViewer3D {
     }
     if (down) walking.keys.add(key);
     else walking.keys.delete(key);
-    if (down && key !== "run") walking.target = undefined;
+    if (down && key !== "run") walking.target = walking.nudge = undefined;
     this.walkLoop();
   }
 
@@ -961,6 +992,7 @@ export class PlanViewer3D {
       const turn = 1.8 * seconds;
       if (keys.has("left")) walker = { ...walker, heading: walker.heading + turn };
       if (keys.has("right")) walker = { ...walker, heading: walker.heading - turn };
+      const nudged = walking.nudge !== undefined;
       let forward = (keys.has("forward") ? 1 : 0) - (keys.has("back") ? 1 : 0);
       let side = (keys.has("strafe-left") ? 1 : 0) - (keys.has("strafe-right") ? 1 : 0);
       if (walking.target) {
@@ -995,10 +1027,28 @@ export class PlanViewer3D {
         const dx = ((forward * cos - side * sin) / length) * speed;
         const dy = ((forward * sin + side * cos) / length) * speed;
         walker = walking.world.move(walker, dx, dy);
+      } else if (walking.nudge && !walking.target) {
+        // Out of whatever the eyes stopped in, straight to the clear spot settle() found, facing the same way.
+        const dx = walking.nudge.x - walker.x;
+        const dy = walking.nudge.y - walker.y;
+        const distance = Math.hypot(dx, dy);
+        const step = reducedMotion() ? distance : Math.min(distance, SETTLE_SPEED * seconds);
+        const moved = step > 0 ? walking.world.move(walker, (dx / distance) * step, (dy / distance) * step) : walker;
+        if (step >= distance || Math.hypot(moved.x - walker.x, moved.y - walker.y) < step * 0.2) walking.nudge = undefined;
+        walker = { ...moved, heading: walker.heading };
       }
       walking.walker = walker;
       this.place();
-      const busy = walking.target !== undefined || [...keys].some((key) => key !== "run");
+      let busy = walking.target !== undefined || walking.nudge !== undefined || [...keys].some((key) => key !== "run");
+      if (!busy && !nudged) {
+        // At rest: if the eyes are in a wall or a tall cupboard, glide to the nearest spot where they are not. Once,
+        // after a walk: a glide that ends short is not tried again until the walker moves.
+        const settled = walking.world.settle(walker);
+        if (settled.x !== walker.x || settled.y !== walker.y) {
+          walking.nudge = { x: settled.x, y: settled.y };
+          busy = true;
+        }
+      }
       if (busy) walking.loop = requestAnimationFrame(tick);
     };
     walking.loop = requestAnimationFrame(tick);
@@ -1048,7 +1098,7 @@ export class PlanViewer3D {
       const world = this.walkWorld(model);
       const { walker } = this.walking;
       const floor = world.floorAt(walker.x, walker.y, walker.z);
-      if (Math.abs(floor - walker.z) <= 1 && !world.blocked(walker.x, walker.y, floor)) this.walking.world = world;
+      if (Math.abs(floor - walker.z) <= 1 && world.clear(walker.x, walker.y, floor)) this.walking.world = world;
       else if (!this.startWalk(0)) this.stopWalk();
     } else if (first || resetCamera) this.fly(this.homeCamera(), 0);
     this.set(options);
@@ -1275,7 +1325,7 @@ export class PlanViewer3D {
       const world = this.walkWorld(this.model);
       const level = this.model.storeys[view.walk.storey]?.elevation ?? this.model.storeys[0]?.elevation ?? 0;
       const floor = world.floorAt(view.walk.x, view.walk.y, level);
-      const free = Math.abs(floor - level) <= 1 && !world.blocked(view.walk.x, view.walk.y, floor);
+      const free = Math.abs(floor - level) <= 1 && world.clear(view.walk.x, view.walk.y, floor);
       const start = free ? { x: view.walk.x, y: view.walk.y, z: floor } : world.start(view.walk.storey) ?? world.start(0);
       if (start) {
         const was = this.walking !== undefined;

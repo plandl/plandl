@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { planFinder } from "@plandl/cli";
 import { parsePlan, placementOptions } from "@plandl/parser";
 import { resolvePlan, SLAB_THICKNESS } from "@plandl/core";
-import { BODY_RADIUS, buildScene, WalkWorld } from "@plandl/renderer-3d";
+import { BODY_RADIUS, buildScene, EYE_ROOM, parseWalking, passable, WalkWorld } from "@plandl/renderer-3d";
 
 function sceneOf(source) {
   const parsed = parsePlan(source);
@@ -52,9 +52,10 @@ test("you walk out through an open door, stepping down onto the ground", () => {
   assert.ok(beside.y > 0);
 });
 
-test("up the half-turn stair to the floor above, step by step", () => {
+for (const walking of ["solid", "free"]) test(`up the half-turn stair to the floor above, step by step, walking ${walking}`, () => {
   const scene = sceneOf(readFileSync("examples/two-storey.plandl", "utf8"));
   const world = new WalkWorld(scene);
+  world.walking = walking;
   const steps = scene.solids.filter((solid) => solid.kind === "stair").sort((a, b) => a.top - b.top);
   // From the end of the hall, straight through the opening at the foot onto the first step.
   const first = centre(steps[0]);
@@ -220,4 +221,155 @@ test("on a site the shared garden is a floor too, and in no house", async () => 
   const inside = world.start(0, "CornerHouse");
   assert.equal(world.standAt(inside.x, inside.y, 0), inside.z);
   assert.equal(world.planAt(inside.x, inside.y), "CornerHouse");
+});
+
+// Two rooms side by side, 3m and 3m: an inner wall between them at x = 3m with an open door in its middle, a door out of
+// the left one through its left outer wall, a window in the right one's top wall, a sofa against the left one's bottom
+// wall (x 450-2450mm, y 50-950mm, 850mm high), and a wardrobe against the right one's right wall (x 5350-5950mm, y
+// 550-1750mm, 2100mm high).
+const TWO_ROOMS = [
+  "VERSION 1.0",
+  "GRID LINES_X=[3m,6m] LINES_Y=[3m]",
+  "ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]",
+  "ROOM NAME=Study TYPE=OFFICE X=[1,2] Y=[0,1]",
+  "DOOR BETWEEN=[Living,Study] WIDTH=800mm AT=CENTER",
+  "DOOR WALL=Living_LEFT OFFSET=1000mm WIDTH=900mm",
+  "WINDOW WALL=Study_TOP OFFSET=1000mm WIDTH=1200mm",
+  "SOFA WALL=Living_BOTTOM OFFSET=0.4m WIDTH=2m",
+  "WARDROBE WALL=Study_RIGHT OFFSET=0.5m WIDTH=1.2m DEPTH=600mm"
+].join("\n") + "\n";
+
+const at = (x, y) => ({ x, y, z: 0, heading: 0, pitch: 0 });
+
+function walkingWorld(walking, shut) {
+  const world = new WalkWorld(sceneOf(TWO_ROOMS), shut);
+  world.walking = walking;
+  return world;
+}
+
+test("Free and Solid are the ways of walking, read whatever their case; anything else is neither", () => {
+  assert.equal(parseWalking("free"), "free");
+  assert.equal(parseWalking(" Solid "), "solid");
+  assert.equal(parseWalking("walls"), undefined);
+  assert.equal(parseWalking(null), undefined);
+  // Solid until told otherwise, as the world always walked.
+  assert.equal(new WalkWorld(sceneOf(TWO_ROOMS)).walking, "solid");
+});
+
+test("walking solid an inner wall and a sofa stop you; walking free you pass through them", () => {
+  const solid = walkingWorld("solid");
+  const free = walkingWorld("free");
+  // Right from the living room into the inner wall, above the door between the rooms.
+  const wall = solid.move(at(1500, 2400), 3000, 0);
+  assert.ok(wall.x <= 2950 - BODY_RADIUS + 1 && wall.x > 2950 - BODY_RADIUS - 30, `stopped at ${wall.x}`);
+  assert.deepEqual(free.move(at(1500, 2400), 3000, 0), at(4500, 2400));
+  // Down into the sofa: walking solid your feet stop at its front, walking free you go on to the outer wall behind it.
+  const sofa = solid.move(at(1500, 2000), 0, -1750);
+  assert.ok(sofa.y >= 950 && sofa.y < 1050, `stopped at ${sofa.y}`);
+  assert.deepEqual(free.move(at(1500, 2000), 0, -1750), at(1500, 250));
+  // Free, no sliding along it either: straight on, at the same height, as if it were not there.
+  const diagonal = free.move(at(800, 2400), 1500, -1500);
+  assert.deepEqual([Math.round(diagonal.x), Math.round(diagonal.y), diagonal.z], [2300, 900, 0]);
+});
+
+test("walking free or solid, the outer walls and windows stop you, and you go out through a door", () => {
+  for (const walking of ["solid", "free"]) {
+    const world = walkingWorld(walking);
+    // Right, into the right outer wall, clear of the wardrobe.
+    const right = world.move(at(4500, 2400), 3000, 0);
+    assert.ok(right.x <= 5950 - BODY_RADIUS + 1 && right.x > 5950 - BODY_RADIUS - 30, `${walking}: stopped at ${right.x}`);
+    // Up into the window: its wall is solid below the sill, the glass above it.
+    const up = world.move(at(4650, 2000), 0, 3000);
+    assert.ok(up.y <= 2950 - BODY_RADIUS + 1, `${walking}: stopped at ${up.y}`);
+    // Left beside the door out, into the left outer wall.
+    const beside = world.move(at(1500, 2400), -3000, 0);
+    assert.ok(beside.x >= 50 + BODY_RADIUS - 1, `${walking}: stopped at ${beside.x}`);
+    // Through the door, down onto the ground outside.
+    const out = world.move(at(1500, 1500), -3000, 0);
+    assert.ok(out.x < -500, `${walking}: stopped at ${out.x}`);
+  }
+});
+
+test("walking free a shut door is no more in the way than an open one; walking solid it stops you", () => {
+  const scene = sceneOf(TWO_ROOMS);
+  const between = scene.solids.find((solid) => solid.kind === "door" && solid.material === "door" && solid.footprint[0].x > 2900);
+  const shut = (solid) => solid === between;
+  const solid = new WalkWorld(scene, shut);
+  assert.ok(solid.move(at(2000, 1500), 2000, 0).x < 3000);
+  const free = new WalkWorld(scene, shut);
+  free.walking = "free";
+  assert.deepEqual(free.move(at(2000, 1500), 2000, 0), at(4000, 1500));
+  // A door is still not shut on someone standing in it, whichever way they walk.
+  assert.ok(free.inTheWay(between, 3000, 1500, 0));
+});
+
+test("what free walking passes through: furniture, inner walls, doors; not outer walls, windows, stairs, railings or a fence", async () => {
+  const kinds = (scene, pass) => [...new Set(scene.solids.filter((solid) => passable(solid) === pass).map((solid) => solid.sides === "inner-wall" || solid.sides === "outer-wall" ? `${solid.kind}:${solid.sides}` : solid.kind))].sort();
+  const house = sceneOf(readFileSync("examples/two-storey.plandl", "utf8"));
+  assert.deepEqual(kinds(house, true), ["curtain", "door", "furniture", "wall:inner-wall"]);
+  assert.ok(!kinds(house, true).includes("wall:outer-wall"));
+  for (const kind of ["window", "stair", "wall:outer-wall"]) assert.ok(kinds(house, false).includes(kind), kind);
+  const garden = await siteScene("examples/sauna-pool-garage.plandl");
+  const fence = garden.solids.filter((solid) => solid.id.includes("fence:"));
+  assert.ok(fence.length > 0);
+  assert.ok(fence.every((solid) => !passable(solid)), "the fence and its posts stop you");
+});
+
+test("walking free you cross the pool at the deck's height, and the fence still stops you", () => {
+  const scene = sceneOf(readFileSync("examples/sauna-pool-garage.plandl", "utf8"));
+  const world = new WalkWorld(scene);
+  world.walking = "free";
+  const water = scene.solids.find((solid) => solid.material === "water");
+  const ys = water.footprint.map((point) => point.y);
+  const middle = centre(water);
+  const across = world.move(at(middle.x, Math.min(...ys) - 800), 0, Math.max(...ys) - Math.min(...ys) + 1600);
+  assert.equal(across.y, Math.max(...ys) + 800);
+  assert.equal(across.z, 0);
+  // A closed fence's board, from inside the plot towards it, at right angles.
+  const board = scene.solids.find((solid) => solid.id.startsWith("fence:") && solid.kind === "railing" && solid.material === "wood");
+  assert.ok(board, "a closed fence");
+  const xs = board.footprint.map((point) => point.x);
+  const bys = board.footprint.map((point) => point.y);
+  const along = Math.max(...xs) - Math.min(...xs) > Math.max(...bys) - Math.min(...bys);
+  const { x, y } = centre(board);
+  const plot = scene.solids.find((solid) => solid.id.startsWith("plot:"));
+  const into = along ? Math.sign(centre(plot).y - y) : Math.sign(centre(plot).x - x);
+  const start = along ? at(x, y + into * 1000) : at(x + into * 1000, y);
+  const walked = world.move({ ...start, z: world.floorAt(start.x, start.y, 0) }, along ? 0 : -into * 2000, along ? -into * 2000 : 0);
+  const reached = along ? Math.abs(walked.y - y) : Math.abs(walked.x - x);
+  assert.ok(reached >= BODY_RADIUS, `walked through the fence, ${reached}mm from it`);
+});
+
+test("a free walk that stops with the eyes in a wall or a wardrobe settles at the nearest clear spot", () => {
+  const free = walkingWorld("free");
+  // In the middle of the inner wall: out to one side of it, just clear.
+  const wall = free.settle(at(3000, 2400));
+  assert.ok(Math.abs(wall.x - 3000) >= 50 + EYE_ROOM && Math.abs(wall.x - 3000) <= 50 + EYE_ROOM + 30, `settled at ${wall.x}`);
+  assert.equal(wall.y, 2400);
+  // Inside the wardrobe, 300mm from its front: out of its front, not through the outer wall behind it.
+  const wardrobe = free.settle(at(5650, 1100));
+  assert.ok(wardrobe.x <= 5350 - EYE_ROOM && wardrobe.x > 5350 - EYE_ROOM - 30, `settled at ${wardrobe.x}`);
+  // Over the sofa the eyes are clear of it: you stay.
+  assert.deepEqual(free.settle(at(1500, 500)), at(1500, 500));
+  // Clear of everything, you stay whichever way you walk.
+  assert.deepEqual(free.settle(at(1500, 1500)), at(1500, 1500));
+  assert.deepEqual(walkingWorld("solid").settle(at(1500, 1500)), at(1500, 1500));
+});
+
+test("turned to solid inside a wall, you are not stuck: you walk or settle out of it", () => {
+  const world = walkingWorld("solid");
+  assert.ok(world.blocked(3000, 2400, 0));
+  assert.deepEqual(world.move(at(3000, 2400), 1000, 0), at(4000, 2400));
+  assert.ok(!world.blocked(world.settle(at(3000, 2400)).x, 2400, 0));
+  // Out of it, it stops you again.
+  assert.ok(world.move(at(3500, 2400), -1000, 0).x >= 3050 + BODY_RADIUS - 1);
+});
+
+test("walking free changes only walking: you are still not put down on furniture or in a wall", () => {
+  const world = walkingWorld("free");
+  assert.equal(world.standAt(1500, 500), undefined, "on the sofa");
+  assert.equal(world.standAt(3000, 2400), undefined, "in the inner wall");
+  assert.equal(world.standAt(1500, 1500), 0);
+  // Where to start is the same either way.
+  assert.deepEqual(world.start(), walkingWorld("solid").start());
 });
