@@ -2,7 +2,9 @@
 // fits, and the wheel, a pinch, + and − zoom it about the pointer (or the middle), up to MAX_SCALE times; a drag on
 // what a press cannot walk into, or one finger moved on a touch screen, pans it; a double-click on such a spot, or 0,
 // fits it again. A press on a floor still walks in (walk-press.ts) and the compass keeps its own drag: a mouse press
-// either of them takes is never a pan, and a pan or a second finger puts a waiting person away first.
+// either of them takes is never a pan, and a pan or a second finger puts a waiting person away first. Once a person is
+// down, armed from the corner's Walk on a touch screen or after a long press, their finger turns them and is never a
+// pan, and a second finger then neither pans nor pinches.
 // The view is a scale and a shift of the SVG element, from its top-left corner, in CSS px; the arithmetic is here, free
 // of the DOM, so that it can be tested (modules/playground/test/pan-zoom.test.mjs).
 
@@ -107,7 +109,9 @@ export interface PanZoomHost {
 }
 
 export interface PanZoom {
-  /** Fits the drawing again (on leaving full screen, or when its proportions change). */
+  /** Whether the drawing is zoomed in, in full screen. */
+  readonly zoomed: boolean;
+  /** Fits the drawing again (on leaving full screen, when its proportions change, or from Fit). */
   reset: () => void;
   /** Shows the view again, on the SVG drawn since (the host calls this after each redraw). */
   apply: () => void;
@@ -296,5 +300,11 @@ export function connectPanZoom(drawing: HTMLElement, host: PanZoomHost): PanZoom
     event.preventDefault();
   });
 
-  return { reset, apply };
+  return {
+    get zoomed() {
+      return host.enabled() && view.scale > 1;
+    },
+    reset,
+    apply
+  };
 }

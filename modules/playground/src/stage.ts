@@ -12,7 +12,7 @@ import { createSunPanel } from "./sun-panel.js";
 import { FullscreenToggle } from "./fullscreen.js";
 import { storeyChoices, storeyIndex } from "./storey-picker.js";
 import { onlyHouse, walkAsks, walkHouses, walkStoreys } from "./walk-choices.js";
-import { connectWalkPress } from "./walk-press.js";
+import { connectWalkPress, touchCapable } from "./walk-press.js";
 import type { WalkPress, WalkSpot } from "./walk-press.js";
 import { connectPanZoom } from "./pan-zoom.js";
 import type { PanZoom } from "./pan-zoom.js";
@@ -37,11 +37,14 @@ import type { Look, SunView } from "./view-state.js";
 // A press on the 2D drawing walks in there (walk-press.ts): on a floor someone could stand on, a person shows with the
 // way they look; dragging turns them, and letting go turns 3D on and flies down from Top to their eyes, on the storey
 // drawn (the one pressed, where storeys stand side by side) and in the house pressed on a site. Esc goes back to Top.
-// Full screen is the whole stage, the drawing and the model (fullscreen.ts), from a button in the bottom-right corner of
-// either, left of the drawing's compass while Sun is on (placeCorner). In 2D the line of controls comes into it, along the top, with the Sun panel under
-// it, and the drawing fills the rest at the largest size that fits; the wheel, a pinch, + and − zoom it, and a drag pans
-// it once zoomed (pan-zoom.ts). In 3D the model fills it alone, as ever, with 2D and Sun in its corner. Switching
-// between them, or walking in from the drawing, stays full screen; leaving puts the controls back under the plan.
+// On a touch screen, where a finger scrolls the page, Walk in the drawing's corner arms that for the next touch.
+// Full screen is the page's viewer enlarged (fullscreen.ts): the whole stage, the drawing and the model, from a button in
+// the bottom-right corner of either (left of the drawing's compass while Sun is on, placeCorner), with the line of
+// controls along the bottom edge, under the view, and the Sun panel under that, as on the page. The same pieces stay in
+// the same places in 2D and 3D: only the icons that belong to one view change, as on the page. The drawing fills the
+// view at the largest size that fits; the wheel, a pinch, + and − zoom it, a drag pans it once zoomed (pan-zoom.ts), and
+// Fit, beside full screen in its corner, fits it again. Switching between 2D and 3D, or walking in from the drawing,
+// stays full screen; leaving puts the controls back under the plan.
 // Shading, in the ⋯ menu, turns the model's ambient occlusion on or off, or leaves it to the device (Auto); it applies
 // to every 3D view on the site and is remembered (shading-preference.ts). It is dimmed in 2D, where it means nothing.
 // Walking, beside it, lets Walk pass through furniture, inner walls and shut doors (Free, the default) or stops it at
@@ -193,12 +196,14 @@ export class PlanStage {
   /** The houses and storeys to walk into (fillWalkMenu). */
   private readonly walkMenu: HTMLDivElement;
   private readonly toggle: FullscreenToggle;
-  /** Sun in the model's corner, shown only in full screen, where the line of controls is not. */
-  private readonly sunButton: HTMLButtonElement;
-  /** 2D in the model's corner, shown only in full screen: back to the drawing, still full screen. */
-  private readonly twoDButton: HTMLButtonElement;
-  /** The drawing's bottom-right corner, as the model's: full screen. */
+  /** The drawing's bottom-right corner, as the model's: full screen, and Fit while zoomed in. */
   private readonly corner: HTMLDivElement;
+  /** Fits the zoomed drawing again; shown only while it is zoomed in, in full screen (placeCorner). */
+  private readonly fitButton: HTMLButtonElement;
+  /** Arms walking in from the drawing on a touch screen (walk-press.ts); shown only where there is one. */
+  private readonly armButton: HTMLButtonElement;
+  /** While walk-in is armed: what the next touch does, along the drawing's top edge. */
+  private readonly armHint: HTMLParagraphElement;
   /** Where the line of controls stands under the plan while full screen has it (placeControls). */
   private home?: Comment;
   /** How tall the plan stood on the page when full screen began: the model takes that height after it (modelHeight). */
@@ -257,16 +262,6 @@ export class PlanStage {
     this.walkMenu = menuElement("plandl-3d-walk-menu", "Walk into");
     this.walkMore = menuButton("plandl-3d-walk-more", this.walkMenu);
     for (const mode of [this.topButton, this.outsideButton, this.walkButton]) mode.setAttribute("aria-pressed", "false");
-    // Full screen in 3D shows the model alone, with these buttons, the hint and the compass, all inside the box, and the
-    // Sun timeline over its top edge while Sun is on (placeControls); Sun joins the buttons there to turn it on and off,
-    // and 2D to go back to the drawing, still full screen.
-    this.sunButton = button("plandl-3d-sun", "Sun", "Show the sun over the model, for a place, a day and a time", "☀");
-    this.sunButton.setAttribute("aria-expanded", "false");
-    this.twoDButton = document.createElement("button");
-    this.twoDButton.type = "button";
-    this.twoDButton.className = "plandl-3d-2d";
-    this.twoDButton.textContent = "2D";
-    this.twoDButton.title = "Show the plan as a drawing, still full screen";
     // The three modes, one group, with a ▾ beside Top for the storeys and one beside Walk for the houses and storeys to
     // walk into. Their menus open upwards over the group, inside the box so that full screen keeps them.
     const modes = document.createElement("span");
@@ -274,7 +269,7 @@ export class PlanStage {
     modes.setAttribute("role", "group");
     modes.setAttribute("aria-label", "View");
     modes.append(this.topButton, this.topMore, this.outsideButton, this.walkButton, this.walkMore, this.topMenu, this.walkMenu);
-    camera.append(this.twoDButton, this.sunButton, modes);
+    camera.append(modes);
     // When walking starts: how to move, along the model's top edge, clear of the compass and the buttons in the bottom
     // corners. It shows only with a mouse, since it names keys and clicks, and fades after HINT_SECONDS (showHint).
     this.hint = document.createElement("p");
@@ -291,8 +286,31 @@ export class PlanStage {
     this.box.append(this.status, this.hint, camera, this.compass);
     this.corner = document.createElement("div");
     this.corner.className = "plandl-drawing-corner";
+    this.fitButton = document.createElement("button");
+    this.fitButton.type = "button";
+    this.fitButton.className = "plandl-drawing-fit";
+    this.fitButton.textContent = "Fit";
+    this.fitButton.title = "Fit the whole drawing on the screen (0, or double-click)";
+    this.fitButton.hidden = true;
+    // A finger on the drawing scrolls the page, so on a touch screen Walk, left of the others, arms walking in: the next
+    // touch on a floor puts the person down (walk-press.ts). With a mouse a press does that, and the button stays hidden.
+    this.armButton = button("plandl-drawing-walk", VIEW_NAMES.walk, "Walk in: touch a floor, drag to face a way, and let go", "\u{1F6B6}\u{FE0E}");
+    this.armButton.setAttribute("aria-pressed", "false");
+    const touch = window.matchMedia("(any-pointer: coarse)");
+    const showArm = (): void => {
+      this.armButton.hidden = !touchCapable(touch.matches, navigator.maxTouchPoints ?? 0);
+      if (this.armButton.hidden) this.press?.arm(false);
+    };
+    showArm();
+    touch.addEventListener("change", showArm);
+    this.corner.append(this.armButton, this.fitButton);
+    this.armHint = document.createElement("p");
+    this.armHint.className = "plandl-3d-hint plandl-drawing-hint";
+    this.armHint.setAttribute("role", "status");
+    this.armHint.textContent = "Touch a floor, drag to face a way";
+    this.armHint.hidden = true;
     parts.canvas.classList.add("plandl-stage");
-    parts.canvas.replaceChildren(this.drawing, this.corner, this.box);
+    parts.canvas.replaceChildren(this.drawing, this.corner, this.armHint, this.box);
     // The person a press puts down is drawn over the SVG, in its box (walk-press.ts).
     this.drawing.style.position = "relative";
     this.press = connectWalkPress(this.drawing, {
@@ -300,16 +318,15 @@ export class PlanStage {
       world: () => this.walkWorld(),
       frame: (svg) => this.frameOf(svg),
       enabled: () => this.mode === "2d" && !this.drawing.hidden,
-      walk: (spot) => this.walkFromDrawing(spot)
+      walk: (spot) => this.walkFromDrawing(spot),
+      armed: (on) => this.showArmed(on)
     });
+    this.armButton.addEventListener("click", () => this.press.arm(!this.press.armed));
 
     // The Sun panel opens directly under the line of controls that holds its button.
     this.panel = createSunPanel(() => this.sunChanged(), parts.planKey);
     controls.viewBar.after(this.panel.element);
     controls.sun.setAttribute("aria-controls", this.panel.element.id = `plandl-sun-${Math.random().toString(36).slice(2, 10)}`);
-    this.sunButton.setAttribute("aria-controls", this.panel.element.id);
-    this.sunButton.addEventListener("click", () => controls.sun.click());
-    new ResizeObserver(() => this.fitHint()).observe(this.panel.element);
 
     controls.mode2d.addEventListener("click", () => this.setMode("2d"));
     controls.mode3d.addEventListener("click", () => this.setMode("3d"));
@@ -334,7 +351,10 @@ export class PlanStage {
     });
     this.corner.append(this.toggle.button("plandl-drawing-fullscreen", "the drawing"));
     camera.append(this.toggle.button("plandl-3d-fullscreen", "the model"));
-    this.twoDButton.addEventListener("click", () => this.setMode("2d"));
+    this.fitButton.addEventListener("click", () => {
+      this.zoom.reset();
+      this.toggle.focusButton(this.corner);
+    });
     dragCompass(this.compass, () => this.compass, (bearing) => {
       if (!this.viewer) return;
       let north = this.panel.state().north;
@@ -651,7 +671,6 @@ export class PlanStage {
     const { controls } = this.parts;
     this.sun = on;
     controls.sun.setAttribute("aria-expanded", String(on));
-    this.sunButton.setAttribute("aria-expanded", String(on));
     this.panel.element.hidden = !on;
     if (on && restore) this.panel.restore();
     this.parts.redraw();
@@ -730,18 +749,15 @@ export class PlanStage {
   }
 
   /**
-   * Where the controls go. In full screen the line of controls, with the Sun panel under it, comes into the stage, along
-   * its top, and shows in 2D (plandl-controls.css); in 3D it hides there, and the Sun timeline goes into the model's
-   * box, over its top edge, with Sun and 2D in its corner. Out of full screen both go back under the plan. Moving them
-   * keeps the focus where it was.
+   * Where the controls go: in full screen the line of controls, with the Sun panel under it, comes into the stage,
+   * under the view, in 2D and 3D alike (plandl-controls.css); out of it, back under the plan. Moving them keeps the
+   * focus where it was.
    */
   private placeControls(): void {
-    const panel = this.panel?.element;
-    if (!panel) return;
     const { controls, canvas } = this.parts;
     const full = this.toggle.active;
     const active = document.activeElement;
-    const focused = active instanceof HTMLElement && (controls.root.contains(active) || panel.contains(active)) ? active : undefined;
+    const focused = active instanceof HTMLElement && controls.root.contains(active) ? active : undefined;
     if (full && controls.root.parentElement !== canvas) {
       this.home = document.createComment(" the controls, while the plan is full screen ");
       controls.root.before(this.home);
@@ -750,11 +766,19 @@ export class PlanStage {
       this.home.replaceWith(controls.root);
       this.home = undefined;
     }
-    const over = full && this.mode === "3d";
-    if (over && panel.parentElement !== this.box) this.box.append(panel);
-    else if (!over && panel.previousElementSibling !== controls.viewBar) controls.viewBar.after(panel);
     if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
-    this.fitHint();
+  }
+
+  /**
+   * Walk-in armed or not: the button is pressed, the hint shows, and the drawing keeps the finger from scrolling the
+   * page (full screen keeps it always, for the zoom).
+   */
+  private showArmed(on: boolean): void {
+    this.armButton.setAttribute("aria-pressed", String(on));
+    this.armHint.hidden = !on;
+    this.drawing.classList.toggle("plandl-walk-armed", on);
+    if (on) this.drawing.style.touchAction = "none";
+    else this.drawing.style.removeProperty("touch-action");
   }
 
   /**
@@ -763,6 +787,12 @@ export class PlanStage {
    */
   private placeCorner(): void {
     if (!this.corner) return;
+    const zoomed = this.zoom?.zoomed === true;
+    if (this.fitButton.hidden === zoomed) {
+      // Fit goes as the drawing fits: the focus moves to full screen, beside it.
+      if (!zoomed && document.activeElement === this.fitButton) this.toggle.focusButton(this.corner);
+      this.fitButton.hidden = !zoomed;
+    }
     this.corner.style.removeProperty("--plandl-corner-clear");
     if (this.mode !== "2d" || this.drawing.hidden) return;
     const compass = this.drawing.querySelector(".plandl-compass")?.getBoundingClientRect();
@@ -776,13 +806,6 @@ export class PlanStage {
   private modelHeight(): number {
     const drawing = this.toggle?.active || this.drawing.hidden ? this.pageHeight : this.drawing.offsetHeight;
     return Math.max(320, Math.min(drawing || 480, window.innerHeight * 0.8));
-  }
-
-  /** In full screen with the Sun timeline over the model, the walking hint goes under it (plandl-controls.css). */
-  private fitHint(): void {
-    const panel = this.panel?.element;
-    const over = panel !== undefined && panel.parentElement === this.box && !panel.hidden;
-    this.box.style.setProperty("--plandl-3d-top", over ? `${panel.offsetHeight + 4}px` : "0px");
   }
 
   /** Shows the drawing or the model; the model opens on Top each time, looking straight down with the roofs off. */
@@ -803,15 +826,6 @@ export class PlanStage {
     if (mode === "3d") this.box.style.height = `${this.modelHeight()}px`;
     this.mode = mode;
     this.layout();
-    // In full screen the switch, the line's or the model's corner's, has just hidden: the focus goes to the one that
-    // switches back.
-    if (this.toggle.active) {
-      this.placeControls();
-      const active = document.activeElement;
-      if (!(active instanceof HTMLElement) || active === document.body || active.getClientRects().length === 0) {
-        (mode === "3d" ? this.twoDButton : this.parts.controls.mode3d).focus({ preventScroll: true });
-      }
-    }
     this.parts.redraw();
   }
 
@@ -824,6 +838,7 @@ export class PlanStage {
     const { controls } = this.parts;
     this.drawing.hidden = three;
     this.box.hidden = !three;
+    if (three) this.press.arm(false);
     controls.root.dataset.mode = this.mode;
     this.parts.canvas.dataset.stageMode = this.mode;
     controls.mode2d.setAttribute("aria-pressed", String(!three));

@@ -10,9 +10,14 @@ import type { PlanPoint, SheetFrame } from "./drawing-point.js";
 // way. Esc, or a press the browser takes back, puts the person away. A press on a wall, on furniture, off the plot or
 // on the compass does nothing here (the compass keeps its own drag).
 // With a mouse or a pen the person shows at once, and over such a floor the pointer turns into a small person and the
-// drawing's tooltip says what a press does (WALK_HINT; elsewhere it keeps its own title, showTip). On a touch screen
-// they show only after the finger rests still for LONG_PRESS ms: a swipe still scrolls the page, and a tap does
-// nothing. Keys do nothing here.
+// drawing's tooltip says what a press does (WALK_HINT; elsewhere it keeps its own title, showTip). Keys do nothing here.
+// On a touch screen a finger on the drawing scrolls the page, so a touch alone cannot both scroll and turn a person.
+// The way in there is the person button in the drawing's corner (stage.ts), shown on touch screens: it arms walk-in
+// (arm), the drawing stops scrolling the page (touch-action: none) and the next touch on such a floor puts the person
+// down at once, to drag and let go as with a mouse. A touch elsewhere, the button again, or Esc disarms it, and it lasts
+// for one walk-in. Unarmed, a finger that rests still for LONG_PRESS ms puts the person down too: a swipe still scrolls
+// the page and a tap does nothing. That depends on the browser letting the page hold still once the finger moves, which
+// it may not (a touchmove it will not let us cancel): then the person is put away, and the button is the sure way.
 
 /** How long a finger rests still before the person shows, ms, and how far it may wander meanwhile, CSS px. */
 const LONG_PRESS = 400;
@@ -54,6 +59,8 @@ export interface WalkPressHost {
   enabled(): boolean;
   /** The reader let go: walk in there. */
   walk(spot: WalkSpot): void;
+  /** Walk-in was armed or disarmed. */
+  armed?(on: boolean): void;
 }
 
 /** A press located on the drawing: the plan point, its storey's group, and the floor's height there. */
@@ -79,12 +86,29 @@ interface Pressing {
   overlay: SVGSVGElement;
 }
 
-/** What the stage can ask of the presses on its drawing: the zoom (pan-zoom.ts) needs both. */
+/** What the stage can ask of the presses on its drawing: the zoom (pan-zoom.ts) needs the first two. */
 export interface WalkPress {
   /** Whether a person is down, and the pointer turns them. */
   readonly pressing: boolean;
   /** Puts the person away, or stops waiting for a finger to rest: nothing walks in. */
   cancel(): void;
+  /** Whether the next touch on a floor puts the person down at once (the corner's person button). */
+  readonly armed: boolean;
+  /** Arms walk-in, or disarms it; the host hears of each change (WalkPressHost.armed). */
+  arm(on: boolean): void;
+}
+
+/** What a press does first: a touch waits for the finger to rest, unless walk-in is armed; anything else begins. */
+export function pressStart(pointerType: string, armed: boolean): "begin" | "wait" {
+  return pointerType === "touch" && !armed ? "wait" : "begin";
+}
+
+/**
+ * Whether the device has a touch screen, so the person button shows: any pointer that is coarse (a finger), or any
+ * touch points at all (a tablet with a trackpad reports a fine pointer, but a finger can still touch the drawing).
+ */
+export function touchCapable(coarsePointer: boolean, maxTouchPoints: number): boolean {
+  return coarsePointer || maxTouchPoints > 0;
 }
 
 /** Listens on `drawing` (the element holding the SVG) for presses that walk in, as described above. */
@@ -92,6 +116,13 @@ export function connectWalkPress(drawing: HTMLElement, host: WalkPressHost): Wal
   let pressing: Pressing | undefined;
   let waiting: { pointer: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | undefined;
   let hover = 0;
+  let armed = false;
+
+  const arm = (on: boolean): void => {
+    if (armed === on) return;
+    armed = on;
+    host.armed?.(on);
+  };
 
   const locate = (clientX: number, clientY: number): Located | undefined => {
     const plan = host.plan();
@@ -187,12 +218,21 @@ export function connectWalkPress(drawing: HTMLElement, host: WalkPressHost): Wal
   };
 
   drawing.addEventListener("pointerdown", (event) => {
-    if (pressing || waiting || !event.isPrimary || event.button !== 0 || !host.enabled()) return;
+    if (pressing || waiting || !event.isPrimary || event.button !== 0) return;
+    if (!host.enabled()) {
+      arm(false);
+      return;
+    }
+    // The compass keeps its own drag, armed or not.
     if (event.target instanceof Element && event.target.closest(".plandl-compass")) return;
     const at = locate(event.clientX, event.clientY);
-    if (!at) return;
+    if (!at) {
+      // Armed, a touch off the floors disarms: the reader meant something else.
+      if (event.pointerType === "touch") arm(false);
+      return;
+    }
     const start = { x: event.clientX, y: event.clientY };
-    if (event.pointerType === "touch") {
+    if (pressStart(event.pointerType, armed) === "wait") {
       // Wait for the finger to rest: a swipe scrolls the page as ever (pointercancel or moving away ends the wait).
       waiting = {
         pointer: event.pointerId,
@@ -204,7 +244,8 @@ export function connectWalkPress(drawing: HTMLElement, host: WalkPressHost): Wal
       };
       return;
     }
-    // A mouse or a pen: no text selection, and the focus stays where it is.
+    // A mouse, a pen or an armed touch: no text selection, and the focus stays where it is. The person shows at once,
+    // before the zoom (pan-zoom.ts) sees the press, so that it leaves the finger to them.
     event.preventDefault();
     begin(event.pointerId, at, start);
   });
@@ -269,6 +310,7 @@ export function connectWalkPress(drawing: HTMLElement, host: WalkPressHost): Wal
     if (!pressing || event.pointerId !== pressing.pointer) return;
     const { at, heading } = pressing;
     putAway();
+    arm(false);
     drawing.style.cursor = "";
     const house = host.world()?.planAt(at.point.x, at.point.y);
     host.walk({ x: at.point.x, y: at.point.y, storey: at.storey, heading, ...(house !== undefined ? { house } : {}), ...(at.ground ? { ground: at.ground } : {}) });
@@ -282,16 +324,21 @@ export function connectWalkPress(drawing: HTMLElement, host: WalkPressHost): Wal
   });
 
   // Once the person shows, the finger turns them rather than scrolling, and no menu or callout opens on the long press.
+  // A touchmove that cannot be cancelled means the browser is scrolling the page already: the finger can no longer turn
+  // the person, so they go away rather than walk in where the page took the finger.
   drawing.addEventListener("touchmove", (event) => {
-    if (pressing) event.preventDefault();
+    if (!pressing) return;
+    if (event.cancelable) event.preventDefault();
+    else putAway();
   }, { passive: false });
   drawing.addEventListener("contextmenu", (event) => {
     if (pressing || waiting) event.preventDefault();
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || (!pressing && !waiting)) return;
+    if (event.key !== "Escape" || (!pressing && !waiting && !armed)) return;
     event.preventDefault();
     putAway();
+    arm(false);
   });
   return {
     get pressing() {
@@ -300,6 +347,13 @@ export function connectWalkPress(drawing: HTMLElement, host: WalkPressHost): Wal
     cancel: () => {
       putAway();
       drawing.style.cursor = "";
+    },
+    get armed() {
+      return armed;
+    },
+    arm: (on) => {
+      if (!on) putAway();
+      arm(on);
     }
   };
 }

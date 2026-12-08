@@ -604,7 +604,8 @@ details.plandl-source-panel > summary span {
 
 /* A long press on the drawing puts a person down to walk in there (walk-press.ts): no callout, magnifier or text
    selection on the way. The person is drawn over the SVG, in the drawing's box. */
-.plandl-drawing > svg {
+.plandl-drawing > svg,
+.plandl-drawing.plandl-walk-armed {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
@@ -683,6 +684,32 @@ details.plandl-source-panel > summary span {
   cursor: pointer;
 }
 
+.plandl-drawing-corner {
+  gap: var(--space-2xs);
+}
+
+.plandl-drawing-corner :is(.plandl-drawing-fit, .plandl-drawing-walk) {
+  gap: var(--space-2xs);
+  padding: 0 var(--space-sm);
+  font-size: var(--text-sm);
+}
+
+/* Walk, on a touch screen: pressed while walk-in is armed, as the model's Walk is while walking. */
+.plandl-drawing-corner .plandl-drawing-walk[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-paper);
+}
+
+/* While armed: what the next touch does, along the drawing's top edge as the model's walking hint is. */
+.plandl-stage-full > .plandl-drawing-hint {
+  grid-row: 1;
+  grid-column: 1;
+  top: max(var(--space-xs), env(safe-area-inset-top));
+}
+
+.plandl-drawing-corner button[hidden] { display: none; }
+
 .plandl-drawing-corner button:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
@@ -706,14 +733,15 @@ details.plandl-source-panel > summary span {
   .plandl-3d-full { --plandl-3d-compass: 72px; }
 }
 
-/* Full screen (fullscreen.ts) is the whole stage, the drawing and the model, so that switching between them stays full
-   screen. Where the browser cannot show an element full screen (Safari on iPhone), the stage is laid over the page
-   instead, fixed to the window. It is a grid: the line of controls along the top (stage.ts brings it in), and under it
-   the drawing, with its full-screen button in its bottom-right corner; the model spans both rows, and in 3D the line
-   hides, so the model fills the screen alone, whatever height the page gave it. */
+/* Full screen (fullscreen.ts) is the page's viewer enlarged: the whole stage, the drawing and the model, so that
+   switching between them stays full screen. Where the browser cannot show an element full screen (Safari on iPhone),
+   the stage is laid over the page instead, fixed to the window. It is a grid, laid out as the page is: the view, the
+   drawing or the model, with its own buttons in its bottom-right corner, full screen last; under it the line of
+   controls (stage.ts brings it in), and the Sun panel under that. The same in 2D and 3D: only the icons of one view
+   change, as on the page. */
 .plandl-stage.plandl-stage-full {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
   box-sizing: border-box;
   width: 100%;
@@ -748,25 +776,35 @@ html.plandl-stage-overlay-open :has(.plandl-stage-overlaid) {
   contain: none !important;
 }
 
+/* The line runs the width of the screen, its ends lined up with the view's corner buttons, clear of a phone's notch and
+   home bar. */
 .plandl-stage-full > .plandl-controls {
-  grid-row: 1;
+  grid-row: 2;
   grid-column: 1;
-  justify-self: center;
   box-sizing: border-box;
-  width: min(64rem, 100%);
+  width: 100%;
   margin: 0;
-  padding: max(var(--space-2xs), env(safe-area-inset-top)) max(var(--space-sm), env(safe-area-inset-right)) var(--space-2xs) max(var(--space-sm), env(safe-area-inset-left));
+  padding: var(--space-2xs) max(var(--space-xs), env(safe-area-inset-right)) max(var(--space-2xs), env(safe-area-inset-bottom)) max(var(--space-xs), env(safe-area-inset-left));
 }
 
-.plandl-stage-full > .plandl-controls[data-mode="3d"] { display: none; }
+/* At the foot of the screen, the ⋯ menu and the Sun panel's popovers open upwards. */
+.plandl-stage-full .plandl-more-menu {
+  top: auto;
+  bottom: 100%;
+}
 
-/* The Source panel is under the figure, out of sight in full screen. */
+.plandl-stage-full .plandl-sun-popover {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+/* The Source panel is under the figure, out of sight in full screen: Source leaves the line and the menu, in both views. */
 .plandl-stage-full > .plandl-controls :is(.plandl-source-toggle, .plandl-source-item) { display: none; }
 
 /* The drawing fills the rest at the largest size that fits: the SVG fills its box and fits the sheet in, centred, on
    the plate's white, which zooming and panning (pan-zoom.ts) move it over from its top-left corner. */
 .plandl-stage-full > .plandl-drawing {
-  grid-row: 2;
+  grid-row: 1;
   grid-column: 1;
   min-height: 0;
   overflow: hidden;
@@ -783,20 +821,20 @@ html.plandl-stage-overlay-open :has(.plandl-stage-overlaid) {
 .plandl-stage-full > .plandl-drawing.plandl-zoomed { cursor: grab; }
 .plandl-stage-full > .plandl-drawing.plandl-panning { cursor: grabbing; }
 
-/* In the same place as the model's, clear of a phone's notch and home bar. */
+/* In the same place as the model's, clear of a phone's notch. */
 .plandl-stage-full > .plandl-drawing-corner {
   position: relative;
   right: auto;
   bottom: auto;
-  grid-row: 2;
+  grid-row: 1;
   grid-column: 1;
   align-self: end;
   justify-self: end;
-  margin: 0 calc(max(var(--space-xs), env(safe-area-inset-right)) + var(--plandl-corner-clear, 0px)) max(var(--space-xs), env(safe-area-inset-bottom)) 0;
+  margin: 0 calc(max(var(--space-xs), env(safe-area-inset-right)) + var(--plandl-corner-clear, 0px)) var(--space-xs) 0;
 }
 
 .plandl-3d.plandl-3d-full {
-  grid-row: 1 / -1;
+  grid-row: 1;
   grid-column: 1;
   width: 100%;
   height: auto !important;
@@ -804,50 +842,15 @@ html.plandl-stage-overlay-open :has(.plandl-stage-overlaid) {
   background: var(--color-paper);
 }
 
-/* Clear of a phone's notch and home bar. */
-.plandl-3d-full .plandl-3d-camera {
-  right: max(var(--space-xs), env(safe-area-inset-right));
-  bottom: max(var(--space-xs), env(safe-area-inset-bottom));
-}
-
-.plandl-3d-full .plandl-3d-compass {
-  left: max(var(--space-xs), env(safe-area-inset-left));
-  bottom: max(var(--space-xs), env(safe-area-inset-bottom));
-}
-
-/* The walking hint goes under the Sun timeline when that lies over the model (stage.ts sets --plandl-3d-top). */
-.plandl-3d-full .plandl-3d-hint { top: calc(max(var(--space-xs), env(safe-area-inset-top)) + var(--plandl-3d-top, 0px)); }
-
-/* In full screen the Sun timeline lies over the model's top edge (stage.ts moves it into the box), and Sun joins the
-   buttons in the corner, where the line of controls is out of reach. */
-.plandl-3d-full > .plandl-sun-panel {
-  position: absolute;
-  top: max(var(--space-xs), env(safe-area-inset-top));
-  left: 0;
-  right: 0;
-  z-index: 2;
-  width: min(48rem, calc(100% - 2 * var(--space-xs)));
-  box-sizing: border-box;
-  margin: 0 auto;
-  background: color-mix(in oklch, var(--color-paper) 92%, transparent);
-  box-shadow: 0 1px 3px oklch(0% 0 0 / 0.18);
-}
-
-/* The panel's small compass keeps its size inside the model's box. */
-.plandl-3d-full > .plandl-sun-panel .plandl-sun-north { width: 28px; height: 28px; }
-
-.plandl-3d:not(.plandl-3d-full) :is(.plandl-3d-sun, .plandl-3d-2d) { display: none; }
+/* Clear of a phone's notch at the sides; the line of controls is below, so the bottom needs no more. */
+.plandl-3d-full .plandl-3d-camera { right: max(var(--space-xs), env(safe-area-inset-right)); }
+.plandl-3d-full .plandl-3d-compass { left: max(var(--space-xs), env(safe-area-inset-left)); }
+.plandl-3d-full .plandl-3d-hint { top: max(var(--space-xs), env(safe-area-inset-top)); }
 
 /* The model's mode decides its roofs (stage.ts), so there is no Roof control: an older markup's checkbox stays hidden. */
 .plandl-controls .plandl-roof-label { display: none; }
 
 .plandl-3d-camera button:disabled { cursor: not-allowed; opacity: 0.45; }
-
-.plandl-3d-camera .plandl-3d-sun[aria-expanded="true"] {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-paper);
-}
 
 /* The Sun timeline on a phone: two lines, Play, the scrubber and the clock above the two chips; popovers span the width. */
 @media (max-width: 480px) {
@@ -928,7 +931,7 @@ html.plandl-stage-overlay-open :has(.plandl-stage-overlaid) {
 
 .plandl-3d-camera .plandl-3d-more[hidden] { display: none; }
 
-/* On a phone the modes keep the bottom row, with full screen, by their names alone; Sun goes above. */
+/* On a phone the modes keep the bottom row, with full screen, by their names alone. */
 @media (max-width: 480px) {
   .plandl-3d-camera .plandl-3d-modes,
   .plandl-3d-camera .plandl-fullscreen { order: -1; }
