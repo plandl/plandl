@@ -18,7 +18,9 @@ of the specification once:
   clearances and every warning, with the commands. Read it so the plan meets them on the first try, and to look up a
   warning check gives.
 
-`npx -y plandl spec --all` prints both, the language first.
+`npx -y plandl spec --all` prints both, the language first. The same reference is online at
+[plandl.org/docs/language](https://plandl.org/docs/language/), and [plandl.org/docs/ai-agents](https://plandl.org/docs/ai-agents/)
+explains how agents use PlanDL.
 
 ## Workflow
 
