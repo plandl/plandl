@@ -17,7 +17,17 @@ npx skills add plandl/plandl
 
 The skill is listed on [skills.sh](https://skills.sh/plandl/plandl). The [`skills`](https://www.npmjs.com/package/skills) CLI copies `skills/plandl/SKILL.md` from the [PlanDL repository](https://github.com/plandl/plandl/tree/main/skills/plandl) into `.agents/skills/plandl/`, where Codex, Cursor and other agents read it, and links it into `.claude/skills/plandl/` for Claude Code. Add `-g` to install it for your user instead of one project, and `-a <agent>` to pick the agents.
 
-The skill tells the agent to use it for floor plans, house and apartment layouts, and `.plandl` files, and keeps itself short: one example plan and the commands. For the language it sends the agent to `npx plandl spec`, and for what `check` expects of a plan (standard sizes, room-type rules, clearances, warnings) to `npx plandl guide`, so it always reads the specification of the [`plandl` package](https://www.npmjs.com/package/plandl) it runs.
+The skill tells the agent to use it for floor plans, house and apartment layouts, and `.plandl` files, and keeps itself short: one example plan and the commands. For the language it sends the agent to `npx plandl spec`, so it always reads the specification of the [`plandl` package](https://www.npmjs.com/package/plandl) it runs.
+
+## Reading the specification
+
+The whole specification is about 72 KB. That is too much for one read: Claude Code, for one, saves a tool result that large to a file and the agent has to search it. So an agent reads it in parts:
+
+- `npx plandl spec` prints the **core**, about 14 KB. It has the syntax, every line a plan can hold with its parameters, the essentials of the grid, walls, doors, windows, furniture and room types, an example plan that checks clean, and the workflow. That is enough to write a simple plan. The core ends with an index of sections, each with its size.
+- `npx plandl spec <section>` prints one **section**, for the topics the plan needs. Some sections cover a topic: `storeys-stairs`, `roofs`, `furniture`, `doors-windows`, `gardens`. Others cover the checks: `room-types`, `defaults` (standard sizes), `clearances`, and `checks`, which lists every warning code. A topic's section gives the language's lines, then the guide's rules and checks for them.
+- `npx plandl spec --all` prints the whole language, then the whole guide.
+
+The [PlanDL MCP server](https://plandl.com/mcp) serves the same parts: its `get_plandl_spec` tool returns the core, or a section given `section`. The web has them too, for an agent that can only fetch: [spec/core.txt](../../spec/core.txt), `spec/<section>.txt` for each section, and the whole texts at [spec.txt](../../spec.txt) and [guide.txt](../../guide.txt).
 
 ## The loop
 
@@ -34,4 +44,4 @@ When you ask for a link, the agent runs `npx -y plandl publish house.plandl`, wh
 
 ## Without the skill
 
-Any agent that can run commands can use PlanDL from a prompt. Give it the specification and the guide, from `npx plandl spec --all` or [plandl.org/spec.txt](../../spec.txt) and [plandl.org/guide.txt](../../guide.txt), and the loop above. A chat model that cannot run commands works too, with you running `check` and pasting the result back: see [How to get ChatGPT or Claude to draw a floor plan that works](../chatgpt-claude-floor-plans/). The [agent review](../../blog/agent-review-0-2/) shows what models produce from the specification alone, and which checks were added because of it.
+Any agent that can run commands can use PlanDL from a prompt. Give it the core, from `npx plandl spec` or [plandl.org/spec/core.txt](../../spec/core.txt), and the loop above. Tell it to load sections as it needs them. Or, if it has the room, give it the whole specification: `npx plandl spec --all`, or [plandl.org/spec.txt](../../spec.txt) and [plandl.org/guide.txt](../../guide.txt). A chat model that cannot run commands works too, with you running `check` and pasting the result back: see [How to get ChatGPT or Claude to draw a floor plan that works](../chatgpt-claude-floor-plans/). The [agent review](../../blog/agent-review-0-2/) shows what models produce from the specification alone, and which checks were added because of it.

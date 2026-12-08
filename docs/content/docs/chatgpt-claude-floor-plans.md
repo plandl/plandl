@@ -24,7 +24,7 @@ The model has to know the language before it writes it, and what `check` will as
 npx -y plandl spec --all > plandl.txt
 ```
 
-Paste it into the chat or attach the file. It is about 63 KB of plain text: the language, then the guide with the standard sizes, each room type's rules, the clearances and the warnings. If the model can read web pages, you can give it [plandl.org/spec.txt](https://plandl.org/spec.txt) and [plandl.org/guide.txt](https://plandl.org/guide.txt) instead, the same two texts, or [plandl.org/llms.txt](https://plandl.org/llms.txt), an index of these docs that links to them.
+Paste it into the chat or attach the file. It is about 72 KB of plain text: the language, then the guide with the standard sizes, each room type's rules, the clearances and the warnings. For a model with less room, `npx -y plandl spec` prints the core instead, about 14 KB. It is enough for a simple plan, and it ends with an index of the sections that hold the rest. If the model can read web pages, you can give it [plandl.org/spec.txt](https://plandl.org/spec.txt) and [plandl.org/guide.txt](https://plandl.org/guide.txt) instead, the same two texts, or [plandl.org/llms.txt](https://plandl.org/llms.txt), an index of these docs that links to them.
 
 ### 2. Ask for a plan
 

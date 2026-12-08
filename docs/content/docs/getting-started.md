@@ -10,8 +10,8 @@ weight: 2
 The [`plandl` package](https://www.npmjs.com/package/plandl) needs Node.js 18 or newer and nothing else:
 
 ```sh
-npx plandl spec > spec.txt              # the language
-npx plandl guide > guide.txt            # what check expects, the commands, standard sizes
+npx plandl spec                         # the core: syntax, every line, essentials, workflow, index of sections
+npx plandl spec storeys-stairs          # one section; spec --all prints everything
 npx plandl check house.plandl
 npx plandl png house.plandl            # writes house.png
 npx plandl compile house.plandl -o house.svg

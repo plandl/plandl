@@ -71,10 +71,12 @@ import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SEATING_CLEARANCE, ISLAND_SOUR
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "./version.js";
 
 // PlanDL's specification comes in two parts, each complete on its own:
-// - PLANDL_SPEC, printed by `plandl spec` and published as spec.txt, is the language: every line a plan can hold and
-//   what it means. It names no warning code: what check expects of a plan is the guide's.
-// - PLANDL_GUIDE, printed by `plandl guide` and published as guide.txt, is the rest: the workflow, the commands, the
-//   defaults and standard sizes, each room type's rules, the clearances, inference and every check.
+// - PLANDL_SPEC, published as spec.txt, is the language: every line a plan can hold and what it means. It names no
+//   warning code: what check expects of a plan is the guide's.
+// - PLANDL_GUIDE, printed by `plandl guide --all` and published as guide.txt, is the rest: the workflow, the commands,
+//   the defaults and standard sizes, each room type's rules, the clearances, inference and every check.
+// `plandl spec --all` prints both. Each is written as blocks, one per heading, which the sections at the end of this
+// file share out; `plandl spec` prints PLANDL_CORE, a short core that ends with an index of those sections.
 // The tables in the guide are generated from the same constants the checker uses, so they cannot drift.
 
 /** Where the guide is, for the language to point to. */
@@ -127,21 +129,20 @@ const roomRules = ROOM_TYPES.map((type) => {
 
 const warningList = Object.entries(WARNING_CODES).map(([code, description]) => `  ${code.padEnd(23)} ${description}`).join("\n");
 
-export const PLANDL_SPEC = `PlanDL ${SPEC_VERSION}
-
-PlanDL is a line-oriented language for floor plans on a rectangular grid. This specification is the language: every
+const LANGUAGE_INTRO = `PlanDL is a line-oriented language for floor plans on a rectangular grid. This specification is the language: every
 line a plan can hold and what it means. ${GUIDE_REF.charAt(0).toUpperCase()}${GUIDE_REF.slice(1)} goes with it:
 the workflow, the commands, the standard sizes, each room type's rules, the clearances and every warning plandl check
-gives. Read both before writing a plan.
+gives. Read both before writing a plan.`;
 
-VERSION
+const LANGUAGE = {
+  version: `VERSION
 - The first line of a plan is VERSION ${SPEC_VERSION}: the version of this specification the plan is written against.
   Only comments and blank lines may come before it, and it appears once.
 - This compiler reads PlanDL ${SUPPORTED_VERSIONS.join(", ")}. A newer or unknown version is an error (UNSUPPORTED_VERSION), and so is a
   malformed one (INVALID_VERSION: write MAJOR.MINOR, such as ${SPEC_VERSION}). A plan without VERSION is read as ${SPEC_VERSION}, with a
-  warning.
+  warning.`,
 
-LEXICAL RULES
+  lexical: `LEXICAL RULES
 - One definition per line. Blank lines and lines starting with # are ignored.
 - Every line starts with an uppercase command followed by space-separated parameters.
 - Parameters are KEY=value or the INFER modifier. Values are strings, scalars, or arrays.
@@ -155,9 +156,9 @@ LEXICAL RULES
 - A leading + or - is only allowed in GRID LINES_X and LINES_Y.
 - INFER marks every property after it on the line as a compiler-derived fact, not part of the design: check compares
   each with the value it computes and warns when they differ, and plandl infer writes them. A line that starts with
-  INFER (INFER DOOR ...) is a complete compiler-generated opening and adds no new door.
+  INFER (INFER DOOR ...) is a complete compiler-generated opening and adds no new door.`,
 
-DEFINITIONS
+  definitions: `DEFINITIONS
 VERSION ${SPEC_VERSION}
 GRID LINES_X=[line,...] LINES_Y=[line,...] [INFER OUTER_DIMENSIONS=[length,length] OUTER_AREA=area PERIMETER=length TOTAL_AREA=area]
 ROOM NAME=name [LABEL="text"] [TYPE=type] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [HALF=BOTTOM_LEFT|BOTTOM_RIGHT|TOP_LEFT|TOP_RIGHT] [OVERHANG=TRUE] [INFER INNER_DIMENSIONS=[length,length] AREA=area ACCESS=[name,...]]
@@ -185,9 +186,9 @@ WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [TALL=TRUE [OPENING=INWARD|
 DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
 DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
 OPENING BETWEEN=[a,b] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [CLEARANCE=length]
-OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]
+OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
 
-GRID AND ROOMS
+  gridRooms: `GRID AND ROOMS
 - GRID is the first and only grid definition (after VERSION). There is always a grid line at 0; LINES_X and LINES_Y list the lines after it.
 - Each line is absolute (3m), +X from the previous line (+3m), or -X back from the next line (-3m).
 - These are equivalent: [3m,6m,9m,12m], [+3m,+3m,+3m,+3m], [3m,+3m,-3m,12m]. Each gives lines at 0, 3, 6, 9 and 12m.
@@ -198,9 +199,9 @@ GRID AND ROOMS
 - Add a grid line wherever a wall should start or stop. A room can span several cells. A coarse grid forces every
   room in a row to the same depth; a finer grid lets each room have the size the brief asks for.
 - Names are unique. Distinct spaces cannot overlap. Every cell inside the building should belong to a room.
-- A TERRACE is an open space outside the walls: a patio, a path, or on an upper storey a balcony.
+- A TERRACE is an open space outside the walls: a patio, a path, or on an upper storey a balcony.`,
 
-NAMES AND LABELS
+  names: `NAMES AND LABELS
 - NAME is how a space or storey is referred to: in BETWEEN, MERGE, WALL=Name_SIDE and plandl compile --storey.
   Write it as a bare word: MainBedroom, Bed-2, En-suite. Names are case-sensitive.
 - LABEL="text" on ROOM, TERRACE, STAIR, VOID and STOREY is the text drawn on the plan instead of the name, and
@@ -209,9 +210,9 @@ NAMES AND LABELS
     DOOR BETWEEN=[Hall,MainBedroom] WIDTH=800mm
 - A MERGE member's label is not drawn, only the compound's (the member still shows it in plandl check).
 - A quoted NAME such as NAME="Main bedroom" still works, but then every reference must quote it too
-  (BETWEEN=[Hall,"Main bedroom"], WALL="Main bedroom_TOP"), and check warns about it. Use LABEL instead.
+  (BETWEEN=[Hall,"Main bedroom"], WALL="Main bedroom_TOP"), and check warns about it. Use LABEL instead.`,
 
-COMPOUND SPACES (MERGE)
+  merge: `COMPOUND SPACES (MERGE)
 - Each member of a compound is its own non-overlapping rectangle. The parent lists its members in MERGE,
   and the walls between members are omitted. An L-shaped living room:
     GRID LINES_X=[3m,5m] LINES_Y=[3m,4.5m]
@@ -219,9 +220,9 @@ COMPOUND SPACES (MERGE)
     ROOM NAME=Living TYPE=LIVING X=[0,2] Y=[0,1] MERGE=[Nook]
 - Never draw the parent as a bounding box around its members: that is ROOM_OVERLAP.
 - Rooms merge only rooms and terraces only terraces; a carport merges only carports. A space has at most one parent; no cycles.
-- A merged member keeps its own name for walls (Nook_TOP) and can have its own TYPE (an open kitchen in a living room).
+- A merged member keeps its own name for walls (Nook_TOP) and can have its own TYPE (an open kitchen in a living room).`,
 
-DIAGONAL WALLS (HALF)
+  half: `DIAGONAL WALLS (HALF)
 - ROOM ... HALF=BOTTOM_LEFT keeps one triangle of the room's X/Y rectangle: the one with its right angle at that
   corner. A diagonal wall runs between the other two corners. The rectangle may span several cells.
 - The other half is outside (an outer diagonal), or a ROOM with the opposite HALF and the same X and Y (an inner
@@ -237,9 +238,9 @@ DIAGONAL WALLS (HALF)
   or name it with SIDE=DIAGONAL.
 - Furniture stands only on straight walls (FURNITURE_ON_DIAGONAL). On a leg, its DEPTH must fit the floor in front
   of it before the diagonal; FURNITURE_OUTSIDE_ROOM says how deep it can be there.
-- HALF is for rooms only: not for terraces, carports, stairs or voids.
+- HALF is for rooms only: not for terraces, carports, stairs or voids.`,
 
-STOREYS AND STAIRS
+  storeys: `STOREYS AND STAIRS
 - Without STOREY lines a plan is one storey. For several floors, start each floor with STOREY NAME=Ground HEIGHT=3m,
   lowest first. Every ROOM, TERRACE, STAIR, VOID, DOOR, OPENING, WINDOW, ROOF and furniture line after it belongs to that
   storey, up to the next STOREY. GRID, DEFAULT and BEARING come before the first STOREY and apply to every storey.
@@ -279,9 +280,9 @@ STOREYS AND STAIRS
 - Each ROOM on an upper storey stands over rooms or stairs of the storey below. Mark a room that projects beyond the
   storey below OVERHANG=TRUE. A TERRACE on an upper storey is a balcony: it needs nothing below and is not an entrance.
 - VOID is an opening in the floor above a room of the storey below (a double-height space). It has no floor area.
-- Entrances (doors to OUTSIDE or to a terrace) are usually on the first storey. Every other storey is reached by stairs.
+- Entrances (doors to OUTSIDE or to a terrace) are usually on the first storey. Every other storey is reached by stairs.`,
 
-ROOFS
+  roofs: `ROOFS
 - Every part of a storey with nothing above it has a roof: its rooms, stairs and voids, less what the storey above
   stands on. Its edges are eaves where open air is outside; where a room or terrace of the storey above is, the roof
   stops at it and leans against that storey's wall, made flatter if need be to stay below the sills of its windows.
@@ -304,9 +305,9 @@ ROOFS
     ROOF TYPE=SHED PITCH=12 DOWN=TOP    # one slope, falling towards the top
     ROOF TYPE=FLAT                      # flat, behind a parapet
     STOREY NAME=Upper HEIGHT=2.8m
-    ROOF TYPE=GABLE PITCH=40 GABLES=[Bed1_LEFT,Bed2_RIGHT]
+    ROOF TYPE=GABLE PITCH=40 GABLES=[Bed1_LEFT,Bed2_RIGHT]`,
 
-COVERED TERRACES
+  coveredTerraces: `COVERED TERRACES
 - ROOF OVER=Terrace is not the storey's roof but a roof on posts over a TERRACE: a veranda, a covered patio, a porch.
   OVER names a terrace on the line's own storey (UNKNOWN_ROOF_TERRACE, WRONG_STOREY); it covers the terrace and every
   terrace merged with it, once (DUPLICATE_ROOF). The terrace stays outdoor ground, not part of the net area.
@@ -323,9 +324,9 @@ COVERED TERRACES
   end of an open edge, except where a wall of the house meets it and carries the roof, and more between them so no
   span is over ${TERRACE_POST_SPACING / 1000}m. Drawings shade the covered ground, dash its open edges (or the roof's edge, with OVERHANG)
   and show the posts. A post is as solid as a wall for furniture, doors and their clearances.
-- A carport has a flat roof without a ROOF line; ROOF OVER=Carport gives it another. plandl orient turns DOWN.
+- A carport has a flat roof without a ROOF line; ROOF OVER=Carport gives it another. plandl orient turns DOWN.`,
 
-PLACING PLANS (SITES)
+  sites: `PLACING PLANS (SITES)
 - PLAN places another plan on this plan's grid, such as three houses on a plot. Each house is a plan of its own;
   the site names it by HASH, its plandl.com id, base58 of the SHA-256 of its bytes, which plandl hash <file> prints.
   Any edit to the house, even a comment or plandl infer, gives it a new hash: write the new one in HASH.
@@ -344,9 +345,9 @@ PLACING PLANS (SITES)
   Names are unique across spaces and placed plans. A hash names its bytes, so plans can never place each other in a cycle.
 - A hash no plan has is PLAN_NOT_FOUND, and a placed plan with errors is PLAN_INVALID. ${GUIDE_REF.charAt(0).toUpperCase()}${GUIDE_REF.slice(1)}
   says where the CLI looks for a plan by its hash.
-- plandl orient and --rotate cannot turn a site: turn each placed plan with ROTATE and MIRROR instead.
+- plandl orient and --rotate cannot turn a site: turn each placed plan with ROTATE and MIRROR instead.`,
 
-CARPORTS
+  carports: `CARPORTS
 - TERRACE ... TYPE=CARPORT is a carport: open ground under a roof on posts, with no walls of its own. It is a terrace
   in every other way: edges named Carport_TOP and so on, MERGE (with carports only), doors and openings to the house,
   outdoor ground on the first storey (a door from it is an entrance), and no part of the net area.
@@ -356,9 +357,9 @@ CARPORTS
 - Its roof covers its ground (see WALLS) and stands on ${CARPORT_POST}mm posts inside the ground's open edges: one at each end of an open edge, except where a wall of the
   building meets it and carries the roof, and more between them so no span is over ${CARPORT_POST_SPACING / 1000}m. Drawings show the open
   edges dashed (the roof's edge overhead) and the posts.
-- A CAR parks in a carport or a GARAGE.
+- A CAR parks in a carport or a GARAGE.`,
 
-SAUNAS, POOLS AND GARAGES
+  saunas: `SAUNAS, POOLS AND GARAGES
 - ROOM ... TYPE=SAUNA is a sauna, with a BENCH and a HEATER (a sauna heater) inside:
     ROOM NAME=Sauna TYPE=SAUNA X=[2,3] Y=[1,2]
     BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2.4m
@@ -373,9 +374,9 @@ SAUNAS, POOLS AND GARAGES
 - DOOR ... TYPE=SECTIONAL|ROLLER|TILT is a garage door. It opens overhead, so it has no HINGE, OPENING or swing:
   drawings show the shut door on the inside face and, dashed, where it lies open. A car may stand in its landing.
   It joins a GARAGE or carport to the outside or a terrace. TYPE=HINGED, the default, is an ordinary swinging door.
-    DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm AT=CENTER TYPE=SECTIONAL
+    DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm AT=CENTER TYPE=SECTIONAL`,
 
-GARDENS
+  gardens: `GARDENS
 - PLOT is the land the house stands on, a rectangle of grid cells round the house and its terraces (OUTSIDE_PLOT
   otherwise, which gives the ranges to write). It is not a space: it has no walls and no area in the totals. Its edge is
   a fence, except where a wall of the house stands on the edge (the boundary there). With a PLOT, GRID's INFER
@@ -407,14 +408,14 @@ GARDENS
     FLOWERS WALL=Garden_TOP OFFSET=6m PADDING=300mm WIDTH=4m DEPTH=1m
 - BARBECUE is a grill: below 900mm WIDTH a round kettle, wider a gas grill with side shelves. It stands in the open
   air, on an open TERRACE or the plot.
-    BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=600mm WIDTH=1.4m
+    BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=600mm WIDTH=1.4m`,
 
-ROOM TYPES
+  roomTypes: `ROOM TYPES
 - TYPE says what a room is for: ${ROOM_TYPES.join(", ")}. CIRCULATION is a hall, landing or corridor.
 - TYPE is optional. check holds a typed room to its type's rules (the windows, fixtures and least size it needs, which
-  ${GUIDE_REF} lists); an untyped room gets only the geometric checks.
+  ${GUIDE_REF} lists); an untyped room gets only the geometric checks.`,
 
-WALLS
+  walls: `WALLS
 - DEFAULT sets the thickness of inner, bearing and outer walls for the whole plan; ${GUIDE_REF} gives the defaults.
 - INNER_THICKNESS <= BEARING_THICKNESS <= OUTER_THICKNESS, whether written or default (INVALID_THICKNESS_ORDER).
   A plan with thin outer walls lowers BEARING_THICKNESS too, even with no BEARING lines.
@@ -431,18 +432,18 @@ WALLS
 - A terrace on its own on a 6 x 4m grid is 6.7 x 4.7m, the grid's outer dimensions. Its ground is what is drawn, in 2D
   and 3D, and what INNER_DIMENSIONS and AREA measure. Furniture on it stands from the edge of its ground, as in a room
   from the walls' inner faces: PADDING from the edge (at the house, the wall's outer face), OFFSET from the corner
-  where that edge starts.
+  where that edge starts.`,
 
-WALL COORDINATES
+  wallCoordinates: `WALL COORDINATES
 - RoomName_SIDE names one side of a room as drawn: TOP, BOTTOM, LEFT, or RIGHT (or DIAGONAL for a HALF room). Sides are not compass
   directions, so a plan can be turned to suit its site without renaming anything.
 - OFFSET runs along the inner face of that wall from its lowest X or Y end, which is the inside corner, not the grid line.
   With 100mm inner walls, a room between grid lines X=0 and X=4m has its inner faces at X=50mm and X=3950mm, so its TOP
   and BOTTOM walls are 3.9m long and OFFSET=0 is at X=50mm. The usable length of each wall is the room's INNER_DIMENSIONS.
 - Things on perpendicular walls meet in the corner: a CABINET at OFFSET=0 on Kitchen_BOTTOM and a FRIDGE at OFFSET=0 on
-  Kitchen_LEFT overlap unless one starts beyond the other's DEPTH.
+  Kitchen_LEFT overlap unless one starts beyond the other's DEPTH.`,
 
-DOORS, OPENINGS, AND WINDOWS
+  doors: `DOORS, OPENINGS, AND WINDOWS
 - Prefer DOOR BETWEEN=[Hall,Bed1]. The compiler finds the wall Hall and Bed1 share, places the door AT=START
   (default: 100mm from the corner at the low X or Y end of the shared stretch), CENTER, or END, hinges it on the
   corner side, and swings it into the second space (Bed1). List the hall first so doors open into rooms.
@@ -468,9 +469,9 @@ DOORS, OPENINGS, AND WINDOWS
 - WINDOW CURTAINS=TRUE hangs curtains in front of the window. They take ${CURTAIN_DEPTH}mm from the inner wall face and run
   ${CURTAIN_STACK}mm past each side of the window (as far as the wall goes).
 - CLEARANCE=length on a door, opening or window sets the depth of the floor kept free in front of it (CLEARANCE=0
-  for none); ${GUIDE_REF} gives the standard clearances.
+  for none); ${GUIDE_REF} gives the standard clearances.`,
 
-FURNITURE
+  furniture: `FURNITURE
 - Furniture types: ${FURNITURE_TYPES.join(", ")}.
 - PADDING is the gap from the inner wall face. WIDTH runs along the wall and DEPTH extends into the room.
 - DEPTH is optional: each type has a standard depth, listed in ${GUIDE_REF}. Furniture must fit on one wall
@@ -532,16 +533,17 @@ FURNITURE
   They overlap only tall furniture (${TALL_FURNITURE.join(", ")}) and each other. A HOOD hangs over the whole width of an
   OVEN on its wall, and neither hangs in front of a window on its wall: stop the run at the window's edge.
 - BENCH is a bench, also a sauna's bench; HEATER is a sauna heater. POOL, TREE, BUSH, FLOWERS and BARBECUE are
-  described under SAUNAS, POOLS AND GARAGES and GARDENS.
-`;
+  described under SAUNAS, POOLS AND GARAGES and GARDENS.`
+};
 
-export const PLANDL_GUIDE = `PlanDL ${SPEC_VERSION} guide
+export const PLANDL_SPEC = `PlanDL ${SPEC_VERSION}\n\n${LANGUAGE_INTRO}\n\n${Object.values(LANGUAGE).join("\n\n")}\n`;
 
-This guide goes with the PlanDL language specification (plandl spec, or plandl.org/spec.txt), which says what each
+const GUIDE_INTRO = `This guide goes with the PlanDL language specification (plandl spec, or plandl.org/spec.txt), which says what each
 line of a plan means. The guide says how to write a good plan and what plandl check expects of one: the workflow,
-the commands, the defaults and standard sizes, each room type's rules, the clearances, inference and every check.
+the commands, the defaults and standard sizes, each room type's rules, the clearances, inference and every check.`;
 
-WORKFLOW
+const GUIDE = {
+  workflow: `WORKFLOW
 1. List the rooms the brief needs, with TYPE and a target area for each.
 2. Start the plan with VERSION ${SPEC_VERSION}. Choose grid lines so each room is a rectangle of cells; add lines where room sizes differ.
 3. Connect the rooms with DOOR BETWEEN, starting with an entrance from OUTSIDE into a hall or living room.
@@ -550,9 +552,9 @@ WORKFLOW
 6. Run plandl png and look at the image: proportions, door swings, furniture. Edit and check again.
 For a house with several storeys, plan the ground storey first, place the STAIR where it is free on both storeys,
 then write the upper STOREY over the rooms below, starting with a landing at the head of the stair.
-Every diagnostic names its line and says what to change, with the numbers. Fix errors first, then warnings.
+Every diagnostic names its line and says what to change, with the numbers. Fix errors first, then warnings.`,
 
-COMMANDS
+  commands: `COMMANDS
 Run them with npx -y plandl <command> (Node.js 18 or newer), or install the plandl npm package.
 plandl check <file> [--json] [--strict] [--quiet] [--units metric|us]   (lint is the same command; exit 0 valid, 1 errors or --strict warnings, 2 bad arguments)
 plandl infer <file> [--write | -o file]
@@ -563,8 +565,8 @@ plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the
 plandl describe <file>
 plandl hash <file>...   (a plan's id, for PLAN HASH=...; any command that reads a plan takes --offline, so placed plans are not fetched from plandl.com)
 plandl defaults [--json]   (the default wall thicknesses)
-plandl spec [--all]   (the language; --all adds this guide after it)
-plandl guide   (this guide)
+plandl spec [<section> | --section <section>] [--all]   (the core: the syntax, every line, the essentials and the workflow, then an index of sections; a section by its id; --all the whole language, then this whole guide)
+plandl guide [<section> | --section <section>] [--all]   (this guide's introduction and the index of its sections; a section, as plandl spec <section>; --all this whole guide)
 plandl version   (the CLI version and the spec version it reads)
 - --grid draws the grid lines with the distances between them, along the top and down the left, and the overall
   distance outside to outside (OUTER_DIMENSIONS; on a plot or a site, its outer grid lines).
@@ -574,34 +576,34 @@ plandl version   (the CLI version and the spec version it reads)
   then in the plan cache (~/.cache/plandl/plans), then on plandl.com, checking every text against its hash; --offline
   skips plandl.com. PLAN_NOT_FOUND says where it looked. A placed plan's errors are one PLAN_INVALID error, and its
   warnings one PLAN_WARNINGS warning, each quoting the first with its line; so check --strict on a site holds its
-  plans to it.
+  plans to it.`,
 
-DEFAULTS
+  defaults: `DEFAULTS
 - Walls, unless DEFAULT sets them:
 ${wallTable}
   A default outer wall is 50mm inside its grid line and 350mm outside.
 - Furniture types, standard depths (used when DEPTH is not written), and typical widths:
 ${furnitureTable}
 - Round and oval tables, typical sizes and the chairs each seats:
-${tableShapeTable}
+${tableShapeTable}`,
 
-ROOM TYPES
+  roomTypes: `ROOM TYPES
 Typed rooms get these checks; untyped rooms get only geometric checks.
 ${roomRules}
 - Every room needs a door or opening, and the plan needs a door to OUTSIDE. A typed room should not be entered only
   through a bathroom, WC, kitchen or bedroom, and a BATHROOM or WC should not open off a KITCHEN.
 - A bed belongs in a bedroom, wet fixtures (TOILET, SHOWER, BATHTUB) in a wet room, a HEATER in a sauna, a CAR in a
-  carport or GARAGE; anywhere else is MISPLACED_FIXTURE.
+  carport or GARAGE; anywhere else is MISPLACED_FIXTURE.`,
 
-STAIRS
+  stairs: `STAIRS
 - A flight needs at least ${STAIR_MIN_WIDTH}mm clear width, so a half-turn stair at least ${STAIR_MIN_WIDTH * 2 / 1000}m wide. Treads (goings) are at least
   ${STAIR_MIN_GOING}mm and risers at most ${STAIR_MAX_RISER}mm (STAIR_TOO_STEEP otherwise).
 - A straight flight for a 3m storey needs a run of about 3.1m; an L, U or C the same length of flights in all, plus the
   turns. Winders shorten the flights.
 - Enter a stair at its foot and leave it at its head: an opening in the side of a flight counts only beside its first
-  or last tread (STAIR_WRONG_END).
+  or last tread (STAIR_WRONG_END).`,
 
-CARPORTS, GARAGES, SAUNAS AND POOLS
+  carports: `CARPORTS, GARAGES, SAUNAS AND POOLS
 - A carport needs at least ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m inside for one car, measured on its ground (CARPORT_TOO_SMALL), an edge to the outside with
   ${CARPORT_MIN_ENTRY}mm clear between posts to drive in (CARPORT_NO_ENTRY), and the first storey (CARPORT_NOT_ON_GROUND). A post in a
   clearance or under furniture is CLEARANCE_BLOCKED or FURNITURE_OVERLAP.
@@ -616,9 +618,9 @@ CARPORTS, GARAGES, SAUNAS AND POOLS
   distance free in front (${HEATER_SAFETY_DISTANCE}mm; CLEARANCE= from the heater's manual): no BENCH there.
 - A POOL keeps a ${POOL_DECK}mm deck clear on its front and both ends, nothing behind. In a typed room or a carport it is
   MISPLACED_FIXTURE.
-- Give a CAR PADDING for the walk across its nose; against a house wall it counts from the wall's outer face.
+- Give a CAR PADDING for the walk across its nose; against a house wall it counts from the wall's outer face.`,
 
-GARDENS
+  gardens: `GARDENS
 - A fence needs a gate (PLOT_NO_GATE); a walkway (or terrace) leads from a gate to an entrance door (PLOT_NO_WALKWAY);
   a garage door or carport to the outside has a gate in line with it on the same side, at least ${DRIVEWAY_GATE_MIN_WIDTH}mm wide
   (PLOT_NO_DRIVEWAY). Each says what to add.
@@ -627,9 +629,9 @@ GARDENS
   for outdoors on the plot. A tree's trunk under furniture is FURNITURE_OVERLAP.
 - A BARBECUE indoors, in a carport or under a ROOF OVER a terrace is MISPLACED_FIXTURE. Anything that burns keeps ${BARBECUE_CLEARANCE}mm from it on every side:
   a bush or a tree's crown there is CLEARANCE_BLOCKED, and a house wall CLEARANCE_INTO_WALL, which says the PADDING to
-  give it (on a terrace it counts from the house wall's outer face: 600mm).
+  give it (on a terrace it counts from the house wall's outer face: 600mm).`,
 
-DOORS AND WINDOWS
+  doors: `DOORS AND WINDOWS
 - Leave the floor a door leaf sweeps clear: a door of WIDTH W sweeps a quarter circle of radius W - ${2 * DOOR_FRAME}mm (its leaf) on
   the side it opens to (FURNITURE_IN_DOOR_SWING). Two leaves may not swing into the same floor (DOOR_SWINGS_COLLIDE).
 - A window in a wall between two rooms is WINDOW_IN_INNER_WALL.
@@ -639,9 +641,9 @@ DOORS AND WINDOWS
   circle as wide as the leaf (FURNITURE_IN_DOOR_SWING, DOOR_SWINGS_COLLIDE), on top of its ${WINDOW_CLEARANCE}mm clearance. Above the
   first storey with no floor outside it, it opens INWARD: OUTWARD there is FRENCH_WINDOW_OVER_DROP.
 - Curtains keep their floor free of furniture (CURTAINS_BLOCKED): a desk or counter under a curtained window needs
-  PADDING of at least ${CURTAIN_DEPTH}mm.
+  PADDING of at least ${CURTAIN_DEPTH}mm.`,
 
-FURNITURE
+  furniture: `FURNITURE
 - A WARDROBE is never less than ${WARDROBE_MIN_DEPTH}mm deep; ${FURNITURE_DEPTHS.WARDROBE}mm is usual (WARDROBE_TOO_SHALLOW). Run a WARDROBE near a side
   wall right to it: an end that stops less than ${WARDROBE_WALL_GAP}mm short is WARDROBE_WALL_GAP.
 - A QUADRANT, PENTAGON or CORNER shower stands in a room corner (SHOWER_NOT_IN_CORNER).
@@ -654,9 +656,9 @@ FURNITURE
   hang over the whole width of an OVEN on its wall is HOOD_NOT_OVER_OVEN, and the message gives the OFFSET and WIDTH that
   centre it; either one in front of a window on its wall is HANGS_OVER_WINDOW. Doors still sweep and land under them, and
   curtains still hang there.
-- BED nightstands count as part of the bed for overlaps and clearances.
+- BED nightstands count as part of the bed for overlaps and clearances.`,
 
-CLEARANCES
+  clearances: `CLEARANCES
 - A clearance is floor that must stay free for something to be used: the work aisle in front of a counter, room to
   pull out a chair, the landing at a door. No other furniture may stand in a clearance (CLEARANCE_BLOCKED), and a
   clearance may not run into a wall (CLEARANCE_INTO_WALL). Clearances may overlap each other: one aisle serves the
@@ -689,9 +691,9 @@ ${showerTable}
 - ${WALL_HUNG.join(" and ")} hang on the wall and take no floor: they may hang in any piece's clearance or a window's, but not in a
   door's landing.
 - CLEARANCE=length overrides the depth on every side and corner the item has one; CLEARANCE=0 turns it off.
-- plandl compile --clearances shades every clearance: furniture amber, doors and openings green, windows blue.
+- plandl compile --clearances shades every clearance: furniture amber, doors and openings green, windows blue.`,
 
-INFERENCE
+  inference: `INFERENCE
 - plandl infer rewrites the source with the computed facts after INFER: GRID OUTER_DIMENSIONS, OUTER_AREA, PERIMETER,
   and with storeys TOTAL_AREA; STOREY ELEVATION, AREA; ROOM INNER_DIMENSIONS, AREA, ACCESS (spaces reached through its
   doors and openings); STAIR INNER_DIMENSIONS, RISERS, RISER, GOING (tread depth), ACCESS; VOID INNER_DIMENSIONS, AREA; PLAN OUTER_DIMENSIONS
@@ -700,9 +702,9 @@ INFERENCE
 - A TERRACE's AREA (a carport's too) is its ground's: past its grid lines on its open edges, up to the house wall. Terraces, carports, voids and stairwells are not in
   the net area, a STOREY's AREA or TOTAL_AREA; OUTER_AREA is the grid's outer rectangle.
 - check compares INFER values you write with the computed ones and warns INFER_MISMATCH. Writing your expectation,
-  such as INFER AREA=12sqm on a bedroom, is a cheap way to catch a wrong mental picture of the plan.
+  such as INFER AREA=12sqm on a bedroom, is a cheap way to catch a wrong mental picture of the plan.`,
 
-WHAT CHECK VERIFIES
+  checks: `WHAT CHECK VERIFIES
 Errors reject the plan: syntax, a VERSION this compiler does not read, unknown names and walls, the grid, overlapping spaces, rooms with no interior,
 furniture and openings that do not fit their wall or room, and BETWEEN spaces that share no wall or too little wall.
 With storeys also: lines before the first STOREY, DEFAULT or BEARING inside a storey, names reused across storeys,
@@ -721,9 +723,9 @@ check also prints a room table with type, inner size, area, access and windows, 
 storeys, also each space's storey and each storey's net area; with PLAN lines, also each placed plan's file, corner,
 turn, outer size, area and storeys. check --units us gives its sizes in feet and inches and
 its areas in ft²; diagnostics stay in the source's metric units.
-check --strict exits with an error when there are warnings.
+check --strict exits with an error when there are warnings.`,
 
-SOURCES
+  sources: `SOURCES
 - Carports: ${CARPORT_SOURCE}.
 - Covered terraces: ${TERRACE_ROOF_SOURCE}.
 - Kitchen wall units and hoods: ${WALL_UNITS_SOURCE}.
@@ -732,5 +734,225 @@ SOURCES
 - Garages: ${GARAGE_SOURCE}.
 - Plots: ${PLOT_SOURCE}.
 - Gardens: ${GARDEN_SOURCE}.
-- Kitchen islands: ${ISLAND_SOURCE}.
+- Kitchen islands: ${ISLAND_SOURCE}.`
+};
+
+export const PLANDL_GUIDE = `PlanDL ${SPEC_VERSION} guide\n\n${GUIDE_INTRO}\n\n${Object.values(GUIDE).join("\n\n")}\n`;
+
+// The specification in sections, for agents that read it a part at a time: `plandl spec` prints the core, which ends
+// with an index of the sections, and `plandl spec <section>` prints one (plandl.com's MCP server serves the same).
+// The sections divide the language and the guide between them, each block (a heading and its text) in exactly one
+// section and unchanged, so the core and the sections lose nothing of spec.txt and guide.txt. A topic's language and
+// its guide rules share one section: the stair rules and the stair checks come together. Ids are stable: agents,
+// skills and plandl.com name them, so add a section rather than rename one.
+
+/** Which part of the specification a block of a section comes from. */
+export type SpecPart = "language" | "guide";
+
+/** One section of the specification. */
+export interface SpecSection {
+  /** Stable id, as in plandl spec <id>. */
+  readonly id: string;
+  readonly title: string;
+  /** What it covers, in one line. */
+  readonly summary: string;
+  /** The parts its blocks come from, the language's first. */
+  readonly parts: readonly SpecPart[];
+  /** The section as printed: a title line, then its blocks of the language and the guide, verbatim. */
+  readonly text: string;
+  /** The size of text in UTF-8 bytes. */
+  readonly bytes: number;
+}
+
+const utf8 = new TextEncoder();
+
+function section(id: string, title: string, summary: string, language: readonly string[], guide: readonly string[] = []): SpecSection {
+  const parts: SpecPart[] = [...(language.length > 0 ? ["language" as const] : []), ...(guide.length > 0 ? ["guide" as const] : [])];
+  const from = parts.length === 2 ? "the language, then the guide's rules and checks" : parts[0] === "language" ? "the language" : "the guide";
+  const text = `PlanDL ${SPEC_VERSION}, section ${id}: ${title} (from ${from})\n\n${[...language, ...guide].join("\n\n")}\n`;
+  return { id, title, summary, parts, text, bytes: utf8.encode(text).length };
+}
+
+/** The sections, in the order the core's index lists them: the basics of a plan first. */
+export const SPEC_SECTIONS: readonly SpecSection[] = [
+  section("syntax", "Syntax and every line", "VERSION, the lexical rules, every line and its parameters (in the core)",
+    [LANGUAGE.version, LANGUAGE.lexical, LANGUAGE.definitions]),
+  section("grid", "Grid, rooms and names", "GRID lines and indices, rooms and terraces as cells, NAME and LABEL",
+    [LANGUAGE.gridRooms, LANGUAGE.names]),
+  section("walls", "Walls and wall coordinates", "wall thicknesses, DEFAULT, BEARING, a terrace's ground, Name_SIDE and OFFSET",
+    [LANGUAGE.walls, LANGUAGE.wallCoordinates]),
+  section("doors-windows", "Doors, openings and windows", "doors, openings, leaves, tall and French windows, curtains; swing checks",
+    [LANGUAGE.doors], [GUIDE.doors]),
+  section("furniture", "Furniture", "each furniture type's parameters: beds, sofas, tables, islands, showers, kitchen units; checks",
+    [LANGUAGE.furniture], [GUIDE.furniture]),
+  section("room-types", "Room types", "TYPE and each type's rules: windows, fixtures, least sizes, access",
+    [LANGUAGE.roomTypes], [GUIDE.roomTypes]),
+  section("defaults", "Defaults and standard sizes", "default walls; each furniture type's standard depth and typical widths",
+    [], [GUIDE.defaults]),
+  section("clearances", "Clearances", "the floor each piece, door and window keeps free, and how it is counted",
+    [], [GUIDE.clearances]),
+  section("merge", "Compound spaces (MERGE)", "L-shaped and other compound rooms built from rectangles",
+    [LANGUAGE.merge]),
+  section("diagonal-walls", "Diagonal walls (HALF)", "rooms cut on the diagonal, and what goes on a diagonal wall",
+    [LANGUAGE.half]),
+  section("storeys-stairs", "Storeys and stairs", "STOREY, STAIR shapes and turns, connecting a stair, upper floors, voids; stair checks",
+    [LANGUAGE.storeys], [GUIDE.stairs]),
+  section("roofs", "Roofs and covered terraces", "ROOF types, pitch, overhang and gables; ROOF OVER a terrace, on posts",
+    [LANGUAGE.roofs, LANGUAGE.coveredTerraces]),
+  section("carports-garages-saunas-pools", "Carports, garages, saunas and pools", "carports, garages and garage doors, cars, saunas, pools; their checks",
+    [LANGUAGE.carports, LANGUAGE.saunas], [GUIDE.carports]),
+  section("gardens", "Plots and gardens", "PLOT, fences, GATE, WALKWAY, trees, bushes, flowers, barbecues; their checks",
+    [LANGUAGE.gardens], [GUIDE.gardens]),
+  section("sites", "Placing plans (sites)", "PLAN HASH=...: placing house plans on a site",
+    [LANGUAGE.sites]),
+  section("workflow", "Workflow", "the steps from a brief to a checked plan (in the core)",
+    [], [GUIDE.workflow]),
+  section("commands", "Commands", "every plandl command and option",
+    [], [GUIDE.commands]),
+  section("inference", "Inference", "what plandl infer writes after INFER, and how areas are counted",
+    [], [GUIDE.inference]),
+  section("checks", "What check verifies", "every error check gives, and every warning code with what it means",
+    [], [GUIDE.checks]),
+  section("sources", "Sources", "the standards and references behind the sizes and rules",
+    [], [GUIDE.sources])
+];
+
+/** The section with this id, or undefined. */
+export function specSection(id: string): SpecSection | undefined {
+  return SPEC_SECTIONS.find((entry) => entry.id === id);
+}
+
+/** One index line per section: id, size and what it covers. */
+function sectionIndex(sections: readonly SpecSection[]): string {
+  return sections.map((entry) => `- ${entry.id} (${(entry.bytes / 1000).toFixed(1)} KB): ${entry.summary}`).join("\n");
+}
+
+const wall = (name: string) => DEFAULT_DEFINITIONS.find((entry) => entry.name === name)!.value;
+const depthList = FURNITURE_TYPES.map((type) => `${type} ${ROUND_PLANTS.includes(type) ? "=WIDTH" : FURNITURE_DEPTHS[type]}`).join(", ");
+const clearanceList = FURNITURE_TYPES.map((type) => `${type} ${FURNITURE_CLEARANCES[type].depth}`).join(", ");
+
+/** A small plan that passes plandl check --strict; the tests hold it to that. */
+export const CORE_EXAMPLE = `VERSION ${SPEC_VERSION}
+GRID LINES_X=[4m,5.4m,7.2m] LINES_Y=[3m,6m]
+ROOM NAME=Bedroom TYPE=BEDROOM X=[0,1] Y=[0,1]
+ROOM NAME=Hall TYPE=CIRCULATION X=[1,2] Y=[0,1]
+ROOM NAME=Bath TYPE=BATHROOM X=[2,3] Y=[0,1]
+ROOM NAME=Living TYPE=LIVING X=[0,2] Y=[1,2]
+ROOM NAME=Kitchen TYPE=KITCHEN X=[2,3] Y=[1,2]
+DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=1m AT=CENTER
+DOOR BETWEEN=[Hall,Bedroom] WIDTH=800mm AT=END
+DOOR BETWEEN=[Hall,Bath] WIDTH=800mm
+OPENING BETWEEN=[Hall,Living] WIDTH=1m AT=CENTER
+OPENING BETWEEN=[Living,Kitchen] WIDTH=1.2m AT=START
+WINDOW WALL=Bedroom_LEFT OFFSET=800mm WIDTH=1.2m
+WINDOW WALL=Living_TOP OFFSET=1.5m WIDTH=2m
+WINDOW WALL=Kitchen_RIGHT OFFSET=1m WIDTH=1m
+BED WALL=Bedroom_LEFT OFFSET=650mm WIDTH=1.6m NIGHTSTANDS=BOTH
+WARDROBE WALL=Bedroom_RIGHT OFFSET=0mm WIDTH=1.6m
+SOFA WALL=Living_LEFT OFFSET=200mm PADDING=100mm WIDTH=2.2m
+TV_STAND WALL=Living_RIGHT OFFSET=1.4m WIDTH=1.4m
+SINK WALL=Kitchen_TOP OFFSET=0mm WIDTH=800mm
+OVEN WALL=Kitchen_TOP OFFSET=800mm WIDTH=600mm
+FRIDGE WALL=Kitchen_RIGHT OFFSET=0mm WIDTH=600mm
+SHOWER WALL=Bath_TOP OFFSET=0mm WIDTH=900mm
+SINK WALL=Bath_RIGHT OFFSET=1.2m WIDTH=600mm
+TOILET WALL=Bath_RIGHT OFFSET=300mm WIDTH=500mm
+`;
+
+/**
+ * The core, printed by `plandl spec`: enough to write a simple valid plan (the syntax, every line, the essentials of
+ * grid, walls, doors, windows, furniture and room types, an example and the workflow), then the index of sections.
+ */
+export const PLANDL_CORE = `PlanDL ${SPEC_VERSION} core
+
+PlanDL is a line-oriented language for floor plans on a rectangular grid. This core is the part to read first: the
+syntax, every line a plan can hold, what a simple plan needs, an example and the workflow. It ends with an index of
+sections that give the details; load the ones the plan needs with plandl spec <section>. The whole specification is
+plandl spec --all, or plandl.org/spec.txt (the language) and plandl.org/guide.txt (the guide).
+
+SYNTAX
+- The first line of a plan is VERSION ${SPEC_VERSION}, then GRID. One definition per line: an uppercase command, then
+  space-separated KEY=value parameters. Lines starting with # and blank lines are ignored.
+- Values are bare words (a letter or _, then letters, digits, _ and -: Bed-2), "double-quoted text", numbers and
+  arrays [a,b]. Lengths take mm, cm or m (unitless is mm), areas sqm; grid indices are plain integers.
+- INFER marks the properties after it as computed facts, which check compares with its own and plandl infer writes.
+  Leave them out when writing a plan.
+
+${LANGUAGE.definitions}
+Room types: ${ROOM_TYPES.join(", ")}.
+Furniture types: ${FURNITURE_TYPES.join(", ")}.
+
+GRID AND ROOMS
+- GRID LINES_X=[4m,7m] LINES_Y=[3m,6m] puts grid lines at 0 and at each listed length (absolute, or +3m from the
+  line before). X and Y are grid-line indices: index 0 is the line at 0, so X=[0,1] runs from 0 to 4m.
+- X runs to the right and Y up the drawing: a room's TOP side is at its high Y, its RIGHT side at its high X.
+- ROOM X=[i,j] Y=[k,l] is a rectangle of cells. Walls lie only on grid lines, so add a line wherever a wall starts or
+  stops. Spaces may not overlap, every cell inside the building belongs to a room, and every grid line should be the
+  edge of some space.
+- NAME is a bare word (MainBedroom, Bed-2), unique and case-sensitive; LABEL="Main bedroom" is drawn instead.
+- An L-shaped room is rectangles joined with MERGE (section merge). A TERRACE is open ground outside the walls.
+
+WALLS AND OFFSETS
+- Inner walls are ${wall("INNER_THICKNESS")}mm, centred on their grid line. Outer walls are ${wall("OUTER_THICKNESS")}mm: ${wall("INNER_THICKNESS") / 2}mm inside the grid line, the
+  rest outside. So a room is ${wall("INNER_THICKNESS")}mm smaller inside than its grid span each way: X=[0,1] on lines 0 and 4m is 3.9m
+  inside. plandl check prints each room's inner size.
+- Room_SIDE (Kitchen_TOP, Kitchen_BOTTOM, Kitchen_LEFT, Kitchen_RIGHT) names one wall of a room. OFFSET runs along
+  its inner face from the end with the lower X or Y: OFFSET=0 is the inside corner. Pieces on two walls that meet
+  share the corner: OFFSET=0 on Kitchen_TOP and OFFSET=0 on Kitchen_LEFT overlap unless one starts past the other's
+  depth.
+
+DOORS, OPENINGS AND WINDOWS
+- DOOR BETWEEN=[Hall,Bedroom] WIDTH=800mm goes in the wall the two spaces share and swings into the second, so list
+  the hall first. AT=START (the default, 100mm from the low end of the shared wall), CENTER or END places it.
+- OUTSIDE is the exterior: DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=1m is an entrance. SIDE picks the second
+  space's wall when the two share more than one (always with OUTSIDE).
+- OPENING BETWEEN=[Living,Kitchen] WIDTH=1.2m is a doorway with no door. Every room needs a door or opening, and the
+  plan needs a door from OUTSIDE.
+- A door's WIDTH is the opening in the wall: its leaf is WIDTH - ${2 * DOOR_FRAME}mm and sweeps a quarter circle that wide, which
+  furniture must keep out of. Entrances are 900-1000mm, room doors 800-900mm.
+- WINDOW WALL=Living_TOP OFFSET=1.5m WIDTH=2m goes in an outer wall (to OUTSIDE or a terrace), never between rooms.
+
+FURNITURE
+- <TYPE> WALL=Room_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length]: WIDTH runs along the wall from
+  OFFSET, DEPTH out into the room, PADDING is a gap from the wall. A piece must fit on its wall and inside its room.
+- Standard depths in mm, used when DEPTH is not written: ${depthList}.
+- Each piece keeps a clearance, floor in front of it that nothing else may stand on, nor may it run into a wall;
+  clearances may overlap each other. Depths in mm: ${clearanceList}.
+  Doors and openings keep a landing ${PASSAGE_CLEARANCE}mm deep on each side. A window keeps ${WINDOW_CLEARANCE}mm in front of it free of tall
+  furniture (${TALL_FURNITURE.join(", ")}); low furniture may stand under it.
+- BED NIGHTSTANDS=BOTH adds a nightstand each side of the headboard, beyond WIDTH. A TABLE seats chairs front and back.
+
+ROOM TYPES
+TYPE is optional. plandl check holds a typed room to its type's rules; an untyped room gets only geometric checks.
+${roomRules}
+A typed room should not be entered only through a bathroom, WC, kitchen or bedroom, nor a BATHROOM or WC off a
+KITCHEN. A TOILET, SHOWER or BATHTUB goes in a BATHROOM or WC, a BED in a BEDROOM.
+
+EXAMPLE (passes plandl check --strict)
+${CORE_EXAMPLE}
+${GUIDE.workflow}
+
+COMMANDS (npx -y plandl <command>; all of them: plandl spec commands)
+plandl check <file> [--strict]   errors and warnings, each with its line and the change to make, and a room table
+plandl infer <file> --write   writes the computed sizes, areas and access after INFER
+plandl png <file>   draws the plan to <file>.png (plandl compile <file> writes SVG)
+plandl spec [<section>] [--all]   this core, one section, or the whole specification
+
+SECTIONS
+Load a section with plandl spec <section>, from plandl.org/spec/<section>.txt, or on the plandl.com MCP server with
+get_plandl_spec and its section. A topic's section holds the language's lines, then the guide's rules and checks for
+it. Sizes are of the section's text.
+${sectionIndex(SPEC_SECTIONS)}
+`;
+
+/** What `plandl guide` prints: the guide's introduction and the index of the sections that hold guide text. */
+export const PLANDL_GUIDE_INDEX = `PlanDL ${SPEC_VERSION} guide
+
+${GUIDE_INTRO}
+
+The guide is in sections, each printed by plandl guide <section> (or plandl spec <section>); plandl guide --all prints
+all of it, as plandl.org/guide.txt does. Start with plandl spec, the core, which has the workflow.
+
+SECTIONS
+${sectionIndex(SPEC_SECTIONS.filter((entry) => entry.parts.includes("guide")))}
 `;
