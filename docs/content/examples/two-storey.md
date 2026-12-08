@@ -8,7 +8,7 @@ imageAlt: "PlanDL plan of a two-storey house, ground and upper storeys side by s
 
 {{< plandl-view name="two-storey" alt="PlanDL plan of a two-storey house, ground and upper storeys side by side, joined by a two-flight stair" source=true >}}
 
-This is a schematic two-storey house on a 10 × 10 m block, with an entrance porch at the bottom of the plan. Use the **Storey** menu under the drawing to show one storey at a time.
+This is a schematic two-storey house on a 10 × 10 m block, with an entrance porch at the bottom of the plan. Use the **Storey** menu under the drawing to show one storey at a time, and in 3D the **▾** beside **Top** to look down into it.
 
 - **Ground** (3.2 m floor to floor): a hall from the porch to the foot of the stair and on into the living room, with coat hooks over a shoe bench inside the front door, a boiler room, a pantry off the kitchen, a guest shower room, a guest bedroom, and a living room with an open L-shaped kitchen and French windows to the garden, a `WINDOW ... TALL=TRUE` whose glass reaches the floor.
 - **Upper** (2.8 m): a landing at the head of the stair, a main bedroom with its own bathroom and dressing room and a tall window behind a glass guard, a Juliet balcony, two more bedrooms, a family bathroom, and a linen store.

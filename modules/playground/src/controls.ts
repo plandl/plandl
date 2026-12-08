@@ -6,7 +6,7 @@ import { setShadingPreference, shadingPreference } from "./shading-preference.js
 import { setUnitsPreference, unitsPreference } from "./units-preference.js";
 
 // The controls under a plan (docs/layouts/_partials/plandl-controls.html), shared by the plan viewers and the playground.
-// One line: 2D / 3D and Sun, always shown by name; the Storey select; the Grid, Labels and Clearances toggles as icons;
+// One line: 2D / 3D and Sun, always shown by name; the Storey select (2D; in 3D, Top's ▾ in stage.ts); the Grid, Labels and Clearances toggles as icons;
 // Source on the examples; and a ⋯ menu with what is seldom needed: Rotate, Mirror, m / ft, Shading (Auto / On / Off,
 // 3D only) and Open in editor. stage.ts drives the 2D / 3D switch, Sun and Shading; the hosts drive the rest. The roofs
 // of the 3D model follow its mode (stage.ts), so there is no Roof control; an older markup's Roof checkbox is ignored.

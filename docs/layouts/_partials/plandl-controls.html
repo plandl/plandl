@@ -3,7 +3,10 @@
   (shortcodes/plandl-playground.html). Styles are in static/plandl-controls.css; viewer.js and playground.js connect them,
   with stage.ts for 3D and Sun. Without JavaScript they stay hidden.
   One line, by how often each control is used:
-  - Always shown, with their names: the 2D / 3D switch and Sun, then the Storey select for plans with storeys, and for a site whose houses have storeys in 3D (storey-picker.ts). In full screen the select moves into the model's corner (stage.ts). It hides while walking, where Walk's own menu chooses the house and the storey.
+  - Always shown, with their names: the 2D / 3D switch and Sun, then, in 2D only, the Storey select for plans with storeys (storey-picker.ts).
+    In 3D it hides, and a ▾ beside Top, in the model's corner (stage.ts), opens a menu of the same storeys, or of a site's levels; it works in full screen too.
+    The select keeps the choice for both, so the storey shown in 2D is the one Top cuts the model away above, and back. Outside shows the whole house,
+    and Walk's own menu chooses the house and the storey to walk on.
   - Toggled often, so shown as icons at the right: Grid, Labels and Clearances in 2D. The 3D model has no Roof control: its mode, in the model's corner (stage.ts), decides the roofs. Top, where 3D opens, takes them off, and Outside and Walk put them on.
     Their names are in their titles and for screen readers.
   - Source, on the examples, beside them (inside the menu on a phone).

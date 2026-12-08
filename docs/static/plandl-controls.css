@@ -1,6 +1,7 @@
 /* The controls under a plan (_partials/plandl-controls.html, modules/playground/src/controls.ts and stage.ts), the same
    under the plan viewers and in the playground, with the 3D view and the Sun panel. Tokens come from css/tokens.css.
-   One line that never wraps: 2D / 3D and Sun by name, then Storey, which gives way when space runs short; at the right
+   One line that never wraps: 2D / 3D and Sun by name, then Storey in 2D (in 3D the ▾ beside Top, stage.ts, chooses
+   the storey), which gives way when space runs short; at the right
    the Grid, Labels and Clearances icons, Source, and the ⋯ menu with Rotate, Mirror, m / ft, Shading (3D) and Open
    in editor. Only the icons change with the mode, and they sit right of everything else, so nothing moves. */
 
@@ -12,6 +13,7 @@
 
 .plandl-controls[hidden],
 .plandl-controls .plandl-storey-label[hidden],
+.plandl-controls[data-mode="3d"] .plandl-storey-label,
 .plandl-controls[data-mode="3d"] .plandl-2d-only,
 .plandl-controls[data-mode="2d"] .plandl-3d-only,
 .plandl-drawing[hidden],
@@ -714,34 +716,6 @@ html.plandl-3d-overlay-open { overflow: hidden; }
 
 .plandl-3d:not(.plandl-3d-full) .plandl-3d-sun { display: none; }
 
-/* In full screen the Storey select joins them too, first (stage.ts moves it there and back), dressed like the buttons;
-   its name stays for screen readers, and it hides, as in the line, when the plan has no storeys to pick. */
-.plandl-3d-camera .plandl-storey-label { flex: none; min-height: 0; }
-.plandl-3d-camera .plandl-storey-label[hidden] { display: none; }
-
-.plandl-3d-camera .plandl-storey-label .plandl-word {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.plandl-3d-camera .plandl-storey-label select {
-  width: auto;
-  min-height: 32px;
-  padding: 0 var(--space-xs);
-  border: var(--rule-hair) solid var(--color-rule-2);
-  border-radius: var(--radius-input);
-  background: color-mix(in oklch, var(--color-paper) 88%, transparent);
-  box-shadow: 0 1px 3px oklch(0% 0 0 / 0.18);
-  color: var(--color-ink);
-  font: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-
 /* The model's mode decides its roofs (stage.ts), so there is no Roof control: an older markup's checkbox stays hidden. */
 .plandl-controls .plandl-roof-label { display: none; }
 
@@ -803,8 +777,9 @@ html.plandl-3d-overlay-open { overflow: hidden; }
   }
 }
 
-/* Top, Outside and Walk: one group, joined like the 2D / 3D switch, the mode you are in filled (stage.ts). Walk has ▾
-   beside it where there are houses or storeys to choose, and the group holds their menu, so it opens over it. */
+/* Top, Outside and Walk: one group, joined like the 2D / 3D switch, the mode you are in filled (stage.ts). Top has ▾
+   beside it where there are storeys to look down on, and Walk where there are houses or storeys to walk into; the
+   group holds their menus, so they open over it. A ▾ is filled with the mode beside it. */
 .plandl-3d-modes { position: relative; display: flex; }
 
 .plandl-3d-camera .plandl-3d-modes > button { border-radius: 0; }
@@ -815,37 +790,34 @@ html.plandl-3d-overlay-open { overflow: hidden; }
 .plandl-3d-camera .plandl-3d-modes > button:focus-visible { position: relative; z-index: 1; }
 
 .plandl-3d-camera .plandl-3d-modes > button[aria-pressed="true"],
-.plandl-3d-camera .plandl-3d-walk[aria-pressed="true"] + .plandl-3d-walk-more {
+.plandl-3d-camera .plandl-3d-modes > button[aria-pressed="true"] + .plandl-3d-more {
   border-color: var(--color-accent);
   background: var(--color-accent);
   color: var(--color-paper);
 }
 
-.plandl-3d-camera .plandl-3d-walk[aria-pressed="true"] + .plandl-3d-walk-more { border-left-color: color-mix(in oklch, var(--color-paper) 45%, var(--color-accent)); }
+.plandl-3d-camera .plandl-3d-modes > button[aria-pressed="true"] + .plandl-3d-more { border-left-color: color-mix(in oklch, var(--color-paper) 45%, var(--color-accent)); }
 
-.plandl-3d-camera .plandl-3d-walk-more {
+.plandl-3d-camera .plandl-3d-more {
   justify-content: center;
   min-width: 28px;
   padding: 0;
 }
 
-.plandl-3d-camera .plandl-3d-walk-more[hidden] { display: none; }
+.plandl-3d-camera .plandl-3d-more[hidden] { display: none; }
 
-/* On a phone the modes keep the bottom row, with full screen, by their names alone; Sun and Storey go above. */
+/* On a phone the modes keep the bottom row, with full screen, by their names alone; Sun goes above. */
 @media (max-width: 480px) {
   .plandl-3d-camera .plandl-3d-modes,
   .plandl-3d-camera .plandl-3d-fullscreen { order: -1; }
   .plandl-3d-camera .plandl-3d-modes > button { padding: 0 var(--space-xs); }
-  .plandl-3d-camera .plandl-3d-modes > button:not(.plandl-3d-walk-more) > span[aria-hidden="true"] { display: none; }
+  .plandl-3d-camera .plandl-3d-modes > button:not(.plandl-3d-more) > span[aria-hidden="true"] { display: none; }
 }
 
-/* While walking the Storey select hides, in the line and in the corner: Walk's menu chooses the storey. */
-.plandl-controls[data-walking] .plandl-storey-label,
-.plandl-3d[data-walking] .plandl-storey-label { display: none; }
-
-/* The menu of houses and storeys Walk opens over the group, inside the model's box so that full screen keeps it; items
-   tall enough to tap on a phone, where you are ticked. It scrolls when the model is too short for it (stage.ts). */
-.plandl-3d-walk-menu {
+/* The menus Top and Walk open over the group, Top's storeys from its left edge and Walk's houses and storeys from its
+   right, inside the model's box so that full screen keeps them; items tall enough to tap on a phone, where you are
+   ticked. stage.ts moves one back inside the box, and makes it scroll when the model is too short for it. */
+.plandl-3d-menu {
   position: absolute;
   right: 0;
   bottom: calc(100% + var(--space-2xs));
@@ -861,12 +833,14 @@ html.plandl-3d-overlay-open { overflow: hidden; }
   box-shadow: 0 6px 20px oklch(0% 0 0 / 0.18);
 }
 
-.plandl-3d-walk-menu[hidden] { display: none; }
+.plandl-3d-top-menu { left: 0; right: auto; }
 
-.plandl-3d-walk-group { display: grid; }
-.plandl-3d-walk-group + .plandl-3d-walk-group { margin-top: var(--space-2xs); padding-top: var(--space-2xs); border-top: var(--rule-hair) solid var(--color-rule-2); }
+.plandl-3d-menu[hidden] { display: none; }
 
-.plandl-3d-walk-heading {
+.plandl-3d-menu-group { display: grid; }
+.plandl-3d-menu-group + .plandl-3d-menu-group { margin-top: var(--space-2xs); padding-top: var(--space-2xs); border-top: var(--rule-hair) solid var(--color-rule-2); }
+
+.plandl-3d-menu-heading {
   padding: var(--space-2xs) var(--space-md) 0;
   color: var(--color-ink-2);
   font-size: var(--text-xs, 0.8rem);
@@ -875,7 +849,7 @@ html.plandl-3d-overlay-open { overflow: hidden; }
   text-transform: uppercase;
 }
 
-.plandl-3d-camera .plandl-3d-walk-menu button {
+.plandl-3d-camera .plandl-3d-menu button {
   gap: var(--space-sm);
   min-height: 40px;
   padding: 0 var(--space-md);
@@ -887,10 +861,10 @@ html.plandl-3d-overlay-open { overflow: hidden; }
   white-space: nowrap;
 }
 
-.plandl-3d-camera .plandl-3d-walk-menu button[aria-checked="true"] { font-weight: 600; }
-.plandl-3d-camera .plandl-3d-walk-menu button[aria-checked="true"]::after { content: "✓"; margin-left: auto; color: var(--color-accent-deep); }
+.plandl-3d-camera .plandl-3d-menu button[aria-checked="true"] { font-weight: 600; }
+.plandl-3d-camera .plandl-3d-menu button[aria-checked="true"]::after { content: "✓"; margin-left: auto; color: var(--color-accent-deep); }
 
-.plandl-3d-camera .plandl-3d-walk-menu button:hover,
-.plandl-3d-camera .plandl-3d-walk-menu button:focus-visible { background: var(--color-paper-2); }
+.plandl-3d-camera .plandl-3d-menu button:hover,
+.plandl-3d-camera .plandl-3d-menu button:focus-visible { background: var(--color-paper-2); }
 
-.plandl-3d-camera .plandl-3d-walk-menu button:focus-visible { outline-offset: -3px; }
+.plandl-3d-camera .plandl-3d-menu button:focus-visible { outline-offset: -3px; }

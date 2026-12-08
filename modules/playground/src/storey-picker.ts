@@ -3,7 +3,9 @@ import type { ResolvedPlan } from "@plandl/core";
 // The storey switch shared by the examples viewer and the playground. A plan with storeys is drawn
 // all storeys side by side by default; the select narrows the drawing to one storey.
 // A site, which places plans, is one level in 2D, where it draws each house's ground floor, so it has no select there.
-// In 3D its houses stand with every storey, and the select cuts them all away above a level, as high as the tallest.
+// In 3D its houses stand with every storey, and a level cuts them all away above it, as high as the tallest.
+// The select shows only in 2D (plandl-controls.css). In 3D it stays the record of the choice: the ▾ beside Top
+// (stage.ts) lists the same choices and sets it, so 2D and Top show the same storey.
 
 const ALL = "";
 
@@ -44,8 +46,9 @@ export function storeyIndex(plan: ResolvedPlan, value: string | undefined): numb
 
 /**
  * Fills a storey <select> with "All storeys" and the plan's storeys, keeping the current choice while it exists,
- * and shows the control only for plans with two or more storeys: on a site, only in 3D (`threeD`), though the choice
- * stays for when 3D comes back. Returns the storey to draw (a select value), or undefined for all.
+ * and unhides the control only for plans with two or more storeys: on a site, only in 3D (`threeD`), though the choice
+ * stays for when 3D comes back. In 3D the CSS hides it all the same, and Top's menu sets it. Returns the storey to
+ * draw (a select value), or undefined for all.
  */
 export function syncStoreyPicker(select: HTMLSelectElement, control: HTMLElement, plan: ResolvedPlan, threeD = false): string | undefined {
   const choices = storeyChoices(plan);
