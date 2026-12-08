@@ -2,9 +2,9 @@
   A short looping clip on the front page, recorded from the site itself by scripts/capture-home-clips.mjs:
   {{< home-clip name="write" title="Write it." alt="..." link="docs/language/" linkText="The language" >}}One line.{{< /home-clip >}}
   plays static/home/<name>.mp4 over its poster, static/home/<name>.webp. Without JavaScript the browser's controls show,
-  so the reader plays it; static/home/clips.js (loaded once, by the first clip) takes them away and plays each clip
-  while it is on screen, with a pause button, unless the reader prefers reduced motion: then the poster stays, with the
-  controls. preload="none": a clip is fetched only when it plays.
+  so the reader plays it; static/home/clips.js (loaded once, by the first clip) takes them away and makes the clip one
+  button: it plays while a mouse is on it, and a click or tap plays it until clicked again. Nothing plays by itself.
+  preload="none": a clip is fetched only when it plays.
 */ -}}
 {{- $name := .Get "name" -}}
 {{- $video := printf "home/%s.mp4" $name -}}
