@@ -56,11 +56,13 @@ OPENING BETWEEN=[Hall,Bathroom] WIDTH=770mm AT=CENTER
 OPENING BETWEEN=[EntranceHall,Living] WIDTH=1.06m AT=CENTER
 
 # Windows go in outer walls, to the outside or to a terrace, and keep 600mm in front of them free of tall furniture.
-# TALL=TRUE takes the glass down to the floor, a French window onto the terrace. CURTAINS=TRUE hangs curtains 150mm
-# deep from the wall and 200mm past each side; nothing may stand there, so a desk under them needs PADDING=150mm.
+# TALL=TRUE takes the glass down to the floor, and OPENING makes it a French window onto the terrace: a pair of
+# leaves (LEAVES=1 HINGE=LEFT for one) that swing into the room like a door's, so their swing is kept clear too.
+# CURTAINS=TRUE hangs curtains 150mm deep from the wall and 200mm past each side; nothing may stand there, so a desk
+# under them needs PADDING=150mm.
 WINDOW WALL=Kitchen_LEFT OFFSET=3.05m WIDTH=1m
 WINDOW WALL=Kitchen_TOP OFFSET=875mm WIDTH=1.55m
-WINDOW WALL=Living_TOP OFFSET=4.2m WIDTH=2m TALL=TRUE CURTAINS=TRUE
+WINDOW WALL=Living_TOP OFFSET=4.2m WIDTH=2m TALL=TRUE OPENING=INWARD CURTAINS=TRUE
 WINDOW WALL=Study_LEFT OFFSET=1205mm WIDTH=1.45m
 WINDOW WALL=Utility_LEFT OFFSET=330mm WIDTH=660mm
 WINDOW WALL=Bathroom_RIGHT OFFSET=0m WIDTH=730mm

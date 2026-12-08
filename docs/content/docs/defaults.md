@@ -147,7 +147,7 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `TREE`, `BUSH`, `FLOWERS` | none | a tree's crown is overhead and only its 400mm trunk stands on the ground, so furniture may stand under it, but not a `BARBECUE` |
 | `BARBECUE` | 600mm | on every side, with the corners: anything that burns keeps away, a house wall, a bush or a tree's crown included, and the cook stands in front |
 | `DOOR`, `OPENING` | 800mm | on each side that has a space, as wide as the opening; on the side a door swings into, at least as deep as the leaf is wide (`WIDTH` − 100mm), so it covers the swing; a car may stand in a garage door's landing |
-| `WINDOW` | 600mm | in front, kept free of tall furniture (`WARDROBE`, `FRIDGE`) and `HOOKS` only; of all furniture for a `TALL=TRUE` window |
+| `WINDOW` | 600mm | in front, kept free of tall furniture (`WARDROBE`, `FRIDGE`) and `HOOKS` only; of all furniture for a `TALL=TRUE` window. A French window (`TALL=TRUE OPENING=...`) also keeps its leaves' swing clear, as a door does |
 
 ### Shaped showers
 

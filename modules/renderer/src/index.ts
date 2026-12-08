@@ -1,4 +1,4 @@
-import { allSpaces, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints } from "@plandl/core";
+import { allSpaces, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints } from "@plandl/core";
 import type { Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
@@ -211,6 +211,60 @@ function doorDrawing(opening: ResolvedOpening): DoorDrawing {
     jambs: [jamb(hingeEnd, 1), jamb(latchEnd, -1)],
     radius
   };
+}
+
+/** The quarter arc a leaf's free end sweeps, from the open leaf back to where it rests shut, dashed. */
+function swingArc(leaf: { hinge: Point; end: Point; closed: Point; radius: number }, frame: Frame, stroke: string): string {
+  const h = project(leaf.hinge, frame);
+  const a = project(leaf.end, frame);
+  const b = project(leaf.closed, frame);
+  const sweep = (a.x - h.x) * (b.y - h.y) - (a.y - h.y) * (b.x - h.x) > 0 ? 1 : 0;
+  return `<path d="M ${format(a.x)} ${format(a.y)} A ${format(leaf.radius)} ${format(leaf.radius)} 0 0 ${sweep} ${format(b.x)} ${format(b.y)}" fill="none" ${stroke} stroke-width="12" stroke-dasharray="40 30"/>`;
+}
+
+/** A French window's leaves and their swing, in the window blue, so they read as glass, not a door. */
+const WINDOW_SWING = 'stroke="#3182ce"';
+/** The threshold of a tall window: where the floor runs out under the glass, a thin grey line. */
+const TALL_WINDOW_THRESHOLD = 'stroke="#4a5568" stroke-width="12"';
+/** How far inside the outer face a tall window's threshold is drawn, at most, mm. */
+const TALL_WINDOW_THRESHOLD_INSET = 40;
+/** The two lines of a tall window's doubled glass stand this far apart, at most, mm. */
+const TALL_WINDOW_GLASS_GAP = 60;
+
+/**
+ * A tall window in plan, drawn like the other windows in their blue, but with no sill: the white gap between its
+ * jambs, a thin grey threshold across it just inside the outer face, where the floor runs out under the glass, and
+ * the glass doubled in the middle of the wall. A French window draws its leaves open instead of the glass, each as
+ * a door's is: the leaf square to the wall at its hinge, and the quarter circle it sweeps, dashed.
+ */
+function tallWindowDrawing(opening: ResolvedOpening): {
+  threshold: [Point, Point];
+  glass: Array<[Point, Point]>;
+  leaves: Array<{ hinge: Point; end: Point; closed: Point; radius: number; leaf: Point[] }>;
+} {
+  const inward = openingInward(opening);
+  const across = (point: Point, depth: number): Point => ({ x: point.x + inward.x * depth, y: point.y + inward.y * depth });
+  const thickness = opening.faces.inside + opening.faces.outside;
+  const outer = -opening.faces.outside + Math.min(TALL_WINDOW_THRESHOLD_INSET, thickness / 4);
+  const threshold: [Point, Point] = [across(opening.start, outer), across(opening.end, outer)];
+  const leaves = openingLeaves(opening).map((leaf) => {
+    const face = opening.swing === "OUTWARD" ? opening.faces.outside : opening.faces.inside;
+    const at = (base: Point, s: number, t: number): Point => ({ x: base.x + leaf.closed.x * s + leaf.open.x * t, y: base.y + leaf.closed.y * s + leaf.open.y * t });
+    const hinge = at(leaf.jamb, leaf.frame, face);
+    const thick = Math.min(DOOR_LEAF_THICKNESS, leaf.frame);
+    return {
+      hinge,
+      end: at(hinge, 0, leaf.width),
+      closed: at(hinge, leaf.width, 0),
+      radius: leaf.width,
+      leaf: [hinge, at(hinge, thick, 0), at(hinge, thick, leaf.width), at(hinge, 0, leaf.width)]
+    };
+  });
+  if (leaves.length > 0) return { threshold, glass: [], leaves };
+  const middle = (opening.faces.inside - opening.faces.outside) / 2;
+  const gap = Math.min(TALL_WINDOW_GLASS_GAP, thickness / 3) / 2;
+  const glass = [middle - gap, middle + gap].map((depth): [Point, Point] => [across(opening.start, depth), across(opening.end, depth)]);
+  return { threshold, glass, leaves };
 }
 
 /**
@@ -1027,13 +1081,13 @@ function drawPart(
     output.push(line(gap[0]!, gap[3]!, frame, 'stroke="#4a5568" stroke-width="18"'));
     output.push(line(gap[1]!, gap[2]!, frame, 'stroke="#4a5568" stroke-width="18"'));
     if (opening.type === "WINDOW" && opening.tall) {
-      // A tall window has no sill: the cut shows glass reaching the floor, tinted across the wall, with no sill lines
-      // on the faces, and the glass doubled in the middle of the wall, where it stands.
-      const middle = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-      const [from, to] = [middle(gap[0]!, gap[3]!), middle(gap[1]!, gap[2]!)];
-      output.push(polygon(gap, frame, 'fill="#bee3f8" stroke="none"'));
-      output.push(line(from, to, frame, 'stroke="#3182ce" stroke-width="48"'));
-      output.push(line(from, to, frame, 'stroke="#bee3f8" stroke-width="16"'));
+      const tall = tallWindowDrawing(opening);
+      output.push(line(tall.threshold[0], tall.threshold[1], frame, TALL_WINDOW_THRESHOLD));
+      for (const [from, to] of tall.glass) output.push(line(from, to, frame, 'stroke="#3182ce" stroke-width="18"'));
+      for (const leaf of tall.leaves) {
+        output.push(swingArc(leaf, frame, WINDOW_SWING));
+        output.push(polygon(leaf.leaf, frame, 'fill="#3182ce" stroke="none"'));
+      }
     } else if (opening.type === "WINDOW") {
       output.push(line(opening.start, opening.end, frame, 'stroke="#3182ce" stroke-width="24"'));
       if (opening.wallThickness > 0) {
@@ -1047,12 +1101,7 @@ function drawPart(
     } else if (opening.type === "DOOR") {
       const door = doorDrawing(opening);
       for (const jamb of door.jambs) output.push(polygon(jamb, frame, 'fill="white" stroke="#2f855a" stroke-width="10"'));
-      // The quarter arc the leaf's free end sweeps, from the open leaf back to the latch-side jamb.
-      const h = project(door.hinge, frame);
-      const a = project(door.end, frame);
-      const b = project(door.closed, frame);
-      const sweep = (a.x - h.x) * (b.y - h.y) - (a.y - h.y) * (b.x - h.x) > 0 ? 1 : 0;
-      output.push(`<path d="M ${format(a.x)} ${format(a.y)} A ${format(door.radius)} ${format(door.radius)} 0 0 ${sweep} ${format(b.x)} ${format(b.y)}" fill="none" stroke="#2f855a" stroke-width="12" stroke-dasharray="40 30"/>`);
+      output.push(swingArc(door, frame, 'stroke="#2f855a"'));
       output.push(polygon(door.leaf, frame, 'fill="#2f855a" stroke="none"'));
     }
   }

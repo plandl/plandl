@@ -87,7 +87,7 @@ A [plot](../language/#gardens-the-plot-its-fence-gates-and-walkways) adds its ow
 | `WALKWAY_BLOCKED` | Furniture, a bush, or a tree's trunk stands on a walkway. |
 | `CIRCULATION_SHARE` | `CIRCULATION` rooms and stairs take more than 20% of the net area. Typical homes use 10–15%. |
 | `FURNITURE_OVERLAP` | Two pieces of furniture overlap, most often in a corner between perpendicular walls, or a piece stands on a post of a carport or a covered terrace. A `SHOE_BENCH` or `BENCH` under `HOOKS` on the same wall does not count, nor does a `WALL_CABINET` or `HOOD` hanging over anything but tall furniture (`FRIDGE`, `WARDROBE`, `HOOKS`). |
-| `FURNITURE_IN_DOOR_SWING` | Furniture stands in the quarter circle a door leaf sweeps. |
+| `FURNITURE_IN_DOOR_SWING` | Furniture stands in the quarter circle a door leaf sweeps, or a leaf of a [French window](../language/#french-windows). |
 | `WARDROBE_TOO_SHALLOW` | A `WARDROBE` is less than 600 mm deep, too shallow for coat hangers. 700 mm is usual. |
 | `ISLAND_TOO_MANY_STOOLS` | An `ISLAND`'s `SEATS` asks more stools than fit along it at 600 mm of counter each. The message gives the `SEATS` that fit and the `WIDTH` the stools need. |
 | `ISLAND_TOO_SHALLOW` | An `ISLAND` with `STOOLS` is less than 600 mm deep: its worktop overhangs 300 mm on the stools' side for knees, over a base at least 300 mm deep. 900 mm is usual. |
@@ -95,7 +95,8 @@ A [plot](../language/#gardens-the-plot-its-fence-gates-and-walkways) adds its ow
 | `HOOD_NOT_OVER_OVEN` | A `HOOD` hangs over no `OVEN`, or covers only part of the oven's hob. A hood is at least as wide as the hob and centred over it, so the message gives the `OFFSET` and `WIDTH` that put it there. |
 | `WARDROBE_WALL_GAP` | A `WARDROBE` end stops less than 150 mm short of a wall, a slot too narrow to use or clean. The message gives the `OFFSET` and `WIDTH` that run it to the wall. A piece of furniture standing in the gap is fine. |
 | `SHOWER_NOT_IN_CORNER` | A `QUADRANT`, `PENTAGON` or `CORNER` shower is not in a room corner: its back stands off its wall (`PADDING`), or its named end stops short of the wall beside it. These showers are entered across the corner, so the message gives the `OFFSET` that puts them in it. |
-| `DOOR_SWINGS_COLLIDE` | Two door leaves sweep the same floor. |
+| `DOOR_SWINGS_COLLIDE` | Two door leaves sweep the same floor, or a door's and a French window's. |
+| `FRENCH_WINDOW_OVER_DROP` | A [French window](../language/#french-windows) above the first storey opens `OUTWARD` with no floor outside it, where a guard stands across it. Write `OPENING=INWARD`, or put a terrace outside it. |
 | `CLEARANCE_BLOCKED` | Furniture stands in another item's [clearance](../language/#clearances): the aisle in front of a counter, the space round a table or a bed, the landing at a door. The posts of a carport or a [covered terrace](../language/#covered-terraces) count too: a post in the strip beside a car where its doors open, or in a door's landing. The message gives the `OFFSET` that moves the door or the furniture so the post stands beside it. For a window, only tall furniture (`WARDROBE`, `FRIDGE`) and `HOOKS` count; for a [tall window](../language/#tall-windows), which reaches the floor, every piece does. A `WALL_CABINET` or `HOOD` takes no floor, so it blocks only a door's landing. |
 | `CLEARANCE_INTO_WALL` | A clearance runs into a wall. The message says how far away the wall is, or how much it cuts off the side. |
 | `CURTAINS_BLOCKED` | Furniture stands where a window's curtains hang. |
