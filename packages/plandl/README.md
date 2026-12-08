@@ -7,9 +7,9 @@ doors that connect rooms by name, wall-attached windows and furniture. `plandl c
 then checks the plan as a home (every room reachable, nothing in a door's swing, windows and fixtures where a room
 needs them), with a fix in every message. `plandl png` draws it, so you or an AI agent can look at the result.
 
-[![A PlanDL floor plan drawing: a house with a garage, sauna, living room and kitchen, a terrace with a pool, and a fenced garden](https://plandl.org/readme/sauna-pool-garage-2d.svg)](https://plandl.org/examples/sauna-pool-garage/)
+<a href="https://plandl.org/examples/three-bedroom-house/"><img src="https://plandl.org/readme/three-bedroom-house-2d.svg" width="480" alt="A PlanDL floor plan drawing: a three-bedroom house with a living room and kitchen island, a study, two bathrooms and a terrace, in a fenced garden, with the distances between grid lines along the edges"></a>
 
-The [sauna, pool and garage](https://plandl.org/examples/sauna-pool-garage/) example, from `plandl compile --rotate 90`.
+The [three-bedroom house](https://plandl.org/examples/three-bedroom-house/) example, from `plandl compile --grid`. On [plandl.org](https://plandl.org/docs/3d-view/) the same plan opens as a 3D model you can walk through.
 
 **PlanDL 1.0 is a work in progress**: the language may still change before 1.0 is released.
 
