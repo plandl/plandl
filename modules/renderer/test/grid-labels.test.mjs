@@ -66,17 +66,18 @@ test("the grid is labelled with the distances between its lines by default", () 
   // No numbered bubbles.
   assert.doesNotMatch(svg, /X grid line \d+ at/);
   assert.doesNotMatch(svg.slice(svg.indexOf("plandl-grid")), /<circle/);
-  // The spacings along X, then the overall distance.
-  assert.deepEqual(texts(svg, "X"), ["3.425 m", "0.9 m", "3.6 m", "7.925 m"]);
-  assert.deepEqual(texts(svg, "Y"), ["4.2 m", "0.3 m", "0.15 m", "4.65 m"]);
+  // The spacings along X, grid line to grid line, then the overall distance, outside to outside: the outer walls' faces
+  // stand 350mm beyond the outer grid lines.
+  assert.deepEqual(texts(svg, "X"), ["3.425 m", "0.9 m", "3.6 m", "8.625 m"]);
+  assert.deepEqual(texts(svg, "Y"), ["4.2 m", "0.3 m", "0.15 m", "5.35 m"]);
   assert.match(svg, /<title>X grid lines 1 to 2: 0\.9 m apart<\/title>/);
-  assert.match(svg, /<title>Y grid lines 0 to 3: 4\.65 m overall<\/title>/);
+  assert.match(svg, /<title>Y overall, outside to outside: 5\.35 m<\/title>/);
 });
 
 test("U.S. units write the spacings in feet and inches", () => {
   const svg = renderSvg(house, { grid: true, units: "us" });
-  assert.deepEqual(texts(svg, "X"), ["11′ 3″", "2′ 11″", "11′ 10″", "26′ 0″"]);
-  assert.deepEqual(texts(svg, "Y"), ["13′ 9″", "1′ 0″", "6″", "15′ 3″"]);
+  assert.deepEqual(texts(svg, "X"), ["11′ 3″", "2′ 11″", "11′ 10″", "28′ 4″"]);
+  assert.deepEqual(texts(svg, "Y"), ["13′ 9″", "1′ 0″", "6″", "17′ 7″"]);
   assert.doesNotMatch(svg.slice(svg.indexOf("plandl-grid")), / m</);
 });
 
@@ -155,8 +156,15 @@ test("the dimensions keep clear of the compass", () => {
   }
 });
 
-test("a grid of two lines on an axis has its one spacing and no overall line", () => {
+test("a grid of two lines on an axis has its one spacing, and the overall distance takes in the walls", () => {
   const plan = resolved(["VERSION 1.0", "GRID LINES_X=[3.6m] LINES_Y=[4.2m]", "ROOM NAME=Bedroom TYPE=BEDROOM X=[0,1] Y=[0,1]", ""].join("\n"));
+  const svg = renderSvg(plan, { grid: true });
+  assert.deepEqual(texts(svg, "X"), ["3.6 m", "4.3 m"]);
+  assert.deepEqual(texts(svg, "Y"), ["4.2 m", "4.9 m"]);
+});
+
+test("with nothing beyond the outer grid lines, a lone spacing has no overall line to repeat it", () => {
+  const plan = resolved(["VERSION 1.0", "GRID LINES_X=[3.6m] LINES_Y=[4.2m]", ""].join("\n"));
   const svg = renderSvg(plan, { grid: true });
   assert.deepEqual(texts(svg, "X"), ["3.6 m"]);
   assert.deepEqual(texts(svg, "Y"), ["4.2 m"]);
@@ -170,6 +178,27 @@ test("the drawing is deterministic", () => {
 const cli = new URL("../../cli/dist/cli.js", import.meta.url).pathname;
 const example = new URL("../../../examples/open-plan.plandl", import.meta.url).pathname;
 const site = new URL("../../../examples/site-three-houses.plandl", import.meta.url).pathname;
+const examples = new URL("../../../examples/", import.meta.url).pathname;
+
+/** The overall distances a drawing writes, in millimetres to the nearest one, X then Y. */
+function overall(svg) {
+  return ["X", "Y"].map((axis) => Math.round(Number(texts(svg, axis).at(-1).replace(" m", "")) * 1000));
+}
+
+test("a house's overall dimensions are its OUTER_DIMENSIONS, a terrace or carport on the edge included", () => {
+  for (const name of ["open-plan", "carport", "terrace", "three-bedroom-house"]) {
+    const file = `${examples}${name}.plandl`;
+    const described = JSON.parse(spawnSync(process.execPath, [cli, "describe", file], { encoding: "utf8" }).stdout);
+    const svg = spawnSync(process.execPath, [cli, "compile", file, "--grid"], { encoding: "utf8" }).stdout;
+    assert.deepEqual(overall(svg), described.grid.outerDimensions.map(Math.round), name);
+  }
+});
+
+test("on a plot, the overall dimensions measure the plot, along its outer grid lines", () => {
+  const svg = spawnSync(process.execPath, [cli, "compile", `${examples}sauna-pool-garage.plandl`, "--grid"], { encoding: "utf8" }).stdout;
+  assert.deepEqual(overall(svg), [18000, 26000]);
+  assert.match(svg, /<title>X overall, grid lines 0 to 6: 18 m<\/title>/);
+});
 
 test("plandl compile --grid draws dimensions; --grid-labels numbers draws the indices; a bad value is exit code 2", () => {
   const run = (...args) => spawnSync(process.execPath, [cli, "compile", example, ...args], { encoding: "utf8" });

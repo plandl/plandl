@@ -539,7 +539,8 @@ plandl defaults [--json]   (the default wall thicknesses)
 plandl spec [--all]   (the language; --all adds this guide after it)
 plandl guide   (this guide)
 plandl version   (the CLI version and the spec version it reads)
-- --grid draws the grid lines with the distances between them and overall, along the top and down the left.
+- --grid draws the grid lines with the distances between them, along the top and down the left, and the overall
+  distance outside to outside (OUTER_DIMENSIONS; on a plot or a site, its outer grid lines).
   --grid-labels numbers draws them with their indices instead, the numbers X=[..] and Y=[..] use. --clearances shades
   every clearance: furniture amber, doors and openings green, windows blue.
 - A site finds each plan it places by its hash: in the .plandl files in the site's folder and the folders below it,
