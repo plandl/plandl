@@ -373,3 +373,26 @@ test("walking free changes only walking: you are still not put down on furniture
   // Where to start is the same either way.
   assert.deepEqual(world.start(), walkingWorld("solid").start());
 });
+
+for (const walking of ["solid", "free"]) test(`put down on a stair you stand on its step, facing up the stair, from either storey's drawing, walking ${walking}`, () => {
+  for (const file of ["examples/two-storey.plandl", "examples/stair-shapes.plandl"]) {
+    const scene = sceneOf(readFileSync(file, "utf8"));
+    const world = new WalkWorld(scene);
+    world.walking = walking;
+    const steps = scene.solids.filter((solid) => solid.kind === "stair");
+    assert.ok(steps.length > 10, file);
+    for (const step of steps) {
+      const { x, y } = centre(step);
+      // On the storey it goes up from, and in the stairwell of the storey it comes up to.
+      assert.equal(world.standAt(x, y, step.storey), step.top, `${file} ${step.id}`);
+      assert.equal(world.standAt(x, y, step.storey + 1), step.top, `${file} ${step.id} from above`);
+      // Facing the next step up; the top step, on along the way the last one came.
+      const number = Number(step.id.split(":").at(-1));
+      const next = steps.find((solid) => solid.id === step.id.replace(/\d+$/, String(number + 1)));
+      const previous = steps.find((solid) => solid.id === step.id.replace(/\d+$/, String(number - 1)));
+      const [from, to] = next ? [{ x, y }, centre(next)] : [centre(previous), { x, y }];
+      const heading = world.viewFrom(x, y, step.top);
+      assert.ok(Math.abs(Math.atan2(Math.sin(heading - Math.atan2(to.y - from.y, to.x - from.x)), Math.cos(heading - Math.atan2(to.y - from.y, to.x - from.x)))) < 1e-9, `${file} ${step.id} faces ${heading}`);
+    }
+  }
+});
