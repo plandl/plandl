@@ -16,6 +16,8 @@ import {
   ROOF_PITCH_MAX,
   ROOF_PITCH_MIN,
   ROOF_SHED_PITCH,
+  TERRACE_POST_SPACING,
+  TERRACE_ROOF_SOURCE,
   DOOR_FRAME,
   DOOR_LEAF_THICKNESS,
   DOUBLE_BED_WIDTH,
@@ -162,6 +164,7 @@ ROOM NAME=name [LABEL="text"] [TYPE=type] X=[start_index,end_index] Y=[start_ind
 TERRACE NAME=name [LABEL="text"] [TYPE=CARPORT] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [INFER ...]
 STOREY NAME=name [LABEL="text"] [HEIGHT=length] [INFER ELEVATION=length AREA=area]
 ROOF [TYPE=HIP|GABLE|SHED|FLAT] [PITCH=degrees] [OVERHANG=length] [DOWN=TOP|BOTTOM|LEFT|RIGHT] [GABLES=[RoomName_SIDE,...]]
+ROOF OVER=TerraceName [TYPE=SHED|FLAT|HIP|GABLE] [PITCH=degrees] [OVERHANG=length] [DOWN=TOP|BOTTOM|LEFT|RIGHT]
 STAIR NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] UP=TOP|BOTTOM|LEFT|RIGHT [SHAPE=STRAIGHT|L|U|C] [TURN=LEFT|RIGHT] [WINDERS=TRUE] [WIDTH=length] [INFER INNER_DIMENSIONS=[length,length] RISERS=n RISER=length GOING=length ACCESS=[name,...]]
 VOID NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] [INFER INNER_DIMENSIONS=[length,length] AREA=area]
 PLAN NAME=name [LABEL="text"] HASH=plan_id X=grid_index Y=grid_index [ROTATE=0|90|180|270] [MIRROR=TRUE] [INFER OUTER_DIMENSIONS=[length,length] AREA=area]
@@ -302,6 +305,25 @@ ROOFS
     ROOF TYPE=FLAT                      # flat, behind a parapet
     STOREY NAME=Upper HEIGHT=2.8m
     ROOF TYPE=GABLE PITCH=40 GABLES=[Bed1_LEFT,Bed2_RIGHT]
+
+COVERED TERRACES
+- ROOF OVER=Terrace is not the storey's roof but a roof on posts over a TERRACE: a veranda, a covered patio, a porch.
+  OVER names a terrace on the line's own storey (UNKNOWN_ROOF_TERRACE, WRONG_STOREY); it covers the terrace and every
+  terrace merged with it, once (DUPLICATE_ROOF). The terrace stays outdoor ground, not part of the net area.
+    TERRACE NAME=Veranda X=[1,3] Y=[2,3]
+    ROOF OVER=Veranda                          # a lean-to against the house, falling away from it
+    TERRACE NAME=Pavilion X=[2,3] Y=[0,1]
+    ROOF OVER=Pavilion TYPE=HIP PITCH=30       # a free-standing hipped roof
+- TYPE=SHED (the default) is a lean-to, one slope at ${ROOF_SHED_PITCH} degrees falling towards DOWN. Without DOWN it falls away from the
+  house: to the side opposite the one where most of the terrace meets the house wall, BOTTOM if it meets none. A DOWN
+  whose side is all house wall is ROOF_DOWN_TO_WALL. TYPE=FLAT is flat, with no parapet. TYPE=HIP and TYPE=GABLE (gables
+  at the short ends) are at ${ROOF_PITCH} degrees. PITCH and OVERHANG as for ROOF; OVERHANG (default 0) is how far the roof reaches past
+  the terrace's ground. FLAT takes no PITCH, OVERHANG or DOWN; HIP and GABLE no DOWN; none takes GABLES.
+- The roof covers the terrace's ground (see WALLS) and stands on ${CARPORT_POST}mm posts along its open edges, as a carport's: one at each
+  end of an open edge, except where a wall of the house meets it and carries the roof, and more between them so no
+  span is over ${TERRACE_POST_SPACING / 1000}m. Drawings shade the covered ground, dash its open edges (or the roof's edge, with OVERHANG)
+  and show the posts. A post is as solid as a wall for furniture, doors and their clearances.
+- A carport has a flat roof without a ROOF line; ROOF OVER=Carport gives it another. plandl orient turns DOWN.
 
 PLACING PLANS (SITES)
 - PLAN places another plan on this plan's grid, such as three houses on a plot. Each house is a plan of its own;
@@ -577,6 +599,9 @@ CARPORTS, GARAGES, SAUNAS AND POOLS
 - A carport needs at least ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m inside for one car, measured on its ground (CARPORT_TOO_SMALL), an edge to the outside with
   ${CARPORT_MIN_ENTRY}mm clear between posts to drive in (CARPORT_NO_ENTRY), and the first storey (CARPORT_NOT_ON_GROUND). A post in a
   clearance or under furniture is CLEARANCE_BLOCKED or FURNITURE_OVERLAP.
+- A covered terrace's posts (ROOF OVER) count the same way: a post in a door's landing or a furniture clearance is
+  CLEARANCE_BLOCKED, which gives the OFFSET that moves the door or the furniture so the post stands beside it. A ROOF
+  OVER a terrace whose cells the storey above covers is ROOF_NOTHING_TO_COVER: that storey's floor is its roof.
 - A GARAGE needs at least ${GARAGE_MIN_SIZE.narrow / 1000} x ${GARAGE_MIN_SIZE.long / 1000}m inside for one car (ROOM_TOO_SMALL) and a garage door to the outside
   (GARAGE_NO_DOOR). A garage door is at least ${GARAGE_DOOR_MIN_WIDTH}mm wide for one car, 4800mm for two (GARAGE_DOOR_TOO_NARROW), and joins a
   GARAGE or carport to the outside or a terrace (GARAGE_DOOR_MISPLACED).
@@ -594,7 +619,7 @@ GARDENS
 - A WALKWAY is at least ${WALKWAY_MIN_WIDTH}mm across (WALKWAY_TOO_NARROW) and has no furniture or tree trunk on it (WALKWAY_BLOCKED).
 - A TREE, BUSH or FLOWERS on a TERRACE, in a ROOM, or with no PLOT is MISPLACED_FIXTURE, and so is furniture not made
   for outdoors on the plot. A tree's trunk under furniture is FURNITURE_OVERLAP.
-- A BARBECUE indoors or in a carport is MISPLACED_FIXTURE. Anything that burns keeps ${BARBECUE_CLEARANCE}mm from it on every side:
+- A BARBECUE indoors, in a carport or under a ROOF OVER a terrace is MISPLACED_FIXTURE. Anything that burns keeps ${BARBECUE_CLEARANCE}mm from it on every side:
   a bush or a tree's crown there is CLEARANCE_BLOCKED, and a house wall CLEARANCE_INTO_WALL, which says the PADDING to
   give it (on a terrace it counts from the house wall's outer face: 600mm).
 
@@ -675,7 +700,8 @@ With storeys also: lines before the first STOREY, DEFAULT or BEARING inside a st
 lines naming a room on another storey, a STAIR on the top storey, a VOID on the first storey, and rooms in the cells
 of a stair arriving from below. STAIR and VOID need STOREY lines.
 ROOF lines add: two on one storey, a PITCH or OVERHANG out of range, parameters that do not fit the TYPE, a wall in
-GABLES that is unknown, on another storey or not along an eave, and two gables meeting at a corner.
+GABLES that is unknown, on another storey or not along an eave, and two gables meeting at a corner; a ROOF OVER that
+names no terrace on its storey, a second over one terrace, and a lean-to falling towards the house wall.
 With PLAN lines also: a hash no plan has, a placed plan with errors, one past the grid's outer lines or overlapping
 another or a space, a placed plan that places plans, and STOREY lines in a site.
 Warnings leave the plan valid but mark what an architect would redline:
@@ -690,6 +716,7 @@ check --strict exits with an error when there are warnings.
 
 SOURCES
 - Carports: ${CARPORT_SOURCE}.
+- Covered terraces: ${TERRACE_ROOF_SOURCE}.
 - Kitchen wall units and hoods: ${WALL_UNITS_SOURCE}.
 - Saunas: ${SAUNA_SOURCE}.
 - Pools: ${POOL_SOURCE}.

@@ -442,3 +442,25 @@ test("a carport's roof, posts and floor cover its ground, flush with the house's
   assert.ok(guards.some((guard) => Math.max(...xs(guard)) === 6350 - 5 && Math.min(...ys(guard)) === -350 && Math.max(...ys(guard)) === 4350));
   assert.ok(guards.every((guard) => Math.min(...xs(guard)) >= 4350));
 });
+
+test("a roof over a terrace: a sheet lean-to and a tiled hip, each on posts that reach its underside", () => {
+  const plan = load(readFileSync("examples/veranda.plandl", "utf8"));
+  const solids = buildScene(plan).solids.filter((solid) => solid.id.startsWith("terrace-roof:"));
+  const roofs = solids.filter((solid) => solid.kind === "roof");
+  assert.deepEqual(roofs.map((roof) => [roof.id, roof.material, roof.ceiling, roof.bottom]), [
+    ["terrace-roof:Veranda:roof:0", "roof", true, 2100],
+    ["terrace-roof:Pavilion:roof:0", "roof-tile", true, 2400]
+  ]);
+  // The lean-to stays 50mm under the house's eaves, 3000 - 400 tan 35° = 2720mm up.
+  assert.ok(roofs[0].top <= 2670 && roofs[0].top > 2660);
+  const posts = (name) => solids.filter((solid) => solid.id.startsWith(`terrace-roof:${name}:post:`));
+  assert.equal(posts("Veranda").length, 4);
+  assert.equal(posts("Pavilion").length, 4);
+  // Each post stands on the floor and stops at the roof's underside above its centre, a little over the eaves.
+  for (const [name, eaves] of [["Veranda", 2100], ["Pavilion", 2400]]) {
+    for (const post of posts(name)) assert.ok(post.bottom === 0 && post.top > eaves && post.top < eaves + 50, `${post.id} ${post.top}`);
+  }
+  // Without the roofs, a flat slab at the eaves shows what each covers.
+  const flat = buildScene(plan, { roof: false }).solids.filter((solid) => /^terrace-roof:\w+:slab:/.test(solid.id));
+  assert.deepEqual(flat.map((slab) => [slab.id, slab.bottom]), [["terrace-roof:Veranda:slab:0", 2100], ["terrace-roof:Pavilion:slab:0", 2400]]);
+});

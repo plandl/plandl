@@ -35,6 +35,7 @@ A plan states one height: each `STOREY`'s floor-to-floor `HEIGHT`. The [3D view]
 | Window head | 2100mm | Top of a `WINDOW`'s glass, level with the door heads |
 | Balcony guard | 1000mm | On the open edges of a `TERRACE` above the first storey, and across a tall window above it with no floor outside |
 | Carport | 2400mm | Underside of a carport's roof, which is 150mm thick |
+| Covered terrace | 2400mm | Eaves of the roof over a terrace (`ROOF OVER`), 150mm thick; a lean-to's come down to 2100mm to stay under the house's eaves ([below](#covered-terraces)) |
 | Fence | 1200mm | Top of a `PLOT`'s fence, board or open (`FENCE=OPEN`), on posts 100mm taller |
 
 In a storey too low for them, the heads come down to the ceiling, and a window keeps at least 300mm of glass.
@@ -200,6 +201,26 @@ A `TERRACE ... TYPE=CARPORT` for one car should be at least 3.0 × 5.5 m inside,
 | Way in | 2400mm | clear between posts on an edge to the outside: a 2.4m parking bay; single garage doors are 2.25–2.4m (`CARPORT_NO_ENTRY`) |
 | Post | 120mm square | inside the carport, flush with the edges of its ground: a timber post, a steel one is about 100mm |
 | Post spacing | 6000mm at most | a post at each end of an open edge, and more between on longer edges: a single carport up to 6m long stands on four corner posts |
+
+### Covered terraces
+
+A [`ROOF OVER=`](../language/#covered-terraces) line covers a terrace with a roof on posts. What it leaves out takes these values; the heights are fixed, for the [3D view](../3d-view/) only.
+
+| Setting | Default | Why |
+|---|---:|---|
+| `TYPE` | `SHED` | a lean-to, the usual veranda or patio cover: one slope fixed to the house wall and falling away from it, so rain runs off the open edge, not against the house |
+| `PITCH`, `TYPE=SHED` | 10° | metal and polycarbonate veranda sheets ask at least 5°, interlocking tiles about 15°: 10° drains well under a sheet and keeps a lean-to low enough to fit under a single storey's eaves |
+| `PITCH`, `HIP` or `GABLE` | 35° | as the house's roof |
+| `OVERHANG` | 0 | the roof covers the terrace's ground, its edge over the posts, as a carport's; write up to 1m to carry it further out |
+| `DOWN` | away from the house | opposite the side where most of the terrace meets the house wall; `BOTTOM` for a free-standing terrace |
+| Post | 120mm square | as a carport's: a timber post, inside the ground and flush with its edges |
+| Post spacing | 4500mm at most | a post at each end of an open edge and more between: a timber veranda beam spans about 3–4.5m, less than a carport's |
+| Eaves | 2400mm | the height of a carport's roof and of a usual patio cover (8 ft), well over the 2.1m door heads |
+| Under the house's eaves | 50mm | a lean-to's top stays below the underside of the house's eaves, so the house roof laps over it |
+| Under the sills above | 150mm | where the storey above stands over the wall the lean-to meets, it stays below that storey's window sills (900mm up) |
+| Lowest eaves | 2100mm | to fit, a lean-to's eaves come down to the height of a door, and then its slope flattens, to 5° and below |
+| Covering | sheet below 15°, tiles from 15° | the pitch tiles need |
+| Thickness | 150mm | as a carport's roof, square to the slope |
 
 ### Saunas, pools, and garages
 

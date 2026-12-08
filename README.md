@@ -184,6 +184,13 @@ Every part of a storey with nothing above it gets a roof in 3D, hipped at 35° u
 ROOF TYPE=GABLE PITCH=40 GABLES=[Bed1_LEFT,Bed2_RIGHT]
 ```
 
+`ROOF OVER=` puts a roof on posts over a terrace instead: a veranda, a covered patio or a porch. Without `TYPE` it is a lean-to at 10°, falling away from the house and staying under its eaves; `TYPE=FLAT`, `HIP` or `GABLE` give other roofs, and `OVERHANG` carries it past the terrace's ground. Posts stand along its open edges, at most 4.5 m apart, and `check` warns when one stands in a door's landing or under furniture:
+
+```text
+TERRACE NAME=Veranda X=[1,3] Y=[2,3]
+ROOF OVER=Veranda
+```
+
 ## Placing plans
 
 A plan can place other plans: a plot with three houses, each a plan of its own. `PLAN` names a house by its hash, base58 of the SHA-256 of its bytes (its plandl.com id, which `plandl hash house.plandl` prints), puts its outer bottom-left corner on a grid intersection, and turns it by quarter turns, optionally mirrored first:

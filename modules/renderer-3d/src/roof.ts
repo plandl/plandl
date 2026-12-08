@@ -1,5 +1,5 @@
 import { anticlockwise, defaultPitch, gableEdges, ringGroups, offsetRings, offsetRingsWithSources, ROOF_OVERHANG, roofOf, roofOutlines, storeyPlan, straightSkeleton, DEFAULT_STOREY_HEIGHT, WINDOW_SILL } from "@plandl/core";
-import type { GableWall, OffsetRing, Point, Point3, ResolvedPlan, ResolvedWall, RoofEdgeKind, RoofType, WallSide } from "@plandl/core";
+import type { GableWall, OffsetRing, Point, Point3, ResolvedPlan, ResolvedWall, RoofEdgeKind, RoofType, TerraceRoofShape, WallSide } from "@plandl/core";
 import { ShapeUtils, Vector2 } from "three";
 
 // Pitched roofs for any footprint, from the straight skeleton (core skeleton.ts), on the outlines core works out for
@@ -43,6 +43,8 @@ interface RoofSettings {
   down: WallSide;
   gables: GableWall[];
   leanToRise: number;
+  /** A roof on posts over a terrace: no gable walls under its gables and the sides of a lean-to, which are open. */
+  open?: boolean;
 }
 
 function settings(plan: ResolvedPlan, storey: string | undefined, options: RoofOptions): RoofSettings {
@@ -132,6 +134,29 @@ function wallOutside(walls: readonly ResolvedWall[], a: Point, b: Point, fallbac
     }
   }
   return outside;
+}
+
+/**
+ * The pitched roof over a terrace (core terraceRoofs()): from its ground's outline, sloping up from its open edges at
+ * the pitch worked out there, its underside at `eaves` over the edge of the ground, out to its overhang. Its gables and
+ * a lean-to's sides are open, edged with barge boards, and it stops against the house wall where it leans on it. A FLAT
+ * one is a slab the scene builds itself.
+ */
+export function buildTerraceRoof(shape: TerraceRoofShape): RoofRegion {
+  const own = sinkOf();
+  const roof: RoofSettings = {
+    type: shape.type,
+    pitch: shape.pitch,
+    overhang: shape.overhang,
+    thickness: shape.thickness,
+    down: shape.down,
+    gables: [],
+    leanToRise: Number.POSITIVE_INFINITY,
+    open: true
+  };
+  const region = roofRegion(shape.rings, shape.kinds, [], [], 0, shape.storey, shape.eaves, roof, new Set(), own.sink);
+  region.surfaces = own.surfaces();
+  return region;
 }
 
 /** The roof of a resolved plan without errors (and of the plans a site places). */
@@ -309,7 +334,7 @@ function roofRegion(
   // A flat top where nothing slopes any more.
   for (const group of ringGroups(roof.tops)) flatPolygon(sink.get("flat"), group, eaveHeight + roof.height + lift);
   // Gable walls: the same roof over the walls' outer faces, whose vertical faces over an eave are the gables.
-  if (gables.size > 0 || type === "SHED") {
+  if ((gables.size > 0 || type === "SHED") && !options.open) {
     const wallWeights = weightsFor(wallRings, gables, cot);
     const wallLines = linesOf(wallFaces);
     const wallRoof = straightSkeleton(wallFaces, { weights: wallWeights });

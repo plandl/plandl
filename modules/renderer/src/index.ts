@@ -1,4 +1,4 @@
-import { allSpaces, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints } from "@plandl/core";
+import { allSpaces, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints } from "@plandl/core";
 import type { Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
@@ -60,8 +60,8 @@ const TERRACE_EDGE = 'stroke="#718096" stroke-width="18"';
 
 /**
  * The edges of the terraces' ground, past the grid lines where they face the open: a line along each stretch not
- * against the building nor between two members of one compound, dashed for a carport (the roof's edge overhead). An
- * edge two terraces share is drawn once, dashed if either is a carport.
+ * against the building nor between two members of one compound, dashed for a carport or a covered terrace whose roof
+ * ends over it (the roof's edge overhead). An edge two terraces share is drawn once, dashed if either is.
  */
 function terraceEdges(spaces: ResolvedRoom[], carports: Set<string>, frame: Frame): string[] {
   const shared = new Map<string, { start: Point; end: Point; carport: boolean }>();
@@ -952,11 +952,15 @@ function drawPart(
   const inset = plan.defaults.innerThickness / 2;
   // A site's ground under everything, its edge over its terraces.
   if (site) output.push(siteGround(plan, frame));
-  // A carport is a terrace with a roof on posts: a darker floor, its open edges dashed as the roof's edge above.
-  const carports = new Set(spaces.filter((room) => room.terraceType === "CARPORT").map((room) => room.name));
+  // A carport, or a terrace a ROOF OVER covers, has a roof on posts: a darker floor, and its open edges dashed as the
+  // roof's edge above. A roof with OVERHANG reaches past the ground: its edge is dashed where it is, out there.
+  const roots = new Map(spaces.map((room) => [room.name, room]));
+  const roofOf = (room: ResolvedRoom) => roots.get(room.compound)?.roof;
+  const covered = new Set(spaces.filter((room) => room.type === "TERRACE" && roofOf(room)).map((room) => room.name));
+  const carports = new Set([...covered].filter((name) => (roofOf(roots.get(name)!)?.overhang ?? 0) === 0));
   if (plan.plot) output.push(plotGround(plan.plot, plan.walkways ?? [], frame));
   for (const room of spaces) {
-    const fill = room.terraceType === "CARPORT" ? "#e2e8f0" : room.type === "TERRACE" ? "#edf2f7" : room.type === "VOID" ? "white" : "#f7fafc";
+    const fill = covered.has(room.name) ? "#e2e8f0" : room.type === "TERRACE" ? "#edf2f7" : room.type === "VOID" ? "white" : "#f7fafc";
     // A terrace's ground reaches past its grid lines where it faces the open, flush with the outer walls' faces.
     const shapes = room.outline ? room.outline.polygons : [room.half ? spaceOutline(room) : roomRectangle(room)];
     for (const shape of shapes) output.push(polygon(shape, frame, `fill="${fill}" stroke="none"`));
@@ -977,12 +981,23 @@ function drawPart(
     }
   }
   output.push(...terraceEdges(spaces, carports, frame));
+  for (const roof of terraceRoofs(plan)) {
+    if (roof.overhang <= 0) continue;
+    const eaves = offsetRingsWithSources(roof.rings, roof.kinds.map((ring) => ring.map((kind) => (kind === "eave" ? roof.overhang : 0))));
+    for (const ring of eaves) {
+      ring.points.forEach((start, i) => {
+        const [r, k] = ring.sources[i]!;
+        if (roof.kinds[r]![k] !== "eave") return;
+        output.push(line(start, ring.points[(i + 1) % ring.points.length]!, frame, CARPORT_EDGE));
+      });
+    }
+  }
   for (const join of joins) {
     output.push(polygon(join, frame, 'fill="#2d3748" stroke="none"'));
   }
   if (site) output.push(plotBoundary(plan, frame));
   for (const room of spaces) {
-    for (const post of room.carport?.posts ?? []) output.push(polygon(post, frame, 'fill="#2d3748" stroke="none"'));
+    for (const post of room.roof?.posts ?? room.carport?.posts ?? []) output.push(polygon(post, frame, 'fill="#2d3748" stroke="none"'));
   }
   if (plan.plot) output.push(plotFence(plan.plot, frame));
   for (const opening of plan.openings) {
