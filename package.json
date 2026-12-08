@@ -22,7 +22,8 @@
     "site:generate": "node scripts/generate-site.mjs",
     "site:build": "node scripts/build-site.mjs",
     "site:serve": "node scripts/serve-site.mjs",
-    "site:plans": "node scripts/upload-plans.mjs"
+    "site:plans": "node scripts/upload-plans.mjs",
+    "site:clips": "node scripts/capture-home-clips.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
