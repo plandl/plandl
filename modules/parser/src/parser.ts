@@ -1,4 +1,4 @@
-import { BARE_WORD, didYouMean, DOOR_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, formatString, FURNITURE_TYPES, isBareWord, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, TABLE_SHAPES, SUPPORTED_VERSIONS } from "@plandl/core";
+import { BARE_WORD, didYouMean, DOOR_TYPES, TERRACE_ROOF_TYPE, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, formatString, FURNITURE_TYPES, isBareWord, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, TABLE_SHAPES, SUPPORTED_VERSIONS } from "@plandl/core";
 import type {
   Definition,
   Diagnostic,
@@ -70,7 +70,7 @@ const PLAN_HASH = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 function commandFields(command: string): { explicit: string[]; inferred: string[] } | undefined {
   if (command === "GRID") return { explicit: ["LINES_X", "LINES_Y"], inferred: ["OUTER_DIMENSIONS", "OUTER_AREA", "PERIMETER", "TOTAL_AREA"] };
   if (command === "STOREY") return { explicit: ["NAME", "LABEL", "HEIGHT"], inferred: ["ELEVATION", "AREA"] };
-  if (command === "ROOF") return { explicit: ["TYPE", "PITCH", "OVERHANG", "DOWN", "GABLES"], inferred: [] };
+  if (command === "ROOF") return { explicit: ["OVER", "TYPE", "PITCH", "OVERHANG", "DOWN", "GABLES"], inferred: [] };
   if (command === "ROOM") return { explicit: ROOM_FIELDS, inferred: ROOM_INFERENCE };
   if (command === "TERRACE") return { explicit: TERRACE_FIELDS, inferred: ROOM_INFERENCE };
   if (command === "PLOT") return { explicit: ["NAME", "LABEL", "X", "Y", "FENCE", ...FENCE_SIDES], inferred: [] };
@@ -389,7 +389,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
           ? `${field} cannot be inferred for ${keyword}.`
           : field === "DEPTH" && (keyword === "TREE" || keyword === "BUSH")
             ? `A ${keyword} is round, WIDTH across, so it takes no DEPTH. Remove DEPTH${keyword === "TREE" ? " and give the crown's width as WIDTH" : ""}.`
-            : `Unknown ${keyword} parameter ${field}.`,
+            : keyword === "TERRACE" && field === "ROOF"
+              ? "A TERRACE takes no ROOF parameter: cover it with a ROOF line of its own, ROOF OVER=<the terrace's NAME>, which is a lean-to against the house unless it says TYPE=FLAT, HIP or GABLE."
+              : `Unknown ${keyword} parameter ${field}.`,
         fieldToken
       );
       return null;
@@ -467,7 +469,10 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (fields.TYPE !== undefined && !(ROOF_TYPES as readonly string[]).includes(typeValue ?? "")) {
       invalid("TYPE", "HIP, GABLE, SHED, or FLAT: HIP slopes up from every eave (the default), GABLE ends some eaves in an upright gable, SHED is one slope, FLAT is flat behind a parapet");
     }
-    const type = (typeValue ?? "HIP") as RoofType;
+    // OVER=Veranda: a roof on posts over a terrace, a lean-to (SHED) unless TYPE says otherwise.
+    const over = stringValue(fields.OVER);
+    if (fields.OVER !== undefined && !over) invalid("OVER", "the NAME of a TERRACE, such as OVER=Veranda: the terrace this roof covers");
+    const type = (typeValue ?? (over !== undefined ? TERRACE_ROOF_TYPE : "HIP")) as RoofType;
     const pitch = scalar(fields.PITCH);
     if (fields.PITCH !== undefined && (!pitch || pitch.unit !== undefined)) invalid("PITCH", "the slope in degrees, a plain number such as PITCH=35");
     const overhang = scalar(fields.OVERHANG);
@@ -479,13 +484,18 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     // Parameters that do not fit the type: say which to remove.
     const unfit = type === "FLAT" ? ["PITCH", "OVERHANG", "DOWN", "GABLES"] : type === "SHED" ? ["GABLES"] : ["DOWN"];
     const written = unfit.filter((field) => fields[field] !== undefined);
-    if (written.length > 0) {
-      const why = type === "FLAT" ? "a flat roof stops at its parapet, with no slope or eaves" : type === "SHED" ? "a shed roof's sides are gables already" : "DOWN is the side a SHED roof falls towards";
-      parser.error("CONFLICTING_PARAMETERS", `ROOF TYPE=${type} takes no ${written.join(" or ")}: ${why}. Remove ${written.join(" and ")}${type === "SHED" || type === "FLAT" ? "" : ", or write TYPE=SHED"}.`, keywordToken);
+    if (over !== undefined && fields.GABLES !== undefined && type !== "SHED" && type !== "FLAT") {
+      parser.error("CONFLICTING_PARAMETERS", `ROOF OVER=${formatString(over)} takes no GABLES: a TYPE=GABLE roof over a terrace has its gables at its short ends. Remove GABLES.`, keywordToken);
+    } else if (written.length > 0) {
+      const why = type === "FLAT"
+        ? over !== undefined ? "a flat roof over a terrace covers its ground, with no slope" : "a flat roof stops at its parapet, with no slope or eaves"
+        : type === "SHED" ? "a shed roof's sides are gables already" : "DOWN is the side a SHED roof falls towards";
+      parser.error("CONFLICTING_PARAMETERS", `ROOF${over !== undefined ? ` OVER=${formatString(over)}` : ""} TYPE=${type} takes no ${written.join(" or ")}: ${why}. Remove ${written.join(" and ")}${type === "SHED" || type === "FLAT" ? "" : ", or write TYPE=SHED"}.`, keywordToken);
     }
     if (diagnostics.length > initialDiagnostics) return null;
     return {
       kind: "roof",
+      ...(over !== undefined ? { over } : {}),
       ...(typeValue !== undefined ? { type } : {}),
       ...(pitch ? { pitch } : {}),
       ...(overhang ? { overhang } : {}),
