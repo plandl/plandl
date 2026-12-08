@@ -186,7 +186,7 @@ function overall(svg) {
 }
 
 test("a house's overall dimensions are its OUTER_DIMENSIONS, a terrace or carport on the edge included", () => {
-  for (const name of ["open-plan", "carport", "terrace", "three-bedroom-house"]) {
+  for (const name of ["open-plan", "carport", "terrace", "two-storey"]) {
     const file = `${examples}${name}.plandl`;
     const described = JSON.parse(spawnSync(process.execPath, [cli, "describe", file], { encoding: "utf8" }).stdout);
     const svg = spawnSync(process.execPath, [cli, "compile", file, "--grid"], { encoding: "utf8" }).stdout;
@@ -198,6 +198,9 @@ test("on a plot, the overall dimensions measure the plot, along its outer grid l
   const svg = spawnSync(process.execPath, [cli, "compile", `${examples}sauna-pool-garage.plandl`, "--grid"], { encoding: "utf8" }).stdout;
   assert.deepEqual(overall(svg), [18000, 26000]);
   assert.match(svg, /<title>X overall, grid lines 0 to 6: 18 m<\/title>/);
+  // The three-bedroom house stands on a plot too: 13.795 × 21 m, not the house's 11.295 × 11.295 m.
+  const house = spawnSync(process.execPath, [cli, "compile", `${examples}three-bedroom-house.plandl`, "--grid"], { encoding: "utf8" }).stdout;
+  assert.deepEqual(overall(house), [13795, 21000]);
 });
 
 test("plandl compile --grid draws dimensions; --grid-labels numbers draws the indices; a bad value is exit code 2", () => {
