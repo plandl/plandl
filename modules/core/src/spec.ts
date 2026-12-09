@@ -60,10 +60,11 @@ import {
   WARDROBE_MIN_DEPTH,
   WALL_HUNG,
   WALL_UNITS_SOURCE,
+  MIRROR_SOURCE,
   WARDROBE_WALL_GAP,
   WINDOW_CLEARANCE
 } from "./defaults.js";
-import { HOOD_BOTTOM, HOOKS_LINE, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS, TREE_FORMS } from "./heights.js";
+import { HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS, TREE_FORMS } from "./heights.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
 import { BUSH_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TREE_TYPES } from "./types.js";
@@ -181,6 +182,7 @@ SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
 SHOWER ... [QUADRANT=START|END | PENTAGON=START|END | CORNER=START|END | WALK_IN=START|END]
 POOL ... [STEPS=START|END]
 ISLAND ... [STOOLS=FRONT|BACK] [SEATS=n]
+MIRROR ... [TALL=TRUE]
 TREE|BUSH WALL=PlotName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (round: no DEPTH)
 TREE ... [TYPE=${TREE_TYPES.join("|")}]
 BUSH ... [TYPE=${BUSH_TYPES.join("|")}]
@@ -543,6 +545,14 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
     WALL_CABINET WALL=Kitchen_TOP OFFSET=1.95m WIDTH=1.05m
   They overlap only tall furniture (${TALL_FURNITURE.join(", ")}) and each other. A HOOD hangs over the whole width of an
   OVEN on its wall, and neither hangs in front of a window on its wall: stop the run at the window's edge.
+- MIRROR is a mirror on the wall, ${FURNITURE_DEPTHS.MIRROR}mm deep with its frame, its glass ${MIRROR_BOTTOM}mm up to ${FURNITURE_HEIGHTS.MIRROR}mm. It takes no floor, so it
+  hangs over a basin (SINK), a CABINET or a DESK on the same wall; WIDTH is about the basin's. TALL=TRUE makes a
+  full-length mirror, ${MIRROR_TALL_BOTTOM}mm to ${MIRROR_TALL_TOP}mm up, 400-600mm wide, with nothing standing in front of it. Plans draw a
+  mirror as a thin pane of glass on the wall, dashed where it hangs over the pieces under it:
+    SINK WALL=Bathroom_LEFT OFFSET=200mm WIDTH=600mm DEPTH=450mm
+    MIRROR WALL=Bathroom_LEFT OFFSET=200mm WIDTH=600mm
+    MIRROR WALL=Hall_RIGHT OFFSET=1.2m WIDTH=500mm TALL=TRUE
+  A mirror hangs indoors, in any room, and never in front of a window or across a door or opening on its wall.
 - BENCH is a bench, also a sauna's bench; HEATER is a sauna heater. POOL, TREE, BUSH, FLOWERS and BARBECUE are
   described under SAUNAS, POOLS AND GARAGES and GARDENS.`
 };
@@ -667,6 +677,10 @@ ${roomRules}
   hang over the whole width of an OVEN on its wall is HOOD_NOT_OVER_OVEN, and the message gives the OFFSET and WIDTH that
   centre it; either one in front of a window on its wall is HANGS_OVER_WINDOW. Doors still sweep and land under them, and
   curtains still hang there.
+- A MIRROR hangs over a SINK, a CABINET or a DESK and overlaps only tall furniture and other hung pieces; a TALL=TRUE
+  one comes down to ${MIRROR_TALL_BOTTOM}mm, so any piece in front of it overlaps it (FURNITURE_OVERLAP). One in front of a window on
+  its wall is HANGS_OVER_WINDOW, one across a door or opening on its wall HANGS_OVER_DOOR; the message gives the
+  OFFSETs that move it clear. A mirror on a terrace is MISPLACED_FIXTURE. No room type needs or forbids one.
 - BED nightstands count as part of the bed for overlaps and clearances.`,
 
   clearances: `CLEARANCES
@@ -699,8 +713,8 @@ ${showerTable}
 - WINDOW keeps ${WINDOW_CLEARANCE}mm in front of it free of tall furniture (${TALL_FURNITURE.join(", ")}), to let in light and reach it.
   Low furniture such as a desk, a bed, a sofa, a TV stand or a counter may stand under a window, but not in front of a
   TALL=TRUE window, which reaches the floor: its clearance is kept free of all furniture.
-- ${WALL_HUNG.join(" and ")} hang on the wall and take no floor: they may hang in any piece's clearance or a window's, but not in a
-  door's landing.
+- ${WALL_HUNG.filter((type) => type !== "MIRROR").join(" and ")} hang on the wall and take no floor: they may hang in any piece's clearance or a window's, but not in a
+  door's landing. A MIRROR, flat on the wall, blocks no clearance at all.
 - CLEARANCE=length overrides the depth on every side and corner the item has one; CLEARANCE=0 turns it off.
 - plandl compile --clearances shades every clearance: furniture amber, doors and openings green, windows blue.`,
 
@@ -740,6 +754,7 @@ check --strict exits with an error when there are warnings.`,
 - Carports: ${CARPORT_SOURCE}.
 - Covered terraces: ${TERRACE_ROOF_SOURCE}.
 - Kitchen wall units and hoods: ${WALL_UNITS_SOURCE}.
+- Mirrors: ${MIRROR_SOURCE}.
 - Saunas: ${SAUNA_SOURCE}.
 - Pools: ${POOL_SOURCE}.
 - Garages: ${GARAGE_SOURCE}.

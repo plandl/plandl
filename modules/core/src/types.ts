@@ -145,6 +145,7 @@ export const FURNITURE_TYPES = [
   "FRIDGE",
   "OVEN",
   "HOOD",
+  "MIRROR",
   "SOFA",
   "ARMCHAIR",
   "TV_STAND",
@@ -243,6 +244,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   steps?: FurnitureEnd;
   /** TREE or BUSH TYPE, as written; omitted for the default, DECIDUOUS. */
   plantType?: PlantType;
+  /** MIRROR TALL=TRUE: a full-length mirror, hung low enough to see yourself head to foot. */
+  tall?: boolean;
   inferred: InferredProperties;
 }
 
@@ -595,6 +598,8 @@ export interface ResolvedFurniture {
   steps?: FurnitureEnd;
   /** TREE or BUSH: its TYPE; omitted for the default, DECIDUOUS. */
   plantType?: PlantType;
+  /** MIRROR TALL=TRUE: a full-length mirror, from MIRROR_TALL_BOTTOM up. Omitted for one hung over a basin or a chest. */
+  tall?: boolean;
   /**
    * The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray, a
    * ROUND or OVAL tabletop (a convex polygon; its curves as short straight pieces).
