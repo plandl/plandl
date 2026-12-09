@@ -1,9 +1,9 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — bar stools at a kitchen ISLAND.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { ISLAND_SEATING_CLEARANCE, islandStools, resolvePlan } from "@plandl/core";
-import { renderSvg } from "@plandl/renderer";
+import { parsePlan } from "@plandl/core/internal";
+import { ISLAND_SEATING_CLEARANCE, islandStools, resolvePlan } from "@plandl/core/internal";
+import { renderSvg } from "@plandl/svg";
 
 /**
  * A 6 x 5m kitchen: counters on its left wall, and an island 1.8m long whose front faces right, 1.7m out from the

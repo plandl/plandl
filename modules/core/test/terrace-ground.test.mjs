@@ -3,8 +3,8 @@
 // another terrace or a walkway.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { resolvePlan } from "@plandl/core";
+import { parsePlan } from "@plandl/core/internal";
+import { resolvePlan } from "@plandl/core/internal";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 

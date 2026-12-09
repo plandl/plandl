@@ -10,7 +10,7 @@
  *
  * The classes are Chroma's short names, as Hugo gives highlighted code, styled in docs/static/css/site.css.
  */
-import { BUSH_TYPES, DOOR_TYPES, FENCE_TYPES, FURNITURE_TYPES, HALF_CORNERS, ROOF_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TERRACE_TYPES, TREE_TYPES } from "@plandl/core";
+import { BUSH_TYPES, DOOR_TYPES, FENCE_TYPES, FURNITURE_TYPES, HALF_CORNERS, ROOF_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TERRACE_TYPES, TREE_TYPES } from "../types.js";
 import { COMMANDS, VALUE_WORDS } from "./parser.js";
 
 export type PlandlTokenKind =

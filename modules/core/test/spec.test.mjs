@@ -2,11 +2,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
+import { parsePlan } from "@plandl/core/internal";
 import {
   CORE_EXAMPLE, FURNITURE_TYPES, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_SPEC, ROOM_TYPES, SPEC_SECTIONS, SPEC_VERSION,
   WARNING_CODES, resolvePlan, specSection
-} from "@plandl/core";
+} from "@plandl/core/internal";
 
 const cli = new URL("../../cli/dist/cli.js", import.meta.url).pathname;
 

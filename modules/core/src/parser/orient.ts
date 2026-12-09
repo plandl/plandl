@@ -1,5 +1,7 @@
-import { allSpaces, formatString, maskQuoted, resolvePlan, splitComment } from "@plandl/core";
-import type { Definition, HalfCorner, ResolvedPlan, WallName, WallSide } from "@plandl/core";
+import { allSpaces } from "../storeys.js";
+import { formatString, maskQuoted, splitComment } from "../names.js";
+import { resolvePlan } from "../resolve.js";
+import type { Definition, HalfCorner, ResolvedPlan, WallName, WallSide } from "../types.js";
 import { parsePlan } from "./parser.js";
 
 // Turns a plan to suit its site by rewriting its source, so the wall named _TOP is always the one drawn at the top.

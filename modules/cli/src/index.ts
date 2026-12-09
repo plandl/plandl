@@ -1,12 +1,12 @@
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_SPEC, resolvePlan, SPEC_LABEL, SPEC_SECTIONS, specSection, summarizePlan } from "@plandl/core";
-import type { Diagnostic, PlanDocument, ResolvedPlan, Units } from "@plandl/core";
-import { orientSource, parsePlan, placementOptions } from "@plandl/parser";
-import { parseGridLabels, renderSvg } from "@plandl/renderer";
-import type { GridLabels } from "@plandl/renderer";
+import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_SPEC, resolvePlan, SPEC_LABEL, SPEC_SECTIONS, specSection, summarizePlan } from "@plandl/core/internal";
+import type { Diagnostic, PlanDocument, ResolvedPlan, Units } from "@plandl/core/internal";
+import { diagnosticsByLine, formatDiagnostic, orientSource, parsePlan, placementOptions, roomTable } from "@plandl/core/internal";
+import { parseGridLabels, renderSvg } from "@plandl/svg";
+import type { GridLabels } from "@plandl/svg";
 import { inferSource } from "./infer.js";
-import { DEFAULT_PNG_WIDTH, MAX_PNG_WIDTH, svgToPng } from "./png.js";
+import { DEFAULT_PNG_WIDTH, MAX_PNG_WIDTH, renderPng } from "@plandl/svg/png";
 import { hashOf, planFinder } from "./library.js";
 import { EDITOR_URL, MAX_PLAN_BYTES, PLAN_URL, planBytesOf, planId, uploadPlan } from "./plandl-com.js";
 
@@ -102,16 +102,6 @@ function warnings(plan: ResolvedPlan): Diagnostic[] {
   return plan.diagnostics.filter((diagnostic) => diagnostic.severity === "warning");
 }
 
-function formatDiagnostic(file: string, diagnostic: Diagnostic): string {
-  const location = diagnostic.location ? `:${diagnostic.location.line}:${diagnostic.location.column}` : "";
-  return `${file}${location}: ${diagnostic.severity} ${diagnostic.code} ${diagnostic.message}`;
-}
-
-/** Diagnostics in source order, so they can be fixed top to bottom; ones without a line come first. */
-function byLine(diagnostics: Diagnostic[]): Diagnostic[] {
-  return [...diagnostics].sort((a, b) => (a.location?.line ?? 0) - (b.location?.line ?? 0) || (a.location?.column ?? 0) - (b.location?.column ?? 0));
-}
-
 function count(amount: number, noun: string): string {
   return `${amount} ${noun}${amount === 1 ? "" : "s"}`;
 }
@@ -121,7 +111,7 @@ function printDiagnostics(file: string, diagnostics: Diagnostic[]): void {
   const errorCount = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length;
   const warningCount = diagnostics.length - errorCount;
   console.error(`${file}: invalid, ${count(errorCount, "error")}${warningCount > 0 ? `, ${count(warningCount, "warning")}` : ""}`);
-  for (const diagnostic of byLine(diagnostics)) console.error(formatDiagnostic(file, diagnostic));
+  for (const diagnostic of diagnosticsByLine(diagnostics)) console.error(formatDiagnostic(file, diagnostic));
 }
 
 /** --units metric|us: how the room table and the drawing show sizes. Metric unless given; InputError for anything else. */
@@ -141,51 +131,6 @@ function gridOptions(args: string[]): { grid: boolean; gridLabels: GridLabels } 
   const gridLabels = parseGridLabels(option(args, "--grid-labels"));
   if (!gridLabels) throw new InputError("--grid-labels takes dimensions or numbers.");
   return { grid: true, gridLabels };
-}
-
-function roomTable(plan: ResolvedPlan, units: Units): string {
-  const summary = summarizePlan(plan);
-  const storeys = summary.storeys !== undefined;
-  const rows = summary.rooms.map((room) => [
-    ...(storeys ? [room.storey ?? "-"] : []),
-    room.label !== undefined && room.label !== room.name ? `${room.label} (${room.name})` : room.name,
-    room.type ?? "-",
-    room.innerDimensions ? `${room.half ? "triangle " : ""}${formatSize(room.innerDimensions[0], room.innerDimensions[1], units)}` : "compound",
-    formatArea(room.area, units),
-    room.access.length > 0 ? room.access.join(", ") : "none",
-    String(room.windows)
-  ]);
-  const header = [...(storeys ? ["STOREY"] : []), "ROOM", "TYPE", "INNER SIZE", "AREA", "ACCESS", "WINDOWS"];
-  const widths = header.map((title, column) => Math.max(title.length, ...rows.map((row) => row[column]!.length)));
-  const format = (row: string[]): string => row.map((cell, column) => cell.padEnd(widths[column]!)).join("  ").trimEnd();
-  const lines = [format(header), ...rows.map(format)];
-  const share = summary.circulationArea > 0 ? `, circulation ${Math.round(summary.circulationShare * 100)}%` : "";
-  const perStorey = summary.storeys
-    ? ` (${summary.storeys.map((storey) => `${storey.name} ${formatArea(storey.area, units)}`).join(", ")})`
-    : "";
-  lines.push(`Net area ${formatArea(summary.netArea, units)}${perStorey}${share}.`);
-  if (!summary.plans) return lines.join("\n");
-  // A site: its placed plans, after its own spaces (or instead of them, when it has none).
-  const placed = summary.plans.map((entry) => [
-    entry.label !== undefined && entry.label !== entry.name ? `${entry.label} (${entry.name})` : entry.name,
-    entry.source,
-    `X=${entry.x} Y=${entry.y}`,
-    [entry.mirror ? "mirrored" : "", entry.rotate ? `${entry.rotate}°` : ""].filter(Boolean).join(", ") || "-",
-    formatSize(entry.outerDimensions[0], entry.outerDimensions[1], units),
-    formatArea(entry.area, units),
-    String(entry.storeys)
-  ]);
-  const placedHeader = ["PLAN", "FILE", "AT", "TURN", "OUTER SIZE", "AREA", "STOREYS"];
-  const placedWidths = placedHeader.map((title, column) => Math.max(title.length, ...placed.map((row) => row[column]!.length)));
-  const formatPlaced = (row: string[]): string => row.map((cell, column) => cell.padEnd(placedWidths[column]!)).join("  ").trimEnd();
-  const placedArea = summary.plans.reduce((sum, entry) => sum + entry.area, 0);
-  const site = summary.rooms.length > 0 ? [...lines, ""] : [];
-  return [
-    ...site,
-    formatPlaced(placedHeader),
-    ...placed.map(formatPlaced),
-    `${count(summary.plans.length, "placed plan")}, net area ${formatArea(placedArea, units)}.`
-  ].join("\n");
 }
 
 function option(args: string[], name: string, short?: string): string | undefined {
@@ -399,7 +344,7 @@ export async function runCli(args: string[]): Promise<number> {
           }, null, 2));
         } else if (diagnostics.length === 0) {
           console.log(`${file}: valid${warned.length > 0 ? `, ${count(warned.length, "warning")}` : ""}`);
-          for (const warning of byLine(warned)) console.log(formatDiagnostic(file, warning));
+          for (const warning of diagnosticsByLine(warned)) console.log(formatDiagnostic(file, warning));
           if (!rest.includes("--quiet")) console.log(`\n${roomTable(plan, units)}`);
         } else {
           printDiagnostics(file, plan.diagnostics);
@@ -434,7 +379,7 @@ export async function runCli(args: string[]): Promise<number> {
         const width = numberOption(rest, "--width", MAX_PNG_WIDTH);
         const scale = numberOption(rest, "--scale", MAX_PNG_WIDTH / 1200);
         if (width !== undefined && scale !== undefined) throw new InputError("give --width or --scale, not both.");
-        const { png } = svgToPng(svg, { width: width === undefined ? undefined : Math.round(width), scale });
+        const { png } = renderPng(svg, { width: width === undefined ? undefined : Math.round(width), scale });
         const output = option(rest, "--output", "-o") ?? defaultPngPath(file, storey);
         if (output === "-") {
           process.stdout.write(png);

@@ -1,8 +1,8 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — FURNITURE_OUTSIDE_ROOM says how much floor there is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { resolvePlan } from "@plandl/core";
+import { parsePlan } from "@plandl/core/internal";
+import { resolvePlan } from "@plandl/core/internal";
 
 function outsideRoom(source) {
   const parsed = parsePlan(source);

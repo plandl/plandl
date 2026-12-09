@@ -1,8 +1,8 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — STAIR_WRONG_END: where a stair is stepped on and off.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { resolvePlan } from "@plandl/core";
+import { parsePlan } from "@plandl/core/internal";
+import { resolvePlan } from "@plandl/core/internal";
 
 function wrongEnds(source) {
   const parsed = parsePlan(source);

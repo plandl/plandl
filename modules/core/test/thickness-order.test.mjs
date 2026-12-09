@@ -1,8 +1,8 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — INNER_THICKNESS <= BEARING_THICKNESS <= OUTER_THICKNESS.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { resolvePlan } from "@plandl/core";
+import { parsePlan } from "@plandl/core/internal";
+import { resolvePlan } from "@plandl/core/internal";
 
 function orderErrors(defaults) {
   const source = ["VERSION 1.0", "GRID LINES_X=[4m] LINES_Y=[3m]", ...(defaults ? [defaults] : []), "ROOM NAME=Room X=[0,1] Y=[0,1]"].join("\n") + "\n";

@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parsePlan, orientSource } from "@plandl/parser";
-import { resolvePlan, summarizePlan } from "@plandl/core";
-import { renderSvg } from "@plandl/renderer";
+import { parsePlan, orientSource } from "@plandl/core/internal";
+import { resolvePlan, summarizePlan } from "@plandl/core/internal";
+import { renderSvg } from "@plandl/svg";
 
 function resolve(...lines) {
   const parsed = parsePlan(["VERSION 1.0", "GRID LINES_X=[4m] LINES_Y=[3m]", ...lines].join("\n") + "\n");

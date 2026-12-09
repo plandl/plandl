@@ -1,5 +1,5 @@
-import { accessOf, allSpaces, formatString, maskQuoted, OUTSIDE, splitComment } from "@plandl/core";
-import type { Definition, PlanDocument, ResolvedPlan } from "@plandl/core";
+import { accessOf, allSpaces, formatString, maskQuoted, OUTSIDE, splitComment } from "@plandl/core/internal";
+import type { Definition, PlanDocument, ResolvedPlan } from "@plandl/core/internal";
 
 // `plandl infer` rewrites each definition line with the facts the compiler computed, after INFER.
 // Existing INFER values on those lines are replaced; everything before INFER is kept as written.
