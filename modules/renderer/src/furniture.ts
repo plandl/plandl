@@ -305,6 +305,27 @@ function hood(width: number, depth: number): string {
   ].join("");
 }
 
+/** A mirror's glass, pale blue, and how thick it is drawn: thicker than its 25mm, so it shows at a plan's scale. */
+const MIRROR_GLASS = 'fill="#dcebf6" stroke="none"';
+const MIRROR_DRAWN = 90;
+
+/**
+ * A mirror: a thin pane of glass against the wall, hatched with short diagonals as glass is. One over a basin or a
+ * chest is outlined dashed, hung over the pieces under it; a full-length one, which comes down almost to the floor,
+ * solid.
+ */
+function mirror(width: number, depth: number, tall: boolean): string {
+  const t = Math.max(depth, MIRROR_DRAWN);
+  const shapes = [rect(0, 0, width, t, MIRROR_GLASS)];
+  const count = Math.max(1, Math.round(width / 150));
+  for (let index = 0; index < count; index += 1) {
+    const x = width * (index + 0.5) / count;
+    shapes.push(line(x - t * 0.35, t * 0.8, x + t * 0.35, t * 0.2, 'fill="none" stroke="#5a7a94" stroke-width="10" stroke-linecap="round"'));
+  }
+  shapes.push(rect(0, 0, width, t, tall ? 'fill="none" stroke="#2d3748" stroke-width="18" stroke-linejoin="round"' : OVERHEAD));
+  return shapes.join("");
+}
+
 function oven(width: number, height: number): string {
   return [
     rect(0, 0, width, height),
@@ -612,6 +633,7 @@ function symbol(furniture: ResolvedFurniture): string {
     case "FRIDGE": return fridge(width, depth);
     case "WARDROBE": return wardrobe(width, depth);
     case "HOOKS": return hooks(width, depth);
+    case "MIRROR": return mirror(width, depth, furniture.tall === true);
     case "SHOE_BENCH": return shoeBench(width, depth);
     case "WASHER": return washer(width, depth);
     case "DISHWASHER": return dishwasher(width, depth);
@@ -646,6 +668,6 @@ function transform(furniture: ResolvedFurniture, frame: Frame): string {
 
 export function renderFurniture(furniture: ResolvedFurniture, frame: Frame): string {
   const shaped = furniture.wing?.shape ?? furniture.enclosure?.shape ?? furniture.shape;
-  const shape = shaped ? ` data-shape="${shaped}"` : "";
+  const shape = shaped ? ` data-shape="${shaped}"` : furniture.tall ? ' data-shape="TALL"' : "";
   return `<g data-furniture="${furniture.type}"${shape} transform="${transform(furniture, frame)}">${symbol(furniture)}</g>`;
 }
