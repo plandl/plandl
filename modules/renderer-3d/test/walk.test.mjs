@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { planFinder } from "@plandl/cli";
 import { parsePlan, placementOptions } from "@plandl/parser";
 import { resolvePlan, SLAB_THICKNESS } from "@plandl/core";
-import { BODY_RADIUS, buildScene, EYE_ROOM, parseWalking, passable, WalkWorld } from "@plandl/renderer-3d";
+import { BODY_RADIUS, buildScene, ENTRANCE_FAR, EYE_ROOM, parseWalking, passable, WalkWorld, YARD_EASE, YARD_MARGIN } from "@plandl/renderer-3d";
 
 function sceneOf(source) {
   const parsed = parsePlan(source);
@@ -165,9 +165,8 @@ test("every example has somewhere free to start on each storey", async () => {
 test("put down on a floor you stand on it; on a wall, outside or off the storey there is nowhere to stand", () => {
   const world = new WalkWorld(sceneOf(ROOM));
   assert.equal(world.standAt(2000, 1500, 0), 0);
-  // The right wall, the open ground round a house with no plot, and a storey the plan does not have.
+  // The right wall, and a storey the plan does not have.
   assert.equal(world.standAt(3990, 1500, 0), undefined);
-  assert.equal(world.standAt(6000, 1500, 0), undefined);
   assert.equal(world.standAt(2000, 1500, 1), undefined);
   // From the middle of the room the clearest view is out through the open door, down the drawing.
   const heading = world.viewFrom(2000, 1500, 0);
@@ -395,4 +394,125 @@ for (const walking of ["solid", "free"]) test(`put down on a stair you stand on 
       assert.ok(Math.abs(Math.atan2(Math.sin(heading - Math.atan2(to.y - from.y, to.x - from.x)), Math.cos(heading - Math.atan2(to.y - from.y, to.x - from.x)))) < 1e-9, `${file} ${step.id} faces ${heading}`);
     }
   }
+});
+
+test("round a house with no plot the ground is a floor, out to the yard's edge, and on a storey above it is not", () => {
+  const scene = sceneOf(ROOM);
+  const world = new WalkWorld(scene);
+  // The model reaches 4m x 3m and its outer walls and eaves a little past that; the yard YARD_MARGIN further.
+  assert.deepEqual(world.yard, {
+    minX: scene.bounds.min.x - YARD_MARGIN, maxX: scene.bounds.max.x + YARD_MARGIN, minY: scene.bounds.min.y - YARD_MARGIN, maxY: scene.bounds.max.y + YARD_MARGIN
+  });
+  assert.equal(world.standAt(6000, 1500, 0), scene.ground);
+  assert.equal(world.standAt(2000, -4000, 0), scene.ground);
+  assert.equal(world.standAt(world.yard.maxX - 100, 1500, 0), scene.ground);
+  assert.equal(world.standAt(world.yard.maxX + 100, 1500, 0), undefined);
+  assert.equal(world.standAt(6000, 1500, 1), undefined);
+  // In the wall, still nowhere.
+  assert.equal(world.standAt(3990, 1500, 0), undefined);
+});
+
+for (const walking of ["solid", "free"]) test(`walking ${walking}, out of the door you walk on the grass and stop at the yard's edge, slowing as you near it`, () => {
+  const scene = sceneOf(ROOM);
+  const world = new WalkWorld(scene);
+  world.walking = walking;
+  const out = world.move({ x: 2000, y: 1500, z: 0, heading: 0, pitch: 0 }, 0, -6000);
+  assert.ok(out.y < -3000, `stopped at ${out.y}`);
+  assert.equal(out.z, scene.ground);
+  // On and on: you end at the edge, never past it, however far you walk.
+  let walker = out;
+  for (let k = 0; k < 400 && walker.y > world.yard.minY + 1; k += 1) walker = world.move(walker, 0, -1000);
+  assert.ok(walker.y >= world.yard.minY && walker.y < world.yard.minY + 30, `ended at ${walker.y}`);
+  assert.equal(world.move(walker, 0, -1000).y, walker.y);
+  // Along the edge you walk at the usual pace; towards it, slower the nearer it is; away from it, at the usual pace.
+  const near = { ...out, y: world.yard.minY + YARD_EASE / 4 };
+  assert.equal(world.move(near, 400, 0).x - near.x, 400);
+  const towards = near.y - world.move(near, 0, -400).y;
+  assert.ok(towards > 0 && towards < 200, `moved ${towards}`);
+  assert.equal(world.move(near, 0, 400).y - near.y, 400);
+  // Back in through the door.
+  const back = world.move({ ...out, x: 2000 }, 0, 1500 - out.y);
+  assert.equal(back.z, 0);
+  assert.ok(back.y > 1000, `stopped at ${back.y}`);
+});
+
+test("outside, at the front door: on the ground a few metres in front of the way in, facing it", () => {
+  const scene = sceneOf(ROOM);
+  assert.deepEqual(scene.entrances.map((entrance) => ({ id: entrance.id, x: entrance.x, y: entrance.y, out: entrance.out })), [{ id: "door@5", x: 2000, y: 0, out: { x: 0, y: -1 } }]);
+  const world = new WalkWorld(scene);
+  const spot = world.entrance();
+  assert.ok(spot);
+  assert.deepEqual({ x: spot.x, y: spot.y, z: spot.z }, { x: 2000, y: -ENTRANCE_FAR, z: scene.ground });
+  assert.ok(Math.abs(spot.heading - Math.PI / 2) < 1e-9, `faces ${spot.heading}`);
+  assert.ok(world.outdoors(spot.x, spot.y, spot.z));
+  assert.equal(spot.house, undefined);
+  // Straight ahead, in through the door.
+  const inside = world.move(spot, 0, 1500 - spot.y);
+  assert.equal(inside.z, 0);
+  assert.ok(!world.outdoors(inside.x, inside.y, inside.z));
+});
+
+test("the way in a walkway and a gate lead to comes first, and you start on the plot's land in front of it", async () => {
+  const scene = await siteScene("examples/three-bedroom-house.plandl");
+  const world = new WalkWorld(scene);
+  const [first, ...rest] = scene.entrances;
+  assert.equal(first.id, "door@42", "the entrance hall's door to the path and the gate");
+  assert.ok(rest.every((entrance) => entrance.rank < first.rank));
+  const spot = world.entrance();
+  // On the path, inside the fence, facing the door.
+  assert.equal(spot.z, 0);
+  assert.equal(spot.x, first.x);
+  assert.ok(spot.y > 0 && spot.y < first.y - 1000, `at ${spot.y}`);
+  assert.ok(Math.abs(spot.heading - Math.PI / 2) < 1e-9);
+  const lawn = scene.solids.filter((solid) => solid.id.startsWith("plot:"));
+  assert.ok(lawn.some((solid) => solid.material === "terrace" && spot.y > Math.min(...solid.footprint.map((point) => point.y))));
+});
+
+test("a door onto a porch is the way in: you start in front of the porch, facing the door", async () => {
+  const scene = await siteScene("examples/two-storey.plandl");
+  const world = new WalkWorld(scene);
+  const door = scene.entrances[0];
+  assert.deepEqual(door.out, { x: 0, y: -1 });
+  const spot = world.entrance();
+  assert.equal(spot.z, scene.ground);
+  assert.equal(spot.x, door.x);
+  assert.ok(door.y - spot.y >= 3000 && door.y - spot.y <= ENTRANCE_FAR, `${door.y - spot.y} in front`);
+  // Up onto the porch and in.
+  const inside = world.move(spot, 0, door.y + 1000 - spot.y);
+  assert.equal(inside.z, 0);
+  assert.ok(!world.outdoors(inside.x, inside.y, inside.z));
+});
+
+test("on a site you start outside the house chosen, on the site's ground, facing its door", async () => {
+  const scene = await siteScene("examples/site-three-houses.plandl");
+  const world = new WalkWorld(scene);
+  for (const house of ["CarportHouse", "TwoStorey", "CornerHouse"]) {
+    const spot = world.entrance(house);
+    assert.ok(spot, house);
+    const door = scene.entrances.find((entrance) => entrance.id.startsWith(`${house}/`));
+    assert.ok(door, house);
+    assert.ok(Math.hypot(spot.x - door.x, spot.y - door.y) <= ENTRANCE_FAR + 1, house);
+    assert.ok(Math.abs(Math.atan2(door.y - spot.y, door.x - spot.x) - spot.heading) < 1e-9, house);
+    assert.equal(world.planAt(spot.x, spot.y), undefined, house);
+    assert.ok(spot.x >= scene.bounds.min.x && spot.x <= scene.bounds.max.x && spot.y >= scene.bounds.min.y && spot.y <= scene.bounds.max.y, house);
+    // From there you walk in, into that house.
+    const inside = world.move(spot, door.x - spot.x - door.out.x * 1000, door.y - spot.y - door.out.y * 1000);
+    assert.equal(world.planAt(inside.x, inside.y), house);
+  }
+  // Without a house: the most fitting way into any of them, and which house it is.
+  const any = world.entrance();
+  assert.ok(["CarportHouse", "TwoStorey", "CornerHouse"].includes(any.house));
+  assert.equal(world.entrance("NoSuchHouse"), undefined);
+});
+
+test("a plan with no way in starts in front of its bottom side, facing it", async () => {
+  const scene = await siteScene("examples/terrace.plandl");
+  assert.deepEqual(scene.entrances, []);
+  const world = new WalkWorld(scene);
+  const spot = world.entrance();
+  assert.ok(spot);
+  assert.equal(spot.z, scene.ground);
+  assert.ok(Math.abs(spot.heading - Math.PI / 2) < 1e-9);
+  const ys = scene.solids.filter((solid) => solid.storey === 0).flatMap((solid) => solid.footprint.map((point) => point.y));
+  assert.ok(spot.y < Math.min(...ys) - 1000);
 });

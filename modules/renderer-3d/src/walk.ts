@@ -1,5 +1,5 @@
 import type { Point } from "@plandl/core";
-import type { Scene3D, Solid } from "./scene.js";
+import type { Entrance, Scene3D, Solid } from "./scene.js";
 
 // Walking through a Scene3D: a person as an upright cylinder who stands on whatever solid is under their feet, steps
 // up a stair's riser or a door's threshold, and cannot pass through walls, furniture or a pool. A door that opens and
@@ -11,6 +11,9 @@ import type { Scene3D, Solid } from "./scene.js";
 // plot's fence (a gate is walked through either way). Floors and stairs are the same either way: you step up a stair,
 // and a floor's edge is a drop no one walks off. Where free walking stops with the eyes in something (a wall, a tall
 // cupboard, a shut door), settle() finds the nearest spot that is clear of it.
+// Outside, the ground is walked on out to the yard: YARD_MARGIN past the model on every side, the plot's fence or a
+// site's edge and the roofs' eaves included. Nearing its edge you slow down, and at it you stop. A plan with no PLOT
+// can be stood on anywhere in its yard (standAt); a plot's land, or a site's ground as given, is where that is.
 
 /** Eyes above the floor, mm. */
 export const EYE_HEIGHT = 1600;
@@ -30,6 +33,16 @@ export const FOOT_RADIUS = 50;
 export const EYE_ROOM = 120;
 /** How far settle() looks for a clear spot, mm. */
 export const SETTLE_REACH = 1000;
+
+/** How far past the model, on every side, the ground can be walked on, mm. */
+export const YARD_MARGIN = 10000;
+/** Over the last this many mm before the yard's edge, walking towards it slows down, mm. */
+export const YARD_EASE = 2000;
+/** How fast you still walk towards the yard's edge right at it, as a share of the pace. */
+const YARD_CRAWL = 0.15;
+/** How far in front of a house's way in walking outside starts, at most and at least, mm (entrance()). */
+export const ENTRANCE_FAR = 5000;
+export const ENTRANCE_NEAR = 1500;
 
 /** How walking meets what is in the way: "free" passes through all but the house's envelope and the fence; "solid" is stopped by it all. */
 export type Walking = "free" | "solid";
@@ -140,9 +153,13 @@ export class WalkWorld {
   /** Everything in the way: the fixed blocks and the shut leaves. */
   private blocks: Block[];
   private stairSteps?: Solid[];
+  /** The ground that can be walked on: a rectangle round the model, YARD_MARGIN past it. */
+  readonly yard: { minX: number; maxX: number; minY: number; maxY: number };
 
   /** `shut` says which doors start shut; without it every door stands open. */
   constructor(private readonly scene: Scene3D, shut: (solid: Solid) => boolean = () => false) {
+    const { min, max } = scene.bounds;
+    this.yard = { minX: min.x - YARD_MARGIN, maxX: max.x + YARD_MARGIN, minY: min.y - YARD_MARGIN, maxY: max.y + YARD_MARGIN };
     // Glass and guards are see-through but solid; a gate is walked through, shut as it is; a pool's water is walked
     // round, never on. A pitched roof is out of reach over the top ceiling, and its box is no shape to stand on.
     this.fixed = scene.solids.filter((solid) => !isLeaf(solid) && !solid.surfaces).map(blockOf);
@@ -226,8 +243,28 @@ export class WalkWorld {
     return false;
   }
 
+  /** Whether a point is in the yard, the ground that can be walked on. */
+  inYard(x: number, y: number): boolean {
+    return x >= this.yard.minX && x <= this.yard.maxX && y >= this.yard.minY && y <= this.yard.maxY;
+  }
+
+  /**
+   * Where open ground counts as a floor to be put down on when no other is given (standAt): the yard, round a plan with
+   * no PLOT. Undefined round a plot, whose land is where to stand, and on a site, whose ground the caller gives.
+   */
+  get openGround(): Point[] | undefined {
+    if (this.scene.solids.some((solid) => solid.id.includes("/") || solid.id.startsWith("plot:"))) return undefined;
+    return this.yardOutline();
+  }
+
+  private yardOutline(): Point[] {
+    const { minX, maxX, minY, maxY } = this.yard;
+    return [{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }];
+  }
+
   /** Whether a step to a point is allowed: nothing in the way, and no drop deeper than STEP_DOWN. */
   private standing(x: number, y: number, z: number, free: boolean): number | undefined {
+    if (!this.inYard(x, y)) return undefined;
     const floor = this.floorAt(x, y, z);
     if (floor < z - STEP_DOWN) return undefined;
     if (this.hits(x, y, floor, free)) return undefined;
@@ -242,6 +279,12 @@ export class WalkWorld {
    */
   move(walker: Walker, dx: number, dy: number): Walker {
     let { x, y, z } = walker;
+    // Towards the yard's edge, slower the nearer it is: along it, at the usual pace.
+    const ease = (room: number): number => Math.max(YARD_CRAWL, Math.min(1, room / YARD_EASE));
+    if (this.inYard(x, y)) {
+      dx *= ease(dx > 0 ? this.yard.maxX - x : x - this.yard.minX);
+      dy *= ease(dy > 0 ? this.yard.maxY - y : y - this.yard.minY);
+    }
     const free = this.walking === "free" || this.hits(x, y, z, false);
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 25));
     for (let step = 0; step < steps; step += 1) {
@@ -396,13 +439,14 @@ export class WalkWorld {
   /**
    * Where someone put down at a point on a storey (index, lowest first) would stand: on a floor of that storey (a
    * room's, a stair's landing, a terrace, a carport, or a plot's lawn and walkways on the ground storey), or on the step
-   * of a stair there (going up from it, or in its stairwell coming up from below), with nothing in the way there, walls, furniture and pools as walking finds them. `ground` is where the open ground counts as a
-   * floor too, on the ground storey: a site's, inside its grid, which the model has no slab for. The height of the
-   * floor stood on, or undefined where there is no such floor (outside the plot or the site, over a void, off the
-   * storey) or something stands in the way.
+   * of a stair there (going up from it, or in its stairwell coming up from below), with nothing in the way there, walls,
+   * furniture and pools as walking finds them. `ground` is where the open ground counts as a floor too, on the ground
+   * storey: a site's, inside its grid, which the model has no slab for; by default the yard round a plan with no PLOT
+   * (openGround). The height of the floor stood on, or undefined where there is no such floor (outside the plot, the
+   * site or the yard, over a void, off the storey) or something stands in the way.
    */
-  standAt(x: number, y: number, storey = 0, ground?: readonly Point[]): number | undefined {
-    if (this.scene.storeys[storey] === undefined) return undefined;
+  standAt(x: number, y: number, storey = 0, ground: readonly Point[] | undefined = this.openGround): number | undefined {
+    if (this.scene.storeys[storey] === undefined || !this.inYard(x, y)) return undefined;
     let top: number | undefined;
     for (const solid of this.scene.solids) {
       if (solid.kind !== "slab" || solid.storey !== storey || solid.surfaces) continue;
@@ -419,5 +463,93 @@ export class WalkWorld {
     const floor = this.floorAt(x, y, top);
     if (floor < top - STEP_DOWN || this.blocked(x, y, floor)) return undefined;
     return floor;
+  }
+
+  /**
+   * Whether someone at a point, feet at `z`, is out of doors: on no room's floor (on the ground, a lawn, a walkway, a
+   * terrace or a carport).
+   */
+  outdoors(x: number, y: number, z: number): boolean {
+    return !this.scene.solids.some((solid) => solid.kind === "slab" && solid.material === "floor" && Math.abs(solid.top - z) < 1 && inside(solid.footprint, x, y));
+  }
+
+  /**
+   * The ways in to start outside at: the placed plan's named (its PLAN line's NAME) on a site; without one, a site's
+   * own gates, else every house's. Most fitting first, as the scene ranks them.
+   */
+  entrances(plan?: string): Entrance[] {
+    const all = this.scene.entrances;
+    if (plan !== undefined) return all.filter((entrance) => entrance.id.startsWith(`${plan}/`));
+    const own = all.filter((entrance) => !entrance.id.includes("/"));
+    return own.length > 0 ? own : [...all].sort((a, b) => b.rank - a.rank);
+  }
+
+  /**
+   * Where to start outside a house: out of doors (on the ground, a lawn, a walkway or a terrace) a few metres in front
+   * of its way in (entrances()), facing it: ENTRANCE_FAR out if there is room, nearer or a little to the side if not,
+   * where someone could be put down and could walk to the door from. On the plot's land or the site's ground, if there
+   * is such a spot; else on the yard's. With no way in, or no room in front of any, in front of the middle of the
+   * house's bottom side, facing up the drawing. On a site, `plan` names the house; without it, a gate of the site's
+   * own, or the most fitting way into any house, and `house` says which house's it is. Undefined when there is nowhere
+   * outside to stand.
+   */
+  entrance(plan?: string): (Walker & { house?: string }) | undefined {
+    const free = this.walking;
+    this.walking = "free";
+    try {
+      const entrances = this.entrances(plan);
+      // The house's bottom side: where nothing else will do.
+      const solids = this.scene.solids.filter((solid) => (solid.kind === "wall" || solid.kind === "slab") && solid.storey === 0
+        && !/(^|\/)plot:/.test(solid.id) && (plan === undefined || solid.id.startsWith(`${plan}/`)));
+      const xs = solids.flatMap((solid) => solid.footprint.map((point) => point.x));
+      const ys = solids.flatMap((solid) => solid.footprint.map((point) => point.y));
+      const z = this.scene.storeys[0]?.elevation ?? 0;
+      const front: Entrance | undefined = solids.length === 0 ? undefined
+        : { id: "", x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.min(...ys), z, out: { x: 0, y: -1 }, width: Math.max(...xs) - Math.min(...xs), rank: 0 };
+      for (const ground of [this.land(), this.yardOutline()]) {
+        for (const entrance of entrances) {
+          const spot = this.inFront(entrance, ground);
+          const slash = entrance.id.lastIndexOf("/");
+          if (spot) return slash < 0 ? spot : { ...spot, house: entrance.id.slice(0, slash) };
+        }
+        const spot = front && this.inFront(front, ground, false);
+        if (spot) return spot;
+      }
+      return undefined;
+    } finally {
+      this.walking = free;
+    }
+  }
+
+  /** The open ground that is part of the plan: none round a plot (its land is slabs), a site's extent, else the yard. */
+  private land(): Point[] | undefined {
+    if (this.scene.solids.some((solid) => solid.id.startsWith("plot:"))) return undefined;
+    if (!this.scene.solids.some((solid) => solid.id.includes("/"))) return this.yardOutline();
+    const { min, max } = this.scene.bounds;
+    return [{ x: min.x, y: min.y }, { x: max.x, y: min.y }, { x: max.x, y: max.y }, { x: min.x, y: max.y }];
+  }
+
+  /** A spot in front of a way in, facing it, from ENTRANCE_FAR in to ENTRANCE_NEAR; `through` asks that it walk to it. */
+  private inFront(entrance: Entrance, ground: readonly Point[] | undefined, through = true): Walker | undefined {
+    const { out } = entrance;
+    for (let distance = ENTRANCE_FAR; distance >= ENTRANCE_NEAR; distance -= 500) {
+      for (const aside of [0, 500, -500, 1000, -1000]) {
+        const x = entrance.x + out.x * distance - out.y * aside;
+        const y = entrance.y + out.y * distance + out.x * aside;
+        const z = this.standAt(x, y, 0, ground);
+        if (z === undefined || z > entrance.z + STEP_UP || z < entrance.z - STEP_DOWN || !this.outdoors(x, y, z)) continue;
+        // Well on that ground, not at its edge: not in a gate, nor on the brink of a terrace.
+        const reach = 2 * BODY_RADIUS;
+        if (![[reach, 0], [-reach, 0], [0, reach], [0, -reach]].every(([ax, ay]) => this.standAt(x + ax!, y + ay!, 0, ground) === z)) continue;
+        // Walking from there to just outside the doorway, nothing stops you (a wall, a fence, a terrace's edge).
+        if (through) {
+          const near = { x: entrance.x + out.x * (BODY_RADIUS + 400), y: entrance.y + out.y * (BODY_RADIUS + 400) };
+          const walked = this.move({ x, y, z, heading: 0, pitch: 0 }, near.x - x, near.y - y);
+          if (Math.hypot(walked.x - near.x, walked.y - near.y) > 50) continue;
+        }
+        return { x, y, z, heading: Math.atan2(entrance.y - y, entrance.x - x), pitch: 0 };
+      }
+    }
+    return undefined;
   }
 }
