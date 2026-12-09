@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { hashOf, planFinder } from "@plandl/cli";
-import { resolvePlan } from "@plandl/core";
-import { orientSource, parsePlan, placementOptions, resolveSource } from "@plandl/parser";
-import { renderSvg } from "@plandl/renderer";
+import { resolvePlan } from "@plandl/core/internal";
+import { orientSource, parsePlan, placementOptions, resolveSource } from "@plandl/core/internal";
+import { renderSvg } from "@plandl/svg";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 

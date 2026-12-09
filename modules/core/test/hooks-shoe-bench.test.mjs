@@ -1,10 +1,10 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — coat HOOKS on the wall and a SHOE_BENCH under them.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, HOOKS_HEM, resolvePlan, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core";
-import { buildScene } from "@plandl/renderer-3d";
-import { renderSvg } from "@plandl/renderer";
+import { parsePlan } from "@plandl/core/internal";
+import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, HOOKS_HEM, resolvePlan, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core/internal";
+import { buildScene } from "@plandl/3d";
+import { renderSvg } from "@plandl/svg";
 
 const CODES = ["FURNITURE_OVERLAP", "CLEARANCE_BLOCKED", "CLEARANCE_INTO_WALL", "FURNITURE_IN_DOOR_SWING"];
 

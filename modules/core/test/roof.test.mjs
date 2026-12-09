@@ -1,8 +1,8 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — ROOF: parsing, defaults, and the roof checks.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { orientSource, parsePlan } from "@plandl/parser";
-import { gableEdges, resolvePlan, roofOf, roofOutlines, storeyPlan } from "@plandl/core";
+import { orientSource, parsePlan } from "@plandl/core/internal";
+import { gableEdges, resolvePlan, roofOf, roofOutlines, storeyPlan } from "@plandl/core/internal";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 

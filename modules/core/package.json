@@ -1,9 +1,25 @@
 {
   "name": "@plandl/core",
-  "version": "0.1.0",
+  "version": "0.6.0",
+  "description": "The PlanDL floor-plan language: parse, check and resolve plans into rooms, walls, doors, windows and furniture",
+  "keywords": [
+    "plandl",
+    "floor-plan",
+    "floorplan",
+    "dsl",
+    "parser",
+    "architecture",
+    "llm"
+  ],
   "license": "MIT",
   "author": "Dmitry Degtyarev <contact@plandl.org> (https://www.linkedin.com/in/mitek/)",
-  "description": "PlanDL types, defaults, grid resolver, inference, and validator",
+  "homepage": "https://plandl.org",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/plandl/plandl.git",
+    "directory": "modules/core"
+  },
+  "bugs": "https://github.com/plandl/plandl/issues",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -11,8 +27,32 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./spec": {
+      "types": "./dist/spec.d.ts",
+      "import": "./dist/spec.js"
+    },
+    "./highlight": {
+      "types": "./dist/parser/highlight.d.ts",
+      "import": "./dist/parser/highlight.js"
+    },
+    "./internal": {
+      "types": "./dist/internal.d.ts",
+      "import": "./dist/internal.js"
+    },
+    "./package.json": "./package.json"
   },
-  "files": ["dist"],
-  "engines": { "node": ">=26.13.0" }
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "!dist/.tsbuildinfo"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }

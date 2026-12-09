@@ -1,27 +1,10 @@
-import { BARE_WORD, BUSH_TYPES, didYouMean, DOOR_TYPES, TREE_TYPES, TERRACE_ROOF_TYPE, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, formatString, FURNITURE_TYPES, isBareWord, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, TABLE_SHAPES, SUPPORTED_VERSIONS } from "@plandl/core";
-import type {
-  Definition,
-  Diagnostic,
-  FenceType,
-  FurnitureDefinition,
-  FurnitureType,
-  HalfCorner,
-  InferredProperties,
-  ParameterValue,
-  ParseResult,
-  PlanDocument,
-  PlanRotation,
-  RoofType,
-  RoomType,
-  Scalar,
-  SourceLocation,
-  StairShape,
-  VersionDeclaration,
-  WallName,
-  WallSide
-} from "@plandl/core";
-import { TERRACE_TYPES } from "@plandl/core";
-import type { TerraceType } from "@plandl/core";
+import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
+import { BUSH_TYPES, DOOR_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "../types.js";
+import { TERRACE_ROOF_TYPE } from "../defaults.js";
+import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
+import type { Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureType, HalfCorner, InferredProperties, ParameterValue, ParseResult, PlanDocument, PlanRotation, RoofType, RoomType, Scalar, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
+import { TERRACE_TYPES } from "../types.js";
+import type { TerraceType } from "../types.js";
 
 interface Token {
   type: "identifier" | "number" | "string" | "symbol" | "eof";

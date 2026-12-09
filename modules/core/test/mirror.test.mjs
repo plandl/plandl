@@ -1,10 +1,10 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — a MIRROR on the wall, over a basin or full length.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_HUNG, resolvePlan, PLANDL_CORE, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core";
-import { buildScene } from "@plandl/renderer-3d";
-import { renderSvg } from "@plandl/renderer";
+import { parsePlan } from "@plandl/core/internal";
+import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_HUNG, resolvePlan, PLANDL_CORE, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core/internal";
+import { buildScene } from "@plandl/3d";
+import { renderSvg } from "@plandl/svg";
 
 const CODES = ["FURNITURE_OVERLAP", "CLEARANCE_BLOCKED", "CLEARANCE_INTO_WALL", "FURNITURE_IN_DOOR_SWING", "HANGS_OVER_WINDOW", "HANGS_OVER_DOOR", "MISPLACED_FIXTURE"];
 

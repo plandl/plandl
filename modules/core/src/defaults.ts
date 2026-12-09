@@ -97,6 +97,44 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   FLOWERS: "any; a flower bed or border, 600-1500mm DEPTH"
 });
 
+/**
+ * A width for each piece of furniture, for a tool that places one without being told its WIDTH (plandl.com's editor
+ * does): a common size within FURNITURE_TYPICAL_WIDTHS, mm. PlanDL itself never assumes one: WIDTH is required.
+ */
+export const FURNITURE_DEFAULT_WIDTHS: Readonly<Record<FurnitureType, number>> = Object.freeze({
+  BED: 1600,
+  DESK: 1200,
+  CABINET: 600,
+  WALL_CABINET: 600,
+  SINK: 600,
+  FRIDGE: 600,
+  OVEN: 600,
+  HOOD: 600,
+  MIRROR: 600,
+  SOFA: 2000,
+  ARMCHAIR: 850,
+  TV_STAND: 1600,
+  TABLE: 1600,
+  ISLAND: 1800,
+  TOILET: 600,
+  SHOWER: 900,
+  BATHTUB: 1700,
+  WARDROBE: 1200,
+  HOOKS: 900,
+  SHOE_BENCH: 1000,
+  WASHER: 600,
+  DISHWASHER: 600,
+  LOUNGER: 700,
+  CAR: 1800,
+  BENCH: 1200,
+  HEATER: 450,
+  POOL: 8000,
+  TREE: 4000,
+  BUSH: 1000,
+  BARBECUE: 600,
+  FLOWERS: 2000
+});
+
 /** Plants are round: WIDTH is how far they spread, and their DEPTH is always their WIDTH. */
 export const ROUND_PLANTS: readonly FurnitureType[] = ["TREE", "BUSH"];
 /** TREE: the trunk, a square this wide at the middle of its crown, the only part of it on the ground, mm. */

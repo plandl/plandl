@@ -1,5 +1,6 @@
-import { resolvePlan } from "@plandl/core";
-import type { PlacedPlanResult, PlacementDefinition, ResolvedPlan, ResolveOptions } from "@plandl/core";
+import { resolvePlan } from "../resolve.js";
+import type { PlacedPlanResult, ResolveOptions } from "../compose.js";
+import type { PlacementDefinition, ResolvedPlan } from "../types.js";
 import { orientPlacedSource } from "./orient.js";
 import { parsePlan } from "./parser.js";
 
