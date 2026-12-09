@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { planFinder } from "@plandl/cli";
-import { parsePlan, placementOptions } from "@plandl/parser";
-import { resolvePlan } from "@plandl/core";
-import { renderSvg } from "@plandl/renderer";
-import { normalizeDegrees, northVector, screenBearing } from "@plandl/renderer-3d";
+import { parsePlan, placementOptions } from "@plandl/core/internal";
+import { resolvePlan } from "@plandl/core/internal";
+import { renderSvg } from "@plandl/svg";
+import { normalizeDegrees, northVector, screenBearing } from "@plandl/3d";
 import { rememberedNorth, rememberNorth } from "../../playground/dist/sun-panel.js";
 
 const close = (actual, expected, label) =>

@@ -3,9 +3,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { resolvePlan } from "@plandl/core";
-import { dimensionText, parseGridLabels, renderSvg, spreadLabels } from "@plandl/renderer";
+import { parsePlan } from "@plandl/core/internal";
+import { resolvePlan } from "@plandl/core/internal";
+import { dimensionText, parseGridLabels, renderSvg, spreadLabels } from "@plandl/svg";
 
 function resolved(text) {
   const parsed = parsePlan(text);

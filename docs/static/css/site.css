@@ -258,7 +258,7 @@ main#content:not(.pd-home) h1:first-of-type {
 .highlight .chroma :is([data-lang="sh"], [data-lang="bash"], [data-lang="console"]) :is(.nv, .nb, .k) { color: var(--color-code-command); }
 .highlight .chroma [data-lang="console"] .go { color: var(--color-graphite-ink); }
 /* PlanDL: ```plandl blocks (_markup/render-codeblock-plandl.html) and the playground editor, both highlighted by
-   modules/parser/src/highlight.ts with Chroma's classes. Weight and style stay plain in the editor, whose highlight lies
+   modules/core/src/parser/highlight.ts with Chroma's classes. Weight and style stay plain in the editor, whose highlight lies
    under the text you type and must keep its width. */
 .highlight .chroma [data-lang="plandl"] :is(.k, .kt, .kd) { font-weight: 500; }
 :is(.highlight .chroma [data-lang="plandl"], .plandl-editor-highlight) .k { color: var(--color-code-command); }

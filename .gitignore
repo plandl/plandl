@@ -13,6 +13,7 @@ docs/static/spec/
 docs/data/plandl-highlight.json
 docs/static/playground.js
 docs/static/viewer.js
+docs/static/viewer.css
 docs/static/plandl-3d.js
 .DS_Store
 .cache/
@@ -23,3 +24,4 @@ docs/static/og/
 
 # Roof dev page build
 modules/renderer-3d/dev/out/
+release/

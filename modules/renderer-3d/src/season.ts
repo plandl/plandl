@@ -1,4 +1,4 @@
-import type { Point } from "@plandl/core";
+import type { Point } from "@plandl/core/internal";
 
 // The season in the 3D view, from the Sun panel's day and the place's latitude. Pure functions of the two, so the same
 // plan, place and day always look the same; Play, which runs through the hours of one day, never changes it.

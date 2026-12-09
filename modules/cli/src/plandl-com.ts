@@ -12,21 +12,9 @@ export const saveUrl = process.env.PLANDL_COM_SAVE_URL ?? "https://plandl.com/ap
 /** plandl.com refuses plans of this many bytes or more. */
 export const MAX_PLAN_BYTES = 20480;
 
-const alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-
-/** Base58 with the Bitcoin alphabet: the bytes read as one big-endian number, each leading zero byte written as "1". */
-export function base58(bytes: Uint8Array): string {
-  let zeros = 0;
-  while (zeros < bytes.length && bytes[zeros] === 0) zeros += 1;
-  let value = 0n;
-  for (const byte of bytes) value = (value << 8n) | BigInt(byte);
-  let digits = "";
-  while (value > 0n) {
-    digits = alphabet[Number(value % 58n)] + digits;
-    value /= 58n;
-  }
-  return "1".repeat(zeros) + digits;
-}
+/** Base58 with the Bitcoin alphabet (core's encodeBase58). */
+export { encodeBase58 as base58 } from "@plandl/core/internal";
+import { encodeBase58 } from "@plandl/core/internal";
 
 /** The bytes stored for a plan's text: UTF-8 with LF line endings (plandl.com does no normalisation). */
 export function planBytesOf(text: string): Buffer {
@@ -39,7 +27,7 @@ export function sha256Hex(bytes: Uint8Array): string {
 
 /** The id plandl.com gives these bytes. */
 export function planId(bytes: Uint8Array): string {
-  return base58(createHash("sha256").update(bytes).digest());
+  return encodeBase58(createHash("sha256").update(bytes).digest());
 }
 
 export type UploadResult =

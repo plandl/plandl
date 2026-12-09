@@ -1,0 +1,83 @@
+{
+  "name": "@plandl/viewer",
+  "version": "0.6.0",
+  "description": "An embeddable PlanDL floor-plan viewer: the 2D drawing and the 3D model, walking, sunlight, storeys and full screen, with no framework",
+  "keywords": [
+    "plandl",
+    "floor-plan",
+    "floorplan",
+    "viewer",
+    "3d",
+    "three",
+    "web-component",
+    "architecture"
+  ],
+  "license": "MIT",
+  "author": "Dmitry Degtyarev <contact@plandl.org> (https://www.linkedin.com/in/mitek/)",
+  "homepage": "https://plandl.org",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/plandl/plandl.git",
+    "directory": "modules/viewer"
+  },
+  "bugs": "https://github.com/plandl/plandl/issues",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./element": {
+      "types": "./dist/element.d.ts",
+      "import": "./dist/element.js"
+    },
+    "./auto": {
+      "types": "./dist/auto.d.ts",
+      "import": "./dist/auto.js"
+    },
+    "./link": {
+      "types": "./dist/link.d.ts",
+      "import": "./dist/link.js"
+    },
+    "./internal": {
+      "types": "./dist/internal.d.ts",
+      "import": "./dist/internal.js"
+    },
+    "./style.css": "./dist/viewer.css",
+    "./dist/plandl-viewer.js": "./dist/plandl-viewer.js",
+    "./dist/plandl-3d.js": "./dist/plandl-3d.js",
+    "./dist/viewer.css": "./dist/viewer.css",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "./dist/element.js",
+    "./dist/auto.js",
+    "*.css"
+  ],
+  "files": [
+    "dist",
+    "src",
+    "style",
+    "README.md",
+    "!dist/.tsbuildinfo"
+  ],
+  "dependencies": {
+    "@plandl/core": "0.6.0",
+    "@plandl/svg": "0.6.0",
+    "@plandl/3d": "0.6.0"
+  },
+  "peerDependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "three": "0.187.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

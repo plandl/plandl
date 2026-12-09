@@ -1,9 +1,9 @@
 // node --test modules/renderer-3d/test/*.test.mjs (after npm run build) — a French window's leaves in 3D.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { resolvePlan, WINDOW_HEAD } from "@plandl/core";
-import { buildScene, doorGroup, doorKey, opensForWalkers, WalkWorld } from "@plandl/renderer-3d";
+import { parsePlan } from "@plandl/core/internal";
+import { resolvePlan, WINDOW_HEAD } from "@plandl/core/internal";
+import { buildScene, doorGroup, doorKey, opensForWalkers, WalkWorld } from "@plandl/3d";
 
 function sceneOf(source) {
   const parsed = parsePlan(source);

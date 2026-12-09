@@ -1,5 +1,5 @@
-import { allSpaces, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints } from "@plandl/core";
-import type { Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core";
+import { allSpaces, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints } from "@plandl/core/internal";
+import type { Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
 import { renderFurniture } from "./furniture.js";
@@ -952,7 +952,7 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
   const minY = planBounds.minY - farSpace;
   const maxY = planBounds.maxY + gridSpace + titleSpace;
   const margin = 500;
-  // To turn a plan to suit a site, turn its source (orientSource in @plandl/parser) and draw that.
+  // To turn a plan to suit a site, turn its source (orientSource in @plandl/core) and draw that.
   const frame: Frame = { minX, maxY, margin };
   const panelHeight = planBounds.maxY + gridSpace - minY;
   const width = Math.max(1, panelWidth * parts.length + gap * (parts.length - 1) + margin * 2);

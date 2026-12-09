@@ -1,11 +1,7 @@
-import { resolvePlan } from "@plandl/core";
-import { highlightPlandl, orientSource, parsePlan } from "@plandl/parser";
-import { parseGridLabels, renderSvg } from "@plandl/renderer";
-import { connectUnitsButtons, planControls, showUnits } from "./controls.js";
-import { gridPreference, setGridPreference } from "./grid-preference.js";
-import { PlanStage } from "./stage.js";
-import { syncStoreyPicker } from "./storey-picker.js";
-import { onUnitsChange, unitsPreference } from "./units-preference.js";
+import { resolvePlan } from "@plandl/core/internal";
+import { highlightPlandl, orientSource, parsePlan } from "@plandl/core/internal";
+import { parseGridLabels, renderSvg } from "@plandl/svg";
+import { connectUnitsButtons, createControls, gridPreference, onUnitsChange, PlanStage, planControls, setGridPreference, showUnits, syncStoreyPicker, unitsPreference } from "@plandl/viewer/internal";
 
 const editor = document.querySelector<HTMLTextAreaElement>("#plandl-editor");
 const preview = document.querySelector<HTMLDivElement>("#plandl-preview");
@@ -13,8 +9,13 @@ const status = document.querySelector<HTMLParagraphElement>("#plandl-status");
 const diagnostics = document.querySelector<HTMLUListElement>("#plandl-diagnostics");
 // The highlighted source under the textarea's transparent text (shortcodes/plandl-playground.html, playground.css).
 const highlight = document.querySelector<HTMLPreElement>(".plandl-editor-highlight");
-// The controls under the plan, the same as under the plan viewers (_partials/plandl-controls.html, controls.ts).
-const controls = planControls(document.querySelector(".plandl-preview"));
+// The controls under the plan, the same as under the plan viewers (@plandl/viewer's controls-template.ts), built here
+// under the drawing.
+const previewBox = document.querySelector<HTMLElement>(".plandl-preview");
+if (previewBox && !previewBox.querySelector(".plandl-controls")) {
+  document.querySelector("#plandl-preview")?.after(createControls({}, previewBox.querySelector<HTMLElement>("#plandl-preview")?.dataset.gridLabels === "numbers" ? "numbers" : "dimensions"));
+}
+const controls = planControls(previewBox);
 // The grid's labels: the distances between its lines, or with data-grid-labels="numbers" (as on plandl.org, where
 // readers learn the language) each line's index.
 const gridLabels = parseGridLabels(preview?.dataset.gridLabels) ?? "dimensions";

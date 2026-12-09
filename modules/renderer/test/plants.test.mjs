@@ -1,9 +1,9 @@
 // node --test modules/renderer/test/*.test.mjs (after npm run build) — trees and bushes drawn by their TYPE.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { resolvePlan } from "@plandl/core";
-import { renderSvg } from "@plandl/renderer";
+import { parsePlan } from "@plandl/core/internal";
+import { resolvePlan } from "@plandl/core/internal";
+import { renderSvg } from "@plandl/svg";
 
 /** A garden with a tree of each TYPE along the back fence, and a bush of each along the front. */
 const GARDEN = [

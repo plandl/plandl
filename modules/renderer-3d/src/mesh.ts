@@ -1,5 +1,5 @@
 import { ShapeUtils, Vector2 } from "three";
-import type { Point } from "@plandl/core";
+import type { Point } from "@plandl/core/internal";
 import { anticlockwise } from "./geometry.js";
 import type { Form, LoftSection } from "./scene.js";
 

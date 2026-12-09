@@ -3,9 +3,9 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { islandStools, resolvePlan, STOOL_SEAT_HEIGHT, tableChairs, tableGeometry } from "@plandl/core";
-import { area, buildScene } from "@plandl/renderer-3d";
+import { parsePlan } from "@plandl/core/internal";
+import { islandStools, resolvePlan, STOOL_SEAT_HEIGHT, tableChairs, tableGeometry } from "@plandl/core/internal";
+import { area, buildScene } from "@plandl/3d";
 import { ellipsoid, loft, roller, rounded, shaped } from "../dist/mesh.js";
 import { car } from "../dist/car.js";
 import { LocalFrame } from "../dist/furniture.js";
@@ -25,7 +25,7 @@ const bounds = (points) => ({
 /** An example, with the plans a site places found in the folder next to it, as plandl check finds them. */
 async function example(name) {
   const { planFinder } = await import("@plandl/cli");
-  const { placementOptions } = await import("@plandl/parser");
+  const { placementOptions } = await import("@plandl/core/internal");
   const path = new URL(name, EXAMPLES).pathname;
   const source = readFileSync(path, "utf8");
   const parsed = parsePlan(source);
@@ -324,7 +324,7 @@ test("window light falls on a terrace or the plot's land at its height, else on 
 });
 
 test("while walking a door stands open: its leaf square to the wall beside the hinge, on the side it swings to", async () => {
-  const { doorLeafGeometry } = await import("@plandl/core");
+  const { doorLeafGeometry } = await import("@plandl/core/internal");
   const plan = load(readFileSync(new URL("three-bedroom-house.plandl", EXAMPLES), "utf8"));
   const scene = buildScene(plan);
   const doors = plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead && !opening.inferred);

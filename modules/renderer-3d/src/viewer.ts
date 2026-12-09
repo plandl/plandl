@@ -41,7 +41,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { hash, planarUvs, prism, shaped, triangles } from "./mesh.js";
 import type { MeshSink } from "./mesh.js";
-import type { Point } from "@plandl/core";
+import type { Point } from "@plandl/core/internal";
 import type { Material, MirrorGlass, Part, Scene3D, Solid } from "./scene.js";
 import { DOOR_SWING, DoorStates, doorGroup, doorKey, opensForWalkers, swing, swingEase } from "./doors.js";
 import { kelvinColour, LAMP_TEMPERATURE, lampsOn, skyLight, sunColour, sunStrength } from "./daylight.js";

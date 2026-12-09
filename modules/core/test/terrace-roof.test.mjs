@@ -3,9 +3,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { orientSource, parsePlan } from "@plandl/parser";
-import { resolvePlan, terraceRoofs, TERRACE_POST_SPACING, TERRACE_ROOF_HEIGHT, TERRACE_ROOF_MIN_HEIGHT, CARPORT_HEIGHT } from "@plandl/core";
-import { renderSvg } from "@plandl/renderer";
+import { orientSource, parsePlan } from "@plandl/core/internal";
+import { resolvePlan, terraceRoofs, TERRACE_POST_SPACING, TERRACE_ROOF_HEIGHT, TERRACE_ROOF_MIN_HEIGHT, CARPORT_HEIGHT } from "@plandl/core/internal";
+import { renderSvg } from "@plandl/svg";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 

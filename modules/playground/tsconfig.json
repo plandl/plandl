@@ -4,13 +4,26 @@
     "rootDir": "src",
     "outDir": "dist",
     "tsBuildInfoFile": "dist/.tsbuildinfo",
-    "lib": ["ES2025", "DOM"]
+    "lib": [
+      "ES2025",
+      "DOM"
+    ]
   },
   "references": [
-    { "path": "../core" },
-    { "path": "../parser" },
-    { "path": "../renderer" },
-    { "path": "../renderer-3d" }
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../renderer"
+    },
+    {
+      "path": "../renderer-3d"
+    },
+    {
+      "path": "../viewer"
+    }
   ],
-  "include": ["src"]
+  "include": [
+    "src"
+  ]
 }

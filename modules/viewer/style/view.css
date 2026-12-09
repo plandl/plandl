@@ -1,0 +1,149 @@
+/* Hallmark · checked · plan viewer: the renderer's white sheet on a hairline plate, the controls under it (style/controls.css), check output on paper · theme: Cobalt, tokens from the page or the --plandl-* defaults below · v2.0.0 */
+
+/* The viewer's design tokens. Each reads the page's own token of the same name without the "plandl-" (plandl.org's
+   design system: --color-ink, --space-sm, ...) and falls back to a light default. A page sets either: its own tokens,
+   or these on :root or on the viewer. */
+:where(:root) {
+  --plandl-space-2xs: var(--space-2xs, 4px);
+  --plandl-space-xs: var(--space-xs, 8px);
+  --plandl-space-sm: var(--space-sm, 12px);
+  --plandl-space-md: var(--space-md, 16px);
+  --plandl-space-lg: var(--space-lg, 24px);
+  --plandl-space-xl: var(--space-xl, 40px);
+  --plandl-text-xs: var(--text-xs, 0.8125rem);
+  --plandl-text-sm: var(--text-sm, 0.875rem);
+  --plandl-color-paper: var(--color-paper, #ffffff);
+  --plandl-color-paper-2: var(--color-paper-2, #f5f7fa);
+  --plandl-color-plate: var(--color-plate, #ffffff);
+  --plandl-color-ink: var(--color-ink, #1a202c);
+  --plandl-color-ink-2: var(--color-ink-2, #3d4757);
+  --plandl-color-ink-3: var(--color-ink-3, #5a6577);
+  --plandl-color-rule-2: var(--color-rule-2, #d8dee8);
+  --plandl-color-accent: var(--color-accent, #2563eb);
+  --plandl-color-accent-deep: var(--color-accent-deep, #1d4ed8);
+  --plandl-color-accent-wash: var(--color-accent-wash, rgba(37, 99, 235, 0.1));
+  --plandl-color-accent-ink: var(--color-accent-ink, #ffffff);
+  --plandl-color-focus: var(--color-focus, #2563eb);
+  --plandl-color-error: var(--color-error, #c53030);
+  --plandl-font-sans: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --plandl-font-outlier: var(--font-outlier, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  --plandl-radius-card: var(--radius-card, 10px);
+  --plandl-radius-input: var(--radius-input, 8px);
+  --plandl-radius-pill: var(--radius-pill, 999px);
+  --plandl-rule-hair: var(--rule-hair, 1px);
+  --plandl-shadow-card: var(--shadow-card, 0 1px 2px rgba(26, 32, 44, 0.06));
+}
+
+/* Plan viewers (mount.ts; on plandl.org, partials/plandl-view.html) and the tutorial's check output. */
+
+.plandl-view {
+  margin: var(--plandl-space-xl) 0 var(--plandl-space-lg);
+}
+
+.plandl-view-canvas {
+  overflow: hidden;
+  border: var(--plandl-rule-hair) solid var(--plandl-color-rule-2);
+  border-radius: var(--plandl-radius-card);
+  background: var(--plandl-color-plate);
+  box-shadow: var(--plandl-shadow-card);
+}
+
+/* Until viewer.js draws the plan, the canvas holds only the build-time image (or nothing, if it has not loaded): keep the
+   plan's proportions (--plandl-aspect, set by partials/plandl-view.html) so the page does not move when it is drawn.
+   "auto" applies the ratio inside the border, where the drawing goes. */
+.plandl-view-canvas:not(:has(> :not(img))) {
+  aspect-ratio: auto var(--plandl-aspect);
+}
+
+/* The drawing only: the buttons and the compasses over it keep their own sizes (style/controls.css). */
+.plandl-view-canvas > svg,
+.plandl-view-canvas > img,
+.plandl-view-canvas > .plandl-drawing > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The controls under the plan are in controls.css, shared with the playground. */
+
+.plandl-view-error {
+  margin: 0;
+  padding: var(--plandl-space-md);
+  color: var(--plandl-color-error);
+  font: 400 0.8125rem / 1.5 var(--plandl-font-outlier);
+  white-space: pre-wrap;
+}
+
+/* plandl check output under tutorial steps: output on paper, source on graphite. Wrap long warnings instead of scrolling. */
+.plandl-check {
+  margin-top: var(--plandl-space-sm);
+}
+
+.plandl-check .highlight .chroma,
+.plandl-check pre,
+.plandl-check .hextra-code-block pre:not(.lntable pre) {
+  border: var(--plandl-rule-hair) solid var(--plandl-color-rule-2);
+  background: var(--plandl-color-paper-2);
+  color: var(--plandl-color-ink);
+}
+
+.plandl-check pre,
+.plandl-check code,
+.plandl-check .line,
+.plandl-check .cl,
+.plandl-inferred pre,
+.plandl-inferred code,
+.plandl-inferred .line,
+.plandl-inferred .cl {
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere;
+}
+
+.plandl-check .line,
+.plandl-inferred .line {
+  display: block !important;
+}
+
+.plandl-check .hextra-code-copy-btn {
+  background: var(--plandl-color-paper);
+  border-color: var(--plandl-color-rule-2);
+  color: var(--plandl-color-ink-2);
+}
+
+/* Under a tutorial step whose plan is turned: the Source tab shows the turned source, the other tabs the plan as written. */
+.plandl-turned-note {
+  margin: var(--plandl-space-sm) 0 0;
+  color: var(--plandl-color-ink-2);
+  font: 400 0.8125rem / 1.5 var(--plandl-font-outlier);
+}
+
+/* An example's Source panel (Source, Inferred and Check tabs), directly under the figure's controls. With JavaScript the
+   "Source" button opens it and its summary is hidden; without, the summary is the only control, set like the others. */
+details.plandl-source-panel {
+  margin: calc(-1 * var(--plandl-space-lg)) 0 var(--plandl-space-lg);
+  border-top: 0;
+}
+
+details.plandl-source-panel > summary {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--plandl-space-2xs);
+  min-height: 44px;
+  color: var(--plandl-color-ink-2);
+  font-size: var(--plandl-text-sm);
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+details.plandl-source-panel > summary::-webkit-details-marker { display: none; }
+details.plandl-source-panel > summary:hover { color: var(--plandl-color-ink); }
+details.plandl-source-panel[open] > summary { color: var(--plandl-color-accent-deep); font-weight: 600; }
+details.plandl-source-panel > summary[hidden] { display: none; }
+
+details.plandl-source-panel > summary:focus-visible {
+  outline: 2px solid var(--plandl-color-focus);
+  outline-offset: 2px;
+}
+

@@ -35,8 +35,8 @@ import {
   ROOF_OVERHANG,
   roofOutlines,
   terraceRoofs
-} from "@plandl/core";
-import type { FurnitureType, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core";
+} from "@plandl/core/internal";
+import type { FurnitureType, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core/internal";
 import { headlightPools } from "./car.js";
 import { chairsOf, furnitureParts, LocalFrame, mirrorGlass } from "./furniture.js";
 import { area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";

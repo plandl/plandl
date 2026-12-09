@@ -2,9 +2,9 @@
 // the plants' colours through it, what snow can lie on, and the trees' and bushes' shapes by TYPE.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { resolvePlan, TREE_FORMS } from "@plandl/core";
-import { autumnColour, buildScene, clumpGrowth, clumpTurn, grassTint, plantSeed, seasonAt, SUMMER, coverGrid, underCover } from "@plandl/renderer-3d";
+import { parsePlan } from "@plandl/core/internal";
+import { resolvePlan, TREE_FORMS } from "@plandl/core/internal";
+import { autumnColour, buildScene, clumpGrowth, clumpTurn, grassTint, plantSeed, seasonAt, SUMMER, coverGrid, underCover } from "@plandl/3d";
 
 const LONDON = 51.5;
 const SYDNEY = -33.9;

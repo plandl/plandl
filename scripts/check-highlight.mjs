@@ -1,10 +1,10 @@
 // Checks that every ```plandl block of the built site is highlighted as the playground highlights it: Hugo runs the
-// expression of modules/parser/src/highlight.ts in Go (layouts/_markup/render-codeblock-plandl.html), the playground in
+// expression of modules/core/src/parser/highlight.ts in Go (layouts/_markup/render-codeblock-plandl.html), the playground in
 // JavaScript, and the two must agree token for token.
 // Usage: node scripts/check-highlight.mjs [site dir]. Reads docs/public by default; npm run site:build runs it.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { highlightPlandl } from "@plandl/parser";
+import { highlightPlandl } from "@plandl/core/internal";
 
 const root = process.argv[2] ?? "docs/public";
 
@@ -57,7 +57,7 @@ for (const file of htmlFiles(root)) {
 if (blocks === 0) failures.push("no ```plandl block found: is render-codeblock-plandl.html in use?");
 for (const failure of failures) console.error(failure);
 if (failures.length > 0) {
-  console.error(`check-highlight: ${failures.length} PlanDL block(s) highlighted differently in Hugo and in modules/parser/src/highlight.ts.`);
+  console.error(`check-highlight: ${failures.length} PlanDL block(s) highlighted differently in Hugo and in modules/core/src/parser/highlight.ts.`);
   process.exit(1);
 }
 console.log(`check-highlight: ${blocks} PlanDL blocks highlighted alike in Hugo and the playground.`);

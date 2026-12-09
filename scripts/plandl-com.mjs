@@ -8,7 +8,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { base58, EDITOR_URL, planBytesOf, planId, saveUrl, sha256Hex, uploadPlan } from "@plandl/cli";
-import { parsePlan } from "@plandl/parser";
+import { parsePlan } from "@plandl/core/internal";
 
 export { base58, planId, saveUrl, sha256Hex, uploadPlan };
 export const editorUrl = EDITOR_URL;

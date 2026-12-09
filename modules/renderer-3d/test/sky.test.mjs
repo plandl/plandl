@@ -1,7 +1,7 @@
 // node --test modules/renderer-3d/test/*.test.mjs (after npm run build): the sky is lit by the scene's sun.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sunVector } from "@plandl/renderer-3d";
+import { sunVector } from "@plandl/3d";
 import { afterglow, antitwilight, SkyDome, twilight } from "../dist/sky.js";
 
 test("the sky's sun is the sun that lights the model", () => {

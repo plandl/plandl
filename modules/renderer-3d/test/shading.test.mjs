@@ -1,7 +1,7 @@
 // node --test modules/renderer-3d/test/*.test.mjs (after npm run build) — the Shading choice: Auto, On or Off.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deviceWantsOcclusion, occlusionFor, OCCLUSION_QUERY, parseShading, SHADINGS } from "@plandl/renderer-3d";
+import { deviceWantsOcclusion, occlusionFor, OCCLUSION_QUERY, parseShading, SHADINGS } from "@plandl/3d";
 
 test("reads the stored shading, and nothing else", () => {
   assert.deepEqual(SHADINGS, ["auto", "on", "off"]);

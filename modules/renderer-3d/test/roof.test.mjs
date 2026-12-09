@@ -2,12 +2,12 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { resolvePlan } from "@plandl/core";
-import { offsetRings, straightSkeleton, unionOutline } from "@plandl/core";
+import { parsePlan } from "@plandl/core/internal";
+import { resolvePlan } from "@plandl/core/internal";
+import { offsetRings, straightSkeleton, unionOutline } from "@plandl/core/internal";
 import { buildRoofs } from "../dist/roof.js";
 import { triangles } from "../dist/mesh.js";
-import { buildScene, WalkWorld } from "@plandl/renderer-3d";
+import { buildScene, WalkWorld } from "@plandl/3d";
 
 const R = (x0, y0, x1, y1) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
 const P = (...xy) => xy.reduce((points, value, index) => (index % 2 ? [...points.slice(0, -1), { x: points.at(-1), y: value }] : [...points, value]), []);
@@ -255,7 +255,7 @@ test("the scene puts a roof solid on each region, over its storey, carrying the 
 
 test("a placed plan's roof moves onto the site with it", async () => {
   const { hashOf } = await import("@plandl/cli");
-  const { resolveSource } = await import("@plandl/parser");
+  const { resolveSource } = await import("@plandl/core/internal");
   const house = readFileSync(new URL("../../../examples/two-storey.plandl", import.meta.url), "utf8");
   const source = ["VERSION 1.0", "GRID LINES_X=[5m,40m] LINES_Y=[5m,40m]", `PLAN NAME=House HASH=${hashOf(house)} X=1 Y=1`].join("\n") + "\n";
   const site = resolveSource(source, (hash) => (hash === hashOf(house) ? { source: house, origin: "two-storey.plandl" } : { missing: "here" })).plan;

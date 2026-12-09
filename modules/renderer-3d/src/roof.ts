@@ -1,5 +1,5 @@
-import { anticlockwise, defaultPitch, gableEdges, ringGroups, offsetRings, offsetRingsWithSources, ROOF_OVERHANG, roofOf, roofOutlines, storeyPlan, straightSkeleton, DEFAULT_STOREY_HEIGHT, WINDOW_SILL } from "@plandl/core";
-import type { GableWall, OffsetRing, Point, Point3, ResolvedPlan, ResolvedWall, RoofEdgeKind, RoofType, TerraceRoofShape, WallSide } from "@plandl/core";
+import { anticlockwise, defaultPitch, gableEdges, ringGroups, offsetRings, offsetRingsWithSources, ROOF_OVERHANG, roofOf, roofOutlines, storeyPlan, straightSkeleton, DEFAULT_STOREY_HEIGHT, WINDOW_SILL } from "@plandl/core/internal";
+import type { GableWall, OffsetRing, Point, Point3, ResolvedPlan, ResolvedWall, RoofEdgeKind, RoofType, TerraceRoofShape, WallSide } from "@plandl/core/internal";
 import { ShapeUtils, Vector2 } from "three";
 
 // Pitched roofs for any footprint, from the straight skeleton (core skeleton.ts), on the outlines core works out for

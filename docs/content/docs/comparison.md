@@ -3,7 +3,7 @@ title: PlanDL and ArchLang
 linkTitle: Comparison
 seoTitle: "PlanDL and ArchLang: two floor-plan languages"
 description: "PlanDL and ArchLang compared: grid rooms against millimetre walls, one command per line against scripting, what each checks and outputs, and when to use which."
-weight: 11
+weight: 12
 ---
 
 [ArchLang](https://github.com/ChanMeng666/archlang) and PlanDL are both text languages for floor plans that compile to drawings, are released under the MIT License, and are written with AI agents in mind. ArchLang is the larger project, with a broader language and toolchain. PlanDL deliberately stays small: a grid, typed rooms, and checks that the plan works as a home.

@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { planFinder } from "@plandl/cli";
-import { parsePlan, placementOptions } from "@plandl/parser";
-import { resolvePlan } from "@plandl/core";
-import { buildScene, cutStorey, solidShown, WalkWorld } from "@plandl/renderer-3d";
+import { parsePlan, placementOptions } from "@plandl/core/internal";
+import { resolvePlan } from "@plandl/core/internal";
+import { buildScene, cutStorey, solidShown, WalkWorld } from "@plandl/3d";
 
 async function sceneOf(file) {
   const parsed = parsePlan(readFileSync(file, "utf8"));

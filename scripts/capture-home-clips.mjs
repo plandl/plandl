@@ -7,7 +7,7 @@
 // It drives the system Google Chrome headless over the DevTools protocol (Node's own WebSocket, no dependencies; WebGL
 // works) and needs ffmpeg with libx264 and cwebp on the PATH. Each clip is a list of frames with how long each shows:
 // the playground clips are stepped one keystroke or one click at a time, and the camera, the walker and the Sun panel's
-// clock through figure.plandlView.apply (modules/playground/src/view-state.ts), so they come out the same on every run.
+// clock through figure.plandlView.apply (modules/viewer/src/view-state.ts), so they come out the same on every run.
 // Only the viewer's own flights (3D on, Top to Outside, walking in) are recorded as they play, by a screenshot loop at
 // about 16 to 20 frames a second. --keep leaves the frames in the temp folder.
 

@@ -9,7 +9,7 @@ PlanDL provides deterministic output, normalized data, structured diagnostics, g
 
 ## The plandl package
 
-The CLI is published to npm as one package, [`plandl`](https://www.npmjs.com/package/plandl), so it runs without installing anything (Node.js 18 or newer):
+The CLI is published to npm as [`plandl`](https://www.npmjs.com/package/plandl), so it runs without installing anything (Node.js 20 or newer):
 
 ```sh
 npx plandl check house.plandl
@@ -18,24 +18,25 @@ npx plandl png house.plandl
 
 Agents should call `npx -y plandl`, which skips npm's install prompt. `npm install -g plandl` puts `plandl` on the path instead. To let a coding agent use PlanDL on its own, install the [agent skill](../ai-agents/).
 
-The package is a single file bundled with esbuild from the workspaces below, plus the fonts `png` uses. Its one dependency, `@resvg/resvg-js`, ships prebuilt binaries for macOS, Linux and Windows and is loaded only by `png`. To build and pack it from this repository:
+The package is the CLI bundled into one file with esbuild, on `@plandl/core` and `@plandl/svg` below. `png` uses `@resvg/resvg-js`, which ships prebuilt binaries for macOS, Linux and Windows. To build and pack it from this repository:
 
 ```sh
-npm run package:build   # packages/plandl/dist/plandl.js and packages/plandl/fonts/
+npm run package:build   # packages/plandl/dist/plandl.js
 npm run package:pack    # packages/plandl/plandl-<version>.tgz
 ```
 
-## npm workspaces
+## Libraries
 
-These are internal to the repository; only `plandl` is published.
+The language, the renderers and the viewer are published as npm packages too, for apps that work with plans. They are ESM, with TypeScript types, and are all released together with the same version as `plandl`.
 
-| Package | Responsibility |
-|---|---|
-| `@plandl/parser` | Tokenizes and parses line-oriented commands and `KEY=value` parameters into an AST. |
-| `@plandl/core` | Provides types, defaults, grid and room resolution, inference, normalized JSON, and validation. |
-| `@plandl/renderer` | Produces deterministic SVG from a valid resolved plan. |
-| `@plandl/cli` | Exposes the parser, resolver, validator, and renderer as command-line tools. |
-| `@plandl/playground` | Runs the same packages in the browser for the front-page live editor. |
+| Package | What it does | Runs in |
+|---|---|---|
+| [`@plandl/core`](https://www.npmjs.com/package/@plandl/core) | Parses, checks and resolves plans: types, defaults, inference, the checks, summaries, units, plan ids, and the specification (`@plandl/core/spec`) and highlighter (`@plandl/core/highlight`). | Anywhere |
+| [`@plandl/svg`](https://www.npmjs.com/package/@plandl/svg) | Deterministic SVG drawings of a resolved plan; `@plandl/svg/png` makes PNGs with resvg. | Anywhere; PNG in Node |
+| [`@plandl/3d`](https://www.npmjs.com/package/@plandl/3d) | The 3D model, the sun and walking; `@plandl/3d/viewer` shows it with three.js. | Anywhere; the viewer in a browser |
+| [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer) | The viewer on this site and plandl.com, 2D and 3D with all its controls, for any page: see [Embed the viewer](../embed/). | A browser |
+
+In this repository they are npm workspaces under `modules/` (`core`, `renderer`, `renderer-3d`, `viewer`), with the CLI (`modules/cli`) and the front page's editor (`modules/playground`), which are not published on their own. `npm run packages:check` packs all five packages, installs them in an empty project, and imports, bundles and typechecks them as an app would.
 
 ## Commands
 

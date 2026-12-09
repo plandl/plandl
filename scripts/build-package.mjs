@@ -1,8 +1,8 @@
-// Builds the publishable `plandl` npm package in packages/plandl: the CLI and the @plandl/* workspaces it uses,
-// bundled into one ES module with esbuild, plus the fonts plandl png sets its text in. Run `npm run build` first
-// (npm run package:build does both). The @plandl/* workspaces stay internal; only `plandl` is published.
+// Builds the publishable `plandl` npm package in packages/plandl: the CLI bundled into one ES module with esbuild, which
+// imports @plandl/core and @plandl/svg (whose fonts plandl png sets its text in), published from this repo at the same
+// version (scripts/release.mjs). Run `npm run build` first (npm run package:build does both).
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "esbuild";
@@ -19,24 +19,23 @@ await build({
   bundle: true,
   platform: "node",
   format: "esm",
-  // engines in packages/plandl/package.json says >=18: plandl publish needs the global fetch (18), and the bundle runs
-  // every command on 18.17 (on 16 everything but publish works). Syntax is lowered to this target, but newer runtime
-  // APIs are not polyfilled. Raise both when the code starts to use something newer, such as toSorted (20).
-  target: "node18",
+  // engines in packages/plandl/package.json says >=20, as the @plandl/* packages it imports do (their dist is ES2022,
+  // tsconfig.base.json; core's planId needs the global crypto, which Node has from 20). Syntax is lowered to this
+  // target, but newer runtime APIs are not polyfilled: raise every package's engines when the code needs one.
+  target: "node20",
   // Native module with prebuilt binaries per platform: installed as a dependency, loaded only by plandl png.
-  external: ["@resvg/resvg-js"],
+  external: ["@resvg/resvg-js", "@plandl/*"],
   legalComments: "none",
   logLevel: "warning"
 });
 
-mkdirSync(`${packageDirectory}/fonts`, { recursive: true });
-for (const file of readdirSync("modules/cli/fonts")) copyFileSync(`modules/cli/fonts/${file}`, `${packageDirectory}/fonts/${file}`);
 
-// The bundle's runtime dependency must match the one the CLI is built and tested with.
+// The bundle's runtime dependencies must match the ones the CLI is built and tested with: resvg, and the @plandl/*
+// packages it imports, at the CLI's own version (they are released together).
 const cliManifest = JSON.parse(readFileSync("modules/cli/package.json", "utf8"));
-const resvg = cliManifest.dependencies["@resvg/resvg-js"];
-if (manifest.dependencies?.["@resvg/resvg-js"] !== resvg) {
-  manifest.dependencies = { ...manifest.dependencies, "@resvg/resvg-js": resvg };
+const dependencies = Object.fromEntries(Object.entries(cliManifest.dependencies).map(([name, range]) => [name, name.startsWith("@plandl/") ? manifest.version : range]));
+if (JSON.stringify(manifest.dependencies) !== JSON.stringify(dependencies)) {
+  manifest.dependencies = dependencies;
   writeFileSync(`${packageDirectory}/package.json`, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 // The example plan in the agent skill must keep checking clean with the bundle that ships beside it.
@@ -51,4 +50,4 @@ try {
   rmSync(scratch, { recursive: true, force: true });
 }
 
-console.log(`${packageDirectory}: plandl ${manifest.version} built (dist/plandl.js, fonts/)`);
+console.log(`${packageDirectory}: plandl ${manifest.version} built (dist/plandl.js)`);

@@ -10,7 +10,13 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 // The rasterizer behind plandl png (resvg with the bundled Roboto), for composing the card and for blog plates.
-import { svgToPng } from "../modules/cli/dist/png.js";
+import { renderPng } from "@plandl/svg/png";
+
+/** A PNG of an SVG, as a Buffer (resvg's bytes, which renderPng types as a Uint8Array). */
+const svgToPng = (svg, options) => {
+  const { png, width, height } = renderPng(svg, options);
+  return { png: Buffer.from(png.buffer, png.byteOffset, png.byteLength), width, height };
+};
 
 export const WIDTH = 1200;
 export const HEIGHT = 630;

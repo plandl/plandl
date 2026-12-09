@@ -1,7 +1,7 @@
 {{ $script := partial "versioned-url.html" "playground.js" }}
 {{ $styles := partial "versioned-url.html" "playground.css" }}
 <link rel="stylesheet" href="{{ $styles }}">
-<link rel="stylesheet" href="{{ partial "versioned-url.html" "plandl-controls.css" }}">
+<link rel="stylesheet" href="{{ partial "versioned-url.html" "viewer.css" }}">
 <div class="plandl-playground">
   <div class="plandl-editor">
     <label for="plandl-editor">PlanDL source</label>
@@ -12,7 +12,6 @@
   </div>
   <div class="plandl-preview">
     <div id="plandl-preview" data-grid-labels="numbers" aria-label="Rendered plan"></div>
-    {{ partial "plandl-controls.html" (dict "turn" true "sourcePanel" "" "editorLink" "" "gridLabels" "numbers") }}
     <p id="plandl-status" aria-live="polite"></p>
     <ul id="plandl-diagnostics"></ul>
   </div>

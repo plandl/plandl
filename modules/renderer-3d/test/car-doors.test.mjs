@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { CAR_DOOR_SPAN, FURNITURE_CLEARANCES, resolvePlan } from "@plandl/core";
-import { buildScene, doorGroup, doorKey, DoorStates, opensForWalkers, swing, WalkWorld } from "@plandl/renderer-3d";
+import { parsePlan } from "@plandl/core/internal";
+import { CAR_DOOR_SPAN, FURNITURE_CLEARANCES, resolvePlan } from "@plandl/core/internal";
+import { buildScene, doorGroup, doorKey, DoorStates, opensForWalkers, swing, WalkWorld } from "@plandl/3d";
 
 const EXAMPLES = new URL("../../../examples/", import.meta.url);
 const parsed = parsePlan(readFileSync(new URL("carport.plandl", EXAMPLES), "utf8"));

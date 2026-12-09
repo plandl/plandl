@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { DOOR_HEAD, FURNITURE_HEIGHTS, POOL_WATER_DROP, resolvePlan, SLAB_THICKNESS, spaceContains, WINDOW_HEAD, WINDOW_SILL } from "@plandl/core";
-import { area, buildScene, clipConvex } from "@plandl/renderer-3d";
+import { parsePlan } from "@plandl/core/internal";
+import { DOOR_HEAD, FURNITURE_HEIGHTS, POOL_WATER_DROP, resolvePlan, SLAB_THICKNESS, spaceContains, WINDOW_HEAD, WINDOW_SILL } from "@plandl/core/internal";
+import { area, buildScene, clipConvex } from "@plandl/3d";
 
 function load(source) {
   const parsed = parsePlan(source);
@@ -161,7 +161,7 @@ test("a door's casing: on both faces of an inner wall, inside only on an outer w
 test("door casings never run into a wall, and the frame alone is what walking meets", async () => {
   for (const name of readdirSync("examples").filter((file) => file.endsWith(".plandl"))) {
     const { planFinder } = await import("@plandl/cli");
-    const { placementOptions } = await import("@plandl/parser");
+    const { placementOptions } = await import("@plandl/core/internal");
     const parsed = parsePlan(readFileSync(`examples/${name}`, "utf8"));
     const finder = await planFinder(`examples/${name}`, parsed.document, { offline: true });
     const scene = buildScene(resolvePlan(parsed.document, parsed.diagnostics, finder ? placementOptions(finder) : undefined));
@@ -214,7 +214,7 @@ test("two storeys: stacked at their elevations, the stair climbs one riser a ste
 
 test("every example builds: closed, non-empty solids with unique names", async () => {
   const { planFinder } = await import("@plandl/cli");
-  const { placementOptions } = await import("@plandl/parser");
+  const { placementOptions } = await import("@plandl/core/internal");
   for (const file of readdirSync("examples").filter((name) => name.endsWith(".plandl"))) {
     const source = readFileSync(`examples/${file}`, "utf8");
     // A site finds its placed plans in the folder next to it, as plandl check does.
@@ -381,9 +381,9 @@ test("an open fence is see-through: a railing panel, which casts no shadow, betw
 
 test("a site's placed plans: every storey in 3D, moved onto the site, and their sunlit floors in their own coordinates", async () => {
   const { hashOf } = await import("@plandl/cli");
-  const { resolveSource } = await import("@plandl/parser");
-  const { sunPatches } = await import("@plandl/renderer-3d");
-  const { renderSvg } = await import("@plandl/renderer");
+  const { resolveSource } = await import("@plandl/core/internal");
+  const { sunPatches } = await import("@plandl/3d");
+  const { renderSvg } = await import("@plandl/svg");
   const house = readFileSync("examples/two-storey.plandl", "utf8");
   const source = ["VERSION 1.0", "GRID LINES_X=[5m,40m] LINES_Y=[5m,40m]", `PLAN NAME=House HASH=${hashOf(house)} X=1 Y=1`].join("\n") + "\n";
   const site = resolveSource(source, (hash) => (hash === hashOf(house) ? { source: house, origin: "two-storey.plandl" } : { missing: "here" })).plan;

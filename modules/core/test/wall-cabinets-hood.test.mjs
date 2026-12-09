@@ -1,10 +1,10 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — kitchen WALL_CABINETs and a cooker HOOD on the wall.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, HOOD_BOTTOM, WALL_CABINET_BOTTOM, resolvePlan, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core";
-import { buildScene } from "@plandl/renderer-3d";
-import { renderSvg } from "@plandl/renderer";
+import { parsePlan } from "@plandl/core/internal";
+import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, HOOD_BOTTOM, WALL_CABINET_BOTTOM, resolvePlan, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core/internal";
+import { buildScene } from "@plandl/3d";
+import { renderSvg } from "@plandl/svg";
 
 const CODES = ["FURNITURE_OVERLAP", "CLEARANCE_BLOCKED", "CLEARANCE_INTO_WALL", "FURNITURE_IN_DOOR_SWING", "HANGS_OVER_WINDOW", "HOOD_NOT_OVER_OVEN"];
 
