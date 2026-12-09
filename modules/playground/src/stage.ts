@@ -1,6 +1,6 @@
 import type { ResolvedPlan } from "@plandl/core";
 import { renderSvg } from "@plandl/renderer";
-import { buildScene, normalizeDegrees, sunPatches, WalkWorld } from "@plandl/renderer-3d";
+import { buildScene, normalizeDegrees, seasonAt, sunPatches, WalkWorld } from "@plandl/renderer-3d";
 import type { Scene3D, SunPatch } from "@plandl/renderer-3d";
 import type { ModelView, PlanViewer3D, ViewOptions } from "@plandl/renderer-3d/viewer";
 import { connectShadingButtons, connectWalkingButtons, showShading, showWalking } from "./controls.js";
@@ -943,8 +943,10 @@ export class PlanStage {
     const options: ViewOptions = { roof: this.look === "outside" };
     if (this.storey !== undefined && this.look === "top") options.storey = this.storey;
     if (this.sun) {
-      const { position, north } = this.panel.state();
+      const { position, north, settings } = this.panel.state();
       options.sun = { azimuth: position.azimuth, altitude: position.altitude, north };
+      // The season follows the day and the latitude (season.ts); without the Sun panel the garden is in summer.
+      options.season = seasonAt(settings.dayOfYear, settings.latitude);
     }
     return options;
   }

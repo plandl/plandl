@@ -199,6 +199,21 @@ export const SHOWER_SHAPES: readonly ShowerShape[] = ["QUADRANT", "PENTAGON", "C
  */
 export type TableShape = "ROUND" | "OVAL";
 export const TABLE_SHAPES: readonly TableShape[] = ["ROUND", "OVAL"];
+/**
+ * TREE TYPE: DECIDUOUS (the default), a broad crown like an oak's or a maple's, bare in winter; CONIFER, an evergreen
+ * cone like a pine's, a spruce's or a fir's; BIRCH, slender, with a white trunk; FRUIT, a small apple or cherry tree
+ * that blossoms in spring; PALM, a bare trunk under a head of fronds, evergreen, for warm places.
+ */
+export type TreeType = "DECIDUOUS" | "CONIFER" | "BIRCH" | "FRUIT" | "PALM";
+export const TREE_TYPES: readonly TreeType[] = ["DECIDUOUS", "CONIFER", "BIRCH", "FRUIT", "PALM"];
+/**
+ * BUSH TYPE: DECIDUOUS (the default), bare in winter; EVERGREEN, such as box, laurel or holly, green all year;
+ * FLOWERING, such as lilac, hydrangea or rhododendron, in flower in spring and early summer.
+ */
+export type BushType = "DECIDUOUS" | "EVERGREEN" | "FLOWERING";
+export const BUSH_TYPES: readonly BushType[] = ["DECIDUOUS", "EVERGREEN", "FLOWERING"];
+/** A TREE's or a BUSH's TYPE. */
+export type PlantType = TreeType | BushType;
 
 export interface FurnitureDefinition extends DefinitionBase {
   kind: "furniture";
@@ -227,6 +242,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
   /** POOL STEPS=START|END: entry steps across that end. Without it the pool has a ladder. */
   steps?: FurnitureEnd;
+  /** TREE or BUSH TYPE, as written; omitted for the default, DECIDUOUS. */
+  plantType?: PlantType;
   /** MIRROR TALL=TRUE: a full-length mirror, hung low enough to see yourself head to foot. */
   tall?: boolean;
   inferred: InferredProperties;
@@ -579,6 +596,8 @@ export interface ResolvedFurniture {
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
   /** POOL: the end with entry steps; omitted for a pool entered by a ladder. */
   steps?: FurnitureEnd;
+  /** TREE or BUSH: its TYPE; omitted for the default, DECIDUOUS. */
+  plantType?: PlantType;
   /** MIRROR TALL=TRUE: a full-length mirror, from MIRROR_TALL_BOTTOM up. Omitted for one hung over a basin or a chest. */
   tall?: boolean;
   /**

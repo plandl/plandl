@@ -18,8 +18,10 @@ import {
   openingInward,
   POOL_WATER_DROP,
   spaceContains,
-  TREE_CROWN_BASE,
+  furnitureHeight,
+  TREE_FORMS,
   TREE_TRUNK,
+  treeType,
   WALL_CABINET_BOTTOM,
   RAILING_HEIGHT,
   SLAB_THICKNESS,
@@ -40,6 +42,7 @@ import { chairsOf, furnitureParts, LocalFrame, mirrorGlass } from "./furniture.j
 import { area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
 import { buildRoofs, buildTerraceRoof } from "./roof.js";
 import type { RoofMaterial, RoofOptions, RoofRegion, RoofSurface } from "./roof.js";
+import type { PlantTag } from "./season.js";
 
 // The 3D model of a plan, as plain data: every solid is a floor polygon (plan millimetres, X right, Y up) raised
 // between two heights (Z up, 0 at the first storey's floor). It is built from the resolved plan, never from the SVG,
@@ -91,6 +94,10 @@ export type Material =
   | "pane"
   | "bloom"
   | "petal"
+  | "evergreen"
+  | "blossom"
+  | "litter"
+  | "birch"
   | "mirror";
 
 /**
@@ -128,6 +135,11 @@ export interface Part {
   bottom: number;
   top: number;
   form?: Form;
+  /**
+   * A part of a plant that changes through the year (season.ts): leaves, blossom, flowers, fallen leaves. The viewer
+   * grows it from and shrinks it back to the tag's point, and colours it, by the season.
+   */
+  plant?: PlantTag;
 }
 
 /**
@@ -1575,7 +1587,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       const line = `@${item.location.line}`;
       const footprint = item.outline ?? item.footprint;
       const ceiling = top - L;
-      const height = FURNITURE_HEIGHTS[item.type];
+      const height = furnitureHeight(item);
       const looks = furnitureParts(item, L, ceiling);
       const parts = looks.main;
       if (item.type === "CAR") {
@@ -1593,15 +1605,16 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         // The water, POOL_WATER_DROP below the deck, filling the hole in the slab down to the slab's underside.
         add({ id: `furniture${line}`, kind: "furniture", material: "water", storey: index, footprint, bottom: L - SLAB_THICKNESS, top: L - POOL_WATER_DROP, parts });
       } else if (item.type === "TREE") {
-        // Its trunk, TREE_TRUNK square at the middle, under a round crown from TREE_CROWN_BASE to its height.
+        // Its trunk, TREE_TRUNK square at the middle, under a round crown from its TYPE's crown base to its height.
+        const base = TREE_FORMS[treeType(item)].crownBase;
         const crown = roundOutline(item.footprint);
         const xs = crown.map((point) => point.x);
         const ys = crown.map((point) => point.y);
         const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
         const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
         const half = TREE_TRUNK / 2;
-        add({ id: `furniture${line}:trunk`, kind: "furniture", material: "wood", storey: index, footprint: rectangle(cx - half, cy - half, cx + half, cy + half), bottom: L, top: L + TREE_CROWN_BASE, parts: looks.trunk ?? [] });
-        add({ id: `furniture${line}`, kind: "furniture", material: "foliage", storey: index, footprint: crown, bottom: L + TREE_CROWN_BASE, top: L + height, parts });
+        add({ id: `furniture${line}:trunk`, kind: "furniture", material: "wood", storey: index, footprint: rectangle(cx - half, cy - half, cx + half, cy + half), bottom: L, top: L + base, parts: looks.trunk ?? [] });
+        add({ id: `furniture${line}`, kind: "furniture", material: "foliage", storey: index, footprint: crown, bottom: L + base, top: L + height, parts });
       } else if (item.type === "BUSH") {
         add({ id: `furniture${line}`, kind: "furniture", material: "foliage", storey: index, footprint: roundOutline(item.footprint), bottom: L, top: L + height, parts });
       } else if (item.type === "HOOKS") {

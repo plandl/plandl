@@ -1229,6 +1229,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         : {}),
       ...(tableShape ? { shape: tableShape } : {}),
       ...(definition.steps ? { steps: definition.steps } : {}),
+      ...(definition.plantType ? { plantType: definition.plantType } : {}),
       location: definition.location
     };
     if (tableShape) {
@@ -1651,6 +1652,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         : {}),
       ...(tableShape ? { shape: tableShape } : {}),
       ...(definition.steps ? { steps: definition.steps } : {}),
+      ...(definition.plantType ? { plantType: definition.plantType } : {}),
       ...(definition.furnitureType === "MIRROR" && definition.tall ? { tall: true } : {}),
       ...(definition.stools ? { stools: { side: definition.stools, count: definition.seats?.value ?? islandSeats(width) } } : {}),
       location: definition.location

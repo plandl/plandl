@@ -146,11 +146,12 @@ LOUNGER WALL=Terrace_TOP OFFSET=6.1m WIDTH=700mm
 LOUNGER WALL=Terrace_TOP OFFSET=7.4m WIDTH=700mm
 
 # Plants are placed from the fence like furniture from a wall. A TREE's WIDTH is its crown, and only its trunk
-# stands on the ground; FLOWERS is a bed WIDTH long and DEPTH deep. With no ROOF line the house gets a hip roof.
-TREE WALL=Garden_BOTTOM OFFSET=9.8m PADDING=300mm WIDTH=3m
+# stands on the ground; TYPE says what kind: a FRUIT tree blossoms in spring, a CONIFER stays green all winter.
+# FLOWERS is a bed WIDTH long and DEPTH deep. With no ROOF line the house gets a hip roof.
+TREE WALL=Garden_BOTTOM OFFSET=9.8m PADDING=300mm WIDTH=3m TYPE=FRUIT
 FLOWERS WALL=Garden_BOTTOM OFFSET=7.2m PADDING=300mm WIDTH=2m DEPTH=1m
 FLOWERS WALL=Garden_BOTTOM OFFSET=1.8m PADDING=300mm WIDTH=2.6m DEPTH=1m
-TREE WALL=Garden_TOP OFFSET=9.8m PADDING=500mm WIDTH=3m
+TREE WALL=Garden_TOP OFFSET=9.8m PADDING=500mm WIDTH=3m TYPE=CONIFER
 FLOWERS WALL=Garden_TOP OFFSET=1m PADDING=300mm WIDTH=7.5m DEPTH=1m
-BUSH WALL=Garden_LEFT OFFSET=6m PADDING=200mm WIDTH=1m
-BUSH WALL=Garden_LEFT OFFSET=8.5m PADDING=200mm WIDTH=1m
+BUSH WALL=Garden_LEFT OFFSET=6m PADDING=200mm WIDTH=1m TYPE=EVERGREEN
+BUSH WALL=Garden_LEFT OFFSET=8.5m PADDING=200mm WIDTH=1m TYPE=FLOWERING

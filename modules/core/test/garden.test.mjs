@@ -320,3 +320,46 @@ test("PLOT, GATE and WALKWAY belong on the first storey", () => {
     "PLOT is on storey Upper, but the plot is the ground the house stands on. Move this line under STOREY NAME=Ground."
   ]]);
 });
+
+// ---------- tree and bush types ----------
+
+test("TREE TYPE and BUSH TYPE say what kind of plant; DECIDUOUS is the default and is not kept", () => {
+  const source = garden(
+    "TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m",
+    "TREE WALL=Garden_TOP OFFSET=6m PADDING=1m WIDTH=3m TYPE=CONIFER",
+    "TREE WALL=Garden_LEFT OFFSET=14m PADDING=300mm WIDTH=2.5m TYPE=FRUIT",
+    "TREE WALL=Garden_RIGHT OFFSET=14m PADDING=300mm WIDTH=2.5m TYPE=BIRCH",
+    "TREE WALL=Garden_BOTTOM OFFSET=0 PADDING=0 WIDTH=3m TYPE=PALM",
+    "BUSH WALL=Garden_LEFT OFFSET=8m PADDING=300mm WIDTH=1.2m TYPE=EVERGREEN",
+    "BUSH WALL=Garden_RIGHT OFFSET=8m PADDING=300mm WIDTH=1.2m TYPE=FLOWERING",
+    "BUSH WALL=Garden_RIGHT OFFSET=10m PADDING=300mm WIDTH=1.2m TYPE=DECIDUOUS"
+  );
+  assert.deepEqual(warnings(source), []);
+  const types = resolve(source).furniture.map((item) => [item.type, item.plantType]);
+  assert.deepEqual(types, [["TREE", undefined], ["TREE", "CONIFER"], ["TREE", "FRUIT"], ["TREE", "BIRCH"], ["TREE", "PALM"], ["BUSH", "EVERGREEN"], ["BUSH", "FLOWERING"], ["BUSH", undefined]]);
+});
+
+test("an unknown TYPE lists the types, suggests the closest, and turns a tree's common name into its TYPE", () => {
+  assert.deepEqual(errors(garden("TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m TYPE=CONIFR")), [[
+    "INVALID_PARAMETER", "TREE TYPE must be DECIDUOUS, CONIFER, BIRCH, FRUIT or PALM; DECIDUOUS is the default. Did you mean CONIFER?"
+  ]]);
+  assert.deepEqual(errors(garden("TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m TYPE=PINE")), [[
+    "INVALID_PARAMETER", "TREE TYPE must be DECIDUOUS, CONIFER, BIRCH, FRUIT or PALM; DECIDUOUS is the default. Write TYPE=CONIFER for a pine."
+  ]]);
+  assert.deepEqual(errors(garden("TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m TYPE=APPLE")), [[
+    "INVALID_PARAMETER", "TREE TYPE must be DECIDUOUS, CONIFER, BIRCH, FRUIT or PALM; DECIDUOUS is the default. Write TYPE=FRUIT for an apple."
+  ]]);
+  assert.deepEqual(errors(garden("BUSH WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=1m TYPE=LILAC")), [[
+    "INVALID_PARAMETER", "BUSH TYPE must be DECIDUOUS, EVERGREEN or FLOWERING; DECIDUOUS is the default. Write TYPE=FLOWERING for a lilac."
+  ]]);
+  // A bush is not a tree: a tree's TYPE on a bush is wrong, and the other way round.
+  assert.equal(errors(garden("BUSH WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=1m TYPE=CONIFER"))[0][0], "INVALID_PARAMETER");
+  assert.equal(errors(garden("TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m TYPE=EVERGREEN"))[0][1].endsWith("Write TYPE=CONIFER for an evergreen."), true);
+  // Other furniture takes no TYPE.
+  assert.equal(errors(garden("BARBECUE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=600mm TYPE=GAS"))[0][0], "UNKNOWN_PARAMETER");
+});
+
+test("a tree's TYPE turns with the plan", () => {
+  const turned = orientSource(garden("TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m TYPE=CONIFER"), 1);
+  assert.match(turned, /^TREE WALL=Garden_RIGHT OFFSET=7000mm PADDING=1m WIDTH=4m TYPE=CONIFER$/m);
+});

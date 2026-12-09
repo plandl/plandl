@@ -154,6 +154,17 @@ export class SkyDome {
     this.antiLight.value = anti.light;
   }
 
+  /**
+   * A hazier, paler sky in the cold (0 to 1, Season.cold): more turbid air, less of the deep blue, more cloud. The
+   * summer sky at 0.
+   */
+  setHaze(cold: number): void {
+    const uniforms = this.material.uniforms;
+    uniforms["turbidity"]!.value = 3 + 5 * cold;
+    uniforms["rayleigh"]!.value = 1.2 - 0.5 * cold;
+    uniforms["cloudCoverage"]!.value = 0.35 + 0.3 * cold;
+  }
+
   /** The sun the sky is lit by, as a unit vector towards it in the model's axes (Z up). */
   get sun(): { x: number; y: number; z: number } {
     const sun = this.material.uniforms["sunPosition"]!.value as Vector3;
