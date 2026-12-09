@@ -31,8 +31,10 @@ import type { Look, SunView } from "./view-state.js";
 // menu sets it. Outside shows the whole house, its roofs on, and keeps the storey for when Top comes back. "Walk" puts
 // you inside, at eye height, with a hint along the model's top edge on how to move, shown for a few seconds with a
 // mouse and not at all on a touch screen. Where there is something to choose, the houses of a site or the storeys of a
-// house (walk-choices.ts), Walk opens a menu of them over itself, and the ▾ beside it opens that menu again while you
-// walk. Esc, Walk again, or Top or Outside stop walking, back to the mode you came from or the one clicked; choosing a
+// house (walk-choices.ts), Walk opens a menu of them over itself. The ▾ beside it opens that menu, while you walk too;
+// its first choice, "Outside, at the front door", puts you on the ground a few metres in front of the way in, facing
+// it (on a site, the house's you are in, or the site's gate), and where there is nothing else to choose "Inside" goes
+// back in as Walk does. Esc, Walk again, or Top or Outside stop walking, back to the mode you came from or the one clicked; choosing a
 // storey in Top's menu stops walking too, flying out to Top.
 // A press on the 2D drawing walks in there (walk-press.ts): on a floor someone could stand on, a person shows with the
 // way they look; dragging turns them, and letting go turns 3D on and flies down from Top to their eyes, on the storey
@@ -523,6 +525,7 @@ export class PlanStage {
     const walking = this.viewer?.isWalking === true;
     const house = walking ? this.walkHouse ?? onlyHouse(plan) : onlyHouse(plan);
     const storey = walking ? this.currentStorey() : undefined;
+    const outdoors = walking && this.viewer?.isOutdoors === true;
     // A house walks you in at once, on the storey you are on (or the one Top shows), and the menu stays open on its
     // storeys, if it has two or more; a storey walks you there and closes the menu.
     const houses = walkHouses(plan).map(({ name, label }, index) =>
@@ -538,12 +541,34 @@ export class PlanStage {
       })
     );
     const storeys = walkStoreys(plan, house).map(({ index, label }) =>
-      menuItem(label, storey === index, () => {
+      menuItem(label, storey === index && !outdoors, () => {
         this.openMenu();
         this.walkInto(house, index);
       })
     );
-    this.walkMenu.replaceChildren(...menuSection(this.walkMenu, "House", houses), ...menuSection(this.walkMenu, "Storey", storeys));
+    // Outside, at the way in of the house you are in, or with none chosen on a site at its gate or any house's door.
+    const gate = house === undefined && this.sceneOf(plan).entrances.some((entrance) => entrance.id.startsWith("gate@"));
+    const where = [menuItem(gate ? "Outside, at the gate" : "Outside, at the front door", outdoors, () => {
+      this.openMenu();
+      this.walkOutside(house);
+    })];
+    // With no houses or storeys to go in by, Inside does it.
+    if (houses.length === 0 && storeys.length === 0) {
+      where.push(menuItem("Inside", walking && !outdoors, () => {
+        this.openMenu();
+        this.walkInto(house, 0);
+      }));
+    }
+    this.walkMenu.replaceChildren(...menuSection(this.walkMenu, "Where", where), ...menuSection(this.walkMenu, "House", houses), ...menuSection(this.walkMenu, "Storey", storeys));
+  }
+
+  /** Walks in from outside, at the way in of a house (on a site) or of the plan (PlanViewer3D.walkOutside). */
+  private walkOutside(house: string | undefined): void {
+    if (!this.viewer || !this.plan) return;
+    if (!this.viewer.walkOutside(house)) return;
+    this.walkHouse = house ?? this.viewer.walkingHouse;
+    this.walkStorey = 0;
+    this.showModes();
   }
 
   /**
@@ -650,11 +675,12 @@ export class PlanStage {
     const site = this.plan?.storeys === undefined && (this.plan?.plans?.length ?? 0) > 0;
     this.topMore.title = `Choose the storey to look down on${site ? ", on every house" : ""}: the model is cut away above it`;
     this.topMore.setAttribute("aria-label", this.topMore.title);
-    this.walkMore.hidden = !asks;
-    if (!asks && !this.walkMenu.hidden) this.openMenu();
+    // Outside, at the front door, is always there to choose.
+    this.walkMore.hidden = this.plan === undefined;
+    if (this.walkMore.hidden && !this.walkMenu.hidden) this.openMenu();
     const houses = this.plan !== undefined && walkHouses(this.plan).length > 0;
     const where = houses ? "the house and the storey" : "the storey";
-    this.walkMore.title = `Choose ${where} to walk in`;
+    this.walkMore.title = asks ? `Choose where to walk: outside, or ${where}` : "Choose where to walk: outside, or inside";
     this.walkMore.setAttribute("aria-label", this.walkMore.title);
     if (asks && !walking) {
       this.walkButton.setAttribute("aria-haspopup", "menu");

@@ -60,6 +60,7 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 | 1700mm | `HOOKS`: a board on the wall with the hooks 1600mm up and coats hanging to 900mm; the floor under them is free |
 | 1700mm | `HOOD`: a chimney cooker hood, its canopy from 1550mm up (650mm over the hob), its chimney on up to the ceiling |
 | 1850mm | `FRIDGE` |
+| 1950mm | `MIRROR`: its glass from 1150mm up, over a basin; a full-length one (`TALL=TRUE`) from 300mm to 2000mm |
 | 2000mm | `SHOWER` (a 100mm tray under a glass enclosure) |
 | 2100mm | `WARDROBE` |
 | 2170mm | `WALL_CABINET`: kitchen wall units 720mm tall, hung from 1450mm up (550mm over the worktop); the worktop under them is free |
@@ -99,6 +100,7 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `FRIDGE` | 700mm | 600–700mm |
 | `OVEN` | 600mm | 600mm |
 | `HOOD` | 500mm | 600–900mm (600, 700 and 900mm hoods are standard); at least as wide as the `OVEN` (hob) under it; a chimney hood is 450–500mm deep |
+| `MIRROR` | 25mm | 400–1200mm; over a basin about as wide as the basin, 500–900mm, and 800mm tall; `TALL=TRUE` a full-length mirror 400–600mm wide and 1700mm tall; 20–30mm deep with its frame |
 | `SOFA` | 900mm | 1800–2600mm; a `CORNER` or `CHAISE` sofa 2400–3000mm, its deeper end reaching `RETURN` from the wall (1700mm for a corner, 1600mm for a chaise) |
 | `ARMCHAIR` | 850mm | 800–950mm |
 | `TV_STAND` | 450mm | 1200–2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen |
@@ -140,6 +142,7 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `SHOWER`, `BATHTUB` | 700mm | in front, to step out and dry off; a shaped shower keeps the smaller space below instead |
 | `WARDROBE` | 900mm | in front, for the open doors |
 | `WALL_CABINET`, `HOOD` | none | they hang on the wall over the worktop and the hob, whose work aisle serves them; they may hang in any clearance but a door's landing |
+| `MIRROR` | none | it hangs flat on the wall and takes no floor, so it hangs over a `SINK` (basin), a `CABINET` or a `DESK`, and in any clearance |
 | `HOOKS` | 700mm | in front: coats hang about 300mm out from the wall, and you stand in front of them to take one; a `SHOE_BENCH` or `BENCH` on the same wall may stand under the hooks and in this clearance |
 | `SHOE_BENCH` | 600mm | in front, for legs and to bend down to your shoes |
 | `WASHER` | 900mm | in front, to load it |
@@ -192,6 +195,17 @@ A `WALL_CABINET` is a run of kitchen wall units and a `HOOD` a chimney cooker ho
 | Hood width | 600–900mm | at least as wide as the hob (`HOOD_NOT_OVER_OVEN`); 600, 700 and 900mm are standard |
 | Hood depth | 500mm | a chimney hood's canopy is 450–500mm deep |
 | Hood underside | 1550mm | 650mm over the hob: hood makers ask 650–750mm over a gas hob and 550–650mm over an electric or induction one; the NKBA 24–30in (610–760mm) |
+
+### Mirrors
+
+A [`MIRROR`](../language/#mirrors) hangs flat on the wall, so it takes no floor and keeps no clearance. It overlaps only tall furniture and other pieces on the wall, except a full-length one, which comes down almost to the floor, and `plandl check` keeps every mirror off a window and a doorway on its wall.
+
+| Setting | Value | Why |
+|---|---:|---|
+| Depth | 25mm | 4–6mm glass on a backing, 20–30mm deep in its frame |
+| Glass, over a basin | 1150–1950mm | its bottom 1.1–1.2m up, over a 900mm basin, and its middle at about eye height (1.5–1.6m), so it shows the face of a tall adult and of a child |
+| Glass, full length (`TALL=TRUE`) | 300–2000mm | a full-length mirror is 1.5–1.8m tall, hung 250–350mm off the floor, so it shows a standing person head to foot |
+| Width | 400–1200mm | about the basin's width over a basin; 400–600mm at full length |
 
 ### Carports and cars
 

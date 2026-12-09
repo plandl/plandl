@@ -9,6 +9,7 @@ import {
   DirectionalLight,
   HalfFloatType,
   DoubleSide,
+  Frustum,
   FrontSide,
   Group,
   HemisphereLight,
@@ -32,6 +33,7 @@ import {
 } from "three";
 import type { Camera, Object3D, Texture } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
@@ -40,7 +42,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { hash, planarUvs, prism, shaped, triangles } from "./mesh.js";
 import type { MeshSink } from "./mesh.js";
 import type { Point } from "@plandl/core";
-import type { Material, Part, Scene3D, Solid } from "./scene.js";
+import type { Material, MirrorGlass, Part, Scene3D, Solid } from "./scene.js";
 import { DOOR_SWING, DoorStates, doorGroup, doorKey, opensForWalkers, swing, swingEase } from "./doors.js";
 import { kelvinColour, LAMP_TEMPERATURE, lampsOn, skyLight, sunColour, sunStrength } from "./daylight.js";
 import type { SkyLight } from "./daylight.js";
@@ -158,7 +160,9 @@ const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; meta
   evergreen: { colour: "#3f6b3c", roughness: 0.9 },
   blossom: { colour: "#ffffff", roughness: 0.8 },
   litter: { colour: "#ffffff", roughness: 1 },
-  birch: { colour: "#ebe7df", roughness: 0.75 }
+  birch: { colour: "#ebe7df", roughness: 0.75 },
+  // Silvered glass: from outside and from above it shows the soft studio light; walking, the room (MIRROR_LIMIT).
+  mirror: { colour: "#e4eaee", roughness: 0.04, metalness: 1, bounce: 1.6 }
 };
 
 /** Parts of plants that change with the seasons (season-look.ts), by material. */
@@ -172,9 +176,62 @@ const PLANT_ROLES: Readonly<Partial<Record<Material, PlantRole>>> = {
 };
 
 /** Materials that are never outdoors, or are a cut through a wall: no snow on them, so they need no cover test. */
-const NO_SNOW: ReadonlySet<Material> = new Set(["wall-top", "inner-wall", "floor", "tile", "ceiling", "linen", "sanitary", "glass", "pane", "railing", "water", "blossom", "litter", "bloom", "petal", "brake", "lens", "tint", "soffit"]);
+const NO_SNOW: ReadonlySet<Material> = new Set(["wall-top", "inner-wall", "floor", "tile", "ceiling", "linen", "sanitary", "glass", "pane", "railing", "water", "blossom", "litter", "bloom", "petal", "brake", "lens", "tint", "soffit", "mirror"]);
 /** Faceted, like clumps of leaves. */
 const FACETED: ReadonlySet<Material> = new Set(["foliage", "leaf", "evergreen", "blossom"]);
+
+/**
+ * Mirrors while walking: each one near enough and facing the walker shows the room, drawn again from behind its glass
+ * (three.js Reflector), at most this many at once, the nearest in view first, as a share of the canvas's resolution.
+ * Each costs a second drawing of the scene, so a phone reflects one, at half the resolution. The rest, and every mirror
+ * seen from outside or from above, show the studio light on silvered glass (the "mirror" material).
+ */
+const MIRROR_LIMIT = { desktop: 2, phone: 1 };
+const MIRROR_RESOLUTION = { desktop: 0.75, phone: 0.5 };
+/** How far away a mirror still reflects, and how far above or below the eyes it may hang, m. */
+const MIRROR_RANGE = 9;
+const MIRROR_LEVEL = 1.2;
+/** The glass's tint: a mirror gives back about 90% of the light, a little green as silvered float glass is. */
+const MIRROR_TINT = new Color(0.88, 0.91, 0.9);
+
+/** The Reflector's shader with its reflection only tinted: the stock one's overlay blend washes out light colours. */
+const MIRROR_SHADER = {
+  name: "MirrorShader",
+  uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
+  vertexShader: /* glsl */ `
+    uniform mat4 textureMatrix;
+    varying vec4 vUv;
+    #include <common>
+    #include <logdepthbuf_pars_vertex>
+    void main() {
+      vUv = textureMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      #include <logdepthbuf_vertex>
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform vec3 color;
+    uniform sampler2D tDiffuse;
+    varying vec4 vUv;
+    #include <logdepthbuf_pars_fragment>
+    void main() {
+      #include <logdepthbuf_fragment>
+      vec4 base = texture2DProj(tDiffuse, vUv);
+      gl_FragColor = vec4(base.rgb * color, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+};
+
+/** One mirror's reflection, drawn only while it is among the nearest in view (aimMirrors). */
+interface Reflection {
+  glass: MirrorGlass;
+  mesh: Reflector;
+  centre: Vector3;
+  normal: Vector3;
+}
+
+/** True while a mirror draws its reflection: a mirror seen in another keeps the reflection it last drew. */
+let reflecting = false;
 
 const SEE_THROUGH: ReadonlySet<Material> = new Set(["glass", "pane", "railing", "water"]);
 
@@ -419,6 +476,9 @@ export class PlanViewer3D {
   private readonly glowMaterial: MeshBasicMaterial;
   // Set by the device, not by the Shading choice: changing the number of lights recompiles every material's shader.
   private readonly lampLimit = deviceWantsOcclusion() ? LAMP_LIMIT.desktop : LAMP_LIMIT.phone;
+  private readonly mirrorLimit = deviceWantsOcclusion() ? MIRROR_LIMIT.desktop : MIRROR_LIMIT.phone;
+  private readonly mirrorResolution = deviceWantsOcclusion() ? MIRROR_RESOLUTION.desktop : MIRROR_RESOLUTION.phone;
+  private reflections: Reflection[] = [];
   private readonly ghost = new MeshStandardMaterial({ colorWrite: false, depthWrite: false, shadowSide: FrontSide });
   private buckets: Bucket[] = [];
   /** The plants' leaves, blossom and flowers, which change with the season; and the season they show. */
@@ -584,6 +644,17 @@ export class PlanViewer3D {
     return this.walking !== undefined;
   }
 
+  /** On a site, the house walked into or to last (its PLAN line's NAME); else undefined. */
+  get walkingHouse(): string | undefined {
+    return this.walking?.plan;
+  }
+
+  /** Whether the walker stands out of doors: on the ground, a lawn, a walkway or a terrace (WalkWorld.outdoors). */
+  get isOutdoors(): boolean {
+    const walking = this.walking;
+    return walking !== undefined && walking.world.outdoors(walking.walker.x, walking.walker.y, walking.walker.z);
+  }
+
   /**
    * Walks into the model on a storey (index, lowest first): the camera goes to eye height in its biggest room, every
    * storey and the roof are shown, and doors stand open. On a site, `plan` names the placed plan to walk into (its PLAN
@@ -602,7 +673,28 @@ export class PlanViewer3D {
     const floor = at ? new WalkWorld(this.model).standAt(at.x, at.y, storey, at.ground) : undefined;
     const walker = (at && floor !== undefined ? { x: at.x, y: at.y, z: floor, heading: at.heading, pitch: 0 } : undefined)
       ?? (house !== undefined ? world.start(storey, house) ?? world.start(0, house) : undefined) ?? world.start(storey) ?? world.start(0);
-    if (!walker) return false;
+    return walker ? this.walkTo(world, walker, house) : false;
+  }
+
+  /**
+   * Walks in from outside: on the ground a few metres in front of the house's way in, facing it (WalkWorld.entrance).
+   * On a site, `plan` names the house (its PLAN line's NAME); without it, the site's gate, or the most fitting way into
+   * any house. While walking, the camera flies there, as startWalk's does. False when there is nowhere outside to stand.
+   */
+  walkOutside(plan?: string): boolean {
+    if (!this.model) return false;
+    const world = this.walkWorld(this.model);
+    // The way in is found with every door open, as they are once walking.
+    const spot = new WalkWorld(this.model).entrance(plan);
+    if (!spot) return false;
+    const { house, ...walker } = spot;
+    return this.walkTo(world, walker, plan ?? house);
+  }
+
+  /** Puts the walker down in `world` (in placed plan `house`, on a site), flying there from the view or the walk now. */
+  private walkTo(world: WalkWorld, walker: Walker, house: string | undefined): boolean {
+    if (!this.model) return false;
+    const current = this.walking;
     if (current) cancelAnimationFrame(current.loop);
     // Chosen while still flying in from outside, the model stays as it was until the camera lands.
     const arriving = !current || current.arriving === true;
@@ -620,13 +712,15 @@ export class PlanViewer3D {
     if (current) {
       // Already inside: fly to the other storey, up and over the roofs to another house, or straight there with
       // reduced motion. From the house walked in or flown to so far.
+      // Between indoors and out, over the roofs too, rather than through a wall.
       const from = world.planAt(current.walker.x, current.walker.y) ?? current.plan;
+      const over = from !== house || world.outdoors(current.walker.x, current.walker.y, current.walker.z) !== world.outdoors(walker.x, walker.y, walker.z);
       if (reducedMotion()) {
         this.cancelFlight();
         this.camera.fov = WALK_FOV;
         this.camera.updateProjectionMatrix();
         land();
-      } else this.flyWalk(walker, from === house ? undefined : { top: this.model.bounds.max.z / 1000 }, land);
+      } else this.flyWalk(walker, over ? { top: this.model.bounds.max.z / 1000 } : undefined, land);
       return true;
     }
     // From outside: fly down to the walker's eyes with the model as it was, then put the roof on and open the doors.
@@ -1170,6 +1264,7 @@ export class PlanViewer3D {
     }
     this.shownSeason = undefined;
     this.buildLights(model);
+    this.buildMirrors(model);
     this.buildDoors(model);
     this.aimDoors(this.walking !== undefined && !this.walking.arriving, true);
     const { min, max } = model.bounds;
@@ -1286,6 +1381,81 @@ export class PlanViewer3D {
     }
     this.glow = this.patches(model.glows, this.glowMaterial);
     this.beams = this.patches(model.beams, this.beamMaterial);
+  }
+
+  /**
+   * A reflection in front of each mirror's glass, hidden until walking brings the mirror near (aimMirrors). Its plane
+   * faces into the room, 1mm proud of the glass.
+   */
+  private buildMirrors(model: Scene3D): void {
+    this.dropMirrors();
+    const size = this.mirrorSize();
+    this.reflections = model.mirrors.map((glass) => {
+      const width = Math.hypot(glass.end.x - glass.start.x, glass.end.y - glass.start.y) / 1000;
+      const height = (glass.top - glass.bottom) / 1000;
+      const mesh = new Reflector(new PlaneGeometry(width, height), { textureWidth: size.x, textureHeight: size.y, color: MIRROR_TINT, shader: MIRROR_SHADER, multisample: 0 });
+      const normal = new Vector3(glass.normal.x, glass.normal.y, 0);
+      const centre = new Vector3((glass.start.x + glass.end.x) / 2000, (glass.start.y + glass.end.y) / 2000, (glass.bottom + glass.top) / 2000).addScaledVector(normal, 0.001);
+      mesh.position.copy(centre);
+      mesh.up.set(0, 0, 1);
+      mesh.lookAt(centre.clone().add(normal));
+      mesh.userData.reflection = true;
+      mesh.visible = false;
+      const render = mesh.onBeforeRender;
+      mesh.onBeforeRender = (...args) => {
+        if (reflecting) return;
+        reflecting = true;
+        try {
+          render.apply(mesh, args);
+        } finally {
+          reflecting = false;
+        }
+      };
+      this.scene.add(mesh);
+      return { glass, mesh, centre, normal };
+    });
+  }
+
+  private dropMirrors(): void {
+    for (const { mesh } of this.reflections) {
+      this.scene.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.dispose();
+    }
+    this.reflections = [];
+  }
+
+  /** The resolution a reflection is drawn at: a share of the canvas's. */
+  private mirrorSize(): Vector2 {
+    const size = this.renderer.getDrawingBufferSize(new Vector2());
+    return new Vector2(Math.max(64, Math.round(size.x * this.mirrorResolution)), Math.max(64, Math.round(size.y * this.mirrorResolution)));
+  }
+
+  /**
+   * Walking, shows the reflection of the nearest mirrors in view that face the walker, on their level, up to the
+   * limit; hides every other one, and all of them from outside, where the glass shows the studio light instead.
+   */
+  private aimMirrors(): void {
+    if (this.reflections.length === 0) return;
+    const walking = this.walking !== undefined && !landing(this.walking);
+    const eye = this.camera.position;
+    let chosen: Reflection[] = [];
+    if (walking) {
+      this.camera.updateMatrixWorld();
+      const frustum = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+      chosen = this.reflections
+        .filter((reflection) => {
+          const { glass, centre, normal } = reflection;
+          const facing = eye.clone().sub(centre).dot(normal) > 0.05;
+          const level = eye.z > glass.bottom / 1000 - MIRROR_LEVEL && eye.z < glass.top / 1000 + MIRROR_LEVEL;
+          if (!reflection.mesh.geometry.boundingSphere) reflection.mesh.geometry.computeBoundingSphere();
+          const sphere = reflection.mesh.geometry.boundingSphere!.clone().applyMatrix4(reflection.mesh.matrixWorld);
+          return facing && level && eye.distanceTo(centre) < MIRROR_RANGE && frustum.intersectsSphere(sphere);
+        })
+        .sort((a, b) => eye.distanceTo(a.centre) - eye.distanceTo(b.centre))
+        .slice(0, this.mirrorLimit);
+    }
+    for (const reflection of this.reflections) reflection.mesh.visible = chosen.includes(reflection);
   }
 
   /**
@@ -1426,7 +1596,9 @@ export class PlanViewer3D {
       const world = this.walkWorld(this.model);
       const level = this.model.storeys[view.walk.storey]?.elevation ?? this.model.storeys[0]?.elevation ?? 0;
       const floor = world.floorAt(view.walk.x, view.walk.y, level);
-      const free = Math.abs(floor - level) <= 1 && world.clear(view.walk.x, view.walk.y, floor);
+      // On that storey's floor, or outside on the ground round the first storey, in the yard.
+      const outside = view.walk.storey === 0 && floor === this.model.ground && world.inYard(view.walk.x, view.walk.y);
+      const free = (Math.abs(floor - level) <= 1 || outside) && world.clear(view.walk.x, view.walk.y, floor);
       const start = free ? { x: view.walk.x, y: view.walk.y, z: floor } : world.start(view.walk.storey) ?? world.start(0);
       if (start) {
         const was = this.walking !== undefined;
@@ -1482,6 +1654,8 @@ export class PlanViewer3D {
     if (width === 0 || height === 0) return;
     this.renderer.setSize(width, height, false);
     this.composer?.setSize(width, height);
+    const mirror = this.mirrorSize();
+    for (const { mesh } of this.reflections) mesh.getRenderTarget().setSize(mirror.x, mirror.y);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.render();
@@ -1496,6 +1670,7 @@ export class PlanViewer3D {
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
       this.sky.follow(this.camera.position);
+      this.aimMirrors();
       // The same shading in every frame, as while walking: dropping it while the model turns made it flicker on and off.
       if (this.occlusion) this.withOcclusion().render();
       else this.renderer.render(this.scene, this.camera);
@@ -1542,7 +1717,7 @@ export class PlanViewer3D {
     const skip = (object: Object3D): boolean => {
       if (!(object instanceof Mesh)) return false;
       const material = object.material as MeshStandardMaterial;
-      return material === this.ghost || material.transparent || object === this.sky.mesh;
+      return material === this.ghost || material.transparent || object === this.sky.mesh || object.userData.reflection === true;
     };
     const occlusion = new SolidOcclusion(this.scene, this.camera, width, height, skip);
     occlusion.updateGtaoMaterial({ radius: 0.5, distanceExponent: 1, thickness: 1, scale: 1.4, samples: 16 });
@@ -1593,6 +1768,7 @@ export class PlanViewer3D {
     this.glowMaterial.map?.dispose();
     this.glowMaterial.dispose();
     for (const { light } of this.lamps) light.dispose();
+    this.dropMirrors();
     this.environment.dispose();
     this.sky.dispose();
     this.dropOcclusion();

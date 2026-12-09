@@ -103,6 +103,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, ...SHOWER_SHAPES], inferred: ["DEPTH"] };
   if (command === "POOL") return { explicit: [...FURNITURE_FIELDS, "STEPS"], inferred: ["DEPTH"] };
   if (command === "ISLAND") return { explicit: [...FURNITURE_FIELDS, "STOOLS", "SEATS"], inferred: ["DEPTH"] };
+  if (command === "MIRROR") return { explicit: [...FURNITURE_FIELDS, "TALL"], inferred: ["DEPTH"] };
   // A TREE or BUSH is round, WIDTH across, so it takes no DEPTH; TYPE says what kind it is.
   if (command === "TREE" || command === "BUSH") return { explicit: [...FURNITURE_FIELDS.filter((field) => field !== "DEPTH"), "TYPE"], inferred: [] };
   if ((FURNITURE_TYPES as readonly string[]).includes(command)) return { explicit: FURNITURE_FIELDS, inferred: ["DEPTH"] };
@@ -889,6 +890,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   if (fields.SEATS !== undefined && fields.STOOLS === undefined) {
     parser.error("MISSING_PARAMETER", "ISLAND SEATS is how many stools stand at it: write STOOLS=FRONT or STOOLS=BACK too, the side they stand at.", keywordToken);
   }
+  // MIRROR TALL=TRUE: a full-length mirror, hung from low on the wall; without it, one over a basin or a chest.
+  const tall = stringValue(fields.TALL);
+  if (fields.TALL !== undefined && tall !== "TRUE" && tall !== "FALSE") invalid("TALL", "TRUE or FALSE: TRUE makes a full-length mirror");
   if (fields.CORNER !== undefined && fields.CHAISE !== undefined) {
     parser.error("CONFLICTING_PARAMETERS", "SOFA takes CORNER or CHAISE, not both.", keywordToken);
   }
@@ -917,6 +921,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     ...((keyword === "TREE" || keyword === "BUSH") && plantType && plantType !== "DECIDUOUS" ? { plantType: plantType as FurnitureDefinition["plantType"] } : {}),
     ...(stools === "FRONT" || stools === "BACK" ? { stools } : {}),
     ...(seats ? { seats } : {}),
+    ...(tall === "TRUE" ? { tall: true } : {}),
     inferred,
     location
   };
