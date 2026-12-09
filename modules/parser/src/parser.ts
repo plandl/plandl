@@ -1,4 +1,4 @@
-import { BARE_WORD, didYouMean, DOOR_TYPES, TERRACE_ROOF_TYPE, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, formatString, FURNITURE_TYPES, isBareWord, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, TABLE_SHAPES, SUPPORTED_VERSIONS } from "@plandl/core";
+import { BARE_WORD, BUSH_TYPES, didYouMean, DOOR_TYPES, TREE_TYPES, TERRACE_ROOF_TYPE, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, formatString, FURNITURE_TYPES, isBareWord, ROOM_TYPES, SHOWER_SHAPES, SPEC_VERSION, TABLE_SHAPES, SUPPORTED_VERSIONS } from "@plandl/core";
 import type {
   Definition,
   Diagnostic,
@@ -64,6 +64,19 @@ export function parameterNames(): string[] {
   return [...names].sort();
 }
 
+/** Kinds of tree and bush by their common names, and the TYPE each is written as. */
+const TREE_NAMES: Readonly<Record<string, string>> = {
+  PINE: "CONIFER", SPRUCE: "CONIFER", FIR: "CONIFER", CEDAR: "CONIFER", CYPRESS: "CONIFER", LARCH: "CONIFER", YEW: "CONIFER", EVERGREEN: "CONIFER",
+  OAK: "DECIDUOUS", MAPLE: "DECIDUOUS", BEECH: "DECIDUOUS", ASH: "DECIDUOUS", LIME: "DECIDUOUS", LINDEN: "DECIDUOUS", ELM: "DECIDUOUS", ROWAN: "DECIDUOUS", CHESTNUT: "DECIDUOUS", WILLOW: "DECIDUOUS", POPLAR: "DECIDUOUS",
+  APPLE: "FRUIT", CHERRY: "FRUIT", PEAR: "FRUIT", PLUM: "FRUIT", APRICOT: "FRUIT", PEACH: "FRUIT", ORCHARD: "FRUIT", BLOSSOM: "FRUIT",
+  ASPEN: "BIRCH", PALMTREE: "PALM", COCONUT: "PALM"
+};
+const BUSH_NAMES: Readonly<Record<string, string>> = {
+  BOX: "EVERGREEN", BOXWOOD: "EVERGREEN", LAUREL: "EVERGREEN", HOLLY: "EVERGREEN", YEW: "EVERGREEN", CONIFER: "EVERGREEN",
+  LILAC: "FLOWERING", HYDRANGEA: "FLOWERING", RHODODENDRON: "FLOWERING", AZALEA: "FLOWERING", ROSE: "FLOWERING", FORSYTHIA: "FLOWERING", BLOSSOM: "FLOWERING", FLOWERS: "FLOWERING"
+};
+const article = (word: string): string => `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
+
 /** A plan's hash, its plandl.com id: base58 (no 0, O, I or l) of a SHA-256, so at most 44 characters. */
 const PLAN_HASH = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
@@ -90,8 +103,8 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, ...SHOWER_SHAPES], inferred: ["DEPTH"] };
   if (command === "POOL") return { explicit: [...FURNITURE_FIELDS, "STEPS"], inferred: ["DEPTH"] };
   if (command === "ISLAND") return { explicit: [...FURNITURE_FIELDS, "STOOLS", "SEATS"], inferred: ["DEPTH"] };
-  // A TREE or BUSH is round, WIDTH across, so it takes no DEPTH.
-  if (command === "TREE" || command === "BUSH") return { explicit: FURNITURE_FIELDS.filter((field) => field !== "DEPTH"), inferred: [] };
+  // A TREE or BUSH is round, WIDTH across, so it takes no DEPTH; TYPE says what kind it is.
+  if (command === "TREE" || command === "BUSH") return { explicit: [...FURNITURE_FIELDS.filter((field) => field !== "DEPTH"), "TYPE"], inferred: [] };
   if ((FURNITURE_TYPES as readonly string[]).includes(command)) return { explicit: FURNITURE_FIELDS, inferred: ["DEPTH"] };
   return undefined;
 }
@@ -851,6 +864,16 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (at !== "START" && at !== "END") invalid(shape, "START or END, the end of the sofa it stands at");
     else wing = { shape, at };
   }
+  // TREE TYPE=CONIFER and the like, BUSH TYPE=EVERGREEN: what kind of plant. Common names of trees get their TYPE.
+  const plantType = stringValue(fields.TYPE);
+  if (fields.TYPE !== undefined && (keyword === "TREE" || keyword === "BUSH")) {
+    const types: readonly string[] = keyword === "TREE" ? TREE_TYPES : BUSH_TYPES;
+    if (!plantType || !types.includes(plantType)) {
+      const named = keyword === "TREE" ? TREE_NAMES[plantType ?? ""] : BUSH_NAMES[plantType ?? ""];
+      const hint = named ? ` Write TYPE=${named} for ${article(plantType!.toLowerCase())}.` : didYouMean(plantType ?? "", types);
+      parser.error("INVALID_PARAMETER", `${keyword} TYPE must be ${types.slice(0, -1).join(", ")} or ${types.at(-1)}; ${types[0]} is the default.${hint}`, keywordToken);
+    }
+  }
   // POOL STEPS=START|END: entry steps across that end of the pool; without it, a ladder.
   const steps = stringValue(fields.STEPS);
   if (fields.STEPS !== undefined && steps !== "START" && steps !== "END") invalid("STEPS", "START or END, the end of the pool with the entry steps");
@@ -891,6 +914,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     reach,
     enclosure,
     ...(steps === "START" || steps === "END" ? { steps } : {}),
+    ...((keyword === "TREE" || keyword === "BUSH") && plantType && plantType !== "DECIDUOUS" ? { plantType: plantType as FurnitureDefinition["plantType"] } : {}),
     ...(stools === "FRONT" || stools === "BACK" ? { stools } : {}),
     ...(seats ? { seats } : {}),
     inferred,
