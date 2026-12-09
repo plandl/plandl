@@ -78,6 +78,8 @@ export const FURNITURE_HEIGHTS: Readonly<Record<FurnitureType, number>> = Object
   WARDROBE: 2100,
   /** The top of the board a row of coat hooks is screwed to; the board hangs on the wall, HOOKS_LINE is the hooks. */
   HOOKS: 1700,
+  /** The top of a mirror's frame, 800mm tall from MIRROR_BOTTOM; a TALL=TRUE one runs from MIRROR_TALL_BOTTOM to MIRROR_TALL_TOP. */
+  MIRROR: 1950,
   /** The seat of a shoe bench, with shoe shelves under it. */
   SHOE_BENCH: 450,
   WASHER: 850,
@@ -114,6 +116,15 @@ export const HOOKS_HEM = 900;
  */
 export const WALL_CABINET_BOTTOM = 1450;
 export const HOOD_BOTTOM = 1550;
+
+/**
+ * A MIRROR hangs with its bottom 1150mm up, over a 900mm basin or a chest of drawers, to FURNITURE_HEIGHTS.MIRROR, so
+ * its middle is at eye height. A TALL=TRUE one, full length, runs from 300mm off the floor to 2000mm: a standing person
+ * sees themselves head to foot in a mirror half their height, hung with its top above their eyes.
+ */
+export const MIRROR_BOTTOM = 1150;
+export const MIRROR_TALL_BOTTOM = 300;
+export const MIRROR_TALL_TOP = 2000;
 
 /** TREE: the underside of its crown, high enough to sit and walk beneath, mm. */
 export const TREE_CROWN_BASE = 2200;

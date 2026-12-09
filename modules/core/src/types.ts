@@ -145,6 +145,7 @@ export const FURNITURE_TYPES = [
   "FRIDGE",
   "OVEN",
   "HOOD",
+  "MIRROR",
   "SOFA",
   "ARMCHAIR",
   "TV_STAND",
@@ -226,6 +227,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
   /** POOL STEPS=START|END: entry steps across that end. Without it the pool has a ladder. */
   steps?: FurnitureEnd;
+  /** MIRROR TALL=TRUE: a full-length mirror, hung low enough to see yourself head to foot. */
+  tall?: boolean;
   inferred: InferredProperties;
 }
 
@@ -576,6 +579,8 @@ export interface ResolvedFurniture {
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
   /** POOL: the end with entry steps; omitted for a pool entered by a ladder. */
   steps?: FurnitureEnd;
+  /** MIRROR TALL=TRUE: a full-length mirror, from MIRROR_TALL_BOTTOM up. Omitted for one hung over a basin or a chest. */
+  tall?: boolean;
   /**
    * The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray, a
    * ROUND or OVAL tabletop (a convex polygon; its curves as short straight pieces).

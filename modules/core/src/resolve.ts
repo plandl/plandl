@@ -1550,7 +1550,17 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       const what = nightstands.length > 0 ? `${definition.furnitureType} with its nightstands` : definition.furnitureType;
       const room = [before ? `${NIGHTSTAND_WIDTH}mm before OFFSET` : "", after ? `${NIGHTSTAND_WIDTH}mm after the bed` : ""].filter(Boolean).join(" and ");
       const hint = room ? ` The nightstands need ${room} on the same wall.` : "";
-      report(diagnostics, "FURNITURE_OUTSIDE_WALL", `${what} does not fit on ${definition.wall} at OFFSET ${definition.offset.raw}.${hint}`, definition.location);
+      // The numbers that make it fit: on a plain wall its length, and the WIDTH or OFFSET it leaves room for; on a
+      // wall in stretches, how long each one is.
+      const lengths = segments.map((segment) => segment.end - segment.start);
+      let fix = "";
+      if (lengths.length === 1) {
+        const along = lengths[0]!;
+        fix = width + before + after > along + EPSILON
+          ? ` ${definition.wall} is ${mmText(along)} long: make WIDTH at most ${mmText(Math.max(0, along - before - after))}${before ? ` with OFFSET ${mmText(before)}` : " with OFFSET 0"}.`
+          : ` ${definition.wall} is ${mmText(along)} long: make OFFSET at most ${mmText(along - width - after)}.`;
+      } else if (lengths.length > 1) fix = ` ${definition.wall} runs in stretches ${lengths.map(mmText).join(", ")} long, and a piece stands on one of them.`;
+      report(diagnostics, "FURNITURE_OUTSIDE_WALL", `${what} does not fit on ${definition.wall} at OFFSET ${definition.offset.raw}.${fix}${hint}`, definition.location);
       continue;
     }
     const { segment } = placed;
@@ -1641,6 +1651,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         : {}),
       ...(tableShape ? { shape: tableShape } : {}),
       ...(definition.steps ? { steps: definition.steps } : {}),
+      ...(definition.furnitureType === "MIRROR" && definition.tall ? { tall: true } : {}),
       ...(definition.stools ? { stools: { side: definition.stools, count: definition.seats?.value ?? islandSeats(width) } } : {}),
       location: definition.location
     };

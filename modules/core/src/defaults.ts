@@ -36,6 +36,7 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
   FRIDGE: 700,
   OVEN: 600,
   HOOD: 500,
+  MIRROR: 25,
   SOFA: 900,
   ARMCHAIR: 850,
   TV_STAND: 450,
@@ -81,6 +82,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   BATHTUB: "1500-1800mm",
   WARDROBE: `1000-2400mm; never less than ${WARDROBE_MIN_DEPTH}mm deep`,
   HOOKS: "600-1200mm, one hook about every 150mm; a row of coat hooks on a board on the wall, the hooks 1.6m up (guides ask 60-66in, 1.5-1.7m), so DEPTH is only the board and hooks; a SHOE_BENCH or BENCH may stand under them",
+  MIRROR: "400-1200mm; over a basin about as wide as the basin, 500-900mm, and 800mm tall; TALL=TRUE a full-length mirror 400-600mm wide and 1700mm tall; 20-30mm deep with its frame",
   SHOE_BENCH: "600-1200mm, 600mm a person; a seat 450-500mm high over open shoe shelves, 300-400mm deep (IKEA TJUSIG is 1080 x 340mm, 500mm high, for 8 pairs)",
   WASHER: "600mm",
   DISHWASHER: "450-600mm",
@@ -147,12 +149,13 @@ export const HOOKS_CLEARANCE = 700;
 /** Seats that may stand under HOOKS, in their clearance: a bench under a row of coat hooks is the usual hall layout. */
 export const UNDER_HOOKS: readonly FurnitureType[] = ["SHOE_BENCH", "BENCH"];
 /**
- * Pieces that hang on the wall above the floor: kitchen wall units and a cooker hood. They take no floor, so they may
+ * Pieces that hang on the wall above the floor: kitchen wall units, a cooker hood and a mirror. They take no floor, so they may
  * hang over any piece below them and stand in its clearance, except tall furniture (TALL_FURNITURE) that reaches up
  * to them, and another piece hung on the wall. Doors still sweep and land under them, and curtains still hang there.
  */
-export const WALL_HUNG: readonly FurnitureType[] = ["WALL_CABINET", "HOOD"];
+export const WALL_HUNG: readonly FurnitureType[] = ["WALL_CABINET", "HOOD", "MIRROR"];
 export const WALL_UNITS_SOURCE = "kitchen wall units are 300-350mm deep (US wall cabinets 12in, 305mm; European units 320-370mm with doors) and hang with their underside 500-600mm above the worktop (NKBA asks at least 15in, 380mm; European makers 500-600mm), here 550mm, so 1450mm above the floor; they are 720mm tall (UK standard units 720mm, IKEA METOD 800mm). A cooker hood is 600-900mm wide, at least as wide as the hob, and hangs 650mm above it (makers ask 650-750mm over a gas hob, 550-650mm over an electric or induction one; NKBA 24-30in, 610-760mm), with its chimney up to the ceiling. Neither takes floor: both hang over the base units, whose work aisle serves them";
+export const MIRROR_SOURCE = "a bathroom mirror hangs over the basin with its bottom 1.1-1.2m up and its top about 1.9-2m, so it shows the face of a tall adult and a child (makers hang them so the middle is at about eye height, 1.5-1.6m); it is about as wide as the basin. A full-length mirror is 400-600mm wide and 1.5-1.8m tall, hung 250-350mm off the floor so it shows a standing person head to foot. A mirror is 4-6mm glass on a backing, 20-30mm deep in its frame. It takes no floor: it hangs over the basin, a chest of drawers or a dresser under it";
 /** HEATER: the safety distance kept free in front of a sauna heater, mm (manuals ask 50-870mm; about 500mm for a usual wall heater). */
 export const HEATER_SAFETY_DISTANCE = 500;
 /** POOL: the clear deck round the water, mm: 4ft, the width US public-pool codes ask (Idaho, Massachusetts, Oklahoma). */
@@ -219,6 +222,7 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off; a shaped enclosure (QUADRANT, PENTAGON, CORNER, WALK_IN) keeps a smaller space in front of its entry instead" },
   BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off" },
   WARDROBE: { depth: 900, front: true, reason: "in front, for the open doors and to stand at them" },
+  MIRROR: { depth: 0, front: false, reason: "none: it hangs flat on the wall and takes no floor, so it hangs over a SINK (basin), a CABINET or a DESK, whose floor in front serves it" },
   HOOKS: { depth: HOOKS_CLEARANCE, front: true, reason: "in front: coats hang about 300mm out from the wall, and you stand in front of them to take one; a SHOE_BENCH or BENCH may stand under the hooks, on the same wall, and in this clearance" },
   SHOE_BENCH: { depth: 600, front: true, reason: "in front, for legs and to bend down to your shoes" },
   WASHER: { depth: 900, front: true, reason: "in front, for the open door and to load it" },
