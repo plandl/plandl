@@ -10,7 +10,7 @@
  *
  * The classes are Chroma's short names, as Hugo gives highlighted code, styled in docs/static/css/site.css.
  */
-import { DOOR_TYPES, FENCE_TYPES, FURNITURE_TYPES, HALF_CORNERS, ROOF_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TERRACE_TYPES } from "@plandl/core";
+import { BUSH_TYPES, DOOR_TYPES, FENCE_TYPES, FURNITURE_TYPES, HALF_CORNERS, ROOF_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TERRACE_TYPES, TREE_TYPES } from "@plandl/core";
 import { COMMANDS, VALUE_WORDS } from "./parser.js";
 
 export type PlandlTokenKind =
@@ -61,7 +61,7 @@ const WALL_SIDES = ["TOP", "BOTTOM", "LEFT", "RIGHT"];
 /** Furniture are commands too; the rest of COMMANDS are the plan's structure: GRID, ROOM, DOOR and so on. */
 const STATEMENTS = COMMANDS.filter((command) => !(FURNITURE_TYPES as readonly string[]).includes(command));
 const CONSTANTS = [
-  ...new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...TERRACE_TYPES, ...DOOR_TYPES, ...FENCE_TYPES, ...ROOF_TYPES, ...HALF_CORNERS, ...SHOWER_SHAPES, ...TABLE_SHAPES])
+  ...new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...TERRACE_TYPES, ...DOOR_TYPES, ...FENCE_TYPES, ...ROOF_TYPES, ...HALF_CORNERS, ...SHOWER_SHAPES, ...TABLE_SHAPES, ...TREE_TYPES, ...BUSH_TYPES])
 ];
 
 /** Longest first, so a word is never cut short by another it starts with. */

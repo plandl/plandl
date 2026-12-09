@@ -63,10 +63,10 @@ import {
   WARDROBE_WALL_GAP,
   WINDOW_CLEARANCE
 } from "./defaults.js";
-import { HOOD_BOTTOM, HOOKS_LINE, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS } from "./heights.js";
+import { HOOD_BOTTOM, HOOKS_LINE, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS, TREE_FORMS } from "./heights.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
-import { FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "./types.js";
+import { BUSH_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TREE_TYPES } from "./types.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SEATING_CLEARANCE, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "./version.js";
 
@@ -182,6 +182,8 @@ SHOWER ... [QUADRANT=START|END | PENTAGON=START|END | CORNER=START|END | WALK_IN
 POOL ... [STEPS=START|END]
 ISLAND ... [STOOLS=FRONT|BACK] [SEATS=n]
 TREE|BUSH WALL=PlotName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (round: no DEPTH)
+TREE ... [TYPE=${TREE_TYPES.join("|")}]
+BUSH ... [TYPE=${BUSH_TYPES.join("|")}]
 WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [TALL=TRUE [OPENING=INWARD|OUTWARD [LEAVES=1|2] [HINGE=LEFT|RIGHT]]] [CURTAINS=TRUE] [CLEARANCE=length]
 DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
 DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
@@ -404,6 +406,15 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   but not on its trunk. Trees are drawn last, over the rest.
     TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m
     BUSH WALL=Garden_RIGHT OFFSET=15m PADDING=300mm WIDTH=1m
+- TYPE says what kind of tree or bush it is; DECIDUOUS, the default, is a broadleaf that drops its leaves (oak, maple,
+  rowan). A tree is CONIFER (pine, spruce, fir: evergreen needles, a narrow cone), BIRCH (a white trunk, a light high
+  crown), FRUIT (apple, pear, cherry: low and spreading, blossom in spring, fruit in late summer) or PALM (a bare trunk,
+  fronds at the top). A bush is EVERGREEN (box, holly, laurel: in leaf all year) or FLOWERING (lilac, hydrangea, rose).
+  Each is drawn as its kind, and in 3D stands its own height: ${TREE_TYPES.map((type) => `${type} ${TREE_FORMS[type].height / 1000}m`).join(", ")}.
+  When the 3D view shows the sun, it shows the season of its date and place: the broadleaves bare in winter, in
+  blossom and fresh leaf in spring, turning yellow and red in autumn; conifers, palms and evergreens stay green.
+    TREE WALL=Garden_TOP OFFSET=6m PADDING=1m WIDTH=3m TYPE=CONIFER
+    BUSH WALL=Garden_TOP OFFSET=9m PADDING=300mm WIDTH=1m TYPE=FLOWERING
 - FLOWERS is a flower bed or border: WIDTH along the fence, DEPTH out from it (default 1000mm).
     FLOWERS WALL=Garden_TOP OFFSET=6m PADDING=300mm WIDTH=4m DEPTH=1m
 - BARBECUE is a grill: below 900mm WIDTH a round kettle, wider a gas grill with side shelves. It stands in the open
@@ -801,7 +812,7 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [LANGUAGE.roofs, LANGUAGE.coveredTerraces]),
   section("carports-garages-saunas-pools", "Carports, garages, saunas and pools", "carports, garages and garage doors, cars, saunas, pools; their checks",
     [LANGUAGE.carports, LANGUAGE.saunas], [GUIDE.carports]),
-  section("gardens", "Plots and gardens", "PLOT, fences, GATE, WALKWAY, trees, bushes, flowers, barbecues; their checks",
+  section("gardens", "Plots and gardens", "PLOT, fences, GATE, WALKWAY, trees and bushes by TYPE, flowers, barbecues; their checks",
     [LANGUAGE.gardens], [GUIDE.gardens]),
   section("sites", "Placing plans (sites)", "PLAN HASH=...: placing house plans on a site",
     [LANGUAGE.sites]),

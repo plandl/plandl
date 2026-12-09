@@ -43,6 +43,7 @@ import type { Point } from "@plandl/core";
 import type { Material, Part, Scene3D, Solid } from "./scene.js";
 import { DOOR_SWING, DoorStates, doorGroup, doorKey, opensForWalkers, swing, swingEase } from "./doors.js";
 import { kelvinColour, LAMP_TEMPERATURE, lampsOn, skyLight, sunColour, sunStrength } from "./daylight.js";
+import type { SkyLight } from "./daylight.js";
 import { normalizeDegrees, northVector, screenBearing, sunVector } from "./sun.js";
 import { GROUND_REACH, GroundMaterial } from "./ground.js";
 import { cutStorey, solidShown } from "./cut.js";
@@ -50,6 +51,10 @@ import { deviceWantsOcclusion, occlusionFor } from "./shading.js";
 import type { Shading } from "./shading.js";
 import { SkyDome } from "./sky.js";
 import { textureFor } from "./textures.js";
+import { addSnow, PlantMesh, SeasonUniforms } from "./season-look.js";
+import type { PlantRole } from "./season-look.js";
+import { coverGrid, SUMMER } from "./season.js";
+import type { Cover, Season } from "./season.js";
 import { EYE_HEIGHT, WalkWorld } from "./walk.js";
 import type { Walking } from "./walk.js";
 import { HANDOVER, handover, walkFlight } from "./flight.js";
@@ -149,10 +154,52 @@ const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; meta
   ceiling: { colour: "#f6f5f1", roughness: 0.9, bounce: 2.6 },
   soil: { colour: "#5a4636", roughness: 1 },
   bloom: { colour: "#d9546e", roughness: 0.8 },
-  petal: { colour: "#f2d65c", roughness: 0.8 }
+  petal: { colour: "#f2d65c", roughness: 0.8 },
+  evergreen: { colour: "#3f6b3c", roughness: 0.9 },
+  blossom: { colour: "#ffffff", roughness: 0.8 },
+  litter: { colour: "#ffffff", roughness: 1 },
+  birch: { colour: "#ebe7df", roughness: 0.75 }
 };
 
+/** Parts of plants that change with the seasons (season-look.ts), by material. */
+const PLANT_ROLES: Readonly<Partial<Record<Material, PlantRole>>> = {
+  foliage: "leaves",
+  leaf: "leaves",
+  blossom: "blossom",
+  bloom: "bloom",
+  petal: "bloom",
+  litter: "fallen"
+};
+
+/** Materials that are never outdoors, or are a cut through a wall: no snow on them, so they need no cover test. */
+const NO_SNOW: ReadonlySet<Material> = new Set(["wall-top", "inner-wall", "floor", "tile", "ceiling", "linen", "sanitary", "glass", "pane", "railing", "water", "blossom", "litter", "bloom", "petal", "brake", "lens", "tint", "soffit"]);
+/** Faceted, like clumps of leaves. */
+const FACETED: ReadonlySet<Material> = new Set(["foliage", "leaf", "evergreen", "blossom"]);
+
 const SEE_THROUGH: ReadonlySet<Material> = new Set(["glass", "pane", "railing", "water"]);
+
+/** A cold winter sun's colour, which it leans to in the cold (Season.cold). */
+const WINTER_SUN = new Color().setRGB(0.82, 0.88, 1, SRGBColorSpace);
+
+/** Mixes two colours written #rrggbb. */
+function blend(a: string, b: string, t: number): string {
+  return `#${new Color(a).lerp(new Color(b), Math.min(1, Math.max(0, t))).getHexString()}`;
+}
+
+/**
+ * The sky's light in a season: in the cold a paler, greyer sky and dimmer light from it; over snow, brighter light from
+ * the ground. Summer leaves it as it is.
+ */
+function wintry(sky: SkyLight, season: Season): SkyLight {
+  if (season.cold === 0 && season.snow === 0) return sky;
+  return {
+    background: blend(sky.background, "#dfe4ea", 0.45 * season.cold),
+    sky: blend(sky.sky, "#e4e9ef", 0.5 * season.cold),
+    ground: blend(sky.ground, "#d9dfe6", 0.75 * season.snow),
+    hemisphere: sky.hemisphere * (1 + 0.25 * season.snow),
+    environment: sky.environment * (1 - 0.1 * season.cold)
+  };
+}
 /** Glass and guards let light through; a pool's water lies below the deck and shades nothing. */
 const NO_SHADOW: ReadonlySet<Material> = new Set(SEE_THROUGH);
 
@@ -265,6 +312,11 @@ export interface ViewOptions {
   roof?: boolean;
   /** Light the model by the sun from here; without it a soft fixed light. Below the horizon nothing is sunlit. */
   sun?: ViewSun;
+  /**
+   * The season the garden is in (season.ts seasonAt, from the sun's day and latitude): snow, bare or turning trees,
+   * blossom, and the winter light. Without it, summer.
+   */
+  season?: Season;
 }
 
 interface Bucket extends MeshSink {
@@ -274,6 +326,8 @@ interface Bucket extends MeshSink {
   mesh?: Mesh;
   /** Texture coordinates given with a surface, from its first corner on; the rest are laid flat (planarUvs). */
   uvs?: Array<{ at: number; uvs: number[] }>;
+  /** For a plant material: four values a vertex, the point its part grows from (metres) and its kind plus seed, or -1. */
+  plants?: number[];
 }
 
 /**
@@ -299,6 +353,19 @@ interface DoorView {
 
 /** A solid's triangles: its parts in their forms, or its block, with the floor finish on top. */
 function draw(solid: Solid, index: number, bucket: (material: Material) => Bucket): void {
+  if (solid.parts) {
+    solid.parts.forEach((part, partIndex) => {
+      const sink = bucket(part.material);
+      const before = sink.positions.length;
+      shaped(part.footprint, part.bottom, part.top, part.form, sink, Math.floor(hash(index, partIndex) * 1e5));
+      if (!PLANT_ROLES[part.material]) return;
+      const tag = part.plant;
+      const values = tag ? [tag.x / 1000, tag.y / 1000, tag.z / 1000, tag.kind + Math.min(tag.seed, 0.9999)] : [0, 0, 0, -1];
+      const plants = (sink.plants ??= []);
+      for (let k = before; k < sink.positions.length; k += 3) plants.push(...values);
+    });
+    return;
+  }
   if (solid.surfaces) {
     for (const surface of solid.surfaces) {
       const sink = bucket(surface.material);
@@ -306,10 +373,6 @@ function draw(solid: Solid, index: number, bucket: (material: Material) => Bucke
       const uvs = triangles(sink, surface.positions, surface.uvs);
       if (surface.uvs) (sink.uvs ??= []).push({ at, uvs });
     }
-    return;
-  }
-  if (solid.parts) {
-    solid.parts.forEach((part, partIndex) => shaped(part.footprint, part.bottom, part.top, part.form, bucket(part.material), Math.floor(hash(index, partIndex) * 1e5)));
     return;
   }
   const sides = bucket(solid.sides ?? solid.material);
@@ -358,6 +421,10 @@ export class PlanViewer3D {
   private readonly lampLimit = deviceWantsOcclusion() ? LAMP_LIMIT.desktop : LAMP_LIMIT.phone;
   private readonly ghost = new MeshStandardMaterial({ colorWrite: false, depthWrite: false, shadowSide: FrontSide });
   private buckets: Bucket[] = [];
+  /** The plants' leaves, blossom and flowers, which change with the season; and the season they show. */
+  private plantMeshes: PlantMesh[] = [];
+  private readonly seasonUniforms = new SeasonUniforms();
+  private shownSeason?: Season;
   /** The doors that open and shut, which the reader left open or shut, and the frame that moves them while they swing. */
   private doors: DoorView[] = [];
   private readonly doorStates = new DoorStates();
@@ -441,6 +508,7 @@ export class PlanViewer3D {
     this.scene.add(this.hemisphere, this.ambient, this.light, this.light.target, this.sky.mesh);
     this.groundTexture = textureFor("ground");
     this.groundMaterial = new GroundMaterial(this.groundTexture);
+    addSnow(this.groundMaterial, this.seasonUniforms, { ground: true });
     this.ground = new Mesh(new PlaneGeometry(1, 1), this.groundMaterial);
     this.ground.receiveShadow = true;
     this.scene.add(this.ground);
@@ -455,8 +523,13 @@ export class PlanViewer3D {
         transparent: seeThrough,
         opacity: look.opacity ?? 1,
         depthWrite: !seeThrough,
-        flatShading: name === "foliage" || name === "leaf"
+        flatShading: FACETED.has(name)
       }));
+      const material = this.materials.get(name)!;
+      // A plant's leaves and flowers take their colours from the season, as vertex colours (season-look.ts).
+      if (PLANT_ROLES[name] && PLANT_ROLES[name] !== "bloom") material.color.set("#ffffff");
+      if (PLANT_ROLES[name]) material.vertexColors = true;
+      if (!NO_SNOW.has(name)) addSnow(material, this.seasonUniforms, { grass: name === "lawn" });
     }
     // Three.js gives every material the scene's environment strength, so the white paint takes the environment as its own.
     for (const [name, look] of Object.entries(LOOKS) as Array<[Material, (typeof LOOKS)[Material]]>) {
@@ -1074,19 +1147,28 @@ export class PlanViewer3D {
       }
       return bucket;
     };
+    // Snow lies where nothing covers: roofs, carports' roofs and floor slabs are what cover (season.ts coverGrid).
+    const covers: Cover[] = model.solids.filter((solid) => solid.kind === "roof" || solid.kind === "carport-roof" || solid.kind === "slab");
+    this.seasonUniforms.setCovers(coverGrid(covers, model.bounds));
     // Doors that open and shut are drawn on their own (buildDoors); everything else merged, a mesh a material and storey.
     model.solids.forEach((solid, index) => {
       if (!(solid.open && solid.parts && solid.grip)) draw(solid, index, (material) => bucketFor(material, solid));
     });
     this.buckets = [...buckets.values()];
+    for (const plant of this.plantMeshes) plant.mesh.geometry.dispose();
+    this.plantMeshes = [];
     for (const bucket of this.buckets) {
       const mesh = this.meshOf(bucket.material, bucket);
       bucket.mesh = mesh;
+      const role = PLANT_ROLES[bucket.material];
+      if (role && bucket.plants) this.plantMeshes.push(new PlantMesh(mesh, new Float32Array(bucket.plants), role, new Color(LOOKS[bucket.material].colour)));
       bucket.positions = [];
       bucket.normals = [];
       delete bucket.uvs;
+      delete bucket.plants;
       this.scene.add(mesh);
     }
+    this.shownSeason = undefined;
     this.buildLights(model);
     this.buildDoors(model);
     this.aimDoors(this.walking !== undefined && !this.walking.arriving, true);
@@ -1103,6 +1185,17 @@ export class PlanViewer3D {
       else if (!this.startWalk(0)) this.stopWalk();
     } else if (first || resetCamera) this.fly(this.homeCamera(), 0);
     this.set(options);
+  }
+
+  /** Shows the season: the shared snow and grass uniforms, and the plants grown, shrunk and coloured for it. */
+  private showSeason(season: Season): void {
+    if (this.shownSeason === season) return;
+    this.shownSeason = season;
+    this.seasonUniforms.setSeason(season);
+    for (const plant of this.plantMeshes) plant.apply(season);
+    // An evergreen's needles darken a little in the cold.
+    const evergreen = new Color(LOOKS.evergreen.colour);
+    this.materials.get("evergreen")!.color.copy(evergreen.multiplyScalar(1 - 0.18 * season.cold));
   }
 
   /** Changes what is shown and how it is lit. */
@@ -1128,9 +1221,12 @@ export class PlanViewer3D {
     this.renderer.toneMappingExposure = walking ? WALK_EXPOSURE : 1;
     this.light.visible = true;
     const sun = options.sun;
+    const season = options.season ?? SUMMER;
+    this.showSeason(season);
     let direction: { x: number; y: number; z: number };
-    // The sky's light follows the sun's altitude (daylight.ts): day, a warm low sun, dusk, then a dark blue night.
-    const sky = skyLight(sun ? sun.altitude : 48);
+    // The sky's light follows the sun's altitude (daylight.ts): day, a warm low sun, dusk, then a dark blue night. A
+    // winter's is paler and colder, and snow throws light back up from the ground.
+    const sky = wintry(skyLight(sun ? sun.altitude : 48), season);
     this.hemisphere.color.set(sky.sky);
     this.hemisphere.groundColor.set(sky.ground);
     this.hemisphere.intensity = sky.hemisphere;
@@ -1142,6 +1238,7 @@ export class PlanViewer3D {
     (this.scene.background as Color).set(sun ? sky.background : "#eef2f6");
     // The sky is lit by the same sun as the model, or by the fixed light's direction without one.
     this.groundMaterial.setHaze(sun ? sky.background : "#dbe8f4");
+    this.sky.setHaze(season.cold);
     this.sky.update(sunVector(sun ?? { azimuth: 215, altitude: 48 }, sun ? sun.north : 0), sun ? sun.altitude : 48, sky.background);
     if (!sun) {
       direction = sunVector({ azimuth: 215, altitude: 48 }, 0);
@@ -1157,6 +1254,9 @@ export class PlanViewer3D {
       const colour = sunColour(sun.altitude);
       this.light.color.setRGB(colour.r, colour.g, colour.b, SRGBColorSpace);
       this.light.intensity = SUN_INTENSITY * (0.4 + 0.6 * sunStrength(sun.altitude));
+      // A winter sun is weaker through the haze, and its light a little colder.
+      this.light.color.lerp(WINTER_SUN, 0.25 * season.cold);
+      this.light.intensity *= 1 - 0.2 * season.cold;
     }
     this.lightHouse(sun ? lampsOn(sun.altitude) : 0, cut, walking);
     this.aimLight(direction);
@@ -1475,6 +1575,8 @@ export class PlanViewer3D {
     cancelAnimationFrame(this.frame);
     this.controls.dispose();
     for (const bucket of this.buckets) bucket.mesh?.geometry.dispose();
+    this.plantMeshes = [];
+    this.seasonUniforms.dispose();
     cancelAnimationFrame(this.swinging);
     cancelAnimationFrame(this.hoverFrame);
     for (const door of this.doors) for (const mesh of [...door.meshes, door.grip]) mesh.geometry.dispose();

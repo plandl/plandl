@@ -1,7 +1,7 @@
 import {
   attachedParts,
   CHAIR_SEAT_HEIGHT,
-  FURNITURE_HEIGHTS,
+  furnitureHeight,
   islandStools,
   HOOD_BOTTOM,
   HOOKS_HEM,
@@ -17,14 +17,16 @@ import {
   STOOL_SIZE,
   tableChairs,
   tableGeometry,
-  TREE_CROWN_BASE,
+  TREE_FORMS,
   TREE_TRUNK,
+  treeType,
   WALL_CABINET_BOTTOM
 } from "@plandl/core";
-import type { LocalPoint, Point, ResolvedFurniture } from "@plandl/core";
+import type { BushType, LocalPoint, Point, ResolvedFurniture } from "@plandl/core";
 import { type FurnitureDoor, carParts } from "./car.js";
 import { hash } from "./mesh.js";
 import type { Form, Material, Part } from "./scene.js";
+import { PLANT_KINDS, plantSeed } from "./season.js";
 
 /** A cross-section in a piece's frame: `a` along its wall, `z` up from its floor. */
 export type LocalRing = Array<{ a: number; z: number }>;
@@ -902,45 +904,229 @@ function pool(item: ResolvedFurniture, frame: LocalFrame): Part[] {
   return parts;
 }
 
-/** A tree's trunk, tapering up into the crown, and its crown of leafy clumps. */
+/** A point in a piece's frame with its height: `a` along its wall, `d` into the room, `z` up from its floor. */
+interface LocalPoint3 {
+  a: number;
+  d: number;
+  z: number;
+}
+
+/**
+ * A limb from one point to another, in the piece's frame: a branch, a twig, a palm frond. Its cross-section is a ring
+ * `flat` times as wide as it is thick, of the radius `radii` gives at each share `v` of the way along, its middle
+ * raised by `lift(v)` above the straight line between the ends (a frond's arch and droop). A limb that goes nowhere
+ * across is drawn as an upright post instead.
+ */
+function limb(frame: LocalFrame, material: Material, from: LocalPoint3, to: LocalPoint3, radii: ReadonlyArray<readonly [number, number]>, flat = 1, lift: (v: number) => number = () => 0): Part {
+  const p0 = frame.at(from.a, from.d);
+  const p1 = frame.at(to.a, to.d);
+  const length = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+  const widest = Math.max(...radii.map(([, r]) => r)) * flat;
+  if (length < 1) {
+    const r = Math.max(...radii.map(([, radius]) => radius));
+    return frame.ellipse(material, from.a, from.d, r, r, Math.min(from.z, to.z), Math.max(from.z, to.z), { shape: "round", taper: 0.5 }, 8);
+  }
+  const along = { x: (p1.x - p0.x) / length, y: (p1.y - p0.y) / length };
+  const side = { x: -along.y, y: along.x };
+  const footprint = [
+    { x: p0.x - side.x * widest, y: p0.y - side.y * widest },
+    { x: p0.x + side.x * widest, y: p0.y + side.y * widest },
+    { x: p1.x + side.x * widest, y: p1.y + side.y * widest },
+    { x: p1.x - side.x * widest, y: p1.y - side.y * widest }
+  ];
+  const middle = (v: number): number => frame.floor + from.z + (to.z - from.z) * v + lift(v);
+  const zs = radii.flatMap(([v, r]) => [middle(v) - r, middle(v) + r]);
+  const bottom = Math.min(...zs);
+  const top = Math.max(...zs);
+  const sides = 6;
+  const sections = radii.map(([v, r]) => ({
+    v,
+    ring: Array.from({ length: sides }, (_, k) => {
+      const angle = (2 * Math.PI * k) / sides;
+      return [0.5 + (r * flat * Math.cos(angle)) / (2 * widest), (middle(v) + r * Math.sin(angle) - bottom) / (top - bottom || 1)] as [number, number];
+    })
+  }));
+  return { material, footprint, bottom, top, form: { shape: "loft", sections } };
+}
+
+/** Tags a plant's part with the point it grows from (its middle), its kind, and a seed from its place. */
+function tagged(part: Part, kind: number, index: number): Part {
+  const xs = part.footprint.map((point) => point.x);
+  const ys = part.footprint.map((point) => point.y);
+  const x = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const y = (Math.min(...ys) + Math.max(...ys)) / 2;
+  return { ...part, plant: { x, y, z: (part.bottom + part.top) / 2, kind, seed: plantSeed(x, y, index) } };
+}
+
+/**
+ * Branches spreading from the trunk: `count` limbs from heights round `foot` up and out to `reach` of the radius at
+ * `rise`, each with a twig on to the edge of the crown. Hidden in the leaves in summer, they are what a bare tree shows.
+ */
+function branches(frame: LocalFrame, material: Material, middle: LocalPoint, radius: number, count: number, foot: number, rise: number, top: number, thickness: number, reach = 0.6, turn = 0): Part[] {
+  const parts: Part[] = [];
+  for (let k = 0; k < count; k += 1) {
+    const angle = (2 * Math.PI * (k + turn)) / count + (hash(k, 7) - 0.5) * 0.5;
+    const out = (share: number): { a: number; d: number } => ({ a: middle.a + radius * share * Math.cos(angle), d: middle.d + radius * share * Math.sin(angle) });
+    const z0 = foot + (rise - foot) * 0.25 * hash(k, 3);
+    const z1 = rise + (top - rise) * 0.3 * hash(k, 5);
+    const elbow = { ...out(reach * (0.85 + 0.3 * hash(k, 11))), z: z1 };
+    parts.push(limb(frame, material, { a: middle.a, d: middle.d, z: z0 }, elbow, [[0, thickness], [1, thickness * 0.45]]));
+    parts.push(limb(frame, material, elbow, { ...out(Math.min(0.92, reach + 0.3)), z: z1 + (top - z1) * 0.55 }, [[0, thickness * 0.45], [1, thickness * 0.12]]));
+  }
+  return parts;
+}
+
+/**
+ * A tree by its TYPE: a trunk up to its crown (its own solid), and its crown: branches, and leaves that come and go
+ * with the seasons, or an evergreen's needles or fronds. A deciduous tree also drops leaves on the ground under it in
+ * autumn, part of its trunk, which stands on the ground.
+ */
 function tree(item: ResolvedFurniture, frame: LocalFrame, H: number): { trunk: Part[]; crown: Part[] } {
   const size = Math.min(item.width, item.depth);
   const middle = { a: item.width / 2, d: item.depth / 2 };
   const radius = size / 2;
-  const trunk = [frame.ellipse("bark", middle.a, middle.d, TREE_TRUNK / 2 * 0.8, TREE_TRUNK / 2 * 0.8, 0, TREE_CROWN_BASE + (H - TREE_CROWN_BASE) * 0.35, { shape: "round", taper: 0.45 }, 14)];
-  const crown = clumps(frame, middle, radius, TREE_CROWN_BASE, H, [
-    [0, 0, 0.42, 0.62, 0.58],
-    [0.42, 0.18, 0.3, 0.42, 0.55],
-    [-0.38, 0.26, 0.32, 0.44, 0.52],
-    [0.08, -0.42, 0.3, 0.44, 0.55],
-    [-0.22, -0.2, 0.58, 0.42, 0.44],
-    [0.2, 0.22, 0.62, 0.4, 0.4],
-    [0, 0, 0.78, 0.22, 0.36]
-  ]);
-  return { trunk, crown };
+  const type = treeType(item);
+  const base = TREE_FORMS[type].crownBase;
+  const height = H - base;
+  const fallen = (kind: number): Part => tagged(frame.ellipse("litter", middle.a, middle.d, radius * 0.8, radius * 0.8, 4, 14, { shape: "round" }, 18), kind, 99);
+  switch (type) {
+    case "CONIFER": {
+      // A tall straight trunk inside tiers of cones, widest at the foot, of needles that stay green all year.
+      const trunk = [frame.ellipse("bark", middle.a, middle.d, TREE_TRUNK * 0.35, TREE_TRUNK * 0.35, 0, base, ROUND, 10)];
+      const crown: Part[] = [frame.ellipse("bark", middle.a, middle.d, TREE_TRUNK * 0.35, TREE_TRUNK * 0.35, base, base + height * 0.8, { shape: "round", taper: 0.3 }, 10)];
+      const tiers = 5;
+      for (let k = 0; k < tiers; k += 1) {
+        const foot = base + height * (k * 0.19);
+        const r = radius * (1 - k * 0.17);
+        const top = k === tiers - 1 ? H : foot + height * 0.34;
+        crown.push(frame.ellipse("evergreen", middle.a, middle.d, r, r, foot, top, { shape: "round", taper: 0 }, 14));
+      }
+      return { trunk, crown };
+    }
+    case "BIRCH": {
+      // A slender white trunk up into a tall, narrow crown of small clumps, its branches thin and reaching up.
+      const trunk = [frame.ellipse("birch", middle.a, middle.d, TREE_TRUNK * 0.32, TREE_TRUNK * 0.32, 0, base, ROUND, 12)];
+      const crown: Part[] = [
+        frame.ellipse("birch", middle.a, middle.d, TREE_TRUNK * 0.32, TREE_TRUNK * 0.32, base, base + height * 0.75, { shape: "round", taper: 0.35 }, 12),
+        ...branches(frame, "bark", middle, radius, 6, base + height * 0.05, base + height * 0.55, H - 200, 45, 0.55, 0.3)
+      ];
+      crown.push(...clumps(frame, middle, radius, base, H, [
+        [0, 0, 0.5, 0.55, 0.75],
+        [0.35, 0.15, 0.38, 0.4, 0.45],
+        [-0.3, 0.25, 0.42, 0.4, 0.5],
+        [0.05, -0.38, 0.4, 0.4, 0.5],
+        [-0.15, -0.1, 0.72, 0.42, 0.4],
+        [0.1, 0.12, 0.85, 0.3, 0.3]
+      ], PLANT_KINDS.birch));
+      return { trunk, crown };
+    }
+    case "FRUIT": {
+      // A short trunk under a low, wide dome, its branches spreading; blossom on the outside of the crown in spring,
+      // and the same clumps red with fruit in late summer.
+      const trunk = [frame.ellipse("bark", middle.a, middle.d, TREE_TRUNK * 0.4, TREE_TRUNK * 0.4, 0, base, ROUND, 12), fallen(PLANT_KINDS.fruit)];
+      const crown: Part[] = [
+        frame.ellipse("bark", middle.a, middle.d, TREE_TRUNK * 0.4, TREE_TRUNK * 0.4, base, base + height * 0.25, { shape: "round", taper: 0.6 }, 12),
+        ...branches(frame, "bark", middle, radius, 5, base + height * 0.1, base + height * 0.45, H - 150, 70, 0.65)
+      ];
+      crown.push(...clumps(frame, middle, radius, base, H, [
+        [0, 0, 0.5, 0.55, 0.7],
+        [0.45, 0.15, 0.4, 0.38, 0.55],
+        [-0.42, 0.22, 0.42, 0.4, 0.5],
+        [0.1, -0.45, 0.4, 0.4, 0.55],
+        [-0.25, -0.25, 0.65, 0.45, 0.5],
+        [0.22, 0.25, 0.7, 0.42, 0.45]
+      ], PLANT_KINDS.fruit));
+      for (let k = 0; k < 12; k += 1) {
+        const angle = (2 * Math.PI * k) / 12 + hash(k, 13) * 0.4;
+        const out = radius * (0.55 + 0.25 * hash(k, 17));
+        const z = base + height * (0.35 + 0.45 * hash(k, 19));
+        const r = radius * 0.13;
+        crown.push(tagged(frame.box("blossom", middle.a + out * Math.cos(angle) - r, middle.d + out * Math.sin(angle) - r, middle.a + out * Math.cos(angle) + r, middle.d + out * Math.sin(angle) + r, z - r * 0.8, z + r * 0.8, { shape: "ellipsoid", rough: 0.3 }), PLANT_KINDS.blossom, k));
+      }
+      return { trunk, crown };
+    }
+    case "PALM": {
+      // A bare, ringed trunk, and a head of fronds that arch out and droop, green all year.
+      const crownTop = H - 300;
+      const trunk = [frame.ellipse("bark", middle.a, middle.d, TREE_TRUNK * 0.42, TREE_TRUNK * 0.42, 0, base, { shape: "round", taper: 0.85 }, 10)];
+      const crown: Part[] = [frame.ellipse("bark", middle.a, middle.d, TREE_TRUNK * 0.36, TREE_TRUNK * 0.36, base, crownTop, { shape: "round", taper: 0.8 }, 10)];
+      const fronds = 10;
+      for (let k = 0; k < fronds; k += 1) {
+        const angle = (2 * Math.PI * k) / fronds + (hash(k, 23) - 0.5) * 0.3;
+        const young = k % 3 === 0;
+        const reach = radius * (young ? 0.6 : 0.95);
+        const drop = young ? -200 : Math.min(H - base - 300, 1500);
+        const arch = young ? 700 : 450;
+        crown.push(limb(frame, "evergreen", { a: middle.a, d: middle.d, z: crownTop },
+          { a: middle.a + reach * Math.cos(angle), d: middle.d + reach * Math.sin(angle), z: crownTop - drop },
+          [[0, 45], [0.3, 110], [0.75, 80], [1, 0]], 3.2, (v) => arch * Math.sin(Math.PI * v * 0.8)));
+      }
+      return { trunk, crown };
+    }
+    default: {
+      const trunk = [frame.ellipse("bark", middle.a, middle.d, TREE_TRUNK / 2 * 0.8, TREE_TRUNK / 2 * 0.8, 0, base + height * 0.35, { shape: "round", taper: 0.45 }, 14), fallen(PLANT_KINDS.tree)];
+      const crown = [
+        ...branches(frame, "bark", middle, radius, 6, base + height * 0.15, base + height * 0.5, H - 300, 95),
+        frame.ellipse("bark", middle.a, middle.d, 70, 70, base + height * 0.3, base + height * 0.8, { shape: "round", taper: 0.3 }, 8),
+        ...clumps(frame, middle, radius, base, H, [
+          [0, 0, 0.42, 0.62, 0.58],
+          [0.42, 0.18, 0.3, 0.42, 0.55],
+          [-0.38, 0.26, 0.32, 0.44, 0.52],
+          [0.08, -0.42, 0.3, 0.44, 0.55],
+          [-0.22, -0.2, 0.58, 0.42, 0.44],
+          [0.2, 0.22, 0.62, 0.4, 0.4],
+          [0, 0, 0.78, 0.22, 0.36]
+        ], PLANT_KINDS.tree)
+      ];
+      return { trunk, crown };
+    }
+  }
 }
 
 /**
  * Leafy clumps in a round crown: each (x, y) a share of the radius from the middle, z a share of the crown's height
  * from its foot, then its radius across and up as shares of the crown's radius and height. They stay inside the crown.
+ * Each is tagged as a plant's leaves of `kind`, which come and go with the seasons; `material` makes them evergreen.
  */
-function clumps(frame: LocalFrame, middle: LocalPoint, radius: number, base: number, H: number, layout: ReadonlyArray<readonly [number, number, number, number, number]>): Part[] {
+function clumps(frame: LocalFrame, middle: LocalPoint, radius: number, base: number, H: number, layout: ReadonlyArray<readonly [number, number, number, number, number]>, kind: number, material?: Material): Part[] {
   const height = H - base;
   return layout.map(([x, y, z, across, up], index) => {
     const r = Math.min(radius * across, radius * (1 - Math.hypot(x, y)));
     const zc = base + height * z;
     const half = Math.min(height * up / 2, zc - base, H - zc);
-    return frame.box(index % 2 === 0 ? "foliage" : "leaf", middle.a + x * radius - r, middle.d + y * radius - r, middle.a + x * radius + r, middle.d + y * radius + r, zc - half, zc + half, { shape: "ellipsoid", rough: 0.22 });
+    const part = frame.box(material ?? (index % 2 === 0 ? "foliage" : "leaf"), middle.a + x * radius - r, middle.d + y * radius - r, middle.a + x * radius + r, middle.d + y * radius + r, zc - half, zc + half, { shape: "ellipsoid", rough: 0.22 });
+    return material ? part : tagged(part, kind, index);
   });
 }
 
+/**
+ * A bush by its TYPE: leafy clumps on a few twigs, bare in winter; an evergreen's darker clumps, green all year; a
+ * flowering bush's clumps with flowers on them in spring and early summer.
+ */
 function bush(item: ResolvedFurniture, frame: LocalFrame, H: number): Part[] {
   const radius = Math.min(item.width, item.depth) / 2;
-  return clumps(frame, { a: item.width / 2, d: item.depth / 2 }, radius, 0, H, [
+  const middle = { a: item.width / 2, d: item.depth / 2 };
+  const type = (item.plantType ?? "DECIDUOUS") as BushType;
+  const layout = [
     [0, 0, 0.45, 0.95, 0.9],
     [0.32, -0.25, 0.4, 0.55, 0.7],
     [-0.3, 0.28, 0.42, 0.55, 0.65]
-  ]);
+  ] as const;
+  if (type === "EVERGREEN") return clumps(frame, middle, radius, 0, H, layout, PLANT_KINDS.bush, "evergreen");
+  const parts = [
+    ...branches(frame, "bark", middle, radius, 5, 30, H * 0.55, H * 0.95, 22, 0.55),
+    ...clumps(frame, middle, radius, 0, H, layout, PLANT_KINDS.bush)
+  ];
+  if (type === "FLOWERING") {
+    for (let k = 0; k < 9; k += 1) {
+      const angle = (2 * Math.PI * k) / 9 + hash(k, 29) * 0.5;
+      const out = radius * (0.35 + 0.35 * hash(k, 31));
+      const z = H * (0.45 + 0.4 * hash(k, 37));
+      const r = radius * 0.2;
+      parts.push(tagged(frame.box("blossom", middle.a + out * Math.cos(angle) - r, middle.d + out * Math.sin(angle) - r, middle.a + out * Math.cos(angle) + r, middle.d + out * Math.sin(angle) + r, z - r * 0.7, z + r * 0.7, { shape: "ellipsoid", rough: 0.3 }), PLANT_KINDS.flower, k));
+    }
+  }
+  return parts;
 }
 
 /**
@@ -960,9 +1146,9 @@ function flowers(frame: LocalFrame, H: number): Part[] {
       const d = (j + 0.5 + jitter(2)) * D / rows;
       const r = Math.min(W / across, D / rows) * (0.34 + 0.12 * hash(i, j, 3));
       const top = H * (0.6 + 0.3 * hash(i, j, 4));
-      parts.push(frame.box(hash(i, j, 5) < 0.5 ? "foliage" : "leaf", a - r, d - r, a + r, d + r, 40, top * 0.8, { shape: "ellipsoid", rough: 0.25 }));
+      parts.push(tagged(frame.box(hash(i, j, 5) < 0.5 ? "foliage" : "leaf", a - r, d - r, a + r, d + r, 40, top * 0.8, { shape: "ellipsoid", rough: 0.25 }), PLANT_KINDS.tree, i * 31 + j));
       const bloom = r * 0.55;
-      parts.push(frame.box(hash(i, j, 6) < 0.5 ? "bloom" : "petal", a - bloom, d - bloom, a + bloom, d + bloom, top * 0.65, top, { shape: "ellipsoid", rough: 0.3 }));
+      parts.push(tagged(frame.box(hash(i, j, 6) < 0.5 ? "bloom" : "petal", a - bloom, d - bloom, a + bloom, d + bloom, top * 0.65, top, { shape: "ellipsoid", rough: 0.3 }), 0, i * 31 + j));
     }
   }
   return parts;
@@ -982,7 +1168,7 @@ export interface FurnitureParts {
 
 /** `ceiling`: how high the storey's ceiling is above `floor`, which a wall unit stops under and a hood's chimney reaches. */
 export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling = Infinity): FurnitureParts {
-  const H = FURNITURE_HEIGHTS[item.type];
+  const H = furnitureHeight(item);
   const frame = LocalFrame.of(item, floor);
   const attached = attachedParts(item);
   const main = (parts: Part[]): FurnitureParts => ({ main: parts, attached: attached.map(() => []) });

@@ -1,4 +1,4 @@
-import { CITIES, daylight, nightToNight, normalizeDegrees, sunPosition } from "@plandl/renderer-3d";
+import { CITIES, daylight, nightToNight, normalizeDegrees, seasonAt, sunPosition } from "@plandl/renderer-3d";
 import { dragCompass } from "./compass-drag.js";
 import type { SunView } from "./view-state.js";
 import type { SolarPosition, SunSettings } from "@plandl/renderer-3d";
@@ -151,6 +151,12 @@ const SEASONS = [
   { day: 355, name: "December solstice" }
 ];
 
+/**
+ * A day in the middle of each season, as quick choices: in the north January is winter, April spring, July summer and
+ * October autumn; in the south the other way round. The button says which season it is where the house stands.
+ */
+const MID_SEASONS = [15, 110, 196, 288];
+
 /** How fast Play sweeps the day, in minutes of the day for each millisecond: a whole day in 16 seconds, so 12 hours of
  * daylight take 8. */
 const PLAY_RATE = 1440 / 16000;
@@ -213,7 +219,20 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
     button.addEventListener("click", () => setDay(season.day));
     seasons.append(button);
   }
-  dayPop.body.append(labelled("Day", dayInput, dayOutput), seasons);
+  // The season the day falls in where the house stands (season.ts), which the 3D view's garden shows, and a day in the
+  // middle of each season.
+  const seasonOutput = document.createElement("p");
+  seasonOutput.className = "plandl-sun-season";
+  const picks = document.createElement("div");
+  picks.className = "plandl-sun-seasons plandl-sun-season-picks";
+  const pickButtons = MID_SEASONS.map((value) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.addEventListener("click", () => setDay(value));
+    picks.append(button);
+    return { value, button };
+  });
+  dayPop.body.append(labelled("Day", dayInput, dayOutput), seasons, seasonOutput, picks);
 
   // The time: a scrubber whose light band runs from sunrise to sunset, and the clock with where the sun stands.
   const timeInput = range(0, 1435, 5, minutes);
@@ -300,8 +319,16 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
     const whole = Math.round(minutes);
     if (document.activeElement !== timeInput) timeInput.value = String(whole);
     dayInput.value = String(day);
+    const season = seasonAt(day, where.latitude);
     dayOutput.textContent = formatDay(day);
-    dayPop.label.textContent = formatDay(day);
+    dayPop.label.textContent = `${formatDay(day)} · ${season.name}`;
+    seasonOutput.textContent = `${season.name} in the garden of the 3D view, at ${Math.abs(where.latitude).toFixed(0)}° ${where.latitude < 0 ? "S" : "N"}${season.snow > 0.02 ? ", with snow" : ""}.`;
+    for (const { value, button } of pickButtons) {
+      const name = seasonAt(value, where.latitude).name;
+      button.textContent = `${formatDay(value).replace(/^\d+ /, "")} · ${name}`;
+      button.title = `${formatDay(value)}: ${name.toLowerCase()} here`;
+      button.setAttribute("aria-pressed", String(value === day));
+    }
     northInput.value = String(north);
     if (document.activeElement !== northNumber) northNumber.value = String(north);
     arrow.style.transform = `rotate(${north}deg)`;

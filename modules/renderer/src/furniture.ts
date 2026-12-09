@@ -1,5 +1,5 @@
-import { islandStools, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry } from "@plandl/core";
-import type { FurnitureFace, ResolvedFurniture, TableShape } from "@plandl/core";
+import { islandStools, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType } from "@plandl/core";
+import type { BushType, FurnitureFace, ResolvedFurniture, TableShape, TreeType } from "@plandl/core";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
 
@@ -506,6 +506,13 @@ function pool(width: number, depth: number, steps: boolean): string {
 const CROWN = 'fill="#c6f6d5" fill-opacity="0.6" stroke="#2f855a" stroke-width="20" stroke-linejoin="round"';
 const LEAVES = 'fill="#9ae6b4" stroke="#2f855a" stroke-width="20" stroke-linejoin="round"';
 const BRANCH = 'fill="none" stroke="#2f855a" stroke-width="16" stroke-linecap="round"';
+const NEEDLES = 'fill="#68d391" fill-opacity="0.55" stroke="#276749" stroke-width="20" stroke-linejoin="round"';
+const LIGHT_CROWN = 'fill="#e6f8d8" fill-opacity="0.7" stroke="#2f855a" stroke-width="20" stroke-linejoin="round"';
+const EVERGREEN = 'fill="#68d391" stroke="#276749" stroke-width="20" stroke-linejoin="round"';
+const FROND = 'fill="#c6f6d5" fill-opacity="0.75" stroke="#2f855a" stroke-width="18" stroke-linejoin="round"';
+const FRUIT = 'fill="#fc8181" stroke="#c53030" stroke-width="12"';
+const BLOSSOM = 'fill="#fbb6ce" stroke="#d53f8c" stroke-width="12"';
+const BARK = 'fill="none" stroke="#2d3748" stroke-width="22" stroke-linecap="round"';
 
 /** A round, lobed outline, like foliage seen from above: a lobe about every `spacing` mm round its edge. */
 function foliage(size: number, spacing: number, attributes: string): string {
@@ -522,16 +529,67 @@ function foliage(size: number, spacing: number, attributes: string): string {
   return path(`${data} Z`, attributes);
 }
 
-/** A tree seen from above: its crown, WIDTH across, branches spreading from the trunk at the middle. */
-function tree(size: number): string {
+/** A tree seen from above, by its TYPE: its crown, WIDTH across, round the trunk at the middle. */
+function tree(size: number, type: TreeType): string {
   const middle = size / 2;
-  const shapes = [foliage(size, 900, CROWN)];
-  for (let index = 0; index < 5; index += 1) {
-    const angle = 2 * Math.PI * (index + 0.25) / 5;
-    shapes.push(line(middle + TREE_TRUNK / 2 * Math.cos(angle), middle + TREE_TRUNK / 2 * Math.sin(angle), middle + size * 0.3 * Math.cos(angle), middle + size * 0.3 * Math.sin(angle), BRANCH));
+  const trunk = ellipse(middle, middle, TREE_TRUNK / 2, TREE_TRUNK / 2, OUTLINE);
+  const spokes = (count: number, reach: number, turn: number, attributes = BRANCH): string[] => Array.from({ length: count }, (_, index) => {
+    const angle = 2 * Math.PI * (index + turn) / count;
+    return line(middle + TREE_TRUNK / 2 * Math.cos(angle), middle + TREE_TRUNK / 2 * Math.sin(angle), middle + size * reach * Math.cos(angle), middle + size * reach * Math.sin(angle), attributes);
+  });
+  switch (type) {
+    case "CONIFER": {
+      // Needles seen from above: a star of points round the edge, and whorls of branches out from the trunk.
+      const radius = size / 2;
+      const points = Math.max(14, Math.round(2 * Math.PI * radius / 320));
+      const corners = Array.from({ length: 2 * points }, (_, index) => {
+        const angle = Math.PI * index / points;
+        const r = index % 2 === 0 ? radius : radius * 0.78;
+        return `${format(middle + r * Math.cos(angle))} ${format(middle + r * Math.sin(angle))}`;
+      });
+      return [path(`M ${corners.join(" L ")} Z`, NEEDLES), ...spokes(10, 0.4, 0), trunk].join("");
+    }
+    case "BIRCH": {
+      // A light, airy crown of small lobes, and a white trunk with dark marks across its bark.
+      const marks = [-0.45, 0.1].map((share) => line(middle - TREE_TRUNK * 0.3, middle + TREE_TRUNK * share * 0.5, middle + TREE_TRUNK * 0.3, middle + TREE_TRUNK * share * 0.5, BARK));
+      return [foliage(size, 500, LIGHT_CROWN), ...spokes(3, 0.32, 0.1), trunk, ...marks].join("");
+    }
+    case "FRUIT": {
+      // A small round crown with fruit hanging in it.
+      const fruit = [[0.27, 0.2], [-0.22, 0.27], [0.05, -0.3], [-0.3, -0.12], [0.3, -0.18], [0.12, 0.33]].map(([x, y]) => ellipse(middle + size * x!, middle + size * y!, size * 0.045, size * 0.045, FRUIT));
+      return [foliage(size, 650, CROWN), ...spokes(5, 0.3, 0.25), ...fruit, trunk].join("");
+    }
+    case "PALM": {
+      // Fronds spreading from the top of the trunk, each a long leaf with its midrib.
+      const fronds = 8;
+      const radius = size / 2;
+      const shapes: string[] = [];
+      for (let index = 0; index < fronds; index += 1) {
+        const angle = 2 * Math.PI * (index + 0.5) / fronds;
+        const along = (r: number, side: number): string => {
+          const across = angle + Math.PI / 2;
+          return `${format(middle + r * Math.cos(angle) + side * Math.cos(across))} ${format(middle + r * Math.sin(angle) + side * Math.sin(across))}`;
+        };
+        const wide = radius * 0.16;
+        shapes.push(path(`M ${along(0, 0)} Q ${along(radius * 0.5, wide * 1.6)} ${along(radius, 0)} Q ${along(radius * 0.5, -wide * 1.6)} ${along(0, 0)} Z`, FROND));
+        shapes.push(line(middle, middle, middle + radius * 0.96 * Math.cos(angle), middle + radius * 0.96 * Math.sin(angle), BRANCH));
+      }
+      return [...shapes, trunk].join("");
+    }
+    default:
+      return [foliage(size, 900, CROWN), ...spokes(5, 0.3, 0.25), trunk].join("");
   }
-  shapes.push(ellipse(middle, middle, TREE_TRUNK / 2, TREE_TRUNK / 2, OUTLINE));
-  return shapes.join("");
+}
+
+/** A bush seen from above, by its TYPE: a lobed outline, darker and finer for an evergreen, with flowers on a flowering one. */
+function bush(size: number, type: BushType): string {
+  if (type === "EVERGREEN") return foliage(size, 260, EVERGREEN);
+  if (type === "FLOWERING") {
+    const middle = size / 2;
+    const flowers = [[0.2, 0.15], [-0.18, 0.22], [0.02, -0.24], [-0.25, -0.1], [0.24, -0.16], [0, 0.02]].map(([x, y]) => ellipse(middle + size * x!, middle + size * y!, size * 0.07, size * 0.07, BLOSSOM));
+    return [foliage(size, 350, LEAVES), ...flowers].join("");
+  }
+  return foliage(size, 350, LEAVES);
 }
 
 /** A barbecue: a round kettle grill, or a gas grill with side shelves and knobs along its front. */
@@ -626,8 +684,8 @@ function symbol(furniture: ResolvedFurniture): string {
       const body = pool(width, depth, furniture.steps !== undefined);
       return furniture.steps === "END" ? mirrored(width, body) : body;
     }
-    case "TREE": return tree(width);
-    case "BUSH": return foliage(width, 350, LEAVES);
+    case "TREE": return tree(width, treeType(furniture));
+    case "BUSH": return bush(width, (furniture.plantType ?? "DECIDUOUS") as BushType);
     case "BARBECUE": return barbecue(width, depth);
     case "FLOWERS": return flowers(width, depth);
   }
@@ -647,5 +705,6 @@ function transform(furniture: ResolvedFurniture, frame: Frame): string {
 export function renderFurniture(furniture: ResolvedFurniture, frame: Frame): string {
   const shaped = furniture.wing?.shape ?? furniture.enclosure?.shape ?? furniture.shape;
   const shape = shaped ? ` data-shape="${shaped}"` : "";
-  return `<g data-furniture="${furniture.type}"${shape} transform="${transform(furniture, frame)}">${symbol(furniture)}</g>`;
+  const kind = furniture.plantType ? ` data-type="${furniture.plantType}"` : "";
+  return `<g data-furniture="${furniture.type}"${shape}${kind} transform="${transform(furniture, frame)}">${symbol(furniture)}</g>`;
 }

@@ -63,7 +63,11 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 | 2000mm | `SHOWER` (a 100mm tray under a glass enclosure) |
 | 2100mm | `WARDROBE` |
 | 2170mm | `WALL_CABINET`: kitchen wall units 720mm tall, hung from 1450mm up (550mm over the worktop); the worktop under them is free |
+| 4000mm | `TREE TYPE=FRUIT`: a low crown from 1600mm up |
 | 6000mm | `TREE`: a round crown from 2200mm up, on its 400mm trunk |
+| 7000mm | `TREE TYPE=PALM`: fronds from 5200mm up |
+| 8000mm | `TREE TYPE=BIRCH`: a light crown from 2800mm up |
+| 9000mm | `TREE TYPE=CONIFER`: a cone from 1000mm up |
 
 ## Roofs
 
@@ -113,8 +117,8 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `BENCH` | 600mm | 600mm a person; a sauna's upper bench 500–600mm deep, 600–900mm to lie on |
 | `HEATER` | 450mm | 400–500mm; a sauna heater (stove), only in a `SAUNA` |
 | `POOL` | 4000mm | the water: 6000–10000mm long, 3000–5000mm `DEPTH`; a plunge pool 2000–3000mm (see [below](#saunas-pools-and-garages)) |
-| `TREE` | = `WIDTH` | the crown across: 3000–5000mm a small garden tree (birch, rowan, crab apple), 6000–10000mm a large one; round, so no `DEPTH` |
-| `BUSH` | = `WIDTH` | 500–1500mm across; a hedge is a row of them; round, so no `DEPTH` |
+| `TREE` | = `WIDTH` | the crown across, by `TYPE`: `DECIDUOUS` 3000–5000mm a small garden tree (rowan, crab apple), 6000–10000mm a large one (oak, maple); `CONIFER` 2500–4000mm; `BIRCH` 3000–4000mm; `FRUIT` 2500–4000mm; `PALM` 3000–5000mm; round, so no `DEPTH` |
+| `BUSH` | = `WIDTH` | 500–1500mm across, any `TYPE`; a hedge is a row of them; round, so no `DEPTH` |
 | `FLOWERS` | 1000mm | any; a flower bed or border, 600–1500mm deep, on the [plot](#gardens) |
 | `BARBECUE` | 600mm | 600mm a kettle grill, 1200–1500mm a gas grill with its side shelves (see [below](#gardens)) |
 

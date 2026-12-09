@@ -512,6 +512,9 @@ details.plandl-source-panel > summary span {
 }
 
 .plandl-sun-seasons button:hover { border-color: var(--color-accent); }
+.plandl-sun-seasons button[aria-pressed="true"] { border-color: var(--color-accent); background: color-mix(in oklch, var(--color-accent) 12%, var(--color-paper-2)); }
+/* The season the day falls in where the house stands, and a day in the middle of each season. */
+.plandl-sun-season { margin: var(--space-2xs) 0 0; color: var(--color-ink-2); font-size: var(--text-xs, 0.8rem); }
 
 /* The scrubber: night at both ends, the light band from sunrise to sunset, and the sun as its thumb. */
 .plandl-sun-panel input.plandl-sun-time {

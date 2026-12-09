@@ -205,7 +205,8 @@ A `WALKWAY` is a paved path or drive: grid cells on the plot, off the house and 
 
 ```plandl
 TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m
-BUSH WALL=Garden_RIGHT OFFSET=15m PADDING=300mm WIDTH=1m
+TREE WALL=Garden_TOP OFFSET=6m PADDING=1m WIDTH=3m TYPE=CONIFER
+BUSH WALL=Garden_RIGHT OFFSET=15m PADDING=300mm WIDTH=1m TYPE=FLOWERING
 FLOWERS WALL=Garden_TOP OFFSET=6m PADDING=300mm WIDTH=4m DEPTH=1m
 BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=600mm WIDTH=1.4m
 ```
@@ -213,6 +214,20 @@ BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=600mm WIDTH=1.4m
 `TREE`, `BUSH`, and `FLOWERS` grow in the ground, on the plot. They are placed from its fence like furniture from a wall: `WALL=Garden_TOP`, `OFFSET` along the fence, `PADDING` out from it. A plant stands on open land or a walkway, never on the house or a terrace; one that does is `FURNITURE_OUTSIDE_ROOM`, which gives the `PADDING` that keeps it clear. On a `TERRACE`, in a `ROOM`, or on a plan with no `PLOT` a plant is `MISPLACED_FIXTURE`. Besides plants, only furniture made for outdoors stands on the plot: `BARBECUE`, `LOUNGER`, `POOL`, `TABLE`, and `BENCH`. A `CAR` there is told to park in a carport or a garage.
 
 A `TREE` or `BUSH` is round: `WIDTH` is how far it spreads, a tree's crown, and it takes no `DEPTH`. The whole crown stays on the plot. Only a tree's 400 mm trunk, at the middle, stands on the ground, so a lounger or a table may stand under its crown but not on its trunk (`FURNITURE_OVERLAP`). Trees are drawn last, their crowns over whatever stands beneath them. Tree roots reach about as far as the tree is tall, so plant big trees well away from the house: on clay soils, NHBC Standards 4.2 deepens the foundations of a house near a thirsty tree.
+
+`TYPE` says what kind of tree or bush it is. `DECIDUOUS`, the default, is a broadleaf that drops its leaves in autumn, such as an oak, a maple or a rowan. The other kinds of tree are:
+
+| `TYPE` | What it is | In 3D | Typical `WIDTH` |
+|---|---|---|---|
+| `DECIDUOUS` | a broadleaf: oak, maple, rowan | 6 m, a round crown on branches | 3000–5000 mm small, 6000–10000 mm large |
+| `CONIFER` | pine, spruce, fir: evergreen needles | 9 m, a narrow cone | 2500–4000 mm |
+| `BIRCH` | a white trunk and a light, high crown | 8 m | 3000–4000 mm |
+| `FRUIT` | apple, pear, cherry: low and spreading | 4 m, blossom in spring, fruit in late summer | 2500–4000 mm |
+| `PALM` | a bare trunk with fronds at the top | 7 m | 3000–5000 mm |
+
+A bush is `DECIDUOUS`, `EVERGREEN` (box, holly, laurel: in leaf all year) or `FLOWERING` (lilac, hydrangea, rose). Each kind has its own symbol on the drawing: a conifer's needles in a star, a birch's light crown with marks on its bark, a fruit tree's fruit, a palm's fronds, an evergreen bush's darker leaves and a flowering bush's blossom. A common name is not a type: `TYPE=PINE` is an error that tells you to write `TYPE=CONIFER`, and `TYPE=APPLE` one that asks for `TYPE=FRUIT`.
+
+When the [3D view](../3d-view/#seasons) shows the [sun](../sunlight/), it also shows the season of its date and place: the broadleaves are bare in winter, in blossom and fresh leaf in spring and turning in autumn, while conifers, palms and evergreen bushes stay green all year.
 
 `FLOWERS` is a flower bed or border: `WIDTH` along the fence and `DEPTH` out from it, 1000 mm by default.
 

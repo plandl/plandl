@@ -8,7 +8,7 @@ weight: 9
 The **Sun** button beside **2D | 3D** under every plan on plandl.org opens a timeline under the controls that shows where the sun shines into the house. Pick a place, say which way north is, choose a day, and drag through the hours or press **▶** to watch the light cross the rooms:
 
 - On the **drawing**, the floor the sun reaches through windows and openings is shaded orange.
-- In the [**3D view**](../3d-view/), the sun lights the model and casts its shadows, inside and out.
+- In the [**3D view**](../3d-view/), the sun lights the model and casts its shadows, inside and out, and the garden shows the [season](../3d-view/#seasons) of the day and the place: snow and bare trees in winter, blossom in spring, red and yellow leaves in autumn.
 
 When the sun is below the horizon nothing is lit. The timeline says so. In the 3D view the sky darkens through dusk into night, and the house lights come on: see [light and surfaces](../3d-view/#light-and-surfaces). The drawing shows only sunlight, so it shows no patches at night.
 
@@ -21,7 +21,7 @@ One line holds, from left to right:
 | Control | What it does |
 |---|---|
 | **▶** | Plays the day from deep night to deep night, then stops: from a quarter of an hour before the sun climbs past 12° below the horizon, through dawn, the day and dusk, to a quarter of an hour after it sinks below 12° again, so the sky and the house lights change in the 3D view as the sunlight crosses the rooms. Where the sun never sinks that far, as on a northern summer night, it starts and ends at the darkest moment. Twelve hours of daylight take about eight seconds. **❚❚** pauses it, and **▶** goes on from there. Its tooltip gives the times. Under the midnight sun, and in the polar night, when only twilight comes at noon, it plays the whole day. |
-| **Day** | The chip with the date, such as **21 Mar**, opens the day: a slider from 1 January to 31 December and buttons for the equinoxes and solstices, 21 March, 21 June, 23 September and 21 December. The timeline opens on 21 March, the equinox, at 14:00, when windows facing the sun let light in, north or south of the equator. |
+| **Day** | The chip with the date and the season at the place, such as **21 Mar · Spring**, opens the day: a slider from 1 January to 31 December, buttons for the equinoxes and solstices, 21 March, 21 June, 23 September and 21 December, and a button for the middle of each season, **Jan**, **Apr**, **Jul** and **Oct**, each with its season at the place. A line between them names the season the 3D view shows there, and whether snow lies. The timeline opens on 21 March, the equinox, at 14:00, when windows facing the sun let light in, north or south of the equator. |
 | **Time** | Drag through the day in 5-minute steps. The light band on the track runs from sunrise to sunset. Times are the place's standard time: daylight saving is not applied, so in summer the clock in many places reads an hour later. A custom place keeps the time of its meridian, one hour for every 15° of longitude. |
 | **Clock** | The time, and under it the sun's height above the horizon and the direction it shines from, such as **34° SW**; **sunrise**, **sunset** or **night** when it is at or below the horizon. |
 | **Place and north** | The chip with the place and north, such as **London · N 0°**, opens them: |

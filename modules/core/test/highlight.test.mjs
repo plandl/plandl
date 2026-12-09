@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { DOOR_TYPES, FENCE_TYPES, FURNITURE_TYPES, HALF_CORNERS, ROOF_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TERRACE_TYPES } from "@plandl/core";
+import { DOOR_TYPES, FENCE_TYPES, FURNITURE_TYPES, HALF_CORNERS, ROOF_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TERRACE_TYPES, TREE_TYPES, BUSH_TYPES } from "@plandl/core";
 import { COMMANDS, highlightGrammar, highlightPlandl, parameterNames, tokenizePlandl, VALUE_WORDS } from "@plandl/parser";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -66,7 +66,7 @@ test("every value word of the language is a constant", () => {
 test("the parser compares values only with words the highlighter knows", () => {
   // A new value word in a check of parser.ts must join VALUE_WORDS (or a list in core), so it is highlighted too.
   const parser = readFileSync(`${root}modules/parser/src/parser.ts`, "utf8");
-  const known = new Set([...COMMANDS, ...parameterNames(), ...VALUE_WORDS, ...ROOM_TYPES, ...TERRACE_TYPES, ...DOOR_TYPES, ...FENCE_TYPES, ...ROOF_TYPES, ...HALF_CORNERS, ...SHOWER_SHAPES, ...TABLE_SHAPES, "INFER", "STEPS_X", "STEPS_Y", "NORTH", "SOUTH", "EAST", "WEST"]);
+  const known = new Set([...COMMANDS, ...parameterNames(), ...VALUE_WORDS, ...ROOM_TYPES, ...TERRACE_TYPES, ...DOOR_TYPES, ...FENCE_TYPES, ...ROOF_TYPES, ...HALF_CORNERS, ...SHOWER_SHAPES, ...TABLE_SHAPES, ...TREE_TYPES, ...BUSH_TYPES, "INFER", "STEPS_X", "STEPS_Y", "NORTH", "SOUTH", "EAST", "WEST"]);
   const compared = [...parser.matchAll(/[!=]== "([A-Z][A-Z_]*)"/g)].map((match) => match[1]);
   const listed = [...parser.matchAll(/\[((?:"[A-Z][A-Z_]*",? ?)+)\]\.includes/g)].flatMap((match) => match[1].match(/[A-Z][A-Z_]*/g));
   assert.ok(compared.length > 20 && listed.length > 4);

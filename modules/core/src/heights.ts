@@ -1,5 +1,6 @@
 import { DEFAULT_STOREY_HEIGHT } from "./defaults.js";
-import type { FurnitureType } from "./types.js";
+import { TREE_TYPES } from "./types.js";
+import type { FurnitureType, PlantType, TreeType } from "./types.js";
 
 // Heights. A plan is drawn in plan view and says nothing about heights except each STOREY's floor-to-floor HEIGHT,
 // so the 3D view and the sunlight use these fixed values. They are not part of the language: no line sets them, and
@@ -117,6 +118,30 @@ export const HOOD_BOTTOM = 1550;
 
 /** TREE: the underside of its crown, high enough to sit and walk beneath, mm. */
 export const TREE_CROWN_BASE = 2200;
+
+/**
+ * Each TREE TYPE's height to the top of its crown and the underside of its crown, mm: a garden-sized tree of its kind.
+ * DECIDUOUS is FURNITURE_HEIGHTS.TREE and TREE_CROWN_BASE. A CONIFER's branches come down to a metre off the ground; a
+ * BIRCH is tall and narrow; a FRUIT tree is small, its crown low enough to pick from; a PALM's fronds spread from the
+ * top of a bare trunk.
+ */
+export const TREE_FORMS: Readonly<Record<TreeType, { height: number; crownBase: number }>> = Object.freeze({
+  DECIDUOUS: { height: 6000, crownBase: TREE_CROWN_BASE },
+  CONIFER: { height: 9000, crownBase: 1000 },
+  BIRCH: { height: 8000, crownBase: 2800 },
+  FRUIT: { height: 4000, crownBase: 1600 },
+  PALM: { height: 7000, crownBase: 5200 }
+});
+
+/** A TREE's TYPE, DECIDUOUS when it has none. */
+export function treeType(item: { type: FurnitureType; plantType?: PlantType }): TreeType {
+  return item.type === "TREE" && item.plantType && (TREE_TYPES as readonly string[]).includes(item.plantType) ? item.plantType as TreeType : "DECIDUOUS";
+}
+
+/** A piece's height: FURNITURE_HEIGHTS, or for a TREE its TYPE's (TREE_FORMS). */
+export function furnitureHeight(item: { type: FurnitureType; plantType?: PlantType }): number {
+  return item.type === "TREE" ? TREE_FORMS[treeType(item)].height : FURNITURE_HEIGHTS[item.type];
+}
 
 /** POOL: how far the water's surface lies below the deck round it, mm. */
 export const POOL_WATER_DROP = 150;
