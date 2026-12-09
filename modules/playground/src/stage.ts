@@ -243,6 +243,8 @@ export class PlanStage {
   private readonly frames = new WeakMap<SVGSVGElement, SheetFrame | undefined>();
   /** Where a press on the drawing walks in, once the model is shown. */
   private pendingWalk?: WalkSpot;
+  /** Resolves walkIn's promise once show3d has begun the pending walk (or could not). */
+  private walkBegun?: () => void;
 
   constructor(private readonly parts: StageParts) {
     const { controls } = parts;
@@ -452,12 +454,34 @@ export class PlanStage {
    * the way the person on the drawing faced (show3d).
    */
   private walkFromDrawing(spot: WalkSpot): void {
+    void this.walkIn(spot);
+  }
+
+  /**
+   * Walks in at `spot` as a press on the drawing does (walkFromDrawing): from the drawing, 3D on Top and down into the
+   * walk; already walking, the camera flies over (PlanViewer3D.startWalk). Resolves once the walk has begun.
+   */
+  async walkIn(spot: WalkSpot): Promise<void> {
     if (!this.plan) return;
     this.walkHouse = spot.house;
     this.walkStorey = spot.storey;
+    if (this.mode === "3d" && this.viewer?.isWalking) {
+      this.viewer.startWalk(spot.storey, spot.house, spot);
+      return;
+    }
+    // A walk asked for before resolves too: this one takes its place.
+    this.walkBegun?.();
     this.pendingWalk = spot;
+    const begun = new Promise<void>((resolve) => (this.walkBegun = resolve));
+    // 3D shows itself once the drawing is drawn again (setMode); show3d takes the spot and begins the walk.
     if (this.mode === "3d") void this.show3d();
     else this.setMode("3d");
+    this.bringIn();
+    await begun;
+  }
+
+  /** Brings the model's box into the window, which a press low on a tall drawing could leave it out of. */
+  private bringIn(): void {
     // The model's box is no taller than most of the window, so a press low on a tall drawing could leave it above the
     // view: bring it in. In full screen it fills the screen already.
     if (this.toggle.active) return;
@@ -971,6 +995,8 @@ export class PlanStage {
         this.status.textContent = "";
       } catch (error) {
         this.status.textContent = error instanceof Error ? error.message : String(error);
+        this.walkBegun?.();
+        this.walkBegun = undefined;
         return;
       }
     }
@@ -985,15 +1011,21 @@ export class PlanStage {
     if (created) await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const look = this.pendingLook;
     const spot = this.pendingWalk;
+    const begun = this.walkBegun;
     this.pendingLook = undefined;
     this.pendingWalk = undefined;
-    if (this.mode !== "3d" || this.viewer.isWalking) return;
-    if (look === "top") this.viewer.topView(true);
-    else if (look) this.viewer.resetView();
-    // A press on the drawing: down from Top into that spot (straight there with reduced motion, PlanViewer3D.fly).
-    if (spot && this.plan === plan) {
-      this.viewer.startWalk(spot.storey, spot.house, spot);
-      this.showModes();
+    this.walkBegun = undefined;
+    try {
+      if (this.mode !== "3d" || this.viewer.isWalking) return;
+      if (look === "top") this.viewer.topView(true);
+      else if (look) this.viewer.resetView();
+      // A press on the drawing: down from Top into that spot (straight there with reduced motion, PlanViewer3D.fly).
+      if (spot && this.plan === plan) {
+        this.viewer.startWalk(spot.storey, spot.house, spot);
+        this.showModes();
+      }
+    } finally {
+      begun?.();
     }
   }
 

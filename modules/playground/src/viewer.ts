@@ -23,7 +23,7 @@ import type { PlanViewHandle, PlanViewState } from "./view-state.js";
 // An example with a "Source" button has no Rotate or Mirror: the button opens and closes the panel of Source, Inferred
 // and Check tabs under its figure, which describe the plan as written.
 // "Open in editor" (only on plans stored on plandl.com) always opens the plan as written; its title says so while turned.
-// Each figure carries `plandlView` (view-state.ts): its whole view as JSON, and a way to show a view, for links to it.
+// Each figure carries `plandlView` (view-state.ts): its whole view as JSON, a way to show a view, for links to it, and a way to walk in at a spot.
 
 const views = [...document.querySelectorAll<HTMLElement>(".plandl-view[data-source]")];
 const controls = views.map((view) => planControls(view));
@@ -268,6 +268,10 @@ views.forEach((view, index) => {
         ...("sun" in state ? { sun: state.sun } : {}),
         ...(Object.keys(model).length > 0 ? { model } : {})
       });
+    },
+    async walkIn(spot): Promise<void> {
+      // Degrees, as in a walk view; the stage's spot, as the drawing's press makes it, has radians.
+      await stage.walkIn({ ...spot, heading: (spot.heading * Math.PI) / 180 });
     }
   };
   (view as HTMLElement & { plandlView?: PlanViewHandle }).plandlView = handle;
