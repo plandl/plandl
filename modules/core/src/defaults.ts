@@ -89,8 +89,8 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   BENCH: "600mm a person; a sauna's upper bench 500-600mm deep, 600-900mm to lie on",
   HEATER: "400-500mm; a sauna heater (stove), only in a SAUNA",
   POOL: "the water: 6000-10000mm long, 3000-5000mm DEPTH; a plunge pool 2000-3000mm",
-  TREE: "the crown across: 3000-5000mm a small garden tree (birch, rowan, crab apple), 6000-10000mm a large one",
-  BUSH: "500-1500mm across; a hedge is a row of them",
+  TREE: "the crown across, by TYPE: DECIDUOUS 3000-5000mm a small garden tree (rowan, crab apple), 6000-10000mm a large one (oak, maple); CONIFER 2500-4000mm; BIRCH 3000-4000mm; FRUIT 2500-4000mm; PALM 3000-5000mm",
+  BUSH: "500-1500mm across, any TYPE; a hedge is a row of them",
   BARBECUE: "600mm a kettle grill, 1200-1500mm a gas grill with its side shelves",
   FLOWERS: "any; a flower bed or border, 600-1500mm DEPTH"
 });
