@@ -257,6 +257,28 @@ export interface Beam {
   car: string;
 }
 
+/**
+ * A way into a house from outside, on its first storey: a door or opening from a room to the outside or to a terrace
+ * (a porch, a veranda), or on a site a gate in its own fence. Walking can start in front of it (WalkWorld.entrance).
+ */
+export interface Entrance {
+  /** The door's solid as the scene names it (`door@12`; `gate@7` for a gate), with `NAME/` before it on a site. */
+  id: string;
+  /** The middle of the doorway, on its grid line, plan millimetres; and the height of its floor. */
+  x: number;
+  y: number;
+  z: number;
+  /** Which way is out of the house, through it: a unit vector. */
+  out: Point;
+  /** How wide it is, mm. */
+  width: number;
+  /**
+   * How fitting it is as the way in, most first: a door a walkway or gate leads to before one nothing leads to, a door
+   * from a hall before one from another room, a door before an opening, and a garage door or one onto a carport last.
+   */
+  rank: number;
+}
+
 export interface Scene3D {
   storeys: SceneStorey[];
   solids: Solid[];
@@ -268,6 +290,8 @@ export interface Scene3D {
   beams: Beam[];
   /** The ground: a plane at this height, under the first storey's floor slab. */
   ground: number;
+  /** The ways in from outside, the most fitting first (Entrance.rank), then in the order the plan writes them. */
+  entrances: Entrance[];
   bounds: { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } };
   assumptions: Assumption[];
 }
@@ -1043,6 +1067,72 @@ export interface SceneOptions {
   roof?: RoofOptions | false;
 }
 
+/** The ranks Entrance.rank adds up. */
+const ENTRANCE_RANK = { walkway: 4, gate: 2, hall: 1, opening: -1, carport: -2, garage: -4 } as const;
+/** How far to the side of a door's way out a gate may be and still lead to it, mm. */
+const GATE_REACH = 1500;
+
+/**
+ * The ways into a plan's house from outside, on its first storey (`part`, at `elevation`): each door and opening that
+ * connects a room to the outside or to a terrace, the most fitting first (Entrance.rank).
+ */
+function entrancesOf(plan: ResolvedPlan, part: ResolvedPlan, elevation: number): Entrance[] {
+  const rooms = new Map(part.rooms.filter((room) => room.type === "ROOM").map((room) => [room.name, room]));
+  const terraces = new Map(part.terraces.map((terrace) => [terrace.name, terrace]));
+  const walkways = plan.walkways ?? [];
+  const gates = plan.plot?.gates ?? [];
+  const touches = (a: { minX: number; maxX: number; minY: number; maxY: number }, b: typeof a): boolean =>
+    a.minX <= b.maxX + 1 && b.minX <= a.maxX + 1 && a.minY <= b.maxY + 1 && b.minY <= a.maxY + 1;
+  const found: Array<Entrance & { order: number }> = [];
+  part.openings.forEach((opening, order) => {
+    if (opening.type === "WINDOW") return;
+    const connection = part.connections.find((candidate) => candidate.location.line === opening.location.line && candidate.type === opening.type);
+    if (!connection) return;
+    const [one, other] = connection.rooms;
+    const indoor = rooms.get(one) ?? rooms.get(other);
+    const outdoor = [one, other].find((name) => name === "OUTSIDE" || terraces.has(name));
+    if (!indoor || !outdoor) return;
+    // Out of the house: away from the room the opening is written on when that is indoors, into it when it is a terrace.
+    const inward = openingInward(opening);
+    const out = rooms.has(opening.room) || rooms.has(opening.component) ? { x: 0 - inward.x, y: 0 - inward.y } : { ...inward };
+    const x = (opening.start.x + opening.end.x) / 2;
+    const y = (opening.start.y + opening.end.y) / 2;
+    const step = opening.wallThickness / 2 + 300;
+    const outside = { x: x + out.x * step, y: y + out.y * step };
+    const terrace = terraces.get(outdoor);
+    const led = walkways.some((walkway) =>
+      touches(walkway.bounds, { minX: outside.x, maxX: outside.x, minY: outside.y, maxY: outside.y }) || (terrace !== undefined && touches(walkway.bounds, terrace.bounds)));
+    const gated = gates.some((gate) => {
+      const dx = (gate.start.x + gate.end.x) / 2 - x;
+      const dy = (gate.start.y + gate.end.y) / 2 - y;
+      return dx * out.x + dy * out.y > 0 && Math.abs(dx * out.y - dy * out.x) <= GATE_REACH + opening.width / 2;
+    });
+    const rank = (led ? ENTRANCE_RANK.walkway : 0) + (gated ? ENTRANCE_RANK.gate : 0) + (indoor.roomType === "CIRCULATION" ? ENTRANCE_RANK.hall : 0)
+      + (opening.type === "OPENING" ? ENTRANCE_RANK.opening : 0) + (terrace?.terraceType === "CARPORT" ? ENTRANCE_RANK.carport : 0)
+      + (opening.overhead || indoor.roomType === "GARAGE" ? ENTRANCE_RANK.garage : 0);
+    found.push({ id: `door@${opening.location.line}`, x, y, z: elevation, out, width: opening.width, rank, order });
+  });
+  return found.sort((a, b) => b.rank - a.rank || a.order - b.order).map(({ order: _order, ...entrance }) => entrance);
+}
+
+/**
+ * A site's own gates as ways in: through each gate in its fence, out away from the plot's middle. A gate leads in, so
+ * they come before the houses' doors.
+ */
+function gateEntrances(plan: ResolvedPlan): Entrance[] {
+  const plot = plan.plot;
+  if (!plot || !plan.plans?.length) return [];
+  const middle = { x: (plot.bounds.minX + plot.bounds.maxX) / 2, y: (plot.bounds.minY + plot.bounds.maxY) / 2 };
+  return plot.gates.map((gate) => {
+    const x = (gate.start.x + gate.end.x) / 2;
+    const y = (gate.start.y + gate.end.y) / 2;
+    const out = gate.side === "BOTTOM" ? { x: 0, y: -1 } : gate.side === "TOP" ? { x: 0, y: 1 } : gate.side === "LEFT" ? { x: -1, y: 0 } : { x: 1, y: 0 };
+    // Out is away from the middle whichever side the gate is named on.
+    const away = (x - middle.x) * out.x + (y - middle.y) * out.y >= 0 ? out : { x: -out.x, y: -out.y };
+    return { id: `gate@${gate.location.line}`, x, y, z: 0, out: away, width: gate.width, rank: ENTRANCE_RANK.gate + ENTRANCE_RANK.walkway };
+  });
+}
+
 export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scene3D {
   if (plan.diagnostics.some((diagnostic) => diagnostic.severity === "error")) throw new Error("Cannot build a 3D model of a plan with errors.");
   if (!plan.grid) throw new Error("Cannot build a 3D model of a plan without a grid.");
@@ -1613,6 +1703,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
   // A site's placed plans: each built as a model of its own, every storey, and moved onto the site. The site is one
   // level, so its storey list runs as high as its tallest placed plan, for cutting the houses away storey by storey.
   let sceneStoreys: SceneStorey[] = storeys.map(({ part: _part, ...storey }) => storey);
+  const entrances = [...gateEntrances(plan), ...entrancesOf(plan, storeys[0]!.part, storeys[0]!.elevation)];
   for (const placement of plan.plans ?? []) {
     const child = buildScene(placement.plan, options);
     const { offset } = placement;
@@ -1632,6 +1723,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     for (const lamp of child.lamps) lamps.push({ ...lamp, x: lamp.x + offset.x, y: lamp.y + offset.y, room: `${placement.name}/${lamp.room}` });
     for (const beam of child.beams) beams.push({ ...beam, footprint: move(beam.footprint), car: `${placement.name}/${beam.car}` });
     for (const glow of child.glows) glows.push({ ...glow, footprint: move(glow.footprint), window: `${placement.name}/${glow.window}` });
+    for (const entrance of child.entrances) entrances.push({ ...entrance, id: `${placement.name}/${entrance.id}`, x: entrance.x + offset.x, y: entrance.y + offset.y });
     if (child.storeys.length > sceneStoreys.length) sceneStoreys = [sceneStoreys[0]!, ...child.storeys.slice(1)];
   }
 
@@ -1645,6 +1737,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     glows,
     beams,
     ground: -SLAB_THICKNESS,
+    entrances,
     bounds: {
       min: { x: Math.min(...xs), y: Math.min(...ys), z: Math.min(...zs) },
       max: { x: Math.max(...xs), y: Math.max(...ys), z: Math.max(...zs) }

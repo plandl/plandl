@@ -511,6 +511,17 @@ export class PlanViewer3D {
     return this.walking !== undefined;
   }
 
+  /** On a site, the house walked into or to last (its PLAN line's NAME); else undefined. */
+  get walkingHouse(): string | undefined {
+    return this.walking?.plan;
+  }
+
+  /** Whether the walker stands out of doors: on the ground, a lawn, a walkway or a terrace (WalkWorld.outdoors). */
+  get isOutdoors(): boolean {
+    const walking = this.walking;
+    return walking !== undefined && walking.world.outdoors(walking.walker.x, walking.walker.y, walking.walker.z);
+  }
+
   /**
    * Walks into the model on a storey (index, lowest first): the camera goes to eye height in its biggest room, every
    * storey and the roof are shown, and doors stand open. On a site, `plan` names the placed plan to walk into (its PLAN
@@ -529,7 +540,28 @@ export class PlanViewer3D {
     const floor = at ? new WalkWorld(this.model).standAt(at.x, at.y, storey, at.ground) : undefined;
     const walker = (at && floor !== undefined ? { x: at.x, y: at.y, z: floor, heading: at.heading, pitch: 0 } : undefined)
       ?? (house !== undefined ? world.start(storey, house) ?? world.start(0, house) : undefined) ?? world.start(storey) ?? world.start(0);
-    if (!walker) return false;
+    return walker ? this.walkTo(world, walker, house) : false;
+  }
+
+  /**
+   * Walks in from outside: on the ground a few metres in front of the house's way in, facing it (WalkWorld.entrance).
+   * On a site, `plan` names the house (its PLAN line's NAME); without it, the site's gate, or the most fitting way into
+   * any house. While walking, the camera flies there, as startWalk's does. False when there is nowhere outside to stand.
+   */
+  walkOutside(plan?: string): boolean {
+    if (!this.model) return false;
+    const world = this.walkWorld(this.model);
+    // The way in is found with every door open, as they are once walking.
+    const spot = new WalkWorld(this.model).entrance(plan);
+    if (!spot) return false;
+    const { house, ...walker } = spot;
+    return this.walkTo(world, walker, plan ?? house);
+  }
+
+  /** Puts the walker down in `world` (in placed plan `house`, on a site), flying there from the view or the walk now. */
+  private walkTo(world: WalkWorld, walker: Walker, house: string | undefined): boolean {
+    if (!this.model) return false;
+    const current = this.walking;
     if (current) cancelAnimationFrame(current.loop);
     // Chosen while still flying in from outside, the model stays as it was until the camera lands.
     const arriving = !current || current.arriving === true;
@@ -547,13 +579,15 @@ export class PlanViewer3D {
     if (current) {
       // Already inside: fly to the other storey, up and over the roofs to another house, or straight there with
       // reduced motion. From the house walked in or flown to so far.
+      // Between indoors and out, over the roofs too, rather than through a wall.
       const from = world.planAt(current.walker.x, current.walker.y) ?? current.plan;
+      const over = from !== house || world.outdoors(current.walker.x, current.walker.y, current.walker.z) !== world.outdoors(walker.x, walker.y, walker.z);
       if (reducedMotion()) {
         this.cancelFlight();
         this.camera.fov = WALK_FOV;
         this.camera.updateProjectionMatrix();
         land();
-      } else this.flyWalk(walker, from === house ? undefined : { top: this.model.bounds.max.z / 1000 }, land);
+      } else this.flyWalk(walker, over ? { top: this.model.bounds.max.z / 1000 } : undefined, land);
       return true;
     }
     // From outside: fly down to the walker's eyes with the model as it was, then put the roof on and open the doors.
@@ -1326,7 +1360,9 @@ export class PlanViewer3D {
       const world = this.walkWorld(this.model);
       const level = this.model.storeys[view.walk.storey]?.elevation ?? this.model.storeys[0]?.elevation ?? 0;
       const floor = world.floorAt(view.walk.x, view.walk.y, level);
-      const free = Math.abs(floor - level) <= 1 && world.clear(view.walk.x, view.walk.y, floor);
+      // On that storey's floor, or outside on the ground round the first storey, in the yard.
+      const outside = view.walk.storey === 0 && floor === this.model.ground && world.inYard(view.walk.x, view.walk.y);
+      const free = (Math.abs(floor - level) <= 1 || outside) && world.clear(view.walk.x, view.walk.y, floor);
       const start = free ? { x: view.walk.x, y: view.walk.y, z: floor } : world.start(view.walk.storey) ?? world.start(0);
       if (start) {
         const was = this.walking !== undefined;
