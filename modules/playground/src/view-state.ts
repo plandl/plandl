@@ -66,4 +66,11 @@ export interface PlanViewHandle {
    * plan: a link shows them without changing the reader's own choices.
    */
   apply(state: Partial<PlanViewState>): Promise<void>;
+  /**
+   * Walks in at a spot as a press on the drawing does: the model opens on Top and the camera flies down into a walk
+   * there, facing `heading` (straight there with reduced motion); already walking, it flies over. As in a walk view,
+   * `storey` is an index, lowest first, and `heading` is in degrees anticlockwise from the drawing's +X; on a site, `house` names the placed plan. For a page that picks the spot itself,
+   * such as an editor handing its plan to the viewer. Resolves once the walk has begun.
+   */
+  walkIn(spot: { storey: number; x: number; y: number; heading: number; house?: string }): Promise<void>;
 }
