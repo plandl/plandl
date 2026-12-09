@@ -472,7 +472,7 @@ Drawings show the leaves open at 90° from their jambs, each with the dashed arc
 
 ## Furniture
 
-The furniture commands are `BED`, `DESK`, `CABINET`, `WALL_CABINET`, `SINK`, `FRIDGE`, `OVEN`, `HOOD`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `HOOKS`, `SHOE_BENCH`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`. Their standard depths and typical widths are listed in the [guide](../../guide.txt) and on the [Defaults](../defaults/) page.
+The furniture commands are `BED`, `DESK`, `CABINET`, `WALL_CABINET`, `SINK`, `FRIDGE`, `OVEN`, `HOOD`, `MIRROR`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `HOOKS`, `SHOE_BENCH`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`. Their standard depths and typical widths are listed in the [guide](../../guide.txt) and on the [Defaults](../defaults/) page.
 
 ```plandl
 BED WALL=Bedroom_BOTTOM OFFSET=1m PADDING=50mm WIDTH=1.8m
@@ -569,6 +569,22 @@ WALL_CABINET WALL=Kitchen_TOP OFFSET=2050mm WIDTH=850mm
 ```
 
 `plandl check` still keeps them apart from what reaches up to them: they overlap tall furniture under them (a `FRIDGE`, a `WARDROBE`, `HOOKS`) and each other (`FURNITURE_OVERLAP`), and they block a door's landing and swing. A wall unit or a hood never hangs in front of a window on its wall (`HANGS_OVER_WINDOW`): stop the run at the window's edge. A hood hangs over the whole width of an `OVEN` on its wall (`HOOD_NOT_OVER_OVEN`), and the warning gives the `OFFSET` and `WIDTH` that centre it there. The [open-plan example](../../examples/open-plan/) has both.
+
+### Mirrors
+
+`MIRROR` is a mirror on the wall, written like any other furniture on the wall it hangs on. It is 25 mm deep with its frame, and its glass runs from 1.15 m up to 1.95 m, 800 mm tall, so its middle is at about eye height and it shows a tall adult's face and a child's: bathroom mirrors hang with their bottom 1.1–1.2 m up. Give it about the basin's `WIDTH`. `TALL=TRUE` makes a full-length mirror, 0.3 m to 2 m up, which shows a standing person head to foot; make it 400–600 mm wide.
+
+A mirror takes no floor and keeps no clearance, so it hangs over a basin (`SINK`), a `CABINET` or a `DESK` on the same wall without overlapping it, and stands in no one's way: a mirror in the clearance in front of a bath or a bed is no obstacle. A full-length mirror comes down almost to the floor, so nothing may stand in front of it, and every mirror overlaps tall furniture and other pieces hung on the wall (`FURNITURE_OVERLAP`). Drawings show a mirror as a thin pane of hatched glass on the wall, dashed where it hangs over the pieces under it, and solid at full length:
+
+```plandl
+SINK WALL=Bathroom_LEFT OFFSET=200mm WIDTH=600mm DEPTH=450mm
+# Over the basin, as wide as it.
+MIRROR WALL=Bathroom_LEFT OFFSET=200mm WIDTH=600mm
+# A full-length mirror in the bedroom, facing the bed.
+MIRROR WALL=Bedroom_LEFT OFFSET=2.5m WIDTH=500mm TALL=TRUE
+```
+
+`plandl check` keeps a mirror off a window and a doorway on its wall: in front of a window it is `HANGS_OVER_WINDOW`, across a door or an opening `HANGS_OVER_DOOR`, and the warning gives the `OFFSET`s that move it clear on either side. A mirror hangs indoors: on a terrace it is `MISPLACED_FIXTURE`. It goes in any room; no room type needs one. The [3D view](../3d-view/) shows its glass reflecting the room while you walk, and the [three-bedroom house](../../examples/three-bedroom-house/) has one over each basin and a full-length one in the main bedroom.
 
 ## Clearances
 

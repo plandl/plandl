@@ -36,7 +36,7 @@ import {
 } from "@plandl/core";
 import type { FurnitureType, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core";
 import { headlightPools } from "./car.js";
-import { chairsOf, furnitureParts, LocalFrame } from "./furniture.js";
+import { chairsOf, furnitureParts, LocalFrame, mirrorGlass } from "./furniture.js";
 import { area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
 import { buildRoofs, buildTerraceRoof } from "./roof.js";
 import type { RoofMaterial, RoofOptions, RoofRegion, RoofSurface } from "./roof.js";
@@ -90,7 +90,8 @@ export type Material =
   | "soil"
   | "pane"
   | "bloom"
-  | "petal";
+  | "petal"
+  | "mirror";
 
 /**
  * How the viewer draws a part inside the box of its footprint and heights. Without one it is a plain prism. `rounded`:
@@ -279,6 +280,21 @@ export interface Entrance {
   rank: number;
 }
 
+/**
+ * A mirror's glass: the face of the pane, from `start` to `end` along its wall at height `bottom` to `top`, facing
+ * `normal` (a unit vector in plan, into the room), on a storey (index, lowest first).
+ */
+export interface MirrorGlass {
+  start: Point;
+  end: Point;
+  normal: Point;
+  bottom: number;
+  top: number;
+  storey: number;
+  /** The mirror it is the glass of, as its solid is named. */
+  mirror: string;
+}
+
 export interface Scene3D {
   storeys: SceneStorey[];
   solids: Solid[];
@@ -286,6 +302,8 @@ export interface Scene3D {
   lamps: Lamp[];
   /** Window light on the ground outside the first storey's windows, for the night. */
   glows: Glow[];
+  /** The glass of every MIRROR, where the viewer shows its reflection. */
+  mirrors: MirrorGlass[];
   /** The pools of light cars' headlights throw on the floor ahead of them, for the night. */
   beams: Beam[];
   /** The ground: a plane at this height, under the first storey's floor slab. */
@@ -630,6 +648,7 @@ const FURNITURE_MATERIALS: Readonly<Record<FurnitureType, Material>> = {
   DESK: "wood",
   CABINET: "wood",
   WALL_CABINET: "wood",
+  MIRROR: "mirror",
   SINK: "sanitary",
   FRIDGE: "appliance",
   OVEN: "appliance",
@@ -1143,6 +1162,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
   const solids: Solid[] = [];
   const lamps: Lamp[] = [];
   const beams: Beam[] = [];
+  const mirrors: MirrorGlass[] = [];
   /** The ids of the wardrobes' leaves, whose swing is cut down to what is clear once every solid is in. */
   const swingLeaves: string[] = [];
   // Window light outside the first storey, before it is known whether a terrace or the ground is under it.
@@ -1587,6 +1607,15 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       } else if (item.type === "HOOKS") {
         // Hung on the wall: the coats come down to HOOKS_HEM, and below them the floor is free for a bench.
         add({ id: `furniture${line}`, kind: "furniture", material: "wood", storey: index, footprint, bottom: L + HOOKS_HEM, top: L + height, parts });
+      } else if (item.type === "MIRROR") {
+        // Flat on the wall, its glass where the viewer shows the reflection.
+        const glass = mirrorGlass(item, ceiling);
+        const frame = LocalFrame.of(item, L);
+        const start = frame.at(glass.a0, glass.d);
+        const back = frame.at(glass.a0, 0);
+        const normal = { x: (start.x - back.x) / glass.d, y: (start.y - back.y) / glass.d };
+        mirrors.push({ start, end: frame.at(glass.a1, glass.d), normal, bottom: L + glass.z0, top: L + glass.z1, storey: index, mirror: `furniture${line}` });
+        add({ id: `furniture${line}`, kind: "furniture", material: "mirror", storey: index, footprint, bottom: Math.min(...parts.map((part) => part.bottom)), top: Math.max(...parts.map((part) => part.top)), parts });
       } else if (item.type === "WALL_CABINET") {
         // Hung on the wall over the worktop: the floor and the counter under it are free.
         add({ id: `furniture${line}`, kind: "furniture", material: "wood", storey: index, footprint, bottom: L + WALL_CABINET_BOTTOM, top: L + Math.min(height, ceiling), parts });
@@ -1722,6 +1751,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     }
     for (const lamp of child.lamps) lamps.push({ ...lamp, x: lamp.x + offset.x, y: lamp.y + offset.y, room: `${placement.name}/${lamp.room}` });
     for (const beam of child.beams) beams.push({ ...beam, footprint: move(beam.footprint), car: `${placement.name}/${beam.car}` });
+    for (const glass of child.mirrors) mirrors.push({ ...glass, start: move([glass.start])[0]!, end: move([glass.end])[0]!, mirror: `${placement.name}/${glass.mirror}` });
     for (const glow of child.glows) glows.push({ ...glow, footprint: move(glow.footprint), window: `${placement.name}/${glow.window}` });
     for (const entrance of child.entrances) entrances.push({ ...entrance, id: `${placement.name}/${entrance.id}`, x: entrance.x + offset.x, y: entrance.y + offset.y });
     if (child.storeys.length > sceneStoreys.length) sceneStoreys = [sceneStoreys[0]!, ...child.storeys.slice(1)];
@@ -1735,6 +1765,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     solids,
     lamps,
     glows,
+    mirrors,
     beams,
     ground: -SLAB_THICKNESS,
     entrances,

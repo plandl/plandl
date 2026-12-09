@@ -4,6 +4,9 @@ import {
   FURNITURE_HEIGHTS,
   islandStools,
   HOOD_BOTTOM,
+  MIRROR_BOTTOM,
+  MIRROR_TALL_BOTTOM,
+  MIRROR_TALL_TOP,
   HOOKS_HEM,
   HOOKS_LINE,
   NIGHTSTAND_DEPTH,
@@ -771,6 +774,37 @@ function hooks(frame: LocalFrame, H: number): Part[] {
   return parts;
 }
 
+/** A mirror's frame: how wide its edge is, and how far the glass sits back from the frame's front. */
+const MIRROR_FRAME = 18;
+const MIRROR_RECESS = 4;
+
+/**
+ * Where a MIRROR's glass is, `floor` up: its bottom and top, and its face, `d` from the wall. One over a basin or a chest
+ * runs from MIRROR_BOTTOM to H, a full-length (TALL) one from MIRROR_TALL_BOTTOM to MIRROR_TALL_TOP, both under the
+ * ceiling. The viewer hangs its reflection there.
+ */
+export function mirrorGlass(item: ResolvedFurniture, ceiling = Infinity): { a0: number; a1: number; d: number; z0: number; z1: number } {
+  const z0 = item.tall ? MIRROR_TALL_BOTTOM : MIRROR_BOTTOM;
+  const top = Math.min(item.tall ? MIRROR_TALL_TOP : FURNITURE_HEIGHTS.MIRROR, ceiling - 50);
+  const edge = Math.min(MIRROR_FRAME, item.width / 6);
+  return { a0: edge, a1: item.width - edge, d: Math.max(2, item.depth - MIRROR_RECESS), z0: z0 + edge, z1: Math.max(z0 + 3 * edge, top) - edge };
+}
+
+/** A mirror: a thin metal frame on the wall round a pane of mirror glass, set back a little in it. */
+function mirror(item: ResolvedFurniture, frame: LocalFrame, ceiling: number): Part[] {
+  const { width: W, depth: D } = frame;
+  const glass = mirrorGlass(item, ceiling);
+  const [z0, z1] = [glass.z0 - glass.a0, glass.z1 + glass.a0];
+  return [
+    frame.box("dark", glass.a0, 0, glass.a1, glass.d - 6, glass.z0, glass.z1),
+    frame.box("mirror", glass.a0, glass.d - 6, glass.a1, glass.d, glass.z0, glass.z1),
+    frame.box("metal", 0, 0, W, D, z0, glass.z0),
+    frame.box("metal", 0, 0, W, D, glass.z1, z1),
+    frame.box("metal", 0, 0, glass.a0, D, glass.z0, glass.z1),
+    frame.box("metal", glass.a1, 0, W, D, glass.z0, glass.z1)
+  ];
+}
+
 /**
  * A coat hung by its collar from the hook at `a`, flat against the wall between d0 and d1: a collar round the hook,
  * rounded shoulders, a body oval in plan that flares out to its hem, and a sleeve down each side.
@@ -1014,6 +1048,7 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
       return { main: body, attached: attached.map(() => []), doors };
     }
     case "HOOKS": return main(hooks(frame, H));
+    case "MIRROR": return main(mirror(item, frame, ceiling));
     case "SHOE_BENCH": return main(shoeBench(frame, H));
     case "WASHER": return main(washer(frame, H, true));
     case "DISHWASHER": return main(washer(frame, H, false));

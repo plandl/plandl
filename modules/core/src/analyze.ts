@@ -42,6 +42,8 @@ const EPSILON = 1e-6;
 const OVERLAP_TOLERANCE = 10_000;
 /** HANGS_OVER_WINDOW: a wall cabinet or hood this close in front of a window's wall, within its span, hangs over it, mm. */
 const WINDOW_FRONT = 300;
+/** How far into the room a MIRROR across a door or opening is looked for, past the wall's face, mm. */
+const MIRROR_REACH = 50;
 
 export const HABITABLE_TYPES: readonly RoomType[] = ["LIVING", "KITCHEN", "DINING", "BEDROOM", "OFFICE"];
 
@@ -89,7 +91,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   NO_WINDOW: "a LIVING, KITCHEN, DINING, BEDROOM or OFFICE room has no window in an outer wall",
   WINDOW_IN_INNER_WALL: "a window is in a wall between two rooms",
   MISSING_FIXTURE: "a typed room lacks its required fixtures",
-  MISPLACED_FIXTURE: "a toilet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, a car anywhere but a carport or garage, a heater outside a sauna, a pool in a typed room or a carport, a tree, bush or flower bed anywhere but the plot's land, a barbecue indoors or under a roof over a carport or terrace, or furniture not made for outdoors on the plot",
+  MISPLACED_FIXTURE: "a toilet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, a car anywhere but a carport or garage, a heater outside a sauna, a pool in a typed room or a carport, a tree, bush or flower bed anywhere but the plot's land, a barbecue indoors or under a roof over a carport or terrace, a mirror on a terrace, or furniture not made for outdoors on the plot",
   ROOM_TOO_SMALL: "a typed room is below its minimum area or width",
   CARPORT_TOO_SMALL: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car`,
   CARPORT_NO_ENTRY: `a carport has no edge to the outside with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts`,
@@ -105,18 +107,19 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   WALKWAY_TOO_NARROW: `a WALKWAY is narrower than ${WALKWAY_MIN_WIDTH}mm`,
   WALKWAY_BLOCKED: "furniture or a plant stands on a WALKWAY (a tree on its trunk)",
   CIRCULATION_SHARE: `CIRCULATION rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
-  FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a piece stands on a post of a carport's or covered terrace's roof; a WALL_CABINET or HOOD overlaps only tall furniture under it and other pieces hung on the wall",
+  FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a piece stands on a post of a carport's or covered terrace's roof; a WALL_CABINET, HOOD or MIRROR overlaps only tall furniture under it and other pieces hung on the wall, and a TALL=TRUE MIRROR overlaps any piece",
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings, or a French window's",
   WARDROBE_TOO_SHALLOW: `a WARDROBE is less than ${WARDROBE_MIN_DEPTH}mm deep`,
   ISLAND_TOO_MANY_STOOLS: `an ISLAND's SEATS asks more stools than fit along it at ${ISLAND_STOOL_SPACING}mm each`,
   ISLAND_TOO_SHALLOW: `an ISLAND with STOOLS is less than ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep: its ${ISLAND_OVERHANG}mm overhang for knees and a base under it`,
-  HANGS_OVER_WINDOW: "a WALL_CABINET or HOOD hangs in front of a window on its wall",
+  HANGS_OVER_WINDOW: "a WALL_CABINET, HOOD or MIRROR hangs in front of a window on its wall",
+  HANGS_OVER_DOOR: "a MIRROR hangs across a door or opening on its wall",
   HOOD_NOT_OVER_OVEN: "a HOOD does not hang over the whole width of an OVEN (the hob) on its wall",
   WARDROBE_WALL_GAP: `a WARDROBE stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
   SHOWER_NOT_IN_CORNER: "a QUADRANT, PENTAGON or CORNER shower does not stand in a room corner, with its back and its corner end against walls",
   FRENCH_WINDOW_OVER_DROP: "a French window above the first storey opens OUTWARD with no floor outside it, where a guard stands across it",
   DOOR_SWINGS_COLLIDE: "two door leaves, or a door's and a French window's, swing into the same floor",
-  CLEARANCE_BLOCKED: "furniture or a post of a carport's or covered terrace's roof stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and HOOKS; any piece for a TALL=TRUE one); a WALL_CABINET or HOOD takes no floor, so it blocks only a door's landing",
+  CLEARANCE_BLOCKED: "furniture or a post of a carport's or covered terrace's roof stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and HOOKS; any piece for a TALL=TRUE one); a WALL_CABINET or HOOD takes no floor, so it blocks only a door's landing, and a MIRROR, flat on the wall, blocks none",
   CLEARANCE_INTO_WALL: "the clear floor a piece of furniture, a door or a window needs runs into a wall",
   CURTAINS_BLOCKED: "furniture stands where a window's curtains hang",
   OPENINGS_OVERLAP: "two openings overlap on the same wall",
@@ -154,10 +157,12 @@ function underHooks(a: ResolvedFurniture, b: ResolvedFurniture): boolean {
 }
 
 /**
- * A WALL_CABINET or HOOD hangs on the wall over a piece that does not reach up to it (anything but tall furniture):
- * the two share the floor, and neither stands in the other's way.
+ * A WALL_CABINET, HOOD or MIRROR hangs on the wall over a piece that does not reach up to it (anything but tall
+ * furniture): the two share the floor, and neither stands in the other's way. A full-length (TALL) mirror comes down
+ * almost to the floor, so nothing stands in front of it.
  */
 function hangsOver(a: ResolvedFurniture, b: ResolvedFurniture): boolean {
+  if (a.tall || b.tall) return false;
   const hungA = WALL_HUNG.includes(a.type);
   if (hungA === WALL_HUNG.includes(b.type)) return false;
   return !TALL_FURNITURE.includes((hungA ? b : a).type);
@@ -933,6 +938,14 @@ function checkRooms(plan: ResolvedPlan): void {
       warn(plan, "MISPLACED_FIXTURE", `POOL on ${item.wall} stands in ${index.label(holder.name)}. A pool goes on a TERRACE outdoors, or indoors in a ROOM without TYPE (a pool hall).`, item.location);
     }
   }
+  // A mirror hangs indoors: on a terrace, sun, rain and frost spoil its silvering.
+  for (const item of plan.furniture) {
+    if (item.type !== "MIRROR") continue;
+    const holder = index.spaces.find((space) => inside(center(item.footprint), space));
+    if (holder?.type !== "TERRACE") continue;
+    const what = holder.terraceType === "CARPORT" ? "a carport" : "a terrace";
+    warn(plan, "MISPLACED_FIXTURE", `MIRROR on ${item.wall} hangs in ${index.label(holder.name)}, ${what}, outdoors. A mirror hangs indoors, out of the sun and rain that spoil its silvering: hang it on a wall of a ROOM.`, item.location);
+  }
   // Plants grow in the ground, on the plot's land; a barbecue's smoke and fumes need the open air. On the plot stand
   // only plants and furniture made for outdoors.
   const plot = plan.plot;
@@ -1415,7 +1428,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     swings.push(...sweepsFor(plan, opening, hosts, into));
   }
   const describeFurniture = (item: ResolvedFurniture): string => {
-    const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.shape ? `${item.shape} TABLE` : item.type;
+    const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.shape ? `${item.shape} TABLE` : item.tall ? "TALL MIRROR" : item.type;
     const extra = item.type === "TABLE" ? (item.chairs?.length ? " with its chairs" : "") : item.type === "DESK" ? " with its chair" : item.stools ? " with its stools" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : "";
     return `${name}${extra} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)})`;
   };
@@ -1475,22 +1488,42 @@ function checkCollisions(plan: ResolvedPlan): void {
       if (area > OVERLAP_TOLERANCE / 10) warn(plan, "FURNITURE_OVERLAP", `${capitalize(describeFurniture(item))} stands on ${post.describe} by ${sqm(area)}.`, item.location);
     }
   }
-  // Wall cabinets and hoods: never across a window on their wall, and a hood over the whole hob of an OVEN.
+  // Wall cabinets, hoods and mirrors: never across a window on their wall, a mirror never across a doorway either,
+  // and a hood over the whole hob of an OVEN.
   for (const item of plan.furniture) {
     if (!WALL_HUNG.includes(item.type)) continue;
+    const mirror = item.type === "MIRROR";
     for (const opening of openings) {
-      if (opening.type !== "WINDOW" || opening.side === "DIAGONAL" || (opening.storey ?? "") !== (item.storey ?? "")) continue;
-      // The window's span, from the face of its wall on either side out to WINDOW_FRONT.
+      if ((opening.type !== "WINDOW" && !mirror) || opening.side === "DIAGONAL" || (opening.storey ?? "") !== (item.storey ?? "")) continue;
+      // The window's span, from the face of its wall on either side out to WINDOW_FRONT; a doorway's, as far as a
+      // mirror on the wall reaches.
+      const window = opening.type === "WINDOW";
       const horizontal = isHorizontal(opening.side);
       const [low, high] = horizontal ? [Math.min(opening.start.x, opening.end.x), Math.max(opening.start.x, opening.end.x)] : [Math.min(opening.start.y, opening.end.y), Math.max(opening.start.y, opening.end.y)];
       const line = horizontal ? opening.start.y : opening.start.x;
-      const reach = Math.max(opening.faces.inside, opening.faces.outside) + WINDOW_FRONT;
+      const reach = Math.max(opening.faces.inside, opening.faces.outside) + (window ? WINDOW_FRONT : MIRROR_REACH);
       const strip = horizontal ? rectangle(low, line - reach, high, line + reach) : rectangle(line - reach, low, line + reach, high);
       if (overlapArea(item.footprint, strip) <= OVERLAP_TOLERANCE / 10) continue;
       const [from, to] = alongExtent(item);
       const across = Math.min(to, high) - Math.max(from, low);
+      const sameWall = across > EPSILON && item.side === opening.side;
+      const length = sameWall ? ` for ${mm(across)}` : "";
+      if (mirror) {
+        // On the wall the opening is in, from either side of it: its OFFSET runs the same way as the opening's.
+        const inLine = across > EPSILON && isHorizontal(item.side) === horizontal;
+        // Along the wall, the nearest OFFSET past either side of the opening.
+        const after = item.offset + (high - from);
+        const before = item.offset - (to - low);
+        const moves = [before, after].filter((offset) => offset >= -EPSILON).sort((a, b) => Math.abs(a - item.offset) - Math.abs(b - item.offset));
+        const fix = inLine && moves.length > 0
+          ? `move it along the wall clear of it, ${moves.map((offset) => `OFFSET=${mm(Math.max(0, offset))}`).join(" or ")}, or hang it on another wall`
+          : "hang it on another wall, or move the opening";
+        const blocked = window ? "A mirror would cover its glass" : "Nobody can hang a mirror across a doorway";
+        warn(plan, window ? "HANGS_OVER_WINDOW" : "HANGS_OVER_DOOR", `${capitalize(describeFurniture(item))} hangs ${window ? "in front of" : "across"} ${describeOpening(opening)}${inLine ? ` for ${mm(across)}` : ""}. ${blocked}: ${fix}.`, item.location);
+        continue;
+      }
       const what = item.type === "HOOD" ? "A cooker hood" : "A wall cabinet";
-      warn(plan, "HANGS_OVER_WINDOW", `${capitalize(describeFurniture(item))} hangs in front of ${describeOpening(opening)}${across > EPSILON && item.side === opening.side ? ` for ${mm(across)}` : ""}. ${what} would block its glass and the reach to open it: stop it at the window's edge, or move the window.`, item.location);
+      warn(plan, "HANGS_OVER_WINDOW", `${capitalize(describeFurniture(item))} hangs in front of ${describeOpening(opening)}${length}. ${what} would block its glass and the reach to open it: stop it at the window's edge, or move the window.`, item.location);
     }
     if (item.type !== "HOOD") continue;
     const [from, to] = alongExtent(item);
@@ -1564,6 +1597,8 @@ function checkCollisions(plan: ResolvedPlan): void {
   const kind = (owner: Owner): string => owner.opening && owner.opening.type !== "WINDOW" ? "landing" : "clearance";
   const blocks = (owner: Owner, other: ResolvedFurniture): boolean => {
     if (owner.item === other) return false;
+    // A mirror hangs flat on the wall, 25mm deep: it takes no floor at all. Across a doorway it is HANGS_OVER_DOOR.
+    if (other.type === "MIRROR") return false;
     // A wall cabinet or hood takes no floor: it hangs over the clear floor of furniture and windows. A door's landing,
     // walked through at its height, it does block.
     if (WALL_HUNG.includes(other.type) && (owner.item || owner.opening?.type === "WINDOW")) return false;
