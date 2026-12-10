@@ -1,6 +1,6 @@
 {
   "name": "@plandl/playground",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "license": "MIT",
   "author": "Dmitry Degtyarev <contact@plandl.org> (https://www.linkedin.com/in/mitek/)",
   "private": true,
@@ -9,9 +9,9 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "dependencies": {
-    "@plandl/core": "0.7.0",
-    "@plandl/svg": "0.7.0",
-    "@plandl/viewer": "0.7.0"
+    "@plandl/core": "0.7.1",
+    "@plandl/svg": "0.7.1",
+    "@plandl/viewer": "0.7.1"
   },
   "engines": {
     "node": ">=26.13.0"
