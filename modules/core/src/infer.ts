@@ -1,5 +1,8 @@
-import { accessOf, allSpaces, formatString, maskQuoted, OUTSIDE, splitComment } from "@plandl/core/internal";
-import type { Definition, PlanDocument, ResolvedPlan } from "@plandl/core/internal";
+import { accessOf } from "./analyze.js";
+import { formatString, maskQuoted, splitComment } from "./names.js";
+import { allSpaces } from "./storeys.js";
+import { OUTSIDE } from "./types.js";
+import type { Definition, PlanDocument, ResolvedPlan } from "./types.js";
 
 // `plandl infer` rewrites each definition line with the facts the compiler computed, after INFER.
 // Existing INFER values on those lines are replaced; everything before INFER is kept as written.

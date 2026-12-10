@@ -31,3 +31,4 @@ export type { PlandlToken, PlandlTokenKind } from "./parser/highlight.js";
 export * from "./plan-id.js";
 export * from "./report.js";
 export * from "./spec.js";
+export { inferSource } from "./infer.js";
