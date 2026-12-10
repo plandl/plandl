@@ -1,6 +1,6 @@
 {
   "name": "@plandl/cli",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "license": "MIT",
   "author": "Dmitry Degtyarev <contact@plandl.org> (https://www.linkedin.com/in/mitek/)",
@@ -18,8 +18,8 @@
     }
   },
   "dependencies": {
-    "@plandl/core": "0.7.0",
-    "@plandl/svg": "0.7.0",
+    "@plandl/core": "0.7.1",
+    "@plandl/svg": "0.7.1",
     "@resvg/resvg-js": "^2.6.2"
   },
   "engines": {
