@@ -26,7 +26,8 @@ import type { PlanViewHandle, PlanViewState } from "./view-state.js";
 // choice; grid and units are remembered (storage.ts), and the units are shared with the playground.
 // The grid's lines are labelled with the distances between them, in the chosen units, unless `gridLabels` is
 // "numbers": each line's index, as plandl.org shows them to readers learning the language.
-// The element gets `plandlView` (view-state.ts): its whole view as JSON, and a way to show a view, for links to it.
+// The element gets `plandlView` (view-state.ts): its whole view as JSON, a way to show a view, for links to it, and a
+// way to walk in at a spot.
 
 /** A site's placed plans, by hash: their text, and where they were found (for messages). */
 export type PlacedPlans = Record<string, FoundPlan>;
@@ -308,6 +309,11 @@ export function mountViewer(element: HTMLElement, options: ViewerOptions = {}): 
     state,
     async apply(next) {
       await apply(next);
+      if (options.onViewChange) changed();
+    },
+    async walkIn(spot) {
+      // Degrees, as in a walk view; the stage's spot, as the drawing's press makes it, has radians.
+      await stage?.walkIn({ ...spot, heading: (spot.heading * Math.PI) / 180 });
       if (options.onViewChange) changed();
     },
     setSource(source, placed) {
