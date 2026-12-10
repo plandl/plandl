@@ -25,8 +25,8 @@ import {
   TREE_TRUNK,
   treeType,
   WALL_CABINET_BOTTOM
-} from "@plandl/core";
-import type { BushType, LocalPoint, Point, ResolvedFurniture } from "@plandl/core";
+} from "@plandl/core/internal";
+import type { BushType, LocalPoint, Point, ResolvedFurniture } from "@plandl/core/internal";
 import { type FurnitureDoor, carParts } from "./car.js";
 import { hash } from "./mesh.js";
 import type { Form, Material, Part } from "./scene.js";

@@ -1,6 +1,6 @@
 {{- /*
   A ```plandl block, highlighted at build time. Chroma has no PlanDL lexer, so this runs the playground's highlighter
-  (modules/parser/src/highlight.ts) instead: data/plandl-highlight.json, written by scripts/generate-site.mjs, holds its
+  (modules/core/src/parser/highlight.ts) instead: data/plandl-highlight.json, written by scripts/generate-site.mjs, holds its
   regular expression and the Chroma class of each capturing group. Every match writes the groups that matched, each in
   a span of its class ("" is plain text). The block is otherwise Hextra's (_markup/render-codeblock.html): the same
   frame, the copy button, and the colours of site.css.

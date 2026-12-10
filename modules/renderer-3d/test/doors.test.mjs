@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { resolvePlan } from "@plandl/core";
-import { buildScene, DOOR_SWING, doorKey, DoorStates, swing, swingEase, WalkWorld } from "@plandl/renderer-3d";
+import { parsePlan } from "@plandl/core/internal";
+import { resolvePlan } from "@plandl/core/internal";
+import { buildScene, DOOR_SWING, doorKey, DoorStates, swing, swingEase, WalkWorld } from "@plandl/3d";
 
 function sceneOf(source) {
   const parsed = parsePlan(source);

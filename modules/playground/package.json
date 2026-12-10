@@ -1,18 +1,19 @@
 {
   "name": "@plandl/playground",
-  "version": "0.1.0",
+  "version": "0.6.0",
   "license": "MIT",
   "author": "Dmitry Degtyarev <contact@plandl.org> (https://www.linkedin.com/in/mitek/)",
   "private": true,
-  "description": "Browser playground and plan viewers using the PlanDL parser, resolver, and SVG and 3D renderers",
+  "description": "The live editor on plandl.org's front page, on @plandl/viewer",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "dependencies": {
-    "@plandl/core": "0.1.0",
-    "@plandl/parser": "0.1.0",
-    "@plandl/renderer": "0.1.0",
-    "@plandl/renderer-3d": "0.1.0"
+    "@plandl/core": "0.6.0",
+    "@plandl/svg": "0.6.0",
+    "@plandl/viewer": "0.6.0"
   },
-  "engines": { "node": ">=26.13.0" }
+  "engines": {
+    "node": ">=26.13.0"
+  }
 }

@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { planFinder } from "@plandl/cli";
-import { parsePlan, placementOptions } from "@plandl/parser";
-import { resolvePlan, SLAB_THICKNESS } from "@plandl/core";
-import { BODY_RADIUS, buildScene, ENTRANCE_FAR, EYE_ROOM, parseWalking, passable, WalkWorld, YARD_EASE, YARD_MARGIN } from "@plandl/renderer-3d";
+import { parsePlan, placementOptions } from "@plandl/core/internal";
+import { resolvePlan, SLAB_THICKNESS } from "@plandl/core/internal";
+import { BODY_RADIUS, buildScene, ENTRANCE_FAR, EYE_ROOM, parseWalking, passable, WalkWorld, YARD_EASE, YARD_MARGIN } from "@plandl/3d";
 
 function sceneOf(source) {
   const parsed = parsePlan(source);

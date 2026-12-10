@@ -1,8 +1,8 @@
 // Dev page for the pitched roofs (roof.ts): the 3D model of a plan as the viewer shows it, with a roof of any type.
 // Query: ?plan=<name>&type=PLAN|HIP|GABLE|SHED|FLAT|NONE&pitch=35&overhang=400&view=front|back|top&roof=0&sun=200,35&shot=1&fast=1
 import type { Vector3 } from "three";
-import { resolvePlan } from "@plandl/core";
-import { parsePlan, placementOptions } from "@plandl/parser";
+import { resolvePlan } from "@plandl/core/internal";
+import { parsePlan, placementOptions } from "@plandl/core/internal";
 import { buildScene } from "../src/scene.js";
 import { buildRoofs } from "../src/roof.js";
 import type { RoofType } from "../src/roof.js";

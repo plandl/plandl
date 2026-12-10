@@ -1,5 +1,5 @@
-import { islandStools, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType } from "@plandl/core";
-import type { BushType, FurnitureFace, ResolvedFurniture, TableShape, TreeType } from "@plandl/core";
+import { islandStools, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType } from "@plandl/core/internal";
+import type { BushType, FurnitureFace, ResolvedFurniture, TableShape, TreeType } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
 

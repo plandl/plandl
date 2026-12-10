@@ -1,10 +1,10 @@
 // node --test modules/renderer-3d/test/*.test.mjs (after npm run build) — the sun's position and the sunlit floor.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
+import { parsePlan } from "@plandl/core/internal";
 import { readFileSync } from "node:fs";
-import { resolvePlan, spaceContains, WINDOW_HEAD, WINDOW_SILL } from "@plandl/core";
-import { area, CITIES, daylight, nightToNight, NIGHT_DEPTH, solarPosition, sunInstant, sunPatches, sunPosition, sunVector } from "@plandl/renderer-3d";
+import { resolvePlan, spaceContains, WINDOW_HEAD, WINDOW_SILL } from "@plandl/core/internal";
+import { area, CITIES, daylight, nightToNight, NIGHT_DEPTH, solarPosition, sunInstant, sunPatches, sunPosition, sunVector } from "@plandl/3d";
 
 const close = (actual, expected, tolerance, label) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} is not within ${tolerance} of ${expected}`);

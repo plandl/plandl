@@ -1,9 +1,9 @@
 // node --test modules/renderer-3d/test/*.test.mjs (after npm run build) — WINDOW TALL=TRUE in 3D.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { openingHeights, RAILING_HEIGHT, resolvePlan, WINDOW_HEAD } from "@plandl/core";
-import { BODY_RADIUS, buildScene, sunPatches, WalkWorld } from "@plandl/renderer-3d";
+import { parsePlan } from "@plandl/core/internal";
+import { openingHeights, RAILING_HEIGHT, resolvePlan, WINDOW_HEAD } from "@plandl/core/internal";
+import { BODY_RADIUS, buildScene, sunPatches, WalkWorld } from "@plandl/3d";
 
 function load(source) {
   const parsed = parsePlan(source);

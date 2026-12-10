@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { areaValue, formatArea, formatLength, formatSize, lengthValue, parseUnits, resolvePlan } from "@plandl/core";
-import { renderSvg } from "@plandl/renderer";
+import { parsePlan } from "@plandl/core/internal";
+import { areaValue, formatArea, formatLength, formatSize, lengthValue, parseUnits, resolvePlan } from "@plandl/core/internal";
+import { renderSvg } from "@plandl/svg";
 
 test("metric lengths and areas keep two decimals, trailing zeros dropped", () => {
   assert.equal(formatLength(3600), "3.6 m");

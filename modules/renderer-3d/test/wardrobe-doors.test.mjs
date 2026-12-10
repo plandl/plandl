@@ -3,9 +3,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { resolvePlan } from "@plandl/core";
-import { area, buildScene, clipConvex, doorGroup, doorKey, opensForWalkers, WalkWorld } from "@plandl/renderer-3d";
+import { parsePlan } from "@plandl/core/internal";
+import { resolvePlan } from "@plandl/core/internal";
+import { area, buildScene, clipConvex, doorGroup, doorKey, opensForWalkers, WalkWorld } from "@plandl/3d";
 import { wardrobeLeaves } from "../dist/furniture.js";
 import { shaped } from "../dist/mesh.js";
 

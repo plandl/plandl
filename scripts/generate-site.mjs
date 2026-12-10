@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";
+import { browserBundle, viewerCss } from "./build-viewer.mjs";
 import { checkImageReferences, resetImages, writeBlogImages, writeExampleImage } from "./og-images.mjs";
-import { PLANDL_CORE, PLANDL_GUIDE, PLANDL_SPEC, SPEC_SECTIONS, resolvePlan } from "@plandl/core";
-import { highlightGrammar, parsePlan, placementOptions } from "@plandl/parser";
-import { renderSvg } from "@plandl/renderer";
+import { PLANDL_CORE, PLANDL_GUIDE, PLANDL_SPEC, SPEC_SECTIONS, resolvePlan } from "@plandl/core/internal";
+import { highlightGrammar, parsePlan, placementOptions } from "@plandl/core/internal";
+import { renderSvg } from "@plandl/svg";
 import { editorUrl, examples, planBytes, planId, readStoredIds, sitePlans, stepsDirectory } from "./plandl-com.mjs";
 
 const cli = "modules/cli/dist/cli.js";
@@ -66,7 +67,7 @@ function writePlaced(example) {
   return placed;
 }
 
-// <base>.view.svg: the plan as viewer.js first draws it (modules/playground/src/viewer.ts), with the grid and its band
+// <base>.view.svg: the plan as viewer.js first draws it (modules/viewer/src/mount.ts), with the grid and its band
 // kept on every side, its lines numbered as plandl-view asks of viewer.js on this site (data-grid-labels). plandl-view
 // shows it in the figure at its own size until viewer.js draws over it, so the page does not move when the viewer
 // starts and the picture does not change.
@@ -153,13 +154,15 @@ rmSync("docs/static/spec", { recursive: true, force: true });
 mkdirSync("docs/static/spec", { recursive: true });
 writeFileSync("docs/static/spec/core.txt", PLANDL_CORE);
 for (const section of SPEC_SECTIONS) writeFileSync(`docs/static/spec/${section.id}.txt`, section.text);
-// The PlanDL highlighter's expression and classes (modules/parser/src/highlight.ts), which the render hook for ```plandl
+// The PlanDL highlighter's expression and classes (modules/core/src/parser/highlight.ts), which the render hook for ```plandl
 // blocks (layouts/_markup/render-codeblock-plandl.html) runs at build time: the same one the playground runs as you type.
 mkdirSync("docs/data", { recursive: true });
 writeFileSync("docs/data/plandl-highlight.json", `${JSON.stringify(highlightGrammar(), null, 2)}\n`);
 
-const browserBundle = { bundle: true, format: "iife", platform: "browser", target: "es2022", minify: true };
+// The plan viewers (@plandl/viewer's auto.ts, the package's plandl-viewer.js) and the playground on its parts, with
+// the viewer's styles (viewer.css, as "@plandl/viewer/style.css").
 await build({ ...browserBundle, entryPoints: ["modules/playground/src/index.ts"], outfile: "docs/static/playground.js" });
-await build({ ...browserBundle, entryPoints: ["modules/playground/src/viewer.ts"], outfile: "docs/static/viewer.js" });
-// The 3D view with three.js, loaded by the two bundles above only when a reader turns 3D on (modules/playground/src/stage.ts).
+await build({ ...browserBundle, entryPoints: ["modules/viewer/src/auto.ts"], outfile: "docs/static/viewer.js" });
+writeFileSync("docs/static/viewer.css", viewerCss());
+// The 3D view with three.js, loaded by the two bundles above only when a reader turns 3D on (modules/viewer/src/stage.ts).
 await build({ ...browserBundle, entryPoints: ["modules/renderer-3d/src/browser.ts"], outfile: "docs/static/plandl-3d.js", globalName: "PlanDL3D", legalComments: "eof" });

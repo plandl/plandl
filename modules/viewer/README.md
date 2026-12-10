@@ -1,0 +1,61 @@
+# @plandl/viewer
+
+A [PlanDL](https://plandl.org) floor plan in a web page, as plandl.org and plandl.com show it: the 2D drawing and the 3D model, walking through it, the sun on its floor for a place and a day, storeys, rotate and mirror, metric or U.S. units, and full screen. No framework.
+
+```sh
+npm install @plandl/viewer three
+```
+
+```js
+import { mountViewer } from "@plandl/viewer";
+import "@plandl/viewer/style.css";
+
+const viewer = mountViewer(document.querySelector("#plan"), {
+  source: planText,
+  onViewChange: (state) => console.log(state.mode, state.camera)
+});
+viewer.apply({ mode: "3d", look: "outside" });
+```
+
+three.js and the 3D view load the first time a reader turns 3D on: a bundler splits `@plandl/3d/viewer` into a chunk of its own.
+
+## Options
+
+`source` · `placed` (the plans a site's `PLAN` lines place, by hash) · `state` (a view to open on) · `controls` (`{ sun, rotate, units, shading, walking, drawing: false }` to leave one out; `source` and `editorLink` to add them) · `gridLabels` · `planKey` (a name to remember the plan's north under) · `alt` · `fullscreen: false` · `storage` (`"memory"` where `localStorage` is not allowed) · `three` (another way to load the 3D view: a function, or the address of `plandl-3d.js`) · `onViewChange`.
+
+The handle: `state()`, `apply(state)`, `setSource(text, placed?)`, `destroy()`. Several viewers on one page share Grid, Labels, Clearances and units, as one reader's choice.
+
+## Without a bundler
+
+```html
+<link rel="stylesheet" href="https://unpkg.com/@plandl/viewer/dist/viewer.css">
+<figure class="plandl-view" data-source="VERSION 1.0&#10;GRID LINES_X=[9m] LINES_Y=[6m]&#10;ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]"></figure>
+<script defer src="https://unpkg.com/@plandl/viewer/dist/plandl-viewer.js"
+        data-plandl-3d="https://unpkg.com/@plandl/viewer/dist/plandl-3d.js"></script>
+```
+
+`plandl-viewer.js` shows every `figure.plandl-view[data-source]` on the page (`data-placed`, `data-plan`, `data-alt`, `data-grid-labels`, `data-editor-link`). In a page that may not load anything, such as an MCP app, inline `plandl-3d.js` first: it sets `PlanDL3D`, which the viewer uses.
+
+## The element
+
+```js
+import "@plandl/viewer/element";
+```
+
+```html
+<plandl-viewer view="3d&roof" hide="sun fullscreen">
+  <script type="text/plain">VERSION 1.0 …</script>
+</plandl-viewer>
+```
+
+It fires `plandl-viewchange` with the view, and its `viewer` property is the handle.
+
+## Links to a view
+
+`@plandl/viewer/link` reads and writes plandl.com's view links, `https://plandl.com/view#<id>?3d&rot=90&sun=…`, with no DOM: `viewLink(id, state)`, `parseViewLink(url)`, `viewQuery(state)`, `parseViewQuery(query)`.
+
+## Styling
+
+The styles read `--plandl-*` custom properties, each falling back to the page's token of the same name (`--plandl-color-ink` reads `--color-ink`), then to a light default. Set either on `:root` or on the viewer.
+
+MIT. Released with [`@plandl/core`](https://www.npmjs.com/package/@plandl/core), with the same version.

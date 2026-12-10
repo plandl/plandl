@@ -1,0 +1,1003 @@
+import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
+import { BUSH_TYPES, DOOR_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "../types.js";
+import { TERRACE_ROOF_TYPE } from "../defaults.js";
+import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
+import type { Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureType, HalfCorner, InferredProperties, ParameterValue, ParseResult, PlanDocument, PlanRotation, RoofType, RoomType, Scalar, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
+import { TERRACE_TYPES } from "../types.js";
+import type { TerraceType } from "../types.js";
+
+interface Token {
+  type: "identifier" | "number" | "string" | "symbol" | "eof";
+  text: string;
+  value?: string | Scalar;
+  column: number;
+}
+
+type Fields = Record<string, ParameterValue>;
+
+const ROOM_FIELDS = ["NAME", "LABEL", "TYPE", "X", "Y", "MERGE", "OVERHANG", "HALF"];
+const TERRACE_FIELDS = ["NAME", "LABEL", "TYPE", "X", "Y", "MERGE"];
+const ROOM_INFERENCE = ["INNER_DIMENSIONS", "AREA", "ACCESS"];
+const FURNITURE_FIELDS = ["WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH", "CLEARANCE"];
+const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "CONNECTS", "SWINGS_INTO"];
+
+/** PLOT FENCE_TOP=OPEN and the like: one side's fence, over FENCE for the rest. */
+const FENCE_SIDES = ["FENCE_TOP", "FENCE_BOTTOM", "FENCE_LEFT", "FENCE_RIGHT"];
+
+/** Every command keyword, for suggestions when a line starts with an unknown one, and for highlighting. */
+export const COMMANDS = ["VERSION", "GRID", "STOREY", "ROOF", "PLOT", "ROOM", "TERRACE", "STAIR", "VOID", "PLAN", "DEFAULT", "BEARING", "WINDOW", "OPENING", "DOOR", "GATE", "WALKWAY", ...FURNITURE_TYPES];
+
+/**
+ * The bare words a parameter may take besides names, lengths and the types and shapes core lists (ROOM_TYPES and the
+ * like): what the checks below compare values with. highlight.ts shows them as constants; test/highlight.test.mjs
+ * fails when a check here compares a value with a word missing from this list.
+ */
+export const VALUE_WORDS = [
+  "OUTSIDE", "TOP", "BOTTOM", "LEFT", "RIGHT", "DIAGONAL", "START", "CENTER", "END", "BOTH", "FRONT", "BACK",
+  "INWARD", "OUTWARD", "TRUE", "FALSE", "STRAIGHT", "L", "U", "C", "RECTANGLE"
+] as const;
+
+/** Every parameter name any command takes, written or inferred. */
+export function parameterNames(): string[] {
+  const names = new Set<string>(FENCE_SIDES);
+  for (const command of COMMANDS) {
+    const fields = commandFields(command);
+    for (const name of [...(fields?.explicit ?? []), ...(fields?.inferred ?? [])]) names.add(name);
+  }
+  return [...names].sort();
+}
+
+/** Kinds of tree and bush by their common names, and the TYPE each is written as. */
+const TREE_NAMES: Readonly<Record<string, string>> = {
+  PINE: "CONIFER", SPRUCE: "CONIFER", FIR: "CONIFER", CEDAR: "CONIFER", CYPRESS: "CONIFER", LARCH: "CONIFER", YEW: "CONIFER", EVERGREEN: "CONIFER",
+  OAK: "DECIDUOUS", MAPLE: "DECIDUOUS", BEECH: "DECIDUOUS", ASH: "DECIDUOUS", LIME: "DECIDUOUS", LINDEN: "DECIDUOUS", ELM: "DECIDUOUS", ROWAN: "DECIDUOUS", CHESTNUT: "DECIDUOUS", WILLOW: "DECIDUOUS", POPLAR: "DECIDUOUS",
+  APPLE: "FRUIT", CHERRY: "FRUIT", PEAR: "FRUIT", PLUM: "FRUIT", APRICOT: "FRUIT", PEACH: "FRUIT", ORCHARD: "FRUIT", BLOSSOM: "FRUIT",
+  ASPEN: "BIRCH", PALMTREE: "PALM", COCONUT: "PALM"
+};
+const BUSH_NAMES: Readonly<Record<string, string>> = {
+  BOX: "EVERGREEN", BOXWOOD: "EVERGREEN", LAUREL: "EVERGREEN", HOLLY: "EVERGREEN", YEW: "EVERGREEN", CONIFER: "EVERGREEN",
+  LILAC: "FLOWERING", HYDRANGEA: "FLOWERING", RHODODENDRON: "FLOWERING", AZALEA: "FLOWERING", ROSE: "FLOWERING", FORSYTHIA: "FLOWERING", BLOSSOM: "FLOWERING", FLOWERS: "FLOWERING"
+};
+const article = (word: string): string => `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
+
+/** A plan's hash, its plandl.com id: base58 (no 0, O, I or l) of a SHA-256, so at most 44 characters. */
+const PLAN_HASH = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+function commandFields(command: string): { explicit: string[]; inferred: string[] } | undefined {
+  if (command === "GRID") return { explicit: ["LINES_X", "LINES_Y"], inferred: ["OUTER_DIMENSIONS", "OUTER_AREA", "PERIMETER", "TOTAL_AREA"] };
+  if (command === "STOREY") return { explicit: ["NAME", "LABEL", "HEIGHT"], inferred: ["ELEVATION", "AREA"] };
+  if (command === "ROOF") return { explicit: ["OVER", "TYPE", "PITCH", "OVERHANG", "DOWN", "GABLES"], inferred: [] };
+  if (command === "ROOM") return { explicit: ROOM_FIELDS, inferred: ROOM_INFERENCE };
+  if (command === "TERRACE") return { explicit: TERRACE_FIELDS, inferred: ROOM_INFERENCE };
+  if (command === "PLOT") return { explicit: ["NAME", "LABEL", "X", "Y", "FENCE", ...FENCE_SIDES], inferred: [] };
+  if (command === "GATE") return { explicit: ["WALL", "OFFSET", "WIDTH"], inferred: [] };
+  if (command === "WALKWAY") return { explicit: ["NAME", "X", "Y"], inferred: [] };
+  if (command === "STAIR") return { explicit: ["NAME", "LABEL", "X", "Y", "UP", "SHAPE", "TURN", "WINDERS", "WIDTH"], inferred: ["INNER_DIMENSIONS", "RISERS", "RISER", "GOING", "ACCESS"] };
+  if (command === "VOID") return { explicit: ["NAME", "LABEL", "X", "Y"], inferred: ["INNER_DIMENSIONS", "AREA"] };
+  if (command === "PLAN") return { explicit: ["NAME", "LABEL", "HASH", "X", "Y", "ROTATE", "MIRROR"], inferred: ["OUTER_DIMENSIONS", "AREA"] };
+  if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
+  if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
+  if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "TALL", "OPENING", "LEAVES", "HINGE", "CURTAINS", "CLEARANCE"], inferred: [] };
+  if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
+  if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
+  if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS"], inferred: ["DEPTH"] };
+  if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE"], inferred: ["DEPTH"] };
+  if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
+  if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, ...SHOWER_SHAPES], inferred: ["DEPTH"] };
+  if (command === "POOL") return { explicit: [...FURNITURE_FIELDS, "STEPS"], inferred: ["DEPTH"] };
+  if (command === "ISLAND") return { explicit: [...FURNITURE_FIELDS, "STOOLS", "SEATS"], inferred: ["DEPTH"] };
+  if (command === "MIRROR") return { explicit: [...FURNITURE_FIELDS, "TALL"], inferred: ["DEPTH"] };
+  // A TREE or BUSH is round, WIDTH across, so it takes no DEPTH; TYPE says what kind it is.
+  if (command === "TREE" || command === "BUSH") return { explicit: [...FURNITURE_FIELDS.filter((field) => field !== "DEPTH"), "TYPE"], inferred: [] };
+  if ((FURNITURE_TYPES as readonly string[]).includes(command)) return { explicit: FURNITURE_FIELDS, inferred: ["DEPTH"] };
+  return undefined;
+}
+
+function tokenize(line: string, lineNumber: number, diagnostics: Diagnostic[]): Token[] {
+  const tokens: Token[] = [];
+  let index = 0;
+  while (index < line.length) {
+    const char = line[index]!;
+    if (/\s/.test(char)) {
+      index += 1;
+      continue;
+    }
+    if (char === "#") break;
+    const column = index + 1;
+    // HASH=5Kd3...: a plan's hash is one word of letters and digits, though it may start with a digit.
+    const previous = tokens.at(-1);
+    if (previous?.text === "=" && tokens.at(-2)?.text === "HASH" && /[A-Za-z0-9]/.test(char)) {
+      const word = /^[A-Za-z0-9]+/.exec(line.slice(index))![0];
+      tokens.push({ type: "identifier", text: word, value: word, column });
+      index += word.length;
+      continue;
+    }
+    if (/[A-Za-z_]/.test(char)) {
+      const match = line.slice(index).match(BARE_WORD)!;
+      // A word that runs on into dashes, such as Bed- or Bed--2, is one bad name rather than a name and a sign.
+      const runOn = /^[-A-Za-z0-9_]*/.exec(line.slice(index + match[0].length))![0];
+      if (runOn) {
+        diagnostics.push({
+          code: "INVALID_NAME",
+          message: `${match[0]}${runOn} is not a valid name: a dash must sit between letters, digits or _, as in Bed-2. Quote anything else, or write it as a LABEL.`,
+          severity: "error",
+          location: { line: lineNumber, column }
+        });
+        // Keep it as one word, so the rest of the line still parses.
+        tokens.push({ type: "identifier", text: match[0] + runOn, value: match[0] + runOn, column });
+        index += match[0].length + runOn.length;
+        continue;
+      }
+      tokens.push({ type: "identifier", text: match[0], value: match[0], column });
+      index += match[0].length;
+      continue;
+    }
+    if (/\d/.test(char) || (char === "." && /\d/.test(line[index + 1] ?? ""))) {
+      const match = line.slice(index).match(/^(?:\d+(?:\.\d+)?|\.\d+)(sqm|mm|cm|m)?/);
+      if (match) {
+        const raw = match[0];
+        const unit = match[1] as Scalar["unit"];
+        const scalar: Scalar = {
+          value: Number.parseFloat(raw),
+          unit,
+          raw,
+          location: { line: lineNumber, column }
+        };
+        tokens.push({ type: "number", text: raw, value: scalar, column });
+        index += raw.length;
+        continue;
+      }
+    }
+    if (char === '"') {
+      let value = "";
+      let cursor = index + 1;
+      let closed = false;
+      while (cursor < line.length) {
+        const current = line[cursor]!;
+        if (current === '"') {
+          closed = true;
+          cursor += 1;
+          break;
+        }
+        if (current === "\\") {
+          // Only \" (a double quote) and \\ (a backslash) are escapes.
+          const escaped = line[cursor + 1];
+          if (escaped === undefined) break;
+          if (escaped === '"' || escaped === "\\") value += escaped;
+          else {
+            diagnostics.push({
+              code: "INVALID_ESCAPE",
+              message: `Unknown escape \\${escaped} in a quoted string. Inside quotes write \\" for a double quote and \\\\ for a backslash; every other character stands for itself.`,
+              severity: "error",
+              location: { line: lineNumber, column: cursor + 1 }
+            });
+            value += escaped;
+          }
+          cursor += 2;
+        } else {
+          value += current;
+          cursor += 1;
+        }
+      }
+      if (!closed) {
+        diagnostics.push({ code: "UNTERMINATED_STRING", message: "Unterminated string.", severity: "error", location: { line: lineNumber, column } });
+      } else {
+        tokens.push({ type: "string", text: value, value, column });
+      }
+      index = cursor;
+      continue;
+    }
+    if ("[],=-+".includes(char)) {
+      tokens.push({ type: "symbol", text: char, value: char, column });
+      index += 1;
+      continue;
+    }
+    diagnostics.push({ code: "UNEXPECTED_CHARACTER", message: `Unexpected character: ${char}.`, severity: "error", location: { line: lineNumber, column } });
+    index += 1;
+  }
+  tokens.push({ type: "eof", text: "", column: line.length + 1 });
+  return tokens;
+}
+
+class LineParser {
+  private index = 0;
+
+  constructor(
+    private readonly tokens: Token[],
+    private readonly line: number,
+    private readonly diagnostics: Diagnostic[]
+  ) {}
+
+  location(token = this.peekToken()): SourceLocation {
+    return { line: this.line, column: token.column };
+  }
+
+  peekToken(offset = 0): Token {
+    return this.tokens[Math.min(this.index + offset, this.tokens.length - 1)]!;
+  }
+
+  peek(text: string): boolean {
+    return this.peekToken().text === text;
+  }
+
+  take(): Token {
+    const token = this.peekToken();
+    this.index += 1;
+    return token;
+  }
+
+  consume(text: string): boolean {
+    if (!this.peek(text)) return false;
+    this.take();
+    return true;
+  }
+
+  error(code: string, message: string, token = this.peekToken()): void {
+    this.diagnostics.push({ code, message, severity: "error", location: this.location(token) });
+  }
+
+  expect(text: string): Token | null {
+    if (this.peek(text)) return this.take();
+    this.error("EXPECTED_TOKEN", `Expected ${text}, found ${this.peekToken().text || "end of line"}.`);
+    return null;
+  }
+
+  identifier(label = "identifier"): string | null {
+    const token = this.peekToken();
+    if (token.type !== "identifier") {
+      this.error("EXPECTED_IDENTIFIER", `Expected ${label}.`, token);
+      return null;
+    }
+    this.take();
+    return token.text;
+  }
+
+  value(): ParameterValue | null {
+    if (this.consume("[")) {
+      const values: Array<string | Scalar> = [];
+      while (!this.peek("]") && this.peekToken().type !== "eof") {
+        const value = this.scalarOrString();
+        if (value === null) return null;
+        values.push(value);
+        if (!this.consume(",") && !this.peek("]")) {
+          this.error("EXPECTED_COMMA", "Expected a comma between array values.");
+          return null;
+        }
+      }
+      if (!this.expect("]")) return null;
+      return values;
+    }
+    return this.scalarOrString();
+  }
+
+  private scalarOrString(): string | Scalar | null {
+    const signToken = this.peekToken();
+    const sign = this.consume("-") ? "-" : this.consume("+") ? "+" : undefined;
+    const token = this.peekToken();
+    if (token.type === "number") {
+      this.take();
+      const scalar = token.value as Scalar;
+      if (!sign) return scalar;
+      return {
+        ...scalar,
+        value: sign === "-" ? -scalar.value : scalar.value,
+        sign,
+        raw: `${sign}${scalar.raw}`,
+        location: this.location(signToken)
+      };
+    }
+    if (sign) {
+      const name = token.type === "identifier" ? `; names start with a letter or _, so ${sign}${token.text} is not a name` : "";
+      this.error("EXPECTED_SCALAR", `Expected a number after ${sign}${name}.`, token);
+      return null;
+    }
+    if (token.type === "identifier" || token.type === "string") {
+      this.take();
+      return String(token.value);
+    }
+    this.error("EXPECTED_VALUE", "Expected a string, scalar, or array.", token);
+    return null;
+  }
+}
+
+/** A bare name for a quoted one: "Main bedroom" becomes MainBedroom. Undefined when no bare word comes out. */
+function suggestName(name: string): string | undefined {
+  const words = name.split(/[^A-Za-z0-9_-]+/).map((word) => word.replace(/^-+|-+$/g, "")).filter(Boolean);
+  const joined = words.map((word) => word[0]!.toUpperCase() + word.slice(1)).join("");
+  return joined && isBareWord(joined) ? joined : undefined;
+}
+
+/** Sides used to be compass words; name the side that replaces one. */
+function compassHint(value: string | undefined): string {
+  const side = ({ NORTH: "TOP", SOUTH: "BOTTOM", WEST: "LEFT", EAST: "RIGHT" } as Record<string, string>)[value ?? ""];
+  return side ? ` (sides are no longer compass directions: ${value} is now ${side})` : "";
+}
+
+function scalar(value: ParameterValue | undefined): Scalar | undefined {
+  return value !== undefined && !Array.isArray(value) && typeof value !== "string" ? value : undefined;
+}
+
+function stringValue(value: ParameterValue | undefined): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function scalarArray(value: ParameterValue | undefined): Scalar[] | undefined {
+  return Array.isArray(value) && value.every((entry) => typeof entry !== "string") ? value as Scalar[] : undefined;
+}
+
+function stringArray(value: ParameterValue | undefined): string[] | undefined {
+  return Array.isArray(value) && value.every((entry) => typeof entry === "string") ? value as string[] : undefined;
+}
+
+function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnostic[]): Definition | null {
+  const initialDiagnostics = diagnostics.length;
+  const parser = new LineParser(tokenize(line, lineNumber, diagnostics), lineNumber, diagnostics);
+  if (parser.peekToken().type === "eof") return null;
+  const inferredDefinition = parser.peek("INFER");
+  if (inferredDefinition) parser.take();
+  const keywordToken = parser.peekToken();
+  const keyword = parser.identifier("command");
+  if (!keyword) return null;
+  const location = parser.location(keywordToken);
+  const schema = commandFields(keyword);
+  if (!schema) {
+    parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.${didYouMean(keyword, COMMANDS)}`, keywordToken);
+    return null;
+  }
+  if (inferredDefinition && keyword !== "WINDOW" && keyword !== "DOOR" && keyword !== "OPENING") {
+    parser.error("INVALID_INFERRED_DEFINITION", "Only WINDOW, DOOR, and OPENING definitions can use leading INFER.", keywordToken);
+    return null;
+  }
+
+  const fields: Fields = {};
+  const inferred: InferredProperties = {};
+  // Parameters whose value was written as a quoted string.
+  const quoted = new Set<string>();
+  let infer = false;
+  while (parser.peekToken().type !== "eof") {
+    if (parser.peek("INFER") && parser.peekToken(1).text !== "=") {
+      const modifier = parser.take();
+      if (infer) parser.error("DUPLICATE_MODIFIER", "INFER may appear only once.", modifier);
+      infer = true;
+      continue;
+    }
+    const fieldToken = parser.peekToken();
+    const field = parser.identifier("parameter name");
+    if (!field || !parser.expect("=")) return null;
+    const target = infer ? inferred : fields;
+    if (fields[field] !== undefined || inferred[field] !== undefined) {
+      parser.error("DUPLICATE_PARAMETER", `Duplicate parameter ${field}.`, fieldToken);
+      return null;
+    }
+    const allowed = infer ? schema.inferred : schema.explicit;
+    if (keyword === "GRID" && !infer && (field === "STEPS_X" || field === "STEPS_Y")) {
+      const replacement = field.replace("STEPS", "LINES");
+      parser.error(
+        "REPLACED_PARAMETER",
+        `GRID ${field} was replaced by ${replacement}. Write each step as a relative line, for example ${replacement}=[+3m,+3m].`,
+        fieldToken
+      );
+      return null;
+    }
+    if (!allowed.includes(field)) {
+      parser.error(
+        "UNKNOWN_PARAMETER",
+        infer
+          ? `${field} cannot be inferred for ${keyword}.`
+          : field === "DEPTH" && (keyword === "TREE" || keyword === "BUSH")
+            ? `A ${keyword} is round, WIDTH across, so it takes no DEPTH. Remove DEPTH${keyword === "TREE" ? " and give the crown's width as WIDTH" : ""}.`
+            : keyword === "TERRACE" && field === "ROOF"
+              ? "A TERRACE takes no ROOF parameter: cover it with a ROOF line of its own, ROOF OVER=<the terrace's NAME>, which is a lean-to against the house unless it says TYPE=FLAT, HIP or GABLE."
+              : `Unknown ${keyword} parameter ${field}.`,
+        fieldToken
+      );
+      return null;
+    }
+    if (parser.peekToken().type === "string") quoted.add(field);
+    const value = parser.value();
+    if (value === null) return null;
+    const gridLines = keyword === "GRID" && !infer && (field === "LINES_X" || field === "LINES_Y");
+    if (!gridLines) {
+      const signed = (Array.isArray(value) ? value : [value]).find((entry) => typeof entry !== "string" && entry.sign === "+");
+      if (signed && typeof signed !== "string") {
+        diagnostics.push({
+          code: "UNEXPECTED_SIGN",
+          message: `${keyword} ${field} cannot use +. Relative values with + or - are only allowed in GRID LINES_X and LINES_Y.`,
+          severity: "error",
+          location: signed.location
+        });
+        return null;
+      }
+    }
+    target[field] = value;
+  }
+
+  const missing = (field: string): boolean => {
+    if (fields[field] !== undefined) return false;
+    parser.error("MISSING_PARAMETER", `${keyword} requires ${field}.`, keywordToken);
+    return true;
+  };
+  const invalid = (field: string, expected: string): void => {
+    parser.error("INVALID_PARAMETER", `${keyword} ${field} must be ${expected}.`, keywordToken);
+  };
+  // LABEL: the text drawn for a named space or storey; references keep using NAME.
+  const label = stringValue(fields.LABEL);
+  if (fields.LABEL !== undefined && !label?.trim()) invalid("LABEL", 'a nonempty string, such as LABEL="Main bedroom"');
+  const labelled = label === undefined ? {} : { label };
+  // A quoted NAME that is not a bare word has to be quoted in every BETWEEN, MERGE and WALL that names it.
+  const noteQuotedName = (name: string): void => {
+    if (!quoted.has("NAME") || isBareWord(name)) return;
+    const suggestion = suggestName(name);
+    const bare = suggestion ? `a bare NAME such as ${suggestion}` : "a bare NAME (letters, digits, _ and -)";
+    diagnostics.push({
+      code: "QUOTED_NAME",
+      message: label === undefined
+        ? `${keyword} NAME=${formatString(name)} must be quoted wherever it is referenced. Give it ${bare} and put the text to draw in LABEL=${formatString(name)}.`
+        : `${keyword} NAME=${formatString(name)} must be quoted wherever it is referenced. Give it ${bare}; LABEL already sets the text drawn.`,
+      severity: "warning",
+      location: parser.location(keywordToken)
+    });
+  };
+
+  if (keyword === "GRID") {
+    missing("LINES_X");
+    missing("LINES_Y");
+    const linesX = scalarArray(fields.LINES_X);
+    const linesY = scalarArray(fields.LINES_Y);
+    if (!linesX?.length) invalid("LINES_X", "a nonempty array of lengths");
+    if (!linesY?.length) invalid("LINES_Y", "a nonempty array of lengths");
+    if (diagnostics.length > initialDiagnostics) return null;
+    return { kind: "grid", linesX: linesX!, linesY: linesY!, inferred, location };
+  }
+
+  if (keyword === "STOREY") {
+    missing("NAME");
+    const name = stringValue(fields.NAME);
+    const height = scalar(fields.HEIGHT);
+    if (name === undefined || name.length === 0) invalid("NAME", "a nonempty string");
+    if (fields.HEIGHT !== undefined && !height) invalid("HEIGHT", "a length such as 3m");
+    if (diagnostics.length > initialDiagnostics) return null;
+    noteQuotedName(name!);
+    return { kind: "storey", name: name!, ...labelled, height, inferred, location };
+  }
+
+  if (keyword === "ROOF") {
+    const typeValue = stringValue(fields.TYPE);
+    if (fields.TYPE !== undefined && !(ROOF_TYPES as readonly string[]).includes(typeValue ?? "")) {
+      invalid("TYPE", "HIP, GABLE, SHED, or FLAT: HIP slopes up from every eave (the default), GABLE ends some eaves in an upright gable, SHED is one slope, FLAT is flat behind a parapet");
+    }
+    // OVER=Veranda: a roof on posts over a terrace, a lean-to (SHED) unless TYPE says otherwise.
+    const over = stringValue(fields.OVER);
+    if (fields.OVER !== undefined && !over) invalid("OVER", "the NAME of a TERRACE, such as OVER=Veranda: the terrace this roof covers");
+    const type = (typeValue ?? (over !== undefined ? TERRACE_ROOF_TYPE : "HIP")) as RoofType;
+    const pitch = scalar(fields.PITCH);
+    if (fields.PITCH !== undefined && (!pitch || pitch.unit !== undefined)) invalid("PITCH", "the slope in degrees, a plain number such as PITCH=35");
+    const overhang = scalar(fields.OVERHANG);
+    if (fields.OVERHANG !== undefined && !overhang) invalid("OVERHANG", "a length such as 400mm: how far the eaves stand out past the outer walls");
+    const down = stringValue(fields.DOWN);
+    if (fields.DOWN !== undefined && !["TOP", "BOTTOM", "LEFT", "RIGHT"].includes(down ?? "")) invalid("DOWN", `TOP, BOTTOM, LEFT, or RIGHT: the side the roof slopes down towards${compassHint(down)}`);
+    const gables = stringArray(fields.GABLES);
+    if (fields.GABLES !== undefined && !gables?.length) invalid("GABLES", "an array of walls, such as GABLES=[Living_LEFT,Bed2_RIGHT]");
+    // Parameters that do not fit the type: say which to remove.
+    const unfit = type === "FLAT" ? ["PITCH", "OVERHANG", "DOWN", "GABLES"] : type === "SHED" ? ["GABLES"] : ["DOWN"];
+    const written = unfit.filter((field) => fields[field] !== undefined);
+    if (over !== undefined && fields.GABLES !== undefined && type !== "SHED" && type !== "FLAT") {
+      parser.error("CONFLICTING_PARAMETERS", `ROOF OVER=${formatString(over)} takes no GABLES: a TYPE=GABLE roof over a terrace has its gables at its short ends. Remove GABLES.`, keywordToken);
+    } else if (written.length > 0) {
+      const why = type === "FLAT"
+        ? over !== undefined ? "a flat roof over a terrace covers its ground, with no slope" : "a flat roof stops at its parapet, with no slope or eaves"
+        : type === "SHED" ? "a shed roof's sides are gables already" : "DOWN is the side a SHED roof falls towards";
+      parser.error("CONFLICTING_PARAMETERS", `ROOF${over !== undefined ? ` OVER=${formatString(over)}` : ""} TYPE=${type} takes no ${written.join(" or ")}: ${why}. Remove ${written.join(" and ")}${type === "SHED" || type === "FLAT" ? "" : ", or write TYPE=SHED"}.`, keywordToken);
+    }
+    if (diagnostics.length > initialDiagnostics) return null;
+    return {
+      kind: "roof",
+      ...(over !== undefined ? { over } : {}),
+      ...(typeValue !== undefined ? { type } : {}),
+      ...(pitch ? { pitch } : {}),
+      ...(overhang ? { overhang } : {}),
+      ...(down ? { down: down as WallSide } : {}),
+      ...(gables ? { gables } : {}),
+      inferred,
+      location
+    };
+  }
+
+  if (keyword === "STAIR" || keyword === "VOID") {
+    missing("NAME");
+    missing("X");
+    missing("Y");
+    if (keyword === "STAIR") missing("UP");
+    const name = stringValue(fields.NAME);
+    const x = scalarArray(fields.X);
+    const y = scalarArray(fields.Y);
+    const up = stringValue(fields.UP);
+    if (name === undefined || name.length === 0) invalid("NAME", "a nonempty string");
+    if (x?.length !== 2) invalid("X", "an array of two grid indices");
+    if (y?.length !== 2) invalid("Y", "an array of two grid indices");
+    if (keyword === "STAIR" && fields.UP !== undefined && !["TOP", "BOTTOM", "LEFT", "RIGHT"].includes(up ?? "")) {
+      invalid("UP", `TOP, BOTTOM, LEFT, or RIGHT: the direction you walk going up${compassHint(up)}`);
+    }
+    const turn = stringValue(fields.TURN);
+    if (fields.TURN !== undefined && turn !== "LEFT" && turn !== "RIGHT") {
+      invalid("TURN", "LEFT or RIGHT: the way you turn between the flights");
+    }
+    // TURN alone means a U stair, so SHAPE is only needed for L and C (or to be explicit).
+    const shapeValue = stringValue(fields.SHAPE);
+    if (fields.SHAPE !== undefined && shapeValue !== "STRAIGHT" && shapeValue !== "L" && shapeValue !== "U" && shapeValue !== "C") invalid("SHAPE", "STRAIGHT, L, U, or C");
+    const shape = (shapeValue ?? (turn ? "U" : "STRAIGHT")) as StairShape;
+    if (keyword === "STAIR" && shape !== "STRAIGHT" && fields.TURN === undefined) {
+      parser.error("MISSING_PARAMETER", `STAIR SHAPE=${shape} requires TURN=LEFT or TURN=RIGHT: the way you turn between the flights.`, keywordToken);
+    }
+    if (shape === "STRAIGHT" && fields.TURN !== undefined && fields.SHAPE !== undefined) invalid("TURN", "omitted for SHAPE=STRAIGHT");
+    const winders = stringValue(fields.WINDERS);
+    if (fields.WINDERS !== undefined && winders !== "TRUE" && winders !== "FALSE") invalid("WINDERS", "TRUE or FALSE");
+    if (winders === "TRUE" && shape === "STRAIGHT") invalid("WINDERS", "used only with SHAPE=L, U, or C, which turn");
+    const stairWidth = scalar(fields.WIDTH);
+    if (fields.WIDTH !== undefined && !stairWidth) invalid("WIDTH", "a length");
+    if (fields.WIDTH !== undefined && shape !== "L" && shape !== "C") invalid("WIDTH", "used only with SHAPE=L or SHAPE=C: straight and U flights fill the stair's width");
+    if (diagnostics.length > initialDiagnostics) return null;
+    noteQuotedName(name!);
+    return {
+      kind: keyword === "STAIR" ? "stair" : "void",
+      name: name!,
+      ...labelled,
+      x: x as [Scalar, Scalar],
+      y: y as [Scalar, Scalar],
+      merge: [],
+      up: keyword === "STAIR" ? up as WallSide : undefined,
+      turn: turn as "LEFT" | "RIGHT" | undefined,
+      shape: keyword === "STAIR" ? shape : undefined,
+      winders: winders === "TRUE" ? true : undefined,
+      stairWidth,
+      inferred,
+      location
+    };
+  }
+
+  if (keyword === "ROOM" || keyword === "TERRACE") {
+    missing("NAME");
+    missing("X");
+    missing("Y");
+    const name = stringValue(fields.NAME);
+    const roomType = stringValue(fields.TYPE);
+    const x = scalarArray(fields.X);
+    const y = scalarArray(fields.Y);
+    const merge = fields.MERGE === undefined ? [] : stringArray(fields.MERGE);
+    if (name === undefined || name.length === 0) invalid("NAME", "a nonempty string");
+    if (x?.length !== 2) invalid("X", "an array of two grid indices");
+    if (y?.length !== 2) invalid("Y", "an array of two grid indices");
+    if (!merge) invalid("MERGE", "an array of room names");
+    const overhang = stringValue(fields.OVERHANG);
+    if (fields.OVERHANG !== undefined && overhang !== "TRUE" && overhang !== "FALSE") invalid("OVERHANG", "TRUE or FALSE");
+    const half = stringValue(fields.HALF);
+    if (fields.HALF !== undefined && !(HALF_CORNERS as readonly string[]).includes(half ?? "")) {
+      invalid("HALF", `the corner of the rectangle the room keeps: ${HALF_CORNERS.join(", ")}`);
+    }
+    if (fields.TYPE !== undefined) {
+      if (keyword === "TERRACE") {
+        if (!roomType || !(TERRACE_TYPES as readonly string[]).includes(roomType)) invalid("TYPE", `${TERRACE_TYPES.join(", ")}, or omitted for an open terrace`);
+      } else if (!roomType || !(ROOM_TYPES as readonly string[]).includes(roomType)) invalid("TYPE", `one of ${ROOM_TYPES.join(", ")}`);
+    }
+    if (diagnostics.length > initialDiagnostics) return null;
+    noteQuotedName(name!);
+    return {
+      kind: keyword === "ROOM" ? "room" : "terrace",
+      name: name!,
+      ...labelled,
+      ...(keyword === "TERRACE" ? { terraceType: roomType as TerraceType | undefined } : { roomType: roomType as RoomType | undefined }),
+      x: x as [Scalar, Scalar],
+      y: y as [Scalar, Scalar],
+      merge: merge!,
+      overhang: overhang === "TRUE" ? true : undefined,
+      ...(half !== undefined ? { half: half as HalfCorner } : {}),
+      inferred,
+      location
+    };
+  }
+
+  if (keyword === "PLAN") {
+    missing("NAME");
+    missing("HASH");
+    missing("X");
+    missing("Y");
+    const name = stringValue(fields.NAME);
+    const hash = stringValue(fields.HASH);
+    const x = scalar(fields.X);
+    const y = scalar(fields.Y);
+    if (fields.NAME !== undefined && !name) invalid("NAME", "a nonempty string");
+    if (fields.HASH !== undefined && !PLAN_HASH.test(hash ?? "")) {
+      invalid("HASH", "the placed plan's hash, as plandl hash prints it: 44 letters and digits, such as HASH=5Kd3NBUAdUnhyzenEwVLy9pBKxSwXvE9FMPyEfEApjX9");
+    }
+    if (fields.X !== undefined && !x) invalid("X", "one grid line index, the line the placed plan's outer left side lies on");
+    if (fields.Y !== undefined && !y) invalid("Y", "one grid line index, the line the placed plan's outer bottom side lies on");
+    const rotate = scalar(fields.ROTATE);
+    if (fields.ROTATE !== undefined && (!rotate || rotate.unit !== undefined || ![0, 90, 180, 270].includes(rotate.value))) {
+      invalid("ROTATE", "0, 90, 180 or 270: the quarter turn clockwise, in degrees");
+    }
+    const mirror = stringValue(fields.MIRROR);
+    if (fields.MIRROR !== undefined && mirror !== "TRUE" && mirror !== "FALSE") invalid("MIRROR", "TRUE or FALSE: TRUE flips the placed plan left to right, before ROTATE turns it");
+    if (diagnostics.length > initialDiagnostics) return null;
+    noteQuotedName(name!);
+    return {
+      kind: "plan",
+      name: name!,
+      ...labelled,
+      hash: hash!,
+      x: x!,
+      y: y!,
+      rotate: (rotate?.value ?? 0) as PlanRotation,
+      ...(mirror === "TRUE" ? { mirror: true } : {}),
+      inferred,
+      location
+    };
+  }
+
+  if (keyword === "PLOT" || keyword === "WALKWAY") {
+    if (keyword === "PLOT") missing("NAME");
+    missing("X");
+    missing("Y");
+    const name = stringValue(fields.NAME);
+    const x = scalarArray(fields.X);
+    const y = scalarArray(fields.Y);
+    if (fields.NAME !== undefined && !name) invalid("NAME", "a nonempty string");
+    if (x?.length !== 2) invalid("X", "an array of two grid indices");
+    if (y?.length !== 2) invalid("Y", "an array of two grid indices");
+    // FENCE=SOLID|OPEN: a board fence (the default) or a see-through one, on every side; FENCE_BOTTOM=OPEN and the
+    // like for one side, over FENCE.
+    const fenceType = (field: string): FenceType | undefined => {
+      if (keyword !== "PLOT" || fields[field] === undefined) return undefined;
+      const value = stringValue(fields[field]);
+      if (value && (FENCE_TYPES as readonly string[]).includes(value)) return value as FenceType;
+      invalid(field, `${FENCE_TYPES.join(" or ")}: SOLID is a close-boarded fence (the default), OPEN a see-through one of rails, pickets or mesh, such as ${field}=OPEN`);
+      return undefined;
+    };
+    const fence = fenceType("FENCE");
+    const fenceSides: Partial<Record<WallSide, FenceType>> = {};
+    for (const field of FENCE_SIDES) {
+      const type = fenceType(field);
+      if (type) fenceSides[field.slice("FENCE_".length) as WallSide] = type;
+    }
+    if (diagnostics.length > initialDiagnostics) return null;
+    if (keyword === "PLOT") {
+      noteQuotedName(name!);
+      return {
+        kind: "plot",
+        name: name!,
+        ...labelled,
+        x: x as [Scalar, Scalar],
+        y: y as [Scalar, Scalar],
+        ...(fence ? { fence } : {}),
+        ...(Object.keys(fenceSides).length > 0 ? { fenceSides } : {}),
+        inferred,
+        location
+      };
+    }
+    return { kind: "walkway", ...(name ? { name } : {}), x: x as [Scalar, Scalar], y: y as [Scalar, Scalar], inferred, location };
+  }
+
+  if (keyword === "GATE") {
+    missing("WALL");
+    missing("OFFSET");
+    missing("WIDTH");
+    const wall = stringValue(fields.WALL);
+    const offset = scalar(fields.OFFSET);
+    const width = scalar(fields.WIDTH);
+    if (fields.WALL !== undefined && !wall) invalid("WALL", "a fence side such as Garden_BOTTOM");
+    if (fields.OFFSET !== undefined && !offset) invalid("OFFSET", "a length");
+    if (fields.WIDTH !== undefined && !width) invalid("WIDTH", "a length");
+    if (diagnostics.length > initialDiagnostics) return null;
+    return { kind: "gate", wall: wall!, offset: offset!, width: width!, inferred, location };
+  }
+
+  if (keyword === "DEFAULT") {
+    const innerThickness = scalar(fields.INNER_THICKNESS);
+    const bearingThickness = scalar(fields.BEARING_THICKNESS);
+    const outerThickness = scalar(fields.OUTER_THICKNESS);
+    if (fields.INNER_THICKNESS !== undefined && !innerThickness) invalid("INNER_THICKNESS", "a scalar");
+    if (fields.BEARING_THICKNESS !== undefined && !bearingThickness) invalid("BEARING_THICKNESS", "a scalar");
+    if (fields.OUTER_THICKNESS !== undefined && !outerThickness) invalid("OUTER_THICKNESS", "a scalar");
+    if (Object.keys(fields).length === 0) parser.error("MISSING_PARAMETER", "DEFAULT requires at least one thickness.", keywordToken);
+    if (diagnostics.length > initialDiagnostics) return null;
+    return { kind: "default", innerThickness, bearingThickness, outerThickness, location };
+  }
+
+  if (keyword === "BEARING") {
+    const x = fields.X === undefined ? [] : scalarArray(fields.X);
+    const y = fields.Y === undefined ? [] : scalarArray(fields.Y);
+    if (!x) invalid("X", "an array of grid indices");
+    if (!y) invalid("Y", "an array of grid indices");
+    if (x?.length === 0 && y?.length === 0) parser.error("MISSING_PARAMETER", "BEARING requires X or Y.", keywordToken);
+    if (diagnostics.length > initialDiagnostics) return null;
+    return { kind: "bearing", x: x!, y: y!, location };
+  }
+
+  if (keyword === "WINDOW" || keyword === "DOOR" || keyword === "OPENING") {
+    const usesBetween = fields.BETWEEN !== undefined;
+    let between: [string, string] | undefined;
+    let at: string | undefined;
+    let betweenSide: string | undefined;
+    if (usesBetween) {
+      const names = stringArray(fields.BETWEEN);
+      if (fields.WALL !== undefined || fields.OFFSET !== undefined) {
+        parser.error("CONFLICTING_PARAMETERS", `${keyword} uses either BETWEEN (and optional AT) or WALL with OFFSET, not both.`, keywordToken);
+      }
+      if (!names || names.length !== 2) invalid("BETWEEN", "an array of two room names, or a room name and OUTSIDE");
+      else between = [names[0]!, names[1]!];
+      at = stringValue(fields.AT);
+      if (fields.AT !== undefined && at !== "START" && at !== "CENTER" && at !== "END") invalid("AT", "START, CENTER, or END");
+      betweenSide = stringValue(fields.SIDE);
+      if (fields.SIDE !== undefined && !["TOP", "BOTTOM", "LEFT", "RIGHT", "DIAGONAL"].includes(betweenSide ?? "")) invalid("SIDE", `TOP, BOTTOM, LEFT, RIGHT, or DIAGONAL${compassHint(betweenSide)}`);
+    } else {
+      if (fields.AT !== undefined || fields.SIDE !== undefined) parser.error("CONFLICTING_PARAMETERS", `${keyword} AT and SIDE are only used with BETWEEN.`, keywordToken);
+      missing("WALL");
+      missing("OFFSET");
+    }
+    missing("WIDTH");
+    const wall = stringValue(fields.WALL);
+    const offset = scalar(fields.OFFSET);
+    const width = scalar(fields.WIDTH);
+    const hinge = stringValue(fields.HINGE);
+    const swing = stringValue(fields.OPENING);
+    if (!usesBetween && !wall) invalid("WALL", "a room wall string such as Bedroom_RIGHT");
+    if (!usesBetween && !offset) invalid("OFFSET", "a scalar");
+    if (!width) invalid("WIDTH", "a scalar");
+    if (hinge !== undefined && hinge !== "LEFT" && hinge !== "RIGHT") invalid("HINGE", "LEFT or RIGHT");
+    if (swing !== undefined && swing !== "INWARD" && swing !== "OUTWARD") invalid("OPENING", "INWARD or OUTWARD");
+    const curtains = stringValue(fields.CURTAINS);
+    if (fields.CURTAINS !== undefined && curtains !== "TRUE" && curtains !== "FALSE") invalid("CURTAINS", "TRUE or FALSE");
+    // TALL=TRUE: a window whose glass reaches down to the floor, a French window or a floor-to-ceiling pane.
+    const tall = stringValue(fields.TALL);
+    if (fields.TALL !== undefined && tall !== "TRUE" && tall !== "FALSE") invalid("TALL", "TRUE or FALSE: TRUE takes the glass down to the floor");
+    // A French window: WINDOW TALL=TRUE OPENING=INWARD|OUTWARD, its leaves swinging like a door's. LEAVES=2 (the
+    // default) is a pair, one on each jamb; LEAVES=1 is one leaf, hung on HINGE.
+    const leaves = scalar(fields.LEAVES);
+    if (fields.LEAVES !== undefined && (!leaves || leaves.unit !== undefined || (leaves.value !== 1 && leaves.value !== 2))) {
+      invalid("LEAVES", "1 or 2: LEAVES=2 is a pair of leaves meeting in the middle, LEAVES=1 one leaf hung on HINGE");
+    }
+    if (keyword === "WINDOW") {
+      const leafFields = ["OPENING", "LEAVES", "HINGE"].filter((field) => fields[field] !== undefined);
+      if (leafFields.length > 0 && tall !== "TRUE") {
+        const written = leafFields.join(" and ");
+        parser.error("CONFLICTING_PARAMETERS", `Only a WINDOW with TALL=TRUE opens like a door, as a French window: its leaves reach the floor and sweep it. A window with a sill opens over the sill, so it takes no ${written}. Write TALL=TRUE, or remove ${written}.`, keywordToken);
+      } else if (leafFields.length > 0 && fields.OPENING === undefined) {
+        parser.error("MISSING_PARAMETER", `A WINDOW opens like a door only with OPENING: write OPENING=INWARD (into the room) or OPENING=OUTWARD, or remove ${leafFields.join(" and ")} to keep it fixed glass.`, keywordToken);
+      } else if (fields.HINGE !== undefined && leaves?.value !== 1) {
+        parser.error("CONFLICTING_PARAMETERS", `A pair of leaves hangs one on each jamb, so HINGE needs LEAVES=1: write LEAVES=1 HINGE=${hinge ?? "LEFT"} for one leaf, or remove HINGE for a pair.`, keywordToken);
+      }
+    }
+    // TYPE=SECTIONAL|ROLLER|TILT: a garage door, which opens overhead and has no hinge or swing; HINGED is the default.
+    const doorType = stringValue(fields.TYPE);
+    if (fields.TYPE !== undefined && !(DOOR_TYPES as readonly string[]).includes(doorType ?? "")) {
+      invalid("TYPE", `${DOOR_TYPES.join(", ")}: HINGED swings on hinges (the default), the others are garage doors that open overhead`);
+    }
+    const overhead = doorType !== undefined && doorType !== "HINGED" && (DOOR_TYPES as readonly string[]).includes(doorType);
+    if (overhead && (fields.HINGE !== undefined || fields.OPENING !== undefined)) {
+      const written = ["HINGE", "OPENING"].filter((field) => fields[field] !== undefined).join(" and ");
+      parser.error("CONFLICTING_PARAMETERS", `DOOR TYPE=${doorType} opens overhead and has no leaf to swing, so it takes no ${written}. Remove ${written}, or write TYPE=HINGED for a swinging door.`, keywordToken);
+    }
+    const clearance = scalar(fields.CLEARANCE);
+    if (fields.CLEARANCE !== undefined && !clearance) invalid("CLEARANCE", "a length");
+    if (diagnostics.length > initialDiagnostics) return null;
+    return {
+      kind: "opening",
+      openingType: keyword,
+      wall: usesBetween ? undefined : wall!,
+      offset: usesBetween ? undefined : offset!,
+      between,
+      betweenSide: betweenSide as WallName | undefined,
+      at: at as "START" | "CENTER" | "END" | undefined,
+      width: width!,
+      hinge: hinge as "LEFT" | "RIGHT" | undefined,
+      swing: swing as "INWARD" | "OUTWARD" | undefined,
+      curtains: curtains === "TRUE" ? true : undefined,
+      ...(tall === "TRUE" ? { tall: true } : {}),
+      ...(leaves && (leaves.value === 1 || leaves.value === 2) ? { leaves: leaves.value as 1 | 2 } : {}),
+      ...(overhead ? { doorType: doorType as "SECTIONAL" | "ROLLER" | "TILT" } : {}),
+      clearance,
+      isInferred: inferredDefinition,
+      inferred,
+      location
+    };
+  }
+
+  missing("WALL");
+  missing("OFFSET");
+  missing("WIDTH");
+  const wall = stringValue(fields.WALL);
+  const offset = scalar(fields.OFFSET);
+  const padding = scalar(fields.PADDING);
+  const width = scalar(fields.WIDTH);
+  const depth = scalar(fields.DEPTH);
+  if (!wall) invalid("WALL", "a room wall string such as Bedroom_BOTTOM");
+  if (!offset) invalid("OFFSET", "a scalar");
+  if (fields.PADDING !== undefined && !padding) invalid("PADDING", "a scalar");
+  if (!width) invalid("WIDTH", "a scalar");
+  if (fields.DEPTH !== undefined && !depth) invalid("DEPTH", "a scalar");
+  const clearance = scalar(fields.CLEARANCE);
+  if (fields.CLEARANCE !== undefined && !clearance) invalid("CLEARANCE", "a length");
+  const nightstands = stringValue(fields.NIGHTSTANDS);
+  if (fields.NIGHTSTANDS !== undefined && nightstands !== "START" && nightstands !== "END" && nightstands !== "BOTH") {
+    invalid("NIGHTSTANDS", "START, END, or BOTH");
+  }
+  // CHAIRS=[FRONT,START,END]: the sides of a TABLE that seat people; one side may be written without brackets.
+  const faces = ["FRONT", "BACK", "START", "END"];
+  const chairs = fields.CHAIRS === undefined ? undefined : typeof fields.CHAIRS === "string" ? [fields.CHAIRS] : stringArray(fields.CHAIRS);
+  if (fields.CHAIRS !== undefined && (!chairs || chairs.some((side) => !faces.includes(side)) || new Set(chairs).size !== chairs.length)) {
+    invalid("CHAIRS", "a list of the sides with chairs, each once: FRONT, BACK, START, END (for example [FRONT,START,END]), or [] for none");
+  }
+  // SHAPE=ROUND|OVAL: a round or oval TABLE top; RECTANGLE, the default, may be written too.
+  const shape = stringValue(fields.SHAPE);
+  if (fields.SHAPE !== undefined && shape !== "RECTANGLE" && !(TABLE_SHAPES as readonly string[]).includes(shape ?? "")) {
+    invalid("SHAPE", `RECTANGLE, ${TABLE_SHAPES.join(", or ")}`);
+  }
+  let wing: FurnitureDefinition["wing"];
+  let enclosure: FurnitureDefinition["enclosure"];
+  if (keyword === "SHOWER") {
+    const shapes = SHOWER_SHAPES.filter((shape) => fields[shape] !== undefined);
+    for (const shape of shapes) {
+      const at = stringValue(fields[shape]);
+      const what = shape === "WALK_IN" ? "the end with the open entry" : "the end in the room's corner";
+      if (at !== "START" && at !== "END") invalid(shape, `START or END, ${what}`);
+      else enclosure = { shape, at };
+    }
+    if (shapes.length > 1) parser.error("CONFLICTING_PARAMETERS", `SHOWER takes one of ${SHOWER_SHAPES.join(", ")}, not ${shapes.join(" and ")}.`, keywordToken);
+  } else for (const shape of ["CORNER", "CHAISE"] as const) {
+    if (fields[shape] === undefined) continue;
+    const at = stringValue(fields[shape]);
+    if (at !== "START" && at !== "END") invalid(shape, "START or END, the end of the sofa it stands at");
+    else wing = { shape, at };
+  }
+  // TREE TYPE=CONIFER and the like, BUSH TYPE=EVERGREEN: what kind of plant. Common names of trees get their TYPE.
+  const plantType = stringValue(fields.TYPE);
+  if (fields.TYPE !== undefined && (keyword === "TREE" || keyword === "BUSH")) {
+    const types: readonly string[] = keyword === "TREE" ? TREE_TYPES : BUSH_TYPES;
+    if (!plantType || !types.includes(plantType)) {
+      const named = keyword === "TREE" ? TREE_NAMES[plantType ?? ""] : BUSH_NAMES[plantType ?? ""];
+      const hint = named ? ` Write TYPE=${named} for ${article(plantType!.toLowerCase())}.` : didYouMean(plantType ?? "", types);
+      parser.error("INVALID_PARAMETER", `${keyword} TYPE must be ${types.slice(0, -1).join(", ")} or ${types.at(-1)}; ${types[0]} is the default.${hint}`, keywordToken);
+    }
+  }
+  // POOL STEPS=START|END: entry steps across that end of the pool; without it, a ladder.
+  const steps = stringValue(fields.STEPS);
+  if (fields.STEPS !== undefined && steps !== "START" && steps !== "END") invalid("STEPS", "START or END, the end of the pool with the entry steps");
+  // ISLAND STOOLS=FRONT|BACK: bar stools along that long side; SEATS=n sets how many (by default one per 600mm).
+  const stools = stringValue(fields.STOOLS);
+  if (fields.STOOLS !== undefined && stools !== "FRONT" && stools !== "BACK") {
+    invalid("STOOLS", "FRONT or BACK, the long side of the island the stools stand at: FRONT away from its wall, BACK toward it");
+  }
+  const seats = scalar(fields.SEATS);
+  if (fields.SEATS !== undefined && (!seats || seats.unit !== undefined || !Number.isInteger(seats.value) || seats.value < 1)) {
+    invalid("SEATS", "a whole number of stools, at least 1, such as SEATS=3");
+  }
+  if (fields.SEATS !== undefined && fields.STOOLS === undefined) {
+    parser.error("MISSING_PARAMETER", "ISLAND SEATS is how many stools stand at it: write STOOLS=FRONT or STOOLS=BACK too, the side they stand at.", keywordToken);
+  }
+  // MIRROR TALL=TRUE: a full-length mirror, hung from low on the wall; without it, one over a basin or a chest.
+  const tall = stringValue(fields.TALL);
+  if (fields.TALL !== undefined && tall !== "TRUE" && tall !== "FALSE") invalid("TALL", "TRUE or FALSE: TRUE makes a full-length mirror");
+  if (fields.CORNER !== undefined && fields.CHAISE !== undefined) {
+    parser.error("CONFLICTING_PARAMETERS", "SOFA takes CORNER or CHAISE, not both.", keywordToken);
+  }
+  const reach = scalar(fields.RETURN);
+  if (fields.RETURN !== undefined && !reach) invalid("RETURN", "a scalar");
+  if (fields.RETURN !== undefined && fields.CORNER === undefined && fields.CHAISE === undefined) {
+    parser.error("CONFLICTING_PARAMETERS", "SOFA RETURN is only used with CORNER or CHAISE.", keywordToken);
+  }
+  if (diagnostics.length > initialDiagnostics) return null;
+  return {
+    kind: "furniture",
+    furnitureType: keyword as FurnitureType,
+    wall: wall!,
+    offset: offset!,
+    padding,
+    width: width!,
+    depth,
+    clearance,
+    nightstands: nightstands as FurnitureDefinition["nightstands"],
+    ...(chairs ? { chairs: chairs as FurnitureDefinition["chairs"] } : {}),
+    ...(shape && shape !== "RECTANGLE" ? { shape: shape as FurnitureDefinition["shape"] } : {}),
+    wing,
+    reach,
+    enclosure,
+    ...(steps === "START" || steps === "END" ? { steps } : {}),
+    ...((keyword === "TREE" || keyword === "BUSH") && plantType && plantType !== "DECIDUOUS" ? { plantType: plantType as FurnitureDefinition["plantType"] } : {}),
+    ...(stools === "FRONT" || stools === "BACK" ? { stools } : {}),
+    ...(seats ? { seats } : {}),
+    ...(tall === "TRUE" ? { tall: true } : {}),
+    inferred,
+    location
+  };
+}
+
+const VERSION_LINE = /^\s*VERSION(?=[\s#]|$)/;
+
+function supportedList(): string {
+  return SUPPORTED_VERSIONS.length === 1 ? SUPPORTED_VERSIONS[0]! : `${SUPPORTED_VERSIONS.slice(0, -1).join(", ")} and ${SUPPORTED_VERSIONS.at(-1)}`;
+}
+
+/** Compare two MAJOR.MINOR versions: negative when a is older than b. */
+function compareVersions(a: string, b: string): number {
+  const [aMajor = 0, aMinor = 0] = a.split(".").map(Number);
+  const [bMajor = 0, bMinor = 0] = b.split(".").map(Number);
+  return aMajor - bMajor || aMinor - bMinor;
+}
+
+/**
+ * VERSION 1.0: the spec version the plan is written against. Exactly one MAJOR.MINOR number with no unit.
+ * Returns the declaration when it names a version this compiler reads.
+ */
+function parseVersion(line: string, lineNumber: number, diagnostics: Diagnostic[]): VersionDeclaration | null {
+  const initialDiagnostics = diagnostics.length;
+  const tokens = tokenize(line, lineNumber, diagnostics);
+  if (diagnostics.length > initialDiagnostics) return null;
+  const keyword = tokens[0]!;
+  const value = tokens[1]!;
+  const location: SourceLocation = { line: lineNumber, column: keyword.column };
+  const raw = value.type === "number" ? (value.value as Scalar).raw : "";
+  if (value.type !== "number" || !/^\d+\.\d+$/.test(raw) || tokens[2]!.type !== "eof") {
+    const found = line.slice(keyword.column - 1 + "VERSION".length).replace(/#.*$/, "").trim();
+    diagnostics.push({
+      code: "INVALID_VERSION",
+      message: `VERSION takes a spec version written MAJOR.MINOR, such as VERSION ${SPEC_VERSION}${found ? `, not ${found}` : ""}. This compiler supports PlanDL ${supportedList()}.`,
+      severity: "error",
+      location: { line: lineNumber, column: value.type === "eof" ? keyword.column : value.column }
+    });
+    return null;
+  }
+  if (!SUPPORTED_VERSIONS.includes(raw)) {
+    const latest = SUPPORTED_VERSIONS.at(-1)!;
+    diagnostics.push({
+      code: "UNSUPPORTED_VERSION",
+      message: compareVersions(raw, latest) > 0
+        ? `PlanDL ${raw} is newer than this compiler, which supports PlanDL ${supportedList()}. Update plandl, or write the plan for VERSION ${latest}.`
+        : `PlanDL ${raw} is not a version this compiler reads; it supports PlanDL ${supportedList()}. Plans before 1.0 did not declare a version: write VERSION ${latest} and run plandl check.`,
+      severity: "error",
+      location: { line: lineNumber, column: value.column }
+    });
+    return null;
+  }
+  return { value: raw, location };
+}
+
+export function parsePlan(source: string): ParseResult {
+  const diagnostics: Diagnostic[] = [];
+  const definitions: Definition[] = [];
+  const lines = source.replace(/^\uFEFF/, "").split(/\r?\n/);
+  let version: VersionDeclaration | undefined;
+  // The line of the first VERSION, valid or not, so a second one is reported once as a duplicate.
+  let versionLine: number | undefined;
+  // The first line that is not a comment, a blank line or VERSION.
+  let content: number | undefined;
+  lines.forEach((line, index) => {
+    if (!line.trim() || line.trimStart().startsWith("#")) return;
+    const lineNumber = index + 1;
+    if (VERSION_LINE.test(line)) {
+      const column = line.indexOf("VERSION") + 1;
+      if (versionLine !== undefined) {
+        diagnostics.push({ code: "DUPLICATE_VERSION", message: `VERSION may appear only once; it is already declared on line ${versionLine}.`, severity: "error", location: { line: lineNumber, column } });
+        return;
+      }
+      versionLine = lineNumber;
+      if (content !== undefined) {
+        diagnostics.push({ code: "VERSION_NOT_FIRST", message: "VERSION must be the first line of the plan; only comments and blank lines may come before it.", severity: "error", location: { line: lineNumber, column } });
+        return;
+      }
+      version = parseVersion(line, lineNumber, diagnostics) ?? undefined;
+      return;
+    }
+    content ??= lineNumber;
+    const definition = parseDefinition(line, lineNumber, diagnostics);
+    if (definition) definitions.push(definition);
+  });
+  if (versionLine === undefined && content !== undefined) {
+    diagnostics.unshift({
+      code: "MISSING_VERSION",
+      message: `The plan has no VERSION line, so it is read as PlanDL ${SPEC_VERSION}. Start it with VERSION ${SPEC_VERSION}.`,
+      severity: "warning",
+      location: { line: content, column: 1 }
+    });
+  }
+  const document: PlanDocument = { ...(version ? { version } : {}), definitions };
+  return { document, diagnostics };
+}

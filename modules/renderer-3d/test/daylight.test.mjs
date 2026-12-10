@@ -1,7 +1,7 @@
 // node --test modules/renderer-3d/test/*.test.mjs (after npm run build) — the colour and strength of sunlight by altitude.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { kelvinColour, sunColour, sunStrength, sunTemperature } from "@plandl/renderer-3d";
+import { kelvinColour, sunColour, sunStrength, sunTemperature } from "@plandl/3d";
 
 test("sunlight is close to white high in the sky and orange-red at the horizon", () => {
   const noon = sunColour(60);
@@ -36,7 +36,7 @@ test("black-body colours match the usual values", () => {
 });
 
 test("the sky darkens and cools from day through dusk to night", async () => {
-  const { skyLight, lampsOn } = await import("@plandl/renderer-3d");
+  const { skyLight, lampsOn } = await import("@plandl/3d");
   const luminance = (hex) => [1, 3, 5].reduce((sum, k, i) => sum + parseInt(hex.slice(k, k + 2), 16) * [0.2126, 0.7152, 0.0722][i], 0);
   let previous = skyLight(90);
   for (let altitude = 89; altitude >= -20; altitude -= 1) {

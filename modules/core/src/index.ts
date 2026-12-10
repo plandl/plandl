@@ -1,22 +1,48 @@
-export * from "./types.js";
-export * from "./defaults.js";
-export * from "./heights.js";
-export * from "./resolve.js";
-export * from "./spec.js";
-export * from "./analyze.js";
-export * from "./storeys.js";
-export * from "./stairs.js";
-export * from "./shower.js";
-export * from "./table.js";
-export * from "./island.js";
-export * from "./version.js";
-export * from "./names.js";
+// @plandl/core: the PlanDL language. Read a plan's text (parsePlan), check and resolve it into rooms, walls, doors,
+// windows and furniture with their geometry (resolvePlan, or resolveSource for both), summarize it, turn or mirror its
+// text (orientSource), and format sizes in metric or U.S. units. Everything here is stable within a minor version.
+// The language's text is in "@plandl/core/spec", the syntax highlighter in "@plandl/core/highlight", and the rest of
+// the compiler, for the other @plandl packages, in "@plandl/core/internal".
+
+// The model: the parsed document, the resolved plan and its parts, diagnostics, and the language's vocabulary.
+export type * from "./types.js";
+export {
+  BUSH_TYPES,
+  DOOR_TYPES,
+  FENCE_TYPES,
+  FURNITURE_TYPES,
+  HALF_CORNERS,
+  OUTSIDE,
+  ROOF_TYPES,
+  ROOM_TYPES,
+  SHOWER_SHAPES,
+  TABLE_SHAPES,
+  TERRACE_TYPES,
+  TREE_TYPES
+} from "./types.js";
+
+// Reading, checking and resolving.
+export { parsePlan } from "./parser/parser.js";
+export { resolvePlan } from "./resolve.js";
+export type { PlacedPlanResult, ResolveOptions } from "./compose.js";
+export { placementOptions, resolveSource } from "./parser/compose.js";
+export type { FoundPlan, PlanFinder } from "./parser/compose.js";
+export { orientPlacedSource, orientSource } from "./parser/orient.js";
+export { WARNING_CODES, summarizePlan } from "./analyze.js";
+export type { PlacementSummary, PlanSummary, RoomSummary } from "./analyze.js";
+export { allSpaces, storeyNames, storeyPlan } from "./storeys.js";
+
+// Reports, as plandl check prints them.
+export { diagnosticsByLine, formatDiagnostic, roomTable } from "./report.js";
+export type { RoomTableOptions } from "./report.js";
+
+// Plan ids: the base58 SHA-256 a PLAN line's HASH= names a plan by, and plandl.com stores it under.
+export { decodeBase58, encodeBase58, isPlanId, planId } from "./plan-id.js";
+
+// Sizes.
 export * from "./units.js";
-export * from "./half.js";
-export * from "./leaves.js";
-export * from "./compose.js";
-export { anticlockwise, area, clipConvex, EPSILON, rectangle, signedArea, subtractConvex, tidy } from "./polygons.js";
-export { offsetRings, offsetRingsWithSources, relink, straighten, straightSkeleton, unionOutline } from "./skeleton.js";
-export type { Facet, LinkedRing, OffsetRing, Point3, Segment, SkeletonOptions, SkeletonResult } from "./skeleton.js";
-export * from "./roofs.js";
-export { boxPolygon, outlineHolds } from "./outline.js";
+export { FURNITURE_DEFAULT_WIDTHS, FURNITURE_DEPTHS, FURNITURE_TYPICAL_WIDTHS } from "./defaults.js";
+
+// The language's version, and writing values the way PlanDL reads them.
+export * from "./version.js";
+export { formatString, isBareWord } from "./names.js";

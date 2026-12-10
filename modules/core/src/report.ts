@@ -1,0 +1,75 @@
+// Plain-text reports of a plan, as plandl check prints them and plandl.com's MCP server returns them: diagnostics, one
+// per line in source order, and the table of rooms (and of the plans a site places) with their sizes and areas.
+import { summarizePlan } from "./analyze.js";
+import type { Diagnostic, ResolvedPlan } from "./types.js";
+import { formatArea, formatSize } from "./units.js";
+import type { Units } from "./units.js";
+
+export interface RoomTableOptions {
+  /**
+   * What a site's table of placed plans shows for each: "file", where the plan was found (a path, the cache or
+   * plandl.com), as plandl check prints it; or "hash", its id. "file" unless given.
+   */
+  placed?: "file" | "hash";
+}
+
+export function formatDiagnostic(file: string, diagnostic: Diagnostic): string {
+  const location = diagnostic.location ? `:${diagnostic.location.line}:${diagnostic.location.column}` : "";
+  return `${file}${location}: ${diagnostic.severity} ${diagnostic.code} ${diagnostic.message}`;
+}
+
+/** Diagnostics in source order, so they can be fixed top to bottom; ones without a line come first. */
+export function diagnosticsByLine(diagnostics: Diagnostic[]): Diagnostic[] {
+  return [...diagnostics].sort((a, b) => (a.location?.line ?? 0) - (b.location?.line ?? 0) || (a.location?.column ?? 0) - (b.location?.column ?? 0));
+}
+
+function count(amount: number, noun: string): string {
+  return `${amount} ${noun}${amount === 1 ? "" : "s"}`;
+}
+
+/** The table of a valid plan's rooms (with a net area line), and for a site the table of the plans it places. */
+export function roomTable(plan: ResolvedPlan, units: Units, options: RoomTableOptions = {}): string {
+  const summary = summarizePlan(plan);
+  const storeys = summary.storeys !== undefined;
+  const rows = summary.rooms.map((room) => [
+    ...(storeys ? [room.storey ?? "-"] : []),
+    room.label !== undefined && room.label !== room.name ? `${room.label} (${room.name})` : room.name,
+    room.type ?? "-",
+    room.innerDimensions ? `${room.half ? "triangle " : ""}${formatSize(room.innerDimensions[0], room.innerDimensions[1], units)}` : "compound",
+    formatArea(room.area, units),
+    room.access.length > 0 ? room.access.join(", ") : "none",
+    String(room.windows)
+  ]);
+  const header = [...(storeys ? ["STOREY"] : []), "ROOM", "TYPE", "INNER SIZE", "AREA", "ACCESS", "WINDOWS"];
+  const widths = header.map((title, column) => Math.max(title.length, ...rows.map((row) => row[column]!.length)));
+  const format = (row: string[]): string => row.map((cell, column) => cell.padEnd(widths[column]!)).join("  ").trimEnd();
+  const lines = [format(header), ...rows.map(format)];
+  const share = summary.circulationArea > 0 ? `, circulation ${Math.round(summary.circulationShare * 100)}%` : "";
+  const perStorey = summary.storeys
+    ? ` (${summary.storeys.map((storey) => `${storey.name} ${formatArea(storey.area, units)}`).join(", ")})`
+    : "";
+  lines.push(`Net area ${formatArea(summary.netArea, units)}${perStorey}${share}.`);
+  if (!summary.plans) return lines.join("\n");
+  // A site: its placed plans, after its own spaces (or instead of them, when it has none).
+  const placed = summary.plans.map((entry) => [
+    entry.label !== undefined && entry.label !== entry.name ? `${entry.label} (${entry.name})` : entry.name,
+    options.placed === "hash" ? entry.hash : entry.source,
+    `X=${entry.x} Y=${entry.y}`,
+    [entry.mirror ? "mirrored" : "", entry.rotate ? `${entry.rotate}°` : ""].filter(Boolean).join(", ") || "-",
+    formatSize(entry.outerDimensions[0], entry.outerDimensions[1], units),
+    formatArea(entry.area, units),
+    String(entry.storeys)
+  ]);
+  const placedHeader = ["PLAN", options.placed === "hash" ? "HASH" : "FILE", "AT", "TURN", "OUTER SIZE", "AREA", "STOREYS"];
+  const placedWidths = placedHeader.map((title, column) => Math.max(title.length, ...placed.map((row) => row[column]!.length)));
+  const formatPlaced = (row: string[]): string => row.map((cell, column) => cell.padEnd(placedWidths[column]!)).join("  ").trimEnd();
+  const placedArea = summary.plans.reduce((sum, entry) => sum + entry.area, 0);
+  const site = summary.rooms.length > 0 ? [...lines, ""] : [];
+  return [
+    ...site,
+    formatPlaced(placedHeader),
+    ...placed.map(formatPlaced),
+    `${count(summary.plans.length, "placed plan")}, net area ${formatArea(placedArea, units)}.`
+  ].join("\n");
+}
+

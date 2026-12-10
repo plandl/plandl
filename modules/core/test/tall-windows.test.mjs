@@ -1,9 +1,9 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — WINDOW TALL=TRUE: glass down to the floor.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/parser";
-import { openingHeights, resolvePlan, windowGlass, WINDOW_HEAD } from "@plandl/core";
-import { renderSvg } from "@plandl/renderer";
+import { parsePlan } from "@plandl/core/internal";
+import { openingHeights, resolvePlan, windowGlass, WINDOW_HEAD } from "@plandl/core/internal";
+import { renderSvg } from "@plandl/svg";
 
 const plan = (...lines) => ["VERSION 1.0", "GRID LINES_X=[5m] LINES_Y=[4m]", "ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]", "DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=900mm AT=END", ...lines].join("\n") + "\n";
 

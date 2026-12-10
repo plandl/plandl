@@ -1,7 +1,7 @@
 // node --test modules/renderer-3d/test/*.test.mjs (after npm run build) — the flight between storeys and houses while walking.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FLIGHT_LONGEST, FLIGHT_SHORTEST, HANDOVER, handover, walkFlight } from "@plandl/renderer-3d";
+import { FLIGHT_LONGEST, FLIGHT_SHORTEST, HANDOVER, handover, walkFlight } from "@plandl/3d";
 
 const close = (a, b, message) => assert.ok(Math.abs(a - b) < 1e-9, `${message}: ${a} is not ${b}`);
 const angle = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
