@@ -1,6 +1,6 @@
 {
   "name": "@plandl/core",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "The PlanDL floor-plan language: parse, check and resolve plans into rooms, walls, doors, windows and furniture",
   "keywords": [
     "plandl",
