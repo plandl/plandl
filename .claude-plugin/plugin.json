@@ -1,7 +1,7 @@
 {
   "name": "plandl",
   "version": "0.6.0",
-  "description": "Design, check and draw floor plans with PlanDL, a strict grid language for house layouts. Adds the PlanDL skill (write a plan, check it with the plandl CLI, render it to PNG or SVG) and the plandl.com MCP server (load, save, check and render plans, with no sign-in).",
+  "description": "Design, check and draw floor plans with PlanDL, a strict grid language for house layouts. Adds the PlanDL skill (write a plan, check it with the plandl CLI, render it to PNG or SVG) and the plandl.com MCP server (load, save, check and draw plans, and open them in an app to view in 2D and 3D and edit, with no sign-in).",
   "author": {
     "name": "Dmitry Degtyarev",
     "email": "contact@plandl.org",
