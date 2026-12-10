@@ -1,6 +1,6 @@
 {
   "name": "@plandl/3d",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "3D models of PlanDL floor plans, sunlight and walking, and a three.js viewer",
   "keywords": [
     "plandl",
@@ -42,7 +42,7 @@
     "!dist/.tsbuildinfo"
   ],
   "dependencies": {
-    "@plandl/core": "0.6.0"
+    "@plandl/core": "0.7.0"
   },
   "peerDependencies": {
     "three": "^0.187.0",

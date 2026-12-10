@@ -1,6 +1,6 @@
 {
   "name": "@plandl/svg",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Deterministic SVG drawings of PlanDL floor plans",
   "keywords": [
     "plandl",
@@ -41,7 +41,7 @@
     "!dist/.tsbuildinfo"
   ],
   "dependencies": {
-    "@plandl/core": "0.6.0"
+    "@plandl/core": "0.7.0"
   },
   "peerDependencies": {
     "@resvg/resvg-js": "^2.6.2"
