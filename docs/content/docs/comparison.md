@@ -8,7 +8,7 @@ weight: 12
 
 [ArchLang](https://github.com/ChanMeng666/archlang) and PlanDL are both text languages for floor plans that compile to drawings, are released under the MIT License, and are written with AI agents in mind. ArchLang is the larger project, with a broader language and toolchain. PlanDL deliberately stays small: a grid, typed rooms, and checks that the plan works as a home.
 
-This page compares ArchLang 1.72 and the PlanDL 1.0 draft as of December 2026. What it says about ArchLang comes from its [README](https://github.com/ChanMeng666/archlang), [overview](https://github.com/ChanMeng666/archlang/blob/main/docs/overview.md) and [specification](https://github.com/ChanMeng666/archlang/blob/main/spec.llm.md); check there for what has changed since.
+This page compares ArchLang 1.74 and the PlanDL 1.0 draft as of December 2026. What it says about ArchLang comes from its [README](https://github.com/ChanMeng666/archlang), [overview](https://github.com/ChanMeng666/archlang/blob/main/docs/overview.md) and [specification](https://github.com/ChanMeng666/archlang/blob/main/spec.llm.md); check there for what has changed since.
 
 ## The same studio in both
 
@@ -46,17 +46,18 @@ ArchLang draws the walls as a polyline of millimetre coordinates and places the 
 | Shapes | Rectangles, rooms merged from rectangles, and half a rectangle cut along its diagonal | Any polygon, with exact arcs and bowed bays |
 | Structure | Bearing walls: whole grid lines marked `BEARING`, with their own thickness, and a warning when a bearing wall upstairs has no wall under it | No load-bearing walls: a wall has a free-form category such as `exterior` or `partition` and a material for its hatch, neither of which says whether it carries load; columns are drawn |
 | Language | One command per line with `KEY=value` parameters; no variables, loops or functions | Blocks, with `let`, `for`, `if`, `while`, functions and reusable components |
-| Doors and openings | Hinged doors and plain openings | Hinged, sliding, pocket and other door kinds |
+| Doors and openings | Hinged doors and plain openings; tall windows down to the floor | Hinged, sliding, pocket, glazed sliding and other door kinds; fixed, casement, tilt, tilt-and-turn and sliding windows, and windows round a corner |
 | Furniture | 28 kinds placed along a wall or a fence, each with a standard size and clearance, from beds and counters to coat hooks, a car, a pool and trees | About 200 symbol names across more than 100 families |
-| Storeys | Storeys, straight, L, U and C stairs with landings or winders, and voids | Storeys, stairs with winders, voids and stacked cores |
-| Outside | Terraces, balconies and carports; a fenced plot with gates, walkways and plants; site plans that place whole houses; hip, gable, shed and flat roofs in the 3D view; a compass in the viewer | Site, lot boundary, garden, fences, roof overhang, north arrow |
+| Storeys | Storeys, straight, L, U and C stairs with landings or winders, and voids | Storeys with slab and clear heights, stairs with landings or winders, voids and stacked cores; section marks for section tools to read |
+| Outside | Terraces, balconies and carports; a fenced plot with gates, walkways and plants; site plans that place whole houses; hip, gable, shed and flat roofs in the 3D view; a compass in the viewer | Site, lot boundary, garden, fences, roof overhang, north arrow; surveyed terrain as triangles, retaining walls and access routes |
 | Drawing extras | Grid, clearances and labels in the viewer | Dimension strings, title block, room schedule, legend, scale bar, paper sizes |
-| Outputs | SVG, PNG, normalized JSON, and the source with computed facts written back; the site's viewers add a [3D view](../3d-view/) with [sunlight](../sunlight/) | SVG, DXF, PDF, PNG and ASCII text; a separate package gives a 3D preview |
-| Checks | Errors for broken geometry; warnings for rooms nobody can reach, furniture in a door swing or a clearance, missing windows and fixtures, rooms below a minimum size | Errors and lint warnings for rooms reachable only through a bedroom, wet rooms not walled in, door swings hitting furniture, windowless bedrooms, unenterable rooms, narrow doors and missing fixtures; walk-route analysis |
-| Fixes | Every message says what to change; `plandl infer` writes computed facts back | `archlang fix`, `repair` and `finish` apply fixes to the source |
+| Outputs | SVG, PNG, normalized JSON, and the source with computed facts written back; the site's viewers add a [3D view](../3d-view/) with [sunlight](../sunlight/) | SVG, DXF, PDF, PNG and ASCII text, and quantity take-offs; a separate package gives a 3D preview, without pitched roofs |
+| Checks | Errors for broken geometry; warnings for rooms nobody can reach, furniture in a door swing or a clearance, missing windows and fixtures, rooms below a minimum size | Errors and lint warnings for rooms reachable only through a bedroom, wet rooms not walled in, door swings hitting furniture, windowless bedrooms, unenterable rooms, narrow doors and missing fixtures, and kitchen rules after the NKBA guidelines; walk-route analysis, a check against a brief's rooms and areas, and an advisory layout score |
+| Fixes | Every message says what to change; `plandl infer` writes computed facts back | `archlang fix`, `repair` and `finish` apply fixes and furnish rooms in the source; `impact --lock` shows what an edit moved |
 | Editing | [Playground](../../#try-plandl) and the [plandl.com](https://plandl.com) visual editor | Browser playground and a VS Code extension with a language server and formatter |
-| Agents | `plandl spec` prints a 14 KB core to read first and `plandl spec <section>` the rest, a topic at a time; an [agent skill](../ai-agents/); `plandl publish` shares a plan | Agent skills, a Claude Code plugin, a local and a hosted MCP server, a GBNF grammar and a JSON schema |
-| Package | [`plandl`](https://www.npmjs.com/package/plandl) | [`@chanmeng666/archlang`](https://www.npmjs.com/package/@chanmeng666/archlang) |
+| Agents | `plandl spec` prints a 14 KB core to read first and `plandl spec <section>` the rest, a topic at a time; an [agent skill](../ai-agents/); a hosted [MCP server](https://plandl.com/mcp) that checks, renders and saves plans; `plandl publish` shares a plan | Agent skills, plugins for Claude Code, Cursor, Codex and Gemini CLI, a ChatGPT app, a local and a hosted MCP server, a GBNF grammar and a JSON schema |
+| Extending | The normalized JSON for tools of your own | A plugin interface for new elements; community packages draw building sections and electrical and plumbing sheets |
+| Packages | [`plandl`](https://www.npmjs.com/package/plandl), and `@plandl/core`, `@plandl/svg`, `@plandl/3d` and `@plandl/viewer` for apps | [`@chanmeng666/archlang`](https://www.npmjs.com/package/@chanmeng666/archlang), with packages for MCP, the 3D preview and a web component |
 
 ## Where they differ
 
@@ -68,10 +69,10 @@ ArchLang draws the walls as a polyline of millimetre coordinates and places the 
 
 **What the checks are for.** Both check more than syntax. PlanDL's warnings measure the plan as somewhere to live: what each room type needs, and the clear floor that doors, beds, tables, showers and kitchen units need, taken from standards such as BS 6465-2 and listed in [Checks](../checks/). ArchLang's lint covers circulation and wet rooms, analyses walking routes, and lets you lock elements and see what a change affects.
 
-**What comes out.** PlanDL renders the plan for reading: SVG and PNG, plus JSON for tools. ArchLang aims at drawings: DXF for CAD, PDF, dimension strings and title blocks. Neither produces BIM, sections or elevations, or drawings for a building permit.
+**What comes out.** PlanDL renders the plan for reading: SVG and PNG, plus JSON for tools, and a 3D view with hip, gable and shed roofs, the sun at any date and hour, and walking through the house. ArchLang aims at drawings: DXF for CAD, PDF, dimension strings, title blocks and schedules. Its 3D preview has no pitched roofs. Neither produces BIM, elevations or drawings for a building permit. ArchLang marks where sections are cut and records floor and slab heights, but draws no section itself; a community tool draws them from those facts.
 
 ## Which to use
 
-Use **ArchLang** if you need curved walls or walls at any angle, DXF or PDF, dimensioned drawings, remodel plans, an editor with a language server, or an MCP server.
+Use **ArchLang** if you need curved walls or walls at any angle, DXF or PDF, dimensioned drawings, remodel plans, a sloping site, or an editor with a language server.
 
 Use **PlanDL** if your plans fit on a rectangular grid and you want an agent to write them in one pass from a specification that spells out what the checks expect, with checks that every room can be reached, used and furnished. To try it, see [Getting started](../getting-started/).
