@@ -1629,6 +1629,9 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         const normal = { x: (start.x - back.x) / glass.d, y: (start.y - back.y) / glass.d };
         mirrors.push({ start, end: frame.at(glass.a1, glass.d), normal, bottom: L + glass.z0, top: L + glass.z1, storey: index, mirror: `furniture${line}` });
         add({ id: `furniture${line}`, kind: "furniture", material: "mirror", storey: index, footprint, bottom: Math.min(...parts.map((part) => part.bottom)), top: Math.max(...parts.map((part) => part.top)), parts });
+      } else if (item.type === "TOILET" && item.toiletType === "SQUAT") {
+        // A squat pan set in the floor, under its flush cistern high on the wall: the solid reaches up to the cistern.
+        add({ id: `furniture${line}`, kind: "furniture", material: "sanitary", storey: index, footprint, bottom: L, top: Math.max(...parts.map((part) => part.top)), parts });
       } else if (item.type === "WALL_CABINET") {
         // Hung on the wall over the worktop: the floor and the counter under it are free.
         add({ id: `furniture${line}`, kind: "furniture", material: "wood", storey: index, footprint, bottom: L + WALL_CABINET_BOTTOM, top: L + Math.min(height, ceiling), parts });

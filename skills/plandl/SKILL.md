@@ -126,5 +126,6 @@ keep the floor under them clear), counter stools at
 a kitchen island (`ISLAND ... STOOLS=FRONT|BACK [SEATS=n]`), coat `HOOKS` over a `SHOE_BENCH` in the hall, kitchen
 wall units (`WALL_CABINET`) and a cooker `HOOD` over the `OVEN`, written on the same wall as the base units under them
 (they take no floor, but never hang over a window), a `MIRROR` over a basin or `MIRROR ... TALL=TRUE` full length
-(never over a window or a doorway on its wall), and every furniture type. Enter a stair at its foot and leave it at its head: an opening in the side of a flight counts only
+(never over a window or a doorway on its wall), a squat toilet (`TOILET ... TYPE=SQUAT`, 800mm clear beside and
+500mm in front), and every furniture type. Enter a stair at its foot and leave it at its head: an opening in the side of a flight counts only
 beside its first or last step (`STAIR_WRONG_END`).

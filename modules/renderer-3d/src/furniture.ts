@@ -17,6 +17,7 @@ import {
   POOL_WATER_DROP,
   showerGeometry,
   SLAB_THICKNESS,
+  SQUAT_TOILET,
   STOOL_SEAT_HEIGHT,
   STOOL_SIZE,
   tableChairs,
@@ -641,6 +642,53 @@ function toilet(frame: LocalFrame, H: number): Part[] {
   ];
 }
 
+/**
+ * A squat pan (TOILET TYPE=SQUAT), set in the floor with its rim `H` proud of it: a white ceramic plate, a raised rim
+ * round the bowl, a hood over the bowl's end toward the wall, a footrest each side toward the open end and the drain at
+ * the bottom of the bowl. The flush cistern hangs high on the wall behind it, its pipe down the wall and into the hood.
+ */
+function squatToilet(frame: LocalFrame, H: number): Part[] {
+  const { width: W, depth: D } = frame;
+  const pan = Math.min(D, D * SQUAT_TOILET.pan / 700);
+  const top = D - pan;
+  const d = (share: number): number => top + pan * share;
+  const middle = W / 2;
+  const plate = H * 0.5;
+  const r = W * 0.2;
+  const rim = 28;
+  const bowl = { top: d(0.12), bottom: d(0.9) };
+  // Half of the stadium round the bowl: out along the rim on one side, back along the bowl's edge.
+  const half = (side: 1 | -1): LocalPoint[] => {
+    const arc = (radius: number, from: number, to: number, centre: number): LocalPoint[] =>
+      Array.from({ length: 7 }, (_, k) => {
+        const angle = from + (to - from) * k / 6;
+        return { a: middle + side * radius * Math.sin(angle), d: centre - radius * Math.cos(angle) };
+      });
+    const outer = [...arc(r + rim, 0, Math.PI / 2, bowl.top + r), ...arc(r + rim, Math.PI / 2, Math.PI, bowl.bottom - r)];
+    const inner = [...arc(r, 0, Math.PI / 2, bowl.top + r), ...arc(r, Math.PI / 2, Math.PI, bowl.bottom - r)].reverse();
+    return [...outer, ...inner];
+  };
+  const hood = Array.from({ length: 9 }, (_, k) => {
+    const angle = Math.PI * k / 8;
+    return { a: middle - (r + rim) * Math.cos(angle), d: bowl.top + r - (r + rim) * Math.sin(angle) };
+  });
+  const cistern = SQUAT_TOILET.cistern;
+  const across = Math.min(W * 0.45, 200);
+  const foot = { width: W * 0.17, d0: d(0.46), d1: d(0.86) };
+  return [
+    frame.box("sanitary", 0, top, W, D, 0, plate, rounded(Math.min(90, W * 0.2))),
+    frame.polygon("sanitary", half(-1), plate, H + 8),
+    frame.polygon("sanitary", half(1), plate, H + 8),
+    frame.polygon("sanitary", hood, plate, 110, { shape: "round", taper: 0.6 }),
+    frame.box("sanitary", W * 0.04, foot.d0, W * 0.04 + foot.width, foot.d1, plate, H + 4, rounded(15)),
+    frame.box("sanitary", W * 0.96 - foot.width, foot.d0, W * 0.96, foot.d1, plate, H + 4, rounded(15)),
+    frame.ellipse("dark", middle, d(0.78), r * 0.45, r * 0.45, plate, plate + 1, ROUND, 16),
+    frame.box("sanitary", middle - across, 0, middle + across, cistern.depth, cistern.bottom, cistern.top, rounded(20)),
+    frame.box("metal", middle - 16, 20, middle + 16, 52, 40, cistern.bottom),
+    frame.box("metal", middle - 16, 20, middle + 16, bowl.top + 20, 40, 72)
+  ];
+}
+
 function bathtub(frame: LocalFrame, H: number): Part[] {
   const { width: W, depth: D } = frame;
   const rim = Math.min(90, D * 0.12);
@@ -1240,7 +1288,7 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
     case "WASHER": return main(washer(frame, H, true));
     case "DISHWASHER": return main(washer(frame, H, false));
     case "TV_STAND": return main(tvStand(frame, H));
-    case "TOILET": return main(toilet(frame, H));
+    case "TOILET": return main(item.toiletType === "SQUAT" ? squatToilet(frame, H) : toilet(frame, H));
     case "BATHTUB": return main(bathtub(frame, H));
     case "SHOWER": return main(shower(item, floor, H));
     case "LOUNGER": return main(lounger(frame, H));

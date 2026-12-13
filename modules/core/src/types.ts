@@ -214,6 +214,12 @@ export type BushType = "DECIDUOUS" | "EVERGREEN" | "FLOWERING";
 export const BUSH_TYPES: readonly BushType[] = ["DECIDUOUS", "EVERGREEN", "FLOWERING"];
 /** A TREE's or a BUSH's TYPE. */
 export type PlantType = TreeType | BushType;
+/**
+ * TOILET TYPE: SEATED (the default), a pedestal or wall-hung WC with a seat and a cistern behind it; SQUAT, a squat
+ * pan (an Asian or Turkish toilet) set in the floor, with a footrest on each side and a flush cistern high on the wall.
+ */
+export type ToiletType = "SEATED" | "SQUAT";
+export const TOILET_TYPES: readonly ToiletType[] = ["SEATED", "SQUAT"];
 
 export interface FurnitureDefinition extends DefinitionBase {
   kind: "furniture";
@@ -244,6 +250,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   steps?: FurnitureEnd;
   /** TREE or BUSH TYPE, as written; omitted for the default, DECIDUOUS. */
   plantType?: PlantType;
+  /** TOILET TYPE=SQUAT: a squat pan; omitted for the default, SEATED. */
+  toiletType?: "SQUAT";
   /** MIRROR TALL=TRUE: a full-length mirror, hung low enough to see yourself head to foot. */
   tall?: boolean;
   inferred: InferredProperties;
@@ -598,6 +606,8 @@ export interface ResolvedFurniture {
   steps?: FurnitureEnd;
   /** TREE or BUSH: its TYPE; omitted for the default, DECIDUOUS. */
   plantType?: PlantType;
+  /** TOILET TYPE=SQUAT: a squat pan in the floor. Omitted for a seated toilet. */
+  toiletType?: "SQUAT";
   /** MIRROR TALL=TRUE: a full-length mirror, from MIRROR_TALL_BOTTOM up. Omitted for one hung over a basin or a chest. */
   tall?: boolean;
   /**

@@ -1,4 +1,4 @@
-import { islandStools, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType } from "@plandl/core/internal";
+import { islandStools, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType } from "@plandl/core/internal";
 import type { BushType, FurnitureFace, ResolvedFurniture, TableShape, TreeType } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
@@ -261,6 +261,36 @@ function toilet(width: number, height: number): string {
     ellipse(width * 0.5, height * 0.6, width * 0.38, height * 0.36, OUTLINE),
     ellipse(width * 0.5, height * 0.62, width * 0.24, height * 0.23),
     ellipse(width * 0.5, height * 0.12, width * 0.04, height * 0.025)
+  ].join("");
+}
+
+/**
+ * A squat pan (TOILET TYPE=SQUAT) seen from above: set in the floor a little off its wall, an elongated bowl with a
+ * hood over its end toward the wall, a ridged footrest on each side toward the open end, and the flush cistern high on
+ * the wall behind it, dashed like the other pieces hung on a wall, its pipe down to the hood.
+ */
+function squatToilet(width: number, depth: number): string {
+  const pan = Math.min(depth, depth * SQUAT_TOILET.pan / 700);
+  const top = depth - pan;
+  const y = (share: number): number => top + pan * share;
+  const middle = width / 2;
+  const bowl = { rx: width * 0.2, top: y(0.12), bottom: y(0.9) };
+  const hood = y(0.34);
+  const cistern = Math.min(SQUAT_TOILET.cistern.depth, depth * 0.3);
+  const footrest = (x: number): string => [
+    rect(x, y(0.46), width * 0.17, pan * 0.4, FILLED_DETAIL, width * 0.04),
+    ...[0.56, 0.66, 0.76].map((share) => line(x + width * 0.04, y(share), x + width * 0.13, y(share)))
+  ].join("");
+  return [
+    rect(width * 0.25, 0, width * 0.5, cistern, OVERHEAD, 20),
+    line(middle, cistern, middle, bowl.top),
+    rect(0, top, width, pan, OUTLINE, width * 0.22),
+    path(`M ${format(middle - bowl.rx)} ${format(hood)} L ${format(middle - bowl.rx)} ${format(bowl.bottom - bowl.rx)} A ${format(bowl.rx)} ${format(bowl.rx)} 0 0 0 ${format(middle + bowl.rx)} ${format(bowl.bottom - bowl.rx)} L ${format(middle + bowl.rx)} ${format(hood)} Z`, FILLED_DETAIL),
+    ellipse(middle, y(0.78), width * 0.06, width * 0.06),
+    // The hood: a half dome over the bowl's end toward the wall.
+    path(`M ${format(middle - bowl.rx - 12)} ${format(hood)} L ${format(middle - bowl.rx - 12)} ${format(bowl.top + bowl.rx)} A ${format(bowl.rx + 12)} ${format(bowl.rx + 12)} 0 0 1 ${format(middle + bowl.rx + 12)} ${format(bowl.top + bowl.rx)} L ${format(middle + bowl.rx + 12)} ${format(hood)} Z`, OUTLINE),
+    footrest(width * 0.04),
+    footrest(width * 0.79)
   ].join("");
 }
 
@@ -683,7 +713,7 @@ function symbol(furniture: ResolvedFurniture): string {
     case "LOUNGER": return lounger(width, depth);
     case "TABLE": return furniture.shape ? shapedTable(width, depth, furniture.shape, furniture.chairs ?? []) : table(width, depth, furniture.chairs);
     case "SINK": return sink(width, depth);
-    case "TOILET": return toilet(width, depth);
+    case "TOILET": return furniture.toiletType === "SQUAT" ? squatToilet(width, depth) : toilet(width, depth);
     case "BATHTUB": return bath(width, depth);
     case "CABINET": return cabinet(width, depth);
     case "WALL_CABINET": return wallCabinet(width, depth);
@@ -727,6 +757,7 @@ function transform(furniture: ResolvedFurniture, frame: Frame): string {
 export function renderFurniture(furniture: ResolvedFurniture, frame: Frame): string {
   const shaped = furniture.wing?.shape ?? furniture.enclosure?.shape ?? furniture.shape;
   const shape = shaped ? ` data-shape="${shaped}"` : furniture.tall ? ' data-shape="TALL"' : "";
-  const kind = furniture.plantType ? ` data-type="${furniture.plantType}"` : "";
+  const type = furniture.plantType ?? furniture.toiletType;
+  const kind = type ? ` data-type="${type}"` : "";
   return `<g data-furniture="${furniture.type}"${shape}${kind} transform="${transform(furniture, frame)}">${symbol(furniture)}</g>`;
 }

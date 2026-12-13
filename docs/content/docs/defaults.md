@@ -46,6 +46,7 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 |---:|---|
 | 0 | `POOL`: the water lies 150mm below the deck round it |
 | 350mm | `LOUNGER` |
+| 20mm | `TOILET TYPE=SQUAT`: the pan's rim, set in the floor; its flush cistern hangs on the wall from 1500mm to 1850mm up |
 | 400mm | `TOILET` (the seat) |
 | 450mm | `SHOE_BENCH` (the seat) |
 | 500mm | `TV_STAND` |
@@ -106,7 +107,7 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `TV_STAND` | 450mm | 1200–2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen |
 | `TABLE` | 900mm | 1200–1800mm; `WIDTH` × `DEPTH` is the tabletop, and chairs are drawn around it: one per 650mm on the front and back, and one at each end of a table 700mm or more deep; `CHAIRS=[FRONT,START,END]` lists the sides yourself; `SHAPE=ROUND` 900–1500mm across, `SHAPE=OVAL` 1600–2400mm long (see [below](#round-and-oval-tables)) |
 | `ISLAND` | 900mm | 1200–2000mm; with `STOOLS`, 600mm of `WIDTH` a stool, and the worktop overhangs the base 300mm on that side |
-| `TOILET` | 700mm | 400–600mm |
+| `TOILET` | 700mm | 400–600mm; `TYPE=SQUAT` a squat pan 400–450mm wide and 530–630mm long, set about 100mm off its wall (see [below](#squat-toilets)) |
 | `SHOWER` | 900mm | 800–1000mm; a `QUADRANT`, `PENTAGON` or `CORNER` tray 800×800 to 1000×1000 (write `DEPTH` for an offset one, such as 1200×800), a `WALK_IN` tray 1200–1700mm |
 | `BATHTUB` | 800mm | 1500–1800mm |
 | `WARDROBE` | 700mm | 1000–2400mm; never less than 600mm deep |
@@ -138,7 +139,7 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `TV_STAND` | 1200mm | in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2–3m away |
 | `TABLE` | 1100mm | on every side of the top that has chairs (`CHAIRS`), to pull a chair out and walk behind it; 700mm on a side without chairs, or none where a wall is nearer than that; the corners too; round a `ROUND` or `OVAL` top, a ring just as deep |
 | `ISLAND` | 1000mm | on both long sides: the work aisles; 1100mm on the side with `STOOLS`, to sit and walk past behind the stools (NKBA asks 44in) |
-| `TOILET` | 600mm | in front, at least 800mm wide and centred |
+| `TOILET` | 600mm | in front, at least 800mm wide and centred; `TYPE=SQUAT` 500mm in front, and the 800mm runs back beside the pan to the wall |
 | `SHOWER`, `BATHTUB` | 700mm | in front, to step out and dry off; a shaped shower keeps the smaller space below instead |
 | `WARDROBE` | 900mm | in front, for the open doors |
 | `WALL_CABINET`, `HOOD` | none | they hang on the wall over the worktop and the hob, whose work aisle serves them; they may hang in any clearance but a door's landing |
@@ -206,6 +207,19 @@ A [`MIRROR`](../language/#mirrors) hangs flat on the wall, so it takes no floor 
 | Glass, over a basin | 1150–1950mm | its bottom 1.1–1.2m up, over a 900mm basin, and its middle at about eye height (1.5–1.6m), so it shows the face of a tall adult and of a child |
 | Glass, full length (`TALL=TRUE`) | 300–2000mm | a full-length mirror is 1.5–1.8m tall, hung 250–350mm off the floor, so it shows a standing person head to foot |
 | Width | 400–1200mm | about the basin's width over a basin; 400–600mm at full length |
+
+### Squat toilets
+
+A [`TOILET TYPE=SQUAT`](../language/#toilets) is a squat pan, the Asian or Turkish toilet: set flush in the floor or on a low tiled step, its hooded end toward the wall, with a ridged footrest on each side and a flush cistern or valve high on the wall behind it. It is the `TOILET` a `WC` needs, like a seated one.
+
+| Setting | Value | Why |
+|---|---:|---|
+| Width | 400–450mm | India's IS 2556-3 makes Orissa pans 580 × 440mm and 630 × 450mm; Cera's pans run from 510 × 400mm to 580 × 440mm; Roca's and SWISH's oriental pans are 600 × 450mm |
+| Depth | 700mm | the pan, 530–630mm long, drawn 600mm on a 700mm `DEPTH`, with the drain and the flush pipe behind it: the same 700mm from the wall as a seated toilet |
+| Clearance | 500mm, 800mm wide | squatting takes knees and elbows out beside the pan and heels past its open end, so the floor is clear 800mm wide, centred on the pan, from the wall to 500mm in front of it: 1.2m deep in all |
+| Cistern | 1500–1850mm up | a high-level cistern on the wall over the pan, 160mm deep, its pipe down the wall and into the hood |
+
+A 450mm pan therefore stands at least 175mm from a side wall; `plandl check` gives the `OFFSET` that centres it when a wall cuts its room off (`CLEARANCE_INTO_WALL`).
 
 ### Carports and cars
 

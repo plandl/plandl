@@ -17,6 +17,7 @@ import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 import type {
   Diagnostic,
+  FurnitureEnd,
   FurnitureFace,
   FurnitureType,
   HalfCorner,
@@ -1428,7 +1429,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     swings.push(...sweepsFor(plan, opening, hosts, into));
   }
   const describeFurniture = (item: ResolvedFurniture): string => {
-    const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.shape ? `${item.shape} TABLE` : item.tall ? "TALL MIRROR" : item.type;
+    const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.shape ? `${item.shape} TABLE` : item.tall ? "TALL MIRROR" : item.toiletType ? "SQUAT TOILET" : item.type;
     const extra = item.type === "TABLE" ? (item.chairs?.length ? " with its chairs" : "") : item.type === "DESK" ? " with its chair" : item.stools ? " with its stools" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : "";
     return `${name}${extra} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)})`;
   };
@@ -1681,7 +1682,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       if (ring && last && last[0]!.where === clearance.where) last.push(clearance);
       else sides.push([clearance]);
     }
-    const wallAhead = (clearance: ResolvedClearance): { ahead: number; side: number; width: number; face: number } | undefined => {
+    const wallAhead = (clearance: ResolvedClearance): { ahead: number; side: number; width: number; face: number; low: number; reach: { low: number; high: number } } | undefined => {
       // In the clearance's own frame: "across" runs along the edge it starts from, "out" away from it.
       const [a, b] = clearance.area as [Point, Point];
       const far = clearance.area.at(-1)!;
@@ -1693,6 +1694,8 @@ function checkCollisions(plan: ResolvedPlan): void {
       const hits: Array<{ low: number; high: number; distance: number }> = [];
       // The near face of the walls it runs into, from the edge it starts from: below 0 when the piece stands in one.
       let face = Infinity;
+      // Across the clearance, how far into it the walls at either side reach: their faces toward its middle.
+      const reach = { low: 0, high: width };
       for (const wall of solidWalls) {
         const overlap = intersection(clearance.area, wall);
         if (overlap.length < 3 || Math.abs(signedArea(overlap)) <= (ring ? OVERLAP_TOLERANCE / 10 : OVERLAP_TOLERANCE)) continue;
@@ -1702,6 +1705,9 @@ function checkCollisions(plan: ResolvedPlan): void {
           ? Math.min(...overlap.map((point) => edgeDistance(point, owner.item!.outline!)))
           : Math.min(...overlap.map((point) => (point.x - a.x) * out.x + (point.y - a.y) * out.y));
         hits.push({ low: Math.min(...along), high: Math.max(...along), distance });
+        const faces = wall.map((point) => (point.x - a.x) * across.x + (point.y - a.y) * across.y);
+        if (Math.min(...along) <= 1) reach.low = Math.max(reach.low, Math.max(...faces.filter((value) => value < width / 2)));
+        else reach.high = Math.min(reach.high, Math.min(...faces.filter((value) => value > width / 2)));
         face = Math.min(face, ...wall.map((point) => (point.x - a.x) * out.x + (point.y - a.y) * out.y));
       }
       if (hits.length === 0) return undefined;
@@ -1716,7 +1722,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       const ahead = hits.some((hit) => hit.distance > 1) || spansWidth
         ? Math.min(...hits.filter((hit) => hit.distance > 1 || spansWidth).map((hit) => hit.distance))
         : Infinity;
-      return { ahead, side: Math.max(...hits.map((hit) => hit.high - hit.low)), width, face };
+      return { ahead, side: Math.max(...hits.map((hit) => hit.high - hit.low)), width, face, low: Math.min(...hits.map((hit) => hit.low)), reach };
     };
     for (const pieces of sides) {
       const clearance = pieces[0]!;
@@ -1726,7 +1732,11 @@ function checkCollisions(plan: ResolvedPlan): void {
       const found = pieces.map(wallAhead).filter((hit) => hit !== undefined).sort((x, y) => x.ahead - y.ahead);
       const hit = found[0];
       if (!hit) continue;
-      const { ahead, side, width, face } = hit;
+      const { ahead, side, width, face, low, reach } = hit;
+      // A toilet's activity space is wider than the toilet, centred on it: a side wall cutting it off says how far to
+      // move the toilet along its wall. A squat toilet's strip beside that end has said so already.
+      const cutEnd: FurnitureEnd | undefined = owner.item?.type === "TOILET" && clearance.where === "FRONT" && ahead === Infinity ? (low <= 1 ? "START" : "END") : undefined;
+      if (cutEnd && owner.item!.toiletType === "SQUAT" && intoWall.has(cutEnd)) continue;
       const problem = ahead !== Infinity
         ? `but a wall is ${mm(Math.max(0, ahead))} away`
         : `${mm(width)} wide, but a wall cuts ${mm(side)} off its side`;
@@ -1740,6 +1750,12 @@ function checkCollisions(plan: ResolvedPlan): void {
           ? ` Its stools stand there, and people walk past behind them: ${ahead === Infinity ? "" : stoolSide.side === "BACK"
             ? `make PADDING at least ${mm(owner.item!.padding + clearance.depth - face)}, `
             : `move it ${mm(clearance.depth - face)} further from that wall, `}or seat them on the other side with STOOLS=${stoolSide.side === "FRONT" ? "BACK" : "FRONT"}.`
+        : cutEnd
+          ? ` Its activity space is ${mm(width)} wide, centred on it: make OFFSET ${cutEnd === "START" ? `at least ${mm(owner.item!.offset + reach.low)}` : `at most ${mm(Math.max(0, owner.item!.offset - (width - reach.high)))}`}.`
+        : owner.item?.toiletType === "SQUAT" && (clearance.where === "START" || clearance.where === "END") && ahead !== Infinity
+          ? ` A squat toilet needs room beside it to squat, ${mm(owner.item.width + 2 * clearance.depth)} wide in all, centred on it: make OFFSET ${clearance.where === "START"
+            ? `at least ${mm(owner.item.offset + clearance.depth - face)}`
+            : `at most ${mm(Math.max(0, owner.item.offset - (clearance.depth - face)))}`}.`
         : owner.item?.type === "BARBECUE" && ahead !== Infinity
           ? ` A barbecue keeps ${mm(clearance.depth)} from anything that burns, the house wall included: ${clearance.where === "BACK"
             ? `make PADDING at least ${mm(owner.item.padding + clearance.depth - face)}`

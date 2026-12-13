@@ -149,8 +149,12 @@ export function treeType(item: { type: FurnitureType; plantType?: PlantType }): 
   return item.type === "TREE" && item.plantType && (TREE_TYPES as readonly string[]).includes(item.plantType) ? item.plantType as TreeType : "DECIDUOUS";
 }
 
-/** A piece's height: FURNITURE_HEIGHTS, or for a TREE its TYPE's (TREE_FORMS). */
-export function furnitureHeight(item: { type: FurnitureType; plantType?: PlantType }): number {
+/** A squat pan (TOILET TYPE=SQUAT) is set in the floor: its rim stands this far proud of it, mm. */
+export const SQUAT_PAN_RIM = 20;
+
+/** A piece's height: FURNITURE_HEIGHTS, for a TREE its TYPE's (TREE_FORMS), for a squat toilet its pan's rim. */
+export function furnitureHeight(item: { type: FurnitureType; plantType?: PlantType; toiletType?: "SQUAT" }): number {
+  if (item.type === "TOILET" && item.toiletType === "SQUAT") return SQUAT_PAN_RIM;
   return item.type === "TREE" ? TREE_FORMS[treeType(item)].height : FURNITURE_HEIGHTS[item.type];
 }
 
