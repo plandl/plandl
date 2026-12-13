@@ -2,6 +2,7 @@
 title: Two-storey house
 seoTitle: "Two-storey house: storeys, a stair, and a porch"
 description: "A two-storey house in PlanDL: two storeys on one grid, a half-turn stair with two flights and a landing, and a porch, passing plandl check --strict."
+weight: 32
 images: ["/og/examples/two-storey.png"]
 imageAlt: "PlanDL plan of a two-storey house, ground and upper storeys side by side, joined by a two-flight stair"
 ---

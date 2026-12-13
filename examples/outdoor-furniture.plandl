@@ -1,0 +1,34 @@
+VERSION 1.0
+# Outdoor furniture: a pool terrace behind a small house, with a swimming pool, a plunge pool, sun loungers,
+# barbecues, an outdoor table and a bench, and a car in the carport beside the house. A TERRACE is open ground:
+# these pieces stand on it, or on a garden plot.
+GRID LINES_X=[6m,10m,18m] LINES_Y=[6m,14.5m]
+ROOM NAME=Living LABEL="Living room" TYPE=LIVING X=[0,1] Y=[0,1]
+TERRACE NAME=Carport TYPE=CARPORT X=[1,2] Y=[0,1]
+TERRACE NAME=Terrace X=[0,3] Y=[1,2]
+DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=1m
+DOOR BETWEEN=[Terrace,Living] WIDTH=900mm AT=END
+WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2.4m
+WINDOW WALL=Living_LEFT OFFSET=1.4m WIDTH=1.6m
+SOFA WALL=Living_BOTTOM OFFSET=2m PADDING=100mm WIDTH=2.2m
+
+# A POOL is placed like furniture: WIDTH along its wall, DEPTH out from it (the water). It keeps a 1.2m deck clear
+# on its front and both ends, nothing behind; PADDING gives it a deck there too. STEPS=START puts entry steps
+# across its START end.
+POOL WALL=Terrace_TOP OFFSET=5.6m PADDING=1.2m WIDTH=7m DEPTH=4m STEPS=START
+# A plunge pool, 2.5m square, with no STEPS: it has a ladder instead.
+POOL WALL=Terrace_RIGHT OFFSET=1.4m PADDING=1.2m WIDTH=2.5m DEPTH=2.5m
+# Sun loungers, their backrests against the top edge, 600mm clear on both sides to get on and off.
+LOUNGER WALL=Terrace_TOP OFFSET=700mm WIDTH=700mm
+LOUNGER WALL=Terrace_TOP OFFSET=2m WIDTH=700mm
+LOUNGER WALL=Terrace_TOP OFFSET=3.3m WIDTH=700mm
+# A BARBECUE under 900mm wide is a round kettle grill; wider, a gas grill with side shelves. Anything that burns keeps
+# 600mm from it on every side, the house wall too, and it stands in the open air, never under a roof.
+BARBECUE WALL=Terrace_BOTTOM OFFSET=8m PADDING=600mm WIDTH=1.4m
+BARBECUE WALL=Terrace_BOTTOM OFFSET=10.6m PADDING=600mm WIDTH=600mm
+# An outdoor table with chairs all round, and a BENCH along the left edge.
+TABLE WALL=Terrace_BOTTOM OFFSET=1.3m PADDING=1.4m WIDTH=1.6m DEPTH=900mm
+BENCH WALL=Terrace_LEFT OFFSET=4.2m WIDTH=1.6m DEPTH=450mm
+# A CAR parks nose to its wall in a carport or a garage, and drives in from the side away from it: WIDTH is the car
+# without mirrors, DEPTH its length (4700mm by default). It keeps 700mm beside its doors and across its nose.
+CAR WALL=Carport_TOP OFFSET=1.1m PADDING=700mm WIDTH=1800mm

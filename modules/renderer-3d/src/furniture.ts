@@ -1129,8 +1129,9 @@ function tree(item: ResolvedFurniture, frame: LocalFrame, H: number): { trunk: P
       return { trunk, crown };
     }
     case "PALM": {
-      // A bare, ringed trunk, and a head of fronds that arch out and droop, green all year.
-      const crownTop = H - 300;
+      // A bare, ringed trunk, and a head of fronds that arch out and droop, green all year. The head sits low enough
+      // that a young frond's arch, which rises about 900mm above it, ends at the palm's height.
+      const crownTop = H - 950;
       const trunk = [frame.ellipse("bark", middle.a, middle.d, TREE_TRUNK * 0.42, TREE_TRUNK * 0.42, 0, base, { shape: "round", taper: 0.85 }, 10)];
       const crown: Part[] = [frame.ellipse("bark", middle.a, middle.d, TREE_TRUNK * 0.36, TREE_TRUNK * 0.36, base, crownTop, { shape: "round", taper: 0.8 }, 10)];
       const fronds = 10;

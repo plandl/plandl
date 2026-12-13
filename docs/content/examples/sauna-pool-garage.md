@@ -2,6 +2,7 @@
 title: Sauna, pool and garage
 seoTitle: "Floor plan with a sauna, a pool and a garage"
 description: "A PlanDL floor plan on a fenced plot: a garage with a sectional door and drive, a sauna opening into a washroom, a pool terrace with a barbecue, and a garden."
+weight: 33
 images: ["/og/examples/sauna-pool-garage.png"]
 imageAlt: "PlanDL plan of a fenced plot: a garage with a car, a hall, a washroom and a sauna, a living room and a kitchen, a terrace with a pool, loungers and a barbecue, and a lawn with trees, bushes and flower beds"
 ---

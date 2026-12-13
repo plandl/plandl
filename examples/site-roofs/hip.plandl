@@ -1,0 +1,16 @@
+VERSION 1.0
+# One of five copies of the same small L-shaped house, placed side by side in site-roofs.plandl. Each has its own roof;
+# this one has a hip roof, the default: it slopes up from every eave. Writing no ROOF line gives the same, at 35 degrees.
+# The site names this house by its hash, so any edit here needs the new hash (plandl hash) in site-roofs.plandl.
+GRID LINES_X=[4m,7.5m] LINES_Y=[4m,7.5m]
+ROOF TYPE=HIP PITCH=35
+ROOM NAME=Living LABEL="Living room" TYPE=LIVING X=[0,2] Y=[0,1]
+ROOM NAME=Bedroom TYPE=BEDROOM X=[0,1] Y=[1,2]
+DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=1m AT=END
+DOOR BETWEEN=[Living,Bedroom] WIDTH=800mm AT=END
+WINDOW WALL=Living_BOTTOM OFFSET=1.2m WIDTH=2m
+WINDOW WALL=Living_RIGHT OFFSET=1.2m WIDTH=1.4m
+WINDOW WALL=Bedroom_LEFT OFFSET=1m WIDTH=1.4m
+SOFA WALL=Living_TOP OFFSET=4.4m PADDING=100mm WIDTH=2.2m
+TV_STAND WALL=Living_BOTTOM OFFSET=4.6m WIDTH=1.6m
+BED WALL=Bedroom_TOP OFFSET=650mm WIDTH=1.4m NIGHTSTANDS=END
