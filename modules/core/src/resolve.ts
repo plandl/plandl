@@ -8,6 +8,7 @@ import {
   DOUBLE_BED_WIDTH,
   tableChairs,
   FURNITURE_CLEARANCES,
+  clearanceRule,
   FURNITURE_DEPTHS,
   ROUND_PLANTS,
   TREE_TRUNK,
@@ -258,7 +259,7 @@ function furnitureClearance(
   override: number | undefined,
   room: { start: number; end: number }
 ): ResolvedClearance[] {
-  const rule = FURNITURE_CLEARANCES[furniture.type];
+  const rule = clearanceRule(furniture);
   const [origin, alongEnd, , inwardEnd] = furniture.footprint as [Point, Point, Point, Point];
   const along = { x: (alongEnd.x - origin.x) / furniture.width, y: (alongEnd.y - origin.y) / furniture.width };
   const inward = { x: (inwardEnd.x - origin.x) / furniture.depth, y: (inwardEnd.y - origin.y) / furniture.depth };
@@ -305,6 +306,13 @@ function furnitureClearance(
       .map((piece) => ({ where: piece.where, depth: depths[piece.where], area: piece.area.map(({ a, d }) => at(a, d)) }));
   }
   const result: ResolvedClearance[] = [];
+  // A squat pan: the activity space's width runs on back beside it to the wall. These come first, so a side wall is
+  // reported where it stands, beside the pan.
+  const beside = rule.beside && front > 0 ? ((rule.minWidth ?? 0) - width) / 2 : 0;
+  if (beside > EPSILON && start === 0 && end === 0) {
+    result.push({ where: "START", depth: beside, area: edgeRectangle(at(0, 0), at(0, itemDepth), back(along), beside) });
+    result.push({ where: "END", depth: beside, area: edgeRectangle(at(width, 0), at(width, itemDepth), along, beside) });
+  }
   if (front > 0) {
     const frontWidth = Math.max(width, rule.minWidth ?? 0);
     const from = (width - frontWidth) / 2;
@@ -1654,13 +1662,14 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(definition.steps ? { steps: definition.steps } : {}),
       ...(definition.plantType ? { plantType: definition.plantType } : {}),
       ...(definition.furnitureType === "MIRROR" && definition.tall ? { tall: true } : {}),
+      ...(definition.furnitureType === "TOILET" && definition.toiletType ? { toiletType: definition.toiletType } : {}),
       ...(definition.stools ? { stools: { side: definition.stools, count: definition.seats?.value ?? islandSeats(width) } } : {}),
       location: definition.location
     };
     const roomType = segment.room.roomType ?? room.roomType;
     const standardClearance = definition.furnitureType === "SINK" && roomType && BASIN_ROOMS.includes(roomType)
       ? BASIN_CLEARANCE
-      : FURNITURE_CLEARANCES[definition.furnitureType].depth;
+      : clearanceRule({ type: definition.furnitureType, toiletType: definition.toiletType }).depth;
     const override = definition.clearance
       ? length(definition.clearance, `${definition.furnitureType} CLEARANCE`, diagnostics, true)
       : undefined;

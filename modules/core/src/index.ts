@@ -18,6 +18,7 @@ export {
   SHOWER_SHAPES,
   TABLE_SHAPES,
   TERRACE_TYPES,
+  TOILET_TYPES,
   TREE_TYPES
 } from "./types.js";
 
