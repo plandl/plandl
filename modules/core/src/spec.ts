@@ -61,13 +61,16 @@ import {
   WALL_HUNG,
   WALL_UNITS_SOURCE,
   MIRROR_SOURCE,
+  SQUAT_TOILET,
+  SQUAT_TOILET_CLEARANCE,
+  SQUAT_TOILET_SOURCE,
   WARDROBE_WALL_GAP,
   WINDOW_CLEARANCE
 } from "./defaults.js";
 import { HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS, TREE_FORMS } from "./heights.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
-import { BUSH_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TREE_TYPES } from "./types.js";
+import { BUSH_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, TREE_TYPES } from "./types.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SEATING_CLEARANCE, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "./version.js";
 
@@ -183,6 +186,7 @@ SHOWER ... [QUADRANT=START|END | PENTAGON=START|END | CORNER=START|END | WALK_IN
 POOL ... [STEPS=START|END]
 ISLAND ... [STOOLS=FRONT|BACK] [SEATS=n]
 MIRROR ... [TALL=TRUE]
+TOILET ... [TYPE=${TOILET_TYPES.join("|")}]
 TREE|BUSH WALL=PlotName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (round: no DEPTH)
 TREE ... [TYPE=${TREE_TYPES.join("|")}]
 BUSH ... [TYPE=${BUSH_TYPES.join("|")}]
@@ -523,6 +527,12 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   across it: the end named is the one in the corner, so write OFFSET=0 for START, or OFFSET = wall length - WIDTH for
   END, with no PADDING. WIDTH x DEPTH is the tray; write DEPTH for an offset tray (QUADRANT WIDTH=1200mm DEPTH=800mm).
   WALK_IN=START|END has a fixed screen along its front and the open entry at the end named.
+- TOILET TYPE=SQUAT is a squat pan (an Asian or Turkish toilet) set in the floor, its hooded end toward the wall, with
+  a footrest on each side and a flush cistern high on the wall; SEATED, the default, is a toilet with a seat. WIDTH is
+  the pan's, about ${SQUAT_TOILET.width}mm; DEPTH, as for a seated toilet ${FURNITURE_DEPTHS.TOILET}mm, takes the pan and the drain and pipe behind it.
+  Either is the TOILET a WC needs. The floor kept clear is ${SQUAT_TOILET_CLEARANCE.minWidth}mm wide, centred on the pan, from the wall to
+  ${SQUAT_TOILET_CLEARANCE.depth}mm in front of it, ${(FURNITURE_DEPTHS.TOILET + SQUAT_TOILET_CLEARANCE.depth) / 1000}m deep in all, for knees and elbows beside the pan and heels past it:
+    TOILET WALL=WC_TOP OFFSET=175mm WIDTH=450mm TYPE=SQUAT
 - ARMCHAIR is a single seat; LOUNGER is a sun lounger for a terrace or the garden, its backrest against the wall.
 - CAR is a car seen from above, parked nose to its wall in a carport or a garage: WIDTH is its width without mirrors (1800mm),
   DEPTH its length. It drives in from the side away from the wall. Give it PADDING for the walk across its nose.
@@ -681,6 +691,9 @@ ${roomRules}
   one comes down to ${MIRROR_TALL_BOTTOM}mm, so any piece in front of it overlaps it (FURNITURE_OVERLAP). One in front of a window on
   its wall is HANGS_OVER_WINDOW, one across a door or opening on its wall HANGS_OVER_DOOR; the message gives the
   OFFSETs that move it clear. A mirror on a terrace is MISPLACED_FIXTURE. No room type needs or forbids one.
+- A TOILET's activity space is ${FURNITURE_CLEARANCES.TOILET.minWidth}mm wide, centred on it, wider than the toilet: a side wall that cuts it off is
+  CLEARANCE_INTO_WALL, which gives the OFFSET that centres it. A squat toilet (TYPE=SQUAT) keeps that width beside the
+  pan too, back to its wall, so it stands at least ${(SQUAT_TOILET_CLEARANCE.minWidth! - SQUAT_TOILET.width) / 2}mm from a side wall when ${SQUAT_TOILET.width}mm wide.
 - BED nightstands count as part of the bed for overlaps and clearances.`,
 
   clearances: `CLEARANCES
@@ -755,6 +768,7 @@ check --strict exits with an error when there are warnings.`,
 - Covered terraces: ${TERRACE_ROOF_SOURCE}.
 - Kitchen wall units and hoods: ${WALL_UNITS_SOURCE}.
 - Mirrors: ${MIRROR_SOURCE}.
+- Squat toilets: ${SQUAT_TOILET_SOURCE}.
 - Saunas: ${SAUNA_SOURCE}.
 - Pools: ${POOL_SOURCE}.
 - Garages: ${GARAGE_SOURCE}.

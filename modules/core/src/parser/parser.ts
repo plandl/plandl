@@ -1,5 +1,5 @@
 import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
-import { BUSH_TYPES, DOOR_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "../types.js";
+import { BUSH_TYPES, DOOR_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "../types.js";
 import { TERRACE_ROOF_TYPE } from "../defaults.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
 import type { Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureType, HalfCorner, InferredProperties, ParameterValue, ParseResult, PlanDocument, PlanRotation, RoofType, RoomType, Scalar, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
@@ -58,6 +58,11 @@ const BUSH_NAMES: Readonly<Record<string, string>> = {
   BOX: "EVERGREEN", BOXWOOD: "EVERGREEN", LAUREL: "EVERGREEN", HOLLY: "EVERGREEN", YEW: "EVERGREEN", CONIFER: "EVERGREEN",
   LILAC: "FLOWERING", HYDRANGEA: "FLOWERING", RHODODENDRON: "FLOWERING", AZALEA: "FLOWERING", ROSE: "FLOWERING", FORSYTHIA: "FLOWERING", BLOSSOM: "FLOWERING", FLOWERS: "FLOWERING"
 };
+/** What people call the two kinds of toilet, and the TYPE each is written as. */
+const TOILET_NAMES: Readonly<Record<string, string>> = {
+  ASIAN: "SQUAT", TURKISH: "SQUAT", EASTERN: "SQUAT", ORIENTAL: "SQUAT", INDIAN: "SQUAT", ORISSA: "SQUAT", JAPANESE: "SQUAT", WASHIKI: "SQUAT", PAN: "SQUAT", SQUATTING: "SQUAT", FLOOR: "SQUAT",
+  WESTERN: "SEATED", EUROPEAN: "SEATED", PEDESTAL: "SEATED", SITTING: "SEATED", SIT: "SEATED", SEAT: "SEATED", COMMODE: "SEATED", WALL_HUNG: "SEATED", YOSHIKI: "SEATED"
+};
 const article = (word: string): string => `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
 
 /** A plan's hash, its plandl.com id: base58 (no 0, O, I or l) of a SHA-256, so at most 44 characters. */
@@ -87,6 +92,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "POOL") return { explicit: [...FURNITURE_FIELDS, "STEPS"], inferred: ["DEPTH"] };
   if (command === "ISLAND") return { explicit: [...FURNITURE_FIELDS, "STOOLS", "SEATS"], inferred: ["DEPTH"] };
   if (command === "MIRROR") return { explicit: [...FURNITURE_FIELDS, "TALL"], inferred: ["DEPTH"] };
+  if (command === "TOILET") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
   // A TREE or BUSH is round, WIDTH across, so it takes no DEPTH; TYPE says what kind it is.
   if (command === "TREE" || command === "BUSH") return { explicit: [...FURNITURE_FIELDS.filter((field) => field !== "DEPTH"), "TYPE"], inferred: [] };
   if ((FURNITURE_TYPES as readonly string[]).includes(command)) return { explicit: FURNITURE_FIELDS, inferred: ["DEPTH"] };
@@ -858,6 +864,13 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       parser.error("INVALID_PARAMETER", `${keyword} TYPE must be ${types.slice(0, -1).join(", ")} or ${types.at(-1)}; ${types[0]} is the default.${hint}`, keywordToken);
     }
   }
+  // TOILET TYPE=SQUAT: a squat pan in the floor; SEATED, the default, may be written too.
+  const toiletType = keyword === "TOILET" ? stringValue(fields.TYPE) : undefined;
+  if (fields.TYPE !== undefined && keyword === "TOILET" && !(TOILET_TYPES as readonly string[]).includes(toiletType ?? "")) {
+    const named = TOILET_NAMES[toiletType ?? ""];
+    const hint = named ? ` Write TYPE=${named} for ${named === "SQUAT" ? "a squat pan in the floor" : "a toilet with a seat"}.` : didYouMean(toiletType ?? "", TOILET_TYPES);
+    parser.error("INVALID_PARAMETER", "TOILET TYPE must be SEATED or SQUAT: SEATED is a toilet with a seat (the default), SQUAT a squat pan set in the floor." + hint, keywordToken);
+  }
   // POOL STEPS=START|END: entry steps across that end of the pool; without it, a ladder.
   const steps = stringValue(fields.STEPS);
   if (fields.STEPS !== undefined && steps !== "START" && steps !== "END") invalid("STEPS", "START or END, the end of the pool with the entry steps");
@@ -902,6 +915,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     enclosure,
     ...(steps === "START" || steps === "END" ? { steps } : {}),
     ...((keyword === "TREE" || keyword === "BUSH") && plantType && plantType !== "DECIDUOUS" ? { plantType: plantType as FurnitureDefinition["plantType"] } : {}),
+    ...(toiletType === "SQUAT" ? { toiletType: "SQUAT" as const } : {}),
     ...(stools === "FRONT" || stools === "BACK" ? { stools } : {}),
     ...(seats ? { seats } : {}),
     ...(tall === "TRUE" ? { tall: true } : {}),

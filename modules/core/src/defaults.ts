@@ -1,4 +1,4 @@
-import type { FurnitureFace, FurnitureType, RoomType, ShowerShape, TableShape, WallDefaults } from "./types.js";
+import type { FurnitureFace, FurnitureType, RoomType, ShowerShape, TableShape, ToiletType, WallDefaults } from "./types.js";
 
 export interface DefaultEntry {
   name: "INNER_THICKNESS" | "BEARING_THICKNESS" | "OUTER_THICKNESS";
@@ -77,7 +77,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   TV_STAND: "1200-2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen",
   TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep; CHAIRS lists the sides; SHAPE=ROUND 900-1500mm across, SHAPE=OVAL 1600-2400mm long",
   ISLAND: "1200-2000mm; with STOOLS, 600mm of WIDTH a stool",
-  TOILET: "400-600mm",
+  TOILET: "400-600mm; TYPE=SQUAT a squat pan 400-450mm wide and 530-630mm long (IS 2556 Orissa pans 580 x 440 and 630 x 450mm), drawn about 100mm off its wall",
   SHOWER: "800-1000mm; a QUADRANT, PENTAGON or CORNER tray 800x800 to 1000x1000 (DEPTH = WIDTH unless offset), a WALK_IN tray 1200-1700mm",
   BATHTUB: "1500-1800mm",
   WARDROBE: `1000-2400mm; never less than ${WARDROBE_MIN_DEPTH}mm deep`,
@@ -173,10 +173,32 @@ export interface ClearanceRule {
   walkway?: number;
   /** The front clearance is at least this wide, centred on the item (the activity space in front of a toilet). */
   minWidth?: number;
+  /**
+   * The minWidth runs on back beside the item to its wall: strips at both ends, (minWidth - WIDTH) / 2 wide, so the
+   * floor is minWidth wide right across it (a squat pan, with knees and elbows beside it).
+   */
+  beside?: boolean;
   /** Why the clearance is this deep, for the spec and the defaults page. */
   reason: string;
 }
 
+/**
+ * TOILET TYPE=SQUAT: a squat pan set flush in the floor, its hooded end toward the wall and a footrest on each side,
+ * with the flush cistern high on the wall behind it. Pans are 400-450mm wide and 530-630mm long (India's IS 2556-3
+ * Orissa pans 580 x 440 and 630 x 450mm; Cera 510 x 400 to 580 x 440mm; Roca's and SWISH's oriental pans 600 x 450mm),
+ * so with the drain and the flush pipe behind it a squat toilet takes the same 700mm from its wall as a seated one. The
+ * user squats over it with knees and elbows out beside it and heels at its open end: the floor is kept clear 800mm wide
+ * from the wall to 500mm in front of it, 1.2m deep in all.
+ */
+export const SQUAT_TOILET = Object.freeze({
+  /** A typical pan's width, for a tool that places one without a WIDTH, mm. */
+  width: 450,
+  /** The pan's length on a 700mm DEPTH; it stands at the front of the footprint, the drain and pipe behind it. */
+  pan: 600,
+  /** The flush cistern on the wall behind it: its bottom and top, mm up, and how far it stands out from the wall. */
+  cistern: { bottom: 1500, top: 1850, depth: 160 }
+});
+export const SQUAT_TOILET_SOURCE = "a squat pan (TOILET TYPE=SQUAT) is 400-450mm wide and 530-630mm long: India's IS 2556-3 makes Orissa pans 580 x 440mm and 630 x 450mm, Cera 510 x 400mm to 580 x 440mm, Roca's and SWISH's oriental pans 600 x 450mm. It is set flush in the floor or on a low tiled step, its hooded end toward the wall, with a footrest on each side and a flush cistern or valve high on the wall. Squatting takes knees and elbows out beside the pan and heels past its open end, so the floor is clear 800mm wide from the wall to 500mm in front of it, 1.2m deep in all";
 /** Kitchen work aisle in front of counters and appliances: about 1m (NKBA asks 42in, 1070mm, for one cook). */
 export const KITCHEN_CLEARANCE = 1000;
 /**
@@ -242,6 +264,15 @@ export function tableChairs(width: number, depth: number, sides?: readonly Furni
 /** Room types where a SINK is a basin, with BASIN_CLEARANCE in front. */
 export const BASIN_ROOMS: readonly RoomType[] = ["BATHROOM", "WC", "UTILITY"];
 
+/** TOILET TYPE=SQUAT: 500mm in front, and 800mm wide, centred, from the wall to the front of that, beside the pan too. */
+export const SQUAT_TOILET_CLEARANCE: Readonly<ClearanceRule> = Object.freeze({
+  depth: 500,
+  front: true,
+  minWidth: 800,
+  beside: true,
+  reason: "in front and beside it, 800mm wide, centred, from the wall to 500mm in front: room to squat, knees and elbows out beside the pan, heels past its open end"
+});
+
 export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>> = Object.freeze({
   BED: { depth: 600, front: true, ends: "BED", reason: "at the foot and on both sides of a double bed (WIDTH 1200mm or more), to walk round it and make it; a single bed needs only the side with more free wall beside it, so its other side may stand against a wall" },
   DESK: { depth: 900, front: true, reason: "in front, to pull out the chair and stand up" },
@@ -256,7 +287,7 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   TV_STAND: { depth: TV_VIEWING_CLEARANCE, front: true, reason: "in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2-3m from the screen" },
   TABLE: { depth: 1100, front: true, back: true, ends: true, walkway: 700, reason: "on every side of the top that has chairs: 750mm to pull a chair out and sit, and room to walk behind it (NKBA asks 44in, about 1100mm, to pass a seated diner); 700mm on a side without chairs, a walkway past it, unless a wall is nearer than that (CHAIRS=[FRONT,START,END] for a table against its wall); round a ROUND or OVAL top, a ring just as deep" },
   ISLAND: { depth: KITCHEN_CLEARANCE, front: true, back: true, reason: "on both long sides: the work aisles; 1100mm on the side with STOOLS, to sit and walk past behind the sitters (NKBA asks 44in)" },
-  TOILET: { depth: 600, front: true, minWidth: 800, reason: "in front, at least 800mm wide, centred: the activity space" },
+  TOILET: { depth: 600, front: true, minWidth: 800, reason: `in front, at least 800mm wide, centred: the activity space; TYPE=SQUAT ${SQUAT_TOILET_CLEARANCE.depth}mm in front, and the 800mm runs back beside the pan to the wall, to squat with knees and elbows out` },
   SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off; a shaped enclosure (QUADRANT, PENTAGON, CORNER, WALK_IN) keeps a smaller space in front of its entry instead" },
   BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off" },
   WARDROBE: { depth: 900, front: true, reason: "in front, for the open doors and to stand at them" },
@@ -275,6 +306,11 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   BARBECUE: { depth: BARBECUE_CLEARANCE, front: true, back: true, ends: true, reason: "on every side, with the corners: anything that burns keeps 600mm away (Weber's manuals: 24in, 610mm), a house wall, a bush or a tree's crown included, and the cook stands in front" },
   FLOWERS: { depth: 0, front: false, reason: "none" }
 });
+
+/** A piece's clearance rule: its type's, or for a squat toilet SQUAT_TOILET_CLEARANCE. */
+export function clearanceRule(item: { type: FurnitureType; toiletType?: ToiletType }): ClearanceRule {
+  return item.type === "TOILET" && item.toiletType === "SQUAT" ? SQUAT_TOILET_CLEARANCE : FURNITURE_CLEARANCES[item.type];
+}
 
 /**
  * Saunas. A sauna seats about one person per 600mm of bench, on an upper bench 500-600mm deep (Harvia's interiors

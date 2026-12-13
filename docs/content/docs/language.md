@@ -601,6 +601,17 @@ MIRROR WALL=Bedroom_LEFT OFFSET=2.5m WIDTH=500mm TALL=TRUE
 
 `plandl check` keeps a mirror off a window and a doorway on its wall: in front of a window it is `HANGS_OVER_WINDOW`, across a door or an opening `HANGS_OVER_DOOR`, and the warning gives the `OFFSET`s that move it clear on either side. A mirror hangs indoors: on a terrace it is `MISPLACED_FIXTURE`. It goes in any room; no room type needs one. The [3D view](../3d-view/) shows its glass reflecting the room while you walk, and the [three-bedroom house](../../examples/three-bedroom-house/) has one over each basin and a full-length one in the main bedroom.
 
+### Toilets
+
+`TOILET` is a seated toilet by default: a pedestal pan with its seat and its cistern against the wall. `TYPE=SQUAT` makes it a squat pan, the Asian or Turkish toilet common across East, South and Southeast Asia, the Middle East and parts of Europe: set in the floor with its hooded end toward the wall, a ridged footrest on each side and a flush cistern high on the wall behind it. `TYPE=SEATED` may be written too. Either one is the `TOILET` a `WC` needs, and goes only in a wet room (`MISPLACED_FIXTURE` elsewhere).
+
+```plandl
+# A squat pan about 450mm wide, centred in an 800mm-wide WC.
+TOILET WALL=WC_TOP OFFSET=175mm WIDTH=450mm TYPE=SQUAT
+```
+
+A squat toilet takes the same 700 mm from its wall as a seated one: the pan, 530–630 mm long, and the drain and flush pipe behind it. Its clearance is the room to squat: 800 mm wide, centred on the pan, from the wall to 500 mm in front of it, 1.2 m deep in all, for knees and elbows beside the pan and heels past its open end. A side wall nearer than 175 mm to a 450 mm pan is `CLEARANCE_INTO_WALL`, and the warning gives the `OFFSET` that centres it. Drawings show the pan from above, its bowl under the hood and the two footrests, with the cistern dashed on the wall; the [3D view](../3d-view/) sets the white pan into the floor under the cistern. A wrong `TYPE` is an error that names the right one: `TYPE=TURKISH`, `ASIAN` or `INDIAN` asks for `TYPE=SQUAT`, `TYPE=WESTERN` for `TYPE=SEATED`. The sizes and their sources are on the [Defaults](../defaults/#squat-toilets) page.
+
 ## Clearances
 
 Furniture is only usable with free floor next to it: an aisle to work at a counter, room to pull out a chair, space to walk round a bed. PlanDL calls that floor a **clearance**. Every piece of furniture, door, opening, and window has one, and `plandl check` keeps it free:

@@ -7,7 +7,7 @@ import { parsePlan, placementOptions } from "@plandl/core/internal";
 import { resolvePlan } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 import { normalizeDegrees, northVector, screenBearing } from "@plandl/3d";
-import { rememberedNorth, rememberNorth } from "../../playground/dist/sun-panel.js";
+import { rememberedNorth, rememberNorth } from "../../viewer/dist/sun-panel.js";
 
 const close = (actual, expected, label) =>
   assert.ok(Math.abs(actual - expected) <= 1e-9, `${label}: ${actual} is not ${expected}`);
