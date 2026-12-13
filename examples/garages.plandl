@@ -1,0 +1,31 @@
+VERSION 1.0
+# Garages and garage doors: three garages in a row, one kind of garage door each, behind a workshop.
+GRID LINES_X=[3.6m,7.2m,13.6m] LINES_Y=[6.6m,8.6m]
+
+# TYPE=GARAGE is a room with walls where a car parks: at least 3.2 x 6m inside for one car.
+ROOM NAME=Sectional LABEL="Sectional door" TYPE=GARAGE X=[0,1] Y=[0,1]
+ROOM NAME=Roller LABEL="Roller door" TYPE=GARAGE X=[1,2] Y=[0,1]
+ROOM NAME=Double LABEL="Tilt door, two cars" TYPE=GARAGE X=[2,3] Y=[0,1]
+ROOM NAME=Workshop TYPE=UTILITY X=[0,3] Y=[1,2]
+
+# A garage door opens overhead, so it has no hinge and sweeps no floor: the drawing shows it shut on the inside face
+# and, dashed, where it lies open. TYPE=SECTIONAL folds up in panels under the ceiling, TYPE=ROLLER rolls up onto a
+# drum over the opening, and TYPE=TILT swings up in one piece. One car needs 2400mm, two 4800mm.
+DOOR BETWEEN=[OUTSIDE,Sectional] SIDE=BOTTOM WIDTH=2500mm AT=CENTER TYPE=SECTIONAL
+DOOR BETWEEN=[OUTSIDE,Roller] SIDE=BOTTOM WIDTH=2500mm AT=CENTER TYPE=ROLLER
+DOOR BETWEEN=[OUTSIDE,Double] SIDE=BOTTOM WIDTH=4800mm AT=CENTER TYPE=TILT
+# Ordinary hinged doors (TYPE=HINGED, the default) lead from each garage into the workshop and out of it.
+DOOR BETWEEN=[OUTSIDE,Workshop] SIDE=TOP WIDTH=900mm AT=CENTER
+DOOR BETWEEN=[Sectional,Workshop] WIDTH=800mm AT=END
+DOOR BETWEEN=[Roller,Workshop] WIDTH=800mm AT=END
+DOOR BETWEEN=[Double,Workshop] WIDTH=800mm AT=CENTER
+WINDOW WALL=Workshop_TOP OFFSET=1.5m WIDTH=1.2m
+WINDOW WALL=Workshop_TOP OFFSET=10.5m WIDTH=1.2m
+
+# A CAR parks nose to its wall and drives in from the side away from it. It keeps 700mm beside its doors and across
+# its nose; PADDING leaves that walk across the nose, here past the landing of the door to the workshop.
+CAR WALL=Sectional_TOP OFFSET=850mm PADDING=850mm WIDTH=1800mm
+CAR WALL=Roller_TOP OFFSET=850mm PADDING=850mm WIDTH=1800mm DEPTH=4200mm
+CAR WALL=Double_TOP OFFSET=700mm PADDING=850mm WIDTH=1800mm DEPTH=5000mm
+CAR WALL=Double_TOP OFFSET=3.8m PADDING=850mm WIDTH=1800mm
+CABINET WALL=Workshop_TOP OFFSET=3.6m WIDTH=2.4m
