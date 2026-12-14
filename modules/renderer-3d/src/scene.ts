@@ -39,7 +39,7 @@ import {
 import type { FurnitureType, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core/internal";
 import { headlightPools } from "./car.js";
 import { chairsOf, furnitureParts, LocalFrame, mirrorGlass } from "./furniture.js";
-import { area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
+import { anticlockwise, area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
 import { buildRoofs, buildTerraceRoof } from "./roof.js";
 import type { RoofMaterial, RoofOptions, RoofRegion, RoofSurface } from "./roof.js";
 import type { PlantTag } from "./season.js";
@@ -98,7 +98,9 @@ export type Material =
   | "blossom"
   | "litter"
   | "birch"
-  | "mirror";
+  | "mirror"
+  | "panel"
+  | "duckboard";
 
 /**
  * How the viewer draws a part inside the box of its footprint and heights. Without one it is a plain prism. `rounded`:
@@ -182,6 +184,12 @@ export interface Solid {
    */
   inside?: Material;
   outdoors?: Point[];
+  /**
+   * The side faces lined with something other than paint, for the room they look into: the softwood boards of a
+   * sauna. The side faces whose middle is one of `lined` take `lining`, before `sides` and `inside`.
+   */
+  lining?: Material;
+  lined?: Point[];
   /** The bottom face, where it is not `material`: the ceiling under a floor slab. */
   under?: Material;
   /** Index of the storey it belongs to, lowest first (0 for a plan without STOREY). */
@@ -402,16 +410,24 @@ function lookup(values: readonly number[], value: number): number {
  */
 interface Occupancy {
   cells: Map<string, CellKind>;
-  halves: Array<{ outline: Point[]; kind: CellKind; cells: string[] }>;
+  halves: Array<{ outline: Point[]; kind: CellKind; cells: string[]; lining?: Material }>;
   /** Cells whose floor is not boards: tiles in wet rooms, concrete in a garage. */
   finishes: Map<string, Material>;
+  /** Cells whose walls and ceiling are lined, not painted: a sauna's boards. */
+  linings: Map<string, Material>;
 }
 
-/** The floor of a room of this type, where it is not boards. */
+/** The floor of a room of this type, where it is not boards: a sauna's is slatted duckboards over its tiles. */
 function finishOf(type: RoomType | undefined): Material | undefined {
-  if (type === "BATHROOM" || type === "WC" || type === "UTILITY" || type === "SAUNA") return "tile";
+  if (type === "SAUNA") return "duckboard";
+  if (type === "BATHROOM" || type === "WC" || type === "UTILITY") return "tile";
   if (type === "GARAGE") return "concrete";
   return undefined;
+}
+
+/** What lines the walls and ceiling of a room of this type, where they are not painted: a sauna's softwood boards. */
+export function liningOf(type: RoomType | undefined): Material | undefined {
+  return type === "SAUNA" ? "panel" : undefined;
 }
 
 function kindOf(space: ResolvedRoom): CellKind {
@@ -423,7 +439,7 @@ function kindOf(space: ResolvedRoom): CellKind {
 
 function occupancyOf(plan: ResolvedPlan, part: ResolvedPlan): Occupancy {
   const grid = plan.grid!;
-  const occupancy: Occupancy = { cells: new Map(), halves: [], finishes: new Map() };
+  const occupancy: Occupancy = { cells: new Map(), halves: [], finishes: new Map(), linings: new Map() };
   for (const space of allSpaces(part)) {
     const i0 = lookup(grid.x, space.bounds.minX);
     const i1 = lookup(grid.x, space.bounds.maxX);
@@ -432,28 +448,38 @@ function occupancyOf(plan: ResolvedPlan, part: ResolvedPlan): Occupancy {
     if (i0 < 0 || i1 < 0 || j0 < 0 || j1 < 0) continue;
     const cells: string[] = [];
     for (let i = i0; i < i1; i += 1) for (let j = j0; j < j1; j += 1) cells.push(`${i},${j}`);
-    if (space.half) occupancy.halves.push({ outline: spaceOutline(space), kind: kindOf(space), cells });
+    const lining = space.type === "ROOM" ? liningOf(space.roomType) : undefined;
+    if (space.half) occupancy.halves.push({ outline: spaceOutline(space), kind: kindOf(space), cells, ...(lining ? { lining } : {}) });
     else for (const cell of cells) occupancy.cells.set(cell, kindOf(space));
     const finish = space.type === "ROOM" && !space.half ? finishOf(space.roomType) : undefined;
     if (finish) for (const cell of cells) occupancy.finishes.set(cell, finish);
+    if (lining && !space.half) for (const cell of cells) occupancy.linings.set(cell, lining);
   }
   return occupancy;
 }
 
 /** The pieces of one grid cell and what occupies each: the whole cell, or the triangles of half rooms in it. */
-function cellPieces(occupancy: Occupancy | undefined, cell: string, rect: Point[]): Array<{ polygon: Point[]; kind: CellKind }> {
+function cellPieces(occupancy: Occupancy | undefined, cell: string, rect: Point[]): Array<{ polygon: Point[]; kind: CellKind; lining?: Material }> {
   if (!occupancy) return [];
   const whole = occupancy.cells.get(cell);
-  if (whole) return [{ polygon: rect, kind: whole }];
+  const lining = occupancy.linings.get(cell);
+  if (whole) return [{ polygon: rect, kind: whole, ...(lining ? { lining } : {}) }];
   return occupancy.halves.filter((half) => half.cells.includes(cell))
-    .map((half) => ({ polygon: clipConvex(rect, half.outline), kind: half.kind }))
+    .map((half) => ({ polygon: clipConvex(rect, half.outline), kind: half.kind, ...(half.lining ? { lining: half.lining } : {}) }))
     .filter((piece) => piece.polygon.length >= 3);
 }
 
-type SlabKey = "floor" | "terrace" | "carport" | "roof" | "floor:tile" | "floor:concrete";
+type SlabBase = "floor" | "terrace" | "carport" | "roof" | "floor:tile" | "floor:concrete" | "floor:duckboard";
+/** A slab's kind and floor finish, and after a bar what lines its underside when it is not the painted ceiling. */
+type SlabKey = SlabBase | `${SlabBase}|${Material}`;
+
+/** A slab key with the lining of the ceiling it makes over the storey below, if that is lined. */
+function linedUnder(key: SlabBase, lining: Material | undefined): SlabKey {
+  return lining ? `${key}|${lining}` : key;
+}
 
 /** The slab under a space of the storey above: its floor, or none for a stairwell or a void. */
-function slabAbove(kind: CellKind | undefined): SlabKey | undefined {
+function slabAbove(kind: CellKind | undefined): SlabBase | undefined {
   if (kind === "room" || kind === "stair-bottom") return "floor";
   if (kind === "terrace" || kind === "carport") return kind;
   return undefined;
@@ -631,6 +657,46 @@ function outerFaces(walls: ResolvedWall[]): (sides: Material, footprint: Point[]
       if (lines.some((line) => on(line, p) && on(line, q))) outdoors.push({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
     });
     return { inside: "inner-wall", outdoors };
+  };
+}
+
+/** How far past a wall's face the room it looks into is looked for, and how far inside that room it must be, mm. */
+const LINING_PROBE = 20;
+const LINING_MARGIN = 10;
+
+/**
+ * For a wall piece or join: the middles of its side faces that look into a room lined with boards (a sauna), and what
+ * lines them. A face looks into a room when a point just past it lies well inside the room's outline, so the reveals
+ * of an opening, whose faces look along the wall, keep their paint.
+ */
+function linedFaces(rooms: readonly ResolvedRoom[]): (footprint: Point[]) => { lining?: Material; lined?: Point[] } {
+  const lined = rooms.flatMap((room) => {
+    const lining = room.type === "ROOM" ? liningOf(room.roomType) : undefined;
+    return lining ? [{ lining, outline: anticlockwise(spaceOutline(room)) }] : [];
+  });
+  // Whether a point lies at least `margin` inside an anticlockwise convex outline.
+  const within = (outline: readonly Point[], point: Point, margin: number): boolean => outline.every((p, k) => {
+    const q = outline[(k + 1) % outline.length]!;
+    const length = Math.hypot(q.x - p.x, q.y - p.y);
+    return length < EPSILON || ((q.x - p.x) * (point.y - p.y) - (q.y - p.y) * (point.x - p.x)) / length >= margin;
+  });
+  return (footprint) => {
+    if (lined.length === 0) return {};
+    const outline = anticlockwise(tidy(footprint));
+    let lining: Material | undefined;
+    const faces: Point[] = [];
+    outline.forEach((p, k) => {
+      const q = outline[(k + 1) % outline.length]!;
+      const length = Math.hypot(q.x - p.x, q.y - p.y);
+      if (length < EPSILON) return;
+      const middle = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+      const probe = { x: middle.x + ((q.y - p.y) / length) * LINING_PROBE, y: middle.y - ((q.x - p.x) / length) * LINING_PROBE };
+      const room = lined.find((candidate) => within(candidate.outline, probe, LINING_MARGIN));
+      if (!room) return;
+      lining ??= room.lining;
+      if (room.lining === lining) faces.push(middle);
+    });
+    return lining ? { lining, lined: faces } : {};
   };
 }
 
@@ -1206,8 +1272,12 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       if (split.has(`${i},${j}`)) return undefined;
       const above = upper?.cells.get(`${i},${j}`);
       const finish = upper?.finishes.get(`${i},${j}`);
-      if (above) return above === "room" && finish ? `floor:${finish}` as SlabKey : slabAbove(above);
-      return roofed(lower?.cells.get(`${i},${j}`)) ? "roof" : undefined;
+      const lining = lower?.linings.get(`${i},${j}`);
+      if (above) {
+        const kind = above === "room" && finish ? `floor:${finish}` as SlabBase : slabAbove(above);
+        return kind && linedUnder(kind, lining);
+      }
+      return roofed(lower?.cells.get(`${i},${j}`)) ? linedUnder("roof", lining) : undefined;
     });
     for (const cell of [...split].sort()) {
       const [i, j] = cell.split(",").map(Number) as [number, number];
@@ -1215,14 +1285,14 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       const above = cellPieces(upper, cell, rect);
       for (const piece of above) {
         const kind = slabAbove(piece.kind);
-        if (kind) pieces.push({ key: kind, rect: piece.polygon });
+        if (kind) pieces.push({ key: linedUnder(kind, lower?.linings.get(cell)), rect: piece.polygon });
       }
       // A roof over what the storey below has here, less whatever the storey above stands on.
       for (const piece of cellPieces(lower, cell, rect)) {
         if (!roofed(piece.kind)) continue;
         let open = [piece.polygon];
         for (const cover of above) open = open.flatMap((polygon) => subtractConvex(polygon, cover.polygon));
-        for (const polygon of open) pieces.push({ key: "roof", rect: polygon });
+        for (const polygon of open) pieces.push({ key: linedUnder("roof", piece.lining), rect: polygon });
       }
     }
     // A terrace's ground past its grid lines, flush with the outer walls' faces.
@@ -1234,13 +1304,14 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     // A pool's water lies in a hole in the floor or terrace it stands on.
     const pools = level < storeys.length ? storeys[level]!.part.furniture.filter((item) => item.type === "POOL").map((item) => item.outline ?? item.footprint) : [];
     const slabs = pools.length === 0 ? pieces : pieces.flatMap((piece) => {
-      if (piece.key === "roof") return [piece];
+      if (piece.key.startsWith("roof")) return [piece];
       let open = [piece.rect];
       for (const pool of pools) open = open.flatMap((polygon) => subtractConvex(polygon, pool));
       return open.map((rect) => ({ key: piece.key, rect }));
     });
     slabs.forEach(({ key, rect }, index) => {
-      const [kind, finish] = key.split(":") as ["floor" | "terrace" | "carport" | "roof", Material | undefined];
+      const [base, lining] = key.split("|") as [SlabBase, Material | undefined];
+      const [kind, finish] = base.split(":") as ["floor" | "terrace" | "carport" | "roof", Material | undefined];
       const roof = kind === "roof";
       add({
         id: `slab:${level}:${index}`,
@@ -1248,7 +1319,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         material: kind,
         ...(finish ? { finish } : {}),
         sides: OUTSIDE_MATERIAL,
-        under: "ceiling",
+        under: lining ?? "ceiling",
         storey: roof ? level - 1 : level,
         ...(roof ? { ceiling: true } : {}),
         footprint: rect,
@@ -1355,6 +1426,8 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     const joins = wallJoins(walls);
     // An outer wall's render shows only on its faces outdoors; the rest are painted inside, as the inner walls are.
     const faces = outerFaces(walls);
+    // The faces that look into a sauna are lined with boards; the other side of the same wall keeps its own finish.
+    const lining = linedFaces(part.rooms);
     walls.forEach((wall, wallIndex) => {
       // Every wall's top is one colour, dark like the walls of the drawing, so walls running into each other show no seam.
       const sides: Material = wall.type === "OUTER" ? "outer-wall" : "inner-wall";
@@ -1365,7 +1438,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         for (const join of joins) footprints = footprints.flatMap((footprint) => subtractConvex(footprint, join.square));
         footprints.forEach((footprint, part) => {
           // A head's underside is the plaster of the opening, not the cut.
-          add({ id: `wall:${storey.name ?? ""}:${wallIndex}${suffix}${part > 0 ? `~${part}` : ""}`, kind: "wall", material: "wall-top", sides, ...faces(sides, footprint), ...(bottom > L ? { under: "inner-wall" as Material } : {}), storey: index, footprint, bottom, top: height });
+          add({ id: `wall:${storey.name ?? ""}:${wallIndex}${suffix}${part > 0 ? `~${part}` : ""}`, kind: "wall", material: "wall-top", sides, ...faces(sides, footprint), ...lining(footprint), ...(bottom > L ? { under: "inner-wall" as Material } : {}), storey: index, footprint, bottom, top: height });
         });
       };
       for (const [cut, { from, to, opening }] of openingsIn(wall, openings).entries()) {
@@ -1379,7 +1452,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     });
     joins.forEach((join, joinIndex) => {
       const sides: Material = join.outer ? "outer-wall" : "inner-wall";
-      add({ id: `wall:${storey.name ?? ""}:join:${joinIndex}`, kind: "wall", material: "wall-top", sides, ...faces(sides, join.square), storey: index, footprint: join.square, bottom: L, top });
+      add({ id: `wall:${storey.name ?? ""}:join:${joinIndex}`, kind: "wall", material: "wall-top", sides, ...faces(sides, join.square), ...lining(join.square), storey: index, footprint: join.square, bottom: L, top });
     });
 
     // Windows as glass in the middle of the wall; doors closed, their leaf between two jambs.

@@ -148,6 +148,39 @@ test("wet rooms have tiled floors and a garage a concrete one", () => {
   assert.equal(finishAt(8000), undefined);
 });
 
+test("a sauna is lined with boards: its walls' faces into it and its ceiling, over a duckboard floor", () => {
+  const source = (type) => [
+    "VERSION 1.0",
+    "GRID LINES_X=[3m,6m] LINES_Y=[3m]",
+    `ROOM NAME=Sauna TYPE=${type} X=[0,1] Y=[0,1]`,
+    "ROOM NAME=Bath TYPE=BATHROOM X=[1,2] Y=[0,1]",
+    "DOOR BETWEEN=[Sauna,Bath] WIDTH=700mm AT=CENTER",
+    "DOOR BETWEEN=[OUTSIDE,Bath] WIDTH=900mm AT=CENTER"
+  ].join("\n") + "\n";
+  const scene = buildScene(load(source("SAUNA")));
+  const at = (solids, x) => solids.find((solid) => { const box = bounds(solid.footprint); return box.x0 <= x && x <= box.x1 && box.y0 <= 1500 && 1500 <= box.y1; });
+  const slabs = scene.solids.filter((solid) => solid.id.startsWith("slab:"));
+  assert.equal(at(slabs.filter((solid) => solid.kind === "slab"), 1500).finish, "duckboard");
+  assert.equal(at(slabs.filter((solid) => solid.kind === "slab"), 4500).finish, "tile");
+  assert.equal(at(slabs.filter((solid) => solid.kind === "roof"), 1500).under, "panel");
+  assert.equal(at(slabs.filter((solid) => solid.kind === "roof"), 4500).under, "ceiling");
+  const walls = scene.solids.filter((solid) => solid.kind === "wall");
+  const lined = walls.filter((solid) => solid.lining).flatMap((solid) => solid.lined.map((middle) => ({ middle, lining: solid.lining, sides: solid.sides })));
+  assert.ok(lined.length >= 4, `${lined.length} lined faces`);
+  for (const face of lined) {
+    assert.equal(face.lining, "panel");
+    assert.ok(face.middle.x > 0 && face.middle.x < 3000 && face.middle.y > 0 && face.middle.y < 3000, `${JSON.stringify(face.middle)} faces into the sauna`);
+  }
+  // Every wall round the sauna is lined on its sauna side, and the wall it shares with the bathroom only there.
+  const sides = new Set(lined.map(({ middle }) => middle.x < 500 ? "left" : middle.x > 2500 ? "right" : middle.y < 500 ? "bottom" : "top"));
+  assert.deepEqual([...sides].sort(), ["bottom", "left", "right", "top"]);
+  // Walking still goes through the inner wall, and an outer wall stays rendered outside.
+  assert.ok(lined.some((face) => face.sides === "inner-wall") && lined.some((face) => face.sides === "outer-wall"));
+  // Any other room is painted, as before.
+  const plain = buildScene(load(source("BEDROOM")));
+  assert.equal(plain.solids.filter((solid) => solid.lining || solid.under === "panel").length, 0);
+});
+
 test("the scene is the same every time it is built", () => {
   for (const name of ["three-bedroom-house.plandl", "sauna-pool-garage.plandl"]) {
     const source = readFileSync(new URL(name, EXAMPLES), "utf8");
