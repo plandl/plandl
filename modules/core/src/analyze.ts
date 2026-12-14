@@ -2,7 +2,7 @@
 // Everything here is a warning: the plan is geometrically valid, but an architect would mark it up.
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
-import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, FURNITURE_DEPTHS, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
+import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, benchTierDepths, benchTiers, defaultDepth, lowerTiersDepth, SAUNA_BENCH, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
@@ -112,6 +112,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings, or a French window's",
   WARDROBE_TOO_SHALLOW: `a WARDROBE is less than ${WARDROBE_MIN_DEPTH}mm deep`,
   ISLAND_TOO_MANY_STOOLS: `an ISLAND's SEATS asks more stools than fit along it at ${ISLAND_STOOL_SPACING}mm each`,
+  BENCH_TOO_SHALLOW: `a BENCH in tiers leaves its upper bench less than ${SAUNA_BENCH.upperMin}mm deep, behind its lower tiers (${SAUNA_BENCH.lower.join("mm and ")}mm)`,
   ISLAND_TOO_SHALLOW: `an ISLAND with STOOLS is less than ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep: its ${ISLAND_OVERHANG}mm overhang for knees and a base under it`,
   HANGS_OVER_WINDOW: "a WALL_CABINET, HOOD or MIRROR hangs in front of a window on its wall",
   HANGS_OVER_DOOR: "a MIRROR hangs across a door or opening on its wall",
@@ -898,7 +899,8 @@ function checkRooms(plan: ResolvedPlan): void {
     const missing = required.filter((options) => !options.some((type) => present.has(type)));
     if (missing.length > 0) {
       const names = missing.map((options) => options.length > 1 ? `(${options.join(" or ")})` : options[0]);
-      const depths = [...new Set(missing.flat())].map((type) => `${type} ${FURNITURE_DEPTHS[type]}mm`).join(", ");
+      const tiers = (type: FurnitureType): number => benchTiers(type, undefined, room.roomType);
+      const depths = [...new Set(missing.flat())].map((type) => `${type} ${defaultDepth(type, tiers(type))}mm${tiers(type) > 1 ? ` (${tiers(type)} tiers)` : ""}`).join(", ");
       warn(plan, "MISSING_FIXTURE", `${index.label(room.name)} needs ${names.join(" and ")}. Standard depths: ${depths}.`, room.location);
     }
   }
@@ -1389,8 +1391,50 @@ export function attachedParts(item: ResolvedFurniture): Point[][] {
   return parts;
 }
 
+/** The tiers in front of a tiered bench's upper one, named: "lower bench", "lower bench and footstep". */
+function lowerTierNames(tiers: number): string {
+  return tiers > 2 ? "lower bench and footstep" : "lower bench";
+}
+
+/** The tiers of a bench, named with their depths: "an upper bench 600mm and a lower one 450mm". */
+function tierDepths(item: ResolvedFurniture): string {
+  const names = ["an upper bench", "a lower one", "a footstep"];
+  const tiers = benchTierDepths(item.depth, item.tiers ?? 1).map((depth, index) => `${names[index]} ${mm(depth)}`);
+  return tiers.length > 1 ? `${tiers.slice(0, -1).join(", ")} and ${tiers.at(-1)}` : tiers[0]!;
+}
+
+/**
+ * A tiered bench whose clear floor in front runs `short` into a wall: the room is too shallow for its tiers and the
+ * floor in front of them. Say how deep it may be, or how many tiers fit.
+ */
+function tieredBenchFix(item: ResolvedFurniture, clear: number, short: number): string {
+  const tiers = item.tiers ?? 1;
+  const fits = item.depth - short;
+  const least = SAUNA_BENCH.upperMin + lowerTiersDepth(tiers);
+  const fixes: string[] = [];
+  if (fits + EPSILON >= least) fixes.push(`make DEPTH at most ${mm(fits)}`);
+  for (let fewer = tiers - 1; fewer >= 1; fewer -= 1) {
+    const depth = Math.min(defaultDepth("BENCH", fewer), fits);
+    if (depth + EPSILON >= (fewer > 1 ? SAUNA_BENCH.upperMin + lowerTiersDepth(fewer) : SAUNA_BENCH.upperMin)) {
+      fixes.push(`write TIERS=${fewer} with DEPTH=${mm(depth)}`);
+      break;
+    }
+  }
+  fixes.push("stand it on a wall with more floor in front");
+  const need = item.padding + item.depth + clear;
+  const fix = fixes.join(", or ");
+  return `Its ${tiers} tiers take ${mm(item.depth)} (${tierDepths(item)}), and in front of the lowest bathers sit with their feet down and step up: with ${mm(clear)} there they reach ${mm(need)} from ${item.wall}, and ${item.room} has ${mm(need - short)}. ${fix[0]!.toUpperCase()}${fix.slice(1)}.`;
+}
+
 function checkFurnitureSizes(plan: ResolvedPlan): void {
   for (const item of plan.furniture) {
+    if (item.type === "BENCH" && item.tiers && item.tiers > 1) {
+      const lower = lowerTiersDepth(item.tiers);
+      const least = SAUNA_BENCH.upperMin + lower;
+      if (item.depth + EPSILON < least) {
+        warn(plan, "BENCH_TOO_SHALLOW", `BENCH on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)}) is in ${item.tiers} tiers but only ${mm(item.depth)} deep: its ${lowerTierNames(item.tiers)} ${item.tiers > 2 ? "take" : "takes"} ${mm(lower)}, which leaves ${mm(Math.max(0, item.depth - lower))} for the upper bench, and sitting on it takes at least ${mm(SAUNA_BENCH.upperMin)}. Make DEPTH at least ${mm(least)} (${mm(defaultDepth("BENCH", item.tiers))} is usual), or write TIERS=${item.tiers - 1}${item.tiers - 1 === 1 ? " for a single bench" : ""}.`, item.location);
+      }
+    }
     if (item.type === "WARDROBE" && item.depth + EPSILON < WARDROBE_MIN_DEPTH) {
       warn(plan, "WARDROBE_TOO_SHALLOW", `WARDROBE on ${item.wall} is ${mm(item.depth)} deep; hangers need at least ${mm(WARDROBE_MIN_DEPTH)}, and 700mm is usual.`, item.location);
     }
@@ -1430,7 +1474,7 @@ function checkCollisions(plan: ResolvedPlan): void {
   }
   const describeFurniture = (item: ResolvedFurniture): string => {
     const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.shape ? `${item.shape} TABLE` : item.tall ? "TALL MIRROR" : item.toiletType ? "SQUAT TOILET" : item.type;
-    const extra = item.type === "TABLE" ? (item.chairs?.length ? " with its chairs" : "") : item.type === "DESK" ? " with its chair" : item.stools ? " with its stools" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : "";
+    const extra = item.type === "TABLE" ? (item.chairs?.length ? " with its chairs" : "") : item.type === "DESK" ? " with its chair" : item.stools ? " with its stools" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : item.tiers ? ` in ${item.tiers} tiers` : "";
     return `${name}${extra} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)})`;
   };
   // A TABLE's or DESK's WIDTH x DEPTH is its top. The renderer draws real-size chairs beyond it: on the sides of a
@@ -1756,6 +1800,8 @@ function checkCollisions(plan: ResolvedPlan): void {
           ? ` A squat toilet needs room beside it to squat, ${mm(owner.item.width + 2 * clearance.depth)} wide in all, centred on it: make OFFSET ${clearance.where === "START"
             ? `at least ${mm(owner.item.offset + clearance.depth - face)}`
             : `at most ${mm(Math.max(0, owner.item.offset - (clearance.depth - face)))}`}.`
+        : owner.item?.tiers && clearance.where === "FRONT" && ahead !== Infinity
+          ? ` ${tieredBenchFix(owner.item, clearance.depth, clearance.depth - face)}`
         : owner.item?.type === "BARBECUE" && ahead !== Infinity
           ? ` A barbecue keeps ${mm(clearance.depth)} from anything that burns, the house wall included: ${clearance.where === "BACK"
             ? `make PADDING at least ${mm(owner.item.padding + clearance.depth - face)}`

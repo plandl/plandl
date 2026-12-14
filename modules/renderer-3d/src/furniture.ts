@@ -2,6 +2,7 @@ import {
   attachedParts,
   CHAIR_SEAT_HEIGHT,
   FURNITURE_HEIGHTS,
+  benchTierLayout,
   furnitureHeight,
   islandStools,
   HOOD_BOTTOM,
@@ -799,6 +800,35 @@ function bench(frame: LocalFrame, H: number): Part[] {
 }
 
 /**
+ * A sauna's benches in tiers (benchTierLayout), stepping down from the wall: each tier's slats on bearers that stand on
+ * the floor, a slatted riser under the front of each tier down to the tier in front of it (to the floor under the
+ * lowest), and two backrest boards on the wall above the upper bench.
+ */
+function tieredBench(frame: LocalFrame, tiers: number): Part[] {
+  const { width: W, depth: D } = frame;
+  const layout = benchTierLayout(D, tiers);
+  const posts = Math.max(2, Math.round(W / 900) + 1);
+  const parts: Part[] = [];
+  for (const [index, tier] of layout.entries()) {
+    const { d0, d1, top } = tier;
+    const slats = Math.max(2, Math.round((d1 - d0) / 120));
+    const pitch = (d1 - d0) / slats;
+    for (let slat = 0; slat < slats; slat += 1) parts.push(frame.box("wood", 0, d0 + slat * pitch + 6, W, d0 + (slat + 1) * pitch - 6, top - 36, top, rounded(8)));
+    for (let post = 0; post < posts; post += 1) {
+      const a = Math.min(W - 45, post * (W - 45) / (posts - 1));
+      parts.push(frame.box("wood", a, d0, a + 45, d1 - 25, 0, top - 36));
+    }
+    // The riser: from the tier in front's slats, or the floor, up to under this tier's front.
+    const below = layout[index + 1]?.top ?? 0;
+    for (let z = below + 40; z < top - 80; z += 110) parts.push(frame.box("wood", 0, d1 - 25, W, d1 - 3, z, Math.min(z + 90, top - 46), rounded(6)));
+  }
+  // The backrest: two boards on the wall, at the small of the back and the shoulders of a bather on the upper bench.
+  const upper = layout[0]!.top;
+  for (const z of [upper + 180, upper + 380]) parts.push(frame.box("wood", 0, 0, W, 24, z, z + 90, rounded(6)));
+  return parts;
+}
+
+/**
  * A row of coat hooks on the wall: a board up to H, a hook every 150mm or so at HOOKS_LINE, and a coat hanging down to
  * HOOKS_HEM from some of them, at least 450mm apart and clear of the ends. All of it stays within its DEPTH.
  */
@@ -1299,7 +1329,7 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
       const { body, doors } = carParts(frame, H, reach);
       return { main: body, attached: attached.map(() => []), doors };
     }
-    case "BENCH": return main(bench(frame, H));
+    case "BENCH": return main(item.tiers && item.tiers > 1 ? tieredBench(frame, item.tiers) : bench(frame, H));
     case "HEATER": return main(heater(frame, H));
     case "BARBECUE": return main(barbecue(frame, H));
     case "POOL": return main(pool(item, frame));

@@ -1,4 +1,4 @@
-import { islandStools, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType } from "@plandl/core/internal";
+import { benchTierLayout, islandStools, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType } from "@plandl/core/internal";
 import type { BushType, FurnitureFace, ResolvedFurniture, TableShape, TreeType } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
@@ -479,11 +479,25 @@ function fridge(width: number, height: number): string {
   ].join("");
 }
 
-/** A slatted bench, its back to the wall: slats run along it. */
-function bench(width: number, depth: number): string {
+/** The edge where a sauna bench's tier steps down to the next: drawn heavier than the slats. */
+const TIER_EDGE = 'fill="none" stroke="#2d3748" stroke-width="34" stroke-linecap="round"';
+
+/**
+ * A slatted bench, its back to the wall: slats run along it. A sauna bench in tiers is a band of slats for each tier,
+ * the upper bench against the wall, with a heavy line where each steps down to the one in front of it.
+ */
+function bench(width: number, depth: number, tiers = 1): string {
   const shapes = [rect(0, 0, width, depth, OUTLINE, 20)];
-  const slats = Math.max(2, Math.round(depth / 120));
-  for (let index = 1; index < slats; index += 1) shapes.push(line(width * 0.02, depth * index / slats, width * 0.98, depth * index / slats));
+  const bands = tiers > 1 ? benchTierLayout(depth, tiers) : [{ d0: 0, d1: depth }];
+  for (const [index, band] of bands.entries()) {
+    const deep = band.d1 - band.d0;
+    const slats = Math.max(2, Math.round(deep / 120));
+    for (let slat = 1; slat < slats; slat += 1) {
+      const y = band.d0 + deep * slat / slats;
+      shapes.push(line(width * 0.02, y, width * 0.98, y));
+    }
+    if (index > 0) shapes.push(line(0, band.d0, width, band.d0, TIER_EDGE));
+  }
   return shapes.join("");
 }
 
@@ -730,7 +744,7 @@ function symbol(furniture: ResolvedFurniture): string {
     case "DESK": return desk(width, depth);
     case "CAR": return car(width, depth);
     case "ISLAND": return island(furniture);
-    case "BENCH": return bench(width, depth);
+    case "BENCH": return bench(width, depth, furniture.tiers);
     case "HEATER": return heater(width, depth);
     case "POOL": {
       const body = pool(width, depth, furniture.steps !== undefined);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parsePlan } from "@plandl/core/internal";
-import { DOOR_HEAD, FURNITURE_HEIGHTS, POOL_WATER_DROP, resolvePlan, SLAB_THICKNESS, spaceContains, WINDOW_HEAD, WINDOW_SILL } from "@plandl/core/internal";
+import { DOOR_HEAD, FURNITURE_HEIGHTS, POOL_WATER_DROP, resolvePlan, SAUNA_UPPER_BENCH, SLAB_THICKNESS, spaceContains, WINDOW_HEAD, WINDOW_SILL } from "@plandl/core/internal";
 import { area, buildScene, clipConvex } from "@plandl/3d";
 
 function load(source) {
@@ -287,9 +287,10 @@ test("diagonal walls stand along the diagonal, with their window and door cut in
 test("sauna, pool and garage: bench and heater blocks, the pool's water below the deck, a shut garage door", () => {
   const scene = buildScene(load(readFileSync("examples/sauna-pool-garage.plandl", "utf8")));
   const byLine = (line) => scene.solids.find((solid) => solid.id === `furniture@${line}`);
-  assert.equal(byLine(45).top, FURNITURE_HEIGHTS.BENCH);
-  assert.equal(byLine(46).top, FURNITURE_HEIGHTS.HEATER);
-  const water = byLine(57);
+  // The sauna's bench in two tiers: the solid reaches up to its upper bench.
+  assert.equal(byLine(47).top, SAUNA_UPPER_BENCH[2]);
+  assert.equal(byLine(48).top, FURNITURE_HEIGHTS.HEATER);
+  const water = byLine(59);
   assert.equal(water.material, "water");
   assert.equal(water.top, -POOL_WATER_DROP);
   assert.equal(water.bottom, -SLAB_THICKNESS);

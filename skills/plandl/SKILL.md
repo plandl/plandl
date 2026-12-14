@@ -118,7 +118,7 @@ Multi-storey houses use `STOREY` lines and `STAIR`; `png` draws the storeys side
 `DOWN`, `GABLES=[Room_SIDE,...]`); without one it is hipped at 35°. `ROOF OVER=Terrace` roofs a terrace on posts
 (a veranda: a lean-to falling away from the house unless `TYPE=FLAT|HIP|GABLE`); keep doors and furniture clear of its posts. The sections (`npx -y plandl spec <section>`) cover storeys and stairs, MERGE (L-shaped rooms), carports (`TERRACE TYPE=CARPORT`
 with a `CAR`), garages (`ROOM TYPE=GARAGE` with `DOOR ... TYPE=SECTIONAL|ROLLER|TILT`), saunas (`ROOM TYPE=SAUNA`
-with a `BENCH` and a `HEATER`, its door opening outward), pools (`POOL` on a terrace), gardens (a fenced `PLOT` with
+with a `BENCH`, in two tiers there, 1050mm deep (`TIERS=1|2|3`), and a `HEATER`, its door opening outward), pools (`POOL` on a terrace), gardens (a fenced `PLOT` with
 `GATE` and `WALKWAY`, `FENCE=OPEN` or `FENCE_BOTTOM=OPEN` for a see-through fence; `TREE`, `BUSH`, `FLOWERS` placed
 from its fence, `WALL=Garden_TOP`, trees `TYPE=CONIFER|BIRCH|FRUIT|PALM`, bushes `TYPE=EVERGREEN|FLOWERING`; `BARBECUE` on a terrace or the plot), round and oval tables
 (`TABLE SHAPE=ROUND|OVAL`), floor-length windows (`WINDOW ... TALL=TRUE`, nothing may stand in front; add `OPENING=INWARD|OUTWARD` for French windows that open like doors, a pair unless `LEAVES=1 HINGE=LEFT|RIGHT`), curtains (`WINDOW ... CURTAINS=TRUE`, which

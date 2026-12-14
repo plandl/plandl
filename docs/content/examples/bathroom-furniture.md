@@ -20,11 +20,11 @@ A family bathroom, a WC, a shower room and a sauna off one hall, with **Clearanc
 | `SHOWER` | 900 mm | 800–1000 mm | 700 mm in front of its door |
 | `MIRROR` | 25 mm | about the basin's | nothing: it hangs 1150–1950 mm up |
 | `WASHER` | 600 mm | 600 mm | 900 mm in front |
-| `BENCH` | 600 mm | 600 mm a person | 600 mm in front |
+| `BENCH` | 600 mm; 1050 mm in a sauna, in two tiers | 600 mm a person | 600 mm in front |
 | `HEATER` | 450 mm | 400–500 mm | 500 mm in front: its safety distance |
 
 **The bathroom** has a bath along the top wall, a seated toilet beside it with its 800 mm-wide activity space, a basin with a mirror over it, and a washing machine. **The WC** has a squat toilet, `TYPE=SQUAT`: a pan set in the floor with a footrest on each side and the cistern high on the wall. It keeps its 800 mm width beside the pan right back to the wall, so at 450 mm wide it stands at least 175 mm from a side wall. **The shower room** has a plain tray with its door along the front; the [shower shapes](../shower-shapes/) page has quadrant, pentagon, corner and walk-in enclosures. A `MIRROR` takes no floor, so it hangs over a basin, a cabinet or a desk; `TALL=TRUE` makes a full-length one, on the [bedroom](../bedroom-furniture/) and [hall](../hall-furniture/) pages.
 
-**The sauna** is `ROOM ... TYPE=SAUNA` with a `BENCH` and a `HEATER`, and no window. Its door opens outward, `DOOR BETWEEN=[Sauna,ShowerRoom]`, into a room with the shower a sauna needs next to it. The heater keeps its safety distance free of the bench.
+**The sauna** is `ROOM ... TYPE=SAUNA` with a `BENCH` and a `HEATER`, and no window. Its door opens outward, `DOOR BETWEEN=[Sauna,ShowerRoom]`, into a room with the shower a sauna needs next to it. Its `BENCH` has two tiers, as a sauna's benches do: an upper bench against the wall, 1 m up, and a lower one in front of it, 550 mm up, where bathers on the upper bench put their feet. `TIERS=3` adds a footstep, `TIERS=1` makes a single bench. The heater keeps its safety distance free of both tiers.
 
 The [language reference](../../docs/language/#toilets) has toilets, and [saunas](../../docs/language/#saunas).

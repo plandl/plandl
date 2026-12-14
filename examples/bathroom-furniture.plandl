@@ -36,6 +36,7 @@ SHOWER WALL=ShowerRoom_TOP OFFSET=1.4m WIDTH=900mm
 SINK WALL=ShowerRoom_BOTTOM OFFSET=1.2m WIDTH=600mm DEPTH=450mm
 MIRROR WALL=ShowerRoom_BOTTOM OFFSET=1.2m WIDTH=600mm
 
-# A SAUNA needs a BENCH and a HEATER, and no window. The heater keeps 500mm in front free of the bench.
+# A SAUNA needs a BENCH and a HEATER, and no window. In a sauna a BENCH has two tiers, 1050mm deep: an upper bench
+# against the wall and a lower one in front of it (TIERS=1 for a single bench). The heater keeps 500mm in front free.
 BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2.3m
 HEATER WALL=Sauna_RIGHT OFFSET=200mm PADDING=100mm WIDTH=450mm
