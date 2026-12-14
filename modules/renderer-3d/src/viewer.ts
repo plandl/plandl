@@ -162,7 +162,10 @@ const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; meta
   litter: { colour: "#ffffff", roughness: 1 },
   birch: { colour: "#ebe7df", roughness: 0.75 },
   // Silvered glass: from outside and from above it shows the soft studio light; walking, the room (MIRROR_LIMIT).
-  mirror: { colour: "#e4eaee", roughness: 0.04, metalness: 1, bounce: 1.6 }
+  mirror: { colour: "#e4eaee", roughness: 0.04, metalness: 1, bounce: 1.6 },
+  // A sauna's tongue-and-groove softwood boards (textures.ts), pale and matt; they throw back less light than paint.
+  panel: { colour: "#ffffff", roughness: 0.75, bounce: 1.8 },
+  duckboard: { colour: "#ffffff", roughness: 0.8 }
 };
 
 /** Parts of plants that change with the seasons (season-look.ts), by material. */
@@ -176,7 +179,7 @@ const PLANT_ROLES: Readonly<Partial<Record<Material, PlantRole>>> = {
 };
 
 /** Materials that are never outdoors, or are a cut through a wall: no snow on them, so they need no cover test. */
-const NO_SNOW: ReadonlySet<Material> = new Set(["wall-top", "inner-wall", "floor", "tile", "ceiling", "linen", "sanitary", "glass", "pane", "railing", "water", "blossom", "litter", "bloom", "petal", "brake", "lens", "tint", "soffit", "mirror"]);
+const NO_SNOW: ReadonlySet<Material> = new Set(["wall-top", "inner-wall", "floor", "tile", "ceiling", "linen", "sanitary", "glass", "pane", "railing", "water", "blossom", "litter", "bloom", "petal", "brake", "lens", "tint", "soffit", "mirror", "panel", "duckboard"]);
 /** Faceted, like clumps of leaves. */
 const FACETED: ReadonlySet<Material> = new Set(["foliage", "leaf", "evergreen", "blossom"]);
 
@@ -434,12 +437,15 @@ function draw(solid: Solid, index: number, bucket: (material: Material) => Bucke
   }
   const sides = bucket(solid.sides ?? solid.material);
   const inside = solid.inside ? bucket(solid.inside) : undefined;
+  const lining = solid.lining ? bucket(solid.lining) : undefined;
   const outdoors = solid.outdoors ?? [];
+  const lined = solid.lined ?? [];
+  const at = (middles: readonly Point[], p: Point, q: Point): boolean => middles.some((m) => Math.hypot(m.x - (p.x + q.x) / 2, m.y - (p.y + q.y) / 2) < 1);
   prism(solid.footprint, solid.bottom, solid.top, {
     caps: bucket(solid.material),
     ...(solid.finish ? { top: bucket(solid.finish) } : {}),
     ...(solid.under ? { bottom: bucket(solid.under) } : {}),
-    sides: inside ? (p, q) => (outdoors.some((m) => Math.hypot(m.x - (p.x + q.x) / 2, m.y - (p.y + q.y) / 2) < 1) ? sides : inside) : sides
+    sides: inside || lining ? (p, q) => (lining && at(lined, p, q) ? lining : inside && !at(outdoors, p, q) ? inside : sides) : sides
   });
 }
 

@@ -150,6 +150,81 @@ function grain(base: string): Paint {
 }
 
 /**
+ * Tongue-and-groove softwood boards standing side by side, as a sauna is lined: `boards` columns across, each a shade
+ * apart, with fine grain up them, a few small knots, and at each joint the dark V of the groove and a light edge
+ * beside it. Everything wraps at the edges, so it tiles without a seam.
+ */
+function panelling(hue: number, saturation: number, lightness: number, boards: number): Paint {
+  return (g, px, random) => {
+    const w = px / boards;
+    for (let board = 0; board < boards; board += 1) {
+      const x0 = board * w;
+      g.fillStyle = `hsl(${hue + (random() - 0.5) * 5} ${saturation + (random() - 0.5) * 10}% ${lightness + (random() - 0.5) * 6}%)`;
+      g.fillRect(x0, 0, w, px);
+      // Grain: fine lines up the board, wavering a little, meeting themselves at the top and bottom.
+      for (let k = 0; k < 9; k += 1) {
+        const x = x0 + 2 + random() * (w - 4);
+        const sway = (random() - 0.5) * w * 0.25;
+        g.strokeStyle = `rgba(150,105,55,${0.05 + random() * 0.08})`;
+        g.lineWidth = 0.5 + random() * 1.2;
+        g.beginPath();
+        g.moveTo(x, 0);
+        g.bezierCurveTo(x + sway, px / 3, x - sway, (2 * px) / 3, x, px);
+        g.stroke();
+      }
+      // Now and then a small knot, kept off the board's edges.
+      if (random() < 0.2) {
+        const x = x0 + w * (0.3 + random() * 0.4);
+        const y = px * (0.1 + random() * 0.8);
+        const r = w * (0.05 + random() * 0.05);
+        for (const [scale, alpha] of [[2.6, 0.05], [1.7, 0.08], [1, 0.28]] as const) {
+          g.fillStyle = `rgba(120,75,35,${alpha})`;
+          g.beginPath();
+          g.ellipse(x, y, r * scale * 0.8, r * scale * 1.3, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      // The joint: the groove's shadow, and the next board's edge catching the light.
+      g.fillStyle = "rgba(90,60,30,0.45)";
+      g.fillRect(x0, 0, 2, px);
+      g.fillStyle = "rgba(255,250,240,0.3)";
+      g.fillRect(x0 + 2, 0, 1, px);
+    }
+  };
+}
+
+/**
+ * Duckboards: slats of wood along x with dark gaps between them, where the tiled floor shows in their shadow. Each slat
+ * is a shade apart, with grain along it and its ends staggered.
+ */
+function duckboards(hue: number, saturation: number, lightness: number, slats: number, gap: number): Paint {
+  return (g, px, random) => {
+    const h = px / slats;
+    g.fillStyle = "#5a5650";
+    g.fillRect(0, 0, px, px);
+    for (let slat = 0; slat < slats; slat += 1) {
+      const y = slat * h + gap / 2;
+      g.fillStyle = `hsl(${hue + (random() - 0.5) * 5} ${saturation + (random() - 0.5) * 10}% ${lightness + (random() - 0.5) * 8}%)`;
+      g.fillRect(0, y, px, h - gap);
+      for (let k = 0; k < 6; k += 1) {
+        const at = y + 1 + random() * (h - gap - 2);
+        g.strokeStyle = `rgba(110,75,40,${0.06 + random() * 0.08})`;
+        g.lineWidth = 0.5 + random();
+        g.beginPath();
+        g.moveTo(0, at);
+        g.bezierCurveTo(px / 3, at + (random() - 0.5) * 3, (2 * px) / 3, at + (random() - 0.5) * 3, px, at);
+        g.stroke();
+      }
+      // Rounded edges: a lighter top edge and a darker bottom one.
+      g.fillStyle = "rgba(255,245,230,0.25)";
+      g.fillRect(0, y, px, 1.5);
+      g.fillStyle = "rgba(60,40,20,0.3)";
+      g.fillRect(0, y + h - gap - 1.5, px, 1.5);
+    }
+  };
+}
+
+/**
  * A lawn: soft patches of lighter, darker and yellower green, then thousands of short blades leaning a little either
  * way, a few dry ones and a few shadows between the clumps. Everything wraps at the edges, so it tiles without a seam.
  */
@@ -229,6 +304,10 @@ const RECIPES: Partial<Record<Material | "ground", TextureRecipe>> = {
   soft: { px: 128, size: 0.3, paint: weave("#9aa7b4") },
   linen: { px: 128, size: 0.25, paint: weave("#f3f0e9") },
   wood: { px: 256, size: 1, paint: grain("#b58c62") },
+  // Pale spruce or aspen, ten boards of 96mm to a copy.
+  panel: { px: 512, size: 0.96, paint: panelling(36, 50, 77, 10) },
+  // Slats of 72mm with 13mm gaps.
+  duckboard: { px: 512, size: 0.85, paint: duckboards(32, 40, 64, 10, 8) },
   lawn: { px: 512, size: 2, paint: grass(88, 34, 44) },
   ground: { px: 512, size: 2, paint: grass(84, 30, 45) }
 };
