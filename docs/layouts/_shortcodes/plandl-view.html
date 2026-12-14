@@ -1,6 +1,7 @@
 {{- /*
   Usage: {{< plandl-view name="open-plan" alt="..." >}} renders static/examples/open-plan.plandl in the browser.
   Add source=true for a "Source" button that opens the source, the inferred values and the check under the plan, and
-  clearances=true to open the page with Clearances on (the furniture pages).
+  clearances=true to open the page with Clearances on (the furniture pages), and view="outside" to open in 3D from
+  outside, with the roofs (the roofs page).
 */ -}}
-{{ partial "plandl-view.html" (dict "page" .Page "name" (.Get "name") "alt" (.Get "alt") "sourcePanel" (eq (printf "%v" (.Get "source")) "true") "clearances" (eq (printf "%v" (.Get "clearances")) "true")) }}
+{{ partial "plandl-view.html" (dict "page" .Page "name" (.Get "name") "alt" (.Get "alt") "sourcePanel" (eq (printf "%v" (.Get "source")) "true") "clearances" (eq (printf "%v" (.Get "clearances")) "true") "view" (.Get "view" | default "")) }}
