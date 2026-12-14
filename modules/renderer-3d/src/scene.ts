@@ -216,12 +216,13 @@ export interface Solid {
   open?: Part[];
   /**
    * A hinged door's swing: its parts, shut, turn `angle` radians anticlockwise about the upright through `pivot` to
-   * stand as `open` has them. The viewer turns the leaf through it when a reader clicks a handle.
+   * stand as `open` has them. The viewer turns the leaf through it when a reader clicks the leaf or a handle.
    */
   hinge?: { pivot: Point; angle: number };
   /**
-   * Where a click takes hold of a door that opens and shuts, as it stands shut: a box round a hinged door's lever
-   * handles or a car door's handle, larger than they are so they are easy to hit, or a garage door's panel.
+   * Where a click takes hold of a door that opens and shuts, as it stands shut, besides anywhere on its leaf: a box
+   * round a hinged door's lever handles or a car door's handle, larger than they are so they are easy to hit, or a
+   * garage door's panel.
    */
   grip?: { footprint: Point[]; bottom: number; top: number };
   /** What the viewer draws in place of the block, as triangles: a pitched roof. The block stays its extent. */

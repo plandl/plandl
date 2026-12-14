@@ -497,7 +497,7 @@ export class PlanViewer3D {
   private swinging = 0;
   /** A grip is never drawn: it only catches clicks. */
   private readonly gripMaterial = new MeshBasicMaterial({ visible: false });
-  /** Where a press began, to tell a click from a drag; and the pointer to look under for a handle on the next frame. */
+  /** Where a press began, to tell a click from a drag; and the pointer to look under for a door on the next frame. */
   private press?: { x: number; y: number };
   private hover?: { x: number; y: number };
   private hoverFrame = 0;
@@ -922,16 +922,17 @@ export class PlanViewer3D {
   }
 
   /**
-   * The door whose handle (or garage door) is under the pointer, unless something drawn stands in front of it. The
-   * grips are boxes, a few dozen at most, so they are tried first; only over one is the whole model tried, and only as
-   * far as the grip. See-through glass and guards are clicked through.
+   * The door under the pointer, unless something drawn stands in front of it: its leaf anywhere, or the box round its
+   * handles, which is larger than they are so they are easy to hit (or a garage door's panel). The leaves and grips are
+   * a few hundred meshes at most, so they are tried first; only over one is the whole model tried, and only as far as
+   * it. See-through glass and guards are clicked through.
    */
   private pickDoor(event: { clientX: number; clientY: number }): DoorView | undefined {
     if (!this.model || this.flight !== undefined || this.walking?.arriving) return undefined;
     const grips = new Map<Mesh, DoorView>();
     for (const door of this.doors) {
       if (!door.shown) continue;
-      if (door.leaf.visible) grips.set(door.grip, door);
+      if (door.leaf.visible) for (const child of door.leaf.children) grips.set(child as Mesh, door);
       // A garage door that is up is taken hold of where it lies under the head.
       if (door.raised?.visible) for (const child of door.raised.children) grips.set(child as Mesh, door);
     }
@@ -951,10 +952,10 @@ export class PlanViewer3D {
     return mesh.userData.material as Material;
   }
 
-  /** Shows a pointer over a handle, looking on the next frame so a fast move costs one look a frame. */
+  /** Shows a pointer over a door, looking on the next frame so a fast move costs one look a frame. */
   private hoverDoor(event: PointerEvent): void {
     if (event.pointerType === "touch") return;
-    // Dragging the model or the view: no handle to point at.
+    // Dragging the model or the view: no door to point at.
     if (event.buttons !== 0) {
       this.canvas.style.cursor = "";
       return;
