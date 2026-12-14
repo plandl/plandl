@@ -54,7 +54,8 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 | 700mm | `HEATER` |
 | 750mm | `DESK`, `TABLE` |
 | 850mm | `SOFA`, `ARMCHAIR`, `WASHER`, `DISHWASHER` |
-| 900mm | `CABINET`, `SINK`, `OVEN`, `ISLAND`, `BENCH` (a sauna's upper bench) |
+| 900mm | `CABINET`, `SINK`, `OVEN`, `ISLAND`, `BENCH` (a single bench) |
+| 1000mm | `BENCH` in a sauna: the upper bench of two tiers, the lower one 550mm; with `TIERS=3` 1150, 700 and 250mm |
 | 1000mm | `BUSH`, round |
 | 1100mm | `BARBECUE`, its lid shut |
 | 1450mm | `CAR` |
@@ -117,7 +118,7 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `DISHWASHER` | 600mm | 450–600mm |
 | `LOUNGER` | 1900mm | 650–750mm; a sun lounger for a terrace or the garden |
 | `CAR` | 4700mm | 1700–1900mm across the car, mirrors not counted; it parks nose to its wall, so `DEPTH` is its length: 4200mm small, 4700mm family, 5000mm large (see [below](#carports-and-cars)) |
-| `BENCH` | 600mm | 600mm a person; a sauna's upper bench 500–600mm deep, 600–900mm to lie on |
+| `BENCH` | 600mm | 600mm a person; in a `SAUNA` two tiers by default (`TIERS`), 1050mm deep: an upper bench 600mm deep (500–600mm, 600–900mm to lie on) and a lower one 450mm in front of it; 1450mm with `TIERS=3`, a 400mm footstep in front |
 | `HEATER` | 450mm | 400–500mm; a sauna heater (stove), only in a `SAUNA` |
 | `POOL` | 4000mm | the water: 6000–10000mm long, 3000–5000mm `DEPTH`; a plunge pool 2000–3000mm (see [below](#saunas-pools-and-garages)) |
 | `TREE` | = `WIDTH` | the crown across, by `TYPE`: `DECIDUOUS` 3000–5000mm a small garden tree (rowan, crab apple), 6000–10000mm a large one (oak, maple); `CONIFER` 2500–4000mm; `BIRCH` 3000–4000mm; `FRUIT` 2500–4000mm; `PALM` 3000–5000mm; round, so no `DEPTH` |
@@ -149,7 +150,7 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `WASHER` | 900mm | in front, to load it |
 | `LOUNGER` | 600mm | beside it on both sides, to get on and off |
 | `CAR` | 700mm | beside both long sides where the doors open (from 27% of its length behind the nose to 73%, behind the front wheel arch to ahead of the rear one), and across its nose, between it and its wall; none behind its tail, where it drives in |
-| `BENCH` | 600mm | in front |
+| `BENCH` | 600mm | in front, for legs and to stand up; in front of a sauna bench's lowest tier, to sit there with your feet down and to step up |
 | `HEATER` | 500mm | in front: the heater's safety distance, free of benches and anything else that burns; write the figure from the heater's manual with `CLEARANCE` |
 | `POOL` | 1200mm | a deck on the front and at both ends, with the front corners; none behind it, so it may stand against a wall or at the edge of a terrace |
 | `TREE`, `BUSH`, `FLOWERS` | none | a tree's crown is overhead and only its 400mm trunk stands on the ground, so furniture may stand under it, but not a `BARBECUE` |
@@ -256,7 +257,7 @@ A [`ROOF OVER=`](../language/#covered-terraces) line covers a terrace with a roo
 
 ### Saunas, pools, and garages
 
-A sauna seats one person per 600 mm of `BENCH`, on an upper bench 500–600 mm deep; Harvia's sauna interiors use 500 or 600 mm, with a 400 mm lower bench. The `HEATER` keeps its safety distance free in front, where no bench may stand. Heater manuals give it model by model, from 50 mm (Saunum Spa Session) to 870 mm (Helo Himalaya); PlanDL keeps 500 mm, so write your heater's figure with `CLEARANCE`. The smallest home saunas, for two, are about 1.2 × 1.5 m. The door opens outward, and bathers shower next door.
+A sauna seats one person per 600 mm of `BENCH`. Its benches step down from the wall in two tiers, often three. The upper bench is 500–600 mm deep (Harvia makes them 500 or 600 mm, and 600–900 mm is room to lie on), its top about 1–1.1 m up, with the ceiling at most 1.2 m above it (Harvia). The lower bench is 400–500 mm deep (Harvia from 400 mm), about 410–460 mm lower: bathers on the upper bench put their feet on it, and climb up from it. PlanDL draws the upper bench 1000 mm up and the lower one 550 mm, and with `TIERS=3` the tiers at 1150, 700 and a 250 mm footstep; a sauna `BENCH` is 1050 mm deep, the lower bench taking 450 mm and the upper the rest, at least 500 mm (`BENCH_TOO_SHALLOW`). The `HEATER` keeps its safety distance free in front, where no bench may stand. Heater manuals give it model by model, from 50 mm (Saunum Spa Session) to 870 mm (Helo Himalaya); PlanDL keeps 500 mm, so write your heater's figure with `CLEARANCE`. The smallest home saunas, for two, are about 1.2 × 1.5 m. The door opens outward, and bathers shower next door.
 
 A `POOL` keeps a deck clear round the water, so nobody walks or lies at its very edge. US public-pool codes ask a continuous deck at least 4 ft (1.2 m) wide (for example Idaho 16.02.14, Massachusetts 105 CMR 435.13, Oklahoma 310:315-7-6), and a home pool keeps as much where people walk.
 

@@ -250,6 +250,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   steps?: FurnitureEnd;
   /** TREE or BUSH TYPE, as written; omitted for the default, DECIDUOUS. */
   plantType?: PlantType;
+  /** BENCH TIERS=n, as written: how many tiers of benches it has, the upper one against the wall. */
+  tiers?: number;
   /** TOILET TYPE=SQUAT: a squat pan; omitted for the default, SEATED. */
   toiletType?: "SQUAT";
   /** MIRROR TALL=TRUE: a full-length mirror, hung low enough to see yourself head to foot. */
@@ -608,6 +610,11 @@ export interface ResolvedFurniture {
   plantType?: PlantType;
   /** TOILET TYPE=SQUAT: a squat pan in the floor. Omitted for a seated toilet. */
   toiletType?: "SQUAT";
+  /**
+   * BENCH: how many tiers it has, 2 or 3, the upper one against the wall and each lower one in front of it (TIERS, or 2
+   * in a SAUNA). Omitted for a bench of one tier, the default outside a sauna.
+   */
+  tiers?: number;
   /** MIRROR TALL=TRUE: a full-length mirror, from MIRROR_TALL_BOTTOM up. Omitted for one hung over a basin or a chest. */
   tall?: boolean;
   /**

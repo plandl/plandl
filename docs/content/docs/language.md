@@ -137,11 +137,19 @@ A post is as solid as a wall: furniture on one is `FURNITURE_OVERLAP`, and a pos
 ```plandl
 ROOM NAME=Sauna TYPE=SAUNA X=[2,3] Y=[1,2]
 DOOR BETWEEN=[Sauna,Washroom] WIDTH=700mm
-BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2.4m
-HEATER WALL=Sauna_LEFT OFFSET=1.6m PADDING=100mm WIDTH=450mm
+BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2m
+HEATER WALL=Sauna_RIGHT OFFSET=2.15m PADDING=100mm WIDTH=450mm
 ```
 
-A sauna is a `ROOM` with `TYPE=SAUNA`. It needs a `BENCH` and a `HEATER`, the sauna heater or stove, and no window. Its door opens outward, out of the sauna, so a bather who faints against it cannot block it: list the sauna first in `BETWEEN`, and the door swings into the other space. Bathers shower before and after, so a space next to the sauna, through one of its doors or openings, should have a `SHOWER`. The heater keeps its safety distance free in front of it, 500 mm unless you write the figure from its manual with `CLEARANCE`, and no bench may stand there. `plandl check` warns when a door swings into a sauna (`SAUNA_DOOR_OPENS_IN`), when no shower is next door (`SAUNA_NO_SHOWER`), when the bench or heater is missing, and when the sauna is smaller than 1.8 m² or 1.2 m wide. A `HEATER` anywhere but a sauna is `MISPLACED_FIXTURE`. A door from a hall that swings into the hall, as a sauna door must, is not `DOOR_INTO_CORRIDOR`.
+A sauna is a `ROOM` with `TYPE=SAUNA`. It needs a `BENCH` and a `HEATER`, the sauna heater or stove, and no window. Its door opens outward, out of the sauna, so a bather who faints against it cannot block it: list the sauna first in `BETWEEN`, and the door swings into the other space. Bathers shower before and after, so a space next to the sauna, through one of its doors or openings, should have a `SHOWER`. The heater keeps its safety distance free in front of it, 500 mm unless you write the figure from its manual with `CLEARANCE`, and no tier of a bench may stand there. `plandl check` warns when a door swings into a sauna (`SAUNA_DOOR_OPENS_IN`), when no shower is next door (`SAUNA_NO_SHOWER`), when the bench or heater is missing, and when the sauna is smaller than 1.8 m² or 1.2 m wide. A `HEATER` anywhere but a sauna is `MISPLACED_FIXTURE`. A door from a hall that swings into the hall, as a sauna door must, is not `DOOR_INTO_CORRIDOR`.
+
+A sauna's benches step down from the wall in tiers, so a `BENCH` in a sauna has two unless `TIERS` says otherwise: an upper bench against the wall, 1 m up where the heat is, and a lower bench in front of it, 550 mm up, where bathers on the upper bench put their feet and from which they climb up. `TIERS=3` adds a footstep in front, for a taller sauna (the tiers 1150, 700 and 250 mm up), and `TIERS=1` is a single bench, as a `BENCH` is anywhere else. `DEPTH` covers every tier: the lower bench takes 450 mm, a footstep 400 mm, and the upper bench the rest. Without `DEPTH` a sauna bench is 1050 mm deep, 1450 mm with three tiers. The ceiling is best 1.1–1.2 m above the upper bench.
+
+```plandl
+BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2.3m TIERS=3 DEPTH=1.5m
+```
+
+`check` warns when the upper bench is left less than 500 mm deep behind the tiers in front of it (`BENCH_TOO_SHALLOW`), and when the sauna is too shallow for the tiers and the 600 mm in front of the lowest one, where bathers sit with their feet down and step up: `CLEARANCE_INTO_WALL` then gives the `DEPTH`, or the number of `TIERS`, that fits.
 
 ### Swimming pools
 
