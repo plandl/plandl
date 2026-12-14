@@ -1,6 +1,6 @@
 import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
 import { BUSH_TYPES, DOOR_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "../types.js";
-import { TERRACE_ROOF_TYPE } from "../defaults.js";
+import { MAX_BENCH_TIERS, TERRACE_ROOF_TYPE } from "../defaults.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
 import type { Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureType, HalfCorner, InferredProperties, ParameterValue, ParseResult, PlanDocument, PlanRotation, RoofType, RoomType, Scalar, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
 import { TERRACE_TYPES } from "../types.js";
@@ -93,6 +93,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "ISLAND") return { explicit: [...FURNITURE_FIELDS, "STOOLS", "SEATS"], inferred: ["DEPTH"] };
   if (command === "MIRROR") return { explicit: [...FURNITURE_FIELDS, "TALL"], inferred: ["DEPTH"] };
   if (command === "TOILET") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
+  if (command === "BENCH") return { explicit: [...FURNITURE_FIELDS, "TIERS"], inferred: ["DEPTH"] };
   // A TREE or BUSH is round, WIDTH across, so it takes no DEPTH; TYPE says what kind it is.
   if (command === "TREE" || command === "BUSH") return { explicit: [...FURNITURE_FIELDS.filter((field) => field !== "DEPTH"), "TYPE"], inferred: [] };
   if ((FURNITURE_TYPES as readonly string[]).includes(command)) return { explicit: FURNITURE_FIELDS, inferred: ["DEPTH"] };
@@ -886,6 +887,11 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   if (fields.SEATS !== undefined && fields.STOOLS === undefined) {
     parser.error("MISSING_PARAMETER", "ISLAND SEATS is how many stools stand at it: write STOOLS=FRONT or STOOLS=BACK too, the side they stand at.", keywordToken);
   }
+  // BENCH TIERS=1|2|3: a sauna's tiers of benches, the upper one against the wall; 2 in a SAUNA, 1 elsewhere.
+  const tiers = scalar(fields.TIERS);
+  if (fields.TIERS !== undefined && (!tiers || tiers.unit !== undefined || !Number.isInteger(tiers.value) || tiers.value < 1 || tiers.value > MAX_BENCH_TIERS)) {
+    invalid("TIERS", `1, 2 or ${MAX_BENCH_TIERS}, how many tiers of benches step down from the wall: TIERS=2, an upper bench and a lower one in front of it, is a sauna's default, TIERS=1 a single bench`);
+  }
   // MIRROR TALL=TRUE: a full-length mirror, hung from low on the wall; without it, one over a basin or a chest.
   const tall = stringValue(fields.TALL);
   if (fields.TALL !== undefined && tall !== "TRUE" && tall !== "FALSE") invalid("TALL", "TRUE or FALSE: TRUE makes a full-length mirror");
@@ -918,6 +924,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     ...(toiletType === "SQUAT" ? { toiletType: "SQUAT" as const } : {}),
     ...(stools === "FRONT" || stools === "BACK" ? { stools } : {}),
     ...(seats ? { seats } : {}),
+    ...(tiers ? { tiers: tiers.value } : {}),
     ...(tall === "TRUE" ? { tall: true } : {}),
     inferred,
     location
