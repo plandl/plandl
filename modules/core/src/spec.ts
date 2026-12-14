@@ -42,7 +42,9 @@ import {
   PASSAGE_CLEARANCE,
   POOL_DECK,
   POOL_SOURCE,
+  SAUNA_BENCH,
   SAUNA_SOURCE,
+  defaultDepth,
   SHOWER_SHAPE_RULES,
   SHOWER_SHAPE_SOURCE,
   OVAL_TABLE_DEPTH,
@@ -67,7 +69,7 @@ import {
   WARDROBE_WALL_GAP,
   WINDOW_CLEARANCE
 } from "./defaults.js";
-import { HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS, TREE_FORMS } from "./heights.js";
+import { SAUNA_TIER_RISE, SAUNA_UPPER_BENCH, HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS, TREE_FORMS } from "./heights.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
 import { BUSH_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, TREE_TYPES } from "./types.js";
@@ -187,6 +189,7 @@ POOL ... [STEPS=START|END]
 ISLAND ... [STOOLS=FRONT|BACK] [SEATS=n]
 MIRROR ... [TALL=TRUE]
 TOILET ... [TYPE=${TOILET_TYPES.join("|")}]
+BENCH ... [TIERS=1|2|3]
 TREE|BUSH WALL=PlotName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (round: no DEPTH)
 TREE ... [TYPE=${TREE_TYPES.join("|")}]
 BUSH ... [TYPE=${BUSH_TYPES.join("|")}]
@@ -370,10 +373,10 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   saunas: `SAUNAS, POOLS AND GARAGES
 - ROOM ... TYPE=SAUNA is a sauna, with a BENCH and a HEATER (a sauna heater) inside:
     ROOM NAME=Sauna TYPE=SAUNA X=[2,3] Y=[1,2]
-    BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2.4m
-    HEATER WALL=Sauna_LEFT OFFSET=1.6m PADDING=100mm WIDTH=450mm
+    BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2m
+    HEATER WALL=Sauna_RIGHT OFFSET=2.15m PADDING=100mm WIDTH=450mm
     DOOR BETWEEN=[Sauna,Washroom] WIDTH=700mm
-  A sauna door opens outward, so list the sauna first in BETWEEN.
+  Its BENCH has two tiers, ${defaultDepth("BENCH", 2)}mm deep (see FURNITURE). A sauna door opens outward, so list the sauna first in BETWEEN.
 - POOL is a swimming pool, placed like furniture: WIDTH along its wall, DEPTH out from it (the water). Outdoors it
   stands on a TERRACE, indoors in a ROOM without TYPE (a pool hall). It may stand against a wall; give it PADDING for a
   deck behind. STEPS=START|END draws entry steps across that end; without STEPS it has a ladder.
@@ -563,8 +566,15 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
     MIRROR WALL=Bathroom_LEFT OFFSET=200mm WIDTH=600mm
     MIRROR WALL=Hall_RIGHT OFFSET=1.2m WIDTH=500mm TALL=TRUE
   A mirror hangs indoors, in any room, and never in front of a window or across a door or opening on its wall.
-- BENCH is a bench, also a sauna's bench; HEATER is a sauna heater. POOL, TREE, BUSH, FLOWERS and BARBECUE are
-  described under SAUNAS, POOLS AND GARAGES and GARDENS.`
+- BENCH is a slatted bench, in a hall, on a terrace or in the garden. In a SAUNA it has ${SAUNA_BENCH.tiers} tiers unless TIERS says
+  otherwise: an upper bench against the wall, ${SAUNA_UPPER_BENCH[2]}mm up where the heat is, and a lower bench in front of it, ${SAUNA_UPPER_BENCH[2]! - SAUNA_TIER_RISE}mm up,
+  where bathers on the upper one put their feet and from which they climb up. TIERS=3 adds a footstep in front (the
+  tiers ${SAUNA_UPPER_BENCH[3]}, ${SAUNA_UPPER_BENCH[3]! - SAUNA_TIER_RISE} and ${SAUNA_UPPER_BENCH[3]! - 2 * SAUNA_TIER_RISE}mm up, for a taller sauna); TIERS=1 is a single bench, the default anywhere else.
+  DEPTH covers every tier: the lower bench takes ${SAUNA_BENCH.lower[0]}mm, a footstep ${SAUNA_BENCH.lower[1]}mm, and the upper bench the rest, at
+  least ${SAUNA_BENCH.upperMin}mm. Without DEPTH a bench is ${defaultDepth("BENCH", 1)}mm deep in one tier, ${defaultDepth("BENCH", 2)}mm in two, ${defaultDepth("BENCH", 3)}mm in three. The ceiling is
+  best 1.1-1.2m above the upper bench. HEATER is a sauna heater. POOL, TREE, BUSH, FLOWERS and BARBECUE are described
+  under SAUNAS, POOLS AND GARAGES and GARDENS.
+    BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2m TIERS=3`
 };
 
 export const PLANDL_SPEC = `PlanDL ${SPEC_VERSION}\n\n${LANGUAGE_INTRO}\n\n${Object.values(LANGUAGE).join("\n\n")}\n`;
@@ -646,7 +656,7 @@ ${roomRules}
   GARAGE or carport to the outside or a terrace (GARAGE_DOOR_MISPLACED).
 - A SAUNA needs a BENCH and a HEATER and no window. Its door opens outward, out of the sauna (SAUNA_DOOR_OPENS_IN
   otherwise), and a space next to it, through its doors, has a SHOWER (SAUNA_NO_SHOWER). The HEATER keeps its safety
-  distance free in front (${HEATER_SAFETY_DISTANCE}mm; CLEARANCE= from the heater's manual): no BENCH there.
+  distance free in front (${HEATER_SAFETY_DISTANCE}mm; CLEARANCE= from the heater's manual): no tier of a BENCH there.
 - A POOL keeps a ${POOL_DECK}mm deck clear on its front and both ends, nothing behind. In a typed room or a carport it is
   MISPLACED_FIXTURE.
 - Give a CAR PADDING for the walk across its nose; against a house wall it counts from the wall's outer face.`,
@@ -694,6 +704,9 @@ ${roomRules}
 - A TOILET's activity space is ${FURNITURE_CLEARANCES.TOILET.minWidth}mm wide, centred on it, wider than the toilet: a side wall that cuts it off is
   CLEARANCE_INTO_WALL, which gives the OFFSET that centres it. A squat toilet (TYPE=SQUAT) keeps that width beside the
   pan too, back to its wall, so it stands at least ${(SQUAT_TOILET_CLEARANCE.minWidth! - SQUAT_TOILET.width) / 2}mm from a side wall when ${SQUAT_TOILET.width}mm wide.
+- A BENCH in tiers leaves its upper bench at least ${SAUNA_BENCH.upperMin}mm deep behind the tiers in front of it (BENCH_TOO_SHALLOW), and
+  keeps ${FURNITURE_CLEARANCES.BENCH.depth}mm clear in front of its lowest tier: where the room is too shallow for that, CLEARANCE_INTO_WALL says
+  how deep it may be, or how many tiers fit.
 - BED nightstands count as part of the bed for overlaps and clearances.`,
 
   clearances: `CLEARANCES

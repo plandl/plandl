@@ -1,0 +1,40 @@
+VERSION 1.0
+# Living room furniture: three living rooms, one kind of sofa each, and a dining room, off one hall.
+GRID LINES_X=[4.6m,5.8m,10.4m] LINES_Y=[4.4m,8.8m]
+ROOM NAME=Hall TYPE=CIRCULATION X=[1,2] Y=[0,2]
+ROOM NAME=Corner LABEL="Corner sofa" TYPE=LIVING X=[0,1] Y=[0,1]
+ROOM NAME=Chaise LABEL="Chaise sofa" TYPE=LIVING X=[2,3] Y=[0,1]
+ROOM NAME=Classic LABEL="Sofa and armchairs" TYPE=LIVING X=[0,1] Y=[1,2]
+ROOM NAME=Dining TYPE=DINING X=[2,3] Y=[1,2]
+DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=1m AT=CENTER
+DOOR BETWEEN=[Hall,Corner] WIDTH=900mm
+DOOR BETWEEN=[Hall,Chaise] WIDTH=900mm
+DOOR BETWEEN=[Hall,Classic] WIDTH=900mm
+OPENING BETWEEN=[Hall,Dining] WIDTH=1.2m
+WINDOW WALL=Corner_BOTTOM OFFSET=2.2m WIDTH=1.6m
+WINDOW WALL=Chaise_BOTTOM OFFSET=1m WIDTH=1.6m
+WINDOW WALL=Classic_TOP OFFSET=1.4m WIDTH=1.6m
+WINDOW WALL=Dining_TOP OFFSET=1.5m WIDTH=1.6m
+WINDOW WALL=Dining_RIGHT OFFSET=1.4m WIDTH=1.4m
+
+# A corner sofa: WIDTH is its whole length on the wall, and CORNER=START turns a second seated side along the
+# bottom wall, RETURN (1700mm by default) out from the wall. Put its CORNER end in the room's corner.
+SOFA WALL=Corner_LEFT OFFSET=0mm PADDING=100mm WIDTH=2.8m CORNER=START
+# A TV stand keeps a 1200mm viewing zone in front: face it with the sofa, 2-3m from the screen.
+TV_STAND WALL=Corner_RIGHT OFFSET=1.3m WIDTH=1.4m
+ARMCHAIR WALL=Corner_TOP OFFSET=300mm WIDTH=850mm
+
+# A sofa with a chaise longue at its START end, RETURN 1600mm by default.
+SOFA WALL=Chaise_RIGHT OFFSET=0mm PADDING=100mm WIDTH=2.8m CHAISE=START
+TV_STAND WALL=Chaise_LEFT OFFSET=1.4m WIDTH=1.4m
+
+# A plain sofa, 900mm deep, under the window, with an armchair either side, and the TV across from it.
+SOFA WALL=Classic_TOP OFFSET=1.1m PADDING=100mm WIDTH=2.2m
+ARMCHAIR WALL=Classic_LEFT OFFSET=1.6m WIDTH=850mm
+ARMCHAIR WALL=Classic_RIGHT OFFSET=2.4m WIDTH=850mm
+TV_STAND WALL=Classic_BOTTOM OFFSET=1.4m WIDTH=1.6m
+
+# A table for eight: chairs at the front and back, one per 650mm of WIDTH, and at each end, with 1.1m clear all
+# round to pull them out. The table shapes page has round and oval tables. A low cabinet stands as a sideboard.
+TABLE WALL=Dining_TOP OFFSET=1.4m PADDING=1.1m WIDTH=1.8m
+CABINET WALL=Dining_BOTTOM OFFSET=2.4m WIDTH=1.6m DEPTH=450mm

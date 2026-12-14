@@ -2,6 +2,7 @@
 title: Square three-bedroom house
 seoTitle: "Square three-bedroom house: one-storey floor plan"
 description: "A square single-storey PlanDL house on a fenced plot: three bedrooms (one a study), two bathrooms, an island kitchen and a terrace."
+weight: 31
 aliases:
   - /reference-house/
   - /examples/reference-house/

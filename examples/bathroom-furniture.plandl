@@ -1,0 +1,42 @@
+VERSION 1.0
+# Bathroom furniture: a family bathroom, a WC with a squat toilet, a shower room and a sauna, off one hall.
+# TOILET, SHOWER and BATHTUB belong in a BATHROOM or a WC. A BATHROOM needs a SINK and a SHOWER or a BATHTUB.
+GRID LINES_X=[3.2m,4.6m,7m] LINES_Y=[2.4m,5.2m]
+ROOM NAME=Hall TYPE=CIRCULATION X=[1,2] Y=[0,2]
+ROOM NAME=Bathroom TYPE=BATHROOM X=[0,1] Y=[1,2]
+ROOM NAME=WC TYPE=WC X=[0,1] Y=[0,1]
+ROOM NAME=ShowerRoom LABEL="Shower room" TYPE=BATHROOM X=[2,3] Y=[0,1]
+ROOM NAME=Sauna TYPE=SAUNA X=[2,3] Y=[1,2]
+DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=1m AT=CENTER
+DOOR BETWEEN=[Hall,Bathroom] WIDTH=800mm
+DOOR BETWEEN=[Hall,WC] WIDTH=800mm AT=END
+DOOR BETWEEN=[Hall,ShowerRoom] WIDTH=800mm
+# A sauna door opens outward, so list the sauna first. The room it opens into has the shower a sauna needs.
+DOOR BETWEEN=[Sauna,ShowerRoom] WIDTH=700mm
+WINDOW WALL=Bathroom_LEFT OFFSET=1.2m WIDTH=1m
+WINDOW WALL=WC_BOTTOM OFFSET=1.8m WIDTH=600mm
+
+# A bath along the top wall, a seated toilet beside it with its 800mm-wide activity space, a basin with a mirror
+# over it, and a washing machine. A MIRROR takes no floor: it hangs over the basin, about as wide.
+BATHTUB WALL=Bathroom_TOP OFFSET=0mm WIDTH=1.7m
+TOILET WALL=Bathroom_TOP OFFSET=2.1m WIDTH=500mm
+SINK WALL=Bathroom_LEFT OFFSET=100mm WIDTH=600mm DEPTH=450mm
+MIRROR WALL=Bathroom_LEFT OFFSET=100mm WIDTH=600mm
+WASHER WALL=Bathroom_BOTTOM OFFSET=1.1m WIDTH=600mm
+
+# A squat toilet: a pan set in the floor, its hooded end toward the wall, with a footrest each side. It keeps 800mm
+# clear beside it right back to the wall, so it stands at least 175mm from a side wall. A small basin by the door.
+TOILET WALL=WC_TOP OFFSET=500mm WIDTH=450mm TYPE=SQUAT
+SINK WALL=WC_BOTTOM OFFSET=600mm WIDTH=500mm DEPTH=400mm
+MIRROR WALL=WC_BOTTOM OFFSET=600mm WIDTH=500mm
+
+# A shower tray with a door along its front, a basin and a mirror. The shaped enclosures, quadrant, pentagon,
+# corner and walk-in, are on the shower shapes page.
+SHOWER WALL=ShowerRoom_TOP OFFSET=1.4m WIDTH=900mm
+SINK WALL=ShowerRoom_BOTTOM OFFSET=1.2m WIDTH=600mm DEPTH=450mm
+MIRROR WALL=ShowerRoom_BOTTOM OFFSET=1.2m WIDTH=600mm
+
+# A SAUNA needs a BENCH and a HEATER, and no window. In a sauna a BENCH has two tiers, 1050mm deep: an upper bench
+# against the wall and a lower one in front of it (TIERS=1 for a single bench). The heater keeps 500mm in front free.
+BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2.3m
+HEATER WALL=Sauna_RIGHT OFFSET=200mm PADDING=100mm WIDTH=450mm

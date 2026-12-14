@@ -1,0 +1,35 @@
+VERSION 1.0
+# Hall, utility and storage furniture: an entrance hall, a utility room and a pantry, by the living room.
+GRID LINES_X=[2.2m,5.6m] LINES_Y=[1.8m,3.6m,8m]
+ROOM NAME=Hall TYPE=CIRCULATION X=[0,1] Y=[0,2]
+ROOM NAME=Utility TYPE=UTILITY X=[1,2] Y=[0,1]
+ROOM NAME=Pantry TYPE=STORAGE X=[1,2] Y=[1,2]
+ROOM NAME=Living LABEL="Living room" TYPE=LIVING X=[0,2] Y=[2,3]
+DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=1m
+DOOR BETWEEN=[Hall,Utility] WIDTH=800mm
+DOOR BETWEEN=[Hall,Pantry] WIDTH=800mm AT=END
+OPENING BETWEEN=[Hall,Living] WIDTH=900mm AT=END
+WINDOW WALL=Living_TOP OFFSET=1.8m WIDTH=2m
+WINDOW WALL=Utility_BOTTOM OFFSET=1.2m WIDTH=600mm
+
+# Inside the front door: a row of coat HOOKS on the wall, 1600mm up, over a SHOE_BENCH to sit on. A SHOE_BENCH or a
+# BENCH may stand under hooks on the same wall; the hooks keep 700mm in front for the coats and the one taking one.
+HOOKS WALL=Hall_LEFT OFFSET=1m WIDTH=1m
+SHOE_BENCH WALL=Hall_LEFT OFFSET=1m WIDTH=1m
+# A coat cupboard, a shallow WARDROBE: it is never under 600mm deep.
+WARDROBE WALL=Hall_LEFT OFFSET=2.2m WIDTH=1.2m DEPTH=600mm
+# A full-length mirror by the way out, with nothing in front of it.
+MIRROR WALL=Hall_TOP OFFSET=200mm WIDTH=500mm TALL=TRUE
+
+# A utility room: a washing machine and a tumble dryer (both WASHER) side by side, a utility sink and a cupboard.
+WASHER WALL=Utility_RIGHT OFFSET=0mm WIDTH=600mm
+WASHER WALL=Utility_RIGHT OFFSET=600mm WIDTH=600mm
+SINK WALL=Utility_BOTTOM OFFSET=1.8m WIDTH=600mm DEPTH=500mm
+CABINET WALL=Utility_TOP OFFSET=900mm WIDTH=600mm DEPTH=400mm
+
+# A pantry: shelves are CABINETs, here 400mm deep, along two walls that meet in the corner.
+CABINET WALL=Pantry_TOP OFFSET=900mm WIDTH=2.4m DEPTH=400mm
+CABINET WALL=Pantry_RIGHT OFFSET=0mm WIDTH=1.3m DEPTH=400mm
+
+SOFA WALL=Living_TOP OFFSET=1.9m PADDING=100mm WIDTH=2.2m
+TV_STAND WALL=Living_BOTTOM OFFSET=2.2m WIDTH=1.6m

@@ -88,7 +88,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   DISHWASHER: "450-600mm",
   LOUNGER: "650-750mm; a sun lounger for a terrace",
   CAR: "1700-1900mm across the car, mirrors not counted; it parks nose to its wall, so DEPTH is its length: 4200mm small, 4700mm family, 5000mm large",
-  BENCH: "600mm a person; a sauna's upper bench 500-600mm deep, 600-900mm to lie on",
+  BENCH: "600mm a person; in a SAUNA two tiers by default (TIERS), 1050mm deep: an upper bench 600mm deep (500-600mm, 600-900mm to lie on) and a lower one 450mm in front of it",
   HEATER: "400-500mm; a sauna heater (stove), only in a SAUNA",
   POOL: "the water: 6000-10000mm long, 3000-5000mm DEPTH; a plunge pool 2000-3000mm",
   TREE: "the crown across, by TYPE: DECIDUOUS 3000-5000mm a small garden tree (rowan, crab apple), 6000-10000mm a large one (oak, maple); CONIFER 2500-4000mm; BIRCH 3000-4000mm; FRUIT 2500-4000mm; PALM 3000-5000mm",
@@ -298,7 +298,7 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   DISHWASHER: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and to load it" },
   LOUNGER: { depth: 600, front: false, ends: true, reason: "beside it on both sides, to get on and off" },
   CAR: { depth: 700, front: false, back: true, ends: true, reason: "beside both long sides where the doors open, to get in and out, and across its nose, between it and its wall, to walk round it; nothing behind its tail, where it drives in" },
-  BENCH: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
+  BENCH: { depth: 600, front: true, reason: "in front, for legs and to stand up; in front of a sauna bench's lowest tier, to sit there with your feet down and to step up" },
   HEATER: { depth: HEATER_SAFETY_DISTANCE, front: true, reason: "in front: the heater's safety distance, kept free of benches and anything else that burns; heaters ask 50-870mm, so write CLEARANCE= from your heater's manual" },
   POOL: { depth: POOL_DECK, front: true, ends: true, reason: "a deck on the front and at both ends, with the corners: public-pool codes ask 4ft (1.2m) of clear deck round the water; none behind it, so it may stand against a wall or at the edge of a terrace" },
   TREE: { depth: 0, front: false, reason: "none: its crown is overhead and only its trunk stands on the ground, so furniture may stand under it, but not a BARBECUE" },
@@ -313,11 +313,59 @@ export function clearanceRule(item: { type: FurnitureType; toiletType?: ToiletTy
 }
 
 /**
- * Saunas. A sauna seats about one person per 600mm of bench, on an upper bench 500-600mm deep (Harvia's interiors
- * use 500 or 600mm, a lower step 400mm). The heater keeps a safety distance in front, free of the benches, as its
+ * Saunas. A sauna seats about one person per 600mm of bench, on benches in tiers (SAUNA_BENCH): an upper bench
+ * 500-600mm deep (Harvia's interiors use 500 or 600mm) and a lower one 400-500mm deep in front of it. The heater keeps a safety distance in front, free of the benches, as its
  * manual gives: 50-870mm depending on the model, about 500mm for a usual 6-9kW wall heater.
  */
-export const SAUNA_SOURCE = "a sauna seats one person per 600mm of BENCH, on an upper bench 500-600mm deep (Harvia's interiors use 500 or 600mm). The HEATER keeps its safety distance free in front, as its manual gives: 50-870mm depending on the model, 500mm here; write CLEARANCE= for your heater. The smallest home saunas, for two, are about 1.2 x 1.5m. The door opens outward and has no lock, so a bather who faints against it cannot block it, and bathers shower before and after, next door";
+export const SAUNA_SOURCE = "a sauna seats one person per 600mm of BENCH. Its benches step down from the wall in two tiers, often three: an upper bench 500-600mm deep (Harvia makes them 500 or 600mm; 600-900mm to lie on), its top about 1-1.1m up with the ceiling 1.1-1.2m above it (Harvia: at most 1.2m), and a lower bench 400-500mm deep (Harvia from 400mm) about 410-460mm below it, where bathers on the upper one put their feet and from which they climb up; a third tier is a footstep. The HEATER keeps its safety distance free in front, as its manual gives: 50-870mm depending on the model, 500mm here; write CLEARANCE= for your heater. The smallest home saunas, for two, are about 1.2 x 1.5m. The door opens outward and has no lock, so a bather who faints against it cannot block it, and bathers shower before and after, next door";
+
+/** BENCH TIERS: at most this many tiers of benches, an upper bench, a lower bench and a footstep. */
+export const MAX_BENCH_TIERS = 3;
+/**
+ * A sauna's benches in tiers (BENCH TIERS), from the wall out: the upper bench, where the heat is, then a lower bench in
+ * front of it, where bathers on the upper one put their feet and from which they climb up, and with three tiers a
+ * footstep in front of that. Harvia makes upper benches 500 or 600mm deep and lower ones from 400mm; guides ask at
+ * least 500mm (20in) to sit on the upper bench and 600mm or more to lie on it, and 400-500mm for a lower one. A
+ * BENCH's DEPTH covers every tier: the lower tiers keep their depths here and the upper bench takes the rest.
+ */
+export const SAUNA_BENCH = Object.freeze({
+  /** The upper bench's usual depth, and the least to sit on, mm. */
+  upper: 600,
+  upperMin: 500,
+  /** The tiers in front of it, from the wall out: the lower bench, then a footstep, mm deep. */
+  lower: [450, 400] as readonly number[],
+  /** How many tiers a BENCH in a SAUNA has when TIERS is not written. */
+  tiers: 2
+});
+
+/** How many tiers a BENCH has: TIERS as written, else 2 in a SAUNA and 1 anywhere else. Other furniture has one. */
+export function benchTiers(type: FurnitureType, written: number | undefined, roomType: RoomType | undefined): number {
+  if (type !== "BENCH") return 1;
+  return written ?? (roomType === "SAUNA" ? SAUNA_BENCH.tiers : 1);
+}
+
+/** The depth of the tiers in front of a tiered bench's upper one, together, mm: 0 for a bench of one tier. */
+export function lowerTiersDepth(tiers: number): number {
+  return SAUNA_BENCH.lower.slice(0, Math.max(0, tiers - 1)).reduce((sum, depth) => sum + depth, 0);
+}
+
+/** A piece's DEPTH when none is written: FURNITURE_DEPTHS, and for a bench in tiers the depth of all its tiers. */
+export function defaultDepth(type: FurnitureType, tiers = 1): number {
+  return type === "BENCH" && tiers > 1 ? SAUNA_BENCH.upper + lowerTiersDepth(tiers) : FURNITURE_DEPTHS[type];
+}
+
+/**
+ * The depth of each tier of a bench DEPTH deep, from the wall out: the lower tiers keep theirs (SAUNA_BENCH.lower) and
+ * the upper bench takes the rest. On a bench too shallow for that (BENCH_TOO_SHALLOW), every tier gives way in step.
+ */
+export function benchTierDepths(depth: number, tiers: number): number[] {
+  if (tiers <= 1) return [depth];
+  const lower = SAUNA_BENCH.lower.slice(0, tiers - 1);
+  const rest = depth - lowerTiersDepth(tiers);
+  if (rest >= SAUNA_BENCH.upperMin * 0.6) return [rest, ...lower];
+  const scale = depth / defaultDepth("BENCH", tiers);
+  return [SAUNA_BENCH.upper * scale, ...lower.map((tier) => tier * scale)];
+}
 
 /**
  * Carports and cars. A CAR is a typical family car, 1.8m across without mirrors and 4.7m long (VW Golf 4.28 x 1.79m,

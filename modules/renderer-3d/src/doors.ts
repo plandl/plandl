@@ -2,7 +2,7 @@ import type { Solid } from "./scene.js";
 
 // Which doors stand open in the 3D view. Every door of a house that opens and shuts (a hinged door, a garage door or a
 // French window's leaves, not a gate) stands shut from outside and open while walking, and a car's or a wardrobe's doors
-// stand shut, until a reader clicks a handle: from then on the door keeps the state they gave it, from outside and walking alike.
+// stand shut, until a reader clicks one, its leaf or a handle: from then on the door keeps the state they gave it, from outside and walking alike.
 // Plain data, so it is tested without a browser.
 
 /** How long a door takes to swing open or shut, ms. */
