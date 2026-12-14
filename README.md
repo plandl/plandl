@@ -53,6 +53,8 @@ In Claude Code, install it as a plugin instead. The plugin adds the skill and th
 /plugin install plandl --marketplace plandl/plandl
 ```
 
+The same repository installs as a Gemini CLI extension (`gemini extensions install https://github.com/plandl/plandl`), and carries plugin manifests for Cursor and Codex, each with the skill and the MCP server.
+
 The MCP server works on its own too: add `https://plandl.com/mcp` as a remote MCP server in any client. Its privacy policy is at [plandl.com/privacy](https://plandl.com/privacy).
 
 See [AI agents](https://plandl.org/docs/ai-agents/).

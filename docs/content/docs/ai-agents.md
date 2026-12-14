@@ -19,6 +19,16 @@ The skill is listed on [skills.sh](https://skills.sh/plandl/plandl). The [`skill
 
 The skill tells the agent to use it for floor plans, house and apartment layouts, and `.plandl` files, and keeps itself short: one example plan and the commands. For the language it sends the agent to `npx plandl spec`, so it always reads the specification of the [`plandl` package](https://www.npmjs.com/package/plandl) it runs.
 
+### As a plugin
+
+The repository is also a plugin, which adds the skill and the [plandl.com MCP server](https://plandl.com/mcp) (load, save, check and render plans, with no sign-in):
+
+- **Claude Code:** `/plugin install plandl --marketplace plandl/plandl`
+- **Gemini CLI:** `gemini extensions install https://github.com/plandl/plandl`
+- **Cursor and Codex:** the repository carries a Cursor plugin (`.cursor-plugin/plugin.json`) and a portable Agent Plugins manifest (`plugin.json` and `mcp.json`), which Codex reads.
+
+A plugin updates when a new version of the `plandl` package is released.
+
 ## Reading the specification
 
 The whole specification is about 72 KB. That is too much for one read: Claude Code, for one, saves a tool result that large to a file and the agent has to search it. So an agent reads it in parts:

@@ -25,7 +25,8 @@
     "site:plans": "node scripts/upload-plans.mjs",
     "site:clips": "node scripts/capture-home-clips.mjs",
     "packages:check": "npm run package:build && node scripts/check-packages.mjs",
-    "release": "node scripts/release.mjs"
+    "release": "node scripts/release.mjs",
+    "gen:manifests": "node scripts/gen-manifests.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

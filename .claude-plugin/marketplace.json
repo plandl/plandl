@@ -16,7 +16,16 @@
       "repository": "https://github.com/plandl/plandl",
       "license": "MIT",
       "category": "design",
-      "keywords": ["floor-plan", "architecture", "mcp"]
+      "keywords": [
+        "floor-plan",
+        "floorplan",
+        "architecture",
+        "house",
+        "layout",
+        "dsl",
+        "svg",
+        "mcp"
+      ]
     }
   ]
 }
