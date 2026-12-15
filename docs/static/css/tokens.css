@@ -18,8 +18,8 @@
   --color-glyph-1: oklch(89% 0.025 254); --color-glyph-2: oklch(81% 0.045 255); --color-glyph-3: oklch(70% 0.085 256); --color-glyph-4: oklch(60% 0.13 257);
   --color-graphite-glyph-1: oklch(33% 0.03 262); --color-graphite-glyph-2: oklch(41% 0.05 260); --color-graphite-glyph-3: oklch(53% 0.1 258);
   --color-key-face: oklch(99.4% 0.003 250); --color-key-edge: oklch(80% 0.016 254);
-  --font-display: "Familjen Grotesk", system-ui, sans-serif; --font-body: "IBM Plex Sans", system-ui, sans-serif;
-  --font-outlier: "JetBrains Mono", ui-monospace, monospace;
+  --font-display: "Familjen Grotesk", "Familjen Arial", "Familjen Roboto", system-ui, sans-serif; --font-body: "IBM Plex Sans", "Plex Arial", "Plex Roboto", system-ui, sans-serif;
+  --font-outlier: "JetBrains Mono", "JetBrains Fallback", ui-monospace, monospace;
   --radius-card: 8px; --radius-input: 6px; --radius-pill: 999px;
   --cell-w: 8px; --cell-h: 16px; --cut: 8px; --cut-l: 16px;
   --rule-hair: 1px; --shadow-card: 0 1px 2px oklch(21% 0.028 262 / 0.06);
@@ -39,7 +39,10 @@
   --color-code-command: oklch(79% 0.12 254); --color-code-furniture: oklch(82% 0.09 205); --color-code-infer: oklch(78% 0.13 345);
   --color-code-constant: oklch(80% 0.1 300); --color-code-number: oklch(83% 0.11 155); --color-code-string: oklch(84% 0.1 80);
   --color-code-parameter: oklch(74% 0.045 256); --color-code-punctuation: oklch(66% 0.03 258);
-  --content-measure: 68ch; --site-width: 80rem;
+  /* One ch, the width of a 0, in IBM Plex Sans and in Familjen Grotesk. Measures are written in these, not in ch: a ch is
+     another width in the fallback font, so columns would change width, and the text wrap anew, when the fonts arrive. */
+  --ch: 0.6em; --ch-display: 0.56667em;
+  --content-measure: calc(68 * var(--ch)); --site-width: 80rem;
   --text-hero: clamp(2.75rem, 3.6vw + 1rem, 4.25rem);
   --text-statement: clamp(1.375rem, 1vw + 1rem, 2rem);
   --text-doc-title: clamp(2.25rem, 2vw + 1.25rem, 3rem); --text-doc-h2: clamp(1.625rem, 0.8vw + 1.25rem, 2rem); --text-doc-h3: 1.3125rem;

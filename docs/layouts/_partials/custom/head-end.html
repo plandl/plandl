@@ -1,8 +1,10 @@
 {{- partial "custom/meta-limits.html" . -}}
-{{- /* Site type and theme (Cobalt): fonts, then tokens, base rules and the site stylesheet, after Hextra's own CSS. */ -}}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+{{- /* Site type and theme (Cobalt): fonts, then tokens, base rules and the site stylesheet, after Hextra's own CSS.
+       css/fonts.css declares the fonts; the body and heading fonts are preloaded, since every page shows both at once.
+       A preload must have the address fonts.css gives, so it has no ?v=, and needs crossorigin even on the same site. */ -}}
+{{- range slice "ibm-plex-sans-v23-latin" "familjen-grotesk-v11-latin" }}
+<link rel="preload" href="{{ printf "fonts/%s.woff2" . | relURL }}" as="font" type="font/woff2" crossorigin>
+{{- end }}
 <link rel="stylesheet" href="{{ partial "versioned-url.html" "css/site.css" }}">
 {{- /* Load the plan viewer on pages whose source uses the plandl-view or plandl-step shortcodes. */ -}}
 {{- if or (strings.Contains .RawContent "plandl-view") (strings.Contains .RawContent "plandl-step") }}

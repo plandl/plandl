@@ -1,0 +1,22 @@
+/* The site's fonts, served from static/fonts/: the Latin subsets Google Fonts serves, unchanged (SIL Open Font License,
+   see the LICENSE files beside them). Each is one variable font. The file names carry Google's version, so a new
+   version is a new file; _partials/custom/head-end.html preloads two of them by name. */
+@font-face { font-family: "Familjen Grotesk"; font-weight: 500 600; font-display: swap; src: url("../fonts/familjen-grotesk-v11-latin.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400 600; font-display: swap; src: url("../fonts/ibm-plex-sans-v23-latin.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400 500; font-display: swap; src: url("../fonts/jetbrains-mono-v24-latin.woff2") format("woff2"); }
+
+/* Until they arrive, text is set in a font of the reader's own, scaled to take the same room, so nothing moves when they
+   do: Arial (Liberation Sans on Linux has its widths), or Roboto on Android. size-adjust is the ratio of the two fonts'
+   average character widths over this site's text; the ascent and descent are the web font's, divided by it. */
+@font-face { font-family: "Plex Arial"; font-weight: 400; src: local("Arial"), local("ArialMT"), local("Liberation Sans"); size-adjust: 101.04%; ascent-override: 101.45%; descent-override: 27.22%; line-gap-override: 0%; }
+@font-face { font-family: "Plex Arial"; font-weight: 500; src: local("Arial"), local("ArialMT"), local("Liberation Sans"); size-adjust: 103.23%; ascent-override: 99.29%; descent-override: 26.64%; line-gap-override: 0%; }
+@font-face { font-family: "Plex Arial"; font-weight: 600; src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"); size-adjust: 97.49%; ascent-override: 105.14%; descent-override: 28.21%; line-gap-override: 0%; }
+@font-face { font-family: "Plex Roboto"; font-weight: 400; src: local("Roboto"), local("Roboto-Regular"); size-adjust: 101.52%; ascent-override: 100.96%; descent-override: 27.09%; line-gap-override: 0%; }
+@font-face { font-family: "Plex Roboto"; font-weight: 500; src: local("Roboto"), local("Roboto-Regular"); size-adjust: 103.73%; ascent-override: 98.81%; descent-override: 26.51%; line-gap-override: 0%; }
+@font-face { font-family: "Plex Roboto"; font-weight: 600; src: local("Roboto Bold"), local("Roboto-Bold"), local("Roboto"); size-adjust: 103.38%; ascent-override: 99.15%; descent-override: 26.6%; line-gap-override: 0%; }
+@font-face { font-family: "Familjen Arial"; font-weight: 500; src: local("Arial"), local("ArialMT"), local("Liberation Sans"); size-adjust: 97.33%; ascent-override: 105.31%; descent-override: 23.12%; line-gap-override: 0%; }
+@font-face { font-family: "Familjen Arial"; font-weight: 600; src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"); size-adjust: 91.5%; ascent-override: 112.03%; descent-override: 24.59%; line-gap-override: 0%; }
+@font-face { font-family: "Familjen Roboto"; font-weight: 500; src: local("Roboto"), local("Roboto-Regular"); size-adjust: 97.6%; ascent-override: 105.02%; descent-override: 23.05%; line-gap-override: 0%; }
+@font-face { font-family: "Familjen Roboto"; font-weight: 600; src: local("Roboto Bold"), local("Roboto-Bold"), local("Roboto"); size-adjust: 97.48%; ascent-override: 105.15%; descent-override: 23.08%; line-gap-override: 0%; }
+/* These are 0.6em wide to within 0.4%, as JetBrains Mono is, so only the height changes. */
+@font-face { font-family: "JetBrains Fallback"; src: local("Menlo"), local("Menlo-Regular"), local("Liberation Mono"), local("DejaVu Sans Mono"), local("Courier New"), local("Droid Sans Mono"); ascent-override: 102%; descent-override: 30%; line-gap-override: 0%; }
