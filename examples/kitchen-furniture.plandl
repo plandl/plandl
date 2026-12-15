@@ -13,7 +13,7 @@ WINDOW WALL=Island_LEFT OFFSET=1m WIDTH=1.2m
 WINDOW WALL=Galley_RIGHT OFFSET=1.7m WIDTH=1.2m
 
 # A run along the top wall. Every piece is WIDTH along the wall from OFFSET, and its standard DEPTH into the room:
-# FRIDGE 700mm, the rest 600mm. The sink sits under the window.
+# 600mm each, so their fronts line up. The sink sits under the window.
 FRIDGE WALL=Island_TOP OFFSET=0mm WIDTH=700mm
 CABINET WALL=Island_TOP OFFSET=700mm WIDTH=500mm
 SINK WALL=Island_TOP OFFSET=1.2m WIDTH=1m

@@ -89,7 +89,7 @@ HOOD WALL=Kitchen_LEFT OFFSET=1620mm WIDTH=900mm
 WALL_CABINET WALL=Kitchen_LEFT OFFSET=2520mm WIDTH=530mm
 DISHWASHER WALL=Kitchen_BOTTOM OFFSET=720mm WIDTH=600mm DEPTH=520mm
 CABINET WALL=Kitchen_BOTTOM OFFSET=1320mm WIDTH=900mm DEPTH=600mm
-FRIDGE WALL=Kitchen_BOTTOM OFFSET=2220mm WIDTH=750mm DEPTH=650mm
+FRIDGE WALL=Kitchen_BOTTOM OFFSET=2220mm WIDTH=750mm DEPTH=600mm
 WALL_CABINET WALL=Kitchen_BOTTOM OFFSET=720mm WIDTH=1500mm
 # An ISLAND stands free, PADDING out from its wall, with the 1m aisle on both long sides. STOOLS=FRONT seats the side
 # away from the wall, one stool per 600mm (SEATS=n sets the number), with 1.1m clear behind the sitters.
