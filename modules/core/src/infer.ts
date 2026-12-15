@@ -73,7 +73,10 @@ function facts(definition: Definition, plan: ResolvedPlan): string[] {
     const result: string[] = [];
     if (definition.between) {
       result.push(`WALL=${formatString(opening.wall)}`, `OFFSET=${millimetres(opening.offset)}`);
-      if (opening.type === "DOOR") result.push(`HINGE=${opening.hinge}`, `OPENING=${opening.swing}`);
+      if (opening.hinge) result.push(`HINGE=${opening.hinge}`);
+      const way = opening.swing ?? opening.slide?.face;
+      if (way) result.push(`OPENING=${way}`);
+      if (opening.slide && opening.slide.to !== "BOTH") result.push(`SLIDE=${opening.slide.to}`);
     }
     if (connection) {
       result.push(`CONNECTS=${names(connection.rooms)}`);

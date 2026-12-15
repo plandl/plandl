@@ -484,6 +484,12 @@ export const DOOR_FRAME = 50;
 /** DOOR: the leaf's thickness, mm. Interior leaves are 35-44mm thick, entrance doors 44-54mm. */
 export const DOOR_LEAF_THICKNESS = 40;
 
+/** DOOR TYPE=SLIDING: how far from the wall's face its leaf reaches, mm: 20mm past the casing, then the leaf. */
+export const SLIDING_DOOR_REACH = 60;
+/** DOOR TYPE=POCKET: the thinnest wall a leaf slides into, finished, mm. */
+export const POCKET_MIN_WALL = 100;
+export const SLIDING_DOOR_SOURCE = "a leaf that slides is as wide as the opening, so it covers the clear width and laps 50mm past it on each side (makers of wall-hung sliding doors ask 2in, 50mm, a side), and open it needs as much free wall beside the opening as it is wide: a track twice the door's width, or for a pair half the width on each side. A pocket takes the same wall, cut open for the whole leaf: Eclisse's pocket kits finish a wall 100-125mm thick for leaves up to about 1.0-1.3m wide, 150mm for larger ones. In a wall that carries load the lintel has to span the opening and the pocket, about twice the door, which is an engineer's job";
+
 /** The jamb on each side of a door WIDTH wide, mm: DOOR_FRAME, or less in an opening too narrow for it. */
 export function doorFrame(width: number): number {
   return Math.min(DOOR_FRAME, width / 8);

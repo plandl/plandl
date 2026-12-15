@@ -225,6 +225,8 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
         line.set("OFFSET", mm(flip ? total - opening.offset - opening.width : opening.offset));
       }
       if (hinge && (opening.type === "DOOR" || opening.leaves === 1)) line.set("HINGE", hinge);
+      // SLIDE names an end of the wall, as AT does; written out, since a default tied between the ends would not turn.
+      if (opening.slide && opening.slide.to !== "BOTH") line.set("SLIDE", flip ? OTHER_END[opening.slide.to]! : opening.slide.to);
       return true;
     }
     case "furniture": {
