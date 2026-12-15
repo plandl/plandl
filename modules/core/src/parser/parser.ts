@@ -1,5 +1,5 @@
 import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
-import { BUSH_TYPES, DOOR_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "../types.js";
+import { BATH_SHAPES, BUSH_TYPES, DOOR_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "../types.js";
 import { MAX_BENCH_TIERS, TERRACE_ROOF_TYPE } from "../defaults.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
 import type { Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PlanDocument, PlanRotation, RoofType, RoomType, Scalar, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
@@ -98,6 +98,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE"], inferred: ["DEPTH"] };
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
   if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, ...SHOWER_SHAPES], inferred: ["DEPTH"] };
+  if (command === "BATHTUB") return { explicit: [...FURNITURE_FIELDS, ...BATH_SHAPES], inferred: ["DEPTH"] };
   if (command === "POOL") return { explicit: [...FURNITURE_FIELDS, "STEPS"], inferred: ["DEPTH"] };
   if (command === "ISLAND") return { explicit: [...FURNITURE_FIELDS, "STOOLS", "SEATS"], inferred: ["DEPTH"] };
   if (command === "MIRROR") return { explicit: [...FURNITURE_FIELDS, "TALL"], inferred: ["DEPTH"] };
@@ -406,7 +407,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
             ? `A ${keyword} is round, WIDTH across, so it takes no DEPTH. Remove DEPTH${keyword === "TREE" ? " and give the crown's width as WIDTH" : ""}.`
             : keyword === "TERRACE" && field === "ROOF"
               ? "A TERRACE takes no ROOF parameter: cover it with a ROOF line of its own, ROOF OVER=<the terrace's NAME>, which is a lean-to against the house unless it says TYPE=FLAT, HIP or GABLE."
-              : `Unknown ${keyword} parameter ${field}.`,
+              : keyword === "BATHTUB" && field === "CORNER"
+                ? "Unknown BATHTUB parameter CORNER. Write QUADRANT=START or END for a corner bath with a curved front, or PENTAGON=START or END for one with a straight front across the corner, naming the end that stands in the corner."
+                : `Unknown ${keyword} parameter ${field}.`,
         fieldToken
       );
       return null;
@@ -868,6 +871,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   }
   let wing: FurnitureDefinition["wing"];
   let enclosure: FurnitureDefinition["enclosure"];
+  let corner: FurnitureDefinition["corner"];
   if (keyword === "SHOWER") {
     const shapes = SHOWER_SHAPES.filter((shape) => fields[shape] !== undefined);
     for (const shape of shapes) {
@@ -877,6 +881,14 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       else enclosure = { shape, at };
     }
     if (shapes.length > 1) parser.error("CONFLICTING_PARAMETERS", `SHOWER takes one of ${SHOWER_SHAPES.join(", ")}, not ${shapes.join(" and ")}.`, keywordToken);
+  } else if (keyword === "BATHTUB") {
+    for (const shape of BATH_SHAPES) {
+      if (fields[shape] === undefined) continue;
+      const at = stringValue(fields[shape]);
+      if (at !== "START" && at !== "END") invalid(shape, "START or END, the end in the room's corner");
+      else if (corner) parser.error("CONFLICTING_PARAMETERS", "BATHTUB takes QUADRANT or PENTAGON, not both: QUADRANT has a curved front, PENTAGON a straight one across the corner.", keywordToken);
+      else corner = { shape, at };
+    }
   } else for (const shape of ["CORNER", "CHAISE"] as const) {
     if (fields[shape] === undefined) continue;
     const at = stringValue(fields[shape]);
@@ -947,6 +959,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     wing,
     reach,
     enclosure,
+    ...(corner ? { corner } : {}),
     ...(steps === "START" || steps === "END" ? { steps } : {}),
     ...((keyword === "TREE" || keyword === "BUSH") && plantType && plantType !== "DECIDUOUS" ? { plantType: plantType as FurnitureDefinition["plantType"] } : {}),
     ...(toiletType === "SQUAT" ? { toiletType: "SQUAT" as const } : {}),

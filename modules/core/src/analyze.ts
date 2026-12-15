@@ -124,6 +124,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   COOKTOP_UNDER_WINDOW: "a COOKTOP stands under a window on its wall",
   WARDROBE_WALL_GAP: `a WARDROBE stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
   SHOWER_NOT_IN_CORNER: "a QUADRANT, PENTAGON or CORNER shower does not stand in a room corner, with its back and its corner end against walls",
+  BATH_NOT_IN_CORNER: "a QUADRANT or PENTAGON bath does not stand in a room corner, with its back and its corner end against walls",
   FRENCH_WINDOW_OVER_DROP: "a French window above the first storey opens OUTWARD with no floor outside it, where a guard stands across it",
   SLIDING_DOOR_NO_WALL: "a SLIDING or POCKET door's leaf has less free wall beside the opening than it is wide, before the wall ends, another wall meets it, or another opening or sliding leaf stands in its way",
   SLIDING_DOOR_BLOCKED: `furniture stands or hangs within ${SLIDING_DOOR_REACH}mm of the wall where a SLIDING door's leaf runs`,
@@ -1666,7 +1667,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     swings.push(...sweepsFor(plan, opening, hosts, into));
   }
   const describeFurniture = (item: ResolvedFurniture): string => {
-    const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.shape ? `${item.shape} TABLE` : item.tall ? "TALL MIRROR" : item.toiletType ? "SQUAT TOILET" : item.type;
+    const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.corner ? `${item.corner.shape} BATHTUB` : item.shape ? `${item.shape} TABLE` : item.tall ? "TALL MIRROR" : item.toiletType ? "SQUAT TOILET" : item.type;
     const extra = item.type === "TABLE" ? (item.chairs?.length ? " with its chairs" : "") : item.type === "DESK" ? " with its chair" : item.stools ? " with its stools" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : item.tiers ? ` in ${item.tiers} tiers` : "";
     return `${name}${extra} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)})`;
   };
@@ -2068,12 +2069,11 @@ function checkCollisions(plan: ResolvedPlan): void {
       );
     }
   }
-  // A corner shower is entered across the room's corner, so it must stand in one: its back against its wall and its
-  // corner end against the wall beside it.
+  // A corner shower or bath is entered across the room's corner, so it must stand in one: its back against its wall and
+  // its corner end against the wall beside it.
   for (const item of plan.furniture) {
-    const shape = item.enclosure?.shape;
-    if (!shape || shape === "WALK_IN") continue;
-    const end = item.enclosure!.at;
+    const { shape, at: end } = item.enclosure ?? item.corner ?? {};
+    if (!shape || !end || shape === "WALK_IN") continue;
     const problems: string[] = [];
     if (item.padding > 1) problems.push(`its back stands ${mm(item.padding)} off ${item.wall}; remove PADDING`);
     const [origin, alongEnd] = item.footprint as [Point, Point];
@@ -2096,7 +2096,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     if (problems.length === 0) continue;
     warn(
       plan,
-      "SHOWER_NOT_IN_CORNER",
+      item.corner ? "BATH_NOT_IN_CORNER" : "SHOWER_NOT_IN_CORNER",
       `${capitalize(describeFurniture(item))} must stand in a corner of the room, entered across it: ${problems.join(", and ")}. ${shape}=${end} puts the corner at its ${end} end.`,
       item.location
     );
