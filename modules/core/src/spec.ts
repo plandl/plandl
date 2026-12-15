@@ -76,6 +76,7 @@ import { SAUNA_TIER_RISE, SAUNA_UPPER_BENCH, HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOT
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
 import { BUSH_TYPES, DOOR_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, TREE_TYPES } from "./types.js";
+import { BATH_SOURCE } from "./bath.js";
 import { COOKTOP_BEHIND, COOKTOP_LANDING, COOKTOP_SOURCE } from "./worktop.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SEATING_CLEARANCE, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "./version.js";
@@ -188,7 +189,8 @@ BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
 BED ... [NIGHTSTANDS=START|END|BOTH]
 TABLE ... [SHAPE=RECTANGLE|ROUND|OVAL] [CHAIRS=[FRONT|BACK|START|END,...]]
 SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
-SHOWER ... [QUADRANT=START|END | PENTAGON=START|END | CORNER=START|END | WALK_IN=START|END]
+SHOWER|BATHTUB ... [QUADRANT=START|END | PENTAGON=START|END]
+SHOWER ... [CORNER=START|END | WALK_IN=START|END]
 POOL ... [STEPS=START|END]
 ISLAND ... [STOOLS=FRONT|BACK] [SEATS=n]
 MIRROR ... [TALL=TRUE]
@@ -556,6 +558,12 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   across it: the end named is the one in the corner, so write OFFSET=0 for START, or OFFSET = wall length - WIDTH for
   END, with no PADDING. WIDTH x DEPTH is the tray; write DEPTH for an offset tray (QUADRANT WIDTH=1200mm DEPTH=800mm).
   WALK_IN=START|END has a fixed screen along its front and the open entry at the end named.
+- A BATHTUB without a shape is rectangular, its long side on its wall. QUADRANT=START|END (a curved front) and PENTAGON
+  (a straight front across the corner) are corner baths: the end named stands in the room's corner, as a corner
+  shower's does. WIDTH x DEPTH is the rectangle round it, and DEPTH is WIDTH unless written: write it for an offset
+  bath, longer along one wall:
+    BATHTUB WALL=Bath_TOP OFFSET=0 WIDTH=1.4m QUADRANT=START
+    BATHTUB WALL=Bath_TOP OFFSET=1.2m WIDTH=1.5m DEPTH=1m QUADRANT=END
 - TOILET TYPE=SQUAT is a squat pan (an Asian or Turkish toilet) set in the floor, its hooded end toward the wall, with
   a footrest on each side and a flush cistern high on the wall; SEATED, the default, is a toilet with a seat. WIDTH is
   the pan's, about ${SQUAT_TOILET.width}mm; DEPTH, as for a seated toilet ${FURNITURE_DEPTHS.TOILET}mm, takes the pan and the drain and pipe behind it.
@@ -720,7 +728,8 @@ ${roomRules}
   furniture: `FURNITURE
 - A WARDROBE is never less than ${WARDROBE_MIN_DEPTH}mm deep; ${FURNITURE_DEPTHS.WARDROBE}mm is usual (WARDROBE_TOO_SHALLOW). Run a WARDROBE near a side
   wall right to it: an end that stops less than ${WARDROBE_WALL_GAP}mm short is WARDROBE_WALL_GAP.
-- A QUADRANT, PENTAGON or CORNER shower stands in a room corner (SHOWER_NOT_IN_CORNER).
+- A QUADRANT, PENTAGON or CORNER shower stands in a room corner (SHOWER_NOT_IN_CORNER), and so does a QUADRANT or
+  PENTAGON bath (BATH_NOT_IN_CORNER): the message gives the OFFSET that puts it there.
 - An ISLAND with STOOLS is at least ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep (ISLAND_TOO_SHALLOW); the default ${FURNITURE_DEPTHS.ISLAND}mm leaves a 600mm base.
   SEATS=n asks n x ${ISLAND_STOOL_SPACING}mm of WIDTH (ISLAND_TOO_MANY_STOOLS). Seat the side away from the kitchen run.
 - A TV_STAND keeps a ${FURNITURE_CLEARANCES.TV_STAND.depth}mm viewing zone in front; seat a sofa facing it about 2-3m from the screen: on the
@@ -830,7 +839,8 @@ check --strict exits with an error when there are warnings.`,
 - Plots: ${PLOT_SOURCE}.
 - Gardens: ${GARDEN_SOURCE}.
 - Kitchen islands: ${ISLAND_SOURCE}.
-- Cooktops: ${COOKTOP_SOURCE}.`
+- Cooktops: ${COOKTOP_SOURCE}.
+- Corner baths: ${BATH_SOURCE}.`
 };
 
 export const PLANDL_GUIDE = `PlanDL ${SPEC_VERSION} guide\n\n${GUIDE_INTRO}\n\n${Object.values(GUIDE).join("\n\n")}\n`;

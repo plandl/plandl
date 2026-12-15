@@ -2,6 +2,7 @@ import {
   attachedParts,
   CHAIR_SEAT_HEIGHT,
   FURNITURE_HEIGHTS,
+  bathGeometry,
   benchTierLayout,
   cooktopGlass,
   cooktopZones,
@@ -748,6 +749,26 @@ function squatToilet(frame: LocalFrame, H: number): Part[] {
   ];
 }
 
+/** A corner bath: a rim and a panel down to the floor round its outline, the bowl's floor inside, and a tap by the wall. */
+function cornerBath(item: ResolvedFurniture, floor: number, H: number): Part[] {
+  const { width: W, depth: D } = item;
+  const geometry = bathGeometry(W, D, item.corner!.shape, item.corner!.at);
+  const frame = LocalFrame.of(item, floor, geometry.mirrored);
+  const rim = Math.min(110, Math.min(W, D) * 0.1);
+  const outer = geometry.outline;
+  const bowl = geometry.bowl(rim);
+  const at = W * 0.42;
+  return [
+    ...outer.map((point, index) => {
+      const next = (index + 1) % outer.length;
+      return frame.polygon("sanitary", [point, outer[next]!, bowl[next]!, bowl[index]!], 0, H);
+    }),
+    frame.polygon("sanitary", bowl, 0, 170),
+    frame.ellipse("metal", at, D * 0.42, 35, 35, 170, 174, ROUND, 16),
+    ...tap(frame, at, rim / 2, H, rim / 2 + 90)
+  ];
+}
+
 function bathtub(frame: LocalFrame, H: number): Part[] {
   const { width: W, depth: D } = frame;
   const rim = Math.min(90, D * 0.12);
@@ -1382,7 +1403,7 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
     case "DISHWASHER": return main(washer(frame, H, false));
     case "TV_STAND": return main(tvStand(frame, H));
     case "TOILET": return main(item.toiletType === "SQUAT" ? squatToilet(frame, H) : toilet(frame, H));
-    case "BATHTUB": return main(bathtub(frame, H));
+    case "BATHTUB": return main(item.corner ? cornerBath(item, floor, H) : bathtub(frame, H));
     case "SHOWER": return main(shower(item, floor, H));
     case "LOUNGER": return main(lounger(frame, H));
     case "CAR": {

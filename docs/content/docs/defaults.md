@@ -111,7 +111,7 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `ISLAND` | 900mm | 1200–2000mm; with `STOOLS`, 600mm of `WIDTH` a stool, and the worktop overhangs the base 300mm on that side |
 | `TOILET` | 700mm | 400–600mm; `TYPE=SQUAT` a squat pan 400–450mm wide and 530–630mm long, set about 100mm off its wall (see [below](#squat-toilets)) |
 | `SHOWER` | 900mm | 800–1000mm; a `QUADRANT`, `PENTAGON` or `CORNER` tray 800×800 to 1000×1000 (write `DEPTH` for an offset one, such as 1200×800), a `WALK_IN` tray 1200–1700mm |
-| `BATHTUB` | 800mm | 1500–1800mm |
+| `BATHTUB` | 800mm; a corner bath as `WIDTH` | 1500–1800mm; a `QUADRANT` or `PENTAGON` corner bath 1200–1500mm, or offset about 1500×1000mm with `DEPTH` written |
 | `WARDROBE` | 700mm | 1000–2400mm; never less than 600mm deep |
 | `HOOKS` | 100mm | 600–1200mm, a hook about every 150mm; a row of coat hooks on a board, the hooks 1.6m up (guides ask 60–66in, 1.5–1.7m), so `DEPTH` is only the board and hooks; a `SHOE_BENCH` or `BENCH` may stand under them |
 | `SHOE_BENCH` | 350mm | 600–1200mm, 600mm a person; a seat 450–500mm high over open shoe shelves, 300–400mm deep (IKEA TJUSIG is 1080 × 340mm, 500mm high, for 8 pairs) |
@@ -142,7 +142,7 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `TABLE` | 1100mm | on every side of the top that has chairs (`CHAIRS`), to pull a chair out and walk behind it; 700mm on a side without chairs, or none where a wall is nearer than that; the corners too; round a `ROUND` or `OVAL` top, a ring just as deep |
 | `ISLAND` | 1000mm | on both long sides: the work aisles; 1100mm on the side with `STOOLS`, to sit and walk past behind the stools (NKBA asks 44in) |
 | `TOILET` | 600mm | in front, at least 800mm wide and centred; `TYPE=SQUAT` 500mm in front, and the 800mm runs back beside the pan to the wall |
-| `SHOWER`, `BATHTUB` | 700mm | in front, to step out and dry off; a shaped shower keeps the smaller space below instead |
+| `SHOWER`, `BATHTUB` | 700mm | in front, to step out and dry off; a shaped shower keeps the smaller space below instead, and a corner bath a 700×700mm square in front of the middle of its front, turned to face it |
 | `WARDROBE` | 900mm | in front, for the open doors |
 | `WALL_CABINET`, `HOOD` | none | they hang on the wall over the worktop and the hob, whose work aisle serves them; they may hang in any clearance but a door's landing |
 | `MIRROR` | none | it hangs flat on the wall and takes no floor, so it hangs over a `SINK` (basin), a `CABINET` or a `DESK`, and in any clearance |
@@ -169,6 +169,15 @@ A shaped `SHOWER` keeps an activity space in front of its entry instead of a str
 | `PENTAGON` | 700×700mm | in front of the diagonal door, turned to face it | 800×800, 900×900, 1000×1000; offset 1200×900 |
 | `CORNER` | 700×700mm | in front of the outer corner, where the two sliding doors meet, turned to face it | 760×760, 800×800, 900×900, 1000×1000 |
 | `WALK_IN` | opening × 700mm | in front of the open entry beside the screen, exactly as wide as it: a third of the tray's `WIDTH`, never under 500mm | 1200×800, 1400×900, 1600×900, 1700×800 |
+
+### Corner baths
+
+| Setting | Value | Why |
+|---|---:|---|
+| Symmetric corner bath | `DEPTH` = `WIDTH` | 1200–1500mm along each wall, often 1300mm (Carron) or 1400mm (BetteArco, Villeroy & Boch) |
+| Offset corner bath | `DEPTH` written | about 1500×1000mm, left- or right-handed |
+| Where the front leaves the walls | 30% of the shorter side for `QUADRANT`, 45% for `PENTAGON` | PlanDL's own proportions: makers' fronts vary |
+| Activity space | 700×700mm | PlanDL's own rule: the bath's 700mm, as wide as a corner shower's |
 
 ### Round and oval tables
 

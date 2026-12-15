@@ -656,6 +656,17 @@ MIRROR WALL=Bedroom_LEFT OFFSET=2.5m WIDTH=500mm TALL=TRUE
 
 `plandl check` keeps a mirror off a window and a doorway on its wall: in front of a window it is `HANGS_OVER_WINDOW`, across a door or an opening `HANGS_OVER_DOOR`, and the warning gives the `OFFSET`s that move it clear on either side. A mirror hangs indoors: on a terrace it is `MISPLACED_FIXTURE`. It goes in any room; no room type needs one. The [3D view](../3d-view/) shows its glass reflecting the room while you walk, and the [three-bedroom house](../../examples/three-bedroom-house/) has one over each basin and a full-length one in the main bedroom.
 
+### Corner baths
+
+```plandl
+BATHTUB WALL=Bathroom_TOP OFFSET=0 WIDTH=1.4m QUADRANT=START
+BATHTUB WALL=Ensuite_TOP OFFSET=800mm WIDTH=1.5m DEPTH=1m PENTAGON=END
+```
+
+A plain `BATHTUB` is a rectangle with its long side on its wall. A corner bath is named as a corner [shower](#furniture) is: `QUADRANT` has a curved front, `PENTAGON` a straight one across the corner, and the end you give, `START` or `END`, is the one in the room's corner. So write `OFFSET=0` for `START`, or the wall's length minus `WIDTH` for `END`, with no `PADDING`; `plandl check` gives the `OFFSET` otherwise (`BATH_NOT_IN_CORNER`).
+
+`WIDTH` × `DEPTH` is the rectangle round the bath, and `DEPTH` is `WIDTH` unless you write it, which makes a symmetric bath, usually 1.2–1.5 m along each wall. Write `DEPTH` for an offset one, about 1.5 × 1 m. The wall it is on and the end in the corner make it left- or right-handed. It keeps a 700 × 700 mm square free in front of the middle of its front, turned to face it.
+
 ### Toilets
 
 `TOILET` is a seated toilet by default: a pedestal pan with its seat and its cistern against the wall. `TYPE=SQUAT` makes it a squat pan, the Asian or Turkish toilet common across East, South and Southeast Asia, the Middle East and parts of Europe: set in the floor with its hooded end toward the wall, a ridged footrest on each side and a flush cistern high on the wall behind it. `TYPE=SEATED` may be written too. Either one is the `TOILET` a `WC` needs, and goes only in a wet room (`MISPLACED_FIXTURE` elsewhere).

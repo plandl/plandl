@@ -33,6 +33,7 @@ import { layOutFlights, winderCount } from "./stairs.js";
 import { showerGeometry } from "./shower.js";
 import { tableGeometry } from "./table.js";
 import { ISLAND_SEATING_CLEARANCE, islandSeats } from "./island.js";
+import { bathGeometry, CORNER_BATH_CLEARANCE } from "./bath.js";
 import { boxIn, insetFacing, worktopUnit } from "./worktop.js";
 import type { WorktopInset } from "./worktop.js";
 import type { LocalPoint } from "./shower.js";
@@ -1527,7 +1528,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const tiers = benchTiers(definition.furnitureType, definition.tiers, room.roomType);
     const depth = definition.depth
       ? length(definition.depth, `${definition.furnitureType} DEPTH`, diagnostics)
-      : tableShape === "ROUND" || ROUND_PLANTS.includes(definition.furnitureType) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : defaultDepth(definition.furnitureType, tiers);
+      : tableShape === "ROUND" || definition.corner || ROUND_PLANTS.includes(definition.furnitureType) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : defaultDepth(definition.furnitureType, tiers);
     // A round top is as deep as it is wide; an oval one is longer along its wall than it is deep.
     if (tableShape === "ROUND" && Math.abs(depth - width) > EPSILON) {
       report(diagnostics, "INVALID_PARAMETER", `A ROUND TABLE is WIDTH across both ways, but its DEPTH ${mmText(depth)} differs from its WIDTH ${mmText(width)}. Leave DEPTH out, or write SHAPE=OVAL for a table longer than it is deep.`, definition.location);
@@ -1686,11 +1687,13 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     // the end of the furthest stretch it reaches.
     const reached = fitted ? segment : segments.filter((other) => other.start < alongEnd - EPSILON).reduce((far, other) => other.end > far.end ? other : far, segment);
     const wallLength = reached.end - segment.start;
-    if (definition.enclosure) {
-      // A shaped shower: its tray's outline, and the activity space in front of its entry only.
-      const { shape, at } = definition.enclosure;
-      resolved.enclosure = { shape, at };
-      const geometry = showerGeometry(width, depth, shape, at);
+    if (definition.enclosure || definition.corner) {
+      // A shaped shower or a corner bath: its outline, and the activity space in front of its entry or its front only.
+      if (definition.enclosure) resolved.enclosure = { ...definition.enclosure };
+      if (definition.corner) resolved.corner = { ...definition.corner };
+      const geometry = definition.enclosure
+        ? showerGeometry(width, depth, definition.enclosure.shape, definition.enclosure.at)
+        : bathGeometry(width, depth, definition.corner!.shape, definition.corner!.at);
       const [origin, alongEnd, , inwardEnd] = footprint as [Point, Point, Point, Point];
       const toPlan = ({ a, d }: LocalPoint): Point => {
         const along = geometry.mirrored ? width - a : a;
@@ -1699,8 +1702,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
           y: origin.y + (alongEnd.y - origin.y) * along / width + (inwardEnd.y - origin.y) * d / depth
         };
       };
+      const shape = (definition.enclosure ?? definition.corner)!.shape;
       if (shape === "QUADRANT" || shape === "PENTAGON") resolved.outline = geometry.outline.map(toPlan);
-      const clearDepth = override ?? SHOWER_SHAPE_RULES[shape].depth;
+      const clearDepth = override ?? (definition.enclosure ? SHOWER_SHAPE_RULES[shape].depth : CORNER_BATH_CLEARANCE);
       resolved.clearance = clearDepth === 0 ? [] : [{ where: "FRONT", depth: clearDepth, area: geometry.clearance(clearDepth).map(toPlan) }];
     } else {
       if (tableShape) {
