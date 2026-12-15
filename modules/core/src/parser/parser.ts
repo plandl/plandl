@@ -68,6 +68,10 @@ const DOOR_NAMES: Readonly<Record<string, string>> = {
   BARN: "TYPE=SLIDING", BYPASS: "TYPE=SLIDING", SLIDER: "TYPE=SLIDING", PATIO: "TYPE=SLIDING", CAVITY: "TYPE=POCKET", CASSETTE: "TYPE=POCKET",
   DOUBLE: "LEAVES=2", PAIR: "LEAVES=2", FRENCH: "LEAVES=2", SINGLE: "TYPE=HINGED", SWING: "TYPE=HINGED", SWINGING: "TYPE=HINGED", GARAGE: "TYPE=SECTIONAL"
 };
+/** Other names of furniture, and the type each is written as. */
+const FURNITURE_NAMES: Readonly<Record<string, string>> = {
+  HOB: "COOKTOP", STOVETOP: "COOKTOP", COOKING_HOB: "COOKTOP", STOVE: "OVEN", COOKER: "OVEN", RANGE: "OVEN"
+};
 const article = (word: string): string => `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
 
 /** A plan's hash, its plandl.com id: base58 (no 0, O, I or l) of a SHA-256, so at most 44 characters. */
@@ -353,7 +357,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   const location = parser.location(keywordToken);
   const schema = commandFields(keyword);
   if (!schema) {
-    parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.${didYouMean(keyword, COMMANDS)}`, keywordToken);
+    const named = FURNITURE_NAMES[keyword];
+    const hint = named === "COOKTOP" ? " Write COOKTOP for a hob." : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
+    parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.${hint}`, keywordToken);
     return null;
   }
   if (inferredDefinition && keyword !== "WINDOW" && keyword !== "DOOR" && keyword !== "OPENING") {
