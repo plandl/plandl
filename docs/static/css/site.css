@@ -10,6 +10,7 @@
 /* Hallmark · waive 59 · docs and example pages are a Long Document separated by hairline rules above each h2 · section heads sit 64 to 96px apart so reference reading stays dense */
 /* Hallmark · dismissed 41 · the repaint rule only swaps Hextra's literal white and #111 panels for the paper; text on them inherits the ink token in both modes */
 /* Hallmark · answered F19 · Hextra's sidebar and table of contents set a 600 for the active item; the site's own type uses 400, 500 and 600 */
+@import url("./fonts.css");
 @import url("./tokens.css");
 @import url("./base.css");
 
@@ -147,13 +148,13 @@ main#content:not(.pd-home) h1:first-of-type {
   margin-top: var(--space-md);
   margin-bottom: var(--space-xl);
   text-align: left;
-  max-width: 20ch;
+  max-width: calc(20 * var(--ch-display));
 }
 
 .content { color: var(--color-ink); }
 .content :where(p, li, dd) { max-width: var(--content-measure); line-height: 1.65; }
 .content :where(p) { margin-top: var(--space-md); }
-.content > p:first-child { font-size: var(--text-lead); line-height: 1.5; color: var(--color-ink-2); max-width: 60ch; }
+.content > p:first-child { font-size: var(--text-lead); line-height: 1.5; color: var(--color-ink-2); max-width: calc(60 * var(--ch)); }
 
 .content h2 {
   font-family: var(--font-display);
@@ -324,7 +325,7 @@ main#content:not(.pd-home) h1:first-of-type {
 .pd-hero h1 {
   font-size: var(--text-hero);
   line-height: 1.02;
-  max-width: 11ch;
+  max-width: calc(11 * var(--ch-display));
   color: var(--color-ink);
 }
 /* The name leads the heading on its own line, so search engines read "PlanDL: Floor plans on a grid." */
@@ -347,7 +348,7 @@ main#content:not(.pd-home) h1:first-of-type {
 }
 .pd-lead {
   margin-top: var(--space-lg);
-  max-width: 30ch;
+  max-width: calc(30 * var(--ch));
   font-size: var(--text-lead);
   line-height: 1.45;
   color: var(--color-ink-2);
@@ -360,7 +361,7 @@ main#content:not(.pd-home) h1:first-of-type {
 }
 .pd-version {
   margin-top: var(--space-lg);
-  max-width: 36ch;
+  max-width: calc(36 * var(--ch));
   font-size: var(--text-sm);
   line-height: 1.5;
   color: var(--color-ink-2);
@@ -420,7 +421,7 @@ main#content:not(.pd-home) h1:first-of-type {
   padding-top: var(--space-xl);
 }
 .pd-statement p {
-  max-width: 56ch;
+  max-width: calc(56 * var(--ch-display));
   padding-top: var(--space-xl);
   border-top: var(--rule-hair) solid var(--color-rule);
   font-family: var(--font-display);
@@ -436,7 +437,7 @@ main#content:not(.pd-home) h1:first-of-type {
 .pd-tour { margin-top: var(--section-gap); }
 .pd-tour-head p {
   margin-top: var(--space-md);
-  max-width: 52ch;
+  max-width: calc(52 * var(--ch));
   font-size: var(--text-lead);
   line-height: 1.5;
   color: var(--color-ink-2);
@@ -460,7 +461,7 @@ main#content:not(.pd-home) h1:first-of-type {
 .pd-clip-video { display: block; width: 100%; height: 100%; object-fit: cover; }
 .pd-clip figcaption {
   margin-top: var(--space-md);
-  max-width: 56ch;
+  max-width: calc(56 * var(--ch));
   font-size: var(--text-md);
   line-height: 1.55;
   color: var(--color-ink-2);
@@ -501,8 +502,16 @@ main#content:not(.pd-home) h1:first-of-type {
 .pd-clip-toggle .pd-clip-pause { fill: none; }
 .pd-clip-toggle[data-state="playing"] .pd-clip-play, .pd-clip-toggle[data-state="paused"] .pd-clip-pause { display: none; }
 
+/* Let an AI write it: the ways in, a ruled list beside the head, on the same tracks as Deliberately small. */
+.pd-agents-ways > p { font-size: var(--text-lead); line-height: 1.55; color: var(--color-ink-2); max-width: calc(52 * var(--ch)); padding-top: var(--space-xs); }
+.pd-agents dl { margin: var(--space-xl) 0 0; }
+.pd-agents dt { padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); font-family: var(--font-display); font-weight: 600; font-size: var(--text-title); color: var(--color-ink); }
+.pd-agents dd { margin: var(--space-2xs) 0 var(--space-lg); max-width: calc(60 * var(--ch)); line-height: 1.55; color: var(--color-ink-2); }
+.pd-agents code { font-family: var(--font-mono); }
+.pd-agents dd code { display: block; width: fit-content; max-width: 100%; margin-block: var(--space-xs); padding: var(--space-2xs) var(--space-xs); overflow-wrap: anywhere; border-radius: var(--radius-input); background: var(--color-paper-3); color: var(--color-ink); font-size: var(--text-sm); }
+
 /* Deliberately small: the head on five tracks, the reason on seven. */
-.pd-small {
+.pd-agents, .pd-small {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: var(--space-2xl);
@@ -512,13 +521,13 @@ main#content:not(.pd-home) h1:first-of-type {
 .pd-home h2 {
   font-size: var(--text-section);
   color: var(--color-ink);
-  max-width: 12ch;
+  max-width: calc(12 * var(--ch-display));
 }
 .pd-small p {
   font-size: var(--text-lead);
   line-height: 1.55;
   color: var(--color-ink-2);
-  max-width: 52ch;
+  max-width: calc(52 * var(--ch));
   padding-top: var(--space-xs);
 }
 .pd-small strong { display: block; margin-top: var(--space-lg); font-weight: 600; color: var(--color-ink); }
@@ -556,7 +565,7 @@ main#content:not(.pd-home) h1:first-of-type {
   border-image: conic-gradient(var(--color-paper-2) 0 0) fill 0 / / 0 100vmax;
 }
 .pd-try-head { margin-bottom: var(--space-xl); }
-.pd-try-head p { margin-top: var(--space-md); max-width: 52ch; font-size: var(--text-lead); line-height: 1.5; color: var(--color-ink-2); }
+.pd-try-head p { margin-top: var(--space-md); max-width: calc(52 * var(--ch)); font-size: var(--text-lead); line-height: 1.5; color: var(--color-ink-2); }
 
 /* ---------- Under 60rem: everything stacks to its content's height ---------- */
 
@@ -569,7 +578,7 @@ main#content:not(.pd-home) h1:first-of-type {
   }
   .pd-statement { padding-top: 0; }
   .pd-tour { margin-top: var(--section-gap-s); }
-  .pd-small { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); margin-top: var(--section-gap-s); }
+  .pd-agents, .pd-small { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); margin-top: var(--section-gap-s); }
   .pd-try { margin-top: var(--section-gap); padding-block: var(--space-2xl); }
   .pd-home > section { padding-inline: var(--space-md); }
 }
@@ -633,7 +642,7 @@ main#content:not(.pd-home) h1:first-of-type {
   text-underline-offset: 0.2em;
   transition: text-decoration-color var(--dur-micro) var(--ease-out);
 }
-.content .pd-example-text { grid-area: text; margin: 0; color: var(--color-ink-2); max-width: 52ch; }
+.content .pd-example-text { grid-area: text; margin: 0; color: var(--color-ink-2); max-width: calc(52 * var(--ch)); }
 .content .pd-example:hover a.pd-example-title { text-decoration-color: var(--color-accent); }
 .content .pd-example:hover a.pd-example-plate { border-color: var(--color-accent); }
 .content a.pd-example-title:active { color: var(--color-accent-deep); }
