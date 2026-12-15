@@ -54,7 +54,8 @@ BED WALL=Bedroom_TOP OFFSET=3m PADDING=50mm WIDTH=1.6m
 
 `png` and `compile` take `--grid` (the grid with the distances between its lines; `--grid-labels numbers` numbers
 them instead), `--clearances`, `--no-labels`, `--storey <name>`, `--rotate 90|180|270`,
-`--mirror` and `--units metric|us`. Plans are written in metric; `--units us` labels the drawing in ft² and feet and
+`--mirror`, `--units metric|us`, and `--issues`, which marks each warning on the plan in red with a number and prints the
+warnings with the same numbers. Plans are written in metric; `--units us` labels the drawing in ft² and feet and
 inches.
 
 Diagnostics read `file:line:column: error|warning CODE message`, in source order. Exit codes: `0` success

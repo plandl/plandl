@@ -1,6 +1,6 @@
 import { anticlockwise, defaultPitch, gableEdges, ringGroups, offsetRings, offsetRingsWithSources, ROOF_OVERHANG, roofOf, roofOutlines, storeyPlan, straightSkeleton, DEFAULT_STOREY_HEIGHT, WINDOW_SILL } from "@plandl/core/internal";
 import type { GableWall, OffsetRing, Point, Point3, ResolvedPlan, ResolvedWall, RoofEdgeKind, RoofType, TerraceRoofShape, WallSide } from "@plandl/core/internal";
-import { ShapeUtils, Vector2 } from "three";
+import { triangulate } from "./triangulate.js";
 
 // Pitched roofs for any footprint, from the straight skeleton (core skeleton.ts), on the outlines core works out for
 // each storey (core roofs.ts): the part of a storey with nothing above it, each edge an eave, or where the roof abuts
@@ -404,7 +404,7 @@ function flatPolygon(surface: RoofSurface, rings: Point[][], z: number): void {
   if (!outer || outer.length < 3) return;
   const contour = anticlockwise(outer);
   const holeRings = holes.map((hole) => [...anticlockwise(hole)].reverse());
-  const triangles = ShapeUtils.triangulateShape(contour.map((p) => new Vector2(p.x, p.y)), holeRings.map((hole) => hole.map((p) => new Vector2(p.x, p.y))));
+  const triangles = triangulate(contour, holeRings);
   const all = [...contour, ...holeRings.flat()];
   for (const triangle of triangles) {
     for (const index of triangle) {
