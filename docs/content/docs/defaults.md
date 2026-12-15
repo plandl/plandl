@@ -261,6 +261,7 @@ A 450mm pan therefore stands at least 175mm from a side wall; `plandl check` giv
 | Room off the wall's face, `SLIDING` | 60mm | 20mm past the casing, and a 40mm leaf (`SLIDING_DOOR_BLOCKED`) |
 | Wall, `POCKET` | at least 100mm | Eclisse's pocket kits finish a wall 100–125mm thick, 150mm for leaves over about 1.0–1.3m wide (`POCKET_WALL_TOO_THIN`) |
 | Bearing and outer walls, `POCKET` | never | the lintel would span the opening and the pocket, twice the door: possible in a bearing wall with an engineer's header, so a plan should not assume it (`POCKET_IN_BEARING_WALL`) |
+| Pipes and screws in a `POCKET`'s wall | none | only a thin skin of board is left on each side of the leaf: pipes can't pass, and screws long enough for a wall cabinet would reach the leaf (`POCKET_WALL_FIXTURE`). A towel bar or a mirror is light enough |
 
 ### Carports and cars
 
