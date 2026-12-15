@@ -28,13 +28,17 @@ which the Claude Code plugin installs. The workflow below does not change:
 
 - `get_plandl_spec` gives the core and its index. Call it again with `section` for each section you need.
 - `check_plan` checks a plan, and `infer_plan` and `orient_plan` work like `infer` and `orient`.
-- `render_svg` draws the 2D plan as SVG or PNG. `render_3d` draws the 3D model, from above, from outside or from
-  inside a room, optionally lit by the sun.
+- `render_svg` draws the 2D plan as SVG or PNG, for you to look at.
+- `open_plan` opens the plan for the user in the PlanDL app, inside the chat in hosts with MCP Apps (Claude, ChatGPT,
+  VS Code and others). View shows the 2D drawing or the 3D model with the sun, storeys and a walk through it; Edit lets
+  the user move grid lines, rooms, doors, windows and furniture. When the user presses Send, the edited plan is saved
+  and comes back to you as a message with its new id and a diff of its text. Hosts without apps show nothing; use
+  `render_svg` there.
 - `save_plan` stores a plan and returns its editor link, like `publish`.
 - `load_plan` reads a saved plan from its id or link.
 
-The render tools also save the plan, publicly, to return a view link. Pass `link: false` unless the user wants a
-link.
+`render_svg` and `open_plan` also save the plan, publicly, to return a view link. Pass `link: false` unless the
+user wants a link.
 
 ## Workflow
 
@@ -43,6 +47,10 @@ link.
 3. `npx -y plandl check <name>.plandl` and fix what it reports. Every message gives the line, a code and the
    numbers needed to fix it; fix errors first, then warnings, then run check again. Repeat until it prints
    `valid` with no warnings. Exit code 0 means valid; 1 means errors (with `--strict`, warnings too).
+   If you can look at images and check prints warnings, run `npx -y plandl png <name>.plandl --issues` and open
+   `<name>.png` before you move anything: each warning is marked in red where it is, with a number, and the command
+   prints the warnings with the same numbers. A filled area is where things clash; a dashed outline is the thing the
+   warning is about. A plan with errors is not drawn, so fix errors first.
 4. `npx -y plandl png <name>.plandl` writes `<name>.png`. Open the image and look at it: room proportions,
    where doors and furniture landed, labels that collide. Add `--clearances` to see the free floor each item
    needs (the areas warnings talk about) `--grid-labels numbers` to see the grid-line indices that X=[..] and Y=[..] use, and `--grid` for the grid
@@ -90,7 +98,7 @@ npx -y plandl spec                       # the core: syntax, every line, essenti
 npx -y plandl spec furniture             # one section (spec storeys-stairs, spec clearances, spec checks, ...)
 npx -y plandl check plan.plandl          # errors, warnings, room table (areas, access, windows)
 npx -y plandl check plan.plandl --json   # the same as data
-npx -y plandl png plan.plandl [-o out.png] [--width 1600] [--clearances] [--grid | --grid-labels numbers] [--storey Name] [--units us]
+npx -y plandl png plan.plandl [-o out.png] [--width 1600] [--issues] [--clearances] [--grid | --grid-labels numbers] [--storey Name] [--units us]
 npx -y plandl compile plan.plandl -o plan.svg   # SVG, same drawing options as png
 npx -y plandl infer plan.plandl --write  # write computed sizes, areas and access into the source
 npx -y plandl publish plan.plandl        # store on plandl.com, print the editor link (see below)

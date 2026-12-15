@@ -3,8 +3,8 @@
 // - Always shown, with their names: the 2D / 3D switch and Sun, then, in 2D only, the Storey select for plans with
 //   storeys (storey-picker.ts). In 3D it hides, and a ▾ beside Top, in the model's corner (stage.ts), opens a menu of
 //   the same storeys, or of a site's levels. The select keeps the choice for both.
-// - Toggled often, so shown as icons at the right: Grid, Labels and Clearances in 2D. Their names are in their titles
-//   and for screen readers.
+// - Toggled often, so shown as icons at the right: Grid, Labels and Clearances in 2D, and Issues in the playground.
+//   Their names are in their titles and for screen readers.
 // - Source, on plandl.org's examples, beside them (inside the menu on a phone).
 // - Seldom needed, so in the ⋯ menu at the end: Rotate and Mirror (where `rotate` is on, and only in 2D), m / ft
 //   (dimmed in 3D), Shading (the 3D view's ambient occlusion: Auto, On or Off; dimmed in 2D), Walking (Free or Solid;
@@ -33,11 +33,17 @@ export interface ControlsChoice {
   editorLink?: string;
 }
 
+/** The controls of the playground, which also marks the plan's warnings. The viewers have no such control. */
+export interface PlaygroundChoice extends ControlsChoice {
+  /** The Issues icon, which marks the warnings on the drawing; only shown when set to true. */
+  issues?: boolean;
+}
+
 const escape = (text: string): string => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const hidden = (shown: boolean | undefined): string => (shown === false ? " hidden" : "");
 
 /** The controls' markup: a `.plandl-controls` block, hidden until controls.ts connects it. */
-export function controlsMarkup(choice: ControlsChoice = {}, gridLabels: "numbers" | "dimensions" = "dimensions"): string {
+export function controlsMarkup(choice: PlaygroundChoice = {}, gridLabels: "numbers" | "dimensions" = "dimensions"): string {
   const rotate = choice.rotate !== false;
   const source = choice.source ? escape(choice.source) : "";
   const editor = choice.editorLink ? escape(choice.editorLink) : "";
@@ -51,7 +57,8 @@ export function controlsMarkup(choice: ControlsChoice = {}, gridLabels: "numbers
     <span class="plandl-show" role="group" aria-label="Show on the drawing"${hidden(choice.drawing)}>
       <label class="plandl-chip plandl-2d-only" title="${gridTitle}; remembered on this site"><input type="checkbox" class="plandl-grid-toggle" checked><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 1.5v13M10.5 1.5v13M1.5 5.5h13M1.5 10.5h13" stroke-dasharray="2.2 1.4"/></svg><span class="plandl-word">Grid</span></span></label>
       <label class="plandl-chip plandl-2d-only" title="Room names and areas"><input type="checkbox" class="plandl-label-toggle" checked><span><b aria-hidden="true">Aa</b><span class="plandl-word">Labels</span></span></label>
-      <label class="plandl-chip plandl-2d-only" title="Clearances: the clear floor furniture, doors and windows need"><input type="checkbox" class="plandl-clearance-toggle"><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="1" stroke-dasharray="2.2 1.4"/><rect x="5" y="5" width="6" height="6" fill="currentColor" stroke="none"/></svg><span class="plandl-word">Clearances</span></span></label>
+      <label class="plandl-chip plandl-2d-only" title="Clearances: the clear floor furniture, doors and windows need"><input type="checkbox" class="plandl-clearance-toggle"><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="1" stroke-dasharray="2.2 1.4"/><rect x="5" y="5" width="6" height="6" fill="currentColor" stroke="none"/></svg><span class="plandl-word">Clearances</span></span></label>${choice.issues ? `
+      <label class="plandl-chip plandl-2d-only" title="Issues: where each warning is, with its number; remembered on this site"><input type="checkbox" class="plandl-issues-toggle" checked><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.6v4.2M8 11.3v.1" stroke-width="1.7"/></svg><span class="plandl-word">Issues</span></span></label>` : ""}
     </span>${source ? `
     <button type="button" class="plandl-tool plandl-source-toggle" aria-expanded="false" aria-controls="${source}" title="Show the source, the inferred values and the check"><span aria-hidden="true">&lt;/&gt;</span> Source</button>` : ""}
     <details class="plandl-more">
@@ -71,7 +78,7 @@ export function controlsMarkup(choice: ControlsChoice = {}, gridLabels: "numbers
 }
 
 /** The controls as an element, to put under a plan. */
-export function createControls(choice: ControlsChoice = {}, gridLabels: "numbers" | "dimensions" = "dimensions"): HTMLElement {
+export function createControls(choice: PlaygroundChoice = {}, gridLabels: "numbers" | "dimensions" = "dimensions"): HTMLElement {
   const template = document.createElement("template");
   template.innerHTML = controlsMarkup(choice, gridLabels);
   return template.content.firstElementChild as HTMLElement;

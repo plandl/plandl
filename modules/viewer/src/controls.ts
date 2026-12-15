@@ -30,6 +30,8 @@ export interface PlanControls {
   grid: HTMLInputElement;
   clearances: HTMLInputElement;
   labels: HTMLInputElement;
+  /** Marks the warnings on the drawing; only in the playground. */
+  issues?: HTMLInputElement;
   units: HTMLButtonElement[];
   /** The Auto / On / Off switch for the 3D view's ambient occlusion; empty in an older markup. */
   shading: HTMLButtonElement[];
@@ -79,6 +81,7 @@ export function planControls(container: ParentNode | null | undefined): PlanCont
     grid,
     clearances,
     labels,
+    issues: find<HTMLInputElement>(root, ".plandl-issues-toggle"),
     units: [...root.querySelectorAll<HTMLButtonElement>(".plandl-units [data-units]")],
     shading: [...root.querySelectorAll<HTMLButtonElement>(".plandl-shading [data-shading]")],
     walking: [...root.querySelectorAll<HTMLButtonElement>(".plandl-walking [data-walking]")],
