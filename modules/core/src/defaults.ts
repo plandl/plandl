@@ -33,7 +33,7 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
   CABINET: 600,
   WALL_CABINET: 350,
   SINK: 600,
-  FRIDGE: 700,
+  FRIDGE: 600,
   OVEN: 600,
   HOOD: 500,
   MIRROR: 25,
