@@ -492,6 +492,13 @@ export const DOOR_LEAF_THICKNESS = 40;
 export const SLIDING_DOOR_REACH = 60;
 /** DOOR TYPE=POCKET: the thinnest wall a leaf slides into, finished, mm. */
 export const POCKET_MIN_WALL = 100;
+/** What has its pipes in the wall at its back: none can run through a POCKET door's slot. */
+export const PIPED_FURNITURE: readonly FurnitureType[] = ["SINK", "TOILET", "SHOWER", "BATHTUB"];
+/** What hangs its weight on screws into the wall: more than the thin skin over a POCKET door's slot holds. */
+export const SCREWED_FURNITURE: readonly FurnitureType[] = ["WALL_CABINET", "HOOD", "HOOKS"];
+export const POCKET_WALL_SOURCE = "a pocket leaves only a thin skin of board on each side of the leaf. Supply pipes, drains and vents cannot pass through it, and long screws for shelves and cabinets would reach the leaf; its split studs hold a towel bar, not a fixture that carries weight (Bob Vila, inspectandtest.net). Some makers sell reinforced frames that take wall units (Eclisse Ewoluto). A mirror is light and can be glued, so it may hang there";
+/** A hinged leaf standing open this close in front of another doorway leaves no room to walk round it, mm. */
+export const LEAF_BEFORE_DOORWAY = 600;
 export const SLIDING_DOOR_SOURCE = "a leaf that slides is as wide as the opening, so it covers the clear width and laps 50mm past it on each side (makers of wall-hung sliding doors ask 2in, 50mm, a side), and open it needs as much free wall beside the opening as it is wide: a track twice the door's width, or for a pair half the width on each side. A pocket takes the same wall, cut open for the whole leaf: Eclisse's pocket kits finish a wall 100-125mm thick for leaves up to about 1.0-1.3m wide, 150mm for larger ones. In a wall that carries load the lintel has to span the opening and the pocket, about twice the door, which is an engineer's job";
 
 /** The jamb on each side of a door WIDTH wide, mm: DOOR_FRAME, or less in an opening too narrow for it. */
