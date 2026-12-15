@@ -249,11 +249,17 @@ export const BUSH_TYPES: readonly BushType[] = ["DECIDUOUS", "EVERGREEN", "FLOWE
 /** A TREE's or a BUSH's TYPE. */
 export type PlantType = TreeType | BushType;
 /**
- * TOILET TYPE: SEATED (the default), a pedestal or wall-hung WC with a seat and a cistern behind it; SQUAT, a squat
+ * TOILET TYPE: SEATED (the default), a WC with a seat and a cistern behind it, on a pedestal or hung on a boxed-in frame; SQUAT, a squat
  * pan (an Asian or Turkish toilet) set in the floor, with a footrest on each side and a flush cistern high on the wall.
  */
 export type ToiletType = "SEATED" | "SQUAT";
 export const TOILET_TYPES: readonly ToiletType[] = ["SEATED", "SQUAT"];
+/**
+ * BIDET TYPE: FLOOR_STANDING (the default), a ceramic bidet on its own foot against the wall; WALL_HUNG, one hung
+ * clear of the floor on a frame boxed in against the wall.
+ */
+export type BidetType = "FLOOR_STANDING" | "WALL_HUNG";
+export const BIDET_TYPES: readonly BidetType[] = ["FLOOR_STANDING", "WALL_HUNG"];
 
 export interface FurnitureDefinition extends DefinitionBase {
   kind: "furniture";
@@ -290,6 +296,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   tiers?: number;
   /** TOILET TYPE=SQUAT: a squat pan; omitted for the default, SEATED. */
   toiletType?: "SQUAT";
+  /** BIDET TYPE=WALL_HUNG: hung on its wall; omitted for the default, FLOOR_STANDING. */
+  bidetType?: "WALL_HUNG";
   /** MIRROR TALL=TRUE: a full-length mirror, hung low enough to see yourself head to foot. */
   tall?: boolean;
   inferred: InferredProperties;
@@ -695,6 +703,8 @@ export interface ResolvedFurniture {
   plantType?: PlantType;
   /** TOILET TYPE=SQUAT: a squat pan in the floor. Omitted for a seated toilet. */
   toiletType?: "SQUAT";
+  /** BIDET TYPE=WALL_HUNG: hung clear of the floor on a boxed-in frame, which its DEPTH counts. Omitted for a floor-standing bidet. */
+  bidetType?: "WALL_HUNG";
   /**
    * BENCH: how many tiers it has, 2 or 3, the upper one against the wall and each lower one in front of it (TIERS, or 2
    * in a SAUNA). Omitted for a bench of one tier, the default outside a sauna.

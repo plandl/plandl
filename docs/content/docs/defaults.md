@@ -56,7 +56,7 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 | 0 | `POOL`: the water lies 150mm below the deck round it |
 | 350mm | `LOUNGER` |
 | 20mm | `TOILET TYPE=SQUAT`: the pan's rim, set in the floor; its flush cistern hangs on the wall from 1500mm to 1850mm up |
-| 400mm | `TOILET` (the seat), `BIDET` (the rim; its underside hangs 100mm off the floor) |
+| 400mm | `TOILET` (the seat), `BIDET` (the rim; a `TYPE=WALL_HUNG` one has its underside 100mm off the floor) |
 | 450mm | `SHOE_BENCH` (the seat) |
 | 500mm | `TV_STAND` |
 | 550mm | `BED`, `BATHTUB`, and a bed's nightstands |
@@ -119,7 +119,7 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `TABLE` | 900mm | 1200–1800mm; `WIDTH` × `DEPTH` is the tabletop, and chairs are drawn around it: one per 650mm on the front and back, and one at each end of a table 700mm or more deep; `CHAIRS=[FRONT,START,END]` lists the sides yourself; `SHAPE=ROUND` 900–1500mm across, `SHAPE=OVAL` 1600–2400mm long (see [below](#round-and-oval-tables)) |
 | `ISLAND` | 900mm | 1200–2000mm; with `STOOLS`, 600mm of `WIDTH` a stool, and the worktop overhangs the base 300mm on that side |
 | `TOILET` | 700mm | 400–600mm; `TYPE=SQUAT` a squat pan 400–450mm wide and 530–630mm long, set about 100mm off its wall (see [below](#squat-toilets)) |
-| `BIDET` | 540mm | 350–360mm, and 530–540mm deep; it hangs on the wall clear of the floor (see [below](#bidets)) |
+| `BIDET` | 570mm; 690mm with `TYPE=WALL_HUNG`, its boxed-in frame counted | 350–370mm (see [below](#bidets)) |
 | `SHOWER` | 900mm | 800–1000mm; a `QUADRANT`, `PENTAGON` or `CORNER` tray 800×800 to 1000×1000 (write `DEPTH` for an offset one, such as 1200×800), a `WALK_IN` tray 1200–1700mm |
 | `BATHTUB` | 800mm; a corner bath as `WIDTH` | 1500–1800mm; a `QUADRANT` or `PENTAGON` corner bath 1200–1500mm, or offset about 1500×1000mm with `DEPTH` written |
 | `WARDROBE` | 700mm | 1000–2400mm; never less than 600mm deep |
@@ -256,9 +256,20 @@ A 450mm pan therefore stands at least 175mm from a side wall; `plandl check` giv
 
 ### Bidets
 
-A [`BIDET`](../language/#bidets) is a ceramic bidet hung on the bathroom wall clear of the floor, usually beside the toilet. Makers' drawings agree closely:
+A [`BIDET`](../language/#bidets) stands on its own foot, or with `TYPE=WALL_HUNG` hangs clear of the floor on a frame boxed in against the wall. Makers' sheets agree closely:
 
-| Wall-hung bidet | Width × depth | Rim above the floor | Underside above the floor |
+| Floor-standing bidet | Width × depth | Rim above the floor | Foot, width × depth |
+|---|---:|---:|---:|
+| Ideal Standard Tesi T350101 | 360 × 550mm | 400mm | 230 × 425mm |
+| Duravit D-Code 272310 | 370 × 570mm | | |
+| Laufen PRO 832951 | 360 × 580mm | 400mm | |
+| Roca Laura 355394 | 355 × 530mm, 40mm off its wall | 385mm | 210 × 310mm |
+| Duravit DuraStyle 228310 | 370 × 630mm | 400mm | 235 × 455mm |
+| **PlanDL** | **360 × 570mm** | **400mm** | **230 × 430mm** |
+
+Some stand well away from the wall: Kohler's Memoirs K-4886 is 387 × 649mm and its back is 152mm off it, so write `DEPTH=800mm` for that one.
+
+| Wall-hung bidet | Width × depth, from the finished wall it hangs on | Rim above the floor | Underside above the floor |
 |---|---:|---:|---:|
 | Duravit 2230150000 | 360 × 540mm | 400mm | 80mm |
 | Ideal Standard Tesi T350401 | 360 × 530mm | 400mm | 100mm |
@@ -266,6 +277,19 @@ A [`BIDET`](../language/#bidets) is a ceramic bidet hung on the bathroom wall cl
 | Roca Meridian A357745000 | 360 × 540mm | 420mm | |
 | Roca The Gap 357475 | 350 × 540mm | 400mm | |
 | **PlanDL** | **360 × 540mm** | **400mm** | **100mm** |
+
+A wall-hung bidet or toilet is not held by the wall but by a steel frame. PlanDL takes the frame to stand in front of the wall, boxed in with boards and tiles, not inside the wall, so it takes floor:
+
+| Frame | Width | Height | Depth |
+|---|---:|---:|---:|
+| Geberit Duofix for a bidet, 111.524 and 111.545 | 500mm | 820 and 1120mm | 100mm |
+| Grohe Rapid SL for a bidet, 38553 | 500mm | 1130mm | 131mm |
+| Geberit Duofix for a toilet, with its cistern, 111.383 | 500mm | 1120mm | 120mm, the waste bend up to 135mm |
+| **PlanDL's box round a bidet's frame, about 20mm of boards and tiles on it** | **540mm** | **840mm** | **150mm** |
+
+The box is as high as a low frame's, so it fits under a window. `BIDET TYPE=WALL_HUNG` is therefore 150 + 540 = 690mm deep. `DEPTH` counts both, so add 150mm to the depth on a maker's sheet. Compact bidets reach 480mm out, so a `DEPTH` under 630mm is `BIDET_TOO_SHALLOW`. A wall-hung toilet's pan reaches 540mm (Duravit DuraStyle 255109), so with its frame it takes about 690mm too, which a `TOILET`'s 700mm covers.
+
+Both kinds are used alike, and the codes ask the same for either, so they keep the same floor clear:
 
 | Setting | Value | Why |
 |---|---:|---|
