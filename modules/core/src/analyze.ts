@@ -3,7 +3,7 @@
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
 import { describeColumn } from "./column.js";
-import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, benchTierDepths, benchTiers, defaultDepth, lowerTiersDepth, POCKET_MIN_WALL, SAUNA_BENCH, SLIDING_DOOR_REACH, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
+import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, benchTierDepths, benchTiers, defaultDepth, LEAF_BEFORE_DOORWAY, lowerTiersDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SLIDING_DOOR_REACH, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
@@ -16,7 +16,7 @@ import { outlineHolds } from "./outline.js";
 import { isDiagonal, leftAtEnd, openingInward, spaceContains } from "./half.js";
 import { openingLeaves, swingsOpen } from "./leaves.js";
 import { slideRoom, slidingLeaves } from "./sliding.js";
-import type { SlideRoom } from "./sliding.js";
+import type { SlideRoom, SlidingLeaf } from "./sliding.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 import type {
@@ -49,6 +49,8 @@ const EPSILON = 1e-6;
 const OVERLAP_TOLERANCE = 10_000;
 /** HANGS_OVER_WINDOW: a wall cabinet or hood this close in front of a window's wall, within its span, hangs over it, mm. */
 const WINDOW_FRONT = 300;
+/** POCKET_WALL_FIXTURE: a fixture whose back stands this close to a pocket's wall is fixed to it, mm. */
+const POCKET_WALL_REACH = 50;
 /** How far into the room a MIRROR across a door or opening is looked for, past the wall's face, mm. */
 const MIRROR_REACH = 50;
 
@@ -133,7 +135,9 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   SLIDING_DOOR_BLOCKED: `furniture stands or hangs within ${SLIDING_DOOR_REACH}mm of the wall where a SLIDING door's leaf runs`,
   POCKET_WALL_TOO_THIN: `a POCKET door's wall is thinner than ${POCKET_MIN_WALL}mm`,
   POCKET_IN_BEARING_WALL: "a POCKET door is cut into a bearing or outer wall, which then spans the opening and the pocket",
+  POCKET_WALL_FIXTURE: `a fixture's pipes (${PIPED_FURNITURE.join(", ")}) or screws (${SCREWED_FURNITURE.join(", ")}) are in the wall a POCKET door's leaf slides into`,
   DOOR_SWINGS_COLLIDE: "two door leaves, or a door's and a French window's, swing into the same floor",
+  DOOR_BLOCKS_DOORWAY: `a hinged door between two rooms stands open within ${LEAF_BEFORE_DOORWAY}mm in front of more than half of another doorway`,
   CLEARANCE_BLOCKED: "furniture or a post of a carport's or covered terrace's roof stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and HOOKS; any piece for a TALL=TRUE one); a WALL_CABINET or HOOD takes no floor, so it blocks only a door's landing, and a MIRROR, flat on the wall, blocks none",
   CLEARANCE_INTO_WALL: "the clear floor a piece of furniture, a door or a window needs runs into a wall",
   CURTAINS_BLOCKED: "furniture stands where a window's curtains hang",
@@ -1548,6 +1552,59 @@ function checkSlidingDoors(plan: ResolvedPlan, openings: ResolvedOpening[], host
   }
 }
 
+/**
+ * POCKET_WALL_FIXTURE: nothing is piped or screwed into the wall where a pocket's leaf slides, on either side of it.
+ * Pipes are at the middle of their fixture; a wall cabinet, hood or row of hooks is screwed up along its whole width.
+ * `at` gives the point a mm along the opening's wall from its start and d mm into the named room.
+ */
+function checkPocketWall(plan: ResolvedPlan, opening: ResolvedOpening, leaf: SlidingLeaf, at: (a: number, d: number) => Point, describeFurniture: (item: ResolvedFurniture) => string, describeOpening: (opening: ResolvedOpening) => string): void {
+  const [low, high] = leaf.open;
+  if (opening.side === "DIAGONAL") return;
+  const horizontal = isHorizontal(opening.side);
+  const strip = [at(low, -opening.faces.outside - POCKET_WALL_REACH), at(high, -opening.faces.outside - POCKET_WALL_REACH), at(high, opening.faces.inside + POCKET_WALL_REACH), at(low, opening.faces.inside + POCKET_WALL_REACH)];
+  const ends = strip.map((point) => (horizontal ? point.x : point.y));
+  const faces = strip.map((point) => (horizontal ? point.y : point.x));
+  const [from, to] = [Math.min(...ends), Math.max(...ends)];
+  for (const item of plan.furniture) {
+    const piped = PIPED_FURNITURE.includes(item.type);
+    if (!piped && !SCREWED_FURNITURE.includes(item.type)) continue;
+    // Only what has its back to this wall: a shower whose side touches it has its pipes in its own wall.
+    if ((item.storey ?? "") !== (opening.storey ?? "") || isHorizontal(item.side) !== horizontal) continue;
+    const back = localRectangle(item, 0, 0, item.width, 0)[0]!;
+    const offWall = horizontal ? back.y : back.x;
+    if (offWall < Math.min(...faces) - EPSILON || offWall > Math.max(...faces) + EPSILON) continue;
+    const [start, end] = alongExtent(item);
+    const middle = (start + end) / 2;
+    if (piped ? middle <= from + 1 || middle >= to - 1 : Math.min(end, to) - Math.max(start, from) <= 1) continue;
+    // OFFSET runs from the wall's low X or Y end on either face.
+    const down = item.offset - (end - from);
+    const moves = [...(down >= -EPSILON ? [`at most ${mm(Math.max(0, Math.floor(down)))}`] : []), `at least ${mm(Math.ceil(item.offset + to - start))}`];
+    const other = opening.slide!.to === "START" ? "END" : "START";
+    const turn = opening.slide!.to !== "BOTH" && slideRoom(plan, opening, opening.slide!, other).free + 1 >= high - low ? `, write SLIDE=${other} on the door` : "";
+    const why = piped ? "has its pipes in the wall" : "is screwed to the wall";
+    warn(plan, "POCKET_WALL_FIXTURE", `${capitalize(describeFurniture(item))} ${why} that ${describeOpening(opening)} slides into. That wall is hollow for ${mm(high - low)} past the opening's ${leaf.to} (${leaf.to === "START" ? "low" : "high"}-OFFSET) edge. Keep it clear with OFFSET ${moves.join(" or ")}, put it on another wall${turn}, or write TYPE=HINGED.`, item.location);
+  }
+}
+
+/** How much of a doorway's clear width a leaf standing open covers, and how far in front of the wall it stands, mm. */
+function leafBefore(swing: DoorSweep, doorway: ResolvedOpening): { covered: number; clear: number; away: number } | undefined {
+  const span = Math.hypot(doorway.end.x - doorway.start.x, doorway.end.y - doorway.start.y) || 1;
+  const along = { x: (doorway.end.x - doorway.start.x) / span, y: (doorway.end.y - doorway.start.y) / span };
+  const inward = openingInward(doorway);
+  const frame = (point: Point): [number, number] => [(point.x - doorway.start.x) * along.x + (point.y - doorway.start.y) * along.y, (point.x - doorway.start.x) * inward.x + (point.y - doorway.start.y) * inward.y];
+  // The sweep's last point is the leaf's free edge at 90 degrees.
+  const [hinge, free] = [frame(swing.hinge), frame(swing.area[swing.area.length - 1]!)];
+  // Edge-on, a leaf takes only its thickness.
+  if (Math.abs(free[0] - hinge[0]) < Math.abs(free[1] - hinge[1])) return undefined;
+  const [near, far] = [Math.min(hinge[1], free[1]), Math.max(hinge[1], free[1])];
+  const away = near > 0 ? near - doorway.faces.inside : far < 0 ? -far - doorway.faces.outside : -1;
+  if (away < 0 || away >= LEAF_BEFORE_DOORWAY) return undefined;
+  const jamb = doorway.type === "DOOR" ? doorFrame(doorway.width) : 0;
+  const covered = Math.min(Math.max(hinge[0], free[0]), span - jamb) - Math.max(Math.min(hinge[0], free[0]), jamb);
+  const clear = span - 2 * jamb;
+  return covered > clear / 2 + EPSILON ? { covered, clear, away } : undefined;
+}
+
 /** How much wall two sliding doors' open leaves share, mm: on the same face of one wall, or both in pockets in it. */
 function leavesMeet(a: ResolvedOpening, b: ResolvedOpening): number {
   const span = Math.hypot(a.end.x - a.start.x, a.end.y - a.start.y) || 1;
@@ -1885,7 +1942,10 @@ function checkCollisions(plan: ResolvedPlan): void {
         const turn = opening.slide.to !== "BOTH" && slideRoom(plan, opening, opening.slide, other).free + 1 >= high - low ? ` Write SLIDE=${other}, or m` : " M";
         warn(plan, "SLIDING_DOOR_BLOCKED", `${capitalize(describeColumn(column))} stands where ${describeOpening(opening)} slides open: its leaf runs ${mm(high - low)} past the opening's ${leaf.to} (${leaf.to === "START" ? "low" : "high"}-OFFSET) edge, ${pocket ? "inside the wall" : `within ${mm(SLIDING_DOOR_REACH)} of the wall's face`}.${turn}${clearOf("DOOR", opening.side, column.outline, strip, opening.offset, "column").slice(1)}`, opening.location);
       }
-      if (pocket) continue;
+      if (pocket) {
+        checkPocketWall(plan, opening, leaf, at, describeFurniture, describeOpening);
+        continue;
+      }
       for (const item of standing) {
         if ((item.storey ?? "") !== (opening.storey ?? "")) continue;
         const area = overlapOf(occupied(item), [strip]);
@@ -2179,6 +2239,31 @@ function checkCollisions(plan: ResolvedPlan): void {
       if (area > OVERLAP_TOLERANCE) {
         warn(plan, "DOOR_SWINGS_COLLIDE", `${describeDoor(b.opening)} and ${describeDoor(a.opening)} swing into the same ${sqm(area)}. Move one door, or change HINGE or OPENING.`, b.opening.location);
       }
+    }
+  }
+  // A leaf standing open in front of another doorway shuts it off. Two that swing into the same floor are said above.
+  // Only a door between two rooms is left standing open: one to the outside or a terrace is shut behind you.
+  const spaces = allSpaces(plan);
+  const compoundOf = (name: string): string => spaces.find((space) => space.name === name)?.compound ?? name;
+  const indoors = (opening: ResolvedOpening): boolean => opening.type === "DOOR" && (connectionFor(opening)?.rooms ?? [OUTSIDE])
+    .every((name) => name !== OUTSIDE && spaces.find((space) => space.name === name)?.type !== "TERRACE");
+  const doorwaysBehind = (swing: DoorSweep): Array<{ doorway: ResolvedOpening; covered: number; clear: number; away: number }> => openings.flatMap((doorway) => {
+    if (doorway === swing.opening || doorway.type === "WINDOW" || (doorway.storey ?? "") !== (swing.opening.storey ?? "")) return [];
+    if (!connectionFor(doorway)?.rooms.some((name) => compoundOf(name) === compoundOf(swing.swingsInto))) return [];
+    if (swings.some((other) => other.opening === doorway && overlapArea(other.area, swing.area) > OVERLAP_TOLERANCE)) return [];
+    const before = leafBefore(swing, doorway);
+    return before ? [{ doorway, ...before }] : [];
+  });
+  for (const swing of swings.filter(({ opening }) => indoors(opening))) {
+    for (const { doorway, covered, clear, away } of doorwaysBehind(swing)) {
+      const { opening } = swing;
+      const other = opening.hinge === "LEFT" ? "RIGHT" : "LEFT";
+      // On its other jamb the leaf must clear every doorway and every other leaf.
+      const rehung = opening.leaves === 2 ? [] : sweepsFor(plan, { ...opening, hinge: other }, hostsOf(opening), swing.swingsInto);
+      const turns = rehung.length > 0 && rehung.every((leaf) => doorwaysBehind(leaf).length === 0
+        && !swings.some((sweep) => sweep.opening !== opening && overlapArea(sweep.area, leaf.area) > OVERLAP_TOLERANCE));
+      const fix = turns ? `Write HINGE=${other} to hang it on the other side` : "Swing it into the other room, or move one of them";
+      warn(plan, "DOOR_BLOCKS_DOORWAY", `${capitalize(describeDoor(opening))} stands open in front of ${describeOpening(doorway)}, ${mm(away)} from its wall: it covers ${mm(covered)} of the ${mm(clear)} you walk through. ${fix}, or write TYPE=POCKET or TYPE=SLIDING.`, opening.location);
     }
   }
   for (let first = 0; first < openings.length; first += 1) {
