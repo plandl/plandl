@@ -28,7 +28,7 @@ function errors(source) {
 const SAUNA_CODES = ["SAUNA_DOOR_OPENS_IN", "SAUNA_NO_SHOWER", "MISSING_FIXTURE", "ROOM_TOO_SMALL", "MISPLACED_FIXTURE", "DOOR_INTO_CORRIDOR", "CLEARANCE_BLOCKED"];
 
 /** A washroom with a shower, and a sauna beside it entered from it. */
-const sauna = ({ door = "DOOR BETWEEN=[Sauna,Washroom] WIDTH=700mm", shower = true, heater = "HEATER WALL=Sauna_LEFT OFFSET=1.8m PADDING=100mm WIDTH=450mm", bench = "BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2.9m", grid = "GRID LINES_X=[2.5m,4.7m] LINES_Y=[3m]" } = {}) => plan(
+const sauna = ({ door = "DOOR BETWEEN=[Sauna,Washroom] WIDTH=700mm", shower = true, heater = "HEATER WALL=Sauna_LEFT OFFSET=1.8m PADDING=100mm WIDTH=450mm", bench = "BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2.9m", grid = "GRID LINES_X=[2.5m,5.2m] LINES_Y=[3m]" } = {}) => plan(
   grid,
   "ROOM NAME=Washroom TYPE=BATHROOM X=[0,1] Y=[0,1]",
   "ROOM NAME=Sauna TYPE=SAUNA X=[1,2] Y=[0,1]",
@@ -75,7 +75,7 @@ test("no shower next to the sauna: name the rooms it opens onto and where to add
 test("a sauna needs a bench and a heater, and its size", () => {
   assert.deepEqual(diagnostics(sauna({ heater: "", bench: "" }), "MISSING_FIXTURE"), [[
     "MISSING_FIXTURE",
-    "Sauna (SAUNA) needs BENCH and HEATER. Standard depths: BENCH 600mm, HEATER 450mm."
+    "Sauna (SAUNA) needs BENCH and HEATER. Standard depths: BENCH 1050mm (2 tiers), HEATER 450mm."
   ]]);
   const small = sauna({ grid: "GRID LINES_X=[2.5m,3.6m] LINES_Y=[3m]", bench: "BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=1m", heater: "HEATER WALL=Sauna_BOTTOM OFFSET=400mm WIDTH=450mm", door: "DOOR BETWEEN=[Sauna,Washroom] WIDTH=700mm AT=CENTER" });
   assert.deepEqual(diagnostics(small, "ROOM_TOO_SMALL"), [[
@@ -85,11 +85,11 @@ test("a sauna needs a bench and a heater, and its size", () => {
 });
 
 test("the heater's safety distance keeps the bench away", () => {
-  // This heater's manual asks 1.5m in front of it.
+  // This heater's manual asks 1.5m in front of it: it reaches the lower of the bench's two tiers.
   const close = sauna({ heater: "HEATER WALL=Sauna_LEFT OFFSET=1.8m PADDING=100mm WIDTH=450mm CLEARANCE=1500mm" });
   assert.deepEqual(diagnostics(close, "CLEARANCE_BLOCKED"), [[
     "CLEARANCE_BLOCKED",
-    "BENCH on Sauna_RIGHT (OFFSET 0mm, WIDTH 2900mm) stands by 0.25 m² in the 1500mm clearance in front of HEATER on Sauna_LEFT (OFFSET 1800mm, WIDTH 450mm)."
+    "BENCH in 2 tiers on Sauna_RIGHT (OFFSET 0mm, WIDTH 2900mm) stands by 0.23 m² in the 1500mm clearance in front of HEATER on Sauna_LEFT (OFFSET 1800mm, WIDTH 450mm)."
   ]]);
 });
 
@@ -251,10 +251,10 @@ test("a garage too short for a car, and a car parked in a living room", () => {
   ]]);
 });
 
-test("DOOR TYPE: one of four, and an overhead door takes no HINGE or OPENING", () => {
+test("DOOR TYPE: one of six, and an overhead door takes no HINGE or OPENING", () => {
   assert.deepEqual(errors(garage({ door: "DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm TYPE=UP" })), [[
     "INVALID_PARAMETER",
-    "DOOR TYPE must be HINGED, SECTIONAL, ROLLER, TILT: HINGED swings on hinges (the default), the others are garage doors that open overhead."
+    "DOOR TYPE must be HINGED, SLIDING, POCKET, SECTIONAL, ROLLER or TILT: HINGED swings on hinges (the default), SLIDING slides along the wall, POCKET into it, and SECTIONAL, ROLLER and TILT are garage doors that open overhead."
   ]]);
   assert.deepEqual(errors(garage({ door: "DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm TYPE=TILT OPENING=OUTWARD" })), [[
     "CONFLICTING_PARAMETERS",

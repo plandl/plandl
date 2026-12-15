@@ -1,0 +1,47 @@
+VERSION 1.0
+# Doors and openings: how rooms connect to each other and to the outside.
+GRID LINES_X=[3.4m,4.6m,8.6m] LINES_Y=[2.2m,5.4m,8.4m,11m]
+ROOM NAME=Hall TYPE=CIRCULATION X=[1,2] Y=[0,2]
+ROOM NAME=Bath LABEL="Bathroom" TYPE=BATHROOM X=[0,1] Y=[0,1]
+ROOM NAME=WC TYPE=WC X=[2,3] Y=[0,1]
+ROOM NAME=Bedroom TYPE=BEDROOM X=[0,1] Y=[1,2]
+ROOM NAME=Dining TYPE=DINING X=[2,3] Y=[1,2]
+ROOM NAME=Living LABEL="Living room" TYPE=LIVING X=[0,3] Y=[2,3]
+TERRACE NAME=Terrace X=[0,3] Y=[3,4]
+
+# OUTSIDE is the exterior. A door between two spaces swings into the second, so the entrance swings into the hall.
+# The hall meets OUTSIDE on three sides, so SIDE picks the hall's wall the door goes in.
+# HINGE says which jamb the leaf hangs on, LEFT or RIGHT as you go through into the room it swings into.
+DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=900mm AT=CENTER HINGE=RIGHT
+# BETWEEN finds the wall two rooms share. AT places the door along it: START (the default, 100mm from the low end),
+# CENTER or END. List the hall first, so the door swings into the room, not across the hall.
+DOOR BETWEEN=[Hall,Bedroom] WIDTH=800mm AT=END HINGE=RIGHT
+# The other way to write a door: on a named wall, at an OFFSET along it. OPENING=OUTWARD swings it out of the named
+# room, here out of the WC into the hall, so someone who falls inside cannot block it.
+DOOR WALL=WC_LEFT OFFSET=1.2m WIDTH=700mm OPENING=OUTWARD HINGE=RIGHT
+# LEAVES=2 is a double door, a leaf on each jamb. A door onto a terrace on the first storey is a second entrance.
+DOOR BETWEEN=[Terrace,Living] WIDTH=1.5m AT=END LEAVES=2
+# TYPE=POCKET slides into the wall, so it sweeps no floor: for a small bathroom. SLIDE=END opens it toward the high end
+# of the wall, where the wall has room for the whole leaf.
+DOOR BETWEEN=[Hall,Bath] WIDTH=800mm TYPE=POCKET SLIDE=END
+# TYPE=SLIDING runs along the face of the wall, here a pair on the dining room's side, each leaf 700mm to its own side.
+DOOR BETWEEN=[Hall,Dining] WIDTH=1.4m AT=CENTER TYPE=SLIDING LEAVES=2
+# An OPENING is a doorway with no door: it connects the rooms and keeps a landing either side, but has no swing.
+OPENING BETWEEN=[Hall,Living] WIDTH=1.1m AT=CENTER
+
+# Windows go in outer walls: onto OUTSIDE, or onto a terrace, which counts as daylight too.
+WINDOW WALL=Bedroom_LEFT OFFSET=1m WIDTH=1.2m
+WINDOW WALL=Dining_RIGHT OFFSET=900mm WIDTH=1.2m
+WINDOW WALL=Living_TOP OFFSET=1.2m WIDTH=2m
+WINDOW WALL=Living_LEFT OFFSET=700mm WIDTH=1.4m
+
+# Furniture keeps out of every door's swing and every landing.
+BED WALL=Bedroom_LEFT OFFSET=2.2m WIDTH=900mm
+SHOWER WALL=Bath_LEFT OFFSET=0mm WIDTH=900mm
+SINK WALL=Bath_TOP OFFSET=1.2m WIDTH=600mm DEPTH=450mm
+TOILET WALL=WC_RIGHT OFFSET=800mm WIDTH=500mm
+SINK WALL=WC_BOTTOM OFFSET=300mm WIDTH=500mm DEPTH=400mm
+TABLE WALL=Dining_BOTTOM OFFSET=1.85m PADDING=1.1m WIDTH=900mm SHAPE=ROUND
+SOFA WALL=Living_LEFT OFFSET=200mm PADDING=100mm WIDTH=2m
+LOUNGER WALL=Terrace_TOP OFFSET=1.2m WIDTH=700mm
+LOUNGER WALL=Terrace_TOP OFFSET=2.5m WIDTH=700mm

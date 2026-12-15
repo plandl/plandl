@@ -1,4 +1,4 @@
-import type { FurnitureFace, FurnitureType, RoomType, ShowerShape, TableShape, WallDefaults } from "./types.js";
+import type { FurnitureFace, FurnitureType, RoomType, ShowerShape, TableShape, ToiletType, WallDefaults } from "./types.js";
 
 export interface DefaultEntry {
   name: "INNER_THICKNESS" | "BEARING_THICKNESS" | "OUTER_THICKNESS";
@@ -33,8 +33,9 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
   CABINET: 600,
   WALL_CABINET: 350,
   SINK: 600,
-  FRIDGE: 700,
+  FRIDGE: 600,
   OVEN: 600,
+  COOKTOP: 600,
   HOOD: 500,
   MIRROR: 25,
   SOFA: 900,
@@ -71,15 +72,16 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   SINK: "600-1000mm",
   FRIDGE: "600-700mm",
   OVEN: "600mm",
-  HOOD: "600-900mm (600, 700, 900mm hoods are standard); at least as wide as the OVEN (hob) under it, a chimney hood 450-500mm deep",
+  COOKTOP: "600mm, 750-900mm with five zones, 300mm with two; set into a CABINET or an ISLAND, or a unit of its own",
+  HOOD: "600-900mm (600, 700, 900mm hoods are standard); at least as wide as the OVEN (hob) or COOKTOP under it, a chimney hood 450-500mm deep",
   SOFA: "1800-2600mm; a CORNER or CHAISE sofa 2400-3000mm",
   ARMCHAIR: "800-950mm",
   TV_STAND: "1200-2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen",
   TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep; CHAIRS lists the sides; SHAPE=ROUND 900-1500mm across, SHAPE=OVAL 1600-2400mm long",
   ISLAND: "1200-2000mm; with STOOLS, 600mm of WIDTH a stool",
-  TOILET: "400-600mm",
+  TOILET: "400-600mm; TYPE=SQUAT a squat pan 400-450mm wide and 530-630mm long (IS 2556 Orissa pans 580 x 440 and 630 x 450mm), drawn about 100mm off its wall",
   SHOWER: "800-1000mm; a QUADRANT, PENTAGON or CORNER tray 800x800 to 1000x1000 (DEPTH = WIDTH unless offset), a WALK_IN tray 1200-1700mm",
-  BATHTUB: "1500-1800mm",
+  BATHTUB: "1500-1800mm; a corner bath (QUADRANT or PENTAGON) 1200-1500mm, as deep as it is wide, or offset about 1500x1000mm with DEPTH written",
   WARDROBE: `1000-2400mm; never less than ${WARDROBE_MIN_DEPTH}mm deep`,
   HOOKS: "600-1200mm, one hook about every 150mm; a row of coat hooks on a board on the wall, the hooks 1.6m up (guides ask 60-66in, 1.5-1.7m), so DEPTH is only the board and hooks; a SHOE_BENCH or BENCH may stand under them",
   MIRROR: "400-1200mm; over a basin about as wide as the basin, 500-900mm, and 800mm tall; TALL=TRUE a full-length mirror 400-600mm wide and 1700mm tall; 20-30mm deep with its frame",
@@ -88,7 +90,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   DISHWASHER: "450-600mm",
   LOUNGER: "650-750mm; a sun lounger for a terrace",
   CAR: "1700-1900mm across the car, mirrors not counted; it parks nose to its wall, so DEPTH is its length: 4200mm small, 4700mm family, 5000mm large",
-  BENCH: "600mm a person; a sauna's upper bench 500-600mm deep, 600-900mm to lie on",
+  BENCH: "600mm a person; in a SAUNA two tiers by default (TIERS), 1050mm deep: an upper bench 600mm deep (500-600mm, 600-900mm to lie on) and a lower one 450mm in front of it",
   HEATER: "400-500mm; a sauna heater (stove), only in a SAUNA",
   POOL: "the water: 6000-10000mm long, 3000-5000mm DEPTH; a plunge pool 2000-3000mm",
   TREE: "the crown across, by TYPE: DECIDUOUS 3000-5000mm a small garden tree (rowan, crab apple), 6000-10000mm a large one (oak, maple); CONIFER 2500-4000mm; BIRCH 3000-4000mm; FRUIT 2500-4000mm; PALM 3000-5000mm",
@@ -109,6 +111,7 @@ export const FURNITURE_DEFAULT_WIDTHS: Readonly<Record<FurnitureType, number>> =
   SINK: 600,
   FRIDGE: 600,
   OVEN: 600,
+  COOKTOP: 600,
   HOOD: 600,
   MIRROR: 600,
   SOFA: 2000,
@@ -173,10 +176,32 @@ export interface ClearanceRule {
   walkway?: number;
   /** The front clearance is at least this wide, centred on the item (the activity space in front of a toilet). */
   minWidth?: number;
+  /**
+   * The minWidth runs on back beside the item to its wall: strips at both ends, (minWidth - WIDTH) / 2 wide, so the
+   * floor is minWidth wide right across it (a squat pan, with knees and elbows beside it).
+   */
+  beside?: boolean;
   /** Why the clearance is this deep, for the spec and the defaults page. */
   reason: string;
 }
 
+/**
+ * TOILET TYPE=SQUAT: a squat pan set flush in the floor, its hooded end toward the wall and a footrest on each side,
+ * with the flush cistern high on the wall behind it. Pans are 400-450mm wide and 530-630mm long (India's IS 2556-3
+ * Orissa pans 580 x 440 and 630 x 450mm; Cera 510 x 400 to 580 x 440mm; Roca's and SWISH's oriental pans 600 x 450mm),
+ * so with the drain and the flush pipe behind it a squat toilet takes the same 700mm from its wall as a seated one. The
+ * user squats over it with knees and elbows out beside it and heels at its open end: the floor is kept clear 800mm wide
+ * from the wall to 500mm in front of it, 1.2m deep in all.
+ */
+export const SQUAT_TOILET = Object.freeze({
+  /** A typical pan's width, for a tool that places one without a WIDTH, mm. */
+  width: 450,
+  /** The pan's length on a 700mm DEPTH; it stands at the front of the footprint, the drain and pipe behind it. */
+  pan: 600,
+  /** The flush cistern on the wall behind it: its bottom and top, mm up, and how far it stands out from the wall. */
+  cistern: { bottom: 1500, top: 1850, depth: 160 }
+});
+export const SQUAT_TOILET_SOURCE = "a squat pan (TOILET TYPE=SQUAT) is 400-450mm wide and 530-630mm long: India's IS 2556-3 makes Orissa pans 580 x 440mm and 630 x 450mm, Cera 510 x 400mm to 580 x 440mm, Roca's and SWISH's oriental pans 600 x 450mm. It is set flush in the floor or on a low tiled step, its hooded end toward the wall, with a footrest on each side and a flush cistern or valve high on the wall. Squatting takes knees and elbows out beside the pan and heels past its open end, so the floor is clear 800mm wide from the wall to 500mm in front of it, 1.2m deep in all";
 /** Kitchen work aisle in front of counters and appliances: about 1m (NKBA asks 42in, 1070mm, for one cook). */
 export const KITCHEN_CLEARANCE = 1000;
 /**
@@ -242,6 +267,15 @@ export function tableChairs(width: number, depth: number, sides?: readonly Furni
 /** Room types where a SINK is a basin, with BASIN_CLEARANCE in front. */
 export const BASIN_ROOMS: readonly RoomType[] = ["BATHROOM", "WC", "UTILITY"];
 
+/** TOILET TYPE=SQUAT: 500mm in front, and 800mm wide, centred, from the wall to the front of that, beside the pan too. */
+export const SQUAT_TOILET_CLEARANCE: Readonly<ClearanceRule> = Object.freeze({
+  depth: 500,
+  front: true,
+  minWidth: 800,
+  beside: true,
+  reason: "in front and beside it, 800mm wide, centred, from the wall to 500mm in front: room to squat, knees and elbows out beside the pan, heels past its open end"
+});
+
 export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>> = Object.freeze({
   BED: { depth: 600, front: true, ends: "BED", reason: "at the foot and on both sides of a double bed (WIDTH 1200mm or more), to walk round it and make it; a single bed needs only the side with more free wall beside it, so its other side may stand against a wall" },
   DESK: { depth: 900, front: true, reason: "in front, to pull out the chair and stand up" },
@@ -250,15 +284,16 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   SINK: { depth: KITCHEN_CLEARANCE, front: true, reason: `in front: the kitchen work aisle; ${BASIN_CLEARANCE}mm for a basin in a BATHROOM, WC or UTILITY room` },
   FRIDGE: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and the work aisle" },
   OVEN: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and the work aisle" },
-  HOOD: { depth: 0, front: false, reason: "none: it hangs on the wall over the OVEN, whose work aisle serves it" },
+  COOKTOP: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, to stand and cook, and the work aisle" },
+  HOOD: { depth: 0, front: false, reason: "none: it hangs on the wall over the OVEN or COOKTOP, whose work aisle serves it" },
   SOFA: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
   ARMCHAIR: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
   TV_STAND: { depth: TV_VIEWING_CLEARANCE, front: true, reason: "in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2-3m from the screen" },
   TABLE: { depth: 1100, front: true, back: true, ends: true, walkway: 700, reason: "on every side of the top that has chairs: 750mm to pull a chair out and sit, and room to walk behind it (NKBA asks 44in, about 1100mm, to pass a seated diner); 700mm on a side without chairs, a walkway past it, unless a wall is nearer than that (CHAIRS=[FRONT,START,END] for a table against its wall); round a ROUND or OVAL top, a ring just as deep" },
   ISLAND: { depth: KITCHEN_CLEARANCE, front: true, back: true, reason: "on both long sides: the work aisles; 1100mm on the side with STOOLS, to sit and walk past behind the sitters (NKBA asks 44in)" },
-  TOILET: { depth: 600, front: true, minWidth: 800, reason: "in front, at least 800mm wide, centred: the activity space" },
+  TOILET: { depth: 600, front: true, minWidth: 800, reason: `in front, at least 800mm wide, centred: the activity space; TYPE=SQUAT ${SQUAT_TOILET_CLEARANCE.depth}mm in front, and the 800mm runs back beside the pan to the wall, to squat with knees and elbows out` },
   SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off; a shaped enclosure (QUADRANT, PENTAGON, CORNER, WALK_IN) keeps a smaller space in front of its entry instead" },
-  BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off" },
+  BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off; a corner bath (QUADRANT, PENTAGON) a 700x700mm square in front of the middle of its front, turned to face it" },
   WARDROBE: { depth: 900, front: true, reason: "in front, for the open doors and to stand at them" },
   MIRROR: { depth: 0, front: false, reason: "none: it hangs flat on the wall and takes no floor, so it hangs over a SINK (basin), a CABINET or a DESK, whose floor in front serves it" },
   HOOKS: { depth: HOOKS_CLEARANCE, front: true, reason: "in front: coats hang about 300mm out from the wall, and you stand in front of them to take one; a SHOE_BENCH or BENCH may stand under the hooks, on the same wall, and in this clearance" },
@@ -267,7 +302,7 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   DISHWASHER: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and to load it" },
   LOUNGER: { depth: 600, front: false, ends: true, reason: "beside it on both sides, to get on and off" },
   CAR: { depth: 700, front: false, back: true, ends: true, reason: "beside both long sides where the doors open, to get in and out, and across its nose, between it and its wall, to walk round it; nothing behind its tail, where it drives in" },
-  BENCH: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
+  BENCH: { depth: 600, front: true, reason: "in front, for legs and to stand up; in front of a sauna bench's lowest tier, to sit there with your feet down and to step up" },
   HEATER: { depth: HEATER_SAFETY_DISTANCE, front: true, reason: "in front: the heater's safety distance, kept free of benches and anything else that burns; heaters ask 50-870mm, so write CLEARANCE= from your heater's manual" },
   POOL: { depth: POOL_DECK, front: true, ends: true, reason: "a deck on the front and at both ends, with the corners: public-pool codes ask 4ft (1.2m) of clear deck round the water; none behind it, so it may stand against a wall or at the edge of a terrace" },
   TREE: { depth: 0, front: false, reason: "none: its crown is overhead and only its trunk stands on the ground, so furniture may stand under it, but not a BARBECUE" },
@@ -276,12 +311,65 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   FLOWERS: { depth: 0, front: false, reason: "none" }
 });
 
+/** A piece's clearance rule: its type's, or for a squat toilet SQUAT_TOILET_CLEARANCE. */
+export function clearanceRule(item: { type: FurnitureType; toiletType?: ToiletType }): ClearanceRule {
+  return item.type === "TOILET" && item.toiletType === "SQUAT" ? SQUAT_TOILET_CLEARANCE : FURNITURE_CLEARANCES[item.type];
+}
+
 /**
- * Saunas. A sauna seats about one person per 600mm of bench, on an upper bench 500-600mm deep (Harvia's interiors
- * use 500 or 600mm, a lower step 400mm). The heater keeps a safety distance in front, free of the benches, as its
+ * Saunas. A sauna seats about one person per 600mm of bench, on benches in tiers (SAUNA_BENCH): an upper bench
+ * 500-600mm deep (Harvia's interiors use 500 or 600mm) and a lower one 400-500mm deep in front of it. The heater keeps a safety distance in front, free of the benches, as its
  * manual gives: 50-870mm depending on the model, about 500mm for a usual 6-9kW wall heater.
  */
-export const SAUNA_SOURCE = "a sauna seats one person per 600mm of BENCH, on an upper bench 500-600mm deep (Harvia's interiors use 500 or 600mm). The HEATER keeps its safety distance free in front, as its manual gives: 50-870mm depending on the model, 500mm here; write CLEARANCE= for your heater. The smallest home saunas, for two, are about 1.2 x 1.5m. The door opens outward and has no lock, so a bather who faints against it cannot block it, and bathers shower before and after, next door";
+export const SAUNA_SOURCE = "a sauna seats one person per 600mm of BENCH. Its benches step down from the wall in two tiers, often three: an upper bench 500-600mm deep (Harvia makes them 500 or 600mm; 600-900mm to lie on), its top about 1-1.1m up with the ceiling 1.1-1.2m above it (Harvia: at most 1.2m), and a lower bench 400-500mm deep (Harvia from 400mm) about 410-460mm below it, where bathers on the upper one put their feet and from which they climb up; a third tier is a footstep. The HEATER keeps its safety distance free in front, as its manual gives: 50-870mm depending on the model, 500mm here; write CLEARANCE= for your heater. The smallest home saunas, for two, are about 1.2 x 1.5m. The door opens outward and has no lock, so a bather who faints against it cannot block it, and bathers shower before and after, next door";
+
+/** BENCH TIERS: at most this many tiers of benches, an upper bench, a lower bench and a footstep. */
+export const MAX_BENCH_TIERS = 3;
+/**
+ * A sauna's benches in tiers (BENCH TIERS), from the wall out: the upper bench, where the heat is, then a lower bench in
+ * front of it, where bathers on the upper one put their feet and from which they climb up, and with three tiers a
+ * footstep in front of that. Harvia makes upper benches 500 or 600mm deep and lower ones from 400mm; guides ask at
+ * least 500mm (20in) to sit on the upper bench and 600mm or more to lie on it, and 400-500mm for a lower one. A
+ * BENCH's DEPTH covers every tier: the lower tiers keep their depths here and the upper bench takes the rest.
+ */
+export const SAUNA_BENCH = Object.freeze({
+  /** The upper bench's usual depth, and the least to sit on, mm. */
+  upper: 600,
+  upperMin: 500,
+  /** The tiers in front of it, from the wall out: the lower bench, then a footstep, mm deep. */
+  lower: [450, 400] as readonly number[],
+  /** How many tiers a BENCH in a SAUNA has when TIERS is not written. */
+  tiers: 2
+});
+
+/** How many tiers a BENCH has: TIERS as written, else 2 in a SAUNA and 1 anywhere else. Other furniture has one. */
+export function benchTiers(type: FurnitureType, written: number | undefined, roomType: RoomType | undefined): number {
+  if (type !== "BENCH") return 1;
+  return written ?? (roomType === "SAUNA" ? SAUNA_BENCH.tiers : 1);
+}
+
+/** The depth of the tiers in front of a tiered bench's upper one, together, mm: 0 for a bench of one tier. */
+export function lowerTiersDepth(tiers: number): number {
+  return SAUNA_BENCH.lower.slice(0, Math.max(0, tiers - 1)).reduce((sum, depth) => sum + depth, 0);
+}
+
+/** A piece's DEPTH when none is written: FURNITURE_DEPTHS, and for a bench in tiers the depth of all its tiers. */
+export function defaultDepth(type: FurnitureType, tiers = 1): number {
+  return type === "BENCH" && tiers > 1 ? SAUNA_BENCH.upper + lowerTiersDepth(tiers) : FURNITURE_DEPTHS[type];
+}
+
+/**
+ * The depth of each tier of a bench DEPTH deep, from the wall out: the lower tiers keep theirs (SAUNA_BENCH.lower) and
+ * the upper bench takes the rest. On a bench too shallow for that (BENCH_TOO_SHALLOW), every tier gives way in step.
+ */
+export function benchTierDepths(depth: number, tiers: number): number[] {
+  if (tiers <= 1) return [depth];
+  const lower = SAUNA_BENCH.lower.slice(0, tiers - 1);
+  const rest = depth - lowerTiersDepth(tiers);
+  if (rest >= SAUNA_BENCH.upperMin * 0.6) return [rest, ...lower];
+  const scale = depth / defaultDepth("BENCH", tiers);
+  return [SAUNA_BENCH.upper * scale, ...lower.map((tier) => tier * scale)];
+}
 
 /**
  * Carports and cars. A CAR is a typical family car, 1.8m across without mirrors and 4.7m long (VW Golf 4.28 x 1.79m,
@@ -399,6 +487,12 @@ export const PASSAGE_CLEARANCE = 800;
 export const DOOR_FRAME = 50;
 /** DOOR: the leaf's thickness, mm. Interior leaves are 35-44mm thick, entrance doors 44-54mm. */
 export const DOOR_LEAF_THICKNESS = 40;
+
+/** DOOR TYPE=SLIDING: how far from the wall's face its leaf reaches, mm: 20mm past the casing, then the leaf. */
+export const SLIDING_DOOR_REACH = 60;
+/** DOOR TYPE=POCKET: the thinnest wall a leaf slides into, finished, mm. */
+export const POCKET_MIN_WALL = 100;
+export const SLIDING_DOOR_SOURCE = "a leaf that slides is as wide as the opening, so it covers the clear width and laps 50mm past it on each side (makers of wall-hung sliding doors ask 2in, 50mm, a side), and open it needs as much free wall beside the opening as it is wide: a track twice the door's width, or for a pair half the width on each side. A pocket takes the same wall, cut open for the whole leaf: Eclisse's pocket kits finish a wall 100-125mm thick for leaves up to about 1.0-1.3m wide, 150mm for larger ones. In a wall that carries load the lintel has to span the opening and the pocket, about twice the door, which is an engineer's job";
 
 /** The jamb on each side of a door WIDTH wide, mm: DOOR_FRAME, or less in an opening too narrow for it. */
 export function doorFrame(width: number): number {

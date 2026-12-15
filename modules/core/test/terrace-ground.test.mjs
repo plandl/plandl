@@ -182,3 +182,30 @@ test("a carport's posts stand at the edges of its ground, and its inside size is
     "Carport is 2.4m x 5.7m inside; one car needs at least 3m x 5.5m: a 1.8m car with room to open its doors, and 4.7m long with room to walk round it."
   ]);
 });
+
+test("the house's size is its outer walls', without its terraces: OUTER_DIMENSIONS, OUTER_AREA and PERIMETER", () => {
+  const house = ["ROOM NAME=Hall X=[1,2] Y=[1,2]", "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=LEFT WIDTH=900mm"];
+  const resolved = resolve(plan(
+    "GRID LINES_X=[2m,6m,9m] LINES_Y=[2m,5m,8m]",
+    ...house,
+    "TERRACE NAME=Patio X=[0,3] Y=[2,3]",
+    "TERRACE NAME=Porch X=[1,2] Y=[0,1]",
+    "TERRACE NAME=Shelter TYPE=CARPORT X=[2,3] Y=[1,2]"
+  ));
+  assert.deepEqual(resolved.grid.outerDimensions, [4700, 3700]);
+  assert.deepEqual(resolved.grid.outerBounds, box(1650, 1650, 6350, 5350));
+  assert.equal(resolved.grid.outerArea, 4700 * 3700);
+  assert.equal(resolved.grid.perimeter, 2 * (4700 + 3700));
+});
+
+test("with storeys, the house's size takes in the outer walls of every storey, an overhang included", () => {
+  const resolved = resolve(plan(
+    "GRID LINES_X=[4m,5m,7m] LINES_Y=[3m]",
+    "STOREY NAME=Ground",
+    "ROOM NAME=Hall X=[0,1] Y=[0,1]",
+    "TERRACE NAME=Porch X=[1,3] Y=[0,1]",
+    "STOREY NAME=Upper",
+    "ROOM NAME=Loft X=[0,2] Y=[0,1]"
+  ));
+  assert.deepEqual(resolved.grid.outerBounds, box(-350, -350, 5350, 3350));
+});

@@ -21,6 +21,15 @@ DEFAULT INNER_THICKNESS=120mm BEARING_THICKNESS=300mm OUTER_THICKNESS=450mm
 
 `DEFAULT` may appear once. Walls never get thinner from inner to bearing to outer: `INNER_THICKNESS` ≤ `BEARING_THICKNESS` ≤ `OUTER_THICKNESS`, counting the built-in values of any setting left out. So a plan with outer walls thinner than 250mm also sets `BEARING_THICKNESS`, even if it has no bearing lines.
 
+### Columns
+
+| Setting | Default | Why |
+|---|---:|---|
+| `COLUMN` `WIDTH` | 250mm | the least EN 1992-1-2's table gives a reinforced concrete column for 60 minutes of fire at a usual load, and as thick as the default bearing wall, so it stands flush in one |
+| `COLUMN` `DEPTH` | `WIDTH` | square; `SHAPE=ROUND` has no `DEPTH` |
+
+Several storeys usually take 300–400mm columns, and steel ones are 100–200mm. A structural engineer sizes the real one.
+
 ## Heights
 
 A plan states one height: each `STOREY`'s floor-to-floor `HEIGHT`. The [3D view](../3d-view/) and the [sunlight](../sunlight/) use the fixed heights below for everything else. They are not part of the language: no line sets them, and `plandl check` does not use them. All are measured up from the storey's finished floor.
@@ -46,6 +55,7 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 |---:|---|
 | 0 | `POOL`: the water lies 150mm below the deck round it |
 | 350mm | `LOUNGER` |
+| 20mm | `TOILET TYPE=SQUAT`: the pan's rim, set in the floor; its flush cistern hangs on the wall from 1500mm to 1850mm up |
 | 400mm | `TOILET` (the seat) |
 | 450mm | `SHOE_BENCH` (the seat) |
 | 500mm | `TV_STAND` |
@@ -53,7 +63,8 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 | 700mm | `HEATER` |
 | 750mm | `DESK`, `TABLE` |
 | 850mm | `SOFA`, `ARMCHAIR`, `WASHER`, `DISHWASHER` |
-| 900mm | `CABINET`, `SINK`, `OVEN`, `ISLAND`, `BENCH` (a sauna's upper bench) |
+| 900mm | `CABINET`, `SINK`, `OVEN`, `COOKTOP`, `ISLAND`, `BENCH` (a single bench) |
+| 1000mm | `BENCH` in a sauna: the upper bench of two tiers, the lower one 550mm; with `TIERS=3` 1150, 700 and 250mm |
 | 1000mm | `BUSH`, round |
 | 1100mm | `BARBECUE`, its lid shut |
 | 1450mm | `CAR` |
@@ -97,18 +108,19 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `CABINET` | 600mm | any; kitchen base units 600mm each |
 | `WALL_CABINET` | 350mm | any; wall units 300–1000mm each, usually 600mm, in a run over the base units; 300–350mm deep (US wall cabinets 12in, 305mm; IKEA METOD 370mm with doors) |
 | `SINK` | 600mm | 600–1000mm |
-| `FRIDGE` | 700mm | 600–700mm |
+| `FRIDGE` | 600mm | 600–700mm |
 | `OVEN` | 600mm | 600mm |
-| `HOOD` | 500mm | 600–900mm (600, 700 and 900mm hoods are standard); at least as wide as the `OVEN` (hob) under it; a chimney hood is 450–500mm deep |
+| `COOKTOP` | 600mm | 600mm, 750–900mm with five zones, 300mm with two; set into a `CABINET` or an `ISLAND`, or a unit of its own |
+| `HOOD` | 500mm | 600–900mm (600, 700 and 900mm hoods are standard); at least as wide as the `OVEN` (hob) or `COOKTOP` under it; a chimney hood is 450–500mm deep |
 | `MIRROR` | 25mm | 400–1200mm; over a basin about as wide as the basin, 500–900mm, and 800mm tall; `TALL=TRUE` a full-length mirror 400–600mm wide and 1700mm tall; 20–30mm deep with its frame |
 | `SOFA` | 900mm | 1800–2600mm; a `CORNER` or `CHAISE` sofa 2400–3000mm, its deeper end reaching `RETURN` from the wall (1700mm for a corner, 1600mm for a chaise) |
 | `ARMCHAIR` | 850mm | 800–950mm |
 | `TV_STAND` | 450mm | 1200–2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen |
 | `TABLE` | 900mm | 1200–1800mm; `WIDTH` × `DEPTH` is the tabletop, and chairs are drawn around it: one per 650mm on the front and back, and one at each end of a table 700mm or more deep; `CHAIRS=[FRONT,START,END]` lists the sides yourself; `SHAPE=ROUND` 900–1500mm across, `SHAPE=OVAL` 1600–2400mm long (see [below](#round-and-oval-tables)) |
 | `ISLAND` | 900mm | 1200–2000mm; with `STOOLS`, 600mm of `WIDTH` a stool, and the worktop overhangs the base 300mm on that side |
-| `TOILET` | 700mm | 400–600mm |
+| `TOILET` | 700mm | 400–600mm; `TYPE=SQUAT` a squat pan 400–450mm wide and 530–630mm long, set about 100mm off its wall (see [below](#squat-toilets)) |
 | `SHOWER` | 900mm | 800–1000mm; a `QUADRANT`, `PENTAGON` or `CORNER` tray 800×800 to 1000×1000 (write `DEPTH` for an offset one, such as 1200×800), a `WALK_IN` tray 1200–1700mm |
-| `BATHTUB` | 800mm | 1500–1800mm |
+| `BATHTUB` | 800mm; a corner bath as `WIDTH` | 1500–1800mm; a `QUADRANT` or `PENTAGON` corner bath 1200–1500mm, or offset about 1500×1000mm with `DEPTH` written |
 | `WARDROBE` | 700mm | 1000–2400mm; never less than 600mm deep |
 | `HOOKS` | 100mm | 600–1200mm, a hook about every 150mm; a row of coat hooks on a board, the hooks 1.6m up (guides ask 60–66in, 1.5–1.7m), so `DEPTH` is only the board and hooks; a `SHOE_BENCH` or `BENCH` may stand under them |
 | `SHOE_BENCH` | 350mm | 600–1200mm, 600mm a person; a seat 450–500mm high over open shoe shelves, 300–400mm deep (IKEA TJUSIG is 1080 × 340mm, 500mm high, for 8 pairs) |
@@ -116,7 +128,7 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `DISHWASHER` | 600mm | 450–600mm |
 | `LOUNGER` | 1900mm | 650–750mm; a sun lounger for a terrace or the garden |
 | `CAR` | 4700mm | 1700–1900mm across the car, mirrors not counted; it parks nose to its wall, so `DEPTH` is its length: 4200mm small, 4700mm family, 5000mm large (see [below](#carports-and-cars)) |
-| `BENCH` | 600mm | 600mm a person; a sauna's upper bench 500–600mm deep, 600–900mm to lie on |
+| `BENCH` | 600mm | 600mm a person; in a `SAUNA` two tiers by default (`TIERS`), 1050mm deep: an upper bench 600mm deep (500–600mm, 600–900mm to lie on) and a lower one 450mm in front of it; 1450mm with `TIERS=3`, a 400mm footstep in front |
 | `HEATER` | 450mm | 400–500mm; a sauna heater (stove), only in a `SAUNA` |
 | `POOL` | 4000mm | the water: 6000–10000mm long, 3000–5000mm `DEPTH`; a plunge pool 2000–3000mm (see [below](#saunas-pools-and-garages)) |
 | `TREE` | = `WIDTH` | the crown across, by `TYPE`: `DECIDUOUS` 3000–5000mm a small garden tree (rowan, crab apple), 6000–10000mm a large one (oak, maple); `CONIFER` 2500–4000mm; `BIRCH` 3000–4000mm; `FRUIT` 2500–4000mm; `PALM` 3000–5000mm; round, so no `DEPTH` |
@@ -132,14 +144,14 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 |---|---:|---|
 | `BED` | 600mm | at the foot and on both sides of a double bed (`WIDTH` 1200mm or more), with both foot corners; a single bed only on the side with more free wall beside it, with that foot corner |
 | `DESK` | 900mm | in front, to pull out the chair |
-| `CABINET`, `OVEN`, `FRIDGE`, `DISHWASHER` | 1000mm | in front: the kitchen work aisle and open doors |
+| `CABINET`, `OVEN`, `COOKTOP`, `FRIDGE`, `DISHWASHER` | 1000mm | in front: the kitchen work aisle and open doors |
 | `SINK` | 1000mm | in front; 700mm for a basin in a `BATHROOM`, `WC`, or `UTILITY` room |
 | `SOFA`, `ARMCHAIR` | 600mm | in front |
 | `TV_STAND` | 1200mm | in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2–3m away |
 | `TABLE` | 1100mm | on every side of the top that has chairs (`CHAIRS`), to pull a chair out and walk behind it; 700mm on a side without chairs, or none where a wall is nearer than that; the corners too; round a `ROUND` or `OVAL` top, a ring just as deep |
 | `ISLAND` | 1000mm | on both long sides: the work aisles; 1100mm on the side with `STOOLS`, to sit and walk past behind the stools (NKBA asks 44in) |
-| `TOILET` | 600mm | in front, at least 800mm wide and centred |
-| `SHOWER`, `BATHTUB` | 700mm | in front, to step out and dry off; a shaped shower keeps the smaller space below instead |
+| `TOILET` | 600mm | in front, at least 800mm wide and centred; `TYPE=SQUAT` 500mm in front, and the 800mm runs back beside the pan to the wall |
+| `SHOWER`, `BATHTUB` | 700mm | in front, to step out and dry off; a shaped shower keeps the smaller space below instead, and a corner bath a 700×700mm square in front of the middle of its front, turned to face it |
 | `WARDROBE` | 900mm | in front, for the open doors |
 | `WALL_CABINET`, `HOOD` | none | they hang on the wall over the worktop and the hob, whose work aisle serves them; they may hang in any clearance but a door's landing |
 | `MIRROR` | none | it hangs flat on the wall and takes no floor, so it hangs over a `SINK` (basin), a `CABINET` or a `DESK`, and in any clearance |
@@ -148,12 +160,12 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `WASHER` | 900mm | in front, to load it |
 | `LOUNGER` | 600mm | beside it on both sides, to get on and off |
 | `CAR` | 700mm | beside both long sides where the doors open (from 27% of its length behind the nose to 73%, behind the front wheel arch to ahead of the rear one), and across its nose, between it and its wall; none behind its tail, where it drives in |
-| `BENCH` | 600mm | in front |
+| `BENCH` | 600mm | in front, for legs and to stand up; in front of a sauna bench's lowest tier, to sit there with your feet down and to step up |
 | `HEATER` | 500mm | in front: the heater's safety distance, free of benches and anything else that burns; write the figure from the heater's manual with `CLEARANCE` |
 | `POOL` | 1200mm | a deck on the front and at both ends, with the front corners; none behind it, so it may stand against a wall or at the edge of a terrace |
 | `TREE`, `BUSH`, `FLOWERS` | none | a tree's crown is overhead and only its 400mm trunk stands on the ground, so furniture may stand under it, but not a `BARBECUE` |
 | `BARBECUE` | 600mm | on every side, with the corners: anything that burns keeps away, a house wall, a bush or a tree's crown included, and the cook stands in front |
-| `DOOR`, `OPENING` | 800mm | on each side that has a space, as wide as the opening; on the side a door swings into, at least as deep as the leaf is wide (`WIDTH` − 100mm), so it covers the swing; a car may stand in a garage door's landing |
+| `DOOR`, `OPENING` | 800mm | on each side that has a space, as wide as the opening; on the side a door swings into, at least as deep as the leaf is wide (`WIDTH` − 100mm, half that for `LEAVES=2`), so it covers the swing; a `SLIDING` or `POCKET` door does not swing; a car may stand in a garage door's landing |
 | `WINDOW` | 600mm | in front, kept free of tall furniture (`WARDROBE`, `FRIDGE`) and `HOOKS` only; of all furniture for a `TALL=TRUE` window. A French window (`TALL=TRUE OPENING=...`) also keeps its leaves' swing clear, as a door does |
 
 ### Shaped showers
@@ -166,6 +178,15 @@ A shaped `SHOWER` keeps an activity space in front of its entry instead of a str
 | `PENTAGON` | 700×700mm | in front of the diagonal door, turned to face it | 800×800, 900×900, 1000×1000; offset 1200×900 |
 | `CORNER` | 700×700mm | in front of the outer corner, where the two sliding doors meet, turned to face it | 760×760, 800×800, 900×900, 1000×1000 |
 | `WALK_IN` | opening × 700mm | in front of the open entry beside the screen, exactly as wide as it: a third of the tray's `WIDTH`, never under 500mm | 1200×800, 1400×900, 1600×900, 1700×800 |
+
+### Corner baths
+
+| Setting | Value | Why |
+|---|---:|---|
+| Symmetric corner bath | `DEPTH` = `WIDTH` | 1200–1500mm along each wall, often 1300mm (Carron) or 1400mm (BetteArco, Villeroy & Boch) |
+| Offset corner bath | `DEPTH` written | about 1500×1000mm, left- or right-handed |
+| Where the front leaves the walls | 30% of the shorter side for `QUADRANT`, 45% for `PENTAGON` | PlanDL's own proportions: makers' fronts vary |
+| Activity space | 700×700mm | PlanDL's own rule: the bath's 700mm, as wide as a corner shower's |
 
 ### Round and oval tables
 
@@ -182,6 +203,17 @@ A shaped `SHOWER` keeps an activity space in front of its entry instead of a str
 | `OVAL` | 1800×1000mm | 6 |
 | `OVAL` | 2000×1100mm | 8 |
 | `OVAL` | 2400×1100mm | 8 |
+
+### Cooktops and worktops
+
+A [`SINK` or `COOKTOP` inside a `CABINET` or an `ISLAND`](../language/#sinks-and-cooktops-in-a-worktop) is set into its worktop.
+
+| Setting | Value | Why |
+|---|---:|---|
+| Cooktop glass | `WIDTH` − 10mm by 520mm | a 60cm cooktop is 590×520mm (Franke) |
+| Worktop beside a cooktop | 300mm on one side, 380mm on the other | NKBA asks 12in and 15in (`COOKTOP_NO_LANDING`) |
+| Worktop behind a cooktop on an island | 230mm | NKBA asks 9in (`COOKTOP_NO_LANDING`) |
+| Under a window that opens | never | the NKBA guidelines rule it out (`COOKTOP_UNDER_WINDOW`) |
 
 ### Kitchen wall units and hoods
 
@@ -206,6 +238,29 @@ A [`MIRROR`](../language/#mirrors) hangs flat on the wall, so it takes no floor 
 | Glass, over a basin | 1150–1950mm | its bottom 1.1–1.2m up, over a 900mm basin, and its middle at about eye height (1.5–1.6m), so it shows the face of a tall adult and of a child |
 | Glass, full length (`TALL=TRUE`) | 300–2000mm | a full-length mirror is 1.5–1.8m tall, hung 250–350mm off the floor, so it shows a standing person head to foot |
 | Width | 400–1200mm | about the basin's width over a basin; 400–600mm at full length |
+
+### Squat toilets
+
+A [`TOILET TYPE=SQUAT`](../language/#toilets) is a squat pan, the Asian or Turkish toilet: set flush in the floor or on a low tiled step, its hooded end toward the wall, with a ridged footrest on each side and a flush cistern or valve high on the wall behind it. It is the `TOILET` a `WC` needs, like a seated one.
+
+| Setting | Value | Why |
+|---|---:|---|
+| Width | 400–450mm | India's IS 2556-3 makes Orissa pans 580 × 440mm and 630 × 450mm; Cera's pans run from 510 × 400mm to 580 × 440mm; Roca's and SWISH's oriental pans are 600 × 450mm |
+| Depth | 700mm | the pan, 530–630mm long, drawn 600mm on a 700mm `DEPTH`, with the drain and the flush pipe behind it: the same 700mm from the wall as a seated toilet |
+| Clearance | 500mm, 800mm wide | squatting takes knees and elbows out beside the pan and heels past its open end, so the floor is clear 800mm wide, centred on the pan, from the wall to 500mm in front of it: 1.2m deep in all |
+| Cistern | 1500–1850mm up | a high-level cistern on the wall over the pan, 160mm deep, its pipe down the wall and into the hood |
+
+A 450mm pan therefore stands at least 175mm from a side wall; `plandl check` gives the `OFFSET` that centres it when a wall cuts its room off (`CLEARANCE_INTO_WALL`).
+
+### Sliding and pocket doors
+
+| Setting | Value | Why |
+|---|---:|---|
+| Leaf | as wide as `WIDTH`, half for a pair | it laps the 50mm frame on each side when shut; makers of wall-hung sliding doors ask 2 in (50mm) a side |
+| Free wall beside the opening | as long as the leaf | the track is twice the door's width (`SLIDING_DOOR_NO_WALL`) |
+| Room off the wall's face, `SLIDING` | 60mm | 20mm past the casing, and a 40mm leaf (`SLIDING_DOOR_BLOCKED`) |
+| Wall, `POCKET` | at least 100mm | Eclisse's pocket kits finish a wall 100–125mm thick, 150mm for leaves over about 1.0–1.3m wide (`POCKET_WALL_TOO_THIN`) |
+| Bearing and outer walls, `POCKET` | never | the lintel would span the opening and the pocket, twice the door: possible in a bearing wall with an engineer's header, so a plan should not assume it (`POCKET_IN_BEARING_WALL`) |
 
 ### Carports and cars
 
@@ -242,7 +297,7 @@ A [`ROOF OVER=`](../language/#covered-terraces) line covers a terrace with a roo
 
 ### Saunas, pools, and garages
 
-A sauna seats one person per 600 mm of `BENCH`, on an upper bench 500–600 mm deep; Harvia's sauna interiors use 500 or 600 mm, with a 400 mm lower bench. The `HEATER` keeps its safety distance free in front, where no bench may stand. Heater manuals give it model by model, from 50 mm (Saunum Spa Session) to 870 mm (Helo Himalaya); PlanDL keeps 500 mm, so write your heater's figure with `CLEARANCE`. The smallest home saunas, for two, are about 1.2 × 1.5 m. The door opens outward, and bathers shower next door.
+A sauna seats one person per 600 mm of `BENCH`. Its benches step down from the wall in two tiers, often three. The upper bench is 500–600 mm deep (Harvia makes them 500 or 600 mm, and 600–900 mm is room to lie on), its top about 1–1.1 m up, with the ceiling at most 1.2 m above it (Harvia). The lower bench is 400–500 mm deep (Harvia from 400 mm), about 410–460 mm lower: bathers on the upper bench put their feet on it, and climb up from it. PlanDL draws the upper bench 1000 mm up and the lower one 550 mm, and with `TIERS=3` the tiers at 1150, 700 and a 250 mm footstep; a sauna `BENCH` is 1050 mm deep, the lower bench taking 450 mm and the upper the rest, at least 500 mm (`BENCH_TOO_SHALLOW`). The `HEATER` keeps its safety distance free in front, where no bench may stand. Heater manuals give it model by model, from 50 mm (Saunum Spa Session) to 870 mm (Helo Himalaya); PlanDL keeps 500 mm, so write your heater's figure with `CLEARANCE`. The smallest home saunas, for two, are about 1.2 × 1.5 m. The door opens outward, and bathers shower next door.
 
 A `POOL` keeps a deck clear round the water, so nobody walks or lies at its very edge. US public-pool codes ask a continuous deck at least 4 ft (1.2 m) wide (for example Idaho 16.02.14, Massachusetts 105 CMR 435.13, Oklahoma 310:315-7-6), and a home pool keeps as much where people walk.
 

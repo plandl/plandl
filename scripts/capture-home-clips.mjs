@@ -239,6 +239,20 @@ const viewReady = (page) => page.eval(`(async () => {
   throw new Error("the plan viewer did not start");
 })()`);
 
+/** Waits until the 3D model is loaded and its camera has stood still for half a second. */
+const cameraSettled = (page) => page.eval(`(async () => {
+  let last = "", still = 0;
+  for (let i = 0; i < 200; i++) {
+    const camera = document.querySelector(".plandl-view").plandlView.state().camera;
+    const now = camera ? JSON.stringify(camera) : "";
+    still = now && now === last ? still + 1 : 0;
+    if (still >= 5) return true;
+    last = now;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error("the 3D model did not load, or its camera kept moving");
+})()`);
+
 async function openView(page, path, css = "") {
   await page.goto(`${BASE}${path}`);
   await page.eval(`document.fonts.ready.then(() => true)`);
@@ -325,12 +339,19 @@ const clips = {
   /** The drawing becomes the model: 3D on Top, then Outside, then round the house. */
   async model(rec, page) {
     await openView(page, "/examples/three-bedroom-house/");
+    // Load the model before recording, so the clip shows the flight and not the wait.
+    const view = `document.querySelector(".plandl-view").plandlView`;
+    await page.eval(`${view}.apply({ mode: "3d" })`);
+    await cameraSettled(page);
+    await page.eval(`${view}.apply({ mode: "2d" })`);
+    await sleep(800);
     await rec.shot(1.2, "jpeg");
     await rec.live(async () => {
       await page.eval(`document.querySelector(".plandl-view .plandl-mode-3d").click()`);
       await sleep(1600);
       await page.eval(`document.querySelector(".plandl-view .plandl-3d-outside").click()`);
-      await sleep(2000);
+      await sleep(400);
+      await cameraSettled(page);
     });
     await orbit(rec, page, { degrees: 70, seconds: 4, zoom: 0.72, lift: -0.25 });
     rec.hold(0.6);

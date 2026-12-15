@@ -137,11 +137,19 @@ A post is as solid as a wall: furniture on one is `FURNITURE_OVERLAP`, and a pos
 ```plandl
 ROOM NAME=Sauna TYPE=SAUNA X=[2,3] Y=[1,2]
 DOOR BETWEEN=[Sauna,Washroom] WIDTH=700mm
-BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2.4m
-HEATER WALL=Sauna_LEFT OFFSET=1.6m PADDING=100mm WIDTH=450mm
+BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2m
+HEATER WALL=Sauna_RIGHT OFFSET=2.15m PADDING=100mm WIDTH=450mm
 ```
 
-A sauna is a `ROOM` with `TYPE=SAUNA`. It needs a `BENCH` and a `HEATER`, the sauna heater or stove, and no window. Its door opens outward, out of the sauna, so a bather who faints against it cannot block it: list the sauna first in `BETWEEN`, and the door swings into the other space. Bathers shower before and after, so a space next to the sauna, through one of its doors or openings, should have a `SHOWER`. The heater keeps its safety distance free in front of it, 500 mm unless you write the figure from its manual with `CLEARANCE`, and no bench may stand there. `plandl check` warns when a door swings into a sauna (`SAUNA_DOOR_OPENS_IN`), when no shower is next door (`SAUNA_NO_SHOWER`), when the bench or heater is missing, and when the sauna is smaller than 1.8 m² or 1.2 m wide. A `HEATER` anywhere but a sauna is `MISPLACED_FIXTURE`. A door from a hall that swings into the hall, as a sauna door must, is not `DOOR_INTO_CORRIDOR`.
+A sauna is a `ROOM` with `TYPE=SAUNA`. It needs a `BENCH` and a `HEATER`, the sauna heater or stove, and no window. Its door opens outward, out of the sauna, so a bather who faints against it cannot block it: list the sauna first in `BETWEEN`, and the door swings into the other space. Bathers shower before and after, so a space next to the sauna, through one of its doors or openings, should have a `SHOWER`. The heater keeps its safety distance free in front of it, 500 mm unless you write the figure from its manual with `CLEARANCE`, and no tier of a bench may stand there. `plandl check` warns when a door swings into a sauna (`SAUNA_DOOR_OPENS_IN`), when no shower is next door (`SAUNA_NO_SHOWER`), when the bench or heater is missing, and when the sauna is smaller than 1.8 m² or 1.2 m wide. A `HEATER` anywhere but a sauna is `MISPLACED_FIXTURE`. A door from a hall that swings into the hall, as a sauna door must, is not `DOOR_INTO_CORRIDOR`.
+
+A sauna's benches step down from the wall in tiers, so a `BENCH` in a sauna has two unless `TIERS` says otherwise: an upper bench against the wall, 1 m up where the heat is, and a lower bench in front of it, 550 mm up, where bathers on the upper bench put their feet and from which they climb up. `TIERS=3` adds a footstep in front, for a taller sauna (the tiers 1150, 700 and 250 mm up), and `TIERS=1` is a single bench, as a `BENCH` is anywhere else. `DEPTH` covers every tier: the lower bench takes 450 mm, a footstep 400 mm, and the upper bench the rest. Without `DEPTH` a sauna bench is 1050 mm deep, 1450 mm with three tiers. The ceiling is best 1.1–1.2 m above the upper bench.
+
+```plandl
+BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2.3m TIERS=3 DEPTH=1.5m
+```
+
+`check` warns when the upper bench is left less than 500 mm deep behind the tiers in front of it (`BENCH_TOO_SHALLOW`), and when the sauna is too shallow for the tiers and the 600 mm in front of the lowest one, where bathers sit with their feet down and step up: `CLEARANCE_INTO_WALL` then gives the `DEPTH`, or the number of `TIERS`, that fits.
 
 ### Swimming pools
 
@@ -164,7 +172,7 @@ CAR WALL=Garage_TOP OFFSET=750mm PADDING=700mm WIDTH=1800mm
 
 A garage is a `ROOM` with `TYPE=GARAGE`: walls all round, and a `CAR` parked in it as in a carport. One car needs at least 3.2 × 6.0 m inside, the 1.8 m car with 700 mm beside each side to open its doors, so `check` reports a smaller garage as `ROOM_TOO_SMALL`. A garage counts in the net floor area like any room.
 
-A garage door is a `DOOR` with `TYPE=SECTIONAL`, `ROLLER`, or `TILT`. It opens overhead, so it has no leaf to swing: it takes no `HINGE` or `OPENING`, and nothing is checked for a door swing. A sectional door's panels run up and back under the ceiling, a roller door rolls up into a drum over the opening, and a tilt (up-and-over) door tilts up and lies under the ceiling, its lower edge swinging out past the wall as it opens. Drawings show the shut door across the opening on the inside face and, dashed, where it lies when open. The door keeps an 800 mm landing like any door, but a car may stand in it, since the car drives through. `TYPE=HINGED`, the default, is an ordinary swinging door.
+A garage door is a `DOOR` with `TYPE=SECTIONAL`, `ROLLER`, or `TILT`. It opens overhead, so it has no leaf to swing: it takes no `HINGE` or `OPENING`, and nothing is checked for a door swing. A sectional door's panels run up and back under the ceiling, a roller door rolls up into a drum over the opening, and a tilt (up-and-over) door tilts up and lies under the ceiling, its lower edge swinging out past the wall as it opens. Drawings show the shut door across the opening on the inside face and, dashed, where it lies when open. The door keeps an 800 mm landing like any door, but a car may stand in it, since the car drives through. `TYPE=HINGED`, the default, is an ordinary swinging door; `SLIDING` and `POCKET` are [sliding doors](#sliding-and-pocket-doors).
 
 `check` warns when a garage has no garage door to the outside (`GARAGE_NO_DOOR`), when a garage door is narrower than 2400 mm, the least for one car (`GARAGE_DOOR_TOO_NARROW`; 4800 mm takes two), and when a garage door does not join a garage or a carport to the outside or a terrace (`GARAGE_DOOR_MISPLACED`). The [sauna, pool and garage example](../../examples/sauna-pool-garage/) shows all three, and the [Defaults](../defaults/#saunas-pools-and-garages) page gives the sizes and their sources.
 
@@ -181,7 +189,7 @@ WALKWAY NAME=Path X=[1,2] Y=[0,1]
 GATE WALL=Garden_BOTTOM OFFSET=5m WIDTH=1m
 ```
 
-A `PLOT` is the land the house stands on: a rectangle of grid cells round the house and its terraces. Every space of the first storey stands inside it; one that reaches outside is `OUTSIDE_PLOT`, which gives the ranges to write. The plot is not a space: it has no walls and adds nothing to the floor areas. With a plot, the grid's `INFER OUTER_DIMENSIONS`, `OUTER_AREA`, and `PERIMETER` still measure the building only. A plan has one plot, written on its first storey with its gates and walkways; anywhere else is `PLOT_NOT_ON_FIRST_STOREY`.
+A `PLOT` is the land the house stands on: a rectangle of grid cells round the house and its terraces. Every space of the first storey stands inside it; one that reaches outside is `OUTSIDE_PLOT`, which gives the ranges to write. The plot is not a space: it has no walls and adds nothing to the floor areas. The grid's `INFER OUTER_DIMENSIONS`, `OUTER_AREA`, and `PERIMETER` measure the house only, not the plot. A plan has one plot, written on its first storey with its gates and walkways; anywhere else is `PLOT_NOT_ON_FIRST_STOREY`.
 
 The plot's edge is a fence. Where a wall of the house is built on the edge, that wall is the boundary and there is no fence. The plot's sides are named like a room's walls, `Garden_TOP` and so on, with `OFFSET` measured from the low end. A `GATE` stands in the fence: one that runs past the end of a side is `GATE_OUTSIDE_FENCE`, and one in a house wall on the edge is `GATE_IN_WALL`. Drawings show the fence with a post every 2.4 m and each gate open into the plot, with two leaves when it is wider than 1.5 m.
 
@@ -387,7 +395,26 @@ BEARING X=[2,4]
 BEARING Y=[1]
 ```
 
-`DEFAULT` can override any of the three thicknesses and may appear once. Inner walls may be no thicker than bearing walls, and bearing walls no thicker than outer walls. `BEARING` marks complete vertical or horizontal grid lines; every wall on a marked line uses bearing thickness where applicable. With storeys, both apply to every storey, and `plandl check` warns when a bearing wall upstairs has no wall under it.
+`DEFAULT` can override any of the three thicknesses and may appear once. Inner walls may be no thicker than bearing walls, and bearing walls no thicker than outer walls. `BEARING` marks complete vertical or horizontal grid lines; every wall on a marked line uses bearing thickness where applicable. With storeys, both apply to every storey, and `plandl check` warns when a bearing wall upstairs has no wall under it, and no column under its ends.
+
+### Columns
+
+```plandl
+GRID LINES_X=[4m,8m] LINES_Y=[3m,6m]
+BEARING X=[1]
+ROOM NAME=Living TYPE=LIVING X=[0,2] Y=[0,2]
+COLUMN X=1 Y=1
+COLUMN X=1 Y=0 WIDTH=300mm DEPTH=400mm
+COLUMN X=1 Y=2 SHAPE=ROUND WIDTH=400mm
+```
+
+A `COLUMN` stands where grid line `X` crosses grid line `Y`, from its storey's floor to the ceiling. Both are indices, one column a line. It carries a bearing line, so at least one of the two must be in `BEARING`: otherwise it is the error `COLUMN_NOT_ON_BEARING_LINE`, which names both lines. So an open room can span a bearing line that has no wall on it, with columns under the beam. A grid line with a column on it counts as used.
+
+It is centred on the crossing, `WIDTH` along X by `DEPTH` along Y. It is 250 mm square unless you write them, and `DEPTH` is `WIDTH` when left out. `SHAPE=ROUND` makes it round, `WIDTH` across, with no `DEPTH`. In a wall it is drawn as part of the wall, and what is wider than the wall stands out of it as a pier.
+
+A column does not change a room's size or area: `AREA` and `INNER_DIMENSIONS` are measured between the walls. It does stand in the way. `plandl check` treats it as a wall for furniture (`FURNITURE_OVERLAP`), clearances and door landings (`CLEARANCE_BLOCKED`) and sliding leaves (`SLIDING_DOOR_BLOCKED`), and warns when it stands in a door, an opening or a window (`COLUMN_IN_OPENING`), in a stair (`COLUMN_IN_STAIR`) or outside every space (`COLUMN_OUTSIDE`). A 250 mm column stands 75 mm out of each side of a 100 mm wall, so a cabinet in the corner beside it starts at `OFFSET=75mm`.
+
+A column may stand on a terrace, where it reaches up to the roof over it, if there is one. With storeys, write it under the `STOREY` it stands on. One upstairs needs a column, a bearing wall or an outer wall under it on the storey below (`COLUMN_NOT_STACKED`). Through a double-height room, write it on both storeys; the upper one stands in the `VOID`.
 
 ## Inference
 
@@ -410,10 +437,12 @@ The facts are:
 | `STAIR` | `INNER_DIMENSIONS`, `RISERS`, `RISER` (riser height), `GOING` (tread depth), `ACCESS` (on both storeys) |
 | `VOID` | `INNER_DIMENSIONS`, `AREA` |
 | `PLAN` | `OUTER_DIMENSIONS` (after the turn), `AREA` (the placed plan's net area, all storeys) |
-| `DOOR`, `OPENING` | `CONNECTS`, `SWINGS_INTO`, and for `BETWEEN` also `WALL`, `OFFSET`, `HINGE`, `OPENING` |
+| `DOOR`, `OPENING` | `CONNECTS`, `SWINGS_INTO`, and for `BETWEEN` also `WALL`, `OFFSET`, `HINGE`, `OPENING`, `SLIDE`, those the door has |
 | furniture | `DEPTH`, when the standard depth is used |
 
-A terrace or carport has an `AREA` of its own, but it is not floor inside the building. The net area `plandl check` prints, a storey's `AREA` and `TOTAL_AREA` count only rooms and stairs. `OUTER_AREA` is the grid's outer rectangle, whatever stands on it.
+A terrace or carport has an `AREA` of its own, but it is not floor inside the building. The net area `plandl check` prints, a storey's `AREA` and `TOTAL_AREA` count only rooms and stairs.
+
+`OUTER_DIMENSIONS` is the size of the house: the rectangle round the outer faces of its outer walls, on all storeys. Terraces, porches, carports, and the plot are not counted. `OUTER_AREA` and `PERIMETER` are that rectangle's area and the length round it. A plan with no outer walls, such as a site or a terrace alone, is measured over its whole grid.
 
 If you write a value after `INFER` yourself, `plandl check` compares it with the computed one and reports `INFER_MISMATCH` when they differ. Writing an expectation such as `INFER AREA=12sqm` on a bedroom is a cheap way to find out whether the plan is what you think it is. Resolved JSON uses millimetres and square millimetres.
 
@@ -429,9 +458,9 @@ OPENING BETWEEN=[Kitchen,Dining] WIDTH=1.2m AT=CENTER
 
 The usual way to write a door is to name the two spaces it connects. The compiler finds the wall they share and places the door there. `AT=START` (the default) puts it 100 mm from the corner at the low X or Y end of the shared stretch, `AT=END` at the other end, and `AT=CENTER` in the middle. A door is hinged on the corner side and swings into the second space, so listing the hall first makes doors open into the rooms. `OUTSIDE` names the exterior; `DOOR BETWEEN=[OUTSIDE,Hall]` is an entrance into the hall.
 
-When the spaces share more than one wall, which is always the case with `OUTSIDE`, `SIDE` picks the side of the second space to use: `TOP`, `BOTTOM`, `LEFT`, `RIGHT`, or `DIAGONAL` for the diagonal of a [half room](#diagonal-walls). Without it, the longest shared stretch is used. `HINGE` and `OPENING` can still override the defaults. If the spaces share no wall, or not enough of it for the width, `check` rejects the plan and lists what the room does border.
+When the spaces share more than one wall, which is always the case with `OUTSIDE`, `SIDE` picks the side of the second space to use: `TOP`, `BOTTOM`, `LEFT`, `RIGHT`, or `DIAGONAL` for the diagonal of a [half room](#diagonal-walls). Without it, the longest shared stretch is used. `HINGE` and `OPENING` can still override the defaults, and [`LEAVES` and `TYPE`](#double-doors) make it a double, sliding or pocket door. If the spaces share no wall, or not enough of it for the width, `check` rejects the plan and lists what the room does border.
 
-`plandl infer` writes the chosen `WALL`, `OFFSET`, `HINGE`, and `OPENING` after `INFER` on the same line.
+`plandl infer` writes the chosen `WALL`, `OFFSET`, `HINGE`, `OPENING` and `SLIDE` after `INFER` on the same line, those the door has.
 
 ### On a named wall
 
@@ -460,6 +489,30 @@ A door's `WIDTH` is the structural opening in the wall, between the outer edges 
 
 The leaf hangs on the inner edge of one jamb and sweeps a quarter circle as wide as the leaf, on the side the door opens to. `plandl check` uses that circle for furniture in a door swing and for two doors swinging into each other, and the door's landing on that side is at least as deep as the leaf is wide. Drawings show both jambs, the leaf open at 90°, and the arc from its free end back to the other jamb. An `OPENING` has no frame or leaf: its `WIDTH` is all clear. Nor has a [garage door](#garages-and-garage-doors) (`TYPE=SECTIONAL`, `ROLLER`, or `TILT`), which opens overhead: its `WIDTH` is the clear way in.
 
+### Double doors
+
+```plandl
+DOOR BETWEEN=[Hall,Living] WIDTH=1.5m AT=CENTER LEAVES=2
+```
+
+`LEAVES=2` is a double door: a pair of leaves, one hinged on each jamb, that meet in the middle. Each is half the width of a single leaf, so each sweeps its own, smaller quarter circle: the pair above has two 700 mm leaves. `OPENING` swings both the same way, and a pair takes no `HINGE`. Ready-made pairs are 1.2–1.7 m wide. In the [3D view](../3d-view/) the two leaves open and shut together.
+
+### Sliding and pocket doors
+
+```plandl
+DOOR BETWEEN=[Hall,Bath] WIDTH=800mm TYPE=POCKET SLIDE=END
+DOOR BETWEEN=[Hall,Pantry] WIDTH=900mm TYPE=SLIDING
+DOOR BETWEEN=[Hall,Dining] WIDTH=1.6m AT=CENTER TYPE=SLIDING LEAVES=2
+```
+
+`TYPE=SLIDING` hangs its leaf on the face of the wall and slides it along; `TYPE=POCKET` slides it into the wall. Neither swings, so neither takes `HINGE`, and no floor is swept. They need wall instead: the leaf is as wide as the opening (`WIDTH`), so it laps the frame by 50 mm each side, and open it needs as much free wall beside the opening.
+
+- `SLIDE=START|END` is the end of the wall the leaf slides toward to open: `START` the low X or Y end, where `OFFSET` is 0, `END` the high one. Both rooms name the same end. Without it, the door slides toward the end with more free wall, and `plandl infer` writes which.
+- `OPENING=INWARD|OUTWARD` on a `SLIDING` door is the side of the wall its leaf hangs on: `INWARD`, the default, in the named room, or in the second space of `BETWEEN`. A `POCKET` door is inside the wall and takes no `OPENING`.
+- `LEAVES=2` is a pair that parts in the middle, each leaf half as wide and sliding to its own side, so it needs half as much wall on each side and takes no `SLIDE`.
+
+A drawing shows a sliding leaf open, along the wall, with the place it shuts over dashed across the opening, and a pocket leaf half out of the white slot it slides into; an arrow shows the way each opens. `plandl check` warns when the free wall is too short before the wall ends, another wall meets it, or another door, opening or window (`SLIDING_DOOR_NO_WALL`), when furniture stands or hangs within 60 mm of the wall where a sliding leaf runs (`SLIDING_DOOR_BLOCKED`), and when a pocket is cut into a wall thinner than 100 mm (`POCKET_WALL_TOO_THIN`) or into a bearing or outer wall (`POCKET_IN_BEARING_WALL`). The 800 mm landing on each side stays, as for any door.
+
 ### Tall windows
 
 ```plandl
@@ -487,7 +540,7 @@ Drawings show the leaves open at 90° from their jambs, each with the dashed arc
 
 ## Furniture
 
-The furniture commands are `BED`, `DESK`, `CABINET`, `WALL_CABINET`, `SINK`, `FRIDGE`, `OVEN`, `HOOD`, `MIRROR`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `HOOKS`, `SHOE_BENCH`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`. Their standard depths and typical widths are listed in the [guide](../../guide.txt) and on the [Defaults](../defaults/) page.
+The furniture commands are `BED`, `DESK`, `CABINET`, `WALL_CABINET`, `SINK`, `FRIDGE`, `OVEN`, `COOKTOP`, `HOOD`, `MIRROR`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `HOOKS`, `SHOE_BENCH`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`. Their standard depths and typical widths are listed in the [guide](../../guide.txt) and on the [Defaults](../defaults/) page.
 
 ```plandl
 BED WALL=Bedroom_BOTTOM OFFSET=1m PADDING=50mm WIDTH=1.8m
@@ -567,9 +620,30 @@ HOOKS WALL=Hall_RIGHT OFFSET=1.1m WIDTH=1m
 SHOE_BENCH WALL=Hall_RIGHT OFFSET=1.1m WIDTH=1m
 ```
 
+### Sinks and cooktops in a worktop
+
+A `COOKTOP` is a hob: a glass top with its cooking zones and no oven. An `OVEN` is a cooker, an oven with its hob on top; where the same open space also has a `COOKTOP`, the oven is a built-in one, with a plain worktop over it. A `KITCHEN` needs either.
+
+A `SINK` or a `COOKTOP` that lies wholly inside a `CABINET` or an `ISLAND`, written on the same wall, is set into its worktop. There is nothing more to write: the two do not overlap, and the base units are drawn as one plain worktop with the sink and the cooktop let into it.
+
+```plandl
+CABINET WALL=Kitchen_TOP OFFSET=0mm WIDTH=3.2m
+SINK WALL=Kitchen_TOP OFFSET=300mm WIDTH=800mm
+COOKTOP WALL=Kitchen_TOP OFFSET=2m WIDTH=600mm
+ISLAND WALL=Kitchen_TOP OFFSET=500mm PADDING=1.6m WIDTH=2.4m STOOLS=FRONT
+COOKTOP WALL=Kitchen_TOP OFFSET=1.4m PADDING=1.6m WIDTH=600mm
+```
+
+- In an island, give the piece the island's wall and its `PADDING`, or a little more to move it across the worktop. It is used from the side away from the `STOOLS`; in an island with none, from the long side it is nearer to.
+- The floor in front of the unit serves it, so it adds no clearance of its own, unless the unit keeps less (`CLEARANCE=0`).
+- On its own, beside other units, a `SINK` or a `COOKTOP` is a 600 mm deep base unit, as before.
+- One that reaches out of the worktop, or overlaps another in it, is `FURNITURE_OVERLAP`, and the message gives the `OFFSET` and `PADDING` that set it in.
+
+A cooktop needs worktop beside it to put hot pans down on: `plandl check` asks at least 300 mm on one side and 380 mm on the other, and 230 mm behind its glass on an island (`COOKTOP_NO_LANDING`). Units that touch count as one worktop, also round the corner of an L, up to a sink, an oven, a tall unit or a wall. It also keeps a cooktop from under a window on its wall (`COOKTOP_UNDER_WINDOW`), where the sink goes better. The [kitchen furniture example](../../examples/kitchen-furniture/) has a cooktop and a sink in its run and a second sink in its island.
+
 ### Wall cabinets and hoods
 
-`WALL_CABINET` is a run of kitchen wall units, the upper cabinets over the worktop, and `HOOD` is a chimney cooker hood over the hob of an `OVEN`. Both are written like any other furniture, on the wall they hang on. Wall units are 350 mm deep and hang with their underside 1.45 m up, 550 mm over the 900 mm worktop, to 2.17 m: kitchen makers hang them 500–600 mm over the worktop, and the units are 300–350 mm deep (US wall cabinets are 12 in, 305 mm). A hood is 500 mm deep and 600–900 mm wide, at least as wide as the hob, with its canopy 1.55 m up, 650 mm over the hob, where hood makers ask 650–750 mm over a gas hob and 550–650 mm over an electric one; its chimney runs up to the ceiling.
+`WALL_CABINET` is a run of kitchen wall units, the upper cabinets over the worktop, and `HOOD` is a chimney cooker hood over the hob of an `OVEN` or over a `COOKTOP`. Both are written like any other furniture, on the wall they hang on. Wall units are 350 mm deep and hang with their underside 1.45 m up, 550 mm over the 900 mm worktop, to 2.17 m: kitchen makers hang them 500–600 mm over the worktop, and the units are 300–350 mm deep (US wall cabinets are 12 in, 305 mm). A hood is 500 mm deep and 600–900 mm wide, at least as wide as the hob, with its canopy 1.55 m up, 650 mm over the hob, where hood makers ask 650–750 mm over a gas hob and 550–650 mm over an electric one; its chimney runs up to the ceiling.
 
 They take no floor, so they keep no clearance of their own and hang over the base units, the sink and the oven below them without overlapping them or standing in their work aisle. Drawings show them dashed over the units below, as plans draw wall units:
 
@@ -600,6 +674,28 @@ MIRROR WALL=Bedroom_LEFT OFFSET=2.5m WIDTH=500mm TALL=TRUE
 ```
 
 `plandl check` keeps a mirror off a window and a doorway on its wall: in front of a window it is `HANGS_OVER_WINDOW`, across a door or an opening `HANGS_OVER_DOOR`, and the warning gives the `OFFSET`s that move it clear on either side. A mirror hangs indoors: on a terrace it is `MISPLACED_FIXTURE`. It goes in any room; no room type needs one. The [3D view](../3d-view/) shows its glass reflecting the room while you walk, and the [three-bedroom house](../../examples/three-bedroom-house/) has one over each basin and a full-length one in the main bedroom.
+
+### Corner baths
+
+```plandl
+BATHTUB WALL=Bathroom_TOP OFFSET=0 WIDTH=1.4m QUADRANT=START
+BATHTUB WALL=Ensuite_TOP OFFSET=800mm WIDTH=1.5m DEPTH=1m PENTAGON=END
+```
+
+A plain `BATHTUB` is a rectangle with its long side on its wall. A corner bath is named as a corner [shower](#furniture) is: `QUADRANT` has a curved front, `PENTAGON` a straight one across the corner, and the end you give, `START` or `END`, is the one in the room's corner. So write `OFFSET=0` for `START`, or the wall's length minus `WIDTH` for `END`, with no `PADDING`; `plandl check` gives the `OFFSET` otherwise (`BATH_NOT_IN_CORNER`).
+
+`WIDTH` × `DEPTH` is the rectangle round the bath, and `DEPTH` is `WIDTH` unless you write it, which makes a symmetric bath, usually 1.2–1.5 m along each wall. Write `DEPTH` for an offset one, about 1.5 × 1 m. The wall it is on and the end in the corner make it left- or right-handed. It keeps a 700 × 700 mm square free in front of the middle of its front, turned to face it.
+
+### Toilets
+
+`TOILET` is a seated toilet by default: a pedestal pan with its seat and its cistern against the wall. `TYPE=SQUAT` makes it a squat pan, the Asian or Turkish toilet common across East, South and Southeast Asia, the Middle East and parts of Europe: set in the floor with its hooded end toward the wall, a ridged footrest on each side and a flush cistern high on the wall behind it. `TYPE=SEATED` may be written too. Either one is the `TOILET` a `WC` needs, and goes only in a wet room (`MISPLACED_FIXTURE` elsewhere).
+
+```plandl
+# A squat pan about 450mm wide, centred in an 800mm-wide WC.
+TOILET WALL=WC_TOP OFFSET=175mm WIDTH=450mm TYPE=SQUAT
+```
+
+A squat toilet takes the same 700 mm from its wall as a seated one: the pan, 530–630 mm long, and the drain and flush pipe behind it. Its clearance is the room to squat: 800 mm wide, centred on the pan, from the wall to 500 mm in front of it, 1.2 m deep in all, for knees and elbows beside the pan and heels past its open end. A side wall nearer than 175 mm to a 450 mm pan is `CLEARANCE_INTO_WALL`, and the warning gives the `OFFSET` that centres it. Drawings show the pan from above, its bowl under the hood and the two footrests, with the cistern dashed on the wall; the [3D view](../3d-view/) sets the white pan into the floor under the cistern. A wrong `TYPE` is an error that names the right one: `TYPE=TURKISH`, `ASIAN` or `INDIAN` asks for `TYPE=SQUAT`, `TYPE=WESTERN` for `TYPE=SEATED`. The sizes and their sources are on the [Defaults](../defaults/#squat-toilets) page.
 
 ## Clearances
 
@@ -640,7 +736,7 @@ GRID LINES_X=[2m,16m,30m,42m] LINES_Y=[3m,16m,22m]
 TERRACE NAME=Path LABEL="Shared path" X=[0,4] Y=[0,1]
 PLAN NAME=CarportHouse HASH=CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W X=1 Y=1
 PLAN NAME=PorchHouse HASH=3ohKomBaDbV8VT5WzXchbor38Vd1s4v6isui7mk4H2Wn X=2 Y=1 ROTATE=90
-PLAN NAME=CornerHouse HASH=9bgQZ5UtSD8eyMtqJmRPx8iu9iKhubeMB13EpuaoaeVm X=3 Y=1 ROTATE=270 MIRROR=TRUE
+PLAN NAME=CornerHouse HASH=EbkuEYGHZ87oeZNYFhBvFUMBRPWUNACQuHQvzRzfkme9 X=3 Y=1 ROTATE=270 MIRROR=TRUE
 ```
 
 `HASH` names the placed plan by its content: base58 of the SHA-256 of its bytes (UTF-8, with LF line endings), which is also its id on plandl.com. `plandl hash house.plandl` prints it. A hash names exactly one text, so any edit to the house, even a comment or `plandl infer`, gives it a new hash, and the site goes on naming the old text until you write the new hash on its `PLAN` line. Because a plan's hash covers its own `PLAN` lines, plans can never place each other in a cycle.

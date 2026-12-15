@@ -1,7 +1,8 @@
 // Prepares a release of every PlanDL npm package at one version: @plandl/core, @plandl/svg, @plandl/3d, @plandl/viewer
 // and plandl. They are released together (lockstep): one language change touches all of them, and each depends on the
 // others at exactly the same version. This script does everything but publish:
-//   1. sets the version in every workspace and in packages/plandl, and their @plandl/* dependencies to it;
+//   1. sets the version in every workspace and in packages/plandl, and their @plandl/* dependencies to it, and writes
+//      the agent-host plugin manifests that carry it (scripts/gen-manifests.mjs);
 //   2. refreshes package-lock.json, builds, runs the tests and checks every example with --strict;
 //   3. builds the plandl package and packs all five into release/<version>/;
 //   4. installs those tarballs into an empty project and checks them (scripts/check-packages.mjs);
@@ -33,6 +34,7 @@ for (const dir of manifests) {
   writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`${manifest.name} ${version}`);
 }
+run(process.execPath, ["scripts/gen-manifests.mjs"]);
 
 step("Building and testing");
 run("npm", ["install", "--no-audit", "--no-fund"]);

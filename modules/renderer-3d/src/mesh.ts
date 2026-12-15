@@ -1,7 +1,7 @@
-import { ShapeUtils, Vector2 } from "three";
 import type { Point } from "@plandl/core/internal";
 import { anticlockwise } from "./geometry.js";
 import type { Form, LoftSection } from "./scene.js";
+import { triangulate } from "./triangulate.js";
 
 // Triangles for the viewer, in metres with Z up: a solid's footprint and heights become a plain prism, or one of the
 // shapes its Form asks for, always inside the box the footprint and heights describe. Plain data in, plain arrays out,
@@ -49,11 +49,6 @@ function centroid(outline: readonly Point[]): Point {
   const xs = outline.map((point) => point.x);
   const ys = outline.map((point) => point.y);
   return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
-}
-
-/** The triangles of a simple polygon, as index triples. */
-function triangulate(outline: readonly Point[]): Array<[number, number, number]> {
-  return ShapeUtils.triangulateShape(outline.map((point) => new Vector2(point.x, point.y)), []) as Array<[number, number, number]>;
 }
 
 /**

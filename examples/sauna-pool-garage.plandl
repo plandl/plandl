@@ -41,9 +41,11 @@ CAR WALL=Garage_TOP OFFSET=750mm PADDING=700mm WIDTH=1800mm
 SINK WALL=Washroom_LEFT OFFSET=900mm WIDTH=600mm DEPTH=500mm
 SHOWER WALL=Washroom_LEFT OFFSET=1.8m WIDTH=900mm
 
-# A bench for four along the inner wall, and the heater on the far wall, its 500mm safety distance clear of the bench.
-BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2.7m
-HEATER WALL=Sauna_LEFT OFFSET=1.6m PADDING=100mm WIDTH=450mm
+# Benches for three along the inner wall, in two tiers as a sauna's are: an upper bench 600mm deep against the wall,
+# 1m up where the heat is, and a lower one 450mm deep in front to put your feet on and climb up from. The heater
+# stands beside them on the same wall, its 500mm safety distance clear in front.
+BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2m
+HEATER WALL=Sauna_RIGHT OFFSET=2.15m PADDING=100mm WIDTH=450mm
 
 FRIDGE WALL=Kitchen_LEFT OFFSET=0mm WIDTH=700mm
 OVEN WALL=Kitchen_LEFT OFFSET=700mm WIDTH=600mm

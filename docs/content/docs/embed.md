@@ -33,6 +33,7 @@ Every `figure.plandl-view` with a `data-source` becomes a viewer. `plandl-3d.js`
 | `data-grid-labels="numbers"` | Numbers the grid lines, as this site does, instead of giving the distances between them. |
 | `data-placed` | For a site, the plans its `PLAN` lines place, as JSON: `{ "<hash>": { "source": "...", "origin": "..." } }`. |
 | `data-editor-link` | An address for the ⋯ menu's **Open in editor**. |
+| `data-clearances="on"` | Opens the page with **Clearances** on, as this site's furniture pages do. Like the reader's own choice, it holds for every plan on the page. |
 
 ## From JavaScript
 

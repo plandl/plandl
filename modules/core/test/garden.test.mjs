@@ -56,10 +56,10 @@ test("a plot with a gate, a path to the door, plants and a barbecue passes", () 
   assert.deepEqual(resolved.furniture.map((item) => [item.type, item.width, item.depth]), [
     ["TREE", 4000, 4000], ["LOUNGER", 700, 1900], ["BUSH", 1000, 1000], ["FLOWERS", 4000, 1000], ["BARBECUE", 600, 600]
   ]);
-  // 240 m² of plot, less the house (24), the patio (18) and the path (36). The grid's outer size is the building's.
+  // 240 m² of plot, less the house (24), the patio (18) and the path (36). The grid's outer size is the house's, without the patio.
   assert.equal(resolved.plot.area, 240e6);
   assert.equal(resolved.plot.gardenArea, 162e6);
-  assert.deepEqual(resolved.grid.outerDimensions, [6700, 7700]);
+  assert.deepEqual(resolved.grid.outerDimensions, [6700, 4700]);
   assert.deepEqual(resolved.plot.gates.map((gate) => [gate.start, gate.end]), [[{ x: 5000, y: 0 }, { x: 6000, y: 0 }]]);
   // The bottom fence is broken by the gate: two pieces there, one on each other side.
   assert.equal(resolved.plot.fence.length, 5);

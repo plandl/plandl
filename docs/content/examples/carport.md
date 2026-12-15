@@ -2,6 +2,7 @@
 title: Carport
 seoTitle: "Carport: a covered parking space with a car"
 description: "A PlanDL carport, a terrace with a roof on posts, beside a small house, with a car parked so its doors open and the posts stay clear."
+weight: 14
 images: ["/og/examples/carport.png"]
 imageAlt: "PlanDL plan: a small house with a hall, WC, living room and kitchen, and a carport along its left wall with a car parked nose to the carport's top edge"
 ---

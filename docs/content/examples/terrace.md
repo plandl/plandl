@@ -2,6 +2,7 @@
 title: Terrace
 seoTitle: "Terrace: outdoor ground flush with the outer walls"
 description: "A PlanDL terrace, its ground flush with the outer walls, with outdoor furniture, and why doors and windows onto a terrace count as entrances and daylight."
+weight: 12
 aliases:
   - /terrace/
 images: ["/og/examples/terrace.png"]
