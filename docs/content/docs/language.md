@@ -189,7 +189,7 @@ WALKWAY NAME=Path X=[1,2] Y=[0,1]
 GATE WALL=Garden_BOTTOM OFFSET=5m WIDTH=1m
 ```
 
-A `PLOT` is the land the house stands on: a rectangle of grid cells round the house and its terraces. Every space of the first storey stands inside it; one that reaches outside is `OUTSIDE_PLOT`, which gives the ranges to write. The plot is not a space: it has no walls and adds nothing to the floor areas. With a plot, the grid's `INFER OUTER_DIMENSIONS`, `OUTER_AREA`, and `PERIMETER` still measure the building only. A plan has one plot, written on its first storey with its gates and walkways; anywhere else is `PLOT_NOT_ON_FIRST_STOREY`.
+A `PLOT` is the land the house stands on: a rectangle of grid cells round the house and its terraces. Every space of the first storey stands inside it; one that reaches outside is `OUTSIDE_PLOT`, which gives the ranges to write. The plot is not a space: it has no walls and adds nothing to the floor areas. The grid's `INFER OUTER_DIMENSIONS`, `OUTER_AREA`, and `PERIMETER` measure the house only, not the plot. A plan has one plot, written on its first storey with its gates and walkways; anywhere else is `PLOT_NOT_ON_FIRST_STOREY`.
 
 The plot's edge is a fence. Where a wall of the house is built on the edge, that wall is the boundary and there is no fence. The plot's sides are named like a room's walls, `Garden_TOP` and so on, with `OFFSET` measured from the low end. A `GATE` stands in the fence: one that runs past the end of a side is `GATE_OUTSIDE_FENCE`, and one in a house wall on the edge is `GATE_IN_WALL`. Drawings show the fence with a post every 2.4 m and each gate open into the plot, with two leaves when it is wider than 1.5 m.
 
@@ -421,7 +421,9 @@ The facts are:
 | `DOOR`, `OPENING` | `CONNECTS`, `SWINGS_INTO`, and for `BETWEEN` also `WALL`, `OFFSET`, `HINGE`, `OPENING` |
 | furniture | `DEPTH`, when the standard depth is used |
 
-A terrace or carport has an `AREA` of its own, but it is not floor inside the building. The net area `plandl check` prints, a storey's `AREA` and `TOTAL_AREA` count only rooms and stairs. `OUTER_AREA` is the grid's outer rectangle, whatever stands on it.
+A terrace or carport has an `AREA` of its own, but it is not floor inside the building. The net area `plandl check` prints, a storey's `AREA` and `TOTAL_AREA` count only rooms and stairs.
+
+`OUTER_DIMENSIONS` is the size of the house: the rectangle round the outer faces of its outer walls, on all storeys. Terraces, porches, carports, and the plot are not counted. `OUTER_AREA` and `PERIMETER` are that rectangle's area and the length round it. A plan with no outer walls, such as a site or a terrace alone, is measured over its whole grid.
 
 If you write a value after `INFER` yourself, `plandl check` compares it with the computed one and reports `INFER_MISMATCH` when they differ. Writing an expectation such as `INFER AREA=12sqm` on a bedroom is a cheap way to find out whether the plan is what you think it is. Resolved JSON uses millimetres and square millimetres.
 

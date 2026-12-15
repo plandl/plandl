@@ -672,9 +672,10 @@ function gridOverlay(plan: ResolvedPlan, frame: Frame, bounds: Bounds, style: Gr
   for (const x of grid.x) output.push(line({ x, y: bounds.minY - gap }, { x, y: bounds.maxY + reach }, frame, lineStyle));
   for (const y of grid.y) output.push(line({ x: bounds.minX - reach, y }, { x: bounds.maxX + gap, y }, frame, lineStyle));
   if (dimensions) {
-    // The overall distance is measured outside to outside, as the grid's OUTER_DIMENSIONS are: to the walls' outer
-    // faces, and a terrace's ground flush with them, where they reach beyond the outer grid lines; or else (a plot's
-    // fence, a site's edge) to the grid lines.
+    // The overall distance is the house's, outside to outside, as the grid's OUTER_DIMENSIONS are: to its outer walls'
+    // outer faces, without its terraces, porches, carports and plot. A plan with no outer walls (a site, a terrace
+    // alone) is measured to its ground's edges where they reach beyond the outer grid lines, or else to those lines.
+    const house = grid.outerBounds;
     const faces = [
       ...plan.walls.filter((wall) => wall.type !== "TERRACE").flatMap(wallPoints),
       ...allSpaces(plan).flatMap((room) => room.outline?.polygons.flat() ?? [])
@@ -683,8 +684,10 @@ function gridOverlay(plan: ResolvedPlan, frame: Frame, bounds: Bounds, style: Gr
       Math.min(lines[0]!, ...faces.map(along)),
       Math.max(lines[lines.length - 1]!, ...faces.map(along))
     ];
-    output.push(dimensionString(grid.x, extent(grid.x, (point) => point.x), "X", frame, bounds, size, stroke, units));
-    output.push(dimensionString(grid.y, extent(grid.y, (point) => point.y), "Y", frame, bounds, size, stroke, units));
+    const outsideX: [number, number] = house ? [house.minX, house.maxX] : extent(grid.x, (point) => point.x);
+    const outsideY: [number, number] = house ? [house.minY, house.maxY] : extent(grid.y, (point) => point.y);
+    output.push(dimensionString(grid.x, outsideX, "X", frame, bounds, size, stroke, units));
+    output.push(dimensionString(grid.y, outsideY, "Y", frame, bounds, size, stroke, units));
   } else {
     const radius = style.radius;
     const bubble = (center: Point, label: string, tooltip: string): string => {
@@ -708,8 +711,8 @@ function gridOverlay(plan: ResolvedPlan, frame: Frame, bounds: Bounds, style: Gr
  * One axis's dimension string, outside the plan: X along the top, Y down the left, its text reading up the sheet. A line
  * with a slash at every grid line and each spacing written between its two lines; a spacing too narrow for its text
  * shares the room of its neighbours, and one moved off its own span gets a leader back to it. Beyond it, the overall
- * line across `outside`, from one outer face to the other, with extension lines from the faces; it is left out when it
- * would only repeat a single spacing.
+ * line across `outside`, from one outer face of the house to the other, with extension lines from the faces; it is left
+ * out when it would only repeat a single spacing.
  */
 function dimensionString(lines: number[], outside: [number, number], axis: "X" | "Y", frame: Frame, bounds: Bounds, size: number, stroke: number, units: Units): string {
   if (lines.length < 2) return "";
@@ -743,15 +746,15 @@ function dimensionString(lines: number[], outside: [number, number], axis: "X" |
     output.push(label(centre, chain, span.text, `${axis} grid lines ${span.index} to ${span.index + 1}: ${formatLength(span.end - span.start, units)} apart`));
   });
   const [from, to] = outside;
-  const walled = from < first - 1 || to > last + 1;
+  const walled = Math.abs(from - first) > 1 || Math.abs(to - last) > 1;
   if (lines.length > 2 || walled) {
     const overall = size * DIMENSION.overall;
     // An outer grid line runs on out to the overall line; an outer face beyond it has an extension line of its own,
-    // from just off the building.
-    for (const [face, grid] of [[from, first], [to, last]] as const) {
-      output.push(Math.abs(face - grid) <= 1
-        ? line(at(face, chain + overrun), at(face, overall + overrun), frame, thin)
-        : line(at(face, size * 0.3), at(face, overall + overrun), frame, thin));
+    // from just off the building. A face inside the outer grid lines, where a terrace or the plot runs on past the house,
+    // has a short one past the spacings' text, which stands between it and the house.
+    for (const [face, grid, outward] of [[from, first, -1], [to, last, 1]] as const) {
+      const start = Math.abs(face - grid) <= 1 ? chain + overrun : (face - grid) * outward > 0 ? size * 0.3 : overall - overrun;
+      output.push(line(at(face, start), at(face, overall + overrun), frame, thin));
     }
     output.push(line(at(from - overrun, overall), at(to + overrun, overall), frame, thin));
     output.push(slash(from, overall), slash(to, overall));
@@ -879,7 +882,7 @@ function placedDrawings(plan: ResolvedPlan): PlacedDrawing[] {
   return (plan.plans ?? []).map((placement) => {
     const child = placement.plan;
     const part = child.storeys ? storeyPlan(child, child.storeys[0]!.name) : child;
-    const sheet = placement.outerDimensions[0] + 1000;
+    const sheet = placement.bounds.maxX - placement.bounds.minX + 1000;
     const nameSize = Math.max(180, sheet / 32);
     return {
       placement,
