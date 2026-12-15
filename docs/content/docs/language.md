@@ -511,7 +511,7 @@ DOOR BETWEEN=[Hall,Dining] WIDTH=1.6m AT=CENTER TYPE=SLIDING LEAVES=2
 - `OPENING=INWARD|OUTWARD` on a `SLIDING` door is the side of the wall its leaf hangs on: `INWARD`, the default, in the named room, or in the second space of `BETWEEN`. A `POCKET` door is inside the wall and takes no `OPENING`.
 - `LEAVES=2` is a pair that parts in the middle, each leaf half as wide and sliding to its own side, so it needs half as much wall on each side and takes no `SLIDE`.
 
-A drawing shows a sliding leaf open, along the wall, with the place it shuts over dashed across the opening, and a pocket leaf half out of the white slot it slides into; an arrow shows the way each opens. `plandl check` warns when the free wall is too short before the wall ends, another wall meets it, or another door, opening or window (`SLIDING_DOOR_NO_WALL`), when furniture stands or hangs within 60 mm of the wall where a sliding leaf runs (`SLIDING_DOOR_BLOCKED`), and when a pocket is cut into a wall thinner than 100 mm (`POCKET_WALL_TOO_THIN`) or into a bearing or outer wall (`POCKET_IN_BEARING_WALL`). It also warns about what is fixed to the wall a pocket is in, on either side: a basin, toilet, shower or bath with its pipes there, or a wall cabinet, hood or row of hooks screwed to it (`POCKET_WALL_FIXTURE`). Furniture may stand against that wall, and a mirror may hang on it. The 800 mm landing on each side stays, as for any door.
+A drawing shows a sliding leaf open, along the wall, with the place it shuts over dashed across the opening, and a pocket leaf half out of the white slot it slides into; an arrow shows the way each opens. `plandl check` warns when the free wall is too short before the wall ends, another wall meets it, or another door, opening or window (`SLIDING_DOOR_NO_WALL`), when furniture stands or hangs within 60 mm of the wall where a sliding leaf runs (`SLIDING_DOOR_BLOCKED`), and when a pocket is cut into a wall thinner than 100 mm (`POCKET_WALL_TOO_THIN`) or into a bearing or outer wall (`POCKET_IN_BEARING_WALL`). It also warns about what is fixed to the wall a pocket is in, on either side: a basin, toilet, bidet, shower or bath with its pipes there, or a wall cabinet, hood or row of hooks screwed to it (`POCKET_WALL_FIXTURE`). Furniture may stand against that wall, and a mirror may hang on it. The 800 mm landing on each side stays, as for any door.
 
 ### Tall windows
 
@@ -540,7 +540,7 @@ Drawings show the leaves open at 90° from their jambs, each with the dashed arc
 
 ## Furniture
 
-The furniture commands are `BED`, `DESK`, `CABINET`, `WALL_CABINET`, `SINK`, `FRIDGE`, `OVEN`, `COOKTOP`, `HOOD`, `MIRROR`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `HOOKS`, `SHOE_BENCH`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`. Their standard depths and typical widths are listed in the [guide](../../guide.txt) and on the [Defaults](../defaults/) page.
+The furniture commands are `BED`, `DESK`, `CABINET`, `WALL_CABINET`, `SINK`, `FRIDGE`, `OVEN`, `COOKTOP`, `HOOD`, `MIRROR`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `BIDET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `HOOKS`, `SHOE_BENCH`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`. Their standard depths and typical widths are listed in the [guide](../../guide.txt) and on the [Defaults](../defaults/) page.
 
 ```plandl
 BED WALL=Bedroom_BOTTOM OFFSET=1m PADDING=50mm WIDTH=1.8m
@@ -697,6 +697,22 @@ TOILET WALL=WC_TOP OFFSET=175mm WIDTH=450mm TYPE=SQUAT
 
 A squat toilet takes the same 700 mm from its wall as a seated one: the pan, 530–630 mm long, and the drain and flush pipe behind it. Its clearance is the room to squat: 800 mm wide, centred on the pan, from the wall to 500 mm in front of it, 1.2 m deep in all, for knees and elbows beside the pan and heels past its open end. A side wall nearer than 175 mm to a 450 mm pan is `CLEARANCE_INTO_WALL`, and the warning gives the `OFFSET` that centres it. Drawings show the pan from above, its bowl under the hood and the two footrests, with the cistern dashed on the wall; the [3D view](../3d-view/) sets the white pan into the floor under the cistern. A wrong `TYPE` is an error that names the right one: `TYPE=TURKISH`, `ASIAN` or `INDIAN` asks for `TYPE=SQUAT`, `TYPE=WESTERN` for `TYPE=SEATED`. The sizes and their sources are on the [Defaults](../defaults/#squat-toilets) page.
 
+### Bidets
+
+`BIDET` is a ceramic bidet hung on the bathroom wall, usually beside the toilet: its rim is 400 mm up, its underside 100 mm clear of the floor, and its tap stands on the ledge at the back. It is 350–360 mm wide, and 540 mm deep unless you write `DEPTH`.
+
+```plandl
+# A bidet and a toilet side by side, 260mm apart.
+BIDET WALL=Bathroom_TOP OFFSET=1.83m WIDTH=360mm
+TOILET WALL=Bathroom_TOP OFFSET=2.45m WIDTH=500mm
+```
+
+A bidet is sat astride, so it keeps 800 mm clear, centred on it, from its wall to 600 mm in front. A 360 mm bidet therefore stands at least 220 mm from a side wall (`CLEARANCE_INTO_WALL`) and from the toilet, basin or bath beside it (`CLEARANCE_BLOCKED`), and both warnings give the `OFFSET` that clears it. The floor in front of the bidet and in front of the toilet may overlap: one person uses both.
+
+Though it hangs on the wall, it is so low that it takes its floor as a toilet does: nothing stands under it, and a door may not swing into it. It may hang under a window, but not in front of a [tall](#tall-windows) one. It belongs in a wet room (`MISPLACED_FIXTURE` elsewhere), its pipes cannot run in a pocket door's wall (`POCKET_WALL_FIXTURE`), no room type needs one, and it does not count as the `TOILET` a `WC` needs. A toilet with a bidet seat is a `TOILET`.
+
+Drawings show it from above with its round front, its bowl and drain, and the tap behind them, where a toilet has its cistern. The [3D view](../3d-view/) hangs it off the floor. The sizes and their sources are on the [Defaults](../defaults/#bidets) page.
+
 ## Clearances
 
 Furniture is only usable with free floor next to it: an aisle to work at a counter, room to pull out a chair, space to walk round a bed. PlanDL calls that floor a **clearance**. Every piece of furniture, door, opening, and window has one, and `plandl check` keeps it free:
@@ -705,7 +721,7 @@ Furniture is only usable with free floor next to it: an aisle to work at a count
 - A clearance may not run into a wall (`CLEARANCE_INTO_WALL`): a kitchen counter needs 1 m of floor in front of it, not a wall at 800 mm.
 - Clearances may overlap each other. One aisle serves the counters on both sides of a galley, and a bed's side and a wardrobe's front can share the same strip of floor.
 
-Each furniture type has a standard clearance, measured from its footprint (for `TABLE` and `DESK`, from the top, so the chairs stand in it). The values are listed on the [Defaults](../defaults/#clearances) page: 1 m in front of kitchen units, 900 mm in front of a desk or a wardrobe, a 1.2 m viewing zone in front of a TV stand, and an activity space 800 mm wide and 600 mm deep in front of a toilet. A plain shower keeps 700 mm along its front; a `QUADRANT`, `PENTAGON` or `CORNER` shower only a 700 × 700 mm square in front of its corner door, turned to face it, and a `WALK_IN` shower 700 mm in front of its opening, as wide as the opening. Kitchen units on perpendicular walls meet in the corner of an L and do not block each other; neither do two wardrobes, nor a bench under coat hooks. [Wall cabinets and hoods](#wall-cabinets-and-hoods) take no floor and may hang in any clearance but a door's landing.
+Each furniture type has a standard clearance, measured from its footprint (for `TABLE` and `DESK`, from the top, so the chairs stand in it). The values are listed on the [Defaults](../defaults/#clearances) page: 1 m in front of kitchen units, 900 mm in front of a desk or a wardrobe, a 1.2 m viewing zone in front of a TV stand, and an activity space 800 mm wide and 600 mm deep in front of a toilet or a bidet. A plain shower keeps 700 mm along its front; a `QUADRANT`, `PENTAGON` or `CORNER` shower only a 700 × 700 mm square in front of its corner door, turned to face it, and a `WALK_IN` shower 700 mm in front of its opening, as wide as the opening. Kitchen units on perpendicular walls meet in the corner of an L and do not block each other; neither do two wardrobes, nor a bench under coat hooks. [Wall cabinets and hoods](#wall-cabinets-and-hoods) take no floor and may hang in any clearance but a door's landing.
 
 Where two sides that meet at a corner both have a clearance, the corner between them is clear too, so the free floor runs on round the item and you can walk round it:
 

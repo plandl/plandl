@@ -56,7 +56,7 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 | 0 | `POOL`: the water lies 150mm below the deck round it |
 | 350mm | `LOUNGER` |
 | 20mm | `TOILET TYPE=SQUAT`: the pan's rim, set in the floor; its flush cistern hangs on the wall from 1500mm to 1850mm up |
-| 400mm | `TOILET` (the seat) |
+| 400mm | `TOILET` (the seat), `BIDET` (the rim; its underside hangs 100mm off the floor) |
 | 450mm | `SHOE_BENCH` (the seat) |
 | 500mm | `TV_STAND` |
 | 550mm | `BED`, `BATHTUB`, and a bed's nightstands |
@@ -119,6 +119,7 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `TABLE` | 900mm | 1200–1800mm; `WIDTH` × `DEPTH` is the tabletop, and chairs are drawn around it: one per 650mm on the front and back, and one at each end of a table 700mm or more deep; `CHAIRS=[FRONT,START,END]` lists the sides yourself; `SHAPE=ROUND` 900–1500mm across, `SHAPE=OVAL` 1600–2400mm long (see [below](#round-and-oval-tables)) |
 | `ISLAND` | 900mm | 1200–2000mm; with `STOOLS`, 600mm of `WIDTH` a stool, and the worktop overhangs the base 300mm on that side |
 | `TOILET` | 700mm | 400–600mm; `TYPE=SQUAT` a squat pan 400–450mm wide and 530–630mm long, set about 100mm off its wall (see [below](#squat-toilets)) |
+| `BIDET` | 540mm | 350–360mm, and 530–540mm deep; it hangs on the wall clear of the floor (see [below](#bidets)) |
 | `SHOWER` | 900mm | 800–1000mm; a `QUADRANT`, `PENTAGON` or `CORNER` tray 800×800 to 1000×1000 (write `DEPTH` for an offset one, such as 1200×800), a `WALK_IN` tray 1200–1700mm |
 | `BATHTUB` | 800mm; a corner bath as `WIDTH` | 1500–1800mm; a `QUADRANT` or `PENTAGON` corner bath 1200–1500mm, or offset about 1500×1000mm with `DEPTH` written |
 | `WARDROBE` | 700mm | 1000–2400mm; never less than 600mm deep |
@@ -151,6 +152,7 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `TABLE` | 1100mm | on every side of the top that has chairs (`CHAIRS`), to pull a chair out and walk behind it; 700mm on a side without chairs, or none where a wall is nearer than that; the corners too; round a `ROUND` or `OVAL` top, a ring just as deep |
 | `ISLAND` | 1000mm | on both long sides: the work aisles; 1100mm on the side with `STOOLS`, to sit and walk past behind the stools (NKBA asks 44in) |
 | `TOILET` | 600mm | in front, at least 800mm wide and centred; `TYPE=SQUAT` 500mm in front, and the 800mm runs back beside the pan to the wall |
+| `BIDET` | 600mm | in front and beside it, 800mm wide and centred, from the wall to 600mm in front, to sit astride it |
 | `SHOWER`, `BATHTUB` | 700mm | in front, to step out and dry off; a shaped shower keeps the smaller space below instead, and a corner bath a 700×700mm square in front of the middle of its front, turned to face it |
 | `WARDROBE` | 900mm | in front, for the open doors |
 | `WALL_CABINET`, `HOOD` | none | they hang on the wall over the worktop and the hob, whose work aisle serves them; they may hang in any clearance but a door's landing |
@@ -251,6 +253,27 @@ A [`TOILET TYPE=SQUAT`](../language/#toilets) is a squat pan, the Asian or Turki
 | Cistern | 1500–1850mm up | a high-level cistern on the wall over the pan, 160mm deep, its pipe down the wall and into the hood |
 
 A 450mm pan therefore stands at least 175mm from a side wall; `plandl check` gives the `OFFSET` that centres it when a wall cuts its room off (`CLEARANCE_INTO_WALL`).
+
+### Bidets
+
+A [`BIDET`](../language/#bidets) is a ceramic bidet hung on the bathroom wall clear of the floor, usually beside the toilet. Makers' drawings agree closely:
+
+| Wall-hung bidet | Width × depth | Rim above the floor | Underside above the floor |
+|---|---:|---:|---:|
+| Duravit 2230150000 | 360 × 540mm | 400mm | 80mm |
+| Ideal Standard Tesi T350401 | 360 × 530mm | 400mm | 100mm |
+| Laufen PRO X H830860 | 360 × 540mm | 430mm | 145mm |
+| Roca Meridian A357745000 | 360 × 540mm | 420mm | |
+| Roca The Gap 357475 | 350 × 540mm | 400mm | |
+| **PlanDL** | **360 × 540mm** | **400mm** | **100mm** |
+
+| Setting | Value | Why |
+|---|---:|---|
+| Clear beside it | 800mm, centred on it | its user sits astride it, so the room is measured from its centreline: 400mm each side. US code asks at least 15in (381mm) from there to any fixture or wall (IRC R307.1, P2705.1), the NKBA recommends 18in (457mm) |
+| Clear in front | 600mm | US code asks 21in (533mm), the NKBA recommends 30in (762mm); the same as a toilet's |
+| Beside a toilet | the two spaces may overlap | clear spaces at bathroom fixtures may (ICC A117.1, 305.3), but neither fixture stands in the other's |
+
+A 360mm bidet therefore stands at least 220mm from a side wall, and from the toilet, basin or bath beside it.
 
 ### Sliding and pocket doors
 

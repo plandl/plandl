@@ -11,6 +11,7 @@ import {
   FENCE_POST_SPACING,
   FURNITURE_HEIGHTS,
   HOOD_BOTTOM,
+  BIDET_BOTTOM,
   HOOKS_HEM,
   HEIGHT_DEFINITIONS,
   isDiagonal,
@@ -756,6 +757,7 @@ const FURNITURE_MATERIALS: Readonly<Record<FurnitureType, Material>> = {
   TABLE: "wood",
   ISLAND: "wood",
   TOILET: "sanitary",
+  BIDET: "sanitary",
   SHOWER: "glass",
   BATHTUB: "sanitary",
   WARDROBE: "wood",
@@ -1822,6 +1824,9 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       } else if (item.type === "TOILET" && item.toiletType === "SQUAT") {
         // A squat pan set in the floor, under its flush cistern high on the wall: the solid reaches up to the cistern.
         add({ id: `furniture${line}`, kind: "furniture", material: "sanitary", storey: index, footprint, bottom: L, top: Math.max(...parts.map((part) => part.top)), parts });
+      } else if (item.type === "BIDET") {
+        // Hung on the wall just off the floor: light passes under it, and nobody walks through it.
+        add({ id: `furniture${line}`, kind: "furniture", material: "sanitary", storey: index, footprint, bottom: L + BIDET_BOTTOM, top: L + height, parts });
       } else if (item.type === "WALL_CABINET") {
         // Hung on the wall over the worktop: the floor and the counter under it are free.
         add({ id: `furniture${line}`, kind: "furniture", material: "wood", storey: index, footprint, bottom: L + WALL_CABINET_BOTTOM, top: L + Math.min(height, ceiling), parts });

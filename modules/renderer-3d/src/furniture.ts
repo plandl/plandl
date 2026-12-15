@@ -6,6 +6,8 @@ import {
   benchTierLayout,
   cooktopGlass,
   cooktopZones,
+  BIDET_BOTTOM,
+  bidetGeometry,
   facingBox,
   furnitureHeight,
   islandStools,
@@ -749,6 +751,65 @@ function squatToilet(frame: LocalFrame, H: number): Part[] {
   ];
 }
 
+/**
+ * An outline for a ROUND side that has corners as well as curves: a point 1mm to each side of every corner sharper than
+ * 45 degrees, so that only the curves shade as curves.
+ */
+function crisp(points: readonly LocalPoint[]): LocalPoint[] {
+  return points.flatMap((point, index) => {
+    const before = points[(index + points.length - 1) % points.length]!;
+    const after = points[(index + 1) % points.length]!;
+    const back = Math.hypot(before.a - point.a, before.d - point.d);
+    const on = Math.hypot(after.a - point.a, after.d - point.d);
+    const along = ((point.a - before.a) * (after.a - point.a) + (point.d - before.d) * (after.d - point.d)) / (back * on);
+    if (along > Math.SQRT1_2) return [point];
+    const toward = (end: LocalPoint, length: number): LocalPoint => ({ a: point.a + (end.a - point.a) / length, d: point.d + (end.d - point.d) / length });
+    return [toward(before, back), point, toward(after, on)];
+  });
+}
+
+/**
+ * A wall-hung bidet: a white ceramic body BIDET_BOTTOM off the floor, its underside sweeping up to the round front, the
+ * bowl open in its top with the drain at the bottom, and a short mixer tap on the ledge behind it.
+ */
+function bidet(frame: LocalFrame, H: number): Part[] {
+  const { width: W, depth: D } = frame;
+  const { front, bowl, tap: tapAt, drain } = bidetGeometry(W, D);
+  const middle = W / 2;
+  // The bowl's floor. The body below it is solid, and the rim above it runs round the bowl in two halves.
+  const floor = H - 120;
+  const steps = Array.from({ length: 9 }, (_, k) => Math.PI / 2 * k / 8);
+  const outer = steps.map((angle) => ({ half: middle * Math.cos(angle), d: front + (D - front) * Math.sin(angle) }));
+  const inner = steps.map((angle) => ({ half: (bowl.a1 - bowl.a0) / 2 * Math.cos(angle), d: bowl.front + (bowl.d1 - bowl.front) * Math.sin(angle) }));
+  const rim = (side: 1 | -1): LocalPoint[] => crisp([
+    { a: middle, d: 0 },
+    { a: middle + side * middle, d: 0 },
+    ...outer.map((point) => ({ a: middle + side * point.half, d: point.d })),
+    ...[...inner].reverse().map((point) => ({ a: middle + side * point.half, d: point.d })),
+    { a: side > 0 ? bowl.a1 : bowl.a0, d: bowl.d0 },
+    { a: middle, d: bowl.d0 }
+  ]);
+  // Each cross-section of the body: flat on top, round below, and lifted off BIDET_BOTTOM toward the front.
+  const section = (half: number, d: number): { d: number; ring: LocalRing } => {
+    const out = Math.max(0, (d / D - 0.55) / 0.45);
+    const deep = (floor - BIDET_BOTTOM) * (1 - 0.94 * out ** 2.2);
+    return { d, ring: Array.from({ length: 13 }, (_, k) => {
+      const angle = Math.PI * k / 12;
+      return { a: middle - half * Math.sign(Math.cos(angle)) * Math.abs(Math.cos(angle)) ** 0.55, z: floor - deep * Math.sin(angle) ** 0.55 };
+    }) };
+  };
+  const body = [0, 0.5, 0.8].map((share) => section(middle, front * share));
+  return [
+    frame.loft("sanitary", [...body, ...outer.map((point) => section(Math.max(point.half, 4), point.d))]),
+    frame.polygon("sanitary", rim(-1), floor, H, ROUND),
+    frame.polygon("sanitary", rim(1), floor, H, ROUND),
+    frame.ellipse("metal", middle, drain, 32, 32, floor, floor + 5, ROUND, 16),
+    frame.ellipse("metal", middle, tapAt, 21, 21, H, H + 105, ROUND, 16),
+    frame.box("metal", middle - 12, tapAt, middle + 12, tapAt + D * 0.2, H + 62, H + 84, rounded(9)),
+    frame.box("metal", middle - 9, tapAt - 15, middle + 9, tapAt + D * 0.14, H + 108, H + 120, rounded(5))
+  ];
+}
+
 /** A corner bath: a rim and a panel down to the floor round its outline, the bowl's floor inside, and a tap by the wall. */
 function cornerBath(item: ResolvedFurniture, floor: number, H: number): Part[] {
   const { width: W, depth: D } = item;
@@ -1403,6 +1464,7 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
     case "DISHWASHER": return main(washer(frame, H, false));
     case "TV_STAND": return main(tvStand(frame, H));
     case "TOILET": return main(item.toiletType === "SQUAT" ? squatToilet(frame, H) : toilet(frame, H));
+    case "BIDET": return main(bidet(frame, H));
     case "BATHTUB": return main(item.corner ? cornerBath(item, floor, H) : bathtub(frame, H));
     case "SHOWER": return main(shower(item, floor, H));
     case "LOUNGER": return main(lounger(frame, H));
