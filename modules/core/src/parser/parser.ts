@@ -70,7 +70,8 @@ const DOOR_NAMES: Readonly<Record<string, string>> = {
 };
 /** Other names of furniture, and the type each is written as. */
 const FURNITURE_NAMES: Readonly<Record<string, string>> = {
-  HOB: "COOKTOP", STOVETOP: "COOKTOP", COOKING_HOB: "COOKTOP", STOVE: "OVEN", COOKER: "OVEN", RANGE: "OVEN"
+  HOB: "COOKTOP", STOVETOP: "COOKTOP", COOKING_HOB: "COOKTOP", STOVE: "OVEN", COOKER: "OVEN", RANGE: "OVEN",
+  WALL_BIDET: "BIDET", HUNG_BIDET: "BIDET", WALL_HUNG_BIDET: "BIDET", WALL_MOUNTED_BIDET: "BIDET"
 };
 const article = (word: string): string => `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
 
@@ -360,7 +361,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   const schema = commandFields(keyword);
   if (!schema) {
     const named = FURNITURE_NAMES[keyword];
-    const hint = named === "COOKTOP" ? " Write COOKTOP for a hob." : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
+    const hint = named === "BIDET" ? " Write BIDET: a BIDET always hangs on its wall." : named === "COOKTOP" ? " Write COOKTOP for a hob." : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
     parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.${hint}`, keywordToken);
     return null;
   }
@@ -928,7 +929,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   const toiletType = keyword === "TOILET" ? stringValue(fields.TYPE) : undefined;
   if (fields.TYPE !== undefined && keyword === "TOILET" && !(TOILET_TYPES as readonly string[]).includes(toiletType ?? "")) {
     const named = TOILET_NAMES[toiletType ?? ""];
-    const hint = named ? ` Write TYPE=${named} for ${named === "SQUAT" ? "a squat pan in the floor" : "a toilet with a seat"}.` : didYouMean(toiletType ?? "", TOILET_TYPES);
+    const hint = toiletType === "BIDET" ? " A bidet is a piece of its own: write BIDET WALL=... OFFSET=... WIDTH=360mm beside the TOILET." : named ? ` Write TYPE=${named} for ${named === "SQUAT" ? "a squat pan in the floor" : "a toilet with a seat"}.` : didYouMean(toiletType ?? "", TOILET_TYPES);
     parser.error("INVALID_PARAMETER", "TOILET TYPE must be SEATED or SQUAT: SEATED is a toilet with a seat (the default), SQUAT a squat pan set in the floor." + hint, keywordToken);
   }
   // POOL STEPS=START|END: entry steps across that end of the pool; without it, a ladder.

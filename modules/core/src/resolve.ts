@@ -313,7 +313,7 @@ function furnitureClearance(
       .map((piece) => ({ where: piece.where, depth: depths[piece.where], area: piece.area.map(({ a, d }) => at(a, d)) }));
   }
   const result: ResolvedClearance[] = [];
-  // A squat pan: the activity space's width runs on back beside it to the wall. These come first, so a side wall is
+  // A squat pan or a bidet: the activity space's width runs on back beside it to the wall. These come first, so a side wall is
   // reported where it stands, beside the pan.
   const beside = rule.beside && front > 0 ? ((rule.minWidth ?? 0) - width) / 2 : 0;
   if (beside > EPSILON && start === 0 && end === 0) {
