@@ -67,6 +67,16 @@ test("a site's terraces keep to its grid lines, flush with the placed plans' out
   assert.deepEqual(placed.outerDimensions, [4700, 3700]);
 });
 
+test("a placed house's size leaves out its terrace, but the ground it takes up does not", () => {
+  const terraced = plan("GRID LINES_X=[4m] LINES_Y=[3m,5m]", "ROOM NAME=Studio TYPE=LIVING X=[0,1] Y=[0,1]", "TERRACE NAME=Deck X=[0,1] Y=[1,2]");
+  const own = new Map([[hashOf(terraced), { source: terraced, origin: "terraced.plandl" }]]);
+  const place = (turn) => resolveSource(plan("GRID LINES_X=[20m] LINES_Y=[20m]", `PLAN NAME=Home HASH=${hashOf(terraced)} X=0 Y=0${turn}`), (hash) => own.get(hash) ?? { missing: "in the test library" }).plan.plans[0];
+  assert.deepEqual(place("").outerDimensions, [4700, 3700]);
+  assert.deepEqual(place("").bounds, { minX: 0, maxX: 4700, minY: 0, maxY: 5700 });
+  assert.deepEqual(place(" ROTATE=90").outerDimensions, [3700, 4700]);
+  assert.deepEqual(place(" ROTATE=90").bounds, { minX: 0, maxX: 5700, minY: 0, maxY: 4700 });
+});
+
 test("ROTATE turns a placed plan clockwise and MIRROR flips it first, as plandl orient does", () => {
   const turned = site("GRID LINES_X=[2m,20m] LINES_Y=[3m,15m]", `PLAN NAME=Home HASH=${houseHash} X=1 Y=1 ROTATE=90`);
   assert.deepEqual(codes(turned), []);

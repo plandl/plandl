@@ -2244,6 +2244,23 @@ function hasErrors(diagnostics: Diagnostic[]): boolean {
 }
 
 /**
+ * Measures the house by its outer walls: the rectangle round their outer faces, on every storey. A terrace, porch or
+ * carport has no outer walls of its own, so it is not counted. Without outer walls the grid's own measure stays.
+ */
+function measureHouse(plan: ResolvedPlan): void {
+  const faces = plan.walls.filter((wall) => wall.type === "OUTER").flatMap(wallPoints);
+  if (!plan.grid || faces.length === 0) return;
+  const xs = faces.map((point) => point.x);
+  const ys = faces.map((point) => point.y);
+  const bounds = { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+  const dimensions: [number, number] = [bounds.maxX - bounds.minX, bounds.maxY - bounds.minY];
+  plan.grid.outerDimensions = dimensions;
+  plan.grid.outerBounds = bounds;
+  plan.grid.outerArea = dimensions[0] * dimensions[1];
+  plan.grid.perimeter = 2 * (dimensions[0] + dimensions[1]);
+}
+
+/**
  * Resolves a parsed plan: its grid, spaces, walls, openings and furniture, then the plans it places (through
  * options.placed), then the checks. Diagnostics are in plan.diagnostics.
  */
@@ -2264,6 +2281,7 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
       }
     }
     const plan = resolveLayout(document, diagnostics, {});
+    measureHouse(plan);
     if (!hasErrors(diagnostics)) placePlans(plan, document, diagnostics, options);
     if (!hasErrors(diagnostics)) analyzePlan(plan, document);
     return plan;
@@ -2413,6 +2431,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
   plan.totalArea = plan.storeys!.reduce((sum, storey) => sum + storey.area, 0);
   if (first.plot) plan.plot = first.plot;
   if (first.walkways) plan.walkways = first.walkways;
+  measureHouse(plan);
 
   if (!hasErrors(diagnostics)) analyzePlan(plan, document);
   return plan;
