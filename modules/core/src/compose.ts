@@ -43,7 +43,7 @@ export interface ResolveOptions {
 
 const outerBoundsOf = new WeakMap<object, Bounds>();
 
-/** Record a grid's outer rectangle (the outside faces of its outer walls); resolveLayout calls this. */
+/** Record a grid's outer rectangle, terraces and plot included: the ground a placed plan takes up. resolveLayout calls this. */
 export function recordOuterBounds(grid: object, bounds: Bounds): void {
   outerBoundsOf.set(grid, bounds);
 }
@@ -234,7 +234,7 @@ export function placePlans(plan: ResolvedPlan, document: PlanDocument, diagnosti
       mirror: definition.mirror === true,
       offset,
       bounds,
-      outerDimensions: [width, height],
+      outerDimensions: child.grid.outerDimensions,
       area: child.totalArea ?? summarizePlan(child).netArea,
       plan: child,
       location: definition.location
