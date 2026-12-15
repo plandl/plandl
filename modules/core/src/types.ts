@@ -138,6 +138,18 @@ export interface BearingDefinition extends DefinitionBase {
   y: Scalar[];
 }
 
+/** COLUMN: a structural column where grid line X crosses grid line Y, at least one of them in BEARING. */
+export interface ColumnDefinition extends DefinitionBase {
+  kind: "column";
+  x: Scalar;
+  y: Scalar;
+  /** WIDTH along X and DEPTH along Y, as written; a round column has only WIDTH, its diameter. */
+  width?: Scalar;
+  depth?: Scalar;
+  shape?: "ROUND";
+  inferred: InferredProperties;
+}
+
 export const FURNITURE_TYPES = [
   "BED",
   "DESK",
@@ -408,6 +420,7 @@ export type Definition =
   | RoomDefinition
   | DefaultDefinition
   | BearingDefinition
+  | ColumnDefinition
   | FurnitureDefinition
   | OpeningDefinition
   | PlacementDefinition;
@@ -584,6 +597,21 @@ export interface ResolvedWall {
   outside: number;
   interiorSide?: "LEFT" | "RIGHT";
   rooms: string[];
+}
+
+/** A COLUMN, centred on the crossing of two grid lines, from its storey's floor to its ceiling. */
+export interface ResolvedColumn {
+  storey?: string;
+  /** Its grid lines, by index, and the point they cross at, mm. */
+  x: number;
+  y: number;
+  at: Point;
+  /** Along X and along Y, mm; the same for a round one. */
+  width: number;
+  depth: number;
+  shape?: "ROUND";
+  outline: Point[];
+  location: SourceLocation;
 }
 
 /**
@@ -843,6 +871,8 @@ export interface ResolvedPlan {
   stairs: ResolvedRoom[];
   voids: ResolvedRoom[];
   walls: ResolvedWall[];
+  /** The COLUMN lines. Present only when the plan has any. */
+  columns?: ResolvedColumn[];
   furniture: ResolvedFurniture[];
   openings: ResolvedOpening[];
   connections: ResolvedConnection[];

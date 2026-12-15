@@ -25,7 +25,7 @@ const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "SLIDE", "CONNE
 const FENCE_SIDES = ["FENCE_TOP", "FENCE_BOTTOM", "FENCE_LEFT", "FENCE_RIGHT"];
 
 /** Every command keyword, for suggestions when a line starts with an unknown one, and for highlighting. */
-export const COMMANDS = ["VERSION", "GRID", "STOREY", "ROOF", "PLOT", "ROOM", "TERRACE", "STAIR", "VOID", "PLAN", "DEFAULT", "BEARING", "WINDOW", "OPENING", "DOOR", "GATE", "WALKWAY", ...FURNITURE_TYPES];
+export const COMMANDS = ["VERSION", "GRID", "STOREY", "ROOF", "PLOT", "ROOM", "TERRACE", "STAIR", "VOID", "PLAN", "DEFAULT", "BEARING", "COLUMN", "WINDOW", "OPENING", "DOOR", "GATE", "WALKWAY", ...FURNITURE_TYPES];
 
 /**
  * The bare words a parameter may take besides names, lengths and the types and shapes core lists (ROOM_TYPES and the
@@ -91,6 +91,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "PLAN") return { explicit: ["NAME", "LABEL", "HASH", "X", "Y", "ROTATE", "MIRROR"], inferred: ["OUTER_DIMENSIONS", "AREA"] };
   if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
+  if (command === "COLUMN") return { explicit: ["X", "Y", "WIDTH", "DEPTH", "SHAPE"], inferred: ["WIDTH", "DEPTH"] };
   if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "TALL", "OPENING", "LEAVES", "HINGE", "CURTAINS", "CLEARANCE"], inferred: [] };
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "SLIDE", "LEAVES", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
@@ -731,6 +732,24 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (x?.length === 0 && y?.length === 0) parser.error("MISSING_PARAMETER", "BEARING requires X or Y.", keywordToken);
     if (diagnostics.length > initialDiagnostics) return null;
     return { kind: "bearing", x: x!, y: y!, location };
+  }
+
+  if (keyword === "COLUMN") {
+    missing("X");
+    missing("Y");
+    const x = scalar(fields.X);
+    const y = scalar(fields.Y);
+    const width = scalar(fields.WIDTH);
+    const depth = scalar(fields.DEPTH);
+    const shape = stringValue(fields.SHAPE);
+    if (fields.X !== undefined && !x) invalid("X", "one grid line index; write a COLUMN line for each column");
+    if (fields.Y !== undefined && !y) invalid("Y", "one grid line index; write a COLUMN line for each column");
+    if (fields.WIDTH !== undefined && !width) invalid("WIDTH", "a length, the column's size along X");
+    if (fields.DEPTH !== undefined && !depth) invalid("DEPTH", "a length, the column's size along Y");
+    if (fields.SHAPE !== undefined && shape !== "ROUND" && shape !== "RECTANGLE") invalid("SHAPE", "RECTANGLE or ROUND (a square column is a RECTANGLE, the default, with no DEPTH)");
+    if (shape === "ROUND" && fields.DEPTH !== undefined) parser.error("CONFLICTING_PARAMETERS", "A round COLUMN is WIDTH across, so it takes no DEPTH. Remove DEPTH.", keywordToken);
+    if (diagnostics.length > initialDiagnostics) return null;
+    return { kind: "column", x: x!, y: y!, ...(width ? { width } : {}), ...(depth ? { depth } : {}), ...(shape === "ROUND" ? { shape } : {}), inferred, location };
   }
 
   if (keyword === "WINDOW" || keyword === "DOOR" || keyword === "OPENING") {

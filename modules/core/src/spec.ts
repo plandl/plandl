@@ -77,6 +77,7 @@ import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
 import { BUSH_TYPES, DOOR_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, TREE_TYPES } from "./types.js";
 import { BATH_SOURCE } from "./bath.js";
+import { COLUMN_SIZE, COLUMN_SOURCE } from "./column.js";
 import { COOKTOP_BEHIND, COOKTOP_LANDING, COOKTOP_SOURCE } from "./worktop.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SEATING_CLEARANCE, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "./version.js";
@@ -185,6 +186,7 @@ GATE WALL=PlotName_SIDE OFFSET=length WIDTH=length
 WALKWAY [NAME=name] X=[start_index,end_index] Y=[start_index,end_index]
 DEFAULT [INNER_THICKNESS=length] [BEARING_THICKNESS=length] [OUTER_THICKNESS=length]
 BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
+COLUMN X=grid_index Y=grid_index [WIDTH=length] [DEPTH=length] [SHAPE=ROUND]   (X or Y in BEARING)
 <FURNITURE> WALL=RoomName_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length] [CLEARANCE=length]
 BED ... [NIGHTSTANDS=START|END|BOTH]
 TABLE ... [SHAPE=RECTANGLE|ROUND|OVAL] [CHAIRS=[FRONT|BACK|START|END,...]]
@@ -260,7 +262,7 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
 
   storeys: `STOREYS AND STAIRS
 - Without STOREY lines a plan is one storey. For several floors, start each floor with STOREY NAME=Ground HEIGHT=3m,
-  lowest first. Every ROOM, TERRACE, STAIR, VOID, DOOR, OPENING, WINDOW, ROOF and furniture line after it belongs to that
+  lowest first. Every ROOM, TERRACE, STAIR, VOID, COLUMN, DOOR, OPENING, WINDOW, ROOF and furniture line after it belongs to that
   storey, up to the next STOREY. GRID, DEFAULT and BEARING come before the first STOREY and apply to every storey.
 - All storeys share the one GRID: X and Y name the same place on every floor, so walls line up between floors.
 - HEIGHT is the floor-to-floor height (default ${DEFAULT_STOREY_HEIGHT / 1000}m).
@@ -447,6 +449,17 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
 - INNER_THICKNESS <= BEARING_THICKNESS <= OUTER_THICKNESS, whether written or default (INVALID_THICKNESS_ORDER).
   A plan with thin outer walls lowers BEARING_THICKNESS too, even with no BEARING lines.
 - BEARING marks complete vertical X or horizontal Y grid lines as bearing.
+- COLUMN X=1 Y=2 stands where X line 1 crosses Y line 2, from floor to ceiling, and carries a bearing line: at least
+  one of the two must be in BEARING (COLUMN_NOT_ON_BEARING_LINE). It is centred on the crossing, WIDTH along X by
+  DEPTH along Y: ${COLUMN_SIZE}mm square unless written, DEPTH being WIDTH; SHAPE=ROUND is WIDTH across and takes no DEPTH. One
+  COLUMN to a crossing. It suits an open room over a bearing line with no wall on it:
+    GRID LINES_X=[4m,8m] LINES_Y=[3m,6m]
+    BEARING X=[1]
+    ROOM NAME=Living TYPE=LIVING X=[0,2] Y=[0,2]
+    COLUMN X=1 Y=1
+- In a wall a column is part of it. A room's sizes and area do not count it out.
+  A grid line a column stands on counts as used.
+- With storeys, COLUMN goes under the STOREY it stands on, and a column above needs a COLUMN line of its own.
 - Inner and bearing walls are centered on their grid lines.
 - An outer wall extends half the inner thickness inside, or half the bearing thickness on a bearing line.
   The rest extends outside: a 400mm outer wall with 100mm inner walls is 50mm inside the grid line and 350mm outside.
@@ -670,6 +683,16 @@ ${roomRules}
 - A bed belongs in a bedroom, wet fixtures (TOILET, SHOWER, BATHTUB) in a wet room, a HEATER in a sauna, a CAR in a
   carport or GARAGE; anywhere else is MISPLACED_FIXTURE.`,
 
+  columns: `COLUMNS AND BEARING WALLS
+- A column is as solid as a wall: furniture on one is FURNITURE_OVERLAP, one in a clearance or a landing
+  CLEARANCE_BLOCKED, one in a door, opening or window COLUMN_IN_OPENING, and one where a SLIDING or POCKET leaf runs
+  SLIDING_DOOR_BLOCKED. Each gives the OFFSET that clears it. A ${COLUMN_SIZE}mm column stands 75mm out of a 100mm inner wall
+  on each side, so a piece in the corner beside one starts at OFFSET=75mm.
+- It stands in or on the edge of a room, a terrace or a void (COLUMN_OUTSIDE), never inside a stair (COLUMN_IN_STAIR).
+- On an upper storey it stands over a column, a bearing wall or an outer wall of the storey below (COLUMN_NOT_STACKED).
+  In a double-height room, write it on both storeys, the upper one in the VOID.
+- A bearing wall of an upper storey has a wall under it, or a column under each of its ends (BEARING_NOT_STACKED).`,
+
   stairs: `STAIRS
 - A flight needs at least ${STAIR_MIN_WIDTH}mm clear width, so a half-turn stair at least ${STAIR_MIN_WIDTH * 2 / 1000}m wide. Treads (goings) are at least
   ${STAIR_MIN_GOING}mm and risers at most ${STAIR_MAX_RISER}mm (STAIR_TOO_STEEP otherwise).
@@ -840,7 +863,8 @@ check --strict exits with an error when there are warnings.`,
 - Gardens: ${GARDEN_SOURCE}.
 - Kitchen islands: ${ISLAND_SOURCE}.
 - Cooktops: ${COOKTOP_SOURCE}.
-- Corner baths: ${BATH_SOURCE}.`
+- Corner baths: ${BATH_SOURCE}.
+- Columns: ${COLUMN_SOURCE}.`
 };
 
 export const PLANDL_GUIDE = `PlanDL ${SPEC_VERSION} guide\n\n${GUIDE_INTRO}\n\n${Object.values(GUIDE).join("\n\n")}\n`;
@@ -885,8 +909,8 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [LANGUAGE.version, LANGUAGE.lexical, LANGUAGE.definitions]),
   section("grid", "Grid, rooms and names", "GRID lines and indices, rooms and terraces as cells, NAME and LABEL",
     [LANGUAGE.gridRooms, LANGUAGE.names]),
-  section("walls", "Walls and wall coordinates", "wall thicknesses, DEFAULT, BEARING, a terrace's ground, Name_SIDE and OFFSET",
-    [LANGUAGE.walls, LANGUAGE.wallCoordinates]),
+  section("walls", "Walls and wall coordinates", "wall thicknesses, DEFAULT, BEARING, COLUMN, a terrace's ground, Name_SIDE and OFFSET",
+    [LANGUAGE.walls, LANGUAGE.wallCoordinates], [GUIDE.columns]),
   section("doors-windows", "Doors, openings and windows", "hinged, double, sliding and pocket doors, openings, French windows, curtains; checks",
     [LANGUAGE.doors], [GUIDE.doors]),
   section("furniture", "Furniture", "each furniture type's parameters: beds, sofas, tables, islands, showers, kitchen units; checks",
@@ -982,7 +1006,7 @@ SYNTAX
 - Values are bare words (a letter or _, then letters, digits, _ and -: Bed-2), "double-quoted text", numbers and
   arrays [a,b]. Lengths take mm, cm or m (unitless is mm), areas sqm; grid indices are plain integers.
 - INFER marks the properties after it as computed facts, which check compares with its own and plandl infer writes.
-  Leave them out when writing a plan.
+  Leave them out of a new plan.
 
 ${LANGUAGE.definitions}
 Room types: ${ROOM_TYPES.join(", ")}.
@@ -1033,7 +1057,7 @@ FURNITURE
 ROOM TYPES
 TYPE is optional. plandl check holds a typed room to its type's rules; an untyped room gets only geometric checks.
 ${roomRules}
-A type with no window rule, such as BATHROOM or WC, needs no window. A typed room should not be entered only
+A type with no window rule (BATHROOM, WC) needs no window. A typed room should not be entered only
 through a bathroom, WC, kitchen or bedroom, nor a BATHROOM or WC off a KITCHEN. A TOILET, SHOWER or BATHTUB goes
 in a BATHROOM or WC, a BED in a BEDROOM.
 
