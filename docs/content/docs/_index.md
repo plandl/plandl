@@ -7,7 +7,7 @@ weight: 1
 ---
 
 {{< callout type="info" >}}
-This documentation describes **PlanDL 1.0 (work in progress)**. Version 1.0 is a draft: features are still being added before it is released. Plans declare it on their first line with [`VERSION 1.0`](language/#version). The whole language is also one plain-text file, [spec.txt](../spec.txt), the text `plandl spec` prints, and what `plandl check` expects of a plan is a second, [guide.txt](../guide.txt), from `plandl guide`: give both to an agent before it writes a plan.
+This documentation describes **PlanDL 1.0 (work in progress)**. Version 1.0 is a draft: features are still being added before it is released. Plans declare it on their first line with [`VERSION 1.0`](language/#version). The whole language is also one plain-text file, [spec.txt](../spec.txt), and what `plandl check` expects of a plan is a second, [guide.txt](../guide.txt); `plandl spec --all` prints both. An agent can start with the 15 KB core that `plandl spec` prints, and [read the rest a section at a time](ai-agents/#reading-the-specification).
 {{< /callout >}}
 
 PlanDL is a domain-specific language (DSL) for floor plans. A plan is plain text, one command per line, on a rectangular grid. It is designed for straightforward generation, parsing, validation, and repair by people and language models. The grid and wall-relative placement keep geometry simple enough that a model rarely gets it wrong, and the checker catches what geometry cannot: rooms nobody can enter, furniture in the way of doors, rooms without windows or fixtures.
@@ -36,7 +36,7 @@ A drawing format such as SVG or DXF stores lines and shapes. It can show a wall,
 - **A checker.** `plandl check` resolves the plan and tests how its parts relate: whether every room can be reached, whether furniture blocks a door or stands in another item's clearance, and whether rooms have the windows and fixtures their type needs. Each diagnostic gives the numbers to change. [Checks](checks/) lists them all.
 - **Deterministic output.** The same text always compiles to the same normalized JSON and the same SVG, byte for byte, so a plan can be diffed, reviewed and regenerated like code.
 
-This is what lets a language model work on a plan: it writes text, the checker says what is wrong, and the model fixes it. [How to get ChatGPT or Claude to draw a floor plan that works](chatgpt-claude-floor-plans/) walks through that loop in a chat, and [AI agents](ai-agents/) sets it up for a coding agent.
+This is what lets a language model work on a plan: it writes text, the checker says what is wrong, and the model fixes it. [How to get ChatGPT or Claude to draw a floor plan that works](chatgpt-claude-floor-plans/) walks through that loop in a chat, [How to check a floor plan an AI made](check-ai-floor-plans/) starts from a plan you already have, and [AI agents](ai-agents/) sets it up for a coding agent.
 
 ## Core ideas
 
