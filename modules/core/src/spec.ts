@@ -76,6 +76,7 @@ import { SAUNA_TIER_RISE, SAUNA_UPPER_BENCH, HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOT
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
 import { BUSH_TYPES, DOOR_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, TREE_TYPES } from "./types.js";
+import { COOKTOP_BEHIND, COOKTOP_LANDING, COOKTOP_SOURCE } from "./worktop.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SEATING_CLEARANCE, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "./version.js";
 
@@ -539,6 +540,17 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   is the worktop; it overhangs the base ${ISLAND_OVERHANG}mm on the stools' side for knees. The seats are ${STOOL_SEAT_HEIGHT}mm high and the
   stools reach ${STOOL_REACH}mm out from the worktop:
     ISLAND WALL=Kitchen_LEFT OFFSET=1.5m PADDING=1.6m WIDTH=1.8m STOOLS=FRONT
+- COOKTOP is a hob alone, usually 600mm wide; an OVEN is a cooker with its hob on top, or a built-in oven without
+  one where the same open space has a COOKTOP. A SINK or COOKTOP wholly inside a CABINET or an ISLAND, written on the
+  same wall, is set into its worktop: the two do not overlap, the unit is drawn as one plain top with it let in, and
+  the floor in front of the unit serves it. Give it the ISLAND's PADDING or a little more; in an ISLAND it is used from
+  the side away from the STOOLS, or the long side it is nearer to. On its own either is a base unit. One half in a
+  worktop, or two that overlap in it, is an overlap:
+    CABINET WALL=Kitchen_TOP OFFSET=0mm WIDTH=3.2m
+    SINK WALL=Kitchen_TOP OFFSET=300mm WIDTH=800mm
+    COOKTOP WALL=Kitchen_TOP OFFSET=2m WIDTH=600mm
+    ISLAND WALL=Kitchen_TOP OFFSET=500mm PADDING=1.6m WIDTH=2.4m STOOLS=FRONT
+    COOKTOP WALL=Kitchen_TOP OFFSET=1.4m PADDING=1.6m WIDTH=600mm
 - A SHOWER without a shape is a tray with its door along the front. QUADRANT=START|END (a curved door), PENTAGON
   (a door on the diagonal) and CORNER (two sliding doors meeting at the outer corner) stand in a room corner, entered
   across it: the end named is the one in the corner, so write OFFSET=0 for START, or OFFSET = wall length - WIDTH for
@@ -561,7 +573,7 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
     SHOE_BENCH WALL=Hall_LEFT OFFSET=300mm WIDTH=1m
   Any other piece under HOOKS overlaps them.
 - WALL_CABINET is a run of kitchen wall units (upper cabinets), hung on the wall ${WALL_CABINET_BOTTOM}mm up (550mm over the worktop) to
-  ${FURNITURE_HEIGHTS.WALL_CABINET}mm, ${FURNITURE_DEPTHS.WALL_CABINET}mm deep. HOOD is a chimney cooker hood over an OVEN's hob: its canopy ${HOOD_BOTTOM}mm up (650mm over
+  ${FURNITURE_HEIGHTS.WALL_CABINET}mm, ${FURNITURE_DEPTHS.WALL_CABINET}mm deep. HOOD is a chimney cooker hood over an OVEN's hob or a COOKTOP: its canopy ${HOOD_BOTTOM}mm up (650mm over
   the hob), ${FURNITURE_DEPTHS.HOOD}mm deep, its chimney up to the ceiling. Neither takes floor, so they hang over the base units, the
   SINK and the OVEN on the same wall; plans draw them dashed:
     CABINET WALL=Kitchen_TOP OFFSET=0mm WIDTH=1.2m
@@ -571,7 +583,7 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
     HOOD WALL=Kitchen_TOP OFFSET=1.05m WIDTH=900mm
     WALL_CABINET WALL=Kitchen_TOP OFFSET=1.95m WIDTH=1.05m
   They overlap only tall furniture (${TALL_FURNITURE.join(", ")}) and each other. A HOOD hangs over the whole width of an
-  OVEN on its wall, and neither hangs in front of a window on its wall: stop the run at the window's edge.
+  OVEN or COOKTOP on its wall, and neither hangs in front of a window on its wall: stop the run at the window's edge.
 - MIRROR is a mirror on the wall, ${FURNITURE_DEPTHS.MIRROR}mm deep with its frame, its glass ${MIRROR_BOTTOM}mm up to ${FURNITURE_HEIGHTS.MIRROR}mm. It takes no floor, so it
   hangs over a basin (SINK), a CABINET or a DESK on the same wall; WIDTH is about the basin's. TALL=TRUE makes a
   full-length mirror, ${MIRROR_TALL_BOTTOM}mm to ${MIRROR_TALL_TOP}mm up, 400-600mm wide, with nothing standing in front of it. Plans draw a
@@ -714,8 +726,13 @@ ${roomRules}
 - A TV_STAND keeps a ${FURNITURE_CLEARANCES.TV_STAND.depth}mm viewing zone in front; seat a sofa facing it about 2-3m from the screen: on the
   opposite wall, or on the same side with PADDING so it stands free.
 - HOOKS keep ${FURNITURE_CLEARANCES.HOOKS.depth}mm in front for the coats and someone taking one, and block a window like tall furniture.
-- WALL_CABINET and HOOD hang over the base units, the SINK and the OVEN, whose work aisle serves them. A HOOD that does not
-  hang over the whole width of an OVEN on its wall is HOOD_NOT_OVER_OVEN, and the message gives the OFFSET and WIDTH that
+- A SINK or COOKTOP half in the worktop of a CABINET or ISLAND is FURNITURE_OVERLAP, which gives the OFFSET and PADDING
+  that set it in. A COOKTOP has at least ${COOKTOP_LANDING.narrow}mm of worktop on one side and ${COOKTOP_LANDING.wide}mm on the other, to put hot pans down
+  and keep clear of a sink, tall units and walls, and on an ISLAND at least ${COOKTOP_BEHIND}mm behind its glass (COOKTOP_NO_LANDING);
+  the units beside it count as long as they touch. It never stands under a window on its wall (COOKTOP_UNDER_WINDOW):
+  put the SINK there. Fixed glass, written with CLEARANCE=0, is no window to open.
+- WALL_CABINET and HOOD hang over the base units, the SINK, the OVEN and the COOKTOP, whose work aisle serves them. A
+  HOOD that does not hang over the whole width of an OVEN or COOKTOP on its wall is HOOD_NOT_OVER_OVEN, and the message gives the OFFSET and WIDTH that
   centre it; either one in front of a window on its wall is HANGS_OVER_WINDOW. Doors still sweep and land under them, and
   curtains still hang there.
 - A MIRROR hangs over a SINK, a CABINET or a DESK and overlaps only tall furniture and other hung pieces; a TALL=TRUE
@@ -752,7 +769,7 @@ ${showerTable}
   its length back from the nose. These strips do not meet round its corners. Carport posts may not stand in them.
 - A single BED (WIDTH under ${DOUBLE_BED_WIDTH}mm) keeps its side clearance on one end only: the one with more free wall
   beside it. Push it into a corner and it is used from its open side.
-- Kitchen units (CABINET, SINK, OVEN, FRIDGE, DISHWASHER, WASHER) on perpendicular walls meet in the corner of an L
+- Kitchen units (CABINET, SINK, OVEN, COOKTOP, FRIDGE, DISHWASHER, WASHER) on perpendicular walls meet in the corner of an L
   and do not block each other's clearance; nor do two WARDROBEs (an L of rails in a walk-in wardrobe). Units facing
   each other across a galley do: keep 1m between them.
 - DOOR and OPENING keep a landing ${PASSAGE_CLEARANCE}mm deep and as wide as the opening on each side that has a space.
@@ -812,7 +829,8 @@ check --strict exits with an error when there are warnings.`,
 - Sliding and pocket doors: ${SLIDING_DOOR_SOURCE}.
 - Plots: ${PLOT_SOURCE}.
 - Gardens: ${GARDEN_SOURCE}.
-- Kitchen islands: ${ISLAND_SOURCE}.`
+- Kitchen islands: ${ISLAND_SOURCE}.
+- Cooktops: ${COOKTOP_SOURCE}.`
 };
 
 export const PLANDL_GUIDE = `PlanDL ${SPEC_VERSION} guide\n\n${GUIDE_INTRO}\n\n${Object.values(GUIDE).join("\n\n")}\n`;

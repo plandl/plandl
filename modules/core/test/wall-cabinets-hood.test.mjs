@@ -89,7 +89,7 @@ test("a wall unit in front of a window on its wall warns, beside it does not", (
 test("a hood belongs over the whole hob of an OVEN", () => {
   const none = warnings(kitchen("HOOD WALL=Kitchen_TOP OFFSET=2.6m WIDTH=600mm"));
   assert.deepEqual(none.map(([code]) => code), ["HOOD_NOT_OVER_OVEN"]);
-  assert.match(none[0][1], /hangs over no OVEN\. .* HOOD WALL=Kitchen_TOP OFFSET=1200mm WIDTH=600mm\.$/);
+  assert.match(none[0][1], /hangs over no OVEN or COOKTOP\. .* HOOD WALL=Kitchen_TOP OFFSET=1200mm WIDTH=600mm\.$/);
 
   const off = warnings(kitchen("HOOD WALL=Kitchen_TOP OFFSET=1.4m WIDTH=600mm"));
   assert.deepEqual(off.map(([code]) => code), ["HOOD_NOT_OVER_OVEN"]);

@@ -1,3 +1,5 @@
+import type { WorktopInset } from "./worktop.js";
+
 export interface SourceLocation {
   line: number;
   column: number;
@@ -144,6 +146,7 @@ export const FURNITURE_TYPES = [
   "SINK",
   "FRIDGE",
   "OVEN",
+  "COOKTOP",
   "HOOD",
   "MIRROR",
   "SOFA",
@@ -624,6 +627,15 @@ export interface ResolvedFurniture {
   shape?: TableShape;
   /** ISLAND: the long side its bar stools stand on, and how many (SEATS, or one per 600mm of WIDTH). */
   stools?: { side: "FRONT" | "BACK"; count: number };
+  /**
+   * SINK or COOKTOP: set into the worktop of the CABINET or ISLAND it lies wholly in, and the side it is used from.
+   * Omitted for one that stands on the floor as a unit of its own.
+   */
+  setInto?: { type: "CABINET" | "ISLAND"; facing: "FRONT" | "BACK" };
+  /** CABINET or ISLAND: the sinks and cooktops set into its worktop, in its own frame. Omitted when it holds none. */
+  insets?: WorktopInset[];
+  /** OVEN: false where the same open space has a COOKTOP, so the oven is built in under a plain worktop. Omitted for a cooker with its hob on top. */
+  hob?: false;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
   /** POOL: the end with entry steps; omitted for a pool entered by a ladder. */
