@@ -123,7 +123,7 @@ A [plot](../language/#gardens-the-plot-its-fence-gates-and-walkways) adds its ow
 | `VOID_NOT_OVER_ROOM` | A `VOID` does not open onto a room of the storey below. |
 | `BEARING_NOT_STACKED` | A wall on a `BEARING` line of an upper storey has no wall under it on the storey below, and no `COLUMN` under its ends. |
 | `COLUMN_NOT_STACKED` | A [`COLUMN`](../language/#columns) on an upper storey has no column, bearing wall or outer wall under it on the storey below. |
-| `COLUMN_IN_OPENING` | A column stands in a door, an opening or a window, or where a French window's leaf swings. The message says how far to move the opening. |
+| `COLUMN_IN_OPENING` | A column stands in a door, an opening or a window, or where a leaf of one swings. The message says how far to move the opening. |
 | `COLUMN_IN_STAIR` | A column stands inside a stair. The message gives the grid lines at the stair's edges. |
 | `COLUMN_OUTSIDE` | A column stands outside every `ROOM`, `TERRACE`, `STAIR` and `VOID` of its storey. |
 | `PLAN_WARNINGS` | A plan placed with `PLAN` has warnings of its own. One warning on the `PLAN` line counts them and quotes the first, with its line in the placed plan's file, so `check --strict` on a site fails until its plans pass `--strict` too. |
