@@ -10,6 +10,21 @@ export interface Diagnostic {
   message: string;
   severity: "error" | "warning";
   location?: SourceLocation;
+  /** Where on the plan a warning is. Omitted for one about the whole plan or a whole storey, and for errors. */
+  place?: DiagnosticPlace;
+}
+
+/**
+ * Where on the plan a warning is, in plan millimetres (X right, Y up, from the grid's line 0). It has areas, outlines
+ * or both. Each is a ring of points; a ring that runs clockwise is a hole in the ring round it.
+ */
+export interface DiagnosticPlace {
+  /** The storey it is on. Omitted on a plan without STOREY, and for something on every storey (a grid line). */
+  storey?: string;
+  /** Exactly the floor, or the stretch of wall, where things clash: an overlap, the part of a clearance taken. */
+  areas?: Point[][];
+  /** The things at fault: the piece, opening, wall, column or room. Two points are a line, such as a grid line. */
+  outlines?: Point[][];
 }
 
 export type ScalarUnit = "mm" | "cm" | "m" | "sqm";

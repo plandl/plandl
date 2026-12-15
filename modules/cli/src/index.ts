@@ -1,8 +1,8 @@
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_SPEC, resolvePlan, SPEC_LABEL, SPEC_SECTIONS, specSection, summarizePlan } from "@plandl/core/internal";
-import type { Diagnostic, PlanDocument, ResolvedPlan, Units } from "@plandl/core/internal";
-import { diagnosticsByLine, formatDiagnostic, inferSource, orientSource, parsePlan, placementOptions, roomTable } from "@plandl/core/internal";
+import type { Diagnostic, PlanDocument, PlanRotation, ResolvedPlan, Units } from "@plandl/core/internal";
+import { diagnosticsByLine, formatDiagnostic, inferSource, orientDiagnostic, orientSource, parsePlan, placementOptions, roomTable } from "@plandl/core/internal";
 import { parseGridLabels, renderSvg } from "@plandl/svg";
 import type { GridLabels } from "@plandl/svg";
 import { DEFAULT_PNG_WIDTH, MAX_PNG_WIDTH, renderPng } from "@plandl/svg/png";
@@ -23,9 +23,11 @@ Commands:
   infer <file> [--write | -o file]
                               Write computed facts back into the source after INFER
   compile <file> [-o file] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels]
-      [--storey name] [--rotate deg] [--mirror] [--units metric|us]
+      [--issues] [--storey name] [--rotate deg] [--mirror] [--units metric|us]
                               Render a plan as deterministic SVG, optionally with grid lines
                               and the clear floor furniture, doors and windows need.
+                              --issues marks where each of check's warnings is, in red with a
+                              number, and prints the numbered warnings (on stderr).
                               --grid labels the lines with the distances between them;
                               --grid-labels numbers draws them with their indices instead,
                               the numbers X=[..] and Y=[..] use.
@@ -34,7 +36,8 @@ Commands:
                               left to right first, as plandl orient does.
                               --units us labels areas in ft² and lengths in feet and inches
   png <file> [-o file.png] [--width px | --scale n] [--grid] [--grid-labels dimensions|numbers]
-      [--clearances] [--no-labels] [--storey name] [--rotate deg] [--mirror] [--units metric|us]
+      [--clearances] [--no-labels] [--issues] [--storey name] [--rotate deg] [--mirror]
+      [--units metric|us]
                               Render a plan as PNG, with the options of compile. Writes
                               <file>.png beside the plan unless -o is given (-o - for stdout).
                               ${DEFAULT_PNG_WIDTH}px wide by default; --scale multiplies the SVG's 1200px
@@ -111,6 +114,19 @@ function printDiagnostics(file: string, diagnostics: Diagnostic[]): void {
   const warningCount = diagnostics.length - errorCount;
   console.error(`${file}: invalid, ${count(errorCount, "error")}${warningCount > 0 ? `, ${count(warningCount, "warning")}` : ""}`);
   for (const diagnostic of diagnosticsByLine(diagnostics)) console.error(formatDiagnostic(file, diagnostic));
+}
+
+/**
+ * --issues: the warnings with the numbers their marks have on the drawing, on stderr, so an SVG or PNG on stdout stays
+ * whole. A warning without a mark says why.
+ */
+function printIssues(file: string, issues: Diagnostic[], storey: string | undefined): void {
+  if (issues.length === 0) console.error(`${file}: no warnings to mark`);
+  issues.forEach((issue, index) => {
+    const unmarked = !issue.place ? " (no mark: it is about no single place)"
+      : storey !== undefined && issue.place.storey !== undefined && issue.place.storey !== storey ? ` (no mark here: it is on storey ${issue.place.storey})` : "";
+    console.error(`${index + 1}. ${formatDiagnostic(file, issue)}${unmarked}`);
+  });
 }
 
 /** --units metric|us: how the room table and the drawing show sizes. Metric unless given; InputError for anything else. */
@@ -373,7 +389,10 @@ export async function runCli(args: string[]): Promise<number> {
       }
       const mirror = rest.includes("--mirror");
       const drawn = rotate === 0 && !mirror ? plan : (await load(file, (source) => orientSource(source, rotate / 90, mirror), rest)).plan;
-      const svg = renderSvg(drawn, { ...gridOptions(rest), clearances: rest.includes("--clearances"), labels: !rest.includes("--no-labels"), storey, units });
+      // The warnings of the plan as written, whose walls and lines the author knows, marked where the turned drawing has them.
+      const issues = rest.includes("--issues") ? diagnosticsByLine(warnings(plan)).map((issue) => orientDiagnostic(issue, plan, rotate as PlanRotation, mirror)) : undefined;
+      const svg = renderSvg(drawn, { ...gridOptions(rest), clearances: rest.includes("--clearances"), labels: !rest.includes("--no-labels"), storey, units, ...(issues ? { issues } : {}) });
+      if (issues) printIssues(file, issues, storey);
       if (command === "png") {
         const width = numberOption(rest, "--width", MAX_PNG_WIDTH);
         const scale = numberOption(rest, "--scale", MAX_PNG_WIDTH / 1200);
