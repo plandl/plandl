@@ -1181,8 +1181,8 @@ function drawPart(
     if (opening.curtains) output.push(curtainSymbol(opening, opening.curtains, frame));
   }
   if (options.clearances) output.push(clearanceOverlay(plan, frame));
-  // Hooks, wall cabinets and hoods on the wall over the pieces beneath them, and trees last: their crowns spread overhead.
-  const overhead = (item: ResolvedFurniture): number => item.type === "TREE" ? 2 : WALL_HUNG.includes(item.type) || item.type === "HOOKS" ? 1 : 0;
+  // Sinks and cooktops over the worktops that hold them, then hooks, wall cabinets and hoods on the wall over the pieces beneath them, and trees last: their crowns spread overhead.
+  const overhead = (item: ResolvedFurniture): number => item.type === "TREE" ? 2 : WALL_HUNG.includes(item.type) || item.type === "HOOKS" ? 1 : item.setInto ? 0.5 : 0;
   for (const furniture of [...plan.furniture].sort((a, b) => overhead(a) - overhead(b))) {
     output.push(renderFurniture(furniture, frame));
   }

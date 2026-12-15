@@ -1,4 +1,4 @@
-import { benchTierLayout, islandStools, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType } from "@plandl/core/internal";
+import { benchTierLayout, cooktopGlass, cooktopZones, islandStools, sinkBowl, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType } from "@plandl/core/internal";
 import type { BushType, FurnitureFace, ResolvedFurniture, TableShape, TreeType } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
@@ -303,8 +303,32 @@ function bath(width: number, height: number): string {
   ].join("");
 }
 
-function cabinet(width: number, height: number): string {
+/** A COOKTOP's glass and the rings of its zones, as set into a worktop; on its own it stands in a unit's outline. */
+function cooktop(width: number, depth: number, setIn: boolean): string {
+  const glass = cooktopGlass(width, depth);
+  return [
+    ...(setIn ? [] : [rect(0, 0, width, depth)]),
+    rect(glass.a0, glass.d0, glass.a1 - glass.a0, glass.d1 - glass.d0, FILLED_DETAIL, 20),
+    ...cooktopZones(width, depth).map(({ a, d, r }) => ellipse(a, d, r, r))
+  ].join("");
+}
+
+/** A SINK set into a worktop: its bowl alone, with the drain, and the tap behind it. */
+function inlaidSink(width: number, depth: number): string {
+  const bowl = sinkBowl(width, depth);
+  const middle = width / 2;
+  return [
+    rect(bowl.a0, bowl.d0, bowl.a1 - bowl.a0, bowl.d1 - bowl.d0, FILLED_DETAIL, 50),
+    ellipse(middle, (bowl.d0 + bowl.d1) / 2, 28, 28),
+    ellipse(middle, depth * 0.16, 26, 26),
+    path(`M ${format(middle)} ${format(depth * 0.16 + 26)} V ${format(bowl.d0 + 60)}`)
+  ].join("");
+}
+
+/** Base units; with a sink or cooktop set into them, one plain worktop, whose insets are drawn over it. */
+function cabinet(width: number, height: number, worktop = false): string {
   const shapes = [rect(0, 0, width, height)];
+  if (worktop) return shapes.join("");
   const divisions = Math.max(2, Math.round(width / 600));
   for (let index = 1; index < divisions; index += 1) {
     shapes.push(line(width * index / divisions, 0, width * index / divisions, height));
@@ -710,6 +734,11 @@ function mirrored(width: number, body: string): string {
   return `<g transform="matrix(-1 0 0 1 ${format(width)} 0)">${body}</g>`;
 }
 
+/** Turns a piece set into an island to the side it is used from. */
+function facing(furniture: ResolvedFurniture, body: string): string {
+  return furniture.setInto?.facing === "BACK" ? `<g transform="matrix(-1 0 0 -1 ${format(furniture.width)} ${format(furniture.depth)})">${body}</g>` : body;
+}
+
 function symbol(furniture: ResolvedFurniture): string {
   const { width, depth, wing } = furniture;
   switch (furniture.type) {
@@ -726,10 +755,10 @@ function symbol(furniture: ResolvedFurniture): string {
     case "TV_STAND": return tvStand(width, depth);
     case "LOUNGER": return lounger(width, depth);
     case "TABLE": return furniture.shape ? shapedTable(width, depth, furniture.shape, furniture.chairs ?? []) : table(width, depth, furniture.chairs);
-    case "SINK": return sink(width, depth);
+    case "SINK": return furniture.setInto ? facing(furniture, inlaidSink(width, depth)) : sink(width, depth);
     case "TOILET": return furniture.toiletType === "SQUAT" ? squatToilet(width, depth) : toilet(width, depth);
     case "BATHTUB": return bath(width, depth);
-    case "CABINET": return cabinet(width, depth);
+    case "CABINET": return cabinet(width, depth, furniture.insets !== undefined);
     case "WALL_CABINET": return wallCabinet(width, depth);
     case "HOOD": return hood(width, depth);
     case "FRIDGE": return fridge(width, depth);
@@ -740,6 +769,7 @@ function symbol(furniture: ResolvedFurniture): string {
     case "WASHER": return washer(width, depth);
     case "DISHWASHER": return dishwasher(width, depth);
     case "OVEN": return oven(width, depth);
+    case "COOKTOP": return facing(furniture, cooktop(width, depth, furniture.setInto !== undefined));
     case "SHOWER": return furniture.enclosure ? shapedShower(furniture) : shower(width, depth);
     case "DESK": return desk(width, depth);
     case "CAR": return car(width, depth);

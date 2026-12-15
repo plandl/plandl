@@ -124,7 +124,7 @@ from its fence, `WALL=Garden_TOP`, trees `TYPE=CONIFER|BIRCH|FRUIT|PALM`, bushes
 (`TABLE SHAPE=ROUND|OVAL`), floor-length windows (`WINDOW ... TALL=TRUE`, nothing may stand in front; add `OPENING=INWARD|OUTWARD` for French windows that open like doors, a pair unless `LEAVES=1 HINGE=LEFT|RIGHT`), double doors (`DOOR ... LEAVES=2`), sliding and pocket doors (`DOOR ... TYPE=SLIDING|POCKET SLIDE=START|END`, no swing, but free wall as wide as the door on that side, and a pocket only in an inner wall that is not bearing), curtains (`WINDOW ... CURTAINS=TRUE`, which
 keep the floor under them clear), counter stools at
 a kitchen island (`ISLAND ... STOOLS=FRONT|BACK [SEATS=n]`), coat `HOOKS` over a `SHOE_BENCH` in the hall, kitchen
-wall units (`WALL_CABINET`) and a cooker `HOOD` over the `OVEN`, written on the same wall as the base units under them
+wall units (`WALL_CABINET`) and a cooker `HOOD` over the `OVEN` or `COOKTOP` (a hob; a `SINK` or `COOKTOP` written inside a `CABINET` or `ISLAND` on the same wall is set into its worktop), written on the same wall as the base units under them
 (they take no floor, but never hang over a window), a `MIRROR` over a basin or `MIRROR ... TALL=TRUE` full length
 (never over a window or a doorway on its wall), a squat toilet (`TOILET ... TYPE=SQUAT`, 800mm clear beside and
 500mm in front), and every furniture type. Enter a stair at its foot and leave it at its head: an opening in the side of a flight counts only

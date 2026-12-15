@@ -521,7 +521,7 @@ Drawings show the leaves open at 90° from their jambs, each with the dashed arc
 
 ## Furniture
 
-The furniture commands are `BED`, `DESK`, `CABINET`, `WALL_CABINET`, `SINK`, `FRIDGE`, `OVEN`, `HOOD`, `MIRROR`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `HOOKS`, `SHOE_BENCH`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`. Their standard depths and typical widths are listed in the [guide](../../guide.txt) and on the [Defaults](../defaults/) page.
+The furniture commands are `BED`, `DESK`, `CABINET`, `WALL_CABINET`, `SINK`, `FRIDGE`, `OVEN`, `COOKTOP`, `HOOD`, `MIRROR`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `HOOKS`, `SHOE_BENCH`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`. Their standard depths and typical widths are listed in the [guide](../../guide.txt) and on the [Defaults](../defaults/) page.
 
 ```plandl
 BED WALL=Bedroom_BOTTOM OFFSET=1m PADDING=50mm WIDTH=1.8m
@@ -601,9 +601,30 @@ HOOKS WALL=Hall_RIGHT OFFSET=1.1m WIDTH=1m
 SHOE_BENCH WALL=Hall_RIGHT OFFSET=1.1m WIDTH=1m
 ```
 
+### Sinks and cooktops in a worktop
+
+A `COOKTOP` is a hob: a glass top with its cooking zones and no oven. An `OVEN` is a cooker, an oven with its hob on top; where the same open space also has a `COOKTOP`, the oven is a built-in one, with a plain worktop over it. A `KITCHEN` needs either.
+
+A `SINK` or a `COOKTOP` that lies wholly inside a `CABINET` or an `ISLAND`, written on the same wall, is set into its worktop. There is nothing more to write: the two do not overlap, and the base units are drawn as one plain worktop with the sink and the cooktop let into it.
+
+```plandl
+CABINET WALL=Kitchen_TOP OFFSET=0mm WIDTH=3.2m
+SINK WALL=Kitchen_TOP OFFSET=300mm WIDTH=800mm
+COOKTOP WALL=Kitchen_TOP OFFSET=2m WIDTH=600mm
+ISLAND WALL=Kitchen_TOP OFFSET=500mm PADDING=1.6m WIDTH=2.4m STOOLS=FRONT
+COOKTOP WALL=Kitchen_TOP OFFSET=1.4m PADDING=1.6m WIDTH=600mm
+```
+
+- In an island, give the piece the island's wall and its `PADDING`, or a little more to move it across the worktop. It is used from the side away from the `STOOLS`; in an island with none, from the long side it is nearer to.
+- The floor in front of the unit serves it, so it adds no clearance of its own, unless the unit keeps less (`CLEARANCE=0`).
+- On its own, beside other units, a `SINK` or a `COOKTOP` is a 600 mm deep base unit, as before.
+- One that reaches out of the worktop, or overlaps another in it, is `FURNITURE_OVERLAP`, and the message gives the `OFFSET` and `PADDING` that set it in.
+
+A cooktop needs worktop beside it to put hot pans down on: `plandl check` asks at least 300 mm on one side and 380 mm on the other, and 230 mm behind its glass on an island (`COOKTOP_NO_LANDING`). Units that touch count as one worktop, also round the corner of an L, up to a sink, an oven, a tall unit or a wall. It also keeps a cooktop from under a window on its wall (`COOKTOP_UNDER_WINDOW`), where the sink goes better. The [kitchen furniture example](../../examples/kitchen-furniture/) has a cooktop and a sink in its run and a second sink in its island.
+
 ### Wall cabinets and hoods
 
-`WALL_CABINET` is a run of kitchen wall units, the upper cabinets over the worktop, and `HOOD` is a chimney cooker hood over the hob of an `OVEN`. Both are written like any other furniture, on the wall they hang on. Wall units are 350 mm deep and hang with their underside 1.45 m up, 550 mm over the 900 mm worktop, to 2.17 m: kitchen makers hang them 500–600 mm over the worktop, and the units are 300–350 mm deep (US wall cabinets are 12 in, 305 mm). A hood is 500 mm deep and 600–900 mm wide, at least as wide as the hob, with its canopy 1.55 m up, 650 mm over the hob, where hood makers ask 650–750 mm over a gas hob and 550–650 mm over an electric one; its chimney runs up to the ceiling.
+`WALL_CABINET` is a run of kitchen wall units, the upper cabinets over the worktop, and `HOOD` is a chimney cooker hood over the hob of an `OVEN` or over a `COOKTOP`. Both are written like any other furniture, on the wall they hang on. Wall units are 350 mm deep and hang with their underside 1.45 m up, 550 mm over the 900 mm worktop, to 2.17 m: kitchen makers hang them 500–600 mm over the worktop, and the units are 300–350 mm deep (US wall cabinets are 12 in, 305 mm). A hood is 500 mm deep and 600–900 mm wide, at least as wide as the hob, with its canopy 1.55 m up, 650 mm over the hob, where hood makers ask 650–750 mm over a gas hob and 550–650 mm over an electric one; its chimney runs up to the ceiling.
 
 They take no floor, so they keep no clearance of their own and hang over the base units, the sink and the oven below them without overlapping them or standing in their work aisle. Drawings show them dashed over the units below, as plans draw wall units:
 

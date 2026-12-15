@@ -1,6 +1,6 @@
 VERSION 1.0
 # Kitchen furniture: an island kitchen and a galley kitchen either side of a hall. A KITCHEN needs a SINK, an OVEN
-# and a FRIDGE. Base units keep a 1m work aisle in front; the wall units and the hood hang over them and take no floor.
+# or a COOKTOP, and a FRIDGE. Base units keep a 1m work aisle in front; the wall units and the hood hang over them and take no floor.
 GRID LINES_X=[5.2m,6.6m,9.4m] LINES_Y=[4.6m]
 ROOM NAME=Island LABEL="Island kitchen" TYPE=KITCHEN X=[0,1] Y=[0,1]
 ROOM NAME=Hall TYPE=CIRCULATION X=[1,2] Y=[0,1]
@@ -14,14 +14,16 @@ WINDOW WALL=Galley_RIGHT OFFSET=1.7m WIDTH=1.2m
 
 # A run along the top wall. Every piece is WIDTH along the wall from OFFSET, and its standard DEPTH into the room:
 # FRIDGE 700mm, the rest 600mm. The sink sits under the window.
+# A SINK or COOKTOP written wholly inside a CABINET is set into its worktop, drawn as one plain top. A cooktop keeps
+# 300mm of worktop on one side and 380mm on the other for hot pans. The oven is built in apart from it.
 FRIDGE WALL=Island_TOP OFFSET=0mm WIDTH=700mm
-CABINET WALL=Island_TOP OFFSET=700mm WIDTH=500mm
+CABINET WALL=Island_TOP OFFSET=700mm WIDTH=1.5m
 SINK WALL=Island_TOP OFFSET=1.2m WIDTH=1m
 DISHWASHER WALL=Island_TOP OFFSET=2.2m WIDTH=600mm
-CABINET WALL=Island_TOP OFFSET=2.8m WIDTH=600mm
-OVEN WALL=Island_TOP OFFSET=3.4m WIDTH=600mm
-CABINET WALL=Island_TOP OFFSET=4m WIDTH=1.1m
-# Wall units hang 1450-2170mm up, the hood's canopy 1550mm up over the hob, centred on the oven. Neither hangs in
+CABINET WALL=Island_TOP OFFSET=2.8m WIDTH=1.7m
+COOKTOP WALL=Island_TOP OFFSET=3.4m WIDTH=600mm
+OVEN WALL=Island_TOP OFFSET=4.5m WIDTH=600mm
+# Wall units hang 1450-2170mm up, the hood's canopy 1550mm up over the cooktop, centred on it. Neither hangs in
 # front of the window, so the run stops at its edge, and the fridge reaches up past them on its own.
 WALL_CABINET WALL=Island_TOP OFFSET=700mm WIDTH=500mm
 WALL_CABINET WALL=Island_TOP OFFSET=2.4m WIDTH=850mm
@@ -30,8 +32,10 @@ WALL_CABINET WALL=Island_TOP OFFSET=4.15m WIDTH=950mm
 # An ISLAND stands free, PADDING out from its wall, past the 1m aisle. STOOLS=FRONT seats its far side, one stool per
 # 600mm of WIDTH (or SEATS=n); the worktop overhangs 300mm there for knees.
 ISLAND WALL=Island_TOP OFFSET=1.4m PADDING=1.6m WIDTH=2.4m STOOLS=FRONT
+# A second, small sink set into the island, used from the side away from the stools. Its wall and PADDING put it there.
+SINK WALL=Island_TOP OFFSET=1.6m PADDING=1.6m WIDTH=600mm DEPTH=500mm
 
-# A galley: units on both long walls, at least 1m apart. The hob and its hood on one side, the sink and the
+# A galley: units on both long walls, at least 1m apart. The oven with its hob and the hood on one side, the sink and the
 # dishwasher under the window on the other, and a washing machine at the end of the run.
 CABINET WALL=Galley_LEFT OFFSET=1m WIDTH=600mm
 OVEN WALL=Galley_LEFT OFFSET=1.6m WIDTH=600mm

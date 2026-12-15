@@ -33,6 +33,8 @@ import { layOutFlights, winderCount } from "./stairs.js";
 import { showerGeometry } from "./shower.js";
 import { tableGeometry } from "./table.js";
 import { ISLAND_SEATING_CLEARANCE, islandSeats } from "./island.js";
+import { boxIn, insetFacing, worktopUnit } from "./worktop.js";
+import type { WorktopInset } from "./worktop.js";
 import type { LocalPoint } from "./shower.js";
 import { analyzePlan } from "./analyze.js";
 import { slideRoom } from "./sliding.js";
@@ -1711,6 +1713,36 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       resolved.clearance = override === 0 ? [] : furnitureClearance(resolved, standardClearance, override, { start: localOffset, end: wallLength - localOffset - width });
     }
     plan.furniture.push(resolved);
+  }
+  // A SINK or COOKTOP wholly inside a CABINET or ISLAND is set into its worktop. The floor in front of the unit serves
+  // it; where the unit keeps less than it needs, it keeps its own strip, from the unit's edge.
+  for (const item of plan.furniture) {
+    const unit = worktopUnit(item, plan.furniture);
+    if (!unit) continue;
+    const box = boxIn(unit, item);
+    const facing = insetFacing(unit, box);
+    item.setInto = { type: unit.type as "CABINET" | "ISLAND", facing };
+    (unit.insets ??= []).push({ type: item.type as WorktopInset["type"], ...box, facing });
+    const own = item.clearance[0]?.depth ?? 0;
+    const served = unit.clearance.find((clearance) => clearance.where === facing)?.depth ?? 0;
+    if (own <= served + EPSILON) {
+      item.clearance = [];
+      continue;
+    }
+    const [origin, along, , inward] = unit.footprint as [Point, Point, Point, Point];
+    const at = (a: number, d: number): Point => ({
+      x: origin.x + (along.x - origin.x) * a / unit.width + (inward.x - origin.x) * d / unit.depth,
+      y: origin.y + (along.y - origin.y) * a / unit.width + (inward.y - origin.y) * d / unit.depth
+    });
+    const edge = facing === "FRONT" ? unit.depth : 0;
+    const far = facing === "FRONT" ? edge + own : -own;
+    item.clearance = [{ where: facing, depth: own, area: [at(box.a0, edge), at(box.a1, edge), at(box.a1, far), at(box.a0, far)] }];
+  }
+  // With a COOKTOP in the same open space, an OVEN is a built-in one, with no hob of its own.
+  const compoundOf = (item: ResolvedFurniture): string => spaceByName.get(item.room)?.compound ?? item.room;
+  const cooktops = new Set(plan.furniture.filter((item) => item.type === "COOKTOP").map(compoundOf));
+  for (const item of plan.furniture) {
+    if (item.type === "OVEN" && cooktops.has(compoundOf(item))) item.hob = false;
   }
 
   const oppositeSide = (side: WallName): WallName => side === "DIAGONAL" ? side : side === "TOP" ? "BOTTOM" : side === "BOTTOM" ? "TOP" : side === "RIGHT" ? "LEFT" : "RIGHT";

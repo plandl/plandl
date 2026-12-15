@@ -54,7 +54,7 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 | 700mm | `HEATER` |
 | 750mm | `DESK`, `TABLE` |
 | 850mm | `SOFA`, `ARMCHAIR`, `WASHER`, `DISHWASHER` |
-| 900mm | `CABINET`, `SINK`, `OVEN`, `ISLAND`, `BENCH` (a single bench) |
+| 900mm | `CABINET`, `SINK`, `OVEN`, `COOKTOP`, `ISLAND`, `BENCH` (a single bench) |
 | 1000mm | `BENCH` in a sauna: the upper bench of two tiers, the lower one 550mm; with `TIERS=3` 1150, 700 and 250mm |
 | 1000mm | `BUSH`, round |
 | 1100mm | `BARBECUE`, its lid shut |
@@ -101,7 +101,8 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `SINK` | 600mm | 600–1000mm |
 | `FRIDGE` | 700mm | 600–700mm |
 | `OVEN` | 600mm | 600mm |
-| `HOOD` | 500mm | 600–900mm (600, 700 and 900mm hoods are standard); at least as wide as the `OVEN` (hob) under it; a chimney hood is 450–500mm deep |
+| `COOKTOP` | 600mm | 600mm, 750–900mm with five zones, 300mm with two; set into a `CABINET` or an `ISLAND`, or a unit of its own |
+| `HOOD` | 500mm | 600–900mm (600, 700 and 900mm hoods are standard); at least as wide as the `OVEN` (hob) or `COOKTOP` under it; a chimney hood is 450–500mm deep |
 | `MIRROR` | 25mm | 400–1200mm; over a basin about as wide as the basin, 500–900mm, and 800mm tall; `TALL=TRUE` a full-length mirror 400–600mm wide and 1700mm tall; 20–30mm deep with its frame |
 | `SOFA` | 900mm | 1800–2600mm; a `CORNER` or `CHAISE` sofa 2400–3000mm, its deeper end reaching `RETURN` from the wall (1700mm for a corner, 1600mm for a chaise) |
 | `ARMCHAIR` | 850mm | 800–950mm |
@@ -134,7 +135,7 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 |---|---:|---|
 | `BED` | 600mm | at the foot and on both sides of a double bed (`WIDTH` 1200mm or more), with both foot corners; a single bed only on the side with more free wall beside it, with that foot corner |
 | `DESK` | 900mm | in front, to pull out the chair |
-| `CABINET`, `OVEN`, `FRIDGE`, `DISHWASHER` | 1000mm | in front: the kitchen work aisle and open doors |
+| `CABINET`, `OVEN`, `COOKTOP`, `FRIDGE`, `DISHWASHER` | 1000mm | in front: the kitchen work aisle and open doors |
 | `SINK` | 1000mm | in front; 700mm for a basin in a `BATHROOM`, `WC`, or `UTILITY` room |
 | `SOFA`, `ARMCHAIR` | 600mm | in front |
 | `TV_STAND` | 1200mm | in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2–3m away |
@@ -184,6 +185,17 @@ A shaped `SHOWER` keeps an activity space in front of its entry instead of a str
 | `OVAL` | 1800×1000mm | 6 |
 | `OVAL` | 2000×1100mm | 8 |
 | `OVAL` | 2400×1100mm | 8 |
+
+### Cooktops and worktops
+
+A [`SINK` or `COOKTOP` inside a `CABINET` or an `ISLAND`](../language/#sinks-and-cooktops-in-a-worktop) is set into its worktop.
+
+| Setting | Value | Why |
+|---|---:|---|
+| Cooktop glass | `WIDTH` − 10mm by 520mm | a 60cm cooktop is 590×520mm (Franke) |
+| Worktop beside a cooktop | 300mm on one side, 380mm on the other | NKBA asks 12in and 15in (`COOKTOP_NO_LANDING`) |
+| Worktop behind a cooktop on an island | 230mm | NKBA asks 9in (`COOKTOP_NO_LANDING`) |
+| Under a window that opens | never | the NKBA guidelines rule it out (`COOKTOP_UNDER_WINDOW`) |
 
 ### Kitchen wall units and hoods
 

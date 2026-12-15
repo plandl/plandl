@@ -86,7 +86,7 @@ A [plot](../language/#gardens-the-plot-its-fence-gates-and-walkways) adds its ow
 | `WALKWAY_TOO_NARROW` | A walkway is less than 900 mm across. The message gives how much to widen it. |
 | `WALKWAY_BLOCKED` | Furniture, a bush, or a tree's trunk stands on a walkway. |
 | `CIRCULATION_SHARE` | `CIRCULATION` rooms and stairs take more than 20% of the net area. Typical homes use 10–15%. |
-| `FURNITURE_OVERLAP` | Two pieces of furniture overlap, most often in a corner between perpendicular walls, or a piece stands on a post of a carport or a covered terrace. A `SHOE_BENCH` or `BENCH` under `HOOKS` on the same wall does not count, nor does a `WALL_CABINET`, `HOOD` or `MIRROR` hanging over anything but tall furniture (`FRIDGE`, `WARDROBE`, `HOOKS`). A full-length mirror (`MIRROR TALL=TRUE`) comes down almost to the floor, so any piece in front of it counts. |
+| `FURNITURE_OVERLAP` | Two pieces of furniture overlap, most often in a corner between perpendicular walls, or a piece stands on a post of a carport or a covered terrace. A `SINK` or `COOKTOP` wholly inside a `CABINET` or `ISLAND` is [set into its worktop](../language/#sinks-and-cooktops-in-a-worktop) and does not count; for one half in it, the message gives the `OFFSET` and `PADDING` that set it in. A `SHOE_BENCH` or `BENCH` under `HOOKS` on the same wall does not count, nor does a `WALL_CABINET`, `HOOD` or `MIRROR` hanging over anything but tall furniture (`FRIDGE`, `WARDROBE`, `HOOKS`). A full-length mirror (`MIRROR TALL=TRUE`) comes down almost to the floor, so any piece in front of it counts. |
 | `FURNITURE_IN_DOOR_SWING` | Furniture stands in the quarter circle a door leaf sweeps, or a leaf of a [French window](../language/#french-windows). |
 | `WARDROBE_TOO_SHALLOW` | A `WARDROBE` is less than 600 mm deep, too shallow for coat hangers. 700 mm is usual. |
 | `BENCH_TOO_SHALLOW` | A [sauna `BENCH` in tiers](../language/#saunas) leaves its upper bench less than 500 mm deep behind its lower bench (450 mm) and footstep (400 mm). The message gives the `DEPTH` the tiers need, or `TIERS` one fewer. |
@@ -94,7 +94,9 @@ A [plot](../language/#gardens-the-plot-its-fence-gates-and-walkways) adds its ow
 | `ISLAND_TOO_SHALLOW` | An `ISLAND` with `STOOLS` is less than 600 mm deep: its worktop overhangs 300 mm on the stools' side for knees, over a base at least 300 mm deep. 900 mm is usual. |
 | `HANGS_OVER_WINDOW` | A `WALL_CABINET`, `HOOD` or `MIRROR` hangs in front of a window on its wall, over its glass and where you reach to open it. The message gives how much of the window it covers; stop the run at the window's edge. For a mirror it gives the `OFFSET`s that move it clear on either side. |
 | `HANGS_OVER_DOOR` | A [`MIRROR`](../language/#mirrors) hangs across a door or an opening on its wall, from either side of the wall. The message gives how much of the doorway it covers and the `OFFSET`s that move it clear on either side. |
-| `HOOD_NOT_OVER_OVEN` | A `HOOD` hangs over no `OVEN`, or covers only part of the oven's hob. A hood is at least as wide as the hob and centred over it, so the message gives the `OFFSET` and `WIDTH` that put it there. |
+| `COOKTOP_NO_LANDING` | A `COOKTOP` has less than 300 mm of worktop on one side or 380 mm on the other, to put hot pans down on, or on an `ISLAND` less than 230 mm behind its glass. The units beside it count as long as they touch, also round the corner of an L; a sink, an oven, a tall unit, a gap or a wall ends the worktop. The message gives both lengths, and the `OFFSET`, `PADDING` or width that fixes it. |
+| `COOKTOP_UNDER_WINDOW` | A `COOKTOP` stands under a window on its wall, which is then opened over hot pans. The message gives the `OFFSET`s clear of it. Fixed glass, a window with `CLEARANCE=0`, does not count. |
+| `HOOD_NOT_OVER_OVEN` | A `HOOD` hangs over no `OVEN` or `COOKTOP`, or covers only part of its hob. A hood is at least as wide as the hob and centred over it, so the message gives the `OFFSET` and `WIDTH` that put it there. |
 | `WARDROBE_WALL_GAP` | A `WARDROBE` end stops less than 150 mm short of a wall, a slot too narrow to use or clean. The message gives the `OFFSET` and `WIDTH` that run it to the wall. A piece of furniture standing in the gap is fine. |
 | `SHOWER_NOT_IN_CORNER` | A `QUADRANT`, `PENTAGON` or `CORNER` shower is not in a room corner: its back stands off its wall (`PADDING`), or its named end stops short of the wall beside it. These showers are entered across the corner, so the message gives the `OFFSET` that puts them in it. |
 | `SLIDING_DOOR_NO_WALL` | A [`SLIDING` or `POCKET` door](../language/#sliding-and-pocket-doors) has less free wall beside its opening than its leaf is wide (half that on each side for a pair) before the wall ends, another wall meets it, or another door, opening or window is in the way, or two doors slide open onto the same stretch of wall. The message gives the free length, and the `SLIDE` or `OFFSET` that has room, or the widest door that fits. |
@@ -131,7 +133,7 @@ With storeys, reachability, the circulation share, and the room table cover the 
 | Type | Window | Fixtures | Minimum |
 |---|---|---|---|
 | `LIVING` | required | | 10 m², 2.8 m wide |
-| `KITCHEN` | required | `SINK`, `OVEN`, `FRIDGE` | 4 m², 1.5 m wide |
+| `KITCHEN` | required | `SINK`, `OVEN` or `COOKTOP`, `FRIDGE` | 4 m², 1.5 m wide |
 | `DINING` | required | | 5 m², 2.0 m wide |
 | `BEDROOM` | required | `BED` | 6.5 m², 2.1 m wide |
 | `BATHROOM` | | `SINK` and `SHOWER` or `BATHTUB` | 2.5 m², 1.4 m wide |

@@ -734,6 +734,7 @@ const FURNITURE_MATERIALS: Readonly<Record<FurnitureType, Material>> = {
   SINK: "sanitary",
   FRIDGE: "appliance",
   OVEN: "appliance",
+  COOKTOP: "appliance",
   HOOD: "appliance",
   SOFA: "soft",
   ARMCHAIR: "soft",
@@ -1791,6 +1792,9 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       } else if (item.type === "HOOD") {
         // Hung over the hob, its chimney up to the ceiling.
         add({ id: `furniture${line}`, kind: "furniture", material: "appliance", storey: index, footprint, bottom: L + HOOD_BOTTOM, top: L + Math.max(height, ceiling), parts });
+      } else if (item.setInto) {
+        // Let into a worktop: a cooktop's slab, or a sink as deep as its bowl. The unit round it is a solid of its own.
+        add({ id: `furniture${line}`, kind: "furniture", material: FURNITURE_MATERIALS[item.type], storey: index, footprint, bottom: L + height - (item.type === "SINK" ? 200 : 40), top: L + height, parts });
       } else if (item.type === "SHOWER") {
         // The tray's block and the enclosure's: the enclosure's parts draw both.
         add({ id: `furniture${line}:tray`, kind: "furniture", material: "sanitary", storey: index, footprint, bottom: L, top: L + SHOWER_TRAY, parts: [] });
