@@ -28,13 +28,17 @@ which the Claude Code plugin installs. The workflow below does not change:
 
 - `get_plandl_spec` gives the core and its index. Call it again with `section` for each section you need.
 - `check_plan` checks a plan, and `infer_plan` and `orient_plan` work like `infer` and `orient`.
-- `render_svg` draws the 2D plan as SVG or PNG. `render_3d` draws the 3D model, from above, from outside or from
-  inside a room, optionally lit by the sun.
+- `render_svg` draws the 2D plan as SVG or PNG, for you to look at.
+- `open_plan` opens the plan for the user in the PlanDL app, inside the chat in hosts with MCP Apps (Claude, ChatGPT,
+  VS Code and others). View shows the 2D drawing or the 3D model with the sun, storeys and a walk through it; Edit lets
+  the user move grid lines, rooms, doors, windows and furniture. When the user presses Send, the edited plan is saved
+  and comes back to you as a message with its new id and a diff of its text. Hosts without apps show nothing; use
+  `render_svg` there.
 - `save_plan` stores a plan and returns its editor link, like `publish`.
 - `load_plan` reads a saved plan from its id or link.
 
-The render tools also save the plan, publicly, to return a view link. Pass `link: false` unless the user wants a
-link.
+`render_svg` and `open_plan` also save the plan, publicly, to return a view link. Pass `link: false` unless the
+user wants a link.
 
 ## Workflow
 
