@@ -661,7 +661,7 @@ GRID LINES_X=[2m,16m,30m,42m] LINES_Y=[3m,16m,22m]
 TERRACE NAME=Path LABEL="Shared path" X=[0,4] Y=[0,1]
 PLAN NAME=CarportHouse HASH=CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W X=1 Y=1
 PLAN NAME=PorchHouse HASH=3ohKomBaDbV8VT5WzXchbor38Vd1s4v6isui7mk4H2Wn X=2 Y=1 ROTATE=90
-PLAN NAME=CornerHouse HASH=9bgQZ5UtSD8eyMtqJmRPx8iu9iKhubeMB13EpuaoaeVm X=3 Y=1 ROTATE=270 MIRROR=TRUE
+PLAN NAME=CornerHouse HASH=EbkuEYGHZ87oeZNYFhBvFUMBRPWUNACQuHQvzRzfkme9 X=3 Y=1 ROTATE=270 MIRROR=TRUE
 ```
 
 `HASH` names the placed plan by its content: base58 of the SHA-256 of its bytes (UTF-8, with LF line endings), which is also its id on plandl.com. `plandl hash house.plandl` prints it. A hash names exactly one text, so any edit to the house, even a comment or `plandl infer`, gives it a new hash, and the site goes on naming the old text until you write the new hash on its `PLAN` line. Because a plan's hash covers its own `PLAN` lines, plans can never place each other in a cycle.

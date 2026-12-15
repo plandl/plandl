@@ -16,7 +16,7 @@ Two kitchens either side of a hall. The page opens with **Clearances** on, so yo
 | `CABINET` | 600 mm | 600 mm a unit, any run | 1 m in front, the work aisle |
 | `SINK` | 600 mm | 600–1000 mm | 1 m in front |
 | `OVEN` | 600 mm | 600 mm | 1 m in front, for its door |
-| `FRIDGE` | 700 mm | 600–700 mm | 1 m in front; it is tall, so not in front of a window |
+| `FRIDGE` | 600 mm | 600–700 mm | 1 m in front; it is tall, so not in front of a window |
 | `DISHWASHER` | 600 mm | 450–600 mm | 1 m in front, to load it |
 | `WASHER` | 600 mm | 600 mm | 900 mm in front |
 | `WALL_CABINET` | 350 mm | 300–1000 mm a unit | nothing: it hangs 1450–2170 mm up |
