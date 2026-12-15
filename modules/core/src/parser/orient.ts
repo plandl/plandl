@@ -200,6 +200,19 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       if (indices.y.length === 0 && line.get("Y") !== undefined) line.set("Y", "[]");
       return true;
     }
+    case "column": {
+      const indices = orientIndices([Number(definition.x.value)], [Number(definition.y.value)], counts, steps);
+      line.set("X", `${indices.x[0]}`);
+      line.set("Y", `${indices.y[0]}`);
+      // Turned a quarter, its size along X is along Y. A square or round one has only WIDTH and stays as it is.
+      if (definition.depth && steps.filter((step) => step !== "MIRROR").length % 2 === 1) {
+        const size = plan.columns?.find(atLine);
+        if (!size) return false;
+        line.set("WIDTH", mm(size.depth));
+        line.set("DEPTH", mm(size.width));
+      }
+      return true;
+    }
     case "gate": {
       const gate = plan.plot?.gates.find(atLine);
       if (!gate) return false;

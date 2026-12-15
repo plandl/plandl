@@ -34,6 +34,7 @@ import { showerGeometry } from "./shower.js";
 import { tableGeometry } from "./table.js";
 import { ISLAND_SEATING_CLEARANCE, islandSeats } from "./island.js";
 import { bathGeometry, CORNER_BATH_CLEARANCE } from "./bath.js";
+import { COLUMN_SIZE, columnOutline } from "./column.js";
 import { boxIn, insetFacing, worktopUnit } from "./worktop.js";
 import type { WorktopInset } from "./worktop.js";
 import type { LocalPoint } from "./shower.js";
@@ -57,6 +58,7 @@ import type {
   PlanDocument,
   Point,
   ResolvedClearance,
+  ResolvedColumn,
   ResolvedConnection,
   ResolvedFurniture,
   ResolvedGrid,
@@ -1024,6 +1026,36 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const wall = makeWall(room, across, start, end, false, interiorSide);
     if (wall) plan.walls.push(wall);
   }
+
+  // COLUMN: where two grid lines cross, one of them bearing.
+  const columns: ResolvedColumn[] = [];
+  for (const definition of document.definitions) {
+    if (definition.kind !== "column") continue;
+    const problems = diagnostics.length;
+    const xIndex = gridIndex(definition.x, countX, "COLUMN X", diagnostics);
+    const yIndex = gridIndex(definition.y, countY, "COLUMN Y", diagnostics);
+    const width = definition.width ? length(definition.width, "COLUMN WIDTH", diagnostics) : COLUMN_SIZE;
+    const depth = definition.depth ? length(definition.depth, "COLUMN DEPTH", diagnostics) : width;
+    if (diagnostics.length > problems) continue;
+    const at = { x: x[xIndex]!, y: y[yIndex]! };
+    const twin = columns.find((column) => column.x === xIndex && column.y === yIndex);
+    if (twin) {
+      report(diagnostics, "DUPLICATE_COLUMN", `A COLUMN already stands at X=${xIndex} Y=${yIndex}, on line ${twin.location.line}. Remove one of them.`, definition.location);
+      continue;
+    }
+    if (!bearingX.has(xIndex) && !bearingY.has(yIndex)) {
+      const metres = (value: number): string => `${Number((value / 1000).toFixed(3))}m`;
+      report(
+        diagnostics,
+        "COLUMN_NOT_ON_BEARING_LINE",
+        `COLUMN X=${xIndex} Y=${yIndex} stands where X line ${xIndex} (${metres(at.x)}) crosses Y line ${yIndex} (${metres(at.y)}), and neither line is in BEARING. A column carries a bearing line: add BEARING X=[${xIndex}] or BEARING Y=[${yIndex}]${context.storey === undefined ? "" : " above the first STOREY line"}.`,
+        definition.location
+      );
+      continue;
+    }
+    columns.push({ x: xIndex, y: yIndex, at, width, depth, ...(definition.shape ? { shape: definition.shape } : {}), outline: columnOutline(at, width, depth, definition.shape === "ROUND"), location: definition.location });
+  }
+  if (columns.length > 0) plan.columns = columns;
 
   // ROOF OVER: a roof over a terrace (a veranda, a covered patio, a porch) or a carport, on posts like a carport's.
   const roofsOver = new Map<string, { definition: RoofDefinition; type: RoofType; pitch: number; overhang: number }>();
@@ -2273,7 +2305,7 @@ function fallsToOpen(members: ResolvedRoom[], down: WallSide): boolean {
 }
 
 const SPACE_KINDS = new Set(["room", "terrace", "stair", "void", "plot"]);
-const STOREY_KINDS = new Set(["room", "terrace", "stair", "void", "opening", "furniture", "plot", "gate", "walkway", "roof"]);
+const STOREY_KINDS = new Set(["room", "terrace", "stair", "void", "opening", "furniture", "plot", "gate", "walkway", "roof", "column"]);
 
 function hasErrors(diagnostics: Diagnostic[]): boolean {
   return diagnostics.some((diagnostic) => diagnostic.severity === "error");
@@ -2350,7 +2382,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     }
     if (STOREY_KINDS.has(definition.kind)) {
       if (current < 0) {
-        report(diagnostics, "DEFINITION_BEFORE_STOREY", `This plan has storeys, so every space, opening, furniture and ROOF line belongs under a STOREY line. Move this line below STOREY NAME=${storeyDefinitions[0]!.name}.`, definition.location);
+        report(diagnostics, "DEFINITION_BEFORE_STOREY", `This plan has storeys, so every space, opening, furniture, COLUMN and ROOF line belongs under a STOREY line. Move this line below STOREY NAME=${storeyDefinitions[0]!.name}.`, definition.location);
         continue;
       }
       storeyOf.set(definition, current);
@@ -2448,6 +2480,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     tag(layout.openings, plan.openings);
     tag(layout.connections, plan.connections);
     if (layout.roofs) tag(layout.roofs, (plan.roofs ??= []));
+    if (layout.columns) tag(layout.columns, (plan.columns ??= []));
     const definition = storeyDefinitions[index]!;
     const area = layout.rooms.filter((room) => room.compound === room.name).reduce((sum, room) => sum + room.area, 0)
       + layout.stairs.filter((stair) => stair.stair?.part === "BOTTOM").reduce((sum, stair) => sum + stair.area, 0)

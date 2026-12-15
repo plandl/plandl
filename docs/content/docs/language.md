@@ -395,7 +395,26 @@ BEARING X=[2,4]
 BEARING Y=[1]
 ```
 
-`DEFAULT` can override any of the three thicknesses and may appear once. Inner walls may be no thicker than bearing walls, and bearing walls no thicker than outer walls. `BEARING` marks complete vertical or horizontal grid lines; every wall on a marked line uses bearing thickness where applicable. With storeys, both apply to every storey, and `plandl check` warns when a bearing wall upstairs has no wall under it.
+`DEFAULT` can override any of the three thicknesses and may appear once. Inner walls may be no thicker than bearing walls, and bearing walls no thicker than outer walls. `BEARING` marks complete vertical or horizontal grid lines; every wall on a marked line uses bearing thickness where applicable. With storeys, both apply to every storey, and `plandl check` warns when a bearing wall upstairs has no wall under it, and no column under its ends.
+
+### Columns
+
+```plandl
+GRID LINES_X=[4m,8m] LINES_Y=[3m,6m]
+BEARING X=[1]
+ROOM NAME=Living TYPE=LIVING X=[0,2] Y=[0,2]
+COLUMN X=1 Y=1
+COLUMN X=1 Y=0 WIDTH=300mm DEPTH=400mm
+COLUMN X=1 Y=2 SHAPE=ROUND WIDTH=400mm
+```
+
+A `COLUMN` stands where grid line `X` crosses grid line `Y`, from its storey's floor to the ceiling. Both are indices, one column a line. It carries a bearing line, so at least one of the two must be in `BEARING`: otherwise it is the error `COLUMN_NOT_ON_BEARING_LINE`, which names both lines. So an open room can span a bearing line that has no wall on it, with columns under the beam. A grid line with a column on it counts as used.
+
+It is centred on the crossing, `WIDTH` along X by `DEPTH` along Y. It is 250 mm square unless you write them, and `DEPTH` is `WIDTH` when left out. `SHAPE=ROUND` makes it round, `WIDTH` across, with no `DEPTH`. In a wall it is drawn as part of the wall, and what is wider than the wall stands out of it as a pier.
+
+A column does not change a room's size or area: `AREA` and `INNER_DIMENSIONS` are measured between the walls. It does stand in the way. `plandl check` treats it as a wall for furniture (`FURNITURE_OVERLAP`), clearances and door landings (`CLEARANCE_BLOCKED`) and sliding leaves (`SLIDING_DOOR_BLOCKED`), and warns when it stands in a door, an opening or a window (`COLUMN_IN_OPENING`), in a stair (`COLUMN_IN_STAIR`) or outside every space (`COLUMN_OUTSIDE`). A 250 mm column stands 75 mm out of each side of a 100 mm wall, so a cabinet in the corner beside it starts at `OFFSET=75mm`.
+
+A column may stand on a terrace, where it reaches up to the roof over it, if there is one. With storeys, write it under the `STOREY` it stands on. One upstairs needs a column, a bearing wall or an outer wall under it on the storey below (`COLUMN_NOT_STACKED`). Through a double-height room, write it on both storeys; the upper one stands in the `VOID`.
 
 ## Inference
 

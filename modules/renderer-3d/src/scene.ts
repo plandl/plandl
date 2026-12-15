@@ -37,7 +37,7 @@ import {
   roofOutlines,
   terraceRoofs
 } from "@plandl/core/internal";
-import type { FurnitureType, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core/internal";
+import type { FurnitureType, Point, ResolvedColumn, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core/internal";
 import { headlightPools } from "./car.js";
 import { chairsOf, furnitureParts, LocalFrame, mirrorGlass } from "./furniture.js";
 import { anticlockwise, area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
@@ -357,6 +357,20 @@ const TEXTURED_ALONG: ReadonlySet<RoofMaterial> = new Set(["tiles", "soffit", "f
  * tiled like the house. Interlocking tiles ask at least 15° (BS 5534 and makers' minimums are 12.5-17.5°).
  */
 const TILED_PITCH = 15;
+
+/** The underside of the carport's or covered terrace's roof over a column, its lowest point there; undefined with none, or against a room. */
+function coveredTop(part: ResolvedPlan, shapes: readonly TerraceRoofShape[], storey: number, column: ResolvedColumn): number | undefined {
+  const on = (space: ResolvedRoom): boolean => space.x[0] <= column.x && column.x <= space.x[1] && space.y[0] <= column.y && column.y <= space.y[1];
+  if (part.rooms.some(on)) return undefined;
+  const roots = new Set(part.terraces.filter(on).map((terrace) => terrace.compound));
+  const over = shapes.filter((shape) => shape.storey === storey && roots.has(shape.terrace.name));
+  if (over.length === 0) return undefined;
+  const heights = over.flatMap((shape) => {
+    const region = shape.type === "FLAT" ? undefined : terraceRegion(shape);
+    return region ? [column.at, ...column.outline].map((point) => undersideAt(region.surfaces, point)).filter((z) => z !== undefined) : [];
+  });
+  return heights.length > 0 ? Math.min(...heights) : Math.min(...over.map((shape) => shape.eaves));
+}
 
 /** A terrace's pitched roof, or none when the skeleton cannot roof its outline: it is then flat. */
 function terraceRegion(shape: TerraceRoofShape): RoofRegion | undefined {
@@ -780,6 +794,8 @@ const SHOWER_TRAY = 100;
 
 /** A room's lamp hangs this far below its ceiling, mm. */
 const LAMP_DROP = 400;
+/** A lamp hangs at least this far from a column, mm. */
+const LAMP_CLEAR = 300;
 /** Window light reaches this far out from the wall, and this far past each side of the window, mm. */
 const GLOW_DEPTH = 1800;
 const GLOW_SPREAD = 350;
@@ -1482,9 +1498,13 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       const maxX = Math.max(...rooms.map((room) => room.bounds.maxX));
       const minY = Math.min(...rooms.map((room) => room.bounds.minY));
       const maxY = Math.max(...rooms.map((room) => room.bounds.maxY));
+      // A column in the middle of the room would swallow the lamp: it hangs beside it.
+      const centre = { x: (largest.bounds.minX + largest.bounds.maxX) / 2, y: (largest.bounds.minY + largest.bounds.maxY) / 2 };
+      const column = part.columns?.find(({ at, width, depth }) => Math.abs(at.x - centre.x) < width / 2 + LAMP_CLEAR && Math.abs(at.y - centre.y) < depth / 2 + LAMP_CLEAR);
+      if (column) centre.x = column.at.x + column.width / 2 + LAMP_CLEAR;
       lamps.push({
-        x: round((largest.bounds.minX + largest.bounds.maxX) / 2),
-        y: round((largest.bounds.minY + largest.bounds.maxY) / 2),
+        x: round(centre.x),
+        y: round(centre.y),
         z: round(top - LAMP_DROP),
         reach: round(Math.hypot(maxX - minX, maxY - minY) / 2 + 1500),
         storey: index,
@@ -1527,6 +1547,22 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       const sides: Material = join.outer ? "outer-wall" : "inner-wall";
       add({ id: `wall:${storey.name ?? ""}:join:${joinIndex}`, kind: "wall", material: "wall-top", sides, ...faces(sides, join.square), ...lining(join.square), storey: index, footprint: join.square, bottom: L, top });
     });
+
+    // Columns, floor to ceiling. Only what stands clear of the walls is drawn, so a column in a wall shows no seam.
+    const solidHere = [...walls.map((wall) => wallPoints(wall)), ...joins.map((join) => join.square)];
+    for (const column of part.columns ?? []) {
+      const crossed = (space: ResolvedRoom): boolean => space.x[0] <= column.x && column.x <= space.x[1] && space.y[0] <= column.y && column.y <= space.y[1];
+      const within = (space: ResolvedRoom): boolean => space.x[0] < column.x && column.x < space.x[1] && space.y[0] < column.y && column.y < space.y[1];
+      const indoors = part.rooms.some(crossed) || part.stairs.some(crossed) || part.voids.some(crossed);
+      // In a double-height room it goes on through the void above, past where a ceiling would be.
+      const open = storeys[index + 1]?.part.voids.some(within);
+      const under = coveredTop(part, coverShapes, index, column);
+      let footprints = [column.outline];
+      for (const solid of solidHere) footprints = footprints.flatMap((footprint) => subtractConvex(footprint, solid));
+      footprints.filter((footprint) => area(footprint) > 100).forEach((footprint, piece) => {
+        add({ id: `column:${storey.name ?? ""}:${column.x}:${column.y}${piece > 0 ? `~${piece}` : ""}`, kind: "post", material: "wall-top", sides: indoors ? "inner-wall" : "outer-wall", storey: index, footprint, bottom: L, top: under ?? (open ? levels[index + 1]! : top) });
+      });
+    }
 
     // Windows as glass in the middle of the wall; doors closed, their leaf between two jambs.
     for (const opening of openings) {

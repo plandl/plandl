@@ -220,9 +220,11 @@ PLAN NAME=CornerHouse HASH=EbkuEYGHZ87oeZNYFhBvFUMBRPWUNACQuHQvzRzfkme9 X=3 Y=1 
 DEFAULT INNER_THICKNESS=100mm BEARING_THICKNESS=250mm OUTER_THICKNESS=400mm
 BEARING X=[2,4]
 BEARING Y=[1]
+COLUMN X=2 Y=1
+COLUMN X=4 Y=2 SHAPE=ROUND WIDTH=300mm
 ```
 
-`DEFAULT` overrides any of the three thicknesses and may appear once, keeping `INNER_THICKNESS` ≤ `BEARING_THICKNESS` ≤ `OUTER_THICKNESS`. `BEARING` marks complete vertical or horizontal grid lines.
+`DEFAULT` overrides any of the three thicknesses and may appear once, keeping `INNER_THICKNESS` ≤ `BEARING_THICKNESS` ≤ `OUTER_THICKNESS`. `BEARING` marks complete vertical or horizontal grid lines. A `COLUMN` stands where two grid lines cross, at least one of them in `BEARING`, 250mm square unless `WIDTH`, `DEPTH` or `SHAPE=ROUND` says otherwise.
 
 Inner and bearing walls are centered on grid lines. Outer walls put half the applicable inner or bearing thickness inside and the rest of the outer thickness outside. With the defaults, a non-bearing outer wall extends 50mm inside and 350mm outside; a bearing outer wall extends 125mm inside and 275mm outside. A terrace or carport has no walls; its ground reaches past its open grid lines by the same 350mm (275mm on a bearing line), so its edges line up with the outer faces, and stops at a house wall's outer face. It stays on the grid line beside another terrace, a walkway or a half room, and on a site.
 

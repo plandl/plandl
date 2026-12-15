@@ -21,6 +21,15 @@ DEFAULT INNER_THICKNESS=120mm BEARING_THICKNESS=300mm OUTER_THICKNESS=450mm
 
 `DEFAULT` may appear once. Walls never get thinner from inner to bearing to outer: `INNER_THICKNESS` ≤ `BEARING_THICKNESS` ≤ `OUTER_THICKNESS`, counting the built-in values of any setting left out. So a plan with outer walls thinner than 250mm also sets `BEARING_THICKNESS`, even if it has no bearing lines.
 
+### Columns
+
+| Setting | Default | Why |
+|---|---:|---|
+| `COLUMN` `WIDTH` | 250mm | the least EN 1992-1-2's table gives a reinforced concrete column for 60 minutes of fire at a usual load, and as thick as the default bearing wall, so it stands flush in one |
+| `COLUMN` `DEPTH` | `WIDTH` | square; `SHAPE=ROUND` has no `DEPTH` |
+
+Several storeys usually take 300–400mm columns, and steel ones are 100–200mm. A structural engineer sizes the real one.
+
 ## Heights
 
 A plan states one height: each `STOREY`'s floor-to-floor `HEIGHT`. The [3D view](../3d-view/) and the [sunlight](../sunlight/) use the fixed heights below for everything else. They are not part of the language: no line sets them, and `plandl check` does not use them. All are measured up from the storey's finished floor.

@@ -899,6 +899,7 @@ function planPoints(plan: ResolvedPlan, joins: Point[][]): Point[] {
     ...plan.walls.flatMap(wallPoints),
     ...plan.walls.flatMap((wall) => [wall.start, wall.end]),
     ...joins.flat(),
+    ...(plan.columns ?? []).flatMap((column) => column.outline),
     ...plan.furniture.flatMap((furniture) => furniture.footprint),
     ...plan.openings.flatMap(openingGap),
     ...plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead).flatMap((opening) => {
@@ -1173,6 +1174,8 @@ function drawPart(
       }
     }
   }
+  // Columns are cut through as the walls are, in the colour of their joins, so one in a wall is part of it.
+  for (const column of plan.columns ?? []) output.push(polygon(column.outline, frame, 'fill="#2d3748" stroke="none"'));
   // Stairs go over the openings, so the walking line can start in the doorway it is entered from.
   for (const room of spaces) {
     if (room.stair) output.push(stairSymbol(plan, room, inset, frame, areaSize));
@@ -1213,6 +1216,15 @@ function drawPart(
     const lines = labelLines(room.label ?? room.name, width, nameSize);
     const lineHeight = nameSize * 1.15;
     const top = -(lines.length - 1) * lineHeight / 2;
+    // A column under the label would hide behind it: the label moves up clear of it, while the room has the height.
+    const wide = Math.max(...lines.map((value) => value.length)) * nameSize * 0.54 / 2;
+    const [above, under] = [nameSize - top, top + (lines.length - 1) * lineHeight + nameSize * 1.25 + areaSize * 0.5];
+    const column = plan.columns?.find(({ at, width: across, depth }) =>
+      Math.abs(at.x - center.x) < wide + across / 2 && at.y + depth / 2 > center.y - under && at.y - depth / 2 < center.y + above);
+    if (column) {
+      const lifted = column.at.y + column.depth / 2 + under;
+      if (lifted + above <= Math.max(...members.map((member) => member.bounds.maxY))) center.y = lifted;
+    }
     lines.forEach((value, index) => output.push(text(center, frame, value, nameSize, 600, top + index * lineHeight)));
     // A stairwell and a void are holes in this floor: they have no floor area of their own here.
     const note = room.type === "VOID" ? "open below" : room.stair?.part === "TOP" ? undefined : formatArea(room.area, options.units ?? "metric");

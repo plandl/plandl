@@ -2,6 +2,7 @@
 // Everything here is a warning: the plan is geometrically valid, but an architect would mark it up.
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
+import { describeColumn } from "./column.js";
 import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, benchTierDepths, benchTiers, defaultDepth, lowerTiersDepth, POCKET_MIN_WALL, SAUNA_BENCH, SLIDING_DOOR_REACH, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
@@ -29,6 +30,7 @@ import type {
   PlanDocument,
   Point,
   ResolvedClearance,
+  ResolvedColumn,
   ResolvedConnection,
   ResolvedFurniture,
   ResolvedOpening,
@@ -38,7 +40,8 @@ import type {
   RoomType,
   Scalar,
   SourceLocation,
-  WallSide
+  WallSide,
+  WallName
 } from "./types.js";
 
 const EPSILON = 1e-6;
@@ -146,7 +149,11 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   STAIR_TOO_NARROW: `a stair flight is narrower than ${STAIR_MIN_WIDTH}mm clear`,
   UNSUPPORTED_ROOM: "an upper-storey room stands over no room of the storey below and is not marked OVERHANG=TRUE",
   VOID_NOT_OVER_ROOM: "a VOID does not open onto a room of the storey below",
-  BEARING_NOT_STACKED: "a bearing wall on an upper storey has no wall under it on the storey below",
+  BEARING_NOT_STACKED: "a bearing wall on an upper storey has no wall, and no columns, under it on the storey below",
+  COLUMN_NOT_STACKED: "a column on an upper storey has no column, bearing wall or outer wall under it on the storey below",
+  COLUMN_IN_OPENING: "a column stands in a door, an opening or a window, or where its leaf swings",
+  COLUMN_IN_STAIR: "a column stands in a stair",
+  COLUMN_OUTSIDE: "a column stands outside every room and terrace",
   PLAN_WARNINGS: "a plan placed with PLAN has warnings of its own",
   INFER_MISMATCH: "a value written after INFER differs from what the compiler computes"
 };
@@ -648,6 +655,13 @@ function checkClaims(plan: ResolvedPlan, document: PlanDocument): void {
       const area = scalarArea(claims.AREA);
       if (area !== undefined && areaDiffers(area, placement.area)) mismatch(`PLAN ${placement.name}`, "AREA", raw(claims.AREA!), sqm(placement.area).replace(" m²", "sqm"), definition.location);
     }
+    if (definition.kind === "column") {
+      const column = plan.columns?.find((candidate) => candidate.location.line === definition.location.line);
+      for (const [field, actual] of [["WIDTH", column?.width], ["DEPTH", column?.depth]] as const) {
+        const claimed = scalarLength(claims[field]);
+        if (actual !== undefined && claimed !== undefined && lengthDiffers(claimed, actual)) mismatch(`COLUMN X=${column!.x} Y=${column!.y}`, field, raw(claims[field]!), mm(actual), definition.location);
+      }
+    }
     if (definition.kind === "furniture") {
       const furniture = plan.furniture.find((candidate) => candidate.location.line === definition.location.line);
       const depth = scalarLength(claims.DEPTH);
@@ -722,6 +736,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   checkGarages(plan);
   checkPlot(plan);
   for (const part of parts) checkCollisions(part);
+  for (const part of parts) checkColumns(part);
   checkFurnitureSizes(plan);
   checkGridLines(plan, document);
   if (plan.storeys) checkStoreys(plan, parts);
@@ -1053,6 +1068,26 @@ function describePost(index: SpaceIndex, root: ResolvedRoom, post: Point[]): str
   if (across) return `the post on ${root.name}_${across}, ${m(middle.y - box.minY)} along`;
   if (up) return `the post on ${root.name}_${up}, ${m(middle.x - box.minX)} along`;
   return `the post of ${root.name} ${m(middle.x - box.minX)} from its left and ${m(middle.y - box.minY)} from its bottom`;
+}
+
+/**
+ * How far along its wall a piece or an opening moves so a post or a column stands clear of `area`, its floor or its
+ * clearance: one way or the other, the shorter first. With its `offset`, a move past the wall's start is left out.
+ */
+function clearOf(what: string, side: WallName | undefined, post: Point[], area: Point[], offset: number | undefined, noun: "post" | "column"): string {
+  if (!side || side === "DIAGONAL") return `Move the ${what} clear of the ${noun}.`;
+  const alongX = isHorizontal(side);
+  const span = (points: Point[]): [number, number] => {
+    const values = points.map((point) => (alongX ? point.x : point.y));
+    return [Math.min(...values), Math.max(...values)];
+  };
+  const [p0, p1] = span(post);
+  const [c0, c1] = span(area);
+  // OFFSET runs from the wall's low X or Y end, so up the wall is a larger OFFSET.
+  const [up, back] = [p1 - c0, c1 - p0];
+  const moves = [{ by: up, way: "more" }, { by: back, way: "less" }].filter(({ by, way }) => way === "more" || offset === undefined || by <= offset + 1);
+  moves.sort((a, b) => a.by - b.by);
+  return `Move the ${what} along its wall so the ${noun} stands beside it: OFFSET ${moves.map(({ by, way }) => `${mm(Math.ceil(by))} ${way}`).join(", or ")}.`;
 }
 
 function checkCarports(plan: ResolvedPlan): void {
@@ -1725,11 +1760,32 @@ function checkCollisions(plan: ResolvedPlan): void {
     }
   }
   // The posts that carry a carport's roof, or a covered terrace's, stand on its floor, as solid as a wall.
-  const posts = plan.terraces.flatMap((root) => (root.roof?.posts ?? root.carport?.posts ?? []).map((area) => ({ area, describe: describePost(index, root, area) })));
+  // So do columns, which also count in a clearance and stop a leaf.
+  const posts: Array<{ area: Point[]; describe: string; column?: ResolvedColumn }> = [
+    ...plan.terraces.flatMap((root) => (root.roof?.posts ?? root.carport?.posts ?? []).map((area) => ({ area, describe: describePost(index, root, area) }))),
+    ...(plan.columns ?? []).map((column) => ({ area: column.outline, describe: describeColumn(column), column }))
+  ];
   for (const item of standing) {
     for (const post of posts) {
       const area = overlapOf(occupied(item), [post.area]);
-      if (area > OVERLAP_TOLERANCE / 10) warn(plan, "FURNITURE_OVERLAP", `${capitalize(describeFurniture(item))} stands on ${post.describe} by ${sqm(area)}.`, item.location);
+      if (area > OVERLAP_TOLERANCE / 10) warn(plan, "FURNITURE_OVERLAP", `${capitalize(describeFurniture(item))} stands on ${post.describe} by ${sqm(area)}.${post.column ? ` ${clearOf(item.type, item.side, post.area, item.footprint, item.offset, "column")}` : ""}`, item.location);
+    }
+  }
+  const columnsInOpenings = new Set<string>();
+  for (const column of plan.columns ?? []) {
+    for (const opening of openings) {
+      const inward = openingInward(opening);
+      const at = (point: Point, d: number): Point => ({ x: point.x + inward.x * d, y: point.y + inward.y * d });
+      const gap = [at(opening.start, -opening.faces.outside), at(opening.end, -opening.faces.outside), at(opening.end, opening.faces.inside), at(opening.start, opening.faces.inside)];
+      const shown = `${capitalize(describeColumn(column))} stands`;
+      if (overlapArea(column.outline, gap) > OVERLAP_TOLERANCE / 10) {
+        columnsInOpenings.add(`${column.x}:${column.y}@${opening.location.line}`);
+        warn(plan, "COLUMN_IN_OPENING", `${shown} in ${describeOpening(opening)}. ${clearOf(opening.type, opening.side, column.outline, gap, opening.offset, "column").replace(/\.$/, "")}, or make it narrower.`, opening.location);
+        continue;
+      }
+      // A door's landing covers its swing and is checked with the clearances; a French window's leaves are checked here.
+      const swing = opening.type === "WINDOW" ? swings.find((candidate) => candidate.opening === opening && overlapArea(column.outline, candidate.area) > OVERLAP_TOLERANCE / 10) : undefined;
+      if (swing) warn(plan, "COLUMN_IN_OPENING", `${shown} where ${describeOpening(opening)} swings open. ${clearOf("WINDOW", opening.side, column.outline, swing.area, opening.offset, "column")}`, opening.location);
     }
   }
   // Wall cabinets, hoods and mirrors: never across a window on their wall, a mirror never across a doorway either,
@@ -1805,7 +1861,7 @@ function checkCollisions(plan: ResolvedPlan): void {
   // A SLIDING leaf runs along the wall's face: nothing stands or hangs in the strip it takes, on either side of it.
   checkSlidingDoors(plan, openings, hostsOf, describeOpening);
   for (const opening of openings) {
-    if (opening.slide?.type !== "SLIDING") continue;
+    if (!opening.slide) continue;
     const beside = Math.hypot(opening.end.x - opening.start.x, opening.end.y - opening.start.y) || 1;
     const along = { x: (opening.end.x - opening.start.x) / beside, y: (opening.end.y - opening.start.y) / beside };
     const inward = openingInward(opening);
@@ -1814,7 +1870,18 @@ function checkCollisions(plan: ResolvedPlan): void {
     const reach = face + (face < 0 ? -SLIDING_DOOR_REACH : SLIDING_DOOR_REACH);
     for (const leaf of slidingLeaves(opening)) {
       const [low, high] = leaf.open;
-      const strip = [at(low, face), at(high, face), at(high, reach), at(low, reach)];
+      // A SLIDING leaf runs along the wall's face, a POCKET one inside the wall, where only a column can stand in it.
+      const pocket = opening.slide.type === "POCKET";
+      const strip = pocket
+        ? [at(low, -opening.faces.outside), at(high, -opening.faces.outside), at(high, opening.faces.inside), at(low, opening.faces.inside)]
+        : [at(low, face), at(high, face), at(high, reach), at(low, reach)];
+      for (const column of plan.columns ?? []) {
+        if (overlapArea(column.outline, strip) <= OVERLAP_TOLERANCE / 10) continue;
+        const other = opening.slide.to === "START" ? "END" : "START";
+        const turn = opening.slide.to !== "BOTH" && slideRoom(plan, opening, opening.slide, other).free + 1 >= high - low ? ` Write SLIDE=${other}, or m` : " M";
+        warn(plan, "SLIDING_DOOR_BLOCKED", `${capitalize(describeColumn(column))} stands where ${describeOpening(opening)} slides open: its leaf runs ${mm(high - low)} past the opening's ${leaf.to} (${leaf.to === "START" ? "low" : "high"}-OFFSET) edge, ${pocket ? "inside the wall" : `within ${mm(SLIDING_DOOR_REACH)} of the wall's face`}.${turn}${clearOf("DOOR", opening.side, column.outline, strip, opening.offset, "column").slice(1)}`, opening.location);
+      }
+      if (pocket) continue;
       for (const item of standing) {
         if ((item.storey ?? "") !== (opening.storey ?? "")) continue;
         const area = overlapOf(occupied(item), [strip]);
@@ -1919,26 +1986,14 @@ function checkCollisions(plan: ResolvedPlan): void {
     }
     if (owner.opening?.type !== "WINDOW") {
       for (const post of posts) {
+        // Said once: a column in the opening itself is COLUMN_IN_OPENING.
+        if (post.column && owner.opening && columnsInOpenings.has(`${post.column.x}:${post.column.y}@${owner.opening.location.line}`)) continue;
         const hits = owner.clearance.filter((clearance) => overlapArea(clearance.area, post.area) > OVERLAP_TOLERANCE / 10);
         if (hits.length === 0) continue;
         const area = hits.reduce((sum, clearance) => sum + overlapArea(clearance.area, post.area), 0);
-        // How far along its wall the owner moves so the post stands clear of the clearance, one way or the other.
+        const what = owner.item ? owner.item.type : owner.opening!.type;
         const side = owner.opening?.side ?? owner.item?.side;
-        let fix = `Move the ${owner.item ? owner.item.type : owner.opening!.type} clear of the post.`;
-        if (side && side !== "DIAGONAL") {
-          const alongX = side === "TOP" || side === "BOTTOM";
-          const span = (points: Point[]): [number, number] => {
-            const values = points.map((point) => (alongX ? point.x : point.y));
-            return [Math.min(...values), Math.max(...values)];
-          };
-          const [p0, p1] = span(post.area);
-          const [c0, c1] = span(hits.flatMap((clearance) => clearance.area));
-          const [up, back] = [p1 - c0, c1 - p0];
-          // OFFSET runs from the wall's low X or Y end, so up the wall is a larger OFFSET.
-          const what = owner.item ? owner.item.type : owner.opening!.type;
-          const [near, far] = [Math.ceil(Math.min(up, back)), Math.ceil(Math.max(up, back))];
-          fix = `Move the ${what} along its wall so the post stands beside it: OFFSET ${mm(near)} ${up <= back ? "more" : "less"}, or ${mm(far)} ${up <= back ? "less" : "more"}.`;
-        }
+        const fix = clearOf(what, side, post.area, hits.flatMap((clearance) => clearance.area), post.column ? (owner.item ?? owner.opening!).offset : undefined, post.column ? "column" : "post");
         warn(plan, "CLEARANCE_BLOCKED", `${capitalize(post.describe)} stands by ${sqm(area)} in the ${mm(hits[0]!.depth)} ${kind(owner)} ${where(owner, hits[0]!, owner.describe)}. ${fix}`, owner.location);
       }
     }
@@ -2229,7 +2284,7 @@ function fromOrigin(entries: Scalar[], lines: number[], origin: number): string[
 
 /**
  * A grid line on which no space starts or ends draws no wall and bounds nothing: plans converted from drawings or
- * edited by hand keep them. Spaces on every storey count, MERGE members included. BEARING does not: a bearing wall
+ * edited by hand keep them. Spaces and columns on every storey count, MERGE members included. BEARING does not: a bearing wall
  * lies on a room edge, so a BEARING index on an unused line marks no wall and is dropped with the line.
  */
 function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
@@ -2251,6 +2306,7 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
       used.add(range[0]);
       used.add(range[1]);
     }
+    for (const column of plan.columns ?? []) used.add(axis === "X" ? column.x : column.y);
     if (plan.plans) {
       used.add(0);
       used.add(lines.length - 1);
@@ -2282,6 +2338,19 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
           `Drop it: write ${field}=[${withoutLine(entries, lines, index).join(",")}]${bearing}${above}.`,
         entries[index - 1]!.location
       );
+    }
+  }
+}
+
+/** A column stands on the floor of a room or a terrace, never in a stair's flights or on open ground. */
+function checkColumns(part: ResolvedPlan): void {
+  const spaces = allSpaces(part);
+  for (const column of part.columns ?? []) {
+    const shown = capitalize(describeColumn(column));
+    const stair = part.stairs.find((space) => space.x[0] < column.x && column.x < space.x[1] && space.y[0] < column.y && column.y < space.y[1]);
+    if (stair) warn(part, "COLUMN_IN_STAIR", `${shown} stands inside ${stair.name}. Put it on one of the stair's edges, X line ${stair.x[0]} or ${stair.x[1]}, or Y line ${stair.y[0]} or ${stair.y[1]}.`, column.location);
+    else if (!spaces.some((space) => space.x[0] <= column.x && column.x <= space.x[1] && space.y[0] <= column.y && column.y <= space.y[1])) {
+      warn(part, "COLUMN_OUTSIDE", `${shown} stands outside every ROOM, TERRACE and VOID${part.storeys ? ` of ${part.storeys[0]!.name}` : ""}. Move it to a crossing in or on the edge of one, or put a TERRACE round it.`, column.location);
     }
   }
 }
@@ -2409,7 +2478,27 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
         runs.push(wall);
       }
     }
+    // A wall or a column under a point of a storey.
+    const on = (wall: ResolvedWall, at: Point): boolean => {
+      const run = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y);
+      return Math.abs(Math.hypot(at.x - wall.start.x, at.y - wall.start.y) + Math.hypot(at.x - wall.end.x, at.y - wall.end.y) - run) < EPSILON;
+    };
+    const loaded = below.walls.filter((wall) => wall.type === "OUTER" || (wall.type === "INNER" && wall.bearing));
+    const carried = (at: Point): boolean => columnsBelow.some((column) => samePoint(column.at, at)) || loaded.some((wall) => on(wall, at));
+    const columnsBelow = below.columns ?? [];
+    const samePoint = (a: Point, b: Point): boolean => Math.hypot(a.x - b.x, a.y - b.y) < EPSILON;
+    for (const column of part.columns ?? []) {
+      if (carried(column.at)) continue;
+      warn(
+        plan,
+        "COLUMN_NOT_STACKED",
+        `${capitalize(describeColumn(column))} on ${storey} has no column, bearing wall or outer wall under it on ${lower}. Write COLUMN X=${column.x} Y=${column.y} under STOREY NAME=${lower} too, or move it over one.`,
+        column.location
+      );
+    }
     for (const wall of runs) {
+      // A beam on columns carries it too: both ends of the run on a column or a bearing or outer wall, and a column there or between.
+      if (carried(wall.start) && carried(wall.end) && columnsBelow.some((column) => on(wall, column.at))) continue;
       const vertical = Math.abs(wall.start.x - wall.end.x) < EPSILON;
       const where = vertical
         ? `X=${m(wall.start.x)} from Y=${m(wall.start.y)} to ${m(wall.end.y)}`
@@ -2417,7 +2506,7 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
       warn(
         plan,
         "BEARING_NOT_STACKED",
-        `The bearing wall along ${wall.rooms.join(", ")} on ${storey} at ${where} has no wall under it on ${lower}. Line the rooms below up with it, or drop that line from BEARING.`,
+        `The bearing wall along ${wall.rooms.join(", ")} on ${storey} at ${where} has no wall under it on ${lower}. Line the rooms below up with it, stand a COLUMN under it where it starts and ends, or drop that line from BEARING.`,
         part.storeys![0]!.location
       );
     }
