@@ -45,6 +45,9 @@ import {
   SAUNA_BENCH,
   SAUNA_SOURCE,
   defaultDepth,
+  POCKET_MIN_WALL,
+  SLIDING_DOOR_REACH,
+  SLIDING_DOOR_SOURCE,
   SHOWER_SHAPE_RULES,
   SHOWER_SHAPE_SOURCE,
   OVAL_TABLE_DEPTH,
@@ -72,7 +75,7 @@ import {
 import { SAUNA_TIER_RISE, SAUNA_UPPER_BENCH, HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS, TREE_FORMS } from "./heights.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
-import { BUSH_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, TREE_TYPES } from "./types.js";
+import { BUSH_TYPES, DOOR_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, TREE_TYPES } from "./types.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SEATING_CLEARANCE, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "./version.js";
 
@@ -194,8 +197,9 @@ TREE|BUSH WALL=PlotName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (roun
 TREE ... [TYPE=${TREE_TYPES.join("|")}]
 BUSH ... [TYPE=${BUSH_TYPES.join("|")}]
 WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [TALL=TRUE [OPENING=INWARD|OUTWARD [LEAVES=1|2] [HINGE=LEFT|RIGHT]]] [CURTAINS=TRUE] [CLEARANCE=length]
-DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
-DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
+DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END]
+DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length
+DOOR ... [TYPE=${DOOR_TYPES.join("|")}] [LEAVES=1|2] [HINGE=LEFT|RIGHT] [SLIDE=START|END] [OPENING=INWARD|OUTWARD] [CLEARANCE=length]
 OPENING BETWEEN=[a,b] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [CLEARANCE=length]
 OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
 
@@ -384,7 +388,7 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
 - ROOM ... TYPE=GARAGE is a garage: a room with walls where a CAR parks (as in a carport), entered by a garage door.
 - DOOR ... TYPE=SECTIONAL|ROLLER|TILT is a garage door. It opens overhead, so it has no HINGE, OPENING or swing:
   drawings show the shut door on the inside face and, dashed, where it lies open. A car may stand in its landing.
-  It joins a GARAGE or carport to the outside or a terrace. TYPE=HINGED, the default, is an ordinary swinging door.
+  It joins a GARAGE or carport to the outside or a terrace. TYPE=HINGED, the default, is an ordinary swinging door (DOORS, OPENINGS, AND WINDOWS has the sliding ones).
     DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm AT=CENTER TYPE=SECTIONAL`,
 
   gardens: `GARDENS
@@ -476,6 +480,16 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   Drawings show both jambs, the leaf open at 90 degrees, and the quarter circle it sweeps.
 - WALL form: HINGE is LEFT or RIGHT as seen from inside the named room (default LEFT). OPENING is INWARD or OUTWARD
   relative to the named room (default INWARD): an INWARD door on Hall_RIGHT swings into Hall.
+- DOOR LEAVES=2 is a double door: a pair of leaves, one hinged on each jamb, meeting in the middle, each half as wide
+  and sweeping its own, smaller quarter circle. A pair takes no HINGE. Pairs are 1.2-1.7m wide.
+- DOOR TYPE=SLIDING hangs on the face of the wall and slides along it; TYPE=POCKET slides into the wall. Neither
+  swings, so they take no HINGE and sweep no floor, but they need free wall beside the opening as long as the leaf is
+  wide, and the leaf is as wide as the opening (WIDTH). SLIDE=START|END is the end of the wall it slides toward to
+  open: START the low X or Y end (OFFSET 0), END the high one, as for AT. Without SLIDE it is the end with more free
+  wall. OPENING on a SLIDING door is the side of the wall its leaf hangs on, INWARD (the default) for the named room,
+  or the second of BETWEEN; a POCKET door takes no OPENING. LEAVES=2 slides half the door each way, with no SLIDE:
+    DOOR BETWEEN=[Hall,Pantry] WIDTH=800mm TYPE=POCKET SLIDE=END
+    DOOR BETWEEN=[Hall,Living] WIDTH=1.6m AT=CENTER TYPE=SLIDING LEAVES=2
 - A door in an inner wall belongs to both rooms. Declare it once, from either side, never from both.
 - Doors and openings are what connect rooms. Windows go in outer walls: walls to OUTSIDE or to a terrace.
 - WINDOW TALL=TRUE takes the glass down to the floor: a French window or a floor-to-ceiling pane, with no sill. It is
@@ -674,7 +688,14 @@ ${roomRules}
 
   doors: `DOORS AND WINDOWS
 - Leave the floor a door leaf sweeps clear: a door of WIDTH W sweeps a quarter circle of radius W - ${2 * DOOR_FRAME}mm (its leaf) on
-  the side it opens to (FURNITURE_IN_DOOR_SWING). Two leaves may not swing into the same floor (DOOR_SWINGS_COLLIDE).
+  the side it opens to (FURNITURE_IN_DOOR_SWING); each leaf of a pair (LEAVES=2) sweeps half that radius. Two doors may
+  not swing into the same floor (DOOR_SWINGS_COLLIDE).
+- A SLIDING or POCKET door of WIDTH W has W of free wall on the side it slides to, or W/2 on each side with LEAVES=2,
+  before the wall ends, another wall meets it, or another door, opening or window (SLIDING_DOOR_NO_WALL, which says
+  which end has room or where to move the door). Nothing stands or hangs within ${SLIDING_DOOR_REACH}mm of the wall where a SLIDING leaf
+  runs (SLIDING_DOOR_BLOCKED). Both keep the landing on each side, as any door.
+- A POCKET door is cut into a wall at least ${POCKET_MIN_WALL}mm thick (POCKET_WALL_TOO_THIN), never a bearing or an outer one, which would
+  have to span the opening and the pocket (POCKET_IN_BEARING_WALL): use TYPE=SLIDING there.
 - A window in a wall between two rooms is WINDOW_IN_INNER_WALL.
 - Nothing stands in front of a TALL=TRUE window: any furniture in its ${WINDOW_CLEARANCE}mm clearance is CLEARANCE_BLOCKED, not only
   tall furniture. Write CLEARANCE=0 on fixed glass that may have a sofa against it.
@@ -735,7 +756,7 @@ ${showerTable}
   and do not block each other's clearance; nor do two WARDROBEs (an L of rails in a walk-in wardrobe). Units facing
   each other across a galley do: keep 1m between them.
 - DOOR and OPENING keep a landing ${PASSAGE_CLEARANCE}mm deep and as wide as the opening on each side that has a space.
-  On the side a DOOR swings into, the landing is at least as deep as the leaf is wide, so it covers the leaf's swing.
+  On the side a hinged DOOR swings into, the landing is at least as deep as the leaf is wide, so it covers the swing.
 - WINDOW keeps ${WINDOW_CLEARANCE}mm in front of it free of tall furniture (${TALL_FURNITURE.join(", ")}), to let in light and reach it.
   Low furniture such as a desk, a bed, a sofa, a TV stand or a counter may stand under a window, but not in front of a
   TALL=TRUE window, which reaches the floor: its clearance is kept free of all furniture.
@@ -749,7 +770,7 @@ ${showerTable}
   and with storeys TOTAL_AREA; STOREY ELEVATION, AREA; ROOM INNER_DIMENSIONS, AREA, ACCESS (spaces reached through its
   doors and openings); STAIR INNER_DIMENSIONS, RISERS, RISER, GOING (tread depth), ACCESS; VOID INNER_DIMENSIONS, AREA; PLAN OUTER_DIMENSIONS
   (after the turn) and AREA (net, all storeys); DOOR and
-  OPENING CONNECTS, SWINGS_INTO, and for BETWEEN also WALL, OFFSET, HINGE, OPENING; furniture DEPTH.
+  OPENING CONNECTS, SWINGS_INTO, and for BETWEEN also WALL, OFFSET, HINGE, OPENING, SLIDE (those the door has); furniture DEPTH.
 - A TERRACE's AREA (a carport's too) is its ground's: past its grid lines on its open edges, up to the house wall. Terraces, carports, voids and stairwells are not in
   the net area, a STOREY's AREA or TOTAL_AREA; OUTER_AREA is the grid's outer rectangle.
 - check compares INFER values you write with the computed ones and warns INFER_MISMATCH. Writing your expectation,
@@ -785,6 +806,7 @@ check --strict exits with an error when there are warnings.`,
 - Saunas: ${SAUNA_SOURCE}.
 - Pools: ${POOL_SOURCE}.
 - Garages: ${GARAGE_SOURCE}.
+- Sliding and pocket doors: ${SLIDING_DOOR_SOURCE}.
 - Plots: ${PLOT_SOURCE}.
 - Gardens: ${GARDEN_SOURCE}.
 - Kitchen islands: ${ISLAND_SOURCE}.`
@@ -834,7 +856,7 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [LANGUAGE.gridRooms, LANGUAGE.names]),
   section("walls", "Walls and wall coordinates", "wall thicknesses, DEFAULT, BEARING, a terrace's ground, Name_SIDE and OFFSET",
     [LANGUAGE.walls, LANGUAGE.wallCoordinates]),
-  section("doors-windows", "Doors, openings and windows", "doors, openings, leaves, tall and French windows, curtains; swing checks",
+  section("doors-windows", "Doors, openings and windows", "hinged, double, sliding and pocket doors, openings, French windows, curtains; checks",
     [LANGUAGE.doors], [GUIDE.doors]),
   section("furniture", "Furniture", "each furniture type's parameters: beds, sofas, tables, islands, showers, kitchen units; checks",
     [LANGUAGE.furniture], [GUIDE.furniture]),
@@ -962,7 +984,8 @@ DOORS, OPENINGS AND WINDOWS
 - OPENING BETWEEN=[Living,Kitchen] WIDTH=1.2m is a doorway with no door. Every room needs a door or opening, and the
   plan needs a door from OUTSIDE.
 - A door's WIDTH is the opening in the wall: its leaf is WIDTH - ${2 * DOOR_FRAME}mm and sweeps a quarter circle that wide, which
-  furniture must keep out of. Entrances are 900-1000mm, room doors 800-900mm.
+  furniture must keep out of. Entrances are 900-1000mm, room doors 800-900mm. LEAVES=2 is a double door;
+  TYPE=SLIDING slides along the wall beside it, POCKET into it.
 - WINDOW WALL=Living_TOP OFFSET=1.5m WIDTH=2m goes in an outer wall (to OUTSIDE or a terrace), never between rooms.
 
 FURNITURE

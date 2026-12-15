@@ -251,10 +251,10 @@ test("a garage too short for a car, and a car parked in a living room", () => {
   ]]);
 });
 
-test("DOOR TYPE: one of four, and an overhead door takes no HINGE or OPENING", () => {
+test("DOOR TYPE: one of six, and an overhead door takes no HINGE or OPENING", () => {
   assert.deepEqual(errors(garage({ door: "DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm TYPE=UP" })), [[
     "INVALID_PARAMETER",
-    "DOOR TYPE must be HINGED, SECTIONAL, ROLLER, TILT: HINGED swings on hinges (the default), the others are garage doors that open overhead."
+    "DOOR TYPE must be HINGED, SLIDING, POCKET, SECTIONAL, ROLLER or TILT: HINGED swings on hinges (the default), SLIDING slides along the wall, POCKET into it, and SECTIONAL, ROLLER and TILT are garage doors that open overhead."
   ]]);
   assert.deepEqual(errors(garage({ door: "DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm TYPE=TILT OPENING=OUTWARD" })), [[
     "CONFLICTING_PARAMETERS",

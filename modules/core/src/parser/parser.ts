@@ -2,7 +2,7 @@ import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
 import { BUSH_TYPES, DOOR_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "../types.js";
 import { MAX_BENCH_TIERS, TERRACE_ROOF_TYPE } from "../defaults.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
-import type { Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureType, HalfCorner, InferredProperties, ParameterValue, ParseResult, PlanDocument, PlanRotation, RoofType, RoomType, Scalar, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
+import type { Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PlanDocument, PlanRotation, RoofType, RoomType, Scalar, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
 import { TERRACE_TYPES } from "../types.js";
 import type { TerraceType } from "../types.js";
 
@@ -19,7 +19,7 @@ const ROOM_FIELDS = ["NAME", "LABEL", "TYPE", "X", "Y", "MERGE", "OVERHANG", "HA
 const TERRACE_FIELDS = ["NAME", "LABEL", "TYPE", "X", "Y", "MERGE"];
 const ROOM_INFERENCE = ["INNER_DIMENSIONS", "AREA", "ACCESS"];
 const FURNITURE_FIELDS = ["WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH", "CLEARANCE"];
-const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "CONNECTS", "SWINGS_INTO"];
+const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "SLIDE", "CONNECTS", "SWINGS_INTO"];
 
 /** PLOT FENCE_TOP=OPEN and the like: one side's fence, over FENCE for the rest. */
 const FENCE_SIDES = ["FENCE_TOP", "FENCE_BOTTOM", "FENCE_LEFT", "FENCE_RIGHT"];
@@ -63,6 +63,11 @@ const TOILET_NAMES: Readonly<Record<string, string>> = {
   ASIAN: "SQUAT", TURKISH: "SQUAT", EASTERN: "SQUAT", ORIENTAL: "SQUAT", INDIAN: "SQUAT", ORISSA: "SQUAT", JAPANESE: "SQUAT", WASHIKI: "SQUAT", PAN: "SQUAT", SQUATTING: "SQUAT", FLOOR: "SQUAT",
   WESTERN: "SEATED", EUROPEAN: "SEATED", PEDESTAL: "SEATED", SITTING: "SEATED", SIT: "SEATED", SEAT: "SEATED", COMMODE: "SEATED", WALL_HUNG: "SEATED", YOSHIKI: "SEATED"
 };
+/** What people call the kinds of door, and how each is written. */
+const DOOR_NAMES: Readonly<Record<string, string>> = {
+  BARN: "TYPE=SLIDING", BYPASS: "TYPE=SLIDING", SLIDER: "TYPE=SLIDING", PATIO: "TYPE=SLIDING", CAVITY: "TYPE=POCKET", CASSETTE: "TYPE=POCKET",
+  DOUBLE: "LEAVES=2", PAIR: "LEAVES=2", FRENCH: "LEAVES=2", SINGLE: "TYPE=HINGED", SWING: "TYPE=HINGED", SWINGING: "TYPE=HINGED", GARAGE: "TYPE=SECTIONAL"
+};
 const article = (word: string): string => `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
 
 /** A plan's hash, its plandl.com id: base58 (no 0, O, I or l) of a SHA-256, so at most 44 characters. */
@@ -84,7 +89,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
   if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "TALL", "OPENING", "LEAVES", "HINGE", "CURTAINS", "CLEARANCE"], inferred: [] };
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
-  if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
+  if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "SLIDE", "LEAVES", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS"], inferred: ["DEPTH"] };
   if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE"], inferred: ["DEPTH"] };
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
@@ -760,7 +765,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     // default) is a pair, one on each jamb; LEAVES=1 is one leaf, hung on HINGE.
     const leaves = scalar(fields.LEAVES);
     if (fields.LEAVES !== undefined && (!leaves || leaves.unit !== undefined || (leaves.value !== 1 && leaves.value !== 2))) {
-      invalid("LEAVES", "1 or 2: LEAVES=2 is a pair of leaves meeting in the middle, LEAVES=1 one leaf hung on HINGE");
+      invalid("LEAVES", keyword === "DOOR" ? "1 or 2: LEAVES=2 is a double door, a pair of leaves meeting in the middle; one leaf is the default" : "1 or 2: LEAVES=2 is a pair of leaves meeting in the middle, LEAVES=1 one leaf hung on HINGE");
     }
     if (keyword === "WINDOW") {
       const leafFields = ["OPENING", "LEAVES", "HINGE"].filter((field) => fields[field] !== undefined);
@@ -773,15 +778,31 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
         parser.error("CONFLICTING_PARAMETERS", `A pair of leaves hangs one on each jamb, so HINGE needs LEAVES=1: write LEAVES=1 HINGE=${hinge ?? "LEFT"} for one leaf, or remove HINGE for a pair.`, keywordToken);
       }
     }
-    // TYPE=SECTIONAL|ROLLER|TILT: a garage door, which opens overhead and has no hinge or swing; HINGED is the default.
+    // TYPE=SLIDING runs along the wall's face, POCKET into the wall; SECTIONAL|ROLLER|TILT is a garage door, which opens
+    // overhead. None of them has a hinge or a swing; HINGED is the default.
     const doorType = stringValue(fields.TYPE);
     if (fields.TYPE !== undefined && !(DOOR_TYPES as readonly string[]).includes(doorType ?? "")) {
-      invalid("TYPE", `${DOOR_TYPES.join(", ")}: HINGED swings on hinges (the default), the others are garage doors that open overhead`);
+      const named = DOOR_NAMES[doorType ?? ""];
+      const hint = named ? ` Write ${named}.` : didYouMean(doorType ?? "", DOOR_TYPES);
+      parser.error("INVALID_PARAMETER", `DOOR TYPE must be ${DOOR_TYPES.slice(0, -1).join(", ")} or ${DOOR_TYPES.at(-1)}: HINGED swings on hinges (the default), SLIDING slides along the wall, POCKET into it, and SECTIONAL, ROLLER and TILT are garage doors that open overhead.${hint}`, keywordToken);
     }
-    const overhead = doorType !== undefined && doorType !== "HINGED" && (DOOR_TYPES as readonly string[]).includes(doorType);
-    if (overhead && (fields.HINGE !== undefined || fields.OPENING !== undefined)) {
-      const written = ["HINGE", "OPENING"].filter((field) => fields[field] !== undefined).join(" and ");
-      parser.error("CONFLICTING_PARAMETERS", `DOOR TYPE=${doorType} opens overhead and has no leaf to swing, so it takes no ${written}. Remove ${written}, or write TYPE=HINGED for a swinging door.`, keywordToken);
+    const special = doorType !== undefined && doorType !== "HINGED" && (DOOR_TYPES as readonly string[]).includes(doorType);
+    const sliding = doorType === "SLIDING" || doorType === "POCKET";
+    const slide = stringValue(fields.SLIDE);
+    if (fields.SLIDE !== undefined && slide !== "START" && slide !== "END") {
+      invalid("SLIDE", "START or END, the end of its wall the leaf slides toward to open: START toward the low X or Y end (OFFSET 0), END toward the high one");
+    }
+    const written = (names: string[]): string => names.filter((field) => fields[field] !== undefined).join(" and ");
+    if (special && !sliding) {
+      const extra = written(["HINGE", "OPENING", "SLIDE", "LEAVES"]);
+      if (extra) parser.error("CONFLICTING_PARAMETERS", `DOOR TYPE=${doorType} opens overhead and has no leaf to swing, so it takes no ${extra}. Remove ${extra}, or write TYPE=HINGED for a swinging door.`, keywordToken);
+    } else if (sliding) {
+      const extra = written(doorType === "POCKET" ? ["HINGE", "OPENING"] : ["HINGE"]);
+      if (extra) parser.error("CONFLICTING_PARAMETERS", `DOOR TYPE=${doorType} slides ${doorType === "POCKET" ? "into its wall" : "along its wall"} and does not swing, so it takes no ${extra}. Remove ${extra}${doorType === "POCKET" ? "" : " (OPENING=INWARD|OUTWARD says which side of the wall the leaf hangs on)"} and write SLIDE=START or SLIDE=END for the way it slides.`, keywordToken);
+      if (fields.SLIDE !== undefined && leaves?.value === 2) parser.error("CONFLICTING_PARAMETERS", `DOOR TYPE=${doorType} LEAVES=2 slides one leaf each way, so it takes no SLIDE. Remove SLIDE, or remove LEAVES=2 for one leaf.`, keywordToken);
+    } else if (keyword === "DOOR") {
+      if (fields.SLIDE !== undefined) parser.error("CONFLICTING_PARAMETERS", `A hinged DOOR swings, so it takes no SLIDE. Write TYPE=SLIDING SLIDE=${slide ?? "END"} for a door that slides along its wall, TYPE=POCKET for one that slides into it, or remove SLIDE.`, keywordToken);
+      if (fields.HINGE !== undefined && leaves?.value === 2) parser.error("CONFLICTING_PARAMETERS", "A double DOOR (LEAVES=2) hangs one leaf on each jamb, so it takes no HINGE. Remove HINGE, or remove LEAVES=2 for one leaf.", keywordToken);
     }
     const clearance = scalar(fields.CLEARANCE);
     if (fields.CLEARANCE !== undefined && !clearance) invalid("CLEARANCE", "a length");
@@ -800,7 +821,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       curtains: curtains === "TRUE" ? true : undefined,
       ...(tall === "TRUE" ? { tall: true } : {}),
       ...(leaves && (leaves.value === 1 || leaves.value === 2) ? { leaves: leaves.value as 1 | 2 } : {}),
-      ...(overhead ? { doorType: doorType as "SECTIONAL" | "ROLLER" | "TILT" } : {}),
+      ...(special ? { doorType: doorType as OpeningDefinition["doorType"] } : {}),
+      ...(slide === "START" || slide === "END" ? { slide } : {}),
       clearance,
       isInferred: inferredDefinition,
       inferred,
