@@ -415,7 +415,14 @@ export interface WallDefaults {
 export interface ResolvedGrid {
   x: number[];
   y: number[];
+  /**
+   * The size of the house, outer face to outer face of its outer walls on every storey, mm. Terraces, porches, carports
+   * and the plot are not counted. A plan with no outer walls (a site, a terrace alone) is measured over its whole grid.
+   */
   outerDimensions: [number, number];
+  /** The rectangle outerDimensions measures, in the plan's coordinates, mm; absent when the plan has no outer walls. */
+  outerBounds?: { minX: number; maxX: number; minY: number; maxY: number };
+  /** The area of that rectangle, mm², and the length round it, mm. */
   outerArea: number;
   perimeter: number;
   location: SourceLocation;
@@ -769,7 +776,7 @@ export interface ResolvedPlacement {
   mirror: boolean;
   /** A point of the placed plan, in its own (turned) coordinates, lies at that point plus `offset` here, mm. */
   offset: Point;
-  /** Its outer rectangle here: the outside faces of its outer walls, mm. */
+  /** The ground it takes up here, its terraces and plot included, mm. */
   bounds: { minX: number; maxX: number; minY: number; maxY: number };
   /** Its GRID OUTER_DIMENSIONS after the turn, mm. */
   outerDimensions: [number, number];
