@@ -30,6 +30,7 @@ export type { PlacedPlanResult, ResolveOptions } from "./compose.js";
 export { placementOptions, resolveSource } from "./parser/compose.js";
 export type { FoundPlan, PlanFinder } from "./parser/compose.js";
 export { orientPlacedSource, orientSource } from "./parser/orient.js";
+export { orientDiagnostic } from "./place.js";
 export { WARNING_CODES, summarizePlan } from "./analyze.js";
 export type { PlacementSummary, PlanSummary, RoomSummary } from "./analyze.js";
 export { allSpaces, storeyNames, storeyPlan } from "./storeys.js";

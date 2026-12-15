@@ -2,7 +2,7 @@
    under the plan viewers and in the playground, with the 3D view and the Sun panel. Tokens come from css/tokens.css.
    One line that never wraps: 2D / 3D and Sun by name, then Storey in 2D (in 3D the ▾ beside Top, stage.ts, chooses
    the storey), which gives way when space runs short; at the right
-   the Grid, Labels and Clearances icons, Source, and the ⋯ menu with Rotate, Mirror, m / ft, Shading (3D) and Open
+   the Grid, Labels and Clearances icons (and Issues in the playground), Source, and the ⋯ menu with Rotate, Mirror, m / ft, Shading (3D) and Open
    in editor. Only the icons change with the mode, and they sit right of everything else, so nothing moves. */
 
 .plandl-controls {

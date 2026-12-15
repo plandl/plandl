@@ -150,6 +150,81 @@
   margin-top: var(--space-2xs);
 }
 
+/* A warning stands beside the number its mark has on the plan, in the mark's red (modules/renderer/src/issues.ts). Without
+   a mark (about no single place, Issues off, or in 3D) the number is a plain outline. */
+#plandl-diagnostics:has(li[data-severity="warning"]) {
+  padding-left: 0;
+  list-style: none;
+}
+
+#plandl-diagnostics li[data-severity="warning"] {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: var(--space-2xs);
+  border-radius: var(--radius-input);
+  overflow-wrap: anywhere;
+}
+
+#plandl-diagnostics li:has(button) {
+  cursor: pointer;
+}
+
+#plandl-diagnostics li.is-current,
+#plandl-diagnostics li:has(button[aria-pressed="true"]) {
+  background: color-mix(in oklch, #e02424 11%, transparent);
+}
+
+.plandl-issue-number {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.3rem;
+  border: 1px solid currentColor;
+  border-radius: 0.75rem;
+  background: none;
+  color: inherit;
+  font: 700 0.75rem / calc(1.5rem - 2px) var(--font-display);
+  text-align: center;
+}
+
+button.plandl-issue-number {
+  border-color: #e02424;
+  background: #e02424;
+  color: #fff;
+  cursor: pointer;
+}
+
+button.plandl-issue-number:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.plandl-preview:has(.plandl-controls[data-mode="3d"]) button.plandl-issue-number {
+  border-color: currentColor;
+  background: none;
+  color: inherit;
+}
+
+/* The mark of the warning pointed at, focused or pressed: the others fade. */
+.plandl-issues > g {
+  transition: opacity 120ms ease;
+}
+
+.plandl-issues.has-current > g:not(.is-current) {
+  opacity: 0.18;
+}
+
+.plandl-issues .plandl-issue-badge.is-current > circle {
+  stroke: #1d2433;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plandl-issues > g { transition: none; }
+}
+
 @media (min-width: 1100px) {
   /* The editor stands exactly as tall as the plan plate; the controls (with the Sun panel) and status run under the plate. */
   .plandl-playground {

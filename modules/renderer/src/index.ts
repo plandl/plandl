@@ -1,8 +1,10 @@
 import { allSpaces, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints } from "@plandl/core/internal";
-import type { Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core/internal";
+import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
 import { renderFurniture } from "./furniture.js";
+import { drawIssues, marksOn } from "./issues.js";
+import type { LabelBox } from "./issues.js";
 
 function format(value: number): string {
   return Number(value.toFixed(2)).toString();
@@ -492,6 +494,14 @@ export interface RenderOptions {
    * this many degrees clockwise from the top of the drawing. The plan itself is not turned. No compass by default.
    */
   north?: number;
+  /**
+   * Mark these diagnostics on the plan, over everything else: each one's place (Diagnostic.place) in red, its areas
+   * filled and its things outlined, with a round badge numbered by its position in this list, counted from 1. Pass the
+   * list the reader sees, such as diagnosticsByLine(plan.diagnostics), so the numbers agree. One without a place, or on
+   * a storey not drawn, keeps its number and has no mark. For a plan drawn turned, orientDiagnostic turns its warnings.
+   * No marks by default.
+   */
+  issues?: readonly Diagnostic[];
 }
 
 /**
@@ -1018,8 +1028,10 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
     `<title id="title">PlanDL floor plan</title>`,
     `<rect width="100%" height="100%" fill="white"/>`
   ];
+  const marks: string[] = [];
   parts.forEach((part, index) => {
     const offset = index * (panelWidth + gap);
+    const labels: LabelBox[] = [];
     const storey = storeys[index];
     if (storey !== undefined) {
       output.push(`<g class="plandl-storey" data-storey="${escapeXml(storey)}" transform="translate(${format(offset)} 0)">`);
@@ -1028,7 +1040,7 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
     }
     // On a site, each placed plan draws its own sunlit patches, which are in its own coordinates.
     const own = placed.length > 0 && options.sunlight ? { ...options, sunlight: options.sunlight.filter((patch) => patch.plan === undefined) } : options;
-    output.push(drawPart(part, joins[index]!, frame, own, planBounds, style, nameSize, areaSize, placed.length > 0));
+    output.push(drawPart(part, joins[index]!, frame, own, planBounds, style, nameSize, areaSize, placed.length > 0, labels));
     for (const drawing of placed) {
       // Drawn in its own coordinates, moved by its offset: the sheet's Y runs down, so the offset's Y is negated.
       const { offset, name } = drawing.placement;
@@ -1041,11 +1053,26 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
       for (const drawing of placed) output.push(text(drawing.labelAt, frame, placedLabel(drawing.placement), drawing.labelSize, 700));
     }
     if (storey !== undefined) output.push("</g>");
+    const marked = options.issues ? marksOn(options.issues, storey, index === 0) : [];
+    if (marked.length === 0) return;
+    for (const { placement, labelAt, labelSize } of options.labels !== false ? placed : []) {
+      const half = textWidth(placedLabel(placement), labelSize) / 2;
+      labels.push({ minX: labelAt.x - half, maxX: labelAt.x + half, minY: labelAt.y, maxY: labelAt.y + labelSize });
+    }
+    // The grid's labels, along the top and down the left.
+    if (options.grid) {
+      labels.push({ minX: planBounds.minX - gridSpace, maxX: planBounds.maxX, minY: planBounds.maxY + style.band * 0.15, maxY: planBounds.maxY + gridSpace });
+      labels.push({ minX: planBounds.minX - gridSpace, maxX: planBounds.minX - style.band * 0.15, minY: planBounds.minY, maxY: planBounds.maxY });
+    }
+    // Storeys side by side shrink the drawing on the page, and a site's names are small, so badges grow a little there.
+    const radius = nameSize * (siteScale > 1 ? 1.3 : 1) * 0.65 * Math.min(1.5, 1 + (parts.length - 1) * 0.25);
+    const sheet: Bounds = { minX: planBounds.minX - gridSpace - margin, maxX: planBounds.maxX + farSpace + margin, minY: minY - margin, maxY: planBounds.maxY + gridSpace + (titleSpace > 0 ? 0 : margin) };
+    marks.push(`<g class="plandl-issues"${offset > 0 ? ` transform="translate(${format(offset)} 0)"` : ""}>${drawIssues(part, marked, frame, radius, sheet, labels)}</g>`);
   });
   if (options.north !== undefined && Number.isFinite(options.north)) {
     output.push(compass(options.north, compassPlacement(width, height, farSpace + margin)));
   }
-  output.push("</svg>");
+  output.push(...marks, "</svg>");
   return `${output.join("\n")}\n`;
 }
 
@@ -1075,7 +1102,9 @@ function drawPart(
   gridStyle: GridStyle,
   nameSize: number,
   areaSize: number,
-  site = false
+  site = false,
+  /** Filled with where the labels are drawn, when given. */
+  labelled?: LabelBox[]
 ): string {
   const output: string[] = [];
   const spaces = allSpaces(plan);
@@ -1228,6 +1257,8 @@ function drawPart(
     lines.forEach((value, index) => output.push(text(center, frame, value, nameSize, 600, top + index * lineHeight)));
     // A stairwell and a void are holes in this floor: they have no floor area of their own here.
     const note = room.type === "VOID" ? "open below" : room.stair?.part === "TOP" ? undefined : formatArea(room.area, options.units ?? "metric");
+    const half = Math.max(...lines.map((value) => textWidth(value, nameSize)), note ? textWidth(note, areaSize) : 0) / 2;
+    labelled?.push({ minX: center.x - half, maxX: center.x + half, maxY: center.y - top + nameSize * 0.8, minY: center.y - top - (lines.length - 1) * lineHeight - (note ? nameSize * 1.25 : 0) - areaSize * 0.25 });
     if (note) output.push(text(center, frame, note, areaSize, 400, top + (lines.length - 1) * lineHeight + nameSize * 1.25));
   }
   return output.join("\n");

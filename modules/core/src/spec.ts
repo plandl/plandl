@@ -650,8 +650,8 @@ Every diagnostic names its line and says what to change, with the numbers. Fix e
 Run them with npx -y plandl <command> (Node.js 18 or newer), or install the plandl npm package.
 plandl check <file> [--json] [--strict] [--quiet] [--units metric|us]   (lint is the same command; exit 0 valid, 1 errors or --strict warnings, 2 bad arguments)
 plandl infer <file> [--write | -o file]
-plandl compile <file> [--output file.svg] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (storeys side by side unless --storey; --units us labels areas in ft² and lengths in feet and inches)
-plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (writes <file>.png, 1600px wide by default)
+plandl compile <file> [--output file.svg] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (storeys side by side unless --storey; --units us labels areas in ft² and lengths in feet and inches)
+plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (writes <file>.png, 1600px wide by default)
 plandl publish <file> [--force] [--json]   (stores the plan on plandl.com and prints its editor link, https://plandl.com/edit#<id>; anyone with the link can read it; refuses a plan with errors unless --force)
 plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the source turned: _TOP stays the wall drawn on top)
 plandl describe <file>
@@ -664,6 +664,12 @@ plandl version   (the CLI version and the spec version it reads)
   size of the house, outer wall to outer wall (OUTER_DIMENSIONS); on a site, its outer grid lines.
   --grid-labels numbers draws them with their indices instead, the numbers X=[..] and Y=[..] use. --clearances shades
   every clearance: furniture amber, doors and openings green, windows blue.
+- --issues marks on the drawing where each warning of plandl check is, in red with a number, and prints the warnings with
+  the same numbers (on stderr). If you can see images, run plandl png <file> --issues after a check with warnings and
+  look at it before you move anything. A filled area is where things clash, or the part that is missing or too small; a
+  dashed outline is the thing the warning is about. A warning about the whole plan or a whole storey, such as
+  CIRCULATION_SHARE or NO_ENTRANCE, has a number and no mark. check --json gives the same places as data: a warning's
+  place has its storey, areas and outlines, each a ring of {x, y} points in mm from the grid's bottom-left corner.
 - A site finds each plan it places by its hash: in the .plandl files in the site's folder and the folders below it,
   then in the plan cache (~/.cache/plandl/plans), then on plandl.com, checking every text against its hash; --offline
   skips plandl.com. PLAN_NOT_FOUND says where it looked. A placed plan's errors are one PLAN_INVALID error, and its
