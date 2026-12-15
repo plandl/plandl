@@ -18,7 +18,12 @@ export function viewerCss() {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  await build({ ...browserBundle, entryPoints: ["modules/viewer/src/auto.ts"], outfile: `${dist}/plandl-viewer.js` });
+  const viewer = await build({ ...browserBundle, entryPoints: ["modules/viewer/src/auto.ts"], outfile: `${dist}/plandl-viewer.js`, metafile: true });
+  // A page that stays in 2D does not download three.js: only plandl-3d.js has it.
+  const three = Object.keys(viewer.metafile.inputs).filter((path) => path.includes("node_modules/three/"));
+  if (three.length > 0) {
+    throw new Error(`plandl-viewer.js would include three.js (${three.join(", ")}). Only modules that @plandl/3d/viewer alone loads may import "three", not what @plandl/3d's index.ts reaches.`);
+  }
   await build({ ...browserBundle, entryPoints: ["modules/renderer-3d/src/browser.ts"], outfile: `${dist}/plandl-3d.js`, globalName: "PlanDL3D", legalComments: "eof" });
   writeFileSync(`${dist}/viewer.css`, viewerCss());
 }
