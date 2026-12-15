@@ -1,5 +1,5 @@
 import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
-import { BATH_SHAPES, BUSH_TYPES, DOOR_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "../types.js";
+import { BATH_SHAPES, BIDET_TYPES, BUSH_TYPES, DOOR_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "../types.js";
 import { MAX_BENCH_TIERS, TERRACE_ROOF_TYPE } from "../defaults.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
 import type { Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PlanDocument, PlanRotation, RoofType, RoomType, Scalar, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
@@ -63,6 +63,11 @@ const TOILET_NAMES: Readonly<Record<string, string>> = {
   ASIAN: "SQUAT", TURKISH: "SQUAT", EASTERN: "SQUAT", ORIENTAL: "SQUAT", INDIAN: "SQUAT", ORISSA: "SQUAT", JAPANESE: "SQUAT", WASHIKI: "SQUAT", PAN: "SQUAT", SQUATTING: "SQUAT", FLOOR: "SQUAT",
   WESTERN: "SEATED", EUROPEAN: "SEATED", PEDESTAL: "SEATED", SITTING: "SEATED", SIT: "SEATED", SEAT: "SEATED", COMMODE: "SEATED", WALL_HUNG: "SEATED", YOSHIKI: "SEATED"
 };
+/** What people call the two kinds of bidet, and the TYPE each is written as. */
+const BIDET_NAMES: Readonly<Record<string, string>> = {
+  WALL: "WALL_HUNG", HUNG: "WALL_HUNG", WALLHUNG: "WALL_HUNG", WALL_MOUNTED: "WALL_HUNG", WALL_MOUNT: "WALL_HUNG", MOUNTED: "WALL_HUNG", HANGING: "WALL_HUNG", SUSPENDED: "WALL_HUNG", FLOATING: "WALL_HUNG",
+  FLOOR: "FLOOR_STANDING", STANDING: "FLOOR_STANDING", FLOORSTANDING: "FLOOR_STANDING", FLOOR_MOUNTED: "FLOOR_STANDING", FLOOR_MOUNT: "FLOOR_STANDING", PEDESTAL: "FLOOR_STANDING", FREESTANDING: "FLOOR_STANDING", FREE_STANDING: "FLOOR_STANDING", BACK_TO_WALL: "FLOOR_STANDING"
+};
 /** What people call the kinds of door, and how each is written. */
 const DOOR_NAMES: Readonly<Record<string, string>> = {
   BARN: "TYPE=SLIDING", BYPASS: "TYPE=SLIDING", SLIDER: "TYPE=SLIDING", PATIO: "TYPE=SLIDING", CAVITY: "TYPE=POCKET", CASSETTE: "TYPE=POCKET",
@@ -71,7 +76,8 @@ const DOOR_NAMES: Readonly<Record<string, string>> = {
 /** Other names of furniture, and the type each is written as. */
 const FURNITURE_NAMES: Readonly<Record<string, string>> = {
   HOB: "COOKTOP", STOVETOP: "COOKTOP", COOKING_HOB: "COOKTOP", STOVE: "OVEN", COOKER: "OVEN", RANGE: "OVEN",
-  WALL_BIDET: "BIDET", HUNG_BIDET: "BIDET", WALL_HUNG_BIDET: "BIDET", WALL_MOUNTED_BIDET: "BIDET"
+  WALL_BIDET: "BIDET TYPE=WALL_HUNG", HUNG_BIDET: "BIDET TYPE=WALL_HUNG", WALL_HUNG_BIDET: "BIDET TYPE=WALL_HUNG", WALL_MOUNTED_BIDET: "BIDET TYPE=WALL_HUNG",
+  FLOOR_BIDET: "BIDET", FLOOR_STANDING_BIDET: "BIDET", FLOOR_MOUNTED_BIDET: "BIDET", PEDESTAL_BIDET: "BIDET"
 };
 const article = (word: string): string => `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
 
@@ -104,7 +110,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "POOL") return { explicit: [...FURNITURE_FIELDS, "STEPS"], inferred: ["DEPTH"] };
   if (command === "ISLAND") return { explicit: [...FURNITURE_FIELDS, "STOOLS", "SEATS"], inferred: ["DEPTH"] };
   if (command === "MIRROR") return { explicit: [...FURNITURE_FIELDS, "TALL"], inferred: ["DEPTH"] };
-  if (command === "TOILET") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
+  if (command === "TOILET" || command === "BIDET") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
   if (command === "BENCH") return { explicit: [...FURNITURE_FIELDS, "TIERS"], inferred: ["DEPTH"] };
   // A TREE or BUSH is round, WIDTH across, so it takes no DEPTH; TYPE says what kind it is.
   if (command === "TREE" || command === "BUSH") return { explicit: [...FURNITURE_FIELDS.filter((field) => field !== "DEPTH"), "TYPE"], inferred: [] };
@@ -361,7 +367,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   const schema = commandFields(keyword);
   if (!schema) {
     const named = FURNITURE_NAMES[keyword];
-    const hint = named === "BIDET" ? " Write BIDET: a BIDET always hangs on its wall." : named === "COOKTOP" ? " Write COOKTOP for a hob." : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
+    const hint = named === "BIDET" ? " Write BIDET for a bidet that stands on the floor." : named === "BIDET TYPE=WALL_HUNG" ? " Write BIDET ... TYPE=WALL_HUNG for a bidet hung on its wall." : named === "COOKTOP" ? " Write COOKTOP for a hob." : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
     parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.${hint}`, keywordToken);
     return null;
   }
@@ -932,6 +938,13 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     const hint = toiletType === "BIDET" ? " A bidet is a piece of its own: write BIDET WALL=... OFFSET=... WIDTH=360mm beside the TOILET." : named ? ` Write TYPE=${named} for ${named === "SQUAT" ? "a squat pan in the floor" : "a toilet with a seat"}.` : didYouMean(toiletType ?? "", TOILET_TYPES);
     parser.error("INVALID_PARAMETER", "TOILET TYPE must be SEATED or SQUAT: SEATED is a toilet with a seat (the default), SQUAT a squat pan set in the floor." + hint, keywordToken);
   }
+  // BIDET TYPE=WALL_HUNG: hung on its wall; FLOOR_STANDING, the default, may be written too.
+  const bidetType = keyword === "BIDET" ? stringValue(fields.TYPE) : undefined;
+  if (fields.TYPE !== undefined && keyword === "BIDET" && !(BIDET_TYPES as readonly string[]).includes(bidetType ?? "")) {
+    const named = BIDET_NAMES[bidetType ?? ""];
+    const hint = named ? ` Write TYPE=${named} for ${named === "WALL_HUNG" ? "a bidet hung on its wall" : "a bidet that stands on the floor, or leave TYPE out"}.` : didYouMean(bidetType ?? "", BIDET_TYPES);
+    parser.error("INVALID_PARAMETER", "BIDET TYPE must be FLOOR_STANDING or WALL_HUNG: FLOOR_STANDING stands on its own foot (the default), WALL_HUNG hangs clear of the floor on a frame boxed in against its wall." + hint, keywordToken);
+  }
   // POOL STEPS=START|END: entry steps across that end of the pool; without it, a ladder.
   const steps = stringValue(fields.STEPS);
   if (fields.STEPS !== undefined && steps !== "START" && steps !== "END") invalid("STEPS", "START or END, the end of the pool with the entry steps");
@@ -983,6 +996,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     ...(steps === "START" || steps === "END" ? { steps } : {}),
     ...((keyword === "TREE" || keyword === "BUSH") && plantType && plantType !== "DECIDUOUS" ? { plantType: plantType as FurnitureDefinition["plantType"] } : {}),
     ...(toiletType === "SQUAT" ? { toiletType: "SQUAT" as const } : {}),
+    ...(bidetType === "WALL_HUNG" ? { bidetType: "WALL_HUNG" as const } : {}),
     ...(stools === "FRONT" || stools === "BACK" ? { stools } : {}),
     ...(seats ? { seats } : {}),
     ...(tiers ? { tiers: tiers.value } : {}),

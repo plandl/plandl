@@ -695,23 +695,31 @@ A plain `BATHTUB` is a rectangle with its long side on its wall. A corner bath i
 TOILET WALL=WC_TOP OFFSET=175mm WIDTH=450mm TYPE=SQUAT
 ```
 
+A wall-hung toilet is a `TOILET` too. It needs a frame and a hidden cistern, boxed in against the wall; with a 540 mm pan that takes about 690 mm, so the standard 700 mm has room for it. Count the box in a `DEPTH` you write.
+
 A squat toilet takes the same 700 mm from its wall as a seated one: the pan, 530–630 mm long, and the drain and flush pipe behind it. Its clearance is the room to squat: 800 mm wide, centred on the pan, from the wall to 500 mm in front of it, 1.2 m deep in all, for knees and elbows beside the pan and heels past its open end. A side wall nearer than 175 mm to a 450 mm pan is `CLEARANCE_INTO_WALL`, and the warning gives the `OFFSET` that centres it. Drawings show the pan from above, its bowl under the hood and the two footrests, with the cistern dashed on the wall; the [3D view](../3d-view/) sets the white pan into the floor under the cistern. A wrong `TYPE` is an error that names the right one: `TYPE=TURKISH`, `ASIAN` or `INDIAN` asks for `TYPE=SQUAT`, `TYPE=WESTERN` for `TYPE=SEATED`. The sizes and their sources are on the [Defaults](../defaults/#squat-toilets) page.
 
 ### Bidets
 
-`BIDET` is a ceramic bidet hung on the bathroom wall, usually beside the toilet: its rim is 400 mm up, its underside 100 mm clear of the floor, and its tap stands on the ledge at the back. It is 350–360 mm wide, and 540 mm deep unless you write `DEPTH`.
+`BIDET` is a ceramic bidet, usually beside the toilet, its tap on the ledge at the back and its rim 400 mm up. It stands on its own foot by default; `TYPE=WALL_HUNG` hangs it 100 mm clear of the floor, on a frame boxed in against the wall. `TYPE=FLOOR_STANDING` writes the default out.
 
 ```plandl
-# A bidet and a toilet side by side, 260mm apart.
+# A bidet on the floor and a toilet side by side, 260mm apart.
 BIDET WALL=Bathroom_TOP OFFSET=1.83m WIDTH=360mm
 TOILET WALL=Bathroom_TOP OFFSET=2.45m WIDTH=500mm
+# In another bathroom, a wall-hung one: 690mm deep with the frame it hangs on.
+BIDET WALL=Ensuite_LEFT OFFSET=1.2m WIDTH=360mm TYPE=WALL_HUNG
 ```
 
-A bidet is sat astride, so it keeps 800 mm clear, centred on it, from its wall to 600 mm in front. A 360 mm bidet therefore stands at least 220 mm from a side wall (`CLEARANCE_INTO_WALL`) and from the toilet, basin or bath beside it (`CLEARANCE_BLOCKED`), and both warnings give the `OFFSET` that clears it. The floor in front of the bidet and in front of the toilet may overlap: one person uses both.
+Both kinds are 350–370 mm wide. Without `DEPTH` a floor-standing one reaches 570 mm from its wall and a wall-hung one 690 mm.
 
-Though it hangs on the wall, it is so low that it takes its floor as a toilet does: nothing stands under it, and a door may not swing into it. It may hang under a window, but not in front of a [tall](#tall-windows) one. It belongs in a wet room (`MISPLACED_FIXTURE` elsewhere), its pipes cannot run in a pocket door's wall (`POCKET_WALL_FIXTURE`), no room type needs one, and it does not count as the `TOILET` a `WC` needs. A toilet with a bidet seat is a `TOILET`.
+A wall-hung bidet hangs on a steel frame. PlanDL assumes the frame stands in front of the wall, not inside it, so it takes floor: a box 150 mm deep, 540 mm wide and 840 mm high, drawn for you behind the bidet. `DEPTH` counts the box and the bidet in front of it, so add 150 mm to the depth on a maker's sheet. Under 630 mm there is no room for both (`BIDET_TOO_SHALLOW`). Nothing may stand in the box, though a window may be over it.
 
-Drawings show it from above with its round front, its bowl and drain, and the tap behind them, where a toilet has its cistern. The [3D view](../3d-view/) hangs it off the floor. The sizes and their sources are on the [Defaults](../defaults/#bidets) page.
+Both are used alike, so both keep the same floor clear. A bidet is sat astride: it keeps 800 mm clear, centred on it, from its wall to 600 mm in front. A 360 mm bidet therefore stands at least 220 mm from a side wall (`CLEARANCE_INTO_WALL`) and from the toilet, basin or bath beside it (`CLEARANCE_BLOCKED`), and both warnings give the `OFFSET` that clears it. The floor in front of the bidet and in front of the toilet may overlap: one person uses both.
+
+A wall-hung bidet takes its floor as one standing on it does: nothing stands under it, and a door may not swing into it. A bidet of either kind may go under a window, but not in front of a [tall](#tall-windows) one. It belongs in a wet room (`MISPLACED_FIXTURE` elsewhere), its pipes cannot run in a pocket door's wall (`POCKET_WALL_FIXTURE`), no room type needs one, and it does not count as the `TOILET` a `WC` needs. A toilet with a bidet seat is a `TOILET`.
+
+Drawings show a bidet from above with its round front, its bowl and drain, and the tap behind them, where a toilet has its cistern. A wall-hung one has the box round its frame behind it, wider than the bidet. The rim of the other hides its foot. The [3D view](../3d-view/) shows one on its foot and the other clear of the floor in front of its box. A wrong `TYPE` is an error that names the right one: `TYPE=WALL_MOUNTED` or `HUNG` asks for `TYPE=WALL_HUNG`, `TYPE=PEDESTAL` or `BACK_TO_WALL` for `TYPE=FLOOR_STANDING`. The sizes and their sources are on the [Defaults](../defaults/#bidets) page.
 
 ## Clearances
 

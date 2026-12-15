@@ -1214,7 +1214,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const tiers = benchTiers(type, definition.tiers, undefined);
     const depth = definition.depth
       ? length(definition.depth, `${type} DEPTH`, diagnostics)
-      : tableShape === "ROUND" || ROUND_PLANTS.includes(type) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : defaultDepth(type, tiers);
+      : tableShape === "ROUND" || ROUND_PLANTS.includes(type) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : defaultDepth(type, tiers, definition.bidetType);
     const edge = plotEdge(side);
     const along = edge.high - edge.low;
     const deep = edge.horizontal ? land.bounds.maxY - land.bounds.minY : land.bounds.maxX - land.bounds.minX;
@@ -1560,7 +1560,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const tiers = benchTiers(definition.furnitureType, definition.tiers, room.roomType);
     const depth = definition.depth
       ? length(definition.depth, `${definition.furnitureType} DEPTH`, diagnostics)
-      : tableShape === "ROUND" || definition.corner || ROUND_PLANTS.includes(definition.furnitureType) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : defaultDepth(definition.furnitureType, tiers);
+      : tableShape === "ROUND" || definition.corner || ROUND_PLANTS.includes(definition.furnitureType) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : defaultDepth(definition.furnitureType, tiers, definition.bidetType);
     // A round top is as deep as it is wide; an oval one is longer along its wall than it is deep.
     if (tableShape === "ROUND" && Math.abs(depth - width) > EPSILON) {
       report(diagnostics, "INVALID_PARAMETER", `A ROUND TABLE is WIDTH across both ways, but its DEPTH ${mmText(depth)} differs from its WIDTH ${mmText(width)}. Leave DEPTH out, or write SHAPE=OVAL for a table longer than it is deep.`, definition.location);
@@ -1704,6 +1704,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(definition.plantType ? { plantType: definition.plantType } : {}),
       ...(definition.furnitureType === "MIRROR" && definition.tall ? { tall: true } : {}),
       ...(definition.furnitureType === "TOILET" && definition.toiletType ? { toiletType: definition.toiletType } : {}),
+      ...(definition.bidetType ? { bidetType: definition.bidetType } : {}),
       ...(tiers > 1 ? { tiers } : {}),
       ...(definition.stools ? { stools: { side: definition.stools, count: definition.seats?.value ?? islandSeats(width) } } : {}),
       location: definition.location

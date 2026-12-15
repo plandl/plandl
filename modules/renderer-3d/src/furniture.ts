@@ -1,12 +1,16 @@
 import {
   attachedParts,
   CHAIR_SEAT_HEIGHT,
+  FURNITURE_DEFAULT_WIDTHS,
+  FURNITURE_DEPTHS,
   FURNITURE_HEIGHTS,
   bathGeometry,
   benchTierLayout,
   cooktopGlass,
   cooktopZones,
+  BIDET,
   BIDET_BOTTOM,
+  bidetFrame,
   bidetGeometry,
   facingBox,
   furnitureHeight,
@@ -769,10 +773,11 @@ function crisp(points: readonly LocalPoint[]): LocalPoint[] {
 }
 
 /**
- * A wall-hung bidet: a white ceramic body BIDET_BOTTOM off the floor, its underside sweeping up to the round front, the
- * bowl open in its top with the drain at the bottom, and a short mixer tap on the ledge behind it.
+ * A bidet: a white ceramic body, its underside sweeping up to the round front, the bowl open in its top with the drain
+ * at the bottom, and a short mixer tap on the ledge behind it. Hung, the body is BIDET_BOTTOM off the floor;
+ * otherwise it is shallower, on a narrower foot with a round front that reaches from the wall to short of its own.
  */
-function bidet(frame: LocalFrame, H: number): Part[] {
+function bidet(frame: LocalFrame, H: number, hung: boolean): Part[] {
   const { width: W, depth: D } = frame;
   const { front, bowl, tap: tapAt, drain } = bidetGeometry(W, D);
   const middle = W / 2;
@@ -789,17 +794,28 @@ function bidet(frame: LocalFrame, H: number): Part[] {
     { a: side > 0 ? bowl.a1 : bowl.a0, d: bowl.d0 },
     { a: middle, d: bowl.d0 }
   ]);
-  // Each cross-section of the body: flat on top, round below, and lifted off BIDET_BOTTOM toward the front.
+  // Each cross-section of the body: flat on top, round below, and lifted off `underside` toward the front.
+  const underside = hung ? BIDET_BOTTOM : BIDET.foot.top;
   const section = (half: number, d: number): { d: number; ring: LocalRing } => {
     const out = Math.max(0, (d / D - 0.55) / 0.45);
-    const deep = (floor - BIDET_BOTTOM) * (1 - 0.94 * out ** 2.2);
+    const deep = (floor - underside) * (1 - 0.94 * out ** 2.2);
     return { d, ring: Array.from({ length: 13 }, (_, k) => {
       const angle = Math.PI * k / 12;
       return { a: middle - half * Math.sign(Math.cos(angle)) * Math.abs(Math.cos(angle)) ** 0.55, z: floor - deep * Math.sin(angle) ** 0.55 };
     }) };
   };
   const body = [0, 0.5, 0.8].map((share) => section(middle, front * share));
+  // The foot runs up into the body, short of the bowl's floor.
+  const half = BIDET.foot.width / 2 * W / FURNITURE_DEFAULT_WIDTHS.BIDET;
+  const length = BIDET.foot.length * D / FURNITURE_DEPTHS.BIDET;
+  const foot = (): LocalPoint[] => crisp([
+    { a: middle - half, d: 0 },
+    { a: middle + half, d: 0 },
+    ...steps.map((angle) => ({ a: middle + half * Math.cos(angle), d: length - half * (1 - Math.sin(angle)) })),
+    ...steps.slice(0, -1).reverse().map((angle) => ({ a: middle - half * Math.cos(angle), d: length - half * (1 - Math.sin(angle)) }))
+  ]);
   return [
+    ...(hung ? [] : [frame.polygon("sanitary", foot(), 0, floor - 10, ROUND)]),
     frame.loft("sanitary", [...body, ...outer.map((point) => section(Math.max(point.half, 4), point.d))]),
     frame.polygon("sanitary", rim(-1), floor, H, ROUND),
     frame.polygon("sanitary", rim(1), floor, H, ROUND),
@@ -1464,7 +1480,13 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
     case "DISHWASHER": return main(washer(frame, H, false));
     case "TV_STAND": return main(tvStand(frame, H));
     case "TOILET": return main(item.toiletType === "SQUAT" ? squatToilet(frame, H) : toilet(frame, H));
-    case "BIDET": return main(bidet(frame, H));
+    case "BIDET": {
+      if (item.bidetType !== "WALL_HUNG") return main(bidet(frame, H, false));
+      // In front of the box round its frame, which is a solid of its own (scene.ts).
+      const { depth } = bidetFrame(item.width, item.depth);
+      const W = item.width;
+      return main(bidet(new LocalFrame([frame.at(0, depth), frame.at(W, depth), p2, p3], W, item.depth - depth, floor), H, true));
+    }
     case "BATHTUB": return main(item.corner ? cornerBath(item, floor, H) : bathtub(frame, H));
     case "SHOWER": return main(shower(item, floor, H));
     case "LOUNGER": return main(lounger(frame, H));

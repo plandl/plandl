@@ -3,7 +3,7 @@
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
 import { describeColumn } from "./column.js";
-import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, benchTierDepths, benchTiers, clearanceRule, defaultDepth, LEAF_BEFORE_DOORWAY, lowerTiersDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SLIDING_DOOR_REACH, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
+import { BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, benchTierDepths, benchTiers, clearanceRule, defaultDepth, LEAF_BEFORE_DOORWAY, lowerTiersDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SLIDING_DOOR_REACH, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
@@ -120,6 +120,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   CIRCULATION_SHARE: `CIRCULATION rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
   FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls), a SINK or COOKTOP reaches out of the worktop it is set into or overlaps another in it, or a piece stands on a post of a carport's or covered terrace's roof; a WALL_CABINET, HOOD or MIRROR overlaps only tall furniture under it and other pieces hung on the wall, and a TALL=TRUE MIRROR overlaps any piece",
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings, or a French window's",
+  BIDET_TOO_SHALLOW: `a BIDET TYPE=WALL_HUNG is less than ${BIDET.frame.depth + BIDET.hungMin}mm deep: its DEPTH counts the ${BIDET.frame.depth}mm boxed-in frame it hangs on`,
   WARDROBE_TOO_SHALLOW: `a WARDROBE is less than ${WARDROBE_MIN_DEPTH}mm deep`,
   ISLAND_TOO_MANY_STOOLS: `an ISLAND's SEATS asks more stools than fit along it at ${ISLAND_STOOL_SPACING}mm each`,
   BENCH_TOO_SHALLOW: `a BENCH in tiers leaves its upper bench less than ${SAUNA_BENCH.upperMin}mm deep, behind its lower tiers (${SAUNA_BENCH.lower.join("mm and ")}mm)`,
@@ -1455,7 +1456,10 @@ function roundTableChairs(item: ResolvedFurniture): Point[][] {
   });
 }
 
-/** The parts a BED or SOFA line adds beyond its WIDTH x DEPTH: nightstands, and the deeper end of a corner or chaise sofa. */
+/**
+ * The parts a line adds beyond its WIDTH x DEPTH: a bed's nightstands, the deeper end of a corner or chaise sofa, and the
+ * ends of the boxed-in frame behind a wall-hung bidet, which is wider than the bidet.
+ */
 export function attachedParts(item: ResolvedFurniture): Point[][] {
   const parts: Point[][] = [];
   for (const end of item.nightstands ?? []) {
@@ -1465,6 +1469,10 @@ export function attachedParts(item: ResolvedFurniture): Point[][] {
   if (item.wing) {
     const start = item.wing.at === "START" ? 0 : item.width - item.depth;
     parts.push(localRectangle(item, start, item.depth, start + item.depth, item.wing.reach));
+  }
+  if (item.bidetType === "WALL_HUNG") {
+    const { a0, a1, depth } = bidetFrame(item.width, item.depth);
+    if (a0 < -EPSILON) parts.push(localRectangle(item, a0, 0, 0, depth), localRectangle(item, item.width, 0, a1, depth));
   }
   return parts;
 }
@@ -1515,6 +1523,9 @@ function checkFurnitureSizes(plan: ResolvedPlan): void {
     }
     if (item.type === "WARDROBE" && item.depth + EPSILON < WARDROBE_MIN_DEPTH) {
       warn(plan, "WARDROBE_TOO_SHALLOW", `WARDROBE on ${item.wall} is ${mm(item.depth)} deep; hangers need at least ${mm(WARDROBE_MIN_DEPTH)}, and 700mm is usual.`, item.location);
+    }
+    if (item.bidetType === "WALL_HUNG" && item.depth + EPSILON < BIDET.frame.depth + BIDET.hungMin) {
+      warn(plan, "BIDET_TOO_SHALLOW", `WALL_HUNG BIDET on ${item.wall} is ${mm(item.depth)} deep, but DEPTH counts the boxed-in frame it hangs on, ${mm(BIDET.frame.depth)}, as well as the bidet, at least ${mm(BIDET.hungMin)}. Make DEPTH at least ${mm(BIDET.frame.depth + BIDET.hungMin)}, or leave it out for the usual ${mm(BIDET.frame.depth + BIDET.hungDepth)}.`, item.location);
     }
     if (item.type === "ISLAND" && item.stools) {
       const { side, count } = item.stools;
@@ -1815,7 +1826,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     swings.push(...sweepsFor(plan, opening, hosts, into));
   }
   const describeFurniture = (item: ResolvedFurniture): string => {
-    const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.corner ? `${item.corner.shape} BATHTUB` : item.shape ? `${item.shape} TABLE` : item.tall ? "TALL MIRROR" : item.toiletType ? "SQUAT TOILET" : item.type;
+    const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.corner ? `${item.corner.shape} BATHTUB` : item.shape ? `${item.shape} TABLE` : item.tall ? "TALL MIRROR" : item.toiletType ? "SQUAT TOILET" : item.bidetType ? "WALL_HUNG BIDET" : item.type;
     const extra = item.type === "TABLE" ? (item.chairs?.length ? " with its chairs" : "") : item.type === "DESK" ? " with its chair" : item.stools ? " with its stools" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : item.tiers ? ` in ${item.tiers} tiers` : "";
     return `${name}${extra} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)})`;
   };
