@@ -79,7 +79,7 @@ For a picture, the editor on [plandl.com](https://plandl.com/) can import it for
 npx -y plandl check flat.plandl --strict
 ```
 
-Exit code `0` means no errors and no warnings. To see the problems on the drawing, run `npx -y plandl png flat.plandl --clearances`, which shades the floor that each piece of furniture, door and window needs.
+Exit code `0` means no errors and no warnings. To see the problems on the drawing, run `npx -y plandl png flat.plandl --issues`, which [marks each warning in red](../../blog/marked-warnings/) with its number in the list. Add `--clearances` to shade the floor that each piece of furniture, door and window needs.
 
 ### 3. Send the messages back
 
