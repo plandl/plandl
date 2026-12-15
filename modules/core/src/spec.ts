@@ -394,8 +394,8 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   gardens: `GARDENS
 - PLOT is the land the house stands on, a rectangle of grid cells round the house and its terraces (OUTSIDE_PLOT
   otherwise, which gives the ranges to write). It is not a space: it has no walls and no area in the totals. Its edge is
-  a fence, except where a wall of the house stands on the edge (the boundary there). With a PLOT, GRID's INFER
-  OUTER_DIMENSIONS and the rest measure the building only. A plan has one PLOT, on its first storey, with its GATEs
+  a fence, except where a wall of the house stands on the edge (the boundary there). GRID's INFER OUTER_DIMENSIONS and
+  the rest measure the house only, not the plot. A plan has one PLOT, on its first storey, with its GATEs
   and WALKWAYs (PLOT_NOT_ON_FIRST_STOREY).
     GRID LINES_X=[3m,9m,12m] LINES_Y=[6m,10m,13m,20m]
     PLOT NAME=Garden X=[0,3] Y=[0,4]
@@ -624,7 +624,7 @@ plandl spec [<section> | --section <section>] [--all]   (the core: the syntax, e
 plandl guide [<section> | --section <section>] [--all]   (this guide's introduction and the index of its sections; a section, as plandl spec <section>; --all this whole guide)
 plandl version   (the CLI version and the spec version it reads)
 - --grid draws the grid lines with the distances between them, along the top and down the left, and the overall
-  distance outside to outside (OUTER_DIMENSIONS; on a plot or a site, its outer grid lines).
+  size of the house, outer wall to outer wall (OUTER_DIMENSIONS); on a site, its outer grid lines.
   --grid-labels numbers draws them with their indices instead, the numbers X=[..] and Y=[..] use. --clearances shades
   every clearance: furniture amber, doors and openings green, windows blue.
 - A site finds each plan it places by its hash: in the .plandl files in the site's folder and the folders below it,
@@ -772,7 +772,10 @@ ${showerTable}
   (after the turn) and AREA (net, all storeys); DOOR and
   OPENING CONNECTS, SWINGS_INTO, and for BETWEEN also WALL, OFFSET, HINGE, OPENING, SLIDE (those the door has); furniture DEPTH.
 - A TERRACE's AREA (a carport's too) is its ground's: past its grid lines on its open edges, up to the house wall. Terraces, carports, voids and stairwells are not in
-  the net area, a STOREY's AREA or TOTAL_AREA; OUTER_AREA is the grid's outer rectangle.
+  the net area, a STOREY's AREA or TOTAL_AREA.
+- OUTER_DIMENSIONS is the size of the house: the rectangle round its outer walls' outer faces, on all storeys, without
+  its terraces, porches, carports and plot. OUTER_AREA and PERIMETER are that rectangle's. A plan with no outer walls
+  (a site, a terrace alone) is measured over its whole grid.
 - check compares INFER values you write with the computed ones and warns INFER_MISMATCH. Writing your expectation,
   such as INFER AREA=12sqm on a bedroom, is a cheap way to catch a wrong mental picture of the plan.`,
 
