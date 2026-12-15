@@ -139,8 +139,8 @@ A pair of sliding leaves, `LEAVES=2`, parts in the middle and needs half as much
 
 ## Limits
 
-- **Things fixed to a pocket's wall.** Screws and pipes can't go where the leaf slides. PlanDL 0.8.0 says nothing about a basin or a wall cabinet there. Later versions warn with `POCKET_WALL_FIXTURE`. A mirror is light enough to glue on, so it passes.
-- **An open leaf in front of another doorway.** In the first draft of this plan the bedroom door was hinged on the other side, and stood open right across the ensuite's doorway. The drawing showed it and `check` didn't. Versions after 0.8.0 warn with `DOOR_BLOCKS_DOORWAY` and give the `HINGE` that clears it.
+- **Things fixed to a pocket's wall.** Screws and pipes can't go where the leaf slides. PlanDL 0.8.0 says nothing about a basin or a wall cabinet there. Version 0.9.0 warns with `POCKET_WALL_FIXTURE`. A mirror is light enough to glue on, so it passes.
+- **An open leaf in front of another doorway.** In the first draft of this plan the bedroom door was hinged on the other side, and stood open right across the ensuite's doorway. The drawing showed it and `check` didn't. Version 0.9.0 warns with `DOOR_BLOCKS_DOORWAY` and gives the `HINGE` that clears it.
 - **The numbers are guidance.** Tracks and kits differ, so check the maker's drawings before you build.
 
 The rules are in the language reference under [sliding and pocket doors](../../docs/language/#sliding-and-pocket-doors), the numbers and where they come from on the [Defaults](../../docs/defaults/#sliding-and-pocket-doors) page, and all the door kinds together in the [doors and openings example](../../examples/doors-and-openings/).
