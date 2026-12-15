@@ -61,7 +61,7 @@ Each furniture type has a standard clearance, measured from its footprint. The v
 | Kitchen units, fridge, oven, dishwasher | 1000 mm in front, the work aisle (NKBA asks for 42 in, about 1070 mm, for one cook) |
 | Island | 1000 mm on both long sides |
 | Desk | 900 mm in front, to pull the chair out and stand up |
-| Dining table | 900 mm on every side of the top, so the chairs stand in it |
+| Dining table | 1100 mm on each side of the top that has chairs, 700 mm on a side without (900 mm on every side when this post was written) |
 | Wardrobe | 900 mm in front, for the open doors |
 | Bed | 600 mm at the foot, and on both sides of a double bed (1200 mm wide or more) |
 | Sofa, armchair | 600 mm in front |
@@ -69,6 +69,8 @@ Each furniture type has a standard clearance, measured from its footprint. The v
 | Shower, bath, bathroom basin | 700 mm in front |
 | Door, opening | an 800 mm landing on each side that has a room, as wide as the opening |
 | Window | 600 mm in front, kept free of tall furniture only |
+
+The dining table's row was corrected on 15 December 2026. The checker has changed in other ways since this post too, such as 1100 mm behind an island's stools; [Defaults](../../docs/defaults/#clearances) always has the current values.
 
 Two rows needed more than a depth. A toilet's clearance is wider than the toilet, so it catches the most common bathroom mistake: a toilet pushed into a corner with its centre 260 mm from the side wall. A sink is a kitchen sink with a metre of aisle in a kitchen, but a basin with 700 mm in a bathroom, WC or utility room, so the room type decides.
 
