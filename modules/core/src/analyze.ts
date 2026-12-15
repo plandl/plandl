@@ -1783,9 +1783,13 @@ function checkCollisions(plan: ResolvedPlan): void {
         warn(plan, "COLUMN_IN_OPENING", `${shown} in ${describeOpening(opening)}. ${clearOf(opening.type, opening.side, column.outline, gap, opening.offset, "column").replace(/\.$/, "")}, or make it narrower.`, opening.location);
         continue;
       }
-      // A door's landing covers its swing and is checked with the clearances; a French window's leaves are checked here.
-      const swing = opening.type === "WINDOW" ? swings.find((candidate) => candidate.opening === opening && overlapArea(column.outline, candidate.area) > OVERLAP_TOLERANCE / 10) : undefined;
-      if (swing) warn(plan, "COLUMN_IN_OPENING", `${shown} where ${describeOpening(opening)} swings open. ${clearOf("WINDOW", opening.side, column.outline, swing.area, opening.offset, "column")}`, opening.location);
+      // A door's landing covers its swing and is checked with the clearances, unless its CLEARANCE is written shallower
+      // than the leaf is wide. Only the leaf is said then, with an OFFSET that clears the whole opening.
+      const hit = (area: Point[]): boolean => overlapArea(column.outline, area) > OVERLAP_TOLERANCE / 10;
+      const landing = opening.type !== "WINDOW" && (opening.clearance ?? []).some((clearance) => hit(clearance.area));
+      if (!landing && swings.some((leaf) => leaf.opening === opening && hit(leaf.area))) {
+        warn(plan, "COLUMN_IN_OPENING", `${shown} where ${describeOpening(opening)} swings open. ${clearOf(opening.type, opening.side, column.outline, gap, opening.offset, "column")}`, opening.location);
+      }
     }
   }
   // Wall cabinets, hoods and mirrors: never across a window on their wall, a mirror never across a doorway either,
