@@ -35,6 +35,7 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
   SINK: 600,
   FRIDGE: 600,
   OVEN: 600,
+  COOKTOP: 600,
   HOOD: 500,
   MIRROR: 25,
   SOFA: 900,
@@ -71,7 +72,8 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   SINK: "600-1000mm",
   FRIDGE: "600-700mm",
   OVEN: "600mm",
-  HOOD: "600-900mm (600, 700, 900mm hoods are standard); at least as wide as the OVEN (hob) under it, a chimney hood 450-500mm deep",
+  COOKTOP: "600mm, 750-900mm with five zones, 300mm with two; set into a CABINET or an ISLAND, or a unit of its own",
+  HOOD: "600-900mm (600, 700, 900mm hoods are standard); at least as wide as the OVEN (hob) or COOKTOP under it, a chimney hood 450-500mm deep",
   SOFA: "1800-2600mm; a CORNER or CHAISE sofa 2400-3000mm",
   ARMCHAIR: "800-950mm",
   TV_STAND: "1200-2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen",
@@ -79,7 +81,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   ISLAND: "1200-2000mm; with STOOLS, 600mm of WIDTH a stool",
   TOILET: "400-600mm; TYPE=SQUAT a squat pan 400-450mm wide and 530-630mm long (IS 2556 Orissa pans 580 x 440 and 630 x 450mm), drawn about 100mm off its wall",
   SHOWER: "800-1000mm; a QUADRANT, PENTAGON or CORNER tray 800x800 to 1000x1000 (DEPTH = WIDTH unless offset), a WALK_IN tray 1200-1700mm",
-  BATHTUB: "1500-1800mm",
+  BATHTUB: "1500-1800mm; a corner bath (QUADRANT or PENTAGON) 1200-1500mm, as deep as it is wide, or offset about 1500x1000mm with DEPTH written",
   WARDROBE: `1000-2400mm; never less than ${WARDROBE_MIN_DEPTH}mm deep`,
   HOOKS: "600-1200mm, one hook about every 150mm; a row of coat hooks on a board on the wall, the hooks 1.6m up (guides ask 60-66in, 1.5-1.7m), so DEPTH is only the board and hooks; a SHOE_BENCH or BENCH may stand under them",
   MIRROR: "400-1200mm; over a basin about as wide as the basin, 500-900mm, and 800mm tall; TALL=TRUE a full-length mirror 400-600mm wide and 1700mm tall; 20-30mm deep with its frame",
@@ -109,6 +111,7 @@ export const FURNITURE_DEFAULT_WIDTHS: Readonly<Record<FurnitureType, number>> =
   SINK: 600,
   FRIDGE: 600,
   OVEN: 600,
+  COOKTOP: 600,
   HOOD: 600,
   MIRROR: 600,
   SOFA: 2000,
@@ -281,7 +284,8 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   SINK: { depth: KITCHEN_CLEARANCE, front: true, reason: `in front: the kitchen work aisle; ${BASIN_CLEARANCE}mm for a basin in a BATHROOM, WC or UTILITY room` },
   FRIDGE: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and the work aisle" },
   OVEN: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and the work aisle" },
-  HOOD: { depth: 0, front: false, reason: "none: it hangs on the wall over the OVEN, whose work aisle serves it" },
+  COOKTOP: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, to stand and cook, and the work aisle" },
+  HOOD: { depth: 0, front: false, reason: "none: it hangs on the wall over the OVEN or COOKTOP, whose work aisle serves it" },
   SOFA: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
   ARMCHAIR: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
   TV_STAND: { depth: TV_VIEWING_CLEARANCE, front: true, reason: "in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2-3m from the screen" },
@@ -289,7 +293,7 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   ISLAND: { depth: KITCHEN_CLEARANCE, front: true, back: true, reason: "on both long sides: the work aisles; 1100mm on the side with STOOLS, to sit and walk past behind the sitters (NKBA asks 44in)" },
   TOILET: { depth: 600, front: true, minWidth: 800, reason: `in front, at least 800mm wide, centred: the activity space; TYPE=SQUAT ${SQUAT_TOILET_CLEARANCE.depth}mm in front, and the 800mm runs back beside the pan to the wall, to squat with knees and elbows out` },
   SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off; a shaped enclosure (QUADRANT, PENTAGON, CORNER, WALK_IN) keeps a smaller space in front of its entry instead" },
-  BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off" },
+  BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off; a corner bath (QUADRANT, PENTAGON) a 700x700mm square in front of the middle of its front, turned to face it" },
   WARDROBE: { depth: 900, front: true, reason: "in front, for the open doors and to stand at them" },
   MIRROR: { depth: 0, front: false, reason: "none: it hangs flat on the wall and takes no floor, so it hangs over a SINK (basin), a CABINET or a DESK, whose floor in front serves it" },
   HOOKS: { depth: HOOKS_CLEARANCE, front: true, reason: "in front: coats hang about 300mm out from the wall, and you stand in front of them to take one; a SHOE_BENCH or BENCH may stand under the hooks, on the same wall, and in this clearance" },
@@ -483,6 +487,12 @@ export const PASSAGE_CLEARANCE = 800;
 export const DOOR_FRAME = 50;
 /** DOOR: the leaf's thickness, mm. Interior leaves are 35-44mm thick, entrance doors 44-54mm. */
 export const DOOR_LEAF_THICKNESS = 40;
+
+/** DOOR TYPE=SLIDING: how far from the wall's face its leaf reaches, mm: 20mm past the casing, then the leaf. */
+export const SLIDING_DOOR_REACH = 60;
+/** DOOR TYPE=POCKET: the thinnest wall a leaf slides into, finished, mm. */
+export const POCKET_MIN_WALL = 100;
+export const SLIDING_DOOR_SOURCE = "a leaf that slides is as wide as the opening, so it covers the clear width and laps 50mm past it on each side (makers of wall-hung sliding doors ask 2in, 50mm, a side), and open it needs as much free wall beside the opening as it is wide: a track twice the door's width, or for a pair half the width on each side. A pocket takes the same wall, cut open for the whole leaf: Eclisse's pocket kits finish a wall 100-125mm thick for leaves up to about 1.0-1.3m wide, 150mm for larger ones. In a wall that carries load the lintel has to span the opening and the pocket, about twice the door, which is an engineer's job";
 
 /** The jamb on each side of a door WIDTH wide, mm: DOOR_FRAME, or less in an opening too narrow for it. */
 export function doorFrame(width: number): number {

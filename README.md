@@ -220,9 +220,11 @@ PLAN NAME=CornerHouse HASH=EbkuEYGHZ87oeZNYFhBvFUMBRPWUNACQuHQvzRzfkme9 X=3 Y=1 
 DEFAULT INNER_THICKNESS=100mm BEARING_THICKNESS=250mm OUTER_THICKNESS=400mm
 BEARING X=[2,4]
 BEARING Y=[1]
+COLUMN X=2 Y=1
+COLUMN X=4 Y=2 SHAPE=ROUND WIDTH=300mm
 ```
 
-`DEFAULT` overrides any of the three thicknesses and may appear once, keeping `INNER_THICKNESS` ≤ `BEARING_THICKNESS` ≤ `OUTER_THICKNESS`. `BEARING` marks complete vertical or horizontal grid lines.
+`DEFAULT` overrides any of the three thicknesses and may appear once, keeping `INNER_THICKNESS` ≤ `BEARING_THICKNESS` ≤ `OUTER_THICKNESS`. `BEARING` marks complete vertical or horizontal grid lines. A `COLUMN` stands where two grid lines cross, at least one of them in `BEARING`, 250mm square unless `WIDTH`, `DEPTH` or `SHAPE=ROUND` says otherwise.
 
 Inner and bearing walls are centered on grid lines. Outer walls put half the applicable inner or bearing thickness inside and the rest of the outer thickness outside. With the defaults, a non-bearing outer wall extends 50mm inside and 350mm outside; a bearing outer wall extends 125mm inside and 275mm outside. A terrace or carport has no walls; its ground reaches past its open grid lines by the same 350mm (275mm on a bearing line), so its edges line up with the outer faces, and stops at a house wall's outer face. It stays on the grid line beside another terrace, a walkway or a half room, and on a site.
 
@@ -236,7 +238,7 @@ Inner and bearing walls are centered on grid lines. Outer walls put half the app
 
 ## Furniture
 
-The furniture commands are `BED`, `DESK`, `CABINET`, `WALL_CABINET`, `SINK`, `FRIDGE`, `OVEN`, `HOOD`, `MIRROR`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `HOOKS`, `SHOE_BENCH`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`:
+The furniture commands are `BED`, `DESK`, `CABINET`, `WALL_CABINET`, `SINK`, `FRIDGE`, `OVEN`, `COOKTOP`, `HOOD`, `MIRROR`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `HOOKS`, `SHOE_BENCH`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`:
 
 ```text
 BED WALL=Bedroom_BOTTOM OFFSET=1m PADDING=50mm WIDTH=1.8m
@@ -267,7 +269,7 @@ DOOR WALL=Bedroom_LEFT OFFSET=1m WIDTH=0.8m HINGE=LEFT OPENING=INWARD
 OPENING WALL=Living_LEFT OFFSET=1m WIDTH=3m
 ```
 
-Openings use the same wall coordinates as furniture. `TALL=TRUE` takes a window's glass down to the floor, a French window or a floor-to-ceiling pane; nothing may stand in front of it. `OPENING=INWARD|OUTWARD` on a tall window makes it open like a door, a pair of glazed leaves (`LEAVES=1` with `HINGE` for one), whose swing is kept clear as a door's is. `CURTAINS=TRUE` hangs curtains at a window: they take 150 mm from the wall and run 200 mm past each side, and furniture may not stand there. `HINGE` is `LEFT` or `RIGHT` as seen from inside the named room and defaults to `LEFT`. `OPENING` is `INWARD` or `OUTWARD` relative to that room and defaults to `INWARD`. `TYPE=SECTIONAL`, `ROLLER`, or `TILT` makes a door a garage door, which opens overhead with no hinge or swing: `DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm TYPE=SECTIONAL`.
+Openings use the same wall coordinates as furniture. `TALL=TRUE` takes a window's glass down to the floor, a French window or a floor-to-ceiling pane; nothing may stand in front of it. `OPENING=INWARD|OUTWARD` on a tall window makes it open like a door, a pair of glazed leaves (`LEAVES=1` with `HINGE` for one), whose swing is kept clear as a door's is. `CURTAINS=TRUE` hangs curtains at a window: they take 150 mm from the wall and run 200 mm past each side, and furniture may not stand there. `HINGE` is `LEFT` or `RIGHT` as seen from inside the named room and defaults to `LEFT`. `OPENING` is `INWARD` or `OUTWARD` relative to that room and defaults to `INWARD`. `TYPE=SECTIONAL`, `ROLLER`, or `TILT` makes a door a garage door, which opens overhead with no hinge or swing: `DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm TYPE=SECTIONAL`. `LEAVES=2` makes a double door, and `TYPE=SLIDING` or `POCKET` one that slides along the wall or into it, toward `SLIDE=START|END`, where it needs as much free wall as its leaf is wide.
 
 A door on an inner wall generates a mirrored definition for the adjoining room. The compass side, hinge, and swing are reversed, and the offset is recomputed from the adjoining room's inner wall face. Resolved JSON includes explicit and inferred openings with an `inferred` flag. Leading `INFER DOOR`, `INFER WINDOW`, and `INFER OPENING` definitions are also accepted for generated source.
 
@@ -310,7 +312,7 @@ The maintainers publish plandl.org from a separate repository; this one holds no
 
 ## Project scope
 
-PlanDL 1.0 (work in progress) supports rectangular grids, typed rectangular and compound rooms, half rooms behind diagonal walls, terraces and carports, roofs and roofs over terraces on posts, plots with fences, gates, walkways and planting, several storeys on one grid joined by straight, L, U and C stairs with landings or winders, voids and overhangs, inner/bearing/outer walls, dimension, area and access inference, doors between named rooms, wall-attached furniture with clearances, windows (French windows among them), doors, openings, mirrored inner-door inference, relational checks, sites that place other plans by their hash, turning and mirroring a plan by rewriting its source, normalized JSON, SVG and PNG, and on the site a 3D model with sunlight that you can walk through. It does not currently target other off-grid geometry, curved rooms, automatic layout, DXF/PDF, IFC, or full BIM semantics.
+PlanDL 1.0 (work in progress) supports rectangular grids, typed rectangular and compound rooms, half rooms behind diagonal walls, terraces and carports, roofs and roofs over terraces on posts, plots with fences, gates, walkways and planting, several storeys on one grid joined by straight, L, U and C stairs with landings or winders, voids and overhangs, inner/bearing/outer walls, dimension, area and access inference, doors between named rooms, wall-attached furniture with clearances, windows (French windows among them), hinged, double, sliding, pocket and garage doors, openings, mirrored inner-door inference, relational checks, sites that place other plans by their hash, turning and mirroring a plan by rewriting its source, normalized JSON, SVG and PNG, and on the site a 3D model with sunlight that you can walk through. It does not currently target other off-grid geometry, curved rooms, automatic layout, DXF/PDF, IFC, or full BIM semantics.
 
 ## License
 

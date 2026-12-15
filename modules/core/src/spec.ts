@@ -45,6 +45,9 @@ import {
   SAUNA_BENCH,
   SAUNA_SOURCE,
   defaultDepth,
+  POCKET_MIN_WALL,
+  SLIDING_DOOR_REACH,
+  SLIDING_DOOR_SOURCE,
   SHOWER_SHAPE_RULES,
   SHOWER_SHAPE_SOURCE,
   OVAL_TABLE_DEPTH,
@@ -72,7 +75,10 @@ import {
 import { SAUNA_TIER_RISE, SAUNA_UPPER_BENCH, HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS, TREE_FORMS } from "./heights.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
-import { BUSH_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, TREE_TYPES } from "./types.js";
+import { BUSH_TYPES, DOOR_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, TREE_TYPES } from "./types.js";
+import { BATH_SOURCE } from "./bath.js";
+import { COLUMN_SIZE, COLUMN_SOURCE } from "./column.js";
+import { COOKTOP_BEHIND, COOKTOP_LANDING, COOKTOP_SOURCE } from "./worktop.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SEATING_CLEARANCE, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "./version.js";
 
@@ -180,11 +186,13 @@ GATE WALL=PlotName_SIDE OFFSET=length WIDTH=length
 WALKWAY [NAME=name] X=[start_index,end_index] Y=[start_index,end_index]
 DEFAULT [INNER_THICKNESS=length] [BEARING_THICKNESS=length] [OUTER_THICKNESS=length]
 BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
+COLUMN X=grid_index Y=grid_index [WIDTH=length] [DEPTH=length] [SHAPE=ROUND]   (X or Y in BEARING)
 <FURNITURE> WALL=RoomName_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length] [CLEARANCE=length]
 BED ... [NIGHTSTANDS=START|END|BOTH]
 TABLE ... [SHAPE=RECTANGLE|ROUND|OVAL] [CHAIRS=[FRONT|BACK|START|END,...]]
 SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
-SHOWER ... [QUADRANT=START|END | PENTAGON=START|END | CORNER=START|END | WALK_IN=START|END]
+SHOWER|BATHTUB ... [QUADRANT=START|END | PENTAGON=START|END]
+SHOWER ... [CORNER=START|END | WALK_IN=START|END]
 POOL ... [STEPS=START|END]
 ISLAND ... [STOOLS=FRONT|BACK] [SEATS=n]
 MIRROR ... [TALL=TRUE]
@@ -194,8 +202,9 @@ TREE|BUSH WALL=PlotName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (roun
 TREE ... [TYPE=${TREE_TYPES.join("|")}]
 BUSH ... [TYPE=${BUSH_TYPES.join("|")}]
 WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [TALL=TRUE [OPENING=INWARD|OUTWARD [LEAVES=1|2] [HINGE=LEFT|RIGHT]]] [CURTAINS=TRUE] [CLEARANCE=length]
-DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
-DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length [HINGE=LEFT|RIGHT] [OPENING=INWARD|OUTWARD] [TYPE=HINGED|SECTIONAL|ROLLER|TILT] [CLEARANCE=length]
+DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END]
+DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length
+DOOR ... [TYPE=${DOOR_TYPES.join("|")}] [LEAVES=1|2] [HINGE=LEFT|RIGHT] [SLIDE=START|END] [OPENING=INWARD|OUTWARD] [CLEARANCE=length]
 OPENING BETWEEN=[a,b] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [CLEARANCE=length]
 OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
 
@@ -253,7 +262,7 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
 
   storeys: `STOREYS AND STAIRS
 - Without STOREY lines a plan is one storey. For several floors, start each floor with STOREY NAME=Ground HEIGHT=3m,
-  lowest first. Every ROOM, TERRACE, STAIR, VOID, DOOR, OPENING, WINDOW, ROOF and furniture line after it belongs to that
+  lowest first. Every ROOM, TERRACE, STAIR, VOID, COLUMN, DOOR, OPENING, WINDOW, ROOF and furniture line after it belongs to that
   storey, up to the next STOREY. GRID, DEFAULT and BEARING come before the first STOREY and apply to every storey.
 - All storeys share the one GRID: X and Y name the same place on every floor, so walls line up between floors.
 - HEIGHT is the floor-to-floor height (default ${DEFAULT_STOREY_HEIGHT / 1000}m).
@@ -384,7 +393,7 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
 - ROOM ... TYPE=GARAGE is a garage: a room with walls where a CAR parks (as in a carport), entered by a garage door.
 - DOOR ... TYPE=SECTIONAL|ROLLER|TILT is a garage door. It opens overhead, so it has no HINGE, OPENING or swing:
   drawings show the shut door on the inside face and, dashed, where it lies open. A car may stand in its landing.
-  It joins a GARAGE or carport to the outside or a terrace. TYPE=HINGED, the default, is an ordinary swinging door.
+  It joins a GARAGE or carport to the outside or a terrace. TYPE=HINGED, the default, is an ordinary swinging door (DOORS, OPENINGS, AND WINDOWS has the sliding ones).
     DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm AT=CENTER TYPE=SECTIONAL`,
 
   gardens: `GARDENS
@@ -440,6 +449,17 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
 - INNER_THICKNESS <= BEARING_THICKNESS <= OUTER_THICKNESS, whether written or default (INVALID_THICKNESS_ORDER).
   A plan with thin outer walls lowers BEARING_THICKNESS too, even with no BEARING lines.
 - BEARING marks complete vertical X or horizontal Y grid lines as bearing.
+- COLUMN X=1 Y=2 stands where X line 1 crosses Y line 2, from floor to ceiling, and carries a bearing line: at least
+  one of the two must be in BEARING (COLUMN_NOT_ON_BEARING_LINE). It is centred on the crossing, WIDTH along X by
+  DEPTH along Y: ${COLUMN_SIZE}mm square unless written, DEPTH being WIDTH; SHAPE=ROUND is WIDTH across and takes no DEPTH. One
+  COLUMN to a crossing. It suits an open room over a bearing line with no wall on it:
+    GRID LINES_X=[4m,8m] LINES_Y=[3m,6m]
+    BEARING X=[1]
+    ROOM NAME=Living TYPE=LIVING X=[0,2] Y=[0,2]
+    COLUMN X=1 Y=1
+- In a wall a column is part of it. A room's sizes and area do not count it out.
+  A grid line a column stands on counts as used.
+- With storeys, COLUMN goes under the STOREY it stands on, and a column above needs a COLUMN line of its own.
 - Inner and bearing walls are centered on their grid lines.
 - An outer wall extends half the inner thickness inside, or half the bearing thickness on a bearing line.
   The rest extends outside: a 400mm outer wall with 100mm inner walls is 50mm inside the grid line and 350mm outside.
@@ -476,6 +496,16 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   Drawings show both jambs, the leaf open at 90 degrees, and the quarter circle it sweeps.
 - WALL form: HINGE is LEFT or RIGHT as seen from inside the named room (default LEFT). OPENING is INWARD or OUTWARD
   relative to the named room (default INWARD): an INWARD door on Hall_RIGHT swings into Hall.
+- DOOR LEAVES=2 is a double door: a pair of leaves, one hinged on each jamb, meeting in the middle, each half as wide
+  and sweeping its own, smaller quarter circle. A pair takes no HINGE. Pairs are 1.2-1.7m wide.
+- DOOR TYPE=SLIDING hangs on the face of the wall and slides along it; TYPE=POCKET slides into the wall. Neither
+  swings, so they take no HINGE and sweep no floor, but they need free wall beside the opening as long as the leaf is
+  wide, and the leaf is as wide as the opening (WIDTH). SLIDE=START|END is the end of the wall it slides toward to
+  open: START the low X or Y end (OFFSET 0), END the high one, as for AT. Without SLIDE it is the end with more free
+  wall. OPENING on a SLIDING door is the side of the wall its leaf hangs on, INWARD (the default) for the named room,
+  or the second of BETWEEN; a POCKET door takes no OPENING. LEAVES=2 slides half the door each way, with no SLIDE:
+    DOOR BETWEEN=[Hall,Pantry] WIDTH=800mm TYPE=POCKET SLIDE=END
+    DOOR BETWEEN=[Hall,Living] WIDTH=1.6m AT=CENTER TYPE=SLIDING LEAVES=2
 - A door in an inner wall belongs to both rooms. Declare it once, from either side, never from both.
 - Doors and openings are what connect rooms. Windows go in outer walls: walls to OUTSIDE or to a terrace.
 - WINDOW TALL=TRUE takes the glass down to the floor: a French window or a floor-to-ceiling pane, with no sill. It is
@@ -525,11 +555,28 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   is the worktop; it overhangs the base ${ISLAND_OVERHANG}mm on the stools' side for knees. The seats are ${STOOL_SEAT_HEIGHT}mm high and the
   stools reach ${STOOL_REACH}mm out from the worktop:
     ISLAND WALL=Kitchen_LEFT OFFSET=1.5m PADDING=1.6m WIDTH=1.8m STOOLS=FRONT
+- COOKTOP is a hob alone, usually 600mm wide; an OVEN is a cooker with its hob on top, or a built-in oven without
+  one where the same open space has a COOKTOP. A SINK or COOKTOP wholly inside a CABINET or an ISLAND, written on the
+  same wall, is set into its worktop: the two do not overlap, the unit is drawn as one plain top with it let in, and
+  the floor in front of the unit serves it. Give it the ISLAND's PADDING or a little more; in an ISLAND it is used from
+  the side away from the STOOLS, or the long side it is nearer to. On its own either is a base unit. One half in a
+  worktop, or two that overlap in it, is an overlap:
+    CABINET WALL=Kitchen_TOP OFFSET=0mm WIDTH=3.2m
+    SINK WALL=Kitchen_TOP OFFSET=300mm WIDTH=800mm
+    COOKTOP WALL=Kitchen_TOP OFFSET=2m WIDTH=600mm
+    ISLAND WALL=Kitchen_TOP OFFSET=500mm PADDING=1.6m WIDTH=2.4m STOOLS=FRONT
+    COOKTOP WALL=Kitchen_TOP OFFSET=1.4m PADDING=1.6m WIDTH=600mm
 - A SHOWER without a shape is a tray with its door along the front. QUADRANT=START|END (a curved door), PENTAGON
   (a door on the diagonal) and CORNER (two sliding doors meeting at the outer corner) stand in a room corner, entered
   across it: the end named is the one in the corner, so write OFFSET=0 for START, or OFFSET = wall length - WIDTH for
   END, with no PADDING. WIDTH x DEPTH is the tray; write DEPTH for an offset tray (QUADRANT WIDTH=1200mm DEPTH=800mm).
   WALK_IN=START|END has a fixed screen along its front and the open entry at the end named.
+- A BATHTUB without a shape is rectangular, its long side on its wall. QUADRANT=START|END (a curved front) and PENTAGON
+  (a straight front across the corner) are corner baths: the end named stands in the room's corner, as a corner
+  shower's does. WIDTH x DEPTH is the rectangle round it, and DEPTH is WIDTH unless written: write it for an offset
+  bath, longer along one wall:
+    BATHTUB WALL=Bath_TOP OFFSET=0 WIDTH=1.4m QUADRANT=START
+    BATHTUB WALL=Bath_TOP OFFSET=1.2m WIDTH=1.5m DEPTH=1m QUADRANT=END
 - TOILET TYPE=SQUAT is a squat pan (an Asian or Turkish toilet) set in the floor, its hooded end toward the wall, with
   a footrest on each side and a flush cistern high on the wall; SEATED, the default, is a toilet with a seat. WIDTH is
   the pan's, about ${SQUAT_TOILET.width}mm; DEPTH, as for a seated toilet ${FURNITURE_DEPTHS.TOILET}mm, takes the pan and the drain and pipe behind it.
@@ -547,7 +594,7 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
     SHOE_BENCH WALL=Hall_LEFT OFFSET=300mm WIDTH=1m
   Any other piece under HOOKS overlaps them.
 - WALL_CABINET is a run of kitchen wall units (upper cabinets), hung on the wall ${WALL_CABINET_BOTTOM}mm up (550mm over the worktop) to
-  ${FURNITURE_HEIGHTS.WALL_CABINET}mm, ${FURNITURE_DEPTHS.WALL_CABINET}mm deep. HOOD is a chimney cooker hood over an OVEN's hob: its canopy ${HOOD_BOTTOM}mm up (650mm over
+  ${FURNITURE_HEIGHTS.WALL_CABINET}mm, ${FURNITURE_DEPTHS.WALL_CABINET}mm deep. HOOD is a chimney cooker hood over an OVEN's hob or a COOKTOP: its canopy ${HOOD_BOTTOM}mm up (650mm over
   the hob), ${FURNITURE_DEPTHS.HOOD}mm deep, its chimney up to the ceiling. Neither takes floor, so they hang over the base units, the
   SINK and the OVEN on the same wall; plans draw them dashed:
     CABINET WALL=Kitchen_TOP OFFSET=0mm WIDTH=1.2m
@@ -557,7 +604,7 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
     HOOD WALL=Kitchen_TOP OFFSET=1.05m WIDTH=900mm
     WALL_CABINET WALL=Kitchen_TOP OFFSET=1.95m WIDTH=1.05m
   They overlap only tall furniture (${TALL_FURNITURE.join(", ")}) and each other. A HOOD hangs over the whole width of an
-  OVEN on its wall, and neither hangs in front of a window on its wall: stop the run at the window's edge.
+  OVEN or COOKTOP on its wall, and neither hangs in front of a window on its wall: stop the run at the window's edge.
 - MIRROR is a mirror on the wall, ${FURNITURE_DEPTHS.MIRROR}mm deep with its frame, its glass ${MIRROR_BOTTOM}mm up to ${FURNITURE_HEIGHTS.MIRROR}mm. It takes no floor, so it
   hangs over a basin (SINK), a CABINET or a DESK on the same wall; WIDTH is about the basin's. TALL=TRUE makes a
   full-length mirror, ${MIRROR_TALL_BOTTOM}mm to ${MIRROR_TALL_TOP}mm up, 400-600mm wide, with nothing standing in front of it. Plans draw a
@@ -636,6 +683,16 @@ ${roomRules}
 - A bed belongs in a bedroom, wet fixtures (TOILET, SHOWER, BATHTUB) in a wet room, a HEATER in a sauna, a CAR in a
   carport or GARAGE; anywhere else is MISPLACED_FIXTURE.`,
 
+  columns: `COLUMNS AND BEARING WALLS
+- A column is as solid as a wall: furniture on one is FURNITURE_OVERLAP, one in a clearance or a landing
+  CLEARANCE_BLOCKED, one in a door, opening or window COLUMN_IN_OPENING, and one where a SLIDING or POCKET leaf runs
+  SLIDING_DOOR_BLOCKED. Each gives the OFFSET that clears it. A ${COLUMN_SIZE}mm column stands 75mm out of a 100mm inner wall
+  on each side, so a piece in the corner beside one starts at OFFSET=75mm.
+- It stands in or on the edge of a room, a terrace or a void (COLUMN_OUTSIDE), never inside a stair (COLUMN_IN_STAIR).
+- On an upper storey it stands over a column, a bearing wall or an outer wall of the storey below (COLUMN_NOT_STACKED).
+  In a double-height room, write it on both storeys, the upper one in the VOID.
+- A bearing wall of an upper storey has a wall under it, or a column under each of its ends (BEARING_NOT_STACKED).`,
+
   stairs: `STAIRS
 - A flight needs at least ${STAIR_MIN_WIDTH}mm clear width, so a half-turn stair at least ${STAIR_MIN_WIDTH * 2 / 1000}m wide. Treads (goings) are at least
   ${STAIR_MIN_GOING}mm and risers at most ${STAIR_MAX_RISER}mm (STAIR_TOO_STEEP otherwise).
@@ -674,7 +731,14 @@ ${roomRules}
 
   doors: `DOORS AND WINDOWS
 - Leave the floor a door leaf sweeps clear: a door of WIDTH W sweeps a quarter circle of radius W - ${2 * DOOR_FRAME}mm (its leaf) on
-  the side it opens to (FURNITURE_IN_DOOR_SWING). Two leaves may not swing into the same floor (DOOR_SWINGS_COLLIDE).
+  the side it opens to (FURNITURE_IN_DOOR_SWING); each leaf of a pair (LEAVES=2) sweeps half that radius. Two doors may
+  not swing into the same floor (DOOR_SWINGS_COLLIDE).
+- A SLIDING or POCKET door of WIDTH W has W of free wall on the side it slides to, or W/2 on each side with LEAVES=2,
+  before the wall ends, another wall meets it, or another door, opening or window (SLIDING_DOOR_NO_WALL, which says
+  which end has room or where to move the door). Nothing stands or hangs within ${SLIDING_DOOR_REACH}mm of the wall where a SLIDING leaf
+  runs (SLIDING_DOOR_BLOCKED). Both keep the landing on each side, as any door.
+- A POCKET door is cut into a wall at least ${POCKET_MIN_WALL}mm thick (POCKET_WALL_TOO_THIN), never a bearing or an outer one, which would
+  have to span the opening and the pocket (POCKET_IN_BEARING_WALL): use TYPE=SLIDING there.
 - A window in a wall between two rooms is WINDOW_IN_INNER_WALL.
 - Nothing stands in front of a TALL=TRUE window: any furniture in its ${WINDOW_CLEARANCE}mm clearance is CLEARANCE_BLOCKED, not only
   tall furniture. Write CLEARANCE=0 on fixed glass that may have a sofa against it.
@@ -687,14 +751,20 @@ ${roomRules}
   furniture: `FURNITURE
 - A WARDROBE is never less than ${WARDROBE_MIN_DEPTH}mm deep; ${FURNITURE_DEPTHS.WARDROBE}mm is usual (WARDROBE_TOO_SHALLOW). Run a WARDROBE near a side
   wall right to it: an end that stops less than ${WARDROBE_WALL_GAP}mm short is WARDROBE_WALL_GAP.
-- A QUADRANT, PENTAGON or CORNER shower stands in a room corner (SHOWER_NOT_IN_CORNER).
+- A QUADRANT, PENTAGON or CORNER shower stands in a room corner (SHOWER_NOT_IN_CORNER), and so does a QUADRANT or
+  PENTAGON bath (BATH_NOT_IN_CORNER): the message gives the OFFSET that puts it there.
 - An ISLAND with STOOLS is at least ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep (ISLAND_TOO_SHALLOW); the default ${FURNITURE_DEPTHS.ISLAND}mm leaves a 600mm base.
   SEATS=n asks n x ${ISLAND_STOOL_SPACING}mm of WIDTH (ISLAND_TOO_MANY_STOOLS). Seat the side away from the kitchen run.
 - A TV_STAND keeps a ${FURNITURE_CLEARANCES.TV_STAND.depth}mm viewing zone in front; seat a sofa facing it about 2-3m from the screen: on the
   opposite wall, or on the same side with PADDING so it stands free.
 - HOOKS keep ${FURNITURE_CLEARANCES.HOOKS.depth}mm in front for the coats and someone taking one, and block a window like tall furniture.
-- WALL_CABINET and HOOD hang over the base units, the SINK and the OVEN, whose work aisle serves them. A HOOD that does not
-  hang over the whole width of an OVEN on its wall is HOOD_NOT_OVER_OVEN, and the message gives the OFFSET and WIDTH that
+- A SINK or COOKTOP half in the worktop of a CABINET or ISLAND is FURNITURE_OVERLAP, which gives the OFFSET and PADDING
+  that set it in. A COOKTOP has at least ${COOKTOP_LANDING.narrow}mm of worktop on one side and ${COOKTOP_LANDING.wide}mm on the other, to put hot pans down
+  and keep clear of a sink, tall units and walls, and on an ISLAND at least ${COOKTOP_BEHIND}mm behind its glass (COOKTOP_NO_LANDING);
+  the units beside it count as long as they touch. It never stands under a window on its wall (COOKTOP_UNDER_WINDOW):
+  put the SINK there. Fixed glass, written with CLEARANCE=0, is no window to open.
+- WALL_CABINET and HOOD hang over the base units, the SINK, the OVEN and the COOKTOP, whose work aisle serves them. A
+  HOOD that does not hang over the whole width of an OVEN or COOKTOP on its wall is HOOD_NOT_OVER_OVEN, and the message gives the OFFSET and WIDTH that
   centre it; either one in front of a window on its wall is HANGS_OVER_WINDOW. Doors still sweep and land under them, and
   curtains still hang there.
 - A MIRROR hangs over a SINK, a CABINET or a DESK and overlaps only tall furniture and other hung pieces; a TALL=TRUE
@@ -731,11 +801,11 @@ ${showerTable}
   its length back from the nose. These strips do not meet round its corners. Carport posts may not stand in them.
 - A single BED (WIDTH under ${DOUBLE_BED_WIDTH}mm) keeps its side clearance on one end only: the one with more free wall
   beside it. Push it into a corner and it is used from its open side.
-- Kitchen units (CABINET, SINK, OVEN, FRIDGE, DISHWASHER, WASHER) on perpendicular walls meet in the corner of an L
+- Kitchen units (CABINET, SINK, OVEN, COOKTOP, FRIDGE, DISHWASHER, WASHER) on perpendicular walls meet in the corner of an L
   and do not block each other's clearance; nor do two WARDROBEs (an L of rails in a walk-in wardrobe). Units facing
   each other across a galley do: keep 1m between them.
 - DOOR and OPENING keep a landing ${PASSAGE_CLEARANCE}mm deep and as wide as the opening on each side that has a space.
-  On the side a DOOR swings into, the landing is at least as deep as the leaf is wide, so it covers the leaf's swing.
+  On the side a hinged DOOR swings into, the landing is at least as deep as the leaf is wide, so it covers the swing.
 - WINDOW keeps ${WINDOW_CLEARANCE}mm in front of it free of tall furniture (${TALL_FURNITURE.join(", ")}), to let in light and reach it.
   Low furniture such as a desk, a bed, a sofa, a TV stand or a counter may stand under a window, but not in front of a
   TALL=TRUE window, which reaches the floor: its clearance is kept free of all furniture.
@@ -749,7 +819,7 @@ ${showerTable}
   and with storeys TOTAL_AREA; STOREY ELEVATION, AREA; ROOM INNER_DIMENSIONS, AREA, ACCESS (spaces reached through its
   doors and openings); STAIR INNER_DIMENSIONS, RISERS, RISER, GOING (tread depth), ACCESS; VOID INNER_DIMENSIONS, AREA; PLAN OUTER_DIMENSIONS
   (after the turn) and AREA (net, all storeys); DOOR and
-  OPENING CONNECTS, SWINGS_INTO, and for BETWEEN also WALL, OFFSET, HINGE, OPENING; furniture DEPTH.
+  OPENING CONNECTS, SWINGS_INTO, and for BETWEEN also WALL, OFFSET, HINGE, OPENING, SLIDE (those the door has); furniture DEPTH.
 - A TERRACE's AREA (a carport's too) is its ground's: past its grid lines on its open edges, up to the house wall. Terraces, carports, voids and stairwells are not in
   the net area, a STOREY's AREA or TOTAL_AREA.
 - OUTER_DIMENSIONS is the size of the house: the rectangle round its outer walls' outer faces, on all storeys, without
@@ -788,9 +858,13 @@ check --strict exits with an error when there are warnings.`,
 - Saunas: ${SAUNA_SOURCE}.
 - Pools: ${POOL_SOURCE}.
 - Garages: ${GARAGE_SOURCE}.
+- Sliding and pocket doors: ${SLIDING_DOOR_SOURCE}.
 - Plots: ${PLOT_SOURCE}.
 - Gardens: ${GARDEN_SOURCE}.
-- Kitchen islands: ${ISLAND_SOURCE}.`
+- Kitchen islands: ${ISLAND_SOURCE}.
+- Cooktops: ${COOKTOP_SOURCE}.
+- Corner baths: ${BATH_SOURCE}.
+- Columns: ${COLUMN_SOURCE}.`
 };
 
 export const PLANDL_GUIDE = `PlanDL ${SPEC_VERSION} guide\n\n${GUIDE_INTRO}\n\n${Object.values(GUIDE).join("\n\n")}\n`;
@@ -835,9 +909,9 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [LANGUAGE.version, LANGUAGE.lexical, LANGUAGE.definitions]),
   section("grid", "Grid, rooms and names", "GRID lines and indices, rooms and terraces as cells, NAME and LABEL",
     [LANGUAGE.gridRooms, LANGUAGE.names]),
-  section("walls", "Walls and wall coordinates", "wall thicknesses, DEFAULT, BEARING, a terrace's ground, Name_SIDE and OFFSET",
-    [LANGUAGE.walls, LANGUAGE.wallCoordinates]),
-  section("doors-windows", "Doors, openings and windows", "doors, openings, leaves, tall and French windows, curtains; swing checks",
+  section("walls", "Walls and wall coordinates", "wall thicknesses, DEFAULT, BEARING, COLUMN, a terrace's ground, Name_SIDE and OFFSET",
+    [LANGUAGE.walls, LANGUAGE.wallCoordinates], [GUIDE.columns]),
+  section("doors-windows", "Doors, openings and windows", "hinged, double, sliding and pocket doors, openings, French windows, curtains; checks",
     [LANGUAGE.doors], [GUIDE.doors]),
   section("furniture", "Furniture", "each furniture type's parameters: beds, sofas, tables, islands, showers, kitchen units; checks",
     [LANGUAGE.furniture], [GUIDE.furniture]),
@@ -932,7 +1006,7 @@ SYNTAX
 - Values are bare words (a letter or _, then letters, digits, _ and -: Bed-2), "double-quoted text", numbers and
   arrays [a,b]. Lengths take mm, cm or m (unitless is mm), areas sqm; grid indices are plain integers.
 - INFER marks the properties after it as computed facts, which check compares with its own and plandl infer writes.
-  Leave them out when writing a plan.
+  Leave them out of a new plan.
 
 ${LANGUAGE.definitions}
 Room types: ${ROOM_TYPES.join(", ")}.
@@ -965,7 +1039,8 @@ DOORS, OPENINGS AND WINDOWS
 - OPENING BETWEEN=[Living,Kitchen] WIDTH=1.2m is a doorway with no door. Every room needs a door or opening, and the
   plan needs a door from OUTSIDE.
 - A door's WIDTH is the opening in the wall: its leaf is WIDTH - ${2 * DOOR_FRAME}mm and sweeps a quarter circle that wide, which
-  furniture must keep out of. Entrances are 900-1000mm, room doors 800-900mm.
+  furniture must keep out of. Entrances are 900-1000mm, room doors 800-900mm. LEAVES=2 is a double door;
+  TYPE=SLIDING slides along the wall beside it, POCKET into it.
 - WINDOW WALL=Living_TOP OFFSET=1.5m WIDTH=2m goes in an outer wall (to OUTSIDE or a terrace), never between rooms.
 
 FURNITURE
@@ -982,7 +1057,7 @@ FURNITURE
 ROOM TYPES
 TYPE is optional. plandl check holds a typed room to its type's rules; an untyped room gets only geometric checks.
 ${roomRules}
-A type with no window rule, such as BATHROOM or WC, needs no window. A typed room should not be entered only
+A type with no window rule (BATHROOM, WC) needs no window. A typed room should not be entered only
 through a bathroom, WC, kitchen or bedroom, nor a BATHROOM or WC off a KITCHEN. A TOILET, SHOWER or BATHTUB goes
 in a BATHROOM or WC, a BED in a BEDROOM.
 

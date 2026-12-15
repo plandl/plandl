@@ -116,16 +116,17 @@ Keep the houses in the site's folder (or below it); `check` finds them by hash a
 Multi-storey houses use `STOREY` lines and `STAIR`; `png` draws the storeys side by side, or one with
 `--storey`. A `ROOF` line under a storey sets its roof in 3D (`TYPE=HIP|GABLE|SHED|FLAT`, `PITCH`, `OVERHANG`,
 `DOWN`, `GABLES=[Room_SIDE,...]`); without one it is hipped at 35°. `ROOF OVER=Terrace` roofs a terrace on posts
-(a veranda: a lean-to falling away from the house unless `TYPE=FLAT|HIP|GABLE`); keep doors and furniture clear of its posts. The sections (`npx -y plandl spec <section>`) cover storeys and stairs, MERGE (L-shaped rooms), carports (`TERRACE TYPE=CARPORT`
+(a veranda: a lean-to falling away from the house unless `TYPE=FLAT|HIP|GABLE`); keep doors and furniture clear of its posts. A `COLUMN X=1 Y=2 [WIDTH=250mm] [SHAPE=ROUND]` stands where two grid lines cross, at least one of them in `BEARING`,
+and is as solid as a wall. The sections (`npx -y plandl spec <section>`) cover storeys and stairs, MERGE (L-shaped rooms), carports (`TERRACE TYPE=CARPORT`
 with a `CAR`), garages (`ROOM TYPE=GARAGE` with `DOOR ... TYPE=SECTIONAL|ROLLER|TILT`), saunas (`ROOM TYPE=SAUNA`
 with a `BENCH`, in two tiers there, 1050mm deep (`TIERS=1|2|3`), and a `HEATER`, its door opening outward), pools (`POOL` on a terrace), gardens (a fenced `PLOT` with
 `GATE` and `WALKWAY`, `FENCE=OPEN` or `FENCE_BOTTOM=OPEN` for a see-through fence; `TREE`, `BUSH`, `FLOWERS` placed
 from its fence, `WALL=Garden_TOP`, trees `TYPE=CONIFER|BIRCH|FRUIT|PALM`, bushes `TYPE=EVERGREEN|FLOWERING`; `BARBECUE` on a terrace or the plot), round and oval tables
-(`TABLE SHAPE=ROUND|OVAL`), floor-length windows (`WINDOW ... TALL=TRUE`, nothing may stand in front; add `OPENING=INWARD|OUTWARD` for French windows that open like doors, a pair unless `LEAVES=1 HINGE=LEFT|RIGHT`), curtains (`WINDOW ... CURTAINS=TRUE`, which
+(`TABLE SHAPE=ROUND|OVAL`), floor-length windows (`WINDOW ... TALL=TRUE`, nothing may stand in front; add `OPENING=INWARD|OUTWARD` for French windows that open like doors, a pair unless `LEAVES=1 HINGE=LEFT|RIGHT`), double doors (`DOOR ... LEAVES=2`), sliding and pocket doors (`DOOR ... TYPE=SLIDING|POCKET SLIDE=START|END`, no swing, but free wall as wide as the door on that side, and a pocket only in an inner wall that is not bearing), curtains (`WINDOW ... CURTAINS=TRUE`, which
 keep the floor under them clear), counter stools at
 a kitchen island (`ISLAND ... STOOLS=FRONT|BACK [SEATS=n]`), coat `HOOKS` over a `SHOE_BENCH` in the hall, kitchen
-wall units (`WALL_CABINET`) and a cooker `HOOD` over the `OVEN`, written on the same wall as the base units under them
+wall units (`WALL_CABINET`) and a cooker `HOOD` over the `OVEN` or `COOKTOP` (a hob; a `SINK` or `COOKTOP` written inside a `CABINET` or `ISLAND` on the same wall is set into its worktop), written on the same wall as the base units under them
 (they take no floor, but never hang over a window), a `MIRROR` over a basin or `MIRROR ... TALL=TRUE` full length
-(never over a window or a doorway on its wall), a squat toilet (`TOILET ... TYPE=SQUAT`, 800mm clear beside and
+(never over a window or a doorway on its wall), a corner bath (`BATHTUB ... QUADRANT=START|END` curved, `PENTAGON=` straight across, the named end in the room's corner), a squat toilet (`TOILET ... TYPE=SQUAT`, 800mm clear beside and
 500mm in front), and every furniture type. Enter a stair at its foot and leave it at its head: an opening in the side of a flight counts only
 beside its first or last step (`STAIR_WRONG_END`).

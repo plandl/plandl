@@ -66,6 +66,7 @@ export const FURNITURE_HEIGHTS: Readonly<Record<FurnitureType, number>> = Object
   SINK: 900,
   FRIDGE: 1850,
   OVEN: 900,
+  COOKTOP: 900,
   /** The top of a cooker hood's canopy, from HOOD_BOTTOM; its chimney runs on up to the ceiling. */
   HOOD: 1700,
   SOFA: 850,
