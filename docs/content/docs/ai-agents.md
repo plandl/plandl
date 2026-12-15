@@ -31,9 +31,9 @@ A plugin updates when a new version of the `plandl` package is released.
 
 ## Reading the specification
 
-The whole specification is about 72 KB. That is too much for one read: Claude Code, for one, saves a tool result that large to a file and the agent has to search it. So an agent reads it in parts:
+The whole specification is about 88 KB. That is too much for one read: Claude Code, for one, saves a tool result that large to a file and the agent has to search it. So an agent reads it in parts:
 
-- `npx plandl spec` prints the **core**, about 14 KB. It has the syntax, every line a plan can hold with its parameters, the essentials of the grid, walls, doors, windows, furniture and room types, an example plan that checks clean, and the workflow. That is enough to write a simple plan. The core ends with an index of sections, each with its size.
+- `npx plandl spec` prints the **core**, about 15 KB. It has the syntax, every line a plan can hold with its parameters, the essentials of the grid, walls, doors, windows, furniture and room types, an example plan that checks clean, and the workflow. That is enough to write a simple plan. The core ends with an index of sections, each with its size.
 - `npx plandl spec <section>` prints one **section**, for the topics the plan needs. Some sections cover a topic: `storeys-stairs`, `roofs`, `furniture`, `doors-windows`, `gardens`. Others cover the checks: `room-types`, `defaults` (standard sizes), `clearances`, and `checks`, which lists every warning code. A topic's section gives the language's lines, then the guide's rules and checks for them.
 - `npx plandl spec --all` prints the whole language, then the whole guide.
 
