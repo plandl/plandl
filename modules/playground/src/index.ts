@@ -1,4 +1,4 @@
-import { resolvePlan } from "@plandl/core/internal";
+import { diagnosticsByLine, resolvePlan } from "@plandl/core/internal";
 import { highlightPlandl, orientSource, parsePlan } from "@plandl/core/internal";
 import { parseGridLabels, renderSvg } from "@plandl/svg";
 import { connectUnitsButtons, createControls, gridPreference, issuesPreference, onUnitsChange, PlanStage, planControls, setGridPreference, setIssuesPreference, showUnits, syncStoreyPicker, unitsPreference } from "@plandl/viewer/internal";
@@ -80,7 +80,8 @@ if (editor && preview && status && diagnostics) {
 
     const { storeySelect, storeyLabel } = controls ?? {};
     const storey = storeySelect && storeyLabel ? syncStoreyPicker(storeySelect, storeyLabel, plan, stage?.threeD) : undefined;
-    const warnings = plan.diagnostics.filter((diagnostic) => diagnostic.severity === "warning");
+    // In source order, as plandl check and --issues number them.
+    const warnings = diagnosticsByLine(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "warning"));
     const marked = controls?.issues?.checked ?? true;
     (stage?.drawing ?? preview).innerHTML = renderSvg(plan, { ...(marked ? { issues: warnings } : {}), grid: controls?.grid.checked ?? true, gridLabels, clearances: controls?.clearances.checked ?? false, labels: controls?.labels.checked ?? true, storey, keepGridSpace: true, units, ...stage?.svgOptions(plan) });
     stage?.show(plan, storey);
