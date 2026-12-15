@@ -3,7 +3,7 @@
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
 import { describeColumn } from "./column.js";
-import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, benchTierDepths, benchTiers, defaultDepth, LEAF_BEFORE_DOORWAY, lowerTiersDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SLIDING_DOOR_REACH, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
+import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, benchTierDepths, benchTiers, clearanceRule, defaultDepth, LEAF_BEFORE_DOORWAY, lowerTiersDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SLIDING_DOOR_REACH, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
@@ -102,7 +102,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   NO_WINDOW: "a LIVING, KITCHEN, DINING, BEDROOM or OFFICE room has no window in an outer wall",
   WINDOW_IN_INNER_WALL: "a window is in a wall between two rooms",
   MISSING_FIXTURE: "a typed room lacks its required fixtures",
-  MISPLACED_FIXTURE: "a toilet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, a car anywhere but a carport or garage, a heater outside a sauna, a pool in a typed room or a carport, a tree, bush or flower bed anywhere but the plot's land, a barbecue indoors or under a roof over a carport or terrace, a mirror on a terrace, or furniture not made for outdoors on the plot",
+  MISPLACED_FIXTURE: "a toilet, bidet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, a car anywhere but a carport or garage, a heater outside a sauna, a pool in a typed room or a carport, a tree, bush or flower bed anywhere but the plot's land, a barbecue indoors or under a roof over a carport or terrace, a mirror on a terrace, or furniture not made for outdoors on the plot",
   ROOM_TOO_SMALL: "a typed room is below its minimum area or width",
   CARPORT_TOO_SMALL: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car`,
   CARPORT_NO_ENTRY: `a carport has no edge to the outside with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts`,
@@ -164,7 +164,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   INFER_MISMATCH: "a value written after INFER differs from what the compiler computes"
 };
 
-const WET_FIXTURES: readonly FurnitureType[] = ["TOILET", "SHOWER", "BATHTUB"];
+const WET_FIXTURES: readonly FurnitureType[] = ["TOILET", "BIDET", "SHOWER", "BATHTUB"];
 /**
  * Units that stand in runs along the walls and meet in corners: kitchen and laundry units, and wardrobes (an L of
  * rails in a walk-in wardrobe). Two units of one run on perpendicular walls do not block each other's clearance.
@@ -191,6 +191,14 @@ function hangsOver(a: ResolvedFurniture, b: ResolvedFurniture): boolean {
   const hungA = WALL_HUNG.includes(a.type);
   if (hungA === WALL_HUNG.includes(b.type)) return false;
   return !TALL_FURNITURE.includes((hungA ? b : a).type);
+}
+
+/** How to clear the floor beside a BIDET of a piece that stands in it: on the same wall, the OFFSET that moves one along. */
+function besideBidet(bidet: ResolvedFurniture, other: ResolvedFurniture, end: FurnitureEnd, depth: number): string {
+  const why = ` A bidet needs ${mm(bidet.width + 2 * depth)} clear, centred on it, to sit astride it: `;
+  if (other.wall !== bidet.wall) return `${why}keep ${other.type} ${mm(depth)} away from its side.`;
+  const [low, high] = end === "START" ? [other, bidet] : [bidet, other];
+  return `${why}keep ${other.type} ${mm(depth)} away from its side, with ${high.type} OFFSET at least ${mm(low.offset + low.width + depth)}.`;
 }
 
 function rectangle(minX: number, minY: number, maxX: number, maxY: number): Point[] {
@@ -2094,7 +2102,9 @@ function checkCollisions(plan: ResolvedPlan): void {
           ? ` Tall furniture in front of a window blocks the light and the reach to open it; keep ${other.type} ${mm(first.depth)} away from it.`
           : stools && first.where === stools.side
             ? ` The island's stools stand there, with room to walk past behind them: move ${other.type} ${mm(first.depth)} clear of the worktop's edge, or seat them on the other side with STOOLS=${stools.side === "FRONT" ? "BACK" : "FRONT"}.`
-            : "";
+            : owner.item?.type === "BIDET" && (first.where === "START" || first.where === "END")
+              ? besideBidet(owner.item, other, first.where, first.depth)
+              : "";
       warn(
         plan,
         "CLEARANCE_BLOCKED",
@@ -2181,9 +2191,9 @@ function checkCollisions(plan: ResolvedPlan): void {
       if (!hit) continue;
       const { ahead, side, width, face, low, reach } = hit;
       // A toilet's activity space is wider than the toilet, centred on it: a side wall cutting it off says how far to
-      // move the toilet along its wall. A squat toilet's strip beside that end has said so already.
-      const cutEnd: FurnitureEnd | undefined = owner.item?.type === "TOILET" && clearance.where === "FRONT" && ahead === Infinity ? (low <= 1 ? "START" : "END") : undefined;
-      if (cutEnd && owner.item!.toiletType === "SQUAT" && intoWall.has(cutEnd)) continue;
+      // move the toilet along its wall. A squat toilet's or a bidet's strip beside that end has said so already.
+      const cutEnd: FurnitureEnd | undefined = (owner.item?.type === "TOILET" || owner.item?.type === "BIDET") && clearance.where === "FRONT" && ahead === Infinity ? (low <= 1 ? "START" : "END") : undefined;
+      if (cutEnd && clearanceRule(owner.item!).beside && intoWall.has(cutEnd)) continue;
       const problem = ahead !== Infinity
         ? `but a wall is ${mm(Math.max(0, ahead))} away`
         : `${mm(width)} wide, but a wall cuts ${mm(side)} off its side`;
@@ -2199,8 +2209,8 @@ function checkCollisions(plan: ResolvedPlan): void {
             : `move it ${mm(clearance.depth - face)} further from that wall, `}or seat them on the other side with STOOLS=${stoolSide.side === "FRONT" ? "BACK" : "FRONT"}.`
         : cutEnd
           ? ` Its activity space is ${mm(width)} wide, centred on it: make OFFSET ${cutEnd === "START" ? `at least ${mm(owner.item!.offset + reach.low)}` : `at most ${mm(Math.max(0, owner.item!.offset - (width - reach.high)))}`}.`
-        : owner.item?.toiletType === "SQUAT" && (clearance.where === "START" || clearance.where === "END") && ahead !== Infinity
-          ? ` A squat toilet needs room beside it to squat, ${mm(owner.item.width + 2 * clearance.depth)} wide in all, centred on it: make OFFSET ${clearance.where === "START"
+        : owner.item && clearanceRule(owner.item).beside && (clearance.where === "START" || clearance.where === "END") && ahead !== Infinity
+          ? ` ${owner.item.type === "BIDET" ? "A bidet needs room on both sides to sit astride it" : "A squat toilet needs room beside it to squat"}, ${mm(owner.item.width + 2 * clearance.depth)} wide in all, centred on it: make OFFSET ${clearance.where === "START"
             ? `at least ${mm(owner.item.offset + clearance.depth - face)}`
             : `at most ${mm(Math.max(0, owner.item.offset - (clearance.depth - face)))}`}.`
         : owner.item?.tiers && clearance.where === "FRONT" && ahead !== Infinity

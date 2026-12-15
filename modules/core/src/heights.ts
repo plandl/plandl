@@ -75,6 +75,8 @@ export const FURNITURE_HEIGHTS: Readonly<Record<FurnitureType, number>> = Object
   TABLE: 750,
   ISLAND: 900,
   TOILET: 400,
+  /** The rim of a wall-hung bidet (makers draw it 400-430mm up); its underside is BIDET_BOTTOM up. */
+  BIDET: 400,
   SHOWER: 2000,
   BATHTUB: 550,
   WARDROBE: 2100,
@@ -127,6 +129,9 @@ export const HOOD_BOTTOM = 1550;
 export const MIRROR_BOTTOM = 1150;
 export const MIRROR_TALL_BOTTOM = 300;
 export const MIRROR_TALL_TOP = 2000;
+
+/** A BIDET hangs on the wall: its underside is this far off the floor, mm (makers' drawings: 80, 100 and 145mm). */
+export const BIDET_BOTTOM = 100;
 
 /** TREE: the underside of its crown, high enough to sit and walk beneath, mm. */
 export const TREE_CROWN_BASE = 2200;

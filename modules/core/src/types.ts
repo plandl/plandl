@@ -182,6 +182,7 @@ export const FURNITURE_TYPES = [
   "TABLE",
   "ISLAND",
   "TOILET",
+  "BIDET",
   "SHOWER",
   "BATHTUB",
   "WARDROBE",
