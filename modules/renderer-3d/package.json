@@ -42,11 +42,12 @@
     "!dist/.tsbuildinfo"
   ],
   "dependencies": {
-    "@plandl/core": "0.8.0"
+    "@plandl/core": "0.8.0",
+    "earcut": "3.0.2"
   },
   "peerDependencies": {
-    "three": "^0.187.0",
-    "@types/three": "^0.187.0"
+    "@types/three": "^0.187.0",
+    "three": "^0.187.0"
   },
   "peerDependenciesMeta": {
     "@types/three": {
@@ -54,6 +55,7 @@
     }
   },
   "devDependencies": {
+    "@types/earcut": "3.0.0",
     "@types/three": "0.187.0",
     "three": "0.187.0"
   },
