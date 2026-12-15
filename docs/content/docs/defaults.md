@@ -99,7 +99,7 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `CABINET` | 600mm | any; kitchen base units 600mm each |
 | `WALL_CABINET` | 350mm | any; wall units 300–1000mm each, usually 600mm, in a run over the base units; 300–350mm deep (US wall cabinets 12in, 305mm; IKEA METOD 370mm with doors) |
 | `SINK` | 600mm | 600–1000mm |
-| `FRIDGE` | 700mm | 600–700mm |
+| `FRIDGE` | 600mm | 600–700mm |
 | `OVEN` | 600mm | 600mm |
 | `COOKTOP` | 600mm | 600mm, 750–900mm with five zones, 300mm with two; set into a `CABINET` or an `ISLAND`, or a unit of its own |
 | `HOOD` | 500mm | 600–900mm (600, 700 and 900mm hoods are standard); at least as wide as the `OVEN` (hob) or `COOKTOP` under it; a chimney hood is 450–500mm deep |

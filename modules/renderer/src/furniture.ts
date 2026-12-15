@@ -522,11 +522,13 @@ function tvStand(width: number, height: number): string {
   return shapes.join("");
 }
 
+/** A fridge from above: its body plain against the wall (y = 0), its door a shaded strip along the front with a handle. */
 function fridge(width: number, height: number): string {
+  const door = height * 0.16;
   return [
     rect(0, 0, width, height),
-    rect(0, 0, width, height * 0.22, FILLED_DETAIL),
-    line(width * 0.75, height * 0.4, width * 0.75, height * 0.85)
+    rect(0, height - door, width, door, FILLED_DETAIL),
+    line(width * 0.66, height - door * 1.7, width * 0.88, height - door * 1.7)
   ].join("");
 }
 
