@@ -8,7 +8,9 @@ import {
   DOUBLE_BED_WIDTH,
   tableChairs,
   FURNITURE_CLEARANCES,
-  FURNITURE_DEPTHS,
+  clearanceRule,
+  benchTiers,
+  defaultDepth,
   ROUND_PLANTS,
   TREE_TRUNK,
   NIGHTSTAND_WIDTH,
@@ -31,13 +33,18 @@ import { layOutFlights, winderCount } from "./stairs.js";
 import { showerGeometry } from "./shower.js";
 import { tableGeometry } from "./table.js";
 import { ISLAND_SEATING_CLEARANCE, islandSeats } from "./island.js";
+import { bathGeometry, CORNER_BATH_CLEARANCE } from "./bath.js";
+import { COLUMN_SIZE, columnOutline } from "./column.js";
+import { boxIn, insetFacing, worktopUnit } from "./worktop.js";
+import type { WorktopInset } from "./worktop.js";
 import type { LocalPoint } from "./shower.js";
 import { analyzePlan } from "./analyze.js";
+import { slideRoom } from "./sliding.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 import { didYouMean } from "./names.js";
 import { defaultPitch } from "./roofs.js";
-import type { GableWall, OutlineEdge, ResolvedOutline, ResolvedRoof, ResolvedTerraceRoof, RoofDefinition, RoofType } from "./types.js";
+import type { GableWall, GarageDoorType, OutlineEdge, ResolvedOutline, ResolvedRoof, ResolvedTerraceRoof, RoofDefinition, RoofType } from "./types.js";
 import type {
   Definition,
   Diagnostic,
@@ -51,6 +58,7 @@ import type {
   PlanDocument,
   Point,
   ResolvedClearance,
+  ResolvedColumn,
   ResolvedConnection,
   ResolvedFurniture,
   ResolvedGrid,
@@ -258,7 +266,7 @@ function furnitureClearance(
   override: number | undefined,
   room: { start: number; end: number }
 ): ResolvedClearance[] {
-  const rule = FURNITURE_CLEARANCES[furniture.type];
+  const rule = clearanceRule(furniture);
   const [origin, alongEnd, , inwardEnd] = furniture.footprint as [Point, Point, Point, Point];
   const along = { x: (alongEnd.x - origin.x) / furniture.width, y: (alongEnd.y - origin.y) / furniture.width };
   const inward = { x: (inwardEnd.x - origin.x) / furniture.depth, y: (inwardEnd.y - origin.y) / furniture.depth };
@@ -305,6 +313,13 @@ function furnitureClearance(
       .map((piece) => ({ where: piece.where, depth: depths[piece.where], area: piece.area.map(({ a, d }) => at(a, d)) }));
   }
   const result: ResolvedClearance[] = [];
+  // A squat pan: the activity space's width runs on back beside it to the wall. These come first, so a side wall is
+  // reported where it stands, beside the pan.
+  const beside = rule.beside && front > 0 ? ((rule.minWidth ?? 0) - width) / 2 : 0;
+  if (beside > EPSILON && start === 0 && end === 0) {
+    result.push({ where: "START", depth: beside, area: edgeRectangle(at(0, 0), at(0, itemDepth), back(along), beside) });
+    result.push({ where: "END", depth: beside, area: edgeRectangle(at(width, 0), at(width, itemDepth), along, beside) });
+  }
   if (front > 0) {
     const frontWidth = Math.max(width, rule.minWidth ?? 0);
     const from = (width - frontWidth) / 2;
@@ -1012,6 +1027,36 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (wall) plan.walls.push(wall);
   }
 
+  // COLUMN: where two grid lines cross, one of them bearing.
+  const columns: ResolvedColumn[] = [];
+  for (const definition of document.definitions) {
+    if (definition.kind !== "column") continue;
+    const problems = diagnostics.length;
+    const xIndex = gridIndex(definition.x, countX, "COLUMN X", diagnostics);
+    const yIndex = gridIndex(definition.y, countY, "COLUMN Y", diagnostics);
+    const width = definition.width ? length(definition.width, "COLUMN WIDTH", diagnostics) : COLUMN_SIZE;
+    const depth = definition.depth ? length(definition.depth, "COLUMN DEPTH", diagnostics) : width;
+    if (diagnostics.length > problems) continue;
+    const at = { x: x[xIndex]!, y: y[yIndex]! };
+    const twin = columns.find((column) => column.x === xIndex && column.y === yIndex);
+    if (twin) {
+      report(diagnostics, "DUPLICATE_COLUMN", `A COLUMN already stands at X=${xIndex} Y=${yIndex}, on line ${twin.location.line}. Remove one of them.`, definition.location);
+      continue;
+    }
+    if (!bearingX.has(xIndex) && !bearingY.has(yIndex)) {
+      const metres = (value: number): string => `${Number((value / 1000).toFixed(3))}m`;
+      report(
+        diagnostics,
+        "COLUMN_NOT_ON_BEARING_LINE",
+        `COLUMN X=${xIndex} Y=${yIndex} stands where X line ${xIndex} (${metres(at.x)}) crosses Y line ${yIndex} (${metres(at.y)}), and neither line is in BEARING. A column carries a bearing line: add BEARING X=[${xIndex}] or BEARING Y=[${yIndex}]${context.storey === undefined ? "" : " above the first STOREY line"}.`,
+        definition.location
+      );
+      continue;
+    }
+    columns.push({ x: xIndex, y: yIndex, at, width, depth, ...(definition.shape ? { shape: definition.shape } : {}), outline: columnOutline(at, width, depth, definition.shape === "ROUND"), location: definition.location });
+  }
+  if (columns.length > 0) plan.columns = columns;
+
   // ROOF OVER: a roof over a terrace (a veranda, a covered patio, a porch) or a carport, on posts like a carport's.
   const roofsOver = new Map<string, { definition: RoofDefinition; type: RoofType; pitch: number; overhang: number }>();
   for (const definition of document.definitions) {
@@ -1166,9 +1211,10 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const padding = definition.padding ? length(definition.padding, `${type} PADDING`, diagnostics, true) : 0;
     const width = length(definition.width, `${type} WIDTH`, diagnostics);
     const tableShape = type === "TABLE" ? definition.shape : undefined;
+    const tiers = benchTiers(type, definition.tiers, undefined);
     const depth = definition.depth
       ? length(definition.depth, `${type} DEPTH`, diagnostics)
-      : tableShape === "ROUND" || ROUND_PLANTS.includes(type) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : FURNITURE_DEPTHS[type];
+      : tableShape === "ROUND" || ROUND_PLANTS.includes(type) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : defaultDepth(type, tiers);
     const edge = plotEdge(side);
     const along = edge.high - edge.low;
     const deep = edge.horizontal ? land.bounds.maxY - land.bounds.minY : land.bounds.maxX - land.bounds.minX;
@@ -1230,6 +1276,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(tableShape ? { shape: tableShape } : {}),
       ...(definition.steps ? { steps: definition.steps } : {}),
       ...(definition.plantType ? { plantType: definition.plantType } : {}),
+      ...(tiers > 1 ? { tiers } : {}),
       location: definition.location
     };
     if (tableShape) {
@@ -1509,9 +1556,11 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const padding = definition.padding ? length(definition.padding, `${definition.furnitureType} PADDING`, diagnostics, true) : 0;
     const width = length(definition.width, `${definition.furnitureType} WIDTH`, diagnostics);
     const tableShape = definition.furnitureType === "TABLE" ? definition.shape : undefined;
+    // A BENCH in a SAUNA has two tiers unless TIERS says otherwise, and its DEPTH covers them all.
+    const tiers = benchTiers(definition.furnitureType, definition.tiers, room.roomType);
     const depth = definition.depth
       ? length(definition.depth, `${definition.furnitureType} DEPTH`, diagnostics)
-      : tableShape === "ROUND" || ROUND_PLANTS.includes(definition.furnitureType) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : FURNITURE_DEPTHS[definition.furnitureType];
+      : tableShape === "ROUND" || definition.corner || ROUND_PLANTS.includes(definition.furnitureType) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : defaultDepth(definition.furnitureType, tiers);
     // A round top is as deep as it is wide; an oval one is longer along its wall than it is deep.
     if (tableShape === "ROUND" && Math.abs(depth - width) > EPSILON) {
       report(diagnostics, "INVALID_PARAMETER", `A ROUND TABLE is WIDTH across both ways, but its DEPTH ${mmText(depth)} differs from its WIDTH ${mmText(width)}. Leave DEPTH out, or write SHAPE=OVAL for a table longer than it is deep.`, definition.location);
@@ -1654,13 +1703,15 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(definition.steps ? { steps: definition.steps } : {}),
       ...(definition.plantType ? { plantType: definition.plantType } : {}),
       ...(definition.furnitureType === "MIRROR" && definition.tall ? { tall: true } : {}),
+      ...(definition.furnitureType === "TOILET" && definition.toiletType ? { toiletType: definition.toiletType } : {}),
+      ...(tiers > 1 ? { tiers } : {}),
       ...(definition.stools ? { stools: { side: definition.stools, count: definition.seats?.value ?? islandSeats(width) } } : {}),
       location: definition.location
     };
     const roomType = segment.room.roomType ?? room.roomType;
     const standardClearance = definition.furnitureType === "SINK" && roomType && BASIN_ROOMS.includes(roomType)
       ? BASIN_CLEARANCE
-      : FURNITURE_CLEARANCES[definition.furnitureType].depth;
+      : clearanceRule({ type: definition.furnitureType, toiletType: definition.toiletType }).depth;
     const override = definition.clearance
       ? length(definition.clearance, `${definition.furnitureType} CLEARANCE`, diagnostics, true)
       : undefined;
@@ -1668,11 +1719,13 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     // the end of the furthest stretch it reaches.
     const reached = fitted ? segment : segments.filter((other) => other.start < alongEnd - EPSILON).reduce((far, other) => other.end > far.end ? other : far, segment);
     const wallLength = reached.end - segment.start;
-    if (definition.enclosure) {
-      // A shaped shower: its tray's outline, and the activity space in front of its entry only.
-      const { shape, at } = definition.enclosure;
-      resolved.enclosure = { shape, at };
-      const geometry = showerGeometry(width, depth, shape, at);
+    if (definition.enclosure || definition.corner) {
+      // A shaped shower or a corner bath: its outline, and the activity space in front of its entry or its front only.
+      if (definition.enclosure) resolved.enclosure = { ...definition.enclosure };
+      if (definition.corner) resolved.corner = { ...definition.corner };
+      const geometry = definition.enclosure
+        ? showerGeometry(width, depth, definition.enclosure.shape, definition.enclosure.at)
+        : bathGeometry(width, depth, definition.corner!.shape, definition.corner!.at);
       const [origin, alongEnd, , inwardEnd] = footprint as [Point, Point, Point, Point];
       const toPlan = ({ a, d }: LocalPoint): Point => {
         const along = geometry.mirrored ? width - a : a;
@@ -1681,8 +1734,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
           y: origin.y + (alongEnd.y - origin.y) * along / width + (inwardEnd.y - origin.y) * d / depth
         };
       };
+      const shape = (definition.enclosure ?? definition.corner)!.shape;
       if (shape === "QUADRANT" || shape === "PENTAGON") resolved.outline = geometry.outline.map(toPlan);
-      const clearDepth = override ?? SHOWER_SHAPE_RULES[shape].depth;
+      const clearDepth = override ?? (definition.enclosure ? SHOWER_SHAPE_RULES[shape].depth : CORNER_BATH_CLEARANCE);
       resolved.clearance = clearDepth === 0 ? [] : [{ where: "FRONT", depth: clearDepth, area: geometry.clearance(clearDepth).map(toPlan) }];
     } else {
       if (tableShape) {
@@ -1695,6 +1749,36 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       resolved.clearance = override === 0 ? [] : furnitureClearance(resolved, standardClearance, override, { start: localOffset, end: wallLength - localOffset - width });
     }
     plan.furniture.push(resolved);
+  }
+  // A SINK or COOKTOP wholly inside a CABINET or ISLAND is set into its worktop. The floor in front of the unit serves
+  // it; where the unit keeps less than it needs, it keeps its own strip, from the unit's edge.
+  for (const item of plan.furniture) {
+    const unit = worktopUnit(item, plan.furniture);
+    if (!unit) continue;
+    const box = boxIn(unit, item);
+    const facing = insetFacing(unit, box);
+    item.setInto = { type: unit.type as "CABINET" | "ISLAND", facing };
+    (unit.insets ??= []).push({ type: item.type as WorktopInset["type"], ...box, facing });
+    const own = item.clearance[0]?.depth ?? 0;
+    const served = unit.clearance.find((clearance) => clearance.where === facing)?.depth ?? 0;
+    if (own <= served + EPSILON) {
+      item.clearance = [];
+      continue;
+    }
+    const [origin, along, , inward] = unit.footprint as [Point, Point, Point, Point];
+    const at = (a: number, d: number): Point => ({
+      x: origin.x + (along.x - origin.x) * a / unit.width + (inward.x - origin.x) * d / unit.depth,
+      y: origin.y + (along.y - origin.y) * a / unit.width + (inward.y - origin.y) * d / unit.depth
+    });
+    const edge = facing === "FRONT" ? unit.depth : 0;
+    const far = facing === "FRONT" ? edge + own : -own;
+    item.clearance = [{ where: facing, depth: own, area: [at(box.a0, edge), at(box.a1, edge), at(box.a1, far), at(box.a0, far)] }];
+  }
+  // With a COOKTOP in the same open space, an OVEN is a built-in one, with no hob of its own.
+  const compoundOf = (item: ResolvedFurniture): string => spaceByName.get(item.room)?.compound ?? item.room;
+  const cooktops = new Set(plan.furniture.filter((item) => item.type === "COOKTOP").map(compoundOf));
+  for (const item of plan.furniture) {
+    if (item.type === "OVEN" && cooktops.has(compoundOf(item))) item.hob = false;
   }
 
   const oppositeSide = (side: WallName): WallName => side === "DIAGONAL" ? side : side === "TOP" ? "BOTTOM" : side === "BOTTOM" ? "TOP" : side === "RIGHT" ? "LEFT" : "RIGHT";
@@ -1727,7 +1811,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       : horizontal ? { x: 1, y: 0 } : { x: 0, y: 1 };
     const inward = openingInward(opening);
     // A door's leaf sweeps as far as the leaf is wide, so the landing on the side it swings into reaches at least that far.
-    const leaf = opening.type === "DOOR" && !opening.overhead ? doorLeafWidth(opening.width) : 0;
+    const leaf = opening.type === "DOOR" && !opening.overhead && !opening.slide ? doorLeafWidth(opening.width) / (opening.leaves ?? 1) : 0;
     const front = opening.swing === "OUTWARD" ? depth : Math.max(depth, leaf);
     const back = opening.swing === "OUTWARD" ? Math.max(depth, leaf) : depth;
     opening.clearance.push({ where: "FRONT", depth: front, area: wallRectangle(opening.start, along, inward, 0, span, inside, inside + front) });
@@ -1856,7 +1940,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       const margin = Math.min(100, (diagonal.length - width) / 2);
       const offset = at === "START" ? margin : at === "END" ? diagonal.length - margin - width : (diagonal.length - width) / 2;
       const wall = `${diagonal.room.name}_DIAGONAL`;
-      if (definition.openingType !== "DOOR") return { wall, offset };
+      if (definition.openingType !== "DOOR" || definition.doorType) return { wall, offset };
       const start = { x: diagonal.start.x + diagonal.along.x * offset, y: diagonal.start.y + diagonal.along.y * offset };
       const end = { x: start.x + diagonal.along.x * width, y: start.y + diagonal.along.y * width };
       const leftAtEnd = leftAtEndOf({ side: "DIAGONAL", normal: diagonal.inward, start, end });
@@ -1948,11 +2032,13 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const alongStart = (placed.segment?.start ?? 0) + placed.localOffset;
     const at = (distance: number): Point => ({ x: face!.start.x + face!.along.x * distance, y: face!.start.y + face!.along.y * distance });
     const points = placed.segment ? openingPoints(placed.segment, side as WallSide, alongStart, alongStart + width) : { start: at(offset), end: at(offset + width) };
-    // A garage door opens overhead: it has no hinge and no swing.
+    // A garage door opens overhead, a SLIDING or POCKET one along its wall: they have no hinge and no swing.
     const swinging = definition.openingType === "DOOR" && !definition.doorType;
     // A French window (TALL=TRUE with OPENING): its leaves swing like a door's, a pair unless LEAVES=1.
     const french = definition.openingType === "WINDOW" && definition.tall === true && definition.swing !== undefined;
-    const leaves = french ? definition.leaves ?? 2 : undefined;
+    const pair = swinging && definition.leaves === 2;
+    const leaves = french ? definition.leaves ?? 2 : pair ? 2 : undefined;
+    const sliding = definition.doorType === "SLIDING" || definition.doorType === "POCKET" ? definition.doorType : undefined;
     const opening: ResolvedOpening = {
       type: definition.openingType,
       wall: wallName,
@@ -1962,10 +2048,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(face ? { normal: face.inward } : {}),
       offset,
       width,
-      hinge: swinging || leaves === 1 ? hingeChoice ?? "LEFT" : undefined,
+      hinge: (swinging && !pair) || leaves === 1 ? hingeChoice ?? "LEFT" : undefined,
       swing: swinging ? swingChoice ?? "INWARD" : french ? definition.swing : undefined,
       ...(leaves ? { leaves } : {}),
-      ...(definition.doorType ? { overhead: definition.doorType } : {}),
+      ...(sliding
+        ? { slide: { type: sliding, to: definition.leaves === 2 ? "BOTH" as const : definition.slide ?? "START", ...(sliding === "SLIDING" ? { face: definition.swing ?? "INWARD" } : {}) } }
+        : definition.doorType ? { overhead: definition.doorType as GarageDoorType } : {}),
       ...(definition.tall && definition.openingType === "WINDOW" ? { tall: true as const } : {}),
       start: points.start,
       end: points.end,
@@ -2019,8 +2107,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         component: otherName,
         normal: other.inward,
         offset: otherOffset,
-        hinge: opening.hinge === "LEFT" ? "RIGHT" : "LEFT",
-        swing: opening.swing === "INWARD" ? "OUTWARD" : "INWARD",
+        hinge: opening.hinge && (opening.hinge === "LEFT" ? "RIGHT" : "LEFT"),
+        swing: opening.swing && (opening.swing === "INWARD" ? "OUTWARD" : "INWARD"),
+        ...otherFace(opening),
         inferred: true,
         inferredFrom: wallName
       };
@@ -2054,6 +2143,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       offset: target.offset,
       hinge: opening.hinge && (opening.hinge === "LEFT" ? "RIGHT" : "LEFT"),
       swing: opening.swing && (opening.swing === "INWARD" ? "OUTWARD" : "INWARD"),
+      ...otherFace(opening),
       inferred: true,
       inferredFrom: wallName
     };
@@ -2068,6 +2158,15 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (!existing || existing.inferred && !opening.inferred) uniqueOpenings.set(key, opening);
   }
   plan.openings = [...uniqueOpenings.values()];
+
+  // A SLIDING or POCKET door without SLIDE slides toward the end with more free wall beside it; START when they tie.
+  const unsaid = new Set(document.definitions.filter((definition) => definition.kind === "opening" && definition.doorType && !definition.slide).map((definition) => definition.location.line));
+  for (const opening of plan.openings) {
+    const slide = opening.slide;
+    if (!slide || slide.to === "BOTH" || opening.inferred || !unsaid.has(opening.location.line)) continue;
+    const to = slideRoom(plan, opening, slide, "END").free > slideRoom(plan, opening, slide, "START").free + 1 ? "END" : "START";
+    for (const same of plan.openings) if (same.slide && same.location.line === opening.location.line) same.slide = { ...same.slide, to };
+  }
 
   // Connections: each physical door or opening once, with the spaces on both sides.
   const seenPassages = new Set<string>();
@@ -2165,6 +2264,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   return plan;
 }
 
+/** A SLIDING door seen from its other side: its leaf hangs on the same face of the wall, which that room calls the other way. */
+function otherFace(opening: ResolvedOpening): Pick<ResolvedOpening, "slide"> {
+  const slide = opening.slide;
+  return slide?.face ? { slide: { ...slide, face: slide.face === "INWARD" ? "OUTWARD" : "INWARD" } } : {};
+}
+
 /** The side of a terrace compound's ground an edge of its outline is on, by the way the ground faces out across it. */
 function edgeSide(edge: OutlineEdge): WallSide {
   // Outlines run anticlockwise, the ground on their left, so the outside is on the right.
@@ -2200,10 +2305,27 @@ function fallsToOpen(members: ResolvedRoom[], down: WallSide): boolean {
 }
 
 const SPACE_KINDS = new Set(["room", "terrace", "stair", "void", "plot"]);
-const STOREY_KINDS = new Set(["room", "terrace", "stair", "void", "opening", "furniture", "plot", "gate", "walkway", "roof"]);
+const STOREY_KINDS = new Set(["room", "terrace", "stair", "void", "opening", "furniture", "plot", "gate", "walkway", "roof", "column"]);
 
 function hasErrors(diagnostics: Diagnostic[]): boolean {
   return diagnostics.some((diagnostic) => diagnostic.severity === "error");
+}
+
+/**
+ * Measures the house by its outer walls: the rectangle round their outer faces, on every storey. A terrace, porch or
+ * carport has no outer walls of its own, so it is not counted. Without outer walls the grid's own measure stays.
+ */
+function measureHouse(plan: ResolvedPlan): void {
+  const faces = plan.walls.filter((wall) => wall.type === "OUTER").flatMap(wallPoints);
+  if (!plan.grid || faces.length === 0) return;
+  const xs = faces.map((point) => point.x);
+  const ys = faces.map((point) => point.y);
+  const bounds = { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+  const dimensions: [number, number] = [bounds.maxX - bounds.minX, bounds.maxY - bounds.minY];
+  plan.grid.outerDimensions = dimensions;
+  plan.grid.outerBounds = bounds;
+  plan.grid.outerArea = dimensions[0] * dimensions[1];
+  plan.grid.perimeter = 2 * (dimensions[0] + dimensions[1]);
 }
 
 /**
@@ -2227,6 +2349,7 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
       }
     }
     const plan = resolveLayout(document, diagnostics, {});
+    measureHouse(plan);
     if (!hasErrors(diagnostics)) placePlans(plan, document, diagnostics, options);
     if (!hasErrors(diagnostics)) analyzePlan(plan, document);
     return plan;
@@ -2259,7 +2382,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     }
     if (STOREY_KINDS.has(definition.kind)) {
       if (current < 0) {
-        report(diagnostics, "DEFINITION_BEFORE_STOREY", `This plan has storeys, so every space, opening, furniture and ROOF line belongs under a STOREY line. Move this line below STOREY NAME=${storeyDefinitions[0]!.name}.`, definition.location);
+        report(diagnostics, "DEFINITION_BEFORE_STOREY", `This plan has storeys, so every space, opening, furniture, COLUMN and ROOF line belongs under a STOREY line. Move this line below STOREY NAME=${storeyDefinitions[0]!.name}.`, definition.location);
         continue;
       }
       storeyOf.set(definition, current);
@@ -2357,6 +2480,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     tag(layout.openings, plan.openings);
     tag(layout.connections, plan.connections);
     if (layout.roofs) tag(layout.roofs, (plan.roofs ??= []));
+    if (layout.columns) tag(layout.columns, (plan.columns ??= []));
     const definition = storeyDefinitions[index]!;
     const area = layout.rooms.filter((room) => room.compound === room.name).reduce((sum, room) => sum + room.area, 0)
       + layout.stairs.filter((stair) => stair.stair?.part === "BOTTOM").reduce((sum, stair) => sum + stair.area, 0)
@@ -2376,6 +2500,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
   plan.totalArea = plan.storeys!.reduce((sum, storey) => sum + storey.area, 0);
   if (first.plot) plan.plot = first.plot;
   if (first.walkways) plan.walkways = first.walkways;
+  measureHouse(plan);
 
   if (!hasErrors(diagnostics)) analyzePlan(plan, document);
   return plan;

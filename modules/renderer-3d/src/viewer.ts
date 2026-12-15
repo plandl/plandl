@@ -162,7 +162,10 @@ const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; meta
   litter: { colour: "#ffffff", roughness: 1 },
   birch: { colour: "#ebe7df", roughness: 0.75 },
   // Silvered glass: from outside and from above it shows the soft studio light; walking, the room (MIRROR_LIMIT).
-  mirror: { colour: "#e4eaee", roughness: 0.04, metalness: 1, bounce: 1.6 }
+  mirror: { colour: "#e4eaee", roughness: 0.04, metalness: 1, bounce: 1.6 },
+  // A sauna's tongue-and-groove softwood boards (textures.ts), pale and matt; they throw back less light than paint.
+  panel: { colour: "#ffffff", roughness: 0.75, bounce: 1.8 },
+  duckboard: { colour: "#ffffff", roughness: 0.8 }
 };
 
 /** Parts of plants that change with the seasons (season-look.ts), by material. */
@@ -176,7 +179,7 @@ const PLANT_ROLES: Readonly<Partial<Record<Material, PlantRole>>> = {
 };
 
 /** Materials that are never outdoors, or are a cut through a wall: no snow on them, so they need no cover test. */
-const NO_SNOW: ReadonlySet<Material> = new Set(["wall-top", "inner-wall", "floor", "tile", "ceiling", "linen", "sanitary", "glass", "pane", "railing", "water", "blossom", "litter", "bloom", "petal", "brake", "lens", "tint", "soffit", "mirror"]);
+const NO_SNOW: ReadonlySet<Material> = new Set(["wall-top", "inner-wall", "floor", "tile", "ceiling", "linen", "sanitary", "glass", "pane", "railing", "water", "blossom", "litter", "bloom", "petal", "brake", "lens", "tint", "soffit", "mirror", "panel", "duckboard"]);
 /** Faceted, like clumps of leaves. */
 const FACETED: ReadonlySet<Material> = new Set(["foliage", "leaf", "evergreen", "blossom"]);
 
@@ -389,7 +392,7 @@ interface Bucket extends MeshSink {
 
 /**
  * A door that opens and shuts, drawn apart from the merged buckets so it can move: its leaf and handles in a group
- * that turns about the hinge, or a garage door's panel in one that rolls up into its head, with the panel as it
+ * that turns about the hinge or slides along the wall, or a garage door's panel in one that rolls up into its head, with the panel as it
  * stands open beside it. The rest of the model stays merged by material.
  */
 interface DoorView {
@@ -434,12 +437,15 @@ function draw(solid: Solid, index: number, bucket: (material: Material) => Bucke
   }
   const sides = bucket(solid.sides ?? solid.material);
   const inside = solid.inside ? bucket(solid.inside) : undefined;
+  const lining = solid.lining ? bucket(solid.lining) : undefined;
   const outdoors = solid.outdoors ?? [];
+  const lined = solid.lined ?? [];
+  const at = (middles: readonly Point[], p: Point, q: Point): boolean => middles.some((m) => Math.hypot(m.x - (p.x + q.x) / 2, m.y - (p.y + q.y) / 2) < 1);
   prism(solid.footprint, solid.bottom, solid.top, {
     caps: bucket(solid.material),
     ...(solid.finish ? { top: bucket(solid.finish) } : {}),
     ...(solid.under ? { bottom: bucket(solid.under) } : {}),
-    sides: inside ? (p, q) => (outdoors.some((m) => Math.hypot(m.x - (p.x + q.x) / 2, m.y - (p.y + q.y) / 2) < 1) ? sides : inside) : sides
+    sides: inside || lining ? (p, q) => (lining && at(lined, p, q) ? lining : inside && !at(outdoors, p, q) ? inside : sides) : sides
   });
 }
 
@@ -491,7 +497,7 @@ export class PlanViewer3D {
   private swinging = 0;
   /** A grip is never drawn: it only catches clicks. */
   private readonly gripMaterial = new MeshBasicMaterial({ visible: false });
-  /** Where a press began, to tell a click from a drag; and the pointer to look under for a handle on the next frame. */
+  /** Where a press began, to tell a click from a drag; and the pointer to look under for a door on the next frame. */
   private press?: { x: number; y: number };
   private hover?: { x: number; y: number };
   private hoverFrame = 0;
@@ -916,16 +922,17 @@ export class PlanViewer3D {
   }
 
   /**
-   * The door whose handle (or garage door) is under the pointer, unless something drawn stands in front of it. The
-   * grips are boxes, a few dozen at most, so they are tried first; only over one is the whole model tried, and only as
-   * far as the grip. See-through glass and guards are clicked through.
+   * The door under the pointer, unless something drawn stands in front of it: its leaf anywhere, or the box round its
+   * handles, which is larger than they are so they are easy to hit (or a garage door's panel). The leaves and grips are
+   * a few hundred meshes at most, so they are tried first; only over one is the whole model tried, and only as far as
+   * it. See-through glass and guards are clicked through.
    */
   private pickDoor(event: { clientX: number; clientY: number }): DoorView | undefined {
     if (!this.model || this.flight !== undefined || this.walking?.arriving) return undefined;
     const grips = new Map<Mesh, DoorView>();
     for (const door of this.doors) {
       if (!door.shown) continue;
-      if (door.leaf.visible) grips.set(door.grip, door);
+      if (door.leaf.visible) for (const child of door.leaf.children) grips.set(child as Mesh, door);
       // A garage door that is up is taken hold of where it lies under the head.
       if (door.raised?.visible) for (const child of door.raised.children) grips.set(child as Mesh, door);
     }
@@ -945,10 +952,10 @@ export class PlanViewer3D {
     return mesh.userData.material as Material;
   }
 
-  /** Shows a pointer over a handle, looking on the next frame so a fast move costs one look a frame. */
+  /** Shows a pointer over a door, looking on the next frame so a fast move costs one look a frame. */
   private hoverDoor(event: PointerEvent): void {
     if (event.pointerType === "touch") return;
-    // Dragging the model or the view: no handle to point at.
+    // Dragging the model or the view: no door to point at.
     if (event.buttons !== 0) {
       this.canvas.style.cursor = "";
       return;
@@ -1025,12 +1032,17 @@ export class PlanViewer3D {
     if (!instant) this.swingDoors();
   }
 
-  /** Turns a door's leaf about its hinge as far as it is open, or rolls a garage door up into its head. */
+  /** Turns a door's leaf about its hinge as far as it is open, slides it along its wall, or rolls a garage door up into its head. */
   private poseDoor(door: DoorView): void {
     const turned = swingEase(door.openness);
     const hinge = door.solid.hinge;
     if (hinge) {
       door.leaf.rotation.z = hinge.angle * turned;
+      return;
+    }
+    const slide = door.solid.slide;
+    if (slide) {
+      door.leaf.position.set(slide.x * turned / 1000, slide.y * turned / 1000, 0);
       return;
     }
     door.leaf.scale.z = Math.max(0.02, 1 - turned);
@@ -1100,9 +1112,10 @@ export class PlanViewer3D {
     this.doors = [];
     model.solids.forEach((solid, index) => {
       if (!solid.open || !solid.parts || !solid.grip) return;
-      // A hinged leaf is drawn about its hinge, which the group stands on and turns about; a garage door's panel hangs
+      // A hinged leaf is drawn about its hinge, which the group stands on and turns about; a sliding leaf where it
+      // stands shut, for the group to move; a garage door's panel hangs
       // from its head, which the group shrinks it up into.
-      const origin = solid.hinge ? { x: solid.hinge.pivot.x, y: solid.hinge.pivot.y, z: 0 } : { x: 0, y: 0, z: solid.top };
+      const origin = solid.hinge ? { x: solid.hinge.pivot.x, y: solid.hinge.pivot.y, z: 0 } : { x: 0, y: 0, z: solid.slide ? 0 : solid.top };
       const leaf = this.partsGroup(solid.parts, index, -origin.x, -origin.y, -origin.z);
       leaf.position.set(origin.x / 1000, origin.y / 1000, origin.z / 1000);
       const sink: MeshSink = { positions: [], normals: [] };
@@ -1116,7 +1129,7 @@ export class PlanViewer3D {
       const meshes = [...leaf.children] as Mesh[];
       leaf.add(gripMesh);
       this.scene.add(leaf);
-      const raised = solid.hinge ? undefined : this.partsGroup(solid.open, index, 0, 0, 0);
+      const raised = solid.hinge || solid.slide ? undefined : this.partsGroup(solid.open, index, 0, 0, 0);
       if (raised) this.scene.add(raised);
       this.doors.push({ solid, key: doorKey(solid), leaf, ...(raised ? { raised } : {}), grip: gripMesh, meshes: [...meshes, ...(raised?.children as Mesh[] ?? [])], openness: 0, target: 0, shown: true });
     });

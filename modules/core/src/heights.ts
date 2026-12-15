@@ -1,4 +1,4 @@
-import { DEFAULT_STOREY_HEIGHT } from "./defaults.js";
+import { benchTierDepths, DEFAULT_STOREY_HEIGHT } from "./defaults.js";
 import { TREE_TYPES } from "./types.js";
 import type { FurnitureType, PlantType, TreeType } from "./types.js";
 
@@ -66,6 +66,7 @@ export const FURNITURE_HEIGHTS: Readonly<Record<FurnitureType, number>> = Object
   SINK: 900,
   FRIDGE: 1850,
   OVEN: 900,
+  COOKTOP: 900,
   /** The top of a cooker hood's canopy, from HOOD_BOTTOM; its chimney runs on up to the ceiling. */
   HOOD: 1700,
   SOFA: 850,
@@ -149,8 +150,37 @@ export function treeType(item: { type: FurnitureType; plantType?: PlantType }): 
   return item.type === "TREE" && item.plantType && (TREE_TYPES as readonly string[]).includes(item.plantType) ? item.plantType as TreeType : "DECIDUOUS";
 }
 
-/** A piece's height: FURNITURE_HEIGHTS, or for a TREE its TYPE's (TREE_FORMS). */
-export function furnitureHeight(item: { type: FurnitureType; plantType?: PlantType }): number {
+/** A squat pan (TOILET TYPE=SQUAT) is set in the floor: its rim stands this far proud of it, mm. */
+export const SQUAT_PAN_RIM = 20;
+
+/**
+ * A sauna's BENCH in tiers: the top of its upper bench, by how many tiers it has, and how far each tier below steps
+ * down. Two tiers: the upper bench 1000mm up and the lower one 550mm, so bathers on the upper bench sit with their feet
+ * on the lower one and the heat reaches them, under a ceiling 1.1-1.2m higher (Harvia asks at most 1.2m), 2.1-2.2m up.
+ * Guides ask 410-460mm between tiers and an upper bench 0.9-1.2m up. Three tiers, for a taller sauna: 1150, 700 and a
+ * footstep at 250mm. A bench of one tier keeps FURNITURE_HEIGHTS.BENCH.
+ */
+export const SAUNA_TIER_RISE = 450;
+export const SAUNA_UPPER_BENCH: Readonly<Record<number, number>> = Object.freeze({ 2: 1000, 3: 1150 });
+
+/** Each tier of a bench, from the wall out: how far it reaches from the wall, d0 to d1, and its top, mm up. */
+export function benchTierLayout(depth: number, tiers: number): Array<{ d0: number; d1: number; top: number }> {
+  const upper = tiers > 1 ? SAUNA_UPPER_BENCH[tiers] ?? FURNITURE_HEIGHTS.BENCH : FURNITURE_HEIGHTS.BENCH;
+  let d0 = 0;
+  return benchTierDepths(depth, tiers).map((tier, index) => {
+    const result = { d0, d1: d0 + tier, top: upper - index * SAUNA_TIER_RISE };
+    d0 += tier;
+    return result;
+  });
+}
+
+/**
+ * A piece's height: FURNITURE_HEIGHTS, for a TREE its TYPE's (TREE_FORMS), for a squat toilet its pan's rim, for a
+ * bench in tiers its upper bench's top.
+ */
+export function furnitureHeight(item: { type: FurnitureType; plantType?: PlantType; toiletType?: "SQUAT"; tiers?: number }): number {
+  if (item.type === "TOILET" && item.toiletType === "SQUAT") return SQUAT_PAN_RIM;
+  if (item.type === "BENCH" && item.tiers && item.tiers > 1) return SAUNA_UPPER_BENCH[item.tiers] ?? FURNITURE_HEIGHTS.BENCH;
   return item.type === "TREE" ? TREE_FORMS[treeType(item)].height : FURNITURE_HEIGHTS[item.type];
 }
 

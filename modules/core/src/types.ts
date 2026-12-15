@@ -1,3 +1,5 @@
+import type { WorktopInset } from "./worktop.js";
+
 export interface SourceLocation {
   line: number;
   column: number;
@@ -136,6 +138,18 @@ export interface BearingDefinition extends DefinitionBase {
   y: Scalar[];
 }
 
+/** COLUMN: a structural column where grid line X crosses grid line Y, at least one of them in BEARING. */
+export interface ColumnDefinition extends DefinitionBase {
+  kind: "column";
+  x: Scalar;
+  y: Scalar;
+  /** WIDTH along X and DEPTH along Y, as written; a round column has only WIDTH, its diameter. */
+  width?: Scalar;
+  depth?: Scalar;
+  shape?: "ROUND";
+  inferred: InferredProperties;
+}
+
 export const FURNITURE_TYPES = [
   "BED",
   "DESK",
@@ -144,6 +158,7 @@ export const FURNITURE_TYPES = [
   "SINK",
   "FRIDGE",
   "OVEN",
+  "COOKTOP",
   "HOOD",
   "MIRROR",
   "SOFA",
@@ -193,6 +208,9 @@ export type SofaWing = "CORNER" | "CHAISE";
  */
 export type ShowerShape = "QUADRANT" | "PENTAGON" | "CORNER" | "WALK_IN";
 export const SHOWER_SHAPES: readonly ShowerShape[] = ["QUADRANT", "PENTAGON", "CORNER", "WALK_IN"];
+/** A corner BATHTUB, named as a shower is: QUADRANT has a curved front, PENTAGON one cut straight across the corner. */
+export type BathShape = "QUADRANT" | "PENTAGON";
+export const BATH_SHAPES: readonly BathShape[] = ["QUADRANT", "PENTAGON"];
 /**
  * A TABLE top other than the plain rectangle (SHAPE=RECTANGLE, the default). ROUND is a circle WIDTH across; OVAL is
  * a stadium WIDTH long and DEPTH deep, its ends semicircles DEPTH across joined by straight sides along the wall.
@@ -214,6 +232,12 @@ export type BushType = "DECIDUOUS" | "EVERGREEN" | "FLOWERING";
 export const BUSH_TYPES: readonly BushType[] = ["DECIDUOUS", "EVERGREEN", "FLOWERING"];
 /** A TREE's or a BUSH's TYPE. */
 export type PlantType = TreeType | BushType;
+/**
+ * TOILET TYPE: SEATED (the default), a pedestal or wall-hung WC with a seat and a cistern behind it; SQUAT, a squat
+ * pan (an Asian or Turkish toilet) set in the floor, with a footrest on each side and a flush cistern high on the wall.
+ */
+export type ToiletType = "SEATED" | "SQUAT";
+export const TOILET_TYPES: readonly ToiletType[] = ["SEATED", "SQUAT"];
 
 export interface FurnitureDefinition extends DefinitionBase {
   kind: "furniture";
@@ -240,10 +264,16 @@ export interface FurnitureDefinition extends DefinitionBase {
   reach?: Scalar;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
+  /** BATHTUB QUADRANT or PENTAGON: a corner bath, and the end it stands in the corner at. Omitted for a rectangular one. */
+  corner?: { shape: BathShape; at: FurnitureEnd };
   /** POOL STEPS=START|END: entry steps across that end. Without it the pool has a ladder. */
   steps?: FurnitureEnd;
   /** TREE or BUSH TYPE, as written; omitted for the default, DECIDUOUS. */
   plantType?: PlantType;
+  /** BENCH TIERS=n, as written: how many tiers of benches it has, the upper one against the wall. */
+  tiers?: number;
+  /** TOILET TYPE=SQUAT: a squat pan; omitted for the default, SEATED. */
+  toiletType?: "SQUAT";
   /** MIRROR TALL=TRUE: a full-length mirror, hung low enough to see yourself head to foot. */
   tall?: boolean;
   inferred: InferredProperties;
@@ -256,14 +286,26 @@ export const OUTSIDE = "OUTSIDE";
 export type DoorHinge = "LEFT" | "RIGHT";
 export type DoorSwing = "INWARD" | "OUTWARD";
 /**
- * DOOR TYPE: HINGED (the default) swings on its hinges. The others are garage doors that open overhead, with no leaf
- * to swing: SECTIONAL (panels that run up and back under the ceiling), ROLLER (slats that roll up into a drum over
- * the opening) and TILT (one panel that tilts up and over, its lower edge swinging out in front of the wall).
+ * DOOR TYPE: HINGED (the default) swings on its hinges. SLIDING runs along the face of the wall beside the opening,
+ * POCKET into the wall itself. The others are garage doors that open overhead, with no leaf to swing: SECTIONAL
+ * (panels that run up and back under the ceiling), ROLLER (slats that roll up into a drum over the opening) and TILT
+ * (one panel that tilts up and over, its lower edge swinging out in front of the wall).
  */
-export const DOOR_TYPES = ["HINGED", "SECTIONAL", "ROLLER", "TILT"] as const;
+export const DOOR_TYPES = ["HINGED", "SLIDING", "POCKET", "SECTIONAL", "ROLLER", "TILT"] as const;
 export type GarageDoorType = "SECTIONAL" | "ROLLER" | "TILT";
-/** WINDOW LEAVES: a French window's one leaf, or its pair. */
+export type SlidingDoorType = "SLIDING" | "POCKET";
+/** LEAVES: a door's or French window's one leaf, or its pair. */
 export type WindowLeaves = 1 | 2;
+/**
+ * How a SLIDING or POCKET door opens: its leaf slides toward that end of its wall (START, the low X or Y end, or END),
+ * or with LEAVES=2 one leaf toward each (BOTH). A SLIDING leaf runs along the wall's face on `face`, INWARD for the
+ * named room's side.
+ */
+export interface DoorSlide {
+  type: SlidingDoorType;
+  to: "START" | "END" | "BOTH";
+  face?: DoorSwing;
+}
 
 export interface OpeningDefinition extends DefinitionBase {
   kind: "opening";
@@ -279,15 +321,18 @@ export interface OpeningDefinition extends DefinitionBase {
   width: Scalar;
   hinge?: DoorHinge;
   swing?: DoorSwing;
-  /** DOOR TYPE=SECTIONAL|ROLLER|TILT: a garage door that opens overhead. Omitted for a hinged door. */
-  doorType?: GarageDoorType;
+  /** DOOR TYPE: SLIDING or POCKET, or a garage door that opens overhead. Omitted for a hinged door. */
+  doorType?: GarageDoorType | SlidingDoorType;
+  /** DOOR TYPE=SLIDING|POCKET SLIDE=START|END: the end of its wall the leaf slides toward to open. */
+  slide?: FurnitureEnd;
   /** WINDOW CURTAINS=TRUE: curtains hang in front of the window and take floor. */
   curtains?: boolean;
   /** WINDOW TALL=TRUE: the glass reaches down to the floor, with no sill and no wall under it. */
   tall?: boolean;
   /**
    * WINDOW TALL=TRUE with OPENING: a French window, whose glazed leaves swing like a door's. LEAVES=1 hangs one leaf (on
-   * HINGE), LEAVES=2, the default, a pair, one on each jamb. Only what was written.
+   * HINGE), LEAVES=2, the default, a pair, one on each jamb. A DOOR has one leaf unless LEAVES=2. Only what was
+   * written.
    */
   leaves?: WindowLeaves;
   /** CLEARANCE: how deep the clear floor in front of it is. 0 means none. */
@@ -375,6 +420,7 @@ export type Definition =
   | RoomDefinition
   | DefaultDefinition
   | BearingDefinition
+  | ColumnDefinition
   | FurnitureDefinition
   | OpeningDefinition
   | PlacementDefinition;
@@ -405,7 +451,14 @@ export interface WallDefaults {
 export interface ResolvedGrid {
   x: number[];
   y: number[];
+  /**
+   * The size of the house, outer face to outer face of its outer walls on every storey, mm. Terraces, porches, carports
+   * and the plot are not counted. A plan with no outer walls (a site, a terrace alone) is measured over its whole grid.
+   */
   outerDimensions: [number, number];
+  /** The rectangle outerDimensions measures, in the plan's coordinates, mm; absent when the plan has no outer walls. */
+  outerBounds?: { minX: number; maxX: number; minY: number; maxY: number };
+  /** The area of that rectangle, mm², and the length round it, mm. */
   outerArea: number;
   perimeter: number;
   location: SourceLocation;
@@ -546,6 +599,21 @@ export interface ResolvedWall {
   rooms: string[];
 }
 
+/** A COLUMN, centred on the crossing of two grid lines, from its storey's floor to its ceiling. */
+export interface ResolvedColumn {
+  storey?: string;
+  /** Its grid lines, by index, and the point they cross at, mm. */
+  x: number;
+  y: number;
+  at: Point;
+  /** Along X and along Y, mm; the same for a round one. */
+  width: number;
+  depth: number;
+  shape?: "ROUND";
+  outline: Point[];
+  location: SourceLocation;
+}
+
 /**
  * Floor that must stay free for something to be used: the aisle in front of a counter, the space to pull out a chair,
  * the landing at a door. No furniture may stand in it and it may not run into a wall, but clearances may overlap.
@@ -592,16 +660,34 @@ export interface ResolvedFurniture {
   shape?: TableShape;
   /** ISLAND: the long side its bar stools stand on, and how many (SEATS, or one per 600mm of WIDTH). */
   stools?: { side: "FRONT" | "BACK"; count: number };
+  /**
+   * SINK or COOKTOP: set into the worktop of the CABINET or ISLAND it lies wholly in, and the side it is used from.
+   * Omitted for one that stands on the floor as a unit of its own.
+   */
+  setInto?: { type: "CABINET" | "ISLAND"; facing: "FRONT" | "BACK" };
+  /** CABINET or ISLAND: the sinks and cooktops set into its worktop, in its own frame. Omitted when it holds none. */
+  insets?: WorktopInset[];
+  /** OVEN: false where the same open space has a COOKTOP, so the oven is built in under a plain worktop. Omitted for a cooker with its hob on top. */
+  hob?: false;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
+  /** BATHTUB QUADRANT or PENTAGON: a corner bath, and the end it stands in the corner at. Omitted for a rectangular one. */
+  corner?: { shape: BathShape; at: FurnitureEnd };
   /** POOL: the end with entry steps; omitted for a pool entered by a ladder. */
   steps?: FurnitureEnd;
   /** TREE or BUSH: its TYPE; omitted for the default, DECIDUOUS. */
   plantType?: PlantType;
+  /** TOILET TYPE=SQUAT: a squat pan in the floor. Omitted for a seated toilet. */
+  toiletType?: "SQUAT";
+  /**
+   * BENCH: how many tiers it has, 2 or 3, the upper one against the wall and each lower one in front of it (TIERS, or 2
+   * in a SAUNA). Omitted for a bench of one tier, the default outside a sauna.
+   */
+  tiers?: number;
   /** MIRROR TALL=TRUE: a full-length mirror, from MIRROR_TALL_BOTTOM up. Omitted for one hung over a basin or a chest. */
   tall?: boolean;
   /**
-   * The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray, a
+   * The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray or bath, a
    * ROUND or OVAL tabletop (a convex polygon; its curves as short straight pieces).
    */
   outline?: Point[];
@@ -623,6 +709,8 @@ export interface ResolvedOpening {
   swing?: DoorSwing;
   /** A garage door that opens overhead (DOOR TYPE=SECTIONAL, ROLLER or TILT): no hinge, no swing. */
   overhead?: GarageDoorType;
+  /** A SLIDING or POCKET door: which way it slides. It has no hinge and no swing. */
+  slide?: DoorSlide;
   start: Point;
   end: Point;
   wallThickness: number;
@@ -634,7 +722,8 @@ export interface ResolvedOpening {
   tall?: true;
   /**
    * A French window (WINDOW TALL=TRUE with OPENING): how many glazed leaves swing open like a door's, with `swing` the
-   * way they open and, for one leaf, `hinge` the jamb it hangs on. Omitted for a window that does not open.
+   * way they open and, for one leaf, `hinge` the jamb it hangs on. Omitted for a window that does not open. 2 for a
+   * double door (DOOR LEAVES=2); omitted for a door of one leaf.
    */
   leaves?: WindowLeaves;
   /**
@@ -752,7 +841,7 @@ export interface ResolvedPlacement {
   mirror: boolean;
   /** A point of the placed plan, in its own (turned) coordinates, lies at that point plus `offset` here, mm. */
   offset: Point;
-  /** Its outer rectangle here: the outside faces of its outer walls, mm. */
+  /** The ground it takes up here, its terraces and plot included, mm. */
   bounds: { minX: number; maxX: number; minY: number; maxY: number };
   /** Its GRID OUTER_DIMENSIONS after the turn, mm. */
   outerDimensions: [number, number];
@@ -782,6 +871,8 @@ export interface ResolvedPlan {
   stairs: ResolvedRoom[];
   voids: ResolvedRoom[];
   walls: ResolvedWall[];
+  /** The COLUMN lines. Present only when the plan has any. */
+  columns?: ResolvedColumn[];
   furniture: ResolvedFurniture[];
   openings: ResolvedOpening[];
   connections: ResolvedConnection[];

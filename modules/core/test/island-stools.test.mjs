@@ -7,7 +7,7 @@ import { renderSvg } from "@plandl/svg";
 
 /**
  * A 6 x 5m kitchen: counters on its left wall, and an island 1.8m long whose front faces right, 1.7m out from the
- * left wall, so its back keeps the 1m work aisle to the counters (the fridge, 700mm deep).
+ * left wall, so its back keeps the 1m work aisle to the counters (600mm deep).
  */
 const kitchen = (island, ...more) => [
   "VERSION 1.0",

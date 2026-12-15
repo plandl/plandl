@@ -23,7 +23,7 @@ WINDOW WALL=Living_TOP OFFSET=3000mm WIDTH=1500mm
 WINDOW WALL=Kitchen_RIGHT OFFSET=2500mm WIDTH=1200mm
 OVEN WALL=Kitchen_TOP OFFSET=1300mm WIDTH=600mm DEPTH=650mm
 SINK WALL=Kitchen_TOP OFFSET=1900mm WIDTH=1000mm DEPTH=650mm
-FRIDGE WALL=Kitchen_RIGHT OFFSET=500mm PADDING=50mm WIDTH=700mm
+FRIDGE WALL=Kitchen_RIGHT OFFSET=500mm WIDTH=700mm
 ```
 
 That is a complete plan: a living room and a kitchen, two doors, two windows and the kitchen's fixtures. `plandl check` finds nothing wrong with it, and `plandl compile` draws it.

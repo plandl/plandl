@@ -1,24 +1,58 @@
 ---
 title: Examples
 seoTitle: "Floor plan examples, validated at every build"
-description: "PlanDL floor plan examples, validated and rendered at every build: one- and two-storey houses, stairs, showers, tables, a sauna and pool, and a site plan."
+description: "PlanDL floor plan examples: one page per language construct, furniture by room with its clearances, and complete houses, all validated at every build."
 ---
 
-These examples are validated and rendered during every documentation build.
+Every plan here is checked with `plandl check --strict` and rendered during every documentation build, so none can drift from what the tools say. Each page draws its plan in 2D and 3D, with its source, the values `plandl infer` writes, and the check's output under the drawing.
+
+## Language constructs
+
+One small plan per idea, its source commented to teach it. Start with the step-by-step tutorial, which builds a house the way an author or an agent does: add something, run `plandl check`, fix what it reports. Then each page takes one part of the language: the grid and rooms, doors and windows, compound rooms and diagonal walls, walls, storeys and stairs, roofs, terraces and carports, garages, the plot round a house, and sites that place whole plans. The [language reference](../docs/language/) has every rule.
 
 <ul class="pd-examples">
-{{< plandl-example href="step-by-step/" plan="step-by-step/07-bedroom-furniture" title="Step by step" >}}One house built up in seven validated steps: a single room, a door, windows, a second room, its openings, and furniture.{{< /plandl-example >}}
+{{< plandl-example href="step-by-step/" plan="step-by-step/07-bedroom-furniture" title="Step by step" >}}Start here: one house built up in seven validated steps, a single room, a door, windows, a second room, its openings, and furniture, with the check after each.{{< /plandl-example >}}
+{{< plandl-example href="grid-and-rooms/" plan="grid-and-rooms" title="Grid and rooms" >}}Grid lines written absolute, +X or −X, rooms as rectangles of cells by line index, names and labels, room types, and the walls on the lines.{{< /plandl-example >}}
+{{< plandl-example href="doors-and-openings/" plan="doors-and-openings" title="Doors and openings" >}}Doors between rooms and from outside, placed with SIDE and AT, hinged left or right, double, sliding and pocket doors, a WC door opening outward, and a doorway with no door.{{< /plandl-example >}}
+{{< plandl-example href="windows/" plan="windows" title="Windows" >}}A window with curtains, a tall fixed pane behind a sofa, a pair of French windows onto a terrace, and a single French window opening inward.{{< /plandl-example >}}
+{{< plandl-example href="auto-extend/" plan="auto-extend" title="Compound rooms" >}}A bedroom and its wardrobe alcove merged into one L-shaped room with MERGE, each part keeping its own walls and type.{{< /plandl-example >}}
+{{< plandl-example href="diagonal-walls/" plan="diagonal-walls" title="Diagonal walls" >}}Half rooms behind diagonal walls: an angled inner wall with a door between the bedroom and the living room, and a corner of the house cut off by an outer diagonal with a window.{{< /plandl-example >}}
+{{< plandl-example href="walls/" plan="walls" title="Wall thickness, bearing walls and columns" >}}DEFAULT sets thicker inner, bearing and outer walls for the whole plan, BEARING marks whole grid lines as load-bearing, and a COLUMN stands where one crosses the open living room.{{< /plandl-example >}}
+{{< plandl-example href="storeys/" plan="storeys" title="Storeys, voids and balconies" >}}Two storeys on one grid joined by a straight stair, a double-height living room under a void, a balcony, and a bedroom overhanging the floor below.{{< /plandl-example >}}
+{{< plandl-example href="stair-shapes/" plan="stair-shapes" title="Stair shapes" >}}L stairs with a landing and with winders, C stairs that turn twice, and a U with winders, each rising from a living room to its own bedroom.{{< /plandl-example >}}
+{{< plandl-example href="roofs/" plan="site-roofs" title="Roofs" >}}One house five times on a site, with a hip roof, a hip roof with gable ends, a gable roof, a shed roof and a flat roof, side by side in 3D.{{< /plandl-example >}}
+{{< plandl-example href="terrace/" plan="terrace" title="Terrace" >}}A terrace with outdoor furniture, its ground flush with where outer walls would stand.{{< /plandl-example >}}
+{{< plandl-example href="veranda/" plan="veranda" title="Veranda and pavilion" >}}A cottage with a lean-to veranda along its garden side and a hipped pavilion on its own: terraces with a roof over them, on posts.{{< /plandl-example >}}
+{{< plandl-example href="carport/" plan="carport" title="Carport" >}}A small house with a carport against its side wall: a roof on posts over open ground, and a car parked with room to open its doors.{{< /plandl-example >}}
+{{< plandl-example href="garages/" plan="garages" title="Garages and garage doors" >}}Three garages in a row behind a sectional, a roller and a tilt door, one of them for two cars, with a workshop behind.{{< /plandl-example >}}
+{{< plandl-example href="plot-and-garden/" plan="plot-and-garden" title="Plot, fences and gates" >}}The land round a house: a solid fence with an open one to the street, two gates, a path to the front door, and trees, bushes and flowers.{{< /plandl-example >}}
+{{< plandl-example href="site-three-houses/" plan="site-three-houses" title="Three houses on a plot" >}}A site plan that places three house plans by their hash: one as written, one turned, and one mirrored and turned, between a shared path and a shared garden.{{< /plandl-example >}}
+{{< plandl-example href="open-plan/" plan="open-plan" title="Open plan and inference" >}}A living room and a kitchen with every value plandl infer writes after INFER: sizes, areas, access, and where a door went.{{< /plandl-example >}}
+</ul>
+
+## Furniture and equipment
+
+Every kind of furniture and equipment PlanDL has, grouped by room. Each page lists its pieces' standard depths, typical widths and the floor each keeps clear, and opens with **Clearances** on, so you see the work aisle in front of a counter, the room to pull out a chair, the landing at a door. Each piece stands on a named wall, `WIDTH` along it from `OFFSET` and its standard `DEPTH` into the room; the [furniture reference](../docs/language/#furniture) has every parameter, and [defaults](../docs/defaults/) every standard size.
+
+<ul class="pd-examples">
+{{< plandl-example href="kitchen-furniture/" plan="kitchen-furniture" title="Kitchen furniture" >}}An island kitchen and a galley: a worktop with a sink and a cooktop set into it, wall cabinets, a hood, a built-in oven, a fridge, a dishwasher, and an island with a sink and four stools.{{< /plandl-example >}}
+{{< plandl-example href="bathroom-furniture/" plan="bathroom-furniture" title="Bathroom furniture" >}}A bath and two corner baths, a seated and a squat toilet, basins with mirrors over them, a shower, a washing machine, and a sauna with its bench and heater.{{< /plandl-example >}}
+{{< plandl-example href="shower-shapes/" plan="shower-shapes" title="Shower shapes" >}}Six shower rooms, one per enclosure: a plain tray, quadrants, a pentagon, a corner shower and a walk-in, each with the clear floor its entry needs.{{< /plandl-example >}}
+{{< plandl-example href="bedroom-furniture/" plan="bedroom-furniture" title="Bedroom furniture" >}}A double bed with nightstands, a single bed against the wall, wardrobes, an L of wardrobes in a walk-in, a desk and a full-length mirror.{{< /plandl-example >}}
+{{< plandl-example href="living-room-furniture/" plan="living-room-furniture" title="Living room furniture" >}}A corner sofa, a chaise sofa, a sofa between two armchairs, TV stands with their viewing zone, and a dining table for eight.{{< /plandl-example >}}
+{{< plandl-example href="table-shapes/" plan="table-shapes" title="Table shapes" >}}Four dining rooms, one per table: a rectangle, an oval for 6, a round table for 4, and a small round table against its wall, each with the clear floor its chairs need.{{< /plandl-example >}}
+{{< plandl-example href="hall-furniture/" plan="hall-furniture" title="Hall, utility and storage" >}}Coat hooks over a shoe bench, a coat cupboard and a full-length mirror; a washer and a dryer, a utility sink; a pantry's shelves.{{< /plandl-example >}}
+{{< plandl-example href="outdoor-furniture/" plan="outdoor-furniture" title="Outdoor furniture and pools" >}}A pool with steps and a plunge pool, sun loungers, a gas and a kettle barbecue, a table and a bench, and a car in a carport.{{< /plandl-example >}}
+{{< plandl-example href="garden-plants/" plan="garden-plants" title="Garden plants" >}}Deciduous, conifer, birch, fruit and palm trees, deciduous, evergreen and flowering bushes, a hedge, and flower beds, in every season in 3D.{{< /plandl-example >}}
+</ul>
+
+## Complete plans
+
+Whole homes that put the constructs and the furniture together, each passing `plandl check --strict` with every room typed and every clearance kept. Open **Source** under any of them to read the plan: the three-bedroom house's comments explain each construct as it appears.
+
+<ul class="pd-examples">
 {{< plandl-example href="three-bedroom-house/" plan="three-bedroom-house" title="Square three-bedroom house" >}}A square single-storey house on a fenced plot: an island kitchen open to the living room, curtained windows, a terrace and a garden, with comments that explain the language.{{< /plandl-example >}}
 {{< plandl-example href="two-storey/" plan="two-storey" title="Two-storey house" >}}Two storeys on one grid, joined by a two-flight stair with a landing, with a porch and a main bedroom suite.{{< /plandl-example >}}
-{{< plandl-example href="stair-shapes/" plan="stair-shapes" title="Stair shapes" >}}L stairs with a landing and with winders, C stairs that turn twice, and a U with winders, each rising from a living room to its own bedroom.{{< /plandl-example >}}
-{{< plandl-example href="shower-shapes/" plan="shower-shapes" title="Shower shapes" >}}Six shower rooms, one per enclosure: a plain tray, quadrants, a pentagon, a corner shower and a walk-in, each with the clear floor its entry needs.{{< /plandl-example >}}
-{{< plandl-example href="table-shapes/" plan="table-shapes" title="Table shapes" >}}Four dining rooms, one per table: a rectangle, an oval for 6, a round table for 4, and a small round table against its wall, each with the clear floor its chairs need.{{< /plandl-example >}}
-{{< plandl-example href="open-plan/" plan="open-plan" title="Open plan" >}}Two rooms on a shared grid, inferred dimensions, and attached furniture.{{< /plandl-example >}}
-{{< plandl-example href="terrace/" plan="terrace" title="Terrace" >}}A terrace with outdoor furniture, its ground flush with where outer walls would stand.{{< /plandl-example >}}
-{{< plandl-example href="carport/" plan="carport" title="Carport" >}}A small house with a carport against its side wall: a roof on posts over open ground, and a car parked with room to open its doors.{{< /plandl-example >}}
-{{< plandl-example href="veranda/" plan="veranda" title="Veranda and pavilion" >}}A cottage with a lean-to veranda along its garden side and a hipped pavilion on its own: terraces with a roof over them, on posts.{{< /plandl-example >}}
 {{< plandl-example href="sauna-pool-garage/" plan="sauna-pool-garage" title="Sauna, pool and garage" >}}A house on a fenced plot with a drive and gates, a garage behind a sectional door, a sauna that opens outward into a washroom with a shower, a pool terrace with a barbecue, and a garden of trees, bushes and flowers.{{< /plandl-example >}}
-{{< plandl-example href="diagonal-walls/" plan="diagonal-walls" title="Diagonal walls" >}}Half rooms behind diagonal walls: an angled inner wall with a door between the bedroom and the living room, and a corner of the house cut off by an outer diagonal with a window.{{< /plandl-example >}}
-{{< plandl-example href="site-three-houses/" plan="site-three-houses" title="Three houses on a plot" >}}A site plan that places three house plans by their hash: one as written, one turned, and one mirrored and turned, between a shared path and a shared garden.{{< /plandl-example >}}
-{{< plandl-example href="auto-extend/" plan="auto-extend" title="Compound rooms" >}}A bedroom and wardrobe merged into one complex space.{{< /plandl-example >}}
+{{< plandl-example href="two-bedroom-house/" plan="headline-house" title="Two-bedroom house" >}}The front page's house, converted from a raster floor plan: two bedrooms, a bathroom, a utility room, and a living room open to an island kitchen.{{< /plandl-example >}}
 </ul>

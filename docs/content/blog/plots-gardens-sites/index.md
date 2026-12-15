@@ -94,7 +94,7 @@ TERRACE NAME=Path LABEL="Shared path" X=[0,4] Y=[0,1]
 TERRACE NAME=Green LABEL="Shared garden" X=[0,4] Y=[2,3]
 PLAN NAME=CarportHouse LABEL="Carport house" HASH=2AhYb6bjWSN5ernsmX7oAu1MxZbiiJBHSumT8v2gE5A5 X=1 Y=1
 PLAN NAME=TwoStorey LABEL="Porch house" HASH=2ucWvGknYkWfvnKWCc8W96gTY4yKdyyVdcLWCr3Nq1wC X=2 Y=1 ROTATE=90
-PLAN NAME=CornerHouse LABEL="Corner house" HASH=9bgQZ5UtSD8eyMtqJmRPx8iu9iKhubeMB13EpuaoaeVm X=3 Y=1 ROTATE=270 MIRROR=TRUE
+PLAN NAME=CornerHouse LABEL="Corner house" HASH=EbkuEYGHZ87oeZNYFhBvFUMBRPWUNACQuHQvzRzfkme9 X=3 Y=1 ROTATE=270 MIRROR=TRUE
 ```
 
 That is the [three houses example](../../examples/site-three-houses/), less its table and loungers. The house's outer bottom-left corner, the outside face of its walls, stands on the grid intersection `X`, `Y`. `MIRROR=TRUE` flips it left to right and `ROTATE` then turns it clockwise, exactly as `plandl orient` turns a plan, so its walls still run along X and Y. Placed houses are sealed: a door in the site cannot name their rooms. A site has no storeys, though the houses it places may, and it draws each one's first storey. A placed house may not place houses itself (`PLAN_NESTED`). `check` lists the placed plans after the site's own rooms:

@@ -1,0 +1,33 @@
+VERSION 1.0
+# A plot: the land a house stands on, fenced, with gates and paths. It is not a room: no walls and no floor area.
+GRID LINES_X=[4m,6m,14m,18m] LINES_Y=[5m,12m,20m]
+# PLOT is a rectangle of grid cells round the house. Its edge is a fence: SOLID (the default, close-boarded) or OPEN
+# (rails and pickets you can see through), for every side with FENCE or one side with FENCE_TOP and the like.
+PLOT NAME=Garden X=[0,4] Y=[0,3] FENCE_BOTTOM=OPEN
+
+ROOM NAME=Hall TYPE=CIRCULATION X=[1,2] Y=[1,2]
+ROOM NAME=Living LABEL="Living room" TYPE=LIVING X=[2,3] Y=[1,2]
+DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=1m AT=CENTER
+DOOR BETWEEN=[Hall,Living] WIDTH=900mm AT=CENTER
+DOOR BETWEEN=[OUTSIDE,Living] SIDE=TOP WIDTH=900mm AT=END
+WINDOW WALL=Living_BOTTOM OFFSET=1.5m WIDTH=2.4m
+WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2.4m
+SOFA WALL=Living_RIGHT OFFSET=2.4m PADDING=100mm WIDTH=2.4m
+TABLE WALL=Living_BOTTOM OFFSET=2.4m PADDING=1.4m WIDTH=1.6m
+
+# A fence needs a gate. GATE stands in a side of the plot, at OFFSET along it from its low end, and opens into the
+# plot: one leaf up to 1.5m wide, two above.
+GATE WALL=Garden_BOTTOM OFFSET=4.5m WIDTH=1m
+GATE WALL=Garden_RIGHT OFFSET=14m WIDTH=1.2m
+# A WALKWAY is a paved path or drive on the plot, at least 900mm wide, leading from a gate to the front door.
+WALKWAY NAME=Path X=[1,2] Y=[0,1]
+
+# Plants grow on the plot's open land, placed from a side of its fence: OFFSET along it, PADDING out from it.
+# TREE and BUSH are round, WIDTH across; TYPE says what kind they are (the garden plants page shows them all).
+TREE WALL=Garden_TOP OFFSET=2m PADDING=1.5m WIDTH=4m
+TREE WALL=Garden_LEFT OFFSET=8m PADDING=600mm WIDTH=2.8m TYPE=CONIFER
+BUSH WALL=Garden_BOTTOM OFFSET=11m PADDING=500mm WIDTH=1.2m TYPE=EVERGREEN
+BUSH WALL=Garden_BOTTOM OFFSET=13m PADDING=500mm WIDTH=1.2m TYPE=EVERGREEN
+BUSH WALL=Garden_BOTTOM OFFSET=15m PADDING=500mm WIDTH=1.2m TYPE=EVERGREEN
+# FLOWERS is a bed or border: WIDTH along the fence, DEPTH out from it.
+FLOWERS WALL=Garden_TOP OFFSET=8m PADDING=300mm WIDTH=7m DEPTH=1.2m

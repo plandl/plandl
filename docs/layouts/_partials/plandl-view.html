@@ -3,7 +3,9 @@
   line: 2D / 3D, Sun, Storey (on a site, its levels, in 3D only); Grid, Labels and Clearances icons; Source; and a ⋯ menu with Rotate, Mirror,
   m / ft, Shading (the 3D view's ambient occlusion: Auto, On or Off), Walking (Free or Solid) and Open in editor. Grid,
   units, shading and walking are remembered across the site and shared with the playground.
-  Context: dict "page" (the page), "name" (path under static/examples, without .plandl), "alt" (description), and
+  Context: dict "page" (the page), "name" (path under static/examples, without .plandl), "alt" (description),
+  "clearances" (true to open with Clearances on: data-clearances="on"),
+  "view" ("outside" to open in 3D from outside, with the roofs: data-view="outside"), and
   "sourcePanel" (true on the example pages): a "Source" button in place of Rotate and Mirror, so the plan stays as the
   source and the panel describe it, and under the figure a panel with Source, Inferred and Check tabs, read from
   <name>.inferred.plandl and <name>.check.
@@ -41,7 +43,7 @@
 {{- $placed := "" -}}
 {{- if fileExists (printf "%s.placed.json" $base) -}}{{- $placed = readFile (printf "%s.placed.json" $base) -}}{{- end -}}
 {{- /* The front page's plan is the first thing in view; elsewhere the image waits until it nears the screen. */ -}}
-<figure class="plandl-view not-prose" data-plan="{{ .name }}" data-grid-labels="numbers" data-source="{{ $source }}" data-alt="{{ $alt }}"{{ with $placed }} data-placed="{{ . }}"{{ end }}{{ if .sourcePanel }} data-source-panel="{{ $panelID }}"{{ end }}{{ with $editorLink }} data-editor-link="{{ . }}"{{ end }}>
+<figure class="plandl-view not-prose" data-plan="{{ .name }}" data-grid-labels="numbers" data-source="{{ $source }}" data-alt="{{ $alt }}"{{ with $placed }} data-placed="{{ . }}"{{ end }}{{ if .clearances }} data-clearances="on"{{ end }}{{ if eq .view "outside" }} data-view="outside"{{ end }}{{ if .sourcePanel }} data-source-panel="{{ $panelID }}"{{ end }}{{ with $editorLink }} data-editor-link="{{ . }}"{{ end }}>
   <div class="plandl-view-canvas" style="--plandl-aspect: {{ index $viewBox 3 }} / {{ index $viewBox 4 }}"><img src="{{ printf "examples/%s.view.svg" .name | relURL }}" alt="{{ $alt }}" width="{{ index $viewBox 1 }}" height="{{ index $viewBox 2 }}"{{ if not .page.IsHome }} loading="lazy"{{ end }} decoding="async"></div>
 </figure>
 {{- if .sourcePanel }}

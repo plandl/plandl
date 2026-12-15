@@ -1,4 +1,4 @@
-import { allSpaces, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints } from "@plandl/core/internal";
+import { allSpaces, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints } from "@plandl/core/internal";
 import type { Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
@@ -213,6 +213,64 @@ function doorDrawing(opening: ResolvedOpening): DoorDrawing {
   };
 }
 
+/** A leaf swung open at 90 degrees, as drawn: square to the wall at its hinge, as thick as a leaf. */
+interface SwungLeaf { hinge: Point; end: Point; closed: Point; radius: number; leaf: Point[] }
+
+/** The leaves of a double door or a French window, each drawn open. */
+function swungLeaves(opening: ResolvedOpening): SwungLeaf[] {
+  const face = opening.swing === "OUTWARD" ? opening.faces.outside : opening.faces.inside;
+  return openingLeaves(opening).map((leaf) => {
+    const at = (base: Point, s: number, t: number): Point => ({ x: base.x + leaf.closed.x * s + leaf.open.x * t, y: base.y + leaf.closed.y * s + leaf.open.y * t });
+    const hinge = at(leaf.jamb, leaf.frame, face);
+    const thick = Math.min(DOOR_LEAF_THICKNESS, leaf.frame);
+    return {
+      hinge,
+      end: at(hinge, 0, leaf.width),
+      closed: at(hinge, leaf.width, 0),
+      radius: leaf.width,
+      leaf: [hinge, at(hinge, thick, 0), at(hinge, thick, leaf.width), at(hinge, 0, leaf.width)]
+    };
+  });
+}
+
+/** How far the arrow beside a sliding leaf runs, and how wide its head is, mm. */
+const SLIDE_ARROW = { gap: 90, length: 350, head: 70 };
+
+/**
+ * A SLIDING or POCKET door in plan. A SLIDING leaf is drawn open, along the face of the wall it hangs on, with the
+ * place it shuts over dashed across the opening. A POCKET leaf is drawn half out of its pocket, the slot it slides
+ * into left white in the wall. An arrow on the floor beside each leaf shows the way it opens.
+ */
+function slidingDoorDrawing(opening: ResolvedOpening): { pockets: Point[][]; shut: Point[][]; leaves: Point[][]; arrows: Array<{ line: [Point, Point]; head: Point[] }> } {
+  const span = Math.hypot(opening.end.x - opening.start.x, opening.end.y - opening.start.y) || 1;
+  const along = { x: (opening.end.x - opening.start.x) / span, y: (opening.end.y - opening.start.y) / span };
+  const inward = openingInward(opening);
+  const at = (a: number, d: number): Point => ({ x: opening.start.x + along.x * a + inward.x * d, y: opening.start.y + along.y * a + inward.y * d });
+  const band = ([a0, a1]: [number, number], [d0, d1]: [number, number]): Point[] => [at(a0, d0), at(a1, d0), at(a1, d1), at(a0, d1)];
+  const pocket = opening.slide!.type === "POCKET";
+  const outward = opening.slide!.face === "OUTWARD";
+  const result: ReturnType<typeof slidingDoorDrawing> = { pockets: [], shut: [], leaves: [], arrows: [] };
+  for (const leaf of slidingLeaves(opening)) {
+    const way = leaf.to === "START" ? -1 : 1;
+    const width = leaf.closed[1] - leaf.closed[0];
+    if (pocket) {
+      const slack = Math.min(12, opening.wallThickness / POCKET_MIN_WALL * 12);
+      result.pockets.push(band(leaf.open, [leaf.across[0] - slack, leaf.across[1] + slack]));
+      result.leaves.push(band([leaf.closed[0] + way * width / 2, leaf.closed[1] + way * width / 2], leaf.across));
+    } else {
+      result.shut.push(band(leaf.closed, leaf.across));
+      result.leaves.push(band(leaf.open, leaf.across));
+    }
+    const depth = outward ? -opening.faces.outside - SLIDING_DOOR_REACH - SLIDE_ARROW.gap : opening.faces.inside + (pocket ? 0 : SLIDING_DOOR_REACH) + SLIDE_ARROW.gap;
+    const length = Math.min(SLIDE_ARROW.length, width * 0.6);
+    const tail = (leaf.closed[0] + leaf.closed[1]) / 2 - way * length / 2;
+    const tip = tail + way * length;
+    const back = tip - way * SLIDE_ARROW.head;
+    result.arrows.push({ line: [at(tail, depth), at(back, depth)], head: [at(tip, depth), at(back, depth - SLIDE_ARROW.head / 2), at(back, depth + SLIDE_ARROW.head / 2)] });
+  }
+  return result;
+}
+
 /** The quarter arc a leaf's free end sweeps, from the open leaf back to where it rests shut, dashed. */
 function swingArc(leaf: { hinge: Point; end: Point; closed: Point; radius: number }, frame: Frame, stroke: string): string {
   const h = project(leaf.hinge, frame);
@@ -240,26 +298,14 @@ const TALL_WINDOW_GLASS_GAP = 60;
 function tallWindowDrawing(opening: ResolvedOpening): {
   threshold: [Point, Point];
   glass: Array<[Point, Point]>;
-  leaves: Array<{ hinge: Point; end: Point; closed: Point; radius: number; leaf: Point[] }>;
+  leaves: SwungLeaf[];
 } {
   const inward = openingInward(opening);
   const across = (point: Point, depth: number): Point => ({ x: point.x + inward.x * depth, y: point.y + inward.y * depth });
   const thickness = opening.faces.inside + opening.faces.outside;
   const outer = -opening.faces.outside + Math.min(TALL_WINDOW_THRESHOLD_INSET, thickness / 4);
   const threshold: [Point, Point] = [across(opening.start, outer), across(opening.end, outer)];
-  const leaves = openingLeaves(opening).map((leaf) => {
-    const face = opening.swing === "OUTWARD" ? opening.faces.outside : opening.faces.inside;
-    const at = (base: Point, s: number, t: number): Point => ({ x: base.x + leaf.closed.x * s + leaf.open.x * t, y: base.y + leaf.closed.y * s + leaf.open.y * t });
-    const hinge = at(leaf.jamb, leaf.frame, face);
-    const thick = Math.min(DOOR_LEAF_THICKNESS, leaf.frame);
-    return {
-      hinge,
-      end: at(hinge, 0, leaf.width),
-      closed: at(hinge, leaf.width, 0),
-      radius: leaf.width,
-      leaf: [hinge, at(hinge, thick, 0), at(hinge, thick, leaf.width), at(hinge, 0, leaf.width)]
-    };
-  });
+  const leaves = swungLeaves(opening);
   if (leaves.length > 0) return { threshold, glass: [], leaves };
   const middle = (opening.faces.inside - opening.faces.outside) / 2;
   const gap = Math.min(TALL_WINDOW_GLASS_GAP, thickness / 3) / 2;
@@ -672,9 +718,10 @@ function gridOverlay(plan: ResolvedPlan, frame: Frame, bounds: Bounds, style: Gr
   for (const x of grid.x) output.push(line({ x, y: bounds.minY - gap }, { x, y: bounds.maxY + reach }, frame, lineStyle));
   for (const y of grid.y) output.push(line({ x: bounds.minX - reach, y }, { x: bounds.maxX + gap, y }, frame, lineStyle));
   if (dimensions) {
-    // The overall distance is measured outside to outside, as the grid's OUTER_DIMENSIONS are: to the walls' outer
-    // faces, and a terrace's ground flush with them, where they reach beyond the outer grid lines; or else (a plot's
-    // fence, a site's edge) to the grid lines.
+    // The overall distance is the house's, outside to outside, as the grid's OUTER_DIMENSIONS are: to its outer walls'
+    // outer faces, without its terraces, porches, carports and plot. A plan with no outer walls (a site, a terrace
+    // alone) is measured to its ground's edges where they reach beyond the outer grid lines, or else to those lines.
+    const house = grid.outerBounds;
     const faces = [
       ...plan.walls.filter((wall) => wall.type !== "TERRACE").flatMap(wallPoints),
       ...allSpaces(plan).flatMap((room) => room.outline?.polygons.flat() ?? [])
@@ -683,8 +730,10 @@ function gridOverlay(plan: ResolvedPlan, frame: Frame, bounds: Bounds, style: Gr
       Math.min(lines[0]!, ...faces.map(along)),
       Math.max(lines[lines.length - 1]!, ...faces.map(along))
     ];
-    output.push(dimensionString(grid.x, extent(grid.x, (point) => point.x), "X", frame, bounds, size, stroke, units));
-    output.push(dimensionString(grid.y, extent(grid.y, (point) => point.y), "Y", frame, bounds, size, stroke, units));
+    const outsideX: [number, number] = house ? [house.minX, house.maxX] : extent(grid.x, (point) => point.x);
+    const outsideY: [number, number] = house ? [house.minY, house.maxY] : extent(grid.y, (point) => point.y);
+    output.push(dimensionString(grid.x, outsideX, "X", frame, bounds, size, stroke, units));
+    output.push(dimensionString(grid.y, outsideY, "Y", frame, bounds, size, stroke, units));
   } else {
     const radius = style.radius;
     const bubble = (center: Point, label: string, tooltip: string): string => {
@@ -708,8 +757,8 @@ function gridOverlay(plan: ResolvedPlan, frame: Frame, bounds: Bounds, style: Gr
  * One axis's dimension string, outside the plan: X along the top, Y down the left, its text reading up the sheet. A line
  * with a slash at every grid line and each spacing written between its two lines; a spacing too narrow for its text
  * shares the room of its neighbours, and one moved off its own span gets a leader back to it. Beyond it, the overall
- * line across `outside`, from one outer face to the other, with extension lines from the faces; it is left out when it
- * would only repeat a single spacing.
+ * line across `outside`, from one outer face of the house to the other, with extension lines from the faces; it is left
+ * out when it would only repeat a single spacing.
  */
 function dimensionString(lines: number[], outside: [number, number], axis: "X" | "Y", frame: Frame, bounds: Bounds, size: number, stroke: number, units: Units): string {
   if (lines.length < 2) return "";
@@ -743,15 +792,15 @@ function dimensionString(lines: number[], outside: [number, number], axis: "X" |
     output.push(label(centre, chain, span.text, `${axis} grid lines ${span.index} to ${span.index + 1}: ${formatLength(span.end - span.start, units)} apart`));
   });
   const [from, to] = outside;
-  const walled = from < first - 1 || to > last + 1;
+  const walled = Math.abs(from - first) > 1 || Math.abs(to - last) > 1;
   if (lines.length > 2 || walled) {
     const overall = size * DIMENSION.overall;
     // An outer grid line runs on out to the overall line; an outer face beyond it has an extension line of its own,
-    // from just off the building.
-    for (const [face, grid] of [[from, first], [to, last]] as const) {
-      output.push(Math.abs(face - grid) <= 1
-        ? line(at(face, chain + overrun), at(face, overall + overrun), frame, thin)
-        : line(at(face, size * 0.3), at(face, overall + overrun), frame, thin));
+    // from just off the building. A face inside the outer grid lines, where a terrace or the plot runs on past the house,
+    // has a short one past the spacings' text, which stands between it and the house.
+    for (const [face, grid, outward] of [[from, first, -1], [to, last, 1]] as const) {
+      const start = Math.abs(face - grid) <= 1 ? chain + overrun : (face - grid) * outward > 0 ? size * 0.3 : overall - overrun;
+      output.push(line(at(face, start), at(face, overall + overrun), frame, thin));
     }
     output.push(line(at(from - overrun, overall), at(to + overrun, overall), frame, thin));
     output.push(slash(from, overall), slash(to, overall));
@@ -850,9 +899,15 @@ function planPoints(plan: ResolvedPlan, joins: Point[][]): Point[] {
     ...plan.walls.flatMap(wallPoints),
     ...plan.walls.flatMap((wall) => [wall.start, wall.end]),
     ...joins.flat(),
+    ...(plan.columns ?? []).flatMap((column) => column.outline),
     ...plan.furniture.flatMap((furniture) => furniture.footprint),
     ...plan.openings.flatMap(openingGap),
     ...plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead).flatMap((opening) => {
+      if (opening.slide) {
+        const door = slidingDoorDrawing(opening);
+        return [...door.leaves.flat(), ...door.arrows.flatMap((arrow) => arrow.head)];
+      }
+      if (opening.leaves === 2) return swungLeaves(opening).flatMap((leaf) => [leaf.hinge, leaf.end]);
       const door = doorDrawing(opening);
       return [door.hinge, door.end];
     }),
@@ -879,7 +934,7 @@ function placedDrawings(plan: ResolvedPlan): PlacedDrawing[] {
   return (plan.plans ?? []).map((placement) => {
     const child = placement.plan;
     const part = child.storeys ? storeyPlan(child, child.storeys[0]!.name) : child;
-    const sheet = placement.outerDimensions[0] + 1000;
+    const sheet = placement.bounds.maxX - placement.bounds.minX + 1000;
     const nameSize = Math.max(180, sheet / 32);
     return {
       placement,
@@ -1101,10 +1156,26 @@ function drawPart(
     } else if (opening.type === "DOOR") {
       const door = doorDrawing(opening);
       for (const jamb of door.jambs) output.push(polygon(jamb, frame, 'fill="white" stroke="#2f855a" stroke-width="10"'));
-      output.push(swingArc(door, frame, 'stroke="#2f855a"'));
-      output.push(polygon(door.leaf, frame, 'fill="#2f855a" stroke="none"'));
+      if (opening.slide) {
+        const slide = slidingDoorDrawing(opening);
+        for (const slot of slide.pockets) output.push(polygon(slot, frame, 'fill="white" stroke="none"'));
+        for (const shut of slide.shut) output.push(polygon(shut, frame, 'fill="none" stroke="#2f855a" stroke-width="10" stroke-dasharray="40 30"'));
+        for (const leaf of slide.leaves) output.push(polygon(leaf, frame, 'fill="#2f855a" stroke="none"'));
+        // Once: the same door seen from its other side would draw a second arrow there.
+        for (const arrow of opening.inferred ? [] : slide.arrows) {
+          output.push(line(arrow.line[0], arrow.line[1], frame, 'stroke="#2f855a" stroke-width="12"'));
+          output.push(polygon(arrow.head, frame, 'fill="#2f855a" stroke="none"'));
+        }
+        continue;
+      }
+      for (const leaf of opening.leaves === 2 ? swungLeaves(opening) : [door]) {
+        output.push(swingArc(leaf, frame, 'stroke="#2f855a"'));
+        output.push(polygon(leaf.leaf, frame, 'fill="#2f855a" stroke="none"'));
+      }
     }
   }
+  // Columns are cut through as the walls are, in the colour of their joins, so one in a wall is part of it.
+  for (const column of plan.columns ?? []) output.push(polygon(column.outline, frame, 'fill="#2d3748" stroke="none"'));
   // Stairs go over the openings, so the walking line can start in the doorway it is entered from.
   for (const room of spaces) {
     if (room.stair) output.push(stairSymbol(plan, room, inset, frame, areaSize));
@@ -1113,8 +1184,8 @@ function drawPart(
     if (opening.curtains) output.push(curtainSymbol(opening, opening.curtains, frame));
   }
   if (options.clearances) output.push(clearanceOverlay(plan, frame));
-  // Hooks, wall cabinets and hoods on the wall over the pieces beneath them, and trees last: their crowns spread overhead.
-  const overhead = (item: ResolvedFurniture): number => item.type === "TREE" ? 2 : WALL_HUNG.includes(item.type) || item.type === "HOOKS" ? 1 : 0;
+  // Sinks and cooktops over the worktops that hold them, then hooks, wall cabinets and hoods on the wall over the pieces beneath them, and trees last: their crowns spread overhead.
+  const overhead = (item: ResolvedFurniture): number => item.type === "TREE" ? 2 : WALL_HUNG.includes(item.type) || item.type === "HOOKS" ? 1 : item.setInto ? 0.5 : 0;
   for (const furniture of [...plan.furniture].sort((a, b) => overhead(a) - overhead(b))) {
     output.push(renderFurniture(furniture, frame));
   }
@@ -1145,6 +1216,15 @@ function drawPart(
     const lines = labelLines(room.label ?? room.name, width, nameSize);
     const lineHeight = nameSize * 1.15;
     const top = -(lines.length - 1) * lineHeight / 2;
+    // A column under the label would hide behind it: the label moves up clear of it, while the room has the height.
+    const wide = Math.max(...lines.map((value) => value.length)) * nameSize * 0.54 / 2;
+    const [above, under] = [nameSize - top, top + (lines.length - 1) * lineHeight + nameSize * 1.25 + areaSize * 0.5];
+    const column = plan.columns?.find(({ at, width: across, depth }) =>
+      Math.abs(at.x - center.x) < wide + across / 2 && at.y + depth / 2 > center.y - under && at.y - depth / 2 < center.y + above);
+    if (column) {
+      const lifted = column.at.y + column.depth / 2 + under;
+      if (lifted + above <= Math.max(...members.map((member) => member.bounds.maxY))) center.y = lifted;
+    }
     lines.forEach((value, index) => output.push(text(center, frame, value, nameSize, 600, top + index * lineHeight)));
     // A stairwell and a void are holes in this floor: they have no floor area of their own here.
     const note = room.type === "VOID" ? "open below" : room.stair?.part === "TOP" ? undefined : formatArea(room.area, options.units ?? "metric");

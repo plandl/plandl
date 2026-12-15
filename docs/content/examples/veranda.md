@@ -2,6 +2,7 @@
 title: Veranda and pavilion
 seoTitle: "Veranda and pavilion: covered terraces in PlanDL"
 description: "A PlanDL cottage with a lean-to veranda along its garden side and a hipped pavilion on its own: terraces with a roof over them, on posts."
+weight: 13
 images: ["/og/examples/veranda.png"]
 imageAlt: "PlanDL plan: a cottage with a bedroom, living room and kitchen, a covered veranda along its garden side with a table and two loungers, and a square pavilion with a round table"
 ---

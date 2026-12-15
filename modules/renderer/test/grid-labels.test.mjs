@@ -185,8 +185,8 @@ function overall(svg) {
   return ["X", "Y"].map((axis) => Math.round(Number(texts(svg, axis).at(-1).replace(" m", "")) * 1000));
 }
 
-test("a house's overall dimensions are its OUTER_DIMENSIONS, a terrace or carport on the edge included", () => {
-  for (const name of ["open-plan", "carport", "terrace", "two-storey"]) {
+test("a house's overall dimensions are its OUTER_DIMENSIONS, on every kind of plan", () => {
+  for (const name of ["open-plan", "carport", "terrace", "two-storey", "storeys", "veranda", "three-bedroom-house"]) {
     const file = `${examples}${name}.plandl`;
     const described = JSON.parse(spawnSync(process.execPath, [cli, "describe", file], { encoding: "utf8" }).stdout);
     const svg = spawnSync(process.execPath, [cli, "compile", file, "--grid"], { encoding: "utf8" }).stdout;
@@ -194,13 +194,14 @@ test("a house's overall dimensions are its OUTER_DIMENSIONS, a terrace or carpor
   }
 });
 
-test("on a plot, the overall dimensions measure the plot, along its outer grid lines", () => {
+test("the overall dimensions are the house's, outer wall to outer wall, without its terrace, porch and plot", () => {
   const svg = spawnSync(process.execPath, [cli, "compile", `${examples}sauna-pool-garage.plandl`, "--grid"], { encoding: "utf8" }).stdout;
-  assert.deepEqual(overall(svg), [18000, 26000]);
-  assert.match(svg, /<title>X overall, grid lines 0 to 6: 18 m<\/title>/);
-  // The three-bedroom house stands on a plot too: 13.795 × 21 m, not the house's 11.295 × 11.295 m.
+  // Not the plot's 18 × 26 m, nor the 12.7 × 14.7 m of the house with its terrace.
+  assert.deepEqual(overall(svg), [12700, 7700]);
+  assert.match(svg, /<title>X overall, outside to outside: 12\.7 m<\/title>/);
+  // The three-bedroom house is square without its terrace.
   const house = spawnSync(process.execPath, [cli, "compile", `${examples}three-bedroom-house.plandl`, "--grid"], { encoding: "utf8" }).stdout;
-  assert.deepEqual(overall(house), [13795, 21000]);
+  assert.deepEqual(overall(house), [11875, 11875]);
 });
 
 test("plandl compile --grid draws dimensions; --grid-labels numbers draws the indices; a bad value is exit code 2", () => {

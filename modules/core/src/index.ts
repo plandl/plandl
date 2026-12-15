@@ -7,6 +7,7 @@
 // The model: the parsed document, the resolved plan and its parts, diagnostics, and the language's vocabulary.
 export type * from "./types.js";
 export {
+  BATH_SHAPES,
   BUSH_TYPES,
   DOOR_TYPES,
   FENCE_TYPES,
@@ -18,6 +19,7 @@ export {
   SHOWER_SHAPES,
   TABLE_SHAPES,
   TERRACE_TYPES,
+  TOILET_TYPES,
   TREE_TYPES
 } from "./types.js";
 

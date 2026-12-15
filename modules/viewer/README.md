@@ -34,7 +34,7 @@ The handle: `state()`, `apply(state)`, `setSource(text, placed?)`, `destroy()`. 
         data-plandl-3d="https://unpkg.com/@plandl/viewer/dist/plandl-3d.js"></script>
 ```
 
-`plandl-viewer.js` shows every `figure.plandl-view[data-source]` on the page (`data-placed`, `data-plan`, `data-alt`, `data-grid-labels`, `data-editor-link`). In a page that may not load anything, such as an MCP app, inline `plandl-3d.js` first: it sets `PlanDL3D`, which the viewer uses.
+`plandl-viewer.js` shows every `figure.plandl-view[data-source]` on the page (`data-placed`, `data-plan`, `data-alt`, `data-grid-labels`, `data-editor-link`, `data-clearances`). In a page that may not load anything, such as an MCP app, inline `plandl-3d.js` first: it sets `PlanDL3D`, which the viewer uses.
 
 ## The element
 
