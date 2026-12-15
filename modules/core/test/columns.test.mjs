@@ -76,6 +76,19 @@ test("a column in an opening, where a French window swings, and where a leaf sli
   assert.deepEqual(sliding("START"), []);
 });
 
+test("a door's landing covers its swing; with a shallower CLEARANCE its leaf is checked, and a pair moves clear as one", () => {
+  const door = (offset, rest) => warnings(`VERSION 1.0\nGRID LINES_X=[4m,8m] LINES_Y=[700mm,8m]\nBEARING X=[1]\nROOM NAME=A X=[0,2] Y=[0,2]\nCOLUMN X=1 Y=1\nDOOR WALL=A_BOTTOM OFFSET=${offset}mm ${rest}`);
+  const landing = door(3800, "WIDTH=1m");
+  assert.equal(landing.length, 1);
+  assert.match(landing[0], /CLEARANCE_BLOCKED The column .* landing on the A side .*OFFSET 275mm more, or 975mm less\.$/);
+  for (const [width, less] of [["WIDTH=1m", 975], ["WIDTH=1.6m LEAVES=2", 1575]]) {
+    const leaf = door(3800, `${width} CLEARANCE=0mm`);
+    assert.equal(leaf.length, 1, width);
+    assert.match(leaf[0], new RegExp(`COLUMN_IN_OPENING The column at X line 1, Y line 1 \\(4m, 0\\.7m\\) stands where the (double )?door on A_BOTTOM .* swings open\\. .*OFFSET 275mm more, or ${less}mm less\\.$`));
+    assert.deepEqual([...door(4075, `${width} CLEARANCE=0mm`), ...door(3800 - less, `${width} CLEARANCE=0mm`)], []);
+  }
+});
+
 test("a column stands in or on the edge of a space, and not in a stair", () => {
   const yard = ["VERSION 1.0", "GRID LINES_X=[4m,8m] LINES_Y=[4m,8m]", "BEARING X=[2]", "ROOM NAME=A X=[0,1] Y=[0,1]", "DOOR BETWEEN=[OUTSIDE,A] SIDE=BOTTOM WIDTH=1m", "COLUMN X=2 Y=2"].join("\n");
   assert.match(warnings(yard).find((entry) => entry.startsWith("COLUMN_OUTSIDE")), /The column at X line 2, Y line 2 \(8m, 8m\) stands outside every ROOM, TERRACE and VOID\./);
