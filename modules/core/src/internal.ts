@@ -16,6 +16,7 @@ export * from "./names.js";
 export * from "./units.js";
 export * from "./half.js";
 export * from "./leaves.js";
+export * from "./sliding.js";
 export * from "./compose.js";
 export { anticlockwise, area, clipConvex, EPSILON, rectangle, signedArea, subtractConvex, tidy } from "./polygons.js";
 export { offsetRings, offsetRingsWithSources, relink, straighten, straightSkeleton, unionOutline } from "./skeleton.js";

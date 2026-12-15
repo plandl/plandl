@@ -155,7 +155,7 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `POOL` | 1200mm | a deck on the front and at both ends, with the front corners; none behind it, so it may stand against a wall or at the edge of a terrace |
 | `TREE`, `BUSH`, `FLOWERS` | none | a tree's crown is overhead and only its 400mm trunk stands on the ground, so furniture may stand under it, but not a `BARBECUE` |
 | `BARBECUE` | 600mm | on every side, with the corners: anything that burns keeps away, a house wall, a bush or a tree's crown included, and the cook stands in front |
-| `DOOR`, `OPENING` | 800mm | on each side that has a space, as wide as the opening; on the side a door swings into, at least as deep as the leaf is wide (`WIDTH` − 100mm), so it covers the swing; a car may stand in a garage door's landing |
+| `DOOR`, `OPENING` | 800mm | on each side that has a space, as wide as the opening; on the side a door swings into, at least as deep as the leaf is wide (`WIDTH` − 100mm, half that for `LEAVES=2`), so it covers the swing; a `SLIDING` or `POCKET` door does not swing; a car may stand in a garage door's landing |
 | `WINDOW` | 600mm | in front, kept free of tall furniture (`WARDROBE`, `FRIDGE`) and `HOOKS` only; of all furniture for a `TALL=TRUE` window. A French window (`TALL=TRUE OPENING=...`) also keeps its leaves' swing clear, as a door does |
 
 ### Shaped showers
@@ -221,6 +221,16 @@ A [`TOILET TYPE=SQUAT`](../language/#toilets) is a squat pan, the Asian or Turki
 | Cistern | 1500–1850mm up | a high-level cistern on the wall over the pan, 160mm deep, its pipe down the wall and into the hood |
 
 A 450mm pan therefore stands at least 175mm from a side wall; `plandl check` gives the `OFFSET` that centres it when a wall cuts its room off (`CLEARANCE_INTO_WALL`).
+
+### Sliding and pocket doors
+
+| Setting | Value | Why |
+|---|---:|---|
+| Leaf | as wide as `WIDTH`, half for a pair | it laps the 50mm frame on each side when shut; makers of wall-hung sliding doors ask 2 in (50mm) a side |
+| Free wall beside the opening | as long as the leaf | the track is twice the door's width (`SLIDING_DOOR_NO_WALL`) |
+| Room off the wall's face, `SLIDING` | 60mm | 20mm past the casing, and a 40mm leaf (`SLIDING_DOOR_BLOCKED`) |
+| Wall, `POCKET` | at least 100mm | Eclisse's pocket kits finish a wall 100–125mm thick, 150mm for leaves over about 1.0–1.3m wide (`POCKET_WALL_TOO_THIN`) |
+| Bearing and outer walls, `POCKET` | never | the lintel would span the opening and the pocket, twice the door: possible in a bearing wall with an engineer's header, so a plan should not assume it (`POCKET_IN_BEARING_WALL`) |
 
 ### Carports and cars
 

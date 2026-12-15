@@ -266,14 +266,26 @@ export const OUTSIDE = "OUTSIDE";
 export type DoorHinge = "LEFT" | "RIGHT";
 export type DoorSwing = "INWARD" | "OUTWARD";
 /**
- * DOOR TYPE: HINGED (the default) swings on its hinges. The others are garage doors that open overhead, with no leaf
- * to swing: SECTIONAL (panels that run up and back under the ceiling), ROLLER (slats that roll up into a drum over
- * the opening) and TILT (one panel that tilts up and over, its lower edge swinging out in front of the wall).
+ * DOOR TYPE: HINGED (the default) swings on its hinges. SLIDING runs along the face of the wall beside the opening,
+ * POCKET into the wall itself. The others are garage doors that open overhead, with no leaf to swing: SECTIONAL
+ * (panels that run up and back under the ceiling), ROLLER (slats that roll up into a drum over the opening) and TILT
+ * (one panel that tilts up and over, its lower edge swinging out in front of the wall).
  */
-export const DOOR_TYPES = ["HINGED", "SECTIONAL", "ROLLER", "TILT"] as const;
+export const DOOR_TYPES = ["HINGED", "SLIDING", "POCKET", "SECTIONAL", "ROLLER", "TILT"] as const;
 export type GarageDoorType = "SECTIONAL" | "ROLLER" | "TILT";
-/** WINDOW LEAVES: a French window's one leaf, or its pair. */
+export type SlidingDoorType = "SLIDING" | "POCKET";
+/** LEAVES: a door's or French window's one leaf, or its pair. */
 export type WindowLeaves = 1 | 2;
+/**
+ * How a SLIDING or POCKET door opens: its leaf slides toward that end of its wall (START, the low X or Y end, or END),
+ * or with LEAVES=2 one leaf toward each (BOTH). A SLIDING leaf runs along the wall's face on `face`, INWARD for the
+ * named room's side.
+ */
+export interface DoorSlide {
+  type: SlidingDoorType;
+  to: "START" | "END" | "BOTH";
+  face?: DoorSwing;
+}
 
 export interface OpeningDefinition extends DefinitionBase {
   kind: "opening";
@@ -289,15 +301,18 @@ export interface OpeningDefinition extends DefinitionBase {
   width: Scalar;
   hinge?: DoorHinge;
   swing?: DoorSwing;
-  /** DOOR TYPE=SECTIONAL|ROLLER|TILT: a garage door that opens overhead. Omitted for a hinged door. */
-  doorType?: GarageDoorType;
+  /** DOOR TYPE: SLIDING or POCKET, or a garage door that opens overhead. Omitted for a hinged door. */
+  doorType?: GarageDoorType | SlidingDoorType;
+  /** DOOR TYPE=SLIDING|POCKET SLIDE=START|END: the end of its wall the leaf slides toward to open. */
+  slide?: FurnitureEnd;
   /** WINDOW CURTAINS=TRUE: curtains hang in front of the window and take floor. */
   curtains?: boolean;
   /** WINDOW TALL=TRUE: the glass reaches down to the floor, with no sill and no wall under it. */
   tall?: boolean;
   /**
    * WINDOW TALL=TRUE with OPENING: a French window, whose glazed leaves swing like a door's. LEAVES=1 hangs one leaf (on
-   * HINGE), LEAVES=2, the default, a pair, one on each jamb. Only what was written.
+   * HINGE), LEAVES=2, the default, a pair, one on each jamb. A DOOR has one leaf unless LEAVES=2. Only what was
+   * written.
    */
   leaves?: WindowLeaves;
   /** CLEARANCE: how deep the clear floor in front of it is. 0 means none. */
@@ -640,6 +655,8 @@ export interface ResolvedOpening {
   swing?: DoorSwing;
   /** A garage door that opens overhead (DOOR TYPE=SECTIONAL, ROLLER or TILT): no hinge, no swing. */
   overhead?: GarageDoorType;
+  /** A SLIDING or POCKET door: which way it slides. It has no hinge and no swing. */
+  slide?: DoorSlide;
   start: Point;
   end: Point;
   wallThickness: number;
@@ -651,7 +668,8 @@ export interface ResolvedOpening {
   tall?: true;
   /**
    * A French window (WINDOW TALL=TRUE with OPENING): how many glazed leaves swing open like a door's, with `swing` the
-   * way they open and, for one leaf, `hinge` the jamb it hangs on. Omitted for a window that does not open.
+   * way they open and, for one leaf, `hinge` the jamb it hangs on. Omitted for a window that does not open. 2 for a
+   * double door (DOOR LEAVES=2); omitted for a door of one leaf.
    */
   leaves?: WindowLeaves;
   /**

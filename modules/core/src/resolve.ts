@@ -35,11 +35,12 @@ import { tableGeometry } from "./table.js";
 import { ISLAND_SEATING_CLEARANCE, islandSeats } from "./island.js";
 import type { LocalPoint } from "./shower.js";
 import { analyzePlan } from "./analyze.js";
+import { slideRoom } from "./sliding.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 import { didYouMean } from "./names.js";
 import { defaultPitch } from "./roofs.js";
-import type { GableWall, OutlineEdge, ResolvedOutline, ResolvedRoof, ResolvedTerraceRoof, RoofDefinition, RoofType } from "./types.js";
+import type { GableWall, GarageDoorType, OutlineEdge, ResolvedOutline, ResolvedRoof, ResolvedTerraceRoof, RoofDefinition, RoofType } from "./types.js";
 import type {
   Definition,
   Diagnostic,
@@ -1742,7 +1743,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       : horizontal ? { x: 1, y: 0 } : { x: 0, y: 1 };
     const inward = openingInward(opening);
     // A door's leaf sweeps as far as the leaf is wide, so the landing on the side it swings into reaches at least that far.
-    const leaf = opening.type === "DOOR" && !opening.overhead ? doorLeafWidth(opening.width) : 0;
+    const leaf = opening.type === "DOOR" && !opening.overhead && !opening.slide ? doorLeafWidth(opening.width) / (opening.leaves ?? 1) : 0;
     const front = opening.swing === "OUTWARD" ? depth : Math.max(depth, leaf);
     const back = opening.swing === "OUTWARD" ? Math.max(depth, leaf) : depth;
     opening.clearance.push({ where: "FRONT", depth: front, area: wallRectangle(opening.start, along, inward, 0, span, inside, inside + front) });
@@ -1871,7 +1872,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       const margin = Math.min(100, (diagonal.length - width) / 2);
       const offset = at === "START" ? margin : at === "END" ? diagonal.length - margin - width : (diagonal.length - width) / 2;
       const wall = `${diagonal.room.name}_DIAGONAL`;
-      if (definition.openingType !== "DOOR") return { wall, offset };
+      if (definition.openingType !== "DOOR" || definition.doorType) return { wall, offset };
       const start = { x: diagonal.start.x + diagonal.along.x * offset, y: diagonal.start.y + diagonal.along.y * offset };
       const end = { x: start.x + diagonal.along.x * width, y: start.y + diagonal.along.y * width };
       const leftAtEnd = leftAtEndOf({ side: "DIAGONAL", normal: diagonal.inward, start, end });
@@ -1963,11 +1964,13 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const alongStart = (placed.segment?.start ?? 0) + placed.localOffset;
     const at = (distance: number): Point => ({ x: face!.start.x + face!.along.x * distance, y: face!.start.y + face!.along.y * distance });
     const points = placed.segment ? openingPoints(placed.segment, side as WallSide, alongStart, alongStart + width) : { start: at(offset), end: at(offset + width) };
-    // A garage door opens overhead: it has no hinge and no swing.
+    // A garage door opens overhead, a SLIDING or POCKET one along its wall: they have no hinge and no swing.
     const swinging = definition.openingType === "DOOR" && !definition.doorType;
     // A French window (TALL=TRUE with OPENING): its leaves swing like a door's, a pair unless LEAVES=1.
     const french = definition.openingType === "WINDOW" && definition.tall === true && definition.swing !== undefined;
-    const leaves = french ? definition.leaves ?? 2 : undefined;
+    const pair = swinging && definition.leaves === 2;
+    const leaves = french ? definition.leaves ?? 2 : pair ? 2 : undefined;
+    const sliding = definition.doorType === "SLIDING" || definition.doorType === "POCKET" ? definition.doorType : undefined;
     const opening: ResolvedOpening = {
       type: definition.openingType,
       wall: wallName,
@@ -1977,10 +1980,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(face ? { normal: face.inward } : {}),
       offset,
       width,
-      hinge: swinging || leaves === 1 ? hingeChoice ?? "LEFT" : undefined,
+      hinge: (swinging && !pair) || leaves === 1 ? hingeChoice ?? "LEFT" : undefined,
       swing: swinging ? swingChoice ?? "INWARD" : french ? definition.swing : undefined,
       ...(leaves ? { leaves } : {}),
-      ...(definition.doorType ? { overhead: definition.doorType } : {}),
+      ...(sliding
+        ? { slide: { type: sliding, to: definition.leaves === 2 ? "BOTH" as const : definition.slide ?? "START", ...(sliding === "SLIDING" ? { face: definition.swing ?? "INWARD" } : {}) } }
+        : definition.doorType ? { overhead: definition.doorType as GarageDoorType } : {}),
       ...(definition.tall && definition.openingType === "WINDOW" ? { tall: true as const } : {}),
       start: points.start,
       end: points.end,
@@ -2034,8 +2039,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         component: otherName,
         normal: other.inward,
         offset: otherOffset,
-        hinge: opening.hinge === "LEFT" ? "RIGHT" : "LEFT",
-        swing: opening.swing === "INWARD" ? "OUTWARD" : "INWARD",
+        hinge: opening.hinge && (opening.hinge === "LEFT" ? "RIGHT" : "LEFT"),
+        swing: opening.swing && (opening.swing === "INWARD" ? "OUTWARD" : "INWARD"),
+        ...otherFace(opening),
         inferred: true,
         inferredFrom: wallName
       };
@@ -2069,6 +2075,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       offset: target.offset,
       hinge: opening.hinge && (opening.hinge === "LEFT" ? "RIGHT" : "LEFT"),
       swing: opening.swing && (opening.swing === "INWARD" ? "OUTWARD" : "INWARD"),
+      ...otherFace(opening),
       inferred: true,
       inferredFrom: wallName
     };
@@ -2083,6 +2090,15 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (!existing || existing.inferred && !opening.inferred) uniqueOpenings.set(key, opening);
   }
   plan.openings = [...uniqueOpenings.values()];
+
+  // A SLIDING or POCKET door without SLIDE slides toward the end with more free wall beside it; START when they tie.
+  const unsaid = new Set(document.definitions.filter((definition) => definition.kind === "opening" && definition.doorType && !definition.slide).map((definition) => definition.location.line));
+  for (const opening of plan.openings) {
+    const slide = opening.slide;
+    if (!slide || slide.to === "BOTH" || opening.inferred || !unsaid.has(opening.location.line)) continue;
+    const to = slideRoom(plan, opening, slide, "END").free > slideRoom(plan, opening, slide, "START").free + 1 ? "END" : "START";
+    for (const same of plan.openings) if (same.slide && same.location.line === opening.location.line) same.slide = { ...same.slide, to };
+  }
 
   // Connections: each physical door or opening once, with the spaces on both sides.
   const seenPassages = new Set<string>();
@@ -2178,6 +2194,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   if (walkways.length > 0) plan.walkways = walkways;
   if (roofs.length > 0) plan.roofs = roofs;
   return plan;
+}
+
+/** A SLIDING door seen from its other side: its leaf hangs on the same face of the wall, which that room calls the other way. */
+function otherFace(opening: ResolvedOpening): Pick<ResolvedOpening, "slide"> {
+  const slide = opening.slide;
+  return slide?.face ? { slide: { ...slide, face: slide.face === "INWARD" ? "OUTWARD" : "INWARD" } } : {};
 }
 
 /** The side of a terrace compound's ground an edge of its outline is on, by the way the ground faces out across it. */

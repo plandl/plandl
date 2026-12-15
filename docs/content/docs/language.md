@@ -172,7 +172,7 @@ CAR WALL=Garage_TOP OFFSET=750mm PADDING=700mm WIDTH=1800mm
 
 A garage is a `ROOM` with `TYPE=GARAGE`: walls all round, and a `CAR` parked in it as in a carport. One car needs at least 3.2 × 6.0 m inside, the 1.8 m car with 700 mm beside each side to open its doors, so `check` reports a smaller garage as `ROOM_TOO_SMALL`. A garage counts in the net floor area like any room.
 
-A garage door is a `DOOR` with `TYPE=SECTIONAL`, `ROLLER`, or `TILT`. It opens overhead, so it has no leaf to swing: it takes no `HINGE` or `OPENING`, and nothing is checked for a door swing. A sectional door's panels run up and back under the ceiling, a roller door rolls up into a drum over the opening, and a tilt (up-and-over) door tilts up and lies under the ceiling, its lower edge swinging out past the wall as it opens. Drawings show the shut door across the opening on the inside face and, dashed, where it lies when open. The door keeps an 800 mm landing like any door, but a car may stand in it, since the car drives through. `TYPE=HINGED`, the default, is an ordinary swinging door.
+A garage door is a `DOOR` with `TYPE=SECTIONAL`, `ROLLER`, or `TILT`. It opens overhead, so it has no leaf to swing: it takes no `HINGE` or `OPENING`, and nothing is checked for a door swing. A sectional door's panels run up and back under the ceiling, a roller door rolls up into a drum over the opening, and a tilt (up-and-over) door tilts up and lies under the ceiling, its lower edge swinging out past the wall as it opens. Drawings show the shut door across the opening on the inside face and, dashed, where it lies when open. The door keeps an 800 mm landing like any door, but a car may stand in it, since the car drives through. `TYPE=HINGED`, the default, is an ordinary swinging door; `SLIDING` and `POCKET` are [sliding doors](#sliding-and-pocket-doors).
 
 `check` warns when a garage has no garage door to the outside (`GARAGE_NO_DOOR`), when a garage door is narrower than 2400 mm, the least for one car (`GARAGE_DOOR_TOO_NARROW`; 4800 mm takes two), and when a garage door does not join a garage or a carport to the outside or a terrace (`GARAGE_DOOR_MISPLACED`). The [sauna, pool and garage example](../../examples/sauna-pool-garage/) shows all three, and the [Defaults](../defaults/#saunas-pools-and-garages) page gives the sizes and their sources.
 
@@ -418,7 +418,7 @@ The facts are:
 | `STAIR` | `INNER_DIMENSIONS`, `RISERS`, `RISER` (riser height), `GOING` (tread depth), `ACCESS` (on both storeys) |
 | `VOID` | `INNER_DIMENSIONS`, `AREA` |
 | `PLAN` | `OUTER_DIMENSIONS` (after the turn), `AREA` (the placed plan's net area, all storeys) |
-| `DOOR`, `OPENING` | `CONNECTS`, `SWINGS_INTO`, and for `BETWEEN` also `WALL`, `OFFSET`, `HINGE`, `OPENING` |
+| `DOOR`, `OPENING` | `CONNECTS`, `SWINGS_INTO`, and for `BETWEEN` also `WALL`, `OFFSET`, `HINGE`, `OPENING`, `SLIDE`, those the door has |
 | furniture | `DEPTH`, when the standard depth is used |
 
 A terrace or carport has an `AREA` of its own, but it is not floor inside the building. The net area `plandl check` prints, a storey's `AREA` and `TOTAL_AREA` count only rooms and stairs. `OUTER_AREA` is the grid's outer rectangle, whatever stands on it.
@@ -437,9 +437,9 @@ OPENING BETWEEN=[Kitchen,Dining] WIDTH=1.2m AT=CENTER
 
 The usual way to write a door is to name the two spaces it connects. The compiler finds the wall they share and places the door there. `AT=START` (the default) puts it 100 mm from the corner at the low X or Y end of the shared stretch, `AT=END` at the other end, and `AT=CENTER` in the middle. A door is hinged on the corner side and swings into the second space, so listing the hall first makes doors open into the rooms. `OUTSIDE` names the exterior; `DOOR BETWEEN=[OUTSIDE,Hall]` is an entrance into the hall.
 
-When the spaces share more than one wall, which is always the case with `OUTSIDE`, `SIDE` picks the side of the second space to use: `TOP`, `BOTTOM`, `LEFT`, `RIGHT`, or `DIAGONAL` for the diagonal of a [half room](#diagonal-walls). Without it, the longest shared stretch is used. `HINGE` and `OPENING` can still override the defaults. If the spaces share no wall, or not enough of it for the width, `check` rejects the plan and lists what the room does border.
+When the spaces share more than one wall, which is always the case with `OUTSIDE`, `SIDE` picks the side of the second space to use: `TOP`, `BOTTOM`, `LEFT`, `RIGHT`, or `DIAGONAL` for the diagonal of a [half room](#diagonal-walls). Without it, the longest shared stretch is used. `HINGE` and `OPENING` can still override the defaults, and [`LEAVES` and `TYPE`](#double-doors) make it a double, sliding or pocket door. If the spaces share no wall, or not enough of it for the width, `check` rejects the plan and lists what the room does border.
 
-`plandl infer` writes the chosen `WALL`, `OFFSET`, `HINGE`, and `OPENING` after `INFER` on the same line.
+`plandl infer` writes the chosen `WALL`, `OFFSET`, `HINGE`, `OPENING` and `SLIDE` after `INFER` on the same line, those the door has.
 
 ### On a named wall
 
@@ -467,6 +467,30 @@ Windows belong in outer walls, the walls to the outside or to a terrace. Doors a
 A door's `WIDTH` is the structural opening in the wall, between the outer edges of its frame. The frame takes 50 mm on each side, so the leaf is `WIDTH` − 100 mm wide, and it is 40 mm thick. That is a typical interior door set: an 826 mm leaf hangs in an opening about 926 mm wide, and leaves are 35–44 mm thick. A `DOOR ... WIDTH=900mm` has an 800 mm leaf.
 
 The leaf hangs on the inner edge of one jamb and sweeps a quarter circle as wide as the leaf, on the side the door opens to. `plandl check` uses that circle for furniture in a door swing and for two doors swinging into each other, and the door's landing on that side is at least as deep as the leaf is wide. Drawings show both jambs, the leaf open at 90°, and the arc from its free end back to the other jamb. An `OPENING` has no frame or leaf: its `WIDTH` is all clear. Nor has a [garage door](#garages-and-garage-doors) (`TYPE=SECTIONAL`, `ROLLER`, or `TILT`), which opens overhead: its `WIDTH` is the clear way in.
+
+### Double doors
+
+```plandl
+DOOR BETWEEN=[Hall,Living] WIDTH=1.5m AT=CENTER LEAVES=2
+```
+
+`LEAVES=2` is a double door: a pair of leaves, one hinged on each jamb, that meet in the middle. Each is half the width of a single leaf, so each sweeps its own, smaller quarter circle: the pair above has two 700 mm leaves. `OPENING` swings both the same way, and a pair takes no `HINGE`. Ready-made pairs are 1.2–1.7 m wide. In the [3D view](../3d-view/) the two leaves open and shut together.
+
+### Sliding and pocket doors
+
+```plandl
+DOOR BETWEEN=[Hall,Bath] WIDTH=800mm TYPE=POCKET SLIDE=END
+DOOR BETWEEN=[Hall,Pantry] WIDTH=900mm TYPE=SLIDING
+DOOR BETWEEN=[Hall,Dining] WIDTH=1.6m AT=CENTER TYPE=SLIDING LEAVES=2
+```
+
+`TYPE=SLIDING` hangs its leaf on the face of the wall and slides it along; `TYPE=POCKET` slides it into the wall. Neither swings, so neither takes `HINGE`, and no floor is swept. They need wall instead: the leaf is as wide as the opening (`WIDTH`), so it laps the frame by 50 mm each side, and open it needs as much free wall beside the opening.
+
+- `SLIDE=START|END` is the end of the wall the leaf slides toward to open: `START` the low X or Y end, where `OFFSET` is 0, `END` the high one. Both rooms name the same end. Without it, the door slides toward the end with more free wall, and `plandl infer` writes which.
+- `OPENING=INWARD|OUTWARD` on a `SLIDING` door is the side of the wall its leaf hangs on: `INWARD`, the default, in the named room, or in the second space of `BETWEEN`. A `POCKET` door is inside the wall and takes no `OPENING`.
+- `LEAVES=2` is a pair that parts in the middle, each leaf half as wide and sliding to its own side, so it needs half as much wall on each side and takes no `SLIDE`.
+
+A drawing shows a sliding leaf open, along the wall, with the place it shuts over dashed across the opening, and a pocket leaf half out of the white slot it slides into; an arrow shows the way each opens. `plandl check` warns when the free wall is too short before the wall ends, another wall meets it, or another door, opening or window (`SLIDING_DOOR_NO_WALL`), when furniture stands or hangs within 60 mm of the wall where a sliding leaf runs (`SLIDING_DOOR_BLOCKED`), and when a pocket is cut into a wall thinner than 100 mm (`POCKET_WALL_TOO_THIN`) or into a bearing or outer wall (`POCKET_IN_BEARING_WALL`). The 800 mm landing on each side stays, as for any door.
 
 ### Tall windows
 

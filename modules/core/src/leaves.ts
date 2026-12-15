@@ -20,15 +20,15 @@ export interface Leaf {
 }
 
 /** Whether an opening has leaves that swing on hinges: a hinged door, or a French window (TALL=TRUE with OPENING). */
-export function swingsOpen(opening: Pick<ResolvedOpening, "type" | "overhead" | "leaves" | "swing">): boolean {
-  if (opening.type === "DOOR") return !opening.overhead;
+export function swingsOpen(opening: Pick<ResolvedOpening, "type" | "overhead" | "slide" | "leaves" | "swing">): boolean {
+  if (opening.type === "DOOR") return !opening.overhead && !opening.slide;
   return opening.type === "WINDOW" && opening.leaves !== undefined && opening.swing !== undefined;
 }
 
 /**
- * The leaves of a door or a French window. A door, or a window with LEAVES=1, hangs one leaf WIDTH less a frame each
- * side wide, on the jamb HINGE names (seen from inside the named room); a pair hangs half that on each jamb, their
- * free edges meeting in the middle. None for anything that does not swing open.
+ * The leaves of a hinged door or a French window. One leaf (a door's without LEAVES=2, a window's with LEAVES=1) is
+ * WIDTH less a frame each side wide, on the jamb HINGE names (seen from inside the named room); a pair hangs half that
+ * on each jamb, their free edges meeting in the middle. None for anything that does not swing open.
  */
 export function openingLeaves(opening: ResolvedOpening): Leaf[] {
   if (!swingsOpen(opening)) return [];
@@ -39,7 +39,7 @@ export function openingLeaves(opening: ResolvedOpening): Leaf[] {
   const open = { x: inward.x * direction, y: inward.y * direction };
   const frame = doorFrame(opening.width);
   const back = { x: -along.x, y: -along.y };
-  if (opening.type === "WINDOW" && opening.leaves === 2) {
+  if (opening.leaves === 2) {
     const width = doorLeafWidth(opening.width) / 2;
     return [
       { jamb: opening.start, closed: along, open, frame, width },

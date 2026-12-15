@@ -1,4 +1,4 @@
-import { allSpaces, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints } from "@plandl/core/internal";
+import { allSpaces, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints } from "@plandl/core/internal";
 import type { Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
@@ -213,6 +213,64 @@ function doorDrawing(opening: ResolvedOpening): DoorDrawing {
   };
 }
 
+/** A leaf swung open at 90 degrees, as drawn: square to the wall at its hinge, as thick as a leaf. */
+interface SwungLeaf { hinge: Point; end: Point; closed: Point; radius: number; leaf: Point[] }
+
+/** The leaves of a double door or a French window, each drawn open. */
+function swungLeaves(opening: ResolvedOpening): SwungLeaf[] {
+  const face = opening.swing === "OUTWARD" ? opening.faces.outside : opening.faces.inside;
+  return openingLeaves(opening).map((leaf) => {
+    const at = (base: Point, s: number, t: number): Point => ({ x: base.x + leaf.closed.x * s + leaf.open.x * t, y: base.y + leaf.closed.y * s + leaf.open.y * t });
+    const hinge = at(leaf.jamb, leaf.frame, face);
+    const thick = Math.min(DOOR_LEAF_THICKNESS, leaf.frame);
+    return {
+      hinge,
+      end: at(hinge, 0, leaf.width),
+      closed: at(hinge, leaf.width, 0),
+      radius: leaf.width,
+      leaf: [hinge, at(hinge, thick, 0), at(hinge, thick, leaf.width), at(hinge, 0, leaf.width)]
+    };
+  });
+}
+
+/** How far the arrow beside a sliding leaf runs, and how wide its head is, mm. */
+const SLIDE_ARROW = { gap: 90, length: 350, head: 70 };
+
+/**
+ * A SLIDING or POCKET door in plan. A SLIDING leaf is drawn open, along the face of the wall it hangs on, with the
+ * place it shuts over dashed across the opening. A POCKET leaf is drawn half out of its pocket, the slot it slides
+ * into left white in the wall. An arrow on the floor beside each leaf shows the way it opens.
+ */
+function slidingDoorDrawing(opening: ResolvedOpening): { pockets: Point[][]; shut: Point[][]; leaves: Point[][]; arrows: Array<{ line: [Point, Point]; head: Point[] }> } {
+  const span = Math.hypot(opening.end.x - opening.start.x, opening.end.y - opening.start.y) || 1;
+  const along = { x: (opening.end.x - opening.start.x) / span, y: (opening.end.y - opening.start.y) / span };
+  const inward = openingInward(opening);
+  const at = (a: number, d: number): Point => ({ x: opening.start.x + along.x * a + inward.x * d, y: opening.start.y + along.y * a + inward.y * d });
+  const band = ([a0, a1]: [number, number], [d0, d1]: [number, number]): Point[] => [at(a0, d0), at(a1, d0), at(a1, d1), at(a0, d1)];
+  const pocket = opening.slide!.type === "POCKET";
+  const outward = opening.slide!.face === "OUTWARD";
+  const result: ReturnType<typeof slidingDoorDrawing> = { pockets: [], shut: [], leaves: [], arrows: [] };
+  for (const leaf of slidingLeaves(opening)) {
+    const way = leaf.to === "START" ? -1 : 1;
+    const width = leaf.closed[1] - leaf.closed[0];
+    if (pocket) {
+      const slack = Math.min(12, opening.wallThickness / POCKET_MIN_WALL * 12);
+      result.pockets.push(band(leaf.open, [leaf.across[0] - slack, leaf.across[1] + slack]));
+      result.leaves.push(band([leaf.closed[0] + way * width / 2, leaf.closed[1] + way * width / 2], leaf.across));
+    } else {
+      result.shut.push(band(leaf.closed, leaf.across));
+      result.leaves.push(band(leaf.open, leaf.across));
+    }
+    const depth = outward ? -opening.faces.outside - SLIDING_DOOR_REACH - SLIDE_ARROW.gap : opening.faces.inside + (pocket ? 0 : SLIDING_DOOR_REACH) + SLIDE_ARROW.gap;
+    const length = Math.min(SLIDE_ARROW.length, width * 0.6);
+    const tail = (leaf.closed[0] + leaf.closed[1]) / 2 - way * length / 2;
+    const tip = tail + way * length;
+    const back = tip - way * SLIDE_ARROW.head;
+    result.arrows.push({ line: [at(tail, depth), at(back, depth)], head: [at(tip, depth), at(back, depth - SLIDE_ARROW.head / 2), at(back, depth + SLIDE_ARROW.head / 2)] });
+  }
+  return result;
+}
+
 /** The quarter arc a leaf's free end sweeps, from the open leaf back to where it rests shut, dashed. */
 function swingArc(leaf: { hinge: Point; end: Point; closed: Point; radius: number }, frame: Frame, stroke: string): string {
   const h = project(leaf.hinge, frame);
@@ -240,26 +298,14 @@ const TALL_WINDOW_GLASS_GAP = 60;
 function tallWindowDrawing(opening: ResolvedOpening): {
   threshold: [Point, Point];
   glass: Array<[Point, Point]>;
-  leaves: Array<{ hinge: Point; end: Point; closed: Point; radius: number; leaf: Point[] }>;
+  leaves: SwungLeaf[];
 } {
   const inward = openingInward(opening);
   const across = (point: Point, depth: number): Point => ({ x: point.x + inward.x * depth, y: point.y + inward.y * depth });
   const thickness = opening.faces.inside + opening.faces.outside;
   const outer = -opening.faces.outside + Math.min(TALL_WINDOW_THRESHOLD_INSET, thickness / 4);
   const threshold: [Point, Point] = [across(opening.start, outer), across(opening.end, outer)];
-  const leaves = openingLeaves(opening).map((leaf) => {
-    const face = opening.swing === "OUTWARD" ? opening.faces.outside : opening.faces.inside;
-    const at = (base: Point, s: number, t: number): Point => ({ x: base.x + leaf.closed.x * s + leaf.open.x * t, y: base.y + leaf.closed.y * s + leaf.open.y * t });
-    const hinge = at(leaf.jamb, leaf.frame, face);
-    const thick = Math.min(DOOR_LEAF_THICKNESS, leaf.frame);
-    return {
-      hinge,
-      end: at(hinge, 0, leaf.width),
-      closed: at(hinge, leaf.width, 0),
-      radius: leaf.width,
-      leaf: [hinge, at(hinge, thick, 0), at(hinge, thick, leaf.width), at(hinge, 0, leaf.width)]
-    };
-  });
+  const leaves = swungLeaves(opening);
   if (leaves.length > 0) return { threshold, glass: [], leaves };
   const middle = (opening.faces.inside - opening.faces.outside) / 2;
   const gap = Math.min(TALL_WINDOW_GLASS_GAP, thickness / 3) / 2;
@@ -853,6 +899,11 @@ function planPoints(plan: ResolvedPlan, joins: Point[][]): Point[] {
     ...plan.furniture.flatMap((furniture) => furniture.footprint),
     ...plan.openings.flatMap(openingGap),
     ...plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead).flatMap((opening) => {
+      if (opening.slide) {
+        const door = slidingDoorDrawing(opening);
+        return [...door.leaves.flat(), ...door.arrows.flatMap((arrow) => arrow.head)];
+      }
+      if (opening.leaves === 2) return swungLeaves(opening).flatMap((leaf) => [leaf.hinge, leaf.end]);
       const door = doorDrawing(opening);
       return [door.hinge, door.end];
     }),
@@ -1101,8 +1152,22 @@ function drawPart(
     } else if (opening.type === "DOOR") {
       const door = doorDrawing(opening);
       for (const jamb of door.jambs) output.push(polygon(jamb, frame, 'fill="white" stroke="#2f855a" stroke-width="10"'));
-      output.push(swingArc(door, frame, 'stroke="#2f855a"'));
-      output.push(polygon(door.leaf, frame, 'fill="#2f855a" stroke="none"'));
+      if (opening.slide) {
+        const slide = slidingDoorDrawing(opening);
+        for (const slot of slide.pockets) output.push(polygon(slot, frame, 'fill="white" stroke="none"'));
+        for (const shut of slide.shut) output.push(polygon(shut, frame, 'fill="none" stroke="#2f855a" stroke-width="10" stroke-dasharray="40 30"'));
+        for (const leaf of slide.leaves) output.push(polygon(leaf, frame, 'fill="#2f855a" stroke="none"'));
+        // Once: the same door seen from its other side would draw a second arrow there.
+        for (const arrow of opening.inferred ? [] : slide.arrows) {
+          output.push(line(arrow.line[0], arrow.line[1], frame, 'stroke="#2f855a" stroke-width="12"'));
+          output.push(polygon(arrow.head, frame, 'fill="#2f855a" stroke="none"'));
+        }
+        continue;
+      }
+      for (const leaf of opening.leaves === 2 ? swungLeaves(opening) : [door]) {
+        output.push(swingArc(leaf, frame, 'stroke="#2f855a"'));
+        output.push(polygon(leaf.leaf, frame, 'fill="#2f855a" stroke="none"'));
+      }
     }
   }
   // Stairs go over the openings, so the walking line can start in the doorway it is entered from.
