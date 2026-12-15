@@ -44,6 +44,7 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
   TABLE: 900,
   ISLAND: 900,
   TOILET: 700,
+  BIDET: 540,
   SHOWER: 900,
   BATHTUB: 800,
   WARDROBE: 700,
@@ -80,6 +81,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep; CHAIRS lists the sides; SHAPE=ROUND 900-1500mm across, SHAPE=OVAL 1600-2400mm long",
   ISLAND: "1200-2000mm; with STOOLS, 600mm of WIDTH a stool",
   TOILET: "400-600mm; TYPE=SQUAT a squat pan 400-450mm wide and 530-630mm long (IS 2556 Orissa pans 580 x 440 and 630 x 450mm), drawn about 100mm off its wall",
+  BIDET: "350-360mm, and 530-540mm deep (Duravit, Ideal Standard, Laufen and Roca wall-hung bidets); it hangs on the wall clear of the floor, usually beside the TOILET",
   SHOWER: "800-1000mm; a QUADRANT, PENTAGON or CORNER tray 800x800 to 1000x1000 (DEPTH = WIDTH unless offset), a WALK_IN tray 1200-1700mm",
   BATHTUB: "1500-1800mm; a corner bath (QUADRANT or PENTAGON) 1200-1500mm, as deep as it is wide, or offset about 1500x1000mm with DEPTH written",
   WARDROBE: `1000-2400mm; never less than ${WARDROBE_MIN_DEPTH}mm deep`,
@@ -120,6 +122,7 @@ export const FURNITURE_DEFAULT_WIDTHS: Readonly<Record<FurnitureType, number>> =
   TABLE: 1600,
   ISLAND: 1800,
   TOILET: 600,
+  BIDET: 360,
   SHOWER: 900,
   BATHTUB: 1700,
   WARDROBE: 1200,
@@ -178,7 +181,7 @@ export interface ClearanceRule {
   minWidth?: number;
   /**
    * The minWidth runs on back beside the item to its wall: strips at both ends, (minWidth - WIDTH) / 2 wide, so the
-   * floor is minWidth wide right across it (a squat pan, with knees and elbows beside it).
+   * floor is minWidth wide right across it (a squat pan, with knees and elbows beside it; a bidet, sat astride).
    */
   beside?: boolean;
   /** Why the clearance is this deep, for the spec and the defaults page. */
@@ -202,6 +205,35 @@ export const SQUAT_TOILET = Object.freeze({
   cistern: { bottom: 1500, top: 1850, depth: 160 }
 });
 export const SQUAT_TOILET_SOURCE = "a squat pan (TOILET TYPE=SQUAT) is 400-450mm wide and 530-630mm long: India's IS 2556-3 makes Orissa pans 580 x 440mm and 630 x 450mm, Cera 510 x 400mm to 580 x 440mm, Roca's and SWISH's oriental pans 600 x 450mm. It is set flush in the floor or on a low tiled step, its hooded end toward the wall, with a footrest on each side and a flush cistern or valve high on the wall. Squatting takes knees and elbows out beside the pan and heels past its open end, so the floor is clear 800mm wide from the wall to 500mm in front of it, 1.2m deep in all";
+/**
+ * BIDET: a ceramic bidet hung on the bathroom wall clear of the floor, its tap at the back and its drain in the bowl.
+ * Makers' drawings agree closely: Duravit 2230150000 and Laufen PRO X H830860 are 360 x 540mm, Roca Meridian A357745000
+ * 360 x 540mm and The Gap 357475 350 x 540mm, Ideal Standard Tesi T350401 360 x 530mm. Their tap hole is 65-90mm from the
+ * wall, the drain 210-240mm, and the bowl 260-280mm wide and 350-370mm long. Its heights are in heights.ts.
+ */
+export const BIDET = Object.freeze({
+  /** The middle of the tap and of the drain, from the wall, and the bowl's width and length, mm, on a 360 x 540mm bidet. */
+  tap: 70,
+  drain: 220,
+  bowl: { width: 280, length: 350 }
+});
+/**
+ * A BIDET's parts in its own frame, `a` along its wall and `d` out from it, for both drawings: its sides run straight out
+ * to `front`, where a half ellipse `front` to DEPTH closes it; the bowl, whose own front is as round; the tap and drain.
+ */
+export function bidetGeometry(width: number, depth: number): { front: number; bowl: { a0: number; d0: number; a1: number; d1: number; front: number }; tap: number; drain: number } {
+  const across = width / 360;
+  const out = depth / FURNITURE_DEPTHS.BIDET;
+  const half = BIDET.bowl.width * across / 2;
+  const d1 = depth - 40 * out;
+  return {
+    front: depth - 180 * out,
+    bowl: { a0: width / 2 - half, d0: d1 - BIDET.bowl.length * out, a1: width / 2 + half, d1, front: d1 - 140 * out },
+    tap: BIDET.tap * out,
+    drain: BIDET.drain * out
+  };
+}
+export const BIDET_SOURCE = "a wall-hung bidet (BIDET) is 350-360mm wide and stands 530-540mm out from the wall, its rim 400-430mm above the floor and its underside 80-145mm clear of it: Duravit 2230150000 360 x 540mm, rim 400mm, 80mm clear; Ideal Standard Tesi T350401 360 x 530mm, 400mm, 100mm clear; Laufen PRO X H830860 360 x 540mm, 430mm, 145mm clear; Roca Meridian A357745000 360 x 540mm, 420mm, and The Gap 357475 350 x 540mm, 400mm. Its user sits astride it, so the room is measured from its centreline: US code asks at least 15in (381mm) from there to any fixture or wall and 21in (533mm) clear in front (IRC P2705.1, R307.1), the NKBA 18in (457mm) and 30in (762mm). PlanDL keeps 400mm each side of the centreline and 600mm in front, between the two, the same activity space as a toilet's. Beside a toilet the two spaces may overlap, as clear spaces may (ICC A117.1 305.3), but neither fixture stands in the other's";
 /** Kitchen work aisle in front of counters and appliances: about 1m (NKBA asks 42in, 1070mm, for one cook). */
 export const KITCHEN_CLEARANCE = 1000;
 /**
@@ -215,6 +247,7 @@ export const UNDER_HOOKS: readonly FurnitureType[] = ["SHOE_BENCH", "BENCH"];
  * Pieces that hang on the wall above the floor: kitchen wall units, a cooker hood and a mirror. They take no floor, so they may
  * hang over any piece below them and stand in its clearance, except tall furniture (TALL_FURNITURE) that reaches up
  * to them, and another piece hung on the wall. Doors still sweep and land under them, and curtains still hang there.
+ * A BIDET hangs on the wall too, but just off the floor, so it takes its floor as a toilet does and is not one of these.
  */
 export const WALL_HUNG: readonly FurnitureType[] = ["WALL_CABINET", "HOOD", "MIRROR"];
 export const WALL_UNITS_SOURCE = "kitchen wall units are 300-350mm deep (US wall cabinets 12in, 305mm; European units 320-370mm with doors) and hang with their underside 500-600mm above the worktop (NKBA asks at least 15in, 380mm; European makers 500-600mm), here 550mm, so 1450mm above the floor; they are 720mm tall (UK standard units 720mm, IKEA METOD 800mm). A cooker hood is 600-900mm wide, at least as wide as the hob, and hangs 650mm above it (makers ask 650-750mm over a gas hob, 550-650mm over an electric or induction one; NKBA 24-30in, 610-760mm), with its chimney up to the ceiling. Neither takes floor: both hang over the base units, whose work aisle serves them";
@@ -292,6 +325,7 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   TABLE: { depth: 1100, front: true, back: true, ends: true, walkway: 700, reason: "on every side of the top that has chairs: 750mm to pull a chair out and sit, and room to walk behind it (NKBA asks 44in, about 1100mm, to pass a seated diner); 700mm on a side without chairs, a walkway past it, unless a wall is nearer than that (CHAIRS=[FRONT,START,END] for a table against its wall); round a ROUND or OVAL top, a ring just as deep" },
   ISLAND: { depth: KITCHEN_CLEARANCE, front: true, back: true, reason: "on both long sides: the work aisles; 1100mm on the side with STOOLS, to sit and walk past behind the sitters (NKBA asks 44in)" },
   TOILET: { depth: 600, front: true, minWidth: 800, reason: `in front, at least 800mm wide, centred: the activity space; TYPE=SQUAT ${SQUAT_TOILET_CLEARANCE.depth}mm in front, and the 800mm runs back beside the pan to the wall, to squat with knees and elbows out` },
+  BIDET: { depth: 600, front: true, minWidth: 800, beside: true, reason: "in front and beside it, 800mm wide, centred, from the wall to 600mm in front: room to sit astride it, facing its tap or away (US code asks 15in, 381mm, from its centreline to any fixture or wall and 21in, 533mm, in front; the NKBA 18in and 30in)" },
   SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off; a shaped enclosure (QUADRANT, PENTAGON, CORNER, WALK_IN) keeps a smaller space in front of its entry instead" },
   BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off; a corner bath (QUADRANT, PENTAGON) a 700x700mm square in front of the middle of its front, turned to face it" },
   WARDROBE: { depth: 900, front: true, reason: "in front, for the open doors and to stand at them" },
@@ -493,7 +527,7 @@ export const SLIDING_DOOR_REACH = 60;
 /** DOOR TYPE=POCKET: the thinnest wall a leaf slides into, finished, mm. */
 export const POCKET_MIN_WALL = 100;
 /** What has its pipes in the wall at its back: none can run through a POCKET door's slot. */
-export const PIPED_FURNITURE: readonly FurnitureType[] = ["SINK", "TOILET", "SHOWER", "BATHTUB"];
+export const PIPED_FURNITURE: readonly FurnitureType[] = ["SINK", "TOILET", "BIDET", "SHOWER", "BATHTUB"];
 /** What hangs its weight on screws into the wall: more than the thin skin over a POCKET door's slot holds. */
 export const SCREWED_FURNITURE: readonly FurnitureType[] = ["WALL_CABINET", "HOOD", "HOOKS"];
 export const POCKET_WALL_SOURCE = "a pocket leaves only a thin skin of board on each side of the leaf. Supply pipes, drains and vents cannot pass through it, and long screws for shelves and cabinets would reach the leaf; its split studs hold a towel bar, not a fixture that carries weight (Bob Vila, inspectandtest.net). Some makers sell reinforced frames that take wall units (Eclisse Ewoluto). A mirror is light and can be glued, so it may hang there";

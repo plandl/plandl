@@ -21,7 +21,9 @@ import {
   DOOR_FRAME,
   DOOR_LEAF_THICKNESS,
   DOUBLE_BED_WIDTH,
+  BIDET_SOURCE,
   FURNITURE_CLEARANCES,
+  FURNITURE_DEFAULT_WIDTHS,
   FURNITURE_DEPTHS,
   FURNITURE_TYPICAL_WIDTHS,
   GARAGE_DOOR_MIN_WIDTH,
@@ -76,7 +78,7 @@ import {
   WARDROBE_WALL_GAP,
   WINDOW_CLEARANCE
 } from "./defaults.js";
-import { SAUNA_TIER_RISE, SAUNA_UPPER_BENCH, HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS, TREE_FORMS } from "./heights.js";
+import { BIDET_BOTTOM, SAUNA_TIER_RISE, SAUNA_UPPER_BENCH, HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS, TREE_FORMS } from "./heights.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
 import { BUSH_TYPES, DOOR_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, TREE_TYPES } from "./types.js";
@@ -587,6 +589,11 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   Either is the TOILET a WC needs. The floor kept clear is ${SQUAT_TOILET_CLEARANCE.minWidth}mm wide, centred on the pan, from the wall to
   ${SQUAT_TOILET_CLEARANCE.depth}mm in front of it, ${(FURNITURE_DEPTHS.TOILET + SQUAT_TOILET_CLEARANCE.depth) / 1000}m deep in all, for knees and elbows beside the pan and heels past it:
     TOILET WALL=WC_TOP OFFSET=175mm WIDTH=450mm TYPE=SQUAT
+- BIDET is a ceramic bidet hung on the bathroom wall, its tap at the back, its rim ${FURNITURE_HEIGHTS.BIDET}mm up and its underside
+  ${BIDET_BOTTOM}mm clear of the floor, usually beside the TOILET. WIDTH is about ${FURNITURE_DEFAULT_WIDTHS.BIDET}mm; DEPTH is ${FURNITURE_DEPTHS.BIDET}mm unless written. It takes
+  its floor as a toilet does, so nothing stands under it, and it is not the TOILET a WC needs:
+    BIDET WALL=Bath_TOP OFFSET=1.83m WIDTH=360mm
+    TOILET WALL=Bath_TOP OFFSET=2.45m WIDTH=500mm
 - ARMCHAIR is a single seat; LOUNGER is a sun lounger for a terrace or the garden, its backrest against the wall.
 - CAR is a car seen from above, parked nose to its wall in a carport or a garage: WIDTH is its width without mirrors (1800mm),
   DEPTH its length. It drives in from the side away from the wall. Give it PADDING for the walk across its nose.
@@ -690,7 +697,7 @@ Typed rooms get these checks; untyped rooms get only geometric checks.
 ${roomRules}
 - Every room needs a door or opening, and the plan needs a door to OUTSIDE. A typed room should not be entered only
   through a bathroom, WC, kitchen or bedroom, and a BATHROOM or WC should not open off a KITCHEN.
-- A bed belongs in a bedroom, wet fixtures (TOILET, SHOWER, BATHTUB) in a wet room, a HEATER in a sauna, a CAR in a
+- A bed belongs in a bedroom, wet fixtures (TOILET, BIDET, SHOWER, BATHTUB) in a wet room, a HEATER in a sauna, a CAR in a
   carport or GARAGE; anywhere else is MISPLACED_FIXTURE.`,
 
   columns: `COLUMNS AND BEARING WALLS
@@ -790,6 +797,9 @@ ${roomRules}
 - A TOILET's activity space is ${FURNITURE_CLEARANCES.TOILET.minWidth}mm wide, centred on it, wider than the toilet: a side wall that cuts it off is
   CLEARANCE_INTO_WALL, which gives the OFFSET that centres it. A squat toilet (TYPE=SQUAT) keeps that width beside the
   pan too, back to its wall, so it stands at least ${(SQUAT_TOILET_CLEARANCE.minWidth! - SQUAT_TOILET.width) / 2}mm from a side wall when ${SQUAT_TOILET.width}mm wide.
+- A BIDET is sat astride, so it keeps ${FURNITURE_CLEARANCES.BIDET.minWidth}mm clear, centred on it, from its wall to ${FURNITURE_CLEARANCES.BIDET.depth}mm in front: a ${FURNITURE_DEFAULT_WIDTHS.BIDET}mm one stands at
+  least ${(FURNITURE_CLEARANCES.BIDET.minWidth! - FURNITURE_DEFAULT_WIDTHS.BIDET) / 2}mm from a side wall (CLEARANCE_INTO_WALL) and from the TOILET, basin or bath beside it (CLEARANCE_BLOCKED);
+  both messages give the OFFSET. The floor in front of it and of the TOILET beside it may overlap.
 - A BENCH in tiers leaves its upper bench at least ${SAUNA_BENCH.upperMin}mm deep behind the tiers in front of it (BENCH_TOO_SHALLOW), and
   keeps ${FURNITURE_CLEARANCES.BENCH.depth}mm clear in front of its lowest tier: where the room is too shallow for that, CLEARANCE_INTO_WALL says
   how deep it may be, or how many tiers fit.
@@ -871,6 +881,7 @@ check --strict exits with an error when there are warnings.`,
 - Kitchen wall units and hoods: ${WALL_UNITS_SOURCE}.
 - Mirrors: ${MIRROR_SOURCE}.
 - Squat toilets: ${SQUAT_TOILET_SOURCE}.
+- Bidets: ${BIDET_SOURCE}.
 - Saunas: ${SAUNA_SOURCE}.
 - Pools: ${POOL_SOURCE}.
 - Garages: ${GARAGE_SOURCE}.
@@ -1063,10 +1074,10 @@ DOORS, OPENINGS AND WINDOWS
 FURNITURE
 - <TYPE> WALL=Room_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length]: WIDTH runs along the wall from
   OFFSET, DEPTH out into the room, PADDING is a gap from the wall. A piece must fit on its wall and inside its room.
-- Standard depths in mm, used when DEPTH is not written: ${depthList}.
-- Each piece keeps a clearance, floor in front of it that nothing else may stand on, nor may it run into a wall;
-  clearances may overlap each other. Depths in mm: ${clearanceList}.
-  Doors and openings keep a landing ${PASSAGE_CLEARANCE}mm deep on each side. A window keeps ${WINDOW_CLEARANCE}mm in front of it free of tall
+- Standard depths in mm, used without DEPTH: ${depthList}.
+- Each piece keeps a clearance, floor in front of it that nothing else stands on and no wall cuts;
+  clearances may overlap. Depths in mm: ${clearanceList}.
+  Doors and openings keep a landing ${PASSAGE_CLEARANCE}mm deep on each side. A window keeps ${WINDOW_CLEARANCE}mm in front free of tall
   furniture (${TALL_FURNITURE.join(", ")}); low furniture may stand under it.
   A BED keeps its clearance at the foot and on both sides (a single bed on one side); a table all round.
 - BED NIGHTSTANDS=BOTH adds a ${NIGHTSTAND_WIDTH}mm nightstand each side of the headboard, beyond WIDTH. A TABLE seats chairs front and back.
@@ -1075,8 +1086,8 @@ ROOM TYPES
 TYPE is optional. plandl check holds a typed room to its type's rules; an untyped room gets only geometric checks.
 ${roomRules}
 A type with no window rule (BATHROOM, WC) needs no window. A typed room should not be entered only
-through a bathroom, WC, kitchen or bedroom, nor a BATHROOM or WC off a KITCHEN. A TOILET, SHOWER or BATHTUB goes
-in a BATHROOM or WC, a BED in a BEDROOM.
+through a bathroom, WC, kitchen or bedroom, nor a BATHROOM or WC off a KITCHEN. A TOILET, BIDET, SHOWER or
+BATHTUB goes in a BATHROOM or WC, a BED in a BEDROOM.
 
 EXAMPLE (passes plandl check --strict)
 ${CORE_EXAMPLE}

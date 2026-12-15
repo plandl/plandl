@@ -26,7 +26,7 @@ TYPE_NAMES = {
 }
 FURNITURE_DEPTH = {
     "BED": 2000, "DESK": 600, "CABINET": 600, "SINK": 600, "FRIDGE": 700, "OVEN": 600, "SOFA": 900,
-    "TABLE": 900, "ISLAND": 900, "TOILET": 700, "SHOWER": 900, "BATHTUB": 800, "WARDROBE": 700,
+    "TABLE": 900, "ISLAND": 900, "TOILET": 700, "BIDET": 540, "SHOWER": 900, "BATHTUB": 800, "WARDROBE": 700,
     "WASHER": 600, "DISHWASHER": 600, "ARMCHAIR": 850, "LOUNGER": 1900,
 }
 
@@ -452,7 +452,7 @@ def prefer_between(geo: Geometry, rooms: list[RoomOut], items: list[Item], heade
     return base
 
 
-PRIORITY = {"TOILET": 3, "SHOWER": 3, "BATHTUB": 3, "SINK": 3, "OVEN": 3, "FRIDGE": 3, "BED": 3,
+PRIORITY = {"TOILET": 3, "BIDET": 3, "SHOWER": 3, "BATHTUB": 3, "SINK": 3, "OVEN": 3, "FRIDGE": 3, "BED": 3,
             "WASHER": 2, "DISHWASHER": 2, "WARDROBE": 2, "DESK": 2, "SOFA": 2, "TABLE": 2, "ISLAND": 2, "CABINET": 1}
 
 
