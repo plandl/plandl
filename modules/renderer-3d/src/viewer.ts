@@ -392,7 +392,7 @@ interface Bucket extends MeshSink {
 
 /**
  * A door that opens and shuts, drawn apart from the merged buckets so it can move: its leaf and handles in a group
- * that turns about the hinge, or a garage door's panel in one that rolls up into its head, with the panel as it
+ * that turns about the hinge or slides along the wall, or a garage door's panel in one that rolls up into its head, with the panel as it
  * stands open beside it. The rest of the model stays merged by material.
  */
 interface DoorView {
@@ -1032,12 +1032,17 @@ export class PlanViewer3D {
     if (!instant) this.swingDoors();
   }
 
-  /** Turns a door's leaf about its hinge as far as it is open, or rolls a garage door up into its head. */
+  /** Turns a door's leaf about its hinge as far as it is open, slides it along its wall, or rolls a garage door up into its head. */
   private poseDoor(door: DoorView): void {
     const turned = swingEase(door.openness);
     const hinge = door.solid.hinge;
     if (hinge) {
       door.leaf.rotation.z = hinge.angle * turned;
+      return;
+    }
+    const slide = door.solid.slide;
+    if (slide) {
+      door.leaf.position.set(slide.x * turned / 1000, slide.y * turned / 1000, 0);
       return;
     }
     door.leaf.scale.z = Math.max(0.02, 1 - turned);
@@ -1107,9 +1112,10 @@ export class PlanViewer3D {
     this.doors = [];
     model.solids.forEach((solid, index) => {
       if (!solid.open || !solid.parts || !solid.grip) return;
-      // A hinged leaf is drawn about its hinge, which the group stands on and turns about; a garage door's panel hangs
+      // A hinged leaf is drawn about its hinge, which the group stands on and turns about; a sliding leaf where it
+      // stands shut, for the group to move; a garage door's panel hangs
       // from its head, which the group shrinks it up into.
-      const origin = solid.hinge ? { x: solid.hinge.pivot.x, y: solid.hinge.pivot.y, z: 0 } : { x: 0, y: 0, z: solid.top };
+      const origin = solid.hinge ? { x: solid.hinge.pivot.x, y: solid.hinge.pivot.y, z: 0 } : { x: 0, y: 0, z: solid.slide ? 0 : solid.top };
       const leaf = this.partsGroup(solid.parts, index, -origin.x, -origin.y, -origin.z);
       leaf.position.set(origin.x / 1000, origin.y / 1000, origin.z / 1000);
       const sink: MeshSink = { positions: [], normals: [] };
@@ -1123,7 +1129,7 @@ export class PlanViewer3D {
       const meshes = [...leaf.children] as Mesh[];
       leaf.add(gripMesh);
       this.scene.add(leaf);
-      const raised = solid.hinge ? undefined : this.partsGroup(solid.open, index, 0, 0, 0);
+      const raised = solid.hinge || solid.slide ? undefined : this.partsGroup(solid.open, index, 0, 0, 0);
       if (raised) this.scene.add(raised);
       this.doors.push({ solid, key: doorKey(solid), leaf, ...(raised ? { raised } : {}), grip: gripMesh, meshes: [...meshes, ...(raised?.children as Mesh[] ?? [])], openness: 0, target: 0, shown: true });
     });

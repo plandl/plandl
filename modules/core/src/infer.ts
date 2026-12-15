@@ -61,6 +61,11 @@ function facts(definition: Definition, plan: ResolvedPlan): string[] {
     const placement = plan.plans?.find((candidate) => candidate.name === definition.name);
     return placement ? [`OUTER_DIMENSIONS=${list(placement.outerDimensions.map(metres))}`, `AREA=${squareMetres(placement.area)}`] : [];
   }
+  if (definition.kind === "column") {
+    const column = plan.columns?.find((candidate) => candidate.location.line === definition.location.line);
+    if (!column) return [];
+    return [...(definition.width ? [] : [`WIDTH=${millimetres(column.width)}`]), ...(definition.depth || definition.shape ? [] : [`DEPTH=${millimetres(column.depth)}`])];
+  }
   if (definition.kind === "furniture") {
     if (definition.depth) return [];
     const furniture = plan.furniture.find((candidate) => candidate.location.line === definition.location.line);
@@ -73,7 +78,10 @@ function facts(definition: Definition, plan: ResolvedPlan): string[] {
     const result: string[] = [];
     if (definition.between) {
       result.push(`WALL=${formatString(opening.wall)}`, `OFFSET=${millimetres(opening.offset)}`);
-      if (opening.type === "DOOR") result.push(`HINGE=${opening.hinge}`, `OPENING=${opening.swing}`);
+      if (opening.hinge) result.push(`HINGE=${opening.hinge}`);
+      const way = opening.swing ?? opening.slide?.face;
+      if (way) result.push(`OPENING=${way}`);
+      if (opening.slide && opening.slide.to !== "BOTH") result.push(`SLIDE=${opening.slide.to}`);
     }
     if (connection) {
       result.push(`CONNECTS=${names(connection.rooms)}`);

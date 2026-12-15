@@ -5,8 +5,9 @@ import {
   DEFAULT_STOREY_HEIGHT,
   DOOR_LEAF_THICKNESS,
   doorFrame,
-  doorLeafGeometry,
   openingLeaves,
+  SLIDING_DOOR_REACH,
+  slidingLeaves,
   FENCE_POST_SPACING,
   FURNITURE_HEIGHTS,
   HOOD_BOTTOM,
@@ -36,7 +37,7 @@ import {
   roofOutlines,
   terraceRoofs
 } from "@plandl/core/internal";
-import type { FurnitureType, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core/internal";
+import type { FurnitureType, Point, ResolvedColumn, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core/internal";
 import { headlightPools } from "./car.js";
 import { chairsOf, furnitureParts, LocalFrame, mirrorGlass } from "./furniture.js";
 import { anticlockwise, area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
@@ -219,6 +220,8 @@ export interface Solid {
    * stand as `open` has them. The viewer turns the leaf through it when a reader clicks the leaf or a handle.
    */
   hinge?: { pivot: Point; angle: number };
+  /** A sliding or pocket door's way: its parts, shut, move by this along the wall, mm, to stand as `open` has them. */
+  slide?: Point;
   /**
    * Where a click takes hold of a door that opens and shuts, as it stands shut, besides anywhere on its leaf: a box
    * round a hinged door's lever handles or a car door's handle, larger than they are so they are easy to hit, or a
@@ -354,6 +357,20 @@ const TEXTURED_ALONG: ReadonlySet<RoofMaterial> = new Set(["tiles", "soffit", "f
  * tiled like the house. Interlocking tiles ask at least 15° (BS 5534 and makers' minimums are 12.5-17.5°).
  */
 const TILED_PITCH = 15;
+
+/** The underside of the carport's or covered terrace's roof over a column, its lowest point there; undefined with none, or against a room. */
+function coveredTop(part: ResolvedPlan, shapes: readonly TerraceRoofShape[], storey: number, column: ResolvedColumn): number | undefined {
+  const on = (space: ResolvedRoom): boolean => space.x[0] <= column.x && column.x <= space.x[1] && space.y[0] <= column.y && column.y <= space.y[1];
+  if (part.rooms.some(on)) return undefined;
+  const roots = new Set(part.terraces.filter(on).map((terrace) => terrace.compound));
+  const over = shapes.filter((shape) => shape.storey === storey && roots.has(shape.terrace.name));
+  if (over.length === 0) return undefined;
+  const heights = over.flatMap((shape) => {
+    const region = shape.type === "FLAT" ? undefined : terraceRegion(shape);
+    return region ? [column.at, ...column.outline].map((point) => undersideAt(region.surfaces, point)).filter((z) => z !== undefined) : [];
+  });
+  return heights.length > 0 ? Math.min(...heights) : Math.min(...over.map((shape) => shape.eaves));
+}
 
 /** A terrace's pitched roof, or none when the skeleton cannot roof its outline: it is then flat. */
 function terraceRegion(shape: TerraceRoofShape): RoofRegion | undefined {
@@ -731,6 +748,7 @@ const FURNITURE_MATERIALS: Readonly<Record<FurnitureType, Material>> = {
   SINK: "sanitary",
   FRIDGE: "appliance",
   OVEN: "appliance",
+  COOKTOP: "appliance",
   HOOD: "appliance",
   SOFA: "soft",
   ARMCHAIR: "soft",
@@ -776,6 +794,8 @@ const SHOWER_TRAY = 100;
 
 /** A room's lamp hangs this far below its ceiling, mm. */
 const LAMP_DROP = 400;
+/** A lamp hangs at least this far from a column, mm. */
+const LAMP_CLEAR = 300;
 /** Window light reaches this far out from the wall, and this far past each side of the window, mm. */
 const GLOW_DEPTH = 1800;
 const GLOW_SPREAD = 350;
@@ -995,6 +1015,74 @@ function frenchWindow(
       top: L + HANDLE_HEIGHT + 40 + HANDLE_GRIP
     };
     solids.push({ id: `${id}:leaf:${k}`, kind: "door", material: "door", footprint: frame(a0, a1, middle - t, middle + t), bottom: L + z0, top: L + top, parts, open, hinge: { pivot: pivot!, angle }, grip });
+  });
+  return solids;
+}
+
+/** How much of an open SLIDING or POCKET leaf still shows in the clear opening, so it can be pulled shut, mm. */
+const SLIDING_LEAF_SHOWS = 40;
+/** The rail a SLIDING door hangs from: its underside over the door's head, and how tall it is, mm. */
+const SLIDING_RAIL = { over: 35, height: 40 };
+
+/**
+ * A SLIDING or POCKET door's leaves, each a `door` solid that slides along the wall to open, with a pull near its
+ * leading edge; a pair is named `<id>:leaf:<n>` and opens together (doorGroup). A SLIDING leaf hangs from a rail on the
+ * wall's face and laps the frame; a POCKET one runs in the middle of the wall, hidden in it when open.
+ */
+function slidingDoor(
+  opening: ResolvedOpening,
+  part: (material: Material, a0: number, a1: number, d0: number, d1: number, z0: number, z1: number, form?: Form) => Part,
+  frame: (a0: number, a1: number, d0: number, d1: number) => Point[],
+  jamb: number,
+  head: number,
+  ceiling: number,
+  L: number,
+  id: string
+): Array<Omit<Solid, "storey">> {
+  const pocket = opening.slide!.type === "POCKET";
+  const out = opening.slide!.face === "OUTWARD" ? -1 : 1;
+  const leaves = slidingLeaves(opening);
+  const { along } = direction(opening);
+  const solids: Array<Omit<Solid, "storey">> = [];
+  const top = pocket ? head - jamb : head;
+  if (!pocket && ceiling > head + SLIDING_RAIL.over + 5) {
+    const ends = leaves.flatMap((leaf) => [...leaf.closed, ...leaf.open]);
+    const face = out > 0 ? opening.faces.inside : -opening.faces.outside;
+    const [d0, d1] = [face, face + out * SLIDING_DOOR_REACH].sort((a, b) => a - b) as [number, number];
+    const z0 = head + SLIDING_RAIL.over;
+    const z1 = Math.min(ceiling, z0 + SLIDING_RAIL.height);
+    solids.push({ id: `${id}:rail`, kind: "door", material: "metal", footprint: frame(Math.min(...ends), Math.max(...ends), d0, d1), bottom: L + z0, top: L + z1 });
+  }
+  leaves.forEach((leaf, k) => {
+    const way = leaf.to === "START" ? -1 : 1;
+    const [a0, a1] = leaf.closed;
+    const [d0, d1] = leaf.across;
+    const parts: Part[] = [part("door", a0, a1, d0, d1, pocket ? 0 : 10, top, { shape: "rounded", radius: 4 })];
+    if (!pocket && ceiling > head + SLIDING_RAIL.over + 5) {
+      // Two hangers up to the rail, on the face away from the wall.
+      const face = out > 0 ? d1 : d0;
+      const [h0, h1] = [face, face + out * 8].sort((a, b) => a - b) as [number, number];
+      for (const at of [a0 + (a1 - a0) / 5, a1 - (a1 - a0) / 5]) parts.push(part("metal", at - 20, at + 20, h0, h1, top - 180, head + SLIDING_RAIL.over + SLIDING_RAIL.height - 5));
+    }
+    // A bar pull on the face of a SLIDING leaf, and a flush pull where the bar would strike the wall.
+    const leading = leaf.to === "START" ? a1 : a0;
+    const pull = leading + way * (pocket ? 25 : jamb + 60);
+    for (const side of [-1, 1]) {
+      const face = side > 0 ? d1 : d0;
+      const bar = !pocket && side === out;
+      const [p0, p1] = [face, face + side * (bar ? 40 : 3)].sort((a, b) => a - b) as [number, number];
+      const half = bar ? 12 : 16;
+      parts.push(part("metal", pull + (pocket ? way * 16 : 0) - half, pull + (pocket ? way * 16 : 0) + half, p0, p1, HANDLE_HEIGHT - 150, HANDLE_HEIGHT + 150, { shape: "rounded", radius: bar ? 10 : 2 }));
+    }
+    const travel = way * (a1 - a0 - jamb - SLIDING_LEAF_SHOWS);
+    const slide = { x: along.x * travel, y: along.y * travel };
+    const open = parts.map((piece) => ({ ...piece, footprint: piece.footprint.map((point) => ({ x: point.x + slide.x, y: point.y + slide.y })) }));
+    const grip = {
+      footprint: frame(pull - 40 - HANDLE_GRIP, pull + 40 + HANDLE_GRIP, d0 - 40, d1 + 40),
+      bottom: L + HANDLE_HEIGHT - 150 - HANDLE_GRIP,
+      top: L + HANDLE_HEIGHT + 150 + HANDLE_GRIP
+    };
+    solids.push({ id: `${id}${leaves.length > 1 ? `:leaf:${k}` : ""}`, kind: "door", material: "door", footprint: frame(a0, a1, d0, d1), bottom: L, top: L + top, parts, open, slide, grip });
   });
   return solids;
 }
@@ -1410,9 +1498,13 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       const maxX = Math.max(...rooms.map((room) => room.bounds.maxX));
       const minY = Math.min(...rooms.map((room) => room.bounds.minY));
       const maxY = Math.max(...rooms.map((room) => room.bounds.maxY));
+      // A column in the middle of the room would swallow the lamp: it hangs beside it.
+      const centre = { x: (largest.bounds.minX + largest.bounds.maxX) / 2, y: (largest.bounds.minY + largest.bounds.maxY) / 2 };
+      const column = part.columns?.find(({ at, width, depth }) => Math.abs(at.x - centre.x) < width / 2 + LAMP_CLEAR && Math.abs(at.y - centre.y) < depth / 2 + LAMP_CLEAR);
+      if (column) centre.x = column.at.x + column.width / 2 + LAMP_CLEAR;
       lamps.push({
-        x: round((largest.bounds.minX + largest.bounds.maxX) / 2),
-        y: round((largest.bounds.minY + largest.bounds.maxY) / 2),
+        x: round(centre.x),
+        y: round(centre.y),
         z: round(top - LAMP_DROP),
         reach: round(Math.hypot(maxX - minX, maxY - minY) / 2 + 1500),
         storey: index,
@@ -1455,6 +1547,22 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       const sides: Material = join.outer ? "outer-wall" : "inner-wall";
       add({ id: `wall:${storey.name ?? ""}:join:${joinIndex}`, kind: "wall", material: "wall-top", sides, ...faces(sides, join.square), ...lining(join.square), storey: index, footprint: join.square, bottom: L, top });
     });
+
+    // Columns, floor to ceiling. Only what stands clear of the walls is drawn, so a column in a wall shows no seam.
+    const solidHere = [...walls.map((wall) => wallPoints(wall)), ...joins.map((join) => join.square)];
+    for (const column of part.columns ?? []) {
+      const crossed = (space: ResolvedRoom): boolean => space.x[0] <= column.x && column.x <= space.x[1] && space.y[0] <= column.y && column.y <= space.y[1];
+      const within = (space: ResolvedRoom): boolean => space.x[0] < column.x && column.x < space.x[1] && space.y[0] < column.y && column.y < space.y[1];
+      const indoors = part.rooms.some(crossed) || part.stairs.some(crossed) || part.voids.some(crossed);
+      // In a double-height room it goes on through the void above, past where a ceiling would be.
+      const open = storeys[index + 1]?.part.voids.some(within);
+      const under = coveredTop(part, coverShapes, index, column);
+      let footprints = [column.outline];
+      for (const solid of solidHere) footprints = footprints.flatMap((footprint) => subtractConvex(footprint, solid));
+      footprints.filter((footprint) => area(footprint) > 100).forEach((footprint, piece) => {
+        add({ id: `column:${storey.name ?? ""}:${column.x}:${column.y}${piece > 0 ? `~${piece}` : ""}`, kind: "post", material: "wall-top", sides: indoors ? "inner-wall" : "outer-wall", storey: index, footprint, bottom: L, top: under ?? (open ? levels[index + 1]! : top) });
+      });
+    }
 
     // Windows as glass in the middle of the wall; doors closed, their leaf between two jambs.
     for (const opening of openings) {
@@ -1545,34 +1653,42 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
           id: `door${line}:head`, kind: "door", material: "frame", storey: index, footprint: frame(jamb, width - jamb, d0, d1), bottom: L + heights.door - jamb, top: L + heights.door,
           parts: [part("frame", jamb, width - jamb, d0, d1, heights.door - jamb, heights.door), ...trim(jamb - reveal - CASING_WIDTH, width - jamb + reveal + CASING_WIDTH, spring, spring + CASING_WIDTH)]
         });
-        // The leaf, and a lever handle on each face at the end away from the hinges.
-        const hingeAtEnd = Math.hypot(doorLeafGeometry(opening).hinge.x - opening.end.x, doorLeafGeometry(opening).hinge.y - opening.end.y) < 1;
-        const handle = hingeAtEnd ? jamb + 70 : width - jamb - 70;
-        const toward = hingeAtEnd ? 1 : -1;
-        const leaf = DOOR_LEAF_THICKNESS / 2;
-        const parts: Part[] = [part("door", jamb, width - jamb, middle - leaf, middle + leaf, 0, heights.door - jamb, { shape: "rounded", radius: 4 })];
-        for (const side of [-1, 1]) {
-          const near = middle + side * leaf;
-          const far = middle + side * (leaf + 12);
-          const lever = middle + side * (leaf + 50);
-          parts.push(part("metal", handle - 28, handle + 28, Math.min(near, far), Math.max(near, far), HANDLE_HEIGHT - 28, HANDLE_HEIGHT + 28, { shape: "rounded", radius: 5 }));
-          parts.push(part("metal", Math.min(handle, handle + toward * 130), Math.max(handle, handle + toward * 130), Math.min(far, lever), Math.max(far, lever), HANDLE_HEIGHT - 10, HANDLE_HEIGHT + 10, { shape: "rounded", radius: 8 }));
+        if (opening.slide) {
+          for (const solid of slidingDoor(opening, part, frame, jamb, heights.door, top - L, L, `door${line}`)) add({ ...solid, storey: index });
+          continue;
         }
-        // Open, the leaf and its handles turn a quarter turn about the hinge edge of the leaf's face on the side it
-        // opens to, so the leaf stands square to the wall beside the hinge jamb.
-        const geometry = doorLeafGeometry(opening);
+        // The leaf, or each leaf of a pair, and a lever handle on each face at the end away from the hinges.
+        const leaf = DOOR_LEAF_THICKNESS / 2;
+        const leaves = openingLeaves(opening);
+        const { along } = direction(opening);
         const opensTo = opening.swing === "OUTWARD" ? -1 : 1;
-        const [pivot] = frame(hingeAtEnd ? width - jamb : jamb, 0, middle + opensTo * leaf, 0);
-        const angle = Math.atan2(geometry.closed.x * geometry.open.y - geometry.closed.y * geometry.open.x, geometry.closed.x * geometry.open.x + geometry.closed.y * geometry.open.y);
-        const open = parts.map((piece) => ({ ...piece, footprint: piece.footprint.map((point) => turn(point, pivot!, angle)) }));
-        // A click takes hold of the handles anywhere within HANDLE_GRIP of them, on either face.
-        const reach = leaf + 50 + HANDLE_GRIP;
-        const grip = {
-          footprint: frame(Math.min(handle - 28, handle + toward * 130) - HANDLE_GRIP, Math.max(handle + 28, handle + toward * 130) + HANDLE_GRIP, middle - reach, middle + reach),
-          bottom: L + HANDLE_HEIGHT - 28 - HANDLE_GRIP,
-          top: L + HANDLE_HEIGHT + 28 + HANDLE_GRIP
-        };
-        add({ id: `door${line}`, kind: "door", material: "door", storey: index, footprint: frame(jamb, width - jamb, middle - leaf, middle + leaf), bottom: L, top: L + heights.door - jamb, parts, open, hinge: { pivot: pivot!, angle }, grip });
+        leaves.forEach((hung, k) => {
+          const hingeAtEnd = hung.closed.x * along.x + hung.closed.y * along.y < 0;
+          const [a0, a1] = hingeAtEnd ? [width - jamb - hung.width, width - jamb] : [jamb, jamb + hung.width];
+          const handle = hingeAtEnd ? a0 + 70 : a1 - 70;
+          const toward = hingeAtEnd ? 1 : -1;
+          const parts: Part[] = [part("door", a0, a1, middle - leaf, middle + leaf, 0, heights.door - jamb, { shape: "rounded", radius: 4 })];
+          for (const side of [-1, 1]) {
+            const near = middle + side * leaf;
+            const far = middle + side * (leaf + 12);
+            const lever = middle + side * (leaf + 50);
+            parts.push(part("metal", handle - 28, handle + 28, Math.min(near, far), Math.max(near, far), HANDLE_HEIGHT - 28, HANDLE_HEIGHT + 28, { shape: "rounded", radius: 5 }));
+            parts.push(part("metal", Math.min(handle, handle + toward * 130), Math.max(handle, handle + toward * 130), Math.min(far, lever), Math.max(far, lever), HANDLE_HEIGHT - 10, HANDLE_HEIGHT + 10, { shape: "rounded", radius: 8 }));
+          }
+          // Open, the leaf and its handles turn a quarter turn about the hinge edge of the leaf's face on the side it
+          // opens to, so the leaf stands square to the wall beside the hinge jamb.
+          const [pivot] = frame(hingeAtEnd ? width - jamb : jamb, 0, middle + opensTo * leaf, 0);
+          const angle = Math.atan2(hung.closed.x * hung.open.y - hung.closed.y * hung.open.x, hung.closed.x * hung.open.x + hung.closed.y * hung.open.y);
+          const open = parts.map((piece) => ({ ...piece, footprint: piece.footprint.map((point) => turn(point, pivot!, angle)) }));
+          // A click takes hold of the handles anywhere within HANDLE_GRIP of them, on either face.
+          const reach = leaf + 50 + HANDLE_GRIP;
+          const grip = {
+            footprint: frame(Math.min(handle - 28, handle + toward * 130) - HANDLE_GRIP, Math.max(handle + 28, handle + toward * 130) + HANDLE_GRIP, middle - reach, middle + reach),
+            bottom: L + HANDLE_HEIGHT - 28 - HANDLE_GRIP,
+            top: L + HANDLE_HEIGHT + 28 + HANDLE_GRIP
+          };
+          add({ id: `door${line}${leaves.length > 1 ? `:leaf:${k}` : ""}`, kind: "door", material: "door", storey: index, footprint: frame(a0, a1, middle - leaf, middle + leaf), bottom: L, top: L + heights.door - jamb, parts, open, hinge: { pivot: pivot!, angle }, grip });
+        });
       }
     }
 
@@ -1712,6 +1828,9 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       } else if (item.type === "HOOD") {
         // Hung over the hob, its chimney up to the ceiling.
         add({ id: `furniture${line}`, kind: "furniture", material: "appliance", storey: index, footprint, bottom: L + HOOD_BOTTOM, top: L + Math.max(height, ceiling), parts });
+      } else if (item.setInto) {
+        // Let into a worktop: a cooktop's slab, or a sink as deep as its bowl. The unit round it is a solid of its own.
+        add({ id: `furniture${line}`, kind: "furniture", material: FURNITURE_MATERIALS[item.type], storey: index, footprint, bottom: L + height - (item.type === "SINK" ? 200 : 40), top: L + height, parts });
       } else if (item.type === "SHOWER") {
         // The tray's block and the enclosure's: the enclosure's parts draw both.
         add({ id: `furniture${line}:tray`, kind: "furniture", material: "sanitary", storey: index, footprint, bottom: L, top: L + SHOWER_TRAY, parts: [] });

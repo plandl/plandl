@@ -2,7 +2,11 @@ import {
   attachedParts,
   CHAIR_SEAT_HEIGHT,
   FURNITURE_HEIGHTS,
+  bathGeometry,
   benchTierLayout,
+  cooktopGlass,
+  cooktopZones,
+  facingBox,
   furnitureHeight,
   islandStools,
   HOOD_BOTTOM,
@@ -17,6 +21,7 @@ import {
   outward,
   POOL_WATER_DROP,
   showerGeometry,
+  sinkBowl,
   SLAB_THICKNESS,
   SQUAT_TOILET,
   STOOL_SEAT_HEIGHT,
@@ -28,7 +33,7 @@ import {
   treeType,
   WALL_CABINET_BOTTOM
 } from "@plandl/core/internal";
-import type { BushType, LocalPoint, Point, ResolvedFurniture } from "@plandl/core/internal";
+import type { BushType, LocalBox, LocalPoint, Point, ResolvedFurniture } from "@plandl/core/internal";
 import { type FurnitureDoor, carParts } from "./car.js";
 import { hash } from "./mesh.js";
 import type { Form, Material, Part } from "./scene.js";
@@ -509,7 +514,7 @@ function fridge(frame: LocalFrame, H: number): Part[] {
   ];
 }
 
-function oven(frame: LocalFrame, H: number): Part[] {
+function oven(frame: LocalFrame, H: number, hasHob: boolean): Part[] {
   const { width: W, depth: D } = frame;
   const parts = baseUnit(frame, H, false);
   const top = H - WORKTOP;
@@ -517,6 +522,8 @@ function oven(frame: LocalFrame, H: number): Part[] {
   parts.push(frame.box("metal", 60, D - 6, W - 60, D + 22, top - 150, top - 132, rounded(6)));
   parts.push(frame.box("dark", 30, D - 22, W - 30, D - 10, top - 110, top - 20));
   for (let index = 0; index < 4; index += 1) parts.push(frame.box("metal", 60 + index * (W - 120) / 4 + 20, D - 10, 60 + index * (W - 120) / 4 + 50, D + 10, top - 75, top - 45, ROLLER, true));
+  // Built in apart from a COOKTOP, it has a plain worktop over it.
+  if (!hasHob) return parts;
   // The hob: black glass with four rings.
   parts.push(frame.box("dark", 40, 50, W - 40, D - 50, H - 2, H + 4));
   const hob = { a: (W - 80) / 4, d: (D - 100) / 4 };
@@ -527,8 +534,52 @@ function oven(frame: LocalFrame, H: number): Part[] {
   return parts;
 }
 
-function cabinet(frame: LocalFrame, H: number): Part[] {
-  return baseUnit(frame, H, true);
+function cabinet(item: ResolvedFurniture, frame: LocalFrame, H: number): Part[] {
+  const bowls = bowlsIn(item, false);
+  if (bowls.length === 0) return baseUnit(frame, H, true);
+  const { width: W, depth: D } = frame;
+  return [
+    frame.box("dark", 0, 0, W, D - PLINTH_RECESS, 0, PLINTH),
+    ...holed(frame, "lacquer", { a0: 2, d0: 0, a1: W - 2, d1: D - 20 }, PLINTH, H - WORKTOP, bowls),
+    ...holed(frame, "stone", { a0: 0, d0: 0, a1: W, d1: D }, H - WORKTOP, H, bowls),
+    ...fronts(frame, 2, W - 2, D - 20, PLINTH, H - WORKTOP, Math.max(1, Math.round(W / 600)), "top")
+  ];
+}
+
+/** The bowls of the sinks set into a CABINET or ISLAND, in its frame, or in that frame turned half round. */
+function bowlsIn(item: ResolvedFurniture, turned: boolean): LocalBox[] {
+  return (item.insets ?? []).filter((inset) => inset.type === "SINK").map((inset) => {
+    const deep = inset.d1 - inset.d0;
+    const bowl = facingBox(sinkBowl(inset.a1 - inset.a0, deep), deep, inset.facing);
+    const box = { a0: inset.a0 + bowl.a0, d0: inset.d0 + bowl.d0, a1: inset.a0 + bowl.a1, d1: inset.d0 + bowl.d1 };
+    return turned ? { a0: item.width - box.a1, d0: item.depth - box.d1, a1: item.width - box.a0, d1: item.depth - box.d0 } : box;
+  }).sort((a, b) => a.a0 - b.a0);
+}
+
+/** A slab with holes let through it, side by side: the stretches between the holes, and what is left behind and in front of each. */
+function holed(frame: LocalFrame, material: Material, slab: LocalBox, z0: number, z1: number, holes: readonly LocalBox[]): Part[] {
+  const parts: Part[] = [];
+  let from = slab.a0;
+  for (const hole of holes) {
+    if (hole.a0 > from) parts.push(frame.box(material, from, slab.d0, hole.a0, slab.d1, z0, z1));
+    const start = Math.max(from, hole.a0);
+    if (hole.d0 > slab.d0) parts.push(frame.box(material, start, slab.d0, hole.a1, hole.d0, z0, z1));
+    if (hole.d1 < slab.d1) parts.push(frame.box(material, start, hole.d1, hole.a1, slab.d1, z0, z1));
+    from = hole.a1;
+  }
+  if (from < slab.a1) parts.push(frame.box(material, from, slab.d0, slab.a1, slab.d1, z0, z1));
+  return parts;
+}
+
+/** A COOKTOP: black glass with a ring for each zone, in a unit of its own unless it is set into a worktop. */
+function cooktop(frame: LocalFrame, H: number, setIn: boolean): Part[] {
+  const { width: W, depth: D } = frame;
+  const glass = cooktopGlass(W, D);
+  return [
+    ...(setIn ? [] : baseUnit(frame, H, true)),
+    frame.box("dark", glass.a0, glass.d0, glass.a1, glass.d1, H - 2, H + 4),
+    ...cooktopZones(W, D).map(({ a, d, r }) => frame.ellipse("metal", a, d, r, r, H + 4, H + 6, ROUND, 24))
+  ];
 }
 
 /**
@@ -585,19 +636,27 @@ function island(item: ResolvedFurniture, frame: LocalFrame, H: number): Part[] {
   const turned = item.stools?.side === "FRONT" ? new LocalFrame([p2, p3, p0, p1], W, D, frame.floor) : frame;
   // The carcass, from its back in the turned frame: behind the overhang when there are stools.
   const back = layout ? D - (layout.base.d1 - layout.base.d0) : 0;
+  const bowls = bowlsIn(item, turned !== frame);
   return [
     turned.box("dark", PLINTH_RECESS, back + PLINTH_RECESS, W - PLINTH_RECESS, D - PLINTH_RECESS, 0, PLINTH),
-    turned.box("lacquer", 20, back + 20, W - 20, D - 20, PLINTH, H - WORKTOP),
-    turned.box("stone", 0, 0, W, D, H - WORKTOP, H, rounded(6)),
+    ...(bowls.length > 0
+      ? [
+          ...holed(turned, "lacquer", { a0: 20, d0: back + 20, a1: W - 20, d1: D - 20 }, PLINTH, H - WORKTOP, bowls),
+          ...holed(turned, "stone", { a0: 0, d0: 0, a1: W, d1: D }, H - WORKTOP, H, bowls)
+        ]
+      : [
+          turned.box("lacquer", 20, back + 20, W - 20, D - 20, PLINTH, H - WORKTOP),
+          turned.box("stone", 0, 0, W, D, H - WORKTOP, H, rounded(6))
+        ]),
     ...fronts(turned, 20, W - 20, D - 20, PLINTH, H - WORKTOP, Math.max(1, Math.round(W / 600)), "top")
   ];
 }
 
-function sink(frame: LocalFrame, H: number): Part[] {
+function sink(frame: LocalFrame, H: number, setIn: boolean): Part[] {
   const { width: W, depth: D } = frame;
-  const hole = { a0: W * 0.18, d0: D * 0.3, a1: W * 0.82, d1: D * 0.84 };
+  const hole = sinkBowl(W, D);
   return [
-    ...baseUnit(frame, H, true, hole),
+    ...(setIn ? [] : baseUnit(frame, H, true, hole)),
     ...basin(frame, hole, H, Math.min(180, H - PLINTH - 40), "metal"),
     ...tap(frame, W / 2, D * 0.16, H, D * 0.2)
   ];
@@ -687,6 +746,26 @@ function squatToilet(frame: LocalFrame, H: number): Part[] {
     frame.box("sanitary", middle - across, 0, middle + across, cistern.depth, cistern.bottom, cistern.top, rounded(20)),
     frame.box("metal", middle - 16, 20, middle + 16, 52, 40, cistern.bottom),
     frame.box("metal", middle - 16, 20, middle + 16, bowl.top + 20, 40, 72)
+  ];
+}
+
+/** A corner bath: a rim and a panel down to the floor round its outline, the bowl's floor inside, and a tap by the wall. */
+function cornerBath(item: ResolvedFurniture, floor: number, H: number): Part[] {
+  const { width: W, depth: D } = item;
+  const geometry = bathGeometry(W, D, item.corner!.shape, item.corner!.at);
+  const frame = LocalFrame.of(item, floor, geometry.mirrored);
+  const rim = Math.min(110, Math.min(W, D) * 0.1);
+  const outer = geometry.outline;
+  const bowl = geometry.bowl(rim);
+  const at = W * 0.42;
+  return [
+    ...outer.map((point, index) => {
+      const next = (index + 1) % outer.length;
+      return frame.polygon("sanitary", [point, outer[next]!, bowl[next]!, bowl[index]!], 0, H);
+    }),
+    frame.polygon("sanitary", bowl, 0, 170),
+    frame.ellipse("metal", at, D * 0.42, 35, 35, 170, 174, ROUND, 16),
+    ...tap(frame, at, rim / 2, H, rim / 2 + 90)
   ];
 }
 
@@ -1284,6 +1363,9 @@ export interface FurnitureParts {
 export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling = Infinity): FurnitureParts {
   const H = furnitureHeight(item);
   const frame = LocalFrame.of(item, floor);
+  // Set into an island, a sink or a cooktop may be used from the side toward the island's wall.
+  const [p0, p1, p2, p3] = item.footprint as [Point, Point, Point, Point];
+  const used = item.setInto?.facing === "BACK" ? new LocalFrame([p2, p3, p0, p1], item.width, item.depth, floor) : frame;
   const attached = attachedParts(item);
   const main = (parts: Part[]): FurnitureParts => ({ main: parts, attached: attached.map(() => []) });
   switch (item.type) {
@@ -1302,11 +1384,12 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
     case "ARMCHAIR": return main(armchair(frame, H));
     case "TABLE": return main(table(item, frame, H));
     case "DESK": return main(desk(frame, H));
-    case "CABINET": return main(cabinet(frame, H));
+    case "CABINET": return main(cabinet(item, frame, H));
     case "WALL_CABINET": return main(wallCabinet(frame, Math.min(H, ceiling)));
     case "HOOD": return main(hood(frame, Math.min(H, ceiling), Number.isFinite(ceiling) ? ceiling : H));
-    case "SINK": return main(sink(frame, H));
-    case "OVEN": return main(oven(frame, H));
+    case "SINK": return main(sink(used, H, item.setInto !== undefined));
+    case "COOKTOP": return main(cooktop(used, H, item.setInto !== undefined));
+    case "OVEN": return main(oven(frame, H, item.hob !== false));
     case "ISLAND": return main(island(item, frame, H));
     case "FRIDGE": return main(fridge(frame, H));
     case "WARDROBE": {
@@ -1320,7 +1403,7 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
     case "DISHWASHER": return main(washer(frame, H, false));
     case "TV_STAND": return main(tvStand(frame, H));
     case "TOILET": return main(item.toiletType === "SQUAT" ? squatToilet(frame, H) : toilet(frame, H));
-    case "BATHTUB": return main(bathtub(frame, H));
+    case "BATHTUB": return main(item.corner ? cornerBath(item, floor, H) : bathtub(frame, H));
     case "SHOWER": return main(shower(item, floor, H));
     case "LOUNGER": return main(lounger(frame, H));
     case "CAR": {

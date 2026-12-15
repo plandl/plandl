@@ -1,7 +1,7 @@
 import type { Solid } from "./scene.js";
 
-// Which doors stand open in the 3D view. Every door of a house that opens and shuts (a hinged door, a garage door or a
-// French window's leaves, not a gate) stands shut from outside and open while walking, and a car's or a wardrobe's doors
+// Which doors stand open in the 3D view. Every door of a house that opens and shuts (a hinged, sliding or pocket door, a
+// garage door or a French window's leaves, not a gate) stands shut from outside and open while walking, and a car's or a wardrobe's doors
 // stand shut, until a reader clicks one, its leaf or a handle: from then on the door keeps the state they gave it, from outside and walking alike.
 // Plain data, so it is tested without a browser.
 
@@ -21,9 +21,9 @@ export function doorKey(door: Solid): string {
 
 /**
  * The doors a click on one of them opens or shuts together: a car's four doors, all at once, so the open car shows the
- * whole of its door clearance; all of a wardrobe's leaves, so it opens as a whole; a French window's pair of leaves;
- * any other door alone. Its solid's id up to ":door:" for a car's or a wardrobe's, up to ":leaf:" for a French
- * window's, else the id itself.
+ * whole of its door clearance; all of a wardrobe's leaves, so it opens as a whole; the pair of leaves of a French window
+ * or of a double, sliding or pocket door; any other door alone. Its solid's id up to ":door:" for a car's or a
+ * wardrobe's, up to ":leaf:" for a pair's, else the id itself.
  */
 export function doorGroup(door: Solid): string {
   const at = door.id.search(/:(door|leaf):/);

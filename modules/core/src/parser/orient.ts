@@ -200,6 +200,19 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       if (indices.y.length === 0 && line.get("Y") !== undefined) line.set("Y", "[]");
       return true;
     }
+    case "column": {
+      const indices = orientIndices([Number(definition.x.value)], [Number(definition.y.value)], counts, steps);
+      line.set("X", `${indices.x[0]}`);
+      line.set("Y", `${indices.y[0]}`);
+      // Turned a quarter, its size along X is along Y. A square or round one has only WIDTH and stays as it is.
+      if (definition.depth && steps.filter((step) => step !== "MIRROR").length % 2 === 1) {
+        const size = plan.columns?.find(atLine);
+        if (!size) return false;
+        line.set("WIDTH", mm(size.depth));
+        line.set("DEPTH", mm(size.width));
+      }
+      return true;
+    }
     case "gate": {
       const gate = plan.plot?.gates.find(atLine);
       if (!gate) return false;
@@ -225,6 +238,8 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
         line.set("OFFSET", mm(flip ? total - opening.offset - opening.width : opening.offset));
       }
       if (hinge && (opening.type === "DOOR" || opening.leaves === 1)) line.set("HINGE", hinge);
+      // SLIDE names an end of the wall, as AT does; written out, since a default tied between the ends would not turn.
+      if (opening.slide && opening.slide.to !== "BOTH") line.set("SLIDE", flip ? OTHER_END[opening.slide.to]! : opening.slide.to);
       return true;
     }
     case "furniture": {
@@ -238,7 +253,7 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       line.set("OFFSET", mm(flip ? total - item.offset - item.width : item.offset));
       if (flip) {
         // Ends named by NIGHTSTANDS, a sofa's CORNER or CHAISE, a shaped SHOWER (QUADRANT, PENTAGON, CORNER, WALK_IN)
-        // and a POOL's STEPS.
+        // or a corner BATHTUB, and a POOL's STEPS.
         for (const key of ["NIGHTSTANDS", "CORNER", "CHAISE", "QUADRANT", "PENTAGON", "WALK_IN", "STEPS"]) {
           const end = line.get(key);
           if (end && OTHER_END[end]) line.set(key, OTHER_END[end]!);

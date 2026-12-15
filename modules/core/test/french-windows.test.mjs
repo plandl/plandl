@@ -49,7 +49,6 @@ test("only a tall window opens, only with OPENING, and HINGE only for one leaf",
   const [three] = errors(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE OPENING=INWARD LEAVES=3"));
   assert.match(three, /LEAVES/);
   assert.match(three, /1 or 2/);
-  assert.ok(errors(plan("DOOR BETWEEN=[OUTSIDE,Living] SIDE=TOP WIDTH=900mm LEAVES=2")).some((message) => message.includes("LEAVES")));
 });
 
 test("a pair hangs half a door's leaf on each jamb; one leaf hangs on its HINGE like a door's", () => {
