@@ -11,13 +11,13 @@ rooms, door swings, windows, fixtures, clearances) and renders it to PNG so you 
 
 Run it with `npx -y plandl <command>` (Node.js 18+, nothing to install). Read the specification a part at a time:
 
-- `npx -y plandl spec` prints the core, about 14 KB. Read all of it before writing a plan. It has the syntax, every
+- `npx -y plandl spec` prints the core, about 15 KB. Read all of it before writing a plan. It has the syntax, every
   line a plan can hold with its parameters, the essentials of grid, walls, doors, windows, furniture and room types,
   an example and the workflow. It ends with an index of sections, each with its size.
 - `npx -y plandl spec <section>` prints one section, such as `storeys-stairs`, `furniture`, `clearances`, `roofs` or
   `gardens`. Load a section when the plan needs that topic, or to look up a warning: `checks` lists every warning code.
   A topic's section gives the language's lines first, then the guide's rules and checks for them.
-- `npx -y plandl spec --all` prints everything, about 72 KB. Don't load it whole into a prompt.
+- `npx -y plandl spec --all` prints everything, about 88 KB. Don't load it whole into a prompt.
 
 The same text is online. [plandl.org/spec/core.txt](https://plandl.org/spec/core.txt) is the core and
 `plandl.org/spec/<section>.txt` is each section; spec.txt and guide.txt there are the whole thing.
