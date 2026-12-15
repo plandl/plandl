@@ -261,6 +261,15 @@ async function openView(page, path, css = "") {
   await sleep(600);
 }
 
+/** Loads the 3D model, then shows the drawing again, so a clip has the flight into the model and not the wait for it. */
+async function loadModel(page) {
+  const view = `document.querySelector(".plandl-view").plandlView`;
+  await page.eval(`${view}.apply({ mode: "3d" })`);
+  await cameraSettled(page);
+  await page.eval(`${view}.apply({ mode: "2d" })`);
+  await sleep(800);
+}
+
 async function openPlayground(page, css = "") {
   await page.goto(`${BASE}/`);
   await page.eval(`document.fonts.ready.then(() => true)`);
@@ -275,6 +284,8 @@ const clips = {
   /** Text to plan: the source typed a line at a time, the drawing following it. */
   async write(rec, page) {
     await openPlayground(page, "#plandl-status, #plandl-diagnostics { display: none !important; }");
+    // No issue marks: a plan half typed has warnings, and this clip has no list to say what its numbers mean.
+    await page.eval(`(() => { const box = document.querySelector(".plandl-preview .plandl-issues-toggle"); if (box.checked) box.click(); })()`);
     const done = [];
     await setSource(page, `${PLAN[0]}\n`);
     // Until the grid line is complete the source has errors and the playground keeps the last valid plan: start blank.
@@ -339,12 +350,7 @@ const clips = {
   /** The drawing becomes the model: 3D on Top, then Outside, then round the house. */
   async model(rec, page) {
     await openView(page, "/examples/three-bedroom-house/");
-    // Load the model before recording, so the clip shows the flight and not the wait.
-    const view = `document.querySelector(".plandl-view").plandlView`;
-    await page.eval(`${view}.apply({ mode: "3d" })`);
-    await cameraSettled(page);
-    await page.eval(`${view}.apply({ mode: "2d" })`);
-    await sleep(800);
+    await loadModel(page);
     await rec.shot(1.2, "jpeg");
     await rec.live(async () => {
       await page.eval(`document.querySelector(".plandl-view .plandl-mode-3d").click()`);
@@ -361,6 +367,7 @@ const clips = {
   /** Walking in from the drawing: press on a floor, drag to look, let go and fly in. */
   async walk(rec, page) {
     await openView(page, "/examples/three-bedroom-house/");
+    await loadModel(page);
     // Below the living room's name, on its floor, turning to look up the drawing, out to the terrace.
     const [x, y] = await page.eval(`(() => {
       const label = [...document.querySelectorAll(".plandl-drawing > svg text")].find((t) => t.textContent.trim() === "Living room");
