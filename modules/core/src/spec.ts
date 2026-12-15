@@ -46,7 +46,11 @@ import {
   SAUNA_SOURCE,
   defaultDepth,
   POCKET_MIN_WALL,
+  POCKET_WALL_SOURCE,
   SLIDING_DOOR_REACH,
+  LEAF_BEFORE_DOORWAY,
+  PIPED_FURNITURE,
+  SCREWED_FURNITURE,
   SLIDING_DOOR_SOURCE,
   SHOWER_SHAPE_RULES,
   SHOWER_SHAPE_SOURCE,
@@ -733,12 +737,18 @@ ${roomRules}
 - Leave the floor a door leaf sweeps clear: a door of WIDTH W sweeps a quarter circle of radius W - ${2 * DOOR_FRAME}mm (its leaf) on
   the side it opens to (FURNITURE_IN_DOOR_SWING); each leaf of a pair (LEAVES=2) sweeps half that radius. Two doors may
   not swing into the same floor (DOOR_SWINGS_COLLIDE).
+- A hinged door between two rooms does not stand open in front of another doorway: within ${LEAF_BEFORE_DOORWAY}mm of its wall and
+  over more than half of it is DOOR_BLOCKS_DOORWAY, which says when the other HINGE clears it. A door to the outside or
+  a terrace is shut behind you, so it does not count.
 - A SLIDING or POCKET door of WIDTH W has W of free wall on the side it slides to, or W/2 on each side with LEAVES=2,
   before the wall ends, another wall meets it, or another door, opening or window (SLIDING_DOOR_NO_WALL, which says
   which end has room or where to move the door). Nothing stands or hangs within ${SLIDING_DOOR_REACH}mm of the wall where a SLIDING leaf
   runs (SLIDING_DOOR_BLOCKED). Both keep the landing on each side, as any door.
 - A POCKET door is cut into a wall at least ${POCKET_MIN_WALL}mm thick (POCKET_WALL_TOO_THIN), never a bearing or an outer one, which would
   have to span the opening and the pocket (POCKET_IN_BEARING_WALL): use TYPE=SLIDING there.
+- Nothing has its pipes (${PIPED_FURNITURE.join(", ")}) or its screws (${SCREWED_FURNITURE.join(", ")}) in the wall
+  a POCKET leaf slides into, on either side of it (POCKET_WALL_FIXTURE gives the OFFSET that clears it). Furniture that
+  only stands there, and a MIRROR, are fine.
 - A window in a wall between two rooms is WINDOW_IN_INNER_WALL.
 - Nothing stands in front of a TALL=TRUE window: any furniture in its ${WINDOW_CLEARANCE}mm clearance is CLEARANCE_BLOCKED, not only
   tall furniture. Write CLEARANCE=0 on fixed glass that may have a sofa against it.
@@ -859,6 +869,7 @@ check --strict exits with an error when there are warnings.`,
 - Pools: ${POOL_SOURCE}.
 - Garages: ${GARAGE_SOURCE}.
 - Sliding and pocket doors: ${SLIDING_DOOR_SOURCE}.
+- What a pocket door's wall holds: ${POCKET_WALL_SOURCE}.
 - Plots: ${PLOT_SOURCE}.
 - Gardens: ${GARDEN_SOURCE}.
 - Kitchen islands: ${ISLAND_SOURCE}.
