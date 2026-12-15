@@ -1,6 +1,6 @@
 ---
 title: Kitchen furniture
-seoTitle: "Kitchen furniture: cabinets, cooktop, sink and island"
+seoTitle: "Kitchen furniture: units, cooktop, sink, island"
 description: "Two kitchens in a PlanDL floor plan: worktops with a sink and a cooktop set in, wall cabinets and a hood, an oven, fridge and dishwasher, and an island."
 weight: 21
 images: ["/og/examples/kitchen-furniture.png"]

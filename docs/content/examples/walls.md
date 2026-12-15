@@ -1,7 +1,7 @@
 ---
 title: Wall thickness, bearing walls and columns
 seoTitle: "Wall thickness, bearing walls and columns"
-description: "PlanDL walls: DEFAULT sets wall thicknesses for the plan, BEARING marks whole grid lines as load-bearing, and COLUMN stands where a bearing line crosses another."
+description: "PlanDL walls: DEFAULT sets wall thicknesses for the plan, BEARING marks whole grid lines as load-bearing, and COLUMN stands where one crosses another."
 weight: 8
 images: ["/og/examples/walls.png"]
 imageAlt: "PlanDL plan with thick walls: a large living room with a round column in the middle, a bearing wall, a hall, and a study and a bedroom on the right"
