@@ -36,6 +36,7 @@ npx plandl spec                          # the core for an agent's prompt, endin
 npx plandl spec clearances               # one section; spec --all prints the whole language and guide
 npx plandl check house.plandl            # errors, warnings and a room table (alias: lint)
 npx plandl png house.plandl              # writes house.png, 1600px wide
+npx plandl png house.plandl --issues     # the same with each warning marked in red and numbered
 npx plandl png house.plandl --units us   # areas in ft², lengths in feet and inches
 npx plandl compile house.plandl -o house.svg --grid
 npx plandl publish house.plandl          # stores it on plandl.com, prints a public editor link

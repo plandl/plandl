@@ -43,6 +43,10 @@ link.
 3. `npx -y plandl check <name>.plandl` and fix what it reports. Every message gives the line, a code and the
    numbers needed to fix it; fix errors first, then warnings, then run check again. Repeat until it prints
    `valid` with no warnings. Exit code 0 means valid; 1 means errors (with `--strict`, warnings too).
+   If you can look at images and check prints warnings, run `npx -y plandl png <name>.plandl --issues` and open
+   `<name>.png` before you move anything: each warning is marked in red where it is, with a number, and the command
+   prints the warnings with the same numbers. A filled area is where things clash; a dashed outline is the thing the
+   warning is about. A plan with errors is not drawn, so fix errors first.
 4. `npx -y plandl png <name>.plandl` writes `<name>.png`. Open the image and look at it: room proportions,
    where doors and furniture landed, labels that collide. Add `--clearances` to see the free floor each item
    needs (the areas warnings talk about) `--grid-labels numbers` to see the grid-line indices that X=[..] and Y=[..] use, and `--grid` for the grid
@@ -90,7 +94,7 @@ npx -y plandl spec                       # the core: syntax, every line, essenti
 npx -y plandl spec furniture             # one section (spec storeys-stairs, spec clearances, spec checks, ...)
 npx -y plandl check plan.plandl          # errors, warnings, room table (areas, access, windows)
 npx -y plandl check plan.plandl --json   # the same as data
-npx -y plandl png plan.plandl [-o out.png] [--width 1600] [--clearances] [--grid | --grid-labels numbers] [--storey Name] [--units us]
+npx -y plandl png plan.plandl [-o out.png] [--width 1600] [--issues] [--clearances] [--grid | --grid-labels numbers] [--storey Name] [--units us]
 npx -y plandl compile plan.plandl -o plan.svg   # SVG, same drawing options as png
 npx -y plandl infer plan.plandl --write  # write computed sizes, areas and access into the source
 npx -y plandl publish plan.plandl        # store on plandl.com, print the editor link (see below)

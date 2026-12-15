@@ -12,6 +12,7 @@ import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_STOOL_SPACING, islandStools, S
 import { boxIn, COOKTOP_BEHIND, COOKTOP_LANDING, cooktopGlass, facingBox, WORKTOP_INSETS, WORKTOP_RUN, WORKTOP_UNITS, worktopUnit } from "./worktop.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
 import { checkRoofs, checkTerraceRoofs } from "./roofs.js";
+import { mergeAreas, openingOutline, openingPlace, pieceOutline, piecePlace, placeByLine, spaceOutlines, spacePlace, tidyPlace, wallPlace } from "./place.js";
 import { outlineHolds } from "./outline.js";
 import { isDiagonal, leftAtEnd, openingInward, spaceContains } from "./half.js";
 import { openingLeaves, swingsOpen } from "./leaves.js";
@@ -21,6 +22,7 @@ import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 import type {
   Diagnostic,
+  DiagnosticPlace,
   FurnitureEnd,
   FurnitureFace,
   FurnitureType,
@@ -210,8 +212,13 @@ function capitalize(value: string): string {
 }
 const DRY_ROOMS: readonly RoomType[] = ["LIVING", "KITCHEN", "DINING", "BEDROOM", "OFFICE", "CIRCULATION"];
 
-function warn(plan: ResolvedPlan, code: string, message: string, location?: SourceLocation): void {
-  const diagnostic: Diagnostic = { code, message, severity: "warning", location };
+/**
+ * Reports a warning. `place` says where it is, where the check knows better than its source line does: without one, it
+ * is the thing that line defines (placeByLine).
+ */
+function warn(plan: ResolvedPlan, code: string, message: string, location?: SourceLocation, place?: { storey?: string | undefined; areas?: Point[][]; outlines?: Point[][] }): void {
+  const where: DiagnosticPlace | undefined = tidyPlace(place);
+  const diagnostic: Diagnostic = { code, message, severity: "warning", location, ...(where ? { place: where } : {}) };
   plan.diagnostics.push(diagnostic);
 }
 
@@ -747,6 +754,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   plan.diagnostics.push(...checkRoofs(plan));
   plan.diagnostics.push(...checkTerraceRoofs(plan));
   checkClaims(plan, document);
+  placeByLine(plan);
 }
 
 function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
@@ -801,14 +809,16 @@ function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
       const here = roots.filter((space) => space.storey === storey.name);
       if (here.length === 0 || here.some((space) => reached.has(space.name))) continue;
       cutOff.add(storey.name);
-      const arriving = plan.stairs.filter((stair) => stair.storey === storey.name && stair.stair?.part === "TOP").map((stair) => stair.name);
+      const landings = plan.stairs.filter((stair) => stair.storey === storey.name && stair.stair?.part === "TOP");
+      const arriving = landings.map((stair) => stair.name);
       warn(
         plan,
         "STOREY_NOT_REACHED",
         arriving.length > 0
           ? `No space on storey ${storey.name} can be reached from an entrance. ${arriving.join(", ")} arrives there, but is not connected on both storeys.`
           : `No space on storey ${storey.name} can be reached from an entrance: no stair arrives there. Add a STAIR under the storey below, at cells that are free on both storeys.`,
-        storey.location
+        storey.location,
+        { storey: storey.name, outlines: landings.flatMap((stair) => spaceOutlines(plan, stair)) }
       );
     }
   }
@@ -859,6 +869,11 @@ function checkRooms(plan: ResolvedPlan): void {
       );
     }
   }
+  // A door that swings the wrong way: the floor its leaf sweeps there.
+  const swungInto = (connection: ResolvedConnection, into: string) => {
+    const opening = openings.find((candidate) => candidate.location.line === connection.location.line);
+    return opening && { storey: opening.storey, areas: sweepsFor(plan, opening, hostsOf(opening), into).map((sweep) => counterClockwise(sweep.area)), outlines: [openingOutline(opening)] };
+  };
   for (const connection of plan.connections) {
     const [a, b] = connection.rooms;
     const types = [index.typeOf(a), index.typeOf(b)];
@@ -876,7 +891,8 @@ function checkRooms(plan: ResolvedPlan): void {
           plan,
           "DOOR_INTO_CORRIDOR",
           `The door between ${into} and ${other} swings into ${index.label(into)}. Doors normally open into the room: write DOOR BETWEEN=[${formatString(into)},${formatString(other)}], or set OPENING=${connection.wall.startsWith(`${into}_`) ? "OUTWARD" : "INWARD"} on ${connection.wall}.`,
-          connection.location
+          connection.location,
+          swungInto(connection, into)
         );
       }
       if (index.typeOf(into) === "SAUNA") {
@@ -884,7 +900,8 @@ function checkRooms(plan: ResolvedPlan): void {
           plan,
           "SAUNA_DOOR_OPENS_IN",
           `The door between ${other === OUTSIDE ? "the outside" : other} and ${into} swings into ${index.label(into)}. A sauna door opens outward, so a bather who faints against it cannot block it: write DOOR BETWEEN=[${formatString(into)},${formatString(other)}], or set OPENING=${connection.wall.startsWith(`${into}_`) ? "OUTWARD" : "INWARD"} on ${connection.wall}.`,
-          connection.location
+          connection.location,
+          swungInto(connection, into)
         );
       }
     }
@@ -1229,9 +1246,10 @@ function checkPlot(plan: ResolvedPlan): void {
       : item.outline ?? item.footprint;
     for (const walkway of walkways) {
       const { minX, maxX, minY, maxY } = walkway.bounds;
-      const area = overlapArea(standing, [{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }]);
+      const path = rectangle(minX, minY, maxX, maxY);
+      const area = overlapArea(standing, path);
       if (area > OVERLAP_TOLERANCE / 10) {
-        warn(plan, "WALKWAY_BLOCKED", `${item.type} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)}) stands on ${describeWalkway(walkway)} by ${sqm(area)}${item.type === "TREE" ? " (its trunk)" : ""}. Keep the path clear: move it off the walkway.`, item.location);
+        warn(plan, "WALKWAY_BLOCKED", `${item.type} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)}) stands on ${describeWalkway(walkway)} by ${sqm(area)}${item.type === "TREE" ? " (its trunk)" : ""}. Keep the path clear: move it off the walkway.`, item.location, { ...piecePlace(item), areas: [intersection(standing, path)] });
       }
     }
   }
@@ -1308,7 +1326,7 @@ function checkPlot(plan: ResolvedPlan): void {
       const clear = high > low && wallLine >= 0 && across[1] > across[0]
         && !index.spaces.some((space) => ground(space) && Math.min(space.x[1], path.x[1]) > Math.max(space.x[0], path.x[0]) && Math.min(space.y[1], path.y[1]) > Math.max(space.y[0], path.y[0]));
       const add = clear ? ` Add WALKWAY ${ranges(path)} from the door on ${door.wall} to the fence, with a gate where it meets the fence.` : ` Add WALKWAYs from a gate to the door on ${door.wall}.`;
-      warn(plan, "PLOT_NO_WALKWAY", `No walkway leads from a gate of PLOT ${plot.name} to a door of the house, so visitors walk over the garden.${add}`, plot.location);
+      warn(plan, "PLOT_NO_WALKWAY", `No walkway leads from a gate of PLOT ${plot.name} to a door of the house, so visitors walk over the garden.${add}`, plot.location, openingPlace(door));
     }
   }
 
@@ -1505,6 +1523,23 @@ function checkFurnitureSizes(plan: ResolvedPlan): void {
   }
 }
 
+/** A point `along` mm along an opening's wall from its start and `depth` mm from the wall's line into the named room. */
+function openingPoint(opening: ResolvedOpening): (along: number, depth: number) => Point {
+  const span = Math.hypot(opening.end.x - opening.start.x, opening.end.y - opening.start.y) || 1;
+  const along = { x: (opening.end.x - opening.start.x) / span, y: (opening.end.y - opening.start.y) / span };
+  const inward = openingInward(opening);
+  return (a, d) => ({ x: opening.start.x + along.x * a + inward.x * d, y: opening.start.y + along.y * a + inward.y * d });
+}
+
+/** A stretch of the strip a sliding leaf runs in: along the wall's face, or for a pocket the wall itself. */
+function leafPath(opening: ResolvedOpening, [low, high]: [number, number]): Point[] {
+  const at = openingPoint(opening);
+  const { inside, outside } = opening.faces;
+  const [near, far] = opening.slide?.type === "POCKET" ? [-outside, inside]
+    : opening.slide?.face === "OUTWARD" ? [-outside - SLIDING_DOOR_REACH, -outside] : [inside, inside + SLIDING_DOOR_REACH];
+  return counterClockwise([at(low, near), at(high, near), at(high, far), at(low, far)]);
+}
+
 /**
  * SLIDING and POCKET doors: each leaf has free wall beside the opening as long as it is wide, two leaves never share
  * it, and a pocket is cut into an inner wall thick enough to hold it.
@@ -1532,22 +1567,23 @@ function checkSlidingDoors(plan: ResolvedPlan, openings: ResolvedOpening[], host
       else if (leaves.length === 1 && Math.min(rooms.START.free, rooms.END.free) >= need / 2 - 1) fixes.push("write LEAVES=2 for a pair, which needs half as much on each side");
       if (spare >= missing - 1) fixes.push(`move the door to ${placed(opening.offset + (to === "START" ? Math.ceil(missing) : -Math.ceil(missing)))}`);
       else if (fixes.length === 0) fixes.push(`make WIDTH at most ${mm(widest)} and move the door so as much wall is free ${leaves.length === 2 ? "in all beside it, half on each side" : "beside it"}`, "write TYPE=HINGED");
-      warn(plan, "SLIDING_DOOR_NO_WALL", `${capitalize(describe(opening))} slides its ${mm(need)} leaf ${pocket ? "into the wall" : "along the wall"} toward ${to}, but only ${mm(room.free)} is free there before ${stopText(room)}. ${capitalize(fixes.join(", or "))}.`, opening.location);
+      warn(plan, "SLIDING_DOOR_NO_WALL", `${capitalize(describe(opening))} slides its ${mm(need)} leaf ${pocket ? "into the wall" : "along the wall"} toward ${to}, but only ${mm(room.free)} is free there before ${stopText(room)}. ${capitalize(fixes.join(", or "))}.`, opening.location, { ...openingPlace(opening), areas: [leafPath(opening, to === "START" ? [-need, -room.free] : [opening.width + room.free, opening.width + need])] });
     }
     for (const other of doors) {
       if (other === opening || doors.indexOf(other) > doors.indexOf(opening)) continue;
-      const clash = leavesMeet(opening, other);
-      if (clash > 1) warn(plan, "SLIDING_DOOR_NO_WALL", `${capitalize(describe(opening))} and ${describe(other)} slide open onto the same ${mm(clash)} of wall. Slide one the other way with SLIDE, move them apart, or hang one on the other side of the wall with OPENING.`, opening.location);
+      const { shared: clash, area: meeting } = leavesMeet(opening, other);
+      if (clash > 1) warn(plan, "SLIDING_DOOR_NO_WALL", `${capitalize(describe(opening))} and ${describe(other)} slide open onto the same ${mm(clash)} of wall. Slide one the other way with SLIDE, move them apart, or hang one on the other side of the wall with OPENING.`, opening.location, { ...openingPlace(opening, other), areas: meeting ? [meeting] : [] });
     }
     if (!pocket) continue;
     const hosts = hostsOf(opening);
+    const pockets = { ...openingPlace(opening), areas: leaves.map((leaf) => leafPath(opening, leaf.open)) };
     if (opening.wallThickness < POCKET_MIN_WALL - 1) {
       const inner = hosts.every((wall) => wall.type === "INNER" && !wall.bearing);
-      warn(plan, "POCKET_WALL_TOO_THIN", `${capitalize(describe(opening))} slides into a ${mm(opening.wallThickness)} wall, but a pocket needs one at least ${mm(POCKET_MIN_WALL)} thick. Write ${inner ? `DEFAULT INNER_THICKNESS=${mm(POCKET_MIN_WALL)} or more, or ` : ""}TYPE=SLIDING.`, opening.location);
+      warn(plan, "POCKET_WALL_TOO_THIN", `${capitalize(describe(opening))} slides into a ${mm(opening.wallThickness)} wall, but a pocket needs one at least ${mm(POCKET_MIN_WALL)} thick. Write ${inner ? `DEFAULT INNER_THICKNESS=${mm(POCKET_MIN_WALL)} or more, or ` : ""}TYPE=SLIDING.`, opening.location, pockets);
     }
     const loaded = hosts.find((wall) => wall.type === "OUTER" || wall.bearing);
     if (loaded) {
-      warn(plan, "POCKET_IN_BEARING_WALL", `${capitalize(describe(opening))} is cut into ${loaded.type === "OUTER" ? "an outer" : "a bearing"} wall, which carries load: with the pocket it would have to span ${mm(opening.width * 2)}, twice the door. Write TYPE=SLIDING, which leaves the wall whole beside the opening, or put the pocket in an inner wall.`, opening.location);
+      warn(plan, "POCKET_IN_BEARING_WALL", `${capitalize(describe(opening))} is cut into ${loaded.type === "OUTER" ? "an outer" : "a bearing"} wall, which carries load: with the pocket it would have to span ${mm(opening.width * 2)}, twice the door. Write TYPE=SLIDING, which leaves the wall whole beside the opening, or put the pocket in an inner wall.`, opening.location, pockets);
     }
   }
 }
@@ -1582,12 +1618,18 @@ function checkPocketWall(plan: ResolvedPlan, opening: ResolvedOpening, leaf: Sli
     const other = opening.slide!.to === "START" ? "END" : "START";
     const turn = opening.slide!.to !== "BOTH" && slideRoom(plan, opening, opening.slide!, other).free + 1 >= high - low ? `, write SLIDE=${other} on the door` : "";
     const why = piped ? "has its pipes in the wall" : "is screwed to the wall";
-    warn(plan, "POCKET_WALL_FIXTURE", `${capitalize(describeFurniture(item))} ${why} that ${describeOpening(opening)} slides into. That wall is hollow for ${mm(high - low)} past the opening's ${leaf.to} (${leaf.to === "START" ? "low" : "high"}-OFFSET) edge. Keep it clear with OFFSET ${moves.join(" or ")}, put it on another wall${turn}, or write TYPE=HINGED.`, item.location);
+    warn(plan, "POCKET_WALL_FIXTURE", `${capitalize(describeFurniture(item))} ${why} that ${describeOpening(opening)} slides into. That wall is hollow for ${mm(high - low)} past the opening's ${leaf.to} (${leaf.to === "START" ? "low" : "high"}-OFFSET) edge. Keep it clear with OFFSET ${moves.join(" or ")}, put it on another wall${turn}, or write TYPE=HINGED.`, item.location, {
+      ...piecePlace(item),
+      areas: [intersection(leafPath(opening, leaf.open), horizontal ? rectangle(start, Math.min(...faces), end, Math.max(...faces)) : rectangle(Math.min(...faces), start, Math.max(...faces), end))]
+    });
   }
 }
 
-/** How much of a doorway's clear width a leaf standing open covers, and how far in front of the wall it stands, mm. */
-function leafBefore(swing: DoorSweep, doorway: ResolvedOpening): { covered: number; clear: number; away: number } | undefined {
+/**
+ * How much of a doorway's clear width a leaf standing open covers, and how far in front of the wall it stands, mm; and
+ * that stretch of the doorway, out to the leaf.
+ */
+function leafBefore(swing: DoorSweep, doorway: ResolvedOpening): { covered: number; clear: number; away: number; area: Point[] } | undefined {
   const span = Math.hypot(doorway.end.x - doorway.start.x, doorway.end.y - doorway.start.y) || 1;
   const along = { x: (doorway.end.x - doorway.start.x) / span, y: (doorway.end.y - doorway.start.y) / span };
   const inward = openingInward(doorway);
@@ -1600,13 +1642,17 @@ function leafBefore(swing: DoorSweep, doorway: ResolvedOpening): { covered: numb
   const away = near > 0 ? near - doorway.faces.inside : far < 0 ? -far - doorway.faces.outside : -1;
   if (away < 0 || away >= LEAF_BEFORE_DOORWAY) return undefined;
   const jamb = doorway.type === "DOOR" ? doorFrame(doorway.width) : 0;
-  const covered = Math.min(Math.max(hinge[0], free[0]), span - jamb) - Math.max(Math.min(hinge[0], free[0]), jamb);
+  const [low, high] = [Math.max(Math.min(hinge[0], free[0]), jamb), Math.min(Math.max(hinge[0], free[0]), span - jamb)];
+  const covered = high - low;
   const clear = span - 2 * jamb;
-  return covered > clear / 2 + EPSILON ? { covered, clear, away } : undefined;
+  if (covered <= clear / 2 + EPSILON) return undefined;
+  const at = openingPoint(doorway);
+  const [from, to] = near > 0 ? [-doorway.faces.outside, far] : [near, doorway.faces.inside];
+  return { covered, clear, away, area: counterClockwise([at(low, from), at(high, from), at(high, to), at(low, to)]) };
 }
 
-/** How much wall two sliding doors' open leaves share, mm: on the same face of one wall, or both in pockets in it. */
-function leavesMeet(a: ResolvedOpening, b: ResolvedOpening): number {
+/** How much wall two sliding doors' open leaves share, mm, and where: on the same face of one wall, or both in pockets in it. */
+function leavesMeet(a: ResolvedOpening, b: ResolvedOpening): { shared: number; area?: Point[] } {
   const span = Math.hypot(a.end.x - a.start.x, a.end.y - a.start.y) || 1;
   const along = { x: (a.end.x - a.start.x) / span, y: (a.end.y - a.start.y) / span };
   const inward = openingInward(a);
@@ -1622,14 +1668,16 @@ function leavesMeet(a: ResolvedOpening, b: ResolvedOpening): number {
     const corners = [frame(at(opening, leaf.open[0], leaf.across[0])), frame(at(opening, leaf.open[1], leaf.across[1]))];
     return [Math.min(corners[0]![0], corners[1]![0]), Math.max(corners[0]![0], corners[1]![0]), Math.min(corners[0]![1], corners[1]![1]), Math.max(corners[0]![1], corners[1]![1])];
   });
-  let shared = 0;
+  let most: { shared: number; area?: Point[] } = { shared: 0 };
   for (const p of runs(a)) {
     for (const q of runs(b)) {
       const across = Math.min(p[3]!, q[3]!) - Math.max(p[2]!, q[2]!);
-      if (across > 1) shared = Math.max(shared, Math.min(p[1]!, q[1]!) - Math.max(p[0]!, q[0]!));
+      if (across <= 1) continue;
+      const [low, high] = [Math.max(p[0]!, q[0]!), Math.min(p[1]!, q[1]!)];
+      if (high - low > most.shared) most = { shared: high - low, area: leafPath(a, [low, high]) };
     }
   }
-  return shared;
+  return most;
 }
 
 /** An OVEN is a cooker with its hob on top, unless a COOKTOP in the same space is the hob. */
@@ -1734,7 +1782,7 @@ function checkCooktops(plan: ResolvedPlan, openings: ResolvedOpening[], describe
       const moves = [item.offset - (to - low), item.offset + (high - from)]
         .filter((offset) => offset >= -EPSILON && (!box || (box.a0 + offset - item.offset >= -1 && box.a1 + offset - item.offset <= unit!.width + 1)));
       const fix = moves.length > 0 ? `Move it clear of the window, ${moves.map((offset) => `OFFSET=${mm(Math.max(0, offset))}`).join(" or ")}, or move the window` : "Move it to another stretch of wall, or move the window";
-      warn(plan, "COOKTOP_UNDER_WINDOW", `${shown} stands under ${describeOpening(opening)} for ${mm(shared)}. Opening it means reaching over hot pans, a draught puts a flame out and curtains catch fire. ${fix}; for fixed glass, write CLEARANCE=0 on the window.`, item.location);
+      warn(plan, "COOKTOP_UNDER_WINDOW", `${shown} stands under ${describeOpening(opening)} for ${mm(shared)}. Opening it means reaching over hot pans, a draught puts a flame out and curtains catch fire. ${fix}; for fixed glass, write CLEARANCE=0 on the window.`, item.location, { ...piecePlace(item), outlines: [...pieceOutline(item), openingOutline(opening)] });
     }
   }
 }
@@ -1787,6 +1835,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     }
     return [item.outline ?? item.footprint, ...attachedParts(item)];
   };
+  const overlapsOf = (a: Point[][], b: Point[][]): Point[][] => mergeAreas(a.flatMap((first) => b.map((second) => intersection(first, second))));
   const overlapOf = (a: Point[][], b: Point[][]): number => a.reduce((sum, first) => sum + b.reduce((inner, second) => inner + overlapArea(first, second), 0), 0);
   const describeDoor = (opening: ResolvedOpening): string =>
     `the ${opening.type === "WINDOW" ? "French window" : opening.leaves === 2 ? "double door" : "door"} on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`;
@@ -1797,7 +1846,7 @@ function checkCollisions(plan: ResolvedPlan): void {
   for (const opening of new Set(swings.filter((swing) => swing.opening.type === "WINDOW" && swing.swingsInto === OUTSIDE).map((swing) => swing.opening))) {
     const storey = plan.storeys?.[0];
     if (!storey || storey.elevation <= 0) continue;
-    warn(plan, "FRENCH_WINDOW_OVER_DROP", `${capitalize(describeOpening(opening))} opens OUTWARD over the drop: no floor lies outside it on ${storey.name}, so a guard stands across it and its leaves would swing into the guard. Write OPENING=INWARD, or put a TERRACE outside it.`, opening.location);
+    warn(plan, "FRENCH_WINDOW_OVER_DROP", `${capitalize(describeOpening(opening))} opens OUTWARD over the drop: no floor lies outside it on ${storey.name}, so a guard stands across it and its leaves would swing into the guard. Write OPENING=INWARD, or put a TERRACE outside it.`, opening.location, { ...openingPlace(opening), areas: swings.filter((swing) => swing.opening === opening).map((swing) => counterClockwise(swing.area)) });
   }
 
   // A sink or cooktop set into a worktop stands on its unit's floor, which the unit answers for.
@@ -1812,7 +1861,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       if (unit && !(a.setInto && b.setInto && worktopUnit(b, plan.furniture) === unit)) continue;
       const area = overlapOf(occupied(a), occupied(b));
       if (area > OVERLAP_TOLERANCE) {
-        warn(plan, "FURNITURE_OVERLAP", `${describeFurniture(b)} overlaps ${describeFurniture(a)} by ${sqm(area)}.${unit ? ` Both are set into the worktop of ${describeFurniture(unit)}: move them apart.` : setInHint(a, b)}`, b.location);
+        warn(plan, "FURNITURE_OVERLAP", `${describeFurniture(b)} overlaps ${describeFurniture(a)} by ${sqm(area)}.${unit ? ` Both are set into the worktop of ${describeFurniture(unit)}: move them apart.` : setInHint(a, b)}`, b.location, { ...piecePlace(b, a), areas: overlapsOf(occupied(a), occupied(b)) });
       }
     }
   }
@@ -1825,7 +1874,7 @@ function checkCollisions(plan: ResolvedPlan): void {
   for (const item of standing) {
     for (const post of posts) {
       const area = overlapOf(occupied(item), [post.area]);
-      if (area > OVERLAP_TOLERANCE / 10) warn(plan, "FURNITURE_OVERLAP", `${capitalize(describeFurniture(item))} stands on ${post.describe} by ${sqm(area)}.${post.column ? ` ${clearOf(item.type, item.side, post.area, item.footprint, item.offset, "column")}` : ""}`, item.location);
+      if (area > OVERLAP_TOLERANCE / 10) warn(plan, "FURNITURE_OVERLAP", `${capitalize(describeFurniture(item))} stands on ${post.describe} by ${sqm(area)}.${post.column ? ` ${clearOf(item.type, item.side, post.area, item.footprint, item.offset, "column")}` : ""}`, item.location, { ...piecePlace(item), areas: overlapsOf(occupied(item), [post.area]) });
     }
   }
   const columnsInOpenings = new Set<string>();
@@ -1837,7 +1886,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       const shown = `${capitalize(describeColumn(column))} stands`;
       if (overlapArea(column.outline, gap) > OVERLAP_TOLERANCE / 10) {
         columnsInOpenings.add(`${column.x}:${column.y}@${opening.location.line}`);
-        warn(plan, "COLUMN_IN_OPENING", `${shown} in ${describeOpening(opening)}. ${clearOf(opening.type, opening.side, column.outline, gap, opening.offset, "column").replace(/\.$/, "")}, or make it narrower.`, opening.location);
+        warn(plan, "COLUMN_IN_OPENING", `${shown} in ${describeOpening(opening)}. ${clearOf(opening.type, opening.side, column.outline, gap, opening.offset, "column").replace(/\.$/, "")}, or make it narrower.`, opening.location, { storey: opening.storey, areas: [intersection(column.outline, gap)], outlines: [column.outline, openingOutline(opening)] });
         continue;
       }
       // A door's landing covers its swing and is checked with the clearances, unless its CLEARANCE is written shallower
@@ -1845,7 +1894,11 @@ function checkCollisions(plan: ResolvedPlan): void {
       const hit = (area: Point[]): boolean => overlapArea(column.outline, area) > OVERLAP_TOLERANCE / 10;
       const landing = opening.type !== "WINDOW" && (opening.clearance ?? []).some((clearance) => hit(clearance.area));
       if (!landing && swings.some((leaf) => leaf.opening === opening && hit(leaf.area))) {
-        warn(plan, "COLUMN_IN_OPENING", `${shown} where ${describeOpening(opening)} swings open. ${clearOf(opening.type, opening.side, column.outline, gap, opening.offset, "column")}`, opening.location);
+        warn(plan, "COLUMN_IN_OPENING", `${shown} where ${describeOpening(opening)} swings open. ${clearOf(opening.type, opening.side, column.outline, gap, opening.offset, "column")}`, opening.location, {
+          storey: opening.storey,
+          areas: mergeAreas(swings.filter((leaf) => leaf.opening === opening).map((leaf) => intersection(column.outline, leaf.area))),
+          outlines: [column.outline]
+        });
       }
     }
   }
@@ -1865,6 +1918,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       const reach = Math.max(opening.faces.inside, opening.faces.outside) + (window ? WINDOW_FRONT : MIRROR_REACH);
       const strip = horizontal ? rectangle(low, line - reach, high, line + reach) : rectangle(line - reach, low, line + reach, high);
       if (overlapArea(item.footprint, strip) <= OVERLAP_TOLERANCE / 10) continue;
+      const hanging = { ...piecePlace(item), areas: [intersection(item.footprint, strip)], outlines: [...pieceOutline(item), openingOutline(opening)] };
       const [from, to] = alongExtent(item);
       const across = Math.min(to, high) - Math.max(from, low);
       const sameWall = across > EPSILON && item.side === opening.side;
@@ -1880,11 +1934,11 @@ function checkCollisions(plan: ResolvedPlan): void {
           ? `move it along the wall clear of it, ${moves.map((offset) => `OFFSET=${mm(Math.max(0, offset))}`).join(" or ")}, or hang it on another wall`
           : "hang it on another wall, or move the opening";
         const blocked = window ? "A mirror would cover its glass" : "Nobody can hang a mirror across a doorway";
-        warn(plan, window ? "HANGS_OVER_WINDOW" : "HANGS_OVER_DOOR", `${capitalize(describeFurniture(item))} hangs ${window ? "in front of" : "across"} ${describeOpening(opening)}${inLine ? ` for ${mm(across)}` : ""}. ${blocked}: ${fix}.`, item.location);
+        warn(plan, window ? "HANGS_OVER_WINDOW" : "HANGS_OVER_DOOR", `${capitalize(describeFurniture(item))} hangs ${window ? "in front of" : "across"} ${describeOpening(opening)}${inLine ? ` for ${mm(across)}` : ""}. ${blocked}: ${fix}.`, item.location, hanging);
         continue;
       }
       const what = item.type === "HOOD" ? "A cooker hood" : "A wall cabinet";
-      warn(plan, "HANGS_OVER_WINDOW", `${capitalize(describeFurniture(item))} hangs in front of ${describeOpening(opening)}${length}. ${what} would block its glass and the reach to open it: stop it at the window's edge, or move the window.`, item.location);
+      warn(plan, "HANGS_OVER_WINDOW", `${capitalize(describeFurniture(item))} hangs in front of ${describeOpening(opening)}${length}. ${what} would block its glass and the reach to open it: stop it at the window's edge, or move the window.`, item.location, hanging);
     }
     if (item.type !== "HOOD") continue;
     const [from, to] = alongExtent(item);
@@ -1903,7 +1957,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       if (covered >= high - low - 1) continue;
       const width = Math.max(item.width, oven.width);
       const offset = item.offset + (low - from) - (width - oven.width) / 2;
-      warn(plan, "HOOD_NOT_OVER_OVEN", `${capitalize(describeFurniture(item))} covers ${mm(Math.max(0, covered))} of the ${mm(high - low)} ${oven.type === "OVEN" ? "hob of" : "width of"} ${describeFurniture(oven)}. A hood is at least as wide as the hob and centred over it: write OFFSET=${mm(Math.max(0, offset))} WIDTH=${mm(width)}.`, item.location);
+      warn(plan, "HOOD_NOT_OVER_OVEN", `${capitalize(describeFurniture(item))} covers ${mm(Math.max(0, covered))} of the ${mm(high - low)} ${oven.type === "OVEN" ? "hob of" : "width of"} ${describeFurniture(oven)}. A hood is at least as wide as the hob and centred over it: write OFFSET=${mm(Math.max(0, offset))} WIDTH=${mm(width)}.`, item.location, piecePlace(item, oven));
     }
   }
   checkCooktops(plan, openings, describeFurniture, describeOpening);
@@ -1915,7 +1969,7 @@ function checkCollisions(plan: ResolvedPlan): void {
         const hint = sameWall
           ? ` Keep furniture on ${item.wall} outside OFFSET ${mm(swing.opening.offset)}-${mm(swing.opening.offset + swing.opening.width)}.`
           : ` ${swing.opening.leaves === 2 ? "Each leaf sweeps" : "The leaf sweeps"} ${mm(swing.radius)} into ${swing.swingsInto === OUTSIDE ? "the outside" : swing.swingsInto}.`;
-        warn(plan, "FURNITURE_IN_DOOR_SWING", `${describeFurniture(item)} is in the swing of ${describeDoor(swing.opening)} by ${sqm(area)}.${hint}`, item.location);
+        warn(plan, "FURNITURE_IN_DOOR_SWING", `${describeFurniture(item)} is in the swing of ${describeDoor(swing.opening)} by ${sqm(area)}.${hint}`, item.location, { ...piecePlace(item), areas: overlapsOf(occupied(item), [swing.area]) });
       }
     }
   }
@@ -1940,7 +1994,7 @@ function checkCollisions(plan: ResolvedPlan): void {
         if (overlapArea(column.outline, strip) <= OVERLAP_TOLERANCE / 10) continue;
         const other = opening.slide.to === "START" ? "END" : "START";
         const turn = opening.slide.to !== "BOTH" && slideRoom(plan, opening, opening.slide, other).free + 1 >= high - low ? ` Write SLIDE=${other}, or m` : " M";
-        warn(plan, "SLIDING_DOOR_BLOCKED", `${capitalize(describeColumn(column))} stands where ${describeOpening(opening)} slides open: its leaf runs ${mm(high - low)} past the opening's ${leaf.to} (${leaf.to === "START" ? "low" : "high"}-OFFSET) edge, ${pocket ? "inside the wall" : `within ${mm(SLIDING_DOOR_REACH)} of the wall's face`}.${turn}${clearOf("DOOR", opening.side, column.outline, strip, opening.offset, "column").slice(1)}`, opening.location);
+        warn(plan, "SLIDING_DOOR_BLOCKED", `${capitalize(describeColumn(column))} stands where ${describeOpening(opening)} slides open: its leaf runs ${mm(high - low)} past the opening's ${leaf.to} (${leaf.to === "START" ? "low" : "high"}-OFFSET) edge, ${pocket ? "inside the wall" : `within ${mm(SLIDING_DOOR_REACH)} of the wall's face`}.${turn}${clearOf("DOOR", opening.side, column.outline, strip, opening.offset, "column").slice(1)}`, opening.location, { storey: opening.storey, areas: [intersection(column.outline, strip)], outlines: [column.outline] });
       }
       if (pocket) {
         checkPocketWall(plan, opening, leaf, at, describeFurniture, describeOpening);
@@ -1956,7 +2010,7 @@ function checkCollisions(plan: ResolvedPlan): void {
         const other = opening.slide.to === "START" ? "END" : "START";
         const turn = opening.slide.to !== "BOTH" && slideRoom(plan, opening, opening.slide, other).free + 1 >= high - low ? `, write SLIDE=${other}` : "";
         const move = hung || item.wall !== opening.wall ? "Move it" : `Pull it ${mm(off)} off the wall with PADDING=${mm(item.padding + off)}, move it`;
-        warn(plan, "SLIDING_DOOR_BLOCKED", `${capitalize(describeFurniture(item))} ${hung ? "hangs" : "stands"} where ${describeOpening(opening)} slides open. Its leaf runs ${mm(high - low)} past the opening's ${leaf.to} (${leaf.to === "START" ? "low" : "high"}-OFFSET) edge, within ${mm(SLIDING_DOOR_REACH)} of the wall's face. ${move} clear of it${turn}, or write TYPE=POCKET.`, item.location);
+        warn(plan, "SLIDING_DOOR_BLOCKED", `${capitalize(describeFurniture(item))} ${hung ? "hangs" : "stands"} where ${describeOpening(opening)} slides open. Its leaf runs ${mm(high - low)} past the opening's ${leaf.to} (${leaf.to === "START" ? "low" : "high"}-OFFSET) edge, within ${mm(SLIDING_DOOR_REACH)} of the wall's face. ${move} clear of it${turn}, or write TYPE=POCKET.`, item.location, { ...piecePlace(item), areas: overlapsOf(occupied(item), [strip]) });
       }
     }
   }
@@ -2045,7 +2099,8 @@ function checkCollisions(plan: ResolvedPlan): void {
         plan,
         "CLEARANCE_BLOCKED",
         `${capitalize(describeFurniture(other))} stands by ${sqm(area)} in the ${mm(first.depth)} ${kind(owner)} ${where(owner, first, owner.describe)}.${why}`,
-        other.location
+        other.location,
+        { ...piecePlace(other), areas: overlapsOf(hits.map((hit) => hit.clearance.area), taken) }
       );
     }
     if (owner.opening?.type !== "WINDOW") {
@@ -2058,7 +2113,7 @@ function checkCollisions(plan: ResolvedPlan): void {
         const what = owner.item ? owner.item.type : owner.opening!.type;
         const side = owner.opening?.side ?? owner.item?.side;
         const fix = clearOf(what, side, post.area, hits.flatMap((clearance) => clearance.area), post.column ? (owner.item ?? owner.opening!).offset : undefined, post.column ? "column" : "post");
-        warn(plan, "CLEARANCE_BLOCKED", `${capitalize(post.describe)} stands by ${sqm(area)} in the ${mm(hits[0]!.depth)} ${kind(owner)} ${where(owner, hits[0]!, owner.describe)}. ${fix}`, owner.location);
+        warn(plan, "CLEARANCE_BLOCKED", `${capitalize(post.describe)} stands by ${sqm(area)} in the ${mm(hits[0]!.depth)} ${kind(owner)} ${where(owner, hits[0]!, owner.describe)}. ${fix}`, owner.location, { storey: (owner.item ?? owner.opening!).storey, areas: overlapsOf(hits.map((clearance) => clearance.area), [post.area]), outlines: [post.area] });
       }
     }
     // A corner carries on from the sides beside it: a wall that already stops one of them is reported once, there.
@@ -2072,7 +2127,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       if (ring && last && last[0]!.where === clearance.where) last.push(clearance);
       else sides.push([clearance]);
     }
-    const wallAhead = (clearance: ResolvedClearance): { ahead: number; side: number; width: number; face: number; low: number; reach: { low: number; high: number } } | undefined => {
+    const wallAhead = (clearance: ResolvedClearance): { ahead: number; side: number; width: number; face: number; low: number; reach: { low: number; high: number }; walls: Point[][] } | undefined => {
       // In the clearance's own frame: "across" runs along the edge it starts from, "out" away from it.
       const [a, b] = clearance.area as [Point, Point];
       const far = clearance.area.at(-1)!;
@@ -2086,9 +2141,11 @@ function checkCollisions(plan: ResolvedPlan): void {
       let face = Infinity;
       // Across the clearance, how far into it the walls at either side reach: their faces toward its middle.
       const reach = { low: 0, high: width };
+      const walls: Point[][] = [];
       for (const wall of solidWalls) {
         const overlap = intersection(clearance.area, wall);
         if (overlap.length < 3 || Math.abs(signedArea(overlap)) <= (ring ? OVERLAP_TOLERANCE / 10 : OVERLAP_TOLERANCE)) continue;
+        walls.push(overlap);
         const along = overlap.map((point) => (point.x - a.x) * across.x + (point.y - a.y) * across.y);
         // How far the wall is from the edge the clearance starts from; for a ring, from the round or oval top itself.
         const distance = ring && owner.item?.outline
@@ -2112,7 +2169,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       const ahead = hits.some((hit) => hit.distance > 1) || spansWidth
         ? Math.min(...hits.filter((hit) => hit.distance > 1 || spansWidth).map((hit) => hit.distance))
         : Infinity;
-      return { ahead, side: Math.max(...hits.map((hit) => hit.high - hit.low)), width, face, low: Math.min(...hits.map((hit) => hit.low)), reach };
+      return { ahead, side: Math.max(...hits.map((hit) => hit.high - hit.low)), width, face, low: Math.min(...hits.map((hit) => hit.low)), reach, walls };
     };
     for (const pieces of sides) {
       const clearance = pieces[0]!;
@@ -2153,7 +2210,7 @@ function checkCollisions(plan: ResolvedPlan): void {
             ? `make PADDING at least ${mm(owner.item.padding + clearance.depth - face)}`
             : `move it ${mm(clearance.depth - face)} further from that wall`}.`
           : "";
-      warn(plan, "CLEARANCE_INTO_WALL", `${capitalize(owner.describe)} needs ${mm(clearance.depth)} clear ${where(owner, clearance, "it")}, ${problem}.${hint}`, owner.location);
+      warn(plan, "CLEARANCE_INTO_WALL", `${capitalize(owner.describe)} needs ${mm(clearance.depth)} clear ${where(owner, clearance, "it")}, ${problem}.${hint}`, owner.location, { ...(owner.item ? piecePlace(owner.item) : openingPlace(owner.opening!)), areas: mergeAreas(found.flatMap((piece) => piece.walls)) });
     }
   }
   // A wardrobe that stops just short of a side wall leaves a slot too narrow to use or to clean: it should run to the
@@ -2184,7 +2241,8 @@ function checkCollisions(plan: ResolvedPlan): void {
         plan,
         "WARDROBE_WALL_GAP",
         `WARDROBE on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)}) stops ${mm(gap)} short of the wall at its ${end === "START" ? "low" : "high"}-OFFSET end, a slot too narrow to use. Run it to the wall with ${fix}, or leave at least ${mm(WARDROBE_WALL_GAP)}.`,
-        item.location
+        item.location,
+        { ...piecePlace(item), areas: [counterClockwise(slot)] }
       );
     }
   }
@@ -2225,7 +2283,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     for (const item of standing) {
       const area = overlapOf([opening.curtains], occupied(item));
       if (area > OVERLAP_TOLERANCE) {
-        warn(plan, "CURTAINS_BLOCKED", `${capitalize(describeFurniture(item))} stands by ${sqm(area)} where the curtains of ${describeOpening(opening)} hang. Curtains take ${mm(CURTAIN_DEPTH)} from the wall and run ${mm(CURTAIN_STACK)} past each side of the window.`, item.location);
+        warn(plan, "CURTAINS_BLOCKED", `${capitalize(describeFurniture(item))} stands by ${sqm(area)} where the curtains of ${describeOpening(opening)} hang. Curtains take ${mm(CURTAIN_DEPTH)} from the wall and run ${mm(CURTAIN_STACK)} past each side of the window.`, item.location, { ...piecePlace(item), areas: overlapsOf([opening.curtains], occupied(item)) });
       }
     }
   }
@@ -2237,7 +2295,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       if (a.opening === b.opening) continue;
       const area = overlapArea(a.area, b.area);
       if (area > OVERLAP_TOLERANCE) {
-        warn(plan, "DOOR_SWINGS_COLLIDE", `${describeDoor(b.opening)} and ${describeDoor(a.opening)} swing into the same ${sqm(area)}. Move one door, or change HINGE or OPENING.`, b.opening.location);
+        warn(plan, "DOOR_SWINGS_COLLIDE", `${describeDoor(b.opening)} and ${describeDoor(a.opening)} swing into the same ${sqm(area)}. Move one door, or change HINGE or OPENING.`, b.opening.location, { storey: b.opening.storey, areas: [intersection(a.area, b.area)] });
       }
     }
   }
@@ -2247,7 +2305,7 @@ function checkCollisions(plan: ResolvedPlan): void {
   const compoundOf = (name: string): string => spaces.find((space) => space.name === name)?.compound ?? name;
   const indoors = (opening: ResolvedOpening): boolean => opening.type === "DOOR" && (connectionFor(opening)?.rooms ?? [OUTSIDE])
     .every((name) => name !== OUTSIDE && spaces.find((space) => space.name === name)?.type !== "TERRACE");
-  const doorwaysBehind = (swing: DoorSweep): Array<{ doorway: ResolvedOpening; covered: number; clear: number; away: number }> => openings.flatMap((doorway) => {
+  const doorwaysBehind = (swing: DoorSweep): Array<{ doorway: ResolvedOpening; covered: number; clear: number; away: number; area: Point[] }> => openings.flatMap((doorway) => {
     if (doorway === swing.opening || doorway.type === "WINDOW" || (doorway.storey ?? "") !== (swing.opening.storey ?? "")) return [];
     if (!connectionFor(doorway)?.rooms.some((name) => compoundOf(name) === compoundOf(swing.swingsInto))) return [];
     if (swings.some((other) => other.opening === doorway && overlapArea(other.area, swing.area) > OVERLAP_TOLERANCE)) return [];
@@ -2255,7 +2313,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     return before ? [{ doorway, ...before }] : [];
   });
   for (const swing of swings.filter(({ opening }) => indoors(opening))) {
-    for (const { doorway, covered, clear, away } of doorwaysBehind(swing)) {
+    for (const { doorway, covered, clear, away, area } of doorwaysBehind(swing)) {
       const { opening } = swing;
       const other = opening.hinge === "LEFT" ? "RIGHT" : "LEFT";
       // On its other jamb the leaf must clear every doorway and every other leaf.
@@ -2263,7 +2321,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       const turns = rehung.length > 0 && rehung.every((leaf) => doorwaysBehind(leaf).length === 0
         && !swings.some((sweep) => sweep.opening !== opening && overlapArea(sweep.area, leaf.area) > OVERLAP_TOLERANCE));
       const fix = turns ? `Write HINGE=${other} to hang it on the other side` : "Swing it into the other room, or move one of them";
-      warn(plan, "DOOR_BLOCKS_DOORWAY", `${capitalize(describeDoor(opening))} stands open in front of ${describeOpening(doorway)}, ${mm(away)} from its wall: it covers ${mm(covered)} of the ${mm(clear)} you walk through. ${fix}, or write TYPE=POCKET or TYPE=SLIDING.`, opening.location);
+      warn(plan, "DOOR_BLOCKS_DOORWAY", `${capitalize(describeDoor(opening))} stands open in front of ${describeOpening(doorway)}, ${mm(away)} from its wall: it covers ${mm(covered)} of the ${mm(clear)} you walk through. ${fix}, or write TYPE=POCKET or TYPE=SLIDING.`, opening.location, { storey: opening.storey, areas: [area], outlines: [openingOutline(doorway)] });
     }
   }
   for (let first = 0; first < openings.length; first += 1) {
@@ -2278,7 +2336,7 @@ function checkCollisions(plan: ResolvedPlan): void {
         if (off(b.start) > 1 || off(b.end) > 1) continue;
         const at = (point: Point): number => (point.x - a.start.x) * along.x + (point.y - a.start.y) * along.y;
         const shared = Math.min(span, Math.max(at(b.start), at(b.end))) - Math.max(0, Math.min(at(b.start), at(b.end)));
-        if (shared > 1) warn(plan, "OPENINGS_OVERLAP", `The ${b.type.toLowerCase()} on ${b.wall} (OFFSET ${mm(b.offset)}) overlaps the ${a.type.toLowerCase()} on ${a.wall} (OFFSET ${mm(a.offset)}) by ${mm(shared)}.`, b.location);
+        if (shared > 1) warn(plan, "OPENINGS_OVERLAP", `The ${b.type.toLowerCase()} on ${b.wall} (OFFSET ${mm(b.offset)}) overlaps the ${a.type.toLowerCase()} on ${a.wall} (OFFSET ${mm(a.offset)}) by ${mm(shared)}.`, b.location, { ...openingPlace(b, a), areas: [intersection(openingOutline(a), openingOutline(b))] });
         continue;
       }
       const horizontalA = a.side === "TOP" || a.side === "BOTTOM";
@@ -2296,7 +2354,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       const [bs, be] = along(b);
       const shared = Math.min(ae, be) - Math.max(as, bs);
       if (shared > 1) {
-        warn(plan, "OPENINGS_OVERLAP", `The ${b.type.toLowerCase()} on ${b.wall} (OFFSET ${mm(b.offset)}) overlaps the ${a.type.toLowerCase()} on ${a.wall} (OFFSET ${mm(a.offset)}) by ${mm(shared)}.`, b.location);
+        warn(plan, "OPENINGS_OVERLAP", `The ${b.type.toLowerCase()} on ${b.wall} (OFFSET ${mm(b.offset)}) overlaps the ${a.type.toLowerCase()} on ${a.wall} (OFFSET ${mm(a.offset)}) by ${mm(shared)}.`, b.location, { ...openingPlace(b, a), areas: [intersection(openingOutline(a), openingOutline(b))] });
       }
     }
   }
@@ -2331,7 +2389,10 @@ function checkCollisions(plan: ResolvedPlan): void {
         if (covered(column, row) || open.has(`${column}:${row}`)) continue;
         const area = (plan.grid.x[column + 1]! - plan.grid.x[column]!) * (plan.grid.y[row + 1]! - plan.grid.y[row]!);
         const where = plan.storeys?.length === 1 ? ` on storey ${plan.storeys[0]!.name}` : "";
-        warn(plan, "ENCLOSED_EMPTY_CELL", `Grid cell X=[${column},${column + 1}] Y=[${row},${row + 1}]${where} (${sqm(area)}) is enclosed by rooms but belongs to none. Add a ROOM there or MERGE it into a neighbour.`, gridLocation);
+        warn(plan, "ENCLOSED_EMPTY_CELL", `Grid cell X=[${column},${column + 1}] Y=[${row},${row + 1}]${where} (${sqm(area)}) is enclosed by rooms but belongs to none. Add a ROOM there or MERGE it into a neighbour.`, gridLocation, {
+          storey: plan.storeys?.length === 1 ? plan.storeys[0]!.name : undefined,
+          areas: [rectangle(plan.grid.x[column]!, plan.grid.y[row]!, plan.grid.x[column + 1]!, plan.grid.y[row + 1]!)]
+        });
       }
     }
   }
@@ -2405,6 +2466,8 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
     for (let index = 0; index < lines.length; index += 1) {
       if (used.has(index)) continue;
       const position = m(lines[index]!);
+      const [farX, farY] = [grid.x.at(-1)!, grid.y.at(-1)!];
+      const drawn = { outlines: [axis === "X" ? [{ x: lines[index]!, y: 0 }, { x: lines[index]!, y: farY }] : [{ x: 0, y: lines[index]! }, { x: farX, y: lines[index]! }]] };
       const unused = `${axis} line ${index} at ${position}`;
       const bearing = bearings.some((candidate) => (axis === "X" ? candidate.x : candidate.y).some((entry) => entry.value === index))
         ? `, drop ${index} from BEARING ${axis}`
@@ -2415,7 +2478,8 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
           "UNUSED_GRID_LINE",
           `${unused} is the edge of no ROOM, TERRACE, STAIR or VOID${edge}; the lowest line used on ${axis} is ${lowest}, at ${m(lines[lowest]!)}. ` +
             `Line 0 always exists, so move the grid ${m(lines[lowest]!)} down to start there: write ${field}=[${fromOrigin(entries, lines, lowest).join(",")}]${bearing}, and lower every ${axis} index by ${lowest}.`,
-          grid.location
+          grid.location,
+          drawn
         );
         continue;
       }
@@ -2425,7 +2489,8 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
         "UNUSED_GRID_LINE",
         `${unused} (${entries[index - 1]!.raw} in ${field}) is the edge of no ROOM, TERRACE, STAIR or VOID${edge}. ` +
           `Drop it: write ${field}=[${withoutLine(entries, lines, index).join(",")}]${bearing}${above}.`,
-        entries[index - 1]!.location
+        entries[index - 1]!.location,
+        drawn
       );
     }
   }
@@ -2437,7 +2502,7 @@ function checkColumns(part: ResolvedPlan): void {
   for (const column of part.columns ?? []) {
     const shown = capitalize(describeColumn(column));
     const stair = part.stairs.find((space) => space.x[0] < column.x && column.x < space.x[1] && space.y[0] < column.y && column.y < space.y[1]);
-    if (stair) warn(part, "COLUMN_IN_STAIR", `${shown} stands inside ${stair.name}. Put it on one of the stair's edges, X line ${stair.x[0]} or ${stair.x[1]}, or Y line ${stair.y[0]} or ${stair.y[1]}.`, column.location);
+    if (stair) warn(part, "COLUMN_IN_STAIR", `${shown} stands inside ${stair.name}. Put it on one of the stair's edges, X line ${stair.x[0]} or ${stair.x[1]}, or Y line ${stair.y[0]} or ${stair.y[1]}.`, column.location, { storey: column.storey, outlines: [column.outline, ...spaceOutlines(part, stair)] });
     else if (!spaces.some((space) => space.x[0] <= column.x && column.x <= space.x[1] && space.y[0] <= column.y && column.y <= space.y[1])) {
       warn(part, "COLUMN_OUTSIDE", `${shown} stands outside every ROOM, TERRACE and VOID${part.storeys ? ` of ${part.storeys[0]!.name}` : ""}. Move it to a crossing in or on the edge of one, or put a TERRACE round it.`, column.location);
     }
@@ -2467,6 +2532,8 @@ function describeCells(cells: Array<[number, number]>): string {
 
 function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
   const grid = plan.grid!;
+  /** The floor of some grid cells, as areas. */
+  const cellFloor = (cells: Array<[number, number]>): Point[][] => mergeAreas(cells.map(([column, row]) => rectangle(grid.x[column]!, grid.y[row]!, grid.x[column + 1]!, grid.y[row + 1]!)));
   const cellArea = ([column, row]: [number, number]): number => (grid.x[column + 1]! - grid.x[column]!) * (grid.y[row + 1]! - grid.y[row]!);
   const covers = (part: ResolvedPlan, column: number, row: number, accept: (space: ResolvedRoom) => boolean): boolean =>
     allSpaces(part).some((space) => accept(space) && space.x[0] <= column && space.x[1] > column && space.y[0] <= row && space.y[1] > row);
@@ -2488,7 +2555,8 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
           plan,
           "STAIR_NOT_CONNECTED",
           `${stair.name} has no door or opening on ${storey}, so its ${flight.part === "BOTTOM" ? "foot" : "head"} leads nowhere. It borders: ${neighbours || "nothing"}. Add an OPENING BETWEEN=[...,${stair.name}] at ${end}, under STOREY NAME=${storey}.`,
-          stair.location
+          stair.location,
+          spacePlace(part, stair)
         );
       } else {
         // The openings should reach the foot on the lower storey and the head on the upper one.
@@ -2502,7 +2570,8 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
             flight.part === "BOTTOM"
               ? `On ${storey}, ${stair.name} (${shape}) is entered only away from its foot, where the steps are already above this floor. Its foot is at ${describeStairEnd(stair, "FOOT")}: put the opening in the wall across that end, facing up the flight, or in the side wall with its middle within one tread (${mm(flight.going)}) of the first step; or change ${change}.`
               : `On ${storey}, ${stair.name} (${shape}) is left only away from its head, which is a drop to the storey below. Its head is at ${describeStairEnd(stair, "HEAD")}: put the opening in the wall across that end, facing along the last flight, or in the side wall with its middle within one tread (${mm(flight.going)}) of the last step; or change ${change}.`,
-            stair.location
+            stair.location,
+            { storey, outlines: [...spaceOutlines(part, stair), ...own.map(openingOutline)] }
           );
         }
       }
@@ -2545,13 +2614,14 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
         plan,
         "UNSUPPORTED_ROOM",
         `${room.name} on ${storey} stands over no room of ${lower} at ${describeCells(loose)} (${sqm(area)}). Move it over the storey below, or write OVERHANG=TRUE if it is meant to project.`,
-        room.location
+        room.location,
+        { ...spacePlace(part, room), areas: cellFloor(loose) }
       );
     }
     for (const space of part.voids) {
       const open = cellsOf(space).filter(([column, row]) => !covers(below, column, row, (candidate) => candidate.type === "ROOM"));
       if (open.length === 0) continue;
-      warn(plan, "VOID_NOT_OVER_ROOM", `${space.name} on ${storey} is not over a room of ${lower} at ${describeCells(open)}. A VOID is the upper half of a double-height room.`, space.location);
+      warn(plan, "VOID_NOT_OVER_ROOM", `${space.name} on ${storey} is not over a room of ${lower} at ${describeCells(open)}. A VOID is the upper half of a double-height room.`, space.location, { ...spacePlace(part, space), areas: cellFloor(open) });
     }
     // Bearing walls carry the storey above: each bearing piece needs a wall at the same place below.
     const keyOf = (wall: ResolvedWall): string => [wall.start.x, wall.start.y, wall.end.x, wall.end.y].map((value) => Math.round(value)).join(":");
@@ -2596,7 +2666,8 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
         plan,
         "BEARING_NOT_STACKED",
         `The bearing wall along ${wall.rooms.join(", ")} on ${storey} at ${where} has no wall under it on ${lower}. Line the rooms below up with it, stand a COLUMN under it where it starts and ends, or drop that line from BEARING.`,
-        part.storeys![0]!.location
+        part.storeys![0]!.location,
+        wallPlace(wall)
       );
     }
   }

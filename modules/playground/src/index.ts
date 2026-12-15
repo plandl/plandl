@@ -1,7 +1,8 @@
 import { resolvePlan } from "@plandl/core/internal";
 import { highlightPlandl, orientSource, parsePlan } from "@plandl/core/internal";
 import { parseGridLabels, renderSvg } from "@plandl/svg";
-import { connectUnitsButtons, createControls, gridPreference, onUnitsChange, PlanStage, planControls, setGridPreference, showUnits, syncStoreyPicker, unitsPreference } from "@plandl/viewer/internal";
+import { connectUnitsButtons, createControls, gridPreference, issuesPreference, onUnitsChange, PlanStage, planControls, setGridPreference, setIssuesPreference, showUnits, syncStoreyPicker, unitsPreference } from "@plandl/viewer/internal";
+import { IssueList } from "./issue-list.js";
 
 const editor = document.querySelector<HTMLTextAreaElement>("#plandl-editor");
 const preview = document.querySelector<HTMLDivElement>("#plandl-preview");
@@ -13,7 +14,7 @@ const highlight = document.querySelector<HTMLPreElement>(".plandl-editor-highlig
 // under the drawing.
 const previewBox = document.querySelector<HTMLElement>(".plandl-preview");
 if (previewBox && !previewBox.querySelector(".plandl-controls")) {
-  document.querySelector("#plandl-preview")?.after(createControls({}, previewBox.querySelector<HTMLElement>("#plandl-preview")?.dataset.gridLabels === "numbers" ? "numbers" : "dimensions"));
+  document.querySelector("#plandl-preview")?.after(createControls({ issues: true }, previewBox.querySelector<HTMLElement>("#plandl-preview")?.dataset.gridLabels === "numbers" ? "numbers" : "dimensions"));
 }
 const controls = planControls(previewBox);
 // The grid's labels: the distances between its lines, or with data-grid-labels="numbers" (as on plandl.org, where
@@ -36,6 +37,12 @@ if (editor && preview && status && diagnostics) {
   let units = unitsPreference();
   // "3D" and "Sun" (stage.ts): the plan as a 3D model, and the sunlight on its floor.
   const stage = controls ? new PlanStage({ canvas: preview, controls, redraw: () => update(), planKey: "playground" }) : undefined;
+  // The warnings under the plan, numbered as their marks on the drawing are.
+  const issueList = new IssueList(diagnostics, preview, (storey) => {
+    if (!controls?.storeySelect) return;
+    controls.storeySelect.value = storey;
+    update();
+  });
   // Rotate turns the plan a quarter turn clockwise and Mirror flips it left to right by rewriting the source in the
   // editor, so the wall named _TOP is always the one drawn at the top. A plan with errors is left as it is.
   const turn = (quarterTurns: number, mirror: boolean): void => {
@@ -63,35 +70,24 @@ if (editor && preview && status && diagnostics) {
     const parsed = parsePlan(editor.value);
     const plan = resolvePlan(parsed.document, parsed.diagnostics);
     const errors = plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
-    diagnostics.replaceChildren();
 
     if (errors.length > 0) {
       status.textContent = `${errors.length} ${errors.length === 1 ? "issue" : "issues"} — showing the last valid plan`;
       status.dataset.state = "error";
-      for (const diagnostic of errors) {
-        const item = document.createElement("li");
-        const location = diagnostic.location ? `${diagnostic.location.line}:${diagnostic.location.column} ` : "";
-        item.textContent = `${location}${diagnostic.code} ${diagnostic.message}`;
-        diagnostics.append(item);
-      }
+      issueList.showErrors(errors);
       return;
     }
 
     const { storeySelect, storeyLabel } = controls ?? {};
     const storey = storeySelect && storeyLabel ? syncStoreyPicker(storeySelect, storeyLabel, plan, stage?.threeD) : undefined;
-    (stage?.drawing ?? preview).innerHTML = renderSvg(plan, { grid: controls?.grid.checked ?? true, gridLabels, clearances: controls?.clearances.checked ?? false, labels: controls?.labels.checked ?? true, storey, keepGridSpace: true, units, ...stage?.svgOptions(plan) });
-    stage?.show(plan, storey);
     const warnings = plan.diagnostics.filter((diagnostic) => diagnostic.severity === "warning");
+    const marked = controls?.issues?.checked ?? true;
+    (stage?.drawing ?? preview).innerHTML = renderSvg(plan, { ...(marked ? { issues: warnings } : {}), grid: controls?.grid.checked ?? true, gridLabels, clearances: controls?.clearances.checked ?? false, labels: controls?.labels.checked ?? true, storey, keepGridSpace: true, units, ...stage?.svgOptions(plan) });
+    stage?.show(plan, storey);
     const storeys = plan.storeys && plan.storeys.length > 1 ? `${plan.storeys.length} storeys · ` : "";
     status.textContent = `Valid · ${storeys}${plan.rooms.length} rooms · ${warnings.length === 0 ? "no warnings" : `${warnings.length} ${warnings.length === 1 ? "warning" : "warnings"}`}`;
     status.dataset.state = warnings.length === 0 ? "valid" : "warning";
-    for (const diagnostic of warnings) {
-      const item = document.createElement("li");
-      item.dataset.severity = "warning";
-      const location = diagnostic.location ? `${diagnostic.location.line}:${diagnostic.location.column} ` : "";
-      item.textContent = `${location}${diagnostic.code} ${diagnostic.message}`;
-      diagnostics.append(item);
-    }
+    issueList.showWarnings(warnings, marked);
   };
 
   const schedule = () => {
@@ -111,6 +107,11 @@ if (editor && preview && status && diagnostics) {
     controls.storeySelect?.addEventListener("change", update);
     controls.clearances.addEventListener("change", update);
     controls.labels.addEventListener("change", update);
+    if (controls.issues) controls.issues.checked = issuesPreference();
+    controls.issues?.addEventListener("change", () => {
+      setIssuesPreference(controls.issues!.checked);
+      update();
+    });
     controls.rotate?.addEventListener("click", () => turn(1, false));
     // Here Mirror rewrites the source like Rotate, so it is a plain action, not an on/off button as under the viewers.
     controls.mirror?.removeAttribute("aria-pressed");

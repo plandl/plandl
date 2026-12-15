@@ -5,8 +5,9 @@ export type { StageParts, StageView, ThreeSource, Viewer3DModule } from "./stage
 export { connectUnitsButtons, planControls, showUnits } from "./controls.js";
 export type { PlanControls } from "./controls.js";
 export { controlsMarkup, createControls } from "./controls-template.js";
-export type { ControlsChoice } from "./controls-template.js";
+export type { ControlsChoice, PlaygroundChoice } from "./controls-template.js";
 export { gridPreference, setGridPreference } from "./grid-preference.js";
+export { issuesPreference, setIssuesPreference } from "./issues-preference.js";
 export { onUnitsChange, setUnitsPreference, unitsPreference } from "./units-preference.js";
 export { syncStoreyPicker } from "./storey-picker.js";
 export { useStorage, viewerStorage } from "./storage.js";

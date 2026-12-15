@@ -23,6 +23,8 @@ Net area 31.2 m².
 
 This is a deliberately broken 13-line plan with a defect on almost every line. After the warnings, `check` prints a table of every room with its type, inner size, area, the spaces it opens onto, and its window count, followed by the net area and the share taken by circulation. `--quiet` leaves the table out, `--json` returns everything as data, and `--strict` makes warnings fail the command, which suits automated pipelines and agents. `plandl lint` is the same command.
 
+To see where the warnings are, run `plandl png house.plandl --issues`: it draws the plan with a numbered red mark at each one and prints the list with [the same numbers](../tooling/#where-a-warning-is).
+
 Each diagnostic reads `file:line:column: error|warning CODE message`, in source order, so problems can be fixed from the top down. A plan with errors is reported on standard error with a summary line first:
 
 ```console

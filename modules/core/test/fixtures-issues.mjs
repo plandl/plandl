@@ -1,0 +1,102 @@
+// Small plans that bring out each warning `check` has, by its code: used by place.test.mjs and, drawn, by
+// modules/renderer/test/issues.test.mjs.
+const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
+// A bedroom over a living room, its ensuite to the right, and their doors.
+const flat = (...lines) => plan("GRID LINES_X=[4m,6.2m] LINES_Y=[3m,6.6m]",
+  "ROOM NAME=Living X=[0,2] Y=[0,1]", "ROOM NAME=Bedroom X=[0,1] Y=[1,2]", "ROOM NAME=Ensuite X=[1,2] Y=[1,2]",
+  "DOOR BETWEEN=[OUTSIDE,Living] SIDE=LEFT WIDTH=900mm AT=CENTER", ...lines);
+const doors = ["DOOR BETWEEN=[Living,Bedroom] WIDTH=900mm AT=END HINGE=RIGHT", "DOOR WALL=Ensuite_BOTTOM OFFSET=1m WIDTH=800mm"];
+const pocket = "DOOR BETWEEN=[Ensuite,Bedroom] WIDTH=800mm AT=START TYPE=POCKET SLIDE=END";
+const sliding = "DOOR BETWEEN=[Ensuite,Bedroom] WIDTH=800mm AT=START TYPE=SLIDING SLIDE=END";
+// One room, 5m x 4m, with a door at the left.
+const room = (type, ...lines) => plan("GRID LINES_X=[5m] LINES_Y=[4m]", `ROOM NAME=Room${type ? ` TYPE=${type}` : ""} X=[0,1] Y=[0,1]`,
+  "DOOR BETWEEN=[OUTSIDE,Room] SIDE=LEFT WIDTH=900mm AT=START", ...lines);
+// Two storeys joined by a straight stair on the right, its foot at the bottom.
+const storeys = ({ stair = "STAIR NAME=Stair X=[1,2] Y=[0,1] UP=TOP", down = "OPENING BETWEEN=[Ground,Stair] WIDTH=900mm AT=START", up = "OPENING BETWEEN=[Landing,Stair] WIDTH=900mm AT=END", lines = "GRID LINES_X=[5m,6.2m,9m] LINES_Y=[5m,8m]", head = [], ground = [], upper = [], upperRoom = "ROOM NAME=Landing X=[0,1] Y=[0,1]" } = {}) => plan(
+  lines, ...head, "STOREY NAME=Ground1 HEIGHT=3m", "ROOM NAME=Ground X=[0,1] Y=[0,1]", stair, "DOOR BETWEEN=[OUTSIDE,Ground] SIDE=LEFT WIDTH=900mm", down, ...ground,
+  "STOREY NAME=Upper HEIGHT=3m", upperRoom, up, ...upper);
+const site = (...lines) => plan("GRID LINES_X=[3m,5m,9m,14m] LINES_Y=[4m,10m,13m]", "PLOT NAME=Garden X=[0,4] Y=[0,3]", "ROOM NAME=Hall X=[1,3] Y=[1,2]", "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=1m AT=START", ...lines);
+const carport = (x, y, ...lines) => plan(`GRID LINES_X=[${x}] LINES_Y=[${y}]`, "TERRACE NAME=Port TYPE=CARPORT X=[0,1] Y=[0,1]", ...lines);
+// A two-storey house with a bearing line down its middle.
+const columns = (ground, upper, stair = "STAIR NAME=Stair X=[0,2] Y=[2,3] UP=RIGHT") => plan("GRID LINES_X=[4m,8m] LINES_Y=[4m,8m,8500mm,9m]", "BEARING X=[1] Y=[3]", "STOREY NAME=Ground",
+  "ROOM NAME=Open X=[0,2] Y=[0,2]", stair, "DOOR BETWEEN=[OUTSIDE,Open] SIDE=BOTTOM WIDTH=1m", "OPENING WALL=Open_TOP OFFSET=100mm WIDTH=900mm", ...ground, "STOREY NAME=Upper", ...upper);
+
+/** Warnings with no single place. */
+export const UNPLACED = {
+  MISSING_VERSION: room("").replace("VERSION 1.0\n", ""),
+  NO_ENTRANCE: room("").replace(/DOOR.*\n/, ""),
+  CIRCULATION_SHARE: room("CIRCULATION"),
+  // The storey above covers a whole storey, and a storey no stair comes to.
+  ROOF_NOTHING_TO_COVER: storeys({ stair: "ROOM NAME=Side X=[1,2] Y=[0,1]", down: "OPENING BETWEEN=[Ground,Side] WIDTH=900mm", up: "", ground: ["ROOF TYPE=FLAT"], upperRoom: "ROOM NAME=Landing X=[0,2] Y=[0,1]" })
+};
+
+/** A plan for every warning that has a place. */
+export const PLACED = {
+  QUOTED_NAME: room("").replace("NAME=Room", 'NAME="The room"').replace("OUTSIDE,Room", 'OUTSIDE,"The room"'),
+  UNREACHABLE_ROOM: flat(doors[1]),
+  ACCESS_THROUGH_ROOM: flat(doors[0], pocket).replace("NAME=Bedroom", "NAME=Bedroom TYPE=BATHROOM").replace("NAME=Ensuite", "NAME=Ensuite TYPE=BEDROOM"),
+  WET_ROOM_OFF_KITCHEN: flat(...doors).replace("NAME=Living", "NAME=Living TYPE=KITCHEN").replace("NAME=Ensuite", "NAME=Ensuite TYPE=BATHROOM"),
+  DOOR_INTO_CORRIDOR: flat("DOOR BETWEEN=[Bedroom,Living] WIDTH=900mm").replace("NAME=Living", "NAME=Living TYPE=CIRCULATION").replace("NAME=Bedroom", "NAME=Bedroom TYPE=BEDROOM"),
+  NO_WINDOW: room("LIVING"),
+  WINDOW_IN_INNER_WALL: flat(...doors, "WINDOW WALL=Bedroom_RIGHT OFFSET=1m WIDTH=1m"),
+  MISSING_FIXTURE: room("BEDROOM"),
+  MISPLACED_FIXTURE: room("BEDROOM", "TOILET WALL=Room_RIGHT OFFSET=1m WIDTH=400mm"),
+  ROOM_TOO_SMALL: flat(...doors).replace("NAME=Ensuite", "NAME=Ensuite TYPE=LIVING"),
+  CARPORT_TOO_SMALL: carport("2.2m", "5m"),
+  CARPORT_NO_ENTRY: plan("GRID LINES_X=[2m,8m,10m] LINES_Y=[2m,8m,10m]", "TERRACE NAME=Port TYPE=CARPORT X=[1,2] Y=[1,2]", "ROOM NAME=A X=[0,3] Y=[0,1]", "ROOM NAME=B X=[0,3] Y=[2,3]", "ROOM NAME=C X=[0,1] Y=[1,2]", "ROOM NAME=D X=[2,3] Y=[1,2]",
+    "DOOR BETWEEN=[OUTSIDE,A] WIDTH=900mm SIDE=BOTTOM", "DOOR BETWEEN=[A,C] WIDTH=900mm", "DOOR BETWEEN=[A,D] WIDTH=900mm", "DOOR BETWEEN=[C,B] WIDTH=900mm"),
+  CARPORT_NOT_ON_GROUND: storeys({ upper: ["TERRACE NAME=Port TYPE=CARPORT X=[2,3] Y=[0,1]"] }),
+  SAUNA_DOOR_OPENS_IN: flat("DOOR BETWEEN=[Living,Ensuite] WIDTH=800mm").replace("NAME=Ensuite", "NAME=Ensuite TYPE=SAUNA"),
+  SAUNA_NO_SHOWER: flat("DOOR BETWEEN=[Ensuite,Living] WIDTH=800mm").replace("NAME=Ensuite", "NAME=Ensuite TYPE=SAUNA"),
+  GARAGE_NO_DOOR: room("GARAGE"),
+  GARAGE_DOOR_TOO_NARROW: room("GARAGE", "DOOR BETWEEN=[OUTSIDE,Room] SIDE=BOTTOM WIDTH=2m TYPE=SECTIONAL"),
+  GARAGE_DOOR_MISPLACED: room("LIVING", "DOOR BETWEEN=[OUTSIDE,Room] SIDE=BOTTOM WIDTH=2500mm TYPE=SECTIONAL"),
+  PLOT_NO_GATE: site(),
+  PLOT_NO_WALKWAY: site("GATE WALL=Garden_BOTTOM OFFSET=4m WIDTH=1m"),
+  PLOT_NO_DRIVEWAY: site("GATE WALL=Garden_BOTTOM OFFSET=4m WIDTH=1m", "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=2500mm TYPE=SECTIONAL AT=END"),
+  WALKWAY_TOO_NARROW: site("GATE WALL=Garden_BOTTOM OFFSET=3m WIDTH=1m", "WALKWAY X=[1,2] Y=[0,1]").replace("[3m,5m,", "[3m,3500mm,"),
+  WALKWAY_BLOCKED: site("GATE WALL=Garden_BOTTOM OFFSET=4m WIDTH=1m", "WALKWAY X=[1,2] Y=[0,1]", "BUSH WALL=Garden_BOTTOM OFFSET=4.6m PADDING=2m WIDTH=1m"),
+  FURNITURE_OVERLAP: room("", "BED WALL=Room_TOP OFFSET=1m WIDTH=1.6m", "WARDROBE WALL=Room_TOP OFFSET=2.2m WIDTH=1.5m"),
+  FURNITURE_IN_DOOR_SWING: room("", "ARMCHAIR WALL=Room_BOTTOM OFFSET=300mm WIDTH=800mm"),
+  WARDROBE_TOO_SHALLOW: room("", "WARDROBE WALL=Room_TOP OFFSET=1m WIDTH=1.5m DEPTH=400mm"),
+  ISLAND_TOO_MANY_STOOLS: room("", "ISLAND WALL=Room_TOP OFFSET=1.5m PADDING=1.2m WIDTH=1.6m STOOLS=FRONT SEATS=4"),
+  ISLAND_TOO_SHALLOW: room("", "ISLAND WALL=Room_TOP OFFSET=1.5m PADDING=1.2m WIDTH=1.6m DEPTH=500mm STOOLS=FRONT"),
+  BENCH_TOO_SHALLOW: room("SAUNA", "BENCH WALL=Room_TOP OFFSET=1m WIDTH=2m DEPTH=700mm TIERS=2"),
+  HANGS_OVER_WINDOW: room("", "WINDOW WALL=Room_TOP OFFSET=1m WIDTH=1.5m", "WALL_CABINET WALL=Room_TOP OFFSET=2m WIDTH=1m"),
+  HANGS_OVER_DOOR: room("", "MIRROR WALL=Room_LEFT OFFSET=600mm WIDTH=600mm"),
+  HOOD_NOT_OVER_OVEN: room("", "OVEN WALL=Room_TOP OFFSET=1m WIDTH=600mm", "HOOD WALL=Room_TOP OFFSET=1.3m WIDTH=600mm"),
+  COOKTOP_NO_LANDING: room("", "CABINET WALL=Room_TOP OFFSET=1m WIDTH=1m", "COOKTOP WALL=Room_TOP OFFSET=1.2m WIDTH=600mm"),
+  COOKTOP_UNDER_WINDOW: room("", "CABINET WALL=Room_TOP OFFSET=1m WIDTH=2.4m", "COOKTOP WALL=Room_TOP OFFSET=1.8m WIDTH=600mm", "WINDOW WALL=Room_TOP OFFSET=1.5m WIDTH=1.2m"),
+  WARDROBE_WALL_GAP: room("", "WARDROBE WALL=Room_TOP OFFSET=60mm WIDTH=1.5m"),
+  SHOWER_NOT_IN_CORNER: room("", "SHOWER WALL=Room_TOP OFFSET=1m WIDTH=900mm DEPTH=900mm QUADRANT=START"),
+  BATH_NOT_IN_CORNER: room("", "BATHTUB WALL=Room_TOP OFFSET=1m WIDTH=1400mm DEPTH=1400mm QUADRANT=START"),
+  FRENCH_WINDOW_OVER_DROP: storeys({ upper: ["WINDOW WALL=Landing_LEFT OFFSET=1m WIDTH=1.2m TALL=TRUE OPENING=OUTWARD"] }),
+  SLIDING_DOOR_NO_WALL: flat(doors[0], sliding.replace("SLIDE=END", "SLIDE=START")),
+  SLIDING_DOOR_BLOCKED: flat(doors[0], sliding, "WARDROBE WALL=Bedroom_RIGHT OFFSET=1.5m WIDTH=1.9m"),
+  POCKET_WALL_TOO_THIN: flat(doors[0], pocket).replace("ROOM", "DEFAULT INNER_THICKNESS=80mm\nROOM"),
+  POCKET_IN_BEARING_WALL: flat(doors[0], pocket).replace("ROOM", "BEARING X=[1]\nROOM"),
+  POCKET_WALL_FIXTURE: flat(doors[0], pocket, "SINK WALL=Ensuite_LEFT OFFSET=1.2m WIDTH=700mm"),
+  DOOR_SWINGS_COLLIDE: flat(doors[0].replace("RIGHT", "LEFT"), "DOOR BETWEEN=[Ensuite,Bedroom] WIDTH=800mm AT=START HINGE=RIGHT"),
+  DOOR_BLOCKS_DOORWAY: flat(doors[0].replace("RIGHT", "LEFT"), pocket),
+  CLEARANCE_BLOCKED: room("", "BED WALL=Room_TOP OFFSET=1.5m WIDTH=1.6m", "ARMCHAIR WALL=Room_BOTTOM OFFSET=2m WIDTH=800mm PADDING=500mm"),
+  CLEARANCE_INTO_WALL: room("", "TABLE WALL=Room_TOP OFFSET=3.2m WIDTH=1.4m DEPTH=800mm PADDING=1m"),
+  CURTAINS_BLOCKED: room("", "WINDOW WALL=Room_TOP OFFSET=1.5m WIDTH=1.5m CURTAINS=TRUE", "SOFA WALL=Room_TOP OFFSET=1.2m WIDTH=2m"),
+  OPENINGS_OVERLAP: room("", "WINDOW WALL=Room_TOP OFFSET=1m WIDTH=1.5m", "WINDOW WALL=Room_TOP OFFSET=2m WIDTH=1.5m"),
+  OPENING_SPANS_ROOMS: flat(...doors, "OPENING WALL=Living_TOP OFFSET=3.5m WIDTH=900mm"),
+  ENCLOSED_EMPTY_CELL: plan("GRID LINES_X=[3m,5m,8m] LINES_Y=[3m,5m,8m]", "ROOM NAME=A X=[0,3] Y=[0,1]", "ROOM NAME=B X=[0,1] Y=[1,2]", "ROOM NAME=C X=[2,3] Y=[1,2]", "ROOM NAME=D X=[0,3] Y=[2,3]",
+    "DOOR BETWEEN=[OUTSIDE,A] WIDTH=900mm SIDE=BOTTOM", "DOOR BETWEEN=[A,B] WIDTH=900mm", "DOOR BETWEEN=[A,C] WIDTH=900mm", "DOOR BETWEEN=[B,D] WIDTH=900mm"),
+  UNUSED_GRID_LINE: room("").replace("[5m]", "[2m,5m]").replace("X=[0,1]", "X=[0,2]"),
+  STOREY_NOT_REACHED: storeys({ up: "" }),
+  STAIR_NOT_CONNECTED: storeys({ up: "" }),
+  STAIR_WRONG_END: storeys({ down: "OPENING BETWEEN=[Ground,Stair] WIDTH=900mm AT=END" }),
+  STAIR_TOO_STEEP: storeys({ lines: "GRID LINES_X=[5m,6.2m] LINES_Y=[3m]" }),
+  STAIR_TOO_NARROW: storeys({ lines: "GRID LINES_X=[5m,5.7m] LINES_Y=[5m]" }),
+  UNSUPPORTED_ROOM: storeys({ upper: ["ROOM NAME=Loose X=[2,3] Y=[0,1]", "DOOR BETWEEN=[Stair,Loose] WIDTH=800mm AT=END"] }),
+  VOID_NOT_OVER_ROOM: storeys({ upper: ["VOID NAME=Open X=[2,3] Y=[0,1]"] }),
+  BEARING_NOT_STACKED: columns([], ["ROOM NAME=West X=[0,1] Y=[0,2]", "ROOM NAME=East X=[1,2] Y=[0,2]", "DOOR BETWEEN=[East,West] WIDTH=800mm"]),
+  COLUMN_NOT_STACKED: columns([], ["ROOM NAME=East X=[0,2] Y=[0,2]", "COLUMN X=1 Y=1"]),
+  COLUMN_IN_OPENING: room("", "BEARING X=[1]", "COLUMN X=1 Y=0 WIDTH=300mm", "WINDOW WALL=Room_BOTTOM OFFSET=1800mm WIDTH=1m").replace("[5m]", "[2m,5m]").replace("X=[0,1]", "X=[0,2]"),
+  COLUMN_IN_STAIR: columns(["COLUMN X=1 Y=3"], ["ROOM NAME=East X=[0,2] Y=[0,2]"], "STAIR NAME=Stair X=[0,2] Y=[2,4] UP=RIGHT"),
+  COLUMN_OUTSIDE: room("", "BEARING X=[2]", "COLUMN X=2 Y=0").replace("LINES_X=[5m]", "LINES_X=[5m,7m]"),
+  INFER_MISMATCH: room("", "INFER").replace(/(ROOM.*)\n([^]*)INFER\n/, "$1 INFER AREA=50sqm\n$2")
+};
