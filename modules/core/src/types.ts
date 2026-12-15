@@ -196,6 +196,9 @@ export type SofaWing = "CORNER" | "CHAISE";
  */
 export type ShowerShape = "QUADRANT" | "PENTAGON" | "CORNER" | "WALK_IN";
 export const SHOWER_SHAPES: readonly ShowerShape[] = ["QUADRANT", "PENTAGON", "CORNER", "WALK_IN"];
+/** A corner BATHTUB, named as a shower is: QUADRANT has a curved front, PENTAGON one cut straight across the corner. */
+export type BathShape = "QUADRANT" | "PENTAGON";
+export const BATH_SHAPES: readonly BathShape[] = ["QUADRANT", "PENTAGON"];
 /**
  * A TABLE top other than the plain rectangle (SHAPE=RECTANGLE, the default). ROUND is a circle WIDTH across; OVAL is
  * a stadium WIDTH long and DEPTH deep, its ends semicircles DEPTH across joined by straight sides along the wall.
@@ -249,6 +252,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   reach?: Scalar;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
+  /** BATHTUB QUADRANT or PENTAGON: a corner bath, and the end it stands in the corner at. Omitted for a rectangular one. */
+  corner?: { shape: BathShape; at: FurnitureEnd };
   /** POOL STEPS=START|END: entry steps across that end. Without it the pool has a ladder. */
   steps?: FurnitureEnd;
   /** TREE or BUSH TYPE, as written; omitted for the default, DECIDUOUS. */
@@ -638,6 +643,8 @@ export interface ResolvedFurniture {
   hob?: false;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
+  /** BATHTUB QUADRANT or PENTAGON: a corner bath, and the end it stands in the corner at. Omitted for a rectangular one. */
+  corner?: { shape: BathShape; at: FurnitureEnd };
   /** POOL: the end with entry steps; omitted for a pool entered by a ladder. */
   steps?: FurnitureEnd;
   /** TREE or BUSH: its TYPE; omitted for the default, DECIDUOUS. */
@@ -652,7 +659,7 @@ export interface ResolvedFurniture {
   /** MIRROR TALL=TRUE: a full-length mirror, from MIRROR_TALL_BOTTOM up. Omitted for one hung over a basin or a chest. */
   tall?: boolean;
   /**
-   * The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray, a
+   * The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray or bath, a
    * ROUND or OVAL tabletop (a convex polygon; its curves as short straight pieces).
    */
   outline?: Point[];
