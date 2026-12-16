@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "plandl",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Design, check and draw floor plans with PlanDL, a strict grid language for house layouts. Adds the PlanDL skill (write a plan, check it with the plandl CLI, render it to PNG or SVG) and the plandl.com MCP server (load, save, check and draw plans, turn a picture of a floor plan into one, and open them in an app to view in 2D and 3D and edit, with no sign-in).",
   "author": {
     "name": "Dmitry Degtyarev",
