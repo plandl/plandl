@@ -1,6 +1,6 @@
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_SPEC, resolvePlan, SPEC_LABEL, SPEC_SECTIONS, specSection, summarizePlan } from "@plandl/core/internal";
+import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_ADDONS, PLANDL_ADDONS_INDEX, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_MAIN, resolvePlan, SPEC_LABEL, SPEC_SECTIONS, specSection, summarizePlan } from "@plandl/core/internal";
 import type { Diagnostic, PlanDocument, PlanRotation, ResolvedPlan, Units } from "@plandl/core/internal";
 import { diagnosticsByLine, formatDiagnostic, inferSource, orientDiagnostic, orientSource, parsePlan, placementOptions, roomTable } from "@plandl/core/internal";
 import { parseGridLabels, renderSvg } from "@plandl/svg";
@@ -52,10 +52,14 @@ Commands:
   hash <file>...              Print a plan's hash, its plandl.com id, for PLAN HASH=...
                               (with several files, each id is followed by its file)
   defaults [--json]           List default wall thicknesses
-  spec [<section>] [--all]    Print the core of the specification: the syntax, every line, the
+  spec [<section>] [--main | --addons | --all]
+                              Print the core of the specification: the syntax, every line, the
                               essentials, an example and the workflow, then an index of sections.
-                              With a section id (or --section id), print that section; --all
-                              prints the whole language and then the whole guide
+                              With a section id (or --section id), print that section.
+                              --main prints the main specification: the whole language and the
+                              whole guide, all that an ordinary home needs. --addons lists the
+                              add-ons (roofs, gardens, garages, pools, sites) and, with --all,
+                              prints them whole; --all alone prints everything
   guide [<section>] [--all]   Print the guide's index of sections (workflow, commands, standard
                               sizes, room-type rules, clearances, inference, every check); a
                               section by its id; --all the whole guide
@@ -213,21 +217,27 @@ async function publish(file: string, rest: string[]): Promise<number> {
   return 0;
 }
 
-/** What plandl spec and plandl guide print: the core or the guide's index, one section, or everything. */
+/** What plandl spec and plandl guide print: the core or an index, one section, or a whole part of the specification. */
 function specText(command: "spec" | "guide", args: string[]): string {
+  const usage = command === "spec" ? "[<section> | --section <section>] [--main | --addons | --all]" : "[<section> | --section <section>] [--all]";
+  const options = command === "spec" ? ["--all", "--section", "--main", "--addons"] : ["--all", "--section"];
   const sectionAt = args.indexOf("--section");
   const named = sectionAt >= 0 ? args[sectionAt + 1] : args.find((argument) => !argument.startsWith("-"));
-  const unknown = args.find((argument, index) => argument.startsWith("-") && argument !== "--all" && argument !== "--section" && (sectionAt < 0 || index !== sectionAt + 1));
-  if (unknown) throw new InputError(`${command}: unknown option ${unknown}. Use plandl ${command} [<section> | --section <section>] [--all].`);
+  const unknown = args.find((argument, index) => argument.startsWith("-") && !options.includes(argument) && (sectionAt < 0 || index !== sectionAt + 1));
+  if (unknown) throw new InputError(`${command}: unknown option ${unknown}. Use plandl ${command} ${usage}.`);
   if (sectionAt >= 0 && (!named || named.startsWith("-"))) throw new InputError(`${command}: --section needs a section id: ${SPEC_SECTIONS.map((entry) => entry.id).join(", ")}.`);
+  const [all, main, addons] = ["--all", "--main", "--addons"].map((option) => args.includes(option));
   if (named !== undefined) {
-    if (args.includes("--all")) throw new InputError(`${command}: give a section or --all, not both.`);
+    if (all || main || addons) throw new InputError(`${command}: give a section or ${all ? "--all" : main ? "--main" : "--addons"}, not both.`);
     const found = specSection(named);
     if (!found) throw new InputError(`${command}: no section ${named}. The sections are ${SPEC_SECTIONS.map((entry) => entry.id).join(", ")}.`);
     return found.text;
   }
-  if (command === "guide") return args.includes("--all") ? PLANDL_GUIDE : PLANDL_GUIDE_INDEX;
-  return args.includes("--all") ? `${PLANDL_SPEC}\n${PLANDL_GUIDE}` : PLANDL_CORE;
+  if (main && (all || addons)) throw new InputError(`${command}: --main is the main specification on its own; leave out ${addons ? "--addons" : "--all"}, or write --all for the main specification and the add-ons.`);
+  if (command === "guide") return all ? PLANDL_GUIDE : PLANDL_GUIDE_INDEX;
+  if (main) return PLANDL_MAIN;
+  if (addons) return all ? PLANDL_ADDONS : PLANDL_ADDONS_INDEX;
+  return all ? `${PLANDL_MAIN}\n${PLANDL_ADDONS}` : PLANDL_CORE;
 }
 
 export async function runCli(args: string[]): Promise<number> {

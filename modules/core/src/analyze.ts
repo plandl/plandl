@@ -19,6 +19,7 @@ import { openingLeaves, swingsOpen } from "./leaves.js";
 import { isGlazed, spanAlong } from "./glazing.js";
 import { slideRoom, slidingLeaves } from "./sliding.js";
 import type { SlideRoom, SlidingLeaf } from "./sliding.js";
+import type { AddonId } from "./addons.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 import type {
@@ -91,8 +92,10 @@ export const CHAIR_SIZE = 450;
 /** Circulation above this share of the net area is reported. Typical dwellings use 10-15%. */
 export const CIRCULATION_LIMIT = 0.2;
 
-/** Every warning `check` can emit, as published in the spec. */
-export const WARNING_CODES: Readonly<Record<string, string>> = {
+/** Every warning `check` can emit, with what it means as the specification says it: one text, or by part where an add-on owns it or adds to it (addons.ts). */
+type WarningText = string | Readonly<Partial<Record<"main" | AddonId, string>>>;
+
+const WARNINGS: Readonly<Record<string, WarningText>> = {
   MISSING_VERSION: `the plan has no VERSION line, so it is read as PlanDL ${SPEC_VERSION}`,
   QUOTED_NAME: "a NAME is a quoted string rather than a bare word; give it a bare NAME and draw the text with LABEL",
   NO_ENTRANCE: "no door or opening leads outside",
@@ -103,23 +106,33 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   NO_WINDOW: "a LIVING, KITCHEN, DINING, BEDROOM or OFFICE room has no window, and no door with GLASS=TRUE, in an outer wall",
   WINDOW_IN_INNER_WALL: "a window is in a wall between two rooms",
   MISSING_FIXTURE: "a typed room lacks its required fixtures",
-  MISPLACED_FIXTURE: "a toilet, bidet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, a car anywhere but a carport or garage, a heater outside a sauna, a pool in a typed room or a carport, a tree, bush or flower bed anywhere but the plot's land, a barbecue indoors or under a roof over a carport or terrace, a mirror on a terrace, or furniture not made for outdoors on the plot",
+  MISPLACED_FIXTURE: {
+    main: "a toilet, bidet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, a heater outside a sauna, or a mirror on a terrace",
+    cars: "a car stands anywhere but in a carport or garage",
+    pools: "a pool stands in a typed room or a carport",
+    gardens: "a tree, bush or flower bed stands anywhere but on the plot's land, a barbecue indoors or under a roof over a carport or terrace, or furniture not made for outdoors on the plot"
+  },
   ROOM_TOO_SMALL: "a typed room is below its minimum area or width",
-  CARPORT_TOO_SMALL: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car`,
-  CARPORT_NO_ENTRY: `a carport has no edge to the outside with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts`,
-  CARPORT_NOT_ON_GROUND: "a carport is on an upper storey, where no car can reach it",
+  CARPORT_TOO_SMALL: { cars: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car` },
+  CARPORT_NO_ENTRY: { cars: `a carport has no edge to the outside with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts` },
+  CARPORT_NOT_ON_GROUND: { cars: "a carport is on an upper storey, where no car can reach it" },
   SAUNA_DOOR_OPENS_IN: "a door swings into a SAUNA; a sauna door opens outward, so a bather who faints cannot block it",
   SAUNA_NO_SHOWER: "no space next to a SAUNA, through its doors and openings, has a SHOWER",
-  GARAGE_NO_DOOR: "a GARAGE has no garage door (DOOR TYPE=SECTIONAL, ROLLER or TILT) to the outside",
-  GARAGE_DOOR_TOO_NARROW: `a garage door is narrower than ${GARAGE_DOOR_MIN_WIDTH}mm, the least for one car`,
-  GARAGE_DOOR_MISPLACED: "a garage door does not lead from a GARAGE or carport to the outside or a terrace",
-  PLOT_NO_GATE: "a PLOT's fence has no GATE, so nobody can come in from the street",
-  PLOT_NO_WALKWAY: "no WALKWAY (or terrace) runs from a gate to a door of the house",
-  PLOT_NO_DRIVEWAY: `no gate at least ${DRIVEWAY_GATE_MIN_WIDTH}mm wide stands in the fence in line with a garage door or a carport's way in`,
-  WALKWAY_TOO_NARROW: `a WALKWAY is narrower than ${WALKWAY_MIN_WIDTH}mm`,
-  WALKWAY_BLOCKED: "furniture or a plant stands on a WALKWAY (a tree on its trunk)",
+  GARAGE_NO_DOOR: { cars: "a GARAGE has no garage door (DOOR TYPE=SECTIONAL, ROLLER or TILT) to the outside" },
+  GARAGE_DOOR_TOO_NARROW: { cars: `a garage door is narrower than ${GARAGE_DOOR_MIN_WIDTH}mm, the least for one car` },
+  GARAGE_DOOR_MISPLACED: { cars: "a garage door does not lead from a GARAGE or carport to the outside or a terrace" },
+  PLOT_NO_GATE: { gardens: "a PLOT's fence has no GATE, so nobody can come in from the street" },
+  PLOT_NO_WALKWAY: { gardens: "no WALKWAY (or terrace) runs from a gate to a door of the house" },
+  PLOT_NO_DRIVEWAY: { gardens: `no gate at least ${DRIVEWAY_GATE_MIN_WIDTH}mm wide stands in the fence in line with a garage door or a carport's way in` },
+  WALKWAY_TOO_NARROW: { gardens: `a WALKWAY is narrower than ${WALKWAY_MIN_WIDTH}mm` },
+  WALKWAY_BLOCKED: { gardens: "furniture or a plant stands on a WALKWAY (a tree on its trunk)" },
   CIRCULATION_SHARE: `CIRCULATION rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
-  FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls), a SINK or COOKTOP reaches out of the worktop it is set into or overlaps another in it, or a piece stands on a post of a carport's or covered terrace's roof; a WALL_CABINET, HOOD or MIRROR overlaps only tall furniture under it and other pieces hung on the wall, and a TALL=TRUE MIRROR overlaps any piece",
+  FURNITURE_OVERLAP: {
+    main: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a SINK or COOKTOP reaches out of the worktop it is set into or overlaps another in it; a WALL_CABINET, HOOD or MIRROR overlaps only tall furniture under it and other pieces hung on the wall, and a TALL=TRUE MIRROR overlaps any piece",
+    coveredTerraces: "a piece stands on a post of a covered terrace's roof",
+    cars: "a piece stands on a post of a carport's roof",
+    gardens: "a piece stands on a tree's trunk"
+  },
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings",
   BIDET_TOO_SHALLOW: `a BIDET with BOXED=TRUE is less than ${BIDET.frame.depth + BIDET.hungMin}mm deep: its DEPTH counts the ${BIDET.frame.depth}mm box it hangs on`,
   WARDROBE_TOO_SHALLOW: `a WARDROBE is less than ${WARDROBE_MIN_DEPTH}mm deep`,
@@ -143,15 +156,27 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   POCKET_WALL_FIXTURE: `a fixture's pipes (${PIPED_FURNITURE.join(", ")}) or screws (${SCREWED_FURNITURE.join(", ")}) are in the wall a POCKET door's leaf slides into`,
   DOOR_SWINGS_COLLIDE: "two door leaves swing into the same floor",
   DOOR_BLOCKS_DOORWAY: `a hinged door between two rooms stands open within ${LEAF_BEFORE_DOORWAY}mm in front of more than half of another doorway`,
-  CLEARANCE_BLOCKED: "furniture or a post of a carport's or covered terrace's roof stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and HOOKS; any piece for a TALL=TRUE one); a WALL_CABINET or HOOD takes no floor, so it blocks only a door's landing, and a MIRROR, flat on the wall, blocks none",
+  CLEARANCE_BLOCKED: {
+    main: "furniture stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and HOOKS; any piece for a TALL=TRUE one); a WALL_CABINET or HOOD takes no floor, so it blocks only a door's landing, and a MIRROR, flat on the wall, blocks none",
+    coveredTerraces: "a post of a covered terrace's roof stands in the clear floor a piece, a door or an opening needs",
+    cars: "a post of a carport's roof stands in the clear floor a piece, a door or an opening needs",
+    gardens: "a bush or a tree's crown is too near a BARBECUE"
+  },
   CLEARANCE_INTO_WALL: "the clear floor a piece of furniture, a door or a window needs runs into a wall",
   CURTAINS_BLOCKED: "furniture stands where a window's curtains hang",
   OPENINGS_OVERLAP: "two openings overlap on the same wall; a door may stand inside a window, but not stick out of it",
   OPENING_SPANS_ROOMS: "a door or opening spans the walls of two different rooms",
   ENCLOSED_EMPTY_CELL: "a grid cell surrounded by rooms belongs to no room",
-  UNUSED_GRID_LINE: "a GRID line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey (nor, on a site, the plot's edge or a PLAN's corner), so it can be dropped",
+  UNUSED_GRID_LINE: {
+    main: "a GRID line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey, so it can be dropped",
+    gardens: "the edge of a PLOT or a WALKWAY counts as a use of its GRID line",
+    sites: "on a site, the plot's edge and a PLAN's corner count as a use of their GRID lines"
+  },
   STOREY_NOT_REACHED: "no space on a storey can be reached from an entrance, because no connected stair arrives there",
-  ROOF_NOTHING_TO_COVER: "a ROOF is on a storey with nothing open to the sky, or a ROOF OVER is on a terrace, and the storey above covers all of it",
+  ROOF_NOTHING_TO_COVER: {
+    roofs: "a ROOF is on a storey with nothing open to the sky",
+    coveredTerraces: "a ROOF OVER is on a terrace, and the storey above covers all of it"
+  },
   STAIR_NOT_CONNECTED: "a stair has no door or opening on one of the two storeys it joins",
   STAIR_WRONG_END: "on the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head: an opening in the side of a flight counts only beside its first or last tread",
   STAIR_TOO_STEEP: `a stair's flights give treads shallower than ${STAIR_MIN_GOING}mm for its rise (risers are at most 200mm)`,
@@ -163,9 +188,22 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   COLUMN_IN_OPENING: "a column stands in a door, an opening or a window, or where its leaf swings",
   COLUMN_IN_STAIR: "a column stands in a stair",
   COLUMN_OUTSIDE: "a column stands outside every room and terrace",
-  PLAN_WARNINGS: "a plan placed with PLAN has warnings of its own",
+  PLAN_WARNINGS: { sites: "a plan placed with PLAN has warnings of its own" },
   INFER_MISMATCH: "a value written after INFER differs from what the compiler computes"
 };
+
+/** Every warning check gives, by its code, with what it means. */
+export const WARNING_CODES: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(WARNINGS).map(([code, text]) => [code, typeof text === "string" ? text : Object.values(text).join("; ")])
+);
+
+/** The warnings a part of the specification explains: the main one's, or an add-on's own and what it adds to others. */
+export function warningsOf(part: "main" | AddonId): Array<[code: string, text: string]> {
+  return Object.entries(WARNINGS).flatMap(([code, text]) => {
+    const own = typeof text === "string" ? (part === "main" ? text : undefined) : text[part];
+    return own === undefined ? [] : [[code, own] as [string, string]];
+  });
+}
 
 const WET_FIXTURES: readonly FurnitureType[] = ["TOILET", "BIDET", "SHOWER", "BATHTUB"];
 /**

@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { build } from "esbuild";
 import { browserBundle, viewerCss } from "./build-viewer.mjs";
 import { checkImageReferences, resetImages, writeBlogImages, writeExampleImage } from "./og-images.mjs";
-import { PLANDL_CORE, PLANDL_GUIDE, PLANDL_SPEC, SPEC_SECTIONS, resolvePlan } from "@plandl/core/internal";
+import { PLANDL_ADDONS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_MAIN, PLANDL_SPEC, SPEC_SECTIONS, resolvePlan } from "@plandl/core/internal";
 import { highlightGrammar, parsePlan, placementOptions } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 import { editorUrl, examples, planBytes, planId, readStoredIds, sitePlans, stepsDirectory } from "./plandl-com.mjs";
@@ -146,13 +146,16 @@ console.log(`plandl.com: ${storedCount} of ${Object.keys(plans).length} plans re
 
 const defaults = execFileSync(process.execPath, [cli, "defaults", "--json"], { encoding: "utf8" });
 writeFileSync("docs/static/defaults.json", defaults);
-// spec.txt and guide.txt stay whole: agents and llms.txt link to them. The core (what plandl spec prints) and each
-// section (plandl spec <section>) are also served on their own, as spec/core.txt and spec/<section>.txt.
+// The main specification is spec.txt (the language) and guide.txt, and addons.txt the add-ons: agents and llms.txt link
+// to them. Served on their own too: the core (what plandl spec prints) as spec/core.txt, the whole main specification
+// in one file (plandl spec --main) as spec/main.txt, and each section (plandl spec <section>) as spec/<section>.txt.
 writeFileSync("docs/static/spec.txt", PLANDL_SPEC);
 writeFileSync("docs/static/guide.txt", PLANDL_GUIDE);
+writeFileSync("docs/static/addons.txt", PLANDL_ADDONS);
 rmSync("docs/static/spec", { recursive: true, force: true });
 mkdirSync("docs/static/spec", { recursive: true });
 writeFileSync("docs/static/spec/core.txt", PLANDL_CORE);
+writeFileSync("docs/static/spec/main.txt", PLANDL_MAIN);
 for (const section of SPEC_SECTIONS) writeFileSync(`docs/static/spec/${section.id}.txt`, section.text);
 // The PlanDL highlighter's expression and classes (modules/core/src/parser/highlight.ts), which the render hook for ```plandl
 // blocks (layouts/_markup/render-codeblock-plandl.html) runs at build time: the same one the playground runs as you type.
