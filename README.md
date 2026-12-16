@@ -1,6 +1,6 @@
 # PlanDL
 
-**Documentation, examples and a live playground: [plandl.org](https://plandl.org/).** For an agent's prompt, the core to read first: [plandl.org/spec/core.txt](https://plandl.org/spec/core.txt), with an index of the sections that hold the rest. The whole language is at [plandl.org/spec.txt](https://plandl.org/spec.txt), and what `check` expects of a plan at [plandl.org/guide.txt](https://plandl.org/guide.txt).
+**Documentation, examples and a live playground: [plandl.org](https://plandl.org/).** For an agent's prompt, the core to read first: [plandl.org/spec/core.txt](https://plandl.org/spec/core.txt), with an index of the sections that hold the rest. The language of an ordinary home is at [plandl.org/spec.txt](https://plandl.org/spec.txt), what `check` expects of a plan at [plandl.org/guide.txt](https://plandl.org/guide.txt), and the add-ons (roofs, gardens, garages, pools, sites) at [plandl.org/addons.txt](https://plandl.org/addons.txt).
 
 <table>
   <tr>
@@ -33,7 +33,7 @@ Run the CLI, the [`plandl` npm package](https://www.npmjs.com/package/plandl), w
 
 ```sh
 npx plandl spec                          # the core for an agent's prompt, ending with an index of sections
-npx plandl spec clearances               # one section; spec --all prints the whole language and guide
+npx plandl spec clearances               # one section; spec --main prints the main specification, --all the add-ons too
 npx plandl check house.plandl            # errors, warnings and a room table (alias: lint)
 npx plandl png house.plandl              # writes house.png, 1600px wide
 npx plandl png house.plandl --issues     # the same with each warning marked in red and numbered

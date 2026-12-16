@@ -24,7 +24,7 @@ console.log(formatArea(summarizePlan(plan).netArea, "metric"));
 | Import | What it has |
 | --- | --- |
 | `@plandl/core` | `parsePlan`, `resolvePlan`, `resolveSource` (both in one), `orientSource` (turn and mirror a plan's text), `summarizePlan`, the plan's types (`ResolvedPlan`, `Diagnostic`, `Units`, …), the language's vocabulary (`ROOM_TYPES`, `FURNITURE_TYPES`, …), `WARNING_CODES`, units and formatting (`formatArea`, `formatLength`, …), `roomTable` and `formatDiagnostic`, `planId` (a plan's base58 SHA-256, as plandl.com names plans), and `SPEC_VERSION` |
-| `@plandl/core/spec` | The language specification and the guide as text, `PLANDL_CORE` (the 15 KB core an agent reads first) and `specSection(id)` |
+| `@plandl/core/spec` | The specification as text: `PLANDL_MAIN`, the main specification (`PLANDL_SPEC`, the language, then `PLANDL_GUIDE`), `PLANDL_ADDONS`, the add-ons, `PLANDL_CORE` (the 15 KB core an agent reads first), and `SPEC_SECTIONS` and `specSection(id)`, whose `parts` say whether a section holds `"language"`, `"guide"` or `"addon"` text |
 | `@plandl/core/highlight` | `highlightPlandl(text)`: PlanDL as HTML with a class per token, the highlighter plandl.org uses |
 | `@plandl/core/internal` | Everything else, for the other `@plandl` packages, which pin this exact version. It changes in any release. |
 
