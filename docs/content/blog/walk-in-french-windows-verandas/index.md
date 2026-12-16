@@ -64,7 +64,7 @@ If you stop with your eyes inside a wall or a tall cupboard, the view glides out
 
 ## French windows
 
-Yesterday's `TALL=TRUE` took a window's glass down to the floor, but the glass was fixed. `OPENING` on a tall window now makes it a French window, with glazed leaves on hinges:
+Yesterday's `TALL=TRUE` took a window's glass down to the floor, but the glass was fixed. `OPENING` on a tall window now makes it a French window, with glazed leaves on hinges. (Since 0.9.1 a French window is [a glass door](../plandl-0-9-1/), `DOOR ... LEAVES=2 GLASS=TRUE`, and `check` gives the lines to write in place of these.)
 
 ```plandl
 WINDOW WALL=Living_TOP OFFSET=4.2m WIDTH=2m TALL=TRUE OPENING=INWARD

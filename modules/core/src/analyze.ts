@@ -3,7 +3,7 @@
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
 import { describeColumn } from "./column.js";
-import { CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, benchTierDepths, benchTiers, defaultDepth, LEAF_BEFORE_DOORWAY, lowerTiersDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SLIDING_DOOR_REACH, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
+import { PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, benchTierDepths, benchTiers, clearanceRule, defaultDepth, LEAF_BEFORE_DOORWAY, lowerTiersDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SLIDING_DOOR_REACH, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
@@ -16,8 +16,10 @@ import { mergeAreas, openingOutline, openingPlace, pieceOutline, piecePlace, pla
 import { outlineHolds } from "./outline.js";
 import { isDiagonal, leftAtEnd, openingInward, spaceContains } from "./half.js";
 import { openingLeaves, swingsOpen } from "./leaves.js";
+import { isGlazed, spanAlong } from "./glazing.js";
 import { slideRoom, slidingLeaves } from "./sliding.js";
 import type { SlideRoom, SlidingLeaf } from "./sliding.js";
+import type { AddonId } from "./addons.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 import type {
@@ -90,8 +92,10 @@ export const CHAIR_SIZE = 450;
 /** Circulation above this share of the net area is reported. Typical dwellings use 10-15%. */
 export const CIRCULATION_LIMIT = 0.2;
 
-/** Every warning `check` can emit, as published in the spec. */
-export const WARNING_CODES: Readonly<Record<string, string>> = {
+/** Every warning `check` can emit, with what it means as the specification says it: one text, or by part where an add-on owns it or adds to it (addons.ts). */
+type WarningText = string | Readonly<Partial<Record<"main" | AddonId, string>>>;
+
+const WARNINGS: Readonly<Record<string, WarningText>> = {
   MISSING_VERSION: `the plan has no VERSION line, so it is read as PlanDL ${SPEC_VERSION}`,
   QUOTED_NAME: "a NAME is a quoted string rather than a bare word; give it a bare NAME and draw the text with LABEL",
   NO_ENTRANCE: "no door or opening leads outside",
@@ -99,27 +103,38 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   ACCESS_THROUGH_ROOM: "a typed room is entered only through a bathroom, WC, kitchen or bedroom",
   WET_ROOM_OFF_KITCHEN: "a BATHROOM or WC opens directly off a KITCHEN",
   DOOR_INTO_CORRIDOR: "a door swings into a CIRCULATION room instead of into the room",
-  NO_WINDOW: "a LIVING, KITCHEN, DINING, BEDROOM or OFFICE room has no window in an outer wall",
+  NO_WINDOW: "a LIVING, KITCHEN, DINING, BEDROOM or OFFICE room has no window, and no door with GLASS=TRUE, in an outer wall",
   WINDOW_IN_INNER_WALL: "a window is in a wall between two rooms",
   MISSING_FIXTURE: "a typed room lacks its required fixtures",
-  MISPLACED_FIXTURE: "a toilet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, a car anywhere but a carport or garage, a heater outside a sauna, a pool in a typed room or a carport, a tree, bush or flower bed anywhere but the plot's land, a barbecue indoors or under a roof over a carport or terrace, a mirror on a terrace, or furniture not made for outdoors on the plot",
+  MISPLACED_FIXTURE: {
+    main: "a toilet, bidet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, a heater outside a sauna, or a mirror on a terrace",
+    cars: "a car stands anywhere but in a carport or garage",
+    pools: "a pool stands in a typed room or a carport",
+    gardens: "a tree, bush or flower bed stands anywhere but on the plot's land, a barbecue indoors or under a roof over a carport or terrace, or furniture not made for outdoors on the plot"
+  },
   ROOM_TOO_SMALL: "a typed room is below its minimum area or width",
-  CARPORT_TOO_SMALL: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car`,
-  CARPORT_NO_ENTRY: `a carport has no edge to the outside with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts`,
-  CARPORT_NOT_ON_GROUND: "a carport is on an upper storey, where no car can reach it",
+  CARPORT_TOO_SMALL: { cars: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car` },
+  CARPORT_NO_ENTRY: { cars: `a carport has no edge to the outside with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts` },
+  CARPORT_NOT_ON_GROUND: { cars: "a carport is on an upper storey, where no car can reach it" },
   SAUNA_DOOR_OPENS_IN: "a door swings into a SAUNA; a sauna door opens outward, so a bather who faints cannot block it",
   SAUNA_NO_SHOWER: "no space next to a SAUNA, through its doors and openings, has a SHOWER",
-  GARAGE_NO_DOOR: "a GARAGE has no garage door (DOOR TYPE=SECTIONAL, ROLLER or TILT) to the outside",
-  GARAGE_DOOR_TOO_NARROW: `a garage door is narrower than ${GARAGE_DOOR_MIN_WIDTH}mm, the least for one car`,
-  GARAGE_DOOR_MISPLACED: "a garage door does not lead from a GARAGE or carport to the outside or a terrace",
-  PLOT_NO_GATE: "a PLOT's fence has no GATE, so nobody can come in from the street",
-  PLOT_NO_WALKWAY: "no WALKWAY (or terrace) runs from a gate to a door of the house",
-  PLOT_NO_DRIVEWAY: `no gate at least ${DRIVEWAY_GATE_MIN_WIDTH}mm wide stands in the fence in line with a garage door or a carport's way in`,
-  WALKWAY_TOO_NARROW: `a WALKWAY is narrower than ${WALKWAY_MIN_WIDTH}mm`,
-  WALKWAY_BLOCKED: "furniture or a plant stands on a WALKWAY (a tree on its trunk)",
+  GARAGE_NO_DOOR: { cars: "a GARAGE has no garage door (DOOR TYPE=SECTIONAL, ROLLER or TILT) to the outside" },
+  GARAGE_DOOR_TOO_NARROW: { cars: `a garage door is narrower than ${GARAGE_DOOR_MIN_WIDTH}mm, the least for one car` },
+  GARAGE_DOOR_MISPLACED: { cars: "a garage door does not lead from a GARAGE or carport to the outside or a terrace" },
+  PLOT_NO_GATE: { gardens: "a PLOT's fence has no GATE, so nobody can come in from the street" },
+  PLOT_NO_WALKWAY: { gardens: "no WALKWAY (or terrace) runs from a gate to a door of the house" },
+  PLOT_NO_DRIVEWAY: { gardens: `no gate at least ${DRIVEWAY_GATE_MIN_WIDTH}mm wide stands in the fence in line with a garage door or a carport's way in` },
+  WALKWAY_TOO_NARROW: { gardens: `a WALKWAY is narrower than ${WALKWAY_MIN_WIDTH}mm` },
+  WALKWAY_BLOCKED: { gardens: "furniture or a plant stands on a WALKWAY (a tree on its trunk)" },
   CIRCULATION_SHARE: `CIRCULATION rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
-  FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls), a SINK or COOKTOP reaches out of the worktop it is set into or overlaps another in it, or a piece stands on a post of a carport's or covered terrace's roof; a WALL_CABINET, HOOD or MIRROR overlaps only tall furniture under it and other pieces hung on the wall, and a TALL=TRUE MIRROR overlaps any piece",
-  FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings, or a French window's",
+  FURNITURE_OVERLAP: {
+    main: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a SINK or COOKTOP reaches out of the worktop it is set into or overlaps another in it; a WALL_CABINET, HOOD or MIRROR overlaps only tall furniture under it and other pieces hung on the wall, and a TALL=TRUE MIRROR overlaps any piece",
+    coveredTerraces: "a piece stands on a post of a covered terrace's roof",
+    cars: "a piece stands on a post of a carport's roof",
+    gardens: "a piece stands on a tree's trunk"
+  },
+  FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings",
+  BIDET_TOO_SHALLOW: `a BIDET with BOXED=TRUE is less than ${BIDET.frame.depth + BIDET.hungMin}mm deep: its DEPTH counts the ${BIDET.frame.depth}mm box it hangs on`,
   WARDROBE_TOO_SHALLOW: `a WARDROBE is less than ${WARDROBE_MIN_DEPTH}mm deep`,
   ISLAND_TOO_MANY_STOOLS: `an ISLAND's SEATS asks more stools than fit along it at ${ISLAND_STOOL_SPACING}mm each`,
   BENCH_TOO_SHALLOW: `a BENCH in tiers leaves its upper bench less than ${SAUNA_BENCH.upperMin}mm deep, behind its lower tiers (${SAUNA_BENCH.lower.join("mm and ")}mm)`,
@@ -132,23 +147,36 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   WARDROBE_WALL_GAP: `a WARDROBE stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
   SHOWER_NOT_IN_CORNER: "a QUADRANT, PENTAGON or CORNER shower does not stand in a room corner, with its back and its corner end against walls",
   BATH_NOT_IN_CORNER: "a QUADRANT or PENTAGON bath does not stand in a room corner, with its back and its corner end against walls",
-  FRENCH_WINDOW_OVER_DROP: "a French window above the first storey opens OUTWARD with no floor outside it, where a guard stands across it",
+  FRENCH_WINDOW_REPLACED: "a WINDOW has OPENING, the old French window, which nobody can walk through; only a DOOR opens, with GLASS=TRUE for glass",
+  DOOR_OVER_DROP: "a door above the first storey opens OUTWARD, or slides on the outside, with no floor outside it, where a guard stands across it",
   SLIDING_DOOR_NO_WALL: "a SLIDING or POCKET door's leaf has less free wall beside the opening than it is wide, before the wall ends, another wall meets it, or another opening or sliding leaf stands in its way",
   SLIDING_DOOR_BLOCKED: `furniture stands or hangs within ${SLIDING_DOOR_REACH}mm of the wall where a SLIDING door's leaf runs`,
   POCKET_WALL_TOO_THIN: `a POCKET door's wall is thinner than ${POCKET_MIN_WALL}mm`,
   POCKET_IN_BEARING_WALL: "a POCKET door is cut into a bearing or outer wall, which then spans the opening and the pocket",
   POCKET_WALL_FIXTURE: `a fixture's pipes (${PIPED_FURNITURE.join(", ")}) or screws (${SCREWED_FURNITURE.join(", ")}) are in the wall a POCKET door's leaf slides into`,
-  DOOR_SWINGS_COLLIDE: "two door leaves, or a door's and a French window's, swing into the same floor",
+  DOOR_SWINGS_COLLIDE: "two door leaves swing into the same floor",
   DOOR_BLOCKS_DOORWAY: `a hinged door between two rooms stands open within ${LEAF_BEFORE_DOORWAY}mm in front of more than half of another doorway`,
-  CLEARANCE_BLOCKED: "furniture or a post of a carport's or covered terrace's roof stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and HOOKS; any piece for a TALL=TRUE one); a WALL_CABINET or HOOD takes no floor, so it blocks only a door's landing, and a MIRROR, flat on the wall, blocks none",
+  CLEARANCE_BLOCKED: {
+    main: "furniture stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and HOOKS; any piece for a TALL=TRUE one); a WALL_CABINET or HOOD takes no floor, so it blocks only a door's landing, and a MIRROR, flat on the wall, blocks none",
+    coveredTerraces: "a post of a covered terrace's roof stands in the clear floor a piece, a door or an opening needs",
+    cars: "a post of a carport's roof stands in the clear floor a piece, a door or an opening needs",
+    gardens: "a bush or a tree's crown is too near a BARBECUE"
+  },
   CLEARANCE_INTO_WALL: "the clear floor a piece of furniture, a door or a window needs runs into a wall",
   CURTAINS_BLOCKED: "furniture stands where a window's curtains hang",
-  OPENINGS_OVERLAP: "two openings overlap on the same wall",
+  OPENINGS_OVERLAP: "two openings overlap on the same wall; a door may stand inside a window, but not stick out of it",
   OPENING_SPANS_ROOMS: "a door or opening spans the walls of two different rooms",
   ENCLOSED_EMPTY_CELL: "a grid cell surrounded by rooms belongs to no room",
-  UNUSED_GRID_LINE: "a GRID line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey (nor, on a site, the plot's edge or a PLAN's corner), so it can be dropped",
+  UNUSED_GRID_LINE: {
+    main: "a GRID line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey, so it can be dropped",
+    gardens: "the edge of a PLOT or a WALKWAY counts as a use of its GRID line",
+    sites: "on a site, the plot's edge and a PLAN's corner count as a use of their GRID lines"
+  },
   STOREY_NOT_REACHED: "no space on a storey can be reached from an entrance, because no connected stair arrives there",
-  ROOF_NOTHING_TO_COVER: "a ROOF is on a storey with nothing open to the sky, or a ROOF OVER is on a terrace, and the storey above covers all of it",
+  ROOF_NOTHING_TO_COVER: {
+    roofs: "a ROOF is on a storey with nothing open to the sky",
+    coveredTerraces: "a ROOF OVER is on a terrace, and the storey above covers all of it"
+  },
   STAIR_NOT_CONNECTED: "a stair has no door or opening on one of the two storeys it joins",
   STAIR_WRONG_END: "on the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head: an opening in the side of a flight counts only beside its first or last tread",
   STAIR_TOO_STEEP: `a stair's flights give treads shallower than ${STAIR_MIN_GOING}mm for its rise (risers are at most 200mm)`,
@@ -160,11 +188,24 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   COLUMN_IN_OPENING: "a column stands in a door, an opening or a window, or where its leaf swings",
   COLUMN_IN_STAIR: "a column stands in a stair",
   COLUMN_OUTSIDE: "a column stands outside every room and terrace",
-  PLAN_WARNINGS: "a plan placed with PLAN has warnings of its own",
+  PLAN_WARNINGS: { sites: "a plan placed with PLAN has warnings of its own" },
   INFER_MISMATCH: "a value written after INFER differs from what the compiler computes"
 };
 
-const WET_FIXTURES: readonly FurnitureType[] = ["TOILET", "SHOWER", "BATHTUB"];
+/** Every warning check gives, by its code, with what it means. */
+export const WARNING_CODES: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(WARNINGS).map(([code, text]) => [code, typeof text === "string" ? text : Object.values(text).join("; ")])
+);
+
+/** The warnings a part of the specification explains: the main one's, or an add-on's own and what it adds to others. */
+export function warningsOf(part: "main" | AddonId): Array<[code: string, text: string]> {
+  return Object.entries(WARNINGS).flatMap(([code, text]) => {
+    const own = typeof text === "string" ? (part === "main" ? text : undefined) : text[part];
+    return own === undefined ? [] : [[code, own] as [string, string]];
+  });
+}
+
+const WET_FIXTURES: readonly FurnitureType[] = ["TOILET", "BIDET", "SHOWER", "BATHTUB"];
 /**
  * Units that stand in runs along the walls and meet in corners: kitchen and laundry units, and wardrobes (an L of
  * rails in a walk-in wardrobe). Two units of one run on perpendicular walls do not block each other's clearance.
@@ -191,6 +232,14 @@ function hangsOver(a: ResolvedFurniture, b: ResolvedFurniture): boolean {
   const hungA = WALL_HUNG.includes(a.type);
   if (hungA === WALL_HUNG.includes(b.type)) return false;
   return !TALL_FURNITURE.includes((hungA ? b : a).type);
+}
+
+/** How to clear the floor beside a BIDET of a piece that stands in it: on the same wall, the OFFSET that moves one along. */
+function besideBidet(bidet: ResolvedFurniture, other: ResolvedFurniture, end: FurnitureEnd, depth: number): string {
+  const why = ` A bidet needs ${mm(bidet.width + 2 * depth)} clear, centred on it, to sit astride it: `;
+  if (other.wall !== bidet.wall) return `${why}keep ${other.type} ${mm(depth)} away from its side.`;
+  const [low, high] = end === "START" ? [other, bidet] : [bidet, other];
+  return `${why}keep ${other.type} ${mm(depth)} away from its side, with ${high.type} OFFSET at least ${mm(low.offset + low.width + depth)}.`;
 }
 
 function rectangle(minX: number, minY: number, maxX: number, maxY: number): Point[] {
@@ -828,7 +877,9 @@ function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
     if (!hasEntrance && roots.length === 1) continue;
     const neighbours = [...(graph.get(room.name) ?? [])];
     if (neighbours.length === 0) {
-      warn(plan, "UNREACHABLE_ROOM", `${index.label(room.name)} has no door or opening. It borders: ${formatBorders(borders(plan, index, room.name), index)}.`, room.location);
+      const drop = physicalOpenings(plan).find((opening) => opening.drop && opening.component === room.name);
+      const only = drop ? `${index.label(room.name)} has only the door on ${drop.wall} (OFFSET ${mm(drop.offset)}), which opens onto the drop: no floor lies outside it, so a guard stands across it. Put a TERRACE outside it, or join the room to the storey.` : `${index.label(room.name)} has no door or opening.`;
+      warn(plan, "UNREACHABLE_ROOM", `${only} It borders: ${formatBorders(borders(plan, index, room.name), index)}.`, room.location);
     } else if (hasEntrance) {
       warn(plan, "UNREACHABLE_ROOM", `${index.label(room.name)} cannot be reached from an entrance. Its doors lead only to ${neighbours.map((name) => index.label(name)).join(", ")}, which cannot be reached either.`, room.location);
     }
@@ -919,17 +970,19 @@ function checkRooms(plan: ResolvedPlan): void {
   for (const room of index.spaces) {
     if (room.type !== "ROOM" || !room.roomType || !HABITABLE_TYPES.includes(room.roomType)) continue;
     const compound = new Set(index.members(room.compound).map((member) => member.name));
-    const lit = openings.some((opening) => opening.type === "WINDOW" && compound.has(opening.component)
+    // A glass door to the outside or a terrace is written from either side of its wall.
+    const lit = openings.some((opening) => isGlazed(opening) && (compound.has(opening.component) || opening.type === "DOOR" && hostsOf(opening).some((wall) => wall.rooms.some((name) => compound.has(name))))
       && hostsOf(opening).some((wall) => wall.type !== "INNER"));
     if (lit) continue;
     const outer = borders(plan, index, room.compound).filter((entry) => entry.name === OUTSIDE || index.typeOf(entry.name) === "TERRACE");
+    const outerDoor = openings.find((opening) => opening.type === "DOOR" && !opening.overhead && hostsOf(opening).some((wall) => wall.type !== "INNER" && wall.rooms.some((name) => compound.has(name))));
     // A straight wall makes the simpler example; a diagonal is named after its half room.
     const sides = [...new Set(outer.map((entry) => entry.side))].sort((a, b) => Number(a === "DIAGONAL") - Number(b === "DIAGONAL"));
     warn(
       plan,
       "NO_WINDOW",
       outer.length > 0
-        ? `${index.label(room.name)} has no window. It has outer walls on side ${sides.join(", ")}; add for example WINDOW WALL=${formatString(`${room.compound}_${sides[0]}`)} OFFSET=500mm WIDTH=1200mm.`
+        ? `${index.label(room.name)} has no window. It has outer walls on side ${sides.join(", ")}; add for example WINDOW WALL=${formatString(`${room.compound}_${sides[0]}`)} OFFSET=500mm WIDTH=1200mm.${outerDoor ? ` Or write GLASS=TRUE on its door on ${outerDoor.wall}.` : ""}`
         : `${index.label(room.name)} has no window and no outer wall, so it cannot get daylight. Move it to the edge of the plan.`,
       room.location
     );
@@ -1447,7 +1500,10 @@ function roundTableChairs(item: ResolvedFurniture): Point[][] {
   });
 }
 
-/** The parts a BED or SOFA line adds beyond its WIDTH x DEPTH: nightstands, and the deeper end of a corner or chaise sofa. */
+/**
+ * The parts a line adds beyond its WIDTH x DEPTH: a bed's nightstands, the deeper end of a corner or chaise sofa, and the
+ * ends of the box behind a BOXED wall-hung bidet, which is wider than the bidet.
+ */
 export function attachedParts(item: ResolvedFurniture): Point[][] {
   const parts: Point[][] = [];
   for (const end of item.nightstands ?? []) {
@@ -1457,6 +1513,10 @@ export function attachedParts(item: ResolvedFurniture): Point[][] {
   if (item.wing) {
     const start = item.wing.at === "START" ? 0 : item.width - item.depth;
     parts.push(localRectangle(item, start, item.depth, start + item.depth, item.wing.reach));
+  }
+  if (item.boxed) {
+    const { a0, a1, depth } = bidetFrame(item.width, item.depth);
+    if (a0 < -EPSILON) parts.push(localRectangle(item, a0, 0, 0, depth), localRectangle(item, item.width, 0, a1, depth));
   }
   return parts;
 }
@@ -1507,6 +1567,9 @@ function checkFurnitureSizes(plan: ResolvedPlan): void {
     }
     if (item.type === "WARDROBE" && item.depth + EPSILON < WARDROBE_MIN_DEPTH) {
       warn(plan, "WARDROBE_TOO_SHALLOW", `WARDROBE on ${item.wall} is ${mm(item.depth)} deep; hangers need at least ${mm(WARDROBE_MIN_DEPTH)}, and 700mm is usual.`, item.location);
+    }
+    if (item.boxed && item.depth + EPSILON < BIDET.frame.depth + BIDET.hungMin) {
+      warn(plan, "BIDET_TOO_SHALLOW", `WALL_HUNG BIDET on ${item.wall} is ${mm(item.depth)} deep with BOXED=TRUE, and its DEPTH counts the box, ${mm(BIDET.frame.depth)}, as well as the bidet, at least ${mm(BIDET.hungMin)}. Make DEPTH at least ${mm(BIDET.frame.depth + BIDET.hungMin)}, leave it out for the usual ${mm(BIDET.frame.depth + BIDET.hungDepth)}, or remove BOXED=TRUE.`, item.location);
     }
     if (item.type === "ISLAND" && item.stools) {
       const { side, count } = item.stools;
@@ -1563,9 +1626,12 @@ function checkSlidingDoors(plan: ResolvedPlan, openings: ResolvedOpening[], host
       const spare = rooms[other].free - (leaves.length === 2 ? need : 0);
       const widest = Math.floor((opening.width + rooms.START.free + rooms.END.free) / 2);
       const fixes: string[] = [];
-      if (leaves.length === 1 && rooms[other].free >= need - 1) fixes.push(`write SLIDE=${other}, where ${mm(rooms[other].free)} is free`);
+      // Set into a window, there is glass beside it and no wall for a pocket.
+      const beside = pocket && opening.inWindow !== undefined;
+      if (beside) fixes.push("write TYPE=SLIDING, whose leaf runs along the glass");
+      else if (leaves.length === 1 && rooms[other].free >= need - 1) fixes.push(`write SLIDE=${other}, where ${mm(rooms[other].free)} is free`);
       else if (leaves.length === 1 && Math.min(rooms.START.free, rooms.END.free) >= need / 2 - 1) fixes.push("write LEAVES=2 for a pair, which needs half as much on each side");
-      if (spare >= missing - 1) fixes.push(`move the door to ${placed(opening.offset + (to === "START" ? Math.ceil(missing) : -Math.ceil(missing)))}`);
+      if (!beside && spare >= missing - 1) fixes.push(`move the door to ${placed(opening.offset + (to === "START" ? Math.ceil(missing) : -Math.ceil(missing)))}`);
       else if (fixes.length === 0) fixes.push(`make WIDTH at most ${mm(widest)} and move the door so as much wall is free ${leaves.length === 2 ? "in all beside it, half on each side" : "beside it"}`, "write TYPE=HINGED");
       warn(plan, "SLIDING_DOOR_NO_WALL", `${capitalize(describe(opening))} slides its ${mm(need)} leaf ${pocket ? "into the wall" : "along the wall"} toward ${to}, but only ${mm(room.free)} is free there before ${stopText(room)}. ${capitalize(fixes.join(", or "))}.`, opening.location, { ...openingPlace(opening), areas: [leafPath(opening, to === "START" ? [-need, -room.free] : [opening.width + room.free, opening.width + need])] });
     }
@@ -1574,7 +1640,7 @@ function checkSlidingDoors(plan: ResolvedPlan, openings: ResolvedOpening[], host
       const { shared: clash, area: meeting } = leavesMeet(opening, other);
       if (clash > 1) warn(plan, "SLIDING_DOOR_NO_WALL", `${capitalize(describe(opening))} and ${describe(other)} slide open onto the same ${mm(clash)} of wall. Slide one the other way with SLIDE, move them apart, or hang one on the other side of the wall with OPENING.`, opening.location, { ...openingPlace(opening, other), areas: meeting ? [meeting] : [] });
     }
-    if (!pocket) continue;
+    if (!pocket || opening.inWindow !== undefined) continue;
     const hosts = hostsOf(opening);
     const pockets = { ...openingPlace(opening), areas: leaves.map((leaf) => leafPath(opening, leaf.open)) };
     if (opening.wallThickness < POCKET_MIN_WALL - 1) {
@@ -1787,6 +1853,33 @@ function checkCooktops(plan: ResolvedPlan, openings: ResolvedOpening[], describe
   }
 }
 
+/**
+ * How to set a door that overlaps a window into it, or to stand it beside it. Both are measured along the wall toward
+ * its high X or Y end, the way every OFFSET runs; along a diagonal, whose two sides may run apart, without numbers.
+ */
+function intoWindow(plan: ResolvedPlan, window: ResolvedOpening, door: ResolvedOpening): string {
+  if (door.type !== "DOOR") return "Only a DOOR is set into a window: move one of them.";
+  if (door.overhead) return "A garage door is not set into a window: move one of them.";
+  if (window.leaves) return "To set the door into the window, take OPENING off the window, which is then fixed glass.";
+  const span = spanAlong(window, door)!;
+  const before = Math.max(0, -span[0]);
+  const after = Math.max(0, span[1] - window.width);
+  const out = `It sticks ${[...(before > 1 ? [`${mm(before)} out of the window's low-OFFSET end`] : []), ...(after > 1 ? [`${mm(after)} out of ${before > 1 ? "its" : "the window's"} high-OFFSET end`] : [])].join(" and ")}`;
+  if (window.side === "DIAGONAL") return `${out}: a door is set into a window only when it stands wholly inside it.`;
+  const placed = (offset: number): string => door.between ? `WALL=${formatString(door.wall)} OFFSET=${mm(offset)} in place of BETWEEN` : `OFFSET=${mm(offset)}`;
+  const wider = `WIDTH=${mm(window.width + before + after)}${before > 1 ? ` and OFFSET=${mm(window.offset - before)}` : ""} on the window`;
+  const fits = door.width <= window.width + 1;
+  const length = allSpaces(plan).find((space) => space.name === door.room)?.wallLengths?.[door.side];
+  const beside = before > after ? door.offset - (span[1]) : door.offset + (window.width - span[0]);
+  const fixes = [
+    ...(fits ? [`write ${placed(door.offset + (before > 1 ? before : -after))}`] : []),
+    ...(window.offset - before >= -EPSILON ? [fits ? wider : `write ${wider}`] : []),
+    ...(fits ? [] : [`make the door at most WIDTH=${mm(window.width)}`])
+  ];
+  const clear = beside >= -EPSILON && (length === undefined || beside + door.width <= length + 1) ? `; to stand it beside the window, ${placed(Math.max(0, beside))}` : "";
+  return `${out}. To set it into the window, ${fixes.join(", or ")}${clear}.`;
+}
+
 function checkCollisions(plan: ResolvedPlan): void {
   const index = indexSpaces(plan);
   const gridLocation = plan.grid?.location;
@@ -1799,7 +1892,8 @@ function checkCollisions(plan: ResolvedPlan): void {
   const swings: DoorSweep[] = [];
   for (const opening of openings) {
     if (!swingsOpen(opening)) continue;
-    // A French window is no connection: an outward one swings into the space beyond its wall, or the outside.
+    // An old French window is no connection, nor is a door over a drop: an outward one swings into the space beyond its
+    // wall, or the outside.
     const hosts = hostsOf(opening);
     const beyond = opening.type === "WINDOW" ? hosts.flatMap((wall) => wall.rooms).find((name) => name !== opening.component) : undefined;
     const connection = connectionFor(opening);
@@ -1807,7 +1901,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     swings.push(...sweepsFor(plan, opening, hosts, into));
   }
   const describeFurniture = (item: ResolvedFurniture): string => {
-    const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.corner ? `${item.corner.shape} BATHTUB` : item.shape ? `${item.shape} TABLE` : item.tall ? "TALL MIRROR" : item.toiletType ? "SQUAT TOILET" : item.type;
+    const name = item.wing ? `${item.wing.shape} SOFA` : item.enclosure ? `${item.enclosure.shape} SHOWER` : item.corner ? `${item.corner.shape} BATHTUB` : item.shape ? `${item.shape} TABLE` : item.tall ? "TALL MIRROR" : item.toiletType ? "SQUAT TOILET" : item.bidetType ? "WALL_HUNG BIDET" : item.type;
     const extra = item.type === "TABLE" ? (item.chairs?.length ? " with its chairs" : "") : item.type === "DESK" ? " with its chair" : item.stools ? " with its stools" : item.nightstands ? ` with ${item.nightstands.length === 2 ? "its nightstands" : "its nightstand"}` : item.tiers ? ` in ${item.tiers} tiers` : "";
     return `${name}${extra} on ${item.wall} (OFFSET ${mm(item.offset)}, WIDTH ${mm(item.width)})`;
   };
@@ -1842,11 +1936,23 @@ function checkCollisions(plan: ResolvedPlan): void {
   const describeOpening = (opening: ResolvedOpening): string =>
     `the ${opening.overhead ? `${opening.overhead} garage door` : opening.slide ? `${opening.slide.type} door` : opening.leaves ? (opening.type === "DOOR" ? "double door" : "French window") : opening.tall ? "tall window" : opening.type.toLowerCase()} on ${opening.wall} (OFFSET ${mm(opening.offset)}-${mm(opening.offset + opening.width)})`;
 
-  // Above the first storey, a French window with no floor outside it has a guard across it: its leaves open inward.
-  for (const opening of new Set(swings.filter((swing) => swing.opening.type === "WINDOW" && swing.swingsInto === OUTSIDE).map((swing) => swing.opening))) {
-    const storey = plan.storeys?.[0];
-    if (!storey || storey.elevation <= 0) continue;
-    warn(plan, "FRENCH_WINDOW_OVER_DROP", `${capitalize(describeOpening(opening))} opens OUTWARD over the drop: no floor lies outside it on ${storey.name}, so a guard stands across it and its leaves would swing into the guard. Write OPENING=INWARD, or put a TERRACE outside it.`, opening.location, { ...openingPlace(opening), areas: swings.filter((swing) => swing.opening === opening).map((swing) => counterClockwise(swing.area)) });
+  // Above the first storey, a door with no floor outside it has a guard across it: it opens inward.
+  const overDrop = (opening: ResolvedOpening): boolean => (plan.storeys?.[0]?.elevation ?? 0) > 0
+    && (opening.drop === true || opening.type === "WINDOW" && !hostsOf(opening).some((wall) => wall.rooms.some((name) => name !== opening.component)));
+  for (const opening of openings) {
+    const slides = opening.slide?.face === "OUTWARD" && !opening.slide.inFrame;
+    if (!overDrop(opening) || !(slides || swings.some((swing) => swing.opening === opening && swing.swingsInto === OUTSIDE))) continue;
+    warn(plan, "DOOR_OVER_DROP", `${capitalize(describeOpening(opening))} ${slides ? "slides on the outside of its wall" : "opens OUTWARD"} over the drop: no floor lies outside it on ${plan.storeys![0]!.name}, so a guard stands across it and ${slides ? "its leaf would run into the guard" : `its ${opening.leaves === 2 ? "leaves" : "leaf"} would swing into the guard`}. Write OPENING=INWARD, or put a TERRACE outside it.`, opening.location, { ...openingPlace(opening), areas: swings.filter((swing) => swing.opening === opening).map((swing) => counterClockwise(swing.area)) });
+  }
+  // The old French window is still drawn. A glass door is the same glass and a way out; CURTAINS stay on a window.
+  for (const opening of openings) {
+    if (opening.type !== "WINDOW" || !opening.leaves) continue;
+    const place = `WALL=${formatString(opening.wall)} OFFSET=${mm(opening.offset)} WIDTH=${mm(opening.width)}`;
+    const drop = overDrop(opening);
+    const leaf = openingLeaves(opening)[0]!.width;
+    const door = ["DOOR", place, ...(opening.leaves === 2 ? ["LEAVES=2"] : [`HINGE=${opening.hinge ?? "LEFT"}`]), ...(opening.swing === "OUTWARD" && !drop ? ["OPENING=OUTWARD"] : []), "GLASS=TRUE"].join(" ");
+    const way = drop ? "With no floor outside, the door gets a guard too: a Juliet balcony" : `A door is a way out, so keep its landing clear: ${mm(PASSAGE_CLEARANCE)} deep on both sides${leaf > PASSAGE_CLEARANCE ? `, and ${mm(leaf)} where ${opening.leaves === 2 ? "its leaves swing" : "its leaf swings"}` : ""}`;
+    warn(plan, "FRENCH_WINDOW_REPLACED", `${capitalize(describeOpening(opening))} is a WINDOW with OPENING, which nobody can walk through. Only a DOOR opens now. In place of this line write ${opening.curtains ? `two: WINDOW ${place} TALL=TRUE CURTAINS=TRUE and ${door}` : door}. ${way}.`, opening.location);
   }
 
   // A sink or cooktop set into a worktop stands on its unit's floor, which the unit answers for.
@@ -1987,19 +2093,21 @@ function checkCollisions(plan: ResolvedPlan): void {
       const [low, high] = leaf.open;
       // A SLIDING leaf runs along the wall's face, a POCKET one inside the wall, where only a column can stand in it.
       const pocket = opening.slide.type === "POCKET";
-      const strip = pocket
+      // In a tall window's frame it runs beside the glass, inside the wall too, where furniture cannot be in its way.
+      const within = pocket || opening.slide.inFrame;
+      const strip = within
         ? [at(low, -opening.faces.outside), at(high, -opening.faces.outside), at(high, opening.faces.inside), at(low, opening.faces.inside)]
         : [at(low, face), at(high, face), at(high, reach), at(low, reach)];
       for (const column of plan.columns ?? []) {
         if (overlapArea(column.outline, strip) <= OVERLAP_TOLERANCE / 10) continue;
         const other = opening.slide.to === "START" ? "END" : "START";
         const turn = opening.slide.to !== "BOTH" && slideRoom(plan, opening, opening.slide, other).free + 1 >= high - low ? ` Write SLIDE=${other}, or m` : " M";
-        warn(plan, "SLIDING_DOOR_BLOCKED", `${capitalize(describeColumn(column))} stands where ${describeOpening(opening)} slides open: its leaf runs ${mm(high - low)} past the opening's ${leaf.to} (${leaf.to === "START" ? "low" : "high"}-OFFSET) edge, ${pocket ? "inside the wall" : `within ${mm(SLIDING_DOOR_REACH)} of the wall's face`}.${turn}${clearOf("DOOR", opening.side, column.outline, strip, opening.offset, "column").slice(1)}`, opening.location, { storey: opening.storey, areas: [intersection(column.outline, strip)], outlines: [column.outline] });
+        warn(plan, "SLIDING_DOOR_BLOCKED", `${capitalize(describeColumn(column))} stands where ${describeOpening(opening)} slides open: its leaf runs ${mm(high - low)} past the opening's ${leaf.to} (${leaf.to === "START" ? "low" : "high"}-OFFSET) edge, ${within ? "inside the wall" : `within ${mm(SLIDING_DOOR_REACH)} of the wall's face`}.${turn}${clearOf("DOOR", opening.side, column.outline, strip, opening.offset, "column").slice(1)}`, opening.location, { storey: opening.storey, areas: [intersection(column.outline, strip)], outlines: [column.outline] });
       }
       if (pocket) {
         checkPocketWall(plan, opening, leaf, at, describeFurniture, describeOpening);
-        continue;
       }
+      if (within) continue;
       for (const item of standing) {
         if ((item.storey ?? "") !== (opening.storey ?? "")) continue;
         const area = overlapOf(occupied(item), [strip]);
@@ -2094,7 +2202,9 @@ function checkCollisions(plan: ResolvedPlan): void {
           ? ` Tall furniture in front of a window blocks the light and the reach to open it; keep ${other.type} ${mm(first.depth)} away from it.`
           : stools && first.where === stools.side
             ? ` The island's stools stand there, with room to walk past behind them: move ${other.type} ${mm(first.depth)} clear of the worktop's edge, or seat them on the other side with STOOLS=${stools.side === "FRONT" ? "BACK" : "FRONT"}.`
-            : "";
+            : owner.item?.type === "BIDET" && (first.where === "START" || first.where === "END")
+              ? besideBidet(owner.item, other, first.where, first.depth)
+              : "";
       warn(
         plan,
         "CLEARANCE_BLOCKED",
@@ -2181,9 +2291,9 @@ function checkCollisions(plan: ResolvedPlan): void {
       if (!hit) continue;
       const { ahead, side, width, face, low, reach } = hit;
       // A toilet's activity space is wider than the toilet, centred on it: a side wall cutting it off says how far to
-      // move the toilet along its wall. A squat toilet's strip beside that end has said so already.
-      const cutEnd: FurnitureEnd | undefined = owner.item?.type === "TOILET" && clearance.where === "FRONT" && ahead === Infinity ? (low <= 1 ? "START" : "END") : undefined;
-      if (cutEnd && owner.item!.toiletType === "SQUAT" && intoWall.has(cutEnd)) continue;
+      // move the toilet along its wall. A squat toilet's or a bidet's strip beside that end has said so already.
+      const cutEnd: FurnitureEnd | undefined = (owner.item?.type === "TOILET" || owner.item?.type === "BIDET") && clearance.where === "FRONT" && ahead === Infinity ? (low <= 1 ? "START" : "END") : undefined;
+      if (cutEnd && clearanceRule(owner.item!).beside && intoWall.has(cutEnd)) continue;
       const problem = ahead !== Infinity
         ? `but a wall is ${mm(Math.max(0, ahead))} away`
         : `${mm(width)} wide, but a wall cuts ${mm(side)} off its side`;
@@ -2199,8 +2309,8 @@ function checkCollisions(plan: ResolvedPlan): void {
             : `move it ${mm(clearance.depth - face)} further from that wall, `}or seat them on the other side with STOOLS=${stoolSide.side === "FRONT" ? "BACK" : "FRONT"}.`
         : cutEnd
           ? ` Its activity space is ${mm(width)} wide, centred on it: make OFFSET ${cutEnd === "START" ? `at least ${mm(owner.item!.offset + reach.low)}` : `at most ${mm(Math.max(0, owner.item!.offset - (width - reach.high)))}`}.`
-        : owner.item?.toiletType === "SQUAT" && (clearance.where === "START" || clearance.where === "END") && ahead !== Infinity
-          ? ` A squat toilet needs room beside it to squat, ${mm(owner.item.width + 2 * clearance.depth)} wide in all, centred on it: make OFFSET ${clearance.where === "START"
+        : owner.item && clearanceRule(owner.item).beside && (clearance.where === "START" || clearance.where === "END") && ahead !== Infinity
+          ? ` ${owner.item.type === "BIDET" ? "A bidet needs room on both sides to sit astride it" : "A squat toilet needs room beside it to squat"}, ${mm(owner.item.width + 2 * clearance.depth)} wide in all, centred on it: make OFFSET ${clearance.where === "START"
             ? `at least ${mm(owner.item.offset + clearance.depth - face)}`
             : `at most ${mm(Math.max(0, owner.item.offset - (clearance.depth - face)))}`}.`
         : owner.item?.tiers && clearance.where === "FRONT" && ahead !== Infinity
@@ -2328,34 +2438,15 @@ function checkCollisions(plan: ResolvedPlan): void {
     for (let second = first + 1; second < openings.length; second += 1) {
       const a = openings[first]!;
       const b = openings[second]!;
-      if (a.side === "DIAGONAL" || b.side === "DIAGONAL") {
-        // Two openings in one diagonal: measured along it from a's start.
-        const span = Math.hypot(a.end.x - a.start.x, a.end.y - a.start.y);
-        const along = { x: (a.end.x - a.start.x) / span, y: (a.end.y - a.start.y) / span };
-        const off = (point: Point): number => Math.abs((point.x - a.start.x) * along.y - (point.y - a.start.y) * along.x);
-        if (off(b.start) > 1 || off(b.end) > 1) continue;
-        const at = (point: Point): number => (point.x - a.start.x) * along.x + (point.y - a.start.y) * along.y;
-        const shared = Math.min(span, Math.max(at(b.start), at(b.end))) - Math.max(0, Math.min(at(b.start), at(b.end)));
-        if (shared > 1) warn(plan, "OPENINGS_OVERLAP", `The ${b.type.toLowerCase()} on ${b.wall} (OFFSET ${mm(b.offset)}) overlaps the ${a.type.toLowerCase()} on ${a.wall} (OFFSET ${mm(a.offset)}) by ${mm(shared)}.`, b.location, { ...openingPlace(b, a), areas: [intersection(openingOutline(a), openingOutline(b))] });
-        continue;
-      }
-      const horizontalA = a.side === "TOP" || a.side === "BOTTOM";
-      const horizontalB = b.side === "TOP" || b.side === "BOTTOM";
-      if (horizontalA !== horizontalB) continue;
-      const fixedA = horizontalA ? a.start.y : a.start.x;
-      const fixedB = horizontalB ? b.start.y : b.start.x;
-      if (Math.abs(fixedA - fixedB) > EPSILON) continue;
-      const along = (opening: ResolvedOpening): [number, number] => {
-        const s = horizontalA ? opening.start.x : opening.start.y;
-        const e = horizontalA ? opening.end.x : opening.end.y;
-        return [Math.min(s, e), Math.max(s, e)];
-      };
-      const [as, ae] = along(a);
-      const [bs, be] = along(b);
-      const shared = Math.min(ae, be) - Math.max(as, bs);
-      if (shared > 1) {
-        warn(plan, "OPENINGS_OVERLAP", `The ${b.type.toLowerCase()} on ${b.wall} (OFFSET ${mm(b.offset)}) overlaps the ${a.type.toLowerCase()} on ${a.wall} (OFFSET ${mm(a.offset)}) by ${mm(shared)}.`, b.location, { ...openingPlace(b, a), areas: [intersection(openingOutline(a), openingOutline(b))] });
-      }
+      const span = spanAlong(a, b);
+      if (!span) continue;
+      const shared = Math.min(a.width, span[1]) - Math.max(0, span[0]);
+      if (shared <= 1) continue;
+      const window = a.type === "WINDOW" ? a : b.type === "WINDOW" ? b : undefined;
+      const other = window === a ? b : a;
+      if (window && window !== other && other.inWindow === window.location.line) continue;
+      const fix = window && other.type !== "WINDOW" ? ` ${intoWindow(plan, window, other)}` : "";
+      warn(plan, "OPENINGS_OVERLAP", `The ${b.type.toLowerCase()} on ${b.wall} (OFFSET ${mm(b.offset)}) overlaps the ${a.type.toLowerCase()} on ${a.wall} (OFFSET ${mm(a.offset)}) by ${mm(shared)}.${fix}`, b.location, { ...openingPlace(b, a), areas: [intersection(openingOutline(a), openingOutline(b))] });
     }
   }
 

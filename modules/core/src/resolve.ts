@@ -39,7 +39,8 @@ import { boxIn, insetFacing, worktopUnit } from "./worktop.js";
 import type { WorktopInset } from "./worktop.js";
 import type { LocalPoint } from "./shower.js";
 import { analyzePlan } from "./analyze.js";
-import { slideRoom } from "./sliding.js";
+import { slideRoom, slidesInFrame } from "./sliding.js";
+import { setDoorsInWindows } from "./glazing.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 import { didYouMean } from "./names.js";
@@ -313,7 +314,7 @@ function furnitureClearance(
       .map((piece) => ({ where: piece.where, depth: depths[piece.where], area: piece.area.map(({ a, d }) => at(a, d)) }));
   }
   const result: ResolvedClearance[] = [];
-  // A squat pan: the activity space's width runs on back beside it to the wall. These come first, so a side wall is
+  // A squat pan or a bidet: the activity space's width runs on back beside it to the wall. These come first, so a side wall is
   // reported where it stands, beside the pan.
   const beside = rule.beside && front > 0 ? ((rule.minWidth ?? 0) - width) / 2 : 0;
   if (beside > EPSILON && start === 0 && end === 0) {
@@ -1214,7 +1215,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const tiers = benchTiers(type, definition.tiers, undefined);
     const depth = definition.depth
       ? length(definition.depth, `${type} DEPTH`, diagnostics)
-      : tableShape === "ROUND" || ROUND_PLANTS.includes(type) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : defaultDepth(type, tiers);
+      : tableShape === "ROUND" || ROUND_PLANTS.includes(type) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : defaultDepth(type, tiers, definition);
     const edge = plotEdge(side);
     const along = edge.high - edge.low;
     const deep = edge.horizontal ? land.bounds.maxY - land.bounds.minY : land.bounds.maxX - land.bounds.minX;
@@ -1560,7 +1561,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const tiers = benchTiers(definition.furnitureType, definition.tiers, room.roomType);
     const depth = definition.depth
       ? length(definition.depth, `${definition.furnitureType} DEPTH`, diagnostics)
-      : tableShape === "ROUND" || definition.corner || ROUND_PLANTS.includes(definition.furnitureType) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : defaultDepth(definition.furnitureType, tiers);
+      : tableShape === "ROUND" || definition.corner || ROUND_PLANTS.includes(definition.furnitureType) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : defaultDepth(definition.furnitureType, tiers, definition);
     // A round top is as deep as it is wide; an oval one is longer along its wall than it is deep.
     if (tableShape === "ROUND" && Math.abs(depth - width) > EPSILON) {
       report(diagnostics, "INVALID_PARAMETER", `A ROUND TABLE is WIDTH across both ways, but its DEPTH ${mmText(depth)} differs from its WIDTH ${mmText(width)}. Leave DEPTH out, or write SHAPE=OVAL for a table longer than it is deep.`, definition.location);
@@ -1704,6 +1705,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(definition.plantType ? { plantType: definition.plantType } : {}),
       ...(definition.furnitureType === "MIRROR" && definition.tall ? { tall: true } : {}),
       ...(definition.furnitureType === "TOILET" && definition.toiletType ? { toiletType: definition.toiletType } : {}),
+      ...(definition.bidetType ? { bidetType: definition.bidetType } : {}),
+      ...(definition.boxed ? { boxed: true as const } : {}),
       ...(tiers > 1 ? { tiers } : {}),
       ...(definition.stools ? { stools: { side: definition.stools, count: definition.seats?.value ?? islandSeats(width) } } : {}),
       location: definition.location
@@ -2034,7 +2037,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const points = placed.segment ? openingPoints(placed.segment, side as WallSide, alongStart, alongStart + width) : { start: at(offset), end: at(offset + width) };
     // A garage door opens overhead, a SLIDING or POCKET one along its wall: they have no hinge and no swing.
     const swinging = definition.openingType === "DOOR" && !definition.doorType;
-    // A French window (TALL=TRUE with OPENING): its leaves swing like a door's, a pair unless LEAVES=1.
+    // The old French window (TALL=TRUE with OPENING), still read and drawn: its leaves swing like a door's, a pair unless LEAVES=1.
     const french = definition.openingType === "WINDOW" && definition.tall === true && definition.swing !== undefined;
     const pair = swinging && definition.leaves === 2;
     const leaves = french ? definition.leaves ?? 2 : pair ? 2 : undefined;
@@ -2055,6 +2058,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         ? { slide: { type: sliding, to: definition.leaves === 2 ? "BOTH" as const : definition.slide ?? "START", ...(sliding === "SLIDING" ? { face: definition.swing ?? "INWARD" } : {}) } }
         : definition.doorType ? { overhead: definition.doorType as GarageDoorType } : {}),
       ...(definition.tall && definition.openingType === "WINDOW" ? { tall: true as const } : {}),
+      ...(definition.ceiling && definition.openingType === "WINDOW" ? { ceiling: true as const } : {}),
+      ...(definition.glass && definition.openingType === "DOOR" ? { glass: true as const } : {}),
       start: points.start,
       end: points.end,
       wallThickness: 0,
@@ -2158,6 +2163,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (!existing || existing.inferred && !opening.inferred) uniqueOpenings.set(key, opening);
   }
   plan.openings = [...uniqueOpenings.values()];
+  setDoorsInWindows(plan.openings);
 
   // A SLIDING or POCKET door without SLIDE slides toward the end with more free wall beside it; START when they tie.
   const unsaid = new Set(document.definitions.filter((definition) => definition.kind === "opening" && definition.doorType && !definition.slide).map((definition) => definition.location.line));
@@ -2166,6 +2172,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (!slide || slide.to === "BOTH" || opening.inferred || !unsaid.has(opening.location.line)) continue;
     const to = slideRoom(plan, opening, slide, "END").free > slideRoom(plan, opening, slide, "START").free + 1 ? "END" : "START";
     for (const same of plan.openings) if (same.slide && same.location.line === opening.location.line) same.slide = { ...same.slide, to };
+  }
+
+  for (const opening of plan.openings) {
+    if (opening.inWindow === undefined || !opening.slide) continue;
+    const window = plan.openings.find((candidate) => candidate.type === "WINDOW" && candidate.location.line === opening.inWindow);
+    if (slidesInFrame(opening, window)) opening.slide = { ...opening.slide, inFrame: true };
   }
 
   // Connections: each physical door or opening once, with the spaces on both sides.
@@ -2497,6 +2509,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     plan.storeys!.push(resolved);
     elevation += heights[index]!;
   });
+  markDrops(plan);
   plan.totalArea = plan.storeys!.reduce((sum, storey) => sum + storey.area, 0);
   if (first.plot) plan.plot = first.plot;
   if (first.walkways) plan.walkways = first.walkways;
@@ -2504,6 +2517,24 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
 
   if (!hasErrors(diagnostics)) analyzePlan(plan, document);
   return plan;
+}
+
+/**
+ * Doors above the first storey with no floor outside: a Juliet balcony each, with a guard across it, so not a way in.
+ * When the first storey itself has no way in from outside, it is taken for a basement, and the doors above it are the
+ * entrances they were written as.
+ */
+function markDrops(plan: ResolvedPlan): void {
+  const first = plan.storeys![0]!.name;
+  const grounds = new Set([OUTSIDE, ...plan.terraces.filter((terrace) => terrace.storey === first).map((terrace) => terrace.name)]);
+  const entered = plan.connections.some((connection) => connection.storey === first && connection.rooms.some((name) => grounds.has(name)) && connection.rooms.some((name) => !grounds.has(name)));
+  if (!entered) return;
+  plan.connections = plan.connections.filter((connection) => {
+    if (connection.storey === first || connection.type !== "DOOR" || !connection.rooms.includes(OUTSIDE)) return true;
+    const doors = plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead && opening.storey === connection.storey && opening.location.line === connection.location.line);
+    for (const door of doors) door.drop = true;
+    return doors.length === 0;
+  });
 }
 
 function diagnosticKey(diagnostic: Diagnostic): string {

@@ -1,7 +1,7 @@
 VERSION 1.0
 # Bathroom furniture: a family bathroom, a WC with a squat toilet, a shower room, a sauna and two bathrooms with
 # corner baths, off one hall.
-# TOILET, SHOWER and BATHTUB belong in a BATHROOM or a WC. A BATHROOM needs a SINK and a SHOWER or a BATHTUB.
+# TOILET, BIDET, SHOWER and BATHTUB belong in a BATHROOM or a WC. A BATHROOM needs a SINK and a SHOWER or a BATHTUB.
 GRID LINES_X=[3.2m,4.6m,7m] LINES_Y=[2.4m,5.2m,7.8m]
 ROOM NAME=Hall TYPE=CIRCULATION X=[1,2] Y=[0,3]
 ROOM NAME=Bathroom TYPE=BATHROOM X=[0,1] Y=[1,2]
@@ -23,10 +23,13 @@ WINDOW WALL=WC_BOTTOM OFFSET=1.8m WIDTH=600mm
 WINDOW WALL=CornerBath_TOP OFFSET=1.8m WIDTH=800mm
 WINDOW WALL=OffsetBath_RIGHT OFFSET=600mm WIDTH=600mm
 
-# A bath along the top wall, a seated toilet beside it with its 800mm-wide activity space, a basin with a mirror
-# over it, and a washing machine. A MIRROR takes no floor: it hangs over the basin, about as wide.
-BATHTUB WALL=Bathroom_TOP OFFSET=0mm WIDTH=1.7m
-TOILET WALL=Bathroom_TOP OFFSET=2.1m WIDTH=500mm
+# A bath along the top wall, then a bidet and a seated toilet side by side, a basin with a mirror over it, and a
+# washing machine. A BIDET stands on the floor on its own foot. Both keep an 800mm-wide activity space, centred, and
+# the two may overlap; the bidet's runs back to the wall, so its neighbours stand at least 220mm away.
+# A MIRROR takes no floor: it hangs over the basin, about as wide.
+BATHTUB WALL=Bathroom_TOP OFFSET=0mm WIDTH=1.6m
+BIDET WALL=Bathroom_TOP OFFSET=1.83m WIDTH=360mm
+TOILET WALL=Bathroom_TOP OFFSET=2.45m WIDTH=500mm
 SINK WALL=Bathroom_LEFT OFFSET=100mm WIDTH=600mm DEPTH=450mm
 MIRROR WALL=Bathroom_LEFT OFFSET=100mm WIDTH=600mm
 WASHER WALL=Bathroom_BOTTOM OFFSET=1.1m WIDTH=600mm
@@ -46,6 +49,10 @@ MIRROR WALL=ShowerRoom_BOTTOM OFFSET=1.2m WIDTH=600mm
 # Corner baths stand in a room's corner, the end they name in it. QUADRANT has a curved front, PENTAGON a straight one
 # across the corner. A symmetric bath is as deep as it is wide. Each keeps a 700mm square in front of its front.
 BATHTUB WALL=CornerBath_TOP OFFSET=0mm WIDTH=1.4m QUADRANT=START
+# Beside it a wall-hung bidet, TYPE=WALL_HUNG, and a toilet, as far apart as the floor-standing pair. A wall-hung
+# toilet stands out from the wall on a box with its cistern; BOXED=TRUE puts the bidet on one too, to line them up.
+BIDET WALL=CornerBath_TOP OFFSET=1.63m WIDTH=360mm TYPE=WALL_HUNG BOXED=TRUE
+TOILET WALL=CornerBath_TOP OFFSET=2.25m WIDTH=500mm
 SINK WALL=CornerBath_BOTTOM OFFSET=800mm WIDTH=600mm DEPTH=450mm
 # With DEPTH written it is an offset bath, longer along one wall: here 1.5m by 1m, its corner at the high end.
 BATHTUB WALL=OffsetBath_TOP OFFSET=800mm WIDTH=1.5m DEPTH=1m PENTAGON=END

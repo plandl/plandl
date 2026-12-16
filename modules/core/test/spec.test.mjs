@@ -1,12 +1,16 @@
-// node --test modules/core/test/*.test.mjs (after npm run build) — the language specification and the guide.
+// node --test modules/core/test/*.test.mjs (after npm run build) — the main specification (the language and the guide) and the add-ons.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { parsePlan } from "@plandl/core/internal";
 import {
-  CORE_EXAMPLE, FURNITURE_TYPES, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_SPEC, ROOM_TYPES, SPEC_SECTIONS, SPEC_VERSION,
-  WARNING_CODES, resolvePlan, specSection
+  ADDON_DOOR_TYPES, ADDON_FURNITURE, ADDON_ROOM_TYPES, ADDONS, BIDET_TYPES, BUSH_TYPES, COMMANDS, CORE_EXAMPLE, DOOR_TYPES, FENCE_TYPES,
+  FURNITURE_TYPES, PLANDL_ADDONS, PLANDL_ADDONS_INDEX, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_MAIN, PLANDL_SPEC, ROOF_TYPES,
+  ROOM_TYPES, SPEC_SECTIONS, SPEC_VERSION, TERRACE_TYPES, TOILET_TYPES, TREE_TYPES, WARNING_CODES, parameterNames, resolvePlan, specSection,
+  warningsOf
 } from "@plandl/core/internal";
+import { MAIN_SNIPPETS, snippetsOf } from "./fixtures-main-snippets.mjs";
 
 const cli = new URL("../../cli/dist/cli.js", import.meta.url).pathname;
 
@@ -16,21 +20,94 @@ test("the language specification opens with its version and points to the guide"
   assert.match(PLANDL_GUIDE, /plandl spec, or plandl\.org\/spec\.txt/);
 });
 
-test("the language names no warning code: the guide explains them all", () => {
-  for (const code of Object.keys(WARNING_CODES)) {
-    assert.doesNotMatch(PLANDL_SPEC, new RegExp(`\\b${code}\\b`), `${code} is a warning; the language should not name it`);
-    assert.match(PLANDL_GUIDE, new RegExp(`^ {2}${code} `, "m"), `the guide's warning list lacks ${code}`);
+const has = (text, word) => new RegExp(`\\b${word}\\b`).test(text);
+const except = (all, some) => all.filter((each) => !some.includes(each));
+const mainCodes = warningsOf("main").map(([code]) => code);
+const MAIN_FURNITURE = except(FURNITURE_TYPES, ADDON_FURNITURE);
+const MAIN_ROOM_TYPES = except(ROOM_TYPES, ADDON_ROOM_TYPES);
+
+// What only the add-ons have. A new command, parameter or type is missing from the main specification until it is
+// written there or added to the add-ons (and, for a command or a parameter, here).
+const ADDON_COMMANDS = ["ROOF", "PLOT", "PLAN", "GATE", "WALKWAY", ...ADDON_FURNITURE];
+const ADDON_PARAMETERS = ["DOWN", "FENCE", "FENCE_BOTTOM", "FENCE_LEFT", "FENCE_RIGHT", "FENCE_TOP", "GABLES", "HASH", "OVER", "PITCH", "ROTATE", "STEPS"];
+const ADDON_TYPES = [...ADDON_ROOM_TYPES, ...ADDON_DOOR_TYPES, ...TERRACE_TYPES, ...ROOF_TYPES, ...TREE_TYPES, ...BUSH_TYPES];
+
+test("the main specification is the language and the guide, and stays within its budget", () => {
+  assert.equal(PLANDL_MAIN, `${PLANDL_SPEC}\n${PLANDL_GUIDE}`);
+  const bytes = Buffer.byteLength(PLANDL_MAIN);
+  assert.ok(bytes <= 80000, `the main specification is ${bytes} bytes; keep it under 80000: is the new feature an add-on?`);
+});
+
+test("the main specification and the core's text name nothing that only an add-on explains", () => {
+  const core = PLANDL_CORE.slice(0, PLANDL_CORE.indexOf("\nSECTIONS\n"));
+  const codes = except(Object.keys(WARNING_CODES), mainCodes);
+  assert.ok(codes.includes("PLOT_NO_GATE") && codes.includes("CARPORT_TOO_SMALL") && codes.includes("PLAN_WARNINGS"));
+  for (const word of [...ADDON_COMMANDS, ...ADDON_PARAMETERS, ...ADDON_TYPES, ...codes]) {
+    for (const [name, text] of [["main specification", PLANDL_MAIN], ["core", core]]) assert.ok(!has(text, word), `the ${name} names ${word}, an add-on's`);
+    assert.ok(has(PLANDL_ADDONS, word), `the add-ons do not explain ${word}`);
+  }
+  for (const word of ["carports?", "garages?", "cars?", "roofs?", "eaves", "gardens?", "plots?", "fences?", "gates?", "walkways", "trees?", "bush(es)?", "flowers?", "barbecues?", "pools?", "sites?"]) {
+    assert.doesNotMatch(PLANDL_MAIN, new RegExp(`\\b${word}\\b`, "i"), `the main specification speaks of ${word}`);
   }
 });
 
-test("both parts list every room type and furniture type", () => {
-  for (const type of ROOM_TYPES) {
-    assert.match(PLANDL_SPEC, new RegExp(`\\b${type}\\b`));
+test("every command, parameter, type and warning of the language is explained in the main specification or an add-on", () => {
+  for (const command of except(COMMANDS, ADDON_COMMANDS)) assert.ok(has(PLANDL_SPEC, command), `the language lacks ${command}`);
+  for (const name of except(parameterNames(), ADDON_PARAMETERS)) assert.ok(has(PLANDL_MAIN, name), `the main specification lacks ${name}`);
+  for (const type of [...except(DOOR_TYPES, ADDON_DOOR_TYPES), ...TOILET_TYPES, ...BIDET_TYPES]) assert.ok(has(PLANDL_SPEC, type), `the language lacks ${type}`);
+  for (const type of FENCE_TYPES) assert.ok(has(PLANDL_ADDONS, type));
+  const explained = new Set(["main", ...Object.keys(ADDONS)].flatMap((part) => warningsOf(part).map(([code]) => code)));
+  assert.deepEqual(except(Object.keys(WARNING_CODES), [...explained]), []);
+});
+
+test("the language names no warning code: the guide explains the main ones, each add-on its own", () => {
+  for (const code of Object.keys(WARNING_CODES)) assert.ok(!has(PLANDL_SPEC, code), `${code} is a warning; the language should not name it`);
+  for (const code of mainCodes) assert.match(PLANDL_GUIDE, new RegExp(`^ {2}${code} `, "m"), `the guide's warning list lacks ${code}`);
+  for (const id of Object.keys(ADDONS)) {
+    const chapter = blocks(PLANDL_ADDONS).find((block) => block.startsWith(`ADD-ON: ${ADDONS[id].heading}\n`));
+    assert.ok(chapter, `addons.txt lacks ${id}`);
+    for (const [code, text] of warningsOf(id)) assert.ok(chapter.includes(`  ${code.padEnd(23)} ${text}`), `${id} lacks ${code}`);
+  }
+});
+
+test("both parts list every room type and furniture type but the add-ons', which their chapters list", () => {
+  for (const type of MAIN_ROOM_TYPES) {
+    assert.ok(has(PLANDL_SPEC, type));
     assert.match(PLANDL_GUIDE, new RegExp(`^ {2}${type} `, "m"), `the guide's room-type rules lack ${type}`);
   }
-  assert.match(PLANDL_SPEC, new RegExp(`^- Furniture types: ${FURNITURE_TYPES.join(", ")}\\.$`, "m"));
+  for (const type of ADDON_ROOM_TYPES) assert.match(PLANDL_ADDONS, new RegExp(`^ {2}${type} `, "m"));
+  assert.match(PLANDL_SPEC, new RegExp(`^- Furniture types: ${MAIN_FURNITURE.join(", ")}\\.$`, "m"));
   for (const type of FURNITURE_TYPES) {
-    assert.match(PLANDL_GUIDE, new RegExp(`^ {2}${type} +depth `, "m"), `the guide's furniture table lacks ${type}`);
+    const [name, text] = ADDON_FURNITURE.includes(type) ? ["add-ons", PLANDL_ADDONS] : ["guide", PLANDL_GUIDE];
+    assert.match(text, new RegExp(`^ {2}${type} +depth `, "m"), `the ${name}' furniture table lacks ${type}`);
+    assert.match(text, new RegExp(`^ {2}${type} +\\d+mm `, "m"), `the ${name}' clearances lack ${type}`);
+  }
+});
+
+/** A plan's diagnostics, as "severity CODE: message". */
+function diagnosticsOf(source) {
+  const parsed = parsePlan(source);
+  return resolvePlan(parsed.document, parsed.diagnostics).diagnostics.map(({ severity, code, message }) => `${severity} ${code}: ${message}`);
+}
+
+test("every example in the main specification checks with no warnings in a plan that has its rooms", () => {
+  const snippets = snippetsOf(PLANDL_MAIN);
+  assert.ok(snippets.length >= 15);
+  for (const snippet of snippets) {
+    const first = snippet.split("\n")[0];
+    assert.ok(MAIN_SNIPPETS[first], `write a plan for the example "${first}" in fixtures-main-snippets.mjs`);
+    for (const source of [MAIN_SNIPPETS[first](snippet)].flat()) assert.deepEqual(diagnosticsOf(`VERSION 1.0\n${source}`), [], first);
+  }
+});
+
+test("homes written from the main specification alone check with no warnings", () => {
+  const directory = new URL("main-only/", import.meta.url);
+  const homes = readdirSync(directory).filter((name) => name.endsWith(".plandl"));
+  assert.ok(homes.length >= 3);
+  for (const name of homes) {
+    const source = readFileSync(new URL(name, directory), "utf8");
+    for (const word of [...ADDON_COMMANDS, ...ADDON_PARAMETERS]) assert.ok(!new RegExp(`(^| )${word}[ =]`, "m").test(source), `${name} uses ${word}, an add-on's`);
+    assert.deepEqual(diagnosticsOf(source), [], name);
   }
 });
 
@@ -49,7 +126,10 @@ function fail(...args) {
 test("plandl spec prints the core, guide the guide's index, a section by id, and --all the whole text", () => {
   assert.equal(run("spec"), PLANDL_CORE);
   assert.equal(run("guide"), PLANDL_GUIDE_INDEX);
-  assert.equal(run("spec", "--all"), `${PLANDL_SPEC}\n${PLANDL_GUIDE}`);
+  assert.equal(run("spec", "--main"), PLANDL_MAIN);
+  assert.equal(run("spec", "--addons"), PLANDL_ADDONS_INDEX);
+  assert.equal(run("spec", "--addons", "--all"), PLANDL_ADDONS);
+  assert.equal(run("spec", "--all"), `${PLANDL_MAIN}\n${PLANDL_ADDONS}`);
   assert.equal(run("guide", "--all"), PLANDL_GUIDE);
   assert.equal(run("spec", "furniture"), specSection("furniture").text);
   assert.equal(run("spec", "--section", "storeys-stairs"), specSection("storeys-stairs").text);
@@ -64,6 +144,10 @@ test("plandl spec names the sections when it is given an unknown one", () => {
   }
   assert.equal(fail("spec", "grid", "--all").status, 2);
   assert.equal(fail("spec", "--bogus").status, 2);
+  assert.equal(fail("spec", "--main", "--all").status, 2);
+  assert.equal(fail("spec", "--main", "--addons").status, 2);
+  assert.equal(fail("spec", "roofs", "--addons").status, 2);
+  assert.equal(fail("guide", "--main").status, 2);
 });
 
 // Agents, the skill and plandl.com's MCP server name these ids: a section may be added, never renamed or removed.
@@ -82,36 +166,41 @@ test("section ids are stable, unique and plain", () => {
 test("every section is reachable from the core's index and through the API and the CLI", () => {
   for (const entry of SPEC_SECTIONS) {
     assert.equal(specSection(entry.id), entry);
-    assert.ok(PLANDL_CORE.includes(`\n- ${entry.id} (${(entry.bytes / 1000).toFixed(1)} KB): ${entry.summary}\n`), `the core's index lacks ${entry.id}`);
+    const addon = !entry.parts.includes("addon") ? "" : entry.parts.length === 1 ? "add-on, " : "part add-on, ";
+    assert.ok(PLANDL_CORE.includes(`\n- ${entry.id} (${addon}${(entry.bytes / 1000).toFixed(1)} KB): ${entry.summary}\n`), `the core's index lacks ${entry.id}`);
     assert.ok(entry.text.startsWith(`PlanDL ${SPEC_VERSION}, section ${entry.id}: ${entry.title} (`));
     assert.equal(entry.bytes, Buffer.byteLength(entry.text));
     assert.equal(run("spec", entry.id), entry.text);
     if (entry.parts.includes("guide")) assert.ok(PLANDL_GUIDE_INDEX.includes(`\n- ${entry.id} (`), `the guide's index lacks ${entry.id}`);
+    assert.equal(PLANDL_ADDONS_INDEX.includes(`\n- ${entry.id} (`), entry.parts.includes("addon"));
   }
   assert.equal(specSection("nope"), undefined);
 });
 
 /** A text's blocks: each heading line with the text under it, up to the next heading. */
-const HEADING = /\n\n(?=[A-Z][A-Z ,()&-]+\n)/;
+const HEADING = /\n\n(?=[A-Z][A-Z ,()&:-]+\n)/;
 const blocks = (text) => text.replace(/\n$/, "").split(HEADING);
 
-test("the sections divide the language and the guide between them: nothing is lost in the split", () => {
+test("the sections divide the language, the guide and the add-ons between them: nothing is lost in the split", () => {
   // The whole texts are a title and an introduction, then their blocks; the sections hold those blocks, each once.
   const language = blocks(PLANDL_SPEC).slice(1);
   const guide = blocks(PLANDL_GUIDE).slice(1);
+  const addons = blocks(PLANDL_ADDONS).slice(1);
+  assert.equal(addons.length, Object.keys(ADDONS).length);
   assert.equal(language[0].split("\n")[0], "VERSION");
   assert.equal(guide[0].split("\n")[0], "WORKFLOW");
   const inSections = SPEC_SECTIONS.flatMap((entry) => blocks(entry.text).slice(1));
-  assert.deepEqual([...inSections].sort(), [...language, ...guide].sort());
-  // Every line of both texts, but their titles and introductions, is in some section.
+  assert.deepEqual([...inSections].sort(), [...language, ...guide, ...addons].sort());
+  // Every line of the three texts, but their titles and introductions, is in some section.
   const sectionLines = new Set(SPEC_SECTIONS.flatMap((entry) => entry.text.split("\n")));
-  for (const text of [language, guide].map((parts) => parts.join("\n\n"))) {
+  for (const text of [language, guide, addons].map((parts) => parts.join("\n\n"))) {
     for (const line of text.split("\n")) assert.ok(sectionLines.has(line), `no section holds: ${line}`);
   }
-  // A section with both parts gives the language first.
-  for (const entry of SPEC_SECTIONS.filter((each) => each.parts.length === 2)) {
-    const headings = blocks(entry.text).slice(1).map((block) => block.split("\n")[0]);
-    assert.ok(language.some((block) => block.startsWith(`${headings[0]}\n`)), `${entry.id} should open with the language`);
+  // A section gives the language first, then the guide, then the add-ons.
+  for (const entry of SPEC_SECTIONS) {
+    const order = blocks(entry.text).slice(1).map((block) => (language.includes(block) ? "language" : guide.includes(block) ? "guide" : "addon"));
+    assert.deepEqual([...new Set(order)], entry.parts);
+    assert.deepEqual(order, [...order].sort((a, b) => entry.parts.indexOf(a) - entry.parts.indexOf(b)), `${entry.id} mixes its parts`);
   }
 });
 
@@ -120,10 +209,10 @@ test("the core stays small and holds what a simple plan needs", () => {
   assert.ok(bytes <= 15000, `the core is ${bytes} bytes; keep it under 15000 and move detail to a section`);
   assert.ok(bytes >= 6000, `the core is ${bytes} bytes: too little to write a plan from`);
   assert.ok(PLANDL_CORE.startsWith(`PlanDL ${SPEC_VERSION} core\n\n`));
-  // Every line a plan can hold, with its parameters, and the workflow, verbatim.
+  // Every line of an ordinary home, with its parameters, and the workflow, verbatim.
   assert.ok(PLANDL_CORE.includes(blocks(specSection("syntax").text).at(-1)));
   assert.ok(PLANDL_CORE.includes(blocks(specSection("workflow").text).at(-1)));
-  for (const type of [...ROOM_TYPES, ...FURNITURE_TYPES]) assert.match(PLANDL_CORE, new RegExp(`\\b${type}\\b`));
+  for (const type of [...MAIN_ROOM_TYPES, ...MAIN_FURNITURE]) assert.match(PLANDL_CORE, new RegExp(`\\b${type}\\b`));
   assert.ok(PLANDL_CORE.includes(CORE_EXAMPLE));
 });
 

@@ -6,11 +6,17 @@ import {
   DOOR_LEAF_THICKNESS,
   doorFrame,
   openingLeaves,
+  glassSpans,
+  MIN_FANLIGHT,
+  spanAlong,
   SLIDING_DOOR_REACH,
   slidingLeaves,
   FENCE_POST_SPACING,
   FURNITURE_HEIGHTS,
   HOOD_BOTTOM,
+  BIDET,
+  BIDET_BOTTOM,
+  bidetFrame,
   HOOKS_HEM,
   HEIGHT_DEFINITIONS,
   isDiagonal,
@@ -648,6 +654,13 @@ function openingsIn(wall: ResolvedWall, openings: ResolvedOpening[]): Array<{ fr
   return found.sort((x, y) => x.from - y.from);
 }
 
+/** One stretch of an opening, from `from` to `to` mm along it. */
+function stretch(opening: ResolvedOpening, [from, to]: [number, number]): { start: Point; end: Point } {
+  const { along } = direction(opening);
+  const at = (a: number): Point => ({ x: opening.start.x + along.x * a, y: opening.start.y + along.y * a });
+  return { start: at(from), end: at(to) };
+}
+
 /** A wall's polygon between two distances from its start. */
 /**
  * For a wall piece or join with the outer walls' render on its sides: the inside plaster, and the middles of the side
@@ -756,6 +769,7 @@ const FURNITURE_MATERIALS: Readonly<Record<FurnitureType, Material>> = {
   TABLE: "wood",
   ISLAND: "wood",
   TOILET: "sanitary",
+  BIDET: "sanitary",
   SHOWER: "glass",
   BATHTUB: "sanitary",
   WARDROBE: "wood",
@@ -912,45 +926,83 @@ const WINDOW_FRAME_DEPTH = 70;
 /**
  * A window: its frame round the glass, upright glazing bars about every 900mm, a stone sill outside and a board inside.
  * `part` makes a box in the opening's frame: `a` along it, `d` from its grid line into the room, `z` from the floor.
+ * `from` to `to` is the stretch of the opening it fills, all of it without a door set into it; `ends` says which of the
+ * two is the window's own end, at the wall, and not a door's side. The glass over doors set into it names them in
+ * `over`: its glazing bars carry on up from their sides, and it has no sill.
  */
 function windowParts(
   part: (material: Material, a0: number, a1: number, d0: number, d1: number, z0: number, z1: number, form?: Form) => Part,
-  width: number,
+  [from, to]: [number, number],
   middle: number,
   faces: { inside: number; outside: number },
-  heights: { sill: number; head: number }
+  heights: { sill: number; head: number },
+  { ends = [true, true], over }: { ends?: [boolean, boolean]; over?: ReadonlyArray<[number, number]> } = {}
 ): Part[] {
   const { sill, head } = heights;
+  const width = to - from;
   const bar = Math.min(WINDOW_BAR, width / 6, (head - sill) / 6);
   const half = Math.min(WINDOW_FRAME_DEPTH, faces.inside + faces.outside) / 2;
   const d0 = middle - half;
   const d1 = middle + half;
-  const lights = Math.max(1, Math.round(width / 900));
+  const edges = [from, ...(over ?? []).flat().filter((a) => a > from + 1 && a < to - 1).sort((a, b) => a - b), to];
+  const bars = edges.slice(1).flatMap((edge, k) => {
+    const start = edges[k]!;
+    const lights = Math.max(1, Math.round((edge - start) / 900));
+    return Array.from({ length: lights }, (_, light) => start + (edge - start) * (light + 1) / lights);
+  }).slice(0, -1);
   const parts: Part[] = [
-    part("pane", bar, width - bar, middle - 4, middle + 4, sill + bar, head - bar),
-    part("frame", 0, width, d0, d1, sill, sill + bar),
-    part("frame", 0, width, d0, d1, head - bar, head),
-    part("frame", 0, bar, d0, d1, sill + bar, head - bar),
-    part("frame", width - bar, width, d0, d1, sill + bar, head - bar)
+    part("pane", from + bar, to - bar, middle - 4, middle + 4, sill + bar, head - bar),
+    part("frame", from, to, d0, d1, sill, sill + bar),
+    part("frame", from, to, d0, d1, head - bar, head),
+    part("frame", from, from + bar, d0, d1, sill + bar, head - bar),
+    part("frame", to - bar, to, d0, d1, sill + bar, head - bar)
   ];
-  for (let k = 1; k < lights; k += 1) {
-    const a = width * k / lights;
+  for (const a of bars) {
     parts.push(part("frame", a - bar / 2, a + bar / 2, d0, d1, sill + bar, head - bar));
   }
-  if (sill > 0) {
-    parts.push(part("stone", -30, width + 30, -faces.outside - 45, d0, sill - 30, sill + 5));
-    parts.push(part("frame", -20, width + 20, d1, faces.inside + 25, sill - 20, sill + 15));
+  if (sill > 0 && !over) {
+    // At a door set into the window the sill and the board stop: they lap the wall only at the window's own ends.
+    parts.push(part("stone", from - (ends[0] ? 30 : 0), to + (ends[1] ? 30 : 0), -faces.outside - 45, d0, sill - 30, sill + 5));
+    parts.push(part("frame", from - (ends[0] ? 20 : 0), to + (ends[1] ? 20 : 0), d1, faces.inside + 25, sill - 20, sill + 15));
   }
   return parts;
 }
 
-/** A French window's leaf: its frame's face width and depth, and the threshold it shuts onto, mm. */
+/** A glass leaf: its frame's face width, a SLIDING one's, which laps the door's frame and carries its pull, and how thick its glass is, mm. */
+const GLASS_LEAF_BAR = 70;
+const GLASS_SLIDING_BAR = 120;
+const GLASS_PANE = 8;
+
+/**
+ * A glass door's leaf (GLASS=TRUE): a frame round a pane one sees through and the sun shines through, with a deeper
+ * rail at the bottom. It fills the box a solid leaf would.
+ */
+function glassLeaf(
+  part: (material: Material, a0: number, a1: number, d0: number, d1: number, z0: number, z1: number, form?: Form) => Part,
+  [a0, a1]: [number, number],
+  [d0, d1]: [number, number],
+  [z0, z1]: [number, number],
+  face = GLASS_LEAF_BAR
+): Part[] {
+  const bar = Math.min(face, (a1 - a0) / 5);
+  const middle = (d0 + d1) / 2;
+  const kick = Math.max(bar, GLASS_LEAF_BAR * 1.6);
+  return [
+    part("pane", a0 + bar, a1 - bar, middle - GLASS_PANE / 2, middle + GLASS_PANE / 2, z0 + kick, z1 - bar),
+    part("frame", a0, a1, d0, d1, z0, z0 + kick),
+    part("frame", a0, a1, d0, d1, z1 - bar, z1),
+    part("frame", a0, a0 + bar, d0, d1, z0 + kick, z1 - bar),
+    part("frame", a1 - bar, a1, d0, d1, z0 + kick, z1 - bar)
+  ];
+}
+
+/** An old French window's leaf: its frame's face width and depth, and the threshold it shuts onto, mm. */
 const FRENCH_LEAF_BAR = 70;
 const FRENCH_LEAF_DEPTH = 60;
 const FRENCH_THRESHOLD = 20;
 
 /**
- * A French window (TALL=TRUE with OPENING): a fixed frame round the opening, a jamb each side, a head and a low
+ * The old French window (WINDOW TALL=TRUE with OPENING), which a glass DOOR replaces: a fixed frame round the opening, a jamb each side, a head and a low
  * threshold, and its glazed leaves, which open and shut as a house door's leaf does. Each leaf is a `door` solid of its
  * own, named `<id>:leaf:<n>`, hung on the jamb `openingLeaves` gives it, with a lever handle inside at its free edge;
  * a pair's leaves meet in the middle and open together (doorGroup). Shut, they stand in the middle of the wall.
@@ -1044,8 +1096,10 @@ function slidingDoor(
   const leaves = slidingLeaves(opening);
   const { along } = direction(opening);
   const solids: Array<Omit<Solid, "storey">> = [];
-  const top = pocket ? head - jamb : head;
-  if (!pocket && ceiling > head + SLIDING_RAIL.over + 5) {
+  // In a window's frame the leaf runs on tracks in it, under its head, and needs no rail on the wall.
+  const railed = !pocket && !opening.slide!.inFrame && ceiling > head + SLIDING_RAIL.over + 5;
+  const top = pocket ? head - jamb : opening.slide!.inFrame ? head - 5 : head;
+  if (railed) {
     const ends = leaves.flatMap((leaf) => [...leaf.closed, ...leaf.open]);
     const face = out > 0 ? opening.faces.inside : -opening.faces.outside;
     const [d0, d1] = [face, face + out * SLIDING_DOOR_REACH].sort((a, b) => a - b) as [number, number];
@@ -1057,8 +1111,10 @@ function slidingDoor(
     const way = leaf.to === "START" ? -1 : 1;
     const [a0, a1] = leaf.closed;
     const [d0, d1] = leaf.across;
-    const parts: Part[] = [part("door", a0, a1, d0, d1, pocket ? 0 : 10, top, { shape: "rounded", radius: 4 })];
-    if (!pocket && ceiling > head + SLIDING_RAIL.over + 5) {
+    const parts: Part[] = opening.glass
+      ? glassLeaf(part, [a0, a1], [d0, d1], [pocket ? 0 : 10, top], pocket ? GLASS_LEAF_BAR : GLASS_SLIDING_BAR)
+      : [part("door", a0, a1, d0, d1, pocket ? 0 : 10, top, { shape: "rounded", radius: 4 })];
+    if (railed) {
       // Two hangers up to the rail, on the face away from the wall.
       const face = out > 0 ? d1 : d0;
       const [h0, h1] = [face, face + out * 8].sort((a, b) => a - b) as [number, number];
@@ -1066,7 +1122,7 @@ function slidingDoor(
     }
     // A bar pull on the face of a SLIDING leaf, and a flush pull where the bar would strike the wall.
     const leading = leaf.to === "START" ? a1 : a0;
-    const pull = leading + way * (pocket ? 25 : jamb + 60);
+    const pull = leading + way * (pocket ? 25 : jamb + (opening.glass ? 35 : 60));
     for (const side of [-1, 1]) {
       const face = side > 0 ? d1 : d0;
       const bar = !pocket && side === out;
@@ -1534,10 +1590,18 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
           add({ id: `wall:${storey.name ?? ""}:${wallIndex}${suffix}${part > 0 ? `~${part}` : ""}`, kind: "wall", material: "wall-top", sides, ...faces(sides, footprint), ...lining(footprint), ...(bottom > L ? { under: "inner-wall" as Material } : {}), storey: index, footprint, bottom, top: height });
         });
       };
-      for (const [cut, { from, to, opening }] of openingsIn(wall, openings).entries()) {
+      // A door set into a window is cut through by it: the window's head is over it, and no wall stands under it.
+      for (const [cut, { from, to, opening }] of openingsIn(wall, openings.filter((candidate) => candidate.inWindow === undefined)).entries()) {
         if (from > cursor + EPSILON) piece(`:${cut}`, cursor, from, L, top);
-        if (opening.type === "WINDOW" && !opening.tall) piece(`:${cut}:sill`, from, to, L, L + heights.sill);
-        const head = opening.type === "WINDOW" ? heights.head : opening.type === "DOOR" ? heights.door : heights.opening;
+        if (opening.type === "WINDOW" && !opening.tall) {
+          if (opening.doors) {
+            glassSpans(opening).forEach((span, k) => {
+              const [low, high] = spanAlong(wall, stretch(opening, span))!;
+              if (Math.min(to, high) - Math.max(from, low) > EPSILON) piece(`:${cut}:sill${k > 0 ? `~${k}` : ""}`, Math.max(from, low), Math.min(to, high), L, L + heights.sill);
+            });
+          } else piece(`:${cut}:sill`, from, to, L, L + heights.sill);
+        }
+        const head = opening.type === "WINDOW" ? windowGlass(opening, heights).head : opening.type === "DOOR" ? heights.door : heights.opening;
         piece(`:${cut}:head`, from, to, L + head, top);
         cursor = Math.max(cursor, to);
       }
@@ -1598,12 +1662,23 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
           grip: { footprint: frame(0, width, face - GARAGE_DOOR_PANEL - 30, face), bottom: L, top: L + heights.door }
         });
       } else if (opening.type === "WINDOW") {
-        if (index === 0) spills.push({ footprint: frame(width + GLOW_SPREAD, -GLOW_SPREAD, -opening.faces.outside - 20, -opening.faces.outside - 20 - GLOW_DEPTH), storey: index, window: `window${line}`, floor: L });
         const glass = windowGlass(opening, heights);
+        // Filled by its doors, it has glass only over them, if any.
+        const filled = opening.doors !== undefined && glassSpans(opening).length === 0;
+        const fanlight = opening.doors !== undefined && glass.head - heights.door >= MIN_FANLIGHT;
+        if (index === 0 && (!filled || fanlight)) spills.push({ footprint: frame(width + GLOW_SPREAD, -GLOW_SPREAD, -opening.faces.outside - 20, -opening.faces.outside - 20 - GLOW_DEPTH), storey: index, window: `window${line}${filled ? ":over" : ""}`, floor: L });
         if (opening.leaves) {
           for (const solid of frenchWindow(opening, part, frame, width, middle, glass.head, L, `window${line}`)) add({ ...solid, storey: index });
         } else {
-          add({ id: `window${line}`, kind: "window", material: "glass", storey: index, footprint: frame(0, width, middle - 12, middle + 12), bottom: L + glass.sill, top: L + glass.head, parts: windowParts(part, width, middle, opening.faces, glass) });
+          const pane = (suffix: string, span: [number, number], sill: number, head: number): void =>
+            add({ id: `window${line}${suffix}`, kind: "window", material: "glass", storey: index, footprint: frame(span[0], span[1], middle - 12, middle + 12), bottom: L + sill, top: L + head, parts: windowParts(part, span, middle, opening.faces, { sill, head }, suffix === ":over" ? { over: opening.doors! } : { ends: [span[0] <= 1, span[1] >= width - 1] }) });
+          if (!opening.doors) pane("", [0, width], glass.sill, glass.head);
+          else {
+            // Beside the doors set into it, the glass as high as they are; over them, when it is higher, a row of its own.
+            const over = fanlight ? heights.door : glass.head;
+            glassSpans(opening).forEach((span, k) => pane(k > 0 ? `~${k}` : "", span, glass.sill, over));
+            if (over < glass.head) pane(":over", [0, width], over, glass.head);
+          }
         }
         if (opening.curtains) {
           // The curtains hang in the floor the plan gives them: their span along the opening, from the inside face.
@@ -1634,11 +1709,13 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         // covers the joint between frame and wall on each cased face, leaving a little of the frame showing. The jambs'
         // blocks stay the frame alone, so walking past a door meets what it met before; the casing is drawn as parts.
         const jamb = doorFrame(width);
-        const d0 = middle - thickness / 2;
-        const d1 = middle + thickness / 2;
+        // Set into a window, its frame is the window's, as deep as that, and no casing laps the glass beside it.
+        const deep = opening.inWindow === undefined ? thickness : Math.min(thickness, WINDOW_FRAME_DEPTH);
+        const d0 = middle - deep / 2;
+        const d1 = middle + deep / 2;
         const reveal = Math.min(CASING_REVEAL, jamb / 2);
         const spring = heights.door - jamb + reveal;
-        const cased = casedFaces(opening, walls);
+        const cased = opening.inWindow === undefined ? casedFaces(opening, walls) : [];
         const obstacles = [...walls.map((wall) => wallPoints(wall)), ...joins.map((join) => join.square)];
         const trim = (a0: number, a1: number, z0: number, z1: number): Part[] => casing(frame, opening.faces, cased, obstacles, L, a0, a1, z0, Math.min(z1, top - L));
         add({
@@ -1653,6 +1730,27 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
           id: `door${line}:head`, kind: "door", material: "frame", storey: index, footprint: frame(jamb, width - jamb, d0, d1), bottom: L + heights.door - jamb, top: L + heights.door,
           parts: [part("frame", jamb, width - jamb, d0, d1, heights.door - jamb, heights.door), ...trim(jamb - reveal - CASING_WIDTH, width - jamb + reveal + CASING_WIDTH, spring, spring + CASING_WIDTH)]
         });
+        const window = opening.inWindow === undefined ? undefined : openings.find((candidate) => candidate.type === "WINDOW" && candidate.location.line === opening.inWindow);
+        if (window?.ceiling) {
+          // Too little glass over the door to glaze: its frame runs up to the ceiling.
+          const rise = windowGlass(window, heights).head - heights.door;
+          if (rise > 0 && rise < MIN_FANLIGHT) add({ id: `door${line}:over`, kind: "door", material: "frame", storey: index, footprint: frame(0, width, d0, d1), bottom: L + heights.door, top: L + heights.door + rise });
+        }
+        // A door over a drop has a guard across it outside, as a tall window has: the window's own, when it is in one.
+        if (opening.drop && !window?.tall) {
+          add({ id: `door${line}:guard`, kind: "railing", material: "railing", storey: index, footprint: frame(0, width, -opening.faces.outside - 45, -opening.faces.outside - 5), bottom: L, top: L + RAILING_HEIGHT });
+        }
+        // The house's light falls out through a glass door as through a window; one in a window shares the window's, unless
+        // it fills the window.
+        const shares = window !== undefined && (glassSpans(window).length > 0 || windowGlass(window, heights).head - heights.door >= MIN_FANLIGHT);
+        if (opening.glass && index === 0 && !shares) {
+          const { inside: near, outside: far } = opening.faces;
+          const inward = openingInward(opening);
+          const indoors = (d: number): boolean => allSpaces(storey.part).some((space) => space.type !== "TERRACE" && spaceContains(space, { x: (opening.start.x + opening.end.x) / 2 + inward.x * d, y: (opening.start.y + opening.end.y) / 2 + inward.y * d }));
+          const [front, back] = [indoors(near + 300), indoors(-far - 300)];
+          if (front && !back) spills.push({ footprint: frame(width + GLOW_SPREAD, -GLOW_SPREAD, -far - 20, -far - 20 - GLOW_DEPTH), storey: index, window: `door${line}`, floor: L });
+          else if (back && !front) spills.push({ footprint: frame(-GLOW_SPREAD, width + GLOW_SPREAD, near + 20, near + 20 + GLOW_DEPTH), storey: index, window: `door${line}`, floor: L });
+        }
         if (opening.slide) {
           for (const solid of slidingDoor(opening, part, frame, jamb, heights.door, top - L, L, `door${line}`)) add({ ...solid, storey: index });
           continue;
@@ -1665,9 +1763,13 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         leaves.forEach((hung, k) => {
           const hingeAtEnd = hung.closed.x * along.x + hung.closed.y * along.y < 0;
           const [a0, a1] = hingeAtEnd ? [width - jamb - hung.width, width - jamb] : [jamb, jamb + hung.width];
-          const handle = hingeAtEnd ? a0 + 70 : a1 - 70;
+          // A lever stands on the leaf 70mm in from its edge; on a glass one, in the middle of its frame.
+          const grasp = opening.glass ? Math.min(GLASS_LEAF_BAR, hung.width / 5) / 2 : 70;
+          const handle = hingeAtEnd ? a0 + grasp : a1 - grasp;
           const toward = hingeAtEnd ? 1 : -1;
-          const parts: Part[] = [part("door", a0, a1, middle - leaf, middle + leaf, 0, heights.door - jamb, { shape: "rounded", radius: 4 })];
+          const parts: Part[] = opening.glass
+            ? glassLeaf(part, [a0, a1], [middle - leaf, middle + leaf], [0, heights.door - jamb])
+            : [part("door", a0, a1, middle - leaf, middle + leaf, 0, heights.door - jamb, { shape: "rounded", radius: 4 })];
           for (const side of [-1, 1]) {
             const near = middle + side * leaf;
             const far = middle + side * (leaf + 12);
@@ -1822,6 +1924,16 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       } else if (item.type === "TOILET" && item.toiletType === "SQUAT") {
         // A squat pan set in the floor, under its flush cistern high on the wall: the solid reaches up to the cistern.
         add({ id: `furniture${line}`, kind: "furniture", material: "sanitary", storey: index, footprint, bottom: L, top: Math.max(...parts.map((part) => part.top)), parts });
+      } else if (item.type === "BIDET") {
+        // On its foot, or hung just off the floor: light passes under that one, and nobody walks through it.
+        const bottom = item.bidetType === "WALL_HUNG" ? L + BIDET_BOTTOM : L;
+        if (item.boxed) {
+          // Hung on a frame boxed in against the wall and finished like it.
+          const frame = LocalFrame.of(item, L);
+          const { a0, a1, depth } = bidetFrame(item.width, item.depth);
+          add({ id: `furniture${line}:frame`, kind: "furniture", material: "inner-wall", storey: index, footprint: [frame.at(a0, 0), frame.at(a1, 0), frame.at(a1, depth), frame.at(a0, depth)], bottom: L, top: L + BIDET.frame.height });
+          add({ id: `furniture${line}`, kind: "furniture", material: "sanitary", storey: index, footprint: [frame.at(0, depth), frame.at(item.width, depth), frame.at(item.width, item.depth), frame.at(0, item.depth)], bottom, top: L + height, parts });
+        } else add({ id: `furniture${line}`, kind: "furniture", material: "sanitary", storey: index, footprint, bottom, top: L + height, parts });
       } else if (item.type === "WALL_CABINET") {
         // Hung on the wall over the worktop: the floor and the counter under it are free.
         add({ id: `furniture${line}`, kind: "furniture", material: "wood", storey: index, footprint, bottom: L + WALL_CABINET_BOTTOM, top: L + Math.min(height, ceiling), parts });
@@ -1839,7 +1951,8 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         add({ id: `furniture${line}`, kind: "furniture", material: FURNITURE_MATERIALS[item.type], storey: index, footprint, bottom: L, top: L + height, parts });
       }
       const nightstands = item.nightstands?.length ?? 0;
-      attachedParts(item).forEach((partFootprint, partIndex) => {
+      // A bidet's box is drawn whole above.
+      (item.type === "BIDET" ? [] : attachedParts(item)).forEach((partFootprint, partIndex) => {
         const nightstand = partIndex < nightstands;
         add({
           id: `furniture${line}:${nightstand ? "nightstand" : "wing"}:${partIndex}`,

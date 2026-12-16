@@ -29,7 +29,7 @@ test("TALL=TRUE marks the window; FALSE and no TALL leave it out", () => {
 
 test("TALL takes TRUE or FALSE, and only on a WINDOW", () => {
   const bad = resolve(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=YES"));
-  assert.ok(bad.diagnostics.some((diagnostic) => diagnostic.severity === "error" && diagnostic.message.includes("TALL") && diagnostic.message.includes("TRUE or FALSE")));
+  assert.ok(bad.diagnostics.some((diagnostic) => diagnostic.severity === "error" && diagnostic.message.includes("TALL") && diagnostic.message.includes("TRUE, CEILING or FALSE")));
   const door = resolve(plan("DOOR BETWEEN=[OUTSIDE,Living] SIDE=TOP WIDTH=900mm TALL=TRUE"));
   assert.ok(door.diagnostics.some((diagnostic) => diagnostic.severity === "error" && diagnostic.message.includes("TALL")));
 });

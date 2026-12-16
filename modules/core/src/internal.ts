@@ -19,6 +19,7 @@ export * from "./names.js";
 export * from "./units.js";
 export * from "./half.js";
 export * from "./leaves.js";
+export * from "./glazing.js";
 export * from "./sliding.js";
 export * from "./compose.js";
 export * from "./place.js";
@@ -35,5 +36,6 @@ export { highlightGrammar, highlightPlandl, PLANDL_TOKEN_CLASSES, tokenizePlandl
 export type { PlandlToken, PlandlTokenKind } from "./parser/highlight.js";
 export * from "./plan-id.js";
 export * from "./report.js";
+export * from "./addons.js";
 export * from "./spec.js";
 export { inferSource } from "./infer.js";
