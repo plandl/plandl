@@ -204,7 +204,7 @@ POOL ... [STEPS=START|END]
 ISLAND ... [STOOLS=FRONT|BACK] [SEATS=n]
 MIRROR ... [TALL=TRUE]
 TOILET ... [TYPE=${TOILET_TYPES.join("|")}]
-BIDET ... [TYPE=${BIDET_TYPES.join("|")}]
+BIDET ... [TYPE=${BIDET_TYPES.join("|")} [BOXED=TRUE]]
 BENCH ... [TIERS=1|2|3]
 TREE|BUSH WALL=PlotName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (round: no DEPTH)
 TREE ... [TYPE=${TREE_TYPES.join("|")}]
@@ -597,14 +597,14 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   ${SQUAT_TOILET_CLEARANCE.depth}mm in front of it, ${(FURNITURE_DEPTHS.TOILET + SQUAT_TOILET_CLEARANCE.depth) / 1000}m deep in all, for knees and elbows beside the pan and heels past it:
     TOILET WALL=WC_TOP OFFSET=175mm WIDTH=450mm TYPE=SQUAT
 - BIDET is a ceramic bidet on its own foot, its tap at the back and its rim ${FURNITURE_HEIGHTS.BIDET}mm up, usually beside the TOILET.
-  TYPE=WALL_HUNG hangs it ${BIDET_BOTTOM}mm clear of the floor; FLOOR_STANDING is the default. WIDTH is about ${FURNITURE_DEFAULT_WIDTHS.BIDET}mm; DEPTH,
-  unless written, is ${FURNITURE_DEPTHS.BIDET}mm, or ${defaultDepth("BIDET", 1, "WALL_HUNG")}mm for a wall-hung one: it hangs on a steel frame that stands in front of the wall,
-  never inside it, in a box ${BIDET.frame.depth}mm deep, ${BIDET.frame.width}mm wide and ${BIDET.frame.height}mm high that PlanDL draws, and DEPTH counts the box and the
-  bidet, at least ${BIDET.frame.depth + BIDET.hungMin}mm. Add ${BIDET.frame.depth}mm to the depth a maker gives. Both kinds keep the same floor clear, and
-  neither is the TOILET a WC needs. A wall-hung toilet needs such a frame too: the TOILET's ${FURNITURE_DEPTHS.TOILET}mm has room for it.
+  TYPE=WALL_HUNG hangs it on its wall, ${BIDET_BOTTOM}mm clear of the floor; FLOOR_STANDING is the default. WIDTH is about ${FURNITURE_DEFAULT_WIDTHS.BIDET}mm;
+  DEPTH, unless written, is ${FURNITURE_DEPTHS.BIDET}mm, or ${BIDET.hungDepth}mm for a wall-hung one. A wall-hung toilet stands out from its wall on a box with its
+  cistern and flush button, which the TOILET's ${FURNITURE_DEPTHS.TOILET}mm has room for. A bidet needs no box; BOXED=TRUE puts one behind a
+  wall-hung bidet to line it up with the toilet, ${BIDET.frame.depth}mm deep, ${BIDET.frame.width}mm wide and ${BIDET.frame.height}mm high. DEPTH counts the box and is then
+  ${defaultDepth("BIDET", 1, { bidetType: "WALL_HUNG", boxed: true })}mm. Both kinds keep the same floor clear, and neither is the TOILET a WC needs:
     BIDET WALL=Bath_TOP OFFSET=1.83m WIDTH=360mm
     TOILET WALL=Bath_TOP OFFSET=2.45m WIDTH=500mm
-    BIDET WALL=Ensuite_LEFT OFFSET=1.2m WIDTH=360mm TYPE=WALL_HUNG
+    BIDET WALL=Ensuite_LEFT OFFSET=1.2m WIDTH=360mm TYPE=WALL_HUNG BOXED=TRUE
 - ARMCHAIR is a single seat; LOUNGER is a sun lounger for a terrace or the garden, its backrest against the wall.
 - CAR is a car seen from above, parked nose to its wall in a carport or a garage: WIDTH is its width without mirrors (1800mm),
   DEPTH its length. It drives in from the side away from the wall. Give it PADDING for the walk across its nose.
@@ -814,8 +814,7 @@ ${roomRules}
 - A BIDET is sat astride, so it keeps ${FURNITURE_CLEARANCES.BIDET.minWidth}mm clear, centred on it, from its wall to ${FURNITURE_CLEARANCES.BIDET.depth}mm in front: a ${FURNITURE_DEFAULT_WIDTHS.BIDET}mm one stands at
   least ${(FURNITURE_CLEARANCES.BIDET.minWidth! - FURNITURE_DEFAULT_WIDTHS.BIDET) / 2}mm from a side wall (CLEARANCE_INTO_WALL) and from the TOILET, basin or bath beside it (CLEARANCE_BLOCKED);
   both messages give the OFFSET. The floor in front of it and of the TOILET beside it may overlap.
-  A BIDET TYPE=WALL_HUNG is at least ${BIDET.frame.depth + BIDET.hungMin}mm deep (BIDET_TOO_SHALLOW): the ${BIDET.frame.depth}mm box round the frame that holds it, in front of its
-  wall, and ${BIDET.hungMin}mm of bidet; ${defaultDepth("BIDET", 1, "WALL_HUNG")}mm is usual.
+  With BOXED=TRUE it is at least ${BIDET.frame.depth + BIDET.hungMin}mm deep (BIDET_TOO_SHALLOW): the ${BIDET.frame.depth}mm box and ${BIDET.hungMin}mm of bidet.
 - A BENCH in tiers leaves its upper bench at least ${SAUNA_BENCH.upperMin}mm deep behind the tiers in front of it (BENCH_TOO_SHALLOW), and
   keeps ${FURNITURE_CLEARANCES.BENCH.depth}mm clear in front of its lowest tier: where the room is too shallow for that, CLEARANCE_INTO_WALL says
   how deep it may be, or how many tiers fit.
@@ -1039,7 +1038,7 @@ TOILET WALL=Bath_RIGHT OFFSET=300mm WIDTH=500mm
  */
 export const PLANDL_CORE = `PlanDL ${SPEC_VERSION} core
 
-PlanDL is a line-oriented language for floor plans on a rectangular grid. This core is the part to read first: the
+PlanDL is a line-oriented language for floor plans on a rectangular grid. Read this core first: the
 syntax, every line a plan can hold, what a simple plan needs, an example and the workflow. It ends with an index of
 sections that give the details. The whole specification is
 plandl spec --all, or plandl.org/spec.txt (the language) and plandl.org/guide.txt (the guide).
