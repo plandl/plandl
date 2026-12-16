@@ -71,7 +71,7 @@ The PlanDL specification and guide are attached. Write the floor plan below in P
 
 Save the answer as `flat.plandl` and compare it with the original before you go on, since the check is only as good as the copy. Models do slip here: with this request, two models copied our flat's rooms, doors and windows correctly, and both left out the kitchen sink and the hob.
 
-For a picture, the editor on [plandl.com](https://plandl.com/) can import it for you. [Which model reads a floor plan best?](../../blog/vision-models/) compares 15 models at the job.
+For a picture, the editor on [plandl.com](https://plandl.com/) can import it for you. [Which model reads a floor plan best?](../../blog/vision-models/) compares 36 models at the job.
 
 ### 2. Run the check
 

@@ -27,8 +27,8 @@ import numpy as np
 from .analyze import Geometry
 
 ROOM_TYPES = ["LIVING", "KITCHEN", "DINING", "BEDROOM", "BATHROOM", "WC", "CIRCULATION", "STORAGE", "UTILITY", "OFFICE"]
-FIXTURE_TYPES = ["BED", "WARDROBE", "SINK", "OVEN", "FRIDGE", "DISHWASHER", "WASHER", "TOILET", "SHOWER", "BATHTUB",
-                 "SOFA", "TABLE", "DESK", "CABINET", "ISLAND"]
+FIXTURE_TYPES = ["BED", "WARDROBE", "SINK", "OVEN", "FRIDGE", "DISHWASHER", "WASHER", "TOILET", "BIDET", "SHOWER",
+                 "BATHTUB", "SOFA", "TABLE", "DESK", "CABINET", "ISLAND"]
 
 
 def room_areas(geo: Geometry) -> dict[int, float]:
@@ -118,7 +118,8 @@ that share a name are numbered for you (Bedroom1, Bedroom2).
 
 Fixtures: list every drawn fixture and piece of furniture. FIXTURE is one of {fixtures}.
 A cooktop or cooker is OVEN, a fridge (often a snowflake symbol) is FRIDGE, a plain kitchen
-counter run is CABINET, a washing machine is WASHER. Text such as a shower label marks a SHOWER.
+counter run is CABINET, a washing machine is WASHER. A bowl like a toilet's beside one, with a tap and
+no cistern, is BIDET. Text such as a shower label marks a SHOWER.
 box is the item's bounding box in pixels of image 1 (x right, y down), as tight as you can.
 wall is the room side the item's back stands against, as drawn in image 1: TOP, BOTTOM, LEFT, RIGHT,
 or null for free-standing items such as dining tables.

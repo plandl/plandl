@@ -1,4 +1,4 @@
-import { bathGeometry, benchTierLayout, cooktopGlass, cooktopZones, islandStools, sinkBowl, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType } from "@plandl/core/internal";
+import { bathGeometry, benchTierLayout, bidetFrame, bidetGeometry, cooktopGlass, cooktopZones, islandStools, sinkBowl, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType } from "@plandl/core/internal";
 import type { BushType, FurnitureFace, ResolvedFurniture, TableShape, TreeType } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
@@ -292,6 +292,31 @@ function squatToilet(width: number, depth: number): string {
     footrest(width * 0.04),
     footrest(width * 0.79)
   ].join("");
+}
+
+/**
+ * A bidet seen from above: straight sides from the wall to a round front, which hide its foot or the gap under it, the bowl inside its rim with the
+ * drain in it, and on the ledge behind the bowl the tap, its spout reaching over. No cistern and no seat, so it does not
+ * read as the toilet it stands beside.
+ */
+function bidet(width: number, depth: number): string {
+  const { front, bowl, tap, drain } = bidetGeometry(width, depth);
+  const middle = width / 2;
+  const half = middle - bowl.a0;
+  const corner = half * 0.35;
+  return [
+    path(`M 0 0 H ${format(width)} V ${format(front)} A ${format(middle)} ${format(depth - front)} 0 0 1 0 ${format(front)} Z`, OUTLINE),
+    path(`M ${format(bowl.a0 + corner)} ${format(bowl.d0)} H ${format(bowl.a1 - corner)} Q ${format(bowl.a1)} ${format(bowl.d0)} ${format(bowl.a1)} ${format(bowl.d0 + corner)} V ${format(bowl.front)} A ${format(half)} ${format(bowl.d1 - bowl.front)} 0 0 1 ${format(bowl.a0)} ${format(bowl.front)} V ${format(bowl.d0 + corner)} Q ${format(bowl.a0)} ${format(bowl.d0)} ${format(bowl.a0 + corner)} ${format(bowl.d0)} Z`, FILLED_DETAIL),
+    ellipse(middle, drain + width * 0.04, width * 0.07, width * 0.07),
+    line(middle - width * 0.14, tap, middle + width * 0.14, tap),
+    line(middle, tap, middle, bowl.d0 + depth * 0.03)
+  ].join("");
+}
+
+/** A BOXED wall-hung bidet: the box round its frame against the wall, wider than the bidet, and the bidet in front of it. */
+function boxedBidet(width: number, depth: number): string {
+  const frame = bidetFrame(width, depth);
+  return rect(frame.a0, 0, frame.a1 - frame.a0, frame.depth) + `<g transform="translate(0 ${format(frame.depth)})">${bidet(width, depth - frame.depth)}</g>`;
 }
 
 function bath(width: number, height: number): string {
@@ -786,6 +811,7 @@ function symbol(furniture: ResolvedFurniture): string {
     case "TABLE": return furniture.shape ? shapedTable(width, depth, furniture.shape, furniture.chairs ?? []) : table(width, depth, furniture.chairs);
     case "SINK": return furniture.setInto ? facing(furniture, inlaidSink(width, depth)) : sink(width, depth);
     case "TOILET": return furniture.toiletType === "SQUAT" ? squatToilet(width, depth) : toilet(width, depth);
+    case "BIDET": return furniture.boxed ? boxedBidet(width, depth) : bidet(width, depth);
     case "BATHTUB": return furniture.corner ? cornerBath(furniture) : bath(width, depth);
     case "CABINET": return cabinet(width, depth, furniture.insets !== undefined);
     case "WALL_CABINET": return wallCabinet(width, depth);
@@ -830,7 +856,7 @@ function transform(furniture: ResolvedFurniture, frame: Frame): string {
 export function renderFurniture(furniture: ResolvedFurniture, frame: Frame): string {
   const shaped = furniture.wing?.shape ?? furniture.enclosure?.shape ?? furniture.corner?.shape ?? furniture.shape;
   const shape = shaped ? ` data-shape="${shaped}"` : furniture.tall ? ' data-shape="TALL"' : "";
-  const type = furniture.plantType ?? furniture.toiletType;
+  const type = furniture.plantType ?? furniture.toiletType ?? furniture.bidetType;
   const kind = type ? ` data-type="${type}"` : "";
   return `<g data-furniture="${furniture.type}"${shape}${kind} transform="${transform(furniture, frame)}">${symbol(furniture)}</g>`;
 }

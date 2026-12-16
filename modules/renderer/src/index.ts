@@ -1,4 +1,4 @@
-import { allSpaces, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints } from "@plandl/core/internal";
+import { allSpaces, glassSpans, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints } from "@plandl/core/internal";
 import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
@@ -167,6 +167,12 @@ function openingGap(opening: ResolvedOpening): Point[] {
   return [shift(opening.start, inside), shift(opening.end, inside), shift(opening.end, -outside), shift(opening.start, -outside)];
 }
 
+/** One stretch of an opening, from `from` to `to` mm along it, as an opening of its own. */
+function stretchOf(opening: ResolvedOpening, [from, to]: [number, number]): ResolvedOpening {
+  const at = (a: number): Point => ({ x: opening.start.x + (opening.end.x - opening.start.x) * a / opening.width, y: opening.start.y + (opening.end.y - opening.start.y) * a / opening.width });
+  return { ...opening, start: at(from), end: at(to), width: to - from };
+}
+
 interface DoorDrawing {
   /** The hinge: the inner edge of the hinge-side jamb, at the wall face on the side the door swings to. */
   hinge: Point;
@@ -218,7 +224,7 @@ function doorDrawing(opening: ResolvedOpening): DoorDrawing {
 /** A leaf swung open at 90 degrees, as drawn: square to the wall at its hinge, as thick as a leaf. */
 interface SwungLeaf { hinge: Point; end: Point; closed: Point; radius: number; leaf: Point[] }
 
-/** The leaves of a double door or a French window, each drawn open. */
+/** The leaves of a double door or an old French window, each drawn open. */
 function swungLeaves(opening: ResolvedOpening): SwungLeaf[] {
   const face = opening.swing === "OUTWARD" ? opening.faces.outside : opening.faces.inside;
   return openingLeaves(opening).map((leaf) => {
@@ -282,8 +288,11 @@ function swingArc(leaf: { hinge: Point; end: Point; closed: Point; radius: numbe
   return `<path d="M ${format(a.x)} ${format(a.y)} A ${format(leaf.radius)} ${format(leaf.radius)} 0 0 ${sweep} ${format(b.x)} ${format(b.y)}" fill="none" ${stroke} stroke-width="12" stroke-dasharray="40 30"/>`;
 }
 
-/** A French window's leaves and their swing, in the window blue, so they read as glass, not a door. */
-const WINDOW_SWING = 'stroke="#3182ce"';
+/** A door's leaves and their swing, in green; a glass door's (GLASS=TRUE), like a window, in the window blue. */
+const DOOR_COLOUR = "#2f855a";
+const GLASS_COLOUR = "#3182ce";
+/** The guard across a door over a drop, a line outside the wall this far from its outer face, mm. */
+const GUARD_OUT = 60;
 /** The threshold of a tall window: where the floor runs out under the glass, a thin grey line. */
 const TALL_WINDOW_THRESHOLD = 'stroke="#4a5568" stroke-width="12"';
 /** How far inside the outer face a tall window's threshold is drawn, at most, mm. */
@@ -294,7 +303,7 @@ const TALL_WINDOW_GLASS_GAP = 60;
 /**
  * A tall window in plan, drawn like the other windows in their blue, but with no sill: the white gap between its
  * jambs, a thin grey threshold across it just inside the outer face, where the floor runs out under the glass, and
- * the glass doubled in the middle of the wall. A French window draws its leaves open instead of the glass, each as
+ * the glass doubled in the middle of the wall. An old French window draws its leaves open instead of the glass, each as
  * a door's is: the leaf square to the wall at its hinge, and the quarter circle it sweeps, dashed.
  */
 function tallWindowDrawing(opening: ResolvedOpening): {
@@ -1159,7 +1168,11 @@ function drawPart(
     for (const post of room.roof?.posts ?? room.carport?.posts ?? []) output.push(polygon(post, frame, 'fill="#2d3748" stroke="none"'));
   }
   if (plan.plot) output.push(plotFence(plan.plot, frame));
-  for (const opening of plan.openings) {
+  // A window with doors set into it is drawn as the stretches of glass beside them; the doors draw their own places.
+  const drawn = plan.openings.flatMap((opening) => opening.doors ? glassSpans(opening).map((span) => stretchOf(opening, span)) : [opening]);
+  // Before the doors, whose sliding leaves may run over the glass.
+  if (plan.openings.some((opening) => opening.doors)) drawn.sort((a, b) => Number(b.doors !== undefined) - Number(a.doors !== undefined));
+  for (const opening of drawn) {
     const gap = openingGap(opening);
     output.push(polygon(gap, frame, 'fill="white" stroke="none"'));
     output.push(line(gap[0]!, gap[3]!, frame, 'stroke="#4a5568" stroke-width="18"'));
@@ -1169,7 +1182,7 @@ function drawPart(
       output.push(line(tall.threshold[0], tall.threshold[1], frame, TALL_WINDOW_THRESHOLD));
       for (const [from, to] of tall.glass) output.push(line(from, to, frame, 'stroke="#3182ce" stroke-width="18"'));
       for (const leaf of tall.leaves) {
-        output.push(swingArc(leaf, frame, WINDOW_SWING));
+        output.push(swingArc(leaf, frame, `stroke="${GLASS_COLOUR}"`));
         output.push(polygon(leaf.leaf, frame, 'fill="#3182ce" stroke="none"'));
       }
     } else if (opening.type === "WINDOW") {
@@ -1184,22 +1197,30 @@ function drawPart(
       output.push(polygon(door.panel, frame, 'fill="#2f855a" stroke="none"'));
     } else if (opening.type === "DOOR") {
       const door = doorDrawing(opening);
+      const colour = opening.glass ? GLASS_COLOUR : DOOR_COLOUR;
+      if (opening.drop) {
+        // Across the door, or all of the tall window it is set into, as the guard stands in the 3D view.
+        const window = plan.openings.find((other) => other.type === "WINDOW" && other.tall && other.location.line === opening.inWindow && other.storey === opening.storey) ?? opening;
+        const inward = openingInward(opening);
+        const out = (point: Point): Point => ({ x: point.x - inward.x * (opening.faces.outside + GUARD_OUT), y: point.y - inward.y * (opening.faces.outside + GUARD_OUT) });
+        output.push(line(out(window.start), out(window.end), frame, `stroke="${GLASS_COLOUR}" stroke-width="30"`));
+      }
       for (const jamb of door.jambs) output.push(polygon(jamb, frame, 'fill="white" stroke="#2f855a" stroke-width="10"'));
       if (opening.slide) {
         const slide = slidingDoorDrawing(opening);
         for (const slot of slide.pockets) output.push(polygon(slot, frame, 'fill="white" stroke="none"'));
-        for (const shut of slide.shut) output.push(polygon(shut, frame, 'fill="none" stroke="#2f855a" stroke-width="10" stroke-dasharray="40 30"'));
-        for (const leaf of slide.leaves) output.push(polygon(leaf, frame, 'fill="#2f855a" stroke="none"'));
+        for (const shut of slide.shut) output.push(polygon(shut, frame, `fill="none" stroke="${colour}" stroke-width="10" stroke-dasharray="40 30"`));
+        for (const leaf of slide.leaves) output.push(polygon(leaf, frame, `fill="${colour}" stroke="none"`));
         // Once: the same door seen from its other side would draw a second arrow there.
         for (const arrow of opening.inferred ? [] : slide.arrows) {
-          output.push(line(arrow.line[0], arrow.line[1], frame, 'stroke="#2f855a" stroke-width="12"'));
-          output.push(polygon(arrow.head, frame, 'fill="#2f855a" stroke="none"'));
+          output.push(line(arrow.line[0], arrow.line[1], frame, `stroke="${colour}" stroke-width="12"`));
+          output.push(polygon(arrow.head, frame, `fill="${colour}" stroke="none"`));
         }
         continue;
       }
       for (const leaf of opening.leaves === 2 ? swungLeaves(opening) : [door]) {
-        output.push(swingArc(leaf, frame, 'stroke="#2f855a"'));
-        output.push(polygon(leaf.leaf, frame, 'fill="#2f855a" stroke="none"'));
+        output.push(swingArc(leaf, frame, `stroke="${colour}"`));
+        output.push(polygon(leaf.leaf, frame, `fill="${colour}" stroke="none"`));
       }
     }
   }

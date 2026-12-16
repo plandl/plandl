@@ -8,6 +8,7 @@
 export type * from "./types.js";
 export {
   BATH_SHAPES,
+  BIDET_TYPES,
   BUSH_TYPES,
   DOOR_TYPES,
   FENCE_TYPES,

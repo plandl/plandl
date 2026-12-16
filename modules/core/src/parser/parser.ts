@@ -1,5 +1,5 @@
 import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
-import { BATH_SHAPES, BUSH_TYPES, DOOR_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "../types.js";
+import { BATH_SHAPES, BIDET_TYPES, BUSH_TYPES, DOOR_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "../types.js";
 import { MAX_BENCH_TIERS, TERRACE_ROOF_TYPE } from "../defaults.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
 import type { Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PlanDocument, PlanRotation, RoofType, RoomType, Scalar, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
@@ -34,7 +34,7 @@ export const COMMANDS = ["VERSION", "GRID", "STOREY", "ROOF", "PLOT", "ROOM", "T
  */
 export const VALUE_WORDS = [
   "OUTSIDE", "TOP", "BOTTOM", "LEFT", "RIGHT", "DIAGONAL", "START", "CENTER", "END", "BOTH", "FRONT", "BACK",
-  "INWARD", "OUTWARD", "TRUE", "FALSE", "STRAIGHT", "L", "U", "C", "RECTANGLE"
+  "INWARD", "OUTWARD", "TRUE", "FALSE", "CEILING", "STRAIGHT", "L", "U", "C", "RECTANGLE"
 ] as const;
 
 /** Every parameter name any command takes, written or inferred. */
@@ -63,14 +63,22 @@ const TOILET_NAMES: Readonly<Record<string, string>> = {
   ASIAN: "SQUAT", TURKISH: "SQUAT", EASTERN: "SQUAT", ORIENTAL: "SQUAT", INDIAN: "SQUAT", ORISSA: "SQUAT", JAPANESE: "SQUAT", WASHIKI: "SQUAT", PAN: "SQUAT", SQUATTING: "SQUAT", FLOOR: "SQUAT",
   WESTERN: "SEATED", EUROPEAN: "SEATED", PEDESTAL: "SEATED", SITTING: "SEATED", SIT: "SEATED", SEAT: "SEATED", COMMODE: "SEATED", WALL_HUNG: "SEATED", YOSHIKI: "SEATED"
 };
+/** What people call the two kinds of bidet, and the TYPE each is written as. */
+const BIDET_NAMES: Readonly<Record<string, string>> = {
+  WALL: "WALL_HUNG", HUNG: "WALL_HUNG", WALLHUNG: "WALL_HUNG", WALL_MOUNTED: "WALL_HUNG", WALL_MOUNT: "WALL_HUNG", MOUNTED: "WALL_HUNG", HANGING: "WALL_HUNG", SUSPENDED: "WALL_HUNG", FLOATING: "WALL_HUNG",
+  FLOOR: "FLOOR_STANDING", STANDING: "FLOOR_STANDING", FLOORSTANDING: "FLOOR_STANDING", FLOOR_MOUNTED: "FLOOR_STANDING", FLOOR_MOUNT: "FLOOR_STANDING", PEDESTAL: "FLOOR_STANDING", FREESTANDING: "FLOOR_STANDING", FREE_STANDING: "FLOOR_STANDING", BACK_TO_WALL: "FLOOR_STANDING"
+};
 /** What people call the kinds of door, and how each is written. */
 const DOOR_NAMES: Readonly<Record<string, string>> = {
   BARN: "TYPE=SLIDING", BYPASS: "TYPE=SLIDING", SLIDER: "TYPE=SLIDING", PATIO: "TYPE=SLIDING", CAVITY: "TYPE=POCKET", CASSETTE: "TYPE=POCKET",
-  DOUBLE: "LEAVES=2", PAIR: "LEAVES=2", FRENCH: "LEAVES=2", SINGLE: "TYPE=HINGED", SWING: "TYPE=HINGED", SWINGING: "TYPE=HINGED", GARAGE: "TYPE=SECTIONAL"
+  DOUBLE: "LEAVES=2", PAIR: "LEAVES=2", FRENCH: "LEAVES=2 GLASS=TRUE", SINGLE: "TYPE=HINGED", SWING: "TYPE=HINGED", SWINGING: "TYPE=HINGED", GARAGE: "TYPE=SECTIONAL",
+  GLASS: "GLASS=TRUE", GLAZED: "GLASS=TRUE", BALCONY: "GLASS=TRUE"
 };
 /** Other names of furniture, and the type each is written as. */
 const FURNITURE_NAMES: Readonly<Record<string, string>> = {
-  HOB: "COOKTOP", STOVETOP: "COOKTOP", COOKING_HOB: "COOKTOP", STOVE: "OVEN", COOKER: "OVEN", RANGE: "OVEN"
+  HOB: "COOKTOP", STOVETOP: "COOKTOP", COOKING_HOB: "COOKTOP", STOVE: "OVEN", COOKER: "OVEN", RANGE: "OVEN",
+  WALL_BIDET: "BIDET TYPE=WALL_HUNG", HUNG_BIDET: "BIDET TYPE=WALL_HUNG", WALL_HUNG_BIDET: "BIDET TYPE=WALL_HUNG", WALL_MOUNTED_BIDET: "BIDET TYPE=WALL_HUNG",
+  FLOOR_BIDET: "BIDET", FLOOR_STANDING_BIDET: "BIDET", FLOOR_MOUNTED_BIDET: "BIDET", PEDESTAL_BIDET: "BIDET"
 };
 const article = (word: string): string => `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
 
@@ -94,7 +102,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "COLUMN") return { explicit: ["X", "Y", "WIDTH", "DEPTH", "SHAPE"], inferred: ["WIDTH", "DEPTH"] };
   if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "TALL", "OPENING", "LEAVES", "HINGE", "CURTAINS", "CLEARANCE"], inferred: [] };
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
-  if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "SLIDE", "LEAVES", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
+  if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "SLIDE", "LEAVES", "GLASS", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS"], inferred: ["DEPTH"] };
   if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE"], inferred: ["DEPTH"] };
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
@@ -104,6 +112,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "ISLAND") return { explicit: [...FURNITURE_FIELDS, "STOOLS", "SEATS"], inferred: ["DEPTH"] };
   if (command === "MIRROR") return { explicit: [...FURNITURE_FIELDS, "TALL"], inferred: ["DEPTH"] };
   if (command === "TOILET") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
+  if (command === "BIDET") return { explicit: [...FURNITURE_FIELDS, "TYPE", "BOXED"], inferred: ["DEPTH"] };
   if (command === "BENCH") return { explicit: [...FURNITURE_FIELDS, "TIERS"], inferred: ["DEPTH"] };
   // A TREE or BUSH is round, WIDTH across, so it takes no DEPTH; TYPE says what kind it is.
   if (command === "TREE" || command === "BUSH") return { explicit: [...FURNITURE_FIELDS.filter((field) => field !== "DEPTH"), "TYPE"], inferred: [] };
@@ -360,7 +369,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   const schema = commandFields(keyword);
   if (!schema) {
     const named = FURNITURE_NAMES[keyword];
-    const hint = named === "COOKTOP" ? " Write COOKTOP for a hob." : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
+    const hint = named === "BIDET" ? " Write BIDET for a bidet that stands on the floor." : named === "BIDET TYPE=WALL_HUNG" ? " Write BIDET ... TYPE=WALL_HUNG for a bidet hung on its wall." : named === "COOKTOP" ? " Write COOKTOP for a hob." : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
     parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.${hint}`, keywordToken);
     return null;
   }
@@ -410,7 +419,13 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
               ? "A TERRACE takes no ROOF parameter: cover it with a ROOF line of its own, ROOF OVER=<the terrace's NAME>, which is a lean-to against the house unless it says TYPE=FLAT, HIP or GABLE."
               : keyword === "BATHTUB" && field === "CORNER"
                 ? "Unknown BATHTUB parameter CORNER. Write QUADRANT=START or END for a corner bath with a curved front, or PENTAGON=START or END for one with a straight front across the corner, naming the end that stands in the corner."
-                : `Unknown ${keyword} parameter ${field}.`,
+                : keyword === "WINDOW" && field === "GLASS"
+                  ? "A WINDOW is glass already, so it takes no GLASS. GLASS=TRUE goes on a DOOR, which may stand inside the window's OFFSET and WIDTH."
+                  : keyword === "DOOR" && field === "CURTAINS"
+                    ? "Curtains hang on a WINDOW: write WINDOW with the door's WALL, OFFSET and WIDTH, or a wider one, with TALL=TRUE CURTAINS=TRUE. The DOOR is set into it."
+                    : keyword === "DOOR" && field === "TALL"
+                      ? "A DOOR keeps its height, 2100mm. For glass over it, write a WINDOW with TALL=CEILING whose OFFSET and WIDTH hold the door's."
+                      : `Unknown ${keyword} parameter ${field}.`,
         fieldToken
       );
       return null;
@@ -786,24 +801,27 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (swing !== undefined && swing !== "INWARD" && swing !== "OUTWARD") invalid("OPENING", "INWARD or OUTWARD");
     const curtains = stringValue(fields.CURTAINS);
     if (fields.CURTAINS !== undefined && curtains !== "TRUE" && curtains !== "FALSE") invalid("CURTAINS", "TRUE or FALSE");
-    // TALL=TRUE: a window whose glass reaches down to the floor, a French window or a floor-to-ceiling pane.
+    // TALL=TRUE: a window whose glass reaches down to the floor; TALL=CEILING, up to the ceiling as well.
     const tall = stringValue(fields.TALL);
-    if (fields.TALL !== undefined && tall !== "TRUE" && tall !== "FALSE") invalid("TALL", "TRUE or FALSE: TRUE takes the glass down to the floor");
-    // A French window: WINDOW TALL=TRUE OPENING=INWARD|OUTWARD, its leaves swinging like a door's. LEAVES=2 (the
-    // default) is a pair, one on each jamb; LEAVES=1 is one leaf, hung on HINGE.
+    if (fields.TALL !== undefined && tall !== "TRUE" && tall !== "FALSE" && tall !== "CEILING") invalid("TALL", "TRUE, CEILING or FALSE: TRUE takes the glass down to the floor, CEILING from the floor up to the ceiling");
+    // GLASS=TRUE: a door whose leaves are glass.
+    const glass = stringValue(fields.GLASS);
+    if (fields.GLASS !== undefined && glass !== "TRUE" && glass !== "FALSE") invalid("GLASS", "TRUE or FALSE: TRUE makes the door's leaves glass");
+    // The old French window, WINDOW TALL=TRUE OPENING=INWARD|OUTWARD [LEAVES] [HINGE], is still read, so published
+    // plans stay as they are; check gives the glass DOOR to write instead (FRENCH_WINDOW_REPLACED).
     const leaves = scalar(fields.LEAVES);
     if (fields.LEAVES !== undefined && (!leaves || leaves.unit !== undefined || (leaves.value !== 1 && leaves.value !== 2))) {
-      invalid("LEAVES", keyword === "DOOR" ? "1 or 2: LEAVES=2 is a double door, a pair of leaves meeting in the middle; one leaf is the default" : "1 or 2: LEAVES=2 is a pair of leaves meeting in the middle, LEAVES=1 one leaf hung on HINGE");
+      invalid("LEAVES", keyword === "DOOR" ? "1 or 2: LEAVES=2 is a double door, a pair of leaves meeting in the middle; one leaf is the default" : "1 or 2; but only a DOOR opens: write DOOR with GLASS=TRUE, and LEAVES=2 for a pair");
     }
     if (keyword === "WINDOW") {
       const leafFields = ["OPENING", "LEAVES", "HINGE"].filter((field) => fields[field] !== undefined);
       if (leafFields.length > 0 && tall !== "TRUE") {
         const written = leafFields.join(" and ");
-        parser.error("CONFLICTING_PARAMETERS", `Only a WINDOW with TALL=TRUE opens like a door, as a French window: its leaves reach the floor and sweep it. A window with a sill opens over the sill, so it takes no ${written}. Write TALL=TRUE, or remove ${written}.`, keywordToken);
+        parser.error("CONFLICTING_PARAMETERS", `A WINDOW has no leaves to walk through, so it takes no ${written}: only a DOOR opens. Remove ${written}, and for a way out write DOOR with GLASS=TRUE on the same WALL; inside the window's OFFSET and WIDTH it is set into the window.`, keywordToken);
       } else if (leafFields.length > 0 && fields.OPENING === undefined) {
-        parser.error("MISSING_PARAMETER", `A WINDOW opens like a door only with OPENING: write OPENING=INWARD (into the room) or OPENING=OUTWARD, or remove ${leafFields.join(" and ")} to keep it fixed glass.`, keywordToken);
+        parser.error("MISSING_PARAMETER", `Only a DOOR opens: remove ${leafFields.join(" and ")} to keep the WINDOW as it is, or write DOOR with GLASS=TRUE and ${leafFields.join(" and ")} for glass that opens.`, keywordToken);
       } else if (fields.HINGE !== undefined && leaves?.value !== 1) {
-        parser.error("CONFLICTING_PARAMETERS", `A pair of leaves hangs one on each jamb, so HINGE needs LEAVES=1: write LEAVES=1 HINGE=${hinge ?? "LEFT"} for one leaf, or remove HINGE for a pair.`, keywordToken);
+        parser.error("CONFLICTING_PARAMETERS", `A pair of leaves hangs one on each jamb, so it takes no HINGE. Only a DOOR opens now: write DOOR with GLASS=TRUE HINGE=${hinge ?? "LEFT"} for one leaf, or GLASS=TRUE LEAVES=2 for a pair.`, keywordToken);
       }
     }
     // TYPE=SLIDING runs along the wall's face, POCKET into the wall; SECTIONAL|ROLLER|TILT is a garage door, which opens
@@ -820,6 +838,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (fields.SLIDE !== undefined && slide !== "START" && slide !== "END") {
       invalid("SLIDE", "START or END, the end of its wall the leaf slides toward to open: START toward the low X or Y end (OFFSET 0), END toward the high one");
     }
+    if (glass === "TRUE" && special && !sliding) parser.error("CONFLICTING_PARAMETERS", `DOOR TYPE=${doorType} is a garage door, whose panels are not glass, so it takes no GLASS. Remove GLASS, or write TYPE=HINGED or TYPE=SLIDING for a glass door.`, keywordToken);
     const written = (names: string[]): string => names.filter((field) => fields[field] !== undefined).join(" and ");
     if (special && !sliding) {
       const extra = written(["HINGE", "OPENING", "SLIDE", "LEAVES"]);
@@ -847,7 +866,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       hinge: hinge as "LEFT" | "RIGHT" | undefined,
       swing: swing as "INWARD" | "OUTWARD" | undefined,
       curtains: curtains === "TRUE" ? true : undefined,
-      ...(tall === "TRUE" ? { tall: true } : {}),
+      ...(tall === "TRUE" || tall === "CEILING" ? { tall: true } : {}),
+      ...(tall === "CEILING" ? { ceiling: true } : {}),
+      ...(glass === "TRUE" ? { glass: true } : {}),
       ...(leaves && (leaves.value === 1 || leaves.value === 2) ? { leaves: leaves.value as 1 | 2 } : {}),
       ...(special ? { doorType: doorType as OpeningDefinition["doorType"] } : {}),
       ...(slide === "START" || slide === "END" ? { slide } : {}),
@@ -928,8 +949,21 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   const toiletType = keyword === "TOILET" ? stringValue(fields.TYPE) : undefined;
   if (fields.TYPE !== undefined && keyword === "TOILET" && !(TOILET_TYPES as readonly string[]).includes(toiletType ?? "")) {
     const named = TOILET_NAMES[toiletType ?? ""];
-    const hint = named ? ` Write TYPE=${named} for ${named === "SQUAT" ? "a squat pan in the floor" : "a toilet with a seat"}.` : didYouMean(toiletType ?? "", TOILET_TYPES);
+    const hint = toiletType === "BIDET" ? " A bidet is a piece of its own: write BIDET WALL=... OFFSET=... WIDTH=360mm beside the TOILET." : named ? ` Write TYPE=${named} for ${named === "SQUAT" ? "a squat pan in the floor" : "a toilet with a seat"}.` : didYouMean(toiletType ?? "", TOILET_TYPES);
     parser.error("INVALID_PARAMETER", "TOILET TYPE must be SEATED or SQUAT: SEATED is a toilet with a seat (the default), SQUAT a squat pan set in the floor." + hint, keywordToken);
+  }
+  // BIDET TYPE=WALL_HUNG: hung on its wall; FLOOR_STANDING, the default, may be written too.
+  const bidetType = keyword === "BIDET" ? stringValue(fields.TYPE) : undefined;
+  if (fields.TYPE !== undefined && keyword === "BIDET" && !(BIDET_TYPES as readonly string[]).includes(bidetType ?? "")) {
+    const named = BIDET_NAMES[bidetType ?? ""];
+    const hint = named ? ` Write TYPE=${named} for ${named === "WALL_HUNG" ? "a bidet hung on its wall" : "a bidet that stands on the floor, or leave TYPE out"}.` : didYouMean(bidetType ?? "", BIDET_TYPES);
+    parser.error("INVALID_PARAMETER", "BIDET TYPE must be FLOOR_STANDING or WALL_HUNG: FLOOR_STANDING stands on its own foot (the default), WALL_HUNG hangs on its wall clear of the floor." + hint, keywordToken);
+  }
+  // BIDET TYPE=WALL_HUNG BOXED=TRUE: hung on a frame boxed in against the wall, in line with a wall-hung toilet's.
+  const boxed = stringValue(fields.BOXED);
+  if (fields.BOXED !== undefined && boxed !== "TRUE" && boxed !== "FALSE") invalid("BOXED", "TRUE or FALSE: TRUE hangs the bidet on a frame boxed in against the wall");
+  if (boxed === "TRUE" && bidetType !== "WALL_HUNG") {
+    parser.error("CONFLICTING_PARAMETERS", "BIDET BOXED=TRUE is the box a wall-hung bidet hangs on, and this one stands on the floor. Write TYPE=WALL_HUNG too, or remove BOXED=TRUE.", keywordToken);
   }
   // POOL STEPS=START|END: entry steps across that end of the pool; without it, a ladder.
   const steps = stringValue(fields.STEPS);
@@ -982,6 +1016,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     ...(steps === "START" || steps === "END" ? { steps } : {}),
     ...((keyword === "TREE" || keyword === "BUSH") && plantType && plantType !== "DECIDUOUS" ? { plantType: plantType as FurnitureDefinition["plantType"] } : {}),
     ...(toiletType === "SQUAT" ? { toiletType: "SQUAT" as const } : {}),
+    ...(bidetType === "WALL_HUNG" ? { bidetType: "WALL_HUNG" as const } : {}),
+    ...(bidetType === "WALL_HUNG" && boxed === "TRUE" ? { boxed: true as const } : {}),
     ...(stools === "FRONT" || stools === "BACK" ? { stools } : {}),
     ...(seats ? { seats } : {}),
     ...(tiers ? { tiers: tiers.value } : {}),
