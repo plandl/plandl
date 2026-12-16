@@ -42,7 +42,7 @@ test("a straight stair entered through the middle of its side warns, with the tr
   // The old rule let any opening in the first half through: this one opens onto the steps halfway up the flight.
   const { going, warnings } = wrongEnds(straight(["OPENING BETWEEN=[Below,Stair] WIDTH=900mm AT=CENTER"], [HEAD]));
   assert.equal(warnings.length, 1);
-  assert.match(warnings[0].message, /^On Ground, Stair \(UP=RIGHT\) is entered only away from its foot/);
+  assert.match(warnings[0].message, /^On Ground, the way onto Stair \(UP=RIGHT\) is not at its foot/);
   assert.ok(warnings[0].message.includes(`within one tread (${Math.round(going)}mm) of the first step`), warnings[0].message);
 });
 
@@ -54,7 +54,7 @@ test("a side opening beside the first tread reaches the foot", () => {
 test("a straight stair left upstairs through the middle of its side warns: that is a drop to the storey below", () => {
   const { warnings } = wrongEnds(straight([FOOT], ["OPENING BETWEEN=[Above,Stair] WIDTH=900mm AT=CENTER"]));
   assert.equal(warnings.length, 1);
-  assert.match(warnings[0].message, /^On Upper, Stair \(UP=RIGHT\) is left only away from its head/);
+  assert.match(warnings[0].message, /^On Upper, the way off Stair \(UP=RIGHT\) is not at its head/);
   assert.match(warnings[0].message, /of the last step; or change UP\.$/);
 });
 
@@ -92,7 +92,7 @@ test("a U stair entered through the side of its first flight, over its first ste
   // The two-storey example's old opening: 1m wide, 100mm from the wall at the foot, onto steps 1 to 4.
   const { warnings } = wrongEnds(u(["OPENING WALL=Stair_TOP OFFSET=100mm WIDTH=1000mm"], [U_HEAD]));
   assert.equal(warnings.length, 1);
-  assert.match(warnings[0].message, /^On Ground, Stair \(UP=RIGHT SHAPE=U TURN=RIGHT\) is entered only away from its foot, .* Its foot is at the LEFT end of its TOP half:/);
+  assert.match(warnings[0].message, /^On Ground, the way onto Stair \(UP=RIGHT SHAPE=U TURN=RIGHT\) is not at its foot .* Its foot is at the LEFT end of its TOP half:/);
 });
 
 test("a U stair's side openings count only beside the first step, below, and the last step, above", () => {
@@ -101,6 +101,6 @@ test("a U stair's side openings count only beside the first step, below, and the
   // Upstairs, the middle of the second flight's side is above its steps, and the first flight's side is the stairwell.
   const middle = wrongEnds(u([U_FOOT], ["OPENING BETWEEN=[UpSouth,Stair] WIDTH=900mm AT=CENTER"])).warnings;
   assert.equal(middle.length, 1);
-  assert.match(middle[0].message, /^On Upper, Stair .* is left only away from its head, .* Its head is at the LEFT end of its BOTTOM half:/);
+  assert.match(middle[0].message, /^On Upper, the way off Stair .* is not at its head .* Its head is at the LEFT end of its BOTTOM half:/);
   assert.equal(wrongEnds(u([U_FOOT], ["OPENING WALL=Stair_TOP OFFSET=0mm WIDTH=300mm"])).warnings.length, 1);
 });

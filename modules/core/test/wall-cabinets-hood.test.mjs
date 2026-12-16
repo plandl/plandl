@@ -67,44 +67,44 @@ test("wall units and a hood hang over the base units and the oven without overla
 test("a wall unit or hood still overlaps tall furniture under it and another piece on the wall", () => {
   const fridge = warnings(kitchen("FRIDGE WALL=Kitchen_RIGHT OFFSET=1m WIDTH=600mm", "WALL_CABINET WALL=Kitchen_RIGHT OFFSET=900mm WIDTH=600mm"));
   assert.deepEqual(fridge.map(([code]) => code), ["FURNITURE_OVERLAP"]);
-  assert.match(fridge[0][1], /^WALL_CABINET on Kitchen_RIGHT .* overlaps FRIDGE on Kitchen_RIGHT/);
+  assert.match(fridge[0][1], /^The wall cabinet in Kitchen overlaps the fridge/);
 
   const two = warnings(kitchen("WALL_CABINET WALL=Kitchen_TOP OFFSET=0mm WIDTH=1.2m", "HOOD WALL=Kitchen_TOP OFFSET=1.1m WIDTH=700mm"));
   assert.deepEqual(two.map(([code]) => code), ["FURNITURE_OVERLAP"]);
-  assert.match(two[0][1], /^HOOD on Kitchen_TOP .* overlaps WALL_CABINET on Kitchen_TOP/);
+  assert.match(two[0][1], /^The cooker hood in Kitchen overlaps the wall cabinet/);
 });
 
 test("a wall unit in front of a window on its wall warns, beside it does not", () => {
   const over = warnings(kitchen("WALL_CABINET WALL=Kitchen_LEFT OFFSET=300mm WIDTH=1.2m"));
   assert.deepEqual(over.map(([code]) => code), ["HANGS_OVER_WINDOW"]);
-  assert.match(over[0][1], /^WALL_CABINET on Kitchen_LEFT \(OFFSET 300mm, WIDTH 1200mm\) hangs in front of the window on Kitchen_LEFT \(OFFSET 1000mm-2000mm\) for 500mm\./);
+  assert.match(over[0][1], /^The wall cabinet in Kitchen hangs in front of the window for 500mm, over its glass/);
   assert.deepEqual(warnings(kitchen("WALL_CABINET WALL=Kitchen_LEFT OFFSET=0mm WIDTH=1m")), []);
   // Low furniture may stand in a window's clearance; so may a wall unit on the wall beside it, and over a tall window too.
   assert.deepEqual(warnings(kitchen("WALL_CABINET WALL=Kitchen_BOTTOM OFFSET=0mm WIDTH=600mm")), []);
   const hood = warnings(kitchen("OVEN WALL=Kitchen_LEFT OFFSET=1.2m WIDTH=600mm CLEARANCE=0", "HOOD WALL=Kitchen_LEFT OFFSET=1.2m WIDTH=600mm"));
   assert.deepEqual(hood.map(([code]) => code), ["HANGS_OVER_WINDOW"]);
-  assert.match(hood[0][1], /A cooker hood would block its glass/);
+  assert.match(hood[0][1], /^The cooker hood in Kitchen hangs in front of the window .*over its glass/);
 });
 
 test("a hood belongs over the whole hob of an OVEN", () => {
   const none = warnings(kitchen("HOOD WALL=Kitchen_TOP OFFSET=2.6m WIDTH=600mm"));
   assert.deepEqual(none.map(([code]) => code), ["HOOD_NOT_OVER_OVEN"]);
-  assert.match(none[0][1], /hangs over no OVEN or COOKTOP\. .* HOOD WALL=Kitchen_TOP OFFSET=1200mm WIDTH=600mm\.$/);
+  assert.match(none[0][1], /does not hang over an oven or a cooktop.* HOOD WALL=Kitchen_TOP OFFSET=1200mm WIDTH=600mm\.$/);
 
   const off = warnings(kitchen("HOOD WALL=Kitchen_TOP OFFSET=1.4m WIDTH=600mm"));
   assert.deepEqual(off.map(([code]) => code), ["HOOD_NOT_OVER_OVEN"]);
-  assert.match(off[0][1], /covers 400mm of the 600mm hob of OVEN on Kitchen_TOP .* write OFFSET=1200mm WIDTH=600mm\.$/);
+  assert.match(off[0][1], /covers only 400mm of the 600mm width of the oven.*: OFFSET=1200mm WIDTH=600mm\.$/);
 
   const narrow = warnings(kitchen("HOOD WALL=Kitchen_TOP OFFSET=1.25m WIDTH=500mm"));
   assert.deepEqual(narrow.map(([code]) => code), ["HOOD_NOT_OVER_OVEN"]);
-  assert.match(narrow[0][1], /write OFFSET=1200mm WIDTH=600mm\.$/);
+  assert.match(narrow[0][1], /: OFFSET=1200mm WIDTH=600mm\.$/);
 
   assert.deepEqual(warnings(kitchen("HOOD WALL=Kitchen_TOP OFFSET=1.2m WIDTH=600mm")), []);
 });
 
 test("a door's landing and swing are still kept clear of wall units", () => {
   const door = warnings(kitchen("WALL_CABINET WALL=Kitchen_BOTTOM OFFSET=1.4m WIDTH=600mm"));
-  assert.ok(door.some(([code, message]) => code === "CLEARANCE_BLOCKED" && message.startsWith("WALL_CABINET on Kitchen_BOTTOM")), JSON.stringify(door));
+  assert.ok(door.some(([code, message]) => code === "CLEARANCE_BLOCKED" && message.startsWith("The wall cabinet in Kitchen hangs in front of the door")), JSON.stringify(door));
 });
 
 test("the plan drawing draws wall units and the hood dashed, over the units below, and the 3D model hangs them", () => {

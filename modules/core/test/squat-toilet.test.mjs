@@ -96,23 +96,23 @@ test("a squat toilet is the toilet a WC needs, and a wet fixture", () => {
   assert.deepEqual(warnings(wc("TOILET WALL=WC_TOP OFFSET=675mm WIDTH=450mm TYPE=SQUAT")), []);
   assert.ok(warnings(wc()).some(([code]) => code === "MISSING_FIXTURE"));
   const hall = warnings(wc("TOILET WALL=WC_TOP OFFSET=675mm WIDTH=450mm TYPE=SQUAT", "TOILET WALL=Hall_LEFT OFFSET=100mm WIDTH=450mm TYPE=SQUAT"));
-  assert.ok(hall.some(([code, message]) => code === "MISPLACED_FIXTURE" && /^TOILET on Hall_LEFT/.test(message)), JSON.stringify(hall));
+  assert.ok(hall.some(([code, message]) => code === "MISPLACED_FIXTURE" && /^A squat toilet stands in Hall/.test(message)), JSON.stringify(hall));
 });
 
 test("a side wall in a squat toilet's room to squat gives the OFFSET that centres it", () => {
   assert.deepEqual(warnings(wc("TOILET WALL=WC_TOP OFFSET=0mm WIDTH=450mm TYPE=SQUAT")), [[
     "CLEARANCE_INTO_WALL",
-    "SQUAT TOILET on WC_TOP (OFFSET 0mm, WIDTH 450mm) needs 175mm clear beside its low-OFFSET end, but a wall is 0mm away. A squat toilet needs room beside it to squat, 800mm wide in all, centred on it: make OFFSET at least 175mm."
+    "The squat toilet in WC stands right against the wall on its left side. Keep 175mm free there to squat and stand up. It takes 800mm of width in all, centred on it: make OFFSET at least 175mm."
   ]]);
   assert.deepEqual(warnings(wc("TOILET WALL=WC_TOP OFFSET=1.3m WIDTH=450mm TYPE=SQUAT")), [[
     "CLEARANCE_INTO_WALL",
-    "SQUAT TOILET on WC_TOP (OFFSET 1300mm, WIDTH 450mm) needs 175mm clear beside its high-OFFSET end, but a wall is 50mm away. A squat toilet needs room beside it to squat, 800mm wide in all, centred on it: make OFFSET at most 1175mm."
+    "The squat toilet in WC is 50mm from the wall on its right side. Keep 175mm free there to squat and stand up. It takes 800mm of width in all, centred on it: make OFFSET at most 1175mm."
   ]]);
   assert.deepEqual(warnings(wc("TOILET WALL=WC_TOP OFFSET=175mm WIDTH=450mm TYPE=SQUAT")), []);
   // A seated toilet's activity space is told the same way.
   assert.deepEqual(warnings(wc("TOILET WALL=WC_TOP OFFSET=0mm WIDTH=500mm")), [[
     "CLEARANCE_INTO_WALL",
-    "TOILET on WC_TOP (OFFSET 0mm, WIDTH 500mm) needs 600mm clear in front of it, 800mm wide, but a wall cuts 150mm off its side. Its activity space is 800mm wide, centred on it: make OFFSET at least 150mm."
+    "The toilet in WC is too close to a side wall: it needs a space 800mm wide in front of it, and the wall cuts 150mm off it. Make OFFSET at least 150mm."
   ]]);
 });
 

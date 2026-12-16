@@ -179,7 +179,7 @@ test("a carport's posts stand at the edges of its ground, and its inside size is
   assert.deepEqual(carport.innerDimensions, [2400, 5700]);
   // 2.4m between its grid lines, 2.4m of ground: 350mm past its open left edge, 350mm lost to the house wall.
   assert.deepEqual(warnings(resolved, "CARPORT_TOO_SMALL"), [
-    "Carport is 2.4m x 5.7m inside; one car needs at least 3m x 5.5m: a 1.8m car with room to open its doors, and 4.7m long with room to walk round it."
+    "Carport is too small for a car: it is 2.4m x 5.7m inside, and one car needs at least 3m x 5.5m: a 1.8m car with room to open its doors, and 4.7m long with room to walk round it."
   ]);
 });
 

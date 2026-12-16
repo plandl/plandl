@@ -22,8 +22,8 @@ const fixtures = (...lines) => found(plan(bedroom("RIGHT"), pocket, ...lines), "
 test("DOOR_BLOCKS_DOORWAY: a door standing open in front of another doorway, and the HINGE that clears it", () => {
   const [message, ...rest] = blocked(bedroom("LEFT"), pocket);
   assert.deepEqual(rest, []);
-  assert.match(message, /^The door on Bedroom_BOTTOM \(OFFSET 2900mm-3800mm\) stands open in front of the POCKET door on Bedroom_RIGHT/);
-  assert.match(message, /150mm from its wall: it covers 650mm of the 700mm you walk through\. Write HINGE=RIGHT to hang it/);
+  assert.match(message, /^The door between Bedroom and Living blocks the pocket door between Bedroom and Ensuite when it stands open/);
+  assert.match(message, /it covers 650mm of the 700mm you walk through, 150mm from the wall\. Write HINGE=RIGHT to hang it/);
   assert.deepEqual(blocked(bedroom("RIGHT"), pocket), []);
   // Turned and mirrored, it is the same one warning, and its HINGE still clears it.
   for (const turns of [0, 1, 2, 3]) {
@@ -40,10 +40,10 @@ test("DOOR_BLOCKS_DOORWAY: a door standing open in front of another doorway, and
 });
 
 test("a doorway without a door is blocked the same way, one further off or half covered is not", () => {
-  assert.match(blocked(bedroom("LEFT"), "OPENING BETWEEN=[Ensuite,Bedroom] WIDTH=800mm AT=START")[0], /in front of the opening on Bedroom_RIGHT .* covers 700mm of the 800mm/);
+  assert.match(blocked(bedroom("LEFT"), "OPENING BETWEEN=[Ensuite,Bedroom] WIDTH=800mm AT=START")[0], /blocks the opening between Bedroom and Ensuite .* covers 700mm of the 800mm/);
   // The leaf stands 550mm, then 600mm from the ensuite's wall.
   const at = (offset) => blocked(`DOOR WALL=Bedroom_BOTTOM OFFSET=${offset}mm WIDTH=900mm HINGE=LEFT`, pocket);
-  assert.match(at(2500)[0], /, 550mm from its wall/);
+  assert.match(at(2500)[0], /, 550mm from the wall/);
   assert.deepEqual(at(2450), []);
   // The doorway starts 600mm up the wall, so the 800mm leaf covers 150mm of it.
   assert.deepEqual(blocked(bedroom("LEFT"), "DOOR WALL=Bedroom_RIGHT OFFSET=600mm WIDTH=800mm TYPE=POCKET SLIDE=END"), []);
@@ -61,9 +61,9 @@ test("doors that collide are said once, and a door to the outside is shut behind
 test("POCKET_WALL_FIXTURE: no pipes or screws where a pocket's leaf slides, on either side of the wall", () => {
   // The pocket runs from OFFSET 900mm to 1700mm.
   const [basin] = fixtures("SINK WALL=Ensuite_LEFT OFFSET=1.2m WIDTH=700mm");
-  assert.match(basin, /^SINK on Ensuite_LEFT .* has its pipes in the wall that the POCKET door on Bedroom_RIGHT/);
-  assert.match(basin, /hollow for 800mm past the opening's END .*OFFSET at most 200mm or at least 1700mm/);
-  assert.match(fixtures("WALL_CABINET WALL=Bedroom_RIGHT OFFSET=1.6m WIDTH=800mm")[0], /WALL_CABINET on Bedroom_RIGHT .* is screwed to the wall .* OFFSET at most 100mm or at least 1700mm/);
+  assert.match(basin, /^The sink in Ensuite has its pipes in the wall that the pocket door between Bedroom and Ensuite/);
+  assert.match(basin, /hollow for 800mm above the door\. .*OFFSET of at most 200mm or at least 1700mm/);
+  assert.match(fixtures("WALL_CABINET WALL=Bedroom_RIGHT OFFSET=1.6m WIDTH=800mm")[0], /The wall cabinet in Bedroom is screwed to the wall .* OFFSET of at most 100mm or at least 1700mm/);
   assert.equal(fixtures("HOOKS WALL=Bedroom_RIGHT OFFSET=1m WIDTH=600mm").length, 1);
   assert.deepEqual(fixtures("SINK WALL=Ensuite_LEFT OFFSET=1.7m WIDTH=700mm", "WALL_CABINET WALL=Bedroom_RIGHT OFFSET=1.7m WIDTH=800mm"), []);
 });
