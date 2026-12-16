@@ -357,7 +357,36 @@ export function chairsOf(item: ResolvedFurniture, floor: number): Array<{ footpr
   return placed.map(({ centre, out }) => ({ ...chair(frame, centre, out), top: floor + CHAIR_BACK }));
 }
 
+/**
+ * A coffee table, H high: a slim top on four legs near its edge. Under a rectangular top the legs are square, with a
+ * shallow apron between them; under a round or oval one they are round, on the diagonals of its curved ends. On a small
+ * top the legs and their insets shrink with it.
+ */
+function coffeeTable(item: ResolvedFurniture, frame: LocalFrame, H: number): Part[] {
+  const { width: W, depth: D } = frame;
+  const under = H - 28;
+  const short = Math.min(W, D);
+  const leg = Math.min(45, short * 0.09);
+  if (item.shape) {
+    const radius = D / 2;
+    const out = (radius - leg - Math.min(50, radius * 0.16)) * Math.SQRT1_2;
+    const legsAt = [radius - out, W - radius + out].flatMap((a) => [radius - out, radius + out].map((d) => ({ a, d })));
+    return [
+      frame.polygon("wood", tableGeometry(W, D, item.shape, []).outline, under, H, ROUND),
+      ...legsAt.map(({ a, d }) => frame.ellipse("wood", a, d, leg / 2, leg / 2, 0, under, ROUND, 16))
+    ];
+  }
+  const inset = Math.min(30, short * 0.06);
+  const edge = inset + leg * 0.25;
+  return [
+    frame.box("wood", 0, 0, W, D, under, H, rounded(8)),
+    frame.box("wood", edge, edge, W - edge, D - edge, under - 45, under),
+    ...legs(frame, "wood", 0, 0, W, D, leg, inset, under)
+  ];
+}
+
 function table(item: ResolvedFurniture, frame: LocalFrame, H: number): Part[] {
+  if (item.tableType === "COFFEE") return coffeeTable(item, frame, H);
   const { width: W, depth: D } = frame;
   if (item.shape) {
     const outline = tableGeometry(W, D, item.shape, item.chairs ?? []).outline;

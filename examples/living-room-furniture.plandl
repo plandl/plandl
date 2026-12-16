@@ -23,16 +23,23 @@ SOFA WALL=Corner_LEFT OFFSET=0mm PADDING=100mm WIDTH=2.8m CORNER=START
 # A TV stand keeps a 1200mm viewing zone in front: face it with the sofa, 2-3m from the screen.
 TV_STAND WALL=Corner_RIGHT OFFSET=1.3m WIDTH=1.4m
 ARMCHAIR WALL=Corner_TOP OFFSET=300mm WIDTH=850mm
+# A round coffee table in the angle of the sofa: TYPE=COFFEE is a low table, 420mm high, without chairs. It stands at
+# least 300mm from the seats, and may stand in front of the TV.
+TABLE WALL=Corner_LEFT OFFSET=1.6m PADDING=1.4m WIDTH=750mm TYPE=COFFEE SHAPE=ROUND
 
 # A sofa with a chaise longue at its START end, RETURN 1600mm by default.
 SOFA WALL=Chaise_RIGHT OFFSET=0mm PADDING=100mm WIDTH=2.8m CHAISE=START
 TV_STAND WALL=Chaise_LEFT OFFSET=1.4m WIDTH=1.4m
+# An oval coffee table beside the chaise, WIDTH along the sofa, 600mm deep by default.
+TABLE WALL=Chaise_RIGHT OFFSET=1.35m PADDING=1.4m WIDTH=1.1m TYPE=COFFEE SHAPE=OVAL
 
 # A plain sofa, 900mm deep, under the window, with an armchair either side, and the TV across from it.
 SOFA WALL=Classic_TOP OFFSET=1.1m PADDING=100mm WIDTH=2.2m
 ARMCHAIR WALL=Classic_LEFT OFFSET=1.6m WIDTH=850mm
 ARMCHAIR WALL=Classic_RIGHT OFFSET=2.4m WIDTH=850mm
 TV_STAND WALL=Classic_BOTTOM OFFSET=1.4m WIDTH=1.6m
+# A rectangular coffee table, about two-thirds as long as its sofa and 400mm in front of it.
+TABLE WALL=Classic_TOP OFFSET=1.5m PADDING=1.4m WIDTH=1.4m TYPE=COFFEE
 
 # A table for eight: chairs at the front and back, one per 650mm of WIDTH, and at each end, with 1.1m clear all
 # round to pull them out. The table shapes page has round and oval tables. A low cabinet stands as a sideboard.

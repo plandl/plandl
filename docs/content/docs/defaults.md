@@ -57,6 +57,7 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 | 350mm | `LOUNGER` |
 | 20mm | `TOILET TYPE=SQUAT`: the pan's rim, set in the floor; its flush cistern hangs on the wall from 1500mm to 1850mm up |
 | 400mm | `TOILET` (the seat), `BIDET` (the rim; a `TYPE=WALL_HUNG` one has its underside 100mm off the floor) |
+| 420mm | `TABLE TYPE=COFFEE`, a [coffee table](#coffee-tables) |
 | 450mm | `SHOE_BENCH` (the seat) |
 | 500mm | `TV_STAND` |
 | 550mm | `BED`, `BATHTUB`, and a bed's nightstands |
@@ -118,6 +119,7 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `ARMCHAIR` | 850mm | 800–950mm |
 | `TV_STAND` | 450mm | 1200–2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen |
 | `TABLE` | 900mm | 1200–1800mm; `WIDTH` × `DEPTH` is the tabletop, and chairs are drawn around it: one per 650mm on the front and back, and one at each end of a table 700mm or more deep; `CHAIRS=[FRONT,START,END]` lists the sides yourself; `SHAPE=ROUND` 900–1500mm across, `SHAPE=OVAL` 1600–2400mm long (see [below](#round-and-oval-tables)) |
+| `TABLE TYPE=COFFEE` | 600mm | 900–1400mm; `SHAPE=ROUND` 700–1000mm across, `SHAPE=OVAL` 1100–1800mm long (see [below](#coffee-tables)) |
 | `ISLAND` | 900mm | 1200–2000mm; with `STOOLS`, 600mm of `WIDTH` a stool, and the worktop overhangs the base 300mm on that side |
 | `TOILET` | 700mm | 400–600mm; `TYPE=SQUAT` a squat pan 400–450mm wide and 530–630mm long, set about 100mm off its wall (see [below](#squat-toilets)) |
 | `BIDET` | 570mm; 540mm with `TYPE=WALL_HUNG`, 690mm with `BOXED=TRUE` too | 350–370mm (see [below](#bidets)) |
@@ -148,8 +150,8 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `DESK` | 900mm | in front, to pull out the chair |
 | `CABINET`, `OVEN`, `COOKTOP`, `FRIDGE`, `DISHWASHER` | 1000mm | in front: the kitchen work aisle and open doors |
 | `SINK` | 1000mm | in front; 700mm for a basin in a `BATHROOM`, `WC`, or `UTILITY` room |
-| `SOFA`, `ARMCHAIR` | 600mm | in front; a coffee table (a `TABLE` with `CHAIRS=[]`) may stand there, at least 300mm away |
-| `TV_STAND` | 1200mm | in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2–3m away. A coffee table (a `TABLE` with `CHAIRS=[]`) may stand there |
+| `SOFA`, `ARMCHAIR` | 600mm | in front; a coffee table (`TABLE TYPE=COFFEE`) may stand there, at least 300mm away |
+| `TV_STAND` | 1200mm | in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2–3m away. A coffee table (`TABLE TYPE=COFFEE`) may stand there |
 | `TABLE` | 1100mm | on every side of the top that has chairs (`CHAIRS`), to pull a chair out and walk behind it (`check` warns under 900mm, the least to edge past: NKBA asks 36in, and 44in to walk past); 700mm on a side without chairs, or none where a wall is nearer than that or the side is pushed against another piece (within 50mm); the corners too; round a `ROUND` or `OVAL` top, a ring just as deep |
 | `ISLAND` | 1000mm | on both long sides: the work aisles; 1100mm on the side with `STOOLS`, to sit and walk past behind the stools (NKBA asks 44in) |
 | `TOILET` | 600mm | in front, at least 800mm wide and centred; `TYPE=SQUAT` 500mm in front, and the 800mm runs back beside the pan to the wall |
@@ -171,9 +173,23 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `DOOR`, `OPENING` | 800mm | on each side that has a space, as wide as the opening, or for a hinged door as the way through between its jambs (`WIDTH` − 100mm); on the side a door swings into, at least as deep as the leaf is wide (`WIDTH` − 100mm, half that for `LEAVES=2`), so it covers the swing; a `SLIDING` or `POCKET` door does not swing; a car may stand in a garage door's landing |
 | `WINDOW` | 600mm | in front, kept free of tall furniture (`WARDROBE`, `FRIDGE`) and `HOOKS` only; of all furniture for a tall window (`TALL=TRUE` or `CEILING`). With a door set into it, only in front of the glass beside the door |
 
-### Double beds and coffee tables
+### Double beds
 
 A bed counts as a double from 1300mm. The narrowest standard double is 1350mm wide (4 ft 6 in in the UK, 54 in in the US). A 1200mm small double suits one sleeper, or [two now and then](https://bedadvice.co.uk/bed-talk/bed-sizes-uk-bed-and-mattress-size-guide/), so one side may stand against a wall. If two people share yours, leave 600mm on both sides yourself: `plandl check` will not ask for it.
+
+### Coffee tables
+
+`TABLE ... TYPE=COFFEE` is a low table for a sofa, without chairs.
+
+| Setting | Value | Why |
+|---|---:|---|
+| Height | 420mm | Guides ask 16–18 in, 406–457mm ([Bob Vila](https://bobvila.com/articles/coffee-table-height), [World Market](https://www.worldmarket.com/inspiration/buying-guides/furniture/standard-coffee-table-dimensions-size-guide.html), [Castlery](https://www.castlery.com/us/blog/coffee-table-dimensions)), and a top [level with the sofa's seat or 1–2 in below it](https://www.homesandgardens.com/uk/decor/how-to-choose-a-coffee-table). The seat of a `SOFA` is 430mm up in the 3D view. IKEA's tables are 350 to 490mm high |
+| `DEPTH`, unless written | 600mm | 18–30 in, 457–762mm (World Market, Castlery). `SHAPE=ROUND` is as deep as it is wide |
+| `WIDTH` | 900–1400mm | About two-thirds of the sofa's length (Bob Vila, Castlery); World Market gives 30–60 in, 762–1524mm. IKEA's [LACK](https://www.ikea.com/gb/en/p/lack-coffee-table-black-brown-40104294/) is 900×550mm, its [UGGLERUM](https://www.ikea.com/gb/en/p/ugglerum-coffee-table-walnut-veneer-60627980/) 1300×650mm |
+| `SHAPE=ROUND` | 700–1000mm across | IKEA's [BORGEBY](https://www.ikea.com/gb/en/p/borgeby-coffee-table-birch-veneer-70389356/) is 700mm, its [VITTSJÖ](https://www.ikea.com/gb/en/p/vittsjoe-coffee-table-light-beige-glass-30604348/) 750mm; World Market suggests 40–50 in, 1016–1270mm, for a sectional sofa |
+| `SHAPE=OVAL` | 1100–1800mm long | IKEA's [ÖRTRÄSK](https://www.ikea.com/gb/en/p/oertraesk-coffee-table-brown-ash-veneer-10635845/) is 1100×680mm, its [STOCKHOLM](https://www.ikea.com/gb/en/p/stockholm-coffee-table-walnut-veneer-70239710/) 1800×590mm |
+
+A `TABLE` with `CHAIRS=[]` and no `TYPE` follows the same checks as a coffee table, but keeps a table's ordinary height, 750mm.
 
 A coffee table keeps at least 300mm from its sofa or armchair. Homes & Gardens suggests [about 14–18 in](https://www.homesandgardens.com/solved/how-far-should-your-coffee-table-be-from-your-couch) (356–457mm): nearer is cramped, farther is hard to reach. That is a rule of thumb, not a standard, so the check warns only below 300mm.
 

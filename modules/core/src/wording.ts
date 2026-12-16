@@ -62,7 +62,7 @@ export function withArticle(word: string): string {
   return `${/^[aeio]/i.test(word) ? "an" : "a"} ${word}`;
 }
 
-/** A table without chairs is a low one, for a sofa. */
+/** TYPE=COFFEE, which has no chairs. A table whose CHAIRS are written [] is checked as one too, at its ordinary height. */
 export function isCoffeeTable(item: ResolvedFurniture): boolean {
   return item.type === "TABLE" && item.chairs?.length === 0;
 }

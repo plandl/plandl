@@ -1,6 +1,7 @@
 import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
-import { BATH_SHAPES, BIDET_TYPES, BUSH_TYPES, DOOR_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES } from "../types.js";
+import { BATH_SHAPES, BIDET_TYPES, BUSH_TYPES, DOOR_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES } from "../types.js";
 import { MAX_BENCH_TIERS, TERRACE_ROOF_TYPE } from "../defaults.js";
+import { COFFEE_TABLE_HEIGHT, FURNITURE_HEIGHTS } from "../heights.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
 import type { Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PlanDocument, PlanRotation, RoofType, RoomType, Scalar, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
 import { TERRACE_TYPES } from "../types.js";
@@ -68,6 +69,11 @@ const BIDET_NAMES: Readonly<Record<string, string>> = {
   WALL: "WALL_HUNG", HUNG: "WALL_HUNG", WALLHUNG: "WALL_HUNG", WALL_MOUNTED: "WALL_HUNG", WALL_MOUNT: "WALL_HUNG", MOUNTED: "WALL_HUNG", HANGING: "WALL_HUNG", SUSPENDED: "WALL_HUNG", FLOATING: "WALL_HUNG",
   FLOOR: "FLOOR_STANDING", STANDING: "FLOOR_STANDING", FLOORSTANDING: "FLOOR_STANDING", FLOOR_MOUNTED: "FLOOR_STANDING", FLOOR_MOUNT: "FLOOR_STANDING", PEDESTAL: "FLOOR_STANDING", FREESTANDING: "FLOOR_STANDING", FREE_STANDING: "FLOOR_STANDING", BACK_TO_WALL: "FLOOR_STANDING"
 };
+/** What people call a coffee table, as its TYPE; DINING and the like are a table without TYPE. */
+const TABLE_NAMES: Readonly<Record<string, string>> = {
+  COFFEE_TABLE: "COFFEE", COCKTAIL: "COFFEE", LOW: "COFFEE", SOFA: "COFFEE", LIVING: "COFFEE", CENTER: "COFFEE", CENTRE: "COFFEE",
+  DINING: "", DINNER: "", KITCHEN: "", STANDARD: "", EATING: ""
+};
 /** What people call the kinds of door, and how each is written. */
 const DOOR_NAMES: Readonly<Record<string, string>> = {
   BARN: "TYPE=SLIDING", BYPASS: "TYPE=SLIDING", SLIDER: "TYPE=SLIDING", PATIO: "TYPE=SLIDING", CAVITY: "TYPE=POCKET", CASSETTE: "TYPE=POCKET",
@@ -78,7 +84,8 @@ const DOOR_NAMES: Readonly<Record<string, string>> = {
 const FURNITURE_NAMES: Readonly<Record<string, string>> = {
   HOB: "COOKTOP", STOVETOP: "COOKTOP", COOKING_HOB: "COOKTOP", STOVE: "OVEN", COOKER: "OVEN", RANGE: "OVEN",
   WALL_BIDET: "BIDET TYPE=WALL_HUNG", HUNG_BIDET: "BIDET TYPE=WALL_HUNG", WALL_HUNG_BIDET: "BIDET TYPE=WALL_HUNG", WALL_MOUNTED_BIDET: "BIDET TYPE=WALL_HUNG",
-  FLOOR_BIDET: "BIDET", FLOOR_STANDING_BIDET: "BIDET", FLOOR_MOUNTED_BIDET: "BIDET", PEDESTAL_BIDET: "BIDET"
+  FLOOR_BIDET: "BIDET", FLOOR_STANDING_BIDET: "BIDET", FLOOR_MOUNTED_BIDET: "BIDET", PEDESTAL_BIDET: "BIDET",
+  COFFEE_TABLE: "TABLE TYPE=COFFEE", COCKTAIL_TABLE: "TABLE TYPE=COFFEE", LOW_TABLE: "TABLE TYPE=COFFEE", CENTER_TABLE: "TABLE TYPE=COFFEE", CENTRE_TABLE: "TABLE TYPE=COFFEE"
 };
 const article = (word: string): string => `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
 
@@ -104,7 +111,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "SLIDE", "LEAVES", "GLASS", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS"], inferred: ["DEPTH"] };
-  if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE"], inferred: ["DEPTH"] };
+  if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE", "TYPE"], inferred: ["DEPTH"] };
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
   if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, ...SHOWER_SHAPES], inferred: ["DEPTH"] };
   if (command === "BATHTUB") return { explicit: [...FURNITURE_FIELDS, ...BATH_SHAPES], inferred: ["DEPTH"] };
@@ -369,7 +376,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   const schema = commandFields(keyword);
   if (!schema) {
     const named = FURNITURE_NAMES[keyword];
-    const hint = named === "BIDET" ? " Write BIDET for a bidet that stands on the floor." : named === "BIDET TYPE=WALL_HUNG" ? " Write BIDET ... TYPE=WALL_HUNG for a bidet hung on its wall." : named === "COOKTOP" ? " Write COOKTOP for a hob." : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
+    const hint = named === "BIDET" ? " Write BIDET for a bidet that stands on the floor." : named === "BIDET TYPE=WALL_HUNG" ? " Write BIDET ... TYPE=WALL_HUNG for a bidet hung on its wall." : named === "TABLE TYPE=COFFEE" ? " Write TABLE ... TYPE=COFFEE for a low table at a sofa." : named === "COOKTOP" ? " Write COOKTOP for a hob." : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
     parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.${hint}`, keywordToken);
     return null;
   }
@@ -916,6 +923,19 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   if (fields.SHAPE !== undefined && shape !== "RECTANGLE" && !(TABLE_SHAPES as readonly string[]).includes(shape ?? "")) {
     invalid("SHAPE", `RECTANGLE, ${TABLE_SHAPES.join(", or ")}`);
   }
+  // TABLE TYPE=COFFEE: a low table for a sofa, so it has no chairs.
+  const tableType = keyword === "TABLE" ? stringValue(fields.TYPE) : undefined;
+  if (fields.TYPE !== undefined && keyword === "TABLE" && !(TABLE_TYPES as readonly string[]).includes(tableType ?? "")) {
+    const named = TABLE_NAMES[tableType ?? ""];
+    const hint = named === "COFFEE" ? " Write TYPE=COFFEE."
+      : named === "" ? ` Leave TYPE out for a table to sit at, ${FURNITURE_HEIGHTS.TABLE}mm high.`
+        : tableType === "RECTANGLE" || (TABLE_SHAPES as readonly string[]).includes(tableType ?? "") ? ` ${tableType} is a shape: write SHAPE=${tableType}.`
+          : didYouMean(tableType ?? "", TABLE_TYPES);
+    parser.error("INVALID_PARAMETER", `TABLE TYPE takes one value, COFFEE: a low table for a sofa, ${COFFEE_TABLE_HEIGHT}mm high and without chairs.${hint}`, keywordToken);
+  }
+  if (tableType === "COFFEE" && chairs && chairs.length > 0) {
+    parser.error("CONFLICTING_PARAMETERS", `A coffee table (TABLE TYPE=COFFEE) is ${COFFEE_TABLE_HEIGHT}mm high, too low to sit at, so it takes no chairs. Remove CHAIRS=[${chairs.join(",")}], or remove TYPE=COFFEE for a table ${FURNITURE_HEIGHTS.TABLE}mm high with chairs.`, keywordToken);
+  }
   let wing: FurnitureDefinition["wing"];
   let enclosure: FurnitureDefinition["enclosure"];
   let corner: FurnitureDefinition["corner"];
@@ -1014,7 +1034,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     depth,
     clearance,
     nightstands: nightstands as FurnitureDefinition["nightstands"],
-    ...(chairs ? { chairs: chairs as FurnitureDefinition["chairs"] } : {}),
+    ...(tableType === "COFFEE" ? { tableType: "COFFEE" as const, chairs: [] } : chairs ? { chairs: chairs as FurnitureDefinition["chairs"] } : {}),
     ...(shape && shape !== "RECTANGLE" ? { shape: shape as FurnitureDefinition["shape"] } : {}),
     wing,
     reach,

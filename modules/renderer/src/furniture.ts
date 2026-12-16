@@ -856,7 +856,7 @@ function transform(furniture: ResolvedFurniture, frame: Frame): string {
 export function renderFurniture(furniture: ResolvedFurniture, frame: Frame): string {
   const shaped = furniture.wing?.shape ?? furniture.enclosure?.shape ?? furniture.corner?.shape ?? furniture.shape;
   const shape = shaped ? ` data-shape="${shaped}"` : furniture.tall ? ' data-shape="TALL"' : "";
-  const type = furniture.plantType ?? furniture.toiletType ?? furniture.bidetType;
+  const type = furniture.plantType ?? furniture.toiletType ?? furniture.bidetType ?? furniture.tableType;
   const kind = type ? ` data-type="${type}"` : "";
   return `<g data-furniture="${furniture.type}"${shape}${kind} transform="${transform(furniture, frame)}">${symbol(furniture)}</g>`;
 }

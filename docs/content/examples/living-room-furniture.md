@@ -1,13 +1,13 @@
 ---
 title: Living room furniture
 seoTitle: "Living room furniture: sofas, armchairs, TV"
-description: "PlanDL living rooms: a corner sofa, a chaise sofa, a sofa with armchairs, TV stands with their viewing zone, and a dining table for eight, with clearances."
+description: "PlanDL living rooms: a corner sofa, a chaise sofa, a sofa with armchairs, coffee tables, TV stands with their viewing zone, and a dining table for eight."
 weight: 25
 images: ["/og/examples/living-room-furniture.png"]
-imageAlt: "PlanDL plan of three living rooms and a dining room round a hall: a corner sofa facing a TV, a chaise sofa facing a TV, a sofa between two armchairs facing a TV, and a table for eight with a sideboard"
+imageAlt: "PlanDL plan of three living rooms and a dining room round a hall: a corner sofa, a chaise sofa, and a sofa between two armchairs, each facing a TV across a coffee table, and a table for eight with a sideboard"
 ---
 
-{{< plandl-view name="living-room-furniture" alt="PlanDL plan of three living rooms and a dining room round a hall: a corner sofa facing a TV, a chaise sofa facing a TV, a sofa between two armchairs facing a TV, and a table for eight with a sideboard" source=true clearances=true >}}
+{{< plandl-view name="living-room-furniture" alt="PlanDL plan of three living rooms and a dining room round a hall: a corner sofa, a chaise sofa, and a sofa between two armchairs, each facing a TV across a coffee table, and a table for eight with a sideboard" source=true clearances=true >}}
 
 Three living rooms, one kind of sofa in each, and a dining room, with **Clearances** on.
 
@@ -18,9 +18,12 @@ Three living rooms, one kind of sofa in each, and a dining room, with **Clearanc
 | `SOFA CHAISE=START\|END` | 900 mm, return 1600 mm | 2400–3000 mm | 600 mm in front |
 | `ARMCHAIR` | 850 mm | 800–950 mm | 600 mm in front |
 | `TV_STAND` | 450 mm | 1200–2000 mm | 1200 mm in front: the viewing zone |
+| `TABLE TYPE=COFFEE` | 600 mm | 900–1400 mm | 700 mm to walk past; 300 mm from a sofa or armchair is enough |
 | `TABLE` | 900 mm | 1200–1800 mm | 1.1 m on every side with chairs |
 
 **A corner sofa**, `CORNER=START`: `WIDTH` is its whole length on the wall, and a second seated side runs `RETURN` (1700 mm by default) out along the bottom wall. Put its corner end in the room's corner. **A chaise sofa**, `CHAISE=START`, has a lounge seat at that end instead, `RETURN` 1600 mm by default. **A plain sofa** sits under the window with an armchair at each side. Each faces a `TV_STAND`, whose 1.2 m viewing zone keeps the seats about 2–3 m from the screen.
+
+**A coffee table**, `TYPE=COFFEE`, is a low table without chairs, 420 mm high in the **3D** view. There is a round one in the angle of the corner sofa, an oval one beside the chaise, and a rectangular one, about two-thirds as long as its sofa, between the armchairs. Each stands 400 mm from its sofa, and may stand in front of the TV.
 
 **The dining table** seats eight: chairs at the front and back, one per 650 mm of `WIDTH`, and one at each end of a table at least 700 mm deep, with 1.1 m clear all round to pull them out. `CHAIRS=[FRONT,START,END]` leaves the back empty so a table can stand against its wall. A low `CABINET` stands as a sideboard. Round and oval tables are on the [table shapes](../table-shapes/) page.
 
