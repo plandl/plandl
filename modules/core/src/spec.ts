@@ -7,6 +7,7 @@ import {
   DEFAULT_STOREY_HEIGHT,
   DOOR_FRAME,
   DOOR_LEAF_THICKNESS,
+  COFFEE_TABLE,
   COFFEE_TABLE_GAP,
   DOUBLE_BED_WIDTH,
   BIDET,
@@ -60,7 +61,7 @@ import {
   WARDROBE_WALL_GAP,
   WINDOW_CLEARANCE
 } from "./defaults.js";
-import { BIDET_BOTTOM, SAUNA_TIER_RISE, SAUNA_UPPER_BENCH, HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS } from "./heights.js";
+import { BIDET_BOTTOM, COFFEE_TABLE_HEIGHT, SAUNA_TIER_RISE, SAUNA_UPPER_BENCH, HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS } from "./heights.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
 import { BIDET_TYPES, DOOR_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, type FurnitureType, type RoomType } from "./types.js";
@@ -189,7 +190,7 @@ BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
 COLUMN X=grid_index Y=grid_index [WIDTH=length] [DEPTH=length] [SHAPE=ROUND]   (X or Y in BEARING)
 <FURNITURE> WALL=RoomName_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length] [CLEARANCE=length]
 BED ... [NIGHTSTANDS=START|END|BOTH]
-TABLE ... [SHAPE=RECTANGLE|ROUND|OVAL] [CHAIRS=[FRONT|BACK|START|END,...]]
+TABLE ... [SHAPE=RECTANGLE|ROUND|OVAL] [CHAIRS=[FRONT|BACK|START|END,...] | TYPE=COFFEE]
 SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
 SHOWER|BATHTUB ... [QUADRANT=START|END | PENTAGON=START|END]
 SHOWER ... [CORNER=START|END | WALK_IN=START|END]
@@ -426,6 +427,12 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   of an oval (an oval always seats an even number). Each side is the quarter of the edge facing that way, with an
   oval's straight side, so CHAIRS works as for a rectangle and spreads the chairs evenly over the sides it names:
     TABLE WALL=Nook_BOTTOM OFFSET=1.7m WIDTH=900mm SHAPE=ROUND CHAIRS=[FRONT,START,END]
+- TABLE TYPE=COFFEE is a coffee table, a low one for a sofa: ${COFFEE_TABLE_HEIGHT}mm high where other tables are ${FURNITURE_HEIGHTS.TABLE}mm, and
+  without chairs, so CHAIRS naming a side is an error. DEPTH, unless written, is ${COFFEE_TABLE.depth}mm, for SHAPE=OVAL too, and
+  WIDTH for SHAPE=ROUND. WIDTH is about two-thirds of the sofa's: 900-1400mm, round 700-1000mm across, oval
+  1100-1800mm. Place it from the sofa's wall, PADDING the sofa's PADDING and DEPTH and 300-450mm more:
+    SOFA WALL=Living_TOP OFFSET=1m WIDTH=2.2m
+    TABLE WALL=Living_TOP OFFSET=1.4m PADDING=1.3m WIDTH=1.4m TYPE=COFFEE
 - ISLAND is a kitchen island standing free of its wall (give it PADDING). STOOLS=FRONT|BACK puts counter stools along
   that long side: FRONT away from its wall, BACK toward it, one per ${ISLAND_STOOL_SPACING}mm of WIDTH, or SEATS=n of them. WIDTH x DEPTH
   is the worktop; it overhangs the base ${ISLAND_OVERHANG}mm on the stools' side for knees. The seats are ${STOOL_SEAT_HEIGHT}mm high and the
@@ -671,8 +678,8 @@ ${showerTable}
   OVAL table keeps a ring round its top instead, as deep beside each side as that side's clearance; beside a side
   with none, the ring stops level with the top, so a round table may stand against its wall.
 - A rectangular TABLE's side without chairs may be pushed against another piece (within ${TABLE_PUSHED_AGAINST}mm), such as the end of
-  an ISLAND. A coffee table is a TABLE with CHAIRS=[]: it may stand in front of a TV_STAND, and in front of a SOFA or
-  ARMCHAIR at least ${COFFEE_TABLE_GAP}mm from it.
+  an ISLAND. A coffee table (TABLE TYPE=COFFEE) may stand in front of a TV_STAND, and in front of a SOFA or ARMCHAIR at
+  least ${COFFEE_TABLE_GAP}mm from it. A TABLE with CHAIRS=[] may too, but it is ${FURNITURE_HEIGHTS.TABLE}mm high.
 - A straight SHOWER or BATHTUB needs ${STEP_OUT_WIDTH}mm of its front free, anywhere along it, not all of it: a basin may stand before
   the rest.
 - An ISLAND keeps ${FURNITURE_CLEARANCES.ISLAND.depth}mm on both long sides, and ${ISLAND_SEATING_CLEARANCE}mm from the worktop's edge on the side with STOOLS.

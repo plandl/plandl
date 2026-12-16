@@ -14,7 +14,6 @@ import {
   ROUND_PLANTS,
   TREE_TRUNK,
   NIGHTSTAND_WIDTH,
-  OVAL_TABLE_DEPTH,
   doorFrame,
   doorLeafWidth,
   PASSAGE_CLEARANCE,
@@ -1308,7 +1307,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const tiers = benchTiers(type, definition.tiers, undefined);
     const depth = definition.depth
       ? length(definition.depth, `${type} DEPTH`, diagnostics)
-      : tableShape === "ROUND" || ROUND_PLANTS.includes(type) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : defaultDepth(type, tiers, definition);
+      : tableShape === "ROUND" || ROUND_PLANTS.includes(type) ? width : defaultDepth(type, tiers, definition);
     const edge = plotEdge(side);
     const along = edge.high - edge.low;
     const deep = edge.horizontal ? land.bounds.maxY - land.bounds.minY : land.bounds.maxX - land.bounds.minX;
@@ -1368,6 +1367,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         ? { chairs: tableShape ? [...(definition.chairs ?? ["FRONT", "BACK", "START", "END"])] : tableChairs(width, depth, definition.chairs).sides }
         : {}),
       ...(tableShape ? { shape: tableShape } : {}),
+      ...(definition.tableType ? { tableType: definition.tableType } : {}),
       ...(definition.steps ? { steps: definition.steps } : {}),
       ...(definition.plantType ? { plantType: definition.plantType } : {}),
       ...(tiers > 1 ? { tiers } : {}),
@@ -1654,14 +1654,14 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const tiers = benchTiers(definition.furnitureType, definition.tiers, room.roomType);
     const depth = definition.depth
       ? length(definition.depth, `${definition.furnitureType} DEPTH`, diagnostics)
-      : tableShape === "ROUND" || definition.corner || ROUND_PLANTS.includes(definition.furnitureType) ? width : tableShape === "OVAL" ? OVAL_TABLE_DEPTH : defaultDepth(definition.furnitureType, tiers, definition);
+      : tableShape === "ROUND" || definition.corner || ROUND_PLANTS.includes(definition.furnitureType) ? width : defaultDepth(definition.furnitureType, tiers, definition);
     // A round top is as deep as it is wide; an oval one is longer along its wall than it is deep.
     if (tableShape === "ROUND" && Math.abs(depth - width) > EPSILON) {
       report(diagnostics, "INVALID_PARAMETER", `A ROUND TABLE is WIDTH across both ways, but its DEPTH ${mmText(depth)} differs from its WIDTH ${mmText(width)}. Leave DEPTH out, or write SHAPE=OVAL for a table longer than it is deep.`, definition.location);
       continue;
     }
     if (tableShape === "OVAL" && width <= depth + EPSILON) {
-      const written = definition.depth ? "" : ` (the default for an OVAL)`;
+      const written = definition.depth ? "" : ` (the default for an OVAL${definition.tableType ? " coffee table" : ""})`;
       const fix = Math.abs(width - depth) <= EPSILON
         ? "Write SHAPE=ROUND for a table as deep as it is wide."
         : "An oval runs along its wall: to turn it the other way, stand it on a wall at right angles.";
@@ -1794,6 +1794,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         ? { chairs: tableShape ? [...(definition.chairs ?? ["FRONT", "BACK", "START", "END"])] : tableChairs(width, depth, definition.chairs).sides }
         : {}),
       ...(tableShape ? { shape: tableShape } : {}),
+      ...(definition.tableType ? { tableType: definition.tableType } : {}),
       ...(definition.steps ? { steps: definition.steps } : {}),
       ...(definition.plantType ? { plantType: definition.plantType } : {}),
       ...(definition.furnitureType === "MIRROR" && definition.tall ? { tall: true } : {}),

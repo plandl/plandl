@@ -260,6 +260,9 @@ export const TOILET_TYPES: readonly ToiletType[] = ["SEATED", "SQUAT"];
  */
 export type BidetType = "FLOOR_STANDING" | "WALL_HUNG";
 export const BIDET_TYPES: readonly BidetType[] = ["FLOOR_STANDING", "WALL_HUNG"];
+/** TABLE TYPE: COFFEE, a low table for a sofa, without chairs. A table without TYPE is one to sit at, at its usual height. */
+export type TableType = "COFFEE";
+export const TABLE_TYPES: readonly TableType[] = ["COFFEE"];
 
 export interface FurnitureDefinition extends DefinitionBase {
   kind: "furniture";
@@ -275,8 +278,10 @@ export interface FurnitureDefinition extends DefinitionBase {
   nightstands?: FurnitureEnd | "BOTH";
   /** SOFA: a corner or chaise at one end. */
   wing?: { shape: SofaWing; at: FurnitureEnd };
-  /** TABLE: the sides chairs stand on, as written. */
+  /** TABLE: the sides chairs stand on, as written; none for TYPE=COFFEE. */
   chairs?: FurnitureFace[];
+  /** TABLE TYPE=COFFEE: a low table for a sofa. Omitted for a table without TYPE. */
+  tableType?: TableType;
   /** TABLE SHAPE=ROUND|OVAL: a round or oval top. Omitted for the plain rectangle. */
   shape?: TableShape;
   /** ISLAND STOOLS=FRONT|BACK: the long side bar stools stand on, and SEATS=n, how many, as written. */
@@ -697,6 +702,8 @@ export interface ResolvedFurniture {
   chairs?: FurnitureFace[];
   /** TABLE: a round or oval top, drawn and checked by its real shape. Omitted for a rectangular one. */
   shape?: TableShape;
+  /** TABLE TYPE=COFFEE: a low table for a sofa, without chairs. Omitted for a table without TYPE. */
+  tableType?: TableType;
   /** ISLAND: the long side its bar stools stand on, and how many (SEATS, or one per 600mm of WIDTH). */
   stools?: { side: "FRONT" | "BACK"; count: number };
   /**
