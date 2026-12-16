@@ -36,7 +36,7 @@ test("a double door hangs half a leaf on each jamb, each sweeping its own quarte
   const desk = (padding) => source + `DESK WALL=High_BOTTOM OFFSET=1.2m PADDING=${padding}mm WIDTH=1.1m CLEARANCE=0\n`;
   assert.equal(found(desk(750), "FURNITURE_IN_DOOR_SWING").length, 0);
   const [swept] = found(desk(400), "FURNITURE_IN_DOOR_SWING");
-  assert.match(swept, /in the swing of the double door on High_BOTTOM/);
+  assert.match(swept, /in the way of the double door between High and Low as it opens/);
   // LEAVES=1 is the default, so the plan is the same with it.
   assert.equal("leaves" in inner(plan("DOOR WALL=High_BOTTOM OFFSET=1m WIDTH=900mm LEAVES=1")), false);
 });
@@ -98,28 +98,28 @@ test("without SLIDE a door slides toward the end with more free wall, and infer 
 test("SLIDING_DOOR_NO_WALL measures the free wall to a wall, the wall's end or another opening, and says the fix", () => {
   // 200mm to the left wall at START, 2800mm at END.
   const [start] = found(plan("DOOR WALL=High_BOTTOM OFFSET=200mm WIDTH=900mm TYPE=SLIDING SLIDE=START"), "SLIDING_DOOR_NO_WALL");
-  assert.match(start, /slides its 900mm leaf along the wall toward START, but only 200mm is free there before another wall stands in the way/);
+  assert.match(start, /has no room to slide open: its leaf takes 900mm of wall left of it, and only 200mm is free there before another wall stands in the way/);
   assert.match(start, /Write SLIDE=END, where 2800mm is free, or move the door to OFFSET=900mm\./);
   // Both fixes are right.
   assert.deepEqual(slidingWarnings(plan("DOOR WALL=High_BOTTOM OFFSET=200mm WIDTH=900mm TYPE=SLIDING SLIDE=END")), []);
   assert.deepEqual(slidingWarnings(plan("DOOR WALL=High_BOTTOM OFFSET=900mm WIDTH=900mm TYPE=SLIDING SLIDE=START")), []);
   // Another opening in the wall is in the way: 1400 - 1100 = 300mm.
   const [opening] = found(plan("DOOR WALL=High_BOTTOM OFFSET=200mm WIDTH=900mm TYPE=POCKET SLIDE=END", "OPENING WALL=High_BOTTOM OFFSET=1.4m WIDTH=1m"), "SLIDING_DOOR_NO_WALL");
-  assert.match(opening, /into the wall toward END, but only 300mm is free there before the opening on High_BOTTOM \(OFFSET 1400mm-2400mm\) is in the way/);
+  assert.match(opening, /of wall right of it, and only 300mm is free there before the opening between High and Low is in the way/);
   // Too wide for the wall: 3900mm takes a door half as wide.
   const [wide] = found(plan("DOOR WALL=High_BOTTOM OFFSET=800mm WIDTH=2.3m TYPE=SLIDING SLIDE=START"), "SLIDING_DOOR_NO_WALL");
   assert.match(wide, /Make WIDTH at most 1950mm/);
   // A pair needs half as much on each side.
   assert.deepEqual(slidingWarnings(plan("DOOR WALL=High_BOTTOM OFFSET=1.1m WIDTH=1.6m TYPE=SLIDING LEAVES=2")), []);
   const [pair] = found(plan("DOOR WALL=High_BOTTOM OFFSET=500mm WIDTH=1.6m TYPE=SLIDING LEAVES=2"), "SLIDING_DOOR_NO_WALL");
-  assert.match(pair, /slides its 800mm leaf along the wall toward START, but only 500mm is free.*Move the door to OFFSET=800mm/);
+  assert.match(pair, /its leaf takes 800mm of wall left of it, and only 500mm is free.*Move the door to OFFSET=800mm/);
   // BETWEEN has no OFFSET to change, so the fix is written for a named wall.
   const [between] = found(plan("DOOR BETWEEN=[Low,High] WIDTH=900mm TYPE=SLIDING SLIDE=START"), "SLIDING_DOOR_NO_WALL");
   assert.match(between, /WALL=High_BOTTOM OFFSET=900mm in place of BETWEEN/);
   // Two doors may not slide open over the same wall, but may from its two sides.
   const two = (side) => plan(`DOOR WALL=High_BOTTOM OFFSET=100mm WIDTH=700mm TYPE=SLIDING SLIDE=END`, `DOOR WALL=High_BOTTOM OFFSET=2m WIDTH=700mm TYPE=SLIDING SLIDE=START${side}`);
   const [clash] = found(two(""), "SLIDING_DOOR_NO_WALL");
-  assert.match(clash, /slide open onto the same 200mm of wall/);
+  assert.match(clash, /slide into each other: they open over the same 200mm of wall/);
   assert.deepEqual(found(two(" OPENING=OUTWARD"), "SLIDING_DOOR_NO_WALL"), []);
 });
 
@@ -134,8 +134,8 @@ test("a wall that meets the far side stops a pocket, not a leaf on this side", (
 test("SLIDING_DOOR_BLOCKED: nothing stands or hangs in the 60mm a sliding leaf runs in", () => {
   const door = "DOOR WALL=High_BOTTOM OFFSET=1.2m WIDTH=900mm TYPE=SLIDING SLIDE=END";
   const [blocked] = found(plan(door, "WARDROBE WALL=High_BOTTOM OFFSET=2.2m WIDTH=1.2m"), "SLIDING_DOOR_BLOCKED");
-  assert.match(blocked, /WARDROBE on High_BOTTOM .* stands where the SLIDING door on High_BOTTOM \(OFFSET 1200mm-2100mm\) slides open/);
-  assert.match(blocked, /Its leaf runs 900mm past the opening's END \(high-OFFSET\) edge, within 60mm of the wall's face/);
+  assert.match(blocked, /The wardrobe in High stands where the sliding door between High and Low slides open/);
+  assert.match(blocked, /its leaf runs 900mm along the wall right of the door, within 60mm of its face/);
   assert.match(blocked, /PADDING=60mm.*write SLIDE=START/);
   assert.deepEqual(slidingWarnings(plan(door, "WARDROBE WALL=High_BOTTOM OFFSET=2.2m PADDING=60mm WIDTH=1.2m")), []);
   assert.deepEqual(slidingWarnings(plan(door.replace("SLIDE=END", "SLIDE=START"), "WARDROBE WALL=High_BOTTOM OFFSET=2.2m WIDTH=1.2m")), []);
@@ -149,9 +149,9 @@ test("a pocket needs an inner wall at least 100mm thick that is not bearing", ()
   const door = "DOOR WALL=High_BOTTOM OFFSET=100mm WIDTH=900mm TYPE=POCKET";
   assert.deepEqual(slidingWarnings(plan(door)), []);
   const thin = plan(door).replace("ROOM NAME=Low", "DEFAULT INNER_THICKNESS=80mm\nROOM NAME=Low");
-  assert.match(found(thin, "POCKET_WALL_TOO_THIN")[0], /slides into a 80mm wall, but a pocket needs one at least 100mm thick/);
+  assert.match(found(thin, "POCKET_WALL_TOO_THIN")[0], /is 80mm thick, and a pocket needs at least 100mm/);
   const bearing = plan(door).replace("ROOM NAME=Low", "BEARING X=[] Y=[1]\nROOM NAME=Low");
-  assert.match(found(bearing, "POCKET_IN_BEARING_WALL")[0], /is cut into a bearing wall.*span 1800mm, twice the door/);
+  assert.match(found(bearing, "POCKET_IN_BEARING_WALL")[0], /weakens a bearing wall.*span 1800mm, twice the door/);
   assert.match(found(plan("DOOR WALL=High_TOP OFFSET=100mm WIDTH=900mm TYPE=POCKET"), "POCKET_IN_BEARING_WALL")[0], /an outer wall/);
 });
 

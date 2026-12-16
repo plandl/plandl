@@ -78,20 +78,20 @@ test("a mirror hangs over the basin and the bath, and blocks no clearance", () =
 test("a full-length mirror overlaps whatever stands in front of it, and a mirror overlaps tall furniture", () => {
   const tall = warnings(bathroom("MIRROR WALL=Bathroom_BOTTOM OFFSET=600mm WIDTH=500mm TALL=TRUE"));
   assert.deepEqual(tall.map(([code]) => code), ["FURNITURE_OVERLAP"]);
-  assert.match(tall[0][1], /^TALL MIRROR on Bathroom_BOTTOM \(OFFSET 600mm, WIDTH 500mm\) overlaps SINK on Bathroom_BOTTOM/);
+  assert.match(tall[0][1], /^The full-length mirror in Bathroom overlaps the sink by 500 x 25mm\./);
   const wardrobe = warnings(bathroom("WARDROBE WALL=Hall_TOP OFFSET=0mm WIDTH=1m DEPTH=600mm", "MIRROR WALL=Hall_TOP OFFSET=500mm WIDTH=500mm"));
-  assert.ok(wardrobe.some(([code, message]) => code === "FURNITURE_OVERLAP" && /MIRROR on Hall_TOP .* overlaps WARDROBE/.test(message)), JSON.stringify(wardrobe));
+  assert.ok(wardrobe.some(([code, message]) => code === "FURNITURE_OVERLAP" && /^The mirror in Hall overlaps the wardrobe/.test(message)), JSON.stringify(wardrobe));
 });
 
 test("a mirror in front of a window or across a doorway on its wall warns, with the OFFSETs that clear it", () => {
   const window = warnings(bathroom("MIRROR WALL=Bathroom_TOP OFFSET=1.2m WIDTH=600mm"));
   assert.deepEqual(window.map(([code]) => code), ["HANGS_OVER_WINDOW"]);
-  assert.match(window[0][1], /^MIRROR on Bathroom_TOP \(OFFSET 1200mm, WIDTH 600mm\) hangs in front of the window on Bathroom_TOP \(OFFSET 1500mm-2300mm\) for 300mm\. A mirror would cover its glass: move it along the wall clear of it, OFFSET=900mm or OFFSET=2300mm, or hang it on another wall\.$/);
+  assert.match(window[0][1], /^The mirror in Bathroom hangs in front of the window, over 300mm of it\. It would cover the glass: move it along the wall clear of it, OFFSET=900mm or OFFSET=2300mm, or hang it on another wall\.$/);
 
   // The hall door is in the wall the bathroom shares with the hall, at its END: 1.5-2.3m up the bathroom's left wall.
   const door = warnings(bathroom("MIRROR WALL=Bathroom_LEFT OFFSET=1.2m WIDTH=500mm"));
   assert.deepEqual(door.map(([code]) => code), ["HANGS_OVER_DOOR"]);
-  assert.match(door[0][1], /^MIRROR on Bathroom_LEFT \(OFFSET 1200mm, WIDTH 500mm\) hangs across the door on Bathroom_LEFT \(OFFSET 1500mm-2300mm\) for 200mm\. Nobody can hang a mirror across a doorway: move it along the wall clear of it, OFFSET=1000mm or OFFSET=2300mm, or hang it on another wall\.$/);
+  assert.match(door[0][1], /^The mirror in Bathroom hangs across the door .*, over 200mm of it\. A doorway stays open: move it along the wall clear of it, OFFSET=1000mm or OFFSET=2300mm, or hang it on another wall\.$/);
   // From the hall's side of the same wall, too.
   assert.deepEqual(warnings(bathroom("MIRROR WALL=Hall_RIGHT OFFSET=1.6m WIDTH=500mm TALL=TRUE")).map(([code]) => code), ["HANGS_OVER_DOOR"]);
   assert.deepEqual(warnings(bathroom("MIRROR WALL=Bathroom_LEFT OFFSET=500mm WIDTH=900mm")), []);
@@ -100,7 +100,7 @@ test("a mirror in front of a window or across a doorway on its wall warns, with 
 test("a mirror hangs indoors, and fits on its wall", () => {
   const deck = warnings(bathroom("MIRROR WALL=Deck_TOP OFFSET=1m WIDTH=600mm"));
   assert.deepEqual(deck.map(([code]) => code), ["MISPLACED_FIXTURE"]);
-  assert.match(deck[0][1], /^MIRROR on Deck_TOP hangs in Deck, a terrace, outdoors\. .* hang it on a wall of a ROOM\.$/);
+  assert.match(deck[0][1], /^A mirror hangs outdoors on Deck, a terrace, .* Hang it on a wall of a ROOM\.$/);
 
   const wide = resolve(bathroom("MIRROR WALL=Bathroom_BOTTOM OFFSET=0mm WIDTH=3m"));
   const error = wide.diagnostics.find((diagnostic) => diagnostic.code === "FURNITURE_OUTSIDE_WALL");

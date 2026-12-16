@@ -171,24 +171,24 @@ test("a bidet and a toilet side by side: their clear floors may overlap, the fix
 
   assert.deepEqual(warnings(bathroom(BIDET, "TOILET WALL=Bath_TOP OFFSET=1.96m WIDTH=500mm")), [[
     "CLEARANCE_BLOCKED",
-    "TOILET on Bath_TOP (OFFSET 1960mm, WIDTH 500mm) stands by 0.08 m² in the 220mm clearance beside the high-OFFSET end of BIDET on Bath_TOP (OFFSET 1500mm, WIDTH 360mm). A bidet needs 800mm clear, centred on it, to sit astride it: keep TOILET 220mm away from its side, with TOILET OFFSET at least 2080mm."
+    "The toilet in Bath is 100mm from the right side of the bidet. To sit astride a bidet takes 800mm of width, centred on it: keep the toilet 220mm from its side, with the toilet at OFFSET=2080mm or more."
   ]]);
   assert.deepEqual(warnings(bathroom(BIDET, "TOILET WALL=Bath_TOP OFFSET=2.08m WIDTH=500mm")), []);
   // The wall-hung one is as strict, and is called by its kind.
   const hung = warnings(bathroom(HUNG, "TOILET WALL=Bath_TOP OFFSET=1.96m WIDTH=500mm"));
   assert.deepEqual(hung.map(([code]) => code), ["CLEARANCE_BLOCKED"]);
-  assert.match(hung[0][1], /end of WALL_HUNG BIDET on Bath_TOP .* with TOILET OFFSET at least 2080mm\.$/);
+  assert.match(hung[0][1], /side of the wall-hung bidet\. .* with the toilet at OFFSET=2080mm or more\.$/);
   // The other way round, the bidet is the one to move along.
   const swapped = warnings(bathroom("TOILET WALL=Bath_TOP OFFSET=1.2m WIDTH=500mm", "BIDET WALL=Bath_TOP OFFSET=1.8m WIDTH=360mm"));
   assert.deepEqual(swapped.map(([code]) => code), ["CLEARANCE_BLOCKED"]);
-  assert.match(swapped[0][1], /beside the low-OFFSET end of BIDET .* with BIDET OFFSET at least 1920mm\.$/);
+  assert.match(swapped[0][1], /from the left side of the bidet\. .* with the bidet at OFFSET=1920mm or more\.$/);
   assert.deepEqual(warnings(bathroom("TOILET WALL=Bath_TOP OFFSET=1.2m WIDTH=500mm", "BIDET WALL=Bath_TOP OFFSET=1.92m WIDTH=360mm")), []);
 });
 
 test("a piece on another wall in the floor beside it is told how far away to stay", () => {
   const found = warnings(bathroom("BIDET WALL=Bath_TOP OFFSET=2.5m WIDTH=360mm", "WASHER WALL=Bath_RIGHT OFFSET=2.1m WIDTH=600mm DEPTH=200mm CLEARANCE=0")).filter(([code]) => code === "CLEARANCE_BLOCKED");
   assert.equal(found.length, 1, JSON.stringify(found));
-  assert.match(found[0][1], /^WASHER on Bath_RIGHT .* keep WASHER 220mm away from its side\.$/);
+  assert.match(found[0][1], /^The washing machine in Bath is 40mm from the right side of the bidet\. .* keep the washing machine 220mm from its side\.$/);
 });
 
 test("a boxed bidet's box takes floor: its DEPTH counts it, and nothing stands in it", () => {
@@ -198,7 +198,7 @@ test("a boxed bidet's box takes floor: its DEPTH counts it, and nothing stands i
   // A DEPTH off a maker's sheet leaves the box out.
   assert.deepEqual(warnings(bathroom(`${BOXED} DEPTH=540mm`)), [[
     "BIDET_TOO_SHALLOW",
-    "WALL_HUNG BIDET on Bath_TOP is 540mm deep with BOXED=TRUE, and its DEPTH counts the box, 150mm, as well as the bidet, at least 480mm. Make DEPTH at least 630mm, leave it out for the usual 690mm, or remove BOXED=TRUE."
+    "The wall-hung bidet in Bath is too shallow at 540mm: with BOXED=TRUE its DEPTH counts the box behind it, 150mm, as well as the bidet, at least 480mm. Make DEPTH at least 630mm, leave it out for the usual 690mm, or remove BOXED=TRUE."
   ]]);
   for (const line of [`${BOXED} DEPTH=630mm`, `${HUNG} DEPTH=480mm`, `${BIDET} DEPTH=530mm`]) assert.deepEqual(warnings(bathroom(line)), []);
   // A cabinet just clear of the bidet itself stands in the box beside it.
@@ -210,17 +210,17 @@ test("a boxed bidet's box takes floor: its DEPTH counts it, and nothing stands i
 test("a side wall in its floor gives the OFFSET that clears it", () => {
   assert.deepEqual(warnings(bathroom("BIDET WALL=Bath_TOP OFFSET=2.7m WIDTH=360mm")), [[
     "CLEARANCE_INTO_WALL",
-    "BIDET on Bath_TOP (OFFSET 2700mm, WIDTH 360mm) needs 220mm clear beside its high-OFFSET end, but a wall is 40mm away. A bidet needs room on both sides to sit astride it, 800mm wide in all, centred on it: make OFFSET at most 2520mm."
+    "The bidet in Bath is 40mm from the wall on its right side. Keep 220mm free there to sit astride it. It takes 800mm of width in all, centred on it: make OFFSET at most 2520mm."
   ]]);
   assert.deepEqual(warnings(bathroom("BIDET WALL=Bath_TOP OFFSET=2.52m WIDTH=360mm")), []);
 });
 
 test("it goes in a wet room, is never needed, and is not the toilet a WC needs", () => {
   const hall = warnings(bathroom("BIDET WALL=Hall_LEFT OFFSET=500mm WIDTH=360mm"));
-  assert.ok(hall.some(([code, message]) => code === "MISPLACED_FIXTURE" && message === "BIDET on Hall_LEFT stands in Hall (CIRCULATION)."), JSON.stringify(hall));
+  assert.ok(hall.some(([code, message]) => code === "MISPLACED_FIXTURE" && message === "A bidet stands in Hall, a hall. Move it to a bathroom."), JSON.stringify(hall));
   assert.deepEqual(warnings(bathroom()), []);
   const wc = warnings(bathroom(BIDET).replace("TYPE=BATHROOM", "TYPE=WC"));
-  assert.ok(wc.some(([code, message]) => code === "MISSING_FIXTURE" && /needs TOILET/.test(message)), JSON.stringify(wc));
+  assert.ok(wc.some(([code, message]) => code === "MISSING_FIXTURE" && /has no toilet/.test(message)), JSON.stringify(wc));
   assert.deepEqual(warnings(bathroom(BIDET, TOILET).replace("TYPE=BATHROOM", "TYPE=WC")), []);
   assert.ok(warnings(bathroom(HUNG).replace("TYPE=BATHROOM", "TYPE=WC")).some(([code]) => code === "MISSING_FIXTURE"));
   assert.ok(warnings(bathroom("BIDET WALL=Hall_LEFT OFFSET=500mm WIDTH=360mm TYPE=WALL_HUNG")).some(([code]) => code === "MISPLACED_FIXTURE"));
@@ -241,7 +241,7 @@ test("its pipes cannot be in the wall a pocket door slides into", () => {
     const source = bathroom(`BIDET WALL=Bath_BOTTOM OFFSET=1.3m WIDTH=360mm${type}`).replace("DOOR BETWEEN=[Hall,Bath] WIDTH=800mm AT=END", "DOOR BETWEEN=[Hall,Bath] WIDTH=800mm AT=END TYPE=POCKET SLIDE=START");
     const found = warnings(source).filter(([code]) => code === "POCKET_WALL_FIXTURE");
     assert.equal(found.length, 1, JSON.stringify(warnings(source)));
-    assert.match(found[0][1], /^(WALL_HUNG )?BIDET on Bath_BOTTOM .* has its pipes in the wall/);
+    assert.match(found[0][1], /^The (wall-hung )?bidet in Bath has its pipes in the wall/);
   }
 });
 

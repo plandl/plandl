@@ -42,8 +42,8 @@ test("on its own a cooktop is a base unit, and a KITCHEN needs an OVEN or a COOK
   assert.equal(piece(plan, "COOKTOP").depth, 600);
   assert.equal(piece(plan, "COOKTOP").setInto, undefined);
   assert.equal(piece(plan, "COOKTOP").clearance[0].depth, 1000);
-  assert.match(found(kitchen(), "MISSING_FIXTURE")[0], /needs SINK and \(OVEN or COOKTOP\) and FRIDGE/);
-  assert.match(found(kitchen("COOKTOP WALL=Kitchen_TOP OFFSET=1m WIDTH=600mm"), "MISSING_FIXTURE")[0], /needs SINK and FRIDGE\./);
+  assert.match(found(kitchen(), "MISSING_FIXTURE")[0], /has no sink, no oven or cooktop and no fridge\./);
+  assert.match(found(kitchen("COOKTOP WALL=Kitchen_TOP OFFSET=1m WIDTH=600mm"), "MISSING_FIXTURE")[0], /has no sink and no fridge\./);
 });
 
 test("people's names for it are told COOKTOP", () => {
@@ -63,14 +63,14 @@ test("in an island it is used from the side away from the stools, or the side it
 
 test("one half in a worktop overlaps it, and the message says where it fits", () => {
   const [out] = found(kitchen(COUNTER, "SINK WALL=Kitchen_TOP OFFSET=2.8m WIDTH=800mm"), "FURNITURE_OVERLAP");
-  assert.match(out, /SINK on Kitchen_TOP .* overlaps CABINET on Kitchen_TOP .* by 0\.24 m².*keep it wholly inside: OFFSET 0mm-2400mm\.$/);
+  assert.match(out, /The sink in Kitchen overlaps the cabinet by 400 x 600mm\. .*keep it wholly inside: OFFSET 0mm-2400mm for the sink\.$/);
   const [deep] = found(kitchen("ISLAND WALL=Kitchen_TOP OFFSET=1m PADDING=1.6m WIDTH=2.4m", "COOKTOP WALL=Kitchen_TOP OFFSET=1.8m PADDING=1.4m WIDTH=600mm"), "FURNITURE_OVERLAP");
-  assert.match(deep, /keep it wholly inside: PADDING 1600mm-1900mm\.$/);
+  assert.match(deep, /keep it wholly inside: PADDING 1600mm-1900mm for the cooktop\.$/);
   const [wide] = found(kitchen("CABINET WALL=Kitchen_TOP OFFSET=1m WIDTH=600mm", "SINK WALL=Kitchen_TOP OFFSET=1m WIDTH=800mm"), "FURNITURE_OVERLAP");
-  assert.match(wide, /make the CABINET at least 800mm wide, or write the units beside each other as one CABINET/);
+  assert.match(wide, /make the cabinet at least 800mm wide, or write the units beside each other as one CABINET/);
   // Two in one worktop.
   const [both] = found(kitchen(COUNTER, "SINK WALL=Kitchen_TOP OFFSET=1m WIDTH=800mm", "COOKTOP WALL=Kitchen_TOP OFFSET=1.5m WIDTH=600mm"), "FURNITURE_OVERLAP");
-  assert.match(both, /COOKTOP .* overlaps SINK .* by 0\.18 m²\. Both are set into the worktop of CABINET on Kitchen_TOP .*: move them apart\.$/);
+  assert.match(both, /The cooktop .* overlaps the sink by 300 x 600mm\. Both are set into the worktop of the cabinet: move them apart\.$/);
   // Any other piece on the worktop overlaps the cabinet, once.
   assert.equal(found(kitchen(COUNTER, "COOKTOP WALL=Kitchen_TOP OFFSET=1.5m WIDTH=600mm", "FRIDGE WALL=Kitchen_TOP OFFSET=1.6m WIDTH=600mm"), "FURNITURE_OVERLAP").length, 1);
 });
@@ -78,16 +78,16 @@ test("one half in a worktop overlaps it, and the message says where it fits", ()
 test("COOKTOP_NO_LANDING: 300mm of worktop on one side, 380mm on the other, and the OFFSET that gives it", () => {
   const at = (offset, ...more) => found(kitchen(COUNTER, `COOKTOP WALL=Kitchen_TOP OFFSET=${offset}mm WIDTH=600mm`, ...more), "COOKTOP_NO_LANDING");
   const [corner] = at(100);
-  assert.match(corner, /has 100mm of worktop beside its low-OFFSET side and 2500mm beside the other/);
+  assert.match(corner, /has too little worktop beside it .*: 100mm on its left side and 2500mm on its right side\./);
   assert.match(corner, /at least 300mm on one side and 380mm on the other.* Move it to OFFSET=300mm\.$/);
   assert.deepEqual(at(300), []);
   assert.deepEqual(at(2300), [], "300mm at the high end");
   assert.match(at(2400)[0], /Move it to OFFSET=2300mm/);
   // A sink ends the worktop: 1200 - 1100 = 100mm.
-  assert.match(at(1200, "SINK WALL=Kitchen_TOP OFFSET=300mm WIDTH=800mm")[0], /has 100mm of worktop beside its low-OFFSET side and 1400mm beside the other.*Move it to OFFSET=1400mm/);
+  assert.match(at(1200, "SINK WALL=Kitchen_TOP OFFSET=300mm WIDTH=800mm")[0], /: 100mm on its left side and 1400mm on its right side\..*Move it to OFFSET=1400mm/);
   // Units that touch are one worktop, the corner of an L too; a fridge, a gap and the wall end it.
   const own = (...more) => found(kitchen("COOKTOP WALL=Kitchen_TOP OFFSET=600mm WIDTH=600mm", ...more), "COOKTOP_NO_LANDING");
-  assert.match(own()[0], /has 0mm .* and 0mm beside the other.*Put a CABINET at least 300mm wide on one side of it and 380mm on the other, or set it into one CABINET at least 1280mm wide/);
+  assert.match(own()[0], /: 0mm on its left side and 0mm on its right side\..*Put a CABINET at least 300mm wide on one side of it and 380mm on the other, or set it into one CABINET at least 1280mm wide/);
   assert.deepEqual(own("CABINET WALL=Kitchen_LEFT OFFSET=2.5m WIDTH=1.9m", "DISHWASHER WALL=Kitchen_TOP OFFSET=1.2m WIDTH=450mm"), []);
   assert.equal(own("CABINET WALL=Kitchen_LEFT OFFSET=2.5m WIDTH=1.9m", "FRIDGE WALL=Kitchen_TOP OFFSET=1.2m WIDTH=700mm").length, 1);
   assert.equal(own("CABINET WALL=Kitchen_LEFT OFFSET=2.5m WIDTH=1.9m", "CABINET WALL=Kitchen_TOP OFFSET=1.3m WIDTH=700mm").length, 1);
@@ -97,16 +97,16 @@ test("on an island it keeps 230mm of worktop behind its glass", () => {
   const island = (depth, padding = 1600, extra = "") => found(kitchen(`ISLAND WALL=Kitchen_TOP OFFSET=1m PADDING=1.6m WIDTH=2.4m DEPTH=${depth}mm ${extra}`, `COOKTOP WALL=Kitchen_TOP OFFSET=1.8m PADDING=${padding}mm WIDTH=600mm`), "COOKTOP_NO_LANDING");
   assert.deepEqual(island(900), []);
   // The glass stops 40mm short of the COOKTOP's front and back: 700 - 560 = 140mm behind it.
-  assert.match(island(700)[0], /has 140mm of worktop behind its glass on the ISLAND.*at least 230mm.*Make the ISLAND at least 790mm deep/);
+  assert.match(island(700)[0], /too near the far edge of the island: 140mm of worktop is behind its glass\..*at least 230mm.*Make the island at least 790mm deep/);
   assert.deepEqual(island(790), []);
-  assert.match(island(900, 1800, "STOOLS=FRONT")[0], /has 140mm .* Write PADDING=1710mm to move it toward the cook/);
+  assert.match(island(900, 1800, "STOOLS=FRONT")[0], /: 140mm of worktop is .* Write PADDING=1710mm to move it toward the cook/);
   assert.deepEqual(island(900, 1710, "STOOLS=FRONT"), []);
 });
 
 test("COOKTOP_UNDER_WINDOW: not under a window on its wall, unless the glass is fixed", () => {
   const source = kitchen("CABINET WALL=Kitchen_LEFT OFFSET=0mm WIDTH=3.5m", "COOKTOP WALL=Kitchen_LEFT OFFSET=1.2m WIDTH=600mm");
   const [message] = found(source, "COOKTOP_UNDER_WINDOW");
-  assert.match(message, /COOKTOP on Kitchen_LEFT \(OFFSET 1200mm, WIDTH 600mm\) stands under the window on Kitchen_LEFT \(OFFSET 1000mm-2000mm\) for 600mm/);
+  assert.match(message, /The cooktop in Kitchen is under the window\./);
   assert.match(message, /OFFSET=400mm or OFFSET=2000mm/);
   assert.deepEqual(found(source.replace("OFFSET=1.2m", "OFFSET=2m"), "COOKTOP_UNDER_WINDOW"), []);
   assert.deepEqual(found(source.replace("WIDTH=1m\n", "WIDTH=1m CLEARANCE=0\n"), "COOKTOP_UNDER_WINDOW"), []);
@@ -119,8 +119,8 @@ test("a hood hangs over a cooktop, and an oven beside one has no hob", () => {
   assert.equal(piece(resolve(kitchen(...lines)), "OVEN").hob, false);
   assert.equal("hob" in piece(resolve(kitchen(lines[2])), "OVEN"), false);
   assert.deepEqual(found(kitchen(...lines, "HOOD WALL=Kitchen_TOP OFFSET=1.35m WIDTH=900mm"), "HOOD_NOT_OVER_OVEN"), []);
-  assert.match(found(kitchen(...lines, "HOOD WALL=Kitchen_TOP OFFSET=1.8m WIDTH=600mm"), "HOOD_NOT_OVER_OVEN")[0], /covers 300mm of the 600mm width of COOKTOP .*write OFFSET=1500mm WIDTH=600mm/);
-  assert.match(found(kitchen(...lines, "HOOD WALL=Kitchen_RIGHT OFFSET=1.5m WIDTH=600mm"), "HOOD_NOT_OVER_OVEN")[0], /Hang it over the COOKTOP on Kitchen_TOP: HOOD WALL=Kitchen_TOP OFFSET=1500mm WIDTH=600mm/);
+  assert.match(found(kitchen(...lines, "HOOD WALL=Kitchen_TOP OFFSET=1.8m WIDTH=600mm"), "HOOD_NOT_OVER_OVEN")[0], /covers only 300mm of the 600mm width of the cooktop\. .*: OFFSET=1500mm WIDTH=600mm/);
+  assert.match(found(kitchen(...lines, "HOOD WALL=Kitchen_RIGHT OFFSET=1.5m WIDTH=600mm"), "HOOD_NOT_OVER_OVEN")[0], /Hang it over the cooktop: HOOD WALL=Kitchen_TOP OFFSET=1500mm WIDTH=600mm/);
 });
 
 test("turned and mirrored, the worktop keeps what it holds", () => {

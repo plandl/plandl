@@ -55,10 +55,10 @@ test("the activity space is a 700mm square in front of the middle of the front, 
 
 test("BATH_NOT_IN_CORNER gives the OFFSET that puts it in its corner", () => {
   const [off] = messages(bathroom("BATHTUB WALL=Bath_TOP OFFSET=1.2m WIDTH=1.4m QUADRANT=END"), "warning");
-  assert.match(off, /QUADRANT BATHTUB on Bath_TOP \(OFFSET 1200mm, WIDTH 1400mm\) must stand in a corner.*END \(high-OFFSET\) end stops 400mm short of the wall beside it; use OFFSET=1600mm/);
+  assert.match(off, /The corner bathtub in Bath does not stand in a corner.*right end stops 400mm short of the wall beside it; use OFFSET=1600mm/);
   assert.deepEqual(messages(bathroom("BATHTUB WALL=Bath_TOP OFFSET=1.6m WIDTH=1.4m QUADRANT=END"), "warning"), []);
   const [padded] = messages(bathroom("BATHTUB WALL=Bath_TOP OFFSET=0 PADDING=100mm WIDTH=1.4m QUADRANT=START"), "warning");
-  assert.match(padded, /its back stands 100mm off Bath_TOP; remove PADDING/);
+  assert.match(padded, /it stands 100mm off its wall; remove PADDING/);
 });
 
 test("errors: one shape, an end, and CORNER is told the two shapes", () => {

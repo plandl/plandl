@@ -308,6 +308,12 @@ export const COFFEE_TABLE_GAP = 300;
 export const TABLE_PUSHED_AGAINST = 50;
 /** SHOWER, BATHTUB with a straight front: this much of the front's width kept free is enough to step out, mm. */
 export const STEP_OUT_WIDTH = 700;
+/** A single BED's side: this much of its length kept free is enough to get in and out, mm; a desk may stand beside the rest. Our judgement, not a published figure. */
+export const BED_ACCESS_WIDTH = 800;
+/** A TABLE's side with chairs: with this much behind it people still edge past a seated diner, mm (NKBA: at least 36in, 914mm, to edge past and 44in to walk past). `check` recommends the whole clearance and warns below this. */
+export const SEATED_PASS_MIN = 900;
+/** What pokes into a piece's clearance no wider than `width` and no nearer than `gap` is walked round, mm: a chair's corner at the end of a run of cabinets, a thin post behind a table. Our judgement, not a published figure. */
+export const CLEARANCE_CORNER = Object.freeze({ width: 300, gap: 700 });
 /** TABLE SHAPE=OVAL written without DEPTH: how deep the oval is, mm. A ROUND table's DEPTH is its WIDTH. */
 export const OVAL_TABLE_DEPTH = 1000;
 
@@ -350,7 +356,7 @@ export const SQUAT_TOILET_CLEARANCE: Readonly<ClearanceRule> = Object.freeze({
 });
 
 export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>> = Object.freeze({
-  BED: { depth: 600, front: true, ends: "BED", reason: "at the foot and on both sides of a double bed (WIDTH 1300mm or more), to walk round it and make it; a single bed needs only the side with more free wall beside it, so its other side may stand against a wall" },
+  BED: { depth: 600, front: true, ends: "BED", reason: "at the foot and on both sides of a double bed (WIDTH 1300mm or more), to walk round it and make it; a single bed needs only its freer side, so the other may stand against a wall, and 800mm of that side is enough" },
   DESK: { depth: 900, front: true, reason: "in front, to pull out the chair and stand up" },
   CABINET: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front: the kitchen work aisle" },
   WALL_CABINET: { depth: 0, front: false, reason: "none: it hangs on the wall over the worktop, and the base units under it keep the work aisle" },
@@ -367,7 +373,7 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   TOILET: { depth: 600, front: true, minWidth: 800, reason: `in front, at least 800mm wide, centred: the activity space; TYPE=SQUAT ${SQUAT_TOILET_CLEARANCE.depth}mm in front, and the 800mm runs back beside the pan to the wall, to squat with knees and elbows out` },
   BIDET: { depth: 600, front: true, minWidth: 800, beside: true, reason: "in front and beside it, 800mm wide, centred, from the wall to 600mm in front: room to sit astride it, facing its tap or away (US code asks 15in, 381mm, from its centreline to any fixture or wall and 21in, 533mm, in front; the NKBA 18in and 30in)" },
   SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off: 700mm of its width free is enough; a shaped enclosure (QUADRANT, PENTAGON, CORNER, WALK_IN) keeps a smaller space in front of its entry instead" },
-  BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off: 700mm of its length free is enough; a corner bath (QUADRANT, PENTAGON) a 700x700mm square in front of the middle of its front, turned to face it" },
+  BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off: 700mm of its length free is enough; a corner bath (QUADRANT, PENTAGON) a 700x700mm square in front of the middle of its front, turned to face it, or 700mm free straight out from its front or its open end" },
   WARDROBE: { depth: 900, front: true, reason: "in front, for the open doors and to stand at them" },
   MIRROR: { depth: 0, front: false, reason: "none: it hangs flat on the wall and takes no floor, so it hangs over a SINK (basin), a CABINET or a DESK, whose floor in front serves it" },
   HOOKS: { depth: HOOKS_CLEARANCE, front: true, reason: "in front: coats hang about 300mm out from the wall, and you stand in front of them to take one; a SHOE_BENCH or BENCH may stand under the hooks, on the same wall, and in this clearance" },

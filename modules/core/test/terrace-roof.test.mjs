@@ -141,8 +141,8 @@ test("its posts count as walls for furniture and doors, and a barbecue does not 
     "BARBECUE WALL=Veranda_LEFT OFFSET=500mm PADDING=500mm WIDTH=600mm"
   );
   assert.deepEqual(found(source, "FURNITURE_OVERLAP", "MISPLACED_FIXTURE"), [
-    ["MISPLACED_FIXTURE", "BARBECUE on Veranda_LEFT stands in Veranda, under the roof over it (ROOF OVER=Veranda, line 11). A barbecue's smoke and carbon monoxide need the open air: put it on an open TERRACE or on the plot, away from the house wall, or remove the ROOF OVER line."],
-    ["FURNITURE_OVERLAP", "LOUNGER on Veranda_BOTTOM (OFFSET 3700mm, WIDTH 700mm) stands on the post on Veranda_BOTTOM, 4.35m along by 0.01 m²."]
+    ["MISPLACED_FIXTURE", "The barbecue stands on Veranda, under the roof over it (ROOF OVER=Veranda, line 11). Its smoke and carbon monoxide need the open air: put it on an open TERRACE or on the plot, away from the house wall, or remove the ROOF OVER line."],
+    ["FURNITURE_OVERLAP", "The sun lounger on Veranda stands on the roof post on the lower edge of Veranda, 4.35m from its left end. Move it clear of the post."]
   ]);
   // A post in a door's landing: the door moves along its wall, by so much one way or the other. A 9.7m porch, 950mm deep,
   // has two posts between its corners.
@@ -156,7 +156,7 @@ test("its posts count as walls for furniture and doors, and a barbecue does not 
   );
   assert.deepEqual(found(porch, "CLEARANCE_BLOCKED"), [[
     "CLEARANCE_BLOCKED",
-    "The post on Porch_BOTTOM, 3.23m along stands by 0.01 m² in the 800mm landing on the Porch side of the door on Hall_BOTTOM (OFFSET 2400mm-3300mm). Move the DOOR along its wall so the post stands beside it: OFFSET 444mm more, or 477mm less."
+    "The roof post on the lower edge of Porch, 3.23m from its left end stands in front of the door between Hall and Porch, 480mm away. Keep 800mm free there to walk through. Move it along its wall: OFFSET=2844mm or OFFSET=1923mm."
   ]]);
   assert.deepEqual(found(porch.replace("OFFSET=2.4m", "OFFSET=2844mm"), "CLEARANCE_BLOCKED"), []);
   assert.deepEqual(found(porch.replace("OFFSET=2.4m", "OFFSET=1923mm"), "CLEARANCE_BLOCKED"), []);
