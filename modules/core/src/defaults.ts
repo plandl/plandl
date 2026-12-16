@@ -81,7 +81,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep; CHAIRS lists the sides; SHAPE=ROUND 900-1500mm across, SHAPE=OVAL 1600-2400mm long",
   ISLAND: "1200-2000mm; with STOOLS, 600mm of WIDTH a stool",
   TOILET: "400-600mm; a wall-hung one and the boxed-in frame that holds it take 690mm too; TYPE=SQUAT a squat pan 400-450mm wide and 530-630mm long (IS 2556 Orissa pans 580 x 440 and 630 x 450mm), drawn about 100mm off its wall",
-  BIDET: "350-370mm; a floor-standing one reaches 550-580mm from its wall, TYPE=WALL_HUNG 690mm, 540mm out from the 150mm boxed-in frame that holds it (Duravit, Ideal Standard, Laufen, Roca; Geberit and Grohe frames); usually beside the TOILET",
+  BIDET: "350-370mm; a floor-standing one reaches 550-580mm from its wall, TYPE=WALL_HUNG 530-540mm, or 690mm with the box BOXED=TRUE puts behind it (Duravit, Ideal Standard, Laufen, Roca; Geberit and Grohe frames); usually beside the TOILET",
   SHOWER: "800-1000mm; a QUADRANT, PENTAGON or CORNER tray 800x800 to 1000x1000 (DEPTH = WIDTH unless offset), a WALK_IN tray 1200-1700mm",
   BATHTUB: "1500-1800mm; a corner bath (QUADRANT or PENTAGON) 1200-1500mm, as deep as it is wide, or offset about 1500x1000mm with DEPTH written",
   WARDROBE: `1000-2400mm; never less than ${WARDROBE_MIN_DEPTH}mm deep`,
@@ -207,7 +207,7 @@ export const SQUAT_TOILET = Object.freeze({
 export const SQUAT_TOILET_SOURCE = "a squat pan (TOILET TYPE=SQUAT) is 400-450mm wide and 530-630mm long: India's IS 2556-3 makes Orissa pans 580 x 440mm and 630 x 450mm, Cera 510 x 400mm to 580 x 440mm, Roca's and SWISH's oriental pans 600 x 450mm. It is set flush in the floor or on a low tiled step, its hooded end toward the wall, with a footrest on each side and a flush cistern or valve high on the wall. Squatting takes knees and elbows out beside the pan and heels past its open end, so the floor is clear 800mm wide from the wall to 500mm in front of it, 1.2m deep in all";
 /**
  * BIDET: a ceramic bidet, its tap at the back and its drain in the bowl. The default stands on its own foot against the
- * wall; TYPE=WALL_HUNG hangs on a steel frame that stands in front of the wall, boxed in (`frame`). Both are 350-370mm wide, with the tap hole 60-100mm from the wall, the drain
+ * wall; TYPE=WALL_HUNG hangs on it, and with BOXED=TRUE on a steel frame in front of it, boxed in (`frame`). Both are 350-370mm wide, with the tap hole 60-100mm from the wall, the drain
  * 180-255mm and the bowl 250-290mm wide and 350-415mm long. Wall-hung: Duravit 2230150000 and Laufen PRO X H830860
  * 360 x 540mm, Roca Meridian A357745000 360 x 540mm and The Gap 357475 350 x 540mm, Ideal Standard Tesi T350401
  * 360 x 530mm. Floor-standing: Ideal Standard Tesi T350101 360 x 550mm, Duravit D-Code 272310 370 x 570mm, Laufen PRO
@@ -216,13 +216,13 @@ export const SQUAT_TOILET_SOURCE = "a squat pan (TOILET TYPE=SQUAT) is 400-450mm
  */
 export const BIDET = Object.freeze({
   /**
-   * TYPE=WALL_HUNG: how far the bidet itself reaches out from the face of its boxed-in frame, mm, and the least a compact
-   * one does. Its DEPTH counts the frame too. A floor-standing one's is FURNITURE_DEPTHS.BIDET.
+   * TYPE=WALL_HUNG: how far the bidet reaches out from the wall, or from the face of its box (BOXED=TRUE), mm, and the
+   * least a compact one does. A boxed one's DEPTH counts the box too. A floor-standing one's is FURNITURE_DEPTHS.BIDET.
    */
   hungDepth: 540,
   hungMin: 480,
   /**
-   * The box round the frame a wall-hung one hangs on, mm: it stands on the floor against the wall, never inside it. The
+   * BOXED=TRUE: the box round the frame a wall-hung one hangs on, mm. It stands on the floor against the wall. The
    * steel frames are 500mm wide, 820mm high (the low ones, which go under a window) and 100-131mm deep with their pipes;
    * boards and tiles add about 20mm on each side that shows.
    */
@@ -238,15 +238,15 @@ export const BIDET = Object.freeze({
    */
   foot: { width: 230, length: 430, top: 215 }
 });
-/** The box round a wall-hung bidet's frame, in its piece's own frame: centred behind it, `a0` to `a1` along the wall, and `depth`. */
+/** The box round a BOXED bidet's frame, in its piece's own frame: centred behind it, `a0` to `a1` along the wall, and `depth`. */
 export function bidetFrame(width: number, depth: number): { a0: number; a1: number; depth: number } {
   const half = Math.max(BIDET.frame.width, width) / 2;
   // A DEPTH too short for both (BIDET_TOO_SHALLOW) is shared between them.
   return { a0: width / 2 - half, a1: width / 2 + half, depth: Math.min(BIDET.frame.depth, depth / 2) };
 }
 /**
- * A BIDET's parts in its own frame, `a` along its wall and `d` out from it (from its boxed-in frame, for a wall-hung one,
- * whose `depth` here is without it), for both drawings and both kinds: its sides
+ * A BIDET's parts in its own frame, `a` along its wall and `d` out from it (from its box, for a BOXED one, whose
+ * `depth` here is without it), for both drawings and both kinds: its sides
  * run straight out to `front`, where a half ellipse `front` to DEPTH closes it; the bowl, whose own front is as round;
  * the tap and drain.
  */
@@ -262,7 +262,7 @@ export function bidetGeometry(width: number, depth: number): { front: number; bo
     drain: BIDET.drain * out
   };
 }
-export const BIDET_SOURCE = "a bidet (BIDET) is 350-370mm wide, its rim 385-430mm above the floor. A floor-standing one reaches 550-580mm from its wall, some 630mm: Ideal Standard Tesi T350101 360 x 550mm, rim 400mm, its foot 230 x 425mm; Duravit D-Code 272310 370 x 570mm; Laufen PRO 832951 360 x 580mm, rim 400mm; Roca Laura 355394 355 x 530mm standing 40mm off the wall, rim 385mm; Duravit DuraStyle 228310 370 x 630mm, rim 400mm, its foot 235 x 455mm. Kohler's Memoirs K-4886 is 387 x 649mm and stands 152mm off its wall: write its DEPTH as 800mm. A wall-hung one (TYPE=WALL_HUNG) reaches 530-540mm out from the finished wall it hangs on, compact ones 480mm, its underside 80-145mm clear of the floor: Duravit 2230150000 360 x 540mm, rim 400mm, 80mm clear; Ideal Standard Tesi T350401 360 x 530mm, 400mm, 100mm clear; Laufen PRO X H830860 360 x 540mm, 430mm, 145mm clear; Roca Meridian A357745000 360 x 540mm, 420mm, and The Gap 357475 350 x 540mm, 400mm. It hangs on a steel frame, which PlanDL takes to stand in front of the wall, boxed in, not inside it: Geberit's Duofix for bidets (111.524, 111.545) is 500mm wide, 820 or 1120mm high and 100mm deep, Grohe's Rapid SL 38553 500 x 1130mm and 131mm deep, and boards and tiles go over it, so the box is drawn 540mm wide, 150mm deep and 840mm high, low enough for a window over it, and DEPTH is 150 + 540 = 690mm. A wall-hung toilet is held the same way: Geberit's frame with its cistern (111.383) is 500mm wide and 120mm deep, its waste bend up to 135mm, with 18-60mm of cladding, and a pan reaches 540mm from that (Duravit DuraStyle 255109, 370 x 540mm), so the two take about 690mm, within the 700mm of a TOILET. Both kinds of bidet are used alike and keep the same floor clear. Their user sits astride, so the room is measured from the centreline: US code asks at least 15in (381mm) from there to any fixture or wall and 21in (533mm) clear in front (IRC P2705.1, R307.1), the NKBA 18in (457mm) and 30in (762mm), whichever kind it is. PlanDL keeps 400mm each side of the centreline and 600mm in front, between the two, the same activity space as a toilet's. Beside a toilet the two spaces may overlap, as clear spaces may (ICC A117.1 305.3), but neither fixture stands in the other's";
+export const BIDET_SOURCE = "a bidet (BIDET) is 350-370mm wide, its rim 385-430mm above the floor. A floor-standing one reaches 550-580mm from its wall, some 630mm: Ideal Standard Tesi T350101 360 x 550mm, rim 400mm, its foot 230 x 425mm; Duravit D-Code 272310 370 x 570mm; Laufen PRO 832951 360 x 580mm, rim 400mm; Roca Laura 355394 355 x 530mm standing 40mm off the wall, rim 385mm; Duravit DuraStyle 228310 370 x 630mm, rim 400mm, its foot 235 x 455mm. Kohler's Memoirs K-4886 is 387 x 649mm and stands 152mm off its wall: write its DEPTH as 800mm. A wall-hung one (TYPE=WALL_HUNG) reaches 530-540mm out from the finished wall it hangs on, compact ones 480mm, its underside 80-145mm clear of the floor: Duravit 2230150000 360 x 540mm, rim 400mm, 80mm clear; Ideal Standard Tesi T350401 360 x 530mm, 400mm, 100mm clear; Laufen PRO X H830860 360 x 540mm, 430mm, 145mm clear; Roca Meridian A357745000 360 x 540mm, 420mm, and The Gap 357475 350 x 540mm, 400mm. It is held by bolts in the wall, or with BOXED=TRUE by a steel frame in front of it, boxed in, to line up with a wall-hung toilet beside it. Geberit's Duofix frames for bidets (111.524, 111.545) are 500mm wide, 820 or 1120mm high and 100mm deep, Grohe's Rapid SL 38553 500 x 1130mm and 131mm deep, and boards and tiles go over them, so the box is drawn 540mm wide, 150mm deep and 840mm high, low enough for a window over it, and DEPTH is 150 + 540 = 690mm. A wall-hung toilet always has such a box, for its cistern and flush button: Geberit's frame with the cistern (111.383) is 500mm wide and 120mm deep, its waste bend up to 135mm, with 18-60mm of cladding, and a pan reaches 540mm from that (Duravit DuraStyle 255109, 370 x 540mm), so the two take about 690mm, within the 700mm of a TOILET. Both kinds of bidet are used alike and keep the same floor clear. Their user sits astride, so the room is measured from the centreline: US code asks at least 15in (381mm) from there to any fixture or wall and 21in (533mm) clear in front (IRC P2705.1, R307.1), the NKBA 18in (457mm) and 30in (762mm), whichever kind it is. PlanDL keeps 400mm each side of the centreline and 600mm in front, between the two, the same activity space as a toilet's. Beside a toilet the two spaces may overlap, as clear spaces may (ICC A117.1 305.3), but neither fixture stands in the other's";
 /** Kitchen work aisle in front of counters and appliances: about 1m (NKBA asks 42in, 1070mm, for one cook). */
 export const KITCHEN_CLEARANCE = 1000;
 /**
@@ -276,8 +276,8 @@ export const UNDER_HOOKS: readonly FurnitureType[] = ["SHOE_BENCH", "BENCH"];
  * Pieces that hang on the wall above the floor: kitchen wall units, a cooker hood and a mirror. They take no floor, so they may
  * hang over any piece below them and stand in its clearance, except tall furniture (TALL_FURNITURE) that reaches up
  * to them, and another piece hung on the wall. Doors still sweep and land under them, and curtains still hang there.
- * A BIDET TYPE=WALL_HUNG hangs just off the floor, on a frame that stands on it, so it takes its floor as a toilet does
- * and is not one of these.
+ * A BIDET TYPE=WALL_HUNG hangs too, but just off the floor, so it takes its floor as a toilet does and is not one of
+ * these.
  */
 export const WALL_HUNG: readonly FurnitureType[] = ["WALL_CABINET", "HOOD", "MIRROR"];
 export const WALL_UNITS_SOURCE = "kitchen wall units are 300-350mm deep (US wall cabinets 12in, 305mm; European units 320-370mm with doors) and hang with their underside 500-600mm above the worktop (NKBA asks at least 15in, 380mm; European makers 500-600mm), here 550mm, so 1450mm above the floor; they are 720mm tall (UK standard units 720mm, IKEA METOD 800mm). A cooker hood is 600-900mm wide, at least as wide as the hob, and hangs 650mm above it (makers ask 650-750mm over a gas hob, 550-650mm over an electric or induction one; NKBA 24-30in, 610-760mm), with its chimney up to the ceiling. Neither takes floor: both hang over the base units, whose work aisle serves them";
@@ -419,10 +419,10 @@ export function lowerTiersDepth(tiers: number): number {
 
 /**
  * A piece's DEPTH when none is written: FURNITURE_DEPTHS, for a bench in tiers the depth of all its tiers, and for a
- * wall-hung bidet its boxed-in frame and the bidet in front of it.
+ * wall-hung bidet its own, with the box behind a BOXED one.
  */
-export function defaultDepth(type: FurnitureType, tiers = 1, bidetType?: BidetType): number {
-  if (type === "BIDET" && bidetType === "WALL_HUNG") return BIDET.frame.depth + BIDET.hungDepth;
+export function defaultDepth(type: FurnitureType, tiers = 1, bidet: { bidetType?: BidetType; boxed?: boolean } = {}): number {
+  if (type === "BIDET" && bidet.bidetType === "WALL_HUNG") return BIDET.hungDepth + (bidet.boxed ? BIDET.frame.depth : 0);
   return type === "BENCH" && tiers > 1 ? SAUNA_BENCH.upper + lowerTiersDepth(tiers) : FURNITURE_DEPTHS[type];
 }
 
