@@ -294,15 +294,15 @@ export const TV_VIEWING_CLEARANCE = 1200;
 export const BASIN_CLEARANCE = 700;
 /**
  * Beds at least this wide are doubles and need a clearance on both long sides: the narrowest standard double is 1350mm
- * (UK 4ft 6in, US full 54in). A 1200mm bed, a small double, is sold for one sleeper, or two now and then (Bensons for
- * Beds, the National Bed Federation's Bed Advice), and may stand with its side against a wall. 1300mm lies between them.
+ * (UK 4ft 6in, US full 54in). A 1200mm bed, a small double, suits one sleeper, or two now and then (the National
+ * Bed Federation's Bed Advice), and may stand with its side against a wall. 1300mm lies between them.
  */
 export const DOUBLE_BED_WIDTH = 1300;
 /** TABLE: one chair per this much WIDTH, on the front and on the back. */
 export const TABLE_CHAIR_SPACING = 650;
 /** TABLE without CHAIRS: a table at least this deep also seats one at each end. */
 export const TABLE_END_CHAIR_DEPTH = 700;
-/** A coffee table (a TABLE with CHAIRS=[]) stands at least this far from the SOFA or ARMCHAIR it serves, mm: the least of the 12-18in (305-457mm) furniture sellers' guides give (Wayfair), a rule of thumb, not a standard. */
+/** A coffee table (a TABLE with CHAIRS=[]) stands at least this far from the SOFA or ARMCHAIR it serves, mm: our lower limit, a little under the 14-18in (356-457mm) Homes & Gardens suggests, a rule of thumb, not a standard. */
 export const COFFEE_TABLE_GAP = 300;
 /** A table's side without chairs this close to another piece is pushed up against it, and nobody walks between them, mm. */
 export const TABLE_PUSHED_AGAINST = 50;
