@@ -44,7 +44,7 @@ which the Claude Code plugin installs. The workflow below does not change:
 - `import_picture` reads a picture of an existing floor plan (PNG, JPEG, WebP or GIF, one plan to a picture) into PlanDL.
   It returns an `import_id`: call `get_import` with it, about every 10 seconds, until it returns the plan's text, usually
   within one to two minutes. Furniture is only approximate, so compare the plan with the picture, then check it and fix
-  what is wrong. It is free, with a daily limit shared by everyone. The picture goes to an AI model on Amazon Bedrock,
+  what is wrong. It is free, with a daily limit shared by everyone. The picture goes through OpenRouter to an AI model at OpenAI,
   and plandl.com keeps it privately for 30 days: import one only when the user wants that, and leave out pictures with
   personal details.
 
