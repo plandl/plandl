@@ -256,7 +256,7 @@ export type ToiletType = "SEATED" | "SQUAT";
 export const TOILET_TYPES: readonly ToiletType[] = ["SEATED", "SQUAT"];
 /**
  * BIDET TYPE: FLOOR_STANDING (the default), a ceramic bidet on its own foot against the wall; WALL_HUNG, one hung
- * clear of the floor on a frame boxed in against the wall.
+ * on the wall clear of the floor, or with BOXED=TRUE on a frame boxed in against it.
  */
 export type BidetType = "FLOOR_STANDING" | "WALL_HUNG";
 export const BIDET_TYPES: readonly BidetType[] = ["FLOOR_STANDING", "WALL_HUNG"];
@@ -298,6 +298,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   toiletType?: "SQUAT";
   /** BIDET TYPE=WALL_HUNG: hung on its wall; omitted for the default, FLOOR_STANDING. */
   bidetType?: "WALL_HUNG";
+  /** BIDET TYPE=WALL_HUNG BOXED=TRUE: hung on a frame boxed in against the wall. */
+  boxed?: true;
   /** MIRROR TALL=TRUE: a full-length mirror, hung low enough to see yourself head to foot. */
   tall?: boolean;
   inferred: InferredProperties;
@@ -711,8 +713,10 @@ export interface ResolvedFurniture {
   plantType?: PlantType;
   /** TOILET TYPE=SQUAT: a squat pan in the floor. Omitted for a seated toilet. */
   toiletType?: "SQUAT";
-  /** BIDET TYPE=WALL_HUNG: hung clear of the floor on a boxed-in frame, which its DEPTH counts. Omitted for a floor-standing bidet. */
+  /** BIDET TYPE=WALL_HUNG: hung on its wall, clear of the floor. Omitted for a floor-standing bidet. */
   bidetType?: "WALL_HUNG";
+  /** BIDET BOXED=TRUE: a wall-hung bidet on a frame boxed in against the wall, which its DEPTH counts. Omitted without one. */
+  boxed?: true;
   /**
    * BENCH: how many tiers it has, 2 or 3, the upper one against the wall and each lower one in front of it (TIERS, or 2
    * in a SAUNA). Omitted for a bench of one tier, the default outside a sauna.
