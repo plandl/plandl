@@ -65,38 +65,38 @@ test("SEATS sets the count; more than fit is a warning with the SEATS and WIDTH 
   assert.deepEqual(resolve(kitchen("STOOLS=FRONT SEATS=2")).furniture.find((item) => item.type === "ISLAND").stools, { side: "FRONT", count: 2 });
   assert.deepEqual(diagnostics(kitchen("STOOLS=FRONT SEATS=4"), ...CODES), [[
     "ISLAND_TOO_MANY_STOOLS",
-    "ISLAND on Kitchen_LEFT (OFFSET 1200mm, WIDTH 1800mm) has SEATS=4, but each stool needs 600mm of counter, so it seats 3: write SEATS=3, or make WIDTH at least 2400mm."
+    "The island in Kitchen is too short for 4 stools: each needs 600mm of counter, so it seats 3. Write SEATS=3, or make WIDTH at least 2400mm."
   ]]);
 });
 
 test("an island too shallow for its overhang and a base", () => {
   assert.deepEqual(diagnostics(kitchen("DEPTH=500mm STOOLS=FRONT"), "ISLAND_TOO_SHALLOW"), [[
     "ISLAND_TOO_SHALLOW",
-    "ISLAND on Kitchen_LEFT (OFFSET 1200mm, WIDTH 1800mm) is 500mm deep, too shallow for stools at its FRONT: the worktop overhangs 300mm there for knees, over a base at least 300mm deep. Make DEPTH at least 600mm; 900mm is usual."
+    "The island in Kitchen is only 500mm deep, too shallow for stools at its front: the worktop overhangs 300mm there for knees, over a base at least 300mm deep. Make DEPTH at least 600mm; 900mm is usual."
   ]]);
 });
 
 test("a wall too near the stools' side: how far to move, or seat the other side", () => {
   // The room is 5.9m wide inside: pushed out to PADDING 4.1m, the island's front is 900mm from the right wall.
   const source = kitchen("STOOLS=FRONT").replace("PADDING=1.7m", "PADDING=4.1m");
-  const found = diagnostics(source, "CLEARANCE_INTO_WALL").filter(([, message]) => message.startsWith("ISLAND"));
+  const found = diagnostics(source, "CLEARANCE_INTO_WALL").filter(([, message]) => message.startsWith("The island"));
   assert.equal(found.length, 1);
-  assert.match(found[0][1], /needs 1100mm clear in front of it, but a wall is 900mm away\. Its stools stand there, and people walk past behind them: move it 200mm further from that wall, or seat them on the other side with STOOLS=BACK\./);
+  assert.match(found[0][1], /^The island in Kitchen is 900mm from the wall in front of it\. Keep 1100mm free there to sit on its stools and walk past behind them\. Move it 200mm further from that wall, or seat them on the other side with STOOLS=BACK\./);
   // Seated toward its own wall: the PADDING that leaves room behind the stools.
   const toWall = diagnostics(kitchen("STOOLS=BACK").replace(/SINK.*\n|OVEN.*\n|FRIDGE.*\n/g, "").replace("PADDING=1.7m", "PADDING=800mm"), "CLEARANCE_INTO_WALL");
   assert.deepEqual(toWall.map(([, message]) => message), [
-    "ISLAND with its stools on Kitchen_LEFT (OFFSET 1200mm, WIDTH 1800mm) needs 1100mm clear behind it, toward its wall, but a wall is 800mm away. Its stools stand there, and people walk past behind them: make PADDING at least 1100mm, or seat them on the other side with STOOLS=FRONT."
+    "The island in Kitchen is 800mm from the wall behind it. Keep 1100mm free there to sit on its stools and walk past behind them. Make PADDING at least 1100mm, or seat them on the other side with STOOLS=FRONT."
   ]);
   // Seated at the back, toward the counters, the stools stand in the work aisle and that side needs 1100mm.
   const back = diagnostics(kitchen("STOOLS=BACK"), "CLEARANCE_BLOCKED").map(([, message]) => message);
-  assert.ok(back.some((message) => message.startsWith("ISLAND with its stools on Kitchen_LEFT") && message.includes("clearance in front of SINK")), back.join("\n"));
+  assert.ok(back.some((message) => message.startsWith("A stool at the island in Kitchen") && message.includes("the front of the sink")), back.join("\n"));
 });
 
 test("furniture in the stools' clearance is told to move clear or to seat the other side", () => {
   const source = kitchen("STOOLS=FRONT", "TABLE WALL=Kitchen_LEFT OFFSET=1.2m PADDING=3.3m WIDTH=1.2m DEPTH=800mm CHAIRS=[]");
-  const found = diagnostics(source, "CLEARANCE_BLOCKED").map(([, message]) => message).filter((message) => message.includes("in front of ISLAND with its stools"));
+  const found = diagnostics(source, "CLEARANCE_BLOCKED").map(([, message]) => message).filter((message) => message.includes("the front of the island"));
   assert.equal(found.length, 1, found.join("\n"));
-  assert.match(found[0], /The island's stools stand there, with room to walk past behind them: move TABLE 1100mm clear of the worktop's edge, or seat them on the other side with STOOLS=BACK\./);
+  assert.match(found[0], /Keep 1100mm free there to sit on its stools and walk past behind them, or seat them on the other side with STOOLS=BACK on the island\./);
 });
 
 test("STOOLS and SEATS are checked as they are read", () => {

@@ -47,7 +47,7 @@ test("a sauna with its bench, heater, outward door and a shower next door passes
 test("a sauna door that swings in: both ways to fix it", () => {
   assert.deepEqual(diagnostics(sauna({ door: "DOOR BETWEEN=[Washroom,Sauna] WIDTH=700mm" }), "SAUNA_DOOR_OPENS_IN"), [[
     "SAUNA_DOOR_OPENS_IN",
-    "The door between Washroom and Sauna swings into Sauna (SAUNA). A sauna door opens outward, so a bather who faints against it cannot block it: write DOOR BETWEEN=[Sauna,Washroom], or set OPENING=OUTWARD on Sauna_LEFT."
+    "The door between Washroom and Sauna opens into the sauna. It must open outward, so a bather who faints against it cannot block it: write BETWEEN=[Sauna,Washroom]."
   ]]);
 });
 
@@ -68,19 +68,19 @@ test("a sauna door may swing into a hall without DOOR_INTO_CORRIDOR", () => {
 test("no shower next to the sauna: name the rooms it opens onto and where to add one", () => {
   assert.deepEqual(diagnostics(sauna({ shower: false }), "SAUNA_NO_SHOWER"), [[
     "SAUNA_NO_SHOWER",
-    "Sauna (SAUNA) opens onto Washroom (BATHROOM), and none has a SHOWER. Bathers shower before and after the sauna: add a SHOWER in Washroom (BATHROOM), or a door from the sauna to a room with one."
+    "There is no shower next to Sauna. Bathers shower before and after the sauna: add a SHOWER in Washroom, or a door from the sauna to a room with one."
   ]]);
 });
 
 test("a sauna needs a bench and a heater, and its size", () => {
   assert.deepEqual(diagnostics(sauna({ heater: "", bench: "" }), "MISSING_FIXTURE"), [[
     "MISSING_FIXTURE",
-    "Sauna (SAUNA) needs BENCH and HEATER. Standard depths: BENCH 1050mm (2 tiers), HEATER 450mm."
+    "Sauna has no bench and no sauna heater. Add BENCH (1050mm deep in 2 tiers) and HEATER (450mm deep)."
   ]]);
   const small = sauna({ grid: "GRID LINES_X=[2.5m,3.6m] LINES_Y=[3m]", bench: "BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=1m", heater: "HEATER WALL=Sauna_BOTTOM OFFSET=400mm WIDTH=450mm", door: "DOOR BETWEEN=[Sauna,Washroom] WIDTH=700mm AT=CENTER" });
   assert.deepEqual(diagnostics(small, "ROOM_TOO_SMALL"), [[
     "ROOM_TOO_SMALL",
-    "Sauna (SAUNA) is too small for its type: its narrow side is 1m (minimum 1.2m)."
+    "Sauna is too small for a sauna: it is 1m wide (at least 1.2m)."
   ]]);
 });
 
@@ -89,7 +89,7 @@ test("the heater's safety distance keeps the bench away", () => {
   const close = sauna({ heater: "HEATER WALL=Sauna_LEFT OFFSET=1.8m PADDING=100mm WIDTH=450mm CLEARANCE=1500mm" });
   assert.deepEqual(diagnostics(close, "CLEARANCE_BLOCKED"), [[
     "CLEARANCE_BLOCKED",
-    "BENCH in 2 tiers on Sauna_RIGHT (OFFSET 0mm, WIDTH 2900mm) stands by 0.23 m² in the 1500mm clearance in front of HEATER on Sauna_LEFT (OFFSET 1800mm, WIDTH 450mm)."
+    "The bench in Sauna is 1000mm from the front of the sauna heater. Keep 1500mm free there so nothing near it can catch fire."
   ]]);
 });
 
@@ -102,7 +102,7 @@ test("a heater outside a sauna is misplaced", () => {
   );
   assert.deepEqual(diagnostics(source, "MISPLACED_FIXTURE"), [[
     "MISPLACED_FIXTURE",
-    "HEATER on Living_TOP stands in Living (LIVING). A HEATER is a sauna heater (stove): put it in a ROOM TYPE=SAUNA, or leave it out."
+    "A sauna heater stands in Living, which is not a sauna. A HEATER is a sauna's stove: put it in a ROOM TYPE=SAUNA, or leave it out."
   ]]);
 });
 
@@ -133,7 +133,7 @@ test("a lounger on the pool deck blocks it", () => {
   const source = terrace("POOL WALL=Terrace_TOP OFFSET=2m WIDTH=8m", "LOUNGER WALL=Terrace_LEFT OFFSET=3m WIDTH=700mm DEPTH=1900mm");
   assert.deepEqual(diagnostics(source, "CLEARANCE_BLOCKED"), [[
     "CLEARANCE_BLOCKED",
-    "LOUNGER on Terrace_LEFT (OFFSET 3000mm, WIDTH 700mm) stands by 0.77 m² in the 1200mm clearance beside the low-OFFSET end of POOL on Terrace_TOP (OFFSET 2000mm, WIDTH 8000mm)."
+    "The sun lounger on Terrace is 100mm from the left side of the pool. Keep 1200mm free there to walk round the water."
   ]]);
 });
 
@@ -147,7 +147,7 @@ test("an indoor pool goes in an untyped room; a typed room or a carport is mispl
   assert.deepEqual(diagnostics(room(""), "MISPLACED_FIXTURE"), []);
   assert.deepEqual(diagnostics(room(" TYPE=LIVING"), "MISPLACED_FIXTURE"), [[
     "MISPLACED_FIXTURE",
-    "POOL on Hall_TOP stands in Hall (LIVING). A pool goes on a TERRACE outdoors, or indoors in a ROOM without TYPE (a pool hall)."
+    "The pool is in Hall, a living room. Put it on a TERRACE outdoors, or indoors in a ROOM without TYPE (a pool hall)."
   ]]);
 });
 
@@ -159,7 +159,7 @@ test("a pool's deck may not run into a wall", () => {
     "POOL WALL=Hall_TOP OFFSET=500mm WIDTH=8m"
   );
   assert.deepEqual(diagnostics(source, "CLEARANCE_INTO_WALL").map(([, message]) => message), [
-    "POOL on Hall_TOP (OFFSET 500mm, WIDTH 8000mm) needs 1200mm clear beside its low-OFFSET end, but a wall is 500mm away."
+    "The pool in Hall is 500mm from the wall on its left side. Keep 1200mm free there to walk round the water."
   ]);
 });
 
@@ -208,14 +208,14 @@ test("a garage door opens overhead: no hinge, no swing, and the car may stand be
 test("a garage door narrower than a car", () => {
   assert.deepEqual(diagnostics(garage({ door: "DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2200mm AT=CENTER TYPE=ROLLER" }), "GARAGE_DOOR_TOO_NARROW"), [[
     "GARAGE_DOOR_TOO_NARROW",
-    "The ROLLER garage door on Garage_BOTTOM (OFFSET 550mm, WIDTH 2200mm) is too narrow for a car: make WIDTH at least 2400mm for one car, or 4800mm for two."
+    "The garage door from Garage to the outside is 2200mm wide, too narrow for a car: make WIDTH at least 2400mm for one car, or 4800mm for two."
   ]]);
 });
 
 test("a garage with no garage door, or only a hinged one", () => {
   assert.deepEqual(diagnostics(garage({ door: "DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=900mm" }), "GARAGE_NO_DOOR"), [[
     "GARAGE_NO_DOOR",
-    "Garage (GARAGE) has no garage door to the outside, so no car can drive in. Add for example DOOR BETWEEN=[OUTSIDE,Garage] SIDE=LEFT WIDTH=2500mm TYPE=SECTIONAL."
+    "Garage has no garage door to the outside, so no car can drive in. Add one, for example DOOR BETWEEN=[OUTSIDE,Garage] SIDE=LEFT WIDTH=2500mm TYPE=SECTIONAL."
   ]]);
 });
 
@@ -229,7 +229,7 @@ test("a garage door between two rooms is misplaced", () => {
   );
   assert.deepEqual(diagnostics(source, "GARAGE_DOOR_MISPLACED"), [[
     "GARAGE_DOOR_MISPLACED",
-    "The SECTIONAL garage door on Workshop_LEFT (OFFSET 1950mm, WIDTH 2500mm) joins Workshop and Garage (GARAGE). A garage door lets a car into a GARAGE (or a carport) from the outside or a terrace: move it to an outer wall of a ROOM TYPE=GARAGE, or make it a hinged DOOR (leave out TYPE)."
+    "The garage door between Workshop and Garage does not let a car into a garage or a carport from outside. Move it to an outer wall of a ROOM TYPE=GARAGE, or make it a hinged DOOR (leave out TYPE)."
   ]]);
 });
 
@@ -237,7 +237,7 @@ test("a garage too short for a car, and a car parked in a living room", () => {
   const short = garage({ grid: "GRID LINES_X=[3.4m,6m] LINES_Y=[5.5m]", car: "CAR WALL=Garage_TOP OFFSET=750mm PADDING=300mm WIDTH=1800mm" });
   assert.deepEqual(diagnostics(short, "ROOM_TOO_SMALL"), [[
     "ROOM_TOO_SMALL",
-    "Garage (GARAGE) is too small for its type: its area is 17.82 m² (minimum 19.2 m²) and its long side is 5.4m (minimum 6m)."
+    "Garage is too small for a garage: it has 17.82 m² (at least 19.2 m²) and it is 5.4m long (at least 6m)."
   ]]);
   const living = plan(
     "GRID LINES_X=[4m] LINES_Y=[7m]",
@@ -247,7 +247,7 @@ test("a garage too short for a car, and a car parked in a living room", () => {
   );
   assert.deepEqual(diagnostics(living, "MISPLACED_FIXTURE"), [[
     "MISPLACED_FIXTURE",
-    "CAR on Living_TOP stands in Living. A car parks in a carport or a garage: make it ROOM NAME=Living TYPE=GARAGE with a garage door to the outside, or park it in a TERRACE TYPE=CARPORT."
+    "The car is parked in Living. Park it in a carport or a garage: make it ROOM NAME=Living TYPE=GARAGE with a garage door to the outside, or park it in a TERRACE TYPE=CARPORT."
   ]]);
 });
 

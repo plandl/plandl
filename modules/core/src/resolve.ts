@@ -28,6 +28,7 @@ import {
   TERRACE_ROOF_TYPE,
   SHOWER_SHAPE_RULES,
   SOFA_RETURNS,
+  WALL_HUNG,
   WINDOW_CLEARANCE
 } from "./defaults.js";
 import { layOutFlights, winderCount } from "./stairs.js";
@@ -256,7 +257,8 @@ function edgeRectangle(a: Point, b: Point, out: Point, depth: number): Point[] {
 /**
  * The clear floor a piece of furniture needs, from its footprint: depth deep, or for a TABLE `depth` on the sides
  * with chairs and the rule's walkway on the others, unless `override` (CLEARANCE=length) sets every side.
- * `room` is the free wall beside each end of the piece, which picks the side a single bed is used from. A TABLE's
+ * `room` is the free wall beside each end of the piece, which picks the side a single bed is used from (singleBedSides
+ * turns it to the other where furniture stands on that one). A TABLE's
  * side without chairs nearer a wall than the walkway (its PADDING behind it, the free wall beyond an end) keeps no
  * clearance: nobody walks there, so a table can stand against its wall or in a corner. An ISLAND's side with stools
  * keeps ISLAND_SEATING_CLEARANCE, to sit and to walk past behind the sitters.
@@ -338,6 +340,45 @@ function furnitureClearance(
   return result;
 }
 
+interface SingleBed { bed: ResolvedFurniture; depth: number; override: number | undefined; room: { start: number; end: number } }
+
+/**
+ * A single bed is got into from one side: where furniture stands on the side with more free wall and the other side is
+ * freer, from that one. How free a side is, is the longest stretch of it with nothing on the floor beside it.
+ */
+function singleBedSides(furniture: readonly ResolvedFurniture[], singles: readonly SingleBed[]): void {
+  const onFloor = furniture.filter((item) => !WALL_HUNG.includes(item.type));
+  for (const { bed, depth, override, room } of singles) {
+    const deep = override ?? depth;
+    const [origin, alongEnd, , inwardEnd] = bed.footprint as [Point, Point, Point, Point];
+    const along = { x: (alongEnd.x - origin.x) / bed.width, y: (alongEnd.y - origin.y) / bed.width };
+    const inward = { x: (inwardEnd.x - origin.x) / bed.depth, y: (inwardEnd.y - origin.y) / bed.depth };
+    const free = (end: FurnitureEnd): number => {
+      if ((end === "START" ? room.start : room.end) < deep - 1) return 0;
+      const [from, to] = end === "START" ? [-deep, 0] : [bed.width, bed.width + deep];
+      const taken = onFloor.filter((item) => item !== bed && (item.storey ?? "") === (bed.storey ?? "")).flatMap((item) => {
+        const corners = (item.outline ?? item.footprint).map((point) => ({
+          a: (point.x - origin.x) * along.x + (point.y - origin.y) * along.y,
+          d: (point.x - origin.x) * inward.x + (point.y - origin.y) * inward.y
+        }));
+        const [a0, a1] = [Math.min(...corners.map(({ a }) => a)), Math.max(...corners.map(({ a }) => a))];
+        const [d0, d1] = [Math.max(0, Math.min(...corners.map(({ d }) => d))), Math.min(bed.depth, Math.max(...corners.map(({ d }) => d)))];
+        return Math.min(a1, to) - Math.max(a0, from) > 1 && d1 - d0 > 1 ? [[d0, d1] as const] : [];
+      }).sort((x, y) => x[0] - y[0]);
+      let longest = 0;
+      let reached = 0;
+      for (const [low, high] of taken) {
+        longest = Math.max(longest, low - reached);
+        reached = Math.max(reached, high);
+      }
+      return Math.max(longest, bed.depth - reached);
+    };
+    const usual: FurnitureEnd = room.start > room.end + EPSILON ? "START" : "END";
+    const other: FurnitureEnd = usual === "START" ? "END" : "START";
+    if (free(other) > free(usual) + 1) bed.clearance = furnitureClearance(bed, depth, override, other === "START" ? { start: 1, end: 0 } : { start: 0, end: 1 });
+  }
+}
+
 /** The wall pieces an opening cuts through: same grid line, overlapping span, bordering the opening's room. */
 export function openingHostWalls(plan: ResolvedPlan, opening: ResolvedOpening): ResolvedWall[] {
   if (opening.side === "DIAGONAL") return plan.walls.filter((wall) => isDiagonal(wall) && wall.rooms.includes(opening.component));
@@ -415,6 +456,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   let sawDefault = false;
   let defaultLocation: SourceLocation | undefined;
   const written = new Set<string>();
+  const singles: SingleBed[] = [];
   for (const definition of document.definitions) {
     if (definition.kind !== "default") continue;
     if (sawDefault) report(diagnostics, "DUPLICATE_DEFAULT", "DEFAULT may appear only once.", definition.location);
@@ -1752,8 +1794,10 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       }
       resolved.clearance = override === 0 ? [] : furnitureClearance(resolved, standardClearance, override, { start: localOffset, end: wallLength - localOffset - width });
     }
+    if (resolved.type === "BED" && width < DOUBLE_BED_WIDTH - EPSILON && override !== 0) singles.push({ bed: resolved, depth: standardClearance, override, room: { start: localOffset, end: wallLength - localOffset - width } });
     plan.furniture.push(resolved);
   }
+  singleBedSides(plan.furniture, singles);
   // A SINK or COOKTOP wholly inside a CABINET or ISLAND is set into its worktop. The floor in front of the unit serves
   // it; where the unit keeps less than it needs, it keeps its own strip, from the unit's edge.
   for (const item of plan.furniture) {

@@ -92,11 +92,11 @@ test("a door named from the terrace is set into the window named from the room",
 test("a door that sticks out of a window overlaps it, and the warning gives the numbers that fit it", () => {
   const window = "WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE";
   const [high] = found(plan(window, "DOOR WALL=Living_TOP OFFSET=2.5m WIDTH=1m"), "OPENINGS_OVERLAP");
-  assert.match(high, /by 500mm\. It sticks 500mm out of the window's high-OFFSET end\. To set it into the window, write OFFSET=2000mm, or WIDTH=2500mm on the window; to stand it beside the window, OFFSET=3000mm\./);
+  assert.match(high, /by 500mm\. It sticks 500mm out of the window's right end\. To set it into the window, write OFFSET=2000mm, or WIDTH=2500mm on the window; to stand it beside the window, OFFSET=3000mm\./);
   assert.deepEqual(codes(plan(window, "DOOR WALL=Living_TOP OFFSET=2m WIDTH=1m")), []);
   assert.deepEqual(codes(plan(window.replace("WIDTH=2m", "WIDTH=2500mm"), "DOOR WALL=Living_TOP OFFSET=2.5m WIDTH=1m")), []);
   const [low] = found(plan(window, "DOOR WALL=Living_TOP OFFSET=700mm WIDTH=1m"), "OPENINGS_OVERLAP");
-  assert.match(low, /300mm out of the window's low-OFFSET end.*write OFFSET=1000mm, or WIDTH=2300mm and OFFSET=700mm on the window/);
+  assert.match(low, /300mm out of the window's left end.*write OFFSET=1000mm, or WIDTH=2300mm and OFFSET=700mm on the window/);
   // Two doors in one window still may not overlap each other.
   assert.equal(found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=3m", "DOOR WALL=Living_TOP OFFSET=1m WIDTH=1m", "DOOR WALL=Living_TOP OFFSET=1.8m WIDTH=1m"), "OPENINGS_OVERLAP").length, 1);
 });
@@ -106,7 +106,7 @@ test("a window's clearance is kept only in front of the glass beside its door", 
   const spans = openingOn(source, "WINDOW").clearance.map(({ area }) => [Math.min(...area.map(({ x }) => x)), Math.max(...area.map(({ x }) => x))]);
   near(spans, [[1150, 1650], [2650, 4150]].map((span) => span.map((x) => x - 1150 + openingOn(source, "WINDOW").start.x)));
   // A sofa in front of the glass is still in the way.
-  assert.match(found(source + "SOFA WALL=Living_TOP OFFSET=2.6m WIDTH=1.4m DEPTH=900mm\n", "CLEARANCE_BLOCKED")[0], /window on Living_TOP/);
+  assert.match(found(source + "SOFA WALL=Living_TOP OFFSET=2.6m WIDTH=1.4m DEPTH=900mm\n", "CLEARANCE_BLOCKED")[0], /The sofa in Living stands in front of the tall window\./);
 });
 
 test("a glass door in an outer wall is a room's daylight; a solid or an inner one is not", () => {
@@ -157,7 +157,7 @@ test("upstairs, a door with no floor outside is no way in and gets a guard; onto
   // It gives daylight all the same.
   assert.deepEqual(found(upstairs("DOOR WALL=Bedroom_TOP OFFSET=1m WIDTH=1.4m LEAVES=2 GLASS=TRUE"), "NO_WINDOW"), []);
   const [out] = found(upstairs("DOOR WALL=Bedroom_TOP OFFSET=1m WIDTH=1m OPENING=OUTWARD"), "DOOR_OVER_DROP");
-  assert.match(out, /opens OUTWARD over the drop: no floor lies outside it on Upper.*its leaf would swing into the guard\. Write OPENING=INWARD/);
+  assert.match(out, /opens outward over a drop: there is no floor outside it on Upper.*in the way of its leaf\. Write OPENING=INWARD/);
   // Downstairs the same door is an entrance.
   assert.equal("drop" in openingOn(plan("DOOR WALL=Living_TOP OFFSET=1m WIDTH=1m"), "DOOR"), false);
 });

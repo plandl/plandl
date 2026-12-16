@@ -58,20 +58,20 @@ test("furniture on a column, and one in a clearance, get the OFFSET that clears 
   // Low's top-left corner: the column reaches 225mm from its line, 175mm out of the 100mm wall.
   const corner = (offset) => warnings(plan("COLUMN X=2 Y=1 WIDTH=450mm", `CABINET WALL=Low_TOP OFFSET=${offset}mm WIDTH=1m`)).filter((entry) => entry.includes("column"));
   const [on] = corner(0);
-  assert.match(on, /FURNITURE_OVERLAP CABINET on Low_TOP \(OFFSET 0mm, WIDTH 1000mm\) stands on the column at X line 2, Y line 1 \(8m, 4m\) by .*OFFSET 175mm more\.$/);
+  assert.match(on, /FURNITURE_OVERLAP The cabinet in Low stands on the column at X line 2, Y line 1 \(8m, 4m\)\. Move it along its wall: OFFSET=175mm\.$/);
   assert.deepEqual(corner(175), []);
   // A sofa whose front faces the column.
   const sofa = (offset) => warnings(plan("COLUMN X=1 Y=1", `SOFA WALL=Open_LEFT OFFSET=${offset}mm PADDING=2.6m WIDTH=2m`));
-  assert.match(sofa(3000)[0], /CLEARANCE_BLOCKED The column at X line 1, Y line 1 \(4m, 4m\) stands by .*OFFSET 1075mm more, or 1175mm less\.$/);
+  assert.match(sofa(3000)[0], /CLEARANCE_BLOCKED The column at X line 1, Y line 1 \(4m, 4m\) .* the sofa in \w+\. .*Move it along its wall: OFFSET=4075mm or OFFSET=1825mm\.$/);
   assert.deepEqual([...sofa(4075), ...sofa(1825)], []);
 });
 
 test("a column in an opening, where a French window swings, and where a leaf slides", () => {
   const door = (offset) => warnings(plan("COLUMN X=1 Y=0 WIDTH=300mm", `WINDOW WALL=Open_BOTTOM OFFSET=${offset}mm WIDTH=1m`)).filter((entry) => entry.includes("COLUMN"));
-  assert.match(door(3500)[0], /COLUMN_IN_OPENING The column at X line 1, Y line 0 \(4m, 0m\) stands in the window on Open_BOTTOM .*OFFSET 600mm more, or 700mm less, or make it narrower\.$/);
+  assert.match(door(3500)[0], /COLUMN_IN_OPENING The column at X line 1, Y line 0 \(4m, 0m\) stands in the window in Open\. Move it along its wall: OFFSET=4100mm or OFFSET=2800mm\. Or make it narrower\.$/);
   assert.deepEqual([...door(4100), ...door(2800)], []);
   const sliding = (slide, type = "SLIDING") => warnings(plan("COLUMN X=2 Y=1 WIDTH=300mm", `DOOR WALL=Low_LEFT OFFSET=2.7m WIDTH=900mm TYPE=${type} SLIDE=${slide}`).replace("DOOR BETWEEN=[Open,Low] WIDTH=800mm AT=CENTER\n", "")).filter((entry) => entry.includes("column"));
-  assert.match(sliding("END")[0], /SLIDING_DOOR_BLOCKED The column at X line 2, Y line 1 .*leaf runs 900mm past the opening's END .*within 60mm of the wall's face\. Write SLIDE=START, or move the DOOR/);
+  assert.match(sliding("END")[0], /SLIDING_DOOR_BLOCKED The column at X line 2, Y line 1 .*leaf runs 900mm along the wall above the door, within 60mm of its face\. Write SLIDE=START\. Or move/);
   assert.match(sliding("END", "POCKET")[0], /inside the wall\./);
   assert.deepEqual(sliding("START"), []);
 });
@@ -80,12 +80,12 @@ test("a door's landing covers its swing; with a shallower CLEARANCE its leaf is 
   const door = (offset, rest) => warnings(`VERSION 1.0\nGRID LINES_X=[4m,8m] LINES_Y=[700mm,8m]\nBEARING X=[1]\nROOM NAME=A X=[0,2] Y=[0,2]\nCOLUMN X=1 Y=1\nDOOR WALL=A_BOTTOM OFFSET=${offset}mm ${rest}`);
   const landing = door(3800, "WIDTH=1m");
   assert.equal(landing.length, 1);
-  assert.match(landing[0], /CLEARANCE_BLOCKED The column .* landing on the A side .*OFFSET 225mm more, or 925mm less\.$/);
+  assert.match(landing[0], /CLEARANCE_BLOCKED The column .* in front of the door from A to the outside.*OFFSET=4025mm or OFFSET=2875mm\.$/);
   assert.deepEqual([...door(4025, "WIDTH=1m"), ...door(2875, "WIDTH=1m")], []);
   for (const [width, less] of [["WIDTH=1m", 975], ["WIDTH=1.6m LEAVES=2", 1575]]) {
     const leaf = door(3800, `${width} CLEARANCE=0mm`);
     assert.equal(leaf.length, 1, width);
-    assert.match(leaf[0], new RegExp(`COLUMN_IN_OPENING The column at X line 1, Y line 1 \\(4m, 0\\.7m\\) stands where the (double )?door on A_BOTTOM .* swings open\\. .*OFFSET 275mm more, or ${less}mm less\\.$`));
+    assert.match(leaf[0], new RegExp(`COLUMN_IN_OPENING The column at X line 1, Y line 1 \\(4m, 0\\.7m\\) stands where the (double )?door from A to the outside swings open\\. Move it along its wall: OFFSET=4075mm or OFFSET=${3800 - less}mm\\.$`));
     assert.deepEqual([...door(4075, `${width} CLEARANCE=0mm`), ...door(3800 - less, `${width} CLEARANCE=0mm`)], []);
   }
 });

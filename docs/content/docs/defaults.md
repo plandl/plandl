@@ -143,17 +143,17 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 
 | Command | Clearance | Where |
 |---|---:|---|
-| `BED` | 600mm | at the foot and on both sides of a double bed (`WIDTH` 1300mm or more), with both foot corners; a single bed only on the side with more free wall beside it, with that foot corner |
+| `BED` | 600mm | at the foot and on both sides of a double bed (`WIDTH` 1300mm or more), with both foot corners; a single bed only on its freer side, with that foot corner, where 800mm of the length free is enough |
 | `DESK` | 900mm | in front, to pull out the chair |
 | `CABINET`, `OVEN`, `COOKTOP`, `FRIDGE`, `DISHWASHER` | 1000mm | in front: the kitchen work aisle and open doors |
 | `SINK` | 1000mm | in front; 700mm for a basin in a `BATHROOM`, `WC`, or `UTILITY` room |
 | `SOFA`, `ARMCHAIR` | 600mm | in front; a coffee table (a `TABLE` with `CHAIRS=[]`) may stand there, at least 300mm away |
 | `TV_STAND` | 1200mm | in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2–3m away. A coffee table (a `TABLE` with `CHAIRS=[]`) may stand there |
-| `TABLE` | 1100mm | on every side of the top that has chairs (`CHAIRS`), to pull a chair out and walk behind it; 700mm on a side without chairs, or none where a wall is nearer than that or the side is pushed against another piece (within 50mm); the corners too; round a `ROUND` or `OVAL` top, a ring just as deep |
+| `TABLE` | 1100mm | on every side of the top that has chairs (`CHAIRS`), to pull a chair out and walk behind it (`check` warns under 900mm, the least to edge past: NKBA asks 36in, and 44in to walk past); 700mm on a side without chairs, or none where a wall is nearer than that or the side is pushed against another piece (within 50mm); the corners too; round a `ROUND` or `OVAL` top, a ring just as deep |
 | `ISLAND` | 1000mm | on both long sides: the work aisles; 1100mm on the side with `STOOLS`, to sit and walk past behind the stools (NKBA asks 44in) |
 | `TOILET` | 600mm | in front, at least 800mm wide and centred; `TYPE=SQUAT` 500mm in front, and the 800mm runs back beside the pan to the wall |
 | `BIDET` | 600mm | in front and beside it, 800mm wide and centred, from the wall to 600mm in front, to sit astride it |
-| `SHOWER`, `BATHTUB` | 700mm | in front, to step out and dry off; 700mm of its width free, anywhere along it, is enough; a shaped shower keeps the smaller space below instead, and a corner bath a 700×700mm square in front of the middle of its front, turned to face it |
+| `SHOWER`, `BATHTUB` | 700mm | in front, to step out and dry off; 700mm of its width free, anywhere along it, is enough; a shaped shower keeps the smaller space below instead, and a corner bath a 700×700mm square in front of the middle of its front, turned to face it, or 700mm free straight out from its front or its open end |
 | `WARDROBE` | 900mm | in front, for the open doors |
 | `WALL_CABINET`, `HOOD` | none | they hang on the wall over the worktop and the hob, whose work aisle serves them; they may hang in any clearance but a door's landing |
 | `MIRROR` | none | it hangs flat on the wall and takes no floor, so it hangs over a `SINK` (basin), a `CABINET` or a `DESK`, and in any clearance |

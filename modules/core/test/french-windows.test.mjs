@@ -72,12 +72,12 @@ test("furniture in a French window's swing is a warning that says how far the le
   const table = "TABLE WALL=Living_TOP OFFSET=1m PADDING=700mm WIDTH=2m DEPTH=800mm CHAIRS=[]";
   const [message, ...rest] = found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE OPENING=INWARD", table), "FURNITURE_IN_DOOR_SWING");
   assert.ok(message, "a warning");
-  assert.match(message, /is in the swing of the French window on Living_TOP \(OFFSET 1000mm-3000mm\)/);
-  assert.match(message, /Keep furniture on Living_TOP outside OFFSET 1000mm-3000mm/);
+  assert.match(message, /is in the way of the French window as it opens\./);
+  assert.match(message, /Keep it out of OFFSET 1000mm-3000mm on that wall/);
   assert.equal(rest.length, 1, "both leaves");
   // A piece on another wall is told how far the leaves sweep.
   const [chair] = found(plan("WINDOW WALL=Living_TOP OFFSET=200mm WIDTH=2m TALL=TRUE OPENING=INWARD", "ARMCHAIR WALL=Living_LEFT OFFSET=2.9m WIDTH=850mm"), "FURNITURE_IN_DOOR_SWING");
-  assert.match(chair, /ARMCHAIR on Living_LEFT .* is in the swing of the French window on Living_TOP \(OFFSET 200mm-2200mm\) by [0-9.]+ m²\. Each leaf sweeps 950mm into Living\./);
+  assert.match(chair, /The armchair in Living is in the way of the French window as it opens\. Each leaf sweeps 950mm into Living: move one of them\./);
   assert.deepEqual(found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE OPENING=INWARD", table), "CLEARANCE_BLOCKED"), []);
   // The same window shut for good: no swing to keep clear.
   assert.deepEqual(found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE", table), "FURNITURE_IN_DOOR_SWING"), []);
@@ -97,7 +97,7 @@ test("a French window's leaves and a door's may not swing into the same floor; i
     "WINDOW WALL=Living_TOP OFFSET=3m WIDTH=1.8m TALL=TRUE OPENING=INWARD"
   ].join("\n") + "\n";
   const [message] = found(source, "DOOR_SWINGS_COLLIDE");
-  assert.match(message, /the French window on Living_TOP/);
+  assert.match(message, /^The (French window|door) .* and the (French window|door) .* hit each other when they open/);
 });
 
 test("upstairs, a French window opening outward over the drop is a warning; onto a balcony it is not", () => {
@@ -108,7 +108,7 @@ test("upstairs, a French window opening outward over the drop is a warning; onto
     "DOOR BETWEEN=[Bedroom,Balcony] WIDTH=900mm", "BED WALL=Bedroom_LEFT OFFSET=0 WIDTH=900mm", window
   ].join("\n") + "\n";
   const [message] = found(upstairs("WINDOW WALL=Bedroom_TOP OFFSET=1m WIDTH=1.2m TALL=TRUE OPENING=OUTWARD"), "DOOR_OVER_DROP");
-  assert.match(message, /The French window on Bedroom_TOP \(OFFSET 1000mm-2200mm\) opens OUTWARD over the drop/);
+  assert.match(message, /The French window in Bedroom opens outward over a drop/);
   assert.match(message, /Write OPENING=INWARD/);
   assert.deepEqual(found(upstairs("WINDOW WALL=Bedroom_TOP OFFSET=1m WIDTH=1.2m TALL=TRUE OPENING=INWARD"), "DOOR_OVER_DROP"), []);
   assert.deepEqual(found(upstairs("WINDOW WALL=Bedroom_RIGHT OFFSET=1m WIDTH=1.2m TALL=TRUE OPENING=OUTWARD"), "DOOR_OVER_DROP"), []);

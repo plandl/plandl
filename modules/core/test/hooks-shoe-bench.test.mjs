@@ -50,18 +50,18 @@ test("a shoe bench or a bench may stand under hooks on the same wall", () => {
 
 test("anything else under hooks overlaps them, and a bench elsewhere keeps out of their clearance", () => {
   const cabinet = warnings(hall("HOOKS WALL=Hall_TOP OFFSET=200mm WIDTH=1.2m", "CABINET WALL=Hall_TOP OFFSET=200mm WIDTH=1.2m DEPTH=400mm"));
-  assert.ok(cabinet.some(([code, message]) => code === "FURNITURE_OVERLAP" && message.startsWith("CABINET on Hall_TOP")), JSON.stringify(cabinet));
+  assert.ok(cabinet.some(([code, message]) => code === "FURNITURE_OVERLAP" && message.startsWith("The cabinet in Hall overlaps the row of coat hooks")), JSON.stringify(cabinet));
 
   // On the wall beside the hooks, the bench's end stands in the floor kept free in front of them.
   const beside = warnings(hall("HOOKS WALL=Hall_TOP OFFSET=1.2m WIDTH=1m", "SHOE_BENCH WALL=Hall_RIGHT OFFSET=900mm WIDTH=600mm"));
   assert.deepEqual(beside.map(([code]) => code), ["CLEARANCE_BLOCKED"]);
-  assert.match(beside[0][1], /^SHOE_BENCH on Hall_RIGHT \(OFFSET 900mm, WIDTH 600mm\) stands by [\d.]+ m² in the 700mm clearance in front of HOOKS on Hall_TOP/);
+  assert.match(beside[0][1], /^The shoe bench in Hall is \d+mm from the front of the row of coat hooks\. Keep 700mm free there to reach the coats\./);
 });
 
 test("hooks keep clear of a window like tall furniture, and their clearance of the far wall", () => {
   const window = warnings(hall("HOOKS WALL=Hall_BOTTOM OFFSET=1.4m WIDTH=600mm"));
   assert.deepEqual(window.map(([code]) => code), ["CLEARANCE_BLOCKED"]);
-  assert.match(window[0][1], /^HOOKS on Hall_BOTTOM .* in the 600mm clearance in front of the window/);
+  assert.match(window[0][1], /^The row of coat hooks in Hall hangs in front of the window\. .* keep it 600mm away\./);
 
   const narrow = [
     "VERSION 1.0",
@@ -70,7 +70,7 @@ test("hooks keep clear of a window like tall furniture, and their clearance of t
     "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=800mm",
     "HOOKS WALL=Hall_TOP OFFSET=1.2m WIDTH=1m"
   ].join("\n") + "\n";
-  const into = warnings(narrow).filter(([, message]) => message.includes("HOOKS"));
+  const into = warnings(narrow).filter(([, message]) => message.includes("coat hooks"));
   assert.deepEqual(into.map(([code]) => code), ["CLEARANCE_INTO_WALL"]);
   assert.match(into[0][1], /700mm/);
 });

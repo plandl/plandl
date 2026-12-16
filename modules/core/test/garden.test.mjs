@@ -103,11 +103,11 @@ test("a house built on the plot's edge is the boundary there: no fence, and no g
 test("a fence with no gate, and no walkway from a gate to a door: both say what to add", () => {
   assert.deepEqual(warnings(plan(...HOUSE, "WALKWAY NAME=Path X=[1,2] Y=[0,1]")), [[
     "PLOT_NO_GATE",
-    "PLOT Garden has a fence all round and no GATE, so nobody can come in from the street. Add a GATE in the fence, for example GATE WALL=Garden_BOTTOM OFFSET=7900mm WIDTH=1000mm, in line with the door on House_BOTTOM."
+    "The fence round Garden has no gate, so nobody can come in from the street. Add a GATE, for example GATE WALL=Garden_BOTTOM OFFSET=7900mm WIDTH=1000mm, in line with the door on House_BOTTOM."
   ]]);
   assert.deepEqual(warnings(plan(...HOUSE, "GATE WALL=Garden_BOTTOM OFFSET=5m WIDTH=1m")), [[
     "PLOT_NO_WALKWAY",
-    "No walkway leads from a gate of PLOT Garden to a door of the house, so visitors walk over the garden. Add WALKWAY X=[1,2] Y=[0,1] from the door on House_BOTTOM to the fence, with a gate where it meets the fence."
+    "No path leads from a gate of Garden to a door of the house, so visitors walk over the garden. Add WALKWAY X=[1,2] Y=[0,1] from the door on House_BOTTOM to the fence, with a gate where it meets the fence."
   ]]);
 });
 
@@ -152,8 +152,8 @@ test("a walkway is at least 900mm wide and kept clear", () => {
     "BUSH WALL=Garden_BOTTOM OFFSET=4m PADDING=2m WIDTH=1m"
   );
   assert.deepEqual(warnings(source), [
-    ["WALKWAY_TOO_NARROW", "WALKWAY X=[2,3] Y=[0,4] is 600mm wide, and a path needs at least 900mm: move a grid line to widen it by 300mm."],
-    ["WALKWAY_BLOCKED", "BUSH on Garden_BOTTOM (OFFSET 4000mm, WIDTH 1000mm) stands on WALKWAY X=[1,2] Y=[0,1] by 1 m². Keep the path clear: move it off the walkway."]
+    ["WALKWAY_TOO_NARROW", "The walkway (X=[2,3] Y=[0,4]) is only 600mm wide, and a path needs at least 900mm: move a grid line to widen it by 300mm."],
+    ["WALKWAY_BLOCKED", "The bush in the garden stands on the walkway (X=[1,2] Y=[0,1]). Move it off the path."]
   ]);
 });
 
@@ -175,11 +175,11 @@ const garage = (...gates) => plan(
 test("a car drives in through a gate at least 3m wide in line with the garage door", () => {
   assert.deepEqual(warnings(garage()), [[
     "PLOT_NO_DRIVEWAY",
-    "The SECTIONAL garage door on Garage_BOTTOM (OFFSET 400mm-2900mm) has no gate in the fence in line with it, so no car can drive in. Add GATE WALL=Garden_BOTTOM OFFSET=3200mm WIDTH=3000mm."
+    "The garage door from Garage to the outside has no gate in the fence in line with it, so no car can drive in. Add GATE WALL=Garden_BOTTOM OFFSET=3200mm WIDTH=3000mm."
   ]]);
   assert.deepEqual(warnings(garage("GATE WALL=Garden_BOTTOM OFFSET=3.2m WIDTH=2.4m")), [[
     "PLOT_NO_DRIVEWAY",
-    "The SECTIONAL garage door on Garage_BOTTOM (OFFSET 400mm-2900mm) has a gate in line with it on Garden_BOTTOM (OFFSET 3200mm), but it is 2400mm wide and a car needs 3000mm: make its WIDTH at least 3000mm."
+    "The gate in line with the garage door from Garage to the outside is 2400mm wide, and a car needs 3000mm: make its WIDTH at least 3000mm."
   ]]);
   assert.deepEqual(warnings(garage("GATE WALL=Garden_BOTTOM OFFSET=3.2m WIDTH=3m")), []);
 });
@@ -197,7 +197,7 @@ test("a carport needs a gate in line with one of its open edges, on the street s
   );
   assert.deepEqual(diagnostics(source, "PLOT_NO_DRIVEWAY"), [[
     "PLOT_NO_DRIVEWAY",
-    "The open BOTTOM edge of Carport has no gate in the fence in line with it, so no car can drive in. Add GATE WALL=Garden_BOTTOM OFFSET=3200mm WIDTH=3000mm."
+    "The open bottom edge of Carport has no gate in the fence in line with it, so no car can drive in. Add GATE WALL=Garden_BOTTOM OFFSET=3200mm WIDTH=3000mm."
   ]]);
   assert.deepEqual(diagnostics(source.replace(/\n$/, "\nGATE WALL=Garden_BOTTOM OFFSET=3.2m WIDTH=3m\n"), "PLOT_NO_DRIVEWAY"), []);
 });
@@ -227,7 +227,7 @@ test("plants are placed from the fence and stay off the house: the fix gives PAD
 test("a tree's trunk stands on the ground; furniture may stand under its crown", () => {
   assert.deepEqual(warnings(garden("TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m", "LOUNGER WALL=Garden_TOP OFFSET=2.7m PADDING=1m WIDTH=700mm")), [[
     "FURNITURE_OVERLAP",
-    "LOUNGER on Garden_TOP (OFFSET 2700mm, WIDTH 700mm) overlaps TREE on Garden_TOP (OFFSET 1000mm, WIDTH 4000mm) by 0.04 m²."
+    "The sun lounger in the garden overlaps the tree by 400 x 100mm. Move one of them."
   ]]);
 });
 
@@ -238,10 +238,10 @@ test("plants grow on the plot; only outdoor furniture stands there", () => {
     "BED WALL=Garden_TOP OFFSET=1m WIDTH=1.4m",
     "CAR WALL=Garden_RIGHT OFFSET=14m PADDING=300mm WIDTH=1.8m"
   )), [
-    ["MISPLACED_FIXTURE", "TREE on Patio_TOP stands in Patio, a terrace. A tree grows in the ground: place it on the plot from its fence, for example WALL=Garden_TOP, clear of the house and its terraces."],
-    ["MISPLACED_FIXTURE", "BUSH on House_TOP stands in House, indoors. A bush grows in the ground: place it on the plot from its fence, for example WALL=Garden_TOP, clear of the house and its terraces."],
-    ["MISPLACED_FIXTURE", "BED on Garden_TOP stands in the garden, on PLOT Garden. Only plants and furniture made for outdoors (TREE, BUSH, FLOWERS, BARBECUE, LOUNGER, POOL, TABLE, BENCH) stand there: put the BED in a room."],
-    ["MISPLACED_FIXTURE", "CAR on Garden_RIGHT stands in the garden, on PLOT Garden. A car parks in a carport or a GARAGE: park it there."]
+    ["MISPLACED_FIXTURE", "A tree stands on Patio, a terrace. A tree grows in the ground: place it on the plot from its fence, for example WALL=Garden_TOP, clear of the house and its terraces."],
+    ["MISPLACED_FIXTURE", "A bush stands in House, indoors. A bush grows in the ground: place it on the plot from its fence, for example WALL=Garden_TOP, clear of the house and its terraces."],
+    ["MISPLACED_FIXTURE", "The bed in the garden stands out in the open. Only plants and outdoor furniture belong in the garden (TREE, BUSH, FLOWERS, BARBECUE, LOUNGER, POOL, TABLE, BENCH): put the bed in a room."],
+    ["MISPLACED_FIXTURE", "The car in the garden stands out in the open. A car parks in a carport or a GARAGE: park it there."]
   ]);
 });
 
@@ -254,7 +254,7 @@ test("without a plot, plants say to add one", () => {
     "FLOWERS WALL=Patio_TOP OFFSET=1m WIDTH=2m"
   ), "MISPLACED_FIXTURE"), [[
     "MISPLACED_FIXTURE",
-    "FLOWERS on Patio_TOP stands in Patio, a terrace. Flowers grow in the ground: add a PLOT round the house, NAME=Garden X=[..] Y=[..], and place it from its fence, WALL=Garden_TOP."
+    "A flower bed stands on Patio, a terrace. Flowers grow in the ground: add a PLOT round the house, NAME=Garden X=[..] Y=[..], and place it from its fence, WALL=Garden_TOP."
   ]]);
 });
 
@@ -272,12 +272,12 @@ test("a barbecue keeps 600mm from the house wall: PADDING counts from the wall's
   // The patio's ground reaches 350mm past its grid line on its open left side, so OFFSET counts from there.
   const message = [[
     "CLEARANCE_INTO_WALL",
-    "BARBECUE on Patio_BOTTOM (OFFSET 1400mm, WIDTH 1400mm) needs 600mm clear behind it, toward its wall, but a wall is 0mm away. A barbecue keeps 600mm from anything that burns, the house wall included: make PADDING at least 600mm."
+    "The barbecue on Patio stands right against the wall behind it. Keep 600mm free there so nothing near it can catch fire. The house wall counts too: make PADDING at least 600mm."
   ]];
   assert.deepEqual(warnings(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1.4m WIDTH=1.4m")), message);
   assert.deepEqual(warnings(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1.4m PADDING=300mm WIDTH=1.4m")), [[
     "CLEARANCE_INTO_WALL",
-    "BARBECUE on Patio_BOTTOM (OFFSET 1400mm, WIDTH 1400mm) needs 600mm clear behind it, toward its wall, but a wall is 300mm away. A barbecue keeps 600mm from anything that burns, the house wall included: make PADDING at least 600mm."
+    "The barbecue on Patio is 300mm from the wall behind it. Keep 600mm free there so nothing near it can catch fire. The house wall counts too: make PADDING at least 600mm."
   ]]);
   assert.deepEqual(warnings(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1.4m PADDING=600mm WIDTH=1.4m")), []);
 });
@@ -288,8 +288,8 @@ test("nothing that burns stands by a barbecue: a bush, or a tree's crown overhea
     "BARBECUE WALL=Garden_TOP OFFSET=5.2m PADDING=1m WIDTH=600mm",
     "BUSH WALL=Garden_TOP OFFSET=6m PADDING=1m WIDTH=1m"
   )), [
-    ["CLEARANCE_BLOCKED", "TREE on Garden_TOP (OFFSET 1000mm, WIDTH 4000mm) stands by 0.48 m² in the 600mm clearance beside the low-OFFSET end of BARBECUE on Garden_TOP (OFFSET 5200mm, WIDTH 600mm)."],
-    ["CLEARANCE_BLOCKED", "BUSH on Garden_TOP (OFFSET 6000mm, WIDTH 1000mm) stands by 0.4 m² in the 600mm clearance beside the high-OFFSET end of BARBECUE on Garden_TOP (OFFSET 5200mm, WIDTH 600mm)."]
+    ["CLEARANCE_BLOCKED", "The tree in the garden is 200mm from the left side of the barbecue. Keep 600mm free there so nothing near it can catch fire."],
+    ["CLEARANCE_BLOCKED", "The bush in the garden is 200mm from the right side of the barbecue. Keep 600mm free there so nothing near it can catch fire."]
   ]);
 });
 
@@ -302,8 +302,8 @@ test("a barbecue is not indoors or under a carport's roof", () => {
     "BARBECUE WALL=House_TOP OFFSET=1m PADDING=200mm WIDTH=600mm",
     "BARBECUE WALL=Carport_RIGHT OFFSET=1m WIDTH=600mm"
   ), "MISPLACED_FIXTURE"), [
-    ["MISPLACED_FIXTURE", "BARBECUE on House_TOP stands in House, indoors. A barbecue's smoke and carbon monoxide need the open air: put it on an open TERRACE or on the plot, away from the house wall."],
-    ["MISPLACED_FIXTURE", "BARBECUE on Carport_RIGHT stands in Carport, under the carport's roof. A barbecue's smoke and carbon monoxide need the open air: put it on an open TERRACE or on the plot, away from the house wall."]
+    ["MISPLACED_FIXTURE", "The barbecue stands in House, indoors. Its smoke and carbon monoxide need the open air: put it on an open TERRACE or on the plot, away from the house wall."],
+    ["MISPLACED_FIXTURE", "The barbecue stands in Carport, under the carport's roof. Its smoke and carbon monoxide need the open air: put it on an open TERRACE or on the plot, away from the house wall."]
   ]);
 });
 

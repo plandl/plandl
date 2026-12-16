@@ -32,19 +32,19 @@ These are the faults a plan can have while looking right. You can go through the
 
 On 15 December 2026 we asked Claude Haiku for a two-bedroom flat of about 70 m², with every room, door, window and piece of furniture given by position and size. We did not mention PlanDL. The answer was a set of neat tables, and it ended with four checks of the model's own: the room areas add up to 70 m², every door is on a wall its two rooms share, every window is on an outer wall, and the armchair is clear of the living room door.
 
-All four are true. This is the plan drawn, with the floor each thing needs shaded, and it has 11 warnings:
+All four are true. This is the plan drawn, with the floor each thing needs shaded, and it has 10 warnings:
 
 <img src="before.svg" alt="The flat as Claude Haiku designed it: the desk's chair overlaps the single bed, the bathroom door hits the bath, and the dining table stands between the kitchen units and the opening to the living room" width="1200" height="893">
 
 ```text
-flat.plandl: valid, 11 warnings
-flat.plandl:28:1: warning FURNITURE_OVERLAP DESK with its chair on Bedroom2_TOP (OFFSET 300mm, WIDTH 1200mm) overlaps BED on Bedroom2_LEFT (OFFSET 1500mm, WIDTH 900mm) by 0.02 m².
-flat.plandl:31:1: warning FURNITURE_IN_DOOR_SWING BATHTUB on Bathroom_RIGHT (OFFSET 350mm, WIDTH 1700mm) is in the swing of the door on Bathroom_BOTTOM (OFFSET 900mm-1700mm) by 0.08 m². The leaf sweeps 700mm into Bathroom.
-flat.plandl:32:1: warning CLEARANCE_INTO_WALL TOILET on Bathroom_LEFT (OFFSET 1800mm, WIDTH 400mm) needs 600mm clear in front of it, 800mm wide, but a wall cuts 100mm off its side. Its activity space is 800mm wide, centred on it: make OFFSET at most 1700mm.
-flat.plandl:44:1: warning CLEARANCE_BLOCKED TABLE with its chairs on Kitchen_TOP (OFFSET 1100mm, WIDTH 1200mm) stands by 0.54 m² in the 800mm landing on the Kitchen side of the opening on Kitchen_BOTTOM (OFFSET 1000mm-3000mm).
+flat.plandl: valid, 10 warnings
+flat.plandl:28:1: warning FURNITURE_OVERLAP A chair at the desk in Bedroom 2 (Bedroom2) overlaps the bed by 450 x 50mm. Move one of them.
+flat.plandl:31:1: warning FURNITURE_IN_DOOR_SWING The bathtub in Bathroom is in the way of the door between Bathroom and Hall as it opens. The door sweeps 700mm into Bathroom: move one of them.
+flat.plandl:32:1: warning CLEARANCE_INTO_WALL The toilet in Bathroom is too close to a side wall: it needs a space 800mm wide in front of it, and the wall cuts 100mm off it. Make OFFSET at most 1700mm.
+flat.plandl:44:1: warning CLEARANCE_BLOCKED The table in Kitchen stands in front of the opening between Kitchen and Living room (Living), 350mm away. Keep 800mm free there to walk through.
 ```
 
-Those are four of the 11. In plain words:
+Those are four of the 10. In plain words:
 
 - **Bedroom 2.** The desk's chair is in the bed. Nobody can sit at the desk.
 - **Bathroom.** The door hits the bath before it is fully open, and the toilet is too close to the wall beside it.
@@ -101,7 +101,7 @@ A clean check means the plan works, not that it is still your plan. Look at the 
 
 ## The plan after three rounds
 
-Haiku got our flat from 11 warnings to 2, then 1, then none. The bathroom door moved away from the bath, the desk moved to the window wall, and the armchair went into the corner:
+Haiku got our flat from 11 warnings (that day's checker counted one more) to 2, then 1, then none. The bathroom door moved away from the bath, the desk moved to the window wall, and the armchair went into the corner:
 
 {{< plandl-view name="ai-checked-flat" source=true clearances=true alt="The same flat after three rounds of corrections: the desk stands by the window with its chair free, the bathroom door opens clear of the bath, and the kitchen floor is empty" >}}
 
