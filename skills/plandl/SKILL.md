@@ -1,6 +1,6 @@
 ---
 name: plandl
-description: Design, check and draw floor plans with PlanDL, a grid language for house layouts. Use when asked to plan, sketch, lay out, draw or revise a floor plan, house plan, apartment or room layout, or to place rooms, doors, windows or furniture; also when editing .plandl files, rendering them to PNG or SVG, or sharing a plan as a plandl.com editor link.
+description: Design, check and draw floor plans with PlanDL, a grid language for house layouts. Use when asked to plan, sketch, lay out, draw or revise a floor plan, house plan, apartment or room layout, or to place rooms, doors, windows or furniture; also when editing .plandl files, rendering them to PNG or SVG, sharing a plan as a plandl.com editor link, or turning a picture of a floor plan into an editable one.
 ---
 
 # PlanDL floor plans
@@ -36,9 +36,25 @@ which the Claude Code plugin installs. The workflow below does not change:
   `render_svg` there.
 - `save_plan` stores a plan and returns its editor link, like `publish`.
 - `load_plan` reads a saved plan from its id or link.
+- `import_picture` reads a picture of an existing floor plan (PNG, JPEG, WebP or GIF, one plan to a picture) into PlanDL.
+  It returns an `import_id`: call `get_import` with it, about every 10 seconds, until it returns the plan's text, usually
+  within one to two minutes. Furniture is only approximate, so compare the plan with the picture, then check it and fix
+  what is wrong. It is free, with a daily limit shared by everyone. The picture goes to an AI model on Amazon Bedrock,
+  and plandl.com keeps it privately for 30 days: import one only when the user wants that, and leave out pictures with
+  personal details.
 
 `render_svg` and `open_plan` also save the plan, publicly, to return a view link. Pass `link: false` unless the
 user wants a link.
+
+`import_picture` takes a public `https` link to the picture file as `image_url`. For a file on disk (about 4 MB at most),
+send the call from the shell, since base64 can't be written out by hand, then use `get_import` with the `import_id` it
+prints:
+
+```sh
+node -e 'console.log(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "import_picture",
+  arguments: { image_data: require("fs").readFileSync(process.argv[1], "base64") } } }))' plan.png |
+  curl -s https://plandl.com/mcp -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d @-
+```
 
 ## Workflow
 
