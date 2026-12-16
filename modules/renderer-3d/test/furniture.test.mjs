@@ -337,10 +337,11 @@ test("each room has a lamp under its ceiling, and outside windows of the first s
     assert.ok(room, `the lamp of ${lamp.room} is in it`);
     assert.ok(lamp.z > 2000 && lamp.z < 3000, `the lamp of ${lamp.room} hangs at ${lamp.z}`);
   }
-  const windows = scene.solids.filter((solid) => solid.kind === "window" && solid.storey === 0);
+  // A glass door's light is named after the door, whose leaves are solids of their own.
+  const windows = scene.solids.filter((solid) => solid.storey === 0 && (solid.kind === "window" || solid.parts?.some((part) => part.material === "pane")));
   assert.ok(scene.glows.length > 0 && scene.glows.length <= windows.length);
   for (const glow of scene.glows) {
-    assert.ok(windows.some((window) => window.id === glow.window), glow.window);
+    assert.ok(windows.some((window) => window.id === glow.window || window.id.startsWith(`${glow.window}:`)), glow.window);
     assert.ok(area(glow.footprint) > 0);
     // Outside the house: no room contains the middle of its patch.
     const x = glow.footprint.reduce((sum, point) => sum + point.x, 0) / 4;
@@ -360,7 +361,7 @@ test("while walking a door stands open: its leaf square to the wall beside the h
   const { doorLeafGeometry } = await import("@plandl/core/internal");
   const plan = load(readFileSync(new URL("three-bedroom-house.plandl", EXAMPLES), "utf8"));
   const scene = buildScene(plan);
-  const doors = plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead && !opening.inferred);
+  const doors = plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead && !opening.inferred && opening.leaves !== 2);
   assert.ok(doors.length > 3);
   for (const opening of doors) {
     const solid = scene.solids.find((candidate) => candidate.id === `door@${opening.location.line}`);

@@ -19,6 +19,7 @@ export * from "./names.js";
 export * from "./units.js";
 export * from "./half.js";
 export * from "./leaves.js";
+export * from "./glazing.js";
 export * from "./sliding.js";
 export * from "./compose.js";
 export * from "./place.js";

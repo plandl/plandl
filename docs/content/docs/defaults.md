@@ -41,8 +41,8 @@ A plan states one height: each `STOREY`'s floor-to-floor `HEIGHT`. The [3D view]
 | Door head | 2100mm | Top of a `DOOR` |
 | Opening head | 2100mm | Top of a doorless `OPENING` |
 | Window sill | 900mm | Bottom of a `WINDOW`'s glass; a `TALL=TRUE` window's glass reaches the floor |
-| Window head | 2100mm | Top of a `WINDOW`'s glass, level with the door heads |
-| Balcony guard | 1000mm | On the open edges of a `TERRACE` above the first storey, and across a tall window above it with no floor outside |
+| Window head | 2100mm | Top of a `WINDOW`'s glass, level with the door heads; a `TALL=CEILING` window's glass reaches the ceiling |
+| Balcony guard | 1000mm | On the open edges of a `TERRACE` above the first storey, and across a tall window or a door above it with no floor outside |
 | Carport | 2400mm | Underside of a carport's roof, which is 150mm thick |
 | Covered terrace | 2400mm | Eaves of the roof over a terrace (`ROOF OVER`), 150mm thick; a lean-to's come down to 2100mm to stay under the house's eaves ([below](#covered-terraces)) |
 | Fence | 1200mm | Top of a `PLOT`'s fence, board or open (`FENCE=OPEN`), on posts 100mm taller |
@@ -168,7 +168,7 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `TREE`, `BUSH`, `FLOWERS` | none | a tree's crown is overhead and only its 400mm trunk stands on the ground, so furniture may stand under it, but not a `BARBECUE` |
 | `BARBECUE` | 600mm | on every side, with the corners: anything that burns keeps away, a house wall, a bush or a tree's crown included, and the cook stands in front |
 | `DOOR`, `OPENING` | 800mm | on each side that has a space, as wide as the opening; on the side a door swings into, at least as deep as the leaf is wide (`WIDTH` − 100mm, half that for `LEAVES=2`), so it covers the swing; a `SLIDING` or `POCKET` door does not swing; a car may stand in a garage door's landing |
-| `WINDOW` | 600mm | in front, kept free of tall furniture (`WARDROBE`, `FRIDGE`) and `HOOKS` only; of all furniture for a `TALL=TRUE` window. A French window (`TALL=TRUE OPENING=...`) also keeps its leaves' swing clear, as a door does |
+| `WINDOW` | 600mm | in front, kept free of tall furniture (`WARDROBE`, `FRIDGE`) and `HOOKS` only; of all furniture for a tall window (`TALL=TRUE` or `CEILING`). With a door set into it, only in front of the glass beside the door |
 
 ### Shaped showers
 

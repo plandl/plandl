@@ -1,4 +1,4 @@
-// node --test modules/core/test/*.test.mjs (after npm run build) — WINDOW TALL=TRUE OPENING=...: a French window.
+// node --test modules/core/test/*.test.mjs (after npm run build) — WINDOW TALL=TRUE OPENING=...: the old French window, still read and drawn.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { orientSource, parsePlan } from "@plandl/core/internal";
@@ -40,12 +40,13 @@ test("OPENING on a tall window makes it a French window: a pair of leaves, unles
 
 test("only a tall window opens, only with OPENING, and HINGE only for one leaf", () => {
   const [sill] = errors(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m OPENING=INWARD"));
-  assert.match(sill, /Only a WINDOW with TALL=TRUE opens like a door/);
-  assert.match(sill, /Write TALL=TRUE, or remove OPENING/);
+  assert.match(sill, /it takes no OPENING: only a DOOR opens\. Remove OPENING, and for a way out write DOOR with GLASS=TRUE/);
+  const [ceiling] = errors(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=CEILING OPENING=INWARD"));
+  assert.match(ceiling, /only a DOOR opens/);
   const [noOpening] = errors(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE LEAVES=1"));
-  assert.match(noOpening, /write OPENING=INWARD \(into the room\) or OPENING=OUTWARD, or remove LEAVES/);
+  assert.match(noOpening, /Only a DOOR opens: remove LEAVES to keep the WINDOW as it is, or write DOOR with GLASS=TRUE and LEAVES/);
   const [pairHinge] = errors(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE OPENING=INWARD HINGE=RIGHT"));
-  assert.match(pairHinge, /write LEAVES=1 HINGE=RIGHT for one leaf, or remove HINGE for a pair/);
+  assert.match(pairHinge, /write DOOR with GLASS=TRUE HINGE=RIGHT for one leaf, or GLASS=TRUE LEAVES=2 for a pair/);
   const [three] = errors(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE OPENING=INWARD LEAVES=3"));
   assert.match(three, /LEAVES/);
   assert.match(three, /1 or 2/);
@@ -106,11 +107,11 @@ test("upstairs, a French window opening outward over the drop is a warning; onto
     "STOREY NAME=Upper", "ROOM NAME=Bedroom TYPE=BEDROOM X=[0,1] Y=[0,1]", "TERRACE NAME=Balcony X=[1,2] Y=[0,1]",
     "DOOR BETWEEN=[Bedroom,Balcony] WIDTH=900mm", "BED WALL=Bedroom_LEFT OFFSET=0 WIDTH=900mm", window
   ].join("\n") + "\n";
-  const [message] = found(upstairs("WINDOW WALL=Bedroom_TOP OFFSET=1m WIDTH=1.2m TALL=TRUE OPENING=OUTWARD"), "FRENCH_WINDOW_OVER_DROP");
+  const [message] = found(upstairs("WINDOW WALL=Bedroom_TOP OFFSET=1m WIDTH=1.2m TALL=TRUE OPENING=OUTWARD"), "DOOR_OVER_DROP");
   assert.match(message, /The French window on Bedroom_TOP \(OFFSET 1000mm-2200mm\) opens OUTWARD over the drop/);
   assert.match(message, /Write OPENING=INWARD/);
-  assert.deepEqual(found(upstairs("WINDOW WALL=Bedroom_TOP OFFSET=1m WIDTH=1.2m TALL=TRUE OPENING=INWARD"), "FRENCH_WINDOW_OVER_DROP"), []);
-  assert.deepEqual(found(upstairs("WINDOW WALL=Bedroom_RIGHT OFFSET=1m WIDTH=1.2m TALL=TRUE OPENING=OUTWARD"), "FRENCH_WINDOW_OVER_DROP"), []);
+  assert.deepEqual(found(upstairs("WINDOW WALL=Bedroom_TOP OFFSET=1m WIDTH=1.2m TALL=TRUE OPENING=INWARD"), "DOOR_OVER_DROP"), []);
+  assert.deepEqual(found(upstairs("WINDOW WALL=Bedroom_RIGHT OFFSET=1m WIDTH=1.2m TALL=TRUE OPENING=OUTWARD"), "DOOR_OVER_DROP"), []);
 });
 
 test("the drawing shows a French window's leaves open in the window blue, each with its dashed swing", () => {
