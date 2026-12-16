@@ -70,7 +70,7 @@ This is one picture and one run of each model. The same model can do better or w
 
 <div class="vm-sheet"><img src="right-plan.svg" alt="The right plan: four bedrooms, three bathrooms and a row of small rooms round a living room with a kitchen, and a terrace cut into the top of the house"></div>
 
-This is the right answer: our own transcription of an architect's drawing. The house has 14 rooms, 15 doors and openings, 13 windows and 44 pieces of furniture. **[Open it in the editor](https://plandl.com/edit#6rsdF9cVqF8U4CjoYLEJP8MqRHaVGLTCHzx9MxkkoYYq)** to look around it in 2D or 3D. The red marks there are the checker's warnings about the real house, mostly tight clearances.
+This is the right answer: our own transcription of an architect's drawing. The house has 14 rooms, 15 doors and openings, 13 windows and 44 pieces of furniture. **[Open it in the editor](https://plandl.com/edit#Dq9tpqQ6NxfDfi4ZVWN9EN3LEwk7EbTHqFsVvuxK4Vrh)** to look around it in 2D or 3D, with roofs added over the terrace and the porch. The red marks there are the checker's warnings about the real house, mostly tight clearances.
 
 Each model also got PlanDL's specification, and up to three rounds with its checker, which says what is wrong with a plan but never what the picture shows. [The method](https://github.com/plandl/plandl-bench/blob/main/METHOD.md) has the details.
 
