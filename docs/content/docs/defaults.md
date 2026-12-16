@@ -119,7 +119,7 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 | `TABLE` | 900mm | 1200–1800mm; `WIDTH` × `DEPTH` is the tabletop, and chairs are drawn around it: one per 650mm on the front and back, and one at each end of a table 700mm or more deep; `CHAIRS=[FRONT,START,END]` lists the sides yourself; `SHAPE=ROUND` 900–1500mm across, `SHAPE=OVAL` 1600–2400mm long (see [below](#round-and-oval-tables)) |
 | `ISLAND` | 900mm | 1200–2000mm; with `STOOLS`, 600mm of `WIDTH` a stool, and the worktop overhangs the base 300mm on that side |
 | `TOILET` | 700mm | 400–600mm; `TYPE=SQUAT` a squat pan 400–450mm wide and 530–630mm long, set about 100mm off its wall (see [below](#squat-toilets)) |
-| `BIDET` | 570mm; 690mm with `TYPE=WALL_HUNG`, its boxed-in frame counted | 350–370mm (see [below](#bidets)) |
+| `BIDET` | 570mm; 540mm with `TYPE=WALL_HUNG`, 690mm with `BOXED=TRUE` too | 350–370mm (see [below](#bidets)) |
 | `SHOWER` | 900mm | 800–1000mm; a `QUADRANT`, `PENTAGON` or `CORNER` tray 800×800 to 1000×1000 (write `DEPTH` for an offset one, such as 1200×800), a `WALK_IN` tray 1200–1700mm |
 | `BATHTUB` | 800mm; a corner bath as `WIDTH` | 1500–1800mm; a `QUADRANT` or `PENTAGON` corner bath 1200–1500mm, or offset about 1500×1000mm with `DEPTH` written |
 | `WARDROBE` | 700mm | 1000–2400mm; never less than 600mm deep |
@@ -256,7 +256,7 @@ A 450mm pan therefore stands at least 175mm from a side wall; `plandl check` giv
 
 ### Bidets
 
-A [`BIDET`](../language/#bidets) stands on its own foot, or with `TYPE=WALL_HUNG` hangs clear of the floor on a frame boxed in against the wall. Makers' sheets agree closely:
+A [`BIDET`](../language/#bidets) stands on its own foot, or hangs on the wall clear of the floor with `TYPE=WALL_HUNG`. Makers' sheets agree closely:
 
 | Floor-standing bidet | Width × depth | Rim above the floor | Foot, width × depth |
 |---|---:|---:|---:|
@@ -278,16 +278,16 @@ Some stand well away from the wall: Kohler's Memoirs K-4886 is 387 × 649mm and 
 | Roca The Gap 357475 | 350 × 540mm | 400mm | |
 | **PlanDL** | **360 × 540mm** | **400mm** | **100mm** |
 
-A wall-hung bidet or toilet is not held by the wall but by a steel frame. PlanDL takes the frame to stand in front of the wall, boxed in with boards and tiles, not inside the wall, so it takes floor:
+A wall-hung toilet stands out from its wall on a box, which holds its cistern, its flush button and the steel frame that carries it. A bidet needs no box, but `BOXED=TRUE` hangs it on one to line it up with the toilet:
 
 | Frame | Width | Height | Depth |
 |---|---:|---:|---:|
 | Geberit Duofix for a bidet, 111.524 and 111.545 | 500mm | 820 and 1120mm | 100mm |
 | Grohe Rapid SL for a bidet, 38553 | 500mm | 1130mm | 131mm |
 | Geberit Duofix for a toilet, with its cistern, 111.383 | 500mm | 1120mm | 120mm, the waste bend up to 135mm |
-| **PlanDL's box round a bidet's frame, about 20mm of boards and tiles on it** | **540mm** | **840mm** | **150mm** |
+| **PlanDL's `BOXED=TRUE`, with about 20mm of boards and tiles on the frame** | **540mm** | **840mm** | **150mm** |
 
-The box is as high as a low frame's, so it fits under a window. `BIDET TYPE=WALL_HUNG` is therefore 150 + 540 = 690mm deep. `DEPTH` counts both, so add 150mm to the depth on a maker's sheet. Compact bidets reach 480mm out, so a `DEPTH` under 630mm is `BIDET_TOO_SHALLOW`. A wall-hung toilet's pan reaches 540mm (Duravit DuraStyle 255109), so with its frame it takes about 690mm too, which a `TOILET`'s 700mm covers.
+The box is as high as a low frame's, so it fits under a window. `DEPTH` counts the box and the bidet: 150 + 540 = 690mm. Compact bidets reach 480mm out, so a boxed one under 630mm is `BIDET_TOO_SHALLOW`. A wall-hung toilet's pan reaches 540mm (Duravit DuraStyle 255109), so with its box it takes about 690mm too, which a `TOILET`'s 700mm covers.
 
 Both kinds are used alike, and the codes ask the same for either, so they keep the same floor clear:
 

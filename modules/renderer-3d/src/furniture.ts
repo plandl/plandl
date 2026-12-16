@@ -1481,7 +1481,7 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
     case "TV_STAND": return main(tvStand(frame, H));
     case "TOILET": return main(item.toiletType === "SQUAT" ? squatToilet(frame, H) : toilet(frame, H));
     case "BIDET": {
-      if (item.bidetType !== "WALL_HUNG") return main(bidet(frame, H, false));
+      if (!item.boxed) return main(bidet(frame, H, item.bidetType === "WALL_HUNG"));
       // In front of the box round its frame, which is a solid of its own (scene.ts).
       const { depth } = bidetFrame(item.width, item.depth);
       const W = item.width;
