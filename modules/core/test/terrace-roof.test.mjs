@@ -89,6 +89,27 @@ test("columns on an open edge carry the roof in place of posts", () => {
   assert.equal(posts("BEARING Y=[1]", "COLUMN X=0 Y=1", "COLUMN X=2 Y=1").length, 3);
 });
 
+test("a column near an open edge, on a grid line of its own, carries nothing: the posts stay", () => {
+  // The terrace runs to Y line 0. A column on line 1, 300mm inside it, is not on the edge; the same one on line 0 is.
+  const deck = (y) => resolve(plan(
+    "GRID LINES_X=[4m,8m] LINES_Y=[300mm,3m,7m]", "BEARING X=[1]", "TERRACE NAME=Deck X=[0,2] Y=[0,2]",
+    "ROOM NAME=Living TYPE=LIVING X=[0,2] Y=[2,3]", "DOOR BETWEEN=[OUTSIDE,Living] SIDE=TOP WIDTH=1m", "ROOF OVER=Deck",
+    ...(y === undefined ? [] : [`COLUMN X=1 Y=${y}`])
+  )).terraces[0].roof.posts;
+  assert.equal(deck().length, 3);
+  assert.deepEqual(deck(1), deck());
+  assert.equal(deck(0).length, 2);
+});
+
+test("merged terraces rest on the columns along their joint edge", () => {
+  const posts = (...columns) => resolve(plan(
+    "GRID LINES_X=[4m,8m] LINES_Y=[3m,7m]", "BEARING X=[1]", "TERRACE NAME=West X=[0,1] Y=[0,1] MERGE=[East]", "TERRACE NAME=East X=[1,2] Y=[0,1]",
+    "ROOM NAME=Living TYPE=LIVING X=[0,2] Y=[1,2]", "DOOR BETWEEN=[OUTSIDE,Living] SIDE=TOP WIDTH=1m", "ROOF OVER=West", ...columns
+  )).terraces.flatMap((terrace) => terrace.roof?.posts ?? []);
+  assert.equal(posts().length, 3);
+  assert.deepEqual(posts("COLUMN X=1 Y=0").map((post) => post[0].x), [-350, 8230]);
+});
+
 test("a column at an inside corner of a covered terrace takes its post's place, whichever way the plan is turned", () => {
   const source = plan(
     "GRID LINES_X=[4m,8m] LINES_Y=[3m,6m]", "BEARING X=[1]", "TERRACE NAME=Deck X=[0,2] Y=[0,1] MERGE=[Wing]",
