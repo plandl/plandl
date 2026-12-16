@@ -1133,14 +1133,15 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     roofsOver.set(root, { definition, type, pitch, overhang });
   }
-  // A carport's roof, and a covered terrace's, stands on posts along its open edges.
+  // A carport's roof, and a covered terrace's, stands on the plan's columns along its open edges, and on posts of its own.
+  const standing = columns.map((column) => ({ column, reach: { x: outsideOf("X", column.x), y: outsideOf("Y", column.y) } }));
   for (const root of spaces) {
     if (root.type !== "TERRACE" || root.compound !== root.name) continue;
     const cover = roofsOver.get(root.name);
     const carport = root.terraceType === "CARPORT";
     if (!carport && !cover) continue;
     const members = spaces.filter((space) => space.compound === root.name);
-    const frame = carportFrame(members, carport ? CARPORT_POST_SPACING : TERRACE_POST_SPACING);
+    const frame = carportFrame(members, carport ? CARPORT_POST_SPACING : TERRACE_POST_SPACING, standing);
     if (carport) root.carport = frame;
     const type = cover?.type ?? "FLAT";
     const roof: ResolvedTerraceRoof = { type, pitch: cover?.pitch ?? 0, overhang: cover?.overhang ?? 0, posts: frame.posts };
