@@ -172,9 +172,9 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 
 ### Double beds and coffee tables
 
-A bed counts as a double from 1300mm. The narrowest standard double is 1350mm wide (4 ft 6 in in the UK, 54 in in the US). A 1200mm small double is sold for one sleeper, or [for two now and then](https://bedadvice.co.uk/bed-talk/bed-sizes-uk-bed-and-mattress-size-guide/), so one side may stand against a wall. If two people share yours, leave 600mm on both sides yourself: `plandl check` will not ask for it.
+A bed counts as a double from 1300mm. The narrowest standard double is 1350mm wide (4 ft 6 in in the UK, 54 in in the US). A 1200mm small double suits one sleeper, or [two now and then](https://bedadvice.co.uk/bed-talk/bed-sizes-uk-bed-and-mattress-size-guide/), so one side may stand against a wall. If two people share yours, leave 600mm on both sides yourself: `plandl check` will not ask for it.
 
-A coffee table keeps at least 300mm from its sofa or armchair. Furniture sellers' guides give [12–18 in](https://www.wayfair.com/sca/ideas-and-advice/rooms/coffee-table-size-guide-T1084) (305–457mm): nearer is cramped, farther is hard to reach. It is a rule of thumb, not a standard.
+A coffee table keeps at least 300mm from its sofa or armchair. Homes & Gardens suggests [about 14–18 in](https://www.homesandgardens.com/solved/how-far-should-your-coffee-table-be-from-your-couch) (356–457mm): nearer is cramped, farther is hard to reach. That is a rule of thumb, not a standard, so the check warns only below 300mm.
 
 ### Shaped showers
 
