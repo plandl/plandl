@@ -3,7 +3,7 @@
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
 import { describeColumn } from "./column.js";
-import { PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, benchTierDepths, benchTiers, clearanceRule, defaultDepth, LEAF_BEFORE_DOORWAY, lowerTiersDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SLIDING_DOOR_REACH, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
+import { PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, doorLeafWidth, benchTierDepths, benchTiers, clearanceRule, COFFEE_TABLE_GAP, defaultDepth, LEAF_BEFORE_DOORWAY, lowerTiersDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
@@ -310,6 +310,11 @@ function edgeDistance(point: Point, polygon: Point[]): number {
     nearest = Math.min(nearest, Math.hypot(point.x - a.x - t * (b.x - a.x), point.y - a.y - t * (b.y - a.y)));
   }
   return nearest;
+}
+
+/** The nearest two polygons that do not overlap come to each other, mm. */
+function polygonDistance(a: Point[], b: Point[]): number {
+  return Math.min(...a.map((point) => edgeDistance(point, b)), ...b.map((point) => edgeDistance(point, a)));
 }
 
 /** Area of the intersection of two convex polygons. */
@@ -886,6 +891,38 @@ function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
   }
 }
 
+/**
+ * The parts of a compound that make up one room with `room`: its members of the same TYPE, the compound's own rectangle
+ * first when it has that type too. A bay of a bathroom is bathroom, but an open kitchen in a living room is a room of its own.
+ */
+function roomParts(index: SpaceIndex, room: ResolvedRoom): ResolvedRoom[] {
+  const parts = index.members(room.compound).filter((member) => member.type === "ROOM" && member.roomType === room.roomType);
+  return parts.sort((a, b) => Number(b.name === room.compound) - Number(a.name === room.compound));
+}
+
+/**
+ * The narrow side of a room, mm. A part open along its whole long side to other parts of the same room only widens
+ * them, so it counts together with them; one joined by its end is a leg, as narrow as it is.
+ */
+function narrowSide(plan: ResolvedPlan, room: ResolvedRoom, parts: ResolvedRoom[]): number | undefined {
+  if (!room.innerDimensions) return undefined;
+  const narrow = Math.min(...room.innerDimensions);
+  if (room.half) return narrow;
+  const across = room.innerDimensions[0] <= room.innerDimensions[1] ? "x" : "y";
+  const lines = plan.grid![across === "x" ? "y" : "x"];
+  const [from, to] = across === "x" ? room.y : room.x;
+  const beside = (low: boolean): number => {
+    const neighbours = parts.filter((part) => part !== room && !part.half && (low ? part[across][1] === room[across][0] : part[across][0] === room[across][1]));
+    const along = neighbours.map((part) => across === "x" ? part.y : part.x);
+    for (let cell = from; cell < to; cell += 1) {
+      if (lines[cell + 1]! - lines[cell]! > EPSILON && !along.some(([start, end]) => start <= cell && cell < end)) return 0;
+    }
+    const size = (part: ResolvedRoom): number => across === "x" ? part.bounds.maxX - part.bounds.minX : part.bounds.maxY - part.bounds.minY;
+    return Math.min(...neighbours.filter((_, at) => along[at]![0] < to && along[at]![1] > from).map(size));
+  };
+  return narrow + beside(true) + beside(false);
+}
+
 function checkRooms(plan: ResolvedPlan): void {
   const index = indexSpaces(plan);
   const openings = physicalOpenings(plan);
@@ -996,8 +1033,10 @@ function checkRooms(plan: ResolvedPlan): void {
   for (const room of index.spaces) {
     if (room.type !== "ROOM" || !room.roomType) continue;
     const required = REQUIRED_FIXTURES[room.roomType];
-    if (!required) continue;
-    const present = new Set(furnitureIn(room.name).map((item) => item.type));
+    // The parts of one room share its fixtures: they are asked of the first.
+    const parts = roomParts(index, room);
+    if (!required || parts[0] !== room) continue;
+    const present = new Set(parts.flatMap((part) => furnitureIn(part.name)).map((item) => item.type));
     const missing = required.filter((options) => !options.some((type) => present.has(type)));
     if (missing.length > 0) {
       const names = missing.map((options) => options.length > 1 ? `(${options.join(" or ")})` : options[0]);
@@ -1106,14 +1145,17 @@ function checkRooms(plan: ResolvedPlan): void {
     if (room.type !== "ROOM" || !room.roomType) continue;
     const minimum = MINIMUM_SIZES[room.roomType];
     if (!minimum) continue;
-    const isRoot = room.compound === room.name;
-    const area = isRoot || room.half ? room.area : (room.innerDimensions ? room.innerDimensions[0] * room.innerDimensions[1] : room.area);
-    const width = room.innerDimensions ? Math.min(...room.innerDimensions) : undefined;
+    // The parts of one room make up its area together: it is asked of the first, and of each only that it is wide enough.
+    const parts = roomParts(index, room);
+    const whole = parts[0] === room;
+    const areaOf = (part: ResolvedRoom): number => part.compound === part.name || part.half || !part.innerDimensions ? part.area : part.innerDimensions[0] * part.innerDimensions[1];
+    const area = room.compound === room.name ? room.area : parts.reduce((sum, part) => sum + areaOf(part), 0);
+    const width = narrowSide(plan, room, parts);
     const problems: string[] = [];
-    if (area + EPSILON < minimum.area) problems.push(`its area is ${sqm(area)} (minimum ${sqm(minimum.area)})`);
+    if (whole && area + EPSILON < minimum.area) problems.push(`its area is ${sqm(area)} (minimum ${sqm(minimum.area)})`);
     if (width !== undefined && width + EPSILON < minimum.width) problems.push(`its narrow side is ${m(width)} (minimum ${m(minimum.width)})`);
     const long = room.innerDimensions ? Math.max(...room.innerDimensions) : undefined;
-    if (minimum.length !== undefined && long !== undefined && long + EPSILON < minimum.length) problems.push(`its long side is ${m(long)} (minimum ${m(minimum.length)})`);
+    if (whole && minimum.length !== undefined && long !== undefined && long + EPSILON < minimum.length) problems.push(`its long side is ${m(long)} (minimum ${m(minimum.length)})`);
     if (problems.length > 0) warn(plan, "ROOM_TOO_SMALL", `${index.label(room.name)} is too small for its type: ${problems.join(" and ")}.`, room.location);
   }
 }
@@ -2177,16 +2219,109 @@ function checkCollisions(plan: ResolvedPlan): void {
     return true;
   };
   const solidWalls = plan.walls.filter((wall) => wall.thickness > 0).map(wallPoints);
+  // A clearance is floor someone uses, so it ends at a wall: what stands in the next room, or outside, is not in it,
+  // except straight through a doorless opening between the two.
+  const spaceOf = (owner: Owner, clearance: ResolvedClearance): ResolvedRoom | undefined => {
+    if (owner.item) return index.root(owner.item.room);
+    const [a, b] = clearance.area as [Point, Point];
+    const far = clearance.area.at(-1)!;
+    const depth = Math.hypot(far.x - a.x, far.y - a.y) || 1;
+    const near = { x: (a.x + b.x) / 2 + (far.x - a.x) / depth * 10, y: (a.y + b.y) / 2 + (far.y - a.y) / depth * 10 };
+    const name = index.spaces.find((space) => space.type !== "VOID" && inside(near, space))?.name;
+    return name === undefined ? undefined : index.root(name);
+  };
+  const outdoors = (space: ResolvedRoom | undefined): boolean => space === undefined || space.type === "TERRACE";
+  // The floor straight through each doorless opening of a space, as far as any clearance reaches, and what it leads to.
+  const ways = openings.filter((opening) => opening.type === "OPENING").map((opening) => {
+    const inward = openingInward(opening);
+    const reach = 5000;
+    const at = (point: Point, d: number): Point => ({ x: point.x + inward.x * d, y: point.y + inward.y * d });
+    return {
+      spaces: hostsOf(opening).flatMap((wall) => wall.rooms).map((name) => index.root(name)?.name),
+      area: [at(opening.start, -reach), at(opening.end, -reach), at(opening.end, reach), at(opening.start, reach)]
+    };
+  });
+  const waysFrom = (space: ResolvedRoom, into?: ResolvedRoom): Point[][] => ways
+    .filter((way) => way.spaces.includes(space.name) && (!into || way.spaces.includes(into.name))).map((way) => way.area);
+  /** The parts of a clearance where a piece standing in `room` counts. */
+  const floorToward = (owner: Owner, clearance: ResolvedClearance, room: string): Point[][] => {
+    const from = spaceOf(owner, clearance);
+    const to = index.root(room);
+    if (from?.name === to?.name || (outdoors(from) && outdoors(to))) return [clearance.area];
+    const space = from ?? to!;
+    return waysFrom(space, space === from ? to : undefined).map((way) => intersection(clearance.area, way)).filter((part) => part.length >= 3);
+  };
+  /** Whether a post or column stands on the floor a clearance is on, not beyond its walls. */
+  const onFloor = (owner: Owner, clearance: ResolvedClearance, post: Point[]): boolean => {
+    const from = spaceOf(owner, clearance);
+    if (outdoors(from)) return true;
+    const floor = [...index.members(from!.name).map(({ bounds }) => rectangle(bounds.minX, bounds.minY, bounds.maxX, bounds.maxY)), ...waysFrom(from!)];
+    const part = intersection(clearance.area, post);
+    return part.length >= 3 && overlapOf([part], floor) > OVERLAP_TOLERANCE / 10;
+  };
+  // A table without chairs is a low one, for a sofa: it stands before the seats and between them and the screen.
+  const coffeeTable = (item: ResolvedFurniture): boolean => item.type === "TABLE" && item.chairs?.length === 0;
+  const seat = (item: ResolvedFurniture): boolean => item.type === "SOFA" || item.type === "ARMCHAIR";
+  const gapBetween = (a: ResolvedFurniture, b: ResolvedFurniture): number =>
+    Math.min(...occupied(a).flatMap((first) => occupied(b).map((second) => overlapArea(first, second) > 0 ? 0 : polygonDistance(first, second))));
+  const coffeeTableAtSeat = (a: ResolvedFurniture, b: ResolvedFurniture): boolean => (coffeeTable(a) && seat(b)) || (seat(a) && coffeeTable(b));
+  /** Whether `other` is pushed up against a side of a rectangular table where nobody sits. */
+  const pushedAgainst = (table: ResolvedFurniture, side: string, other: ResolvedFurniture): boolean => {
+    if (table.type !== "TABLE" || table.shape || table.chairs?.includes(side as FurnitureFace)) return false;
+    const { width, depth } = table;
+    const t = TABLE_PUSHED_AGAINST;
+    const strip = side === "FRONT" ? localRectangle(table, 0, depth, width, depth + t)
+      : side === "BACK" ? localRectangle(table, 0, -t, width, 0)
+        : side === "START" ? localRectangle(table, -t, 0, 0, depth) : localRectangle(table, width, 0, width + t, depth);
+    return overlapArea(strip, other.outline ?? other.footprint) > EPSILON;
+  };
+  /** Whether a piece may stand in another's clearance after all: the usual places of a coffee table, and tables pushed together. */
+  const belongs = (owner: Owner, clearance: ResolvedClearance, other: ResolvedFurniture): boolean => {
+    const item = owner.item;
+    if (!item) return false;
+    if (item.type === "TV_STAND" && coffeeTable(other)) return true;
+    if (coffeeTableAtSeat(item, other) && gapBetween(item, other) >= COFFEE_TABLE_GAP - 1) return true;
+    return clearance.where.split("_").some((side) => pushedAgainst(item, side, other));
+  };
+  // Stepping out of a straight shower or bath takes STEP_OUT_WIDTH of its front, anywhere along it.
+  const stepsOut = (owner: Owner): boolean => (owner.item?.type === "SHOWER" || owner.item?.type === "BATHTUB") && !owner.item.enclosure && !owner.item.corner;
+  /** The widest stretch of a clearance's near edge with nothing in front of it, mm. */
+  const widestFree = (owner: Owner, clearance: ResolvedClearance): number => {
+    const [a, b] = clearance.area as [Point, Point];
+    const width = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const taken = [
+      ...standing.filter((other) => blocks(owner, other)).map((other) => floorToward(owner, clearance, other.room).flatMap((part) => occupied(other).map((area) => intersection(part, area)))),
+      ...posts.filter((post) => onFloor(owner, clearance, post.area)).map((post) => [intersection(clearance.area, post.area)]),
+      ...solidWalls.map((wall) => [intersection(clearance.area, wall)])
+    ].map((parts) => parts.filter((part) => part.length >= 3))
+      .filter((parts) => parts.reduce((sum, part) => sum + Math.abs(signedArea(part)), 0) > OVERLAP_TOLERANCE / 10)
+      .flat()
+      .map((part) => part.map((point) => ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) / width))
+      .map((along): [number, number] => [Math.min(...along), Math.max(...along)])
+      .sort((x, y) => x[0] - y[0]);
+    let free = 0;
+    let from = 0;
+    for (const [low, high] of taken) {
+      free = Math.max(free, low - from);
+      from = Math.max(from, high);
+    }
+    return Math.max(free, width - from);
+  };
+  const roomToStepOut = (owner: Owner): boolean => stepsOut(owner) && owner.clearance.length > 0
+    && widestFree(owner, owner.clearance[0]!) >= Math.min(STEP_OUT_WIDTH, owner.item!.width) - 1;
   // Two pieces that stand in each other's clearance (counters facing across a galley) are reported once.
   const mutual = new Set<string>();
   for (const owner of owners) {
+    // Enough of a straight shower's or bath's front is free: what stands before the rest of it is in nobody's way.
+    if (roomToStepOut(owner)) continue;
     for (const other of standing) {
       if (!blocks(owner, other)) continue;
       // A barbecue keeps anything that burns away, a tree's crown overhead included.
       const taken = owner.item?.type === "BARBECUE" && other.type === "TREE" ? [other.footprint] : occupied(other);
       const hits = owner.clearance
-        .map((clearance) => ({ clearance, area: overlapOf([clearance.area], taken) }))
-        .filter((hit) => hit.area > OVERLAP_TOLERANCE);
+        .map((clearance) => ({ clearance, parts: floorToward(owner, clearance, other.room) }))
+        .map((hit) => ({ ...hit, area: overlapOf(hit.parts, taken) }))
+        .filter((hit) => hit.area > OVERLAP_TOLERANCE && !belongs(owner, hit.clearance, other));
       if (hits.length === 0) continue;
       if (owner.item) {
         const pair = [plan.furniture.indexOf(owner.item), plan.furniture.indexOf(other)].sort((x, y) => x - y).join(":");
@@ -2204,20 +2339,24 @@ function checkCollisions(plan: ResolvedPlan): void {
             ? ` The island's stools stand there, with room to walk past behind them: move ${other.type} ${mm(first.depth)} clear of the worktop's edge, or seat them on the other side with STOOLS=${stools.side === "FRONT" ? "BACK" : "FRONT"}.`
             : owner.item?.type === "BIDET" && (first.where === "START" || first.where === "END")
               ? besideBidet(owner.item, other, first.where, first.depth)
-              : "";
+              : owner.item && coffeeTableAtSeat(owner.item, other)
+                ? ` Leave at least ${mm(COFFEE_TABLE_GAP)} between a coffee table (a TABLE with CHAIRS=[]) and the seat: they are ${mm(gapBetween(owner.item, other))} apart.`
+                : stepsOut(owner)
+                  ? ` Stepping out takes ${mm(Math.min(STEP_OUT_WIDTH, owner.item!.width))} of its front, and the widest free stretch is ${mm(widestFree(owner, first))}.`
+                  : "";
       warn(
         plan,
         "CLEARANCE_BLOCKED",
         `${capitalize(describeFurniture(other))} stands by ${sqm(area)} in the ${mm(first.depth)} ${kind(owner)} ${where(owner, first, owner.describe)}.${why}`,
         other.location,
-        { ...piecePlace(other), areas: overlapsOf(hits.map((hit) => hit.clearance.area), taken) }
+        { ...piecePlace(other), areas: overlapsOf(hits.flatMap((hit) => hit.parts), taken) }
       );
     }
     if (owner.opening?.type !== "WINDOW") {
       for (const post of posts) {
         // Said once: a column in the opening itself is COLUMN_IN_OPENING.
         if (post.column && owner.opening && columnsInOpenings.has(`${post.column.x}:${post.column.y}@${owner.opening.location.line}`)) continue;
-        const hits = owner.clearance.filter((clearance) => overlapArea(clearance.area, post.area) > OVERLAP_TOLERANCE / 10);
+        const hits = owner.clearance.filter((clearance) => overlapArea(clearance.area, post.area) > OVERLAP_TOLERANCE / 10 && onFloor(owner, clearance, post.area));
         if (hits.length === 0) continue;
         const area = hits.reduce((sum, clearance) => sum + overlapArea(clearance.area, post.area), 0);
         const what = owner.item ? owner.item.type : owner.opening!.type;

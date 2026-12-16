@@ -1,0 +1,197 @@
+// node --test modules/core/test/*.test.mjs (after npm run build) — what counts as standing in a clearance, and the parts of one room.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { parsePlan, resolvePlan } from "@plandl/core/internal";
+
+const resolve = (source) => {
+  const parsed = parsePlan(source);
+  const plan = resolvePlan(parsed.document, parsed.diagnostics);
+  assert.deepEqual(plan.diagnostics.filter(({ severity }) => severity === "error").map(({ code, message }) => `${code} ${message}`), []);
+  return plan;
+};
+const found = (source, ...codes) => resolve(source).diagnostics
+  .filter(({ code }) => codes.includes(code)).map(({ code, message }) => `${code} ${message}`);
+const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n");
+
+// --- a clearance ends at a wall ---
+
+const twoRooms = (...lines) => plan(
+  "GRID LINES_X=[4m,8m] LINES_Y=[4m]",
+  "ROOM NAME=West X=[0,1] Y=[0,1]",
+  "ROOM NAME=East X=[1,2] Y=[0,1]",
+  "DOOR BETWEEN=[OUTSIDE,West] SIDE=BOTTOM WIDTH=900mm AT=START",
+  ...lines
+);
+const BED = "BED WALL=West_TOP OFFSET=2.1m WIDTH=1.6m";
+const CABINET = "CABINET WALL=East_LEFT OFFSET=2m WIDTH=1.5m DEPTH=400mm";
+
+test("what stands behind a wall is not in a clearance", () => {
+  // The bed keeps 600mm beside it and has 150mm to the wall: the wall is in its way, the cabinet behind the wall is not.
+  const source = twoRooms("DOOR BETWEEN=[West,East] WIDTH=800mm AT=START", BED, CABINET);
+  assert.deepEqual(found(source, "CLEARANCE_BLOCKED"), []);
+  assert.equal(found(source, "CLEARANCE_INTO_WALL").filter((message) => message.includes("BED")).length, 1);
+  // In the same room it is, and so is one on a terrace before a door that opens onto it.
+  assert.match(found(twoRooms(BED, "CABINET WALL=West_LEFT OFFSET=2.1m WIDTH=1.5m DEPTH=1.8m CLEARANCE=0"), "CLEARANCE_BLOCKED")[0], /CABINET on West_LEFT .* beside the low-OFFSET end of BED/);
+  const terrace = (offset) => found(plan("GRID LINES_X=[4m] LINES_Y=[3m,6m]", "ROOM NAME=Room X=[0,1] Y=[0,1]", "TERRACE NAME=Deck X=[0,1] Y=[1,2]", "DOOR WALL=Room_TOP OFFSET=500mm WIDTH=900mm", `LOUNGER WALL=Deck_BOTTOM OFFSET=${offset}mm WIDTH=700mm`), "CLEARANCE_BLOCKED");
+  assert.match(terrace(800)[0], /LOUNGER .* landing on the Deck side of the door/);
+  assert.deepEqual(terrace(2500), []);
+});
+
+test("a clearance runs on straight through a doorless opening, and no further to its sides", () => {
+  const table = "TABLE WALL=West_RIGHT OFFSET=1.2m WIDTH=1.4m DEPTH=800mm PADDING=300mm CHAIRS=[BACK,FRONT]";
+  const island = (offset) => `CABINET WALL=East_BOTTOM OFFSET=100mm PADDING=${offset}mm WIDTH=500mm DEPTH=600mm CLEARANCE=0`;
+  const open = "OPENING WALL=West_RIGHT OFFSET=1.2m WIDTH=1.4m";
+  const blocked = (...lines) => found(twoRooms(...lines), "CLEARANCE_BLOCKED").filter((message) => message.includes("clearance") && message.includes("TABLE"));
+  assert.equal(blocked(open, table, island(1500)).length, 1);
+  assert.equal(blocked("DOOR WALL=West_RIGHT OFFSET=100mm WIDTH=800mm", table, island(1500)).length, 0);
+  assert.equal(blocked("OPENING WALL=West_RIGHT OFFSET=2.7m WIDTH=900mm", table, island(1500)).length, 0);
+});
+
+test("a column beyond the wall is not in a clearance, one on this side of it is", () => {
+  const columns = (x) => `VERSION 1.0\nGRID LINES_X=[4m,4.3m,8m] LINES_Y=[2.8m,4m]\nBEARING X=[${x}]\nROOM NAME=West X=[0,1] Y=[0,2]\nROOM NAME=East X=[1,3] Y=[0,2]\nDOOR BETWEEN=[OUTSIDE,West] SIDE=BOTTOM WIDTH=900mm AT=START\nDOOR BETWEEN=[West,East] WIDTH=800mm AT=START\n${BED}\nCOLUMN X=${x} Y=1 WIDTH=200mm`;
+  assert.deepEqual(found(columns(2), "CLEARANCE_BLOCKED"), []);
+  assert.equal(found(columns(1), "CLEARANCE_BLOCKED").length, 1);
+});
+
+// --- a bay is part of its room ---
+
+const bath = (bay, ...lines) => plan(
+  "GRID LINES_X=[2.5m,3.1m] LINES_Y=[1.2m,3m]",
+  "ROOM NAME=Bath TYPE=BATHROOM X=[0,1] Y=[0,2] MERGE=[Bay]",
+  bay,
+  "DOOR BETWEEN=[OUTSIDE,Bath] SIDE=BOTTOM WIDTH=800mm AT=START",
+  ...lines
+);
+const FIXTURES = ["SHOWER WALL=Bath_TOP OFFSET=0mm WIDTH=900mm", "SINK WALL=Bath_TOP OFFSET=1.2m WIDTH=600mm"];
+
+test("a bay of its parent's TYPE shares its fixtures and its area", () => {
+  const bay = "ROOM NAME=Bay TYPE=BATHROOM X=[1,2] Y=[0,2]";
+  assert.deepEqual(found(bath(bay, ...FIXTURES), "MISSING_FIXTURE", "ROOM_TOO_SMALL"), []);
+  // Once for the room, not again for its bay, and a fixture in the bay counts.
+  const bare = found(bath(bay), "MISSING_FIXTURE");
+  assert.equal(bare.length, 1);
+  assert.match(bare[0], /Bath \(BATHROOM\) needs SINK and \(SHOWER or BATHTUB\)/);
+  assert.deepEqual(found(bath(bay, FIXTURES[0], "SINK WALL=Bay_RIGHT OFFSET=1m WIDTH=600mm DEPTH=450mm"), "MISSING_FIXTURE"), []);
+});
+
+test("a room that is too small with its bays still warns, once", () => {
+  const small = found(plan(
+    "GRID LINES_X=[1.6m,2.1m] LINES_Y=[1.3m]",
+    "ROOM NAME=Bath TYPE=BATHROOM X=[0,1] Y=[0,1] MERGE=[Bay]",
+    "ROOM NAME=Bay TYPE=BATHROOM X=[1,2] Y=[0,1]",
+    "DOOR BETWEEN=[OUTSIDE,Bath] SIDE=BOTTOM WIDTH=800mm"
+  ), "ROOM_TOO_SMALL");
+  assert.equal(small.length, 1);
+  assert.match(small[0], /Bath \(BATHROOM\) is too small for its type: its area is .*\(minimum 2\.5 m²\)/);
+});
+
+test("a bay of another TYPE is a room of its own", () => {
+  const kitchen = found(bath("ROOM NAME=Bay TYPE=KITCHEN X=[1,2] Y=[0,2]", ...FIXTURES), "MISSING_FIXTURE", "ROOM_TOO_SMALL");
+  assert.deepEqual(kitchen.map((message) => message.split(" ")[0]), ["MISSING_FIXTURE", "ROOM_TOO_SMALL"]);
+  // Two parts of one open kitchen in a living room are one kitchen: its fixtures and its area are asked once.
+  const living = (units) => plan(
+    "GRID LINES_X=[4m,6m,8m] LINES_Y=[2m,4m]",
+    "ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,2] MERGE=[KitchenA,KitchenB]",
+    "ROOM NAME=KitchenA TYPE=KITCHEN X=[1,2] Y=[0,1]",
+    "ROOM NAME=KitchenB TYPE=KITCHEN X=[1,3] Y=[1,2]",
+    units
+  );
+  const missing = found(living("SINK WALL=KitchenB_TOP OFFSET=1m WIDTH=600mm"), "MISSING_FIXTURE");
+  assert.equal(missing.length, 1);
+  assert.match(missing[0], /KitchenA \(KITCHEN\) needs \(OVEN or COOKTOP\) and FRIDGE/);
+  assert.deepEqual(found(living(""), "ROOM_TOO_SMALL"), []);
+});
+
+test("a strip open along its long side is as wide as what it widens, a leg joined at its end is not", () => {
+  const hall = (...lines) => found(plan("GRID LINES_X=[1.2m,1.8m,4.8m] LINES_Y=[700mm,4m]", ...lines), "ROOM_TOO_SMALL");
+  assert.deepEqual(hall("ROOM NAME=Hall TYPE=CIRCULATION X=[0,1] Y=[0,2] MERGE=[Strip]", "ROOM NAME=Strip TYPE=CIRCULATION X=[1,2] Y=[0,2]"), []);
+  const leg = hall("ROOM NAME=Hall TYPE=CIRCULATION X=[0,1] Y=[0,2] MERGE=[Leg]", "ROOM NAME=Leg TYPE=CIRCULATION X=[1,3] Y=[0,1]");
+  assert.equal(leg.length, 1);
+  assert.match(leg[0], /Leg \(CIRCULATION\) is too small for its type: its narrow side is 0\.\d+m/);
+  // Open along only part of its long side, it is still a narrow strip beyond that.
+  assert.equal(hall("ROOM NAME=Hall TYPE=CIRCULATION X=[0,1] Y=[0,1] MERGE=[Strip]", "ROOM NAME=Strip TYPE=CIRCULATION X=[1,2] Y=[0,2]").length, 1);
+});
+
+// --- coffee tables, and tables pushed together ---
+
+const living = (...lines) => plan(
+  "GRID LINES_X=[8m] LINES_Y=[6m]",
+  "ROOM NAME=Living X=[0,1] Y=[0,1]",
+  "DOOR BETWEEN=[OUTSIDE,Living] SIDE=RIGHT WIDTH=900mm AT=END",
+  ...lines
+);
+
+test("a coffee table stands between the sofa and the TV", () => {
+  // The sofa's front is 900mm from its wall; the TV stands on the wall across.
+  const room = (padding, chairs = "CHAIRS=[]") => found(living(
+    "SOFA WALL=Living_BOTTOM OFFSET=2m WIDTH=2.2m DEPTH=900mm",
+    `TABLE WALL=Living_BOTTOM OFFSET=2.5m PADDING=${padding}mm WIDTH=1.2m DEPTH=600mm ${chairs}`,
+    "TV_STAND WALL=Living_TOP OFFSET=2m WIDTH=2m PADDING=2.2m DEPTH=400mm"
+  ), "CLEARANCE_BLOCKED");
+  assert.deepEqual(room(1300), []);
+  assert.deepEqual(room(1200), []);
+  const close = room(1100);
+  assert.equal(close.length, 1);
+  assert.match(close[0], /Leave at least 300mm between a coffee table \(a TABLE with CHAIRS=\[\]\) and the seat: they are 200mm apart\.$/);
+  // Right before the screen, where nobody gets past, it still warns.
+  assert.match(found(living("TABLE WALL=Living_TOP OFFSET=2.4m PADDING=800mm WIDTH=1.2m DEPTH=600mm CHAIRS=[]", "TV_STAND WALL=Living_TOP OFFSET=2m WIDTH=2m DEPTH=400mm"), "CLEARANCE_BLOCKED")[0], /^CLEARANCE_BLOCKED TV_STAND .* TABLE/);
+  // A dining table there is still in the way of both.
+  assert.ok(room(1300, "CHAIRS=[FRONT,BACK]").length >= 2);
+});
+
+test("a table's side without chairs may be pushed against another piece", () => {
+  const room = (gap, chairs) => found(living(
+    "ISLAND WALL=Living_BOTTOM OFFSET=500mm PADDING=2.2m WIDTH=1.8m DEPTH=900mm",
+    `TABLE WALL=Living_BOTTOM OFFSET=${2300 + gap}mm PADDING=2.2m WIDTH=1.8m DEPTH=900mm CHAIRS=${chairs} CLEARANCE=700mm`
+  ), "CLEARANCE_BLOCKED");
+  assert.deepEqual(room(0, "[FRONT,BACK]"), []);
+  assert.equal(room(0, "[FRONT,BACK,START]").length, 1);
+  assert.equal(room(300, "[FRONT,BACK]").length, 1);
+});
+
+// --- a straight shower or bath ---
+
+test("700mm of a straight shower's or bath's front is enough to step out", () => {
+  const room = (width, type = "BATHTUB") => found(living(
+    `${type} WALL=Living_TOP OFFSET=2m WIDTH=1.7m DEPTH=750mm`,
+    `CABINET WALL=Living_TOP OFFSET=2m PADDING=800mm WIDTH=${width}mm DEPTH=400mm CLEARANCE=0`
+  ), "CLEARANCE_BLOCKED");
+  assert.deepEqual(room(1000), []);
+  const blocked = room(1100);
+  assert.equal(blocked.length, 1);
+  assert.match(blocked[0], /Stepping out takes 700mm of its front, and the widest free stretch is 600mm\.$/);
+  assert.equal(room(1100, "SHOWER").length, 1);
+  // Two pieces that leave 1000mm between them in two halves leave too little.
+  const halves = living(
+    "BATHTUB WALL=Living_TOP OFFSET=2m WIDTH=1.7m DEPTH=750mm",
+    "CABINET WALL=Living_TOP OFFSET=2.5m PADDING=800mm WIDTH=700mm DEPTH=400mm CLEARANCE=0"
+  );
+  assert.equal(found(halves, "CLEARANCE_BLOCKED").length, 1);
+});
+
+// --- double beds from 1300mm ---
+
+test("a bed under 1300mm is a single: its side may stand against a wall", () => {
+  const bed = (width) => found(living(`BED WALL=Living_TOP OFFSET=0mm WIDTH=${width}mm`), "CLEARANCE_INTO_WALL");
+  assert.deepEqual(bed(1200), []);
+  assert.deepEqual(bed(1299), []);
+  assert.equal(bed(1300).length, 1);
+  // The single still needs its open side, and the double both.
+  const beside = (width) => found(living(`BED WALL=Living_TOP OFFSET=0mm WIDTH=${width}mm`, `CABINET WALL=Living_TOP OFFSET=${width + 300}mm WIDTH=1m CLEARANCE=0`), "CLEARANCE_BLOCKED").length;
+  assert.deepEqual([beside(1200), beside(1300)], [1, 1]);
+});
+
+// --- a door's landing is as wide as its leaf ---
+
+test("a hinged door's landing lies between its jambs, an opening's or a sliding door's is the whole width", () => {
+  const widths = (line) => resolve(twoRooms(line)).openings.find((opening) => opening.wall === "West_RIGHT" || opening.wall === "East_LEFT").clearance
+    .map(({ area: [a, b] }) => Math.round(Math.hypot(b.x - a.x, b.y - a.y)));
+  assert.deepEqual(widths("DOOR WALL=West_RIGHT OFFSET=1.5m WIDTH=900mm"), [800, 800]);
+  assert.deepEqual(widths("DOOR WALL=West_RIGHT OFFSET=1.5m WIDTH=1.6m LEAVES=2"), [1500, 1500]);
+  assert.deepEqual(widths("DOOR WALL=West_RIGHT OFFSET=1.5m WIDTH=900mm TYPE=SLIDING"), [900, 900]);
+  assert.deepEqual(widths("OPENING WALL=West_RIGHT OFFSET=1.5m WIDTH=900mm"), [900, 900]);
+  // A cabinet that reaches only in front of the frame leaves the way through free.
+  const beside = (depth) => found(twoRooms("DOOR WALL=West_RIGHT OFFSET=600mm WIDTH=900mm OPENING=OUTWARD", `CABINET WALL=West_BOTTOM OFFSET=3m WIDTH=700mm DEPTH=${depth}mm CLEARANCE=0`), "CLEARANCE_BLOCKED");
+  assert.deepEqual(beside(645), []);
+  assert.equal(beside(700).length, 1);
+});
