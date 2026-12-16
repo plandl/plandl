@@ -41,6 +41,7 @@ const bathroom = (...lines) => [
 
 const BIDET = "BIDET WALL=Bath_TOP OFFSET=1.5m WIDTH=360mm";
 const HUNG = `${BIDET} TYPE=WALL_HUNG`;
+const BOXED = `${HUNG} BOXED=TRUE`;
 const TOILET = "TOILET WALL=Bath_TOP OFFSET=2.2m WIDTH=500mm";
 
 function resolve(source) {
@@ -64,7 +65,7 @@ const box = (points) => {
   return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)].map(Math.round);
 };
 
-test("BIDET stands on the floor, 570mm deep, and TYPE=WALL_HUNG hangs it in front of its boxed-in frame, 690mm deep in all, unless DEPTH says otherwise", () => {
+test("BIDET stands on the floor, 570mm deep, and TYPE=WALL_HUNG hangs it on its wall, 540mm deep, or on a box with BOXED=TRUE, 690mm in all, unless DEPTH says otherwise", () => {
   const item = bidetOf(bathroom(BIDET));
   assert.deepEqual([item.wall, item.side, item.offset, item.width, item.depth], ["Bath_TOP", "TOP", 1500, 360, 570]);
   assert.deepEqual(box(item.footprint), [1550, 1910, 3780, 4350]);
@@ -73,13 +74,17 @@ test("BIDET stands on the floor, 570mm deep, and TYPE=WALL_HUNG hangs it in fron
   const written = bidetOf(bathroom(`${BIDET} TYPE=FLOOR_STANDING`));
   assert.deepEqual([written.depth, "bidetType" in written], [570, false]);
   const hung = bidetOf(bathroom(HUNG));
-  assert.deepEqual([hung.bidetType, hung.width, hung.depth, ...box(hung.footprint)], ["WALL_HUNG", 360, 690, 1550, 1910, 3660, 4350]);
-  for (const line of [BIDET, HUNG]) assert.equal(bidetOf(bathroom(`${line} DEPTH=640mm`)).depth, 640);
+  assert.deepEqual([hung.bidetType, hung.width, hung.depth, ...box(hung.footprint)], ["WALL_HUNG", 360, 540, 1550, 1910, 3810, 4350]);
+  assert.equal("boxed" in hung, false);
+  assert.equal(bidetOf(bathroom(`${HUNG} BOXED=FALSE`)).depth, 540);
+  const boxed = bidetOf(bathroom(BOXED));
+  assert.deepEqual([boxed.bidetType, boxed.boxed, boxed.depth, ...box(boxed.footprint)], ["WALL_HUNG", true, 690, 1550, 1910, 3660, 4350]);
+  for (const line of [BIDET, HUNG, BOXED]) assert.equal(bidetOf(bathroom(`${line} DEPTH=640mm`)).depth, 640);
   assert.equal(errors(bathroom("BIDET WALL=Bath_TOP OFFSET=1.5m"))[0][0], "MISSING_PARAMETER");
 });
 
 test("plandl infer writes each kind's own depth and keeps its TYPE", () => {
-  for (const [type, depth] of [["", 570], [" TYPE=WALL_HUNG", 690]]) {
+  for (const [type, depth] of [["", 570], [" TYPE=WALL_HUNG", 540], [" TYPE=WALL_HUNG BOXED=TRUE", 690]]) {
     const source = bathroom(`${BIDET}${type}`);
     const parsed = parsePlan(source);
     assert.match(inferSource(source, parsed.document, resolvePlan(parsed.document, parsed.diagnostics)), new RegExp(`^BIDET WALL=Bath_TOP OFFSET=1\\.5m WIDTH=360mm${type} INFER DEPTH=${depth}mm$`, "m"));
@@ -109,6 +114,15 @@ test("a wrong TYPE names the right one", () => {
   assert.match(says("WALL_HANG"), /Did you mean WALL_HUNG\?$/);
 });
 
+test("BOXED takes TRUE or FALSE, and only a wall-hung bidet has a box", () => {
+  assert.match(errors(bathroom(`${HUNG} BOXED=YES`))[0][1], /BOXED.*TRUE or FALSE/);
+  for (const line of [`${BIDET} BOXED=TRUE`, `${BIDET} TYPE=FLOOR_STANDING BOXED=TRUE`]) {
+    assert.deepEqual(errors(bathroom(line)), [["CONFLICTING_PARAMETERS", "BIDET BOXED=TRUE is the box a wall-hung bidet hangs on, and this one stands on the floor. Write TYPE=WALL_HUNG too, or remove BOXED=TRUE."]]);
+  }
+  assert.deepEqual(errors(bathroom(`${BIDET} BOXED=FALSE`)), []);
+  assert.equal(errors(bathroom(`${TOILET} BOXED=TRUE`)).length, 1);
+});
+
 test("the highlighter marks BIDET as furniture", () => {
   assert.match(highlightPlandl(BIDET), /^<span class="kt">BIDET<\/span>/);
   // Its TYPE is coloured as a toilet's is.
@@ -116,8 +130,8 @@ test("the highlighter marks BIDET as furniture", () => {
   for (const type of BIDET_TYPES) assert.equal(value(`${BIDET} TYPE=${type}`, type), value(`${TOILET} TYPE=SQUAT`, "SQUAT"));
 });
 
-test("their sizes are the makers': 360mm wide, 570 or 150 + 540mm deep, the rim 400mm up, the hung one 100mm clear of the floor", () => {
-  assert.deepEqual([FURNITURE_DEFAULT_WIDTHS.BIDET, FURNITURE_DEPTHS.BIDET, defaultDepth("BIDET"), defaultDepth("BIDET", 1, "WALL_HUNG")], [360, 570, 570, 690]);
+test("their sizes are the makers': 360mm wide, 570 or 540mm deep, the rim 400mm up, the hung one 100mm clear of the floor", () => {
+  assert.deepEqual([FURNITURE_DEFAULT_WIDTHS.BIDET, FURNITURE_DEPTHS.BIDET, defaultDepth("BIDET"), defaultDepth("BIDET", 1, { bidetType: "WALL_HUNG" }), defaultDepth("BIDET", 1, { bidetType: "WALL_HUNG", boxed: true })], [360, 570, 570, 540, 690]);
   assert.deepEqual([FORM.frame, FORM.hungDepth, FORM.hungMin], [{ width: 540, depth: 150, height: 840 }, 540, 480]);
   assert.deepEqual(bidetFrame(360, 690), { a0: -90, a1: 450, depth: 150 });
   assert.deepEqual([furnitureHeight({ type: "BIDET" }), BIDET_BOTTOM, FORM.foot.width, FORM.foot.length], [400, 100, 230, 430]);
@@ -140,10 +154,11 @@ test("it keeps 800mm clear, centred, from its wall to 600mm in front of it", () 
   ]);
   // A wall-hung one keeps the same, from its own front.
   assert.deepEqual(areas(bathroom(HUNG)), [
-    ["START", 220, 1330, 1550, 3660, 4350],
-    ["END", 220, 1910, 2130, 3660, 4350],
-    ["FRONT", 600, 1330, 2130, 3060, 3660]
+    ["START", 220, 1330, 1550, 3810, 4350],
+    ["END", 220, 1910, 2130, 3810, 4350],
+    ["FRONT", 600, 1330, 2130, 3210, 3810]
   ]);
+  assert.deepEqual(areas(bathroom(BOXED)).at(-1), ["FRONT", 600, 1330, 2130, 3060, 3660]);
   assert.deepEqual(areas(bathroom(`${BIDET} CLEARANCE=0`)), []);
 });
 
@@ -176,21 +191,20 @@ test("a piece on another wall in the floor beside it is told how far away to sta
   assert.match(found[0][1], /^WASHER on Bath_RIGHT .* keep WASHER 220mm away from its side\.$/);
 });
 
-test("a wall-hung bidet's frame takes floor: its DEPTH counts it, and nothing stands in it", () => {
+test("a boxed bidet's box takes floor: its DEPTH counts it, and nothing stands in it", () => {
   // The ends of the box, 90mm past the bidet on each side.
-  assert.deepEqual(attachedParts(bidetOf(bathroom(HUNG))).map(box), [[1460, 1550, 4200, 4350], [1910, 2000, 4200, 4350]]);
-  assert.deepEqual(attachedParts(bidetOf(bathroom(BIDET))), []);
-  // A DEPTH off a maker's sheet leaves the frame out.
-  assert.deepEqual(warnings(bathroom(`${HUNG} DEPTH=540mm`)), [[
+  assert.deepEqual(attachedParts(bidetOf(bathroom(BOXED))).map(box), [[1460, 1550, 4200, 4350], [1910, 2000, 4200, 4350]]);
+  for (const line of [BIDET, HUNG]) assert.deepEqual(attachedParts(bidetOf(bathroom(line))), []);
+  // A DEPTH off a maker's sheet leaves the box out.
+  assert.deepEqual(warnings(bathroom(`${BOXED} DEPTH=540mm`)), [[
     "BIDET_TOO_SHALLOW",
-    "WALL_HUNG BIDET on Bath_TOP is 540mm deep, but DEPTH counts the boxed-in frame it hangs on, 150mm, as well as the bidet, at least 480mm. Make DEPTH at least 630mm, or leave it out for the usual 690mm."
+    "WALL_HUNG BIDET on Bath_TOP is 540mm deep with BOXED=TRUE, and its DEPTH counts the box, 150mm, as well as the bidet, at least 480mm. Make DEPTH at least 630mm, leave it out for the usual 690mm, or remove BOXED=TRUE."
   ]]);
-  assert.deepEqual(warnings(bathroom(`${HUNG} DEPTH=630mm`)), []);
-  assert.deepEqual(warnings(bathroom(`${BIDET} DEPTH=530mm`)), []);
+  for (const line of [`${BOXED} DEPTH=630mm`, `${HUNG} DEPTH=480mm`, `${BIDET} DEPTH=530mm`]) assert.deepEqual(warnings(bathroom(line)), []);
   // A cabinet just clear of the bidet itself stands in the box beside it.
   const beside = (line) => warnings(bathroom(`${line} CLEARANCE=0`, "CABINET WALL=Bath_TOP OFFSET=1.86m WIDTH=600mm DEPTH=400mm CLEARANCE=0")).map(([code]) => code);
-  assert.deepEqual(beside(HUNG), ["FURNITURE_OVERLAP"]);
-  assert.deepEqual(beside(BIDET), []);
+  assert.deepEqual(beside(BOXED), ["FURNITURE_OVERLAP"]);
+  for (const line of [BIDET, HUNG]) assert.deepEqual(beside(line), []);
 });
 
 test("a side wall in its floor gives the OFFSET that clears it", () => {
@@ -214,7 +228,7 @@ test("it goes in a wet room, is never needed, and is not the toilet a WC needs",
 
 test("it takes its floor: no door swings into it, nothing overlaps it, and it may go under a window but not a tall one", () => {
   const codes = (...lines) => warnings(bathroom(...lines)).map(([code]) => code);
-  for (const [line, type] of [[BIDET, ""], [HUNG, " TYPE=WALL_HUNG"]]) {
+  for (const [line, type] of [[BIDET, ""], [HUNG, " TYPE=WALL_HUNG"], [BOXED, " TYPE=WALL_HUNG BOXED=TRUE"]]) {
     assert.ok(codes(`BIDET WALL=Bath_BOTTOM OFFSET=2.3m WIDTH=360mm${type}`).includes("FURNITURE_IN_DOOR_SWING"));
     assert.ok(codes(line, "TOILET WALL=Bath_TOP OFFSET=1.7m WIDTH=500mm").includes("FURNITURE_OVERLAP"));
     assert.deepEqual(codes(line, "WINDOW WALL=Bath_TOP OFFSET=1.4m WIDTH=600mm"), []);
@@ -232,24 +246,24 @@ test("its pipes cannot be in the wall a pocket door slides into", () => {
 });
 
 test("turned and mirrored plans keep it on its wall, at its size and as clear", () => {
-  for (const [line, depth, type] of [[BIDET, 570, undefined], [HUNG, 690, "WALL_HUNG"]]) {
+  for (const [line, depth, type] of [[BIDET, 570, undefined], [HUNG, 540, "WALL_HUNG"], [BOXED, 690, "WALL_HUNG"]]) {
     const source = bathroom(line, TOILET);
     for (const [turns, mirror, side] of [[1, false, "RIGHT"], [2, false, "BOTTOM"], [3, false, "LEFT"], [0, true, "TOP"], [1, true, "RIGHT"]]) {
       const turned = orientSource(source, turns, mirror);
       const item = bidetOf(turned);
-      assert.deepEqual([item.side, item.width, item.depth, item.bidetType], [side, 360, depth, type], `${turns} ${mirror}`);
+      assert.deepEqual([item.side, item.width, item.depth, item.bidetType, item.boxed], [side, 360, depth, type, line === BOXED ? true : undefined], `${turns} ${mirror}`);
       assert.deepEqual(warnings(turned), []);
     }
   }
-  assert.match(orientSource(bathroom(HUNG), 0, true), /^BIDET WALL=Bath_TOP OFFSET=1240mm WIDTH=360mm TYPE=WALL_HUNG/m);
+  assert.match(orientSource(bathroom(BOXED), 0, true), /^BIDET WALL=Bath_TOP OFFSET=1240mm WIDTH=360mm TYPE=WALL_HUNG BOXED=TRUE/m);
 });
 
 test("BIDET is in the spec's core, its furniture section, the clearances and the sources", () => {
   assert.match(PLANDL_CORE, /TOILET, BIDET, SHOWER/);
   assert.ok(new TextEncoder().encode(PLANDL_CORE).length <= 15000);
-  assert.match(PLANDL_CORE, /^BIDET \.\.\. \[TYPE=FLOOR_STANDING\|WALL_HUNG\]$/m);
+  assert.match(PLANDL_CORE, /^BIDET \.\.\. \[TYPE=FLOOR_STANDING\|WALL_HUNG \[BOXED=TRUE\]\]$/m);
   assert.match(specSection("furniture").text, /^- BIDET is a ceramic bidet on its own foot/m);
-  assert.match(specSection("furniture").text, /unless written, is 570mm, or 690mm for a wall-hung one/);
+  assert.match(specSection("furniture").text, /unless written, is 570mm, or 540mm for a wall-hung one/);
   assert.match(specSection("furniture").text, /least 220mm from a side wall \(CLEARANCE_INTO_WALL\)/);
   assert.match(specSection("clearances").text, /BIDET +600mm +in front and beside it, 800mm wide/);
   assert.match(PLANDL_GUIDE, /^- Bidets: .*A floor-standing one .*Duravit.*A wall-hung one .*Duravit.*NKBA/m);
@@ -261,8 +275,10 @@ test("the 2D plan draws a round-fronted bowl with its tap and drain, not a toile
   const drawn = bodies(renderSvg(resolve(source)));
   // The body and the bowl are paths, the drain an ellipse, the tap a bar and a spout.
   const count = (body, tag) => (body.match(new RegExp(`<${tag} `, "g")) ?? []).length;
-  // A wall-hung one is the same drawing in front of the box round its frame, 540mm wide and 150mm deep against the wall.
-  const svg = renderSvg(resolve(bathroom(`${HUNG} DEPTH=720mm`, TOILET)));
+  // The rim hides the foot, so a wall-hung one as deep is the same drawing, marked with its type.
+  assert.equal(renderSvg(resolve(bathroom(`${HUNG} DEPTH=570mm`, TOILET))).replace(' data-type="WALL_HUNG"', ""), renderSvg(resolve(source)));
+  // A boxed one is the same drawing in front of the box round its frame, 540mm wide and 150mm deep against the wall.
+  const svg = renderSvg(resolve(bathroom(`${BOXED} DEPTH=720mm`, TOILET)));
   const hung = /<g data-furniture="BIDET" data-type="WALL_HUNG"[^>]*>(<rect x="-90" y="0" width="540" height="150" [^>]*>)<g transform="translate\(0 150\)">(.*?)<\/g><\/g>/.exec(svg);
   assert.ok(hung, "the box, then the bidet");
   assert.equal(hung[2], drawn.BIDET.body);
@@ -279,7 +295,7 @@ test("the 2D plan draws a round-fronted bowl with its tap and drain, not a toile
 });
 
 test("the 3D models: one stands on a narrower foot, the other hangs off the floor; both white ceramic with a metal tap", () => {
-  for (const [line, hung, depth] of [[BIDET, false, 570], [HUNG, true, 690]]) {
+  for (const [line, hung, depth] of [[BIDET, false, 570], [HUNG, true, 540], [BOXED, true, 690]]) {
     for (const [turns, mirror] of [[0, false], [1, false], [2, true]]) {
       const plan = resolve(orientSource(bathroom(line), turns, mirror));
       const item = plan.furniture.find((candidate) => candidate.type === "BIDET");
@@ -300,10 +316,10 @@ test("the 3D models: one stands on a narrower foot, the other hangs off the floo
       // The tap stands on the ledge, the drain lies in the bowl below the rim.
       const metal = solid.parts.filter((part) => part.material === "metal");
       assert.ok(metal.some((part) => part.bottom === 400 && part.top > 480) && metal.some((part) => part.top < 300));
-      // The box round the frame stands on the floor against the wall, under any window; a floor-standing one has none.
+      // The box stands on the floor against the wall, under any window; only a boxed one has it.
       const frame = scene.solids.find((candidate) => candidate.id === `furniture@${item.location.line}:frame`);
-      assert.deepEqual(frame && [frame.bottom, frame.top], hung ? [0, 840] : undefined);
-      if (hung) {
+      assert.deepEqual(frame && [frame.bottom, frame.top], line === BOXED ? [0, 840] : undefined);
+      if (line === BOXED) {
         const [x0, x1, y0, y1] = box(frame.footprint);
         assert.deepEqual([x1 - x0, y1 - y0].sort((a, b) => a - b), [150, 540]);
         const body = box(solid.footprint);

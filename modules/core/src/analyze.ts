@@ -120,7 +120,7 @@ export const WARNING_CODES: Readonly<Record<string, string>> = {
   CIRCULATION_SHARE: `CIRCULATION rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
   FURNITURE_OVERLAP: "two pieces of furniture overlap (often at a corner between perpendicular walls), a SINK or COOKTOP reaches out of the worktop it is set into or overlaps another in it, or a piece stands on a post of a carport's or covered terrace's roof; a WALL_CABINET, HOOD or MIRROR overlaps only tall furniture under it and other pieces hung on the wall, and a TALL=TRUE MIRROR overlaps any piece",
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings, or a French window's",
-  BIDET_TOO_SHALLOW: `a BIDET TYPE=WALL_HUNG is less than ${BIDET.frame.depth + BIDET.hungMin}mm deep: its DEPTH counts the ${BIDET.frame.depth}mm boxed-in frame it hangs on`,
+  BIDET_TOO_SHALLOW: `a BIDET with BOXED=TRUE is less than ${BIDET.frame.depth + BIDET.hungMin}mm deep: its DEPTH counts the ${BIDET.frame.depth}mm box it hangs on`,
   WARDROBE_TOO_SHALLOW: `a WARDROBE is less than ${WARDROBE_MIN_DEPTH}mm deep`,
   ISLAND_TOO_MANY_STOOLS: `an ISLAND's SEATS asks more stools than fit along it at ${ISLAND_STOOL_SPACING}mm each`,
   BENCH_TOO_SHALLOW: `a BENCH in tiers leaves its upper bench less than ${SAUNA_BENCH.upperMin}mm deep, behind its lower tiers (${SAUNA_BENCH.lower.join("mm and ")}mm)`,
@@ -1458,7 +1458,7 @@ function roundTableChairs(item: ResolvedFurniture): Point[][] {
 
 /**
  * The parts a line adds beyond its WIDTH x DEPTH: a bed's nightstands, the deeper end of a corner or chaise sofa, and the
- * ends of the boxed-in frame behind a wall-hung bidet, which is wider than the bidet.
+ * ends of the box behind a BOXED wall-hung bidet, which is wider than the bidet.
  */
 export function attachedParts(item: ResolvedFurniture): Point[][] {
   const parts: Point[][] = [];
@@ -1470,7 +1470,7 @@ export function attachedParts(item: ResolvedFurniture): Point[][] {
     const start = item.wing.at === "START" ? 0 : item.width - item.depth;
     parts.push(localRectangle(item, start, item.depth, start + item.depth, item.wing.reach));
   }
-  if (item.bidetType === "WALL_HUNG") {
+  if (item.boxed) {
     const { a0, a1, depth } = bidetFrame(item.width, item.depth);
     if (a0 < -EPSILON) parts.push(localRectangle(item, a0, 0, 0, depth), localRectangle(item, item.width, 0, a1, depth));
   }
@@ -1524,8 +1524,8 @@ function checkFurnitureSizes(plan: ResolvedPlan): void {
     if (item.type === "WARDROBE" && item.depth + EPSILON < WARDROBE_MIN_DEPTH) {
       warn(plan, "WARDROBE_TOO_SHALLOW", `WARDROBE on ${item.wall} is ${mm(item.depth)} deep; hangers need at least ${mm(WARDROBE_MIN_DEPTH)}, and 700mm is usual.`, item.location);
     }
-    if (item.bidetType === "WALL_HUNG" && item.depth + EPSILON < BIDET.frame.depth + BIDET.hungMin) {
-      warn(plan, "BIDET_TOO_SHALLOW", `WALL_HUNG BIDET on ${item.wall} is ${mm(item.depth)} deep, but DEPTH counts the boxed-in frame it hangs on, ${mm(BIDET.frame.depth)}, as well as the bidet, at least ${mm(BIDET.hungMin)}. Make DEPTH at least ${mm(BIDET.frame.depth + BIDET.hungMin)}, or leave it out for the usual ${mm(BIDET.frame.depth + BIDET.hungDepth)}.`, item.location);
+    if (item.boxed && item.depth + EPSILON < BIDET.frame.depth + BIDET.hungMin) {
+      warn(plan, "BIDET_TOO_SHALLOW", `WALL_HUNG BIDET on ${item.wall} is ${mm(item.depth)} deep with BOXED=TRUE, and its DEPTH counts the box, ${mm(BIDET.frame.depth)}, as well as the bidet, at least ${mm(BIDET.hungMin)}. Make DEPTH at least ${mm(BIDET.frame.depth + BIDET.hungMin)}, leave it out for the usual ${mm(BIDET.frame.depth + BIDET.hungDepth)}, or remove BOXED=TRUE.`, item.location);
     }
     if (item.type === "ISLAND" && item.stools) {
       const { side, count } = item.stools;
