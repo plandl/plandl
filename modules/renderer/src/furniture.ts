@@ -295,7 +295,7 @@ function squatToilet(width: number, depth: number): string {
 }
 
 /**
- * A bidet seen from above: straight sides from the wall to a round front, which hide its foot, the bowl inside its rim with the
+ * A bidet seen from above: straight sides from the wall to a round front, which hide its foot or the gap under it, the bowl inside its rim with the
  * drain in it, and on the ledge behind the bowl the tap, its spout reaching over. No cistern and no seat, so it does not
  * read as the toilet it stands beside.
  */
@@ -313,8 +313,8 @@ function bidet(width: number, depth: number): string {
   ].join("");
 }
 
-/** A wall-hung bidet: the box round its frame against the wall, wider than the bidet, and the bidet in front of it. */
-function hungBidet(width: number, depth: number): string {
+/** A BOXED wall-hung bidet: the box round its frame against the wall, wider than the bidet, and the bidet in front of it. */
+function boxedBidet(width: number, depth: number): string {
   const frame = bidetFrame(width, depth);
   return rect(frame.a0, 0, frame.a1 - frame.a0, frame.depth) + `<g transform="translate(0 ${format(frame.depth)})">${bidet(width, depth - frame.depth)}</g>`;
 }
@@ -811,7 +811,7 @@ function symbol(furniture: ResolvedFurniture): string {
     case "TABLE": return furniture.shape ? shapedTable(width, depth, furniture.shape, furniture.chairs ?? []) : table(width, depth, furniture.chairs);
     case "SINK": return furniture.setInto ? facing(furniture, inlaidSink(width, depth)) : sink(width, depth);
     case "TOILET": return furniture.toiletType === "SQUAT" ? squatToilet(width, depth) : toilet(width, depth);
-    case "BIDET": return furniture.bidetType === "WALL_HUNG" ? hungBidet(width, depth) : bidet(width, depth);
+    case "BIDET": return furniture.boxed ? boxedBidet(width, depth) : bidet(width, depth);
     case "BATHTUB": return furniture.corner ? cornerBath(furniture) : bath(width, depth);
     case "CABINET": return cabinet(width, depth, furniture.insets !== undefined);
     case "WALL_CABINET": return wallCabinet(width, depth);
