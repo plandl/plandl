@@ -13,11 +13,13 @@ WINDOW WALL=Living_LEFT OFFSET=1.4m WIDTH=1.6m CURTAINS=TRUE
 # TALL=TRUE takes the glass down to the floor. Nothing may stand in front of a tall window, unless it is fixed glass
 # with CLEARANCE=0, like this pane with a sofa against it.
 WINDOW WALL=Living_BOTTOM OFFSET=1.6m WIDTH=2.6m TALL=TRUE CLEARANCE=0
-# A French window: a tall window with leaves that open like a door's. A pair (LEAVES=2, the default) opens outward
-# onto the terrace. It lets in light but connects nothing: a way out is still a DOOR.
-WINDOW WALL=Living_TOP OFFSET=1.5m WIDTH=1.8m TALL=TRUE OPENING=OUTWARD
-# One leaf, hinged on the left as seen from inside, opening into the bedroom.
-WINDOW WALL=Bedroom_TOP OFFSET=2.2m WIDTH=1m TALL=TRUE OPENING=INWARD LEAVES=1 HINGE=LEFT
+# TALL=CEILING takes it up to the ceiling as well. A window never opens: what opens is a DOOR placed inside it, here a
+# pair of glass leaves onto the terrace, with the window's glass on both sides of them and above.
+WINDOW WALL=Living_TOP OFFSET=700mm WIDTH=3m TALL=CEILING
+DOOR WALL=Living_TOP OFFSET=1.4m WIDTH=1.6m LEAVES=2 OPENING=OUTWARD GLASS=TRUE
+# A door set into one end of a window with a sill, hinged on the left as you go in.
+WINDOW WALL=Bedroom_TOP OFFSET=1m WIDTH=2.2m
+DOOR WALL=Bedroom_TOP OFFSET=2.2m WIDTH=1m HINGE=LEFT GLASS=TRUE
 WINDOW WALL=Bedroom_RIGHT OFFSET=2.2m WIDTH=1.4m CURTAINS=TRUE
 
 SOFA WALL=Living_BOTTOM OFFSET=1.8m PADDING=50mm WIDTH=2.2m

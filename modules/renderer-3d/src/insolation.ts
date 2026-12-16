@@ -1,4 +1,4 @@
-import { allSpaces, openingHeights, openingInward, spaceContains, spaceOutline, storeyPlan, windowGlass, DEFAULT_STOREY_HEIGHT } from "@plandl/core/internal";
+import { allSpaces, glassSpans, MIN_FANLIGHT, openingHeights, openingInward, spaceContains, spaceOutline, storeyPlan, windowGlass, DEFAULT_STOREY_HEIGHT } from "@plandl/core/internal";
 import type { Point, ResolvedOpening, ResolvedPlan, ResolvedRoom } from "@plandl/core/internal";
 import { clipConvex, EPSILON, tidy } from "./geometry.js";
 import { sunVector } from "./sun.js";
@@ -51,11 +51,21 @@ export function sunPatches(plan: ResolvedPlan, position: { azimuth: number; alti
     const interior = allSpaces(part).filter((space) => INTERIOR.has(space.type));
     const seen = new Set<string>();
     for (const opening of part.openings) {
-      if (opening.type === "DOOR") continue;
-      const id = `${Math.round(opening.start.x)},${Math.round(opening.start.y)},${Math.round(opening.end.x)},${Math.round(opening.end.y)}`;
+      if (opening.type === "DOOR" && !opening.glass) continue;
+      const id = `${opening.type}:${Math.round(opening.start.x)},${Math.round(opening.start.y)},${Math.round(opening.end.x)},${Math.round(opening.end.y)}`;
       if (seen.has(id)) continue;
       seen.add(id);
-      const patch = throughOpening(opening, interior, travel, reach, opening.type === "WINDOW" ? [windowGlass(opening, heights).sill, heights.head] : [0, heights.opening]);
+      const glass = windowGlass(opening, heights);
+      // A window with doors set into it lets the sun in beside them and, where it is higher, over them; a glass door
+      // through its own glass, a solid one not at all.
+      const lights: Array<[ResolvedOpening, [number, number]]> = opening.type === "DOOR" ? [[opening, [0, heights.door]]]
+        : opening.type === "OPENING" ? [[opening, [0, heights.opening]]]
+          : !opening.doors ? [[opening, [glass.sill, glass.head]]]
+            : [
+              ...glassSpans(opening).map((span): [ResolvedOpening, [number, number]] => [stretch(opening, span), [glass.sill, glass.head]]),
+              ...(glass.head - heights.door >= MIN_FANLIGHT ? opening.doors.map((span): [ResolvedOpening, [number, number]] => [stretch(opening, span), [heights.door, glass.head]]) : [])
+            ];
+      const patch = lights.flatMap(([light, range]) => throughOpening(light, interior, travel, reach, range));
       for (const piece of patch) patches.push({ ...(name !== undefined ? { storey: name } : {}), ...piece, line: opening.location.line });
     }
   }
@@ -64,6 +74,12 @@ export function sunPatches(plan: ResolvedPlan, position: { azimuth: number; alti
     for (const patch of sunPatches(placement.plan, position, north)) patches.push({ ...patch, plan: placement.name });
   }
   return patches;
+}
+
+/** One stretch of an opening, from `from` to `to` mm along it, as an opening of its own. */
+function stretch(opening: ResolvedOpening, [from, to]: [number, number]): ResolvedOpening {
+  const at = (a: number): Point => ({ x: opening.start.x + (opening.end.x - opening.start.x) * a / opening.width, y: opening.start.y + (opening.end.y - opening.start.y) * a / opening.width });
+  return { ...opening, start: at(from), end: at(to), width: to - from };
 }
 
 function throughOpening(
