@@ -1121,11 +1121,12 @@ function drawPart(
   // A site's ground under everything, its edge over its terraces.
   if (site) output.push(siteGround(plan, frame));
   // A carport, or a terrace a ROOF OVER covers, has a roof on posts: a darker floor, and its open edges dashed as the
-  // roof's edge above. A roof with OVERHANG reaches past the ground: its edge is dashed where it is, out there.
+  // roof's edge above. A roof with OVERHANG reaches past the ground: its edge is dashed where it is, out there. One
+  // under the house's roof (ROOF COVERS) is dashed along its ground: the house's eaves are not drawn anywhere.
   const roots = new Map(spaces.map((room) => [room.name, room]));
   const roofOf = (room: ResolvedRoom) => roots.get(room.compound)?.roof;
   const covered = new Set(spaces.filter((room) => room.type === "TERRACE" && roofOf(room)).map((room) => room.name));
-  const carports = new Set([...covered].filter((name) => (roofOf(roots.get(name)!)?.overhang ?? 0) === 0));
+  const carports = new Set([...covered].filter((name) => roofOf(roots.get(name)!)!.joined || roofOf(roots.get(name)!)!.overhang === 0));
   if (plan.plot) output.push(plotGround(plan.plot, plan.walkways ?? [], frame));
   for (const room of spaces) {
     const fill = covered.has(room.name) ? "#e2e8f0" : room.type === "TERRACE" ? "#edf2f7" : room.type === "VOID" ? "white" : "#f7fafc";

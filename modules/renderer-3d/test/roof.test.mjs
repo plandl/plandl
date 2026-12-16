@@ -338,3 +338,74 @@ test("a hip roof with named gable ends, and a flat roof over one storey only", (
   assert.deepEqual(flat.surfaces.map((surface) => surface.material).sort(), ["flat", "parapet"]);
   assert.equal(flat.regions[0].ridge, 3000 + 300);
 });
+
+// ROOF COVERS: a 12 x 7m house with a 3m deep terrace along its bottom side, at its corner or in a notch; or with a
+// room in the terrace's place. Y line 0 may be a bearing line, whose outer wall reaches a different way past it.
+const JOINED = { side: [[], "0,3"], corner: [["0,2"], "2,3"], notch: [["0,1", "2,3"], "1,2"] };
+const joinedHouse = (where, roofLine, { room = false, bearing = "", more = [] } = {}) => {
+  const [bedrooms, deck] = JOINED[where];
+  const parsed = parsePlan(["VERSION 1.0", `GRID LINES_X=[4m,8m,12m] LINES_Y=[3m,7m,10m]${bearing}`, roofLine,
+    "ROOM NAME=Living TYPE=LIVING X=[0,3] Y=[1,3]",
+    ...bedrooms.map((x, i) => `ROOM NAME=Bed${i} TYPE=BEDROOM X=[${x}] Y=[0,1]`),
+    `${room ? "ROOM" : "TERRACE"} NAME=Deck${room ? " TYPE=BEDROOM" : ""} X=[${deck}] Y=[0,1]`,
+    "DOOR BETWEEN=[OUTSIDE,Living] SIDE=TOP WIDTH=1m", ...more].join("\n"));
+  const plan = resolvePlan(parsed.document, parsed.diagnostics);
+  assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+  return plan;
+};
+
+test("ROOF COVERS: the roof over a house and its terrace is the one a room in the terrace's place would have", () => {
+  for (const where of Object.keys(JOINED)) {
+    for (const bearing of ["", "\nBEARING X=[0,3] Y=[0,3]"]) {
+      for (const type of ["HIP", "GABLE", "SHED", "FLAT", "GABLE GABLES=[Deck_BOTTOM,Living_TOP]"]) {
+        const joined = buildRoofs(joinedHouse(where, `ROOF TYPE=${type} COVERS=[Deck]`, { bearing }));
+        assert.deepEqual(joined.failures, []);
+        assert.equal(joined.regions.length, 1);
+        assert.deepEqual(joined, buildRoofs(joinedHouse(where, `ROOF TYPE=${type}`, { room: true, bearing })), `${where} ${type}${bearing}`);
+      }
+    }
+  }
+});
+
+test("ROOF COVERS: the terrace has a ceiling over all its ground, and its posts and columns reach it", () => {
+  const areaOf = (solids) => solids.reduce((sum, solid) => sum + Math.abs(area2d(solid.footprint)), 0);
+  const ceiling = (scene) => scene.solids.filter((solid) => solid.kind === "roof" && solid.under === "soffit");
+  for (const type of ["HIP", "FLAT"]) {
+    const scene = buildScene(joinedHouse("side", `ROOF TYPE=${type} COVERS=[Deck]`));
+    // The terrace on the grid, and its ground 350mm past it on three sides, up to the outer face of the house wall.
+    assert.equal(Math.round(areaOf(ceiling(scene))), 12000 * 3000 + 2 * 350 * 2650 + 12700 * 350);
+    assert.ok(ceiling(scene).every((solid) => solid.bottom === 2750 && solid.ceiling === true && solid.storey === 0));
+    const posts = scene.solids.filter((solid) => solid.id.startsWith("terrace-roof:"));
+    assert.deepEqual(posts.map((solid) => [solid.kind, solid.bottom, solid.top]), Array(4).fill(["post", 0, 2750]));
+  }
+  const columns = buildScene(joinedHouse("side", "ROOF COVERS=[Deck]", { bearing: "\nBEARING Y=[0]", more: ["COLUMN X=0 Y=0", "COLUMN X=2 Y=0", "COLUMN X=3 Y=0"] })).solids;
+  assert.deepEqual(columns.filter((solid) => solid.id.startsWith("column:")).map((solid) => solid.top), [2750, 2750, 2750]);
+  assert.ok(!columns.some((solid) => solid.id.startsWith("terrace-roof:")));
+  // Without COVERS the terrace is open to the sky.
+  assert.deepEqual(ceiling(buildScene(joinedHouse("side", "ROOF TYPE=HIP"))), []);
+});
+
+test("ROOF COVERS under a storey above: the roof over the rest leans on it, and the ceiling stops at its walls", () => {
+  const parsed = parsePlan(`VERSION 1.0
+GRID LINES_X=[4m,8m,12m] LINES_Y=[3m,7m,10m]
+STOREY NAME=Ground HEIGHT=2.8m
+ROOF COVERS=[Deck]
+ROOM NAME=Living TYPE=LIVING X=[0,3] Y=[1,3]
+TERRACE NAME=Deck X=[0,3] Y=[0,1]
+DOOR BETWEEN=[OUTSIDE,Living] SIDE=TOP WIDTH=1m
+STOREY NAME=Upper HEIGHT=2.8m
+ROOM NAME=Bed TYPE=BEDROOM X=[0,2] Y=[0,3]
+`);
+  const plan = resolvePlan(parsed.document, parsed.diagnostics);
+  assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+  const lower = buildRoofs(plan).regions.find((region) => region.storey === 0);
+  assert.deepEqual(lower.kinds.flat().sort(), ["abut", "eave", "eave", "eave"]);
+  const scene = buildScene(plan);
+  const soffits = scene.solids.filter((solid) => solid.kind === "roof" && solid.under === "soffit");
+  assert.ok(soffits.length > 0);
+  // Nothing of it reaches into the upper storey's bedroom.
+  assert.ok(soffits.every((solid) => solid.footprint.every((p) => p.x >= 8000)));
+  const posts = scene.solids.filter((solid) => solid.id.startsWith("terrace-roof:"));
+  assert.equal(posts.length, 4);
+  assert.ok(posts.every((solid) => solid.top === 2550));
+});

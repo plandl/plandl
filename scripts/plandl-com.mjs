@@ -21,7 +21,7 @@ export const storedRecord = ".cache/plandl-com-stored.json";
 // The plans a site example places by hash, such as the houses in examples/site-three-houses/, are uploaded with them.
 export const examples = [
   "open-plan", "terrace", "auto-extend", "three-bedroom-house", "headline-house", "two-storey", "stair-shapes", "shower-shapes",
-  "table-shapes", "carport", "veranda", "sauna-pool-garage", "diagonal-walls", "site-three-houses", "chat-flat", "ai-checked-flat",
+  "table-shapes", "carport", "veranda", "terrace-under-roof", "sauna-pool-garage", "diagonal-walls", "site-three-houses", "chat-flat", "ai-checked-flat",
   // The language's constructs, one page each.
   "grid-and-rooms", "doors-and-openings", "glass-doors", "windows", "walls", "storeys", "site-roofs", "garages", "plot-and-garden",
   // The furniture demos, by room.

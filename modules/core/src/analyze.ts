@@ -177,7 +177,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   STOREY_NOT_REACHED: "no space on a storey can be reached from an entrance, because no connected stair arrives there",
   ROOF_NOTHING_TO_COVER: {
     roofs: "a ROOF is on a storey with nothing open to the sky",
-    coveredTerraces: "a ROOF OVER is on a terrace, and the storey above covers all of it"
+    coveredTerraces: "a ROOF OVER is on a terrace, or COVERS names one, and the storey above covers all of it"
   },
   STAIR_NOT_CONNECTED: "a stair has no door or opening on one of the two storeys it joins",
   STAIR_WRONG_END: "on the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head: an opening in the side of a flight counts only beside its first or last tread",
@@ -1155,8 +1155,10 @@ function checkRooms(plan: ResolvedPlan): void {
     if (item.type === "BARBECUE" && holder && (holder.type !== "TERRACE" || roofed)) {
       const carport = holder.terraceType === "CARPORT";
       const root = index.root(holder.name)!;
-      const under = holder.type === "TERRACE" ? `${index.label(holder.name)}, under the ${carport ? "carport's roof" : `roof over it (ROOF OVER=${root.name}, line ${root.roof?.location?.line})`}` : `${index.label(holder.name)}, indoors`;
-      warn(plan, "MISPLACED_FIXTURE", `The barbecue stands ${holder.type === "TERRACE" && !carport ? "on" : "in"} ${under}. Its smoke and carbon monoxide need the open air: put it on an open TERRACE or on the plot, away from the house wall${holder.type === "TERRACE" && !carport ? ", or remove the ROOF OVER line" : ""}.`, item.location);
+      const joined = root.roof?.joined;
+      const over = carport ? "carport's roof" : joined ? `house's roof (COVERS, line ${root.roof?.location?.line})` : `roof over it (ROOF OVER=${root.name}, line ${root.roof?.location?.line})`;
+      const under = holder.type === "TERRACE" ? `${index.label(holder.name)}, under the ${over}` : `${index.label(holder.name)}, indoors`;
+      warn(plan, "MISPLACED_FIXTURE", `The barbecue stands ${holder.type === "TERRACE" && !carport ? "on" : "in"} ${under}. Its smoke and carbon monoxide need the open air: put it on an open TERRACE or on the plot, away from the house wall${holder.type === "TERRACE" && !carport ? joined ? `, or take ${root.name} out of COVERS` : ", or remove the ROOF OVER line" : ""}.`, item.location);
       continue;
     }
     if (onPlot && !holder && !GARDEN_FURNITURE.includes(item.type) && (item.storey === undefined || item.storey === firstStorey)) {

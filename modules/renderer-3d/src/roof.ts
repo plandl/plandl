@@ -1,4 +1,4 @@
-import { anticlockwise, defaultPitch, gableEdges, ringGroups, offsetRings, offsetRingsWithSources, ROOF_OVERHANG, roofOf, roofOutlines, storeyPlan, straightSkeleton, DEFAULT_STOREY_HEIGHT, WINDOW_SILL } from "@plandl/core/internal";
+import { anticlockwise, defaultPitch, gableEdges, joinedGroundEdges, ringGroups, offsetRings, offsetRingsWithSources, ROOF_OVERHANG, roofOf, roofOutlines, storeyPlan, straightSkeleton, DEFAULT_STOREY_HEIGHT, WINDOW_SILL } from "@plandl/core/internal";
 import type { GableWall, OffsetRing, Point, Point3, ResolvedPlan, ResolvedWall, RoofEdgeKind, RoofType, TerraceRoofShape, WallSide } from "@plandl/core/internal";
 import { triangulate } from "./triangulate.js";
 
@@ -114,15 +114,17 @@ function storeysOf(plan: ResolvedPlan): Array<{ name?: string; part: ResolvedPla
   return plan.storeys.map((storey) => ({ name: storey.name, part: storeyPlan(plan, storey.name), top: storey.elevation + storey.height }));
 }
 
+/** An outer wall, or the edge of a covered terrace's ground, on the grid, and how far it stands out past its line. */
+type OuterEdge = Pick<ResolvedWall, "start" | "end" | "outside">;
+
 /** How far the outer wall on a stretch of the outline stands out past it: the wall overlapping it most, or the default. */
-function wallOutside(walls: readonly ResolvedWall[], a: Point, b: Point, fallback: number): number {
+function wallOutside(walls: readonly OuterEdge[], a: Point, b: Point, fallback: number): number {
   const length = Math.hypot(b.x - a.x, b.y - a.y);
   const ux = (b.x - a.x) / length;
   const uy = (b.y - a.y) / length;
   let best = 0;
   let outside = fallback;
   for (const wall of walls) {
-    if (wall.type !== "OUTER" || wall.thickness <= 0) continue;
     const off = (p: Point): number => Math.abs((p.x - a.x) * uy - (p.y - a.y) * ux);
     if (off(wall.start) > 1 || off(wall.end) > 1) continue;
     const s0 = (wall.start.x - a.x) * ux + (wall.start.y - a.y) * uy;
@@ -197,8 +199,10 @@ function roofsOf(plan: ResolvedPlan, options: RoofOptions, offset: Point, model:
     const roof = settings(plan, storey.name, options);
     // The outline edges the named gables lie along, matched before the outline moves onto a site.
     const named = new Set(roof.gables.flatMap((gable) => gableEdges(outline, gable, storey.part).eaves));
-    const walls = movedWalls(storey.part.walls);
-    const upperWalls = index + 1 < storeys.length ? movedWalls(storeys[index + 1]!.part.walls) : [];
+    // A terrace under this roof has no walls: its eaves stand out from the edge of its ground instead.
+    const ground = joinedGroundEdges(storey.part).map((edge) => ({ ...edge, start: shift(edge.start), end: shift(edge.end) }));
+    const walls = [...movedWalls(storey.part.walls).filter((wall) => wall.type === "OUTER" && wall.thickness > 0), ...ground];
+    const upperWalls = index + 1 < storeys.length ? movedWalls(storeys[index + 1]!.part.walls).filter((wall) => wall.type === "OUTER" && wall.thickness > 0) : [];
     try {
       // A region's triangles are kept apart until it is done, so a failed region adds none.
       const own = sinkOf();
@@ -222,8 +226,8 @@ function roofsOf(plan: ResolvedPlan, options: RoofOptions, offset: Point, model:
 function roofRegion(
   outline: Point[][],
   kinds: EdgeKind[][],
-  walls: readonly ResolvedWall[],
-  upperWalls: readonly ResolvedWall[],
+  walls: readonly OuterEdge[],
+  upperWalls: readonly OuterEdge[],
   fallback: number,
   storey: number,
   base: number,

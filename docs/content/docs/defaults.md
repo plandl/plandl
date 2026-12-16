@@ -93,6 +93,7 @@ A [`ROOF`](../language/#roofs) line sets a storey's roof type, pitch and overhan
 | `OVERHANG` | 400mm | How far the eaves stand out past the outer walls; 0 to 1m. A `FLAT` roof has none |
 | `DOWN` | `BOTTOM` | The side a `SHED` roof falls towards |
 | `GABLES` | none | With `TYPE=GABLE`, the short ends of each wing are gables |
+| `COVERS` | none | The terraces the roof [carries on over](../language/#under-the-houses-roof); without it a roof covers rooms, stairs and voids only |
 | Roof thickness | 250mm | Rafters, battens and tiles, square to the slope; the fascia along the eaves is as deep |
 | Parapet | 300mm | Height of a `FLAT` roof's parapet above the top of the storey below it |
 | Parapet width | 200mm | Thickness of that parapet, over the outer walls |
@@ -331,7 +332,7 @@ A `TERRACE ... TYPE=CARPORT` for one car should be at least 3.0 × 5.5 m inside,
 
 ### Covered terraces
 
-A [`ROOF OVER=`](../language/#covered-terraces) line covers a terrace with a roof on posts. What it leaves out takes these values; the heights are fixed, for the [3D view](../3d-view/) only.
+A [`ROOF OVER=`](../language/#covered-terraces) line covers a terrace with a roof on posts. What it leaves out takes these values; the heights are fixed, for the [3D view](../3d-view/) only. A terrace under the house's own roof ([`ROOF COVERS`](../language/#under-the-houses-roof)) has that roof's [type, pitch and overhang](#roofs) and the same posts, as tall as the storey.
 
 | Setting | Default | Why |
 |---|---:|---|

@@ -1133,16 +1133,65 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     roofsOver.set(root, { definition, type, pitch, overhang });
   }
+  // ROOF COVERS: the storey's own roof carried on over terraces. It stands on columns and posts there as a ROOF OVER
+  // does. Whether each touches the rooms it covers needs the roof's shape: see checkRoofs().
+  const houseRoof = document.definitions.find((definition): definition is RoofDefinition => definition.kind === "roof" && definition.over === undefined);
+  const joined = new Map<string, string>();
+  for (const name of houseRoof?.covers ?? []) {
+    const location = houseRoof!.location;
+    const space = spaceByName.get(name);
+    if (!space || space.type !== "TERRACE") {
+      const storey = space ? undefined : elsewhere(name);
+      if (storey) {
+        report(diagnostics, "WRONG_STOREY", `ROOF COVERS names ${name}, which is on storey ${storey}, not ${context.storey}. A storey's roof covers its own terraces: name ${name} in COVERS on the ROOF line under STOREY NAME=${storey}.`, location);
+        continue;
+      }
+      const terraces = spaces.filter((candidate) => candidate.type === "TERRACE").map((candidate) => candidate.name);
+      const what = space
+        ? `${name} is a ${space.type === "ROOM" ? "room" : space.type.toLowerCase()}, which this roof covers already. Take it out of COVERS.`
+        : `there is no terrace ${name} here.${didYouMean(name, terraces)}${terraces.length > 0 ? "" : " Add the TERRACE first."}`;
+      report(diagnostics, "UNKNOWN_ROOF_TERRACE", `ROOF COVERS names ${name}. COVERS lists terraces, and ${what}${!space && terraces.length > 0 ? ` Terraces: ${terraces.join(", ")}.` : ""}`, location);
+      continue;
+    }
+    const root = space.compound;
+    const twin = joined.get(root);
+    if (twin !== undefined) {
+      report(diagnostics, "DUPLICATE_PARAMETER", twin === name
+        ? `ROOF COVERS names ${name} twice. Remove one.`
+        : `ROOF COVERS names ${twin} and ${name}, which are merged: one of them covers both. Remove ${name}.`, location);
+      continue;
+    }
+    const own = roofsOver.get(root);
+    if (own) {
+      report(diagnostics, "DUPLICATE_ROOF", `${root} has two roofs: the house's (COVERS on line ${location.line}) and one of its own (ROOF OVER on line ${own.definition.location.line}). Remove the ROOF OVER line to put it under the house's roof, or take ${name} out of COVERS.`, location);
+      continue;
+    }
+    joined.set(root, name);
+  }
   // A carport's roof, and a covered terrace's, stands on the plan's columns along its open edges, and on posts of its own.
   const standing = columns.map((column) => ({ column, reach: { x: outsideOf("X", column.x), y: outsideOf("Y", column.y) } }));
   for (const root of spaces) {
     if (root.type !== "TERRACE" || root.compound !== root.name) continue;
     const cover = roofsOver.get(root.name);
     const carport = root.terraceType === "CARPORT";
-    if (!carport && !cover) continue;
+    const joins = joined.has(root.name);
+    if (!carport && !cover && !joins) continue;
     const members = spaces.filter((space) => space.compound === root.name);
     const frame = carportFrame(members, carport ? CARPORT_POST_SPACING : TERRACE_POST_SPACING, standing);
     if (carport) root.carport = frame;
+    if (joins) {
+      const type = houseRoof!.type ?? "HIP";
+      root.roof = {
+        joined: true,
+        type,
+        pitch: type === "FLAT" ? 0 : houseRoof!.pitch?.value ?? defaultPitch(type),
+        overhang: houseRoof!.overhang ? length(houseRoof!.overhang, "ROOF OVERHANG", [], true) : type === "FLAT" ? 0 : ROOF_OVERHANG,
+        ...(type === "SHED" ? { down: houseRoof!.down ?? "BOTTOM" } : {}),
+        posts: frame.posts,
+        location: houseRoof!.location
+      };
+      continue;
+    }
     const type = cover?.type ?? "FLAT";
     const roof: ResolvedTerraceRoof = { type, pitch: cover?.pitch ?? 0, overhang: cover?.overhang ?? 0, posts: frame.posts };
     if (type === "SHED") {
@@ -2314,6 +2363,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       overhang,
       ...(type === "SHED" ? { down: definition.down ?? "BOTTOM" } : {}),
       gables,
+      ...(joined.size > 0 ? { covers: [...joined.keys()] } : {}),
       ...(context.storey ? { storey: context.storey } : {}),
       location: definition.location
     });

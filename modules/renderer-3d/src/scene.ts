@@ -40,6 +40,7 @@ import {
   windowGlass,
   defaultPitch,
   ROOF_OVERHANG,
+  joinedTerraces,
   roofOutlines,
   terraceRoofs
 } from "@plandl/core/internal";
@@ -439,6 +440,8 @@ interface Occupancy {
   finishes: Map<string, Material>;
   /** Cells whose walls and ceiling are lined, not painted: a sauna's boards. */
   linings: Map<string, Material>;
+  /** Cells of terraces under the storey's own roof (ROOF COVERS): they have a ceiling as its rooms do. */
+  covered: Set<string>;
 }
 
 /** The floor of a room of this type, where it is not boards: a sauna's is slatted duckboards over its tiles. */
@@ -463,7 +466,8 @@ function kindOf(space: ResolvedRoom): CellKind {
 
 function occupancyOf(plan: ResolvedPlan, part: ResolvedPlan): Occupancy {
   const grid = plan.grid!;
-  const occupancy: Occupancy = { cells: new Map(), halves: [], finishes: new Map(), linings: new Map() };
+  const occupancy: Occupancy = { cells: new Map(), halves: [], finishes: new Map(), linings: new Map(), covered: new Set() };
+  const joined = new Set(joinedTerraces(part));
   for (const space of allSpaces(part)) {
     const i0 = lookup(grid.x, space.bounds.minX);
     const i1 = lookup(grid.x, space.bounds.maxX);
@@ -477,6 +481,7 @@ function occupancyOf(plan: ResolvedPlan, part: ResolvedPlan): Occupancy {
     else for (const cell of cells) occupancy.cells.set(cell, kindOf(space));
     const finish = space.type === "ROOM" && !space.half ? finishOf(space.roomType) : undefined;
     if (finish) for (const cell of cells) occupancy.finishes.set(cell, finish);
+    if (joined.has(space)) for (const cell of cells) occupancy.covered.add(cell);
     if (lining && !space.half) for (const cell of cells) occupancy.linings.set(cell, lining);
   }
   return occupancy;
@@ -1422,6 +1427,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         const kind = above === "room" && finish ? `floor:${finish}` as SlabBase : slabAbove(above);
         return kind && linedUnder(kind, lining);
       }
+      if (lower?.covered.has(`${i},${j}`)) return linedUnder("roof", "soffit");
       return roofed(lower?.cells.get(`${i},${j}`)) ? linedUnder("roof", lining) : undefined;
     });
     for (const cell of [...split].sort()) {
@@ -1444,6 +1450,17 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     if (level < storeys.length) {
       for (const terrace of storeys[level]!.part.terraces) {
         for (const piece of groundPastGrid(terrace)) pieces.push({ key: terrace.terraceType === "CARPORT" ? "carport" : "terrace", rect: piece });
+      }
+    }
+    // The ceiling of a terrace under the house's roof reaches as far as its ground, over its posts and columns, less
+    // what the storey above stands on out to its walls' faces.
+    if (level > 0) {
+      const reach = plan.defaults.outerThickness - inset;
+      const above = level < storeys.length ? allSpaces(storeys[level]!.part).map(({ bounds }) => rectangle(bounds.minX - reach, bounds.minY - reach, bounds.maxX + reach, bounds.maxY + reach)) : [];
+      for (const terrace of joinedTerraces(storeys[level - 1]!.part)) {
+        let open = groundPastGrid(terrace);
+        for (const cover of above) open = open.flatMap((polygon) => subtractConvex(polygon, cover));
+        for (const piece of open) pieces.push({ key: linedUnder("roof", "soffit"), rect: piece });
       }
     }
     // A pool's water lies in a hole in the floor or terrace it stands on.
@@ -1820,6 +1837,11 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     // eaves and stops against the house wall it leans on (roof.ts). Each post reaches up to the roof's underside.
     let carportPiece = 0;
     for (const root of part.terraces) {
+      // Under the house's roof (ROOF COVERS) there is only the posts' part to do: they stand up to the ceiling there.
+      if (root.roof?.joined) {
+        root.roof.posts.forEach((post, postIndex) => add({ id: `terrace-roof:${root.name}:post:${postIndex}`, kind: "post", material: "post", storey: index, footprint: post, bottom: L, top }));
+        continue;
+      }
       const shapes = coverShapes.filter((shape) => shape.terrace.name === root.name && shape.storey === index);
       if (shapes.length === 0) continue;
       const carport = root.terraceType === "CARPORT";

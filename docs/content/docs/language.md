@@ -126,6 +126,8 @@ TERRACE NAME=Pavilion X=[2,3] Y=[0,1]
 ROOF OVER=Pavilion TYPE=HIP PITCH=30       # a free-standing hipped roof on four posts
 ```
 
+A terrace is covered by a roof of its own, `ROOF OVER=`, or by the house's roof, `ROOF COVERS=` ([below](#under-the-houses-roof)).
+
 `ROOF OVER=` puts a roof on posts over a terrace: a veranda, a covered patio, a porch, a pavilion. `OVER` names the `TERRACE`, and the line takes the [`ROOF`](#roofs) line's other parameters, which here describe that roof alone and leave the storey's roof as it is:
 
 ```plandl
@@ -143,6 +145,19 @@ The roof covers the terrace's [ground](#a-terraces-ground), 350 mm past its open
 In the [3D view](../3d-view/) the eaves stand 2.4 m above the terrace. A lean-to against the house stays under it: its top keeps 50 mm below the underside of the house's eaves, or 150 mm below the sills of the storey above where that storey's wall stands over it. To fit, its eaves come down to 2.1 m, and then its slope flattens. Below 15° the roof is a metal sheet, from 15° tiles. `TYPE=CARPORT` terraces have a flat roof without a `ROOF` line; `ROOF OVER=` a carport gives it another.
 
 A post is as solid as a wall: furniture on one is `FURNITURE_OVERLAP`, and a post in a door's landing or a piece of furniture's clearance is `CLEARANCE_BLOCKED`, which gives the `OFFSET` that moves the door or the furniture beside it. A `BARBECUE` under the roof is `MISPLACED_FIXTURE`. `OVER` must name a terrace on the `ROOF` line's own storey (`UNKNOWN_ROOF_TERRACE`, `WRONG_STOREY`), and `check` warns when the storey above already stands over the whole terrace (`ROOF_NOTHING_TO_COVER`). `plandl orient` turns `DOWN` with the plan. The [veranda example](../../examples/veranda/) has a lean-to and a pavilion, and the [Defaults](../defaults/#covered-terraces) page gives the sizes and their sources.
+
+#### Under the house's roof
+
+```plandl
+TERRACE NAME=Terrace X=[1,3] Y=[0,1]
+ROOF COVERS=[Terrace]                      # the house's hip roof, over the terrace as well
+```
+
+`COVERS` on the storey's own [`ROOF`](#roofs) line lists the terraces that roof carries on over. `TYPE`, `PITCH`, `OVERHANG`, `DOWN`, and `GABLES` then describe one roof over the outline of the rooms and those terraces together, at the height of the house's roof. Use it for a terrace in a notch between two wings, at a cut-away corner, or along a whole side under the main roof; use `ROOF OVER=` for a veranda or porch built on lower down, or a pavilion that stands free. One plan may have both, over different terraces. `GABLES` may name a terrace's open side, such as `Terrace_BOTTOM`, for a gable over it.
+
+The terrace stays outdoor ground, as under a `ROOF OVER`: it is not part of the net floor area, and its doors and windows still lead outside. The roof stands on the house's walls and, along the terrace's open edges, on your [columns](#columns) or on posts by the same rule as `ROOF OVER`; they reach up to the ceiling under the roof. The drawing shades the covered ground and dashes its open edges, and a `BARBECUE` there is `MISPLACED_FIXTURE`. Naming one terrace of a [merged](#compound-rooms) compound covers all of it. A carport may be listed too: the house's roof takes the place of its flat one, and its posts and checks stay a carport's.
+
+Each terrace in `COVERS` must be on the `ROOF` line's own storey (`UNKNOWN_ROOF_TERRACE`, `WRONG_STOREY`), have no `ROOF OVER` (`DUPLICATE_ROOF`), and lie beside a room this roof covers, or beside another terrace in `COVERS` that does (`ROOF_TERRACE_APART`). A room under the storey above has that storey's roof, not this one, so a terrace beside only such rooms takes a `ROOF OVER=`. Where the storey above stands over part of the terrace, the roof covers the rest; where it stands over all of it, `check` warns (`ROOF_NOTHING_TO_COVER`). The [terrace under the house's roof](../../examples/terrace-under-roof/) is an example.
 
 ### Saunas
 
@@ -365,7 +380,7 @@ Every part of a storey with nothing above it has a roof: its rooms, stairs, and 
 `ROOF` says what that roof is. Write it under its `STOREY`, or anywhere in a plan without storeys, at most once per storey. A `ROOF` line with `OVER=` is not the storey's roof but one on posts over a terrace: see [Covered terraces](#covered-terraces). A storey without one has a hip roof at 35° with its eaves 400 mm out:
 
 ```plandl
-ROOF [TYPE=HIP|GABLE|SHED|FLAT] [PITCH=35] [OVERHANG=400mm] [DOWN=TOP|BOTTOM|LEFT|RIGHT] [GABLES=[Room_SIDE,...]]
+ROOF [TYPE=HIP|GABLE|SHED|FLAT] [PITCH=35] [OVERHANG=400mm] [DOWN=TOP|BOTTOM|LEFT|RIGHT] [GABLES=[Room_SIDE,...]] [COVERS=[Terrace,...]]
 ```
 
 - `TYPE=HIP`, the default, slopes up from every eave, so it fits any outline: an L, a courtyard, a diagonal wall.
@@ -375,6 +390,7 @@ ROOF [TYPE=HIP|GABLE|SHED|FLAT] [PITCH=35] [OVERHANG=400mm] [DOWN=TOP|BOTTOM|LEF
 - `PITCH` is the slope in degrees, a plain number from 5 to 60: 35 by default, 10 for `SHED`.
 - `OVERHANG` is how far the eaves stand out past the outer walls, from 0 to 1 m.
 - `GABLES` names the walls whose eaves end in a gable, by the wall names the language already uses. A wall stands for the whole straight edge of the roof it lies along, so one room's wall can make a gable of a side several rooms share. With `TYPE=HIP` it gives a hip roof with gable ends. Each wall must lie along an eave, an outer wall with open air above it, and no two may meet at a corner.
+- `COVERS` carries the roof on over terraces beside the house, so one roof covers the rooms and the terraces: see [Covered terraces](#under-the-houses-roof).
 
 Each kind of roof, any one of them on a storey:
 

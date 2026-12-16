@@ -200,6 +200,8 @@ TERRACE NAME=Veranda X=[1,3] Y=[2,3]
 ROOF OVER=Veranda
 ```
 
+To carry the house's own roof on over a terrace beside it, list the terrace on the storey's `ROOF` line: `ROOF COVERS=[Terrace]` gives one hip roof over the rooms and the terrace. Its open edges stand on your columns, or on posts, as above.
+
 ## Placing plans
 
 A plan can place other plans: a plot with three houses, each a plan of its own. `PLAN` names a house by its hash, base58 of the SHA-256 of its bytes (its plandl.com id, which `plandl hash house.plandl` prints), puts its outer bottom-left corner on a grid intersection, and turns it by quarter turns, optionally mirrored first:
@@ -282,7 +284,7 @@ A door on an inner wall generates a mirrored definition for the adjoining room. 
 - `modules/cli` — `check` (`lint`), `infer`, `orient`, `compile`, `png`, `publish`, `describe`, `hash`, `defaults`, `spec`, and `version` commands, and finding placed plans by hash (`src/library.ts`).
 - `modules/viewer` — [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer): the plan viewer on the site and plandl.com, with its 3D, Walk and Sun controls, the storey menus, and walking in from a press on the drawing; `mountViewer`, a `<plandl-viewer>` element, and `plandl-viewer.js` for a script tag.
 - `modules/playground` — the live browser editor used on the documentation front page.
-- `examples` — the example plans the site shows: houses from a small open plan to the three-bedroom house and the sauna, pool and garage, a two-storey house, stair, shower and table shapes, diagonal walls, a carport, a veranda and pavilion under `ROOF OVER`, and a plot with three houses (`site-three-houses.plandl`, whose houses are in `site-three-houses/` and placed by hash). Each checks with `--strict`. `step-by-step/` is the tutorial, one plan per step.
+- `examples` — the example plans the site shows: houses from a small open plan to the three-bedroom house and the sauna, pool and garage, a two-storey house, stair, shower and table shapes, diagonal walls, a carport, a veranda and pavilion under `ROOF OVER`, a terrace under the house's roof with `ROOF COVERS`, and a plot with three houses (`site-three-houses.plandl`, whose houses are in `site-three-houses/` and placed by hash). Each checks with `--strict`. `step-by-step/` is the tutorial, one plan per step.
 - `packages/plandl` — the [`plandl` npm package](https://www.npmjs.com/package/plandl): the CLI bundled into one file by `npm run package:build` (`npm run package:pack` makes the tarball). It and the four `@plandl` packages are released together, with one version: `npm run packages:check` tests the five as an app installs them.
 - `skills/plandl` — the agent skill installed by `npx skills add plandl/plandl`.
 - `docs` — Hugo/Hextra documentation site.

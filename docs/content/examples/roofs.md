@@ -21,6 +21,6 @@ A roof is drawn in 3D only, so this page opens in **3D**, seen from **Outside**;
 
 `PITCH` is the slope in degrees, 5 to 60, 35 by default. `OVERHANG` is how far the eaves stand out past the outer walls, 400 mm by default. A wall named in `GABLES` stands for the whole straight edge of the roof it lies along, and no two gables may meet at a corner.
 
-A plan has at most one `ROOF` per storey, written under its `STOREY`, and it covers every part of that storey with nothing above it; where the storey above stands, the roof leans against its wall. The [two-storey house](../two-storey/) has a gable roof over its upper floor. A roof over a terrace, on posts, is `ROOF OVER`: see the [veranda](../veranda/).
+A plan has at most one `ROOF` per storey, written under its `STOREY`, and it covers every part of that storey with nothing above it; where the storey above stands, the roof leans against its wall. The [two-storey house](../two-storey/) has a gable roof over its upper floor. A roof over a terrace, on posts, is `ROOF OVER`: see the [veranda](../veranda/). `COVERS` on the storey's `ROOF` line carries the house's roof on over a terrace: see the [terrace under the house's roof](../terrace-under-roof/).
 
 The [language reference](../../docs/language/#roofs) has the rules.

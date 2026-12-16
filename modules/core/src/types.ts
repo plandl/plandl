@@ -427,7 +427,7 @@ export type RoofType = (typeof ROOF_TYPES)[number];
  * ROOF TYPE=GABLE PITCH=40 OVERHANG=500mm: the roof over the parts of its storey with nothing above them. One per
  * storey, written under its STOREY; without one, a storey's roof is a hip roof with the defaults. ROOF OVER=Veranda:
  * a roof on posts over a terrace (a veranda, a covered patio, a porch), a lean-to against the house unless TYPE says
- * otherwise.
+ * otherwise. COVERS=[Terrace]: the storey's roof carries on over these terraces, one roof over them and the rooms.
  */
 export interface RoofDefinition extends DefinitionBase {
   kind: "roof";
@@ -441,6 +441,8 @@ export interface RoofDefinition extends DefinitionBase {
   down?: WallSide;
   /** Walls named as gable ends, such as Living_LEFT. */
   gables?: string[];
+  /** Terraces (or carports) the storey's roof carries on over. Never with OVER. */
+  covers?: string[];
   inferred: InferredProperties;
 }
 
@@ -579,9 +581,11 @@ export interface ResolvedCarport {
  * The roof over a terrace compound: a carport's (flat unless a ROOF OVER line says otherwise) or a terrace's that a
  * ROOF OVER line covers. It covers the ground, out to OVERHANG past its open edges, and stands on posts there as a
  * carport's does; the house wall carries it where it meets the house. Its heights are not part of the language: see
- * terraceRoofs() in roofs.ts.
+ * terraceRoofs() in roofs.ts. Or the house's own roof, carried on over it by ROOF COVERS: `joined`.
  */
 export interface ResolvedTerraceRoof {
+  /** The storey's roof covers it (ROOF COVERS), so its type, pitch and overhang are that roof's: see roofOutlines(). */
+  joined?: true;
   type: RoofType;
   /** Degrees from horizontal, as written or the type's default; 0 for FLAT. The 3D view may make it flatter (roofs.ts). */
   pitch: number;
@@ -590,7 +594,7 @@ export interface ResolvedTerraceRoof {
   /** SHED: the side it falls towards, away from the house unless DOWN says otherwise. */
   down?: WallSide;
   posts: Point[][];
-  /** The ROOF OVER line; absent on a carport without one. */
+  /** The ROOF OVER line, or the storey's ROOF line when `joined`; absent on a carport without one. */
   location?: SourceLocation;
 }
 
@@ -861,6 +865,8 @@ export interface ResolvedRoof {
   down?: WallSide;
   /** The walls named as gable ends; empty unless GABLES was written. */
   gables: GableWall[];
+  /** The terrace compounds COVERS names, by their roots: this roof carries on over them. Absent without COVERS. */
+  covers?: string[];
   /** The storey it roofs; undefined for a plan without STOREY. */
   storey?: string;
   location: SourceLocation;
