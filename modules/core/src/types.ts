@@ -566,11 +566,12 @@ export interface ResolvedRoom {
 /**
  * The roof of a TERRACE TYPE=CARPORT stands on posts along its open edges: at each end of an open edge, except where
  * it meets a wall of the building, which carries the roof there, and evenly between them so no span is longer than
- * CARPORT_POST_SPACING. Each post is a CARPORT_POST square inside the carport, flush with its edges.
+ * CARPORT_POST_SPACING. Each post is a CARPORT_POST square inside the carport, flush with its edges. An edge with a
+ * COLUMN on its grid line rests on its columns instead, with a post only at an end that has neither column nor wall.
  */
 export interface ResolvedCarport {
   posts: Point[][];
-  /** The widest clear way in for a car: the longest gap between posts (or a post and a wall) on an edge to the outside, mm. 0 when none. */
+  /** The widest clear way in for a car: the longest gap between posts or columns (or one and a wall) on an edge to the outside, mm. 0 when none. */
   entry: number;
 }
 
