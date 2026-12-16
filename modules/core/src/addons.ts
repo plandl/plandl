@@ -62,7 +62,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   roofs: {
     heading: "ROOFS",
     lines: [
-      "ROOF [TYPE=HIP|GABLE|SHED|FLAT] [PITCH=degrees] [OVERHANG=length] [DOWN=TOP|BOTTOM|LEFT|RIGHT] [GABLES=[RoomName_SIDE,...]]"
+      "ROOF [TYPE=HIP|GABLE|SHED|FLAT] [PITCH=degrees] [OVERHANG=length] [DOWN=TOP|BOTTOM|LEFT|RIGHT] [GABLES=[RoomName_SIDE,...]] [COVERS=[TerraceName,...]]"
     ],
     text: `- Every part of a storey with nothing above it has a roof: its rooms, stairs and voids, less what the storey above
   stands on. Its edges are eaves where open air is outside; where a room or terrace of the storey above is, the roof
@@ -78,6 +78,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   roof with gable ends). Each must lie along an eave, an outer wall with open air above it (ROOF_GABLE_NOT_EAVE, which
   lists the walls that do), and no two may meet at a corner (ROOF_GABLES_ADJACENT). A wall stands for the whole
   straight edge of the roof it lies along. Each is on the roof's storey.
+- COVERS=[Terrace] carries this roof on over terraces beside the house: see COVERED TERRACES.
 - FLAT takes no PITCH, OVERHANG, DOWN or GABLES; SHED takes no GABLES; HIP and GABLE take no DOWN.
 - Errors: two ROOF lines on one storey, a PITCH or OVERHANG out of range, parameters that do not fit the TYPE, a wall in
   GABLES that is unknown, on another storey or not along an eave, and two gables meeting at a corner.
@@ -94,11 +95,24 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   coveredTerraces: {
     heading: "COVERED TERRACES",
     lines: [
+      "ROOF COVERS=[TerraceName,...] [the storey's ROOF parameters: TYPE, PITCH, OVERHANG, DOWN, GABLES]",
       "ROOF OVER=TerraceName [TYPE=SHED|FLAT|HIP|GABLE] [PITCH=degrees] [OVERHANG=length] [DOWN=TOP|BOTTOM|LEFT|RIGHT]"
     ],
-    text: `- ROOF OVER=Terrace is not the storey's roof but a roof on posts over a TERRACE: a veranda, a covered patio, a porch.
-  OVER names a terrace on the line's own storey (UNKNOWN_ROOF_TERRACE, WRONG_STOREY); it covers the terrace and every
-  terrace merged with it, once (DUPLICATE_ROOF). The terrace stays outdoor ground, not part of the net area.
+    text: `- A terrace is covered in one of two ways: by the house's own roof, carried on over it (COVERS), or by a roof of its
+  own, lower and leaning on the house or standing free (OVER). Use COVERS for a terrace in a notch of the house, between
+  two wings or under the main roof along a side; use OVER for a veranda or porch built on, or a pavilion.
+- COVERS is a parameter of the storey's ROOF line: one roof over its rooms and the terraces it lists. TYPE, PITCH,
+  OVERHANG, DOWN and GABLES are that whole roof's, and GABLES may name a terrace's open side, such as Terrace_BOTTOM.
+    ROOF COVERS=[Terrace]                      # the hip roof of the house, over the terrace as well
+    ROOF TYPE=GABLE PITCH=30 COVERS=[Terrace,Porch]
+  Each is a terrace on the ROOF line's storey (UNKNOWN_ROOF_TERRACE, WRONG_STOREY), without a ROOF OVER (DUPLICATE_ROOF),
+  and beside a room this roof covers, or beside another terrace in COVERS that is (ROOF_TERRACE_APART). Where the storey
+  above stands over part of it, the roof covers the rest; all of it is ROOF_NOTHING_TO_COVER. A carport may be listed:
+  the house's roof takes the place of its flat one.
+- Both leave the terrace outdoor ground, not part of the net area, and cover every terrace merged with the one named.
+- ROOF OVER=Terrace is not the storey's roof but a roof on posts over a TERRACE: a veranda, a covered patio, a porch.
+  OVER names a terrace on the line's own storey (UNKNOWN_ROOF_TERRACE, WRONG_STOREY); it covers the terrace
+  once (DUPLICATE_ROOF).
     TERRACE NAME=Veranda X=[1,3] Y=[2,3]
     ROOF OVER=Veranda                          # a lean-to against the house, falling away from it
     TERRACE NAME=Pavilion X=[2,3] Y=[0,1]
@@ -108,19 +122,19 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   whose side is all house wall is ROOF_DOWN_TO_WALL. TYPE=FLAT is flat, with no parapet. TYPE=HIP and TYPE=GABLE (gables
   at the short ends) are at ${ROOF_PITCH} degrees. PITCH and OVERHANG as for ROOF; OVERHANG (default 0) is how far the roof reaches past
   the terrace's ground. FLAT takes no PITCH, OVERHANG or DOWN; HIP and GABLE no DOWN; none takes GABLES.
-- The roof covers the terrace's ground (see WALLS) and stands on ${CARPORT_POST}mm posts along its open edges, as a carport's: one at each
+- Either roof covers the terrace's ground (see WALLS) and stands on ${CARPORT_POST}mm posts along its open edges, as a carport's: one at each
   end of an open edge, except where a wall of the house meets it and carries the roof, and more between them so no
   span is over ${TERRACE_POST_SPACING / 1000}m. Your own columns replace them: an open edge with a COLUMN on its grid line rests on its columns,
   however far apart, and gets a post only at an end with neither a column nor a wall:
     BEARING Y=[0]
     COLUMN X=2 Y=0                             # a corner of the Pavilion: a column, and no post
-  Drawings shade the covered ground, dash its open edges (or the roof's edge, with OVERHANG)
-  and show the posts. A post is as solid as a wall for furniture, doors and their clearances: one in a door's landing or
+  Drawings shade the covered ground, dash its open edges (or with ROOF OVER, the edge its
+  OVERHANG reaches) and show the posts. A post is as solid as a wall for furniture, doors and their clearances: one in a door's landing or
   a furniture clearance is CLEARANCE_BLOCKED, which gives the OFFSET that moves the door or the furniture so the post
   stands beside it.
 - A ROOF OVER a terrace whose cells the storey above covers is ROOF_NOTHING_TO_COVER: that storey's floor is its roof.
-- Errors: a ROOF OVER that names no terrace on its storey, a second over one terrace, and a lean-to falling towards the
-  house wall.
+- Errors: a ROOF OVER or COVERS that names no terrace on its storey, two roofs over one terrace, a terrace in COVERS
+  apart from the rooms that roof covers, COVERS with OVER, and a lean-to falling towards the house wall.
 - A carport has a flat roof without a ROOF line; ROOF OVER=Carport gives it another. plandl orient turns DOWN.`,
     sources: [`Covered terraces: ${TERRACE_ROOF_SOURCE}`]
   },

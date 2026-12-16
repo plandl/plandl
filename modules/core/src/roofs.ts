@@ -7,7 +7,8 @@ import { allSpaces, storeyPlan } from "./storeys.js";
 import type { Diagnostic, GableWall, Point, ResolvedPlan, ResolvedRoof, ResolvedRoom, RoofType, WallName, WallSide } from "./types.js";
 
 // Where the roofs go, and the ROOF checks that need their shape. Over each storey, the part with nothing above it is
-// roofed: its rooms, stairs and voids, less whatever the storey above stands on. Its outline runs on the grid, and
+// roofed: its rooms, stairs and voids, and the terraces its ROOF line's COVERS names, less whatever the storey above
+// stands on. Its outline runs on the grid, and
 // each edge is one of three kinds, by what lies just outside it:
 // - eave: the open air. The roof runs out past the wall to its eaves there, sloping down (or ends in a gable).
 // - abut: a room of the storey above. The roof stops at that storey's wall and leans against it.
@@ -27,6 +28,41 @@ export interface RoofOutline {
 }
 
 const ROOFED: ReadonlySet<string> = new Set(["ROOM", "STAIR", "VOID"]);
+
+/** The terraces and carports under their storey's own roof (ROOF COVERS): every member of each compound it names. */
+export function joinedTerraces(part: ResolvedPlan): ResolvedRoom[] {
+  const roots = new Set(part.terraces.filter((terrace) => terrace.roof?.joined).map((terrace) => terrace.name));
+  return part.terraces.filter((terrace) => roots.has(terrace.compound));
+}
+
+/** What a storey's roof covers: its rooms, stairs and voids, and the terraces it carries on over. */
+function roofedSpaces(part: ResolvedPlan): ResolvedRoom[] {
+  return [...allSpaces(part).filter((space) => ROOFED.has(space.type)), ...joinedTerraces(part)];
+}
+
+/** What is left of a space's outline on the grid outside the storey above. */
+function openParts(space: ResolvedRoom, above: readonly ResolvedRoom[]): Point[][] {
+  let open = [anticlockwise(spaceOutline(space))];
+  for (const cover of above) open = open.flatMap((polygon) => subtractConvex(polygon, anticlockwise(spaceOutline(cover))));
+  return open;
+}
+
+/**
+ * The open edges of the terraces under their storey's roof, on their grid lines, with how far the ground reaches past
+ * each: the roof's eaves stand out from there as they do from an outer wall's face.
+ */
+export function joinedGroundEdges(part: ResolvedPlan): Array<{ start: Point; end: Point; outside: number }> {
+  return joinedTerraces(part).flatMap((terrace) => (terrace.outline?.edges ?? []).flatMap((edge) => {
+    if (edge.beyond !== "OUTSIDE" && edge.beyond !== "WALKWAY") return [];
+    const { minX, maxX, minY, maxY } = terrace.bounds;
+    if (Math.abs(edge.start.y - edge.end.y) < 1e-6) {
+      const line = edge.end.x > edge.start.x ? minY : maxY;
+      return [{ start: { x: edge.start.x, y: line }, end: { x: edge.end.x, y: line }, outside: Math.abs(edge.start.y - line) }];
+    }
+    const line = edge.end.y > edge.start.y ? maxX : minX;
+    return [{ start: { x: line, y: edge.start.y }, end: { x: line, y: edge.end.y }, outside: Math.abs(edge.start.x - line) }];
+  }));
+}
 
 /** The storeys of a plan, each as a plan of its own, with the height of its top. */
 function storeysOf(plan: ResolvedPlan): Array<{ name?: string; part: ResolvedPlan; top: number }> {
@@ -52,13 +88,7 @@ export function roofOutlines(plan: ResolvedPlan): RoofOutline[] {
   const outlines: RoofOutline[] = [];
   storeys.forEach((storey, index) => {
     const above = index + 1 < storeys.length ? allSpaces(storeys[index + 1]!.part) : [];
-    const pieces: Point[][] = [];
-    for (const space of allSpaces(storey.part)) {
-      if (!ROOFED.has(space.type)) continue;
-      let open = [anticlockwise(spaceOutline(space))];
-      for (const cover of above) open = open.flatMap((polygon) => subtractConvex(polygon, anticlockwise(spaceOutline(cover))));
-      pieces.push(...open);
-    }
+    const pieces = roofedSpaces(storey.part).flatMap((space) => openParts(space, above));
     if (pieces.length === 0) return;
     for (const group of ringGroups(unionOutline(pieces))) {
       const { rings, kinds } = classify(group, above);
@@ -227,8 +257,7 @@ export function gableEdges(outline: RoofOutline, gable: GableWall, part: Resolve
 /** The walls of a storey's roofed spaces that lie along an eave, as they would be named in GABLES. */
 function eaveWalls(outlines: readonly RoofOutline[], part: ResolvedPlan): string[] {
   const names = new Set<string>();
-  for (const space of allSpaces(part)) {
-    if (!ROOFED.has(space.type)) continue;
+  for (const space of roofedSpaces(part)) {
     const room = space.compound;
     for (const side of ["TOP", "BOTTOM", "LEFT", "RIGHT", "DIAGONAL"] as const) {
       if (outlines.some((outline) => gableEdges(outline, { wall: "", room, side }, part).eaves.length > 0)) names.add(`${room}_${side}`);
@@ -239,7 +268,7 @@ function eaveWalls(outlines: readonly RoofOutline[], part: ResolvedPlan): string
 
 /**
  * The ROOF checks that need the roof's shape: every wall in GABLES lies along an eave, no two gables meet at a
- * corner, and a ROOF has something to roof.
+ * corner, a ROOF has something to roof, and each terrace in COVERS is open to the sky and touches what it roofs.
  */
 export function checkRoofs(plan: ResolvedPlan): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
@@ -264,6 +293,7 @@ export function checkRoofs(plan: ResolvedPlan): Diagnostic[] {
       });
       continue;
     }
+    diagnostics.push(...checkJoined(storey.part, roof, own, storeys[index + 1]));
     if (roof.gables.length === 0) continue;
     const chosen = own.map(() => new Map<string, string>());
     for (const gable of roof.gables) {
@@ -279,7 +309,7 @@ export function checkRoofs(plan: ResolvedPlan): Diagnostic[] {
         ? `the storey above stands on it, so the roof leans against that storey's wall there`
         : touches.has("terrace")
           ? `a terrace of the storey above is there, so the roof stops at its edge`
-          : `it is not on the edge of the roof: there is a room on its other side, or the storey above stands over it`;
+          : `it is not on the edge of the roof: there is a room${roof.covers ? " or a terrace under this roof" : ""} on its other side, or the storey above stands over it`;
       const eaves = eaveWalls(own, storey.part);
       diagnostics.push({
         code: "ROOF_GABLE_NOT_EAVE",
@@ -304,6 +334,59 @@ export function checkRoofs(plan: ResolvedPlan): Diagnostic[] {
     });
   }
   return diagnostics;
+}
+
+/** The terraces in a ROOF line's COVERS: each open to the sky somewhere, and joined to a room this roof covers. */
+function checkJoined(part: ResolvedPlan, roof: ResolvedRoof, outlines: readonly RoofOutline[], upper: { name?: string; part: ResolvedPlan } | undefined): Diagnostic[] {
+  const above = upper ? allSpaces(upper.part) : [];
+  const size = (pieces: Point[][]): number => pieces.reduce((sum, polygon) => sum + polygonArea(polygon), 0);
+  // The outline a space's open part lies in: one for all its pieces' middles that are found.
+  const outlinesOf = (space: ResolvedRoom): RoofOutline[] => openParts(space, above).filter((piece) => polygonArea(piece) > 1e4)
+    .flatMap((piece) => outlines.filter((outline) => containsStrictly(outline.rings[0]!, centreOf(piece))));
+  const rooms = allSpaces(part).filter((space) => ROOFED.has(space.type));
+  const housed = new Set(rooms.flatMap(outlinesOf));
+  const diagnostics: Diagnostic[] = [];
+  for (const name of roof.covers ?? []) {
+    const members = part.terraces.filter((terrace) => terrace.compound === name);
+    if (size(members.flatMap((member) => openParts(member, above))) <= 1e4) {
+      diagnostics.push({
+        code: "ROOF_NOTHING_TO_COVER",
+        message: `ROOF COVERS names ${name}, but STOREY ${upper!.name} stands over all of it, and that storey's floor is the roof there. Take ${name} out of COVERS.`,
+        severity: "warning",
+        location: roof.location,
+        place: { ...(roof.storey !== undefined ? { storey: roof.storey } : {}), outlines: members.map((member) => anticlockwise(spaceOutline(member))) }
+      });
+      continue;
+    }
+    if (members.some((member) => outlinesOf(member).some((outline) => housed.has(outline)))) continue;
+    // A room beside it, under the storey above, is under that storey's roof, not this one.
+    const beside = rooms.find((room) => members.some((member) => sharedEdge(spaceOutline(room), spaceOutline(member)) > 1));
+    diagnostics.push({
+      code: "ROOF_TERRACE_APART",
+      message: `ROOF COVERS names ${name}, but ${name} is not beside any room this roof covers${beside ? `: STOREY ${upper!.name} stands over ${beside.name}` : ""}. Give ${name} a roof of its own, ROOF OVER=${name}, and take it out of COVERS${beside ? "" : ", or move it against the house"}.`,
+      severity: "error",
+      location: roof.location
+    });
+  }
+  return diagnostics;
+}
+
+/** How long two outlines lie along each other, mm. */
+function sharedEdge(one: readonly Point[], two: readonly Point[]): number {
+  let shared = 0;
+  one.forEach((a, i) => {
+    const b = one[(i + 1) % one.length]!;
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const ux = (b.x - a.x) / length;
+    const uy = (b.y - a.y) / length;
+    two.forEach((c, k) => {
+      const d = two[(k + 1) % two.length]!;
+      if ([c, d].some((p) => Math.abs((p.x - a.x) * uy - (p.y - a.y) * ux) > 1)) return;
+      const [s, t] = [c, d].map((p) => (p.x - a.x) * ux + (p.y - a.y) * uy) as [number, number];
+      shared += Math.max(0, Math.min(length, Math.max(s, t)) - Math.max(0, Math.min(s, t)));
+    });
+  });
+  return shared;
 }
 
 function m(value: number): string {
@@ -344,7 +427,7 @@ export interface TerraceRoofShape {
 
 const ROOF_GROUND_SIDES: ReadonlyArray<[WallSide, Point]> = [["TOP", { x: 0, y: 1 }], ["BOTTOM", { x: 0, y: -1 }], ["LEFT", { x: -1, y: 0 }], ["RIGHT", { x: 1, y: 0 }]];
 
-/** Every roofed terrace compound of a plan (not the plans a site places), with its shape and heights. */
+/** Every terrace compound of a plan with a roof of its own (not the plans a site places), with its shape and heights. */
 export function terraceRoofs(plan: ResolvedPlan): TerraceRoofShape[] {
   const storeys = plan.storeys
     ? plan.storeys.map((storey) => ({ name: storey.name as string | undefined, part: storeyPlan(plan, storey.name), floor: storey.elevation, top: storey.elevation + storey.height }))
@@ -353,7 +436,7 @@ export function terraceRoofs(plan: ResolvedPlan): TerraceRoofShape[] {
   storeys.forEach((storey, index) => {
     const above = index + 1 < storeys.length ? allSpaces(storeys[index + 1]!.part) : [];
     for (const root of storey.part.terraces) {
-      if (!root.roof || root.compound !== root.name) continue;
+      if (!root.roof || root.roof.joined || root.compound !== root.name) continue;
       const members = storey.part.terraces.filter((space) => space.compound === root.name);
       const pieces = members.flatMap((member) => member.outline?.pieces ?? []);
       if (pieces.length === 0) continue;
@@ -528,7 +611,7 @@ export function checkTerraceRoofs(plan: ResolvedPlan): Diagnostic[] {
     const part = storeyPlan(plan, storey.name);
     const above = allSpaces(storeyPlan(plan, upper.name));
     for (const root of part.terraces) {
-      if (!root.roof?.location || root.compound !== root.name) continue;
+      if (!root.roof?.location || root.roof.joined || root.compound !== root.name) continue;
       // Its cells, not the 350mm its ground reaches past them: a storey over the cells leaves only that lip outside.
       let open = part.terraces.filter((space) => space.compound === root.name).map((member) => anticlockwise(spaceOutline(member)));
       for (const cover of above) open = open.flatMap((polygon) => subtractConvex(polygon, anticlockwise(spaceOutline(cover))));

@@ -106,7 +106,7 @@ function placeOfLine(plan: ResolvedPlan, line: number): Placed | undefined {
   // A stair is on two storeys: its line is about the one it starts from.
   const space = allSpaces(plan).find((candidate) => on(candidate) && candidate.stair?.part !== "TOP");
   if (space) return spacePlace(plan, space);
-  const covered = plan.terraces.find((terrace) => terrace.roof?.location?.line === line);
+  const covered = plan.terraces.find((terrace) => !terrace.roof?.joined && terrace.roof?.location?.line === line);
   if (covered) return spacePlace(plan, covered);
   const placement = plan.plans?.find(on);
   if (placement) return { outlines: [box(placement.bounds)] };
