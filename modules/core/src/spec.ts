@@ -209,10 +209,10 @@ BENCH ... [TIERS=1|2|3]
 TREE|BUSH WALL=PlotName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (round: no DEPTH)
 TREE ... [TYPE=${TREE_TYPES.join("|")}]
 BUSH ... [TYPE=${BUSH_TYPES.join("|")}]
-WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [TALL=TRUE [OPENING=INWARD|OUTWARD [LEAVES=1|2] [HINGE=LEFT|RIGHT]]] [CURTAINS=TRUE] [CLEARANCE=length]
+WINDOW WALL=RoomName_SIDE OFFSET=length WIDTH=length [TALL=TRUE|CEILING] [CURTAINS=TRUE] [CLEARANCE=length]
 DOOR BETWEEN=[from,into] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END]
 DOOR WALL=RoomName_SIDE OFFSET=length WIDTH=length
-DOOR ... [TYPE=${DOOR_TYPES.join("|")}] [LEAVES=1|2] [HINGE=LEFT|RIGHT] [SLIDE=START|END] [OPENING=INWARD|OUTWARD] [CLEARANCE=length]
+DOOR ... [TYPE=${DOOR_TYPES.join("|")}] [LEAVES=1|2] [HINGE=LEFT|RIGHT] [SLIDE=START|END] [OPENING=INWARD|OUTWARD] [GLASS=TRUE] [CLEARANCE=length]
 OPENING BETWEEN=[a,b] WIDTH=length [SIDE=TOP|BOTTOM|LEFT|RIGHT|DIAGONAL] [AT=START|CENTER|END] [CLEARANCE=length]
 OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
 
@@ -516,14 +516,19 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
     DOOR BETWEEN=[Hall,Living] WIDTH=1.6m AT=CENTER TYPE=SLIDING LEAVES=2
 - A door in an inner wall belongs to both rooms. Declare it once, from either side, never from both.
 - Doors and openings are what connect rooms. Windows go in outer walls: walls to OUTSIDE or to a terrace.
-- WINDOW TALL=TRUE takes the glass down to the floor: a French window or a floor-to-ceiling pane, with no sill. It is
-  still a window, not a way in or out: a door to a garden or balcony is a DOOR. Above the first storey, a tall window
-  with no floor outside it has a guard across it outside (a Juliet balcony).
-- WINDOW TALL=TRUE OPENING=INWARD|OUTWARD is a French window: glazed leaves that swing like a door's, INWARD into the
-  named room. LEAVES=2 (the default) hangs a pair, one on each jamb, meeting in the middle; LEAVES=1 hangs one leaf on
-  HINGE (LEFT or RIGHT from inside the room, default LEFT). Each leaf is a door leaf's width less a frame: a pair in a
-  2m window has two ${(2000 - 2 * DOOR_FRAME) / 2}mm leaves. Only a TALL window opens: OPENING, LEAVES or HINGE on a window with a sill, or
-  HINGE on a pair, is an error. It still connects nothing: rooms still need a DOOR or OPENING.
+- GLASS=TRUE on a DOOR makes its leaves glass, a frame round a pane: an inner door, an entrance, a patio door, with any
+  TYPE but a garage door's. In an outer wall it lets in daylight, so it serves a room as a window does.
+- A WINDOW is fixed glass and never opens. What opens is a DOOR. WINDOW TALL=TRUE takes the glass down to the floor, with
+  no sill; its head stays level with the doors'. TALL=CEILING takes it from the floor up to the ceiling.
+- A DOOR that lies wholly inside a WINDOW on the same wall is set into it: the glass goes on beside the door, and over
+  it when the window is TALL=CEILING. Write both lines, each with its own OFFSET and WIDTH. The door may be glass or
+  solid, HINGED, a pair or SLIDING (its leaf runs along the glass beside it), and a window may hold several:
+    WINDOW WALL=Hall_BOTTOM OFFSET=400mm WIDTH=2.4m TALL=CEILING
+    DOOR WALL=Hall_BOTTOM OFFSET=1.1m WIDTH=1m GLASS=TRUE
+- Above the first storey, a tall window or a door with no floor outside it has a guard across it outside (a Juliet
+  balcony: DOOR LEAVES=2 GLASS=TRUE). Such a door is no way in or out. With a TERRACE outside it, it leads onto a balcony.
+- Older plans have French windows, WINDOW TALL=TRUE OPENING=INWARD|OUTWARD [LEAVES=1|2] [HINGE=LEFT|RIGHT]. They still
+  read and draw, but connect nothing; write a DOOR with GLASS=TRUE instead, and a WINDOW round it for CURTAINS.
 - WINDOW CURTAINS=TRUE hangs curtains in front of the window. They take ${CURTAIN_DEPTH}mm from the inner wall face and run
   ${CURTAIN_STACK}mm past each side of the window (as far as the wall goes).
 - CLEARANCE=length on a door, opening or window sets the depth of the floor kept free in front of it (CLEARANCE=0
@@ -701,6 +706,8 @@ ${tableShapeTable}`,
   roomTypes: `ROOM TYPES
 Typed rooms get these checks; untyped rooms get only geometric checks.
 ${roomRules}
+- A habitable room (LIVING, KITCHEN, DINING, BEDROOM, OFFICE) without a window has a DOOR with GLASS=TRUE in an outer wall,
+  or it is NO_WINDOW.
 - Every room needs a door or opening, and the plan needs a door to OUTSIDE. A typed room should not be entered only
   through a bathroom, WC, kitchen or bedroom, and a BATHROOM or WC should not open off a KITCHEN.
 - A bed belongs in a bedroom, wet fixtures (TOILET, BIDET, SHOWER, BATHTUB) in a wet room, a HEATER in a sauna, a CAR in a
@@ -769,11 +776,12 @@ ${roomRules}
   a POCKET leaf slides into, on either side of it (POCKET_WALL_FIXTURE gives the OFFSET that clears it). Furniture that
   only stands there, and a MIRROR, are fine.
 - A window in a wall between two rooms is WINDOW_IN_INNER_WALL.
-- Nothing stands in front of a TALL=TRUE window: any furniture in its ${WINDOW_CLEARANCE}mm clearance is CLEARANCE_BLOCKED, not only
+- Nothing stands in front of a TALL window: any furniture in its ${WINDOW_CLEARANCE}mm clearance is CLEARANCE_BLOCKED, not only
   tall furniture. Write CLEARANCE=0 on fixed glass that may have a sofa against it.
-- A French window (TALL=TRUE with OPENING) keeps its leaves' swing clear as a door does: each leaf sweeps a quarter
-  circle as wide as the leaf (FURNITURE_IN_DOOR_SWING, DOOR_SWINGS_COLLIDE), on top of its ${WINDOW_CLEARANCE}mm clearance. Above the
-  first storey with no floor outside it, it opens INWARD: OUTWARD there is FRENCH_WINDOW_OVER_DROP.
+- A DOOR inside a WINDOW is set into it. One that sticks out past the window's end is OPENINGS_OVERLAP, which gives the
+  OFFSET or WIDTH that fits it. The door keeps its landing and swing, and the window its clearance beside the door only.
+- Above the first storey, a door with no floor outside opens INWARD: OUTWARD, into the guard, is DOOR_OVER_DROP.
+- A WINDOW with OPENING, the old French window, is FRENCH_WINDOW_REPLACED, which gives the lines to write in its place.
 - Curtains keep their floor free of furniture (CURTAINS_BLOCKED): a desk or counter under a curtained window needs
   PADDING of at least ${CURTAIN_DEPTH}mm.`,
 
@@ -842,7 +850,7 @@ ${showerTable}
   On the side a hinged DOOR swings into, the landing is at least as deep as the leaf is wide, so it covers the swing.
 - WINDOW keeps ${WINDOW_CLEARANCE}mm in front of it free of tall furniture (${TALL_FURNITURE.join(", ")}), to let in light and reach it.
   Low furniture such as a desk, a bed, a sofa, a TV stand or a counter may stand under a window, but not in front of a
-  TALL=TRUE window, which reaches the floor: its clearance is kept free of all furniture.
+  TALL window, which reaches the floor: its clearance is kept free of all furniture.
 - ${WALL_HUNG.filter((type) => type !== "MIRROR").join(" and ")} hang on the wall and take no floor: they may hang in any piece's clearance or a window's, but not in a
   door's landing. A MIRROR, flat on the wall, blocks no clearance at all.
 - CLEARANCE=length overrides the depth on every side and corner the item has one; CLEARANCE=0 turns it off.
@@ -947,7 +955,7 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [LANGUAGE.gridRooms, LANGUAGE.names]),
   section("walls", "Walls and wall coordinates", "wall thicknesses, DEFAULT, BEARING, COLUMN, a terrace's ground, Name_SIDE and OFFSET",
     [LANGUAGE.walls, LANGUAGE.wallCoordinates], [GUIDE.columns]),
-  section("doors-windows", "Doors, openings and windows", "hinged, double, sliding and pocket doors, openings, French windows, curtains; checks",
+  section("doors-windows", "Doors, openings and windows", "hinged, double, sliding and pocket doors, openings, glass doors, windows, curtains; checks",
     [LANGUAGE.doors], [GUIDE.doors]),
   section("furniture", "Furniture", "each furniture type's parameters: beds, sofas, tables, islands, showers, kitchen units; checks",
     [LANGUAGE.furniture], [GUIDE.furniture]),
@@ -1033,7 +1041,7 @@ export const PLANDL_CORE = `PlanDL ${SPEC_VERSION} core
 
 PlanDL is a line-oriented language for floor plans on a rectangular grid. This core is the part to read first: the
 syntax, every line a plan can hold, what a simple plan needs, an example and the workflow. It ends with an index of
-sections that give the details; load the ones the plan needs with plandl spec <section>. The whole specification is
+sections that give the details. The whole specification is
 plandl spec --all, or plandl.org/spec.txt (the language) and plandl.org/guide.txt (the guide).
 
 SYNTAX
@@ -1078,6 +1086,8 @@ DOORS, OPENINGS AND WINDOWS
   furniture must keep out of. Entrances are 900-1000mm, room doors 800-900mm. LEAVES=2 is a double door;
   TYPE=SLIDING slides along the wall beside it, POCKET into it.
 - WINDOW WALL=Living_TOP OFFSET=1.5m WIDTH=2m goes in an outer wall (to OUTSIDE or a terrace), never between rooms.
+  It is fixed glass: what opens is a DOOR. GLASS=TRUE makes a door glass, which serves as a window in an outer wall. A
+  door placed inside a window is set into it. TALL=TRUE takes a window down to the floor, CEILING to the ceiling too.
 
 FURNITURE
 - <TYPE> WALL=Room_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length]: WIDTH runs along the wall from
@@ -1093,7 +1103,7 @@ FURNITURE
 ROOM TYPES
 TYPE is optional. plandl check holds a typed room to its type's rules; an untyped room gets only geometric checks.
 ${roomRules}
-A type with no window rule (BATHROOM, WC) needs no window. A typed room should not be entered only
+A typed room should not be entered only
 through a bathroom, WC, kitchen or bedroom, nor a BATHROOM or WC off a KITCHEN. A TOILET, BIDET, SHOWER or
 BATHTUB goes in a BATHROOM or WC, a BED in a BEDROOM.
 
@@ -1109,8 +1119,7 @@ plandl spec [<section>] [--all]   this core, one section, or the whole specifica
 
 SECTIONS
 Load a section with plandl spec <section>, from plandl.org/spec/<section>.txt, or on the plandl.com MCP server with
-get_plandl_spec and its section. A topic's section holds the language's lines, then the guide's rules and checks for
-it. Sizes are of the section's text.
+get_plandl_spec and its section.
 ${sectionIndex(SPEC_SECTIONS)}
 `;
 

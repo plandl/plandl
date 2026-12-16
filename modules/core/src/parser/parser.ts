@@ -34,7 +34,7 @@ export const COMMANDS = ["VERSION", "GRID", "STOREY", "ROOF", "PLOT", "ROOM", "T
  */
 export const VALUE_WORDS = [
   "OUTSIDE", "TOP", "BOTTOM", "LEFT", "RIGHT", "DIAGONAL", "START", "CENTER", "END", "BOTH", "FRONT", "BACK",
-  "INWARD", "OUTWARD", "TRUE", "FALSE", "STRAIGHT", "L", "U", "C", "RECTANGLE"
+  "INWARD", "OUTWARD", "TRUE", "FALSE", "CEILING", "STRAIGHT", "L", "U", "C", "RECTANGLE"
 ] as const;
 
 /** Every parameter name any command takes, written or inferred. */
@@ -71,7 +71,8 @@ const BIDET_NAMES: Readonly<Record<string, string>> = {
 /** What people call the kinds of door, and how each is written. */
 const DOOR_NAMES: Readonly<Record<string, string>> = {
   BARN: "TYPE=SLIDING", BYPASS: "TYPE=SLIDING", SLIDER: "TYPE=SLIDING", PATIO: "TYPE=SLIDING", CAVITY: "TYPE=POCKET", CASSETTE: "TYPE=POCKET",
-  DOUBLE: "LEAVES=2", PAIR: "LEAVES=2", FRENCH: "LEAVES=2", SINGLE: "TYPE=HINGED", SWING: "TYPE=HINGED", SWINGING: "TYPE=HINGED", GARAGE: "TYPE=SECTIONAL"
+  DOUBLE: "LEAVES=2", PAIR: "LEAVES=2", FRENCH: "LEAVES=2 GLASS=TRUE", SINGLE: "TYPE=HINGED", SWING: "TYPE=HINGED", SWINGING: "TYPE=HINGED", GARAGE: "TYPE=SECTIONAL",
+  GLASS: "GLASS=TRUE", GLAZED: "GLASS=TRUE", BALCONY: "GLASS=TRUE"
 };
 /** Other names of furniture, and the type each is written as. */
 const FURNITURE_NAMES: Readonly<Record<string, string>> = {
@@ -101,7 +102,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "COLUMN") return { explicit: ["X", "Y", "WIDTH", "DEPTH", "SHAPE"], inferred: ["WIDTH", "DEPTH"] };
   if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "TALL", "OPENING", "LEAVES", "HINGE", "CURTAINS", "CLEARANCE"], inferred: [] };
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
-  if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "SLIDE", "LEAVES", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
+  if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "SLIDE", "LEAVES", "GLASS", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS"], inferred: ["DEPTH"] };
   if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE"], inferred: ["DEPTH"] };
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
@@ -417,7 +418,13 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
               ? "A TERRACE takes no ROOF parameter: cover it with a ROOF line of its own, ROOF OVER=<the terrace's NAME>, which is a lean-to against the house unless it says TYPE=FLAT, HIP or GABLE."
               : keyword === "BATHTUB" && field === "CORNER"
                 ? "Unknown BATHTUB parameter CORNER. Write QUADRANT=START or END for a corner bath with a curved front, or PENTAGON=START or END for one with a straight front across the corner, naming the end that stands in the corner."
-                : `Unknown ${keyword} parameter ${field}.`,
+                : keyword === "WINDOW" && field === "GLASS"
+                  ? "A WINDOW is glass already, so it takes no GLASS. GLASS=TRUE goes on a DOOR, which may stand inside the window's OFFSET and WIDTH."
+                  : keyword === "DOOR" && field === "CURTAINS"
+                    ? "Curtains hang on a WINDOW: write WINDOW with the door's WALL, OFFSET and WIDTH, or a wider one, with TALL=TRUE CURTAINS=TRUE. The DOOR is set into it."
+                    : keyword === "DOOR" && field === "TALL"
+                      ? "A DOOR keeps its height, 2100mm. For glass over it, write a WINDOW with TALL=CEILING whose OFFSET and WIDTH hold the door's."
+                      : `Unknown ${keyword} parameter ${field}.`,
         fieldToken
       );
       return null;
@@ -793,24 +800,27 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (swing !== undefined && swing !== "INWARD" && swing !== "OUTWARD") invalid("OPENING", "INWARD or OUTWARD");
     const curtains = stringValue(fields.CURTAINS);
     if (fields.CURTAINS !== undefined && curtains !== "TRUE" && curtains !== "FALSE") invalid("CURTAINS", "TRUE or FALSE");
-    // TALL=TRUE: a window whose glass reaches down to the floor, a French window or a floor-to-ceiling pane.
+    // TALL=TRUE: a window whose glass reaches down to the floor; TALL=CEILING, up to the ceiling as well.
     const tall = stringValue(fields.TALL);
-    if (fields.TALL !== undefined && tall !== "TRUE" && tall !== "FALSE") invalid("TALL", "TRUE or FALSE: TRUE takes the glass down to the floor");
-    // A French window: WINDOW TALL=TRUE OPENING=INWARD|OUTWARD, its leaves swinging like a door's. LEAVES=2 (the
-    // default) is a pair, one on each jamb; LEAVES=1 is one leaf, hung on HINGE.
+    if (fields.TALL !== undefined && tall !== "TRUE" && tall !== "FALSE" && tall !== "CEILING") invalid("TALL", "TRUE, CEILING or FALSE: TRUE takes the glass down to the floor, CEILING from the floor up to the ceiling");
+    // GLASS=TRUE: a door whose leaves are glass.
+    const glass = stringValue(fields.GLASS);
+    if (fields.GLASS !== undefined && glass !== "TRUE" && glass !== "FALSE") invalid("GLASS", "TRUE or FALSE: TRUE makes the door's leaves glass");
+    // The old French window, WINDOW TALL=TRUE OPENING=INWARD|OUTWARD [LEAVES] [HINGE], is still read, so published
+    // plans stay as they are; check gives the glass DOOR to write instead (FRENCH_WINDOW_REPLACED).
     const leaves = scalar(fields.LEAVES);
     if (fields.LEAVES !== undefined && (!leaves || leaves.unit !== undefined || (leaves.value !== 1 && leaves.value !== 2))) {
-      invalid("LEAVES", keyword === "DOOR" ? "1 or 2: LEAVES=2 is a double door, a pair of leaves meeting in the middle; one leaf is the default" : "1 or 2: LEAVES=2 is a pair of leaves meeting in the middle, LEAVES=1 one leaf hung on HINGE");
+      invalid("LEAVES", keyword === "DOOR" ? "1 or 2: LEAVES=2 is a double door, a pair of leaves meeting in the middle; one leaf is the default" : "1 or 2; but only a DOOR opens: write DOOR with GLASS=TRUE, and LEAVES=2 for a pair");
     }
     if (keyword === "WINDOW") {
       const leafFields = ["OPENING", "LEAVES", "HINGE"].filter((field) => fields[field] !== undefined);
       if (leafFields.length > 0 && tall !== "TRUE") {
         const written = leafFields.join(" and ");
-        parser.error("CONFLICTING_PARAMETERS", `Only a WINDOW with TALL=TRUE opens like a door, as a French window: its leaves reach the floor and sweep it. A window with a sill opens over the sill, so it takes no ${written}. Write TALL=TRUE, or remove ${written}.`, keywordToken);
+        parser.error("CONFLICTING_PARAMETERS", `A WINDOW has no leaves to walk through, so it takes no ${written}: only a DOOR opens. Remove ${written}, and for a way out write DOOR with GLASS=TRUE on the same WALL; inside the window's OFFSET and WIDTH it is set into the window.`, keywordToken);
       } else if (leafFields.length > 0 && fields.OPENING === undefined) {
-        parser.error("MISSING_PARAMETER", `A WINDOW opens like a door only with OPENING: write OPENING=INWARD (into the room) or OPENING=OUTWARD, or remove ${leafFields.join(" and ")} to keep it fixed glass.`, keywordToken);
+        parser.error("MISSING_PARAMETER", `Only a DOOR opens: remove ${leafFields.join(" and ")} to keep the WINDOW as it is, or write DOOR with GLASS=TRUE and ${leafFields.join(" and ")} for glass that opens.`, keywordToken);
       } else if (fields.HINGE !== undefined && leaves?.value !== 1) {
-        parser.error("CONFLICTING_PARAMETERS", `A pair of leaves hangs one on each jamb, so HINGE needs LEAVES=1: write LEAVES=1 HINGE=${hinge ?? "LEFT"} for one leaf, or remove HINGE for a pair.`, keywordToken);
+        parser.error("CONFLICTING_PARAMETERS", `A pair of leaves hangs one on each jamb, so it takes no HINGE. Only a DOOR opens now: write DOOR with GLASS=TRUE HINGE=${hinge ?? "LEFT"} for one leaf, or GLASS=TRUE LEAVES=2 for a pair.`, keywordToken);
       }
     }
     // TYPE=SLIDING runs along the wall's face, POCKET into the wall; SECTIONAL|ROLLER|TILT is a garage door, which opens
@@ -827,6 +837,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (fields.SLIDE !== undefined && slide !== "START" && slide !== "END") {
       invalid("SLIDE", "START or END, the end of its wall the leaf slides toward to open: START toward the low X or Y end (OFFSET 0), END toward the high one");
     }
+    if (glass === "TRUE" && special && !sliding) parser.error("CONFLICTING_PARAMETERS", `DOOR TYPE=${doorType} is a garage door, whose panels are not glass, so it takes no GLASS. Remove GLASS, or write TYPE=HINGED or TYPE=SLIDING for a glass door.`, keywordToken);
     const written = (names: string[]): string => names.filter((field) => fields[field] !== undefined).join(" and ");
     if (special && !sliding) {
       const extra = written(["HINGE", "OPENING", "SLIDE", "LEAVES"]);
@@ -854,7 +865,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       hinge: hinge as "LEFT" | "RIGHT" | undefined,
       swing: swing as "INWARD" | "OUTWARD" | undefined,
       curtains: curtains === "TRUE" ? true : undefined,
-      ...(tall === "TRUE" ? { tall: true } : {}),
+      ...(tall === "TRUE" || tall === "CEILING" ? { tall: true } : {}),
+      ...(tall === "CEILING" ? { ceiling: true } : {}),
+      ...(glass === "TRUE" ? { glass: true } : {}),
       ...(leaves && (leaves.value === 1 || leaves.value === 2) ? { leaves: leaves.value as 1 | 2 } : {}),
       ...(special ? { doorType: doorType as OpeningDefinition["doorType"] } : {}),
       ...(slide === "START" || slide === "END" ? { slide } : {}),
