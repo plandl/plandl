@@ -1,6 +1,7 @@
 import { clipConvex, signedArea } from "./polygons.js";
 import { SLIDING_DOOR_REACH, DOOR_LEAF_THICKNESS } from "./defaults.js";
 import { openingInward } from "./half.js";
+import { spanAlong } from "./glazing.js";
 import { wallPoints } from "./resolve.js";
 import type { DoorSlide, Point, ResolvedOpening, ResolvedPlan } from "./types.js";
 
@@ -19,6 +20,23 @@ export interface SlidingLeaf {
   across: [number, number];
 }
 
+/** In a window's frame a leaf slides this far from the middle of the wall, clear of the frame round the glass, mm. */
+const FRAME_TRACK = 43;
+
+/**
+ * Whether a SLIDING door's leaves run in the frame of the tall window it is set into: the glass reaches beside the door
+ * as far as they slide, and the wall is thick enough to hold them. Else they run on the wall's face, as any other's do.
+ */
+export function slidesInFrame(door: ResolvedOpening, window: ResolvedOpening | undefined): boolean {
+  if (door.slide?.type !== "SLIDING" || !window?.tall || door.faces.inside + door.faces.outside < 2 * (FRAME_TRACK + DOOR_LEAF_THICKNESS)) return false;
+  return slidingLeaves(door).every((leaf) => {
+    const span = Math.hypot(door.end.x - door.start.x, door.end.y - door.start.y) || 1;
+    const at = (a: number): Point => ({ x: door.start.x + (door.end.x - door.start.x) * a / span, y: door.start.y + (door.end.y - door.start.y) * a / span });
+    const run = spanAlong(window, { start: at(leaf.open[0]), end: at(leaf.open[1]) });
+    return run !== undefined && run[0] >= -1 && run[1] <= window.width + 1 && !(window.doors ?? []).some(([low, high]) => Math.min(run[1], high) - Math.max(run[0], low) > 1);
+  });
+}
+
 /** The leaves of a SLIDING or POCKET door: one as wide as the opening, or with LEAVES=2 a pair half as wide each. */
 export function slidingLeaves(opening: ResolvedOpening): SlidingLeaf[] {
   const slide = opening.slide;
@@ -26,6 +44,7 @@ export function slidingLeaves(opening: ResolvedOpening): SlidingLeaf[] {
   const { inside, outside } = opening.faces;
   const middle = (inside - outside) / 2;
   const across: [number, number] = slide.type === "POCKET" ? [middle - DOOR_LEAF_THICKNESS / 2, middle + DOOR_LEAF_THICKNESS / 2]
+    : slide.inFrame ? slide.face === "OUTWARD" ? [middle - FRAME_TRACK - DOOR_LEAF_THICKNESS, middle - FRAME_TRACK] : [middle + FRAME_TRACK, middle + FRAME_TRACK + DOOR_LEAF_THICKNESS]
     : slide.face === "OUTWARD" ? [-outside - SLIDING_DOOR_REACH, -outside - SLIDING_DOOR_REACH + DOOR_LEAF_THICKNESS]
       : [inside + SLIDING_DOOR_REACH - DOOR_LEAF_THICKNESS, inside + SLIDING_DOOR_REACH];
   const ends: Array<"START" | "END"> = slide.to === "BOTH" ? ["START", "END"] : [slide.to];
@@ -84,6 +103,8 @@ export function slideRoom(plan: Pick<ResolvedPlan, "walls" | "openings">, openin
   for (const other of plan.openings) {
     if (!inLine(other)) continue;
     const [low, high] = [a(other.start), a(other.end)].sort((x, y) => x - y) as [number, number];
+    // A pocket is cut into wall. Beside a door set into a window there is glass, which a SLIDING leaf runs along.
+    if (slide.type === "POCKET" && other.type === "WINDOW" && low < -1 && high > 1) [free, stop] = [0, other];
     if (low < -1 || high < 1 || low >= free) continue;
     [free, stop] = [Math.max(0, low), other];
   }

@@ -318,7 +318,7 @@ export type DoorSwing = "INWARD" | "OUTWARD";
 export const DOOR_TYPES = ["HINGED", "SLIDING", "POCKET", "SECTIONAL", "ROLLER", "TILT"] as const;
 export type GarageDoorType = "SECTIONAL" | "ROLLER" | "TILT";
 export type SlidingDoorType = "SLIDING" | "POCKET";
-/** LEAVES: a door's or French window's one leaf, or its pair. */
+/** LEAVES: a door's one leaf, or its pair. */
 export type WindowLeaves = 1 | 2;
 /**
  * How a SLIDING or POCKET door opens: its leaf slides toward that end of its wall (START, the low X or Y end, or END),
@@ -329,6 +329,11 @@ export interface DoorSlide {
   type: SlidingDoorType;
   to: "START" | "END" | "BOTH";
   face?: DoorSwing;
+  /**
+   * Set into a tall window whose glass lies beside it as far as its leaves slide: they run in the window's frame, next
+   * to the glass, not on the wall's face.
+   */
+  inFrame?: true;
 }
 
 export interface OpeningDefinition extends DefinitionBase {
@@ -351,12 +356,15 @@ export interface OpeningDefinition extends DefinitionBase {
   slide?: FurnitureEnd;
   /** WINDOW CURTAINS=TRUE: curtains hang in front of the window and take floor. */
   curtains?: boolean;
-  /** WINDOW TALL=TRUE: the glass reaches down to the floor, with no sill and no wall under it. */
+  /** WINDOW TALL=TRUE or CEILING: the glass reaches down to the floor, with no sill and no wall under it. */
   tall?: boolean;
+  /** WINDOW TALL=CEILING: the glass reaches up to the ceiling too. */
+  ceiling?: boolean;
+  /** DOOR GLASS=TRUE: its leaves are glass. */
+  glass?: boolean;
   /**
-   * WINDOW TALL=TRUE with OPENING: a French window, whose glazed leaves swing like a door's. LEAVES=1 hangs one leaf (on
-   * HINGE), LEAVES=2, the default, a pair, one on each jamb. A DOOR has one leaf unless LEAVES=2. Only what was
-   * written.
+   * A DOOR has one leaf unless LEAVES=2. On a WINDOW, with TALL=TRUE and OPENING, the old French window, which a DOOR
+   * with GLASS=TRUE replaces: LEAVES=1 hangs one leaf (on HINGE), LEAVES=2, the default, a pair. Only what was written.
    */
   leaves?: WindowLeaves;
   /** CLEARANCE: how deep the clear floor in front of it is. 0 means none. */
@@ -744,14 +752,27 @@ export interface ResolvedOpening {
   faces: { inside: number; outside: number };
   /** Windows with CURTAINS=TRUE: the floor the curtains take, along the inner wall face. */
   curtains?: Point[];
-  /** WINDOW TALL=TRUE: the glass reaches down to the floor, and nothing may stand in front of it. */
+  /** WINDOW TALL=TRUE or CEILING: the glass reaches down to the floor, and nothing may stand in front of it. */
   tall?: true;
+  /** WINDOW TALL=CEILING: the glass reaches up to the ceiling too, over the heads of the doors set into it. */
+  ceiling?: true;
+  /** DOOR GLASS=TRUE: its leaves are glass. In a wall to the outside or a terrace it lets in daylight. */
+  glass?: true;
   /**
-   * A French window (WINDOW TALL=TRUE with OPENING): how many glazed leaves swing open like a door's, with `swing` the
-   * way they open and, for one leaf, `hinge` the jamb it hangs on. Omitted for a window that does not open. 2 for a
-   * double door (DOOR LEAVES=2); omitted for a door of one leaf.
+   * 2 for a double door (DOOR LEAVES=2); omitted for a door of one leaf. On a window, the old French window (TALL=TRUE
+   * with OPENING): how many glazed leaves swing open like a door's, with `swing` the way they open and, for one leaf,
+   * `hinge` the jamb it hangs on. Omitted for a window that does not open.
    */
   leaves?: WindowLeaves;
+  /** A window with doors set into it (see glazing.ts): where they stand, mm along it from `start`, in order. */
+  doors?: Array<[number, number]>;
+  /** A door set into a window: the WINDOW's line. */
+  inWindow?: number;
+  /**
+   * A door above the first storey with no floor outside it: a Juliet balcony. A guard stands across it and it leads
+   * nowhere, so it joins no spaces (`connections`).
+   */
+  drop?: true;
   /**
    * Doors and openings: a landing on each side that has a space. Windows: the floor in front, which only tall
    * furniture (TALL_FURNITURE) may not take, and no furniture at all in front of a TALL window.
