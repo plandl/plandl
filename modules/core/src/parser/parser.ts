@@ -88,7 +88,7 @@ const PLAN_HASH = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 function commandFields(command: string): { explicit: string[]; inferred: string[] } | undefined {
   if (command === "GRID") return { explicit: ["LINES_X", "LINES_Y"], inferred: ["OUTER_DIMENSIONS", "OUTER_AREA", "PERIMETER", "TOTAL_AREA"] };
   if (command === "STOREY") return { explicit: ["NAME", "LABEL", "HEIGHT"], inferred: ["ELEVATION", "AREA"] };
-  if (command === "ROOF") return { explicit: ["OVER", "TYPE", "PITCH", "OVERHANG", "DOWN", "GABLES"], inferred: [] };
+  if (command === "ROOF") return { explicit: ["OVER", "TYPE", "PITCH", "OVERHANG", "DOWN", "GABLES", "COVERS"], inferred: [] };
   if (command === "ROOM") return { explicit: ROOM_FIELDS, inferred: ROOM_INFERENCE };
   if (command === "TERRACE") return { explicit: TERRACE_FIELDS, inferred: ROOM_INFERENCE };
   if (command === "PLOT") return { explicit: ["NAME", "LABEL", "X", "Y", "FENCE", ...FENCE_SIDES], inferred: [] };
@@ -515,6 +515,12 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (fields.DOWN !== undefined && !["TOP", "BOTTOM", "LEFT", "RIGHT"].includes(down ?? "")) invalid("DOWN", `TOP, BOTTOM, LEFT, or RIGHT: the side the roof slopes down towards${compassHint(down)}`);
     const gables = stringArray(fields.GABLES);
     if (fields.GABLES !== undefined && !gables?.length) invalid("GABLES", "an array of walls, such as GABLES=[Living_LEFT,Bed2_RIGHT]");
+    // COVERS=[Terrace]: the storey's own roof carries on over these terraces.
+    const covers = stringArray(fields.COVERS);
+    if (fields.COVERS !== undefined && !covers?.length) invalid("COVERS", "an array of terraces, such as COVERS=[Terrace]: the terraces the house's roof carries on over");
+    if (over !== undefined && fields.COVERS !== undefined) {
+      parser.error("CONFLICTING_PARAMETERS", `ROOF OVER=${formatString(over)} takes no COVERS: OVER gives one terrace a roof of its own, and COVERS carries the house's roof on over terraces. Remove COVERS, or remove OVER to describe the house's roof.`, keywordToken);
+    }
     // Parameters that do not fit the type: say which to remove.
     const unfit = type === "FLAT" ? ["PITCH", "OVERHANG", "DOWN", "GABLES"] : type === "SHED" ? ["GABLES"] : ["DOWN"];
     const written = unfit.filter((field) => fields[field] !== undefined);
@@ -535,6 +541,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       ...(overhang ? { overhang } : {}),
       ...(down ? { down: down as WallSide } : {}),
       ...(gables ? { gables } : {}),
+      ...(covers ? { covers } : {}),
       inferred,
       location
     };
