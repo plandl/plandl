@@ -110,7 +110,8 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "POOL") return { explicit: [...FURNITURE_FIELDS, "STEPS"], inferred: ["DEPTH"] };
   if (command === "ISLAND") return { explicit: [...FURNITURE_FIELDS, "STOOLS", "SEATS"], inferred: ["DEPTH"] };
   if (command === "MIRROR") return { explicit: [...FURNITURE_FIELDS, "TALL"], inferred: ["DEPTH"] };
-  if (command === "TOILET" || command === "BIDET") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
+  if (command === "TOILET") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
+  if (command === "BIDET") return { explicit: [...FURNITURE_FIELDS, "TYPE", "BOXED"], inferred: ["DEPTH"] };
   if (command === "BENCH") return { explicit: [...FURNITURE_FIELDS, "TIERS"], inferred: ["DEPTH"] };
   // A TREE or BUSH is round, WIDTH across, so it takes no DEPTH; TYPE says what kind it is.
   if (command === "TREE" || command === "BUSH") return { explicit: [...FURNITURE_FIELDS.filter((field) => field !== "DEPTH"), "TYPE"], inferred: [] };
@@ -943,7 +944,13 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   if (fields.TYPE !== undefined && keyword === "BIDET" && !(BIDET_TYPES as readonly string[]).includes(bidetType ?? "")) {
     const named = BIDET_NAMES[bidetType ?? ""];
     const hint = named ? ` Write TYPE=${named} for ${named === "WALL_HUNG" ? "a bidet hung on its wall" : "a bidet that stands on the floor, or leave TYPE out"}.` : didYouMean(bidetType ?? "", BIDET_TYPES);
-    parser.error("INVALID_PARAMETER", "BIDET TYPE must be FLOOR_STANDING or WALL_HUNG: FLOOR_STANDING stands on its own foot (the default), WALL_HUNG hangs clear of the floor on a frame boxed in against its wall." + hint, keywordToken);
+    parser.error("INVALID_PARAMETER", "BIDET TYPE must be FLOOR_STANDING or WALL_HUNG: FLOOR_STANDING stands on its own foot (the default), WALL_HUNG hangs on its wall clear of the floor." + hint, keywordToken);
+  }
+  // BIDET TYPE=WALL_HUNG BOXED=TRUE: hung on a frame boxed in against the wall, in line with a wall-hung toilet's.
+  const boxed = stringValue(fields.BOXED);
+  if (fields.BOXED !== undefined && boxed !== "TRUE" && boxed !== "FALSE") invalid("BOXED", "TRUE or FALSE: TRUE hangs the bidet on a frame boxed in against the wall");
+  if (boxed === "TRUE" && bidetType !== "WALL_HUNG") {
+    parser.error("CONFLICTING_PARAMETERS", "BIDET BOXED=TRUE is the box a wall-hung bidet hangs on, and this one stands on the floor. Write TYPE=WALL_HUNG too, or remove BOXED=TRUE.", keywordToken);
   }
   // POOL STEPS=START|END: entry steps across that end of the pool; without it, a ladder.
   const steps = stringValue(fields.STEPS);
@@ -997,6 +1004,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     ...((keyword === "TREE" || keyword === "BUSH") && plantType && plantType !== "DECIDUOUS" ? { plantType: plantType as FurnitureDefinition["plantType"] } : {}),
     ...(toiletType === "SQUAT" ? { toiletType: "SQUAT" as const } : {}),
     ...(bidetType === "WALL_HUNG" ? { bidetType: "WALL_HUNG" as const } : {}),
+    ...(bidetType === "WALL_HUNG" && boxed === "TRUE" ? { boxed: true as const } : {}),
     ...(stools === "FRONT" || stools === "BACK" ? { stools } : {}),
     ...(seats ? { seats } : {}),
     ...(tiers ? { tiers: tiers.value } : {}),
