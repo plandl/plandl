@@ -156,10 +156,10 @@ test("its posts count as walls for furniture and doors, and a barbecue does not 
   );
   assert.deepEqual(found(porch, "CLEARANCE_BLOCKED"), [[
     "CLEARANCE_BLOCKED",
-    "The post on Porch_BOTTOM, 3.23m along stands by 0.01 m² in the 800mm landing on the Porch side of the door on Hall_BOTTOM (OFFSET 2400mm-3300mm). Move the DOOR along its wall so the post stands beside it: OFFSET 494mm more, or 527mm less."
+    "The post on Porch_BOTTOM, 3.23m along stands by 0.01 m² in the 800mm landing on the Porch side of the door on Hall_BOTTOM (OFFSET 2400mm-3300mm). Move the DOOR along its wall so the post stands beside it: OFFSET 444mm more, or 477mm less."
   ]]);
-  assert.deepEqual(found(porch.replace("OFFSET=2.4m", "OFFSET=2894mm"), "CLEARANCE_BLOCKED"), []);
-  assert.deepEqual(found(porch.replace("OFFSET=2.4m", "OFFSET=1873mm"), "CLEARANCE_BLOCKED"), []);
+  assert.deepEqual(found(porch.replace("OFFSET=2.4m", "OFFSET=2844mm"), "CLEARANCE_BLOCKED"), []);
+  assert.deepEqual(found(porch.replace("OFFSET=2.4m", "OFFSET=1923mm"), "CLEARANCE_BLOCKED"), []);
   // An open terrace takes a barbecue.
   assert.deepEqual(found(plan(...HOUSE, "BARBECUE WALL=Veranda_LEFT OFFSET=500mm PADDING=500mm WIDTH=600mm"), "MISPLACED_FIXTURE"), []);
 });

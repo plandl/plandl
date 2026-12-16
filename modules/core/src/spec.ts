@@ -7,6 +7,7 @@ import {
   DEFAULT_STOREY_HEIGHT,
   DOOR_FRAME,
   DOOR_LEAF_THICKNESS,
+  COFFEE_TABLE_GAP,
   DOUBLE_BED_WIDTH,
   BIDET,
   BIDET_SOURCE,
@@ -50,6 +51,8 @@ import {
   MIRROR_SOURCE,
   SQUAT_TOILET,
   SQUAT_TOILET_CLEARANCE,
+  STEP_OUT_WIDTH,
+  TABLE_PUSHED_AGAINST,
   SQUAT_TOILET_SOURCE,
   WARDROBE_WALL_GAP,
   WINDOW_CLEARANCE
@@ -304,7 +307,9 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   roomTypes: `ROOM TYPES
 - TYPE says what a room is for: ${MAIN_ROOM_TYPES.join(", ")}. CIRCULATION is a hall, landing or corridor.
 - TYPE is optional. check holds a typed room to its type's rules (the windows, fixtures and least size it needs, which
-  ${GUIDE_REF} lists); an untyped room gets only the geometric checks.`,
+  ${GUIDE_REF} lists); an untyped room gets only the geometric checks.
+- MERGE members with the same TYPE are one room: a bay of a BATHROOM shares its fixtures and its area. A member with
+  another TYPE is checked on its own.`,
 
   walls: `WALLS
 - DEFAULT sets the thickness of inner, bearing and outer walls for the whole plan; ${GUIDE_REF} gives the defaults.
@@ -648,7 +653,8 @@ ${roomRules(MAIN_ROOM_TYPES)}
 - A clearance is floor that must stay free for something to be used: the work aisle in front of a counter, room to
   pull out a chair, the landing at a door. No other furniture may stand in a clearance (CLEARANCE_BLOCKED), and a
   clearance may not run into a wall (CLEARANCE_INTO_WALL). Clearances may overlap each other: one aisle serves the
-  counters on both sides of it.
+  counters on both sides of it. A clearance ends at a wall: what stands behind the wall is not in it, except straight
+  through an OPENING.
 - Each furniture type has a standard clearance, measured from its footprint (for TABLE and DESK, from the top):
 ${clearanceTable(MAIN_FURNITURE)}
 - A shaped SHOWER keeps a smaller activity space in front of its entry instead of a strip along its whole front
@@ -661,13 +667,19 @@ ${showerTable}
   or nothing where a wall is nearer than that (PADDING behind the table, the free wall beyond an end). A ROUND or
   OVAL table keeps a ring round its top instead, as deep beside each side as that side's clearance; beside a side
   with none, the ring stops level with the top, so a round table may stand against its wall.
+- A rectangular TABLE's side without chairs may be pushed against another piece (within ${TABLE_PUSHED_AGAINST}mm), such as the end of
+  an ISLAND. A coffee table is a TABLE with CHAIRS=[]: it may stand in front of a TV_STAND, and in front of a SOFA or
+  ARMCHAIR at least ${COFFEE_TABLE_GAP}mm from it.
+- A straight SHOWER or BATHTUB needs ${STEP_OUT_WIDTH}mm of its front free, anywhere along it, not all of it: a basin may stand before
+  the rest.
 - An ISLAND keeps ${FURNITURE_CLEARANCES.ISLAND.depth}mm on both long sides, and ${ISLAND_SEATING_CLEARANCE}mm from the worktop's edge on the side with STOOLS.
 - A single BED (WIDTH under ${DOUBLE_BED_WIDTH}mm) keeps its side clearance on one end only: the one with more free wall
   beside it. Push it into a corner and it is used from its open side.
 - Kitchen units (CABINET, SINK, OVEN, COOKTOP, FRIDGE, DISHWASHER, WASHER) on perpendicular walls meet in the corner of an L
   and do not block each other's clearance; nor do two WARDROBEs (an L of rails in a walk-in wardrobe). Units facing
   each other across a galley do: keep 1m between them.
-- DOOR and OPENING keep a landing ${PASSAGE_CLEARANCE}mm deep and as wide as the opening on each side that has a space.
+- DOOR and OPENING keep a landing ${PASSAGE_CLEARANCE}mm deep on each side that has a space, as wide as the opening, or for a hinged
+  DOOR as its leaf (WIDTH - ${2 * DOOR_FRAME}mm).
   On the side a hinged DOOR swings into, the landing is at least as deep as the leaf is wide, so it covers the swing.
 - WINDOW keeps ${WINDOW_CLEARANCE}mm in front of it free of tall furniture (${TALL_FURNITURE.join(", ")}), to let in light and reach it.
   Low furniture such as a desk, a bed, a sofa, a TV stand or a counter may stand under a window, but not in front of a

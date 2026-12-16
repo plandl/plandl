@@ -292,12 +292,22 @@ export const BARBECUE_CLEARANCE = 600;
 export const TV_VIEWING_CLEARANCE = 1200;
 /** A bathroom or utility basin needs less room than a kitchen sink. */
 export const BASIN_CLEARANCE = 700;
-/** Beds at least this wide are doubles and need a clearance on both long sides. */
-export const DOUBLE_BED_WIDTH = 1200;
+/**
+ * Beds at least this wide are doubles and need a clearance on both long sides: the narrowest standard double is 1350mm
+ * (UK 4ft 6in, US full 54in). A 1200mm bed, a small double, is sold for one sleeper, or two now and then (Bensons for
+ * Beds, the National Bed Federation's Bed Advice), and may stand with its side against a wall. 1300mm lies between them.
+ */
+export const DOUBLE_BED_WIDTH = 1300;
 /** TABLE: one chair per this much WIDTH, on the front and on the back. */
 export const TABLE_CHAIR_SPACING = 650;
 /** TABLE without CHAIRS: a table at least this deep also seats one at each end. */
 export const TABLE_END_CHAIR_DEPTH = 700;
+/** A coffee table (a TABLE with CHAIRS=[]) stands at least this far from the SOFA or ARMCHAIR it serves, mm: the least of the 12-18in (305-457mm) furniture sellers' guides give (Wayfair), a rule of thumb, not a standard. */
+export const COFFEE_TABLE_GAP = 300;
+/** A table's side without chairs this close to another piece is pushed up against it, and nobody walks between them, mm. */
+export const TABLE_PUSHED_AGAINST = 50;
+/** SHOWER, BATHTUB with a straight front: this much of the front's width kept free is enough to step out, mm. */
+export const STEP_OUT_WIDTH = 700;
 /** TABLE SHAPE=OVAL written without DEPTH: how deep the oval is, mm. A ROUND table's DEPTH is its WIDTH. */
 export const OVAL_TABLE_DEPTH = 1000;
 
@@ -340,7 +350,7 @@ export const SQUAT_TOILET_CLEARANCE: Readonly<ClearanceRule> = Object.freeze({
 });
 
 export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>> = Object.freeze({
-  BED: { depth: 600, front: true, ends: "BED", reason: "at the foot and on both sides of a double bed (WIDTH 1200mm or more), to walk round it and make it; a single bed needs only the side with more free wall beside it, so its other side may stand against a wall" },
+  BED: { depth: 600, front: true, ends: "BED", reason: "at the foot and on both sides of a double bed (WIDTH 1300mm or more), to walk round it and make it; a single bed needs only the side with more free wall beside it, so its other side may stand against a wall" },
   DESK: { depth: 900, front: true, reason: "in front, to pull out the chair and stand up" },
   CABINET: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front: the kitchen work aisle" },
   WALL_CABINET: { depth: 0, front: false, reason: "none: it hangs on the wall over the worktop, and the base units under it keep the work aisle" },
@@ -351,13 +361,13 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   HOOD: { depth: 0, front: false, reason: "none: it hangs on the wall over the OVEN or COOKTOP, whose work aisle serves it" },
   SOFA: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
   ARMCHAIR: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
-  TV_STAND: { depth: TV_VIEWING_CLEARANCE, front: true, reason: "in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2-3m from the screen" },
-  TABLE: { depth: 1100, front: true, back: true, ends: true, walkway: 700, reason: "on every side of the top that has chairs: 750mm to pull a chair out and sit, and room to walk behind it (NKBA asks 44in, about 1100mm, to pass a seated diner); 700mm on a side without chairs, a walkway past it, unless a wall is nearer than that (CHAIRS=[FRONT,START,END] for a table against its wall); round a ROUND or OVAL top, a ring just as deep" },
+  TV_STAND: { depth: TV_VIEWING_CLEARANCE, front: true, reason: "in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2-3m from the screen; a coffee table (a TABLE with CHAIRS=[]) may stand there" },
+  TABLE: { depth: 1100, front: true, back: true, ends: true, walkway: 700, reason: "on every side of the top that has chairs: 750mm to pull a chair out and sit, and room to walk behind it (NKBA asks 44in, about 1100mm, to pass a seated diner); 700mm on a side without chairs, a walkway past it, unless a wall is nearer than that (CHAIRS=[FRONT,START,END] for a table against its wall) or the side is pushed against another piece; round a ROUND or OVAL top, a ring just as deep" },
   ISLAND: { depth: KITCHEN_CLEARANCE, front: true, back: true, reason: "on both long sides: the work aisles; 1100mm on the side with STOOLS, to sit and walk past behind the sitters (NKBA asks 44in)" },
   TOILET: { depth: 600, front: true, minWidth: 800, reason: `in front, at least 800mm wide, centred: the activity space; TYPE=SQUAT ${SQUAT_TOILET_CLEARANCE.depth}mm in front, and the 800mm runs back beside the pan to the wall, to squat with knees and elbows out` },
   BIDET: { depth: 600, front: true, minWidth: 800, beside: true, reason: "in front and beside it, 800mm wide, centred, from the wall to 600mm in front: room to sit astride it, facing its tap or away (US code asks 15in, 381mm, from its centreline to any fixture or wall and 21in, 533mm, in front; the NKBA 18in and 30in)" },
-  SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off; a shaped enclosure (QUADRANT, PENTAGON, CORNER, WALK_IN) keeps a smaller space in front of its entry instead" },
-  BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off; a corner bath (QUADRANT, PENTAGON) a 700x700mm square in front of the middle of its front, turned to face it" },
+  SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off: 700mm of its width free is enough; a shaped enclosure (QUADRANT, PENTAGON, CORNER, WALK_IN) keeps a smaller space in front of its entry instead" },
+  BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off: 700mm of its length free is enough; a corner bath (QUADRANT, PENTAGON) a 700x700mm square in front of the middle of its front, turned to face it" },
   WARDROBE: { depth: 900, front: true, reason: "in front, for the open doors and to stand at them" },
   MIRROR: { depth: 0, front: false, reason: "none: it hangs flat on the wall and takes no floor, so it hangs over a SINK (basin), a CABINET or a DESK, whose floor in front serves it" },
   HOOKS: { depth: HOOKS_CLEARANCE, front: true, reason: "in front: coats hang about 300mm out from the wall, and you stand in front of them to take one; a SHOE_BENCH or BENCH may stand under the hooks, on the same wall, and in this clearance" },
@@ -545,7 +555,7 @@ export const SHOWER_SHAPE_RULES: Readonly<Record<ShowerShape, ShowerShapeRule>> 
 
 /** A WARDROBE end this close to a wall, but not against it, leaves a gap too narrow to use; check warns below it, mm. */
 export const WARDROBE_WALL_GAP = 150;
-/** A door or doorless opening keeps a clear landing this deep on both sides, as wide as the opening, mm. */
+/** A door or doorless opening keeps a clear landing this deep on both sides, as wide as the opening, or for a hinged door as its leaf, mm. */
 export const PASSAGE_CLEARANCE = 800;
 /**
  * DOOR: the frame (jamb) on each side of the opening, along the wall, mm. A DOOR's WIDTH is the structural opening
