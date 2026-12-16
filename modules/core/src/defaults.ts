@@ -1,4 +1,4 @@
-import type { BidetType, FurnitureFace, FurnitureType, RoomType, ShowerShape, TableShape, ToiletType, WallDefaults } from "./types.js";
+import type { BidetType, FurnitureFace, FurnitureType, RoomType, ShowerShape, TableShape, TableType, ToiletType, WallDefaults } from "./types.js";
 
 export interface DefaultEntry {
   name: "INNER_THICKNESS" | "BEARING_THICKNESS" | "OUTER_THICKNESS";
@@ -78,7 +78,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   SOFA: "1800-2600mm; a CORNER or CHAISE sofa 2400-3000mm",
   ARMCHAIR: "800-950mm",
   TV_STAND: "1200-2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen",
-  TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep; CHAIRS lists the sides; SHAPE=ROUND 900-1500mm across, SHAPE=OVAL 1600-2400mm long",
+  TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep; CHAIRS lists the sides; SHAPE=ROUND 900-1500mm across, SHAPE=OVAL 1600-2400mm long; TYPE=COFFEE, a low table for a sofa, 900-1400mm wide and 600mm deep",
   ISLAND: "1200-2000mm; with STOOLS, 600mm of WIDTH a stool",
   TOILET: "400-600mm; a wall-hung one and the boxed-in frame that holds it take 690mm too; TYPE=SQUAT a squat pan 400-450mm wide and 530-630mm long (IS 2556 Orissa pans 580 x 440 and 630 x 450mm), drawn about 100mm off its wall",
   BIDET: "350-370mm; a floor-standing one reaches 550-580mm from its wall, TYPE=WALL_HUNG 530-540mm, or 690mm with the box BOXED=TRUE puts behind it (Duravit, Ideal Standard, Laufen, Roca; Geberit and Grohe frames); usually beside the TOILET",
@@ -302,7 +302,14 @@ export const DOUBLE_BED_WIDTH = 1300;
 export const TABLE_CHAIR_SPACING = 650;
 /** TABLE without CHAIRS: a table at least this deep also seats one at each end. */
 export const TABLE_END_CHAIR_DEPTH = 700;
-/** A coffee table (a TABLE with CHAIRS=[]) stands at least this far from the SOFA or ARMCHAIR it serves, mm: our lower limit, a little under the 14-18in (356-457mm) Homes & Gardens suggests, a rule of thumb, not a standard. */
+/**
+ * TABLE TYPE=COFFEE: a low table for a sofa, without chairs. `depth` is its DEPTH when none is written, an oval one's
+ * too, and `width` a common WIDTH for a tool that places one. Guides make it 18-30in deep (457-762mm: World Market,
+ * Castlery) and about two-thirds of its sofa's length; IKEA's rectangular ones are 900 x 550 to 1300 x 650mm, its round
+ * ones 700 and 750mm across, its oval ones 1100 x 680 and 1800 x 590mm. Its height is COFFEE_TABLE_HEIGHT.
+ */
+export const COFFEE_TABLE = Object.freeze({ width: 1100, depth: 600 });
+/** A coffee table (TYPE=COFFEE, or a TABLE with CHAIRS=[]) stands at least this far from the SOFA or ARMCHAIR it serves, mm: our lower limit, a little under the 14-18in (356-457mm) Homes & Gardens suggests, a rule of thumb, not a standard. */
 export const COFFEE_TABLE_GAP = 300;
 /** A table's side without chairs this close to another piece is pushed up against it, and nobody walks between them, mm. */
 export const TABLE_PUSHED_AGAINST = 50;
@@ -367,7 +374,7 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   HOOD: { depth: 0, front: false, reason: "none: it hangs on the wall over the OVEN or COOKTOP, whose work aisle serves it" },
   SOFA: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
   ARMCHAIR: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
-  TV_STAND: { depth: TV_VIEWING_CLEARANCE, front: true, reason: "in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2-3m from the screen; a coffee table (a TABLE with CHAIRS=[]) may stand there" },
+  TV_STAND: { depth: TV_VIEWING_CLEARANCE, front: true, reason: "in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2-3m from the screen; a coffee table (TABLE TYPE=COFFEE) may stand there" },
   TABLE: { depth: 1100, front: true, back: true, ends: true, walkway: 700, reason: "on every side of the top that has chairs: 750mm to pull a chair out and sit, and room to walk behind it (NKBA asks 44in, about 1100mm, to pass a seated diner); 700mm on a side without chairs, a walkway past it, unless a wall is nearer than that (CHAIRS=[FRONT,START,END] for a table against its wall) or the side is pushed against another piece; round a ROUND or OVAL top, a ring just as deep" },
   ISLAND: { depth: KITCHEN_CLEARANCE, front: true, back: true, reason: "on both long sides: the work aisles; 1100mm on the side with STOOLS, to sit and walk past behind the sitters (NKBA asks 44in)" },
   TOILET: { depth: 600, front: true, minWidth: 800, reason: `in front, at least 800mm wide, centred: the activity space; TYPE=SQUAT ${SQUAT_TOILET_CLEARANCE.depth}mm in front, and the 800mm runs back beside the pan to the wall, to squat with knees and elbows out` },
@@ -435,10 +442,13 @@ export function lowerTiersDepth(tiers: number): number {
 
 /**
  * A piece's DEPTH when none is written: FURNITURE_DEPTHS, for a bench in tiers the depth of all its tiers, and for a
- * wall-hung bidet its own, with the box behind a BOXED one.
+ * wall-hung bidet its own, with the box behind a BOXED one. For a coffee table it is COFFEE_TABLE.depth, and for any
+ * other OVAL table OVAL_TABLE_DEPTH; a ROUND one is as deep as it is wide.
  */
-export function defaultDepth(type: FurnitureType, tiers = 1, bidet: { bidetType?: BidetType; boxed?: boolean } = {}): number {
-  if (type === "BIDET" && bidet.bidetType === "WALL_HUNG") return BIDET.hungDepth + (bidet.boxed ? BIDET.frame.depth : 0);
+export function defaultDepth(type: FurnitureType, tiers = 1, kind: { bidetType?: BidetType; boxed?: boolean; tableType?: TableType; shape?: TableShape } = {}): number {
+  if (type === "BIDET" && kind.bidetType === "WALL_HUNG") return BIDET.hungDepth + (kind.boxed ? BIDET.frame.depth : 0);
+  if (type === "TABLE" && kind.tableType === "COFFEE") return COFFEE_TABLE.depth;
+  if (type === "TABLE" && kind.shape === "OVAL") return OVAL_TABLE_DEPTH;
   return type === "BENCH" && tiers > 1 ? SAUNA_BENCH.upper + lowerTiersDepth(tiers) : FURNITURE_DEPTHS[type];
 }
 

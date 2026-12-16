@@ -54,6 +54,10 @@ ${example}`,
 ROOM NAME=Nook X=[0,1] Y=[0,1]
 DOOR WALL=Nook_TOP OFFSET=200mm WIDTH=900mm
 ${example}`,
+  "SOFA WALL=Living_TOP OFFSET=1m WIDTH=2.2m": (example) => `GRID LINES_X=[5m] LINES_Y=[4m]
+ROOM NAME=Living X=[0,1] Y=[0,1]
+DOOR WALL=Living_BOTTOM OFFSET=200mm WIDTH=900mm
+${example}`,
   "ISLAND WALL=Kitchen_LEFT OFFSET=1.5m PADDING=1.6m WIDTH=1.8m STOOLS=FRONT": (example) => `${kitchen}
 CABINET WALL=Kitchen_LEFT OFFSET=1.5m WIDTH=1.8m
 ${example}`,
