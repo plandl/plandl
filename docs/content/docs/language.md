@@ -6,8 +6,20 @@ weight: 4
 ---
 
 {{< callout type="info" >}}
-This page describes **PlanDL 1.0 (work in progress)**. Version 1.0 is a draft: features are still being added, and a rule may still change before 1.0 is released. When one does, `plandl check` says what to write instead. [Why 1.0 is a work in progress](../../blog/plandl-1-0/). The same language in one plain-text file, for an agent's prompt: [spec.txt](../../spec.txt).
+This page describes **PlanDL 1.0 (work in progress)**. Version 1.0 is a draft: features are still being added, and a rule may still change before 1.0 is released. When one does, `plandl check` says what to write instead. [Why 1.0 is a work in progress](../../blog/plandl-1-0/). The same language in plain text, for an agent's prompt: [spec.txt](../../spec.txt), and [addons.txt](../../addons.txt) for the add-ons.
 {{< /callout >}}
+
+## Add-ons
+
+Most of this page is the main language: everything an ordinary home is written with, and all that [spec.txt](../../spec.txt) holds. The rest are add-ons, described in [addons.txt](../../addons.txt):
+
+- [roofs](#roofs) and [covered terraces](#covered-terraces): `ROOF`, `ROOF OVER`;
+- [carports](#carports), [garages and garage doors](#garages-and-garage-doors), and cars: `TERRACE TYPE=CARPORT`, `ROOM TYPE=GARAGE`, `DOOR TYPE=SECTIONAL|ROLLER|TILT`, `CAR`;
+- [swimming pools](#swimming-pools): `POOL`;
+- [plots, fences, gates, and walkways](#gardens-the-plot-its-fence-gates-and-walkways), and [plants and barbecues](#gardens-trees-bushes-flowers-and-barbecues): `PLOT`, `GATE`, `WALKWAY`, `TREE`, `BUSH`, `FLOWERS`, `BARBECUE`;
+- [plans placed on a site](#placing-plans): `PLAN HASH=`.
+
+Nothing in a plan turns an add-on on: the compiler reads and checks its lines like any other. The split is for agents, whose prompt is shorter without what most homes do not use.
 
 ## Version
 

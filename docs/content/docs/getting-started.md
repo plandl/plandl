@@ -11,7 +11,7 @@ The [`plandl` package](https://www.npmjs.com/package/plandl) needs Node.js 18 or
 
 ```sh
 npx plandl spec                         # the core: syntax, every line, essentials, workflow, index of sections
-npx plandl spec storeys-stairs          # one section; spec --all prints everything
+npx plandl spec storeys-stairs          # one section; spec --main prints the main specification, --all the add-ons too
 npx plandl check house.plandl
 npx plandl png house.plandl            # writes house.png
 npx plandl compile house.plandl -o house.svg
