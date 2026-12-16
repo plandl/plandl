@@ -21,7 +21,7 @@ A main bedroom, a single bedroom and a walk-in wardrobe off one hall, with **Cle
 
 **The main bedroom** has a 1.6 m double bed with its headboard on the top wall and `NIGHTSTANDS=BOTH`, a 450 mm nightstand each side, beyond its `WIDTH`. A double bed keeps 600 mm at its foot and on both sides, to walk round it and make it. The wardrobe runs right to the side wall; an end that stops less than 150 mm short of a wall is `WARDROBE_WALL_GAP`. A full-length mirror, `MIRROR ... TALL=TRUE`, hangs 300 mm to 2 m up by the door.
 
-**The single bedroom** has a 900 mm bed against the outer wall: a bed under 1.2 m wide needs its clear floor on one side only, the side with more free wall. Its desk draws a chair in front and keeps 900 mm to pull it out.
+**The single bedroom** has a 900 mm bed against the outer wall: a bed under 1.3 m wide needs its clear floor on one side only, the side with more free wall. Its desk draws a chair in front and keeps 900 mm to pull it out.
 
 **The walk-in wardrobe** has two wardrobes on walls that meet in the corner, an L of rails; they share the corner without blocking each other.
 

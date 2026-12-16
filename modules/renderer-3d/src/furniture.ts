@@ -1,6 +1,7 @@
 import {
   attachedParts,
   CHAIR_SEAT_HEIGHT,
+  DOUBLE_BED_WIDTH,
   FURNITURE_DEFAULT_WIDTHS,
   FURNITURE_DEPTHS,
   FURNITURE_HEIGHTS,
@@ -208,7 +209,7 @@ function bed(frame: LocalFrame, H: number): Part[] {
     frame.box("soft", -12, D * 0.34, W + 12, D + 12, H - 110, H, rounded(45)),
     frame.box("wood", 0, 0, W, 60, 120, 950, rounded(20))
   ];
-  const pillows = W >= 1200 ? 2 : 1;
+  const pillows = W >= DOUBLE_BED_WIDTH ? 2 : 1;
   const gap = 60;
   const pillow = (W - 2 * 90 - (pillows - 1) * gap) / pillows;
   for (let index = 0; index < pillows; index += 1) {

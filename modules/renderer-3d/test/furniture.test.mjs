@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parsePlan } from "@plandl/core/internal";
-import { islandStools, resolvePlan, STOOL_SEAT_HEIGHT, tableChairs, tableGeometry } from "@plandl/core/internal";
+import { DOUBLE_BED_WIDTH, islandStools, resolvePlan, STOOL_SEAT_HEIGHT, tableChairs, tableGeometry } from "@plandl/core/internal";
 import { area, buildScene } from "@plandl/3d";
 import { ellipsoid, loft, roller, rounded, shaped } from "../dist/mesh.js";
 import { car } from "../dist/car.js";
@@ -396,4 +396,14 @@ test("while walking a garage door is up under its head", () => {
     assert.ok(solid?.open?.length > 0);
     for (const part of solid.open) assert.ok(part.bottom >= solid.top - 1, `open at ${part.bottom}, the head at ${solid.top}`);
   }
+});
+
+test("a bed has two pillows from the width check counts as a double", () => {
+  const pillows = (width) => {
+    const scene = buildScene(load(`VERSION 1.0\nGRID LINES_X=[5m] LINES_Y=[5m]\nROOM NAME=Room X=[0,1] Y=[0,1]\nDOOR BETWEEN=[OUTSIDE,Room] SIDE=BOTTOM WIDTH=900mm\nBED WALL=Room_TOP OFFSET=1m WIDTH=${width}mm`));
+    const bed = scene.solids.find((solid) => solid.type === "BED" || solid.kind === "BED" || solid.furniture === "BED") ?? scene.solids.find((solid) => solid.parts?.filter((part) => part.material === "linen").length >= 2);
+    // The mattress is linen too.
+    return bed.parts.filter((part) => part.material === "linen").length - 1;
+  };
+  assert.deepEqual([DOUBLE_BED_WIDTH - 1, DOUBLE_BED_WIDTH].map(pillows), [1, 2]);
 });

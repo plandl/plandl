@@ -15,6 +15,7 @@ import {
   TREE_TRUNK,
   NIGHTSTAND_WIDTH,
   OVAL_TABLE_DEPTH,
+  doorFrame,
   doorLeafWidth,
   PASSAGE_CLEARANCE,
   ROOF_OVERHANG,
@@ -1814,16 +1815,19 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       : horizontal ? { x: 1, y: 0 } : { x: 0, y: 1 };
     const inward = openingInward(opening);
     // A door's leaf sweeps as far as the leaf is wide, so the landing on the side it swings into reaches at least that far.
-    const leaf = opening.type === "DOOR" && !opening.overhead && !opening.slide ? doorLeafWidth(opening.width) / (opening.leaves ?? 1) : 0;
+    const hinged = opening.type === "DOOR" && !opening.overhead && !opening.slide;
+    const leaf = hinged ? doorLeafWidth(opening.width) / (opening.leaves ?? 1) : 0;
+    // Nobody walks through a door's frame: a hinged door's landing is as wide as the way through, between its jambs.
+    const jamb = hinged ? doorFrame(opening.width) : 0;
     const front = opening.swing === "OUTWARD" ? depth : Math.max(depth, leaf);
     const back = opening.swing === "OUTWARD" ? Math.max(depth, leaf) : depth;
-    opening.clearance.push({ where: "FRONT", depth: front, area: wallRectangle(opening.start, along, inward, 0, span, inside, inside + front) });
+    opening.clearance.push({ where: "FRONT", depth: front, area: wallRectangle(opening.start, along, inward, jamb, span - jamb, inside, inside + front) });
     // Doors and openings lead somewhere: keep a landing on the far side too, when a space is there.
     const beyond = hosts.some((wall) => wall.rooms.some((name) => name !== opening.component && spaceByName.get(name)?.compound !== space?.compound));
     if (opening.type !== "WINDOW" && beyond) {
       const away = { x: -inward.x, y: -inward.y };
-      const near = (point: Point): Point => ({ x: point.x + away.x * outside, y: point.y + away.y * outside });
-      opening.clearance.push({ where: "BACK", depth: back, area: edgeRectangle(near(opening.start), near(opening.end), away, back) });
+      const near = (a: number): Point => ({ x: opening.start.x + along.x * a + away.x * outside, y: opening.start.y + along.y * a + away.y * outside });
+      opening.clearance.push({ where: "BACK", depth: back, area: edgeRectangle(near(jamb), near(span - jamb), away, back) });
     }
   };
 

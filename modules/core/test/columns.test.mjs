@@ -80,7 +80,8 @@ test("a door's landing covers its swing; with a shallower CLEARANCE its leaf is 
   const door = (offset, rest) => warnings(`VERSION 1.0\nGRID LINES_X=[4m,8m] LINES_Y=[700mm,8m]\nBEARING X=[1]\nROOM NAME=A X=[0,2] Y=[0,2]\nCOLUMN X=1 Y=1\nDOOR WALL=A_BOTTOM OFFSET=${offset}mm ${rest}`);
   const landing = door(3800, "WIDTH=1m");
   assert.equal(landing.length, 1);
-  assert.match(landing[0], /CLEARANCE_BLOCKED The column .* landing on the A side .*OFFSET 275mm more, or 975mm less\.$/);
+  assert.match(landing[0], /CLEARANCE_BLOCKED The column .* landing on the A side .*OFFSET 225mm more, or 925mm less\.$/);
+  assert.deepEqual([...door(4025, "WIDTH=1m"), ...door(2875, "WIDTH=1m")], []);
   for (const [width, less] of [["WIDTH=1m", 975], ["WIDTH=1.6m LEAVES=2", 1575]]) {
     const leaf = door(3800, `${width} CLEARANCE=0mm`);
     assert.equal(leaf.length, 1, width);

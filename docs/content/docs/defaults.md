@@ -143,17 +143,17 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 
 | Command | Clearance | Where |
 |---|---:|---|
-| `BED` | 600mm | at the foot and on both sides of a double bed (`WIDTH` 1200mm or more), with both foot corners; a single bed only on the side with more free wall beside it, with that foot corner |
+| `BED` | 600mm | at the foot and on both sides of a double bed (`WIDTH` 1300mm or more), with both foot corners; a single bed only on the side with more free wall beside it, with that foot corner |
 | `DESK` | 900mm | in front, to pull out the chair |
 | `CABINET`, `OVEN`, `COOKTOP`, `FRIDGE`, `DISHWASHER` | 1000mm | in front: the kitchen work aisle and open doors |
 | `SINK` | 1000mm | in front; 700mm for a basin in a `BATHROOM`, `WC`, or `UTILITY` room |
-| `SOFA`, `ARMCHAIR` | 600mm | in front |
-| `TV_STAND` | 1200mm | in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2–3m away |
-| `TABLE` | 1100mm | on every side of the top that has chairs (`CHAIRS`), to pull a chair out and walk behind it; 700mm on a side without chairs, or none where a wall is nearer than that; the corners too; round a `ROUND` or `OVAL` top, a ring just as deep |
+| `SOFA`, `ARMCHAIR` | 600mm | in front; a coffee table (a `TABLE` with `CHAIRS=[]`) may stand there, at least 300mm away |
+| `TV_STAND` | 1200mm | in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2–3m away. A coffee table (a `TABLE` with `CHAIRS=[]`) may stand there |
+| `TABLE` | 1100mm | on every side of the top that has chairs (`CHAIRS`), to pull a chair out and walk behind it; 700mm on a side without chairs, or none where a wall is nearer than that or the side is pushed against another piece (within 50mm); the corners too; round a `ROUND` or `OVAL` top, a ring just as deep |
 | `ISLAND` | 1000mm | on both long sides: the work aisles; 1100mm on the side with `STOOLS`, to sit and walk past behind the stools (NKBA asks 44in) |
 | `TOILET` | 600mm | in front, at least 800mm wide and centred; `TYPE=SQUAT` 500mm in front, and the 800mm runs back beside the pan to the wall |
 | `BIDET` | 600mm | in front and beside it, 800mm wide and centred, from the wall to 600mm in front, to sit astride it |
-| `SHOWER`, `BATHTUB` | 700mm | in front, to step out and dry off; a shaped shower keeps the smaller space below instead, and a corner bath a 700×700mm square in front of the middle of its front, turned to face it |
+| `SHOWER`, `BATHTUB` | 700mm | in front, to step out and dry off; 700mm of its width free, anywhere along it, is enough; a shaped shower keeps the smaller space below instead, and a corner bath a 700×700mm square in front of the middle of its front, turned to face it |
 | `WARDROBE` | 900mm | in front, for the open doors |
 | `WALL_CABINET`, `HOOD` | none | they hang on the wall over the worktop and the hob, whose work aisle serves them; they may hang in any clearance but a door's landing |
 | `MIRROR` | none | it hangs flat on the wall and takes no floor, so it hangs over a `SINK` (basin), a `CABINET` or a `DESK`, and in any clearance |
@@ -167,8 +167,14 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `POOL` | 1200mm | a deck on the front and at both ends, with the front corners; none behind it, so it may stand against a wall or at the edge of a terrace |
 | `TREE`, `BUSH`, `FLOWERS` | none | a tree's crown is overhead and only its 400mm trunk stands on the ground, so furniture may stand under it, but not a `BARBECUE` |
 | `BARBECUE` | 600mm | on every side, with the corners: anything that burns keeps away, a house wall, a bush or a tree's crown included, and the cook stands in front |
-| `DOOR`, `OPENING` | 800mm | on each side that has a space, as wide as the opening; on the side a door swings into, at least as deep as the leaf is wide (`WIDTH` − 100mm, half that for `LEAVES=2`), so it covers the swing; a `SLIDING` or `POCKET` door does not swing; a car may stand in a garage door's landing |
+| `DOOR`, `OPENING` | 800mm | on each side that has a space, as wide as the opening, or for a hinged door as the way through between its jambs (`WIDTH` − 100mm); on the side a door swings into, at least as deep as the leaf is wide (`WIDTH` − 100mm, half that for `LEAVES=2`), so it covers the swing; a `SLIDING` or `POCKET` door does not swing; a car may stand in a garage door's landing |
 | `WINDOW` | 600mm | in front, kept free of tall furniture (`WARDROBE`, `FRIDGE`) and `HOOKS` only; of all furniture for a tall window (`TALL=TRUE` or `CEILING`). With a door set into it, only in front of the glass beside the door |
+
+### Double beds and coffee tables
+
+A bed counts as a double from 1300mm. The narrowest standard double is 1350mm wide (4 ft 6 in in the UK, 54 in in the US). A 1200mm small double is sold for one sleeper, or [for two now and then](https://bedadvice.co.uk/bed-talk/bed-sizes-uk-bed-and-mattress-size-guide/), so one side may stand against a wall. If two people share yours, leave 600mm on both sides yourself: `plandl check` will not ask for it.
+
+A coffee table keeps at least 300mm from its sofa or armchair. Furniture sellers' guides give [12–18 in](https://www.wayfair.com/sca/ideas-and-advice/rooms/coffee-table-size-guide-T1084) (305–457mm): nearer is cramped, farther is hard to reach. It is a rule of thumb, not a standard.
 
 ### Shaped showers
 
