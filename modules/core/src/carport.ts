@@ -1,6 +1,6 @@
 import { CARPORT_POST, CARPORT_POST_SPACING } from "./defaults.js";
 import { outlineHolds } from "./outline.js";
-import type { Point, ResolvedCarport, ResolvedRoom } from "./types.js";
+import type { Point, ResolvedCarport, ResolvedColumn, ResolvedRoom } from "./types.js";
 
 const EPSILON = 1e-7;
 
@@ -22,6 +22,12 @@ interface Run extends Edge {
   pieces: Edge[];
 }
 
+/** A COLUMN on the storey, and how far the ground reaches past its two grid lines (an outer wall's outer part), mm. */
+export interface FrameColumn {
+  column: ResolvedColumn;
+  reach: { x: number; y: number };
+}
+
 function point(edge: { horizontal: boolean; fixed: number }, along: number): Point {
   return edge.horizontal ? { x: along, y: edge.fixed } : { x: edge.fixed, y: along };
 }
@@ -35,9 +41,11 @@ function samePoint(a: Point, b: Point): boolean {
  * of its members' ground (their outlines, which reach past the grid lines as the outer walls do), less those between
  * two members. An open edge, one not against a wall of the building, carries posts: at each end, unless a wall of the
  * building meets it there and carries the roof, and evenly between, so no span is longer than `spacing`
- * (CARPORT_POST_SPACING for a carport, TERRACE_POST_SPACING for a covered terrace).
+ * (CARPORT_POST_SPACING for a carport, TERRACE_POST_SPACING for a covered terrace). The plan's own COLUMNs come first:
+ * an edge with a column on its grid line rests on its columns, with no posts between, and a column at a corner stands
+ * there in place of the post.
  */
-export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_POST_SPACING): ResolvedCarport {
+export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_POST_SPACING, columns: FrameColumn[] = []): ResolvedCarport {
   const edges: Edge[] = [];
   for (const member of members) {
     for (const edge of member.outline?.edges ?? []) {
@@ -77,6 +85,19 @@ export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_
   const wallEnds = edges.filter((edge) => !edge.open).flatMap((edge) => [point(edge, edge.from), point(edge, edge.to)]);
   const held = (run: Run, along: number): boolean => wallEnds.some((end) => samePoint(end, point(run, along)));
 
+  // The columns on a run's grid line, which the run lies on or, facing the open, a little outside.
+  const columnsOn = (run: Run): Array<{ at: number; half: number; reach: number }> => columns.flatMap(({ column, reach }) => {
+    const { x, y } = column.at;
+    const [at, across, half, along, past] = run.horizontal
+      ? [x, y, column.width / 2, reach.x, reach.y]
+      : [y, x, column.depth / 2, reach.y, reach.x];
+    const inside = (across - run.fixed) * run.inward;
+    if (inside < -EPSILON || inside > past + EPSILON || at < run.from - along - EPSILON || at > run.to + along + EPSILON) return [];
+    // Past an end the house wall holds, it stands in that wall and carries nothing here.
+    if ((at < run.from - EPSILON && held(run, run.from)) || (at > run.to + EPSILON && held(run, run.to))) return [];
+    return [{ at, half, reach: along }];
+  });
+
   const covered = (at: Point): boolean => members.some((member) => member.outline !== undefined && outlineHolds(member.outline, at, -EPSILON));
   // A corner post stands in the corner's one quadrant on the carport's floor, or at an inside corner (an L-shaped
   // compound) in the quadrant diagonally opposite the notch, so it touches both edges whichever way the plan is turned.
@@ -91,12 +112,18 @@ export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_
   const spans: Array<{ run: Run; low: number; high: number }> = [];
   for (const run of runs) {
     const length = run.to - run.from;
-    const count = Math.max(1, Math.ceil(length / spacing - EPSILON));
+    const carrying = columnsOn(run);
+    const stands = (along: number): boolean => carrying.some(({ at, reach }) => Math.abs(at - along) <= reach + EPSILON);
+    for (const { at, half } of carrying) {
+      if (Math.min(at + half, run.to) - Math.max(at - half, run.from) > EPSILON) spans.push({ run, low: at - half, high: at + half });
+    }
+    const count = carrying.length > 0 ? 1 : Math.max(1, Math.ceil(length / spacing - EPSILON));
     const size = Math.min(CARPORT_POST, length);
     for (let index = 0; index <= count; index += 1) {
       if (index === 0 && held(run, run.from)) continue;
       if (index === count && held(run, run.to)) continue;
       const along = run.from + length * index / count;
+      if (stands(along)) continue;
       const end = index === 0 || index === count;
       const quadrant = end ? cornerQuadrant(point(run, along)) : undefined;
       // A post along an edge is centred on its place and stands inside it; one at a corner fills the corner.
@@ -122,7 +149,7 @@ export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_
       ]);
     }
   }
-  // The way in: the longest clear gap between posts, or a post and the end of its run, along an edge to the outside.
+  // The way in: the longest clear gap between posts and columns, or one and the end of its run, along an edge to the outside.
   let entry = 0;
   for (const run of runs) {
     if (!run.outside) continue;

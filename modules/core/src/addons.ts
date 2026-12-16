@@ -110,7 +110,11 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   the terrace's ground. FLAT takes no PITCH, OVERHANG or DOWN; HIP and GABLE no DOWN; none takes GABLES.
 - The roof covers the terrace's ground (see WALLS) and stands on ${CARPORT_POST}mm posts along its open edges, as a carport's: one at each
   end of an open edge, except where a wall of the house meets it and carries the roof, and more between them so no
-  span is over ${TERRACE_POST_SPACING / 1000}m. Drawings shade the covered ground, dash its open edges (or the roof's edge, with OVERHANG)
+  span is over ${TERRACE_POST_SPACING / 1000}m. Your own columns replace them: an open edge with a COLUMN on its grid line rests on its columns,
+  however far apart, and gets a post only at an end with neither a column nor a wall:
+    BEARING Y=[0]
+    COLUMN X=2 Y=0                             # a corner of the Pavilion: a column, and no post
+  Drawings shade the covered ground, dash its open edges (or the roof's edge, with OVERHANG)
   and show the posts. A post is as solid as a wall for furniture, doors and their clearances: one in a door's landing or
   a furniture clearance is CLEARANCE_BLOCKED, which gives the OFFSET that moves the door or the furniture so the post
   stands beside it.
@@ -136,7 +140,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     DOOR BETWEEN=[Carport,Hall] WIDTH=900mm AT=END
     CAR WALL=Carport_TOP OFFSET=1m PADDING=700mm WIDTH=1800mm
 - Its roof covers its ground (see WALLS) and stands on ${CARPORT_POST}mm posts inside the ground's open edges: one at each end of an open edge, except where a wall of the
-  building meets it and carries the roof, and more between them so no span is over ${CARPORT_POST_SPACING / 1000}m. Drawings show the open
+  building meets it and carries the roof, and more between them so no span is over ${CARPORT_POST_SPACING / 1000}m. COLUMNs on an edge replace its posts, as under a ROOF OVER. Drawings show the open
   edges dashed (the roof's edge overhead) and the posts. A post in a clearance or under furniture is CLEARANCE_BLOCKED
   or FURNITURE_OVERLAP.
 - A carport needs at least ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m inside for one car, measured on its ground (CARPORT_TOO_SMALL), an edge to the outside with

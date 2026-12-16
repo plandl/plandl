@@ -327,7 +327,7 @@ A `TERRACE ... TYPE=CARPORT` for one car should be at least 3.0 × 5.5 m inside,
 | Least inside size | 3.0 × 5.5m | one 1.8m car with room to open its doors, and 4.7m long with room to walk round its nose (`CARPORT_TOO_SMALL`) |
 | Way in | 2400mm | clear between posts on an edge to the outside: a 2.4m parking bay; single garage doors are 2.25–2.4m (`CARPORT_NO_ENTRY`) |
 | Post | 120mm square | inside the carport, flush with the edges of its ground: a timber post, a steel one is about 100mm |
-| Post spacing | 6000mm at most | a post at each end of an open edge, and more between on longer edges: a single carport up to 6m long stands on four corner posts |
+| Post spacing | 6000mm at most | a post at each end of an open edge, and more between on longer edges: a single carport up to 6m long stands on four corner posts; an edge with a `COLUMN` on it rests on its columns instead |
 
 ### Covered terraces
 
@@ -341,7 +341,7 @@ A [`ROOF OVER=`](../language/#covered-terraces) line covers a terrace with a roo
 | `OVERHANG` | 0 | the roof covers the terrace's ground, its edge over the posts, as a carport's; write up to 1m to carry it further out |
 | `DOWN` | away from the house | opposite the side where most of the terrace meets the house wall; `BOTTOM` for a free-standing terrace |
 | Post | 120mm square | as a carport's: a timber post, inside the ground and flush with its edges |
-| Post spacing | 4500mm at most | a post at each end of an open edge and more between: a timber veranda beam spans about 3–4.5m, less than a carport's |
+| Post spacing | 4500mm at most | a post at each end of an open edge and more between: a timber veranda beam spans about 3–4.5m, less than a carport's; an edge with a `COLUMN` on it rests on its columns instead |
 | Eaves | 2400mm | the height of a carport's roof and of a usual patio cover (8 ft), well over the 2.1m door heads |
 | Under the house's eaves | 50mm | a lean-to's top stays below the underside of the house's eaves, so the house roof laps over it |
 | Under the sills above | 150mm | where the storey above stands over the wall the lean-to meets, it stays below that storey's window sills (900mm up) |

@@ -71,6 +71,46 @@ test("its posts stand along the open edges, no more than 4.5m apart, and none wh
   assert.equal(carport.roof.location, undefined);
 });
 
+test("columns on an open edge carry the roof in place of posts", () => {
+  const posts = (...lines) => {
+    const source = plan(...HOUSE, "ROOF OVER=Veranda", ...lines);
+    assert.deepEqual(errors(source), []);
+    return resolve(source).terraces[0].roof.posts.map((post) => [post[0].x, post[0].y]).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  };
+  const low = [-350, -350];
+  const high = [8350 - 120, -350];
+  // One in the middle of the open side: the corners keep their posts. One at a corner: that corner's post goes.
+  assert.deepEqual(posts("BEARING X=[1]", "COLUMN X=1 Y=0"), [low, high]);
+  assert.deepEqual(posts("BEARING Y=[0]", "COLUMN X=0 Y=0").map(([x]) => x), [high[0]]);
+  // Both corners, and no post between them, though they stand 8m apart.
+  assert.deepEqual(posts("BEARING Y=[0]", "COLUMN X=0 Y=0", "COLUMN X=2 Y=0 SHAPE=ROUND WIDTH=300mm"), []);
+  // One in the house wall, at the far end of the side edge, is not on an open edge: the posts stay.
+  assert.deepEqual(posts("BEARING X=[1]", "COLUMN X=1 Y=1"), [low, [4000 - 60, -350], high]);
+  assert.equal(posts("BEARING Y=[1]", "COLUMN X=0 Y=1", "COLUMN X=2 Y=1").length, 3);
+});
+
+test("a column at an inside corner of a covered terrace takes its post's place, whichever way the plan is turned", () => {
+  const source = plan(
+    "GRID LINES_X=[4m,8m] LINES_Y=[3m,6m]", "BEARING X=[1]", "TERRACE NAME=Deck X=[0,2] Y=[0,1] MERGE=[Wing]",
+    "TERRACE NAME=Wing X=[0,1] Y=[1,2]", "ROOF OVER=Deck TYPE=FLAT", "COLUMN X=1 Y=1"
+  );
+  const count = (text) => resolve(text).terraces.flatMap((terrace) => terrace.roof?.posts ?? []).length;
+  // Five outer corners and the inside one, and a post in the middle of each edge over 4.5m: 8.7m, 6.7m and 4.6m.
+  assert.equal(count(source.replace("COLUMN X=1 Y=1\n", "")), 9);
+  assert.equal(count(source), 8);
+  for (const turns of [0, 1, 2, 3]) for (const mirror of [false, true]) assert.equal(count(orientSource(source, turns, mirror)), 8, `${turns} ${mirror}`);
+});
+
+test("columns narrow a carport's way in, as its posts do", () => {
+  const entry = (...lines) => resolve(plan("GRID LINES_X=[2.5m,5m] LINES_Y=[6m]", "BEARING X=[1]", "TERRACE NAME=Port TYPE=CARPORT X=[0,2] Y=[0,1]", ...lines)).terraces[0].carport;
+  // 5.7 x 6.7m of ground: in through either 5.7m end, between its corner posts.
+  assert.equal(entry().entry, 5460);
+  // A column in the middle of both ends leaves the sides as the widest way in, between a corner post and the middle one.
+  const halved = entry("COLUMN X=1 Y=0 WIDTH=400mm", "COLUMN X=1 Y=1 WIDTH=400mm");
+  assert.equal(halved.entry, 3170);
+  assert.equal(halved.posts.length, 6);
+});
+
 test("ROOF OVER names a terrace on its storey, once", () => {
   assert.deepEqual(errors(plan(...HOUSE, "ROOF OVER=Verandah")), [[
     "UNKNOWN_ROOF_TERRACE",
