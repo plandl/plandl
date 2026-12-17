@@ -15,7 +15,7 @@ imageAlt: "A house in PlanDL's 3D view: one hipped tile roof over the rooms and 
 
 {{< review-style >}}
 
-We keep one house for testing, the one that our [comparison of vision models](../vision-models/) first used. An architect drew it, and we copied it into PlanDL and laid the copy over the drawing to check it. The drawing doesn't show the roofs, so we had added those ourselves, and in 3D three things looked wrong. The terrace had a grey lean-to where the tiled roof should have carried on. Two posts stood beside the architect's column. And the coffee table was as high as the dining table.
+We keep one house for testing, and in 3D three things in it looked wrong. The terrace had a grey lean-to where the tiled roof should have carried on. Two posts that nobody had drawn stood beside the terrace's column. And the coffee table was as high as the dining table.
 
 PlanDL 0.9.4 fixes all three.
 
@@ -25,7 +25,7 @@ PlanDL 0.9.4 fixes all three.
 
 <div class="review-stats">
   <div class="review-stat"><b>2</b><span>lines changed in the test house: one for the roof, one for the coffee table</span></div>
-  <div class="review-stat"><b>4</b><span>posts gone that the architect never drew</span></div>
+  <div class="review-stat"><b>4</b><span>posts gone that nobody had drawn</span></div>
   <div class="review-stat"><b>420 mm</b><span>the height of a coffee table, which used to be 750 mm</span></div>
 </div>
 
