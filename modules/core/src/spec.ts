@@ -53,6 +53,7 @@ import {
   SQUAT_TOILET,
   SQUAT_TOILET_CLEARANCE,
   BED_ACCESS_WIDTH,
+  BENCH_ACCESS_WIDTH,
   CLEARANCE_CORNER,
   SEATED_PASS_MIN,
   STEP_OUT_WIDTH,
@@ -508,7 +509,7 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   where bathers on the upper one put their feet and from which they climb up. TIERS=3 adds a footstep in front (the
   tiers ${SAUNA_UPPER_BENCH[3]}, ${SAUNA_UPPER_BENCH[3]! - SAUNA_TIER_RISE} and ${SAUNA_UPPER_BENCH[3]! - 2 * SAUNA_TIER_RISE}mm up, for a taller sauna); TIERS=1 is a single bench, the default anywhere else.
   DEPTH covers every tier: the lower bench takes ${SAUNA_BENCH.lower[0]}mm, a footstep ${SAUNA_BENCH.lower[1]}mm, and the upper bench the rest, at
-  least ${SAUNA_BENCH.upperMin}mm. Without DEPTH a bench is ${defaultDepth("BENCH", 1)}mm deep in one tier, ${defaultDepth("BENCH", 2)}mm in two, ${defaultDepth("BENCH", 3)}mm in three. The ceiling is
+  least ${SAUNA_BENCH.upperMin}mm; in a shallower bench the lower tiers give way, down to ${SAUNA_BENCH.lowerMin}mm each. Without DEPTH a bench is ${defaultDepth("BENCH", 1)}mm deep in one tier, ${defaultDepth("BENCH", 2)}mm in two, ${defaultDepth("BENCH", 3)}mm in three. The ceiling is
   best 1.1-1.2m above the upper bench. HEATER is a sauna heater (see SAUNAS).
     BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2m TIERS=3`
 };
@@ -654,8 +655,8 @@ ${roomRules(MAIN_ROOM_TYPES)}
   least ${(FURNITURE_CLEARANCES.BIDET.minWidth! - FURNITURE_DEFAULT_WIDTHS.BIDET) / 2}mm from a side wall (CLEARANCE_INTO_WALL) and from the TOILET, basin or bath beside it (CLEARANCE_BLOCKED);
   both messages give the OFFSET. The floor in front of it and of the TOILET beside it may overlap.
   With BOXED=TRUE it is at least ${BIDET.frame.depth + BIDET.hungMin}mm deep (BIDET_TOO_SHALLOW): the ${BIDET.frame.depth}mm box and ${BIDET.hungMin}mm of bidet.
-- A BENCH in tiers leaves its upper bench at least ${SAUNA_BENCH.upperMin}mm deep behind the tiers in front of it (BENCH_TOO_SHALLOW), and
-  keeps ${FURNITURE_CLEARANCES.BENCH.depth}mm clear in front of its lowest tier: where the room is too shallow for that, CLEARANCE_INTO_WALL says
+- A BENCH in tiers takes at least ${SAUNA_BENCH.upperMin}mm for the upper bench and ${SAUNA_BENCH.lowerMin}mm for each tier in front of it (BENCH_TOO_SHALLOW),
+  and keeps ${FURNITURE_CLEARANCES.BENCH.depth}mm clear in front of its lowest tier: where the room is too shallow for that, CLEARANCE_INTO_WALL says
   how deep it may be, or how many tiers fit.
 - BED nightstands count as part of the bed for overlaps and clearances.`,
 
@@ -681,7 +682,7 @@ ${showerTable}
   an ISLAND. A coffee table (TABLE TYPE=COFFEE) may stand in front of a TV_STAND, and in front of a SOFA or ARMCHAIR at
   least ${COFFEE_TABLE_GAP}mm from it. A TABLE with CHAIRS=[] may too, but it is ${FURNITURE_HEIGHTS.TABLE}mm high.
 - A straight SHOWER or BATHTUB needs ${STEP_OUT_WIDTH}mm of its front free, anywhere along it, not all of it: a basin may stand before
-  the rest.
+  the rest. A BENCH in a SAUNA needs ${BENCH_ACCESS_WIDTH}mm: the HEATER may stand before the rest, at its safety distance.
 - An ISLAND keeps ${FURNITURE_CLEARANCES.ISLAND.depth}mm on both long sides, and ${ISLAND_SEATING_CLEARANCE}mm from the worktop's edge on the side with STOOLS.
 - A single BED (WIDTH under ${DOUBLE_BED_WIDTH}mm) keeps its side clearance on one end only, the freer one, and ${BED_ACCESS_WIDTH}mm of
   its length free is enough: a desk may stand beside the rest. Push it into a corner and it is used from its open side.

@@ -3,7 +3,7 @@
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
 import { describeColumn } from "./column.js";
-import { PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, COFFEE_TABLE_GAP, defaultDepth, LEAF_BEFORE_DOORWAY, lowerTiersDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
+import { BENCH_ACCESS_WIDTH, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, COFFEE_TABLE_GAP, defaultDepth, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
@@ -139,7 +139,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   BIDET_TOO_SHALLOW: `a BIDET with BOXED=TRUE is less than ${BIDET.frame.depth + BIDET.hungMin}mm deep: its DEPTH counts the ${BIDET.frame.depth}mm box it hangs on`,
   WARDROBE_TOO_SHALLOW: `a WARDROBE is less than ${WARDROBE_MIN_DEPTH}mm deep`,
   ISLAND_TOO_MANY_STOOLS: `an ISLAND's SEATS asks more stools than fit along it at ${ISLAND_STOOL_SPACING}mm each`,
-  BENCH_TOO_SHALLOW: `a BENCH in tiers leaves its upper bench less than ${SAUNA_BENCH.upperMin}mm deep, behind its lower tiers (${SAUNA_BENCH.lower.join("mm and ")}mm)`,
+  BENCH_TOO_SHALLOW: `a BENCH is too shallow for its tiers: the upper bench takes at least ${SAUNA_BENCH.upperMin}mm, and each lower tier ${SAUNA_BENCH.lowerMin}mm`,
   ISLAND_TOO_SHALLOW: `an ISLAND with STOOLS is less than ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep: its ${ISLAND_OVERHANG}mm overhang for knees and a base under it`,
   HANGS_OVER_WINDOW: "a WALL_CABINET, HOOD or MIRROR hangs in front of a window on its wall",
   HANGS_OVER_DOOR: "a MIRROR hangs across a door or opening on its wall",
@@ -1635,12 +1635,12 @@ function tierDepths(item: ResolvedFurniture): string {
 function tieredBenchFix(item: ResolvedFurniture, clear: number, short: number): string {
   const tiers = item.tiers ?? 1;
   const fits = item.depth - short;
-  const least = SAUNA_BENCH.upperMin + lowerTiersDepth(tiers);
+  const least = leastBenchDepth(tiers);
   const fixes: string[] = [];
   if (fits + EPSILON >= least) fixes.push(`make DEPTH at most ${mm(fits)}`);
   for (let fewer = tiers - 1; fewer >= 1; fewer -= 1) {
     const depth = Math.min(defaultDepth("BENCH", fewer), fits);
-    if (depth + EPSILON >= (fewer > 1 ? SAUNA_BENCH.upperMin + lowerTiersDepth(fewer) : SAUNA_BENCH.upperMin)) {
+    if (depth + EPSILON >= leastBenchDepth(fewer)) {
       fixes.push(`write TIERS=${fewer} with DEPTH=${mm(depth)}`);
       break;
     }
@@ -1655,10 +1655,9 @@ function checkFurnitureSizes(plan: ResolvedPlan): void {
   const names = namesIn(plan, indexSpaces(plan));
   for (const item of plan.furniture) {
     if (item.type === "BENCH" && item.tiers && item.tiers > 1) {
-      const lower = lowerTiersDepth(item.tiers);
-      const least = SAUNA_BENCH.upperMin + lower;
+      const least = leastBenchDepth(item.tiers);
       if (item.depth + EPSILON < least) {
-        warn(plan, "BENCH_TOO_SHALLOW", `${capitalize(names.piece(item))} is too shallow for its ${item.tiers} tiers: its ${lowerTierNames(item.tiers)} ${item.tiers > 2 ? "take" : "takes"} ${mm(lower)} of its ${mm(item.depth)}, which leaves ${mm(Math.max(0, item.depth - lower))} for the upper bench, and sitting there takes at least ${mm(SAUNA_BENCH.upperMin)}. Make DEPTH at least ${mm(least)} (${mm(defaultDepth("BENCH", item.tiers))} is usual), or write TIERS=${item.tiers - 1}${item.tiers - 1 === 1 ? " for a single bench" : ""}.`, item.location);
+        warn(plan, "BENCH_TOO_SHALLOW", `${capitalize(names.piece(item))} is too shallow at ${mm(item.depth)} for its ${item.tiers} tiers: the upper bench takes at least ${mm(SAUNA_BENCH.upperMin)} to sit on, and the ${lowerTierNames(item.tiers)} at least ${mm(SAUNA_BENCH.lowerMin)}${item.tiers > 2 ? " each" : ""}. Make DEPTH at least ${mm(least)} (${mm(defaultDepth("BENCH", item.tiers))} is usual), or write TIERS=${item.tiers - 1}${item.tiers - 1 === 1 ? " for a single bench" : ""}.`, item.location);
       }
     }
     if (item.type === "WARDROBE" && item.depth + EPSILON < WARDROBE_MIN_DEPTH) {
@@ -2302,8 +2301,12 @@ function checkCollisions(plan: ResolvedPlan): void {
     const item = owner.item;
     if (!item) return `Keep ${depth} free there to walk through.`;
     const access = accessWidth(owner, clearance);
-    const along = access === undefined ? "" : `, over a ${item.type === "BED" ? "length" : "width"} of at least ${mm(access)} (now ${mm(widestFree(owner, clearance))})`;
-    return `Keep ${depth} free there ${clearanceUse(item, clearance.where)}${seated(owner, clearance) ? ` (${mm(SEATED_PASS_MIN)} is the least)` : ""}${along}.`;
+    const free = access === undefined ? 0 : widestFree(owner, clearance);
+    // A bench with none of its length free faces a wall: its depth is what to change (tieredBenchFix).
+    const along = access === undefined || (item.type === "BENCH" && free < 1) ? "" : `, over a ${item.type === "BED" || item.type === "BENCH" ? "length" : "width"} of at least ${mm(access)} (now ${mm(free)})`;
+    // The distance depends on the heater, and this one is only the usual figure.
+    const manual = item.type === "HEATER" && Math.abs(clearance.depth - HEATER_SAFETY_DISTANCE) < 1 ? " If its manual gives another distance, write that as CLEARANCE on the HEATER." : "";
+    return `Keep ${depth} free there ${clearanceUse(item, clearance.where)}${seated(owner, clearance) ? ` (${mm(SEATED_PASS_MIN)} is the least)` : ""}${along}.${manual}`;
   };
   const blocks = (owner: Owner, other: ResolvedFurniture): boolean => {
     if (owner.item === other) return false;
@@ -2386,11 +2389,12 @@ function checkCollisions(plan: ResolvedPlan): void {
   };
   /**
    * How much of a clearance's width is enough to get in and out, where not all of it is needed: the front of a straight
-   * shower or bath, and the side of a single bed.
+   * shower or bath, the front of a sauna's bench, and the side of a single bed.
    */
   const accessWidth = (owner: Owner, clearance: ResolvedClearance): number | undefined => {
     const item = owner.item;
     if (!item) return undefined;
+    if (item.type === "BENCH" && index.typeOf(item.room) === "SAUNA") return Math.min(BENCH_ACCESS_WIDTH, item.width);
     if ((item.type === "SHOWER" || item.type === "BATHTUB") && !item.enclosure && !item.corner) return Math.min(STEP_OUT_WIDTH, item.width);
     if (item.type === "BED" && item.width < DOUBLE_BED_WIDTH - EPSILON && (clearance.where === "START" || clearance.where === "END")) return Math.min(BED_ACCESS_WIDTH, item.depth);
     return undefined;
@@ -2463,7 +2467,8 @@ function checkCollisions(plan: ResolvedPlan): void {
         .filter(({ clearance, parts, area }) => area > OVERLAP_TOLERANCE && !belongs(owner, clearance, other) && !pokesIn(owner, clearance, parts)
           && !(seated(owner, clearance) && gapTo(owner, clearance, parts) >= SEATED_PASS_MIN - 1));
       if (hits.length === 0) continue;
-      if (owner.item) {
+      // A heater's fire distance is always said, whatever else the same piece is too close for.
+      if (owner.item && owner.item.type !== "HEATER") {
         const pair = [plan.furniture.indexOf(owner.item), plan.furniture.indexOf(other)].sort((x, y) => x - y).join(":");
         if (mutual.has(pair)) continue;
         mutual.add(pair);
