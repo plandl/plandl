@@ -1,6 +1,7 @@
 import { allSpaces, glassSpans, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints } from "@plandl/core/internal";
 import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
+import { AREA_SIZE, DIMENSION_SIZE, labelBox, labelObstacles, NAME_SIZE, placeLabel, textWidth } from "./labels.js";
 import type { Frame } from "./frame.js";
 import { renderFurniture } from "./furniture.js";
 import { drawIssues, marksOn } from "./issues.js";
@@ -31,72 +32,10 @@ function line(start: Point, end: Point, frame: Frame, attributes: string): strin
   return `<line x1="${format(a.x)}" y1="${format(a.y)}" x2="${format(b.x)}" y2="${format(b.y)}" ${attributes}/>`;
 }
 
-/**
- * Text belongs to the plan, as a wall or a bed does, so it is sized in plan millimetres whatever the drawing's width: a
- * 2 x 3m room has space for its name in a cottage and in a mansion. A name still too wide for its room is drawn smaller.
- */
-const NAME_SIZE = 260;
-const AREA_SIZE = 200;
-const DIMENSION_SIZE = 200;
-/** The least a name is shrunk to. */
-const LEAST_NAME_SIZE = 110;
-
 /** A label at a plan point, shifted down the sheet by dy, so stacked labels keep their spacing. */
 function text(point: Point, frame: Frame, value: string, size = 160, weight = 400, dy = 0): string {
   const projected = project(point, frame);
   return `<text x="${format(projected.x)}" y="${format(projected.y + dy)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="${format(size)}" font-weight="${weight}" fill="#1a202c" stroke="#f7fafc" stroke-width="${format(size * 0.25)}" stroke-linejoin="round" paint-order="stroke">${escapeXml(value)}</text>`;
-}
-
-/**
- * A room's label broken at spaces into lines that fit the room's width, using a rough width per character.
- * A label without spaces, or one that fits, stays on one line; a single word wider than the room is never split.
- */
-function labelLines(value: string, width: number, size: number): string[] {
-  const fits = (candidate: string): boolean => textWidth(candidate, size) <= width;
-  if (fits(value) || !value.includes(" ")) return [value];
-  const lines: string[] = [];
-  for (const word of value.split(/ +/)) {
-    const last = lines.at(-1);
-    if (last !== undefined && fits(`${last} ${word}`)) lines[lines.length - 1] = `${last} ${word}`;
-    else lines.push(word);
-  }
-  return lines;
-}
-
-interface LabelLayout { lines: string[]; nameSize: number; areaSize: number; scale: number }
-
-/**
- * A space's name, broken into lines, and the note under it, at sizes that fit the floor across the point they are
- * centred on: `shapes` are the convex parts of the space, and walls reach `inset` into it at either side.
- */
-function fitLabel(value: string, note: string | undefined, at: Point, shapes: Point[][], inset: number, nameSize: number, areaSize: number): LabelLayout {
-  // How far the space runs on from the point to the nearer side, along the name and along the note under it.
-  const reach = (y: number): number => {
-    const spans = shapes.map((shape) => {
-      const xs = shape.flatMap((a, index) => {
-        const b = shape[(index + 1) % shape.length]!;
-        if (Math.max(a.y, b.y) < y || Math.min(a.y, b.y) > y) return [];
-        return a.y === b.y ? [a.x, b.x] : [a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y)];
-      });
-      return [Math.min(...xs), Math.max(...xs)] as const;
-    }).filter(([low, high]) => high > low).sort((a, b) => a[0] - b[0]);
-    let [low, high] = [Infinity, -Infinity];
-    for (const [from, to] of spans) {
-      if (from > high + 1) {
-        if (low <= at.x && at.x <= high) break;
-        [low, high] = [from, to];
-      } else high = Math.max(high, to);
-    }
-    return Math.min(at.x - low, high - at.x);
-  };
-  const beside = [reach(at.y), reach(at.y - nameSize)].filter((half) => half > 0);
-  // Off the space altogether, as between the arms of a U: nothing to fit it to.
-  if (beside.length === 0) return { lines: labelLines(value, Infinity, nameSize), nameSize, areaSize, scale: 0 };
-  const width = Math.max(1, 2 * (Math.min(...beside) - inset) - nameSize * 0.3);
-  const lines = labelLines(value, width, nameSize);
-  const wide = Math.max(...lines.map((text) => textWidth(text, nameSize)), note ? textWidth(note, areaSize) : 0);
-  const scale = Math.max(LEAST_NAME_SIZE / nameSize, Math.min(1, width / wide));
-  return { lines, nameSize: nameSize * scale, areaSize: areaSize * scale, scale: Math.min(1, width / wide) };
 }
 
 function endpointKey(point: Point): string {
@@ -702,13 +641,6 @@ export function dimensionText(millimetres: number, units: Units = "metric"): str
   return units === "us" ? lengthValue(millimetres, "us") : `${Number((millimetres / 1000).toFixed(3))} m`;
 }
 
-/** A rough width for a line of text, for laying labels out: narrow glyphs (space, point, feet and inch marks) count less. */
-function textWidth(value: string, size: number): number {
-  let width = 0;
-  for (const char of value) width += /[ .′″,]/.test(char) ? 0.3 : 0.58;
-  return width * size;
-}
-
 /**
  * Centres for labels of the given widths, in order along a line, each wanting to sit at its own centre, so that no two
  * overlap and each moves as little as it can: overlapping labels are gathered into a run, laid side by side `gap` apart
@@ -1285,6 +1217,8 @@ function drawPart(
   }
   if (options.grid) output.push(gridOverlay(plan, frame, planBounds, gridStyle, options.units ?? "metric"));
 
+  const walls = options.labels === false ? [] : [...plan.walls.filter((wall) => wall.type !== "TERRACE").map(wallPoints), ...joins];
+  const obstacles = options.labels === false ? [] : labelObstacles(plan);
   const mergedChildren = new Set(spaces.flatMap((room) => room.merge));
   for (const room of spaces) {
     if (options.labels === false) break;
@@ -1308,36 +1242,13 @@ function drawPart(
     // A stairwell and a void are holes in this floor: they have no floor area of their own here.
     const note = room.type === "VOID" ? "open below" : room.stair?.part === "TOP" ? undefined : formatArea(room.area, options.units ?? "metric");
     const shapes = members.map((member) => spaceOutline(member));
-    const layout = (at: Point): LabelLayout => fitLabel(room.label ?? room.name, note, at, shapes, inset, fullName, fullArea);
-    // In the middle of the space. Where the name does not fit there, as at the bend of an L, in the middle of the part
-    // that has the most room for it.
-    let label = layout(center);
-    if (label.scale < 1 && members.length > 1) {
-      for (const member of [...members].sort((a, b) => b.area - a.area)) {
-        if (member.half) continue;
-        const at = { x: (member.bounds.minX + member.bounds.maxX) / 2, y: (member.bounds.minY + member.bounds.maxY) / 2 };
-        const other = layout(at);
-        if (other.scale <= label.scale + 1e-6) continue;
-        label = other;
-        Object.assign(center, at);
-      }
-    }
-    const { lines, nameSize, areaSize } = label;
+    const label = placeLabel({ value: room.label ?? room.name, note, centre: center, members, shapes, inset, walls, obstacles, nameSize: fullName, areaSize: fullArea });
+    const { at, lines, nameSize, areaSize } = label;
     const lineHeight = nameSize * 1.15;
     const top = -(lines.length - 1) * lineHeight / 2;
-    // A column under the label would hide behind it: the label moves up clear of it, while the room has the height.
-    const wide = Math.max(...lines.map((value) => value.length)) * nameSize * 0.54 / 2;
-    const [above, under] = [nameSize - top, top + (lines.length - 1) * lineHeight + nameSize * 1.25 + areaSize * 0.5];
-    const column = plan.columns?.find(({ centre: at, width: across, depth }) =>
-      Math.abs(at.x - center.x) < wide + across / 2 && at.y + depth / 2 > center.y - under && at.y - depth / 2 < center.y + above);
-    if (column) {
-      const lifted = column.centre.y + column.depth / 2 + under;
-      if (lifted + above <= Math.max(...members.map((member) => member.bounds.maxY))) center.y = lifted;
-    }
-    lines.forEach((value, index) => output.push(text(center, frame, value, nameSize, 600, top + index * lineHeight)));
-    const half = Math.max(...lines.map((value) => textWidth(value, nameSize)), note ? textWidth(note, areaSize) : 0) / 2;
-    labelled?.push({ minX: center.x - half, maxX: center.x + half, maxY: center.y - top + nameSize * 0.8, minY: center.y - top - (lines.length - 1) * lineHeight - (note ? nameSize * 1.25 : 0) - areaSize * 0.25 });
-    if (note) output.push(text(center, frame, note, areaSize, 400, top + (lines.length - 1) * lineHeight + nameSize * 1.25));
+    lines.forEach((value, index) => output.push(text(at, frame, value, nameSize, 600, top + index * lineHeight)));
+    labelled?.push(labelBox(label, at, note));
+    if (note) output.push(text(at, frame, note, areaSize, 400, top + (lines.length - 1) * lineHeight + nameSize * 1.25));
   }
   return output.join("\n");
 }

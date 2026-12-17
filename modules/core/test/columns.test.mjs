@@ -147,6 +147,8 @@ test("turned and mirrored, a column keeps its crossing and its sides", () => {
 test("drawn filled like the walls' joins, and a room's label moves off one under it", () => {
   const svg = renderSvg(resolve(plan("COLUMN X=1 Y=1")));
   assert.equal(svg.match(/<polygon points="[^"]*" fill="#2d3748" stroke="none"\/>/g).length, renderSvg(resolve(plan())).match(/<polygon points="[^"]*" fill="#2d3748" stroke="none"\/>/g).length + 1);
-  const at = (text) => Number(/y="([\d.]+)"[^>]*>Open</.exec(text)[1]);
-  assert.ok(at(svg) < at(renderSvg(resolve(plan()))));
+  const at = (text) => /x="([\d.]+)" y="([\d.]+)"[^>]*>Open</.exec(text).slice(1).map(Number);
+  const [from, to] = [at(renderSvg(resolve(plan()))), at(svg)];
+  // Its name and area reach about 450mm down from the name's line and 200mm up, and the column 125mm from its middle.
+  assert.ok(Math.hypot(to[0] - from[0], to[1] - from[1]) >= 300, `${from} ${to}`);
 });

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parsePlan, resolvePlan } from "../../core/dist/index.js";
+import { readdirSync, readFileSync } from "node:fs";
+import { area, clipConvex, occupiedFloor, parsePlan, resolvePlan } from "@plandl/core/internal";
 import { renderSvg } from "../dist/index.js";
 
 const draw = (lines, options) => {
@@ -46,4 +47,58 @@ test("dimension text is the same size in every house, and smaller only where the
   assert.deepEqual(sizes(["3m", "6m"]), [200]);
   assert.deepEqual(sizes(["10m", "20m"]), [200]);
   assert.ok(sizes(Array.from({ length: 12 }, (_, index) => `${(index + 1) * 250}mm`))[0] < 200);
+});
+
+// --- off the furniture ---
+
+/** How much of a room's furniture its label covers, mm². The outer walls' corner on the sheet says where the plan lies. */
+const coveredBy = ({ plan, svg }, value) => {
+  const [name, note] = (() => { const all = texts(svg); const index = all.findIndex((text) => text.value === value); return [all[index], all[index + 1]]; })();
+  const outer = [...svg.matchAll(/<polygon points="([^"]*)" fill="#2d3748"/g)].flatMap(([, points]) => points.split(" ").map((point) => point.split(",").map(Number)));
+  const [left, low] = [Math.min(...outer.map(([x]) => x)), Math.max(...outer.map(([, y]) => y))];
+  const { minX, minY } = plan.grid.outerBounds;
+  const half = Math.max(name.width, note.width) / 2;
+  const [x, top, bottom] = [name.x - left + minX, low - name.y + name.size * 0.75 + minY, low - note.y + minY];
+  const box = [{ x: x - half, y: bottom }, { x: x + half, y: bottom }, { x: x + half, y: top }, { x: x - half, y: top }];
+  return plan.furniture.flatMap(occupiedFloor).reduce((sum, shape) => { const part = clipConvex(shape, box); return sum + (part.length < 3 ? 0 : area(part)); }, 0);
+};
+const room = (...furniture) => draw(["GRID LINES_X=[5m] LINES_Y=[4m]", "ROOM NAME=Bedroom TYPE=BEDROOM X=[0,1] Y=[0,1]", ...furniture]);
+
+test("a label in the way of nothing stays in the middle of its room", () => {
+  const empty = named(room().svg, "Bedroom");
+  const beside = named(room("WARDROBE WALL=Bedroom_LEFT OFFSET=0mm WIDTH=2m").svg, "Bedroom");
+  assert.deepEqual([beside.x, beside.y, beside.size], [empty.x, empty.y, empty.size]);
+});
+
+test("a label that would lie on furniture goes to the nearest free floor, at its full size", () => {
+  const drawn = room("BED WALL=Bedroom_TOP OFFSET=1.6m WIDTH=1.6m DEPTH=2.1m");
+  assert.equal(coveredBy(drawn, "Bedroom"), 0);
+  assert.equal(named(drawn.svg, "Bedroom").size, 260);
+  // A table in the middle, with its chairs.
+  assert.equal(coveredBy(room("TABLE WALL=Bedroom_TOP OFFSET=1.5m PADDING=1.4m WIDTH=1.8m DEPTH=900mm"), "Bedroom"), 0);
+  // The same every time.
+  assert.equal(room("BED WALL=Bedroom_TOP OFFSET=1.6m WIDTH=1.6m DEPTH=2.1m").svg, drawn.svg);
+});
+
+test("a room full of furniture still has its label, where it covers least", () => {
+  const drawn = room("CABINET WALL=Bedroom_TOP OFFSET=0mm WIDTH=4.9m DEPTH=3.9m CLEARANCE=0");
+  assert.ok(named(drawn.svg, "Bedroom"));
+  assert.ok(coveredBy(drawn, "Bedroom") > 100_000);
+});
+
+test("in the examples, no bedroom's or living room's label lies on its furniture", () => {
+  const folder = new URL("../../../examples/", import.meta.url);
+  let checked = 0;
+  for (const file of readdirSync(folder).filter((name) => name.endsWith(".plandl"))) {
+    const { document, diagnostics } = parsePlan(readFileSync(new URL(file, folder), "utf8"));
+    const plan = resolvePlan(document, diagnostics);
+    if (plan.storeys || plan.plans || plan.plot || !plan.grid?.outerBounds || plan.terraces?.length) continue;
+    const drawn = { plan, svg: renderSvg(plan) };
+    for (const space of plan.rooms.filter(({ roomType, compound, name }) => (roomType === "BEDROOM" || roomType === "LIVING") && compound === name)) {
+      const covered = coveredBy(drawn, space.label ?? space.name);
+      assert.ok(covered < 1000, `${file}: ${space.name} covers ${covered}`);
+      checked += 1;
+    }
+  }
+  assert.ok(checked > 3, `${checked}`);
 });
