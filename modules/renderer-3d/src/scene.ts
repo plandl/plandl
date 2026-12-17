@@ -324,6 +324,8 @@ export interface MirrorGlass {
   bottom: number;
   top: number;
   storey: number;
+  /** True for an oval pane, which fills the width and height above; omitted for a rectangular one. */
+  oval?: true;
   /** The mirror it is the glass of, as its solid is named. */
   mirror: string;
 }
@@ -1972,12 +1974,12 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     }
 
     /** A mirror's glass, where the viewer shows its reflection: a MIRROR's, or a vanity desk's. */
-    const addGlass = (item: ResolvedFurniture, glass: ReturnType<typeof mirrorGlass>, mirror: string): void => {
+    const addGlass = (item: ResolvedFurniture, glass: ReturnType<typeof mirrorGlass>, mirror: string, oval = false): void => {
       const frame = LocalFrame.of(item, L);
       const start = frame.at(glass.a0, glass.d);
       const back = frame.at(glass.a0, 0);
       const normal = { x: (start.x - back.x) / glass.d, y: (start.y - back.y) / glass.d };
-      mirrors.push({ start, end: frame.at(glass.a1, glass.d), normal, bottom: L + glass.z0, top: L + glass.z1, storey: index, mirror });
+      mirrors.push({ start, end: frame.at(glass.a1, glass.d), normal, bottom: L + glass.z0, top: L + glass.z1, storey: index, ...(oval ? { oval: true as const } : {}), mirror });
     };
     // Furniture: each piece a block at its standard height, which the viewer draws as its parts (furniture.ts). A
     // shower is a tray under a glass enclosure; a table's chairs are pieces of their own.
@@ -2055,7 +2057,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         // Its mirror, standing on the desk at its back.
         const { a0, a1, d } = vanityMirror(item.width);
         const frame = LocalFrame.of(item, L);
-        addGlass(item, vanityGlass(item), `furniture${line}:mirror`);
+        addGlass(item, vanityGlass(item), `furniture${line}:mirror`, true);
         add({ id: `furniture${line}:mirror`, kind: "furniture", material: "mirror", storey: index, footprint: [frame.at(a0, 0), frame.at(a1, 0), frame.at(a1, d), frame.at(a0, d)], bottom: L + height, top: L + VANITY_DESK.mirror.top, parts: vanityMirrorParts(item, L) });
       }
       const nightstands = item.nightstands?.length ?? 0;

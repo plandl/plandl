@@ -447,7 +447,7 @@ function vanityDesk(frame: LocalFrame, H: number): Part[] {
   ];
 }
 
-/** Where the glass of a vanity desk's mirror is, `floor` up, as mirrorGlass says it: inside its frame. */
+/** Where the glass of a vanity desk's oval mirror is, `floor` up, as mirrorGlass says it: the box round it, inside its frame. */
 export function vanityGlass(item: ResolvedFurniture): { a0: number; a1: number; d: number; z0: number; z1: number } {
   const { a0, a1, d } = vanityMirror(item.width);
   const { bottom, top } = VANITY_DESK.mirror;
@@ -455,17 +455,24 @@ export function vanityGlass(item: ResolvedFurniture): { a0: number; a1: number; 
   return { a0: a0 + edge, a1: a1 - edge, d: d - MIRROR_RECESS, z0: bottom + edge, z1: top - edge };
 }
 
-/** A vanity desk's mirror, facing who sits there: the framed pane of a MIRROR, on two posts from the desk's top. */
+/** How many straight pieces an oval mirror's edge is drawn in, an even number: the viewer's reflection has as many. */
+export const OVAL_MIRROR_SEGMENTS = 64;
+
+/** A vanity desk's mirror, facing who sits there: an oval pane in a thin metal frame, on a post from the desk's top. */
 export function vanityMirrorParts(item: ResolvedFurniture, floor: number): Part[] {
   const frame = LocalFrame.of(item, floor);
   const H = furnitureHeight(item);
   const { a0, a1, d } = vanityMirror(item.width);
   const { bottom, top } = VANITY_DESK.mirror;
-  const inset = (a1 - a0) * 0.2;
+  const centre = (a0 + a1) / 2;
+  const foot = Math.min(110, (a1 - a0) * 0.3);
   return [
-    ...framedGlass(frame, vanityGlass(item), a0, a1, d, bottom, top),
-    ...[a0 + inset, a1 - inset].map((a) => frame.ellipse("metal", a, d / 2, 9, 9, H, bottom, ROUND, 16)),
-    frame.box("metal", a0 + inset - 40, 0, a1 - inset + 40, 110, H, H + 10, rounded(4))
+    ...ovalGlass(frame, vanityGlass(item), a0, a1, d, bottom, top),
+    frame.ellipse("metal", centre, d / 2, 10, 10, H, bottom + 4, ROUND, 16),
+    frame.polygon("metal", Array.from({ length: 33 }, (_, k) => {
+      const angle = (Math.PI * k) / 32;
+      return { a: centre + foot * Math.cos(angle), d: foot * Math.sin(angle) };
+    }), H, H + 10)
   ];
 }
 
@@ -1123,6 +1130,26 @@ function framedGlass(frame: LocalFrame, glass: ReturnType<typeof mirrorGlass>, a
     frame.box("metal", a0, 0, a1, D, glass.z1, z1),
     frame.box("metal", a0, 0, glass.a0, D, glass.z0, glass.z1),
     frame.box("metal", glass.a1, 0, a1, D, glass.z0, glass.z1)
+  ];
+}
+
+/** The same, oval: as high and as wide as the box from a0 to a1 and z0 to z1. Its frame is two halves, left and right. */
+function ovalGlass(frame: LocalFrame, glass: ReturnType<typeof mirrorGlass>, a0: number, a1: number, D: number, z0: number, z1: number): Part[] {
+  const [a, z] = [(a0 + a1) / 2, (z0 + z1) / 2];
+  const arc = (ra: number, rz: number, from: number, pieces: number): LocalRing => Array.from({ length: pieces + 1 }, (_, k) => {
+    const angle = from + (2 * Math.PI * k) / OVAL_MIRROR_SEGMENTS;
+    return { a: a + ra * Math.cos(angle), z: z + rz * Math.sin(angle) };
+  });
+  const [ra, rz] = [(glass.a1 - glass.a0) / 2, (glass.z1 - glass.z0) / 2];
+  const slab = (material: Material, ring: LocalRing, d0: number, d1: number): Part => frame.loft(material, [{ d: d0, ring }, { d: d1, ring }]);
+  const pane = arc(ra, rz, 0, OVAL_MIRROR_SEGMENTS - 1);
+  return [
+    slab("dark", pane, 0, glass.d - 6),
+    slab("mirror", pane, glass.d - 6, glass.d),
+    ...[-Math.PI / 2, Math.PI / 2].map((from) => {
+      const half = OVAL_MIRROR_SEGMENTS / 2;
+      return slab("metal", [...arc((a1 - a0) / 2, (z1 - z0) / 2, from, half), ...arc(ra, rz, from, half).reverse()], 0, D);
+    })
   ];
 }
 

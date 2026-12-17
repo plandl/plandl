@@ -3,6 +3,7 @@ import {
   AdditiveBlending,
   AmbientLight,
   CanvasTexture,
+  CircleGeometry,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -48,6 +49,7 @@ import { kelvinColour, LAMP_TEMPERATURE, lampsOn, skyLight, sunColour, sunStreng
 import type { SkyLight } from "./daylight.js";
 import { normalizeDegrees, northVector, screenBearing, sunVector } from "./sun.js";
 import { GROUND_REACH, GroundMaterial } from "./ground.js";
+import { OVAL_MIRROR_SEGMENTS } from "./furniture.js";
 import { cutStorey, solidShown } from "./cut.js";
 import { deviceWantsOcclusion, occlusionFor } from "./shading.js";
 import type { Shading } from "./shading.js";
@@ -1406,7 +1408,8 @@ export class PlanViewer3D {
     this.reflections = model.mirrors.map((glass) => {
       const width = Math.hypot(glass.end.x - glass.start.x, glass.end.y - glass.start.y) / 1000;
       const height = (glass.top - glass.bottom) / 1000;
-      const mesh = new Reflector(new PlaneGeometry(width, height), { textureWidth: size.x, textureHeight: size.y, color: MIRROR_TINT, shader: MIRROR_SHADER, multisample: 0 });
+      const pane = glass.oval ? new CircleGeometry(0.5, OVAL_MIRROR_SEGMENTS).scale(width, height, 1) : new PlaneGeometry(width, height);
+      const mesh = new Reflector(pane, { textureWidth: size.x, textureHeight: size.y, color: MIRROR_TINT, shader: MIRROR_SHADER, multisample: 0 });
       const normal = new Vector3(glass.normal.x, glass.normal.y, 0);
       const centre = new Vector3((glass.start.x + glass.end.x) / 2000, (glass.start.y + glass.end.y) / 2000, (glass.bottom + glass.top) / 2000).addScaledVector(normal, 0.001);
       mesh.position.copy(centre);

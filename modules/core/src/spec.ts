@@ -442,9 +442,9 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
     SOFA WALL=Living_TOP OFFSET=1m WIDTH=2.2m
     TABLE WALL=Living_TOP OFFSET=1.4m PADDING=1.3m WIDTH=1.4m TYPE=COFFEE
 - DESK TYPE=VANITY is a vanity desk (a make-up desk, a dressing table), for a bedroom or a dressing room: one line for
-  the desk, the mirror on it and its chair. WIDTH is 800-1200mm, DEPTH, unless written, ${VANITY_DESK.depth}mm. The mirror stands in the middle of its back, facing
-  the chair, ${VANITY_DESK.mirror.width}mm wide (${VANITY_DESK.mirror.share * 100}% of a narrower desk) and ${VANITY_DESK.mirror.bottom} to ${VANITY_DESK.mirror.top}mm up, so write no MIRROR for it. A bathroom vanity is a
-  SINK, with a CABINET round it if wanted:
+  the desk, the mirror on it and its chair. WIDTH is 800-1200mm, DEPTH, unless written, ${VANITY_DESK.depth}mm. Its oval
+  mirror stands in the middle of its back, facing the chair, ${VANITY_DESK.mirror.width}mm wide (at most ${VANITY_DESK.mirror.share * 100}% of WIDTH) and ${VANITY_DESK.mirror.bottom} to
+  ${VANITY_DESK.mirror.top}mm up, so write no MIRROR for it. A bathroom vanity is a SINK, with a CABINET round it if wanted:
     DESK WALL=Bedroom_TOP OFFSET=3.2m WIDTH=1m TYPE=VANITY
 - ISLAND is a kitchen island standing free of its wall (give it PADDING). STOOLS=FRONT|BACK puts counter stools along
   that long side: FRONT away from its wall, BACK toward it, one per ${ISLAND_STOOL_SPACING}mm of WIDTH, or SEATS=n of them. WIDTH x DEPTH

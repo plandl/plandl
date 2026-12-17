@@ -660,7 +660,7 @@ TABLE WALL=Den_TOP OFFSET=1.7m PADDING=1.3m WIDTH=750mm TYPE=COFFEE SHAPE=ROUND
 
 A table with `CHAIRS=[]` and no `TYPE` stays at its ordinary height, for a worktable or a console nobody sits at. The [living room example](../../examples/living-room-furniture/) has a rectangular, a round, and an oval coffee table, and the [Defaults](../defaults/#coffee-tables) page has their sizes and sources.
 
-`DESK ... TYPE=VANITY` is a vanity desk, also called a dressing table: a small desk with a mirror on it, for make-up, in a bedroom or a dressing room. The one line is the desk, its mirror and its chair. It is 450 mm deep unless you write `DEPTH`; make it 800 to 1200 mm wide. The mirror stands in the middle of the desk's back, facing the chair. It is 500 mm wide, or 60% of the width of a narrower desk, and runs from 900 to 1450 mm up. Drawings show it as a pane of hatched glass on the desk, and the [3D view](../3d-view/) reflects the room in it.
+`DESK ... TYPE=VANITY` is a vanity desk, also called a dressing table: a small desk with an oval mirror on it, for make-up, in a bedroom or a dressing room. The one line is the desk, its mirror and its chair. It is 450 mm deep unless you write `DEPTH`; make it 800 to 1200 mm wide. The mirror stands in the middle of the desk's back, facing the chair. It is 400 mm wide, at most 60% of the desk's width, and runs from 900 to 1450 mm up. Drawings show it as a pane of hatched glass on the desk, and the [3D view](../3d-view/) reflects the room in it.
 
 ```plandl
 BED WALL=Bedroom_TOP OFFSET=600mm WIDTH=1.6m NIGHTSTANDS=BOTH

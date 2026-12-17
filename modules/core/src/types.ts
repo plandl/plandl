@@ -715,7 +715,7 @@ export interface ResolvedFurniture {
   shape?: TableShape;
   /** TABLE TYPE=COFFEE: a low table for a sofa, without chairs. Omitted for a table without TYPE. */
   tableType?: TableType;
-  /** DESK TYPE=VANITY: a small desk with a mirror standing at its back (vanityMirror). Omitted for a desk without TYPE. */
+  /** DESK TYPE=VANITY: a small desk with an oval mirror standing at its back (vanityMirror). Omitted for a desk without TYPE. */
   deskType?: DeskType;
   /** ISLAND: the long side its bar stools stand on, and how many (SEATS, or one per 600mm of WIDTH). */
   stools?: { side: "FRONT" | "BACK"; count: number };
