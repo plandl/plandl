@@ -54,6 +54,8 @@ The [PlanDL MCP server](https://plandl.com/mcp) serves the same parts: its `get_
 
 When you ask for a link, the agent runs `npx -y plandl publish house.plandl`, which stores the plan on [plandl.com](https://plandl.com/) and prints its editor link, `https://plandl.com/edit#<id>`, for you to open, edit and pass on. No browser or account is involved. The plan is then readable by anyone with the link, so the skill tells the agent to publish only when you ask for a link or to share the plan. See [`publish`](../tooling/#commands).
 
+A link such as `https://plandl.com/edit#<id>` is a saved plan. Its text is at `https://plandl.com/p/<id>`. To change it and save a new version, see [plandl.com/llms.txt](https://plandl.com/llms.txt).
+
 ## Without the skill
 
 Any agent that can run commands can use PlanDL from a prompt. Give it the core, from `npx plandl spec` or [plandl.org/spec/core.txt](../../spec/core.txt), and the loop above. Tell it to load sections as it needs them. Or, if it has the room, give it the whole main specification: `npx plandl spec --main`, or [plandl.org/spec/main.txt](../../spec/main.txt). A chat model that cannot run commands works too, with you running `check` and pasting the result back: see [How to get ChatGPT or Claude to draw a floor plan that works](../chatgpt-claude-floor-plans/). The [agent review](../../blog/agent-review-0-2/) shows what models produce from the specification alone, and which checks were added because of it.
