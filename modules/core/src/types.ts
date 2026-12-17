@@ -643,13 +643,19 @@ export interface ResolvedWall {
   rooms: string[];
 }
 
-/** A COLUMN, centred on the crossing of two grid lines, from its storey's floor to its ceiling. */
+/**
+ * A COLUMN where two grid lines cross, from its storey's floor to its ceiling. On an outer edge (an outer wall, or the
+ * open side of a terrace) its outer face lines up with the outer walls'; on an inner line it is centred, as an inner
+ * wall is. Each axis is decided on its own.
+ */
 export interface ResolvedColumn {
   storey?: string;
   /** Its grid lines, by index, and the point they cross at, mm. */
   x: number;
   y: number;
   at: Point;
+  /** The middle of the column itself, mm: off the crossing on an outer edge. */
+  centre: Point;
   /** Along X and along Y, mm; the same for a round one. */
   width: number;
   depth: number;

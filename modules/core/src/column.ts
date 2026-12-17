@@ -7,7 +7,7 @@ export const COLUMN_SOURCE = "a 250mm square reinforced concrete column is the l
 /** Straight pieces round a SHAPE=ROUND column. */
 const ROUND_STEPS = 32;
 
-/** A column's outline, anticlockwise from its low-X, low-Y corner; a round one from its high-X side. */
+/** The outline of a column centred at `at`, anticlockwise from its low-X, low-Y corner; a round one from its high-X side. */
 export function columnOutline(at: Point, width: number, depth: number, round: boolean): Point[] {
   if (round) {
     return Array.from({ length: ROUND_STEPS }, (_, step) => {
@@ -19,7 +19,7 @@ export function columnOutline(at: Point, width: number, depth: number, round: bo
   return [{ x: at.x - x, y: at.y - y }, { x: at.x + x, y: at.y - y }, { x: at.x + x, y: at.y + y }, { x: at.x - x, y: at.y + y }];
 }
 
-/** "the column at X line 1, Y line 2 (4.6m, 3.6m)". */
+/** "the column at X line 1, Y line 2 (4.6m, 3.6m)": the crossing it is written at, which its own middle may be off. */
 export function describeColumn(column: Pick<ResolvedColumn, "x" | "y" | "at">): string {
   const m = (value: number): string => `${Number((value / 1000).toFixed(2))}m`;
   return `the column at X line ${column.x}, Y line ${column.y} (${m(column.at.x)}, ${m(column.at.y)})`;
