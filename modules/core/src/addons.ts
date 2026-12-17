@@ -25,6 +25,7 @@ import {
   ROOF_PITCH_MIN,
   ROOF_SHED_PITCH,
   TERRACE_POST_SPACING,
+  TERRACE_ROOF_OVERHANG,
   TERRACE_ROOF_SOURCE,
   TREE_TRUNK,
   WALKWAY_MIN_WIDTH
@@ -120,16 +121,16 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
 - TYPE=SHED (the default) is a lean-to, one slope at ${ROOF_SHED_PITCH} degrees falling towards DOWN. Without DOWN it falls away from the
   house: to the side opposite the one where most of the terrace meets the house wall, BOTTOM if it meets none. A DOWN
   whose side is all house wall is ROOF_DOWN_TO_WALL. TYPE=FLAT is flat, with no parapet. TYPE=HIP and TYPE=GABLE (gables
-  at the short ends) are at ${ROOF_PITCH} degrees. PITCH and OVERHANG as for ROOF; OVERHANG (default 0) is how far the roof reaches past
-  the terrace's ground. FLAT takes no PITCH, OVERHANG or DOWN; HIP and GABLE no DOWN; none takes GABLES.
+  at the short ends) are at ${ROOF_PITCH} degrees. PITCH and OVERHANG as for ROOF; OVERHANG is how far the roof reaches past
+  the terrace's ground, ${TERRACE_ROOF_OVERHANG}mm by default, or 0 where the terrace meets another covered terrace or a carport. FLAT takes no PITCH, OVERHANG or DOWN; HIP and GABLE no DOWN; none takes GABLES.
 - Either roof covers the terrace's ground (see WALLS) and stands on ${CARPORT_POST}mm posts along its open edges, as a carport's: one at each
   end of an open edge, except where a wall of the house meets it and carries the roof, and more between them so no
   span is over ${TERRACE_POST_SPACING / 1000}m. Your own columns replace them: an open edge with a COLUMN on its grid line rests on its columns,
   however far apart, and gets a post only at an end with neither a column nor a wall:
     BEARING Y=[0]
     COLUMN X=2 Y=0                             # a corner of the Pavilion: a column, and no post
-  Drawings shade the covered ground, dash its open edges (or with ROOF OVER, the edge its
-  OVERHANG reaches) and show the posts. A post is as solid as a wall for furniture, doors and their clearances: one in a door's landing or
+  Drawings shade the covered ground, dash its open edges (or with a ROOF OVER that overhangs, the roof's edge, out
+  past the ground) and show the posts. A post is as solid as a wall for furniture, doors and their clearances: one in a door's landing or
   a furniture clearance is CLEARANCE_BLOCKED, which gives the OFFSET that moves the door or the furniture so the post
   stands beside it.
 - A ROOF OVER a terrace whose cells the storey above covers is ROOF_NOTHING_TO_COVER: that storey's floor is its roof.

@@ -42,18 +42,18 @@ test("ROOF OVER covers a terrace: a lean-to falling away from the house unless T
   const resolved = resolve(plan(...HOUSE, "ROOF OVER=Veranda"));
   assert.deepEqual(errors(plan(...HOUSE, "ROOF OVER=Veranda")), []);
   const veranda = resolved.terraces.find((terrace) => terrace.name === "Veranda");
-  assert.deepEqual(strip(veranda.roof), { type: "SHED", pitch: 10, overhang: 0, down: "BOTTOM" });
+  assert.deepEqual(strip(veranda.roof), { type: "SHED", pitch: 10, overhang: 300, down: "BOTTOM" });
   assert.deepEqual(veranda.roof.location, { line: 11, column: 1 });
   // It is not the storey's roof: the house keeps its hip roof.
   assert.equal(resolved.roofs, undefined);
   // The house on its right: it falls to the left.
   const side = plan("GRID LINES_X=[3m,8m] LINES_Y=[5m]", "TERRACE NAME=Deck X=[0,1] Y=[0,1]", "ROOF OVER=Deck PITCH=7", "ROOM NAME=Living TYPE=LIVING X=[1,2] Y=[0,1]", "DOOR BETWEEN=[OUTSIDE,Living] SIDE=TOP WIDTH=1m");
-  assert.deepEqual(strip(resolve(side).terraces[0].roof), { type: "SHED", pitch: 7, overhang: 0, down: "LEFT" });
+  assert.deepEqual(strip(resolve(side).terraces[0].roof), { type: "SHED", pitch: 7, overhang: 300, down: "LEFT" });
   // Written type, pitch, overhang and side.
-  assert.deepEqual(strip(resolve(plan(...HOUSE, "ROOF OVER=Veranda TYPE=HIP")).terraces[0].roof), { type: "HIP", pitch: 35, overhang: 0 });
+  assert.deepEqual(strip(resolve(plan(...HOUSE, "ROOF OVER=Veranda TYPE=HIP")).terraces[0].roof), { type: "HIP", pitch: 35, overhang: 300 });
   assert.deepEqual(strip(resolve(plan(...HOUSE, "ROOF OVER=Veranda TYPE=FLAT")).terraces[0].roof), { type: "FLAT", pitch: 0, overhang: 0 });
-  assert.deepEqual(strip(resolve(plan(...HOUSE, "ROOF OVER=Veranda TYPE=GABLE PITCH=25 OVERHANG=300mm")).terraces[0].roof), { type: "GABLE", pitch: 25, overhang: 300 });
-  assert.deepEqual(strip(resolve(plan(...HOUSE, "ROOF OVER=Veranda DOWN=LEFT")).terraces[0].roof), { type: "SHED", pitch: 10, overhang: 0, down: "LEFT" });
+  assert.deepEqual(strip(resolve(plan(...HOUSE, "ROOF OVER=Veranda TYPE=GABLE PITCH=25 OVERHANG=500mm")).terraces[0].roof), { type: "GABLE", pitch: 25, overhang: 500 });
+  assert.deepEqual(strip(resolve(plan(...HOUSE, "ROOF OVER=Veranda DOWN=LEFT")).terraces[0].roof), { type: "SHED", pitch: 10, overhang: 300, down: "LEFT" });
   // An open terrace has none.
   assert.equal(resolve(plan(...HOUSE)).terraces[0].roof, undefined);
 });
@@ -309,12 +309,36 @@ test("the drawing shows a covered terrace as a carport: a darker floor, its open
   assert.equal(dashed(open), 0);
   assert.equal(dashed(covered), 3);
   assert.ok(covered.includes('fill="#e2e8f0"') && !open.includes('fill="#e2e8f0"'));
-  // With OVERHANG the roof's edge is drawn out past the ground, and the ground's edges are plain.
-  const out = renderSvg(resolve(plan(...HOUSE, "ROOF OVER=Veranda OVERHANG=500mm")));
-  assert.equal(dashed(out), 3);
-  assert.ok(out.includes('stroke="#718096" stroke-width="18"'));
+  // The roof's edge is drawn out past the ground, 300mm unless OVERHANG says otherwise, and the ground's edges are plain.
+  const out = (overhang) => renderSvg(resolve(plan(...HOUSE, `ROOF OVER=Veranda OVERHANG=${overhang}`)));
+  assert.equal(out("300mm"), covered);
+  assert.notEqual(out("500mm"), covered);
+  assert.equal(dashed(out("500mm")), 3);
+  const plain = 'stroke="#718096" stroke-width="18"';
+  assert.ok(covered.includes(plain));
+  // With none, the ground's open edges are the roof's.
+  assert.equal(dashed(out("0mm")), 3);
+  assert.ok(!out("0mm").includes(plain));
   // The same plan draws the same.
   assert.equal(renderSvg(resolve(plan(...HOUSE, "ROOF OVER=Veranda"))), covered);
+});
+
+test("a roof over a terrace that meets another covered one ends at its ground, unless OVERHANG is written", () => {
+  const two = (...lines) => Object.fromEntries(resolve(plan(
+    "GRID LINES_X=[4m,8m,12m] LINES_Y=[4m,8m]", "ROOM NAME=Living TYPE=LIVING X=[0,3] Y=[1,2]",
+    "TERRACE NAME=West X=[0,1] Y=[0,1]", ...lines
+  )).terraces.map((terrace) => [terrace.name, terrace.roof?.overhang]));
+  const roofs = ["ROOF OVER=West", "ROOF OVER=East TYPE=GABLE"];
+  const beside = "TERRACE NAME=East X=[1,2] Y=[0,1]";
+  assert.deepEqual(two(beside, ...roofs), { West: 0, East: 0 });
+  // Written, it is kept; a terrace with no roof beside it, or one further off, changes nothing.
+  assert.deepEqual(two(beside, "ROOF OVER=West OVERHANG=200mm", roofs[1]), { West: 200, East: 0 });
+  assert.deepEqual(two(beside, roofs[0]), { West: 300, East: undefined });
+  assert.deepEqual(two("TERRACE NAME=East X=[2,3] Y=[0,1]", ...roofs), { West: 300, East: 300 });
+  // Beside a carport, or a terrace under the house's roof, as well; merged terraces have one roof, which overhangs.
+  assert.deepEqual(two("TERRACE NAME=East TYPE=CARPORT X=[1,2] Y=[0,1]", roofs[0]), { West: 0, East: 0 });
+  assert.equal(two(beside, "ROOF COVERS=[East]", roofs[0]).West, 0);
+  assert.equal(two("TERRACE NAME=East X=[1,2] Y=[0,1] MERGE=[West]", roofs[1]).East, 300);
 });
 
 test("the veranda example checks clean", () => {
