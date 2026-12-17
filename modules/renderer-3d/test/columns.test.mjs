@@ -23,9 +23,12 @@ test("a column stands from the floor to the walls' tops, and the lamp hangs besi
 });
 
 test("only what stands clear of the walls is drawn", () => {
-  // Flush in a bearing wall: nothing. On the outer wall: the pier in front of its 50mm inner part.
+  // Flush in a bearing wall, or no thicker than the outer wall it stands in: nothing. Thicker than the outer wall: the pier in
+  // the room, its outer face being the wall's.
   assert.equal(columns(scene("BEARING X=[1]", "ROOM NAME=A X=[0,1] Y=[0,2]", "ROOM NAME=B X=[1,2] Y=[0,2]", "COLUMN X=1 Y=1")).length, 0);
-  const [pier, ...rest] = columns(scene("BEARING Y=[1]", "ROOM NAME=A X=[0,2] Y=[0,2]", "COLUMN X=0 Y=1 WIDTH=400mm DEPTH=300mm"));
+  const outer = (width) => columns(scene("BEARING Y=[1]", "ROOM NAME=A X=[0,2] Y=[0,2]", `COLUMN X=0 Y=1 WIDTH=${width}mm DEPTH=300mm`));
+  assert.equal(outer(400).length, 0);
+  const [pier, ...rest] = outer(550);
   assert.equal(rest.length, 0);
   const xs = pier.footprint.map((point) => point.x);
   assert.deepEqual([Math.min(...xs), Math.max(...xs)], [50, 200]);
@@ -35,6 +38,18 @@ test("under a covered terrace's roof it stops at the roof", () => {
   const model = scene("BEARING X=[1]", "ROOM NAME=A X=[0,2] Y=[1,2]", "TERRACE NAME=T X=[0,2] Y=[0,1]", "ROOF OVER=T TYPE=FLAT", "COLUMN X=1 Y=0");
   const roof = model.solids.find((solid) => solid.kind === "carport-roof");
   assert.equal(columns(model)[0].top, roof.bottom);
+});
+
+test("under a sloping roof a corner column stands flush with the terrace's edge and reaches the roof", () => {
+  const model = scene("BEARING Y=[0]", "ROOM NAME=A X=[0,2] Y=[1,2]", "TERRACE NAME=T X=[0,2] Y=[0,1]", "ROOF OVER=T", "COLUMN X=0 Y=0 WIDTH=400mm", "COLUMN X=2 Y=0 WIDTH=400mm");
+  const [left, right] = columns(model);
+  const low = (solid, axis) => Math.min(...solid.footprint.map((point) => point[axis]));
+  const high = (solid, axis) => Math.max(...solid.footprint.map((point) => point[axis]));
+  assert.deepEqual([low(left, "x"), low(left, "y"), high(right, "x"), low(right, "y")], [-350, -275, 8350, -275]);
+  // The lean-to falls towards the open side, 10 degrees: the posts of the same terrace without columns end at the same eaves.
+  const posts = scene("ROOM NAME=A X=[0,2] Y=[1,2]", "TERRACE NAME=T X=[0,2] Y=[0,1]", "ROOF OVER=T", "BEARING Y=[0]").solids.filter((solid) => solid.kind === "post");
+  assert.equal(left.top, right.top);
+  assert.ok(posts.length > 0 && Math.abs(left.top - Math.min(...posts.map((post) => post.top))) < 30, `${left.top} ${posts.map((post) => post.top)}`);
 });
 
 test("walking stops at a column in Solid mode and passes it in Free", () => {

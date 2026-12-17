@@ -374,7 +374,7 @@ function coveredTop(part: ResolvedPlan, shapes: readonly TerraceRoofShape[], sto
   if (over.length === 0) return undefined;
   const heights = over.flatMap((shape) => {
     const region = shape.type === "FLAT" ? undefined : terraceRegion(shape);
-    return region ? [column.at, ...column.outline].map((point) => undersideAt(region.surfaces, point)).filter((z) => z !== undefined) : [];
+    return region ? [column.centre, ...column.outline].map((point) => undersideAt(region.surfaces, point)).filter((z) => z !== undefined) : [];
   });
   return heights.length > 0 ? Math.min(...heights) : Math.min(...over.map((shape) => shape.eaves));
 }
@@ -1573,8 +1573,8 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       const maxY = Math.max(...rooms.map((room) => room.bounds.maxY));
       // A column in the middle of the room would swallow the lamp: it hangs beside it.
       const centre = { x: (largest.bounds.minX + largest.bounds.maxX) / 2, y: (largest.bounds.minY + largest.bounds.maxY) / 2 };
-      const column = part.columns?.find(({ at, width, depth }) => Math.abs(at.x - centre.x) < width / 2 + LAMP_CLEAR && Math.abs(at.y - centre.y) < depth / 2 + LAMP_CLEAR);
-      if (column) centre.x = column.at.x + column.width / 2 + LAMP_CLEAR;
+      const column = part.columns?.find(({ centre: at, width, depth }) => Math.abs(at.x - centre.x) < width / 2 + LAMP_CLEAR && Math.abs(at.y - centre.y) < depth / 2 + LAMP_CLEAR);
+      if (column) centre.x = column.centre.x + column.width / 2 + LAMP_CLEAR;
       lamps.push({
         x: round(centre.x),
         y: round(centre.y),

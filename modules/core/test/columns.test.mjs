@@ -21,7 +21,7 @@ test("a column is 250mm square on the crossing, and changes no room", () => {
   const resolved = resolve(source);
   assert.deepEqual(resolved.diagnostics, []);
   const { outline, ...column } = resolved.columns[0];
-  assert.deepEqual(column, { x: 1, y: 1, at: { x: 4000, y: 4000 }, width: 250, depth: 250, location: column.location });
+  assert.deepEqual(column, { x: 1, y: 1, at: { x: 4000, y: 4000 }, centre: { x: 4000, y: 4000 }, width: 250, depth: 250, location: column.location });
   assert.deepEqual(outline, [{ x: 3875, y: 3875 }, { x: 4125, y: 3875 }, { x: 4125, y: 4125 }, { x: 3875, y: 4125 }]);
   const bare = resolve(plan().replace("BEARING X=[1] Y=[1]", "BEARING Y=[1]"));
   assert.equal(bare.columns, undefined);
@@ -34,7 +34,7 @@ test("a column is 250mm square on the crossing, and changes no room", () => {
 test("DEPTH is WIDTH unless written, and a round one is WIDTH across", () => {
   const { columns } = resolve(plan("COLUMN X=1 Y=0 WIDTH=300mm", "COLUMN X=1 Y=1 WIDTH=300mm DEPTH=500mm", "COLUMN X=1 Y=2 SHAPE=ROUND WIDTH=400mm"));
   assert.deepEqual(columns.map(({ width, depth, shape }) => [width, depth, shape]), [[300, 300, undefined], [300, 500, undefined], [400, 400, "ROUND"]]);
-  for (const point of columns[2].outline) assert.ok(Math.abs(Math.hypot(point.x - 4000, point.y - 8000) - 200) < 1e-6);
+  for (const point of columns[2].outline) assert.ok(Math.abs(Math.hypot(point.x - columns[2].centre.x, point.y - columns[2].centre.y) - 200) < 1e-6);
 });
 
 test("neither line bearing is an error that names both lines and says what to add", () => {

@@ -438,9 +438,16 @@ COLUMN X=1 Y=2 SHAPE=ROUND WIDTH=400mm
 
 A `COLUMN` stands where grid line `X` crosses grid line `Y`, from its storey's floor to the ceiling. Both are indices, one column a line. It carries a bearing line, so at least one of the two must be in `BEARING`: otherwise it is the error `COLUMN_NOT_ON_BEARING_LINE`, which names both lines. So an open room can span a bearing line that has no wall on it, with columns under the beam. A grid line with a column on it counts as used.
 
-It is centred on the crossing, `WIDTH` along X by `DEPTH` along Y. It is 250 mm square unless you write them, and `DEPTH` is `WIDTH` when left out. `SHAPE=ROUND` makes it round, `WIDTH` across, with no `DEPTH`. In a wall it is drawn as part of the wall, and what is wider than the wall stands out of it as a pier.
+It is `WIDTH` along X by `DEPTH` along Y, 250 mm square unless you write them, and `DEPTH` is `WIDTH` when left out. `SHAPE=ROUND` makes it round, `WIDTH` across, with no `DEPTH`.
 
-A column does not change a room's size or area: `AREA` and `INNER_DIMENSIONS` are measured between the walls. It does stand in the way. `plandl check` treats it as a wall for furniture (`FURNITURE_OVERLAP`), clearances and door landings (`CLEARANCE_BLOCKED`) and sliding leaves (`SLIDING_DOOR_BLOCKED`), and warns when it stands in a door, an opening or a window (`COLUMN_IN_OPENING`), in a stair (`COLUMN_IN_STAIR`) or outside every space (`COLUMN_OUTSIDE`). A 250 mm column stands 75 mm out of each side of a 100 mm wall, so a cabinet in the corner beside it starts at `OFFSET=75mm`.
+A column stands on its grid lines as the walls do, on each axis by itself:
+
+- On an outer edge, its outer face lines up with the outer face of an outer wall there. An outer edge is an outer wall of the house, also one towards a terrace, or the open side of a terrace or carport. At an outside corner this goes for both axes.
+- On any other line it is centred, as an inner wall is: in the middle of a room or a terrace, in an inner wall, and between two terraces.
+
+Where a line is an outer edge on one side of the crossing and an inner wall, or nothing, on the other, the outer edge decides. The column's size does not change the rule. In a wall it is drawn as part of the wall, and one deeper than the outer wall stands out of it into the room as a pier, so the facade stays flat. Beside a walkway, at the plot's fence and on a site, where a terrace's [ground](#a-terraces-ground) keeps to its grid line, so does the column's outer face.
+
+A column does not change a room's size or area: `AREA` and `INNER_DIMENSIONS` are measured between the walls. It does stand in the way. `plandl check` treats it as a wall for furniture (`FURNITURE_OVERLAP`), clearances and door landings (`CLEARANCE_BLOCKED`) and sliding leaves (`SLIDING_DOOR_BLOCKED`), and warns when it stands in a door, an opening or a window (`COLUMN_IN_OPENING`), in a stair (`COLUMN_IN_STAIR`) or outside every space (`COLUMN_OUTSIDE`). A 250 mm column stands 75 mm out of each side of a 100 mm wall, so a cabinet in the corner beside it starts at `OFFSET=75mm`. In an outer wall it is out of the way unless it is deeper than the wall.
 
 A column may stand on a terrace, where it reaches up to the roof over it, if there is one. On the terrace's open edge it carries that roof [in place of posts](#covered-terraces). With storeys, write it under the `STOREY` it stands on. One upstairs needs a column, a bearing wall or an outer wall under it on the storey below (`COLUMN_NOT_STACKED`). Through a double-height room, write it on both storeys; the upper one stands in the `VOID`.
 

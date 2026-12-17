@@ -25,10 +25,10 @@ DEFAULT INNER_THICKNESS=120mm BEARING_THICKNESS=300mm OUTER_THICKNESS=450mm
 
 | Setting | Default | Why |
 |---|---:|---|
-| `COLUMN` `WIDTH` | 250mm | the least EN 1992-1-2's table gives a reinforced concrete column for 60 minutes of fire at a usual load, and as thick as the default bearing wall, so it stands flush in one |
+| `COLUMN` `WIDTH` | 250mm | the least EN 1992-1-2's table gives a reinforced concrete column for 60 minutes of fire at a usual load, and as thick as the default bearing wall, so it stands flush in an inner one |
 | `COLUMN` `DEPTH` | `WIDTH` | square; `SHAPE=ROUND` has no `DEPTH` |
 
-Several storeys usually take 300–400mm columns, and steel ones are 100–200mm. A structural engineer sizes the real one.
+In an outer wall and on the open side of a terrace, a column's outer face [lines up with the outer wall's](../language/#columns), whatever its size. Several storeys usually take 300–400mm columns, and steel ones are 100–200mm. A structural engineer sizes the real one.
 
 ## Heights
 
