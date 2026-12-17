@@ -1,4 +1,4 @@
-import { bathGeometry, benchTierLayout, bidetFrame, bidetGeometry, cooktopGlass, cooktopZones, islandStools, sinkBowl, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType } from "@plandl/core/internal";
+import { bathGeometry, benchTierLayout, bidetFrame, bidetGeometry, cooktopGlass, cooktopZones, islandStools, sinkBowl, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType, vanityMirror } from "@plandl/core/internal";
 import type { BushType, FurnitureFace, ResolvedFurniture, TableShape, TreeType } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
@@ -243,6 +243,19 @@ function desk(width: number, depth: number): string {
     chairSymbol(width / 2 - CHAIR / 2, depth - CHAIR_TUCK, "bottom"),
     rect(0, 0, width, depth, FILLED_DETAIL, Math.min(width, depth) * 0.03),
     line(width * 0.1, depth * 0.25, width * 0.9, depth * 0.25)
+  ].join("");
+}
+
+/**
+ * A vanity desk: a desk whose mirror stands at its back, the hatched pane a MIRROR is drawn as, outlined solid because
+ * it stands on the top and does not hang over it.
+ */
+function vanityDesk(width: number, depth: number): string {
+  const { a0, a1, d } = vanityMirror(width);
+  return [
+    chairSymbol(width / 2 - CHAIR / 2, depth - CHAIR_TUCK, "bottom"),
+    rect(0, 0, width, depth, FILLED_DETAIL, Math.min(width, depth) * 0.03),
+    `<g transform="translate(${format(a0)} 0)">${mirror(a1 - a0, d, true)}</g>`
   ].join("");
 }
 
@@ -826,7 +839,7 @@ function symbol(furniture: ResolvedFurniture): string {
     case "OVEN": return oven(width, depth);
     case "COOKTOP": return facing(furniture, cooktop(width, depth, furniture.setInto !== undefined));
     case "SHOWER": return furniture.enclosure ? shapedShower(furniture) : shower(width, depth);
-    case "DESK": return desk(width, depth);
+    case "DESK": return furniture.deskType === "VANITY" ? vanityDesk(width, depth) : desk(width, depth);
     case "CAR": return car(width, depth);
     case "ISLAND": return island(furniture);
     case "BENCH": return bench(width, depth, furniture.tiers);
@@ -856,7 +869,7 @@ function transform(furniture: ResolvedFurniture, frame: Frame): string {
 export function renderFurniture(furniture: ResolvedFurniture, frame: Frame): string {
   const shaped = furniture.wing?.shape ?? furniture.enclosure?.shape ?? furniture.corner?.shape ?? furniture.shape;
   const shape = shaped ? ` data-shape="${shaped}"` : furniture.tall ? ' data-shape="TALL"' : "";
-  const type = furniture.plantType ?? furniture.toiletType ?? furniture.bidetType ?? furniture.tableType;
+  const type = furniture.plantType ?? furniture.toiletType ?? furniture.bidetType ?? furniture.tableType ?? furniture.deskType;
   const kind = type ? ` data-type="${type}"` : "";
   return `<g data-furniture="${furniture.type}"${shape}${kind} transform="${transform(furniture, frame)}">${symbol(furniture)}</g>`;
 }

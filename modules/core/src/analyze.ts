@@ -3,7 +3,7 @@
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
 import { describeColumn } from "./column.js";
-import { BENCH_ACCESS_WIDTH, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, COFFEE_TABLE_GAP, defaultDepth, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP } from "./defaults.js";
+import { BENCH_ACCESS_WIDTH, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, COFFEE_TABLE_GAP, defaultDepth, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
@@ -53,8 +53,10 @@ import type {
 const EPSILON = 1e-6;
 /** Overlaps smaller than this (0.01 m², a 10 × 10 cm corner) are ignored as touching. */
 const OVERLAP_TOLERANCE = 10_000;
-/** HANGS_OVER_WINDOW: a wall cabinet or hood this close in front of a window's wall, within its span, hangs over it, mm. */
+/** HANGS_OVER_WINDOW: a wall cabinet, a hood or a vanity desk's mirror this close in front of a window's wall, within its span, hangs over it, mm. */
 const WINDOW_FRONT = 300;
+/** A MIRROR on the wall this close behind a vanity desk's own mirror, or closer, is hidden by it, mm: our judgement. */
+const BEHIND_VANITY = 300;
 /** POCKET_WALL_FIXTURE: a fixture whose back stands this close to a pocket's wall is fixed to it, mm. */
 const POCKET_WALL_REACH = 50;
 /** How far into the room a MIRROR across a door or opening is looked for, past the wall's face, mm. */
@@ -130,7 +132,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   WALKWAY_BLOCKED: { gardens: "furniture or a plant stands on a WALKWAY (a tree on its trunk)" },
   CIRCULATION_SHARE: `CIRCULATION rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
   FURNITURE_OVERLAP: {
-    main: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a SINK or COOKTOP reaches out of the worktop it is set into or overlaps another in it; a WALL_CABINET, HOOD or MIRROR overlaps only tall furniture under it and other pieces hung on the wall, and a TALL=TRUE MIRROR overlaps any piece",
+    main: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a SINK or COOKTOP reaches out of the worktop it is set into or overlaps another in it; a WALL_CABINET, HOOD or MIRROR overlaps only tall furniture under it and other pieces hung on the wall, and a MIRROR also the mirror of a DESK TYPE=VANITY in front of it; a TALL=TRUE MIRROR overlaps any piece",
     coveredTerraces: "a piece stands on a post of a covered terrace's roof",
     cars: "a piece stands on a post of a carport's roof",
     gardens: "a piece stands on a tree's trunk"
@@ -141,7 +143,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   ISLAND_TOO_MANY_STOOLS: `an ISLAND's SEATS asks more stools than fit along it at ${ISLAND_STOOL_SPACING}mm each`,
   BENCH_TOO_SHALLOW: `a BENCH is too shallow for its tiers: the upper bench takes at least ${SAUNA_BENCH.upperMin}mm, and each lower tier ${SAUNA_BENCH.lowerMin}mm`,
   ISLAND_TOO_SHALLOW: `an ISLAND with STOOLS is less than ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep: its ${ISLAND_OVERHANG}mm overhang for knees and a base under it`,
-  HANGS_OVER_WINDOW: "a WALL_CABINET, HOOD or MIRROR hangs in front of a window on its wall",
+  HANGS_OVER_WINDOW: "a WALL_CABINET, HOOD or MIRROR hangs in front of a window on its wall, or the mirror of a DESK TYPE=VANITY stands in front of one",
   HANGS_OVER_DOOR: "a MIRROR hangs across a door or opening on its wall",
   HOOD_NOT_OVER_OVEN: "a HOOD does not hang over the whole width of an OVEN (the hob) or COOKTOP on its wall",
   COOKTOP_NO_LANDING: `a COOKTOP has less than ${COOKTOP_LANDING.narrow}mm of worktop on one side or ${COOKTOP_LANDING.wide}mm on the other, before a sink, tall furniture, a wall or the end of the units, or on an ISLAND less than ${COOKTOP_BEHIND}mm behind it`,
@@ -234,6 +236,14 @@ function hangsOver(a: ResolvedFurniture, b: ResolvedFurniture): boolean {
   const hungA = WALL_HUNG.includes(a.type);
   if (hungA === WALL_HUNG.includes(b.type)) return false;
   return !TALL_FURNITURE.includes((hungA ? b : a).type);
+}
+
+/** The part of a wall mirror that hangs behind a vanity desk's own mirror, which stands at the back of the desk. */
+function behindVanity(mirror: ResolvedFurniture, desk: ResolvedFurniture): Point[] | undefined {
+  if (mirror.type !== "MIRROR" || desk.deskType !== "VANITY" || mirror.wall !== desk.wall || desk.padding > BEHIND_VANITY) return undefined;
+  const { a0, a1, d } = vanityMirror(desk.width);
+  const hidden = intersection(mirror.footprint, localRectangle(desk, a0, -desk.padding, a1, d));
+  return hidden.length >= 3 && Math.abs(signedArea(hidden)) > OVERLAP_TOLERANCE / 10 ? hidden : undefined;
 }
 
 /** How to clear the floor beside a BIDET of a piece that stands in it: on the same wall, the OFFSET that moves one along. */
@@ -1123,12 +1133,16 @@ function checkRooms(plan: ResolvedPlan): void {
       warn(plan, "MISPLACED_FIXTURE", `The pool is in ${index.label(holder.name)}, ${holder.type === "ROOM" ? withArticle(ROOM_WORDS[type as RoomType]) : "a carport"}. Put it on a TERRACE outdoors, or indoors in a ROOM without TYPE (a pool hall).`, item.location);
     }
   }
-  // A mirror hangs indoors: on a terrace, sun, rain and frost spoil its silvering.
+  // A mirror hangs indoors: on a terrace, sun, rain and frost spoil its silvering. So does a vanity desk's.
   for (const item of plan.furniture) {
-    if (item.type !== "MIRROR") continue;
+    if (item.type !== "MIRROR" && item.deskType !== "VANITY") continue;
     const holder = index.spaces.find((space) => inside(center(item.footprint), space));
     if (holder?.type !== "TERRACE") continue;
     const what = holder.terraceType === "CARPORT" ? "a carport" : "a terrace";
+    if (item.type === "DESK") {
+      warn(plan, "MISPLACED_FIXTURE", `A vanity desk stands outdoors on ${index.label(holder.name)}, ${what}, where sun and rain spoil its mirror. Put it in a ROOM.`, item.location);
+      continue;
+    }
     warn(plan, "MISPLACED_FIXTURE", `A mirror hangs outdoors on ${index.label(holder.name)}, ${what}, where sun and rain spoil it. Hang it on a wall of a ROOM.`, item.location);
   }
   // Plants grow in the ground, on the plot's land; a barbecue's smoke and fumes need the open air. On the plot stand
@@ -2072,6 +2086,12 @@ function checkCollisions(plan: ResolvedPlan): void {
     for (let second = first + 1; second < plan.furniture.length; second += 1) {
       const a = plan.furniture[first]!;
       const b = plan.furniture[second]!;
+      const [mirror, desk] = a.type === "MIRROR" ? [a, b] : [b, a];
+      const hidden = (a.storey ?? "") === (b.storey ?? "") ? behindVanity(mirror, desk) : undefined;
+      if (hidden) {
+        warn(plan, "FURNITURE_OVERLAP", `${capitalize(describeFurniture(mirror))} hangs behind the mirror of ${describeFurniture(desk, mirror)}. A DESK TYPE=VANITY has its own mirror: remove the MIRROR line, or take TYPE=VANITY off the DESK.`, mirror.location, { ...piecePlace(mirror, desk), areas: [hidden] });
+        continue;
+      }
       if (underHooks(a, b) || hangsOver(a, b)) continue;
       // A set-in piece overlaps only another one in the same worktop: anything else on its unit overlaps the unit.
       const unit = a.setInto || b.setInto ? worktopUnit(a.setInto ? a : b, plan.furniture) : undefined;
@@ -2141,6 +2161,25 @@ function checkCollisions(plan: ResolvedPlan): void {
           outlines: [column.outline]
         });
       }
+    }
+  }
+  // A vanity desk's mirror rises above the sill, so the desk stands beside a window, where a plain desk may stand under
+  // it. Under a tall window the desk is already in the way of its clearance.
+  for (const desk of standing) {
+    if (desk.deskType !== "VANITY") continue;
+    const { a0, a1, d } = vanityMirror(desk.width);
+    const mirror = localRectangle(desk, a0, 0, a1, d);
+    for (const opening of openings) {
+      if (opening.type !== "WINDOW" || opening.side === "DIAGONAL" || isHorizontal(opening.side) !== isHorizontal(desk.side) || (opening.storey ?? "") !== (desk.storey ?? "")) continue;
+      if (opening.tall && (opening.clearance ?? []).some(({ area }) => overlapArea(area, desk.footprint) > OVERLAP_TOLERANCE)) continue;
+      const inward = openingInward(opening);
+      const at = (point: Point, out: number): Point => ({ x: point.x + inward.x * out, y: point.y + inward.y * out });
+      const [back, front] = [-opening.faces.outside - WINDOW_FRONT, opening.faces.inside + WINDOW_FRONT];
+      const covered = intersection(mirror, [at(opening.start, back), at(opening.end, back), at(opening.end, front), at(opening.start, front)]);
+      if (covered.length < 3 || Math.abs(signedArea(covered)) <= OVERLAP_TOLERANCE / 10) continue;
+      const along = covered.map((point) => isHorizontal(desk.side) ? point.x : point.y);
+      const fix = moveTo(desk, movesClear(desk, openingOutline(opening), mirror, (by) => fits(desk, by, 0)), "Stand the desk beside the window or against another wall.");
+      warn(plan, "HANGS_OVER_WINDOW", `The mirror of ${describeFurniture(desk)} stands in front of ${describeOpening(opening, desk)}, over ${mm(Math.max(...along) - Math.min(...along))} of its glass. ${fix}`, desk.location, { ...piecePlace(desk), areas: [covered], outlines: [...pieceOutline(desk), openingOutline(opening)] });
     }
   }
   // Wall cabinets, hoods and mirrors: never across a window on their wall, a mirror never across a doorway either,

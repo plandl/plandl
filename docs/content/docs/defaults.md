@@ -62,7 +62,7 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 | 500mm | `TV_STAND` |
 | 550mm | `BED`, `BATHTUB`, and a bed's nightstands |
 | 700mm | `HEATER` |
-| 750mm | `DESK`, `TABLE` |
+| 750mm | `DESK`, `TABLE`; on a `DESK TYPE=VANITY`, a [vanity desk](#vanity-desks), the mirror stands from 900mm to 1450mm up |
 | 850mm | `SOFA`, `ARMCHAIR`, `WASHER`, `DISHWASHER` |
 | 900mm | `CABINET`, `SINK`, `OVEN`, `COOKTOP`, `ISLAND`, `BENCH` (a single bench) |
 | 1000mm | `BENCH` in a sauna: the upper bench of two tiers, the lower one 550mm; with `TIERS=3` 1150, 700 and 250mm |
@@ -107,6 +107,7 @@ Each furniture command has a standard depth, used when `DEPTH` is omitted. `plan
 |---|---:|---|
 | `BED` | 2000mm | 900mm single, 1400–1800mm double, plus 450mm for each nightstand (`NIGHTSTANDS=START`, `END` or `BOTH`; a nightstand is 400mm deep) |
 | `DESK` | 600mm | 1200–1600mm; `WIDTH` × `DEPTH` is the desktop, and a chair is drawn in front of it, so keep about 600mm clear there |
+| `DESK TYPE=VANITY` | 450mm | 800–1200mm, with a mirror 500mm wide on it (see [below](#vanity-desks)) |
 | `CABINET` | 600mm | any; kitchen base units 600mm each |
 | `WALL_CABINET` | 350mm | any; wall units 300–1000mm each, usually 600mm, in a run over the base units; 300–350mm deep (US wall cabinets 12in, 305mm; IKEA METOD 370mm with doors) |
 | `SINK` | 600mm | 600–1000mm |
@@ -192,6 +193,21 @@ A bed counts as a double from 1300mm. The narrowest standard double is 1350mm wi
 A `TABLE` with `CHAIRS=[]` and no `TYPE` follows the same checks as a coffee table, but keeps a table's ordinary height, 750mm.
 
 A coffee table keeps at least 300mm from its sofa or armchair. Homes & Gardens suggests [about 14–18 in](https://www.homesandgardens.com/solved/how-far-should-your-coffee-table-be-from-your-couch) (356–457mm): nearer is cramped, farther is hard to reach. That is a rule of thumb, not a standard, so the check warns only below 300mm.
+
+### Vanity desks
+
+`DESK ... TYPE=VANITY` is a small desk with a mirror on it, for make-up or manicure, also called a dressing table.
+
+| Setting | Value | Why |
+|---|---:|---|
+| `DEPTH`, unless written | 450mm | A typical top is [400–500mm deep](https://www.hollywoodmirrors.co.uk/pages/dressing-table) (Hollywood Mirrors). IKEA's [HEMNES](https://www.ikea.com/gb/en/p/hemnes-dressing-table-with-mirror-white-30374413/) is 500mm, its [SYVDE](https://www.ikea.com/be/en/p/syvde-dressing-table-white-80430746/) 482mm, its [GRÅFJÄLLET](https://www.ikea.com/be/en/p/grafjaellet-dressing-table-anthracite-30570225/) 420mm. Manicure tables are the same: the [GEN](https://www.malys-equipements.com/en_GB/shop/gen-manicure-table-744) is 425mm, the [Dedra Rose](https://www.salonfurniture.com/equipment/DXMSDRRS.html) 508mm |
+| `WIDTH` | 800–1200mm | Hollywood Mirrors calls 700–800mm small and 1000–1200mm medium. HEMNES, SYVDE, GRÅFJÄLLET and the GEN are 1000mm, IKEA's [MALM](https://www.ikea.com/be/en/p/malm-dressing-table-white-70620346/) 1200mm, the Dedra Rose 1067mm |
+| Height of the top | 750mm | As any `DESK`. HEMNES is 744mm, GRÅFJÄLLET 760mm, SYVDE and MALM 780mm, the GEN 750mm, the Dedra Rose 762mm |
+| Mirror's width | 500mm, at most 60% of `WIDTH` | HEMNES's is 494mm, GRÅFJÄLLET's 360mm. The 60% is our judgement |
+| Mirror's bottom | 900mm up | [150–250mm above the top](https://selishome.com/en/blog/dressing-table-dimensions-height-depth-mirror-stool-cm), so what stands on the desk does not cover it (Selis Home) |
+| Mirror's top | 1450mm up | Our judgement, between GRÅFJÄLLET's 1350mm and HEMNES's 1583mm. Its middle is then 1175mm up, at the eyes of someone sitting: [1150–1250mm](https://www.aadityainterior.com/blog/dressing-table-height-and-mirror-size) (Aaditya Interior, Selis Home) |
+
+`plandl check` calls a `MIRROR` on the wall hidden when the desk stands within 300mm of that wall, and the desk's mirror in front of a window within 300mm of the window's wall. Both distances are our judgement.
 
 ### Shaped showers
 

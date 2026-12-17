@@ -42,11 +42,13 @@ import {
   ROOF_OVERHANG,
   joinedTerraces,
   roofOutlines,
-  terraceRoofs
+  terraceRoofs,
+  VANITY_DESK,
+  vanityMirror
 } from "@plandl/core/internal";
-import type { FurnitureType, Point, ResolvedColumn, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core/internal";
+import type { FurnitureType, Point, ResolvedColumn, ResolvedFurniture, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core/internal";
 import { headlightPools } from "./car.js";
-import { chairsOf, furnitureParts, LocalFrame, mirrorGlass } from "./furniture.js";
+import { chairsOf, furnitureParts, LocalFrame, mirrorGlass, vanityGlass, vanityMirrorParts } from "./furniture.js";
 import { anticlockwise, area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
 import { buildRoofs, buildTerraceRoof } from "./roof.js";
 import type { RoofMaterial, RoofOptions, RoofRegion, RoofSurface } from "./roof.js";
@@ -333,7 +335,7 @@ export interface Scene3D {
   lamps: Lamp[];
   /** Window light on the ground outside the first storey's windows, for the night. */
   glows: Glow[];
-  /** The glass of every MIRROR, where the viewer shows its reflection. */
+  /** The glass of every MIRROR and of every vanity desk's mirror, where the viewer shows its reflection. */
   mirrors: MirrorGlass[];
   /** The pools of light cars' headlights throw on the floor ahead of them, for the night. */
   beams: Beam[];
@@ -1969,6 +1971,14 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       });
     }
 
+    /** A mirror's glass, where the viewer shows its reflection: a MIRROR's, or a vanity desk's. */
+    const addGlass = (item: ResolvedFurniture, glass: ReturnType<typeof mirrorGlass>, mirror: string): void => {
+      const frame = LocalFrame.of(item, L);
+      const start = frame.at(glass.a0, glass.d);
+      const back = frame.at(glass.a0, 0);
+      const normal = { x: (start.x - back.x) / glass.d, y: (start.y - back.y) / glass.d };
+      mirrors.push({ start, end: frame.at(glass.a1, glass.d), normal, bottom: L + glass.z0, top: L + glass.z1, storey: index, mirror });
+    };
     // Furniture: each piece a block at its standard height, which the viewer draws as its parts (furniture.ts). A
     // shower is a tray under a glass enclosure; a table's chairs are pieces of their own.
     for (const item of part.furniture) {
@@ -2010,12 +2020,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         add({ id: `furniture${line}`, kind: "furniture", material: "wood", storey: index, footprint, bottom: L + HOOKS_HEM, top: L + height, parts });
       } else if (item.type === "MIRROR") {
         // Flat on the wall, its glass where the viewer shows the reflection.
-        const glass = mirrorGlass(item, ceiling);
-        const frame = LocalFrame.of(item, L);
-        const start = frame.at(glass.a0, glass.d);
-        const back = frame.at(glass.a0, 0);
-        const normal = { x: (start.x - back.x) / glass.d, y: (start.y - back.y) / glass.d };
-        mirrors.push({ start, end: frame.at(glass.a1, glass.d), normal, bottom: L + glass.z0, top: L + glass.z1, storey: index, mirror: `furniture${line}` });
+        addGlass(item, mirrorGlass(item, ceiling), `furniture${line}`);
         add({ id: `furniture${line}`, kind: "furniture", material: "mirror", storey: index, footprint, bottom: Math.min(...parts.map((part) => part.bottom)), top: Math.max(...parts.map((part) => part.top)), parts });
       } else if (item.type === "TOILET" && item.toiletType === "SQUAT") {
         // A squat pan set in the floor, under its flush cistern high on the wall: the solid reaches up to the cistern.
@@ -2045,6 +2050,13 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         add({ id: `furniture${line}`, kind: "furniture", material: "glass", storey: index, footprint, bottom: L + SHOWER_TRAY, top: L + height, parts });
       } else {
         add({ id: `furniture${line}`, kind: "furniture", material: FURNITURE_MATERIALS[item.type], storey: index, footprint, bottom: L, top: L + height, parts });
+      }
+      if (item.deskType === "VANITY") {
+        // Its mirror, standing on the desk at its back.
+        const { a0, a1, d } = vanityMirror(item.width);
+        const frame = LocalFrame.of(item, L);
+        addGlass(item, vanityGlass(item), `furniture${line}:mirror`);
+        add({ id: `furniture${line}:mirror`, kind: "furniture", material: "mirror", storey: index, footprint: [frame.at(a0, 0), frame.at(a1, 0), frame.at(a1, d), frame.at(a0, d)], bottom: L + height, top: L + VANITY_DESK.mirror.top, parts: vanityMirrorParts(item, L) });
       }
       const nightstands = item.nightstands?.length ?? 0;
       // A bidet's box is drawn whole above.

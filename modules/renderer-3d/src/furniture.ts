@@ -38,6 +38,8 @@ import {
   TREE_FORMS,
   TREE_TRUNK,
   treeType,
+  VANITY_DESK,
+  vanityMirror,
   WALL_CABINET_BOTTOM
 } from "@plandl/core/internal";
 import type { BushType, LocalBox, LocalPoint, Point, ResolvedFurniture } from "@plandl/core/internal";
@@ -416,6 +418,54 @@ function desk(frame: LocalFrame, H: number): Part[] {
     frame.box("lacquer", W - drawers, 20, W - 20, D - 20, 0, H - 28, rounded(6)),
     ...[0.3, 0.62].map((share) => frame.box("dark", W - drawers + 10, D - 21, W - 30, D - 18, (H - 28) * share - 2, (H - 28) * share + 2)),
     ...[0.15, 0.47, 0.8].map((share) => frame.box("metal", W - drawers / 2 - 60 - 10, D - 20, W - drawers / 2 + 60 - 10, D - 5, (H - 28) * share + 20, (H - 28) * share + 30))
+  ];
+}
+
+/** How far a vanity desk's top overhangs its frame, how deep its drawers are, and how wide its legs are, mm. */
+const VANITY_OVERHANG = 15;
+const VANITY_DRAWER = 100;
+const VANITY_LEG = 40;
+
+/**
+ * A vanity desk, its top H high: two shallow drawers side by side under the top, with room for knees below them, on
+ * four legs. Its mirror is a solid of its own (vanityMirrorParts).
+ */
+function vanityDesk(frame: LocalFrame, H: number): Part[] {
+  const { width: W, depth: D } = frame;
+  const under = H - 22;
+  const [e, f] = [VANITY_OVERHANG, D - VANITY_OVERHANG];
+  const z = under - VANITY_DRAWER;
+  const front = W / 2 - e - 4;
+  return [
+    frame.box("wood", 0, 0, W, D, under, H, rounded(6)),
+    frame.box("lacquer", e, e, W - e, f - 18, z, under),
+    ...[e, W / 2 + 4].flatMap((a) => [
+      frame.box("lacquer", a, f - 18, a + front, f, z, under - 4, rounded(4)),
+      frame.box("metal", a + front / 2 - 12, f, a + front / 2 + 12, f + 16, z + VANITY_DRAWER / 2 - 12, z + VANITY_DRAWER / 2 + 12, rounded(8))
+    ]),
+    ...legs(frame, "wood", 0, 0, W, D, VANITY_LEG, VANITY_OVERHANG, z)
+  ];
+}
+
+/** Where the glass of a vanity desk's mirror is, `floor` up, as mirrorGlass says it: inside its frame. */
+export function vanityGlass(item: ResolvedFurniture): { a0: number; a1: number; d: number; z0: number; z1: number } {
+  const { a0, a1, d } = vanityMirror(item.width);
+  const { bottom, top } = VANITY_DESK.mirror;
+  const edge = Math.min(MIRROR_FRAME, (a1 - a0) / 6);
+  return { a0: a0 + edge, a1: a1 - edge, d: d - MIRROR_RECESS, z0: bottom + edge, z1: top - edge };
+}
+
+/** A vanity desk's mirror, facing who sits there: the framed pane of a MIRROR, on two posts from the desk's top. */
+export function vanityMirrorParts(item: ResolvedFurniture, floor: number): Part[] {
+  const frame = LocalFrame.of(item, floor);
+  const H = furnitureHeight(item);
+  const { a0, a1, d } = vanityMirror(item.width);
+  const { bottom, top } = VANITY_DESK.mirror;
+  const inset = (a1 - a0) * 0.2;
+  return [
+    ...framedGlass(frame, vanityGlass(item), a0, a1, d, bottom, top),
+    ...[a0 + inset, a1 - inset].map((a) => frame.ellipse("metal", a, d / 2, 9, 9, H, bottom, ROUND, 16)),
+    frame.box("metal", a0 + inset - 40, 0, a1 - inset + 40, 110, H, H + 10, rounded(4))
   ];
 }
 
@@ -1061,14 +1111,18 @@ export function mirrorGlass(item: ResolvedFurniture, ceiling = Infinity): { a0: 
 function mirror(item: ResolvedFurniture, frame: LocalFrame, ceiling: number): Part[] {
   const { width: W, depth: D } = frame;
   const glass = mirrorGlass(item, ceiling);
-  const [z0, z1] = [glass.z0 - glass.a0, glass.z1 + glass.a0];
+  return framedGlass(frame, glass, 0, W, D, glass.z0 - glass.a0, glass.z1 + glass.a0);
+}
+
+/** A pane of mirror glass in a metal frame from a0 to a1, D deep, z0 to z1 up, with a dark back. */
+function framedGlass(frame: LocalFrame, glass: ReturnType<typeof mirrorGlass>, a0: number, a1: number, D: number, z0: number, z1: number): Part[] {
   return [
     frame.box("dark", glass.a0, 0, glass.a1, glass.d - 6, glass.z0, glass.z1),
     frame.box("mirror", glass.a0, glass.d - 6, glass.a1, glass.d, glass.z0, glass.z1),
-    frame.box("metal", 0, 0, W, D, z0, glass.z0),
-    frame.box("metal", 0, 0, W, D, glass.z1, z1),
-    frame.box("metal", 0, 0, glass.a0, D, glass.z0, glass.z1),
-    frame.box("metal", glass.a1, 0, W, D, glass.z0, glass.z1)
+    frame.box("metal", a0, 0, a1, D, z0, glass.z0),
+    frame.box("metal", a0, 0, a1, D, glass.z1, z1),
+    frame.box("metal", a0, 0, glass.a0, D, glass.z0, glass.z1),
+    frame.box("metal", glass.a1, 0, a1, D, glass.z0, glass.z1)
   ];
 }
 
@@ -1490,7 +1544,7 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
     }
     case "ARMCHAIR": return main(armchair(frame, H));
     case "TABLE": return main(table(item, frame, H));
-    case "DESK": return main(desk(frame, H));
+    case "DESK": return main(item.deskType === "VANITY" ? vanityDesk(frame, H) : desk(frame, H));
     case "CABINET": return main(cabinet(item, frame, H));
     case "WALL_CABINET": return main(wallCabinet(frame, Math.min(H, ceiling)));
     case "HOOD": return main(hood(frame, Math.min(H, ceiling), Number.isFinite(ceiling) ? ceiling : H));

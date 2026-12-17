@@ -660,6 +660,22 @@ TABLE WALL=Den_TOP OFFSET=1.7m PADDING=1.3m WIDTH=750mm TYPE=COFFEE SHAPE=ROUND
 
 A table with `CHAIRS=[]` and no `TYPE` stays at its ordinary height, for a worktable or a console nobody sits at. The [living room example](../../examples/living-room-furniture/) has a rectangular, a round, and an oval coffee table, and the [Defaults](../defaults/#coffee-tables) page has their sizes and sources.
 
+`DESK ... TYPE=VANITY` is a vanity desk, also called a dressing table: a small desk with a mirror on it, for make-up or manicure. The one line is the desk, its mirror and its chair. It is 450 mm deep unless you write `DEPTH`; make it 800 to 1200 mm wide. The mirror stands in the middle of the desk's back, facing the chair. It is 500 mm wide, or 60% of the width of a narrower desk, and runs from 900 to 1450 mm up. Drawings show it as a pane of hatched glass on the desk, and the [3D view](../3d-view/) reflects the room in it.
+
+```plandl
+BED WALL=Bedroom_TOP OFFSET=600mm WIDTH=1.6m NIGHTSTANDS=BOTH
+DESK WALL=Bedroom_TOP OFFSET=3.2m WIDTH=1m TYPE=VANITY
+```
+
+The mirror is part of the desk, so `plandl check` treats it as one:
+
+- A [`MIRROR`](#mirrors) on the wall behind the desk's own is hidden by it: `FURNITURE_OVERLAP`, which says to remove the `MIRROR` line.
+- A plain desk may stand under a window, but this mirror rises above the sill. Within 300 mm of the window's wall it covers part of the glass: `HANGS_OVER_WINDOW`, with the `OFFSET`s that move it clear. Stand the desk beside the window instead.
+- With `PADDING` the desk stands free of its wall, and the mirror stands on it all the same.
+- The chair keeps 900 mm in front, as at any desk. On a terrace the desk is `MISPLACED_FIXTURE`, as a `MIRROR` is.
+
+In a bathroom, "vanity" means something else, a basin in a cabinet: write that as a `SINK`, set into a `CABINET` if you like. The [bedroom example](../../examples/bedroom-furniture/) has a vanity desk beside a double bed, and the [Defaults](../defaults/#vanity-desks) page has the sizes and their sources.
+
 An `ISLAND` is a freestanding kitchen counter, placed from a wall with `PADDING` like any piece; its `WIDTH` × `DEPTH` is the worktop. `STOOLS=FRONT` or `STOOLS=BACK` seats counter stools along that long side, `FRONT` away from the island's wall and `BACK` toward it, one per 600 mm of `WIDTH`. `SEATS=n` sets how many; `check` warns `ISLAND_TOO_MANY_STOOLS` when they need more than 600 mm each. `STOOLS` names a side, like a table's `CHAIRS`, and the count follows from the length, so `SEATS` is only needed to seat fewer. On the stools' side the worktop overhangs the base by 300 mm for knees, so the island is at least 600 mm deep (`ISLAND_TOO_SHALLOW`); the default 900 mm leaves a standard 600 mm base. That side keeps 1100 mm of floor clear instead of the 1000 mm work aisle, so people can walk past behind the stools. Seat the side away from the kitchen run, where nobody cooks:
 
 ```plandl
@@ -743,7 +759,7 @@ WALL_CABINET WALL=Kitchen_TOP OFFSET=2050mm WIDTH=850mm
 
 `MIRROR` is a mirror on the wall, written like any other furniture on the wall it hangs on. It is 25 mm deep with its frame, and its glass runs from 1.15 m up to 1.95 m, 800 mm tall, so its middle is at about eye height and it shows a tall adult's face and a child's: bathroom mirrors hang with their bottom 1.1–1.2 m up. Give it about the basin's `WIDTH`. `TALL=TRUE` makes a full-length mirror, 0.3 m to 2 m up, which shows a standing person head to foot; make it 400–600 mm wide.
 
-A mirror takes no floor and keeps no clearance, so it hangs over a basin (`SINK`), a `CABINET` or a `DESK` on the same wall without overlapping it, and stands in no one's way: a mirror in the clearance in front of a bath or a bed is no obstacle. A full-length mirror comes down almost to the floor, so nothing may stand in front of it, and every mirror overlaps tall furniture and other pieces hung on the wall (`FURNITURE_OVERLAP`). Drawings show a mirror as a thin pane of hatched glass on the wall, dashed where it hangs over the pieces under it, and solid at full length:
+A mirror takes no floor and keeps no clearance, so it hangs over a basin (`SINK`), a `CABINET` or a `DESK` on the same wall without overlapping it (a `DESK TYPE=VANITY` has its own), and stands in no one's way: a mirror in the clearance in front of a bath or a bed is no obstacle. A full-length mirror comes down almost to the floor, so nothing may stand in front of it, and every mirror overlaps tall furniture and other pieces hung on the wall (`FURNITURE_OVERLAP`). Drawings show a mirror as a thin pane of hatched glass on the wall, dashed where it hangs over the pieces under it, and solid at full length:
 
 ```plandl
 SINK WALL=Bathroom_LEFT OFFSET=200mm WIDTH=600mm DEPTH=450mm
