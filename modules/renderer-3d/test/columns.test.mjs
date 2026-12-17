@@ -52,6 +52,63 @@ test("under a sloping roof a corner column stands flush with the terrace's edge 
   assert.ok(posts.length > 0 && Math.abs(left.top - Math.min(...posts.map((post) => post.top))) < 30, `${left.top} ${posts.map((post) => post.top)}`);
 });
 
+const heads = (model) => model.solids.filter((solid) => solid.id.startsWith("column-head:"));
+const corners = (positions) => Array.from({ length: positions.length / 3 }, (_, k) => positions.slice(3 * k, 3 * k + 3));
+const planArea = (positions) => Array.from({ length: positions.length / 9 }, (_, k) => positions.slice(9 * k, 9 * k + 9))
+  .reduce((sum, [ax, ay, , bx, by, , cx, cy]) => sum + ((bx - ax) * (cy - ay) - (cx - ax) * (by - ay)) / 2, 0);
+/** The height of a roof solid's underside over a point. */
+const underside = (roof, x, y) => {
+  const p = roof.surfaces.find((surface) => surface.material === "soffit").positions;
+  for (let k = 0; k < p.length; k += 9) {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = p.slice(k, k + 9);
+    const det = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+    if (Math.abs(det) < 1) continue;
+    const u = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / det;
+    const v = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / det;
+    if (Math.min(u, v, 1 - u - v) > -1e-3) return az + u * (bz - az) + v * (cz - az);
+  }
+  return undefined;
+};
+
+test("under a sloping roof a column's head is cut to the slope: no gap is left over any of it", () => {
+  for (const roof of ["TYPE=SHED", "TYPE=GABLE PITCH=25", "TYPE=HIP"]) for (const shape of ["WIDTH=400mm", "WIDTH=400mm SHAPE=ROUND"]) {
+    const model = scene("BEARING Y=[0]", "ROOM NAME=A X=[0,2] Y=[1,2]", "TERRACE NAME=T X=[0,2] Y=[0,1]", `ROOF OVER=T ${roof}`, ...[0, 1, 2].map((x) => `COLUMN X=${x} Y=0 ${shape}`));
+    const over = model.solids.find((solid) => solid.id === "terrace-roof:T:roof:0");
+    const found = heads(model);
+    assert.equal(found.length, 3, `${roof} ${shape}`);
+    found.forEach((head, index) => {
+      const block = columns(model)[index];
+      assert.equal(head.bottom, block.top);
+      const [sides, top] = head.surfaces;
+      // The cut face covers the whole column, facing up, and every corner of it is on the roof's underside.
+      assert.ok(Math.abs(planArea(top.positions) - Math.abs(block.footprint.reduce((sum, p, k) => { const q = block.footprint[(k + 1) % block.footprint.length]; return sum + (p.x * q.y - q.x * p.y) / 2; }, 0))) < 200, `${roof} ${shape}`);
+      for (const [x, y, z] of corners(top.positions)) assert.ok(Math.abs(underside(over, x, y) - z) < 1, `${roof} ${shape} ${x} ${y} ${z} ${underside(over, x, y)}`);
+      assert.ok(corners(sides.positions).every(([, , z]) => z >= head.bottom - 0.1 && z <= head.top + 0.1));
+    });
+  }
+});
+
+test("under a flat roof, and under the house's own, a column needs no head", () => {
+  const terrace = ["BEARING X=[1]", "ROOM NAME=A X=[0,2] Y=[1,2]", "TERRACE NAME=T X=[0,2] Y=[0,1]", "COLUMN X=1 Y=0"];
+  for (const roof of [["ROOF OVER=T TYPE=FLAT"], ["ROOF COVERS=[T]"], []]) {
+    assert.equal(columns(scene(...terrace, ...roof)).length, 1);
+    assert.equal(heads(scene(...terrace, ...roof)).length, 0, roof[0]);
+  }
+});
+
+test("between two roofs a column's head stands through neither", () => {
+  const model = scene("BEARING X=[1]", "ROOM NAME=A X=[0,2] Y=[1,2]", "TERRACE NAME=W X=[0,1] Y=[0,1]", "TERRACE NAME=E X=[1,2] Y=[0,1]", "ROOF OVER=W TYPE=SHED", "ROOF OVER=E TYPE=GABLE", "COLUMN X=1 Y=0 WIDTH=400mm");
+  const roofs = model.solids.filter((solid) => /^terrace-roof:.*:roof:/.test(solid.id));
+  assert.equal(roofs.length, 2);
+  assert.equal(columns(model).length, 1);
+  const triangles = heads(model).flatMap((head) => { const at = corners(head.surfaces[1].positions); return Array.from({ length: at.length / 3 }, (_, k) => at.slice(3 * k, 3 * k + 3)); });
+  assert.ok(triangles.length > 0);
+  for (const triangle of triangles) {
+    const [x, y, z] = [0, 1, 2].map((axis) => triangle.reduce((sum, point) => sum + point[axis], 0) / 3);
+    for (const roof of roofs) assert.ok((underside(roof, x, y) ?? Infinity) >= z - 1, `${roof.id} ${x} ${y} ${z}`);
+  }
+});
+
 test("walking stops at a column in Solid mode and passes it in Free", () => {
   const model = scene("BEARING X=[1]", "ROOM NAME=A X=[0,2] Y=[0,2]", "COLUMN X=1 Y=1 SHAPE=ROUND WIDTH=400mm");
   const walk = (walking) => {

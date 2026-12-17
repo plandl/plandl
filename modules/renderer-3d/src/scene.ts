@@ -235,7 +235,7 @@ export interface Solid {
    * garage door's panel.
    */
   grip?: { footprint: Point[]; bottom: number; top: number };
-  /** What the viewer draws in place of the block, as triangles: a pitched roof. The block stays its extent. */
+  /** What the viewer draws in place of the block, as triangles: a pitched roof, or a column's head cut to one. The block stays its extent. */
   surfaces?: Surface[];
 }
 
@@ -365,18 +365,60 @@ const TEXTURED_ALONG: ReadonlySet<RoofMaterial> = new Set(["tiles", "soffit", "f
  */
 const TILED_PITCH = 15;
 
-/** The underside of the carport's or covered terrace's roof over a column, its lowest point there; undefined with none, or against a room. */
-function coveredTop(part: ResolvedPlan, shapes: readonly TerraceRoofShape[], storey: number, column: ResolvedColumn): number | undefined {
+/**
+ * The carport's or covered terrace's roof over a column: the lowest point of its underside there, where the column's block
+ * ends, and the pitched roofs whose slope its head is cut to above that. Undefined with none, or against a room.
+ */
+function roofOver(part: ResolvedPlan, shapes: readonly TerraceRoofShape[], storey: number, column: ResolvedColumn): { low: number; regions: RoofRegion[] } | undefined {
   const on = (space: ResolvedRoom): boolean => space.x[0] <= column.x && column.x <= space.x[1] && space.y[0] <= column.y && column.y <= space.y[1];
   if (part.rooms.some(on)) return undefined;
   const roots = new Set(part.terraces.filter(on).map((terrace) => terrace.compound));
   const over = shapes.filter((shape) => shape.storey === storey && roots.has(shape.terrace.name));
   if (over.length === 0) return undefined;
-  const heights = over.flatMap((shape) => {
-    const region = shape.type === "FLAT" ? undefined : terraceRegion(shape);
-    return region ? [column.centre, ...column.outline].map((point) => undersideAt(region.surfaces, point)).filter((z) => z !== undefined) : [];
+  const regions = over.map((shape) => shape.type === "FLAT" ? undefined : terraceRegion(shape)).filter((region) => region !== undefined);
+  const heights = regions.flatMap((region) => [column.centre, ...column.outline].map((point) => undersideAt(region.surfaces, point)).filter((z) => z !== undefined));
+  return { low: heights.length > 0 ? Math.min(...heights) : Math.min(...over.map((shape) => shape.eaves)), regions };
+}
+
+/** The triangles of a roof's underside, each three points with their heights. */
+function soffitTriangles(region: RoofRegion): Array<Array<Point & { z: number }>> {
+  const p = region.surfaces.find((surface) => surface.material === "soffit")?.positions ?? [];
+  return Array.from({ length: Math.floor(p.length / 9) }, (_, k) => [0, 3, 6].map((i) => ({ x: p[9 * k + i]!, y: p[9 * k + i + 1]!, z: p[9 * k + i + 2]! })))
+    .filter((triangle) => area(triangle) > 1);
+}
+
+/**
+ * A column's head: what fills the wedge between its block, flat at `low`, and the sloping underside of the roof on it.
+ * Where two roofs lie over it, only what one of them covers alone is filled, so the head stands through neither.
+ */
+function columnHead(footprint: Point[], low: number, regions: readonly RoofRegion[]): { sides: number[]; top: number[] } {
+  const sides: number[] = [];
+  const top: number[] = [];
+  const soffits = regions.map(soffitTriangles);
+  soffits.forEach((triangles, own) => {
+    const others = soffits.filter((_, index) => index !== own).flat();
+    for (const triangle of triangles) {
+      const [a, b, c] = triangle as [Point & { z: number }, Point & { z: number }, Point & { z: number }];
+      const det = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+      const heightAt = ({ x, y }: Point): number => {
+        const u = ((x - a.x) * (c.y - a.y) - (c.x - a.x) * (y - a.y)) / det;
+        const v = ((b.x - a.x) * (y - a.y) - (x - a.x) * (b.y - a.y)) / det;
+        return Math.max(low, a.z + u * (b.z - a.z) + v * (c.z - a.z));
+      };
+      let pieces = [clipConvex(footprint, triangle)];
+      for (const other of others) pieces = pieces.flatMap((piece) => subtractConvex(piece, other));
+      for (const piece of pieces) {
+        if (piece.length < 3 || area(piece) < 1) continue;
+        const points = anticlockwise(piece).map((point) => ({ x: point.x, y: point.y, z: heightAt(point) }));
+        points.forEach((p, index) => {
+          const q = points[(index + 1) % points.length]!;
+          sides.push(p.x, p.y, low, q.x, q.y, low, q.x, q.y, q.z, p.x, p.y, low, q.x, q.y, q.z, p.x, p.y, p.z);
+          if (index > 0 && index < points.length - 1) top.push(points[0]!.x, points[0]!.y, points[0]!.z, p.x, p.y, p.z, q.x, q.y, q.z);
+        });
+      }
+    }
   });
-  return heights.length > 0 ? Math.min(...heights) : Math.min(...over.map((shape) => shape.eaves));
+  return { sides: sides.map(round), top: top.map(round) };
 }
 
 /** A terrace's pitched roof, or none when the skeleton cannot roof its outline: it is then flat. */
@@ -1637,11 +1679,19 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       const indoors = part.rooms.some(crossed) || part.stairs.some(crossed) || part.voids.some(crossed);
       // In a double-height room it goes on through the void above, past where a ceiling would be.
       const open = storeys[index + 1]?.part.voids.some(within);
-      const under = coveredTop(part, coverShapes, index, column);
+      const roof = roofOver(part, coverShapes, index, column);
       let footprints = [column.outline];
       for (const solid of solidHere) footprints = footprints.flatMap((footprint) => subtractConvex(footprint, solid));
       footprints.filter((footprint) => area(footprint) > 100).forEach((footprint, piece) => {
-        add({ id: `column:${storey.name ?? ""}:${column.x}:${column.y}${piece > 0 ? `~${piece}` : ""}`, kind: "post", material: "wall-top", sides: indoors ? "inner-wall" : "outer-wall", storey: index, footprint, bottom: L, top: under ?? (open ? levels[index + 1]! : top) });
+        const name = `${storey.name ?? ""}:${column.x}:${column.y}${piece > 0 ? `~${piece}` : ""}`;
+        const sides: Material = indoors ? "inner-wall" : "outer-wall";
+        add({ id: `column:${name}`, kind: "post", material: "wall-top", sides, storey: index, footprint, bottom: L, top: roof?.low ?? (open ? levels[index + 1]! : top) });
+        if (!roof) return;
+        // Under a sloping roof its head is cut to the slope, so no gap is left over its inner side.
+        const head = columnHead(footprint, roof.low, roof.regions);
+        const high = Math.max(roof.low, ...head.top.filter((_, k) => k % 3 === 2));
+        if (high - roof.low < 1) return;
+        add({ id: `column-head:${name}`, kind: "post", material: "wall-top", sides, storey: index, footprint, bottom: roof.low, top: high, surfaces: [{ material: sides, positions: head.sides }, { material: "wall-top", positions: head.top }] });
       });
     }
 
