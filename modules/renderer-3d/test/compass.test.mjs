@@ -6,7 +6,7 @@ import { planFinder } from "@plandl/cli";
 import { parsePlan, placementOptions } from "@plandl/core/internal";
 import { resolvePlan } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
-import { normalizeDegrees, northVector, screenBearing } from "@plandl/3d";
+import { normalizeDegrees, northInView, northVector, screenBearing } from "@plandl/3d";
 import { rememberedNorth, rememberNorth } from "../../viewer/dist/sun-panel.js";
 
 const close = (actual, expected, label) =>
@@ -50,6 +50,21 @@ test("a bearing on screen is measured clockwise from straight up", () => {
   for (const north of [0, 1, 37, 90, 179, 180, 271, 359]) {
     const { x, y } = northVector(north);
     close(screenBearing(x, y), north, `north ${north}`);
+  }
+});
+
+test("over the model the compass turns with the camera's heading, and any pull has its north", () => {
+  // Looking up the drawing the camera's right is +X, and the needle stands as on the drawing.
+  close(northInView(37, { x: 1, y: 0 }), 37, "looking up the drawing");
+  // Looking to the right of the drawing, its right is down the drawing: north at the top is to the left.
+  close(northInView(0, { x: 0, y: -1 }), 270, "looking right");
+  close(northInView(90, { x: 0, y: -1 }), 0, "north ahead");
+  for (const heading of [0, 25, 90, 200, 340]) {
+    const right = northVector(heading + 90);
+    for (let pull = 0; pull < 360; pull += 5) {
+      const turn = northInView(pull - northInView(0, right), right) - pull;
+      close(((turn + 540) % 360) - 180, 0, `pulled to ${pull} with the camera facing ${heading}`);
+    }
   }
 });
 

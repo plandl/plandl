@@ -1,6 +1,6 @@
 import type { ResolvedPlan } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
-import { buildScene, normalizeDegrees, seasonAt, sunPatches, WalkWorld } from "@plandl/3d";
+import { buildScene, seasonAt, sunPatches, WalkWorld } from "@plandl/3d";
 import type { Scene3D, SunPatch } from "@plandl/3d";
 import type { ModelView, PlanViewer3D, ViewOptions } from "@plandl/3d/viewer";
 import { connectShadingButtons, connectWalkingButtons, showShading, showWalking } from "./controls.js";
@@ -842,22 +842,14 @@ export class PlanStage {
   }
 
   /**
-   * Which north lies at a bearing on screen, as the compass is pulled there. On the drawing it is the bearing itself. Over
-   * the model the camera has turned and foreshortened it, so north moves by the angle between the pull and the needle, a
-   * few times over, until the needle lies along the pull.
+   * Which north lies at a bearing on screen, as the compass is pulled there: on the drawing the bearing itself, over the
+   * model the same turned with the camera.
    */
   private northAt(bearing: number): number {
-    if (this.mode === "2d" || !this.viewer) return bearing;
-    let north = this.panel.state().north;
-    for (let step = 0; step < 8; step += 1) {
-      const turn = normalizeDegrees(bearing - this.viewer.northOnScreen(north) + 180) - 180;
-      if (Math.abs(turn) < 0.1) break;
-      north += turn;
-    }
-    return north;
+    return this.mode === "2d" || !this.viewer ? bearing : bearing - this.viewer.northOnScreen(0);
   }
 
-  /** Turns the compass to where north lies on the drawing, or on screen over the model; hidden without the sun. */
+  /** Turns the compass to where north lies on the drawing, or from the camera over the model; hidden without the sun. */
   private turnCompass(): void {
     const three = this.mode === "3d";
     this.compass.hidden = !this.sun || (three && !this.viewer);

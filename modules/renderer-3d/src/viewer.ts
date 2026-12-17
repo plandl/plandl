@@ -47,7 +47,7 @@ import type { Material, MirrorGlass, Part, Scene3D, Solid } from "./scene.js";
 import { DOOR_SWING, DoorStates, doorGroup, doorKey, opensForWalkers, swing, swingEase } from "./doors.js";
 import { kelvinColour, LAMP_TEMPERATURE, lampsOn, skyLight, sunColour, sunStrength } from "./daylight.js";
 import type { SkyLight } from "./daylight.js";
-import { normalizeDegrees, northVector, screenBearing, sunVector } from "./sun.js";
+import { northInView, sunVector } from "./sun.js";
 import { GROUND_REACH, GroundMaterial } from "./ground.js";
 import { OVAL_MIRROR_SEGMENTS } from "./furniture.js";
 import { cutStorey, solidShown } from "./cut.js";
@@ -1781,18 +1781,12 @@ export class PlanViewer3D {
   }
 
   /**
-   * Which way north points on screen, in degrees clockwise from straight up, when north is `north` degrees clockwise
-   * from the top of the drawing: a step north on the ground at the point the camera looks at, projected to the screen.
-   * While walking, the camera looks along the walker's heading, so straight up is ahead and north is turned from it.
+   * Which way the compass's needle points, in degrees clockwise from straight up, when north is `north` degrees clockwise
+   * from the top of the drawing: up is the way the camera looks, however it is tilted (northInView).
    */
   northOnScreen(north: number): number {
-    if (this.walking) return normalizeDegrees((this.walking.walker.heading * 180) / Math.PI - 90 + north);
-    const target = this.controls.target;
-    const step = Math.max(0.5, this.camera.position.distanceTo(target) * 0.05);
-    const direction = northVector(north);
-    const from = target.clone().project(this.camera);
-    const to = target.clone().add(new Vector3(direction.x * step, direction.y * step, 0)).project(this.camera);
-    return screenBearing((to.x - from.x) * this.camera.aspect, to.y - from.y);
+    const right = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+    return northInView(north, right);
   }
 
   dispose(): void {

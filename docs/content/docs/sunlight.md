@@ -33,7 +33,7 @@ With the slider focused, the arrow keys go a day or 5 minutes at a time. On a ph
 
 ### Setting north
 
-While the timeline is open, a compass stands at the bottom right of the plan. On the drawing it shows where north is, and over the 3D view it turns with the camera.
+While the timeline is open, a compass stands at the bottom right of the plan. On the drawing it shows where north is, and over the 3D view it turns with the camera: straight up is the way you are looking.
 
 Press the compass and pull. An arrow follows the pointer with the angle beside its tip, such as **North 318°**, and the light moves as you turn it. Pull further out to aim more finely: close to the compass a small move is many degrees, far from it less than one. The angle goes in whole degrees and is held lightly at 0, 90, 180 and 270. Let go to keep it, or press <kbd>Esc</kbd> before that to put the old one back. A click alone changes nothing.
 

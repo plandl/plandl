@@ -191,10 +191,20 @@ export function northVector(north: number): { x: number; y: number } {
 
 /**
  * The bearing of a step on screen, in degrees clockwise from straight up: `dx` to the right and `dy` up, in the same
- * units (for a three.js projection, scale the x step by the view's aspect ratio first).
+ * units.
  */
 export function screenBearing(dx: number, dy: number): number {
   return normalizeDegrees(Math.atan2(dx, dy) / RADIANS);
+}
+
+/**
+ * Where a compass over the model points, in degrees clockwise from straight up, for north `north` degrees clockwise from
+ * the top of the drawing and a camera whose own right is `right` in plan coordinates. The compass lies flat, as if seen
+ * from above: up is the way the camera looks, and its tilt changes nothing. Foreshortened with the ground, the needle of a
+ * low camera would lie almost level whatever north is, and could not be pulled up.
+ */
+export function northInView(north: number, right: { x: number; y: number }): number {
+  return normalizeDegrees(north + 90 - screenBearing(right.x, right.y));
 }
 
 /** A city: its name, latitude and longitude (degrees, north and east positive) and standard UTC offset (hours). */
