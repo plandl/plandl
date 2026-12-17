@@ -75,6 +75,7 @@ export function pieceWord(item: ResolvedFurniture): string {
   if (item.corner) return "corner bathtub";
   if (isCoffeeTable(item)) return "coffee table";
   if (item.shape) return `${item.shape.toLowerCase()} table`;
+  if (item.deskType) return "vanity desk";
   if (item.toiletType) return "squat toilet";
   if (item.bidetType) return "wall-hung bidet";
   if (item.type === "MIRROR" && item.tall) return "full-length mirror";

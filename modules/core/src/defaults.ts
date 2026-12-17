@@ -1,4 +1,4 @@
-import type { BidetType, FurnitureFace, FurnitureType, RoomType, ShowerShape, TableShape, TableType, ToiletType, WallDefaults } from "./types.js";
+import type { BidetType, DeskType, FurnitureFace, FurnitureType, RoomType, ShowerShape, TableShape, TableType, ToiletType, WallDefaults } from "./types.js";
 
 export interface DefaultEntry {
   name: "INNER_THICKNESS" | "BEARING_THICKNESS" | "OUTER_THICKNESS";
@@ -67,7 +67,7 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
 /** Typical widths along the wall, published in the spec so authors do not have to guess. */
 export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> = Object.freeze({
   BED: `900mm single, 1400-1800mm double, plus ${NIGHTSTAND_WIDTH}mm for each nightstand`,
-  DESK: "1200-1600mm; WIDTH x DEPTH is the desktop, a chair is drawn in front of it, so keep about 600mm clear there",
+  DESK: "1200-1600mm; WIDTH x DEPTH is the desktop, a chair is drawn in front of it, so keep about 600mm clear there; TYPE=VANITY, a make-up or manicure desk with its mirror, 800-1200mm wide and 450mm deep",
   CABINET: "any; kitchen base units 600mm each",
   WALL_CABINET: "any; wall units 300-1000mm each, usually 600mm, in a run over the base units; 300-350mm deep (US wall cabinets 12in, 305mm; IKEA METOD 370mm with doors)",
   SINK: "600-1000mm",
@@ -309,6 +309,35 @@ export const TABLE_END_CHAIR_DEPTH = 700;
  * ones 700 and 750mm across, its oval ones 1100 x 680 and 1800 x 590mm. Its height is COFFEE_TABLE_HEIGHT.
  */
 export const COFFEE_TABLE = Object.freeze({ width: 1100, depth: 600 });
+/**
+ * DESK TYPE=VANITY: a vanity desk, also called a dressing table, for make-up and manicure: a small desk with a mirror
+ * standing on it. `depth` is its DEPTH when none is written, and `width` a common WIDTH for a tool that places one.
+ * Its top is as high as any DESK's, 750mm.
+ *
+ * The desk. IKEA gives (W x D, top) HEMNES 1000 x 500, 744mm; GRÅFJÄLLET 1000 x 420, 760mm; SYVDE 1003 x 482
+ * and MALM 1200 x 410, both 780mm, without a mirror; BRIMNES, the smallest, 700 x 420, 770mm. Manicure tables are the
+ * same size: Malys Equipements GEN 1000 x 425 x 750mm, Design X Mfg Dedra Rose 1067 x 508 x 762mm. Hollywood Mirrors'
+ * guide calls 700-800 wide small and 1000-1200 medium, and a typical top 400-500 deep; 450mm is the middle of that.
+ *
+ * The mirror. HEMNES's is 494mm wide and ends 1583mm up, GRÅFJÄLLET's 360mm wide, ending 1350mm up. Selis Home's guide
+ * starts the glass 150-250mm above the top, clear of the bottles on it, and puts a seated adult's eyes 1150-1250mm up
+ * (Aaditya Interior the same). Ours is 500mm wide and runs from 900 to 1450mm up, so its middle is at 1175mm. That top,
+ * between IKEA's two, and `share`, the most of a narrow desk's WIDTH the mirror takes, are our judgement. Its thickness
+ * is a MIRROR's.
+ */
+export const VANITY_DESK = Object.freeze({
+  width: 1000,
+  depth: 450,
+  mirror: Object.freeze({ width: 500, share: 0.6, depth: FURNITURE_DEPTHS.MIRROR, bottom: 900, top: 1450 })
+});
+export const VANITY_SOURCE = "a dressing table is 1000-1200mm wide and 400-500mm deep (Hollywood Mirrors' guide), its top 740-780mm up and its mirror 360-490mm wide, ending 1350-1580mm up (IKEA GRÅFJÄLLET and HEMNES); manicure tables are the same size (Malys Equipements 1000 x 425mm, Design X Mfg 1067 x 508mm)";
+
+/** Where a vanity desk's mirror stands on it: from a0 to a1 along the desk, centred, and from its back, 0, to `d`; mm. */
+export function vanityMirror(width: number): { a0: number; a1: number; d: number } {
+  const { mirror } = VANITY_DESK;
+  const across = Math.min(mirror.width, width * mirror.share);
+  return { a0: (width - across) / 2, a1: (width + across) / 2, d: mirror.depth };
+}
 /** A coffee table (TYPE=COFFEE, or a TABLE with CHAIRS=[]) stands at least this far from the SOFA or ARMCHAIR it serves, mm: our lower limit, a little under the 14-18in (356-457mm) Homes & Gardens suggests, a rule of thumb, not a standard. */
 export const COFFEE_TABLE_GAP = 300;
 /** A table's side without chairs this close to another piece is pushed up against it, and nobody walks between them, mm. */
@@ -454,11 +483,12 @@ export function leastBenchDepth(tiers: number): number {
 /**
  * A piece's DEPTH when none is written: FURNITURE_DEPTHS, for a bench in tiers the depth of all its tiers, and for a
  * wall-hung bidet its own, with the box behind a BOXED one. For a coffee table it is COFFEE_TABLE.depth, and for any
- * other OVAL table OVAL_TABLE_DEPTH; a ROUND one is as deep as it is wide.
+ * other OVAL table OVAL_TABLE_DEPTH; a ROUND one is as deep as it is wide. For a vanity desk it is VANITY_DESK.depth.
  */
-export function defaultDepth(type: FurnitureType, tiers = 1, kind: { bidetType?: BidetType; boxed?: boolean; tableType?: TableType; shape?: TableShape } = {}): number {
+export function defaultDepth(type: FurnitureType, tiers = 1, kind: { bidetType?: BidetType; boxed?: boolean; tableType?: TableType; shape?: TableShape; deskType?: DeskType } = {}): number {
   if (type === "BIDET" && kind.bidetType === "WALL_HUNG") return BIDET.hungDepth + (kind.boxed ? BIDET.frame.depth : 0);
   if (type === "TABLE" && kind.tableType === "COFFEE") return COFFEE_TABLE.depth;
+  if (type === "DESK" && kind.deskType === "VANITY") return VANITY_DESK.depth;
   if (type === "TABLE" && kind.shape === "OVAL") return OVAL_TABLE_DEPTH;
   return type === "BENCH" && tiers > 1 ? SAUNA_BENCH.upper + lowerTiersDepth(tiers) : FURNITURE_DEPTHS[type];
 }

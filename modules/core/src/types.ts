@@ -263,6 +263,9 @@ export const BIDET_TYPES: readonly BidetType[] = ["FLOOR_STANDING", "WALL_HUNG"]
 /** TABLE TYPE: COFFEE, a low table for a sofa, without chairs. A table without TYPE is one to sit at, at its usual height. */
 export type TableType = "COFFEE";
 export const TABLE_TYPES: readonly TableType[] = ["COFFEE"];
+/** DESK TYPE: VANITY, a small desk with a mirror standing on it, for make-up and nails. A desk without TYPE is one to work at. */
+export type DeskType = "VANITY";
+export const DESK_TYPES: readonly DeskType[] = ["VANITY"];
 
 export interface FurnitureDefinition extends DefinitionBase {
   kind: "furniture";
@@ -282,6 +285,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   chairs?: FurnitureFace[];
   /** TABLE TYPE=COFFEE: a low table for a sofa. Omitted for a table without TYPE. */
   tableType?: TableType;
+  /** DESK TYPE=VANITY: a dressing table, its mirror part of it. Omitted for a desk without TYPE. */
+  deskType?: DeskType;
   /** TABLE SHAPE=ROUND|OVAL: a round or oval top. Omitted for the plain rectangle. */
   shape?: TableShape;
   /** ISLAND STOOLS=FRONT|BACK: the long side bar stools stand on, and SEATS=n, how many, as written. */
@@ -710,6 +715,8 @@ export interface ResolvedFurniture {
   shape?: TableShape;
   /** TABLE TYPE=COFFEE: a low table for a sofa, without chairs. Omitted for a table without TYPE. */
   tableType?: TableType;
+  /** DESK TYPE=VANITY: a small desk with a mirror standing at its back (vanityMirror). Omitted for a desk without TYPE. */
+  deskType?: DeskType;
   /** ISLAND: the long side its bar stools stand on, and how many (SEATS, or one per 600mm of WIDTH). */
   stools?: { side: "FRONT" | "BACK"; count: number };
   /**
