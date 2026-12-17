@@ -1,19 +1,20 @@
-// Zooming and panning the 2D drawing in full screen (stage.ts). The drawing fills its box there at the largest size that
-// fits, and the wheel, a pinch, + and − zoom it about the pointer (or the middle), up to MAX_SCALE times; a drag on
-// what a press cannot walk into, or one finger moved on a touch screen, pans it; a double-click on such a spot, or 0,
-// fits it again. A press on a floor still walks in (walk-press.ts) and the compass keeps its own drag: a mouse press
-// either of them takes is never a pan, and a pan or a second finger puts a waiting person away first. Once a person is
-// down, armed from the corner's Walk on a touch screen or after a long press, their finger turns them and is never a
-// pan, and a second finger then neither pans nor pinches.
+// Moving and zooming the 2D drawing (stage.ts), in the page and in full screen. A drag with a mouse or a pen moves it, at
+// any zoom. A wheel and one finger belong to the page, which scrolls with them: there Ctrl or ⌘ with the wheel (a
+// trackpad's pinch comes as that) and two fingers zoom, and two fingers move it too. In full screen there is no page to
+// scroll, so the plain wheel zooms and one finger moves it, as it does while Walk is armed (walk-press.ts). A double-click
+// fits it again. The − + and Fit buttons, and the keys in full screen, are the stage's (zoomBy, reset). A press Walk has
+// taken for its person is never a move, and a press that has not moved yet is left alone, so a click still reaches what it
+// is on, as a warning's mark in the playground.
 // The view is a scale and a shift of the SVG element, from its top-left corner, in CSS px; the arithmetic is here, free
 // of the DOM, so that it can be tested (modules/viewer/test/pan-zoom.test.mjs).
 
 /** The most the drawing is enlarged, times its fitted size. */
 export const MAX_SCALE = 8;
-/** How far a touch moves, CSS px, before it pans rather than waits to walk in (walk-press.ts uses the same). */
+/** How far a finger, and a mouse, move, CSS px, before they move the drawing. */
 const TOUCH_SLOP = 10;
+const MOUSE_SLOP = 3;
 /** How much one press of + or − zooms. */
-const KEY_STEP = 1.25;
+export const ZOOM_STEP = 1.25;
 
 export interface View {
   /** Times the fitted size, from 1 up to MAX_SCALE. */
@@ -49,13 +50,17 @@ export function fitContent(sheet: Size, element: Size): ContentBox {
   return { left: (element.width - width) / 2, top: (element.height - height) / 2, width, height };
 }
 
+/** Whether a view is the fitted one: neither enlarged nor moved. */
+export function isFitted(view: View): boolean {
+  return view.scale === 1 && view.x === 0 && view.y === 0;
+}
+
 /**
- * Keeps the view in bounds: the scale between 1 and MAX_SCALE, nothing shifted at 1, and the drawing never pushed so
- * far that its edge passes the middle of the element, so some of it always stays in view.
+ * Keeps the view in bounds: the scale between 1 and MAX_SCALE, and the drawing never pushed so far that its edge passes
+ * the middle of the element, so some of it always stays in view.
  */
 export function clampView(view: View, content: ContentBox, element: Size): View {
   const scale = Math.min(MAX_SCALE, Math.max(1, Number.isFinite(view.scale) ? view.scale : 1));
-  if (scale <= 1 + 1e-6) return { ...FITTED };
   const axis = (shift: number, start: number, length: number, size: number): number => {
     // The drawing's edges, shifted: start' = shift + scale * start, end' = start' + scale * length.
     const lowest = size / 2 - scale * (start + length);
@@ -65,9 +70,13 @@ export function clampView(view: View, content: ContentBox, element: Size): View 
   return { scale, x: axis(view.x, content.left, content.width, element.width), y: axis(view.y, content.top, content.height, element.height) };
 }
 
-/** Zooms by `factor` keeping the point `at` (element px, unshifted frame) where it is on screen, then clamps. */
+/**
+ * Zooms by `factor` keeping the point `at` (element px, unshifted frame) where it is on screen, then clamps. Zoomed out
+ * all the way, the drawing is fitted again, in the middle.
+ */
 export function zoomAt(view: View, factor: number, at: { x: number; y: number }, content: ContentBox, element: Size): View {
   const scale = Math.min(MAX_SCALE, Math.max(1, view.scale * factor));
+  if (scale <= 1 + 1e-6 && factor < 1) return { ...FITTED };
   // The element point under `at`: (at - shift) / scale; it stays under `at` at the new scale.
   const x = at.x - ((at.x - view.x) / view.scale) * scale;
   const y = at.y - ((at.y - view.y) / view.scale) * scale;
@@ -87,7 +96,7 @@ export function wheelFactor(deltaY: number, deltaMode = 0): number {
 
 /** The CSS transform for a view, or "" when it is fitted. */
 export function viewTransform(view: View): string {
-  if (view.scale === 1 && view.x === 0 && view.y === 0) return "";
+  if (isFitted(view)) return "";
   return `translate(${round(view.x)}px, ${round(view.y)}px) scale(${round(view.scale, 4)})`;
 }
 
@@ -96,37 +105,51 @@ function round(value: number, places = 2): number {
   return Math.round(value * factor) / factor || 0;
 }
 
-/** What the stage tells the zoom: whether it is on, and the walk press, so that a pan can put a waiting person away. */
+/**
+ * The wheel's turn as a zoom, or undefined where it is the page's to scroll with: in the page only with Ctrl or ⌘ held.
+ * A trackpad's pinch comes as a wheel with Ctrl held, in much finer steps than a mouse's notches.
+ */
+export function wheelZoom(event: { deltaY: number; deltaMode: number; ctrlKey: boolean; metaKey: boolean }, full: boolean): number | undefined {
+  if (!full && !event.ctrlKey && !event.metaKey) return undefined;
+  const pinch = event.ctrlKey && event.deltaMode === 0 && Math.abs(event.deltaY) < 50;
+  return wheelFactor(pinch ? event.deltaY * 4 : event.deltaY, event.deltaMode);
+}
+
+/** What the stage tells the drawing's moves. */
 export interface PanZoomHost {
-  /** True in full screen in 2D: otherwise nothing here acts, and the drawing is shown fitted. */
+  /** Whether the drawing is shown. */
   enabled: () => boolean;
+  /** Whether the stage fills the screen, so that the wheel and one finger are the drawing's, not the page's. */
+  full: () => boolean;
+  /** Whether Walk is armed: one finger is the drawing's then too. */
+  armed: () => boolean;
   /** Whether a press on the drawing has put a person down (walk-press.ts): then the pointer is theirs. */
   walking: () => boolean;
-  /** Puts away a person a press has put down, or is waiting to. */
-  cancelWalk: () => void;
-  /** The drawing moved on screen (the stage keeps its full-screen button clear of the compass). */
+  /** The drawing moved, or fits again. */
   moved: () => void;
 }
 
 export interface PanZoom {
-  /** Whether the drawing is zoomed in, in full screen. */
-  readonly zoomed: boolean;
-  /** Fits the drawing again (on leaving full screen, when its proportions change, or from Fit). */
+  /** Whether the drawing is neither enlarged nor moved. */
+  readonly fitted: boolean;
+  /** Zooms about the middle. */
+  zoomBy: (factor: number) => void;
+  /** Fits the drawing again. */
   reset: () => void;
-  /** Shows the view again, on the SVG drawn since (the host calls this after each redraw). */
+  /** Shows the view again, kept in bounds, on the SVG drawn since or in a box of another size. */
   apply: () => void;
 }
 
 /**
- * Connects zooming and panning to `drawing` (the element holding the SVG). Its listeners must be added after the walk
- * press's and the compass's, so that a mouse press either took (defaultPrevented) is left alone.
+ * Connects moving and zooming to `drawing` (the element holding the SVG). Its listeners must be added after the walk
+ * press's, so that a press it took (defaultPrevented) is left alone.
  */
 export function connectPanZoom(drawing: HTMLElement, host: PanZoomHost): PanZoom {
   let view: View = { ...FITTED };
-  const pointers = new Map<number, { x: number; y: number; type: string }>();
-  /** A pan or pinch under way: the pointers it follows, and the touch that has not yet moved far enough to pan. */
+  const pointers = new Map<number, { x: number; y: number }>();
+  /** A move or pinch under way, and the press that has not moved far enough yet to be one. */
   let panning = false;
-  let pending: { id: number; x: number; y: number } | undefined;
+  let pending: { id: number; x: number; y: number; slop: number } | undefined;
   let pinch: { distance: number; x: number; y: number } | undefined;
 
   const svg = (): SVGSVGElement | null => drawing.querySelector<SVGSVGElement>(":scope > svg");
@@ -138,24 +161,24 @@ export function connectPanZoom(drawing: HTMLElement, host: PanZoomHost): PanZoom
     const sheet = box && box.width > 0 ? { width: box.width, height: box.height } : size;
     return { content: fitContent(sheet, size), element: size };
   };
-  /**
-   * A client point in the SVG element's unshifted frame. In full screen the SVG fills the drawing's box (CSS), so its
-   * layout box, which the transform does not move, is the drawing's.
-   */
+  /** A client point in the SVG element's unshifted frame: from the drawing's corner inside its padding, where it stands. */
   const local = (clientX: number, clientY: number): { x: number; y: number } => {
     const own = drawing.getBoundingClientRect();
-    return { x: clientX - own.left - drawing.clientLeft, y: clientY - own.top - drawing.clientTop };
+    const style = getComputedStyle(drawing);
+    return {
+      x: clientX - own.left - drawing.clientLeft - (Number.parseFloat(style.paddingLeft) || 0),
+      y: clientY - own.top - drawing.clientTop - (Number.parseFloat(style.paddingTop) || 0)
+    };
   };
-  const apply = (): void => {
-    const transform = host.enabled() ? viewTransform(view) : "";
+  const show = (): void => {
+    const transform = viewTransform(view);
     const element = svg();
     if (element && element.style.transform !== transform) element.style.transform = transform;
-    drawing.classList.toggle("plandl-zoomed", host.enabled() && view.scale > 1);
     host.moved();
   };
   const set = (next: View): void => {
     view = next;
-    apply();
+    show();
   };
   const zoom = (factor: number, clientX?: number, clientY?: number): void => {
     const at = geometry();
@@ -167,9 +190,13 @@ export function connectPanZoom(drawing: HTMLElement, host: PanZoomHost): PanZoom
     const at = geometry();
     if (at) set(panBy(view, dx, dy, at.content, at.element));
   };
+  const move = (on: boolean): void => {
+    panning = on;
+    drawing.classList.toggle("plandl-panning", on);
+  };
   const reset = (): void => {
     pointers.clear();
-    panning = false;
+    move(false);
     pending = undefined;
     pinch = undefined;
     set({ ...FITTED });
@@ -184,37 +211,32 @@ export function connectPanZoom(drawing: HTMLElement, host: PanZoomHost): PanZoom
   const startPinch = (): void => {
     const [a, b] = [...pointers.values()];
     if (!a || !b) return;
-    host.cancelWalk();
     pending = undefined;
-    panning = false;
+    move(false);
     pinch = { distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     for (const id of pointers.keys()) capture(id);
   };
 
   drawing.addEventListener("wheel", (event) => {
     if (!host.enabled()) return;
+    const factor = wheelZoom(event, host.full());
+    if (factor === undefined) return;
     event.preventDefault();
-    // A trackpad's pinch comes as a wheel with Ctrl held, in finer steps.
-    zoom(wheelFactor(event.ctrlKey ? event.deltaY * 4 : event.deltaY, event.deltaMode), event.clientX, event.clientY);
+    zoom(factor, event.clientX, event.clientY);
   }, { passive: false });
 
   drawing.addEventListener("pointerdown", (event) => {
-    if (!host.enabled() || host.walking()) return;
+    if (!host.enabled() || host.walking() || event.defaultPrevented) return;
+    const point = { x: event.clientX, y: event.clientY };
     if (event.pointerType !== "touch") {
-      // The walk press or the compass took it, or it is not the main button.
-      if (event.defaultPrevented || event.button !== 0 || !event.isPrimary) return;
-      if (view.scale <= 1) return;
-      event.preventDefault();
-      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, type: event.pointerType });
-      panning = true;
-      capture(event.pointerId);
-      drawing.classList.add("plandl-panning");
+      if (event.button !== 0 || !event.isPrimary) return;
+      pointers.set(event.pointerId, point);
+      pending = { id: event.pointerId, ...point, slop: MOUSE_SLOP };
       return;
     }
-    if (event.defaultPrevented) return;
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, type: "touch" });
+    pointers.set(event.pointerId, point);
     if (pointers.size === 2) startPinch();
-    else if (pointers.size === 1) pending = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    else if (pointers.size === 1 && (host.full() || host.armed())) pending = { id: event.pointerId, ...point, slop: TOUCH_SLOP };
   });
 
   drawing.addEventListener("pointermove", (event) => {
@@ -234,20 +256,9 @@ export function connectPanZoom(drawing: HTMLElement, host: PanZoomHost): PanZoom
       return;
     }
     if (pending && pending.id === event.pointerId) {
-      // A person has been put down meanwhile: the finger turns them.
-      if (host.walking()) {
-        pointers.delete(event.pointerId);
-        pending = undefined;
-        return;
-      }
-      if (Math.hypot(event.clientX - pending.x, event.clientY - pending.y) <= TOUCH_SLOP) return;
+      if (Math.hypot(event.clientX - pending.x, event.clientY - pending.y) < pending.slop) return;
       pending = undefined;
-      host.cancelWalk();
-      if (view.scale <= 1) {
-        pointers.delete(event.pointerId);
-        return;
-      }
-      panning = true;
+      move(true);
       capture(event.pointerId);
     }
     if (!panning) return;
@@ -263,48 +274,40 @@ export function connectPanZoom(drawing: HTMLElement, host: PanZoomHost): PanZoom
     if (pending?.id === event.pointerId) pending = undefined;
     if (drawing.hasPointerCapture(event.pointerId)) drawing.releasePointerCapture(event.pointerId);
     if (pinch) {
-      // One finger stays: it goes on panning from where it is.
+      // One finger stays: it goes on moving the drawing from where it is.
       pinch = undefined;
-      const rest = [...pointers.entries()][0];
-      panning = rest !== undefined && view.scale > 1;
+      move(pointers.size > 0);
       return;
     }
-    if (pointers.size === 0) {
-      panning = false;
-      drawing.classList.remove("plandl-panning");
-    }
+    if (pointers.size === 0) move(false);
   };
-  drawing.addEventListener("pointerup", end);
-  drawing.addEventListener("pointercancel", end);
-  drawing.addEventListener("lostpointercapture", (event) => {
-    if (pinch || !panning) return;
-    end(event);
-  });
+  // pointerup and pointercancel for a press that never moved, so was never captured, can come anywhere on the page.
+  window.addEventListener("pointerup", end);
+  window.addEventListener("pointercancel", end);
 
-  // A double-click where a press does not walk in fits the drawing again.
+  // Two fingers are the drawing's: the page neither scrolls nor zooms with them.
+  for (const type of ["touchstart", "touchmove"] as const) {
+    drawing.addEventListener(type, (event) => {
+      if (host.enabled() && event.touches.length > 1 && event.cancelable) event.preventDefault();
+    }, { passive: false });
+  }
+
   drawing.addEventListener("dblclick", (event) => {
-    if (!host.enabled() || (event.target instanceof Element && event.target.closest(".plandl-compass"))) return;
+    if (!host.enabled() || host.armed()) return;
     event.preventDefault();
     set({ ...FITTED });
   });
 
-  // + and − zoom about the middle and 0 fits again, unless a field or a menu has the keys.
-  document.addEventListener("keydown", (event) => {
-    if (!host.enabled() || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
-    const target = event.target;
-    if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input, select, textarea, [role='menu'], details[open]"))) return;
-    if (event.key === "+" || event.key === "=") zoom(KEY_STEP);
-    else if (event.key === "-" || event.key === "_") zoom(1 / KEY_STEP);
-    else if (event.key === "0") set({ ...FITTED });
-    else return;
-    event.preventDefault();
-  });
-
   return {
-    get zoomed() {
-      return host.enabled() && view.scale > 1;
+    get fitted() {
+      return isFitted(view);
     },
+    zoomBy: (factor) => zoom(factor),
     reset,
-    apply
+    apply: () => {
+      const at = geometry();
+      if (at && !isFitted(view) && at.element.width > 0) view = clampView(view, at.content, at.element);
+      show();
+    }
   };
 }

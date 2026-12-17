@@ -8,7 +8,7 @@
 //   data-grid-labels   "numbers" to number the grid lines, as plandl.org does; else the distances between them
 //   data-source-panel  the id of a <details> Source panel after the figure, which a Source button opens; with it the
 //                      plan stays as written, so there is no Rotate or Mirror
-//   data-editor-link   an address for the ⋯ menu's "Open in editor"
+//   data-editor-link   an address for More's "Open in editor"
 //   data-clearances    "on" to open the page with Clearances on, as plandl.org's furniture pages do; it is a page-wide
 //                      choice, like the reader's own, and not remembered
 //   data-view          "outside" to open the figure in 3D, seen from outside with its roofs, as plandl.org's roofs page

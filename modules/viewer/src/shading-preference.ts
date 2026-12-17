@@ -2,7 +2,7 @@ import { parseShading } from "@plandl/3d";
 import type { Shading } from "@plandl/3d";
 import { viewerStorage } from "./storage.js";
 
-// Whether the 3D view adds ambient occlusion: Auto (the device decides), On or Off, from the ⋯ menu's Shading switch.
+// Whether the 3D view adds ambient occlusion: Auto (the device decides), On or Off, from More's Shading switch.
 // Shared by the plan viewers and the playground, remembered between visits, and kept in step across bundles on one page
 // (the front page has both) and across open tabs, as the units are (units-preference.ts). Auto is not stored: no entry
 // means Auto, so a reader who never chose keeps following the device.

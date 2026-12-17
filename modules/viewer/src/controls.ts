@@ -4,26 +4,34 @@ import { deviceWantsOcclusion, parseShading, parseWalking } from "@plandl/3d";
 import type { Shading, Walking } from "@plandl/3d";
 import { setShadingPreference, shadingPreference } from "./shading-preference.js";
 import { setWalkingPreference, walkingPreference } from "./walking-preference.js";
+import { placeMenu } from "./menu.js";
 import { setUnitsPreference, unitsPreference } from "./units-preference.js";
 
-// The controls under a plan (controls-template.ts builds them), shared by the plan viewers and the playground.
-// One line: 2D / 3D and Sun, always shown by name; the Storey select (2D; in 3D, Top's ▾ in stage.ts); the Grid, Labels and Clearances toggles as icons;
-// Source on the examples; and a ⋯ menu with what is seldom needed: Rotate, Mirror, m / ft, Shading (Auto / On / Off,
-// 3D only), Walking (Free / Solid, 3D only) and Open in editor. stage.ts drives the 2D / 3D switch, Sun, Shading and
-// Walking; the hosts drive the rest. The roofs
-// of the 3D model follow its mode (stage.ts), so there is no Roof control; an older markup's Roof checkbox is ignored.
+// The controls under a plan (controls-template.ts builds them), shared by the plan viewers and the playground. stage.ts
+// drives the views, Sun, Storey's menu, Zoom, Shading, Walking and full screen; the hosts drive the rest.
 
 export interface PlanControls {
-  /** The whole block: its data-mode is "2d" or "3d", and the CSS shows the controls of that mode. */
+  /** The whole block: its data-mode is "2d" or "3d", and its data-layout "line", "rows" or "rail" (stage.ts). */
   root: HTMLElement;
-  /** The line of controls; the Sun panel opens under it. */
+  /** The bar; the Sun strip opens under it, or over it in full screen. */
   viewBar: HTMLElement;
-  /** The ⋯ menu. */
+  /** The right half of the bar's end, where full screen goes last. */
+  tools: HTMLElement;
+  /** The More menu. */
   more: HTMLDetailsElement;
   mode2d: HTMLButtonElement;
   mode3d: HTMLButtonElement;
+  outside: HTMLButtonElement;
+  walk: HTMLButtonElement;
+  /** Opens the menu of storeys, its name the one shown. */
+  storey: HTMLButtonElement;
+  storeyMenu: HTMLElement;
+  /** The choice of storey, which the menu sets; never shown itself. */
   storeySelect?: HTMLSelectElement;
+  /** Hidden where there is no storey to choose (storey-picker.ts). */
   storeyLabel?: HTMLElement;
+  /** Zoom in More, for a touch screen: "in" and "out". */
+  zoom: HTMLButtonElement[];
   rotate?: HTMLButtonElement;
   mirror?: HTMLButtonElement;
   sun: HTMLButtonElement;
@@ -33,9 +41,9 @@ export interface PlanControls {
   /** Marks the warnings on the drawing; only in the playground. */
   issues?: HTMLInputElement;
   units: HTMLButtonElement[];
-  /** The Auto / On / Off switch for the 3D view's ambient occlusion; empty in an older markup. */
+  /** The Auto / On / Off switch for the 3D view's ambient occlusion. */
   shading: HTMLButtonElement[];
-  /** The Free / Solid switch for walking in 3D; empty in an older markup. */
+  /** The Free / Solid switch for walking in 3D. */
   walking: HTMLButtonElement[];
   source?: HTMLButtonElement;
   editorLink?: HTMLAnchorElement;
@@ -50,29 +58,34 @@ export function planControls(container: ParentNode | null | undefined): PlanCont
   const root = container?.querySelector<HTMLElement>(".plandl-controls");
   if (!root) return undefined;
   const viewBar = find<HTMLElement>(root, ".plandl-view-bar");
+  const tools = find<HTMLElement>(root, ".plandl-tools");
   const more = find<HTMLDetailsElement>(root, ".plandl-more");
   const mode2d = find<HTMLButtonElement>(root, ".plandl-mode-2d");
   const mode3d = find<HTMLButtonElement>(root, ".plandl-mode-3d");
+  const outside = find<HTMLButtonElement>(root, ".plandl-mode-outside");
+  const walk = find<HTMLButtonElement>(root, ".plandl-mode-walk");
   const sun = find<HTMLButtonElement>(root, ".plandl-sun-toggle");
+  const storey = find<HTMLButtonElement>(root, ".plandl-storey-button");
+  const storeyMenu = find<HTMLElement>(root, ".plandl-storey-menu");
   const grid = find<HTMLInputElement>(root, ".plandl-grid-toggle");
   const clearances = find<HTMLInputElement>(root, ".plandl-clearance-toggle");
   const labels = find<HTMLInputElement>(root, ".plandl-label-toggle");
-  if (!viewBar || !more || !mode2d || !mode3d || !sun || !grid || !clearances || !labels) return undefined;
+  if (!viewBar || !tools || !more || !mode2d || !mode3d || !outside || !walk || !sun || !storey || !storeyMenu || !grid || !clearances || !labels) return undefined;
   const storeySelect = find<HTMLSelectElement>(root, ".plandl-storey-select");
   root.hidden = false;
-  connectMenu(more);
-  const source = find<HTMLButtonElement>(root, ".plandl-source-toggle");
-  // On a phone the Source button folds into the menu: its item there presses the button.
-  find<HTMLButtonElement>(root, ".plandl-source-item")?.addEventListener("click", () => {
-    more.open = false;
-    source?.click();
-  });
+  connectMore(more, viewBar);
   return {
     root,
     viewBar,
+    tools,
     more,
     mode2d,
     mode3d,
+    outside,
+    walk,
+    storey,
+    storeyMenu,
+    zoom: [...root.querySelectorAll<HTMLButtonElement>("[data-zoom]")],
     storeySelect,
     storeyLabel: storeySelect?.closest<HTMLElement>(".plandl-storey-label") ?? undefined,
     rotate: find<HTMLButtonElement>(root, ".plandl-rotate"),
@@ -85,20 +98,30 @@ export function planControls(container: ParentNode | null | undefined): PlanCont
     units: [...root.querySelectorAll<HTMLButtonElement>(".plandl-units [data-units]")],
     shading: [...root.querySelectorAll<HTMLButtonElement>(".plandl-shading [data-shading]")],
     walking: [...root.querySelectorAll<HTMLButtonElement>(".plandl-walking [data-walking]")],
-    source,
+    source: find<HTMLButtonElement>(root, ".plandl-source-toggle"),
     editorLink: find<HTMLAnchorElement>(root, ".plandl-editor-link")
   };
 }
 
-/** The ⋯ menu closes on Escape, on a click outside it, and after following its link. */
-function connectMenu(more: HTMLDetailsElement): void {
+/** More opens where there is room for it (menu.ts), and closes on Escape, on a press outside it, and after its link. */
+function connectMore(more: HTMLDetailsElement, bar: HTMLElement): void {
+  const menu = more.querySelector<HTMLElement>(".plandl-more-menu");
+  const summary = more.querySelector<HTMLElement>("summary");
+  // Unseen until it is in its place: "toggle" comes after the menu shows.
+  if (menu) menu.style.visibility = "hidden";
+  more.addEventListener("toggle", () => {
+    if (!menu || !summary) return;
+    if (more.open) placeMenu(menu, summary, bar, true);
+    menu.style.visibility = more.open ? "" : "hidden";
+  });
   document.addEventListener("pointerdown", (event) => {
     if (more.open && event.target instanceof Node && !more.contains(event.target)) more.open = false;
   });
   more.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !more.open) return;
+    event.preventDefault();
     more.open = false;
-    more.querySelector<HTMLElement>("summary")?.focus();
+    summary?.focus();
   });
   more.querySelector(".plandl-editor-link")?.addEventListener("click", () => (more.open = false));
 }

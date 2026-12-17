@@ -530,6 +530,10 @@ export class PlanViewer3D {
   private readonly raycaster = new Raycaster();
   /** How walking meets walls and furniture: free through all but the house's envelope, or solid (setWalking). */
   private walkingMode: Walking = "free";
+  /** Whether the plain wheel zooms the model, as it does where there is no page to scroll; else only with Ctrl or ⌘. */
+  wheelZooms = false;
+  /** The view the camera was last put in by itself, from the top or from outside, and where that has it. */
+  private rest?: { view: "home" | "top"; position: Vector3; target: Vector3 };
   /** Called when walk mode starts or stops, so the host can show it. */
   onWalkChange?: (walking: boolean) => void;
 
@@ -560,14 +564,13 @@ export class PlanViewer3D {
     this.controls.screenSpacePanning = true;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.02;
     this.controls.addEventListener("change", () => this.render());
-    // The wheel scrolls the page until the reader starts using the model: then it zooms, while the pointer stays on it.
-    this.controls.enableZoom = false;
-    this.canvas.addEventListener("pointerdown", () => {
-      this.controls.enableZoom = true;
-    });
-    this.canvas.addEventListener("pointerleave", () => {
-      this.controls.enableZoom = false;
-    });
+    // In a page the plain wheel scrolls it, and with Ctrl or ⌘, or a trackpad's pinch, which comes as that, it zooms the
+    // model; where the model fills the screen the plain wheel zooms (wheelZooms). Asked before the controls hear of it.
+    this.canvas.addEventListener("wheel", (event) => {
+      this.controls.enableZoom = this.wheelZooms || event.ctrlKey || event.metaKey;
+    }, { capture: true, passive: true });
+    // Two fingers zoom by the same switch, so it goes back on.
+    this.canvas.addEventListener("wheel", () => (this.controls.enableZoom = true), { passive: true });
     this.light.castShadow = true;
     this.light.shadow.mapSize.set(4096, 4096);
     this.light.shadow.bias = -0.0004;
@@ -744,7 +747,7 @@ export class PlanViewer3D {
     cancelAnimationFrame(this.walking.loop);
     this.walking = undefined;
     this.set(this.options);
-    this.fly(to === "top" ? this.topCamera() : this.homeCamera(), WALK_FLIGHT);
+    this.fly(this.restAt(to), WALK_FLIGHT);
     this.onWalkChange?.(false);
   }
 
@@ -1293,7 +1296,7 @@ export class PlanViewer3D {
       const floor = world.floorAt(walker.x, walker.y, walker.z);
       if (Math.abs(floor - walker.z) <= 1 && world.clear(walker.x, walker.y, floor)) this.walking.world = world;
       else if (!this.startWalk(0)) this.stopWalk();
-    } else if (first || resetCamera) this.fly(this.homeCamera(), 0);
+    } else if (first || resetCamera) this.fly(this.restAt("home"), 0);
     this.set(options);
   }
 
@@ -1560,14 +1563,43 @@ export class PlanViewer3D {
   resetView(): void {
     if (!this.model) return;
     if (this.walking) this.stopWalk("home");
-    else this.fly(this.homeCamera(), VIEW_FLIGHT);
+    else this.fly(this.restAt("home"), VIEW_FLIGHT);
   }
 
   /** Looks straight down on the plan, top of the drawing up, moving there smoothly, or at once when `instant`. */
   topView(instant = false): void {
     if (!this.model) return;
     if (this.walking) this.stopWalk("top");
-    else this.fly(this.topCamera(), instant ? 0 : VIEW_FLIGHT);
+    else this.fly(this.restAt("top"), instant ? 0 : VIEW_FLIGHT);
+  }
+
+  /** The camera for a view, noted as where it rests until the reader moves it (atRest). */
+  private restAt(view: "home" | "top"): { position: Vector3; target: Vector3; fov: number } {
+    const camera = view === "top" ? this.topCamera() : this.homeCamera();
+    this.rest = { view, position: camera.position.clone(), target: camera.target.clone() };
+    return camera;
+  }
+
+  /** Whether the camera stands where topView or resetView put it, or is on its way: the reader has not moved it since. */
+  get atRest(): boolean {
+    if (this.flight !== undefined) return true;
+    const rest = this.rest;
+    if (!rest || this.walking) return false;
+    const slack = Math.max(0.01, rest.position.distanceTo(rest.target) * 0.002);
+    return this.camera.position.distanceTo(rest.position) < slack && this.controls.target.distanceTo(rest.target) < slack;
+  }
+
+  /** Moves the camera towards what it looks at (`factor` over 1) or away from it; not while walking. */
+  zoomBy(factor: number): void {
+    if (!this.model || this.walking || !(factor > 0)) return;
+    this.cancelFlight();
+    const { min, max } = this.model.bounds;
+    const size = Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 1000;
+    const away = this.camera.position.clone().sub(this.controls.target);
+    away.setLength(Math.min(size * 12, Math.max(1, away.length() / factor)));
+    this.camera.position.copy(this.controls.target).add(away);
+    this.controls.update();
+    this.render();
   }
 
   /**
@@ -1651,7 +1683,8 @@ export class PlanViewer3D {
     const { min, max } = this.model!.bounds;
     const centre = new Vector3((min.x + max.x) / 2000, (min.y + max.y) / 2000, (min.z + max.z) / 4000);
     const radius = Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2000;
-    const distance = radius / Math.sin((VIEW_FOV * Math.PI) / 360) * 1.05;
+    // Further off in a view narrower than it is tall, as on a phone, so that the plan's sides stay in it.
+    const distance = (radius / Math.sin((VIEW_FOV * Math.PI) / 360) * 1.05) / Math.min(1, this.camera.aspect);
     return { position: centre.clone().addScaledVector(new Vector3(-0.45, -1, 1.05).normalize(), distance), target: centre, fov: VIEW_FOV };
   }
 
@@ -1672,8 +1705,11 @@ export class PlanViewer3D {
     this.composer?.setSize(width, height);
     const mirror = this.mirrorSize();
     for (const { mesh } of this.reflections) mesh.getRenderTarget().setSize(mirror.x, mirror.y);
+    // A camera the reader has not moved fits the plan to the new shape, as on going full screen.
+    const refit = this.model && !this.walking && this.flight === undefined && this.atRest && this.camera.aspect !== width / height;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    if (refit) this.fly(this.restAt(this.rest!.view), 0);
     this.render();
   }
 

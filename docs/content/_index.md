@@ -47,7 +47,7 @@ Rooms select grid rectangles, doors connect named rooms, and furniture attaches 
 
 {{< home-clip name="model" title="See it in 3D." link="docs/3d-view/" linkText="The 3D view" alt="The three-bedroom house's drawing becomes a 3D model seen from above with the roofs off, then from outside with its hipped roof on, and the camera circles the house" >}}The same plan as a model: from above with the roofs off, then from outside, roofs on.{{< /home-clip >}}
 
-{{< home-clip name="walk" title="Walk in." link="docs/3d-view/#walking-in-from-the-drawing" linkText="Walking in" alt="A press on the living room floor in the drawing puts a person there; a drag turns them to face the terrace, and letting go flies down into the room, which walks towards the terrace doors" >}}Press on a floor in the drawing, drag to face a way, and let go: you are standing there.{{< /home-clip >}}
+{{< home-clip name="walk" title="Walk in." link="docs/3d-view/#walking-in-from-the-drawing" linkText="Walking in" alt="A press on the living room floor in the drawing puts a person there; a drag turns them to face the terrace, and letting go flies down into the room, which walks towards the terrace doors" >}}Press **Walk**, then a floor in the drawing, drag to face a way, and let go: you are standing there.{{< /home-clip >}}
 
 {{< home-clip name="sun" title="Follow the sun." link="docs/sunlight/" linkText="Sunlight" alt="The house from behind on a midsummer day in London, from six in the morning to after sunset: the shadows swing round the garden, the light reddens, and the windows light up at dusk" >}}A midsummer day in London, from six in the morning: the shadows go round, and the lamps come on at dusk.{{< /home-clip >}}
 

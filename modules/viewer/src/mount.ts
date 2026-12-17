@@ -18,10 +18,10 @@ import { onUnitsChange, unitsPreference } from "./units-preference.js";
 import type { PlanViewHandle, PlanViewState } from "./view-state.js";
 
 // One plan viewer: a PlanDL plan drawn in an element, with the controls under it (controls-template.ts, controls.ts):
-// 2D / 3D and Sun (stage.ts); the Storey select for a plan with storeys; Grid, Labels and Clearances; Source (on
-// plandl.org's examples); and a ⋯ menu with Rotate and Mirror, m / ft, Shading, Walking and Open in editor. Rotate (a
-// quarter turn clockwise) and Mirror (left to right) turn the source (orientSource), not the picture, so the wall named
-// _TOP is always the one drawn at the top; under a tutorial step the Source tab shows the turned source too.
+// one bar with the views (2D, 3D, Outside, Walk), Sun, Storey and full screen (stage.ts), Grid, Labels and Clearances,
+// and More, with Rotate and Mirror, units, shading, walking and Open in editor; Source (on plandl.org's examples) under
+// it. Rotate (a quarter turn clockwise) and Mirror (left to right) turn the source (orientSource), not the picture, so the
+// wall named _TOP is always the one drawn at the top; under a tutorial step the Source tab shows the turned source too.
 // The Grid, Labels and Clearances toggles and the m / ft switch act on every viewer on the page, as one reader's
 // choice; grid and units are remembered (storage.ts), and the units are shared with the playground.
 // The grid's lines are labelled with the distances between them, in the chosen units, unless `gridLabels` is
@@ -118,7 +118,9 @@ function parts(element: HTMLElement, options: ViewerOptions): { controls: PlanCo
     canvas.className = "plandl-view-canvas";
     element.prepend(canvas);
   }
-  // A page may carry its own copy of the controls (an older markup); otherwise they are built.
+  // Built here, also in place of a copy that a page written for an older viewer carries, without the four views.
+  const carried = element.querySelector<HTMLElement>(".plandl-controls");
+  if (carried && !carried.querySelector(".plandl-mode-walk")) (carried.closest(".plandl-view-caption") ?? carried).remove();
   if (!element.querySelector(".plandl-controls")) {
     const caption = document.createElement(element.tagName === "FIGURE" ? "figcaption" : "div");
     caption.className = "plandl-view-caption";
@@ -281,7 +283,7 @@ export function mountViewer(element: HTMLElement, options: ViewerOptions = {}): 
     };
     await stage.applyView({
       ...(next.mode ? { mode: next.mode } : {}),
-      // An older link's Roof stands for the look: roofs on is Outside, off is Top.
+      // An older link's Roof stands for the look: roofs on is Outside, off is from the top.
       ...(next.look ? { look: next.look } : next.roof !== undefined ? { look: next.roof ? "outside" : "top" } : {}),
       ...("sun" in next ? { sun: next.sun } : {}),
       ...(Object.keys(model).length > 0 ? { model } : {})

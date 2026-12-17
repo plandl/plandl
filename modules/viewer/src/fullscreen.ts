@@ -1,6 +1,8 @@
+import { ENTER_FULL_ICON, EXIT_FULL_ICON } from "./icons.js";
+
 // Full screen for a plan's stage (stage.ts): the box that holds both the 2D drawing and the 3D model, so that switching
-// between them, or walking in from the drawing, stays full screen. A button in the drawing's corner and one in the
-// model's, both bottom right, show it filling the screen; stage.ts brings the line of controls into it, under the view.
+// between them, or walking in from the drawing, stays full screen. The last button of the controls shows it filling the
+// screen and brings it back; stage.ts brings the controls into it, under the view or, on a phone held sideways, beside it.
 // It uses the Fullscreen API on the box, or its webkit-prefixed form in Safari. Where an element cannot go full screen
 // at all (Safari on iPhone), the box is laid over the page instead, fixed to the whole window, and Esc or the button
 // puts it back. Either way the box changes size, so the 3D viewer's ResizeObserver fits the renderer to it, and the
@@ -16,9 +18,6 @@ const REQUEST_TIMEOUT_MS = 1000;
 
 type WebkitElement = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
 
-const ENTER_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>';
-const EXIT_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"/></svg>';
-
 /** The element shown full screen now, with either form of the API. */
 function fullscreenElement(): Element | null {
   const doc = document as WebkitDocument;
@@ -33,8 +32,8 @@ function canGoFullscreen(element: HTMLElement): boolean {
 }
 
 export class FullscreenToggle {
-  /** The buttons that show the box full screen and bring it back, each naming what it shows (button). */
-  private readonly buttons: Array<{ element: HTMLButtonElement; what: string }> = [];
+  /** The button that shows the box full screen and brings it back, once made (button). */
+  private element?: HTMLButtonElement;
   /** True while the box is laid over the page because the browser cannot show it full screen. */
   private overlaid = false;
   /** Whether the box filled the screen when `changed` was last called: it is called only when that changes. */
@@ -48,7 +47,7 @@ export class FullscreenToggle {
     for (const name of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(name, () => this.update());
     // Esc leaves the overlay; real full screen is left by the browser itself. Walk mode's own Esc (stop walking) and
     // the drawing's (put a pressed person away) go first: they mark the key as handled, and a second Esc then leaves.
-    // So does closing a popover of the Sun timeline or the ⋯ menu, seen before it closes, or a menu over the modes.
+    // So does closing a popover of the Sun strip or a menu, seen before it closes.
     let popoverOpen = false;
     document.addEventListener("keydown", () => (popoverOpen = this.box.querySelector("details[open], [role='menu']:not([hidden])") !== null), true);
     document.addEventListener("keydown", (event) => {
@@ -59,20 +58,15 @@ export class FullscreenToggle {
     });
   }
 
-  /** A button for the box, naming what it shows full screen, "the drawing" or "the model", in its title. */
-  button(className: string, what: string): HTMLButtonElement {
+  /** The button for the box. */
+  button(): HTMLButtonElement {
     const element = document.createElement("button");
     element.type = "button";
-    element.className = `plandl-fullscreen ${className}`;
+    element.className = "plandl-tool plandl-fullscreen";
     element.addEventListener("click", () => void this.toggle());
-    this.buttons.push({ element, what });
-    this.show(element, what);
+    this.element = element;
+    this.show();
     return element;
-  }
-
-  /** Focuses this toggle's button inside `within` (a corner), without scrolling. */
-  focusButton(within: Element): void {
-    this.buttons.find(({ element }) => within.contains(element))?.element.focus({ preventScroll: true });
   }
 
   /** Whether the box fills the screen, either way. */
@@ -127,14 +121,15 @@ export class FullscreenToggle {
     this.update();
   }
 
-  private show(element: HTMLButtonElement, what: string): void {
+  private show(): void {
+    if (!this.element) return;
     const full = this.active;
-    element.innerHTML = full ? EXIT_ICON : ENTER_ICON;
-    element.setAttribute("aria-label", full ? "Exit full screen" : "Full screen");
-    element.title = full ? "Exit full screen (Esc)" : `Show ${what} full screen`;
+    this.element.innerHTML = full ? EXIT_FULL_ICON : ENTER_FULL_ICON;
+    this.element.setAttribute("aria-label", full ? "Exit full screen" : "Full screen");
+    this.element.title = full ? "Exit full screen (Esc)" : "Show the plan full screen";
   }
 
-  /** The icons and the names follow the state, whoever changed it (a button, Esc, the browser). */
+  /** The icon and the name follow the state, whoever changed it (a button, Esc, the browser). */
   private update(): void {
     if (this.overlaid && fullscreenElement() === this.box) {
       this.overlaid = false;
@@ -142,7 +137,7 @@ export class FullscreenToggle {
       document.documentElement.classList.remove("plandl-stage-overlay-open");
     }
     const full = this.active;
-    for (const { element, what } of this.buttons) this.show(element, what);
+    this.show();
     this.box.classList.toggle("plandl-stage-full", full);
     if (full === this.shown) return;
     this.shown = full;

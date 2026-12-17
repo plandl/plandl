@@ -54,6 +54,19 @@ It fires `plandl-viewchange` with the view, and its `viewer` property is the han
 
 `@plandl/viewer/link` reads and writes plandl.com's view links, `https://plandl.com/view#<id>?3d&rot=90&sun=…`, with no DOM: `viewLink(id, state)`, `parseViewLink(url)`, `viewQuery(state)`, `parseViewQuery(query)`.
 
+## The walker
+
+Press **Walk** over the drawing, then a floor, and a small person seen from above stands there. A page that draws its own plan can show the same one: `@plandl/viewer/walker` (also part of `@plandl/viewer`) has no DOM and gives the figure's SVG, its pointer, its words and the distance a drag needs before it turns.
+
+```js
+import { WALK_CURSOR, WALK_HINT, walkerFigure, walkTurns } from "@plandl/viewer/walker";
+
+// A group in sheet millimetres: plan point (x, y) is drawn at (x + frame.x, frame.y - y). scale is CSS px per millimetre.
+overlay.innerHTML = walkerFigure({ point: { x: 4200, y: 3100 }, heading: Math.PI / 2, frame: { x: 0, y: 9000 }, scale: 0.08 });
+```
+
+`heading` is in radians anticlockwise from the drawing's +X, as `WalkWorld.viewFrom` in `@plandl/3d` gives it.
+
 ## Styling
 
 The styles read `--plandl-*` custom properties, each falling back to the page's token of the same name (`--plandl-color-ink` reads `--color-ink`), then to a light default. Set either on `:root` or on the viewer.

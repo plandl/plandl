@@ -5,39 +5,56 @@ description: "The 3D view of a PlanDL floor plan: real wall thicknesses, doors a
 weight: 8
 ---
 
-Every plan on plandl.org, in the examples, the tutorial and the playground, has a **2D | 3D** switch at the start of the line of controls under it. **3D** swaps the drawing for a model of the same plan that you can turn around and look into. The Grid, Labels and Clearances icons only change the drawing, so they leave the line in 3D. Try it on the two-storey example:
+Every plan on plandl.org, in the examples, the tutorial and the playground, has the same bar of controls under it. It starts with four views: **2D**, the drawing; **3D**, the model from above with its roofs off; **Outside**, the whole house; and **Walk**, inside it at eye height. Try them on the two-storey example:
 
 {{< plandl-view name="two-storey" alt="A two-storey house with a porch, a half-turn stair and two bedrooms upstairs" >}}
 
-## Full screen
+## The controls
 
-The four-corners icon in the bottom-right corner, of the drawing or of the model, shows the plan filling the screen; the same icon, now four corners pointing in, or <kbd>Esc</kbd> brings the page back as it was. Where a phone cannot show a page element full screen (Safari on iPhone), the plan fills the browser window instead.
+The bar is the same in every view, in the page and in full screen, with every button in the same order:
 
-Full screen is the viewer on the page, enlarged, and laid out the same way in 2D and 3D. The drawing or the model fills the screen, with its own buttons in its bottom-right corner, the four-corners icon last, where it was on the page. Under it runs the same line of controls as under the plan on the page, in the same order: **2D | 3D**, **Sun**, **Storey** in 2D, the Grid, Labels and Clearances icons in 2D, and the **⋯** menu, which opens upwards. With the sun on, its timeline lies under the line, as on the page. Only **Source** stays behind, since its panel is under the figure. Switching between 2D and 3D, or walking in from the drawing, stays full screen, and moves nothing but the icons that belong to one view.
+| Control | What it does |
+|---|---|
+| **2D**, **3D**, **Outside**, **Walk** | Change the view |
+| **Sun** | Open the [sunlight](../sunlight/) timeline |
+| **Storey** | Choose the [storey](#storeys) to show, or while you walk, [where to walk](#walking-through). The button shows the current one |
+| The grid, **Aa** and the dotted square | Show the grid, the labels and the clearances on the drawing. The playground has a fourth, for the issues |
+| **⋯** | **Rotate**, **Mirror**, **Units**, **Shading**, **Walking** and **Open in editor**, as far as the page has them. On a touch screen, **Zoom** too |
+| The four corners | [Full screen](#full-screen) |
 
-The drawing fills the screen at the largest size that fits. With the sun on, the icons step left of the drawing's compass. The compass still turns north as you drag it, and a press on a floor still [walks in](#walking-in-from-the-drawing).
+What does nothing in the view you are in is greyed and stays where it is: the grid, the labels and the clearances in 3D, for instance, or **Storey** on a plan with one.
 
-In full screen the drawing zooms and pans:
+On a phone the bar takes two rows. **Source**, on the example pages, is on a line of its own under the bar.
+
+## Moving the drawing
 
 | Do this | To |
 |---|---|
-| Scroll, or pinch | Zoom in or out, about the pointer or between your fingers |
-| <kbd>+</kbd> or <kbd>−</kbd> | Zoom in or out, about the middle |
-| Drag, once zoomed in, from a spot that is not a floor you could walk in on: a wall, furniture, the margin | Move the drawing. A drag from a floor still puts a person there to walk in |
-| Drag with one finger, once zoomed in | Move the drawing. Tap **Walk** first, on a touch screen, to put a person there instead |
-| **Fit**, beside the four-corners icon while zoomed in; double-click such a spot; or <kbd>0</kbd> | Fit the whole drawing again |
+| Drag with a mouse | Move the drawing |
+| <kbd>Ctrl</kbd> or <kbd>⌘</kbd> and the wheel, or a pinch on a trackpad | Zoom about the pointer |
+| Two fingers on a touch screen | Zoom and move |
+| **−** and **+**, at the bottom left of the plan, or on a touch screen under **⋯** | Zoom about the middle |
+| **Fit**, beside them, or a double-click | Fit the whole drawing again |
 
-Leaving full screen fits it again, and so does a drawing of another shape: the plan turned, or one storey in place of all of them. Going to 3D and back keeps the zoom.
+The plain wheel and one finger always scroll the page, never the drawing. In full screen there is no page to scroll, so they are the drawing's: the wheel zooms, one finger moves it, and <kbd>+</kbd>, <kbd>−</kbd> and <kbd>0</kbd> zoom and fit.
 
-## Top, Outside and Walk
+## Full screen
 
-The model's bottom-right corner holds its three modes, side by side, with the one you are in filled. The mode decides the roofs:
+The four corners at the end of the bar show the plan filling the screen. The same button, its corners now pointing in, or <kbd>Esc</kbd> brings the page back. Where a phone cannot show a page element full screen (Safari on iPhone), the plan fills the browser window instead.
 
-- **Top**, where the model opens each time you turn 3D on, looks straight down on it, the top of the drawing up, with the roofs off, so you see into every room. Where there are storeys, the **▾** beside it chooses the one to look down on; see [Storeys](#storeys).
+The bar runs along the foot of the screen, and its menus and the sun's timeline open above it, so it never moves. On a phone held sideways it stands at the right, so that the plan keeps the screen's height. Changing the view, or walking in from the drawing, stays in full screen.
+
+The drawing opens at the largest size that fits. It fits again when you leave full screen, and when it changes shape: when you turn the plan, or show one storey in place of all of them.
+
+## 3D, Outside and Walk {#top-outside-and-walk}
+
+The view decides the roofs:
+
+- **3D** looks straight down on the model, the top of the drawing up, with the roofs off, so you see into every room. Where there are storeys, **Storey** chooses the one to look down on; see [Storeys](#storeys).
 - **Outside** looks at the whole house from the front left and above, with the roofs on.
-- **Walk** takes you inside, at eye height, with the roofs on, and the **▾** beside it outside, at the front door; see [Walking through](#walking-through).
+- **Walk** takes you inside, at eye height, with the roofs on; see [Walking through](#walking-through).
 
-Click the mode you are in again to put its view back: **Top** looks straight down again and **Outside** goes back to the front left. You can still turn the model round in either; the roofs stay as the mode has them.
+Press the view you are in again, or **Fit**, to put it back as it began. You can turn the model round in **3D** and **Outside**; the roofs stay as the view has them.
 
 ## Moving around
 
@@ -45,31 +62,29 @@ Click the mode you are in again to put its view back: **Top** looks straight dow
 |---|---|
 | Drag | Turn the model round its middle |
 | Right-drag, or drag with two fingers | Move it |
-| Click it, then scroll; or pinch | Zoom. Until you click the model, scrolling scrolls the page |
+| <kbd>Ctrl</kbd> or <kbd>⌘</kbd> and the wheel; pinch; or **−** and **+** | Zoom. The plain wheel scrolls the page; in full screen it zooms |
 | Click or tap a door | Open the door, or shut it again: click anywhere on its leaf or its handle. A garage door opens and shuts on a click on its panel, a double door's or a sliding pair's two leaves together on a click on either, a car's four doors all together on a click on any of them, and a wardrobe's doors all together on a click on any of its doors |
-| **Top** or **Outside**, in the model's corner, again | Put that mode's view back: straight down, or from the front left and above |
-| **▾**, beside **Top** | Choose the storey to look down on; see [Storeys](#storeys) |
-| **Full screen**, the four-corners icon at the right | Show the model filling the screen, with the line of controls under it; the icon or <kbd>Esc</kbd> brings the page back. See [Full screen](#full-screen) |
+| **3D** or **Outside** again, or **Fit** | Put the view back: straight down, or from the front left and above |
 
 The camera glides from one view to the next rather than jumping; if your system asks for reduced motion, it moves at once.
 
 Doors are shut from outside, so they block the sunlight, but you can open one where you can see it, with the roof off or through a window: the pointer turns into a hand over a door you can click, and the leaf swings open on its hinges in a little over half a second, letting the sun through. A car's four side doors open together: click any of their handles and all four swing out on their front hinges, their windows and mirrors with them, until each one's back edge stands 700mm out from the side, as far as the car's [clearance](../defaults/#carports-and-cars) beside its doors reaches (or its `CLEARANCE`). The doors stand over the same stretch of each side as that clearance, so open doors show the floor it keeps free, and whether a wall, a post or another car is in their way; inside is a dark cabin with seats. A wardrobe's doors open the same way, all of one wardrobe's together: each turns on the hinges at its outer edge, a pair of them away from the middle, a quarter turn out into the room, or less where a wall or a piece of furniture in front stops it (a door with no room to open at all stays shut). Inside is a dark back, a hat shelf over a hanging rail with clothes on it behind each pair of doors, and shelves of folded clothes behind a single door. A wardrobe has a door about every 450 to 600mm of its `WIDTH`, in pairs where they fit, and one door when it is 700mm wide or less. Click a handle again to shut the door, a car's four doors, or a wardrobe's. A door on a storey you have cut away, or behind a wall, cannot be clicked.
 
-With the sun on, a compass in the model's bottom-left corner shows where north is and turns with the camera; drag it to turn north. In full screen it is larger, so it is easy to grab.
+With the sun on, a compass stands at the bottom right and turns with the camera. [Pull an arrow out of it](../sunlight/#setting-north) to set north.
 
 ## Storeys
 
-Under the drawing, a plan with storeys has a **Storey** menu, which shows one storey at a time, or **All storeys** side by side. In 3D it leaves the line, and a **▾** beside **Top**, in the model's corner, opens a menu of the same storeys instead; it is there in full screen and on a phone too. Choose a storey and the model is cut away above it, so you look down into it from above; **All storeys** shows the whole building, its top storey uppermost. The storey you are looking at is ticked. Choosing one from **Outside**, or while you walk, takes you to **Top** first. The menu works with the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd>, and <kbd>Esc</kbd> closes it.
+**Storey** shows one storey at a time, or **All storeys**. In 2D they stand side by side. In 3D the model is cut away above the storey you choose, so you look down into it; **All storeys** shows the whole building, its top storey uppermost. The menu works with the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd>, and <kbd>Esc</kbd> closes it.
 
-The two menus keep the same choice: the storey shown in 2D is the one **Top** opens on, and the one you choose in **Top** is the one the drawing shows when you go back to 2D. **Outside** always shows the whole house, every roof and ceiling on: the roof over the top storey, and the roof of a one-storey wing or porch beside a taller part. **Top** remembers its storey meanwhile and shows it again when you come back. In **Top** every roof and ceiling comes off, so you can look into every room shown. Storeys and roofs you have cut away still cast their shadows when the [sun](../sunlight/) is on.
+2D and 3D keep the same choice. **Outside** always shows the whole house, every roof and ceiling on: the roof over the top storey, and the roof of a one-storey wing or porch beside a taller part. Choose a storey there and you go to **3D**, where you can see into it. Storeys and roofs that are cut away still cast their shadows when the [sun](../sunlight/) is on.
 
-On a [site](../language/#placing-plans), every house stands with all its storeys, and **Top**'s menu cuts all of them away above one level, as high as the tallest house. The levels take the houses' storey labels when the houses agree on them, and are named **Ground floor**, **First floor** and so on otherwise. **Top** takes the roofs off every house at once, and **Outside** puts them back. In 2D a site draws each house's ground floor, so it has no **Storey** menu there; the level you choose in **Top** stays for the next time you turn 3D on.
+On a [site](../language/#placing-plans), **Storey** cuts every house away above one level, as high as the tallest house. The levels take the houses' storey labels when the houses agree on them, and are named **Ground floor**, **First floor** and so on otherwise. In 2D a site draws each house's ground floor, so **Storey** is greyed there; the level you choose in 3D stays for the next time.
 
 ## Walking through
 
-**Walk**, in the model's corner after **Top** and **Outside**, puts you inside the house, at eye height (1.6m), in the biggest room of a storey; to start somewhere else, press that spot on the drawing (see [Walking in from the drawing](#walking-in-from-the-drawing)). Where there is something to choose, it first opens a menu over itself. On a site with two or more houses it lists the houses, by their `LABEL` (or `NAME`): choose one and you walk into it, on the level **Top** shows, or on its ground floor if it is not that high, and the menu stays open on that house's storeys if it has two or more. A house with two or more storeys lists its storeys, and walks you onto the one you choose. With one house of one storey there is nothing to choose, and **Walk** walks in at once. The menu works with the arrow keys and <kbd>Esc</kbd> too.
+From **3D** or **Outside**, **Walk** puts you inside the house at once, at eye height (1.6m), in the biggest room of the storey shown. From **2D** you choose the spot; see [Walking in from the drawing](#walking-in-from-the-drawing). On a site you start in the house with the biggest room.
 
-To start outside, open the **▾** beside **Walk** and choose **Outside, at the front door**, at the top of its menu. You stand on the ground about 5m in front of the house's way in, facing it, and walk in through the door. The way in is a door from a room to the outside, or to a porch or veranda; where there are several, the one a walkway leads to comes first, then one a gate in the fence lies ahead of, then a door from a hall (`TYPE=CIRCULATION`), and a garage door or a door onto a carport last. With a plot you start on its lawn or path, inside the fence. Where there is no room in front of the door, you start nearer, or a little to one side; a plan with no door to the outside puts you in front of the middle of its bottom side. On a site it is the front door of the house you are in, or with none chosen yet, a gate in the site's own fence (**Outside, at the gate**) or the most fitting door among the houses. **Walk** itself still starts inside, and where there is nothing else to choose, the menu has **Inside** under **Outside** to go back in. The camera glides down into the room, then the roof goes on and the doors open: each leaf swings a quarter turn on its hinges into the room it opens into, handles and all, and a garage door rolls or tilts up under its head. With a mouse, a line along the top of the view says how to move for the first few seconds; on a touch screen it is left out. With the sun on the compass turns as you do, its needle straight up when you face north.
+While you walk, **Storey** says where you are, and its menu takes you elsewhere: to another storey, on a site to another house, by its `LABEL` (or `NAME`), or to **Outside, at the front door**. Outside, you stand on the ground about 5m in front of the house's way in, facing it, and walk in through the door. The way in is a door from a room to the outside, or to a porch or veranda; where there are several, the one a walkway leads to comes first, then one a gate in the fence lies ahead of, then a door from a hall (`TYPE=CIRCULATION`), and a garage door or a door onto a carport last. With a plot you start on its lawn or path, inside the fence. Where there is no room in front of the door, you start nearer, or a little to one side; a plan with no door to the outside puts you in front of the middle of its bottom side. On a site it is the front door of the house you are in, or with none chosen yet, a gate in the site's own fence (**Outside, at the gate**) or the most fitting door among the houses. A house with one storey has **Indoors** in the menu, to go back in. The camera glides down into the room, then the roof goes on and the doors open: each leaf swings a quarter turn on its hinges into the room it opens into, handles and all, and a garage door rolls or tilts up under its head. A line along the top of the view says how to move for the first few seconds. With the sun on the compass turns as you do, its needle straight up when you face north.
 
 | Do this | To |
 |---|---|
@@ -80,22 +95,23 @@ To start outside, open the **▾** beside **Walk** and choose **Outside, at the 
 | Click or tap a floor | Walk there, in a straight line; with **Walking** on **Free**, through furniture and inner walls on the way |
 | **Walking** in the **⋯** menu under the plan | **Free**: walk through furniture, inner walls and shut doors. **Solid**: they stop you. See below |
 | Click or tap a door's handle | Shut the door, or open it again; a garage door shuts and opens on a click on its panel, and a car's four doors, or a wardrobe's doors, open and shut together on a click on any of their handles |
-| **▾**, beside **Walk** | Open the menu: go outside, to the front door, or fly to another house or storey; where you are is ticked |
-| <kbd>Esc</kbd> or **Walk** again | Stop walking and glide back out, to **Top** or **Outside**, whichever you came from |
-| **Top** or **Outside** | Stop walking and glide out to that view |
-| A storey in the **▾** menu beside **Top** | Stop walking and glide out to **Top**, cut away above that storey |
+| **Storey** | Fly to another storey or house, or to the front door outside; where you are is ticked |
+| <kbd>Esc</kbd> or **Walk** again | Stop walking and glide back out, to **3D** or **Outside**, whichever you came from |
+| **2D**, **3D** or **Outside** | Stop walking and go to that view |
 
 ### Walking in from the drawing
 
-You can also walk in from the 2D drawing, at a spot you choose. Press on a floor you could stand on: a room, a terrace or carport, a plot's lawn and walkways, the ground round a house with no plot, or a step of a stair. A small person appears there, seen from above, with a wedge showing which way they look: at first the way that is clearest from there, or up the stair on a step. Drag to turn them: they face the pointer, and the wedge follows. Let go and the drawing turns into the model, which opens on **Top** as always and flies down to the person's eyes, facing the way they faced; with reduced motion you go straight there. Over such a floor a mouse pointer becomes a small person, and the drawing's tooltip says what a click does, to show you can walk in there.
+In 2D, press **Walk**, then a floor: you walk in at that spot. It works the same with a mouse and with a finger. **Walk** turns light blue and a line along the top of the drawing says what to do. Press a floor you could stand on: a room, a terrace or carport, a plot's lawn and walkways, the ground round a house with no plot, or a step of a stair. With a mouse, the pointer is a small person over such a floor.
 
-Where storeys stand side by side, the person stands on the storey you pressed; with one storey shown, on that one. On a stair they stand on the step you pressed, at its height, whether you press it on the storey it climbs from or in the stairwell of the storey above. On a site you walk into the house you pressed, or onto its shared garden or path. A press on a wall, on furniture or a pool, outside the plot, more than 10m from the house, or on the compass does nothing, and the compass still turns as you drag it. Before you let go, <kbd>Esc</kbd> puts the person away and nothing happens. Then <kbd>Esc</kbd>, as from any walk, takes you out to **Top**, and **2D** back to the drawing.
+A person appears where you press, seen from above, with a wedge showing which way they look: at first the way that is clearest from there, or up the stair on a step. Drag to turn them to face the pointer. Let go and the drawing turns into the model, and the camera flies down to the person's eyes, facing the way they faced; with reduced motion you go straight there.
 
-On a phone or tablet a finger on the drawing scrolls the page, so walking in starts from **Walk**, in the drawing's bottom-right corner beside full screen; it shows only on a touch screen. Tap it and it stays pressed, a line along the top of the drawing says "Touch a floor, drag to face a way", and the page stops scrolling under the drawing. Touch a floor and the person appears at once; drag to turn them and lift your finger to walk in. It lasts for one walk-in: tap **Walk** again, touch somewhere you cannot stand, or press <kbd>Esc</kbd> to leave it, and the drawing scrolls the page again. In [full screen](#full-screen) it comes first too: your finger turns the person rather than moving the drawing, and touching somewhere you cannot stand leaves it and pans or pinches as usual. Without **Walk**, pressing and holding a spot still for a moment puts the person down too, but some browsers start scrolling the page as soon as your finger moves; then the person goes away and nothing happens, and **Walk** is the sure way. There is no way to do this from the keyboard; **3D**, then **Walk**, walks in from the keyboard instead.
+**Walk** again or <kbd>Esc</kbd> cancels. A press anywhere else, on a wall, furniture or a pool, outside the plot, or more than 10m from the house, moves the drawing and leaves **Walk** on. It lasts for one walk. Afterwards <kbd>Esc</kbd> takes you out to **3D**, and **2D** back to the drawing.
 
-How walls and furniture meet you is up to **Walking**, in the **⋯** menu under the plan, with the **Shading** switch; it is dimmed in 2D, and you can change it while you walk. **Free**, the default, lets you walk through furniture, inner walls, columns and doors, shut or open, with no bumping and no sliding, as you move round a plan rather than play a game in it. The house's envelope still stops you: its outer walls and windows, so you go in and out through a door or an opening, and the railings of a terrace or balcony. Outside, you walk through the pool, at the height of the deck round it, through a car and the trees, and the posts of a carport or a covered terrace; a plot's fence still stops you, and you leave through a gate. Walk into a wall or a tall cupboard and stop there, and you glide out of it to the nearest spot where you can see, rather than looking at its inside. **Solid** is the other way: walls, furniture, the pool and shut doors stop you, and you slide along a wall you walk into; turn it on while you stand inside something and you can still walk out of it. The choice is remembered on this site, for every plan and the playground. Either way, a press on the drawing to [walk in](#walking-in-from-the-drawing) is refused on furniture or in a wall.
+Where storeys stand side by side, you walk in on the storey you pressed; with one storey shown, on that one. On a stair you stand on the step you pressed, at its height, whether you press it on the storey it climbs from or in the stairwell of the storey above. On a site you walk into the house you pressed, or onto its shared garden or path. From the keyboard, go to **3D** first and then **Walk**.
 
-You step up a stair's risers and a door's threshold, so you can walk up the stairs to the next storey and out through a door to the garden, but not off a balcony or down a stairwell. Outside you walk on the grass round the house, with or without a plot, as far as 10m past the furthest of the house, its eaves, its plot's fence or a site's edge; you slow down over the last 2m towards that edge, and stop at it. Choose another storey or house in **Walk**'s menu and the camera flies there; choose **Outside, at the front door** and it flies up over the roof and down to the spot in front of the door, as it does between the inside and out the other way. To another house it rises from your eyes up through the roof, crosses above the roofs looking down at the house ahead, higher the further it goes, and comes down into its biggest room, facing the way you will walk. To another storey of the same house it rises or drops through the floors instead. A flight takes one to two seconds, longer the further it goes, and you cannot walk or look round until it lands. Choose again while it flies and it turns towards the new choice without stopping. With reduced motion you go straight there.
+How walls and furniture meet you is up to **Walking**, in the **⋯** menu under the plan, with the **Shading** switch; it is greyed in 2D, and you can change it while you walk. **Free**, the default, lets you walk through furniture, inner walls, columns and doors, shut or open, with no bumping and no sliding, as you move round a plan rather than play a game in it. The house's envelope still stops you: its outer walls and windows, so you go in and out through a door or an opening, and the railings of a terrace or balcony. Outside, you walk through the pool, at the height of the deck round it, through a car and the trees, and the posts of a carport or a covered terrace; a plot's fence still stops you, and you leave through a gate. Walk into a wall or a tall cupboard and stop there, and you glide out of it to the nearest spot where you can see, rather than looking at its inside. **Solid** is the other way: walls, furniture, the pool and shut doors stop you, and you slide along a wall you walk into; turn it on while you stand inside something and you can still walk out of it. The choice is remembered on this site, for every plan and the playground. Either way, a press on the drawing to [walk in](#walking-in-from-the-drawing) is refused on furniture or in a wall.
+
+You step up a stair's risers and a door's threshold, so you can walk up the stairs to the next storey and out through a door to the garden, but not off a balcony or down a stairwell. Outside you walk on the grass round the house, with or without a plot, as far as 10m past the furthest of the house, its eaves, its plot's fence or a site's edge; you slow down over the last 2m towards that edge, and stop at it. Choose another storey or house under **Storey** and the camera flies there; choose **Outside, at the front door** and it flies up over the roof and down to the spot in front of the door, as it does between the inside and out the other way. To another house it rises from your eyes up through the roof, crosses above the roofs looking down at the house ahead, higher the further it goes, and comes down into its biggest room, facing the way you will walk. To another storey of the same house it rises or drops through the floors instead. A flight takes one to two seconds, longer the further it goes, and you cannot walk or look round until it lands. Choose again while it flies and it turns towards the new choice without stopping. With reduced motion you go straight there.
 
 Each door keeps the state you give it. A door you shut while walking is still shut when you walk in again, and a door you opened from outside stays open after you walk out. The doors you have not clicked stand open while you walk and shut from outside, and swing there when you walk in or out; a car's and a wardrobe's doors stand shut until you open them. With **Walking** on **Solid**, a car is in your way, its doors open or shut, and so is a wardrobe, but not its open doors, which you can walk round or stand between. A door swings on its hinges, and a garage door rolls up into its head, rather than jumping. You cannot shut a door while you stand in its doorway, nor a car's doors while you stand where one of them swings. Click a handle you can see; the lever does not have to be hit exactly. With reduced motion, doors open and shut at once. Gates in a plot's fence are always shut, and you walk through them.
 

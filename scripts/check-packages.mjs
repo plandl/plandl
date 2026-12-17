@@ -67,6 +67,7 @@ import { renderSvg } from "@plandl/svg";
 import { renderPng } from "@plandl/svg/png";
 import { buildScene, sunPosition } from "@plandl/3d";
 import { viewLink, parseViewLink } from "@plandl/viewer/link";
+import { walkerFigure } from "@plandl/viewer/walker";
 const source = readFileSync("example.plandl", "utf8");
 const { plan } = resolveSource(source);
 assert.equal(plan.diagnostics.filter((d) => d.severity === "error").length, 0);
@@ -88,6 +89,7 @@ assert.ok(Number.isFinite(sunPosition({ latitude: 51.5, longitude: 0, utcOffset:
 const state = { mode: "3d", rotate: 90, mirror: false, grid: true, labels: true, clearances: false, units: "metric" };
 const id = await planId(source);
 assert.equal(parseViewLink(viewLink(id, state))?.state?.rotate, 90);
+assert.match(walkerFigure({ point: { x: 1000, y: 1000 }, heading: 0, frame: { x: 0, y: 5000 }, scale: 0.1 }), /^<g class="plandl-walker"/);
 console.log("node: ok");
 `);
   process.stdout.write(run(process.execPath, ["node.mjs"], { cwd: app }));
