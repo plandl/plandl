@@ -1592,6 +1592,30 @@ function localRectangle(item: ResolvedFurniture, a0: number, d0: number, a1: num
   return [at(a0, d0), at(a1, d0), at(a1, d1), at(a0, d1)];
 }
 
+/** The floor a piece takes, as convex parts: with a table's and a desk's chairs, an island's stools, a bed's nightstands, and of a tree its trunk. */
+export function occupiedFloor(item: ResolvedFurniture): Point[][] {
+  // A tree's crown is overhead: only its trunk, at the middle, stands on the ground.
+  if (item.type === "TREE") {
+    const middle = item.width / 2;
+    return [localRectangle(item, middle - TREE_TRUNK / 2, middle - TREE_TRUNK / 2, middle + TREE_TRUNK / 2, middle + TREE_TRUNK / 2)];
+  }
+  if (item.type === "TABLE" && item.shape) return [item.outline ?? item.footprint, ...roundTableChairs(item)];
+  if (item.type === "TABLE") {
+    const reach = (face: FurnitureFace): number => item.chairs?.includes(face) ? CHAIR_REACH : 0;
+    return [localRectangle(item, -reach("START"), -reach("BACK"), item.width + reach("END"), item.depth + reach("FRONT"))];
+  }
+  if (item.type === "ISLAND" && item.stools) {
+    const half = STOOL_SIZE / 2;
+    return [item.footprint, ...islandStools(item.width, item.depth, item.stools).stools.map(({ a, d }) => localRectangle(item, a - half, d - half, a + half, d + half))];
+  }
+  if (item.type === "DESK") {
+    const left = item.width / 2 - CHAIR_SIZE / 2;
+    const right = item.width / 2 + CHAIR_SIZE / 2;
+    return [item.footprint, localRectangle(item, left, item.depth, right, item.depth + CHAIR_REACH)];
+  }
+  return [item.outline ?? item.footprint, ...attachedParts(item)];
+}
+
 /** The chairs round a ROUND or OVAL table, each CHAIR_SIZE wide and reaching CHAIR_REACH out from the top. */
 function roundTableChairs(item: ResolvedFurniture): Point[][] {
   const [origin, alongEnd, , inwardEnd] = item.footprint as [Point, Point, Point, Point];
@@ -2021,30 +2045,7 @@ function checkCollisions(plan: ResolvedPlan): void {
   const names = namesIn(plan, index);
   const describeFurniture = names.piece;
   const describeOpening = names.opening;
-  // A TABLE's or DESK's WIDTH x DEPTH is its top. The renderer draws real-size chairs beyond it: on the sides of a
-  // table that have them (CHAIR_REACH out), and one 450mm chair centred in front of a desk. Checks count the chairs.
-  const occupied = (item: ResolvedFurniture): Point[][] => {
-    // A tree's crown is overhead: only its trunk, at the middle, stands on the ground.
-    if (item.type === "TREE") {
-      const middle = item.width / 2;
-      return [localRectangle(item, middle - TREE_TRUNK / 2, middle - TREE_TRUNK / 2, middle + TREE_TRUNK / 2, middle + TREE_TRUNK / 2)];
-    }
-    if (item.type === "TABLE" && item.shape) return [item.outline ?? item.footprint, ...roundTableChairs(item)];
-    if (item.type === "TABLE") {
-      const reach = (face: FurnitureFace): number => item.chairs?.includes(face) ? CHAIR_REACH : 0;
-      return [localRectangle(item, -reach("START"), -reach("BACK"), item.width + reach("END"), item.depth + reach("FRONT"))];
-    }
-    if (item.type === "ISLAND" && item.stools) {
-      const half = STOOL_SIZE / 2;
-      return [item.footprint, ...islandStools(item.width, item.depth, item.stools).stools.map(({ a, d }) => localRectangle(item, a - half, d - half, a + half, d + half))];
-    }
-    if (item.type === "DESK") {
-      const left = item.width / 2 - CHAIR_SIZE / 2;
-      const right = item.width / 2 + CHAIR_SIZE / 2;
-      return [item.footprint, localRectangle(item, left, item.depth, right, item.depth + CHAIR_REACH)];
-    }
-    return [item.outline ?? item.footprint, ...attachedParts(item)];
-  };
+  const occupied = occupiedFloor;
   const overlapsOf = (a: Point[][], b: Point[][]): Point[][] => mergeAreas(a.flatMap((first) => b.map((second) => intersection(first, second))));
   const overlapOf = (a: Point[][], b: Point[][]): number => a.reduce((sum, first) => sum + b.reduce((inner, second) => inner + overlapArea(first, second), 0), 0);
   /** Two pieces that overlap, by how much along each axis: "130 x 290mm". */
