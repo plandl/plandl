@@ -1202,6 +1202,13 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     joined.set(root, name);
   }
+  // A sloping roof of its own overhangs its ground, but not where it meets another covered terrace: the two would run into
+  // each other, so there it ends at its ground unless OVERHANG is written.
+  const groundOf = (root: string): ResolvedRoom[] => spaces.filter((space) => space.compound === root);
+  const coveredRoots = [...new Set(spaces.filter((space) => space.type === "TERRACE" && (roofsOver.has(space.compound) || joined.has(space.compound) || spaceByName.get(space.compound)?.terraceType === "CARPORT")).map((space) => space.compound))];
+  for (const [root, cover] of roofsOver) {
+    if (!cover.definition.overhang && coveredRoots.some((other) => other !== root && groundsMeet(groundOf(root), groundOf(other)))) cover.overhang = 0;
+  }
   // A carport's roof, and a covered terrace's, stands on the plan's columns along its open edges, and on posts of its own.
   const standing = columns.map((column) => ({ column, reach: { x: outsideOf("X", column.x), y: outsideOf("Y", column.y) } }));
   for (const root of spaces) {
@@ -2444,6 +2451,15 @@ function awayFromHouse(members: ResolvedRoom[]): WallSide {
     if (against[side] > EPSILON && (house === undefined || against[side] > against[house] + EPSILON)) house = side;
   }
   return house ? OPPOSITE[house] : "BOTTOM";
+}
+
+/** Whether the grounds of two terrace compounds share a stretch of an edge. */
+function groundsMeet(one: ResolvedRoom[], other: ResolvedRoom[]): boolean {
+  const edges = (members: ResolvedRoom[]): OutlineEdge[] => members.flatMap((member) => (member.outline?.edges ?? []).filter((edge) => edge.beyond === "TERRACE"));
+  const shared = (a: OutlineEdge, b: OutlineEdge, along: "x" | "y", across: "x" | "y"): boolean =>
+    [a.start, a.end, b.start, b.end].every((point) => Math.abs(point[across] - a.start[across]) < 1)
+    && Math.min(Math.max(a.start[along], a.end[along]), Math.max(b.start[along], b.end[along])) - Math.max(Math.min(a.start[along], a.end[along]), Math.min(b.start[along], b.end[along])) > 1;
+  return edges(one).some((a) => edges(other).some((b) => shared(a, b, "x", "y") || shared(a, b, "y", "x")));
 }
 
 /** Whether some edge of a terrace compound's ground on side `down` is open to the air, for a lean-to to fall towards. */

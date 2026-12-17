@@ -355,11 +355,11 @@ A [`ROOF OVER=`](../language/#covered-terraces) line covers a terrace with a roo
 | `TYPE` | `SHED` | a lean-to, the usual veranda or patio cover: one slope fixed to the house wall and falling away from it, so rain runs off the open edge, not against the house |
 | `PITCH`, `TYPE=SHED` | 10° | metal and polycarbonate veranda sheets ask at least 5°, interlocking tiles about 15°: 10° drains well under a sheet and keeps a lean-to low enough to fit under a single storey's eaves |
 | `PITCH`, `HIP` or `GABLE` | 35° | as the house's roof |
-| `OVERHANG` | 0 | the roof covers the terrace's ground, its edge over the posts, as a carport's; write up to 1m to carry it further out |
+| `OVERHANG` | 300mm | the eaves stand clear of the posts and columns, as the house's do of its walls; less than the house's 400mm, because low eaves come lower the further out they reach. 0 for `TYPE=FLAT`, as a carport's, and for a terrace that meets another covered terrace or a carport; write 0 to 1m to set it |
 | `DOWN` | away from the house | opposite the side where most of the terrace meets the house wall; `BOTTOM` for a free-standing terrace |
 | Post | 120mm square | as a carport's: a timber post, inside the ground and flush with its edges |
 | Post spacing | 4500mm at most | a post at each end of an open edge and more between: a timber veranda beam spans about 3–4.5m, less than a carport's; an edge with a `COLUMN` on it rests on its columns instead |
-| Eaves | 2400mm | the height of a carport's roof and of a usual patio cover (8 ft), well over the 2.1m door heads |
+| Eaves | 2400mm | over the posts, at the edge of the ground: the height of a carport's roof and of a usual patio cover (8 ft), well over the 2.1m door heads |
 | Under the house's eaves | 50mm | a lean-to's top stays below the underside of the house's eaves, so the house roof laps over it |
 | Under the sills above | 150mm | where the storey above stands over the wall the lean-to meets, it stays below that storey's window sills (900mm up) |
 | Lowest eaves | 2100mm | to fit, a lean-to's eaves come down to the height of a door, and then its slope flattens, to 5° and below |

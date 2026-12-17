@@ -178,7 +178,7 @@ test("A barbecue under the joined roof is as wrong as under a ROOF OVER", () => 
 });
 
 test("The drawing shades the covered ground, dashes its open edges and shows the posts, as for a ROOF OVER", () => {
-  const over = renderSvg(load(...SIDE, "ROOF OVER=Deck"));
+  const over = renderSvg(load(...SIDE, "ROOF OVER=Deck OVERHANG=0mm"));
   assert.equal(renderSvg(load(...SIDE, "ROOF COVERS=[Deck]")), over);
   assert.notEqual(renderSvg(load(...SIDE)), over);
   // The house's eaves are not drawn, however far they reach.

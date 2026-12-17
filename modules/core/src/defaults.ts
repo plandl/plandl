@@ -491,18 +491,22 @@ export const CARPORT_MIN_ENTRY = 2400;
 /**
  * Covered terraces: a ROOF OVER line puts a roof on posts over a terrace, a veranda, a covered patio or a porch. Without
  * TYPE it is a lean-to, a SHED roof falling away from the house wall it is fixed to, at 10° (the ROOF line's shed pitch;
- * metal and polycarbonate veranda sheets ask at least 5°, interlocking tiles about 15°). It covers the terrace's ground,
- * its edge over the posts, as a carport's roof does; OVERHANG carries it further out. Its posts are a carport's, closer:
- * a timber veranda beam spans about 3-4.5m between posts (a 190 x 45mm pair about 3.6m), so no span is longer than 4.5m.
+ * metal and polycarbonate veranda sheets ask at least 5°, interlocking tiles about 15°). Its eaves stand 300mm out past
+ * the terrace's ground, clear of the posts and columns, as the house's stand out past its walls; less than the house's
+ * 400mm because they are low, and the further out, the lower they come. A FLAT one ends over the posts, as a carport's
+ * does. Its posts are a carport's, closer: a timber veranda beam spans about 3-4.5m between posts (a 190 x 45mm pair about 3.6m), so no span is longer than 4.5m.
  * An edge with a COLUMN on its grid line rests on the plan's columns instead, however far apart, with a post only at an
  * end that has neither a column nor a wall.
  */
 export const TERRACE_ROOF_TYPE = "SHED";
-/** ROOF OVER: how far the roof reaches past the edge of the terrace's ground without OVERHANG, mm. */
-export const TERRACE_ROOF_OVERHANG = 0;
+/**
+ * ROOF OVER: how far a sloping roof reaches past the edge of the terrace's ground without OVERHANG, mm. A FLAT one, and one
+ * that meets another covered terrace, ends at its ground.
+ */
+export const TERRACE_ROOF_OVERHANG = 300;
 /** The longest span between the posts of a covered terrace's roof along an open edge, mm. */
 export const TERRACE_POST_SPACING = 4500;
-export const TERRACE_ROOF_SOURCE = "a ROOF OVER line covers a terrace with a roof on posts: without TYPE a lean-to, one SHED slope at 10° falling away from the house wall it is fixed to (metal and polycarbonate veranda sheets ask at least 5°, interlocking tiles about 15°). It covers the terrace's ground, its edge over the posts as on a carport; OVERHANG carries it further out. Posts are 120mm square, at the ends of each open edge and no more than 4.5m apart (a timber veranda beam spans about 3-4.5m); an edge with a COLUMN on it rests on its columns instead. In the 3D view its eaves are 2.4m up, the height of a carport's roof and of a usual patio cover (8ft); a lean-to keeps 50mm under the house's eaves, or 150mm under the sills of the windows above, by bringing its eaves down to 2.1m, the height of a door, and then by flattening";
+export const TERRACE_ROOF_SOURCE = "a ROOF OVER line covers a terrace with a roof on posts: without TYPE a lean-to, one SHED slope at 10° falling away from the house wall it is fixed to (metal and polycarbonate veranda sheets ask at least 5°, interlocking tiles about 15°). Its eaves stand 300mm out past the terrace's ground, so rain drips clear of the posts; less than the house's 400mm, because low eaves come lower the further out they reach. A flat one ends over its posts, as a carport's. Posts are 120mm square, at the ends of each open edge and no more than 4.5m apart (a timber veranda beam spans about 3-4.5m); an edge with a COLUMN on it rests on its columns instead. In the 3D view its eaves are 2.4m up, the height of a carport's roof and of a usual patio cover (8ft); a lean-to keeps 50mm under the house's eaves, or 150mm under the sills of the windows above, by bringing its eaves down to 2.1m, the height of a door, and then by flattening";
 
 /**
  * Gardens. A TREE is drawn as its crown, WIDTH across; only its trunk stands on the ground. A BARBECUE keeps anything

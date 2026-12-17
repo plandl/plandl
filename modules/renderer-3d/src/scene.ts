@@ -377,7 +377,7 @@ function roofOver(part: ResolvedPlan, shapes: readonly TerraceRoofShape[], store
   if (over.length === 0) return undefined;
   const regions = over.map((shape) => shape.type === "FLAT" ? undefined : terraceRegion(shape)).filter((region) => region !== undefined);
   const heights = regions.flatMap((region) => [column.centre, ...column.outline].map((point) => undersideAt(region.surfaces, point)).filter((z) => z !== undefined));
-  return { low: heights.length > 0 ? Math.min(...heights) : Math.min(...over.map((shape) => shape.eaves)), regions };
+  return { low: heights.length > 0 ? round(Math.min(...heights)) : Math.min(...over.map((shape) => shape.eaves)), regions };
 }
 
 /** The triangles of a roof's underside, each three points with their heights. */
@@ -387,33 +387,57 @@ function soffitTriangles(region: RoofRegion): Array<Array<Point & { z: number }>
     .filter((triangle) => area(triangle) > 1);
 }
 
+/** The height over any point of the plane through three points. */
+function planeOver(triangle: ReadonlyArray<Point & { z: number }>): (at: Point) => number {
+  const [a, b, c] = triangle as [Point & { z: number }, Point & { z: number }, Point & { z: number }];
+  const det = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+  return ({ x, y }) => {
+    const u = ((x - a.x) * (c.y - a.y) - (c.x - a.x) * (y - a.y)) / det;
+    const v = ((b.x - a.x) * (y - a.y) - (x - a.x) * (b.y - a.y)) / det;
+    return a.z + u * (b.z - a.z) + v * (c.z - a.z);
+  };
+}
+
+/** The part of a convex polygon where `value`, which changes evenly across it, is not negative. */
+function keepWhere(polygon: readonly Point[], value: (at: Point) => number): Point[] {
+  return polygon.flatMap((p, k) => {
+    const q = polygon[(k + 1) % polygon.length]!;
+    const [vp, vq] = [value(p), value(q)];
+    const kept = vp >= 0 ? [p] : [];
+    if ((vp >= 0) === (vq >= 0)) return kept;
+    const t = vp / (vp - vq);
+    return [...kept, { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t }];
+  });
+}
+
 /**
  * A column's head: what fills the wedge between its block, flat at `low`, and the sloping underside of the roof on it.
- * Where two roofs lie over it, only what one of them covers alone is filled, so the head stands through neither.
+ * Where two roofs lie over it, it stops at the lower of them.
  */
 function columnHead(footprint: Point[], low: number, regions: readonly RoofRegion[]): { sides: number[]; top: number[] } {
   const sides: number[] = [];
   const top: number[] = [];
-  const soffits = regions.map(soffitTriangles);
-  soffits.forEach((triangles, own) => {
-    const others = soffits.filter((_, index) => index !== own).flat();
-    for (const triangle of triangles) {
-      const [a, b, c] = triangle as [Point & { z: number }, Point & { z: number }, Point & { z: number }];
-      const det = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
-      const heightAt = ({ x, y }: Point): number => {
-        const u = ((x - a.x) * (c.y - a.y) - (c.x - a.x) * (y - a.y)) / det;
-        const v = ((b.x - a.x) * (y - a.y) - (x - a.x) * (b.y - a.y)) / det;
-        return Math.max(low, a.z + u * (b.z - a.z) + v * (c.z - a.z));
-      };
+  const soffits = regions.map((region) => soffitTriangles(region).map((triangle) => ({ triangle, heightAt: planeOver(triangle) })));
+  soffits.forEach((own, index) => {
+    for (const { triangle, heightAt } of own) {
       let pieces = [clipConvex(footprint, triangle)];
-      for (const other of others) pieces = pieces.flatMap((piece) => subtractConvex(piece, other));
+      soffits.forEach((others, other) => {
+        if (other === index) return;
+        for (const over of others) {
+          pieces = pieces.flatMap((piece) => [
+            ...subtractConvex(piece, over.triangle),
+            // Where both roofs are over it, the part under this one; of two level roofs, the first.
+            keepWhere(clipConvex(piece, over.triangle), (point) => over.heightAt(point) - heightAt(point) - (index < other ? 0 : 0.01))
+          ]);
+        }
+      });
       for (const piece of pieces) {
         if (piece.length < 3 || area(piece) < 1) continue;
-        const points = anticlockwise(piece).map((point) => ({ x: point.x, y: point.y, z: heightAt(point) }));
-        points.forEach((p, index) => {
-          const q = points[(index + 1) % points.length]!;
+        const points = anticlockwise(piece).map((point) => ({ x: point.x, y: point.y, z: Math.max(low, heightAt(point)) }));
+        points.forEach((p, k) => {
+          const q = points[(k + 1) % points.length]!;
           sides.push(p.x, p.y, low, q.x, q.y, low, q.x, q.y, q.z, p.x, p.y, low, q.x, q.y, q.z, p.x, p.y, p.z);
-          if (index > 0 && index < points.length - 1) top.push(points[0]!.x, points[0]!.y, points[0]!.z, p.x, p.y, p.z, q.x, q.y, q.z);
+          if (k > 0 && k < points.length - 1) top.push(points[0]!.x, points[0]!.y, points[0]!.z, p.x, p.y, p.z, q.x, q.y, q.z);
         });
       }
     }

@@ -96,16 +96,20 @@ test("under a flat roof, and under the house's own, a column needs no head", () 
   }
 });
 
-test("between two roofs a column's head stands through neither", () => {
-  const model = scene("BEARING X=[1]", "ROOM NAME=A X=[0,2] Y=[1,2]", "TERRACE NAME=W X=[0,1] Y=[0,1]", "TERRACE NAME=E X=[1,2] Y=[0,1]", "ROOF OVER=W TYPE=SHED", "ROOF OVER=E TYPE=GABLE", "COLUMN X=1 Y=0 WIDTH=400mm");
-  const roofs = model.solids.filter((solid) => /^terrace-roof:.*:roof:/.test(solid.id));
-  assert.equal(roofs.length, 2);
-  assert.equal(columns(model).length, 1);
-  const triangles = heads(model).flatMap((head) => { const at = corners(head.surfaces[1].positions); return Array.from({ length: at.length / 3 }, (_, k) => at.slice(3 * k, 3 * k + 3)); });
-  assert.ok(triangles.length > 0);
-  for (const triangle of triangles) {
-    const [x, y, z] = [0, 1, 2].map((axis) => triangle.reduce((sum, point) => sum + point[axis], 0) / 3);
-    for (const roof of roofs) assert.ok((underside(roof, x, y) ?? Infinity) >= z - 1, `${roof.id} ${x} ${y} ${z}`);
+test("between two roofs a column's head reaches the lower one and stands through neither", () => {
+  for (const overhang of ["", " OVERHANG=300mm"]) {
+    const model = scene("BEARING X=[1]", "ROOM NAME=A X=[0,2] Y=[1,2]", "TERRACE NAME=W X=[0,1] Y=[0,1]", "TERRACE NAME=E X=[1,2] Y=[0,1]", `ROOF OVER=W TYPE=SHED${overhang}`, `ROOF OVER=E TYPE=GABLE${overhang}`, "COLUMN X=1 Y=0 WIDTH=400mm");
+    const roofs = model.solids.filter((solid) => /^terrace-roof:.*:roof:/.test(solid.id));
+    assert.equal(roofs.length, 2);
+    assert.equal(columns(model).length, 1);
+    const triangles = heads(model).flatMap((head) => { const at = corners(head.surfaces[1].positions); return Array.from({ length: at.length / 3 }, (_, k) => at.slice(3 * k, 3 * k + 3)); });
+    // All 400 x 400mm of it.
+    assert.ok(Math.abs(heads(model).reduce((sum, head) => sum + planArea(head.surfaces[1].positions), 0) - 160000) < 200, overhang);
+    for (const triangle of triangles) {
+      const [x, y, z] = [0, 1, 2].map((axis) => triangle.reduce((sum, point) => sum + point[axis], 0) / 3);
+      const over = Math.min(...roofs.map((roof) => underside(roof, x, y) ?? Infinity));
+      assert.ok(Math.abs(over - z) < 1, `${overhang} ${x} ${y} ${z} ${over}`);
+    }
   }
 });
 
