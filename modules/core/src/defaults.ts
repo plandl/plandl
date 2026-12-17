@@ -310,26 +310,26 @@ export const TABLE_END_CHAIR_DEPTH = 700;
  */
 export const COFFEE_TABLE = Object.freeze({ width: 1100, depth: 600 });
 /**
- * DESK TYPE=VANITY: a vanity desk, also called a make-up desk or a dressing table: a small desk with a mirror
- * standing on it. `depth` is its DEPTH when none is written, and `width` a common WIDTH for a tool that places one.
+ * DESK TYPE=VANITY: a vanity desk, also called a make-up desk or a dressing table: a small desk with an oval
+ * mirror standing on it. `depth` is its DEPTH when none is written, and `width` a common WIDTH for a tool that places one.
  * Its top is as high as any DESK's, 750mm.
  *
  * The desk. IKEA gives (W x D, top) HEMNES 1000 x 500, 744mm; GRÅFJÄLLET 1000 x 420, 760mm; SYVDE 1003 x 482
  * and MALM 1200 x 410, both 780mm, without a mirror; BRIMNES, the smallest, 700 x 420, 770mm. Hollywood Mirrors'
  * guide calls 700-800 wide small and 1000-1200 medium, and a typical top 400-500 deep; 450mm is the middle of that.
  *
- * The mirror. HEMNES's is 494mm wide and ends 1583mm up, GRÅFJÄLLET's 360mm wide, ending 1350mm up. Selis Home's guide
+ * The mirror. HEMNES's is oval, 494mm wide, and ends 1583mm up; GRÅFJÄLLET's is 360mm wide and ends 1350mm up. Selis Home's guide
  * starts the glass 150-250mm above the top, clear of the bottles on it, and puts a seated adult's eyes 1150-1250mm up
- * (Aaditya Interior the same). Ours is 500mm wide and runs from 900 to 1450mm up, so its middle is at 1175mm. That top,
- * between IKEA's two, and `share`, the most of a narrow desk's WIDTH the mirror takes, are our judgement. Its thickness
- * is a MIRROR's.
+ * (Aaditya Interior the same). Ours is oval, 400mm wide, and runs from 900 to 1450mm up, so its middle is at 1175mm.
+ * That width and that top, each between IKEA's two, and `share`, the most of a narrow desk's WIDTH the mirror takes, are
+ * our judgement. Its thickness is a MIRROR's.
  */
 export const VANITY_DESK = Object.freeze({
   width: 1000,
   depth: 450,
-  mirror: Object.freeze({ width: 500, share: 0.6, depth: FURNITURE_DEPTHS.MIRROR, bottom: 900, top: 1450 })
+  mirror: Object.freeze({ width: 400, share: 0.6, depth: FURNITURE_DEPTHS.MIRROR, bottom: 900, top: 1450 })
 });
-export const VANITY_SOURCE = "a dressing table is 1000-1200mm wide and 400-500mm deep (Hollywood Mirrors' guide), its top 740-780mm up (IKEA) and its mirror 360-490mm wide, ending 1350-1580mm up (IKEA GRÅFJÄLLET and HEMNES)";
+export const VANITY_SOURCE = "a dressing table is 1000-1200mm wide and 400-500mm deep (Hollywood Mirrors' guide), its top 740-780mm up (IKEA) and its mirror 360-490mm wide, ending 1350-1580mm up (IKEA GRÅFJÄLLET and HEMNES, whose mirror is oval)";
 
 /** Where a vanity desk's mirror stands on it: from a0 to a1 along the desk, centred, and from its back, 0, to `d`; mm. */
 export function vanityMirror(width: number): { a0: number; a1: number; d: number } {
