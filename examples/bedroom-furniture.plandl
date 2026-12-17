@@ -17,7 +17,7 @@ WINDOW WALL=Single_RIGHT OFFSET=1.5m WIDTH=1m
 # A double bed, its headboard on the top wall: NIGHTSTANDS=BOTH adds a 450mm nightstand each side, beyond WIDTH.
 # It keeps 600mm clear at its foot and both sides, to walk round it and make it.
 BED WALL=Main_TOP OFFSET=600mm WIDTH=1.6m NIGHTSTANDS=BOTH
-# A vanity desk (a dressing table) for make-up and manicure: TYPE=VANITY is a small desk, 450mm deep, with its own
+# A vanity desk (a dressing table) for make-up: TYPE=VANITY is a small desk, 450mm deep, with its own
 # mirror on it. The mirror would cover the glass of a window behind it, so the desk stands against a plain wall.
 DESK WALL=Main_TOP OFFSET=3.2m WIDTH=1m TYPE=VANITY
 # A WARDROBE has doors on its front and keeps 900mm in front to open them. Run it right to a side wall.
