@@ -689,7 +689,8 @@ ${clearanceTable(MAIN_FURNITURE)}
   (width x depth; CLEARANCE=length sets the depth). ${SHOWER_SHAPE_SOURCE}.
 ${showerTable}
 - Where two sides that meet at a corner both have a clearance, the corner between them is clear too, as deep as
-  both, so the free floor runs on round the item: all round a TABLE, round the foot of a double BED.
+  both, so the free floor runs on round the item: all round a TABLE, round the foot of a double BED. What stands that
+  far from the item itself, measured straight to it, is clear.
 - TABLE chairs stand on the sides CHAIRS names (by default front and back, one per ${TABLE_CHAIR_SPACING}mm of WIDTH, and each end of
   a table at least ${TABLE_END_CHAIR_DEPTH}mm deep). Sides with chairs keep ${FURNITURE_CLEARANCES.TABLE.depth}mm; sides without keep a ${FURNITURE_CLEARANCES.TABLE.walkway}mm walkway,
   or nothing where a wall is nearer than that (PADDING behind the table, the free wall beyond an end). A ROUND or
