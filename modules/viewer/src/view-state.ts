@@ -34,13 +34,13 @@ export interface PlanViewState {
   clearances: boolean;
   units: Units;
   /**
-   * In 3D: Top or Outside, the mode pressed in the model's corner, or while walking the one Esc goes back to. The mode
-   * decides the roofs: off on Top, on Outside and while walking.
+   * In 3D: from the top ("3D" in the controls) or Outside, or while walking the one Esc goes back to. The look
+   * decides the roofs: off from the top, on from Outside and while walking.
    */
   look?: Look;
   /**
    * From links made before the mode decided the roofs, when the model had a Roof switch: no longer written. Read only
-   * when `look` is absent, as the look it stands for: roofs on is Outside, off is Top.
+   * when `look` is absent, as the look it stands for: roofs on is Outside, off is from the top.
    */
   roof?: boolean;
   /** Present while the Sun panel is open. */
@@ -67,7 +67,7 @@ export interface PlanViewHandle {
    */
   apply(state: Partial<PlanViewState>): Promise<void>;
   /**
-   * Walks in at a spot as a press on the drawing does: the model opens on Top and the camera flies down into a walk
+   * Walks in at a spot as a press on the drawing does: the model opens from the top and the camera flies down into a walk
    * there, facing `heading` (straight there with reduced motion); already walking, it flies over. As in a walk view,
    * `storey` is an index, lowest first, and `heading` is in degrees anticlockwise from the drawing's +X; on a site, `house` names the placed plan. For a page that picks the spot itself,
    * such as an editor handing its plan to the viewer. Resolves once the walk has begun.

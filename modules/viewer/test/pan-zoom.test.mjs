@@ -1,8 +1,8 @@
-// node --test modules/viewer/test/*.test.mjs (after npm run build) — zooming and panning the drawing in full screen.
+// node --test modules/viewer/test/*.test.mjs (after npm run build) — zooming and moving the drawing, in the page and in full screen.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-const { FITTED, MAX_SCALE, clampView, fitContent, panBy, viewTransform, wheelFactor, zoomAt } = await import("../dist/pan-zoom.js");
+const { FITTED, MAX_SCALE, clampView, fitContent, isFitted, panBy, viewTransform, wheelFactor, wheelZoom, zoomAt } = await import("../dist/pan-zoom.js");
 
 const element = { width: 1000, height: 600 };
 // A sheet twice as wide as tall, fitted into 1000 × 600: 1000 × 500, 50 px above and below.
@@ -26,11 +26,28 @@ test("zooming keeps the point under the pointer where it is", () => {
   assert.deepEqual(zoomAt(view, 0.5, at, content, element), FITTED);
 });
 
-test("the scale stays between fitted and MAX_SCALE, and fitted is never shifted", () => {
+test("the scale stays between fitted and MAX_SCALE", () => {
   assert.deepEqual(zoomAt(FITTED, 0.5, { x: 10, y: 10 }, content, element), FITTED);
   assert.equal(zoomAt(FITTED, 100, { x: 500, y: 300 }, content, element).scale, MAX_SCALE);
-  assert.deepEqual(panBy(FITTED, 120, -40, content, element), FITTED);
-  assert.deepEqual(clampView({ scale: Number.NaN, x: 5, y: 5 }, content, element), FITTED);
+  assert.deepEqual(clampView({ scale: Number.NaN, x: 5, y: 5 }, content, element), { scale: 1, x: 5, y: 5 });
+});
+
+test("the drawing moves at its fitted size too, and zooming all the way out puts it back", () => {
+  const moved = panBy(FITTED, 120, -40, content, element);
+  assert.deepEqual(moved, { scale: 1, x: 120, y: -40 });
+  assert.equal(isFitted(moved), false);
+  assert.equal(isFitted(FITTED), true);
+  assert.deepEqual(zoomAt(moved, 0.8, { x: 10, y: 10 }, content, element), FITTED);
+});
+
+test("in the page the plain wheel is the page's; with Ctrl or \u2318, and in full screen, it zooms", () => {
+  const wheel = { deltaY: -100, deltaMode: 0, ctrlKey: false, metaKey: false };
+  assert.equal(wheelZoom(wheel, false), undefined);
+  assert.equal(wheelZoom(wheel, true), wheelFactor(-100));
+  assert.equal(wheelZoom({ ...wheel, ctrlKey: true }, false), wheelFactor(-100));
+  assert.equal(wheelZoom({ ...wheel, metaKey: true }, false), wheelFactor(-100));
+  // A trackpad's pinch: Ctrl, and steps of a few pixels.
+  assert.equal(wheelZoom({ ...wheel, deltaY: -5, ctrlKey: true }, false), wheelFactor(-20));
 });
 
 test("panning stops where the drawing's edge reaches the middle of the screen", () => {

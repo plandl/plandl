@@ -4,7 +4,7 @@ import { viewerStorage } from "./storage.js";
 
 // How the 3D view's Walk mode meets walls and furniture: Free (the default), through furniture, inner walls and shut
 // doors, with only the house's outer walls, windows, railings and a plot's fence in the way; or Solid, stopped by them
-// all. From the ⋯ menu's Walking switch, shared by the plan viewers and the playground, remembered between visits, and
+// all. From More's Walking switch, shared by the plan viewers and the playground, remembered between visits, and
 // kept in step across bundles on one page and across open tabs, as the shading is (shading-preference.ts). Free is not
 // stored: no entry means Free.
 

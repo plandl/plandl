@@ -1,6 +1,6 @@
 // Links to a view of a plan: https://plandl.com/view#<id>?<view>, "@plandl/viewer/link". The plan's id (its base58
 // SHA-256, planId in @plandl/core), then everything the viewer needs to show the plan the way someone left it
-// (PlanViewState, view-state.ts): 2D or 3D, how it is turned, the storey, the drawing's toggles and units, Top or
+// (PlanViewState, view-state.ts): 2D or 3D, how it is turned, the storey, the drawing's toggles and units, from the top or
 // Outside, the sun, the camera or the walker, and the doors opened or shut. It all stays after the #, so it never
 // reaches a server. No DOM here: the MCP server reads and writes these links too.
 //
@@ -9,7 +9,7 @@
 //   rot=90|180|270, mirror           a quarter turn clockwise at a time, and left to right
 //   storey=<name>                    the storey chosen
 //   grid=0, labels=0, clear=1, ft    the drawing's toggles where they differ from the viewer's defaults, and U.S. units
-//   roof                             Outside: the 3D model's mode with the roofs on (without it, Top, roofs off). The
+//   roof                             Outside: the 3D model's mode with the roofs on (without it, from the top, roofs off). The
 //                                    word is from when the model had a Roof switch, so older links read the same
 //   sun=<lat>,<lon>,<MM-DD>,<HH:MM>,<north>
 //                                    the Sun panel open: the place, the day, the clock time (the place's standard
@@ -24,7 +24,7 @@
 //                                    (storey index, plan millimetres), which a door keeps however the text around it
 //                                    changes
 // A link with a view sets all of it: what it leaves out takes the viewer's default (2D, grid and labels on, clearances
-// off, metric, Top, no sun, the first camera), so it opens the same for everyone.
+// off, metric, from the top, no sun, the first camera), so it opens the same for everyone.
 import { isPlanId } from "@plandl/core";
 import type { PlanViewState } from "./view-state.js";
 

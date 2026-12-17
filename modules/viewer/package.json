@@ -41,6 +41,10 @@
       "types": "./dist/link.d.ts",
       "import": "./dist/link.js"
     },
+    "./walker": {
+      "types": "./dist/walker.d.ts",
+      "import": "./dist/walker.js"
+    },
     "./internal": {
       "types": "./dist/internal.d.ts",
       "import": "./dist/internal.js"

@@ -184,12 +184,12 @@ const PLAYGROUND_CSS = `
   .plandl-editor-frame { height: auto !important; flex: 1 !important; resize: none !important; outline: none !important; }
   .plandl-editor-frame > :is(#plandl-editor, .plandl-editor-highlight) { font-size: 10.5px !important; line-height: 1.55 !important; padding: 10px 12px !important; }
   .plandl-preview { align-content: center !important; gap: 8px; }
-  .plandl-preview .plandl-controls, .plandl-3d-fullscreen, .plandl-fullscreen, .plandl-walk-corner, .plandl-drawing-corner { display: none !important; }
+  .plandl-preview .plandl-controls, .plandl-preview .plandl-over { display: none !important; }
   #plandl-status { margin: 0 !important; font-size: 12px !important; }
   #plandl-diagnostics { margin: 0 !important; padding: 0 !important; font-size: 11px !important; line-height: 1.45 !important; }
 `;
 
-// A plan viewer figure filling the page: the drawing or the model, with the model's corner buttons and no hint.
+// A plan viewer figure filling the page: the drawing or the model, with nothing over it.
 const VIEW_CSS = `
   .plandl-view { position: fixed !important; inset: 0 !important; background: var(--color-plate) !important; }
   .plandl-view-canvas { position: fixed !important; inset: 0 !important; max-height: none !important; aspect-ratio: auto !important;
@@ -198,8 +198,7 @@ const VIEW_CSS = `
   .plandl-view-canvas > .plandl-drawing { display: grid !important; place-items: center; padding: 10px; }
   .plandl-view-canvas > .plandl-drawing[hidden] { display: none !important; }
   .plandl-drawing > svg:not(.plandl-walk-figure) { max-width: 100% !important; max-height: 430px !important; width: auto !important; height: 430px !important; }
-  .plandl-controls, .plandl-3d-hint, .plandl-drawing-hint, .plandl-3d-status, .plandl-compass, .plandl-3d-compass, .plandl-drawing-corner,
-    .plandl-fullscreen, .plandl-3d-fullscreen, .plandl-sun-panel { display: none !important; }
+  .plandl-controls, .plandl-over, .plandl-3d-status, .plandl-sun-panel { display: none !important; }
   :focus, :focus-visible { outline: none !important; }
 `;
 
@@ -347,7 +346,7 @@ const clips = {
     return { poster: 1 };
   },
 
-  /** The drawing becomes the model: 3D on Top, then Outside, then round the house. */
+  /** The drawing becomes the model: 3D, from above, then Outside, then round the house. */
   async model(rec, page) {
     await openView(page, "/examples/three-bedroom-house/");
     await loadModel(page);
@@ -355,7 +354,7 @@ const clips = {
     await rec.live(async () => {
       await page.eval(`document.querySelector(".plandl-view .plandl-mode-3d").click()`);
       await sleep(1600);
-      await page.eval(`document.querySelector(".plandl-view .plandl-3d-outside").click()`);
+      await page.eval(`document.querySelector(".plandl-view .plandl-mode-outside").click()`);
       await sleep(400);
       await cameraSettled(page);
     });
@@ -364,7 +363,7 @@ const clips = {
     return { poster: "last" };
   },
 
-  /** Walking in from the drawing: press on a floor, drag to look, let go and fly in. */
+  /** Walking in from the drawing: Walk, then press on a floor, drag to look, let go and fly in. */
   async walk(rec, page) {
     await openView(page, "/examples/three-bedroom-house/");
     await loadModel(page);
@@ -374,6 +373,7 @@ const clips = {
       const r = label.getBoundingClientRect();
       return [r.left + r.width / 2, r.bottom + 34];
     })()`);
+    await page.eval(`document.querySelector(".plandl-view .plandl-mode-walk").click()`);
     // The press and the drag a frame at a time; then, from letting go, the flight in as it plays.
     await page.mouse("mouseMoved", x, y);
     await rec.shot(0.8, "jpeg");
@@ -409,7 +409,7 @@ const clips = {
 
   /** The Sun from morning to night: sunlight sweeps the floors, then the lamps come on. */
   async sun(rec, page) {
-    await openView(page, "/examples/three-bedroom-house/", ".plandl-3d-camera { display: none !important; }");
+    await openView(page, "/examples/three-bedroom-house/");
     const view = `document.querySelector(".plandl-view").plandlView`;
     const sun = { latitude: 51.5, longitude: -0.13, dayOfYear: 172, north: 0 };
     await page.eval(`${view}.apply({ mode: "3d", look: "outside", sun: ${JSON.stringify({ ...sun, minutes: 360 })} })`);

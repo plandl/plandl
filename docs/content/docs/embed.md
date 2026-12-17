@@ -55,7 +55,7 @@ viewer.apply({ mode: "3d", look: "outside" });
 viewer.setSource(editedText);
 ```
 
-A bundler puts the 3D view and three.js in a chunk of their own, loaded the first time 3D is turned on. `state()` gives the whole view as JSON: 2D or 3D, the turn, the storey, the toggles, the sun, the camera or the walker, and the doors. `apply(state)` shows a view, and `onViewChange` hears of each one once the reader stops moving. In a sandboxed frame without `localStorage`, pass `storage: "memory"`; where full screen is refused, `fullscreen: false`.
+A bundler puts the 3D view and three.js in a chunk of their own, loaded the first time 3D is turned on. `state()` gives the whole view as JSON: 2D or 3D, the turn, the storey, the toggles, the sun, the camera or the walker, and the doors. `apply(state)` shows a view, and `onViewChange` hears of each one once the reader stops moving. In a sandboxed frame without `localStorage`, pass `storage: "memory"`; where full screen is refused, `fullscreen: false`. The bar of controls lays itself out for the width it has: one line from about 640 px, two rows below that.
 
 ## As an element
 
@@ -80,3 +80,15 @@ The viewer's styles read `--plandl-*` custom properties: `--plandl-color-ink`, `
 ## Without the controls
 
 For the drawing alone, [`@plandl/svg`](https://www.npmjs.com/package/@plandl/svg) renders an SVG string, in the browser or on a server; for the 3D model alone, [`@plandl/3d`](https://www.npmjs.com/package/@plandl/3d). See [Tooling](../tooling/#libraries).
+
+## The walker
+
+A page that draws its own plan can show the person who walks in from the drawing, as the viewer does:
+
+```js
+import { WALK_CURSOR, walkerFigure } from "@plandl/viewer/walker";
+
+overlay.innerHTML = walkerFigure({ point: { x: 4200, y: 3100 }, heading: Math.PI / 2, frame: { x: 0, y: 9000 }, scale: 0.08 });
+```
+
+It returns the markup of an SVG group in millimetres, and needs no browser. `point` is where the person stands on the plan, `heading` is in radians anticlockwise from the right of the drawing, a plan point `(x, y)` is drawn at `(x + frame.x, frame.y - y)`, and `scale` is how many pixels a millimetre takes on screen. The same module has the mouse pointers, the hints, and the distance a drag needs before it turns the person.
