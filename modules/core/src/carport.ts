@@ -85,17 +85,18 @@ export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_
   const wallEnds = edges.filter((edge) => !edge.open).flatMap((edge) => [point(edge, edge.from), point(edge, edge.to)]);
   const held = (run: Run, along: number): boolean => wallEnds.some((end) => samePoint(end, point(run, along)));
 
-  // The columns on a run's grid line, which the run lies on or, facing the open, a little outside.
-  const columnsOn = (run: Run): Array<{ at: number; half: number; reach: number }> => columns.flatMap(({ column, reach }) => {
+  // The columns on a run's grid line, which the run lies on or, facing the open, a little outside: each by the crossing
+  // it is written at, and the stretch of the edge it takes.
+  const columnsOn = (run: Run): Array<{ at: number; low: number; high: number; reach: number }> => columns.flatMap(({ column, reach }) => {
     const { x, y } = column.at;
-    const [at, across, half, along, past] = run.horizontal
-      ? [x, y, column.width / 2, reach.x, reach.y]
-      : [y, x, column.depth / 2, reach.y, reach.x];
+    const [at, across, middle, half, along, past] = run.horizontal
+      ? [x, y, column.centre.x, column.width / 2, reach.x, reach.y]
+      : [y, x, column.centre.y, column.depth / 2, reach.y, reach.x];
     const inside = (across - run.fixed) * run.inward;
     if (inside < -EPSILON || inside > past + EPSILON || at < run.from - along - EPSILON || at > run.to + along + EPSILON) return [];
     // Past an end the house wall holds, it stands in that wall and carries nothing here.
     if ((at < run.from - EPSILON && held(run, run.from)) || (at > run.to + EPSILON && held(run, run.to))) return [];
-    return [{ at, half, reach: along }];
+    return [{ at, low: middle - half, high: middle + half, reach: along }];
   });
 
   const covered = (at: Point): boolean => members.some((member) => member.outline !== undefined && outlineHolds(member.outline, at, -EPSILON));
@@ -114,8 +115,8 @@ export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_
     const length = run.to - run.from;
     const carrying = columnsOn(run);
     const stands = (along: number): boolean => carrying.some(({ at, reach }) => Math.abs(at - along) <= reach + EPSILON);
-    for (const { at, half } of carrying) {
-      if (Math.min(at + half, run.to) - Math.max(at - half, run.from) > EPSILON) spans.push({ run, low: at - half, high: at + half });
+    for (const { low, high } of carrying) {
+      if (Math.min(high, run.to) - Math.max(low, run.from) > EPSILON) spans.push({ run, low, high });
     }
     const count = carrying.length > 0 ? 1 : Math.max(1, Math.ceil(length / spacing - EPSILON));
     const size = Math.min(CARPORT_POST, length);

@@ -13,6 +13,6 @@ The terrace lies in a notch of the house: the bedroom on its left, the kitchen o
 
 `COVERS` is a parameter of the house's own [`ROOF`](../../docs/language/#roofs) line, and the line's `TYPE`, `PITCH`, `OVERHANG`, and `GABLES` are those of the whole roof. Here it has none of them, so the roof is hipped at 35° with eaves 400 mm out.
 
-The walls of the two wings carry the roof at the terrace's ends. Between them the open edge is 5.3 m long, and a `COLUMN` stands in the middle of it, where Y line 0, a bearing line, crosses X line 2. With a column on an open edge no post is added there; without it the roof would get a post, as a [veranda](../veranda/) does, since no span between posts is longer than 4.5 m.
+The walls of the two wings carry the roof at the terrace's ends. Between them the open edge is 5.3 m long, and a `COLUMN` stands in the middle of it, where Y line 0, a bearing line, crosses X line 2. Its outer face lines up with the outer walls of the wings. With a column on an open edge no post is added there; without it the roof would get a post, as a [veranda](../veranda/) does, since no span between posts is longer than 4.5 m.
 
 The terrace is still outdoors. Its 13.78 m² is not in the 76.34 m² net area, the glass doors from the living room are doors to the outside, and the drawing shades the covered ground and dashes the open edge. The [language reference](../../docs/language/#under-the-houses-roof) has the rules, and says when to give a terrace a roof of its own instead.

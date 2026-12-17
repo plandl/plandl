@@ -92,7 +92,7 @@ test("900mm behind a table's chairs is enough to edge past; less is told how far
 // --- advice that works ---
 
 test("a move past a column is offered only where the piece fits", () => {
-  const columns = (offset) => plan("GRID LINES_X=[4m,8m] LINES_Y=[4m]", "ROOM NAME=Room TYPE=LIVING X=[0,2] Y=[0,1]", "BEARING X=[1]", "COLUMN X=1 Y=1 WIDTH=300mm",
+  const columns = (offset) => plan("GRID LINES_X=[4m,8m] LINES_Y=[4m]", "ROOM NAME=Room TYPE=LIVING X=[0,2] Y=[0,1]", "BEARING X=[1]", "COLUMN X=1 Y=1 WIDTH=300mm DEPTH=500mm",
     `SOFA WALL=Room_TOP OFFSET=${offset}mm PADDING=1m WIDTH=2m`, `CABINET WALL=Room_TOP OFFSET=${offset}mm WIDTH=2m DEPTH=400mm CLEARANCE=0`);
   const onColumn = (source) => found(source, "FURNITURE_OVERLAP").filter((message) => message.includes("column"));
   const [message] = onColumn(columns(3000));
@@ -100,7 +100,7 @@ test("a move past a column is offered only where the piece fits", () => {
   assert.ok(offsets.length > 0, message);
   for (const offset of offsets) assert.deepEqual(onColumn(columns(offset)), []);
   // In a room with no free wall on either side, no OFFSET is made up.
-  const narrow = plan("GRID LINES_X=[1.2m,2.4m] LINES_Y=[4m]", "ROOM NAME=Room TYPE=LIVING X=[0,2] Y=[0,1]", "BEARING X=[1]", "COLUMN X=1 Y=1 WIDTH=300mm", "CABINET WALL=Room_TOP OFFSET=100mm WIDTH=2m DEPTH=400mm CLEARANCE=0");
+  const narrow = plan("GRID LINES_X=[1.2m,2.4m] LINES_Y=[4m]", "ROOM NAME=Room TYPE=LIVING X=[0,2] Y=[0,1]", "BEARING X=[1]", "COLUMN X=1 Y=1 WIDTH=300mm DEPTH=500mm", "CABINET WALL=Room_TOP OFFSET=100mm WIDTH=2m DEPTH=400mm CLEARANCE=0");
   assert.match(onColumn(narrow)[0], /Move it clear of the column\.$/);
 });
 

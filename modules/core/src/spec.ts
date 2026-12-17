@@ -322,14 +322,18 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   A plan with thin outer walls lowers BEARING_THICKNESS too, even with no BEARING lines.
 - BEARING marks complete vertical X or horizontal Y grid lines as bearing.
 - COLUMN X=1 Y=2 stands where X line 1 crosses Y line 2, from floor to ceiling, and carries a bearing line: at least
-  one of the two must be in BEARING (COLUMN_NOT_ON_BEARING_LINE). It is centred on the crossing, WIDTH along X by
-  DEPTH along Y: ${COLUMN_SIZE}mm square unless written, DEPTH being WIDTH; SHAPE=ROUND is WIDTH across and takes no DEPTH. One
-  COLUMN to a crossing. It suits an open room over a bearing line with no wall on it:
+  one of the two must be in BEARING (COLUMN_NOT_ON_BEARING_LINE). It is WIDTH along X by DEPTH along Y: ${COLUMN_SIZE}mm
+  square unless written, DEPTH being WIDTH; SHAPE=ROUND is WIDTH across and takes no DEPTH. One COLUMN to a crossing.
+  It suits an open room over a bearing line with no wall on it:
     GRID LINES_X=[4m,8m] LINES_Y=[3m,6m]
     BEARING X=[1]
     ROOM NAME=Living TYPE=LIVING X=[0,2] Y=[0,2]
     COLUMN X=1 Y=1
-- In a wall a column is part of it. A room's sizes and area do not count it out.
+- A column stands as the walls do, on each axis by itself. On an outer edge (an outer wall, also one towards a terrace,
+  or the open side of a terrace) its outer face lines up with the outer wall's outer face, whatever its size; at an
+  outside corner both faces do. On any other line it is centred, as an inner wall is. Where a line is an outer edge on
+  one side of the crossing only, the outer edge decides.
+- In a wall a column is part of it: in an outer wall only what is deeper than the wall shows, inside. A room's sizes and area do not count it out.
   A grid line a column stands on counts as used.
 - With storeys, COLUMN goes under the STOREY it stands on, and a column above needs a COLUMN line of its own.
 - Inner and bearing walls are centered on their grid lines.
@@ -580,7 +584,8 @@ ${roomRules(MAIN_ROOM_TYPES)}
 - A column is as solid as a wall: furniture on one is FURNITURE_OVERLAP, one in a clearance or a landing
   CLEARANCE_BLOCKED, one in a door, opening or window COLUMN_IN_OPENING, and one where a SLIDING or POCKET leaf runs
   SLIDING_DOOR_BLOCKED. Each gives the OFFSET that clears it. A ${COLUMN_SIZE}mm column stands 75mm out of a 100mm inner wall
-  on each side, so a piece in the corner beside one starts at OFFSET=75mm.
+  on each side, so a piece in the corner beside one starts at OFFSET=75mm. In an outer wall it is out of the way unless
+  it is deeper than the wall.
 - It stands in or on the edge of a room, a terrace or a void (COLUMN_OUTSIDE), never inside a stair (COLUMN_IN_STAIR).
 - On an upper storey it stands over a column, a bearing wall or an outer wall of the storey below (COLUMN_NOT_STACKED).
   In a double-height room, write it on both storeys, the upper one in the VOID.

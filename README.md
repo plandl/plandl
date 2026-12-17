@@ -193,7 +193,7 @@ Every part of a storey with nothing above it gets a roof in 3D, hipped at 35° u
 ROOF TYPE=GABLE PITCH=40 GABLES=[Bed1_LEFT,Bed2_RIGHT]
 ```
 
-`ROOF OVER=` puts a roof on posts over a terrace instead: a veranda, a covered patio or a porch. Without `TYPE` it is a lean-to at 10°, falling away from the house and staying under its eaves; `TYPE=FLAT`, `HIP` or `GABLE` give other roofs, and `OVERHANG` carries it past the terrace's ground. Posts stand along its open edges, at most 4.5 m apart, and `check` warns when one stands in a door's landing or under furniture:
+`ROOF OVER=` puts a roof on posts over a terrace instead: a veranda, a covered patio or a porch. Without `TYPE` it is a lean-to at 10°, falling away from the house and staying under its eaves; `TYPE=FLAT`, `HIP` or `GABLE` give other roofs, and `OVERHANG` is how far it reaches past the terrace's ground, 300 mm by default. Posts stand along its open edges, at most 4.5 m apart, and `check` warns when one stands in a door's landing or under furniture:
 
 ```text
 TERRACE NAME=Veranda X=[1,3] Y=[2,3]
@@ -227,7 +227,7 @@ COLUMN X=2 Y=1
 COLUMN X=4 Y=2 SHAPE=ROUND WIDTH=300mm
 ```
 
-`DEFAULT` overrides any of the three thicknesses and may appear once, keeping `INNER_THICKNESS` ≤ `BEARING_THICKNESS` ≤ `OUTER_THICKNESS`. `BEARING` marks complete vertical or horizontal grid lines. A `COLUMN` stands where two grid lines cross, at least one of them in `BEARING`, 250mm square unless `WIDTH`, `DEPTH` or `SHAPE=ROUND` says otherwise.
+`DEFAULT` overrides any of the three thicknesses and may appear once, keeping `INNER_THICKNESS` ≤ `BEARING_THICKNESS` ≤ `OUTER_THICKNESS`. `BEARING` marks complete vertical or horizontal grid lines. A `COLUMN` stands where two grid lines cross, at least one of them in `BEARING`, 250mm square unless `WIDTH`, `DEPTH` or `SHAPE=ROUND` says otherwise. In an outer wall or on a terrace's open side its outer face lines up with the outer wall's; elsewhere it is centred on the crossing.
 
 Inner and bearing walls are centered on grid lines. Outer walls put half the applicable inner or bearing thickness inside and the rest of the outer thickness outside. With the defaults, a non-bearing outer wall extends 50mm inside and 350mm outside; a bearing outer wall extends 125mm inside and 275mm outside. A terrace or carport has no walls; its ground reaches past its open grid lines by the same 350mm (275mm on a bearing line), so its edges line up with the outer faces, and stops at a house wall's outer face. It stays on the grid line beside another terrace, a walkway or a half room, and on a site.
 

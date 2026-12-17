@@ -1270,10 +1270,10 @@ function drawPart(
     // A column under the label would hide behind it: the label moves up clear of it, while the room has the height.
     const wide = Math.max(...lines.map((value) => value.length)) * nameSize * 0.54 / 2;
     const [above, under] = [nameSize - top, top + (lines.length - 1) * lineHeight + nameSize * 1.25 + areaSize * 0.5];
-    const column = plan.columns?.find(({ at, width: across, depth }) =>
+    const column = plan.columns?.find(({ centre: at, width: across, depth }) =>
       Math.abs(at.x - center.x) < wide + across / 2 && at.y + depth / 2 > center.y - under && at.y - depth / 2 < center.y + above);
     if (column) {
-      const lifted = column.at.y + column.depth / 2 + under;
+      const lifted = column.centre.y + column.depth / 2 + under;
       if (lifted + above <= Math.max(...members.map((member) => member.bounds.maxY))) center.y = lifted;
     }
     lines.forEach((value, index) => output.push(text(center, frame, value, nameSize, 600, top + index * lineHeight)));

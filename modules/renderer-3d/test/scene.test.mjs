@@ -448,9 +448,10 @@ test("a roof over a terrace: a sheet lean-to and a tiled hip, each on posts that
   const plan = load(readFileSync("examples/veranda.plandl", "utf8"));
   const solids = buildScene(plan).solids.filter((solid) => solid.id.startsWith("terrace-roof:"));
   const roofs = solids.filter((solid) => solid.kind === "roof");
+  // Their eaves hang 300mm past the posts, down the slope: 2100 - 300 tan 6.8° and 2400 - 300 tan 30°.
   assert.deepEqual(roofs.map((roof) => [roof.id, roof.material, roof.ceiling, roof.bottom]), [
-    ["terrace-roof:Veranda:roof:0", "roof", true, 2100],
-    ["terrace-roof:Pavilion:roof:0", "roof-tile", true, 2400]
+    ["terrace-roof:Veranda:roof:0", "roof", true, 2064.2],
+    ["terrace-roof:Pavilion:roof:0", "roof-tile", true, 2226.8]
   ]);
   // The lean-to stays 50mm under the house's eaves, 3000 - 400 tan 35° = 2720mm up.
   assert.ok(roofs[0].top <= 2670 && roofs[0].top > 2660);

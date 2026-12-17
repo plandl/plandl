@@ -16,10 +16,11 @@ ROOM NAME=Study TYPE=OFFICE X=[3,4] Y=[0,1]
 ROOM NAME=Bedroom TYPE=BEDROOM X=[3,4] Y=[1,2]
 
 # Line Y=1 goes on across the open living room, where no wall stands on it: a beam there rests on a column where it
-# crosses line X=1, and on one in the outer wall, which stands out of it as a pier. At least one of a column's two
-# lines must be in BEARING. WIDTH is along X, DEPTH along Y, 250mm square unless written; SHAPE=ROUND is WIDTH across.
+# crosses line X=1, and on one in the outer wall. That one is flush with the wall outside and, 200mm deeper than the
+# wall, stands out of it into the room as a pier. At least one of a column's two lines must be in BEARING. WIDTH is
+# along X, DEPTH along Y, 250mm square unless written; SHAPE=ROUND is WIDTH across.
 COLUMN X=1 Y=1 SHAPE=ROUND WIDTH=300mm
-COLUMN X=0 Y=1 WIDTH=400mm DEPTH=300mm
+COLUMN X=0 Y=1 WIDTH=700mm DEPTH=300mm
 
 DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=1m AT=CENTER
 DOOR BETWEEN=[Hall,Living] WIDTH=900mm
