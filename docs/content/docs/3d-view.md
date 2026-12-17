@@ -156,7 +156,7 @@ With the [sun](../sunlight/) on, the model shows the season of the timeline's da
 
 The season follows the place. South of the equator it is six months on, so July in Sydney is winter. Spring comes about three days later, and autumn earlier, for each degree further from the equator than 50°, so Helsinki is still bare when London is in leaf. Snow lies only from about 40° up: a winter further south, as in Rome or Sydney, is bare and grey, with no snow. Within about 25° of the equator there is no winter, only a wet season and a dry one, when the grass and the trees are drier, and near the equator it is green all year.
 
-The seasons blend over weeks, so a day's change is small. Play runs through a single day and leaves the season alone. Changing the season keeps the model and recolours it: no shape is rebuilt, so it is quick on a phone.
+The seasons blend over weeks, so a day's change is small. To watch them go by, press the date in the timeline and then [**▶**](../sunlight/#the-timeline): it plays the year in 16 seconds. With the time pressed it plays a single day. Changing the season keeps the model and recolours it: no shape is rebuilt, so it is quick on a phone.
 
 ## Heights
 

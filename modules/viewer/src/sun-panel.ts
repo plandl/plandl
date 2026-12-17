@@ -4,15 +4,17 @@ import type { SolarPosition, SunSettings } from "@plandl/3d";
 import { viewerStorage } from "./storage.js";
 import { seasonTrack } from "./season-track.js";
 import { PAUSE_ICON, PLAY_ICON } from "./icons.js";
+import { DAY_RATE, OPENING_TIME, YEAR_RATE, yearPlayTime } from "./sun-play.js";
 
 // The Sun strip under a plan, in one line: Play, the date and the time, one slider, and where the house stands and which
 // way north points. The date and the time are two buttons side by side, each with what it means there under it: the
 // season, and where the sun stands. The one pressed says what the slider sets. The date's slider runs through the year,
 // its track coloured by the seasons at the place (season-track.ts); the time's through the day, its light band from
-// sunrise to sunset. Play sweeps the time through the day in a few seconds, from deep night through dawn, the day and dusk
-// to deep night again (nightToNight), so the light can be watched crossing the rooms and the sky and the house lights
-// changing. The place and north open a small popover from their chip: a city from a short list (or latitude and
-// longitude), with north as a slider and a number. The place is remembered across the site, under PLACE_KEY. North belongs
+// sunrise to sunset. Play moves the slider that shows (sun-play.ts): the time through the day, from deep night through
+// dawn, the day and dusk to deep night again (nightToNight), so the light can be watched crossing the rooms and the sky
+// and the house lights changing; or the date through the year, from 1 January to 31 December at the time chosen, so the
+// garden's seasons and the sun's height can. The place and north open a small popover from their chip: a city from a
+// short list (or latitude and longitude), with north as a slider and a number. The place is remembered across the site, under PLACE_KEY. North belongs
 // to the house, so it is remembered for each plan, under NORTH_KEY followed by the plan's key (stage.ts passes it); a plan
 // with none saved starts at 0. Both are read again each time the strip opens. The day and the time start again on each
 // page. North is any whole degree: type it, slide it, or pull the compass over the plan (compass-pull.ts; stage.ts calls
@@ -159,10 +161,6 @@ function pickButton(className: string, title: string): { button: HTMLButtonEleme
   return { button, value, note };
 }
 
-/** How fast Play sweeps the day, in minutes of the day for each millisecond: a whole day in 16 seconds, so 12 hours of
- * daylight take 8. */
-const PLAY_RATE = 1440 / 16000;
-
 export interface SunPanel {
   element: HTMLElement;
   state: () => SunState;
@@ -173,14 +171,14 @@ export interface SunPanel {
   restore: () => void;
   /**
    * Shows a place, day, time and north (from a link), without remembering the place or north: a city on the list when
-   * the latitude and longitude are that city's, else those coordinates. Stops the day playing; redraws.
+   * the latitude and longitude are that city's, else those coordinates. Stops what plays; redraws.
    */
   set: (view: SunView) => void;
 }
 
 /**
- * Builds the panel; `changed` is called with the new state whenever a control moves, and on every frame while the day
- * plays. `planKey` names the plan whose north is remembered (no key: north is not remembered).
+ * Builds the panel; `changed` is called with the new state whenever a control moves, and as the day or
+ * the year plays. `planKey` names the plan whose north is remembered (no key: north is not remembered).
  */
 export function createSunPanel(changed: (state: SunState) => void, planKey?: string): SunPanel {
   const place = rememberedPlace();
@@ -188,12 +186,13 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
   // The panel opens on the March equinox at 14:00: the sun is high enough to light the floor through windows that face
   // it, in either hemisphere. (Today's date left many plans unlit in winter, when the sun is low.)
   let day = EQUINOX;
-  let minutes = 14 * 60;
+  let minutes = OPENING_TIME;
   let light: { sunrise: number; sunset: number } | undefined;
-  /** What Play sweeps through, deep night to deep night. */
+  /** What Play sweeps through with the time pressed, deep night to deep night, and what it says it does. */
   let span = { start: 0, end: 1440 };
+  let dayTitle = "";
   let playing = 0;
-  // Set when Pause stops the day, so that Play goes on from there; any other change of time starts the next play afresh.
+  // Set when Pause stops it, so that Play goes on from there; any other change of time or date starts the next play afresh.
   let paused = false;
   /** The latitude whose seasons the date's track shows. */
   let trackLatitude: number | undefined;
@@ -229,8 +228,15 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
     timeInput.hidden = what !== "time";
   };
   choose("time");
-  datePick.button.addEventListener("click", () => choose("date"));
-  timePick.button.addEventListener("click", () => choose("time"));
+  const pick = (what: "date" | "time"): void => {
+    if ((what === "date") === !dayInput.hidden) return;
+    stop();
+    paused = false;
+    choose(what);
+    show();
+  };
+  datePick.button.addEventListener("click", () => pick("date"));
+  timePick.button.addEventListener("click", () => pick("time"));
 
   // The place and north: a chip, and a popover with the city or latitude and longitude, and north.
   const placePop = popover("plandl-sun-place", "Where the house stands, and which way north points on the drawing");
@@ -292,7 +298,7 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
       trackLatitude = where.latitude;
       dayInput.style.setProperty("--seasons", seasonTrack(trackLatitude));
     }
-    play.title = !light
+    dayTitle = !light
       ? "Play the day: the sun does not rise, only the twilight at noon"
       : light.sunrise === 0 && light.sunset === 1440
         ? "Play the day: the sun does not set"
@@ -323,7 +329,9 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
     timeInput.setAttribute("aria-valuetext", `${formatTime(whole % 1440)}, ${timePick.note.textContent}`);
     timePick.button.title = `${readout.textContent} ${formatOffset(where.utcOffset)}, no daylight saving.`;
     play.setAttribute("aria-pressed", String(playing !== 0));
-    play.setAttribute("aria-label", playing ? "Pause" : "Play the day");
+    const year = !dayInput.hidden;
+    play.setAttribute("aria-label", playing ? "Pause" : year ? "Play the year" : "Play the day");
+    play.title = year ? `Play the year at ${formatTime(Math.round(yearPlayTime(where, minutes)) % 1440)}, from 1 January to 31 December` : dayTitle;
     if (play.dataset.icon !== String(playing !== 0)) {
       play.dataset.icon = String(playing !== 0);
       play.innerHTML = playing ? PAUSE_ICON : PLAY_ICON;
@@ -340,12 +348,29 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
     show();
   };
 
-  // Play sweeps the day from deep night to deep night, then stops there; after Pause it goes on from where it stopped.
+  // Play moves what the slider shows from one end to the other, and stops there: the time from deep night to deep night, or
+  // the date through the year. After Pause it goes on from where it stopped.
   const start = (): void => {
-    choose("time");
-    const { start: from, end } = span;
-    if (!paused || minutes < from || minutes >= end - 1) minutes = from;
+    const year = !dayInput.hidden;
+    const from = year ? 1 : span.start;
+    const end = year ? 365 : span.end;
+    const rate = year ? YEAR_RATE : DAY_RATE;
+    let at = year ? day : minutes;
+    if (!paused || at < from || at >= end - 1) at = from;
     paused = false;
+    if (year) minutes = yearPlayTime(current(), minutes);
+    const apply = (): void => {
+      if (!year) {
+        minutes = at;
+        return update();
+      }
+      // The sun and the seasons are worked out by the day, so a frame within the same day has nothing new to draw.
+      const next = Math.floor(at);
+      if (next === day) return;
+      day = next;
+      findLight();
+      update();
+    };
     let last = performance.now();
     const frame = (now: number): void => {
       if (element.hidden) {
@@ -353,17 +378,14 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
         show();
         return;
       }
-      minutes = Math.min(end, minutes + (now - last) * PLAY_RATE);
+      at = Math.min(end, at + Math.max(0, now - last) * rate);
       last = now;
-      if (minutes >= end) {
-        playing = 0;
-        update();
-        return;
-      }
-      playing = requestAnimationFrame(frame);
-      update();
+      playing = at >= end ? 0 : requestAnimationFrame(frame);
+      apply();
+      if (!playing) show();
     };
     playing = requestAnimationFrame(frame);
+    apply();
     update();
   };
 
@@ -379,11 +401,17 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
     stop();
     paused = true;
   });
-  dayInput.addEventListener("input", () => setDay(Number(dayInput.value)));
+  // The value is read first: stop() puts the sliders back to what played.
+  dayInput.addEventListener("input", () => {
+    const value = Number(dayInput.value);
+    stop();
+    setDay(value);
+  });
   timeInput.addEventListener("input", () => {
+    const value = Number(timeInput.value);
     stop();
     paused = false;
-    minutes = Number(timeInput.value);
+    minutes = value;
     update();
   });
 

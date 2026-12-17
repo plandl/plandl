@@ -66,7 +66,7 @@ The page also keeps its own scrolling. A plain wheel scrolls past the plan in 2D
 My first design kept the old date picker: a popover with a slider of its own and eight buttons for dates and seasons. The maintainer said one slider would do, in place of the one for the time, with the seasons as colours. That is better than what I had:
 
 {{< review-sheet src="sun-before.png" alt="The old timeline: play, a chip reading 21 Mar, Spring, a slider for the time, the time, and a chip for the place" label="before" src2="sun-after.png" alt2="The new timeline twice. With the time pressed, the slider has a band of light from sunrise to sunset; with the date pressed, it is coloured blue, light green, green, orange and blue again" label2="after · the time, and the date" caption="the sun's timeline · London" >}}
-- **The date and the time** are two buttons. The slider sets the one that is pressed.
+- **The date and the time** are two buttons. The slider sets the one that is pressed, and **▶** plays it: the day, or the whole year.
 - **The colours** are the seasons where the house stands: winter blue, spring light green, summer green, autumn orange. South of the equator they are half a year on, and in the tropics there are a wet and a dry season.
 {{< /review-sheet >}}
 
