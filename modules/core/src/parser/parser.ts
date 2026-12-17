@@ -1,5 +1,5 @@
 import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
-import { BATH_SHAPES, BIDET_TYPES, BUSH_TYPES, DOOR_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES } from "../types.js";
+import { BATH_SHAPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES } from "../types.js";
 import { MAX_BENCH_TIERS, TERRACE_ROOF_TYPE } from "../defaults.js";
 import { COFFEE_TABLE_HEIGHT, FURNITURE_HEIGHTS } from "../heights.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
@@ -74,6 +74,11 @@ const TABLE_NAMES: Readonly<Record<string, string>> = {
   COFFEE_TABLE: "COFFEE", COCKTAIL: "COFFEE", LOW: "COFFEE", SOFA: "COFFEE", LIVING: "COFFEE", CENTER: "COFFEE", CENTRE: "COFFEE",
   DINING: "", DINNER: "", KITCHEN: "", STANDARD: "", EATING: ""
 };
+/** What people call a vanity desk, as its TYPE; WRITING and the like are a desk without TYPE. */
+const DESK_NAMES: Readonly<Record<string, string>> = {
+  VANITY_DESK: "VANITY", VANITY_TABLE: "VANITY", MANICURE: "VANITY", NAIL: "VANITY", NAILS: "VANITY", MAKEUP: "VANITY", MAKE_UP: "VANITY", DRESSING: "VANITY", DRESSING_TABLE: "VANITY", BEAUTY: "VANITY", COSMETICS: "VANITY", MIRROR: "VANITY",
+  WRITING: "", OFFICE: "", WORK: "", STUDY: "", COMPUTER: "", STANDARD: "", HOME_OFFICE: ""
+};
 /** What people call the kinds of door, and how each is written. */
 const DOOR_NAMES: Readonly<Record<string, string>> = {
   BARN: "TYPE=SLIDING", BYPASS: "TYPE=SLIDING", SLIDER: "TYPE=SLIDING", PATIO: "TYPE=SLIDING", CAVITY: "TYPE=POCKET", CASSETTE: "TYPE=POCKET",
@@ -85,7 +90,9 @@ const FURNITURE_NAMES: Readonly<Record<string, string>> = {
   HOB: "COOKTOP", STOVETOP: "COOKTOP", COOKING_HOB: "COOKTOP", STOVE: "OVEN", COOKER: "OVEN", RANGE: "OVEN",
   WALL_BIDET: "BIDET TYPE=WALL_HUNG", HUNG_BIDET: "BIDET TYPE=WALL_HUNG", WALL_HUNG_BIDET: "BIDET TYPE=WALL_HUNG", WALL_MOUNTED_BIDET: "BIDET TYPE=WALL_HUNG",
   FLOOR_BIDET: "BIDET", FLOOR_STANDING_BIDET: "BIDET", FLOOR_MOUNTED_BIDET: "BIDET", PEDESTAL_BIDET: "BIDET",
-  COFFEE_TABLE: "TABLE TYPE=COFFEE", COCKTAIL_TABLE: "TABLE TYPE=COFFEE", LOW_TABLE: "TABLE TYPE=COFFEE", CENTER_TABLE: "TABLE TYPE=COFFEE", CENTRE_TABLE: "TABLE TYPE=COFFEE"
+  COFFEE_TABLE: "TABLE TYPE=COFFEE", COCKTAIL_TABLE: "TABLE TYPE=COFFEE", LOW_TABLE: "TABLE TYPE=COFFEE", CENTER_TABLE: "TABLE TYPE=COFFEE", CENTRE_TABLE: "TABLE TYPE=COFFEE",
+  VANITY: "DESK TYPE=VANITY", VANITY_DESK: "DESK TYPE=VANITY", VANITY_TABLE: "DESK TYPE=VANITY", DRESSING_TABLE: "DESK TYPE=VANITY", MAKEUP_TABLE: "DESK TYPE=VANITY", MAKEUP_DESK: "DESK TYPE=VANITY",
+  MANICURE_TABLE: "DESK TYPE=VANITY", MANICURE_DESK: "DESK TYPE=VANITY", NAIL_TABLE: "DESK TYPE=VANITY", NAIL_DESK: "DESK TYPE=VANITY"
 };
 const article = (word: string): string => `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
 
@@ -112,6 +119,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "SLIDE", "LEAVES", "GLASS", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS"], inferred: ["DEPTH"] };
   if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE", "TYPE"], inferred: ["DEPTH"] };
+  if (command === "DESK") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
   if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, ...SHOWER_SHAPES], inferred: ["DEPTH"] };
   if (command === "BATHTUB") return { explicit: [...FURNITURE_FIELDS, ...BATH_SHAPES], inferred: ["DEPTH"] };
@@ -376,7 +384,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   const schema = commandFields(keyword);
   if (!schema) {
     const named = FURNITURE_NAMES[keyword];
-    const hint = named === "BIDET" ? " Write BIDET for a bidet that stands on the floor." : named === "BIDET TYPE=WALL_HUNG" ? " Write BIDET ... TYPE=WALL_HUNG for a bidet hung on its wall." : named === "TABLE TYPE=COFFEE" ? " Write TABLE ... TYPE=COFFEE for a low table at a sofa." : named === "COOKTOP" ? " Write COOKTOP for a hob." : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
+    const hint = named === "BIDET" ? " Write BIDET for a bidet that stands on the floor." : named === "BIDET TYPE=WALL_HUNG" ? " Write BIDET ... TYPE=WALL_HUNG for a bidet hung on its wall." : named === "TABLE TYPE=COFFEE" ? " Write TABLE ... TYPE=COFFEE for a low table at a sofa." : named === "DESK TYPE=VANITY" ? " Write DESK ... TYPE=VANITY for a make-up or manicure desk with its mirror. The vanity in a bathroom is a SINK." : named === "COOKTOP" ? " Write COOKTOP for a hob." : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
     parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.${hint}`, keywordToken);
     return null;
   }
@@ -929,12 +937,22 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     const named = TABLE_NAMES[tableType ?? ""];
     const hint = named === "COFFEE" ? " Write TYPE=COFFEE."
       : named === "" ? ` Leave TYPE out for a table to sit at, ${FURNITURE_HEIGHTS.TABLE}mm high.`
+        : tableType === "VANITY" || DESK_NAMES[tableType ?? ""] === "VANITY" ? " A dressing table is a DESK: write DESK ... TYPE=VANITY."
         : tableType === "RECTANGLE" || (TABLE_SHAPES as readonly string[]).includes(tableType ?? "") ? ` ${tableType} is a shape: write SHAPE=${tableType}.`
           : didYouMean(tableType ?? "", TABLE_TYPES);
     parser.error("INVALID_PARAMETER", `TABLE TYPE takes one value, COFFEE: a low table for a sofa, ${COFFEE_TABLE_HEIGHT}mm high and without chairs.${hint}`, keywordToken);
   }
   if (tableType === "COFFEE" && chairs && chairs.length > 0) {
     parser.error("CONFLICTING_PARAMETERS", `A coffee table (TABLE TYPE=COFFEE) is ${COFFEE_TABLE_HEIGHT}mm high, too low to sit at, so it takes no chairs. Remove CHAIRS=[${chairs.join(",")}], or remove TYPE=COFFEE for a table ${FURNITURE_HEIGHTS.TABLE}mm high with chairs.`, keywordToken);
+  }
+  // DESK TYPE=VANITY: a small desk with its own mirror, for make-up and nails.
+  const deskType = keyword === "DESK" ? stringValue(fields.TYPE) : undefined;
+  if (fields.TYPE !== undefined && keyword === "DESK" && !(DESK_TYPES as readonly string[]).includes(deskType ?? "")) {
+    const named = DESK_NAMES[deskType ?? ""];
+    const hint = named === "VANITY" ? " Write TYPE=VANITY."
+      : named === "" ? " Leave TYPE out for a desk to work at."
+        : didYouMean(deskType ?? "", DESK_TYPES);
+    parser.error("INVALID_PARAMETER", `DESK TYPE takes one value, VANITY: a small desk with its own mirror, for make-up and manicure.${hint}`, keywordToken);
   }
   let wing: FurnitureDefinition["wing"];
   let enclosure: FurnitureDefinition["enclosure"];
@@ -1035,6 +1053,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     clearance,
     nightstands: nightstands as FurnitureDefinition["nightstands"],
     ...(tableType === "COFFEE" ? { tableType: "COFFEE" as const, chairs: [] } : chairs ? { chairs: chairs as FurnitureDefinition["chairs"] } : {}),
+    ...(deskType === "VANITY" ? { deskType: "VANITY" as const } : {}),
     ...(shape && shape !== "RECTANGLE" ? { shape: shape as FurnitureDefinition["shape"] } : {}),
     wing,
     reach,

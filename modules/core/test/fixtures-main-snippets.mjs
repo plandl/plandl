@@ -58,6 +58,12 @@ ${example}`,
 ROOM NAME=Living X=[0,1] Y=[0,1]
 DOOR WALL=Living_BOTTOM OFFSET=200mm WIDTH=900mm
 ${example}`,
+  "DESK WALL=Bedroom_TOP OFFSET=3.2m WIDTH=1m TYPE=VANITY": (example) => `GRID LINES_X=[5m] LINES_Y=[4m]
+ROOM NAME=Bedroom TYPE=BEDROOM X=[0,1] Y=[0,1]
+DOOR WALL=Bedroom_BOTTOM OFFSET=200mm WIDTH=900mm
+WINDOW WALL=Bedroom_RIGHT OFFSET=1m WIDTH=1.5m
+BED WALL=Bedroom_TOP OFFSET=700mm WIDTH=1.6m
+${example}`,
   "ISLAND WALL=Kitchen_LEFT OFFSET=1.5m PADDING=1.6m WIDTH=1.8m STOOLS=FRONT": (example) => `${kitchen}
 CABINET WALL=Kitchen_LEFT OFFSET=1.5m WIDTH=1.8m
 ${example}`,

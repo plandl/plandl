@@ -60,7 +60,9 @@ import {
   TABLE_PUSHED_AGAINST,
   SQUAT_TOILET_SOURCE,
   WARDROBE_WALL_GAP,
-  WINDOW_CLEARANCE
+  WINDOW_CLEARANCE,
+  VANITY_DESK,
+  VANITY_SOURCE
 } from "./defaults.js";
 import { BIDET_BOTTOM, COFFEE_TABLE_HEIGHT, SAUNA_TIER_RISE, SAUNA_UPPER_BENCH, HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS } from "./heights.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
@@ -191,6 +193,7 @@ BEARING [X=[grid_index,...]] [Y=[grid_index,...]]
 COLUMN X=grid_index Y=grid_index [WIDTH=length] [DEPTH=length] [SHAPE=ROUND]   (X or Y in BEARING)
 <FURNITURE> WALL=RoomName_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length] [CLEARANCE=length]
 BED ... [NIGHTSTANDS=START|END|BOTH]
+DESK ... [TYPE=VANITY]
 TABLE ... [SHAPE=RECTANGLE|ROUND|OVAL] [CHAIRS=[FRONT|BACK|START|END,...] | TYPE=COFFEE]
 SOFA ... [CORNER=START|END | CHAISE=START|END] [RETURN=length]
 SHOWER|BATHTUB ... [QUADRANT=START|END | PENTAGON=START|END]
@@ -438,6 +441,11 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   1100-1800mm. Place it from the sofa's wall, PADDING the sofa's PADDING and DEPTH and 300-450mm more:
     SOFA WALL=Living_TOP OFFSET=1m WIDTH=2.2m
     TABLE WALL=Living_TOP OFFSET=1.4m PADDING=1.3m WIDTH=1.4m TYPE=COFFEE
+- DESK TYPE=VANITY is a vanity desk (a dressing table) for make-up or manicure: one line for the desk, the mirror on
+  it and its chair. WIDTH is 800-1200mm, DEPTH, unless written, ${VANITY_DESK.depth}mm. The mirror stands in the middle of its back, facing
+  the chair, ${VANITY_DESK.mirror.width}mm wide (${VANITY_DESK.mirror.share * 100}% of a narrower desk) and ${VANITY_DESK.mirror.bottom} to ${VANITY_DESK.mirror.top}mm up, so write no MIRROR for it. A bathroom vanity is a
+  SINK, with a CABINET round it if wanted:
+    DESK WALL=Bedroom_TOP OFFSET=3.2m WIDTH=1m TYPE=VANITY
 - ISLAND is a kitchen island standing free of its wall (give it PADDING). STOOLS=FRONT|BACK puts counter stools along
   that long side: FRONT away from its wall, BACK toward it, one per ${ISLAND_STOOL_SPACING}mm of WIDTH, or SEATS=n of them. WIDTH x DEPTH
   is the worktop; it overhangs the base ${ISLAND_OVERHANG}mm on the stools' side for knees. The seats are ${STOOL_SEAT_HEIGHT}mm high and the
@@ -653,6 +661,10 @@ ${roomRules(MAIN_ROOM_TYPES)}
   one comes down to ${MIRROR_TALL_BOTTOM}mm, so any piece in front of it overlaps it (FURNITURE_OVERLAP). One in front of a window on
   its wall is HANGS_OVER_WINDOW, one across a door or opening on its wall HANGS_OVER_DOOR; the message gives the
   OFFSETs that move it clear. A mirror on a terrace is MISPLACED_FIXTURE. No room type needs or forbids one.
+- The mirror of a DESK TYPE=VANITY hides a MIRROR on the wall behind it (FURNITURE_OVERLAP: remove the MIRROR), and
+  covers the glass of a window it stands within 300mm of (HANGS_OVER_WINDOW gives the OFFSETs that move it clear), so
+  stand the desk beside a window, not under it. With PADDING the mirror stands on the desk all the same. The chair
+  keeps ${FURNITURE_CLEARANCES.DESK.depth}mm, as at any DESK.
 - A TOILET's activity space is ${FURNITURE_CLEARANCES.TOILET.minWidth}mm wide, centred on it, wider than the toilet: a side wall that cuts it off is
   CLEARANCE_INTO_WALL, which gives the OFFSET that centres it. A squat toilet (TYPE=SQUAT) keeps that width beside the
   pan too, back to its wall, so it stands at least ${(SQUAT_TOILET_CLEARANCE.minWidth! - SQUAT_TOILET.width) / 2}mm from a side wall when ${SQUAT_TOILET.width}mm wide.
@@ -738,6 +750,7 @@ check --strict exits with an error when there are warnings.`,
   sources: `SOURCES
 - Kitchen wall units and hoods: ${WALL_UNITS_SOURCE}.
 - Mirrors: ${MIRROR_SOURCE}.
+- Vanity desks: ${VANITY_SOURCE}.
 - Squat toilets: ${SQUAT_TOILET_SOURCE}.
 - Bidets: ${BIDET_SOURCE}.
 - Saunas: ${SAUNA_SOURCE}.
@@ -969,6 +982,7 @@ FURNITURE
   furniture (${TALL_FURNITURE.join(", ")}); low furniture may stand under it.
   A BED keeps its clearance at the foot and on both sides (a single bed on one side); a table all round.
 - BED NIGHTSTANDS=BOTH adds a ${NIGHTSTAND_WIDTH}mm nightstand each side of the headboard, beyond WIDTH. A TABLE seats chairs front and back.
+- DESK TYPE=VANITY is a make-up or manicure desk with its own mirror; a bathroom vanity is a SINK.
 
 ROOM TYPES
 TYPE is optional. plandl check holds a typed room to its type's rules; an untyped room gets only geometric checks.
