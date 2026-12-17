@@ -31,6 +31,16 @@ function line(start: Point, end: Point, frame: Frame, attributes: string): strin
   return `<line x1="${format(a.x)}" y1="${format(a.y)}" x2="${format(b.x)}" y2="${format(b.y)}" ${attributes}/>`;
 }
 
+/**
+ * Text belongs to the plan, as a wall or a bed does, so it is sized in plan millimetres whatever the drawing's width: a
+ * 2 x 3m room has space for its name in a cottage and in a mansion. A name still too wide for its room is drawn smaller.
+ */
+const NAME_SIZE = 260;
+const AREA_SIZE = 200;
+const DIMENSION_SIZE = 200;
+/** The least a name is shrunk to. */
+const LEAST_NAME_SIZE = 110;
+
 /** A label at a plan point, shifted down the sheet by dy, so stacked labels keep their spacing. */
 function text(point: Point, frame: Frame, value: string, size = 160, weight = 400, dy = 0): string {
   const projected = project(point, frame);
@@ -42,7 +52,7 @@ function text(point: Point, frame: Frame, value: string, size = 160, weight = 40
  * A label without spaces, or one that fits, stays on one line; a single word wider than the room is never split.
  */
 function labelLines(value: string, width: number, size: number): string[] {
-  const fits = (candidate: string): boolean => candidate.length * size * 0.54 <= width;
+  const fits = (candidate: string): boolean => textWidth(candidate, size) <= width;
   if (fits(value) || !value.includes(" ")) return [value];
   const lines: string[] = [];
   for (const word of value.split(/ +/)) {
@@ -51,6 +61,42 @@ function labelLines(value: string, width: number, size: number): string[] {
     else lines.push(word);
   }
   return lines;
+}
+
+interface LabelLayout { lines: string[]; nameSize: number; areaSize: number; scale: number }
+
+/**
+ * A space's name, broken into lines, and the note under it, at sizes that fit the floor across the point they are
+ * centred on: `shapes` are the convex parts of the space, and walls reach `inset` into it at either side.
+ */
+function fitLabel(value: string, note: string | undefined, at: Point, shapes: Point[][], inset: number, nameSize: number, areaSize: number): LabelLayout {
+  // How far the space runs on from the point to the nearer side, along the name and along the note under it.
+  const reach = (y: number): number => {
+    const spans = shapes.map((shape) => {
+      const xs = shape.flatMap((a, index) => {
+        const b = shape[(index + 1) % shape.length]!;
+        if (Math.max(a.y, b.y) < y || Math.min(a.y, b.y) > y) return [];
+        return a.y === b.y ? [a.x, b.x] : [a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y)];
+      });
+      return [Math.min(...xs), Math.max(...xs)] as const;
+    }).filter(([low, high]) => high > low).sort((a, b) => a[0] - b[0]);
+    let [low, high] = [Infinity, -Infinity];
+    for (const [from, to] of spans) {
+      if (from > high + 1) {
+        if (low <= at.x && at.x <= high) break;
+        [low, high] = [from, to];
+      } else high = Math.max(high, to);
+    }
+    return Math.min(at.x - low, high - at.x);
+  };
+  const beside = [reach(at.y), reach(at.y - nameSize)].filter((half) => half > 0);
+  // Off the space altogether, as between the arms of a U: nothing to fit it to.
+  if (beside.length === 0) return { lines: labelLines(value, Infinity, nameSize), nameSize, areaSize, scale: 0 };
+  const width = Math.max(1, 2 * (Math.min(...beside) - inset) - nameSize * 0.3);
+  const lines = labelLines(value, width, nameSize);
+  const wide = Math.max(...lines.map((text) => textWidth(text, nameSize)), note ? textWidth(note, areaSize) : 0);
+  const scale = Math.max(LEAST_NAME_SIZE / nameSize, Math.min(1, width / wide));
+  return { lines, nameSize: nameSize * scale, areaSize: areaSize * scale, scale: Math.min(1, width / wide) };
 }
 
 function endpointKey(point: Point): string {
@@ -643,9 +689,8 @@ const DIMENSION = {
 
 function gridStyle(labels: GridLabels, bounds: Bounds, site: boolean): GridStyle {
   const radius = Math.max(140, (bounds.maxX - bounds.minX) / 70);
-  // Dimension strings are read, not just found: about the size of a room's area, which follows the drawing's width too,
-  // and two thirds of that on a site.
-  const textSize = Math.max(160, (bounds.maxX - bounds.minX) / (site ? 60 : 40));
+  // The size of a room's area. A site is much wider than a house, and its few spacings are long: their text follows it.
+  const textSize = site ? Math.max(DIMENSION_SIZE, (bounds.maxX - bounds.minX) / 60) : DIMENSION_SIZE;
   return { labels, radius, textSize, band: labels === "numbers" ? radius * 3.4 : textSize * DIMENSION.band };
 }
 
@@ -787,10 +832,10 @@ function dimensionString(lines: number[], outside: [number, number], axis: "X" |
   const tick = `stroke="${GRID_COLOUR}" stroke-width="${format(stroke * 1.8)}" stroke-linecap="round"`;
   const lift = size * DIMENSION.lift;
   const overrun = size * DIMENSION.overrun;
-  const label = (u: number, v: number, value: string, tooltip: string): string => {
+  const label = (u: number, v: number, value: string, tooltip: string, textSize = size): string => {
     const point = project(at(u, v + lift), frame);
     const place = axis === "X" ? `x="${format(point.x)}" y="${format(point.y)}"` : `x="0" y="0" transform="translate(${format(point.x)} ${format(point.y)}) rotate(-90)"`;
-    return `<g><title>${escapeXml(tooltip)}</title><text ${place} text-anchor="middle" font-family="system-ui, sans-serif" font-size="${format(size)}" font-weight="500" fill="${GRID_TEXT}">${escapeXml(value)}</text></g>`;
+    return `<g><title>${escapeXml(tooltip)}</title><text ${place} text-anchor="middle" font-family="system-ui, sans-serif" font-size="${format(textSize)}" font-weight="500" fill="${GRID_TEXT}">${escapeXml(value)}</text></g>`;
   };
   const slash = (u: number, v: number): string => line(at(u - size * 0.22, v - size * 0.22), at(u + size * 0.22, v + size * 0.22), frame, tick);
   const first = lines[0]!;
@@ -800,15 +845,18 @@ function dimensionString(lines: number[], outside: [number, number], axis: "X" |
   output.push(line(at(first - overrun, chain), at(last + overrun, chain), frame, thin));
   for (const u of lines) output.push(slash(u, chain));
   const spans = lines.slice(1).map((end, index) => ({ index, start: lines[index]!, end, text: dimensionText(end - lines[index]!, units) }));
-  const widths = spans.map((span) => textWidth(span.text, size));
-  // Labels stay within the plan's extent along their axis, out of the corner the two strings share and on the sheet.
+  // Labels stay within the plan's extent along their axis, out of the corner the two strings share and on the sheet:
+  // where there are too many for it, they are all drawn smaller.
   const [low, high] = axis === "X" ? [bounds.minX, bounds.maxX] : [bounds.minY, bounds.maxY];
-  const centres = spreadLabels(spans.map((span) => (span.start + span.end) / 2), widths, size * 0.8, low, high);
+  const needed = spans.reduce((sum, span) => sum + textWidth(span.text, size), 0) + (spans.length - 1) * size * 0.8;
+  const small = size * Math.min(1, (high - low) / needed);
+  const widths = spans.map((span) => textWidth(span.text, small));
+  const centres = spreadLabels(spans.map((span) => (span.start + span.end) / 2), widths, small * 0.8, low, high);
   spans.forEach((span, index) => {
     const centre = centres[index]!;
     const middle = (span.start + span.end) / 2;
     if (centre < span.start || centre > span.end) output.push(line(at(middle, chain), at(centre, chain + lift * 0.8), frame, thin));
-    output.push(label(centre, chain, span.text, `${axis} grid lines ${span.index} to ${span.index + 1}: ${formatLength(span.end - span.start, units)} apart`));
+    output.push(label(centre, chain, span.text, `${axis} grid lines ${span.index} to ${span.index + 1}: ${formatLength(span.end - span.start, units)} apart`, small));
   });
   const [from, to] = outside;
   const walled = Math.abs(from - first) > 1 || Math.abs(to - last) > 1;
@@ -941,10 +989,7 @@ interface PlacedDrawing {
   placement: ResolvedPlacement;
   part: ResolvedPlan;
   joins: Point[][];
-  /** Label sizes for its rooms, as if it were drawn alone. */
-  nameSize: number;
-  areaSize: number;
-  /** Its name, just above it, half as large again as its room names. */
+  /** Its name, just above it: the size follows the house's width, as it is read from the whole site. */
   labelAt: Point;
   labelSize: number;
 }
@@ -959,8 +1004,6 @@ function placedDrawings(plan: ResolvedPlan): PlacedDrawing[] {
       placement,
       part,
       joins: wallJoins(part),
-      nameSize,
-      areaSize: Math.max(140, sheet / 40),
       // A label's point is its baseline: the name stands on a line just above the house.
       labelAt: { x: (placement.bounds.minX + placement.bounds.maxX) / 2, y: placement.bounds.maxY + nameSize * 0.5 },
       labelSize: nameSize * 1.5
@@ -1015,13 +1058,12 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
   const farSpace = options.keepGridSpace ? gridSpace : 0;
   const panelWidth = planBounds.maxX - planBounds.minX + gridSpace + farSpace;
   const gap = parts.length > 1 ? Math.max(1200, panelWidth * 0.12) : 0;
-  // Label sizes follow the drawing width so labels stay readable once the SVG is scaled to fit a page:
-  // a name is 1/32 of the width (about 18px when the drawing is shown 580px wide), never below the old fixed sizes.
-  // Storeys drawn side by side keep the size of a single storey, so labels still fit their rooms.
-  const sheetWidth = panelWidth + 1000;
-  const nameSize = Math.max(180, sheetWidth / 32 / siteScale);
-  const areaSize = Math.max(140, sheetWidth / 40 / siteScale);
-  const titleSpace = plan.storeys ? nameSize * 2.2 : 0;
+  // What stands outside the rooms, a storey's title and the issue badges, follows the drawing's width, so it stays
+  // readable once the SVG is scaled to fit a page. So do a site's own names, in spaces far larger than a room.
+  const sheetSize = Math.max(180, (panelWidth + 1000) / 32 / siteScale);
+  const nameSize = siteScale > 1 ? Math.max(NAME_SIZE, sheetSize) : NAME_SIZE;
+  const areaSize = nameSize * AREA_SIZE / NAME_SIZE;
+  const titleSpace = plan.storeys ? sheetSize * 2.2 : 0;
   const minX = planBounds.minX - gridSpace;
   const minY = planBounds.minY - farSpace;
   const maxY = planBounds.maxY + gridSpace + titleSpace;
@@ -1044,7 +1086,7 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
     const storey = storeys[index];
     if (storey !== undefined) {
       output.push(`<g class="plandl-storey" data-storey="${escapeXml(storey)}" transform="translate(${format(offset)} 0)">`);
-      const label = text({ x: planBounds.minX - gridSpace, y: planBounds.maxY + gridSpace + titleSpace * 0.35 }, frame, storeyLabel(plan, storey, options.units ?? "metric"), nameSize * 1.1, 700);
+      const label = text({ x: planBounds.minX - gridSpace, y: planBounds.maxY + gridSpace + titleSpace * 0.35 }, frame, storeyLabel(plan, storey, options.units ?? "metric"), sheetSize * 1.1, 700);
       output.push(label.replace('text-anchor="middle"', 'text-anchor="start"'));
     }
     // On a site, each placed plan draws its own sunlit patches, which are in its own coordinates.
@@ -1055,7 +1097,7 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
       const { offset, name } = drawing.placement;
       output.push(`<g class="plandl-plan" data-plan="${escapeXml(name)}" transform="translate(${format(offset.x)} ${format(-offset.y)})">`);
       const sunlight = options.sunlight?.filter((patch) => patch.plan === name);
-      output.push(drawPart(drawing.part, drawing.joins, frame, { ...options, grid: false, ...(sunlight ? { sunlight } : {}) }, planBounds, style, drawing.nameSize, drawing.areaSize));
+      output.push(drawPart(drawing.part, drawing.joins, frame, { ...options, grid: false, ...(sunlight ? { sunlight } : {}) }, planBounds, style, NAME_SIZE, AREA_SIZE));
       output.push("</g>");
     }
     if (options.labels !== false) {
@@ -1074,7 +1116,7 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
       labels.push({ minX: planBounds.minX - gridSpace, maxX: planBounds.minX - style.band * 0.15, minY: planBounds.minY, maxY: planBounds.maxY });
     }
     // Storeys side by side shrink the drawing on the page, and a site's names are small, so badges grow a little there.
-    const radius = nameSize * (siteScale > 1 ? 1.3 : 1) * 0.65 * Math.min(1.5, 1 + (parts.length - 1) * 0.25);
+    const radius = sheetSize * (siteScale > 1 ? 1.3 : 1) * 0.65 * Math.min(1.5, 1 + (parts.length - 1) * 0.25);
     const sheet: Bounds = { minX: planBounds.minX - gridSpace - margin, maxX: planBounds.maxX + farSpace + margin, minY: minY - margin, maxY: planBounds.maxY + gridSpace + (titleSpace > 0 ? 0 : margin) };
     marks.push(`<g class="plandl-issues"${offset > 0 ? ` transform="translate(${format(offset)} 0)"` : ""}>${drawIssues(part, marked, frame, radius, sheet, labels)}</g>`);
   });
@@ -1109,8 +1151,9 @@ function drawPart(
   options: RenderOptions,
   planBounds: Bounds,
   gridStyle: GridStyle,
-  nameSize: number,
-  areaSize: number,
+  /** The sizes room names and areas are drawn at where they fit. */
+  fullName: number,
+  fullArea: number,
   site = false,
   /** Filled with where the labels are drawn, when given. */
   labelled?: LabelBox[]
@@ -1229,7 +1272,7 @@ function drawPart(
   for (const column of plan.columns ?? []) output.push(polygon(column.outline, frame, 'fill="#2d3748" stroke="none"'));
   // Stairs go over the openings, so the walking line can start in the doorway it is entered from.
   for (const room of spaces) {
-    if (room.stair) output.push(stairSymbol(plan, room, inset, frame, areaSize));
+    if (room.stair) output.push(stairSymbol(plan, room, inset, frame, fullArea));
   }
   for (const opening of plan.openings) {
     if (opening.curtains) output.push(curtainSymbol(opening, opening.curtains, frame));
@@ -1262,9 +1305,24 @@ function drawPart(
       center.y /= weight;
     }
     // A space's LABEL is drawn in place of its NAME; a merged member's is not drawn, only its compound's.
-    // A label wider than the room wraps at its spaces, and the lines stay centred where one line would be.
-    const width = Math.max(...members.map((member) => member.bounds.maxX - member.bounds.minX)) - nameSize * 0.6;
-    const lines = labelLines(room.label ?? room.name, width, nameSize);
+    // A stairwell and a void are holes in this floor: they have no floor area of their own here.
+    const note = room.type === "VOID" ? "open below" : room.stair?.part === "TOP" ? undefined : formatArea(room.area, options.units ?? "metric");
+    const shapes = members.map((member) => spaceOutline(member));
+    const layout = (at: Point): LabelLayout => fitLabel(room.label ?? room.name, note, at, shapes, inset, fullName, fullArea);
+    // In the middle of the space. Where the name does not fit there, as at the bend of an L, in the middle of the part
+    // that has the most room for it.
+    let label = layout(center);
+    if (label.scale < 1 && members.length > 1) {
+      for (const member of [...members].sort((a, b) => b.area - a.area)) {
+        if (member.half) continue;
+        const at = { x: (member.bounds.minX + member.bounds.maxX) / 2, y: (member.bounds.minY + member.bounds.maxY) / 2 };
+        const other = layout(at);
+        if (other.scale <= label.scale + 1e-6) continue;
+        label = other;
+        Object.assign(center, at);
+      }
+    }
+    const { lines, nameSize, areaSize } = label;
     const lineHeight = nameSize * 1.15;
     const top = -(lines.length - 1) * lineHeight / 2;
     // A column under the label would hide behind it: the label moves up clear of it, while the room has the height.
@@ -1277,8 +1335,6 @@ function drawPart(
       if (lifted + above <= Math.max(...members.map((member) => member.bounds.maxY))) center.y = lifted;
     }
     lines.forEach((value, index) => output.push(text(center, frame, value, nameSize, 600, top + index * lineHeight)));
-    // A stairwell and a void are holes in this floor: they have no floor area of their own here.
-    const note = room.type === "VOID" ? "open below" : room.stair?.part === "TOP" ? undefined : formatArea(room.area, options.units ?? "metric");
     const half = Math.max(...lines.map((value) => textWidth(value, nameSize)), note ? textWidth(note, areaSize) : 0) / 2;
     labelled?.push({ minX: center.x - half, maxX: center.x + half, maxY: center.y - top + nameSize * 0.8, minY: center.y - top - (lines.length - 1) * lineHeight - (note ? nameSize * 1.25 : 0) - areaSize * 0.25 });
     if (note) output.push(text(center, frame, note, areaSize, 400, top + (lines.length - 1) * lineHeight + nameSize * 1.25));
