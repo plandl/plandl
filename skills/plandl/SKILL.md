@@ -9,18 +9,18 @@ PlanDL describes a floor plan as text: a rectangular grid, rooms as ranges of gr
 by name, and windows and furniture placed along room walls. The `plandl` CLI checks a plan as a home (reachable
 rooms, door swings, windows, fixtures, clearances) and renders it to PNG so you can look at it.
 
-Run it with `npx -y plandl@0.9.7 <command>` (Node.js 18+, nothing to install). Read the specification a part at a time:
+Run it with `npx -y plandl@0.9.8 <command>` (Node.js 18+, nothing to install). Read the specification a part at a time:
 
-- `npx -y plandl@0.9.7 spec` prints the core, about 15 KB. Read all of it before writing a plan. It has the syntax, every
+- `npx -y plandl@0.9.8 spec` prints the core, about 15 KB. Read all of it before writing a plan. It has the syntax, every
   line of an ordinary home with its parameters, the essentials of grid, walls, doors, windows, furniture and room types,
   an example and the workflow. It ends with an index of sections, each with its size. Those marked add-on (roofs,
   carports, garages, cars and pools, gardens, sites) have lines the core does not list: load one when the brief asks
   for it.
-- `npx -y plandl@0.9.7 spec <section>` prints one section, such as `storeys-stairs`, `furniture`, `clearances`, `roofs` or
+- `npx -y plandl@0.9.8 spec <section>` prints one section, such as `storeys-stairs`, `furniture`, `clearances`, `roofs` or
   `gardens`. Load a section when the plan needs that topic, or to look up a warning: `checks` lists every
   warning code but the add-ons' own, which are in their sections.
   A topic's section gives the language's lines first, then the guide's rules and checks for them.
-- `npx -y plandl@0.9.7 spec --main` prints the main specification whole, about 75 KB, and `--all` the add-ons too, about 102 KB.
+- `npx -y plandl@0.9.8 spec --main` prints the main specification whole, about 75 KB, and `--all` the add-ons too, about 102 KB.
   Don't load either whole into a prompt.
 
 The same text is online. [plandl.org/spec/core.txt](https://plandl.org/spec/core.txt) is the core and
@@ -65,14 +65,14 @@ node -e 'console.log(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call
 
 1. List the rooms the brief needs, each with a TYPE and a target size.
 2. Write `<name>.plandl`, starting with `VERSION 1.0`. Put grid lines wherever a wall starts or stops.
-3. `npx -y plandl@0.9.7 check <name>.plandl` and fix what it reports. Every message gives the line, a code and the
+3. `npx -y plandl@0.9.8 check <name>.plandl` and fix what it reports. Every message gives the line, a code and the
    numbers needed to fix it; fix errors first, then warnings, then run check again. Repeat until it prints
    `valid` with no warnings. Exit code 0 means valid; 1 means errors (with `--strict`, warnings too).
-   If you can look at images and check prints warnings, run `npx -y plandl@0.9.7 png <name>.plandl --issues` and open
+   If you can look at images and check prints warnings, run `npx -y plandl@0.9.8 png <name>.plandl --issues` and open
    `<name>.png` before you move anything: each warning is marked in red where it is, with a number, and the command
    prints the warnings with the same numbers. A filled area is where things clash; a dashed outline is the thing the
    warning is about. A plan with errors is not drawn, so fix errors first.
-4. `npx -y plandl@0.9.7 png <name>.plandl` writes `<name>.png`. Open the image and look at it: room proportions,
+4. `npx -y plandl@0.9.8 png <name>.plandl` writes `<name>.png`. Open the image and look at it: room proportions,
    where doors and furniture landed, labels that collide. Add `--clearances` to see the free floor each item
    needs (the areas warnings talk about) `--grid-labels numbers` to see the grid-line indices that X=[..] and Y=[..] use, and `--grid` for the grid
    with the distances between its lines.
@@ -115,20 +115,20 @@ the wall the two spaces share; `OUTSIDE` is outside the building.
 ## Commands
 
 ```sh
-npx -y plandl@0.9.7 spec                       # the core: syntax, every line, essentials, workflow, index of sections
-npx -y plandl@0.9.7 spec furniture             # one section (spec storeys-stairs, spec clearances, spec checks, ...)
-npx -y plandl@0.9.7 check plan.plandl          # errors, warnings, room table (areas, access, windows)
-npx -y plandl@0.9.7 check plan.plandl --json   # the same as data
-npx -y plandl@0.9.7 png plan.plandl [-o out.png] [--width 1600] [--issues] [--clearances] [--grid | --grid-labels numbers] [--storey Name] [--units us]
-npx -y plandl@0.9.7 compile plan.plandl -o plan.svg   # SVG, same drawing options as png
-npx -y plandl@0.9.7 infer plan.plandl --write  # write computed sizes, areas and access into the source
-npx -y plandl@0.9.7 publish plan.plandl        # store on plandl.com, print the editor link (see below)
-npx -y plandl@0.9.7 hash house.plandl          # a plan's hash, for PLAN HASH=... in a site plan
+npx -y plandl@0.9.8 spec                       # the core: syntax, every line, essentials, workflow, index of sections
+npx -y plandl@0.9.8 spec furniture             # one section (spec storeys-stairs, spec clearances, spec checks, ...)
+npx -y plandl@0.9.8 check plan.plandl          # errors, warnings, room table (areas, access, windows)
+npx -y plandl@0.9.8 check plan.plandl --json   # the same as data
+npx -y plandl@0.9.8 png plan.plandl [-o out.png] [--width 1600] [--issues] [--clearances] [--grid | --grid-labels numbers] [--storey Name] [--units us]
+npx -y plandl@0.9.8 compile plan.plandl -o plan.svg   # SVG, same drawing options as png
+npx -y plandl@0.9.8 infer plan.plandl --write  # write computed sizes, areas and access into the source
+npx -y plandl@0.9.8 publish plan.plandl        # store on plandl.com, print the editor link (see below)
+npx -y plandl@0.9.8 hash house.plandl          # a plan's hash, for PLAN HASH=... in a site plan
 ```
 
 ## Sharing a plan
 
-`npx -y plandl@0.9.7 publish plan.plandl` stores the plan on plandl.com, the PlanDL editor, and prints an `Editor:` link
+`npx -y plandl@0.9.8 publish plan.plandl` stores the plan on plandl.com, the PlanDL editor, and prints an `Editor:` link
 (`https://plandl.com/edit#<id>`) and a `Plan text:` link. Publishing makes the plan **publicly readable** by anyone
 with the link, and it cannot be taken down from the CLI. Publish only when the user asks for a link or to share
 the plan, never as a routine step; then give the user the editor link. The id comes from the plan's text, so
@@ -146,7 +146,7 @@ Multi-storey houses use `STOREY` lines and `STAIR`; `png` draws the storeys side
 `--storey`. A `ROOF` line under a storey sets its roof in 3D (`TYPE=HIP|GABLE|SHED|FLAT`, `PITCH`, `OVERHANG`,
 `DOWN`, `GABLES=[Room_SIDE,...]`); without one it is hipped at 35°. `ROOF OVER=Terrace` roofs a terrace on posts
 (a veranda: a lean-to falling away from the house unless `TYPE=FLAT|HIP|GABLE`); keep doors and furniture clear of its posts; a `COLUMN` on an open edge replaces them. To put a terrace under the house's own roof instead, list it on the storey's `ROOF` line: `ROOF COVERS=[Terrace]`. A `COLUMN X=1 Y=2 [WIDTH=250mm] [SHAPE=ROUND]` stands where two grid lines cross, at least one of them in `BEARING`,
-and is as solid as a wall. The sections (`npx -y plandl@0.9.7 spec <section>`) cover storeys and stairs, MERGE (L-shaped rooms), carports (`TERRACE TYPE=CARPORT`
+and is as solid as a wall. The sections (`npx -y plandl@0.9.8 spec <section>`) cover storeys and stairs, MERGE (L-shaped rooms), carports (`TERRACE TYPE=CARPORT`
 with a `CAR`), garages (`ROOM TYPE=GARAGE` with `DOOR ... TYPE=SECTIONAL|ROLLER|TILT`), saunas (`ROOM TYPE=SAUNA`
 with a `BENCH`, in two tiers there, 1050mm deep (`TIERS=1|2|3`), and a `HEATER`, its door opening outward), pools (`POOL` on a terrace), gardens (a fenced `PLOT` with
 `GATE` and `WALKWAY`, `FENCE=OPEN` or `FENCE_BOTTOM=OPEN` for a see-through fence; `TREE`, `BUSH`, `FLOWERS` placed
