@@ -2456,6 +2456,12 @@ function checkCollisions(plan: ResolvedPlan): void {
     const corner = clearance.where.includes("_") || item.shape !== undefined;
     return Math.max(across(a, b), corner ? across(b, clearance.area[2]!) : 0) <= CLEARANCE_CORNER.width + 1;
   };
+  /**
+   * Whether what is in a clearance is as far from the piece as the clearance is deep. The floor between two sides is a
+   * square, and its outer corner is further from the piece than either side's depth: what stands only there is clear.
+   */
+  const farEnough = (owner: Owner, clearance: ResolvedClearance, parts: Point[][]): boolean =>
+    owner.item !== undefined && gapTo(owner, clearance, parts) >= clearance.depth - 1;
   /** The widest stretch of a clearance's near edge with nothing in front of it, mm. */
   const widestFree = (owner: Owner, clearance: ResolvedClearance): number => {
     const [a, b] = clearance.area as [Point, Point];
@@ -2503,7 +2509,8 @@ function checkCollisions(plan: ResolvedPlan): void {
       const taken = owner.item?.type === "BARBECUE" && other.type === "TREE" ? [other.footprint] : occupied(other);
       const hits = clearances
         .map((clearance) => ({ clearance, parts: overlapsOf(floorToward(owner, clearance, other.room), taken), area: overlapOf(floorToward(owner, clearance, other.room), taken) }))
-        .filter(({ clearance, parts, area }) => area > OVERLAP_TOLERANCE && !belongs(owner, clearance, other) && !pokesIn(owner, clearance, parts)
+        .filter(({ clearance, parts, area }) => area > OVERLAP_TOLERANCE && !belongs(owner, clearance, other)
+          && !farEnough(owner, clearance, parts) && !pokesIn(owner, clearance, parts)
           && !(seated(owner, clearance) && gapTo(owner, clearance, parts) >= SEATED_PASS_MIN - 1));
       if (hits.length === 0) continue;
       // A heater's fire distance is always said, whatever else the same piece is too close for.
@@ -2539,7 +2546,7 @@ function checkCollisions(plan: ResolvedPlan): void {
         // Said once: a column in the opening itself is COLUMN_IN_OPENING.
         if (post.column && owner.opening && columnsInOpenings.has(`${post.column.x}:${post.column.y}@${owner.opening.location.line}`)) continue;
         const hits = clearances.filter((clearance) => overlapArea(clearance.area, post.area) > OVERLAP_TOLERANCE / 10 && onFloor(owner, clearance, post.area)
-          && !pokesIn(owner, clearance, [intersection(clearance.area, post.area)]));
+          && !farEnough(owner, clearance, [intersection(clearance.area, post.area)]) && !pokesIn(owner, clearance, [intersection(clearance.area, post.area)]));
         if (hits.length === 0) continue;
         const gapOf = (clearance: ResolvedClearance): number => gapTo(owner, clearance, [intersection(clearance.area, post.area)]);
         const first = [...hits].sort((a, b) => gapOf(a) - gapOf(b))[0]!;
@@ -2565,6 +2572,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       else sides.push([clearance]);
     }
     const wallAhead = (clearance: ResolvedClearance): { ahead: number; side: number; width: number; face: number; low: number; reach: { low: number; high: number }; walls: Point[][] } | undefined => {
+      const round = owner.item && (ring || clearance.where.includes("_")) ? owner.item.outline ?? owner.item.footprint : undefined;
       // In the clearance's own frame: "across" runs along the edge it starts from, "out" away from it.
       const [a, b] = clearance.area as [Point, Point];
       const far = clearance.area.at(-1)!;
@@ -2582,11 +2590,12 @@ function checkCollisions(plan: ResolvedPlan): void {
       for (const wall of solidWalls) {
         const overlap = intersection(clearance.area, wall);
         if (overlap.length < 3 || Math.abs(signedArea(overlap)) <= (ring ? OVERLAP_TOLERANCE / 10 : OVERLAP_TOLERANCE)) continue;
+        if (farEnough(owner, clearance, [overlap])) continue;
         walls.push(overlap);
         const along = overlap.map((point) => (point.x - a.x) * across.x + (point.y - a.y) * across.y);
-        // How far the wall is from the edge the clearance starts from; for a ring, from the round or oval top itself.
-        const distance = ring && owner.item?.outline
-          ? Math.min(...overlap.map((point) => edgeDistance(point, owner.item!.outline!)))
+        // How far the wall is from the edge the clearance starts from; for a ring or a corner, from the piece itself.
+        const distance = round
+          ? polygonDistance(round, overlap)
           : Math.min(...overlap.map((point) => (point.x - a.x) * out.x + (point.y - a.y) * out.y));
         hits.push({ low: Math.min(...along), high: Math.max(...along), distance });
         const faces = wall.map((point) => (point.x - a.x) * across.x + (point.y - a.y) * across.y);
@@ -2606,6 +2615,8 @@ function checkCollisions(plan: ResolvedPlan): void {
       const ahead = hits.some((hit) => hit.distance > 1) || spansWidth
         ? Math.min(...hits.filter((hit) => hit.distance > 1 || spansWidth).map((hit) => hit.distance))
         : Infinity;
+      // Past a corner there is no one way out: the shortest way to the wall is what it has to move by.
+      if (clearance.where.includes("_") && ahead !== Infinity) face = ahead;
       return { ahead, side: Math.max(...hits.map((hit) => hit.high - hit.low)), width, face, low: Math.min(...hits.map((hit) => hit.low)), reach, walls };
     };
     for (const pieces of sides) {
