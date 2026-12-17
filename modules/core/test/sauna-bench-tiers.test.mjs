@@ -11,6 +11,7 @@ import {
   SAUNA_TIER_RISE,
   SAUNA_UPPER_BENCH,
   benchTierDepths,
+  leastBenchDepth,
   benchTierLayout,
   defaultDepth,
   furnitureHeight,
@@ -123,6 +124,14 @@ test("the upper bench takes what the lower tiers leave; tiers step down from the
   assert.deepEqual(benchTierLayout(1450, 3).map((tier) => tier.top), [1150, 700, 250]);
   assert.equal(SAUNA_UPPER_BENCH[2] - SAUNA_TIER_RISE, 550);
   assert.deepEqual(benchTierLayout(600, 1), [{ d0: 0, d1: 600, top: FURNITURE_HEIGHTS.BENCH }]);
+  // A shallower bench keeps 500mm for the upper tier, and the lower ones give way down to 350mm.
+  assert.deepEqual(benchTierDepths(950, 2), [500, 450]);
+  assert.deepEqual(benchTierDepths(900, 2), [500, 400]);
+  assert.deepEqual(benchTierDepths(850, 2), [500, 350]);
+  assert.deepEqual(benchTierDepths(1350, 3), [500, 450, 400]);
+  assert.deepEqual(benchTierDepths(1200, 3), [500, 350, 350]);
+  assert.equal(leastBenchDepth(2), 850);
+  assert.equal(leastBenchDepth(3), 1200);
   // A bench too shallow for its tiers gives way in step, so every tier still has some depth.
   const shallow = benchTierDepths(600, 2);
   assert.ok(Math.abs(shallow[0] + shallow[1] - 600) < 1e-9 && shallow.every((depth) => depth > 200));
@@ -135,16 +144,17 @@ test("a sauna with a two-tier bench and its heater beside it passes", () => {
   assert.deepEqual(warnings(sauna("BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2m"), "BENCH_TOO_SHALLOW", "CLEARANCE_INTO_WALL", "CLEARANCE_BLOCKED", "FURNITURE_OVERLAP", "MISSING_FIXTURE"), []);
 });
 
-test("BENCH_TOO_SHALLOW: the upper bench is left less than 500mm behind the lower tiers", () => {
+test("BENCH_TOO_SHALLOW: less than 500mm for the upper bench and 350mm for each lower tier", () => {
   assert.deepEqual(warnings(sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m DEPTH=800mm"), "BENCH_TOO_SHALLOW"), [[
     "BENCH_TOO_SHALLOW",
-    "The bench in Sauna is too shallow for its 2 tiers: its lower bench takes 450mm of its 800mm, which leaves 350mm for the upper bench, and sitting there takes at least 500mm. Make DEPTH at least 950mm (1050mm is usual), or write TIERS=1 for a single bench."
+    "The bench in Sauna is too shallow at 800mm for its 2 tiers: the upper bench takes at least 500mm to sit on, and the lower bench at least 350mm. Make DEPTH at least 850mm (1050mm is usual), or write TIERS=1 for a single bench."
   ]]);
-  assert.deepEqual(warnings(sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m DEPTH=1.2m TIERS=3"), "BENCH_TOO_SHALLOW"), [[
+  assert.deepEqual(warnings(sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m DEPTH=1.1m TIERS=3"), "BENCH_TOO_SHALLOW"), [[
     "BENCH_TOO_SHALLOW",
-    "The bench in Sauna is too shallow for its 3 tiers: its lower bench and footstep take 850mm of its 1200mm, which leaves 350mm for the upper bench, and sitting there takes at least 500mm. Make DEPTH at least 1350mm (1450mm is usual), or write TIERS=2."
+    "The bench in Sauna is too shallow at 1100mm for its 3 tiers: the upper bench takes at least 500mm to sit on, and the lower bench and footstep at least 350mm each. Make DEPTH at least 1200mm (1450mm is usual), or write TIERS=2."
   ]]);
-  assert.deepEqual(warnings(sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m DEPTH=950mm"), "BENCH_TOO_SHALLOW"), []);
+  assert.deepEqual(warnings(sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m DEPTH=850mm"), "BENCH_TOO_SHALLOW"), []);
+  assert.deepEqual(warnings(sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m DEPTH=1.2m TIERS=3"), "BENCH_TOO_SHALLOW"), []);
   assert.deepEqual(warnings(sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m DEPTH=500mm TIERS=1"), "BENCH_TOO_SHALLOW"), []);
 });
 
@@ -173,6 +183,32 @@ test("the heater's safety distance keeps clear of both tiers", () => {
   const blocked = warnings(source, "CLEARANCE_BLOCKED").filter(([, message]) => message.includes("the front of the sauna heater"));
   assert.equal(blocked.length, 1);
   assert.match(blocked[0][1], /^The bench in Sauna is \d+mm from the front of the sauna heater\. Keep 1100mm free there/);
+});
+
+/** A bench along the sauna's top wall and a heater on the bottom one, facing it. */
+const facing = (heater, { bench = "BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2.6m", deep = "2.4m" } = {}) => warnings(sauna(bench, { deep, heater }), "CLEARANCE_BLOCKED")
+  .filter(([, message]) => message.includes("sauna heater"));
+
+test("a heater may stand before part of a sauna bench: 600mm of its length free is enough", () => {
+  // 2.3m inside: the bench's 1050mm and the heater's 500mm leave more than the heater's 500mm, less than the bench's 600mm.
+  assert.deepEqual(facing("HEATER WALL=Sauna_BOTTOM OFFSET=0mm PADDING=250mm WIDTH=450mm"), []);
+  // In the middle of a short bench, neither side of it has 600mm.
+  const short = facing("HEATER WALL=Sauna_BOTTOM OFFSET=1075mm PADDING=250mm WIDTH=450mm", { bench: "BENCH WALL=Sauna_TOP OFFSET=800mm WIDTH=1m" });
+  assert.equal(short.length, 1);
+  assert.match(short[0][1], /^The sauna heater in Sauna is \d+mm from the front of the bench\. Keep 600mm free there to sit down and stand up, over a length of at least 600mm \(now \d+mm\)\.$/);
+});
+
+test("a bench inside the heater's safety distance is always reported, and the manual's figure settles it", () => {
+  const manual = " If its manual gives another distance, write that as CLEARANCE on the HEATER.";
+  const near = facing("HEATER WALL=Sauna_BOTTOM OFFSET=0mm PADDING=350mm WIDTH=450mm");
+  assert.equal(near.length, 1);
+  assert.match(near[0][1], /^The bench in Sauna is \d+mm from the front of the sauna heater\. Keep 500mm free there so nothing near it can catch fire\./);
+  assert.ok(near[0][1].endsWith(manual));
+  assert.deepEqual(facing("HEATER WALL=Sauna_BOTTOM OFFSET=0mm PADDING=350mm WIDTH=450mm CLEARANCE=400mm"), []);
+  // Too near to sit down too: the sitting warning does not hide the fire one.
+  const both = facing("HEATER WALL=Sauna_BOTTOM OFFSET=1075mm PADDING=350mm WIDTH=450mm", { bench: "BENCH WALL=Sauna_TOP OFFSET=800mm WIDTH=1m" });
+  assert.equal(both.length, 2);
+  assert.equal(both.filter(([, message]) => message.includes("catch fire")).length, 1);
 });
 
 test("MISSING_FIXTURE gives a sauna bench's depth in tiers", () => {
