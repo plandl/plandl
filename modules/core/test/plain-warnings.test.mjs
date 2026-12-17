@@ -73,6 +73,44 @@ test("a narrow thing 700mm or more away is walked round: 300mm wide is not a war
   assert.match(wardrobe(300, 650)[0], /^The cabinet in Room is 650mm from the front of the wardrobe\. Keep 900mm free there to open its doors\.$/);
 });
 
+// --- past a corner ---
+
+/** Each warning that gives a distance asks for more than it: "is 690mm from the corner of the bed. Keep 600mm" does not. */
+const asksForMore = (message) => {
+  const [, is, keep] = message.match(/(\d+)mm from .*?[Kk]eep (\d+)mm/) ?? [];
+  assert.ok(is === undefined || Number(is) < Number(keep), message);
+};
+
+test("past a corner, what stands as far away as the clearance is deep is clear, though it is in the square between the sides", () => {
+  // A double bed, 1m to 2.6m along and 2m deep, and a cabinet past the corner of its foot.
+  const bed = (x, y) => found(room("BEDROOM", 6, 5, "BED WALL=Room_TOP OFFSET=1m WIDTH=1.6m DEPTH=2m",
+    `CABINET WALL=Room_TOP OFFSET=${2600 + x}mm PADDING=${2000 + y}mm WIDTH=1m DEPTH=500mm CLEARANCE=0`), ...CLEAR);
+  assert.deepEqual(bed(450, 450), []);
+  assert.deepEqual(bed(400, 400), ["The cabinet in Room is 566mm from the corner of the bed. Keep 600mm free there to walk round it."]);
+  for (let x = 0; x <= 600; x += 50) for (let y = 0; y <= 600; y += 50) {
+    const messages = bed(x, y);
+    messages.forEach(asksForMore);
+    if (Math.hypot(x, y) >= 600) assert.deepEqual(messages, [], `${x}, ${y}`);
+  }
+});
+
+test("past a corner, a wall and a column are measured the same way", () => {
+  // An L-shaped room, whose inner corner comes toward the corner of the bed's foot.
+  const walled = (padding, offset) => found(plan("GRID LINES_X=[3m,6m] LINES_Y=[3m,6m]",
+    "ROOM NAME=Room TYPE=BEDROOM X=[0,2] Y=[0,1] MERGE=[Nook]", "ROOM NAME=Nook X=[0,1] Y=[1,2]", "ROOM NAME=Other TYPE=OFFICE X=[1,2] Y=[1,2]",
+    `BED WALL=Room_BOTTOM OFFSET=${offset}mm PADDING=${padding}mm WIDTH=1.6m DEPTH=2m`), ...CLEAR);
+  const past = [];
+  for (let padding = 0; padding <= 1300; padding += 50) for (let offset = 600; offset <= 1300; offset += 50) past.push(...walled(padding, offset));
+  past.forEach(asksForMore);
+  assert.ok(past.some((message) => message.includes("the wall past its corner")), past[0]);
+  const column = (offset, padding) => found(plan("GRID LINES_X=[4m,8m] LINES_Y=[4m,8m]", "ROOM NAME=Room TYPE=BEDROOM X=[0,2] Y=[0,2]", "BEARING X=[1]", "COLUMN X=1 Y=1 WIDTH=400mm DEPTH=400mm",
+    `BED WALL=Room_TOP OFFSET=${offset}mm PADDING=${padding}mm WIDTH=1.6m DEPTH=2m`), ...CLEAR);
+  const columns = [];
+  for (let offset = 1200; offset <= 2000; offset += 50) for (let padding = 900; padding <= 1600; padding += 50) columns.push(...column(offset, padding));
+  columns.forEach(asksForMore);
+  assert.ok(columns.some((message) => message.includes("the corner of the bed")), columns[0]);
+});
+
 // --- behind the chairs of a table ---
 
 test("900mm behind a table's chairs is enough to edge past; less is told how far to move", () => {
