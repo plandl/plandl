@@ -58,9 +58,9 @@ test("TYPE=VANITY is 450mm deep unless DEPTH says otherwise, and a desk without 
   assert.deepEqual(DESK_TYPES, ["VANITY"]);
 });
 
-test("the mirror stands in the middle of the desk's back, 500mm wide or 60% of a narrower desk, under a wall unit", () => {
-  assert.deepEqual(vanityMirror(1000), { a0: 250, a1: 750, d: 25 });
-  assert.deepEqual(vanityMirror(700), { a0: 140, a1: 560, d: 25 });
+test("the mirror stands in the middle of the desk's back, 400mm wide or 60% of a narrow desk, under a wall unit", () => {
+  assert.deepEqual(vanityMirror(1000), { a0: 300, a1: 700, d: 25 });
+  assert.deepEqual(vanityMirror(600), { a0: 120, a1: 480, d: 25 });
   const { bottom, top } = VANITY_DESK.mirror;
   assert.ok(bottom - FURNITURE_HEIGHTS.DESK >= 150 && bottom - FURNITURE_HEIGHTS.DESK <= 250, "clear of what stands on the desk");
   assert.ok((bottom + top) / 2 >= 1150 && (bottom + top) / 2 <= 1250, "its middle at a seated person's eyes");
@@ -109,9 +109,9 @@ test("a MIRROR on the wall behind the desk's own mirror is hidden by it; one bes
 test("its mirror covers the glass of a window behind it, where a plain desk may stand", () => {
   const at = (offset, rest = " TYPE=VANITY") => `DESK WALL=Bedroom_TOP OFFSET=${offset}mm WIDTH=1m${rest}`;
   assert.deepEqual(warnings(room(at(2100, ""))), []);
-  assert.deepEqual(warnings(room(at(2100))), [["HANGS_OVER_WINDOW", "The mirror of the vanity desk in Bedroom stands in front of the window, over 500mm of its glass. Move it along its wall: OFFSET=2950mm or OFFSET=1250mm."]]);
+  assert.deepEqual(warnings(room(at(2100))), [["HANGS_OVER_WINDOW", "The mirror of the vanity desk in Bedroom stands in front of the window, over 400mm of its glass. Move it along its wall: OFFSET=2900mm or OFFSET=1300mm."]]);
   // Both OFFSETs it gives are clear, and only the mirror counts: the desk's end may stand under the window.
-  for (const offset of [1250, 2950, 1300]) assert.equal(warnings(room(at(offset))).length, offset === 1300 ? 1 : 0, offset);
+  for (const offset of [1300, 2900, 1350]) assert.equal(warnings(room(at(offset))).length, offset === 1350 ? 1 : 0, offset);
   assert.equal(warnings(room(at(2100, " TYPE=VANITY PADDING=200mm"))).length, 1);
   assert.deepEqual(warnings(room(at(2100, " TYPE=VANITY PADDING=400mm"))), []);
   // Where neither OFFSET fits, it says so; on a wall at right angles to the window's, the mirror stands edge on.
@@ -134,8 +134,8 @@ test("the drawing shows its mirror as glass at the desk's back, on every wall an
   const body = (source) => drawn(source).replace(/ transform="matrix\([^)]*\)"/, "");
   const vanity = body(room(VANITY));
   assert.match(vanity, /^<g data-furniture="DESK" data-type="VANITY">/);
-  // The pane is 500mm wide, from 250mm along the desk, at its back.
-  assert.match(vanity, /<g transform="translate\(250 0\)"><rect x="0" y="0" width="500" [^>]*fill="#dcebf6"/);
+  // The pane is 400mm wide, from 300mm along the desk, at its back.
+  assert.match(vanity, /<g transform="translate\(300 0\)"><rect x="0" y="0" width="400" [^>]*fill="#dcebf6"/);
   assert.doesNotMatch(vanity, /stroke-dasharray/);
   for (const wall of ["TOP", "BOTTOM", "LEFT", "RIGHT"]) assert.equal(body(room(on(wall))), vanity, wall);
   for (const [turn, mirror] of [[90, false], [180, false], [270, true], [0, true]]) {
@@ -166,13 +166,19 @@ test("in 3D the mirror stands on the desk at its back and faces the chair, and t
       assert.ok(ahead > 450 && aside < 1, `${wall}: the chair sits straight in front of the glass`);
       assert.ok(glass.bottom >= VANITY_DESK.mirror.bottom && glass.top <= VANITY_DESK.mirror.top);
       assert.equal(glass.mirror, mirror.id);
-      // Everything stays over the desk, and the glass stands on something: two posts from its top.
+      // Everything stays over the desk, and the glass stands on something: a post from its top, up into its frame.
       const range = (points, axis) => [Math.min(...points.map((point) => point[axis])), Math.max(...points.map((point) => point[axis]))];
       for (const part of mirror.parts) for (const axis of ["x", "y"]) {
         const [[low, high], [a, b]] = [range(desk.footprint, axis), range(part.footprint, axis)];
         assert.ok(a >= low - 1 && b <= high + 1);
       }
-      assert.equal(mirror.parts.filter((part) => part.bottom === 750 && part.top === VANITY_DESK.mirror.bottom).length, 2);
+      assert.equal(mirror.parts.filter((part) => part.bottom === 750 && part.top > VANITY_DESK.mirror.bottom).length, 1);
+      // The glass is oval: the middle of its box is glass, and its corners are not.
+      assert.equal(glass.oval, true);
+      const pane = mirror.parts.find((part) => part.material === "mirror");
+      assert.deepEqual([pane.bottom, pane.top], [glass.bottom, glass.top]);
+      const ring = pane.form.sections[0].ring;
+      for (const [u, w] of ring) assert.ok(Math.abs(Math.hypot(u - 0.5, w - 0.5) - 0.5) < 0.01);
       // Room for knees: nothing but the four legs below 600mm.
       assert.equal(desk.parts.filter((part) => part.bottom < 600).length, 4);
     }
@@ -194,7 +200,7 @@ test("the highlighter colours VANITY as it does other TYPEs, and the specificati
   assert.match(PLANDL_SPEC, /^DESK \.\.\. \[TYPE=VANITY\]$/m);
   assert.match(PLANDL_CORE, /^DESK \.\.\. \[TYPE=VANITY\]$/m);
   assert.match(specSection("furniture").text, /DESK TYPE=VANITY is a vanity desk \(a make-up desk, a dressing table\), for a bedroom or a dressing room.*\n.*DEPTH, unless written, 450mm/);
-  assert.match(specSection("furniture").text, /500mm wide \(60% of a narrower desk\) and 900 to 1450mm up/);
+  assert.match(specSection("furniture").text, /400mm wide \(at most 60% of WIDTH\) and 900 to 1450mm up/);
   assert.match(PLANDL_CORE, /a bathroom vanity is a SINK/);
   assert.match(PLANDL_GUIDE, /The mirror of a DESK TYPE=VANITY hides a MIRROR on the wall behind it/);
   assert.ok(new TextEncoder().encode(PLANDL_CORE).length <= 15000);
