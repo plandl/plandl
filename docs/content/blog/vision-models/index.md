@@ -71,7 +71,7 @@ This is one picture and one run of each model. The same model can do better or w
 
 <div class="vm-sheet"><img src="right-plan.svg" alt="The right plan: an office, three bedrooms, three bathrooms and a row of small rooms round a living room with a kitchen, and a terrace cut into the top of the house"></div>
 
-This is the right answer. The house has 14 rooms, 15 doors and openings, 13 windows and 47 pieces of furniture. **[Open it in the editor](https://plandl.com/edit#2237YLrALV9Wxg4ty3P8C9j5LvH3wh5v2S2jUjoFn3H8)** to look around it in 2D or 3D.
+This is the right answer. The house has 14 rooms, 15 doors and openings, 13 windows and 47 pieces of furniture. **[Walk through it in 3D](https://plandl.com/view#2237YLrALV9Wxg4ty3P8C9j5LvH3wh5v2S2jUjoFn3H8?3d&roof&walk=0,8440,-3170,90,0)**, starting at the front door, or switch to the 2D plan there.
 
 The picture was drawn from this plan, so we know exactly where everything is. It showed the models the same drawing, with the overall size and each room's area written on it, and no room names.
 
