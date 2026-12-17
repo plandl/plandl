@@ -317,6 +317,8 @@ export const TABLE_PUSHED_AGAINST = 50;
 export const STEP_OUT_WIDTH = 700;
 /** A single BED's side: this much of its length kept free is enough to get in and out, mm; a desk may stand beside the rest. Our judgement, not a published figure. */
 export const BED_ACCESS_WIDTH = 800;
+/** A sauna BENCH: this much of its length kept free in front is enough to get on and off it, one person's width on a bench, mm; the heater may stand before the rest. Our judgement, not a published figure. */
+export const BENCH_ACCESS_WIDTH = 600;
 /** A TABLE's side with chairs: with this much behind it people still edge past a seated diner, mm (NKBA: at least 36in, 914mm, to edge past and 44in to walk past). `check` recommends the whole clearance and warns below this. */
 export const SEATED_PASS_MIN = 900;
 /** What pokes into a piece's clearance no wider than `width` and no nearer than `gap` is walked round, mm: a chair's corner at the end of a run of cabinets, a thin post behind a table. Our judgement, not a published figure. */
@@ -405,10 +407,11 @@ export function clearanceRule(item: { type: FurnitureType; toiletType?: ToiletTy
 
 /**
  * Saunas. A sauna seats about one person per 600mm of bench, on benches in tiers (SAUNA_BENCH): an upper bench
- * 500-600mm deep (Harvia's interiors use 500 or 600mm) and a lower one 400-500mm deep in front of it. The heater keeps a safety distance in front, free of the benches, as its
- * manual gives: 50-870mm depending on the model, about 500mm for a usual 6-9kW wall heater.
+ * 500-600mm deep (Harvia's interiors use 500 or 600mm) and a lower one 400-500mm deep in front of it, 350mm where space
+ * is tight. The heater keeps a safety distance in front, free of the benches, as its manual gives: 50-870mm depending on
+ * the model, about 500mm for a usual 6-9kW wall heater.
  */
-export const SAUNA_SOURCE = "a sauna seats one person per 600mm of BENCH. Its benches step down from the wall in two tiers, often three: an upper bench 500-600mm deep (Harvia makes them 500 or 600mm; 600-900mm to lie on), its top about 1-1.1m up with the ceiling 1.1-1.2m above it (Harvia: at most 1.2m), and a lower bench 400-500mm deep (Harvia from 400mm) about 410-460mm below it, where bathers on the upper one put their feet and from which they climb up; a third tier is a footstep. The HEATER keeps its safety distance free in front, as its manual gives: 50-870mm depending on the model, 500mm here; write CLEARANCE= for your heater. The smallest home saunas, for two, are about 1.2 x 1.5m. The door opens outward and has no lock, so a bather who faints against it cannot block it, and bathers shower before and after, next door";
+export const SAUNA_SOURCE = "a sauna seats one person per 600mm of BENCH. Its benches step down from the wall in two tiers, often three: an upper bench 500-600mm deep (Harvia makes them 500 or 600mm; 600-900mm to lie on), its top about 1-1.1m up with the ceiling 1.1-1.2m above it (Harvia: at most 1.2m), and a lower bench 400-500mm deep (Harvia from 400mm; guides allow 14in, about 350mm, where space is tight) about 410-460mm below it, where bathers on the upper one put their feet and from which they climb up; a third tier is a footstep. The HEATER keeps its safety distance free in front, as its manual gives: 50-870mm depending on the model, 500mm here; write CLEARANCE= for your heater. The smallest home saunas, for two, are about 1.2 x 1.5m. The door opens outward and has no lock, so a bather who faints against it cannot block it, and bathers shower before and after, next door";
 
 /** BENCH TIERS: at most this many tiers of benches, an upper bench, a lower bench and a footstep. */
 export const MAX_BENCH_TIERS = 3;
@@ -416,8 +419,9 @@ export const MAX_BENCH_TIERS = 3;
  * A sauna's benches in tiers (BENCH TIERS), from the wall out: the upper bench, where the heat is, then a lower bench in
  * front of it, where bathers on the upper one put their feet and from which they climb up, and with three tiers a
  * footstep in front of that. Harvia makes upper benches 500 or 600mm deep and lower ones from 400mm; guides ask at
- * least 500mm (20in) to sit on the upper bench and 600mm or more to lie on it, and 400-500mm for a lower one. A
- * BENCH's DEPTH covers every tier: the lower tiers keep their depths here and the upper bench takes the rest.
+ * least 500mm (20in) to sit on the upper bench and 600mm or more to lie on it, and 400-500mm for a lower one, or 14in
+ * (about 350mm) where space is tight, as it is more of a step. A BENCH's DEPTH covers every tier: the lower tiers keep
+ * their depths here and the upper bench takes the rest, down to its least; then the lower tiers give way, to theirs.
  */
 export const SAUNA_BENCH = Object.freeze({
   /** The upper bench's usual depth, and the least to sit on, mm. */
@@ -425,6 +429,8 @@ export const SAUNA_BENCH = Object.freeze({
   upperMin: 500,
   /** The tiers in front of it, from the wall out: the lower bench, then a footstep, mm deep. */
   lower: [450, 400] as readonly number[],
+  /** The least depth of each of those, mm. */
+  lowerMin: 350,
   /** How many tiers a BENCH in a SAUNA has when TIERS is not written. */
   tiers: 2
 });
@@ -438,6 +444,11 @@ export function benchTiers(type: FurnitureType, written: number | undefined, roo
 /** The depth of the tiers in front of a tiered bench's upper one, together, mm: 0 for a bench of one tier. */
 export function lowerTiersDepth(tiers: number): number {
   return SAUNA_BENCH.lower.slice(0, Math.max(0, tiers - 1)).reduce((sum, depth) => sum + depth, 0);
+}
+
+/** The least DEPTH of a sauna bench with this many tiers, every tier at its least, mm (BENCH_TOO_SHALLOW below it). */
+export function leastBenchDepth(tiers: number): number {
+  return SAUNA_BENCH.upperMin + SAUNA_BENCH.lowerMin * Math.max(0, tiers - 1);
 }
 
 /**
@@ -454,15 +465,22 @@ export function defaultDepth(type: FurnitureType, tiers = 1, kind: { bidetType?:
 
 /**
  * The depth of each tier of a bench DEPTH deep, from the wall out: the lower tiers keep theirs (SAUNA_BENCH.lower) and
- * the upper bench takes the rest. On a bench too shallow for that (BENCH_TOO_SHALLOW), every tier gives way in step.
+ * the upper bench takes the rest. Where that would leave it less than its least, it keeps that and the lower tiers give
+ * way together, down to theirs. On a bench too shallow even for that (BENCH_TOO_SHALLOW), every tier gives way in step.
  */
 export function benchTierDepths(depth: number, tiers: number): number[] {
   if (tiers <= 1) return [depth];
   const lower = SAUNA_BENCH.lower.slice(0, tiers - 1);
+  const { upperMin, lowerMin } = SAUNA_BENCH;
   const rest = depth - lowerTiersDepth(tiers);
-  if (rest >= SAUNA_BENCH.upperMin * 0.6) return [rest, ...lower];
-  const scale = depth / defaultDepth("BENCH", tiers);
-  return [SAUNA_BENCH.upper * scale, ...lower.map((tier) => tier * scale)];
+  if (rest >= upperMin) return [rest, ...lower];
+  const least = leastBenchDepth(tiers);
+  if (depth >= least) {
+    const share = (depth - least) / (upperMin + lowerTiersDepth(tiers) - least);
+    return [upperMin, ...lower.map((tier) => lowerMin + (tier - lowerMin) * share)];
+  }
+  const scale = depth / least;
+  return [upperMin * scale, ...lower.map(() => lowerMin * scale)];
 }
 
 /**
