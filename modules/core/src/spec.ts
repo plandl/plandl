@@ -441,8 +441,8 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   1100-1800mm. Place it from the sofa's wall, PADDING the sofa's PADDING and DEPTH and 300-450mm more:
     SOFA WALL=Living_TOP OFFSET=1m WIDTH=2.2m
     TABLE WALL=Living_TOP OFFSET=1.4m PADDING=1.3m WIDTH=1.4m TYPE=COFFEE
-- DESK TYPE=VANITY is a vanity desk (a dressing table) for make-up or manicure: one line for the desk, the mirror on
-  it and its chair. WIDTH is 800-1200mm, DEPTH, unless written, ${VANITY_DESK.depth}mm. The mirror stands in the middle of its back, facing
+- DESK TYPE=VANITY is a vanity desk (a make-up desk, a dressing table), for a bedroom or a dressing room: one line for
+  the desk, the mirror on it and its chair. WIDTH is 800-1200mm, DEPTH, unless written, ${VANITY_DESK.depth}mm. The mirror stands in the middle of its back, facing
   the chair, ${VANITY_DESK.mirror.width}mm wide (${VANITY_DESK.mirror.share * 100}% of a narrower desk) and ${VANITY_DESK.mirror.bottom} to ${VANITY_DESK.mirror.top}mm up, so write no MIRROR for it. A bathroom vanity is a
   SINK, with a CABINET round it if wanted:
     DESK WALL=Bedroom_TOP OFFSET=3.2m WIDTH=1m TYPE=VANITY
@@ -982,7 +982,7 @@ FURNITURE
   furniture (${TALL_FURNITURE.join(", ")}); low furniture may stand under it.
   A BED keeps its clearance at the foot and on both sides (a single bed on one side); a table all round.
 - BED NIGHTSTANDS=BOTH adds a ${NIGHTSTAND_WIDTH}mm nightstand each side of the headboard, beyond WIDTH. A TABLE seats chairs front and back.
-- DESK TYPE=VANITY is a make-up or manicure desk with its own mirror; a bathroom vanity is a SINK.
+- DESK TYPE=VANITY is a make-up desk (a dressing table) with its own mirror; a bathroom vanity is a SINK.
 
 ROOM TYPES
 TYPE is optional. plandl check holds a typed room to its type's rules; an untyped room gets only geometric checks.

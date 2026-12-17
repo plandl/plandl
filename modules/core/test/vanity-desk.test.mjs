@@ -1,4 +1,4 @@
-// node --test modules/core/test/*.test.mjs (after npm run build) — DESK TYPE=VANITY, a make-up or manicure desk with its own mirror.
+// node --test modules/core/test/*.test.mjs (after npm run build) — DESK TYPE=VANITY, a make-up desk with its own mirror.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -70,15 +70,15 @@ test("a wrong TYPE, and other names for a vanity desk, say what to write", () =>
   const says = (type) => {
     const [[code, message]] = errors(room(`${PLAIN} TYPE=${type}`));
     assert.equal(code, "INVALID_PARAMETER");
-    assert.match(message, /^DESK TYPE takes one value, VANITY: a small desk with its own mirror, for make-up and manicure\./);
+    assert.match(message, /^DESK TYPE takes one value, VANITY: a small desk with its own mirror, for make-up\./);
     return message;
   };
-  for (const type of ["MANICURE", "MAKEUP", "DRESSING_TABLE", "NAIL"]) assert.match(says(type), /manicure\. Write TYPE=VANITY\.$/);
+  for (const type of ["MAKEUP", "MAKE_UP", "DRESSING_TABLE"]) assert.match(says(type), /make-up\. Write TYPE=VANITY\.$/);
   for (const type of ["OFFICE", "WRITING"]) assert.match(says(type), /Leave TYPE out for a desk to work at\.$/);
   assert.match(says("VANTY"), /Did you mean VANITY\?$/);
-  assert.match(says("ROUND"), /manicure\.$/);
-  for (const name of ["VANITY", "VANITY_DESK", "DRESSING_TABLE", "MAKEUP_TABLE", "MANICURE_TABLE", "MANICURE_DESK", "NAIL_DESK"]) {
-    assert.deepEqual(errors(room(VANITY.replace("DESK", name))), [["UNKNOWN_COMMAND", `Unknown command ${name}. Write DESK ... TYPE=VANITY for a make-up or manicure desk with its mirror. The vanity in a bathroom is a SINK.`]]);
+  assert.match(says("ROUND"), /make-up\.$/);
+  for (const name of ["VANITY", "VANITY_DESK", "DRESSING_TABLE", "MAKEUP_TABLE", "MAKEUP_DESK"]) {
+    assert.deepEqual(errors(room(VANITY.replace("DESK", name))), [["UNKNOWN_COMMAND", `Unknown command ${name}. Write DESK ... TYPE=VANITY for a make-up desk with its mirror. The vanity in a bathroom is a SINK.`]]);
   }
   for (const type of ["VANITY", "DRESSING"]) assert.match(errors(room(`TABLE WALL=Bedroom_TOP OFFSET=4m WIDTH=1m TYPE=${type}`))[0][1], /A dressing table is a DESK: write DESK \.\.\. TYPE=VANITY\.$/);
 });
@@ -193,7 +193,7 @@ test("the highlighter colours VANITY as it does other TYPEs, and the specificati
   assert.equal(value(VANITY, "VANITY"), value("TOILET TYPE=SQUAT", "SQUAT"));
   assert.match(PLANDL_SPEC, /^DESK \.\.\. \[TYPE=VANITY\]$/m);
   assert.match(PLANDL_CORE, /^DESK \.\.\. \[TYPE=VANITY\]$/m);
-  assert.match(specSection("furniture").text, /DESK TYPE=VANITY is a vanity desk \(a dressing table\) for make-up or manicure.*\n.*DEPTH, unless written, 450mm/);
+  assert.match(specSection("furniture").text, /DESK TYPE=VANITY is a vanity desk \(a make-up desk, a dressing table\), for a bedroom or a dressing room.*\n.*DEPTH, unless written, 450mm/);
   assert.match(specSection("furniture").text, /500mm wide \(60% of a narrower desk\) and 900 to 1450mm up/);
   assert.match(PLANDL_CORE, /a bathroom vanity is a SINK/);
   assert.match(PLANDL_GUIDE, /The mirror of a DESK TYPE=VANITY hides a MIRROR on the wall behind it/);
