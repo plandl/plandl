@@ -1070,6 +1070,40 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (wall) plan.walls.push(wall);
   }
 
+  /**
+   * The outer edge on the stretch of a grid line beside cell row (or column) `along`: an outer wall, whatever is
+   * outside it, or the open side of a terrace. `side` is +1 when its outer side faces the high end of the axis, and
+   * `reach` how far its outer face is past the grid line. Undefined for an inner wall, two terraces, or no edge.
+   */
+  const outerEdge = (axis: "X" | "Y", line: number, along: number): { side: number; reach: number } | undefined => {
+    const before: [number, number] = axis === "X" ? [line - 1, along] : [along, line - 1];
+    const after: [number, number] = axis === "X" ? [line, along] : [along, line];
+    if (oneSplit(before, after)) return undefined;
+    const low = spaceAtCell(...before, axis === "X" ? "RIGHT" : "TOP");
+    const high = spaceAtCell(...after, axis === "X" ? "LEFT" : "BOTTOM");
+    if (indoor(low) || indoor(high)) return indoor(low) && indoor(high) ? undefined : { side: indoor(low) ? 1 : -1, reach: outsideAt(axis, line) };
+    if (Boolean(low) === Boolean(high)) return undefined;
+    // A terrace's ground: on the grid line at a walkway or a half room's rectangle, and never past the plot.
+    const side = low ? 1 : -1;
+    const [i, j] = low ? after : before;
+    const meets = walkways.some((walkway) => walkway.x[0] <= i && walkway.x[1] > i && walkway.y[0] <= j && walkway.y[1] > j) || spaces.some((space) => space.half && holds(space, i, j));
+    const at = (axis === "X" ? x : y)[line]!;
+    const [from, to] = !plot ? [-Infinity, Infinity] : axis === "X" ? [plot.bounds.minX, plot.bounds.maxX] : [plot.bounds.minY, plot.bounds.maxY];
+    return { side, reach: meets ? 0 : Math.max(0, Math.min(outsideOf(axis, line), side > 0 ? to - at : at - from)) };
+  };
+  /**
+   * Where a column `size` across stands on this axis. On an outer edge its outer face lines up with the edge's, as an
+   * outer wall's does; elsewhere it is centred on the grid line, as an inner wall is. The edge may run from the
+   * crossing either way; edges that face opposite ways (two rooms corner to corner) leave it centred.
+   */
+  const columnCentre = (axis: "X" | "Y", line: number, crossing: number, size: number): number => {
+    const at = (axis === "X" ? x : y)[line]!;
+    const edges = [outerEdge(axis, line, crossing - 1), outerEdge(axis, line, crossing)].filter((edge) => edge !== undefined);
+    const side = edges[0]?.side;
+    if (side === undefined || edges.some((edge) => edge.side !== side)) return at;
+    return at + side * (Math.max(...edges.map((edge) => edge.reach)) - size / 2);
+  };
+
   // COLUMN: where two grid lines cross, one of them bearing.
   const columns: ResolvedColumn[] = [];
   for (const definition of document.definitions) {
@@ -1096,7 +1130,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       );
       continue;
     }
-    columns.push({ x: xIndex, y: yIndex, at, width, depth, ...(definition.shape ? { shape: definition.shape } : {}), outline: columnOutline(at, width, depth, definition.shape === "ROUND"), location: definition.location });
+    const centre = { x: columnCentre("X", xIndex, yIndex, width), y: columnCentre("Y", yIndex, xIndex, depth) };
+    columns.push({ x: xIndex, y: yIndex, at, centre, width, depth, ...(definition.shape ? { shape: definition.shape } : {}), outline: columnOutline(centre, width, depth, definition.shape === "ROUND"), location: definition.location });
   }
   if (columns.length > 0) plan.columns = columns;
 
