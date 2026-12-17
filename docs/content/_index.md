@@ -69,6 +69,8 @@ Chat models draw plans that look right and don't work. Give one PlanDL, and `pla
 <dd><code>https://plandl.com/mcp</code> Checks, draws and saves plans for any app that takes MCP servers, with no account. <a href="docs/ai-agents/#as-a-plugin">Add it as a plugin</a></dd>
 <dt>A chat</dt>
 <dd>Paste in the specification, then whatever the check reports. <a href="docs/chatgpt-claude-floor-plans/">Get a floor plan from ChatGPT or Claude</a></dd>
+<dt>A link to a plan</dt>
+<dd><code>https://plandl.com/p/&lt;id&gt;</code> The plan's text: the id is what follows the # in the link. <a href="https://plandl.com/llms.txt">Change it and save a new version</a></dd>
 <dt>A plan you already have</dt>
 <dd>Find the rooms nobody can reach and the doors that hit the bath. <a href="docs/check-ai-floor-plans/">Check a floor plan an AI made</a></dd>
 <dt>Your own terminal</dt>
