@@ -263,7 +263,7 @@ export const BIDET_TYPES: readonly BidetType[] = ["FLOOR_STANDING", "WALL_HUNG"]
 /** TABLE TYPE: COFFEE, a low table for a sofa, without chairs. A table without TYPE is one to sit at, at its usual height. */
 export type TableType = "COFFEE";
 export const TABLE_TYPES: readonly TableType[] = ["COFFEE"];
-/** DESK TYPE: VANITY, a small desk with a mirror standing on it, for make-up and nails. A desk without TYPE is one to work at. */
+/** DESK TYPE: VANITY, a small desk with a mirror standing on it, for make-up. A desk without TYPE is one to work at. */
 export type DeskType = "VANITY";
 export const DESK_TYPES: readonly DeskType[] = ["VANITY"];
 
