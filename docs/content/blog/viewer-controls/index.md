@@ -115,4 +115,4 @@ The walker is now one function in the package. This viewer and plandl.com's edit
 - **You can't pick a spot to walk in from the keyboard.** Go to **3D** and press **Walk**, and you start in the biggest room.
 - **Old habits.** If you were used to pressing a floor to walk in, you now press **Walk** first.
 
-Links to a view still work as before. The new controls come to [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer) in the first release after 0.9.6, and the docs describe them under [3D view](../../docs/3d-view/) and [Sunlight](../../docs/sunlight/).
+Links to a view still work as before. The new controls come to [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer) in 0.9.7, and the docs describe them under [3D view](../../docs/3d-view/) and [Sunlight](../../docs/sunlight/).
