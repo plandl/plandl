@@ -200,7 +200,7 @@ test("the highlighter colours VANITY as it does other TYPEs, and the specificati
   assert.match(PLANDL_SPEC, /^DESK \.\.\. \[TYPE=VANITY\]$/m);
   assert.match(PLANDL_CORE, /^DESK \.\.\. \[TYPE=VANITY\]$/m);
   assert.match(specSection("furniture").text, /DESK TYPE=VANITY is a vanity desk \(a make-up desk, a dressing table\), for a bedroom or a dressing room.*\n.*DEPTH, unless written, 450mm/);
-  assert.match(specSection("furniture").text, /400mm wide \(at most 60% of WIDTH\) and 900 to 1450mm up/);
+  assert.match(specSection("furniture").text, /400mm wide \(at most 60% of WIDTH\) and 900 to\s+1450mm up/);
   assert.match(PLANDL_CORE, /a bathroom vanity is a SINK/);
   assert.match(PLANDL_GUIDE, /The mirror of a DESK TYPE=VANITY hides a MIRROR on the wall behind it/);
   assert.ok(new TextEncoder().encode(PLANDL_CORE).length <= 15000);
