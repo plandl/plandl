@@ -37,6 +37,7 @@ import {
   SLAB_THICKNESS,
   stairFrame,
   spaceOutline,
+  shaftStacks,
   storeyPlan,
   treadsPerFlight,
   wallPoints,
@@ -49,7 +50,7 @@ import {
   VANITY_DESK,
   vanityMirror
 } from "@plandl/core/internal";
-import type { FurnitureType, Point, ResolvedColumn, ResolvedFurniture, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core/internal";
+import type { FurnitureType, Point, ResolvedColumn, ResolvedFurniture, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedShaft, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core/internal";
 import { headlightPools } from "./car.js";
 import { chairsOf, furnitureParts, LocalFrame, mirrorGlass, vanityGlass, vanityMirrorParts } from "./furniture.js";
 import { anticlockwise, area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
@@ -113,7 +114,9 @@ export type Material =
   | "birch"
   | "mirror"
   | "panel"
-  | "duckboard";
+  | "duckboard"
+  | "brick"
+  | "flame";
 
 /**
  * How the viewer draws a part inside the box of its footprint and heights. Without one it is a plain prism. `rounded`:
@@ -242,6 +245,11 @@ export interface Solid {
   grip?: { footprint: Point[]; bottom: number; top: number };
   /** What the viewer draws in place of the block, as triangles: a pitched roof, or a column's head cut to one. The block stays its extent. */
   surfaces?: Surface[];
+  /**
+   * A fireplace's fire: its flames, which the viewer shows only while it is lit, and where its light comes from, mm.
+   * A click on the fireplace lights it or puts it out.
+   */
+  fire?: { flames: Part[]; light: { x: number; y: number; z: number } };
 }
 
 export interface SceneStorey {
@@ -387,6 +395,17 @@ const OUTSIDE_MATERIAL: Material = "outer-wall";
 /** A window well's concrete floor, how thick, and how far its walls stand up above the ground as a curb, mm. */
 const WELL_FLOOR = 100;
 const WELL_CURB = 100;
+
+/**
+ * A chimney's or vent channel's stack over the roof: its concrete cap, how far the cap stands out past the brick and
+ * how thick it is; a vent's cap raised on corner posts so the air comes out under it; a chimney's clay pot, mm.
+ */
+const STACK_CAP = { over: 40, thickness: 70, raised: 150, pot: 240, potHeight: 400 };
+
+/** A chimney's or vent channel's solids are named for its line: chimney@12, vent@14. */
+function shaftId(shaft: ResolvedShaft): string {
+  return `${shaft.type.toLowerCase()}@${shaft.location.line}`;
+}
 
 /** What each surface of a pitched roof is made of: tiles, a white fascia and soffit, gables and parapets rendered. */
 const ROOF_MATERIALS: Readonly<Record<RoofMaterial, Material>> = {
@@ -898,7 +917,8 @@ const FURNITURE_MATERIALS: Readonly<Record<FurnitureType, Material>> = {
   TREE: "foliage",
   BUSH: "foliage",
   FLOWERS: "foliage",
-  BARBECUE: "appliance"
+  BARBECUE: "appliance",
+  FIREPLACE: "stone"
 };
 
 /** A round plant's outline: a 16-sided polygon inscribed in its square footprint. */
@@ -1641,6 +1661,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         footprint: tidy(solid.footprint),
         ...(solid.parts ? { parts: clean(solid.parts) } : {}),
         ...(solid.open ? { open: clean(solid.open) } : {}),
+        ...(solid.fire ? { fire: { ...solid.fire, flames: clean(solid.fire.flames) } } : {}),
         ...(solid.grip ? { grip: { ...solid.grip, footprint: tidy(solid.grip.footprint) } } : {})
       });
     }
@@ -1888,6 +1909,16 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         const high = Math.max(roof.low, ...head.top.filter((_, k) => k % 3 === 2));
         if (high - roof.low < 1) return;
         add({ id: `column-head:${name}`, kind: "post", material: "wall-top", sides, storey: index, footprint, bottom: roof.low, top: high, surfaces: [{ material: sides, positions: head.sides }, { material: "wall-top", positions: head.top }] });
+      });
+    }
+
+    // Chimneys and vent channels: on each storey they pass, what stands clear of the walls, floor to ceiling. Their
+    // stacks over the roof are added once every storey is in.
+    for (const shaft of part.shafts ?? []) {
+      let footprints = [shaft.footprint];
+      for (const solid of solidHere) footprints = footprints.flatMap((footprint) => subtractConvex(footprint, solid));
+      footprints.filter((footprint) => area(footprint) > 100).forEach((footprint, piece) => {
+        add({ id: `${shaftId(shaft)}:${storey.name ?? ""}${piece > 0 ? `~${piece}` : ""}`, kind: "post", material: "wall-top", sides: "inner-wall", storey: index, footprint, bottom: L, top });
       });
     }
 
@@ -2220,6 +2251,13 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         // The tray's block and the enclosure's: the enclosure's parts draw both.
         add({ id: `furniture${line}:tray`, kind: "furniture", material: "sanitary", storey: index, footprint, bottom: L, top: L + SHOWER_TRAY, parts: [] });
         add({ id: `furniture${line}`, kind: "furniture", material: "glass", storey: index, footprint, bottom: L + SHOWER_TRAY, top: L + height, parts });
+      } else if (item.type === "FIREPLACE") {
+        // Its hearth lies on the floor in front of it, and a stove's flue rises above it and runs back to the wall: the
+        // solid takes them all in, so it is where the reader clicks to light the fire.
+        const xs = parts.flatMap((part) => part.footprint.map((point) => point.x));
+        const ys = parts.flatMap((part) => part.footprint.map((point) => point.y));
+        const all = rectangle(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys));
+        add({ id: `furniture${line}`, kind: "furniture", material: "stone", storey: index, footprint: all, bottom: L, top: Math.max(L + height, ...parts.map((part) => part.top)), parts, ...(looks.fire ? { fire: looks.fire } : {}) });
       } else {
         add({ id: `furniture${line}`, kind: "furniture", material: FURNITURE_MATERIALS[item.type], storey: index, footprint, bottom: L, top: L + height, parts });
       }
@@ -2333,6 +2371,41 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     glows.push({ footprint: spill.footprint, z: deck ? deck.top : -SLAB_THICKNESS, storey: spill.storey, window: spill.window });
   }
 
+  // Each chimney's and vent channel's stack: brick from the ceiling of the last storey it passes up through the roof to
+  // the height the rules ask (core shaftStacks), a little wider than the shaft so its faces never meet a wall's, with a
+  // concrete cap; a chimney's clay pot over its flue, a vent's cap raised on corner posts. Hidden with the roof.
+  for (const stack of shaftStacks(plan, options.roof === false ? false : options.roof ?? {})) {
+    const { shaft } = stack;
+    const last = shaft.storeys?.at(-1) ?? shaft.storey;
+    const at = Math.max(0, storeys.findIndex((storey) => storey.name === last));
+    const base = levels[at + 1]! - SLAB_THICKNESS;
+    const id = shaftId(shaft);
+    const box = (grow: number): Point[] => {
+      const xs = shaft.footprint.map((point) => point.x);
+      const ys = shaft.footprint.map((point) => point.y);
+      return rectangle(Math.min(...xs) - grow, Math.min(...ys) - grow, Math.max(...xs) + grow, Math.max(...ys) + grow);
+    };
+    const stackTop = shaft.type === "CHIMNEY" ? stack.top - STACK_CAP.thickness : stack.top - STACK_CAP.thickness - STACK_CAP.raised;
+    add({ id: `${id}:stack`, kind: "post", material: "brick", storey: at, ceiling: true, footprint: box(10), bottom: base, top: stackTop });
+    add({ id: `${id}:cap`, kind: "post", material: "concrete", storey: at, ceiling: true, footprint: box(STACK_CAP.over), bottom: stack.top - STACK_CAP.thickness, top: stack.top });
+    const fx = shaft.flue.map((point) => point.x);
+    const fy = shaft.flue.map((point) => point.y);
+    const cx = (Math.min(...fx) + Math.max(...fx)) / 2;
+    const cy = (Math.min(...fy) + Math.max(...fy)) / 2;
+    if (shaft.type === "CHIMNEY") {
+      const r = STACK_CAP.pot / 2;
+      const pot = Array.from({ length: 16 }, (_, k) => ({ x: cx + r * Math.cos((k * Math.PI) / 8), y: cy + r * Math.sin((k * Math.PI) / 8) }));
+      add({ id: `${id}:pot`, kind: "post", material: "brick", storey: at, ceiling: true, footprint: pot, bottom: stack.top, top: stack.top + STACK_CAP.potHeight, parts: [{ material: "brick", footprint: pot, bottom: stack.top, top: stack.top + STACK_CAP.potHeight, form: { shape: "round", taper: 0.8 } }] });
+    } else {
+      const corners = box(0);
+      corners.forEach((corner, k) => {
+        const sx = corner.x < cx ? 1 : -1;
+        const sy = corner.y < cy ? 1 : -1;
+        add({ id: `${id}:post:${k}`, kind: "post", material: "concrete", storey: at, ceiling: true, footprint: rectangle(Math.min(corner.x, corner.x + sx * 50), Math.min(corner.y, corner.y + sy * 50), Math.max(corner.x, corner.x + sx * 50), Math.max(corner.y, corner.y + sy * 50)), bottom: stackTop, top: stack.top - STACK_CAP.thickness });
+      });
+    }
+  }
+
   // A wardrobe's leaves open as far as the walls and furniture in front of it let them.
   for (const id of swingLeaves) {
     const at = solids.findIndex((solid) => solid.id === id);
@@ -2370,6 +2443,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         ...(solid.open ? { open: solid.open.map((part) => ({ ...part, footprint: move(part.footprint) })) } : {}),
         ...(solid.hinge ? { hinge: { ...solid.hinge, pivot: move([solid.hinge.pivot])[0]! } } : {}),
         ...(solid.grip ? { grip: { ...solid.grip, footprint: move(solid.grip.footprint) } } : {}),
+        ...(solid.fire ? { fire: { flames: solid.fire.flames.map((part) => ({ ...part, footprint: move(part.footprint) })), light: { ...solid.fire.light, x: solid.fire.light.x + offset.x, y: solid.fire.light.y + offset.y } } } : {}),
         ...(solid.surfaces ? { surfaces: solid.surfaces.map((surface) => ({ ...surface, positions: surface.positions.map((value, k) => (k % 3 === 0 ? value + offset.x : k % 3 === 1 ? value + offset.y : value)) })) } : {})
       });
     }

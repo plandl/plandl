@@ -1,5 +1,5 @@
 import { allSpaces, glassSpans, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
-import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core/internal";
+import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedShaft, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import { AREA_SIZE, DIMENSION_SIZE, labelBox, labelObstacles, NAME_SIZE, placeLabel, textWidth } from "./labels.js";
 import type { Frame } from "./frame.js";
@@ -24,6 +24,28 @@ function pointsAttribute(points: Point[], frame: Frame): string {
     const projected = project(point, frame);
     return `${format(projected.x)},${format(projected.y)}`;
   }).join(" ");
+}
+
+/**
+ * A chimney or a vent channel, cut through as the walls are: a block hatched across, outlined, with its flue a hollow
+ * square in its middle. It is drawn over the wall it stands in, so a shaft in a wall reads as part of it.
+ */
+function shaftSymbol(shaft: ResolvedShaft, frame: Frame): string {
+  const xs = shaft.footprint.map((p) => p.x);
+  const ys = shaft.footprint.map((p) => p.y);
+  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const parts = [polygon(shaft.footprint, frame, 'fill="#cbd5e0" stroke="none"')];
+  // Hatching at 45°: the lines x - y = c that cross the block, cut at its edges.
+  const step = shaft.type === "CHIMNEY" ? 70 : 55;
+  for (let c = minX - maxY + step / 2; c < maxX - minY; c += step) {
+    const from = { x: Math.max(minX, minY + c), y: Math.max(minY, minX - c) };
+    const to = { x: Math.min(maxX, maxY + c), y: Math.min(maxY, maxX - c) };
+    if (to.x - from.x < 1) continue;
+    parts.push(line(from, to, frame, 'stroke="#4a5568" stroke-width="10"'));
+  }
+  parts.push(polygon(shaft.footprint, frame, 'fill="none" stroke="#2d3748" stroke-width="24"'));
+  parts.push(polygon(shaft.flue, frame, `fill="${shaft.type === "CHIMNEY" ? "#4a5568" : "white"}" stroke="#2d3748" stroke-width="16"`));
+  return `<g data-shaft="${shaft.type}">${parts.join("")}</g>`;
 }
 
 function polygon(points: Point[], frame: Frame, attributes: string): string {
@@ -903,6 +925,7 @@ function planPoints(plan: ResolvedPlan, joins: Point[][]): Point[] {
     ...plan.walls.flatMap((wall) => [wall.start, wall.end]),
     ...joins.flat(),
     ...(plan.columns ?? []).flatMap((column) => column.outline),
+    ...(plan.shafts ?? []).flatMap((shaft) => shaft.footprint),
     ...plan.furniture.flatMap((furniture) => furniture.footprint),
     ...plan.openings.flatMap(openingGap),
     ...plan.openings.flatMap((opening) => [...opening.well?.outline ?? [], ...wellWalls(opening).flat()]),
@@ -1217,6 +1240,8 @@ function drawPart(
   }
   // Columns are cut through as the walls are, in the colour of their joins, so one in a wall is part of it.
   for (const column of plan.columns ?? []) output.push(polygon(column.outline, frame, 'fill="#2d3748" stroke="none"'));
+  // Chimneys and vent channels on every storey they rise through: a hatched block over the wall, with its flue.
+  for (const shaft of plan.shafts ?? []) output.push(shaftSymbol(shaft, frame));
   // Stairs go over the openings, so the walking line can start in the doorway it is entered from.
   for (const room of spaces) {
     if (room.stair) output.push(stairSymbol(plan, room, inset, frame, fullArea));

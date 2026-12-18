@@ -856,6 +856,8 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [], [], ["roofs", "coveredTerraces"]),
   section("carports-garages-saunas-pools", "Carports, garages, saunas and pools", "saunas; as add-ons, carports, garages and garage doors, cars, pools; their checks",
     [LANGUAGE.saunas], [GUIDE.saunas], ["cars", "pools"]),
+  section("fireplaces-chimneys", "Fireplaces, chimneys and vent channels", "FIREPLACE against a wall, in a corner or a free-standing stove; CHIMNEY and VENT rising through the storeys and out of the roof; their checks",
+    [], [], ["fireplaces"]),
   section("gardens", "Plots and gardens", "PLOT, fences, GATE, WALKWAY, trees and bushes by TYPE, flowers, barbecues; their checks",
     [], [], ["gardens"]),
   section("sites", "Placing plans (sites)", "PLAN HASH=...: placing house plans on a site",

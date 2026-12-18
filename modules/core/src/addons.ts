@@ -7,6 +7,17 @@ import {
   CARPORT_POST,
   CARPORT_POST_SPACING,
   CARPORT_SOURCE,
+  CHIMNEY_SOURCE,
+  FIREPLACE_CLEARANCE,
+  HEARTH_DEPTH,
+  HEARTH_SIDE,
+  SHAFT_SIZES,
+  STACK_ABOVE_EXIT,
+  STACK_ABOVE_NEAR,
+  STACK_NEAR,
+  STACK_SLENDERNESS,
+  STOVE_PADDING,
+  VENT_ABOVE_ROOF,
   DRIVEWAY_GATE_MIN_WIDTH,
   FENCE_POST_SPACING,
   FURNITURE_CLEARANCES,
@@ -45,7 +56,7 @@ import { BUSH_TYPES, TREE_TYPES, type DOOR_TYPES, type FurnitureType, type RoomT
 // leaves its types out of the main specification's lists. To add one, add an entry here, give its warnings its id in
 // WARNINGS (analyze.ts), and name it in a section of SPEC_SECTIONS (spec.ts).
 
-export type AddonId = "basements" | "roofs" | "coveredTerraces" | "cars" | "pools" | "gardens" | "sites";
+export type AddonId = "basements" | "roofs" | "coveredTerraces" | "fireplaces" | "cars" | "pools" | "gardens" | "sites";
 
 export interface Addon {
   readonly heading: string;
@@ -179,6 +190,45 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   apart from the rooms that roof covers, COVERS with OVER, and a lean-to falling towards the house wall.
 - A carport has a flat roof without a ROOF line; ROOF OVER=Carport gives it another. plandl orient turns DOWN.`,
     sources: [`Covered terraces: ${TERRACE_ROOF_SOURCE}`]
+  },
+
+  fireplaces: {
+    heading: "FIREPLACES, CHIMNEYS AND VENT CHANNELS",
+    lines: [
+      "FIREPLACE WALL=Room_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length] [CORNER=START|END | TYPE=FREESTANDING] [CLEARANCE=length]",
+      "CHIMNEY WALL=Room_SIDE OFFSET=length WIDTH=length [DEPTH=length]",
+      "VENT WALL=Room_SIDE OFFSET=length WIDTH=length [DEPTH=length]"
+    ],
+    text: `- FIREPLACE is furniture: WIDTH along its wall from OFFSET, DEPTH out into the room. It stands against its wall, its fire
+  in the middle of its front. CORNER=START|END stands it in the corner at that end of its wall, its front cut across
+  the corner (DEPTH defaults to WIDTH). TYPE=FREESTANDING is a metal stove on legs, ${STOVE_PADDING}mm off its wall unless PADDING says,
+  its flue pipe rising from its top and running back into the wall. In the 3D view a click lights its fire.
+    FIREPLACE WALL=Living_TOP OFFSET=1.6m WIDTH=1.2m
+    FIREPLACE WALL=Den_LEFT OFFSET=0mm WIDTH=900mm CORNER=START
+    FIREPLACE WALL=Studio_RIGHT OFFSET=2m WIDTH=600mm DEPTH=450mm TYPE=FREESTANDING
+- It keeps ${FIREPLACE_CLEARANCE}mm free in front (CLEARANCE= to change it): the hearth, fireproof floor ${HEARTH_DEPTH}mm deep and ${HEARTH_SIDE}mm past each side,
+  drawn in front of it, and room beyond so nothing that burns stands near the fire.
+- CHIMNEY and VENT are shafts in a wall: a chimney for a fireplace's smoke, a vent channel to draw stale air out of a
+  kitchen, bathroom or WC. Each stands in WALL, WIDTH along it from OFFSET as furniture does, through the whole wall
+  and DEPTH out from its inner face into the room, a chimney breast. Without DEPTH it stands out as far as it needs to
+  be ${SHAFT_SIZES.CHIMNEY.least}mm deep with its wall (a chimney, round a ${SHAFT_SIZES.CHIMNEY.flue}mm flue) or ${SHAFT_SIZES.VENT.least}mm (a vent, round a ${SHAFT_SIZES.VENT.flue}mm flue): ${SHAFT_SIZES.CHIMNEY.least - 100}mm out of a 100mm inner wall,
+  not at all out of a 400mm outer wall. WIDTH is at least that size too.
+    CHIMNEY WALL=Living_TOP OFFSET=2m WIDTH=500mm
+    VENT WALL=Kitchen_TOP OFFSET=0mm WIDTH=300mm
+- A shaft written under a STOREY rises from its floor through every storey above that stands over it, and out of the
+  roof over the last. It is drawn on each of those storeys, a hatched block with its flue, and nothing there may use
+  its place: furniture on it is FURNITURE_OVERLAP, a door, opening or window in it SHAFT_IN_OPENING, a stair through it
+  SHAFT_IN_STAIR, and in a clearance it is CLEARANCE_BLOCKED; each gives the OFFSET that clears it. Rooms above see
+  it in their walls, so write it once, on the lowest storey it starts from.
+- A fireplace's flue joins the CHIMNEY behind it, on its storey or rising from one below: behind the middle of a
+  fireplace or a stove, behind the corner of a corner fireplace. One indoors without one is FIREPLACE_NO_CHIMNEY. A
+  fireplace may stand into its chimney's breast. Each storey's fireplace may use the same chimney.
+- Above the roof a chimney's stack rises ${STACK_ABOVE_EXIT}mm above where it leaves the roof and ${STACK_ABOVE_NEAR}mm above any roof within ${STACK_NEAR / 1000}m of it,
+  whichever is higher; a vent's ${VENT_ABOVE_ROOF}mm. A chimney low on a slope, or beside the wall of a higher storey, needs a tall
+  stack: over ${STACK_SLENDERNESS} times its least width is CHIMNEY_STACK_TALL, which says how high it must go. Put a chimney near
+  the ridge, or make it wider.`,
+    furniture: ["FIREPLACE"],
+    sources: [`Fireplaces and chimneys: ${CHIMNEY_SOURCE}`]
   },
 
   cars: {

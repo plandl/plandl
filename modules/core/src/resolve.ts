@@ -28,8 +28,12 @@ import {
   SHOWER_SHAPE_RULES,
   SOFA_RETURNS,
   WALL_HUNG,
-  WINDOW_CLEARANCE
+  WINDOW_CLEARANCE,
+  FIREPLACE_CLEARANCE,
+  SHAFT_SIZES,
+  STOVE_PADDING
 } from "./defaults.js";
+import { cornerFireplace, flueOf } from "./fireplace.js";
 import { layOutFlights, winderCount } from "./stairs.js";
 import { showerGeometry } from "./shower.js";
 import { tableGeometry } from "./table.js";
@@ -69,6 +73,7 @@ import type {
   ResolvedPlan,
   ResolvedPlot,
   ResolvedRoom,
+  ResolvedShaft,
   ResolvedStorey,
   ResolvedWall,
   ResolvedWalkway,
@@ -1692,14 +1697,16 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       continue;
     }
     const offset = length(definition.offset, `${definition.furnitureType} OFFSET`, diagnostics, true);
-    const padding = definition.padding ? length(definition.padding, `${definition.furnitureType} PADDING`, diagnostics, true) : 0;
+    const padding = definition.padding
+      ? length(definition.padding, `${definition.furnitureType} PADDING`, diagnostics, true)
+      : definition.fireplace?.type === "FREESTANDING" ? STOVE_PADDING : 0;
     const width = length(definition.width, `${definition.furnitureType} WIDTH`, diagnostics);
     const tableShape = definition.furnitureType === "TABLE" ? definition.shape : undefined;
     // A BENCH in a SAUNA has two tiers unless TIERS says otherwise, and its DEPTH covers them all.
     const tiers = benchTiers(definition.furnitureType, definition.tiers, room.roomType);
     const depth = definition.depth
       ? length(definition.depth, `${definition.furnitureType} DEPTH`, diagnostics)
-      : tableShape === "ROUND" || definition.corner || ROUND_PLANTS.includes(definition.furnitureType) ? width : defaultDepth(definition.furnitureType, tiers, definition);
+      : tableShape === "ROUND" || definition.corner || definition.fireplace?.type === "CORNER" || ROUND_PLANTS.includes(definition.furnitureType) ? width : defaultDepth(definition.furnitureType, tiers, definition);
     // A round top is as deep as it is wide; an oval one is longer along its wall than it is deep.
     if (tableShape === "ROUND" && Math.abs(depth - width) > EPSILON) {
       report(diagnostics, "INVALID_PARAMETER", `A ROUND TABLE is WIDTH across both ways, but its DEPTH ${mmText(depth)} differs from its WIDTH ${mmText(width)}. Leave DEPTH out, or write SHAPE=OVAL for a table longer than it is deep.`, definition.location);
@@ -1848,6 +1855,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(definition.bidetType ? { bidetType: definition.bidetType } : {}),
       ...(definition.boxed ? { boxed: true as const } : {}),
       ...(tiers > 1 ? { tiers } : {}),
+      ...(definition.fireplace ? { fireplace: { ...definition.fireplace } } : {}),
       ...(definition.stools ? { stools: { side: definition.stools, count: definition.seats?.value ?? islandSeats(width) } } : {}),
       location: definition.location
     };
@@ -1862,7 +1870,21 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     // the end of the furthest stretch it reaches.
     const reached = fitted ? segment : segments.filter((other) => other.start < alongEnd - EPSILON).reduce((far, other) => other.end > far.end ? other : far, segment);
     const wallLength = reached.end - segment.start;
-    if (definition.enclosure || definition.corner) {
+    if (definition.fireplace?.type === "CORNER") {
+      // A corner fireplace: its front across the corner, and its hearth's clearance square in front of that.
+      const geometry = cornerFireplace(width, depth, definition.fireplace.at);
+      const [origin, alongEnd, , inwardEnd] = footprint as [Point, Point, Point, Point];
+      const toPlan = ({ a, d }: LocalPoint): Point => {
+        const along = geometry.mirrored ? width - a : a;
+        return {
+          x: origin.x + (alongEnd.x - origin.x) * along / width + (inwardEnd.x - origin.x) * d / depth,
+          y: origin.y + (alongEnd.y - origin.y) * along / width + (inwardEnd.y - origin.y) * d / depth
+        };
+      };
+      resolved.outline = geometry.outline.map(toPlan);
+      const clearDepth = override ?? FIREPLACE_CLEARANCE;
+      resolved.clearance = clearDepth === 0 ? [] : [{ where: "FRONT", depth: clearDepth, area: geometry.clearance(clearDepth).map(toPlan) }];
+    } else if (definition.enclosure || definition.corner) {
       // A shaped shower or a corner bath: its outline, and the activity space in front of its entry or its front only.
       if (definition.enclosure) resolved.enclosure = { ...definition.enclosure };
       if (definition.corner) resolved.corner = { ...definition.corner };
@@ -1895,6 +1917,85 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     plan.furniture.push(resolved);
   }
   singleBedSides(plan.furniture, singles);
+
+  // CHIMNEY and VENT: a shaft in a room's wall, WIDTH along it from OFFSET as furniture is, through the whole wall and
+  // DEPTH out from its inner face into the room. Without DEPTH it stands out as far as it needs to be its type's least
+  // size deep, its wall counted: not at all from a thick outer wall.
+  const shafts: ResolvedShaft[] = [];
+  for (const definition of document.definitions) {
+    if (definition.kind !== "shaft") continue;
+    const what = definition.shaftType;
+    const match = definition.wall.match(/^(.*)_(TOP|BOTTOM|LEFT|RIGHT)$/);
+    if (!match || !match[1]) {
+      report(diagnostics, "INVALID_WALL_REFERENCE", wallReferenceMessage(definition.wall), definition.location);
+      continue;
+    }
+    const roomName = match[1];
+    const side = match[2] as WallSide;
+    const room = spaceByName.get(roomName);
+    if (!room) {
+      if (!wrongStorey(roomName, definition.location)) report(diagnostics, "UNKNOWN_FURNITURE_WALL", `Unknown room wall ${definition.wall}.${didYouMean(roomName, spaceByName.keys()).replace(/\?$/, `_${side}?`)}`, definition.location);
+      continue;
+    }
+    if (room.type !== "ROOM") {
+      report(diagnostics, "INVALID_WALL_REFERENCE", `A ${what} stands in a wall of a ROOM, and ${roomName} is a ${room.type.toLowerCase()}. Put it in the wall of a room beside it.`, definition.location);
+      continue;
+    }
+    const offset = length(definition.offset, `${what} OFFSET`, diagnostics, true);
+    const width = length(definition.width, `${what} WIDTH`, diagnostics);
+    const least = SHAFT_SIZES[what].least;
+    if (width < least - EPSILON) {
+      report(diagnostics, "INVALID_PARAMETER", `A ${what} is at least ${mmText(least)} wide, to hold its ${mmText(SHAFT_SIZES[what].flue)} flue in its walls, and this one is ${mmText(width)}. Make WIDTH at least ${mmText(least)}.`, definition.location);
+      continue;
+    }
+    const segments = segmentsFor(descendants(roomName), side);
+    const placed = placeOnWall(segments, offset, width);
+    if (!placed) {
+      const lengths = segments.map((segment) => segment.end - segment.start);
+      const fix = lengths.length === 1
+        ? ` ${definition.wall} is ${mmText(lengths[0]!)} long: make OFFSET at most ${mmText(Math.max(0, lengths[0]! - width))}.`
+        : lengths.length > 1 ? ` ${definition.wall} runs in stretches ${lengths.map(mmText).join(", ")} long, and a shaft stands on one of them.` : "";
+      report(diagnostics, "FURNITURE_OUTSIDE_WALL", `${what} does not fit on ${definition.wall} at OFFSET ${definition.offset.raw}.${fix}`, definition.location);
+      continue;
+    }
+    const { segment } = placed;
+    const alongStart = segment.start + placed.localOffset;
+    const alongEnd = alongStart + width;
+    const horizontal = side === "BOTTOM" || side === "TOP";
+    const inward = side === "BOTTOM" || side === "LEFT" ? 1 : -1;
+    // The wall it stands in: the one on its grid line that runs along most of it.
+    let wallThickness = 0;
+    let best = 0;
+    for (const wall of plan.walls) {
+      const onLine = horizontal
+        ? Math.abs(wall.start.y - segment.centerFixed) < 1 && Math.abs(wall.end.y - segment.centerFixed) < 1
+        : Math.abs(wall.start.x - segment.centerFixed) < 1 && Math.abs(wall.end.x - segment.centerFixed) < 1;
+      if (!onLine || wall.thickness <= 0) continue;
+      const [a, b] = horizontal ? [wall.start.x, wall.end.x] : [wall.start.y, wall.end.y];
+      const shared = Math.min(Math.max(a, b), alongEnd) - Math.max(Math.min(a, b), alongStart);
+      if (shared > best + EPSILON) {
+        best = shared;
+        wallThickness = wall.thickness;
+      }
+    }
+    const depth = definition.depth ? length(definition.depth, `${what} DEPTH`, diagnostics, true) : Math.max(0, least - wallThickness);
+    if (wallThickness + depth < least - EPSILON) {
+      report(diagnostics, "INVALID_PARAMETER", `A ${what} is at least ${mmText(least)} deep with its wall, and the wall ${definition.wall} is ${mmText(wallThickness)} thick. Make DEPTH at least ${mmText(least - wallThickness)}, or leave it out.`, definition.location);
+      continue;
+    }
+    if (depth > segment.availableDepth + EPSILON) {
+      report(diagnostics, "FURNITURE_OUTSIDE_ROOM", `${what} on ${definition.wall} stands ${mmText(depth)} out into ${roomName}, which is ${mmText(segment.availableDepth)} across there. Make DEPTH at most ${mmText(segment.availableDepth)}.`, definition.location);
+      continue;
+    }
+    const far = segment.fixed - inward * wallThickness;
+    const near = segment.fixed + inward * depth;
+    const [low, high] = [Math.min(far, near), Math.max(far, near)];
+    const footprint = horizontal
+      ? [{ x: alongStart, y: low }, { x: alongEnd, y: low }, { x: alongEnd, y: high }, { x: alongStart, y: high }]
+      : [{ x: low, y: alongStart }, { x: high, y: alongStart }, { x: high, y: alongEnd }, { x: low, y: alongEnd }];
+    shafts.push({ type: what, wall: definition.wall, room: roomName, side, offset, width, depth, wallThickness, footprint, flue: flueOf(what, footprint), location: definition.location });
+  }
+  if (shafts.length > 0) plan.shafts = shafts;
   // A SINK or COOKTOP wholly inside a CABINET or ISLAND is set into its worktop. The floor in front of the unit serves
   // it; where the unit keeps less than it needs, it keeps its own strip, from the unit's edge.
   for (const item of plan.furniture) {
@@ -2472,7 +2573,7 @@ function fallsToOpen(members: ResolvedRoom[], down: WallSide): boolean {
 }
 
 const SPACE_KINDS = new Set(["room", "terrace", "stair", "void", "plot"]);
-const STOREY_KINDS = new Set(["room", "terrace", "stair", "void", "opening", "furniture", "plot", "gate", "walkway", "roof", "column"]);
+const STOREY_KINDS = new Set(["room", "terrace", "stair", "void", "opening", "furniture", "plot", "gate", "walkway", "roof", "column", "shaft"]);
 
 function hasErrors(diagnostics: Diagnostic[]): boolean {
   return diagnostics.some((diagnostic) => diagnostic.severity === "error");
@@ -2655,6 +2756,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     tag(layout.connections, plan.connections);
     if (layout.roofs) tag(layout.roofs, (plan.roofs ??= []));
     if (layout.columns) tag(layout.columns, (plan.columns ??= []));
+    if (layout.shafts) tag(layout.shafts, (plan.shafts ??= []));
     const definition = storeyDefinitions[index]!;
     const area = layout.rooms.filter((room) => room.compound === room.name).reduce((sum, room) => sum + room.area, 0)
       + layout.stairs.filter((stair) => stair.stair?.part === "BOTTOM").reduce((sum, stair) => sum + stair.area, 0)
@@ -2673,6 +2775,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     elevation += heights[index]!;
   });
   markDrops(plan);
+  riseShafts(plan);
   plan.totalArea = plan.storeys!.reduce((sum, storey) => sum + storey.area, 0);
   const ground = layouts[groundIndex]!;
   if (ground.plot) plan.plot = ground.plot;
@@ -2701,6 +2804,31 @@ function markDrops(plan: ResolvedPlan): void {
     for (const door of doors) door.drop = true;
     return doors.length === 0;
   });
+}
+
+/**
+ * The storeys each CHIMNEY and VENT rises through: its own, then each storey above while that storey stands over it,
+ * a room, stair or void of it, or their walls, round the middle of the shaft. It leaves the roof over the last.
+ */
+function riseShafts(plan: ResolvedPlan): void {
+  const storeys = plan.storeys ?? [];
+  const reach = plan.defaults.outerThickness;
+  for (const shaft of plan.shafts ?? []) {
+    const xs = shaft.footprint.map((corner) => corner.x);
+    const ys = shaft.footprint.map((corner) => corner.y);
+    const middle = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+    const start = storeys.findIndex((storey) => storey.name === shaft.storey);
+    const passes = [shaft.storey!];
+    for (let index = start + 1; index < storeys.length; index += 1) {
+      const name = storeys[index]!.name;
+      const over = [...plan.rooms, ...plan.stairs, ...plan.voids].some((space) => space.storey === name
+        && middle.x >= space.bounds.minX - reach && middle.x <= space.bounds.maxX + reach && middle.y >= space.bounds.minY - reach && middle.y <= space.bounds.maxY + reach
+        && (middle.x >= space.bounds.minX && middle.x <= space.bounds.maxX || middle.y >= space.bounds.minY && middle.y <= space.bounds.maxY));
+      if (!over) break;
+      passes.push(name);
+    }
+    shaft.storeys = passes;
+  }
 }
 
 function diagnosticKey(diagnostic: Diagnostic): string {
