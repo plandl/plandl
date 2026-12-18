@@ -2,6 +2,7 @@ import { WELL_MARGIN, WELL_PROJECTION, WELL_WALL } from "./defaults.js";
 import { GROUND_LEVEL, openingHeights, windowGlass } from "./heights.js";
 import { isDiagonal, openingInward, spaceOutline } from "./half.js";
 import { anticlockwise, area, clipConvex } from "./polygons.js";
+import { offsetRings, unionOutline } from "./skeleton.js";
 import { allSpaces, groundStorey, storeyPlan } from "./storeys.js";
 import { OUTSIDE } from "./types.js";
 import type { Diagnostic, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, StoreyDefinition } from "./types.js";
@@ -51,20 +52,12 @@ function hostWalls(plan: ResolvedPlan, opening: ResolvedOpening): ResolvedWall[]
  * Its floor is at the sill, the storey's floor for a TALL window.
  */
 export function wellOf(opening: ResolvedOpening, storey: { elevation: number; height: number }): { outline: Point[]; floor: number; depth: number } {
-  const inward = openingInward(opening);
-  const out = { x: -inward.x, y: -inward.y };
-  const length = Math.hypot(opening.end.x - opening.start.x, opening.end.y - opening.start.y);
-  const along = { x: (opening.end.x - opening.start.x) / length, y: (opening.end.y - opening.start.y) / length };
-  const at = (point: Point, past: number, outward: number): Point => ({
-    x: Math.round(point.x + along.x * past + out.x * outward),
-    y: Math.round(point.y + along.y * past + out.y * outward)
-  });
-  const face = opening.faces.outside;
+  const { at, length, face } = wellFrame(opening);
   const outline = anticlockwise([
-    at(opening.start, -WELL_MARGIN, face),
-    at(opening.end, WELL_MARGIN, face),
-    at(opening.end, WELL_MARGIN, face + WELL_PROJECTION),
-    at(opening.start, -WELL_MARGIN, face + WELL_PROJECTION)
+    at(-WELL_MARGIN, face),
+    at(length + WELL_MARGIN, face),
+    at(length + WELL_MARGIN, face + WELL_PROJECTION),
+    at(-WELL_MARGIN, face + WELL_PROJECTION)
   ]);
   const floor = storey.elevation + windowGlass(opening, openingHeights(storey.height, true)).sill;
   return { outline, floor, depth: GROUND_LEVEL - floor };
@@ -76,22 +69,50 @@ export function wellOf(opening: ResolvedOpening, storey: { elevation: number; he
  */
 export function wellWalls(opening: ResolvedOpening): Point[][] {
   if (!opening.well) return [];
+  const { at, length, face } = wellFrame(opening);
+  const far = face + WELL_PROJECTION;
+  const box = (a: number, b: number, c: number, d: number): Point[] => anticlockwise([at(a, c), at(b, c), at(b, d), at(a, d)]);
+  return [
+    box(-WELL_MARGIN - WELL_WALL, -WELL_MARGIN, face, far),
+    box(length + WELL_MARGIN, length + WELL_MARGIN + WELL_WALL, face, far),
+    box(-WELL_MARGIN - WELL_WALL, length + WELL_MARGIN + WELL_WALL, far, far + WELL_WALL)
+  ];
+}
+
+/** Points by a window: `past` along its wall from its start, `outward` out from the wall's grid line. */
+function wellFrame(opening: ResolvedOpening): { at: (past: number, outward: number) => Point; length: number; face: number } {
   const inward = openingInward(opening);
-  const out = { x: -inward.x, y: -inward.y };
   const length = Math.hypot(opening.end.x - opening.start.x, opening.end.y - opening.start.y);
   const along = { x: (opening.end.x - opening.start.x) / length, y: (opening.end.y - opening.start.y) / length };
-  const at = (point: Point, past: number, outward: number): Point => ({
-    x: Math.round(point.x + along.x * past + out.x * outward),
-    y: Math.round(point.y + along.y * past + out.y * outward)
+  const at = (past: number, outward: number): Point => ({
+    x: Math.round(opening.start.x + along.x * past - inward.x * outward),
+    y: Math.round(opening.start.y + along.y * past - inward.y * outward)
   });
-  const face = opening.faces.outside;
-  const far = face + WELL_PROJECTION;
-  const box = (from: Point, a: number, b: number, c: number, d: number): Point[] => anticlockwise([at(from, a, c), at(from, b, c), at(from, b, d), at(from, a, d)]);
-  return [
-    box(opening.start, -WELL_MARGIN - WELL_WALL, -WELL_MARGIN, face, far),
-    box(opening.end, WELL_MARGIN, WELL_MARGIN + WELL_WALL, face, far),
-    box(opening.start, -WELL_MARGIN - WELL_WALL, length + WELL_MARGIN + WELL_WALL, far, far + WELL_WALL)
-  ];
+  return { at, length, face: opening.faces.outside };
+}
+
+/**
+ * Where the ground is dug away over a plan's basements, for the 3D model: the storey just below the ground storey out
+ * to its outer walls' faces, and each window well with its retaining walls, from `gap` out from the wall's face so the
+ * holes do not touch. Anticlockwise rings, plan millimetres; none for a plan without basements.
+ */
+export function groundHoles(plan: ResolvedPlan, gap = 5): Point[][] {
+  const storeys = plan.storeys ?? [];
+  const ground = groundStorey(plan);
+  const index = ground ? storeys.indexOf(ground) : -1;
+  if (index <= 0) return [];
+  const part = storeyPlan(plan, storeys[index - 1]!.name);
+  const spaces = allSpaces(part).filter((space) => space.type !== "TERRACE");
+  const rings = unionOutline(spaces.map(spaceOutline));
+  const reach = Math.max(0, ...part.walls.filter((wall) => wall.type === "OUTER").map((wall) => wall.outside));
+  const footprint = offsetRings(rings, rings.map((ring) => ring.map(() => reach)));
+  const wells = part.openings.filter((opening) => opening.well).map((opening) => {
+    const { at, length, face } = wellFrame(opening);
+    const far = face + WELL_PROJECTION + WELL_WALL;
+    const [a, b] = [-WELL_MARGIN - WELL_WALL, length + WELL_MARGIN + WELL_WALL];
+    return anticlockwise([at(a, face + gap), at(b, face + gap), at(b, far), at(a, far)]);
+  });
+  return [...footprint, ...wells];
 }
 
 /** How much of a convex polygon lies in a space, mm². */

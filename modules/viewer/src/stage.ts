@@ -15,7 +15,7 @@ import { menuItem, menuSection, placeMenu } from "./menu.js";
 import { createSunPanel } from "./sun-panel.js";
 import { FullscreenToggle } from "./fullscreen.js";
 import { storeyChoices, storeyIndex } from "./storey-picker.js";
-import { onlyHouse, walkHouses, walkStoreys } from "./walk-choices.js";
+import { groundIndex, onlyHouse, walkHouses, walkStoreys } from "./walk-choices.js";
 import { connectWalkPress } from "./walk-press.js";
 import type { WalkPress, WalkSpot } from "./walk-press.js";
 import { WALK_HINT } from "./walker.js";
@@ -343,7 +343,7 @@ export class PlanStage {
       this.pendingStart = true;
       return;
     }
-    this.walkInto(onlyHouse(this.plan), this.look === "top" ? this.storey ?? 0 : 0);
+    this.walkInto(onlyHouse(this.plan), this.look === "top" ? this.storey ?? groundIndex(this.plan) : groundIndex(this.plan));
   }
 
   /**
@@ -353,7 +353,7 @@ export class PlanStage {
   private walkInto(house: string | undefined, storey: number): void {
     if (!this.viewer || !this.plan) return;
     const storeys = walkStoreys(this.plan, house);
-    const level = storeys.length > 0 ? (storey < storeys.length ? storey : 0) : storey;
+    const level = storeys.length > 0 ? (storeys.some((choice) => choice.index === storey) ? storey : groundIndex(this.plan)) : storey;
     this.viewer.startWalk(level, house);
     this.walkHouse = house ?? this.viewer.walkingHouse;
     this.walkStorey = level;

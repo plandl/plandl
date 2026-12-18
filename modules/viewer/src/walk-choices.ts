@@ -33,12 +33,22 @@ export function onlyHouse(plan: ResolvedPlan): string | undefined {
 
 /**
  * The storeys to walk on, lowest first, by their labels: of the house named on a site (or its only house), or of the
- * plan itself. None when there are fewer than two, or on a site whose house is not named.
+ * plan itself. None when there are fewer than two, or on a site whose house is not named. On a site a house's storeys
+ * count from its ground storey, as the site's model has them, and its basements are left out.
  */
 export function walkStoreys(plan: ResolvedPlan, house?: string): WalkStorey[] {
   const placed = plan.plans ?? [];
-  const storeys = placed.length > 0 ? placed.find((placement) => placement.name === (house ?? onlyHouse(plan)))?.plan.storeys ?? [] : plan.storeys ?? [];
-  return storeys.length > 1 ? storeys.map((storey, index) => ({ index, label: storey.label ?? storey.name })) : [];
+  const child = placed.length > 0 ? placed.find((placement) => placement.name === (house ?? onlyHouse(plan)))?.plan : undefined;
+  const storeys = child?.storeys ?? (placed.length > 0 ? [] : plan.storeys ?? []);
+  const shift = child ? groundIndex(child) : 0;
+  const choices = storeys.map((storey, index) => ({ index: index - shift, label: storey.label ?? storey.name })).filter((choice) => choice.index >= 0);
+  return choices.length > 1 ? choices : [];
+}
+
+/** The index of a plan's ground storey, the first after its basements; 0 on a site, whose houses stand on its ground. */
+export function groundIndex(plan: ResolvedPlan): number {
+  if ((plan.plans ?? []).length > 0) return 0;
+  return Math.max(0, (plan.storeys ?? []).findIndex((storey) => !storey.basement));
 }
 
 /** Whether Walk asks first: there are houses, or storeys, to choose from. */

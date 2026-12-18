@@ -1,5 +1,6 @@
-import { Color, MeshStandardMaterial } from "three";
-import type { Texture } from "three";
+import { Color, MeshStandardMaterial, Path, PlaneGeometry, Shape, ShapeGeometry } from "three";
+import type { BufferGeometry, Texture } from "three";
+import type { Point } from "@plandl/core/internal";
 
 // The land round the model: grass (textures.ts) out to the horizon. Two things keep it from looking like a tiled
 // carpet: broad patches of lighter, darker and yellower grass, tens of metres across, worked out in the shader from
@@ -12,6 +13,33 @@ export const GROUND_REACH = 450;
 export const GRASS_SIZE = 2;
 /** Where the haze starts and where it hides the ground, in metres from the camera. */
 const HAZE = { near: 60, far: 440 };
+
+/**
+ * The ground's shape, a square one unit across that the viewer scales to 2 × GROUND_REACH and centres on `centre`
+ * (metres): a plain square, or one with holes where it is dug away over a basement and its window wells (plan
+ * millimetres). Its texture coordinates run from 0 to 1 across it either way.
+ */
+export function groundGeometry(holes: readonly (readonly Point[])[] = [], centre: { x: number; y: number } = { x: 0, y: 0 }): BufferGeometry {
+  if (holes.length === 0) return new PlaneGeometry(1, 1);
+  const unit = (point: Point): [number, number] => [(point.x / 1000 - centre.x) / (2 * GROUND_REACH), (point.y / 1000 - centre.y) / (2 * GROUND_REACH)];
+  const shape = new Shape();
+  shape.moveTo(-0.5, -0.5);
+  shape.lineTo(0.5, -0.5);
+  shape.lineTo(0.5, 0.5);
+  shape.lineTo(-0.5, 0.5);
+  shape.closePath();
+  for (const ring of holes) {
+    const path = new Path();
+    ring.forEach((point, index) => (index === 0 ? path.moveTo(...unit(point)) : path.lineTo(...unit(point))));
+    path.closePath();
+    shape.holes.push(path);
+  }
+  const geometry = new ShapeGeometry(shape);
+  const uv = geometry.getAttribute("uv");
+  for (let index = 0; index < uv.count; index += 1) uv.setXY(index, uv.getX(index) + 0.5, uv.getY(index) + 0.5);
+  geometry.computeVertexNormals();
+  return geometry;
+}
 
 export class GroundMaterial extends MeshStandardMaterial {
   private readonly haze = { value: new Color("#dbe8f4") };

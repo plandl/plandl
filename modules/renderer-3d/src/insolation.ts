@@ -44,10 +44,10 @@ export function sunPatches(plan: ResolvedPlan, position: { azimuth: number; alti
   const reach = 1 / Math.tan((position.altitude * Math.PI) / 180);
   const flat = Math.hypot(sun.x, sun.y);
   const travel = flat > EPSILON ? { x: -sun.x / flat, y: -sun.y / flat } : { x: 0, y: 0 };
-  const parts = plan.storeys ? plan.storeys.map((storey) => ({ name: storey.name as string | undefined, height: storey.height, part: storeyPlan(plan, storey.name) })) : [{ name: undefined, height: DEFAULT_STOREY_HEIGHT, part: plan }];
+  const parts = plan.storeys ? plan.storeys.map((storey) => ({ name: storey.name as string | undefined, height: storey.height, basement: storey.basement === true, part: storeyPlan(plan, storey.name) })) : [{ name: undefined, height: DEFAULT_STOREY_HEIGHT, basement: false, part: plan }];
   const patches: SunPatch[] = [];
-  for (const { name, height, part } of parts) {
-    const heights = openingHeights(height);
+  for (const { name, height, basement, part } of parts) {
+    const heights = openingHeights(height, basement);
     const interior = allSpaces(part).filter((space) => INTERIOR.has(space.type));
     const seen = new Set<string>();
     for (const opening of part.openings) {

@@ -202,9 +202,19 @@ export class WalkWorld {
     return inside(solid.footprint, x, y) || distanceToEdges(solid.footprint, x, y) < BODY_RADIUS;
   }
 
-  /** The height of the floor under a point that can be reached from feet at `z`: the highest top no more than a step up. */
+  /** The storey (index, lowest first) at the ground, after any basements. */
+  get groundStorey(): number {
+    return this.scene.groundStorey ?? 0;
+  }
+
+  /**
+   * The height of the floor under a point that can be reached from feet at `z`: the highest top no more than a step up.
+   * The ground counts from above it, where it is not dug away over a basement or a window well; -Infinity where nothing
+   * is under the point.
+   */
   floorAt(x: number, y: number, z: number): number {
-    let floor = this.scene.ground;
+    const dug = this.scene.groundHoles?.some((ring) => inside(ring, x, y)) ?? false;
+    let floor = dug || z + STEP_UP < this.scene.ground ? -Infinity : this.scene.ground;
     for (const block of this.fixed) {
       const { solid } = block;
       if (solid.material === "water" || solid.material === "glass" || solid.material === "railing") continue;
@@ -380,7 +390,7 @@ export class WalkWorld {
    * without it, the most open spot among its houses' rooms on that storey, so in the biggest. Undefined when the
    * storey has nowhere to stand, or the plan named has nothing on it.
    */
-  start(storey = 0, plan?: string): Walker | undefined {
+  start(storey = this.groundStorey, plan?: string): Walker | undefined {
     const elevation = this.scene.storeys[storey]?.elevation;
     if (elevation === undefined) return undefined;
     // A storey's floor slabs, in the placed plan named if any. On a site each placed plan's stand at its own storey's
@@ -445,7 +455,7 @@ export class WalkWorld {
    * (openGround). The height of the floor stood on, or undefined where there is no such floor (outside the plot, the
    * site or the yard, over a void, off the storey) or something stands in the way.
    */
-  standAt(x: number, y: number, storey = 0, ground: readonly Point[] | undefined = this.openGround): number | undefined {
+  standAt(x: number, y: number, storey = this.groundStorey, ground: readonly Point[] | undefined = this.openGround): number | undefined {
     if (this.scene.storeys[storey] === undefined || !this.inYard(x, y)) return undefined;
     let top: number | undefined;
     for (const solid of this.scene.solids) {
@@ -458,7 +468,7 @@ export class WalkWorld {
     const step = (from: number): Solid | undefined => this.steps().find((solid) => solid.storey === from && inside(solid.footprint, x, y));
     const stair = step(storey) ?? (top === undefined ? step(storey - 1) : undefined);
     if (stair) top = stair.top;
-    if (top === undefined && storey === 0 && ground && inside(ground, x, y)) top = this.scene.ground;
+    if (top === undefined && storey === this.groundStorey && ground && inside(ground, x, y)) top = this.scene.ground;
     if (top === undefined) return undefined;
     const floor = this.floorAt(x, y, top);
     if (floor < top - STEP_DOWN || this.blocked(x, y, floor)) return undefined;
@@ -499,11 +509,11 @@ export class WalkWorld {
     try {
       const entrances = this.entrances(plan);
       // The house's bottom side: where nothing else will do.
-      const solids = this.scene.solids.filter((solid) => (solid.kind === "wall" || solid.kind === "slab") && solid.storey === 0
+      const solids = this.scene.solids.filter((solid) => (solid.kind === "wall" || solid.kind === "slab") && solid.storey === this.groundStorey
         && !/(^|\/)plot:/.test(solid.id) && (plan === undefined || solid.id.startsWith(`${plan}/`)));
       const xs = solids.flatMap((solid) => solid.footprint.map((point) => point.x));
       const ys = solids.flatMap((solid) => solid.footprint.map((point) => point.y));
-      const z = this.scene.storeys[0]?.elevation ?? 0;
+      const z = this.scene.storeys[this.groundStorey]?.elevation ?? 0;
       const front: Entrance | undefined = solids.length === 0 ? undefined
         : { id: "", x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.min(...ys), z, out: { x: 0, y: -1 }, width: Math.max(...xs) - Math.min(...xs), rank: 0 };
       for (const ground of [this.land(), this.yardOutline()]) {
@@ -536,11 +546,11 @@ export class WalkWorld {
       for (const aside of [0, 500, -500, 1000, -1000]) {
         const x = entrance.x + out.x * distance - out.y * aside;
         const y = entrance.y + out.y * distance + out.x * aside;
-        const z = this.standAt(x, y, 0, ground);
+        const z = this.standAt(x, y, this.groundStorey, ground);
         if (z === undefined || z > entrance.z + STEP_UP || z < entrance.z - STEP_DOWN || !this.outdoors(x, y, z)) continue;
         // Well on that ground, not at its edge: not in a gate, nor on the brink of a terrace.
         const reach = 2 * BODY_RADIUS;
-        if (![[reach, 0], [-reach, 0], [0, reach], [0, -reach]].every(([ax, ay]) => this.standAt(x + ax!, y + ay!, 0, ground) === z)) continue;
+        if (![[reach, 0], [-reach, 0], [0, reach], [0, -reach]].every(([ax, ay]) => this.standAt(x + ax!, y + ay!, this.groundStorey, ground) === z)) continue;
         // Walking from there to just outside the doorway, nothing stops you (a wall, a fence, a terrace's edge).
         if (through) {
           const near = { x: entrance.x + out.x * (BODY_RADIUS + 400), y: entrance.y + out.y * (BODY_RADIUS + 400) };

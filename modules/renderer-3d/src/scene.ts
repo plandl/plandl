@@ -26,6 +26,9 @@ import {
   POOL_WATER_DROP,
   spaceContains,
   furnitureHeight,
+  GROUND_LEVEL,
+  groundHoles,
+  wellWalls,
   TREE_FORMS,
   TREE_TRUNK,
   treeType,
@@ -247,6 +250,8 @@ export interface SceneStorey {
   label?: string;
   elevation: number;
   height: number;
+  /** True for a basement, below the ground (STOREY BASEMENT=TRUE). */
+  basement?: true;
 }
 
 /** A value the plan does not state, which the model assumes. */
@@ -341,8 +346,15 @@ export interface Scene3D {
   mirrors: MirrorGlass[];
   /** The pools of light cars' headlights throw on the floor ahead of them, for the night. */
   beams: Beam[];
-  /** The ground: a plane at this height, under the first storey's floor slab. */
+  /** The ground: a plane at this height, under the ground storey's floor slab. */
   ground: number;
+  /**
+   * The storey (index, lowest first) whose floor is at the ground, where the ground is walked on: the first storey
+   * after the basements. Omitted when it is the first storey, as in a plan without basements.
+   */
+  groundStorey?: number;
+  /** Where the ground is dug away, over the basement and its window wells: rings, plan millimetres. Omitted when none. */
+  groundHoles?: Point[][];
   /** The ways in from outside, the most fitting first (Entrance.rank), then in the order the plan writes them. */
   entrances: Entrance[];
   bounds: { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } };
@@ -350,6 +362,10 @@ export interface Scene3D {
 }
 
 const OUTSIDE_MATERIAL: Material = "outer-wall";
+
+/** A window well's concrete floor, how thick, and how far its walls stand up above the ground as a curb, mm. */
+const WELL_FLOOR = 100;
+const WELL_CURB = 100;
 
 /** What each surface of a pitched roof is made of: tiles, a white fascia and soffit, gables and parapets rendered. */
 const ROOF_MATERIALS: Readonly<Record<RoofMaterial, Material>> = {
@@ -489,6 +505,7 @@ function storeysOf(plan: ResolvedPlan): Array<SceneStorey & { part: ResolvedPlan
     ...(storey.label ? { label: storey.label } : {}),
     elevation: storey.elevation,
     height: storey.height,
+    ...(storey.basement ? { basement: true as const } : {}),
     part: storeyPlan(plan, storey.name)
   }));
 }
@@ -1455,6 +1472,8 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
   if (!plan.grid) throw new Error("Cannot build a 3D model of a plan without a grid.");
   const storeys = storeysOf(plan);
   const occupancy = storeys.map((storey) => occupancyOf(plan, storey.part));
+  // The storey at the ground, after the basements: where the plot, the window light outside and the ways in are.
+  const groundIndex = Math.max(0, storeys.findIndex((storey) => !storey.basement));
   const grid = plan.grid;
   const levels = [...storeys.map((storey) => storey.elevation), storeys.at(-1)!.elevation + storeys.at(-1)!.height];
   const solids: Solid[] = [];
@@ -1625,7 +1644,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
   storeys.forEach((storey, index) => {
     const L = storey.elevation;
     const top = levels[index + 1]! - SLAB_THICKNESS;
-    const heights = openingHeights(storey.height);
+    const heights = openingHeights(storey.height, storey.basement === true);
     const part = storey.part;
     const openings = part.openings;
 
@@ -1761,7 +1780,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         // Filled by its doors, it has glass only over them, if any.
         const filled = opening.doors !== undefined && glassSpans(opening).length === 0;
         const fanlight = opening.doors !== undefined && glass.head - heights.door >= MIN_FANLIGHT;
-        if (index === 0 && (!filled || fanlight)) spills.push({ footprint: frame(width + GLOW_SPREAD, -GLOW_SPREAD, -opening.faces.outside - 20, -opening.faces.outside - 20 - GLOW_DEPTH), storey: index, window: `window${line}${filled ? ":over" : ""}`, floor: L });
+        if (index === groundIndex && (!filled || fanlight)) spills.push({ footprint: frame(width + GLOW_SPREAD, -GLOW_SPREAD, -opening.faces.outside - 20, -opening.faces.outside - 20 - GLOW_DEPTH), storey: index, window: `window${line}${filled ? ":over" : ""}`, floor: L });
         if (opening.leaves) {
           for (const solid of frenchWindow(opening, part, frame, width, middle, glass.head, L, `window${line}`)) add({ ...solid, storey: index });
         } else {
@@ -1838,7 +1857,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         // The house's light falls out through a glass door as through a window; one in a window shares the window's, unless
         // it fills the window.
         const shares = window !== undefined && (glassSpans(window).length > 0 || windowGlass(window, heights).head - heights.door >= MIN_FANLIGHT);
-        if (opening.glass && index === 0 && !shares) {
+        if (opening.glass && index === groundIndex && !shares) {
           const { inside: near, outside: far } = opening.faces;
           const inward = openingInward(opening);
           const indoors = (d: number): boolean => allSpaces(storey.part).some((space) => space.type !== "TERRACE" && spaceContains(space, { x: (opening.start.x + opening.end.x) / 2 + inward.x * d, y: (opening.start.y + opening.end.y) / 2 + inward.y * d }));
@@ -2081,11 +2100,26 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     }
   });
 
+  // A window well outside each basement window: a pit floored at its sill, held by concrete walls up to a curb just above
+  // the ground; the ground is dug away over it (groundHoles). The plot's land goes round it.
+  const wellPits: Point[][] = [];
+  storeys.forEach((storey, index) => {
+    for (const opening of storey.part.openings) {
+      const well = opening.well;
+      if (!well) continue;
+      const line = `@${opening.location.line}`;
+      const walls = wellWalls(opening);
+      add({ id: `well${line}`, kind: "slab", material: "concrete", storey: index, footprint: well.outline, bottom: well.floor - WELL_FLOOR, top: well.floor });
+      walls.forEach((footprint, n) => add({ id: `well${line}:wall:${n}`, kind: "wall", material: "concrete", storey: index, footprint, bottom: well.floor - WELL_FLOOR, top: GROUND_LEVEL + WELL_CURB }));
+      wellPits.push(well.outline, ...walls);
+    }
+  });
+
   // A PLOT round the house: its land raised to the ground floor's level, where garden plants stand, as lawn with the
   // walkways paved over it; then the fence along its edge, with posts as in the drawing and each gate shut.
   const plot = plan.plot;
   if (plot) {
-    const ground = occupancy[0]!;
+    const ground = occupancy[groundIndex]!;
     const within = (box: { minX: number; maxX: number; minY: number; maxY: number }, i: number, j: number): boolean =>
       grid.x[i]! >= box.minX - EPSILON && grid.x[i + 1]! <= box.maxX + EPSILON && grid.y[j]! >= box.minY - EPSILON && grid.y[j + 1]! <= box.maxY + EPSILON;
     const landOf = (i: number, j: number): "lawn" | "terrace" =>
@@ -2102,13 +2136,13 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       for (const polygon of open) land.push({ key: landOf(i, j), rect: polygon });
     }
     // The terraces' ground past their grid lines lies on the land: the lawn goes round it.
-    const strips = storeys[0]!.part.terraces.flatMap(groundPastGrid);
+    const strips = [...storeys[groundIndex]!.part.terraces.flatMap(groundPastGrid), ...wellPits];
     const bare = strips.length === 0 ? land : land.flatMap(({ key, rect }) => {
       let open = [rect];
       for (const strip of strips) open = open.flatMap((polygon) => subtractConvex(polygon, strip));
       return open.map((polygon) => ({ key, rect: polygon }));
     });
-    bare.forEach(({ key, rect }, n) => add({ id: `plot:${plot.name}:${n}`, kind: "slab", material: key, storey: 0, footprint: rect, bottom: -SLAB_THICKNESS, top: 0 }));
+    bare.forEach(({ key, rect }, n) => add({ id: `plot:${plot.name}:${n}`, kind: "slab", material: key, storey: groundIndex, footprint: rect, bottom: -SLAB_THICKNESS, top: 0 }));
 
     // The plot's edges run along X or Y: a band `half` either side of a piece of one, and past its ends if `ends`.
     const band = (start: Point, end: Point, half: number, ends = true): Point[] => {
@@ -2119,16 +2153,16 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     // An open fence is see-through and casts no shadow, like a balcony's guard, between metal posts.
     plot.fence.forEach((piece, n) => {
       const open = piece.type === "OPEN";
-      add({ id: `fence:${plot.name}:${n}`, kind: "railing", material: open ? "railing" : "wood", storey: 0, footprint: band(piece.start, piece.end, (open ? OPEN_FENCE_THICKNESS : FENCE_THICKNESS) / 2), bottom: 0, top: FENCE_HEIGHT });
+      add({ id: `fence:${plot.name}:${n}`, kind: "railing", material: open ? "railing" : "wood", storey: groundIndex, footprint: band(piece.start, piece.end, (open ? OPEN_FENCE_THICKNESS : FENCE_THICKNESS) / 2), bottom: 0, top: FENCE_HEIGHT });
       const posts = Math.max(1, Math.round(Math.hypot(piece.end.x - piece.start.x, piece.end.y - piece.start.y) / FENCE_POST_SPACING));
       for (let k = 0; k <= posts; k += 1) {
         const at = { x: piece.start.x + (piece.end.x - piece.start.x) * k / posts, y: piece.start.y + (piece.end.y - piece.start.y) * k / posts };
-        add({ id: `fence:${plot.name}:${n}:post:${k}`, kind: "post", material: open ? "post" : "wood", storey: 0, footprint: band(at, at, FENCE_POST / 2), bottom: 0, top: FENCE_HEIGHT + FENCE_POST_RISE });
+        add({ id: `fence:${plot.name}:${n}:post:${k}`, kind: "post", material: open ? "post" : "wood", storey: groundIndex, footprint: band(at, at, FENCE_POST / 2), bottom: 0, top: FENCE_HEIGHT + FENCE_POST_RISE });
       }
     });
     // A gate is a door one can walk through: shut in its gap in the fence.
     for (const gate of plot.gates) {
-      add({ id: `gate@${gate.location.line}`, kind: "door", material: "door", storey: 0, footprint: band(gate.start, gate.end, FENCE_THICKNESS / 2, false), bottom: GATE_CLEARANCE, top: FENCE_HEIGHT });
+      add({ id: `gate@${gate.location.line}`, kind: "door", material: "door", storey: groundIndex, footprint: band(gate.start, gate.end, FENCE_THICKNESS / 2, false), bottom: GATE_CLEARANCE, top: FENCE_HEIGHT });
     }
   }
 
@@ -2140,7 +2174,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       x: spill.footprint.reduce((sum, point) => sum + point.x, 0) / spill.footprint.length,
       y: spill.footprint.reduce((sum, point) => sum + point.y, 0) / spill.footprint.length
     };
-    const indoors = plan.rooms.some((room) => room.type === "ROOM" && (room.storey === undefined || room.storey === storeys[0]!.name)
+    const indoors = plan.rooms.some((room) => room.type === "ROOM" && (room.storey === undefined || room.storey === storeys[groundIndex]!.name)
       && centre.x > room.bounds.minX && centre.x < room.bounds.maxX && centre.y > room.bounds.minY && centre.y < room.bounds.maxY);
     if (indoors) continue;
     const deck = solids.find((solid) => solid.kind === "slab" && solid.storey === spill.storey && Math.abs(solid.top - spill.floor) < 1
@@ -2164,15 +2198,19 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
   // A site's placed plans: each built as a model of its own, every storey, and moved onto the site. The site is one
   // level, so its storey list runs as high as its tallest placed plan, for cutting the houses away storey by storey.
   let sceneStoreys: SceneStorey[] = storeys.map(({ part: _part, ...storey }) => storey);
-  const entrances = [...gateEntrances(plan), ...entrancesOf(plan, storeys[0]!.part, storeys[0]!.elevation)];
+  const entrances = [...gateEntrances(plan), ...entrancesOf(plan, storeys[groundIndex]!.part, storeys[groundIndex]!.elevation)];
+  const siteHoles: Point[][] = [];
   for (const placement of plan.plans ?? []) {
     const child = buildScene(placement.plan, options);
     const { offset } = placement;
+    // A placed plan's basements go below the site's first storey: its storeys count from its ground storey.
+    const shift = child.groundStorey ?? 0;
     const move = (footprint: Point[]): Point[] => footprint.map((point) => ({ x: point.x + offset.x, y: point.y + offset.y }));
     for (const solid of child.solids) {
       solids.push({
         ...solid,
         id: `${placement.name}/${solid.id}`,
+        storey: solid.storey - shift,
         footprint: move(solid.footprint),
         ...(solid.parts ? { parts: solid.parts.map((part) => ({ ...part, footprint: move(part.footprint) })) } : {}),
         ...(solid.open ? { open: solid.open.map((part) => ({ ...part, footprint: move(part.footprint) })) } : {}),
@@ -2181,17 +2219,19 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         ...(solid.surfaces ? { surfaces: solid.surfaces.map((surface) => ({ ...surface, positions: surface.positions.map((value, k) => (k % 3 === 0 ? value + offset.x : k % 3 === 1 ? value + offset.y : value)) })) } : {})
       });
     }
-    for (const lamp of child.lamps) lamps.push({ ...lamp, x: lamp.x + offset.x, y: lamp.y + offset.y, room: `${placement.name}/${lamp.room}` });
-    for (const beam of child.beams) beams.push({ ...beam, footprint: move(beam.footprint), car: `${placement.name}/${beam.car}` });
-    for (const glass of child.mirrors) mirrors.push({ ...glass, start: move([glass.start])[0]!, end: move([glass.end])[0]!, mirror: `${placement.name}/${glass.mirror}` });
-    for (const glow of child.glows) glows.push({ ...glow, footprint: move(glow.footprint), window: `${placement.name}/${glow.window}` });
+    for (const ring of child.groundHoles ?? []) siteHoles.push(move(ring));
+    for (const lamp of child.lamps) lamps.push({ ...lamp, storey: lamp.storey - shift, x: lamp.x + offset.x, y: lamp.y + offset.y, room: `${placement.name}/${lamp.room}` });
+    for (const beam of child.beams) beams.push({ ...beam, storey: beam.storey - shift, footprint: move(beam.footprint), car: `${placement.name}/${beam.car}` });
+    for (const glass of child.mirrors) mirrors.push({ ...glass, storey: glass.storey - shift, start: move([glass.start])[0]!, end: move([glass.end])[0]!, mirror: `${placement.name}/${glass.mirror}` });
+    for (const glow of child.glows) glows.push({ ...glow, storey: glow.storey - shift, footprint: move(glow.footprint), window: `${placement.name}/${glow.window}` });
     for (const entrance of child.entrances) entrances.push({ ...entrance, id: `${placement.name}/${entrance.id}`, x: entrance.x + offset.x, y: entrance.y + offset.y });
-    if (child.storeys.length > sceneStoreys.length) sceneStoreys = [sceneStoreys[0]!, ...child.storeys.slice(1)];
+    if (child.storeys.length - shift > sceneStoreys.length) sceneStoreys = [sceneStoreys[0]!, ...child.storeys.slice(shift + 1)];
   }
 
   const xs = solids.flatMap((solid) => solid.footprint.map((point) => point.x));
   const ys = solids.flatMap((solid) => solid.footprint.map((point) => point.y));
   const zs = solids.flatMap((solid) => [solid.bottom, solid.top]);
+  const holes = [...groundHoles(plan), ...siteHoles];
   return {
     storeys: sceneStoreys,
     solids,
@@ -2200,6 +2240,8 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     mirrors,
     beams,
     ground: -SLAB_THICKNESS,
+    ...(groundIndex > 0 ? { groundStorey: groundIndex } : {}),
+    ...(holes.length > 0 ? { groundHoles: holes } : {}),
     entrances,
     bounds: {
       min: { x: Math.min(...xs), y: Math.min(...ys), z: Math.min(...zs) },
@@ -2212,6 +2254,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
 function assumptions(plan: ResolvedPlan, options: SceneOptions): Assumption[] {
   const list: Assumption[] = HEIGHT_DEFINITIONS
     .filter((entry) => entry.name !== "STOREY_HEIGHT" || !plan.storeys)
+    .filter((entry) => entry.name !== "BASEMENT_WINDOW_SILL" || plan.storeys?.some((storey) => storey.basement))
     .map((entry) => ({ name: entry.name, value: `${entry.value}mm`, description: entry.description }));
   list.push({ name: "FURNITURE_HEIGHTS", value: "standard", description: "Furniture stands as tall as its type's standard height, drawn as a typical piece of that size" });
   list.push({ name: "DOORS", value: "closed", description: "Doors are shown closed, so they block sunlight" });

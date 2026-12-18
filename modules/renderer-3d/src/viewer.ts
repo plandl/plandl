@@ -48,7 +48,7 @@ import { DOOR_SWING, DoorStates, doorGroup, doorKey, opensForWalkers, swing, swi
 import { kelvinColour, LAMP_TEMPERATURE, lampsOn, skyLight, sunColour, sunStrength } from "./daylight.js";
 import type { SkyLight } from "./daylight.js";
 import { northInView, sunVector } from "./sun.js";
-import { GROUND_REACH, GroundMaterial } from "./ground.js";
+import { GROUND_REACH, GroundMaterial, groundGeometry } from "./ground.js";
 import { OVAL_MIRROR_SEGMENTS } from "./furniture.js";
 import { cutStorey, solidShown } from "./cut.js";
 import { deviceWantsOcclusion, occlusionFor } from "./shading.js";
@@ -676,14 +676,15 @@ export class PlanViewer3D {
    * are once walking (on a site's open ground too, given its outline as `ground`); elsewhere it starts as without it.
    * False when there is no floor to stand on.
    */
-  startWalk(storey = 0, plan?: string, at?: { x: number; y: number; heading: number; ground?: readonly Point[] }): boolean {
+  startWalk(storey = this.model?.groundStorey ?? 0, plan?: string, at?: { x: number; y: number; heading: number; ground?: readonly Point[] }): boolean {
     if (!this.model) return false;
+    const ground = this.model.groundStorey ?? 0;
     const world = this.walkWorld(this.model);
     const current = this.walking;
     const house = plan ?? (current ? world.planAt(current.walker.x, current.walker.y) ?? current.plan : undefined);
     const floor = at ? new WalkWorld(this.model).standAt(at.x, at.y, storey, at.ground) : undefined;
     const walker = (at && floor !== undefined ? { x: at.x, y: at.y, z: floor, heading: at.heading, pitch: 0 } : undefined)
-      ?? (house !== undefined ? world.start(storey, house) ?? world.start(0, house) : undefined) ?? world.start(storey) ?? world.start(0);
+      ?? (house !== undefined ? world.start(storey, house) ?? world.start(ground, house) : undefined) ?? world.start(storey) ?? world.start(ground);
     return walker ? this.walkTo(world, walker, house) : false;
   }
 
@@ -1289,13 +1290,16 @@ export class PlanViewer3D {
     // Grass out to the horizon (ground.ts), its texture repeated at its real size.
     this.ground.scale.set(2 * GROUND_REACH, 2 * GROUND_REACH, 1);
     this.ground.position.set((min.x + max.x) / 2000, (min.y + max.y) / 2000, model.ground / 1000 - 0.002);
+    // Dug away over a basement and its window wells, where there are any.
+    this.ground.geometry.dispose();
+    this.ground.geometry = groundGeometry(model.groundHoles, { x: this.ground.position.x, y: this.ground.position.y });
     if (this.walking) {
       // The plan changed while walking: keep walking from the same spot if it is still free, else start again.
       const world = this.walkWorld(model);
       const { walker } = this.walking;
       const floor = world.floorAt(walker.x, walker.y, walker.z);
       if (Math.abs(floor - walker.z) <= 1 && world.clear(walker.x, walker.y, floor)) this.walking.world = world;
-      else if (!this.startWalk(0)) this.stopWalk();
+      else if (!this.startWalk()) this.stopWalk();
     } else if (first || resetCamera) this.fly(this.restAt("home"), 0);
     this.set(options);
   }
@@ -1642,12 +1646,12 @@ export class PlanViewer3D {
     }
     if (view.walk) {
       const world = this.walkWorld(this.model);
-      const level = this.model.storeys[view.walk.storey]?.elevation ?? this.model.storeys[0]?.elevation ?? 0;
+      const level = this.model.storeys[view.walk.storey]?.elevation ?? this.model.storeys[this.model.groundStorey ?? 0]?.elevation ?? 0;
       const floor = world.floorAt(view.walk.x, view.walk.y, level);
-      // On that storey's floor, or outside on the ground round the first storey, in the yard.
-      const outside = view.walk.storey === 0 && floor === this.model.ground && world.inYard(view.walk.x, view.walk.y);
+      // On that storey's floor, or outside on the ground round the ground storey, in the yard.
+      const outside = view.walk.storey === (this.model.groundStorey ?? 0) && floor === this.model.ground && world.inYard(view.walk.x, view.walk.y);
       const free = (Math.abs(floor - level) <= 1 || outside) && world.clear(view.walk.x, view.walk.y, floor);
-      const start = free ? { x: view.walk.x, y: view.walk.y, z: floor } : world.start(view.walk.storey) ?? world.start(0);
+      const start = free ? { x: view.walk.x, y: view.walk.y, z: floor } : world.start(view.walk.storey) ?? world.start();
       if (start) {
         const was = this.walking !== undefined;
         if (this.walking) cancelAnimationFrame(this.walking.loop);
