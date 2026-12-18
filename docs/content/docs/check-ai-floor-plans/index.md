@@ -23,7 +23,7 @@ These are the faults a plan can have while looking right. You can go through the
 | Can you sit at the table? | 1100 mm on each side with chairs, 700 mm on a side without | `CLEARANCE_BLOCKED`, `CLEARANCE_INTO_WALL` |
 | Can you get into bed? | 600 mm at the foot and on both sides of a double bed | `CLEARANCE_BLOCKED`, `CLEARANCE_INTO_WALL` |
 | Does each room have what it is for? | A kitchen has a sink, a cooker and a fridge; a bathroom has a basin, and a bath or shower; a bedroom has a bed | `MISSING_FIXTURE` |
-| Are the rooms big enough? | Each type of room has a least area and width: 7.5 m² and 2.15 m for a bedroom, 11.5 m² with a double bed | `ROOM_TOO_SMALL` |
+| Are the rooms big enough? | Each type of room has a least area and width: 7.5 m² and 2.15 m for a bedroom, and advice below 11.5 m² with a double bed | `ROOM_TOO_SMALL`, `BEDROOM_SMALL_FOR_BED` |
 | Is too much of it hall? | Halls and stairs take 10–15% of a typical home | `CIRCULATION_SHARE`, over 20% |
 
 [Checks](../checks/) lists every error and warning, and [Defaults](../defaults/#clearances) the free floor each piece of furniture needs.

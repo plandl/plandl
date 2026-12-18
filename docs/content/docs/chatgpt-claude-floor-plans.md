@@ -77,13 +77,13 @@ To edit the plan in a browser, paste it into the editor on the [plandl.org front
 
 ## The result
 
-Claude Sonnet's first answer to the same request passed `check --strict` with no errors and no warnings. `check` has since learned to size a bedroom by its bed, and found what the drawing hid: the bedroom was 10.15 m², and one with a 1.6 m bed needs 11.5 m². This is that plan with one change, the bedroom's row of the grid 400 mm deeper (`LINES_Y=[3m,6.4m]`, from `[3m,6m]`), drawn by the same renderer the CLI uses:
+Claude Sonnet's first answer to the same request passed `check --strict` with no errors and no warnings. This is that plan, unedited, drawn by the same renderer the CLI uses:
 
 {{< plandl-view name="chat-flat" source=true alt="The one-bedroom flat Claude Sonnet wrote: a bedroom with a double bed and a bathroom with a shower on the left, a narrow hall from the front door between the bathroom and the living room, and an open kitchen along the top of the living room" >}}
 
 ```plandl
 VERSION 1.0
-GRID LINES_X=[2.4m,3.6m,7.5m] LINES_Y=[3m,6.4m]
+GRID LINES_X=[2.4m,3.6m,7.5m] LINES_Y=[3m,6m]
 
 ROOM NAME=Bathroom TYPE=BATHROOM X=[0,1] Y=[0,1]
 ROOM NAME=Hall TYPE=CIRCULATION X=[1,2] Y=[0,1]
@@ -115,13 +115,13 @@ CABINET WALL=Kitchen_TOP OFFSET=2700mm WIDTH=600mm
 SOFA WALL=Living_BOTTOM OFFSET=0.9m WIDTH=2.2m
 ```
 
-`check` measures 45.35 m² of floor, 7% of it hall.
+`check` measures 42.43 m² of floor, 8% of it hall.
 
 ## What we measured
 
 | Run | Model | First check | Rounds to a clean plan |
 |---|---|---|---|
-| The request above, 7 December 2026 | Claude Sonnet | no errors, no warnings (one under today's bedroom sizes) | 0 (1 today) |
+| The request above, 7 December 2026 | Claude Sonnet | no errors, no warnings | 0 |
 | The request above, 7 December 2026 | Claude Haiku | 1 warning | 1 |
 | [An agent designs a house](../../blog/agents/), a 110 m² family house | Claude Opus 5.5 in Claude Code | 1 error, then 3 warnings | 2 |
 | [Agent review of PlanDL 0.2](../../blog/agent-review-0-2/), six briefs | 11 agent runs | 8 of 11 valid at once, all 11 within four checks | 8 of 11 still had defects the checker of 0.2 could not see |

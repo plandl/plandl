@@ -44,7 +44,7 @@ test("a warning without a mark says why, and a plan without warnings says so", (
   assert.ok(plandl("compile", file("entrance.plandl", UNPLACED.NO_ENTRANCE), "--issues").lines.some((line) => /NO_ENTRANCE .*\(no mark: it is about no single place\)$/.test(line)));
   const upstairs = plandl("compile", file("storeys.plandl", PLACED.UNSUPPORTED_ROOM), "--issues", "--storey", "Ground1").lines;
   assert.ok(upstairs.some((line) => /UNSUPPORTED_ROOM .*\(no mark here: it is on storey Upper\)$/.test(line)));
-  assert.match(plandl("compile", "examples/chat-flat.plandl", "--issues").stderr, /no warnings or advice to mark/);
+  assert.match(plandl("compile", "examples/bedroom-furniture.plandl", "--issues").stderr, /no warnings or advice to mark/);
 });
 
 test("turned, the warnings are still those of the plan as written", () => {
@@ -125,14 +125,14 @@ test("advice is listed after the warnings, counted apart, marked in blue after t
   assert.match(marked.stdout, /<g class="plandl-issue-badge" data-issue="1" data-code="PRIVATE_THROUGH_DAY_ROOM" data-severity="advice">.*<circle [^>]*fill="#3b6fb6"/);
 
   // With a warning too: the warning first, then the advice; --strict fails on the warning.
-  const both = file("both.plandl", PLACED.PRIVATE_THROUGH_DAY_ROOM.replace("Bed2_RIGHT OFFSET=1m WIDTH=900mm", "Bed2_RIGHT OFFSET=1m WIDTH=1600mm"));
+  const both = file("both.plandl", PLACED.PRIVATE_THROUGH_DAY_ROOM.replace("WINDOW WALL=Bed2_TOP OFFSET=1m WIDTH=1200mm\n", ""));
   const strict = plandl("check", both, "--strict", "--quiet");
   assert.equal(strict.status, 1);
   const lines = strict.stdout.trim().split("\n");
   assert.equal(lines[0], `${both}: valid, 1 warning, 1 piece of advice`);
-  assert.deepEqual(lines.slice(1).map((text) => text.split(" ").slice(1, 3).join(" ")), ["warning ROOM_TOO_SMALL", "advice PRIVATE_THROUGH_DAY_ROOM"]);
+  assert.deepEqual(lines.slice(1).map((text) => text.split(" ").slice(1, 3).join(" ")), ["warning NO_WINDOW", "advice PRIVATE_THROUGH_DAY_ROOM"]);
   const issues = plandl("compile", both, "--issues").lines;
-  assert.match(issues[0], /^1\. .* warning ROOM_TOO_SMALL/);
+  assert.match(issues[0], /^1\. .* warning NO_WINDOW/);
   assert.match(issues[1], /^2\. .* advice PRIVATE_THROUGH_DAY_ROOM/);
   const numbered = JSON.parse(plandl("check", both, "--json").stdout);
   // One room, one line: still two problems, as one fails --strict and the other does not.

@@ -144,7 +144,8 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
     pools: "a pool stands in a typed room or a carport",
     gardens: "a tree, bush or flower bed stands anywhere but on the plot's land, a barbecue indoors or under a roof over a carport or terrace, or furniture not made for outdoors on the plot"
   },
-  ROOM_TOO_SMALL: `a typed room is below its minimum area or width; a BEDROOM with a bed ${DOUBLE_BED_WIDTH}mm or wider, or two beds, needs ${BEDROOM_SIZES.double.area / 1e6} m² and ${m(BEDROOM_SIZES.double.width)} (one ${m(BEDROOM_SIZES.double.main)} in a home with a KITCHEN)`,
+  ROOM_TOO_SMALL: "a typed room is below its minimum area or width",
+  BEDROOM_SMALL_FOR_BED: `a BEDROOM with a bed ${DOUBLE_BED_WIDTH}mm+ wide, or two beds, is under the UK's ${BEDROOM_SIZES.double.area / 1e6} m² and ${m(BEDROOM_SIZES.double.width)} (one ${m(BEDROOM_SIZES.double.main)} in a home with a KITCHEN)`,
   CARPORT_TOO_SMALL: { cars: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car` },
   CARPORT_NO_ENTRY: { cars: `a carport has no edge to the outside with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts` },
   CARPORT_NOT_ON_GROUND: { cars: "a carport is on an upper storey, where no car can reach it" },
@@ -242,7 +243,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
 };
 
 /** The checks that give advice, not warnings: a matter of judgement, which check --strict never fails on. */
-export const ADVICE: ReadonlySet<string> = new Set(["PRIVATE_THROUGH_DAY_ROOM"]);
+export const ADVICE: ReadonlySet<string> = new Set(["PRIVATE_THROUGH_DAY_ROOM", "BEDROOM_SMALL_FOR_BED"]);
 
 /** Every warning check gives, by its code, with what it means. */
 export const WARNING_CODES: Readonly<Record<string, string>> = Object.fromEntries(
@@ -1272,8 +1273,8 @@ function checkProgram(plan: ResolvedPlan): void {
   if (widest && widest.width + EPSILON >= BEDROOM_SIZES.double.width && widest.width + EPSILON < BEDROOM_SIZES.double.main) {
     warn(
       plan,
-      "ROOM_TOO_SMALL",
-      `No double bedroom is ${m(BEDROOM_SIZES.double.main)} wide: the widest, ${index.label(widest.room.name)}, is ${m(widest.width)}. One double bedroom of a home is at least ${m(BEDROOM_SIZES.double.main)} wide, the others ${m(BEDROOM_SIZES.double.width)}: widen ${index.label(widest.room.name)} by ${mm(BEDROOM_SIZES.double.main - widest.width)}.`,
+      "BEDROOM_SMALL_FOR_BED",
+      `No double bedroom is ${m(BEDROOM_SIZES.double.main)} wide: the widest, ${index.label(widest.room.name)}, is ${m(widest.width)}. The UK's space standard asks one double bedroom of a home ${m(BEDROOM_SIZES.double.main)} wide and the others ${m(BEDROOM_SIZES.double.width)}; narrower doubles are common elsewhere. To meet it, widen ${index.label(widest.room.name)} by ${mm(BEDROOM_SIZES.double.main - widest.width)}.`,
       widest.room.location
     );
   }
@@ -1654,7 +1655,7 @@ function checkRooms(plan: ResolvedPlan): void {
     const parts = roomParts(index, room);
     // A bedroom is sized by its beds: a double bed, or two beds, asks more of it.
     const bed = room.roomType === "BEDROOM" ? doubleBed(parts.flatMap((part) => furnitureIn(part.name))) : undefined;
-    const minimum: { area: number; width: number; length?: number } | undefined = bed ? BEDROOM_SIZES.double : MINIMUM_SIZES[room.roomType];
+    const minimum: { area: number; width: number; length?: number } | undefined = MINIMUM_SIZES[room.roomType];
     if (!minimum) continue;
     const whole = parts[0] === room;
     const areaOf = (part: ResolvedRoom): number => part.compound === part.name || part.half || !part.innerDimensions ? part.area : part.innerDimensions[0] * part.innerDimensions[1];
@@ -1665,7 +1666,24 @@ function checkRooms(plan: ResolvedPlan): void {
     if (width !== undefined && width + EPSILON < minimum.width) problems.push(`it is ${m(width)} wide (at least ${m(minimum.width)})`);
     const long = room.innerDimensions ? Math.max(...room.innerDimensions) : undefined;
     if (whole && minimum.length !== undefined && long !== undefined && long + EPSILON < minimum.length) problems.push(`it is ${m(long)} long (at least ${m(minimum.length)})`);
-    if (problems.length > 0) warn(plan, "ROOM_TOO_SMALL", `${index.label(room.name)} is too small for ${bed ? `a bedroom with ${bed}` : withArticle(ROOM_WORDS[room.roomType])}: ${problems.join(" and ")}.${bed ? ` ${largerBedroom(room, parts, plan.furniture)}` : ""}`, room.location);
+    if (problems.length > 0) {
+      warn(plan, "ROOM_TOO_SMALL", `${index.label(room.name)} is too small for ${withArticle(ROOM_WORDS[room.roomType])}: ${problems.join(" and ")}.`, room.location);
+      continue;
+    }
+    // A double bedroom by the UK's standard: advice, as doubles of 10-11 m² are common elsewhere.
+    if (!bed) continue;
+    const double = BEDROOM_SIZES.double;
+    const short = [
+      ...(whole && area + EPSILON < double.area ? [`it has ${sqm(area)}`] : []),
+      ...(width !== undefined && width + EPSILON < double.width ? [`it is ${m(width)} wide`] : [])
+    ];
+    if (short.length === 0) continue;
+    warn(
+      plan,
+      "BEDROOM_SMALL_FOR_BED",
+      `${index.label(room.name)} is small for ${bed}: ${short.join(" and ")}, and the UK's space standard asks ${sqm(double.area)} and ${m(double.width)} of a double bedroom (doubles of 10-11 m² are common elsewhere). To meet it, ${largerBedroom(room, parts, plan.furniture)}`,
+      room.location
+    );
   }
 }
 
@@ -1690,7 +1708,7 @@ function largerBedroom(room: ResolvedRoom, parts: readonly ResolvedRoom[], furni
   }
   const beds = furniture.filter((item) => item.type === "BED" && parts.some((part) => item.storey === part.storey && inside(center(item.footprint), part)));
   const single = beds.length === 1 ? `make its bed a single: WIDTH=900mm on line ${beds[0]!.location.line}` : "take one bed out";
-  return grow.length > 0 ? `Make it ${grow.join(" or ")}, or ${single}.` : `Make it larger, or ${single}.`;
+  return grow.length > 0 ? `make it ${grow.join(" or ")}, or ${single}.` : `make it larger, or ${single}.`;
 }
 
 function doubleBed(furniture: readonly ResolvedFurniture[]): string | undefined {
