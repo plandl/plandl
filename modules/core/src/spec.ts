@@ -733,6 +733,7 @@ ${showerTable}
 - An ISLAND keeps ${FURNITURE_CLEARANCES.ISLAND.depth}mm on both long sides, and ${ISLAND_SEATING_CLEARANCE}mm from the worktop's edge on the side with STOOLS.
 - A single BED (WIDTH under ${DOUBLE_BED_WIDTH}mm) keeps its side clearance on one end only, the freer one, and ${BED_ACCESS_WIDTH}mm of
   its length free is enough: a desk may stand beside the rest. Push it into a corner and it is used from its open side.
+- Stand a BED's head against a wall without a window: one that runs across its width there is advice to move it.
 - Behind a TABLE's chairs plan the whole ${FURNITURE_CLEARANCES.TABLE.depth}mm; check warns only under ${SEATED_PASS_MIN}mm, where nobody edges past.
 - What pokes into a piece's clearance no wider than ${CLEARANCE_CORNER.width}mm and at least ${CLEARANCE_CORNER.gap}mm away is walked round: no warning.
 - Kitchen units (CABINET, SINK, OVEN, COOKTOP, FRIDGE, DISHWASHER, WASHER) on perpendicular walls meet in the corner of an L
@@ -958,7 +959,7 @@ DOOR BETWEEN=[Hall,Bedroom] WIDTH=800mm AT=END
 DOOR BETWEEN=[Hall,Bath] WIDTH=800mm
 OPENING BETWEEN=[Hall,Living] WIDTH=1m AT=CENTER
 OPENING BETWEEN=[Living,Kitchen] WIDTH=1.2m AT=START
-WINDOW WALL=Bedroom_LEFT OFFSET=800mm WIDTH=1.2m
+WINDOW WALL=Bedroom_BOTTOM OFFSET=2.3m WIDTH=1m
 WINDOW WALL=Living_TOP OFFSET=1.5m WIDTH=2m
 WINDOW WALL=Kitchen_RIGHT OFFSET=1m WIDTH=1m
 BED WALL=Bedroom_LEFT OFFSET=650mm WIDTH=1.6m NIGHTSTANDS=BOTH
