@@ -61,6 +61,7 @@ import type { PlantRole } from "./season-look.js";
 import { coverGrid, SUMMER } from "./season.js";
 import type { Cover, Season } from "./season.js";
 import { EYE_HEIGHT, STEP_UP, WalkWorld } from "./walk.js";
+import { flyoverAt } from "./flyover.js";
 import type { Walking } from "./walk.js";
 import { HANDOVER, handover, walkFlight } from "./flight.js";
 import type { FlightPose } from "./flight.js";
@@ -117,9 +118,6 @@ const PANE_OPACITY = { day: 0.25, night: 0.75 };
 /** How strong a headlight's light on the floor ahead is at night, at its brightest by the nose. */
 const BEAM_STRENGTH = 0.6;
 const CAR_LAMPS = { lens: { colour: "#eef4ff", glow: 2.4 }, brake: { colour: "#ff2a12", glow: 1.8 } } as const;
-
-/** How long the camera takes to go once round the house while it spins (resetView's spin), s. */
-const SPIN_ORBIT = 40;
 
 /** The field of view from outside and while walking, degrees; and how long the camera takes between views, ms. */
 const VIEW_FOV = 40;
@@ -1799,18 +1797,26 @@ export class PlanViewer3D {
     return this.spinning !== 0;
   }
 
-  /** Turns the camera slowly round what it looks at, once in SPIN_ORBIT s, every frame until stopSpin. */
+  /**
+   * Flies the camera round what it looks at, from where it is, every frame until stopSpin: once round in
+   * FLYOVER.orbit s, low behind the house and nearer beside it (flyover.ts).
+   */
   private spin(): void {
     this.stopSpin();
     if (!this.model || this.walking || reducedMotion()) return;
-    // OrbitControls turns 2π/60 × autoRotateSpeed a second.
-    this.controls.autoRotateSpeed = 60 / SPIN_ORBIT;
-    this.controls.autoRotate = true;
-    let last = performance.now();
+    const target = this.controls.target.clone();
+    const offset = this.camera.position.clone().sub(target);
+    const distance = offset.length();
+    if (!(distance > 0)) return;
+    const from = { distance, elevation: Math.asin(Math.min(1, offset.z / distance)), azimuth: Math.atan2(offset.y, offset.x) };
+    const start = performance.now();
     const step = (now: number): void => {
       this.spinning = requestAnimationFrame(step);
-      this.controls.update(Math.min(0.1, (now - last) / 1000));
-      last = now;
+      const at = flyoverAt(from, (now - start) / 1000);
+      const level = at.distance * Math.cos(at.elevation);
+      this.camera.position.set(target.x + level * Math.cos(at.azimuth), target.y + level * Math.sin(at.azimuth), target.z + at.distance * Math.sin(at.elevation));
+      this.camera.lookAt(target);
+      this.render();
     };
     this.spinning = requestAnimationFrame(step);
   }
@@ -1820,7 +1826,8 @@ export class PlanViewer3D {
     if (this.spinning === 0) return;
     cancelAnimationFrame(this.spinning);
     this.spinning = 0;
-    this.controls.autoRotate = false;
+    // The controls take over from where the flyover left the camera.
+    this.controls.update();
   }
 
   /** Looks straight down on the plan, top of the drawing up, moving there smoothly, or at once when `instant`. */
