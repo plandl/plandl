@@ -155,6 +155,10 @@ Where they differ:
 
 ArchLang is also open about what it could not check. In 9 of its 12 plans, `lint` reports that it ran its door, circulation or privacy checks only in part, because the plan didn't say which door is the main entrance, or which way is north. Its "no warnings" in those plans means less than it does in the other three. PlanDL has no such report: it takes the door to `OUTSIDE` as the way in.
 
+So the two counts of clean plans don't compare. In 5 of ArchLang's 6 clean plans its orientation checks never ran, because the plan named no street and no hemisphere, and in the same five its circulation and privacy checks ran only in part. Every warning ArchLang gave came from a plan that described its site: the more a plan said, the more ArchLang could check. Its 6 of 12 and PlanDL's 10 of 12 measure different things.
+
+Neither means the house is good. Looked at by hand, most plans in both languages have flaws no check flagged: bedrooms reached only through the living room, a main bedroom smaller than another, nowhere indoors to eat, one bathroom for four bedrooms and an office.
+
 ## Where ArchLang did better
 
 - **Sonnet was faster and cheaper in it.** On average it took 100 seconds and 22 cents less than in PlanDL, and four of its six ArchLang runs were faster than any of its PlanDL runs.
@@ -167,7 +171,6 @@ ArchLang is also open about what it could not check. In 9 of its 12 plans, `lint
 - **Fewer steps.** Both models read PlanDL's specification, wrote the whole plan in one go, then checked it, fixed what the check found and drew it: 13 turns on average. In ArchLang, Opus took 25, and checked nearly twice as often as Sonnet did.
 - **Fewer checks with Opus:** 3 on average, against 11. In the first Opus run, for example, the first check found eight warnings, among them two sliding doors that ran into each other, and one round of fixes cleared them all.
 - **The plot is drawn as well as the house:** a carport with two cars in it, a fence with gates, a drive, a pool with steps, sun loungers and trees. They are all part of the language, so `check` looks at them too.
-- **More plans clean at the end:** 10 of 12, against 6 of 12, though ArchLang checks for more.
 
 ## Every plan
 
