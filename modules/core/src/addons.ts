@@ -321,7 +321,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   overlap another placed plan or a space of the site with its walls (PLAN_OVERLAP); touching is fine.
 - A site holds anything else a plan holds: terraces for paths and gardens, furniture on them, rooms such as a shed. Its
   terraces keep to their grid lines.
-  It has no STOREY lines (PLAN_WITH_STOREYS); a placed plan may have storeys, and the site draws its first storey.
+  It has no STOREY lines (PLAN_WITH_STOREYS); a placed plan may have storeys, and the site draws its ground storey.
   A placed plan is sealed: doors and BETWEEN cannot name its rooms. A placed plan may not place plans (PLAN_NESTED).
   Names are unique across spaces and placed plans. A hash names its bytes, so plans can never place each other in a cycle.
 - A site finds each plan it places by its hash: in the .plandl files in the site's folder and the folders below it,
