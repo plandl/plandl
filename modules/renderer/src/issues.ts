@@ -103,6 +103,11 @@ function boundsOf(points: readonly Point[]): LabelBox {
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
 }
 
+const centreOf = (points: readonly Point[]): Point => {
+  const box = boundsOf(points);
+  return { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 };
+};
+
 const corners = (box: LabelBox): Point[] => [{ x: box.minX, y: box.minY }, { x: box.maxX, y: box.minY }, { x: box.maxX, y: box.maxY }, { x: box.minX, y: box.maxY }];
 
 /**
@@ -170,6 +175,7 @@ export function drawIssues(plan: ResolvedPlan, marks: readonly Mark[], frame: Fr
   const divided = (from: Point, to: Point): boolean => dividers.some((wall) => contains(wall, to)
     || wall.some((a, index) => crosses(from, to, a, wall[(index + 1) % wall.length]!)));
   const size = (share: number): string => format(radius * share);
+  const spaces = allSpaces(plan).filter((space) => space.type !== "VOID").map(spaceOutline);
   for (const mark of marks) {
     const { number, diagnostic, areas, outlines } = mark;
     const open = `data-issue="${number}" data-code="${escapeXml(diagnostic.code)}"`;
@@ -186,7 +192,16 @@ export function drawIssues(plan: ResolvedPlan, marks: readonly Mark[], frame: Fr
       return (box.maxX - box.minX) + (box.maxY - box.minY);
     };
     const largest = (rings: readonly Point[][]): Point[] | undefined => [...rings].sort((a, b) => extent(b) - extent(a))[0];
-    const target = largest(areas) ?? outlines[0]!;
+    // A thin strip, such as the part of a wall a clearance runs into, is hard to point at: the badge goes by the piece.
+    const thin = (ring: readonly Point[]): boolean => {
+      const box = boundsOf(ring);
+      return Math.min(box.maxX - box.minX, box.maxY - box.minY) < radius * 0.8;
+    };
+    const area = largest(areas);
+    const piece = outlines.find((outline) => outline.length > 2 && extent(outline) < radius * 60);
+    const target = (area && thin(area) && piece) ? piece : area ?? outlines[0]!;
+    // A mark on the floor of a room has its badge in the house, not outside it.
+    const indoors = spaces.some((space) => contains(space, centreOf(target)));
     const others = marks.filter((other) => other !== mark);
     const cost = (at: Point): number => {
       let total = 0;
@@ -201,6 +216,7 @@ export function drawIssues(plan: ResolvedPlan, marks: readonly Mark[], frame: Fr
       for (const other of others) for (const area of other.areas) total += 8 * covers(area, at, reach);
       for (const obstacle of obstacles) total += obstacle.cost * covers(obstacle.shape, at, reach);
       if (divided(nearestOnEdge(target, at), at)) total += 1.6;
+      if (indoors && !spaces.some((space) => contains(space, at))) total += 2.5;
       // Beside the piece at fault rather than on it.
       if (areas.length > 0) for (const outline of outlines) if (outline.length > 2 && extent(outline) < radius * 60) total += 1.5 * covers(outline, at, reach);
       return total;

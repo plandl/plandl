@@ -45,7 +45,7 @@ test("a sofa may stand under a window, but not in front of a tall one", () => {
   assert.deepEqual(found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m", sofa), "CLEARANCE_BLOCKED"), []);
   const [message, ...rest] = found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE", sofa), "CLEARANCE_BLOCKED");
   assert.deepEqual(rest, []);
-  assert.match(message, /^The sofa in Living stands in front of the tall window, 100mm away\./);
+  assert.match(message, /^The sofa in Living stands 100mm in front of the tall window\./);
   assert.match(message, /keep 600mm free there, or write CLEARANCE=0 on the window if it is fixed glass/);
   // Fixed glass: CLEARANCE=0 lets the sofa stand against it.
   assert.deepEqual(found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE CLEARANCE=0", sofa), "CLEARANCE_BLOCKED"), []);

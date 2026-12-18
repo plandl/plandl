@@ -41,6 +41,7 @@ export const PLACED = {
   ACCESS_THROUGH_ROOM: flat(doors[0], pocket).replace("NAME=Bedroom", "NAME=Bedroom TYPE=BATHROOM").replace("NAME=Ensuite", "NAME=Ensuite TYPE=BEDROOM"),
   WET_ROOM_OFF_KITCHEN: flat(...doors).replace("NAME=Living", "NAME=Living TYPE=KITCHEN").replace("NAME=Ensuite", "NAME=Ensuite TYPE=BATHROOM"),
   DOOR_INTO_CORRIDOR: flat("DOOR BETWEEN=[Bedroom,Living] WIDTH=900mm").replace("NAME=Living", "NAME=Living TYPE=CIRCULATION").replace("NAME=Bedroom", "NAME=Bedroom TYPE=BEDROOM"),
+  DEAD_END_CORRIDOR: flat("DOOR BETWEEN=[Living,Bedroom] WIDTH=900mm AT=START").replace("NAME=Living", "NAME=Living TYPE=CIRCULATION"),
   NO_WINDOW: room("LIVING"),
   WINDOW_IN_INNER_WALL: flat(...doors, "WINDOW WALL=Bedroom_RIGHT OFFSET=1m WIDTH=1m"),
   MISSING_FIXTURE: room("BEDROOM"),
