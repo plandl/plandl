@@ -1,4 +1,4 @@
-import { WELL_MARGIN, WELL_PROJECTION } from "./defaults.js";
+import { WELL_MARGIN, WELL_PROJECTION, WELL_WALL } from "./defaults.js";
 import { GROUND_LEVEL, openingHeights, windowGlass } from "./heights.js";
 import { isDiagonal, openingInward, spaceOutline } from "./half.js";
 import { anticlockwise, area, clipConvex } from "./polygons.js";
@@ -68,6 +68,30 @@ export function wellOf(opening: ResolvedOpening, storey: { elevation: number; he
   ]);
   const floor = storey.elevation + windowGlass(opening, openingHeights(storey.height, true)).sill;
   return { outline, floor, depth: GROUND_LEVEL - floor };
+}
+
+/**
+ * The retaining walls round a window's well, WELL_WALL thick, outside its pit: one at each end, from the wall's face,
+ * and one across the far side, the full width. Each anticlockwise. Empty for a window without a well.
+ */
+export function wellWalls(opening: ResolvedOpening): Point[][] {
+  if (!opening.well) return [];
+  const inward = openingInward(opening);
+  const out = { x: -inward.x, y: -inward.y };
+  const length = Math.hypot(opening.end.x - opening.start.x, opening.end.y - opening.start.y);
+  const along = { x: (opening.end.x - opening.start.x) / length, y: (opening.end.y - opening.start.y) / length };
+  const at = (point: Point, past: number, outward: number): Point => ({
+    x: Math.round(point.x + along.x * past + out.x * outward),
+    y: Math.round(point.y + along.y * past + out.y * outward)
+  });
+  const face = opening.faces.outside;
+  const far = face + WELL_PROJECTION;
+  const box = (from: Point, a: number, b: number, c: number, d: number): Point[] => anticlockwise([at(from, a, c), at(from, b, c), at(from, b, d), at(from, a, d)]);
+  return [
+    box(opening.start, -WELL_MARGIN - WELL_WALL, -WELL_MARGIN, face, far),
+    box(opening.end, WELL_MARGIN, WELL_MARGIN + WELL_WALL, face, far),
+    box(opening.start, -WELL_MARGIN - WELL_WALL, length + WELL_MARGIN + WELL_WALL, far, far + WELL_WALL)
+  ];
 }
 
 /** How much of a convex polygon lies in a space, mm². */
