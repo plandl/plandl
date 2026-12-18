@@ -21,7 +21,18 @@ Bedroom2  BEDROOM  1.2 x 3.9 m  4.68 m²   none     0
 Net area 31.2 m².
 ```
 
-This is a deliberately broken 13-line plan with a defect on almost every line. After the warnings, `check` prints a table of every room with its type, inner size, area, the spaces it opens onto, and its window count, followed by the net area and the share taken by circulation. `--quiet` leaves the table out, `--json` returns everything as data, and `--strict` makes warnings fail the command, which suits automated pipelines and agents. `plandl lint` is the same command.
+This is a deliberately broken 13-line plan with a defect on almost every line. After the warnings, `check` says which families of checks ran, ran in part, or were skipped, and why: `rooms` (the rules of each room type, partial when a room has no `TYPE`), `furniture` (clearances, partial for a living room, kitchen, dining room, bedroom, office, bathroom or WC with no furniture), `routes` (from the front door, skipped with no door in from outside), `home` (the house as a whole, skipped without a bedroom and a kitchen), `garden` (skipped without a `PLOT`) and, with storeys, `storeys`. A clean result then says what it covers:
+
+```console
+Coverage:
+  rooms      partial  Playroom (Study) has no TYPE: no size, window or fixture checks there
+  furniture  ran
+  routes     ran
+  home       ran
+  garden     skipped  no PLOT: no gate, walkway or driveway checks
+```
+
+When every family ran, it is one line, `Coverage: every check ran (rooms, furniture, routes, home, garden)`. `check --json` gives the same as `coverage`, a list of `{family, status, reason}`. Then `check` prints a table of every room with its type, inner size, area, the spaces it opens onto, and its window count, followed by the net area and the share taken by circulation. `--quiet` leaves the table out, `--json` returns everything as data, and `--strict` makes warnings fail the command, which suits automated pipelines and agents. `plandl lint` is the same command.
 
 To see where the warnings are, run `plandl png house.plandl --issues`: it draws the plan with a numbered red mark at each one and prints the list with [the same numbers](../tooling/#where-a-warning-is).
 
