@@ -16,6 +16,7 @@ WINDOW WALL=Chaise_BOTTOM OFFSET=1m WIDTH=1.6m
 WINDOW WALL=Classic_TOP OFFSET=1.4m WIDTH=1.6m
 WINDOW WALL=Dining_TOP OFFSET=1.5m WIDTH=1.6m
 WINDOW WALL=Dining_RIGHT OFFSET=1.4m WIDTH=1.4m
+WINDOW WALL=Hall_TOP OFFSET=200mm WIDTH=800mm
 
 # A corner sofa: WIDTH is its whole length on the wall, and CORNER=START turns a second seated side along the
 # bottom wall, RETURN (1700mm by default) out from the wall. Put its CORNER end in the room's corner.
