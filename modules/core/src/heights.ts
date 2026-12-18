@@ -215,6 +215,11 @@ export function furnitureHeight(item: { type: FurnitureType; plantType?: PlantTy
 
 /** POOL: how far the water's surface lies below the deck round it, mm. */
 export const POOL_WATER_DROP = 150;
+/**
+ * POOL with STEPS: how far each entry step lies below the one before it, from the deck down, mm. The water is drawn
+ * only POOL_WATER_DROP deep, so of its POOL_STEPS steps the first two stand out of it and the last lies just under it.
+ */
+export const POOL_STEP_RISE = 60;
 
 /** A nightstand beside a BED, and a chair's seat at a TABLE or DESK, mm. */
 export const NIGHTSTAND_HEIGHT = 550;
