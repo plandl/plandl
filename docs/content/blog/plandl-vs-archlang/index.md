@@ -1,12 +1,12 @@
 ---
 title: "PlanDL or ArchLang: which one does Claude design a house in more easily?"
-seoTitle: "PlanDL vs ArchLang: 24 houses designed by Claude"
-description: "Claude Sonnet and Opus designed the same two houses 24 times, in PlanDL and in ArchLang, from scratch. Time, tokens, cost, and every plan they drew."
+seoTitle: "PlanDL vs ArchLang: 36 houses designed by Claude"
+description: "Claude designed the same two houses 36 times in PlanDL and ArchLang, from scratch: Sonnet and Opus, then Opus again after PlanDL gained new checks."
 linkTitle: PlanDL and ArchLang compared
 date: 2026-12-18T16:00:00+05:00
 topic: Review
 plate: plate.png
-teaser: "Same brief, same models, no help. Every one of the 24 runs gave a house that meets the brief. ArchLang was faster and cheaper with Sonnet; PlanDL took fewer turns, and drew the plot more fully."
+teaser: "Same brief, same models, no help. Every one of the 36 runs gave a house that meets the brief. ArchLang was faster and cheaper with Sonnet; PlanDL took fewer turns, and drew the plot more fully. A second round with Opus tried PlanDL's new checks."
 sidebar:
   hide: true
 images: ["/og/blog/plandl-vs-archlang.png"]
@@ -26,30 +26,31 @@ imageAlt: "Two one-storey houses with three bedrooms, a pool, a barbecue area an
 
 [ArchLang](https://archlang.uk) and PlanDL are both text languages for floor plans, written for AI agents to use. We wanted to know which one an agent finds easier to design a house in. So we gave Claude the same two briefs in each language, with nothing but what each project offers a newcomer, and let it work on its own.
 
-Each brief went to Claude Sonnet 5.5 and Claude Opus 5.5, three times each. That makes 12 runs in each language, 24 in all.
+We ran it twice. In the first round each brief went to Claude Sonnet 5.5 and Claude Opus 5.5, three times each: 12 runs in each language, 24 in all. Reading those plans by hand, we found flaws that PlanDL's checker had missed, and PlanDL gained checks for them. Then we gave Opus the same briefs again, 12 more runs with PlanDL as it now is. [Round two](#round-two) has those results; the rest of the page is about the first round, unless it says otherwise.
 
-{{< review-sheet src="head-plandl-1.webp" alt="A one-storey house in PlanDL on a fenced plot: three bedrooms, the master with its own bathroom, a living room with a fireplace, a kitchen and a dining room; a terrace and a barbecue area behind it, a pool deck beyond, and a carport with two cars beside it" label="PlanDL · Opus · run 3 · 213 s · $0.99" src2="head-archlang-1.webp" alt2="A one-storey house in ArchLang, drawn with dimension strings: three bedrooms, the master with an en-suite and a walk-in wardrobe, a living room with a fireplace, a kitchen and a dining room; a pool, a terrace and a barbecue area in front, and a carport on four posts behind" label2="ArchLang · Opus · run 2 · 236 s · $1.27" caption="the one-storey house · both checked clean" >}}
+{{< review-sheet src="head-plandl-1.webp" alt="A one-storey house in PlanDL on a fenced plot: three bedrooms, the master with its own bathroom, a living room with a fireplace, a kitchen and a dining room; a terrace and a barbecue area behind it, a pool deck beyond, and a carport with two cars beside it" label="PlanDL · Opus · run 3 · 213 s · $0.99" src2="head-archlang-1.webp" alt2="A one-storey house in ArchLang, drawn with dimension strings: three bedrooms, the master with an en-suite and a walk-in wardrobe, a living room with a fireplace, a kitchen and a dining room; a pool, a terrace and a barbecue area in front, and a carport on four posts behind" label2="ArchLang · Opus · run 2 · 236 s · $1.27" caption="the one-storey house · first round · both checked clean" >}}
 The same brief, written by Claude Opus 5.5 in each language. For each language we picked a run whose plan its own checker passed in full; [every plan](#every-plan) is further down.
 {{< /review-sheet >}}
 
-{{< review-sheet src="plandl-opus-a2-1.webp" alt="A two-storey house in PlanDL: the ground floor on its fenced plot with a pool deck, a terrace, a barbecue area and a carport with two cars, and the first floor with four bedrooms, an office and two bathrooms" label="PlanDL · Opus · run 1 · 234 s · $1.16" src2="head-archlang-2.webp" alt2="A two-storey house in ArchLang, one sheet per floor: the ground floor with a pool, a terrace, a barbecue area and two cars under a carport on six posts, and the first floor with four bedrooms, an office, two bathrooms and a linen room" label2="ArchLang · Opus · run 1 · 265 s · $1.50" caption="the two-storey house" >}}
+{{< review-sheet src="plandl-opus-a2-1.webp" alt="A two-storey house in PlanDL: the ground floor on its fenced plot with a pool deck, a terrace, a barbecue area and a carport with two cars, and the first floor with four bedrooms, an office and two bathrooms" label="PlanDL · Opus · run 1 · 234 s · $1.16" src2="head-archlang-2.webp" alt2="A two-storey house in ArchLang, one sheet per floor: the ground floor with a pool, a terrace, a barbecue area and two cars under a carport on six posts, and the first floor with four bedrooms, an office, two bathrooms and a linen room" label2="ArchLang · Opus · run 1 · 265 s · $1.50" caption="the two-storey house · first round" >}}
 Four bedrooms and an office upstairs in both. ArchLang draws each floor on a sheet of its own, with dimension strings; PlanDL draws the floors side by side on the plot.
 {{< /review-sheet >}}
 
 ## The verdict
 
-**Both languages work.** All 24 runs ended with a house that meets the brief, checked by the language's own tools, and a 2D drawing of it. No run gave up or stalled, and none needed help.
+**Both languages work.** All 36 runs ended with a house that meets the brief, checked by the language's own tools, and a 2D drawing of it. No run gave up or stalled, and none needed help.
 
 - **With Sonnet, ArchLang was faster and cheaper:** 130 seconds and 36 cents on average, against 230 seconds and 58 cents in PlanDL. Sonnet thought for longer in PlanDL, writing more than twice as many tokens.
-- **With Opus, they cost about the same:** $1.21 in ArchLang and $1.15 in PlanDL. ArchLang was a little faster, at 225 against 250 seconds.
-- **PlanDL took fewer steps.** Its runs took 13 turns on average, ArchLang's 18 with Sonnet and 25 with Opus. Opus checked a PlanDL plan 3 times on average, and an ArchLang plan 11 times.
+- **With Opus, they cost about the same in both rounds:** $1.21 in ArchLang and $1.15 in PlanDL in the first, $1.11 and $1.12 in the second. ArchLang was a little faster both times, by 25 seconds on average.
+- **PlanDL took fewer steps.** Its runs took 13 turns on average, ArchLang's 18 with Sonnet and 25 with Opus; in the second round, 11 against 28. Opus checked a PlanDL plan 3 times on average in both rounds, and an ArchLang plan 10 or 11 times.
+- **In the second round all six PlanDL plans ended clean**, with every one of its checks run, the new ones too. All six ArchLang plans ended with warnings that some rooms don't face the sun.
 - **The drawings differ the most.** ArchLang draws a sheet for a builder: dimensions, a room schedule, a scale bar and a title block. PlanDL drew the whole plot: two cars in every carport, a fence with gates, a drive, trees.
 
 <div class="review-stats">
-  <div class="review-stat"><b>24</b><span>runs, all of them finished with a plan that meets the brief</span></div>
+  <div class="review-stat"><b>36</b><span>runs in two rounds, all of them finished with a plan that meets the brief</span></div>
   <div class="review-stat"><b>130 s</b><span>and $0.36: ArchLang with Sonnet, the fastest and cheapest</span></div>
   <div class="review-stat"><b>13</b><span>turns on average in PlanDL, against 18 to 25 in ArchLang</span></div>
-  <div class="review-stat"><b>12 / 2</b><span>carports with two cars drawn in: PlanDL / ArchLang</span></div>
+  <div class="review-stat"><b>18 / 2</b><span>carports with two cars drawn in: PlanDL / ArchLang</span></div>
 </div>
 
 Three runs per model and brief are few. Treat differences of a few seconds or cents as noise. The larger ones, in time and cost with Sonnet and in turns with Opus, showed in nearly every run.
@@ -90,11 +91,13 @@ Each "where to start" is the project's own: `plandl spec` is the first step in P
 - **No skill.** Both languages publish one for agents, and neither was installed, so neither side had more than the other.
 - **Limits** of 45 minutes and $15 a run. No run came near either.
 
+The second round differed in two ways, both on PlanDL's side: see [round two](#round-two).
+
 Eight runs went at a time, one of each language, model and brief. Three runs of the third round stopped early when our account hit its usage limit; we deleted them and ran them again from scratch.
 
 ## The numbers
 
-Averages of three runs, with the lowest and the highest in brackets:
+For the first round, averages of three runs, with the lowest and the highest in brackets:
 
 | Language | Model | Time | Turns | Output tokens | Cost | Check runs |
 |---|---|---|---|---|---|---|
@@ -149,7 +152,7 @@ Where they differ:
 
 ## What the checkers said
 
-**PlanDL** ended clean in 10 runs. The other two have one warning each, the same one: halls and stairs take 21% and 31% of the floor, where most homes need 10 to 15%. The models kept them and said why.
+**PlanDL** 0.9.9 ended clean in 10 runs; its checker as it is now passes only one of the 12 ([see below](#first-round-rechecked)). The other two have one warning each, the same one: halls and stairs take 21% and 31% of the floor, where most homes need 10 to 15%. The models kept them and said why.
 
 **ArchLang** ended clean in 6 runs. Five of the other six warn only that some rooms' windows don't face the sun, `W_ROOM_NOT_EQUATOR_FACING`: PlanDL doesn't check that at all. One also has a route through the house that is longer than it needs to be.
 
@@ -172,11 +175,80 @@ Neither means the house is good. Looked at by hand, most plans in both languages
 - **Fewer checks with Opus:** 3 on average, against 11. In the first Opus run, for example, the first check found eight warnings, among them two sliding doors that ran into each other, and one round of fixes cleared them all.
 - **The plot is drawn as well as the house:** a carport with two cars in it, a fence with gates, a drive, a pool with steps, sun loungers and trees. They are all part of the language, so `check` looks at them too.
 
+## Round two: Opus, after PlanDL's new checks {#round-two}
+
+Read by hand, most of the first round's plans had flaws that no check flagged. Between the rounds PlanDL gained checks for them:
+
+- **Routes from the front door:** bedrooms, bathrooms or the office reached only through the living room, rooms reached only from outside, a kitchen or living room further in than the bedrooms, and corridors that run on past their last door.
+- **The home as a whole:** somewhere indoors to eat, and enough bathrooms for the bedrooms.
+- **The garden:** paving round the pool, a barbecue too near the house, a carport with no way into the house.
+- **Bathrooms upstairs** with no wet room under them.
+- **Advice**, a new level below a warning, for rules of thumb that `--strict` ignores, such as a bedroom too small for its bed.
+- **A coverage line**, as ArchLang's `lint` has: `check` now says which families of checks ran.
+
+PlanDL's main specification, the text a newcomer reads first, changed too: it no longer lists the warnings by name. It states each rule, and every warning says what to change; the list itself is a section of its own, `plandl spec checks`.
+
+Then we gave Opus the two briefs again, three runs each in each language, in the same way as before. Two things changed on PlanDL's side:
+
+- **Its command-line tool was PlanDL's main branch** at commit `4e00986`, ahead of the next release, since npm's `plandl` 0.9.9 doesn't have the new checks. We built it, and `npx -y plandl` ran that build.
+- **No MCP server.** plandl.com's still runs the older checker and specification, so we left it out, and its sentence in the prompt. In the first round the Opus runs had used it only to read the specification, which the command-line tool prints too.
+
+ArchLang was as before: version 1.74.1, with its MCP server. Four runs of the third set stopped early when our account hit its usage limit; we deleted them and ran them again from scratch.
+
+| Language | Model | Time | Turns | Output tokens | Cost | Check runs | Checks at the end |
+|---|---|---|---|---|---|---|---|
+| ArchLang | Opus 5.5 | **222 s** (176–279) | 28 | 18,000 | **$1.11** (0.91–1.26) | 9.7 | warnings in 6 of 6 |
+| PlanDL | Opus 5.5 | 246 s (204–334) | **11** | 27,000 | $1.12 (0.92–1.42) | **3.2** | clean in 6 of 6 |
+
+Every run:
+
+| Run | Time | Turns | Output tokens | Cost | Check runs | Checks at the end |
+|---|---|---|---|---|---|---|
+| ArchLang · Opus · 1-storey · 1 | 265 s | 32 | 20,803 | $1.07 | 12 | 3 warnings |
+| ArchLang · Opus · 1-storey · 2 | 197 s | 24 | 15,669 | $0.91 | 10 | 3 warnings |
+| ArchLang · Opus · 1-storey · 3 | 279 s | 32 | 19,122 | $1.26 | 10 | 3 warnings |
+| ArchLang · Opus · 2-storey · 1 | 179 s | 27 | 16,915 | $1.18 | 8 | 2 warnings |
+| ArchLang · Opus · 2-storey · 2 | 236 s | 28 | 22,171 | $1.19 | 10 | 1 warning |
+| ArchLang · Opus · 2-storey · 3 | 176 s | 24 | 15,743 | $1.05 | 8 | 2 warnings |
+| PlanDL · Opus · 1-storey · 1 | 209 s | 12 | 22,568 | $0.99 | 3 | clean |
+| PlanDL · Opus · 1-storey · 2 | 204 s | 9 | 22,354 | $0.92 | 3 | clean |
+| PlanDL · Opus · 1-storey · 3 | 225 s | 11 | 24,626 | $1.05 | 3 | clean |
+| PlanDL · Opus · 2-storey · 1 | 284 s | 12 | 31,177 | $1.32 | 3 | clean |
+| PlanDL · Opus · 2-storey · 2 | 334 s | 11 | 36,820 | $1.42 | 4 | clean |
+| PlanDL · Opus · 2-storey · 3 | 223 s | 9 | 24,431 | $1.00 | 3 | clean |
+
+**PlanDL** ended clean in all six runs, with every family of its checks run and no advice. The new checks did find things on the way: a corridor that ran on past its last door in three runs, and a bathroom upstairs over no wet room in two, and Opus fixed each before it finished. No run read the list of checks.
+
+**ArchLang** ended with the same warning in all six, `W_ROOM_NOT_EQUATOR_FACING`: one to three rooms whose windows don't face the sun. This time every ArchLang plan said where the street is and which way is north, so its orientation checks ran in all six. Its `lint` left out only its entrance checks on the upper floors, which have no door to the outside.
+
+The plans meet the brief in both languages, as in the first round. All six PlanDL carports have two cars parked in them; ArchLang's are paved areas labelled "Carport (2 cars)", five of them with posts, none with cars. The two-storey houses still have flaws no check flags: in all three PlanDL plans and one ArchLang plan the main bedroom has no bathroom of its own, though the brief didn't ask for one.
+
+Two cautions. PlanDL's new checks were written after we had read plans for these very briefs, so its clean results here may flatter it; other houses would test the checks more fairly. And the two checkers still don't check the same things: ArchLang checks which way rooms face, and PlanDL doesn't.
+
+### The first round's plans under the new checks {#first-round-rechecked}
+
+We checked the 12 PlanDL plans of the first round again with the new checker. Only one is still clean:
+
+| Plan | PlanDL 0.9.9 | PlanDL main, `4e00986` |
+|---|---|---|
+| Opus · 1-storey · 1 | clean | 1 warning: a corridor runs on past its last door |
+| Opus · 1-storey · 2 | clean | clean |
+| Opus · 1-storey · 3 | clean | 3 warnings: the kitchen is further in than a bedroom, a hall runs on past its last door, no way from the carport into the house |
+| Opus · 2-storey · 1 | clean | 1 warning: too little paving round the pool |
+| Opus · 2-storey · 2 | clean | 3 warnings: too little paving round the pool, one bathroom for four bedrooms, a corridor runs on past its last door |
+| Opus · 2-storey · 3 | clean | 1 warning: the barbecue 2.6 m from the house |
+| Sonnet · 1-storey · 1 | clean | 3 warnings: nowhere indoors to eat, too little paving round the pool, the barbecue near the house; advice: two bedrooms small for their beds |
+| Sonnet · 1-storey · 2 | clean | 3 warnings: nowhere indoors to eat, too little paving round the pool, the kitchen further in than a bedroom; advice: a bedroom reached through the living room |
+| Sonnet · 1-storey · 3 | 1 warning | 3 warnings: too much hall, nowhere indoors to eat, the barbecue near the house |
+| Sonnet · 2-storey · 1 | 1 warning | 4 warnings: too much hall, a corridor runs on past its last door, one bathroom for four bedrooms, too little paving round the pool; advice: four bedrooms small for their beds |
+| Sonnet · 2-storey · 2 | clean | 4 warnings: no way from the carport into the house, one bathroom for four bedrooms, too little paving round the pool, a utility room reached only from outside |
+| Sonnet · 2-storey · 3 | clean | 4 warnings: the barbecue near the house, a corridor runs on past its last door, one bathroom for four bedrooms, too little paving round the pool; advice: two bedrooms small for their beds, bedrooms reached through the living room |
+
 ## Every plan
 
 Click a drawing to see it larger. Each is the drawing the run made, cut to the drawing's edges. ArchLang's two-storey runs wrote one sheet for each floor, and some saved only the ground floor's, so we drew both floors of those six plans again from their source with ArchLang's own compiler, and set them side by side. The source of each plan is under its caption, and each PlanDL plan also opens in the [plandl.com](https://plandl.com/) editor, where you can look at it and change it.
 
-### One storey
+### Round one: one storey
 
 <div class="pa-plans">
   <figure><a class="pa-img" href="plandl-sonnet-a1-1.webp"><img src="plandl-sonnet-a1-1.webp" alt="PlanDL, Sonnet, one-storey house, run 1" loading="lazy"></a><figcaption><b>PlanDL · Sonnet · 1</b> · 173 s · $0.46 · clean<br>The master bedroom has its own bathroom. The barbecue and the table stand on the terrace. <a href="plandl-sonnet-a1-1.plandl.txt">Source</a> · <a href="https://plandl.com/edit#A6qoBMj3ztBjirCt4ApGaUaLmyg5MMmpxPr1sBH7MRYo">Open in the editor</a></figcaption></figure>
@@ -193,7 +265,7 @@ Click a drawing to see it larger. Each is the drawing the run made, cut to the d
   <figure><a class="pa-img" href="archlang-opus-a1-3.webp"><img src="archlang-opus-a1-3.webp" alt="ArchLang, Opus, one-storey house, run 3" loading="lazy"></a><figcaption><b>ArchLang · Opus · 3</b> · 129 s · $0.73 · 3 warnings<br>The fastest Opus run. The front door opens into a utility room. <a href="archlang-opus-a1-3.arch.txt">Source</a></figcaption></figure>
 </div>
 
-### Two storeys
+### Round one: two storeys
 
 <div class="pa-plans">
   <figure><a class="pa-img" href="plandl-sonnet-a2-1.webp"><img src="plandl-sonnet-a2-1.webp" alt="PlanDL, Sonnet, two-storey house, run 1" loading="lazy"></a><figcaption><b>PlanDL · Sonnet · 1</b> · 293 s · $0.70 · 1 warning<br>The stair sticks out of the side of the house, and every room upstairs is 9.9 m². <a href="plandl-sonnet-a2-1.plandl.txt">Source</a> · <a href="https://plandl.com/edit#D8DKjheEeBvwx9RUJqozBbPHBE9BCRGXh5ZNZAiHBuwA">Open in the editor</a></figcaption></figure>
@@ -210,12 +282,35 @@ Click a drawing to see it larger. Each is the drawing the run made, cut to the d
   <figure><a class="pa-img" href="archlang-opus-a2-3.webp"><img src="archlang-opus-a2-3.webp" alt="ArchLang, Opus, two-storey house, run 3" loading="lazy"></a><figcaption><b>ArchLang · Opus · 3</b> · 231 s · $1.18 · 2 warnings<br>A carport on six posts, a lawn, and a pool deck south of the house. <a href="archlang-opus-a2-3.arch.txt">Source</a></figcaption></figure>
 </div>
 
+### Round two: one storey
+
+<div class="pa-plans">
+  <figure><a class="pa-img" href="r2-plandl-opus-a1-1.webp"><img src="r2-plandl-opus-a1-1.webp" alt="PlanDL, Opus, second round, one-storey house, run 1" loading="lazy"></a><figcaption><b>PlanDL · Opus · 1</b> · 209 s · $0.99 · clean<br>Living and dining share one room, with the fireplace; the kitchen opens off it. <a href="r2-plandl-opus-a1-1.plandl.txt">Source</a></figcaption></figure>
+  <figure><a class="pa-img" href="r2-archlang-opus-a1-1.webp"><img src="r2-archlang-opus-a1-1.webp" alt="ArchLang, Opus, second round, one-storey house, run 1" loading="lazy"></a><figcaption><b>ArchLang · Opus · 1</b> · 265 s · $1.07 · 3 warnings<br>Living, dining and kitchen in one long room; a carport on four posts. <a href="r2-archlang-opus-a1-1.arch.txt">Source</a></figcaption></figure>
+  <figure><a class="pa-img" href="r2-plandl-opus-a1-2.webp"><img src="r2-plandl-opus-a1-2.webp" alt="PlanDL, Opus, second round, one-storey house, run 2" loading="lazy"></a><figcaption><b>PlanDL · Opus · 2</b> · 204 s · $0.92 · clean<br>A 30 m² master bedroom with its own bathroom, and a dining room of its own. <a href="r2-plandl-opus-a1-2.plandl.txt">Source</a></figcaption></figure>
+  <figure><a class="pa-img" href="r2-archlang-opus-a1-2.webp"><img src="r2-archlang-opus-a1-2.webp" alt="ArchLang, Opus, second round, one-storey house, run 2" loading="lazy"></a><figcaption><b>ArchLang · Opus · 2</b> · 197 s · $0.91 · 3 warnings<br>The only one of the six ArchLang plans with a fence round the plot. <a href="r2-archlang-opus-a1-2.arch.txt">Source</a></figcaption></figure>
+  <figure><a class="pa-img" href="r2-plandl-opus-a1-3.webp"><img src="r2-plandl-opus-a1-3.webp" alt="PlanDL, Opus, second round, one-storey house, run 3" loading="lazy"></a><figcaption><b>PlanDL · Opus · 3</b> · 225 s · $1.05 · clean<br>A utility room beside the kitchen; the pool deck, the barbecue area and the terrace behind the house. <a href="r2-plandl-opus-a1-3.plandl.txt">Source</a></figcaption></figure>
+  <figure><a class="pa-img" href="r2-archlang-opus-a1-3.webp"><img src="r2-archlang-opus-a1-3.webp" alt="ArchLang, Opus, second round, one-storey house, run 3" loading="lazy"></a><figcaption><b>ArchLang · Opus · 3</b> · 279 s · $1.26 · 3 warnings<br>The carport is a paved area with no posts. <a href="r2-archlang-opus-a1-3.arch.txt">Source</a></figcaption></figure>
+</div>
+
+### Round two: two storeys
+
+<div class="pa-plans">
+  <figure><a class="pa-img" href="r2-plandl-opus-a2-1.webp"><img src="r2-plandl-opus-a2-1.webp" alt="PlanDL, Opus, second round, two-storey house, run 1" loading="lazy"></a><figcaption><b>PlanDL · Opus · 1</b> · 284 s · $1.32 · clean<br>The main bedroom has no bathroom of its own: a bathroom and a shower room serve the floor. An 8 m² office. <a href="r2-plandl-opus-a2-1.plandl.txt">Source</a></figcaption></figure>
+  <figure><a class="pa-img" href="r2-archlang-opus-a2-1.webp"><img src="r2-archlang-opus-a2-1.webp" alt="ArchLang, Opus, second round, two-storey house, run 1" loading="lazy"></a><figcaption><b>ArchLang · Opus · 1</b> · 179 s · $1.18 · 2 warnings<br>One bathroom upstairs for four bedrooms and the office; a family room and a pantry downstairs. <a href="r2-archlang-opus-a2-1.arch.txt">Source</a></figcaption></figure>
+  <figure><a class="pa-img" href="r2-plandl-opus-a2-2.webp"><img src="r2-plandl-opus-a2-2.webp" alt="PlanDL, Opus, second round, two-storey house, run 2" loading="lazy"></a><figcaption><b>PlanDL · Opus · 2</b> · 334 s · $1.42 · clean<br>A snug and a shower room downstairs; a bathroom and a shower room for the four bedrooms upstairs. <a href="r2-plandl-opus-a2-2.plandl.txt">Source</a></figcaption></figure>
+  <figure><a class="pa-img" href="r2-archlang-opus-a2-2.webp"><img src="r2-archlang-opus-a2-2.webp" alt="ArchLang, Opus, second round, two-storey house, run 2" loading="lazy"></a><figcaption><b>ArchLang · Opus · 2</b> · 236 s · $1.19 · 1 warning<br>A boot room, a store and a WC by the entry, and a linen room upstairs. <a href="r2-archlang-opus-a2-2.arch.txt">Source</a></figcaption></figure>
+  <figure><a class="pa-img" href="r2-plandl-opus-a2-3.webp"><img src="r2-plandl-opus-a2-3.webp" alt="PlanDL, Opus, second round, two-storey house, run 3" loading="lazy"></a><figcaption><b>PlanDL · Opus · 3</b> · 223 s · $1.00 · clean<br>The main bedroom is no bigger than bedroom 2, and has no bathroom of its own. <a href="r2-plandl-opus-a2-3.plandl.txt">Source</a></figcaption></figure>
+  <figure><a class="pa-img" href="r2-archlang-opus-a2-3.webp"><img src="r2-archlang-opus-a2-3.webp" alt="ArchLang, Opus, second round, two-storey house, run 3" loading="lazy"></a><figcaption><b>ArchLang · Opus · 3</b> · 176 s · $1.05 · 2 warnings<br>A 10 m long entry hall; the master bedroom has an en-suite 1.6 m wide. <a href="r2-archlang-opus-a2-3.arch.txt">Source</a></figcaption></figure>
+</div>
+
 ## How far to trust this
 
 - **We make PlanDL.** The test was designed, run and judged by PlanDL's maintainer, with Claude Opus 5.5, which is also one of the two models tested, as the agent that did the work and drafted this page. We tried to give both languages the same footing, and we report where ArchLang did better, but read it with that in mind.
-- **Two briefs, two models, three runs each.** Other houses, other models, or ten runs each could move the numbers. Claude models may also know one language better than the other from their training.
+- **Two briefs, two models, three runs each**, and three more with Opus. Other houses, other models, or ten runs each could move the numbers. Claude models may also know one language better than the other from their training.
 - **"Meets the brief" is our reading.** We looked at each plan and its source. Each language's own checker judged its own plans, and the two check different things, so their warnings can't be compared one for one.
 - **The prompts differ in one sentence**, the one each project gives as its first step. A skill, which both offer, might have changed either side's results.
-- **Both languages change fast.** This was PlanDL 0.9.9 and ArchLang 1.74.1, with both hosted MCP servers as they were on 18 December 2026.
+- **Both languages change fast.** The first round was PlanDL 0.9.9 and ArchLang 1.74.1, with both hosted MCP servers as they were on 18 December 2026. The second was PlanDL's main branch at `4e00986`, ahead of its next release and without its MCP server, and ArchLang 1.74.1 with its MCP server, on the same day.
+- **PlanDL's new checks came from these plans.** We wrote them after reading the first round's houses, so the second round tests them on the briefs they were made for.
 
 For how the two languages differ in design, see [PlanDL and ArchLang](../../docs/comparison/).

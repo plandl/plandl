@@ -1,0 +1,124 @@
+plan "Two-storey family house" {
+  units mm
+  grid 50
+  north down
+
+  site {
+    street north
+    boundary (-9000,-13000) (21000,-13000) (21000,17000) (-9000,17000)
+  }
+  paper A2 landscape
+  scale 1:100
+  dims auto all
+  schedule rooms
+  legend
+
+  # ---------------- Ground floor: living, plot ----------------
+  level 0 "Ground floor" height 3000 {
+    room id=living at (0,0) size 6000x5000 label "Living" uses living
+    room id=kitchen right-of living size 6000x5000 label "Kitchen / Dining" uses kitchen
+    room id=wc at (0,5000) size 2000x2400 label "WC" uses wc
+    room id=utility below wc size 2000x2600 label "Utility" uses utility
+    room id=hall at (2000,5000) size 4000x5000 label "Hall" at (3600,6700) uses hall
+    room id=pantry right-of hall size 2000x5000 label "Pantry" uses storage
+    room id=family right-of pantry size 4000x5000 label "Family room" uses living
+
+    walls from rooms exterior 250 partition 100 { open between living and kitchen }
+
+    stair id=st at (4900,5100) size 1000x3700 dir up
+
+    door on hall.bottom at 1000 from start width 1000 swing into hall
+    door between hall and living at 1000 from start width 900 swing into living
+    door between hall and wc at 1000 from start width 800 swing into hall
+    door between hall and utility at 1000 from start width 800 swing into hall
+    door between kitchen and pantry at 1000 from start width 800 swing into pantry
+    door between kitchen and family at 2000 from start width 900 swing into family
+    door glazed_sliding on living.top at center width 2400
+    door glazed_sliding on kitchen.top at 2000 from start width 2400
+
+    window on living.left width 2000
+    window on living.top at 900 from start width 1000
+    window on kitchen.right width 1800
+    window on family.right width 1800
+    window on family.bottom width 1800
+    window on wc.left width 600
+    window on pantry.bottom width 800
+
+    # Plot
+    outdoor id=terrace deck at (0,-4000) size 9000x3850 label "Terrace"
+    outdoor id=pool water at (2000,-10500) size 9000x4000 label "Pool"
+    outdoor id=pooldeck paving at (1000,-12000) size 11000x1350 label "Pool deck"
+    outdoor id=bbq patio at (-7500,-8000) size 5500x4500 label "Barbecue area"
+    outdoor id=carport driveway at (-7500,2500) size 6500x6000 label "Carport (2 cars)"
+    outdoor id=drive driveway at (-7500,8500) size 6500x8350 label "Driveway"
+    outdoor id=path paving at (2500,10150) size 1500x6700 label "Path"
+
+    column at (-7400,2600) size 200x200
+    column at (-1300,2600) size 200x200
+    column at (-7400,8200) size 200x200
+    column at (-1300,8200) size 200x200
+
+    furniture bbq at (-7000,-7600) size 1500x600 label "BBQ"
+    furniture picnic_table at (-5000,-6000) size 1800x1600
+    furniture counter against kitchen.right offset 500 size 600x600
+    furniture stove against kitchen.right offset 1100 size 600x600
+    furniture counter against kitchen.right offset 1800 size 800x600
+    furniture kitchen_sink against kitchen.right offset 2600 size 800x600
+    furniture counter against kitchen.right offset 3500 size 1000x600
+    furniture fridge against kitchen.right offset 4400 size 700x700
+    furniture dining_table in kitchen centered size 1800x900
+    furniture sofa in living anchor bottom-left flush size 2000x900 rotate 180
+    furniture wc in wc anchor top flush size 400x700 rotate 0
+    furniture basin in wc anchor bottom-left flush size 600x450 rotate 180
+    furniture sofa in family anchor left flush size 900x2000 rotate 270
+    furniture coffee_table in family anchor left flush inset 1300 size 600x1000 rotate 270
+  }
+
+  # ---------------- Upper floor: four bedrooms + office ----------------
+  level 1 "First floor" height 3000 {
+    room id=master at (0,0) size 4500x4000 label "Master bedroom" uses bedroom
+    room id=bed2 right-of master size 3500x4000 label "Bedroom 2" uses bedroom
+    room id=bed3 right-of bed2 size 4000x4000 label "Bedroom 3" uses bedroom
+    room id=corr at (0,4000) size 12000x1100 label "Landing" uses circulation
+    room id=bath at (0,5100) size 2500x4900 label "Bathroom" uses bath
+    room id=stairhall right-of bath size 3500x4900 label "Stair" uses circulation
+    room id=bed4 right-of stairhall size 3000x4900 label "Bedroom 4" uses bedroom
+    room id=office right-of bed4 size 3000x4900 label "Office" uses office
+
+    walls from rooms exterior 250 partition 100 { open between corr and stairhall }
+
+    stair id=st at (4900,5100) size 1000x3700 dir down
+    void at (4900,5100) size 1000x3700 rail left right bottom
+
+    door between corr and master at 2500 from start width 900 swing into master
+    door between corr and bed2 at 1000 from start width 900 swing into bed2
+    door between corr and bed3 at 1000 from start width 900 swing into bed3
+    door between corr and bath at 1250 from start width 800 swing into bath
+    door between corr and bed4 at 1000 from start width 900 swing into bed4
+    door between corr and office at 1000 from start width 900 swing into office
+
+    window on master.top width 2000
+    window on master.left width 1400
+    window on bed2.top width 1600
+    window on bed3.top width 1800
+    window on bed3.right width 1400
+    window on bath.left width 900
+    window on bed4.bottom width 1600
+    window on office.bottom width 1600
+    window on office.right width 1400
+    furniture bed in master anchor right flush size 2000x1500 rotate 90
+    furniture wardrobe in master anchor bottom-right flush size 600x1200 rotate 90
+    furniture bed in bed2 anchor right flush size 2000x1500 rotate 90
+    furniture wardrobe in bed2 anchor top-left flush size 600x1800 rotate 270
+    furniture bed in bed3 anchor left flush size 2000x1500 rotate 270
+    furniture wardrobe in bed3 anchor bottom-right flush size 1800x600 rotate 180
+    furniture wc in bath anchor right flush size 700x400 rotate 90
+    furniture basin in bath anchor top-right flush size 450x600 rotate 90
+    furniture bathtub in bath anchor bottom-right flush size 700x1700 rotate 90
+    furniture bed in bed4 anchor right flush size 2000x1500 rotate 90
+    furniture wardrobe in bed4 anchor top-right flush size 600x1200 rotate 90
+    furniture desk in office anchor left flush size 700x1400 rotate 270
+    furniture office_chair in office anchor left flush inset 800 size 500x500 rotate 90
+  }
+  title { project "Two-storey family house" }
+}
