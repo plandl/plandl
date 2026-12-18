@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parsePlan } from "@plandl/core/internal";
-import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_HUNG, resolvePlan, PLANDL_CORE, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core/internal";
+import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_HUNG, resolvePlan, PLANDL_CHECKS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core/internal";
 import { buildScene } from "@plandl/3d";
 import { renderSvg } from "@plandl/svg";
 
@@ -61,7 +61,8 @@ test("MIRROR is in the spec, the guide and the core's furniture list", () => {
   assert.match(PLANDL_SPEC, /^MIRROR \.\.\. \[TALL=TRUE\]$/m);
   assert.match(PLANDL_SPEC, /^- MIRROR is a mirror on the wall/m);
   assert.match(PLANDL_GUIDE, /^ {2}MIRROR {7}depth {3}25mm/m);
-  assert.match(PLANDL_GUIDE, /HANGS_OVER_DOOR/);
+  assert.match(PLANDL_GUIDE, /It never hangs in front of a window, or across\n  a door or opening, on its wall/);
+  assert.match(PLANDL_CHECKS, /^ {2}HANGS_OVER_DOOR /m);
   assert.match(PLANDL_GUIDE, /^- Mirrors: /m);
   assert.match(PLANDL_CORE, /^Furniture types: .*\bMIRROR\b/m);
   assert.ok(new TextEncoder().encode(PLANDL_CORE).length <= 15000);

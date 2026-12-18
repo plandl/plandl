@@ -1,6 +1,6 @@
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_ADDONS, PLANDL_ADDONS_INDEX, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_MAIN, resolvePlan, SPEC_LABEL, SPEC_SECTIONS, specSection, summarizePlan } from "@plandl/core/internal";
+import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_ADDONS, PLANDL_ADDONS_INDEX, PLANDL_CHECKS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_MAIN, resolvePlan, SPEC_LABEL, SPEC_SECTIONS, specSection, summarizePlan } from "@plandl/core/internal";
 import type { Diagnostic, PlanDocument, PlanRotation, ResolvedPlan, Units } from "@plandl/core/internal";
 import { countAdvice, countIssues, coverageOf, coverageReport, diagnosticsByLine, diagnosticsInOrder, formatDiagnostic, inferSource, issuesOf, numberWarnings, orientDiagnostic, orientSource, parsePlan, placedErrors, placementOptions, roomTable } from "@plandl/core/internal";
 import { parseGridLabels, renderSvg } from "@plandl/svg";
@@ -59,11 +59,12 @@ Commands:
                               essentials, an example and the workflow, then an index of sections.
                               With a section id (or --section id), print that section.
                               --main prints the main specification: the whole language and the
-                              whole guide, all that an ordinary home needs. --addons lists the
+                              whole guide, all that an ordinary home needs. The section checks
+                              lists every error, warning and advice. --addons lists the
                               add-ons (roofs, gardens, garages, pools, sites) and, with --all,
                               prints them whole; --all alone prints everything
   guide [<section>] [--all]   Print the guide's index of sections (workflow, commands, standard
-                              sizes, room-type rules, clearances, inference, every check); a
+                              sizes, room-type rules, clearances, inference, the checks); a
                               section by its id; --all the whole guide
   version                     Print the CLI version and the PlanDL spec version it reads
 
@@ -247,11 +248,11 @@ function specText(command: "spec" | "guide", args: string[]): string {
     if (!found) throw new InputError(`${command}: no section ${named}. The sections are ${SPEC_SECTIONS.map((entry) => entry.id).join(", ")}.`);
     return found.text;
   }
-  if (main && (all || addons)) throw new InputError(`${command}: --main is the main specification on its own; leave out ${addons ? "--addons" : "--all"}, or write --all for the main specification and the add-ons.`);
+  if (main && (all || addons)) throw new InputError(`${command}: --main is the main specification on its own; leave out ${addons ? "--addons" : "--all"}, or write --all for the main specification, the checks and the add-ons.`);
   if (command === "guide") return all ? PLANDL_GUIDE : PLANDL_GUIDE_INDEX;
   if (main) return PLANDL_MAIN;
   if (addons) return all ? PLANDL_ADDONS : PLANDL_ADDONS_INDEX;
-  return all ? `${PLANDL_MAIN}\n${PLANDL_ADDONS}` : PLANDL_CORE;
+  return all ? `${PLANDL_MAIN}\n${PLANDL_CHECKS}\n${PLANDL_ADDONS}` : PLANDL_CORE;
 }
 
 export async function runCli(args: string[]): Promise<number> {

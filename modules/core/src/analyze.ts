@@ -101,7 +101,7 @@ export const CHAIR_SIZE = 450;
 /** Circulation above this share of the net area is reported. Typical dwellings use 10-15%. */
 export const CIRCULATION_LIMIT = 0.2;
 /** How far a hall may run past its last door before its end leads nowhere, mm. */
-const DEAD_END_LIMIT = 1000;
+export const DEAD_END_LIMIT = 1000;
 
 /** The rooms the household sits, cooks and eats in, and the private rooms a route from the front door should not cross them to reach. */
 const DAY_ROOMS: readonly RoomType[] = ["LIVING", "DINING", "KITCHEN"];
@@ -109,11 +109,11 @@ const PRIVATE_ROOMS: readonly RoomType[] = ["BEDROOM", "OFFICE", "BATHROOM"];
 /** Rooms of the house that need a way in from inside it; a garage, store, sauna, WC or bathroom may be an outbuilding's. */
 const INDOOR_ONLY: readonly RoomType[] = ["LIVING", "KITCHEN", "DINING", "BEDROOM", "OFFICE", "UTILITY", "CIRCULATION"];
 /** How many doorways deeper than the nearest bedroom a living room or kitchen may be before DAY_ROOM_DEEPER. */
-const DAY_ROOM_DEPTH = 2;
+export const DAY_ROOM_DEPTH = 2;
 /** A storey with this many bedrooms and one bathroom gets FEW_BATHROOMS. */
-const FEW_BATHROOMS_BEDROOMS = 4;
+export const FEW_BATHROOMS_BEDROOMS = 4;
 /** A home with this many bedrooms is a family's, with somewhere indoors to eat together. */
-const FAMILY_BEDROOMS = 3;
+export const FAMILY_BEDROOMS = 3;
 
 /** Every warning `check` can emit, with what it means as the specification says it: one text, or by part where an add-on owns it or adds to it (addons.ts). */
 type WarningText = string | Readonly<Partial<Record<"main" | AddonId, string>>>;
@@ -131,7 +131,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   NO_DINING_PLACE: `a home with a KITCHEN, ${FAMILY_BEDROOMS}+ BEDROOMs and furniture has no DINING room, TABLE or ISLAND with STOOLS`,
   FEW_BATHROOMS: `in a home with a KITCHEN, a storey has ${FEW_BATHROOMS_BEDROOMS}+ BEDROOMs and one BATHROOM, or 2+ and none`,
   DOOR_INTO_CORRIDOR: "a door swings into a CIRCULATION room instead of into the room, unless that passage is reached only through the room",
-  DEAD_END_CORRIDOR: `a CIRCULATION room runs on past its last door, more than ${DEAD_END_LIMIT}mm and more than it is wide, with nothing at that end: no door, window or furniture`,
+  DEAD_END_CORRIDOR: `a CIRCULATION room at least twice as long as it is wide runs on past its last door, more than ${DEAD_END_LIMIT}mm and more than it is wide, with nothing at that end: no door, window or furniture`,
   NO_WINDOW: {
     main: "a LIVING, KITCHEN, DINING, BEDROOM or OFFICE room has no window, and no door with GLASS=TRUE, in an outer wall",
     basements: "in a basement too, where a window gets a well; a room on a storey deeper down can have none"

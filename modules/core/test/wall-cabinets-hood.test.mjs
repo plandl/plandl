@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parsePlan } from "@plandl/core/internal";
-import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, HOOD_BOTTOM, WALL_CABINET_BOTTOM, resolvePlan, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core/internal";
+import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, HOOD_BOTTOM, WALL_CABINET_BOTTOM, resolvePlan, PLANDL_CHECKS, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core/internal";
 import { buildScene } from "@plandl/3d";
 import { renderSvg } from "@plandl/svg";
 
@@ -54,8 +54,10 @@ test("WALL_CABINET and HOOD take their standard depths, keep no clearance and ar
   assert.match(PLANDL_SPEC, /^- WALL_CABINET is a run of kitchen wall units/m);
   assert.match(PLANDL_GUIDE, /^ {2}WALL_CABINET depth {2}350mm/m);
   assert.match(PLANDL_GUIDE, /^ {2}HOOD {9}depth {2}500mm/m);
-  assert.match(PLANDL_GUIDE, /HANGS_OVER_WINDOW/);
-  assert.match(PLANDL_GUIDE, /HOOD_NOT_OVER_OVEN/);
+  assert.match(PLANDL_GUIDE, /HOOD hangs over the whole width of an OVEN or COOKTOP on its wall/);
+  assert.match(PLANDL_GUIDE, /neither hangs in front of a window on its wall/);
+  assert.match(PLANDL_CHECKS, /^ {2}HANGS_OVER_WINDOW /m);
+  assert.match(PLANDL_CHECKS, /^ {2}HOOD_NOT_OVER_OVEN /m);
 });
 
 test("wall units and a hood hang over the base units and the oven without overlapping or blocking them", () => {
