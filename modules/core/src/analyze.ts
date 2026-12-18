@@ -5,7 +5,7 @@
 import { describeColumn } from "./column.js";
 import { chimneyOf, describeShaft } from "./fireplace.js";
 import { leastStackWidth, shaftStacks } from "./shafts.js";
-import { BENCH_ACCESS_WIDTH, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, BEDROOM_SIZES, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS, POOL_DECK, BARBECUE_HOUSE_DISTANCE } from "./defaults.js";
+import { BENCH_ACCESS_WIDTH, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, BEDROOM_SIZES, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS, POOL_DECK, BARBECUE_HOUSE_DISTANCE, WET_STACK_REACH } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
@@ -122,11 +122,11 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   NO_ENTRANCE: "no door or opening leads outside",
   UNREACHABLE_ROOM: "a room has no door, or cannot be reached from an entrance",
   ACCESS_THROUGH_ROOM: "a typed room is entered only through a bathroom, WC, kitchen or bedroom",
-  PRIVATE_THROUGH_DAY_ROOM: "every route from the front door (the door from outside into a hall, else the first) to a BEDROOM, OFFICE or BATHROOM goes through a LIVING, DINING or KITCHEN room, on to a hall or stair beyond it, or while other bedrooms are reached without one",
+  PRIVATE_THROUGH_DAY_ROOM: "every route from the front door to a BEDROOM, OFFICE or BATHROOM crosses a LIVING, DINING or KITCHEN room, with a hall or stair beyond it or other bedrooms reached without one",
   ROOM_ONLY_FROM_OUTSIDE: "a LIVING, KITCHEN, DINING, BEDROOM, OFFICE, UTILITY or CIRCULATION room's doors lead only outside or to a terrace",
   DAY_ROOM_DEEPER: `a LIVING room or KITCHEN is ${DAY_ROOM_DEPTH} or more doorways deeper from the front door than the nearest bedroom`,
   WET_ROOM_OFF_KITCHEN: "a BATHROOM or WC opens directly off a KITCHEN",
-  NO_DINING_PLACE: `a home with a KITCHEN, ${FAMILY_BEDROOMS} or more BEDROOMs and furniture in its LIVING room or KITCHEN has no DINING room, no TABLE (not TYPE=COFFEE) and no ISLAND with STOOLS indoors`,
+  NO_DINING_PLACE: `a home with a KITCHEN, ${FAMILY_BEDROOMS}+ BEDROOMs and a furnished LIVING room or KITCHEN has no DINING room, dining TABLE or ISLAND with STOOLS`,
   FEW_BATHROOMS: `in a home with a KITCHEN, a storey has ${FEW_BATHROOMS_BEDROOMS} or more BEDROOMs and one BATHROOM, or two or more BEDROOMs and no BATHROOM`,
   DOOR_INTO_CORRIDOR: "a door swings into a CIRCULATION room instead of into the room, unless that passage is reached only through the room",
   NO_WINDOW: {
@@ -141,7 +141,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
     pools: "a pool stands in a typed room or a carport",
     gardens: "a tree, bush or flower bed stands anywhere but on the plot's land, a barbecue indoors or under a roof over a carport or terrace, or furniture not made for outdoors on the plot"
   },
-  ROOM_TOO_SMALL: `a typed room is below its minimum area or width; a BEDROOM with a bed ${DOUBLE_BED_WIDTH}mm or wider, or two beds, is a double (at least ${BEDROOM_SIZES.double.area / 1e6} m² and ${m(BEDROOM_SIZES.double.width)} wide), and in a home with a KITCHEN one double is at least ${m(BEDROOM_SIZES.double.main)} wide`,
+  ROOM_TOO_SMALL: `a typed room is below its minimum area or width; a BEDROOM with a bed ${DOUBLE_BED_WIDTH}mm or wider, or two beds, needs ${BEDROOM_SIZES.double.area / 1e6} m² and ${m(BEDROOM_SIZES.double.width)} (one such ${m(BEDROOM_SIZES.double.main)} in a home with a KITCHEN)`,
   CARPORT_TOO_SMALL: { cars: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car` },
   CARPORT_NO_ENTRY: { cars: `a carport has no edge to the outside with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts` },
   CARPORT_NOT_ON_GROUND: { cars: "a carport is on an upper storey, where no car can reach it" },
@@ -225,6 +225,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   UNSUPPORTED_ROOM: "an upper-storey room stands over no room of the storey below and is not marked OVERHANG=TRUE",
   VOID_NOT_OVER_ROOM: "a VOID does not open onto a room of the storey below",
   BEARING_NOT_STACKED: "a bearing wall on an upper storey has no wall, and no columns, under it on the storey below",
+  WET_ROOM_NOT_STACKED: `an upstairs BATHROOM or WC has no wet room (BATHROOM, WC, KITCHEN, UTILITY or a room with plumbing) under it or within ${WET_STACK_REACH}mm on the storey below`,
   COLUMN_NOT_STACKED: "a column on an upper storey has no column, bearing wall or outer wall under it on the storey below",
   COLUMN_IN_OPENING: "a column stands in a door, an opening or a window, or where its leaf swings",
   COLUMN_IN_STAIR: "a column stands in a stair",
@@ -3784,6 +3785,7 @@ function checkWells(plan: ResolvedPlan): void {
 
 function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
   const grid = plan.grid!;
+  const index = indexSpaces(plan);
   /** The floor of some grid cells, as areas. */
   const cellFloor = (cells: Array<[number, number]>): Point[][] => mergeAreas(cells.map(([column, row]) => rectangle(grid.x[column]!, grid.y[row]!, grid.x[column + 1]!, grid.y[row + 1]!)));
   const cellArea = ([column, row]: [number, number]): number => (grid.x[column + 1]! - grid.x[column]!) * (grid.y[row + 1]! - grid.y[row]!);
@@ -3869,6 +3871,33 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
         `${sqm(area)} of ${room.name} on ${storey} has no room of ${lower} under it, at ${describeCells(loose)}. Move it over the storey below, or write OVERHANG=TRUE if it is meant to project.`,
         room.location,
         { ...spacePlace(part, room), areas: cellFloor(loose) }
+      );
+    }
+    // Wet rooms over wet rooms: an upstairs bathroom drains down a stack in a wet room below, or in a wall beside one.
+    const WET_TYPES: readonly (RoomType | undefined)[] = ["BATHROOM", "WC", "KITCHEN", "UTILITY"];
+    const PLUMBED: readonly FurnitureType[] = [...WET_FIXTURES, "SINK", "WASHER", "DISHWASHER"];
+    const rootOf = (name: string): string => below.rooms.find((room) => room.name === name)?.compound ?? name;
+    const plumbed = new Set(below.furniture.filter((item) => PLUMBED.includes(item.type)).map((item) => rootOf(item.room)));
+    const lowerRoots = below.rooms.filter((room) => room.compound === room.name);
+    const outlinesOf = (piece: ResolvedPlan, root: ResolvedRoom): Point[][] => piece.rooms.filter((room) => room.compound === root.name).flatMap((room) => spaceOutlines(piece, room));
+    const wetBelow = lowerRoots.filter((room) => WET_TYPES.includes(room.roomType) || plumbed.has(room.name)).map((room) => ({ room, outlines: outlinesOf(below, room) }));
+    for (const room of part.rooms) {
+      if (room.compound !== room.name || (room.roomType !== "BATHROOM" && room.roomType !== "WC")) continue;
+      const outlines = outlinesOf(part, room);
+      const distance = (others: Point[][]): number => Math.min(...outlines.flatMap((a) => others.map((b) => (overlapArea(a, b) > OVERLAP_TOLERANCE ? 0 : polygonDistance(a, b)))));
+      const nearest = wetBelow.map((entry) => ({ ...entry, distance: distance(entry.outlines) })).sort((a, b) => a.distance - b.distance)[0];
+      if (nearest && nearest.distance <= WET_STACK_REACH + EPSILON) continue;
+      const under = lowerRoots.filter((other) => outlinesOf(below, other).some((b) => outlines.some((a) => overlapArea(a, b) > OVERLAP_TOLERANCE))).map((other) => index.label(other.name));
+      const over = under.length > 0 ? `stands over ${listed(under)} on ${lower}` : `stands over no room of ${lower}`;
+      const fix = nearest
+        ? `The nearest wet room below is ${index.label(nearest.room.name)}, ${m(nearest.distance)} away: move ${index.label(room.name)} over it or beside it, or put a bathroom, WC or utility room under it.`
+        : `Put a bathroom, WC, kitchen or utility room under it.`;
+      warn(
+        plan,
+        "WET_ROOM_NOT_STACKED",
+        `${index.label(room.name)} on ${storey} ${over}, with no wet room under it or within ${m(WET_STACK_REACH)} of it, so its soil pipe runs across the ceiling of a dry room to reach a stack. ${fix}`,
+        room.location,
+        spacePlace(part, room)
       );
     }
     for (const space of part.voids) {

@@ -53,6 +53,8 @@ export const PLACED = {
     "SINK WALL=Kitchen_LEFT OFFSET=1m WIDTH=600mm"),
   FEW_BATHROOMS: plan("GRID LINES_X=[3m,6m] LINES_Y=[4m,8m]", "ROOM NAME=Kitchen TYPE=KITCHEN X=[0,2] Y=[0,1]", "ROOM NAME=Bed1 TYPE=BEDROOM X=[0,1] Y=[1,2]",
     "ROOM NAME=Bed2 TYPE=BEDROOM X=[1,2] Y=[1,2]", "DOOR BETWEEN=[OUTSIDE,Kitchen] SIDE=BOTTOM WIDTH=900mm"),
+  WET_ROOM_NOT_STACKED: plan("GRID LINES_X=[3m,6m,9m,12m] LINES_Y=[4m]", "STOREY NAME=Ground", "ROOM NAME=Kitchen TYPE=KITCHEN X=[0,1] Y=[0,1]", "ROOM NAME=Living TYPE=LIVING X=[1,4] Y=[0,1]",
+    "DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=900mm", "STOREY NAME=Upper", "ROOM NAME=Bath TYPE=BATHROOM X=[3,4] Y=[0,1]", "ROOM NAME=Bed TYPE=BEDROOM X=[0,3] Y=[0,1]"),
   WET_ROOM_OFF_KITCHEN: flat(...doors).replace("NAME=Living", "NAME=Living TYPE=KITCHEN").replace("NAME=Ensuite", "NAME=Ensuite TYPE=BATHROOM"),
   DOOR_INTO_CORRIDOR: flat("DOOR BETWEEN=[Bedroom,Living] WIDTH=900mm").replace("NAME=Living", "NAME=Living TYPE=CIRCULATION").replace("NAME=Bedroom", "NAME=Bedroom TYPE=BEDROOM"),
   NO_WINDOW: room("LIVING"),
