@@ -33,15 +33,33 @@ const wing = (...lines) => plan(
   ...lines
 );
 
-test("a bedroom wing reached only through the living room is reported once, with the door that gives it a way round", () => {
-  assert.deepEqual(routes(wing("DOOR BETWEEN=[Hall,Living] WIDTH=900mm", "DOOR BETWEEN=[Living,Corridor] WIDTH=900mm")), [[
-    "PRIVATE_THROUGH_DAY_ROOM",
-    "Every way from the front door to Bed, Bath and Bed2 goes through Living, a living room (Hall > Living > Corridor > Bed): guests and family share one way through the room people sit and eat in. A door between Hall and Corridor gives them a way round it: DOOR BETWEEN=[Hall,Corridor] WIDTH=900mm."
-  ]]);
-  // With that door, the wing has its own way.
-  assert.deepEqual(routes(wing("DOOR BETWEEN=[Hall,Living] WIDTH=900mm", "DOOR BETWEEN=[Living,Corridor] WIDTH=900mm", "DOOR BETWEEN=[Hall,Corridor] WIDTH=900mm")), []);
-  // Through the kitchen too.
-  assert.match(routes(wing("DOOR BETWEEN=[Hall,Living] WIDTH=900mm", "DOOR BETWEEN=[Kitchen,Corridor] WIDTH=900mm"))[0][1], /goes through Living, a living room and Kitchen, a kitchen \(Hall > Living > Kitchen > Corridor > Bed\)/);
+test("a living room that leads on to a hall serving the bedrooms is a plan, not a flaw", () => {
+  assert.deepEqual(routes(wing("DOOR BETWEEN=[Hall,Living] WIDTH=900mm", "DOOR BETWEEN=[Living,Corridor] WIDTH=900mm")), []);
+  assert.deepEqual(routes(wing("DOOR BETWEEN=[Hall,Living] WIDTH=900mm", "DOOR BETWEEN=[Kitchen,Corridor] WIDTH=900mm")), []);
+});
+
+/** A hall and a living room on the ground storey, a stair beside them, and a bedroom and a bathroom upstairs. */
+const upstairs = (...lines) => plan(
+  "GRID LINES_X=[3m,6m,8m] LINES_Y=[4m,8m]",
+  "STOREY NAME=Ground",
+  "ROOM NAME=Hall TYPE=CIRCULATION X=[0,1] Y=[0,2]",
+  "ROOM NAME=Living TYPE=LIVING X=[1,2] Y=[0,2]",
+  "STAIR NAME=Stair X=[2,3] Y=[0,2] UP=TOP",
+  "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=900mm",
+  "DOOR BETWEEN=[Hall,Living] WIDTH=900mm",
+  ...lines,
+  "STOREY NAME=Upper",
+  "ROOM NAME=Landing TYPE=CIRCULATION X=[1,2] Y=[0,2]",
+  "ROOM NAME=Bed TYPE=BEDROOM X=[0,1] Y=[0,2]",
+  "ROOM NAME=Bath TYPE=BATHROOM X=[1,2] Y=[0,1]",
+  "OPENING BETWEEN=[Landing,Stair] WIDTH=900mm AT=END",
+  "DOOR BETWEEN=[Landing,Bed] WIDTH=800mm"
+).replace("ROOM NAME=Landing TYPE=CIRCULATION X=[1,2] Y=[0,2]", "ROOM NAME=Landing TYPE=CIRCULATION X=[1,2] Y=[1,2]").replace("ROOM NAME=Bath TYPE=BATHROOM X=[1,2] Y=[0,1]", "ROOM NAME=Bath TYPE=BATHROOM X=[1,2] Y=[0,1]\nDOOR BETWEEN=[Landing,Bath] WIDTH=800mm");
+
+test("a stair entered only from the living room is reported, with what gives it a way round", () => {
+  const [[code, message]] = routes(upstairs("OPENING BETWEEN=[Living,Stair] WIDTH=900mm AT=START"));
+  assert.equal(code, "PRIVATE_THROUGH_DAY_ROOM");
+  assert.match(message, /^Every way from the front door to Bed and Bath goes through Living, a living room \(Hall > Living > Stair > Landing > Bed\)/);
 });
 
 test("a front door into the living room makes it the hall: nothing is crossed", () => {
@@ -67,7 +85,7 @@ test("bedrooms off the living room of a small home are its plan, unless another 
   assert.deepEqual(routes(cottage("DOOR BETWEEN=[Living,Bed] WIDTH=800mm AT=END")), []);
   assert.deepEqual(routes(cottage("DOOR BETWEEN=[Porch,Bed] WIDTH=800mm")), [[
     "PRIVATE_THROUGH_DAY_ROOM",
-    "Every way from the front door to Bed2 goes through Living, a living room (Porch > Living > Bed2): guests and family share one way through the room people sit and eat in. Add a hall from Porch to them that does not cross it."
+    "Every way from the front door to Bed2 goes through Living, a living room (Porch > Living > Bed2): guests and family share one way through the room people sit and eat in. Open it off a hall instead: move it beside Porch, or run a hall to it."
   ]]);
 });
 

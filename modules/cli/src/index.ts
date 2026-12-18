@@ -2,7 +2,7 @@ import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_ADDONS, PLANDL_ADDONS_INDEX, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_MAIN, resolvePlan, SPEC_LABEL, SPEC_SECTIONS, specSection, summarizePlan } from "@plandl/core/internal";
 import type { Diagnostic, PlanDocument, PlanRotation, ResolvedPlan, Units } from "@plandl/core/internal";
-import { countWarnings, coverageOf, coverageReport, diagnosticsByLine, formatDiagnostic, inferSource, numberWarnings, orientDiagnostic, orientSource, parsePlan, placedErrors, placementOptions, roomTable } from "@plandl/core/internal";
+import { countAdvice, countIssues, coverageOf, coverageReport, diagnosticsByLine, diagnosticsInOrder, formatDiagnostic, inferSource, issuesOf, numberWarnings, orientDiagnostic, orientSource, parsePlan, placedErrors, placementOptions, roomTable } from "@plandl/core/internal";
 import { parseGridLabels, renderSvg } from "@plandl/svg";
 import type { GridLabels } from "@plandl/svg";
 import { DEFAULT_PNG_WIDTH, MAX_PNG_WIDTH, renderPng } from "@plandl/svg/png";
@@ -16,8 +16,9 @@ const USAGE = `Usage: plandl <command> [arguments]
 
 Commands:
   check <file> [--json] [--strict] [--quiet] [--units metric|us] [--offline]
-                              Validate a plan, list warnings, and print a room table.
-                              --strict fails on warnings; --quiet omits the room table;
+                              Validate a plan, list warnings, then advice, and print a room table.
+                              --strict fails on warnings (never on advice); --quiet omits the
+                              coverage and the room table;
                               --units us gives its sizes in feet and inches and ft².
                               lint is the same command
   infer <file> [--write | -o file]
@@ -27,7 +28,8 @@ Commands:
                               Render a plan as deterministic SVG, optionally with grid lines
                               and the clear floor furniture, doors and windows need.
                               --issues marks where each of check's warnings is, in red with a
-                              number, and prints the numbered warnings (on stderr).
+                              number, and each piece of advice in blue, after them, and prints
+                              them numbered (on stderr).
                               --grid labels the lines with the distances between them;
                               --grid-labels numbers draws them with their indices instead,
                               the numbers X=[..] and Y=[..] use.
@@ -69,7 +71,7 @@ A plan that places plans (PLAN HASH=...) finds each one by its hash: in the .pla
 files in its folder and below, in the plan cache, then on plandl.com; --offline, on
 any command that reads a plan, skips plandl.com.
 
-Exit codes: 0 success; 1 the plan has errors (check --strict: or warnings), or
+Exit codes: 0 success; 1 the plan has errors (check --strict: or warnings; advice never), or
 publish could not store it; 2 bad arguments or a file that cannot be read.
 `;
 
@@ -108,6 +110,11 @@ function warnings(plan: ResolvedPlan): Diagnostic[] {
   return plan.diagnostics.filter((diagnostic) => diagnostic.severity === "warning");
 }
 
+/** Advice: a matter of judgement, printed after the warnings and never failing --strict. */
+function advice(plan: ResolvedPlan): Diagnostic[] {
+  return plan.diagnostics.filter((diagnostic) => diagnostic.severity === "advice");
+}
+
 /** Whether a plan with errors resolved far enough to be drawn: its grid and some walls. */
 function drawable(plan: ResolvedPlan): boolean {
   return plan.grid !== undefined && plan.walls.length > 0;
@@ -120,17 +127,18 @@ function count(amount: number, noun: string): string {
 /** An invalid plan: a summary line, then every diagnostic in source order, on stderr. */
 function printDiagnostics(file: string, diagnostics: Diagnostic[]): void {
   const errorCount = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length;
-  const warningCount = diagnostics.length - errorCount;
-  console.error(`${file}: invalid, ${count(errorCount, "error")}${warningCount > 0 ? `, ${count(warningCount, "warning")}` : ""}`);
+  const warningCount = diagnostics.filter((diagnostic) => diagnostic.severity === "warning").length;
+  const adviceCount = diagnostics.filter((diagnostic) => diagnostic.severity === "advice").length;
+  console.error(`${file}: invalid, ${count(errorCount, "error")}${warningCount > 0 ? `, ${count(warningCount, "warning")}` : ""}${adviceCount > 0 ? `, ${countAdvice(adviceCount)}` : ""}`);
   for (const diagnostic of diagnosticsByLine(diagnostics)) console.error(formatDiagnostic(file, diagnostic));
 }
 
 /**
- * --issues: the warnings with the numbers their marks have on the drawing, on stderr, so an SVG or PNG on stdout stays
+ * --issues: the warnings, then the advice, with the numbers their marks have on the drawing, on stderr, so an SVG or PNG on stdout stays
  * whole. A warning without a mark says why.
  */
 function printIssues(file: string, issues: Diagnostic[], storey: string | undefined): void {
-  if (issues.length === 0) console.error(`${file}: no warnings to mark`);
+  if (issues.length === 0) console.error(`${file}: no warnings or advice to mark`);
   issues.forEach((issue, index) => {
     const unmarked = !issue.place ? " (no mark: it is about no single place)"
       : storey !== undefined && issue.place.storey !== undefined && issue.place.storey !== storey ? ` (no mark here: it is on storey ${issue.place.storey})` : "";
@@ -208,10 +216,11 @@ async function publish(file: string, rest: string[]): Promise<number> {
   const editor = `${EDITOR_URL}${id}`;
   const text = `${PLAN_URL}${id}`;
   const warned = warnings(plan).length;
+  const advised = advice(plan).length;
   if (json) {
-    console.log(JSON.stringify({ id, created: result.created, editor, plan: text, errors: errorCount, warnings: warned }, null, 2));
+    console.log(JSON.stringify({ id, created: result.created, editor, plan: text, errors: errorCount, warnings: warned, advice: advised }, null, 2));
   } else {
-    const issues = [errorCount > 0 ? count(errorCount, "error") : "", warned > 0 ? count(warned, "warning") : ""].filter(Boolean).join(" and ");
+    const issues = [errorCount > 0 ? count(errorCount, "error") : "", warned > 0 ? count(warned, "warning") : "", advised > 0 ? countAdvice(advised) : ""].filter(Boolean).join(" and ");
     console.log(`${file}: ${result.created ? "published" : "already published"}${issues ? `, with ${issues}` : ""}. Anyone with the link can open it.`);
     console.log(`Editor: ${editor}`);
     console.log(`Plan text: ${text}`);
@@ -363,23 +372,29 @@ export async function runCli(args: string[]): Promise<number> {
       }
       if (command === "check" || command === "lint") {
         const warned = warnings(plan);
+        const advised = advice(plan);
+        // Warnings, then advice, each in source order.
+        const issues = issuesOf(plan.diagnostics);
         const strict = rest.includes("--strict");
         if (rest.includes("--json")) {
-          // In source order, as check prints them, each warning with its number on plandl png --issues and its problem.
-          // An invalid plan's drawing marks its errors: they are the ones numbered then.
-          const numbered = numberWarnings(diagnostics.length > 0 ? placedErrors(plan) : warned);
+          // As check prints them, each warning and piece of advice with its number on plandl png --issues and its
+          // problem. An invalid plan's drawing marks its errors: they are the ones numbered then. problems counts the
+          // warnings' (or the errors'), not the advice's.
+          const numbered = numberWarnings(diagnostics.length > 0 ? placedErrors(plan) : issues);
           console.log(JSON.stringify({
             valid: diagnostics.length === 0,
             version: plan.version,
             warnings: warned.length,
-            problems: new Set(numbered.map(({ problem }) => problem)).size,
-            diagnostics: diagnostics.length > 0 ? [...numbered, ...diagnosticsByLine(warned)] : numbered,
+            advice: advised.length,
+            problems: new Set(numbered.filter(({ severity }) => severity !== "advice").map(({ problem }) => problem)).size,
+            diagnostics: diagnostics.length > 0 ? [...numbered, ...issues] : numbered,
             summary: diagnostics.length === 0 ? summarizePlan(plan) : undefined,
             coverage: diagnostics.length === 0 ? coverageOf(plan) : undefined
           }, null, 2));
         } else if (diagnostics.length === 0) {
-          console.log(`${file}: valid${warned.length > 0 ? `, ${countWarnings(warned)}` : ""}`);
-          for (const warning of diagnosticsByLine(warned)) console.log(formatDiagnostic(file, warning));
+          const counted = countIssues(issues);
+          console.log(`${file}: valid${counted ? `, ${counted}` : ""}`);
+          for (const issue of issues) console.log(formatDiagnostic(file, issue));
           if (!rest.includes("--quiet")) console.log(`\n${coverageReport(plan)}\n\n${roomTable(plan, units)}`);
         } else {
           printDiagnostics(file, plan.diagnostics);
@@ -413,8 +428,8 @@ export async function runCli(args: string[]): Promise<number> {
       const drawn = rotate === 0 && !mirror ? plan : (await load(file, (source) => orientSource(source, rotate / 90, mirror), rest)).plan;
       // The warnings of the plan as written, whose walls and lines the author knows, marked where the turned drawing has them.
       // Of an invalid plan, its errors, numbered with nothing else.
-      const marked = diagnostics.length > 0 ? placedErrors(plan) : warnings(plan);
-      const issues = marking ? diagnosticsByLine(marked).map((issue) => orientDiagnostic(issue, plan, rotate as PlanRotation, mirror)) : undefined;
+      const marked = diagnostics.length > 0 ? placedErrors(plan) : issuesOf(plan.diagnostics);
+      const issues = marking ? diagnosticsInOrder(marked).map((issue) => orientDiagnostic(issue, plan, rotate as PlanRotation, mirror)) : undefined;
       let svg: string;
       try {
         svg = renderSvg(drawn, { ...gridOptions(rest), clearances: rest.includes("--clearances"), labels: !rest.includes("--no-labels"), storey, units, ...(issues ? { issues } : {}) });

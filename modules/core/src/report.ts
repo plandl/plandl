@@ -23,6 +23,22 @@ export function diagnosticsByLine(diagnostics: Diagnostic[]): Diagnostic[] {
   return [...diagnostics].sort((a, b) => (a.location?.line ?? 0) - (b.location?.line ?? 0) || (a.location?.column ?? 0) - (b.location?.column ?? 0));
 }
 
+const SEVERITY_RANK = { error: 0, warning: 1, advice: 2 } as const;
+
+/**
+ * Diagnostics as plandl check prints and numbers them: the errors, then the warnings, then the advice, each in source
+ * order. An unknown severity comes last.
+ */
+export function diagnosticsInOrder(diagnostics: readonly Diagnostic[]): Diagnostic[] {
+  const rank = (diagnostic: Diagnostic): number => SEVERITY_RANK[diagnostic.severity] ?? 3;
+  return diagnosticsByLine([...diagnostics]).sort((a, b) => rank(a) - rank(b));
+}
+
+/** A valid plan's warnings and advice, in the order check prints them and --issues numbers them. */
+export function issuesOf(diagnostics: readonly Diagnostic[]): Diagnostic[] {
+  return diagnosticsInOrder(diagnostics.filter((diagnostic) => diagnostic.severity === "warning" || diagnostic.severity === "advice"));
+}
+
 function count(amount: number, noun: string): string {
   return `${amount} ${noun}${amount === 1 ? "" : "s"}`;
 }
@@ -86,19 +102,22 @@ export function roomTable(plan: ResolvedPlan, units: Units, options: RoomTableOp
 export type NumberedWarning = Diagnostic & { number: number; problem: number };
 
 /**
- * Diagnostics in source order, each with the number it has on a drawing marked with them (plandl png --issues) and
+ * Diagnostics in the order check prints them (warnings before advice, each in source order), each with the number it
+ * has on a drawing marked with them (plandl png --issues) and
  * the problem it is part of, numbered from 1 in the same order. Those about the same line, or whose places overlap
  * on the same storey, are one problem: one thing to fix, however many rules it breaks. A valid plan's drawing marks
  * its warnings; an invalid plan's, its errors.
  */
 export function numberWarnings(diagnostics: readonly Diagnostic[]): NumberedWarning[] {
-  const warnings = diagnosticsByLine([...diagnostics]);
+  const warnings = diagnosticsInOrder(diagnostics);
   const parent = warnings.map((_, at) => at);
   const find = (at: number): number => (parent[at] === at ? at : (parent[at] = find(parent[at]!)));
   const shapes = warnings.map(({ place }) => [...(place?.areas ?? []), ...(place?.outlines ?? [])].filter((ring) => ring.length >= 3));
   for (let a = 0; a < warnings.length; a += 1) {
     for (let b = a + 1; b < warnings.length; b += 1) {
       const [first, second] = [warnings[a]!, warnings[b]!];
+      // A warning and a piece of advice are never one problem: one fails --strict, the other does not.
+      if (first.severity !== second.severity) continue;
       const sameLine = first.location !== undefined && first.location.line === second.location?.line;
       const sameStorey = first.place !== undefined && second.place !== undefined && first.place.storey === second.place.storey;
       const overlap = sameStorey && shapes[a]!.some((ring) => shapes[b]!.some((other) => overlapArea(ring, other) > 1 || overlapArea(other, ring) > 1));
@@ -111,6 +130,21 @@ export function numberWarnings(diagnostics: readonly Diagnostic[]): NumberedWarn
     if (!problems.has(root)) problems.set(root, problems.size + 1);
     return { ...warning, number: at + 1, problem: problems.get(root)! };
   });
+}
+
+/**
+ * "6 warnings in 5 places, 1 piece of advice": the warnings, and the advice counted apart; "" for neither. A
+ * place is counted among the warnings only.
+ */
+export function countIssues(diagnostics: readonly Diagnostic[]): string {
+  const warnings = diagnostics.filter((diagnostic) => diagnostic.severity === "warning").length;
+  const advice = diagnostics.filter((diagnostic) => diagnostic.severity === "advice").length;
+  return [warnings > 0 ? countWarnings(diagnostics) : "", advice > 0 ? countAdvice(advice) : ""].filter(Boolean).join(", ");
+}
+
+/** "1 piece of advice", "2 pieces of advice". */
+export function countAdvice(amount: number): string {
+  return `${amount} ${amount === 1 ? "piece" : "pieces"} of advice`;
 }
 
 /** "6 warnings in 5 places", or "6 warnings" when each is a place of its own. */
