@@ -60,6 +60,7 @@ test("the furniture pages show every furniture type, in every TYPE and shape", (
       if (type === "POOL") shown.add(`POOL ${piece.steps ? "with STEPS" : "with a ladder"}`);
       if (type === "ISLAND" && piece.stools) shown.add("ISLAND with STOOLS");
       if (type === "BED" && piece.nightstands) shown.add("BED with NIGHTSTANDS");
+      if (type === "FIREPLACE") shown.add(`FIREPLACE ${piece.fireplace?.type === "CORNER" ? "CORNER" : piece.fireplace?.type ?? "against a wall"}`);
     }
   }
   const expected = [
@@ -84,7 +85,10 @@ test("the furniture pages show every furniture type, in every TYPE and shape", (
     "POOL with STEPS",
     "POOL with a ladder",
     "ISLAND with STOOLS",
-    "BED with NIGHTSTANDS"
+    "BED with NIGHTSTANDS",
+    "FIREPLACE against a wall",
+    "FIREPLACE CORNER",
+    "FIREPLACE FREESTANDING"
   ];
   const missing = expected.filter((piece) => !shown.has(piece));
   assert.deepEqual(missing, [], `no furniture page (the "Furniture and equipment" section of ${pagesDirectory}/_index.md) shows ${missing.join(", ")}: add it to the plan of the page for its room`);

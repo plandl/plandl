@@ -87,6 +87,11 @@ import type { Walker } from "./walk.js";
 const LAMP_LIMIT = { desktop: 12, phone: 8 };
 const LAMP_CANDELA = 7;
 const LAMP_ROOM = 4000;
+/**
+ * A lit fire: its light's colour, strength (candela) and reach (m); how brightly its flames glow; and how its light
+ * and flames flicker, a share either way, a new flicker every FIRE_FLICKER.step ms.
+ */
+const FIRE = { colour: "#ff8a3d", candela: 5, reach: 6, glow: 2.2, flicker: 0.25, step: 70 };
 /** A lit window pane's glow, and how much of the pane shows, by day and at night. */
 const PANE_GLOW = 1.6;
 /** How strong the window light on the ground is at night, at its brightest by the wall. */
@@ -167,7 +172,10 @@ const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; meta
   mirror: { colour: "#e4eaee", roughness: 0.04, metalness: 1, bounce: 1.6 },
   // A sauna's tongue-and-groove softwood boards (textures.ts), pale and matt; they throw back less light than paint.
   panel: { colour: "#ffffff", roughness: 0.75, bounce: 1.8 },
-  duckboard: { colour: "#ffffff", roughness: 0.8 }
+  duckboard: { colour: "#ffffff", roughness: 0.8 },
+  brick: { colour: "#ffffff", roughness: 0.85 },
+  // A fire's flames glow by themselves (FIRE_GLOW) and cast no shadow.
+  flame: { colour: "#ff9a3c", roughness: 1 }
 };
 
 /** Parts of plants that change with the seasons (season-look.ts), by material. */
@@ -181,7 +189,7 @@ const PLANT_ROLES: Readonly<Partial<Record<Material, PlantRole>>> = {
 };
 
 /** Materials that are never outdoors, or are a cut through a wall: no snow on them, so they need no cover test. */
-const NO_SNOW: ReadonlySet<Material> = new Set(["wall-top", "inner-wall", "floor", "tile", "ceiling", "linen", "sanitary", "glass", "pane", "railing", "water", "blossom", "litter", "bloom", "petal", "brake", "lens", "tint", "soffit", "mirror", "panel", "duckboard"]);
+const NO_SNOW: ReadonlySet<Material> = new Set(["wall-top", "inner-wall", "floor", "tile", "ceiling", "linen", "sanitary", "glass", "pane", "railing", "water", "blossom", "litter", "bloom", "petal", "brake", "lens", "tint", "soffit", "mirror", "panel", "duckboard", "flame"]);
 /** Faceted, like clumps of leaves. */
 const FACETED: ReadonlySet<Material> = new Set(["foliage", "leaf", "evergreen", "blossom"]);
 
@@ -263,7 +271,7 @@ function wintry(sky: SkyLight, season: Season): SkyLight {
   };
 }
 /** Glass and guards let light through; a pool's water lies below the deck and shades nothing. */
-const NO_SHADOW: ReadonlySet<Material> = new Set(SEE_THROUGH);
+const NO_SHADOW: ReadonlySet<Material> = new Set([...SEE_THROUGH, "flame"]);
 
 /**
  * Window light on the ground: brightest at the middle of its edge by the wall (v = 0), fading out to the far side and
@@ -413,6 +421,21 @@ interface DoorView {
   shown: boolean;
 }
 
+/**
+ * A fireplace's fire, drawn apart from the merged buckets so it can be lit: its flames in a group standing on their
+ * base, which flickers, and its warm light, both hidden until a reader clicks the fireplace.
+ */
+interface FireView {
+  solid: Solid;
+  flames: Group;
+  light: PointLight;
+  /** The box round the whole fireplace that a click takes hold of: never drawn, only picked. */
+  grip: Mesh;
+  lit: boolean;
+  /** Whether its storey is shown: a cut-away fireplace cannot be clicked, and its fire does not show. */
+  shown: boolean;
+}
+
 /** A solid's triangles: its parts in their forms, or its block, with the floor finish on top. */
 function draw(solid: Solid, index: number, bucket: (material: Material) => Bucket): void {
   if (solid.parts) {
@@ -499,6 +522,9 @@ export class PlanViewer3D {
   private swinging = 0;
   /** A grip is never drawn: it only catches clicks. */
   private readonly gripMaterial = new MeshBasicMaterial({ visible: false });
+  /** The fireplaces' fires, lit and put out by a click; and the frame that makes the lit ones flicker. */
+  private fires: FireView[] = [];
+  private flickering = 0;
   /** Where a press began, to tell a click from a drag; and the pointer to look under for a door on the next frame. */
   private press?: { x: number; y: number };
   private hover?: { x: number; y: number };
@@ -618,6 +644,10 @@ export class PlanViewer3D {
       material.emissive.set(lamp.colour);
       material.emissiveIntensity = 0;
     }
+    // A fire's flames glow by day and by night alike.
+    const flame = this.materials.get("flame")!;
+    flame.emissive.set(LOOKS.flame.colour);
+    flame.emissiveIntensity = FIRE.glow;
     this.glowMaterial = new MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2 });
     this.glowMaterial.color.setRGB(warm.r, warm.g, warm.b, SRGBColorSpace);
     this.beamMaterial = this.glowMaterial.clone();
@@ -639,6 +669,10 @@ export class PlanViewer3D {
       if (this.walking || !press || Math.hypot(event.clientX - press.x, event.clientY - press.y) >= 4) return;
       const door = this.pickDoor(event);
       if (door) this.toggleDoor(door);
+      else {
+        const fire = this.pickFire(event);
+        if (fire) this.toggleFire(fire);
+      }
     });
     this.canvas.addEventListener("pointermove", (event) => this.hoverDoor(event));
     this.canvas.addEventListener("pointerleave", () => {
@@ -904,6 +938,11 @@ export class PlanViewer3D {
       this.toggleDoor(door);
       return;
     }
+    const fire = this.pickFire(event);
+    if (fire) {
+      this.toggleFire(fire);
+      return;
+    }
     this.aim(event);
     const hit = this.raycaster.intersectObjects([...this.drawnMeshes(), this.ground], false)[0];
     if (!hit || !hit.face || hit.face.normal.z < 0.7) return;
@@ -952,6 +991,112 @@ export class PlanViewer3D {
     return nearer ? undefined : grips.get(hit.object as Mesh);
   }
 
+  /** The fireplace under the pointer, unless something drawn stands in front of it: anywhere in the box round it. */
+  private pickFire(event: { clientX: number; clientY: number }): FireView | undefined {
+    if (!this.model || this.flight !== undefined || this.walking?.arriving) return undefined;
+    const grips = new Map(this.fires.filter((fire) => fire.shown).map((fire) => [fire.grip, fire] as const));
+    if (grips.size === 0) return undefined;
+    this.aim(event);
+    const hit = this.raycaster.intersectObjects([...grips.keys()], false)[0];
+    if (!hit) return undefined;
+    const blockers = this.drawnMeshes().filter((mesh) => !SEE_THROUGH.has(this.materialOf(mesh)));
+    this.raycaster.far = hit.distance;
+    const nearer = this.raycaster.intersectObjects([...blockers, this.ground], false)[0];
+    this.raycaster.far = Infinity;
+    return nearer ? undefined : grips.get(hit.object as Mesh);
+  }
+
+  /** Lights a fire, or puts it out. */
+  private toggleFire(fire: FireView): void {
+    fire.lit = !fire.lit;
+    this.showFires();
+    this.render();
+  }
+
+  /** Shows the lit fires on the storeys shown, their flames and their light, and keeps them flickering. */
+  private showFires(): void {
+    for (const fire of this.fires) {
+      const on = fire.lit && fire.shown;
+      fire.flames.visible = on;
+      fire.light.visible = on;
+      fire.light.intensity = on ? FIRE.candela : 0;
+      fire.flames.scale.set(1, 1, 1);
+    }
+    if (!this.fires.some((fire) => fire.lit && fire.shown) || reducedMotion() || this.flickering) return;
+    let last = 0;
+    const tick = (now: number): void => {
+      this.flickering = 0;
+      const burning = this.fires.filter((fire) => fire.lit && fire.shown);
+      if (burning.length === 0) return;
+      if (now - last >= FIRE.step) {
+        last = now;
+        for (const fire of burning) {
+          const flicker = (Math.random() * 2 - 1) * FIRE.flicker;
+          fire.light.intensity = FIRE.candela * (1 + flicker);
+          fire.flames.scale.set(1 + flicker * 0.15, 1 + flicker * 0.15, 1 + flicker * 0.6);
+        }
+        this.render();
+      }
+      this.flickering = requestAnimationFrame(tick);
+    };
+    this.flickering = requestAnimationFrame(tick);
+  }
+
+  /** Draws each fireplace's fire, unlit, and the box round the fireplace a click takes hold of. */
+  private buildFires(model: Scene3D): void {
+    const lit = new Set(this.fires.filter((fire) => fire.lit).map((fire) => fire.solid.id));
+    this.dropFires();
+    model.solids.forEach((solid, index) => {
+      if (!solid.fire || solid.fire.flames.length === 0) return;
+      const { flames: parts, light: at } = solid.fire;
+      // The flames stand on their base, which they flicker up from.
+      const xs = parts.flatMap((part) => part.footprint.map((point) => point.x));
+      const ys = parts.flatMap((part) => part.footprint.map((point) => point.y));
+      const base = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, z: Math.min(...parts.map((part) => part.bottom)) };
+      const flames = this.partsGroup(parts, index, -base.x, -base.y, -base.z);
+      flames.position.set(base.x / 1000, base.y / 1000, base.z / 1000);
+      flames.visible = false;
+      this.scene.add(flames);
+      const light = new PointLight(FIRE.colour, 0, FIRE.reach, 1.6);
+      light.position.set(at.x / 1000, at.y / 1000, at.z / 1000);
+      light.visible = false;
+      this.scene.add(light);
+      // The box round all its parts, a little larger, so a click anywhere on it lights it.
+      const all = [...(solid.parts ?? []), ...parts];
+      const px = all.flatMap((part) => part.footprint.map((point) => point.x));
+      const py = all.flatMap((part) => part.footprint.map((point) => point.y));
+      const grow = 20;
+      const box = [
+        { x: Math.min(...px) - grow, y: Math.min(...py) - grow },
+        { x: Math.max(...px) + grow, y: Math.min(...py) - grow },
+        { x: Math.max(...px) + grow, y: Math.max(...py) + grow },
+        { x: Math.min(...px) - grow, y: Math.max(...py) + grow }
+      ];
+      const sink: MeshSink = { positions: [], normals: [] };
+      prism(box, Math.min(...all.map((part) => part.bottom)) - grow, Math.max(...all.map((part) => part.top)) + grow, { caps: sink, sides: sink });
+      const geometry = new BufferGeometry();
+      geometry.setAttribute("position", new BufferAttribute(new Float32Array(sink.positions), 3));
+      geometry.computeBoundingSphere();
+      const grip = new Mesh(geometry, this.gripMaterial);
+      grip.visible = false;
+      this.scene.add(grip);
+      this.fires.push({ solid, flames, light, grip, lit: lit.has(solid.id), shown: true });
+    });
+  }
+
+  /** Takes the fires away, their meshes and lights. */
+  private dropFires(): void {
+    cancelAnimationFrame(this.flickering);
+    this.flickering = 0;
+    for (const fire of this.fires) {
+      this.scene.remove(fire.flames, fire.light, fire.grip);
+      for (const mesh of fire.flames.children as Mesh[]) mesh.geometry.dispose();
+      fire.grip.geometry.dispose();
+      fire.light.dispose();
+    }
+    this.fires = [];
+  }
+
   /** The material a mesh is drawn in, whether it is drawn now or cut away. */
   private materialOf(mesh: Mesh): Material {
     return mesh.userData.material as Material;
@@ -970,8 +1115,8 @@ export class PlanViewer3D {
     this.hoverFrame = requestAnimationFrame(() => {
       this.hoverFrame = 0;
       if (!this.hover) return;
-      const door = this.pickDoor({ clientX: this.hover.x, clientY: this.hover.y });
-      this.canvas.style.cursor = door ? "pointer" : "";
+      const at = { clientX: this.hover.x, clientY: this.hover.y };
+      this.canvas.style.cursor = this.pickDoor(at) || this.pickFire(at) ? "pointer" : "";
     });
   }
 
@@ -1284,6 +1429,7 @@ export class PlanViewer3D {
     this.buildLights(model);
     this.buildMirrors(model);
     this.buildDoors(model);
+    this.buildFires(model);
     this.aimDoors(this.walking !== undefined && !this.walking.arriving, true);
     const { min, max } = model.bounds;
     // Grass out to the horizon (ground.ts), its texture repeated at its real size.
@@ -1331,6 +1477,8 @@ export class PlanViewer3D {
       for (const mesh of door.meshes) mesh.material = door.shown ? this.materials.get(this.materialOf(mesh))! : this.ghost;
     }
     this.aimDoors(walking, false);
+    for (const fire of this.fires) fire.shown = fire.solid.storey <= cut;
+    this.showFires();
     this.renderer.toneMappingExposure = walking ? WALK_EXPOSURE : 1;
     this.light.visible = true;
     const sun = options.sun;
@@ -1801,6 +1949,7 @@ export class PlanViewer3D {
     cancelAnimationFrame(this.swinging);
     cancelAnimationFrame(this.hoverFrame);
     for (const door of this.doors) for (const mesh of [...door.meshes, door.grip]) mesh.geometry.dispose();
+    this.dropFires();
     this.gripMaterial.dispose();
     for (const material of this.materials.values()) {
       material.map?.dispose();

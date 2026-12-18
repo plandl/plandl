@@ -1,4 +1,4 @@
-import { bathGeometry, benchTierLayout, bidetFrame, bidetGeometry, cooktopGlass, cooktopZones, islandStools, sinkBowl, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType, vanityMirror } from "@plandl/core/internal";
+import { cornerFireplace, HEARTH_DEPTH, HEARTH_SIDE, bathGeometry, benchTierLayout, bidetFrame, bidetGeometry, cooktopGlass, cooktopZones, islandStools, sinkBowl, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType, vanityMirror } from "@plandl/core/internal";
 import type { BushType, FurnitureFace, ResolvedFurniture, TableShape, TreeType } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
@@ -625,6 +625,56 @@ function heater(width: number, depth: number): string {
   return shapes.join("");
 }
 
+const HEARTH = 'fill="#edf2f7" stroke="#2d3748" stroke-width="14" stroke-dasharray="50 35"';
+const FIREBOX = 'fill="#2d3748" stroke="#2d3748" stroke-width="16" stroke-linejoin="round"';
+const FLAME = 'fill="#ed8936" stroke="none"';
+
+/**
+ * A FIREPLACE from above, its back to the wall: against the wall a surround with the firebox open to the front, in a
+ * corner the same with its front across the corner, or a stove: a body with its flue pipe at the back, the pipe's run
+ * back to the wall dashed. Each with its hearth before it, dashed.
+ */
+function fireplace(furniture: ResolvedFurniture): string {
+  const { width, depth } = furniture;
+  const kind = furniture.fireplace;
+  if (kind?.type === "CORNER") {
+    const geometry = cornerFireplace(width, depth, kind.at);
+    const points = (list: Array<{ a: number; d: number }>): string => list.map(({ a, d }) => `${format(a)} ${format(d)}`).join(" L ");
+    const [p, q] = geometry.front;
+    // The firebox: a triangle from the middle of the front back toward the corner.
+    const mid = { a: (p.a + q.a) / 2, d: (p.d + q.d) / 2 };
+    const inset = 0.22;
+    const near = (point: { a: number; d: number }) => ({ a: point.a + (mid.a - point.a) * inset, d: point.d + (mid.d - point.d) * inset });
+    const back = { a: mid.a * 0.45, d: mid.d * 0.45 };
+    const body = [
+      path(`M ${points(geometry.hearth)} Z`, HEARTH),
+      path(`M ${points(geometry.outline)} Z`, OUTLINE),
+      path(`M ${points([near(p), back, near(q)])} Z`, FIREBOX),
+      ellipse(mid.a * 0.72, mid.d * 0.72, Math.min(width, depth) * 0.07, Math.min(width, depth) * 0.07, FLAME)
+    ].join("");
+    return geometry.mirrored ? mirrored(width, body) : body;
+  }
+  if (kind?.type === "FREESTANDING") {
+    const pipe = Math.min(150, width * 0.3);
+    const plate = Math.max(-furniture.padding, -HEARTH_SIDE);
+    return [
+      rect(-HEARTH_SIDE, plate, width + 2 * HEARTH_SIDE, depth + HEARTH_DEPTH - plate, HEARTH),
+      line(width / 2, -furniture.padding, width / 2, depth * 0.25, 'fill="none" stroke="#2d3748" stroke-width="16" stroke-dasharray="40 30"'),
+      rect(0, 0, width, depth, FIREBOX, Math.min(width, depth) * 0.12),
+      rect(width * 0.15, depth * 0.45, width * 0.7, depth * 0.45, 'fill="#4a5568" stroke="#a0aec0" stroke-width="12"', 20),
+      ellipse(width / 2, depth * 0.68, width * 0.12, depth * 0.1, FLAME),
+      ellipse(width / 2, depth * 0.25, pipe / 2, pipe / 2, 'fill="#718096" stroke="#1a202c" stroke-width="14"')
+    ].join("");
+  }
+  const box = Math.min(depth * 0.75, depth - 60);
+  return [
+    rect(-HEARTH_SIDE, depth, width + 2 * HEARTH_SIDE, HEARTH_DEPTH, HEARTH),
+    rect(0, 0, width, depth, OUTLINE),
+    path(`M ${format(width * 0.3)} ${format(depth - box)} H ${format(width * 0.7)} L ${format(width * 0.82)} ${format(depth)} H ${format(width * 0.18)} Z`, FIREBOX),
+    ellipse(width / 2, depth - box * 0.4, width * 0.08, box * 0.18, FLAME)
+  ].join("");
+}
+
 const WATER = 'fill="#bee3f8" stroke="#2d3748" stroke-width="26" stroke-linejoin="round"';
 const WAVE = 'fill="none" stroke="#3182ce" stroke-width="16" stroke-linecap="round"';
 
@@ -852,6 +902,7 @@ function symbol(furniture: ResolvedFurniture): string {
     case "BUSH": return bush(width, (furniture.plantType ?? "DECIDUOUS") as BushType);
     case "BARBECUE": return barbecue(width, depth);
     case "FLOWERS": return flowers(width, depth);
+    case "FIREPLACE": return fireplace(furniture);
   }
 }
 
@@ -867,7 +918,7 @@ function transform(furniture: ResolvedFurniture, frame: Frame): string {
 }
 
 export function renderFurniture(furniture: ResolvedFurniture, frame: Frame): string {
-  const shaped = furniture.wing?.shape ?? furniture.enclosure?.shape ?? furniture.corner?.shape ?? furniture.shape;
+  const shaped = furniture.wing?.shape ?? furniture.enclosure?.shape ?? furniture.corner?.shape ?? furniture.shape ?? furniture.fireplace?.type;
   const shape = shaped ? ` data-shape="${shaped}"` : furniture.tall ? ' data-shape="TALL"' : "";
   const type = furniture.plantType ?? furniture.toiletType ?? furniture.bidetType ?? furniture.tableType ?? furniture.deskType;
   const kind = type ? ` data-type="${type}"` : "";

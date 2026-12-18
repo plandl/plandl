@@ -3,7 +3,9 @@
 // Messages carry numbers (lengths, offsets, areas) so an author can fix the problem in one edit.
 
 import { describeColumn } from "./column.js";
-import { BENCH_ACCESS_WIDTH, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, COFFEE_TABLE_GAP, defaultDepth, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror } from "./defaults.js";
+import { chimneyOf, describeShaft } from "./fireplace.js";
+import { leastStackWidth, shaftStacks } from "./shafts.js";
+import { BENCH_ACCESS_WIDTH, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, COFFEE_TABLE_GAP, defaultDepth, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
@@ -37,6 +39,7 @@ import type {
   Point,
   ResolvedClearance,
   ResolvedColumn,
+  ResolvedShaft,
   ResolvedConnection,
   ResolvedFurniture,
   ResolvedOpening,
@@ -134,6 +137,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   FURNITURE_OVERLAP: {
     main: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a SINK or COOKTOP reaches out of the worktop it is set into or overlaps another in it; a WALL_CABINET, HOOD or MIRROR overlaps only tall furniture under it and other pieces hung on the wall, and a MIRROR also the mirror of a DESK TYPE=VANITY in front of it; a TALL=TRUE MIRROR overlaps any piece",
     coveredTerraces: "a piece stands on a post of a covered terrace's roof",
+    fireplaces: "a piece stands on a chimney or vent channel, on its own storey or one it rises through; a FIREPLACE may stand into a chimney",
     cars: "a piece stands on a post of a carport's roof",
     gardens: "a piece stands on a tree's trunk"
   },
@@ -163,6 +167,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   CLEARANCE_BLOCKED: {
     main: "furniture stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and HOOKS; any piece for a TALL=TRUE one); a WALL_CABINET or HOOD takes no floor, so it blocks only a door's landing, and a MIRROR, flat on the wall, blocks none",
     coveredTerraces: "a post of a covered terrace's roof stands in the clear floor a piece, a door or an opening needs",
+    fireplaces: "a chimney or vent channel, on its own storey or one it rises through, stands in the clear floor a piece, a door or an opening needs",
     cars: "a post of a carport's roof stands in the clear floor a piece, a door or an opening needs",
     gardens: "a bush or a tree's crown is too near a BARBECUE"
   },
@@ -192,6 +197,10 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   COLUMN_IN_OPENING: "a column stands in a door, an opening or a window, or where its leaf swings",
   COLUMN_IN_STAIR: "a column stands in a stair",
   COLUMN_OUTSIDE: "a column stands outside every room and terrace",
+  FIREPLACE_NO_CHIMNEY: { fireplaces: "a FIREPLACE indoors has no CHIMNEY behind it for its flue to join, on its storey or rising from one below" },
+  SHAFT_IN_OPENING: { fireplaces: "a door, an opening or a window cuts a chimney or vent channel, on its own storey or one it rises through, or a leaf swings into one" },
+  SHAFT_IN_STAIR: { fireplaces: "a chimney or vent channel rises through a stair" },
+  CHIMNEY_STACK_TALL: { fireplaces: "a chimney leaves the roof so low beside a higher roof that its stack must stand more than 4.5 times its least width above the roof" },
   PLAN_WARNINGS: { sites: "a plan placed with PLAN has warnings of its own" },
   INFER_MISMATCH: "a value written after INFER differs from what the compiler computes"
 };
@@ -827,11 +836,13 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   checkPlot(plan);
   for (const part of parts) checkCollisions(part);
   for (const part of parts) checkColumns(part);
+  for (const part of parts) checkFireplaces(part);
   checkFurnitureSizes(plan);
   checkGridLines(plan, document);
   if (plan.storeys) checkStoreys(plan, parts);
   plan.diagnostics.push(...checkRoofs(plan));
   plan.diagnostics.push(...checkTerraceRoofs(plan));
+  checkStacks(plan);
   checkClaims(plan, document);
   placeByLine(plan);
 }
@@ -2106,9 +2117,12 @@ function checkCollisions(plan: ResolvedPlan): void {
   }
   // The posts that carry a carport's roof, or a covered terrace's, stand on its floor, as solid as a wall.
   // So do columns, which also count in a clearance and stop a leaf.
-  const posts: Array<{ area: Point[]; describe: string; column?: ResolvedColumn }> = [
+  // And chimneys and vent channels, on their own storey and each one they rise through.
+  const storeyName = plan.storeys?.[0]?.name;
+  const posts: Array<{ area: Point[]; describe: string; column?: ResolvedColumn; shaft?: ResolvedShaft }> = [
     ...plan.terraces.flatMap((root) => (root.roof?.posts ?? root.carport?.posts ?? []).map((area) => ({ area, describe: describePost(index, root, area) }))),
-    ...(plan.columns ?? []).map((column) => ({ area: column.outline, describe: describeColumn(column), column }))
+    ...(plan.columns ?? []).map((column) => ({ area: column.outline, describe: describeColumn(column), column })),
+    ...(plan.shafts ?? []).map((shaft) => ({ area: shaft.footprint, describe: describeShaft(shaft, storeyName), shaft }))
   ];
   const solidWalls = plan.walls.filter((wall) => wall.thickness > 0).map(wallPoints);
   /**
@@ -2135,11 +2149,15 @@ function checkCollisions(plan: ResolvedPlan): void {
   };
   for (const item of standing) {
     for (const post of posts) {
+      // A fireplace stands into the chimney breast its flue rises in.
+      if (post.shaft?.type === "CHIMNEY" && item.type === "FIREPLACE") continue;
       const area = overlapOf(occupied(item), [post.area]);
-      if (area > OVERLAP_TOLERANCE / 10) warn(plan, "FURNITURE_OVERLAP", `${capitalize(describeFurniture(item))} stands on ${post.describe}. ${moveTo(item, movesClear(item, post.area, item.footprint, (by) => fits(item, by, 0)), `Move it clear of the ${post.column ? "column" : "post"}.`)}`, item.location, { ...piecePlace(item), areas: overlapsOf(occupied(item), [post.area]) });
+      const thing = post.column ? "column" : post.shaft ? (post.shaft.type === "CHIMNEY" ? "chimney" : "vent channel") : "post";
+      if (area > OVERLAP_TOLERANCE / 10) warn(plan, "FURNITURE_OVERLAP", `${capitalize(describeFurniture(item))} stands on ${post.describe}. ${moveTo(item, movesClear(item, post.area, item.footprint, (by) => fits(item, by, 0)), `Move it clear of the ${thing}.`)}`, item.location, { ...piecePlace(item), areas: overlapsOf(occupied(item), [post.area]) });
     }
   }
   const columnsInOpenings = new Set<string>();
+  const shaftsInOpenings = new Set<string>();
   for (const column of plan.columns ?? []) {
     for (const opening of openings) {
       const inward = openingInward(opening);
@@ -2160,6 +2178,30 @@ function checkCollisions(plan: ResolvedPlan): void {
           storey: opening.storey,
           areas: mergeAreas(swings.filter((leaf) => leaf.opening === opening).map((leaf) => intersection(column.outline, leaf.area))),
           outlines: [column.outline]
+        });
+      }
+    }
+  }
+  // A chimney or a vent channel is as solid as a column on every storey it rises through: no door, opening or window
+  // in it, and no leaf swinging into it.
+  for (const shaft of plan.shafts ?? []) {
+    const shown = describeShaft(shaft, storeyName);
+    for (const opening of openings) {
+      const inward = openingInward(opening);
+      const at = (point: Point, d: number): Point => ({ x: point.x + inward.x * d, y: point.y + inward.y * d });
+      const gap = [at(opening.start, -opening.faces.outside), at(opening.end, -opening.faces.outside), at(opening.end, opening.faces.inside), at(opening.start, opening.faces.inside)];
+      if (overlapArea(shaft.footprint, gap) > OVERLAP_TOLERANCE / 10) {
+        shaftsInOpenings.add(`${shaft.location.line}@${opening.location.line}`);
+        warn(plan, "SHAFT_IN_OPENING", `${capitalize(describeOpening(opening))}${shaft.storey !== opening.storey && opening.storey ? ` on ${opening.storey}` : ""} cuts ${shown}: the shaft runs ${extentOf([intersection(shaft.footprint, gap)])} into it. ${moveTo(opening, movesClear(opening, shaft.footprint, gap), `Move the ${openingWord(opening)} clear of it, or move the ${shaft.type === "CHIMNEY" ? "CHIMNEY" : "VENT"}.`)}`, opening.location, { storey: opening.storey, areas: [intersection(shaft.footprint, gap)], outlines: [shaft.footprint, openingOutline(opening)] });
+        continue;
+      }
+      const hit = (area: Point[]): boolean => overlapArea(shaft.footprint, area) > OVERLAP_TOLERANCE / 10;
+      const landing = opening.type !== "WINDOW" && (opening.clearance ?? []).some((clearance) => hit(clearance.area));
+      if (!landing && swings.some((leaf) => leaf.opening === opening && hit(leaf.area))) {
+        warn(plan, "SHAFT_IN_OPENING", `${capitalize(describeOpening(opening))} swings open into ${shown}. ${moveTo(opening, movesClear(opening, shaft.footprint, gap), "Move the door.")}`, opening.location, {
+          storey: opening.storey,
+          areas: mergeAreas(swings.filter((leaf) => leaf.opening === opening).map((leaf) => intersection(shaft.footprint, leaf.area))),
+          outlines: [shaft.footprint]
         });
       }
     }
@@ -2546,6 +2588,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       for (const post of posts) {
         // Said once: a column in the opening itself is COLUMN_IN_OPENING.
         if (post.column && owner.opening && columnsInOpenings.has(`${post.column.x}:${post.column.y}@${owner.opening.location.line}`)) continue;
+        if (post.shaft && owner.opening && shaftsInOpenings.has(`${post.shaft.location.line}@${owner.opening.location.line}`)) continue;
         const hits = clearances.filter((clearance) => overlapArea(clearance.area, post.area) > OVERLAP_TOLERANCE / 10 && onFloor(owner, clearance, post.area)
           && !farEnough(owner, clearance, [intersection(clearance.area, post.area)]) && !pokesIn(owner, clearance, [intersection(clearance.area, post.area)]));
         if (hits.length === 0) continue;
@@ -2949,6 +2992,56 @@ function checkColumns(part: ResolvedPlan): void {
     else if (!spaces.some((space) => space.x[0] <= column.x && column.x <= space.x[1] && space.y[0] <= column.y && column.y <= space.y[1])) {
       warn(part, "COLUMN_OUTSIDE", `${shown} stands outside every ROOM, TERRACE and VOID${part.storeys ? ` of ${part.storeys[0]!.name}` : ""}. Move it to a crossing in or on the edge of one, or put a TERRACE round it.`, column.location);
     }
+  }
+}
+
+/**
+ * Fireplaces and the shafts they need: a fireplace indoors has a CHIMNEY behind it, on its storey or rising from one
+ * below; a chimney or a vent channel stays out of the stairs it would rise through.
+ */
+function checkFireplaces(part: ResolvedPlan): void {
+  const shafts = part.shafts ?? [];
+  const storey = part.storeys?.[0]?.name;
+  const index = indexSpaces(part);
+  const reach = Math.max(part.defaults.outerThickness, part.defaults.bearingThickness) + 50;
+  const describeFurniture = namesIn(part, index).piece;
+  for (const item of part.furniture) {
+    if (item.type !== "FIREPLACE" || index.root(item.room)?.type === "TERRACE") continue;
+    if (chimneyOf(item, shafts, reach)) continue;
+    const kind = item.fireplace?.type === "CORNER" ? `in the corner at the ${item.fireplace.at} of ${item.wall}` : `on ${item.wall}`;
+    const offset = item.fireplace?.type === "CORNER"
+      ? item.fireplace.at === "START" ? item.offset : item.offset + item.width - 400
+      : item.offset + item.width / 2 - 200;
+    const nearest = shafts.filter((shaft) => shaft.type === "CHIMNEY" && shaft.wall === item.wall);
+    const hint = nearest.length > 0
+      ? ` ${capitalize(describeShaft(nearest[0]!, storey))} is at OFFSET ${mm(nearest[0]!.offset)} to ${mm(nearest[0]!.offset + nearest[0]!.width)}: move the fireplace so its middle is within that.`
+      : "";
+    warn(part, "FIREPLACE_NO_CHIMNEY", `${capitalize(describeFurniture(item))} ${kind} has no chimney behind it for its flue: its smoke has nowhere to go. Add CHIMNEY WALL=${formatString(item.wall)} OFFSET=${mm(Math.max(0, offset))} WIDTH=400mm behind ${item.fireplace?.type === "CORNER" ? "its corner" : "its middle"}.${hint}`, item.location, piecePlace(item));
+  }
+  for (const shaft of shafts) {
+    for (const stair of part.stairs) {
+      const area = overlapArea(shaft.footprint, spaceOutlines(part, stair)[0] ?? rectangle(stair.bounds.minX, stair.bounds.minY, stair.bounds.maxX, stair.bounds.maxY));
+      if (area <= OVERLAP_TOLERANCE / 10) continue;
+      const word = shaft.type === "CHIMNEY" ? "CHIMNEY" : "VENT";
+      warn(part, "SHAFT_IN_STAIR", `${capitalize(describeShaft(shaft, storey))} runs up through ${stair.name}${storey ? ` on ${storey}` : ""}, where its flights or stairwell are. Move the ${word} to a wall clear of the stair, or the stair clear of it.`, shaft.location, { storey, areas: [intersection(shaft.footprint, rectangle(stair.bounds.minX, stair.bounds.minY, stair.bounds.maxX, stair.bounds.maxY))], outlines: [shaft.footprint] });
+    }
+  }
+}
+
+/**
+ * A chimney's stack: as high as the rules ask above the roof round it, which beside a higher roof (low on a slope, or
+ * by the wall of a storey above) can be more than it stands without stays.
+ */
+function checkStacks(plan: ResolvedPlan): void {
+  for (const { shaft, exit, near, top, least } of shaftStacks(plan)) {
+    if (shaft.type !== "CHIMNEY") continue;
+    const rise = top - exit;
+    if (rise <= STACK_SLENDERNESS * least + 1) continue;
+    const width = leastStackWidth(rise);
+    const why = near + STACK_ABOVE_NEAR > exit + STACK_ABOVE_EXIT
+      ? `the roof within ${m(STACK_NEAR)} of it rises to ${m(near)}, and its top must stand ${mm(STACK_ABOVE_NEAR)} above that`
+      : `its top must stand ${mm(STACK_ABOVE_EXIT)} above the roof`;
+    warn(plan, "CHIMNEY_STACK_TALL", `${capitalize(describeShaft(shaft))} leaves the roof ${m(exit)} up, and ${why}: ${m(top)}, a stack ${m(rise)} tall, more than ${STACK_SLENDERNESS} times its least width of ${mm(least)} (${m(STACK_SLENDERNESS * least)}) that stands without stays. Move it nearer the ridge, where the roof round it is lower, or make it at least ${mm(width)} each way, its wall counted (WIDTH, and the wall with DEPTH).`, shaft.location, { storey: shaft.storey, outlines: [shaft.footprint] });
   }
 }
 

@@ -263,6 +263,16 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       }
       return true;
     }
+    case "shaft": {
+      const shaft = plan.shafts?.find(atLine);
+      if (!shaft) return false;
+      const room = shaft.wall.slice(0, shaft.wall.length - shaft.side.length - 1);
+      const total = wallLength(plan, room, shaft.side, shaft.storey);
+      if (total === undefined) return false;
+      line.set("WALL", formatString(`${room}_${mapSide(shaft.side, steps)}`));
+      line.set("OFFSET", mm(reverses(shaft.side, steps) ? total - shaft.offset - shaft.width : shaft.offset));
+      return true;
+    }
     case "roof": {
       // The side a shed roof falls to, and the gable walls' sides, turn with the plan.
       if (definition.down) line.set("DOWN", mapSide(definition.down, steps));

@@ -13,7 +13,12 @@ import {
   BIDET_BOTTOM,
   bidetFrame,
   bidetGeometry,
+  cornerFireplace,
   facingBox,
+  FIREBOX_BOTTOM,
+  FIREBOX_HEIGHT,
+  HEARTH_DEPTH,
+  HEARTH_SIDE,
   furnitureHeight,
   islandStools,
   HOOD_BOTTOM,
@@ -1229,6 +1234,108 @@ function heater(frame: LocalFrame, H: number): Part[] {
   return parts;
 }
 
+/** A fire's flames in the firebox, shown when a reader lights it, and the point its light comes from. */
+export interface Fire {
+  flames: Part[];
+  /** On the plan, mm, and up from the first storey's floor. */
+  light: { x: number; y: number; z: number };
+}
+
+const lightAt = (frame: LocalFrame, a: number, d: number, z: number): Fire["light"] => ({ ...frame.at(a, d), z: frame.floor + z });
+
+/** Logs on the firebox's floor and flames over them, round (a, d) and `across` wide, from `z` up. */
+function logsAndFlames(frame: LocalFrame, a: number, d: number, across: number, z: number, tall: number): { logs: Part[]; flames: Part[] } {
+  const log = Math.min(110, across * 0.2);
+  const logs = [-0.22, 0.22].map((shift) => frame.box("bark", a - across / 2, d + shift * log * 2 - log / 2, a + across / 2, d + shift * log * 2 + log / 2, z, z + log, ROLLER));
+  logs.push(frame.box("bark", a - across * 0.35, d - log / 2, a + across * 0.35, d + log / 2, z + log * 0.8, z + log * 1.8, ROLLER));
+  const flames = [-0.28, 0, 0.28].map((shift, index) => {
+    const height = tall * (index === 1 ? 1 : 0.72);
+    const r = across * (index === 1 ? 0.2 : 0.15);
+    return frame.box("flame", a + shift * across - r, d - r * 0.7, a + shift * across + r, d + r * 0.7, z + log, z + log + height, { shape: "ellipsoid", rough: 0.2 });
+  });
+  return { logs, flames };
+}
+
+/**
+ * A fireplace: against its wall a stone surround with a dark firebox in the middle of its front and a mantel shelf on
+ * top, on a stone hearth that reaches HEARTH_DEPTH out in front; CORNER=START|END the same across its corner; and
+ * TYPE=FREESTANDING a black metal stove on a hearth plate, with a glass door, its flue pipe rising from its top and
+ * running back to its wall. Its logs lie in the firebox; the flames are the fire's, shown only once it is lit.
+ */
+function fireplace(item: ResolvedFurniture, floor: number, H: number): { parts: Part[]; fire: Fire } {
+  const W = item.width;
+  const D = item.depth;
+  const kind = item.fireplace?.type;
+  if (kind === "FREESTANDING") {
+    const frame = LocalFrame.of(item, floor);
+    const back = Math.max(-item.padding, -HEARTH_SIDE);
+    const wall = 60;
+    const bottom = 160;
+    const door = { a0: W * 0.18, a1: W * 0.82, z0: bottom + 120, z1: H - 200 };
+    const parts: Part[] = [
+      frame.box("stone", -HEARTH_SIDE, back, W + HEARTH_SIDE, D + HEARTH_DEPTH, 0, 20),
+      ...legs(frame, "dark", wall, wall, W - wall, D - wall, 40, 20, bottom),
+      frame.box("dark", 0, 0, W, D * 0.35, bottom, H, rounded(15)),
+      frame.box("dark", 0, 0, wall, D, bottom, H),
+      frame.box("dark", W - wall, 0, W, D, bottom, H),
+      frame.box("dark", 0, 0, W, D, bottom, door.z0),
+      frame.box("dark", 0, 0, W, D, door.z1, H, rounded(15)),
+      frame.box("dark", wall, D - 30, door.a0, D, door.z0, door.z1),
+      frame.box("dark", door.a1, D - 30, W - wall, D, door.z0, door.z1),
+      frame.box("glass", door.a0, D - 20, door.a1, D - 12, door.z0, door.z1),
+      frame.box("metal", door.a1 - 50, D, door.a1 - 30, D + 30, (door.z0 + door.z1) / 2 - 60, (door.z0 + door.z1) / 2 + 60),
+      // The flue pipe: up from the top, then back into the wall behind.
+      frame.ellipse("dark", W / 2, D * 0.35, 75, 75, H, H + 650, ROUND, 20),
+      frame.box("dark", W / 2 - 75, -item.padding, W / 2 + 75, D * 0.35 + 75, H + 500, H + 650, ROLLER, true)
+    ];
+    const { logs, flames } = logsAndFlames(frame, W / 2, D * 0.62, (door.a1 - door.a0) * 0.8, door.z0 - 100, (door.z1 - door.z0) * 0.6);
+    return { parts: [...parts, ...logs], fire: { flames, light: lightAt(frame, W / 2, D + 200, (door.z0 + door.z1) / 2) } };
+  }
+  const opening = { z0: FIREBOX_BOTTOM, z1: FIREBOX_BOTTOM + FIREBOX_HEIGHT };
+  const shelf = 70;
+  if (kind === "CORNER") {
+    const geometry = cornerFireplace(W, D, item.fireplace!.type === "CORNER" ? item.fireplace!.at : "START");
+    const frame = LocalFrame.of(item, floor, geometry.mirrored);
+    const [p, q] = geometry.front;
+    const toward = (from: LocalPoint, to: LocalPoint, share: number): LocalPoint => ({ a: from.a + (to.a - from.a) * share, d: from.d + (to.d - from.d) * share });
+    const corner = { a: 0, d: 0 };
+    // The firebox: the middle of the front, set back halfway to the corner.
+    const left = toward(p, q, 0.22);
+    const right = toward(p, q, 0.78);
+    const leftBack = toward(left, corner, 0.5);
+    const rightBack = toward(right, corner, 0.5);
+    const middle = toward(toward(p, q, 0.5), corner, 0.25);
+    const across = Math.hypot(right.a - left.a, right.d - left.d);
+    const parts: Part[] = [
+      frame.polygon("stone", geometry.hearth, 0, 30),
+      frame.polygon("stone", geometry.outline, 0, opening.z0),
+      frame.polygon("stone", [corner, { a: W, d: 0 }, p, left, leftBack], opening.z0, opening.z1),
+      frame.polygon("stone", [corner, rightBack, right, q, { a: 0, d: D }], opening.z0, opening.z1),
+      frame.polygon("dark", [corner, leftBack, rightBack], opening.z0, opening.z1),
+      frame.polygon("stone", geometry.outline, opening.z1, H - shelf),
+      frame.polygon("wood", geometry.outline, H - shelf, H)
+    ];
+    const { logs, flames } = logsAndFlames(frame, middle.a, middle.d, across * 0.6, opening.z0, FIREBOX_HEIGHT * 0.55);
+    const front = toward(p, q, 0.5);
+    const out = toward(front, middle, -1);
+    return { parts: [...parts, ...logs], fire: { flames, light: lightAt(frame, out.a, out.d, opening.z0 + FIREBOX_HEIGHT * 0.45) } };
+  }
+  const frame = LocalFrame.of(item, floor);
+  const jamb = Math.min(W * 0.2, 250);
+  const back = D * 0.35;
+  const parts: Part[] = [
+    frame.box("stone", -HEARTH_SIDE, D, W + HEARTH_SIDE, D + HEARTH_DEPTH, 0, 30),
+    frame.box("stone", 0, 0, W, D, 0, opening.z0),
+    frame.box("stone", 0, 0, jamb, D, opening.z0, opening.z1),
+    frame.box("stone", W - jamb, 0, W, D, opening.z0, opening.z1),
+    frame.box("dark", jamb, 0, W - jamb, back, opening.z0, opening.z1),
+    frame.box("stone", 0, 0, W, D, opening.z1, H - shelf),
+    frame.box("wood", -40, 0, W + 40, D + 40, H - shelf, H)
+  ];
+  const { logs, flames } = logsAndFlames(frame, W / 2, (back + D) / 2, (W - 2 * jamb) * 0.6, opening.z0, FIREBOX_HEIGHT * 0.55);
+  return { parts: [...parts, ...logs], fire: { flames, light: lightAt(frame, W / 2, D + 250, opening.z0 + FIREBOX_HEIGHT * 0.45) } };
+}
+
 function barbecue(frame: LocalFrame, H: number): Part[] {
   const { width: W, depth: D } = frame;
   if (W < 900) {
@@ -1545,6 +1652,8 @@ export interface FurnitureParts {
   attached: Part[][];
   trunk?: Part[];
   doors?: FurnitureDoor[];
+  /** A fireplace's fire, unlit until a reader clicks it. */
+  fire?: Fire;
 }
 
 /** `ceiling`: how high the storey's ceiling is above `floor`, which a wall unit stops under and a hood's chimney reaches. */
@@ -1609,6 +1718,10 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
     }
     case "BENCH": return main(item.tiers && item.tiers > 1 ? tieredBench(frame, item.tiers) : bench(frame, H));
     case "HEATER": return main(heater(frame, H));
+    case "FIREPLACE": {
+      const { parts, fire } = fireplace(item, floor, H);
+      return { ...main(parts), fire };
+    }
     case "BARBECUE": return main(barbecue(frame, H));
     case "POOL": return main(pool(item, frame));
     case "TREE": {

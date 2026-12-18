@@ -16,6 +16,7 @@ Most of this page is the main language: everything an ordinary home is written w
 - [roofs](#roofs) and [covered terraces](#covered-terraces): `ROOF`, `ROOF OVER`;
 - [carports](#carports), [garages and garage doors](#garages-and-garage-doors), and cars: `TERRACE TYPE=CARPORT`, `ROOM TYPE=GARAGE`, `DOOR TYPE=SECTIONAL|ROLLER|TILT`, `CAR`;
 - [swimming pools](#swimming-pools): `POOL`;
+- [fireplaces, chimneys, and vent channels](#fireplaces-chimneys-and-vent-channels): `FIREPLACE`, `CHIMNEY`, `VENT`;
 - [plots, fences, gates, and walkways](#gardens-the-plot-its-fence-gates-and-walkways), and [plants and barbecues](#gardens-trees-bushes-flowers-and-barbecues): `PLOT`, `GATE`, `WALKWAY`, `TREE`, `BUSH`, `FLOWERS`, `BARBECUE`;
 - [plans placed on a site](#placing-plans): `PLAN HASH=`.
 
@@ -450,6 +451,29 @@ Where a line is an outer edge on one side of the crossing and an inner wall, or 
 A column does not change a room's size or area: `AREA` and `INNER_DIMENSIONS` are measured between the walls. It does stand in the way. `plandl check` treats it as a wall for furniture (`FURNITURE_OVERLAP`), clearances and door landings (`CLEARANCE_BLOCKED`) and sliding leaves (`SLIDING_DOOR_BLOCKED`), and warns when it stands in a door, an opening or a window (`COLUMN_IN_OPENING`), in a stair (`COLUMN_IN_STAIR`) or outside every space (`COLUMN_OUTSIDE`). A 250 mm column stands 75 mm out of each side of a 100 mm wall, so a cabinet in the corner beside it starts at `OFFSET=75mm`. In an outer wall it is out of the way unless it is deeper than the wall.
 
 A column may stand on a terrace, where it reaches up to the roof over it, if there is one. On the terrace's open edge it carries that roof [in place of posts](#covered-terraces). With storeys, write it under the `STOREY` it stands on. One upstairs needs a column, a bearing wall or an outer wall under it on the storey below (`COLUMN_NOT_STACKED`). Through a double-height room, write it on both storeys; the upper one stands in the `VOID`.
+
+### Fireplaces, chimneys, and vent channels
+
+```plandl
+STOREY NAME=Ground
+CHIMNEY WALL=Living_TOP OFFSET=1.6m WIDTH=1.2m
+FIREPLACE WALL=Living_TOP OFFSET=1.6m WIDTH=1.2m PADDING=300mm
+FIREPLACE WALL=Den_BOTTOM OFFSET=3.2m WIDTH=1.1m CORNER=END
+FIREPLACE WALL=Studio_TOP OFFSET=950mm PADDING=450mm WIDTH=600mm DEPTH=450mm TYPE=FREESTANDING
+VENT WALL=Bath_BOTTOM OFFSET=300mm WIDTH=300mm
+```
+
+An add-on. `CHIMNEY` and `VENT` are shafts in a wall: a chimney for a fireplace's smoke, a vent channel to draw stale air out of a kitchen, a bathroom or a WC. Each stands on `WALL`, `WIDTH` along it from `OFFSET` as furniture does, through the whole wall and `DEPTH` out from its inner face into the room, a chimney breast. Without `DEPTH` it stands out as far as it needs to be 400 mm deep with its wall (a chimney, round a 200 mm flue) or 250 mm (a vent, round a 150 mm flue): 300 mm out of a 100 mm inner wall, not at all out of a 400 mm outer wall. `WIDTH` is at least that size too, or it is `INVALID_PARAMETER`. A shaft has no `NAME`.
+
+Written under a `STOREY`, a shaft rises from its floor through every storey above that stands over it, and out of the roof over the last; write it once, on the lowest storey it starts from. It is drawn on each of those storeys as a hatched block in the wall, with its flue, and nothing there may use its place. `plandl check` treats it as it does a column: furniture on it is `FURNITURE_OVERLAP`, a door, opening or window in it, or a leaf swinging into it, `SHAFT_IN_OPENING`, a stair through it `SHAFT_IN_STAIR`, and in a clearance it is `CLEARANCE_BLOCKED`, each with the `OFFSET` that clears it.
+
+`FIREPLACE` is furniture: against its wall, its fire in the middle of its front, 500 mm deep. `CORNER=START|END` stands it in the corner at that end of its wall, its front cut across the corner, as deep as it is wide unless `DEPTH` says. `TYPE=FREESTANDING` is a metal stove on legs, 300 mm off its wall unless `PADDING` says, its flue pipe rising from its top and running back into the wall. Each keeps 900 mm clear in front (`CLEARANCE=` changes it): the hearth, fireproof floor 500 mm deep and 150 mm past each side, drawn in front of it, and room beyond so nothing that burns stands near the fire.
+
+A fireplace's flue joins the `CHIMNEY` behind it, on its storey or rising from one below: behind the middle of a fireplace or a stove, behind the corner of a corner fireplace. One indoors without one is `FIREPLACE_NO_CHIMNEY`, which writes the `CHIMNEY` line to add. A fireplace may stand in front of its chimney's breast, or into it, and the fireplaces of several storeys may share one chimney.
+
+Above the roof a chimney's stack rises 900 mm above where it leaves the roof, and 600 mm above any roof within 3 m of it, whichever is higher (NFPA 211's 3-2-10 rule); a vent's rises 500 mm. A chimney low on a slope, or beside the wall of a higher storey, needs a tall stack: one more than 4.5 times its least width, its wall counted, is `CHIMNEY_STACK_TALL` (Approved Document A), which says how high it must go and how wide it would have to be. Put chimneys near the ridge, in a wall down the middle of the house. In the **3D** view each chimney and vent rises through its storeys and out of the roof as a brick stack with a cap, a chimney's with a clay pot, and a click on a fireplace lights its fire, or puts it out.
+
+The [fireplaces example](../../examples/fireplaces/) has all three kinds, and the [three-storey house](../../examples/three-storey-house/) a chimney and vent channels through all its floors.
 
 ## Inference
 

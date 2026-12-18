@@ -26,7 +26,7 @@ const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "SLIDE", "CONNE
 const FENCE_SIDES = ["FENCE_TOP", "FENCE_BOTTOM", "FENCE_LEFT", "FENCE_RIGHT"];
 
 /** Every command keyword, for suggestions when a line starts with an unknown one, and for highlighting. */
-export const COMMANDS = ["VERSION", "GRID", "STOREY", "ROOF", "PLOT", "ROOM", "TERRACE", "STAIR", "VOID", "PLAN", "DEFAULT", "BEARING", "COLUMN", "WINDOW", "OPENING", "DOOR", "GATE", "WALKWAY", ...FURNITURE_TYPES];
+export const COMMANDS = ["VERSION", "GRID", "STOREY", "ROOF", "PLOT", "ROOM", "TERRACE", "STAIR", "VOID", "PLAN", "DEFAULT", "BEARING", "COLUMN", "CHIMNEY", "VENT", "WINDOW", "OPENING", "DOOR", "GATE", "WALKWAY", ...FURNITURE_TYPES];
 
 /**
  * The bare words a parameter may take besides names, lengths and the types and shapes core lists (ROOM_TYPES and the
@@ -35,7 +35,7 @@ export const COMMANDS = ["VERSION", "GRID", "STOREY", "ROOF", "PLOT", "ROOM", "T
  */
 export const VALUE_WORDS = [
   "OUTSIDE", "TOP", "BOTTOM", "LEFT", "RIGHT", "DIAGONAL", "START", "CENTER", "END", "BOTH", "FRONT", "BACK",
-  "INWARD", "OUTWARD", "TRUE", "FALSE", "CEILING", "STRAIGHT", "L", "U", "C", "RECTANGLE"
+  "INWARD", "OUTWARD", "TRUE", "FALSE", "CEILING", "STRAIGHT", "L", "U", "C", "RECTANGLE", "FREESTANDING"
 ] as const;
 
 /** Every parameter name any command takes, written or inferred. */
@@ -69,6 +69,11 @@ const BIDET_NAMES: Readonly<Record<string, string>> = {
   WALL: "WALL_HUNG", HUNG: "WALL_HUNG", WALLHUNG: "WALL_HUNG", WALL_MOUNTED: "WALL_HUNG", WALL_MOUNT: "WALL_HUNG", MOUNTED: "WALL_HUNG", HANGING: "WALL_HUNG", SUSPENDED: "WALL_HUNG", FLOATING: "WALL_HUNG",
   FLOOR: "FLOOR_STANDING", STANDING: "FLOOR_STANDING", FLOORSTANDING: "FLOOR_STANDING", FLOOR_MOUNTED: "FLOOR_STANDING", FLOOR_MOUNT: "FLOOR_STANDING", PEDESTAL: "FLOOR_STANDING", FREESTANDING: "FLOOR_STANDING", FREE_STANDING: "FLOOR_STANDING", BACK_TO_WALL: "FLOOR_STANDING"
 };
+/** What people call the kinds of fireplace: a stove is TYPE=FREESTANDING, a corner one CORNER=, one against its wall has no TYPE. */
+const FIREPLACE_NAMES: Readonly<Record<string, string>> = {
+  FREE_STANDING: "FREESTANDING", STOVE: "FREESTANDING", WOOD_STOVE: "FREESTANDING", WOODBURNER: "FREESTANDING", METAL: "FREESTANDING", STANDING: "FREESTANDING",
+  CORNER: "CORNER", WALL: "", BUILT_IN: "", INSET: "", OPEN: ""
+};
 /** What people call a coffee table, as its TYPE; DINING and the like are a table without TYPE. */
 const TABLE_NAMES: Readonly<Record<string, string>> = {
   COFFEE_TABLE: "COFFEE", COCKTAIL: "COFFEE", LOW: "COFFEE", SOFA: "COFFEE", LIVING: "COFFEE", CENTER: "COFFEE", CENTRE: "COFFEE",
@@ -91,6 +96,9 @@ const FURNITURE_NAMES: Readonly<Record<string, string>> = {
   WALL_BIDET: "BIDET TYPE=WALL_HUNG", HUNG_BIDET: "BIDET TYPE=WALL_HUNG", WALL_HUNG_BIDET: "BIDET TYPE=WALL_HUNG", WALL_MOUNTED_BIDET: "BIDET TYPE=WALL_HUNG",
   FLOOR_BIDET: "BIDET", FLOOR_STANDING_BIDET: "BIDET", FLOOR_MOUNTED_BIDET: "BIDET", PEDESTAL_BIDET: "BIDET",
   COFFEE_TABLE: "TABLE TYPE=COFFEE", COCKTAIL_TABLE: "TABLE TYPE=COFFEE", LOW_TABLE: "TABLE TYPE=COFFEE", CENTER_TABLE: "TABLE TYPE=COFFEE", CENTRE_TABLE: "TABLE TYPE=COFFEE",
+  WOOD_STOVE: "FIREPLACE TYPE=FREESTANDING", WOODSTOVE: "FIREPLACE TYPE=FREESTANDING", WOODBURNER: "FIREPLACE TYPE=FREESTANDING", WOOD_BURNER: "FIREPLACE TYPE=FREESTANDING", LOG_BURNER: "FIREPLACE TYPE=FREESTANDING", BURNER: "FIREPLACE TYPE=FREESTANDING",
+  HEARTH: "FIREPLACE", FIRE: "FIREPLACE", FIRE_PLACE: "FIREPLACE", INGLENOOK: "FIREPLACE", CORNER_FIREPLACE: "FIREPLACE CORNER=START",
+  FLUE: "CHIMNEY", STACK: "CHIMNEY", CHIMNEY_STACK: "CHIMNEY", VENTILATION: "VENT", VENT_CHANNEL: "VENT", VENTILATION_CHANNEL: "VENT", VENT_SHAFT: "VENT", DUCT: "VENT", SHAFT: "VENT",
   VANITY: "DESK TYPE=VANITY", VANITY_DESK: "DESK TYPE=VANITY", VANITY_TABLE: "DESK TYPE=VANITY", DRESSING_TABLE: "DESK TYPE=VANITY", MAKEUP_TABLE: "DESK TYPE=VANITY", MAKEUP_DESK: "DESK TYPE=VANITY"
 };
 const article = (word: string): string => `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
@@ -112,6 +120,8 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "PLAN") return { explicit: ["NAME", "LABEL", "HASH", "X", "Y", "ROTATE", "MIRROR"], inferred: ["OUTER_DIMENSIONS", "AREA"] };
   if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
+  if (command === "CHIMNEY" || command === "VENT") return { explicit: ["WALL", "OFFSET", "WIDTH", "DEPTH"], inferred: [] };
+  if (command === "FIREPLACE") return { explicit: [...FURNITURE_FIELDS, "CORNER", "TYPE"], inferred: ["DEPTH"] };
   if (command === "COLUMN") return { explicit: ["X", "Y", "WIDTH", "DEPTH", "SHAPE"], inferred: ["WIDTH", "DEPTH"] };
   if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "TALL", "OPENING", "LEAVES", "HINGE", "CURTAINS", "CLEARANCE"], inferred: [] };
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
@@ -383,7 +393,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   const schema = commandFields(keyword);
   if (!schema) {
     const named = FURNITURE_NAMES[keyword];
-    const hint = named === "BIDET" ? " Write BIDET for a bidet that stands on the floor." : named === "BIDET TYPE=WALL_HUNG" ? " Write BIDET ... TYPE=WALL_HUNG for a bidet hung on its wall." : named === "TABLE TYPE=COFFEE" ? " Write TABLE ... TYPE=COFFEE for a low table at a sofa." : named === "DESK TYPE=VANITY" ? " Write DESK ... TYPE=VANITY for a make-up desk with its mirror. The vanity in a bathroom is a SINK." : named === "COOKTOP" ? " Write COOKTOP for a hob." : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
+    const hint = named === "BIDET" ? " Write BIDET for a bidet that stands on the floor." : named === "BIDET TYPE=WALL_HUNG" ? " Write BIDET ... TYPE=WALL_HUNG for a bidet hung on its wall." : named === "TABLE TYPE=COFFEE" ? " Write TABLE ... TYPE=COFFEE for a low table at a sofa." : named === "DESK TYPE=VANITY" ? " Write DESK ... TYPE=VANITY for a make-up desk with its mirror. The vanity in a bathroom is a SINK." : named === "COOKTOP" ? " Write COOKTOP for a hob." : named && /^(FIREPLACE|CHIMNEY|VENT)/.test(named) ? ` Write ${named} for ${article(keyword.toLowerCase().replace(/_/g, " "))}.` : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
     parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.${hint}`, keywordToken);
     return null;
   }
@@ -770,6 +780,23 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     return { kind: "bearing", x: x!, y: y!, location };
   }
 
+  // CHIMNEY and VENT: a shaft in a wall, placed along it as furniture is, rising through the storeys above.
+  if (keyword === "CHIMNEY" || keyword === "VENT") {
+    missing("WALL");
+    missing("OFFSET");
+    missing("WIDTH");
+    const wall = stringValue(fields.WALL);
+    const offset = scalar(fields.OFFSET);
+    const width = scalar(fields.WIDTH);
+    const depth = scalar(fields.DEPTH);
+    if (fields.WALL !== undefined && !wall) invalid("WALL", "a room wall such as Living_TOP, the wall the shaft stands in");
+    if (fields.OFFSET !== undefined && !offset) invalid("OFFSET", "a length along the wall from its low end");
+    if (fields.WIDTH !== undefined && !width) invalid("WIDTH", "a length, the shaft's size along its wall");
+    if (fields.DEPTH !== undefined && !depth) invalid("DEPTH", "a length, how far the shaft stands out from the wall's inner face into the room");
+    if (diagnostics.length > initialDiagnostics) return null;
+    return { kind: "shaft", shaftType: keyword, wall: wall!, offset: offset!, width: width!, ...(depth ? { depth } : {}), inferred, location };
+  }
+
   if (keyword === "COLUMN") {
     missing("X");
     missing("Y");
@@ -973,11 +1000,31 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       else if (corner) parser.error("CONFLICTING_PARAMETERS", "BATHTUB takes QUADRANT or PENTAGON, not both: QUADRANT has a curved front, PENTAGON a straight one across the corner.", keywordToken);
       else corner = { shape, at };
     }
-  } else for (const shape of ["CORNER", "CHAISE"] as const) {
+  } else if (keyword !== "FIREPLACE") for (const shape of ["CORNER", "CHAISE"] as const) {
     if (fields[shape] === undefined) continue;
     const at = stringValue(fields[shape]);
     if (at !== "START" && at !== "END") invalid(shape, "START or END, the end of the sofa it stands at");
     else wing = { shape, at };
+  }
+  // FIREPLACE CORNER=START|END: in the corner at that end of its wall; TYPE=FREESTANDING: a metal stove off the wall.
+  let fireplace: FurnitureDefinition["fireplace"];
+  if (keyword === "FIREPLACE") {
+    const at = stringValue(fields.CORNER);
+    if (fields.CORNER !== undefined) {
+      if (at !== "START" && at !== "END") invalid("CORNER", "START or END, the end of its wall whose corner the fireplace stands in");
+      else fireplace = { type: "CORNER", at };
+    }
+    const kind = stringValue(fields.TYPE);
+    if (fields.TYPE !== undefined) {
+      if (kind === "FREESTANDING") {
+        if (fireplace) parser.error("CONFLICTING_PARAMETERS", "A FIREPLACE TYPE=FREESTANDING is a stove standing out from its wall, and CORNER fits a fireplace into a corner. Remove CORNER, or remove TYPE=FREESTANDING.", keywordToken);
+        else fireplace = { type: "FREESTANDING" };
+      } else {
+        const named = FIREPLACE_NAMES[kind ?? ""];
+        const hint = named === "FREESTANDING" ? " Write TYPE=FREESTANDING for a metal stove." : named === "CORNER" ? " A corner fireplace is written CORNER=START or CORNER=END: the end of its wall whose corner it stands in." : named === "" ? " Leave TYPE out for a fireplace against its wall." : didYouMean(kind ?? "", ["FREESTANDING"]);
+        parser.error("INVALID_PARAMETER", `FIREPLACE TYPE takes one value, FREESTANDING: a metal stove standing out from its wall, its flue pipe running back to the chimney.${hint}`, keywordToken);
+      }
+    }
   }
   // TREE TYPE=CONIFER and the like, BUSH TYPE=EVERGREEN: what kind of plant. Common names of trees get their TYPE.
   const plantType = stringValue(fields.TYPE);
@@ -1067,6 +1114,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     ...(seats ? { seats } : {}),
     ...(tiers ? { tiers: tiers.value } : {}),
     ...(tall === "TRUE" ? { tall: true } : {}),
+    ...(fireplace ? { fireplace } : {}),
     inferred,
     location
   };

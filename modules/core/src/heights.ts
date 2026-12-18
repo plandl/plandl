@@ -1,6 +1,6 @@
 import { benchTierDepths, DEFAULT_STOREY_HEIGHT } from "./defaults.js";
 import { TREE_TYPES } from "./types.js";
-import type { FurnitureType, PlantType, TableType, TreeType } from "./types.js";
+import type { FireplaceKind, FurnitureType, PlantType, TableType, TreeType } from "./types.js";
 
 // Heights. A plan is drawn in plan view and says nothing about heights except each STOREY's floor-to-floor HEIGHT,
 // so the 3D view and the sunlight use these fixed values. They are not part of the language: no line sets them, and
@@ -103,8 +103,16 @@ export const FURNITURE_HEIGHTS: Readonly<Record<FurnitureType, number>> = Object
   /** A flower bed or border in bloom. */
   FLOWERS: 400,
   /** A grill with its lid shut. */
-  BARBECUE: 1100
+  BARBECUE: 1100,
+  /** The mantel shelf over a fireplace's surround; a stove (TYPE=FREESTANDING) is FIREPLACE_STOVE_HEIGHT. */
+  FIREPLACE: 1150
 });
+
+/** A free-standing stove's body; its flue pipe rises from its top. */
+export const FIREPLACE_STOVE_HEIGHT = 950;
+/** The mouth of a fireplace's firebox above its hearth, and how tall it is, mm. */
+export const FIREBOX_BOTTOM = 150;
+export const FIREBOX_HEIGHT = 600;
 
 /**
  * HOOKS hang on the wall: the hooks are HOOKS_LINE up (guides ask 60-66in, 1.5-1.7m, for adults), and the coats on
@@ -189,7 +197,8 @@ export function benchTierLayout(depth: number, tiers: number): Array<{ d0: numbe
  * A piece's height: FURNITURE_HEIGHTS, for a TREE its TYPE's (TREE_FORMS), for a squat toilet its pan's rim, for a
  * bench in tiers its upper bench's top, for a coffee table COFFEE_TABLE_HEIGHT.
  */
-export function furnitureHeight(item: { type: FurnitureType; plantType?: PlantType; toiletType?: "SQUAT"; tableType?: TableType; tiers?: number }): number {
+export function furnitureHeight(item: { type: FurnitureType; plantType?: PlantType; toiletType?: "SQUAT"; tableType?: TableType; tiers?: number; fireplace?: FireplaceKind }): number {
+  if (item.type === "FIREPLACE" && item.fireplace?.type === "FREESTANDING") return FIREPLACE_STOVE_HEIGHT;
   if (item.type === "TABLE" && item.tableType === "COFFEE") return COFFEE_TABLE_HEIGHT;
   if (item.type === "TOILET" && item.toiletType === "SQUAT") return SQUAT_PAN_RIM;
   if (item.type === "BENCH" && item.tiers && item.tiers > 1) return SAUNA_UPPER_BENCH[item.tiers] ?? FURNITURE_HEIGHTS.BENCH;

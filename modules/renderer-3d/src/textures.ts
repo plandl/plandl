@@ -91,6 +91,30 @@ function tiles(base: [number, number, number], across: number, joint: string, jo
 }
 
 /**
+ * Brickwork in stretcher bond: `courses` courses up the texture, each brick three times as long as it is high, every
+ * course half a brick along from the last, each brick a shade apart, in pale mortar.
+ */
+function bricks(courses: number): Paint {
+  return (g, px, random) => {
+    const h = px / courses;
+    const w = h * 3.2;
+    const across = Math.round(px / w);
+    const length = px / across;
+    g.fillStyle = "#c9c0b2";
+    g.fillRect(0, 0, px, px);
+    for (let row = 0; row < courses; row += 1) {
+      const shift = row % 2 === 0 ? 0 : length / 2;
+      for (let column = -1; column < across; column += 1) {
+        const tint = (random() - 0.5) * 30;
+        g.fillStyle = `rgb(${150 + tint},${72 + tint / 2},${52 + tint / 3})`;
+        g.fillRect(column * length + shift + 1.5, row * h + 1.5, length - 3, h - 3);
+      }
+    }
+    speckle("rgba(0,0,0,0)", px * 2, 0.1, [0.5, 1.5])(g, px, random);
+  };
+}
+
+/**
  * Clay roof tiles in courses, each course half a tile along from the last, a shade apart, darker at its foot where the
  * next course overlaps it. Courses run along x (the eaves), and up the slope is y.
  */
@@ -299,6 +323,7 @@ const RECIPES: Partial<Record<Material | "ground", TextureRecipe>> = {
   "inner-wall": { px: 256, size: 2, paint: speckle("#efeeea", 2000, 0.02, [1, 4]) },
   roof: { px: 256, size: 2, paint: speckle("#8b939c", 4000, 0.1, [0.6, 2.5]) },
   "roof-tile": { px: 256, size: 2.4, paint: rooftiles(8, 8) },
+  brick: { px: 256, size: 0.6, paint: bricks(8) },
   carport: { px: 256, size: 2, paint: speckle("#b4bbc3", 3000, 0.08, [0.6, 2.5]) },
   stone: { px: 256, size: 0.8, paint: speckle("#d8d3c9", 3500, 0.12, [0.5, 2]) },
   soft: { px: 128, size: 0.3, paint: weave("#9aa7b4") },
