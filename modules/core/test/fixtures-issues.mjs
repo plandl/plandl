@@ -97,6 +97,14 @@ export const PLACED = {
   VOID_NOT_OVER_ROOM: storeys({ upper: ["VOID NAME=Open X=[2,3] Y=[0,1]"] }),
   BEARING_NOT_STACKED: columns([], ["ROOM NAME=West X=[0,1] Y=[0,2]", "ROOM NAME=East X=[1,2] Y=[0,2]", "DOOR BETWEEN=[East,West] WIDTH=800mm"]),
   COLUMN_NOT_STACKED: columns([], ["ROOM NAME=East X=[0,2] Y=[0,2]", "COLUMN X=1 Y=1"]),
+  FIREPLACE_NO_CHIMNEY: room("", "FIREPLACE WALL=Room_TOP OFFSET=1m WIDTH=1.2m"),
+  SHAFT_IN_OPENING: room("", "CHIMNEY WALL=Room_TOP OFFSET=1m WIDTH=500mm", "WINDOW WALL=Room_TOP OFFSET=1.2m WIDTH=1m"),
+  // A chimney standing out of the ground floor's wall rises through the stair on the storey above.
+  SHAFT_IN_STAIR: plan("GRID LINES_X=[4m,5.2m] LINES_Y=[5m]", "STOREY NAME=Ground", "ROOM NAME=Hall X=[0,2] Y=[0,1]", "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=LEFT WIDTH=900mm",
+    "CHIMNEY WALL=Hall_TOP OFFSET=4.2m WIDTH=600mm DEPTH=300mm", "STOREY NAME=Upper", "ROOM NAME=Landing X=[0,1] Y=[0,1]", "STAIR NAME=Stair X=[1,2] Y=[0,1] UP=TOP",
+    "STOREY NAME=Top", "ROOM NAME=Attic X=[0,1] Y=[0,1]"),
+  // A chimney in the outer wall leaves the roof at the eaves, with the ridge rising beside it.
+  CHIMNEY_STACK_TALL: storeys({ ground: ["CHIMNEY WALL=Ground_TOP OFFSET=1m WIDTH=400mm"] }),
   COLUMN_IN_OPENING: room("", "BEARING X=[1]", "COLUMN X=1 Y=0 WIDTH=300mm", "WINDOW WALL=Room_BOTTOM OFFSET=1800mm WIDTH=1m").replace("[5m]", "[2m,5m]").replace("X=[0,1]", "X=[0,2]"),
   COLUMN_IN_STAIR: columns(["COLUMN X=1 Y=3"], ["ROOM NAME=East X=[0,2] Y=[0,2]"], "STAIR NAME=Stair X=[0,2] Y=[2,4] UP=RIGHT"),
   COLUMN_OUTSIDE: room("", "BEARING X=[2]", "COLUMN X=2 Y=0").replace("LINES_X=[5m]", "LINES_X=[5m,7m]"),
