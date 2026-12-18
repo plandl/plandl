@@ -1,4 +1,4 @@
-import { CIRCULATION_LIMIT, HABITABLE_TYPES, MINIMUM_SIZES, REQUIRED_FIXTURES, warningsOf } from "./analyze.js";
+import { ADVICE, CIRCULATION_LIMIT, HABITABLE_TYPES, MINIMUM_SIZES, REQUIRED_FIXTURES, warningsOf } from "./analyze.js";
 import { ADDON_DOOR_TYPES, ADDON_FURNITURE, ADDON_ROOM_TYPES, ADDONS, type AddonId } from "./addons.js";
 import {
   CURTAIN_DEPTH,
@@ -146,14 +146,14 @@ const roomRules = (types: readonly RoomType[]): string => types.map((type) => {
     const parts = [minimum.area > 0 ? `${minimum.area / 1e6}sqm` : "", `${minimum.width / 1000}m wide`, minimum.length ? `${minimum.length / 1000}m long` : ""].filter(Boolean);
     rules.push(`at least ${parts.join(" and ")}`);
   }
-  if (type === "BEDROOM") rules.push(`with a BED ${DOUBLE_BED_WIDTH}mm or wider, or two beds, at least ${BEDROOM_SIZES.double.area / 1e6}sqm and ${BEDROOM_SIZES.double.width / 1000}m wide, and one such bedroom of a home ${BEDROOM_SIZES.double.main / 1000}m wide`);
+  if (type === "BEDROOM") rules.push(`with a BED ${DOUBLE_BED_WIDTH}mm+ wide, or two beds, ${BEDROOM_SIZES.double.area / 1e6}sqm and ${BEDROOM_SIZES.double.width / 1000}m wide, one of them ${BEDROOM_SIZES.double.main / 1000}m`);
   if (type === "SAUNA") rules.push("no window; its doors open outward; a SHOWER in a space next to it");
   if (type === "GARAGE") rules.push(`a garage door (DOOR TYPE=SECTIONAL|ROLLER|TILT) to the outside, at least ${GARAGE_DOOR_MIN_WIDTH}mm wide`);
   if (type === "CIRCULATION") rules.push(`counts toward the circulation share (warning above ${Math.round(CIRCULATION_LIMIT * 100)}%)`);
   return `  ${type.padEnd(12)} ${rules.length > 0 ? rules.join("; ") : "no extra rules"}`;
 }).join("\n");
 
-const warningList = (part: "main" | AddonId): string => warningsOf(part).map(([code, description]) => `  ${code.padEnd(23)} ${description}`).join("\n");
+const warningList = (part: "main" | AddonId): string => warningsOf(part).map(([code, description]) => `  ${code.padEnd(23)} ${ADVICE.has(code) ? "(advice) " : ""}${description}`).join("\n");
 
 const LANGUAGE_INTRO = `PlanDL is a line-oriented language for floor plans on a rectangular grid. This specification is the language: every
 line an ordinary home is written with and what it means. ${GUIDE_REF.charAt(0).toUpperCase()}${GUIDE_REF.slice(1)} goes with it:
@@ -756,11 +756,10 @@ Warnings leave the plan valid but mark what an architect would redline:
 ${warningList("main")}
 Reachability and the circulation share cover the whole building, following stairs between storeys; the other checks
 run storey by storey.
-check also prints which families of checks ran, ran in part or were skipped, and why (such as untyped rooms or no
-furniture), then a room table with type, inner size, area, access and windows, and the circulation share; with
+check also prints which checks ran, in part or not, and why, then a room table with type, inner size, area, access and windows, and the circulation share; with
 storeys, also each space's storey and each storey's net area. check --units us gives its sizes in feet and inches and
 its areas in ft²; diagnostics stay in the source's metric units.
-check --strict exits with an error when there are warnings.`,
+check --strict exits with an error when there are warnings; advice, listed after them, never does.`,
 
   sources: `SOURCES
 - Bedrooms: ${BEDROOM_SOURCE}.

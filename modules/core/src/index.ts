@@ -39,7 +39,7 @@ export type { CoverageEntry, PlacementSummary, PlanSummary, RoomSummary } from "
 export { allSpaces, groundStorey, storeyNames, storeyPlan } from "./storeys.js";
 
 // Reports, as plandl check prints them.
-export { countWarnings, coverageReport, diagnosticsByLine, formatDiagnostic, numberWarnings, roomTable } from "./report.js";
+export { countAdvice, countIssues, countWarnings, coverageReport, diagnosticsByLine, diagnosticsInOrder, formatDiagnostic, issuesOf, numberWarnings, roomTable } from "./report.js";
 export type { NumberedWarning, RoomTableOptions } from "./report.js";
 
 // Plan ids: the base58 SHA-256 a PLAN line's HASH= names a plan by, and plandl.com stores it under.

@@ -124,12 +124,12 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   NO_ENTRANCE: "no door or opening leads outside",
   UNREACHABLE_ROOM: "a room has no door, or cannot be reached from an entrance",
   ACCESS_THROUGH_ROOM: "a typed room is entered only through a bathroom, WC, kitchen or bedroom",
-  PRIVATE_THROUGH_DAY_ROOM: "every route from the front door to a BEDROOM, OFFICE or BATHROOM crosses a LIVING, DINING or KITCHEN room, with a hall or stair beyond it or other bedrooms reached without one",
-  ROOM_ONLY_FROM_OUTSIDE: "a LIVING, KITCHEN, DINING, BEDROOM, OFFICE, UTILITY or CIRCULATION room's doors lead only outside or to a terrace",
-  DAY_ROOM_DEEPER: `a LIVING room or KITCHEN is ${DAY_ROOM_DEPTH} or more doorways deeper from the front door than the nearest bedroom`,
+  PRIVATE_THROUGH_DAY_ROOM: "the stair, or a BEDROOM or BATHROOM while other bedrooms have a hall, is entered only through a LIVING, DINING or KITCHEN room",
+  ROOM_ONLY_FROM_OUTSIDE: "a habitable, UTILITY or CIRCULATION room's doors lead only outside or to a terrace",
+  DAY_ROOM_DEEPER: `a LIVING room or KITCHEN is ${DAY_ROOM_DEPTH}+ doorways deeper from the front door than the nearest BEDROOM`,
   WET_ROOM_OFF_KITCHEN: "a BATHROOM or WC opens directly off a KITCHEN",
-  NO_DINING_PLACE: `a home with a KITCHEN, ${FAMILY_BEDROOMS}+ BEDROOMs and a furnished LIVING room or KITCHEN has no DINING room, dining TABLE or ISLAND with STOOLS`,
-  FEW_BATHROOMS: `in a home with a KITCHEN, a storey has ${FEW_BATHROOMS_BEDROOMS} or more BEDROOMs and one BATHROOM, or two or more BEDROOMs and no BATHROOM`,
+  NO_DINING_PLACE: `a home with a KITCHEN, ${FAMILY_BEDROOMS}+ BEDROOMs and furniture has no DINING room, TABLE or ISLAND with STOOLS`,
+  FEW_BATHROOMS: `in a home with a KITCHEN, a storey has ${FEW_BATHROOMS_BEDROOMS}+ BEDROOMs and one BATHROOM, or 2+ and none`,
   DOOR_INTO_CORRIDOR: "a door swings into a CIRCULATION room instead of into the room, unless that passage is reached only through the room",
   DEAD_END_CORRIDOR: `a CIRCULATION room runs on past its last door, more than ${DEAD_END_LIMIT}mm and more than it is wide, with nothing at that end: no door, window or furniture`,
   NO_WINDOW: {
@@ -144,7 +144,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
     pools: "a pool stands in a typed room or a carport",
     gardens: "a tree, bush or flower bed stands anywhere but on the plot's land, a barbecue indoors or under a roof over a carport or terrace, or furniture not made for outdoors on the plot"
   },
-  ROOM_TOO_SMALL: `a typed room is below its minimum area or width; a BEDROOM with a bed ${DOUBLE_BED_WIDTH}mm or wider, or two beds, needs ${BEDROOM_SIZES.double.area / 1e6} m² and ${m(BEDROOM_SIZES.double.width)} (one such ${m(BEDROOM_SIZES.double.main)} in a home with a KITCHEN)`,
+  ROOM_TOO_SMALL: `a typed room is below its minimum area or width; a BEDROOM with a bed ${DOUBLE_BED_WIDTH}mm or wider, or two beds, needs ${BEDROOM_SIZES.double.area / 1e6} m² and ${m(BEDROOM_SIZES.double.width)} (one ${m(BEDROOM_SIZES.double.main)} in a home with a KITCHEN)`,
   CARPORT_TOO_SMALL: { cars: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car` },
   CARPORT_NO_ENTRY: { cars: `a carport has no edge to the outside with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts` },
   CARPORT_NOT_ON_GROUND: { cars: "a carport is on an upper storey, where no car can reach it" },
@@ -228,7 +228,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   UNSUPPORTED_ROOM: "an upper-storey room stands over no room of the storey below and is not marked OVERHANG=TRUE",
   VOID_NOT_OVER_ROOM: "a VOID does not open onto a room of the storey below",
   BEARING_NOT_STACKED: "a bearing wall on an upper storey has no wall, and no columns, under it on the storey below",
-  WET_ROOM_NOT_STACKED: `an upstairs BATHROOM or WC has no wet room (BATHROOM, WC, KITCHEN, UTILITY or a room with plumbing) under it or within ${WET_STACK_REACH}mm on the storey below`,
+  WET_ROOM_NOT_STACKED: `an upstairs BATHROOM or WC has no BATHROOM, WC, KITCHEN, UTILITY or plumbed room within ${WET_STACK_REACH}mm below`,
   COLUMN_NOT_STACKED: "a column on an upper storey has no column, bearing wall or outer wall under it on the storey below",
   COLUMN_IN_OPENING: "a column stands in a door, an opening or a window, or where its leaf swings",
   COLUMN_IN_STAIR: "a column stands in a stair",
@@ -240,6 +240,9 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   PLAN_WARNINGS: { sites: "a plan placed with PLAN has warnings of its own" },
   INFER_MISMATCH: "a value written after INFER differs from what the compiler computes"
 };
+
+/** The checks that give advice, not warnings: a matter of judgement, which check --strict never fails on. */
+export const ADVICE: ReadonlySet<string> = new Set(["PRIVATE_THROUGH_DAY_ROOM"]);
 
 /** Every warning check gives, by its code, with what it means. */
 export const WARNING_CODES: Readonly<Record<string, string>> = Object.fromEntries(
@@ -329,7 +332,7 @@ const DRY_ROOMS: readonly RoomType[] = ["LIVING", "KITCHEN", "DINING", "BEDROOM"
  */
 function warn(plan: ResolvedPlan, code: string, message: string, location?: SourceLocation, place?: { storey?: string | undefined; areas?: Point[][]; outlines?: Point[][] }): void {
   const where: DiagnosticPlace | undefined = tidyPlace(place);
-  const diagnostic: Diagnostic = { code, message, severity: "warning", location, ...(where ? { place: where } : {}) };
+  const diagnostic: Diagnostic = { code, message, severity: ADVICE.has(code) ? "advice" : "warning", location, ...(where ? { place: where } : {}) };
   plan.diagnostics.push(diagnostic);
 }
 
@@ -1167,22 +1170,31 @@ function checkRoutes(plan: ResolvedPlan): void {
     }
     const targets = cut.filter((room) => group.has(room.name));
     for (const room of targets) done.add(room.name);
-    // A small home whose bedrooms open off the living room uses it as its hall. It is a flaw where the day room is the
-    // way to a hall or stair beyond it, or where other bedrooms are reached without it.
-    const beyond = [...group].some((name) => roomType(name) === "CIRCULATION" || index.byName.get(name)?.type === "STAIR");
-    const others = roots.some((room) => roomType(room.name) === "BEDROOM" && near.has(room.name));
-    if (!beyond && !others) continue;
+    // A day room may lead on to a hall that serves the bedrooms. It is a flaw where a stair is entered only from it, or
+    // where a bedroom or bathroom opens off it while other bedrooms open off a hall.
+    const stair = [...group].some((name) => index.byName.get(name)?.type === "STAIR");
+    const offDayRoom = targets.filter((room) => (roomType(room.name) === "BEDROOM" || roomType(room.name) === "BATHROOM")
+      && [...graph.get(room.name) ?? []].every((name) => name === OUTSIDE || isDay(name)));
+    const halls = (name: string): boolean => [...graph.get(name) ?? []].some((other) => roomType(other) === "CIRCULATION" || index.byName.get(other)?.type === "STAIR");
+    const hallBedrooms = roots.some((room) => roomType(room.name) === "BEDROOM" && !offDayRoom.includes(room) && halls(room.name));
+    if (!stair && (offDayRoom.length === 0 || !hallBedrooms)) continue;
+    if (!stair) targets.splice(0, targets.length, ...offDayRoom);
     const crossed = [...new Set(targets.flatMap((room) => all.get(room.name)!.slice(1).filter(isDay)))];
     // A door from a room before the day rooms into the group, best from a hall to a hall, gives the group a way round
     // them; one through a private room does not.
     const passage = (name: string): boolean => !PRIVATE_ROOMS.includes(roomType(name) as RoomType);
-    const pairs = [...near.keys()].filter(passage).flatMap((from) => indoorNeighbours(from).filter((to) => group.has(to) && passage(to)).map((to) => ({ from, to })))
+    // A room that opens off a day room is given a door from a hall instead.
+    const into = (to: string): boolean => (stair ? group.has(to) && passage(to) : targets.some((room) => room.name === to));
+    const pairs = [...near.keys()].filter(passage).flatMap((from) => indoorNeighbours(from).filter(into).map((to) => ({ from, to })))
       .map((pair) => ({ ...pair, rank: Number(roomType(pair.to) !== "CIRCULATION" && index.byName.get(pair.to)?.type !== "STAIR") * 2 + Number(roomType(pair.from) !== "CIRCULATION") }))
       .sort((a, b) => a.rank - b.rank);
     const hall = [...group].find((name) => roomType(name) === "CIRCULATION" && index.byName.get(name)?.storey === groundStorey(plan)?.name
       && borders(plan, index, name).some((entry) => rootName(entry.name) === OUTSIDE));
+    const nearHalls = [...near.keys()].filter((name) => roomType(name) === "CIRCULATION").map((name) => index.label(name));
     const fix = pairs.length > 0
       ? `A door between ${index.label(pairs[0]!.from)} and ${index.label(pairs[0]!.to)} gives them a way round it: ${door(pairs[0]!.from, pairs[0]!.to)}.`
+      : !stair && nearHalls.length > 0
+        ? `Open ${targets.length > 1 ? "them" : "it"} off a hall instead: move ${targets.length > 1 ? "them" : "it"} beside ${listed(nearHalls, "or")}, or run a hall to ${targets.length > 1 ? "them" : "it"}.`
       : hall
         ? `Put the front door in an outer wall of ${index.label(hall)}, or a hall from ${index.label(start)} to it.`
         : `Add a hall from ${index.label(start)} to them that does not cross ${crossed.length > 1 ? "those rooms" : "it"}.`;
@@ -1653,11 +1665,34 @@ function checkRooms(plan: ResolvedPlan): void {
     if (width !== undefined && width + EPSILON < minimum.width) problems.push(`it is ${m(width)} wide (at least ${m(minimum.width)})`);
     const long = room.innerDimensions ? Math.max(...room.innerDimensions) : undefined;
     if (whole && minimum.length !== undefined && long !== undefined && long + EPSILON < minimum.length) problems.push(`it is ${m(long)} long (at least ${m(minimum.length)})`);
-    if (problems.length > 0) warn(plan, "ROOM_TOO_SMALL", `${index.label(room.name)} is too small for ${bed ? `a bedroom with ${bed}` : withArticle(ROOM_WORDS[room.roomType])}: ${problems.join(" and ")}.${bed ? " Make it larger, or put a single bed in it." : ""}`, room.location);
+    if (problems.length > 0) warn(plan, "ROOM_TOO_SMALL", `${index.label(room.name)} is too small for ${bed ? `a bedroom with ${bed}` : withArticle(ROOM_WORDS[room.roomType])}: ${problems.join(" and ")}.${bed ? ` ${largerBedroom(room, parts, plan.furniture)}` : ""}`, room.location);
   }
 }
 
 /** What makes a bedroom a double: "a 1400mm bed", "two beds"; or undefined for a single bed or none. */
+/**
+ * How to make a bedroom too small for its double bed fit it: a rectangle grown on one side, by what it needs to the next
+ * 10mm, and its one bed made a single.
+ */
+function largerBedroom(room: ResolvedRoom, parts: readonly ResolvedRoom[], furniture: readonly ResolvedFurniture[]): string {
+  const { area, width } = BEDROOM_SIZES.double;
+  const up = (value: number): number => Math.ceil(value / 10 - 1e-6) * 10;
+  const grow: string[] = [];
+  if (parts.length === 1 && room.compound === room.name && !room.half && room.innerDimensions) {
+    const [across, along] = [...room.innerDimensions].sort((x, y) => x - y) as [number, number];
+    // Wider: to the least width, and as far as the area asks; or, wide enough already, longer.
+    const wider = up(Math.max(width, area / along) - across);
+    if (wider > 0) grow.push(`${mm(wider)} wider (${m(across + wider)} across)`);
+    if (across + EPSILON >= width) {
+      const longer = up(area / across - along);
+      if (longer > 0) grow.push(`${mm(longer)} longer (${m(along + longer)})`);
+    }
+  }
+  const beds = furniture.filter((item) => item.type === "BED" && parts.some((part) => item.storey === part.storey && inside(center(item.footprint), part)));
+  const single = beds.length === 1 ? `make its bed a single: WIDTH=900mm on line ${beds[0]!.location.line}` : "take one bed out";
+  return grow.length > 0 ? `Make it ${grow.join(" or ")}, or ${single}.` : `Make it larger, or ${single}.`;
+}
+
 function doubleBed(furniture: readonly ResolvedFurniture[]): string | undefined {
   const beds = furniture.filter((item) => item.type === "BED");
   if (beds.length > 1) return `${beds.length === 2 ? "two" : beds.length} beds`;
@@ -2229,10 +2264,35 @@ function checkOutdoors(plan: ResolvedPlan): void {
       .filter(({ distance }) => distance < BARBECUE_HOUSE_DISTANCE)
       .sort((a, b) => a.distance - b.distance)[0];
     const by = opening ? `, and ${m(opening.distance)} from ${names.opening(opening.entry)}` : "";
+    // The least move along its wall (OFFSET) or out from it (PADDING), in 10mm steps, that stands it 3m from every outer
+    // wall, on the plot and out of the rooms.
+    const [origin, alongEnd, , inwardEnd] = item.footprint as [Point, Point, Point, Point];
+    const along = { x: (alongEnd.x - origin.x) / item.width, y: (alongEnd.y - origin.y) / item.width };
+    const inward = { x: (inwardEnd.x - origin.x) / item.depth, y: (inwardEnd.y - origin.y) / item.depth };
+    const rooms = plan.rooms.filter((space) => space.storey === item.storey);
+    const clear = (by: number, out: number): boolean => {
+      const moved = item.footprint.map((point) => ({ x: point.x + along.x * by + inward.x * out, y: point.y + along.y * by + inward.y * out }));
+      const bounds = plan.plot?.bounds;
+      return (!bounds || moved.every((point) => point.x >= bounds.minX - EPSILON && point.x <= bounds.maxX + EPSILON && point.y >= bounds.minY - EPSILON && point.y <= bounds.maxY + EPSILON))
+        && !rooms.some((space) => inside(center(moved), space))
+        && outer.every((wall) => polygonDistance(moved, [wall.start, wall.end]) - wall.outside + EPSILON >= BARBECUE_HOUSE_DISTANCE);
+    };
+    const moves: string[] = [];
+    for (const [key, from, sign] of [["OFFSET", item.offset, 1], ["OFFSET", item.offset, -1], ["PADDING", item.padding, 1], ["PADDING", item.padding, -1]] as const) {
+      for (let step = 10; step <= 2 * BARBECUE_HOUSE_DISTANCE; step += 10) {
+        const to = from + sign * step;
+        if (to < 0) break;
+        if (!clear(key === "OFFSET" ? to - from : 0, key === "PADDING" ? to - from : 0)) continue;
+        moves.push(`${step}:${key}=${mm(to)}`);
+        break;
+      }
+    }
+    const best = moves.sort((x, y) => Number(x.split(":")[0]) - Number(y.split(":")[0])).slice(0, 2).map((move) => move.split(":")[1]!);
+    const moveTo = best.length > 0 ? `Move it ${m(BARBECUE_HOUSE_DISTANCE)} from the house's walls (fire services ask 10ft): ${best.join(" or ")}.` : `Move it ${m(BARBECUE_HOUSE_DISTANCE - near.distance)} further from the house, ${m(BARBECUE_HOUSE_DISTANCE)} from its walls (fire services ask 10ft).`;
     warn(
       plan,
       "BARBECUE_NEAR_HOUSE",
-      `${capitalize(names.piece(item))} stands ${m(near.distance)} from the outer wall of ${room ? index.label(index.root(room)?.name ?? room) : "the house"}${by}: its smoke blows in at the windows and doors, and its heat reaches the wall. Move it ${m(BARBECUE_HOUSE_DISTANCE - near.distance)} further from the house, ${m(BARBECUE_HOUSE_DISTANCE)} from its walls (fire services ask 10ft).`,
+      `${capitalize(names.piece(item))} stands ${m(near.distance)} from the outer wall of ${room ? index.label(index.root(room)?.name ?? room) : "the house"}${by}: its smoke blows in at the windows and doors, and its heat reaches the wall. ${moveTo}`,
       item.location,
       piecePlace(item)
     );

@@ -123,10 +123,10 @@ function placeOfLine(plan: ResolvedPlan, line: number): Placed | undefined {
   return undefined;
 }
 
-/** Gives every warning without a place of its own the place of the thing on its source line, where there is one. */
+/** Gives every warning (and piece of advice) without a place of its own the place of the thing on its source line, where there is one. */
 export function placeByLine(plan: ResolvedPlan): void {
   plan.diagnostics.forEach((diagnostic, index) => {
-    if (diagnostic.severity !== "warning" || diagnostic.place || !diagnostic.location) return;
+    if (diagnostic.severity === "error" || diagnostic.place || !diagnostic.location) return;
     const place = tidyPlace(placeOfLine(plan, diagnostic.location.line));
     if (place) plan.diagnostics[index] = { ...diagnostic, place };
   });

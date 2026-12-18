@@ -282,7 +282,7 @@ test("a barbecue keeps 600mm from the house wall: PADDING counts from the wall's
   assert.deepEqual(diagnostics(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1.4m PADDING=600mm WIDTH=1.4m"), "CLEARANCE_INTO_WALL"), []);
   assert.deepEqual(diagnostics(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1.4m PADDING=600mm WIDTH=1.4m"), "BARBECUE_NEAR_HOUSE"), [[
     "BARBECUE_NEAR_HOUSE",
-    "The barbecue on Patio stands 0.6m from the outer wall of House, and 0.95m from the door between Patio and House: its smoke blows in at the windows and doors, and its heat reaches the wall. Move it 2.4m further from the house, 3m from its walls (fire services ask 10ft)."
+    "The barbecue on Patio stands 0.6m from the outer wall of House, and 0.95m from the door between Patio and House: its smoke blows in at the windows and doors, and its heat reaches the wall. Move it 3m from the house's walls (fire services ask 10ft): PADDING=3000mm."
   ]]);
 });
 

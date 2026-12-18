@@ -26,10 +26,10 @@ const bedroom = (x, y, ...beds) => plan(
 
 test("a bedroom with a double bed, or two beds, is at least 11.5 m² and 2.55m wide", () => {
   assert.deepEqual(small(bedroom("3.4m", "3.4m", "BED WALL=Bed_TOP OFFSET=900mm WIDTH=1400mm")), [
-    "Bed is too small for a bedroom with a 1400mm bed: it has 10.89 m² (at least 11.5 m²). Make it larger, or put a single bed in it."
+    "Bed is too small for a bedroom with a 1400mm bed: it has 10.89 m² (at least 11.5 m²). Make it 190mm wider (3.49m across) or 190mm longer (3.49m), or make its bed a single: WIDTH=900mm on line 7."
   ]);
   assert.deepEqual(small(bedroom("2.5m", "5m", "BED WALL=Bed_TOP OFFSET=500mm WIDTH=900mm", "BED WALL=Bed_BOTTOM OFFSET=500mm WIDTH=900mm")), [
-    "Bed is too small for a bedroom with two beds: it is 2.4m wide (at least 2.55m). Make it larger, or put a single bed in it."
+    "Bed is too small for a bedroom with two beds: it is 2.4m wide (at least 2.55m). Make it 150mm wider (2.55m across), or take one bed out."
   ]);
   // A single bed asks 7.5 m² and 2.15m; a 1200mm bed is a single.
   assert.deepEqual(small(bedroom("3.4m", "3.4m", "BED WALL=Bed_TOP OFFSET=900mm WIDTH=1200mm")), []);
