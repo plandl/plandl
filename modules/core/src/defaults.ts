@@ -323,6 +323,12 @@ export const SHAFT_SIZES: Readonly<Record<"CHIMNEY" | "VENT", { flue: number; le
 export const STACK_ABOVE_EXIT = 900;
 export const STACK_ABOVE_NEAR = 600;
 export const STACK_NEAR = 3000;
+/**
+ * An upstairs BATHROOM or WC over a wet room below, or within this of one, mm: its soil pipe drops straight down the
+ * stack, or runs a short way in the floor or a wall to it, instead of across the ceiling of a dry room (a convention of
+ * plumbing: short drains, few boxed-in pipes).
+ */
+export const WET_STACK_REACH = 1000;
 export const STACK_SLENDERNESS = 4.5;
 export const VENT_ABOVE_ROOF = 500;
 export const CHIMNEY_SOURCE = "a fireplace keeps a hearth of fireproof floor 500mm deep in front of its fire and 150mm past each side (Approved Document J, 2.25; IRC R1001.10 asks 16in, 406mm, in front and 8in, 203mm, at the sides), and anything that burns about 900mm from the fire (stove manuals ask 36in, 914mm, in front). A flue for an open fire is at least 200mm across (J, 2.18), in at least 100mm of masonry (J, 2.20), so a chimney is at least 400mm each way; a vent channel 150mm, so 250mm. A chimney's top is at least 900mm above where it leaves the roof and 600mm above any part of the building within 3m (NFPA 211 and IRC R1003.9, the 3-2-10 rule: 3ft, 2ft, 10ft), and stands no more than 4.5 times its least width above the roof without stays (Approved Document A, 2C29: 4.5W). A vent stack rises 500mm above the roof (SP 60.13330, 6.6.16, for a shaft beside the ridge)";
