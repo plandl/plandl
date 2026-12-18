@@ -28,6 +28,14 @@ imageAlt: "Two one-storey houses with three bedrooms, a pool, a barbecue area an
 
 Each brief went to Claude Sonnet 5.5 and Claude Opus 5.5, three times each. That makes 12 runs in each language, 24 in all.
 
+{{< review-sheet src="head-plandl-1.webp" alt="A one-storey house in PlanDL on a fenced plot: three bedrooms, the master with its own bathroom, a living room with a fireplace, a kitchen and a dining room; a terrace and a barbecue area behind it, a pool deck beyond, and a carport with two cars beside it" label="PlanDL · Opus · run 3 · 213 s · $0.99" src2="head-archlang-1.webp" alt2="A one-storey house in ArchLang, drawn with dimension strings: three bedrooms, the master with an en-suite and a walk-in wardrobe, a living room with a fireplace, a kitchen and a dining room; a pool, a terrace and a barbecue area in front, and a carport on four posts behind" label2="ArchLang · Opus · run 2 · 236 s · $1.27" caption="the one-storey house · both checked clean" >}}
+The same brief, written by Claude Opus 5.5 in each language. For each language we picked a run whose plan its own checker passed in full; [every plan](#every-plan) is further down.
+{{< /review-sheet >}}
+
+{{< review-sheet src="plandl-opus-a2-1.webp" alt="A two-storey house in PlanDL: the ground floor on its fenced plot with a pool deck, a terrace, a barbecue area and a carport with two cars, and the first floor with four bedrooms, an office and two bathrooms" label="PlanDL · Opus · run 1 · 234 s · $1.16" src2="head-archlang-2.webp" alt2="A two-storey house in ArchLang, one sheet per floor: the ground floor with a pool, a terrace, a barbecue area and two cars under a carport on six posts, and the first floor with four bedrooms, an office, two bathrooms and a linen room" label2="ArchLang · Opus · run 1 · 265 s · $1.50" caption="the two-storey house" >}}
+Four bedrooms and an office upstairs in both. ArchLang draws each floor on a sheet of its own, with dimension strings; PlanDL draws the floors side by side on the plot.
+{{< /review-sheet >}}
+
 ## The verdict
 
 **Both languages work.** All 24 runs ended with a house that meets the brief, checked by the language's own tools, and a 2D drawing of it. No run gave up or stalled, and none needed help.
