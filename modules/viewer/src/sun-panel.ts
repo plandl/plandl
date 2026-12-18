@@ -194,6 +194,8 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
   let playing = 0;
   // Set when Pause stops it, so that Play goes on from there; any other change of time or date starts the next play afresh.
   let paused = false;
+  /** Whether the reader chose the time (the slider, or a view's link), which the year then plays at, rather than the day's play leaving it. */
+  let timeChosen = true;
   /** The latitude whose seasons the date's track shows. */
   let trackLatitude: number | undefined;
 
@@ -331,7 +333,7 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
     play.setAttribute("aria-pressed", String(playing !== 0));
     const year = !dayInput.hidden;
     play.setAttribute("aria-label", playing ? "Pause" : year ? "Play the year" : "Play the day");
-    play.title = year ? `Play the year at ${formatTime(Math.round(yearPlayTime(where, minutes)) % 1440)}, from 1 January to 31 December` : dayTitle;
+    play.title = year ? `Play the year at ${formatTime(Math.round(yearPlayTime(where, minutes, timeChosen)) % 1440)}, from 1 January to 31 December` : dayTitle;
     if (play.dataset.icon !== String(playing !== 0)) {
       play.dataset.icon = String(playing !== 0);
       play.innerHTML = playing ? PAUSE_ICON : PLAY_ICON;
@@ -358,10 +360,11 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
     let at = year ? day : minutes;
     if (!paused || at < from || at >= end - 1) at = from;
     paused = false;
-    if (year) minutes = yearPlayTime(current(), minutes);
+    if (year) minutes = yearPlayTime(current(), minutes, timeChosen);
     const apply = (): void => {
       if (!year) {
         minutes = at;
+        timeChosen = false;
         return update();
       }
       // The sun and the seasons are worked out by the day, so a frame within the same day has nothing new to draw.
@@ -412,6 +415,7 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
     stop();
     paused = false;
     minutes = value;
+    timeChosen = true;
     update();
   });
 
@@ -481,6 +485,7 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
     longitude.value = String(Math.max(-180, Math.min(180, view.longitude)));
     day = Math.max(1, Math.min(365, Math.round(view.dayOfYear)));
     minutes = Math.max(0, Math.min(1435, view.minutes));
+    timeChosen = true;
     north = Math.round(normalizeDegrees(view.north)) % 360;
     findLight();
     update();

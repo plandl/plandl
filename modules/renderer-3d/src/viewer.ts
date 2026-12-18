@@ -692,6 +692,11 @@ export class PlanViewer3D {
     return this.walking !== undefined;
   }
 
+  /** Whether the model has a fireplace to light with a click. */
+  get hasFires(): boolean {
+    return this.fires.length > 0;
+  }
+
   /** On a site, the house walked into or to last (its PLAN line's NAME); else undefined. */
   get walkingHouse(): string | undefined {
     return this.walking?.plan;

@@ -55,10 +55,14 @@ import type { Look, SunView } from "./view-state.js";
 const HINT_SECONDS = 5;
 const HINT_FADE_MS = 600;
 
-/** How to move while walking, for a mouse and for a finger. */
+/** How to move while walking, for a mouse and for a finger; and with a fireplace to light. */
 const WALKING_HINT = {
   mouse: "Drag to look round. W A S D or the arrow keys to walk, Shift to run; click the floor to go there, a door to shut or open it. Esc, or another view, to stop.",
   touch: "Drag to look round. Tap the floor to walk there."
+};
+const WALKING_FIRE_HINT = {
+  mouse: "Drag to look round. W A S D or the arrow keys to walk, Shift to run; click the floor to go there, a door to shut or open it, a fireplace to light it. Esc, or another view, to stop.",
+  touch: "Drag to look round. Tap the floor to walk there, a fireplace to light it."
 };
 
 /** What the 3D view needs from @plandl/3d/viewer: the module itself, or plandl-3d.js's global PlanDL3D. */
@@ -970,7 +974,7 @@ export class PlanStage {
   private walkChanged(walking: boolean): void {
     if (!walking && !this.leaving && !this.applying && this.look === "top") this.viewer?.topView();
     this.closeStoreyMenu();
-    this.showHint(walking ? WALKING_HINT : undefined, true);
+    this.showHint(walking ? (this.viewer?.hasFires ? WALKING_FIRE_HINT : WALKING_HINT) : undefined, true);
     this.layout();
   }
 

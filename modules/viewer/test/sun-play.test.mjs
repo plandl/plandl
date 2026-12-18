@@ -23,3 +23,10 @@ test("at a time that is night all year, as after the day has played, the year pl
   assert.equal(yearPlayTime(LONDON, 1440 + 20), 840);
   assert.equal(yearPlayTime(SYDNEY, 2 * 60), 840);
 });
+
+test("a time the reader chose stays when the year plays, by night too", () => {
+  // As set to see the Christmas lights glow at night: 23:00 is night all year in London, but the reader chose it.
+  assert.equal(yearPlayTime(LONDON, 23 * 60, true), 23 * 60);
+  assert.equal(yearPlayTime(LONDON, 17 * 60 + 30, true), 17 * 60 + 30);
+  assert.equal(yearPlayTime(SYDNEY, 2 * 60, true), 2 * 60);
+});

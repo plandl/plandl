@@ -14,10 +14,12 @@ export const OPENING_TIME = 14 * 60;
 const SOLSTICES = [172, 355];
 
 /**
- * The time of day at which to play the year: the one chosen, or the opening time where the sun is down then all year, as
- * it is after the day has played to its night, since the whole year would pass in the dark.
+ * The time of day at which to play the year. A time the reader chose stays, by night too: the house lights, the lamps
+ * and the Christmas lights are what a night is for. A time the day's play left, at its night, gives way to the opening
+ * time where the sun is down then all year, since the whole year would pass in the dark.
  */
-export function yearPlayTime(place: { latitude: number; longitude: number; utcOffset: number }, minutes: number): number {
+export function yearPlayTime(place: { latitude: number; longitude: number; utcOffset: number }, minutes: number, chosen = false): number {
   const time = minutes % 1440;
+  if (chosen) return time;
   return SOLSTICES.some((dayOfYear) => sunPosition({ ...place, dayOfYear, minutes: time }).altitude > 0) ? time : OPENING_TIME;
 }
