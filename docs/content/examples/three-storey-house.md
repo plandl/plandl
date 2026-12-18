@@ -9,7 +9,7 @@ imageAlt: "PlanDL plan of a narrow three-storey house on a garden plot, its thre
 
 {{< plandl-view name="three-storey-house" alt="PlanDL plan of a narrow three-storey house on a garden plot, its three floors side by side: a porch under a balcony, a veranda and a patio, two straight stairs side by side, a fireplace on its chimney breast in the living room, and the chimney and three vent channels in the walls of every floor above" source=true >}}
 
-A narrow house, 6.2 m wide and 11 m deep, on three floors, on a fenced plot with a garden. Use the **Storey** menu under the drawing to show one floor at a time, and turn on **3D** to see the chimney and the vent channels come out of the roof.
+A narrow house, 6.2 m wide and 11 m deep, on three floors, on a narrow fenced plot 12.6 m wide with a garden. Use the **Storey** menu under the drawing to show one floor at a time, and turn on **3D** to see the chimney and the vent channels come out of the roof.
 
 - **Ground floor** (3 m): a porch at the front door, a hall, a living room with a fireplace, a kitchen and dining room across the back with glass doors to a covered veranda and an open patio, and a store beside the stair.
 - **First floor** (2.8 m): a landing across the middle of the house, a main bedroom with a dressing room and a balcony over the porch, a second bedroom and a bathroom.
