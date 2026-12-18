@@ -407,3 +407,27 @@ test("a bed has two pillows from the width check counts as a double", () => {
   };
   assert.deepEqual([DOUBLE_BED_WIDTH - 1, DOUBLE_BED_WIDTH].map(pillows), [1, 2]);
 });
+
+test("a rounded knob as wide as twice its radius is drawn whole, with no corner lost", () => {
+  // A drawer knob, 24 by 16 mm with 8 mm edges: its inner block is a line, whose two ends met in pairs.
+  const sink = { positions: [], normals: [] };
+  rounded([{ x: 0, y: 0 }, { x: 24, y: 0 }, { x: 24, y: 16 }, { x: 0, y: 16 }], 0, 24, 8, sink);
+  assert.ok(sink.positions.length > 0);
+  assert.ok(sink.positions.every(Number.isFinite), "every corner a number");
+  assert.ok(sink.normals.every(Number.isFinite));
+  const xs = sink.positions.filter((_, k) => k % 3 === 0), ys = sink.positions.filter((_, k) => k % 3 === 1);
+  // Metres; the ends' arcs, of three segments, fall short of the box by a millimetre at most.
+  assert.ok(Math.min(...xs) < 0.002 && Math.max(...xs) > 0.022 && Math.min(...ys) < 0.0005 && Math.max(...ys) > 0.0155, "fills its box");
+});
+
+test("every part of every example is drawn with numbers only: a broken corner would block clicks on doors and fireplaces", () => {
+  for (const name of readdirSync("examples").filter((file) => file.endsWith(".plandl") && !file.startsWith("site-"))) {
+    const parsed = parsePlan(readFileSync(`examples/${name}`, "utf8"));
+    const model = buildScene(resolvePlan(parsed.document, parsed.diagnostics));
+    for (const solid of model.solids) for (const part of solid.parts ?? []) {
+      const sink = { positions: [], normals: [] };
+      shaped(part.footprint, part.bottom, part.top, part.form, sink);
+      assert.ok(sink.positions.every(Number.isFinite), `${name}: ${solid.id} ${part.material}`);
+    }
+  }
+});

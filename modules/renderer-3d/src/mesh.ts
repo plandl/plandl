@@ -133,8 +133,13 @@ export function insetConvex(polygon: readonly Point[], distance: number): Point[
  */
 export function rounded(footprint: readonly Point[], bottom: number, top: number, radius: number, sink: MeshSink, segments = 3): void {
   const r = Math.min(radius, (top - bottom) / 2);
-  const core = r > 0 ? insetConvex(footprint, r) : undefined;
-  if (!core) {
+  // Where the radius is half the footprint's width, the inset block is a line: its corners meet in pairs, and an edge of
+  // no length has no direction. Those corners are taken once, so a knob as wide as twice its radius is round at its ends.
+  const core = (r > 0 ? insetConvex(footprint, r) : undefined)?.filter((p, index, all) => {
+    const q = all[(index + 1) % all.length]!;
+    return Math.hypot(q.x - p.x, q.y - p.y) > 1e-6;
+  });
+  if (!core || core.length < 2) {
     prism(footprint, bottom, top, { caps: sink, sides: sink });
     return;
   }

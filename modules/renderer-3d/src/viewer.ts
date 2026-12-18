@@ -995,7 +995,8 @@ export class PlanViewer3D {
     if (!hit) return undefined;
     const blockers = this.drawnMeshes().filter((mesh) => !SEE_THROUGH.has(this.materialOf(mesh)) && !grips.has(mesh));
     this.raycaster.far = hit.distance;
-    const nearer = this.raycaster.intersectObjects([...blockers, this.ground], false)[0];
+    // Only a real hit stands in front: a part drawn with a broken corner gives no distance, and must not block the click.
+    const nearer = this.raycaster.intersectObjects([...blockers, this.ground], false).find((hit) => Number.isFinite(hit.distance));
     this.raycaster.far = Infinity;
     return nearer ? undefined : grips.get(hit.object as Mesh);
   }
@@ -1010,7 +1011,8 @@ export class PlanViewer3D {
     if (!hit) return undefined;
     const blockers = this.drawnMeshes().filter((mesh) => !SEE_THROUGH.has(this.materialOf(mesh)));
     this.raycaster.far = hit.distance;
-    const nearer = this.raycaster.intersectObjects([...blockers, this.ground], false)[0];
+    // Only a real hit stands in front: a part drawn with a broken corner gives no distance, and must not block the click.
+    const nearer = this.raycaster.intersectObjects([...blockers, this.ground], false).find((hit) => Number.isFinite(hit.distance));
     this.raycaster.far = Infinity;
     return nearer ? undefined : grips.get(hit.object as Mesh);
   }
