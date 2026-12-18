@@ -29,6 +29,7 @@ import {
   GARDEN_SOURCE,
   PLOT_SOURCE,
   POOL_DECK,
+  BARBECUE_HOUSE_DISTANCE,
   POOL_SOURCE,
   ROOF_OVERHANG,
   ROOF_OVERHANG_MAX,
@@ -280,7 +281,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   deck behind. STEPS=START|END draws entry steps across that end; without STEPS it has a ladder.
     POOL WALL=Terrace_TOP OFFSET=3m PADDING=1.2m WIDTH=8m DEPTH=4m STEPS=START
 - It keeps a ${POOL_DECK}mm deck clear on its front and both ends, nothing behind. In a typed room or a carport it is
-  MISPLACED_FIXTURE.`,
+  MISPLACED_FIXTURE. Outdoors, terraces and walkways reach ${POOL_DECK}mm past it on every side not against a wall, so its
+  edge can be walked round and nobody steps onto grass: on the lawn, or at the edge of its terrace, it is POOL_NO_SURROUND.`,
     furniture: ["POOL"],
     sources: [`Pools: ${POOL_SOURCE}`]
   },
@@ -311,7 +313,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     GATE WALL=Garden_BOTTOM OFFSET=5m WIDTH=1m
 - A fence needs a gate (PLOT_NO_GATE); a walkway (or terrace) leads from a gate to an entrance door (PLOT_NO_WALKWAY);
   a garage door or carport to the outside has a gate in line with it on the same side, at least ${DRIVEWAY_GATE_MIN_WIDTH}mm wide
-  (PLOT_NO_DRIVEWAY). Each says what to add.
+  (PLOT_NO_DRIVEWAY); a carport or garage has a door to a room of the house, or paving from it to a house door
+  (CARPORT_NO_WAY_IN). Each says what to add.
 - FENCE=SOLID (the default) is a close-boarded fence; FENCE=OPEN a see-through one of rails, pickets or mesh, drawn as
   a thin rail with pickets and see-through in 3D. FENCE sets every side; FENCE_BOTTOM=OPEN and the like set one side,
   such as an open fence to the street and a solid one round the back garden.
@@ -344,10 +347,11 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     FLOWERS WALL=Garden_TOP OFFSET=6m PADDING=300mm WIDTH=4m DEPTH=1m
 - BARBECUE is a grill: below 900mm WIDTH a round kettle, wider a gas grill with side shelves. It stands in the open
   air, on an open TERRACE or the plot; indoors, in a carport or under a ROOF OVER a terrace it is MISPLACED_FIXTURE.
-    BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=600mm WIDTH=1.4m
+    BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=3m WIDTH=1.4m
 - Anything that burns keeps ${BARBECUE_CLEARANCE}mm from a BARBECUE on every side: a bush or a tree's crown there is CLEARANCE_BLOCKED,
   and a house wall CLEARANCE_INTO_WALL, which says the PADDING to give it (on a terrace it counts from the house wall's
-  outer face: 600mm).`,
+  outer face). On the ground it stands ${BARBECUE_HOUSE_DISTANCE}mm from the house's outer walls, so smoke stays out of the windows
+  (BARBECUE_NEAR_HOUSE).`,
     furniture: ["TREE", "BUSH", "FLOWERS", "BARBECUE"],
     sources: [`Plots: ${PLOT_SOURCE}`, `Gardens: ${GARDEN_SOURCE}`]
   },

@@ -5,7 +5,7 @@
 import { describeColumn } from "./column.js";
 import { chimneyOf, describeShaft } from "./fireplace.js";
 import { leastStackWidth, shaftStacks } from "./shafts.js";
-import { BENCH_ACCESS_WIDTH, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, BEDROOM_SIZES, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS } from "./defaults.js";
+import { BENCH_ACCESS_WIDTH, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, BEDROOM_SIZES, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS, POOL_DECK, BARBECUE_HOUSE_DISTANCE } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
@@ -150,6 +150,9 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   GARAGE_NO_DOOR: { cars: "a GARAGE has no garage door (DOOR TYPE=SECTIONAL, ROLLER or TILT) to the outside" },
   GARAGE_DOOR_TOO_NARROW: { cars: `a garage door is narrower than ${GARAGE_DOOR_MIN_WIDTH}mm, the least for one car` },
   GARAGE_DOOR_MISPLACED: { cars: "a garage door does not lead from a GARAGE or carport to the outside or a terrace" },
+  POOL_NO_SURROUND: { pools: `an outdoor POOL stands off any terrace, or its terrace or walkway reaches less than its deck (${POOL_DECK}mm, or its CLEARANCE) past it on a side not against a wall` },
+  BARBECUE_NEAR_HOUSE: { gardens: `a BARBECUE on the ground stands within ${BARBECUE_HOUSE_DISTANCE}mm of an outer wall of the house` },
+  CARPORT_NO_WAY_IN: { gardens: "on a PLOT, a carport or GARAGE has no door to a room of the house and no WALKWAY or terrace from it to a door of the house" },
   PLOT_NO_GATE: { gardens: "a PLOT's fence has no GATE, so nobody can come in from the street" },
   PLOT_NO_WALKWAY: { gardens: "no WALKWAY (or terrace) runs from a gate to a door of the house" },
   PLOT_NO_DRIVEWAY: { gardens: `no gate at least ${DRIVEWAY_GATE_MIN_WIDTH}mm wide stands in the fence in line with a garage door or a carport's way in` },
@@ -930,6 +933,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   checkCarports(plan);
   checkGarages(plan);
   checkPlot(plan);
+  checkOutdoors(plan);
   for (const part of parts) checkCollisions(part);
   for (const part of parts) checkColumns(part);
   for (const part of parts) checkFireplaces(part);
@@ -1917,6 +1921,230 @@ function checkPlot(plan: ResolvedPlan): void {
     const total = plot.wallLengths[way.side];
     const offset = Math.max(0, Math.min(total - DRIVEWAY_GATE_MIN_WIDTH, (way.span.low + way.span.high) / 2 - edge.low - DRIVEWAY_GATE_MIN_WIDTH / 2));
     warn(plan, "PLOT_NO_DRIVEWAY", `${way.describe} has no gate in the fence in line with it, so no car can drive in. Add GATE WALL=${formatString(plot.name)}_${way.side} OFFSET=${mm(offset)} WIDTH=${mm(DRIVEWAY_GATE_MIN_WIDTH)}.`, way.location);
+  }
+
+  // A way from each carport and garage into the house: a door into a room the front door leads to, else paving
+  // (walkways and terraces that share an edge) from it to a door of the house.
+  const start = mainEntrance(plan, index);
+  if (start === undefined) return;
+  const graph = doorGraph(plan, outdoorsOrRoot(plan, index));
+  const house = new Set<string>([start]);
+  const queue = [start];
+  while (queue.length > 0) {
+    for (const next of graph.get(queue.shift()!) ?? []) {
+      if (next === OUTSIDE || house.has(next)) continue;
+      house.add(next);
+      queue.push(next);
+    }
+  }
+  const rootOf = (name: string): string => index.root(name)?.name ?? name;
+  const isGarage = (name: string): boolean => index.typeOf(name) === "GARAGE" || index.root(name)?.terraceType === "CARPORT";
+  const homeEntrances = entrances.filter(({ connection }) => connection!.rooms.some((name) => index.byName.get(name)?.type === "ROOM" && house.has(rootOf(name)) && !isGarage(name)));
+  if (homeEntrances.length === 0) return;
+  const paving: Array<{ box: Box; terrace?: string }> = [
+    ...walkways.map((walkway) => ({ box: walkway.bounds })),
+    ...plan.terraces.filter(ground).map((terrace) => ({ box: terrace.bounds, terrace: rootOf(terrace.name) }))
+  ];
+  const shareEdge = (a: Box, b: Box): boolean => {
+    const across = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX);
+    const along = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY);
+    return across >= -EPSILON && along >= -EPSILON && Math.max(across, along) > EPSILON;
+  };
+  const reachesDoor = (from: number[]): boolean => {
+    const reached = new Set(from);
+    const next = [...from];
+    while (next.length > 0) {
+      const at = next.shift()!;
+      paving.forEach((node, other) => {
+        if (reached.has(other) || !shareEdge(paving[at]!.box, node.box)) return;
+        reached.add(other);
+        next.push(other);
+      });
+    }
+    const terraces = new Set([...reached].map((at) => paving[at]!.terrace).filter((name) => name !== undefined));
+    return homeEntrances.some(({ opening, connection }) => {
+      const terrace = connection!.rooms.find(openTerrace);
+      if (terrace && terraces.has(rootOf(terrace))) return true;
+      const span = spanOf(opening.start, opening.end);
+      return [...reached].some((at) => onEdge(paving[at]!.box, span) > EPSILON);
+    });
+  };
+  const frontDoor = homeEntrances.find(({ connection }) => connection!.rooms.some((name) => rootOf(name) === start)) ?? homeEntrances[0]!;
+  const frontMiddle = center([frontDoor.opening.start, frontDoor.opening.end]);
+  const PRIVATE: readonly (RoomType | undefined)[] = ["BEDROOM", "BATHROOM", "WC", "OFFICE"];
+  const garages = [
+    ...plan.terraces.filter((root) => root.terraceType === "CARPORT" && root.compound === root.name && ground(root)),
+    ...plan.rooms.filter((room) => room.roomType === "GARAGE" && room.compound === room.name && ground(room))
+  ];
+  for (const root of garages) {
+    const carport = root.type === "TERRACE";
+    // A door into a room of the house.
+    const doors = plan.connections.filter((connection) => connection.rooms.some((name) => rootOf(name) === root.name))
+      .map((connection) => connection.rooms.find((name) => rootOf(name) !== root.name)!)
+      .filter((name) => name !== OUTSIDE && index.byName.get(name)?.type === "ROOM" && !isGarage(name))
+      .map(rootOf);
+    if (carport ? doors.some((name) => house.has(name)) : house.has(root.name)) continue;
+    // Paving from it: a carport's own ground, or what lies outside a garage's doors.
+    const from = carport
+      ? paving.map((node, at) => (node.terrace === root.name ? at : -1)).filter((at) => at >= 0)
+      : paving.map((node, at) => (openings.some((opening) => {
+        const connection = connectionFor(opening);
+        if (!connection?.rooms.some((name) => rootOf(name) === root.name)) return false;
+        const other = connection.rooms.find((name) => rootOf(name) !== root.name)!;
+        return (node.terrace !== undefined && rootOf(other) === node.terrace) || (other === OUTSIDE && onEdge(node.box, spanOf(opening.start, opening.end)) > EPSILON);
+      }) ? at : -1)).filter((at) => at >= 0);
+    if (reachesDoor(from)) continue;
+    const box = carport ? carportShape(index, root) : root.bounds;
+    const far = Math.hypot(Math.max(box.minX - frontMiddle.x, 0, frontMiddle.x - box.maxX), Math.max(box.minY - frontMiddle.y, 0, frontMiddle.y - box.maxY));
+    const beside = [...new Set(index.members(root.name).flatMap((member) => borders(plan, index, member.name)).map((entry) => rootOf(entry.name)))]
+      .filter((name) => house.has(name) && index.byName.get(name)?.type === "ROOM" && !isGarage(name) && !PRIVATE.includes(index.typeOf(name) as RoomType))
+      .sort((a, b) => Number(index.typeOf(b) === "CIRCULATION") - Number(index.typeOf(a) === "CIRCULATION"));
+    const stranded = [...new Set(doors)].filter((name) => !house.has(name)).map((name) => index.label(name));
+    const why = stranded.length > 0
+      ? `its door leads only to ${listed(stranded)}, which has no way on into the house,`
+      : "no door joins it to a room,";
+    const add = [beside[0] ? `DOOR BETWEEN=[${formatString(root.name)},${formatString(beside[0])}] WIDTH=900mm` : "", `a WALKWAY from it to the door on ${frontDoor.opening.wall}`].filter(Boolean).join(", or ");
+    warn(
+      plan,
+      "CARPORT_NO_WAY_IN",
+      `${index.label(root.name)} has no way into the house: ${why} and no walkway or terrace leads from it to a door of the house, so from the car it is ${m(far)} over the garden to the door on ${frontDoor.opening.wall}. Add ${add}.`,
+      root.location,
+      { storey: root.storey, outlines: spaceOutlines(plan, root) }
+    );
+  }
+}
+
+/** How far a point is from a wall, mm: from its grid line less the wider of its two sides; within it, below zero. */
+function fromWall(point: Point, wall: ResolvedWall): number {
+  return edgeDistance(point, [wall.start, wall.end]) - Math.max(wall.inside, wall.outside);
+}
+
+/**
+ * Pools and barbecues out of doors. A pool has paving round it as deep as its deck on every side not against a wall;
+ * a barbecue stands 3m from the house's outer walls.
+ */
+function checkOutdoors(plan: ResolvedPlan): void {
+  const index = indexSpaces(plan);
+  const firstStorey = groundStorey(plan)?.name;
+  const names = namesIn(plan, index);
+  const holderOf = (item: ResolvedFurniture): ResolvedRoom | undefined => {
+    const middle = center(item.footprint);
+    return index.spaces.find((space) => space.storey === item.storey && inside(middle, space));
+  };
+  const STEP = 25;
+
+  // --- pools: a deck all round ---
+  for (const item of plan.furniture) {
+    if (item.type !== "POOL") continue;
+    const holder = holderOf(item);
+    // A pool in a room is in a pool hall, and a misplaced one is MISPLACED_FIXTURE.
+    if (holder && (holder.type === "ROOM" || holder.terraceType === "CARPORT")) continue;
+    const deck = item.clearance.find((entry) => entry.where === "FRONT")?.depth ?? POOL_DECK;
+    if (deck <= 0) continue;
+    const terraces = index.spaces.filter((space) => space.type === "TERRACE" && space.storey === item.storey);
+    const walkways = item.storey === firstStorey ? plan.walkways ?? [] : [];
+    const walls = plan.walls.filter((wall) => wall.type !== "TERRACE" && wall.storey === item.storey && wall.thickness > 0);
+    const plot = plan.plot && item.storey === firstStorey ? plan.plot.bounds : undefined;
+    const paved = (point: Point): boolean => terraces.some((space) => inside(point, space))
+      || walkways.some(({ bounds }) => point.x > bounds.minX - EPSILON && point.x < bounds.maxX + EPSILON && point.y > bounds.minY - EPSILON && point.y < bounds.maxY + EPSILON);
+    // A wall of the house or the plot's fence: the pool may stand against it.
+    const walled = (point: Point): boolean => walls.some((wall) => fromWall(point, wall) < EPSILON)
+      || index.spaces.some((space) => space.type === "ROOM" && space.storey === item.storey && inside(point, space))
+      || (plot !== undefined && (point.x < plot.minX - EPSILON || point.x > plot.maxX + EPSILON || point.y < plot.minY - EPSILON || point.y > plot.maxY + EPSILON));
+    const middle = center(item.footprint);
+    if (!holder) {
+      const on = plot ? `on the lawn of ${plan.plot!.name}` : "on open ground";
+      warn(plan, "POOL_NO_SURROUND", `${capitalize(names.piece(item))} stands ${on}, with no terrace round it, so people step out of the water onto grass. Put it on a TERRACE that reaches at least ${m(deck)} past it on every side not against a wall.`, item.location, piecePlace(item));
+      continue;
+    }
+    // The footprint runs along its back, then its END end, its front and its START end.
+    const sides: Array<{ where: "BACK" | "END" | "FRONT" | "START"; depth: number; room: number }> = (["BACK", "END", "FRONT", "START"] as const).map((where, at) => {
+      const a = item.footprint[at]!;
+      const b = item.footprint[(at + 1) % item.footprint.length]!;
+      const along = { x: (b.x - a.x), y: (b.y - a.y) };
+      const length = Math.hypot(along.x, along.y);
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      let normal = { x: along.y / length, y: -along.x / length };
+      if (normal.x * (mid.x - middle.x) + normal.y * (mid.y - middle.y) < 0) normal = { x: -normal.x, y: -normal.y };
+      // How far paving reaches straight out from points along the side, up to three decks; a wall within a deck
+      // needs none, but leaves no room to move the pool that way.
+      let depth = Infinity;
+      let room = Infinity;
+      for (const t of [0.02, 0.25, 0.5, 0.75, 0.98]) {
+        const from = { x: a.x + along.x * t, y: a.y + along.y * t };
+        let reach = 3 * deck;
+        let clear = 3 * deck;
+        for (let out = STEP; out <= 3 * deck; out += STEP) {
+          const point = { x: from.x + normal.x * out, y: from.y + normal.y * out };
+          if (walled(point)) {
+            if (out <= deck) reach = Infinity;
+            clear = out - STEP;
+            break;
+          }
+          if (!paved(point)) {
+            reach = clear = out - STEP;
+            break;
+          }
+        }
+        depth = Math.min(depth, reach);
+        room = Math.min(room, clear);
+      }
+      return { where, depth, room };
+    });
+    const short = sides.filter((side) => side.depth + EPSILON < deck);
+    if (short.length === 0) continue;
+    const word = (where: string): string => where === "BACK" ? "behind it" : where === "FRONT" ? "in front of it" : `at its ${where} end`;
+    const opposite: Record<string, "BACK" | "END" | "FRONT" | "START"> = { BACK: "FRONT", FRONT: "BACK", START: "END", END: "START" };
+    const fixes = short.map((side) => {
+      const need = deck - Math.max(0, side.depth);
+      const other = sides.find((entry) => entry.where === opposite[side.where])!;
+      if (other.room >= deck + need - EPSILON) {
+        if (side.where === "BACK") return `PADDING=${mm(item.padding + need)}`;
+        if (side.where === "FRONT" && item.padding >= need) return `PADDING=${mm(item.padding - need)}`;
+        if (side.where === "START") return `OFFSET=${mm(item.offset + need)}`;
+        if (side.where === "END") return `OFFSET=${mm(Math.max(0, item.offset - need))}`;
+      }
+      return `${m(need)} more terrace ${word(side.where)}`;
+    });
+    const told = short.map((side) => `${side.depth <= 0 ? "no" : mm(side.depth)} ${side.depth <= 0 ? "paving" : "of paving"} ${word(side.where)}`.replace(/^(\d+mm) of paving/, "only $1 of paving"));
+    const moves = fixes.filter((fix) => fix.includes("="));
+    const larger = fixes.filter((fix) => !fix.includes("="));
+    const fix = [moves.length > 0 ? `Move it: ${moves.join(" ")}` : "", larger.length > 0 ? `${moves.length > 0 ? "make" : "Make"} ${index.label(index.root(holder.name)?.name ?? holder.name)} larger: ${listed(larger)}` : ""].filter(Boolean).join(", and ");
+    warn(
+      plan,
+      "POOL_NO_SURROUND",
+      `${capitalize(names.piece(item))} has ${listed(told)}, and a pool needs a ${m(deck)} deck of terrace round it on every side not against a wall, so its edge can be walked round and nobody steps out onto grass. ${fix}${moves.length > 0 && larger.length === 0 ? `, or make the terrace larger` : ""}.`,
+      item.location,
+      piecePlace(item)
+    );
+  }
+
+  // --- barbecues: 3m from the house ---
+  for (const item of plan.furniture) {
+    if (item.type !== "BARBECUE" || item.storey !== firstStorey) continue;
+    const holder = holderOf(item);
+    if (holder?.type === "ROOM" || holder?.terraceType === "CARPORT") continue;
+    // A barbecue given its own clearance as deep as this is checked by it.
+    if (item.clearance.some((entry) => entry.depth + EPSILON >= BARBECUE_HOUSE_DISTANCE)) continue;
+    const outer = plan.walls.filter((wall) => wall.type === "OUTER" && wall.storey === item.storey);
+    const near = outer
+      .map((wall) => ({ wall, distance: Math.max(0, polygonDistance(item.footprint, [wall.start, wall.end]) - wall.outside) }))
+      .sort((a, b) => a.distance - b.distance)[0];
+    if (!near || near.distance + EPSILON >= BARBECUE_HOUSE_DISTANCE) continue;
+    const room = near.wall.rooms.find((name) => index.byName.get(name)?.type === "ROOM");
+    const opening = physicalOpenings(plan)
+      .filter((entry) => entry.storey === item.storey && outer.some((wall) => edgeDistance(center([entry.start, entry.end]), [wall.start, wall.end]) <= wall.thickness / 2 + EPSILON))
+      .map((entry) => ({ entry, distance: polygonDistance(item.footprint, [entry.start, entry.end]) }))
+      .filter(({ distance }) => distance < BARBECUE_HOUSE_DISTANCE)
+      .sort((a, b) => a.distance - b.distance)[0];
+    const by = opening ? `, and ${m(opening.distance)} from ${names.opening(opening.entry)}` : "";
+    warn(
+      plan,
+      "BARBECUE_NEAR_HOUSE",
+      `${capitalize(names.piece(item))} stands ${m(near.distance)} from the outer wall of ${room ? index.label(index.root(room)?.name ?? room) : "the house"}${by}: its smoke blows in at the windows and doors, and its heat reaches the wall. Move it ${m(BARBECUE_HOUSE_DISTANCE - near.distance)} further from the house, ${m(BARBECUE_HOUSE_DISTANCE)} from its walls (fire services ask 10ft).`,
+      item.location,
+      piecePlace(item)
+    );
   }
 }
 
