@@ -688,6 +688,18 @@ export const SCREWED_FURNITURE: readonly FurnitureType[] = ["WALL_CABINET", "HOO
 export const POCKET_WALL_SOURCE = "a pocket leaves only a thin skin of board on each side of the leaf. Supply pipes, drains and vents cannot pass through it, and long screws for shelves and cabinets would reach the leaf; its split studs hold a towel bar, not a fixture that carries weight (Bob Vila, inspectandtest.net). Some makers sell reinforced frames that take wall units (Eclisse Ewoluto). A mirror is light and can be glued, so it may hang there";
 /** A hinged leaf standing open this close in front of another doorway leaves no room to walk round it, mm. */
 export const LEAF_BEFORE_DOORWAY = 600;
+/**
+ * A door whose handle side comes within this of a wall standing across its own, on the side it opens to, is hung from
+ * that side (DOOR_HINGE_SIDE): open, its leaf then folds back against that wall, not out into the room. Rules of thumb
+ * for hanging a door put its hinges on the side nearest the corner; 500mm leaves room for a hand on the handle.
+ */
+export const DOOR_CORNER_GAP = 500;
+/**
+ * A balcony held by the house alone, cantilevered from its floor, reaches at most this far out from the wall
+ * (BALCONY_UNSUPPORTED); further out it stands on columns or on rooms below. Cantilevered balconies are commonly 1-1.5m
+ * deep: deeper ones need a much heavier floor, or posts.
+ */
+export const BALCONY_CANTILEVER = 1500;
 export const SLIDING_DOOR_SOURCE = "a leaf that slides is as wide as the opening, so it covers the clear width and laps 50mm past it on each side (makers of wall-hung sliding doors ask 2in, 50mm, a side), and open it needs as much free wall beside the opening as it is wide: a track twice the door's width, or for a pair half the width on each side. A pocket takes the same wall, cut open for the whole leaf: Eclisse's pocket kits finish a wall 100-125mm thick for leaves up to about 1.0-1.3m wide, 150mm for larger ones. In a wall that carries load the lintel has to span the opening and the pocket, about twice the door, which is an engineer's job";
 
 /** The jamb on each side of a door WIDTH wide, mm: DOOR_FRAME, or less in an opening too narrow for it. */

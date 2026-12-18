@@ -84,6 +84,12 @@ export const PLACED = {
   POCKET_WALL_FIXTURE: flat(doors[0], pocket, "SINK WALL=Ensuite_LEFT OFFSET=1.2m WIDTH=700mm"),
   DOOR_SWINGS_COLLIDE: flat(doors[0].replace("RIGHT", "LEFT"), "DOOR BETWEEN=[Ensuite,Bedroom] WIDTH=800mm AT=START HINGE=RIGHT"),
   DOOR_BLOCKS_DOORWAY: flat(doors[0].replace("RIGHT", "LEFT"), pocket),
+  // A balcony 2m deep along the front of a two-storey house, over a porch, with nothing under its outer edge.
+  BALCONY_UNSUPPORTED: plan("GRID LINES_X=[3m,6m] LINES_Y=[2m,+5m]", "STOREY NAME=Ground HEIGHT=3m", "TERRACE NAME=Porch X=[0,2] Y=[0,1]",
+    "ROOM NAME=Living X=[0,1] Y=[1,2]", "STAIR NAME=Stair X=[1,2] Y=[1,2] UP=TOP", "DOOR BETWEEN=[Porch,Living] WIDTH=900mm AT=CENTER", "OPENING BETWEEN=[Living,Stair] WIDTH=900mm",
+    "STOREY NAME=Upper HEIGHT=3m", "ROOM NAME=Bedroom X=[0,1] Y=[1,2]", "TERRACE NAME=Balcony X=[0,2] Y=[0,1]",
+    "OPENING BETWEEN=[Bedroom,Stair] WIDTH=900mm AT=END", "DOOR BETWEEN=[Bedroom,Balcony] WIDTH=900mm AT=CENTER GLASS=TRUE"),
+  DOOR_HINGE_SIDE: flat(doors[0].replace("AT=END HINGE=RIGHT", "AT=START HINGE=LEFT"), doors[1]),
   CLEARANCE_BLOCKED: room("", "BED WALL=Room_TOP OFFSET=1.5m WIDTH=1.6m", "ARMCHAIR WALL=Room_BOTTOM OFFSET=2m WIDTH=800mm PADDING=500mm"),
   CLEARANCE_INTO_WALL: room("", "TABLE WALL=Room_TOP OFFSET=3.2m WIDTH=1.4m DEPTH=800mm PADDING=1m"),
   CURTAINS_BLOCKED: room("", "WINDOW WALL=Room_TOP OFFSET=1.5m WIDTH=1.5m CURTAINS=TRUE", "SOFA WALL=Room_TOP OFFSET=1.2m WIDTH=2m"),
