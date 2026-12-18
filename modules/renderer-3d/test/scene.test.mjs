@@ -307,6 +307,42 @@ test("sauna, pool and garage: bench and heater blocks, the pool's water below th
   assert.ok(!scene.solids.some((solid) => solid.id.startsWith("door@24:")));
 });
 
+test("a pool on a plot's lawn lies in a hole in it, lined as in a terrace, on grass alone or partly on a terrace", () => {
+  const house = (pool, terrace = []) => [
+    "VERSION 1.0",
+    "GRID LINES_X=[3m,9m,21m] LINES_Y=[3m,9m,11m,17m]",
+    "PLOT NAME=Garden X=[0,3] Y=[0,4]",
+    "ROOM NAME=Living TYPE=LIVING X=[1,2] Y=[1,2]",
+    ...terrace,
+    "DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=1m",
+    pool
+  ].join("\n") + "\n";
+  const onGrass = house("POOL WALL=Garden_TOP OFFSET=4m PADDING=1.5m WIDTH=8m DEPTH=4m STEPS=START");
+  const halfOnTerrace = house("POOL WALL=Garden_TOP OFFSET=10.6m PADDING=4.5m WIDTH=8m DEPTH=4m", ["TERRACE NAME=Terrace X=[1,3] Y=[2,3]", "DOOR BETWEEN=[Terrace,Living] WIDTH=900mm"]);
+  for (const source of [onGrass, halfOnTerrace]) {
+    const scene = buildScene(load(source));
+    const water = scene.solids.find((solid) => solid.material === "water");
+    assert.equal(water.top, -POOL_WATER_DROP);
+    // Neither the lawn nor a terrace covers the water, which lies below their tops.
+    const ground = scene.solids.filter((solid) => solid.kind === "slab" && solid.top === 0 && (solid.material === "lawn" || solid.material === "terrace"));
+    assert.ok(ground.length > 0);
+    for (const solid of ground) assert.ok(clipConvex(solid.footprint, water.footprint).every((piece) => area(piece) < 1), `${solid.id} covers the water`);
+    // The lawn's sides round the hole are lined as a terrace's are, not grass.
+    const lawn = ground.filter((solid) => solid.material === "lawn" && solid.lined);
+    assert.ok(lawn.length > 0);
+    assert.ok(lawn.every((solid) => solid.lining === "outer-wall"));
+  }
+  // On grass alone: each lined side lies along the water's outline.
+  const scene = buildScene(load(onGrass));
+  const water = scene.solids.find((solid) => solid.material === "water");
+  const lawn = scene.solids.filter((solid) => solid.id.startsWith("plot:Garden:"));
+  const cut = lawn.flatMap((solid) => solid.lined ?? []);
+  const [x0, x1] = xRange(water);
+  const [y0, y1] = yRange(water);
+  assert.ok(cut.length >= 4);
+  assert.ok(cut.every((m) => Math.abs(m.x - x0) < 1 || Math.abs(m.x - x1) < 1 || Math.abs(m.y - y0) < 1 || Math.abs(m.y - y1) < 1));
+});
+
 test("garden: a tree is a trunk under a round crown, a bush a round mound, a barbecue a block", () => {
   const plan = load(readFileSync("examples/sauna-pool-garage.plandl", "utf8"));
   const scene = buildScene(plan);

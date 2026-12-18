@@ -634,6 +634,24 @@ function linedUnder(key: SlabBase, lining: Material | undefined): SlabKey {
   return lining ? `${key}|${lining}` : key;
 }
 
+/** The middles of a polygon's edges that lie along an edge of one of `outlines`, as a solid's `lined` takes them. */
+function edgesAlong(polygon: readonly Point[], outlines: readonly (readonly Point[])[]): Point[] {
+  const onEdge = (point: Point, a: Point, b: Point): boolean => {
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (length < EPSILON) return false;
+    const along = ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) / length;
+    const off = ((point.x - a.x) * (b.y - a.y) - (point.y - a.y) * (b.x - a.x)) / length;
+    return Math.abs(off) < 1 && along > -1 && along < length + 1;
+  };
+  const middles: Point[] = [];
+  polygon.forEach((p, index) => {
+    const q = polygon[(index + 1) % polygon.length]!;
+    const middle = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+    if (outlines.some((outline) => outline.some((a, k) => onEdge(middle, a, outline[(k + 1) % outline.length]!)))) middles.push(middle);
+  });
+  return middles;
+}
+
 /** The slab under a space of the storey above: its floor, or none for a stairwell or a void. */
 function slabAbove(kind: CellKind | undefined): SlabBase | undefined {
   if (kind === "room" || kind === "stair-bottom") return "floor";
@@ -2324,14 +2342,19 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       for (const piece of cellPieces(ground, cell, open[0]!)) open = open.flatMap((polygon) => subtractConvex(polygon, piece.polygon));
       for (const polygon of open) land.push({ key: landOf(i, j), rect: polygon });
     }
-    // The terraces' ground past their grid lines lies on the land: the lawn goes round it.
-    const strips = [...storeys[groundIndex]!.part.terraces.flatMap(groundPastGrid), ...wellPits];
+    // The terraces' ground past their grid lines lies on the land: the lawn goes round it. A pool on the land lies in a
+    // hole in it, as in a terrace, its sides lined as a terrace's hole is; the water is below the lawn's top.
+    const pools = storeys[groundIndex]!.part.furniture.filter((item) => item.type === "POOL").map((item) => item.outline ?? item.footprint);
+    const strips = [...storeys[groundIndex]!.part.terraces.flatMap(groundPastGrid), ...wellPits, ...pools];
     const bare = strips.length === 0 ? land : land.flatMap(({ key, rect }) => {
       let open = [rect];
       for (const strip of strips) open = open.flatMap((polygon) => subtractConvex(polygon, strip));
       return open.map((polygon) => ({ key, rect: polygon }));
     });
-    bare.forEach(({ key, rect }, n) => add({ id: `plot:${plot.name}:${n}`, kind: "slab", material: key, storey: groundIndex, footprint: rect, bottom: -SLAB_THICKNESS, top: 0 }));
+    bare.forEach(({ key, rect }, n) => {
+      const lined = edgesAlong(rect, pools);
+      add({ id: `plot:${plot.name}:${n}`, kind: "slab", material: key, storey: groundIndex, footprint: rect, bottom: -SLAB_THICKNESS, top: 0, ...(lined.length > 0 ? { lining: OUTSIDE_MATERIAL, lined } : {}) });
+    });
 
     // The plot's edges run along X or Y: a band `half` either side of a piece of one, and past its ends if `ends`.
     const band = (start: Point, end: Point, half: number, ends = true): Point[] => {
