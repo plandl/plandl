@@ -60,7 +60,7 @@ import { addSnow, PlantMesh, SeasonUniforms } from "./season-look.js";
 import type { PlantRole } from "./season-look.js";
 import { coverGrid, SUMMER } from "./season.js";
 import type { Cover, Season } from "./season.js";
-import { EYE_HEIGHT, WalkWorld } from "./walk.js";
+import { EYE_HEIGHT, STEP_UP, WalkWorld } from "./walk.js";
 import type { Walking } from "./walk.js";
 import { HANDOVER, handover, walkFlight } from "./flight.js";
 import type { FlightPose } from "./flight.js";
@@ -88,6 +88,8 @@ import type { Walker } from "./walk.js";
 const LAMP_LIMIT = { desktop: 12, phone: 8 };
 const LAMP_CANDELA = 7;
 const LAMP_ROOM = 4000;
+/** How far past an upright face clicked while walking to look for the tread it is the riser of, mm: half a going. */
+const STEP_PROBE = 130;
 /** Ambient occlusion (GTAO): how far round a point it looks, and how near in depth a surface must be to shade it, m; how dark. */
 const OCCLUSION = { radius: 0.35, thickness: 0.2, scale: 1.4 };
 
@@ -956,11 +958,30 @@ export class PlanViewer3D {
       return;
     }
     this.aim(event);
-    const hit = this.raycaster.intersectObjects([...this.drawnMeshes(), this.ground], false)[0];
-    if (!hit || !hit.face || hit.face.normal.z < 0.7) return;
-    walking.target = { x: hit.point.x * 1000, y: hit.point.y * 1000 };
+    const meshes = [...this.drawnMeshes(), this.ground];
+    const hit = this.raycaster.intersectObjects(meshes, false).find((candidate) => Number.isFinite(candidate.distance));
+    if (!hit || !hit.face) return;
+    const to = hit.face.normal.z >= 0.7 ? hit.point : this.stepBeyond(hit.point, meshes);
+    if (!to) return;
+    walking.target = { x: to.x * 1000, y: to.y * 1000 };
     walking.nudge = undefined;
     this.walkLoop();
+  }
+
+  /**
+   * Where a click on an upright face takes the walker: a stair's riser or its side, or a kerb, to the tread or the top
+   * just beyond it, if one lies there within a step's height above the point clicked; a wall, nowhere.
+   */
+  private stepBeyond(point: Vector3, meshes: Object3D[]): Vector3 | undefined {
+    const ahead = new Vector3(this.raycaster.ray.direction.x, this.raycaster.ray.direction.y, 0);
+    if (ahead.lengthSq() < 1e-9) return undefined;
+    ahead.normalize().multiplyScalar(STEP_PROBE / 1000);
+    const step = STEP_UP / 1000;
+    const from = new Vector3(point.x + ahead.x, point.y + ahead.y, point.z + step);
+    // Only as far down as the point clicked: past a thin wall, the floor of the next room lies below it and is no tread.
+    const down = new Raycaster(from, new Vector3(0, 0, -1), 0, step + 0.001);
+    const tread = down.intersectObjects(meshes, false).find((candidate) => Number.isFinite(candidate.distance));
+    return tread?.face && tread.face.normal.z >= 0.7 ? tread.point : undefined;
   }
 
   /** Points the raycaster from the camera through the pointer. */
