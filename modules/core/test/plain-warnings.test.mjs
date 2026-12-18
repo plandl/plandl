@@ -70,7 +70,7 @@ test("a narrow thing 700mm or more away is walked round: 300mm wide is not a war
     `CABINET WALL=Room_TOP OFFSET=1m PADDING=${700 + gap}mm WIDTH=${width}mm DEPTH=600mm CLEARANCE=0`), "CLEARANCE_BLOCKED");
   assert.deepEqual(wardrobe(300, 700), []);
   assert.equal(wardrobe(350, 700).length, 1);
-  assert.match(wardrobe(300, 650)[0], /^The cabinet in Room is 650mm from the front of the wardrobe\. Keep 900mm free there to open its doors\.$/);
+  assert.match(wardrobe(300, 650)[0], /^The cabinet in Room is 650mm from the front of the wardrobe\. Keep 900mm free there to open its doors\. Move the cabinet: PADDING=1600mm or OFFSET=2400mm\. Or move the wardrobe: OFFSET=1300mm\.$/);
 });
 
 // --- past a corner ---
@@ -86,7 +86,7 @@ test("past a corner, what stands as far away as the clearance is deep is clear, 
   const bed = (x, y) => found(room("BEDROOM", 6, 5, "BED WALL=Room_TOP OFFSET=1m WIDTH=1.6m DEPTH=2m",
     `CABINET WALL=Room_TOP OFFSET=${2600 + x}mm PADDING=${2000 + y}mm WIDTH=1m DEPTH=500mm CLEARANCE=0`), ...CLEAR);
   assert.deepEqual(bed(450, 450), []);
-  assert.deepEqual(bed(400, 400), ["The cabinet in Room is 566mm from the corner of the bed. Keep 600mm free there to walk round it."]);
+  assert.deepEqual(bed(400, 400), ["The cabinet in Room is 566mm from the corner of the bed. Keep 600mm free there to walk round it. Move the cabinet: OFFSET=3200mm or PADDING=2600mm. Or move the bed: OFFSET=800mm."]);
   for (let x = 0; x <= 600; x += 50) for (let y = 0; y <= 600; y += 50) {
     const messages = bed(x, y);
     messages.forEach(asksForMore);
@@ -148,8 +148,8 @@ test("a warning names things in words: the room once, a label with its NAME, and
   const beds = (label = "") => room("BEDROOM", 5, 4, "WARDROBE WALL=Room_BOTTOM OFFSET=0mm WIDTH=2m", "CABINET WALL=Room_BOTTOM OFFSET=0mm PADDING=900mm WIDTH=1m DEPTH=500mm CLEARANCE=0", "CABINET WALL=Room_BOTTOM OFFSET=1m PADDING=900mm WIDTH=1m DEPTH=500mm CLEARANCE=0")
     .replace("NAME=Room", `NAME=Room${label}`);
   assert.deepEqual(found(beds(), "CLEARANCE_BLOCKED"), [
-    "The cabinet in Room (line 5) is 200mm from the front of the wardrobe. Keep 900mm free there to open its doors.",
-    "The cabinet in Room (line 6) is 200mm from the front of the wardrobe. Keep 900mm free there to open its doors."
+    "The cabinet in Room (line 5) is 200mm from the front of the wardrobe. Keep 900mm free there to open its doors. Move the cabinet (line 5): PADDING=1600mm or OFFSET=2000mm. Or move the wardrobe: OFFSET=1000mm.",
+    "The cabinet in Room (line 6) is 200mm from the front of the wardrobe. Keep 900mm free there to open its doors. Move the cabinet (line 6): PADDING=1600mm or OFFSET=2000mm. Or move the wardrobe: OFFSET=2000mm."
   ]);
   assert.match(found(beds(' LABEL="Main bedroom"'), "CLEARANCE_BLOCKED")[0], /^The cabinet in Main bedroom \(Room\) \(line 5\) is/);
   // Nothing a reader has to look up: no keyword, wall name or overlap area before the fix.
