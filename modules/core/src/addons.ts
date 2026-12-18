@@ -1,5 +1,6 @@
 import {
   BARBECUE_CLEARANCE,
+  BASEMENT_SOURCE,
   CAR_DOOR_SPAN,
   CARPORT_MIN_ENTRY,
   CARPORT_MIN_SIZE,
@@ -28,9 +29,12 @@ import {
   TERRACE_ROOF_OVERHANG,
   TERRACE_ROOF_SOURCE,
   TREE_TRUNK,
-  WALKWAY_MIN_WIDTH
+  WALKWAY_MIN_WIDTH,
+  WELL_MARGIN,
+  WELL_MAX_DEPTH,
+  WELL_PROJECTION
 } from "./defaults.js";
-import { TREE_FORMS } from "./heights.js";
+import { BASEMENT_WINDOW_SILL, SLAB_THICKNESS, TREE_FORMS } from "./heights.js";
 import { BUSH_TYPES, TREE_TYPES, type DOOR_TYPES, type FurnitureType, type RoomType } from "./types.js";
 
 // PlanDL's add-ons: the features an ordinary home does without, kept out of the main specification (spec.txt and
@@ -41,7 +45,7 @@ import { BUSH_TYPES, TREE_TYPES, type DOOR_TYPES, type FurnitureType, type RoomT
 // leaves its types out of the main specification's lists. To add one, add an entry here, give its warnings its id in
 // WARNINGS (analyze.ts), and name it in a section of SPEC_SECTIONS (spec.ts).
 
-export type AddonId = "roofs" | "coveredTerraces" | "cars" | "pools" | "gardens" | "sites";
+export type AddonId = "basements" | "roofs" | "coveredTerraces" | "cars" | "pools" | "gardens" | "sites";
 
 export interface Addon {
   readonly heading: string;
@@ -57,9 +61,46 @@ export interface Addon {
   readonly sources?: readonly string[];
 }
 
+const m = (value: number): string => `${Number((value / 1000).toFixed(2))}m`;
 const outdoorFurniture = GARDEN_FURNITURE.filter((type) => !GARDEN_PLANTS.includes(type)).join(", ");
 
 export const ADDONS: Readonly<Record<AddonId, Addon>> = {
+  basements: {
+    heading: "BASEMENTS",
+    lines: [
+      `STOREY NAME=name [LABEL="text"] [HEIGHT=length] BASEMENT=TRUE`
+    ],
+    text: `- BASEMENT=TRUE marks a storey below the ground. Basements come first, the deepest first, then the ground storey
+  (the first STOREY without it) and the storeys above it (BASEMENT_ORDER). The ground storey's floor is at elevation 0
+  and a basement's below it: plandl infer writes its ELEVATION=-2.7m. The ground is ${SLAB_THICKNESS}mm below the ground
+  storey's floor, under its slab, so the ceiling of a basement just under it is at the ground.
+    STOREY NAME=Basement HEIGHT=2.7m BASEMENT=TRUE
+    ROOM NAME=Utility TYPE=UTILITY X=[0,1] Y=[0,1]
+    STAIR NAME=Stair X=[1,2] Y=[0,1] UP=TOP
+    STOREY NAME=Ground HEIGHT=3m
+- A basement is reached by a STAIR written under it, rising to the storey above like any stair, with an opening at its
+  foot and its head (STOREY_NOT_REACHED otherwise). It has no TERRACE and no door or opening to OUTSIDE
+  (BASEMENT_OUTDOORS), and lies under the house: each space of it under rooms, stairs, voids or terraces of the storey
+  above (BASEMENT_PAST_HOUSE). The ground storey stands on the ground, so it needs nothing under its rooms; its plot,
+  terraces and entrances are a first storey's.
+- Only the storey just below the ground storey has windows; one on a storey deeper down is BASEMENT_WINDOW_TOO_DEEP.
+  A WINDOW in an outer wall there gets a window well: a pit in the ground outside it, open to the sky, ${m(WELL_PROJECTION)} out from
+  the wall's outer face and ${WELL_MARGIN}mm past each end of the window, with retaining walls round it. Its floor is at the
+  sill, which is ${BASEMENT_WINDOW_SILL}mm up in a basement (a TALL window's is the floor), so a basement of HEIGHT=2.7m has wells
+  2.7 - ${SLAB_THICKNESS / 1000} - ${BASEMENT_WINDOW_SILL / 1000} = 1.35m deep. Deeper than ${m(WELL_MAX_DEPTH)} is WINDOW_WELL_TOO_DEEP: make the basement lower.
+- A well must be out in the open: under a room or stair of the storey above it is BASEMENT_WINDOW_UNDER_HOUSE, and
+  where it runs into a terrace, carport or walkway of the ground storey, another well or the plot's fence it is
+  WINDOW_WELL_BLOCKED. Both say where the well lies; move the window along its wall or to another.
+- A LIVING, KITCHEN, DINING, BEDROOM or OFFICE room in a basement still needs a window (NO_WINDOW); a bedroom's, with
+  its well, is also the way out in a fire. A room on a deeper basement gets no daylight: make it a store or a utility.
+- Drawings show each well as an outline outside its wall on the basement's plan. In 3D the ground covers the basement's
+  walls, each well is a hole in it with its retaining walls, and the sun reaches the basement only through its windows.
+- Errors: a basement above a storey that is not one, a plan of basements only, a terrace or a way OUTSIDE in a
+  basement, a basement reaching past the storey above, a window deeper than the storey under the ground storey, and a
+  window whose well would be under the house.`,
+    sources: [`Basements: ${BASEMENT_SOURCE}`]
+  },
+
   roofs: {
     heading: "ROOFS",
     lines: [

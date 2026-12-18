@@ -7,6 +7,7 @@ export * from "./heights.js";
 export * from "./resolve.js";
 export * from "./analyze.js";
 export * from "./storeys.js";
+export * from "./basements.js";
 export * from "./stairs.js";
 export * from "./shower.js";
 export * from "./bath.js";

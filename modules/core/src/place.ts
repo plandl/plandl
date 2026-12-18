@@ -3,7 +3,7 @@ import { openingInward, spaceOutline } from "./half.js";
 import { anticlockwise, area, rectangle, subtractConvex, tidy } from "./polygons.js";
 import { wallPoints } from "./resolve.js";
 import { offsetRings, unionOutline } from "./skeleton.js";
-import { allSpaces } from "./storeys.js";
+import { allSpaces, groundStorey } from "./storeys.js";
 import type { Diagnostic, DiagnosticPlace, PlanRotation, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall } from "./types.js";
 
 // Where on the plan a warning is (Diagnostic.place): the shapes of the things a warning names, and the place of a
@@ -110,7 +110,7 @@ function placeOfLine(plan: ResolvedPlan, line: number): Placed | undefined {
   if (covered) return spacePlace(plan, covered);
   const placement = plan.plans?.find(on);
   if (placement) return { outlines: [box(placement.bounds)] };
-  const storey = plan.storeys?.[0]?.name;
+  const storey = groundStorey(plan)?.name;
   const walkway = plan.walkways?.find(on);
   if (walkway) return { storey, outlines: [box(walkway.bounds)] };
   const gate = plan.plot?.gates.find(on);
