@@ -190,8 +190,8 @@ PlanDL's main specification, the text a newcomer reads first, changed too: it no
 
 Then we gave Opus the two briefs again, three runs each in each language, in the same way as before. Two things changed on PlanDL's side:
 
-- **Its command-line tool was PlanDL's main branch** at commit `4e00986`, ahead of the next release, since npm's `plandl` 0.9.9 doesn't have the new checks. We built it, and `npx -y plandl` ran that build.
-- **No MCP server.** plandl.com's still runs the older checker and specification, so we left it out, and its sentence in the prompt. In the first round the Opus runs had used it only to read the specification, which the command-line tool prints too.
+- **Its command-line tool was PlanDL's main branch** at commit `4e00986`, since npm's `plandl` 0.9.9 didn't have the new checks yet. We built it, and `npx -y plandl` ran that build. It has since been released, unchanged but for its version number, as `plandl` 0.9.10.
+- **No MCP server.** plandl.com's was still running the older checker and specification, so we left it out, and its sentence in the prompt. In the first round the Opus runs had used it only to read the specification, which the command-line tool prints too.
 
 ArchLang was as before: version 1.74.1, with its MCP server. Four runs of the third set stopped early when our account hit its usage limit; we deleted them and ran them again from scratch.
 
@@ -229,7 +229,7 @@ Two cautions. PlanDL's new checks were written after we had read plans for these
 
 We checked the 12 PlanDL plans of the first round again with the new checker. Only one is still clean:
 
-| Plan | PlanDL 0.9.9 | PlanDL main, `4e00986` |
+| Plan | PlanDL 0.9.9 | PlanDL 0.9.10 |
 |---|---|---|
 | Opus · 1-storey · 1 | clean | 1 warning: a corridor runs on past its last door |
 | Opus · 1-storey · 2 | clean | clean |
@@ -310,7 +310,7 @@ Click a drawing to see it larger. Each is the drawing the run made, cut to the d
 - **Two briefs, two models, three runs each**, and three more with Opus. Other houses, other models, or ten runs each could move the numbers. Claude models may also know one language better than the other from their training.
 - **"Meets the brief" is our reading.** We looked at each plan and its source. Each language's own checker judged its own plans, and the two check different things, so their warnings can't be compared one for one.
 - **The prompts differ in one sentence**, the one each project gives as its first step. A skill, which both offer, might have changed either side's results.
-- **Both languages change fast.** The first round was PlanDL 0.9.9 and ArchLang 1.74.1, with both hosted MCP servers as they were on 18 December 2026. The second was PlanDL's main branch at `4e00986`, ahead of its next release and without its MCP server, and ArchLang 1.74.1 with its MCP server, on the same day.
+- **Both languages change fast.** The first round was PlanDL 0.9.9 and ArchLang 1.74.1, with both hosted MCP servers as they were on 18 December 2026. The second was PlanDL's main branch at `4e00986`, the same checker as 0.9.10, without its MCP server, and ArchLang 1.74.1 with its MCP server, on the same day.
 - **PlanDL's new checks came from these plans.** We wrote them after reading the first round's houses, so the second round tests them on the briefs they were made for.
 
 For how the two languages differ in design, see [PlanDL and ArchLang](../../docs/comparison/).
