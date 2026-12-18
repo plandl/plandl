@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parsePlan } from "@plandl/core/internal";
-import { DOOR_HEAD, FURNITURE_HEIGHTS, POOL_WATER_DROP, resolvePlan, SAUNA_UPPER_BENCH, SLAB_THICKNESS, spaceContains, WINDOW_HEAD, WINDOW_SILL } from "@plandl/core/internal";
+import { DOOR_HEAD, FURNITURE_HEIGHTS, POOL_STEP, POOL_STEP_RISE, POOL_STEPS, POOL_WATER_DROP, resolvePlan, SAUNA_UPPER_BENCH, SLAB_THICKNESS, spaceContains, WINDOW_HEAD, WINDOW_SILL } from "@plandl/core/internal";
 import { area, buildScene, clipConvex } from "@plandl/3d";
 
 function load(source) {
@@ -341,6 +341,44 @@ test("a pool on a plot's lawn lies in a hole in it, lined as in a terrace, on gr
   const [y0, y1] = yRange(water);
   assert.ok(cut.length >= 4);
   assert.ok(cut.every((m) => Math.abs(m.x - x0) < 1 || Math.abs(m.x - x1) < 1 || Math.abs(m.y - y0) < 1 || Math.abs(m.y - y1) < 1));
+});
+
+test("a pool's STEPS are treads down into the water at the named end, on a terrace or on grass; without STEPS none", () => {
+  // The treads: stone parts of the pool that stand below the deck, nearest the deck first.
+  const treads = (water) => water.parts.filter((part) => part.material === "stone" && part.top < 0).sort((a, b) => b.top - a.top);
+  const terrace = buildScene(load(readFileSync("examples/sauna-pool-garage.plandl", "utf8")));
+  const grassPool = (steps) => [
+    "VERSION 1.0",
+    "GRID LINES_X=[3m,9m,21m] LINES_Y=[3m,9m,11m,17m]",
+    "PLOT NAME=Garden X=[0,3] Y=[0,4]",
+    "ROOM NAME=Living TYPE=LIVING X=[1,2] Y=[1,2]",
+    "DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=1m",
+    `POOL WALL=Garden_TOP OFFSET=4m PADDING=1.5m WIDTH=8m DEPTH=4m${steps}`
+  ].join("\n") + "\n";
+  // STEPS=START on a terrace: the water runs x 5850..12850, its START end at x 5850, as the plan draws the steps.
+  // STEPS=END on grass: the water runs x 4000..12000, its END end at x 12000.
+  for (const [water, start] of [
+    [terrace.solids.find((solid) => solid.id === "furniture@59"), 5850],
+    [buildScene(load(grassPool(" STEPS=END"))).solids.find((solid) => solid.material === "water"), 12000]
+  ]) {
+    const steps = treads(water);
+    assert.equal(steps.length, POOL_STEPS);
+    const [y0, y1] = yRange(water);
+    steps.forEach((step, index) => {
+      // POOL_STEP wide, across the whole water, each POOL_STEP_RISE below the last, from the slab's underside.
+      const far = start + Math.sign(9000 - start) * POOL_STEP * index;
+      const near = far + Math.sign(9000 - start) * POOL_STEP;
+      assert.deepEqual(xRange(step).map(Math.round), [Math.min(far, near), Math.max(far, near)]);
+      assert.deepEqual(yRange(step).map(Math.round), [y0, y1]);
+      assert.equal(step.top, -POOL_STEP_RISE * (index + 1));
+      assert.equal(step.bottom, -SLAB_THICKNESS);
+    });
+    // The first two stand out of the water, the last lies under it.
+    assert.ok(steps[1].top > -POOL_WATER_DROP && steps[POOL_STEPS - 1].top < -POOL_WATER_DROP);
+  }
+  // Without STEPS: a ladder, no treads.
+  const ladder = buildScene(load(grassPool("")));
+  assert.equal(treads(ladder.solids.find((solid) => solid.material === "water")).length, 0);
 });
 
 test("garden: a tree is a trunk under a round crown, a bush a round mound, a barbecue a block", () => {
