@@ -29,6 +29,8 @@ import {
   POCKET_WALL_SOURCE,
   SLIDING_DOOR_REACH,
   LEAF_BEFORE_DOORWAY,
+  DOOR_CORNER_GAP,
+  BALCONY_CANTILEVER,
   PIPED_FURNITURE,
   SCREWED_FURNITURE,
   SLIDING_DOOR_SOURCE,
@@ -300,7 +302,8 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   2 x riser + going closest to ${STAIR_STRIDE}mm. Winders take three risers per quarter turn where a landing takes one.
 - A stair is circulation. Its floor area counts on its lower storey; the stairwell above has none.
 - Each ROOM on an upper storey stands over rooms or stairs of the storey below. Mark a room that projects beyond the
-  storey below OVERHANG=TRUE. A TERRACE on an upper storey is a balcony: it needs nothing below and is not an entrance.
+  storey below OVERHANG=TRUE. A TERRACE on an upper storey is a balcony: no room below and not an entrance. Held by the
+  house alone it reaches ${BALCONY_CANTILEVER}mm out; further out, it stands on COLUMNs below its outer corners.
 - VOID is an opening in the floor above a room of the storey below (a double-height space). It has no floor area.
 - Entrances (doors to OUTSIDE or to a terrace) are usually on the first storey. Every other storey is reached by stairs.`,
 
@@ -373,7 +376,7 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
 - A DOOR's WIDTH is the structural opening in the wall. A ${DOOR_FRAME}mm frame (jamb) stands on each side of it, so the
   leaf is WIDTH - ${2 * DOOR_FRAME}mm wide and ${DOOR_LEAF_THICKNESS}mm thick: a typical interior door set, an 826mm leaf in about 926mm.
   Drawings show both jambs, the leaf open at 90 degrees, and the quarter circle it sweeps.
-- WALL form: HINGE is LEFT or RIGHT as seen from inside the named room (default LEFT). OPENING is INWARD or OUTWARD
+- WALL form: HINGE is LEFT or RIGHT as seen from inside the named room. OPENING is INWARD or OUTWARD
   relative to the named room (default INWARD): an INWARD door on Hall_RIGHT swings into Hall.
 - DOOR LEAVES=2 is a double door: a pair of leaves, one hinged on each jamb, meeting in the middle, each half as wide
   and sweeping its own, smaller quarter circle. A pair takes no HINGE. Pairs are 1.2-1.7m wide.
@@ -619,6 +622,11 @@ ${roomRules(MAIN_ROOM_TYPES)}
 - A hinged door between two rooms does not stand open in front of another doorway: within ${LEAF_BEFORE_DOORWAY}mm of its wall and
   over more than half of it is DOOR_BLOCKS_DOORWAY, which says when the other HINGE clears it. A door to the outside or
   a terrace is shut behind you, so it does not count.
+- Without HINGE a door hangs from LEFT, or (BETWEEN) the end of the shared stretch it is placed at; but a door whose
+  handle comes within ${DOOR_CORNER_GAP}mm of a wall on the side it opens to hangs from that side, so that open, its leaf folds
+  back flat against the wall, when it swings clear of everything there. A HINGE written the other way is DOOR_HINGE_SIDE.
+- A balcony reaching more than ${BALCONY_CANTILEVER}mm out from the house, with no room of the storey below and no COLUMN
+  there under its outer part, is BALCONY_UNSUPPORTED, which writes the COLUMN lines for its outer corners.
 - A SLIDING or POCKET door of WIDTH W has W of free wall on the side it slides to, or W/2 on each side with LEAVES=2,
   before the wall ends, another wall meets it, or another door, opening or window (SLIDING_DOOR_NO_WALL, which says
   which end has room or where to move the door). Nothing stands or hangs within ${SLIDING_DOOR_REACH}mm of the wall where a SLIDING leaf

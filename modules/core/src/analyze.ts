@@ -5,7 +5,7 @@
 import { describeColumn } from "./column.js";
 import { chimneyOf, describeShaft } from "./fireplace.js";
 import { leastStackWidth, shaftStacks } from "./shafts.js";
-import { BENCH_ACCESS_WIDTH, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, COFFEE_TABLE_GAP, defaultDepth, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS } from "./defaults.js";
+import { BENCH_ACCESS_WIDTH, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
@@ -28,6 +28,7 @@ import type { AddonId } from "./addons.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 import type {
+  DoorHinge,
   Diagnostic,
   DiagnosticPlace,
   FurnitureEnd,
@@ -168,6 +169,8 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   POCKET_WALL_FIXTURE: `a fixture's pipes (${PIPED_FURNITURE.join(", ")}) or screws (${SCREWED_FURNITURE.join(", ")}) are in the wall a POCKET door's leaf slides into`,
   DOOR_SWINGS_COLLIDE: "two door leaves swing into the same floor",
   DOOR_BLOCKS_DOORWAY: `a hinged door between two rooms stands open within ${LEAF_BEFORE_DOORWAY}mm in front of more than half of another doorway`,
+  BALCONY_UNSUPPORTED: `a balcony reaches more than ${BALCONY_CANTILEVER}mm out from the house with no column, and no room below, under its outer part`,
+  DOOR_HINGE_SIDE: `a hinged door is hung from the side away from a wall that stands within ${DOOR_CORNER_GAP}mm of its handle, so it opens out into the room instead of back against that wall`,
   CLEARANCE_BLOCKED: {
     main: "furniture stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and HOOKS; any piece for a TALL=TRUE one); a WALL_CABINET or HOOD takes no floor, so it blocks only a door's landing, and a MIRROR, flat on the wall, blocks none",
     coveredTerraces: "a post of a covered terrace's roof stands in the clear floor a piece, a door or an opening needs",
@@ -849,6 +852,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   checkFurnitureSizes(plan);
   checkGridLines(plan, document);
   if (plan.storeys) checkStoreys(plan, parts);
+  checkBalconies(plan);
   checkWells(plan);
   plan.diagnostics.push(...checkRoofs(plan));
   plan.diagnostics.push(...checkTerraceRoofs(plan));
@@ -2074,6 +2078,68 @@ function checkCollisions(plan: ResolvedPlan): void {
     const into = connection?.swingsInto ?? (opening.swing === "OUTWARD" ? beyond ?? OUTSIDE : opening.component);
     swings.push(...sweepsFor(plan, opening, hosts, into));
   }
+  // A sink or cooktop set into a worktop stands on its unit's floor, which the unit answers for.
+  const standing = plan.furniture.filter((item) => !item.setInto);
+  // The posts that carry a carport's roof, or a covered terrace's, stand on its floor, as solid as a wall.
+  // So do columns, which also count in a clearance and stop a leaf.
+  // And chimneys and vent channels, on their own storey and each one they rise through.
+  const storeyName = plan.storeys?.[0]?.name;
+  const posts: Array<{ area: Point[]; describe: string; column?: ResolvedColumn; shaft?: ResolvedShaft }> = [
+    ...plan.terraces.flatMap((root) => (root.roof?.posts ?? root.carport?.posts ?? []).map((area) => ({ area, describe: describePost(index, root, area) }))),
+    ...(plan.columns ?? []).map((column) => ({ area: column.outline, describe: describeColumn(column), column })),
+    ...(plan.shafts ?? []).map((shaft) => ({ area: shaft.footprint, describe: describeShaft(shaft, storeyName), shaft }))
+  ];
+  const solidWalls = plan.walls.filter((wall) => wall.thickness > 0).map(wallPoints);
+  const spaces = allSpaces(plan);
+  const compoundOf = (name: string): string => spaces.find((space) => space.name === name)?.compound ?? name;
+  const doorwaysBehind = (swing: DoorSweep): Array<{ doorway: ResolvedOpening; covered: number; clear: number; away: number; area: Point[] }> => openings.flatMap((doorway) => {
+    if (doorway === swing.opening || doorway.type === "WINDOW" || (doorway.storey ?? "") !== (swing.opening.storey ?? "")) return [];
+    if (!connectionFor(doorway)?.rooms.some((name) => compoundOf(name) === compoundOf(swing.swingsInto))) return [];
+    if (swings.some((other) => other.opening === doorway && overlapArea(other.area, swing.area) > OVERLAP_TOLERANCE)) return [];
+    const before = leafBefore(swing, doorway);
+    return before ? [{ doorway, ...before }] : [];
+  });
+  // A door beside a corner hangs from the corner's side: open, its leaf folds back flat against the wall there. Hung from
+  // the other side it sticks out into the room, with a pocket behind it nobody can use. A single leaf is hung the other
+  // way when its handle comes within DOOR_CORNER_GAP of a wall, nearer than its hinges do, and on the other jamb it
+  // swings clear of every other leaf, doorway, piece, post and wall.
+  /** How far along its wall from `from` (in `along`) the nearest wall stands, in front of the leaf's floor. */
+  const besideGap = (swing: DoorSweep, from: Point, along: Point, open: Point): number => {
+    const reach = 3000;
+    const corner = (a: number, b: number): Point => ({ x: from.x + along.x * a + open.x * b, y: from.y + along.y * a + open.y * b });
+    const strip = counterClockwise([corner(0, 30), corner(reach, 30), corner(reach, swing.radius), corner(0, swing.radius)]);
+    let gap = Infinity;
+    for (const solid of solidWalls) {
+      const overlap = intersection(strip, solid);
+      if (overlap.length < 3 || Math.abs(signedArea(overlap)) <= 100) continue;
+      gap = Math.min(gap, ...overlap.map((point) => (point.x - from.x) * along.x + (point.y - from.y) * along.y));
+    }
+    return Math.max(0, gap);
+  };
+  const rehung = (swing: DoorSweep): { hinge: DoorHinge; handleGap: number; leaf: DoorSweep } | undefined => {
+    const { opening } = swing;
+    if (opening.type !== "DOOR" || opening.leaves === 2 || !opening.hinge) return undefined;
+    const unit = (point: Point): Point => ({ x: (point.x - swing.hinge.x) / swing.radius, y: (point.y - swing.hinge.y) / swing.radius });
+    const closed = unit(swing.area[1]!);
+    const open = unit(swing.area[swing.area.length - 1]!);
+    const handle = { x: swing.hinge.x + closed.x * swing.radius, y: swing.hinge.y + closed.y * swing.radius };
+    const handleGap = besideGap(swing, handle, closed, open);
+    if (!(handleGap < DOOR_CORNER_GAP) || besideGap(swing, swing.hinge, { x: -closed.x, y: -closed.y }, open) <= handleGap) return undefined;
+    const hinge = opening.hinge === "LEFT" ? "RIGHT" : "LEFT";
+    const [leaf] = sweepsFor(plan, { ...opening, hinge }, hostsOf(opening), swing.swingsInto);
+    if (!leaf || doorwaysBehind(leaf).length > 0
+      || swings.some((sweep) => sweep.opening !== opening && overlapArea(sweep.area, leaf.area) > OVERLAP_TOLERANCE)
+      || standing.some((item) => overlapArea(leaf.area, item.outline ?? item.footprint) > OVERLAP_TOLERANCE)
+      || [...solidWalls, ...posts.map(({ area }) => area)].some((solid) => overlapArea(solid, leaf.area) > OVERLAP_TOLERANCE)) return undefined;
+    return { hinge, handleGap, leaf };
+  };
+  for (const [at, swing] of swings.entries()) {
+    if (swing.opening.hingeWritten) continue;
+    const rehang = rehung(swing);
+    if (!rehang) continue;
+    swing.opening.hinge = rehang.hinge;
+    swings[at] = rehang.leaf;
+  }
   const names = namesIn(plan, index);
   const describeFurniture = names.piece;
   const describeOpening = names.opening;
@@ -2113,8 +2179,6 @@ function checkCollisions(plan: ResolvedPlan): void {
     warn(plan, "FRENCH_WINDOW_REPLACED", `${capitalize(describeOpening(opening))} is a WINDOW with OPENING, which nobody can walk through: only a DOOR opens. In place of this line write ${opening.curtains ? `two: WINDOW ${place} TALL=TRUE CURTAINS=TRUE and ${door}` : door}. ${way}.`, opening.location);
   }
 
-  // A sink or cooktop set into a worktop stands on its unit's floor, which the unit answers for.
-  const standing = plan.furniture.filter((item) => !item.setInto);
   for (let first = 0; first < plan.furniture.length; first += 1) {
     for (let second = first + 1; second < plan.furniture.length; second += 1) {
       const a = plan.furniture[first]!;
@@ -2136,16 +2200,6 @@ function checkCollisions(plan: ResolvedPlan): void {
       }
     }
   }
-  // The posts that carry a carport's roof, or a covered terrace's, stand on its floor, as solid as a wall.
-  // So do columns, which also count in a clearance and stop a leaf.
-  // And chimneys and vent channels, on their own storey and each one they rise through.
-  const storeyName = plan.storeys?.[0]?.name;
-  const posts: Array<{ area: Point[]; describe: string; column?: ResolvedColumn; shaft?: ResolvedShaft }> = [
-    ...plan.terraces.flatMap((root) => (root.roof?.posts ?? root.carport?.posts ?? []).map((area) => ({ area, describe: describePost(index, root, area) }))),
-    ...(plan.columns ?? []).map((column) => ({ area: column.outline, describe: describeColumn(column), column })),
-    ...(plan.shafts ?? []).map((shaft) => ({ area: shaft.footprint, describe: describeShaft(shaft, storeyName), shaft }))
-  ];
-  const solidWalls = plan.walls.filter((wall) => wall.thickness > 0).map(wallPoints);
   /**
    * Whether a piece could stand `by` further along its wall and `out` further from it: on its room's floor, on nothing
    * else, and with no post, wall or piece in its clearance that is not in it now. A suggested move is tried first.
@@ -2827,17 +2881,8 @@ function checkCollisions(plan: ResolvedPlan): void {
   }
   // A leaf standing open in front of another doorway shuts it off. Two that swing into the same floor are said above.
   // Only a door between two rooms is left standing open: one to the outside or a terrace is shut behind you.
-  const spaces = allSpaces(plan);
-  const compoundOf = (name: string): string => spaces.find((space) => space.name === name)?.compound ?? name;
   const indoors = (opening: ResolvedOpening): boolean => opening.type === "DOOR" && (connectionFor(opening)?.rooms ?? [OUTSIDE])
     .every((name) => name !== OUTSIDE && spaces.find((space) => space.name === name)?.type !== "TERRACE");
-  const doorwaysBehind = (swing: DoorSweep): Array<{ doorway: ResolvedOpening; covered: number; clear: number; away: number; area: Point[] }> => openings.flatMap((doorway) => {
-    if (doorway === swing.opening || doorway.type === "WINDOW" || (doorway.storey ?? "") !== (swing.opening.storey ?? "")) return [];
-    if (!connectionFor(doorway)?.rooms.some((name) => compoundOf(name) === compoundOf(swing.swingsInto))) return [];
-    if (swings.some((other) => other.opening === doorway && overlapArea(other.area, swing.area) > OVERLAP_TOLERANCE)) return [];
-    const before = leafBefore(swing, doorway);
-    return before ? [{ doorway, ...before }] : [];
-  });
   for (const swing of swings.filter(({ opening }) => indoors(opening))) {
     for (const { doorway, covered, clear, away, area } of doorwaysBehind(swing)) {
       const { opening } = swing;
@@ -2849,6 +2894,13 @@ function checkCollisions(plan: ResolvedPlan): void {
       const fix = turns ? `Write HINGE=${other} to hang it on the other side` : "Swing it into the other room, or move one of them";
       warn(plan, "DOOR_BLOCKS_DOORWAY", `${capitalize(describeOpening(opening))} blocks ${describeOpening(doorway)} when it stands open: it covers ${mm(covered)} of the ${mm(clear)} you walk through, ${mm(away)} from the wall. ${fix}, or write TYPE=POCKET or TYPE=SLIDING.`, opening.location, { storey: opening.storey, areas: [area], outlines: [openingOutline(doorway)] });
     }
+  }
+  // A HINGE written on the side away from a corner; without one, the door was hung from the corner's side above.
+  for (const swing of swings) {
+    if (!swing.opening.hingeWritten) continue;
+    const rehang = rehung(swing);
+    if (!rehang) continue;
+    warn(plan, "DOOR_HINGE_SIDE", `${capitalize(describeOpening(swing.opening))} has its handle ${mm(rehang.handleGap)} from the wall beside it, so when it stands open its leaf sticks out into ${index.label(swing.swingsInto)}, with a pocket behind it that nobody can use. Write HINGE=${rehang.hinge} to hang it from the side by that wall, where it folds back flat against it.`, swing.opening.location, { storey: swing.opening.storey, areas: [counterClockwise(swing.area)] });
   }
   for (let first = 0; first < openings.length; first += 1) {
     for (let second = first + 1; second < openings.length; second += 1) {
@@ -3013,6 +3065,57 @@ function checkColumns(part: ResolvedPlan): void {
     else if (!spaces.some((space) => space.x[0] <= column.x && column.x <= space.x[1] && space.y[0] <= column.y && column.y <= space.y[1])) {
       warn(part, "COLUMN_OUTSIDE", `${shown} stands outside every ROOM, TERRACE and VOID${part.storeys ? ` of ${part.storeys[0]!.name}` : ""}. Move it to a crossing in or on the edge of one, or put a TERRACE round it.`, column.location);
     }
+  }
+}
+
+/**
+ * A balcony, a TERRACE above the ground storey, is held by the house up to BALCONY_CANTILEVER out from it. Its floor
+ * further out stands on something below: rooms of the storey below it, or a COLUMN there at its outer edge.
+ */
+function checkBalconies(plan: ResolvedPlan): void {
+  const order = (plan.storeys ?? []).map((storey) => storey.name);
+  const ground = order.indexOf(groundStorey(plan)?.name ?? "");
+  const spaces = allSpaces(plan);
+  const index = indexSpaces(plan);
+  type Box = ResolvedRoom["bounds"];
+  const away = (box: Box, point: Point): number => Math.hypot(Math.max(box.minX - point.x, 0, point.x - box.maxX), Math.max(box.minY - point.y, 0, point.y - box.maxY));
+  const within = (box: Box, point: Point, slack = 1): boolean => box.minX - slack <= point.x && point.x <= box.maxX + slack && box.minY - slack <= point.y && point.y <= box.maxY + slack;
+  const solid = (space: ResolvedRoom): boolean => space.type !== "TERRACE" && space.type !== "VOID";
+  for (const balcony of spaces.filter((space) => space.type === "TERRACE" && space.compound === space.name && order.indexOf(space.storey ?? "") > Math.max(0, ground))) {
+    const level = order.indexOf(balcony.storey!);
+    const house = spaces.filter((space) => space.storey === balcony.storey && solid(space)).map((space) => space.bounds);
+    if (house.length === 0) continue;
+    const below = order[level - 1]!;
+    const under = spaces.filter((space) => space.storey === below && solid(space)).map((space) => space.bounds);
+    const members = index.members(balcony.name).map((member) => member.bounds);
+    const fromHouse = (point: Point): number => Math.min(...house.map((box) => away(box, point)));
+    // The floor more than BALCONY_CANTILEVER out from the house, on a 100mm mesh.
+    const out: Point[] = [];
+    let depth = 0;
+    for (const box of members) {
+      const steps = (from: number, to: number): number[] => Array.from({ length: Math.floor((to - from) / 100) + 2 }, (_, step) => Math.min(to, from + step * 100));
+      for (const x of steps(box.minX, box.maxX)) {
+        for (const y of steps(box.minY, box.maxY)) {
+          const reach = fromHouse({ x, y });
+          depth = Math.max(depth, reach);
+          if (reach > BALCONY_CANTILEVER + 1 && !under.some((room) => within(room, { x, y }))) out.push({ x, y });
+        }
+      }
+    }
+    if (out.length === 0) continue;
+    // Columns below, in the balcony's outer part, each carrying what lies within BALCONY_CANTILEVER of it along the edge.
+    const columns = (plan.columns ?? []).filter((column) => column.storey === below && members.some((box) => within(box, column.at, 300)) && fromHouse(column.at) > BALCONY_CANTILEVER);
+    const span = Math.max(...members.map((box) => Math.max(box.maxX - box.minX, box.maxY - box.minY)));
+    if (columns.length > 0 && out.every((point) => columns.some((column) => Math.hypot(point.x - column.at.x, point.y - column.at.y) <= Math.max(BALCONY_CANTILEVER, span / 2) + BALCONY_CANTILEVER))) continue;
+    // Where columns would stand: the balcony's corners furthest from the house.
+    const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => ({
+      x: balcony.x[i!]!, y: balcony.y[j!]!,
+      at: { x: i ? balcony.bounds.maxX : balcony.bounds.minX, y: j ? balcony.bounds.maxY : balcony.bounds.minY }
+    })).filter((corner) => fromHouse(corner.at) >= depth - 1);
+    const where = corners.map((corner) => `COLUMN X=${corner.x} Y=${corner.y}`).join(" and ");
+    const line = corners.every((corner) => corner.y === corners[0]!.y) ? `BEARING Y=[${corners[0]!.y}]` : corners.every((corner) => corner.x === corners[0]!.x) ? `BEARING X=[${corners[0]!.x}]` : "a line of each in BEARING";
+    const label = index.label(balcony.name);
+    warn(plan, "BALCONY_UNSUPPORTED", `${label} on ${balcony.storey} reaches ${mm(depth)} out from the house with nothing under its outer edge, and a balcony held by the house alone reaches at most ${mm(BALCONY_CANTILEVER)}. Under ${corners.length > 1 ? "its outer corners" : "its outer corner"} on ${below}, write ${where}, with ${line}; or put a room under it, or make it at most ${mm(BALCONY_CANTILEVER)} deep.`, balcony.location, { storey: balcony.storey, outlines: spaceOutlines(plan, balcony) });
   }
 }
 

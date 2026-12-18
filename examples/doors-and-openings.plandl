@@ -15,7 +15,7 @@ TERRACE NAME=Terrace X=[0,3] Y=[3,4]
 DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=900mm AT=CENTER HINGE=RIGHT
 # BETWEEN finds the wall two rooms share. AT places the door along it: START (the default, 100mm from the low end),
 # CENTER or END. List the hall first, so the door swings into the room, not across the hall.
-DOOR BETWEEN=[Hall,Bedroom] WIDTH=800mm AT=END HINGE=RIGHT
+DOOR BETWEEN=[Hall,Bedroom] WIDTH=800mm AT=END HINGE=LEFT
 # The other way to write a door: on a named wall, at an OFFSET along it. OPENING=OUTWARD swings it out of the named
 # room, here out of the WC into the hall, so someone who falls inside cannot block it.
 DOOR WALL=WC_LEFT OFFSET=1.2m WIDTH=700mm OPENING=OUTWARD HINGE=RIGHT

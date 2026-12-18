@@ -830,6 +830,11 @@ export interface ResolvedOpening {
   offset: number;
   width: number;
   hinge?: DoorHinge;
+  /**
+   * HINGE was written. Without it, a door beside a corner is hung from the corner's side (analyze.ts), so that open, its
+   * leaf folds back against the wall there.
+   */
+  hingeWritten?: true;
   swing?: DoorSwing;
   /** A garage door that opens overhead (DOOR TYPE=SECTIONAL, ROLLER or TILT): no hinge, no swing. */
   overhead?: GarageDoorType;

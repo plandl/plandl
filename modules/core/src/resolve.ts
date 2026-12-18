@@ -2298,6 +2298,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       offset,
       width,
       hinge: (swinging && !pair) || leaves === 1 ? hingeChoice ?? "LEFT" : undefined,
+      ...(definition.hinge && ((swinging && !pair) || leaves === 1) ? { hingeWritten: true as const } : {}),
       swing: swinging ? swingChoice ?? "INWARD" : french ? definition.swing : undefined,
       ...(leaves ? { leaves } : {}),
       ...(sliding
