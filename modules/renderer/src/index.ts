@@ -1,4 +1,4 @@
-import { allSpaces, glassSpans, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints } from "@plandl/core/internal";
+import { allSpaces, glassSpans, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
 import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import { AREA_SIZE, DIMENSION_SIZE, labelBox, labelObstacles, NAME_SIZE, placeLabel, textWidth } from "./labels.js";
@@ -6,6 +6,10 @@ import type { Frame } from "./frame.js";
 import { renderFurniture } from "./furniture.js";
 import { drawIssues, marksOn } from "./issues.js";
 import type { LabelBox } from "./issues.js";
+
+/** A window well: its pit, the gravel at its foot, and its low concrete retaining walls. */
+const WELL_FILL = "#e2e8f0";
+const WELL_WALL_FILL = "#718096";
 
 function format(value: number): string {
   return Number(value.toFixed(2)).toString();
@@ -901,6 +905,7 @@ function planPoints(plan: ResolvedPlan, joins: Point[][]): Point[] {
     ...(plan.columns ?? []).flatMap((column) => column.outline),
     ...plan.furniture.flatMap((furniture) => furniture.footprint),
     ...plan.openings.flatMap(openingGap),
+    ...plan.openings.flatMap((opening) => [...opening.well?.outline ?? [], ...wellWalls(opening).flat()]),
     ...plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead).flatMap((opening) => {
       if (opening.slide) {
         const door = slidingDoorDrawing(opening);
@@ -929,7 +934,7 @@ interface PlacedDrawing {
 function placedDrawings(plan: ResolvedPlan): PlacedDrawing[] {
   return (plan.plans ?? []).map((placement) => {
     const child = placement.plan;
-    const part = child.storeys ? storeyPlan(child, child.storeys[0]!.name) : child;
+    const part = child.storeys ? storeyPlan(child, groundStorey(child)!.name) : child;
     const sheet = placement.bounds.maxX - placement.bounds.minX + 1000;
     const nameSize = Math.max(180, sheet / 32);
     return {
@@ -1113,6 +1118,16 @@ function drawPart(
     if (room.type === "VOID") output.push(voidSymbol(room, inset, frame));
   }
   if (options.sunlight) output.push(sunlightOverlay(plan, options.sunlight, frame));
+  // A basement window's well, outside its wall: the pit, and its retaining walls round it.
+  const wells = plan.openings.filter((opening) => opening.well);
+  if (wells.length > 0) {
+    output.push('<g class="plandl-wells">');
+    for (const opening of wells) {
+      output.push(polygon(opening.well!.outline, frame, `fill="${WELL_FILL}" stroke="none"`));
+      for (const wall of wellWalls(opening)) output.push(polygon(wall, frame, `fill="${WELL_WALL_FILL}" stroke="none"`));
+    }
+    output.push("</g>");
+  }
   for (const wall of plan.walls) {
     // A terrace's edges are drawn from its ground below, where they lie; a wall of the building over them.
     if (wall.type === "TERRACE" && spaces.some((room) => room.outline && wall.rooms.includes(room.name))) continue;
