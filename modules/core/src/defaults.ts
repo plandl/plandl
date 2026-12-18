@@ -22,6 +22,14 @@ export const DEFAULT_WALLS: Readonly<WallDefaults> = Object.freeze({
 /** A nightstand beside a BED: its width along the wall and its depth, mm. */
 export const NIGHTSTAND_WIDTH = 450;
 export const NIGHTSTAND_DEPTH = 400;
+/**
+ * A BED's head is against a window when the window, in the wall at most BED_HEAD_GAP behind the bed's back, runs more
+ * than BED_WINDOW_OVERLAP across its width (less is the frame at its edge), mm. Moved to another wall, a bed asks the
+ * room BED_FOOT_ROOM past its foot.
+ */
+export const BED_HEAD_GAP = 300;
+export const BED_WINDOW_OVERLAP = 50;
+export const BED_FOOT_ROOM = 600;
 /** How far a SOFA's corner or chaise reaches from the wall when RETURN is not written, mm. */
 export const SOFA_RETURNS = Object.freeze({ CORNER: 1700, CHAISE: 1600 });
 /** A WARDROBE shallower than this does not take a coat hanger across, mm. */
