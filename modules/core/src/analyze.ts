@@ -100,6 +100,8 @@ export const CHAIR_SIZE = 450;
 
 /** Circulation above this share of the net area is reported. Typical dwellings use 10-15%. */
 export const CIRCULATION_LIMIT = 0.2;
+/** How far a hall may run past its last door before its end leads nowhere, mm. */
+const DEAD_END_LIMIT = 1000;
 
 /** Every warning `check` can emit, with what it means as the specification says it: one text, or by part where an add-on owns it or adds to it (addons.ts). */
 type WarningText = string | Readonly<Partial<Record<"main" | AddonId, string>>>;
@@ -112,6 +114,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   ACCESS_THROUGH_ROOM: "a typed room is entered only through a bathroom, WC, kitchen or bedroom",
   WET_ROOM_OFF_KITCHEN: "a BATHROOM or WC opens directly off a KITCHEN",
   DOOR_INTO_CORRIDOR: "a door swings into a CIRCULATION room instead of into the room, unless that passage is reached only through the room",
+  DEAD_END_CORRIDOR: `a CIRCULATION room runs on past its last door, more than ${DEAD_END_LIMIT}mm and more than it is wide, with nothing at that end: no door, window or furniture`,
   NO_WINDOW: {
     main: "a LIVING, KITCHEN, DINING, BEDROOM or OFFICE room has no window, and no door with GLASS=TRUE, in an outer wall",
     basements: "in a basement too, where a window gets a well; a room on a storey deeper down can have none"
@@ -576,6 +579,8 @@ export interface RoomSummary {
   innerDimensions?: [number, number];
   area: number;
   access: string[];
+  /** For a part of a MERGE, the room it is part of: its own doors are listed in access, the way into it is that room. */
+  partOf?: string;
   windows: number;
 }
 
@@ -641,6 +646,7 @@ export function summarizePlan(plan: ResolvedPlan): PlanSummary {
       innerDimensions: room.innerDimensions,
       area: room.area,
       access: accessOf(plan, room.name),
+      ...(room.compound !== room.name ? { partOf: room.compound } : {}),
       windows: plan.openings.filter((opening) => opening.type === "WINDOW" && !opening.inferred && members.has(opening.component)).length
     };
   });
@@ -857,6 +863,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   const parts = plan.storeys ? plan.storeys.map((storey) => storeyPlan(plan, storey.name)) : [plan];
   checkAccess(plan, parts);
   for (const part of parts) checkRooms(part);
+  for (const part of parts) checkDeadEnds(part);
   checkCirculation(plan);
   checkCarports(plan);
   checkGarages(plan);
@@ -970,6 +977,45 @@ function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
       warn(plan, "UNREACHABLE_ROOM", `${only} It is next to ${formatBorders(borders(plan, index, room.name), index)}.`, room.location);
     } else if (hasEntrance) {
       warn(plan, "UNREACHABLE_ROOM", `Nobody can get to ${index.label(room.name)} from outside: its doors lead only to ${neighbours.map((name) => index.label(name)).join(", ")}, which cannot be reached either.`, room.location);
+    }
+  }
+}
+
+/**
+ * A hall or corridor that runs on past its last door leads nowhere there: floor that is walked to by nobody, paid for
+ * and cleaned. Only a long, narrow CIRCULATION room of one rectangle is looked at, along its length; its end is in
+ * use if a door, an opening, a window or a piece stands in that stretch.
+ */
+function checkDeadEnds(part: ResolvedPlan): void {
+  const index = indexSpaces(part);
+  const hostsOf = hostWallsOf(part);
+  const openings = physicalOpenings(part);
+  for (const room of part.rooms) {
+    if (room.roomType !== "CIRCULATION" || room.compound !== room.name || room.merge.length > 0 || room.half) continue;
+    const { minX, maxX, minY, maxY } = room.bounds;
+    const alongX = maxX - minX > maxY - minY;
+    const [length, width] = alongX ? [maxX - minX, maxY - minY] : [maxY - minY, maxX - minX];
+    if (length < 2 * width) continue;
+    const along = (point: Point): number => alongX ? point.x : point.y;
+    const [low, high] = alongX ? [minX, maxX] : [minY, maxY];
+    const onRoom = (opening: ResolvedOpening): boolean => opening.component === room.name || hostsOf(opening).some((wall) => wall.rooms.includes(room.name));
+    const ways = openings.filter((opening) => opening.type !== "WINDOW" && onRoom(opening)).map((opening): [number, number] => [Math.min(along(opening.start), along(opening.end)), Math.max(along(opening.start), along(opening.end))]);
+    if (ways.length === 0) continue;
+    const used = [
+      ...openings.filter((opening) => opening.type === "WINDOW" && onRoom(opening)).map((opening): [number, number] => [Math.min(along(opening.start), along(opening.end)), Math.max(along(opening.start), along(opening.end))]),
+      ...part.furniture.filter((item) => index.root(item.room)?.name === room.name).map((item): [number, number] => [Math.min(...item.footprint.map(along)), Math.max(...item.footprint.map(along))])
+    ];
+    const ends: Array<{ from: number; to: number }> = [
+      { from: low, to: Math.min(...ways.map(([a]) => a)) },
+      { from: Math.max(...ways.map(([, b]) => b)), to: high }
+    ];
+    for (const { from, to } of ends) {
+      const dead = to - from;
+      // A window or piece on the end wall itself stands at the very end: it counts too.
+      // No longer than the hall is wide, it is a square of hall to stand or turn in: a lobby.
+      if (dead <= Math.max(DEAD_END_LIMIT, width) || used.some(([a, b]) => b > from + 1 && a < to - 1 || (b - a < 1 && a >= from - 1 && a <= to + 1))) continue;
+      const area = alongX ? rectangle(from, minY, to, maxY) : rectangle(minX, from, maxX, to);
+      warn(part, "DEAD_END_CORRIDOR", `${index.label(room.name)} runs ${mm(dead)} past its last door, to an end that leads nowhere. Make it shorter and give that floor to a room beside it, or give the end a use: a door, a window or a cupboard.`, room.location, { storey: room.storey, areas: [area] });
     }
   }
 }
@@ -2256,7 +2302,7 @@ function checkCollisions(plan: ResolvedPlan): void {
    * moves with it. Along its wall (a new OFFSET) or out from it or back toward it (a new PADDING), each tried with fits,
    * in steps of 10mm.
    */
-  const movesOff = (item: ResolvedFurniture, areas: Point[][], clearances?: Point[][]): string[] => {
+  const movesOff = (item: ResolvedFurniture, areas: Point[][], clearances?: Point[][], partner?: ResolvedFurniture): string[] => {
     // A pool is dug and a tree or a bush grows: neither is moved to make room.
     if (areas.length === 0 || item.type === "POOL" || GARDEN_PLANTS.includes(item.type)) return [];
     const local = frameOf(item);
@@ -2274,8 +2320,10 @@ function checkCollisions(plan: ResolvedPlan): void {
       [0, step(item.padding, fixed.d1 - own.d0)], [0, step(item.padding, fixed.d0 - own.d1)]
     ];
     const [from] = localRectangle(item, 0, 0, 1, 1);
-    // Nor may it move into the floor another piece, a door or a window needs, more than it stands in that now.
+    // Nor may it move into the floor another piece, a door or a window needs, more than it stands in that now; and
+    // out of a clash with a partner, it leaves the partner's own floor free too, or that is the next warning.
     const body = occupied(item);
+    const partnerNeeds = partner ? partner.clearance.map(({ area }) => area) : [];
     const needs = [
       ...plan.furniture.filter((other) => other !== item && (other.storey ?? "") === (item.storey ?? "")).flatMap((other) => other.clearance.map(({ area }) => area)),
       ...openings.filter((opening) => (opening.storey ?? "") === (item.storey ?? "") && (opening.type !== "WINDOW" || opening.tall || TALL_FURNITURE.includes(item.type))).flatMap((opening) => opening.clearance.map(({ area }) => area))
@@ -2285,7 +2333,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       const shift = (parts: Point[][]): Point[][] => parts.map((part) => part.map((point) => ({ x: point.x + to!.x - from!.x, y: point.y + to!.y - from!.y })));
       const moved = shift(body);
       return overlapOf(shift(moving), areas) <= OVERLAP_TOLERANCE / 10
-        && needs.every((area) => overlapOf(moved, [area]) <= Math.max(OVERLAP_TOLERANCE, overlapOf(body, [area])));
+        && needs.every((area) => overlapOf(moved, [area]) <= Math.max(OVERLAP_TOLERANCE, partnerNeeds.includes(area) ? 0 : overlapOf(body, [area])));
     };
     // A move of more than MOVE_LIMIT is a new plan for the room, not a fix.
     return candidates.filter(([by, out]) => (by !== 0 || out !== 0) && Math.abs(by) + Math.abs(out) <= MOVE_LIMIT && clear([by, out]) && fits(item, by, out))
@@ -2295,6 +2343,12 @@ function checkCollisions(plan: ResolvedPlan): void {
   };
   /** "Move it: OFFSET=2600mm or PADDING=800mm." for the first two moves, or nothing. */
   const moveIt = (moves: readonly string[], who = "it"): string => moves.length === 0 ? "" : `Move ${who}: ${moves.slice(0, 2).join(" or ")}.`;
+  // Moves for the piece a warning is about, or else for the other one: with both, each piece is named.
+  const eitherOf = (item: ResolvedFurniture, moves: readonly string[], other: ResolvedFurniture | undefined, otherMoves: readonly string[]): string => {
+    const own = other && otherMoves.length > 0 ? describeFurniture(item, other) : "it";
+    const alternative = other && otherMoves.length > 0 ? moveIt(otherMoves.slice(0, 1), describeFurniture(other, item)) : "";
+    return [moveIt(moves, own), alternative.replace(/^Move/, moves.length > 0 ? "Or move" : "Move")].filter(Boolean).join(" ");
+  };
   // A clash is said once: two pieces that overlap, or a piece in a door's way, are not told again that one stands in
   // the floor the other needs.
   const clashed = new Set<string>();
@@ -2319,7 +2373,7 @@ function checkCollisions(plan: ResolvedPlan): void {
         const shared = overlapsOf(occupied(a), occupied(b));
         clashed.add(pairOf(a, b));
         const apart = setInHint(a, b).trim()
-          || [moveIt(movesOff(b, occupied(a))), moveIt(movesOff(a, occupied(b)).slice(0, 1), describeFurniture(a, b)).replace(/^Move/, "Or move")].filter(Boolean).join(" ").replace(/^Or move/, "Move")
+          || eitherOf(b, movesOff(b, occupied(a), undefined, a), a, movesOff(a, occupied(b), undefined, b))
           || "Move one of them.";
         warn(plan, "FURNITURE_OVERLAP", `${capitalize(partIn(b, shared))} overlaps ${describeFurniture(a, b)} by ${extentOf(shared)}. ${unit ? `Both are set into the worktop of ${describeFurniture(unit, b)}: move them apart.` : apart}`, b.location, { ...piecePlace(b, a), areas: shared });
       }
@@ -2823,10 +2877,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       // What to move: the piece out of that floor, or the piece that needs the floor clear of it.
       const special = (stools && first.where === stools.side) || owner.item?.type === "BIDET" || owner.item?.type === "HEATER" || (owner.item && coffeeTableAtSeat(owner.item, other));
       const needed = hits.flatMap((hit) => floorToward(owner, hit.clearance, other.room)).filter((part) => part.length >= 3);
-      const fix = special ? "" : [
-        moveIt(movesOff(other, needed)),
-        owner.item ? moveIt(movesOff(owner.item, taken, hits.map((hit) => hit.clearance.area)).slice(0, 1), describeFurniture(owner.item, other)).replace(/^Move/, "Or move") : ""
-      ].filter(Boolean).join(" ").replace(/^Or move/, "Move");
+      const fix = special ? "" : eitherOf(other, movesOff(other, needed), owner.item, owner.item ? movesOff(owner.item, taken, hits.map((hit) => hit.clearance.area)) : []);
       if (owner.item && unit(owner.item) && !unit(other) && !special) {
         const key = `${plan.furniture.indexOf(other)}@${owner.item.storey ?? ""}:${owner.item.wall}`;
         const run = beforeRuns.get(key) ?? { other, found: [] };
