@@ -145,7 +145,12 @@ test("a table's side without chairs may be pushed against another piece", () => 
     `TABLE WALL=Living_BOTTOM OFFSET=${2300 + gap}mm PADDING=2.2m WIDTH=1.8m DEPTH=900mm CHAIRS=${chairs} CLEARANCE=700mm`
   ), "CLEARANCE_BLOCKED");
   assert.deepEqual(room(0, "[FRONT,BACK]"), []);
-  assert.equal(room(0, "[FRONT,BACK,START]").length, 1);
+  // Chairs at the end that reach the island overlap it: said once, as an overlap, not again as a clearance.
+  assert.deepEqual(room(0, "[FRONT,BACK,START]"), []);
+  assert.equal(found(living(
+    "ISLAND WALL=Living_BOTTOM OFFSET=500mm PADDING=2.2m WIDTH=1.8m DEPTH=900mm",
+    "TABLE WALL=Living_BOTTOM OFFSET=2300mm PADDING=2.2m WIDTH=1.8m DEPTH=900mm CHAIRS=[FRONT,BACK,START] CLEARANCE=700mm"
+  ), "FURNITURE_OVERLAP").length, 1);
   assert.equal(room(300, "[FRONT,BACK]").length, 1);
 });
 
@@ -159,7 +164,7 @@ test("700mm of a straight shower's or bath's front is enough to step out", () =>
   assert.deepEqual(room(1000), []);
   const blocked = room(1100);
   assert.equal(blocked.length, 1);
-  assert.match(blocked[0], /Keep 700mm free there to step out, over a width of at least 700mm \(now 600mm\)\.$/);
+  assert.match(blocked[0], /Keep 700mm free there to step out, over a width of at least 700mm \(now 600mm\)\. Move it: PADDING=1450mm or OFFSET=900mm\. Or move the bathtub: OFFSET=3100mm\.$/);
   assert.equal(room(1100, "SHOWER").length, 1);
   // Two pieces that leave 1000mm between them in two halves leave too little.
   const halves = living(
@@ -179,7 +184,7 @@ test("a bed under 1300mm is a single: its side may stand against a wall", () => 
   // The single still needs its open side, and the double both.
   const beside = (width, depth) => found(living(`BED WALL=Living_TOP OFFSET=0mm WIDTH=${width}mm`, `CABINET WALL=Living_TOP OFFSET=${width + 300}mm WIDTH=1m DEPTH=${depth}mm CLEARANCE=0`), "CLEARANCE_BLOCKED");
   assert.deepEqual([beside(1200, 1400).length, beside(1300, 1400).length], [1, 1]);
-  assert.match(beside(1200, 1400)[0], /The cabinet in Living is 300mm from the right side of the bed\. .* over a length of at least 800mm \(now 600mm\)\.$/);
+  assert.match(beside(1200, 1400)[0], /The cabinet in Living is 300mm from the right side of the bed\. .* over a length of at least 800mm \(now 600mm\)\. Move it: OFFSET=1800mm\. Or move the bed: PADDING=1400mm\.$/);
   // 800mm of the single's 2m side is enough to get in and out: a desk may stand beside the rest. A double is made from both sides.
   assert.deepEqual([beside(1200, 1200).length, beside(1300, 1200).length], [0, 1]);
 });

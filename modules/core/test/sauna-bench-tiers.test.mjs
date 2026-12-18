@@ -195,7 +195,7 @@ test("a heater may stand before part of a sauna bench: 600mm of its length free 
   // In the middle of a short bench, neither side of it has 600mm.
   const short = facing("HEATER WALL=Sauna_BOTTOM OFFSET=1075mm PADDING=250mm WIDTH=450mm", { bench: "BENCH WALL=Sauna_TOP OFFSET=800mm WIDTH=1m" });
   assert.equal(short.length, 1);
-  assert.match(short[0][1], /^The sauna heater in Sauna is \d+mm from the front of the bench\. Keep 600mm free there to sit down and stand up, over a length of at least 600mm \(now \d+mm\)\.$/);
+  assert.match(short[0][1], /^The sauna heater in Sauna is \d+mm from the front of the bench\. Keep 600mm free there to sit down and stand up, over a length of at least 600mm \(now \d+mm\)\.( Move .*)?$/);
 });
 
 test("a bench inside the heater's safety distance is always reported, and the manual's figure settles it", () => {
