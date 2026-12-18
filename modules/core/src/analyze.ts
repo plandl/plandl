@@ -676,6 +676,71 @@ export function summarizePlan(plan: ResolvedPlan): PlanSummary {
   return summary;
 }
 
+// ---------- coverage ----------
+
+/** How fully check could look at one part of a plan: `skipped` when the plan has nothing for it yet, `partial` when only some. */
+export interface CoverageEntry {
+  /** rooms, furniture, routes, home, garden, storeys. */
+  family: string;
+  status: "ran" | "partial" | "skipped";
+  /** Why not all of it ran, and what was not checked. */
+  reason?: string;
+}
+
+/** Rooms that are furnished in a finished plan: without furniture, their clearances go unchecked. */
+const FURNISHED_TYPES: readonly RoomType[] = ["LIVING", "KITCHEN", "DINING", "BEDROOM", "OFFICE", "BATHROOM", "WC"];
+
+/**
+ * Which families of checks check could run on a plan, which only in part and which not at all, and why: a plan with
+ * no furniture, no PLOT or untyped rooms passes the checks it gave them nothing for.
+ */
+export function coverageOf(plan: ResolvedPlan): CoverageEntry[] {
+  const index = indexSpaces(plan);
+  const roots = index.spaces.filter((space) => space.type === "ROOM" && space.compound === space.name);
+  const typed = (room: ResolvedRoom): boolean => index.members(room.name).some((member) => member.roomType !== undefined);
+  const typeOf = (room: ResolvedRoom): RoomType | undefined => room.roomType;
+  const names = (rooms: readonly ResolvedRoom[]): string => listed(rooms.map((room) => index.label(room.name)));
+  const furnished = (room: ResolvedRoom): boolean => {
+    const members = new Set(index.members(room.name).map((member) => member.name));
+    return plan.furniture.some((item) => members.has(item.room));
+  };
+  const coverage: CoverageEntry[] = [];
+
+  const untyped = roots.filter((room) => !typed(room));
+  coverage.push(roots.length === 0
+    ? { family: "rooms", status: "skipped", reason: "no ROOM" }
+    : untyped.length > 0
+      ? { family: "rooms", status: "partial", reason: `${names(untyped)} ${untyped.length > 1 ? "have" : "has"} no TYPE: no size, window or fixture checks there` }
+      : { family: "rooms", status: "ran" });
+
+  const bare = roots.filter((room) => FURNISHED_TYPES.includes(typeOf(room) as RoomType) && !furnished(room));
+  coverage.push(plan.furniture.length === 0
+    ? { family: "furniture", status: "skipped", reason: "no furniture: no clearance, overlap or door-swing checks" }
+    : bare.length > 0
+      ? { family: "furniture", status: "partial", reason: `${names(bare)} ${bare.length > 1 ? "have" : "has"} no furniture: no clearances checked there` }
+      : { family: "furniture", status: "ran" });
+
+  coverage.push(roots.length > 0 && mainEntrance(plan, index) === undefined
+    ? { family: "routes", status: "skipped", reason: "no door from outside into a room: no routes from the front door checked" }
+    : { family: "routes", status: roots.length > 0 ? "ran" : "skipped", ...(roots.length > 0 ? {} : { reason: "no ROOM" }) });
+
+  const bedrooms = roots.filter((room) => typeOf(room) === "BEDROOM");
+  const dayRooms = roots.filter((room) => typeOf(room) === "LIVING" || typeOf(room) === "KITCHEN");
+  coverage.push(bedrooms.length === 0
+    ? { family: "home", status: "skipped", reason: "no BEDROOM: no checks of the home as a whole" }
+    : !roots.some((room) => typeOf(room) === "KITCHEN")
+      ? { family: "home", status: "skipped", reason: "no KITCHEN, so not a whole home: no dining place, bathroom or main double bedroom checks" }
+      : bedrooms.length >= FAMILY_BEDROOMS && !dayRooms.some(furnished)
+        ? { family: "home", status: "partial", reason: "the living room and kitchen have no furniture: no dining place check" }
+        : { family: "home", status: "ran" });
+
+  coverage.push(plan.plot
+    ? { family: "garden", status: "ran" }
+    : { family: "garden", status: "skipped", reason: "no PLOT: no gate, walkway or driveway checks" });
+  if (plan.storeys) coverage.push({ family: "storeys", status: "ran" });
+  return coverage;
+}
+
 // ---------- INFER claims ----------
 
 function scalarLength(value: ParameterValue | undefined): number | undefined {
@@ -1041,7 +1106,8 @@ function checkRoutes(plan: ResolvedPlan): void {
     if (!type || !INDOOR_ONLY.includes(type) || room.name === start || start === undefined || !neighbours || neighbours.size === 0) continue;
     if (![...neighbours].every((name) => name === OUTSIDE)) continue;
     const doors = accessOf(plan, room.name).map((name) => name === OUTSIDE ? "the outside" : index.label(name));
-    const beside = indoorNeighbours(room.name);
+    // A door into a room, before one into a stair's flight.
+    const beside = indoorNeighbours(room.name).sort((a, b) => Number(index.byName.get(a)?.type === "STAIR") - Number(index.byName.get(b)?.type === "STAIR"));
     warn(
       plan,
       "ROOM_ONLY_FROM_OUTSIDE",
