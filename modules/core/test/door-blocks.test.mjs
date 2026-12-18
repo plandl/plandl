@@ -62,7 +62,7 @@ test("POCKET_WALL_FIXTURE: no pipes or screws where a pocket's leaf slides, on e
   // The pocket runs from OFFSET 900mm to 1700mm.
   const [basin] = fixtures("SINK WALL=Ensuite_LEFT OFFSET=1.2m WIDTH=700mm");
   assert.match(basin, /^The sink in Ensuite has its pipes in the wall that the pocket door between Bedroom and Ensuite/);
-  assert.match(basin, /hollow for 800mm above the door\. .*OFFSET of at most 200mm or at least 1700mm/);
+  assert.match(basin, /hollow for 800mm past the end of the door\. .*OFFSET of at most 200mm or at least 1700mm/);
   assert.match(fixtures("WALL_CABINET WALL=Bedroom_RIGHT OFFSET=1.6m WIDTH=800mm")[0], /The wall cabinet in Bedroom is screwed to the wall .* OFFSET of at most 100mm or at least 1700mm/);
   assert.equal(fixtures("HOOKS WALL=Bedroom_RIGHT OFFSET=1m WIDTH=600mm").length, 1);
   assert.deepEqual(fixtures("SINK WALL=Ensuite_LEFT OFFSET=1.7m WIDTH=700mm", "WALL_CABINET WALL=Bedroom_RIGHT OFFSET=1.7m WIDTH=800mm"), []);

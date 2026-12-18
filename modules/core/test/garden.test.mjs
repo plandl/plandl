@@ -227,7 +227,7 @@ test("plants are placed from the fence and stay off the house: the fix gives PAD
 test("a tree's trunk stands on the ground; furniture may stand under its crown", () => {
   assert.deepEqual(warnings(garden("TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m", "LOUNGER WALL=Garden_TOP OFFSET=2.7m PADDING=1m WIDTH=700mm")), [[
     "FURNITURE_OVERLAP",
-    "The sun lounger in the garden overlaps the tree by 400 x 100mm. Move one of them."
+    "The sun lounger in the garden overlaps the tree by 400 x 100mm. Move it: PADDING=900mm."
   ]]);
 });
 
@@ -289,7 +289,7 @@ test("nothing that burns stands by a barbecue: a bush, or a tree's crown overhea
     "BUSH WALL=Garden_TOP OFFSET=6m PADDING=1m WIDTH=1m"
   )), [
     ["CLEARANCE_BLOCKED", "The tree in the garden is 200mm from the left side of the barbecue. Keep 600mm free there so nothing near it can catch fire."],
-    ["CLEARANCE_BLOCKED", "The bush in the garden is 200mm from the right side of the barbecue. Keep 600mm free there so nothing near it can catch fire."]
+    ["CLEARANCE_BLOCKED", "The bush in the garden is 200mm from the right side of the barbecue. Keep 600mm free there so nothing near it can catch fire. Move the barbecue: OFFSET=4800mm."]
   ]);
 });
 

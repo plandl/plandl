@@ -104,7 +104,7 @@ test("a hood belongs over the whole hob of an OVEN", () => {
 
 test("a door's landing and swing are still kept clear of wall units", () => {
   const door = warnings(kitchen("WALL_CABINET WALL=Kitchen_BOTTOM OFFSET=1.4m WIDTH=600mm"));
-  assert.ok(door.some(([code, message]) => code === "CLEARANCE_BLOCKED" && message.startsWith("The wall cabinet in Kitchen hangs in front of the door")), JSON.stringify(door));
+  assert.ok(door.some(([code, message]) => code === "FURNITURE_IN_DOOR_SWING" && message.startsWith("The wall cabinet in Kitchen is in the way of the door")), JSON.stringify(door));
 });
 
 test("the plan drawing draws wall units and the hood dashed, over the units below, and the 3D model hangs them", () => {
