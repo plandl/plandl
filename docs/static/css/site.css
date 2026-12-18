@@ -412,9 +412,10 @@ main#content:not(.pd-home) h1:first-of-type {
 
 /* The plan plate: the renderer's white sheet, edged in a hairline. */
 .pd-hero-plan .plandl-view { margin: 0; }
-.pd-hero-plan .plandl-view-canvas { max-height: min(68svh, 640px); }
-.pd-hero-plan .plandl-view-canvas svg,
-.pd-hero-plan .plandl-view-canvas img { max-height: min(68svh, 640px); width: 100%; object-fit: contain; }
+/* The drawing only, and only on the page: full screen sizes it itself, and moves the bar, with its icons, in here. */
+.pd-hero-plan .plandl-view-canvas:not(.plandl-stage-full) { max-height: min(68svh, 640px); }
+.pd-hero-plan .plandl-view-canvas:not(.plandl-stage-full) > :is(svg, img),
+.pd-hero-plan .plandl-view-canvas:not(.plandl-stage-full) > .plandl-drawing > svg { max-height: min(68svh, 640px); width: 100%; object-fit: contain; }
 
 /* Statement: the rest of what the compiler does, set at reading size. */
 .pd-statement {
