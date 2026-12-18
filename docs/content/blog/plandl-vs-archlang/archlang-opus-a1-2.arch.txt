@@ -1,0 +1,124 @@
+# One-storey house: three bedrooms (one a master suite with en-suite and
+# walk-in robe), a living room with a fireplace, on a plot with a pool,
+# a barbecue area, a terrace and a two-car carport.
+# Bedrooms and living spaces face south (garden, terrace, pool); the
+# service rooms, entry and carport face the street to the north.
+plan "Single-storey family house" {
+  units mm
+  grid 50
+  north up
+  paper A2 landscape
+  scale 1:100
+  dims auto all
+  schedule rooms
+  legend
+
+  # ---------- house: rooms (sizes on wall centrelines) ----------
+  # Master suite (west end)
+  room id=ensuite at (0,0) size 2500x2600 label "En-suite" uses bath
+  room id=wir at (2500,0) size 2000x2600 label "WIR" uses storage
+  room id=master at (0,2600) size 4500x5400 label "Master bedroom" uses bedroom
+
+  # Bedroom wing: service rooms north of the hall, bedrooms south of it
+  room id=bath at (4500,0) size 2600x2600 label "Bathroom" uses bath
+  room id=laundry at (7100,0) size 2400x2600 label "Laundry" uses utility
+  room id=entry at (9500,0) size 2000x2600 label "Entry" uses entry
+  room id=hall at (4500,2600) size 7000x1400 label "Hall" uses hall
+  room id=bed2 at (4500,4000) size 3500x4000 label "Bedroom 2" uses bedroom
+  room id=bed3 at (8000,4000) size 3500x4000 label "Bedroom 3" uses bedroom
+
+  # Living wing (east end)
+  room id=living at (11500,0) size 5500x8000 label "Living" uses living
+  room id=kitchen at (17000,0) size 4500x4000 label "Kitchen" uses kitchen
+  room id=dining at (17000,4000) size 4500x4000 label "Dining" uses dining
+
+  walls from rooms exterior 300 partition 100 {
+    open between hall and entry width 1400
+    open between living and dining width 2400
+    open between kitchen and dining width 2400
+  }
+
+  # ---------- doors ----------
+  door on entry.top at center width 1000 swing inward
+  opening between entry and living at 1300 from start width 1000
+  opening between hall and living at 700 from start width 900
+  door between master and hall at 700 from start width 800 swing into master
+  door between master and ensuite at 1700 from start width 800 swing into master
+  opening between master and wir at 1000 from start width 800
+  door between hall and bath at 1800 from start width 800 swing into bath
+  door between hall and laundry at 1200 from start width 800 swing into laundry
+  door between hall and bed2 at 2700 from start width 900 swing into bed2
+  door between hall and bed3 at 800 from start width 900 swing into bed3
+  door on laundry.top at center width 800 swing inward
+  door glazed_sliding on living.bottom at center width 2400
+  door glazed_sliding on dining.bottom at 2800 from start width 2400
+
+  # ---------- windows ----------
+  window on master.bottom width 2000
+  window on master.left width 1500
+  window on ensuite.top width 900
+  window on bath.top width 900
+  window on bed2.bottom width 1800
+  window on bed3.bottom width 1800
+  window on living.top at 1000 from start width 1000
+  window on living.top at 4500 from start width 1000
+  window on living.bottom at 800 from start width 1000
+  window on kitchen.top width 1500
+  window on dining.bottom at 800 from start width 900
+  window on dining.right width 1500
+
+  # ---------- fixtures & furniture ----------
+  furniture fireplace id=fp in living anchor top flush
+  furniture sofa at (13700,4400) size 2200x900 facing fp in living
+  furniture coffee_table at (13900,3300) size 1100x600 in living
+  furniture double_bed in master anchor right flush
+  furniture wardrobe in wir anchor top flush
+  furniture bed in bed2 anchor left flush
+  furniture wardrobe in bed2 anchor top-left flush
+  furniture bed in bed3 anchor right flush
+  furniture wardrobe in bed3 anchor top-right flush
+  furniture wc at (150,1700) size 700x400 rotate 270 in ensuite
+  furniture basin in ensuite anchor top-right flush
+  furniture shower at (150,150) size 900x900 in ensuite
+  furniture wc in bath anchor right flush
+  furniture basin in bath anchor top-right flush
+  furniture bathtub in bath anchor left flush
+  furniture kitchen_sink in kitchen anchor top flush
+  furniture counter in kitchen anchor top-left flush size 1200x600
+  furniture counter against kitchen.right offset 750 size 900x600 in kitchen
+  furniture stove against kitchen.right offset 1500 size 600x600 in kitchen
+  furniture counter against kitchen.right offset 2250 size 900x600 in kitchen
+  furniture fridge in kitchen anchor bottom-left flush
+  furniture dining_table in dining centered size 1800x900
+  furniture washer in laundry anchor right flush
+  furniture laundry_sink in laundry anchor left flush
+
+  # ---------- site ----------
+  site {
+    street north
+    boundary (-4000,-12000) (28000,-12000) (28000,17000) (-4000,17000)
+  }
+
+  # Carport for two cars (open, on posts) north of the laundry and entry,
+  # with a driveway to the street and a path to the front door
+  outdoor id=carport paving at (5000,-8000) size 6400x6000 label "Carport (2 cars)"
+  column at (5000,-8000) size 300x300
+  column at (11100,-8000) size 300x300
+  column at (5000,-2300) size 300x300
+  column at (11100,-2300) size 300x300
+  outdoor id=drive driveway at (5000,-12000) size 6400x4000 label "Driveway"
+  outdoor id=frontpath paving at (11400,-3000) size 1600x2850 label "Path"
+
+  # Terrace off living and dining, barbecue area beside it
+  outdoor id=terrace deck at (11500,8150) size 10000x3850 label "Terrace"
+  furniture sofa at (12300,10600) size 2200x900
+  furniture dining_table at (17800,9500) size 1800x900
+  outdoor id=bbqarea paving at (21650,4000) size 4350x8000 label "Barbecue area"
+  furniture bbq at (24500,5000)
+  furniture picnic_table at (24300,8500)
+
+  # Pool with surrounding deck, south of the bedrooms
+  outdoor id=pooldeck paving at (1000,9500) size 9500x1000 label "Pool deck"
+  outdoor id=pool water at (1000,10500) size 9500x4500 label "Pool"
+  title { project "Family house" drawn_by "ArchLang" }
+}

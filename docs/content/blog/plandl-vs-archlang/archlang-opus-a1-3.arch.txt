@@ -1,0 +1,97 @@
+# One-storey house: 3 bedrooms (1 master with ensuite), living room with fireplace,
+# on a plot with pool, barbecue area, terrace and a two-car carport.
+plan "Single-Storey Family House" {
+  units mm
+  grid 50
+  paper A2 landscape
+  scale 1:100
+  north up
+  dims auto overall
+
+  site { street south boundary (0,0) (33000,0) (33000,31000) (0,31000) }
+
+  # ---- Night wing (north) ----
+  room id=master at (8000,5000) size 4500x4500 label "Master Bedroom" uses bedroom floor timber
+  room id=ensuite right-of master size 2500x4500 label "Ensuite" uses bath floor tile
+  room id=bed2 right-of ensuite size 3500x4500 label "Bedroom 2" uses bedroom floor timber
+  room id=bed3 right-of bed2 size 3500x4500 label "Bedroom 3" uses bedroom floor timber
+
+  # ---- Corridor ----
+  room id=hall at (8000,9500) size 14000x1500 label "Hall" uses hall
+
+  # ---- Day wing (south) ----
+  room id=living at (8000,11000) size 6000x6000 label "Living" uses living floor timber
+  room id=kitchen right-of living size 5000x6000 label "Kitchen / Dining" uses kitchen dining floor tile
+  room id=bath at (19000,11000) size 3000x3000 label "Bathroom" uses bath floor tile
+  room id=entry below bath size 3000x3000 label "Entry / Utility" uses entry utility floor tile
+
+  walls from rooms exterior 250 partition 100 {
+    open between hall and living width 2400
+    open between living and kitchen width 3000
+  }
+
+  # ---- Doors ----
+  door between hall and master at 1200 from master.left width 900 swing into master
+  door between master and ensuite at 3600 from master.top width 850 swing into ensuite
+  door between hall and bed2 at 900 from bed2.left width 850 swing into bed2
+  door between hall and bed3 at 900 from bed3.left width 850 swing into bed3
+  door between hall and bath at 900 from bath.left width 800 swing into bath
+  door between kitchen and entry at 1500 from entry.top width 900 swing into entry
+  door on entry.bottom at center width 1000 swing inward            # front door
+  door on entry.right at 1500 from entry.top width 900 swing inward  # side door from carport
+  door glazed_sliding on living.bottom at center width 3000          # to terrace
+  door glazed_sliding on kitchen.bottom at 1800 from kitchen.left width 2400
+
+  # ---- Windows ----
+  window on master.top width 2000
+  window on ensuite.top width 800
+  window on bed2.top width 1600
+  window on bed3.top width 1600
+  window on bed3.right width 1200
+  window on living.left width 2400
+  window on living.bottom at 900 from living.left width 700
+  window on kitchen.bottom at 4000 from kitchen.left width 1200
+
+  # ---- Furniture ----
+  furniture double_bed in master anchor top flush
+  furniture wardrobe in master anchor left flush
+  furniture bathtub in ensuite anchor top flush
+  furniture wc in ensuite anchor right flush
+  furniture basin in ensuite anchor bottom-right flush
+  furniture bed in bed2 anchor top flush
+  furniture wardrobe in bed2 anchor right flush
+  furniture bed in bed3 anchor top flush
+  furniture wardrobe in bed3 anchor left flush
+  furniture fireplace in living anchor left flush label "Fireplace"
+  furniture sofa at (10500,13200) size 2200x900 rotate 270
+  furniture fridge at (14050,11050) size 700x700
+  furniture counter at (14800,11050) size 600x600
+  furniture stove at (15400,11050) size 600x600
+  furniture counter at (16000,11050) size 1200x600
+  furniture kitchen_sink at (17200,11050) size 900x600
+  furniture counter at (18100,11050) size 850x600
+  furniture dining_table at (15200,14000) size 1600x900
+  furniture shower in bath anchor top-right flush
+  furniture wc in bath anchor left flush
+  furniture basin in bath anchor bottom flush
+  furniture washer in entry anchor top-right flush
+
+  # ---- Outside ----
+  outdoor deck at (8000,17125) size 11000x4000 label "Terrace"
+  outdoor patio at (2000,17125) size 5500x4000 label "BBQ Area"
+  furniture bbq at (2500,17600) size 1500x700 label "BBQ"
+  furniture picnic_table at (4200,19000) size 1800x1600
+  outdoor paving at (8500,22000) size 11000x6000 label "Pool Deck"
+  outdoor water at (9500,23000) size 9000x4000 label "Pool"
+  outdoor driveway at (22125,11000) size 6500x6000 label "Carport (2 cars)"
+  outdoor driveway at (22125,17000) size 6500x14000 label "Driveway"
+  column at (28300,11000) size 300x300
+  column at (28300,13850) size 300x300
+  column at (28300,16700) size 300x300
+  roof polygon (22125,10800) (28800,10800) (28800,17200) (22125,17200)
+  fence { (0,0) (33000,0) (33000,31000) (28625,31000) }
+  fence { (22125,31000) (0,31000) (0,0) }
+
+  title { project "Family House" drawn_by "ArchLang" }
+  schedule rooms
+}

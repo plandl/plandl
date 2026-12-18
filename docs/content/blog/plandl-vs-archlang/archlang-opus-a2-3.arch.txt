@@ -1,0 +1,125 @@
+plan "Two-storey family house with pool" {
+  units mm
+  grid 100
+  north up
+
+  site {
+    street north
+    boundary (-9000,-7000) (21000,-7000) (21000,22000) (-9000,22000)
+  }
+  paper A2 landscape
+  scale 1:100
+  dims auto all
+  schedule rooms
+  legend
+
+  level 0 "Ground floor" height 2800 {
+    # --- house ---
+    room id=living at (0,0) size 4000x9000 label "Living" uses living
+    room id=hall right-of living size 3000x9000 label "Entrance hall" uses hall
+    room id=wc at (7000,0) size 2000x3000 label "WC" uses wc
+    room id=utility right-of wc size 3000x3000 label "Utility" uses utility
+    room id=kitchen at (7000,3000) size 5000x6000 label "Kitchen / Dining" uses kitchen
+    walls from rooms exterior 200 partition 100
+
+    door id=front on hall.top at 1800 from hall.left width 1000 swing into hall
+    door between hall and living at 6500 from start width 900 swing into living
+    door between hall and wc at 1500 from start width 800 swing into wc
+    door between hall and kitchen at 4500 from start width 900 swing into kitchen
+    door between kitchen and utility at 1500 from start width 800 swing into utility
+    door glazed_sliding on living.bottom at 1500 from living.left width 2000
+    window on living.bottom at 3300 from living.left width 1000
+    door glazed_sliding on kitchen.bottom at 2500 from start width 2400
+    door on utility.right at 1500 from start width 900 swing inward
+
+    window on living.left at 2500 from start width 1800
+    window on living.left at 6500 from start width 1800
+    window on living.top width 1500
+    window on kitchen.right at 3000 from start width 1800
+    window on utility.top width 900
+    window on wc.top width 600
+
+    stair id=st at (4100,1100) size 1000x3300 dir up width 1000
+    furniture wc in wc anchor bottom flush
+    furniture basin in wc anchor top-right flush size 600x500
+    furniture fridge against kitchen.right offset 900 size 600x700
+    furniture counter against kitchen.right offset 1800 size 1200x600
+    furniture kitchen_sink against kitchen.right offset 3000 size 1200x600
+    furniture counter against kitchen.right offset 4050 size 900x600
+    furniture stove against kitchen.right offset 4800 size 600x600
+    furniture counter against kitchen.right offset 5500 size 800x600
+    furniture dining_table in kitchen anchor bottom-left inset 1300 size 1600x900
+    furniture washer in utility anchor top-right flush
+    furniture dryer in utility anchor top-left flush
+
+    # --- carport for two cars (west of the house) ---
+    outdoor driveway at (-7000,-7000) size 6200x7000 label "Driveway"
+    outdoor paving at (-7000,0) size 6200x6200 label "Carport (2 cars)"
+    column at (-6900,100) size 200x200
+    column at (-1100,100) size 200x200
+    column at (-6900,2950) size 200x200
+    column at (-1100,2950) size 200x200
+    column at (-6900,5900) size 200x200
+    column at (-1100,5900) size 200x200
+    outdoor paving at (4000,-7000) size 3000x6800 label "Front path"
+
+    # --- garden: terrace, pool, barbecue ---
+    outdoor deck at (-100,9100) size 12200x3500 label "Terrace"
+    outdoor paving at (-100,12600) size 12200x7400 label "Pool deck"
+    outdoor water at (1500,14000) size 9000x4500 label "Pool"
+    outdoor patio at (12900,9100) size 6000x5000 label "Barbecue area"
+    furniture bbq at (16500,9400) size 1500x600 label "BBQ"
+    furniture picnic_table at (14000,11000) size 2000x1600
+    furniture sofa in living anchor left flush size 900x2000 rotate 270
+    furniture coffee_table in living anchor left flush inset 1300 size 600x1000 rotate 270
+    outdoor lawn at (12900,14400) size 7800x7300 label "Lawn"
+    outdoor lawn at (-8800,6500) size 8500x15200 label "Lawn"
+    fence panel { (-9000,-7000) (21000,-7000) (21000,22000) (-9000,22000) close }
+  }
+
+  level 1 "First floor" height 2800 {
+    room id=bed1 at (0,0) size 4000x4500 label "Bedroom 1" uses bedroom
+    room id=landing polygon (4000,0) (7000,0) (7000,4000) (12000,4000) (12000,5700) (4000,5700) label "Landing" uses hall
+    room id=bed3 at (7000,0) size 5000x4000 label "Master bedroom" uses bedroom
+    room id=bed2 at (0,4500) size 4000x4500 label "Bedroom 2" uses bedroom
+    room id=office at (4000,5700) size 3000x3300 label "Office" uses office
+    room id=bed4 at (7000,5700) size 3000x3300 label "Bedroom 4" uses bedroom
+    room id=bath at (10000,5700) size 2000x3300 label "Bathroom" uses bath
+    walls from rooms exterior 200 partition 100
+
+    door between landing and bed1 at 650 from bed1.top width 800 swing into bed1
+    door between landing and bed3 at 1500 from bed3.left width 900 swing into bed3
+    door between landing and bed2 at 600 from bed2.top width 800 swing into bed2
+    door between landing and office at 1500 from office.left width 900 swing into office
+    door between landing and bed4 at 1500 from bed4.left width 900 swing into bed4
+    door between landing and bath at 1000 from bath.left width 800 swing into bath
+
+    window on bed1.left width 1500
+    window on bed1.top width 1500
+    window on bed2.left width 1500
+    window on bed2.bottom width 1500
+    window on office.bottom width 1500
+    window on bed3.top width 1800
+    window on bed3.right width 1200
+    window on bath.bottom width 900
+    window on bed4.bottom width 1500
+    window on landing.top width 1200
+    furniture bed in bed1 anchor bottom-right flush size 1500x2000 rotate 180
+    furniture wardrobe in bed1 anchor bottom-left flush size 1800x600 rotate 180
+    furniture bed in bed3 anchor left flush size 2000x1500 rotate 270
+    furniture wardrobe in bed3 anchor bottom-right flush size 1800x600 rotate 180
+    furniture bed in bed2 anchor top flush size 1500x2000 rotate 0
+    furniture wardrobe in bed2 anchor bottom-right flush size 600x1800 rotate 90
+    furniture desk in office anchor right flush size 700x1400 rotate 90
+    furniture office_chair in office anchor right flush inset 800 size 500x500 rotate 270
+    furniture bed in bed4 anchor bottom-right flush size 2000x1500 rotate 90
+    furniture wardrobe in bed4 anchor top-right flush size 600x1200 rotate 90
+
+    stair id=st at (4100,1100) size 1000x3300 dir down width 1000
+    furniture bathtub in bath anchor bottom flush size 1700x700
+    furniture wc in bath anchor left flush
+    furniture basin in bath anchor right flush size 500x600
+    void at (4100,1100) size 1000x3300 rail right bottom
+  }
+  title { project "Two-storey family house…" }
+}
