@@ -100,7 +100,7 @@ const PLAN_HASH = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 function commandFields(command: string): { explicit: string[]; inferred: string[] } | undefined {
   if (command === "GRID") return { explicit: ["LINES_X", "LINES_Y"], inferred: ["OUTER_DIMENSIONS", "OUTER_AREA", "PERIMETER", "TOTAL_AREA"] };
-  if (command === "STOREY") return { explicit: ["NAME", "LABEL", "HEIGHT"], inferred: ["ELEVATION", "AREA"] };
+  if (command === "STOREY") return { explicit: ["NAME", "LABEL", "HEIGHT", "BASEMENT"], inferred: ["ELEVATION", "AREA"] };
   if (command === "ROOF") return { explicit: ["OVER", "TYPE", "PITCH", "OVERHANG", "DOWN", "GABLES", "COVERS"], inferred: [] };
   if (command === "ROOM") return { explicit: ROOM_FIELDS, inferred: ROOM_INFERENCE };
   if (command === "TERRACE") return { explicit: TERRACE_FIELDS, inferred: ROOM_INFERENCE };
@@ -507,9 +507,12 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     const height = scalar(fields.HEIGHT);
     if (name === undefined || name.length === 0) invalid("NAME", "a nonempty string");
     if (fields.HEIGHT !== undefined && !height) invalid("HEIGHT", "a length such as 3m");
+    // BASEMENT=TRUE: a storey below the ground.
+    const basement = stringValue(fields.BASEMENT);
+    if (fields.BASEMENT !== undefined && basement !== "TRUE" && basement !== "FALSE") invalid("BASEMENT", "TRUE or FALSE");
     if (diagnostics.length > initialDiagnostics) return null;
     noteQuotedName(name!);
-    return { kind: "storey", name: name!, ...labelled, height, inferred, location };
+    return { kind: "storey", name: name!, ...labelled, height, ...(basement === "TRUE" ? { basement: true } : {}), inferred, location };
   }
 
   if (keyword === "ROOF") {

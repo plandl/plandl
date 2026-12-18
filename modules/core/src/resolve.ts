@@ -87,6 +87,8 @@ import { overlapArea } from "./analyze.js";
 import { placePlans, recordOuterBounds, rejectPlacementsWithStoreys } from "./compose.js";
 import type { ResolveOptions } from "./compose.js";
 import { CAR_DOOR_SPAN } from "./defaults.js";
+import { checkBasementOrder, resolveBasements } from "./basements.js";
+import { groundStorey } from "./storeys.js";
 
 const EPSILON = 1e-7;
 
@@ -2533,6 +2535,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
   // Assign every line to the STOREY block it follows. GRID, DEFAULT and BEARING apply to all storeys and come first.
   const storeyNames: string[] = [];
   const heights: number[] = [];
+  const basements: boolean[] = [];
   const storeyOf = new Map<Definition, number>();
   let current = -1;
   for (const definition of document.definitions) {
@@ -2541,6 +2544,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
         report(diagnostics, "DUPLICATE_STOREY", `Duplicate storey name: ${definition.name}.`, definition.location);
       }
       storeyNames.push(definition.name);
+      basements.push(definition.basement === true);
       heights.push(definition.height ? length(definition.height, `STOREY ${definition.name} HEIGHT`, diagnostics) : DEFAULT_STOREY_HEIGHT);
       current = storeyNames.length - 1;
       continue;
@@ -2555,6 +2559,10 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
       report(diagnostics, "GLOBAL_IN_STOREY", `${definition.kind.toUpperCase()} applies to every storey. Move it above the first STOREY line.`, definition.location);
     }
   }
+
+  // Basements come first, the deepest first; the first storey above them is the ground storey.
+  const groundIndex = Math.max(0, basements.indexOf(false));
+  checkBasementOrder(storeyDefinitions, diagnostics);
 
   // Names are unique across the whole building, so RoomName_SIDE and BETWEEN never need a storey prefix.
   // A stair keeps its name on both storeys it joins.
@@ -2583,8 +2591,8 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
       parts[index + 1]!.push({ definition, part: "TOP", from: storeyNames[index]!, to: storeyNames[index + 1]!, rise: heights[index]! });
     }
     // The plot is the ground the house stands on: its fence, gates and walkways belong with the first storey.
-    if ((definition.kind === "plot" || definition.kind === "gate" || definition.kind === "walkway") && (storeyOf.get(definition) ?? 0) > 0) {
-      report(diagnostics, "PLOT_NOT_ON_FIRST_STOREY", `${definition.kind.toUpperCase()} is on storey ${storeyNames[storeyOf.get(definition)!]}, but the plot is the ground the house stands on. Move this line under STOREY NAME=${storeyNames[0]}.`, definition.location);
+    if ((definition.kind === "plot" || definition.kind === "gate" || definition.kind === "walkway") && (storeyOf.get(definition) ?? groundIndex) !== groundIndex) {
+      report(diagnostics, "PLOT_NOT_ON_FIRST_STOREY", `${definition.kind.toUpperCase()} is on storey ${storeyNames[storeyOf.get(definition)!]}, but the plot is the ground the house stands on. Move this line under STOREY NAME=${storeyNames[groundIndex]}.`, definition.location);
     }
     if (definition.kind === "void" && storeyOf.get(definition) === 0) {
       report(diagnostics, "VOID_ON_FIRST_STOREY", `VOID ${definition.name} is on the first storey, so there is nothing below it to open onto. Put it on the storey above the double-height room.`, definition.location);
@@ -2627,7 +2635,8 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     connections: [],
     diagnostics
   };
-  let elevation = 0;
+  // The ground storey's floor is at 0, and the basements' below it.
+  let elevation = 0 - heights.slice(0, groundIndex).reduce((sum, height) => sum + height, 0);
   layouts.forEach((layout, index) => {
     const storey = storeyNames[index]!;
     const tag = <T extends { storey?: string }>(items: T[], target: T[]): void => {
@@ -2656,6 +2665,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
       ...(definition.label !== undefined ? { label: definition.label } : {}),
       height: heights[index]!,
       elevation,
+      ...(basements[index] ? { basement: true as const } : {}),
       area,
       location: definition.location
     };
@@ -2664,26 +2674,29 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
   });
   markDrops(plan);
   plan.totalArea = plan.storeys!.reduce((sum, storey) => sum + storey.area, 0);
-  if (first.plot) plan.plot = first.plot;
-  if (first.walkways) plan.walkways = first.walkways;
+  const ground = layouts[groundIndex]!;
+  if (ground.plot) plan.plot = ground.plot;
+  if (ground.walkways) plan.walkways = ground.walkways;
   measureHouse(plan);
+  if (!hasErrors(diagnostics)) resolveBasements(plan, diagnostics);
 
   if (!hasErrors(diagnostics)) analyzePlan(plan, document);
   return plan;
 }
 
 /**
- * Doors above the first storey with no floor outside: a Juliet balcony each, with a guard across it, so not a way in.
- * When the first storey itself has no way in from outside, it is taken for a basement, and the doors above it are the
+ * Doors above the ground storey with no floor outside: a Juliet balcony each, with a guard across it, so not a way in.
+ * When the ground storey itself has no way in from outside, it is taken for a basement, and the doors above it are the
  * entrances they were written as.
  */
 function markDrops(plan: ResolvedPlan): void {
-  const first = plan.storeys![0]!.name;
+  const first = groundStorey(plan)!.name;
+  const below = new Set(plan.storeys!.filter((storey) => storey.basement).map((storey) => storey.name));
   const grounds = new Set([OUTSIDE, ...plan.terraces.filter((terrace) => terrace.storey === first).map((terrace) => terrace.name)]);
   const entered = plan.connections.some((connection) => connection.storey === first && connection.rooms.some((name) => grounds.has(name)) && connection.rooms.some((name) => !grounds.has(name)));
   if (!entered) return;
   plan.connections = plan.connections.filter((connection) => {
-    if (connection.storey === first || connection.type !== "DOOR" || !connection.rooms.includes(OUTSIDE)) return true;
+    if (connection.storey === first || below.has(connection.storey!) || connection.type !== "DOOR" || !connection.rooms.includes(OUTSIDE)) return true;
     const doors = plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead && opening.storey === connection.storey && opening.location.line === connection.location.line);
     for (const door of doors) door.drop = true;
     return doors.length === 0;

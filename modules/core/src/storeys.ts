@@ -1,4 +1,4 @@
-import type { ResolvedPlan, ResolvedRoom } from "./types.js";
+import type { ResolvedPlan, ResolvedRoom, ResolvedStorey } from "./types.js";
 
 /** Every space on the plan: rooms, terraces, stairs (both parts) and voids. */
 export function allSpaces(plan: ResolvedPlan): ResolvedRoom[] {
@@ -11,6 +11,14 @@ export function storeyNames(plan: ResolvedPlan): string[] {
 }
 
 /**
+ * The ground storey: the first that is not a basement, whose floor is at elevation 0 and where the plot, the entrances
+ * and the outdoor terraces are. Undefined for a plan without STOREY.
+ */
+export function groundStorey(plan: { storeys?: ResolvedStorey[] }): ResolvedStorey | undefined {
+  return plan.storeys?.find((storey) => !storey.basement) ?? plan.storeys?.[0];
+}
+
+/**
  * One storey of a multi-storey plan as a plan of its own: its spaces, walls, openings, furniture and connections.
  * The grid, defaults and diagnostics are shared with the whole plan. A plan without storeys is returned unchanged.
  */
@@ -19,9 +27,9 @@ export function storeyPlan(plan: ResolvedPlan, storey: string): ResolvedPlan {
   const resolved = plan.storeys.find((candidate) => candidate.name === storey);
   if (!resolved) throw new Error(`Unknown storey ${storey}. Storeys: ${storeyNames(plan).join(", ")}.`);
   const on = <T extends { storey?: string }>(items: T[]): T[] => items.filter((item) => item.storey === storey);
-  // The plot and its walkways are the ground round the first storey.
+  // The plot and its walkways are the ground round the ground storey.
   const { plot, walkways, roofs, columns, ...shared } = plan;
-  const ground = plan.storeys[0]?.name === storey ? { ...(plot ? { plot } : {}), ...(walkways ? { walkways } : {}) } : {};
+  const ground = groundStorey(plan)?.name === storey ? { ...(plot ? { plot } : {}), ...(walkways ? { walkways } : {}) } : {};
   const roof = roofs ? on(roofs) : [];
   const standing = columns ? on(columns) : [];
   return {

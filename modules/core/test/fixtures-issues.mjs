@@ -17,6 +17,10 @@ const storeys = ({ stair = "STAIR NAME=Stair X=[1,2] Y=[0,1] UP=TOP", down = "OP
   "STOREY NAME=Upper HEIGHT=3m", upperRoom, up, ...upper);
 const site = (...lines) => plan("GRID LINES_X=[3m,5m,9m,14m] LINES_Y=[4m,10m,13m]", "PLOT NAME=Garden X=[0,4] Y=[0,3]", "ROOM NAME=Hall X=[1,3] Y=[1,2]", "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=1m AT=START", ...lines);
 const carport = (x, y, ...lines) => plan(`GRID LINES_X=[${x}] LINES_Y=[${y}]`, "TERRACE NAME=Port TYPE=CARPORT X=[0,1] Y=[0,1]", ...lines);
+// A basement under a one-room house: a store, and a stair up into the hall above.
+const basement = ({ height = "2.7m", below = [], above = [] } = {}) => plan("GRID LINES_X=[5m,6.2m] LINES_Y=[4m]",
+  `STOREY NAME=Basement HEIGHT=${height} BASEMENT=TRUE`, "ROOM NAME=Store X=[0,1] Y=[0,1]", "STAIR NAME=Stair X=[1,2] Y=[0,1] UP=TOP", "OPENING BETWEEN=[Store,Stair] WIDTH=900mm AT=START", ...below,
+  "STOREY NAME=Ground HEIGHT=3m", "ROOM NAME=Hall X=[0,1] Y=[0,1]", "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=LEFT WIDTH=900mm", "OPENING BETWEEN=[Hall,Stair] WIDTH=900mm AT=END", ...above);
 // A two-storey house with a bearing line down its middle.
 const columns = (ground, upper, stair = "STAIR NAME=Stair X=[0,2] Y=[2,3] UP=RIGHT") => plan("GRID LINES_X=[4m,8m] LINES_Y=[4m,8m,8500mm,9m]", "BEARING X=[1] Y=[3]", "STOREY NAME=Ground",
   "ROOM NAME=Open X=[0,2] Y=[0,2]", stair, "DOOR BETWEEN=[OUTSIDE,Open] SIDE=BOTTOM WIDTH=1m", "OPENING WALL=Open_TOP OFFSET=100mm WIDTH=900mm", ...ground, "STOREY NAME=Upper", ...upper);
@@ -93,6 +97,8 @@ export const PLACED = {
   STAIR_WRONG_END: storeys({ down: "OPENING BETWEEN=[Ground,Stair] WIDTH=900mm AT=END" }),
   STAIR_TOO_STEEP: storeys({ lines: "GRID LINES_X=[5m,6.2m] LINES_Y=[3m]" }),
   STAIR_TOO_NARROW: storeys({ lines: "GRID LINES_X=[5m,5.7m] LINES_Y=[5m]" }),
+  WINDOW_WELL_TOO_DEEP: basement({ height: "3.5m", below: ["WINDOW WALL=Store_BOTTOM OFFSET=1m WIDTH=1.2m"] }),
+  WINDOW_WELL_BLOCKED: basement({ below: ["WINDOW WALL=Store_BOTTOM OFFSET=500mm WIDTH=1m", "WINDOW WALL=Store_BOTTOM OFFSET=1.8m WIDTH=1m"] }),
   UNSUPPORTED_ROOM: storeys({ upper: ["ROOM NAME=Loose X=[2,3] Y=[0,1]", "DOOR BETWEEN=[Stair,Loose] WIDTH=800mm AT=END"] }),
   VOID_NOT_OVER_ROOM: storeys({ upper: ["VOID NAME=Open X=[2,3] Y=[0,1]"] }),
   BEARING_NOT_STACKED: columns([], ["ROOM NAME=West X=[0,1] Y=[0,2]", "ROOM NAME=East X=[1,2] Y=[0,2]", "DOOR BETWEEN=[East,West] WIDTH=800mm"]),

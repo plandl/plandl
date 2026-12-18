@@ -1,0 +1,128 @@
+// node --test modules/core/test/basements.test.mjs (after npm run build) — basements: STOREY BASEMENT=TRUE and window wells.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { parsePlan, resolvePlan } from "@plandl/core/internal";
+
+function resolve(source) {
+  const parsed = parsePlan(source);
+  return resolvePlan(parsed.document, parsed.diagnostics);
+}
+
+const codes = (plan, severity) => plan.diagnostics.filter((diagnostic) => diagnostic.severity === severity).map((diagnostic) => diagnostic.code);
+// The warnings basements bring or change; the test house leaves others, such as its share of circulation.
+const OURS = new Set(["WINDOW_WELL_TOO_DEEP", "WINDOW_WELL_BLOCKED", "STOREY_NOT_REACHED", "UNSUPPORTED_ROOM", "NO_WINDOW", "STAIR_WRONG_END", "STAIR_NOT_CONNECTED", "UNREACHABLE_ROOM"]);
+const ours = (plan) => codes(plan, "warning").filter((code) => OURS.has(code));
+const messages = (plan, code) => plan.diagnostics.filter((diagnostic) => diagnostic.code === code).map((diagnostic) => diagnostic.message);
+
+// A house 6.2m x 6m: a store and a stair below the ground, a hall and the stair's head above. The stair is entered across
+// its foot (bottom) and left across its head (top), from a strip of hall beside each end.
+const house = ({ storeys = ["STOREY NAME=Basement HEIGHT=2.7m BASEMENT=TRUE"], below = [], above = [], extra = [], ground = "STOREY NAME=Ground HEIGHT=3m" } = {}) => [
+  "VERSION 1.0",
+  "GRID LINES_X=[5m,6.2m] LINES_Y=[1m,5m,6m]",
+  ...storeys,
+  "ROOM NAME=Store X=[0,1] Y=[0,3]",
+  "ROOM NAME=Lobby TYPE=CIRCULATION X=[1,2] Y=[0,1]",
+  "STAIR NAME=Stair X=[1,2] Y=[1,2] UP=TOP",
+  "ROOM NAME=Nook X=[1,2] Y=[2,3]",
+  "DOOR BETWEEN=[Store,Lobby] WIDTH=800mm",
+  "DOOR BETWEEN=[Store,Nook] WIDTH=800mm",
+  "OPENING BETWEEN=[Lobby,Stair] WIDTH=900mm",
+  ...below,
+  ...extra,
+  ground,
+  "ROOM NAME=Hall TYPE=CIRCULATION X=[0,1] Y=[0,3]",
+  "ROOM NAME=Porch TYPE=CIRCULATION X=[1,2] Y=[0,1]",
+  "ROOM NAME=Landing TYPE=CIRCULATION X=[1,2] Y=[2,3]",
+  "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=LEFT WIDTH=900mm",
+  "OPENING BETWEEN=[Hall,Porch] WIDTH=900mm",
+  "OPENING BETWEEN=[Hall,Landing] WIDTH=900mm",
+  "OPENING BETWEEN=[Landing,Stair] WIDTH=900mm",
+  ...above
+].join("\n") + "\n";
+
+test("a basement sits below the ground storey, whose floor stays at 0", () => {
+  const plan = resolve(house());
+  assert.deepEqual(codes(plan, "error"), []);
+  assert.deepEqual(ours(plan), []);
+  assert.deepEqual(plan.storeys.map(({ name, elevation, basement }) => [name, elevation, basement]), [["Basement", -2700, true], ["Ground", 0, undefined]]);
+});
+
+test("two basements stack down from the ground storey", () => {
+  const plan = resolve(house({ storeys: ["STOREY NAME=Deep HEIGHT=2.5m BASEMENT=TRUE", "ROOM NAME=Vault X=[0,2] Y=[0,3]", "STOREY NAME=Basement HEIGHT=2.7m BASEMENT=TRUE"] }));
+  assert.deepEqual(codes(plan, "error"), []);
+  assert.deepEqual(plan.storeys.map(({ elevation }) => elevation), [-5200, -2700, 0]);
+  // Nobody can get to it: the message says where its stair goes.
+  assert.match(messages(plan, "STOREY_NOT_REACHED")[0], /Add a STAIR under STOREY NAME=Deep, rising to the storey above/);
+});
+
+test("basements come first, and a plan of basements only has no ground storey", () => {
+  const after = resolve(house({ ground: "STOREY NAME=Ground HEIGHT=3m", extra: [] }).replace("STOREY NAME=Ground HEIGHT=3m", "STOREY NAME=Ground HEIGHT=3m BASEMENT=TRUE").replace("STOREY NAME=Basement HEIGHT=2.7m BASEMENT=TRUE", "STOREY NAME=Basement HEIGHT=2.7m"));
+  assert.deepEqual(codes(after, "error"), ["BASEMENT_ORDER"]);
+  assert.match(messages(after, "BASEMENT_ORDER")[0], /comes after Basement, which is not below the ground/);
+  const only = resolve(house().replace("STOREY NAME=Ground HEIGHT=3m", "STOREY NAME=Ground HEIGHT=3m BASEMENT=TRUE"));
+  assert.ok(codes(only, "error").includes("BASEMENT_ORDER"));
+});
+
+test("a basement has no terrace, no way outside, and lies under the house", () => {
+  const terrace = resolve(house({ extra: ["TERRACE NAME=Sunken X=[0,1] Y=[0,1]"] }).replace("ROOM NAME=Store X=[0,1] Y=[0,3]", "ROOM NAME=Store X=[0,1] Y=[1,3]").replace("DOOR BETWEEN=[Store,Lobby] WIDTH=800mm", "DOOR BETWEEN=[Store,Nook] WIDTH=700mm AT=END"));
+  assert.ok(codes(terrace, "error").includes("BASEMENT_OUTDOORS"));
+  const door = resolve(house({ below: ["DOOR BETWEEN=[OUTSIDE,Store] SIDE=LEFT WIDTH=900mm"] }));
+  assert.deepEqual(codes(door, "error"), ["BASEMENT_OUTDOORS"]);
+  assert.match(messages(door, "BASEMENT_OUTDOORS")[0], /leads OUTSIDE from Basement, a basement below the ground/);
+  const past = resolve(house().replace("GRID LINES_X=[5m,6.2m]", "GRID LINES_X=[5m,6.2m,8m]").replace("ROOM NAME=Store X=[0,1] Y=[0,3]", "ROOM NAME=Store X=[0,1] Y=[0,3]\nROOM NAME=Cellar X=[2,3] Y=[0,3]"));
+  assert.deepEqual(codes(past, "error"), ["BASEMENT_PAST_HOUSE"]);
+  assert.match(messages(past, "BASEMENT_PAST_HOUSE")[0], /Cellar on Basement reaches past Ground above it, at X=\[2,3\] Y=\[0,1\]/);
+});
+
+test("a basement window gets a well outside it, as deep as its sill", () => {
+  const plan = resolve(house({ below: ["WINDOW WALL=Store_LEFT OFFSET=2m WIDTH=1.2m"] }));
+  assert.deepEqual(codes(plan, "error"), []);
+  assert.deepEqual(ours(plan), []);
+  const window = plan.openings.find((opening) => opening.type === "WINDOW");
+  // 1m out from the outer wall's face, 200mm past each end; its floor at the 1.1m sill, 1.35m below the ground.
+  const face = -window.faces.outside;
+  const xs = window.well.outline.map(({ x }) => x);
+  const ys = window.well.outline.map(({ y }) => y);
+  assert.deepEqual([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], [face - 1000, face, 1850, 3450]);
+  assert.equal(window.well.floor, -1600);
+  assert.equal(window.well.depth, 1350);
+  // The ground storey's windows have no well.
+  const upper = resolve(house({ above: ["WINDOW WALL=Hall_LEFT OFFSET=2.5m WIDTH=1.2m"] }));
+  assert.equal(upper.openings.find((opening) => opening.type === "WINDOW").well, undefined);
+});
+
+test("only the storey just below the ground storey has windows, each in a well out in the open", () => {
+  const deep = resolve(house({ storeys: ["STOREY NAME=Deep HEIGHT=2.5m BASEMENT=TRUE", "ROOM NAME=Vault X=[0,2] Y=[0,3]", "WINDOW WALL=Vault_LEFT OFFSET=1m WIDTH=1m", "STOREY NAME=Basement HEIGHT=2.7m BASEMENT=TRUE"] }));
+  assert.deepEqual(codes(deep, "error"), ["BASEMENT_WINDOW_TOO_DEEP"]);
+  assert.match(messages(deep, "BASEMENT_WINDOW_TOO_DEEP")[0], /only the storey just below Ground can have windows/);
+  // The house above reaches 1.8m further left than the basement: a well there would be under it.
+  const wider = house({ below: ["WINDOW WALL=Store_LEFT OFFSET=2m WIDTH=1.2m"] })
+    .replace("GRID LINES_X=[5m,6.2m]", "GRID LINES_X=[1.8m,6.8m,8m]")
+    .replace(/X=\[(\d),(\d)\]/g, (_, a, b) => `X=[${Number(a) + 1},${Number(b) + 1}]`)
+    .replace("ROOM NAME=Hall TYPE=CIRCULATION X=[1,2] Y=[0,3]", "ROOM NAME=Hall TYPE=CIRCULATION X=[0,2] Y=[0,3]");
+  const under = resolve(wider);
+  assert.deepEqual(codes(under, "error"), ["BASEMENT_WINDOW_UNDER_HOUSE"]);
+  assert.match(messages(under, "BASEMENT_WINDOW_UNDER_HOUSE")[0], /looks out under Hall on Ground/);
+});
+
+test("a well that runs into a terrace, or is too deep, is a warning that says what to change", () => {
+  const terrace = resolve(house({ below: ["WINDOW WALL=Store_LEFT OFFSET=2m WIDTH=1.2m"], above: ["TERRACE NAME=Patio X=[-1,0] Y=[0,3]"] }).replace("GRID LINES_X=[5m,6.2m]", "GRID LINES_X=[3m,8m,9.2m]").replace(/X=\[(-?\d),(\d)\]/g, (_, a, b) => `X=[${Number(a) + 1},${Number(b) + 1}]`).replace("DOOR BETWEEN=[OUTSIDE,Hall] SIDE=LEFT", "DOOR BETWEEN=[Patio,Hall]"));
+  assert.deepEqual(codes(terrace, "error"), []);
+  assert.match(messages(terrace, "WINDOW_WELL_BLOCKED")[0], /runs into the terrace Patio/);
+  const tall = resolve(house({ below: ["WINDOW WALL=Store_LEFT OFFSET=2m WIDTH=1.2m TALL=TRUE"] }));
+  assert.match(messages(tall, "WINDOW_WELL_TOO_DEEP")[0], /needs a well 2.45m deep, from the ground down to its foot .* Drop TALL/);
+});
+
+test("a ground storey over a basement stands on the ground, and a basement bedroom without a window is told why it needs one", () => {
+  // The hall reaches past the basement: no UNSUPPORTED_ROOM, which is for storeys above the ground storey.
+  const wide = resolve(house({ above: ["ROOM NAME=Wing X=[2,3] Y=[0,3]", "DOOR BETWEEN=[Wing,Porch] WIDTH=800mm"] }).replace("GRID LINES_X=[5m,6.2m]", "GRID LINES_X=[5m,6.2m,8m]"));
+  assert.deepEqual(codes(wide, "error"), []);
+  assert.ok(!codes(wide, "warning").includes("UNSUPPORTED_ROOM"));
+  const bedroom = resolve(house().replace("ROOM NAME=Store X=[0,1] Y=[0,3]", "ROOM NAME=Store TYPE=BEDROOM X=[0,1] Y=[0,3]\nBED WALL=Store_TOP OFFSET=1m WIDTH=1.4m"));
+  assert.match(messages(bedroom, "NO_WINDOW")[0], /in the basement it gets a window well outside\. A bedroom below the ground needs one most: with its well, it is the way out in a fire\./);
+});
+
+test("the plot is on the ground storey, not the basement", () => {
+  const plan = resolve(house({ below: ["PLOT NAME=Garden X=[0,2] Y=[0,3]"] }));
+  assert.match(messages(plan, "PLOT_NOT_ON_FIRST_STOREY")[0], /Move this line under STOREY NAME=Ground/);
+});
