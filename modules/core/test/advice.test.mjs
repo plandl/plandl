@@ -7,9 +7,13 @@ import { PLACED } from "./fixtures-issues.mjs";
 
 const at = (code, severity, line) => ({ code, message: code, severity, location: { line, column: 1 } });
 
-test("PRIVATE_THROUGH_DAY_ROOM is advice, and every advice code is a check's", () => {
-  const parsed = parsePlan(PLACED.PRIVATE_THROUGH_DAY_ROOM);
-  const plan = resolvePlan(parsed.document, parsed.diagnostics);
+test("PRIVATE_THROUGH_DAY_ROOM and BEDROOM_SMALL_FOR_BED are advice, and every advice code is a check's", () => {
+  const resolve = (source) => {
+    const parsed = parsePlan(source);
+    return resolvePlan(parsed.document, parsed.diagnostics);
+  };
+  assert.deepEqual(resolve(PLACED.BEDROOM_SMALL_FOR_BED).diagnostics.filter(({ code }) => code === "BEDROOM_SMALL_FOR_BED").map(({ severity }) => severity), ["advice"]);
+  const plan = resolve(PLACED.PRIVATE_THROUGH_DAY_ROOM);
   assert.deepEqual(plan.diagnostics.map(({ code, severity }) => [code, severity]), [["PRIVATE_THROUGH_DAY_ROOM", "advice"]]);
   // Placed by its line, as a warning is.
   assert.ok(plan.diagnostics[0].place);

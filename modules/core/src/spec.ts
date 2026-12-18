@@ -10,7 +10,6 @@ import {
   COFFEE_TABLE,
   COFFEE_TABLE_GAP,
   DOUBLE_BED_WIDTH,
-  BEDROOM_SIZES,
   BEDROOM_SOURCE,
   BIDET,
   BIDET_SOURCE,
@@ -146,7 +145,7 @@ const roomRules = (types: readonly RoomType[]): string => types.map((type) => {
     const parts = [minimum.area > 0 ? `${minimum.area / 1e6}sqm` : "", `${minimum.width / 1000}m wide`, minimum.length ? `${minimum.length / 1000}m long` : ""].filter(Boolean);
     rules.push(`at least ${parts.join(" and ")}`);
   }
-  if (type === "BEDROOM") rules.push(`with a BED ${DOUBLE_BED_WIDTH}mm+ wide, or two beds, ${BEDROOM_SIZES.double.area / 1e6}sqm and ${BEDROOM_SIZES.double.width / 1000}m wide, one of them ${BEDROOM_SIZES.double.main / 1000}m`);
+  if (type === "BEDROOM") rules.push("with a double bed, see BEDROOM_SMALL_FOR_BED");
   if (type === "SAUNA") rules.push("no window; its doors open outward; a SHOWER in a space next to it");
   if (type === "GARAGE") rules.push(`a garage door (DOOR TYPE=SECTIONAL|ROLLER|TILT) to the outside, at least ${GARAGE_DOOR_MIN_WIDTH}mm wide`);
   if (type === "CIRCULATION") rules.push(`counts toward the circulation share (warning above ${Math.round(CIRCULATION_LIMIT * 100)}%)`);
