@@ -44,7 +44,7 @@ test("a warning without a mark says why, and a plan without warnings says so", (
   assert.ok(plandl("compile", file("entrance.plandl", UNPLACED.NO_ENTRANCE), "--issues").lines.some((line) => /NO_ENTRANCE .*\(no mark: it is about no single place\)$/.test(line)));
   const upstairs = plandl("compile", file("storeys.plandl", PLACED.UNSUPPORTED_ROOM), "--issues", "--storey", "Ground1").lines;
   assert.ok(upstairs.some((line) => /UNSUPPORTED_ROOM .*\(no mark here: it is on storey Upper\)$/.test(line)));
-  assert.match(plandl("compile", "examples/chat-flat.plandl", "--issues").stderr, /no warnings to mark/);
+  assert.match(plandl("compile", "examples/chat-flat.plandl", "--issues").stderr, /no warnings or advice to mark/);
 });
 
 test("turned, the warnings are still those of the plan as written", () => {
@@ -109,4 +109,33 @@ test("compile -o - writes the SVG to standard output", () => {
   const { status, stdout } = plandl("compile", file("dash.plandl", PLACED.FURNITURE_OVERLAP), "-o", "-");
   assert.equal(status, 0);
   assert.match(stdout, /^<svg/);
+});
+
+test("advice is listed after the warnings, counted apart, marked in blue after them, and never fails --strict", () => {
+  const path = file("advice.plandl", PLACED.PRIVATE_THROUGH_DAY_ROOM);
+  const checked = plandl("check", path, "--strict", "--quiet");
+  assert.equal(checked.status, 0);
+  const [summary, line] = checked.stdout.trim().split("\n");
+  assert.equal(summary, `${path}: valid, 1 piece of advice`);
+  assert.match(line, /:6:1: advice PRIVATE_THROUGH_DAY_ROOM Every way from the front door to Bed2 goes through Living/);
+  const json = JSON.parse(plandl("check", path, "--json").stdout);
+  assert.deepEqual([json.warnings, json.advice, json.problems], [0, 1, 0]);
+  assert.deepEqual(json.diagnostics.map(({ severity, number }) => [severity, number]), [["advice", 1]]);
+  const marked = plandl("compile", path, "--issues");
+  assert.match(marked.stdout, /<g class="plandl-issue-badge" data-issue="1" data-code="PRIVATE_THROUGH_DAY_ROOM" data-severity="advice">.*<circle [^>]*fill="#3b6fb6"/);
+
+  // With a warning too: the warning first, then the advice; --strict fails on the warning.
+  const both = file("both.plandl", PLACED.PRIVATE_THROUGH_DAY_ROOM.replace("Bed2_RIGHT OFFSET=1m WIDTH=900mm", "Bed2_RIGHT OFFSET=1m WIDTH=1600mm"));
+  const strict = plandl("check", both, "--strict", "--quiet");
+  assert.equal(strict.status, 1);
+  const lines = strict.stdout.trim().split("\n");
+  assert.equal(lines[0], `${both}: valid, 1 warning, 1 piece of advice`);
+  assert.deepEqual(lines.slice(1).map((text) => text.split(" ").slice(1, 3).join(" ")), ["warning ROOM_TOO_SMALL", "advice PRIVATE_THROUGH_DAY_ROOM"]);
+  const issues = plandl("compile", both, "--issues").lines;
+  assert.match(issues[0], /^1\. .* warning ROOM_TOO_SMALL/);
+  assert.match(issues[1], /^2\. .* advice PRIVATE_THROUGH_DAY_ROOM/);
+  const numbered = JSON.parse(plandl("check", both, "--json").stdout);
+  // One room, one line: still two problems, as one fails --strict and the other does not.
+  assert.deepEqual(numbered.diagnostics.map(({ severity, number, problem }) => [severity, number, problem]), [["warning", 1, 1], ["advice", 2, 2]]);
+  assert.equal(numbered.problems, 1);
 });

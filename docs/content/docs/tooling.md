@@ -57,9 +57,9 @@ plandl version
 
 In this repository, invoke the CLI with `node modules/cli/dist/cli.js` after `npm run build`.
 
-`check` validates the plan, prints its [warnings](../checks/), and ends with a table of rooms, areas, and access. `--strict` makes warnings fail the command; `--quiet` omits the table; `--units us` gives the table's sizes in feet and inches and its areas in square feet (diagnostics stay metric, like the source they point at); `--json` returns the diagnostics and the summary as data, with [where each warning is](#where-a-warning-is). When several warnings are about one thing, the summary line counts the places as well, as in `valid, 6 warnings in 5 places`: fix one place and its warnings go together. `lint` is another name for `check`. Diagnostics read `file:line:column: error|warning CODE message`, in source order, and name the closest match for a misspelt room, wall, or command.
+`check` validates the plan, prints its [warnings](../checks/), then its advice, and ends with a table of rooms, areas, and access. Advice is a matter of judgement, counted apart from the warnings (`valid, 3 warnings in 3 places, 1 piece of advice`). `--strict` makes warnings fail the command, never advice; `--quiet` omits the table; `--units us` gives the table's sizes in feet and inches and its areas in square feet (diagnostics stay metric, like the source they point at); `--json` returns the diagnostics and the summary as data, with [where each warning is](#where-a-warning-is). When several warnings are about one thing, the summary line counts the places as well, as in `valid, 6 warnings in 5 places`: fix one place and its warnings go together. `lint` is another name for `check`. Diagnostics read `file:line:column: error|warning|advice CODE message`, in source order (the advice after the warnings), and name the closest match for a misspelt room, wall, or command.
 
-Every command exits with `0` on success, `1` when the plan has errors (for `check --strict`, also warnings) or `publish` could not store it, and `2` for bad arguments or a file that cannot be read.
+Every command exits with `0` on success, `1` when the plan has errors (for `check --strict`, also warnings, but not advice) or `publish` could not store it, and `2` for bad arguments or a file that cannot be read.
 
 `png` draws the same picture as `compile` and rasterizes it with [resvg](https://github.com/linebender/resvg). It takes every drawing option of `compile` and writes `<file>.png` beside the plan, or the file given with `-o` (`-o -` writes to standard output). The image is 1600 pixels wide unless `--width` sets another width, or `--scale` multiplies the SVG's own 1200 pixels. Text is set in a bundled subset of Roboto (Apache License 2.0), so the image is the same on every machine whatever fonts it has; system fonts are loaded only for characters Roboto lacks, such as Chinese or Japanese labels.
 
@@ -75,7 +75,7 @@ Every command exits with `0` on success, `1` when the plan has errors (for `chec
 
 ### Where a warning is
 
-`png --issues` and `compile --issues` draw the warnings of `check` on the plan, in red, each with a number, and print the list with the same numbers on standard error, so an SVG on standard output stays whole:
+`png --issues` and `compile --issues` draw the warnings of `check` on the plan, in red, each with a number, then its advice, in a quieter blue, and print the list with the same numbers on standard error, so an SVG on standard output stays whole:
 
 ```console
 $ plandl png house.plandl --issues
@@ -95,9 +95,9 @@ In `check --json`, such a warning has a `place`, in millimetres from the grid's 
 }
 ```
 
-`storey` is there when the plan has storeys, and `areas` and `outlines` when there are any. The diagnostics come in source order. Each warning has its `number`, the one its mark has on the drawing, and its `problem`: warnings about the same line, or whose places overlap on the same storey, share a problem, numbered from 1 in the same order, and the top-level `problems` counts them. Of a plan with errors, the errors are numbered, as `--issues` marks them. Each is a ring of points. A ring that runs clockwise is a hole in the one round it, and an outline of two points is a line, such as an unused grid line. In `@plandl/svg`, the same marks are `renderSvg(plan, { issues })`, numbered by each warning's position in the list you pass.
+`storey` is there when the plan has storeys, and `areas` and `outlines` when there are any. The diagnostics come as `check` prints them: the warnings, then the advice, each in source order, each with its `severity`. Each has its `number`, the one its mark has on the drawing, and its `problem`: warnings about the same line, or whose places overlap on the same storey, share a problem, numbered from 1 in the same order, and the top-level `problems` counts the warnings' problems; advice is never one problem with a warning. `warnings` and `advice` count each. Of a plan with errors, the errors are numbered, as `--issues` marks them. Each is a ring of points. A ring that runs clockwise is a hole in the one round it, and an outline of two points is a line, such as an unused grid line. In `@plandl/svg`, the same marks are `renderSvg(plan, { issues })`, numbered by each warning's position in the list you pass.
 
-The [playground](../../#try-plandl) marks the warnings as you type. Point at a warning in the list, or press it, to bring its mark forward. The **Issues** icon under the plan turns the marks off.
+The [playground](../../#try-plandl) marks the warnings and advice as you type. Point at a warning in the list, or press it, to bring its mark forward. The **Issues** icon under the plan turns the marks off.
 
 ## Converting plan images
 

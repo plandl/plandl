@@ -140,6 +140,12 @@
   color: var(--color-warning);
 }
 
+/* Advice is a matter of judgement: quieter than a warning, in the blue of its mark. */
+#plandl-status[data-state="advice"],
+#plandl-diagnostics li[data-severity="advice"] {
+  color: var(--color-ink-2);
+}
+
 #plandl-diagnostics {
   margin: var(--space-xs) 0 0;
   padding-left: var(--space-lg);
@@ -150,14 +156,15 @@
   margin-top: var(--space-2xs);
 }
 
-/* A warning stands beside the number its mark has on the plan, in the mark's red (modules/renderer/src/issues.ts). Without
+/* A warning stands beside the number its mark has on the plan, in the mark's red, advice in its blue (modules/renderer/src/issues.ts). Without
    a mark (about no single place, Issues off, or in 3D) the number is a plain outline. */
-#plandl-diagnostics:has(li[data-severity="warning"]) {
+#plandl-diagnostics:has(li[data-severity="warning"], li[data-severity="advice"]) {
   padding-left: 0;
   list-style: none;
 }
 
-#plandl-diagnostics li[data-severity="warning"] {
+#plandl-diagnostics li[data-severity="warning"],
+#plandl-diagnostics li[data-severity="advice"] {
   display: flex;
   align-items: flex-start;
   gap: var(--space-xs);
@@ -195,6 +202,16 @@ button.plandl-issue-number {
   background: #e02424;
   color: #fff;
   cursor: pointer;
+}
+
+li[data-severity="advice"] button.plandl-issue-number {
+  border-color: #3b6fb6;
+  background: #3b6fb6;
+}
+
+#plandl-diagnostics li[data-severity="advice"].is-current,
+#plandl-diagnostics li[data-severity="advice"]:has(button[aria-pressed="true"]) {
+  background: color-mix(in oklch, #3b6fb6 11%, transparent);
 }
 
 button.plandl-issue-number:focus-visible {

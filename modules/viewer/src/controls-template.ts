@@ -40,7 +40,7 @@ export interface ControlsChoice {
 
 /** The controls of the playground, which also marks the plan's warnings. The viewers have no such control. */
 export interface PlaygroundChoice extends ControlsChoice {
-  /** The Issues icon, which marks the warnings on the drawing; only shown when set to true. */
+  /** The Issues icon, which marks the warnings and advice on the drawing; only shown when set to true. */
   issues?: boolean;
 }
 
@@ -74,7 +74,7 @@ export function controlsMarkup(choice: PlaygroundChoice = {}, gridLabels: "numbe
           ${chip("plandl-grid-toggle", "Grid", `${gridTitle}; remembered on this site`, GRID_ICON, true)}
           ${chip("plandl-label-toggle", "Labels", "Room names and areas", '<b aria-hidden="true">Aa</b>', true)}
           ${chip("plandl-clearance-toggle", "Clearances", "Clearances: the clear floor furniture, doors and windows need", CLEARANCES_ICON, false)}${choice.issues ? `
-          ${chip("plandl-issues-toggle", "Issues", "Issues: where each warning is, with its number; remembered on this site", ISSUES_ICON, true)}` : ""}
+          ${chip("plandl-issues-toggle", "Issues", "Issues: where each warning and piece of advice is, with its number; remembered on this site", ISSUES_ICON, true)}` : ""}
         </span>
         <details class="plandl-more">
           <summary class="plandl-tool" title="${moreTitle}">${MORE_ICON}<span class="plandl-word">More</span></summary>

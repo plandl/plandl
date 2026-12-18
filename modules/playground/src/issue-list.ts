@@ -1,6 +1,6 @@
 import type { Diagnostic } from "@plandl/core/internal";
 
-// The list under the plan. A warning has the number its mark has on the drawing (renderSvg's `issues`), on a button, so
+// The list under the plan: the warnings, then the advice. A warning or piece of advice has the number its mark has on the drawing (renderSvg's `issues`), on a button, so
 // the keyboard reaches it. Pointing at a warning or focusing its number brings its mark forward while the others fade;
 // pressing it keeps it so until it is pressed again, another is, or Escape is. A warning whose mark is on a storey that
 // is not drawn shows that storey when pressed. One about no single place has a plain number. Styles: playground.css.
@@ -52,7 +52,7 @@ export class IssueList {
 
   private item(warning: Diagnostic, index: number, marked: boolean): HTMLLIElement {
     const item = document.createElement("li");
-    item.dataset.severity = "warning";
+    item.dataset.severity = warning.severity;
     const text = document.createElement("span");
     text.id = `plandl-issue-text-${index + 1}`;
     text.textContent = textOf(warning);
@@ -68,7 +68,7 @@ export class IssueList {
     number.type = "button";
     number.className = "plandl-issue-number";
     number.textContent = String(index + 1);
-    number.setAttribute("aria-label", `Show warning ${index + 1} on the plan`);
+    number.setAttribute("aria-label", `Show ${warning.severity === "advice" ? "advice" : "warning"} ${index + 1} on the plan`);
     number.setAttribute("aria-describedby", text.id);
     item.append(number, text);
     const point = (at: number | undefined): void => {

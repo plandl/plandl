@@ -5,9 +5,16 @@ import type { Frame } from "./frame.js";
 
 // The marks of renderSvg's `issues` option: where each diagnostic is (Diagnostic.place), in red, with its number. An
 // area is filled, a thing at fault has a dashed outline, and a round badge beside them carries the number the
-// diagnostic has in the list, counted from 1. Drawn over everything else; nothing under them changes.
+// diagnostic has in the list, counted from 1. Drawn over everything else; nothing under them changes. Advice is marked
+// more quietly than a warning: in blue, its area paler and its outline thinner.
 
 const RED = "#e02424";
+const BLUE = "#3b6fb6";
+
+/** How a mark is drawn: its colour, how opaque its area is and how wide its outline. */
+function inkOf(diagnostic: Diagnostic): { colour: string; fill: number; outline: number } {
+  return diagnostic.severity === "advice" ? { colour: BLUE, fill: 0.22, outline: 0.7 } : { colour: RED, fill: 0.38, outline: 1 };
+}
 
 /** The sizes of the marks, as shares of the badge's radius. */
 const STROKE = { area: 0.19, outline: 0.24, dash: 0.67, gap: 0.42, ring: 0.18, leader: 0.12 };
@@ -178,12 +185,13 @@ export function drawIssues(plan: ResolvedPlan, marks: readonly Mark[], frame: Fr
   const spaces = allSpaces(plan).filter((space) => space.type !== "VOID").map(spaceOutline);
   for (const mark of marks) {
     const { number, diagnostic, areas, outlines } = mark;
-    const open = `data-issue="${number}" data-code="${escapeXml(diagnostic.code)}"`;
+    const open = `data-issue="${number}" data-code="${escapeXml(diagnostic.code)}" data-severity="${escapeXml(diagnostic.severity)}"`;
+    const ink = inkOf(diagnostic);
     const title = `<title>${number}. ${escapeXml(`${diagnostic.code} ${diagnostic.message}`)}</title>`;
     shapes.push([
       `<g class="plandl-issue" ${open}>${title}`,
-      outlines.length > 0 ? `<path class="plandl-issue-outline" d="${pathOf(outlines, frame)}" fill="none" stroke="${RED}" stroke-width="${size(STROKE.outline)}" stroke-dasharray="${size(STROKE.dash)} ${size(STROKE.gap)}"/>` : "",
-      areas.length > 0 ? `<path class="plandl-issue-area" d="${pathOf(areas, frame)}" fill="${RED}" fill-opacity="0.38" stroke="${RED}" stroke-width="${size(STROKE.area)}" stroke-linejoin="round"/>` : "",
+      outlines.length > 0 ? `<path class="plandl-issue-outline" d="${pathOf(outlines, frame)}" fill="none" stroke="${ink.colour}" stroke-width="${size(STROKE.outline * ink.outline)}" stroke-dasharray="${size(STROKE.dash)} ${size(STROKE.gap)}"/>` : "",
+      areas.length > 0 ? `<path class="plandl-issue-area" d="${pathOf(areas, frame)}" fill="${ink.colour}" fill-opacity="${ink.fill}" stroke="${ink.colour}" stroke-width="${size(STROKE.area * ink.outline)}" stroke-linejoin="round"/>` : "",
       "</g>"
     ].join(""));
 
@@ -232,9 +240,9 @@ export function drawIssues(plan: ResolvedPlan, marks: readonly Mark[], frame: Fr
     badges.push([
       `<g class="plandl-issue-badge" ${open}>${title}`,
       distance > radius * 1.7
-        ? `<line x1="${format(centre.x)}" y1="${format(centre.y)}" x2="${format(edge.x)}" y2="${format(edge.y)}" stroke="${RED}" stroke-width="${size(STROKE.leader)}"/>`
+        ? `<line x1="${format(centre.x)}" y1="${format(centre.y)}" x2="${format(edge.x)}" y2="${format(edge.y)}" stroke="${ink.colour}" stroke-width="${size(STROKE.leader)}"/>`
         : "",
-      `<circle cx="${format(centre.x)}" cy="${format(centre.y)}" r="${format(radius)}" fill="${RED}" stroke="white" stroke-width="${size(STROKE.ring)}"/>`,
+      `<circle cx="${format(centre.x)}" cy="${format(centre.y)}" r="${format(radius)}" fill="${ink.colour}" stroke="white" stroke-width="${size(STROKE.ring)}"/>`,
       `<text x="${format(centre.x)}" y="${format(centre.y + radius * (digits > 2 ? 0.33 : 0.45))}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="${size(digits > 2 ? 0.92 : digits > 1 ? 1.15 : 1.27)}" font-weight="700" fill="white">${number}</text>`,
       "</g>"
     ].join(""));

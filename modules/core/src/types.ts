@@ -5,10 +5,13 @@ export interface SourceLocation {
   column: number;
 }
 
+export type Severity = "error" | "warning" | "advice";
+
 export interface Diagnostic {
   code: string;
   message: string;
-  severity: "error" | "warning";
+  /** An error makes the plan invalid; a warning is what an architect would redline; advice is a matter of judgement, which check --strict never fails on. */
+  severity: Severity;
   location?: SourceLocation;
   /** Where on the plan a warning is. Omitted for one about the whole plan or a whole storey, and for errors. */
   place?: DiagnosticPlace;

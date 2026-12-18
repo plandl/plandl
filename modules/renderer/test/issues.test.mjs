@@ -1,7 +1,7 @@
 // node --test modules/renderer/test/*.test.mjs (after npm run build) — renderSvg's `issues`: numbered red marks on the plan.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { diagnosticsByLine, orientDiagnostic, orientSource, parsePlan, resolvePlan } from "@plandl/core/internal";
+import { issuesOf, orientDiagnostic, orientSource, parsePlan, resolvePlan } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 import { PLACED, UNPLACED } from "../../core/test/fixtures-issues.mjs";
 
@@ -10,7 +10,8 @@ function resolve(source) {
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 
-const warningsOf = (plan) => diagnosticsByLine(plan.diagnostics.filter(({ severity }) => severity === "warning"));
+// The warnings, then the advice, as check numbers them.
+const warningsOf = (plan) => issuesOf(plan.diagnostics);
 const numbers = (svg, kind) => [...svg.matchAll(new RegExp(`<g class="${kind}" data-issue="(\\d+)"`, "g"))].map(([, number]) => Number(number));
 
 /** The badges' circles, each with the group of its storey's marks it is in. */
@@ -89,4 +90,19 @@ test("an issue without a place keeps its number and has no mark; text in a messa
   assert.ok(svg.includes("<title>2. NO_WINDOW &quot;A&quot; &lt; B &amp; C</title>"));
   assert.equal(renderSvg(plan, { issues: [unplaced] }), renderSvg(plan));
   assert.equal(renderSvg(plan, { issues: [] }), renderSvg(plan));
+});
+
+test("advice is marked more quietly than a warning: blue, a paler area and a thinner outline", () => {
+  const warning = { code: "W", message: "w", severity: "warning", place: { areas: [[{ x: 500, y: 500 }, { x: 1500, y: 500 }, { x: 1500, y: 1500 }, { x: 500, y: 1500 }]] } };
+  const advice = { ...warning, code: "A", severity: "advice" };
+  const plan = resolve(PLACED.PRIVATE_THROUGH_DAY_ROOM);
+  const svg = renderSvg(plan, { issues: [warning, advice] });
+  const area = (number) => svg.match(new RegExp(`<g class="plandl-issue" data-issue="${number}"[^>]*><title>[^<]*</title><path class="plandl-issue-area"[^>]*fill="([^"]+)" fill-opacity="([^"]+)" stroke="[^"]+" stroke-width="([^"]+)"`)).slice(1);
+  const [red, redOpacity, redWidth] = area(1);
+  const [blue, blueOpacity, blueWidth] = area(2);
+  assert.equal(red, "#e02424");
+  assert.equal(blue, "#3b6fb6");
+  assert.ok(Number(blueOpacity) < Number(redOpacity));
+  assert.ok(Number(blueWidth) < Number(redWidth));
+  assert.match(svg, /<g class="plandl-issue-badge" data-issue="2" data-code="A" data-severity="advice">/);
 });

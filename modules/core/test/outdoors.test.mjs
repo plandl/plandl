@@ -50,9 +50,9 @@ test("an indoor pool needs no terrace", () => {
     "POOL WALL=Hall_TOP OFFSET=2m WIDTH=6m DEPTH=3m")), []);
 });
 
-test("a barbecue on the terrace near the house is told how much further to move it", () => {
+test("a barbecue on the terrace near the house is told where to move it", () => {
   assert.deepEqual(warnings("BARBECUE_NEAR_HOUSE", garden("BARBECUE WALL=Terrace_BOTTOM OFFSET=4m PADDING=600mm WIDTH=1.4m")), [
-    "The barbecue on Terrace stands 0.6m from the outer wall of Hall, and 2.77m from the door between Terrace and Hall: its smoke blows in at the windows and doors, and its heat reaches the wall. Move it 2.4m further from the house, 3m from its walls (fire services ask 10ft)."
+    "The barbecue on Terrace stands 0.6m from the outer wall of Hall, and 2.77m from the door between Terrace and Hall: its smoke blows in at the windows and doors, and its heat reaches the wall. Move it 3m from the house's walls (fire services ask 10ft): PADDING=3000mm or OFFSET=9570mm."
   ]);
   assert.deepEqual(warnings("BARBECUE_NEAR_HOUSE", garden("BARBECUE WALL=Terrace_BOTTOM OFFSET=4m PADDING=3m WIDTH=1.4m")), []);
 });
