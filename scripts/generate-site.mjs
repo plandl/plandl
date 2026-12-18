@@ -6,7 +6,7 @@ import { checkImageReferences, resetImages, writeBlogImages, writeExampleImage }
 import { PLANDL_ADDONS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_MAIN, PLANDL_SPEC, SPEC_SECTIONS, resolvePlan } from "@plandl/core/internal";
 import { highlightGrammar, parsePlan, placementOptions } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
-import { asReadDirectory, editorUrl, examples, planBytes, planId, readStoredIds, sitePlans, stepsDirectory } from "./plandl-com.mjs";
+import { asReadDirectory, asWrittenDirectory, editorUrl, examples, planBytes, planId, readStoredIds, sitePlans, stepsDirectory } from "./plandl-com.mjs";
 
 const cli = "modules/cli/dist/cli.js";
 const outputDirectory = "docs/static/examples";
@@ -127,17 +127,19 @@ for (const file of readdirSync(stepsDirectory).filter((name) => name.endsWith(".
 // The step-by-step page's social preview is the finished house, its last step.
 writeExampleImage("step-by-step", `${stepsDirectory}/${previousFile}`, `${stepsOutput}/${previousFile.replace(/\.plandl$/, "")}.svg`);
 
-// Plans as AI models read them from pictures (examples/as-read), shown in blog reviews as they were written: they may
-// have warnings, which their Check tab lists.
-const asReadOutput = `${outputDirectory}/as-read`;
-mkdirSync(asReadOutput, { recursive: true });
-for (const file of readdirSync(asReadDirectory).filter((name) => name.endsWith(".plandl")).sort()) {
-  const name = file.replace(/\.plandl$/, "");
-  const source = `${asReadDirectory}/${file}`;
-  checkAndCompile(source, `${asReadOutput}/${name}.svg`, { strict: false });
-  copyFileSync(source, `${asReadOutput}/${file}`);
-  writeInferredAndCheck(source, `${asReadOutput}/${name}`);
-  writeViewSvg(source, `${asReadOutput}/${name}`);
+// Plans as AI models read them from pictures (examples/as-read) or wrote them from a brief (examples/as-written), shown
+// in blog reviews and benchmarks as they were written: they may have warnings, which their Check tab lists.
+for (const [directory, folder] of [[asReadDirectory, "as-read"], [asWrittenDirectory, "as-written"]]) {
+  const output = `${outputDirectory}/${folder}`;
+  mkdirSync(output, { recursive: true });
+  for (const file of readdirSync(directory).filter((name) => name.endsWith(".plandl")).sort()) {
+    const name = file.replace(/\.plandl$/, "");
+    const source = `${directory}/${file}`;
+    checkAndCompile(source, `${output}/${name}.svg`, { strict: false });
+    copyFileSync(source, `${output}/${file}`);
+    writeInferredAndCheck(source, `${output}/${name}`);
+    writeViewSvg(source, `${output}/${name}`);
+  }
 }
 
 // Every blog post's social preview, from its plate; then every page's images front matter must name a file that exists.

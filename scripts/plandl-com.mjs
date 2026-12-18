@@ -31,6 +31,8 @@ export const examples = [
 export const stepsDirectory = "examples/step-by-step";
 // Plans as AI models read them from pictures, shown as they were written, warnings and all (the blog's reviews).
 export const asReadDirectory = "examples/as-read";
+// Plans AI agents wrote from a brief, shown as they were written, warnings and all (the blog's benchmarks).
+export const asWrittenDirectory = "examples/as-written";
 
 /**
  * Every plan the site shows, and every plan those place by hash: { name, path }. A shown plan is named as plandl-view
@@ -44,7 +46,9 @@ export function sitePlans() {
     ...examples.map((name) => ({ name, path: `examples/${name}.plandl` })),
     ...steps.map((file) => ({ name: `step-by-step/${file.replace(/\.plandl$/, "")}`, path: `${stepsDirectory}/${file}` })),
     ...readdirSync(asReadDirectory).filter((file) => file.endsWith(".plandl")).sort()
-      .map((file) => ({ name: `as-read/${file.replace(/\.plandl$/, "")}`, path: `${asReadDirectory}/${file}` }))
+      .map((file) => ({ name: `as-read/${file.replace(/\.plandl$/, "")}`, path: `${asReadDirectory}/${file}` })),
+    ...readdirSync(asWrittenDirectory).filter((file) => file.endsWith(".plandl")).sort()
+      .map((file) => ({ name: `as-written/${file.replace(/\.plandl$/, "")}`, path: `${asWrittenDirectory}/${file}` }))
   ];
   const plans = [];
   const added = new Set();

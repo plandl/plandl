@@ -1,0 +1,101 @@
+# Two-storey house, 10 x 10 m outside, 400 mm outer walls.
+# Rooms are drawn to wall centrelines: the 9600 x 9600 room grid plus half of
+# the 400 mm exterior wall on each side gives 10000 x 10000 mm outside.
+plan "Two-storey house" {
+  units mm
+  grid 50
+  paper A3 landscape
+  north up
+  height 3000  # assumed storey height (not in the brief); lets the stair checks run
+  dims auto all
+
+  level 0 "Ground floor" {
+    room id=living at (0,0) size 5600x4200 label "Living" uses living
+    room id=kitchen at (5600,0) size 4000x7100 label "Kitchen / Dining" uses kitchen dining
+    room id=hall0 at (3200,4200) size 2400x5400 label "Hall" uses hall
+    room id=snug polygon (0,4200) (3200,4200) (3200,7800) (1400,7800) (1400,9600) (0,9600) label "Snug / playroom" uses living
+    room id=wc at (1400,7800) size 1800x1800 label "WC" uses wc
+    room id=pantry at (5600,7100) size 1500x2500 label "Pantry" uses storage
+    room id=utility at (7100,7100) size 2500x2500 label "Utility" uses utility
+
+    walls from rooms exterior 400 partition 100
+
+    stair id=st at (4550,4400) size 1000x3600 dir up
+
+    door on hall0.bottom at 800 from start width 1000 swing into hall0
+    door between hall0 and living at 800 from start width 900 swing into living
+    door between hall0 and snug at 800 from snug.top width 800 swing into snug
+    door between hall0 and wc at 900 from start width 800 hinge right swing into wc
+    door between living and kitchen at 2800 from start width 900 swing into kitchen
+    door between kitchen and pantry at 750 from start width 800 swing into pantry
+    door between kitchen and utility at 550 from start width 800 swing into utility
+    door between hall0 and pantry at 1600 from start width 800 swing into pantry
+    door between pantry and utility at 1250 from start width 800 swing into utility
+
+    window on living.top at 2800 from start width 2400
+    window on living.left at 2100 from start width 1800
+    window on kitchen.top at 2000 from start width 2000
+    window on kitchen.right at 3500 from start width 1800
+    window on snug.left at 1800 from start width 1500
+    window on wc.bottom at 900 from start width 600
+    window on utility.right at 1250 from start width 900
+
+    furniture sofa in living anchor top flush inset 300 size 2400x900
+    furniture fridge against kitchen.top offset 700
+    furniture kitchen_sink against kitchen.top offset 2000
+    furniture stove against kitchen.top offset 3400
+    furniture counter against kitchen.right offset 1500 size 1000x600
+    furniture dining_table in kitchen centered size 1800x900
+    furniture wc against wc.left offset 900
+    furniture basin against wc.top offset 900
+    furniture washer against utility.bottom offset 900
+    furniture dryer against utility.bottom offset 1600
+    furniture laundry_sink against utility.top offset 1800
+  }
+
+  level 1 "Upper floor" {
+    room id=bed2 at (0,0) size 3200x4600 label "Bedroom 2" uses bedroom
+    room id=bath at (3200,0) size 2400x3000 label "Bathroom" uses bath
+    room id=master at (5600,0) size 4000x5000 label "Master bedroom" uses bedroom
+    room id=hall1 at (3200,3000) size 2400x6600 label "Landing" uses hall
+    room id=bed3 at (0,4600) size 3200x5000 label "Bedroom 3" uses bedroom
+    room id=closet at (5600,5000) size 2000x2000 label "Walk-in closet" uses storage
+    room id=ensuite at (7600,5000) size 2000x2000 label "En-suite" uses bath
+    room id=office at (5600,7000) size 4000x2600 label "Office" uses office
+
+    walls from rooms exterior 400 partition 100
+
+    stair id=st at (4550,4400) size 1000x3600 dir up
+    void at (4550,4400) size 1000x3600 rail left bottom
+
+    door between hall1 and bed2 at 800 from start width 800 swing into bed2
+    door between hall1 and bath at 1500 from start width 800 swing into bath
+    door between hall1 and master at 700 from start width 900 swing into master
+    door between hall1 and bed3 at 1900 from start width 800 swing into bed3
+    door between hall1 and office at 1600 from start width 800 swing into office
+    door between master and closet at 1300 from start width 800 swing into closet
+    door between master and ensuite at 550 from start width 800 swing into ensuite
+
+    # Windows sit only on walls no bed head is placed against.
+    window on bed2.top at 1600 from start width 1500
+    window on bath.top at 1200 from start width 900
+    window on master.top at 2000 from start width 2000
+    window on bed3.bottom at 1600 from start width 1500
+    window on ensuite.right at 1000 from start width 700
+    window on office.right at 1300 from start width 1500
+    window on office.bottom at 2000 from start width 1500
+
+    furniture double_bed against bed2.left offset 2600
+    furniture double_bed against master.right offset 2500
+    furniture double_bed against bed3.left offset 2200
+    furniture wardrobe against closet.left offset 1000
+    furniture wardrobe against closet.bottom offset 1300 size 1200x600
+    furniture wc against ensuite.bottom offset 1400
+    furniture basin against ensuite.top offset 1500
+    furniture shower in ensuite anchor bottom-left flush size 900x900
+    furniture bathtub against bath.left offset 1500
+    furniture wc against bath.right offset 1300
+    furniture basin against bath.right offset 500
+    furniture desk in office anchor top flush inset 100 size 1600x700
+  }
+}
