@@ -71,7 +71,7 @@ test("a column in an opening, where a French window swings, and where a leaf sli
   assert.match(door(3500)[0], /COLUMN_IN_OPENING The column at X line 1, Y line 0 \(4m, 0m\) stands in the window in Open\. Move it along its wall: OFFSET=4100mm or OFFSET=2800mm\. Or make it narrower\.$/);
   assert.deepEqual([...door(4100), ...door(2800)], []);
   const sliding = (slide, type = "SLIDING") => warnings(plan("COLUMN X=2 Y=1 WIDTH=300mm", `DOOR WALL=Low_LEFT OFFSET=2.7m WIDTH=900mm TYPE=${type} SLIDE=${slide}`).replace("DOOR BETWEEN=[Open,Low] WIDTH=800mm AT=CENTER\n", "")).filter((entry) => entry.includes("column"));
-  assert.match(sliding("END")[0], /SLIDING_DOOR_BLOCKED The column at X line 2, Y line 1 .*leaf runs 900mm along the wall above the door, within 60mm of its face\. Write SLIDE=START\. Or move/);
+  assert.match(sliding("END")[0], /SLIDING_DOOR_BLOCKED The column at X line 2, Y line 1 .*leaf runs 900mm along the wall past the end of the door, within 60mm of its face\. Write SLIDE=START\. Or move/);
   assert.match(sliding("END", "POCKET")[0], /inside the wall\./);
   assert.deepEqual(sliding("START"), []);
 });
