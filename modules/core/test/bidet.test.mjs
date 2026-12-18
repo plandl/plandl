@@ -264,7 +264,7 @@ test("BIDET is in the spec's core, its furniture section, the clearances and the
   assert.match(PLANDL_CORE, /^BIDET \.\.\. \[TYPE=FLOOR_STANDING\|WALL_HUNG \[BOXED=TRUE\]\]$/m);
   assert.match(specSection("furniture").text, /^- BIDET is a ceramic bidet on its own foot/m);
   assert.match(specSection("furniture").text, /unless written, is 570mm, or 540mm for a wall-hung one/);
-  assert.match(specSection("furniture").text, /least 220mm from a side wall \(CLEARANCE_INTO_WALL\)/);
+  assert.match(specSection("furniture").text, /least 220mm from a side wall and from the TOILET, basin or bath beside it/);
   assert.match(specSection("clearances").text, /BIDET +600mm +in front and beside it, 800mm wide/);
   assert.match(PLANDL_GUIDE, /^- Bidets: .*A floor-standing one .*Duravit.*A wall-hung one .*Duravit.*NKBA/m);
 });

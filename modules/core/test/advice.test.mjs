@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ADVICE, countIssues, diagnosticsInOrder, issuesOf, numberWarnings, parsePlan, resolvePlan, WARNING_CODES } from "@plandl/core/internal";
-import { PLANDL_GUIDE } from "@plandl/core/spec";
+import { PLANDL_CHECKS, PLANDL_GUIDE } from "@plandl/core/spec";
 import { PLACED } from "./fixtures-issues.mjs";
 
 const at = (code, severity, line) => ({ code, message: code, severity, location: { line, column: 1 } });
@@ -33,7 +33,9 @@ test("advice comes after the warnings, each in source order, and is counted apar
   assert.deepEqual(numbered.map(({ code, number, problem }) => [code, number, problem]), [["W", 1, 1], ["V", 2, 1], ["A", 3, 2]]);
 });
 
-test("the guide marks advice in its list of warnings", () => {
-  assert.match(PLANDL_GUIDE, /PRIVATE_THROUGH_DAY_ROOM \(advice\) /);
-  assert.match(PLANDL_GUIDE, /advice, listed after them, never does/);
+test("the checks mark advice in their list of warnings, and the guide says --strict ignores it", () => {
+  assert.match(PLANDL_CHECKS, /PRIVATE_THROUGH_DAY_ROOM +\(advice\) /);
+  assert.match(PLANDL_CHECKS, /BEDROOM_SMALL_FOR_BED +\(advice\) /);
+  assert.match(PLANDL_GUIDE, /check --strict exits with an error when there are warnings; advice never fails it/);
+  assert.match(PLANDL_GUIDE, /Advice: the stair, and a BEDROOM or BATHROOM while other bedrooms have a hall, are better not\n  entered only through a LIVING, DINING or KITCHEN room/);
 });

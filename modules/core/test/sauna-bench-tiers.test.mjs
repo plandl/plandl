@@ -6,6 +6,7 @@ import {
   FURNITURE_HEIGHTS,
   PLANDL_CORE,
   PLANDL_GUIDE,
+  specSection,
   PLANDL_SPEC,
   SAUNA_BENCH,
   SAUNA_TIER_RISE,
@@ -267,5 +268,6 @@ test("the spec says how a sauna's BENCH steps down in tiers, and the core stays 
   assert.ok(new TextEncoder().encode(PLANDL_CORE).length <= 15000);
   assert.ok(PLANDL_SPEC.includes("In a SAUNA it has 2 tiers unless TIERS says"));
   assert.ok(PLANDL_SPEC.includes("1050mm in two, 1450mm in three"));
-  assert.ok(PLANDL_GUIDE.includes("BENCH_TOO_SHALLOW"));
+  assert.ok(PLANDL_GUIDE.includes("takes at least 500mm for the upper bench and 350mm for each tier in front of it"));
+  assert.ok(specSection("checks").text.includes("BENCH_TOO_SHALLOW"));
 });

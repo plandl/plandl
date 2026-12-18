@@ -1,4 +1,4 @@
-import { ADVICE, CIRCULATION_LIMIT, HABITABLE_TYPES, MINIMUM_SIZES, REQUIRED_FIXTURES, warningsOf } from "./analyze.js";
+import { ADVICE, CIRCULATION_LIMIT, DAY_ROOM_DEPTH, DEAD_END_LIMIT, FAMILY_BEDROOMS, FEW_BATHROOMS_BEDROOMS, HABITABLE_TYPES, MINIMUM_SIZES, REQUIRED_FIXTURES, warningsOf } from "./analyze.js";
 import { ADDON_DOOR_TYPES, ADDON_FURNITURE, ADDON_ROOM_TYPES, ADDONS, type AddonId } from "./addons.js";
 import {
   CURTAIN_DEPTH,
@@ -10,6 +10,7 @@ import {
   COFFEE_TABLE,
   COFFEE_TABLE_GAP,
   DOUBLE_BED_WIDTH,
+  BEDROOM_SIZES,
   BEDROOM_SOURCE,
   BIDET,
   BIDET_SOURCE,
@@ -64,6 +65,7 @@ import {
   SQUAT_TOILET_SOURCE,
   WARDROBE_WALL_GAP,
   WINDOW_CLEARANCE,
+  WET_STACK_REACH,
   VANITY_DESK,
   VANITY_SOURCE
 } from "./defaults.js";
@@ -77,18 +79,23 @@ import { COOKTOP_BEHIND, COOKTOP_LANDING, COOKTOP_SOURCE } from "./worktop.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SEATING_CLEARANCE, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "./version.js";
 
-// PlanDL's specification comes in two: the main specification, complete on its own, and the add-ons.
+// PlanDL's specification comes in three: the main specification, complete on its own, the list of checks, and the
+// add-ons.
 //
 // The main specification has what an ordinary home is written with, in two texts. It names nothing that only an add-on
-// explains, and the two texts together (PLANDL_MAIN, `plandl spec --main`, spec/main.txt) are what a benchmark gives a
+// explains, and no warning or advice code: every diagnostic says what to change, so a model learns of a problem from
+// check itself. The two texts together (PLANDL_MAIN, `plandl spec --main`, spec/main.txt) are what a benchmark gives a
 // model:
-// - PLANDL_SPEC, published as spec.txt, is the language: every line and what it means. It names no warning code: what
-//   check expects of a plan is the guide's.
+// - PLANDL_SPEC, published as spec.txt, is the language: every line and what it means.
 // - PLANDL_GUIDE, printed by `plandl guide --all` and published as guide.txt, is the rest: the workflow, the commands,
-//   the defaults and standard sizes, each room type's rules, the clearances, inference and every check.
+//   the defaults and standard sizes, each room type's rules, the clearances, inference and what check does.
+//
+// PLANDL_CHECKS is every error check gives and every warning and advice code but the add-ons' own, with what it means.
+// It is the section checks with the guide's block on check, published as spec/checks.txt.
 //
 // PLANDL_ADDONS, printed by `plandl spec --addons --all` and published as addons.txt, is the add-on specification: the
-// features an ordinary home does without, such as roofs, gardens and garages, a chapter each (addons.ts).
+// features an ordinary home does without, such as roofs, gardens and garages, a chapter each (addons.ts), each with the
+// warnings it adds.
 //
 // `plandl spec --all` prints everything. Each text is written as blocks, one per heading, which the sections at the end
 // of this file share out; `plandl spec` prints PLANDL_CORE, a short core that ends with an index of those sections.
@@ -145,7 +152,7 @@ const roomRules = (types: readonly RoomType[]): string => types.map((type) => {
     const parts = [minimum.area > 0 ? `${minimum.area / 1e6}sqm` : "", `${minimum.width / 1000}m wide`, minimum.length ? `${minimum.length / 1000}m long` : ""].filter(Boolean);
     rules.push(`at least ${parts.join(" and ")}`);
   }
-  if (type === "BEDROOM") rules.push("with a double bed, see BEDROOM_SMALL_FOR_BED");
+  if (type === "BEDROOM") rules.push(`with a bed ${DOUBLE_BED_WIDTH}mm+ wide or two beds, best ${BEDROOM_SIZES.double.area / 1e6}sqm and ${BEDROOM_SIZES.double.width / 1000}m wide (one ${BEDROOM_SIZES.double.main / 1000}m wide in a home with a KITCHEN)`);
   if (type === "SAUNA") rules.push("no window; its doors open outward; a SHOWER in a space next to it");
   if (type === "GARAGE") rules.push(`a garage door (DOOR TYPE=SECTIONAL|ROLLER|TILT) to the outside, at least ${GARAGE_DOOR_MIN_WIDTH}mm wide`);
   if (type === "CIRCULATION") rules.push(`counts toward the circulation share (warning above ${Math.round(CIRCULATION_LIMIT * 100)}%)`);
@@ -156,8 +163,8 @@ const warningList = (part: "main" | AddonId): string => warningsOf(part).map(([c
 
 const LANGUAGE_INTRO = `PlanDL is a line-oriented language for floor plans on a rectangular grid. This specification is the language: every
 line an ordinary home is written with and what it means. ${GUIDE_REF.charAt(0).toUpperCase()}${GUIDE_REF.slice(1)} goes with it:
-the workflow, the commands, the standard sizes, each room type's rules, the clearances and every warning plandl check
-gives such a plan. Read both before writing a plan.
+the workflow, the commands, the standard sizes, each room type's rules, the clearances and what plandl check expects
+of such a plan. Read both before writing a plan.
 ${ADDONS_REF}`;
 
 const LANGUAGE = {
@@ -535,7 +542,7 @@ export const PLANDL_SPEC = `PlanDL ${SPEC_VERSION}\n\n${LANGUAGE_INTRO}\n\n${Obj
 
 const GUIDE_INTRO = `This guide goes with the PlanDL language specification (plandl spec, or plandl.org/spec.txt), which says what each
 line of a plan means. The guide says how to write a good plan and what plandl check expects of one: the workflow,
-the commands, the defaults and standard sizes, each room type's rules, the clearances, inference and every check.
+the commands, the defaults and standard sizes, each room type's rules, the clearances, inference and what check reports.
 ${ADDONS_REF}`;
 
 const GUIDE = {
@@ -571,7 +578,7 @@ plandl version   (the CLI version and the spec version it reads)
   the same numbers (on stderr). If you can see images, run plandl png <file> --issues after a check with warnings and
   look at it before you move anything. A filled area is where things clash, or the part that is missing or too small; a
   dashed outline is the thing the warning is about. A warning about the whole plan or a whole storey, such as
-  CIRCULATION_SHARE or NO_ENTRANCE, has a number and no mark. On an invalid plan it marks the errors instead, when the
+  too much circulation or no entrance, has a number and no mark. On an invalid plan it marks the errors instead, when the
   plan got far enough to be drawn. check --json gives the same places as data: a warning's place has its storey, areas
   and outlines, each a ring of {x, y} points in mm from the grid's bottom-left corner; number is its number on the
   drawing, and problem groups warnings about one line or one spot, which one change fixes.`,
@@ -588,111 +595,121 @@ ${tableShapeTable}`,
   roomTypes: `ROOM TYPES
 Typed rooms get these checks; untyped rooms get only geometric checks.
 ${roomRules(MAIN_ROOM_TYPES)}
-- A habitable room (LIVING, KITCHEN, DINING, BEDROOM, OFFICE) without a window has a DOOR with GLASS=TRUE in an outer wall,
-  or it is NO_WINDOW.
+- A habitable room (LIVING, KITCHEN, DINING, BEDROOM, OFFICE) needs a window, or a DOOR with GLASS=TRUE, in an outer
+  wall.
 - Every room needs a door or opening, and the plan needs a door to OUTSIDE. A typed room should not be entered only
   through a bathroom, WC, kitchen or bedroom, and a BATHROOM or WC should not open off a KITCHEN.
-- A bed belongs in a bedroom, wet fixtures (TOILET, BIDET, SHOWER, BATHTUB) in a wet room, a HEATER in a sauna;
-  anywhere else is MISPLACED_FIXTURE.`,
+- A bed belongs in a bedroom, wet fixtures (TOILET, BIDET, SHOWER, BATHTUB) in a wet room, a HEATER in a sauna,
+  and nowhere else.
+- Plan the way in from the front door. The LIVING room and the KITCHEN are not ${DAY_ROOM_DEPTH} or more doorways deeper than the
+  nearest BEDROOM. Advice: the stair, and a BEDROOM or BATHROOM while other bedrooms have a hall, are better not
+  entered only through a LIVING, DINING or KITCHEN room. A habitable, UTILITY or CIRCULATION room has a way in from
+  inside the house, not only doors to the outside or a terrace.
+- A door from a CIRCULATION room swings into the room it leads to, not into the hall, unless the hall is reached only
+  through that room. A hall at least twice as long as it is wide does not run on past its last door, more than
+  ${DEAD_END_LIMIT}mm and more than it is wide, to an end with no door, window or furniture: shorten it and give the floor to a room.
+- In a home with a KITCHEN, ${FAMILY_BEDROOMS}+ BEDROOMs and furniture need somewhere to eat (a DINING room, a TABLE, or an ISLAND
+  with STOOLS), and a storey with ${FEW_BATHROOMS_BEDROOMS}+ BEDROOMs has two BATHROOMs, one with 2+ at least one.
+- An upstairs BATHROOM or WC has a BATHROOM, WC, KITCHEN, UTILITY or a room with a SINK, WASHER, DISHWASHER or wet
+  fixture within ${WET_STACK_REACH}mm below it, for its drains.`,
 
   columns: `COLUMNS AND BEARING WALLS
-- A column is as solid as a wall: furniture on one is FURNITURE_OVERLAP, one in a clearance or a landing
-  CLEARANCE_BLOCKED, one in a door, opening or window COLUMN_IN_OPENING, and one where a SLIDING or POCKET leaf runs
-  SLIDING_DOOR_BLOCKED. Each gives the OFFSET that clears it. A ${COLUMN_SIZE}mm column stands 75mm out of a 100mm inner wall
+- A column is as solid as a wall: no furniture stands on one, and none stands in a clearance or a landing, in a door,
+  opening or window, or where a SLIDING or POCKET leaf runs. The warning gives the OFFSET that clears it. A ${COLUMN_SIZE}mm column stands 75mm out of a 100mm inner wall
   on each side, so a piece in the corner beside one starts at OFFSET=75mm. In an outer wall it is out of the way unless
   it is deeper than the wall.
-- It stands in or on the edge of a room, a terrace or a void (COLUMN_OUTSIDE), never inside a stair (COLUMN_IN_STAIR).
-- On an upper storey it stands over a column, a bearing wall or an outer wall of the storey below (COLUMN_NOT_STACKED).
+- It stands in or on the edge of a room, a terrace or a void, never inside a stair.
+- On an upper storey it stands over a column, a bearing wall or an outer wall of the storey below.
   In a double-height room, write it on both storeys, the upper one in the VOID.
-- A bearing wall of an upper storey has a wall under it, or a column under each of its ends (BEARING_NOT_STACKED).`,
+- A bearing wall of an upper storey has a wall under it, or a column under each of its ends.`,
 
   stairs: `STAIRS
 - A flight needs at least ${STAIR_MIN_WIDTH}mm clear width, so a half-turn stair at least ${STAIR_MIN_WIDTH * 2 / 1000}m wide. Treads (goings) are at least
-  ${STAIR_MIN_GOING}mm and risers at most ${STAIR_MAX_RISER}mm (STAIR_TOO_STEEP otherwise).
+  ${STAIR_MIN_GOING}mm and risers at most ${STAIR_MAX_RISER}mm.
 - A straight flight for a 3m storey needs a run of about 3.1m; an L, U or C the same length of flights in all, plus the
   turns. Winders shorten the flights.
 - Enter a stair at its foot and leave it at its head: an opening in the side of a flight counts only beside its first
-  or last tread (STAIR_WRONG_END).`,
+  or last tread.`,
 
   saunas: `SAUNA RULES
-- A SAUNA needs a BENCH and a HEATER and no window. Its door opens outward, out of the sauna (SAUNA_DOOR_OPENS_IN
-  otherwise), and a space next to it, through its doors, has a SHOWER (SAUNA_NO_SHOWER). The HEATER keeps its safety
+- A SAUNA needs a BENCH and a HEATER and no window. Its door opens outward, out of the sauna, and a
+  space next to it, through its doors, has a SHOWER. The HEATER keeps its safety
   distance free in front (${HEATER_SAFETY_DISTANCE}mm; CLEARANCE= from the heater's manual): no tier of a BENCH there.`,
 
   doors: `DOORS AND WINDOWS
 - Leave the floor a door leaf sweeps clear: a door of WIDTH W sweeps a quarter circle of radius W - ${2 * DOOR_FRAME}mm (its leaf) on
-  the side it opens to (FURNITURE_IN_DOOR_SWING); each leaf of a pair (LEAVES=2) sweeps half that radius. Two doors may
-  not swing into the same floor (DOOR_SWINGS_COLLIDE).
+  the side it opens to; each leaf of a pair (LEAVES=2) sweeps half that radius. Two doors may not swing into the same
+  floor.
 - A hinged door between two rooms does not stand open in front of another doorway: within ${LEAF_BEFORE_DOORWAY}mm of its wall and
-  over more than half of it is DOOR_BLOCKS_DOORWAY, which says when the other HINGE clears it. A door to the outside or
+  over more than half of it. The warning says when the other HINGE clears it. A door to the outside or
   a terrace is shut behind you, so it does not count.
 - Without HINGE a door hangs from LEFT, or (BETWEEN) the end of the shared stretch it is placed at; but a door whose
   handle comes within ${DOOR_CORNER_GAP}mm of a wall on the side it opens to hangs from that side, so that open, its leaf folds
-  back flat against the wall, when it swings clear of everything there. A HINGE written the other way is DOOR_HINGE_SIDE.
-- A balcony reaching more than ${BALCONY_CANTILEVER}mm out from the house, with no room of the storey below and no COLUMN
-  there under its outer part, is BALCONY_UNSUPPORTED, which writes the COLUMN lines for its outer corners.
+  back flat against the wall, when it swings clear of everything there. A HINGE written the other way gets a warning.
+- A balcony reaching more than ${BALCONY_CANTILEVER}mm out from the house needs a room of the storey below or a COLUMN under its
+  outer part; the warning writes the COLUMN lines for its outer corners.
 - A SLIDING or POCKET door of WIDTH W has W of free wall on the side it slides to, or W/2 on each side with LEAVES=2,
-  before the wall ends, another wall meets it, or another door, opening or window (SLIDING_DOOR_NO_WALL, which says
+  before the wall ends, another wall meets it, or another door, opening or window (the warning says
   which end has room or where to move the door). Nothing stands or hangs within ${SLIDING_DOOR_REACH}mm of the wall where a SLIDING leaf
-  runs (SLIDING_DOOR_BLOCKED). Both keep the landing on each side, as any door.
-- A POCKET door is cut into a wall at least ${POCKET_MIN_WALL}mm thick (POCKET_WALL_TOO_THIN), never a bearing or an outer one, which would
-  have to span the opening and the pocket (POCKET_IN_BEARING_WALL): use TYPE=SLIDING there.
+  runs. Both keep the landing on each side, as any door.
+- A POCKET door is cut into a wall at least ${POCKET_MIN_WALL}mm thick, never a bearing or an outer one, which would
+  have to span the opening and the pocket: use TYPE=SLIDING there.
 - Nothing has its pipes (${PIPED_FURNITURE.join(", ")}) or its screws (${SCREWED_FURNITURE.join(", ")}) in the wall
-  a POCKET leaf slides into, on either side of it (POCKET_WALL_FIXTURE gives the OFFSET that clears it). Furniture that
+  a POCKET leaf slides into, on either side of it (the warning gives the OFFSET that clears it). Furniture that
   only stands there, and a MIRROR, are fine.
-- A window in a wall between two rooms is WINDOW_IN_INNER_WALL.
-- Nothing stands in front of a TALL window: any furniture in its ${WINDOW_CLEARANCE}mm clearance is CLEARANCE_BLOCKED, not only
-  tall furniture. Write CLEARANCE=0 on fixed glass that may have a sofa against it.
-- A DOOR inside a WINDOW is set into it. One that sticks out past the window's end is OPENINGS_OVERLAP, which gives the
+- A window goes in an outer wall, never in a wall between two rooms. A door or opening lies in the wall of one room,
+  never across the walls of two.
+- Nothing stands in front of a TALL window: its ${WINDOW_CLEARANCE}mm clearance is kept free of all furniture, not only tall
+  furniture. Write CLEARANCE=0 on fixed glass that may have a sofa against it.
+- A DOOR inside a WINDOW is set into it. It may not stick out past the window's end; the warning gives the
   OFFSET or WIDTH that fits it. The door keeps its landing and swing, and the window its clearance beside the door only.
-- Above the first storey, a door with no floor outside opens INWARD: OUTWARD, into the guard, is DOOR_OVER_DROP.
-- A WINDOW with OPENING, the old French window, is FRENCH_WINDOW_REPLACED, which gives the lines to write in its place.
-- Curtains keep their floor free of furniture (CURTAINS_BLOCKED): a desk or counter under a curtained window needs
+- Above the first storey, a door with no floor outside opens INWARD, never OUTWARD into the guard.
+- A WINDOW with OPENING, the old French window, opens nothing: write a DOOR with GLASS=TRUE (check gives the lines).
+- Curtains keep their floor free of furniture: a desk or counter under a curtained window needs
   PADDING of at least ${CURTAIN_DEPTH}mm.`,
 
   furniture: `FURNITURE
-- A WARDROBE is never less than ${WARDROBE_MIN_DEPTH}mm deep; ${FURNITURE_DEPTHS.WARDROBE}mm is usual (WARDROBE_TOO_SHALLOW). Run a WARDROBE near a side
-  wall right to it: an end that stops less than ${WARDROBE_WALL_GAP}mm short is WARDROBE_WALL_GAP.
-- A QUADRANT, PENTAGON or CORNER shower stands in a room corner (SHOWER_NOT_IN_CORNER), and so does a QUADRANT or
-  PENTAGON bath (BATH_NOT_IN_CORNER): the message gives the OFFSET that puts it there.
-- An ISLAND with STOOLS is at least ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep (ISLAND_TOO_SHALLOW); the default ${FURNITURE_DEPTHS.ISLAND}mm leaves a 600mm base.
-  SEATS=n asks n x ${ISLAND_STOOL_SPACING}mm of WIDTH (ISLAND_TOO_MANY_STOOLS). Seat the side away from the kitchen run.
+- A WARDROBE is never less than ${WARDROBE_MIN_DEPTH}mm deep; ${FURNITURE_DEPTHS.WARDROBE}mm is usual. Run a WARDROBE near a side wall right
+  to it, never less than ${WARDROBE_WALL_GAP}mm short of it.
+- A QUADRANT, PENTAGON or CORNER shower stands in a room corner, and so does a QUADRANT or
+  PENTAGON bath: the message gives the OFFSET that puts it there.
+- An ISLAND with STOOLS is at least ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep; the default ${FURNITURE_DEPTHS.ISLAND}mm leaves a 600mm base.
+  SEATS=n asks n x ${ISLAND_STOOL_SPACING}mm of WIDTH. Seat the side away from the kitchen run.
 - A TV_STAND keeps a ${FURNITURE_CLEARANCES.TV_STAND.depth}mm viewing zone in front; seat a sofa facing it about 2-3m from the screen: on the
   opposite wall, or on the same side with PADDING so it stands free.
 - HOOKS keep ${FURNITURE_CLEARANCES.HOOKS.depth}mm in front for the coats and someone taking one, and block a window like tall furniture.
-- A SINK or COOKTOP half in the worktop of a CABINET or ISLAND is FURNITURE_OVERLAP, which gives the OFFSET and PADDING
-  that set it in. A COOKTOP has at least ${COOKTOP_LANDING.narrow}mm of worktop on one side and ${COOKTOP_LANDING.wide}mm on the other, to put hot pans down
-  and keep clear of a sink, tall units and walls, and on an ISLAND at least ${COOKTOP_BEHIND}mm behind its glass (COOKTOP_NO_LANDING);
-  the units beside it count as long as they touch. It never stands under a window on its wall (COOKTOP_UNDER_WINDOW):
+- A SINK or COOKTOP set into the worktop of a CABINET or ISLAND lies wholly in it; for one half in, the warning gives
+  the OFFSET and PADDING that set it in. A COOKTOP has at least ${COOKTOP_LANDING.narrow}mm of worktop on one side and ${COOKTOP_LANDING.wide}mm on the other, to put hot pans down
+  and keep clear of a sink, tall units and walls, and on an ISLAND at least ${COOKTOP_BEHIND}mm behind its glass;
+  the units beside it count as long as they touch. It never stands under a window on its wall:
   put the SINK there. Fixed glass, written with CLEARANCE=0, is no window to open.
 - WALL_CABINET and HOOD hang over the base units, the SINK, the OVEN and the COOKTOP, whose work aisle serves them. A
-  HOOD that does not hang over the whole width of an OVEN or COOKTOP on its wall is HOOD_NOT_OVER_OVEN, and the message gives the OFFSET and WIDTH that
-  centre it; either one in front of a window on its wall is HANGS_OVER_WINDOW. Doors still sweep and land under them, and
+  HOOD hangs over the whole width of an OVEN or COOKTOP on its wall (the message gives the OFFSET and WIDTH that
+  centre it), and neither hangs in front of a window on its wall. Doors still sweep and land under them, and
   curtains still hang there.
 - A MIRROR hangs over a SINK, a CABINET or a DESK and overlaps only tall furniture and other hung pieces; a TALL=TRUE
-  one comes down to ${MIRROR_TALL_BOTTOM}mm, so any piece in front of it overlaps it (FURNITURE_OVERLAP). One in front of a window on
-  its wall is HANGS_OVER_WINDOW, one across a door or opening on its wall HANGS_OVER_DOOR; the message gives the
-  OFFSETs that move it clear. A mirror on a terrace is MISPLACED_FIXTURE. No room type needs or forbids one.
-- The mirror of a DESK TYPE=VANITY hides a MIRROR on the wall behind it (FURNITURE_OVERLAP: remove the MIRROR), and
-  covers the glass of a window it stands within 300mm of (HANGS_OVER_WINDOW gives the OFFSETs that move it clear), so
+  one comes down to ${MIRROR_TALL_BOTTOM}mm, so any piece in front of it overlaps it. It never hangs in front of a window, or across
+  a door or opening, on its wall; the message gives the OFFSETs that move it clear. A mirror does not go on a terrace. No room type needs or forbids one.
+- The mirror of a DESK TYPE=VANITY hides a MIRROR on the wall behind it (remove the MIRROR), and
+  covers the glass of a window it stands within 300mm of (the warning gives the OFFSETs that move it clear), so
   stand the desk beside a window, not under it. With PADDING the mirror stands on the desk all the same. The chair
   keeps ${FURNITURE_CLEARANCES.DESK.depth}mm, as at any DESK.
-- A TOILET's activity space is ${FURNITURE_CLEARANCES.TOILET.minWidth}mm wide, centred on it, wider than the toilet: a side wall that cuts it off is
-  CLEARANCE_INTO_WALL, which gives the OFFSET that centres it. A squat toilet (TYPE=SQUAT) keeps that width beside the
+- A TOILET's activity space is ${FURNITURE_CLEARANCES.TOILET.minWidth}mm wide, centred on it, wider than the toilet: no side wall cuts it
+  off, and the warning gives the OFFSET that centres it. A squat toilet (TYPE=SQUAT) keeps that width beside the
   pan too, back to its wall, so it stands at least ${(SQUAT_TOILET_CLEARANCE.minWidth! - SQUAT_TOILET.width) / 2}mm from a side wall when ${SQUAT_TOILET.width}mm wide.
 - A BIDET is sat astride, so it keeps ${FURNITURE_CLEARANCES.BIDET.minWidth}mm clear, centred on it, from its wall to ${FURNITURE_CLEARANCES.BIDET.depth}mm in front: a ${FURNITURE_DEFAULT_WIDTHS.BIDET}mm one stands at
-  least ${(FURNITURE_CLEARANCES.BIDET.minWidth! - FURNITURE_DEFAULT_WIDTHS.BIDET) / 2}mm from a side wall (CLEARANCE_INTO_WALL) and from the TOILET, basin or bath beside it (CLEARANCE_BLOCKED);
-  both messages give the OFFSET. The floor in front of it and of the TOILET beside it may overlap.
-  With BOXED=TRUE it is at least ${BIDET.frame.depth + BIDET.hungMin}mm deep (BIDET_TOO_SHALLOW): the ${BIDET.frame.depth}mm box and ${BIDET.hungMin}mm of bidet.
-- A BENCH in tiers takes at least ${SAUNA_BENCH.upperMin}mm for the upper bench and ${SAUNA_BENCH.lowerMin}mm for each tier in front of it (BENCH_TOO_SHALLOW),
-  and keeps ${FURNITURE_CLEARANCES.BENCH.depth}mm clear in front of its lowest tier: where the room is too shallow for that, CLEARANCE_INTO_WALL says
+  least ${(FURNITURE_CLEARANCES.BIDET.minWidth! - FURNITURE_DEFAULT_WIDTHS.BIDET) / 2}mm from a side wall and from the TOILET, basin or bath beside it;
+  the warnings give the OFFSET. The floor in front of it and of the TOILET beside it may overlap.
+  With BOXED=TRUE it is at least ${BIDET.frame.depth + BIDET.hungMin}mm deep: the ${BIDET.frame.depth}mm box and ${BIDET.hungMin}mm of bidet.
+- A BENCH in tiers takes at least ${SAUNA_BENCH.upperMin}mm for the upper bench and ${SAUNA_BENCH.lowerMin}mm for each tier in front of it,
+  and keeps ${FURNITURE_CLEARANCES.BENCH.depth}mm clear in front of its lowest tier: where the room is too shallow for that, the warning says
   how deep it may be, or how many tiers fit.
 - BED nightstands count as part of the bed for overlaps and clearances.`,
 
   clearances: `CLEARANCES
 - A clearance is floor that must stay free for something to be used: the work aisle in front of a counter, room to
-  pull out a chair, the landing at a door. No other furniture may stand in a clearance (CLEARANCE_BLOCKED), and a
-  clearance may not run into a wall (CLEARANCE_INTO_WALL). Clearances may overlap each other: one aisle serves the
+  pull out a chair, the landing at a door. No other furniture may stand in a clearance, and a
+  clearance may not run into a wall. Clearances may overlap each other: one aisle serves the
   counters on both sides of it. A clearance ends at a wall: what stands behind the wall is not in it, except straight
   through an OPENING.
 - Each furniture type has a standard clearance, measured from its footprint (for TABLE and DESK, from the top):
@@ -742,23 +759,22 @@ ${showerTable}
 - OUTER_DIMENSIONS is the size of the house: the rectangle round its outer walls' outer faces, on all storeys, without
   its terraces and porches. OUTER_AREA and PERIMETER are that rectangle's. A plan with no outer walls (a terrace alone)
   is measured over its whole grid.
-- check compares INFER values you write with the computed ones and warns INFER_MISMATCH. Writing your expectation,
+- check compares INFER values you write with the computed ones and warns where they differ. Writing your expectation,
   such as INFER AREA=12sqm on a bedroom, is a cheap way to catch a wrong mental picture of the plan.`,
 
   checks: `WHAT CHECK VERIFIES
-Errors reject the plan: syntax, a VERSION this compiler does not read, unknown names and walls, the grid, overlapping spaces, rooms with no interior,
-furniture and openings that do not fit their wall or room, and BETWEEN spaces that share no wall or too little wall.
-With storeys also: lines before the first STOREY, DEFAULT or BEARING inside a storey, names reused across storeys,
-lines naming a room on another storey, a STAIR on the top storey, a VOID on the first storey, and rooms in the cells
-of a stair arriving from below. STAIR and VOID need STOREY lines.
-Warnings leave the plan valid but mark what an architect would redline:
-${warningList("main")}
-Reachability and the circulation share cover the whole building, following stairs between storeys; the other checks
-run storey by storey.
-check also prints which checks ran, in part or not, and why, then a room table with type, inner size, area, access and windows, and the circulation share; with
-storeys, also each space's storey and each storey's net area. check --units us gives its sizes in feet and inches and
-its areas in ft²; diagnostics stay in the source's metric units.
-check --strict exits with an error when there are warnings; advice, listed after them, never does.`,
+plandl check reports three kinds of diagnostic. Each names its line and says what to change, with numbers, and often
+gives the line to write instead.
+- Errors reject the plan: it cannot be read or built as written, such as bad syntax, an unknown name or wall, spaces
+  that overlap, or a piece, door or window that does not fit its wall or room. Fix them first.
+- Warnings leave the plan valid but mark what an architect would redline: a rule of this guide not met.
+- Advice, listed after the warnings, also leaves it valid: a matter of judgement, such as a small double bedroom.
+check --strict exits with an error when there are warnings; advice never fails it. check also prints which checks ran,
+in part or not, and why, then a room table with type, inner size, area, access and windows, and the circulation share;
+with storeys, also each space's storey and each storey's net area. check --units us gives its sizes in feet and inches
+and its areas in ft²; diagnostics stay in the source's metric units.
+Every error, warning and advice is listed with what it means in the section checks (plandl spec checks, or
+plandl.org/spec/checks.txt).`,
 
   sources: `SOURCES
 - Bedrooms: ${BEDROOM_SOURCE}.
@@ -777,6 +793,29 @@ check --strict exits with an error when there are warnings; advice, listed after
 };
 
 export const PLANDL_GUIDE = `PlanDL ${SPEC_VERSION} guide\n\n${GUIDE_INTRO}\n\n${Object.values(GUIDE).join("\n\n")}\n`;
+
+const CHECKS_INTRO = `This is everything plandl check reports on a plan written with the main specification (plandl spec --main): the
+errors, then every warning and advice by its code, with what it means. Each add-on lists the warnings it adds, or adds
+to, in its own chapter (plandl spec --addons).`;
+
+const CHECKS = {
+  errors: `ERRORS
+Errors reject the plan: syntax, a VERSION this compiler does not read, unknown names and walls, the grid, overlapping spaces, rooms with no interior,
+furniture and openings that do not fit their wall or room, and BETWEEN spaces that share no wall or too little wall.
+With storeys also: lines before the first STOREY, DEFAULT or BEARING inside a storey, names reused across storeys,
+lines naming a room on another storey, a STAIR on the top storey, a VOID on the first storey, and rooms in the cells
+of a stair arriving from below. STAIR and VOID need STOREY lines.`,
+
+  warnings: `WARNINGS AND ADVICE
+Warnings leave the plan valid but mark what an architect would redline; advice, marked so, is a matter of judgement,
+which check --strict never fails on:
+${warningList("main")}
+Reachability and the circulation share cover the whole building, following stairs between storeys; the other checks
+run storey by storey.`
+};
+
+/** Every error and every warning and advice code but the add-ons' own: the section checks, after the guide's block. */
+export const PLANDL_CHECKS = `PlanDL ${SPEC_VERSION} checks\n\n${CHECKS_INTRO}\n\n${Object.values(CHECKS).join("\n\n")}\n`;
 
 /** The main specification: the language, then the guide. A benchmark gives a model this and nothing else. */
 export const PLANDL_MAIN = `${PLANDL_SPEC}\n${PLANDL_GUIDE}`;
@@ -806,13 +845,14 @@ export const PLANDL_ADDONS = `PlanDL ${SPEC_VERSION} add-ons\n\n${ADDONS_INTRO}\
 
 // The specification in sections, for agents that read it a part at a time: `plandl spec` prints the core, which ends
 // with an index of the sections, and `plandl spec <section>` prints one (plandl.com's MCP server serves the same).
-// The sections divide the language, the guide and the add-ons between them, each block (a heading and its text) in
-// exactly one section and unchanged, so the core and the sections lose nothing of spec.txt, guide.txt and addons.txt. A
+// The sections divide the language, the guide, the checks and the add-ons between them, each block (a heading and its
+// text) in exactly one section and unchanged, so the core and the sections lose nothing of spec.txt, guide.txt,
+// PLANDL_CHECKS and addons.txt. A
 // topic's language and its guide rules share one section: the stair rules and the stair checks come together. Ids are
 // stable: agents, skills and plandl.com name them, so add a section rather than rename one.
 
 /** Which part of the specification a block of a section comes from. */
-export type SpecPart = "language" | "guide" | "addon";
+export type SpecPart = "language" | "guide" | "checks" | "addon";
 
 /** One section of the specification. */
 export interface SpecSection {
@@ -821,9 +861,9 @@ export interface SpecSection {
   readonly title: string;
   /** What it covers, in one line. */
   readonly summary: string;
-  /** The parts its blocks come from: the language's first, then the guide's, then the add-ons'. */
+  /** The parts its blocks come from: the language's first, then the guide's, the list of checks, then the add-ons'. */
   readonly parts: readonly SpecPart[];
-  /** The section as printed: a title line, then its blocks of the language, the guide and the add-ons, verbatim. */
+  /** The section as printed: a title line, then its blocks of the language, the guide, the checks and the add-ons, verbatim. */
   readonly text: string;
   /** The size of text in UTF-8 bytes. */
   readonly bytes: number;
@@ -831,13 +871,15 @@ export interface SpecSection {
 
 const utf8 = new TextEncoder();
 
-function section(id: string, title: string, summary: string, language: readonly string[], guide: readonly string[] = [], addons: readonly AddonId[] = []): SpecSection {
+function section(id: string, title: string, summary: string, language: readonly string[], guide: readonly string[] = [], addons: readonly AddonId[] = [], checks: readonly string[] = []): SpecSection {
   const parts: SpecPart[] = [
-    ...(language.length > 0 ? ["language" as const] : []), ...(guide.length > 0 ? ["guide" as const] : []), ...(addons.length > 0 ? ["addon" as const] : [])
+    ...(language.length > 0 ? ["language" as const] : []), ...(guide.length > 0 ? ["guide" as const] : []),
+    ...(checks.length > 0 ? ["checks" as const] : []), ...(addons.length > 0 ? ["addon" as const] : [])
   ];
   const main = language.length > 0 && guide.length > 0 ? "from the language, then the guide's rules and checks" : language.length > 0 ? "from the language" : guide.length > 0 ? "from the guide" : "";
-  const from = addons.length === 0 ? main : main ? `${main}, then add-ons` : "an add-on to the main specification";
-  const text = `PlanDL ${SPEC_VERSION}, section ${id}: ${title} (${from})\n\n${[...language, ...guide, ...addons.map(chapter)].join("\n\n")}\n`;
+  const listed = checks.length === 0 ? main : `${main}, then every error, warning and advice`;
+  const from = addons.length === 0 ? listed : listed ? `${listed}, then add-ons` : "an add-on to the main specification";
+  const text = `PlanDL ${SPEC_VERSION}, section ${id}: ${title} (${from})\n\n${[...language, ...guide, ...checks, ...addons.map(chapter)].join("\n\n")}\n`;
   return { id, title, summary, parts, text, bytes: utf8.encode(text).length };
 }
 
@@ -881,8 +923,8 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [], [GUIDE.commands]),
   section("inference", "Inference", "what plandl infer writes after INFER, and how areas are counted",
     [], [GUIDE.inference]),
-  section("checks", "What check verifies", "every error check gives, and every warning code but the add-ons' own",
-    [], [GUIDE.checks]),
+  section("checks", "What check verifies", "every error, warning and advice check gives, by its code, but the add-ons' own warnings",
+    [], [GUIDE.checks], [], [CHECKS.errors, CHECKS.warnings]),
   section("sources", "Sources", "the standards and references behind the sizes and rules",
     [], [GUIDE.sources])
 ];

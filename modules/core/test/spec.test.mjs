@@ -1,4 +1,4 @@
-// node --test modules/core/test/*.test.mjs (after npm run build) — the main specification (the language and the guide) and the add-ons.
+// node --test modules/core/test/*.test.mjs (after npm run build) — the main specification (the language and the guide), the checks and the add-ons.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { parsePlan } from "@plandl/core/internal";
 import {
   ADDON_DOOR_TYPES, ADDON_FURNITURE, ADDON_ROOM_TYPES, ADDONS, BIDET_TYPES, BUSH_TYPES, COMMANDS, CORE_EXAMPLE, DOOR_TYPES, FENCE_TYPES,
-  FURNITURE_TYPES, PLANDL_ADDONS, PLANDL_ADDONS_INDEX, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_MAIN, PLANDL_SPEC, ROOF_TYPES,
+  FURNITURE_TYPES, PLANDL_ADDONS, PLANDL_ADDONS_INDEX, PLANDL_CHECKS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_MAIN, PLANDL_SPEC, ROOF_TYPES,
   ROOM_TYPES, SPEC_SECTIONS, SPEC_VERSION, TERRACE_TYPES, TOILET_TYPES, TREE_TYPES, WARNING_CODES, parameterNames, resolvePlan, specSection,
   warningsOf
 } from "@plandl/core/internal";
@@ -60,14 +60,39 @@ test("every command, parameter, type and warning of the language is explained in
   assert.deepEqual(except(Object.keys(WARNING_CODES), [...explained]), []);
 });
 
-test("the language names no warning code: the guide explains the main ones, each add-on its own", () => {
-  for (const code of Object.keys(WARNING_CODES)) assert.ok(!has(PLANDL_SPEC, code), `${code} is a warning; the language should not name it`);
-  for (const code of mainCodes) assert.match(PLANDL_GUIDE, new RegExp(`^ {2}${code} `, "m"), `the guide's warning list lacks ${code}`);
-  for (const id of Object.keys(ADDONS)) {
+test("the main specification and the core name no warning or advice code: check's messages say what to change", () => {
+  const core = PLANDL_CORE.slice(0, PLANDL_CORE.indexOf("\nSECTIONS\n"));
+  for (const code of Object.keys(WARNING_CODES)) {
+    for (const [name, text] of [["main specification", PLANDL_MAIN], ["core", core]]) assert.ok(!has(text, code), `the ${name} names ${code}; state the rule, and leave the code to the section checks`);
+  }
+});
+
+test("every warning code is listed exactly once in the section checks or in each add-on that adds to it", () => {
+  const listed = (text, code) => text.split("\n").filter((line) => new RegExp(`^ {2}${code} +`).test(line)).length;
+  const chapters = Object.fromEntries(Object.keys(ADDONS).map((id) => {
     const chapter = blocks(PLANDL_ADDONS).find((block) => block.startsWith(`ADD-ON: ${ADDONS[id].heading}\n`));
     assert.ok(chapter, `addons.txt lacks ${id}`);
-    for (const [code, text] of warningsOf(id)) assert.ok(chapter.includes(`  ${code.padEnd(23)} ${text}`), `${id} lacks ${code}`);
+    return [id, chapter];
+  }));
+  const checks = specSection("checks").text;
+  assert.ok(checks.includes(blocks(PLANDL_CHECKS).at(-1)));
+  for (const code of Object.keys(WARNING_CODES)) {
+    const main = mainCodes.includes(code) ? 1 : 0;
+    assert.equal(listed(PLANDL_CHECKS, code), main, `PLANDL_CHECKS lists ${code} ${listed(PLANDL_CHECKS, code)} times`);
+    assert.equal(listed(checks, code), main, `the section checks lists ${code} ${listed(checks, code)} times`);
+    let total = main;
+    for (const [id, chapter] of Object.entries(chapters)) {
+      const own = warningsOf(id).some(([each]) => each === code) ? 1 : 0;
+      assert.equal(listed(chapter, code), own, `the add-on ${id} lists ${code} ${listed(chapter, code)} times`);
+      total += own;
+    }
+    assert.ok(total >= 1, `${code} is listed nowhere: add it to WARNINGS with its text`);
   }
+  for (const [code, text] of warningsOf("main")) assert.ok(PLANDL_CHECKS.includes(`  ${code.padEnd(23)} ${text}`) || PLANDL_CHECKS.includes(`  ${code.padEnd(23)} (advice) ${text}`), `PLANDL_CHECKS lacks ${code}'s text`);
+  for (const id of Object.keys(ADDONS)) {
+    for (const [code, text] of warningsOf(id)) assert.ok(chapters[id].includes(`  ${code.padEnd(23)} ${text}`), `${id} lacks ${code}`);
+  }
+  assert.match(PLANDL_GUIDE, /plandl spec checks/);
 });
 
 test("both parts list every room type and furniture type but the add-ons', which their chapters list", () => {
@@ -129,7 +154,8 @@ test("plandl spec prints the core, guide the guide's index, a section by id, and
   assert.equal(run("spec", "--main"), PLANDL_MAIN);
   assert.equal(run("spec", "--addons"), PLANDL_ADDONS_INDEX);
   assert.equal(run("spec", "--addons", "--all"), PLANDL_ADDONS);
-  assert.equal(run("spec", "--all"), `${PLANDL_MAIN}\n${PLANDL_ADDONS}`);
+  assert.equal(run("spec", "--all"), `${PLANDL_MAIN}\n${PLANDL_CHECKS}\n${PLANDL_ADDONS}`);
+  assert.equal(run("spec", "checks"), specSection("checks").text);
   assert.equal(run("guide", "--all"), PLANDL_GUIDE);
   assert.equal(run("spec", "furniture"), specSection("furniture").text);
   assert.equal(run("spec", "--section", "storeys-stairs"), specSection("storeys-stairs").text);
@@ -181,24 +207,25 @@ test("every section is reachable from the core's index and through the API and t
 const HEADING = /\n\n(?=[A-Z][A-Z ,()&:-]+\n)/;
 const blocks = (text) => text.replace(/\n$/, "").split(HEADING);
 
-test("the sections divide the language, the guide and the add-ons between them: nothing is lost in the split", () => {
+test("the sections divide the language, the guide, the checks and the add-ons between them: nothing is lost in the split", () => {
   // The whole texts are a title and an introduction, then their blocks; the sections hold those blocks, each once.
   const language = blocks(PLANDL_SPEC).slice(1);
   const guide = blocks(PLANDL_GUIDE).slice(1);
+  const checks = blocks(PLANDL_CHECKS).slice(1);
   const addons = blocks(PLANDL_ADDONS).slice(1);
   assert.equal(addons.length, Object.keys(ADDONS).length);
   assert.equal(language[0].split("\n")[0], "VERSION");
   assert.equal(guide[0].split("\n")[0], "WORKFLOW");
   const inSections = SPEC_SECTIONS.flatMap((entry) => blocks(entry.text).slice(1));
-  assert.deepEqual([...inSections].sort(), [...language, ...guide, ...addons].sort());
-  // Every line of the three texts, but their titles and introductions, is in some section.
+  assert.deepEqual([...inSections].sort(), [...language, ...guide, ...checks, ...addons].sort());
+  // Every line of the four texts, but their titles and introductions, is in some section.
   const sectionLines = new Set(SPEC_SECTIONS.flatMap((entry) => entry.text.split("\n")));
-  for (const text of [language, guide, addons].map((parts) => parts.join("\n\n"))) {
+  for (const text of [language, guide, checks, addons].map((parts) => parts.join("\n\n"))) {
     for (const line of text.split("\n")) assert.ok(sectionLines.has(line), `no section holds: ${line}`);
   }
-  // A section gives the language first, then the guide, then the add-ons.
+  // A section gives the language first, then the guide, the checks, then the add-ons.
   for (const entry of SPEC_SECTIONS) {
-    const order = blocks(entry.text).slice(1).map((block) => (language.includes(block) ? "language" : guide.includes(block) ? "guide" : "addon"));
+    const order = blocks(entry.text).slice(1).map((block) => (language.includes(block) ? "language" : guide.includes(block) ? "guide" : checks.includes(block) ? "checks" : "addon"));
     assert.deepEqual([...new Set(order)], entry.parts);
     assert.deepEqual(order, [...order].sort((a, b) => entry.parts.indexOf(a) - entry.parts.indexOf(b)), `${entry.id} mixes its parts`);
   }
