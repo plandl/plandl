@@ -115,6 +115,8 @@ export interface StoreyDefinition extends DefinitionBase {
   label?: string;
   /** Floor-to-floor height. */
   height?: Scalar;
+  /** BASEMENT=TRUE: the storey is below the ground. */
+  basement?: true;
   inferred: InferredProperties;
 }
 
@@ -797,6 +799,8 @@ export interface ResolvedOpening {
   doors?: Array<[number, number]>;
   /** A door set into a window: the WINDOW's line. */
   inWindow?: number;
+  /** A window in an outer wall of a basement: the window well dug out of the ground outside it. */
+  well?: ResolvedWell;
   /**
    * A door above the first storey with no floor outside it: a Juliet balcony. A guard stands across it and it leads
    * nowhere, so it joins no spaces (`connections`).
@@ -812,6 +816,19 @@ export interface ResolvedOpening {
   /** For openings written with BETWEEN: the two spaces as written. */
   between?: [string, string];
   location: SourceLocation;
+}
+
+/**
+ * A window well: a pit in the ground outside a basement window, so daylight reaches it, held back by low retaining
+ * walls round its three open sides.
+ */
+export interface ResolvedWell {
+  /** The pit, clear inside its retaining walls: from the wall's outer face out, a little wider than the window. mm. */
+  outline: Point[];
+  /** Its floor, at the window's sill: mm above the ground storey's floor (below zero). */
+  floor: number;
+  /** How deep it is, from the ground down to its floor, mm. */
+  depth: number;
 }
 
 /** A door or opening joining two spaces. Names are room or terrace names, or OUTSIDE. */
@@ -898,8 +915,13 @@ export interface ResolvedStorey {
   label?: string;
   /** Floor-to-floor height, mm. */
   height: number;
-  /** Height of this floor above the first storey's floor, mm. */
+  /**
+   * Height of this floor above the ground storey's floor, mm: the first storey that is not a basement. A basement's is
+   * below zero.
+   */
   elevation: number;
+  /** A storey below the ground (STOREY BASEMENT=TRUE). */
+  basement?: true;
   /** Net floor area: rooms, plus stairs that start on this storey. Terraces, voids and stairwells are excluded. mm². */
   area: number;
   location: SourceLocation;

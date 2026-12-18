@@ -12,11 +12,12 @@ import type { Names } from "./wording.js";
 import { outward, tableGeometry } from "./table.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_STOOL_SPACING, islandStools, STOOL_SIZE } from "./island.js";
 import { boxIn, COOKTOP_BEHIND, COOKTOP_LANDING, cooktopGlass, facingBox, WORKTOP_INSETS, WORKTOP_RUN, WORKTOP_UNITS, worktopUnit } from "./worktop.js";
-import { allSpaces, storeyPlan } from "./storeys.js";
+import { allSpaces, groundStorey, storeyPlan } from "./storeys.js";
+import { WELL_MARGIN, WELL_MAX_DEPTH, WELL_PROJECTION } from "./defaults.js";
 import { checkRoofs, checkTerraceRoofs } from "./roofs.js";
 import { mergeAreas, openingOutline, openingPlace, pieceOutline, piecePlace, placeByLine, spaceOutlines, spacePlace, tidyPlace, wallPlace } from "./place.js";
 import { outlineHolds } from "./outline.js";
-import { isDiagonal, leftAtEnd, openingInward, spaceContains } from "./half.js";
+import { isDiagonal, leftAtEnd, openingInward, spaceContains, spaceOutline } from "./half.js";
 import { openingLeaves, swingsOpen } from "./leaves.js";
 import { isGlazed, spanAlong } from "./glazing.js";
 import { slideRoom, slidingLeaves } from "./sliding.js";
@@ -107,7 +108,10 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   ACCESS_THROUGH_ROOM: "a typed room is entered only through a bathroom, WC, kitchen or bedroom",
   WET_ROOM_OFF_KITCHEN: "a BATHROOM or WC opens directly off a KITCHEN",
   DOOR_INTO_CORRIDOR: "a door swings into a CIRCULATION room instead of into the room, unless that passage is reached only through the room",
-  NO_WINDOW: "a LIVING, KITCHEN, DINING, BEDROOM or OFFICE room has no window, and no door with GLASS=TRUE, in an outer wall",
+  NO_WINDOW: {
+    main: "a LIVING, KITCHEN, DINING, BEDROOM or OFFICE room has no window, and no door with GLASS=TRUE, in an outer wall",
+    basements: "in a basement too, where a window gets a well; a room on a storey deeper down can have none"
+  },
   WINDOW_IN_INNER_WALL: "a window is in a wall between two rooms",
   MISSING_FIXTURE: "a typed room lacks its required fixtures",
   MISPLACED_FIXTURE: {
@@ -176,7 +180,12 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
     gardens: "the edge of a PLOT or a WALKWAY counts as a use of its GRID line",
     sites: "on a site, the plot's edge and a PLAN's corner count as a use of their GRID lines"
   },
-  STOREY_NOT_REACHED: "no space on a storey can be reached from an entrance, because no connected stair arrives there",
+  WINDOW_WELL_TOO_DEEP: { basements: `a basement window's well is deeper than ${WELL_MAX_DEPTH / 1000}m from the ground to its sill (a TALL window's, to the floor)` },
+  WINDOW_WELL_BLOCKED: { basements: "a basement window's well runs into a terrace, carport or walkway of the ground storey, another well, or the plot's fence" },
+  STOREY_NOT_REACHED: {
+    main: "no space on a storey can be reached from an entrance, because no connected stair arrives there",
+    basements: "a basement is reached only by a STAIR written under it, rising to the storey above"
+  },
   ROOF_NOTHING_TO_COVER: {
     roofs: "a ROOF is on a storey with nothing open to the sky",
     coveredTerraces: "a ROOF OVER is on a terrace, or COVERS names one, and the storey above covers all of it"
@@ -830,6 +839,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   checkFurnitureSizes(plan);
   checkGridLines(plan, document);
   if (plan.storeys) checkStoreys(plan, parts);
+  checkWells(plan);
   plan.diagnostics.push(...checkRoofs(plan));
   plan.diagnostics.push(...checkTerraceRoofs(plan));
   checkClaims(plan, document);
@@ -838,7 +848,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
 
 /** The space a name belongs to as walking sees it: its compound, or OUTSIDE for a terrace on the first storey. */
 function outdoorsOrRoot(plan: ResolvedPlan, index: SpaceIndex): (name: string) => string {
-  const firstStorey = plan.storeys?.[0]?.name;
+  const firstStorey = groundStorey(plan)?.name;
   return (name) => {
     if (name === OUTSIDE) return OUTSIDE;
     const root = index.root(name);
@@ -887,7 +897,7 @@ function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
   const reached = reachedFrom(graph);
   const hasEntrance = (graph.get(OUTSIDE)?.size ?? 0) > 0;
   if (rooms.length > 0 && !hasEntrance) {
-    const ground = parts[0]!;
+    const ground = parts[Math.max(0, plan.storeys?.findIndex((storey) => storey === groundStorey(plan)) ?? 0)]!;
     const outerWalls = roots.filter((room) => room.storey === ground.storeys?.[0]?.name)
       .filter((room) => borders(ground, index, room.name).some((entry) => entry.name === OUTSIDE)).map((room) => room.name);
     warn(
@@ -911,7 +921,9 @@ function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
         "STOREY_NOT_REACHED",
         arriving.length > 0
           ? `Nobody can get to storey ${storey.name}: ${arriving.join(", ")} leads there, but has no door or opening on one of its two storeys.`
-          : `Nobody can get to storey ${storey.name}: no stair leads there. Add a STAIR under the storey below, at cells that are free on both storeys.`,
+          : storey.basement
+            ? `Nobody can get to storey ${storey.name}: no stair leads down to it. Add a STAIR under STOREY NAME=${storey.name}, rising to the storey above, at cells that are free on both storeys, with an opening at its foot and its head.`
+            : `Nobody can get to storey ${storey.name}: no stair leads there. Add a STAIR under the storey below, at cells that are free on both storeys.`,
         storey.location,
         { storey: storey.name, outlines: landings.flatMap((stair) => spaceOutlines(plan, stair)) }
       );
@@ -1065,10 +1077,19 @@ function checkRooms(plan: ResolvedPlan): void {
     const outerDoor = openings.find((opening) => opening.type === "DOOR" && !opening.overhead && hostsOf(opening).some((wall) => wall.type !== "INNER" && wall.rooms.some((name) => compound.has(name))));
     // A straight wall makes the simpler example; a diagonal is named after its half room.
     const sides = [...new Set(outer.map((entry) => entry.side))].sort((a, b) => Number(a === "DIAGONAL") - Number(b === "DIAGONAL"));
+    // In a basement, only the storey just below the ground storey (whose ceiling is at the ground) can have windows.
+    const basement = plan.storeys?.[0]?.basement ? plan.storeys[0] : undefined;
+    const escape = room.roomType === "BEDROOM" ? " A bedroom below the ground needs one most: with its well, it is the way out in a fire." : "";
+    if (basement && basement.elevation + basement.height < 0) {
+      warn(plan, "NO_WINDOW", `${index.label(room.name)} has no window: it is on ${basement.name}, too deep below the ground for a window well to reach. Move it up to the storey just below the ground floor and give it a window there, or make it a ROOM without TYPE (a store).`, room.location);
+      continue;
+    }
     warn(
       plan,
       "NO_WINDOW",
-      outer.length > 0
+      basement && outer.length > 0
+        ? `${index.label(room.name)} has no window. Add one in an outer wall (${sides.join(", ").toLowerCase()}), for example WINDOW WALL=${formatString(`${room.compound}_${sides[0]}`)} OFFSET=500mm WIDTH=1200mm: in the basement it gets a window well outside.${escape}`
+        : outer.length > 0
         ? `${index.label(room.name)} has no window. Add one in an outer wall (${sides.join(", ").toLowerCase()}), for example WINDOW WALL=${formatString(`${room.compound}_${sides[0]}`)} OFFSET=500mm WIDTH=1200mm.${outerDoor ? ` Or write GLASS=TRUE on its door on ${outerDoor.wall}.` : ""}`
         : `${index.label(room.name)} gets no daylight: it has no window, and no outer wall to put one in. Move it to the edge of the plan.`,
       room.location
@@ -1148,7 +1169,7 @@ function checkRooms(plan: ResolvedPlan): void {
   // Plants grow in the ground, on the plot's land; a barbecue's smoke and fumes need the open air. On the plot stand
   // only plants and furniture made for outdoors.
   const plot = plan.plot;
-  const firstStorey = plan.storeys?.[0]?.name;
+  const firstStorey = groundStorey(plan)?.name;
   for (const item of plan.furniture) {
     const onPlot = plot !== undefined && item.room === plot.name;
     const point = center(item.footprint);
@@ -1274,7 +1295,7 @@ function moveTo(moved: Movable, offsets: readonly number[], otherwise: string): 
 
 function checkCarports(plan: ResolvedPlan): void {
   const index = indexSpaces(plan);
-  const firstStorey = plan.storeys?.[0]?.name;
+  const firstStorey = groundStorey(plan)?.name;
   for (const root of plan.terraces) {
     if (root.terraceType !== "CARPORT" || root.compound !== root.name || root.stair) continue;
     if (root.storey !== firstStorey) {
@@ -1313,7 +1334,7 @@ function checkCarports(plan: ResolvedPlan): void {
  */
 function checkGarages(plan: ResolvedPlan): void {
   const index = indexSpaces(plan);
-  const firstStorey = plan.storeys?.[0]?.name;
+  const firstStorey = groundStorey(plan)?.name;
   const outdoor = (name: string): boolean => name === OUTSIDE || (index.typeOf(name) === "TERRACE" && index.root(name)?.storey === firstStorey);
   const garage = (name: string): boolean => index.typeOf(name) === "GARAGE" || index.root(name)?.terraceType === "CARPORT";
   const doors = physicalOpenings(plan).filter((opening) => opening.overhead);
@@ -1366,7 +1387,7 @@ function checkPlot(plan: ResolvedPlan): void {
   const plot = plan.plot;
   if (!plot) return;
   const index = indexSpaces(plan);
-  const firstStorey = plan.storeys?.[0]?.name;
+  const firstStorey = groundStorey(plan)?.name;
   const ground = (item: { storey?: string }): boolean => item.storey === undefined || item.storey === firstStorey;
   const walkways = plan.walkways ?? [];
   type Box = { minX: number; maxX: number; minY: number; maxY: number };
@@ -2973,6 +2994,54 @@ function describeCells(cells: Array<[number, number]>): string {
   return cells.map(([column, row]) => `X=[${column},${column + 1}] Y=[${row},${row + 1}]`).join(", ");
 }
 
+/**
+ * Basement windows' wells: no deeper than WELL_MAX_DEPTH, and clear of the terraces and walkways of the ground storey,
+ * of the plot's fence and of each other.
+ */
+function checkWells(plan: ResolvedPlan): void {
+  const wells = plan.openings.filter((opening) => opening.well !== undefined);
+  if (wells.length === 0) return;
+  const index = indexSpaces(plan);
+  const ground = groundStorey(plan)?.name;
+  const box = (bounds: { minX: number; maxX: number; minY: number; maxY: number }): Point[] => rectangle(bounds.minX, bounds.minY, bounds.maxX, bounds.maxY);
+  const span = (outline: Point[]): string => {
+    const xs = outline.map((point) => point.x);
+    const ys = outline.map((point) => point.y);
+    return `X ${m(Math.min(...xs))} to ${m(Math.max(...xs))}, Y ${m(Math.min(...ys))} to ${m(Math.max(...ys))}`;
+  };
+  for (const opening of wells) {
+    const well = opening.well!;
+    const place = { storey: opening.storey, outlines: [well.outline] };
+    const storey = plan.storeys!.find((candidate) => candidate.name === opening.storey)!;
+    if (well.depth > WELL_MAX_DEPTH + EPSILON) {
+      const height = Math.floor((storey.height - (well.depth - WELL_MAX_DEPTH)) / 10) * 10;
+      const fix = opening.tall && well.depth - storey.height + height > 0
+        ? `Drop TALL, so its sill is higher, or make ${storey.name} lower: HEIGHT=${m(height)} or less.`
+        : `Make ${storey.name} lower: HEIGHT=${m(height)} or less.`;
+      warn(plan, "WINDOW_WELL_TOO_DEEP", `The window on ${opening.wall} needs a well ${m(well.depth)} deep, from the ground down to its ${opening.tall ? "foot (a TALL window reaches the floor)" : "sill"}: deeper than ${m(WELL_MAX_DEPTH)}, a well lets in little daylight and needs a ladder to climb out of. ${fix}`, opening.location, place);
+    }
+    const blockers: string[] = [];
+    for (const terrace of plan.terraces) {
+      if (terrace.storey === ground && overlapArea(well.outline, spaceOutline(terrace)) > OVERLAP_TOLERANCE) blockers.push(`${terrace.terraceType === "CARPORT" ? "the carport" : "the terrace"} ${index.label(terrace.compound)}`);
+    }
+    for (const walkway of plan.walkways ?? []) {
+      if (overlapArea(well.outline, box(walkway.bounds)) > OVERLAP_TOLERANCE) blockers.push(walkway.name ? `the walkway ${walkway.name}` : `the walkway at X=[${walkway.x.join(",")}] Y=[${walkway.y.join(",")}]`);
+    }
+    for (const other of wells) {
+      if (other !== opening && overlapArea(well.outline, other.well!.outline) > OVERLAP_TOLERANCE) blockers.push(`the well of the window on ${other.wall}${other.wall === opening.wall ? ` at OFFSET=${m(other.offset)}` : ""}`);
+    }
+    if (plan.plot && overlapArea(well.outline, box(plan.plot.bounds)) < Math.abs(signedArea(well.outline)) - OVERLAP_TOLERANCE) blockers.push(`the fence of ${plan.plot.name}`);
+    if (blockers.length === 0) continue;
+    warn(
+      plan,
+      "WINDOW_WELL_BLOCKED",
+      `The well of the window on ${opening.wall} at OFFSET=${m(opening.offset)} runs into ${listed([...new Set(blockers)])}. A window well is a pit open to the sky, ${m(WELL_PROJECTION)} out from the wall's face and ${mm(WELL_MARGIN)} past each side of the window (${span(well.outline)}). Move the window along its wall (OFFSET) or to another wall, or move what is in the way.`,
+      opening.location,
+      place
+    );
+  }
+}
+
 function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
   const grid = plan.grid!;
   /** The floor of some grid cells, as areas. */
@@ -3042,8 +3111,9 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
     }
   }
 
-  // --- what stands over what ---
-  for (let level = 1; level < parts.length; level += 1) {
+  // --- what stands over what: above the ground storey (a basement and the ground storey stand on the ground) ---
+  const groundLevel = Math.max(0, plan.storeys!.findIndex((storey) => storey === groundStorey(plan)));
+  for (let level = groundLevel + 1; level < parts.length; level += 1) {
     const part = parts[level]!;
     const below = parts[level - 1]!;
     const storey = part.storeys![0]!.name;
