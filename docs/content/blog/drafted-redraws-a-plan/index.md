@@ -79,14 +79,14 @@ It exports a PDF. Drafted's own [AutoCAD page](https://www.drafted.ai/learn/use-
 
 ## What a reading in PlanDL gives you
 
-The same picture, read by GPT-6.2 Sol for 16 cents:
+The same picture, read by GPT-6.2 Sol for 16 cents. This is its plan as it wrote it. Switch to **3D**, step inside with **Walk**, or open **Source** to read the plan and what PlanDL's checker says about it:
 
-<figure class="dr-sheet"><img src="../vision-models/gpt-6.2-sol.svg" alt="GPT-6.2 Sol's PlanDL plan of the same house: every room, door and window, with a few issues marked in red"><figcaption>GPT-6.2 Sol's plan, which scored 96.5 out of 100. Red is what PlanDL's checker found, here shelves taken for wardrobes.</figcaption></figure>
+{{< plandl-view name="as-read/gpt-6.2-sol" source=true alt="GPT-6.2 Sol's PlanDL plan of the same house, read from the picture: an office, three bedrooms, three bathrooms, a sauna and a row of small rooms round a living room with a kitchen, and the terrace" >}}
 
 It's plainer, and it is a plan. Every wall has a length and every door a place, so:
 
 - **It can be scored.** We compared it with the right plan line by line, and it scored 96.5 out of 100.
-- **It can be checked.** PlanDL's checker marked in red what is wrong with it, without seeing the picture.
+- **It can be checked.** PlanDL's checker lists what is wrong with it without seeing the picture, under **Source**, then **Check**: wardrobes a few centimetres too shallow, a cabinet in front of a doorway, doors hung on the wrong side. These are the same kinds of mistakes Drafted's plants make.
 - **It can be edited.** Change a line of text, or drag a wall in the [editor](https://plandl.com/).
 - **It can be walked through** in 3D, with the sun in its windows.
 
