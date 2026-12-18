@@ -34,7 +34,7 @@ The language, the renderers and the viewer are published as npm packages too, fo
 | [`@plandl/core`](https://www.npmjs.com/package/@plandl/core) | Parses, checks and resolves plans: types, defaults, inference, the checks, summaries, units, plan ids, and the specification (`@plandl/core/spec`) and highlighter (`@plandl/core/highlight`). | Anywhere |
 | [`@plandl/svg`](https://www.npmjs.com/package/@plandl/svg) | Deterministic SVG drawings of a resolved plan; `@plandl/svg/png` makes PNGs with resvg. | Anywhere; PNG in Node |
 | [`@plandl/3d`](https://www.npmjs.com/package/@plandl/3d) | The 3D model, the sun and walking; `@plandl/3d/viewer` shows it with three.js. | Anywhere; the viewer in a browser |
-| [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer) | The viewer on this site and plandl.com, 2D and 3D with all its controls, for any page: see [Embed the viewer](../embed/). | A browser |
+| [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer) | The viewer on this site and plandl.com, 2D and 3D with all its controls, for any page: see [Embed a plan](../embed/). | A browser |
 
 In this repository they are npm workspaces under `modules/` (`core`, `renderer`, `renderer-3d`, `viewer`), with the CLI (`modules/cli`) and the front page's editor (`modules/playground`), which are not published on their own. `npm run packages:check` packs all five packages, installs them in an empty project, and imports, bundles and typechecks them as an app would.
 

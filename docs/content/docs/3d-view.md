@@ -9,6 +9,8 @@ Every plan on plandl.org, in the examples, the tutorial and the playground, has 
 
 {{< plandl-view name="two-storey" alt="A two-storey house with a porch, a half-turn stair and two bedrooms upstairs" >}}
 
+The same viewer, with its 2D drawing and its 3D model, can show a plan on any web page: see [Embed a plan](../embed/).
+
 ## The controls
 
 The bar is the same in every view, in the page and in full screen, with every button in the same order:

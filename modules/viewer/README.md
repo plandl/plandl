@@ -34,7 +34,7 @@ The handle: `state()`, `apply(state)`, `setSource(text, placed?)`, `destroy()`. 
         data-plandl-3d="https://unpkg.com/@plandl/viewer/dist/plandl-3d.js"></script>
 ```
 
-`plandl-viewer.js` shows every `figure.plandl-view[data-source]` on the page (`data-placed`, `data-plan`, `data-alt`, `data-grid-labels`, `data-editor-link`, `data-clearances`). In a page that may not load anything, such as an MCP app, inline `plandl-3d.js` first: it sets `PlanDL3D`, which the viewer uses.
+`plandl-viewer.js` shows every `figure.plandl-view[data-source]` on the page (`data-placed`, `data-plan`, `data-alt`, `data-grid-labels`, `data-editor-link`, `data-clearances`, and `data-view`: `outside`, or a view link's query such as `3d` or `2d&amp;rot=90&amp;ft`). In a page that may not load anything, such as an MCP app, inline `plandl-3d.js` first: it sets `PlanDL3D`, which the viewer uses.
 
 ## The element
 
@@ -70,5 +70,7 @@ overlay.innerHTML = walkerFigure({ point: { x: 4200, y: 3100 }, heading: Math.PI
 ## Styling
 
 The styles read `--plandl-*` custom properties, each falling back to the page's token of the same name (`--plandl-color-ink` reads `--color-ink`), then to a light default. Set either on `:root` or on the viewer.
+
+How to put a plan on a page, every way: [Embed a plan](https://plandl.org/docs/embed/).
 
 MIT. Released with [`@plandl/core`](https://www.npmjs.com/package/@plandl/core), with the same version.

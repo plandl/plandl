@@ -19,6 +19,7 @@ import { groundIndex, onlyHouse, walkHouses, walkStoreys } from "./walk-choices.
 import { connectWalkPress } from "./walk-press.js";
 import type { WalkPress, WalkSpot } from "./walk-press.js";
 import { WALK_HINT } from "./walker.js";
+import { threeFailure } from "./three-failure.js";
 import { connectPanZoom, ZOOM_STEP } from "./pan-zoom.js";
 import type { PanZoom } from "./pan-zoom.js";
 import { sheetFrame } from "./drawing-point.js";
@@ -936,7 +937,7 @@ export class PlanStage {
         }
         this.status.textContent = "";
       } catch (error) {
-        this.status.textContent = error instanceof Error ? error.message : String(error);
+        this.status.textContent = threeFailure(error);
         this.walkBegun?.();
         this.walkBegun = undefined;
         return;
