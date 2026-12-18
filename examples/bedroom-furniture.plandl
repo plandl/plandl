@@ -13,6 +13,7 @@ DOOR BETWEEN=[Hall,Dressing] WIDTH=800mm
 WINDOW WALL=Main_BOTTOM OFFSET=1.4m WIDTH=1.2m
 WINDOW WALL=Main_LEFT OFFSET=2.4m WIDTH=1.2m CURTAINS=TRUE
 WINDOW WALL=Single_RIGHT OFFSET=1.5m WIDTH=1m
+WINDOW WALL=Hall_TOP OFFSET=200mm WIDTH=800mm
 
 # A double bed, its headboard on the top wall: NIGHTSTANDS=BOTH adds a 450mm nightstand each side, beyond WIDTH.
 # It keeps 600mm clear at its foot and both sides, to walk round it and make it.

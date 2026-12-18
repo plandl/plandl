@@ -31,6 +31,9 @@ import {
   NIGHTSTAND_HEIGHT,
   NIGHTSTAND_WIDTH,
   outward,
+  POOL_STEP,
+  POOL_STEP_RISE,
+  POOL_STEPS,
   POOL_WATER_DROP,
   showerGeometry,
   sinkBowl,
@@ -1380,7 +1383,17 @@ function pool(item: ResolvedFurniture, frame: LocalFrame): Part[] {
   parts.push(frame.box("stone", -coping, D, W + coping, D + coping, -20, 20));
   parts.push(frame.box("stone", -coping, 0, 0, D, -20, 20));
   parts.push(frame.box("stone", W, 0, W + coping, D, -20, 20));
-  if (!item.steps) {
+  if (item.steps) {
+    // Entry steps across the named end, as the plan draws them: POOL_STEPS treads POOL_STEP wide (all of them in a
+    // third of a short pool), the whole depth of the water, each POOL_STEP_RISE below the last, from the deck down.
+    const stair = Math.min(POOL_STEP * POOL_STEPS, W / 3);
+    const tread = stair / POOL_STEPS;
+    for (let index = 0; index < POOL_STEPS; index += 1) {
+      const near = index * tread;
+      const [a0, a1] = item.steps === "END" ? [W - near - tread, W - near] : [near, near + tread];
+      parts.push(frame.box("stone", a0, 0, a1, D, -SLAB_THICKNESS, -POOL_STEP_RISE * (index + 1)));
+    }
+  } else {
     // A ladder hung on the front edge near the START end.
     const left = Math.min(600, W * 0.2);
     for (const a of [left, left + 500]) {

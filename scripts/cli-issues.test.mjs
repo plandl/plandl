@@ -76,3 +76,37 @@ test("a site marks the place of a placed plan that has warnings", () => {
   assert.match(stderr, /^1\. .*PLAN_WARNINGS/m);
   assert.match(stdout, /data-issue="1" data-code="PLAN_WARNINGS"/);
 });
+
+test("check --json numbers the warnings as the drawing does, and groups them into problems", () => {
+  const { stdout } = plandl("check", file("numbered.plandl", PLACED.FURNITURE_OVERLAP), "--json");
+  const { warnings, problems, diagnostics } = JSON.parse(stdout);
+  assert.deepEqual(diagnostics.map(({ number }) => number), diagnostics.map((_, index) => index + 1));
+  assert.deepEqual(diagnostics.map(({ location }) => location.line), diagnostics.map(({ location }) => location.line).sort((a, b) => a - b));
+  assert.equal(warnings, diagnostics.length);
+  assert.equal(problems, new Set(diagnostics.map(({ problem }) => problem)).size);
+  assert.equal(diagnostics[0].problem, 1);
+});
+
+// A sofa through its wall: an error, but the rest of the plan is drawn.
+const invalid = ["VERSION 1.0", "GRID LINES_X=[4m] LINES_Y=[3m]", "ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]",
+  "DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=900mm", "SOFA WALL=Living_LEFT OFFSET=500mm WIDTH=2m PADDING=3.5m"].join("\n") + "\n";
+
+test("compile --issues draws an invalid plan with its errors marked, and still exits 1; without it, nothing is drawn", () => {
+  const path = file("invalid.plandl", invalid);
+  const { status, stdout, lines } = plandl("compile", path, "--issues");
+  assert.equal(status, 1);
+  assert.match(stdout, /^<svg[^]*<\/svg>\n$/);
+  assert.match(stdout, /class="plandl-issue-badge" data-issue="1" data-code="FURNITURE_OUTSIDE_ROOM"/);
+  assert.match(lines[0], /^1\. .*:5:1: error FURNITURE_OUTSIDE_ROOM /);
+  const plain = plandl("compile", path);
+  assert.equal(plain.status, 1);
+  assert.equal(plain.stdout, "");
+  const { diagnostics } = JSON.parse(plandl("check", path, "--json").stdout);
+  assert.deepEqual(diagnostics.map(({ code, number }) => [code, number]), [["FURNITURE_OUTSIDE_ROOM", 1]]);
+});
+
+test("compile -o - writes the SVG to standard output", () => {
+  const { status, stdout } = plandl("compile", file("dash.plandl", PLACED.FURNITURE_OVERLAP), "-o", "-");
+  assert.equal(status, 0);
+  assert.match(stdout, /^<svg/);
+});

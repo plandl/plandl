@@ -22,6 +22,7 @@ WINDOW WALL=Bathroom_LEFT OFFSET=1.2m WIDTH=1m
 WINDOW WALL=WC_BOTTOM OFFSET=1.8m WIDTH=600mm
 WINDOW WALL=CornerBath_TOP OFFSET=1.8m WIDTH=800mm
 WINDOW WALL=OffsetBath_RIGHT OFFSET=600mm WIDTH=600mm
+WINDOW WALL=Hall_TOP OFFSET=300mm WIDTH=800mm
 
 # A bath along the top wall, then a bidet and a seated toilet side by side, a basin with a mirror over it, and a
 # washing machine. A BIDET stands on the floor on its own foot. Both keep an 800mm-wide activity space, centred, and

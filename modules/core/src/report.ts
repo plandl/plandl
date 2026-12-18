@@ -1,6 +1,6 @@
 // Plain-text reports of a plan, as plandl check prints them and plandl.com's MCP server returns them: diagnostics, one
 // per line in source order, and the table of rooms (and of the plans a site places) with their sizes and areas.
-import { coverageOf, summarizePlan } from "./analyze.js";
+import { coverageOf, overlapArea, summarizePlan } from "./analyze.js";
 import type { Diagnostic, ResolvedPlan } from "./types.js";
 import { formatArea, formatSize } from "./units.js";
 import type { Units } from "./units.js";
@@ -45,7 +45,7 @@ export function roomTable(plan: ResolvedPlan, units: Units, options: RoomTableOp
     room.type ?? "-",
     room.innerDimensions ? `${room.half ? "triangle " : ""}${formatSize(room.innerDimensions[0], room.innerDimensions[1], units)}` : "compound",
     formatArea(room.area, units),
-    room.access.length > 0 ? room.access.join(", ") : "none",
+    [...(room.partOf !== undefined ? [`part of ${room.partOf}`] : []), ...room.access].join(", ") || "none",
     String(room.windows)
   ]);
   const header = [...(storeys ? ["STOREY"] : []), "ROOM", "TYPE", "INNER SIZE", "AREA", "ACCESS", "WINDOWS"];
@@ -81,3 +81,41 @@ export function roomTable(plan: ResolvedPlan, units: Units, options: RoomTableOp
   ].join("\n");
 }
 
+
+/** A diagnostic as plandl check --json gives it: with its number on a drawing marked with them, and its problem. */
+export type NumberedWarning = Diagnostic & { number: number; problem: number };
+
+/**
+ * Diagnostics in source order, each with the number it has on a drawing marked with them (plandl png --issues) and
+ * the problem it is part of, numbered from 1 in the same order. Those about the same line, or whose places overlap
+ * on the same storey, are one problem: one thing to fix, however many rules it breaks. A valid plan's drawing marks
+ * its warnings; an invalid plan's, its errors.
+ */
+export function numberWarnings(diagnostics: readonly Diagnostic[]): NumberedWarning[] {
+  const warnings = diagnosticsByLine([...diagnostics]);
+  const parent = warnings.map((_, at) => at);
+  const find = (at: number): number => (parent[at] === at ? at : (parent[at] = find(parent[at]!)));
+  const shapes = warnings.map(({ place }) => [...(place?.areas ?? []), ...(place?.outlines ?? [])].filter((ring) => ring.length >= 3));
+  for (let a = 0; a < warnings.length; a += 1) {
+    for (let b = a + 1; b < warnings.length; b += 1) {
+      const [first, second] = [warnings[a]!, warnings[b]!];
+      const sameLine = first.location !== undefined && first.location.line === second.location?.line;
+      const sameStorey = first.place !== undefined && second.place !== undefined && first.place.storey === second.place.storey;
+      const overlap = sameStorey && shapes[a]!.some((ring) => shapes[b]!.some((other) => overlapArea(ring, other) > 1 || overlapArea(other, ring) > 1));
+      if (sameLine || overlap) parent[find(b)] = find(a);
+    }
+  }
+  const problems = new Map<number, number>();
+  return warnings.map((warning, at) => {
+    const root = find(at);
+    if (!problems.has(root)) problems.set(root, problems.size + 1);
+    return { ...warning, number: at + 1, problem: problems.get(root)! };
+  });
+}
+
+/** "6 warnings in 5 places", or "6 warnings" when each is a place of its own. */
+export function countWarnings(diagnostics: readonly Diagnostic[]): string {
+  const numbered = numberWarnings(diagnostics.filter((diagnostic) => diagnostic.severity === "warning"));
+  const places = new Set(numbered.map(({ problem }) => problem)).size;
+  return `${count(numbered.length, "warning")}${places < numbered.length ? ` in ${count(places, "place")}` : ""}`;
+}

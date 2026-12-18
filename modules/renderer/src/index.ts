@@ -991,7 +991,10 @@ function placedLabel(placement: ResolvedPlacement): string {
  * All storeys share one frame, so the same grid line sits at the same place in every drawing.
  */
 export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): string {
-  if (plan.diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
+  // A plan with errors is drawn only to mark them: with every error among options.issues.
+  const unmarked = plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"
+    && !options.issues?.some((issue) => issue.severity === "error" && issue.code === diagnostic.code && issue.location?.line === diagnostic.location?.line));
+  if (unmarked.length > 0) {
     throw new Error("Cannot render a plan with validation errors.");
   }
   if (!plan.grid) throw new Error("Cannot render a plan without a grid.");
