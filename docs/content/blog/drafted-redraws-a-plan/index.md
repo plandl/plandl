@@ -25,13 +25,13 @@ Two days ago we [gave 36 vision models one picture of a house](../vision-models/
 
 ## The verdict
 
-**Drafted copies a picture well, but it doesn't read it into a plan.** In under a minute it drew the house again in its own warm style, and the layout came back as it went in. But it added plants and armchairs that stand in front of wardrobes and doors, and what came back is a picture. Nothing in it says how long a wall is or where a door stands, so it can't be checked, measured, edited by hand or walked through.
+**Drafted copies a picture well, but it doesn't read it into a plan.** In under a minute it drew the house again in its own warm style, and the layout came back as it went in. But it added plants and armchairs that stand in front of wardrobes and doors or face a wall, and what came back is a picture. Nothing in it says how long a wall is or where a door stands, so it can't be checked, measured, edited by hand or walked through.
 
 <div class="review-stats">
   <div class="review-stat"><b>16</b><span>rooms and outdoor spaces in the picture, all 16 back in place</span></div>
   <div class="review-stat"><b>15</b><span>of the 16 written areas copied exactly; 6.99 m² came back as 6.96 m²</span></div>
   <div class="review-stat"><b class="red">0</b><span>lengths: the overall 17.50 m × 11.88 m was left off</span></div>
-  <div class="review-stat"><b class="red">5</b><span>things it added in front of a wardrobe, a door or the way in</span></div>
+  <div class="review-stat"><b class="red">6</b><span>things it added in the way, or facing the wrong way</span></div>
 </div>
 
 ## What we gave it
@@ -57,17 +57,18 @@ Side by side, it is the same house:
 
 ## What it added gets in the way
 
-The extras look like a home someone lives in, but they were put where they look nice, not where they work:
+The extras make it look like a home someone lives in, but they were put where they look nice, not where they work:
 
-<figure class="dr-sheet"><img src="drafted-marked.jpg" alt="Drafted's copy with five red circles: a plant in front of the office wardrobe, an armchair and a plant across the way in from the hall, a plant at the door of the small room by the kitchen, and a plant in front of a bedroom wardrobe"><figcaption>What Drafted added that's in the way, circled in red.</figcaption></figure>
+<figure class="dr-sheet"><img src="drafted-marked.jpg" alt="Drafted's copy with six red marks: a plant in front of the office wardrobe, an armchair and a plant across the way in from the hall, a plant at the door of the small room by the kitchen, a plant in front of a bedroom wardrobe, and two terrace armchairs facing the house wall"><figcaption>What Drafted added that's in the way, circled in red.</figcaption></figure>
 
 1. **A plant in front of the office wardrobe**, where its doors open.
 2. **An armchair** and
 3. **a plant** across the way in from the hall, so the living room is entered round them.
 4. **A plant at the door** of the small room by the kitchen.
 5. **A plant in front of the wardrobe** in the bottom-right bedroom.
+6. **Two armchairs on the terrace that face the house wall**, with their backs to the garden.
 
-None of these was in the picture we gave it. Furniture in front of a wardrobe or in the way of a door is what PlanDL's checker looks for in every plan. In a picture there is nothing to check, so you have to spot it yourself.
+None of these was in the picture we gave it. Furniture in front of a wardrobe or in the way of a door is what PlanDL's checker looks for in every plan. Which way a chair faces is written in a PlanDL plan too, where anyone can see it and turn it round. In a picture there is nothing to check, so you have to spot it yourself.
 
 ## Can you edit it?
 
