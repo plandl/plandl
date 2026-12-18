@@ -88,6 +88,9 @@ import type { Walker } from "./walk.js";
 const LAMP_LIMIT = { desktop: 12, phone: 8 };
 const LAMP_CANDELA = 7;
 const LAMP_ROOM = 4000;
+/** Ambient occlusion (GTAO): how far round a point it looks, and how near in depth a surface must be to shade it, m; how dark. */
+const OCCLUSION = { radius: 0.35, thickness: 0.2, scale: 1.4 };
+
 /**
  * A lit fire: its light's colour, strength (candela) and reach (m); how brightly its flames glow; and how its light
  * and flames flicker, a share either way, a new flicker every FIRE_FLICKER.step ms.
@@ -1940,7 +1943,9 @@ export class PlanViewer3D {
       return material === this.ghost || material.transparent || object === this.sky.mesh || object.userData.reflection === true;
     };
     const occlusion = new SolidOcclusion(this.scene, this.camera, width, height, skip);
-    occlusion.updateGtaoMaterial({ radius: 0.5, distanceExponent: 1, thickness: 1, scale: 1.4, samples: 16 });
+    // Only what stands within OCCLUSION.thickness of a surface shades it: with a metre, a chair a hand's breadth from a
+    // wall darkened the wall behind it as if the two touched, a dark smudge above each chair back.
+    occlusion.updateGtaoMaterial({ radius: OCCLUSION.radius, distanceExponent: 1, thickness: OCCLUSION.thickness, scale: OCCLUSION.scale, samples: 16 });
     occlusion.blendIntensity = 1;
     composer.addPass(occlusion);
     composer.addPass(new OutputPass());
