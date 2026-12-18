@@ -2,7 +2,7 @@ import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_ADDONS, PLANDL_ADDONS_INDEX, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_MAIN, resolvePlan, SPEC_LABEL, SPEC_SECTIONS, specSection, summarizePlan } from "@plandl/core/internal";
 import type { Diagnostic, PlanDocument, PlanRotation, ResolvedPlan, Units } from "@plandl/core/internal";
-import { diagnosticsByLine, formatDiagnostic, inferSource, orientDiagnostic, orientSource, parsePlan, placementOptions, roomTable } from "@plandl/core/internal";
+import { countWarnings, diagnosticsByLine, formatDiagnostic, inferSource, numberWarnings, orientDiagnostic, orientSource, parsePlan, placedErrors, placementOptions, roomTable } from "@plandl/core/internal";
 import { parseGridLabels, renderSvg } from "@plandl/svg";
 import type { GridLabels } from "@plandl/svg";
 import { DEFAULT_PNG_WIDTH, MAX_PNG_WIDTH, renderPng } from "@plandl/svg/png";
@@ -106,6 +106,11 @@ function errors(plan: ResolvedPlan): Diagnostic[] {
 
 function warnings(plan: ResolvedPlan): Diagnostic[] {
   return plan.diagnostics.filter((diagnostic) => diagnostic.severity === "warning");
+}
+
+/** Whether a plan with errors resolved far enough to be drawn: its grid and some walls. */
+function drawable(plan: ResolvedPlan): boolean {
+  return plan.grid !== undefined && plan.walls.length > 0;
 }
 
 function count(amount: number, noun: string): string {
@@ -360,15 +365,19 @@ export async function runCli(args: string[]): Promise<number> {
         const warned = warnings(plan);
         const strict = rest.includes("--strict");
         if (rest.includes("--json")) {
+          // In source order, as check prints them, each warning with its number on plandl png --issues and its problem.
+          // An invalid plan's drawing marks its errors: they are the ones numbered then.
+          const numbered = numberWarnings(diagnostics.length > 0 ? placedErrors(plan) : warned);
           console.log(JSON.stringify({
             valid: diagnostics.length === 0,
             version: plan.version,
             warnings: warned.length,
-            diagnostics: plan.diagnostics,
+            problems: new Set(numbered.map(({ problem }) => problem)).size,
+            diagnostics: diagnostics.length > 0 ? [...numbered, ...diagnosticsByLine(warned)] : numbered,
             summary: diagnostics.length === 0 ? summarizePlan(plan) : undefined
           }, null, 2));
         } else if (diagnostics.length === 0) {
-          console.log(`${file}: valid${warned.length > 0 ? `, ${count(warned.length, "warning")}` : ""}`);
+          console.log(`${file}: valid${warned.length > 0 ? `, ${countWarnings(warned)}` : ""}`);
           for (const warning of diagnosticsByLine(warned)) console.log(formatDiagnostic(file, warning));
           if (!rest.includes("--quiet")) console.log(`\n${roomTable(plan, units)}`);
         } else {
@@ -377,7 +386,9 @@ export async function runCli(args: string[]): Promise<number> {
         if (diagnostics.length > 0) return 1;
         return strict && warned.length > 0 ? 1 : 0;
       }
-      if (diagnostics.length > 0) {
+      // An invalid plan is drawn only to mark what is wrong with it, and only if it resolved far enough to draw.
+      const marking = rest.includes("--issues");
+      if (diagnostics.length > 0 && (!marking || !drawable(plan))) {
         printDiagnostics(file, plan.diagnostics);
         return 1;
       }
@@ -400,9 +411,19 @@ export async function runCli(args: string[]): Promise<number> {
       const mirror = rest.includes("--mirror");
       const drawn = rotate === 0 && !mirror ? plan : (await load(file, (source) => orientSource(source, rotate / 90, mirror), rest)).plan;
       // The warnings of the plan as written, whose walls and lines the author knows, marked where the turned drawing has them.
-      const issues = rest.includes("--issues") ? diagnosticsByLine(warnings(plan)).map((issue) => orientDiagnostic(issue, plan, rotate as PlanRotation, mirror)) : undefined;
-      const svg = renderSvg(drawn, { ...gridOptions(rest), clearances: rest.includes("--clearances"), labels: !rest.includes("--no-labels"), storey, units, ...(issues ? { issues } : {}) });
+      // Of an invalid plan, its errors, numbered with nothing else.
+      const marked = diagnostics.length > 0 ? placedErrors(plan) : warnings(plan);
+      const issues = marking ? diagnosticsByLine(marked).map((issue) => orientDiagnostic(issue, plan, rotate as PlanRotation, mirror)) : undefined;
+      let svg: string;
+      try {
+        svg = renderSvg(drawn, { ...gridOptions(rest), clearances: rest.includes("--clearances"), labels: !rest.includes("--no-labels"), storey, units, ...(issues ? { issues } : {}) });
+      } catch (error) {
+        if (diagnostics.length === 0) throw error;
+        printDiagnostics(file, plan.diagnostics);
+        return 1;
+      }
       if (issues) printIssues(file, issues, storey);
+      const done = diagnostics.length > 0 ? 1 : 0;
       if (command === "png") {
         const width = numberOption(rest, "--width", MAX_PNG_WIDTH);
         const scale = numberOption(rest, "--scale", MAX_PNG_WIDTH / 1200);
@@ -417,10 +438,11 @@ export async function runCli(args: string[]): Promise<number> {
           writeFileSync(path, png);
           console.log(output);
         }
-        return 0;
+        return done;
       }
       const output = option(rest, "--output", "-o");
-      if (output) {
+      // -o - is the standard output, as for png.
+      if (output && output !== "-") {
         const path = resolve(output);
         mkdirSync(dirname(path), { recursive: true });
         writeFileSync(path, svg);
@@ -428,7 +450,7 @@ export async function runCli(args: string[]): Promise<number> {
       } else {
         process.stdout.write(svg);
       }
-      return 0;
+      return done;
     }
     process.stderr.write(USAGE);
     return command === undefined || command === "help" || command === "--help" || command === "-h" ? 0 : 2;
