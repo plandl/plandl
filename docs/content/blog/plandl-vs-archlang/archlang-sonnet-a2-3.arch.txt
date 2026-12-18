@@ -1,0 +1,98 @@
+plan "Two-storey family house with pool, terrace, barbecue and carport" {
+  units mm
+  grid 100
+  paper A2 landscape
+  site {
+    boundary (-1500,-1500) (26500,-1500) (26500,17500) (-1500,17500)
+  }
+
+  level 0 "Ground floor" {
+    room id=living at (0,0) size 6000x5200 uses living label "Living"
+    room id=kitchen right-of living size 6000x5200 uses kitchen label "Kitchen / Dining"
+    room id=hall at (0,5200) size 4000x3600 uses hall label "Entrance hall"
+    room id=stairs right-of hall size 2400x3600 uses hall label "Stair hall"
+    room id=wc right-of stairs size 2000x3600 uses wc label "WC"
+    room id=utility right-of wc size 3600x3600 uses utility label "Utility"
+    walls from rooms exterior 300 partition 100 {
+      open between living and kitchen width 2400
+      open between hall and stairs
+    }
+    door on hall.bottom at center width 1000 swing into hall
+    door between hall and living at 800 from start width 900 swing into living
+    door between stairs and wc at center width 800 swing into wc
+    door between kitchen and utility at 600 from start width 900 swing into utility
+    door between stairs and living at center width 900 swing into living
+    door double on kitchen.right at 2600 from start width 1800
+    window on living.left at 2600 from start width 2000
+    window on living.top at 3000 from start width 2400
+    window on kitchen.top at 5200 from start width 1000
+    window on kitchen.right at 900 from start width 1200
+    window on wc.bottom width 600
+    window on utility.bottom width 1000
+    window on hall.left width 800
+    stair id=st at (4300,5400) size 1000x2200 dir up
+    furniture sofa in living anchor left inset 600 size 2200x900
+    furniture dining_table in kitchen anchor bottom inset 700 size 2200x1000
+    furniture kitchen_sink against kitchen.top offset 900 size 1200x600
+    furniture fridge against kitchen.top offset 4350 size 700x700
+    furniture counter against kitchen.top offset 3500 size 900x600
+    furniture stove against kitchen.top offset 2750 size 600x600
+    furniture counter against kitchen.top offset 2000 size 900x600
+    furniture wc in wc anchor top flush size 400x700
+    furniture basin in wc anchor bottom flush size 500x400
+    furniture washer in utility anchor top-right flush size 600x600
+
+    outdoor id=terrace deck at (12250,0) size 4000x5200 label "Terrace"
+    outdoor id=pool water at (17000,300) size 8000x4000 label "Pool"
+    outdoor id=bbqarea patio at (12250,5800) size 5000x3000 label "Barbecue area"
+    furniture bbq at (14000,6400) size 900x600
+    furniture picnic_table at (15600,7000) size 1800x1500
+    outdoor id=carport driveway at (0,9800) size 6000x5500 label "Carport (2 cars)"
+    outdoor id=drive driveway at (0,15300) size 6000x1500 label "Drive"
+    column at (0,9800) size 300x300
+    column at (6000,9800) size 300x300
+    column at (0,15000) size 300x300
+    column at (6000,15000) size 300x300
+    column at (3000,15000) size 300x300
+  }
+
+  level 1 "First floor" {
+    room id=bed1 at (0,0) size 4000x4000 uses bedroom label "Bedroom 1"
+    room id=bed2 right-of bed1 size 4000x4000 uses bedroom label "Bedroom 2"
+    room id=bed3 right-of bed2 size 4000x4000 uses bedroom label "Bedroom 3"
+    room id=landing at (0,4000) size 12000x1200 uses hall label "Landing"
+    room id=bed4 at (0,5200) size 4000x3600 uses bedroom label "Bedroom 4"
+    room id=stairs right-of bed4 size 2400x3600 uses hall label "Stair hall"
+    room id=bath right-of stairs size 2600x3600 uses bath label "Bathroom"
+    room id=office right-of bath size 3000x3600 uses office label "Office"
+    walls from rooms exterior 300 partition 100 {
+      open between landing and stairs
+    }
+    door between bed1 and landing at center width 900 swing into bed1
+    door between bed2 and landing at center width 900 swing into bed2
+    door between bed3 and landing at center width 900 swing into bed3
+    door between bed4 and landing at 3200 from start width 900 swing into bed4
+    door between bath and landing at center width 800 swing into bath
+    door between office and landing at 1800 from start width 900 swing into office
+    window on bed1.top width 1500
+    window on bed2.top width 1500
+    window on bed3.top width 1500
+    window on bed3.right width 1200
+    window on bed1.left width 1200
+    window on bed4.left width 1200
+    window on bed4.bottom width 1500
+    window on bath.bottom width 600
+    window on office.bottom width 1500
+    window on office.right width 1200
+    stair id=st at (4300,5400) size 1000x2200 dir down
+    void id=well at (4300,5400) size 1000x2200
+    furniture double_bed in bed1 anchor top flush
+    furniture double_bed in bed2 anchor top flush
+    furniture double_bed in bed3 anchor top flush
+    furniture double_bed in bed4 anchor left flush
+    furniture desk in office anchor right flush size 1600x800
+    furniture bathtub in bath anchor right flush
+    furniture wc in bath anchor bottom flush
+    furniture basin in bath anchor top-left flush size 500x400
+  }
+}

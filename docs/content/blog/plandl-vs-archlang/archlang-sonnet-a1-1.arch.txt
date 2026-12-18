@@ -1,0 +1,51 @@
+plan "Family house with pool" {
+  units mm
+  grid 50
+  room id=living at (0,0) size 6000x4500 label "Living" uses living
+  room id=kitchen right-of living size 3500x4500 label "Kitchen" uses kitchen
+  room id=master right-of kitchen size 4500x4500 label "Master bedroom" uses bedroom
+  room id=hall below living size 14000x1200 label "Hall" uses hall
+  room id=entry below hall align left size 2000x3800 label "Entry" uses entry
+  room id=bed2 right-of entry size 3500x3800 label "Bedroom 2" uses bedroom
+  room id=bed3 right-of bed2 size 3500x3800 label "Bedroom 3" uses bedroom
+  room id=bath right-of bed3 size 2500x3800 label "Bath" uses bath
+  room id=utility right-of bath size 2500x3800 label "Utility" uses utility
+  walls from rooms exterior 250 partition 100 { open between living and kitchen }
+  door on entry.bottom at center width 1000 swing into entry
+  door between entry and hall at center width 900 swing into hall
+  door between hall and living at 1500 from start width 900 swing into living
+  door between hall and kitchen at center width 900 swing into kitchen
+  door between hall and master at center width 900 swing into master
+  door between hall and bed2 at center width 900 swing into bed2
+  door between hall and bed3 at center width 900 swing into bed3
+  door between hall and bath at center width 800 swing into bath
+  door between hall and utility at center width 800 swing into utility
+  door double on living.top at 4500 from start width 1800 swing into living
+  window on living.left width 1800
+  window on kitchen.top width 1500
+  window on master.top at 3300 from start width 1500
+  window on master.right width 1500
+  window on bed2.bottom width 1500
+  window on bed3.bottom width 1500
+  window on bath.bottom width 800
+  furniture fireplace in living anchor left flush
+  furniture sofa in living anchor bottom inset 600 size 2200x900
+  furniture double_bed in master anchor top-right flush
+  furniture wardrobe in master anchor top-left flush
+  furniture bed in bed2 anchor bottom-left flush
+  furniture bed in bed3 anchor bottom-left flush
+  furniture bathtub in bath anchor bottom flush size 1700x700
+  furniture wc in bath anchor left flush size 700x400
+  furniture basin in bath anchor right flush size 500x600
+  furniture counter in kitchen anchor top-left flush
+  furniture kitchen_sink in kitchen anchor top flush
+  furniture stove in kitchen anchor top-right flush
+  furniture fridge in kitchen anchor bottom-right flush
+  furniture washer in utility anchor top-left flush
+
+  outdoor id=terrace patio at (0,-3500) size 8000x3500 label "Terrace"
+  outdoor id=bbqarea paving at (0,-7000) size 5000x3500 label "Barbecue area"
+  furniture bbq at (1500,-6500) size 900x600
+  outdoor id=pool water at (8500,-7000) size 5500x4000 label "Pool"
+  outdoor id=carport driveway at (14500,0) size 6000x6500 label "Carport (2 cars)"
+}
