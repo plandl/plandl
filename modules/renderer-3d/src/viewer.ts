@@ -88,16 +88,26 @@ import type { Walker } from "./walk.js";
 const LAMP_LIMIT = { desktop: 12, phone: 8 };
 const LAMP_CANDELA = 7;
 const LAMP_ROOM = 4000;
+/**
+ * The colour of a room lamp's light, K: whiter than the glow of a lit window seen from outside (LAMP_TEMPERATURE), as an
+ * eye inside gets used to it, so a white wall looks cream and not brown.
+ */
+const LAMP_LIGHT_TEMPERATURE = 3500;
+/**
+ * At night, walking, the light the lamps throw back off the walls and the ceiling onto everything, so the ceiling and
+ * the sides turned from a lamp are not a muddy brown: an ambient light of the lamps' colour, this strong at full night.
+ */
+const LAMP_FILL = 0.7;
 /** How far past an upright face clicked while walking to look for the tread it is the riser of, mm: half a going. */
 const STEP_PROBE = 130;
 /** Ambient occlusion (GTAO): how far round a point it looks, and how near in depth a surface must be to shade it, m; how dark. */
 const OCCLUSION = { radius: 0.35, thickness: 0.2, scale: 1.4 };
 
 /**
- * A lit fire: its light's colour, strength (candela) and reach (m); how brightly its flames glow; and how its light
+ * A lit fire: its light's colour, strength (candela) and reach (m); and how its light
  * and flames flicker, a share either way, a new flicker every FIRE_FLICKER.step ms.
  */
-const FIRE = { colour: "#ff8a3d", candela: 5, reach: 6, glow: 2.2, flicker: 0.25, step: 70 };
+const FIRE = { colour: "#ff7426", candela: 6.5, reach: 6.5, flicker: 0.25, step: 70 };
 /** A lit window pane's glow, and how much of the pane shows, by day and at night. */
 const PANE_GLOW = 1.6;
 /** How strong the window light on the ground is at night, at its brightest by the wall. */
@@ -180,8 +190,8 @@ const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; meta
   panel: { colour: "#ffffff", roughness: 0.75, bounce: 1.8 },
   duckboard: { colour: "#ffffff", roughness: 0.8 },
   brick: { colour: "#ffffff", roughness: 0.85 },
-  // A fire's flames glow by themselves (FIRE_GLOW) and cast no shadow.
-  flame: { colour: "#ff9a3c", roughness: 1 }
+  // A fire's flames glow by themselves (the viewer draws them unlit) and cast no shadow.
+  flame: { colour: "#ff6a1c", roughness: 1 }
 };
 
 /** Parts of plants that change with the seasons (season-look.ts), by material. */
@@ -528,6 +538,16 @@ export class PlanViewer3D {
   private doors: DoorView[] = [];
   private readonly doorStates = new DoorStates();
   private swinging = 0;
+  /**
+   * A fire's flames glow by day and by night alike, by themselves: no light falls on them. Their own fire's light,
+   * standing in them, made even a matt flame shine almost white.
+   */
+  private readonly flameMaterial = new MeshBasicMaterial({ color: new Color(LOOKS.flame.colour) });
+  /** A room lamp's light (LAMP_LIGHT_TEMPERATURE). */
+  private readonly lampColour = (() => {
+    const colour = kelvinColour(LAMP_LIGHT_TEMPERATURE);
+    return new Color().setRGB(colour.r, colour.g, colour.b, SRGBColorSpace);
+  })();
   /** A grip is never drawn: it only catches clicks. */
   private readonly gripMaterial = new MeshBasicMaterial({ visible: false });
   /** The fireplaces' fires, lit and put out by a click; and the frame that makes the lit ones flicker. */
@@ -652,10 +672,6 @@ export class PlanViewer3D {
       material.emissive.set(lamp.colour);
       material.emissiveIntensity = 0;
     }
-    // A fire's flames glow by day and by night alike.
-    const flame = this.materials.get("flame")!;
-    flame.emissive.set(LOOKS.flame.colour);
-    flame.emissiveIntensity = FIRE.glow;
     this.glowMaterial = new MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2 });
     this.glowMaterial.color.setRGB(warm.r, warm.g, warm.b, SRGBColorSpace);
     this.beamMaterial = this.glowMaterial.clone();
@@ -1090,6 +1106,7 @@ export class PlanViewer3D {
       const base = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, z: Math.min(...parts.map((part) => part.bottom)) };
       const flames = this.partsGroup(parts, index, -base.x, -base.y, -base.z);
       flames.position.set(base.x / 1000, base.y / 1000, base.z / 1000);
+      for (const mesh of flames.children as Mesh[]) mesh.material = this.flameMaterial;
       flames.visible = false;
       this.scene.add(flames);
       const light = new PointLight(FIRE.colour, 0, FIRE.reach, 1.6);
@@ -1577,7 +1594,7 @@ export class PlanViewer3D {
     const order = model.lamps.map((lamp, index) => ({ lamp, index })).sort((a, b) => b.lamp.reach - a.lamp.reach || a.index - b.index);
     this.lamps = order.map(({ lamp }) => {
       const light = new PointLight("#ffffff", 0, (lamp.reach / 1000) * 1.2, 1.6);
-      light.color.copy(this.glowMaterial.color);
+      light.color.copy(this.lampColour);
       light.position.set(lamp.x / 1000, lamp.y / 1000, lamp.z / 1000);
       light.userData.strength = LAMP_CANDELA * Math.pow(lamp.reach / LAMP_ROOM, 1.6);
       light.visible = false;
@@ -1721,6 +1738,8 @@ export class PlanViewer3D {
       this.glow.visible = on > 0.01;
       this.glowMaterial.opacity = on * GLOW_STRENGTH;
     }
+    this.ambient.color.copy(this.lampColour);
+    this.ambient.intensity = walking ? on * LAMP_FILL : 0;
     let lit = 0;
     for (const { light, storey } of this.lamps) {
       const shown = on > 0.01 && storey <= cut && lit < this.lampLimit;
@@ -1967,6 +1986,9 @@ export class PlanViewer3D {
     // Only what stands within OCCLUSION.thickness of a surface shades it: with a metre, a chair a hand's breadth from a
     // wall darkened the wall behind it as if the two touched, a dark smudge above each chair back.
     occlusion.updateGtaoMaterial({ radius: OCCLUSION.radius, distanceExponent: 1, thickness: OCCLUSION.thickness, scale: OCCLUSION.scale, samples: 16 });
+    // Denoised across a corner too (normalPhi), and wider: at night, by lamplight, the shade up an inside corner
+    // showed as a dotted line.
+    occlusion.updatePdMaterial({ radius: 12, rings: 3, samples: 24, normalPhi: 1 });
     occlusion.blendIntensity = 1;
     composer.addPass(occlusion);
     composer.addPass(new OutputPass());
@@ -1998,6 +2020,7 @@ export class PlanViewer3D {
     for (const door of this.doors) for (const mesh of [...door.meshes, door.grip]) mesh.geometry.dispose();
     this.dropFires();
     this.gripMaterial.dispose();
+    this.flameMaterial.dispose();
     for (const material of this.materials.values()) {
       material.map?.dispose();
       material.dispose();
