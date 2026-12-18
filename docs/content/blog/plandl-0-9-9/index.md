@@ -10,7 +10,7 @@ teaser: "A storey below the ground with light in its windows, a chimney that ris
 sidebar:
   hide: true
 images: ["/og/blog/plandl-0-9-9.png"]
-imageAlt: "A narrow three-storey house in PlanDL's 3D view at dusk: lit windows on every floor, a string of warm lights under the eaves and round the front door, and a brick chimney in the gable"
+imageAlt: "A one-storey house in PlanDL's 3D view at dusk: warm lights under the eaves and round the front door, a bare tree wound with lights in the front garden, and a tall conifer behind the house lit in colours with a gold star on top"
 ---
 
 {{< review-style >}}
@@ -72,9 +72,9 @@ This is the [three-storey house](../../examples/three-storey-house/), with its c
 
 ## Christmas
 
-From 25 November to 25 January the 3D house is dressed for Christmas, north and south of the equator alike. Lights hang under the eaves and a garland goes round the front door. Conifers in the garden are lit in colours with a star on top, and other trees in warm white. Set the sun to an evening in December and they glow:
+From 25 November to 25 January the 3D house is dressed for Christmas, north and south of the equator alike. Lights hang under the eaves and a garland goes round the front door. Conifers in the garden are lit in colours with a star on top, and other trees in warm white. Set the sun to an evening in December and they glow. This is the [three-bedroom house](../../examples/three-bedroom-house/), which has a conifer in its back garden:
 
-![The three-storey house at dusk in late December: a string of warm lights along the eaves and the gable, another round the front door, and every window lit](christmas.jpg)
+![The three-bedroom house at dusk in late December: warm lights along the eaves and round the front door, a bare tree in the front garden wound with warm white lights, and a tall conifer behind the house with coloured lights spiralling up to a gold star](christmas.jpg)
 
 You don't write anything for this. The date in the Sun panel decides it, and on 26 January the lights come down.
 
