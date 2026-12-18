@@ -41,6 +41,7 @@ A plan states one height: each `STOREY`'s floor-to-floor `HEIGHT`. The [3D view]
 | Door head | 2100mm | Top of a `DOOR` |
 | Opening head | 2100mm | Top of a doorless `OPENING` |
 | Window sill | 900mm | Bottom of a `WINDOW`'s glass; a `TALL=TRUE` window's glass reaches the floor |
+| Basement window sill | 1100mm | Bottom of a `WINDOW`'s glass in a [basement](../language/#basements-and-window-wells), where its well's floor is |
 | Window head | 2100mm | Top of a `WINDOW`'s glass, level with the door heads; a `TALL=CEILING` window's glass reaches the ceiling |
 | Balcony guard | 1000mm | On the open edges of a `TERRACE` above the first storey, and across a tall window or a door above it with no floor outside |
 | Carport | 2400mm | Underside of a carport's roof, which is 150mm thick |
@@ -420,6 +421,18 @@ A `TREE` is drawn as its crown, `WIDTH` across. Only its trunk, 400 mm square at
 |---|---:|---|
 | Barbecue clearance | 600mm | on every side, from anything that burns (`CLEARANCE_BLOCKED`, `CLEARANCE_INTO_WALL`) |
 | Tree trunk | 400mm square | at the middle of the crown; furniture may not stand on it (`FURNITURE_OVERLAP`) |
+
+### Basements
+
+| Setting | Value | Why |
+|---|---:|---|
+| Window well, out from the wall | 1000mm | from the wall's outer face to the well's retaining wall |
+| Window well, past the window | 200mm | on each side |
+| Window well, deepest | 2000mm | from the ground to its floor (`WINDOW_WELL_TOO_DEEP`) |
+| Basement window sill | 1100mm | the well's floor; a `TALL=TRUE` window's well goes to the floor |
+| Retaining wall | 100mm | round three sides of a well, 100mm above the ground |
+
+A window well's floor is at the window's sill, so the whole glass sees the sky. The IRC (R310.2) asks an escape window in a basement bedroom to have its sill at most 44 in (1118 mm) up, and a well at least 36 in (914 mm) out from the wall and 9 sq ft (0.84 m²) in area, with a ladder when it is over 44 in deep; makers' light wells (Lichtschächte, DIN 4095) reach 400–1000 mm out and about 1.5–2 m down. Only the storey just below the ground storey can have windows.
 
 `WINDOW ... CURTAINS=TRUE` adds curtains 150mm deep that run 200mm past each side of the window.
 

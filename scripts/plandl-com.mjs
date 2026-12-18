@@ -23,7 +23,7 @@ export const examples = [
   "open-plan", "terrace", "auto-extend", "three-bedroom-house", "headline-house", "two-storey", "stair-shapes", "shower-shapes",
   "table-shapes", "carport", "veranda", "terrace-under-roof", "sauna-pool-garage", "diagonal-walls", "site-three-houses", "chat-flat", "ai-checked-flat",
   // The language's constructs, one page each.
-  "grid-and-rooms", "doors-and-openings", "glass-doors", "windows", "walls", "storeys", "site-roofs", "garages", "plot-and-garden",
+  "grid-and-rooms", "doors-and-openings", "glass-doors", "windows", "walls", "storeys", "basement", "site-roofs", "garages", "plot-and-garden",
   // The furniture demos, by room.
   "kitchen-furniture", "bathroom-furniture", "bedroom-furniture", "living-room-furniture", "hall-furniture",
   "outdoor-furniture", "garden-plants"

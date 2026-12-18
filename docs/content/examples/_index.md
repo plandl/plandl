@@ -8,7 +8,7 @@ Every plan here is checked with `plandl check --strict` and rendered during ever
 
 ## Language constructs
 
-One small plan per idea, its source commented to teach it. Start with the step-by-step tutorial, which builds a house the way an author or an agent does: add something, run `plandl check`, fix what it reports. Then each page takes one part of the language: the grid and rooms, doors and windows, compound rooms and diagonal walls, walls, storeys and stairs, roofs, terraces and carports, garages, the plot round a house, and sites that place whole plans. The [language reference](../docs/language/) has every rule.
+One small plan per idea, its source commented to teach it. Start with the step-by-step tutorial, which builds a house the way an author or an agent does: add something, run `plandl check`, fix what it reports. Then each page takes one part of the language: the grid and rooms, doors and windows, compound rooms and diagonal walls, walls, storeys and stairs, basements, roofs, terraces and carports, garages, the plot round a house, and sites that place whole plans. The [language reference](../docs/language/) has every rule.
 
 <ul class="pd-examples">
 {{< plandl-example href="step-by-step/" plan="step-by-step/07-bedroom-furniture" title="Step by step" >}}Start here: one house built up in seven validated steps, a single room, a door, windows, a second room, its openings, and furniture, with the check after each.{{< /plandl-example >}}
@@ -20,6 +20,7 @@ One small plan per idea, its source commented to teach it. Start with the step-b
 {{< plandl-example href="diagonal-walls/" plan="diagonal-walls" title="Diagonal walls" >}}Half rooms behind diagonal walls: an angled inner wall with a door between the bedroom and the living room, and a corner of the house cut off by an outer diagonal with a window.{{< /plandl-example >}}
 {{< plandl-example href="walls/" plan="walls" title="Wall thickness, bearing walls and columns" >}}DEFAULT sets thicker inner, bearing and outer walls for the whole plan, BEARING marks whole grid lines as load-bearing, and a COLUMN stands where one crosses the open living room.{{< /plandl-example >}}
 {{< plandl-example href="storeys/" plan="storeys" title="Storeys, voids and balconies" >}}Two storeys on one grid joined by a straight stair, a double-height living room under a void, a balcony, and a bedroom overhanging the floor below.{{< /plandl-example >}}
+{{< plandl-example href="basement/" plan="basement" title="Basement and window wells" >}}A bungalow over a basement with a guest room, a hobby room, a store and a utility room, reached by a stair and lit through window wells dug out of the ground.{{< /plandl-example >}}
 {{< plandl-example href="stair-shapes/" plan="stair-shapes" title="Stair shapes" >}}L stairs with a landing and with winders, C stairs that turn twice, and a U with winders, each rising from a living room to its own bedroom.{{< /plandl-example >}}
 {{< plandl-example href="roofs/" plan="site-roofs" title="Roofs" >}}One house five times on a site, with a hip roof, a hip roof with gable ends, a gable roof, a shed roof and a flat roof, side by side in 3D.{{< /plandl-example >}}
 {{< plandl-example href="terrace/" plan="terrace" title="Terrace" >}}A terrace with outdoor furniture, its ground flush with where outer walls would stand.{{< /plandl-example >}}

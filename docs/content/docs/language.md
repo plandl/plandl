@@ -17,7 +17,8 @@ Most of this page is the main language: everything an ordinary home is written w
 - [carports](#carports), [garages and garage doors](#garages-and-garage-doors), and cars: `TERRACE TYPE=CARPORT`, `ROOM TYPE=GARAGE`, `DOOR TYPE=SECTIONAL|ROLLER|TILT`, `CAR`;
 - [swimming pools](#swimming-pools): `POOL`;
 - [plots, fences, gates, and walkways](#gardens-the-plot-its-fence-gates-and-walkways), and [plants and barbecues](#gardens-trees-bushes-flowers-and-barbecues): `PLOT`, `GATE`, `WALKWAY`, `TREE`, `BUSH`, `FLOWERS`, `BARBECUE`;
-- [plans placed on a site](#placing-plans): `PLAN HASH=`.
+- [plans placed on a site](#placing-plans): `PLAN HASH=`;
+- [basements and window wells](#basements-and-window-wells): `STOREY ... BASEMENT=TRUE`.
 
 Nothing in a plan turns an add-on on: the compiler reads and checks its lines like any other. The split is for agents, whose prompt is shorter without what most homes do not use.
 
@@ -372,6 +373,30 @@ A `TERRACE` on an upper storey is a balcony or roof terrace: it needs nothing be
 ```plandl
 VOID NAME=LivingVoid X=[0,1] Y=[2,3]
 ```
+
+### Basements and window wells
+
+A basement is a storey below the ground. Mark it `BASEMENT=TRUE` and write it first; with two, the deeper first. The first `STOREY` without it is the ground storey, whose floor is at elevation 0, and the basements go down from there: `plandl infer` writes `ELEVATION=-2.7m` on a 2.7 m basement. A basement is reached by a `STAIR` written under it, which rises to the storey above like any other stair:
+
+```plandl
+STOREY NAME=Basement HEIGHT=2.7m BASEMENT=TRUE
+ROOM NAME=Hobby TYPE=OFFICE X=[0,1] Y=[0,1]
+STAIR NAME=Stair X=[1,2] Y=[0,1] UP=TOP
+OPENING BETWEEN=[Hobby,Stair] WIDTH=1m AT=START
+WINDOW WALL=Hobby_LEFT OFFSET=1m WIDTH=1.2m
+
+STOREY NAME=Ground HEIGHT=3m
+ROOM NAME=Hall TYPE=CIRCULATION X=[0,1] Y=[0,1]
+OPENING BETWEEN=[Hall,Stair] WIDTH=1m AT=END
+```
+
+A basement lies under the house: every space of it under a room, stair, void or terrace of the storey above (`BASEMENT_PAST_HOUSE`). It has no terrace and no door or opening to `OUTSIDE` (`BASEMENT_OUTDOORS`). The ground storey is what an ordinary plan's first storey is: it stands on the ground, needs nothing under its rooms, and holds the entrances, the plot, its gates and walkways, and the carports.
+
+Only the storey just below the ground storey has windows; a window on a storey deeper down is an error (`BASEMENT_WINDOW_TOO_DEEP`), since no well reaches that far. A `WINDOW` in an outer wall of that storey looks out into a window well: a pit dug out of the ground in front of it, open to the sky, with retaining walls round it. A well is 1 m deep out from the wall's outer face and 200 mm wider than the window on each side, and its floor is at the window's sill, which is 1100 mm up in a basement, low enough for the window to be a way out in a fire. A `TALL=TRUE` window's well goes down to the floor. So a 2.7 m basement, whose ceiling is at the ground, has wells 2.7 − 0.25 − 1.1 = 1.35 m deep. Nothing is written for a well: it comes with the window.
+
+`plandl check` keeps the wells in the open: a well under a room or stair of the storey above is an error (`BASEMENT_WINDOW_UNDER_HOUSE`); one deeper than 2 m (`WINDOW_WELL_TOO_DEEP`), or one that runs into a terrace, carport or walkway of the ground storey, another well, or the plot's fence (`WINDOW_WELL_BLOCKED`) is a warning. A living room, kitchen, dining room, bedroom or office in a basement needs a window like any other (`NO_WINDOW`), and one on a storey deeper down cannot have one: make it a store or a utility room. A basement no stair reaches is `STOREY_NOT_REACHED`.
+
+The basement's drawing shows each well as an outline outside its wall. In 3D the ground covers the basement's walls and is dug away over each well; cut the house away at the ground storey to look down into the basement, or walk down its stair. The sun lights it only through its windows. The [basement example](../../examples/basement/) is a bungalow over a basement with a guest room, a hobby room, a store and a utility room. Its sizes are listed under [Defaults](../defaults/#basements).
 
 ## Roofs
 

@@ -14,13 +14,13 @@ Run it with `npx -y plandl@0.9.8 <command>` (Node.js 18+, nothing to install). R
 - `npx -y plandl@0.9.8 spec` prints the core, about 15 KB. Read all of it before writing a plan. It has the syntax, every
   line of an ordinary home with its parameters, the essentials of grid, walls, doors, windows, furniture and room types,
   an example and the workflow. It ends with an index of sections, each with its size. Those marked add-on (roofs,
-  carports, garages, cars and pools, gardens, sites) have lines the core does not list: load one when the brief asks
+  carports, garages, cars and pools, gardens, sites, basements) have lines the core does not list: load one when the brief asks
   for it.
 - `npx -y plandl@0.9.8 spec <section>` prints one section, such as `storeys-stairs`, `furniture`, `clearances`, `roofs` or
   `gardens`. Load a section when the plan needs that topic, or to look up a warning: `checks` lists every
   warning code but the add-ons' own, which are in their sections.
   A topic's section gives the language's lines first, then the guide's rules and checks for them.
-- `npx -y plandl@0.9.8 spec --main` prints the main specification whole, about 75 KB, and `--all` the add-ons too, about 102 KB.
+- `npx -y plandl@0.9.8 spec --main` prints the main specification whole, about 75 KB, and `--all` the add-ons too, about 108 KB.
   Don't load either whole into a prompt.
 
 The same text is online. [plandl.org/spec/core.txt](https://plandl.org/spec/core.txt) is the core and
@@ -146,7 +146,7 @@ Multi-storey houses use `STOREY` lines and `STAIR`; `png` draws the storeys side
 `--storey`. A `ROOF` line under a storey sets its roof in 3D (`TYPE=HIP|GABLE|SHED|FLAT`, `PITCH`, `OVERHANG`,
 `DOWN`, `GABLES=[Room_SIDE,...]`); without one it is hipped at 35°. `ROOF OVER=Terrace` roofs a terrace on posts
 (a veranda: a lean-to falling away from the house unless `TYPE=FLAT|HIP|GABLE`); keep doors and furniture clear of its posts; a `COLUMN` on an open edge replaces them. To put a terrace under the house's own roof instead, list it on the storey's `ROOF` line: `ROOF COVERS=[Terrace]`. A `COLUMN X=1 Y=2 [WIDTH=250mm] [SHAPE=ROUND]` stands where two grid lines cross, at least one of them in `BEARING`,
-and is as solid as a wall. The sections (`npx -y plandl@0.9.8 spec <section>`) cover storeys and stairs, MERGE (L-shaped rooms), carports (`TERRACE TYPE=CARPORT`
+and is as solid as a wall. The sections (`npx -y plandl@0.9.8 spec <section>`) cover storeys and stairs (a basement is `STOREY ... BASEMENT=TRUE`, written first; its windows get window wells), MERGE (L-shaped rooms), carports (`TERRACE TYPE=CARPORT`
 with a `CAR`), garages (`ROOM TYPE=GARAGE` with `DOOR ... TYPE=SECTIONAL|ROLLER|TILT`), saunas (`ROOM TYPE=SAUNA`
 with a `BENCH`, in two tiers there, 1050mm deep (`TIERS=1|2|3`), and a `HEATER`, its door opening outward), pools (`POOL` on a terrace), gardens (a fenced `PLOT` with
 `GATE` and `WALKWAY`, `FENCE=OPEN` or `FENCE_BOTTOM=OPEN` for a see-through fence; `TREE`, `BUSH`, `FLOWERS` placed
