@@ -369,7 +369,7 @@ Every room on an upper storey should stand over a room or stair of the storey be
 ROOM NAME=Studio TYPE=OFFICE X=[0,2] Y=[3,4] OVERHANG=TRUE
 ```
 
-A `TERRACE` on an upper storey is a balcony or roof terrace: it needs nothing below it, and it is not an entrance. A `VOID` is an opening in a floor over a room of the storey below, such as the upper half of a double-height living room. It has no floor area, no doors, and is drawn crossed:
+A `TERRACE` on an upper storey is a balcony or roof terrace: it needs no room below it, and it is not an entrance. A balcony held by the house alone, cantilevered from its floor, reaches at most 1.5 m out from the house. Further out it stands on something: rooms of the storey below, or `COLUMN`s on that storey under its outer corners. Otherwise `check` warns (`BALCONY_UNSUPPORTED`) and writes the columns to add. A `VOID` is an opening in a floor over a room of the storey below, such as the upper half of a double-height living room. It has no floor area, no doors, and is drawn crossed:
 
 ```plandl
 VOID NAME=LivingVoid X=[0,1] Y=[2,3]
@@ -554,7 +554,7 @@ DOOR WALL=Bedroom_LEFT OFFSET=3m WIDTH=0.8m HINGE=LEFT OPENING=INWARD
 OPENING WALL=Living_LEFT OFFSET=1m WIDTH=3m
 ```
 
-Windows are always written this way, and doors and openings can be when the exact position matters. All three use the same wall and offset coordinates as furniture. `HINGE` is `LEFT` or `RIGHT` as seen from inside the named room and defaults to `LEFT`. `OPENING` is `INWARD` or `OUTWARD` relative to that room and defaults to `INWARD`.
+Windows are always written this way, and doors and openings can be when the exact position matters. All three use the same wall and offset coordinates as furniture. `HINGE` is `LEFT` or `RIGHT` as seen from inside the named room and defaults to `LEFT`, except beside a corner (below). `OPENING` is `INWARD` or `OUTWARD` relative to that room and defaults to `INWARD`.
 
 A door on an inner wall generates a mirrored definition for the adjoining room. Its compass side, hinge, and swing are reversed, and its offset is recomputed from the adjoining room's inner wall face:
 
@@ -572,6 +572,8 @@ Windows belong in outer walls, the walls to the outside or to a terrace. Doors a
 A door's `WIDTH` is the structural opening in the wall, between the outer edges of its frame. The frame takes 50 mm on each side, so the leaf is `WIDTH` − 100 mm wide, and it is 40 mm thick. That is a typical interior door set: an 826 mm leaf hangs in an opening about 926 mm wide, and leaves are 35–44 mm thick. A `DOOR ... WIDTH=900mm` has an 800 mm leaf.
 
 The leaf hangs on the inner edge of one jamb and sweeps a quarter circle as wide as the leaf, on the side the door opens to. `plandl check` uses that circle for furniture in a door swing and for two doors swinging into each other, and the door's landing on that side is at least as deep as the leaf is wide. Drawings show both jambs, the leaf open at 90°, and the arc from its free end back to the other jamb. An `OPENING` has no frame or leaf: its `WIDTH` is all clear. Nor has a [garage door](#garages-and-garage-doors) (`TYPE=SECTIONAL`, `ROLLER`, or `TILT`), which opens overhead: its `WIDTH` is the clear way in. Between two rooms a door often stays open, so `plandl check` also warns when its open leaf stands in front of another doorway, within 600 mm and over more than half of it (`DOOR_BLOCKS_DOORWAY`), and says when the other `HINGE` clears it. A door to the outside or a terrace is shut behind you and does not count.
+
+A door beside a corner hangs from the corner's side, so that open, its leaf folds back flat against the wall there instead of sticking out into the room. Without `HINGE`, a door whose handle would come within 500 mm of a wall on the side it opens to is hung from that side, when its leaf swings clear of everything there; a door in the middle of its wall keeps `LEFT`, or for `BETWEEN` the end it is placed at. A `HINGE` written the other way gets a warning (`DOOR_HINGE_SIDE`) that gives the side to write.
 
 ### Double doors
 
