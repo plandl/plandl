@@ -49,7 +49,7 @@ test("a plot with a gate, a path to the door, plants and a barbecue passes", () 
     "LOUNGER WALL=Garden_TOP OFFSET=1.2m PADDING=1m WIDTH=700mm",
     "BUSH WALL=Garden_RIGHT OFFSET=15m PADDING=300mm WIDTH=1m",
     "FLOWERS WALL=Garden_TOP OFFSET=6m PADDING=300mm WIDTH=4m DEPTH=1m",
-    "BARBECUE WALL=Patio_RIGHT OFFSET=1m WIDTH=600mm"
+    "BARBECUE WALL=Garden_TOP OFFSET=10m PADDING=2m WIDTH=600mm"
   );
   assert.deepEqual(warnings(source), []);
   const resolved = resolve(source);
@@ -269,17 +269,21 @@ test("a tree or a bush is round, WIDTH across, and takes no DEPTH", () => {
 // ---------- barbecues ----------
 
 test("a barbecue keeps 600mm from the house wall: PADDING counts from the wall's outer face, the patio's edge", () => {
-  // The patio's ground reaches 350mm past its grid line on its open left side, so OFFSET counts from there.
+  // Nearer than 3m it is BARBECUE_NEAR_HOUSE too. The patio's ground reaches 350mm past its grid line on its open left side, so OFFSET counts from there.
   const message = [[
     "CLEARANCE_INTO_WALL",
     "The barbecue on Patio stands right against the wall behind it. Keep 600mm free there so nothing near it can catch fire. The house wall counts too: make PADDING at least 600mm."
   ]];
-  assert.deepEqual(warnings(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1.4m WIDTH=1.4m")), message);
-  assert.deepEqual(warnings(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1.4m PADDING=300mm WIDTH=1.4m")), [[
+  assert.deepEqual(diagnostics(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1.4m WIDTH=1.4m"), "CLEARANCE_INTO_WALL"), message);
+  assert.deepEqual(diagnostics(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1.4m PADDING=300mm WIDTH=1.4m"), "CLEARANCE_INTO_WALL"), [[
     "CLEARANCE_INTO_WALL",
     "The barbecue on Patio is 300mm from the wall behind it. Keep 600mm free there so nothing near it can catch fire. The house wall counts too: make PADDING at least 600mm."
   ]]);
-  assert.deepEqual(warnings(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1.4m PADDING=600mm WIDTH=1.4m")), []);
+  assert.deepEqual(diagnostics(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1.4m PADDING=600mm WIDTH=1.4m"), "CLEARANCE_INTO_WALL"), []);
+  assert.deepEqual(diagnostics(garden("BARBECUE WALL=Patio_BOTTOM OFFSET=1.4m PADDING=600mm WIDTH=1.4m"), "BARBECUE_NEAR_HOUSE"), [[
+    "BARBECUE_NEAR_HOUSE",
+    "The barbecue on Patio stands 0.6m from the outer wall of House, and 0.95m from the door between Patio and House: its smoke blows in at the windows and doors, and its heat reaches the wall. Move it 2.4m further from the house, 3m from its walls (fire services ask 10ft)."
+  ]]);
 });
 
 test("nothing that burns stands by a barbecue: a bush, or a tree's crown overhead", () => {

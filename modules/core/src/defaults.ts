@@ -329,6 +329,8 @@ export const CHIMNEY_SOURCE = "a fireplace keeps a hearth of fireproof floor 500
 
 /** BARBECUE: how far anything that burns keeps from it on every side, mm (Weber's manuals: 24in, 610mm). */
 export const BARBECUE_CLEARANCE = 600;
+/** BARBECUE: how far it stands from the house's outer walls, mm: 10ft, as fire codes ask at flats and fire services advise at houses. */
+export const BARBECUE_HOUSE_DISTANCE = 3000;
 /** TV_STAND: how deep the viewing zone in front of it is, mm. */
 export const TV_VIEWING_CLEARANCE = 1200;
 /** A bathroom or utility basin needs less room than a kitchen sink. */
@@ -468,7 +470,7 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   CAR: { depth: 700, front: false, back: true, ends: true, reason: "beside both long sides where the doors open, to get in and out, and across its nose, between it and its wall, to walk round it; nothing behind its tail, where it drives in" },
   BENCH: { depth: 600, front: true, reason: "in front, for legs and to stand up; in front of a sauna bench's lowest tier, to sit there with your feet down and to step up" },
   HEATER: { depth: HEATER_SAFETY_DISTANCE, front: true, reason: "in front: the heater's safety distance, kept free of benches and anything else that burns; heaters ask 50-870mm, so write CLEARANCE= from your heater's manual" },
-  POOL: { depth: POOL_DECK, front: true, ends: true, reason: "a deck on the front and at both ends, with the corners: public-pool codes ask 4ft (1.2m) of clear deck round the water; none behind it, so it may stand against a wall or at the edge of a terrace" },
+  POOL: { depth: POOL_DECK, front: true, ends: true, reason: "a deck on the front and at both ends, with the corners: public-pool codes ask 4ft (1.2m) of clear deck round the water; none behind it, so it may stand against a wall" },
   TREE: { depth: 0, front: false, reason: "none: its crown is overhead and only its trunk stands on the ground, so furniture may stand under it, but not a BARBECUE" },
   BUSH: { depth: 0, front: false, reason: "none" },
   BARBECUE: { depth: BARBECUE_CLEARANCE, front: true, back: true, ends: true, reason: "on every side, with the corners: anything that burns keeps 600mm away (Weber's manuals: 24in, 610mm), a house wall, a bush or a tree's crown included, and the cook stands in front" },
@@ -610,12 +612,12 @@ export const TERRACE_ROOF_SOURCE = "a ROOF OVER line covers a terrace with a roo
  * two-family houses. Tree roots reach out about as far as the tree is tall: on shrinkable clay NHBC Standards 4.2 deepens
  * foundations within 1.25 times the mature height of a high-water-demand tree (oak, poplar, willow).
  */
-export const GARDEN_SOURCE = "a TREE is drawn as its crown, WIDTH across, and only its 400mm trunk stands on the ground. A BARBECUE keeps anything that burns 600mm away on every side: Weber's manuals ask no combustible material within 24in (610mm); US fire codes (IFC 308.1.4, NFPA 1) ask 10ft (3m) from the building at flats, not at one- and two-family houses, so write CLEARANCE=3m there. Tree roots reach about as far as the tree is tall: on clay soils NHBC Standards 4.2 deepens foundations within 1.25 times the mature height of a thirsty tree (oak, poplar, willow), so plant big trees well away from the house";
+export const GARDEN_SOURCE = "a TREE is drawn as its crown, WIDTH across, and only its 400mm trunk stands on the ground. A BARBECUE keeps anything that burns 600mm away on every side: Weber's manuals ask no combustible material within 24in (610mm); US fire codes (IFC 308.1.4, NFPA 1) keep open-flame cooking 10ft (3m) from combustible construction at flats, and fire services advise the same at houses, which the codes exempt: so a barbecue stands 3m from the house's outer walls, where its smoke and heat stay out of the windows and off the wall. Tree roots reach about as far as the tree is tall: on clay soils NHBC Standards 4.2 deepens foundations within 1.25 times the mature height of a thirsty tree (oak, poplar, willow), so plant big trees well away from the house";
 
 /** POOL: how far each entry step reaches into the water, and how many steps are drawn, mm. */
 export const POOL_STEP = 300;
 export const POOL_STEPS = 3;
-export const POOL_SOURCE = "a POOL is the water. It keeps a 1.2m deck clear on its front and at both ends, with the corners: US public-pool codes ask a continuous deck at least 4ft (1.2m) wide (Idaho 16.02.14, Massachusetts 105 CMR 435.13, Oklahoma 310:315-7-6), and a home pool should keep at least as much where people walk. It keeps none behind it, so it may stand against a wall or at the edge of a terrace; CLEARANCE= sets the deck";
+export const POOL_SOURCE = "a POOL is the water. It keeps a 1.2m deck clear on its front and at both ends, with the corners: US public-pool codes ask a continuous deck at least 4ft (1.2m) wide (Idaho 16.02.14, Massachusetts 105 CMR 435.13, Oklahoma 310:315-7-6), and a home pool should keep at least as much where people walk. It keeps none behind it, so it may stand against a wall; outdoors, paving (a terrace or walkway) reaches as far as the deck on every side not against a wall, so the water's edge can be walked round and nobody steps out onto grass (a convention: coping and a walkway all round). CLEARANCE= sets the deck";
 
 /**
  * Garages and garage doors. One car in a garage needs the car (1.8m) plus 700mm beside each side to open its doors,
