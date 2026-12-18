@@ -101,6 +101,14 @@ export const CHAIR_SIZE = 450;
 /** Circulation above this share of the net area is reported. Typical dwellings use 10-15%. */
 export const CIRCULATION_LIMIT = 0.2;
 
+/** The rooms the household sits, cooks and eats in, and the private rooms a route from the front door should not cross them to reach. */
+const DAY_ROOMS: readonly RoomType[] = ["LIVING", "DINING", "KITCHEN"];
+const PRIVATE_ROOMS: readonly RoomType[] = ["BEDROOM", "OFFICE", "BATHROOM"];
+/** Rooms of the house that need a way in from inside it; a garage, store, sauna, WC or bathroom may be an outbuilding's. */
+const INDOOR_ONLY: readonly RoomType[] = ["LIVING", "KITCHEN", "DINING", "BEDROOM", "OFFICE", "UTILITY", "CIRCULATION"];
+/** How many doorways deeper than the nearest bedroom a living room or kitchen may be before DAY_ROOM_DEEPER. */
+const DAY_ROOM_DEPTH = 2;
+
 /** Every warning `check` can emit, with what it means as the specification says it: one text, or by part where an add-on owns it or adds to it (addons.ts). */
 type WarningText = string | Readonly<Partial<Record<"main" | AddonId, string>>>;
 
@@ -110,6 +118,9 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   NO_ENTRANCE: "no door or opening leads outside",
   UNREACHABLE_ROOM: "a room has no door, or cannot be reached from an entrance",
   ACCESS_THROUGH_ROOM: "a typed room is entered only through a bathroom, WC, kitchen or bedroom",
+  PRIVATE_THROUGH_DAY_ROOM: "every route from the front door (the door from outside into a hall, else the first) to a BEDROOM, OFFICE or BATHROOM goes through a LIVING, DINING or KITCHEN room, on to a hall or stair beyond it, or while other bedrooms are reached without one",
+  ROOM_ONLY_FROM_OUTSIDE: "a LIVING, KITCHEN, DINING, BEDROOM, OFFICE, UTILITY or CIRCULATION room's doors lead only outside or to a terrace",
+  DAY_ROOM_DEEPER: `a LIVING room or KITCHEN is ${DAY_ROOM_DEPTH} or more doorways deeper from the front door than the nearest bedroom`,
   WET_ROOM_OFF_KITCHEN: "a BATHROOM or WC opens directly off a KITCHEN",
   DOOR_INTO_CORRIDOR: "a door swings into a CIRCULATION room instead of into the room, unless that passage is reached only through the room",
   NO_WINDOW: {
@@ -842,6 +853,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   const parts = plan.storeys ? plan.storeys.map((storey) => storeyPlan(plan, storey.name)) : [plan];
   checkAccess(plan, parts);
   for (const part of parts) checkRooms(part);
+  checkRoutes(plan);
   checkCirculation(plan);
   checkCarports(plan);
   checkGarages(plan);
@@ -956,6 +968,152 @@ function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
     } else if (hasEntrance) {
       warn(plan, "UNREACHABLE_ROOM", `Nobody can get to ${index.label(room.name)} from outside: its doors lead only to ${neighbours.map((name) => index.label(name)).join(", ")}, which cannot be reached either.`, room.location);
     }
+  }
+}
+
+/**
+ * The room the front door opens into: a door from the outside, or from an open terrace on the ground, into a hall,
+ * else into any room but a garage; a door before an opening, the outside before a terrace, then source order.
+ */
+function mainEntrance(plan: ResolvedPlan, index: SpaceIndex): string | undefined {
+  const firstStorey = groundStorey(plan)?.name;
+  const outdoors = (name: string): boolean => name === OUTSIDE
+    || (index.byName.get(name)?.type === "TERRACE" && index.root(name)?.storey === firstStorey && index.root(name)?.terraceType !== "CARPORT");
+  const doors = plan.connections.flatMap((connection) => {
+    const [a, b] = connection.rooms;
+    const inside = outdoors(a) && !outdoors(b) ? b : outdoors(b) && !outdoors(a) ? a : undefined;
+    const root = inside === undefined ? undefined : index.root(inside);
+    if (!root || root.type !== "ROOM" || index.typeOf(root.name) === "GARAGE") return [];
+    const rank = (index.typeOf(root.name) === "CIRCULATION" ? 0 : 4) + (connection.rooms.includes(OUTSIDE) ? 0 : 2) + (connection.type === "DOOR" ? 0 : 1);
+    return [{ room: root.name, rank }];
+  });
+  return doors.sort((a, b) => a.rank - b.rank)[0]?.room;
+}
+
+/**
+ * Routes through the house from the front door, along doors and openings, never out of the house and back in:
+ * private rooms reached only through a day room, rooms reached only from outside, and day rooms deeper than the
+ * bedrooms. Stairs join their storeys; a terrace on the first storey is the outside.
+ */
+function checkRoutes(plan: ResolvedPlan): void {
+  const index = indexSpaces(plan);
+  const rootName = outdoorsOrRoot(plan, index);
+  const graph = doorGraph(plan, rootName);
+  const start = mainEntrance(plan, index);
+  const roots = index.spaces.filter((space) => space.type === "ROOM" && space.compound === space.name);
+  const roomType = (name: string): RoomType | undefined => {
+    const type = index.typeOf(name);
+    return type === "OUTSIDE" || type === "TERRACE" || type === "STAIR" || type === "VOID" ? undefined : type;
+  };
+  const isDay = (name: string): boolean => DAY_ROOMS.includes(roomType(name) as RoomType);
+  const described = (name: string): string => `${index.label(name)}, ${withArticle(ROOM_WORDS[roomType(name)!])}`;
+  // A stair is entered through an opening.
+  const door = (a: string, b: string): string => `${[a, b].some((name) => index.byName.get(name)?.type === "STAIR") ? "OPENING" : "DOOR"} BETWEEN=[${formatString(a)},${formatString(b)}] WIDTH=900mm`;
+  const indoorNeighbours = (name: string): string[] => [...new Set(borders(plan, index, name).map((entry) => rootName(entry.name)))]
+    .filter((other) => other !== OUTSIDE && other !== name && (index.byName.get(other)?.type === "ROOM" || index.byName.get(other)?.type === "STAIR"));
+  // The shortest route from the front door to each space, as the names along it, without going out of the house.
+  const walk = (pass: (name: string) => boolean): Map<string, string[]> => {
+    const routes = new Map<string, string[]>([[start!, [start!]]]);
+    const queue = [start!];
+    while (queue.length > 0) {
+      const at = queue.shift()!;
+      for (const next of [...graph.get(at) ?? []].sort()) {
+        if (next === OUTSIDE || routes.has(next) || !pass(next)) continue;
+        routes.set(next, [...routes.get(at)!, next]);
+        queue.push(next);
+      }
+    }
+    return routes;
+  };
+  const route = (path: string[]): string => path.join(" > ");
+
+  // --- rooms reached only from outside ---
+  for (const room of roots) {
+    const type = roomType(room.name);
+    const neighbours = graph.get(room.name);
+    if (!type || !INDOOR_ONLY.includes(type) || room.name === start || start === undefined || !neighbours || neighbours.size === 0) continue;
+    if (![...neighbours].every((name) => name === OUTSIDE)) continue;
+    const doors = accessOf(plan, room.name).map((name) => name === OUTSIDE ? "the outside" : index.label(name));
+    const beside = indoorNeighbours(room.name);
+    warn(
+      plan,
+      "ROOM_ONLY_FROM_OUTSIDE",
+      `${index.label(room.name)} can be reached only from outside: its doors lead only to ${listed(doors, "or")}, so nobody gets to it from inside the house. ${beside.length > 0
+        ? `Add a door to ${listed(beside.map((name) => index.label(name)), "or")}, for example ${door(beside[0]!, room.name)}.`
+        : "Move it beside a room of the house and add a door to it."}`,
+      room.location
+    );
+  }
+  if (start === undefined) return;
+
+  // --- private rooms reached only through a day room ---
+  const all = walk(() => true);
+  const near = walk((name) => !isDay(name));
+  // Rooms ACCESS_THROUGH_ROOM already names, entered only through their neighbours.
+  const named = new Set(plan.diagnostics.filter((diagnostic) => diagnostic.code === "ACCESS_THROUGH_ROOM").map((diagnostic) => diagnostic.location?.line));
+  const cut = roots.filter((room) => PRIVATE_ROOMS.includes(roomType(room.name) as RoomType) && all.has(room.name) && !near.has(room.name) && !named.has(room.location.line));
+  // The rooms beyond the day rooms, in groups that join without them: one warning a group.
+  const done = new Set<string>();
+  for (const first of cut) {
+    if (done.has(first.name)) continue;
+    const group = new Set([first.name]);
+    const queue = [first.name];
+    while (queue.length > 0) {
+      for (const next of graph.get(queue.shift()!) ?? []) {
+        if (next === OUTSIDE || isDay(next) || near.has(next) || group.has(next)) continue;
+        group.add(next);
+        queue.push(next);
+      }
+    }
+    const targets = cut.filter((room) => group.has(room.name));
+    for (const room of targets) done.add(room.name);
+    // A small home whose bedrooms open off the living room uses it as its hall. It is a flaw where the day room is the
+    // way to a hall or stair beyond it, or where other bedrooms are reached without it.
+    const beyond = [...group].some((name) => roomType(name) === "CIRCULATION" || index.byName.get(name)?.type === "STAIR");
+    const others = roots.some((room) => roomType(room.name) === "BEDROOM" && near.has(room.name));
+    if (!beyond && !others) continue;
+    const crossed = [...new Set(targets.flatMap((room) => all.get(room.name)!.slice(1).filter(isDay)))];
+    // A door from a room before the day rooms into the group, best from a hall to a hall, gives the group a way round
+    // them; one through a private room does not.
+    const passage = (name: string): boolean => !PRIVATE_ROOMS.includes(roomType(name) as RoomType);
+    const pairs = [...near.keys()].filter(passage).flatMap((from) => indoorNeighbours(from).filter((to) => group.has(to) && passage(to)).map((to) => ({ from, to })))
+      .map((pair) => ({ ...pair, rank: Number(roomType(pair.to) !== "CIRCULATION" && index.byName.get(pair.to)?.type !== "STAIR") * 2 + Number(roomType(pair.from) !== "CIRCULATION") }))
+      .sort((a, b) => a.rank - b.rank);
+    const hall = [...group].find((name) => roomType(name) === "CIRCULATION" && index.byName.get(name)?.storey === groundStorey(plan)?.name
+      && borders(plan, index, name).some((entry) => rootName(entry.name) === OUTSIDE));
+    const fix = pairs.length > 0
+      ? `A door between ${index.label(pairs[0]!.from)} and ${index.label(pairs[0]!.to)} gives them a way round it: ${door(pairs[0]!.from, pairs[0]!.to)}.`
+      : hall
+        ? `Put the front door in an outer wall of ${index.label(hall)}, or a hall from ${index.label(start)} to it.`
+        : `Add a hall from ${index.label(start)} to them that does not cross ${crossed.length > 1 ? "those rooms" : "it"}.`;
+    warn(
+      plan,
+      "PRIVATE_THROUGH_DAY_ROOM",
+      `Every way from the front door to ${listed(targets.map((room) => index.label(room.name)))} goes through ${listed(crossed.map(described))} (${route(all.get(targets[0]!.name)!)}): guests and family share one way through the room people sit and eat in. ${fix}`,
+      targets[0]!.location,
+      { storey: targets[0]!.storey, outlines: targets.filter((room) => room.storey === targets[0]!.storey).flatMap((room) => spaceOutlines(plan, room)) }
+    );
+  }
+
+  // --- day rooms deeper than the bedrooms ---
+  const depth = (name: string): number => all.get(name)!.length - 1;
+  const bedrooms = roots.filter((room) => roomType(room.name) === "BEDROOM" && all.has(room.name)).sort((a, b) => depth(a.name) - depth(b.name));
+  const nearest = bedrooms[0];
+  if (!nearest) return;
+  for (const room of roots) {
+    const type = roomType(room.name);
+    if ((type !== "LIVING" && type !== "KITCHEN") || !all.has(room.name) || depth(room.name) < depth(nearest.name) + DAY_ROOM_DEPTH) continue;
+    // A door from a hall or another day room nearer the front door brings it nearer.
+    const nearer = indoorNeighbours(room.name).filter((name) => all.has(name) && (roomType(name) === "CIRCULATION" || isDay(name)) && depth(name) + 1 < depth(room.name))
+      .sort((a, b) => depth(a) - depth(b))[0];
+    warn(
+      plan,
+      "DAY_ROOM_DEEPER",
+      `${index.label(room.name)} is ${depth(room.name)} doorways in from the front door (${route(all.get(room.name)!)}), and ${index.label(nearest.name)} only ${depth(nearest.name)} (${route(all.get(nearest.name)!)}): the rooms everyone uses are usually nearer the door than the bedrooms. ${nearer
+        ? `A door between ${index.label(nearer)} and ${index.label(room.name)} brings it to ${depth(nearer) + 1}: ${door(nearer, room.name)}.`
+        : `Move it nearer the front door, or the bedrooms further from it.`}`,
+      room.location
+    );
   }
 }
 
