@@ -38,7 +38,8 @@ export const FURNITURE_WORDS: Readonly<Record<FurnitureType, string>> = Object.f
   TREE: "tree",
   BUSH: "bush",
   FLOWERS: "flower bed",
-  BARBECUE: "barbecue"
+  BARBECUE: "barbecue",
+  FIREPLACE: "fireplace"
 });
 
 /** Each room type in words. */
@@ -124,7 +125,8 @@ const CLEARANCE_USES: Readonly<Partial<Record<FurnitureType, string>>> = {
   BENCH: "to sit down and stand up",
   HEATER: "so nothing near it can catch fire",
   POOL: "to walk round the water",
-  BARBECUE: "so nothing near it can catch fire"
+  BARBECUE: "so nothing near it can catch fire",
+  FIREPLACE: "so nothing near the fire can catch fire"
 };
 
 /** What a door, an opening or a window is called: "sliding door", "garage door", "window". */

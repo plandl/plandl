@@ -10,6 +10,7 @@ export * from "./storeys.js";
 export * from "./stairs.js";
 export * from "./shower.js";
 export * from "./bath.js";
+export * from "./fireplace.js";
 export * from "./column.js";
 export * from "./table.js";
 export * from "./island.js";
@@ -27,6 +28,8 @@ export { anticlockwise, area, clipConvex, EPSILON, rectangle, signedArea, subtra
 export { offsetRings, offsetRingsWithSources, relink, straighten, straightSkeleton, unionOutline } from "./skeleton.js";
 export type { Facet, LinkedRing, OffsetRing, Point3, Segment, SkeletonOptions, SkeletonResult } from "./skeleton.js";
 export * from "./roofs.js";
+export * from "./roof-shape.js";
+export * from "./shafts.js";
 export { boxPolygon, outlineHolds } from "./outline.js";
 export { parsePlan, COMMANDS, parameterNames, VALUE_WORDS } from "./parser/parser.js";
 export { orientPlacedSource, orientSource } from "./parser/orient.js";

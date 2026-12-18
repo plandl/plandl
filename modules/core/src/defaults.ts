@@ -61,7 +61,8 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
   TREE: 0,
   BUSH: 0,
   BARBECUE: 600,
-  FLOWERS: 1000
+  FLOWERS: 1000,
+  FIREPLACE: 500
 });
 
 /** Typical widths along the wall, published in the spec so authors do not have to guess. */
@@ -98,7 +99,8 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   TREE: "the crown across, by TYPE: DECIDUOUS 3000-5000mm a small garden tree (rowan, crab apple), 6000-10000mm a large one (oak, maple); CONIFER 2500-4000mm; BIRCH 3000-4000mm; FRUIT 2500-4000mm; PALM 3000-5000mm",
   BUSH: "500-1500mm across, any TYPE; a hedge is a row of them",
   BARBECUE: "600mm a kettle grill, 1200-1500mm a gas grill with its side shelves",
-  FLOWERS: "any; a flower bed or border, 600-1500mm DEPTH"
+  FLOWERS: "any; a flower bed or border, 600-1500mm DEPTH",
+  FIREPLACE: "900-1500mm against a wall, 400-600mm deep with its surround; CORNER=START|END 800-1100mm along each wall, as deep as it is wide; TYPE=FREESTANDING a metal stove 450-700mm wide, 400-550mm deep, standing 300-500mm off its wall (PADDING)"
 });
 
 /**
@@ -138,7 +140,8 @@ export const FURNITURE_DEFAULT_WIDTHS: Readonly<Record<FurnitureType, number>> =
   TREE: 4000,
   BUSH: 1000,
   BARBECUE: 600,
-  FLOWERS: 2000
+  FLOWERS: 2000,
+  FIREPLACE: 1200
 });
 
 /** Plants are round: WIDTH is how far they spread, and their DEPTH is always their WIDTH. */
@@ -286,6 +289,35 @@ export const MIRROR_SOURCE = "a bathroom mirror hangs over the basin with its bo
 export const HEATER_SAFETY_DISTANCE = 500;
 /** POOL: the clear deck round the water, mm: 4ft, the width US public-pool codes ask (Idaho, Massachusetts, Oklahoma). */
 export const POOL_DECK = 1200;
+/** FIREPLACE: the floor kept free in front of it, mm; the hearth (HEARTH_DEPTH) is part of it. */
+export const FIREPLACE_CLEARANCE = 900;
+/** FIREPLACE: the fireproof hearth in front of the fire, mm deep, and how far it reaches past each side, mm. */
+export const HEARTH_DEPTH = 500;
+export const HEARTH_SIDE = 150;
+/** FIREPLACE TYPE=FREESTANDING: how far a stove stands off its wall when PADDING is not written, mm. */
+export const STOVE_PADDING = 300;
+/**
+ * CHIMNEY and VENT. A chimney's flue is 200mm square in at least 100mm of masonry, so the shaft is at least 400mm each
+ * way, its wall counted; a vent channel's is 150mm in 50mm, at least 250mm. Without DEPTH a shaft stands out from its
+ * wall as far as it needs to be that deep.
+ */
+export const SHAFT_SIZES: Readonly<Record<"CHIMNEY" | "VENT", { flue: number; least: number }>> = Object.freeze({
+  CHIMNEY: { flue: 200, least: 400 },
+  VENT: { flue: 150, least: 250 }
+});
+/**
+ * A chimney's stack: its top at least STACK_ABOVE_EXIT above where it leaves the roof, and STACK_ABOVE_NEAR above any
+ * roof within STACK_NEAR of it (NFPA 211's 3-2-10 rule: 3ft above the roof, 2ft above anything within 10ft); no higher
+ * above the roof than STACK_SLENDERNESS times its least width without stays (Approved Document A, 4.5W). A vent's
+ * stack rises VENT_ABOVE_ROOF above where it leaves the roof.
+ */
+export const STACK_ABOVE_EXIT = 900;
+export const STACK_ABOVE_NEAR = 600;
+export const STACK_NEAR = 3000;
+export const STACK_SLENDERNESS = 4.5;
+export const VENT_ABOVE_ROOF = 500;
+export const CHIMNEY_SOURCE = "a fireplace keeps a hearth of fireproof floor 500mm deep in front of its fire and 150mm past each side (Approved Document J, 2.25; IRC R1001.10 asks 16in, 406mm, in front and 8in, 203mm, at the sides), and anything that burns about 900mm from the fire (stove manuals ask 36in, 914mm, in front). A flue for an open fire is at least 200mm across (J, 2.18), in at least 100mm of masonry (J, 2.20), so a chimney is at least 400mm each way; a vent channel 150mm, so 250mm. A chimney's top is at least 900mm above where it leaves the roof and 600mm above any part of the building within 3m (NFPA 211 and IRC R1003.9, the 3-2-10 rule: 3ft, 2ft, 10ft), and stands no more than 4.5 times its least width above the roof without stays (Approved Document A, 2C29: 4.5W). A vent stack rises 500mm above the roof (SP 60.13330, 6.6.16, for a shaft beside the ridge)";
+
 /** BARBECUE: how far anything that burns keeps from it on every side, mm (Weber's manuals: 24in, 610mm). */
 export const BARBECUE_CLEARANCE = 600;
 /** TV_STAND: how deep the viewing zone in front of it is, mm. */
@@ -425,7 +457,8 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   TREE: { depth: 0, front: false, reason: "none: its crown is overhead and only its trunk stands on the ground, so furniture may stand under it, but not a BARBECUE" },
   BUSH: { depth: 0, front: false, reason: "none" },
   BARBECUE: { depth: BARBECUE_CLEARANCE, front: true, back: true, ends: true, reason: "on every side, with the corners: anything that burns keeps 600mm away (Weber's manuals: 24in, 610mm), a house wall, a bush or a tree's crown included, and the cook stands in front" },
-  FLOWERS: { depth: 0, front: false, reason: "none" }
+  FLOWERS: { depth: 0, front: false, reason: "none" },
+  FIREPLACE: { depth: FIREPLACE_CLEARANCE, front: true, reason: `in front: the hearth, ${HEARTH_DEPTH}mm of fireproof floor before the fire, and room beyond it so nothing that burns stands within about 900mm of the flames (a stove's manual asks 36in, 914mm, to anything combustible in front); a corner fireplace keeps it in front of the middle of its front` }
 });
 
 /** A piece's clearance rule: its type's, or for a squat toilet SQUAT_TOILET_CLEARANCE. */

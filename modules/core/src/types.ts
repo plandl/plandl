@@ -198,7 +198,8 @@ export const FURNITURE_TYPES = [
   "TREE",
   "BUSH",
   "BARBECUE",
-  "FLOWERS"
+  "FLOWERS",
+  "FIREPLACE"
 ] as const;
 
 export type FurnitureType = typeof FURNITURE_TYPES[number];
@@ -261,6 +262,17 @@ export const TOILET_TYPES: readonly ToiletType[] = ["SEATED", "SQUAT"];
 export type BidetType = "FLOOR_STANDING" | "WALL_HUNG";
 export const BIDET_TYPES: readonly BidetType[] = ["FLOOR_STANDING", "WALL_HUNG"];
 /** TABLE TYPE: COFFEE, a low table for a sofa, without chairs. A table without TYPE is one to sit at, at its usual height. */
+/**
+ * FIREPLACE: against its wall (the default), CORNER=START|END in the corner at that end of its wall, its front across
+ * the corner, or TYPE=FREESTANDING, a metal stove standing out from the wall on legs, its flue pipe running back to the
+ * chimney.
+ */
+export type FireplaceKind = { type: "CORNER"; at: FurnitureEnd } | { type: "FREESTANDING" };
+
+/** CHIMNEY and VENT: a shaft that rises from its storey through every storey above it and out of the roof. */
+export type ShaftType = "CHIMNEY" | "VENT";
+export const SHAFT_TYPES: readonly ShaftType[] = ["CHIMNEY", "VENT"];
+
 export type TableType = "COFFEE";
 export const TABLE_TYPES: readonly TableType[] = ["COFFEE"];
 /** DESK TYPE: VANITY, a small desk with a mirror standing on it, for make-up. A desk without TYPE is one to work at. */
@@ -312,6 +324,22 @@ export interface FurnitureDefinition extends DefinitionBase {
   boxed?: true;
   /** MIRROR TALL=TRUE: a full-length mirror, hung low enough to see yourself head to foot. */
   tall?: boolean;
+  /** FIREPLACE CORNER=START|END or TYPE=FREESTANDING; omitted for one against its wall. */
+  fireplace?: FireplaceKind;
+  inferred: InferredProperties;
+}
+
+/**
+ * CHIMNEY or VENT WALL=Room_SIDE OFFSET WIDTH [DEPTH]: a shaft in a wall, WIDTH along it from OFFSET, through the whole
+ * wall and DEPTH out from its inner face into the room.
+ */
+export interface ShaftDefinition extends DefinitionBase {
+  kind: "shaft";
+  shaftType: ShaftType;
+  wall: string;
+  offset: Scalar;
+  width: Scalar;
+  depth?: Scalar;
   inferred: InferredProperties;
 }
 
@@ -467,6 +495,7 @@ export type Definition =
   | DefaultDefinition
   | BearingDefinition
   | ColumnDefinition
+  | ShaftDefinition
   | FurnitureDefinition
   | OpeningDefinition
   | PlacementDefinition;
@@ -670,6 +699,34 @@ export interface ResolvedColumn {
 }
 
 /**
+ * A CHIMNEY or VENT: a shaft in a wall of its room, from the floor of its storey up through every storey above it that
+ * stands over it, and out of the roof over the last of them. It takes the whole wall over its WIDTH, and DEPTH of the
+ * room in front of the wall.
+ */
+export interface ResolvedShaft {
+  /** The storey it starts on. */
+  storey?: string;
+  type: ShaftType;
+  wall: string;
+  room: string;
+  side: WallSide;
+  /** Along the wall's inner face from its low end, as written, mm. */
+  offset: number;
+  width: number;
+  /** How far it stands out from the wall's inner face into the room, mm. */
+  depth: number;
+  /** The wall it stands in, as thick as it is there, mm. */
+  wallThickness: number;
+  /** Its whole outline on the plan, the wall's part included: a rectangle, mm. */
+  footprint: Point[];
+  /** The flue inside it: a square in its middle, mm. */
+  flue: Point[];
+  /** The storeys it passes through, its own first. Present with storeys. */
+  storeys?: string[];
+  location: SourceLocation;
+}
+
+/**
  * Floor that must stay free for something to be used: the aisle in front of a counter, the space to pull out a chair,
  * the landing at a door. No furniture may stand in it and it may not run into a wall, but clearances may overlap.
  */
@@ -749,6 +806,8 @@ export interface ResolvedFurniture {
   tiers?: number;
   /** MIRROR TALL=TRUE: a full-length mirror, from MIRROR_TALL_BOTTOM up. Omitted for one hung over a basin or a chest. */
   tall?: boolean;
+  /** FIREPLACE CORNER=START|END or TYPE=FREESTANDING. Omitted for one against its wall. */
+  fireplace?: FireplaceKind;
   /**
    * The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray or bath, a
    * ROUND or OVAL tabletop (a convex polygon; its curves as short straight pieces).
@@ -951,6 +1010,8 @@ export interface ResolvedPlan {
   walls: ResolvedWall[];
   /** The COLUMN lines. Present only when the plan has any. */
   columns?: ResolvedColumn[];
+  /** The CHIMNEY and VENT lines, each tagged with the storey it starts on. Present only when the plan has any. */
+  shafts?: ResolvedShaft[];
   furniture: ResolvedFurniture[];
   openings: ResolvedOpening[];
   connections: ResolvedConnection[];
