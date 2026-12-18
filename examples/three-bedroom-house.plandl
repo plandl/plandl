@@ -140,9 +140,8 @@ SINK WALL=Utility_TOP OFFSET=1300mm WIDTH=600mm DEPTH=500mm
 WARDROBE WALL=Utility_TOP OFFSET=2205mm WIDTH=1m DEPTH=600mm
 
 # On the terrace, furniture stands from the edge of its ground. A rectangular table seats one per 650mm front and
-# back and one at each end: six here. A BARBECUE keeps 600mm clear on every side; a LOUNGER 600mm beside it.
+# back and one at each end: six here. A LOUNGER keeps 600mm clear beside it.
 TABLE WALL=Terrace_TOP OFFSET=1.2m PADDING=1.2m WIDTH=1.8m
-BARBECUE WALL=Terrace_TOP OFFSET=4.2m PADDING=600mm WIDTH=1.2m
 LOUNGER WALL=Terrace_TOP OFFSET=6.1m WIDTH=700mm
 LOUNGER WALL=Terrace_TOP OFFSET=7.4m WIDTH=700mm
 
@@ -153,6 +152,8 @@ TREE WALL=Garden_BOTTOM OFFSET=9.8m PADDING=300mm WIDTH=3m TYPE=FRUIT
 FLOWERS WALL=Garden_BOTTOM OFFSET=7.2m PADDING=300mm WIDTH=2m DEPTH=1m
 FLOWERS WALL=Garden_BOTTOM OFFSET=1.8m PADDING=300mm WIDTH=2.6m DEPTH=1m
 TREE WALL=Garden_TOP OFFSET=9.8m PADDING=500mm WIDTH=3m TYPE=CONIFER
-FLOWERS WALL=Garden_TOP OFFSET=1m PADDING=300mm WIDTH=7.5m DEPTH=1m
+FLOWERS WALL=Garden_TOP OFFSET=1m PADDING=300mm WIDTH=3.5m DEPTH=1m
+# A BARBECUE keeps 600mm clear on every side and stands 3m from the house, here on the lawn past the terrace.
+BARBECUE WALL=Garden_TOP OFFSET=5.4m PADDING=1.4m WIDTH=1.2m
 BUSH WALL=Garden_LEFT OFFSET=6m PADDING=200mm WIDTH=1m TYPE=EVERGREEN
 BUSH WALL=Garden_LEFT OFFSET=8.5m PADDING=200mm WIDTH=1m TYPE=FLOWERING

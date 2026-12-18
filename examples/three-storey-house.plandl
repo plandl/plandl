@@ -59,12 +59,12 @@ SINK WALL=Kitchen_RIGHT OFFSET=2.8m WIDTH=800mm
 CABINET WALL=Kitchen_RIGHT OFFSET=3.6m WIDTH=600mm
 TABLE WALL=Kitchen_LEFT OFFSET=1.2m PADDING=1.1m WIDTH=1.6m
 CABINET WALL=Store_LEFT OFFSET=1.2m WIDTH=2.8m DEPTH=400mm CLEARANCE=600mm
-# Outside: a table under the veranda, loungers and a barbecue on the patio, fruit trees, a birch, a conifer, bushes and
-# flower beds.
+# Outside: a table under the veranda, loungers on the patio, a barbecue on the lawn 3m from the house, fruit trees,
+# a birch, a conifer, bushes and flower beds.
 TABLE WALL=Veranda_BOTTOM OFFSET=2.8m PADDING=1.2m WIDTH=1.6m DEPTH=900mm CHAIRS=[FRONT,BACK,START,END]
 LOUNGER WALL=Patio_TOP OFFSET=600mm WIDTH=700mm
 LOUNGER WALL=Patio_TOP OFFSET=1.9m WIDTH=700mm
-BARBECUE WALL=Patio_RIGHT OFFSET=0mm PADDING=600mm WIDTH=1.4m
+BARBECUE WALL=Garden_RIGHT OFFSET=19.9m PADDING=1m WIDTH=1.4m
 TREE WALL=Garden_TOP OFFSET=1.2m PADDING=1.5m WIDTH=3.6m TYPE=FRUIT
 TREE WALL=Garden_TOP OFFSET=5.2m PADDING=800mm WIDTH=3m TYPE=FRUIT
 TREE WALL=Garden_RIGHT OFFSET=22m PADDING=600mm WIDTH=3m TYPE=CONIFER

@@ -23,9 +23,9 @@ LOUNGER WALL=Terrace_TOP OFFSET=700mm WIDTH=700mm
 LOUNGER WALL=Terrace_TOP OFFSET=2m WIDTH=700mm
 LOUNGER WALL=Terrace_TOP OFFSET=3.3m WIDTH=700mm
 # A BARBECUE under 900mm wide is a round kettle grill; wider, a gas grill with side shelves. Anything that burns keeps
-# 600mm from it on every side, the house wall too, and it stands in the open air, never under a roof.
-BARBECUE WALL=Terrace_BOTTOM OFFSET=8m PADDING=600mm WIDTH=1.4m
-BARBECUE WALL=Terrace_BOTTOM OFFSET=10.6m PADDING=600mm WIDTH=600mm
+# 600mm from it on every side, and it stands in the open air, never under a roof, 3m from the house's walls.
+BARBECUE WALL=Terrace_BOTTOM OFFSET=10.8m PADDING=950mm WIDTH=1.4m
+BARBECUE WALL=Terrace_BOTTOM OFFSET=12.8m PADDING=600mm WIDTH=600mm
 # An outdoor table with chairs all round, and a BENCH along the left edge.
 TABLE WALL=Terrace_BOTTOM OFFSET=1.3m PADDING=1.4m WIDTH=1.6m DEPTH=900mm
 BENCH WALL=Terrace_LEFT OFFSET=4.2m WIDTH=1.6m DEPTH=450mm

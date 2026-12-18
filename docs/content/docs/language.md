@@ -186,7 +186,7 @@ BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2.3m TIERS=3 DEPTH=1.5m
 POOL WALL=Terrace_TOP OFFSET=3m PADDING=1.2m WIDTH=8m DEPTH=4m STEPS=START
 ```
 
-A `POOL` is placed like furniture: `WIDTH` runs along its wall and `DEPTH` reaches out from it (4 m unless written), and `WIDTH` × `DEPTH` is the water. Outdoors it stands on a `TERRACE`. Indoors it stands in a `ROOM` without a `TYPE`, a pool hall; in a typed room or a carport it is `MISPLACED_FIXTURE`. It keeps a 1.2 m deck clear on its front, at both ends, and round the front corners, so loungers and other furniture stand back from the water. It keeps none behind it, so it may stand against a wall or at the edge of a terrace; give it `PADDING` for a deck there too. `STEPS=START` or `STEPS=END` draws entry steps across that end of the pool; without `STEPS` the pool has a ladder on its front edge. The drawing shows the water hatched with rows of waves.
+A `POOL` is placed like furniture: `WIDTH` runs along its wall and `DEPTH` reaches out from it (4 m unless written), and `WIDTH` × `DEPTH` is the water. Outdoors it stands on a `TERRACE`. Indoors it stands in a `ROOM` without a `TYPE`, a pool hall; in a typed room or a carport it is `MISPLACED_FIXTURE`. It keeps a 1.2 m deck clear on its front, at both ends, and round the front corners, so loungers and other furniture stand back from the water. It keeps none behind it, so it may stand against a wall. Out of doors, though, its terrace (with any terrace or walkway beside it) reaches 1.2 m past it on every side not against a wall, so the edge can be walked round and nobody steps out of the water onto grass: a pool on the lawn, or at the edge of its terrace, is `POOL_NO_SURROUND`, which gives the `PADDING` or `OFFSET` that moves it clear. `STEPS=START` or `STEPS=END` draws entry steps across that end of the pool; without `STEPS` the pool has a ladder on its front edge. The drawing shows the water hatched with rows of waves.
 
 A pool is furniture rather than a space because it sits on a floor that is already there, a terrace or a room, and needs exactly what furniture has: a size, a place on a wall, a clear zone round it, and a check that nothing stands in that zone.
 
@@ -237,6 +237,7 @@ A `WALKWAY` is a paved path or drive: grid cells on the plot, off the house and 
 - `PLOT_NO_DRIVEWAY`: a garage door to the outside, or a carport's open edge, has no gate on the same side in line with it, or the gate is narrower than 3 m, the least for a car. The warning gives the `GATE` to add or the `WIDTH` to make it.
 - `WALKWAY_TOO_NARROW`: a walkway less than 900 mm across.
 - `WALKWAY_BLOCKED`: furniture, a bush, or a tree's trunk stands on a walkway.
+- `CARPORT_NO_WAY_IN`: a carport or `GARAGE` has no door into the house and no walkway or terrace from it to a door of the house. The warning says how far it is over the garden, and the door or walkway to add.
 
 ### Gardens: trees, bushes, flowers, and barbecues
 
@@ -245,7 +246,7 @@ TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m
 TREE WALL=Garden_TOP OFFSET=6m PADDING=1m WIDTH=3m TYPE=CONIFER
 BUSH WALL=Garden_RIGHT OFFSET=15m PADDING=300mm WIDTH=1m TYPE=FLOWERING
 FLOWERS WALL=Garden_TOP OFFSET=6m PADDING=300mm WIDTH=4m DEPTH=1m
-BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=600mm WIDTH=1.4m
+BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=3m WIDTH=1.4m
 ```
 
 `TREE`, `BUSH`, and `FLOWERS` grow in the ground, on the plot. They are placed from its fence like furniture from a wall: `WALL=Garden_TOP`, `OFFSET` along the fence, `PADDING` out from it. A plant stands on open land or a walkway, never on the house or a terrace; one that does is `FURNITURE_OUTSIDE_ROOM`, which gives the `PADDING` that keeps it clear. On a `TERRACE`, in a `ROOM`, or on a plan with no `PLOT` a plant is `MISPLACED_FIXTURE`. Besides plants, only furniture made for outdoors stands on the plot: `BARBECUE`, `LOUNGER`, `POOL`, `TABLE`, and `BENCH`. A `CAR` there is told to park in a carport or a garage.
@@ -268,7 +269,7 @@ When the [3D view](../3d-view/#seasons) shows the [sun](../sunlight/), it also s
 
 `FLOWERS` is a flower bed or border: `WIDTH` along the fence and `DEPTH` out from it, 1000 mm by default.
 
-A `BARBECUE` is a grill, 600 mm deep: below 900 mm `WIDTH` it is drawn as a round kettle grill, wider as a gas grill with side shelves. It stands in the open air, on an open terrace or on the plot; in a `ROOM`, or under a carport's roof or a [covered terrace's](#covered-terraces), it is `MISPLACED_FIXTURE`. Anything that burns keeps 600 mm from it on every side and round its corners, as grill manuals ask. A bush or a tree's crown there is `CLEARANCE_BLOCKED`. A house wall there is `CLEARANCE_INTO_WALL`, which gives the `PADDING` to write. On a terrace against the house, `PADDING` counts from the wall's outer face, so a barbecue backed onto the house needs `PADDING=600mm`. Where a fire code asks more, as US codes ask 10 ft (3 m) at a block of flats, write it with `CLEARANCE`.
+A `BARBECUE` is a grill, 600 mm deep: below 900 mm `WIDTH` it is drawn as a round kettle grill, wider as a gas grill with side shelves. It stands in the open air, on an open terrace or on the plot; in a `ROOM`, or under a carport's roof or a [covered terrace's](#covered-terraces), it is `MISPLACED_FIXTURE`. Anything that burns keeps 600 mm from it on every side and round its corners, as grill manuals ask. A bush or a tree's crown there is `CLEARANCE_BLOCKED`. A house wall there is `CLEARANCE_INTO_WALL`, which gives the `PADDING` to write; on a terrace against the house, `PADDING` counts from the wall's outer face. Further out, a barbecue on the ground stands 3 m from the house's outer walls, where its smoke stays out of the windows and its heat off the wall: US fire codes ask 10 ft (3 m) at a block of flats and fire services advise it at houses. Nearer is `BARBECUE_NEAR_HOUSE`, which names the nearest window or door and says how much further to move it.
 
 ### Compound rooms
 
