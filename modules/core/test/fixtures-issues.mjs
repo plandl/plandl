@@ -40,6 +40,9 @@ export const PLACED = {
   UNREACHABLE_ROOM: flat(doors[1]),
   ACCESS_THROUGH_ROOM: flat(doors[0], pocket).replace("NAME=Bedroom", "NAME=Bedroom TYPE=BATHROOM").replace("NAME=Ensuite", "NAME=Ensuite TYPE=BEDROOM"),
   // Advice, not a warning: the plan has nothing else.
+  // Advice: a double bed in 10.89 m².
+  BEDROOM_SMALL_FOR_BED: plan("GRID LINES_X=[3.4m,+3m] LINES_Y=[3.4m]", "ROOM NAME=Bed TYPE=BEDROOM X=[0,1] Y=[0,1]", "ROOM NAME=Kitchen TYPE=KITCHEN X=[1,2] Y=[0,1]",
+    "DOOR BETWEEN=[OUTSIDE,Kitchen] SIDE=BOTTOM WIDTH=900mm", "DOOR BETWEEN=[Kitchen,Bed] WIDTH=800mm", "BED WALL=Bed_TOP OFFSET=900mm WIDTH=1400mm"),
   PRIVATE_THROUGH_DAY_ROOM: plan("GRID LINES_X=[2m,6m,9m] LINES_Y=[4m,8m]", "ROOM NAME=Porch TYPE=CIRCULATION X=[0,1] Y=[0,1]", "ROOM NAME=Living TYPE=LIVING X=[1,3] Y=[0,1]",
     "ROOM NAME=Bed TYPE=BEDROOM X=[0,2] Y=[1,2]", "ROOM NAME=Bed2 TYPE=BEDROOM X=[2,3] Y=[1,2]", "DOOR BETWEEN=[OUTSIDE,Porch] SIDE=BOTTOM WIDTH=900mm",
     "DOOR BETWEEN=[Porch,Living] WIDTH=900mm", "DOOR BETWEEN=[Living,Bed2] WIDTH=800mm", "DOOR BETWEEN=[Porch,Bed] WIDTH=800mm",
