@@ -1,6 +1,6 @@
 // Plain-text reports of a plan, as plandl check prints them and plandl.com's MCP server returns them: diagnostics, one
 // per line in source order, and the table of rooms (and of the plans a site places) with their sizes and areas.
-import { summarizePlan } from "./analyze.js";
+import { coverageOf, summarizePlan } from "./analyze.js";
 import type { Diagnostic, ResolvedPlan } from "./types.js";
 import { formatArea, formatSize } from "./units.js";
 import type { Units } from "./units.js";
@@ -28,6 +28,14 @@ function count(amount: number, noun: string): string {
 }
 
 /** The table of a valid plan's rooms (with a net area line), and for a site the table of the plans it places. */
+/** Which families of checks ran, ran in part or were skipped, and why: one line when all ran, else "Coverage:" and a line each. */
+export function coverageReport(plan: ResolvedPlan): string {
+  const entries = coverageOf(plan);
+  if (entries.every((entry) => entry.status === "ran")) return `Coverage: every check ran (${entries.map((entry) => entry.family).join(", ")}).`;
+  const width = Math.max(...entries.map((entry) => entry.family.length));
+  return ["Coverage:", ...entries.map((entry) => `  ${entry.family.padEnd(width)}  ${entry.status === "ran" ? "ran" : `${entry.status.padEnd(7)}  ${entry.reason}`}`)].join("\n");
+}
+
 export function roomTable(plan: ResolvedPlan, units: Units, options: RoomTableOptions = {}): string {
   const summary = summarizePlan(plan);
   const storeys = summary.storeys !== undefined;

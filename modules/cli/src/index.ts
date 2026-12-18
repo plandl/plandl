@@ -2,7 +2,7 @@ import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_ADDONS, PLANDL_ADDONS_INDEX, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_MAIN, resolvePlan, SPEC_LABEL, SPEC_SECTIONS, specSection, summarizePlan } from "@plandl/core/internal";
 import type { Diagnostic, PlanDocument, PlanRotation, ResolvedPlan, Units } from "@plandl/core/internal";
-import { diagnosticsByLine, formatDiagnostic, inferSource, orientDiagnostic, orientSource, parsePlan, placementOptions, roomTable } from "@plandl/core/internal";
+import { coverageOf, coverageReport, diagnosticsByLine, formatDiagnostic, inferSource, orientDiagnostic, orientSource, parsePlan, placementOptions, roomTable } from "@plandl/core/internal";
 import { parseGridLabels, renderSvg } from "@plandl/svg";
 import type { GridLabels } from "@plandl/svg";
 import { DEFAULT_PNG_WIDTH, MAX_PNG_WIDTH, renderPng } from "@plandl/svg/png";
@@ -365,12 +365,13 @@ export async function runCli(args: string[]): Promise<number> {
             version: plan.version,
             warnings: warned.length,
             diagnostics: plan.diagnostics,
-            summary: diagnostics.length === 0 ? summarizePlan(plan) : undefined
+            summary: diagnostics.length === 0 ? summarizePlan(plan) : undefined,
+            coverage: diagnostics.length === 0 ? coverageOf(plan) : undefined
           }, null, 2));
         } else if (diagnostics.length === 0) {
           console.log(`${file}: valid${warned.length > 0 ? `, ${count(warned.length, "warning")}` : ""}`);
           for (const warning of diagnosticsByLine(warned)) console.log(formatDiagnostic(file, warning));
-          if (!rest.includes("--quiet")) console.log(`\n${roomTable(plan, units)}`);
+          if (!rest.includes("--quiet")) console.log(`\n${coverageReport(plan)}\n\n${roomTable(plan, units)}`);
         } else {
           printDiagnostics(file, plan.diagnostics);
         }

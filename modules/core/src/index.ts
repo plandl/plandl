@@ -34,12 +34,12 @@ export { placementOptions, resolveSource } from "./parser/compose.js";
 export type { FoundPlan, PlanFinder } from "./parser/compose.js";
 export { orientPlacedSource, orientSource } from "./parser/orient.js";
 export { orientDiagnostic } from "./place.js";
-export { WARNING_CODES, summarizePlan } from "./analyze.js";
-export type { PlacementSummary, PlanSummary, RoomSummary } from "./analyze.js";
+export { WARNING_CODES, coverageOf, summarizePlan } from "./analyze.js";
+export type { CoverageEntry, PlacementSummary, PlanSummary, RoomSummary } from "./analyze.js";
 export { allSpaces, groundStorey, storeyNames, storeyPlan } from "./storeys.js";
 
 // Reports, as plandl check prints them.
-export { diagnosticsByLine, formatDiagnostic, roomTable } from "./report.js";
+export { coverageReport, diagnosticsByLine, formatDiagnostic, roomTable } from "./report.js";
 export type { RoomTableOptions } from "./report.js";
 
 // Plan ids: the base58 SHA-256 a PLAN line's HASH= names a plan by, and plandl.com stores it under.

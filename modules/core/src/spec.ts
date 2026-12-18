@@ -754,7 +754,8 @@ Warnings leave the plan valid but mark what an architect would redline:
 ${warningList("main")}
 Reachability and the circulation share cover the whole building, following stairs between storeys; the other checks
 run storey by storey.
-check also prints a room table with type, inner size, area, access and windows, and the circulation share; with
+check also prints which families of checks ran, ran in part or were skipped, and why (such as untyped rooms or no
+furniture), then a room table with type, inner size, area, access and windows, and the circulation share; with
 storeys, also each space's storey and each storey's net area. check --units us gives its sizes in feet and inches and
 its areas in ft²; diagnostics stay in the source's metric units.
 check --strict exits with an error when there are warnings.`,
