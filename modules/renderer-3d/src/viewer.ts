@@ -55,6 +55,7 @@ import { deviceWantsOcclusion, occlusionFor } from "./shading.js";
 import type { Shading } from "./shading.js";
 import { SkyDome } from "./sky.js";
 import { textureFor } from "./textures.js";
+import { FestiveLights } from "./festive.js";
 import { addSnow, PlantMesh, SeasonUniforms } from "./season-look.js";
 import type { PlantRole } from "./season-look.js";
 import { coverGrid, SUMMER } from "./season.js";
@@ -477,6 +478,8 @@ export class PlanViewer3D {
    */
   /** The room lamps, brightest rooms first, lit at night; and the window light on the ground outside. */
   private lamps: Array<{ light: PointLight; storey: number }> = [];
+  /** The Christmas lights and the front door's garland, shown in their season (festive.ts). */
+  private festive?: FestiveLights;
   private glow?: Mesh;
   /** Cars' headlights on the floor ahead of them, at night. */
   private beams?: Mesh;
@@ -1283,6 +1286,11 @@ export class PlanViewer3D {
     }
     this.shownSeason = undefined;
     this.buildLights(model);
+    if (!this.festive) {
+      this.festive = new FestiveLights(this.materials.get("evergreen")!);
+      this.scene.add(this.festive.group);
+    }
+    this.festive.build(model.festive);
     this.buildMirrors(model);
     this.buildDoors(model);
     this.aimDoors(this.walking !== undefined && !this.walking.arriving, true);
@@ -1376,6 +1384,7 @@ export class PlanViewer3D {
       this.light.intensity *= 1 - 0.2 * season.cold;
     }
     this.lightHouse(sun ? lampsOn(sun.altitude) : 0, cut, walking);
+    this.festive?.show(season.festive, sun ? lampsOn(sun.altitude) : 0, cut, options.roof === true || walking);
     this.aimLight(direction);
     this.render();
   }
@@ -1802,6 +1811,7 @@ export class PlanViewer3D {
     for (const bucket of this.buckets) bucket.mesh?.geometry.dispose();
     this.plantMeshes = [];
     this.seasonUniforms.dispose();
+    this.festive?.dispose();
     cancelAnimationFrame(this.swinging);
     cancelAnimationFrame(this.hoverFrame);
     for (const door of this.doors) for (const mesh of [...door.meshes, door.grip]) mesh.geometry.dispose();

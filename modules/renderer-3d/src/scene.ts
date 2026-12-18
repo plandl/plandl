@@ -335,6 +335,25 @@ export interface MirrorGlass {
   mirror: string;
 }
 
+/**
+ * Christmas decorations, shown from 25 November to 25 January (season.ts festive): a string of lights under the eaves
+ * of each roof, a garland with lights round the front door, lights spiralling up each conifer to a star, and on every
+ * other tree, lights wound up its trunk and hung through its crown.
+ */
+export interface FestiveString {
+  /** What it decorates: the eaves, the front door, a conifer (in many colours, with a star), another tree (warm white). */
+  kind: "eaves" | "door" | "tree" | "garden";
+  /** Where its bulbs are: three values a bulb, plan millimetres with Z up. */
+  bulbs: number[];
+  /** The door's garland, the bulbs on it: the line through its middle, three values a point; and how thick it is, mm. */
+  garland?: { path: number[]; radius: number };
+  /** A conifer's star, at its top. */
+  star?: { x: number; y: number; z: number };
+  storey: number;
+  /** Under a roof's eaves: shown with the roof, as a roof is (cut.ts solidShown). */
+  ceiling?: true;
+}
+
 export interface Scene3D {
   storeys: SceneStorey[];
   solids: Solid[];
@@ -357,6 +376,8 @@ export interface Scene3D {
   groundHoles?: Point[][];
   /** The ways in from outside, the most fitting first (Entrance.rank), then in the order the plan writes them. */
   entrances: Entrance[];
+  /** The Christmas lights and the front door's garland, which the viewer shows only in their season. */
+  festive: FestiveString[];
   bounds: { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } };
   assumptions: Assumption[];
 }
@@ -1467,6 +1488,132 @@ function gateEntrances(plan: ResolvedPlan): Entrance[] {
   });
 }
 
+/** The Christmas lights: how far apart the bulbs are along the eaves and the door's garland, and round a conifer, mm. */
+const BULB_SPACING = { eaves: 300, door: 160, tree: 260 } as const;
+/** How far below the eaves' fascia the lights hang, mm. */
+const EAVES_DROP = 40;
+/** The door's garland: how thick, how far it reaches past the doorway each side and above it, mm. */
+const GARLAND = { radius: 75, side: 150, above: 200, foot: 80 } as const;
+/** How many times the lights wind round a conifer, top to bottom, and round another tree's trunk. */
+const TREE_TURNS = 6;
+const TRUNK_TURNS = 4;
+/** Another tree's lights through its crown: about one for this many square millimetres of its outside, at least and at most so many. */
+const CROWN_BULB_AREA = 500 * 500;
+const CROWN_BULBS = { least: 24, most: 160 } as const;
+
+/** Bulbs every `spacing` mm along a line through `points` (x, y, z), round to the start again if `closed`. */
+function beads(points: ReadonlyArray<{ x: number; y: number; z: number }>, spacing: number, closed: boolean): number[] {
+  const out: number[] = [];
+  const legs = closed ? points.length : points.length - 1;
+  let carry = 0;
+  for (let i = 0; i < legs; i += 1) {
+    const a = points[i]!;
+    const b = points[(i + 1) % points.length]!;
+    const length = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+    let at = carry;
+    for (; at < length; at += spacing) {
+      const t = at / length;
+      out.push(round(a.x + (b.x - a.x) * t), round(a.y + (b.y - a.y) * t), round(a.z + (b.z - a.z) * t));
+    }
+    carry = at - length;
+  }
+  if (!closed && points.length > 0) {
+    const last = points.at(-1)!;
+    out.push(round(last.x), round(last.y), round(last.z));
+  }
+  return out;
+}
+
+/** Lights under a roof region's eaves, hanging just below its fascia, or along the top of a flat roof's parapet. */
+function eavesLights(region: RoofRegion, surfaces: RoofSurface[], storey: number): FestiveString[] {
+  const zOf = (list: RoofSurface[]): number[] => list.flatMap((surface) => surface.positions.filter((_, k) => k % 3 === 2));
+  const fascia = zOf(surfaces.filter((surface) => surface.material === "fascia"));
+  const z = fascia.length > 0 ? Math.min(...fascia) - EAVES_DROP : Math.max(...zOf(surfaces)) + EAVES_DROP;
+  if (!Number.isFinite(z)) return [];
+  return region.eaves.filter((ring) => ring.length >= 3).map((ring) => ({
+    kind: "eaves" as const,
+    bulbs: beads(ring.map((point) => ({ ...point, z })), BULB_SPACING.eaves, true),
+    storey,
+    ceiling: true as const
+  }));
+}
+
+/**
+ * A garland round the front door (the most fitting way in that is a door, not an opening or a garage door), with lights
+ * on it: up from near the ground beside the doorway, over its head and down the other side, on the wall's outside face.
+ */
+function doorGarland(part: ResolvedPlan, elevation: number, storeyHeight: number, entrances: Entrance[], storey: number): FestiveString | undefined {
+  const rooms = new Map(part.rooms.map((room) => [room.name, room]));
+  for (const entrance of entrances) {
+    const line = Number(/^door@(\d+)$/.exec(entrance.id)?.[1]);
+    const opening = part.openings.find((candidate) => candidate.location.line === line && candidate.type === "DOOR");
+    if (!opening || opening.overhead || rooms.get(opening.room)?.roomType === "GARAGE") continue;
+    const { out } = entrance;
+    const along = { x: out.y, y: -out.x };
+    const face = opening.wallThickness / 2 + GARLAND.radius;
+    const half = opening.width / 2 + GARLAND.side;
+    const head = elevation + openingHeights(storeyHeight).door + GARLAND.above;
+    const at = (a: number, z: number, more = 0): { x: number; y: number; z: number } =>
+      ({ x: entrance.x + along.x * a + out.x * (face + more), y: entrance.y + along.y * a + out.y * (face + more), z });
+    // Its corners rounded, so it hangs as a rope of greenery does.
+    const corner = GARLAND.side;
+    const path = (more = 0): Array<{ x: number; y: number; z: number }> => [
+      at(-half, elevation + GARLAND.foot, more), at(-half, head - corner, more), at(-half + corner * 0.3, head - corner * 0.3, more), at(-half + corner, head, more),
+      at(half - corner, head, more), at(half - corner * 0.3, head - corner * 0.3, more), at(half, head - corner, more), at(half, elevation + GARLAND.foot, more)
+    ];
+    return {
+      kind: "door",
+      bulbs: beads(path(GARLAND.radius * 0.8), BULB_SPACING.door, false),
+      garland: { path: path().flatMap((point) => [round(point.x), round(point.y), round(point.z)]), radius: GARLAND.radius },
+      storey
+    };
+  }
+  return undefined;
+}
+
+/** Lights winding up a conifer's crown, round its tiers of cones, from its foot to a star on its top. */
+function treeLights(cx: number, cy: number, radius: number, bottom: number, top: number, storey: number): FestiveString {
+  const height = top - bottom;
+  const points: Array<{ x: number; y: number; z: number }> = [];
+  const steps = TREE_TURNS * 24;
+  for (let k = 0; k <= steps; k += 1) {
+    const t = k / steps;
+    // On the outside of the cones (furniture.ts): each tier narrows from its foot, the whole from the bottom up.
+    const r = radius * (1 - 0.85 * t) + 60;
+    const angle = 2 * Math.PI * TREE_TURNS * t;
+    points.push({ x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle), z: bottom + height * (0.06 + 0.86 * t) });
+  }
+  return { kind: "tree", bulbs: beads(points, BULB_SPACING.tree, false), star: { x: round(cx), y: round(cy), z: round(top + 120) }, storey };
+}
+
+/**
+ * Lights on a tree other than a conifer: wound up its trunk from near the ground to its crown, then hung through the
+ * crown, evenly over a shell a little inside its outline (a Fibonacci sphere), where bare branches show them in winter.
+ */
+function gardenTreeLights(cx: number, cy: number, radius: number, ground: number, bottom: number, top: number, storey: number): FestiveString {
+  const trunk: Array<{ x: number; y: number; z: number }> = [];
+  const reach = TREE_TRUNK / 2 + 40;
+  const steps = TRUNK_TURNS * 16;
+  for (let k = 0; k <= steps; k += 1) {
+    const t = k / steps;
+    const angle = 2 * Math.PI * TRUNK_TURNS * t;
+    trunk.push({ x: cx + reach * Math.cos(angle), y: cy + reach * Math.sin(angle), z: ground + 400 + (bottom - ground - 400) * t });
+  }
+  const bulbs = bottom - ground > 600 ? beads(trunk, BULB_SPACING.tree * 0.6, false) : [];
+  const across = radius * 0.82;
+  const up = ((top - bottom) / 2) * 0.82;
+  const middle = (bottom + top) / 2;
+  const shell = 4 * Math.PI * ((across * across * 2 + up * up) / 3);
+  const count = Math.round(Math.min(CROWN_BULBS.most, Math.max(CROWN_BULBS.least, shell / CROWN_BULB_AREA)));
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let k = 0; k < count; k += 1) {
+    const z = 1 - (2 * (k + 0.5)) / count;
+    const ring = Math.sqrt(1 - z * z);
+    bulbs.push(round(cx + across * ring * Math.cos(golden * k)), round(cy + across * ring * Math.sin(golden * k)), round(middle + up * z));
+  }
+  return { kind: "garden", bulbs, storey };
+}
+
 export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scene3D {
   if (plan.diagnostics.some((diagnostic) => diagnostic.severity === "error")) throw new Error("Cannot build a 3D model of a plan with errors.");
   if (!plan.grid) throw new Error("Cannot build a 3D model of a plan without a grid.");
@@ -1480,6 +1627,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
   const lamps: Lamp[] = [];
   const beams: Beam[] = [];
   const mirrors: MirrorGlass[] = [];
+  const festive: FestiveString[] = [];
   /** The ids of the wardrobes' leaves, whose swing is cut down to what is clear once every solid is in. */
   const swingLeaves: string[] = [];
   // Window light outside the first storey, before it is known whether a terrace or the ground is under it.
@@ -1625,6 +1773,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     }));
     const zs = surfaces.flatMap((surface) => surface.positions.filter((_, k) => k % 3 === 2));
     if (zs.length === 0) return;
+    festive.push(...eavesLights(region, region.surfaces, region.storey));
     add({
       id: `roof:${region.storey}:${index}`,
       kind: "roof",
@@ -2034,6 +2183,8 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         const half = TREE_TRUNK / 2;
         add({ id: `furniture${line}:trunk`, kind: "furniture", material: "wood", storey: index, footprint: rectangle(cx - half, cy - half, cx + half, cy + half), bottom: L, top: L + base, parts: looks.trunk ?? [] });
         add({ id: `furniture${line}`, kind: "furniture", material: "foliage", storey: index, footprint: crown, bottom: L + base, top: L + height, parts });
+        const spread = (Math.max(...xs) - Math.min(...xs)) / 2;
+        festive.push(treeType(item) === "CONIFER" ? treeLights(cx, cy, spread, L + base, L + height, index) : gardenTreeLights(cx, cy, spread, L, L + base, L + height, index));
       } else if (item.type === "BUSH") {
         add({ id: `furniture${line}`, kind: "furniture", material: "foliage", storey: index, footprint: roundOutline(item.footprint), bottom: L, top: L + height, parts });
       } else if (item.type === "HOOKS") {
@@ -2198,7 +2349,10 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
   // A site's placed plans: each built as a model of its own, every storey, and moved onto the site. The site is one
   // level, so its storey list runs as high as its tallest placed plan, for cutting the houses away storey by storey.
   let sceneStoreys: SceneStorey[] = storeys.map(({ part: _part, ...storey }) => storey);
-  const entrances = [...gateEntrances(plan), ...entrancesOf(plan, storeys[groundIndex]!.part, storeys[groundIndex]!.elevation)];
+  const houseEntrances = entrancesOf(plan, storeys[groundIndex]!.part, storeys[groundIndex]!.elevation);
+  const entrances = [...gateEntrances(plan), ...houseEntrances];
+  const garland = doorGarland(storeys[groundIndex]!.part, storeys[groundIndex]!.elevation, storeys[groundIndex]!.height, houseEntrances, groundIndex);
+  if (garland) festive.push(garland);
   const siteHoles: Point[][] = [];
   for (const placement of plan.plans ?? []) {
     const child = buildScene(placement.plan, options);
@@ -2224,6 +2378,16 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     for (const beam of child.beams) beams.push({ ...beam, storey: beam.storey - shift, footprint: move(beam.footprint), car: `${placement.name}/${beam.car}` });
     for (const glass of child.mirrors) mirrors.push({ ...glass, storey: glass.storey - shift, start: move([glass.start])[0]!, end: move([glass.end])[0]!, mirror: `${placement.name}/${glass.mirror}` });
     for (const glow of child.glows) glows.push({ ...glow, storey: glow.storey - shift, footprint: move(glow.footprint), window: `${placement.name}/${glow.window}` });
+    const shifted = (values: number[]): number[] => values.map((value, k) => (k % 3 === 0 ? value + offset.x : k % 3 === 1 ? value + offset.y : value));
+    for (const string of child.festive) {
+      festive.push({
+        ...string,
+        storey: string.storey - shift,
+        bulbs: shifted(string.bulbs),
+        ...(string.garland ? { garland: { ...string.garland, path: shifted(string.garland.path) } } : {}),
+        ...(string.star ? { star: { ...string.star, x: string.star.x + offset.x, y: string.star.y + offset.y } } : {})
+      });
+    }
     for (const entrance of child.entrances) entrances.push({ ...entrance, id: `${placement.name}/${entrance.id}`, x: entrance.x + offset.x, y: entrance.y + offset.y });
     if (child.storeys.length - shift > sceneStoreys.length) sceneStoreys = [sceneStoreys[0]!, ...child.storeys.slice(shift + 1)];
   }
@@ -2243,6 +2407,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     ...(groundIndex > 0 ? { groundStorey: groundIndex } : {}),
     ...(holes.length > 0 ? { groundHoles: holes } : {}),
     entrances,
+    festive,
     bounds: {
       min: { x: Math.min(...xs), y: Math.min(...ys), z: Math.min(...zs) },
       max: { x: Math.max(...xs), y: Math.max(...ys), z: Math.max(...zs) }

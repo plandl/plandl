@@ -51,7 +51,9 @@ test("the southern hemisphere's seasons are the other way round", () => {
     assert.equal(seasonAt(JUL, latitude).leaves, 0);
   }
   // Half a year on, the far south is as the far north: snow in a July at 52° south as in a January at 52° north.
-  assert.deepEqual(seasonAt(JUL, -LONDON), seasonAt(JUL - 182.5, LONDON));
+  // Only Christmas keeps to the calendar, the same on both sides of the equator.
+  const nature = ({ festive, ...season }) => season;
+  assert.deepEqual(nature(seasonAt(JUL, -LONDON)), nature(seasonAt(JUL - 182.5, LONDON)));
 });
 
 test("snow lies only where winters bring it, and spring comes later in the north", () => {

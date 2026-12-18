@@ -44,10 +44,24 @@ export interface Season {
   dry: number;
   /** What to call it: Winter, Spring, Summer, Autumn, Wet season, Dry season or Tropical. */
   name: string;
+  /**
+   * Christmas lights on the house and a conifer in the garden, and a garland round the front door: from 25 November to
+   * 25 January (FESTIVE), by the calendar, the same north and south of the equator.
+   */
+  festive: boolean;
+}
+
+/** The days of the year with Christmas decorations, 1 January being 1 in a year of 365 days: 25 November to 25 January. */
+export const FESTIVE = Object.freeze({ from: 329, to: 25 });
+
+/** Whether a day of the year (1 to 365) has Christmas decorations: from FESTIVE.from to the end of the year, and on to FESTIVE.to. */
+export function festiveDay(dayOfYear: number): boolean {
+  const day = Math.round(dayOfYear);
+  return day >= FESTIVE.from || day <= FESTIVE.to;
 }
 
 /** The look without the Sun panel, or without a date: high summer, as the 3D view has always been drawn. */
-export const SUMMER: Season = Object.freeze({ leaves: 1, turn: 0, fresh: 0, blossom: 0, flowering: 0, fruit: 0, bloom: 1, fallen: 0, snow: 0, cold: 0, dry: 0, name: "Summer" });
+export const SUMMER: Season = Object.freeze({ leaves: 1, turn: 0, fresh: 0, blossom: 0, flowering: 0, fruit: 0, bloom: 1, fallen: 0, snow: 0, cold: 0, dry: 0, name: "Summer", festive: false });
 
 type Keys = ReadonlyArray<readonly [number, number]>;
 
@@ -55,7 +69,7 @@ type Keys = ReadonlyArray<readonly [number, number]>;
  * The temperate year at 50° north, by day of the year (1 January is 1): each quantity's value on some days, eased
  * between them. Every list starts at day 0 and ends at day 365 with the same value, so the year wraps round.
  */
-const KEYS: Readonly<Record<Exclude<keyof Season, "name" | "dry">, Keys>> = {
+const KEYS: Readonly<Record<Exclude<keyof Season, "name" | "dry" | "festive">, Keys>> = {
   leaves: [[0, 0], [70, 0], [90, 0.35], [115, 0.85], [130, 1], [282, 1], [305, 0.65], [322, 0.15], [334, 0], [365, 0]],
   turn: [[0, 1], [40, 1], [64, 0], [250, 0], [278, 0.35], [298, 0.85], [312, 1], [365, 1]],
   fresh: [[0, 0], [62, 0], [88, 1], [120, 1], [150, 0], [365, 0]],
@@ -143,7 +157,8 @@ export function seasonAt(dayOfYear: number, latitude: number): Season {
     snow: mixed("snow", 0),
     cold: mixed("cold", 0),
     dry: dryness * tropical,
-    name
+    name,
+    festive: festiveDay(dayOfYear)
   };
 }
 

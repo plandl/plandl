@@ -156,6 +156,15 @@ With the [sun](../sunlight/) on, the model shows the season of the timeline's da
 
 The season follows the place. South of the equator it is six months on, so July in Sydney is winter. Spring comes about three days later, and autumn earlier, for each degree further from the equator than 50°, so Helsinki is still bare when London is in leaf. Snow lies only from about 40° up: a winter further south, as in Rome or Sydney, is bare and grey, with no snow. Within about 25° of the equator there is no winter, only a wet season and a dry one, when the grass and the trees are drier, and near the equator it is green all year.
 
+From 25 November to 25 January the house is dressed for Christmas, north and south of the equator alike:
+
+- A string of warm-white lights hangs under the eaves of every roof. On a flat roof it runs along the top.
+- A garland of greenery, with lights on it, goes round the front door.
+- Lights wind up every conifer in the garden to a gold star on its top, in many colours.
+- Every other tree has warm-white lights up its trunk and through its crown.
+
+By day the bulbs are small coloured beads. They come on as the house lights do, at dusk, and glow at night. They are in the model only in that season: they come out of no plan line, and a plan cannot turn them off.
+
 The seasons blend over weeks, so a day's change is small. To watch them go by, press the date in the timeline and then [**▶**](../sunlight/#the-timeline): it plays the year in 16 seconds. With the time pressed it plays a single day. Changing the season keeps the model and recolours it: no shape is rebuilt, so it is quick on a phone.
 
 ## Heights
