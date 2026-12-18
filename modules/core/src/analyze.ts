@@ -108,6 +108,10 @@ const PRIVATE_ROOMS: readonly RoomType[] = ["BEDROOM", "OFFICE", "BATHROOM"];
 const INDOOR_ONLY: readonly RoomType[] = ["LIVING", "KITCHEN", "DINING", "BEDROOM", "OFFICE", "UTILITY", "CIRCULATION"];
 /** How many doorways deeper than the nearest bedroom a living room or kitchen may be before DAY_ROOM_DEEPER. */
 const DAY_ROOM_DEPTH = 2;
+/** A storey with this many bedrooms and one bathroom gets FEW_BATHROOMS. */
+const FEW_BATHROOMS_BEDROOMS = 4;
+/** A home with this many bedrooms is a family's, with somewhere indoors to eat together. */
+const FAMILY_BEDROOMS = 3;
 
 /** Every warning `check` can emit, with what it means as the specification says it: one text, or by part where an add-on owns it or adds to it (addons.ts). */
 type WarningText = string | Readonly<Partial<Record<"main" | AddonId, string>>>;
@@ -122,6 +126,8 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   ROOM_ONLY_FROM_OUTSIDE: "a LIVING, KITCHEN, DINING, BEDROOM, OFFICE, UTILITY or CIRCULATION room's doors lead only outside or to a terrace",
   DAY_ROOM_DEEPER: `a LIVING room or KITCHEN is ${DAY_ROOM_DEPTH} or more doorways deeper from the front door than the nearest bedroom`,
   WET_ROOM_OFF_KITCHEN: "a BATHROOM or WC opens directly off a KITCHEN",
+  NO_DINING_PLACE: `a home with a KITCHEN, ${FAMILY_BEDROOMS} or more BEDROOMs and furniture in its LIVING room or KITCHEN has no DINING room, no TABLE (not TYPE=COFFEE) and no ISLAND with STOOLS indoors`,
+  FEW_BATHROOMS: `in a home with a KITCHEN, a storey has ${FEW_BATHROOMS_BEDROOMS} or more BEDROOMs and one BATHROOM, or two or more BEDROOMs and no BATHROOM`,
   DOOR_INTO_CORRIDOR: "a door swings into a CIRCULATION room instead of into the room, unless that passage is reached only through the room",
   NO_WINDOW: {
     main: "a LIVING, KITCHEN, DINING, BEDROOM or OFFICE room has no window, and no door with GLASS=TRUE, in an outer wall",
@@ -854,6 +860,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   checkAccess(plan, parts);
   for (const part of parts) checkRooms(part);
   checkRoutes(plan);
+  checkProgram(plan);
   checkCirculation(plan);
   checkCarports(plan);
   checkGarages(plan);
@@ -1114,6 +1121,65 @@ function checkRoutes(plan: ResolvedPlan): void {
         : `Move it nearer the front door, or the bedrooms further from it.`}`,
       room.location
     );
+  }
+}
+
+/** Where a household eats: a dining room, or a table (not a coffee table) or an island with stools in one of these rooms. */
+const EATING_ROOMS: readonly (RoomType | undefined)[] = ["LIVING", "KITCHEN", "DINING", "CIRCULATION", undefined];
+
+/**
+ * The house as a whole: somewhere indoors to eat, and bathrooms for its bedrooms, storey by storey. Run only on a
+ * furnished home for the first: a plan whose living rooms and kitchens have no furniture yet is not judged on it.
+ */
+function checkProgram(plan: ResolvedPlan): void {
+  const index = indexSpaces(plan);
+  const roots = index.spaces.filter((space) => space.type === "ROOM" && space.compound === space.name);
+  const typeOf = (name: string): RoomType | undefined => index.byName.get(name)?.type === "ROOM" ? index.typeOf(name) as RoomType | undefined : undefined;
+  const bedrooms = roots.filter((room) => typeOf(room.name) === "BEDROOM");
+  // A plan with no kitchen is part of a home, not the whole of one.
+  if (bedrooms.length === 0 || !roots.some((room) => typeOf(room.name) === "KITCHEN")) return;
+
+  // --- somewhere to eat ---
+  const indoors = (item: ResolvedFurniture): boolean => index.byName.get(item.room)?.type === "ROOM";
+  const furnished = plan.furniture.some((item) => indoors(item) && (typeOf(item.room) === "LIVING" || typeOf(item.room) === "KITCHEN"));
+  const dining = roots.some((room) => typeOf(room.name) === "DINING") || plan.furniture.some((item) => indoors(item) && EATING_ROOMS.includes(typeOf(item.room))
+    && ((item.type === "TABLE" && !isCoffeeTable(item)) || (item.type === "ISLAND" && (item.stools?.count ?? 0) > 0)));
+  if (furnished && !dining && bedrooms.length >= FAMILY_BEDROOMS) {
+    const candidates = roots.filter((room) => typeOf(room.name) === "KITCHEN" || typeOf(room.name) === "LIVING").sort((a, b) => b.area - a.area);
+    const outside = plan.furniture.find((item) => item.type === "TABLE" && !isCoffeeTable(item) && !indoors(item));
+    const where = candidates[0];
+    warn(
+      plan,
+      "NO_DINING_PLACE",
+      `There is nowhere indoors to eat: no DINING room, and no TABLE (other than a coffee table) or ISLAND with STOOLS in a living room, kitchen or hall${outside ? `; the only table is outdoors, on ${index.label(outside.room)}` : ""}. Add a dining table for ${bedrooms.length + 1}${where ? ` in ${index.label(where.name)} (${sqm(where.area)})` : ""}: TABLE ... WIDTH=${mm(Math.max(1200, 600 * Math.ceil((bedrooms.length + 1) / 2)))} with CHAIRS, or a DINING room.`,
+      (where ?? bedrooms[0]!).location
+    );
+  }
+
+  // --- bathrooms for the bedrooms, storey by storey ---
+  const storeys = plan.storeys?.map((storey) => storey.name) ?? [undefined];
+  for (const storey of storeys) {
+    const beds = bedrooms.filter((room) => room.storey === storey);
+    if (beds.length === 0) continue;
+    const baths = roots.filter((room) => room.storey === storey && typeOf(room.name) === "BATHROOM");
+    const on = storey === undefined ? "" : ` on storey ${storey}`;
+    const largest = [...beds].sort((a, b) => b.area - a.area)[0]!;
+    const named = listed(beds.map((room) => index.label(room.name)));
+    if (baths.length === 0 && beds.length >= 2) {
+      warn(
+        plan,
+        "FEW_BATHROOMS",
+        `${named} have no bathroom${on}. A floor of bedrooms usually has a bathroom of its own (a convention, not a code): add a ROOM TYPE=BATHROOM${on}, at least ${sqm(MINIMUM_SIZES.BATHROOM!.area)}, with a SINK and a SHOWER or BATHTUB.`,
+        beds[0]!.location
+      );
+    } else if (baths.length === 1 && beds.length >= FEW_BATHROOMS_BEDROOMS) {
+      warn(
+        plan,
+        "FEW_BATHROOMS",
+        `${beds.length} bedrooms${on} (${named}) share one bathroom, ${index.label(baths[0]!.name)}. A home with ${FEW_BATHROOMS_BEDROOMS} or more bedrooms usually has a second bathroom or an en-suite (a convention, not a code): add a ROOM TYPE=BATHROOM${on}, for example an en-suite off ${index.label(largest.name)}, the largest bedroom (${sqm(largest.area)}).`,
+        baths[0]!.location
+      );
+    }
   }
 }
 
