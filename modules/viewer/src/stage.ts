@@ -172,6 +172,8 @@ export class PlanStage {
   private look: Look = "top";
   /** A look to put the camera in once the model is shown. */
   private pendingLook?: Look;
+  /** Whether the pending look, Outside chosen by the reader, sets the camera spinning round the house once there. */
+  private pendingSpin = false;
   /** While this stage stops walking itself, flying back to its look: the viewer's onWalkChange has nothing to add. */
   private leaving = false;
   /** While a link's view is applied: its camera stands, even after walking. */
@@ -315,6 +317,8 @@ export class PlanStage {
    */
   private chooseLook(look: Look): void {
     this.closeStoreyMenu();
+    // Outside, chosen, goes slowly round the house until the reader takes hold of the model.
+    this.pendingSpin = look === "outside";
     if (this.mode === "2d") {
       this.setMode("3d", look);
       return;
@@ -326,7 +330,8 @@ export class PlanStage {
     this.leaving = true;
     try {
       if (look === "top") this.viewer?.topView();
-      else this.viewer?.resetView();
+      else this.viewer?.resetView(this.pendingSpin);
+      this.pendingSpin = false;
     } finally {
       this.leaving = false;
     }
@@ -700,6 +705,7 @@ export class PlanStage {
     }
     // Turning 3D on opens from the top, with the roofs off: the view's own look then goes over that.
     const changed = view.mode !== undefined && view.mode !== this.mode;
+    this.pendingSpin = false;
     if (view.mode) this.setMode(view.mode);
     if (view.look) {
       this.look = view.look;
@@ -949,14 +955,16 @@ export class PlanStage {
     const spot = this.pendingWalk;
     const begun = this.walkBegun;
     const start = this.pendingStart;
+    const spin = this.pendingSpin;
     this.pendingStart = false;
+    this.pendingSpin = false;
     this.pendingLook = undefined;
     this.pendingWalk = undefined;
     this.walkBegun = undefined;
     try {
       if (this.mode !== "3d" || this.viewer.isWalking) return;
       if (look === "top") this.viewer.topView(true);
-      else if (look) this.viewer.resetView();
+      else if (look) this.viewer.resetView(spin);
       // A press on the drawing: down from the top into that spot (straight there with reduced motion, PlanViewer3D.fly).
       if (spot && this.plan === plan) {
         this.viewer.startWalk(spot.storey, spot.house, spot);

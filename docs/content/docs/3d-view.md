@@ -51,7 +51,7 @@ The drawing opens at the largest size that fits. It fits again when you leave fu
 The view decides the roofs:
 
 - **3D** looks straight down on the model, the top of the drawing up, with the roofs off, so you see into every room. Where there are storeys, **Storey** chooses the one to look down on; see [Storeys](#storeys).
-- **Outside** looks at the whole house from the front left and above, with the roofs on.
+- **Outside** looks at the whole house from the front left and above, with the roofs on, and goes slowly round it until you press on the model, turn the wheel or press a key; it stays still if your system asks for reduced motion.
 - **Walk** takes you inside, at eye height, with the roofs on; see [Walking through](#walking-through).
 
 Press the view you are in again, or **Fit**, to put it back as it began. You can turn the model round in **3D** and **Outside**; the roofs stay as the view has them.

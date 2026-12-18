@@ -118,6 +118,9 @@ const PANE_OPACITY = { day: 0.25, night: 0.75 };
 const BEAM_STRENGTH = 0.6;
 const CAR_LAMPS = { lens: { colour: "#eef4ff", glow: 2.4 }, brake: { colour: "#ff2a12", glow: 1.8 } } as const;
 
+/** How long the camera takes to go once round the house while it spins (resetView's spin), s. */
+const SPIN_ORBIT = 40;
+
 /** The field of view from outside and while walking, degrees; and how long the camera takes between views, ms. */
 const VIEW_FOV = 40;
 const WALK_FOV = 70;
@@ -588,6 +591,8 @@ export class PlanViewer3D {
   wheelZooms = false;
   /** The view the camera was last put in by itself, from the top or from outside, and where that has it. */
   private rest?: { view: "home" | "top"; position: Vector3; target: Vector3 };
+  /** The frame of the camera's slow turn round the house, from Outside until the reader takes hold (spin). */
+  private spinning = 0;
   /** Called when walk mode starts or stops, so the host can show it. */
   onWalkChange?: (walking: boolean) => void;
 
@@ -618,6 +623,10 @@ export class PlanViewer3D {
     this.controls.screenSpacePanning = true;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.02;
     this.controls.addEventListener("change", () => this.render());
+    // A press, the wheel or a key stops the camera spinning round the house, before the controls take it.
+    for (const type of ["pointerdown", "wheel", "keydown"] as const) {
+      this.canvas.addEventListener(type, () => this.stopSpin(), { capture: true, passive: true });
+    }
     // In a page the plain wheel scrolls it, and with Ctrl or ⌘, or a trackpad's pinch, which comes as that, it zooms the
     // model; where the model fills the screen the plain wheel zooms (wheelZooms). Asked before the controls hear of it.
     this.canvas.addEventListener("wheel", (event) => {
@@ -805,13 +814,13 @@ export class PlanViewer3D {
     return true;
   }
 
-  /** Leaves walk mode and flies back out: to the first view, or to the view from the top. */
-  stopWalk(to: "home" | "top" = "home"): void {
+  /** Leaves walk mode and flies back out: to the first view, or to the view from the top; then runs `done`. */
+  stopWalk(to: "home" | "top" = "home", done?: () => void): void {
     if (!this.walking) return;
     cancelAnimationFrame(this.walking.loop);
     this.walking = undefined;
     this.set(this.options);
-    this.fly(this.restAt(to), WALK_FLIGHT);
+    this.fly(this.restAt(to), WALK_FLIGHT, done);
     this.onWalkChange?.(false);
   }
 
@@ -902,6 +911,7 @@ export class PlanViewer3D {
   /** Moves the camera along `course` every frame until `end` (performance.now() ms), then runs `done`. */
   private follow(course: (now: number) => CameraPose, end: number, done: () => void): void {
     this.cancelFlight();
+    this.stopSpin();
     this.controls.enabled = false;
     this.course = course;
     const step = (now: number): void => {
@@ -1770,11 +1780,47 @@ export class PlanViewer3D {
     this.light.target.updateMatrixWorld();
   }
 
-  /** Puts the camera back, smoothly: looking at the whole plan from the front left, above it. */
-  resetView(): void {
+  /**
+   * Puts the camera back, smoothly: looking at the whole plan from the front left, above it. With `spin`, once there it
+   * goes on slowly round the house until the reader presses on the model, turns the wheel or a key, or the camera is
+   * sent anywhere else; not for a reader who asks for reduced motion.
+   */
+  resetView(spin = false): void {
     if (!this.model) return;
-    if (this.walking) this.stopWalk("home");
-    else this.fly(this.restAt("home"), VIEW_FLIGHT);
+    const turn = (): void => {
+      if (spin) this.spin();
+    };
+    if (this.walking) this.stopWalk("home", turn);
+    else this.fly(this.restAt("home"), VIEW_FLIGHT, turn);
+  }
+
+  /** Whether the camera is turning round the house by itself (resetView's spin). */
+  get isSpinning(): boolean {
+    return this.spinning !== 0;
+  }
+
+  /** Turns the camera slowly round what it looks at, once in SPIN_ORBIT s, every frame until stopSpin. */
+  private spin(): void {
+    this.stopSpin();
+    if (!this.model || this.walking || reducedMotion()) return;
+    // OrbitControls turns 2π/60 × autoRotateSpeed a second.
+    this.controls.autoRotateSpeed = 60 / SPIN_ORBIT;
+    this.controls.autoRotate = true;
+    let last = performance.now();
+    const step = (now: number): void => {
+      this.spinning = requestAnimationFrame(step);
+      this.controls.update(Math.min(0.1, (now - last) / 1000));
+      last = now;
+    };
+    this.spinning = requestAnimationFrame(step);
+  }
+
+  /** Stops the camera turning round the house, where it is. */
+  private stopSpin(): void {
+    if (this.spinning === 0) return;
+    cancelAnimationFrame(this.spinning);
+    this.spinning = 0;
+    this.controls.autoRotate = false;
   }
 
   /** Looks straight down on the plan, top of the drawing up, moving there smoothly, or at once when `instant`. */
@@ -1804,6 +1850,7 @@ export class PlanViewer3D {
   zoomBy(factor: number): void {
     if (!this.model || this.walking || !(factor > 0)) return;
     this.cancelFlight();
+    this.stopSpin();
     const { min, max } = this.model.bounds;
     const size = Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 1000;
     const away = this.camera.position.clone().sub(this.controls.target);
@@ -1842,6 +1889,7 @@ export class PlanViewer3D {
    */
   setModelView(view: ModelView): void {
     if (!this.model) return;
+    if (view.camera || view.walk) this.stopSpin();
     if (view.doors) {
       this.doorStates.clear();
       for (const [key, open] of Object.entries(view.doors)) if (this.doors.some((door) => door.key === key)) this.doorStates.set(key, open);
@@ -2008,6 +2056,7 @@ export class PlanViewer3D {
   dispose(): void {
     if (this.walking) cancelAnimationFrame(this.walking.loop);
     this.cancelFlight();
+    this.stopSpin();
     this.resize.disconnect();
     cancelAnimationFrame(this.frame);
     this.controls.dispose();
