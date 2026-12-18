@@ -10,6 +10,8 @@ import {
   COFFEE_TABLE,
   COFFEE_TABLE_GAP,
   DOUBLE_BED_WIDTH,
+  BEDROOM_SIZES,
+  BEDROOM_SOURCE,
   BIDET,
   BIDET_SOURCE,
   FURNITURE_CLEARANCES,
@@ -144,6 +146,7 @@ const roomRules = (types: readonly RoomType[]): string => types.map((type) => {
     const parts = [minimum.area > 0 ? `${minimum.area / 1e6}sqm` : "", `${minimum.width / 1000}m wide`, minimum.length ? `${minimum.length / 1000}m long` : ""].filter(Boolean);
     rules.push(`at least ${parts.join(" and ")}`);
   }
+  if (type === "BEDROOM") rules.push(`with a BED ${DOUBLE_BED_WIDTH}mm or wider, or two beds, at least ${BEDROOM_SIZES.double.area / 1e6}sqm and ${BEDROOM_SIZES.double.width / 1000}m wide, and one such bedroom of a home ${BEDROOM_SIZES.double.main / 1000}m wide`);
   if (type === "SAUNA") rules.push("no window; its doors open outward; a SHOWER in a space next to it");
   if (type === "GARAGE") rules.push(`a garage door (DOOR TYPE=SECTIONAL|ROLLER|TILT) to the outside, at least ${GARAGE_DOOR_MIN_WIDTH}mm wide`);
   if (type === "CIRCULATION") rules.push(`counts toward the circulation share (warning above ${Math.round(CIRCULATION_LIMIT * 100)}%)`);
@@ -757,6 +760,7 @@ its areas in ft²; diagnostics stay in the source's metric units.
 check --strict exits with an error when there are warnings.`,
 
   sources: `SOURCES
+- Bedrooms: ${BEDROOM_SOURCE}.
 - Kitchen wall units and hoods: ${WALL_UNITS_SOURCE}.
 - Mirrors: ${MIRROR_SOURCE}.
 - Vanity desks: ${VANITY_SOURCE}.
@@ -900,7 +904,7 @@ const clearanceList = MAIN_FURNITURE.map((type) => `${type} ${FURNITURE_CLEARANC
 
 /** A small plan that passes plandl check --strict; the tests hold it to that. */
 export const CORE_EXAMPLE = `VERSION ${SPEC_VERSION}
-GRID LINES_X=[4m,5.4m,7.2m] LINES_Y=[3m,6m]
+GRID LINES_X=[4.1m,5.4m,7.2m] LINES_Y=[3m,6m]
 ROOM NAME=Bedroom TYPE=BEDROOM X=[0,1] Y=[0,1]
 ROOM NAME=Hall TYPE=CIRCULATION X=[1,2] Y=[0,1]
 ROOM NAME=Bath TYPE=BATHROOM X=[2,3] Y=[0,1]

@@ -5,7 +5,7 @@
 import { describeColumn } from "./column.js";
 import { chimneyOf, describeShaft } from "./fireplace.js";
 import { leastStackWidth, shaftStacks } from "./shafts.js";
-import { BENCH_ACCESS_WIDTH, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS } from "./defaults.js";
+import { BENCH_ACCESS_WIDTH, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, BEDROOM_SIZES, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS } from "./defaults.js";
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
@@ -82,7 +82,7 @@ export const MINIMUM_SIZES: Readonly<Partial<Record<RoomType, { area: number; wi
   LIVING: { area: 10e6, width: 2800 },
   KITCHEN: { area: 4e6, width: 1500 },
   DINING: { area: 5e6, width: 2000 },
-  BEDROOM: { area: 6.5e6, width: 2100 },
+  BEDROOM: BEDROOM_SIZES.single,
   BATHROOM: { area: 2.5e6, width: 1400 },
   WC: { area: 0.9e6, width: 800 },
   OFFICE: { area: 4e6, width: 1800 },
@@ -141,7 +141,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
     pools: "a pool stands in a typed room or a carport",
     gardens: "a tree, bush or flower bed stands anywhere but on the plot's land, a barbecue indoors or under a roof over a carport or terrace, or furniture not made for outdoors on the plot"
   },
-  ROOM_TOO_SMALL: "a typed room is below its minimum area or width",
+  ROOM_TOO_SMALL: `a typed room is below its minimum area or width; a BEDROOM with a bed ${DOUBLE_BED_WIDTH}mm or wider, or two beds, is a double (at least ${BEDROOM_SIZES.double.area / 1e6} m² and ${m(BEDROOM_SIZES.double.width)} wide), and in a home with a KITCHEN one double is at least ${m(BEDROOM_SIZES.double.main)} wide`,
   CARPORT_TOO_SMALL: { cars: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car` },
   CARPORT_NO_ENTRY: { cars: `a carport has no edge to the outside with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts` },
   CARPORT_NOT_ON_GROUND: { cars: "a carport is on an upper storey, where no car can reach it" },
@@ -1156,6 +1156,23 @@ function checkProgram(plan: ResolvedPlan): void {
     );
   }
 
+  // --- one double bedroom wide enough to be the main one ---
+  const furnitureOf = (room: ResolvedRoom): ResolvedFurniture[] => roomParts(index, room)
+    .flatMap((part) => plan.furniture.filter((item) => item.storey === part.storey && inside(center(item.footprint), part)));
+  const doubles = bedrooms.filter((room) => doubleBed(furnitureOf(room)) !== undefined)
+    .map((room) => ({ room, width: narrowSide(plan, room, roomParts(index, room)) ?? 0 }))
+    .sort((a, b) => b.width - a.width);
+  const widest = doubles[0];
+  // A double narrower than any double may be is reported with its size; this asks for one wider still.
+  if (widest && widest.width + EPSILON >= BEDROOM_SIZES.double.width && widest.width + EPSILON < BEDROOM_SIZES.double.main) {
+    warn(
+      plan,
+      "ROOM_TOO_SMALL",
+      `No double bedroom is ${m(BEDROOM_SIZES.double.main)} wide: the widest, ${index.label(widest.room.name)}, is ${m(widest.width)}. One double bedroom of a home is at least ${m(BEDROOM_SIZES.double.main)} wide, the others ${m(BEDROOM_SIZES.double.width)}: widen ${index.label(widest.room.name)} by ${mm(BEDROOM_SIZES.double.main - widest.width)}.`,
+      widest.room.location
+    );
+  }
+
   // --- bathrooms for the bedrooms, storey by storey ---
   const storeys = plan.storeys?.map((storey) => storey.name) ?? [undefined];
   for (const storey of storeys) {
@@ -1460,10 +1477,12 @@ function checkRooms(plan: ResolvedPlan): void {
   // --- sizes ---
   for (const room of index.spaces) {
     if (room.type !== "ROOM" || !room.roomType) continue;
-    const minimum = MINIMUM_SIZES[room.roomType];
-    if (!minimum) continue;
     // The parts of one room make up its area together: it is asked of the first, and of each only that it is wide enough.
     const parts = roomParts(index, room);
+    // A bedroom is sized by its beds: a double bed, or two beds, asks more of it.
+    const bed = room.roomType === "BEDROOM" ? doubleBed(parts.flatMap((part) => furnitureIn(part.name))) : undefined;
+    const minimum: { area: number; width: number; length?: number } | undefined = bed ? BEDROOM_SIZES.double : MINIMUM_SIZES[room.roomType];
+    if (!minimum) continue;
     const whole = parts[0] === room;
     const areaOf = (part: ResolvedRoom): number => part.compound === part.name || part.half || !part.innerDimensions ? part.area : part.innerDimensions[0] * part.innerDimensions[1];
     const area = room.compound === room.name ? room.area : parts.reduce((sum, part) => sum + areaOf(part), 0);
@@ -1473,8 +1492,15 @@ function checkRooms(plan: ResolvedPlan): void {
     if (width !== undefined && width + EPSILON < minimum.width) problems.push(`it is ${m(width)} wide (at least ${m(minimum.width)})`);
     const long = room.innerDimensions ? Math.max(...room.innerDimensions) : undefined;
     if (whole && minimum.length !== undefined && long !== undefined && long + EPSILON < minimum.length) problems.push(`it is ${m(long)} long (at least ${m(minimum.length)})`);
-    if (problems.length > 0) warn(plan, "ROOM_TOO_SMALL", `${index.label(room.name)} is too small for ${withArticle(ROOM_WORDS[room.roomType])}: ${problems.join(" and ")}.`, room.location);
+    if (problems.length > 0) warn(plan, "ROOM_TOO_SMALL", `${index.label(room.name)} is too small for ${bed ? `a bedroom with ${bed}` : withArticle(ROOM_WORDS[room.roomType])}: ${problems.join(" and ")}.${bed ? " Make it larger, or put a single bed in it." : ""}`, room.location);
   }
+}
+
+/** What makes a bedroom a double: "a 1400mm bed", "two beds"; or undefined for a single bed or none. */
+function doubleBed(furniture: readonly ResolvedFurniture[]): string | undefined {
+  const beds = furniture.filter((item) => item.type === "BED");
+  if (beds.length > 1) return `${beds.length === 2 ? "two" : beds.length} beds`;
+  return beds[0] && beds[0].width + EPSILON >= DOUBLE_BED_WIDTH ? `a ${mm(beds[0].width)} bed` : undefined;
 }
 
 /**

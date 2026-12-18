@@ -80,7 +80,7 @@ A [plot](../language/#gardens-the-plot-its-fence-gates-and-walkways) adds its ow
 | `WINDOW_IN_INNER_WALL` | A window sits in a wall between two rooms. |
 | `MISSING_FIXTURE` | A typed room lacks its fixtures (see below). `MERGE` members with the same `TYPE` are one room and share them. |
 | `MISPLACED_FIXTURE` | A toilet, bidet, shower, or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC, or hall, a `CAR` anywhere but a [carport](../language/#carports) or a [garage](../language/#garages-and-garage-doors), a `HEATER` outside a [sauna](../language/#saunas), a [`POOL`](../language/#swimming-pools) in a typed room or a carport, a [`TREE`, `BUSH`, or `FLOWERS`](../language/#gardens-trees-bushes-flowers-and-barbecues) anywhere but on the plot, a `BARBECUE` in a room or under a carport's or a [covered terrace's](../language/#covered-terraces) roof, a [`MIRROR`](../language/#mirrors) on a terrace, or indoor furniture on the plot. |
-| `ROOM_TOO_SMALL` | A typed room is below its minimum area or width, or a garage below its minimum length. `MERGE` members with the same `TYPE` count as one room: their areas add up, and a strip open along its whole long side is measured with the part it widens. A leg joined at its end must be wide enough itself. |
+| `ROOM_TOO_SMALL` | A typed room is below its minimum area or width, or a garage below its minimum length. A bedroom with a bed 1300 mm or wider, or with two beds, is a double: at least 11.5 m² and 2.55 m wide, and in a home with a kitchen one double bedroom is at least 2.75 m wide; the message says to make it larger or to put a single bed in it. `MERGE` members with the same `TYPE` count as one room: their areas add up, and a strip open along its whole long side is measured with the part it widens. A leg joined at its end must be wide enough itself. |
 | `CARPORT_TOO_SMALL` | A carport's [ground](../language/#a-terraces-ground) is smaller than 3.0 × 5.5 m, the least for one car with room to open its doors and walk round it. The ground reaches past its grid lines on its open edges, 350 mm with the default walls, and stops at the house wall's outer face. |
 | `CARPORT_NO_ENTRY` | A carport has no edge to the outside with a way in at least 2.4 m wide between its posts, so no car can drive in. |
 | `CARPORT_NOT_ON_GROUND` | A carport is on an upper storey, where no car can reach it. |
@@ -161,7 +161,7 @@ With storeys, reachability, the circulation share, and the room table cover the 
 | `LIVING` | required | | 10 m², 2.8 m wide |
 | `KITCHEN` | required | `SINK`, `OVEN` or `COOKTOP`, `FRIDGE` | 4 m², 1.5 m wide |
 | `DINING` | required | | 5 m², 2.0 m wide |
-| `BEDROOM` | required | `BED` | 6.5 m², 2.1 m wide |
+| `BEDROOM` | required | `BED` | 7.5 m², 2.15 m wide; with a double bed or two beds 11.5 m², 2.55 m wide, and one such bedroom 2.75 m wide |
 | `BATHROOM` | | `SINK` and `SHOWER` or `BATHTUB` | 2.5 m², 1.4 m wide |
 | `WC` | | `TOILET` | 0.9 m², 0.8 m wide |
 | `CIRCULATION` | | | 0.9 m wide; counts toward the circulation share |
@@ -173,7 +173,9 @@ With storeys, reachability, the circulation share, and the room table cover the 
 
 Fixtures count when their footprint's centre lies in the room, so an open kitchen merged into a living room is checked on its own, while members of one `TYPE`, such as a bathroom and its bay, are checked together. These are deliberately modest defaults for catching mistakes, not a building code.
 
-The sauna and garage sizes come from these sources:
+The bedroom, sauna and garage sizes come from these sources:
+
+- **Bedroom:** the UK's *Technical housing standards – nationally described space standard* (DCLG, 2015), 10(c)–(e): a single bedroom at least 7.5 m² and 2.15 m wide, a double or twin bedroom at least 11.5 m², one double at least 2.75 m wide and every other 2.55 m. PlanDL counts a bedroom as a double when its bed is 1300 mm or wider, or it has two beds.
 
 - **Sauna:** sauna guides give 600 mm of bench a person, on benches in two or three tiers: an upper bench 500–600 mm deep (Harvia makes them 500 or 600 mm), about 1–1.1 m up and at most 1.2 m under the ceiling, and a lower bench 400–500 mm deep, or 350 mm where space is tight, about 410–460 mm below it. A sauna `BENCH` is 1050 mm deep in two tiers and keeps 600 mm clear in front of the lower one. The smallest home saunas, for two, are about 1.2 × 1.5 m. Heater manuals give the safety distance in front of the heater, free of benches and anything else that burns: 50–870 mm depending on the model (Helo's Himalaya asks 870 mm, the Saunum Spa Session 50 mm). PlanDL keeps 500 mm; write the figure from your heater's manual with `CLEARANCE`.
 - **Garage:** the UK's *Manual for Streets* (DfT, 2007) asks at least 3.0 × 6.0 m inside a garage for one car. PlanDL asks 3.2 m wide, so the 1.8 m `CAR` keeps its 700 mm on each side to open its doors. Standard garage doors are 2.4 m wide for one car and 4.8 m for two, 2.1 m high.

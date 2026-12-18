@@ -339,6 +339,12 @@ export const BASIN_CLEARANCE = 700;
  * Bed Federation's Bed Advice), and may stand with its side against a wall. 1300mm lies between them.
  */
 export const DOUBLE_BED_WIDTH = 1300;
+/**
+ * A BEDROOM by the beds in it: a double (a bed DOUBLE_BED_WIDTH or wider, or two beds) or a single, as the UK's
+ * nationally described space standard sizes them. One double bedroom of a home is wider than the others: `main`.
+ */
+export const BEDROOM_SIZES = Object.freeze({ single: { area: 7.5e6, width: 2150 }, double: { area: 11.5e6, width: 2550, main: 2750 } });
+export const BEDROOM_SOURCE = "Technical housing standards - nationally described space standard (DCLG, 2015), 10(c)-(e): a single bedroom at least 7.5 m² and 2.15m wide, a double or twin at least 11.5 m², one double in a home at least 2.75m wide and every other 2.55m. A bed 1300mm or wider, or two beds, makes a double bedroom";
 /** TABLE: one chair per this much WIDTH, on the front and on the back. */
 export const TABLE_CHAIR_SPACING = 650;
 /** TABLE without CHAIRS: a table at least this deep also seats one at each end. */
