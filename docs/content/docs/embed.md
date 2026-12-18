@@ -50,7 +50,7 @@ A figure can also carry:
 | Attribute | What it does |
 |---|---|
 | `data-alt` | The drawing's description for screen readers. |
-| `data-view` | A view to open on: `outside`, the 3D model from outside with its roofs, or a [view link's query](#the-view-in-a-link), such as `data-view="3d"` or `data-view="2d&amp;rot=90&amp;ft"`. |
+| `data-view` | A view to open on: `outside`, the 3D model from outside with its roofs, or a [view link's query](#the-view-in-a-link), such as `data-view="3d"` or `data-view="2d&amp;rot=90&amp;ft"`. Releases up to 0.9.9 take only `outside`. |
 | `data-plan` | A name for the plan: the Sun panel remembers its north under it. |
 | `data-grid-labels="numbers"` | Numbers the grid lines, as this site does, instead of giving the distances between them. |
 | `data-clearances="on"` | Opens the page with **Clearances** on, as this site's furniture pages do. |
