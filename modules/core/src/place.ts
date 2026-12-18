@@ -133,6 +133,17 @@ export function placeByLine(plan: ResolvedPlan): void {
 }
 
 /**
+ * The errors of a plan that did resolve, each placed at the thing its line defines, as placeByLine places warnings: a
+ * drawing of the plan can then mark them. A piece that sticks out of its room is drawn where it was written.
+ */
+export function placedErrors(plan: ResolvedPlan): Diagnostic[] {
+  return plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error").map((diagnostic) => {
+    const place = diagnostic.place ?? (diagnostic.location ? tidyPlace(placeOfLine(plan, diagnostic.location.line)) : undefined);
+    return place ? { ...diagnostic, place } : diagnostic;
+  });
+}
+
+/**
  * A warning of a plan, moved to where it is once the plan is mirrored left to right and then turned clockwise by
  * quarter turns, as orientSource rewrites it: its place turns, its message and line stay those of the plan as written.
  */

@@ -572,8 +572,10 @@ plandl version   (the CLI version and the spec version it reads)
   the same numbers (on stderr). If you can see images, run plandl png <file> --issues after a check with warnings and
   look at it before you move anything. A filled area is where things clash, or the part that is missing or too small; a
   dashed outline is the thing the warning is about. A warning about the whole plan or a whole storey, such as
-  CIRCULATION_SHARE or NO_ENTRANCE, has a number and no mark. check --json gives the same places as data: a warning's
-  place has its storey, areas and outlines, each a ring of {x, y} points in mm from the grid's bottom-left corner.`,
+  CIRCULATION_SHARE or NO_ENTRANCE, has a number and no mark. On an invalid plan it marks the errors instead, when the
+  plan got far enough to be drawn. check --json gives the same places as data: a warning's place has its storey, areas
+  and outlines, each a ring of {x, y} points in mm from the grid's bottom-left corner; number is its number on the
+  drawing, and problem groups warnings about one line or one spot, which one change fixes.`,
 
   defaults: `DEFAULTS
 - Walls, unless DEFAULT sets them:

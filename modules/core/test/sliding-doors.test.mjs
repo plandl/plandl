@@ -98,21 +98,21 @@ test("without SLIDE a door slides toward the end with more free wall, and infer 
 test("SLIDING_DOOR_NO_WALL measures the free wall to a wall, the wall's end or another opening, and says the fix", () => {
   // 200mm to the left wall at START, 2800mm at END.
   const [start] = found(plan("DOOR WALL=High_BOTTOM OFFSET=200mm WIDTH=900mm TYPE=SLIDING SLIDE=START"), "SLIDING_DOOR_NO_WALL");
-  assert.match(start, /has no room to slide open: its leaf takes 900mm of wall left of it, and only 200mm is free there before another wall stands in the way/);
+  assert.match(start, /has no room to slide open: its leaf takes 900mm of wall past the start of it, and only 200mm is free there before another wall stands in the way/);
   assert.match(start, /Write SLIDE=END, where 2800mm is free, or move the door to OFFSET=900mm\./);
   // Both fixes are right.
   assert.deepEqual(slidingWarnings(plan("DOOR WALL=High_BOTTOM OFFSET=200mm WIDTH=900mm TYPE=SLIDING SLIDE=END")), []);
   assert.deepEqual(slidingWarnings(plan("DOOR WALL=High_BOTTOM OFFSET=900mm WIDTH=900mm TYPE=SLIDING SLIDE=START")), []);
   // Another opening in the wall is in the way: 1400 - 1100 = 300mm.
   const [opening] = found(plan("DOOR WALL=High_BOTTOM OFFSET=200mm WIDTH=900mm TYPE=POCKET SLIDE=END", "OPENING WALL=High_BOTTOM OFFSET=1.4m WIDTH=1m"), "SLIDING_DOOR_NO_WALL");
-  assert.match(opening, /of wall right of it, and only 300mm is free there before the opening between High and Low is in the way/);
+  assert.match(opening, /of wall past the end of it, and only 300mm is free there before the opening between High and Low is in the way/);
   // Too wide for the wall: 3900mm takes a door half as wide.
   const [wide] = found(plan("DOOR WALL=High_BOTTOM OFFSET=800mm WIDTH=2.3m TYPE=SLIDING SLIDE=START"), "SLIDING_DOOR_NO_WALL");
   assert.match(wide, /Make WIDTH at most 1950mm/);
   // A pair needs half as much on each side.
   assert.deepEqual(slidingWarnings(plan("DOOR WALL=High_BOTTOM OFFSET=1.1m WIDTH=1.6m TYPE=SLIDING LEAVES=2")), []);
   const [pair] = found(plan("DOOR WALL=High_BOTTOM OFFSET=500mm WIDTH=1.6m TYPE=SLIDING LEAVES=2"), "SLIDING_DOOR_NO_WALL");
-  assert.match(pair, /its leaf takes 800mm of wall left of it, and only 500mm is free.*Move the door to OFFSET=800mm/);
+  assert.match(pair, /its leaf takes 800mm of wall past the start of it, and only 500mm is free.*Move the door to OFFSET=800mm/);
   // BETWEEN has no OFFSET to change, so the fix is written for a named wall.
   const [between] = found(plan("DOOR BETWEEN=[Low,High] WIDTH=900mm TYPE=SLIDING SLIDE=START"), "SLIDING_DOOR_NO_WALL");
   assert.match(between, /WALL=High_BOTTOM OFFSET=900mm in place of BETWEEN/);
@@ -135,7 +135,7 @@ test("SLIDING_DOOR_BLOCKED: nothing stands or hangs in the 60mm a sliding leaf r
   const door = "DOOR WALL=High_BOTTOM OFFSET=1.2m WIDTH=900mm TYPE=SLIDING SLIDE=END";
   const [blocked] = found(plan(door, "WARDROBE WALL=High_BOTTOM OFFSET=2.2m WIDTH=1.2m"), "SLIDING_DOOR_BLOCKED");
   assert.match(blocked, /The wardrobe in High stands where the sliding door between High and Low slides open/);
-  assert.match(blocked, /its leaf runs 900mm along the wall right of the door, within 60mm of its face/);
+  assert.match(blocked, /its leaf runs 900mm along the wall past the end of the door, within 60mm of its face/);
   assert.match(blocked, /PADDING=60mm.*write SLIDE=START/);
   assert.deepEqual(slidingWarnings(plan(door, "WARDROBE WALL=High_BOTTOM OFFSET=2.2m PADDING=60mm WIDTH=1.2m")), []);
   assert.deepEqual(slidingWarnings(plan(door.replace("SLIDE=END", "SLIDE=START"), "WARDROBE WALL=High_BOTTOM OFFSET=2.2m WIDTH=1.2m")), []);

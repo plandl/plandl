@@ -77,14 +77,16 @@ test("furniture in a French window's swing is a warning that says how far the le
   assert.equal(rest.length, 1, "both leaves");
   // A piece on another wall is told how far the leaves sweep.
   const [chair] = found(plan("WINDOW WALL=Living_TOP OFFSET=200mm WIDTH=2m TALL=TRUE OPENING=INWARD", "ARMCHAIR WALL=Living_LEFT OFFSET=2.9m WIDTH=850mm"), "FURNITURE_IN_DOOR_SWING");
-  assert.match(chair, /The armchair in Living is in the way of the French window as it opens\. Each leaf sweeps 950mm into Living: move one of them\./);
+  assert.match(chair, /The armchair in Living is in the way of the French window as it opens\. Each leaf sweeps 950mm into Living\. Move it: OFFSET=2100mm\./);
   assert.deepEqual(found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE OPENING=INWARD", table), "CLEARANCE_BLOCKED"), []);
   // The same window shut for good: no swing to keep clear.
   assert.deepEqual(found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE", table), "FURNITURE_IN_DOOR_SWING"), []);
   // Opening outward, the leaves swing outside, and the table may stand there.
   assert.deepEqual(found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE OPENING=OUTWARD", table), "FURNITURE_IN_DOOR_SWING"), []);
-  // The window's own 600mm clearance still keeps the floor right in front of the glass free.
-  assert.equal(found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE OPENING=INWARD", "SOFA WALL=Living_TOP OFFSET=1m PADDING=100mm WIDTH=2m"), "CLEARANCE_BLOCKED").length, 1);
+  // A sofa right in front of the glass is in the leaves' way: said once, as that, not again as in the window's clearance.
+  const sofa = plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE OPENING=INWARD", "SOFA WALL=Living_TOP OFFSET=1m PADDING=100mm WIDTH=2m");
+  assert.equal(found(sofa, "FURNITURE_IN_DOOR_SWING").length, 2);
+  assert.deepEqual(found(sofa, "CLEARANCE_BLOCKED"), []);
 });
 
 test("a French window's leaves and a door's may not swing into the same floor; its own pair may", () => {
