@@ -19,7 +19,7 @@ No install needed (Node.js 18 or newer):
 
 ```sh
 npx plandl spec                    # the core for an agent's prompt, ending with an index of sections
-npx plandl spec clearances         # one section; spec --main prints the main specification, --all the add-ons too
+npx plandl spec clearances         # one section; spec --main prints the main specification, --all the checks and add-ons too
 npx plandl check house.plandl      # errors, warnings, and a room table
 npx plandl png house.plandl        # writes house.png
 ```

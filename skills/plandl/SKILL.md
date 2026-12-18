@@ -18,14 +18,14 @@ Run it with `npx -y plandl@0.9.9 <command>` (Node.js 18+, nothing to install). R
   for it.
 - `npx -y plandl@0.9.9 spec <section>` prints one section, such as `storeys-stairs`, `furniture`, `clearances`, `roofs` or
   `gardens`. Load a section when the plan needs that topic, or to look up a warning: `checks` lists every
-  warning code but the add-ons' own, which are in their sections.
+  error, warning and advice code but the add-ons' own, which are in their sections.
   A topic's section gives the language's lines first, then the guide's rules and checks for them.
-- `npx -y plandl@0.9.9 spec --main` prints the main specification whole, about 77 KB, and `--all` the add-ons too, about 114 KB.
+- `npx -y plandl@0.9.9 spec --main` prints the main specification whole, about 72 KB, and `--all` the checks and add-ons too, about 119 KB.
   Don't load either whole into a prompt.
 
 The same text is online. [plandl.org/spec/core.txt](https://plandl.org/spec/core.txt) is the core and
 `plandl.org/spec/<section>.txt` is each section; spec.txt and guide.txt there are the main specification,
-addons.txt the add-ons.
+spec/checks.txt the checks, addons.txt the add-ons.
 [plandl.org/docs/ai-agents](https://plandl.org/docs/ai-agents/) explains how agents use PlanDL.
 
 If the PlanDL MCP server is connected, its tools do the same work without the CLI. It is `https://plandl.com/mcp`,

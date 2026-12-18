@@ -33,7 +33,7 @@ Run the CLI, the [`plandl` npm package](https://www.npmjs.com/package/plandl), w
 
 ```sh
 npx plandl spec                          # the core for an agent's prompt, ending with an index of sections
-npx plandl spec clearances               # one section; spec --main prints the main specification, --all the add-ons too
+npx plandl spec clearances               # one section; spec --main prints the main specification, --all the checks and add-ons too
 npx plandl check house.plandl            # errors, warnings and a room table (alias: lint)
 npx plandl png house.plandl              # writes house.png, 1600px wide
 npx plandl png house.plandl --issues     # the same with each warning marked in red and numbered

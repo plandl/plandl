@@ -161,7 +161,8 @@ const defaults = execFileSync(process.execPath, [cli, "defaults", "--json"], { e
 writeFileSync("docs/static/defaults.json", defaults);
 // The main specification is spec.txt (the language) and guide.txt, and addons.txt the add-ons: agents and llms.txt link
 // to them. Served on their own too: the core (what plandl spec prints) as spec/core.txt, the whole main specification
-// in one file (plandl spec --main) as spec/main.txt, and each section (plandl spec <section>) as spec/<section>.txt.
+// in one file (plandl spec --main) as spec/main.txt, and each section (plandl spec <section>) as spec/<section>.txt:
+// the list of checks, PLANDL_CHECKS, is spec/checks.txt, with the guide's block on check before it.
 writeFileSync("docs/static/spec.txt", PLANDL_SPEC);
 writeFileSync("docs/static/guide.txt", PLANDL_GUIDE);
 writeFileSync("docs/static/addons.txt", PLANDL_ADDONS);
