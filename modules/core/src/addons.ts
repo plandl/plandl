@@ -395,7 +395,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   options: {
     heading: "OPTIONS",
     lines: [
-      `any line but GRID, STOREY, DEFAULT and GROUP ... OPTION=option|[option,option] [GROUP=group]`,
+      `any line but GRID, GRIDLINE, STOREY, DEFAULT and GROUP ... OPTION=option|[option,option] [GROUP=group]`,
       `GROUP NAME=group [LABEL="text"] [PICK=ONE|ANY] [DEFAULT=option|[option,option]]`
     ],
     text: `- Options are alternatives within one plan that a reader picks: a bedroom furnished for a child or for a couple,
@@ -418,17 +418,17 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   the porch. Such a line takes no GROUP: give each option its GROUP on a line that names it alone.
 - Options and groups are named as spaces are, apart from them. A space's NAME need only be unique among the lines
   picked together, so a room may be written once in each of a group's options.
-- GRID, STOREY, DEFAULT and GROUP lines take no OPTION: every option shares the grid, the storeys and the walls'
-  thicknesses. A grid line that only some options use is still used.
+- GRID, GRIDLINE, STOREY, DEFAULT and GROUP lines take no OPTION: every option shares the grid and its named lines,
+  the storeys and the walls' thicknesses. A grid line, named or not, that only some options use is still used.
 - plandl check checks the plan as its defaults pick it, then once for each set of options a line names, with those
   picked and the rest as by default, so every line is checked. A problem only such a selection has begins "With
   option Kid picked:"; while the defaults have errors, only the other selections' errors are reported. plandl infer
   writes each line's facts as the first selection with the line has them, and INFER on the line is held to them.
     plandl check <file> --option Kid --option Porch   (check, compile, png, describe: --option picks an option, --no-option clears a checkbox, and the plan is read with that selection alone)
 - Viewers offer each group as radio buttons or checkboxes and draw the plan as picked; a link keeps the selection.
-- Errors: OPTION on GRID, STOREY, DEFAULT or GROUP; GROUP without OPTION, or with several; an option in two groups; a
-  group described twice, or with no options; a DEFAULT that is none of the group's options, or several for PICK=ONE;
-  a line that needs two options of one PICK=ONE group, so is never in the plan.`
+- Errors: OPTION on GRID, GRIDLINE, STOREY, DEFAULT or GROUP; GROUP without OPTION, or with several; an option in two
+  groups; a group described twice, or with no options; a DEFAULT that is none of the group's options, or several for
+  PICK=ONE; a line that needs two options of one PICK=ONE group, so is never in the plan.`
   }
 };
 

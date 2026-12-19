@@ -32,6 +32,7 @@ import type {
   DoorHinge,
   Diagnostic,
   GridLineDefinition,
+  GridLineRef,
   DiagnosticPlace,
   FurnitureEnd,
   FurnitureFace,
@@ -3970,10 +3971,15 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
     }
     for (const column of plan.columns ?? []) used.add(axis === "X" ? column.x : column.y);
     // A line that options not picked here stand on is used: a porch only some selections build still needs its line.
+    // GRID's index or a GRIDLINE's name, as findLine reads it on the lines every option shares.
+    const use = (ref: GridLineRef): void => {
+      const index = findLine(grid, axis, ref);
+      if (typeof index === "number") used.add(index);
+    };
     for (const other of document.unpicked ?? []) {
       if (other.kind === "room" || other.kind === "terrace" || other.kind === "stair" || other.kind === "void" || other.kind === "plot" || other.kind === "walkway") {
-        for (const entry of axis === "X" ? other.x : other.y) used.add(Number(entry.value));
-      } else if (other.kind === "column" || other.kind === "plan") used.add(Number((axis === "X" ? other.x : other.y).value));
+        for (const entry of axis === "X" ? other.x : other.y) use(entry);
+      } else if (other.kind === "column" || other.kind === "plan") use(axis === "X" ? other.x : other.y);
     }
     if (plan.plans) {
       used.add(0);
