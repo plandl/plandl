@@ -1,6 +1,6 @@
 {
   "name": "@plandl/viewer",
-  "version": "0.9.10",
+  "version": "0.10.0",
   "description": "An embeddable PlanDL floor-plan viewer: the 2D drawing and the 3D model, walking, sunlight, storeys and full screen, with no framework",
   "keywords": [
     "plandl",
@@ -68,9 +68,9 @@
     "!dist/.tsbuildinfo"
   ],
   "dependencies": {
-    "@plandl/core": "0.9.10",
-    "@plandl/svg": "0.9.10",
-    "@plandl/3d": "0.9.10"
+    "@plandl/core": "0.10.0",
+    "@plandl/svg": "0.10.0",
+    "@plandl/3d": "0.10.0"
   },
   "peerDependencies": {
     "three": "^0.187.0"
