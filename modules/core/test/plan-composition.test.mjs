@@ -250,3 +250,11 @@ test("the CLI fetches a plan it cannot find from plandl.com, checks it against i
     delete process.env.PLANDL_COM_PLAN_URL;
   }
 });
+
+test("a placed plan's corner may be on a GRIDLINE, named in X and Y", () => {
+  const resolved = site("GRID LINES_X=[20m] LINES_Y=[12m]", "GRIDLINE NAME=Lot X=2m", "GRIDLINE NAME=Front Y=3m", `PLAN NAME=Home HASH=${houseHash} X=Lot Y=Front`);
+  assert.deepEqual(codes(resolved), []);
+  assert.deepEqual(resolved.plans[0].bounds, { minX: 2000, maxX: 10700, minY: 3000, maxY: 8700 });
+  const unknown = site("GRID LINES_X=[20m] LINES_Y=[12m]", "GRIDLINE NAME=Lot X=2m", `PLAN NAME=Home HASH=${houseHash} X=Lt Y=0`);
+  assert.match(unknown.diagnostics[0].message, /^PLAN Home X Lt names no X grid line\. Did you mean Lot\? It must be a unitless grid line index from 0 to 1, or a GRIDLINE's NAME/);
+});

@@ -56,6 +56,26 @@ export interface GridDefinition extends DefinitionBase {
   inferred: InferredProperties;
 }
 
+/**
+ * A grid line as X, Y, FROM, BEARING, COLUMN and PLAN refer to it: one of GRID's lines by its index (a unitless
+ * Scalar), or a line GRIDLINE adds by its NAME (a string).
+ */
+export type GridLineRef = Scalar | string;
+
+/**
+ * GRIDLINE NAME=Core X=-1.2m FROM=2: one more grid line, named, at a distance from another line on its axis (FROM, GRID's
+ * index or another GRIDLINE's NAME; line 0 when FROM is absent). It takes no index, so GRID's indices stay as they are.
+ */
+export interface GridLineDefinition extends DefinitionBase {
+  kind: "gridline";
+  name: string;
+  /** X: a line across X, upright on the drawing, at an X position; Y: a level one. */
+  axis: "X" | "Y";
+  /** The distance from FROM, + towards higher X or Y, - towards lower. */
+  offset: Scalar;
+  from?: GridLineRef;
+}
+
 export const ROOM_TYPES = [
   "LIVING",
   "KITCHEN",
@@ -90,8 +110,8 @@ export interface RoomDefinition extends DefinitionBase {
   roomType?: RoomType;
   /** TERRACE TYPE=CARPORT: a covered terrace to park a car in. */
   terraceType?: TerraceType;
-  x: [Scalar, Scalar];
-  y: [Scalar, Scalar];
+  x: [GridLineRef, GridLineRef];
+  y: [GridLineRef, GridLineRef];
   merge: string[];
   /** ROOM OVERHANG=TRUE: an upper-storey room may project beyond the storey below. */
   overhang?: boolean;
@@ -145,8 +165,8 @@ export interface PlacementDefinition extends DefinitionBase {
   label?: string;
   /** base58 of the SHA-256 of the placed plan's bytes (UTF-8, LF line endings). */
   hash: string;
-  x: Scalar;
-  y: Scalar;
+  x: GridLineRef;
+  y: GridLineRef;
   rotate: PlanRotation;
   mirror?: boolean;
   inferred: InferredProperties;
@@ -154,15 +174,15 @@ export interface PlacementDefinition extends DefinitionBase {
 
 export interface BearingDefinition extends DefinitionBase {
   kind: "bearing";
-  x: Scalar[];
-  y: Scalar[];
+  x: GridLineRef[];
+  y: GridLineRef[];
 }
 
 /** COLUMN: a structural column where grid line X crosses grid line Y, at least one of them in BEARING. */
 export interface ColumnDefinition extends DefinitionBase {
   kind: "column";
-  x: Scalar;
-  y: Scalar;
+  x: GridLineRef;
+  y: GridLineRef;
   /** WIDTH along X and DEPTH along Y, as written; a round column has only WIDTH, its diameter. */
   width?: Scalar;
   depth?: Scalar;
@@ -433,8 +453,8 @@ export interface PlotDefinition extends DefinitionBase {
   kind: "plot";
   name: string;
   label?: string;
-  x: [Scalar, Scalar];
-  y: [Scalar, Scalar];
+  x: [GridLineRef, GridLineRef];
+  y: [GridLineRef, GridLineRef];
   /** FENCE=SOLID|OPEN for every side, then FENCE_TOP and the like for one side; only what was written. */
   fence?: FenceType;
   fenceSides?: Partial<Record<WallSide, FenceType>>;
@@ -454,8 +474,8 @@ export interface GateDefinition extends DefinitionBase {
 export interface WalkwayDefinition extends DefinitionBase {
   kind: "walkway";
   name?: string;
-  x: [Scalar, Scalar];
-  y: [Scalar, Scalar];
+  x: [GridLineRef, GridLineRef];
+  y: [GridLineRef, GridLineRef];
   inferred: InferredProperties;
 }
 
@@ -491,6 +511,7 @@ export interface RoofDefinition extends DefinitionBase {
 
 export type Definition =
   | GridDefinition
+  | GridLineDefinition
   | RoofDefinition
   | PlotDefinition
   | GateDefinition
@@ -529,8 +550,14 @@ export interface WallDefaults {
 }
 
 export interface ResolvedGrid {
+  /** Every grid line's position, mm, lowest first: GRID's lines, with line 0 at 0, and the lines GRIDLINE adds among them. */
   x: number[];
   y: number[];
+  /**
+   * The NAME of each line GRIDLINE added, at its index in x and y; GRID's own lines have none. Absent without GRIDLINE,
+   * when the indices in x and y are GRID's.
+   */
+  names?: { x: Array<string | undefined>; y: Array<string | undefined> };
   /**
    * The size of the house, outer face to outer face of its outer walls on every storey, mm. Terraces, porches, carports
    * and the plot are not counted. A plan with no outer walls (a site, a terrace alone) is measured over its whole grid.

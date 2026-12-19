@@ -9,6 +9,7 @@ import { BENCH_ACCESS_WIDTH, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_E
 import { wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
+import { findLine, lineLabel, ownLines, rangeLabel } from "./gridlines.js";
 import { clearanceUse, endWord, FURNITURE_WORDS, isCoffeeTable, namesOf, openingWord, pieceWord, ROOM_WORDS, withArticle } from "./wording.js";
 import type { Names } from "./wording.js";
 import { outward, tableGeometry } from "./table.js";
@@ -30,6 +31,7 @@ import { SPEC_VERSION } from "./version.js";
 import type {
   DoorHinge,
   Diagnostic,
+  GridLineDefinition,
   DiagnosticPlace,
   FurnitureEnd,
   FurnitureFace,
@@ -41,6 +43,7 @@ import type {
   Point,
   ResolvedClearance,
   ResolvedColumn,
+  ResolvedGrid,
   ResolvedShaft,
   ResolvedConnection,
   ResolvedFurniture,
@@ -209,7 +212,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   OPENING_SPANS_ROOMS: "a door or opening spans the walls of two different rooms",
   ENCLOSED_EMPTY_CELL: "a grid cell surrounded by rooms belongs to no room",
   UNUSED_GRID_LINE: {
-    main: "a GRID line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey, so it can be dropped",
+    main: "a GRID or GRIDLINE line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey, so it can be dropped",
     gardens: "the edge of a PLOT or a WALKWAY counts as a use of its GRID line",
     sites: "on a site, the plot's edge and a PLAN's corner count as a use of their GRID lines"
   },
@@ -628,8 +631,11 @@ export interface PlacementSummary {
   label?: string;
   hash: string;
   source: string;
+  /** The grid lines its outer left and bottom sides lie on, as indices of the resolved grid. */
   x: number;
   y: number;
+  /** The same lines as the plan writes them, GRID's index or a GRIDLINE's NAME; only on a grid with GRIDLINE lines. */
+  lines?: { x: string; y: string };
   rotate: number;
   mirror: boolean;
   /** Outer size after the turn, mm. */
@@ -691,6 +697,7 @@ export function summarizePlan(plan: ResolvedPlan): PlanSummary {
     source: placement.source,
     x: placement.x,
     y: placement.y,
+    ...(plan.grid?.names ? { lines: { x: lineLabel(plan.grid, "X", placement.x), y: lineLabel(plan.grid, "Y", placement.y) } } : {}),
     rotate: placement.rotate,
     mirror: placement.mirror,
     outerDimensions: placement.outerDimensions,
@@ -1871,7 +1878,7 @@ function checkPlot(plan: ResolvedPlan): void {
   const ground = (item: { storey?: string }): boolean => item.storey === undefined || item.storey === firstStorey;
   const walkways = plan.walkways ?? [];
   type Box = { minX: number; maxX: number; minY: number; maxY: number };
-  const ranges = (box: { x: [number, number]; y: [number, number] }): string => `X=[${box.x.join(",")}] Y=[${box.y.join(",")}]`;
+  const ranges = (box: { x: [number, number]; y: [number, number] }): string => `X=${rangeLabel(plan.grid!, "X", box.x)} Y=${rangeLabel(plan.grid!, "Y", box.y)}`;
   const describeWalkway = (walkway: (typeof walkways)[number]): string => `the walkway${walkway.name ? ` ${walkway.name}` : ""} (${ranges(walkway)})`;
   const names = namesIn(plan, index);
   const edgeOf = (side: WallSide): { fixed: number; low: number; horizontal: boolean } =>
@@ -2799,7 +2806,7 @@ function checkCollisions(plan: ResolvedPlan): void {
   const storeyName = plan.storeys?.[0]?.name;
   const posts: Array<{ area: Point[]; describe: string; column?: ResolvedColumn; shaft?: ResolvedShaft }> = [
     ...plan.terraces.flatMap((root) => (root.roof?.posts ?? root.carport?.posts ?? []).map((area) => ({ area, describe: describePost(index, root, area) }))),
-    ...(plan.columns ?? []).map((column) => ({ area: column.outline, describe: describeColumn(column), column })),
+    ...(plan.columns ?? []).map((column) => ({ area: column.outline, describe: describeColumn(column, plan.grid), column })),
     ...(plan.shafts ?? []).map((shaft) => ({ area: shaft.footprint, describe: describeShaft(shaft, storeyName), shaft }))
   ];
   const solidWalls = plan.walls.filter((wall) => wall.thickness > 0).map(wallPoints);
@@ -3019,7 +3026,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       const inward = openingInward(opening);
       const at = (point: Point, d: number): Point => ({ x: point.x + inward.x * d, y: point.y + inward.y * d });
       const gap = [at(opening.start, -opening.faces.outside), at(opening.end, -opening.faces.outside), at(opening.end, opening.faces.inside), at(opening.start, opening.faces.inside)];
-      const shown = `${capitalize(describeColumn(column))} stands`;
+      const shown = `${capitalize(describeColumn(column, plan.grid))} stands`;
       if (overlapArea(column.outline, gap) > OVERLAP_TOLERANCE / 10) {
         columnsInOpenings.add(`${column.x}:${column.y}@${opening.location.line}`);
         warn(plan, "COLUMN_IN_OPENING", `${shown} in ${describeOpening(opening)}. ${moveTo(opening, movesClear(opening, column.outline, gap), `Move the ${openingWord(opening)}.`)} Or make it narrower.`, opening.location, { storey: opening.storey, areas: [intersection(column.outline, gap)], outlines: [column.outline, openingOutline(opening)] });
@@ -3175,7 +3182,7 @@ function checkCollisions(plan: ResolvedPlan): void {
         if (overlapArea(column.outline, strip) <= OVERLAP_TOLERANCE / 10) continue;
         const other = opening.slide.to === "START" ? "END" : "START";
         const turn = opening.slide.to !== "BOTH" && slideRoom(plan, opening, opening.slide, other).free + 1 >= high - low ? `Write SLIDE=${other}. Or move` : "Move";
-        warn(plan, "SLIDING_DOOR_BLOCKED", `${capitalize(describeColumn(column))} stands where ${describeOpening(opening)} slides open: its leaf runs ${mm(high - low)} along the wall ${toward(opening, leaf.to)} the door, ${within ? "inside the wall" : `within ${mm(SLIDING_DOOR_REACH)} of its face`}. ${moveTo(opening, movesClear(opening, column.outline, strip), "Move the door.").replace(/^Move/, turn)}`, opening.location, { storey: opening.storey, areas: [intersection(column.outline, strip)], outlines: [column.outline] });
+        warn(plan, "SLIDING_DOOR_BLOCKED", `${capitalize(describeColumn(column, plan.grid))} stands where ${describeOpening(opening)} slides open: its leaf runs ${mm(high - low)} along the wall ${toward(opening, leaf.to)} the door, ${within ? "inside the wall" : `within ${mm(SLIDING_DOOR_REACH)} of its face`}. ${moveTo(opening, movesClear(opening, column.outline, strip), "Move the door.").replace(/^Move/, turn)}`, opening.location, { storey: opening.storey, areas: [intersection(column.outline, strip)], outlines: [column.outline] });
       }
       if (pocket) {
         checkPocketWall(plan, opening, leaf, at, describeFurniture, describeOpening);
@@ -3669,7 +3676,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     const line = lines === undefined ? undefined
       : high === lines.length - 1 || lines[high]! + wider < lines[high + 1]! - 1 ? { at: high, to: lines[high]! + wider }
         : low > 0 && lines[low]! - wider > lines[low - 1]! + 1 ? { at: low, to: lines[low]! - wider } : undefined;
-    const widen = line ? `Widen it by ${mm(wider)}: move ${across} line ${line.at} from ${m(lines![line.at]!)} to ${m(line.to)}` : `Widen it by ${mm(wider)}`;
+    const widen = line ? `Widen it by ${mm(wider)}: move ${across} line ${lineLabel(plan.grid!, across, line.at)} from ${m(lines![line.at]!)} to ${m(line.to)}` : `Widen it by ${mm(wider)}`;
     const name = index.label(room.name);
     warn(plan, "CLEARANCE_BLOCKED", `The aisle between the two runs of units in ${name} is ${mm(gap)} wide. Keep ${mm(depth)} free between them to open them and work there. ${widen}, or keep units on one side only.`, room.location, { storey: room.storey, areas: mergeAreas(floors), outlines: [...pieces].flatMap((item) => pieceOutline(item)) });
   }
@@ -3888,7 +3895,7 @@ function checkCollisions(plan: ResolvedPlan): void {
         if (covered(column, row) || open.has(`${column}:${row}`)) continue;
         const area = (plan.grid.x[column + 1]! - plan.grid.x[column]!) * (plan.grid.y[row + 1]! - plan.grid.y[row]!);
         const where = plan.storeys?.length === 1 ? ` on storey ${plan.storeys[0]!.name}` : "";
-        warn(plan, "ENCLOSED_EMPTY_CELL", `${sqm(area)} of floor between the rooms belongs to no room: grid cell X=[${column},${column + 1}] Y=[${row},${row + 1}]${where}. Add a ROOM there, or MERGE it into one beside it.`, gridLocation, {
+        warn(plan, "ENCLOSED_EMPTY_CELL", `${sqm(area)} of floor between the rooms belongs to no room: grid cell X=${rangeLabel(plan.grid, "X", [column, column + 1])} Y=${rangeLabel(plan.grid, "Y", [row, row + 1])}${where}. Add a ROOM there, or MERGE it into one beside it.`, gridLocation, {
           storey: plan.storeys?.length === 1 ? plan.storeys[0]!.name : undefined,
           areas: [rectangle(plan.grid.x[column]!, plan.grid.y[row]!, plan.grid.x[column + 1]!, plan.grid.y[row + 1]!)]
         });
@@ -3945,8 +3952,13 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
   const bearings = document.definitions.filter((candidate) => candidate.kind === "bearing");
   // A site, a plan that places plans: its outer lines are the edge of the plot, and a placed plan's corner is on a line.
   const edge = plan.plans ? " or the corner of no PLAN" : "";
+  const gridLineDefinitions = document.definitions.filter((candidate): candidate is GridLineDefinition => candidate.kind === "gridline");
   for (const axis of ["X", "Y"] as const) {
     const lines = axis === "X" ? grid.x : grid.y;
+    // GRID's own lines, by GRID's index, which LINES_X and LINES_Y write; the resolved lines also hold GRIDLINE's.
+    const own = ownLines(grid, axis);
+    const names = grid.names?.[axis === "X" ? "x" : "y"];
+    const named = gridLineDefinitions.filter((candidate) => candidate.axis === axis);
     const entries = axis === "X" ? definition.linesX : definition.linesY;
     const field = `LINES_${axis}`;
     const used = new Set<number>();
@@ -3966,29 +3978,50 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
       if (used.has(index)) continue;
       const position = m(lines[index]!);
       const [farX, farY] = [grid.x.at(-1)!, grid.y.at(-1)!];
-      const drawn = { outlines: [axis === "X" ? [{ x: lines[index]!, y: 0 }, { x: lines[index]!, y: farY }] : [{ x: 0, y: lines[index]! }, { x: farX, y: lines[index]! }]] };
-      const unused = `${axis} line ${index} at ${position}`;
-      const bearing = bearings.some((candidate) => (axis === "X" ? candidate.x : candidate.y).some((entry) => entry.value === index))
-        ? `, drop ${index} from BEARING ${axis}`
+      const [nearX, nearY] = [grid.x[0]!, grid.y[0]!];
+      const drawn = { outlines: [axis === "X" ? [{ x: lines[index]!, y: nearY }, { x: lines[index]!, y: farY }] : [{ x: nearX, y: lines[index]! }, { x: farX, y: lines[index]! }]] };
+      const label = lineLabel(grid, axis, index);
+      const unused = `${axis} line ${label} at ${position}`;
+      const bearing = bearings.some((candidate) => (axis === "X" ? candidate.x : candidate.y).some((entry) => findLine(grid, axis, entry) === index))
+        ? `, drop ${label} from BEARING ${axis}`
         : "";
-      if (index === 0) {
+      // GRIDLINE lines measured FROM this one move with it, so they need another line to measure from.
+      const measured = named.filter((candidate) => candidate.from !== undefined && findLine(grid, axis, candidate.from) === index).map((candidate) => candidate.name);
+      const remeasure = measured.length > 0 ? `, and measure GRIDLINE ${measured.join(", ")} from another line` : "";
+      const name = names?.[index];
+      if (name !== undefined) {
+        const gridLine = named.find((candidate) => candidate.name === name)!;
         warn(
           plan,
           "UNUSED_GRID_LINE",
-          `${unused} is the edge of no ROOM, TERRACE, STAIR or VOID${edge}; the lowest line used on ${axis} is ${lowest}, at ${m(lines[lowest]!)}. ` +
-            `Line 0 always exists, so move the grid ${m(lines[lowest]!)} down to start there: write ${field}=[${fromOrigin(entries, lines, lowest).join(",")}]${bearing}, and lower every ${axis} index by ${lowest}.`,
+          `${unused} (GRIDLINE ${name}) is the edge of no ROOM, TERRACE, STAIR or VOID${edge}. Remove the GRIDLINE NAME=${name} line${bearing}${remeasure}.`,
+          gridLine.location,
+          drawn
+        );
+        continue;
+      }
+      const at = Number(label);
+      if (at === 0) {
+        const start = names === undefined
+          ? `move the grid ${m(lines[lowest]!)} down to start there: write ${field}=[${fromOrigin(entries, own, lowest).join(",")}]${bearing}, and lower every ${axis} index by ${lowest}`
+          : `start the grid there: make that line GRID's line 0, and measure the other lines and every GRIDLINE on ${axis} from it${bearing}`;
+        warn(
+          plan,
+          "UNUSED_GRID_LINE",
+          `${unused} is the edge of no ROOM, TERRACE, STAIR or VOID${edge}; the lowest line used on ${axis} is ${lineLabel(grid, axis, lowest)}, at ${m(lines[lowest]!)}. ` +
+            `Line 0 always exists, so ${start}.`,
           grid.location,
           drawn
         );
         continue;
       }
-      const above = index < lines.length - 1 ? `, and lower every ${axis} index above ${index} by one` : "";
+      const above = at < own.length - 1 ? `, and lower every ${axis} index above ${at} by one` : "";
       warn(
         plan,
         "UNUSED_GRID_LINE",
-        `${unused} (${entries[index - 1]!.raw} in ${field}) is the edge of no ROOM, TERRACE, STAIR or VOID${edge}. ` +
-          `Drop it: write ${field}=[${withoutLine(entries, lines, index).join(",")}]${bearing}${above}.`,
-        entries[index - 1]!.location,
+        `${unused} (${entries[at - 1]!.raw} in ${field}) is the edge of no ROOM, TERRACE, STAIR or VOID${edge}. ` +
+          `Drop it: write ${field}=[${withoutLine(entries, own, at).join(",")}]${bearing}${above}${remeasure}.`,
+        entries[at - 1]!.location,
         drawn
       );
     }
@@ -3999,9 +4032,9 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
 function checkColumns(part: ResolvedPlan): void {
   const spaces = allSpaces(part);
   for (const column of part.columns ?? []) {
-    const shown = capitalize(describeColumn(column));
+    const shown = capitalize(describeColumn(column, part.grid));
     const stair = part.stairs.find((space) => space.x[0] < column.x && column.x < space.x[1] && space.y[0] < column.y && column.y < space.y[1]);
-    if (stair) warn(part, "COLUMN_IN_STAIR", `${shown} stands inside ${stair.name}. Put it on one of the stair's edges, X line ${stair.x[0]} or ${stair.x[1]}, or Y line ${stair.y[0]} or ${stair.y[1]}.`, column.location, { storey: column.storey, outlines: [column.outline, ...spaceOutlines(part, stair)] });
+    if (stair) warn(part, "COLUMN_IN_STAIR", `${shown} stands inside ${stair.name}. Put it on one of the stair's edges, X line ${lineLabel(part.grid!, "X", stair.x[0])} or ${lineLabel(part.grid!, "X", stair.x[1])}, or Y line ${lineLabel(part.grid!, "Y", stair.y[0])} or ${lineLabel(part.grid!, "Y", stair.y[1])}.`, column.location, { storey: column.storey, outlines: [column.outline, ...spaceOutlines(part, stair)] });
     else if (!spaces.some((space) => space.x[0] <= column.x && column.x <= space.x[1] && space.y[0] <= column.y && column.y <= space.y[1])) {
       warn(part, "COLUMN_OUTSIDE", `${shown} stands outside every ROOM, TERRACE and VOID${part.storeys ? ` of ${part.storeys[0]!.name}` : ""}. Move it to a crossing in or on the edge of one, or put a TERRACE round it.`, column.location);
     }
@@ -4052,8 +4085,9 @@ function checkBalconies(plan: ResolvedPlan): void {
       x: balcony.x[i!]!, y: balcony.y[j!]!,
       at: { x: i ? balcony.bounds.maxX : balcony.bounds.minX, y: j ? balcony.bounds.maxY : balcony.bounds.minY }
     })).filter((corner) => fromHouse(corner.at) >= depth - 1);
-    const where = corners.map((corner) => `COLUMN X=${corner.x} Y=${corner.y}`).join(" and ");
-    const line = corners.every((corner) => corner.y === corners[0]!.y) ? `BEARING Y=[${corners[0]!.y}]` : corners.every((corner) => corner.x === corners[0]!.x) ? `BEARING X=[${corners[0]!.x}]` : "a line of each in BEARING";
+    const [onX, onY] = [(at: number): string => lineLabel(plan.grid!, "X", at), (at: number): string => lineLabel(plan.grid!, "Y", at)];
+    const where = corners.map((corner) => `COLUMN X=${onX(corner.x)} Y=${onY(corner.y)}`).join(" and ");
+    const line = corners.every((corner) => corner.y === corners[0]!.y) ? `BEARING Y=[${onY(corners[0]!.y)}]` : corners.every((corner) => corner.x === corners[0]!.x) ? `BEARING X=[${onX(corners[0]!.x)}]` : "a line of each in BEARING";
     const label = index.label(balcony.name);
     warn(plan, "BALCONY_UNSUPPORTED", `${label} on ${balcony.storey} reaches ${mm(depth)} out from the house with nothing under its outer edge, and a balcony held by the house alone reaches at most ${mm(BALCONY_CANTILEVER)}. Under ${corners.length > 1 ? "its outer corners" : "its outer corner"} on ${below}, write ${where}, with ${line}; or put a room under it, or make it at most ${mm(BALCONY_CANTILEVER)} deep.`, balcony.location, { storey: balcony.storey, outlines: spaceOutlines(plan, balcony) });
   }
@@ -4122,12 +4156,13 @@ function cellsOf(room: ResolvedRoom): Array<[number, number]> {
 }
 
 /** Describes a set of grid cells as compactly as possible: one rectangle when they form one. */
-function describeCells(cells: Array<[number, number]>): string {
+function describeCells(grid: ResolvedGrid, cells: Array<[number, number]>): string {
   const columns = cells.map(([column]) => column);
   const rows = cells.map(([, row]) => row);
   const [x0, x1, y0, y1] = [Math.min(...columns), Math.max(...columns) + 1, Math.min(...rows), Math.max(...rows) + 1];
-  if ((x1 - x0) * (y1 - y0) === cells.length) return `X=[${x0},${x1}] Y=[${y0},${y1}]`;
-  return cells.map(([column, row]) => `X=[${column},${column + 1}] Y=[${row},${row + 1}]`).join(", ");
+  const cell = (x: [number, number], y: [number, number]): string => `X=${rangeLabel(grid, "X", x)} Y=${rangeLabel(grid, "Y", y)}`;
+  if ((x1 - x0) * (y1 - y0) === cells.length) return cell([x0, x1], [y0, y1]);
+  return cells.map(([column, row]) => cell([column, column + 1], [row, row + 1])).join(", ");
 }
 
 /**
@@ -4161,7 +4196,7 @@ function checkWells(plan: ResolvedPlan): void {
       if (terrace.storey === ground && overlapArea(well.outline, spaceOutline(terrace)) > OVERLAP_TOLERANCE) blockers.push(`${terrace.terraceType === "CARPORT" ? "the carport" : "the terrace"} ${index.label(terrace.compound)}`);
     }
     for (const walkway of plan.walkways ?? []) {
-      if (overlapArea(well.outline, box(walkway.bounds)) > OVERLAP_TOLERANCE) blockers.push(walkway.name ? `the walkway ${walkway.name}` : `the walkway at X=[${walkway.x.join(",")}] Y=[${walkway.y.join(",")}]`);
+      if (overlapArea(well.outline, box(walkway.bounds)) > OVERLAP_TOLERANCE) blockers.push(walkway.name ? `the walkway ${walkway.name}` : `the walkway at X=${rangeLabel(plan.grid!, "X", walkway.x)} Y=${rangeLabel(plan.grid!, "Y", walkway.y)}`);
     }
     for (const other of wells) {
       if (other !== opening && overlapArea(well.outline, other.well!.outline) > OVERLAP_TOLERANCE) blockers.push(`the well of the window on ${other.wall}${other.wall === opening.wall ? ` at OFFSET=${m(other.offset)}` : ""}`);
@@ -4263,7 +4298,7 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
       warn(
         plan,
         "UNSUPPORTED_ROOM",
-        `${sqm(area)} of ${room.name} on ${storey} has no room of ${lower} under it, at ${describeCells(loose)}. Move it over the storey below, or write OVERHANG=TRUE if it is meant to project.`,
+        `${sqm(area)} of ${room.name} on ${storey} has no room of ${lower} under it, at ${describeCells(plan.grid!, loose)}. Move it over the storey below, or write OVERHANG=TRUE if it is meant to project.`,
         room.location,
         { ...spacePlace(part, room), areas: cellFloor(loose) }
       );
@@ -4298,7 +4333,7 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
     for (const space of part.voids) {
       const open = cellsOf(space).filter(([column, row]) => !covers(below, column, row, (candidate) => candidate.type === "ROOM"));
       if (open.length === 0) continue;
-      warn(plan, "VOID_NOT_OVER_ROOM", `${space.name} on ${storey} is not over a room of ${lower} at ${describeCells(open)}. A VOID is the upper half of a double-height room.`, space.location, { ...spacePlace(part, space), areas: cellFloor(open) });
+      warn(plan, "VOID_NOT_OVER_ROOM", `${space.name} on ${storey} is not over a room of ${lower} at ${describeCells(plan.grid!, open)}. A VOID is the upper half of a double-height room.`, space.location, { ...spacePlace(part, space), areas: cellFloor(open) });
     }
     // Bearing walls carry the storey above: each bearing piece needs a wall at the same place below.
     const keyOf = (wall: ResolvedWall): string => [wall.start.x, wall.start.y, wall.end.x, wall.end.y].map((value) => Math.round(value)).join(":");
@@ -4328,7 +4363,7 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
       warn(
         plan,
         "COLUMN_NOT_STACKED",
-        `${capitalize(describeColumn(column))} on ${storey} has no column, bearing wall or outer wall under it on ${lower}. Write COLUMN X=${column.x} Y=${column.y} under STOREY NAME=${lower} too, or move it over one.`,
+        `${capitalize(describeColumn(column, plan.grid))} on ${storey} has no column, bearing wall or outer wall under it on ${lower}. Write COLUMN X=${lineLabel(plan.grid!, "X", column.x)} Y=${lineLabel(plan.grid!, "Y", column.y)} under STOREY NAME=${lower} too, or move it over one.`,
         column.location
       );
     }

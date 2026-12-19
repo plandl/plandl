@@ -25,6 +25,7 @@ export * from "./glazing.js";
 export * from "./sliding.js";
 export * from "./compose.js";
 export * from "./place.js";
+export * from "./gridlines.js";
 export { anticlockwise, area, clipConvex, EPSILON, rectangle, signedArea, subtractConvex, tidy } from "./polygons.js";
 export { offsetRings, offsetRingsWithSources, relink, straighten, straightSkeleton, unionOutline } from "./skeleton.js";
 export type { Facet, LinkedRing, OffsetRing, Point3, Segment, SkeletonOptions, SkeletonResult } from "./skeleton.js";

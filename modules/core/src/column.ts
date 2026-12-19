@@ -1,4 +1,5 @@
-import type { Point, ResolvedColumn } from "./types.js";
+import { lineLabel } from "./gridlines.js";
+import type { Point, ResolvedColumn, ResolvedGrid } from "./types.js";
 
 /** COLUMN without WIDTH: square, this wide, the default bearing wall's thickness, mm. */
 export const COLUMN_SIZE = 250;
@@ -19,8 +20,12 @@ export function columnOutline(at: Point, width: number, depth: number, round: bo
   return [{ x: at.x - x, y: at.y - y }, { x: at.x + x, y: at.y - y }, { x: at.x + x, y: at.y + y }, { x: at.x - x, y: at.y + y }];
 }
 
-/** "the column at X line 1, Y line 2 (4.6m, 3.6m)": the crossing it is written at, which its own middle may be off. */
-export function describeColumn(column: Pick<ResolvedColumn, "x" | "y" | "at">): string {
+/**
+ * "the column at X line 1, Y line 2 (4.6m, 3.6m)": the crossing it is written at, which its own middle may be off. With
+ * the grid, a line GRIDLINE adds goes by its NAME.
+ */
+export function describeColumn(column: Pick<ResolvedColumn, "x" | "y" | "at">, grid?: Pick<ResolvedGrid, "x" | "y" | "names">): string {
   const m = (value: number): string => `${Number((value / 1000).toFixed(2))}m`;
-  return `the column at X line ${column.x}, Y line ${column.y} (${m(column.at.x)}, ${m(column.at.y)})`;
+  const [x, y] = grid ? [lineLabel(grid, "X", column.x), lineLabel(grid, "Y", column.y)] : [column.x, column.y];
+  return `the column at X line ${x}, Y line ${y} (${m(column.at.x)}, ${m(column.at.y)})`;
 }

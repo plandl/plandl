@@ -1,13 +1,15 @@
 import { allSpaces } from "../storeys.js";
 import { formatString, maskQuoted, splitComment } from "../names.js";
 import { resolvePlan } from "../resolve.js";
-import type { Definition, HalfCorner, ResolvedPlan, WallName, WallSide } from "../types.js";
+import { findLine, lineLabel } from "../gridlines.js";
+import type { Definition, GridLineRef, HalfCorner, ResolvedPlan, WallName, WallSide } from "../types.js";
 import { parsePlan } from "./parser.js";
 
 // Turns a plan to suit its site by rewriting its source, so the wall named _TOP is always the one drawn at the top.
 // The plan is mirrored left to right first (when asked), then turned clockwise by quarter turns. Every grid line,
 // grid index, wall side, OFFSET, AT, START/END and hinge is rewritten; INFER facts are dropped, since they no longer
-// hold. Comments are kept as written. A plan with errors is returned unchanged.
+// hold. A GRIDLINE keeps its NAME, and every line that refers to it keeps referring to it, but it is written from line
+// 0 on its new axis, without FROM. Comments are kept as written. A plan with errors is returned unchanged.
 
 type Step = "MIRROR" | "TURN";
 
@@ -45,18 +47,31 @@ function reverses(side: WallName, steps: Step[], diagonal?: { x: number; y: numb
 interface GridState {
   x: number[];
   y: number[];
+  /** The NAME of each line a GRIDLINE adds, as ResolvedGrid.names has them. */
+  names?: { x: Array<string | undefined>; y: Array<string | undefined> };
 }
 
-/** Grid lines (absolute, from 0) after the steps. Turning clockwise puts the old Y lines along X. */
+/**
+ * Grid lines (absolute, from 0) after the steps. Turning clockwise puts the old Y lines along X. A named line goes
+ * with its position, so GRID's line 0 is still at 0 and GRID's own lines still start there.
+ */
 function orientGrid(grid: GridState, steps: Step[]): GridState {
   let { x, y } = grid;
+  let names = grid.names;
   for (const step of steps) {
-    const width = x[x.length - 1]!;
+    // GRID's last line on X: the mirror image of line 0, so the new line 0 is at 0.
+    const width = names ? x.filter((_, index) => names!.x[index] === undefined).at(-1)! : x[x.length - 1]!;
     const flipped = x.map((value) => width - value).reverse();
-    if (step === "MIRROR") x = flipped;
-    else [x, y] = [y, flipped];
+    const flippedNames = names?.x.slice().reverse();
+    if (step === "MIRROR") {
+      x = flipped;
+      if (names) names = { x: flippedNames!, y: names.y };
+    } else {
+      [x, y] = [y, flipped];
+      if (names) names = { x: names.y, y: flippedNames! };
+    }
   }
-  return { x, y };
+  return { x, y, ...(names ? { names } : {}) };
 }
 
 /** Grid-index ranges after the steps; counts are the number of grid lines on each axis, minus one. */
@@ -140,6 +155,11 @@ class Line {
     for (const field of this.fields) field[0] = rename(field[0]);
   }
 
+  /** Takes the keyword's fields from another line: a line written anew. */
+  replace(other: Line): void {
+    this.fields.splice(0, this.fields.length, ...other.fields);
+  }
+
   set(key: string, value: string): void {
     const field = this.fields.find(([name]) => name === key);
     if (field) field[1] = value;
@@ -160,11 +180,24 @@ function wallLength(plan: ResolvedPlan, room: string, side: WallName, storey: st
 
 function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: Step[], counts: [number, number], mirror: boolean): boolean {
   const atLine = (candidate: { location: { line: number } }): boolean => candidate.location.line === definition.location.line;
+  const grid = plan.grid!;
+  const turned = orientGrid(grid, steps);
+  // A line as the plan refers to it, by the resolved grid's index, and back as the turned plan writes it.
+  const index = (ref: GridLineRef, axis: "X" | "Y"): number => findLine(grid, axis, ref) as number;
+  const label = (axis: "X" | "Y") => (at: number): string => lineLabel(turned, axis, at);
   switch (definition.kind) {
     case "grid": {
-      const grid = orientGrid({ x: plan.grid!.x, y: plan.grid!.y }, steps);
-      line.set("LINES_X", `[${grid.x.slice(1).map(gridLength).join(",")}]`);
-      line.set("LINES_Y", `[${grid.y.slice(1).map(gridLength).join(",")}]`);
+      const own = (axis: "x" | "y"): number[] => turned[axis].filter((_, at) => turned.names?.[axis][at] === undefined);
+      line.set("LINES_X", `[${own("x").slice(1).map(gridLength).join(",")}]`);
+      line.set("LINES_Y", `[${own("y").slice(1).map(gridLength).join(",")}]`);
+      return true;
+    }
+    case "gridline": {
+      const axis = turned.names!.x.includes(definition.name) ? "x" : "y";
+      const at = turned[axis][turned.names![axis].indexOf(definition.name)]!;
+      const written = new Line(`GRIDLINE NAME=${definition.name}`);
+      written.set(axis.toUpperCase(), gridLength(at));
+      line.replace(written);
       return true;
     }
     case "plot":
@@ -174,13 +207,13 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
     case "stair":
     case "void": {
       const range = orientRange(
-        [Number(definition.x[0].value), Number(definition.x[1].value)],
-        [Number(definition.y[0].value), Number(definition.y[1].value)],
+        [index(definition.x[0], "X"), index(definition.x[1], "X")],
+        [index(definition.y[0], "Y"), index(definition.y[1], "Y")],
         counts,
         steps
       );
-      line.set("X", `[${range.x.join(",")}]`);
-      line.set("Y", `[${range.y.join(",")}]`);
+      line.set("X", `[${range.x.map(label("X")).join(",")}]`);
+      line.set("Y", `[${range.y.map(label("Y")).join(",")}]`);
       if (definition.kind === "room" && definition.half) line.set("HALF", mapHalf(definition.half, steps));
       // A side's own fence, FENCE_BOTTOM=OPEN, turns with the plot.
       if (definition.kind === "plot" && definition.fenceSides) {
@@ -193,17 +226,17 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       return true;
     }
     case "bearing": {
-      const indices = orientIndices(definition.x.map((value) => Number(value.value)), definition.y.map((value) => Number(value.value)), counts, steps);
-      if (indices.x.length > 0) line.set("X", `[${indices.x.join(",")}]`);
-      if (indices.y.length > 0) line.set("Y", `[${indices.y.join(",")}]`);
+      const indices = orientIndices(definition.x.map((value) => index(value, "X")), definition.y.map((value) => index(value, "Y")), counts, steps);
+      if (indices.x.length > 0) line.set("X", `[${indices.x.map(label("X")).join(",")}]`);
+      if (indices.y.length > 0) line.set("Y", `[${indices.y.map(label("Y")).join(",")}]`);
       if (indices.x.length === 0 && line.get("X") !== undefined) line.set("X", "[]");
       if (indices.y.length === 0 && line.get("Y") !== undefined) line.set("Y", "[]");
       return true;
     }
     case "column": {
-      const indices = orientIndices([Number(definition.x.value)], [Number(definition.y.value)], counts, steps);
-      line.set("X", `${indices.x[0]}`);
-      line.set("Y", `${indices.y[0]}`);
+      const indices = orientIndices([index(definition.x, "X")], [index(definition.y, "Y")], counts, steps);
+      line.set("X", label("X")(indices.x[0]!));
+      line.set("Y", label("Y")(indices.y[0]!));
       // Turned a quarter, its size along X is along Y. A square or round one has only WIDTH and stays as it is.
       if (definition.depth && steps.filter((step) => step !== "MIRROR").length % 2 === 1) {
         const size = plan.columns?.find(atLine);
