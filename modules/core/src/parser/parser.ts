@@ -36,7 +36,7 @@ const WITHOUT_OPTIONS: Readonly<Record<string, string>> = {
   STOREY: "the lines after a STOREY belong to it in every option",
   DEFAULT: "wall thicknesses are the same in every option",
   GROUP: "a GROUP line describes how its options are picked",
-  PLOT: "every option shares the plot's land and its corners; put OPTION on the FENCE lines that differ"
+  PLOT: "every option shares the plot's land and its corners"
 };
 /** Every command keyword, for suggestions when a line starts with an unknown one, and for highlighting. */
 export const COMMANDS = [...new Set([...BUILDING_COMMANDS, ...PLOT_COMMANDS, "TREE", "BUSH", "FLOWERS", "POOL"])];

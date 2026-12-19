@@ -148,7 +148,7 @@ export function applyChanges(base: string, changes: string): ChangesResult {
   const named = plotName !== undefined ? NAMED_PLOT_PLACES : NAMED_SPACES;
   const refs = (fields: Record<string, ParameterValue>): string[] => references(fields, plotName);
   /** What IN= may name, for messages. */
-  const places = plotName !== undefined ? "the plot or a socket, carport, pool, path or gate of the plot spec" : "storey or room of the plan";
+  const places = plotName !== undefined ? "plot, socket, carport, pool, path or gate of the plot spec" : "storey or room of the plan";
 
   // The plan's spaces by NAME, with their storey, and what each merges: a piece on a merged part's wall is in the room.
   const spaces = new Map<string, number>();
