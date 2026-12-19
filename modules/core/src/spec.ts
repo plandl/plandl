@@ -562,11 +562,11 @@ const GUIDE = {
   workflow: `WORKFLOW
 1. List the rooms the brief needs, with TYPE and a target area for each.
 2. Start the plan with VERSION ${SPEC_VERSION}. Choose grid lines so each room is a rectangle of cells; add lines where room sizes differ.
-   A line added to a plan already written is a GRIDLINE, so no index changes.
 3. Connect the rooms with DOOR BETWEEN, starting with an entrance from OUTSIDE into a hall or living room.
 4. Add windows on outer walls, then furniture away from door swings and out of each other's clearances.
 5. Run plandl check and fix every warning. Run plandl infer to read areas and access in the source.
 6. Run plandl png and look at the image: proportions, door swings, furniture. Edit and check again.
+To change a plan already written, write only a changeset of DELETE, REPLACE and APPEND lines (section changes).
 For a house with several storeys, plan the ground storey first, place the STAIR where it is free on both storeys,
 then write the upper STOREY over the rooms below, starting with a landing at the head of the stair.
 Every diagnostic names its line and says what to change, with numbers. Fix errors first.`,
@@ -583,16 +583,20 @@ DELETE <command> [IN=name] [KEY=value ...]
 - DELETE SOFA IN=Living, DELETE DOOR BETWEEN=[Hall,Bath], DELETE WINDOW WALL=Bedroom_TOP OFFSET=2.75m.
 - DELETE STOREY removes the storey and every line on it. Deleting a room keeps the lines that name it: delete or
   change them too.
+- DELETE GRIDLINE NAME=Core picks a named grid line, and an X or Y that names one matches by its name: DELETE ROOM
+  X=[Core,3]. A new grid line is a GRIDLINE, which renumbers none of GRID's, so no other line has to change.
 REPLACE <command> [IN=name] [KEY=value ...]
 - Picks out a line as DELETE does and puts the plan lines after it in its place, up to the next DELETE, REPLACE or
   APPEND. To change a parameter, write the whole new line.
 APPEND [IN=name]
-- Adds the plan lines after it at the end of a storey, or after the last line about a room.
+- Adds the plan lines after it at the end of a storey, or after the last line about a room. APPEND alone lets the
+  lines after it find their own place, so it ends a REPLACE or APPEND IN=name.
 A plan line with no APPEND above it goes after the last line about the room it names (in WALL, BETWEEN or MERGE), on
-that room's storey. A line that names no room goes at the end of the plan; with several storeys, write APPEND
-IN=<storey> above it. Lines starting with # are comments. The changes all apply or none does: an error names the
-changeset's line and what to write. The changed plan is checked as any plan is, its diagnostics at the plan's lines,
-or at the changeset's for the lines it added. For example:
+that room's storey. A GRIDLINE goes after the grid's lines, and a DEFAULT or BEARING line above the first STOREY. A
+line that names no room goes at the end of the plan; with several storeys, write APPEND IN=<storey> above it. Lines
+starting with # are comments. The changes all apply or none does: an error names the changeset's line and what to
+write. The changed plan is checked as any plan is, its diagnostics at the plan's lines, or at the changeset's for the
+lines it added. For example:
 # Two armchairs for the sofa, a wider bathroom door and a window in the bathroom.
 DELETE SOFA IN=Living
 ARMCHAIR WALL=Living_LEFT OFFSET=200mm WIDTH=800mm
@@ -1032,9 +1036,9 @@ TOILET WALL=Bath_RIGHT OFFSET=300mm WIDTH=500mm
 export const PLANDL_CORE = `PlanDL ${SPEC_VERSION} core
 
 PlanDL is a line-oriented language for floor plans on a rectangular grid. Read this core first. It ends with an
-index of sections that give the details; load the ones the plan needs with plandl spec <section>. Those marked add-on
-have lines of their own, for what a brief may ask beyond the home itself. The main specification is plandl spec --main,
-or plandl.org/spec.txt (the language) and plandl.org/guide.txt (the guide); the add-ons are plandl.org/addons.txt.
+index of sections that give the details. Those marked add-on are for what a brief may ask beyond the home itself.
+The main specification is plandl spec --main, or plandl.org/spec.txt (the language) and plandl.org/guide.txt (the
+guide); the add-ons are plandl.org/addons.txt.
 
 SYNTAX
 - The first line of a plan is VERSION ${SPEC_VERSION}, then GRID. One definition per line: an uppercase command, then
