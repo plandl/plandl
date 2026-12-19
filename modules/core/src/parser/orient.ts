@@ -173,7 +173,6 @@ class Line {
 }
 
 function wallLength(plan: ResolvedPlan, room: string, side: WallName, storey: string | undefined): number | undefined {
-  if (plan.plot?.name === room) return side === "DIAGONAL" ? undefined : plan.plot.wallLengths[side];
   const space = allSpaces(plan).find((candidate) => candidate.name === room && candidate.storey === storey && candidate.wallLengths)
     ?? allSpaces(plan).find((candidate) => candidate.name === room && candidate.wallLengths);
   return space?.wallLengths?.[side];
@@ -201,8 +200,6 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       line.replace(written);
       return true;
     }
-    case "plot":
-    case "walkway":
     case "room":
     case "terrace":
     case "stair":
@@ -216,10 +213,6 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       line.set("X", `[${range.x.map(label("X")).join(",")}]`);
       line.set("Y", `[${range.y.map(label("Y")).join(",")}]`);
       if (definition.kind === "room" && definition.half) line.set("HALF", mapHalf(definition.half, steps));
-      // A side's own fence, FENCE_BOTTOM=OPEN, turns with the plot.
-      if (definition.kind === "plot" && definition.fenceSides) {
-        line.renameKeys((key) => /^FENCE_(TOP|BOTTOM|LEFT|RIGHT)$/.test(key) ? `FENCE_${mapSide(key.slice("FENCE_".length) as WallSide, steps)}` : key);
-      }
       if (definition.kind === "stair") {
         if (definition.up) line.set("UP", mapSide(definition.up, steps));
         if (definition.turn && mirror) line.set("TURN", OTHER_END[definition.turn]!);
@@ -245,14 +238,6 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
         line.set("WIDTH", mm(size.depth));
         line.set("DEPTH", mm(size.width));
       }
-      return true;
-    }
-    case "gate": {
-      const gate = plan.plot?.gates.find(atLine);
-      if (!gate) return false;
-      const total = plan.plot!.wallLengths[gate.side];
-      line.set("WALL", formatString(`${plan.plot!.name}_${mapSide(gate.side, steps)}`));
-      line.set("OFFSET", mm(reverses(gate.side, steps) ? total - gate.offset - gate.width : gate.offset));
       return true;
     }
     case "opening": {
@@ -343,9 +328,9 @@ function orient(source: string, quarterTurns: number, mirror: boolean): string |
   const steps = stepsFor(quarterTurns, mirror);
   if (steps.length === 0) return source;
   const parsed = parsePlan(source);
-  if (parsed.document.definitions.some((definition) => definition.kind === "plan")) {
-    // A placed plan's corner X, Y would land on a corner of it that need not be on a grid line.
-    throw new Error("a plan that places other plans cannot be turned or mirrored: the corners of the plans it places would no longer lie on its grid lines. Turn each placed plan with ROTATE and MIRROR on its PLAN line instead.");
+  if (parsed.document.plot) {
+    // A plot has no grid: its corners are where the land's are, and north is where its surveyor drew it.
+    throw new Error("a plot spec cannot be turned or mirrored: its corners are the land's, measured on the ground. Turn the buildings in its sockets with ROTATE and MIRROR on their SOCKET lines instead.");
   }
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
   if (!plan.grid || plan.diagnostics.some((diagnostic) => diagnostic.severity === "error") || !selectionsValid(plan)) return undefined;

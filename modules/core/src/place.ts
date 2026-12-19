@@ -110,16 +110,16 @@ function placeOfLine(plan: ResolvedPlan, line: number): Placed | undefined {
   if (covered) return spacePlace(plan, covered);
   const placement = plan.plans?.find(on);
   if (placement) return { outlines: [box(placement.bounds)] };
-  const storey = groundStorey(plan)?.name;
-  const walkway = plan.walkways?.find(on);
-  if (walkway) return { storey, outlines: [box(walkway.bounds)] };
+  const socket = plan.sockets?.find(on);
+  if (socket) return { outlines: [box(socket.bounds)] };
+  const path = plan.paths?.find(on);
+  if (path) return { outlines: path.polygons };
   const gate = plan.plot?.gates.find(on);
   if (gate) {
-    const [low, high] = [{ x: Math.min(gate.start.x, gate.end.x), y: Math.min(gate.start.y, gate.end.y) }, { x: Math.max(gate.start.x, gate.end.x), y: Math.max(gate.start.y, gate.end.y) }];
-    const across = gate.side === "TOP" || gate.side === "BOTTOM" ? { x: 0, y: THIN_OPENING } : { x: THIN_OPENING, y: 0 };
-    return { storey, outlines: [rectangle(low.x - across.x, low.y - across.y, high.x + across.x, high.y + across.y)] };
+    const across = { x: gate.inward.x * THIN_OPENING, y: gate.inward.y * THIN_OPENING };
+    return { outlines: [[{ x: gate.start.x - across.x, y: gate.start.y - across.y }, { x: gate.end.x - across.x, y: gate.end.y - across.y }, { x: gate.end.x + across.x, y: gate.end.y + across.y }, { x: gate.start.x + across.x, y: gate.start.y + across.y }]] };
   }
-  if (plan.plot && on(plan.plot)) return { storey, outlines: [box(plan.plot.bounds)] };
+  if (plan.plot && on(plan.plot)) return { outlines: [plan.plot.points] };
   return undefined;
 }
 

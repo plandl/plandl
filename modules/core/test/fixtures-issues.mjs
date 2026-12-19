@@ -15,8 +15,9 @@ const room = (type, ...lines) => plan("GRID LINES_X=[5m] LINES_Y=[4m]", `ROOM NA
 const storeys = ({ stair = "STAIR NAME=Stair X=[1,2] Y=[0,1] UP=TOP", down = "OPENING BETWEEN=[Ground,Stair] WIDTH=900mm AT=START", up = "OPENING BETWEEN=[Landing,Stair] WIDTH=900mm AT=END", lines = "GRID LINES_X=[5m,6.2m,9m] LINES_Y=[5m,8m]", head = [], ground = [], upper = [], upperRoom = "ROOM NAME=Landing X=[0,1] Y=[0,1]" } = {}) => plan(
   lines, ...head, "STOREY NAME=Ground1 HEIGHT=3m", "ROOM NAME=Ground X=[0,1] Y=[0,1]", stair, "DOOR BETWEEN=[OUTSIDE,Ground] SIDE=LEFT WIDTH=900mm", down, ...ground,
   "STOREY NAME=Upper HEIGHT=3m", upperRoom, up, ...upper);
-const site = (...lines) => plan("GRID LINES_X=[3m,5m,9m,14m] LINES_Y=[4m,10m,13m]", "PLOT NAME=Garden X=[0,4] Y=[0,3]", "ROOM NAME=Hall X=[1,3] Y=[1,2]", "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=1m AT=START", ...lines);
-const carport = (x, y, ...lines) => plan(`GRID LINES_X=[${x}] LINES_Y=[${y}]`, "TERRACE NAME=Port TYPE=CARPORT X=[0,1] Y=[0,1]", ...lines);
+// A plot spec: a 20m square plot, a road along its bottom, and an empty socket for a house in its middle.
+const lot = (...lines) => plan("PLOT NAME=Lot POINTS=[(0m,0m),(20m,0m),(20m,20m),(0m,20m)]", "FENCE EDGE=1 BEYOND=ROAD", "SOCKET NAME=House SIZE=[8m,8m] AT=(6m,8m)", ...lines);
+const front = ["GATE NAME=Front EDGE=1", "PATH FROM=Front TO=House"];
 // A basement under a one-room house: a store, and a stair up into the hall above.
 const basement = ({ height = "2.7m", below = [], above = [] } = {}) => plan("GRID LINES_X=[5m,6.2m] LINES_Y=[4m]",
   `STOREY NAME=Basement HEIGHT=${height} BASEMENT=TRUE`, "ROOM NAME=Store X=[0,1] Y=[0,1]", "STAIR NAME=Stair X=[1,2] Y=[0,1] UP=TOP", "OPENING BETWEEN=[Store,Stair] WIDTH=900mm AT=START", ...below,
@@ -71,23 +72,21 @@ export const PLACED = {
   MISSING_FIXTURE: room("BEDROOM"),
   MISPLACED_FIXTURE: room("BEDROOM", "TOILET WALL=Room_RIGHT OFFSET=1m WIDTH=400mm"),
   ROOM_TOO_SMALL: flat(...doors).replace("NAME=Ensuite", "NAME=Ensuite TYPE=LIVING"),
-  CARPORT_TOO_SMALL: carport("2.2m", "5m"),
-  CARPORT_NO_ENTRY: plan("GRID LINES_X=[2m,8m,10m] LINES_Y=[2m,8m,10m]", "TERRACE NAME=Port TYPE=CARPORT X=[1,2] Y=[1,2]", "ROOM NAME=A X=[0,3] Y=[0,1]", "ROOM NAME=B X=[0,3] Y=[2,3]", "ROOM NAME=C X=[0,1] Y=[1,2]", "ROOM NAME=D X=[2,3] Y=[1,2]",
-    "DOOR BETWEEN=[OUTSIDE,A] WIDTH=900mm SIDE=BOTTOM", "DOOR BETWEEN=[A,C] WIDTH=900mm", "DOOR BETWEEN=[A,D] WIDTH=900mm", "DOOR BETWEEN=[C,B] WIDTH=900mm"),
-  CARPORT_NOT_ON_GROUND: storeys({ upper: ["TERRACE NAME=Port TYPE=CARPORT X=[2,3] Y=[0,1]"] }),
+  CARPORT_TOO_SMALL: lot(...front, "CARPORT NAME=Port SIZE=[2.2m,5m] AT=(1m,1m)"),
+  CARPORT_NO_ENTRY: lot(...front, "CARPORT NAME=Port SIZE=[2.3m,2.3m] AT=(1m,1m)"),
   SAUNA_DOOR_OPENS_IN: flat("DOOR BETWEEN=[Living,Ensuite] WIDTH=800mm").replace("NAME=Ensuite", "NAME=Ensuite TYPE=SAUNA"),
   SAUNA_NO_SHOWER: flat("DOOR BETWEEN=[Ensuite,Living] WIDTH=800mm").replace("NAME=Ensuite", "NAME=Ensuite TYPE=SAUNA"),
   GARAGE_NO_DOOR: room("GARAGE"),
   GARAGE_DOOR_TOO_NARROW: room("GARAGE", "DOOR BETWEEN=[OUTSIDE,Room] SIDE=BOTTOM WIDTH=2m TYPE=SECTIONAL"),
   GARAGE_DOOR_MISPLACED: room("LIVING", "DOOR BETWEEN=[OUTSIDE,Room] SIDE=BOTTOM WIDTH=2500mm TYPE=SECTIONAL"),
-  PLOT_NO_GATE: site(),
-  PLOT_NO_WALKWAY: site("GATE WALL=Garden_BOTTOM OFFSET=4m WIDTH=1m"),
-  PLOT_NO_DRIVEWAY: site("GATE WALL=Garden_BOTTOM OFFSET=4m WIDTH=1m", "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=2500mm TYPE=SECTIONAL AT=END"),
-  WALKWAY_TOO_NARROW: site("GATE WALL=Garden_BOTTOM OFFSET=3m WIDTH=1m", "WALKWAY X=[1,2] Y=[0,1]").replace("[3m,5m,", "[3m,3500mm,"),
-  POOL_NO_SURROUND: site("POOL WALL=Garden_LEFT OFFSET=5m PADDING=500mm WIDTH=2m DEPTH=2m"),
-  BARBECUE_NEAR_HOUSE: site("BARBECUE WALL=Garden_BOTTOM OFFSET=5m PADDING=2m WIDTH=1.4m"),
-  CARPORT_NO_WAY_IN: site("TERRACE NAME=Port TYPE=CARPORT X=[3,4] Y=[1,2]"),
-  WALKWAY_BLOCKED: site("GATE WALL=Garden_BOTTOM OFFSET=4m WIDTH=1m", "WALKWAY X=[1,2] Y=[0,1]", "BUSH WALL=Garden_BOTTOM OFFSET=4.6m PADDING=2m WIDTH=1m"),
+  PLOT_NO_GATE: lot(),
+  PLOT_NO_DRIVEWAY: lot(...front, "GATE NAME=Drive EDGE=1 OFFSET=1m WIDTH=1m", "CARPORT NAME=Port SIZE=[3.5m,6m] AT=(1m,8m)", "PATH FROM=Drive TO=Port"),
+  PLOT_NO_STREET_GATE: lot("GATE NAME=Back EDGE=3", "PATH FROM=Back TO=House"),
+  SOCKET_NO_PATH: lot("GATE NAME=Front EDGE=1 OFFSET=5m WIDTH=1m"),
+  DRIVE_NOT_FROM_ROAD: lot(...front, "FENCE EDGE=4 BEYOND=FIELD", "GATE NAME=Drive EDGE=4 WIDTH=3.5m", "CARPORT NAME=Port SIZE=[3.5m,6m] AT=(4m,1m) ENTRANCE=LEFT", "PATH FROM=Drive TO=Port"),
+  PATH_TOO_NARROW: lot("GATE NAME=Front EDGE=1", "PATH FROM=Front TO=House WIDTH=800mm"),
+  PATH_BLOCKED: lot(...front, "GATE NAME=Side EDGE=2", "PATH NAME=Walk FROM=Side TO=House", "BUSH WALL=Walk_LEFT OFFSET=9.2m WIDTH=1m"),
+  BARBECUE_NEAR_HOUSE: lot(...front, "BARBECUE AT=(16m,12m) WIDTH=1.4m"),
   FURNITURE_OVERLAP: room("", "BED WALL=Room_TOP OFFSET=1m WIDTH=1.6m", "WARDROBE WALL=Room_TOP OFFSET=2.2m WIDTH=1.5m"),
   FURNITURE_IN_DOOR_SWING: room("", "ARMCHAIR WALL=Room_BOTTOM OFFSET=300mm WIDTH=800mm"),
   BIDET_TOO_SHALLOW: room("BATHROOM", "BIDET WALL=Room_TOP OFFSET=1m WIDTH=360mm DEPTH=540mm TYPE=WALL_HUNG BOXED=TRUE"),

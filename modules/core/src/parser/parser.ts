@@ -1,9 +1,9 @@
 import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
-import { BATH_SHAPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES } from "../types.js";
+import { BATH_SHAPES, BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES } from "../types.js";
 import { MAX_BENCH_TIERS, TERRACE_ROOF_TYPE } from "../defaults.js";
 import { COFFEE_TABLE_HEIGHT, FURNITURE_HEIGHTS } from "../heights.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
-import type { Definition, Diagnostic, FenceType, GroupDefinition, FurnitureDefinition, FurnitureType, GridLineRef, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PlanDocument, PlanRotation, RoofType, RoomType, Scalar, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
+import type { BeyondType, Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureFace, GridLineRef, GroupDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PlanDocument, PlanRotation, PlantType, PointValue, RoofType, RoomType, Scalar, SocketType, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
 import { TERRACE_TYPES } from "../types.js";
 import type { TerraceType } from "../types.js";
 
@@ -22,11 +22,12 @@ const ROOM_INFERENCE = ["INNER_DIMENSIONS", "AREA", "ACCESS"];
 const FURNITURE_FIELDS = ["WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH", "CLEARANCE"];
 const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "SLIDE", "CONNECTS", "SWINGS_INTO"];
 
-/** PLOT FENCE_TOP=OPEN and the like: one side's fence, over FENCE for the rest. */
-const FENCE_SIDES = ["FENCE_TOP", "FENCE_BOTTOM", "FENCE_LEFT", "FENCE_RIGHT"];
-
-/** Every command keyword, for suggestions when a line starts with an unknown one, and for highlighting. */
-export const COMMANDS = ["VERSION", "GRID", "GRIDLINE", "STOREY", "ROOF", "PLOT", "ROOM", "TERRACE", "STAIR", "VOID", "PLAN", "DEFAULT", "BEARING", "COLUMN", "CHIMNEY", "VENT", "WINDOW", "OPENING", "DOOR", "GATE", "WALKWAY", "GROUP", ...FURNITURE_TYPES];
+/** The lines of a building plan, which starts with GRID. */
+const BUILDING_COMMANDS = ["VERSION", "GRID", "GRIDLINE", "GROUP", "STOREY", "ROOF", "ROOM", "TERRACE", "STAIR", "VOID", "DEFAULT", "BEARING", "COLUMN", "CHIMNEY", "VENT", "WINDOW", "OPENING", "DOOR", ...FURNITURE_TYPES.filter((type) => !["TREE", "BUSH", "FLOWERS", "POOL"].includes(type))];
+/** The lines of a plot spec, which starts with PLOT. */
+export const PLOT_COMMANDS = ["PLOT", "FENCE", "GATE", "SOCKET", "CARPORT", "POOL", "PATH", "TREE", "BUSH", "FLOWERS", "BARBECUE", "LOUNGER", "TABLE", "BENCH", "GROUP"];
+/** The garden furniture a plot spec places: plants, and furniture made for outdoors. */
+const LAND_FURNITURE = ["TREE", "BUSH", "FLOWERS", "BARBECUE", "LOUNGER", "TABLE", "BENCH"];
 
 /** OPTION and GROUP, which any line but these may end with: they say when a line is in the plan, not what it is. */
 const WITHOUT_OPTIONS: Readonly<Record<string, string>> = {
@@ -34,8 +35,11 @@ const WITHOUT_OPTIONS: Readonly<Record<string, string>> = {
   GRIDLINE: "every option shares the grid, named lines too, and a line only some options use is fine",
   STOREY: "the lines after a STOREY belong to it in every option",
   DEFAULT: "wall thicknesses are the same in every option",
-  GROUP: "a GROUP line describes how its options are picked"
+  GROUP: "a GROUP line describes how its options are picked",
+  PLOT: "every option shares the plot's land and its corners; put OPTION on the FENCE lines that differ"
 };
+/** Every command keyword, for suggestions when a line starts with an unknown one, and for highlighting. */
+export const COMMANDS = [...new Set([...BUILDING_COMMANDS, ...PLOT_COMMANDS, "TREE", "BUSH", "FLOWERS", "POOL"])];
 
 /**
  * The bare words a parameter may take besides names, lengths and the types and shapes core lists (ROOM_TYPES and the
@@ -44,15 +48,17 @@ const WITHOUT_OPTIONS: Readonly<Record<string, string>> = {
  */
 export const VALUE_WORDS = [
   "OUTSIDE", "TOP", "BOTTOM", "LEFT", "RIGHT", "DIAGONAL", "START", "CENTER", "END", "BOTH", "FRONT", "BACK",
-  "INWARD", "OUTWARD", "TRUE", "FALSE", "CEILING", "STRAIGHT", "L", "U", "C", "RECTANGLE", "FREESTANDING", "ONE", "ANY"
+  "INWARD", "OUTWARD", "TRUE", "FALSE", "CEILING", "STRAIGHT", "L", "U", "C", "RECTANGLE", "FREESTANDING", "ONE", "ANY",
+  "BOTTOM_LEFT", "BOTTOM_RIGHT", "TOP_LEFT", "TOP_RIGHT"
 ] as const;
 
 /** Every parameter name any command takes, written or inferred. */
 export function parameterNames(): string[] {
-  const names = new Set<string>([...FENCE_SIDES, "OPTION", "GROUP"]);
+  const names = new Set<string>(["OPTION", "GROUP"]);
   for (const command of COMMANDS) {
-    const fields = commandFields(command);
-    for (const name of [...(fields?.explicit ?? []), ...(fields?.inferred ?? [])]) names.add(name);
+    for (const fields of [commandFields(command), plotCommandFields(command)]) {
+      for (const name of [...(fields?.explicit ?? []), ...(fields?.inferred ?? [])]) names.add(name);
+    }
   }
   return [...names].sort();
 }
@@ -123,12 +129,8 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "ROOF") return { explicit: ["OVER", "TYPE", "PITCH", "OVERHANG", "DOWN", "GABLES", "COVERS"], inferred: [] };
   if (command === "ROOM") return { explicit: ROOM_FIELDS, inferred: ROOM_INFERENCE };
   if (command === "TERRACE") return { explicit: TERRACE_FIELDS, inferred: ROOM_INFERENCE };
-  if (command === "PLOT") return { explicit: ["NAME", "LABEL", "X", "Y", "FENCE", ...FENCE_SIDES], inferred: [] };
-  if (command === "GATE") return { explicit: ["WALL", "OFFSET", "WIDTH"], inferred: [] };
-  if (command === "WALKWAY") return { explicit: ["NAME", "X", "Y"], inferred: [] };
   if (command === "STAIR") return { explicit: ["NAME", "LABEL", "X", "Y", "UP", "SHAPE", "TURN", "WINDERS", "WIDTH"], inferred: ["INNER_DIMENSIONS", "RISERS", "RISER", "GOING", "ACCESS"] };
   if (command === "VOID") return { explicit: ["NAME", "LABEL", "X", "Y"], inferred: ["INNER_DIMENSIONS", "AREA"] };
-  if (command === "PLAN") return { explicit: ["NAME", "LABEL", "HASH", "X", "Y", "ROTATE", "MIRROR"], inferred: ["OUTER_DIMENSIONS", "AREA"] };
   if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
   if (command === "CHIMNEY" || command === "VENT") return { explicit: ["WALL", "OFFSET", "WIDTH", "DEPTH"], inferred: [] };
@@ -149,9 +151,54 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "TOILET") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
   if (command === "BIDET") return { explicit: [...FURNITURE_FIELDS, "TYPE", "BOXED"], inferred: ["DEPTH"] };
   if (command === "BENCH") return { explicit: [...FURNITURE_FIELDS, "TIERS"], inferred: ["DEPTH"] };
-  // A TREE or BUSH is round, WIDTH across, so it takes no DEPTH; TYPE says what kind it is.
-  if (command === "TREE" || command === "BUSH") return { explicit: [...FURNITURE_FIELDS.filter((field) => field !== "DEPTH"), "TYPE"], inferred: [] };
   if ((FURNITURE_TYPES as readonly string[]).includes(command)) return { explicit: FURNITURE_FIELDS, inferred: ["DEPTH"] };
+  return undefined;
+}
+
+const SOCKET_FIELDS = ["NAME", "LABEL", "SIZE", "AT", "FROM", "ANCHOR", "ENTRANCE", "ENTRANCE_OFFSET", "SURROUND"];
+const LAND_FIELDS = ["AT", "WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH"];
+
+/** The parameters of a plot spec's lines. */
+function plotCommandFields(command: string): { explicit: string[]; inferred: string[] } | undefined {
+  if (command === "GROUP") return commandFields(command);
+  if (command === "PLOT") return { explicit: ["NAME", "LABEL", "POINTS", "FENCE", "BEYOND"], inferred: ["AREA"] };
+  if (command === "FENCE") return { explicit: ["EDGE", "TYPE", "BEYOND"], inferred: [] };
+  if (command === "GATE") return { explicit: ["NAME", "EDGE", "OFFSET", "WIDTH"], inferred: [] };
+  if (command === "SOCKET") return { explicit: [...SOCKET_FIELDS, "HASH", "ROTATE", "MIRROR"], inferred: ["OUTER_DIMENSIONS", "AREA"] };
+  if (command === "CARPORT") return { explicit: SOCKET_FIELDS, inferred: [] };
+  if (command === "POOL") return { explicit: [...SOCKET_FIELDS, "STEPS", "DECK"], inferred: [] };
+  if (command === "PATH") return { explicit: ["NAME", "FROM", "TO", "WIDTH"], inferred: [] };
+  // A TREE or BUSH is round, WIDTH across, so it takes no DEPTH; TYPE says what kind it is.
+  if (command === "TREE" || command === "BUSH") return { explicit: [...LAND_FIELDS.filter((field) => field !== "DEPTH"), "TYPE"], inferred: [] };
+  if (command === "TABLE") return { explicit: [...LAND_FIELDS, "CHAIRS"], inferred: [] };
+  if (LAND_FURNITURE.includes(command)) return { explicit: LAND_FIELDS, inferred: [] };
+  return undefined;
+}
+
+/** Other words for what lies past a fence, and the BEYOND value each means. */
+const BEYOND_SYNONYMS: Record<string, BeyondType> = {
+  NEIGHBOR: "NEIGHBOUR", NEIGHBOURS: "NEIGHBOUR", NEIGHBORS: "NEIGHBOUR", STREET: "ROAD",
+  PAVEMENT: "FOOTPATH", SIDEWALK: "FOOTPATH", WALKWAY: "FOOTPATH", WOOD: "FOREST", WOODS: "FOREST"
+};
+
+/** Commands the language had before plot specs, and what took their place. */
+const RETIRED_COMMANDS: Record<string, string> = {
+  PLAN: "PLAN lines were replaced by plot specs: a file that starts with PLOT, whose SOCKET lines take the buildings by HASH. Write a plot spec, and a SOCKET NAME=... SIZE=[..] AT=(x,y) HASH=... for each plan this site placed.",
+  WALKWAY: "Paths are a plot spec's now: PATH FROM=<gate> TO=<socket> WIDTH=1.2m, in a file that starts with PLOT, routed to the entrance of the building in the socket. A building plan holds the building alone."
+};
+
+/** Lines that belong to the other kind of file, and what to do with them. */
+function otherSpec(keyword: string, plot: boolean): string | undefined {
+  if (plot) {
+    if (!BUILDING_COMMANDS.includes(keyword) || PLOT_COMMANDS.includes(keyword)) return undefined;
+    return `${keyword} is a line of a building plan, a file of its own that starts with GRID. This is a plot spec, which starts with PLOT and holds ${PLOT_COMMANDS.slice(1, -1).join(", ")}: put the building in a plan of its own and plug it into a SOCKET with HASH=, the hash plandl hash prints.`;
+  }
+  if (keyword === "PLOT") return "PLOT starts a plot spec, a file of its own: the land, its fence, gates, paths, plants and the SOCKETs where buildings go. A building plan holds the building alone, with its terraces and balconies. Move PLOT and the garden into a plot spec that starts with the PLOT line, and plug this plan into one of its SOCKETs.";
+  const retired = RETIRED_COMMANDS[keyword];
+  if (retired) return retired;
+  if (["GATE", "FENCE", "SOCKET", "CARPORT", "PATH", "TREE", "BUSH", "FLOWERS", "POOL"].includes(keyword)) {
+    return `${keyword} is a line of a plot spec, a file of its own that starts with PLOT: the land, its fence and gates, paths, plants, carports, pools and the SOCKETs the buildings plug into. A building plan holds the building alone, with its terraces and balconies: move ${keyword} to the plot spec.`;
+  }
   return undefined;
 }
 
@@ -249,7 +296,7 @@ function tokenize(line: string, lineNumber: number, diagnostics: Diagnostic[]): 
       index = cursor;
       continue;
     }
-    if ("[],=-+".includes(char)) {
+    if ("[],=-+()".includes(char)) {
       tokens.push({ type: "symbol", text: char, value: char, column });
       index += 1;
       continue;
@@ -316,9 +363,9 @@ class LineParser {
 
   value(): ParameterValue | null {
     if (this.consume("[")) {
-      const values: Array<string | Scalar> = [];
+      const values: Array<string | Scalar | PointValue> = [];
       while (!this.peek("]") && this.peekToken().type !== "eof") {
-        const value = this.scalarOrString();
+        const value = this.peek("(") ? this.point() : this.scalarOrString();
         if (value === null) return null;
         values.push(value);
         if (!this.consume(",") && !this.peek("]")) {
@@ -329,7 +376,32 @@ class LineParser {
       if (!this.expect("]")) return null;
       return values;
     }
+    if (this.peek("(")) return this.point();
     return this.scalarOrString();
+  }
+
+  /** (x,y): a point, two lengths. */
+  private point(): PointValue | null {
+    const open = this.take();
+    const location = this.location(open);
+    const coordinate = (): Scalar | null => {
+      const value = this.scalarOrString();
+      if (value === null) return null;
+      if (typeof value === "string") {
+        this.error("EXPECTED_SCALAR", `A point is two lengths in brackets, x then y, such as (12m,4.5m); ${value} is not a length.`, open);
+        return null;
+      }
+      return value;
+    };
+    const x = coordinate();
+    if (x === null) return null;
+    if (!this.consume(",")) {
+      this.error("EXPECTED_COMMA", "A point is two lengths in brackets, x then y, with a comma between: (12m,4.5m).");
+      return null;
+    }
+    const y = coordinate();
+    if (y === null || !this.expect(")")) return null;
+    return { x, y, location };
   }
 
   private scalarOrString(): string | Scalar | null {
@@ -375,8 +447,20 @@ function compassHint(value: string | undefined): string {
   return side ? ` (sides are no longer compass directions: ${value} is now ${side})` : "";
 }
 
+function isPoint(value: unknown): value is PointValue {
+  return typeof value === "object" && value !== null && "x" in value && "y" in value;
+}
+
 function scalar(value: ParameterValue | undefined): Scalar | undefined {
-  return value !== undefined && !Array.isArray(value) && typeof value !== "string" ? value : undefined;
+  return value !== undefined && !Array.isArray(value) && typeof value !== "string" && !isPoint(value) ? value : undefined;
+}
+
+function point(value: ParameterValue | undefined): PointValue | undefined {
+  return isPoint(value) ? value : undefined;
+}
+
+function pointArray(value: ParameterValue | undefined): PointValue[] | undefined {
+  return Array.isArray(value) && value.every(isPoint) ? value as PointValue[] : undefined;
 }
 
 function stringValue(value: ParameterValue | undefined): string | undefined {
@@ -384,16 +468,17 @@ function stringValue(value: ParameterValue | undefined): string | undefined {
 }
 
 function scalarArray(value: ParameterValue | undefined): Scalar[] | undefined {
-  return Array.isArray(value) && value.every((entry) => typeof entry !== "string") ? value as Scalar[] : undefined;
+  return Array.isArray(value) && value.every((entry) => typeof entry !== "string" && !isPoint(entry)) ? value as Scalar[] : undefined;
 }
 
 /** A grid line: GRID's index, a unitless number, or the NAME of a line GRIDLINE adds. */
 function lineRef(value: ParameterValue | undefined): GridLineRef | undefined {
-  return value !== undefined && !Array.isArray(value) && (typeof value === "string" || value.unit === undefined) ? value : undefined;
+  if (value === undefined || Array.isArray(value) || isPoint(value)) return undefined;
+  return typeof value === "string" || value.unit === undefined ? value : undefined;
 }
 
 function lineRefArray(value: ParameterValue | undefined): GridLineRef[] | undefined {
-  return Array.isArray(value) && value.every((entry) => lineRef(entry) !== undefined) ? value : undefined;
+  return Array.isArray(value) && value.every((entry) => lineRef(entry) !== undefined) ? value as GridLineRef[] : undefined;
 }
 
 function stringArray(value: ParameterValue | undefined): string[] | undefined {
@@ -406,7 +491,13 @@ interface OptionTag {
   group?: string;
 }
 
-function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnostic[], tag: OptionTag = {}): Definition | GroupDefinition | null {
+/** How a file is read: a building plan (GRID first) or a plot spec (PLOT first); builtin for the plans core writes itself. */
+interface ReadMode {
+  plot: boolean;
+  builtin?: boolean;
+}
+
+function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnostic[], mode: ReadMode = { plot: false }, tag: OptionTag = {}): Definition | GroupDefinition | null {
   const initialDiagnostics = diagnostics.length;
   const parser = new LineParser(tokenize(line, lineNumber, diagnostics), lineNumber, diagnostics);
   if (parser.peekToken().type === "eof") return null;
@@ -416,11 +507,16 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   const keyword = parser.identifier("command");
   if (!keyword) return null;
   const location = parser.location(keywordToken);
-  const schema = commandFields(keyword);
+  const elsewhere = mode.builtin ? undefined : otherSpec(keyword, mode.plot);
+  if (elsewhere) {
+    parser.error(mode.plot ? "BUILDING_LINE_IN_PLOT" : "PLOT_LINE_IN_BUILDING", elsewhere, keywordToken);
+    return null;
+  }
+  const schema = mode.plot ? plotCommandFields(keyword) : commandFields(keyword);
   if (!schema) {
     const named = FURNITURE_NAMES[keyword];
     const hint = named === "BIDET" ? " Write BIDET for a bidet that stands on the floor." : named === "BIDET TYPE=WALL_HUNG" ? " Write BIDET ... TYPE=WALL_HUNG for a bidet hung on its wall." : named === "TABLE TYPE=COFFEE" ? " Write TABLE ... TYPE=COFFEE for a low table at a sofa." : named === "DESK TYPE=VANITY" ? " Write DESK ... TYPE=VANITY for a make-up desk with its mirror. The vanity in a bathroom is a SINK." : named === "COOKTOP" ? " Write COOKTOP for a hob." : named && /^(FIREPLACE|CHIMNEY|VENT)/.test(named) ? ` Write ${named} for ${article(keyword.toLowerCase().replace(/_/g, " "))}.` : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
-    parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.${hint}`, keywordToken);
+    parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.${mode.plot ? didYouMean(keyword, PLOT_COMMANDS) : hint}`, keywordToken);
     return null;
   }
   if (inferredDefinition && keyword !== "WINDOW" && keyword !== "DOOR" && keyword !== "OPENING") {
@@ -498,6 +594,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
           ? field === "OPTION" || field === "GROUP" ? `${field} goes before INFER: everything after INFER is computed. Move ${field}=... before INFER.` : `${field} cannot be inferred for ${keyword}.`
           : field === "DEPTH" && (keyword === "TREE" || keyword === "BUSH")
             ? `A ${keyword} is round, WIDTH across, so it takes no DEPTH. Remove DEPTH${keyword === "TREE" ? " and give the crown's width as WIDTH" : ""}.`
+            : mode.plot && keyword === "TREE" && ["WALL", "OFFSET", "PADDING"].includes(field)
+              ? "A TREE stands where it grows and is not moved with the fence, a path or a socket: give its trunk's place as AT=(x,y), in metres from the plot's origin."
             : keyword === "TERRACE" && field === "ROOF"
               ? "A TERRACE takes no ROOF parameter: cover it with a ROOF line of its own, ROOF OVER=<the terrace's NAME>, which is a lean-to against the house unless it says TYPE=FLAT, HIP or GABLE."
               : keyword === "BATHTUB" && field === "CORNER"
@@ -518,8 +616,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (value === null) return null;
     const gridLines = !infer && (keyword === "GRID" ? field === "LINES_X" || field === "LINES_Y" : keyword === "GRIDLINE" && (field === "X" || field === "Y"));
     if (!gridLines) {
-      const signed = (Array.isArray(value) ? value : [value]).find((entry) => typeof entry !== "string" && entry.sign === "+");
-      if (signed && typeof signed !== "string") {
+      const signed = (Array.isArray(value) ? value : [value]).find((entry) => typeof entry !== "string" && !isPoint(entry) && entry.sign === "+");
+      if (signed && typeof signed !== "string" && !isPoint(signed)) {
         diagnostics.push({
           code: "UNEXPECTED_SIGN",
           message: `${keyword} ${field} cannot use +. Relative values with + or - are only allowed in GRID LINES_X and LINES_Y, and in GRIDLINE X and Y.`,
@@ -581,6 +679,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (diagnostics.length > initialDiagnostics) return null;
     return { kind: "group", name: name!, ...labelled, pick: pick as GroupDefinition["pick"], ...(defaults ? { defaults } : {}), location };
   }
+
+  if (mode.plot) return plotDefinition(keyword, { fields, inferred, location, keywordToken, parser, diagnostics, initialDiagnostics, missing, invalid, labelled, noteQuotedName });
 
   if (keyword === "GRID") {
     missing("LINES_X");
@@ -753,7 +853,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       invalid("HALF", `the corner of the rectangle the room keeps: ${HALF_CORNERS.join(", ")}`);
     }
     if (fields.TYPE !== undefined) {
-      if (keyword === "TERRACE") {
+      if (keyword === "TERRACE" && roomType === "CARPORT" && !mode.builtin) {
+        parser.error("PLOT_LINE_IN_BUILDING", "A carport stands on the plot, so it is a line of the plot spec, a file of its own that starts with PLOT: CARPORT NAME=Carport SIZE=[3m,5.5m] AT=(x,y) ENTRANCE=BOTTOM, or FROM=House_BOTTOM_RIGHT to keep it beside the house. Leave it out of the building plan, or make this an open terrace by removing TYPE.", keywordToken);
+      } else if (keyword === "TERRACE") {
         if (!roomType || !(TERRACE_TYPES as readonly string[]).includes(roomType)) invalid("TYPE", `${TERRACE_TYPES.join(", ")}, or omitted for an open terrace`);
       } else if (!roomType || !(ROOM_TYPES as readonly string[]).includes(roomType)) invalid("TYPE", `one of ${ROOM_TYPES.join(", ")}`);
     }
@@ -772,100 +874,6 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       inferred,
       location
     };
-  }
-
-  if (keyword === "PLAN") {
-    missing("NAME");
-    missing("HASH");
-    missing("X");
-    missing("Y");
-    const name = stringValue(fields.NAME);
-    const hash = stringValue(fields.HASH);
-    const x = lineRef(fields.X);
-    const y = lineRef(fields.Y);
-    if (fields.NAME !== undefined && !name) invalid("NAME", "a nonempty string");
-    if (fields.HASH !== undefined && !PLAN_HASH.test(hash ?? "")) {
-      invalid("HASH", "the placed plan's hash, as plandl hash prints it: 44 letters and digits, such as HASH=5Kd3NBUAdUnhyzenEwVLy9pBKxSwXvE9FMPyEfEApjX9");
-    }
-    if (fields.X !== undefined && !x) invalid("X", "one grid line, an index or a GRIDLINE's NAME: the line the placed plan's outer left side lies on");
-    if (fields.Y !== undefined && !y) invalid("Y", "one grid line, an index or a GRIDLINE's NAME: the line the placed plan's outer bottom side lies on");
-    const rotate = scalar(fields.ROTATE);
-    if (fields.ROTATE !== undefined && (!rotate || rotate.unit !== undefined || ![0, 90, 180, 270].includes(rotate.value))) {
-      invalid("ROTATE", "0, 90, 180 or 270: the quarter turn clockwise, in degrees");
-    }
-    const mirror = stringValue(fields.MIRROR);
-    if (fields.MIRROR !== undefined && mirror !== "TRUE" && mirror !== "FALSE") invalid("MIRROR", "TRUE or FALSE: TRUE flips the placed plan left to right, before ROTATE turns it");
-    if (diagnostics.length > initialDiagnostics) return null;
-    noteQuotedName(name!);
-    return {
-      kind: "plan",
-      name: name!,
-      ...labelled,
-      hash: hash!,
-      x: x!,
-      y: y!,
-      rotate: (rotate?.value ?? 0) as PlanRotation,
-      ...(mirror === "TRUE" ? { mirror: true } : {}),
-      inferred,
-      location
-    };
-  }
-
-  if (keyword === "PLOT" || keyword === "WALKWAY") {
-    if (keyword === "PLOT") missing("NAME");
-    missing("X");
-    missing("Y");
-    const name = stringValue(fields.NAME);
-    const x = lineRefArray(fields.X);
-    const y = lineRefArray(fields.Y);
-    if (fields.NAME !== undefined && !name) invalid("NAME", "a nonempty string");
-    if (x?.length !== 2) invalid("X", "an array of two grid lines, each an index or a GRIDLINE's NAME");
-    if (y?.length !== 2) invalid("Y", "an array of two grid lines, each an index or a GRIDLINE's NAME");
-    // FENCE=SOLID|OPEN: a board fence (the default) or a see-through one, on every side; FENCE_BOTTOM=OPEN and the
-    // like for one side, over FENCE.
-    const fenceType = (field: string): FenceType | undefined => {
-      if (keyword !== "PLOT" || fields[field] === undefined) return undefined;
-      const value = stringValue(fields[field]);
-      if (value && (FENCE_TYPES as readonly string[]).includes(value)) return value as FenceType;
-      invalid(field, `${FENCE_TYPES.join(" or ")}: SOLID is a close-boarded fence (the default), OPEN a see-through one of rails, pickets or mesh, such as ${field}=OPEN`);
-      return undefined;
-    };
-    const fence = fenceType("FENCE");
-    const fenceSides: Partial<Record<WallSide, FenceType>> = {};
-    for (const field of FENCE_SIDES) {
-      const type = fenceType(field);
-      if (type) fenceSides[field.slice("FENCE_".length) as WallSide] = type;
-    }
-    if (diagnostics.length > initialDiagnostics) return null;
-    if (keyword === "PLOT") {
-      noteQuotedName(name!);
-      return {
-        kind: "plot",
-        name: name!,
-        ...labelled,
-        x: x as [GridLineRef, GridLineRef],
-        y: y as [GridLineRef, GridLineRef],
-        ...(fence ? { fence } : {}),
-        ...(Object.keys(fenceSides).length > 0 ? { fenceSides } : {}),
-        inferred,
-        location
-      };
-    }
-    return { kind: "walkway", ...(name ? { name } : {}), x: x as [GridLineRef, GridLineRef], y: y as [GridLineRef, GridLineRef], inferred, location };
-  }
-
-  if (keyword === "GATE") {
-    missing("WALL");
-    missing("OFFSET");
-    missing("WIDTH");
-    const wall = stringValue(fields.WALL);
-    const offset = scalar(fields.OFFSET);
-    const width = scalar(fields.WIDTH);
-    if (fields.WALL !== undefined && !wall) invalid("WALL", "a fence side such as Garden_BOTTOM");
-    if (fields.OFFSET !== undefined && !offset) invalid("OFFSET", "a length");
-    if (fields.WIDTH !== undefined && !width) invalid("WIDTH", "a length");
-    if (diagnostics.length > initialDiagnostics) return null;
-    return { kind: "gate", wall: wall!, offset: offset!, width: width!, inferred, location };
   }
 
   if (keyword === "DEFAULT") {
@@ -1231,8 +1239,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
 }
 
 /** One line as a plan line: its definition, or null with the line's errors in diagnostics. For changesets (changes.ts). */
-export function parseLine(line: string, lineNumber: number, diagnostics: Diagnostic[]): Definition | GroupDefinition | null {
-  return parseDefinition(line, lineNumber, diagnostics);
+export function parseLine(line: string, lineNumber: number, diagnostics: Diagnostic[], plot = false): Definition | GroupDefinition | null {
+  return parseDefinition(line, lineNumber, diagnostics, { plot });
 }
 
 /** A line read loosely, without its command's rules: the bare words before the first KEY=, and its written parameters. */
@@ -1276,6 +1284,215 @@ export function readLineWords(line: string, lineNumber: number, diagnostics: Dia
     fields[field] = value;
   }
   return diagnostics.length > initial ? undefined : { words, fields };
+}
+
+/** What parseDefinition has read of a line, for the plot spec's lines. */
+interface LineContext {
+  fields: Fields;
+  inferred: InferredProperties;
+  location: SourceLocation;
+  keywordToken: Token;
+  parser: LineParser;
+  diagnostics: Diagnostic[];
+  initialDiagnostics: number;
+  missing: (field: string) => boolean;
+  invalid: (field: string, expected: string) => void;
+  labelled: { label?: string };
+  noteQuotedName: (name: string) => void;
+}
+
+const SIDES = ["TOP", "BOTTOM", "LEFT", "RIGHT"];
+
+/** A line of a plot spec. */
+function plotDefinition(keyword: string, context: LineContext): Definition | null {
+  const { fields, inferred, location, keywordToken, parser, diagnostics, initialDiagnostics, missing, invalid, labelled, noteQuotedName } = context;
+  const failed = (): boolean => diagnostics.length > initialDiagnostics;
+  const name = stringValue(fields.NAME);
+  if (fields.NAME !== undefined && !name) invalid("NAME", "a name, such as NAME=House");
+  const fence = (field: string): FenceType | undefined => {
+    const value = stringValue(fields[field]);
+    if (fields[field] === undefined) return undefined;
+    if (value && (FENCE_TYPES as readonly string[]).includes(value)) return value as FenceType;
+    invalid(field, `${FENCE_TYPES.join(" or ")}: SOLID is a close-boarded fence (the default), OPEN a see-through one of rails, pickets or mesh`);
+    return undefined;
+  };
+  const beyondOf = (): BeyondType | undefined => {
+    const value = stringValue(fields.BEYOND);
+    if (fields.BEYOND === undefined) return undefined;
+    if (value && (BEYOND_TYPES as readonly string[]).includes(value)) return value as BeyondType;
+    const meant = value ? BEYOND_SYNONYMS[value] : undefined;
+    const hint = meant ? ` Write BEYOND=${meant}.` : "";
+    invalid("BEYOND", `${BEYOND_TYPES.join(", ")}: what lies past the fence, a road, a footpath for people on foot, a field, a forest or a neighbour's plot.${hint}`);
+    return undefined;
+  };
+  const edgeOf = (): Scalar | undefined => {
+    missing("EDGE");
+    const edge = scalar(fields.EDGE);
+    if (fields.EDGE !== undefined && (!edge || edge.unit !== undefined || !Number.isInteger(edge.value) || edge.value < 1)) {
+      invalid("EDGE", "an edge of the plot, counted from 1: edge 1 runs from the plot's first corner to its second");
+      return undefined;
+    }
+    return edge;
+  };
+
+  if (keyword === "PLOT") {
+    missing("NAME");
+    missing("POINTS");
+    const points = pointArray(fields.POINTS);
+    if (fields.POINTS !== undefined && (!points || points.length < 3)) invalid("POINTS", "at least three corners in brackets, in order round the plot, such as POINTS=[(0m,0m),(30m,0m),(30m,25m),(0m,25m)]");
+    const fenceType = fence("FENCE");
+    const beyond = beyondOf();
+    if (failed()) return null;
+    noteQuotedName(name!);
+    return { kind: "plot", name: name!, ...labelled, points: points!, ...(fenceType ? { fence: fenceType } : {}), ...(beyond ? { beyond } : {}), inferred, location };
+  }
+
+  if (keyword === "FENCE") {
+    const edge = edgeOf();
+    const type = fence("TYPE");
+    const beyond = beyondOf();
+    if (fields.TYPE === undefined && fields.BEYOND === undefined) parser.error("MISSING_PARAMETER", "FENCE says what the fence along an edge is, TYPE=SOLID|OPEN, or what lies past it, BEYOND=ROAD and the like: write one of them.", keywordToken);
+    if (failed()) return null;
+    return { kind: "fence", edge: edge!, ...(type ? { type } : {}), ...(beyond ? { beyond } : {}), location };
+  }
+
+  if (keyword === "GATE") {
+    const edge = edgeOf();
+    const offset = scalar(fields.OFFSET);
+    const width = scalar(fields.WIDTH);
+    if (fields.OFFSET !== undefined && !offset) invalid("OFFSET", "a length along the edge from its first corner");
+    if (fields.WIDTH !== undefined && !width) invalid("WIDTH", "a length");
+    if (fields.OFFSET === undefined && !name) parser.error("MISSING_PARAMETER", "A GATE without OFFSET stands where its path meets the fence, so it needs a NAME for a PATH to start from: GATE NAME=Front EDGE=1, and PATH FROM=Front TO=House. Or fix it along the edge with OFFSET.", keywordToken);
+    if (failed()) return null;
+    return { kind: "gate", ...(name ? { name } : {}), edge: edge!, ...(offset ? { offset } : {}), ...(width ? { width } : {}), inferred, location };
+  }
+
+  if (keyword === "SOCKET" || keyword === "CARPORT" || keyword === "POOL") {
+    missing("NAME");
+    missing("SIZE");
+    missing("AT");
+    const size = scalarArray(fields.SIZE);
+    if (fields.SIZE !== undefined && size?.length !== 2) invalid("SIZE", `two lengths, its width along X and its depth along Y, such as SIZE=[${keyword === "SOCKET" ? "10m,10m" : keyword === "CARPORT" ? "3m,5.5m" : "8m,4m"}]`);
+    const at = point(fields.AT);
+    if (fields.AT !== undefined && !at) invalid("AT", "a point in brackets, x then y, such as AT=(8m,6m)");
+    const from = stringValue(fields.FROM);
+    if (fields.FROM !== undefined && !/_(BOTTOM_LEFT|BOTTOM_RIGHT|TOP_LEFT|TOP_RIGHT)$/.test(from ?? "")) {
+      invalid("FROM", "a corner of another socket, carport or pool, such as FROM=House_BOTTOM_RIGHT: AT is then measured from that corner");
+    }
+    const anchor = stringValue(fields.ANCHOR);
+    if (fields.ANCHOR !== undefined && !(HALF_CORNERS as readonly string[]).includes(anchor ?? "")) {
+      invalid("ANCHOR", `${HALF_CORNERS.join(", ")}: the corner that lies at AT and stays there whatever size the building is`);
+    }
+    const entrance = stringValue(fields.ENTRANCE);
+    if (fields.ENTRANCE !== undefined && !SIDES.includes(entrance ?? "")) invalid("ENTRANCE", `TOP, BOTTOM, LEFT or RIGHT: the side the way in is on${compassHint(entrance)}`);
+    const entranceOffset = scalar(fields.ENTRANCE_OFFSET);
+    if (fields.ENTRANCE_OFFSET !== undefined && !entranceOffset) invalid("ENTRANCE_OFFSET", "a length along the entrance side from its low end");
+    if (fields.ENTRANCE_OFFSET !== undefined && fields.ENTRANCE === undefined) parser.error("MISSING_PARAMETER", `${keyword} ENTRANCE_OFFSET is measured along the side the way in is on: write ENTRANCE=BOTTOM or the like too.`, keywordToken);
+    const surround = scalar(fields.SURROUND);
+    if (fields.SURROUND !== undefined && !surround) invalid("SURROUND", "a length, the width of the paving all round it, such as SURROUND=1m");
+    const hash = stringValue(fields.HASH);
+    if (fields.HASH !== undefined && !PLAN_HASH.test(hash ?? "")) {
+      invalid("HASH", "the hash of the plan plugged in, as plandl hash prints it: 44 letters and digits, such as HASH=5Kd3NBUAdUnhyzenEwVLy9pBKxSwXvE9FMPyEfEApjX9");
+    }
+    const rotate = scalar(fields.ROTATE);
+    if (fields.ROTATE !== undefined && (!rotate || rotate.unit !== undefined || ![0, 90, 180, 270].includes(rotate.value))) {
+      invalid("ROTATE", "0, 90, 180 or 270: the quarter turn clockwise, in degrees");
+    }
+    const mirror = stringValue(fields.MIRROR);
+    if (fields.MIRROR !== undefined && mirror !== "TRUE" && mirror !== "FALSE") invalid("MIRROR", "TRUE or FALSE: TRUE flips the plan plugged in left to right, before ROTATE turns it");
+    const steps = stringValue(fields.STEPS);
+    if (fields.STEPS !== undefined && steps !== "START" && steps !== "END") invalid("STEPS", "START or END: the end of the pool with the entry steps, its left end or its right one");
+    const deck = scalar(fields.DECK);
+    if (fields.DECK !== undefined && !deck) invalid("DECK", "a length, the paving round the water, such as DECK=1.2m");
+    if (failed()) return null;
+    noteQuotedName(name!);
+    return {
+      kind: "socket",
+      socketType: keyword as SocketType,
+      name: name!,
+      ...labelled,
+      size: size as [Scalar, Scalar],
+      at: at!,
+      ...(from ? { from } : {}),
+      anchor: (anchor ?? "BOTTOM_LEFT") as HalfCorner,
+      ...(entrance ? { entrance: entrance as WallSide } : {}),
+      ...(entranceOffset ? { entranceOffset } : {}),
+      ...(surround ? { surround } : {}),
+      ...(hash ? { hash } : {}),
+      rotate: (rotate?.value ?? 0) as PlanRotation,
+      ...(mirror === "TRUE" ? { mirror: true } : {}),
+      ...(steps === "START" || steps === "END" ? { steps } : {}),
+      ...(deck ? { deck } : {}),
+      inferred,
+      location
+    };
+  }
+
+  if (keyword === "PATH") {
+    missing("FROM");
+    missing("TO");
+    const from = stringValue(fields.FROM);
+    const to = stringValue(fields.TO);
+    if (fields.FROM !== undefined && !from) invalid("FROM", "the NAME of a gate or a socket, where the path starts");
+    if (fields.TO !== undefined && !to) invalid("TO", "the NAME of a socket or a gate, where the path leads");
+    const width = scalar(fields.WIDTH);
+    if (fields.WIDTH !== undefined && !width) invalid("WIDTH", "a length, such as WIDTH=1.2m");
+    if (failed()) return null;
+    return { kind: "path", ...(name ? { name } : {}), from: from!, to: to!, ...(width ? { width } : {}), inferred, location };
+  }
+
+  // Plants and garden furniture: AT, or WALL with OFFSET.
+  missing("WIDTH");
+  const at = point(fields.AT);
+  if (fields.AT !== undefined && !at) invalid("AT", "a point in brackets, x then y, such as AT=(6m,20m): the middle of it");
+  const wall = stringValue(fields.WALL);
+  if (fields.WALL !== undefined && !wall) invalid("WALL", "an edge of the plot (WALL=EDGE2), a side of a socket (WALL=House_LEFT) or a side of a path (WALL=Walk_LEFT)");
+  if (keyword === "TREE") missing("AT");
+  else if (fields.AT === undefined && fields.WALL === undefined) {
+    parser.error("MISSING_PARAMETER", `${keyword} needs a place: AT=(x,y), its middle, or WALL=EDGE2, WALL=House_LEFT or WALL=Walk_LEFT with OFFSET along it and PADDING out from it.`, keywordToken);
+  } else if (fields.AT !== undefined && fields.WALL !== undefined) {
+    parser.error("CONFLICTING_PARAMETERS", `${keyword} stands either AT a point or along a WALL, not both: remove AT or WALL.`, keywordToken);
+  } else if (fields.WALL !== undefined) missing("OFFSET");
+  if (fields.AT !== undefined && (fields.OFFSET !== undefined || fields.PADDING !== undefined)) {
+    parser.error("CONFLICTING_PARAMETERS", `${keyword} AT=(x,y) is its middle, so it takes no OFFSET or PADDING, which place it along a WALL. Remove them.`, keywordToken);
+  }
+  const offset = scalar(fields.OFFSET);
+  const padding = scalar(fields.PADDING);
+  const width = scalar(fields.WIDTH);
+  const depth = scalar(fields.DEPTH);
+  if (fields.OFFSET !== undefined && !offset) invalid("OFFSET", "a length");
+  if (fields.PADDING !== undefined && !padding) invalid("PADDING", "a length");
+  if (fields.WIDTH !== undefined && !width) invalid("WIDTH", "a length");
+  if (fields.DEPTH !== undefined && !depth) invalid("DEPTH", "a length");
+  const plantType = stringValue(fields.TYPE);
+  if (fields.TYPE !== undefined) {
+    const types: readonly string[] = keyword === "TREE" ? TREE_TYPES : BUSH_TYPES;
+    if (!plantType || !types.includes(plantType)) {
+      const named = keyword === "TREE" ? TREE_NAMES[plantType ?? ""] : BUSH_NAMES[plantType ?? ""];
+      const hint = named ? ` Write TYPE=${named} for ${article(plantType!.toLowerCase())}.` : didYouMean(plantType ?? "", types);
+      parser.error("INVALID_PARAMETER", `${keyword} TYPE must be ${types.slice(0, -1).join(", ")} or ${types.at(-1)}; ${types[0]} is the default.${hint}`, keywordToken);
+    }
+  }
+  const faces = ["FRONT", "BACK", "START", "END"];
+  const chairs = fields.CHAIRS === undefined ? undefined : typeof fields.CHAIRS === "string" ? [fields.CHAIRS] : stringArray(fields.CHAIRS);
+  if (fields.CHAIRS !== undefined && (!chairs || chairs.some((side) => !faces.includes(side)) || new Set(chairs).size !== chairs.length)) {
+    invalid("CHAIRS", "a list of the sides with chairs, each once: FRONT, BACK, START, END, or [] for none");
+  }
+  if (failed()) return null;
+  return {
+    kind: "land",
+    furnitureType: keyword as FurnitureType,
+    ...(at ? { at } : {}),
+    ...(wall ? { wall } : {}),
+    ...(offset ? { offset } : {}),
+    ...(padding ? { padding } : {}),
+    width: width!,
+    ...(depth ? { depth } : {}),
+    ...(plantType && plantType !== "DECIDUOUS" ? { plantType: plantType as PlantType } : {}),
+    ...(chairs ? { chairs: chairs as FurnitureFace[] } : {}),
+    inferred,
+    location
+  };
 }
 
 const VERSION_LINE = /^\s*VERSION(?=[\s#]|$)/;
@@ -1328,7 +1545,17 @@ function parseVersion(line: string, lineNumber: number, diagnostics: Diagnostic[
   return { value: raw, location };
 }
 
-export function parsePlan(source: string): ParseResult {
+/** The first word of a line, past any INFER. */
+function firstWord(line: string): string {
+  return /^\s*(?:INFER\s+)?([A-Za-z_][A-Za-z0-9_]*)/.exec(line)?.[1] ?? "";
+}
+
+export interface ParseOptions {
+  /** For the plans core writes itself (a plot's carport or pool): lines a building plan may not hold are read. */
+  builtin?: boolean;
+}
+
+export function parsePlan(source: string, options: ParseOptions = {}): ParseResult {
   const diagnostics: Diagnostic[] = [];
   const definitions: Definition[] = [];
   const groups: GroupDefinition[] = [];
@@ -1338,6 +1565,7 @@ export function parsePlan(source: string): ParseResult {
   let versionLine: number | undefined;
   // The first line that is not a comment, a blank line or VERSION.
   let content: number | undefined;
+  let mode: ReadMode | undefined;
   lines.forEach((line, index) => {
     if (!line.trim() || line.trimStart().startsWith("#")) return;
     const lineNumber = index + 1;
@@ -1356,8 +1584,10 @@ export function parsePlan(source: string): ParseResult {
       return;
     }
     content ??= lineNumber;
+    // A file whose first line is PLOT is a plot spec; any other is a building plan.
+    mode ??= { plot: firstWord(line) === "PLOT", ...(options.builtin ? { builtin: true } : {}) };
     const tag: OptionTag = {};
-    const definition = parseDefinition(line, lineNumber, diagnostics, tag);
+    const definition = parseDefinition(line, lineNumber, diagnostics, mode, tag);
     if (definition?.kind === "group") groups.push(definition);
     else if (definition) definitions.push(Object.assign(definition, tag));
   });
@@ -1369,6 +1599,6 @@ export function parsePlan(source: string): ParseResult {
       location: { line: content, column: 1 }
     });
   }
-  const document: PlanDocument = { ...(version ? { version } : {}), definitions, ...(groups.length > 0 ? { groups } : {}) };
+  const document: PlanDocument = { ...(version ? { version } : {}), ...(mode?.plot ? { plot: true as const } : {}), definitions, ...(groups.length > 0 ? { groups } : {}) };
   return { document, diagnostics };
 }

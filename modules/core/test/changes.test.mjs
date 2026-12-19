@@ -99,7 +99,7 @@ test("a DELETE that picks out nothing lists the lines it might have meant", () =
   assert.deepEqual(codes(missing), ["CHANGE_NOT_FOUND@1"]);
   assert.match(missing.diagnostics[0].message, /Its SINK lines in Bath: line 24 \(SINK WALL=Bath_RIGHT OFFSET=1\.2m WIDTH=600mm\)/);
   assert.match(apply(CORE_EXAMPLE, "DELETE TABLE").diagnostics[0].message, /the plan has no TABLE line/);
-  assert.match(apply(CORE_EXAMPLE, "DELETE BED IN=Bedrom").diagnostics[0].message, /IN=Bedrom names no storey, room or plot of the plan\. Did you mean Bedroom\?/);
+  assert.match(apply(CORE_EXAMPLE, "DELETE BED IN=Bedrom").diagnostics[0].message, /IN=Bedrom names no storey or room of the plan\. Did you mean Bedroom\?/);
   assert.match(apply(CORE_EXAMPLE, "DELETE COUCH IN=Living").diagnostics[0].message, /COUCH is not a command/);
 });
 

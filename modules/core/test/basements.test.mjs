@@ -121,8 +121,3 @@ test("a ground storey over a basement stands on the ground, and a basement bedro
   const bedroom = resolve(house().replace("ROOM NAME=Store X=[0,1] Y=[0,3]", "ROOM NAME=Store TYPE=BEDROOM X=[0,1] Y=[0,3]\nBED WALL=Store_TOP OFFSET=1m WIDTH=1.4m"));
   assert.match(messages(bedroom, "NO_WINDOW")[0], /in the basement it gets a window well outside\. A bedroom below the ground needs one most: with its well, it is the way out in a fire\./);
 });
-
-test("the plot is on the ground storey, not the basement", () => {
-  const plan = resolve(house({ below: ["PLOT NAME=Garden X=[0,2] Y=[0,3]"] }));
-  assert.match(messages(plan, "PLOT_NOT_ON_FIRST_STOREY")[0], /Move this line under STOREY NAME=Ground/);
-});

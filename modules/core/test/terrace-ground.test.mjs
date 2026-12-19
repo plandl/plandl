@@ -1,6 +1,6 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — a terrace's or carport's ground reaches past its
 // grid lines as the outer walls do, stops at a house wall's outer face, and stays on a grid line it shares with
-// another terrace or a walkway.
+// another terrace.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parsePlan } from "@plandl/core/internal";
@@ -8,8 +8,9 @@ import { resolvePlan } from "@plandl/core/internal";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 
+/** A carport is a plot's now, written by core as a plan of its own: builtin reads its TYPE=CARPORT. */
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parsePlan(source, { builtin: true });
   const resolved = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(resolved.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
   return resolved;
@@ -101,25 +102,6 @@ test("an L of merged terraces: the members tile its ground, the inside corner on
   assert.equal(total, 6700 * 3700 + 3700 * 3000);
   assert.ok(edges(resolved, "Deck").some((edge) => edge[4] === "MEMBER"));
   assert.equal(space(resolved, "Deck").area, total);
-});
-
-test("a terrace meets a walkway on their grid line; the walkway keeps to its grid lines", () => {
-  const resolved = resolve(plan(
-    "GRID LINES_X=[3m,6m,9m] LINES_Y=[2m,5m,8m]",
-    "PLOT NAME=Garden X=[0,3] Y=[0,3]",
-    "TERRACE NAME=Patio X=[0,3] Y=[1,2]",
-    "WALKWAY NAME=Path X=[1,2] Y=[0,1]"
-  ));
-  // Its bottom edge reaches 350mm down beside the path, and stays on Y 2m along it.
-  assert.deepEqual(corners(resolved, "Patio"), [[[0, 1650], [3000, 1650], [3000, 2000], [6000, 2000], [6000, 1650], [9000, 1650], [9000, 5350], [0, 5350]]]);
-  assert.ok(edges(resolved, "Patio").some((edge) => edge[4] === "WALKWAY" && edge[1] === 2000));
-  assert.deepEqual(resolved.walkways[0].bounds, box(3000, 0, 6000, 2000));
-  assert.equal(resolved.walkways[0].outline, undefined);
-});
-
-test("nothing reaches past the plot's fence", () => {
-  const resolved = resolve(plan("GRID LINES_X=[3m,6m] LINES_Y=[3m]", "PLOT NAME=Garden X=[0,2] Y=[0,1]", "TERRACE NAME=Patio X=[0,1] Y=[0,1]"));
-  assert.deepEqual(bounds(resolved, "Patio"), box(0, 0, 3350, 3000));
 });
 
 test("beside the open half of a half room it stays on the grid line, and that edge is open", () => {

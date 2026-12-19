@@ -6,7 +6,7 @@ import { orientSource, parsePlan, resolvePlan } from "@plandl/core/internal";
 
 const GRID = "GRID LINES_X=[4m,8m] LINES_Y=[4m,8m]";
 function resolve(...lines) {
-  const parsed = parsePlan(["VERSION 1.0", ...lines].join("\n") + "\n");
+  const parsed = parsePlan(["VERSION 1.0", ...lines].join("\n") + "\n", { builtin: true });
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(plan.diagnostics.filter((entry) => entry.severity === "error"), []);
   return plan;
@@ -95,18 +95,6 @@ test("two terraces side by side, merged or not: centred between them, flush with
   assert.deepEqual(ell.columns.map(box), [[4025, 4275, 4100, 4350]]);
 });
 
-test("where the ground keeps to its grid line, so does the column: at a walkway and at the plot's fence", () => {
-  const yard = ["GRID LINES_X=[2m,4m,6m,8m] LINES_Y=[2m,5m,9m]", "BEARING X=[2]", "ROOM NAME=House X=[0,4] Y=[2,3]", "TERRACE NAME=Deck X=[0,4] Y=[1,2]", "PLOT NAME=Garden X=[0,4] Y=[0,3]"];
-  const at = (...lines) => boxes(...yard, ...lines, "COLUMN X=2 Y=1")[0].slice(2);
-  assert.deepEqual(at(), [1650, 1900]);
-  assert.deepEqual(at("WALKWAY X=[1,3] Y=[0,1]"), [2000, 2250]);
-  // A walkway on one side only: the ground beside it still reaches out.
-  assert.deepEqual(at("WALKWAY X=[2,3] Y=[0,1]"), [1650, 1900]);
-  const fenced = resolve("GRID LINES_X=[4m,8m] LINES_Y=[3m,7m]", "BEARING X=[1]", "ROOM NAME=House X=[0,2] Y=[1,2]", "TERRACE NAME=Deck X=[0,2] Y=[0,1]", "PLOT NAME=Garden X=[0,2] Y=[0,2]", "COLUMN X=1 Y=0");
-  assert.equal(fenced.terraces[0].outline.bounds.minY, 0);
-  assert.deepEqual(box(fenced.columns[0]).slice(2), [0, 250]);
-});
-
 test("a diagonal wall moves nothing: the straight walls at the crossing decide", () => {
   // Its right-angle corner is an outside corner. Its other end on X line 0 has only the LEFT wall, so it is centred on Y.
   assert.deepEqual(boxes("GRID LINES_X=[4m,8m] LINES_Y=[4m]", "BEARING X=[0]", "ROOM NAME=A X=[0,1] Y=[0,1] HALF=BOTTOM_LEFT", "COLUMN X=0 Y=0", "COLUMN X=0 Y=1"), [[-275, -25, -350, -100], [-275, -25, 3875, 4125]]);
@@ -118,13 +106,6 @@ test("DEFAULT thicknesses move the outer face", () => {
   const thick = ["DEFAULT INNER_THICKNESS=120mm BEARING_THICKNESS=300mm OUTER_THICKNESS=500mm", "ROOM NAME=A X=[0,2] Y=[0,2]"];
   assert.deepEqual(boxes(GRID, ...thick, "BEARING Y=[1]", "COLUMN X=0 Y=1"), [[-440, -190, 3875, 4125]]);
   assert.deepEqual(boxes(GRID, ...thick, "BEARING X=[0]", "COLUMN X=0 Y=1"), [[-350, -100, 3875, 4125]]);
-});
-
-test("a site's terraces keep to their grid lines, and so does a column on their edge", () => {
-  const parsed = parsePlan(`VERSION 1.0\nGRID LINES_X=[4m,8m,30m] LINES_Y=[4m,20m]\nBEARING X=[1]\nTERRACE NAME=Deck X=[0,2] Y=[0,1]\nCOLUMN X=1 Y=0\nPLAN NAME=House HASH=${"1".repeat(43)} X=2 Y=1\n`);
-  const plan = resolvePlan(parsed.document, parsed.diagnostics);
-  assert.deepEqual(plan.terraces[0].outline.bounds, { minX: 0, minY: 0, maxX: 8000, maxY: 4000 });
-  assert.deepEqual(box(plan.columns[0]), [3875, 4125, 0, 250]);
 });
 
 test("each storey decides for itself, and columns stack by their crossing", () => {

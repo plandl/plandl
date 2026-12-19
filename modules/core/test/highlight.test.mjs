@@ -50,7 +50,9 @@ test("a wall is a name and a side, whatever the name looks like", () => {
 test("a command is a keyword only where it starts the line; a plan's hash is read whole", () => {
   assert.deepEqual(pairs("  DOOR OPENING=INWARD"), ["keyword:DOOR", "attribute:OPENING=", "constant:INWARD"]);
   assert.deepEqual(pairs("ROOM NAME=Pool"), ["keyword:ROOM", "attribute:NAME=", "name:Pool"]);
-  assert.deepEqual(pairs("PLAN HASH=5Kd3qZ X=[0,1]").slice(0, 3), ["keyword:PLAN", "attribute:HASH=", "hash:5Kd3qZ"]);
+  assert.deepEqual(pairs("SOCKET HASH=5Kd3qZ AT=(1m,2m)"), ["keyword:SOCKET", "attribute:HASH=", "hash:5Kd3qZ", "attribute:AT=", "range:(1m,2m)"]);
+  assert.deepEqual(pairs("PLOT POINTS=[(0m,0m),(20m,-1.5m)] BEYOND=ROAD"), ["keyword:PLOT", "attribute:POINTS=", "punctuation:[", "range:(0m,0m)", "punctuation:,", "range:(20m,-1.5m)", "punctuation:]", "attribute:BEYOND=", "constant:ROAD"]);
+  assert.deepEqual(pairs("PLAN HASH=5Kd3qZ X=[0,1]").slice(0, 3), ["name:PLAN", "attribute:HASH=", "hash:5Kd3qZ"]);
   for (const command of COMMANDS) {
     const [first] = tokenizePlandl(`${command} X=[0,1]`);
     assert.deepEqual(first, { kind: FURNITURE_TYPES.includes(command) ? "furniture" : "keyword", text: command });

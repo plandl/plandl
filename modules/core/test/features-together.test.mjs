@@ -1,5 +1,5 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — named grid lines, options and changesets on one plan:
-// checking, changing, turning, inferring, placing on a site, highlighting, and where diagnostics point.
+// checking, changing, turning, inferring, plugging into a plot spec's socket, highlighting, and where diagnostics point.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -192,21 +192,18 @@ test("infer writes the facts of a plan with GRIDLINE lines and options, checks c
   assert.equal(infer(inferred), inferred);
 });
 
-test("a site places a house with GRIDLINE lines and options at its own named lines, turned and mirrored, as the house's defaults pick it", () => {
+test("a plot spec plugs in a house with GRIDLINE lines and options, turned and mirrored, as the house's defaults pick it", () => {
   const hash = hashOf(withPorch);
   const library = new Map([[hash, { source: withPorch, origin: "houses/split.plandl" }]]);
   const site = [
     "VERSION 1.0",
-    "GRID LINES_X=[15m,30m] LINES_Y=[20m]",
-    "GRIDLINE NAME=Lot X=2m",
-    "GRIDLINE NAME=Front Y=3m",
-    "GRIDLINE NAME=Back Y=12m",
-    `PLAN NAME=Home LABEL="Split house" HASH=${hash} X=Lot Y=Front`,
-    `PLAN NAME=Turned HASH=${hash} X=1 Y=Back ROTATE=90 MIRROR=TRUE`,
+    "PLOT NAME=Lot POINTS=[(0m,0m),(30m,0m),(30m,22m),(0m,22m)]",
+    `SOCKET NAME=Home LABEL="Split house" SIZE=[8m,8m] AT=(2m,3m) HASH=${hash}`,
+    `SOCKET NAME=Turned SIZE=[8m,8m] AT=(15m,12m) ROTATE=90 MIRROR=TRUE HASH=${hash}`,
     ""
   ].join("\n");
-  const { plan } = resolveSource(site, (hash) => library.get(hash) ?? { missing: "in the test library" });
-  assert.deepEqual(plan.diagnostics, []);
+  const { plan } = resolveSource(site, (hash) => (hash ? library.get(hash) ?? { missing: "in the test library" } : undefined));
+  assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
   const [home, turned] = plan.plans;
   assert.deepEqual([home.bounds.minX, home.bounds.minY, turned.bounds.minX, turned.bounds.minY], [2000, 3000, 15000, 12000]);
   for (const placed of [home, turned]) {
@@ -216,10 +213,10 @@ test("a site places a house with GRIDLINE lines and options at its own named lin
   }
   assert.deepEqual(areas(home.plan), areas(resolve(withPorch)));
   assert.deepEqual(areas(turned.plan), areas(resolve(withPorch)));
-  // The table of placed plans names the site's lines as the site writes them.
+  // The table of sockets names each building's file and turn.
   const table = roomTable(plan, "metric");
-  assert.match(table, /^Split house \(Home\) +houses\/split\.plandl +X=Lot Y=Front +- /m);
-  assert.match(table, /^Turned +houses\/split\.plandl +X=1 Y=Back +mirrored, 90° /m);
+  assert.match(table, /^Split house \(Home\) +SOCKET +houses\/split\.plandl /m);
+  assert.match(table, /^Turned +SOCKET +houses\/split\.plandl /m);
 });
 
 test("the highlighter reads changeset lines, GROUP and GRIDLINE as it reads plan lines", () => {

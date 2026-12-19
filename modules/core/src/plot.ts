@@ -1,0 +1,930 @@
+import { BARBECUE_HOUSE_DISTANCE, DEFAULT_WALLS, DRIVEWAY_GATE_MIN_WIDTH, FURNITURE_DEPTHS, POOL_DECK, ROUND_PLANTS, TREE_TRUNK, WALKWAY_MIN_WIDTH } from "./defaults.js";
+import { outerBounds } from "./compose.js";
+import type { ResolveOptions } from "./compose.js";
+import { openingInward } from "./half.js";
+import { didYouMean } from "./names.js";
+import { area, clipConvex, signedArea } from "./polygons.js";
+import { alongLine, boxOf, boxOverlap, boxPoints, convexInside, convexPieces, insidePolygon, lineLength, pathPolygons, routeCost, routePath, selfCrossing } from "./route.js";
+import type { Box, RouteEnd } from "./route.js";
+import { unionOutline } from "./skeleton.js";
+import { groundStorey, storeyPlan } from "./storeys.js";
+import type {
+  Corner,
+  Diagnostic,
+  FenceDefinition,
+  FurnitureType,
+  GateDefinition,
+  LandDefinition,
+  PathDefinition,
+  PlanDocument,
+  Point,
+  ResolvedFurniture,
+  ResolvedGate,
+  ResolvedPath,
+  ResolvedPlacement,
+  ResolvedPlan,
+  ResolvedPlot,
+  ResolvedPlotEdge,
+  ResolvedSocket,
+  Scalar,
+  SocketDefinition,
+  SourceLocation,
+  WallSide
+} from "./types.js";
+import { SPEC_VERSION } from "./version.js";
+// Late-bound: plot.ts and resolve.ts import each other, so these are used only inside functions.
+import { parsePlan } from "./parser/parser.js";
+import { resolvePlan } from "./resolve.js";
+
+// A plot spec: the land, a polygon with a fence round it, gates in the fence, sockets the buildings plug into, paths
+// routed between gates and the sockets' entrances, and the plants and garden furniture. Buildings are plans of their
+// own; a socket takes one by its hash (options.placed finds it) and takes its size and its front door from it, and the
+// sockets bound to it, the paths and what stands along them follow.
+
+const EPSILON = 1e-6;
+/** A path's width when its line gives none, mm; a drive to a carport is a car's gate wide. */
+export const PATH_WIDTH = 1200;
+
+type Bounds = Box;
+
+function report(diagnostics: Diagnostic[], code: string, message: string, location?: SourceLocation): void {
+  diagnostics.push({ code, message, severity: "error", location });
+}
+
+function warn(diagnostics: Diagnostic[], code: string, message: string, location?: SourceLocation): void {
+  diagnostics.push({ code, message, severity: "warning", location });
+}
+
+/** A length in mm: unitless is mm. */
+function mm(scalar: Scalar): number {
+  const factor = scalar.unit === "m" ? 1000 : scalar.unit === "cm" ? 10 : 1;
+  return scalar.value * factor;
+}
+
+function length(scalar: Scalar, label: string, diagnostics: Diagnostic[], allowZero = false): number {
+  if (scalar.unit === "sqm") {
+    report(diagnostics, "INVALID_UNIT", `${label} must be a length, not an area.`, scalar.location);
+    return 0;
+  }
+  const value = mm(scalar);
+  if (!Number.isFinite(value) || (allowZero ? value < 0 : value <= 0)) {
+    report(diagnostics, "INVALID_LENGTH", `${label} must be ${allowZero ? "zero or greater" : "greater than zero"}.`, scalar.location);
+    return 0;
+  }
+  return value;
+}
+
+/** A length as people write it: 12.5m, 900mm. */
+export function metres(value: number): string {
+  const rounded = Math.round(value);
+  return Math.abs(rounded) >= 1000 && rounded % 100 === 0 ? `${rounded / 1000}m` : `${rounded}mm`;
+}
+
+const pointText = (point: Point): string => `(${metres(point.x)},${metres(point.y)})`;
+const sizeText = (bounds: Bounds): string => `${metres(bounds.maxX - bounds.minX)} × ${metres(bounds.maxY - bounds.minY)}`;
+
+const SIDE_OUT: Record<WallSide, Point> = { BOTTOM: { x: 0, y: -1 }, TOP: { x: 0, y: 1 }, LEFT: { x: -1, y: 0 }, RIGHT: { x: 1, y: 0 } };
+const OPPOSITE: Record<WallSide, WallSide> = { BOTTOM: "TOP", TOP: "BOTTOM", LEFT: "RIGHT", RIGHT: "LEFT" };
+
+/** The side of a box a direction points out of. */
+function sideOf(out: Point): WallSide {
+  return Math.abs(out.x) > Math.abs(out.y) ? (out.x > 0 ? "RIGHT" : "LEFT") : out.y > 0 ? "TOP" : "BOTTOM";
+}
+
+/** The side a piece stands against, as the drawings read it: against a wall to its BOTTOM when it faces up. */
+function standingSide(inward: Point): WallSide {
+  return OPPOSITE[sideOf(inward)];
+}
+
+function cornerOf(bounds: Bounds, corner: Corner): Point {
+  return {
+    x: corner.endsWith("LEFT") ? bounds.minX : bounds.maxX,
+    y: corner.startsWith("BOTTOM") ? bounds.minY : bounds.maxY
+  };
+}
+
+/** A side of a box: from its low end (left or bottom) to its high end, and out of the box. */
+function sideLine(bounds: Bounds, side: WallSide): { start: Point; along: Point; length: number; out: Point } {
+  if (side === "BOTTOM") return { start: { x: bounds.minX, y: bounds.minY }, along: { x: 1, y: 0 }, length: bounds.maxX - bounds.minX, out: SIDE_OUT.BOTTOM };
+  if (side === "TOP") return { start: { x: bounds.minX, y: bounds.maxY }, along: { x: 1, y: 0 }, length: bounds.maxX - bounds.minX, out: SIDE_OUT.TOP };
+  if (side === "LEFT") return { start: { x: bounds.minX, y: bounds.minY }, along: { x: 0, y: 1 }, length: bounds.maxY - bounds.minY, out: SIDE_OUT.LEFT };
+  return { start: { x: bounds.maxX, y: bounds.minY }, along: { x: 0, y: 1 }, length: bounds.maxY - bounds.minY, out: SIDE_OUT.RIGHT };
+}
+
+/** The building a CARPORT or POOL line stands for: a plan core writes and resolves itself. */
+/**
+ * How far a lone terrace's ground reaches past its grid lines, mm: an outer wall's outside part. A carport's or pool's
+ * grid is this much smaller on every side, so its ground is SIZE.
+ */
+const GROUND_REACH = DEFAULT_WALLS.outerThickness - DEFAULT_WALLS.innerThickness / 2;
+/** The least side of a CARPORT or POOL socket, mm: its grid keeps a cell. */
+const BUILTIN_MIN = 2 * GROUND_REACH + 500;
+
+function builtinSource(definition: SocketDefinition, size: [number, number], deck: number): string {
+  const name = definition.name;
+  const grid = (length: number): string => `${Math.round(length - 2 * GROUND_REACH)}mm`;
+  if (definition.socketType === "CARPORT") {
+    // The car parks nose to the side away from its way in, in the middle.
+    const entry = definition.entrance ?? "BOTTOM";
+    const back = OPPOSITE[entry];
+    const across = back === "TOP" || back === "BOTTOM" ? size[0] : size[1];
+    const deep = back === "TOP" || back === "BOTTOM" ? size[1] : size[0];
+    const carDepth = Math.min(FURNITURE_DEPTHS.CAR, Math.max(1000, deep - 800));
+    return [
+      `VERSION ${SPEC_VERSION}`,
+      `GRID LINES_X=[${grid(size[0])}] LINES_Y=[${grid(size[1])}]`,
+      `TERRACE NAME=${name} TYPE=CARPORT X=[0,1] Y=[0,1]`,
+      across >= 1800 ? `CAR WALL=${name}_${back} OFFSET=${Math.round((across - 1800) / 2)}mm PADDING=${Math.round(Math.min(700, Math.max(0, deep - carDepth - 100)))}mm WIDTH=1800mm DEPTH=${Math.round(carDepth)}mm` : "",
+      ""
+    ].filter((line, index, lines) => line !== "" || index === lines.length - 1).join("\n");
+  }
+  return [
+    `VERSION ${SPEC_VERSION}`,
+    `GRID LINES_X=[${grid(size[0] + 2 * deck)}] LINES_Y=[${grid(size[1] + 2 * deck)}]`,
+    `TERRACE NAME=${name} X=[0,1] Y=[0,1]`,
+    `POOL WALL=${name}_BOTTOM OFFSET=${deck}mm PADDING=${deck}mm WIDTH=${size[0]}mm DEPTH=${size[1]}mm${definition.steps ? ` STEPS=${definition.steps}` : ""}`,
+    ""
+  ].join("\n");
+}
+
+/**
+ * The front door of a building plugged into a socket, in the plot's coordinates: of the doors from a room of its first
+ * storey to the outside or to a terrace, a hall's first, a garage's last; on the side ENTRANCE names, when two are as
+ * fitting. Undefined for a building without one.
+ */
+function frontDoor(plan: ResolvedPlan, offset: Point, bounds: Bounds, preferred: WallSide | undefined): { side: WallSide; point: Point } | undefined {
+  const storey = groundStorey(plan);
+  const part = storey ? storeyPlan(plan, storey.name) : plan;
+  const rooms = new Map(part.rooms.filter((room) => room.type === "ROOM").map((room) => [room.name, room]));
+  const terraces = new Set(part.terraces.map((terrace) => terrace.name));
+  const found: Array<{ side: WallSide; point: Point; rank: number; order: number }> = [];
+  part.openings.forEach((opening, order) => {
+    if (opening.type === "WINDOW") return;
+    const connection = part.connections.find((candidate) => candidate.location.line === opening.location.line && candidate.type === opening.type);
+    if (!connection) return;
+    const [one, other] = connection.rooms;
+    const indoor = rooms.get(one) ?? rooms.get(other);
+    const outdoor = [one, other].find((name) => name === "OUTSIDE" || terraces.has(name));
+    if (!indoor || !outdoor) return;
+    const inward = openingInward(opening);
+    const out = rooms.has(opening.room) || rooms.has(opening.component) ? { x: -inward.x, y: -inward.y } : inward;
+    const side = sideOf(out);
+    const middle = { x: (opening.start.x + opening.end.x) / 2 + offset.x, y: (opening.start.y + opening.end.y) / 2 + offset.y };
+    const line = sideLine(bounds, side);
+    const along = side === "BOTTOM" || side === "TOP" ? middle.x - line.start.x : middle.y - line.start.y;
+    const at = Math.max(0, Math.min(line.length, along));
+    const point = { x: line.start.x + line.along.x * at, y: line.start.y + line.along.y * at };
+    const rank = (indoor.roomType === "CIRCULATION" ? 2 : 0) + (opening.type === "OPENING" ? -2 : 0)
+      + (opening.overhead || indoor.roomType === "GARAGE" ? -8 : 0) + (outdoor === "OUTSIDE" ? 0 : -1) + (side === preferred ? 1 : 0);
+    found.push({ side, point, rank, order });
+  });
+  found.sort((a, b) => b.rank - a.rank || a.order - b.order);
+  return found[0];
+}
+
+/** Resolves a plot spec. */
+export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic[], options: ResolveOptions = {}): ResolvedPlan {
+  const diagnostics = [...parseDiagnostics];
+  const plan: ResolvedPlan = {
+    version: document.version?.value ?? SPEC_VERSION,
+    defaults: { ...DEFAULT_WALLS },
+    rooms: [],
+    terraces: [],
+    stairs: [],
+    voids: [],
+    walls: [],
+    furniture: [],
+    openings: [],
+    connections: [],
+    diagnostics
+  };
+  const definitions = document.definitions;
+  const plotDefinitions = definitions.filter((definition) => definition.kind === "plot");
+  for (const duplicate of plotDefinitions.slice(1)) {
+    report(diagnostics, "DUPLICATE_PLOT", `A plot spec has one PLOT, its first line, and ${plotDefinitions[0]!.name} is already defined on line ${plotDefinitions[0]!.location.line}. Each plot is a file of its own.`, duplicate.location);
+  }
+  const plotDefinition = plotDefinitions[0];
+  if (!plotDefinition || definitions[0] !== plotDefinition) {
+    if (!diagnostics.some((diagnostic) => diagnostic.severity === "error")) report(diagnostics, "PLOT_FIRST", "A plot spec starts with its PLOT line, after VERSION.", definitions[0]?.location);
+    return plan;
+  }
+
+  // The land: its corners, in order round it.
+  for (const [index, point] of plotDefinition.points.entries()) {
+    for (const scalar of [point.x, point.y]) {
+      if (scalar.unit === "sqm") report(diagnostics, "INVALID_UNIT", `PLOT POINTS corner ${index + 1} is two lengths, not areas.`, scalar.location);
+    }
+  }
+  const points = plotDefinition.points.map((point) => ({ x: mm(point.x), y: mm(point.y) }));
+  const where = `PLOT ${plotDefinition.name}`;
+  const negative = points.findIndex((point) => point.x < 0 || point.y < 0);
+  if (negative >= 0) {
+    report(diagnostics, "INVALID_PLOT_SHAPE", `${where}: corner ${negative + 1} is at ${pointText(points[negative]!)}, but corners are measured from the plot's origin at its bottom left, so x and y are 0 or more. Move every corner by the same amount so none is below 0.`, plotDefinition.location);
+  }
+  const repeated = points.findIndex((point, index) => points.some((other, k) => k < index && Math.hypot(other.x - point.x, other.y - point.y) < 1));
+  if (repeated >= 0) report(diagnostics, "INVALID_PLOT_SHAPE", `${where}: corner ${repeated + 1} is at ${pointText(points[repeated]!)}, the same place as an earlier corner. List each corner once, in order round the plot.`, plotDefinition.location);
+  const crossing = selfCrossing(points);
+  if (crossing) report(diagnostics, "INVALID_PLOT_SHAPE", `${where}: edge ${crossing[0]} crosses edge ${crossing[1]}. List the corners in order round the plot, so its edges only meet at its corners.`, plotDefinition.location);
+  if (area(points) < 1e6 && repeated < 0 && !crossing) report(diagnostics, "INVALID_PLOT_SHAPE", `${where} has almost no area: its corners lie in a line. List at least three corners round the land.`, plotDefinition.location);
+  if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) return plan;
+
+  const turning = signedArea(points) > 0 ? 1 : -1;
+  const edges: ResolvedPlotEdge[] = points.map((start, index) => {
+    const end = points[(index + 1) % points.length]!;
+    const edgeLength = Math.hypot(end.x - start.x, end.y - start.y);
+    // Inside is on the left of an edge of a plot listed anticlockwise, on its right of one listed clockwise.
+    // + 0 turns a -0 into 0.
+    const inward = { x: (-(end.y - start.y) / edgeLength) * turning + 0, y: ((end.x - start.x) / edgeLength) * turning + 0 };
+    return { index: index + 1, start, end, length: edgeLength, inward, fence: plotDefinition.fence ?? "SOLID", ...(plotDefinition.beyond ? { beyond: plotDefinition.beyond } : {}) };
+  });
+  const edgeAt = (scalar: Scalar, line: string, location: SourceLocation): ResolvedPlotEdge | undefined => {
+    const edge = edges[scalar.value - 1];
+    if (!edge) report(diagnostics, "UNKNOWN_EDGE", `${line}: ${where} has ${edges.length} edges, numbered 1 to ${edges.length} from its first corner, so there is no edge ${scalar.value}.`, location);
+    return edge;
+  };
+  const fenced = new Map<number, FenceDefinition>();
+  for (const definition of definitions) {
+    if (definition.kind !== "fence") continue;
+    const edge = edgeAt(definition.edge, `FENCE EDGE=${definition.edge.value}`, definition.location);
+    if (!edge) continue;
+    const earlier = fenced.get(edge.index);
+    if (earlier) {
+      report(diagnostics, "DUPLICATE_FENCE", `FENCE EDGE=${edge.index} is already described on line ${earlier.location.line}. Write one FENCE line an edge, with its TYPE and BEYOND.`, definition.location);
+      continue;
+    }
+    fenced.set(edge.index, definition);
+    if (definition.type) edge.fence = definition.type;
+    if (definition.beyond) edge.beyond = definition.beyond;
+  }
+
+  const plot: ResolvedPlot = {
+    name: plotDefinition.name,
+    ...(plotDefinition.label !== undefined ? { label: plotDefinition.label } : {}),
+    points,
+    edges,
+    fence: [],
+    gates: [],
+    bounds: boxOf(points),
+    gardenArea: 0,
+    area: area(points),
+    location: plotDefinition.location
+  };
+  plan.plot = plot;
+  const bounds = plot.bounds;
+  // Its grid, for what measures a plan by one: two lines on each axis, at the plot's extremes.
+  plan.grid = {
+    x: [bounds.minX, bounds.maxX],
+    y: [bounds.minY, bounds.maxY],
+    outerDimensions: [bounds.maxX - bounds.minX, bounds.maxY - bounds.minY],
+    outerBounds: { ...bounds },
+    outerArea: (bounds.maxX - bounds.minX) * (bounds.maxY - bounds.minY),
+    perimeter: edges.reduce((sum, edge) => sum + edge.length, 0),
+    location: plotDefinition.location
+  };
+
+  // Names: of the plot, its gates, sockets and paths, each once.
+  const named = new Map<string, { what: string; line: number }>([[plot.name, { what: "the PLOT", line: plot.location.line }]]);
+  const claim = (name: string | undefined, what: string, location: SourceLocation): boolean => {
+    if (name === undefined) return true;
+    const earlier = named.get(name);
+    if (earlier) {
+      report(diagnostics, "DUPLICATE_NAME", `${what} ${name}: ${name} already names ${earlier.what} on line ${earlier.line}. Names are unique across the plot, its gates, sockets and paths.`, location);
+      return false;
+    }
+    named.set(name, { what: `${what.split(" ")[0]}`, line: location.line });
+    return true;
+  };
+
+  // Gates fixed along their edge by OFFSET; a gate without one waits for its paths, and stands where they meet the fence.
+  const routedGates: Array<{ definition: GateDefinition; edge: ResolvedPlotEdge }> = [];
+  for (const definition of definitions) {
+    if (definition.kind !== "gate") continue;
+    resolveGate(definition);
+  }
+  function gateLabel(definition: GateDefinition): string {
+    return `GATE${definition.name ? ` ${definition.name}` : ""}`;
+  }
+  function placeGate(definition: GateDefinition, edge: ResolvedPlotEdge, offset: number, width: number, routed: boolean): void {
+    const along = { x: (edge.end.x - edge.start.x) / edge.length, y: (edge.end.y - edge.start.y) / edge.length };
+    const at = (distance: number): Point => ({ x: edge.start.x + along.x * distance, y: edge.start.y + along.y * distance });
+    const gate: ResolvedGate = { ...(definition.name ? { name: definition.name } : {}), edge: edge.index, offset, width, start: at(offset), end: at(offset + width), inward: edge.inward, ...(routed ? { routed: true } : {}), location: definition.location };
+    plot.gates.push(gate);
+  }
+  function resolveGate(definition: GateDefinition): void {
+    if (!claim(definition.name, "GATE", definition.location)) return;
+    const edge = edgeAt(definition.edge, `${gateLabel(definition)} EDGE=${definition.edge.value}`, definition.location);
+    if (!edge) return;
+    if (!definition.offset) {
+      routedGates.push({ definition, edge });
+      return;
+    }
+    const offset = length(definition.offset, "GATE OFFSET", diagnostics, true);
+    const width = definition.width ? length(definition.width, "GATE WIDTH", diagnostics) : PATH_WIDTH;
+    if (offset + width > edge.length + EPSILON) {
+      report(diagnostics, "GATE_OUTSIDE_FENCE", `${gateLabel(definition)} on edge ${edge.index} runs past its end: OFFSET ${metres(offset)} + WIDTH ${metres(width)} is ${metres(offset + width)}, but edge ${edge.index} is ${metres(edge.length)} long. Make OFFSET at most ${metres(Math.max(0, edge.length - width))}.`, definition.location);
+      return;
+    }
+    const clash = plot.gates.find((gate) => gate.edge === edge.index && Math.min(gate.offset + gate.width, offset + width) - Math.max(gate.offset, offset) > EPSILON);
+    if (clash) {
+      report(diagnostics, "GATE_OVERLAP", `${gateLabel(definition)} on edge ${edge.index} (OFFSET ${metres(offset)} to ${metres(offset + width)}) overlaps the gate on line ${clash.location.line} (OFFSET ${metres(clash.offset)} to ${metres(clash.offset + clash.width)}). Move one along the fence.`, definition.location);
+      return;
+    }
+    placeGate(definition, edge, offset, width, false);
+  }
+  function buildFence(): void {
+    for (const edge of edges) {
+      const along = { x: (edge.end.x - edge.start.x) / edge.length, y: (edge.end.y - edge.start.y) / edge.length };
+      const at = (distance: number): Point => ({ x: edge.start.x + along.x * distance, y: edge.start.y + along.y * distance });
+      let cursor = 0;
+      for (const gate of plot.gates.filter((candidate) => candidate.edge === edge.index).sort((a, b) => a.offset - b.offset)) {
+        if (gate.offset > cursor + EPSILON) plot.fence.push({ start: at(cursor), end: at(gate.offset), edge: edge.index, type: edge.fence });
+        cursor = gate.offset + gate.width;
+      }
+      if (edge.length > cursor + EPSILON) plot.fence.push({ start: at(cursor), end: edge.end, edge: edge.index, type: edge.fence });
+    }
+  }
+
+  // Trees first: they stand where they grow, and the sockets must keep off their trunks.
+  const lands = definitions.filter((definition): definition is LandDefinition => definition.kind === "land");
+  const trunkOf = (center: Point): Bounds => ({ minX: center.x - TREE_TRUNK / 2, maxX: center.x + TREE_TRUNK / 2, minY: center.y - TREE_TRUNK / 2, maxY: center.y + TREE_TRUNK / 2 });
+
+  // Sockets: in the order they can be placed, each after the socket its FROM names.
+  const socketDefinitions = definitions.filter((definition): definition is SocketDefinition => definition.kind === "socket");
+  for (const definition of socketDefinitions) claim(definition.name, definition.socketType, definition.location);
+  const byName = new Map(socketDefinitions.map((definition) => [definition.name, definition]));
+  const sockets = new Map<string, ResolvedSocket>();
+  const placements: ResolvedPlacement[] = [];
+  const failed = new Set<string>();
+  const visiting = new Set<string>();
+  const placeSocket = (definition: SocketDefinition): ResolvedSocket | undefined => {
+    const done = sockets.get(definition.name);
+    if (done) return done;
+    if (failed.has(definition.name)) return undefined;
+    if (visiting.has(definition.name)) {
+      report(diagnostics, "SOCKET_CYCLE", `${definition.socketType} ${definition.name} is placed FROM=${definition.from}, which is placed from ${definition.name} in turn. Place one of them AT a point of the plot, without FROM.`, definition.location);
+      failed.add(definition.name);
+      return undefined;
+    }
+    visiting.add(definition.name);
+    const socket = resolveSocket(definition);
+    visiting.delete(definition.name);
+    if (socket) sockets.set(definition.name, socket);
+    else failed.add(definition.name);
+    return socket;
+  };
+
+  function resolveSocket(definition: SocketDefinition): ResolvedSocket | undefined {
+    const what = `${definition.socketType} ${definition.name}`;
+    const size: [number, number] = [length(definition.size[0], `${definition.socketType} SIZE width`, diagnostics), length(definition.size[1], `${definition.socketType} SIZE depth`, diagnostics)];
+    const deck = definition.deck ? length(definition.deck, "POOL DECK", diagnostics, true) : POOL_DECK;
+    if (size[0] <= 0 || size[1] <= 0) return undefined;
+    // Where AT is measured from.
+    let origin = { x: 0, y: 0 };
+    if (definition.from) {
+      const match = /^(.*)_(BOTTOM_LEFT|BOTTOM_RIGHT|TOP_LEFT|TOP_RIGHT)$/.exec(definition.from)!;
+      const other = byName.get(match[1]!);
+      if (!other) {
+        report(diagnostics, "UNKNOWN_SOCKET", `${what} FROM=${definition.from}: no socket, carport or pool is named ${match[1]}.${didYouMean(match[1]!, byName.keys())}`, definition.location);
+        return undefined;
+      }
+      const base = placeSocket(other);
+      if (!base) return undefined;
+      origin = cornerOf(base.bounds, match[2] as Corner);
+    }
+    const at = { x: origin.x + mm(definition.at.x), y: origin.y + mm(definition.at.y) };
+
+    // What is plugged in: a plan found by its hash, or the carport or pool this line stands for.
+    let child: ResolvedPlan | undefined;
+    let source = "";
+    let childBounds: Bounds | undefined;
+    if (definition.socketType === "SOCKET") {
+      const found = options.placed?.(definition) ?? (definition.hash ? { found: false as const, searched: "" } : { found: false as const, empty: true as const });
+      if (!found.found && "empty" in found) {
+        // An empty socket keeps its SIZE.
+      } else if (!found.found) {
+        report(
+          diagnostics,
+          "PLAN_NOT_FOUND",
+          !options.placed
+            ? `${what}: the plan with HASH=${definition.hash} cannot be looked up here, since this tool reads one plan on its own. Check the plot with the plandl CLI (plandl check), which finds plugged-in plans by their hash.`
+            : `${what}: no plan has HASH=${definition.hash}. Looked ${found.searched}. A plan's hash changes with every edit to it: run plandl hash on the building's file and write what it prints in HASH.`,
+          definition.location
+        );
+        return undefined;
+      } else {
+        const label = `${definition.name} (${found.source})`;
+        if (found.nested) {
+          report(diagnostics, "PLAN_NESTED", `${what}: ${label} is a plot spec, its PLOT on line ${found.nested.line}. A socket takes a building plan, a file that starts with GRID.`, definition.location);
+          return undefined;
+        }
+        const childErrors = found.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
+        if (childErrors.length > 0 || !found.plan) {
+          report(
+            diagnostics,
+            "PLAN_INVALID",
+            childErrors.length > 0
+              ? `${what}: ${label} has ${childErrors.length} error${childErrors.length === 1 ? "" : "s"}, so it cannot be plugged in. The first is ${firstOf(childErrors)} Run plandl check on it and fix them; the fixed plan has a new hash, so update HASH.`
+              : `${what}: ${label} could not be mirrored or turned as written. Check it with plandl orient on its file; plug it in unturned meanwhile.`,
+            definition.location
+          );
+          return undefined;
+        }
+        const childWarnings = found.diagnostics.filter((diagnostic) => diagnostic.severity === "warning");
+        if (childWarnings.length > 0) {
+          warn(diagnostics, "PLAN_WARNINGS", `${what}: ${label} has ${childWarnings.length} warning${childWarnings.length === 1 ? "" : "s"}. The first is ${firstOf(childWarnings)} Run plandl check on it to see them all; the fixed plan has a new hash, so update HASH.`, definition.location);
+        }
+        child = found.plan;
+        source = found.source;
+        childBounds = child.grid ? outerBounds(child.grid) : undefined;
+      }
+    } else {
+      const ground = definition.socketType === "POOL" ? [size[0] + 2 * deck, size[1] + 2 * deck] : size;
+      if (Math.min(...ground) < BUILTIN_MIN) {
+        report(diagnostics, "INVALID_SIZE", `${what}: SIZE=[${metres(size[0])},${metres(size[1])}]${definition.socketType === "POOL" ? ` with its ${metres(deck)} deck` : ""} is too small: each side is at least ${metres(BUILTIN_MIN)}.`, definition.location);
+        return undefined;
+      }
+      const text = builtinSource(definition, size, deck);
+      const parsed = parsePlan(text, { builtin: true });
+      child = resolvePlan(parsed.document, parsed.diagnostics);
+      source = definition.socketType.toLowerCase();
+      const own = child.diagnostics.filter((diagnostic) => diagnostic.severity !== "advice" && diagnostic.code !== "NO_ENTRANCE" && diagnostic.code !== "MISSING_VERSION");
+      if (own.some((diagnostic) => diagnostic.severity === "error")) {
+        report(diagnostics, "INVALID_SIZE", `${what}: SIZE=[${metres(size[0])},${metres(size[1])}] does not make a ${definition.socketType.toLowerCase()}: ${firstOf(own.filter((diagnostic) => diagnostic.severity === "error"))}`, definition.location);
+        return undefined;
+      }
+      for (const diagnostic of own) warn(diagnostics, diagnostic.code, `${what}: ${diagnostic.message}`, definition.location);
+      childBounds = child.grid ? outerBounds(child.grid) : undefined;
+    }
+
+    // Its size: its building's, or SIZE while empty. The anchor corner lies at AT.
+    const width = childBounds ? childBounds.maxX - childBounds.minX : size[0];
+    const depth = childBounds ? childBounds.maxY - childBounds.minY : size[1];
+    const minX = definition.anchor.endsWith("LEFT") ? at.x : at.x - width;
+    const minY = definition.anchor.startsWith("BOTTOM") ? at.y : at.y - depth;
+    const socketBounds = { minX, maxX: minX + width, minY, maxY: minY + depth };
+
+    // Its way in: the building's front door, or ENTRANCE (the middle of its BOTTOM side by default).
+    const written = definition.entrance ?? "BOTTOM";
+    let entrance: ResolvedSocket["entrance"] | undefined;
+    const offset = childBounds ? { x: socketBounds.minX - childBounds.minX, y: socketBounds.minY - childBounds.minY } : { x: 0, y: 0 };
+    if (child && definition.socketType === "SOCKET") {
+      const door = frontDoor(child, offset, socketBounds, definition.entrance);
+      if (door) entrance = { side: door.side, point: door.point, door: true };
+    }
+    if (!entrance) {
+      const line = sideLine(socketBounds, written);
+      const along = definition.entranceOffset ? Math.min(line.length, length(definition.entranceOffset, `${definition.socketType} ENTRANCE_OFFSET`, diagnostics, true)) : line.length / 2;
+      entrance = { side: written, point: { x: line.start.x + line.along.x * along, y: line.start.y + line.along.y * along }, door: false };
+    }
+    if (definition.entranceOffset && childBounds === undefined) {
+      const line = sideLine(socketBounds, written);
+      if (mm(definition.entranceOffset) > line.length + EPSILON) {
+        report(diagnostics, "INVALID_PARAMETER", `${what} ENTRANCE_OFFSET=${metres(mm(definition.entranceOffset))} is past the end of its ${written} side, which is ${metres(line.length)} long. Make it at most ${metres(line.length)}.`, definition.location);
+      }
+    }
+
+    const surroundWidth = definition.surround ? length(definition.surround, `${definition.socketType} SURROUND`, diagnostics) : 0;
+    const resolved: ResolvedSocket = {
+      name: definition.name,
+      ...(definition.label !== undefined ? { label: definition.label } : {}),
+      type: definition.socketType,
+      size,
+      bounds: socketBounds,
+      anchor: definition.anchor,
+      entrance,
+      ...(surroundWidth > 0 ? { surround: { width: surroundWidth, polygons: surroundOf(socketBounds, surroundWidth) } } : {}),
+      filled: child !== undefined,
+      location: definition.location
+    };
+    if (child && childBounds) {
+      placements.push({
+        name: definition.name,
+        ...(definition.label !== undefined ? { label: definition.label } : {}),
+        hash: definition.hash ?? "",
+        source,
+        rotate: definition.rotate,
+        mirror: definition.mirror === true,
+        offset,
+        bounds: socketBounds,
+        outerDimensions: [width, depth],
+        area: child.totalArea ?? netArea(child),
+        plan: child,
+        location: definition.location
+      });
+    }
+    return resolved;
+  }
+
+  /** The paving round a socket, a band `width` wide on every side, on the plot's land. */
+  function surroundOf(box: Bounds, width: number): Point[][] {
+    const ring = [
+      { minX: box.minX - width, maxX: box.maxX + width, minY: box.minY - width, maxY: box.minY },
+      { minX: box.minX - width, maxX: box.maxX + width, minY: box.maxY, maxY: box.maxY + width },
+      { minX: box.minX - width, maxX: box.minX, minY: box.minY, maxY: box.maxY },
+      { minX: box.maxX, maxX: box.maxX + width, minY: box.minY, maxY: box.maxY }
+    ];
+    return clipToPlot(ring.map(boxPoints));
+  }
+
+  const plotPieces = convexPieces(points);
+  function clipToPlot(polygons: Point[][]): Point[][] {
+    return polygons.flatMap((polygon) => convexInside(polygon, points) ? [polygon] : plotPieces.map((piece) => clipConvex(polygon, piece)).filter((part) => part.length >= 3 && area(part) > 1));
+  }
+
+  for (const definition of socketDefinitions) placeSocket(definition);
+  const placed = socketDefinitions.map((definition) => sockets.get(definition.name)).filter((socket): socket is ResolvedSocket => socket !== undefined);
+  if (placed.length > 0) plan.sockets = placed;
+  if (placements.length > 0) plan.plans = placements;
+
+  // Each socket on the plot, clear of the others and of the trees' trunks.
+  for (const socket of placed) {
+    const what = `${socket.type} ${socket.name}${socket.filled && socket.type === "SOCKET" ? ` (${sizeText(socket.bounds)} with its building)` : ` (${sizeText(socket.bounds)})`}`;
+    if (!convexInside(boxPoints(socket.bounds), points)) {
+      const outside = boxPoints(socket.bounds).filter((corner) => !insidePolygon(corner, points));
+      report(
+        diagnostics,
+        "SOCKET_OUTSIDE_PLOT",
+        `${what}, from ${pointText({ x: socket.bounds.minX, y: socket.bounds.minY })} to ${pointText({ x: socket.bounds.maxX, y: socket.bounds.maxY })}, reaches outside ${where}${outside.length > 0 ? `: its corner${outside.length === 1 ? "" : "s"} at ${outside.map(pointText).join(", ")} ${outside.length === 1 ? "is" : "are"} past the fence` : ", across its fence"}. Move it with AT${socket.filled ? ", or plug in a smaller building" : ", or make SIZE smaller"}.`,
+        socket.location
+      );
+    }
+  }
+  for (let i = 0; i < placed.length; i += 1) {
+    for (let j = i + 1; j < placed.length; j += 1) {
+      const a = placed[i]!;
+      const b = placed[j]!;
+      const shared = { minX: Math.max(a.bounds.minX, b.bounds.minX), maxX: Math.min(a.bounds.maxX, b.bounds.maxX), minY: Math.max(a.bounds.minY, b.bounds.minY), maxY: Math.min(a.bounds.maxY, b.bounds.maxY) };
+      if (shared.maxX - shared.minX <= EPSILON || shared.maxY - shared.minY <= EPSILON) continue;
+      const dx = shared.maxX - shared.minX;
+      const dy = shared.maxY - shared.minY;
+      report(
+        diagnostics,
+        "SOCKET_OVERLAP",
+        `${b.type} ${b.name} (${sizeText(b.bounds)}, from ${pointText({ x: b.bounds.minX, y: b.bounds.minY })}) overlaps ${a.type} ${a.name} (${sizeText(a.bounds)}, from ${pointText({ x: a.bounds.minX, y: a.bounds.minY })}) by ${metres(dx)} × ${metres(dy)}. Move one of them ${metres(dx)} apart on X or ${metres(dy)} on Y${b.location.line > 0 ? `, or place ${b.name} FROM a corner of ${a.name} so it moves with it` : ""}.`,
+        b.location
+      );
+    }
+  }
+  for (const definition of lands) {
+    if (definition.furnitureType !== "TREE" || !definition.at) continue;
+    const center = { x: mm(definition.at.x), y: mm(definition.at.y) };
+    const trunk = trunkOf(center);
+    for (const socket of placed) {
+      if (boxOverlap(trunk, socket.bounds) <= 1) continue;
+      const room = {
+        left: center.x - TREE_TRUNK / 2 - socket.bounds.minX,
+        right: socket.bounds.maxX - (center.x + TREE_TRUNK / 2),
+        down: center.y - TREE_TRUNK / 2 - socket.bounds.minY,
+        up: socket.bounds.maxY - (center.y + TREE_TRUNK / 2)
+      };
+      const nearest = Object.entries(room).sort((p, q) => p[1] - q[1])[0]!;
+      report(
+        diagnostics,
+        "SOCKET_ON_TREE",
+        `${socket.type} ${socket.name} (${sizeText(socket.bounds)}, from ${pointText({ x: socket.bounds.minX, y: socket.bounds.minY })}) covers the trunk of the tree at ${pointText(center)}, line ${definition.location.line}. A tree stands where it grows: move ${socket.name} ${metres(nearest[1] + TREE_TRUNK)} ${({ left: "right", right: "left", down: "up", up: "down" } as Record<string, string>)[nearest[0]]} with AT${socket.filled ? ", plug in a smaller building" : ""}, or remove the tree.`,
+        socket.location
+      );
+    }
+  }
+
+  // Plants and furniture placed AT a point, from the fence or from a socket; then the paths round them; then what is
+  // placed along the paths.
+  const furniture: Array<{ item: ResolvedFurniture; ground: Bounds; definition: LandDefinition }> = [];
+  const sideNames = new Map<string, { kind: "socket"; socket: ResolvedSocket } | { kind: "path"; path: ResolvedPath }>();
+  for (const socket of placed) sideNames.set(socket.name, { kind: "socket", socket });
+  const pathFirst = (definition: LandDefinition): boolean => {
+    const name = /^(.*)_(LEFT|RIGHT)$/.exec(definition.wall ?? "")?.[1];
+    return name !== undefined && pathNames.has(name);
+  };
+  const pathDefinitions = definitions.filter((definition): definition is PathDefinition => definition.kind === "path");
+  const pathNames = new Set(pathDefinitions.flatMap((definition) => definition.name ? [definition.name] : []));
+  for (const definition of lands) if (!pathFirst(definition)) placeLand(definition);
+
+  // Paths: routed from end to end round the sockets, the trunks and what stands on the land.
+  const ends = new Map<string, () => RouteEnd | undefined>();
+  const gateEnd = (gate: ResolvedGate): RouteEnd => ({ point: { x: (gate.start.x + gate.end.x) / 2, y: (gate.start.y + gate.end.y) / 2 }, out: gate.inward });
+  for (const gate of plot.gates) if (gate.name) ends.set(gate.name, () => gateEnd(gate));
+  for (const socket of placed) ends.set(socket.name, () => ({ point: socket.entrance.point, out: SIDE_OUT[socket.entrance.side] }));
+  const pathWidth = (definition: PathDefinition): number => {
+    const target = sockets.get(definition.to) ?? sockets.get(definition.from);
+    return definition.width ? length(definition.width, "PATH WIDTH", []) : target?.type === "CARPORT" ? DRIVEWAY_GATE_MIN_WIDTH : PATH_WIDTH;
+  };
+  const obstacles = (): Bounds[] => [...placed.map((socket) => socket.bounds), ...furniture.map((entry) => entry.ground)];
+
+  // A gate without OFFSET stands where its paths come out of the fence: of the places along its edge, the one whose
+  // paths are shortest, with fewest turns; the nearest its edge's first corner of those that cost the same.
+  for (const { definition, edge } of routedGates) {
+    const name = definition.name!;
+    const own = pathDefinitions.filter((path) => (path.from === name) !== (path.to === name));
+    const others = own.flatMap((path) => {
+      const other = path.from === name ? path.to : path.from;
+      const end = ends.get(other)?.();
+      return end ? [{ end, width: pathWidth(path) }] : [];
+    });
+    if (own.length === 0) {
+      report(diagnostics, "GATE_NO_PATH", `${gateLabel(definition)} has no OFFSET, so it stands where its path meets the fence, but no PATH starts or ends at it. Lead one from it, PATH FROM=${name} TO=<a socket>, or fix the gate along edge ${edge.index} with OFFSET.`, definition.location);
+      continue;
+    }
+    const width = definition.width ? length(definition.width, "GATE WIDTH", diagnostics) : Math.max(PATH_WIDTH, ...own.map(pathWidth));
+    if (width > edge.length + EPSILON) {
+      report(diagnostics, "GATE_OUTSIDE_FENCE", `${gateLabel(definition)} is ${metres(width)} wide, wider than edge ${edge.index}, which is ${metres(edge.length)} long. Make it narrower, or put it on a longer edge.`, definition.location);
+      continue;
+    }
+    const along = { x: (edge.end.x - edge.start.x) / edge.length, y: (edge.end.y - edge.start.y) / edge.length };
+    const project = (point: Point): number => (point.x - edge.start.x) * along.x + (point.y - edge.start.y) * along.y;
+    // The gate's middle may stand straight across from the far ends, just clear of each obstacle, or every metre.
+    const middles = new Set<number>();
+    const add = (value: number): void => {
+      const clamped = Math.min(edge.length - width / 2, Math.max(width / 2, value));
+      middles.add(Math.round(clamped / 10) * 10);
+    };
+    for (const { end } of others) add(project(end.point));
+    for (const box of obstacles()) {
+      for (const corner of boxPoints(box)) {
+        for (const { width: pathWide } of others) {
+          add(project(corner) - pathWide / 2);
+          add(project(corner) + pathWide / 2);
+        }
+      }
+    }
+    for (let at = 0; at <= edge.length; at += 1000) add(at);
+    let best: { middle: number; cost: number } | undefined;
+    for (const middle of [...middles].sort((a, b) => a - b)) {
+      const offset = middle - width / 2;
+      if (plot.gates.some((gate) => gate.edge === edge.index && Math.min(gate.offset + gate.width, offset + width) - Math.max(gate.offset, offset) > EPSILON)) continue;
+      const point = { x: edge.start.x + along.x * middle, y: edge.start.y + along.y * middle };
+      let cost = 0;
+      for (const { end, width: pathWide } of others) {
+        const route = routePath({ from: { point, out: edge.inward }, to: end, width: pathWide, obstacles: obstacles(), polygon: points });
+        cost += route ? routeCost(route) : Infinity;
+        if (cost === Infinity) break;
+      }
+      if (!best || cost < best.cost - EPSILON) best = { middle, cost };
+    }
+    if (!best) {
+      report(diagnostics, "GATE_OVERLAP", `${gateLabel(definition)} finds no room on edge ${edge.index} between the gates there. Move one of them, or put this gate on another edge.`, definition.location);
+      continue;
+    }
+    const gate = (placeGate(definition, edge, best.middle - width / 2, width, true), plot.gates[plot.gates.length - 1]!);
+    ends.set(name, () => gateEnd(gate));
+  }
+  buildFence();
+  const paths: ResolvedPath[] = [];
+  for (const definition of pathDefinitions) {
+    if (!claim(definition.name, "PATH", definition.location)) continue;
+    const label = `PATH${definition.name ? ` ${definition.name}` : ""} FROM=${definition.from} TO=${definition.to}`;
+    const missing = [definition.from, definition.to].filter((name) => !ends.has(name));
+    if (missing.length > 0) {
+      const known = [...ends.keys()];
+      const unknownName = missing[0]!;
+      const knownElsewhere = byName.has(unknownName) || plot.gates.some((gate) => gate.name === unknownName);
+      if (!knownElsewhere || !failed.has(unknownName)) {
+        report(diagnostics, "UNKNOWN_PATH_END", `${label}: ${unknownName} is no named gate, socket, carport or pool. A path runs from a gate (GATE NAME=...) or a socket's entrance to another.${didYouMean(unknownName, known)}`, definition.location);
+      }
+      continue;
+    }
+    if (definition.from === definition.to) {
+      report(diagnostics, "UNKNOWN_PATH_END", `${label} starts and ends at ${definition.from}. Lead it from a gate to a socket, or from one socket to another.`, definition.location);
+      continue;
+    }
+    const width = definition.width ? length(definition.width, "PATH WIDTH", diagnostics) : pathWidth(definition);
+    if (width <= 0) continue;
+    const from = ends.get(definition.from)!()!;
+    const to = ends.get(definition.to)!()!;
+    const route = routePath({ from, to, width, obstacles: obstacles(), polygon: points });
+    if (!route) {
+      report(diagnostics, "PATH_NO_ROUTE", `${label} finds no way ${metres(width)} wide from ${pointText(from.point)} to ${pointText(to.point)}: sockets, trees or the fence close it off. Move what stands in the way, or make the path narrower.`, definition.location);
+      continue;
+    }
+    const path: ResolvedPath = {
+      ...(definition.name ? { name: definition.name } : {}),
+      from: definition.from,
+      to: definition.to,
+      width,
+      points: route,
+      polygons: pathPolygons(route, width),
+      length: lineLength(route),
+      location: definition.location
+    };
+    paths.push(path);
+    if (definition.name) sideNames.set(definition.name, { kind: "path", path });
+  }
+  if (paths.length > 0) plan.paths = paths;
+  for (const definition of lands) if (pathFirst(definition)) placeLand(definition);
+  plan.furniture = furniture.map((entry) => entry.item);
+
+  function placeLand(definition: LandDefinition): void {
+    const type = definition.furnitureType;
+    const width = length(definition.width, `${type} WIDTH`, diagnostics);
+    const depth = definition.depth ? length(definition.depth, `${type} DEPTH`, diagnostics) : ROUND_PLANTS.includes(type) ? width : FURNITURE_DEPTHS[type];
+    if (width <= 0 || depth <= 0) return;
+    const label = definition.at ? `${type} AT=${pointText({ x: mm(definition.at.x), y: mm(definition.at.y) })}` : `${type} on ${definition.wall} (OFFSET ${definition.offset?.raw ?? "0"}, WIDTH ${definition.width.raw})`;
+    let origin: Point;
+    let along: Point;
+    let inward: Point;
+    let wall = definition.wall ?? "";
+    let room = plot.name;
+    let span: number | undefined;
+    const offset = definition.offset ? length(definition.offset, `${type} OFFSET`, diagnostics, true) : 0;
+    const padding = definition.padding ? length(definition.padding, `${type} PADDING`, diagnostics, true) : 0;
+    if (definition.at) {
+      const center = { x: mm(definition.at.x), y: mm(definition.at.y) };
+      origin = { x: center.x - width / 2, y: center.y - depth / 2 };
+      along = { x: 1, y: 0 };
+      inward = { x: 0, y: 1 };
+    } else {
+      const edgeMatch = /^EDGE(\d+)$/.exec(wall);
+      const sideMatch = /^(.*)_(TOP|BOTTOM|LEFT|RIGHT)$/.exec(wall);
+      if (edgeMatch) {
+        const edge = edges[Number(edgeMatch[1]) - 1];
+        if (!edge) {
+          report(diagnostics, "UNKNOWN_FURNITURE_WALL", `${label}: ${where} has ${edges.length} edges, EDGE1 to EDGE${edges.length}, counted from its first corner.`, definition.location);
+          return;
+        }
+        along = { x: (edge.end.x - edge.start.x) / edge.length, y: (edge.end.y - edge.start.y) / edge.length };
+        inward = edge.inward;
+        origin = { x: edge.start.x + along.x * offset + inward.x * padding, y: edge.start.y + along.y * offset + inward.y * padding };
+        span = edge.length;
+      } else if (sideMatch && sideNames.get(sideMatch[1]!)?.kind === "socket") {
+        const socket = (sideNames.get(sideMatch[1]!) as { socket: ResolvedSocket }).socket;
+        const line = sideLine(socket.bounds, sideMatch[2] as WallSide);
+        along = line.along;
+        inward = line.out;
+        origin = { x: line.start.x + along.x * offset + inward.x * padding, y: line.start.y + along.y * offset + inward.y * padding };
+        span = line.length;
+        room = socket.name;
+      } else if (sideMatch && (sideMatch[2] === "LEFT" || sideMatch[2] === "RIGHT") && sideNames.get(sideMatch[1]!)?.kind === "path") {
+        const path = (sideNames.get(sideMatch[1]!) as { path: ResolvedPath }).path;
+        const at = alongLine(path.points, offset);
+        if (!at) {
+          report(diagnostics, "FURNITURE_OUTSIDE_WALL", `${label}: PATH ${sideMatch[1]} is only ${metres(path.length)} long as routed, from ${path.from} to ${path.to}. Make OFFSET at most ${metres(Math.max(0, path.length - width))}.`, definition.location);
+          return;
+        }
+        along = at.direction;
+        // LEFT and RIGHT as one walks the path from FROM to TO.
+        inward = sideMatch[2] === "LEFT" ? { x: -at.direction.y, y: at.direction.x } : { x: at.direction.y, y: -at.direction.x };
+        const out = path.width / 2 + padding;
+        origin = { x: at.point.x + inward.x * out, y: at.point.y + inward.y * out };
+        span = path.length;
+        room = path.name ?? plot.name;
+      } else {
+        const names = [...edges.map((edge) => `EDGE${edge.index}`), ...[...sideNames.keys()]];
+        report(diagnostics, "UNKNOWN_FURNITURE_WALL", `${label}: WALL is an edge of the plot (EDGE1 to EDGE${edges.length}), a side of a socket, carport or pool (House_LEFT) or a side of a named path (Walk_LEFT or Walk_RIGHT).${didYouMean(sideMatch?.[1] ?? wall, names)}`, definition.location);
+        return;
+      }
+      if (span !== undefined && offset + width > span + EPSILON) {
+        report(diagnostics, "FURNITURE_OUTSIDE_WALL", `${label} runs past the end of ${wall}: OFFSET + WIDTH is ${metres(offset + width)}, but it is ${metres(span)} long. Make OFFSET at most ${metres(Math.max(0, span - width))}.`, definition.location);
+        return;
+      }
+    }
+    // [near start, near end, far end, far start], as furniture against a wall is.
+    const footprint: Point[] = [
+      origin,
+      { x: origin.x + along.x * width, y: origin.y + along.y * width },
+      { x: origin.x + along.x * width + inward.x * depth, y: origin.y + along.y * width + inward.y * depth },
+      { x: origin.x + inward.x * depth, y: origin.y + inward.y * depth }
+    ];
+    const middle = { x: (footprint[0]!.x + footprint[2]!.x) / 2, y: (footprint[0]!.y + footprint[2]!.y) / 2 };
+    const ground = type === "TREE" ? trunkOf(middle) : boxOf(footprint);
+    // It stands on the land: a tree's trunk inside the fence; anything else wholly inside it, off the sockets.
+    const standing = type === "TREE" ? boxPoints(ground) : footprint;
+    if (!convexInside(standing, points)) {
+      report(diagnostics, "OUTSIDE_PLOT", `${label} ${type === "TREE" ? "has its trunk" : "reaches"} outside ${where}, at ${pointText(middle)}. Move it onto the land, inside the fence.`, definition.location);
+      return;
+    }
+    if (type !== "TREE") {
+      const on = placed.find((socket) => boxOverlap(socket.bounds, ground) > 1);
+      if (on) {
+        report(diagnostics, "ON_SOCKET", `${label} stands on ${on.type} ${on.name} (${sizeText(on.bounds)}, from ${pointText({ x: on.bounds.minX, y: on.bounds.minY })}). Plants and garden furniture stand on the land round the buildings: move it clear${definition.wall && !/^EDGE/.test(definition.wall) ? `, with a larger PADDING` : ""}.`, definition.location);
+        return;
+      }
+    }
+    const item: ResolvedFurniture = {
+      type: type as FurnitureType,
+      wall,
+      room,
+      side: standingSide(inward),
+      offset,
+      padding,
+      width,
+      depth,
+      footprint,
+      clearance: [],
+      ...(type === "TABLE" ? { chairs: definition.chairs ?? (depth >= 1200 ? ["FRONT", "BACK", "START", "END"] : ["FRONT", "BACK"]) } : {}),
+      ...(definition.plantType ? { plantType: definition.plantType } : {}),
+      location: definition.location
+    };
+    furniture.push({ item, ground, definition });
+  }
+
+  // The garden: the land the sockets, their surrounds and the paths leave.
+  const paved = [...placed.map((socket) => boxPoints(socket.bounds)), ...placed.flatMap((socket) => socket.surround?.polygons ?? []), ...paths.flatMap((path) => clipToPlot(path.polygons))];
+  const covered = paved.length === 0 ? 0 : unionOutline(paved).reduce((sum, ring) => sum + signedArea(ring), 0);
+  plot.gardenArea = Math.max(0, plot.area - covered);
+
+  if (!diagnostics.some((diagnostic) => diagnostic.severity === "error")) checkPlot(plan, furniture.map((entry) => ({ item: entry.item, ground: entry.ground })));
+  return plan;
+}
+
+function firstOf(diagnostics: Diagnostic[]): string {
+  const first = [...diagnostics].sort((a, b) => (a.location?.line ?? 0) - (b.location?.line ?? 0))[0]!;
+  return `${first.location ? `line ${first.location.line}: ` : ""}${first.code} ${first.message}`;
+}
+
+function netArea(plan: ResolvedPlan): number {
+  return plan.rooms.filter((room) => room.type === "ROOM").reduce((sum, room) => sum + room.area, 0) + plan.stairs.filter((stair) => stair.stair?.part !== "TOP").reduce((sum, stair) => sum + stair.area, 0);
+}
+
+/** The warnings of a plot spec: gates, paths to every building, drives, and what stands on the paths. */
+function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurniture; ground: Bounds }>): void {
+  const plot = plan.plot!;
+  const diagnostics = plan.diagnostics;
+  const sockets = plan.sockets ?? [];
+  const paths = plan.paths ?? [];
+  const gates = plot.gates;
+
+  // A fence needs a gate.
+  if (gates.length === 0 && plot.fence.length > 0) {
+    const street = plot.edges.find((edge) => edge.beyond === "ROAD" || edge.beyond === "FOOTPATH") ?? plot.edges.reduce((a, b) => (b.length > a.length ? b : a));
+    warn(diagnostics, "PLOT_NO_GATE", `The fence round ${plot.name} has no gate, so nobody can come in from ${street.beyond === "ROAD" ? "the road" : street.beyond === "FOOTPATH" ? "the footpath" : "the street"}. Add GATE NAME=Front EDGE=${street.index}, and PATH FROM=Front TO=${sockets[0]?.name ?? "<a socket>"}: the gate stands where the path meets the fence.`, plot.location);
+  }
+  // Where the plot meets a road or a footpath, a gate opens onto it.
+  const streets = plot.edges.filter((edge) => edge.beyond === "ROAD" || edge.beyond === "FOOTPATH");
+  if (gates.length > 0 && streets.length > 0 && !gates.some((gate) => streets.some((edge) => edge.index === gate.edge))) {
+    const edge = streets[0]!;
+    warn(diagnostics, "PLOT_NO_STREET_GATE", `No gate of ${plot.name} opens onto the ${edge.beyond === "ROAD" ? "road" : "footpath"} past edge ${edge.index}: its gates are on edges ${[...new Set(gates.map((gate) => gate.edge))].join(", ")}, past which ${[...new Set(gates.map((gate) => plot.edges[gate.edge - 1]!.beyond ?? "nothing is written"))].map((beyond) => beyond.toLowerCase().replace("neighbour", "a neighbour's plot")).join(" and ")}. Move a gate to EDGE=${edge.index}.`, plot.location);
+  }
+
+  // Every building, carport and pool is reached by a path from a gate, directly or through others.
+  const reached = new Set<string>();
+  const queue = gates.flatMap((gate) => gate.name ? [gate.name] : []);
+  queue.forEach((name) => reached.add(name));
+  while (queue.length > 0) {
+    const name = queue.shift()!;
+    for (const path of paths) {
+      const other = path.from === name ? path.to : path.to === name ? path.from : undefined;
+      if (other && !reached.has(other)) {
+        reached.add(other);
+        queue.push(other);
+      }
+    }
+  }
+  for (const socket of sockets) {
+    if (reached.has(socket.name) || gates.length === 0) continue;
+    const gate = gates.find((candidate) => candidate.name) ?? gates[0]!;
+    const gateName = gate.name ?? "Front";
+    warn(
+      diagnostics,
+      "SOCKET_NO_PATH",
+      `No path leads from a gate to ${socket.type} ${socket.name}'s ${socket.type === "CARPORT" ? "way in" : "entrance"}, so ${socket.type === "CARPORT" ? "no car can drive in" : "people walk over the garden to reach it"}. Add PATH FROM=${gateName} TO=${socket.name}${socket.type === "CARPORT" ? ` WIDTH=${metres(DRIVEWAY_GATE_MIN_WIDTH)}` : ""}${gate.name ? "" : ", and give the gate on line " + gate.location.line + " NAME=Front"}.`,
+      socket.location
+    );
+  }
+
+  // A carport is driven into from a road, through a gate and along a drive a car's width.
+  for (const socket of sockets.filter((candidate) => candidate.type === "CARPORT")) {
+    const drive = paths.find((path) => path.to === socket.name || path.from === socket.name);
+    if (!drive) continue;
+    const gate = gates.find((candidate) => candidate.name !== undefined && (candidate.name === drive.from || candidate.name === drive.to));
+    if (drive.width + EPSILON < DRIVEWAY_GATE_MIN_WIDTH) {
+      warn(diagnostics, "PLOT_NO_DRIVEWAY", `PATH${drive.name ? ` ${drive.name}` : ""} to CARPORT ${socket.name} is ${metres(drive.width)} wide, and a car needs ${metres(DRIVEWAY_GATE_MIN_WIDTH)}: make its WIDTH at least ${metres(DRIVEWAY_GATE_MIN_WIDTH)}.`, drive.location);
+    } else if (gate && gate.width + EPSILON < DRIVEWAY_GATE_MIN_WIDTH) {
+      warn(diagnostics, "PLOT_NO_DRIVEWAY", `GATE ${gate.name}, where the drive to CARPORT ${socket.name} starts, is ${metres(gate.width)} wide, and a car needs ${metres(DRIVEWAY_GATE_MIN_WIDTH)}: make its WIDTH at least ${metres(DRIVEWAY_GATE_MIN_WIDTH)}.`, gate.location);
+    } else if (gate && plot.edges[gate.edge - 1]!.beyond && plot.edges[gate.edge - 1]!.beyond !== "ROAD") {
+      warn(diagnostics, "DRIVE_NOT_FROM_ROAD", `The drive to CARPORT ${socket.name} starts at GATE ${gate.name}, on edge ${gate.edge}, past which is ${plot.edges[gate.edge - 1]!.beyond!.toLowerCase().replace("neighbour", "a neighbour's plot")}, not a road. Put the gate on an edge with BEYOND=ROAD.`, gate.location);
+    }
+  }
+
+  // Nothing stands on a path; a barbecue keeps its smoke away from the buildings.
+  for (const { item, ground } of furniture) {
+    const path = paths.find((candidate) => candidate.polygons.some((polygon) => boxOverlap(boxOf(polygon), ground) > 1 && clipConvex(polygon, boxPoints(ground)).length > 0));
+    if (path) {
+      warn(diagnostics, "PATH_BLOCKED", `${item.type === "TREE" ? "The trunk of the tree" : `The ${item.type.toLowerCase()}`} on line ${item.location.line} stands on PATH${path.name ? ` ${path.name}` : ""} from ${path.from} to ${path.to}. Move it off the path, with a larger PADDING or another OFFSET.`, item.location);
+    }
+    if (item.type === "BARBECUE") {
+      for (const socket of sockets.filter((candidate) => candidate.type === "SOCKET")) {
+        const gap = Math.max(socket.bounds.minX - ground.maxX, ground.minX - socket.bounds.maxX, socket.bounds.minY - ground.maxY, ground.minY - socket.bounds.maxY, 0);
+        if (gap + EPSILON < BARBECUE_HOUSE_DISTANCE) {
+          warn(diagnostics, "BARBECUE_NEAR_HOUSE", `The barbecue on line ${item.location.line} stands ${metres(gap)} from ${socket.name}, and its smoke and heat should stay ${metres(BARBECUE_HOUSE_DISTANCE)} from a building: move it ${metres(BARBECUE_HOUSE_DISTANCE - gap)} further away.`, item.location);
+          break;
+        }
+      }
+    }
+  }
+  // Plants and garden furniture stand apart: a tree by its trunk, every other piece by its footprint.
+  const shapes = furniture.map(({ item, ground }) => (item.type === "TREE" ? boxPoints(ground) : item.footprint));
+  for (let i = 0; i < furniture.length; i += 1) {
+    for (let j = i + 1; j < furniture.length; j += 1) {
+      const overlap = clipConvex(shapes[i]!, shapes[j]!);
+      if (overlap.length < 3 || area(overlap) < 10_000) continue;
+      const [a, b] = [furniture[i]!.item, furniture[j]!.item];
+      const box = boxOf(overlap);
+      warn(diagnostics, "FURNITURE_OVERLAP", `The ${a.type.toLowerCase()} on line ${a.location.line} and the ${b.type.toLowerCase()} on line ${b.location.line} overlap by ${metres(box.maxX - box.minX)} x ${metres(box.maxY - box.minY)}. Move one of them clear, with another AT, OFFSET or PADDING.`, b.location);
+    }
+  }
+  for (const path of paths) {
+    if (path.width + EPSILON < WALKWAY_MIN_WIDTH) {
+      warn(diagnostics, "PATH_TOO_NARROW", `PATH${path.name ? ` ${path.name}` : ""} from ${path.from} to ${path.to} is ${metres(path.width)} wide, and a path needs at least ${metres(WALKWAY_MIN_WIDTH)}: make its WIDTH ${metres(WALKWAY_MIN_WIDTH)} or more.`, path.location);
+    }
+  }
+}
