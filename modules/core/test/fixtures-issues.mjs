@@ -36,6 +36,8 @@ export const UNPLACED = {
 
 /** A plan for every warning that has a place. */
 export const PLACED = {
+  // A radio group of one option: the wardrobe is always there, and outlined.
+  OPTION_ALWAYS_PICKED: room("", "WARDROBE WALL=Room_TOP OFFSET=1m WIDTH=1.6m OPTION=Wardrobe GROUP=Storage"),
   QUOTED_NAME: room("").replace("NAME=Room", 'NAME="The room"').replace("OUTSIDE,Room", 'OUTSIDE,"The room"'),
   UNREACHABLE_ROOM: flat(doors[1]),
   ACCESS_THROUGH_ROOM: flat(doors[0], pocket).replace("NAME=Bedroom", "NAME=Bedroom TYPE=BATHROOM").replace("NAME=Ensuite", "NAME=Ensuite TYPE=BEDROOM"),

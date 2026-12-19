@@ -1,7 +1,7 @@
 import { resolvePlan } from "@plandl/core/internal";
 import { highlightPlandl, orientSource, parsePlan, placementOptions } from "@plandl/core/internal";
 import type { FoundPlan, PlanFinder } from "@plandl/core/internal";
-import type { Units } from "@plandl/core/internal";
+import type { PlanDocument, ResolvedPlan, Units } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 import type { GridLabels } from "@plandl/svg";
 import { connectUnitsButtons, planControls, showUnits } from "./controls.js";
@@ -13,6 +13,7 @@ import { figureStage, setThreeSource } from "./stage.js";
 import type { PlanStage, ThreeSource } from "./stage.js";
 import { useStorage } from "./storage.js";
 import type { ViewerStorage } from "./storage.js";
+import { connectOptionsMenu, isDefaultSelection, selectionFor, toggledSelection } from "./option-picker.js";
 import { syncStoreyPicker } from "./storey-picker.js";
 import { onUnitsChange, unitsPreference } from "./units-preference.js";
 import type { PlanViewHandle, PlanViewState } from "./view-state.js";
@@ -147,6 +148,14 @@ export function mountViewer(element: HTMLElement, options: ViewerOptions = {}): 
   const viewer: Mounted = { element, controls, orientation, options, render: () => render() };
   viewer.stage = figureStage(element, controls, () => render(), options.planKey ?? (element.dataset.plan || undefined), options.fullscreen);
   const stage = viewer.stage;
+  // The options the reader picked, or undefined for the plan's defaults; and the plan as last drawn, for the menu.
+  let wanted: string[] | undefined;
+  let shown: { document: PlanDocument; plan: ResolvedPlan } | undefined;
+  const optionsMenu = connectOptionsMenu(controls, () => shown?.plan, (option) => {
+    if (!shown?.plan.options) return;
+    wanted = toggledSelection(shown.document, shown.plan.options.picked, option);
+    render();
+  });
 
   function render(): void {
     const canvas = element.querySelector<HTMLElement>(".plandl-view-canvas");
@@ -171,7 +180,11 @@ export function mountViewer(element: HTMLElement, options: ViewerOptions = {}): 
         rotate !== 0 || mirror ? "Opens the plan as written, not rotated or mirrored, in the plandl.com editor, in a new tab" : editorLink.dataset.title;
     }
     const parsed = parsePlan(source);
-    const plan = resolvePlan(parsed.document, parsed.diagnostics, placedFinder(element));
+    // A plan with options is drawn, and checked, as the reader picked them, or as it picks them by default.
+    const selection = selectionFor(parsed.document, wanted);
+    const plan = resolvePlan(parsed.document, parsed.diagnostics, { ...placedFinder(element), ...(selection ? { selection } : {}) });
+    shown = { document: parsed.document, plan };
+    optionsMenu.sync();
     const errors = plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
     if (errors.length > 0) {
       const message = document.createElement("p");
@@ -245,6 +258,8 @@ export function mountViewer(element: HTMLElement, options: ViewerOptions = {}): 
   function state(): PlanViewState {
     const { grid, labels, clearances, units } = shared();
     const current: PlanViewState = { mode: "2d", rotate: orientation.rotate, mirror: orientation.mirror, grid, labels, clearances, units };
+    const picked = shown?.plan.options?.picked;
+    if (picked && !isDefaultSelection(shown!.document, picked)) current.options = picked;
     if (!stage) return current;
     const { mode, look, sun, model } = stage.view();
     current.mode = mode;
@@ -274,6 +289,7 @@ export function mountViewer(element: HTMLElement, options: ViewerOptions = {}): 
     if (next.clearances !== undefined) choices.clearances = next.clearances;
     if (next.units !== undefined) choices.units = next.units;
     if (next.storey !== undefined && controls.storeySelect) controls.storeySelect.value = next.storey;
+    if (next.options !== undefined) wanted = next.options;
     renderAll();
     if (!stage) return;
     const model = {

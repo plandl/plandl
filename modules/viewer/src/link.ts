@@ -8,6 +8,7 @@
 //   2d | 3d                          the drawing or the model
 //   rot=90|180|270, mirror           a quarter turn clockwise at a time, and left to right
 //   storey=<name>                    the storey chosen
+//   opt=<option>,...                 in a plan with options, the options picked; without it, the plan's defaults
 //   grid=0, labels=0, clear=1, ft    the drawing's toggles where they differ from the viewer's defaults, and U.S. units
 //   roof                             Outside: the 3D model's mode with the roofs on (without it, from the top, roofs off). The
 //                                    word is from when the model had a Roof switch, so older links read the same
@@ -92,6 +93,7 @@ export function viewQuery(state: ViewState): string {
   if (rotate) add("rot", String(rotate));
   if (state.mirror) add("mirror");
   if (state.storey) add("storey", state.storey);
+  if (state.options) add("opt", state.options.join(","));
   if (state.grid === false) add("grid", "0");
   if (state.labels === false) add("labels", "0");
   if (state.clearances) add("clear", "1");
@@ -126,6 +128,8 @@ export function parseViewQuery(query: string): PlanViewState {
   if (params.has("mirror")) state.mirror = true;
   const storey = params.get("storey");
   if (storey) state.storey = storey;
+  const options = params.get("opt");
+  if (options !== null) state.options = options.split(",").map((option) => option.trim()).filter(Boolean);
   if (params.get("grid") === "0") state.grid = false;
   if (params.get("labels") === "0") state.labels = false;
   if (params.get("clear") === "1") state.clearances = true;

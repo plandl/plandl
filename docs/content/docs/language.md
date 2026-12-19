@@ -19,7 +19,8 @@ Most of this page is the main language: everything an ordinary home is written w
 - [fireplaces, chimneys, and vent channels](#fireplaces-chimneys-and-vent-channels): `FIREPLACE`, `CHIMNEY`, `VENT`;
 - [plots, fences, gates, and walkways](#gardens-the-plot-its-fence-gates-and-walkways), and [plants and barbecues](#gardens-trees-bushes-flowers-and-barbecues): `PLOT`, `GATE`, `WALKWAY`, `TREE`, `BUSH`, `FLOWERS`, `BARBECUE`;
 - [plans placed on a site](#placing-plans): `PLAN HASH=`;
-- [basements and window wells](#basements-and-window-wells): `STOREY ... BASEMENT=TRUE`.
+- [basements and window wells](#basements-and-window-wells): `STOREY ... BASEMENT=TRUE`;
+- [options](#options), alternatives within one plan: `OPTION=`, `GROUP=`, `GROUP`.
 
 Nothing in a plan turns an add-on on: the compiler reads and checks its lines like any other. The split is for agents, whose prompt is shorter without what most homes do not use.
 
@@ -966,3 +967,33 @@ A site is on one level and has no `STOREY` lines (`PLAN_WITH_STOREYS`). The plan
 
 Every text is checked against its hash, wherever it comes from, so what a site draws depends only on its own bytes. `--offline` on any command that reads a plan skips plandl.com: a site whose plans are in its folder or the cache needs no network. If no plan has the hash, `PLAN_NOT_FOUND` says where `plandl` looked. The [three houses example](../../examples/site-three-houses/) keeps its houses in `examples/site-three-houses/`, next to the site.
 
+## Options
+
+A plan can offer alternatives that a reader picks: a bedroom furnished for a couple, a child or a guest, a porch or none, a garage or a carport. Any line but `GRID`, `STOREY`, `DEFAULT` and `GROUP` may end with `OPTION=name`, and is then in the plan only when that option is picked. A line without `OPTION` is in the plan whatever is picked, and lines with the same `OPTION` come and go together:
+
+```plandl
+GROUP NAME=Bedroom LABEL="The bedroom"
+BED WALL=Bedroom_LEFT OFFSET=900mm WIDTH=1.6m NIGHTSTANDS=BOTH OPTION=Couple GROUP=Bedroom
+WARDROBE WALL=Bedroom_RIGHT OFFSET=0mm WIDTH=1.6m OPTION=Couple
+BED WALL=Bedroom_LEFT OFFSET=200mm WIDTH=900mm OPTION=Kid GROUP=Bedroom
+DESK WALL=Bedroom_RIGHT OFFSET=0mm WIDTH=1.2m OPTION=Kid
+GROUP NAME=Outside LABEL="Outdoor spaces" PICK=ANY
+TERRACE NAME=Porch X=[1,2] Y=[0,1] OPTION=Porch GROUP=Outside
+ROOF OVER=Porch OPTION=[Porch,Porch_roof]
+```
+
+`GROUP=name` puts the line's option in a group, the options a reader is offered together; one line naming the option is enough. A `GROUP` line says how a group is picked:
+
+- `PICK=ONE`, the default, is radio buttons: exactly one of the group's options is picked, the first the plan names unless `DEFAULT=` names another. A group with no `GROUP` line picks one.
+- `PICK=ANY` is checkboxes: any of the options, or none. None is picked until a reader picks one, unless `DEFAULT=[...]` lists some.
+- `LABEL` is the text a viewer shows for the group. An option is shown by its name, with `_` as a space.
+
+An option in no group is a checkbox of its own. `OPTION=[Porch,Porch_roof]` puts a line in the plan only when every option it names is picked: the porch's roof needs the porch. Such a line takes no `GROUP`; give each option its group on a line that names it alone. Options and groups are named as spaces are, and apart from them. A space's `NAME` need only be unique among the lines picked together, so a room may be written once in each of a group's options. Every option shares the grid, the storeys and the wall thicknesses; a grid line that only some options use is still used.
+
+`plandl check` checks the plan as its defaults pick it, then once for each set of options a line names, with those picked and the rest as by default, so every line is checked and `--strict` holds every option to it. A problem only such a selection has begins `With option Kid picked:`. `plandl infer` writes each line's values as the first such selection has them, and `INFER` on the line is held to them. On `check`, `compile`, `png` and `describe`, `--option name` picks an option (repeat it for more) and `--no-option name` clears a checkbox, and the plan is read with that selection alone:
+
+```sh
+plandl png house.plandl --option Kid --option Porch
+```
+
+The viewers and the playground show an **Options** menu under a plan with options, each group as radio buttons or checkboxes, and draw the plan as picked; a view link keeps the selection. The [options example](../../examples/options/) has a house to try them on, and [checks](../checks/#errors) lists the errors.

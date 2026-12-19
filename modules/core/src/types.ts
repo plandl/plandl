@@ -15,6 +15,11 @@ export interface Diagnostic {
   location?: SourceLocation;
   /** Where on the plan a warning is. Omitted for one about the whole plan or a whole storey, and for errors. */
   place?: DiagnosticPlace;
+  /**
+   * In a plan with options, the options picked beyond the defaults when check found it: present only for a problem
+   * that the plan as it opens (its default options) does not have.
+   */
+  options?: string[];
 }
 
 /**
@@ -46,6 +51,47 @@ export type InferredProperties = Record<string, ParameterValue>;
 
 interface DefinitionBase {
   location: SourceLocation;
+  /** OPTION=name or OPTION=[name,name]: the line is in the plan only when every option it names is picked. */
+  options?: string[];
+  /** GROUP=name, with a single OPTION: the group that option is one of. */
+  group?: string;
+}
+
+/**
+ * GROUP NAME=Bedroom2 [LABEL="text"] [PICK=ONE|ANY] [DEFAULT=option|[options]]: how the options of a group are picked.
+ * PICK=ONE (radio buttons, the default) picks exactly one, the first in the plan unless DEFAULT names another;
+ * PICK=ANY (checkboxes) picks any of them, none unless DEFAULT names them. A group no GROUP line describes is PICK=ONE.
+ */
+export interface GroupDefinition {
+  kind: "group";
+  name: string;
+  label?: string;
+  pick: OptionPick;
+  /** DEFAULT: the options picked when nobody chooses. */
+  defaults?: string[];
+  location: SourceLocation;
+}
+
+/** ONE: radio buttons, exactly one option picked. ANY: checkboxes, any of them. */
+export type OptionPick = "ONE" | "ANY";
+
+/** A group of options as a reader picks them: from GROUP= on lines and the GROUP lines. */
+export interface OptionGroup {
+  /** The GROUP name; absent for an option no line puts in a group, which is a checkbox of its own. */
+  name?: string;
+  label?: string;
+  pick: OptionPick;
+  /** Its options, in the order the plan first names them. */
+  options: string[];
+  /** The options picked when nobody chooses. */
+  defaults: string[];
+}
+
+/** A plan's options: its groups, and the options picked in this resolved plan. */
+export interface PlanOptions {
+  groups: OptionGroup[];
+  /** The options picked, in the order of groups and their options. */
+  picked: string[];
 }
 
 export interface GridDefinition extends DefinitionBase {
@@ -536,6 +582,13 @@ export interface PlanDocument {
   /** Present when the plan has a valid VERSION line. */
   version?: VersionDeclaration;
   definitions: Definition[];
+  /** The GROUP lines, which describe how options are picked. Present only when the plan has any. */
+  groups?: GroupDefinition[];
+  /**
+   * In the document for one selection of a plan's options (applySelection), the lines it leaves out. They are not
+   * resolved; a grid line one of them stands on still counts as used.
+   */
+  unpicked?: Definition[];
 }
 
 export interface Point {
@@ -1076,6 +1129,8 @@ export interface ResolvedPlan {
   plans?: ResolvedPlacement[];
   /** The ROOF lines, at most one a storey. Present only when the plan has any; a storey without one has a hip roof. */
   roofs?: ResolvedRoof[];
+  /** The plan's options and those picked here. Present only when a line has OPTION. */
+  options?: PlanOptions;
   diagnostics: Diagnostic[];
 }
 

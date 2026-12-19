@@ -1,7 +1,8 @@
 import { countAdvice, issuesOf, resolvePlan } from "@plandl/core/internal";
 import { highlightPlandl, orientSource, parsePlan } from "@plandl/core/internal";
 import { parseGridLabels, renderSvg } from "@plandl/svg";
-import { connectUnitsButtons, createControls, gridPreference, issuesPreference, onUnitsChange, PlanStage, planControls, setGridPreference, setIssuesPreference, showUnits, syncStoreyPicker, unitsPreference } from "@plandl/viewer/internal";
+import type { Diagnostic, PlanDocument, ResolvedPlan } from "@plandl/core/internal";
+import { connectOptionsMenu, connectUnitsButtons, createControls, gridPreference, isDefaultSelection, issuesPreference, onUnitsChange, PlanStage, planControls, selectionFor, setGridPreference, setIssuesPreference, showUnits, syncStoreyPicker, toggledSelection, unitsPreference } from "@plandl/viewer/internal";
 import { IssueList } from "./issue-list.js";
 
 const editor = document.querySelector<HTMLTextAreaElement>("#plandl-editor");
@@ -66,9 +67,29 @@ if (editor && preview && status && diagnostics) {
     if (full && back instanceof HTMLElement) back.focus({ preventScroll: true });
   };
 
+  // The options the reader picked in the Options menu, or undefined for the plan's defaults; and the plan as last drawn.
+  let wanted: string[] | undefined;
+  let shown: { document: PlanDocument; plan: ResolvedPlan } | undefined;
+  const optionsMenu = controls ? connectOptionsMenu(controls, () => shown?.plan, (option) => {
+    if (!shown?.plan.options) return;
+    wanted = toggledSelection(shown.document, shown.plan.options.picked, option);
+    update();
+  }) : undefined;
+
   const update = () => {
     const parsed = parsePlan(editor.value);
-    const plan = resolvePlan(parsed.document, parsed.diagnostics);
+    // With the plan's default options, it is checked as plandl check does, in every option; with others picked, as
+    // they pick it. A problem only other options have is listed, unmarked: what it is about is not drawn.
+    const selection = selectionFor(parsed.document, wanted);
+    const picked = selection && !isDefaultSelection(parsed.document, selection) ? { selection } : {};
+    const plan = resolvePlan(parsed.document, parsed.diagnostics, picked);
+    plan.diagnostics = plan.diagnostics.map((diagnostic): Diagnostic => {
+      if (!diagnostic.options || !diagnostic.place) return diagnostic;
+      const { place: _place, ...rest } = diagnostic;
+      return rest;
+    });
+    shown = { document: parsed.document, plan };
+    optionsMenu?.sync();
     const errors = plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
 
     if (errors.length > 0) {

@@ -34,6 +34,8 @@ import {
   STOVE_PADDING
 } from "./defaults.js";
 import { cornerFireplace, flueOf } from "./fireplace.js";
+import { applySelection, checkedSelections, defaultSelection, describePicked, hasOptions, normalizeSelection, optionSetup, pickedBeyond, recordSelections } from "./options.js";
+import type { ResolvedSelection } from "./options.js";
 import { layOutFlights, winderCount } from "./stairs.js";
 import { showerGeometry } from "./shower.js";
 import { tableGeometry } from "./table.js";
@@ -2620,7 +2622,62 @@ function measureHouse(plan: ResolvedPlan): void {
  * Resolves a parsed plan: its grid, spaces, walls, openings and furniture, then the plans it places (through
  * options.placed), then the checks. Diagnostics are in plan.diagnostics.
  */
+/**
+ * Resolve a parsed plan into its rooms, walls, openings and furniture, and check it. A plan with options is resolved as
+ * `options.selection` picks them, or else as they are picked by default, and then checked in every selection
+ * checkedSelections lists, so each option is checked once against the defaults: a problem only another selection has is
+ * reported with the options it was found with.
+ */
 export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic[] = [], options: ResolveOptions = {}): ResolvedPlan {
+  if (!hasOptions(document)) return resolveSelected(document, parseDiagnostics, options);
+  const setup = optionSetup(document);
+  const written = [...parseDiagnostics, ...setup.diagnostics];
+  if (options.selection !== undefined) {
+    const picked = normalizeSelection(setup, options.selection);
+    const plan = resolveSelected(applySelection(document, picked), written, options);
+    plan.options = { groups: setup.groups, picked };
+    return plan;
+  }
+  const valid = !setup.diagnostics.some((diagnostic) => diagnostic.severity === "error");
+  const picks = valid ? checkedSelections(setup, document) : [defaultSelection(setup)];
+  const selections: ResolvedSelection[] = picks.map((picked, index) => {
+    const selected = applySelection(document, picked);
+    return { picked, document: selected, plan: resolveSelected(selected, index === 0 ? written : [], options) };
+  });
+  const plan = selections[0]!.plan;
+  // The first selection with each line: the one whose INFER values it is held to, as plandl infer writes them.
+  const home = new Map<number, number>();
+  selections.forEach((selection, index) => {
+    for (const definition of selection.document.definitions) if (!home.has(definition.location.line)) home.set(definition.location.line, index);
+  });
+  // While the defaults have errors, the warnings they hide would be reported as other options': report only errors.
+  const defaultsValid = !hasErrors(plan.diagnostics);
+  const belongs = (diagnostic: Diagnostic, index: number): boolean => {
+    if (index > 0 && !defaultsValid && diagnostic.severity !== "error") return false;
+    if (diagnostic.code === "INFER_MISMATCH" && diagnostic.location) return home.get(diagnostic.location.line) === index;
+    return true;
+  };
+  const seen = new Set<string>();
+  const merged: Diagnostic[] = [];
+  selections.forEach((selection, index) => {
+    const beyond = pickedBeyond(setup, selection.picked);
+    for (const diagnostic of selection.plan.diagnostics) {
+      const key = diagnosticKey(diagnostic);
+      if (seen.has(key) || !belongs(diagnostic, index)) continue;
+      seen.add(key);
+      merged.push(index === 0 ? diagnostic : { ...diagnostic, message: `${capitalize(describePicked(beyond))}: ${diagnostic.message}`, options: beyond });
+    }
+  });
+  plan.diagnostics = merged;
+  plan.options = { groups: setup.groups, picked: selections[0]!.picked };
+  recordSelections(plan, selections);
+  return plan;
+}
+
+const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Resolve the lines of one selection, or of a plan without options, and check them. */
+function resolveSelected(document: PlanDocument, parseDiagnostics: Diagnostic[], options: ResolveOptions): ResolvedPlan {
   const storeyDefinitions = document.definitions.filter((definition) => definition.kind === "storey");
   if (storeyDefinitions.length === 0) {
     // A single implicit storey: the plan resolves exactly as it always has, with no storey fields.

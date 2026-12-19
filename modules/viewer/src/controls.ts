@@ -26,6 +26,9 @@ export interface PlanControls {
   /** Opens the menu of storeys, its name the one shown. */
   storey: HTMLButtonElement;
   storeyMenu: HTMLElement;
+  /** Opens the menu of the plan's options; shown only for a plan with options (option-picker.ts). */
+  options?: HTMLButtonElement;
+  optionsMenu?: HTMLElement;
   /** The choice of storey, which the menu sets; never shown itself. */
   storeySelect?: HTMLSelectElement;
   /** Hidden where there is no storey to choose (storey-picker.ts). */
@@ -85,6 +88,8 @@ export function planControls(container: ParentNode | null | undefined): PlanCont
     walk,
     storey,
     storeyMenu,
+    options: find<HTMLButtonElement>(root, ".plandl-options-button"),
+    optionsMenu: find<HTMLElement>(root, ".plandl-options-menu"),
     zoom: [...root.querySelectorAll<HTMLButtonElement>("[data-zoom]")],
     storeySelect,
     storeyLabel: storeySelect?.closest<HTMLElement>(".plandl-storey-label") ?? undefined,

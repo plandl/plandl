@@ -29,6 +29,8 @@ export interface PlanViewState {
   mirror: boolean;
   /** The storey chosen, by name; absent for all of them or a plan without storeys. */
   storey?: string;
+  /** In a plan with options, the options picked, by name; absent for the ones the plan picks by default. */
+  options?: string[];
   grid: boolean;
   labels: boolean;
   clearances: boolean;

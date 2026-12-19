@@ -764,7 +764,9 @@ export class PlanStage {
     const full = this.toggle.active;
     const width = full ? canvas.clientWidth : controls.root.clientWidth || canvas.clientWidth;
     if (width === 0) return;
-    const layout = barLayout({ width, height: canvas.clientHeight, full, icons: controls.issues ? 4 : 3 });
+    // Grid, Labels, Clearances, and Issues and Options where they show.
+    const icons = 3 + (controls.issues ? 1 : 0) + (controls.options && !controls.options.hidden ? 1 : 0);
+    const layout = barLayout({ width, height: canvas.clientHeight, full, icons });
     controls.root.dataset.layout = layout;
     canvas.dataset.layout = layout;
     if (layout !== this.barLayout) {

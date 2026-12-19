@@ -8,7 +8,7 @@ Every plan here is checked with `plandl check --strict` and rendered during ever
 
 ## Language constructs
 
-One small plan per idea, its source commented to teach it. Start with the step-by-step tutorial, which builds a house the way an author or an agent does: add something, run `plandl check`, fix what it reports. Then each page takes one part of the language: the grid and rooms, doors and windows, compound rooms and diagonal walls, walls, storeys and stairs, basements, roofs, terraces and carports, garages, the plot round a house, and sites that place whole plans. The [language reference](../docs/language/) has every rule.
+One small plan per idea, its source commented to teach it. Start with the step-by-step tutorial, which builds a house the way an author or an agent does: add something, run `plandl check`, fix what it reports. Then each page takes one part of the language: the grid and rooms, doors and windows, compound rooms and diagonal walls, walls, storeys and stairs, basements, roofs, terraces and carports, garages, the plot round a house, sites that place whole plans, and options that offer alternatives within one plan. The [language reference](../docs/language/) has every rule.
 
 <ul class="pd-examples">
 {{< plandl-example href="step-by-step/" plan="step-by-step/07-bedroom-furniture" title="Step by step" >}}Start here: one house built up in seven validated steps, a single room, a door, windows, a second room, its openings, and furniture, with the check after each.{{< /plandl-example >}}
@@ -30,6 +30,7 @@ One small plan per idea, its source commented to teach it. Start with the step-b
 {{< plandl-example href="garages/" plan="garages" title="Garages and garage doors" >}}Three garages in a row behind a sectional, a roller and a tilt door, one of them for two cars, with a workshop behind.{{< /plandl-example >}}
 {{< plandl-example href="plot-and-garden/" plan="plot-and-garden" title="Plot, fences and gates" >}}The land round a house: a solid fence with an open one to the street, two gates, a path to the front door, and trees, bushes and flowers.{{< /plandl-example >}}
 {{< plandl-example href="site-three-houses/" plan="site-three-houses" title="Three houses on a plot" >}}A site plan that places three house plans by their hash: one as written, one turned, and one mirrored and turned, between a shared path and a shared garden.{{< /plandl-example >}}
+{{< plandl-example href="options/" plan="options" title="Options" >}}One small house built and furnished several ways: a bedroom for a couple, a child or a guest, and a porch, its roof and a back terrace, each to switch on or off.{{< /plandl-example >}}
 {{< plandl-example href="open-plan/" plan="open-plan" title="Open plan and inference" >}}A living room and a kitchen with every value plandl infer writes after INFER: sizes, areas, access, and where a door went.{{< /plandl-example >}}
 </ul>
 

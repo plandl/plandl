@@ -57,7 +57,7 @@ import { BUSH_TYPES, TREE_TYPES, type DOOR_TYPES, type FurnitureType, type RoomT
 // leaves its types out of the main specification's lists. To add one, add an entry here, give its warnings its id in
 // WARNINGS (analyze.ts), and name it in a section of SPEC_SECTIONS (spec.ts).
 
-export type AddonId = "basements" | "roofs" | "coveredTerraces" | "fireplaces" | "cars" | "pools" | "gardens" | "sites";
+export type AddonId = "basements" | "roofs" | "coveredTerraces" | "fireplaces" | "cars" | "pools" | "gardens" | "sites" | "options";
 
 export interface Addon {
   readonly heading: string;
@@ -391,6 +391,44 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   has no outer walls, so its OUTER_DIMENSIONS are its whole grid's; the overall size --grid draws on a site is that of
   its outer grid lines.
 - plandl orient and --rotate cannot turn a site: turn each placed plan with ROTATE and MIRROR instead.`
+  },
+  options: {
+    heading: "OPTIONS",
+    lines: [
+      `any line but GRID, STOREY, DEFAULT and GROUP ... OPTION=option|[option,option] [GROUP=group]`,
+      `GROUP NAME=group [LABEL="text"] [PICK=ONE|ANY] [DEFAULT=option|[option,option]]`
+    ],
+    text: `- Options are alternatives within one plan that a reader picks: a bedroom furnished for a child or for a couple,
+  a porch or none, a garage or a carport. A line that ends with OPTION=name is in the plan only when that option is
+  picked; a line without OPTION is in it whatever is picked. Lines with the same OPTION come and go together.
+    GROUP NAME=Outdoors LABEL="Outdoor spaces" PICK=ANY
+    BED WALL=Bed2_LEFT OFFSET=200mm WIDTH=900mm OPTION=Kid GROUP=Bed2Use
+    DESK WALL=Bed2_RIGHT OFFSET=0mm WIDTH=1.2m OPTION=Kid
+    BED WALL=Bed2_LEFT OFFSET=900mm WIDTH=1.6m NIGHTSTANDS=BOTH OPTION=Couple GROUP=Bed2Use
+    WARDROBE WALL=Bed2_RIGHT OFFSET=0mm WIDTH=1.6m OPTION=Couple
+    TERRACE NAME=Porch X=[1,2] Y=[0,1] OPTION=Porch GROUP=Outdoors
+    ROOF OVER=Porch OPTION=[Porch,PorchRoof]
+- GROUP=name puts the line's option in a group, the options a reader is offered together; one line naming the option
+  is enough. A GROUP line says how its group is picked: PICK=ONE (the default) is radio buttons, which pick exactly
+  one option, the first the plan names unless DEFAULT names another; PICK=ANY is checkboxes, which pick any of them,
+  none unless DEFAULT lists them. A group with no GROUP line is PICK=ONE. An option in no group is a checkbox of its
+  own, off until picked. LABEL is the text a viewer shows for the group; an option is shown by its name, with _ as a
+  space.
+- OPTION=[Porch,PorchRoof] puts a line in the plan only when every option it names is picked: the porch's roof needs
+  the porch. Such a line takes no GROUP: give each option its GROUP on a line that names it alone.
+- Options and groups are named as spaces are, apart from them. A space's NAME need only be unique among the lines
+  picked together, so a room may be written once in each of a group's options.
+- GRID, STOREY, DEFAULT and GROUP lines take no OPTION: every option shares the grid, the storeys and the walls'
+  thicknesses. A grid line that only some options use is still used.
+- plandl check checks the plan as its defaults pick it, then once for each set of options a line names, with those
+  picked and the rest as by default, so every line is checked. A problem only such a selection has begins "With
+  option Kid picked:"; while the defaults have errors, only the other selections' errors are reported. plandl infer
+  writes each line's facts as the first selection with the line has them, and INFER on the line is held to them.
+    plandl check <file> --option Kid --option Porch   (check, compile, png, describe: --option picks an option, --no-option clears a checkbox, and the plan is read with that selection alone)
+- Viewers offer each group as radio buttons or checkboxes and draw the plan as picked; a link keeps the selection.
+- Errors: OPTION on GRID, STOREY, DEFAULT or GROUP; GROUP without OPTION, or with several; an option in two groups; a
+  group described twice, or with no options; a DEFAULT that is none of the group's options, or several for PICK=ONE;
+  a line that needs two options of one PICK=ONE group, so is never in the plan.`
   }
 };
 

@@ -42,11 +42,11 @@ In this repository they are npm workspaces under `modules/` (`core`, `renderer`,
 
 ```text
 plandl check <file> [--json] [--strict] [--quiet] [--units metric|us]     (also: plandl lint)
-plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate degrees] [--mirror] [--units metric|us]
+plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate degrees] [--mirror] [--units metric|us] [--option name]
 plandl publish <file> [--force] [--json]
 plandl infer <file> [--write | -o file]
 plandl orient <file> [--rotate degrees] [--mirror] [--write | -o file]
-plandl compile <file> [--output file.svg] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate degrees] [--mirror] [--units metric|us]
+plandl compile <file> [--output file.svg] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate degrees] [--mirror] [--units metric|us] [--option name]
 plandl describe <file>
 plandl hash <file>...
 plandl defaults [--json]
@@ -66,6 +66,8 @@ Every command exits with `0` on success, `1` when the plan has errors (for `chec
 `orient` rewrites the source turned clockwise by `--rotate` degrees and mirrored left to right by `--mirror`. Wall sides are named as drawn, so it renames them too: the wall drawn at the top is always `_TOP`. It rewrites the grid lines and indexes, `WALL`, `SIDE`, `UP`, `OFFSET`, `AT`, the `START` and `END` of nightstands and sofas, door hinges, and a stair's `TURN`, drops `INFER` facts, and keeps comments as written. A `GRIDLINE` keeps its `NAME`, and every line that names it still does; it is written from line 0, without `FROM`, on the axis it turns to. `compile --rotate` and the Rotate and Mirror buttons on this site draw the same turned source. In the playground, the buttons rewrite the code in the editor.
 
 `hash` prints a plan's hash, base58 of the SHA-256 of its bytes, which is also its plandl.com id: the value a site's [`PLAN HASH=`](../language/#placing-plans) line names it by. Given several files, it prints each hash followed by its file. A site finds each plan it places by its hash, in the `.plandl` files in its folder and below, in the plan cache, and then on plandl.com; `--offline`, on any command that reads a plan, keeps it from asking plandl.com. `orient` and `--rotate` cannot turn a site: turn each placed plan with `ROTATE` and `MIRROR` on its `PLAN` line.
+
+A plan with [options](../language/#options) is checked as its defaults pick them and then once for each option, and a problem only another option has says which. On `check`, `compile`, `png` and `describe`, `--option name` picks an option (repeat it for more) and `--no-option name` clears a checkbox: the plan is then read, checked and drawn with that selection alone. `infer` writes each line's values as the first selection with the line has them, and `orient` turns the lines of every option. Under the drawing, an **Options** menu offers each group of options as radio buttons or checkboxes.
 
 `infer` and `orient` keep the `VERSION` line as written. `infer` rewrites the source with the facts the compiler computes, after `INFER` on each line: areas and access for rooms, the chosen wall and offset for `BETWEEN` doors, standard furniture depths. It prints to standard output, or updates the file with `--write`. The loop that works well for agents is edit, `check`, `infer`, read the annotated source, and edit again.
 

@@ -69,6 +69,8 @@ A site that [places plans](../language/#placing-plans) with `PLAN` lines adds th
 | `PLAN_WITH_STOREYS` | The site has `STOREY` lines. A site is on one level; the plans it places may have storeys. |
 | `DUPLICATE_PLAN` | A `PLAN` has the name of a space or of another `PLAN`. |
 
+[Options](../language/#options) add theirs: `OPTION` on a `GRID`, `STOREY`, `DEFAULT` or `GROUP` line (`OPTION_NOT_ALLOWED`); `GROUP=` without `OPTION`, or with a list of options (`MISSING_PARAMETER`, `INVALID_PARAMETER`); an option put in two groups (`OPTION_IN_TWO_GROUPS`); a group described by two `GROUP` lines (`DUPLICATE_GROUP`) or with no options (`EMPTY_GROUP`); a `DEFAULT` that is none of the group's options (`UNKNOWN_OPTION`), or several for a group that picks one (`INVALID_PARAMETER`); and a line that needs two options of a group that picks one, so is never in the plan (`OPTIONS_EXCLUSIVE`). `check` checks a plan with options as its defaults pick them, then once for each set of options a line names; a problem only such a selection has, error or warning, begins `With option Kid picked:`, and while the defaults have errors only the other selections' errors are added.
+
 A [plot](../language/#gardens-the-plot-its-fence-gates-and-walkways) adds its own: a space that reaches outside it (`OUTSIDE_PLOT`, which gives the ranges to write), a second `PLOT` (`DUPLICATE_PLOT`), a `PLOT`, `GATE` or `WALKWAY` off the first storey (`PLOT_NOT_ON_FIRST_STOREY`), a walkway on a space (`WALKWAY_OVERLAP`) or with no plot (`WALKWAY_NO_PLOT`), a gate with no plot (`GATE_NO_PLOT`), on a wall that is not a side of the plot (`UNKNOWN_GATE_WALL`), past the end of its side (`GATE_OUTSIDE_FENCE`), or in a house wall built on the plot's edge (`GATE_IN_WALL`), and a plant or garden furniture standing on the house or a terrace (`FURNITURE_OUTSIDE_ROOM`, which gives the `PADDING` that keeps it clear).
 
 ## Warnings
@@ -166,7 +168,8 @@ A [plot](../language/#gardens-the-plot-its-fence-gates-and-walkways) adds its ow
 | `SHAFT_IN_STAIR` | A chimney or vent channel rises through a stair's flights or stairwell. Move it to a wall clear of the stair. |
 | `CHIMNEY_STACK_TALL` | A chimney leaves the roof so low beside a higher roof that its stack must stand more than 4.5 times its least width above the roof: 900 mm above where it leaves the roof and 600 mm above any roof within 3 m. The message gives the heights, the stack's rise, and the width that would stand it; or move it nearer the ridge. |
 | `PLAN_WARNINGS` | A plan placed with `PLAN` has warnings of its own. One warning on the `PLAN` line counts them and quotes the first, with its line in the placed plan's file, so `check --strict` on a site fails until its plans pass `--strict` too. |
-| `INFER_MISMATCH` | A value written after `INFER` differs from the computed one. |
+| `OPTION_ALWAYS_PICKED` | A group of [options](../language/#options) that picks one has only one option, so it is always picked. Give the group another option, or write `PICK=ANY` on its `GROUP` line so it can be switched off. |
+| `INFER_MISMATCH` | A value written after `INFER` differs from the computed one. In a plan with options, a line is held to the first selection check resolves with it. |
 
 Overlaps smaller than 0.01 m² are treated as touching and not reported.
 

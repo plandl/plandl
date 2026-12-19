@@ -10,4 +10,6 @@ export { gridPreference, setGridPreference } from "./grid-preference.js";
 export { issuesPreference, setIssuesPreference } from "./issues-preference.js";
 export { onUnitsChange, setUnitsPreference, unitsPreference } from "./units-preference.js";
 export { syncStoreyPicker } from "./storey-picker.js";
+export { connectOptionsMenu, isDefaultSelection, optionLabel, optionSections, selectionFor, toggledSelection } from "./option-picker.js";
+export type { OptionChoice, OptionSection, OptionsControls } from "./option-picker.js";
 export { useStorage, viewerStorage } from "./storage.js";

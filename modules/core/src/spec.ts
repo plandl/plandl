@@ -932,6 +932,8 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [], [], ["gardens"]),
   section("sites", "Placing plans (sites)", "PLAN HASH=...: placing house plans on a site",
     [], [], ["sites"]),
+  section("options", "Options", "OPTION and GROUP: alternatives a reader picks, such as a room's furniture, a porch or a carport",
+    [], [], ["options"]),
   section("workflow", "Workflow", "the steps from a brief to a checked plan (in the core)",
     [], [GUIDE.workflow]),
   section("commands", "Commands", "every plandl command and option",

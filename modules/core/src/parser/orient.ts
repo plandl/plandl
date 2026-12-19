@@ -1,5 +1,6 @@
 import { allSpaces } from "../storeys.js";
 import { formatString, maskQuoted, splitComment } from "../names.js";
+import { planFor, selectionsValid } from "../options.js";
 import { resolvePlan } from "../resolve.js";
 import { findLine, lineLabel } from "../gridlines.js";
 import type { Definition, GridLineRef, HalfCorner, ResolvedPlan, WallName, WallSide } from "../types.js";
@@ -347,7 +348,7 @@ function orient(source: string, quarterTurns: number, mirror: boolean): string |
     throw new Error("a plan that places other plans cannot be turned or mirrored: the corners of the plans it places would no longer lie on its grid lines. Turn each placed plan with ROTATE and MIRROR on its PLAN line instead.");
   }
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
-  if (!plan.grid || plan.diagnostics.some((diagnostic) => diagnostic.severity === "error")) return undefined;
+  if (!plan.grid || plan.diagnostics.some((diagnostic) => diagnostic.severity === "error") || !selectionsValid(plan)) return undefined;
   const counts: [number, number] = [plan.grid.x.length - 1, plan.grid.y.length - 1];
   const lines = source.replace(/^﻿/, "").split(/\r?\n/);
   const drop = new Set<number>();
@@ -360,7 +361,8 @@ function orient(source: string, quarterTurns: number, mirror: boolean): string |
     }
     const [content, comment] = splitComment(lines[index] ?? "");
     const line = new Line(content.trim());
-    if (!rewrite(definition, line, plan, steps, counts, mirror)) return undefined;
+    // A line of an option is turned with a selection that picks it.
+    if (!rewrite(definition, line, planFor(plan, definition), steps, counts, mirror)) return undefined;
     const indent = /^\s*/.exec(content)?.[0] ?? "";
     lines[index] = `${indent}${line.toString()}${comment ? ` ${comment.trim()}` : ""}`;
   }

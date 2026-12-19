@@ -8,6 +8,8 @@ export const OUTSIDE_ICON = icon('<path d="M1.8 7.6 8 2.4l6.2 5.2M3.6 6.4v7.1h8.
 export const WALK_ICON = icon('<circle cx="8.9" cy="2.5" r="1.3"/><path d="M8.4 5.3 7.5 9.2l2.3 1.9.7 3.3M7.5 9.2l-.8 2.5-2 2.7M8.4 5.3 5.7 6.5 5 8.8M8.6 5.6l1.5 2 2 .6"/>');
 export const SUN_ICON = icon('<circle cx="8" cy="8" r="2.9"/><path d="M8 1.4v1.5M8 13.1v1.5M1.4 8h1.5M13.1 8h1.5M3.3 3.3l1.1 1.1M11.6 11.6l1.1 1.1M3.3 12.7l1.1-1.1M11.6 4.4l1.1-1.1"/>');
 export const STOREY_ICON = icon('<path d="M8 2 14.2 5 8 8 1.8 5zM1.8 8 8 11l6.2-3M1.8 11 8 14l6.2-3"/>', "plandl-storey-icon");
+/** Options: two switches, one on and one off. */
+export const OPTIONS_ICON = icon('<path d="M1.8 4.5h12.4M1.8 11.5h12.4"/><circle cx="10.5" cy="4.5" r="1.9" fill="currentColor"/><circle cx="5.5" cy="11.5" r="1.9" fill="white"/>');
 export const CARET_ICON = icon('<path d="m4.5 6.5 3.5 3.5 3.5-3.5"/>', "plandl-caret");
 export const GRID_ICON = icon('<path d="M5.5 1.5v13M10.5 1.5v13M1.5 5.5h13M1.5 10.5h13" stroke-dasharray="2.2 1.4"/>');
 export const CLEARANCES_ICON = icon('<rect x="1.5" y="1.5" width="13" height="13" rx="1" stroke-dasharray="2.2 1.4"/><rect x="5" y="5" width="6" height="6" fill="currentColor" stroke="none"/>');

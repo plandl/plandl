@@ -1,13 +1,15 @@
-import { CARET_ICON, CLEARANCES_ICON, EDIT_ICON, GRID_ICON, ISSUES_ICON, MINUS_ICON, MIRROR_ICON, MORE_ICON, OUTSIDE_ICON, PLUS_ICON, ROTATE_ICON, STOREY_ICON, SUN_ICON, WALK_ICON } from "./icons.js";
+import { CARET_ICON, CLEARANCES_ICON, EDIT_ICON, GRID_ICON, ISSUES_ICON, MINUS_ICON, MIRROR_ICON, MORE_ICON, OPTIONS_ICON, OUTSIDE_ICON, PLUS_ICON, ROTATE_ICON, STOREY_ICON, SUN_ICON, WALK_ICON } from "./icons.js";
 
 // The controls under a plan, built here for every viewer (mountViewer) and the playground, so a page carries no copy of
 // them. One bar, the same in 2D, in 3D, from outside and while walking, in the page and in full screen:
-//   [2D | 3D | Outside | Walk] [Sun] [Storey ▾] ... [Grid] [Labels] [Clearances] ([Issues]) [More] [Full screen]
+//   [2D | 3D | Outside | Walk] [Sun] [Storey ▾] [Options ▾] ... [Grid] [Labels] [Clearances] ([Issues]) [More] [Full screen]
 // - The four views are one switch, one press from any to any other.
 // - A control that does nothing in a view is greyed there, never hidden and never moved, so a button is always where it
 //   was: Grid, Labels, Clearances and Issues change the drawing only, and a plan of one storey has none to choose.
 // - Storey opens a menu (stage.ts): the storeys to show, and while walking, where to walk. A hidden select beside it keeps
 //   the choice for the hosts (storey-picker.ts).
+// - Options opens a menu of the plan's options (OPTION= on its lines), each group as radio buttons or checkboxes
+//   (option-picker.ts). It shows only for a plan with options: they are the plan's, not the view's.
 // - More holds what is seldom needed, the same rows in every view: Zoom (on a touch screen, where there are no − + buttons
 //   on the plan), Rotate and Mirror (where `rotate` is on), Units, Shading, Walking, and Open in editor. Units, Shading and
 //   Walking are remembered on the site (storage.ts).
@@ -69,6 +71,8 @@ export function controlsMarkup(choice: PlaygroundChoice = {}, gridLabels: "numbe
       <label class="plandl-storey-label" hidden>Storey <select class="plandl-storey-select" tabindex="-1"></select></label>
       <button type="button" class="plandl-tool plandl-storey-button" aria-haspopup="menu" aria-expanded="false" disabled>${STOREY_ICON}<span class="plandl-storey-name">One storey</span>${CARET_ICON}</button>
       <div class="plandl-menu plandl-storey-menu" role="menu" aria-label="Storey" hidden></div>
+      <button type="button" class="plandl-tool plandl-options-button" aria-haspopup="menu" aria-expanded="false" title="Options: the alternatives this plan offers, such as a room's furniture or a porch" hidden>${OPTIONS_ICON}<span class="plandl-word">Options</span>${CARET_ICON}</button>
+      <div class="plandl-menu plandl-options-menu" role="menu" aria-label="Options" hidden></div>
       <div class="plandl-tools">
         <span class="plandl-show" role="group" aria-label="Show on the drawing"${hidden(choice.drawing)}>
           ${chip("plandl-grid-toggle", "Grid", `${gridTitle}; remembered on this site`, GRID_ICON, true)}

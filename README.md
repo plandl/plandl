@@ -1,6 +1,6 @@
 # PlanDL
 
-**Documentation, examples and a live playground: [plandl.org](https://plandl.org/).** For an agent's prompt, the core to read first: [plandl.org/spec/core.txt](https://plandl.org/spec/core.txt), with an index of the sections that hold the rest. The language of an ordinary home is at [plandl.org/spec.txt](https://plandl.org/spec.txt), what `check` expects of a plan at [plandl.org/guide.txt](https://plandl.org/guide.txt), and the add-ons (roofs, gardens, garages, pools, sites) at [plandl.org/addons.txt](https://plandl.org/addons.txt).
+**Documentation, examples and a live playground: [plandl.org](https://plandl.org/).** For an agent's prompt, the core to read first: [plandl.org/spec/core.txt](https://plandl.org/spec/core.txt), with an index of the sections that hold the rest. The language of an ordinary home is at [plandl.org/spec.txt](https://plandl.org/spec.txt), what `check` expects of a plan at [plandl.org/guide.txt](https://plandl.org/guide.txt), and the add-ons (roofs, gardens, garages, pools, sites, options) at [plandl.org/addons.txt](https://plandl.org/addons.txt).
 
 <table>
   <tr>
@@ -226,6 +226,20 @@ PLAN NAME=CornerHouse HASH=EbkuEYGHZ87oeZNYFhBvFUMBRPWUNACQuHQvzRzfkme9 X=3 Y=1 
 
 `plandl` finds each house in the `.plandl` files in the site's folder and below it, then in its cache, then on plandl.com (`--offline` skips plandl.com), and checks every text against its hash. `check` reports a hash it cannot find, a house past the plot's edge or overlapping another house or a space, and a house's own errors and warnings. The site draws every house in full at its turn. See `examples/site-three-houses.plandl`.
 
+## Options
+
+A plan can offer alternatives within itself: a bedroom furnished for a couple or a child, a porch or none. A line that ends with `OPTION=name` is in the plan only when that option is picked; `GROUP=name` puts its option in a group, and a `GROUP` line says whether the group picks one option (radio buttons, the default, starting on its first) or any (`PICK=ANY`, checkboxes, starting off). `OPTION=[Porch,Porch_roof]` needs both:
+
+```text
+GROUP NAME=Outside PICK=ANY
+BED WALL=Bedroom_LEFT OFFSET=900mm WIDTH=1.6m NIGHTSTANDS=BOTH OPTION=Couple GROUP=Bedroom
+BED WALL=Bedroom_LEFT OFFSET=200mm WIDTH=900mm OPTION=Kid GROUP=Bedroom
+TERRACE NAME=Porch X=[1,2] Y=[0,1] OPTION=Porch GROUP=Outside
+ROOF OVER=Porch OPTION=[Porch,Porch_roof]
+```
+
+`check` checks the default selection and then each option once, and says which option a problem comes with; `--option name` and `--no-option name` read the plan with one selection. The viewers and the playground show an Options menu. See `examples/options.plandl`.
+
 ## Wall thickness and bearing lines
 
 ```text
@@ -300,9 +314,9 @@ A door on an inner wall generates a mirrored definition for the adjoining room. 
 - `modules/renderer` — [`@plandl/svg`](https://www.npmjs.com/package/@plandl/svg): deterministic SVG renderer and furniture symbols, and PNGs (`src/png.ts`, with the Roboto subset in `fonts/`).
 - `modules/renderer-3d` — [`@plandl/3d`](https://www.npmjs.com/package/@plandl/3d): the 3D view: a scene of solids built from the resolved plan, the roofs a plan's `ROOF` lines ask for, built on core's roof outlines, a three.js viewer with a sky and grass, the sun's position (NOAA's equations) and the sunlit floor through windows, lamps after sunset, doors that open, fires that light, chimney stacks over the roof, and walking through the house at eye height.
 - `modules/cli` — `check` (`lint`), `infer`, `orient`, `compile`, `png`, `publish`, `describe`, `hash`, `defaults`, `spec`, and `version` commands, and finding placed plans by hash (`src/library.ts`).
-- `modules/viewer` — [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer): the plan viewer on the site and plandl.com, with one bar of controls for 2D, 3D, Outside and Walk, the sun, the storeys and full screen; `mountViewer`, a `<plandl-viewer>` element, and `plandl-viewer.js` for a script tag.
+- `modules/viewer` — [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer): the plan viewer on the site and plandl.com, with one bar of controls for 2D, 3D, Outside and Walk, the sun, the storeys, a plan's options and full screen; `mountViewer`, a `<plandl-viewer>` element, and `plandl-viewer.js` for a script tag.
 - `modules/playground` — the live browser editor used on the documentation front page.
-- `examples` — the example plans the site shows: houses from a small open plan to the three-bedroom house and the sauna, pool and garage, a two-storey house, a bungalow over a basement with window wells, a three-storey house with a chimney and vent channels through its floors, stair, shower and table shapes, diagonal walls, a carport, a veranda and pavilion under `ROOF OVER`, a terrace under the house's roof with `ROOF COVERS`, and a plot with three houses (`site-three-houses.plandl`, whose houses are in `site-three-houses/` and placed by hash). Each checks with `--strict`. `step-by-step/` is the tutorial, one plan per step.
+- `examples` — the example plans the site shows: houses from a small open plan to the three-bedroom house and the sauna, pool and garage, a two-storey house, a bungalow over a basement with window wells, a three-storey house with a chimney and vent channels through its floors, stair, shower and table shapes, diagonal walls, a carport, a veranda and pavilion under `ROOF OVER`, a terrace under the house's roof with `ROOF COVERS`, a plot with three houses (`site-three-houses.plandl`, whose houses are in `site-three-houses/` and placed by hash), and a house with options (`options.plandl`). Each checks with `--strict`. `step-by-step/` is the tutorial, one plan per step.
 - `packages/plandl` — the [`plandl` npm package](https://www.npmjs.com/package/plandl): the CLI bundled into one file by `npm run package:build` (`npm run package:pack` makes the tarball). It and the four `@plandl` packages are released together, with one version: `npm run packages:check` tests the five as an app installs them.
 - `skills/plandl` — the agent skill installed by `npx skills add plandl/plandl`.
 - `docs` — Hugo/Hextra documentation site.

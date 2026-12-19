@@ -48,8 +48,10 @@ BED WALL=Bedroom_TOP OFFSET=3m PADDING=50mm WIDTH=1.6m
 | `plandl infer <file> [--write]` | Write computed sizes, areas and access back into the source. |
 | `plandl orient <file> --rotate 90 [--mirror]` | Turn or mirror the source. |
 | `plandl describe <file>` | Print the resolved plan as JSON. |
+
+On a plan with options (`OPTION=` on its lines), `check` covers the defaults and each option; `--option name` (and `--no-option name`) reads it with one selection on `check`, `compile`, `png` and `describe`.
 | `plandl hash <file>...` | Print each plan's hash (its plandl.com id), for `PLAN HASH=...` in a site plan that places other plans. |
-| `plandl spec [<section>] [--main \| --addons \| --all]`, `guide` | The core of the specification (syntax, every line, essentials, an example, the workflow) and an index of sections; one section by its id; `--main` the main specification (the whole language and guide of an ordinary home); `--addons` the index of the add-ons (roofs, gardens, garages, pools, sites), printed whole with `--all`; `--all` alone everything. `guide` lists the guide's sections, `guide --all` prints it whole. |
+| `plandl spec [<section>] [--main \| --addons \| --all]`, `guide` | The core of the specification (syntax, every line, essentials, an example, the workflow) and an index of sections; one section by its id; `--main` the main specification (the whole language and guide of an ordinary home); `--addons` the index of the add-ons (roofs, gardens, garages, pools, sites, options), printed whole with `--all`; `--all` alone everything. `guide` lists the guide's sections, `guide --all` prints it whole. |
 | `plandl defaults`, `version` | Default wall thicknesses, versions. |
 
 `png` and `compile` take `--grid` (the grid with the distances between its lines; `--grid-labels numbers` numbers
