@@ -5,6 +5,8 @@ import { createHash } from "node:crypto";
 
 /** A stored plan opens in the editor at EDITOR_URL + id. */
 export const EDITOR_URL = "https://plandl.com/edit#";
+/** A stored plan opens in the viewer at VIEW_URL + id, then ?<view> (@plandl/viewer's link.ts) for a view of it. */
+export const VIEW_URL = "https://plandl.com/view#";
 /** A stored plan's text is served at PLAN_URL + id. */
 export const PLAN_URL = "https://plandl.com/p/";
 /** Where plans are saved. PLANDL_COM_SAVE_URL points it elsewhere, for testing. */

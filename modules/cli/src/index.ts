@@ -7,7 +7,7 @@ import { parseGridLabels, renderSvg } from "@plandl/svg";
 import type { GridLabels } from "@plandl/svg";
 import { DEFAULT_PNG_WIDTH, MAX_PNG_WIDTH, renderPng } from "@plandl/svg/png";
 import { hashOf, planFinder } from "./library.js";
-import { EDITOR_URL, MAX_PLAN_BYTES, PLAN_URL, planBytesOf, planId, uploadPlan } from "./plandl-com.js";
+import { EDITOR_URL, MAX_PLAN_BYTES, PLAN_URL, VIEW_URL, planBytesOf, planId, uploadPlan } from "./plandl-com.js";
 
 export * from "./plandl-com.js";
 export { cacheDirectory, hashOf, planFinder } from "./library.js";
@@ -47,10 +47,11 @@ Commands:
                               Render a plan as PNG, with the options of compile. Writes
                               <file>.png beside the plan unless -o is given (-o - for stdout).
                               ${DEFAULT_PNG_WIDTH}px wide by default; --scale multiplies the SVG's 1200px
-  publish <file> [--force] [--json]
+  publish <file> [--force] [--json] [--option name]
                               Store the plan on plandl.com and print its editor link.
                               Anyone with the link can read the plan. A plan with errors
-                              is not published unless --force is given
+                              is not published unless --force is given. --option and
+                              --no-option pick the options its links open with
   orient <file> [--rotate deg] [--mirror] [--write | -o file]
                               Rewrite the source turned and/or mirrored, so _TOP is the
                               wall drawn at the top. INFER facts are dropped
@@ -75,7 +76,8 @@ Commands:
 A plan with options (OPTION= on its lines) is checked as its defaults pick them and with
 each option picked in turn. On check, infer's errors, compile, png and describe,
 --option <name> picks an option (repeat it for more) and --no-option <name> clears a
-checkbox, and the plan is read with that selection alone.
+checkbox, and the plan is read with that selection alone. publish stores and checks
+every option, and gives the selection to the links it prints (opt=).
 
 --changes <file> (or - for stdin), on any command that reads a plan, applies that
 changeset to the plan first; diagnostics name the plan's lines, or the changeset's for
@@ -167,6 +169,10 @@ function selectionOption(document: PlanDocument, args: string[]): string[] | und
   return selection;
 }
 
+function sameOptions(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((option, index) => option === b[index]);
+}
+
 function errors(plan: ResolvedPlan): Diagnostic[] {
   return plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
 }
@@ -248,9 +254,15 @@ function defaultPngPath(file: string, storey: string | undefined): string {
   return `${file.replace(/\.plandl$/i, "")}${storey ? `.${storey}` : ""}.png`;
 }
 
-/** plandl publish: check the plan, store it on plandl.com, print the editor link. */
+/**
+ * plandl publish: check the plan, store it on plandl.com, print the editor link. The plan is stored with every option
+ * and checked in every one, as check does; --option and --no-option pick the options its links open with (opt=).
+ */
 async function publish(file: string, rest: string[]): Promise<number> {
-  const { plan, source, document } = await load(file, undefined, rest);
+  const flags = new Set(rest.flatMap((argument, index) => argument === "--option" || argument === "--no-option" ? [index, index + 1] : []));
+  const { plan, source, document } = await load(file, undefined, rest.filter((_, index) => !flags.has(index)));
+  const selection = selectionOption(document, rest);
+  const chosen = selection && !sameOptions(selection, defaultSelection(optionSetup(document))) ? `?2d&opt=${selection.join(",")}` : "";
   const json = rest.includes("--json");
   const errorCount = errors(plan).length;
   if (errorCount > 0 && !rest.includes("--force")) {
@@ -278,16 +290,18 @@ async function publish(file: string, rest: string[]): Promise<number> {
     console.error(`plandl: plandl.com stored ${file} as ${result.id}, but its bytes hash to ${id}; not using that link.`);
     return 1;
   }
-  const editor = `${EDITOR_URL}${id}`;
+  const editor = `${EDITOR_URL}${id}${chosen}`;
+  const view = `${VIEW_URL}${id}${chosen}`;
   const text = `${PLAN_URL}${id}`;
   const warned = warnings(plan).length;
   const advised = advice(plan).length;
   if (json) {
-    console.log(JSON.stringify({ id, created: result.created, editor, plan: text, errors: errorCount, warnings: warned, advice: advised }, null, 2));
+    console.log(JSON.stringify({ id, created: result.created, editor, view, plan: text, ...(selection ? { options: selection } : {}), errors: errorCount, warnings: warned, advice: advised }, null, 2));
   } else {
     const issues = [errorCount > 0 ? count(errorCount, "error") : "", warned > 0 ? count(warned, "warning") : "", advised > 0 ? countAdvice(advised) : ""].filter(Boolean).join(" and ");
     console.log(`${file}: ${result.created ? "published" : "already published"}${issues ? `, with ${issues}` : ""}. Anyone with the link can open it.`);
     console.log(`Editor: ${editor}`);
+    if (selection) console.log(`View: ${view}${chosen ? "" : " (the plan's default options)"}`);
     console.log(`Plan text: ${text}`);
     if (document.definitions.some((definition) => definition.kind === "plan")) {
       console.log("It places plans by their hash: publish each of them too, so the link shows them.");
