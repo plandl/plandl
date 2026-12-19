@@ -78,6 +78,33 @@ Use absolute lines for known overall dimensions, `+` for room widths measured fr
 
 A `-` entry needs a next line that is absolute or another `-` entry. A trailing `-` entry, or a `-` entry followed by a `+` entry, is an error because neither line can be placed. Lines must strictly increase, so 0 itself is never listed. Wall thickness does not change grid coordinates.
 
+### Named grid lines
+
+A grid line added to a plan that is already written would renumber every index after it: each room, terrace, column and bearing line past it would have to change. `GRIDLINE` adds a line with a name instead, and renumbers nothing:
+
+```plandl
+GRID LINES_X=[4m,7m] LINES_Y=[3m,6m]
+GRIDLINE NAME=Core X=-1.2m FROM=2
+ROOM NAME=Pantry X=[1,Core] Y=[0,1]
+ROOM NAME=Closet X=[Core,2] Y=[0,1]
+```
+
+`X=` gives a line across X, upright on the drawing, and `Y=` a level one; a `GRIDLINE` has one or the other. The length is measured from `FROM`: with a `+` or no sign towards higher X or Y, with a `-` towards lower. `FROM` is one of `GRID`'s lines on the same axis, by its index, or another `GRIDLINE`'s `NAME`. Without `FROM` the length is measured from line 0, so `X=10m` is a line at 10 m and `X=-1.5m` one 1.5 m before line 0. A named line may lie anywhere: between `GRID`'s lines, past the last one, or before line 0.
+
+A named line takes no index. `GRID`'s lines keep theirs, and `X`, `Y`, `BEARING`, `COLUMN`, a site's `PLAN` and `FROM` write its `NAME` where they would write an index: `X=[1,Core]`, `BEARING X=[Core]`, `COLUMN X=Core Y=1`. Its `NAME` is a bare word, unique among the `GRIDLINE` lines. `GRIDLINE` comes after `GRID` and, in a plan with storeys, before the first `STOREY`: like `GRID`, it is on every storey.
+
+These are errors:
+
+| Problem | Error |
+|---|---|
+| Two `GRIDLINE` lines with one `NAME` | `DUPLICATE_GRID_LINE` |
+| A `GRIDLINE` on the spot of another grid line | `GRID_LINE_ON_LINE`, which says which line is there |
+| `FROM`, `X` or `Y` naming no grid line | `UNKNOWN_GRID_LINE` |
+| `FROM` naming a line on the other axis, or an `X` range naming a `Y` line | `GRID_LINE_AXIS` |
+| `GRIDLINE` lines each measured `FROM` another of them, round in a loop | `GRID_LINE_LOOP` |
+
+`plandl check` warns about a named line that bounds nothing, as it does about any other grid line. `plandl compile --grid --grid-labels numbers` draws its `NAME` where it draws an index, and `plandl orient` turns it with the plan, keeping its `NAME` and writing it from line 0.
+
 `STEPS_X` and `STEPS_Y`, from the PlanDL 0.2 draft before 1.0, were replaced by `LINES_X` and `LINES_Y`. An old step list converts by putting `+` before each step.
 
 ## Rooms and terraces
@@ -87,7 +114,7 @@ ROOM NAME=Bedroom TYPE=BEDROOM X=[1,3] Y=[1,2]
 TERRACE NAME=Patio X=[0,1] Y=[0,1]
 ```
 
-`X` and `Y` contain start and end grid-line indices. The selected rectangle must be nonempty, and every wall lies on a grid line. Names are unique across rooms and terraces. X runs to the right and Y runs up the drawing, so a room's `TOP` side is at its high Y and its `RIGHT` side at its high X.
+`X` and `Y` contain start and end grid lines: indices, or the `NAME` of a [named grid line](#named-grid-lines). The selected rectangle must be nonempty, and every wall lies on a grid line. Names are unique across rooms and terraces. X runs to the right and Y runs up the drawing, so a room's `TOP` side is at its high Y and its `RIGHT` side at its high X.
 
 ### A terrace's ground
 
@@ -336,7 +363,7 @@ ROOM NAME=Landing TYPE=CIRCULATION X=[1,2] Y=[1,2]
 OPENING BETWEEN=[Landing,Stair] WIDTH=1m
 ```
 
-All storeys share the one `GRID`, so a wall upstairs always lies on a grid line downstairs, and `X` and `Y` mean the same place on every floor. `GRID`, `DEFAULT`, and `BEARING` apply to the whole building and come before the first `STOREY`. `HEIGHT` is the floor-to-floor height and defaults to 3 m. Names are unique across the whole building, so `Landing_TOP` and `BETWEEN=[Landing,Stair]` never need a storey prefix; a line that names a room on another storey is an error that says which storey to move it to.
+All storeys share the one `GRID`, so a wall upstairs always lies on a grid line downstairs, and `X` and `Y` mean the same place on every floor. `GRID`, `GRIDLINE`, `DEFAULT`, and `BEARING` apply to the whole building and come before the first `STOREY`. `HEIGHT` is the floor-to-floor height and defaults to 3 m. Names are unique across the whole building, so `Landing_TOP` and `BETWEEN=[Landing,Stair]` never need a storey prefix; a line that names a room on another storey is an error that says which storey to move it to.
 
 ### Stairs
 

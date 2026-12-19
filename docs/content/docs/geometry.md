@@ -8,6 +8,8 @@ weight: 5
 
 The grid always has a line at 0. Each entry in `LINES_X` or `LINES_Y` adds one more line: absolute (`5m`), after the previous line (`+2m`), or before the next line (`-3m`). For example, `[3m,+2m,8m]` and `[+3m,-3m,8m]` both produce X coordinates 0, 3m, 5m, and 8m. Unresolvable `-` entries and lines that do not strictly increase are reported as `UNRESOLVED_GRID_LINE` and `GRID_LINES_NOT_INCREASING`.
 
+A [`GRIDLINE`](../language/#named-grid-lines) adds a named line among them, at a distance from line 0 or from the line its `FROM` names. The resolved grid holds every line in order of position, `GRID`'s and the named ones together, and a plan refers to a named line by its `NAME`, never by an index: `GRID`'s indices are the same with or without it. In the compiled JSON, `grid.x` and `grid.y` list every line, and `grid.names` gives the `NAME` of each named line at its place in them; the `x` and `y` ranges of rooms and other spaces are indices into those lists.
+
 Rooms select rectangles using grid-line indices, not lengths. `X=[1,3]` in that grid selects the span from X=3m to X=8m. Rectangles must be nonempty and cannot overlap other declared rooms or terraces.
 
 ## Wall thickness

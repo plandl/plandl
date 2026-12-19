@@ -3,7 +3,7 @@ import { BATH_SHAPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, TOILET_TY
 import { MAX_BENCH_TIERS, TERRACE_ROOF_TYPE } from "../defaults.js";
 import { COFFEE_TABLE_HEIGHT, FURNITURE_HEIGHTS } from "../heights.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
-import type { Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PlanDocument, PlanRotation, RoofType, RoomType, Scalar, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
+import type { Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureType, GridLineRef, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PlanDocument, PlanRotation, RoofType, RoomType, Scalar, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
 import { TERRACE_TYPES } from "../types.js";
 import type { TerraceType } from "../types.js";
 
@@ -26,7 +26,7 @@ const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "SLIDE", "CONNE
 const FENCE_SIDES = ["FENCE_TOP", "FENCE_BOTTOM", "FENCE_LEFT", "FENCE_RIGHT"];
 
 /** Every command keyword, for suggestions when a line starts with an unknown one, and for highlighting. */
-export const COMMANDS = ["VERSION", "GRID", "STOREY", "ROOF", "PLOT", "ROOM", "TERRACE", "STAIR", "VOID", "PLAN", "DEFAULT", "BEARING", "COLUMN", "CHIMNEY", "VENT", "WINDOW", "OPENING", "DOOR", "GATE", "WALKWAY", ...FURNITURE_TYPES];
+export const COMMANDS = ["VERSION", "GRID", "GRIDLINE", "STOREY", "ROOF", "PLOT", "ROOM", "TERRACE", "STAIR", "VOID", "PLAN", "DEFAULT", "BEARING", "COLUMN", "CHIMNEY", "VENT", "WINDOW", "OPENING", "DOOR", "GATE", "WALKWAY", ...FURNITURE_TYPES];
 
 /**
  * The bare words a parameter may take besides names, lengths and the types and shapes core lists (ROOM_TYPES and the
@@ -108,6 +108,7 @@ const PLAN_HASH = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 function commandFields(command: string): { explicit: string[]; inferred: string[] } | undefined {
   if (command === "GRID") return { explicit: ["LINES_X", "LINES_Y"], inferred: ["OUTER_DIMENSIONS", "OUTER_AREA", "PERIMETER", "TOTAL_AREA"] };
+  if (command === "GRIDLINE") return { explicit: ["NAME", "X", "Y", "FROM"], inferred: [] };
   if (command === "STOREY") return { explicit: ["NAME", "LABEL", "HEIGHT", "BASEMENT"], inferred: ["ELEVATION", "AREA"] };
   if (command === "ROOF") return { explicit: ["OVER", "TYPE", "PITCH", "OVERHANG", "DOWN", "GABLES", "COVERS"], inferred: [] };
   if (command === "ROOM") return { explicit: ROOM_FIELDS, inferred: ROOM_INFERENCE };
@@ -376,6 +377,15 @@ function scalarArray(value: ParameterValue | undefined): Scalar[] | undefined {
   return Array.isArray(value) && value.every((entry) => typeof entry !== "string") ? value as Scalar[] : undefined;
 }
 
+/** A grid line: GRID's index, a unitless number, or the NAME of a line GRIDLINE adds. */
+function lineRef(value: ParameterValue | undefined): GridLineRef | undefined {
+  return value !== undefined && !Array.isArray(value) && (typeof value === "string" || value.unit === undefined) ? value : undefined;
+}
+
+function lineRefArray(value: ParameterValue | undefined): GridLineRef[] | undefined {
+  return Array.isArray(value) && value.every((entry) => lineRef(entry) !== undefined) ? value : undefined;
+}
+
 function stringArray(value: ParameterValue | undefined): string[] | undefined {
   return Array.isArray(value) && value.every((entry) => typeof entry === "string") ? value as string[] : undefined;
 }
@@ -457,13 +467,13 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (parser.peekToken().type === "string") quoted.add(field);
     const value = parser.value();
     if (value === null) return null;
-    const gridLines = keyword === "GRID" && !infer && (field === "LINES_X" || field === "LINES_Y");
+    const gridLines = !infer && (keyword === "GRID" ? field === "LINES_X" || field === "LINES_Y" : keyword === "GRIDLINE" && (field === "X" || field === "Y"));
     if (!gridLines) {
       const signed = (Array.isArray(value) ? value : [value]).find((entry) => typeof entry !== "string" && entry.sign === "+");
       if (signed && typeof signed !== "string") {
         diagnostics.push({
           code: "UNEXPECTED_SIGN",
-          message: `${keyword} ${field} cannot use +. Relative values with + or - are only allowed in GRID LINES_X and LINES_Y.`,
+          message: `${keyword} ${field} cannot use +. Relative values with + or - are only allowed in GRID LINES_X and LINES_Y, and in GRIDLINE X and Y.`,
           severity: "error",
           location: signed.location
         });
@@ -509,6 +519,31 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (!linesY?.length) invalid("LINES_Y", "a nonempty array of lengths");
     if (diagnostics.length > initialDiagnostics) return null;
     return { kind: "grid", linesX: linesX!, linesY: linesY!, inferred, location };
+  }
+
+  // GRIDLINE NAME=Core X=-1.2m FROM=2: a named grid line, measured from another line on its axis (line 0 without FROM).
+  if (keyword === "GRIDLINE") {
+    missing("NAME");
+    const name = stringValue(fields.NAME);
+    // A grid line's NAME stands in X, Y and FROM where an index would, so it is a bare word, never quoted.
+    const bare = name === undefined ? undefined : suggestName(name);
+    if (fields.NAME !== undefined && !isBareWord(name ?? "")) invalid("NAME", `a bare word (letters, digits, _ and -) such as ${bare ?? "Core"}: it stands in X, Y and FROM where an index would`);
+    if ((fields.X === undefined) === (fields.Y === undefined)) {
+      parser.error(
+        fields.X === undefined ? "MISSING_PARAMETER" : "CONFLICTING_PARAMETERS",
+        "GRIDLINE takes X or Y, not both: X=4m adds a line across X (upright on the drawing) 4m from FROM, Y=4m a level one.",
+        keywordToken
+      );
+    }
+    const axis = fields.X !== undefined ? "X" : "Y";
+    const offset = scalar(fields[axis]);
+    if (fields[axis] !== undefined && (!offset || offset.unit === "sqm")) invalid(axis, `a length from FROM (from line 0 without FROM), such as ${axis}=4m, ${axis}=+1.2m or ${axis}=-1.2m`);
+    const from = lineRef(fields.FROM);
+    if (fields.FROM !== undefined && (!from || (typeof from !== "string" && (from.sign !== undefined || !Number.isInteger(from.value))))) {
+      invalid("FROM", "the grid line it is measured from: GRID's index, such as FROM=2, or another GRIDLINE's NAME, such as FROM=Core");
+    }
+    if (diagnostics.length > initialDiagnostics) return null;
+    return { kind: "gridline", name: name!, axis, offset: offset!, ...(from !== undefined ? { from } : {}), location };
   }
 
   if (keyword === "STOREY") {
@@ -580,12 +615,12 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     missing("Y");
     if (keyword === "STAIR") missing("UP");
     const name = stringValue(fields.NAME);
-    const x = scalarArray(fields.X);
-    const y = scalarArray(fields.Y);
+    const x = lineRefArray(fields.X);
+    const y = lineRefArray(fields.Y);
     const up = stringValue(fields.UP);
     if (name === undefined || name.length === 0) invalid("NAME", "a nonempty string");
-    if (x?.length !== 2) invalid("X", "an array of two grid indices");
-    if (y?.length !== 2) invalid("Y", "an array of two grid indices");
+    if (x?.length !== 2) invalid("X", "an array of two grid lines, each an index or a GRIDLINE's NAME");
+    if (y?.length !== 2) invalid("Y", "an array of two grid lines, each an index or a GRIDLINE's NAME");
     if (keyword === "STAIR" && fields.UP !== undefined && !["TOP", "BOTTOM", "LEFT", "RIGHT"].includes(up ?? "")) {
       invalid("UP", `TOP, BOTTOM, LEFT, or RIGHT: the direction you walk going up${compassHint(up)}`);
     }
@@ -613,8 +648,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       kind: keyword === "STAIR" ? "stair" : "void",
       name: name!,
       ...labelled,
-      x: x as [Scalar, Scalar],
-      y: y as [Scalar, Scalar],
+      x: x as [GridLineRef, GridLineRef],
+      y: y as [GridLineRef, GridLineRef],
       merge: [],
       up: keyword === "STAIR" ? up as WallSide : undefined,
       turn: turn as "LEFT" | "RIGHT" | undefined,
@@ -632,12 +667,12 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     missing("Y");
     const name = stringValue(fields.NAME);
     const roomType = stringValue(fields.TYPE);
-    const x = scalarArray(fields.X);
-    const y = scalarArray(fields.Y);
+    const x = lineRefArray(fields.X);
+    const y = lineRefArray(fields.Y);
     const merge = fields.MERGE === undefined ? [] : stringArray(fields.MERGE);
     if (name === undefined || name.length === 0) invalid("NAME", "a nonempty string");
-    if (x?.length !== 2) invalid("X", "an array of two grid indices");
-    if (y?.length !== 2) invalid("Y", "an array of two grid indices");
+    if (x?.length !== 2) invalid("X", "an array of two grid lines, each an index or a GRIDLINE's NAME");
+    if (y?.length !== 2) invalid("Y", "an array of two grid lines, each an index or a GRIDLINE's NAME");
     if (!merge) invalid("MERGE", "an array of room names");
     const overhang = stringValue(fields.OVERHANG);
     if (fields.OVERHANG !== undefined && overhang !== "TRUE" && overhang !== "FALSE") invalid("OVERHANG", "TRUE or FALSE");
@@ -657,8 +692,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       name: name!,
       ...labelled,
       ...(keyword === "TERRACE" ? { terraceType: roomType as TerraceType | undefined } : { roomType: roomType as RoomType | undefined }),
-      x: x as [Scalar, Scalar],
-      y: y as [Scalar, Scalar],
+      x: x as [GridLineRef, GridLineRef],
+      y: y as [GridLineRef, GridLineRef],
       merge: merge!,
       overhang: overhang === "TRUE" ? true : undefined,
       ...(half !== undefined ? { half: half as HalfCorner } : {}),
@@ -674,14 +709,14 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     missing("Y");
     const name = stringValue(fields.NAME);
     const hash = stringValue(fields.HASH);
-    const x = scalar(fields.X);
-    const y = scalar(fields.Y);
+    const x = lineRef(fields.X);
+    const y = lineRef(fields.Y);
     if (fields.NAME !== undefined && !name) invalid("NAME", "a nonempty string");
     if (fields.HASH !== undefined && !PLAN_HASH.test(hash ?? "")) {
       invalid("HASH", "the placed plan's hash, as plandl hash prints it: 44 letters and digits, such as HASH=5Kd3NBUAdUnhyzenEwVLy9pBKxSwXvE9FMPyEfEApjX9");
     }
-    if (fields.X !== undefined && !x) invalid("X", "one grid line index, the line the placed plan's outer left side lies on");
-    if (fields.Y !== undefined && !y) invalid("Y", "one grid line index, the line the placed plan's outer bottom side lies on");
+    if (fields.X !== undefined && !x) invalid("X", "one grid line, an index or a GRIDLINE's NAME: the line the placed plan's outer left side lies on");
+    if (fields.Y !== undefined && !y) invalid("Y", "one grid line, an index or a GRIDLINE's NAME: the line the placed plan's outer bottom side lies on");
     const rotate = scalar(fields.ROTATE);
     if (fields.ROTATE !== undefined && (!rotate || rotate.unit !== undefined || ![0, 90, 180, 270].includes(rotate.value))) {
       invalid("ROTATE", "0, 90, 180 or 270: the quarter turn clockwise, in degrees");
@@ -709,11 +744,11 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     missing("X");
     missing("Y");
     const name = stringValue(fields.NAME);
-    const x = scalarArray(fields.X);
-    const y = scalarArray(fields.Y);
+    const x = lineRefArray(fields.X);
+    const y = lineRefArray(fields.Y);
     if (fields.NAME !== undefined && !name) invalid("NAME", "a nonempty string");
-    if (x?.length !== 2) invalid("X", "an array of two grid indices");
-    if (y?.length !== 2) invalid("Y", "an array of two grid indices");
+    if (x?.length !== 2) invalid("X", "an array of two grid lines, each an index or a GRIDLINE's NAME");
+    if (y?.length !== 2) invalid("Y", "an array of two grid lines, each an index or a GRIDLINE's NAME");
     // FENCE=SOLID|OPEN: a board fence (the default) or a see-through one, on every side; FENCE_BOTTOM=OPEN and the
     // like for one side, over FENCE.
     const fenceType = (field: string): FenceType | undefined => {
@@ -736,15 +771,15 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
         kind: "plot",
         name: name!,
         ...labelled,
-        x: x as [Scalar, Scalar],
-        y: y as [Scalar, Scalar],
+        x: x as [GridLineRef, GridLineRef],
+        y: y as [GridLineRef, GridLineRef],
         ...(fence ? { fence } : {}),
         ...(Object.keys(fenceSides).length > 0 ? { fenceSides } : {}),
         inferred,
         location
       };
     }
-    return { kind: "walkway", ...(name ? { name } : {}), x: x as [Scalar, Scalar], y: y as [Scalar, Scalar], inferred, location };
+    return { kind: "walkway", ...(name ? { name } : {}), x: x as [GridLineRef, GridLineRef], y: y as [GridLineRef, GridLineRef], inferred, location };
   }
 
   if (keyword === "GATE") {
@@ -774,10 +809,10 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   }
 
   if (keyword === "BEARING") {
-    const x = fields.X === undefined ? [] : scalarArray(fields.X);
-    const y = fields.Y === undefined ? [] : scalarArray(fields.Y);
-    if (!x) invalid("X", "an array of grid indices");
-    if (!y) invalid("Y", "an array of grid indices");
+    const x = fields.X === undefined ? [] : lineRefArray(fields.X);
+    const y = fields.Y === undefined ? [] : lineRefArray(fields.Y);
+    if (!x) invalid("X", "an array of grid lines, each an index or a GRIDLINE's NAME");
+    if (!y) invalid("Y", "an array of grid lines, each an index or a GRIDLINE's NAME");
     if (x?.length === 0 && y?.length === 0) parser.error("MISSING_PARAMETER", "BEARING requires X or Y.", keywordToken);
     if (diagnostics.length > initialDiagnostics) return null;
     return { kind: "bearing", x: x!, y: y!, location };
@@ -803,13 +838,13 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   if (keyword === "COLUMN") {
     missing("X");
     missing("Y");
-    const x = scalar(fields.X);
-    const y = scalar(fields.Y);
+    const x = lineRef(fields.X);
+    const y = lineRef(fields.Y);
     const width = scalar(fields.WIDTH);
     const depth = scalar(fields.DEPTH);
     const shape = stringValue(fields.SHAPE);
-    if (fields.X !== undefined && !x) invalid("X", "one grid line index; write a COLUMN line for each column");
-    if (fields.Y !== undefined && !y) invalid("Y", "one grid line index; write a COLUMN line for each column");
+    if (fields.X !== undefined && !x) invalid("X", "one grid line, an index or a GRIDLINE's NAME; write a COLUMN line for each column");
+    if (fields.Y !== undefined && !y) invalid("Y", "one grid line, an index or a GRIDLINE's NAME; write a COLUMN line for each column");
     if (fields.WIDTH !== undefined && !width) invalid("WIDTH", "a length, the column's size along X");
     if (fields.DEPTH !== undefined && !depth) invalid("DEPTH", "a length, the column's size along Y");
     if (fields.SHAPE !== undefined && shape !== "ROUND" && shape !== "RECTANGLE") invalid("SHAPE", "RECTANGLE or ROUND (a square column is a RECTANGLE, the default, with no DEPTH)");

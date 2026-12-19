@@ -1,7 +1,9 @@
 import { summarizePlan } from "./analyze.js";
 import { wallPoints } from "./resolve.js";
 import { allSpaces } from "./storeys.js";
-import type { Diagnostic, PlacementDefinition, PlanDocument, ResolvedPlacement, ResolvedPlan, ResolvedRoom, SourceLocation } from "./types.js";
+import { didYouMean } from "./names.js";
+import { findLine, lineLabel, lineNames } from "./gridlines.js";
+import type { Diagnostic, GridLineRef, PlacementDefinition, PlanDocument, ResolvedPlacement, ResolvedPlan, ResolvedRoom, SourceLocation } from "./types.js";
 
 // Composition: a plan that places other plans. A PLAN line names another plan by its hash (its plandl.com id), and the
 // caller (the CLI) finds that plan and resolves it, mirrored and turned, through ResolveOptions.placed: core never reads
@@ -114,15 +116,15 @@ export function placePlans(plan: ResolvedPlan, document: PlanDocument, diagnosti
       continue;
     }
     names.add(definition.name);
-    const index = (value: { value: number; unit?: string }, lines: number[], axis: "X" | "Y"): number | undefined => {
-      if (value.unit !== undefined || !Number.isInteger(value.value) || value.value < 0 || value.value > lines.length - 1) {
-        error(diagnostics, "INVALID_GRID_INDEX", `${subject} ${axis} must be a unitless grid line index from 0 to ${lines.length - 1}: the line its outer ${axis === "X" ? "left" : "bottom"} side lies on.`, definition.location);
-        return undefined;
-      }
-      return value.value;
+    const index = (ref: GridLineRef, axis: "X" | "Y"): number | undefined => {
+      const found = findLine(grid, axis, ref);
+      if (typeof found === "number") return found;
+      const named = typeof ref === "string" ? ` ${ref} names no ${axis} grid line.${didYouMean(ref, lineNames(grid, axis))} It` : "";
+      error(diagnostics, typeof ref === "string" ? "UNKNOWN_GRID_LINE" : "INVALID_GRID_INDEX", `${subject} ${axis}${named} must be a unitless grid line index from 0 to ${found.count}${grid.names ? ", or a GRIDLINE's NAME" : ""}: the line its outer ${axis === "X" ? "left" : "bottom"} side lies on.`, definition.location);
+      return undefined;
     };
-    const ix = index(definition.x, grid.x, "X");
-    const iy = index(definition.y, grid.y, "Y");
+    const ix = index(definition.x, "X");
+    const iy = index(definition.y, "Y");
     if (ix === undefined || iy === undefined) continue;
 
     if (!options.placed) {
@@ -185,13 +187,13 @@ export function placePlans(plan: ResolvedPlan, document: PlanDocument, diagnosti
       const fixes: string[] = [];
       if (overX > EPSILON) {
         const lower = fits(grid.x, width, lastX);
-        fixes.push(`it reaches ${m(bounds.maxX)} on X, ${m(overX)} past the last X line at ${m(lastX)}: ${lower >= 0 ? `move it to X=${lower} or lower, or ` : ""}put the last LINES_X line at ${m(bounds.maxX)} or more`);
+        fixes.push(`it reaches ${m(bounds.maxX)} on X, ${m(overX)} past the last X line at ${m(lastX)}: ${lower >= 0 ? `move it to X=${lineLabel(grid, "X", lower)} or lower, or ` : ""}put the last LINES_X line at ${m(bounds.maxX)} or more`);
       }
       if (overY > EPSILON) {
         const lower = fits(grid.y, height, lastY);
-        fixes.push(`it reaches ${m(bounds.maxY)} on Y, ${m(overY)} past the last Y line at ${m(lastY)}: ${lower >= 0 ? `move it to Y=${lower} or lower, or ` : ""}put the last LINES_Y line at ${m(bounds.maxY)} or more`);
+        fixes.push(`it reaches ${m(bounds.maxY)} on Y, ${m(overY)} past the last Y line at ${m(lastY)}: ${lower >= 0 ? `move it to Y=${lineLabel(grid, "Y", lower)} or lower, or ` : ""}put the last LINES_Y line at ${m(bounds.maxY)} or more`);
       }
-      error(diagnostics, "PLAN_OUTSIDE_GRID", `${subject}: ${where} is ${size} outside (${turned}). From X=${ix} (${m(grid.x[ix]!)}), Y=${iy} (${m(grid.y[iy]!)}) ${fixes.join("; and ")}.`, definition.location);
+      error(diagnostics, "PLAN_OUTSIDE_GRID", `${subject}: ${where} is ${size} outside (${turned}). From X=${lineLabel(grid, "X", ix)} (${m(grid.x[ix]!)}), Y=${lineLabel(grid, "Y", iy)} (${m(grid.y[iy]!)}) ${fixes.join("; and ")}.`, definition.location);
       continue;
     }
 

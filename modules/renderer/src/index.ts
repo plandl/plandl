@@ -1,4 +1,4 @@
-import { allSpaces, glassSpans, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
+import { allSpaces, glassSpans, lineLabel, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
 import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedShaft, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import { AREA_SIZE, DIMENSION_SIZE, labelBox, labelObstacles, NAME_SIZE, placeLabel, textWidth } from "./labels.js";
@@ -652,11 +652,18 @@ const DIMENSION = {
   band: 4.2
 };
 
-function gridStyle(labels: GridLabels, bounds: Bounds, site: boolean): GridStyle {
+function gridStyle(labels: GridLabels, bounds: Bounds, site: boolean, longestY = 0): GridStyle {
   const radius = Math.max(140, (bounds.maxX - bounds.minX) / 70);
   // The size of a room's area. A site is much wider than a house, and its few spacings are long: their text follows it.
   const textSize = site ? Math.max(DIMENSION_SIZE, (bounds.maxX - bounds.minX) / 60) : DIMENSION_SIZE;
-  return { labels, radius, textSize, band: labels === "numbers" ? radius * 3.4 : textSize * DIMENSION.band };
+  // A Y line's GRIDLINE NAME is a pill that stretches away from the plan, so the band down the left widens to hold it.
+  const numbers = Math.max(radius * 3.4, radius * 1.4 + 2 * bubbleHalfWidth(longestY, radius));
+  return { labels, radius, textSize, band: labels === "numbers" ? numbers : textSize * DIMENSION.band };
+}
+
+/** Half the width of a numbered marker: a circle for an index, a pill as long as a GRIDLINE's NAME. */
+function bubbleHalfWidth(characters: number, radius: number): number {
+  return Math.max(radius, characters * radius * 0.36 + radius * 0.45);
 }
 
 /**
@@ -758,18 +765,29 @@ function gridOverlay(plan: ResolvedPlan, frame: Frame, bounds: Bounds, style: Gr
     output.push(dimensionString(grid.y, outsideY, "Y", frame, bounds, size, stroke, units));
   } else {
     const radius = style.radius;
-    const bubble = (center: Point, label: string, tooltip: string): string => {
-      const projected = project(center, frame);
+    const bubble = (center: Point, label: string, tooltip: string, left = false): string => {
+      // A GRIDLINE's NAME is longer than an index: its marker is a pill, which on the left stretches away from the plan.
+      const half = bubbleHalfWidth(label.length, radius);
+      const projected = project(left ? { x: center.x - (half - radius), y: center.y } : center, frame);
+      const shape = half > radius
+        ? `<rect x="${format(projected.x - half)}" y="${format(projected.y - radius)}" width="${format(2 * half)}" height="${format(2 * radius)}" rx="${format(radius)}" fill="white" stroke="${GRID_COLOUR}" stroke-width="${format(stroke)}"/>`
+        : `<circle cx="${format(projected.x)}" cy="${format(projected.y)}" r="${format(radius)}" fill="white" stroke="${GRID_COLOUR}" stroke-width="${format(stroke)}"/>`;
       return [
         "<g>",
         `<title>${escapeXml(tooltip)}</title>`,
-        `<circle cx="${format(projected.x)}" cy="${format(projected.y)}" r="${format(radius)}" fill="white" stroke="${GRID_COLOUR}" stroke-width="${format(stroke)}"/>`,
+        shape,
         `<text x="${format(projected.x)}" y="${format(projected.y)}" text-anchor="middle" dominant-baseline="central" font-family="system-ui, sans-serif" font-size="${format(radius * 1.1)}" font-weight="600" fill="${GRID_TEXT}">${escapeXml(label)}</text>`,
         "</g>"
       ].join("");
     };
-    grid.x.forEach((x, index) => output.push(bubble({ x, y: bounds.maxY + gap + radius }, String(index), `X grid line ${index} at ${formatLength(x, units)}`)));
-    grid.y.forEach((y, index) => output.push(bubble({ x: bounds.minX - gap - radius, y }, String(index), `Y grid line ${index} at ${formatLength(y, units)}`)));
+    grid.x.forEach((x, index) => {
+      const label = lineLabel(grid, "X", index);
+      output.push(bubble({ x, y: bounds.maxY + gap + radius }, label, `X grid line ${label} at ${formatLength(x, units)}`));
+    });
+    grid.y.forEach((y, index) => {
+      const label = lineLabel(grid, "Y", index);
+      output.push(bubble({ x: bounds.minX - gap - radius, y }, label, `Y grid line ${label} at ${formatLength(y, units)}`, true));
+    });
   }
   output.push("</g>");
   return output.join("\n");
@@ -1014,7 +1032,8 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
   // A site, which places plans, is wider than a house: its labels are half as large, so the houses' rooms still read.
   const siteScale = plan.plans ? 2 : 1;
   // The grid's labels sit outside the plan: X's above it, Y's to its left.
-  const style = gridStyle(options.gridLabels ?? "dimensions", planBounds, siteScale > 1);
+  const longestY = Math.max(0, ...(plan.grid?.names?.y ?? []).map((name) => name?.length ?? 0));
+  const style = gridStyle(options.gridLabels ?? "dimensions", planBounds, siteScale > 1, longestY);
   const gridSpace = options.grid || options.keepGridSpace ? style.band : 0;
   // keepGridSpace keeps the same band on the far sides too, so the plan stays centred and the sheet keeps its size
   // whether or not the grid is drawn.

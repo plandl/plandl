@@ -49,11 +49,14 @@ import { setDoorsInWindows } from "./glazing.js";
 import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 import { didYouMean } from "./names.js";
+import { addGridLines, findLine, lineLabel, lineNames, rangeLabel } from "./gridlines.js";
 import { defaultPitch } from "./roofs.js";
 import type { GableWall, GarageDoorType, OutlineEdge, ResolvedOutline, ResolvedRoof, ResolvedTerraceRoof, RoofDefinition, RoofType } from "./types.js";
 import type {
   Definition,
   Diagnostic,
+  GridLineDefinition,
+  GridLineRef,
   DoorHinge,
   DoorSwing,
   FurnitureEnd,
@@ -127,14 +130,6 @@ function length(
     return 0;
   }
   return value;
-}
-
-function gridIndex(scalar: Scalar, maximum: number, label: string, diagnostics: Diagnostic[]): number {
-  if (scalar.unit !== undefined || !Number.isInteger(scalar.value) || scalar.value < 0 || scalar.value > maximum) {
-    report(diagnostics, "INVALID_GRID_INDEX", `${label} must be a unitless integer from 0 to ${maximum}.`, scalar.location);
-    return 0;
-  }
-  return scalar.value;
 }
 
 /**
@@ -495,16 +490,38 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   }
 
   const gridDefinition = gridDefinitions[0]!;
-  const x = gridLines(gridDefinition.linesX, "LINES_X", diagnostics);
-  const y = gridLines(gridDefinition.linesY, "LINES_Y", diagnostics);
+  // GRID's own lines, then the named lines GRIDLINE adds among them: indices from here on count them all.
+  const gridLineDefinitions = document.definitions.filter((definition): definition is GridLineDefinition => definition.kind === "gridline");
+  const added = addGridLines(gridLineDefinitions, {
+    x: gridLines(gridDefinition.linesX, "LINES_X", diagnostics),
+    y: gridLines(gridDefinition.linesY, "LINES_Y", diagnostics)
+  }, diagnostics);
+  const x = added.x.lines;
+  const y = added.y.lines;
+  const names = gridLineDefinitions.length > 0 ? { x: added.x.names, y: added.y.names } : undefined;
+  const lines = { x, y, ...(names ? { names } : {}) };
+  /** The index of a line X, Y, BEARING or COLUMN names: GRID's index or a GRIDLINE's NAME. 0, with an error, for none. */
+  const gridIndex = (ref: GridLineRef, axis: "X" | "Y", label: string, location: SourceLocation): number => {
+    const found = findLine(lines, axis, ref);
+    if (typeof found === "number") return found;
+    if (typeof ref !== "string") {
+      report(diagnostics, "INVALID_GRID_INDEX", `${label} must be a unitless integer from 0 to ${found.count}${names ? `, or the NAME of a GRIDLINE on ${axis}` : ""}.`, ref.location);
+    } else if (found.problem === "axis") {
+      report(diagnostics, "GRID_LINE_AXIS", `${label} ${ref} is a ${axis === "X" ? "Y" : "X"} line, but ${axis} takes ${axis} lines. Write an ${axis} line, or move GRIDLINE ${ref} to ${axis}.`, location);
+    } else if (!gridLineDefinitions.some((definition) => definition.name === ref && definition.axis === axis)) {
+      // A GRIDLINE that could not be placed has its error already.
+      report(diagnostics, "UNKNOWN_GRID_LINE", `${label} ${ref} names no ${axis} grid line.${didYouMean(ref, lineNames(lines, axis))} Write one of GRID's ${axis} lines by its index, 0 to ${found.count}, or add a line with GRIDLINE NAME=${ref} ${axis}=<distance from line 0>.`, location);
+    }
+    return 0;
+  };
   const countX = x.length - 1;
   const countY = y.length - 1;
   const bearingX = new Set<number>();
   const bearingY = new Set<number>();
   for (const definition of document.definitions) {
     if (definition.kind !== "bearing") continue;
-    for (const entry of definition.x) bearingX.add(gridIndex(entry, countX, "BEARING X index", diagnostics));
-    for (const entry of definition.y) bearingY.add(gridIndex(entry, countY, "BEARING Y index", diagnostics));
+    for (const entry of definition.x) bearingX.add(gridIndex(entry, "X", "BEARING X", definition.location));
+    for (const entry of definition.y) bearingY.add(gridIndex(entry, "Y", "BEARING Y", definition.location));
   }
 
   const insideAt = (axis: "X" | "Y", index: number): number => {
@@ -512,14 +529,15 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     return (bearing ? defaults.bearingThickness : defaults.innerThickness) / 2;
   };
   const outsideAt = (axis: "X" | "Y", index: number): number => defaults.outerThickness - insideAt(axis, index);
-  const minX = -outsideAt("X", 0);
+  const minX = x[0]! - outsideAt("X", 0);
   const maxX = x[x.length - 1]! + outsideAt("X", countX);
-  const minY = -outsideAt("Y", 0);
+  const minY = y[0]! - outsideAt("Y", 0);
   const maxY = y[y.length - 1]! + outsideAt("Y", countY);
   const outerDimensions: [number, number] = [maxX - minX, maxY - minY];
   const grid: ResolvedGrid = {
     x,
     y,
+    ...(names ? { names } : {}),
     outerDimensions,
     outerArea: outerDimensions[0] * outerDimensions[1],
     perimeter: 2 * (outerDimensions[0] + outerDimensions[1]),
@@ -563,12 +581,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       continue;
     }
     const xRange: [number, number] = [
-      gridIndex(definition.x[0], countX, `${definition.name} X start`, diagnostics),
-      gridIndex(definition.x[1], countX, `${definition.name} X end`, diagnostics)
+      gridIndex(definition.x[0], "X", `${definition.name} X start`, definition.location),
+      gridIndex(definition.x[1], "X", `${definition.name} X end`, definition.location)
     ];
     const yRange: [number, number] = [
-      gridIndex(definition.y[0], countY, `${definition.name} Y start`, diagnostics),
-      gridIndex(definition.y[1], countY, `${definition.name} Y end`, diagnostics)
+      gridIndex(definition.y[0], "Y", `${definition.name} Y start`, definition.location),
+      gridIndex(definition.y[1], "Y", `${definition.name} Y end`, definition.location)
     ];
     if (xRange[0] >= xRange[1] || yRange[0] >= yRange[1]) {
       report(diagnostics, "INVALID_ROOM_RANGE", `${definition.name} must select a nonempty grid rectangle.`, definition.location);
@@ -627,9 +645,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         const stairwell = [spaces[index]!, spaces[other]!].find((space) => space.stair?.part === "TOP");
         const half = [spaces[other]!, spaces[index]!].find((space) => space.half);
         const why = stairwell
-          ? ` ${stairwell.name} rises from ${stairwell.stair!.from} through X=[${stairwell.x.join(",")}] Y=[${stairwell.y.join(",")}], so those cells stay free on ${stairwell.stair!.to}.`
+          ? ` ${stairwell.name} rises from ${stairwell.stair!.from} through X=${rangeLabel(lines, "X", stairwell.x)} Y=${rangeLabel(lines, "Y", stairwell.y)}, so those cells stay free on ${stairwell.stair!.to}.`
           : half
-          ? ` ${half.name} is HALF=${half.half} of X=[${half.x.join(",")}] Y=[${half.y.join(",")}]: only a room with HALF=${otherHalf(half.half!)} and the same X and Y may share that rectangle.`
+          ? ` ${half.name} is HALF=${half.half} of X=${rangeLabel(lines, "X", half.x)} Y=${rangeLabel(lines, "Y", half.y)}: only a room with HALF=${otherHalf(half.half!)} and the same X and Y may share that rectangle.`
           : "";
         report(diagnostics, "ROOM_OVERLAP", `${spaces[index]!.name} and ${spaces[other]!.name} overlap.${why}`, spaces[other]!.location);
       }
@@ -642,12 +660,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   for (const duplicate of plotDefinitions.slice(1)) {
     report(diagnostics, "DUPLICATE_PLOT", `A plan has one PLOT, the land round the house, and ${plotDefinitions[0]!.name} is already defined on line ${plotDefinitions[0]!.location.line}.`, duplicate.location);
   }
-  const rangeText = (range: [number, number]): string => `[${range[0]},${range[1]}]`;
+  const rangeText = (range: [number, number], axis: "X" | "Y"): string => rangeLabel(lines, axis, range);
   let plot: ResolvedPlot | undefined;
   const plotDefinition = plotDefinitions[0];
   if (plotDefinition) {
-    const px: [number, number] = [gridIndex(plotDefinition.x[0], countX, "PLOT X start", diagnostics), gridIndex(plotDefinition.x[1], countX, "PLOT X end", diagnostics)];
-    const py: [number, number] = [gridIndex(plotDefinition.y[0], countY, "PLOT Y start", diagnostics), gridIndex(plotDefinition.y[1], countY, "PLOT Y end", diagnostics)];
+    const px: [number, number] = [gridIndex(plotDefinition.x[0], "X", "PLOT X start", plotDefinition.location), gridIndex(plotDefinition.x[1], "X", "PLOT X end", plotDefinition.location)];
+    const py: [number, number] = [gridIndex(plotDefinition.y[0], "Y", "PLOT Y start", plotDefinition.location), gridIndex(plotDefinition.y[1], "Y", "PLOT Y end", plotDefinition.location)];
     if (px[0] >= px[1] || py[0] >= py[1]) {
       report(diagnostics, "INVALID_ROOM_RANGE", `PLOT ${plotDefinition.name} must select a nonempty grid rectangle.`, plotDefinition.location);
     } else if (spaceByName.has(plotDefinition.name)) {
@@ -682,7 +700,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         report(
           diagnostics,
           "OUTSIDE_PLOT",
-          `${space.name} X=${rangeText(space.x)} Y=${rangeText(space.y)} reaches outside PLOT ${plot.name} X=${rangeText(px)} Y=${rangeText(py)}, but the house and its terraces stand on the plot. Make the plot X=${rangeText(wantX)} Y=${rangeText(wantY)}, or move ${space.name}.`,
+          `${space.name} X=${rangeText(space.x, "X")} Y=${rangeText(space.y, "Y")} reaches outside PLOT ${plot.name} X=${rangeText(px, "X")} Y=${rangeText(py, "Y")}, but the house and its terraces stand on the plot. Make the plot X=${rangeText(wantX, "X")} Y=${rangeText(wantY, "Y")}, or move ${space.name}.`,
           space.location
         );
       }
@@ -691,9 +709,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   const walkways: ResolvedWalkway[] = [];
   for (const definition of document.definitions) {
     if (definition.kind !== "walkway") continue;
-    const wx: [number, number] = [gridIndex(definition.x[0], countX, "WALKWAY X start", diagnostics), gridIndex(definition.x[1], countX, "WALKWAY X end", diagnostics)];
-    const wy: [number, number] = [gridIndex(definition.y[0], countY, "WALKWAY Y start", diagnostics), gridIndex(definition.y[1], countY, "WALKWAY Y end", diagnostics)];
-    const what = `WALKWAY${definition.name ? ` ${definition.name}` : ""} X=${rangeText(wx)} Y=${rangeText(wy)}`;
+    const wx: [number, number] = [gridIndex(definition.x[0], "X", "WALKWAY X start", definition.location), gridIndex(definition.x[1], "X", "WALKWAY X end", definition.location)];
+    const wy: [number, number] = [gridIndex(definition.y[0], "Y", "WALKWAY Y start", definition.location), gridIndex(definition.y[1], "Y", "WALKWAY Y end", definition.location)];
+    const what = `WALKWAY${definition.name ? ` ${definition.name}` : ""} X=${rangeText(wx, "X")} Y=${rangeText(wy, "Y")}`;
     if (wx[0] >= wx[1] || wy[0] >= wy[1]) {
       report(diagnostics, "INVALID_ROOM_RANGE", `${what} must select a nonempty grid rectangle.`, definition.location);
       continue;
@@ -703,12 +721,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       continue;
     }
     if (wx[0] < plot.x[0] || wx[1] > plot.x[1] || wy[0] < plot.y[0] || wy[1] > plot.y[1]) {
-      report(diagnostics, "OUTSIDE_PLOT", `${what} reaches outside PLOT ${plot.name} X=${rangeText(plot.x)} Y=${rangeText(plot.y)}. A walkway runs on the plot, inside its fence.`, definition.location);
+      report(diagnostics, "OUTSIDE_PLOT", `${what} reaches outside PLOT ${plot.name} X=${rangeText(plot.x, "X")} Y=${rangeText(plot.y, "Y")}. A walkway runs on the plot, inside its fence.`, definition.location);
       continue;
     }
     const covered = spaces.find((space) => Math.min(space.x[1], wx[1]) > Math.max(space.x[0], wx[0]) && Math.min(space.y[1], wy[1]) > Math.max(space.y[0], wy[0]));
     if (covered) {
-      report(diagnostics, "WALKWAY_OVERLAP", `${what} overlaps ${covered.name} X=${rangeText(covered.x)} Y=${rangeText(covered.y)}. A walkway runs over the open land of the plot, round the house and its terraces: keep it off ${covered.name}'s cells.`, definition.location);
+      report(diagnostics, "WALKWAY_OVERLAP", `${what} overlaps ${covered.name} X=${rangeText(covered.x, "X")} Y=${rangeText(covered.y, "Y")}. A walkway runs over the open land of the plot, round the house and its terraces: keep it off ${covered.name}'s cells.`, definition.location);
       continue;
     }
     walkways.push({
@@ -1116,23 +1134,24 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   for (const definition of document.definitions) {
     if (definition.kind !== "column") continue;
     const problems = diagnostics.length;
-    const xIndex = gridIndex(definition.x, countX, "COLUMN X", diagnostics);
-    const yIndex = gridIndex(definition.y, countY, "COLUMN Y", diagnostics);
+    const xIndex = gridIndex(definition.x, "X", "COLUMN X", definition.location);
+    const yIndex = gridIndex(definition.y, "Y", "COLUMN Y", definition.location);
     const width = definition.width ? length(definition.width, "COLUMN WIDTH", diagnostics) : COLUMN_SIZE;
     const depth = definition.depth ? length(definition.depth, "COLUMN DEPTH", diagnostics) : width;
     if (diagnostics.length > problems) continue;
     const at = { x: x[xIndex]!, y: y[yIndex]! };
     const twin = columns.find((column) => column.x === xIndex && column.y === yIndex);
     if (twin) {
-      report(diagnostics, "DUPLICATE_COLUMN", `A COLUMN already stands at X=${xIndex} Y=${yIndex}, on line ${twin.location.line}. Remove one of them.`, definition.location);
+      report(diagnostics, "DUPLICATE_COLUMN", `A COLUMN already stands at X=${lineLabel(lines, "X", xIndex)} Y=${lineLabel(lines, "Y", yIndex)}, on line ${twin.location.line}. Remove one of them.`, definition.location);
       continue;
     }
     if (!bearingX.has(xIndex) && !bearingY.has(yIndex)) {
       const metres = (value: number): string => `${Number((value / 1000).toFixed(3))}m`;
+      const [xAt, yAt] = [lineLabel(lines, "X", xIndex), lineLabel(lines, "Y", yIndex)];
       report(
         diagnostics,
         "COLUMN_NOT_ON_BEARING_LINE",
-        `COLUMN X=${xIndex} Y=${yIndex} stands where X line ${xIndex} (${metres(at.x)}) crosses Y line ${yIndex} (${metres(at.y)}), and neither line is in BEARING. A column carries a bearing line: add BEARING X=[${xIndex}] or BEARING Y=[${yIndex}]${context.storey === undefined ? "" : " above the first STOREY line"}.`,
+        `COLUMN X=${xAt} Y=${yAt} stands where X line ${xAt} (${metres(at.x)}) crosses Y line ${yAt} (${metres(at.y)}), and neither line is in BEARING. A column carries a bearing line: add BEARING X=[${xAt}] or BEARING Y=[${yAt}]${context.storey === undefined ? "" : " above the first STOREY line"}.`,
         definition.location
       );
       continue;
@@ -2634,7 +2653,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     report(diagnostics, "GRID_FIRST", "A plan must start with a GRID definition, after its VERSION line.", document.definitions[0]?.location);
   }
 
-  // Assign every line to the STOREY block it follows. GRID, DEFAULT and BEARING apply to all storeys and come first.
+  // Assign every line to the STOREY block it follows. GRID, GRIDLINE, DEFAULT and BEARING apply to all storeys and come first.
   const storeyNames: string[] = [];
   const heights: number[] = [];
   const basements: boolean[] = [];
@@ -2657,7 +2676,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
         continue;
       }
       storeyOf.set(definition, current);
-    } else if (current >= 0 && (definition.kind === "default" || definition.kind === "bearing")) {
+    } else if (current >= 0 && (definition.kind === "default" || definition.kind === "bearing" || definition.kind === "gridline")) {
       report(diagnostics, "GLOBAL_IN_STOREY", `${definition.kind.toUpperCase()} applies to every storey. Move it above the first STOREY line.`, definition.location);
     }
   }
@@ -2705,7 +2724,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
   const layouts = storeyNames.map((storey, index) => {
     const subset: PlanDocument = {
       definitions: document.definitions.filter((definition) =>
-        definition.kind === "grid" || definition.kind === "default" || definition.kind === "bearing" || storeyOf.get(definition) === index)
+        definition.kind === "grid" || definition.kind === "gridline" || definition.kind === "default" || definition.kind === "bearing" || storeyOf.get(definition) === index)
     };
     const elsewhere = new Map([...nameStorey].filter(([, owner]) => owner !== storey));
     for (const part of parts[index]!) elsewhere.delete(part.definition.name);

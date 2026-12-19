@@ -229,3 +229,26 @@ test("a site's dimensions measure the plot, outside it", () => {
   for (const label of placedLabels(svg, "X")) assert.ok(label.y < top, `${label.text} is above the plot`);
   for (const label of placedLabels(svg, "Y")) assert.ok(label.x < left && label.y <= bottom, `${label.text} is left of the plot`);
 });
+
+test("gridLabels numbers draws a GRIDLINE's NAME in a pill, and GRID's lines keep their indices", () => {
+  const parsed = parsePlan([
+    "VERSION 1.0",
+    "GRID LINES_X=[4m,8m] LINES_Y=[3m]",
+    "GRIDLINE NAME=Core X=-1.5m FROM=2",
+    "GRIDLINE NAME=Porch Y=-1.5m",
+    "ROOM NAME=A X=[0,1] Y=[0,1]",
+    "ROOM NAME=B X=[1,Core] Y=[0,1]",
+    "ROOM NAME=C X=[Core,2] Y=[0,1]",
+    "TERRACE NAME=Deck X=[0,2] Y=[Porch,0]"
+  ].join("\n"));
+  const named = resolvePlan(parsed.document, parsed.diagnostics);
+  const svg = renderSvg(named, { grid: true, gridLabels: "numbers" });
+  assert.match(svg, /<title>X grid line Core at 6\.5 m<\/title><rect [^>]*rx=/);
+  assert.match(svg, />Core<\/text>/);
+  assert.match(svg, /<title>X grid line 2 at 8 m<\/title><circle/);
+  assert.match(svg, /<title>Y grid line Porch at -1\.5 m<\/title>/);
+  // The Porch pill, down the left, lies on the sheet.
+  const [minX, , width] = /viewBox="([^"]+)"/.exec(svg)[1].split(" ").map(Number);
+  const pill = /<title>Y grid line Porch[^<]*<\/title><rect x="([-\d.]+)"/.exec(svg);
+  assert.ok(Number(pill[1]) >= minX && Number(pill[1]) < minX + width);
+});

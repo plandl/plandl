@@ -123,6 +123,13 @@ GRID LINES_X=[1m,+2m] LINES_Y=[3m]
 
 There is always a grid line at 0, and `LINES_X`/`LINES_Y` list the lines after it. Each entry is absolute (`3m`), measured from the previous line (`+3m`), or measured back to the next line (`-3m`), and the forms can be mixed: `[3m,6m,9m,12m]`, `[+3m,+3m,+3m,+3m]`, and `[3m,+3m,-3m,12m]` all give lines at 0, 3, 6, 9, and 12m. This example creates vertical lines at X=0, X=1m, and X=3m, and horizontal lines at Y=0 and Y=3m. X runs to the right and Y runs up the drawing. Wall thickness does not change grid coordinates.
 
+To add a line to a plan already written without renumbering the indices after it, name it with `GRIDLINE`, measured from line 0 or `FROM` another line, and write its name where an index would go:
+
+```text
+GRIDLINE NAME=Core X=-1.2m FROM=2
+ROOM NAME=Pantry X=[1,Core] Y=[0,1]
+```
+
 ## Rooms, terraces, and compound spaces
 
 ```text
@@ -130,7 +137,7 @@ ROOM NAME=Bedroom TYPE=BEDROOM X=[1,3] Y=[1,2]
 TERRACE NAME=Patio X=[0,1] Y=[0,1]
 ```
 
-`X` and `Y` are start and end grid-line indices. Rectangles must be nonempty, and room and terrace names are unique. The optional `TYPE` is one of `LIVING`, `KITCHEN`, `DINING`, `BEDROOM`, `BATHROOM`, `WC`, `CIRCULATION`, `STORAGE`, `UTILITY`, `OFFICE`, `SAUNA`, or `GARAGE`, and enables the room-type checks. `TERRACE TYPE=CARPORT` is a carport.
+`X` and `Y` are start and end grid lines: indices, or the name of a `GRIDLINE`. Rectangles must be nonempty, and room and terrace names are unique. The optional `TYPE` is one of `LIVING`, `KITCHEN`, `DINING`, `BEDROOM`, `BATHROOM`, `WC`, `CIRCULATION`, `STORAGE`, `UTILITY`, `OFFICE`, `SAUNA`, or `GARAGE`, and enables the room-type checks. `TERRACE TYPE=CARPORT` is a carport.
 
 A `PLOT` is the land round the house, fenced on its edge: `FENCE=OPEN` makes the fence see-through instead of solid boards, and `FENCE_BOTTOM=OPEN` and the like set one side. `GATE` opens the fence, and `WALKWAY` paves a path or a drive; `check` warns when the fence has no gate, when no walkway leads from a gate to a door, and when no gate at least 3 m wide lines up with a garage door or carport:
 
