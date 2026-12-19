@@ -20,6 +20,8 @@ export interface Diagnostic {
    * that the plan as it opens (its default options) does not have.
    */
   options?: string[];
+  /** The file its location is in, when that is not the plan's own: the changeset a line came from (applyChanges). */
+  file?: string;
 }
 
 /**

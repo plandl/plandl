@@ -2,7 +2,7 @@ import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DEFAULT_DEFINITIONS, defaultSelection, formatArea, formatString, optionSetup, pickOption, formatSize, parseUnits, PLANDL_ADDONS, PLANDL_ADDONS_INDEX, PLANDL_CHECKS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_MAIN, resolvePlan, SPEC_LABEL, SPEC_SECTIONS, specSection, summarizePlan } from "@plandl/core/internal";
 import type { Diagnostic, PlanDocument, PlanRotation, ResolvedPlan, Units } from "@plandl/core/internal";
-import { countAdvice, countIssues, coverageOf, coverageReport, diagnosticsByLine, diagnosticsInOrder, formatDiagnostic, inferSource, issuesOf, numberWarnings, orientDiagnostic, orientSource, parsePlan, placedErrors, placementOptions, roomTable } from "@plandl/core/internal";
+import { applyChanges, countAdvice, countIssues, coverageOf, coverageReport, diagnosticsByLine, diagnosticsInOrder, formatDiagnostic, inferSource, issuesOf, locateChanged, numberWarnings, orientDiagnostic, orientSource, parsePlan, placedErrors, placementOptions, roomTable } from "@plandl/core/internal";
 import { parseGridLabels, renderSvg } from "@plandl/svg";
 import type { GridLabels } from "@plandl/svg";
 import { DEFAULT_PNG_WIDTH, MAX_PNG_WIDTH, renderPng } from "@plandl/svg/png";
@@ -23,6 +23,10 @@ Commands:
                               lint is the same command
   infer <file> [--write | -o file]
                               Write computed facts back into the source after INFER
+  apply <file> <changes> [--write | -o file] [--force]
+                              Apply a changeset (DELETE, REPLACE and APPEND lines; - reads it
+                              from stdin) and print the changed plan, or write it with --write
+                              or -o. A changed plan with errors is not written unless --force
   compile <file> [-o file] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels]
       [--issues] [--storey name] [--rotate deg] [--mirror] [--units metric|us] [--option name]
                               Render a plan as deterministic SVG, optionally with grid lines
@@ -73,6 +77,10 @@ each option picked in turn. On check, infer's errors, compile, png and describe,
 --option <name> picks an option (repeat it for more) and --no-option <name> clears a
 checkbox, and the plan is read with that selection alone.
 
+--changes <file> (or - for stdin), on any command that reads a plan, applies that
+changeset to the plan first; diagnostics name the plan's lines, or the changeset's for
+the lines it added.
+
 A plan that places plans (PLAN HASH=...) finds each one by its hash: in the .plandl
 files in its folder and below, in the plan cache, then on plandl.com; --offline, on
 any command that reads a plan, skips plandl.com.
@@ -93,13 +101,36 @@ function cliVersion(): string {
   }
 }
 
-async function load(file: string, transform: (source: string) => string = (source) => source, args: string[] = []): Promise<{ plan: ResolvedPlan; document: PlanDocument; source: string }> {
-  let text: string;
+/** A changeset that could not be applied: its errors, at its own lines. Nothing was changed. */
+class ChangesError extends Error {
+  constructor(readonly file: string, readonly diagnostics: Diagnostic[]) {
+    super(`${file}: the changes were not applied.`);
+  }
+}
+
+/** A file's text, or - for the standard input. */
+function readText(file: string, what = "plan"): string {
   try {
-    text = readFileSync(file, "utf8");
+    return readFileSync(file === "-" ? 0 : file, "utf8");
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    throw new InputError(code === "ENOENT" ? `${file}: no such file.` : code === "EISDIR" ? `${file} is a directory, not a plan.` : `cannot read ${file}: ${error instanceof Error ? error.message : String(error)}`);
+    throw new InputError(code === "ENOENT" ? `${file}: no such file.` : code === "EISDIR" ? `${file} is a directory, not a ${what}.` : `cannot read ${file}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/**
+ * Reads, changes and resolves a plan. With --changes <file> in args, that changeset is applied first, and the plan's
+ * diagnostics are given at the lines they came from: the plan's own, or the changeset's for the lines it added.
+ */
+async function load(file: string, transform: (source: string) => string = (source) => source, args: string[] = []): Promise<{ plan: ResolvedPlan; document: PlanDocument; source: string }> {
+  let text = readText(file);
+  const changesFile = option(args, "--changes");
+  if (args.includes("--changes") && !changesFile) throw new InputError("--changes needs a changeset file, or - for the standard input.");
+  const changes = changesFile === undefined ? undefined : applyChanges(text, readText(changesFile, "changeset"));
+  const changesName = changesFile === "-" ? "<stdin>" : changesFile!;
+  if (changes) {
+    if (changes.source === undefined) throw new ChangesError(changesName, changes.diagnostics);
+    text = changes.source;
   }
   const source = transform(text);
   const parsed = parsePlan(source);
@@ -107,7 +138,10 @@ async function load(file: string, transform: (source: string) => string = (sourc
   const find = await planFinder(file, parsed.document, { offline: args.includes("--offline") });
   const selection = selectionOption(parsed.document, args);
   const options = { ...(find ? placementOptions(find) : {}), ...(selection ? { selection } : {}) };
-  return { plan: resolvePlan(parsed.document, parsed.diagnostics, options), document: parsed.document, source };
+  const plan = resolvePlan(parsed.document, parsed.diagnostics, options);
+  // Turned or mirrored, the lines are the changed plan's still: orient keeps every line where it is.
+  if (changes) plan.diagnostics = locateChanged(plan.diagnostics, changes, changesName);
+  return { plan, document: parsed.document, source };
 }
 
 /**
@@ -333,6 +367,29 @@ export async function runCli(args: string[]): Promise<number> {
       }
       return 0;
     }
+    if (command === "apply") {
+      const [file, changes] = rest;
+      if (!file || file.startsWith("-") || !changes || (changes.startsWith("-") && changes !== "-")) {
+        process.stderr.write(USAGE);
+        return 2;
+      }
+      const { plan, source } = await load(file, undefined, [...rest.slice(2), "--changes", changes]);
+      if (errors(plan).length > 0 && !rest.includes("--force")) {
+        printDiagnostics(file, plan.diagnostics);
+        console.error(`plandl: the changes were not applied to ${file}: the changed plan has the errors above. Change the changeset, or apply it anyway with --force.`);
+        return 1;
+      }
+      const output = rest.includes("--write") ? file : option(rest, "--output", "-o");
+      if (output) {
+        const path = resolve(output);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, source);
+        console.log(output);
+      } else {
+        process.stdout.write(source);
+      }
+      return errors(plan).length > 0 ? 1 : 0;
+    }
     if (command === "publish") {
       const file = rest[0];
       if (!file || file.startsWith("-")) {
@@ -502,6 +559,12 @@ export async function runCli(args: string[]): Promise<number> {
     process.stderr.write(USAGE);
     return command === undefined || command === "help" || command === "--help" || command === "-h" ? 0 : 2;
   } catch (error) {
+    if (error instanceof ChangesError) {
+      const count = error.diagnostics.filter((diagnostic) => diagnostic.severity === "error").length;
+      console.error(`${error.file}: not applied, ${count} ${count === 1 ? "error" : "errors"}; nothing was changed`);
+      for (const diagnostic of diagnosticsByLine(error.diagnostics)) console.error(formatDiagnostic(error.file, diagnostic));
+      return 1;
+    }
     console.error(`plandl: ${error instanceof Error ? error.message : String(error)}`);
     return error instanceof InputError ? 2 : 1;
   }
