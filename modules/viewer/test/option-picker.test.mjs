@@ -54,3 +54,21 @@ test("the Options button comes after Storey, hidden until a plan has options", (
   assert.match(markup, /<button[^>]*plandl-options-button[^>]*hidden>/);
   assert.match(markup, /<span class="plandl-word">Options<\/span>/);
 });
+
+test("a plot spec's options make sections as a plan's do: a carport or a shed beside the house", () => {
+  const plot = parsePlan([
+    "VERSION 1.0",
+    "PLOT NAME=Lot POINTS=[(0m,0m),(30m,0m),(30m,24m),(0m,24m)]",
+    "GROUP NAME=Parking DEFAULT=Carport",
+    "SOCKET NAME=House SIZE=[9m,6m] AT=(10m,6m)",
+    "CARPORT NAME=Carport SIZE=[3.5m,6m] FROM=House_BOTTOM_LEFT ANCHOR=BOTTOM_RIGHT AT=(-1m,0m) OPTION=Carport GROUP=Parking",
+    "SOCKET NAME=Shed SIZE=[3m,4m] FROM=House_BOTTOM_LEFT ANCHOR=BOTTOM_RIGHT AT=(-1m,0m) OPTION=Shed GROUP=Parking",
+    ""
+  ].join("\n")).document;
+  const start = selectionFor(plot, undefined);
+  assert.deepEqual(start, ["Carport"]);
+  const sections = optionSections(resolvePlan(plot, [], { selection: start }));
+  assert.deepEqual(sections.map(({ title, pick, choices }) => [title, pick, choices.map(({ option, picked }) => `${option}${picked ? "*" : ""}`)]), [["Parking", "ONE", ["Carport*", "Shed"]]]);
+  const shed = toggledSelection(plot, start, "Shed");
+  assert.deepEqual(resolvePlan(plot, [], { selection: shed }).sockets.map(({ name }) => name), ["House", "Shed"]);
+});

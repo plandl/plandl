@@ -331,7 +331,16 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=3m WIDTH=1.4m
 - check prints each socket, where it stands, what is plugged in and its way in, then the plot's area and the garden's,
   what the sockets, their surrounds and the paths leave. A plot spec cannot be turned (plandl orient): its corners are
-  the land's.`,
+  the land's.
+- A changeset (section changes) changes a plot spec as it does a plan. IN= names the plot or a socket, carport, pool,
+  path or gate, and keeps to the lines about it: its own, a PATH to or from it, a line placed FROM its corner, a plant
+  along its side; a fence edge (FENCE EDGE=3, WALL=EDGE3) is the plot's. A point matches in any unit: DELETE TREE
+  AT=(4000mm,20m) picks TREE AT=(4m,20m). A line added without APPEND goes after the last line about what its WALL,
+  FROM or TO names, else at the end; APPEND IN=<the plot> adds at the end. --changes and --socket go together.
+    REPLACE SOCKET NAME=House
+    SOCKET NAME=House SIZE=[10m,10m] AT=(9m,6m) HASH=CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W
+    APPEND IN=House
+    BUSH WALL=House_LEFT OFFSET=1m PADDING=500mm WIDTH=1m`,
     furniture: ["TREE", "BUSH", "FLOWERS", "BARBECUE"],
     sources: [`Plots: ${PLOT_SOURCE}`, `Gardens: ${GARDEN_SOURCE}`]
   },
@@ -385,7 +394,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   options: {
     heading: "OPTIONS",
     lines: [
-      `any line but GRID, GRIDLINE, STOREY, DEFAULT and GROUP ... OPTION=option|[option,option] [GROUP=group]`,
+      `any line but GRID, GRIDLINE, STOREY, DEFAULT, PLOT and GROUP ... OPTION=option|[option,option] [GROUP=group]`,
       `GROUP NAME=group [LABEL="text"] [PICK=ONE|ANY] [DEFAULT=option|[option,option]]`
     ],
     text: `- Options are alternatives within one plan that a reader picks: a bedroom furnished for a child or for a couple,
@@ -411,6 +420,16 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   picked together, so a room may be written once in each of a group's options.
 - GRID, GRIDLINE, STOREY, DEFAULT and GROUP lines take no OPTION: every option shares the grid and its named lines,
   the storeys and the walls' thicknesses. A grid line, named or not, that only some options use is still used.
+- A plot spec's lines take OPTION and GROUP as a plan's do, all but PLOT, whose corners every option shares: a carport
+  or a garage beside the house, a pool or none, an open fence or a closed one. Lines of different options may share a
+  NAME, as a path to the carport and one to the garage may.
+    GROUP NAME=Parking DEFAULT=Carport
+    CARPORT NAME=Carport SIZE=[3.5m,6m] FROM=House_TOP_LEFT ANCHOR=TOP_RIGHT AT=(-1m,0m) OPTION=Carport GROUP=Parking
+    SOCKET NAME=Garage SIZE=[4.3m,7.2m] FROM=House_TOP_LEFT ANCHOR=TOP_RIGHT AT=(-1m,0m) HASH=... OPTION=Garage GROUP=Parking
+    PATH NAME=Drive FROM=Gate TO=Carport WIDTH=3m OPTION=Carport
+    PATH NAME=Drive FROM=Gate TO=Garage WIDTH=3m OPTION=Garage
+  A building in a socket is plugged in as its own defaults pick its options; to offer its options on the plot, plug
+  each version into a socket of its own option.
 - plandl check checks the plan as its defaults pick it, then once for each set of options a line names, with those
   picked and the rest as by default, so every line is checked. A problem only such a selection has begins "With
   option Kid picked:"; while the defaults have errors, only the other selections' errors are reported. plandl infer
@@ -422,7 +441,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
 - A changeset (section changes) tells an option's line from the others' by OPTION: DELETE BED IN=Bedroom OPTION=Kid.
   DELETE GROUP NAME=Outside picks a group's line. A line it adds with OPTION goes after the other lines of its option,
   and --changes applies before --option, so --option may pick an option the changeset adds.
-- Errors: OPTION on GRID, GRIDLINE, STOREY, DEFAULT or GROUP; GROUP without OPTION, or with several; an option in two
+- Errors: OPTION on GRID, GRIDLINE, STOREY, DEFAULT, PLOT or GROUP; GROUP without OPTION, or with several; an option in two
   groups; a group described twice, or with no options; a DEFAULT that is none of the group's options, or several for
   PICK=ONE; a line that needs two options of one PICK=ONE group, so is never in the plan.`
   }

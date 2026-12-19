@@ -30,13 +30,13 @@ import type { PlanViewHandle, PlanViewState } from "./view-state.js";
 // The element gets `plandlView` (view-state.ts): its whole view as JSON, a way to show a view, for links to it, and a
 // way to walk in at a spot.
 
-/** A site's placed plans, by hash: their text, and where they were found (for messages). */
+/** The buildings a plot spec's sockets take, by hash: their text, and where they were found (for messages). */
 export type PlacedPlans = Record<string, FoundPlan>;
 
 export interface ViewerOptions {
   /** The plan's PlanDL text; else the element's data-source. */
   source?: string;
-  /** The plans a site's PLAN lines place, by hash; else the element's data-placed (JSON). */
+  /** The buildings a plot spec's SOCKET lines take, by hash; else the element's data-placed (JSON). */
   placed?: PlacedPlans;
   /** A view to open on (view-state.ts, or parseViewQuery in "@plandl/viewer/link"); else the drawing. */
   state?: Partial<PlanViewState>;
@@ -170,7 +170,7 @@ export function mountViewer(element: HTMLElement, options: ViewerOptions = {}): 
     try {
       source = orientSource(element.dataset.source ?? "", rotate / 90, mirror);
     } catch (error) {
-      // A site, which places plans, cannot be turned as a whole.
+      // A plot spec, whose sockets take buildings, cannot be turned as a whole.
       const message = document.createElement("p");
       message.className = "plandl-view-error";
       message.textContent = error instanceof Error ? error.message : String(error);

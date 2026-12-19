@@ -1,0 +1,7 @@
+VERSION 1.0
+# A single garage, a building of its own that the plot spec carport.plandl plugs into its Garage socket when the
+# option Garage is picked. The car parks nose to the back wall and drives in through the sectional door at the top.
+GRID LINES_X=[3.6m] LINES_Y=[6.5m]
+ROOM NAME=Garage TYPE=GARAGE X=[0,1] Y=[0,1]
+DOOR BETWEEN=[OUTSIDE,Garage] SIDE=TOP WIDTH=2.5m AT=CENTER TYPE=SECTIONAL
+CAR WALL=Garage_BOTTOM OFFSET=850mm PADDING=700mm WIDTH=1800mm

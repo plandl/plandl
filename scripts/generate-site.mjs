@@ -1,12 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { relative } from "node:path";
 import { build } from "esbuild";
 import { browserBundle, viewerCss } from "./build-viewer.mjs";
 import { checkImageReferences, resetImages, writeBlogImages, writeExampleImage } from "./og-images.mjs";
 import { PLANDL_ADDONS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_MAIN, PLANDL_SPEC, SPEC_SECTIONS, resolvePlan } from "@plandl/core/internal";
 import { highlightGrammar, parsePlan, placementOptions } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
-import { asReadDirectory, asWrittenDirectory, editorUrl, examples, needsNewerPlandlCom, planBytes, planId, readStoredIds, sitePlans, stepsDirectory } from "./plandl-com.mjs";
+import { asReadDirectory, asWrittenDirectory, editorUrl, examples, needsNewerPlandlCom, placedPlanPaths, planBytes, planId, readStoredIds, sitePlans, stepsDirectory } from "./plandl-com.mjs";
 
 const cli = "modules/cli/dist/cli.js";
 const outputDirectory = "docs/static/examples";
@@ -75,16 +76,18 @@ for (const example of examples) {
 // Every placed plan must also be among the plans uploaded to plandl.com (uploadedIds), or plandl check on the site file
 // alone, as in the plandl.com editor, cannot find it: the build stops if one is not.
 function writePlaced(example) {
-  const plan = JSON.parse(execFileSync(process.execPath, [cli, "describe", `examples/${example}.plandl`, "--offline"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
+  // Every building a SOCKET line names, in any option: a reader may pick an option whose socket the defaults leave out.
   // A CARPORT or POOL is built in, with no hash and no file of its own.
-  const plugged = (plan.plans ?? []).filter(({ hash }) => hash);
-  if (plugged.length === 0) return undefined;
+  const paths = placedPlanPaths(`examples/${example}.plandl`);
+  if (paths.length === 0) return undefined;
   const placed = {};
-  for (const placement of plugged) {
-    if (!uploadedIds.has(placement.hash)) {
-      throw new Error(`examples/${example}.plandl places examples/${placement.source} (${placement.hash}), which npm run site:plans would not upload to plandl.com; see sitePlans in scripts/plandl-com.mjs`);
+  for (const path of paths) {
+    const hash = planId(planBytes(path));
+    const origin = relative("examples", path);
+    if (!uploadedIds.has(hash)) {
+      throw new Error(`examples/${example}.plandl places ${path} (${hash}), which npm run site:plans would not upload to plandl.com; see sitePlans in scripts/plandl-com.mjs`);
     }
-    placed[placement.hash] = { source: readFileSync(`examples/${placement.source}`, "utf8"), origin: placement.source };
+    placed[hash] = { source: readFileSync(path, "utf8"), origin };
   }
   writeFileSync(`${outputDirectory}/${example}.placed.json`, `${JSON.stringify(placed)}\n`);
   return placed;

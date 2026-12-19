@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { hashOf, planFinder } from "@plandl/cli";
+import { applyChanges } from "@plandl/core";
 import { orientSource, parsePlan, placementOptions, resolvePlan, resolveSource } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 
@@ -322,4 +323,98 @@ test("the CLI fetches a building it cannot find from plandl.com, checks it again
     delete process.env.PLANDL_CACHE_DIR;
     delete process.env.PLANDL_COM_PLAN_URL;
   }
+});
+
+// A lot with a house, a choice of carport or a shed beside it, and paths: what options and changesets work on.
+const parking = lot(
+  `SOCKET NAME=House SIZE=[9m,6m] AT=(10m,6m) HASH=${houseHash}`,
+  "GROUP NAME=Parking LABEL=\"Parking\" DEFAULT=Carport",
+  "CARPORT NAME=Carport SIZE=[3.5m,6m] FROM=House_BOTTOM_LEFT ANCHOR=BOTTOM_RIGHT AT=(-1m,0m) OPTION=Carport GROUP=Parking",
+  "SOCKET NAME=Shed SIZE=[3m,4m] FROM=House_BOTTOM_LEFT ANCHOR=BOTTOM_RIGHT AT=(-1m,0m) OPTION=Shed GROUP=Parking",
+  "GATE NAME=Front EDGE=1 WIDTH=1.2m",
+  "GATE NAME=Drive EDGE=1 WIDTH=3.5m OPTION=Carport",
+  "PATH NAME=Walk FROM=Front TO=House",
+  "PATH NAME=Way FROM=Drive TO=Carport WIDTH=3m OPTION=Carport",
+  "PATH NAME=Way FROM=Front TO=Shed OPTION=Shed",
+  "TREE AT=(4m,20m) WIDTH=4m",
+  "BUSH WALL=Walk_LEFT OFFSET=1m PADDING=300mm WIDTH=1m"
+);
+
+test("a plot spec's lines take OPTION and GROUP: the plot is resolved as picked, and check tries every option", () => {
+  const resolved = resolve(parking);
+  assert.deepEqual(errors(resolved), []);
+  assert.deepEqual(resolved.options.picked, ["Carport"]);
+  assert.deepEqual(resolved.options.groups.map(({ name, pick, options }) => [name, pick, options]), [["Parking", "ONE", ["Carport", "Shed"]]]);
+  assert.deepEqual(resolved.sockets.map(({ name }) => name), ["House", "Carport"]);
+  const shed = resolveSource(parking, find, ["Shed"]).plan;
+  assert.deepEqual(shed.sockets.map(({ name }) => name), ["House", "Shed"]);
+  assert.deepEqual(shed.options.picked, ["Shed"]);
+  // The path named Way leads to the carport or to the shed, whichever is picked.
+  const way = (picked) => picked.paths.find((path) => path.name === "Way");
+  assert.equal(way(resolved).to, "Carport");
+  assert.equal(way(shed).to, "Shed");
+  // A problem only one option has is reported with it, on its line.
+  const narrow = resolve(parking.replace("PATH NAME=Way FROM=Front TO=Shed OPTION=Shed", "PATH NAME=Way FROM=Front TO=Shed WIDTH=700mm OPTION=Shed"));
+  const [warning] = narrow.diagnostics.filter((diagnostic) => diagnostic.code === "PATH_TOO_NARROW");
+  assert.match(warning.message, /^With option Shed picked: PATH Way /);
+  assert.deepEqual(warning.options, ["Shed"]);
+  // The plot is the same in every option: PLOT takes no OPTION, but a FENCE may.
+  const parsed = parsePlan(plan("PLOT NAME=Lot POINTS=[(0m,0m),(30m,0m),(30m,24m)] OPTION=Big"));
+  assert.deepEqual(parsed.diagnostics.map((diagnostic) => diagnostic.code), ["OPTION_NOT_ALLOWED"]);
+  assert.match(parsed.diagnostics[0].message, /^PLOT takes no OPTION: every option shares the plot's land/);
+  const open = resolveSource(lot("FENCE EDGE=3 TYPE=OPEN OPTION=Open_back"), find, ["Open_back"]).plan;
+  assert.equal(open.plot.edges[2].fence, "OPEN");
+  assert.equal(resolve(lot("FENCE EDGE=3 TYPE=OPEN OPTION=Open_back")).plot.edges[2].fence, "SOLID");
+});
+
+test("a changeset picks a plot spec's lines by what they say, and adds lines after what they name", () => {
+  const apply = (...changes) => applyChanges(parking, changes.join("\n") + "\n");
+  const lines = (text) => text.split("\n");
+  // DELETE and REPLACE pick by NAME, by FROM and TO, by OPTION, and by a point however its lengths are written.
+  const moved = apply("REPLACE SOCKET NAME=House", `SOCKET NAME=House SIZE=[9m,6m] AT=(11m,6m) HASH=${houseHash}`, "DELETE TREE AT=(4000mm,20m)", "DELETE PATH NAME=Way OPTION=Shed");
+  assert.deepEqual(moved.diagnostics, []);
+  assert.ok(lines(moved.source).includes(`SOCKET NAME=House SIZE=[9m,6m] AT=(11m,6m) HASH=${houseHash}`));
+  assert.ok(!moved.source.includes("TREE") && !moved.source.includes("TO=Shed"));
+  assert.equal(resolve(moved.source).sockets.find(({ name }) => name === "Carport").bounds.maxX, 10000);
+  // Two GATE lines: the error names what tells them apart.
+  const [ambiguous] = apply("DELETE GATE EDGE=1").diagnostics;
+  assert.equal(ambiguous.code, "CHANGE_AMBIGUOUS");
+  assert.match(ambiguous.message, /such as DELETE GATE NAME=Front for line \d+/);
+  // IN= a socket picks the lines about it: its own, a path to it, plants along its sides.
+  const inShed = apply("DELETE PATH IN=Shed");
+  assert.deepEqual(inShed.diagnostics, []);
+  assert.ok(!inShed.source.includes("TO=Shed"));
+  assert.match(apply("DELETE BUSH IN=Hous").diagnostics[0].message, /^IN=Hous names no plot, socket, carport, pool, path or gate of the plot spec\. Did you mean House\?/);
+  // A line added without APPEND goes after the last line about what it names; APPEND IN= the plot puts it at the end.
+  const added = apply("FLOWERS WALL=House_RIGHT OFFSET=1m PADDING=500mm WIDTH=3m DEPTH=800mm", "APPEND IN=Lot", "TREE AT=(26m,20m) WIDTH=3m TYPE=BIRCH");
+  assert.deepEqual(added.diagnostics, []);
+  const after = lines(added.source);
+  assert.equal(after.indexOf("FLOWERS WALL=House_RIGHT OFFSET=1m PADDING=500mm WIDTH=3m DEPTH=800mm"), after.indexOf("PATH NAME=Walk FROM=Front TO=House") + 1);
+  assert.equal(after.at(-2), "TREE AT=(26m,20m) WIDTH=3m TYPE=BIRCH");
+  assert.deepEqual(errors(resolve(added.source)), []);
+  // APPEND IN= a socket puts the lines after the last line about it; a plot line in a building is still an error there.
+  const appended = apply("APPEND IN=Shed", "BUSH WALL=Shed_LEFT OFFSET=1m PADDING=300mm WIDTH=1m OPTION=Shed");
+  assert.deepEqual(appended.diagnostics, []);
+  assert.equal(lines(appended.source).indexOf("BUSH WALL=Shed_LEFT OFFSET=1m PADDING=300mm WIDTH=1m OPTION=Shed"), lines(appended.source).indexOf("PATH NAME=Way FROM=Front TO=Shed OPTION=Shed") + 1);
+  assert.equal(apply("ROOM NAME=Hall X=[0,1] Y=[0,1]").diagnostics[0].code, "BUILDING_LINE_IN_PLOT");
+});
+
+test("a building plugged into a socket keeps its named grid lines and its own default options", () => {
+  const withLines = plan(
+    "GRID LINES_X=[8m] LINES_Y=[5m]",
+    "GRIDLINE NAME=Split X=3m",
+    "ROOM NAME=Hall TYPE=CIRCULATION X=[0,Split] Y=[0,1]",
+    "ROOM NAME=Living TYPE=LIVING X=[Split,1] Y=[0,1] OPTION=Open GROUP=Layout",
+    "ROOM NAME=Den TYPE=OFFICE X=[Split,1] Y=[0,1] OPTION=Den GROUP=Layout",
+    "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=1m",
+    "DOOR BETWEEN=[Hall,Living] WIDTH=900mm OPTION=Open",
+    "DOOR BETWEEN=[Hall,Den] WIDTH=900mm OPTION=Den"
+  );
+  const lines = new Map([[hashOf(withLines), { source: withLines, origin: "split.plandl" }]]);
+  const resolved = resolve(lot(`SOCKET NAME=Home SIZE=[9m,6m] AT=(10m,6m) ROTATE=90 HASH=${hashOf(withLines)}`), (hash) => (hash ? lines.get(hash) ?? { missing: "here" } : undefined));
+  assert.deepEqual(errors(resolved), []);
+  const [home] = resolved.plans;
+  assert.ok(home.plan.grid.names.y.includes("Split"), "turned a quarter, the X line Split is a Y line");
+  assert.deepEqual(home.plan.options.picked, ["Open"]);
+  assert.deepEqual(home.plan.rooms.map(({ name }) => name).sort(), ["Hall", "Living"]);
 });
