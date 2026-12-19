@@ -8,7 +8,7 @@ import { renderSvg } from "@plandl/svg";
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parsePlan(source, { builtin: true });
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 

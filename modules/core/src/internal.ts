@@ -38,6 +38,8 @@ export { parsePlan, parseLine, readLineWords, COMMANDS, parameterNames, VALUE_WO
 export type { LineWords } from "./parser/parser.js";
 export { applyChanges, CHANGE_COMMANDS, isChangeset, locateChanged } from "./parser/changes.js";
 export type { ChangesResult } from "./parser/changes.js";
+export { band, convexPieces } from "./route.js";
+export { PATH_WIDTH } from "./plot.js";
 export { orientPlacedSource, orientSource } from "./parser/orient.js";
 export { placementOptions, resolveSource } from "./parser/compose.js";
 export type { FoundPlan, PlanFinder } from "./parser/compose.js";

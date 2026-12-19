@@ -10,7 +10,7 @@
  *
  * The classes are Chroma's short names, as Hugo gives highlighted code, styled in docs/static/css/site.css.
  */
-import { BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, FENCE_TYPES, FURNITURE_TYPES, HALF_CORNERS, ROOF_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES, TERRACE_TYPES, TOILET_TYPES, TREE_TYPES } from "../types.js";
+import { BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, FENCE_TYPES, FURNITURE_TYPES, HALF_CORNERS, ROOF_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES, TERRACE_TYPES, TOILET_TYPES, TREE_TYPES } from "../types.js";
 import { CHANGE_COMMANDS } from "./changes.js";
 import { COMMANDS, VALUE_WORDS } from "./parser.js";
 
@@ -65,7 +65,7 @@ const WALL_SIDES = ["TOP", "BOTTOM", "LEFT", "RIGHT"];
  */
 const STATEMENTS = [...COMMANDS.filter((command) => !(FURNITURE_TYPES as readonly string[]).includes(command)), ...CHANGE_COMMANDS];
 const CONSTANTS = [
-  ...new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...TERRACE_TYPES, ...DOOR_TYPES, ...FENCE_TYPES, ...ROOF_TYPES, ...HALF_CORNERS, ...BIDET_TYPES, ...SHOWER_SHAPES, ...TABLE_SHAPES, ...TABLE_TYPES, ...DESK_TYPES, ...TREE_TYPES, ...BUSH_TYPES, ...TOILET_TYPES])
+  ...new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...TERRACE_TYPES, ...DOOR_TYPES, ...FENCE_TYPES, ...ROOF_TYPES, ...HALF_CORNERS, ...BIDET_TYPES, ...SHOWER_SHAPES, ...TABLE_SHAPES, ...TABLE_TYPES, ...DESK_TYPES, ...TREE_TYPES, ...BUSH_TYPES, ...TOILET_TYPES, ...BEYOND_TYPES])
 ];
 
 /** Longest first, so a word is never cut short by another it starts with. */
@@ -94,6 +94,8 @@ const ALTERNATIVES: Array<[string, PlandlTokenKind[]]> = [
   [`(${DASHED})`, ["name"]],
   [`\\b(?:(INFER)|(${either(CONSTANTS)}))\\b`, ["infer", "constant"]],
   [`(${WORD})(${SIDE})\\b`, ["name", "wall-side"]],
+  // A point of a plot spec, such as AT=(3m,4.5m), is one token; so is each point in a list of them.
+  [`(\\(${SIGNED},${SIGNED}\\))`, ["range"]],
   // A range or list of lengths, such as X=[0,2] or LINES_X=[+3m,+2m], is one token; a list of names is not.
   [`(\\[${SIGNED}(?:,${SIGNED})*\\])`, ["range"]],
   [`(${NUMBER})`, ["number"]],

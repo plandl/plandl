@@ -9,7 +9,7 @@ const CODES = ["PRIVATE_THROUGH_DAY_ROOM", "ROOM_ONLY_FROM_OUTSIDE", "DAY_ROOM_D
 
 /** The route warnings, as [code, message] pairs; the plan must have no errors. */
 function routes(source) {
-  const parsed = parsePlan(source);
+  const parsed = parsePlan(source, { builtin: true });
   const resolved = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(resolved.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
   return resolved.diagnostics.filter((diagnostic) => CODES.includes(diagnostic.code)).map((diagnostic) => [diagnostic.code, diagnostic.message]);

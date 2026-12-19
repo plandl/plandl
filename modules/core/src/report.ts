@@ -2,7 +2,7 @@
 // per line in source order, and the table of rooms (and of the plans a site places) with their sizes and areas.
 import { coverageOf, overlapArea, summarizePlan } from "./analyze.js";
 import type { Diagnostic, ResolvedPlan } from "./types.js";
-import { formatArea, formatSize } from "./units.js";
+import { formatArea, formatLength, formatSize } from "./units.js";
 import type { Units } from "./units.js";
 
 export interface RoomTableOptions {
@@ -54,6 +54,7 @@ export function coverageReport(plan: ResolvedPlan): string {
 
 export function roomTable(plan: ResolvedPlan, units: Units, options: RoomTableOptions = {}): string {
   const summary = summarizePlan(plan);
+  if (summary.plot) return socketTable(summary, units, options);
   const storeys = summary.storeys !== undefined;
   const rows = summary.rooms.map((room) => [
     ...(storeys ? [room.storey ?? "-"] : []),
@@ -152,4 +153,29 @@ export function countWarnings(diagnostics: readonly Diagnostic[]): string {
   const numbered = numberWarnings(diagnostics.filter((diagnostic) => diagnostic.severity === "warning"));
   const places = new Set(numbered.map(({ problem }) => problem)).size;
   return `${count(numbered.length, "warning")}${places < numbered.length ? ` in ${count(places, "place")}` : ""}`;
+}
+
+/** A plot spec's table: each socket, where it stands and what is plugged in, then the plot's and its garden's areas. */
+function socketTable(summary: ReturnType<typeof summarizePlan>, units: Units, options: RoomTableOptions): string {
+  const plot = summary.plot!;
+  const at = (value: number): string => formatLength(value, units).replace(/\s+/g, "");
+  const rows = plot.sockets.map((socket) => [
+    socket.label !== undefined && socket.label !== socket.name ? `${socket.label} (${socket.name})` : socket.name,
+    socket.type,
+    socket.source === undefined ? (socket.type === "SOCKET" ? "empty" : "-") : options.placed === "hash" ? socket.hash! : socket.source,
+    `(${at(socket.x)},${at(socket.y)})`,
+    formatSize(socket.size[0], socket.size[1], units),
+    `${socket.entrance}${socket.door ? " (door)" : ""}`,
+    socket.area !== undefined ? formatArea(socket.area, units) : "-",
+    socket.storeys !== undefined ? String(socket.storeys) : "-"
+  ]);
+  const header = ["SOCKET", "TYPE", options.placed === "hash" ? "HASH" : "FILE", "AT", "SIZE", "ENTRANCE", "AREA", "STOREYS"];
+  const widths = header.map((title, column) => Math.max(title.length, ...rows.map((row) => row[column]!.length)));
+  const format = (row: string[]): string => row.map((cell, column) => cell.padEnd(widths[column]!)).join("  ").trimEnd();
+  const built = plot.sockets.reduce((sum, socket) => sum + (socket.area ?? 0), 0);
+  const name = plot.label !== undefined && plot.label !== plot.name ? `${plot.label} (${plot.name})` : plot.name;
+  return [
+    ...(rows.length > 0 ? [format(header), ...rows.map(format)] : []),
+    `Plot ${name}: ${formatArea(plot.area, units)}, garden ${formatArea(plot.gardenArea, units)}${built > 0 ? `, buildings' net area ${formatArea(built, units)}` : ""}.`
+  ].join("\n");
 }
