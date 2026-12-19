@@ -34,7 +34,7 @@ export interface ChangesResult {
 }
 
 /** Lines that apply to every storey, so they go above the first STOREY line. */
-const GLOBAL_COMMANDS = new Set(["VERSION", "GRID", "DEFAULT", "BEARING", "PLAN"]);
+const GLOBAL_COMMANDS = new Set(["VERSION", "GRID", "GRIDLINE", "DEFAULT", "BEARING", "PLAN"]);
 /** Lines whose NAME names a space (or the plot): what IN= and the other lines' WALL and BETWEEN name. */
 const NAMED_SPACES = new Set(["ROOM", "TERRACE", "STAIR", "VOID", "PLOT", "WALKWAY"]);
 /** Parameters that name spaces, and those that name walls (Name_SIDE). */
@@ -308,6 +308,7 @@ export function applyChanges(base: string, changes: string): ChangesResult {
     } else if (mode.after !== undefined) after = mode.after;
     else if (mode.directive !== undefined) continue; // an APPEND whose IN was wrong, reported above
     else if (keyword === "STOREY") after = sectionEnd(section);
+    else if (keyword === "GRIDLINE") after = [...lines.keys()].filter((index) => lines[index]!.keyword === "GRID" || lines[index]!.keyword === "GRIDLINE").at(-1) ?? sectionEnd(0);
     else if (GLOBAL_COMMANDS.has(keyword)) after = sectionEnd(0);
     else {
       const named = references(read.fields).find((name) => spaces.has(name) || addedSpaces.has(name));
