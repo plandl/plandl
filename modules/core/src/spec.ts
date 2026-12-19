@@ -932,7 +932,7 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [], [], ["gardens"]),
   section("sites", "Placing plans (sites)", "PLAN HASH=...: placing house plans on a site",
     [], [], ["sites"]),
-  section("options", "Options", "OPTION and GROUP: alternatives a reader picks, such as a room's furniture, a porch or a carport",
+  section("options", "Options", "OPTION and GROUP: alternatives a reader picks, such as a porch",
     [], [], ["options"]),
   section("workflow", "Workflow", "the steps from a brief to a checked plan (in the core)",
     [], [GUIDE.workflow]),
@@ -996,11 +996,10 @@ TOILET WALL=Bath_RIGHT OFFSET=300mm WIDTH=500mm
  */
 export const PLANDL_CORE = `PlanDL ${SPEC_VERSION} core
 
-PlanDL is a line-oriented language for floor plans on a rectangular grid. Read this core first: the
-syntax, every line of an ordinary home, what a simple plan needs, an example and the workflow. It ends with an index of
-sections that give the details; load the ones the plan needs with plandl spec <section>. Those marked add-on have lines
-of their own, for what a brief may ask beyond the home itself. The main specification is plandl spec --main, or
-plandl.org/spec.txt (the language) and plandl.org/guide.txt (the guide); the add-ons are plandl.org/addons.txt.
+PlanDL is a line-oriented language for floor plans on a rectangular grid. Read this core first. It ends with an
+index of sections that give the details; load the ones the plan needs with plandl spec <section>. Those marked add-on
+have lines of their own, for what a brief may ask beyond the home itself. The main specification is plandl spec --main,
+or plandl.org/spec.txt (the language) and plandl.org/guide.txt (the guide); the add-ons are plandl.org/addons.txt.
 
 SYNTAX
 - The first line of a plan is VERSION ${SPEC_VERSION}, then GRID. One definition per line: an uppercase command, then

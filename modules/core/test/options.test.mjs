@@ -44,6 +44,7 @@ test("OPTION is refused where it means nothing, and GROUP needs one OPTION", () 
     [plan("GRID LINES_X=[5m] LINES_Y=[4m]", "STOREY NAME=Ground OPTION=Big"), "OPTION_NOT_ALLOWED", /STOREY takes no OPTION/],
     [plan("GRID LINES_X=[5m] LINES_Y=[4m]", "DEFAULT OUTER_THICKNESS=300mm OPTION=Thick"), "OPTION_NOT_ALLOWED", /DEFAULT takes no OPTION/],
     [plan("GROUP NAME=Use OPTION=Kid"), "OPTION_NOT_ALLOWED", /GROUP takes no OPTION/],
+    [plan("GRID LINES_X=[5m] LINES_Y=[4m]", "GRIDLINE NAME=Bay X=2m OPTION=Big"), "OPTION_NOT_ALLOWED", /GRIDLINE takes no OPTION: every option shares the grid, named lines too/],
     [room("BED WALL=Bed_TOP OFFSET=1m WIDTH=900mm GROUP=Use"), "MISSING_PARAMETER", /GROUP=Use names the group of the line's option: write OPTION=name with it/],
     [room("BED WALL=Bed_TOP OFFSET=1m WIDTH=900mm OPTION=[Kid,Study] GROUP=Use"), "INVALID_PARAMETER", /GROUP goes with a single OPTION/],
     [room("BED WALL=Bed_TOP OFFSET=1m WIDTH=900mm OPTION=[Kid,Kid]"), "INVALID_PARAMETER", /names Kid twice/],
@@ -143,6 +144,19 @@ test("a grid line only some options stand on is used, in every selection", () =>
   }
   const unused = resolve(example.replace("LINES_Y=[2m,5.5m,9m,11.5m]", "LINES_Y=[2m,5.5m,9m,11.5m,13m]"));
   assert.deepEqual(codes(unused.diagnostics), ["UNUSED_GRID_LINE"]);
+});
+
+test("a GRIDLINE only some options stand on is used, and one no option uses is not", () => {
+  const source = room(
+    "GRIDLINE NAME=Spare X=2.5m",
+    "GRIDLINE NAME=Nook Y=2m",
+    "ROOM NAME=Bay TYPE=STORAGE X=[1,2] Y=[0,Nook] OPTION=Store",
+    "DOOR BETWEEN=[Bed,Bay] WIDTH=800mm OPTION=Store"
+  ).replace("GRID LINES_X=[5m]", "GRID LINES_X=[5m,7m]");
+  for (const options of [{}, { selection: [] }, { selection: ["Store"] }]) {
+    const found = resolve(source, options).diagnostics.filter(({ code }) => code === "UNUSED_GRID_LINE");
+    assert.deepEqual(found.map(({ message }) => message.match(/line \w+/)?.[0]), ["line Spare"], JSON.stringify(options));
+  }
 });
 
 test("the setup's errors and the warning for a group that cannot change", () => {
