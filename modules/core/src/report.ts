@@ -15,7 +15,7 @@ export interface RoomTableOptions {
 
 export function formatDiagnostic(file: string, diagnostic: Diagnostic): string {
   const location = diagnostic.location ? `:${diagnostic.location.line}:${diagnostic.location.column}` : "";
-  return `${file}${location}: ${diagnostic.severity} ${diagnostic.code} ${diagnostic.message}`;
+  return `${diagnostic.file ?? file}${location}: ${diagnostic.severity} ${diagnostic.code} ${diagnostic.message}`;
 }
 
 /** Diagnostics in source order, so they can be fixed top to bottom; ones without a line come first. */

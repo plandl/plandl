@@ -33,6 +33,9 @@ export type { PlacedPlanResult, ResolveOptions } from "./compose.js";
 export { placementOptions, resolveSource } from "./parser/compose.js";
 export type { FoundPlan, PlanFinder } from "./parser/compose.js";
 export { orientPlacedSource, orientSource } from "./parser/orient.js";
+// Changesets: DELETE, REPLACE and APPEND lines that change a plan's text.
+export { applyChanges, CHANGE_COMMANDS, isChangeset, locateChanged } from "./parser/changes.js";
+export type { ChangesResult } from "./parser/changes.js";
 export { orientDiagnostic } from "./place.js";
 export { WARNING_CODES, coverageOf, summarizePlan } from "./analyze.js";
 export type { CoverageEntry, PlacementSummary, PlanSummary, RoomSummary } from "./analyze.js";

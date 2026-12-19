@@ -11,6 +11,7 @@
  * The classes are Chroma's short names, as Hugo gives highlighted code, styled in docs/static/css/site.css.
  */
 import { BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, FENCE_TYPES, FURNITURE_TYPES, HALF_CORNERS, ROOF_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES, TERRACE_TYPES, TOILET_TYPES, TREE_TYPES } from "../types.js";
+import { CHANGE_COMMANDS } from "./changes.js";
 import { COMMANDS, VALUE_WORDS } from "./parser.js";
 
 export type PlandlTokenKind =
@@ -58,8 +59,11 @@ export const PLANDL_TOKEN_CLASSES: Readonly<Record<PlandlTokenKind, string>> = {
 };
 
 const WALL_SIDES = ["TOP", "BOTTOM", "LEFT", "RIGHT"];
-/** Furniture are commands too; the rest of COMMANDS are the plan's structure: GRID, ROOM, DOOR and so on. */
-const STATEMENTS = COMMANDS.filter((command) => !(FURNITURE_TYPES as readonly string[]).includes(command));
+/**
+ * Furniture are commands too; the rest of COMMANDS are the plan's structure: GRID, ROOM, DOOR and so on, and a
+ * changeset's DELETE, REPLACE and APPEND.
+ */
+const STATEMENTS = [...COMMANDS.filter((command) => !(FURNITURE_TYPES as readonly string[]).includes(command)), ...CHANGE_COMMANDS];
 const CONSTANTS = [
   ...new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...TERRACE_TYPES, ...DOOR_TYPES, ...FENCE_TYPES, ...ROOF_TYPES, ...HALF_CORNERS, ...BIDET_TYPES, ...SHOWER_SHAPES, ...TABLE_SHAPES, ...TABLE_TYPES, ...DESK_TYPES, ...TREE_TYPES, ...BUSH_TYPES, ...TOILET_TYPES])
 ];
@@ -79,7 +83,8 @@ const ALTERNATIVES: Array<[string, PlandlTokenKind[]]> = [
   ["(#.*)", ["comment"]],
   ['("(?:[^"\\\\\\n]|\\\\.)*"?)', ["string"]],
   // The command starts the line.
-  [`^([ \\t]*)(?:(${either(STATEMENTS)})|(${either(FURNITURE_TYPES)}))\\b`, ["text", "keyword", "furniture"]],
+  // A changeset's DELETE or REPLACE names the command of the line it picks out: DELETE SOFA IN=Living.
+  [`^([ \\t]*)(?:(DELETE|REPLACE)([ \\t]+))?(?:(${either(STATEMENTS)})|(${either(FURNITURE_TYPES)}))\\b`, ["text", "keyword", "text", "keyword", "furniture"]],
   // A plan's hash may start with a digit, so it is read whole after HASH=.
   ["(HASH=)([A-Za-z0-9]+)", ["attribute", "hash"]],
   // A parameter with its = sign: KEY=.
