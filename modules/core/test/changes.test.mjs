@@ -174,3 +174,35 @@ test("the guide's example changeset applies to the core's example, which stays w
   assert.deepEqual(result.removed, [10, 18]);
   assert.equal(result.added.length, 4);
 });
+
+// A grid with a named line: rooms meet on Mid, which GRIDLINE adds without renumbering GRID's lines.
+const named = ["VERSION 1.0", "GRID LINES_X=[4m,8m] LINES_Y=[3m]", "GRIDLINE NAME=Mid X=6m", "ROOM NAME=Left X=[0,Mid] Y=[0,1]",
+  "ROOM NAME=Right X=[Mid,2] Y=[0,1]", "DOOR BETWEEN=[OUTSIDE,Left] SIDE=BOTTOM WIDTH=900mm", "DOOR BETWEEN=[Left,Right] WIDTH=800mm", ""].join("\n");
+
+test("GRIDLINE lines are picked by NAME, and added after the grid's lines, above the first STOREY", () => {
+  const moved = apply(named, "REPLACE GRIDLINE NAME=Mid", "GRIDLINE NAME=Mid X=5.5m");
+  assert.deepEqual(moved.diagnostics, []);
+  assert.equal(lines(moved.source)[2], "GRIDLINE NAME=Mid X=5.5m");
+  assert.deepEqual(errorsOf(moved.source), []);
+
+  const added = apply(named, "GRIDLINE NAME=Back Y=-1m FROM=1");
+  assert.equal(lines(added.source)[3], "GRIDLINE NAME=Back Y=-1m FROM=1");
+  const ambiguous = apply(added.source, "DELETE GRIDLINE");
+  assert.deepEqual(codes(ambiguous), ["CHANGE_AMBIGUOUS@1"]);
+  assert.match(ambiguous.diagnostics[0].message, /such as DELETE GRIDLINE NAME=Mid for line 3/);
+  assert.deepEqual(apply(added.source, "DELETE GRIDLINE NAME=Back").removed, [4]);
+
+  const upper = lines(storeys).findIndex((line) => line.startsWith("STOREY"));
+  const placed = apply(storeys, "GRIDLINE NAME=Mid X=6m");
+  assert.equal(lines(placed.source).indexOf("GRIDLINE NAME=Mid X=6m"), 3);
+  assert.ok(upper > 3);
+});
+
+test("an X or Y that names a grid line matches the name, and an index its index", () => {
+  assert.deepEqual(apply(named, "DELETE ROOM X=[Mid,2]").removed, [5]);
+  assert.deepEqual(apply(named, "DELETE ROOM X=[0,Mid] Y=[0,1.0]").removed, [4]);
+  assert.deepEqual(codes(apply(named, "DELETE ROOM X=[1,2]")), ["CHANGE_NOT_FOUND@1"]);
+  const widened = apply(named, "REPLACE ROOM NAME=Right", "ROOM NAME=Right TYPE=LIVING X=[Mid,2] Y=[0,1]");
+  assert.deepEqual(widened.diagnostics, []);
+  assert.deepEqual(errorsOf(widened.source), []);
+});
