@@ -23,7 +23,7 @@ export const examples = [
   "open-plan", "terrace", "auto-extend", "three-bedroom-house", "headline-house", "two-storey", "three-storey-house", "stair-shapes", "shower-shapes",
   "table-shapes", "carport", "veranda", "terrace-under-roof", "sauna-pool-garage", "diagonal-walls", "site-three-houses", "chat-flat", "ai-checked-flat",
   // The language's constructs, one page each.
-  "grid-and-rooms", "doors-and-openings", "glass-doors", "windows", "walls", "storeys", "basement", "site-roofs", "garages", "plot-and-garden", "options",
+  "grid-and-rooms", "doors-and-openings", "glass-doors", "windows", "walls", "storeys", "basement", "site-roofs", "garages", "plot-and-garden", "options", "changeset",
   // The furniture demos, by room.
   "kitchen-furniture", "bathroom-furniture", "bedroom-furniture", "living-room-furniture", "fireplaces", "hall-furniture",
   "outdoor-furniture", "garden-plants"
@@ -104,6 +104,16 @@ function plansById(folder) {
   walk(folder);
   idIndexes.set(folder, byId);
   return byId;
+}
+
+/**
+ * Whether a plan uses lines plandl.com's editor and viewer do not read yet: named grid lines (GRIDLINE) and options
+ * (OPTION=, GROUP). The site gives such a plan no "Open in editor" link, which would open it with errors there. Remove
+ * this once plandl.com runs a @plandl release that reads them.
+ */
+export function needsNewerPlandlCom(path) {
+  const { document } = parsePlan(readFileSync(path, "utf8"));
+  return (document.groups?.length ?? 0) > 0 || document.definitions.some((definition) => definition.kind === "gridline" || (definition.options?.length ?? 0) > 0);
 }
 
 /** The bytes uploaded for a plan file: UTF-8 with LF line endings (plandl.com does no normalisation). */

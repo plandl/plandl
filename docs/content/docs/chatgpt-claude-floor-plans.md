@@ -26,7 +26,7 @@ The model has to know the language before it writes it, and what `check` will as
 npx -y plandl spec --main > plandl.txt
 ```
 
-Paste it into the chat or attach the file. It is about 72 KB of plain text: the language, then the guide with the standard sizes, each room type's rules and the clearances. That is everything an ordinary home needs. For a roof, a garden, a garage or a pool, use `spec --all` instead, about 119 KB, which adds the list of checks and [the add-ons](../language/#add-ons). For a model with less room, `npx -y plandl spec` prints the core instead, about 15 KB. It is enough for a simple plan, and it ends with an index of the sections that hold the rest. If the model can read web pages, you can give it [plandl.org/spec.txt](https://plandl.org/spec.txt) and [plandl.org/guide.txt](https://plandl.org/guide.txt) instead, the same two texts ([plandl.org/addons.txt](https://plandl.org/addons.txt) has the add-ons), or [plandl.org/llms.txt](https://plandl.org/llms.txt), an index of these docs that links to them.
+Paste it into the chat or attach the file. It is about 76 KB of plain text: the language, then the guide with the standard sizes, each room type's rules and the clearances. That is everything an ordinary home needs. For a roof, a garden, a garage or a pool, use `spec --all` instead, about 128 KB, which adds the list of checks and [the add-ons](../language/#add-ons). For a model with less room, `npx -y plandl spec` prints the core instead, about 15 KB. It is enough for a simple plan, and it ends with an index of the sections that hold the rest. If the model can read web pages, you can give it [plandl.org/spec.txt](https://plandl.org/spec.txt) and [plandl.org/guide.txt](https://plandl.org/guide.txt) instead, the same two texts ([plandl.org/addons.txt](https://plandl.org/addons.txt) has the add-ons), or [plandl.org/llms.txt](https://plandl.org/llms.txt), an index of these docs that links to them.
 
 ### 2. Ask for a plan
 
@@ -62,6 +62,14 @@ Fix the plan and reply with the whole corrected PlanDL text only.
 ```
 
 Haiku changed one line, moving the living room window along its wall from `OFFSET=1000mm` to `OFFSET=3500mm`, and the next check passed. Repeat steps 3 and 4 until `check` reports nothing.
+
+A long plan is slow to write out again for a change to one line. Ask for a [changeset](../changes/) instead, the change alone, which the specification describes: end the message with `Reply with a PlanDL changeset only: DELETE, REPLACE and APPEND lines.` Save the answer as `changes.txt` and apply it:
+
+```sh
+npx -y plandl apply flat.plandl changes.txt --write
+```
+
+`apply` refuses a change that leaves the plan with errors, and says why; `npx -y plandl check flat.plandl --changes changes.txt` shows what the changed plan would report before you keep it. Or paste the plan into the playground on the [plandl.org front page](../../#try-plandl), then paste the changeset into it too: the playground applies it to the whole plan.
 
 ### 5. Render it and look
 

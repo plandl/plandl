@@ -20,6 +20,7 @@ The bar is the same in every view, in the page and in full screen, with every bu
 | **2D**, **3D**, **Outside**, **Walk** | Change the view |
 | **Sun** | Open the [sunlight](../sunlight/) timeline |
 | **Storey** | Choose the [storey](#storeys) to show, or while you walk, [where to walk](#walking-through). The button shows the current one |
+| **Options** | On a plan with [options](../language/#options) only: pick how it is built and furnished, each group of options as radio buttons or checkboxes. The drawing, the model and the walk show the plan as picked |
 | The grid, **Aa** and the dotted square | Show the grid, the labels and the clearances on the drawing. The playground has a fourth, for the issues |
 | **⋯** | **Rotate**, **Mirror**, **Units**, **Shading**, **Walking** and **Open in editor**, as far as the page has them. On a touch screen, **Zoom** too |
 | The four corners | [Full screen](#full-screen) |

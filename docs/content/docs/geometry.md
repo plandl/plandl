@@ -59,7 +59,7 @@ An inner door has two resolved definitions: the explicit source definition and a
 Errors reject a plan. The resolver checks, among other rules:
 
 - Exactly one leading grid, resolvable grid lines, and strictly increasing line coordinates.
-- Unitless, in-range grid indices and nonempty room ranges.
+- Unitless, in-range grid indices and nonempty room ranges, and named grid lines that exist, on the right axis, each with a `NAME` of its own and a place of its own.
 - Duplicate names and overlapping spaces, where only the two opposite halves of one rectangle may share it.
 - Unknown, mixed-type, repeated, and cyclic merges.
 - Positive thicknesses, with `INNER_THICKNESS` ≤ `BEARING_THICKNESS` ≤ `OUTER_THICKNESS`.

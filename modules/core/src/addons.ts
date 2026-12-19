@@ -401,20 +401,21 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     text: `- Options are alternatives within one plan that a reader picks: a bedroom furnished for a child or for a couple,
   a porch or none, a garage or a carport. A line that ends with OPTION=name is in the plan only when that option is
   picked; a line without OPTION is in it whatever is picked. Lines with the same OPTION come and go together.
-    GROUP NAME=Outdoors LABEL="Outdoor spaces" PICK=ANY
-    BED WALL=Bed2_LEFT OFFSET=200mm WIDTH=900mm OPTION=Kid GROUP=Bed2Use
-    DESK WALL=Bed2_RIGHT OFFSET=0mm WIDTH=1.2m OPTION=Kid
-    BED WALL=Bed2_LEFT OFFSET=900mm WIDTH=1.6m NIGHTSTANDS=BOTH OPTION=Couple GROUP=Bed2Use
-    WARDROBE WALL=Bed2_RIGHT OFFSET=0mm WIDTH=1.6m OPTION=Couple
-    TERRACE NAME=Porch X=[1,2] Y=[0,1] OPTION=Porch GROUP=Outdoors
-    ROOF OVER=Porch OPTION=[Porch,PorchRoof]
+    GROUP NAME=Bedroom LABEL="The bedroom"
+    BED WALL=Bedroom_LEFT OFFSET=900mm WIDTH=1.6m NIGHTSTANDS=BOTH OPTION=Couple GROUP=Bedroom
+    WARDROBE WALL=Bedroom_RIGHT OFFSET=0mm WIDTH=1.6m OPTION=Couple
+    BED WALL=Bedroom_LEFT OFFSET=200mm WIDTH=900mm OPTION=Kid GROUP=Bedroom
+    DESK WALL=Bedroom_RIGHT OFFSET=0mm WIDTH=1.2m OPTION=Kid
+    GROUP NAME=Outside LABEL="Outdoor spaces" PICK=ANY
+    TERRACE NAME=Porch X=[1,2] Y=[0,1] OPTION=Porch GROUP=Outside
+    ROOF OVER=Porch OPTION=[Porch,Porch_roof]
 - GROUP=name puts the line's option in a group, the options a reader is offered together; one line naming the option
   is enough. A GROUP line says how its group is picked: PICK=ONE (the default) is radio buttons, which pick exactly
   one option, the first the plan names unless DEFAULT names another; PICK=ANY is checkboxes, which pick any of them,
   none unless DEFAULT lists them. A group with no GROUP line is PICK=ONE. An option in no group is a checkbox of its
   own, off until picked. LABEL is the text a viewer shows for the group; an option is shown by its name, with _ as a
   space.
-- OPTION=[Porch,PorchRoof] puts a line in the plan only when every option it names is picked: the porch's roof needs
+- OPTION=[Porch,Porch_roof] puts a line in the plan only when every option it names is picked: the porch's roof needs
   the porch. Such a line takes no GROUP: give each option its GROUP on a line that names it alone.
 - Options and groups are named as spaces are, apart from them. A space's NAME need only be unique among the lines
   picked together, so a room may be written once in each of a group's options.
@@ -427,6 +428,9 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   under --option.
     plandl check <file> --option Kid --option Porch   (check, compile, png, describe: --option picks an option, --no-option clears a checkbox, and the plan is read with that selection alone)
 - Viewers offer each group as radio buttons or checkboxes and draw the plan as picked; a link keeps the selection.
+- A changeset (section changes) tells an option's line from the others' by OPTION: DELETE BED IN=Bedroom OPTION=Kid.
+  DELETE GROUP NAME=Outside picks a group's line. A line it adds with OPTION goes after the other lines of its option,
+  and --changes applies before --option, so --option may pick an option the changeset adds.
 - Errors: OPTION on GRID, GRIDLINE, STOREY, DEFAULT or GROUP; GROUP without OPTION, or with several; an option in two
   groups; a group described twice, or with no options; a DEFAULT that is none of the group's options, or several for
   PICK=ONE; a line that needs two options of one PICK=ONE group, so is never in the plan.`

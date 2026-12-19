@@ -47,9 +47,8 @@ BED WALL=Bedroom_TOP OFFSET=3m PADDING=50mm WIDTH=1.6m
 | `plandl publish <file> [--force] [--json]` | Store the plan on [plandl.com](https://plandl.com) and print its editor link. Anyone with the link can read it. Plans with errors are refused unless `--force`. |
 | `plandl infer <file> [--write]` | Write computed sizes, areas and access back into the source. |
 | `plandl orient <file> --rotate 90 [--mirror]` | Turn or mirror the source. |
+| `plandl apply <file> <changes> [--write \| -o file] [--force]` | Apply a changeset, `DELETE`, `REPLACE` and `APPEND` lines that change the plan without writing it again, and print the changed plan, or write it. A changed plan with errors is not written unless `--force`. |
 | `plandl describe <file>` | Print the resolved plan as JSON. |
-
-On a plan with options (`OPTION=` on its lines), `check` covers the defaults and each option; `--option name` (and `--no-option name`) reads it with one selection on `check`, `compile`, `png` and `describe`.
 | `plandl hash <file>...` | Print each plan's hash (its plandl.com id), for `PLAN HASH=...` in a site plan that places other plans. |
 | `plandl spec [<section>] [--main \| --addons \| --all]`, `guide` | The core of the specification (syntax, every line, essentials, an example, the workflow) and an index of sections; one section by its id; `--main` the main specification (the whole language and guide of an ordinary home); `--addons` the index of the add-ons (roofs, gardens, garages, pools, sites, options), printed whole with `--all`; `--all` alone everything. `guide` lists the guide's sections, `guide --all` prints it whole. |
 | `plandl defaults`, `version` | Default wall thicknesses, versions. |
@@ -59,6 +58,16 @@ them instead), `--clearances`, `--no-labels`, `--storey <name>`, `--rotate 90|18
 `--mirror`, `--units metric|us`, and `--issues`, which marks each warning on the plan in red with a number and prints the
 warnings with the same numbers. Plans are written in metric; `--units us` labels the drawing in ft² and feet and
 inches.
+
+`--changes <file>` (`-` for stdin), on every command that reads a plan, applies a changeset to it first and leaves the
+file as it is, so a change can be checked and drawn before `apply --write` keeps it:
+
+```sh
+printf 'DELETE SOFA IN=Living\n' | npx plandl check house.plandl --changes -
+```
+
+On a plan with options (`OPTION=` on its lines), `check` covers the defaults and each option; `--option name` (and
+`--no-option name`) reads it with one selection on `check`, `compile`, `png` and `describe`.
 
 Diagnostics read `file:line:column: error|warning CODE message`, in source order. Exit codes: `0` success
 (for `check`, a valid plan; with `--strict`, also no warnings), `1` the plan has errors (or warnings under
@@ -72,6 +81,8 @@ on their own:
 ```sh
 npx skills add plandl/plandl
 ```
+
+An agent changes a plan it has written with a changeset rather than the whole plan again (`npx plandl spec changes`).
 
 ## PNG rendering
 

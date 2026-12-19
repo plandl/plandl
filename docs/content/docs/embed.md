@@ -123,7 +123,7 @@ The package is ESM, with TypeScript types. A bundler such as Vite or esbuild put
 
 ### The handle
 
-`mountViewer` returns a handle. `state()` gives the whole view as JSON: 2D or 3D, the turn, the storey, the toggles, the units, the sun, the camera or the walker, and the doors. `apply(state)` shows a view and resolves once the model stands as asked. `setSource(text)` shows another plan in the same viewer, keeping the view where it can. `destroy()` takes the viewer off the page.
+`mountViewer` returns a handle. `state()` gives the whole view as JSON: 2D or 3D, the turn, the storey, the options picked, the toggles, the units, the sun, the camera or the walker, and the doors. `apply(state)` shows a view and resolves once the model stands as asked. `setSource(text)` shows another plan in the same viewer, keeping the view where it can. `applyChanges(changes)` applies a [changeset](../changes/) to the plan shown and shows the changed plan; it returns the changed text as `source`, or, when the changeset has errors, leaves the plan as it is and returns them as `diagnostics`. `destroy()` takes the viewer off the page.
 
 The bar of controls lays itself out for the width it has: one line from about 640 px, two rows below that. The drawing keeps the plan's proportions, so give the element a width and let its height follow.
 
@@ -185,6 +185,7 @@ After the id, a view link can say how to show the plan, as plandl.com's **Share*
 | `roof` | In 3D, the model from outside with its roofs: **Outside**. |
 | `rot=90`, `rot=180`, `rot=270`, `mirror` | The plan turned clockwise, and flipped left to right. |
 | `storey=<name>` | One storey. |
+| `opt=<option>,…` | In a plan with [options](../language/#options), the options picked. Without it, the plan's defaults. |
 | `grid=0`, `labels=0`, `clear=1`, `ft` | No grid, no labels, the clearances, and U.S. units. |
 | `sun=<lat>,<lon>,<MM-DD>,<HH:MM>,<north>` | The [Sun panel](../sunlight/) open: the place, the day, the time and north, in degrees clockwise from the top of the drawing. |
 | `cam=<x>,<y>,<z>,<tx>,<ty>,<tz>,<fov>` | The camera, the point it looks at, in plan millimetres, and its field of view. |

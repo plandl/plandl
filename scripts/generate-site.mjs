@@ -6,7 +6,7 @@ import { checkImageReferences, resetImages, writeBlogImages, writeExampleImage }
 import { PLANDL_ADDONS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_MAIN, PLANDL_SPEC, SPEC_SECTIONS, resolvePlan } from "@plandl/core/internal";
 import { highlightGrammar, parsePlan, placementOptions } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
-import { asReadDirectory, asWrittenDirectory, editorUrl, examples, planBytes, planId, readStoredIds, sitePlans, stepsDirectory } from "./plandl-com.mjs";
+import { asReadDirectory, asWrittenDirectory, editorUrl, examples, needsNewerPlandlCom, planBytes, planId, readStoredIds, sitePlans, stepsDirectory } from "./plandl-com.mjs";
 
 const cli = "modules/cli/dist/cli.js";
 const outputDirectory = "docs/static/examples";
@@ -47,6 +47,27 @@ for (const example of examples) {
   writeViewSvg(`examples/${example}.plandl`, `${outputDirectory}/${example}`, writePlaced(example));
   // The page's social preview (og:image), docs/static/og/examples/<example>.png.
   writeExampleImage(example, `examples/${example}.plandl`, `${outputDirectory}/${example}.svg`);
+}
+
+// The changeset example (docs/content/examples/changeset.md): examples/changeset/changes.txt applied to
+// examples/changeset.plandl with plandl apply, so the plan after the change is always what apply makes of the two files.
+// The page shows the plan before, the changeset, which it must quote as the file has it, and the plan after as
+// changeset/after, with what the change did to the plan's lines as changeset/after.diff.
+{
+  const changes = "examples/changeset/changes.txt";
+  const page = readFileSync("docs/content/examples/changeset.md", "utf8");
+  if (!page.includes(readFileSync(changes, "utf8").trimEnd())) {
+    throw new Error(`docs/content/examples/changeset.md must quote ${changes} as it is; copy the file into its plandl block`);
+  }
+  const output = `${outputDirectory}/changeset`;
+  mkdirSync(output, { recursive: true });
+  const after = `${output}/after.plandl`;
+  execFileSync(process.execPath, [cli, "apply", "examples/changeset.plandl", changes, "-o", after], { stdio: "inherit" });
+  checkAndCompile(after, `${output}/after.svg`);
+  writeInferredAndCheck(after, `${output}/after`);
+  writeViewSvg(after, `${output}/after`);
+  copyFileSync(changes, `${output}/changes.txt`);
+  writeFileSync(`${output}/after.diff`, changedLines(readFileSync("examples/changeset.plandl", "utf8"), readFileSync(after, "utf8")));
 }
 
 // A site places plans by their hash. The viewer cannot look for them, so the texts of the plans an example places go in
@@ -152,7 +173,8 @@ const storedIds = readStoredIds();
 const plans = Object.fromEntries(
   sitePlans().map(({ name, path }) => {
     const id = planId(planBytes(path));
-    return [name, { id, stored: storedIds.has(id) }];
+    // A plan with lines plandl.com cannot read yet gets no editor link, even if it is stored there.
+    return [name, { id, stored: storedIds.has(id) && !needsNewerPlandlCom(path) }];
   })
 );
 writeFileSync(`${outputDirectory}/plans.json`, `${JSON.stringify({ editor: editorUrl, plans }, null, 2)}\n`);

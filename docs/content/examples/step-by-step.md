@@ -45,7 +45,7 @@ Windows are placed on a named wall: `Living_TOP` is the top side of `Living`. Si
 
 {{< plandl-step name="04-partition" alt="An internal wall on a new grid line splits the house into Living and Bedroom" >}}
 
-`LINES_X=[5.5m,9m]` adds a vertical grid line at 5.5 m and keeps the outer line at 9 m. `Living` keeps `X=[0,1]`, so everything that refers to `Living_…` still fits. `Bedroom` takes `X=[1,2]`, and the compiler puts a 100 mm internal wall on the shared grid line.
+`LINES_X=[5.5m,9m]` adds a vertical grid line at 5.5 m and keeps the outer line at 9 m. `Living` keeps `X=[0,1]`, so everything that refers to `Living_…` still fits. `Bedroom` takes `X=[1,2]`, and the compiler puts a 100 mm internal wall on the shared grid line. Here the new line goes in before the last one, which only `Bedroom` uses yet. In a plan with more rooms, a line put into `LINES_X` renumbers every index after it; add it as a [named line](../../docs/language/#named-grid-lines) with `GRIDLINE` instead, and nothing else changes.
 
 Because the bedroom has `TYPE=BEDROOM`, `check` lists what it is missing: a door, a window, and a bed. The next steps fix them in that order.
 
@@ -68,3 +68,12 @@ Each furniture line starts with its type. `WIDTH` runs along the wall, `PADDING`
 The bed's headboard sits on the padding line, so this bed stands against the internal wall, clear of the door at the other end of it. `NIGHTSTANDS=BOTH` puts a nightstand on each side of the headboard; they are part of the bed, so `check` counts them too. The `WARDROBE` stands on the right wall, and `CURTAINS=TRUE` hangs curtains at the right-hand window, which take 150 mm of floor along the wall. `check` now reports no warnings: the house can be entered, every room can be reached, each has daylight, nothing blocks a door, and every piece of furniture keeps its [clearance](../../docs/language/#clearances): 600 mm round the double bed, 900 mm in front of the wardrobe. Turn on Clearances under the drawing to see them.
 
 Run `plandl infer` on the last step to see the computed facts written into the source: each room's inner size, area, and the spaces it opens onto, and the wall and offset the compiler chose for each `BETWEEN` door.
+
+Each step here is the whole plan again, so you can read it on its own. Once a plan is written, an agent makes a step like these as a [changeset](../changeset/), only the lines that change. Step 7 as a changeset adds the bed and the wardrobe, which go after the bedroom's last line, and replaces the window that gets curtains:
+
+```plandl
+BED WALL=Bedroom_LEFT OFFSET=1000mm PADDING=50mm WIDTH=1600mm NIGHTSTANDS=BOTH
+WARDROBE WALL=Bedroom_RIGHT OFFSET=4300mm WIDTH=1600mm
+REPLACE WINDOW WALL=Bedroom_RIGHT
+WINDOW WALL=Bedroom_RIGHT OFFSET=2000mm WIDTH=1500mm CURTAINS=TRUE
+```

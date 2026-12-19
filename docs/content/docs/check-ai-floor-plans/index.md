@@ -93,6 +93,8 @@ plandl check --strict says:
 Fix the plan and reply with the whole corrected PlanDL text only.
 ```
 
+For a long plan, ask for the change alone instead, a [changeset](../changes/) of `DELETE`, `REPLACE` and `APPEND` lines: `Reply with a PlanDL changeset only.` Then `npx -y plandl apply flat.plandl changes.txt --write` applies it, and leaves the plan as it was if the change has an error.
+
 Repeat steps 2 and 3 until the check is clean. An agent that can run commands does this by itself with the [PlanDL skill](../ai-agents/), and one that can use MCP tools has the same check as `check_plan` on the server at `https://plandl.com/mcp`.
 
 ### 4. Compare it with what you asked for

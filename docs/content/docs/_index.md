@@ -42,7 +42,7 @@ This is what lets a language model work on a plan: it writes text, the checker s
 
 - One command per line, with space-separated `KEY=value` parameters, after a first line that names the language version: `VERSION 1.0`.
 - A leading rectangular grid defines all legal wall coordinates.
-- Rooms and terraces select rectangles using grid-line indices.
+- Rooms and terraces select rectangles using grid-line indices. A line added later is a named `GRIDLINE`, so no index changes.
 - Compound rooms merge rectangles and suppress their shared walls.
 - Inner and bearing walls are centered; outer walls use an asymmetric thickness rule.
 - The compiler infers grid dimensions, room dimensions, and areas.
@@ -50,6 +50,8 @@ This is what lets a language model work on a plan: it writes text, the checker s
 - Doors connect two named spaces with `DOOR BETWEEN=[Hall,Bedroom]`; the compiler finds the wall.
 - Furniture and windows attach to named walls: a room's `TOP`, `BOTTOM`, `LEFT`, or `RIGHT` side as drawn.
 - `plandl check` reports errors and planning warnings, with numbers, and `plandl infer` writes computed facts back into the source.
+- A [changeset](changes/) of `DELETE`, `REPLACE` and `APPEND` lines changes a plan without writing it again.
+- A plan can offer [options](language/#options), such as a porch or none, that a reader picks.
 - Deterministic normalized JSON, diagnostics, and SVG output.
 
 ## Scope

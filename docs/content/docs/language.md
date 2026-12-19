@@ -57,7 +57,7 @@ Values can be strings, scalars, or arrays. Strings can be bare words such as `Be
 GRID LINES_X=[3m,+2m,8m] LINES_Y=[1m,4m]
 ```
 
-Lengths accept `mm`, `cm`, and `m` suffixes; unitless lengths are millimetres. Areas use `sqm`. Grid indices are unitless integers. Plans are always written in metric. To read one in U.S. customary units, draw it with `plandl compile --units us` or `plandl png --units us`, or pick **ft** under **Units** in the **⋯** menu under any plan on this site: areas then show in square feet and lengths in feet and inches, and the plan itself does not change (see [Tooling](../tooling/)).
+Lengths accept `mm`, `cm`, and `m` suffixes; unitless lengths are millimetres. Areas use `sqm`. Grid indices are unitless integers, and a [named grid line](#named-grid-lines) is written by its `NAME` where an index would go. Plans are always written in metric. To read one in U.S. customary units, draw it with `plandl compile --units us` or `plandl png --units us`, or pick **ft** under **Units** in the **⋯** menu under any plan on this site: areas then show in square feet and lengths in feet and inches, and the plan itself does not change (see [Tooling](../tooling/)).
 
 ## Grid
 
@@ -78,6 +78,8 @@ GRID LINES_X=[3m,+3m,-3m,12m] LINES_Y=[4m]
 Use absolute lines for known overall dimensions, `+` for room widths measured from one side, and `-` for room widths measured back from a fixed line. For example, `[2.5m,+1.8m,-3.875m,11.875m]` fixes the envelope at 11.875 m and makes the last bay 3.875 m wide.
 
 A `-` entry needs a next line that is absolute or another `-` entry. A trailing `-` entry, or a `-` entry followed by a `+` entry, is an error because neither line can be placed. Lines must strictly increase, so 0 itself is never listed. Wall thickness does not change grid coordinates.
+
+`GRID` holds the lines a plan is first written with. To add a line to a plan already written, do not put it into `LINES_X` or `LINES_Y`: every index after it would change. Add a [named line](#named-grid-lines) with `GRIDLINE` instead.
 
 ### Named grid lines
 
@@ -997,3 +999,17 @@ plandl png house.plandl --option Kid --option Porch
 ```
 
 The viewers and the playground show an **Options** menu under a plan with options, each group as radio buttons or checkboxes, and draw the plan as picked; a view link keeps the selection. The [options example](../../examples/options/) has a house to try them on, and [checks](../checks/#errors) lists the errors.
+
+## Changing a plan
+
+A plan already written is changed with a changeset: `DELETE`, `REPLACE` and `APPEND` lines that pick the plan's lines by what they say, followed by the plan lines to put in. It is written in PlanDL, so a model writes the change instead of the whole plan again:
+
+```plandl
+DELETE SOFA IN=Living
+REPLACE DOOR BETWEEN=[Hall,Bath]
+DOOR BETWEEN=[Hall,Bath] WIDTH=900mm
+APPEND IN=Bath
+WINDOW WALL=Bath_BOTTOM OFFSET=600mm WIDTH=600mm
+```
+
+`plandl apply` writes the changed plan, and `--changes` on `check`, `png` and the other commands checks or draws it first. [Changing a plan](../changes/) has the rules.

@@ -40,6 +40,7 @@ npx plandl png house.plandl --issues     # the same with each warning marked in 
 npx plandl png house.plandl --units us   # areas in ft², lengths in feet and inches
 npx plandl compile house.plandl -o house.svg --grid
 npx plandl publish house.plandl          # stores it on plandl.com, prints a public editor link
+npx plandl apply house.plandl changes.txt --write   # applies a changeset: DELETE, REPLACE and APPEND lines
 ```
 
 Let a coding agent (Claude Code, Codex, Cursor and others) write, check and draw plans on its own by installing the PlanDL skill in its project:
@@ -58,7 +59,7 @@ The same repository installs as a Gemini CLI extension (`gemini extensions insta
 
 The MCP server works on its own too: add `https://plandl.com/mcp` as a remote MCP server in any client. Its privacy policy is at [plandl.com/privacy](https://plandl.com/privacy).
 
-See [AI agents](https://plandl.org/docs/ai-agents/).
+An agent changes a plan it has written with a changeset, a few lines that delete, replace and add plan lines, rather than writing the whole plan again; see [Changing a plan](#changing-a-plan) and [AI agents](https://plandl.org/docs/ai-agents/).
 
 ## Development
 
@@ -241,6 +242,21 @@ ROOF OVER=Porch OPTION=[Porch,Porch_roof]
 
 `check` checks the default selection and then each option once, and says which option a problem comes with; `--option name` and `--no-option name` read the plan with one selection. The viewers and the playground show an Options menu. See `examples/options.plandl`.
 
+## Changing a plan
+
+A changeset changes a plan without writing it again. It is PlanDL text an agent writes as it writes a plan: `DELETE` and `REPLACE` pick one line of the plan by what it says, never by its number, and the plan lines after `REPLACE` or `APPEND IN=<name>` go in its place or at the end of that storey or room; a line with no `APPEND` above it goes after the last line about the room it names:
+
+```text
+DELETE SOFA IN=Living
+ARMCHAIR WALL=Living_LEFT OFFSET=200mm WIDTH=800mm
+REPLACE DOOR BETWEEN=[Hall,Bath]
+DOOR BETWEEN=[Hall,Bath] WIDTH=900mm
+APPEND IN=Bath
+WINDOW WALL=Bath_BOTTOM OFFSET=600mm WIDTH=600mm
+```
+
+A selector must pick out exactly one line, and the changes apply all together or not at all; each error names the changeset's line and what to write. `plandl apply <file> <changes>` prints the changed plan (`--write` keeps it), `--changes <changes>` on `check`, `png` and the other commands reads the plan with the change first, and pasting a changeset into the playground on plandl.org applies it. `applyChanges` in `@plandl/core` does the same in code. See [Changing a plan](https://plandl.org/docs/changes/) and `examples/changeset/changes.txt`.
+
 ## Wall thickness and bearing lines
 
 ```text
@@ -317,7 +333,7 @@ A door on an inner wall generates a mirrored definition for the adjoining room. 
 - `modules/cli` — `check` (`lint`), `infer`, `apply` (changesets), `orient`, `compile`, `png`, `publish`, `describe`, `hash`, `defaults`, `spec`, and `version` commands, and finding placed plans by hash (`src/library.ts`).
 - `modules/viewer` — [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer): the plan viewer on the site and plandl.com, with one bar of controls for 2D, 3D, Outside and Walk, the sun, the storeys, a plan's options and full screen; `mountViewer`, a `<plandl-viewer>` element, and `plandl-viewer.js` for a script tag.
 - `modules/playground` — the live browser editor used on the documentation front page.
-- `examples` — the example plans the site shows: houses from a small open plan to the three-bedroom house and the sauna, pool and garage, a two-storey house, a bungalow over a basement with window wells, a three-storey house with a chimney and vent channels through its floors, stair, shower and table shapes, diagonal walls, a carport, a veranda and pavilion under `ROOF OVER`, a terrace under the house's roof with `ROOF COVERS`, a plot with three houses (`site-three-houses.plandl`, whose houses are in `site-three-houses/` and placed by hash), and a house with options (`options.plandl`). Each checks with `--strict`. `step-by-step/` is the tutorial, one plan per step.
+- `examples` — the example plans the site shows: houses from a small open plan to the three-bedroom house and the sauna, pool and garage, a two-storey house, a bungalow over a basement with window wells, a three-storey house with a chimney and vent channels through its floors, stair, shower and table shapes, diagonal walls, a carport, a veranda and pavilion under `ROOF OVER`, a terrace under the house's roof with `ROOF COVERS`, a plot with three houses (`site-three-houses.plandl`, whose houses are in `site-three-houses/` and placed by hash), a house with options (`options.plandl`), and a changeset next to the plan it changes (`changeset.plandl` and `changeset/changes.txt`). Each checks with `--strict`. `step-by-step/` is the tutorial, one plan per step.
 - `packages/plandl` — the [`plandl` npm package](https://www.npmjs.com/package/plandl): the CLI bundled into one file by `npm run package:build` (`npm run package:pack` makes the tarball). It and the four `@plandl` packages are released together, with one version: `npm run packages:check` tests the five as an app installs them.
 - `skills/plandl` — the agent skill installed by `npx skills add plandl/plandl`.
 - `docs` — Hugo/Hextra documentation site.

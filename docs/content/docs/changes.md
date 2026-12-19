@@ -18,7 +18,7 @@ APPEND IN=Bath
 WINDOW WALL=Bath_BOTTOM OFFSET=600mm WIDTH=600mm
 ```
 
-Applied to the [example of the core specification](../../spec/core.txt), it removes the sofa and puts the two armchairs after the living room's last line, swaps the door's line for the wider one where it stood, and adds the window after the bathroom's last line. Every other line of the plan stays as it was written, comments and all.
+Applied to the [example of the core specification](../../spec/core.txt), it removes the sofa and puts the two armchairs after the living room's last line, swaps the door's line for the wider one where it stood, and adds the window after the bathroom's last line. Every other line of the plan stays as it was written, comments and all. The [changeset example](../../examples/changeset/) shows another next to the plan it changes, and the plan it makes.
 
 ## Picking a line
 
@@ -44,7 +44,7 @@ If it picks none, the error lists the lines of that command that come closest. `
 
 `REPLACE` picks a line as `DELETE` does and puts the plan lines after it in its place, up to the next `DELETE`, `REPLACE` or `APPEND`. To change one parameter, write the whole new line.
 
-`APPEND IN=<name>` adds the plan lines after it at the end of a storey, or after the last line about a room, a terrace or the plot. `APPEND` alone, or no `APPEND` at all, lets each line find its own place. The order of a plan's lines makes no difference to the plan except for [storeys](../language/#storeys-stairs-and-voids), where every line after a `STOREY` belongs to it. So a line goes after the last line about the room it names, in `WALL`, `BETWEEN` or `MERGE`, on that room's storey, and a door to a room the changeset adds goes with that room. A line that names no room, such as a new `ROOM`, goes at the end of the plan; a [`GRIDLINE`](../language/#grid) goes after the grid's lines, and a `DEFAULT` or `BEARING` line above the first `STOREY`. `DELETE GRIDLINE NAME=Core` picks a named line, and an `X` or `Y` that names one matches by its name: `DELETE ROOM X=[Core,3]`. Where no room is named, on a plan with several storeys, a new room needs `APPEND IN=<storey>` above it, and the error says so.
+`APPEND IN=<name>` adds the plan lines after it at the end of a storey, or after the last line about a room, a terrace or the plot. `APPEND` alone, or no `APPEND` at all, lets each line find its own place. Since `REPLACE` and `APPEND IN=` take every plan line after them up to the next change, write the lines that are to find their own place before them, or after an `APPEND` alone. The order of a plan's lines makes no difference to the plan except for [storeys](../language/#storeys-stairs-and-voids), where every line after a `STOREY` belongs to it. So a line goes after the last line about the room it names, in `WALL`, `BETWEEN` or `MERGE`, on that room's storey, and a door to a room the changeset adds goes with that room. A line that names no room, such as a new `ROOM`, goes at the end of the plan; a [`GRIDLINE`](../language/#grid) goes after the grid's lines, and a `DEFAULT` or `BEARING` line above the first `STOREY`. `DELETE GRIDLINE NAME=Core` picks a named line, and an `X` or `Y` that names one matches by its name: `DELETE ROOM X=[Core,3]`. Where no room is named, on a plan with several storeys, a new room needs `APPEND IN=<storey>` above it, and the error says so.
 
 Lines starting with `#` are comments, and a comment after an added line is kept with it.
 
