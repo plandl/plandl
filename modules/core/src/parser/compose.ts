@@ -12,7 +12,7 @@ export interface FoundPlan {
 
 /**
  * Finds the plan a socket takes: by its hash, or by the socket's name when the caller was given a plan for it (plandl
- * check --socket House=house.plandl). Its text, where it looked when no plan has that hash, or undefined when the
+ * check --building House=house.plandl). Its text, where it looked when no plan has that hash, or undefined when the
  * socket has no HASH and no plan was given for it. The CLI looks in the plot's folder, its cache and plandl.com, and
  * checks every text against its hash before returning it.
  */
@@ -20,7 +20,7 @@ export type PlanFinder = (hash: string | undefined, socket: string) => FoundPlan
 
 /**
  * ResolveOptions for resolvePlan that plug in the plans found by `find`: each one is resolved as written (for its own
- * diagnostics, on its own lines), then mirrored and turned as its SOCKET line says, by rewriting its source as plandl
+ * diagnostics, on its own lines), then mirrored and turned as its BUILDING line says, by rewriting its source as plandl
  * orient does. A plan plugged in several times is read once.
  */
 export function placementOptions(find: PlanFinder): ResolveOptions {

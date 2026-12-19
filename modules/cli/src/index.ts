@@ -15,7 +15,7 @@ export { cacheDirectory, hashOf, planFinder } from "./library.js";
 const USAGE = `Usage: plandl <command> [arguments]
 
 Commands:
-  check <file> [--json] [--strict] [--quiet] [--units metric|us] [--offline] [--option name] [--socket Name=file]
+  check <file> [--json] [--strict] [--quiet] [--units metric|us] [--offline] [--option name] [--building Name=file]
                               Validate a plan, list warnings, then advice, and print a room table.
                               --strict fails on warnings (never on advice); --quiet omits the
                               coverage and the room table;
@@ -56,7 +56,7 @@ Commands:
                               Rewrite the source turned and/or mirrored, so _TOP is the
                               wall drawn at the top. INFER facts are dropped
   describe <file>             Write normalized resolved JSON
-  hash <file>...              Print a plan's hash, its plandl.com id, for SOCKET HASH=...
+  hash <file>...              Print a plan's hash, its plandl.com id, for BUILDING HASH=...
                               (with several files, each id is followed by its file)
   defaults [--json]           List default wall thicknesses
   spec [<section>] [--main | --addons | --all]
@@ -83,10 +83,10 @@ every option, and gives the selection to the links it prints (opt=).
 changeset to the plan first; diagnostics name the plan's lines, or the changeset's for
 the lines it added.
 
-A plot spec (a file that starts with PLOT) finds the building each SOCKET takes by its
+A plot spec (a file that starts with PLOT) finds the building each BUILDING takes by its
 HASH: in the .plandl files in its folder and below, in the plan cache, then on plandl.com;
---offline, on any command that reads a plan, skips plandl.com. --socket House=house.plandl
-plugs that file into the socket House instead, on any command that reads a plan.
+--offline, on any command that reads a plan, skips plandl.com. --building House=house.plandl
+puts that file in the BUILDING named House instead, on any command that reads a plan.
 
 Exit codes: 0 success; 1 the plan has errors (check --strict: or warnings; advice never), or
 publish could not store it; 2 bad arguments or a file that cannot be read.
@@ -179,14 +179,14 @@ function sameOptions(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((option, index) => option === b[index]);
 }
 
-/** --socket Name=file.plandl, as often as there are sockets: the plan to plug into a socket, whatever its HASH. */
+/** --building Name=file.plandl, as often as there are BUILDING lines: the plan a BUILDING takes, whatever its HASH. --socket, its name in 0.10.0, still works. */
 function socketOptions(args: string[]): Record<string, string> {
   const sockets: Record<string, string> = {};
   args.forEach((argument, index) => {
-    if (argument !== "--socket") return;
+    if (argument !== "--building" && argument !== "--socket") return;
     const value = args[index + 1];
     const match = value ? /^([^=]+)=(.+)$/.exec(value) : null;
-    if (!match) throw new InputError("--socket takes a socket's name and a plan's file: --socket House=house.plandl.");
+    if (!match) throw new InputError("--building takes a BUILDING's name and a plan's file: --building House=house.plandl.");
     sockets[match[1]!] = match[2]!;
   });
   return sockets;
@@ -323,7 +323,7 @@ async function publish(file: string, rest: string[]): Promise<number> {
     if (selection) console.log(`View: ${view}${chosen ? "" : " (the plan's default options)"}`);
     console.log(`Plan text: ${text}`);
     if (document.definitions.some((definition) => definition.kind === "socket" && definition.hash)) {
-      console.log("Its sockets take buildings by their hash: publish each of them too, so the link shows them.");
+      console.log("Its BUILDING lines take plans by their hash: publish each of them too, so the link shows them.");
     }
   }
   return 0;

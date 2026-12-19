@@ -198,8 +198,8 @@ test("a plot spec plugs in a house with GRIDLINE lines and options, turned and m
   const site = [
     "VERSION 1.0",
     "PLOT NAME=Lot POINTS=[(0m,0m),(30m,0m),(30m,22m),(0m,22m)]",
-    `SOCKET NAME=Home LABEL="Split house" SIZE=[8m,8m] AT=(2m,3m) HASH=${hash}`,
-    `SOCKET NAME=Turned SIZE=[8m,8m] AT=(15m,12m) ROTATE=90 MIRROR=TRUE HASH=${hash}`,
+    `BUILDING NAME=Home LABEL="Split house" SIZE=[8m,8m] AT=(2m,3m) HASH=${hash}`,
+    `BUILDING NAME=Turned SIZE=[8m,8m] AT=(15m,12m) ROTATE=90 MIRROR=TRUE HASH=${hash}`,
     ""
   ].join("\n");
   const { plan } = resolveSource(site, (hash) => (hash ? library.get(hash) ?? { missing: "in the test library" } : undefined));
@@ -215,8 +215,8 @@ test("a plot spec plugs in a house with GRIDLINE lines and options, turned and m
   assert.deepEqual(areas(turned.plan), areas(resolve(withPorch)));
   // The table of sockets names each building's file and turn.
   const table = roomTable(plan, "metric");
-  assert.match(table, /^Split house \(Home\) +SOCKET +houses\/split\.plandl /m);
-  assert.match(table, /^Turned +SOCKET +houses\/split\.plandl /m);
+  assert.match(table, /^Split house \(Home\) +BUILDING +houses\/split\.plandl /m);
+  assert.match(table, /^Turned +BUILDING +houses\/split\.plandl /m);
 });
 
 test("the highlighter reads changeset lines, GROUP and GRIDLINE as it reads plan lines", () => {

@@ -25,7 +25,7 @@ const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "SLIDE", "CONNE
 /** The lines of a building plan, which starts with GRID. */
 const BUILDING_COMMANDS = ["VERSION", "GRID", "GRIDLINE", "GROUP", "STOREY", "ROOF", "ROOM", "TERRACE", "STAIR", "VOID", "DEFAULT", "BEARING", "COLUMN", "CHIMNEY", "VENT", "WINDOW", "OPENING", "DOOR", ...FURNITURE_TYPES.filter((type) => !["TREE", "BUSH", "FLOWERS", "POOL"].includes(type))];
 /** The lines of a plot spec, which starts with PLOT. */
-export const PLOT_COMMANDS = ["PLOT", "FENCE", "GATE", "SOCKET", "CARPORT", "POOL", "PATH", "TREE", "BUSH", "FLOWERS", "BARBECUE", "LOUNGER", "TABLE", "BENCH", "GROUP"];
+export const PLOT_COMMANDS = ["PLOT", "FENCE", "GATE", "BUILDING", "CARPORT", "POOL", "PATH", "TREE", "BUSH", "FLOWERS", "BARBECUE", "LOUNGER", "TABLE", "BENCH", "GROUP"];
 /** The garden furniture a plot spec places: plants, and furniture made for outdoors. */
 const LAND_FURNITURE = ["TREE", "BUSH", "FLOWERS", "BARBECUE", "LOUNGER", "TABLE", "BENCH"];
 
@@ -164,7 +164,7 @@ function plotCommandFields(command: string): { explicit: string[]; inferred: str
   if (command === "PLOT") return { explicit: ["NAME", "LABEL", "POINTS", "FENCE", "BEYOND"], inferred: ["AREA"] };
   if (command === "FENCE") return { explicit: ["EDGE", "TYPE", "BEYOND"], inferred: [] };
   if (command === "GATE") return { explicit: ["NAME", "EDGE", "OFFSET", "WIDTH"], inferred: [] };
-  if (command === "SOCKET") return { explicit: [...SOCKET_FIELDS, "HASH", "ROTATE", "MIRROR"], inferred: ["OUTER_DIMENSIONS", "AREA"] };
+  if (command === "BUILDING") return { explicit: [...SOCKET_FIELDS, "HASH", "ROTATE", "MIRROR"], inferred: ["OUTER_DIMENSIONS", "AREA"] };
   if (command === "CARPORT") return { explicit: SOCKET_FIELDS, inferred: [] };
   if (command === "POOL") return { explicit: [...SOCKET_FIELDS, "STEPS", "DECK"], inferred: [] };
   if (command === "PATH") return { explicit: ["NAME", "FROM", "TO", "WIDTH"], inferred: [] };
@@ -183,21 +183,26 @@ const BEYOND_SYNONYMS: Record<string, BeyondType> = {
 
 /** Commands the language had before plot specs, and what took their place. */
 const RETIRED_COMMANDS: Record<string, string> = {
-  PLAN: "PLAN lines were replaced by plot specs: a file that starts with PLOT, whose SOCKET lines take the buildings by HASH. Write a plot spec, and a SOCKET NAME=... SIZE=[..] AT=(x,y) HASH=... for each plan this site placed.",
-  WALKWAY: "Paths are a plot spec's now: PATH FROM=<gate> TO=<socket> WIDTH=1.2m, in a file that starts with PLOT, routed to the entrance of the building in the socket. A building plan holds the building alone."
+  PLAN: "PLAN lines were replaced by plot specs: a file that starts with PLOT, whose BUILDING lines take the buildings by HASH. Write a plot spec, and a BUILDING NAME=... SIZE=[..] AT=(x,y) HASH=... for each plan this site placed.",
+  WALKWAY: "Paths are a plot spec's now: PATH FROM=<gate> TO=<building> WIDTH=1.2m, in a file that starts with PLOT, routed to the building's entrance. A building plan holds the building alone."
+};
+
+/** Commands renamed since they were released, and what to write now. */
+const RENAMED_COMMANDS: Record<string, string> = {
+  SOCKET: " SOCKET is called BUILDING since plandl 0.10.1: write BUILDING with the same parameters, in a plot spec."
 };
 
 /** Lines that belong to the other kind of file, and what to do with them. */
 function otherSpec(keyword: string, plot: boolean): string | undefined {
   if (plot) {
     if (!BUILDING_COMMANDS.includes(keyword) || PLOT_COMMANDS.includes(keyword)) return undefined;
-    return `${keyword} is a line of a building plan, a file of its own that starts with GRID. This is a plot spec, which starts with PLOT and holds ${PLOT_COMMANDS.slice(1, -1).join(", ")}: put the building in a plan of its own and plug it into a SOCKET with HASH=, the hash plandl hash prints.`;
+    return `${keyword} is a line of a building plan, a file of its own that starts with GRID. This is a plot spec, which starts with PLOT and holds ${PLOT_COMMANDS.slice(1, -1).join(", ")}: put the building in a plan of its own and name it in a BUILDING line with HASH=, the hash plandl hash prints.`;
   }
-  if (keyword === "PLOT") return "PLOT starts a plot spec, a file of its own: the land, its fence, gates, paths, plants and the SOCKETs where buildings go. A building plan holds the building alone, with its terraces and balconies. Move PLOT and the garden into a plot spec that starts with the PLOT line, and plug this plan into one of its SOCKETs.";
+  if (keyword === "PLOT") return "PLOT starts a plot spec, a file of its own: the land, its fence, gates, paths, plants and the BUILDING lines that take the buildings. A building plan holds the building alone, with its terraces and balconies. Move PLOT and the garden into a plot spec that starts with the PLOT line, and put this plan in one of its BUILDING lines.";
   const retired = RETIRED_COMMANDS[keyword];
   if (retired) return retired;
-  if (["GATE", "FENCE", "SOCKET", "CARPORT", "PATH", "TREE", "BUSH", "FLOWERS", "POOL"].includes(keyword)) {
-    return `${keyword} is a line of a plot spec, a file of its own that starts with PLOT: the land, its fence and gates, paths, plants, carports, pools and the SOCKETs the buildings plug into. A building plan holds the building alone, with its terraces and balconies: move ${keyword} to the plot spec.`;
+  if (["GATE", "FENCE", "BUILDING", "CARPORT", "PATH", "TREE", "BUSH", "FLOWERS", "POOL"].includes(keyword)) {
+    return `${keyword} is a line of a plot spec, a file of its own that starts with PLOT: the land, its fence and gates, paths, plants, carports, pools and the BUILDING lines that take the buildings. A building plan holds the building alone, with its terraces and balconies: move ${keyword} to the plot spec.`;
   }
   return undefined;
 }
@@ -516,7 +521,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   if (!schema) {
     const named = FURNITURE_NAMES[keyword];
     const hint = named === "BIDET" ? " Write BIDET for a bidet that stands on the floor." : named === "BIDET TYPE=WALL_HUNG" ? " Write BIDET ... TYPE=WALL_HUNG for a bidet hung on its wall." : named === "TABLE TYPE=COFFEE" ? " Write TABLE ... TYPE=COFFEE for a low table at a sofa." : named === "DESK TYPE=VANITY" ? " Write DESK ... TYPE=VANITY for a make-up desk with its mirror. The vanity in a bathroom is a SINK." : named === "COOKTOP" ? " Write COOKTOP for a hob." : named && /^(FIREPLACE|CHIMNEY|VENT)/.test(named) ? ` Write ${named} for ${article(keyword.toLowerCase().replace(/_/g, " "))}.` : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
-    parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.${mode.plot ? didYouMean(keyword, PLOT_COMMANDS) : hint}`, keywordToken);
+    parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.${RENAMED_COMMANDS[keyword] ?? (mode.plot ? didYouMean(keyword, PLOT_COMMANDS) : hint)}`, keywordToken);
     return null;
   }
   if (inferredDefinition && keyword !== "WINDOW" && keyword !== "DOOR" && keyword !== "OPENING") {
@@ -595,7 +600,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
           : field === "DEPTH" && (keyword === "TREE" || keyword === "BUSH")
             ? `A ${keyword} is round, WIDTH across, so it takes no DEPTH. Remove DEPTH${keyword === "TREE" ? " and give the crown's width as WIDTH" : ""}.`
             : mode.plot && keyword === "TREE" && ["WALL", "OFFSET", "PADDING"].includes(field)
-              ? "A TREE stands where it grows and is not moved with the fence, a path or a socket: give its trunk's place as AT=(x,y), in metres from the plot's origin."
+              ? "A TREE stands where it grows and is not moved with the fence, a path or a building: give its trunk's place as AT=(x,y), in metres from the plot's origin."
             : keyword === "TERRACE" && field === "ROOF"
               ? "A TERRACE takes no ROOF parameter: cover it with a ROOF line of its own, ROOF OVER=<the terrace's NAME>, which is a lean-to against the house unless it says TYPE=FLAT, HIP or GABLE."
               : keyword === "BATHTUB" && field === "CORNER"
@@ -1367,17 +1372,17 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
     return { kind: "gate", ...(name ? { name } : {}), edge: edge!, ...(offset ? { offset } : {}), ...(width ? { width } : {}), inferred, location };
   }
 
-  if (keyword === "SOCKET" || keyword === "CARPORT" || keyword === "POOL") {
+  if (keyword === "BUILDING" || keyword === "CARPORT" || keyword === "POOL") {
     missing("NAME");
     missing("SIZE");
     missing("AT");
     const size = scalarArray(fields.SIZE);
-    if (fields.SIZE !== undefined && size?.length !== 2) invalid("SIZE", `two lengths, its width along X and its depth along Y, such as SIZE=[${keyword === "SOCKET" ? "10m,10m" : keyword === "CARPORT" ? "3m,5.5m" : "8m,4m"}]`);
+    if (fields.SIZE !== undefined && size?.length !== 2) invalid("SIZE", `two lengths, its width along X and its depth along Y, such as SIZE=[${keyword === "BUILDING" ? "10m,10m" : keyword === "CARPORT" ? "3m,5.5m" : "8m,4m"}]`);
     const at = point(fields.AT);
     if (fields.AT !== undefined && !at) invalid("AT", "a point in brackets, x then y, such as AT=(8m,6m)");
     const from = stringValue(fields.FROM);
     if (fields.FROM !== undefined && !/_(BOTTOM_LEFT|BOTTOM_RIGHT|TOP_LEFT|TOP_RIGHT)$/.test(from ?? "")) {
-      invalid("FROM", "a corner of another socket, carport or pool, such as FROM=House_BOTTOM_RIGHT: AT is then measured from that corner");
+      invalid("FROM", "a corner of another building, carport or pool, such as FROM=House_BOTTOM_RIGHT: AT is then measured from that corner");
     }
     const anchor = stringValue(fields.ANCHOR);
     if (fields.ANCHOR !== undefined && !(HALF_CORNERS as readonly string[]).includes(anchor ?? "")) {
@@ -1392,14 +1397,14 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
     if (fields.SURROUND !== undefined && !surround) invalid("SURROUND", "a length, the width of the paving all round it, such as SURROUND=1m");
     const hash = stringValue(fields.HASH);
     if (fields.HASH !== undefined && !PLAN_HASH.test(hash ?? "")) {
-      invalid("HASH", "the hash of the plan plugged in, as plandl hash prints it: 44 letters and digits, such as HASH=5Kd3NBUAdUnhyzenEwVLy9pBKxSwXvE9FMPyEfEApjX9");
+      invalid("HASH", "the hash of the building's plan, as plandl hash prints it: 44 letters and digits, such as HASH=5Kd3NBUAdUnhyzenEwVLy9pBKxSwXvE9FMPyEfEApjX9");
     }
     const rotate = scalar(fields.ROTATE);
     if (fields.ROTATE !== undefined && (!rotate || rotate.unit !== undefined || ![0, 90, 180, 270].includes(rotate.value))) {
       invalid("ROTATE", "0, 90, 180 or 270: the quarter turn clockwise, in degrees");
     }
     const mirror = stringValue(fields.MIRROR);
-    if (fields.MIRROR !== undefined && mirror !== "TRUE" && mirror !== "FALSE") invalid("MIRROR", "TRUE or FALSE: TRUE flips the plan plugged in left to right, before ROTATE turns it");
+    if (fields.MIRROR !== undefined && mirror !== "TRUE" && mirror !== "FALSE") invalid("MIRROR", "TRUE or FALSE: TRUE flips the building's plan left to right, before ROTATE turns it");
     const steps = stringValue(fields.STEPS);
     if (fields.STEPS !== undefined && steps !== "START" && steps !== "END") invalid("STEPS", "START or END: the end of the pool with the entry steps, its left end or its right one");
     const deck = scalar(fields.DECK);
@@ -1433,8 +1438,8 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
     missing("TO");
     const from = stringValue(fields.FROM);
     const to = stringValue(fields.TO);
-    if (fields.FROM !== undefined && !from) invalid("FROM", "the NAME of a gate or a socket, where the path starts");
-    if (fields.TO !== undefined && !to) invalid("TO", "the NAME of a socket or a gate, where the path leads");
+    if (fields.FROM !== undefined && !from) invalid("FROM", "the NAME of a gate or a building, where the path starts");
+    if (fields.TO !== undefined && !to) invalid("TO", "the NAME of a building or a gate, where the path leads");
     const width = scalar(fields.WIDTH);
     if (fields.WIDTH !== undefined && !width) invalid("WIDTH", "a length, such as WIDTH=1.2m");
     if (failed()) return null;
@@ -1446,7 +1451,7 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
   const at = point(fields.AT);
   if (fields.AT !== undefined && !at) invalid("AT", "a point in brackets, x then y, such as AT=(6m,20m): the middle of it");
   const wall = stringValue(fields.WALL);
-  if (fields.WALL !== undefined && !wall) invalid("WALL", "an edge of the plot (WALL=EDGE2), a side of a socket (WALL=House_LEFT) or a side of a path (WALL=Walk_LEFT)");
+  if (fields.WALL !== undefined && !wall) invalid("WALL", "an edge of the plot (WALL=EDGE2), a side of a building (WALL=House_LEFT) or a side of a path (WALL=Walk_LEFT)");
   if (keyword === "TREE") missing("AT");
   else if (fields.AT === undefined && fields.WALL === undefined) {
     parser.error("MISSING_PARAMETER", `${keyword} needs a place: AT=(x,y), its middle, or WALL=EDGE2, WALL=House_LEFT or WALL=Walk_LEFT with OFFSET along it and PADDING out from it.`, keywordToken);

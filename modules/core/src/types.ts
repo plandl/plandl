@@ -528,14 +528,14 @@ export interface GateDefinition extends DefinitionBase {
 }
 
 /**
- * What a socket holds: SOCKET a building plan (a house, a shed, a sauna), CARPORT a carport, POOL a swimming pool with
+ * What a socket holds: BUILDING a building plan (a house, a shed, a sauna), CARPORT a carport, POOL a swimming pool with
  * its deck.
  */
-export const SOCKET_TYPES = ["SOCKET", "CARPORT", "POOL"] as const;
+export const SOCKET_TYPES = ["BUILDING", "CARPORT", "POOL"] as const;
 export type SocketType = (typeof SOCKET_TYPES)[number];
 
 /**
- * SOCKET NAME=House SIZE=[10m,10m] AT=(8m,6m) ENTRANCE=BOTTOM HASH=...: a place on the plot for a building, of a
+ * BUILDING NAME=House SIZE=[10m,10m] AT=(8m,6m) ENTRANCE=BOTTOM HASH=...: a place on the plot for a building, of a
  * default size, one corner (ANCHOR) fixed at AT, or at AT from a corner of another socket (FROM=Garage_TOP_RIGHT). The
  * building plugged into it (HASH) gives it its size and its entrance. CARPORT and POOL lines are sockets too.
  */

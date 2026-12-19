@@ -149,8 +149,8 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   },
   ROOM_TOO_SMALL: "a typed room is below its minimum area or width",
   BEDROOM_SMALL_FOR_BED: `a BEDROOM with a bed ${DOUBLE_BED_WIDTH}mm+ wide, or two beds, is under the UK's ${BEDROOM_SIZES.double.area / 1e6} m² and ${m(BEDROOM_SIZES.double.width)} (one ${m(BEDROOM_SIZES.double.main)} in a home with a KITCHEN)`,
-  CARPORT_TOO_SMALL: { sockets: `a CARPORT is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car` },
-  CARPORT_NO_ENTRY: { sockets: `a CARPORT has no side with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts` },
+  CARPORT_TOO_SMALL: { buildings: `a CARPORT is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car` },
+  CARPORT_NO_ENTRY: { buildings: `a CARPORT has no side with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts` },
   SAUNA_DOOR_OPENS_IN: "a door swings into a SAUNA; a sauna door opens outward, so a bather who faints cannot block it",
   SAUNA_NO_SHOWER: "no space next to a SAUNA, through its doors and openings, has a SHOWER",
   GARAGE_NO_DOOR: { cars: "a GARAGE has no garage door (DOOR TYPE=SECTIONAL, ROLLER or TILT) to the outside" },
@@ -161,15 +161,15 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   PLOT_NO_STREET_GATE: { plots: "the plot meets a ROAD or FOOTPATH, but no gate opens onto one" },
   PATH_TOO_NARROW: { plots: `a PATH is narrower than ${WALKWAY_MIN_WIDTH}mm` },
   PATH_BLOCKED: { plots: "a plant or a piece of garden furniture stands on a PATH (a tree on its trunk)" },
-  SOCKET_NO_PATH: { sockets: "no PATH leads from a gate, directly or through other sockets, to a socket, carport or pool" },
-  PLOT_NO_DRIVEWAY: { sockets: `the PATH to a CARPORT, or the gate it starts at, is narrower than ${DRIVEWAY_GATE_MIN_WIDTH}mm` },
-  DRIVE_NOT_FROM_ROAD: { sockets: "the drive to a CARPORT starts at a gate whose edge is BEYOND something other than a ROAD" },
+  BUILDING_NO_PATH: { buildings: "no PATH leads from a gate, directly or through other buildings, to a building, carport or pool" },
+  PLOT_NO_DRIVEWAY: { buildings: `the PATH to a CARPORT, or the gate it starts at, is narrower than ${DRIVEWAY_GATE_MIN_WIDTH}mm` },
+  DRIVE_NOT_FROM_ROAD: { buildings: "the drive to a CARPORT starts at a gate whose edge is BEYOND something other than a ROAD" },
   CIRCULATION_SHARE: `CIRCULATION rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
   FURNITURE_OVERLAP: {
     main: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a SINK or COOKTOP reaches out of the worktop it is set into or overlaps another in it; a WALL_CABINET, HOOD or MIRROR overlaps only tall furniture under it and other pieces hung on the wall, and a MIRROR also the mirror of a DESK TYPE=VANITY in front of it; a TALL=TRUE MIRROR overlaps any piece",
     coveredTerraces: "a piece stands on a post of a covered terrace's roof",
     fireplaces: "a piece stands on a chimney or vent channel, on its own storey or one it rises through; a FIREPLACE may stand into a chimney",
-    sockets: "a CARPORT's car stands on a post of its roof",
+    buildings: "a CARPORT's car stands on a post of its roof",
     plots: "two plants or pieces of garden furniture on a plot overlap (a tree by its trunk)"
   },
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings",
@@ -202,7 +202,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
     main: "furniture stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and HOOKS; any piece for a TALL=TRUE one); a WALL_CABINET or HOOD takes no floor, so it blocks only a door's landing, and a MIRROR, flat on the wall, blocks none",
     coveredTerraces: "a post of a covered terrace's roof stands in the clear floor a piece, a door or an opening needs",
     fireplaces: "a chimney or vent channel, on its own storey or one it rises through, stands in the clear floor a piece, a door or an opening needs",
-    sockets: "a post of a CARPORT's roof stands in the clear floor its car needs"
+    buildings: "a post of a CARPORT's roof stands in the clear floor its car needs"
   },
   CLEARANCE_INTO_WALL: "the clear floor a piece of furniture, a door or a window needs runs into a wall",
   CURTAINS_BLOCKED: "furniture stands where a window's curtains hang",
@@ -237,7 +237,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   SHAFT_IN_STAIR: { fireplaces: "a chimney or vent channel rises through a stair" },
   CHIMNEY_STACK_TALL: { fireplaces: "a chimney leaves the roof so low beside a higher roof that its stack must stand more than 4.5 times its least width above the roof" },
   OPTION_ALWAYS_PICKED: { options: "a PICK=ONE group of options has only one, so it is always picked" },
-  PLAN_WARNINGS: { sockets: "a building plugged into a SOCKET has warnings of its own" },
+  PLAN_WARNINGS: { buildings: "the plan a BUILDING takes has warnings of its own" },
   INFER_MISMATCH: "a value written after INFER differs from what the compiler computes"
 };
 
@@ -636,7 +636,7 @@ export interface PlotSummary {
 export interface SocketSummary {
   name: string;
   label?: string;
-  type: "SOCKET" | "CARPORT" | "POOL";
+  type: "BUILDING" | "CARPORT" | "POOL";
   /** Its bottom-left corner on the plot, mm. */
   x: number;
   y: number;
@@ -750,7 +750,7 @@ export function summarizePlan(plan: ResolvedPlan): PlanSummary {
           size: [socket.bounds.maxX - socket.bounds.minX, socket.bounds.maxY - socket.bounds.minY] as [number, number],
           entrance: socket.entrance.side,
           door: socket.entrance.door,
-          ...(placement && socket.type === "SOCKET" ? { source: placement.source, hash: placement.hash, area: placement.area, storeys: placement.plan.storeys?.length ?? 1 } : {})
+          ...(placement && socket.type === "BUILDING" ? { source: placement.source, hash: placement.hash, area: placement.area, storeys: placement.plan.storeys?.length ?? 1 } : {})
         };
       })
     };
@@ -784,12 +784,12 @@ const FURNISHED_TYPES: readonly RoomType[] = ["LIVING", "KITCHEN", "DINING", "BE
  */
 export function coverageOf(plan: ResolvedPlan): CoverageEntry[] {
   if (plan.plot) {
-    const empty = (plan.sockets ?? []).filter((socket) => socket.type === "SOCKET" && !socket.filled);
+    const empty = (plan.sockets ?? []).filter((socket) => socket.type === "BUILDING" && !socket.filled);
     return [
       { family: "plot", status: "ran" },
       empty.length === 0
         ? { family: "buildings", status: "ran" }
-        : { family: "buildings", status: empty.length === (plan.sockets ?? []).filter((socket) => socket.type === "SOCKET").length ? "skipped" : "partial", reason: `${listed(empty.map((socket) => socket.name))} ${empty.length > 1 ? "have" : "has"} no building plugged in (HASH=, or plandl check --socket ${empty[0]!.name}=file.plandl): ${empty.length > 1 ? "their" : "its"} SIZE and ENTRANCE stand in for the building and its front door` },
+        : { family: "buildings", status: empty.length === (plan.sockets ?? []).filter((socket) => socket.type === "BUILDING").length ? "skipped" : "partial", reason: `${listed(empty.map((socket) => socket.name))} ${empty.length > 1 ? "have" : "has"} no plan (HASH=, or plandl check --building ${empty[0]!.name}=file.plandl): ${empty.length > 1 ? "their" : "its"} SIZE and ENTRANCE stand in for the plan and its front door` },
       (plan.paths ?? []).length > 0 ? { family: "paths", status: "ran" } : { family: "paths", status: "skipped", reason: "no PATH" }
     ];
   }

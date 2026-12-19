@@ -288,7 +288,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     if (name === undefined) return true;
     const earlier = named.get(name);
     if (earlier) {
-      report(diagnostics, "DUPLICATE_NAME", `${what} ${name}: ${name} already names ${earlier.what} on line ${earlier.line}. Names are unique across the plot, its gates, sockets and paths.`, location);
+      report(diagnostics, "DUPLICATE_NAME", `${what} ${name}: ${name} already names ${earlier.what} on line ${earlier.line}. Names are unique across the plot, its gates, buildings, carports, pools and paths.`, location);
       return false;
     }
     named.set(name, { what: `${what.split(" ")[0]}`, line: location.line });
@@ -361,7 +361,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     if (done) return done;
     if (failed.has(definition.name)) return undefined;
     if (visiting.has(definition.name)) {
-      report(diagnostics, "SOCKET_CYCLE", `${definition.socketType} ${definition.name} is placed FROM=${definition.from}, which is placed from ${definition.name} in turn. Place one of them AT a point of the plot, without FROM.`, definition.location);
+      report(diagnostics, "BUILDING_CYCLE", `${definition.socketType} ${definition.name} is placed FROM=${definition.from}, which is placed from ${definition.name} in turn. Place one of them AT a point of the plot, without FROM.`, definition.location);
       failed.add(definition.name);
       return undefined;
     }
@@ -384,7 +384,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       const match = /^(.*)_(BOTTOM_LEFT|BOTTOM_RIGHT|TOP_LEFT|TOP_RIGHT)$/.exec(definition.from)!;
       const other = byName.get(match[1]!);
       if (!other) {
-        report(diagnostics, "UNKNOWN_SOCKET", `${what} FROM=${definition.from}: no socket, carport or pool is named ${match[1]}.${didYouMean(match[1]!, byName.keys())}`, definition.location);
+        report(diagnostics, "UNKNOWN_BUILDING", `${what} FROM=${definition.from}: no building, carport or pool is named ${match[1]}.${didYouMean(match[1]!, byName.keys())}`, definition.location);
         return undefined;
       }
       const base = placeSocket(other);
@@ -397,7 +397,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     let child: ResolvedPlan | undefined;
     let source = "";
     let childBounds: Bounds | undefined;
-    if (definition.socketType === "SOCKET") {
+    if (definition.socketType === "BUILDING") {
       const found = options.placed?.(definition) ?? (definition.hash ? { found: false as const, searched: "" } : { found: false as const, empty: true as const });
       if (!found.found && "empty" in found) {
         // An empty socket keeps its SIZE.
@@ -406,7 +406,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
           diagnostics,
           "PLAN_NOT_FOUND",
           !options.placed
-            ? `${what}: the plan with HASH=${definition.hash} cannot be looked up here, since this tool reads one plan on its own. Check the plot with the plandl CLI (plandl check), which finds plugged-in plans by their hash.`
+            ? `${what}: the plan with HASH=${definition.hash} cannot be looked up here, since this tool reads one plan on its own. Check the plot with the plandl CLI (plandl check), which finds the plans by their hash.`
             : `${what}: no plan has HASH=${definition.hash}. Looked ${found.searched}. A plan's hash changes with every edit to it: run plandl hash on the building's file and write what it prints in HASH.`,
           definition.location
         );
@@ -414,7 +414,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       } else {
         const label = `${definition.name} (${found.source})`;
         if (found.nested) {
-          report(diagnostics, "PLAN_NESTED", `${what}: ${label} is a plot spec, its PLOT on line ${found.nested.line}. A socket takes a building plan, a file that starts with GRID.`, definition.location);
+          report(diagnostics, "PLAN_NESTED", `${what}: ${label} is a plot spec, its PLOT on line ${found.nested.line}. A BUILDING takes a building plan, a file that starts with GRID.`, definition.location);
           return undefined;
         }
         const childErrors = found.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
@@ -423,8 +423,8 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
             diagnostics,
             "PLAN_INVALID",
             childErrors.length > 0
-              ? `${what}: ${label} has ${childErrors.length} error${childErrors.length === 1 ? "" : "s"}, so it cannot be plugged in. The first is ${firstOf(childErrors)} Run plandl check on it and fix them; the fixed plan has a new hash, so update HASH.`
-              : `${what}: ${label} could not be mirrored or turned as written. Check it with plandl orient on its file; plug it in unturned meanwhile.`,
+              ? `${what}: ${label} has ${childErrors.length} error${childErrors.length === 1 ? "" : "s"}, so it cannot be placed. The first is ${firstOf(childErrors)} Run plandl check on it and fix them; the fixed plan has a new hash, so update HASH.`
+              : `${what}: ${label} could not be mirrored or turned as written. Check it with plandl orient on its file; place it unturned meanwhile.`,
             definition.location
           );
           return undefined;
@@ -467,7 +467,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     const written = definition.entrance ?? "BOTTOM";
     let entrance: ResolvedSocket["entrance"] | undefined;
     const offset = childBounds ? { x: socketBounds.minX - childBounds.minX, y: socketBounds.minY - childBounds.minY } : { x: 0, y: 0 };
-    if (child && definition.socketType === "SOCKET") {
+    if (child && definition.socketType === "BUILDING") {
       const door = frontDoor(child, offset, socketBounds, definition.entrance);
       if (door) entrance = { side: door.side, point: door.point, door: true };
     }
@@ -538,13 +538,13 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
 
   // Each socket on the plot, clear of the others and of the trees' trunks.
   for (const socket of placed) {
-    const what = `${socket.type} ${socket.name}${socket.filled && socket.type === "SOCKET" ? ` (${sizeText(socket.bounds)} with its building)` : ` (${sizeText(socket.bounds)})`}`;
+    const what = `${socket.type} ${socket.name}${socket.filled && socket.type === "BUILDING" ? ` (${sizeText(socket.bounds)} with its plan)` : ` (${sizeText(socket.bounds)})`}`;
     if (!convexInside(boxPoints(socket.bounds), points)) {
       const outside = boxPoints(socket.bounds).filter((corner) => !insidePolygon(corner, points));
       report(
         diagnostics,
-        "SOCKET_OUTSIDE_PLOT",
-        `${what}, from ${pointText({ x: socket.bounds.minX, y: socket.bounds.minY })} to ${pointText({ x: socket.bounds.maxX, y: socket.bounds.maxY })}, reaches outside ${where}${outside.length > 0 ? `: its corner${outside.length === 1 ? "" : "s"} at ${outside.map(pointText).join(", ")} ${outside.length === 1 ? "is" : "are"} past the fence` : ", across its fence"}. Move it with AT${socket.filled ? ", or plug in a smaller building" : ", or make SIZE smaller"}.`,
+        "BUILDING_OUTSIDE_PLOT",
+        `${what}, from ${pointText({ x: socket.bounds.minX, y: socket.bounds.minY })} to ${pointText({ x: socket.bounds.maxX, y: socket.bounds.maxY })}, reaches outside ${where}${outside.length > 0 ? `: its corner${outside.length === 1 ? "" : "s"} at ${outside.map(pointText).join(", ")} ${outside.length === 1 ? "is" : "are"} past the fence` : ", across its fence"}. Move it with AT${socket.filled ? ", or give it a smaller plan" : ", or make SIZE smaller"}.`,
         socket.location
       );
     }
@@ -559,7 +559,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       const dy = shared.maxY - shared.minY;
       report(
         diagnostics,
-        "SOCKET_OVERLAP",
+        "BUILDING_OVERLAP",
         `${b.type} ${b.name} (${sizeText(b.bounds)}, from ${pointText({ x: b.bounds.minX, y: b.bounds.minY })}) overlaps ${a.type} ${a.name} (${sizeText(a.bounds)}, from ${pointText({ x: a.bounds.minX, y: a.bounds.minY })}) by ${metres(dx)} × ${metres(dy)}. Move one of them ${metres(dx)} apart on X or ${metres(dy)} on Y${b.location.line > 0 ? `, or place ${b.name} FROM a corner of ${a.name} so it moves with it` : ""}.`,
         b.location
       );
@@ -580,8 +580,8 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       const nearest = Object.entries(room).sort((p, q) => p[1] - q[1])[0]!;
       report(
         diagnostics,
-        "SOCKET_ON_TREE",
-        `${socket.type} ${socket.name} (${sizeText(socket.bounds)}, from ${pointText({ x: socket.bounds.minX, y: socket.bounds.minY })}) covers the trunk of the tree at ${pointText(center)}, line ${definition.location.line}. A tree stands where it grows: move ${socket.name} ${metres(nearest[1] + TREE_TRUNK)} ${({ left: "right", right: "left", down: "up", up: "down" } as Record<string, string>)[nearest[0]]} with AT${socket.filled ? ", plug in a smaller building" : ""}, or remove the tree.`,
+        "BUILDING_ON_TREE",
+        `${socket.type} ${socket.name} (${sizeText(socket.bounds)}, from ${pointText({ x: socket.bounds.minX, y: socket.bounds.minY })}) covers the trunk of the tree at ${pointText(center)}, line ${definition.location.line}. A tree stands where it grows: move ${socket.name} ${metres(nearest[1] + TREE_TRUNK)} ${({ left: "right", right: "left", down: "up", up: "down" } as Record<string, string>)[nearest[0]]} with AT${socket.filled ? ", give it a smaller plan" : ""}, or remove the tree.`,
         socket.location
       );
     }
@@ -622,7 +622,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       return end ? [{ end, width: pathWidth(path) }] : [];
     });
     if (own.length === 0) {
-      report(diagnostics, "GATE_NO_PATH", `${gateLabel(definition)} has no OFFSET, so it stands where its path meets the fence, but no PATH starts or ends at it. Lead one from it, PATH FROM=${name} TO=<a socket>, or fix the gate along edge ${edge.index} with OFFSET.`, definition.location);
+      report(diagnostics, "GATE_NO_PATH", `${gateLabel(definition)} has no OFFSET, so it stands where its path meets the fence, but no PATH starts or ends at it. Lead one from it, PATH FROM=${name} TO=<a building>, or fix the gate along edge ${edge.index} with OFFSET.`, definition.location);
       continue;
     }
     const width = definition.width ? length(definition.width, "GATE WIDTH", diagnostics) : Math.max(PATH_WIDTH, ...own.map(pathWidth));
@@ -679,12 +679,12 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       const unknownName = missing[0]!;
       const knownElsewhere = byName.has(unknownName) || plot.gates.some((gate) => gate.name === unknownName);
       if (!knownElsewhere || !failed.has(unknownName)) {
-        report(diagnostics, "UNKNOWN_PATH_END", `${label}: ${unknownName} is no named gate, socket, carport or pool. A path runs from a gate (GATE NAME=...) or a socket's entrance to another.${didYouMean(unknownName, known)}`, definition.location);
+        report(diagnostics, "UNKNOWN_PATH_END", `${label}: ${unknownName} is no named gate, building, carport or pool. A path runs from a gate (GATE NAME=...) or a building's entrance to another.${didYouMean(unknownName, known)}`, definition.location);
       }
       continue;
     }
     if (definition.from === definition.to) {
-      report(diagnostics, "UNKNOWN_PATH_END", `${label} starts and ends at ${definition.from}. Lead it from a gate to a socket, or from one socket to another.`, definition.location);
+      report(diagnostics, "UNKNOWN_PATH_END", `${label} starts and ends at ${definition.from}. Lead it from a gate to a building, or from one building to another.`, definition.location);
       continue;
     }
     const width = definition.width ? length(definition.width, "PATH WIDTH", diagnostics) : pathWidth(definition);
@@ -693,7 +693,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     const to = ends.get(definition.to)!()!;
     const route = routePath({ from, to, width, obstacles: obstacles(), polygon: points });
     if (!route) {
-      report(diagnostics, "PATH_NO_ROUTE", `${label} finds no way ${metres(width)} wide from ${pointText(from.point)} to ${pointText(to.point)}: sockets, trees or the fence close it off. Move what stands in the way, or make the path narrower.`, definition.location);
+      report(diagnostics, "PATH_NO_ROUTE", `${label} finds no way ${metres(width)} wide from ${pointText(from.point)} to ${pointText(to.point)}: buildings, trees or the fence close it off. Move what stands in the way, or make the path narrower.`, definition.location);
       continue;
     }
     const path: ResolvedPath = {
@@ -769,7 +769,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
         room = path.name ?? plot.name;
       } else {
         const names = [...edges.map((edge) => `EDGE${edge.index}`), ...[...sideNames.keys()]];
-        report(diagnostics, "UNKNOWN_FURNITURE_WALL", `${label}: WALL is an edge of the plot (EDGE1 to EDGE${edges.length}), a side of a socket, carport or pool (House_LEFT) or a side of a named path (Walk_LEFT or Walk_RIGHT).${didYouMean(sideMatch?.[1] ?? wall, names)}`, definition.location);
+        report(diagnostics, "UNKNOWN_FURNITURE_WALL", `${label}: WALL is an edge of the plot (EDGE1 to EDGE${edges.length}), a side of a building, carport or pool (House_LEFT) or a side of a named path (Walk_LEFT or Walk_RIGHT).${didYouMean(sideMatch?.[1] ?? wall, names)}`, definition.location);
         return;
       }
       if (span !== undefined && offset + width > span + EPSILON) {
@@ -795,7 +795,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     if (type !== "TREE") {
       const on = placed.find((socket) => boxOverlap(socket.bounds, ground) > 1);
       if (on) {
-        report(diagnostics, "ON_SOCKET", `${label} stands on ${on.type} ${on.name} (${sizeText(on.bounds)}, from ${pointText({ x: on.bounds.minX, y: on.bounds.minY })}). Plants and garden furniture stand on the land round the buildings: move it clear${definition.wall && !/^EDGE/.test(definition.wall) ? `, with a larger PADDING` : ""}.`, definition.location);
+        report(diagnostics, "ON_BUILDING", `${label} stands on ${on.type} ${on.name} (${sizeText(on.bounds)}, from ${pointText({ x: on.bounds.minX, y: on.bounds.minY })}). Plants and garden furniture stand on the land round the buildings: move it clear${definition.wall && !/^EDGE/.test(definition.wall) ? `, with a larger PADDING` : ""}.`, definition.location);
         return;
       }
     }
@@ -875,7 +875,7 @@ function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurnitur
     const gateName = gate.name ?? "Front";
     warn(
       diagnostics,
-      "SOCKET_NO_PATH",
+      "BUILDING_NO_PATH",
       `No path leads from a gate to ${socket.type} ${socket.name}'s ${socket.type === "CARPORT" ? "way in" : "entrance"}, so ${socket.type === "CARPORT" ? "no car can drive in" : "people walk over the garden to reach it"}. Add PATH FROM=${gateName} TO=${socket.name}${socket.type === "CARPORT" ? ` WIDTH=${metres(DRIVEWAY_GATE_MIN_WIDTH)}` : ""}${gate.name ? "" : ", and give the gate on line " + gate.location.line + " NAME=Front"}.`,
       socket.location
     );
@@ -902,7 +902,7 @@ function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurnitur
       warn(diagnostics, "PATH_BLOCKED", `${item.type === "TREE" ? "The trunk of the tree" : `The ${item.type.toLowerCase()}`} on line ${item.location.line} stands on PATH${path.name ? ` ${path.name}` : ""} from ${path.from} to ${path.to}. Move it off the path, with a larger PADDING or another OFFSET.`, item.location);
     }
     if (item.type === "BARBECUE") {
-      for (const socket of sockets.filter((candidate) => candidate.type === "SOCKET")) {
+      for (const socket of sockets.filter((candidate) => candidate.type === "BUILDING")) {
         const gap = Math.max(socket.bounds.minX - ground.maxX, ground.minX - socket.bounds.maxX, socket.bounds.minY - ground.maxY, ground.minY - socket.bounds.maxY, 0);
         if (gap + EPSILON < BARBECUE_HOUSE_DISTANCE) {
           warn(diagnostics, "BARBECUE_NEAR_HOUSE", `The barbecue on line ${item.location.line} stands ${metres(gap)} from ${socket.name}, and its smoke and heat should stay ${metres(BARBECUE_HOUSE_DISTANCE)} from a building: move it ${metres(BARBECUE_HOUSE_DISTANCE - gap)} further away.`, item.location);

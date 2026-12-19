@@ -39,7 +39,7 @@ const GLOBAL_COMMANDS = new Set(["VERSION", "GRID", "GRIDLINE", "DEFAULT", "BEAR
 /** Lines whose NAME names a space: what IN= and the other lines' WALL and BETWEEN name. */
 const NAMED_SPACES = new Set(["ROOM", "TERRACE", "STAIR", "VOID"]);
 /** In a plot spec, the lines whose NAME the others name: in WALL (House_LEFT, Walk_RIGHT), FROM and TO. */
-const NAMED_PLOT_PLACES = new Set(["PLOT", "SOCKET", "CARPORT", "POOL", "PATH", "GATE"]);
+const NAMED_PLOT_PLACES = new Set(["PLOT", "BUILDING", "CARPORT", "POOL", "PATH", "GATE"]);
 /** Parameters that name spaces, and those that name walls (Name_SIDE). */
 const SPACE_LISTS = ["BETWEEN", "MERGE", "COVERS", "OVER"];
 const WALL_LISTS = ["WALL", "GABLES"];
@@ -148,7 +148,7 @@ export function applyChanges(base: string, changes: string): ChangesResult {
   const named = plotName !== undefined ? NAMED_PLOT_PLACES : NAMED_SPACES;
   const refs = (fields: Record<string, ParameterValue>): string[] => references(fields, plotName);
   /** What IN= may name, for messages. */
-  const places = plotName !== undefined ? "plot, socket, carport, pool, path or gate of the plot spec" : "storey or room of the plan";
+  const places = plotName !== undefined ? "plot, building, carport, pool, path or gate of the plot spec" : "storey or room of the plan";
 
   // The plan's spaces by NAME, with their storey, and what each merges: a piece on a merged part's wall is in the room.
   const spaces = new Map<string, number>();
@@ -218,7 +218,7 @@ export function applyChanges(base: string, changes: string): ChangesResult {
     let candidates = [...lines.keys()].filter((index) => lines[index]!.keyword === keyword);
     if (inValue !== undefined) {
       if (typeof inValue !== "string") {
-        error("CHANGE_SYNTAX", plotName !== undefined ? "IN takes one name: the plot, or a socket, carport, pool, path or gate, such as IN=House." : "IN takes one name: a storey or a room, such as IN=Bedroom.", lineNumber);
+        error("CHANGE_SYNTAX", plotName !== undefined ? "IN takes one name: the plot, or a building, carport, pool, path or gate, such as IN=House." : "IN takes one name: a storey or a room, such as IN=Bedroom.", lineNumber);
         return undefined;
       }
       const storey = storeys.find((entry) => entry.name === inValue);
@@ -301,7 +301,7 @@ export function applyChanges(base: string, changes: string): ChangesResult {
         const { IN: target, ...rest } = read!.fields;
         mode = { kind: "add", directive: lineNumber, count: 0 };
         if (read!.words.length > 1 || Object.keys(rest).length > 0) {
-          error("CHANGE_SYNTAX", plotName !== undefined ? "APPEND takes only IN, the plot or the socket, path or gate to add to, such as APPEND IN=House; the lines to add go on the lines below it." : "APPEND takes only IN, the storey or room to add to, such as APPEND IN=Upper; the lines to add go on the lines below it.", lineNumber);
+          error("CHANGE_SYNTAX", plotName !== undefined ? "APPEND takes only IN, the plot or the building, path or gate to add to, such as APPEND IN=House; the lines to add go on the lines below it." : "APPEND takes only IN, the storey or room to add to, such as APPEND IN=Upper; the lines to add go on the lines below it.", lineNumber);
         } else if (target !== undefined) {
           const storey = typeof target === "string" ? storeys.find((entry) => entry.name === target) : undefined;
           if (storey) mode.after = sectionEnd(storey.section);

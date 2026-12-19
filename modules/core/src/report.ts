@@ -162,14 +162,14 @@ function socketTable(summary: ReturnType<typeof summarizePlan>, units: Units, op
   const rows = plot.sockets.map((socket) => [
     socket.label !== undefined && socket.label !== socket.name ? `${socket.label} (${socket.name})` : socket.name,
     socket.type,
-    socket.source === undefined ? (socket.type === "SOCKET" ? "empty" : "-") : options.placed === "hash" ? socket.hash! : socket.source,
+    socket.source === undefined ? (socket.type === "BUILDING" ? "empty" : "-") : options.placed === "hash" ? socket.hash! : socket.source,
     `(${at(socket.x)},${at(socket.y)})`,
     formatSize(socket.size[0], socket.size[1], units),
     `${socket.entrance}${socket.door ? " (door)" : ""}`,
     socket.area !== undefined ? formatArea(socket.area, units) : "-",
     socket.storeys !== undefined ? String(socket.storeys) : "-"
   ]);
-  const header = ["SOCKET", "TYPE", options.placed === "hash" ? "HASH" : "FILE", "AT", "SIZE", "ENTRANCE", "AREA", "STOREYS"];
+  const header = ["NAME", "TYPE", options.placed === "hash" ? "HASH" : "FILE", "AT", "SIZE", "ENTRANCE", "AREA", "STOREYS"];
   const widths = header.map((title, column) => Math.max(title.length, ...rows.map((row) => row[column]!.length)));
   const format = (row: string[]): string => row.map((cell, column) => cell.padEnd(widths[column]!)).join("  ").trimEnd();
   const built = plot.sockets.reduce((sum, socket) => sum + (socket.area ?? 0), 0);
