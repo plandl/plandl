@@ -427,7 +427,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   writes each line's facts as the first selection with the line has them, and INFER on the line is held to them, also
   under --option.
     plandl check <file> --option Kid --option Porch   (check, compile, png, describe: --option picks an option, --no-option clears a checkbox, and the plan is read with that selection alone)
-- Viewers offer each group as radio buttons or checkboxes and draw the plan as picked; a link keeps the selection.
+- Viewers offer each group as radio buttons or checkboxes and draw the plan as picked; a link keeps the selection
+  (opt=Kid,Porch). plandl publish stores the whole plan; with --option its links open with those options picked.
 - A changeset (section changes) tells an option's line from the others' by OPTION: DELETE BED IN=Bedroom OPTION=Kid.
   DELETE GROUP NAME=Outside picks a group's line. A line it adds with OPTION goes after the other lines of its option,
   and --changes applies before --option, so --option may pick an option the changeset adds.
