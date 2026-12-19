@@ -1,5 +1,7 @@
 import {
   allSpaces,
+  band,
+  convexPieces,
   attachedParts,
   CURTAIN_DEPTH,
   DEFAULT_STOREY_HEIGHT,
@@ -1387,6 +1389,10 @@ const FENCE_POST_RISE = 100;
 /** An open fence (FENCE=OPEN): a see-through panel of mesh or rails this thick, on metal posts. */
 const OPEN_FENCE_THICKNESS = 20;
 const GATE_CLEARANCE = 50;
+/** A socket nothing is plugged into: a bare pad this high above the lawn, mm. */
+const SOCKET_PAD = 100;
+/** How far past a plot's fence what lies beyond it is drawn, mm. */
+const BEYOND_DEPTH = 3000;
 
 /** Local (a, c) rectangles and wedges of a stair, in walking order, each one step up from the last. */
 function stairSteps(stair: ResolvedRoom, inset: number): { steps: Point[][]; floor: Point[] | undefined } {
@@ -1462,8 +1468,6 @@ export interface SceneOptions {
 
 /** The ranks Entrance.rank adds up. */
 const ENTRANCE_RANK = { walkway: 4, gate: 2, hall: 1, opening: -1, carport: -2, garage: -4 } as const;
-/** How far to the side of a door's way out a gate may be and still lead to it, mm. */
-const GATE_REACH = 1500;
 
 /**
  * The ways into a plan's house from outside, on its first storey (`part`, at `elevation`): each door and opening that
@@ -1472,10 +1476,6 @@ const GATE_REACH = 1500;
 function entrancesOf(plan: ResolvedPlan, part: ResolvedPlan, elevation: number): Entrance[] {
   const rooms = new Map(part.rooms.filter((room) => room.type === "ROOM").map((room) => [room.name, room]));
   const terraces = new Map(part.terraces.map((terrace) => [terrace.name, terrace]));
-  const walkways = plan.walkways ?? [];
-  const gates = plan.plot?.gates ?? [];
-  const touches = (a: { minX: number; maxX: number; minY: number; maxY: number }, b: typeof a): boolean =>
-    a.minX <= b.maxX + 1 && b.minX <= a.maxX + 1 && a.minY <= b.maxY + 1 && b.minY <= a.maxY + 1;
   const found: Array<Entrance & { order: number }> = [];
   part.openings.forEach((opening, order) => {
     if (opening.type === "WINDOW") return;
@@ -1490,17 +1490,8 @@ function entrancesOf(plan: ResolvedPlan, part: ResolvedPlan, elevation: number):
     const out = rooms.has(opening.room) || rooms.has(opening.component) ? { x: 0 - inward.x, y: 0 - inward.y } : { ...inward };
     const x = (opening.start.x + opening.end.x) / 2;
     const y = (opening.start.y + opening.end.y) / 2;
-    const step = opening.wallThickness / 2 + 300;
-    const outside = { x: x + out.x * step, y: y + out.y * step };
     const terrace = terraces.get(outdoor);
-    const led = walkways.some((walkway) =>
-      touches(walkway.bounds, { minX: outside.x, maxX: outside.x, minY: outside.y, maxY: outside.y }) || (terrace !== undefined && touches(walkway.bounds, terrace.bounds)));
-    const gated = gates.some((gate) => {
-      const dx = (gate.start.x + gate.end.x) / 2 - x;
-      const dy = (gate.start.y + gate.end.y) / 2 - y;
-      return dx * out.x + dy * out.y > 0 && Math.abs(dx * out.y - dy * out.x) <= GATE_REACH + opening.width / 2;
-    });
-    const rank = (led ? ENTRANCE_RANK.walkway : 0) + (gated ? ENTRANCE_RANK.gate : 0) + (indoor.roomType === "CIRCULATION" ? ENTRANCE_RANK.hall : 0)
+    const rank = (outdoor === "OUTSIDE" ? 0 : -1) + (indoor.roomType === "CIRCULATION" ? ENTRANCE_RANK.hall : 0)
       + (opening.type === "OPENING" ? ENTRANCE_RANK.opening : 0) + (terrace?.terraceType === "CARPORT" ? ENTRANCE_RANK.carport : 0)
       + (opening.overhead || indoor.roomType === "GARAGE" ? ENTRANCE_RANK.garage : 0);
     found.push({ id: `door@${opening.location.line}`, x, y, z: elevation, out, width: opening.width, rank, order });
@@ -1514,16 +1505,15 @@ function entrancesOf(plan: ResolvedPlan, part: ResolvedPlan, elevation: number):
  */
 function gateEntrances(plan: ResolvedPlan): Entrance[] {
   const plot = plan.plot;
-  if (!plot || !plan.plans?.length) return [];
-  const middle = { x: (plot.bounds.minX + plot.bounds.maxX) / 2, y: (plot.bounds.minY + plot.bounds.maxY) / 2 };
+  if (!plot) return [];
+  // A gate a path starts at comes first: it is the way in.
+  const led = new Set((plan.paths ?? []).flatMap((path) => [path.from, path.to]));
   return plot.gates.map((gate) => {
     const x = (gate.start.x + gate.end.x) / 2;
     const y = (gate.start.y + gate.end.y) / 2;
-    const out = gate.side === "BOTTOM" ? { x: 0, y: -1 } : gate.side === "TOP" ? { x: 0, y: 1 } : gate.side === "LEFT" ? { x: -1, y: 0 } : { x: 1, y: 0 };
-    // Out is away from the middle whichever side the gate is named on.
-    const away = (x - middle.x) * out.x + (y - middle.y) * out.y >= 0 ? out : { x: -out.x, y: -out.y };
-    return { id: `gate@${gate.location.line}`, x, y, z: 0, out: away, width: gate.width, rank: ENTRANCE_RANK.gate + ENTRANCE_RANK.walkway };
-  });
+    const rank = ENTRANCE_RANK.gate + (gate.name !== undefined && led.has(gate.name) ? ENTRANCE_RANK.walkway : 0);
+    return { id: `gate@${gate.location.line}`, x, y, z: 0, out: { x: -gate.inward.x, y: -gate.inward.y }, width: gate.width, rank };
+  }).sort((a, b) => b.rank - a.rank);
 }
 
 /** The Christmas lights: how far apart the bulbs are along the eaves and the door's garland, and round a conifer, mm. */
@@ -2322,59 +2312,59 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     }
   });
 
-  // A PLOT round the house: its land raised to the ground floor's level, where garden plants stand, as lawn with the
-  // walkways paved over it; then the fence along its edge, with posts as in the drawing and each gate shut.
+  // A plot spec's land: lawn inside the fence, with the paths and the paving round the sockets laid in it, and a bare
+  // pad where a socket has nothing plugged in; past each edge what lies there (a road, a field, a forest, a neighbour's
+  // garden); then the fence along its edges, with posts as in the drawing and each gate shut. The buildings plugged into
+  // the sockets stand on their own ground, which the lawn goes round.
   const plot = plan.plot;
   if (plot) {
-    const ground = occupancy[groundIndex]!;
-    const within = (box: { minX: number; maxX: number; minY: number; maxY: number }, i: number, j: number): boolean =>
-      grid.x[i]! >= box.minX - EPSILON && grid.x[i + 1]! <= box.maxX + EPSILON && grid.y[j]! >= box.minY - EPSILON && grid.y[j + 1]! <= box.maxY + EPSILON;
-    const landOf = (i: number, j: number): "lawn" | "terrace" =>
-      (plan.walkways ?? []).some((walkway) => within(walkway.bounds, i, j)) ? "terrace" : "lawn";
-    const split = new Set(ground.halves.flatMap((half) => half.cells));
-    const land = cellRectangles<"lawn" | "terrace">(plan, (i, j) =>
-      !within(plot.bounds, i, j) || ground.cells.has(`${i},${j}`) || split.has(`${i},${j}`) ? undefined : landOf(i, j));
-    // A cell a half room's diagonal crosses: the land is what the half rooms leave of it.
-    for (const cell of [...split].sort()) {
-      const [i, j] = cell.split(",").map(Number) as [number, number];
-      if (!within(plot.bounds, i, j) || ground.cells.has(cell)) continue;
-      let open = [rectangle(grid.x[i]!, grid.y[j]!, grid.x[i + 1]!, grid.y[j + 1]!)];
-      for (const piece of cellPieces(ground, cell, open[0]!)) open = open.flatMap((polygon) => subtractConvex(polygon, piece.polygon));
-      for (const polygon of open) land.push({ key: landOf(i, j), rect: polygon });
+    const sockets = plan.sockets ?? [];
+    const paved = [
+      ...sockets.flatMap((socket) => socket.surround?.polygons ?? []),
+      ...(plan.paths ?? []).flatMap((path) => path.polygons.flatMap((piece) => convexPieces(piece).flatMap((part) => clipToPlot(part))))
+    ];
+    const taken = sockets.map((socket) => rectangle(socket.bounds.minX, socket.bounds.minY, socket.bounds.maxX, socket.bounds.maxY));
+    function clipToPlot(piece: Point[]): Point[][] {
+      return convexPieces(plot!.points).map((part) => clipConvex(piece, part)).filter((part) => part.length >= 3);
     }
-    // The terraces' ground past their grid lines lies on the land: the lawn goes round it. A pool on the land lies in a
-    // hole in it, as in a terrace, its sides lined as a terrace's hole is; the water is below the lawn's top.
-    const pools = storeys[groundIndex]!.part.furniture.filter((item) => item.type === "POOL").map((item) => item.outline ?? item.footprint);
-    const strips = [...storeys[groundIndex]!.part.terraces.flatMap(groundPastGrid), ...wellPits, ...pools];
-    const bare = strips.length === 0 ? land : land.flatMap(({ key, rect }) => {
-      let open = [rect];
-      for (const strip of strips) open = open.flatMap((polygon) => subtractConvex(polygon, strip));
-      return open.map((polygon) => ({ key, rect: polygon }));
+    let lawn = convexPieces(plot.points);
+    for (const hole of [...taken, ...paved]) lawn = lawn.flatMap((polygon) => subtractConvex(polygon, hole));
+    lawn.forEach((rect, n) => add({ id: `plot:${plot.name}:${n}`, kind: "slab", material: "lawn", storey: groundIndex, footprint: tidy(rect), bottom: -SLAB_THICKNESS, top: 0 }));
+    // Paving overlaps where paths cross and turn: each piece less the ones laid before it.
+    const laid: Point[][] = [];
+    paved.forEach((piece, n) => {
+      let open = [piece];
+      for (const earlier of [...laid, ...taken]) open = open.flatMap((polygon) => subtractConvex(polygon, earlier));
+      laid.push(piece);
+      open.forEach((part, k) => add({ id: `path:${plot.name}:${n}:${k}`, kind: "slab", material: "terrace", storey: groundIndex, footprint: tidy(part), bottom: -SLAB_THICKNESS, top: 0 }));
     });
-    bare.forEach(({ key, rect }, n) => {
-      const lined = edgesAlong(rect, pools);
-      add({ id: `plot:${plot.name}:${n}`, kind: "slab", material: key, storey: groundIndex, footprint: rect, bottom: -SLAB_THICKNESS, top: 0, ...(lined.length > 0 ? { lining: OUTSIDE_MATERIAL, lined } : {}) });
-    });
+    for (const socket of sockets) {
+      if (socket.filled) continue;
+      add({ id: `socket:${socket.name}`, kind: "slab", material: "concrete", storey: groundIndex, footprint: rectangle(socket.bounds.minX, socket.bounds.minY, socket.bounds.maxX, socket.bounds.maxY), bottom: -SLAB_THICKNESS, top: SOCKET_PAD });
+    }
+    const beyondMaterial: Record<string, Material> = { ROAD: "concrete", FOOTPATH: "terrace", FIELD: "soil", FOREST: "evergreen", NEIGHBOUR: "lawn" };
+    for (const edge of plot.edges) {
+      if (!edge.beyond) continue;
+      const out = { x: -edge.inward.x * BEYOND_DEPTH, y: -edge.inward.y * BEYOND_DEPTH };
+      const strip = anticlockwise([edge.start, edge.end, { x: edge.end.x + out.x, y: edge.end.y + out.y }, { x: edge.start.x + out.x, y: edge.start.y + out.y }]);
+      add({ id: `beyond:${plot.name}:${edge.index}`, kind: "slab", material: beyondMaterial[edge.beyond]!, storey: groundIndex, footprint: tidy(strip), bottom: -SLAB_THICKNESS - 20, top: -20 });
+    }
 
-    // The plot's edges run along X or Y: a band `half` either side of a piece of one, and past its ends if `ends`.
-    const band = (start: Point, end: Point, half: number, ends = true): Point[] => {
-      const alongX = Math.abs(end.x - start.x) >= Math.abs(end.y - start.y);
-      const [hx, hy] = ends ? [half, half] : alongX ? [0, half] : [half, 0];
-      return rectangle(Math.min(start.x, end.x) - hx, Math.min(start.y, end.y) - hy, Math.max(start.x, end.x) + hx, Math.max(start.y, end.y) + hy);
-    };
     // An open fence is see-through and casts no shadow, like a balcony's guard, between metal posts.
+    const square = (at: Point, half: number): Point[] => rectangle(at.x - half, at.y - half, at.x + half, at.y + half);
     plot.fence.forEach((piece, n) => {
       const open = piece.type === "OPEN";
-      add({ id: `fence:${plot.name}:${n}`, kind: "railing", material: open ? "railing" : "wood", storey: groundIndex, footprint: band(piece.start, piece.end, (open ? OPEN_FENCE_THICKNESS : FENCE_THICKNESS) / 2), bottom: 0, top: FENCE_HEIGHT });
+      const thickness = open ? OPEN_FENCE_THICKNESS : FENCE_THICKNESS;
+      add({ id: `fence:${plot.name}:${n}`, kind: "railing", material: open ? "railing" : "wood", storey: groundIndex, footprint: tidy(band(piece.start, piece.end, thickness / 2, thickness / 2)), bottom: 0, top: FENCE_HEIGHT });
       const posts = Math.max(1, Math.round(Math.hypot(piece.end.x - piece.start.x, piece.end.y - piece.start.y) / FENCE_POST_SPACING));
       for (let k = 0; k <= posts; k += 1) {
         const at = { x: piece.start.x + (piece.end.x - piece.start.x) * k / posts, y: piece.start.y + (piece.end.y - piece.start.y) * k / posts };
-        add({ id: `fence:${plot.name}:${n}:post:${k}`, kind: "post", material: open ? "post" : "wood", storey: groundIndex, footprint: band(at, at, FENCE_POST / 2), bottom: 0, top: FENCE_HEIGHT + FENCE_POST_RISE });
+        add({ id: `fence:${plot.name}:${n}:post:${k}`, kind: "post", material: open ? "post" : "wood", storey: groundIndex, footprint: square(at, FENCE_POST / 2), bottom: 0, top: FENCE_HEIGHT + FENCE_POST_RISE });
       }
     });
     // A gate is a door one can walk through: shut in its gap in the fence.
     for (const gate of plot.gates) {
-      add({ id: `gate@${gate.location.line}`, kind: "door", material: "door", storey: groundIndex, footprint: band(gate.start, gate.end, FENCE_THICKNESS / 2, false), bottom: GATE_CLEARANCE, top: FENCE_HEIGHT });
+      add({ id: `gate@${gate.location.line}`, kind: "door", material: "door", storey: groundIndex, footprint: tidy(band(gate.start, gate.end, FENCE_THICKNESS / 2)), bottom: GATE_CLEARANCE, top: FENCE_HEIGHT });
     }
   }
 
@@ -2474,7 +2464,15 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     for (const lamp of child.lamps) lamps.push({ ...lamp, storey: lamp.storey - shift, x: lamp.x + offset.x, y: lamp.y + offset.y, room: `${placement.name}/${lamp.room}` });
     for (const beam of child.beams) beams.push({ ...beam, storey: beam.storey - shift, footprint: move(beam.footprint), car: `${placement.name}/${beam.car}` });
     for (const glass of child.mirrors) mirrors.push({ ...glass, storey: glass.storey - shift, start: move([glass.start])[0]!, end: move([glass.end])[0]!, mirror: `${placement.name}/${glass.mirror}` });
-    for (const glow of child.glows) glows.push({ ...glow, storey: glow.storey - shift, footprint: move(glow.footprint), window: `${placement.name}/${glow.window}` });
+    // A window's light that fell on the house's bare ground falls on the plot's lawn or path there, at its height.
+    for (const glow of child.glows) {
+      const footprint = move(glow.footprint);
+      const centre = { x: footprint.reduce((sum, point) => sum + point.x, 0) / footprint.length, y: footprint.reduce((sum, point) => sum + point.y, 0) / footprint.length };
+      const land = plan.plot && glow.z === -SLAB_THICKNESS
+        ? solids.find((solid) => solid.kind === "slab" && solid.storey === groundIndex && (solid.material === "lawn" || solid.material === "terrace") && !solid.id.includes("/") && inside(centre, solid.footprint))
+        : undefined;
+      glows.push({ ...glow, ...(land ? { z: land.top } : {}), storey: glow.storey - shift, footprint, window: `${placement.name}/${glow.window}` });
+    }
     const shifted = (values: number[]): number[] => values.map((value, k) => (k % 3 === 0 ? value + offset.x : k % 3 === 1 ? value + offset.y : value));
     for (const string of child.festive) {
       festive.push({

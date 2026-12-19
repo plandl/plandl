@@ -1,41 +1,39 @@
 VERSION 1.0
-# Garden plants: every kind of tree and bush, and flower beds, on a fenced plot round a garden room.
-# Plants grow on the plot's open land or a walkway, never on the house or a terrace. Turn on the sun in 3D and pick
-# a day: the broadleaves are bare in winter and in blossom in spring; conifers, palms and evergreens stay green.
-GRID LINES_X=[10m,11.5m,14m,24m] LINES_Y=[3m,7m,16m]
-PLOT NAME=Garden X=[0,4] Y=[0,3] FENCE_BOTTOM=OPEN
-ROOM NAME=GardenRoom LABEL="Garden room" X=[1,3] Y=[1,2]
-WALKWAY NAME=Path X=[1,2] Y=[0,1]
-GATE WALL=Garden_BOTTOM OFFSET=10.2m WIDTH=1.1m
-DOOR BETWEEN=[OUTSIDE,GardenRoom] SIDE=BOTTOM WIDTH=900mm
-WINDOW WALL=GardenRoom_TOP OFFSET=1m WIDTH=2m
-WINDOW WALL=GardenRoom_RIGHT OFFSET=1m WIDTH=1.6m
+# Garden plants: every kind of tree and bush, and flower beds, on a fenced plot round a garden room. Plants grow on
+# the plot's land, never on a building. Turn on the sun in 3D and pick a day: the broadleaves are bare in winter and
+# in blossom in spring; conifers, palms and evergreens stay green.
+PLOT NAME=Garden POINTS=[(0m,0m),(24m,0m),(24m,16m),(0m,16m)] BEYOND=NEIGHBOUR
+FENCE EDGE=1 TYPE=OPEN BEYOND=FOOTPATH
+SOCKET NAME=GardenRoom LABEL="Garden room" SIZE=[4.7m,4.7m] AT=(9.65m,2.65m) HASH=CNXgjHEVmSdUcjW9cSTqoU9eRXPLyrk2d5ZSWt7hQpeU
+GATE NAME=Gate EDGE=1 WIDTH=1.1m
+PATH NAME=Path FROM=Gate TO=GardenRoom WIDTH=1.1m
 
-# A TREE is placed from a side of the fence, OFFSET along it and PADDING out from it. It is round: WIDTH is its crown
-# across, and its whole crown stays on the plot. TYPE says what kind it is, drawn as its kind and in 3D its height.
+# A TREE stands AT the middle of its trunk, where it grows. It is round: WIDTH is its crown across. TYPE says what
+# kind it is, drawn as its kind and in 3D its height.
 # DECIDUOUS, the default: a broad crown, bare in winter; 6m tall.
-TREE WALL=Garden_TOP OFFSET=500mm PADDING=1m WIDTH=5m
+TREE AT=(3m,12.5m) WIDTH=5m
 # CONIFER: an evergreen cone, pine, spruce or fir; 9m tall.
-TREE WALL=Garden_TOP OFFSET=6.5m PADDING=1m WIDTH=3m TYPE=CONIFER
+TREE AT=(8m,13.5m) WIDTH=3m TYPE=CONIFER
 # BIRCH: slender, with a white trunk and a light, high crown; 8m tall.
-TREE WALL=Garden_TOP OFFSET=10.5m PADDING=1m WIDTH=3.5m TYPE=BIRCH
+TREE AT=(12.25m,13.25m) WIDTH=3.5m TYPE=BIRCH
 # FRUIT: a small apple, pear or cherry tree, low and spreading, in blossom in spring; 4m tall.
-TREE WALL=Garden_TOP OFFSET=15m PADDING=1m WIDTH=3.5m TYPE=FRUIT
+TREE AT=(16.75m,13.25m) WIDTH=3.5m TYPE=FRUIT
 # PALM: a bare trunk under a head of fronds, for warm places; 7m tall.
-TREE WALL=Garden_TOP OFFSET=19.5m PADDING=1m WIDTH=4m TYPE=PALM
+TREE AT=(21.5m,13m) WIDTH=4m TYPE=PALM
 
 # A BUSH is round too, 500-1500mm across. DECIDUOUS (the default), EVERGREEN (box, holly, laurel) or FLOWERING
-# (lilac, hydrangea, rose).
-BUSH WALL=Garden_LEFT OFFSET=1m PADDING=400mm WIDTH=1.2m
-BUSH WALL=Garden_LEFT OFFSET=3m PADDING=400mm WIDTH=1.2m TYPE=EVERGREEN
-BUSH WALL=Garden_LEFT OFFSET=5m PADDING=400mm WIDTH=1.2m TYPE=FLOWERING
-# A hedge is a row of bushes.
-BUSH WALL=Garden_RIGHT OFFSET=500mm PADDING=300mm WIDTH=1m TYPE=EVERGREEN
-BUSH WALL=Garden_RIGHT OFFSET=1.5m PADDING=300mm WIDTH=1m TYPE=EVERGREEN
-BUSH WALL=Garden_RIGHT OFFSET=2.5m PADDING=300mm WIDTH=1m TYPE=EVERGREEN
-BUSH WALL=Garden_RIGHT OFFSET=3.5m PADDING=300mm WIDTH=1m TYPE=EVERGREEN
-BUSH WALL=Garden_RIGHT OFFSET=4.5m PADDING=300mm WIDTH=1m TYPE=EVERGREEN
-BUSH WALL=Garden_RIGHT OFFSET=5.5m PADDING=300mm WIDTH=1m TYPE=EVERGREEN
+# (lilac, hydrangea, rose). Along the fence it stands like furniture along a wall: WALL=EDGE4 is the left fence,
+# which runs down from the plot's top-left corner, OFFSET along it and PADDING into the plot.
+BUSH WALL=EDGE4 OFFSET=13.8m PADDING=400mm WIDTH=1.2m
+BUSH WALL=EDGE4 OFFSET=11.8m PADDING=400mm WIDTH=1.2m TYPE=EVERGREEN
+BUSH WALL=EDGE4 OFFSET=9.8m PADDING=400mm WIDTH=1.2m TYPE=FLOWERING
+# A hedge is a row of bushes, along the right fence, edge 2.
+BUSH WALL=EDGE2 OFFSET=500mm PADDING=300mm WIDTH=1m TYPE=EVERGREEN
+BUSH WALL=EDGE2 OFFSET=1.5m PADDING=300mm WIDTH=1m TYPE=EVERGREEN
+BUSH WALL=EDGE2 OFFSET=2.5m PADDING=300mm WIDTH=1m TYPE=EVERGREEN
+BUSH WALL=EDGE2 OFFSET=3.5m PADDING=300mm WIDTH=1m TYPE=EVERGREEN
+BUSH WALL=EDGE2 OFFSET=4.5m PADDING=300mm WIDTH=1m TYPE=EVERGREEN
+BUSH WALL=EDGE2 OFFSET=5.5m PADDING=300mm WIDTH=1m TYPE=EVERGREEN
 # FLOWERS is a flower bed or border: WIDTH along the fence, DEPTH out from it.
-FLOWERS WALL=Garden_BOTTOM OFFSET=14.5m PADDING=300mm WIDTH=7m DEPTH=1.2m
-FLOWERS WALL=Garden_BOTTOM OFFSET=2.5m PADDING=300mm WIDTH=6m DEPTH=800mm
+FLOWERS WALL=EDGE1 OFFSET=14.5m PADDING=300mm WIDTH=7m DEPTH=1.2m
+FLOWERS WALL=EDGE1 OFFSET=2.5m PADDING=300mm WIDTH=6m DEPTH=800mm

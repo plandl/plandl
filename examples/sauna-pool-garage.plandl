@@ -1,72 +1,25 @@
 VERSION 1.0
-# A house with a garage, a sauna and a pool terrace, on a fenced plot with a front garden and a back garden.
-# The garage is a ROOM TYPE=GARAGE with a sectional door to the drive; the sauna opens outward into a washroom with
-# a shower, which leads out to the pool terrace.
-GRID LINES_X=[3m,6.4m,8.6m,10.8m,15m,18m] LINES_Y=[6m,10.2m,13m,20m,26m]
-# The plot is the land the house and the terrace stand on: an open fence to the street, board fences elsewhere.
-PLOT NAME=Garden X=[0,6] Y=[0,5] FENCE_BOTTOM=OPEN
-ROOM NAME=Garage TYPE=GARAGE X=[1,2] Y=[1,3]
-ROOM NAME=Hall TYPE=CIRCULATION X=[2,3] Y=[1,2]
-ROOM NAME=Washroom TYPE=BATHROOM X=[2,3] Y=[2,3]
-ROOM NAME=Sauna TYPE=SAUNA X=[3,4] Y=[2,3]
-ROOM NAME=Living TYPE=LIVING X=[3,5] Y=[1,2]
-ROOM NAME=Kitchen TYPE=KITCHEN X=[4,5] Y=[2,3]
-TERRACE NAME=Terrace X=[1,5] Y=[3,4]
+# A house with a garage, a sauna and a terrace, on a fenced plot with a pool behind it, a front garden and a back
+# garden. The house is a plan of its own, sauna-pool-garage/house.plandl; the plot places the pool FROM the house's
+# top-left corner, so a deeper house pushes the pool back with it.
+PLOT NAME=Garden POINTS=[(0m,0m),(18m,0m),(18m,26m),(0m,26m)] BEYOND=NEIGHBOUR
+FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD
+SOCKET NAME=House SIZE=[12.7m,10.7m] AT=(2.65m,5.65m) HASH=AMs8nGwPyTe3PtY5JvsXsAGxo9DyQjUXydZy345CLYC7
+GATE NAME=Front EDGE=1 WIDTH=1m
+PATH FROM=Front TO=House
 
-# A paved drive to the garage door and a path to the front door, each behind its own gate in the street fence.
-WALKWAY NAME=Drive X=[1,2] Y=[0,1]
-WALKWAY NAME=Path X=[2,3] Y=[0,1]
-GATE WALL=Garden_BOTTOM OFFSET=3.2m WIDTH=3m
-GATE WALL=Garden_BOTTOM OFFSET=7m WIDTH=1m
+# The pool: SIZE is the water, 7m by 3.5m, with a 1.2m deck all round it, 1.5m behind the house's terrace.
+POOL NAME=Pool SIZE=[7m,3.5m] FROM=House_TOP_LEFT AT=(1.5m,1.5m) STEPS=START ENTRANCE=BOTTOM
+PATH FROM=Front TO=Pool
+LOUNGER WALL=Pool_RIGHT OFFSET=1m PADDING=400mm WIDTH=700mm
+LOUNGER WALL=Pool_RIGHT OFFSET=2.4m PADDING=400mm WIDTH=700mm
+# A gas barbecue in the back corner, 3m and more from the house.
+BARBECUE AT=(16m,24.9m) WIDTH=1.4m
 
-DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=1m AT=END
-# A sectional door opens up and back under the ceiling, so it needs no floor to swing: 2.5m takes one car.
-DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm AT=CENTER TYPE=SECTIONAL
-DOOR BETWEEN=[Hall,Garage] WIDTH=900mm
-DOOR BETWEEN=[Hall,Washroom] WIDTH=800mm
-DOOR BETWEEN=[Hall,Living] WIDTH=900mm AT=END
-# The sauna door opens outward, into the washroom, so a bather who faints cannot block it.
-DOOR BETWEEN=[Sauna,Washroom] WIDTH=700mm
-DOOR BETWEEN=[Washroom,Terrace] WIDTH=900mm AT=END
-DOOR BETWEEN=[Kitchen,Terrace] WIDTH=900mm AT=END
-OPENING BETWEEN=[Living,Kitchen] WIDTH=1.6m AT=END
-
-WINDOW WALL=Living_BOTTOM OFFSET=1.5m WIDTH=2.4m
-WINDOW WALL=Living_RIGHT OFFSET=1m WIDTH=1.6m
-WINDOW WALL=Kitchen_RIGHT OFFSET=600mm WIDTH=1.2m
-
-# Nose to the back wall with 700mm to walk round it, 750mm from each side to open the doors.
-CAR WALL=Garage_TOP OFFSET=750mm PADDING=700mm WIDTH=1800mm
-
-SINK WALL=Washroom_LEFT OFFSET=900mm WIDTH=600mm DEPTH=500mm
-SHOWER WALL=Washroom_LEFT OFFSET=1.8m WIDTH=900mm
-
-# Benches for three along the inner wall, in two tiers as a sauna's are: an upper bench 600mm deep against the wall,
-# 1m up where the heat is, and a lower one 450mm deep in front to put your feet on and climb up from. The heater
-# stands beside them on the same wall, its 500mm safety distance clear in front.
-BENCH WALL=Sauna_RIGHT OFFSET=0mm WIDTH=2m
-HEATER WALL=Sauna_RIGHT OFFSET=2.15m PADDING=100mm WIDTH=450mm
-
-FRIDGE WALL=Kitchen_LEFT OFFSET=0mm WIDTH=700mm
-OVEN WALL=Kitchen_LEFT OFFSET=700mm WIDTH=600mm
-SINK WALL=Kitchen_LEFT OFFSET=1.3m WIDTH=800mm
-CABINET WALL=Kitchen_LEFT OFFSET=2.1m WIDTH=600mm
-
-SOFA WALL=Living_BOTTOM OFFSET=2m WIDTH=2.2m
-TV_STAND WALL=Living_TOP OFFSET=2.4m WIDTH=1.6m
-
-# The pool keeps a 1.2m deck clear on its front and at both ends; PADDING leaves a deck behind it too.
-POOL WALL=Terrace_TOP OFFSET=3.2m PADDING=1.2m WIDTH=7m DEPTH=3.5m STEPS=START
-LOUNGER WALL=Terrace_LEFT OFFSET=2.6m WIDTH=700mm
-LOUNGER WALL=Terrace_LEFT OFFSET=4m WIDTH=700mm
-# A gas barbecue by the kitchen door, 600mm clear of the pool and the house on every side.
-BARBECUE WALL=Terrace_RIGHT OFFSET=3m WIDTH=1.4m
-
-# Plants grow on the plot's land, placed from a side of its fence: OFFSET along it, PADDING out from it.
-TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m
-TREE WALL=Garden_RIGHT OFFSET=21m PADDING=500mm WIDTH=3m TYPE=BIRCH
-FLOWERS WALL=Garden_TOP OFFSET=6m PADDING=300mm WIDTH=7m DEPTH=1.2m
-BUSH WALL=Garden_LEFT OFFSET=8m PADDING=300mm WIDTH=1.2m
-BUSH WALL=Garden_LEFT OFFSET=10.5m PADDING=300mm WIDTH=1.2m
-FLOWERS WALL=Garden_BOTTOM OFFSET=9.5m PADDING=300mm WIDTH=7.5m DEPTH=1m
-FLOWERS WALL=Garden_RIGHT OFFSET=7m PADDING=300mm WIDTH=5m DEPTH=1m
+# Plants grow on the plot's land: AT a point, or along the fence, OFFSET along an edge and PADDING out from it.
+TREE AT=(3m,23.5m) WIDTH=4m
+TREE AT=(16.5m,3m) WIDTH=3m TYPE=BIRCH
+FLOWERS WALL=EDGE3 OFFSET=4m PADDING=300mm WIDTH=7m DEPTH=1.2m
+BUSH WALL=EDGE4 OFFSET=14m PADDING=300mm WIDTH=1.2m
+BUSH WALL=EDGE4 OFFSET=16.5m PADDING=300mm WIDTH=1.2m
+FLOWERS WALL=EDGE1 OFFSET=9.5m PADDING=300mm WIDTH=6m DEPTH=1m

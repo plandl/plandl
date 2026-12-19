@@ -124,7 +124,7 @@ npx -y plandl@0.9.10 png plan.plandl [-o out.png] [--width 1600] [--issues] [--c
 npx -y plandl@0.9.10 compile plan.plandl -o plan.svg   # SVG, same drawing options as png
 npx -y plandl@0.9.10 infer plan.plandl --write  # write computed sizes, areas and access into the source
 npx -y plandl@0.9.10 publish plan.plandl        # store on plandl.com, print the editor link (see below)
-npx -y plandl@0.9.10 hash house.plandl          # a plan's hash, for PLAN HASH=... in a site plan
+npx -y plandl@0.9.10 hash house.plandl          # a plan's hash, for SOCKET HASH=... in a plot spec
 ```
 
 Changesets (`plandl apply` and `--changes`, the section `changes`), named grid lines (`GRIDLINE`) and options
@@ -143,20 +143,22 @@ publishing the same text again gives the same link, and every edit gives a new o
 `publish` runs check first and refuses a plan with errors (warnings are fine). If plandl.com refuses the plan
 (HTTP 422, usually because it reads an older PlanDL than the CLI), tell the user its message; it exits 1.
 
-A site places other plans, such as several houses on a plot: `PLAN NAME=HouseA HASH=<plandl hash of its file> X=1 Y=1
-ROTATE=90 [MIRROR=TRUE]` puts the house's outer bottom-left corner on that grid intersection, turned clockwise.
-Keep the houses in the site's folder (or below it); `check` finds them by hash and reports their own warnings on the
-`PLAN` line. Editing a house changes its hash, so run `plandl hash` again and update `HASH`.
+A building's plan holds only the building (rooms, terraces, balconies, porches). The land round it is a plot spec,
+a file of its own starting with `PLOT NAME=Lot POINTS=[(0m,0m),(20m,0m),(20m,16m),(0m,16m)]`, with no grid: points in
+metres from its bottom left. A house plugs into `SOCKET NAME=House SIZE=[10m,8m] AT=(5m,4m) HASH=<plandl hash of its
+file> [ROTATE=90] [MIRROR=TRUE]`; it takes the house's size and front door, and sockets placed `FROM=House_TOP_LEFT`
+move with it. Keep the houses in the plot spec's folder (or below it); `check` finds them by hash and reports their
+own warnings on the `SOCKET` line. Editing a house changes its hash, so run `plandl hash` again and update `HASH`.
+Read `spec gardens` and `spec sites` before writing one.
 
 Multi-storey houses use `STOREY` lines and `STAIR`; `png` draws the storeys side by side, or one with
 `--storey`. A `ROOF` line under a storey sets its roof in 3D (`TYPE=HIP|GABLE|SHED|FLAT`, `PITCH`, `OVERHANG`,
 `DOWN`, `GABLES=[Room_SIDE,...]`); without one it is hipped at 35°. `ROOF OVER=Terrace` roofs a terrace on posts
 (a veranda: a lean-to falling away from the house unless `TYPE=FLAT|HIP|GABLE`); keep doors and furniture clear of its posts; a `COLUMN` on an open edge replaces them. To put a terrace under the house's own roof instead, list it on the storey's `ROOF` line: `ROOF COVERS=[Terrace]`. A `COLUMN X=1 Y=2 [WIDTH=250mm] [SHAPE=ROUND]` stands where two grid lines cross, at least one of them in `BEARING`,
-and is as solid as a wall. The sections (`npx -y plandl@0.9.10 spec <section>`) cover storeys and stairs (a basement is `STOREY ... BASEMENT=TRUE`, written first; its windows get window wells), MERGE (L-shaped rooms), carports (`TERRACE TYPE=CARPORT`
-with a `CAR`), garages (`ROOM TYPE=GARAGE` with `DOOR ... TYPE=SECTIONAL|ROLLER|TILT`), saunas (`ROOM TYPE=SAUNA`
-with a `BENCH`, in two tiers there, 1050mm deep (`TIERS=1|2|3`), and a `HEATER`, its door opening outward), pools (`POOL` on a terrace), gardens (a fenced `PLOT` with
-`GATE` and `WALKWAY`, `FENCE=OPEN` or `FENCE_BOTTOM=OPEN` for a see-through fence; `TREE`, `BUSH`, `FLOWERS` placed
-from its fence, `WALL=Garden_TOP`, trees `TYPE=CONIFER|BIRCH|FRUIT|PALM`, bushes `TYPE=EVERGREEN|FLOWERING`; `BARBECUE` on a terrace or the plot), round and oval tables
+and is as solid as a wall. The sections (`npx -y plandl@0.9.10 spec <section>`) cover storeys and stairs (a basement is `STOREY ... BASEMENT=TRUE`, written first; its windows get window wells), MERGE (L-shaped rooms), garages (`ROOM TYPE=GARAGE` with `DOOR ... TYPE=SECTIONAL|ROLLER|TILT`), saunas (`ROOM TYPE=SAUNA`
+with a `BENCH`, in two tiers there, 1050mm deep (`TIERS=1|2|3`), and a `HEATER`, its door opening outward), plot specs (`FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD`, `GATE`
+and a `PATH FROM=Gate TO=House` routed to the door, `CARPORT` and `POOL` sockets, `TREE AT=(x,y)`, `BUSH` and
+`FLOWERS` along `WALL=EDGE3`, a path's or a socket's side, `BARBECUE` 3m from every building), round and oval tables
 (`TABLE SHAPE=ROUND|OVAL`), coffee tables (`TABLE ... TYPE=COFFEE`, 420mm high, no chairs, 300-450mm in front of the sofa), vanity desks for make-up (`DESK ... TYPE=VANITY`, 450mm deep, with its own oval mirror and a chair: write no `MIRROR` for it, and stand it beside a window, not under it; a bathroom vanity is a `SINK`), floor-length windows (`WINDOW ... TALL=TRUE`, or `TALL=CEILING` up to the ceiling; nothing may stand in front), glass doors (`DOOR ... GLASS=TRUE`, which count as a window in an outer wall; a window never opens, so French windows are `DOOR ... LEAVES=2 GLASS=TRUE`), a door set into a window (a `DOOR` whose `OFFSET` and `WIDTH` lie inside a `WINDOW` on the same wall: a glass entrance, a balcony door), double doors (`DOOR ... LEAVES=2`), sliding and pocket doors (`DOOR ... TYPE=SLIDING|POCKET SLIDE=START|END`, no swing, but free wall as wide as the door on that side, and a pocket only in an inner wall that is not bearing), curtains (`WINDOW ... CURTAINS=TRUE`, which
 keep the floor under them clear), counter stools at
 a kitchen island (`ISLAND ... STOOLS=FRONT|BACK [SEATS=n]`), coat `HOOKS` over a `SHOE_BENCH` in the hall, kitchen

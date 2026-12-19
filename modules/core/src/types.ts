@@ -48,7 +48,14 @@ export interface Scalar {
   location: SourceLocation;
 }
 
-export type ParameterValue = string | Scalar | Array<string | Scalar>;
+/** A point written (x,y): two lengths, x then y, in a plot spec. */
+export interface PointValue {
+  x: Scalar;
+  y: Scalar;
+  location: SourceLocation;
+}
+
+export type ParameterValue = string | Scalar | PointValue | Array<string | Scalar | PointValue>;
 export type InferredProperties = Record<string, ParameterValue>;
 
 interface DefinitionBase {
@@ -200,25 +207,6 @@ export interface DefaultDefinition extends DefinitionBase {
 
 /** A quarter turn clockwise, in degrees: how a placed plan is turned on the site. */
 export type PlanRotation = 0 | 90 | 180 | 270;
-
-/**
- * PLAN NAME=HouseA HASH=... X=1 Y=2 ROTATE=90 MIRROR=TRUE: another plan, found by its hash (its plandl.com id), placed
- * on this plan's grid. Mirrored left to right first (MIRROR), then turned clockwise (ROTATE), as plandl orient does;
- * its outer bottom-left corner then lies on grid intersection (X, Y).
- */
-export interface PlacementDefinition extends DefinitionBase {
-  kind: "plan";
-  name: string;
-  /** LABEL: the text drawn for the placed plan instead of its NAME. */
-  label?: string;
-  /** base58 of the SHA-256 of the placed plan's bytes (UTF-8, LF line endings). */
-  hash: string;
-  x: GridLineRef;
-  y: GridLineRef;
-  rotate: PlanRotation;
-  mirror?: boolean;
-  inferred: InferredProperties;
-}
 
 export interface BearingDefinition extends DefinitionBase {
   kind: "bearing";
@@ -494,36 +482,120 @@ export const FENCE_TYPES = ["SOLID", "OPEN"] as const;
 export type FenceType = (typeof FENCE_TYPES)[number];
 
 /**
- * PLOT NAME=Garden X=[0,6] Y=[0,5]: the piece of land the house stands on, a grid rectangle with a fence round it.
- * The house and its terraces stand inside it; the rest of it is the garden.
+ * What lies past a side of the plot, beyond its fence (FENCE BEYOND=, or PLOT BEYOND= for every side): a ROAD, a
+ * FOOTPATH (a pavement or a lane for people on foot), a FIELD, a FOREST or a NEIGHBOUR's plot.
+ */
+export const BEYOND_TYPES = ["ROAD", "FOOTPATH", "FIELD", "FOREST", "NEIGHBOUR"] as const;
+export type BeyondType = (typeof BEYOND_TYPES)[number];
+
+/** A corner of a rectangle: of a socket, as its ANCHOR or in FROM=Name_CORNER. */
+export type Corner = HalfCorner;
+
+/**
+ * PLOT NAME=Lot12 POINTS=[(0m,0m),(30m,0m),(32m,25m),(0m,22m)]: the first line of a plot spec, the land as a polygon
+ * of any shape, its corners in metres from the plot's origin. Edge 1 runs from the first corner to the second, and the
+ * last edge back to the first. Its edges are fenced.
  */
 export interface PlotDefinition extends DefinitionBase {
   kind: "plot";
   name: string;
   label?: string;
-  x: [GridLineRef, GridLineRef];
-  y: [GridLineRef, GridLineRef];
-  /** FENCE=SOLID|OPEN for every side, then FENCE_TOP and the like for one side; only what was written. */
+  points: PointValue[];
+  /** FENCE=SOLID|OPEN and BEYOND= for every edge; FENCE lines say an edge's own. Only what was written. */
   fence?: FenceType;
-  fenceSides?: Partial<Record<WallSide, FenceType>>;
+  beyond?: BeyondType;
   inferred: InferredProperties;
 }
 
-/** GATE WALL=Garden_BOTTOM OFFSET=4m WIDTH=1m: a gate in the plot's fence, OFFSET from the low X or Y corner. */
+/** FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD: the fence along one edge of the plot, and what lies past it. */
+export interface FenceDefinition extends DefinitionBase {
+  kind: "fence";
+  edge: Scalar;
+  type?: FenceType;
+  beyond?: BeyondType;
+}
+
+/** GATE NAME=Front EDGE=1 OFFSET=4m WIDTH=1m: a gate in the fence along an edge, OFFSET from the edge's first corner. */
 export interface GateDefinition extends DefinitionBase {
   kind: "gate";
-  wall: string;
-  offset: Scalar;
-  width: Scalar;
+  name?: string;
+  edge: Scalar;
+  /** Where along the edge; without it, the gate stands where its paths meet the fence. */
+  offset?: Scalar;
+  /** Without it, the width of its widest path. */
+  width?: Scalar;
   inferred: InferredProperties;
 }
 
-/** WALKWAY X=[1,2] Y=[0,1]: a paved path on the plot, a grid rectangle. A path of several legs is several walkways. */
-export interface WalkwayDefinition extends DefinitionBase {
-  kind: "walkway";
+/**
+ * What a socket holds: SOCKET a building plan (a house, a shed, a sauna), CARPORT a carport, POOL a swimming pool with
+ * its deck.
+ */
+export const SOCKET_TYPES = ["SOCKET", "CARPORT", "POOL"] as const;
+export type SocketType = (typeof SOCKET_TYPES)[number];
+
+/**
+ * SOCKET NAME=House SIZE=[10m,10m] AT=(8m,6m) ENTRANCE=BOTTOM HASH=...: a place on the plot for a building, of a
+ * default size, one corner (ANCHOR) fixed at AT, or at AT from a corner of another socket (FROM=Garage_TOP_RIGHT). The
+ * building plugged into it (HASH) gives it its size and its entrance. CARPORT and POOL lines are sockets too.
+ */
+export interface SocketDefinition extends DefinitionBase {
+  kind: "socket";
+  socketType: SocketType;
+  name: string;
+  label?: string;
+  /** SIZE=[width,depth]: its size while empty; a carport's or pool's size always. */
+  size: [Scalar, Scalar];
+  at: PointValue;
+  /** FROM=Name_CORNER: AT is measured from that corner of another socket. */
+  from?: string;
+  /** ANCHOR: the corner that lies at AT and stays there whatever the size; BOTTOM_LEFT by default. */
+  anchor: Corner;
+  /** ENTRANCE: the side the way in is on; ENTRANCE_OFFSET along it from its low end (the middle by default). */
+  entrance?: WallSide;
+  entranceOffset?: Scalar;
+  /** SURROUND: a band of paving this wide all round it. */
+  surround?: Scalar;
+  /** The plan plugged in: its hash, as plandl hash prints it. */
+  hash?: string;
+  rotate: PlanRotation;
+  mirror?: boolean;
+  /** POOL STEPS: the end with entry steps. DECK: the paving round the water. */
+  steps?: FurnitureEnd;
+  deck?: Scalar;
+  inferred: InferredProperties;
+}
+
+/**
+ * PATH FROM=Front TO=House WIDTH=1.2m: a paved path, routed from a gate or a socket's entrance to another, round the
+ * sockets and the trees; it follows the entrance wherever the socket's building puts it.
+ */
+export interface PathDefinition extends DefinitionBase {
+  kind: "path";
   name?: string;
-  x: [GridLineRef, GridLineRef];
-  y: [GridLineRef, GridLineRef];
+  from: string;
+  to: string;
+  width?: Scalar;
+  inferred: InferredProperties;
+}
+
+/**
+ * A plant or a piece of garden furniture on the plot: AT=(x,y), its middle, or placed from a fence edge
+ * (WALL=EDGE2), a side of a socket (WALL=House_LEFT) or a side of a path (WALL=Walk_LEFT), OFFSET along it and PADDING
+ * out from it. A TREE stands at AT: trees are not moved.
+ */
+export interface LandDefinition extends DefinitionBase {
+  kind: "land";
+  furnitureType: FurnitureType;
+  at?: PointValue;
+  wall?: string;
+  offset?: Scalar;
+  padding?: Scalar;
+  width: Scalar;
+  depth?: Scalar;
+  plantType?: PlantType;
+  /** TABLE: the sides with chairs. */
+  chairs?: FurnitureFace[];
   inferred: InferredProperties;
 }
 
@@ -562,8 +634,11 @@ export type Definition =
   | GridLineDefinition
   | RoofDefinition
   | PlotDefinition
+  | FenceDefinition
   | GateDefinition
-  | WalkwayDefinition
+  | SocketDefinition
+  | PathDefinition
+  | LandDefinition
   | StoreyDefinition
   | RoomDefinition
   | DefaultDefinition
@@ -571,8 +646,7 @@ export type Definition =
   | ColumnDefinition
   | ShaftDefinition
   | FurnitureDefinition
-  | OpeningDefinition
-  | PlacementDefinition;
+  | OpeningDefinition;
 
 /** The VERSION line: the spec version a plan is written against, such as "1.0". */
 export interface VersionDeclaration {
@@ -583,6 +657,8 @@ export interface VersionDeclaration {
 export interface PlanDocument {
   /** Present when the plan has a valid VERSION line. */
   version?: VersionDeclaration;
+  /** A plot spec, whose first line is PLOT, rather than a building plan, whose first line is GRID. */
+  plot?: true;
   definitions: Definition[];
   /** The GROUP lines, which describe how options are picked. Present only when the plan has any. */
   groups?: GroupDefinition[];
@@ -991,45 +1067,84 @@ export interface ResolvedConnection {
   location: SourceLocation;
 }
 
-/** A gate in the fence: `start` to `end` along the plot's edge. */
+/** A gate in the fence: `start` to `end` along an edge of the plot. */
 export interface ResolvedGate {
-  wall: string;
-  side: WallSide;
+  name?: string;
+  /** The edge it stands in, counted from 1. */
+  edge: number;
   offset: number;
   width: number;
   start: Point;
   end: Point;
+  /** Into the plot, square to its edge. */
+  inward: Point;
+  /** Placed where its paths meet the fence: it had no OFFSET. */
+  routed?: boolean;
   location: SourceLocation;
 }
 
-/** The plot of land round the house, with its fence and gates. */
+/** An edge of the plot, from one corner to the next. */
+export interface ResolvedPlotEdge {
+  /** Counted from 1: edge 1 runs from the first corner to the second. */
+  index: number;
+  start: Point;
+  end: Point;
+  length: number;
+  /** Into the plot, square to the edge. */
+  inward: Point;
+  fence: FenceType;
+  /** What lies past it, when written. */
+  beyond?: BeyondType;
+}
+
+/** The plot of a plot spec: its land, a polygon, with its fence and gates. */
 export interface ResolvedPlot {
   name: string;
   label?: string;
-  x: [number, number];
-  y: [number, number];
-  bounds: { minX: number; maxX: number; minY: number; maxY: number };
-  /**
-   * The fence: pieces of the plot's edge, leaving out its gates and any stretch where a wall of the house stands on
-   * the edge. Each piece is on one side, and is of that side's fence type.
-   */
-  fence: Array<{ start: Point; end: Point; side: WallSide; type: FenceType }>;
-  /** The fence type on each side: FENCE, or FENCE_TOP and the like for one side; SOLID by default. */
-  fenceTypes: Record<WallSide, FenceType>;
+  /** Its corners as written, mm. */
+  points: Point[];
+  edges: ResolvedPlotEdge[];
+  /** The fence: the edges, less their gates. Each piece is of its edge's fence type. */
+  fence: Array<{ start: Point; end: Point; edge: number; type: FenceType }>;
   gates: ResolvedGate[];
-  /** The land not covered by the house, its terraces or walkways, mm². */
+  bounds: { minX: number; maxX: number; minY: number; maxY: number };
+  /** The land not covered by the sockets and the paving, mm². */
   gardenArea: number;
   /** The plot's whole area, mm². */
   area: number;
-  wallLengths: Record<WallSide, number>;
   location: SourceLocation;
 }
 
-export interface ResolvedWalkway {
-  name?: string;
-  x: [number, number];
-  y: [number, number];
+/** A socket on the plot, where it lies once its building is plugged in. */
+export interface ResolvedSocket {
+  name: string;
+  label?: string;
+  type: SocketType;
+  /** SIZE as written, mm: its size while empty. */
+  size: [number, number];
+  /** Where it lies, mm: its building's outer size, or SIZE while empty. */
   bounds: { minX: number; maxX: number; minY: number; maxY: number };
+  anchor: Corner;
+  /** The way in: on this side, at this point of its edge; from the building's front door when one is plugged in. */
+  entrance: { side: WallSide; point: Point; door: boolean };
+  /** SURROUND: the paving all round it, clipped to the plot. */
+  surround?: { width: number; polygons: Point[][] };
+  /** Whether a building fills it: its placed plan in plan.plans, by the same name. */
+  filled: boolean;
+  location: SourceLocation;
+}
+
+/** A PATH, routed: its middle line from end to end, and the paving along it. */
+export interface ResolvedPath {
+  name?: string;
+  from: string;
+  to: string;
+  width: number;
+  /** The middle line, from FROM to TO: square turns but for its first and last pieces. */
+  points: Point[];
+  /** The paving: a rectangle along each piece and a square at each turn. */
+  polygons: Point[][];
+  length: number;
   location: SourceLocation;
 }
 
@@ -1076,21 +1191,20 @@ export interface ResolvedStorey {
   location: SourceLocation;
 }
 
-/** A PLAN line resolved: the placed plan, turned, and where it lies on this plan's grid. */
+/** A socket's building, resolved: the placed plan, turned, and where it lies on the plot. */
 export interface ResolvedPlacement {
+  /** The socket's name. */
   name: string;
   label?: string;
+  /** Its hash; empty for a plan the socket made itself (a carport's, a pool's). */
   hash: string;
-  /** Where the placed plan was found: a file path relative to the placing plan's folder, the cache, or plandl.com. */
+  /** Where the placed plan was found: a file path relative to the plot's folder, the cache, or plandl.com. */
   source: string;
-  /** The grid intersection its outer bottom-left corner lies on. */
-  x: number;
-  y: number;
   rotate: PlanRotation;
   mirror: boolean;
   /** A point of the placed plan, in its own (turned) coordinates, lies at that point plus `offset` here, mm. */
   offset: Point;
-  /** The ground it takes up here, its terraces and plot included, mm. */
+  /** The ground it takes up here, its terraces included, mm. */
   bounds: { minX: number; maxX: number; minY: number; maxY: number };
   /** Its GRID OUTER_DIMENSIONS after the turn, mm. */
   outerDimensions: [number, number];
@@ -1110,10 +1224,12 @@ export interface ResolvedPlan {
   storeys?: ResolvedStorey[];
   /** Sum of the storey areas, mm². Present with storeys. */
   totalArea?: number;
-  /** The plot of land round the house, when the plan has a PLOT (on its first storey). */
+  /** A plot spec's plot. */
   plot?: ResolvedPlot;
-  /** Paved paths on the plot. Present when the plan has any. */
-  walkways?: ResolvedWalkway[];
+  /** A plot spec's sockets, in source order. */
+  sockets?: ResolvedSocket[];
+  /** A plot spec's paths, routed. */
+  paths?: ResolvedPath[];
   rooms: ResolvedRoom[];
   terraces: ResolvedRoom[];
   /** Both parts of every stair: the flight (BOTTOM) and the stairwell above it (TOP). */
@@ -1127,7 +1243,7 @@ export interface ResolvedPlan {
   furniture: ResolvedFurniture[];
   openings: ResolvedOpening[];
   connections: ResolvedConnection[];
-  /** Plans placed with PLAN lines, in source order. Present only when the plan has PLAN lines. */
+  /** A plot spec's buildings: the plans plugged into its sockets, in source order. */
   plans?: ResolvedPlacement[];
   /** The ROOF lines, at most one a storey. Present only when the plan has any; a storey without one has a hip roof. */
   roofs?: ResolvedRoof[];

@@ -66,18 +66,18 @@ export function sitePlans() {
 }
 
 /**
- * The files of the plans a plan places by hash (PLAN ... HASH=), found as plandl check finds them locally: among the
+ * The files of the buildings a plot spec plugs into its sockets by hash (SOCKET ... HASH=), found as plandl check finds them locally: among the
  * .plandl files in the plan's folder and the folders below it. A placed plan that is not there throws: the site would
  * show a plan whose houses plandl.com never receives, so plandl check on it alone could not resolve them.
  */
 export function placedPlanPaths(path) {
-  const hashes = [...new Set(parsePlan(readFileSync(path, "utf8")).document.definitions.flatMap((definition) => (definition.kind === "plan" ? [definition.hash] : [])))];
+  const hashes = [...new Set(parsePlan(readFileSync(path, "utf8")).document.definitions.flatMap((definition) => (definition.kind === "socket" && definition.hash ? [definition.hash] : [])))];
   if (hashes.length === 0) return [];
   const byId = plansById(dirname(path));
   return hashes.map((hash) => {
     const found = byId.get(hash);
     if (found === undefined || found === path) {
-      throw new Error(`${path} places a plan with HASH=${hash}, but no .plandl file in ${dirname(path)}/ or below hashes to it, so it would not be uploaded to plandl.com. Put the placed plan there, or set HASH to what plandl hash prints for it.`);
+      throw new Error(`${path} plugs a building with HASH=${hash} into a socket, but no .plandl file in ${dirname(path)}/ or below hashes to it, so it would not be uploaded to plandl.com. Put the building's plan there, or set HASH to what plandl hash prints for it.`);
     }
     return found;
   });

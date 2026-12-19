@@ -54,7 +54,7 @@ A figure can also carry:
 | `data-plan` | A name for the plan: the Sun panel remembers its north under it. |
 | `data-grid-labels="numbers"` | Numbers the grid lines, as this site does, instead of giving the distances between them. |
 | `data-clearances="on"` | Opens the page with **Clearances** on, as this site's furniture pages do. |
-| `data-placed` | For a site, the plans its `PLAN` lines place, as JSON: `{ "<hash>": { "source": "...", "origin": "..." } }`. |
+| `data-placed` | For a plot spec, the buildings its `SOCKET` lines plug in, as JSON: `{ "<hash>": { "source": "...", "origin": "..." } }`. |
 | `data-editor-link` | An address for the **⋯** menu's **Open in editor**. |
 
 **Grid**, **Labels**, **Clearances** and the units are one choice for every viewer on a page, as they are for a reader on this site.
@@ -115,7 +115,7 @@ The package is ESM, with TypeScript types. A bundler such as Vite or esbuild put
 | `gridLabels` | `"numbers"` to number the grid lines; else the distances between them. |
 | `planKey` | A name to remember the plan's north under. |
 | `alt` | The drawing's description for screen readers. |
-| `placed` | For a site, the plans its `PLAN` lines place, by hash. |
+| `placed` | For a plot spec, the buildings its `SOCKET` lines plug in, by hash. |
 | `fullscreen` | `false` where full screen is refused, as in some frames. |
 | `storage` | `"memory"` where `localStorage` is not allowed, as in a sandboxed frame. Otherwise the reader's units, grid, shading and walking are remembered on your site. |
 | `three` | Where the 3D view comes from: a function that imports it, or the address of `plandl-3d.js`. |

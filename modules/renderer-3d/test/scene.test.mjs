@@ -284,90 +284,55 @@ test("diagonal walls stand along the diagonal, with their window and door cut in
   assert.ok(!walls.some((solid) => solid.bottom < DOOR_HEAD && clipConvex(door.footprint, solid.footprint).length > 0), "nothing in the doorway");
 });
 
-test("sauna, pool and garage: bench and heater blocks, the pool's water below the deck, a shut garage door", () => {
-  const scene = buildScene(load(readFileSync("examples/sauna-pool-garage.plandl", "utf8")));
-  const byLine = (line) => scene.solids.find((solid) => solid.id === `furniture@${line}`);
+test("sauna and garage: bench and heater blocks, a shut garage door", () => {
+  const plan = load(readFileSync("examples/sauna-pool-garage/house.plandl", "utf8"));
+  const scene = buildScene(plan);
+  const of = (type) => scene.solids.find((solid) => solid.id === `furniture@${plan.furniture.find((item) => item.type === type).location.line}`);
   // The sauna's bench in two tiers: the solid reaches up to its upper bench.
-  assert.equal(byLine(47).top, SAUNA_UPPER_BENCH[2]);
-  assert.equal(byLine(48).top, FURNITURE_HEIGHTS.HEATER);
-  const water = byLine(59);
-  assert.equal(water.material, "water");
+  assert.equal(of("BENCH").top, SAUNA_UPPER_BENCH[2]);
+  assert.equal(of("HEATER").top, FURNITURE_HEIGHTS.HEATER);
+  // The sectional door: one panel across the whole 2.5m opening, up to the door head, without jambs.
+  const opening = plan.openings.find((candidate) => candidate.overhead);
+  const door = scene.solids.find((solid) => solid.id === `door@${opening.location.line}`);
+  assert.equal(door.top, DOOR_HEAD);
+  assert.equal(xRange(door)[1] - xRange(door)[0], 2500);
+  assert.ok(!scene.solids.some((solid) => solid.id.startsWith(`door@${opening.location.line}:`)));
+});
+
+
+/** A plot spec of a 24 x 16m garden and its lines; the plan resolved with no errors. */
+const garden = (...lines) => load(["VERSION 1.0", "PLOT NAME=Garden POINTS=[(0m,0m),(24m,0m),(24m,16m),(0m,16m)]", ...lines].join("\n") + "\n");
+
+test("a plot's POOL lies in a hole in its deck, below it, and the lawn goes round its deck", () => {
+  const scene = buildScene(garden("POOL NAME=Pool SIZE=[8m,4m] AT=(4m,4m) STEPS=START"));
+  const water = scene.solids.find((solid) => solid.material === "water");
   assert.equal(water.top, -POOL_WATER_DROP);
   assert.equal(water.bottom, -SLAB_THICKNESS);
-  // The terrace is paved round the pool, not under it: a hole as large as the water.
-  const terrace = scene.solids.filter((solid) => /^slab:0:\d+$/.test(solid.id) && solid.material === "terrace");
-  assert.ok(terrace.every((solid) => clipConvex(solid.footprint, water.footprint).length === 0));
-  // Its 12 by 7m of grid cells, and its ground past them: it reaches 350mm past its open left, right and top edges,
-  // flush with the outer walls' faces, 12.7 by 7m from the house wall's outer face (its cells lose 350mm to the wall).
-  assert.ok(Math.abs(totalArea(terrace) - (12000 * 7000 + (12700 * 7000 - 12000 * 6650) - area(water.footprint))) < 1);
-  // The sectional door: one panel across the whole 2.5m opening, up to the door head, without jambs.
-  const door = scene.solids.find((solid) => solid.id === "door@24");
-  assert.equal(door.top, DOOR_HEAD);
-  assert.deepEqual(xRange(door), [3450, 5950]);
-  assert.ok(!scene.solids.some((solid) => solid.id.startsWith("door@24:")));
-});
-
-test("a pool on a plot's lawn lies in a hole in it, lined as in a terrace, on grass alone or partly on a terrace", () => {
-  const house = (pool, terrace = []) => [
-    "VERSION 1.0",
-    "GRID LINES_X=[3m,9m,21m] LINES_Y=[3m,9m,11m,17m]",
-    "PLOT NAME=Garden X=[0,3] Y=[0,4]",
-    "ROOM NAME=Living TYPE=LIVING X=[1,2] Y=[1,2]",
-    ...terrace,
-    "DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=1m",
-    pool
-  ].join("\n") + "\n";
-  const onGrass = house("POOL WALL=Garden_TOP OFFSET=4m PADDING=1.5m WIDTH=8m DEPTH=4m STEPS=START");
-  const halfOnTerrace = house("POOL WALL=Garden_TOP OFFSET=10.6m PADDING=4.5m WIDTH=8m DEPTH=4m", ["TERRACE NAME=Terrace X=[1,3] Y=[2,3]", "DOOR BETWEEN=[Terrace,Living] WIDTH=900mm"]);
-  for (const source of [onGrass, halfOnTerrace]) {
-    const scene = buildScene(load(source));
-    const water = scene.solids.find((solid) => solid.material === "water");
-    assert.equal(water.top, -POOL_WATER_DROP);
-    // Neither the lawn nor a terrace covers the water, which lies below their tops.
-    const ground = scene.solids.filter((solid) => solid.kind === "slab" && solid.top === 0 && (solid.material === "lawn" || solid.material === "terrace"));
-    assert.ok(ground.length > 0);
-    for (const solid of ground) assert.ok(clipConvex(solid.footprint, water.footprint).every((piece) => area(piece) < 1), `${solid.id} covers the water`);
-    // The lawn's sides round the hole are lined as a terrace's are, not grass.
-    const lawn = ground.filter((solid) => solid.material === "lawn" && solid.lined);
-    assert.ok(lawn.length > 0);
-    assert.ok(lawn.every((solid) => solid.lining === "outer-wall"));
-  }
-  // On grass alone: each lined side lies along the water's outline.
-  const scene = buildScene(load(onGrass));
-  const water = scene.solids.find((solid) => solid.material === "water");
+  // The 8 x 4m water inside its 1.2m deck, which reaches the socket's edges.
+  assert.deepEqual([...xRange(water), ...yRange(water)].map(Math.round), [5200, 13200, 5200, 9200]);
+  const deck = scene.solids.filter((solid) => solid.id.startsWith("Pool/") && solid.kind === "slab" && solid.material === "terrace");
+  assert.ok(deck.every((solid) => clipConvex(solid.footprint, water.footprint).every((piece) => area(piece) < 1)));
+  assert.ok(Math.abs(totalArea(deck) - (10400 * 6400 - 8000 * 4000)) < 1);
+  // The lawn covers neither.
   const lawn = scene.solids.filter((solid) => solid.id.startsWith("plot:Garden:"));
-  const cut = lawn.flatMap((solid) => solid.lined ?? []);
-  const [x0, x1] = xRange(water);
-  const [y0, y1] = yRange(water);
-  assert.ok(cut.length >= 4);
-  assert.ok(cut.every((m) => Math.abs(m.x - x0) < 1 || Math.abs(m.x - x1) < 1 || Math.abs(m.y - y0) < 1 || Math.abs(m.y - y1) < 1));
+  const socket = [{ x: 4000, y: 4000 }, { x: 14400, y: 4000 }, { x: 14400, y: 10400 }, { x: 4000, y: 10400 }];
+  assert.ok(lawn.every((solid) => clipConvex(solid.footprint, socket).every((piece) => area(piece) < 1)));
 });
 
-test("a pool's STEPS are treads down into the water at the named end, on a terrace or on grass; without STEPS none", () => {
+
+test("a pool's STEPS are treads down into the water at the named end; without STEPS none", () => {
   // The treads: stone parts of the pool that stand below the deck, nearest the deck first.
   const treads = (water) => water.parts.filter((part) => part.material === "stone" && part.top < 0).sort((a, b) => b.top - a.top);
-  const terrace = buildScene(load(readFileSync("examples/sauna-pool-garage.plandl", "utf8")));
-  const grassPool = (steps) => [
-    "VERSION 1.0",
-    "GRID LINES_X=[3m,9m,21m] LINES_Y=[3m,9m,11m,17m]",
-    "PLOT NAME=Garden X=[0,3] Y=[0,4]",
-    "ROOM NAME=Living TYPE=LIVING X=[1,2] Y=[1,2]",
-    "DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=1m",
-    `POOL WALL=Garden_TOP OFFSET=4m PADDING=1.5m WIDTH=8m DEPTH=4m${steps}`
-  ].join("\n") + "\n";
-  // STEPS=START on a terrace: the water runs x 5850..12850, its START end at x 5850, as the plan draws the steps.
-  // STEPS=END on grass: the water runs x 4000..12000, its END end at x 12000.
-  for (const [water, start] of [
-    [terrace.solids.find((solid) => solid.id === "furniture@59"), 5850],
-    [buildScene(load(grassPool(" STEPS=END"))).solids.find((solid) => solid.material === "water"), 12000]
-  ]) {
+  const pool = (steps) => buildScene(garden(`POOL NAME=Pool SIZE=[8m,4m] AT=(4m,4m)${steps}`)).solids.find((solid) => solid.material === "water");
+  // The water runs x 5200..13200: its START end at x 5200, its END end at x 13200.
+  for (const [water, start] of [[pool(" STEPS=START"), 5200], [pool(" STEPS=END"), 13200]]) {
     const steps = treads(water);
     assert.equal(steps.length, POOL_STEPS);
     const [y0, y1] = yRange(water);
     steps.forEach((step, index) => {
       // POOL_STEP wide, across the whole water, each POOL_STEP_RISE below the last, from the slab's underside.
-      const far = start + Math.sign(9000 - start) * POOL_STEP * index;
-      const near = far + Math.sign(9000 - start) * POOL_STEP;
+      const far = start + Math.sign(9200 - start) * POOL_STEP * index;
+      const near = far + Math.sign(9200 - start) * POOL_STEP;
       assert.deepEqual(xRange(step).map(Math.round), [Math.min(far, near), Math.max(far, near)]);
       assert.deepEqual(yRange(step).map(Math.round), [y0, y1]);
       assert.equal(step.top, -POOL_STEP_RISE * (index + 1));
@@ -377,17 +342,14 @@ test("a pool's STEPS are treads down into the water at the named end, on a terra
     assert.ok(steps[1].top > -POOL_WATER_DROP && steps[POOL_STEPS - 1].top < -POOL_WATER_DROP);
   }
   // Without STEPS: a ladder, no treads.
-  const ladder = buildScene(load(grassPool("")));
-  assert.equal(treads(ladder.solids.find((solid) => solid.material === "water")).length, 0);
+  assert.equal(treads(pool("")).length, 0);
 });
 
+
 test("garden: a tree is a trunk under a round crown, a bush a round mound, a barbecue a block", () => {
-  const plan = load(readFileSync("examples/sauna-pool-garage.plandl", "utf8"));
-  const scene = buildScene(plan);
-  const lineOf = (type) => plan.furniture.find((item) => item.type === type).location.line;
-  const tree = lineOf("TREE");
-  const crown = scene.solids.find((solid) => solid.id === `furniture@${tree}`);
-  const trunk = scene.solids.find((solid) => solid.id === `furniture@${tree}:trunk`);
+  const scene = buildScene(garden("TREE AT=(4m,12m) WIDTH=4m", "BUSH AT=(10m,2m) WIDTH=1.2m", "BARBECUE AT=(20m,4m) WIDTH=1.4m"));
+  const crown = scene.solids.find((solid) => solid.id === "furniture@3");
+  const trunk = scene.solids.find((solid) => solid.id === "furniture@3:trunk");
   assert.equal(crown.material, "foliage");
   assert.equal(crown.footprint.length, 16);
   assert.equal(crown.top, FURNITURE_HEIGHTS.TREE);
@@ -397,49 +359,54 @@ test("garden: a tree is a trunk under a round crown, a bush a round mound, a bar
   // The 4m crown: a 16-gon inscribed in its 4m circle, to its points' rounding.
   const inscribed = 8 * 2000 ** 2 * Math.sin(Math.PI / 8);
   assert.ok(Math.abs(area(crown.footprint) - inscribed) < inscribed * 1e-4);
-  const bush = scene.solids.find((solid) => solid.id === `furniture@${lineOf("BUSH")}`);
+  const bush = scene.solids.find((solid) => solid.id === "furniture@4");
   assert.equal(bush.material, "foliage");
   assert.equal(bush.bottom, 0);
   assert.equal(bush.top, FURNITURE_HEIGHTS.BUSH);
-  const grill = scene.solids.find((solid) => solid.id === `furniture@${lineOf("BARBECUE")}`);
-  assert.equal(grill.top, FURNITURE_HEIGHTS.BARBECUE);
+  assert.equal(scene.solids.find((solid) => solid.id === "furniture@5").top, FURNITURE_HEIGHTS.BARBECUE);
 });
 
-test("a plot: lawn round the house at its floor's level, walkways paved, a fence on posts with its gates shut", () => {
-  const plan = load(readFileSync("examples/sauna-pool-garage.plandl", "utf8"));
+
+test("a plot: lawn round the sockets at the ground floor's level, paths paved, an empty socket a pad, a fence on posts with its gates shut", () => {
+  const plan = garden(
+    "FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD",
+    "SOCKET NAME=House SIZE=[10m,8m] AT=(7m,5m)",
+    "GATE NAME=Front EDGE=1 WIDTH=1m",
+    "GATE NAME=Drive EDGE=1 OFFSET=1m WIDTH=3m",
+    "PATH FROM=Front TO=House",
+    "FLOWERS WALL=EDGE3 OFFSET=2m PADDING=300mm WIDTH=4m DEPTH=1m"
+  );
   const scene = buildScene(plan);
-  const land = scene.solids.filter((solid) => solid.id.startsWith("plot:Garden:"));
+  const land = scene.solids.filter((solid) => /^(plot|path):Garden:/.test(solid.id));
   assert.ok(land.every((solid) => solid.kind === "slab" && solid.top === 0 && solid.bottom === -SLAB_THICKNESS));
-  // The 18 by 26m plot less the house and its terrace, 12 by 14m, and the terrace's ground past its grid lines (350mm
-  // wide on its open left and right sides, 7m long from the house wall's face, and along its open top), the drive and
-  // the path 6m long.
-  const lawn = land.filter((solid) => solid.material === "lawn");
+  // The lawn and the paving cover the 24 x 16m plot but for the socket, each spot once.
   const paving = land.filter((solid) => solid.material === "terrace");
-  assert.ok(Math.abs(totalArea(land) - (18000 * 26000 - 12000 * 14000 - (2 * 350 * 7000 + 12000 * 350))) < 1);
-  assert.ok(Math.abs(totalArea(paving) - (3400 + 2200) * 6000) < 1);
-  assert.ok(lawn.length > 0);
+  assert.ok(Math.abs(totalArea(land) - (24000 * 16000 - 10000 * 8000)) < 1);
+  assert.ok(Math.abs(totalArea(paving) - plan.paths[0].length * plan.paths[0].width) < plan.paths[0].width * plan.paths[0].width);
+  const pad = scene.solids.find((solid) => solid.id === "socket:House");
+  assert.equal(Math.round(area(pad.footprint)), 10000 * 8000);
   const fence = scene.solids.filter((solid) => /^fence:Garden:\d+$/.test(solid.id));
   const posts = scene.solids.filter((solid) => /^fence:Garden:\d+:post:\d+$/.test(solid.id));
-  assert.ok(fence.length >= 3 && posts.length > fence.length);
+  assert.ok(fence.length >= 4 && posts.length > fence.length);
   assert.ok(posts.every((post) => post.top > Math.max(...fence.map((piece) => piece.top))));
   // The gates stand shut in the fence, as doors walk mode passes through: 3m for the drive, 1m for the path.
   const gates = scene.solids.filter((solid) => solid.id.startsWith("gate@"));
   assert.deepEqual(gates.map((gate) => gate.kind), ["door", "door"]);
   assert.deepEqual(gates.map((gate) => xRange(gate)[1] - xRange(gate)[0]).sort((a, b) => a - b), [1000, 3000]);
-  const flowers = plan.furniture.filter((item) => item.type === "FLOWERS").map((item) => scene.solids.find((solid) => solid.id === `furniture@${item.location.line}`));
-  assert.equal(flowers.length, 3);
-  assert.ok(flowers.every((bed) => bed.material === "foliage" && bed.bottom === 0 && bed.top === FURNITURE_HEIGHTS.FLOWERS));
+  const bed = scene.solids.find((solid) => solid.id === "furniture@8");
+  assert.ok(bed.material === "foliage" && bed.bottom === 0 && bed.top === FURNITURE_HEIGHTS.FLOWERS);
 });
 
+
 test("an open fence is see-through: a railing panel, which casts no shadow, between metal posts; a solid one is boards", () => {
-  // sauna-pool-garage has FENCE_BOTTOM=OPEN: an open street fence, and board fences on the other sides.
-  const plan = load(readFileSync("examples/sauna-pool-garage.plandl", "utf8"));
+  // An open street fence along edge 1, and board fences on the other edges.
+  const plan = garden("FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD", "SOCKET NAME=House SIZE=[10m,8m] AT=(7m,5m)", "GATE NAME=Front EDGE=1", "PATH FROM=Front TO=House");
   const scene = buildScene(plan);
   const pieces = plan.plot.fence.map((piece, n) => ({ piece, solid: scene.solids.find((solid) => solid.id === `fence:Garden:${n}`) }));
   const open = pieces.filter(({ piece }) => piece.type === "OPEN");
   const solid = pieces.filter(({ piece }) => piece.type === "SOLID");
   assert.ok(open.length >= 2 && solid.length >= 3);
-  assert.ok(open.every(({ piece }) => piece.side === "BOTTOM") && solid.every(({ piece }) => piece.side !== "BOTTOM"));
+  assert.ok(open.every(({ piece }) => piece.edge === 1) && solid.every(({ piece }) => piece.edge !== 1));
   const thickness = (solid) => Math.min(xRange(solid)[1] - xRange(solid)[0], yRange(solid)[1] - yRange(solid)[0]);
   for (const { solid: panel } of open) {
     assert.equal(panel.kind, "railing");
@@ -454,13 +421,14 @@ test("an open fence is see-through: a railing panel, which casts no shadow, betw
   assert.ok([...open, ...solid].every(({ solid: piece }) => piece.bottom === 0 && piece.top === 1200));
 });
 
-test("a site's placed plans: every storey in 3D, moved onto the site, and their sunlit floors in their own coordinates", async () => {
+
+test("a plot's buildings: every storey in 3D, moved onto the plot, and their sunlit floors in their own coordinates", async () => {
   const { hashOf } = await import("@plandl/cli");
   const { resolveSource } = await import("@plandl/core/internal");
   const { sunPatches } = await import("@plandl/3d");
   const { renderSvg } = await import("@plandl/svg");
   const house = readFileSync("examples/two-storey.plandl", "utf8");
-  const source = ["VERSION 1.0", "GRID LINES_X=[5m,40m] LINES_Y=[5m,40m]", `PLAN NAME=House HASH=${hashOf(house)} X=1 Y=1`].join("\n") + "\n";
+  const source = ["VERSION 1.0", "PLOT NAME=Lot POINTS=[(0m,0m),(40m,0m),(40m,40m),(0m,40m)]", `SOCKET NAME=House SIZE=[10m,10m] AT=(5m,5m) HASH=${hashOf(house)}`].join("\n") + "\n";
   const site = resolveSource(source, (hash) => (hash === hashOf(house) ? { source: house, origin: "two-storey.plandl" } : { missing: "here" })).plan;
   assert.deepEqual(site.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
   const placement = site.plans[0];
@@ -473,7 +441,7 @@ test("a site's placed plans: every storey in 3D, moved onto the site, and their 
   const same = moved.find((solid) => solid.id === `House/${first.id}`);
   assert.deepEqual(same.footprint, first.footprint.map((point) => ({ x: point.x + placement.offset.x, y: point.y + placement.offset.y })));
   assert.equal(same.top, first.top);
-  // Summer noon in London: the house's own patches, named after its PLAN line, drawn inside the house.
+  // Summer noon in London: the house's own patches, named after its SOCKET line, drawn inside the house.
   const position = { azimuth: 180, altitude: 60 };
   const patches = sunPatches(site, position);
   const own = sunPatches(placement.plan, position);
@@ -485,20 +453,20 @@ test("a site's placed plans: every storey in 3D, moved onto the site, and their 
   assert.ok(house3d.includes('class="plandl-sunlight"><polygon'), "the patches are drawn in the placed plan's group");
 });
 
-test("a carport's roof, posts and floor cover its ground, flush with the house's outer faces; a balcony's guard stands at its edge", () => {
-  const scene = buildScene(load(readFileSync("examples/carport.plandl", "utf8")));
+test("a carport's roof, posts and floor cover its socket; a balcony's guard stands at its edge", () => {
+  const plan = garden("CARPORT NAME=Carport SIZE=[3.5m,6m] AT=(2m,2m) ENTRANCE=BOTTOM");
+  const scene = buildScene(plan);
   const xs = (solid) => solid.footprint.map((point) => point.x);
   const ys = (solid) => solid.footprint.map((point) => point.y);
-  // The carport's ground runs from 350mm past its open left, bottom and top grid lines to the house wall's outer face.
+  // The carport's roof covers its 3.5 x 6m socket.
   const roof = scene.solids.filter((solid) => solid.kind === "carport-roof");
-  assert.equal(Math.round(totalArea(roof)), 3800 * 7200);
-  assert.deepEqual([Math.min(...roof.flatMap(xs)), Math.max(...roof.flatMap(xs)), Math.min(...roof.flatMap(ys)), Math.max(...roof.flatMap(ys))], [-350, 3450, -350, 6850]);
-  const posts = scene.solids.filter((solid) => /^carport:Carport:post:/.test(solid.id));
-  assert.ok(posts.length === 3 && posts.every((post) => Math.min(...xs(post)) === -350));
-  // The floor: its grid cells, and its ground past them.
-  const floor = scene.solids.filter((solid) => /^slab:0:\d+$/.test(solid.id) && solid.material === "carport");
-  assert.equal(Math.min(...floor.flatMap(xs)), -350);
-  assert.equal(Math.max(...floor.flatMap(ys)), 6850);
+  assert.equal(Math.round(totalArea(roof)), 3500 * 6000);
+  assert.deepEqual([Math.min(...roof.flatMap(xs)), Math.max(...roof.flatMap(xs)), Math.min(...roof.flatMap(ys)), Math.max(...roof.flatMap(ys))], [2000, 5500, 2000, 8000]);
+  const posts = scene.solids.filter((solid) => /^Carport\/carport:Carport:post:/.test(solid.id));
+  assert.ok(posts.length >= 4);
+  // The floor: the socket's ground.
+  const floor = scene.solids.filter((solid) => solid.id.startsWith("Carport/slab:0:") && solid.material === "carport");
+  assert.deepEqual([Math.min(...floor.flatMap(xs)), Math.max(...floor.flatMap(xs)), Math.min(...floor.flatMap(ys)), Math.max(...floor.flatMap(ys))], [2000, 5500, 2000, 8000]);
 
   const balcony = buildScene(load([
     "VERSION 1.0",

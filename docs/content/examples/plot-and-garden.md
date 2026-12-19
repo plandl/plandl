@@ -1,22 +1,24 @@
 ---
 title: Plot, fences and gates
-seoTitle: "Plot, fences, gates and paths round a house"
-description: "A PlanDL plot: the land round a house, a solid fence with an open one to the street, two gates, a walkway to the front door, and trees, bushes and flowers."
+seoTitle: "Plot spec: the land, fences, gates and paths"
+description: "A PlanDL plot spec: a plot of any shape, fences with what lies beyond, a socket the house plugs into, gates and paths routed to its door, trees and plants."
 weight: 16
 images: ["/og/examples/plot-and-garden.png"]
-imageAlt: "PlanDL plan of a fenced plot: a small house with a hall and a living room, a path from a gate in the open street fence to the front door, a side gate, two trees, a hedge of three bushes and a flower bed"
+imageAlt: "PlanDL plot spec: a four-sided plot with a slanting back fence, a small house in its socket, a path from a gate in the open street fence to the front door, a side gate, two trees, two bushes by the path and two flower borders"
 ---
 
-{{< plandl-view name="plot-and-garden" alt="PlanDL plan of a fenced plot: a small house with a hall and a living room, a path from a gate in the open street fence to the front door, a side gate, two trees, a hedge of three bushes and a flower bed" source=true >}}
+{{< plandl-view name="plot-and-garden" alt="PlanDL plot spec: a four-sided plot with a slanting back fence, a small house in its socket, a path from a gate in the open street fence to the front door, a side gate, two trees, two bushes by the path and two flower borders" source=true >}}
 
-**`PLOT NAME=Garden X=[0,4] Y=[0,3]`** is the land the house stands on: a rectangle of grid cells round the house and its terraces. It is not a room. It has no walls, and its area is not in the plan's totals.
+A plot spec is the land, in a file of its own: the house is a plan of its own, `plot-and-garden/house.plandl`, plugged into a socket by its hash. A plot spec has no grid. Everything on it is placed in metres from the plot's bottom left, x to the right and y up.
 
-**Fences.** The plot's edge is a fence, except where a wall of the house stands on it. `FENCE=SOLID`, the default, is close-boarded; `FENCE=OPEN` is rails and pickets you can see through. `FENCE` sets every side and `FENCE_BOTTOM=OPEN` one side, here an open fence to the street and a solid one round the rest. The drawing shows a post every 2.4 m.
+**`PLOT NAME=Garden POINTS=[(0m,0m),(22m,0m),(22m,20m),(0m,23m)]`** lists the plot's corners in order round it: any shape, here one with a slanting back fence. Its edges are numbered from the first corner, so edge 1 runs along the bottom and edge 3 is the slanting back.
 
-**Gates.** `GATE WALL=Garden_BOTTOM OFFSET=4.5m WIDTH=1m` stands in a side of the plot, at `OFFSET` along it, and opens into the plot: one leaf up to 1.5 m wide, a pair above. A fence needs a gate, and `plandl check` says where to add one.
+**Fences.** The whole edge is a fence. `FENCE=SOLID`, the default, is close-boarded; `FENCE=OPEN` is rails and pickets you can see through. `BEYOND` says what lies past it, `ROAD`, `FOOTPATH`, `FIELD`, `FOREST` or `NEIGHBOUR`, drawn as a band outside the fence. `FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD` sets one edge: an open fence to the street.
 
-**Walkways.** `WALKWAY NAME=Path X=[1,2] Y=[0,1]` is a paved path or drive, at least 900 mm across. One must lead from a gate to an entrance door, and a garage door needs a 3 m gate in line with it.
+**The socket.** `SOCKET NAME=House SIZE=[10.7m,7.7m] AT=(5.5m,6m) SURROUND=600mm HASH=...` is where the house goes. `SIZE` stands in for it while nothing is plugged in; plugged in, it takes the house's size and its front door. `SURROUND` paves a path round it.
 
-**Plants** grow on the plot's open land, placed from a side of its fence as furniture is from a wall: `TREE WALL=Garden_TOP OFFSET=2m PADDING=1.5m WIDTH=4m`. Trees and bushes are round, `WIDTH` across; a flower bed is `WIDTH` along the fence and `DEPTH` out from it. Every kind of tree and bush is on the [garden plants](../garden-plants/) page.
+**Gates and paths.** `PATH NAME=Walk FROM=Front TO=House` has no shape of its own: the compiler routes it along X and Y, round what stands in the way, to the house's front door. `GATE NAME=Front EDGE=1` has no `OFFSET`, so it stands where that path meets the fence. Plug in a house with its door elsewhere, and the path and the gate move with it. `GATE NAME=Side EDGE=2 OFFSET=14m` is fixed, 14 m along edge 2.
 
-The [language reference](../../docs/language/#gardens-the-plot-its-fence-gates-and-walkways) has plots, gates and walkways.
+**Plants.** A tree stands where it grows, `AT` the middle of its trunk. Bushes and flowers stand `AT` a point or along something, as furniture stands along a wall: `WALL=Walk_RIGHT` is a side of the path, `WALL=EDGE3` the fence of edge 3, `WALL=House_LEFT` a side of the socket, and each moves with what it stands along. Every kind of tree and bush is on the [garden plants](../garden-plants/) page.
+
+The [language reference](../../docs/language/#plot-specs) has plot specs, sockets, gates and paths.

@@ -1,33 +1,16 @@
 VERSION 1.0
-# A small house with a carport against its left wall. The carport is a TERRACE TYPE=CARPORT: open ground under a
-# roof, with no walls of its own. The house wall carries the roof on that side; posts carry it on the open edges, at
-# the corners and halfway along the 6.5m left edge.
-GRID LINES_X=[3.8m,6m,11m] LINES_Y=[2.6m,6.5m]
-TERRACE NAME=Carport TYPE=CARPORT X=[0,1] Y=[0,2]
-ROOM NAME=Hall TYPE=CIRCULATION X=[1,2] Y=[1,2]
-ROOM NAME=WC TYPE=WC X=[1,2] Y=[0,1]
-ROOM NAME=Living TYPE=LIVING X=[2,3] Y=[1,2]
-ROOM NAME=Kitchen TYPE=KITCHEN X=[2,3] Y=[0,1]
-DOOR BETWEEN=[OUTSIDE,Hall] SIDE=TOP WIDTH=1m AT=END
-# The side door from the carport, at the top end of the hall, clear of the car.
-DOOR BETWEEN=[Carport,Hall] WIDTH=900mm AT=END
-DOOR BETWEEN=[Hall,WC] WIDTH=800mm
-DOOR BETWEEN=[Hall,Living] WIDTH=900mm
-OPENING BETWEEN=[Living,Kitchen] WIDTH=1.6m AT=END
-WINDOW WALL=Living_TOP OFFSET=1.5m WIDTH=2m
-WINDOW WALL=Living_RIGHT OFFSET=1m WIDTH=1.6m
-WINDOW WALL=Kitchen_BOTTOM OFFSET=1.8m WIDTH=1.2m
-WINDOW WALL=WC_BOTTOM OFFSET=1.2m WIDTH=600mm
-# The car parks nose to the top edge, 700mm in, so there is room to walk round its nose, and drives in from below.
-# In the middle of the 3.8m carport, 1m from its left edge and the house wall, it keeps 700mm beside each side for the
-# doors, clear of the posts and the wall.
-CAR WALL=Carport_TOP OFFSET=1m PADDING=700mm WIDTH=1800mm
-SINK WALL=Kitchen_BOTTOM OFFSET=600mm WIDTH=800mm
-OVEN WALL=Kitchen_BOTTOM OFFSET=3.1m WIDTH=600mm
-FRIDGE WALL=Kitchen_RIGHT OFFSET=0mm WIDTH=700mm
-CABINET WALL=Kitchen_BOTTOM OFFSET=1.4m WIDTH=1.7m
-SOFA WALL=Living_TOP OFFSET=1.2m WIDTH=2.2m
-TV_STAND WALL=Living_BOTTOM OFFSET=1.5m WIDTH=1.6m
-# A squat toilet: a pan set in the floor, its hood toward the wall, with 800mm clear round it to squat.
-TOILET WALL=WC_RIGHT OFFSET=1m WIDTH=450mm TYPE=SQUAT
-SINK WALL=WC_BOTTOM OFFSET=300mm WIDTH=500mm DEPTH=400mm
+# A small house with a carport beside it, on a plot with the road along its top. The carport stands on the plot, not
+# in the house: a CARPORT line, a roof on posts over its SIZE, open on every side, where one car parks nose to the
+# side away from ENTRANCE. It is placed FROM the house's top-left corner, so it stays beside the house whatever house
+# is plugged in, and a drive 3m wide is routed to it from a gate as wide.
+PLOT NAME=Lot POINTS=[(0m,0m),(18m,0m),(18m,16m),(0m,16m)] BEYOND=NEIGHBOUR
+FENCE EDGE=3 TYPE=OPEN BEYOND=ROAD
+SOCKET NAME=House SIZE=[7.9m,7.2m] AT=(7m,3m) SURROUND=600mm HASH=28qwfNWQWjKtdtcEuSqmzLnE9MBEB1ojFqkRBacqAcyr
+# ANCHOR=TOP_RIGHT puts the carport's top-right corner AT 1m left of the house's top-left corner: a roof 3.5m wide
+# and 6m deep, which the car drives into from the top, the road's side. One car needs at least 3 x 5.5m.
+CARPORT NAME=Carport SIZE=[3.5m,6m] FROM=House_TOP_LEFT ANCHOR=TOP_RIGHT AT=(-1m,0m) ENTRANCE=TOP
+GATE NAME=Drive EDGE=3 WIDTH=3.5m
+GATE NAME=Front EDGE=3 WIDTH=1m
+PATH NAME=Driveway FROM=Drive TO=Carport WIDTH=3m
+PATH NAME=Walk FROM=Front TO=House
+TREE AT=(16.2m,3.5m) WIDTH=3m TYPE=FRUIT

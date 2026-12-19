@@ -79,6 +79,8 @@ test("turned and mirrored, a warning's place is where the turned plan has it", (
   for (const [code, source] of Object.entries(PLACED)) {
     // Turning a plan writes its INFER values again, so none is wrong there.
     if (code === "INFER_MISMATCH") continue;
+    // A plot spec is not turned: its corners are the land's.
+    if (source.includes("\nPLOT ")) continue;
     const plan = resolve(source);
     for (const [rotate, mirror] of [[90, false], [180, false], [0, true], [270, true]]) {
       const turned = resolve(orientSource(source, rotate / 90, mirror));

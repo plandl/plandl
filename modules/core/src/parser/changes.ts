@@ -1,5 +1,5 @@
 import { didYouMean } from "../names.js";
-import type { Diagnostic, ParameterValue, Scalar } from "../types.js";
+import type { Diagnostic, ParameterValue, PointValue, Scalar } from "../types.js";
 import { COMMANDS, parseLine, readLineWords } from "./parser.js";
 
 // Changesets: a few lines that change a plan, instead of the whole plan written again. An agent writes them as plain
@@ -9,10 +9,11 @@ import { COMMANDS, parseLine, readLineWords } from "./parser.js";
 //   REPLACE DOOR BETWEEN=[Hall,Bath]            removes the line it picks out and puts the lines after it in its place
 //   DOOR BETWEEN=[Hall,Bath] WIDTH=900mm AT=END
 //   APPEND IN=Upper                             adds the lines after it at the end of storey Upper (or after the last
-//   WINDOW WALL=Study_TOP OFFSET=1m WIDTH=1m    line about a room or the plot, when IN names one)
+//   WINDOW WALL=Study_TOP OFFSET=1m WIDTH=1m    line about a room, when IN names one)
 //
 // A plan line with no APPEND above it is added where it belongs: after the last line about the room it names, on that
-// room's storey. Lines are picked out by what they say, never by their number, and every DELETE and REPLACE must pick
+// room's storey. A plot spec (a file that starts with PLOT) is changed the same way: its sockets, carports, pools,
+// paths and gates are what IN= and a line's WALL, FROM and TO name, and IN= the plot is its end. Lines are picked out by what they say, never by their number, and every DELETE and REPLACE must pick
 // out exactly one line of the plan as given; the changes all apply, or none does. The plan's other lines are kept as
 // written, comments and all.
 
@@ -34,13 +35,17 @@ export interface ChangesResult {
 }
 
 /** Lines that apply to every storey, so they go above the first STOREY line. */
-const GLOBAL_COMMANDS = new Set(["VERSION", "GRID", "GRIDLINE", "DEFAULT", "BEARING", "PLAN", "GROUP"]);
-/** Lines whose NAME names a space (or the plot): what IN= and the other lines' WALL and BETWEEN name. */
-const NAMED_SPACES = new Set(["ROOM", "TERRACE", "STAIR", "VOID", "PLOT", "WALKWAY"]);
+const GLOBAL_COMMANDS = new Set(["VERSION", "GRID", "GRIDLINE", "DEFAULT", "BEARING", "GROUP"]);
+/** Lines whose NAME names a space: what IN= and the other lines' WALL and BETWEEN name. */
+const NAMED_SPACES = new Set(["ROOM", "TERRACE", "STAIR", "VOID"]);
+/** In a plot spec, the lines whose NAME the others name: in WALL (House_LEFT, Walk_RIGHT), FROM and TO. */
+const NAMED_PLOT_PLACES = new Set(["PLOT", "SOCKET", "CARPORT", "POOL", "PATH", "GATE"]);
 /** Parameters that name spaces, and those that name walls (Name_SIDE). */
 const SPACE_LISTS = ["BETWEEN", "MERGE", "COVERS", "OVER"];
 const WALL_LISTS = ["WALL", "GABLES"];
 const WALL_SIDE = /_(?:TOP|BOTTOM|LEFT|RIGHT|DIAGONAL)$/;
+/** A socket's corner, as FROM names it in a plot spec: House_TOP_LEFT. */
+const CORNER = /_(?:BOTTOM_LEFT|BOTTOM_RIGHT|TOP_LEFT|TOP_RIGHT)$/;
 /** Parameters worth naming first when two lines must be told apart. */
 const TELLING = ["NAME", "OPTION", "WALL", "OFFSET", "BETWEEN", "AT", "SIDE", "X", "Y", "OVER", "WIDTH"];
 
@@ -68,25 +73,40 @@ function measure(value: Scalar): { value: number; area: boolean } {
   return { value: value.value * factor, area: value.unit === "sqm" };
 }
 
-function sameValue(a: string | Scalar, b: string | Scalar): boolean {
+function isPoint(value: string | Scalar | PointValue): value is PointValue {
+  return typeof value === "object" && "x" in value;
+}
+
+function sameValue(a: string | Scalar | PointValue, b: string | Scalar | PointValue): boolean {
   if (typeof a === "string" || typeof b === "string") return a === b;
+  if (isPoint(a) || isPoint(b)) return isPoint(a) && isPoint(b) && sameValue(a.x, b.x) && sameValue(a.y, b.y);
   const [x, y] = [measure(a), measure(b)];
   return x.area === y.area && Math.abs(x.value - y.value) < 1e-6;
 }
 
 /** Whether a line's value is the one a DELETE or REPLACE wrote. BETWEEN matches in either order. */
 function sameParameter(field: string, line: ParameterValue, wanted: ParameterValue): boolean {
-  const list = (value: ParameterValue): Array<string | Scalar> => (Array.isArray(value) ? value : [value]);
+  const list = (value: ParameterValue): Array<string | Scalar | PointValue> => (Array.isArray(value) ? value : [value]);
   const [have, want] = [list(line), list(wanted)];
   if (have.length !== want.length) return false;
   if (have.every((value, index) => sameValue(value, want[index]!))) return true;
   return field === "BETWEEN" && have.length === 2 && sameValue(have[0]!, want[1]!) && sameValue(have[1]!, want[0]!);
 }
 
-/** The names a line's parameters refer to: spaces in BETWEEN and the like, and the space of each wall it names. */
-function references(fields: Record<string, ParameterValue>): string[] {
+/**
+ * The names a line's parameters refer to: spaces in BETWEEN and the like, and the space of each wall it names. In a
+ * plot spec, the socket or path whose side WALL names, the socket whose corner FROM names, the gates and sockets a
+ * PATH runs between, and the plot for a fence edge (WALL=EDGE3, FENCE EDGE=3).
+ */
+function references(fields: Record<string, ParameterValue>, plot?: string): string[] {
   const names: string[] = [];
   const strings = (value: ParameterValue | undefined): string[] => (value === undefined ? [] : (Array.isArray(value) ? value : [value]).filter((entry): entry is string => typeof entry === "string"));
+  if (plot !== undefined) {
+    for (const wall of strings(fields.WALL)) names.push(/^EDGE\d+$/.test(wall) ? plot : wall.replace(WALL_SIDE, ""));
+    for (const field of ["FROM", "TO"]) names.push(...strings(fields[field]).map((name) => name.replace(CORNER, "")));
+    if (fields.EDGE !== undefined) names.push(plot);
+    return names;
+  }
   for (const field of SPACE_LISTS) names.push(...strings(fields[field]).filter((name) => name !== "OUTSIDE"));
   for (const field of WALL_LISTS) names.push(...strings(fields[field]).filter((wall) => WALL_SIDE.test(wall)).map((wall) => wall.replace(WALL_SIDE, "")));
   return names;
@@ -122,12 +142,20 @@ export function applyChanges(base: string, changes: string): ChangesResult {
     lines.push({ text, ...(keyword && !text.trimStart().startsWith("#") ? { keyword } : {}), fields: read?.fields ?? {}, section });
   }
 
+  // A plot spec starts with PLOT: its sockets, paths and gates are named as a plan's spaces are.
+  const first = lines.find((line) => line.keyword !== undefined && line.keyword !== "VERSION");
+  const plotName = first?.keyword === "PLOT" ? (typeof first.fields.NAME === "string" ? first.fields.NAME : "") : undefined;
+  const named = plotName !== undefined ? NAMED_PLOT_PLACES : NAMED_SPACES;
+  const refs = (fields: Record<string, ParameterValue>): string[] => references(fields, plotName);
+  /** What IN= may name, for messages. */
+  const places = plotName !== undefined ? "the plot or a socket, carport, pool, path or gate of the plot spec" : "storey or room of the plan";
+
   // The plan's spaces by NAME, with their storey, and what each merges: a piece on a merged part's wall is in the room.
   const spaces = new Map<string, number>();
   const merged = new Map<string, string[]>();
   for (const line of lines) {
     const name = line.fields.NAME;
-    if (!line.keyword || !NAMED_SPACES.has(line.keyword) || typeof name !== "string") continue;
+    if (!line.keyword || !named.has(line.keyword) || typeof name !== "string") continue;
     spaces.set(name, line.section);
     const parts = line.fields.MERGE;
     if (Array.isArray(parts)) merged.set(name, parts.filter((part): part is string => typeof part === "string"));
@@ -139,7 +167,7 @@ export function applyChanges(base: string, changes: string): ChangesResult {
   };
   /** Whether the line is about the space: the space's own line, or one naming it or one of its merged parts. */
   const about = (line: PlanLine, names: Set<string>): boolean =>
-    (line.keyword !== undefined && NAMED_SPACES.has(line.keyword) && names.has(line.fields.NAME as string)) || references(line.fields).some((name) => names.has(name));
+    (line.keyword !== undefined && named.has(line.keyword) && names.has(line.fields.NAME as string)) || refs(line.fields).some((name) => names.has(name));
   const defined = (index: number): boolean => lines[index]!.keyword !== undefined;
   /** The last line with a command up to the end of a section: its own last, or the last before it when it has none. */
   const sectionEnd = (wanted: number): number => {
@@ -152,6 +180,8 @@ export function applyChanges(base: string, changes: string): ChangesResult {
   };
   /** After the last line about a space, on its storey. */
   const afterSpace = (name: string): number => {
+    // Every line of a plot spec is about its plot: IN= the plot is its end.
+    if (name === plotName) return sectionEnd(0);
     const names = inRoom(name);
     const at = spaces.get(name)!;
     let last = sectionEnd(at);
@@ -188,14 +218,17 @@ export function applyChanges(base: string, changes: string): ChangesResult {
     let candidates = [...lines.keys()].filter((index) => lines[index]!.keyword === keyword);
     if (inValue !== undefined) {
       if (typeof inValue !== "string") {
-        error("CHANGE_SYNTAX", `IN takes one name: a storey, a room or the plot, such as IN=Bedroom.`, lineNumber);
+        error("CHANGE_SYNTAX", plotName !== undefined ? "IN takes one name: the plot, or a socket, carport, pool, path or gate, such as IN=House." : "IN takes one name: a storey or a room, such as IN=Bedroom.", lineNumber);
         return undefined;
       }
       const storey = storeys.find((entry) => entry.name === inValue);
       if (storey && keyword !== "STOREY") candidates = candidates.filter((index) => lines[index]!.section === storey.section);
+      else if (inValue === plotName) {
+        // Every line of a plot spec is on its plot.
+      }
       else if (spaces.has(inValue)) candidates = candidates.filter((index) => about(lines[index]!, inRoom(inValue)));
       else {
-        error("CHANGE_NOT_FOUND", `IN=${inValue} names no storey, room or plot of the plan.${didYouMean(inValue, [...spaces.keys(), ...storeys.map((entry) => entry.name)])}`, lineNumber);
+        error("CHANGE_NOT_FOUND", `IN=${inValue} names no ${places}.${didYouMean(inValue, [...spaces.keys(), ...storeys.map((entry) => entry.name)])}`, lineNumber);
         return undefined;
       }
     }
@@ -268,12 +301,12 @@ export function applyChanges(base: string, changes: string): ChangesResult {
         const { IN: target, ...rest } = read!.fields;
         mode = { kind: "add", directive: lineNumber, count: 0 };
         if (read!.words.length > 1 || Object.keys(rest).length > 0) {
-          error("CHANGE_SYNTAX", "APPEND takes only IN, the storey, room or plot to add to, such as APPEND IN=Upper; the lines to add go on the lines below it.", lineNumber);
+          error("CHANGE_SYNTAX", plotName !== undefined ? "APPEND takes only IN, the plot or the socket, path or gate to add to, such as APPEND IN=House; the lines to add go on the lines below it." : "APPEND takes only IN, the storey or room to add to, such as APPEND IN=Upper; the lines to add go on the lines below it.", lineNumber);
         } else if (target !== undefined) {
           const storey = typeof target === "string" ? storeys.find((entry) => entry.name === target) : undefined;
           if (storey) mode.after = sectionEnd(storey.section);
           else if (typeof target === "string" && spaces.has(target)) mode.after = afterSpace(target);
-          else error("CHANGE_NOT_FOUND", `APPEND IN=${typeof target === "string" ? target : "[...]"} names no storey, room or plot of the plan.${typeof target === "string" ? didYouMean(target, [...spaces.keys(), ...storeys.map((entry) => entry.name)]) : ""}${storeys.length > 0 ? ` Its storeys: ${storeyList()}.` : ""}`, lineNumber);
+          else error("CHANGE_NOT_FOUND", `APPEND IN=${typeof target === "string" ? target : "[...]"} names no ${places}.${typeof target === "string" ? didYouMean(target, [...spaces.keys(), ...storeys.map((entry) => entry.name)]) : ""}${storeys.length > 0 ? ` Its storeys: ${storeyList()}.` : ""}`, lineNumber);
         }
         continue;
       }
@@ -298,7 +331,7 @@ export function applyChanges(base: string, changes: string): ChangesResult {
     if (diagnostics.length > before) continue;
     const text = raw.trim();
     const keyword = read ? keywordOf(read.words) : undefined;
-    const definition = parseLine(text, lineNumber, diagnostics);
+    const definition = parseLine(text, lineNumber, diagnostics, plotName !== undefined);
     if (!definition || !read || !keyword) continue;
     let after: number | undefined;
     let phase: 0 | 1 = 1;
@@ -311,19 +344,18 @@ export function applyChanges(base: string, changes: string): ChangesResult {
     else if (keyword === "GRIDLINE") after = [...lines.keys()].filter((index) => lines[index]!.keyword === "GRID" || lines[index]!.keyword === "GRIDLINE").at(-1) ?? sectionEnd(0);
     else if (GLOBAL_COMMANDS.has(keyword)) after = sectionEnd(0);
     else {
-      const named = references(read.fields).find((name) => spaces.has(name) || addedSpaces.has(name));
+      const target = refs(read.fields).find((name) => name !== plotName && (spaces.has(name) || addedSpaces.has(name)));
       // A line of an option goes with the option's other lines, on the storey of the room it names.
       const option = read.fields.OPTION;
-      const storey = named === undefined ? undefined : spaces.has(named) ? spaces.get(named) : lines[addedSpaces.get(named)!]?.section ?? 0;
+      const storey = target === undefined ? undefined : spaces.has(target) ? spaces.get(target) : lines[addedSpaces.get(target)!]?.section ?? 0;
       const sameOption = option === undefined ? [] : [...lines.keys()].filter((index) => {
         const theirs = lines[index]!.fields.OPTION;
         return theirs !== undefined && sameParameter("OPTION", theirs, option) && (storey === undefined || lines[index]!.section === storey);
       });
-      if (sameOption.length > 0 && (named === undefined || spaces.has(named))) after = sameOption.at(-1)!;
-      else if (named !== undefined) after = spaces.has(named) ? afterSpace(named) : addedSpaces.get(named)!;
+      if (sameOption.length > 0 && (target === undefined || spaces.has(target))) after = sameOption.at(-1)!;
+      else if (target !== undefined) after = spaces.has(target) ? afterSpace(target) : addedSpaces.get(target)!;
       else if (storeys.length === 0) after = sectionEnd(0);
       else if (storeys.length === 1) after = sectionEnd(storeys[0]!.section);
-      else if (keyword === "PLOT" || keyword === "WALKWAY") after = sectionEnd((storeys.find((storey) => !storey.basement) ?? storeys[0]!).section);
       else {
         error("CHANGE_WHERE", `${shown(text)} names no room of the plan, so it does not say which storey it goes on. Write APPEND IN=<storey> on the line above it; the plan's storeys are ${storeyList()}.`, lineNumber);
         continue;
@@ -331,7 +363,7 @@ export function applyChanges(base: string, changes: string): ChangesResult {
     }
     insertions.push({ after, phase, text, from: lineNumber });
     const name = read.fields.NAME;
-    if (NAMED_SPACES.has(keyword) && typeof name === "string") addedSpaces.set(name, after);
+    if (named.has(keyword) && typeof name === "string") addedSpaces.set(name, after);
   }
   close();
 
@@ -363,7 +395,7 @@ export function applyChanges(base: string, changes: string): ChangesResult {
 
 /** A parameter's value written as a plan writes it. */
 function formatValue(value: ParameterValue): string {
-  const one = (entry: string | Scalar): string => (typeof entry === "string" ? (/^[A-Za-z_][A-Za-z0-9_-]*$/.test(entry) ? entry : JSON.stringify(entry)) : entry.raw);
+  const one = (entry: string | Scalar | PointValue): string => (typeof entry === "string" ? (/^[A-Za-z_][A-Za-z0-9_-]*$/.test(entry) ? entry : JSON.stringify(entry)) : isPoint(entry) ? `(${entry.x.raw},${entry.y.raw})` : entry.raw);
   return Array.isArray(value) ? `[${value.map(one).join(",")}]` : one(value);
 }
 

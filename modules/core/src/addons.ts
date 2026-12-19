@@ -47,7 +47,7 @@ import {
   WELL_PROJECTION
 } from "./defaults.js";
 import { BASEMENT_WINDOW_SILL, SLAB_THICKNESS, TREE_FORMS } from "./heights.js";
-import { BUSH_TYPES, TREE_TYPES, type DOOR_TYPES, type FurnitureType, type RoomType } from "./types.js";
+import { BEYOND_TYPES, BUSH_TYPES, FENCE_TYPES, TREE_TYPES, type DOOR_TYPES, type FurnitureType, type RoomType } from "./types.js";
 
 // PlanDL's add-ons: the features an ordinary home does without, kept out of the main specification (spec.txt and
 // guide.txt) and published as a specification of their own, addons.txt. The compiler reads them like any other line.
@@ -57,7 +57,7 @@ import { BUSH_TYPES, TREE_TYPES, type DOOR_TYPES, type FurnitureType, type RoomT
 // leaves its types out of the main specification's lists. To add one, add an entry here, give its warnings its id in
 // WARNINGS (analyze.ts), and name it in a section of SPEC_SECTIONS (spec.ts).
 
-export type AddonId = "basements" | "roofs" | "coveredTerraces" | "fireplaces" | "cars" | "pools" | "gardens" | "sites" | "options";
+export type AddonId = "basements" | "roofs" | "coveredTerraces" | "fireplaces" | "cars" | "plots" | "sockets" | "options";
 
 export interface Addon {
   readonly heading: string;
@@ -74,7 +74,7 @@ export interface Addon {
 }
 
 const m = (value: number): string => `${Number((value / 1000).toFixed(2))}m`;
-const outdoorFurniture = GARDEN_FURNITURE.filter((type) => !GARDEN_PLANTS.includes(type)).join(", ");
+const outdoorFurniture = GARDEN_FURNITURE.filter((type) => !GARDEN_PLANTS.includes(type) && type !== "POOL").join(", ");
 
 export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   basements: {
@@ -101,7 +101,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   sill, which is ${BASEMENT_WINDOW_SILL}mm up in a basement (a TALL window's is the floor), so a basement of HEIGHT=2.7m has wells
   2.7 - ${SLAB_THICKNESS / 1000} - ${BASEMENT_WINDOW_SILL / 1000} = 1.35m deep. Deeper than ${m(WELL_MAX_DEPTH)} is WINDOW_WELL_TOO_DEEP: make the basement lower.
 - A well must be out in the open: under a room or stair of the storey above it is BASEMENT_WINDOW_UNDER_HOUSE, and
-  where it runs into a terrace, carport or walkway of the ground storey, another well or the plot's fence it is
+  where it runs into a terrace of the ground storey or another well it is
   WINDOW_WELL_BLOCKED. Both say where the well lies; move the window along its wall or to another.
 - A LIVING, KITCHEN, DINING, BEDROOM or OFFICE room in a basement still needs a window (NO_WINDOW); a bedroom's, with
   its well, is also the way out in a fire. A room on a deeper basement gets no daylight: make it a store or a utility.
@@ -161,8 +161,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     ROOF TYPE=GABLE PITCH=30 COVERS=[Terrace,Porch]
   Each is a terrace on the ROOF line's storey (UNKNOWN_ROOF_TERRACE, WRONG_STOREY), without a ROOF OVER (DUPLICATE_ROOF),
   and beside a room this roof covers, or beside another terrace in COVERS that is (ROOF_TERRACE_APART). Where the storey
-  above stands over part of it, the roof covers the rest; all of it is ROOF_NOTHING_TO_COVER. A carport may be listed:
-  the house's roof takes the place of its flat one.
+  above stands over part of it, the roof covers the rest; all of it is ROOF_NOTHING_TO_COVER.
 - Both leave the terrace outdoor ground, not part of the net area, and cover every terrace merged with the one named.
 - ROOF OVER=Terrace is not the storey's roof but a roof on posts over a TERRACE: a veranda, a covered patio, a porch.
   OVER names a terrace on the line's own storey (UNKNOWN_ROOF_TERRACE, WRONG_STOREY); it covers the terrace
@@ -233,164 +232,155 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   },
 
   cars: {
-    heading: "CARPORTS, GARAGES AND CARS",
+    heading: "GARAGES AND CARS",
     lines: [
-      "TERRACE ... TYPE=CARPORT",
       "ROOM ... TYPE=GARAGE",
       "DOOR ... TYPE=SECTIONAL|ROLLER|TILT   (a garage door: no LEAVES, HINGE, SLIDE, OPENING or GLASS)",
       "CAR WALL=Name_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length] [CLEARANCE=length]"
     ],
-    text: `- TERRACE ... TYPE=CARPORT is a carport: open ground under a roof on posts, with no walls of its own. It is a terrace
-  in every other way: edges named Carport_TOP and so on, MERGE (with carports only), doors and openings to the house,
-  outdoor ground on the first storey (a door from it is an entrance), and no part of the net area.
-    TERRACE NAME=Carport TYPE=CARPORT X=[0,1] Y=[0,2]
-    DOOR BETWEEN=[Carport,Hall] WIDTH=900mm AT=END
-    CAR WALL=Carport_TOP OFFSET=1m PADDING=700mm WIDTH=1800mm
-- Its roof covers its ground (see WALLS) and stands on ${CARPORT_POST}mm posts inside the ground's open edges: one at each end of an open edge, except where a wall of the
-  building meets it and carries the roof, and more between them so no span is over ${CARPORT_POST_SPACING / 1000}m. COLUMNs on an edge replace its posts, as under a ROOF OVER. Drawings show the open
-  edges dashed (the roof's edge overhead) and the posts. A post in a clearance or under furniture is CLEARANCE_BLOCKED
-  or FURNITURE_OVERLAP.
-- A carport needs at least ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m inside for one car, measured on its ground (CARPORT_TOO_SMALL), an edge to the outside with
-  ${CARPORT_MIN_ENTRY}mm clear between posts to drive in (CARPORT_NO_ENTRY), and the first storey (CARPORT_NOT_ON_GROUND).
-- ROOM ... TYPE=GARAGE is a garage: a room with walls where a CAR parks (as in a carport), entered by a garage door. It
-  needs at least ${GARAGE_MIN_SIZE.narrow / 1000} x ${GARAGE_MIN_SIZE.long / 1000}m inside for one car (ROOM_TOO_SMALL) and a garage door to the outside (GARAGE_NO_DOOR).
+    text: `- ROOM ... TYPE=GARAGE is a garage: a room with walls, built into the house, where a CAR parks, entered by a garage
+  door. It needs at least ${GARAGE_MIN_SIZE.narrow / 1000} x ${GARAGE_MIN_SIZE.long / 1000}m inside for one car (ROOM_TOO_SMALL) and a garage door to the outside (GARAGE_NO_DOOR).
+  A carport is no part of a building: it stands on the plot, a CARPORT line of the plot spec (see SOCKETS).
 - DOOR ... TYPE=SECTIONAL|ROLLER|TILT is a garage door. It opens overhead, so it has no HINGE, OPENING or swing:
   drawings show the shut door on the inside face and, dashed, where it lies open. A car may stand in its landing. It is
-  at least ${GARAGE_DOOR_MIN_WIDTH}mm wide for one car, 4800mm for two (GARAGE_DOOR_TOO_NARROW), and joins a GARAGE or carport to the
+  at least ${GARAGE_DOOR_MIN_WIDTH}mm wide for one car, 4800mm for two (GARAGE_DOOR_TOO_NARROW), and joins a GARAGE to the
   outside or a terrace (GARAGE_DOOR_MISPLACED).
     DOOR BETWEEN=[OUTSIDE,Garage] SIDE=BOTTOM WIDTH=2500mm AT=CENTER TYPE=SECTIONAL
-- CAR is a car seen from above, parked nose to its wall in a carport or a garage (anywhere else is MISPLACED_FIXTURE):
-  WIDTH is its width without mirrors (1800mm), DEPTH its length. It drives in from the side away from the wall. Give it
-  PADDING for the walk across its nose; against a house wall it counts from the wall's outer face.
+- CAR is a car seen from above, parked nose to its wall in a garage (anywhere else is MISPLACED_FIXTURE): WIDTH is its
+  width without mirrors (1800mm), DEPTH its length. It drives in from the side away from the wall. Give it PADDING for
+  the walk across its nose.
+    CAR WALL=Garage_TOP OFFSET=1m PADDING=700mm WIDTH=1800mm
 - A CAR keeps ${FURNITURE_CLEARANCES.CAR.depth}mm across its nose and ${FURNITURE_CLEARANCES.CAR.depth}mm beside its doors: along each long side from ${CAR_DOOR_SPAN.from * 100}% to ${CAR_DOOR_SPAN.to * 100}% of
-  its length back from the nose. These strips do not meet round its corners. Carport posts may not stand in them.
-- A carport's AREA is its ground's, as a terrace's, and OUTER_DIMENSIONS leaves it out.`,
+  its length back from the nose. These strips do not meet round its corners.`,
     furniture: ["CAR"],
     roomTypes: ["GARAGE"],
     doorTypes: ["SECTIONAL", "ROLLER", "TILT"],
-    sources: [`Carports: ${CARPORT_SOURCE}`, `Garages: ${GARAGE_SOURCE}`]
+    sources: [`Garages: ${GARAGE_SOURCE}`]
   },
 
-  pools: {
-    heading: "POOLS",
+  plots: {
+    heading: "PLOT SPECS: THE LAND, ITS FENCE, PATHS AND GARDEN",
     lines: [
-      "POOL WALL=Name_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length] [STEPS=START|END] [CLEARANCE=length]"
+      `PLOT NAME=name [LABEL="text"] POINTS=[(x,y),(x,y),(x,y),...] [FENCE=${FENCE_TYPES.join("|")}] [BEYOND=${BEYOND_TYPES.join("|")}]`,
+      `FENCE EDGE=n [TYPE=${FENCE_TYPES.join("|")}] [BEYOND=${BEYOND_TYPES.join("|")}]`,
+      "GATE NAME=name EDGE=n [WIDTH=length] [OFFSET=length]",
+      "PATH [NAME=name] FROM=GateOrSocket TO=GateOrSocket [WIDTH=length]",
+      `TREE AT=(x,y) WIDTH=length [TYPE=${TREE_TYPES.join("|")}]   (round: no DEPTH)`,
+      `BUSH AT=(x,y)|WALL=Where OFFSET=length [PADDING=length] WIDTH=length [TYPE=${BUSH_TYPES.join("|")}]`,
+      "FLOWERS AT=(x,y)|WALL=Where OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length]",
+      "BARBECUE|LOUNGER|TABLE|BENCH AT=(x,y)|WALL=Where OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length]",
+      "BARBECUE WALL=TerraceName_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length] [CLEARANCE=length]   (in a building, on a terrace)"
     ],
-    text: `- POOL is a swimming pool, placed like furniture: WIDTH along its wall, DEPTH out from it (the water). Outdoors it
-  stands on a TERRACE, indoors in a ROOM without TYPE (a pool hall). It may stand against a wall; give it PADDING for a
-  deck behind. STEPS=START|END draws entry steps across that end; without STEPS it has a ladder.
-    POOL WALL=Terrace_TOP OFFSET=3m PADDING=1.2m WIDTH=8m DEPTH=4m STEPS=START
-- It keeps a ${POOL_DECK}mm deck clear on its front and both ends, nothing behind. In a typed room or a carport it is
-  MISPLACED_FIXTURE. Outdoors, terraces and walkways reach ${POOL_DECK}mm past it on every side not against a wall, so its
-  edge can be walked round and nobody steps onto grass: on the lawn, or at the edge of its terrace, it is POOL_NO_SURROUND.`,
-    furniture: ["POOL"],
-    sources: [`Pools: ${POOL_SOURCE}`]
-  },
-
-  gardens: {
-    heading: "PLOTS AND GARDENS",
-    lines: [
-      `PLOT NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] [FENCE=SOLID|OPEN] [FENCE_TOP|FENCE_BOTTOM|FENCE_LEFT|FENCE_RIGHT=SOLID|OPEN]`,
-      "GATE WALL=PlotName_SIDE OFFSET=length WIDTH=length",
-      "WALKWAY [NAME=name] X=[start_index,end_index] Y=[start_index,end_index]",
-      "TREE|BUSH WALL=PlotName_SIDE OFFSET=length [PADDING=length] WIDTH=length   (round: no DEPTH)",
-      `TREE ... [TYPE=${TREE_TYPES.join("|")}]`,
-      `BUSH ... [TYPE=${BUSH_TYPES.join("|")}]`,
-      "FLOWERS WALL=PlotName_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length]",
-      "BARBECUE WALL=Name_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length] [CLEARANCE=length]"
-    ],
-    text: `- PLOT is the land the house stands on, a rectangle of grid cells round the house and its terraces (OUTSIDE_PLOT
-  otherwise, which gives the ranges to write). It is not a space: it has no walls and no area in the totals. Its edge is
-  a fence, except where a wall of the house stands on the edge (the boundary there). GRID's INFER OUTER_DIMENSIONS and
-  the rest measure the house only, not the plot. A plan has one PLOT, on its first storey, with its GATEs
-  and WALKWAYs (PLOT_NOT_ON_FIRST_STOREY).
-    GRID LINES_X=[3m,9m,12m] LINES_Y=[6m,10m,13m,20m]
-    PLOT NAME=Garden X=[0,3] Y=[0,4]
-    ROOM NAME=House X=[1,2] Y=[1,2]
-- The plot's sides are named like a room's walls, Garden_TOP and so on, OFFSET from the low end. GATE stands in the
-  fence (GATE_OUTSIDE_FENCE past its end, GATE_IN_WALL where the house is the boundary). Drawings show the fence with
-  posts every ${FENCE_POST_SPACING / 1000}m and each gate open into the plot, two leaves above 1.5m.
-    GATE WALL=Garden_BOTTOM OFFSET=5m WIDTH=1m
-- A fence needs a gate (PLOT_NO_GATE); a walkway (or terrace) leads from a gate to an entrance door (PLOT_NO_WALKWAY);
-  a garage door or carport to the outside has a gate in line with it on the same side, at least ${DRIVEWAY_GATE_MIN_WIDTH}mm wide
-  (PLOT_NO_DRIVEWAY); a carport or garage has a door to a room of the house, or paving from it to a house door
-  (CARPORT_NO_WAY_IN). Each says what to add.
-- FENCE=SOLID (the default) is a close-boarded fence; FENCE=OPEN a see-through one of rails, pickets or mesh, drawn as
-  a thin rail with pickets and see-through in 3D. FENCE sets every side; FENCE_BOTTOM=OPEN and the like set one side,
-  such as an open fence to the street and a solid one round the back garden.
-    PLOT NAME=Garden X=[0,3] Y=[0,4] FENCE_BOTTOM=OPEN
-- WALKWAY is a paved path or drive: grid cells on the plot, off the house and its terraces (WALKWAY_OVERLAP). NAME is
-  optional. It is at least ${WALKWAY_MIN_WIDTH}mm across (WALKWAY_TOO_NARROW) and has no furniture or tree trunk on it
-  (WALKWAY_BLOCKED).
-    WALKWAY NAME=Path X=[1,2] Y=[0,1]
-- Walkways keep to their grid lines. A terrace's ground (see WALLS) stops at the grid line where a walkway lies beyond
-  its edge, and at the plot's fence.
-- TREE, BUSH and FLOWERS grow on the plot, placed from its fence: WALL=Garden_TOP OFFSET=1m PADDING=1m. They stand on
-  open land or a walkway, never on the house or a terrace (FURNITURE_OUTSIDE_ROOM, which gives the PADDING to write).
-  On the plot stand only plants and furniture made for outdoors: ${outdoorFurniture}; anything else there
-  is MISPLACED_FIXTURE, and so is a TREE, BUSH or FLOWERS on a TERRACE, in a ROOM, or with no PLOT.
-- TREE and BUSH are round: WIDTH is how far they spread (a tree's crown), and they take no DEPTH. The whole crown stays
-  on the plot. Only a tree's ${TREE_TRUNK}mm trunk, at the middle, stands on the ground: furniture may stand under its crown,
-  but not on its trunk (FURNITURE_OVERLAP). Trees are drawn last, over the rest.
-    TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m
-    BUSH WALL=Garden_RIGHT OFFSET=15m PADDING=300mm WIDTH=1m
-- TYPE says what kind of tree or bush it is; DECIDUOUS, the default, is a broadleaf that drops its leaves (oak, maple,
-  rowan). A tree is CONIFER (pine, spruce, fir: evergreen needles, a narrow cone), BIRCH (a white trunk, a light high
-  crown), FRUIT (apple, pear, cherry: low and spreading, blossom in spring, fruit in late summer) or PALM (a bare trunk,
-  fronds at the top). A bush is EVERGREEN (box, holly, laurel: in leaf all year) or FLOWERING (lilac, hydrangea, rose).
-  Each is drawn as its kind, and in 3D stands its own height: ${TREE_TYPES.map((type) => `${type} ${TREE_FORMS[type].height / 1000}m`).join(", ")}.
-  When the 3D view shows the sun, it shows the season of its date and place: the broadleaves bare in winter, in
-  blossom and fresh leaf in spring, turning yellow and red in autumn; conifers, palms and evergreens stay green.
-    TREE WALL=Garden_TOP OFFSET=6m PADDING=1m WIDTH=3m TYPE=CONIFER
-    BUSH WALL=Garden_TOP OFFSET=9m PADDING=300mm WIDTH=1m TYPE=FLOWERING
-- FLOWERS is a flower bed or border: WIDTH along the fence, DEPTH out from it (default 1000mm).
-    FLOWERS WALL=Garden_TOP OFFSET=6m PADDING=300mm WIDTH=4m DEPTH=1m
-- BARBECUE is a grill: below 900mm WIDTH a round kettle, wider a gas grill with side shelves. It stands in the open
-  air, on an open TERRACE or the plot; indoors, in a carport or under a ROOF OVER a terrace it is MISPLACED_FIXTURE.
+    text: `- A plot spec is a file of its own, apart from the buildings: the land, its fence and gates, the paths across it,
+  its trees, plants and garden furniture, and the SOCKETs the buildings plug into (see SOCKETS). It starts with its
+  PLOT line, after VERSION, and has no GRID: it is measured in metres from the plot's origin, its bottom left. A
+  building plan (a file that starts with GRID) holds the building alone, with its terraces, balconies and porches;
+  a plot's lines in it, or a building's in a plot spec, are errors that say which file each belongs in.
+- POINTS lists the plot's corners in order round it, x right and y up, each 0 or more: a polygon of any shape, at
+  least three corners, its edges meeting only at its corners (INVALID_PLOT_SHAPE).
+    VERSION 1.0
+    PLOT NAME=Lot12 POINTS=[(0m,0m),(32m,0m),(34m,28m),(0m,25m)] BEYOND=NEIGHBOUR
+- Its edges are numbered from the first corner: edge 1 runs from corner 1 to corner 2, the last edge back to corner 1
+  (UNKNOWN_EDGE past them). The whole edge is a fence. FENCE=SOLID (the default) is a close-boarded fence; FENCE=OPEN
+  a see-through one of rails, pickets or mesh. A FENCE line sets one edge's TYPE and what lies BEYOND it, over
+  PLOT's own (DUPLICATE_FENCE for a second line on an edge).
+    FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD
+- BEYOND says what lies past the fence: ROAD (a street cars drive on), FOOTPATH (a pavement or a walkway), FIELD,
+  FOREST, or NEIGHBOUR (a neighbour's garden). Drawings show it as a ${3}m band outside the edge. A gate opens onto a road
+  or footpath where the plot meets one (PLOT_NO_STREET_GATE), and a drive comes from a road.
+- GATE stands in the fence of edge EDGE, where the PATH from it comes out of the fence: the compiler places it, on
+  that edge, where its paths to the sockets are shortest with fewest turns, and moves it when a building in a socket
+  brings its door elsewhere. WIDTH is its widest path's by default. A gate with no path is GATE_NO_PATH. OFFSET fixes it
+  instead, that far along the edge from its first corner (GATE_OUTSIDE_FENCE past its end, GATE_OVERLAP on another
+  gate). A fence needs a gate (PLOT_NO_GATE). Drawings show the fence with posts every ${FENCE_POST_SPACING / 1000}m and each gate open into
+  the plot, two leaves above 1.5m.
+    GATE NAME=Front EDGE=1 WIDTH=1m
+    GATE NAME=Back EDGE=3 OFFSET=6m WIDTH=1m
+- PATH is a paved path or drive from a named gate or socket to another (UNKNOWN_PATH_END), WIDTH across (${1.2}m by
+  default; a drive to a carport ${DRIVEWAY_GATE_MIN_WIDTH / 1000}m). It has no shape of its own: the compiler routes it, along X and Y round the
+  sockets, the trees' trunks and what stands on the land, inside the fence, the shortest way with few turns, square
+  out of the gate and into the socket's entrance. Plug in another house with its door elsewhere, and the path goes to
+  the new door. No way through is PATH_NO_ROUTE. A path is at least ${WALKWAY_MIN_WIDTH}mm wide (PATH_TOO_NARROW) and
+  has nothing standing on it (PATH_BLOCKED). Every building, carport and pool is reached by paths from a gate
+  (SOCKET_NO_PATH). Names are unique across the plot, its gates, sockets and paths (DUPLICATE_NAME).
+    PATH NAME=Walk FROM=Front TO=House WIDTH=1.2m
+    PATH FROM=House TO=Sauna WIDTH=1m
+- TREE stands where it grows, AT the middle of its trunk: a fixed point the sockets keep off (SOCKET_ON_TREE). WIDTH
+  is how far its crown spreads; only its ${TREE_TRUNK}mm trunk stands on the ground.
+    TREE AT=(5m,20m) WIDTH=6m TYPE=CONIFER
+- BUSH, FLOWERS and garden furniture (${outdoorFurniture}) stand AT a point, the middle of the piece, or along
+  something, with WALL, OFFSET along it and PADDING out from it, as furniture stands along a wall:
+    WALL=EDGE2          the fence of edge 2: OFFSET from its first corner, PADDING into the plot;
+    WALL=House_LEFT     a side of a socket: OFFSET from its bottom or left end, PADDING away from it; it moves with the socket;
+    WALL=Walk_LEFT      a side of a named path, LEFT or RIGHT walking it from FROM to TO: OFFSET along it, PADDING out from its edge.
+  Each stands inside the fence (OUTSIDE_PLOT), off the sockets (ON_SOCKET) and within what it stands along
+  (FURNITURE_OUTSIDE_WALL, UNKNOWN_FURNITURE_WALL).
+    BUSH WALL=Walk_LEFT OFFSET=1m WIDTH=1m TYPE=FLOWERING
+    FLOWERS WALL=EDGE4 OFFSET=2m PADDING=300mm WIDTH=4m DEPTH=1m
+    BARBECUE AT=(14m,22m) WIDTH=1.4m
+- TREE and BUSH are round: WIDTH across, no DEPTH. TYPE says what kind: DECIDUOUS, the default, is a broadleaf that
+  drops its leaves (oak, maple, rowan). A tree is CONIFER (pine, spruce, fir), BIRCH, FRUIT (apple, pear, cherry) or
+  PALM; a bush is EVERGREEN (box, holly, laurel) or FLOWERING (lilac, hydrangea, rose). Each is drawn as its kind, and
+  in 3D stands its own height: ${TREE_TYPES.map((type) => `${type} ${TREE_FORMS[type].height / 1000}m`).join(", ")}. When the 3D view shows the sun, it
+  shows the season of its date and place. FLOWERS is a bed or border: WIDTH along, DEPTH out (default 1000mm).
+- BARBECUE is a grill: below 900mm WIDTH a round kettle, wider a gas grill with side shelves. On a plot it stands
+  ${BARBECUE_HOUSE_DISTANCE}mm from every building (BARBECUE_NEAR_HOUSE). A building may have one on an open TERRACE; indoors or under
+  a ROOF OVER a terrace it is MISPLACED_FIXTURE. Anything that burns keeps ${BARBECUE_CLEARANCE}mm from it: a house wall is
+  CLEARANCE_INTO_WALL, which says the PADDING to give it; on the terrace it stands ${BARBECUE_HOUSE_DISTANCE}mm from the outer walls
+  (BARBECUE_NEAR_HOUSE).
     BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=3m WIDTH=1.4m
-- Anything that burns keeps ${BARBECUE_CLEARANCE}mm from a BARBECUE on every side: a bush or a tree's crown there is CLEARANCE_BLOCKED,
-  and a house wall CLEARANCE_INTO_WALL, which says the PADDING to give it (on a terrace it counts from the house wall's
-  outer face). On the ground it stands ${BARBECUE_HOUSE_DISTANCE}mm from the house's outer walls, so smoke stays out of the windows
-  (BARBECUE_NEAR_HOUSE).`,
+- check prints each socket, where it stands, what is plugged in and its way in, then the plot's area and the garden's,
+  what the sockets, their surrounds and the paths leave. A plot spec cannot be turned (plandl orient): its corners are
+  the land's.`,
     furniture: ["TREE", "BUSH", "FLOWERS", "BARBECUE"],
     sources: [`Plots: ${PLOT_SOURCE}`, `Gardens: ${GARDEN_SOURCE}`]
   },
 
-  sites: {
-    heading: "PLACING PLANS (SITES)",
+  sockets: {
+    heading: "SOCKETS: BUILDINGS, CARPORTS AND POOLS ON A PLOT",
     lines: [
-      `PLAN NAME=name [LABEL="text"] HASH=plan_id X=grid_index Y=grid_index [ROTATE=0|90|180|270] [MIRROR=TRUE] [INFER OUTER_DIMENSIONS=[length,length] AREA=area]`
+      `SOCKET NAME=name [LABEL="text"] SIZE=[length,length] AT=(x,y) [FROM=Socket_CORNER] [ANCHOR=BOTTOM_LEFT|BOTTOM_RIGHT|TOP_LEFT|TOP_RIGHT] [ENTRANCE=BOTTOM|TOP|LEFT|RIGHT] [ENTRANCE_OFFSET=length] [SURROUND=length] [HASH=plan_id] [ROTATE=0|90|180|270] [MIRROR=TRUE] [INFER OUTER_DIMENSIONS=[length,length] AREA=area]`,
+      "CARPORT NAME=name SIZE=[length,length] AT=(x,y) [FROM=...] [ANCHOR=...] [ENTRANCE=SIDE] [SURROUND=length]",
+      "POOL NAME=name SIZE=[length,length] AT=(x,y) [FROM=...] [ANCHOR=...] [ENTRANCE=SIDE] [SURROUND=length] [STEPS=START|END] [DECK=length]"
     ],
-    text: `- PLAN places another plan on this plan's grid, such as three houses on a plot. Each house is a plan of its own;
-  the site names it by HASH, its plandl.com id, base58 of the SHA-256 of its bytes, which plandl hash <file> prints.
-  Any edit to the house, even a comment or plandl infer, gives it a new hash: write the new one in HASH.
-    GRID LINES_X=[2m,16m,30m,42m] LINES_Y=[3m,16m,22m]
-    TERRACE NAME=Path X=[0,4] Y=[0,1]
-    PLAN NAME=HouseA HASH=CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W X=1 Y=1
-    PLAN NAME=HouseB HASH=3ohKomBaDbV8VT5WzXchbor38Vd1s4v6isui7mk4H2Wn X=2 Y=1 ROTATE=90
-- The placed plan is mirrored left to right (MIRROR=TRUE), then turned clockwise by ROTATE degrees, as plandl orient
-  does, so its walls still run along X and Y. Its outer bottom-left corner, the outside face of its walls, then lies
-  on grid intersection X, Y. Its far sides need not be on grid lines.
-- The grid's outer lines are the edge of the plot. A placed plan must lie inside them (PLAN_OUTSIDE_GRID) and may not
-  overlap another placed plan or a space of the site with its walls (PLAN_OVERLAP); touching is fine.
-- A site holds anything else a plan holds: terraces for paths and gardens, furniture on them, rooms such as a shed. Its
-  terraces keep to their grid lines.
-  It has no STOREY lines (PLAN_WITH_STOREYS); a placed plan may have storeys, and the site draws its ground storey.
-  A placed plan is sealed: doors and BETWEEN cannot name its rooms. A placed plan may not place plans (PLAN_NESTED).
-  Names are unique across spaces and placed plans. A hash names its bytes, so plans can never place each other in a cycle.
-- A site finds each plan it places by its hash: in the .plandl files in the site's folder and the folders below it,
-  then in the plan cache (~/.cache/plandl/plans), then on plandl.com, checking every text against its hash; --offline
-  skips plandl.com. PLAN_NOT_FOUND says where it looked. A placed plan's errors are one PLAN_INVALID error, and its
-  warnings one PLAN_WARNINGS warning, each quoting the first with its line; so check --strict on a site holds its
-  plans to it.
-    plandl hash <file>...   (a plan's id, for PLAN HASH=...; any command that reads a plan takes --offline, so placed plans are not fetched from plandl.com)
-- Errors: a hash no plan has, a placed plan with errors, one past the grid's outer lines or overlapping another or a
-  space, a placed plan that places plans, and STOREY lines in a site.
-- check also prints each placed plan's file, corner, turn, outer size, area and storeys. plandl infer writes PLAN's
-  OUTER_DIMENSIONS (after the turn) and AREA (net, all storeys). A site with no rooms of its own
-  has no outer walls, so its OUTER_DIMENSIONS are its whole grid's; the overall size --grid draws on a site is that of
-  its outer grid lines.
-- plandl orient and --rotate cannot turn a site: turn each placed plan with ROTATE and MIRROR instead.`
+    text: `- A SOCKET is a place on the plot a building plugs into: a house, a shed, a sauna, a garage. SIZE is its width (X)
+  and depth (Y) while nothing is plugged in; HASH names the building, a plan of its own, by its plandl.com id, which
+  plandl hash <file> prints. Plugged in, the socket takes the building's size, its outer walls and terraces, and its
+  front door: the door to the outside from a hall first, a garage door last. ENTRANCE (the side, BOTTOM by default) and
+  ENTRANCE_OFFSET (along it from its bottom or left end, the middle by default) stand in for the door while it is empty.
+    SOCKET NAME=House SIZE=[10m,10m] AT=(8m,6m) ENTRANCE=BOTTOM SURROUND=1m HASH=CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W
+- AT places its ANCHOR corner (BOTTOM_LEFT by default): at a point of the plot, or, with FROM, that far from a corner of
+  another socket, so it moves when that one grows or shrinks. A socket placed FROM another is placed after it
+  (UNKNOWN_SOCKET, and SOCKET_CYCLE for two placed from each other).
+    SOCKET NAME=Sauna SIZE=[4m,3m] FROM=House_BOTTOM_RIGHT AT=(3m,0m) ENTRANCE=LEFT
+  Plug in an 11 x 9m house for the 10 x 10m socket and the sauna moves a metre right with its corner, and the path to
+  it follows. Its anchor corner's way matters: a socket placed FROM House_TOP_LEFT with ANCHOR=BOTTOM_LEFT sits on the
+  house's top side whatever its depth.
+- SURROUND is paving all round it, that wide: a path round the house.
+- Each stands on the plot (SOCKET_OUTSIDE_PLOT, which gives its corners past the fence), off the others
+  (SOCKET_OVERLAP, which says how far to move) and off the trees' trunks (SOCKET_ON_TREE).
+- The building is mirrored left to right (MIRROR=TRUE), then turned clockwise by ROTATE degrees, as plandl orient does,
+  before it is plugged in. A plot spec finds each building by its hash: in the .plandl files in its folder and the
+  folders below, then in the plan cache (~/.cache/plandl/plans), then on plandl.com, checking every text against its
+  hash; --offline skips plandl.com. Any edit to the building gives it a new hash: write the new one in HASH. plandl check
+  --socket House=house.plandl plugs a file into the socket House instead, to try a house on the plot before it is
+  saved. PLAN_NOT_FOUND says where it looked. A building's errors are one PLAN_INVALID error, and its warnings are
+  one warning, PLAN_WARNINGS, each quoting the first with its line; a plot spec in a socket is PLAN_NESTED.
+    plandl hash <file>...   (a building's id, for SOCKET HASH=...)
+- plandl infer writes a filled socket's OUTER_DIMENSIONS and AREA (net, all storeys).
+- CARPORT is a carport: a roof on ${CARPORT_POST}mm posts over SIZE, open on every side, where one car parks nose to the side away
+  from ENTRANCE, the side it drives in from (BOTTOM by default). One car needs at least ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m
+  (CARPORT_TOO_SMALL); no span between posts is over ${CARPORT_POST_SPACING / 1000}m, and ${CARPORT_MIN_ENTRY}mm stays clear between them to drive in
+  (CARPORT_NO_ENTRY). A drive to it, a PATH, is at least ${DRIVEWAY_GATE_MIN_WIDTH}mm wide and starts at a gate as wide
+  (PLOT_NO_DRIVEWAY), on a road (DRIVE_NOT_FROM_ROAD).
+    CARPORT NAME=Cars SIZE=[3.5m,6m] AT=(26m,3m) ENTRANCE=BOTTOM
+    PATH FROM=Drive TO=Cars
+- POOL is a swimming pool: SIZE is the water, and a deck DECK wide (${POOL_DECK}mm by default) is paved all round it.
+  STEPS=START|END draws entry steps across its left or right end; without STEPS it has a ladder. Its socket is the
+  water with its deck.
+    POOL NAME=Pool SIZE=[8m,4m] FROM=House_TOP_LEFT AT=(0m,3m) STEPS=START`,
+    furniture: ["POOL"],
+    sources: [`Carports: ${CARPORT_SOURCE}`, `Pools: ${POOL_SOURCE}`]
   },
   options: {
     heading: "OPTIONS",

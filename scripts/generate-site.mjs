@@ -70,15 +70,17 @@ for (const example of examples) {
   writeFileSync(`${output}/after.diff`, changedLines(readFileSync("examples/changeset.plandl", "utf8"), readFileSync(after, "utf8")));
 }
 
-// A site places plans by their hash. The viewer cannot look for them, so the texts of the plans an example places go in
+// A plot spec plugs buildings into its sockets by their hash. The viewer cannot look for them, so the texts of the plans an example places go in
 // <example>.placed.json ({ hash: { source, origin } }), which plandl-view puts on the figure for viewer.js.
 // Every placed plan must also be among the plans uploaded to plandl.com (uploadedIds), or plandl check on the site file
 // alone, as in the plandl.com editor, cannot find it: the build stops if one is not.
 function writePlaced(example) {
   const plan = JSON.parse(execFileSync(process.execPath, [cli, "describe", `examples/${example}.plandl`, "--offline"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
-  if (!plan.plans) return undefined;
+  // A CARPORT or POOL is built in, with no hash and no file of its own.
+  const plugged = (plan.plans ?? []).filter(({ hash }) => hash);
+  if (plugged.length === 0) return undefined;
   const placed = {};
-  for (const placement of plan.plans) {
+  for (const placement of plugged) {
     if (!uploadedIds.has(placement.hash)) {
       throw new Error(`examples/${example}.plandl places examples/${placement.source} (${placement.hash}), which npm run site:plans would not upload to plandl.com; see sitePlans in scripts/plandl-com.mjs`);
     }

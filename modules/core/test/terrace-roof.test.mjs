@@ -10,7 +10,7 @@ import { renderSvg } from "@plandl/svg";
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parsePlan(source, { builtin: true });
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 
@@ -22,6 +22,9 @@ function found(source, ...codes) {
 function errors(source) {
   return resolve(source).diagnostics.filter((diagnostic) => diagnostic.severity === "error").map((diagnostic) => [diagnostic.code, diagnostic.message]);
 }
+
+// A plot's CARPORT, as core writes it: its ground 3.5 x 6m, a car parked in it.
+const CARPORT = plan("GRID LINES_X=[2.8m] LINES_Y=[5.3m]", "TERRACE NAME=Carport TYPE=CARPORT X=[0,1] Y=[0,1]", "CAR WALL=Carport_TOP OFFSET=500mm PADDING=700mm WIDTH=1800mm");
 
 // An 8 x 4m house with a 3m deep terrace along its bottom wall: 8.7 x 3m of ground, the house wall along its top.
 const HOUSE = [
@@ -65,7 +68,7 @@ test("its posts stand along the open edges, no more than 4.5m apart, and none wh
   // The 8.7m bottom edge: two spans, a post in the middle; the side edges end at the house wall, which holds them.
   assert.deepEqual(corners, [[-350, -350], [4000 - 60, -350], [8350 - 120, -350]]);
   // A carport keeps its 6m spacing and its flat roof.
-  const carport = resolve(readFileSync("examples/carport.plandl", "utf8")).terraces.find((terrace) => terrace.name === "Carport");
+  const carport = resolve(CARPORT).terraces.find((terrace) => terrace.name === "Carport");
   assert.deepEqual(strip(carport.roof), { type: "FLAT", pitch: 0, overhang: 0 });
   assert.deepEqual(carport.roof.posts, carport.carport.posts);
   assert.equal(carport.roof.location, undefined);
@@ -298,7 +301,7 @@ test("its heights: eaves 2.4m up over the posts, coming down to 2.1m and flatten
   // Half the 4.7m square at 30°, and the roof's 150mm build-up square to its slope.
   assert.ok(Math.abs(alone.top - (2400 + 2350 * Math.tan(Math.PI / 6) + 150 / Math.cos(Math.PI / 6))) < 1e-6);
   // A carport's flat roof stays at its 2.4m.
-  const [carport] = terraceRoofs(resolve(readFileSync("examples/carport.plandl", "utf8")));
+  const [carport] = terraceRoofs(resolve(CARPORT));
   assert.deepEqual([carport.type, carport.eaves], ["FLAT", CARPORT_HEIGHT]);
 });
 

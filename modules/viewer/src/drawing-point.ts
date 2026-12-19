@@ -39,16 +39,6 @@ export function sheetFrame(markup: string, grid: GridLines): SheetFrame | undefi
   return { x: xLine.x - grid.x[0]!, y: yLine.y + grid.y[0]! };
 }
 
-/**
- * A site's open ground, which its drawing colours as grass: the rectangle from plan (0, 0) to its grid's last lines,
- * as the renderer draws it. Walking in counts it as a floor (WalkWorld.standAt), though the model has no slab for it.
- */
-export function siteGround(grid: GridLines): PlanPoint[] {
-  const maxX = grid.x[grid.x.length - 1] ?? 0;
-  const maxY = grid.y[grid.y.length - 1] ?? 0;
-  return [{ x: 0, y: 0 }, { x: maxX, y: 0 }, { x: maxX, y: maxY }, { x: 0, y: maxY }];
-}
-
 /** A point on the sheet (in the drawing's viewBox, inside its storey's group) as a plan point. */
 export function sheetToPlan(point: PlanPoint, frame: SheetFrame): PlanPoint {
   return { x: point.x - frame.x, y: frame.y - point.y };

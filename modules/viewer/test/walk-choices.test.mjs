@@ -29,10 +29,10 @@ test("a one-storey house: nothing to choose, so Walk walks in at once", async ()
   assert.equal(walkAsks(plan), false);
 });
 
-test("a site: its houses by LABEL or NAME, and the storeys of the house chosen", async () => {
+test("a plot spec: its buildings by LABEL or NAME, not the carport, and the storeys of the one chosen", async () => {
   const plan = await load("examples/site-three-houses.plandl");
   const houses = walkHouses(plan);
-  assert.deepEqual(houses, plan.plans.map((placement) => ({ name: placement.name, label: placement.label ?? placement.name })));
+  assert.deepEqual(houses, plan.plans.filter((placement) => placement.name !== "Carport").map((placement) => ({ name: placement.name, label: placement.label ?? placement.name })));
   assert.equal(houses.length, 3);
   assert.equal(walkAsks(plan), true);
   // No house named yet: no storeys.

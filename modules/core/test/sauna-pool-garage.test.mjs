@@ -118,59 +118,6 @@ const terrace = (...lines) => plan(
   ...lines
 );
 
-test("a pool on a terrace with its deck clear passes, steps or ladder", () => {
-  for (const steps of [" STEPS=START", " STEPS=END", ""]) {
-    assert.deepEqual(diagnostics(terrace(`POOL WALL=Terrace_TOP OFFSET=2m PADDING=1m WIDTH=8m${steps}`), "CLEARANCE_BLOCKED", "MISPLACED_FIXTURE", "CLEARANCE_INTO_WALL"), []);
-  }
-  const resolved = resolve(terrace("POOL WALL=Terrace_TOP OFFSET=2m WIDTH=8m STEPS=END"));
-  const pool = resolved.furniture.find((item) => item.type === "POOL");
-  assert.equal(pool.depth, 4000);
-  assert.equal(pool.steps, "END");
-  assert.deepEqual(pool.clearance.map((clearance) => [clearance.where, clearance.depth]), [["FRONT", 1200], ["START", 1200], ["END", 1200], ["FRONT_START", 1200], ["FRONT_END", 1200]]);
-});
-
-test("a lounger on the pool deck blocks it", () => {
-  const source = terrace("POOL WALL=Terrace_TOP OFFSET=2m WIDTH=8m", "LOUNGER WALL=Terrace_LEFT OFFSET=3m WIDTH=700mm DEPTH=1900mm");
-  assert.deepEqual(diagnostics(source, "CLEARANCE_BLOCKED"), [[
-    "CLEARANCE_BLOCKED",
-    "The sun lounger on Terrace is 100mm from the left side of the pool. Keep 1200mm free there to walk round the water."
-  ]]);
-});
-
-test("an indoor pool goes in an untyped room; a typed room or a carport is misplaced", () => {
-  const room = (type) => plan(
-    "GRID LINES_X=[12m] LINES_Y=[8m]",
-    `ROOM NAME=Hall${type} X=[0,1] Y=[0,1]`,
-    "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=900mm",
-    "POOL WALL=Hall_TOP OFFSET=2m PADDING=1.2m WIDTH=8m"
-  );
-  assert.deepEqual(diagnostics(room(""), "MISPLACED_FIXTURE"), []);
-  assert.deepEqual(diagnostics(room(" TYPE=LIVING"), "MISPLACED_FIXTURE"), [[
-    "MISPLACED_FIXTURE",
-    "The pool is in Hall, a living room. Put it on a TERRACE outdoors, or indoors in a ROOM without TYPE (a pool hall)."
-  ]]);
-});
-
-test("a pool's deck may not run into a wall", () => {
-  const source = plan(
-    "GRID LINES_X=[10m] LINES_Y=[6m]",
-    "ROOM NAME=Hall X=[0,1] Y=[0,1]",
-    "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=900mm",
-    "POOL WALL=Hall_TOP OFFSET=500mm WIDTH=8m"
-  );
-  assert.deepEqual(diagnostics(source, "CLEARANCE_INTO_WALL").map(([, message]) => message), [
-    "The pool in Hall is 500mm from the wall on its left side. Keep 1200mm free there to walk round the water."
-  ]);
-});
-
-test("POOL STEPS takes START or END, and turns with the plan", () => {
-  assert.deepEqual(errors(terrace("POOL WALL=Terrace_TOP OFFSET=2m WIDTH=8m STEPS=LEFT")), [[
-    "INVALID_PARAMETER", "POOL STEPS must be START or END, the end of the pool with the entry steps."
-  ]]);
-  const mirrored = orientSource(terrace("POOL WALL=Terrace_TOP OFFSET=2m WIDTH=8m STEPS=START"), 0, true);
-  assert.match(mirrored, /POOL WALL=Terrace_TOP OFFSET=\S+ WIDTH=8m STEPS=END/);
-});
-
 // ---------- garages and garage doors ----------
 
 const GARAGE_CODES = ["GARAGE_NO_DOOR", "GARAGE_DOOR_TOO_NARROW", "GARAGE_DOOR_MISPLACED", "ROOM_TOO_SMALL", "MISPLACED_FIXTURE", "CLEARANCE_BLOCKED", "CLEARANCE_INTO_WALL", "FURNITURE_IN_DOOR_SWING"];
@@ -247,7 +194,7 @@ test("a garage too short for a car, and a car parked in a living room", () => {
   );
   assert.deepEqual(diagnostics(living, "MISPLACED_FIXTURE"), [[
     "MISPLACED_FIXTURE",
-    "The car is parked in Living. Park it in a carport or a garage: make it ROOM NAME=Living TYPE=GARAGE with a garage door to the outside, or park it in a TERRACE TYPE=CARPORT."
+    "The car is parked in Living. Park it in a garage or a carport: make it ROOM NAME=Living TYPE=GARAGE with a garage door to the outside, or leave it out and put a CARPORT on the plot spec."
   ]]);
 });
 

@@ -78,8 +78,8 @@ for (const walking of ["solid", "free"]) test(`up the half-turn stair to the flo
   assert.ok(back.z >= steps.at(-1).top, `fell to ${back.z}`);
 });
 
-test("you walk round a pool, not into it", () => {
-  const scene = sceneOf(readFileSync("examples/sauna-pool-garage.plandl", "utf8"));
+test("you walk round a pool, not into it", async () => {
+  const scene = await siteScene("examples/sauna-pool-garage.plandl");
   const world = new WalkWorld(scene);
   const water = scene.solids.find((solid) => solid.material === "water");
   const ys = water.footprint.map((point) => point.y);
@@ -110,7 +110,7 @@ async function siteScene(file) {
   return buildScene(resolvePlan(parsed.document, parsed.diagnostics, finder ? placementOptions(finder) : undefined));
 }
 
-test("on a site you start in the house chosen, on its ground floor or upstairs", async () => {
+test("on a plot you start in the house chosen, on its ground floor or upstairs", async () => {
   const scene = await siteScene("examples/site-three-houses.plandl");
   const world = new WalkWorld(scene);
   const houses = ["CarportHouse", "TwoStorey", "CornerHouse"];
@@ -133,9 +133,9 @@ test("on a site you start in the house chosen, on its ground floor or upstairs",
   assert.equal(world.planAt(upstairs.x, upstairs.y), "TwoStorey");
   assert.equal(world.start(1, "CarportHouse"), undefined);
   assert.equal(world.start(0, "NoSuchHouse"), undefined);
-  // The site's own terraces, the shared path and the garden, are in no house.
+  // The plot's own land, its lawn and its paths, is in no house.
   const shared = scene.solids.filter((solid) => solid.kind === "slab" && !solid.id.includes("/"));
-  assert.equal(shared.length, 2);
+  assert.ok(shared.length > 2);
   for (const terrace of shared) assert.equal(world.planAt(centre(terrace).x, centre(terrace).y), undefined, terrace.id);
 });
 
@@ -174,7 +174,11 @@ test("put down on a floor you stand on it; on a wall, outside or off the storey 
 });
 
 test("a plot's open ground is a floor; past the plot and on the furniture there is none", async () => {
-  const scene = await siteScene("examples/three-bedroom-house.plandl");
+  const path = "examples/sauna-pool-garage.plandl";
+  const parsed = parsePlan(readFileSync(path, "utf8"));
+  const finder = await planFinder(path, parsed.document, { offline: true });
+  const plan = resolvePlan(parsed.document, parsed.diagnostics, placementOptions(finder));
+  const scene = buildScene(plan);
   const world = new WalkWorld(scene);
   const lawn = scene.solids.find((solid) => solid.id.startsWith("plot:") && solid.material === "lawn");
   assert.ok(lawn);
@@ -182,13 +186,14 @@ test("a plot's open ground is a floor; past the plot and on the furniture there 
     .find((point) => !world.blocked(point.x, point.y, 0));
   assert.ok(free);
   assert.equal(world.standAt(free.x, free.y, 0), 0);
-  const xs = scene.solids.flatMap((solid) => solid.footprint.map((point) => point.x));
-  assert.equal(world.standAt(Math.min(...xs) - 2000, free.y, 0), undefined);
-  const parsed = parsePlan(readFileSync("examples/three-bedroom-house.plandl", "utf8"));
-  const bed = resolvePlan(parsed.document, parsed.diagnostics).furniture.find((item) => item.type === "BED");
-  assert.ok(bed, "a bed");
-  assert.equal(world.standAt(centre({ footprint: bed.footprint }).x, centre({ footprint: bed.footprint }).y, 0), undefined);
+  // Past the fence what lies beyond the plot is drawn a little below its land; far past it there is nothing.
+  assert.equal(world.standAt(-1000, free.y, 0), -20);
+  assert.equal(world.standAt(-100000, free.y, 0), undefined);
+  const lounger = plan.furniture.find((item) => item.type === "LOUNGER");
+  assert.ok(lounger, "a lounger");
+  assert.equal(world.standAt(centre(lounger).x, centre(lounger).y, 0), undefined);
 });
+
 
 test("upstairs you stand on that storey's floor, at its height, and not on the air beside the house", async () => {
   const scene = await siteScene("examples/two-storey.plandl");
@@ -200,7 +205,7 @@ test("upstairs you stand on that storey's floor, at its height, and not on the a
   assert.equal(world.standAt(Math.max(...xs) + 1000, start.y, 1), undefined);
 });
 
-test("on a site the shared garden is a floor too, and in no house", async () => {
+test("on a plot the shared garden is a floor too, and in no house", async () => {
   const scene = await siteScene("examples/site-three-houses.plandl");
   const world = new WalkWorld(scene);
   const shared = scene.solids.filter((solid) => solid.kind === "slab" && !solid.id.includes("/"));
@@ -208,19 +213,17 @@ test("on a site the shared garden is a floor too, and in no house", async () => 
     .find((point) => world.standAt(point.x, point.y, 0) !== undefined);
   assert.ok(spot, "somewhere free in the garden or on the path");
   assert.equal(world.planAt(spot.x, spot.y), undefined);
-  // The site's own grass between the houses has no slab: it is a floor only where the site's ground is given.
-  const xs = scene.solids.filter((solid) => solid.id.includes("/")).flatMap((solid) => solid.footprint.map((point) => point.x));
-  const ys = scene.solids.filter((solid) => solid.id.includes("/")).flatMap((solid) => solid.footprint.map((point) => point.y));
-  const grass = { x: Math.min(...xs) - 400, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
-  const ground = [{ x: 0, y: 0 }, { x: 1e6, y: 0 }, { x: 1e6, y: 1e6 }, { x: 0, y: 1e6 }];
-  assert.equal(world.standAt(grass.x, grass.y, 0), undefined);
-  assert.equal(world.standAt(grass.x, grass.y, 0, ground), scene.ground);
-  assert.equal(world.standAt(-1000, grass.y, 0, ground), undefined);
-  assert.equal(world.standAt(grass.x, grass.y, 1, ground), undefined);
+  // The lawn between the houses is the plot's land, at the ground floor's level; past the fence there is none.
+  const between = { x: 15700, y: 8000 };
+  assert.equal(world.standAt(between.x, between.y, 0), 0);
+  assert.equal(world.planAt(between.x, between.y), undefined);
+  assert.equal(world.standAt(-100000, between.y, 0), undefined);
+  assert.equal(world.standAt(between.x, between.y, 1), undefined);
   const inside = world.start(0, "CornerHouse");
   assert.equal(world.standAt(inside.x, inside.y, 0), inside.z);
   assert.equal(world.planAt(inside.x, inside.y), "CornerHouse");
 });
+
 
 // Two rooms side by side, 3m and 3m: an inner wall between them at x = 3m with an open door in its middle, a door out of
 // the left one through its left outer wall, a window in the right one's top wall, a sofa against the left one's bottom
@@ -314,8 +317,8 @@ test("what free walking passes through: furniture, inner walls, doors; not outer
   assert.ok(fence.every((solid) => !passable(solid)), "the fence and its posts stop you");
 });
 
-test("walking free you cross the pool at the deck's height, and the fence still stops you", () => {
-  const scene = sceneOf(readFileSync("examples/sauna-pool-garage.plandl", "utf8"));
+test("walking free you cross the pool at the deck's height, and the fence still stops you", async () => {
+  const scene = await siteScene("examples/sauna-pool-garage.plandl");
   const world = new WalkWorld(scene);
   world.walking = "free";
   const water = scene.solids.find((solid) => solid.material === "water");
@@ -452,21 +455,22 @@ test("outside, at the front door: on the ground a few metres in front of the way
   assert.ok(!world.outdoors(inside.x, inside.y, inside.z));
 });
 
-test("the way in a walkway and a gate lead to comes first, and you start on the plot's land in front of it", async () => {
-  const scene = await siteScene("examples/three-bedroom-house.plandl");
+test("the gate a path leads in by comes first, and you start on the plot's land in front of it", async () => {
+  const scene = await siteScene("examples/sauna-pool-garage.plandl");
   const world = new WalkWorld(scene);
   const [first, ...rest] = scene.entrances;
-  assert.equal(first.id, "door@42", "the entrance hall's door to the path and the gate");
+  assert.match(first.id, /^gate@/, "the gate the path to the house leads in by");
   assert.ok(rest.every((entrance) => entrance.rank < first.rank));
+  // Then the house's front door, from its hall, before its garage door.
+  assert.equal(rest[0].id, "House/door@14");
+  assert.ok(rest.at(-1).id === "House/door@16");
   const spot = world.entrance();
-  // On the path, inside the fence, facing the door.
-  assert.equal(spot.z, 0);
+  // On the road outside the gate, facing it.
   assert.equal(spot.x, first.x);
-  assert.ok(spot.y > 0 && spot.y < first.y - 1000, `at ${spot.y}`);
+  assert.ok(spot.y < 0, `at ${spot.y}`);
   assert.ok(Math.abs(spot.heading - Math.PI / 2) < 1e-9);
-  const lawn = scene.solids.filter((solid) => solid.id.startsWith("plot:"));
-  assert.ok(lawn.some((solid) => solid.material === "terrace" && spot.y > Math.min(...solid.footprint.map((point) => point.y))));
 });
+
 
 test("a door onto a porch is the way in: you start in front of the porch, facing the door", async () => {
   const scene = await siteScene("examples/two-storey.plandl");
@@ -483,7 +487,7 @@ test("a door onto a porch is the way in: you start in front of the porch, facing
   assert.ok(!world.outdoors(inside.x, inside.y, inside.z));
 });
 
-test("on a site you start outside the house chosen, on the site's ground, facing its door", async () => {
+test("on a plot you start outside the house chosen, on the plot's land, facing its door", async () => {
   const scene = await siteScene("examples/site-three-houses.plandl");
   const world = new WalkWorld(scene);
   for (const house of ["CarportHouse", "TwoStorey", "CornerHouse"]) {
@@ -499,9 +503,10 @@ test("on a site you start outside the house chosen, on the site's ground, facing
     const inside = world.move(spot, door.x - spot.x - door.out.x * 1000, door.y - spot.y - door.out.y * 1000);
     assert.equal(world.planAt(inside.x, inside.y), house);
   }
-  // Without a house: the most fitting way into any of them, and which house it is.
+  // Without a house: at the plot's gate its paths lead in by, in no house.
   const any = world.entrance();
-  assert.ok(["CarportHouse", "TwoStorey", "CornerHouse"].includes(any.house));
+  assert.equal(any.house, undefined);
+  assert.ok(scene.entrances.some((entrance) => entrance.id.startsWith("gate@") && Math.abs(entrance.x - any.x) < 1));
   assert.equal(world.entrance("NoSuchHouse"), undefined);
 });
 

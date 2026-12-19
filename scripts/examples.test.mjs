@@ -45,7 +45,10 @@ test("the furniture pages show every furniture type, in every TYPE and shape", (
   for (const plan of plans) {
     const { document } = parsePlan(readFileSync(`examples/${plan}.plandl`, "utf8"));
     for (const piece of document.definitions) {
-      if (piece.kind !== "furniture") continue;
+      // A plot spec's CARPORT holds a car and its POOL the pool, which core builds.
+      if (piece.kind === "socket" && piece.socketType === "CARPORT") shown.add("CAR");
+      if (piece.kind === "socket" && piece.socketType === "POOL") shown.add("POOL").add(`POOL ${piece.steps ? "with STEPS" : "with a ladder"}`);
+      if (piece.kind !== "furniture" && piece.kind !== "land") continue;
       const type = piece.furnitureType;
       shown.add(type);
       if (type === "TOILET") shown.add(`TOILET TYPE=${piece.toiletType ?? "SEATED"}`);

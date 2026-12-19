@@ -13,7 +13,7 @@ weight: 7
 | `BEARING_THICKNESS` | 250mm | Bearing inner walls and the inside portion of bearing outer walls |
 | `OUTER_THICKNESS` | 400mm | Total outer wall thickness |
 
-An outer wall's outer part, `OUTER_THICKNESS` less half `INNER_THICKNESS` (half `BEARING_THICKNESS` on a `BEARING` line), stands outside its grid line: 350 mm with these defaults, 275 mm on a bearing line. A terrace's or carport's edge to the open lies as far past its grid line, flush with the outer faces (see [A terrace's ground](../language/#a-terraces-ground)).
+An outer wall's outer part, `OUTER_THICKNESS` less half `INNER_THICKNESS` (half `BEARING_THICKNESS` on a `BEARING` line), stands outside its grid line: 350 mm with these defaults, 275 mm on a bearing line. A terrace's edge to the open lies as far past its grid line, flush with the outer faces (see [A terrace's ground](../language/#a-terraces-ground)).
 
 ```plandl
 DEFAULT INNER_THICKNESS=120mm BEARING_THICKNESS=300mm OUTER_THICKNESS=450mm
@@ -169,7 +169,7 @@ Each command keeps a [clearance](../language/#clearances): floor no other furnit
 | `CAR` | 700mm | beside both long sides where the doors open (from 27% of its length behind the nose to 73%, behind the front wheel arch to ahead of the rear one), and across its nose, between it and its wall; none behind its tail, where it drives in |
 | `BENCH` | 600mm | in front, for legs and to stand up; in front of a sauna bench's lowest tier, to sit there with your feet down and to step up; in a sauna 600mm of the bench's length free is enough (our judgement: one person's width), and the heater may stand before the rest |
 | `HEATER` | 500mm | in front: the heater's safety distance, free of benches and anything else that burns; write the figure from the heater's manual with `CLEARANCE` |
-| `POOL` | 1200mm | a deck on the front and at both ends, with the front corners; none behind it, so it may stand against a wall or at the edge of a terrace |
+| `POOL` | 1200mm | the deck all round the water, a plot's `POOL` `DECK` |
 | `TREE`, `BUSH`, `FLOWERS` | none | a tree's crown is overhead and only its 400mm trunk stands on the ground, so furniture may stand under it, but not a `BARBECUE` |
 | `BARBECUE` | 600mm | on every side, with the corners: anything that burns keeps away, a house wall, a bush or a tree's crown included, and the cook stands in front |
 | `DOOR`, `OPENING` | 800mm | on each side that has a space, as wide as the opening, or for a hinged door as the way through between its jambs (`WIDTH` − 100mm); on the side a door swings into, at least as deep as the leaf is wide (`WIDTH` − 100mm, half that for `LEAVES=2`), so it covers the swing; a `SLIDING` or `POCKET` door does not swing; a car may stand in a garage door's landing |
@@ -352,16 +352,16 @@ A 360mm bidet therefore stands at least 220mm from a side wall, and from the toi
 
 ### Carports and cars
 
-A `CAR` is a typical family car seen from above: 1.8 m across without its mirrors and 4.7 m long, the size of a VW Golf (4.28 × 1.79 m), a Toyota RAV4 (4.60 × 1.86 m), or a Skoda Octavia (4.69 × 1.83 m). Write `WIDTH` and, for a smaller or larger car, `DEPTH`. It keeps 700 mm beside each long side where its doors open, which is the middle of the side, from just behind the front wheel arch to just ahead of the rear one: 27% of its length behind the nose to 73%, so 1.27 m to 3.43 m on a 4.7 m car, a front door about 1.1 m long and a rear one about 1.0 m. Car door guidance asks 600–900 mm beside them; a 1.1 m front door stands 700 mm out at about 40°, its first or second stop. It also keeps 700 mm across its nose so you can walk round it. A carport's corner posts may stand by its bonnet and its tail, but not beside its doors. In the [3D view](../3d-view/) the car's doors stand over that stretch and open to it: click any of their handles and all four swing open, each one's back edge out to the clearance's depth, so the open doors show the floor the clearance keeps.
+A `CAR` is a typical family car seen from above: 1.8 m across without its mirrors and 4.7 m long, the size of a VW Golf (4.28 × 1.79 m), a Toyota RAV4 (4.60 × 1.86 m), or a Skoda Octavia (4.69 × 1.83 m). Write `WIDTH` and, for a smaller or larger car, `DEPTH`. It keeps 700 mm beside each long side where its doors open, which is the middle of the side, from just behind the front wheel arch to just ahead of the rear one: 27% of its length behind the nose to 73%, so 1.27 m to 3.43 m on a 4.7 m car, a front door about 1.1 m long and a rear one about 1.0 m. Car door guidance asks 600–900 mm beside them; a 1.1 m front door stands 700 mm out at about 40°, its first or second stop. It also keeps 700 mm across its nose so you can walk round it. A carport's posts may stand by its bonnet and its tail, but not beside its doors. In the [3D view](../3d-view/) the car's doors stand over that stretch and open to it: click any of their handles and all four swing open, each one's back edge out to the clearance's depth, so the open doors show the floor the clearance keeps.
 
-A `TERRACE ... TYPE=CARPORT` for one car should be at least 3.0 × 5.5 m inside, measured on its [ground](../language/#a-terraces-ground): 350 mm past its grid lines on its open edges with the default walls, and up to the house wall's outer face. US carport guidance gives 10 × 18 ft (3.05 × 5.5 m) as the least for one car and 3 × 6 m as usual. A garage, closed at both sides, needs more: the UK's *Manual for Streets* (DfT, 2007) asks 3.0 × 6.0 m inside, and a `ROOM ... TYPE=GARAGE` asks 3.2 × 6.0 m (see [below](#saunas-pools-and-garages)). Its roof stands on posts along its open edges, where no wall of the building carries it:
+A plot's [`CARPORT`](../language/#carports) for one car should be at least 3.0 × 5.5 m, its `SIZE`. US carport guidance gives 10 × 18 ft (3.05 × 5.5 m) as the least for one car and 3 × 6 m as usual. A garage, closed at both sides, needs more: the UK's *Manual for Streets* (DfT, 2007) asks 3.0 × 6.0 m inside, and a `ROOM ... TYPE=GARAGE` asks 3.2 × 6.0 m (see [below](#saunas-pools-and-garages)). Its roof stands on posts round its edges:
 
 | Setting | Value | Why |
 |---|---:|---|
 | Least inside size | 3.0 × 5.5m | one 1.8m car with room to open its doors, and 4.7m long with room to walk round its nose (`CARPORT_TOO_SMALL`) |
 | Way in | 2400mm | clear between posts on an edge to the outside: a 2.4m parking bay; single garage doors are 2.25–2.4m (`CARPORT_NO_ENTRY`) |
-| Post | 120mm square | inside the carport, flush with the edges of its ground: a timber post, a steel one is about 100mm |
-| Post spacing | 6000mm at most | a post at each end of an open edge, and more between on longer edges: a single carport up to 6m long stands on four corner posts; an edge with a `COLUMN` on it rests on its columns instead |
+| Post | 120mm square | inside the carport, flush with its edges: a timber post, a steel one is about 100mm |
+| Post spacing | 6000mm at most | a post at each end of an edge, and more between on longer edges: a single carport up to 6m long stands on four corner posts |
 
 ### Covered terraces
 
@@ -387,7 +387,7 @@ A [`ROOF OVER=`](../language/#covered-terraces) line covers a terrace with a roo
 
 A sauna seats one person per 600 mm of `BENCH`. Its benches step down from the wall in two tiers, often three. The upper bench is 500–600 mm deep (Harvia makes them 500 or 600 mm, and 600–900 mm is room to lie on), its top about 1–1.1 m up, with the ceiling at most 1.2 m above it (Harvia). The lower bench is 400–500 mm deep ([Harvia](https://harvia.com/en/products/SASS004/bench-model-solar) from 400 mm), or about 350 mm (14 in) where space is tight ([Haven of Heat](https://havenofheat.com/blogs/sauna-guides/sauna-ceiling-bench-height-finnish-expert-tips), [Sauna Builder Toolkit](https://sauna-builder-toolkit.vercel.app/blog/sauna-bench-height)), about 410–460 mm lower: bathers on the upper bench put their feet on it, and climb up from it. PlanDL draws the upper bench 1000 mm up and the lower one 550 mm, and with `TIERS=3` the tiers at 1150, 700 and a 250 mm footstep; a sauna `BENCH` is 1050 mm deep, the lower bench taking 450 mm and the upper the rest. A shallower bench keeps 500 mm for the upper bench, and the tiers in front give way down to 350 mm each, so two tiers take at least 850 mm and three 1200 mm (`BENCH_TOO_SHALLOW`). The `HEATER` keeps its safety distance free in front, where no bench may stand. Heater manuals give it model by model, from 50 mm (Saunum Spa Session) to 870 mm (Helo Himalaya); PlanDL keeps 500 mm, so write your heater's figure with `CLEARANCE`. The smallest home saunas, for two, are about 1.2 × 1.5 m. The door opens outward, and bathers shower next door.
 
-A `POOL` keeps a deck clear round the water, so nobody walks or lies at its very edge. US public-pool codes ask a continuous deck at least 4 ft (1.2 m) wide (for example Idaho 16.02.14, Massachusetts 105 CMR 435.13, Oklahoma 310:315-7-6), and a home pool keeps as much where people walk.
+A plot's `POOL` has a deck round the water, so nobody walks or lies at its very edge or steps out onto grass. US public-pool codes ask a continuous deck at least 4 ft (1.2 m) wide (for example Idaho 16.02.14, Massachusetts 105 CMR 435.13, Oklahoma 310:315-7-6), and a home pool keeps as much where people walk.
 
 One car in a `GARAGE` needs the car and room to open its doors on both sides. The UK's *Manual for Streets* (DfT, 2007) asks at least 3.0 × 6.0 m inside; PlanDL asks 3.2 m wide, so a 1.8 m `CAR` keeps its 700 mm on each side. Garage doors come 2.4 m wide for one car and 4.8 m for two, 2.1 m high, the usual sizes in Australia and New Zealand; US doors are 8–9 ft (2.44–2.74 m) and 16 ft (4.88 m).
 
@@ -395,7 +395,7 @@ One car in a `GARAGE` needs the car and room to open its doors on both sides. Th
 |---|---:|---|
 | Sauna | 1.8 m², 1.2 m wide | two on a 1.2 m bench beside the heater (`ROOM_TOO_SMALL`) |
 | Heater safety distance | 500mm | in front of the heater, free of benches; manuals ask 50–870mm (`CLEARANCE_BLOCKED`) |
-| Pool deck | 1200mm | on the front, at both ends and round the front corners (`CLEARANCE_BLOCKED`, `CLEARANCE_INTO_WALL`) |
+| Pool deck | 1200mm | all round the water: the pool's socket is the water with its deck (`DECK`) |
 | Pool steps | 3 × 300mm | `STEPS=START` or `END`: three treads across that end, drawn on the water |
 | Garage | 3.2 × 6.0m | one 1.8m car with 700mm beside each side and room to walk round it (`ROOM_TOO_SMALL`) |
 | Garage door | 2400mm | the least for one car; 4800mm for two (`GARAGE_DOOR_TOO_NARROW`) |
@@ -405,15 +405,16 @@ One car in a `GARAGE` needs the car and room to open its doors on both sides. Th
 
 | Rule | Size | Check |
 |---|---|---|
-| `WALKWAY` width | at least 900 mm | `WALKWAY_TOO_NARROW` |
-| `GATE` for a car, in line with a garage door or carport | at least 3000 mm | `PLOT_NO_DRIVEWAY` |
+| `PATH` width | at least 900 mm, 1200 mm unless written | `PATH_TOO_NARROW` |
+| The drive to a carport, and its `GATE` | at least 3000 mm | `PLOT_NO_DRIVEWAY` |
 | Fence posts | every 2400 mm | drawn only |
-| Tree trunk | 400 mm square | `FURNITURE_OVERLAP`, `WALKWAY_BLOCKED` |
+| Tree trunk | 400 mm square | `FURNITURE_OVERLAP`, `PATH_BLOCKED`, `SOCKET_ON_TREE` |
+| Barbecue from a building | at least 3000 mm | `BARBECUE_NEAR_HOUSE` |
 | Barbecue clearance | 600 mm on every side | `CLEARANCE_BLOCKED`, `CLEARANCE_INTO_WALL` |
 
-A `WALKWAY` is at least 900 mm wide: the UK's Approved Document M asks 900 mm clear on an approach route to a dwelling, and the US ADA 36 in (915 mm) for an accessible route. A gate a car drives through is at least 3 m wide; gate makers ask 10–12 ft (3.0–3.7 m) clear for one car. A gate is drawn with one leaf up to 1.5 m and two above.
+A `PATH` is at least 900 mm wide: the UK's Approved Document M asks 900 mm clear on an approach route to a dwelling, and the US ADA 36 in (915 mm) for an accessible route. A gate a car drives through is at least 3 m wide; gate makers ask 10–12 ft (3.0–3.7 m) clear for one car. A gate is drawn with one leaf up to 1.5 m and two above.
 
-A `BARBECUE` keeps anything that burns 600 mm away on every side: Weber's grill manuals ask that no combustible material be within 24 in (610 mm) of the grill. A house wall counts: on a terrace against the house, `PADDING` counts from the wall's outer face, so a barbecue backed onto the house needs `PADDING=600mm`. The US fire codes (IFC 308.1.4, NFPA 1) keep charcoal and other open-flame cooking 10 ft (3 m) from combustible construction, except at one- and two-family houses; write `CLEARANCE=3m` at a block of flats.
+A `BARBECUE` keeps anything that burns 600 mm away on every side: Weber's grill manuals ask that no combustible material be within 24 in (610 mm) of the grill. A house wall counts: on a terrace against the house, `PADDING` counts from the wall's outer face, so a barbecue backed onto the house needs `PADDING=600mm`. The US fire codes (IFC 308.1.4, NFPA 1) keep charcoal and other open-flame cooking 10 ft (3 m) from combustible construction, except at one- and two-family houses, where fire services advise it too; on a plot a barbecue keeps 3 m from every building.
 
 A `TREE` is drawn as its crown, `WIDTH` across. Only its trunk, 400 mm square at the middle, stands on the ground and is checked against other furniture. Roots reach about as far as a tree is tall: on shrinkable clay soils, NHBC Standards 4.2 sets the foundations of a house by each tree's mature height and its distance, deeper within about 1.25 times the height of a thirsty tree (oak, poplar, willow). PlanDL does not check this, so keep big trees well away from the house.
 

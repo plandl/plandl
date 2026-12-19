@@ -14,13 +14,11 @@ This page describes **PlanDL 1.0 (work in progress)**. Version 1.0 is a draft: f
 Most of this page is the main language: everything an ordinary home is written with, and all that [spec.txt](../../spec.txt) holds. The rest are add-ons, described in [addons.txt](../../addons.txt):
 
 - [roofs](#roofs) and [covered terraces](#covered-terraces): `ROOF`, `ROOF OVER`;
-- [carports](#carports), [garages and garage doors](#garages-and-garage-doors), and cars: `TERRACE TYPE=CARPORT`, `ROOM TYPE=GARAGE`, `DOOR TYPE=SECTIONAL|ROLLER|TILT`, `CAR`;
-- [swimming pools](#swimming-pools): `POOL`;
+- [garages and garage doors](#garages-and-garage-doors), and cars: `ROOM TYPE=GARAGE`, `DOOR TYPE=SECTIONAL|ROLLER|TILT`, `CAR`;
 - [fireplaces, chimneys, and vent channels](#fireplaces-chimneys-and-vent-channels): `FIREPLACE`, `CHIMNEY`, `VENT`;
-- [plots, fences, gates, and walkways](#gardens-the-plot-its-fence-gates-and-walkways), and [plants and barbecues](#gardens-trees-bushes-flowers-and-barbecues): `PLOT`, `GATE`, `WALKWAY`, `TREE`, `BUSH`, `FLOWERS`, `BARBECUE`;
-- [plans placed on a site](#placing-plans): `PLAN HASH=`;
+- [plot specs](#plot-specs), the land apart from the buildings: [the plot and its fence](#the-plot-and-its-fence), [gates and paths](#gates-and-paths), [plants and barbecues](#trees-bushes-flowers-and-barbecues): `PLOT`, `FENCE`, `GATE`, `PATH`, `TREE`, `BUSH`, `FLOWERS`, `BARBECUE`; and [sockets](#sockets) the buildings plug into, [carports](#carports) and [swimming pools](#swimming-pools): `SOCKET`, `CARPORT`, `POOL`;
 - [basements and window wells](#basements-and-window-wells): `STOREY ... BASEMENT=TRUE`;
-- [options](#options), alternatives within one plan: `OPTION=`, `GROUP=`, `GROUP`.
+- [options](#options), alternatives within one plan or plot: `OPTION=`, `GROUP=`, `GROUP`.
 
 Nothing in a plan turns an add-on on: the compiler reads and checks its lines like any other. The split is for agents, whose prompt is shorter without what most homes do not use.
 
@@ -121,33 +119,19 @@ TERRACE NAME=Patio X=[0,1] Y=[0,1]
 
 ### A terrace's ground
 
-An outer wall stands on its grid line with its inner part inside, half `INNER_THICKNESS` (half `BEARING_THICKNESS` on a `BEARING` line), and the rest outside: 350 mm with the default walls, 275 mm on a bearing line. A terrace or carport reaches past its grid lines by the same rule, so its edges line up with the building's outer faces. Each stretch of its edge goes by what lies beyond it:
+An outer wall stands on its grid line with its inner part inside, half `INNER_THICKNESS` (half `BEARING_THICKNESS` on a `BEARING` line), and the rest outside: 350 mm with the default walls, 275 mm on a bearing line. A terrace reaches past its grid lines by the same rule, so its edges line up with the building's outer faces. Each stretch of its edge goes by what lies beyond it:
 
 - Open ground, or the outside: the edge lies the outer wall's outer part past its grid line, as an outer wall's outer face would. Where two such edges meet at a corner, the ground fills the corner too.
 - A wall of the building: the edge is the wall's outer face. The terrace butts the wall and never runs under it.
-- Another terrace or carport, a [walkway](#gardens-the-plot-its-fence-gates-and-walkways), or the rectangle of a [half room](#diagonal-walls): the edge stays on the grid line they share. Where two terraces would both reach into one corner, the one written first keeps it.
+- Another terrace, or the rectangle of a [half room](#diagonal-walls): the edge stays on the grid line they share. Where two terraces would both reach into one corner, the one written first keeps it.
 
-A terrace on its own, `TERRACE NAME=Patio X=[0,1] Y=[0,1]` on a 6 × 4 m grid, is 6.7 × 4.7 m, the grid's outer dimensions. One beside a house runs from the house wall's outer face to 350 mm past its open grid lines. The plot's fence stops it, and on a [site](#placing-plans), where placed plans stand with their outer faces on the grid lines, a terrace keeps to its grid lines. Walkways keep to their grid lines too. A balcony upstairs reaches past its grid lines like any terrace.
+A terrace on its own, `TERRACE NAME=Patio X=[0,1] Y=[0,1]` on a 6 × 4 m grid, is 6.7 × 4.7 m, the grid's outer dimensions. One beside a house runs from the house wall's outer face to 350 mm past its open grid lines. A balcony upstairs reaches past its grid lines like any terrace.
 
 Its ground is what is drawn, in 2D and in 3D, and what the [inferred](#inference) `INNER_DIMENSIONS` and `AREA` measure. Furniture on a terrace stands from the edge of its ground, as furniture in a room stands from its walls' inner faces: `PADDING` from the edge, `OFFSET` from the corner where the edge starts. Against the house that edge is the wall's outer face, so a piece with no `PADDING` stands against the wall. Where the ground steps round a corner of the house, its side is the stretches facing that way, laid end to end, as a room's wall is round a step.
 
 ### Room types
 
 `TYPE` is optional on `ROOM`: `LIVING`, `KITCHEN`, `DINING`, `BEDROOM`, `BATHROOM`, `WC`, `CIRCULATION`, `STORAGE`, `UTILITY`, `OFFICE`, `SAUNA`, or `GARAGE`. A type tells `plandl check` what the room is for, so it can report problems such as a bedroom without a window or bed, a kitchen without a cooker, a bedroom entered through the kitchen, or a hall that takes too much of the floor. Untyped rooms get only the geometric checks. The rules for each type are listed in [Checks](../checks/).
-
-### Carports
-
-```plandl
-TERRACE NAME=Carport TYPE=CARPORT X=[0,1] Y=[0,2]
-DOOR BETWEEN=[Carport,Hall] WIDTH=900mm AT=END
-CAR WALL=Carport_TOP OFFSET=1m PADDING=700mm WIDTH=1800mm
-```
-
-A carport is a terrace with a roof: `TYPE=CARPORT` on a `TERRACE`. It is open ground with no outer walls of its own, so everything a terrace does it does too. Its edges are named `_TOP`, `_BOTTOM`, `_LEFT`, and `_RIGHT`, a door or opening joins it to the house, and on the first storey it counts as outdoor ground, so a door from it is an entrance. Like a terrace, it is not part of the net floor area. A carport merges only with carports, so a double carport is two carports with `MERGE`. To join a carport to an open terrace, use an `OPENING`.
-
-Its [ground](#a-terraces-ground), and the roof over it, reach past its grid lines as the house's outer walls do, and stop at the house wall's outer face. The roof stands on posts along its open edges. Where it meets a wall of the house, the wall carries the roof and no post stands there. The drawing shows the open edges as a dashed line, the roof's edge overhead, with a 120 mm post at each corner and more along an edge longer than 6 m. A `COLUMN` on an edge replaces its posts, as it does under a [covered terrace](#covered-terraces)'s roof. A `CAR` parks only in a carport or a [garage](#garages-and-garage-doors); anywhere else, `plandl check` reports it as `MISPLACED_FIXTURE`. `check` warns when a carport's ground is smaller than 3.0 × 5.5 m, when it has no edge to the outside wide enough to drive in, and when it is on an upper storey. It also warns when a post stands in a car's clearance or under any piece of furniture. The [carport example](../../examples/carport/) shows a house with a carport and a car, and the [Defaults](../defaults/#carports-and-cars) page gives the sizes and their sources.
-
-A carport is a `TYPE` on `TERRACE` rather than a command of its own because it adds nothing a terrace lacks in geometry. Merging, doors, inference, and areas all stay as they are. Like a room's `TYPE`, it only says what the space is for, and that is what the carport checks need to know.
 
 ### Covered terraces
 
@@ -170,7 +154,7 @@ ROOF OVER=Terrace [TYPE=SHED|FLAT|HIP|GABLE] [PITCH=10] [OVERHANG=300mm] [DOWN=T
 - `TYPE=FLAT` is a flat roof, as a carport's: no parapet, and no `PITCH`, `OVERHANG`, or `DOWN`.
 - `TYPE=HIP` slopes up from every edge, and `TYPE=GABLE` has gables at its short ends. Both take no `DOWN` or `GABLES`.
 - `PITCH` is 10° for `SHED` and 35° for `HIP` and `GABLE`, from 5 to 60.
-- `OVERHANG` is how far the roof reaches past the terrace's ground, from 0 to 1 m: 300 mm unless you write it, or 0 when the terrace meets another covered terrace or a carport, so the two roofs do not run into each other. Where the terrace meets the house, the roof stops at the wall.
+- `OVERHANG` is how far the roof reaches past the terrace's ground, from 0 to 1 m: 300 mm unless you write it, or 0 when the terrace meets another covered terrace, so the two roofs do not run into each other. Where the terrace meets the house, the roof stops at the wall.
 
 The roof covers the terrace's [ground](#a-terraces-ground), 350 mm past its open grid lines, and every terrace [merged](#compound-rooms) with it, so one `ROOF OVER` line, naming any of them, covers the compound; a second is `DUPLICATE_ROOF`. It stands on 120 mm posts along the open edges, one at each corner and more where an edge is longer than 4.5 m. Where the terrace meets a wall of the house, the wall carries the roof and no post stands there. Your own [columns](#columns) replace the posts: an open edge with a `COLUMN` on its grid line rests on its columns, however far apart they are, and gets a post only at an end with neither a column nor a wall. The drawing shades the covered ground and dashes the roof's edge overhead, as for a carport: out past the ground by the `OVERHANG`, or along the ground's open edges without one. The terrace stays outdoor ground: it is not part of the net floor area, and a door from it on the first storey is an entrance.
 
@@ -210,16 +194,6 @@ BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2.3m TIERS=3 DEPTH=1.5m
 
 `check` warns when a bench is too shallow for its tiers (`BENCH_TOO_SHALLOW`), under 850 mm for two and 1200 mm for three, and when the sauna is too shallow for the tiers and the 600 mm in front of the lowest one, where bathers sit with their feet down and step up: `CLEARANCE_INTO_WALL` then gives the `DEPTH`, or the number of `TIERS`, that fits.
 
-### Swimming pools
-
-```plandl
-POOL WALL=Terrace_TOP OFFSET=3m PADDING=1.2m WIDTH=8m DEPTH=4m STEPS=START
-```
-
-A `POOL` is placed like furniture: `WIDTH` runs along its wall and `DEPTH` reaches out from it (4 m unless written), and `WIDTH` × `DEPTH` is the water. Outdoors it stands on a `TERRACE`. Indoors it stands in a `ROOM` without a `TYPE`, a pool hall; in a typed room or a carport it is `MISPLACED_FIXTURE`. It keeps a 1.2 m deck clear on its front, at both ends, and round the front corners, so loungers and other furniture stand back from the water. It keeps none behind it, so it may stand against a wall. Out of doors, though, its terrace (with any terrace or walkway beside it) reaches 1.2 m past it on every side not against a wall, so the edge can be walked round and nobody steps out of the water onto grass: a pool on the lawn, or at the edge of its terrace, is `POOL_NO_SURROUND`, which gives the `PADDING` or `OFFSET` that moves it clear. `STEPS=START` or `STEPS=END` draws entry steps across that end of the pool; without `STEPS` the pool has a ladder on its front edge. The drawing shows the water hatched with rows of waves.
-
-A pool is furniture rather than a space because it sits on a floor that is already there, a terrace or a room, and needs exactly what furniture has: a size, a place on a wall, a clear zone round it, and a check that nothing stands in that zone.
-
 ### Garages and garage doors
 
 ```plandl
@@ -233,73 +207,7 @@ A garage is a `ROOM` with `TYPE=GARAGE`: walls all round, and a `CAR` parked in 
 
 A garage door is a `DOOR` with `TYPE=SECTIONAL`, `ROLLER`, or `TILT`. It opens overhead, so it has no leaf to swing: it takes no `HINGE` or `OPENING`, and nothing is checked for a door swing. A sectional door's panels run up and back under the ceiling, a roller door rolls up into a drum over the opening, and a tilt (up-and-over) door tilts up and lies under the ceiling, its lower edge swinging out past the wall as it opens. Drawings show the shut door across the opening on the inside face and, dashed, where it lies when open. The door keeps an 800 mm landing like any door, but a car may stand in it, since the car drives through. `TYPE=HINGED`, the default, is an ordinary swinging door; `SLIDING` and `POCKET` are [sliding doors](#sliding-and-pocket-doors).
 
-`check` warns when a garage has no garage door to the outside (`GARAGE_NO_DOOR`), when a garage door is narrower than 2400 mm, the least for one car (`GARAGE_DOOR_TOO_NARROW`; 4800 mm takes two), and when a garage door does not join a garage or a carport to the outside or a terrace (`GARAGE_DOOR_MISPLACED`). The [sauna, pool and garage example](../../examples/sauna-pool-garage/) shows all three, and the [Defaults](../defaults/#saunas-pools-and-garages) page gives the sizes and their sources.
-
-### Gardens: the plot, its fence, gates, and walkways
-
-```plandl
-GRID LINES_X=[3m,9m,12m] LINES_Y=[6m,10m,13m,20m]
-PLOT NAME=Garden X=[0,3] Y=[0,4]
-ROOM NAME=House X=[1,2] Y=[1,2]
-TERRACE NAME=Patio X=[1,2] Y=[2,3]
-DOOR BETWEEN=[OUTSIDE,House] SIDE=BOTTOM WIDTH=900mm AT=END
-DOOR BETWEEN=[House,Patio] WIDTH=900mm
-WALKWAY NAME=Path X=[1,2] Y=[0,1]
-GATE WALL=Garden_BOTTOM OFFSET=5m WIDTH=1m
-```
-
-A `PLOT` is the land the house stands on: a rectangle of grid cells round the house and its terraces. Every space of the first storey stands inside it; one that reaches outside is `OUTSIDE_PLOT`, which gives the ranges to write. The plot is not a space: it has no walls and adds nothing to the floor areas. The grid's `INFER OUTER_DIMENSIONS`, `OUTER_AREA`, and `PERIMETER` measure the house only, not the plot. A plan has one plot, written on its first storey with its gates and walkways; anywhere else is `PLOT_NOT_ON_FIRST_STOREY`.
-
-The plot's edge is a fence. Where a wall of the house is built on the edge, that wall is the boundary and there is no fence. The plot's sides are named like a room's walls, `Garden_TOP` and so on, with `OFFSET` measured from the low end. A `GATE` stands in the fence: one that runs past the end of a side is `GATE_OUTSIDE_FENCE`, and one in a house wall on the edge is `GATE_IN_WALL`. Drawings show the fence with a post every 2.4 m and each gate open into the plot, with two leaves when it is wider than 1.5 m.
-
-`FENCE` says what kind of fence it is. `FENCE=SOLID`, the default, is a close-boarded fence that nobody sees through: a thick line in the drawing and a 1.2 m board fence in 3D. `FENCE=OPEN` is a see-through fence of rails, pickets, or mesh: a thin rail with pickets in the drawing and a see-through panel between metal posts in 3D, which casts no shadow. `FENCE` sets every side; `FENCE_TOP`, `FENCE_BOTTOM`, `FENCE_LEFT`, and `FENCE_RIGHT` set one side over it, so a plot can have an open fence to the street and a solid one round the back garden:
-
-```plandl
-PLOT NAME=Garden X=[0,3] Y=[0,4] FENCE_BOTTOM=OPEN
-```
-
-A `WALKWAY` is a paved path or drive: grid cells on the plot, off the house and its terraces (`WALKWAY_OVERLAP`). Its `NAME` is optional. Walkways are grid rectangles, so a narrow path needs grid lines of its own.
-
-`check` follows the way in from the street:
-
-- `PLOT_NO_GATE`: a fence all round with no gate. The warning suggests a gate in line with the front door.
-- `PLOT_NO_WALKWAY`: no walkway, or chain of walkways and terraces, leads from a gate to an entrance door. The warning gives the `WALKWAY` to add.
-- `PLOT_NO_DRIVEWAY`: a garage door to the outside, or a carport's open edge, has no gate on the same side in line with it, or the gate is narrower than 3 m, the least for a car. The warning gives the `GATE` to add or the `WIDTH` to make it.
-- `WALKWAY_TOO_NARROW`: a walkway less than 900 mm across.
-- `WALKWAY_BLOCKED`: furniture, a bush, or a tree's trunk stands on a walkway.
-- `CARPORT_NO_WAY_IN`: a carport or `GARAGE` has no door into the house and no walkway or terrace from it to a door of the house. The warning says how far it is over the garden, and the door or walkway to add.
-
-### Gardens: trees, bushes, flowers, and barbecues
-
-```plandl
-TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m
-TREE WALL=Garden_TOP OFFSET=6m PADDING=1m WIDTH=3m TYPE=CONIFER
-BUSH WALL=Garden_RIGHT OFFSET=15m PADDING=300mm WIDTH=1m TYPE=FLOWERING
-FLOWERS WALL=Garden_TOP OFFSET=6m PADDING=300mm WIDTH=4m DEPTH=1m
-BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=3m WIDTH=1.4m
-```
-
-`TREE`, `BUSH`, and `FLOWERS` grow in the ground, on the plot. They are placed from its fence like furniture from a wall: `WALL=Garden_TOP`, `OFFSET` along the fence, `PADDING` out from it. A plant stands on open land or a walkway, never on the house or a terrace; one that does is `FURNITURE_OUTSIDE_ROOM`, which gives the `PADDING` that keeps it clear. On a `TERRACE`, in a `ROOM`, or on a plan with no `PLOT` a plant is `MISPLACED_FIXTURE`. Besides plants, only furniture made for outdoors stands on the plot: `BARBECUE`, `LOUNGER`, `POOL`, `TABLE`, and `BENCH`. A `CAR` there is told to park in a carport or a garage.
-
-A `TREE` or `BUSH` is round: `WIDTH` is how far it spreads, a tree's crown, and it takes no `DEPTH`. The whole crown stays on the plot. Only a tree's 400 mm trunk, at the middle, stands on the ground, so a lounger or a table may stand under its crown but not on its trunk (`FURNITURE_OVERLAP`). Trees are drawn last, their crowns over whatever stands beneath them. Tree roots reach about as far as the tree is tall, so plant big trees well away from the house: on clay soils, NHBC Standards 4.2 deepens the foundations of a house near a thirsty tree.
-
-`TYPE` says what kind of tree or bush it is. `DECIDUOUS`, the default, is a broadleaf that drops its leaves in autumn, such as an oak, a maple or a rowan. The other kinds of tree are:
-
-| `TYPE` | What it is | In 3D | Typical `WIDTH` |
-|---|---|---|---|
-| `DECIDUOUS` | a broadleaf: oak, maple, rowan | 6 m, a round crown on branches | 3000–5000 mm small, 6000–10000 mm large |
-| `CONIFER` | pine, spruce, fir: evergreen needles | 9 m, a narrow cone | 2500–4000 mm |
-| `BIRCH` | a white trunk and a light, high crown | 8 m | 3000–4000 mm |
-| `FRUIT` | apple, pear, cherry: low and spreading | 4 m, blossom in spring, fruit in late summer | 2500–4000 mm |
-| `PALM` | a bare trunk with fronds at the top | 7 m | 3000–5000 mm |
-
-A bush is `DECIDUOUS`, `EVERGREEN` (box, holly, laurel: in leaf all year) or `FLOWERING` (lilac, hydrangea, rose). Each kind has its own symbol on the drawing: a conifer's needles in a star, a birch's light crown with marks on its bark, a fruit tree's fruit, a palm's fronds, an evergreen bush's darker leaves and a flowering bush's blossom. A common name is not a type: `TYPE=PINE` is an error that tells you to write `TYPE=CONIFER`, and `TYPE=APPLE` one that asks for `TYPE=FRUIT`.
-
-When the [3D view](../3d-view/#seasons) shows the [sun](../sunlight/), it also shows the season of its date and place: the broadleaves are bare in winter, in blossom and fresh leaf in spring and turning in autumn, while conifers, palms and evergreen bushes stay green all year.
-
-`FLOWERS` is a flower bed or border: `WIDTH` along the fence and `DEPTH` out from it, 1000 mm by default.
-
-A `BARBECUE` is a grill, 600 mm deep: below 900 mm `WIDTH` it is drawn as a round kettle grill, wider as a gas grill with side shelves. It stands in the open air, on an open terrace or on the plot; in a `ROOM`, or under a carport's roof or a [covered terrace's](#covered-terraces), it is `MISPLACED_FIXTURE`. Anything that burns keeps 600 mm from it on every side and round its corners, as grill manuals ask. A bush or a tree's crown there is `CLEARANCE_BLOCKED`. A house wall there is `CLEARANCE_INTO_WALL`, which gives the `PADDING` to write; on a terrace against the house, `PADDING` counts from the wall's outer face. Further out, a barbecue on the ground stands 3 m from the house's outer walls, where its smoke stays out of the windows and its heat off the wall: US fire codes ask 10 ft (3 m) at a block of flats and fire services advise it at houses. Nearer is `BARBECUE_NEAR_HOUSE`, which names the nearest window or door and says how much further to move it.
+`check` warns when a garage has no garage door to the outside (`GARAGE_NO_DOOR`), when a garage door is narrower than 2400 mm, the least for one car (`GARAGE_DOOR_TOO_NARROW`; 4800 mm takes two), and when a garage door does not join a garage to the outside or a terrace (`GARAGE_DOOR_MISPLACED`). The [sauna, pool and garage example](../../examples/sauna-pool-garage/) shows all three, and the [Defaults](../defaults/#saunas-pools-and-garages) page gives the sizes and their sources.
 
 ### Compound rooms
 
@@ -422,11 +330,11 @@ ROOM NAME=Hall TYPE=CIRCULATION X=[0,1] Y=[0,1]
 OPENING BETWEEN=[Hall,Stair] WIDTH=1m AT=END
 ```
 
-A basement lies under the house: every space of it under a room, stair, void or terrace of the storey above (`BASEMENT_PAST_HOUSE`). It has no terrace and no door or opening to `OUTSIDE` (`BASEMENT_OUTDOORS`). The ground storey is what an ordinary plan's first storey is: it stands on the ground, needs nothing under its rooms, and holds the entrances, the plot, its gates and walkways, and the carports.
+A basement lies under the house: every space of it under a room, stair, void or terrace of the storey above (`BASEMENT_PAST_HOUSE`). It has no terrace and no door or opening to `OUTSIDE` (`BASEMENT_OUTDOORS`). The ground storey is what an ordinary plan's first storey is: it stands on the ground, needs nothing under its rooms, and holds the entrances.
 
 Only the storey just below the ground storey has windows; a window on a storey deeper down is an error (`BASEMENT_WINDOW_TOO_DEEP`), since no well reaches that far. A `WINDOW` in an outer wall of that storey looks out into a window well: a pit dug out of the ground in front of it, open to the sky, with retaining walls round it. A well is 1 m deep out from the wall's outer face and 200 mm wider than the window on each side, and its floor is at the window's sill, which is 1100 mm up in a basement, low enough for the window to be a way out in a fire. A `TALL=TRUE` window's well goes down to the floor. So a 2.7 m basement, whose ceiling is at the ground, has wells 2.7 − 0.25 − 1.1 = 1.35 m deep. Nothing is written for a well: it comes with the window.
 
-`plandl check` keeps the wells in the open: a well under a room or stair of the storey above is an error (`BASEMENT_WINDOW_UNDER_HOUSE`); one deeper than 2 m (`WINDOW_WELL_TOO_DEEP`), or one that runs into a terrace, carport or walkway of the ground storey, another well, or the plot's fence (`WINDOW_WELL_BLOCKED`) is a warning. A living room, kitchen, dining room, bedroom or office in a basement needs a window like any other (`NO_WINDOW`), and one on a storey deeper down cannot have one: make it a store or a utility room. A basement no stair reaches is `STOREY_NOT_REACHED`.
+`plandl check` keeps the wells in the open: a well under a room or stair of the storey above is an error (`BASEMENT_WINDOW_UNDER_HOUSE`); one deeper than 2 m (`WINDOW_WELL_TOO_DEEP`), or one that runs into a terrace of the ground storey or another well (`WINDOW_WELL_BLOCKED`) is a warning. A living room, kitchen, dining room, bedroom or office in a basement needs a window like any other (`NO_WINDOW`), and one on a storey deeper down cannot have one: make it a store or a utility room. A basement no stair reaches is `STOREY_NOT_REACHED`.
 
 The basement's drawing shows each well as an outline outside its wall. In 3D the ground covers the basement's walls and is dug away over each well; cut the house away at the ground storey to look down into the basement, or walk down its stair. The sun lights it only through its windows. The [basement example](../../examples/basement/) is a bungalow over a basement with a guest room, a hobby room, a store and a utility room. Its sizes are listed under [Defaults](../defaults/#basements).
 
@@ -499,10 +407,10 @@ It is `WIDTH` along X by `DEPTH` along Y, 250 mm square unless you write them, a
 
 A column stands on its grid lines as the walls do, on each axis by itself:
 
-- On an outer edge, its outer face lines up with the outer face of an outer wall there. An outer edge is an outer wall of the house, also one towards a terrace, or the open side of a terrace or carport. At an outside corner this goes for both axes.
+- On an outer edge, its outer face lines up with the outer face of an outer wall there. An outer edge is an outer wall of the house, also one towards a terrace, or the open side of a terrace. At an outside corner this goes for both axes.
 - On any other line it is centred, as an inner wall is: in the middle of a room or a terrace, in an inner wall, and between two terraces.
 
-Where a line is an outer edge on one side of the crossing and an inner wall, or nothing, on the other, the outer edge decides. The column's size does not change the rule. In a wall it is drawn as part of the wall, and one deeper than the outer wall stands out of it into the room as a pier, so the facade stays flat. Beside a walkway, at the plot's fence and on a site, where a terrace's [ground](#a-terraces-ground) keeps to its grid line, so does the column's outer face.
+Where a line is an outer edge on one side of the crossing and an inner wall, or nothing, on the other, the outer edge decides. The column's size does not change the rule. In a wall it is drawn as part of the wall, and one deeper than the outer wall stands out of it into the room as a pier, so the facade stays flat.
 
 A column does not change a room's size or area: `AREA` and `INNER_DIMENSIONS` are measured between the walls. It does stand in the way. `plandl check` treats it as a wall for furniture (`FURNITURE_OVERLAP`), clearances and door landings (`CLEARANCE_BLOCKED`) and sliding leaves (`SLIDING_DOOR_BLOCKED`), and warns when it stands in a door, an opening or a window (`COLUMN_IN_OPENING`), in a stair (`COLUMN_IN_STAIR`) or outside every space (`COLUMN_OUTSIDE`). A 250 mm column stands 75 mm out of each side of a 100 mm wall, so a cabinet in the corner beside it starts at `OFFSET=75mm`. In an outer wall it is out of the way unless it is deeper than the wall.
 
@@ -548,16 +456,16 @@ The facts are:
 |---|---|
 | `GRID` | `OUTER_DIMENSIONS`, `OUTER_AREA`, `PERIMETER`, and with storeys `TOTAL_AREA` (all storeys) |
 | `STOREY` | `ELEVATION` (floor level above the first storey), `AREA` (net area of its rooms and stairs) |
-| `ROOM`, `TERRACE` | `INNER_DIMENSIONS`, `AREA`, `ACCESS` (the spaces its doors and openings lead to); for a terrace or carport, `INNER_DIMENSIONS` and `AREA` measure its [ground](#a-terraces-ground): past its grid lines where it faces the open, up to the house wall's outer face |
+| `ROOM`, `TERRACE` | `INNER_DIMENSIONS`, `AREA`, `ACCESS` (the spaces its doors and openings lead to); for a terrace, `INNER_DIMENSIONS` and `AREA` measure its [ground](#a-terraces-ground): past its grid lines where it faces the open, up to the house wall's outer face |
 | `STAIR` | `INNER_DIMENSIONS`, `RISERS`, `RISER` (riser height), `GOING` (tread depth), `ACCESS` (on both storeys) |
 | `VOID` | `INNER_DIMENSIONS`, `AREA` |
 | `PLAN` | `OUTER_DIMENSIONS` (after the turn), `AREA` (the placed plan's net area, all storeys) |
 | `DOOR`, `OPENING` | `CONNECTS`, `SWINGS_INTO`, and for `BETWEEN` also `WALL`, `OFFSET`, `HINGE`, `OPENING`, `SLIDE`, those the door has |
 | furniture | `DEPTH`, when the standard depth is used |
 
-A terrace or carport has an `AREA` of its own, but it is not floor inside the building. The net area `plandl check` prints, a storey's `AREA` and `TOTAL_AREA` count only rooms and stairs.
+A terrace has an `AREA` of its own, but it is not floor inside the building. The net area `plandl check` prints, a storey's `AREA` and `TOTAL_AREA` count only rooms and stairs.
 
-`OUTER_DIMENSIONS` is the size of the house: the rectangle round the outer faces of its outer walls, on all storeys. Terraces, porches, carports, and the plot are not counted. `OUTER_AREA` and `PERIMETER` are that rectangle's area and the length round it. A plan with no outer walls, such as a site or a terrace alone, is measured over its whole grid.
+`OUTER_DIMENSIONS` is the size of the house: the rectangle round the outer faces of its outer walls, on all storeys. Terraces and porches are not counted. `OUTER_AREA` and `PERIMETER` are that rectangle's area and the length round it. A plan with no outer walls, such as a terrace alone, is measured over its whole grid.
 
 If you write a value after `INFER` yourself, `plandl check` compares it with the computed one and reports `INFER_MISMATCH` when they differ. Writing an expectation such as `INFER AREA=12sqm` on a bedroom is a cheap way to find out whether the plan is what you think it is. Resolved JSON uses millimetres and square millimetres.
 
@@ -692,7 +600,7 @@ The door connects the room to the terrace or the garden, so it also keeps an 800
 
 ## Furniture
 
-The furniture commands are `BED`, `DESK`, `CABINET`, `WALL_CABINET`, `SINK`, `FRIDGE`, `OVEN`, `COOKTOP`, `HOOD`, `MIRROR`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `BIDET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `HOOKS`, `SHOE_BENCH`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, `POOL`, `TREE`, `BUSH`, `FLOWERS`, and `BARBECUE`. Their standard depths and typical widths are listed in the [guide](../../guide.txt) and on the [Defaults](../defaults/) page.
+The furniture commands are `BED`, `DESK`, `CABINET`, `WALL_CABINET`, `SINK`, `FRIDGE`, `OVEN`, `COOKTOP`, `HOOD`, `MIRROR`, `SOFA`, `ARMCHAIR`, `TV_STAND`, `TABLE`, `ISLAND`, `TOILET`, `BIDET`, `SHOWER`, `BATHTUB`, `WARDROBE`, `HOOKS`, `SHOE_BENCH`, `WASHER`, `DISHWASHER`, `LOUNGER`, `CAR`, `BENCH`, `HEATER`, and `BARBECUE`; a [plot spec](#plot-specs) adds `TREE`, `BUSH`, and `FLOWERS`, and its `CARPORT` and `POOL` hold a car and a pool. Their standard depths and typical widths are listed in the [guide](../../guide.txt) and on the [Defaults](../defaults/) page.
 
 ```plandl
 BED WALL=Bedroom_BOTTOM OFFSET=1m PADDING=50mm WIDTH=1.8m
@@ -781,7 +689,7 @@ SHOWER WALL=Bathroom_BOTTOM OFFSET=0 WIDTH=1400mm WALK_IN=END
 
 `QUADRANT` has a curved sliding door, `PENTAGON` a door on the diagonal, and `CORNER` two sliding doors that meet at the outer corner. All three stand in a room corner and are entered across it, so the end you name must be in the corner: `OFFSET=0` for `START`, or the wall's length minus `WIDTH` for `END`, with no `PADDING`. `plandl check` warns `SHOWER_NOT_IN_CORNER` otherwise, and says which `OFFSET` puts it there. `WIDTH` × `DEPTH` is the tray; `DEPTH` defaults to 900 mm, so write it for an 800 mm or an offset tray. `WALK_IN` has a fixed glass screen along its front and the open entry at the end you name. A shaped shower needs less free floor than a plain one: only the space in front of its entry (see [Clearances](#clearances)).
 
-A `CAR` is a car seen from above, parked nose to its wall: `WIDTH` is its width across, without mirrors (1800 mm for a family car), and `DEPTH` its length, 4700 mm unless you write it. It drives in from the side away from its wall, so it keeps no clearance there. It keeps 700 mm beside its doors on both long sides and 700 mm across its nose, so stand it off its wall with `PADDING`. Against a house wall, `PADDING` counts from the wall's outer face, the edge of the carport's [ground](#a-terraces-ground), so 700 mm keeps the nose clear; `check` gives the distance. A car belongs in a [carport](#carports).
+A `CAR` is a car seen from above, parked nose to its wall: `WIDTH` is its width across, without mirrors (1800 mm for a family car), and `DEPTH` its length, 4700 mm unless you write it. It drives in from the side away from its wall, so it keeps no clearance there. It keeps 700 mm beside its doors on both long sides and 700 mm across its nose, so stand it off its wall with `PADDING`; `check` gives the distance. A car belongs in a [garage](#garages-and-garage-doors); a plot's [carport](#carports) parks its own.
 
 ```plandl
 CAR WALL=Carport_TOP OFFSET=1m PADDING=700mm WIDTH=1800mm
@@ -919,7 +827,7 @@ Where two sides that meet at a corner both have a clearance, the corner between 
 - A rectangular table's side without chairs may also be pushed against another piece, within 50 mm, such as the end of an island.
 - A coffee table (`TABLE TYPE=COFFEE`) may stand in front of a `TV_STAND`, and in front of a `SOFA` or an `ARMCHAIR` at least 300 mm from it, close enough to reach and with room for your knees. A `TABLE` with `CHAIRS=[]` and no `TYPE` is checked the same way.
 - An `ISLAND` keeps 1000 mm on both long sides, the work aisles, and 1100 mm from the worktop's edge on the side with `STOOLS`, room to sit and to walk past behind the stools. If that side runs into a wall or another piece, `check` gives the distance to move it, or suggests seating the other side.
-- A `CAR` keeps 700 mm across its nose and 700 mm beside its doors, which is the middle of each long side, so the strips do not meet round its corners. A carport's posts count like walls: none may stand in those strips.
+- A `CAR` keeps 700 mm across its nose and 700 mm beside its doors, which is the middle of each long side, so the strips do not meet round its corners. In a plot's carport the posts count like walls: none may stand in those strips.
 - A `BED` keeps 600 mm at the foot. A double bed (`WIDTH` 1300 mm or more) also keeps 600 mm along both sides and both foot corners, to walk round it and make it. A single bed keeps 600 mm along one side and the foot corner on that side; its other side may stand against a wall. The clear side is the freer one, so a single bed pushed into a corner is used from its open side, and 800 mm of its length free is enough to get in and out: a desk may stand beside the rest.
 
 Doors and openings keep a landing 800 mm deep on each side that has a space. It is as wide as the opening, or for a hinged door as the way through between its jambs, `WIDTH` less 100 mm. On the side a door swings into, the landing is at least as deep as the leaf is wide, so it covers the whole swing of the leaf. A window keeps 600 mm in front of it free of tall furniture (`WARDROBE` and `FRIDGE`) and of `HOOKS`, whose coats would hang over it: a desk, a bed, a sofa, a TV stand, or a counter may stand under a window, a wardrobe may not. A [tall window](#tall-windows) reaches the floor, so nothing stands under it and its 600 mm are kept free of all furniture. A window with a [door set into it](#doors-in-windows) keeps them only in front of the glass beside the door.
@@ -934,40 +842,136 @@ DOOR BETWEEN=[Hall,Bedroom] WIDTH=800mm CLEARANCE=1.2m
 
 `plandl compile --clearances` shades every clearance (furniture amber, doors and openings green, windows blue), and the documentation viewers have a Clearances toggle. Resolved JSON lists each item's `clearance` as rectangles with the side they are on (`FRONT`, `BACK`, `START`, `END`, or a corner: `FRONT_START`, `FRONT_END`, `BACK_START`, `BACK_END`) and their depth.
 
-## Placing plans
+## Plot specs
 
-A plan can place other plans on its grid: a plot with three houses, say, where each house is a plan of its own. The plan that places them is a site:
+A building plan holds a building alone: its rooms, and its terraces, balconies and porches. The land it stands on is a file of its own, a plot spec: the plot's shape, its fence and gates, the paths across it, its trees, plants and garden furniture, and sockets, the places the buildings plug into. One plot spec can take one house today and another tomorrow: plug a bigger house into its socket and the sockets placed from it move, the paths follow its door, and the gate moves to meet them.
 
 ```plandl
 VERSION 1.0
-GRID LINES_X=[2m,16m,30m,42m] LINES_Y=[3m,16m,22m]
-TERRACE NAME=Path LABEL="Shared path" X=[0,4] Y=[0,1]
-PLAN NAME=CarportHouse HASH=CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W X=1 Y=1
-PLAN NAME=PorchHouse HASH=3ohKomBaDbV8VT5WzXchbor38Vd1s4v6isui7mk4H2Wn X=2 Y=1 ROTATE=90
-PLAN NAME=CornerHouse HASH=EbkuEYGHZ87oeZNYFhBvFUMBRPWUNACQuHQvzRzfkme9 X=3 Y=1 ROTATE=270 MIRROR=TRUE
+PLOT NAME=Garden POINTS=[(0m,0m),(22m,0m),(22m,20m),(0m,23m)] BEYOND=NEIGHBOUR
+FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD
+SOCKET NAME=House SIZE=[11m,8m] AT=(5m,6m) SURROUND=800mm HASH=6bnNvyRYCyuK5X2UWEuF4Nib2hRe9xPwX4Yk51Pvmeuq
+SOCKET NAME=Shed SIZE=[3m,2.5m] FROM=House_TOP_RIGHT ANCHOR=BOTTOM_RIGHT AT=(0m,3m) ENTRANCE=LEFT
+GATE NAME=Front EDGE=1
+PATH NAME=Walk FROM=Front TO=House
+PATH FROM=House TO=Shed WIDTH=1m
+TREE AT=(4m,19m) WIDTH=5m TYPE=CONIFER
+BUSH WALL=Walk_LEFT OFFSET=1m PADDING=300mm WIDTH=1m TYPE=FLOWERING
 ```
 
-`HASH` names the placed plan by its content: base58 of the SHA-256 of its bytes (UTF-8, with LF line endings), which is also its id on plandl.com. `plandl hash house.plandl` prints it. A hash names exactly one text, so any edit to the house, even a comment or `plandl infer`, gives it a new hash, and the site goes on naming the old text until you write the new hash on its `PLAN` line. Because a plan's hash covers its own `PLAN` lines, plans can never place each other in a cycle.
+A plot spec starts with its `PLOT` line, after `VERSION`, and has no `GRID`: everything on it is placed in metres from the plot's origin, x to the right and y up. A plot's line in a building plan, or a building's in a plot spec, is an error that says which file it belongs in (`PLOT_LINE_IN_BUILDING`, `BUILDING_LINE_IN_PLOT`). A plot spec cannot be turned with [`plandl orient`](../tooling/): its corners are the land's.
 
-The placed plan is mirrored left to right when `MIRROR=TRUE`, then turned clockwise by `ROTATE` degrees, `0` (the default), `90`, `180`, or `270`, exactly as [`plandl orient`](../tooling/) turns a plan, so its walls still run along X and Y. Its outer bottom-left corner, the outside face of its walls, then stands on the grid intersection `X`, `Y`. The grid needs a line where each placed plan starts, but not where it ends. `NAME` is unique across the site's spaces and placed plans, and `LABEL` is drawn above the placed plan instead of its name.
+### The plot and its fence
 
-The grid's outer lines are the edge of the plot, drawn dash-dot. Besides `PLAN` lines, a site holds anything a plan holds: terraces for paths and gardens, furniture on them, a room for a shed. A placed plan is sealed: a door or `BETWEEN` in the site cannot name its rooms. `plandl check` reports:
+`POINTS` lists the plot's corners in order round it, each 0 or more: a polygon of any shape, at least three corners, with its edges meeting only at its corners (`INVALID_PLOT_SHAPE`). Its edges are numbered from the first corner: edge 1 runs from the first corner to the second, and the last edge back to the first corner.
 
-- a placed plan that runs past the plot's edge (`PLAN_OUTSIDE_GRID`), with the lowest index that fits and where the last grid line would have to be;
-- a placed plan that overlaps another, or a space of the site with its walls (`PLAN_OVERLAP`), with the overlap; touching is fine;
-- a placed plan's own errors as one `PLAN_INVALID` error, and its warnings as one `PLAN_WARNINGS` warning, each quoting the first with its line in the placed plan's file. So `check --strict` on a site fails until its plans pass `--strict` too.
+The whole edge is a fence. `FENCE=SOLID`, the default, is a close-boarded fence that nobody sees through: a thick line in the drawing and a 1.2 m board fence in 3D. `FENCE=OPEN` is a see-through fence of rails, pickets, or mesh: a thin rail with pickets in the drawing and a see-through panel between metal posts in 3D, which casts no shadow. Drawings show the fence with a post every 2.4 m.
 
-A site is on one level and has no `STOREY` lines (`PLAN_WITH_STOREYS`). The plans it places may have storeys, and the site draws each one's first storey, labelled with its number of storeys. A placed plan may not place plans itself (`PLAN_NESTED`). `plandl orient` and `--rotate` cannot turn a site, since its placed plans' corners would leave the grid lines; turn each placed plan with `ROTATE` and `MIRROR`.
+`BEYOND` says what lies past the fence: `ROAD`, a street cars drive on; `FOOTPATH`, a pavement or walkway; `FIELD`; `FOREST`; or `NEIGHBOUR`, a neighbour's garden. Drawings show it as a band outside the edge. On `PLOT` it sets every edge, and a `FENCE` line sets one edge's `TYPE` and `BEYOND` over it (a second line on an edge is `DUPLICATE_FENCE`, an edge past the last `UNKNOWN_EDGE`):
 
-### Finding a plan by its hash
+```plandl
+FENCE EDGE=3 BEYOND=FOREST
+```
 
-`plandl` looks for each hash in turn:
+### Gates and paths
 
-1. in the `.plandl` files in the site's folder and the folders below it (hidden folders and `node_modules` are skipped);
+A `GATE` stands in the fence of edge `EDGE`. Without `OFFSET` it stands where its path comes out of the fence: the compiler places it where the paths from it to the sockets are shortest with the fewest turns, and moves it when a building with its door elsewhere is plugged in. It is as wide as its widest path unless `WIDTH` says. A gate with no path has nowhere to stand (`GATE_NO_PATH`). `OFFSET` fixes a gate that far along its edge from the edge's first corner; past the edge's end is `GATE_OUTSIDE_FENCE`, and on another gate `GATE_OVERLAP`. Drawings show each gate open into the plot, with two leaves when it is wider than 1.5 m.
+
+```plandl
+GATE NAME=Back EDGE=3 OFFSET=6m WIDTH=1m
+```
+
+A `PATH` is a paved path or drive from a gate or socket to another, named by their `NAME`s (`UNKNOWN_PATH_END`). It has no shape of its own: the compiler routes it along X and Y, round the sockets, the trees' trunks and what stands on the land, inside the fence, the shortest way with few turns, square out of the gate and into the socket's entrance. No way through is `PATH_NO_ROUTE`. Its `WIDTH` is 1.2 m unless written. A `NAME` lets plants and furniture stand along it. Names are unique across the plot, its gates, sockets and paths (`DUPLICATE_NAME`).
+
+`check` follows the way in from the street:
+
+- `PLOT_NO_GATE`: a fence with no gate. The warning gives the `GATE` and the `PATH` to add.
+- `PLOT_NO_STREET_GATE`: no gate on an edge with a road or footpath beyond it, where the plot has one.
+- `SOCKET_NO_PATH`: no path leads to a building, carport or pool from a gate, directly or through other sockets.
+- `PLOT_NO_DRIVEWAY`: no path at least 3 m wide leads to a carport from a gate as wide. `DRIVE_NOT_FROM_ROAD`: the drive's gate opens onto no road.
+- `PATH_TOO_NARROW`: a path less than 900 mm across.
+- `PATH_BLOCKED`: a plant or a piece of furniture stands on a path.
+
+### Trees, bushes, flowers, and barbecues
+
+```plandl
+TREE AT=(4m,19m) WIDTH=5m
+TREE AT=(18m,17m) WIDTH=3m TYPE=FRUIT
+BUSH WALL=House_LEFT OFFSET=1m PADDING=500mm WIDTH=1m TYPE=EVERGREEN
+FLOWERS WALL=EDGE3 OFFSET=2m PADDING=300mm WIDTH=4m DEPTH=1m
+BARBECUE AT=(16m,15m) WIDTH=1.4m
+```
+
+A `TREE` stands where it grows: `AT` is the middle of its trunk, a fixed point on the plot that sockets keep off (`SOCKET_ON_TREE`). `BUSH`, `FLOWERS`, and garden furniture, `BARBECUE`, `LOUNGER`, `TABLE`, and `BENCH`, stand `AT` a point, the middle of the piece, or along something, with `WALL`, `OFFSET` along it and `PADDING` out from it, as furniture stands along a wall:
+
+- `WALL=EDGE2`: the fence of edge 2, `OFFSET` from its first corner and `PADDING` into the plot;
+- `WALL=House_LEFT`: a side of a socket, `OFFSET` from its bottom or left end and `PADDING` away from it. It moves with the socket;
+- `WALL=Walk_LEFT`: a side of a named path, `LEFT` or `RIGHT` as you walk it from `FROM` to `TO`, `OFFSET` along it and `PADDING` out from its edge. It moves with the path.
+
+Each stands inside the fence (`OUTSIDE_PLOT`), off the sockets (`ON_SOCKET`), and within what it stands along (`FURNITURE_OUTSIDE_WALL`). Two that overlap are `FURNITURE_OVERLAP`.
+
+A `TREE` or `BUSH` is round: `WIDTH` is how far it spreads, a tree's crown, and it takes no `DEPTH`. Only a tree's 400 mm trunk, at the middle, stands on the ground, so a lounger or a table may stand under its crown but not on its trunk. Trees are drawn last, their crowns over whatever stands beneath them. Tree roots reach about as far as the tree is tall, so plant big trees well away from the house: on clay soils, NHBC Standards 4.2 deepens the foundations of a house near a thirsty tree.
+
+`TYPE` says what kind of tree or bush it is. `DECIDUOUS`, the default, is a broadleaf that drops its leaves in autumn, such as an oak, a maple or a rowan. The other kinds of tree are:
+
+| `TYPE` | What it is | In 3D | Typical `WIDTH` |
+|---|---|---|---|
+| `DECIDUOUS` | a broadleaf: oak, maple, rowan | 6 m, a round crown on branches | 3000–5000 mm small, 6000–10000 mm large |
+| `CONIFER` | pine, spruce, fir: evergreen needles | 9 m, a narrow cone | 2500–4000 mm |
+| `BIRCH` | a white trunk and a light, high crown | 8 m | 3000–4000 mm |
+| `FRUIT` | apple, pear, cherry: low and spreading | 4 m, blossom in spring, fruit in late summer | 2500–4000 mm |
+| `PALM` | a bare trunk with fronds at the top | 7 m | 3000–5000 mm |
+
+A bush is `DECIDUOUS`, `EVERGREEN` (box, holly, laurel: in leaf all year) or `FLOWERING` (lilac, hydrangea, rose). Each kind has its own symbol on the drawing: a conifer's needles in a star, a birch's light crown with marks on its bark, a fruit tree's fruit, a palm's fronds, an evergreen bush's darker leaves and a flowering bush's blossom. A common name is not a type: `TYPE=PINE` is an error that tells you to write `TYPE=CONIFER`, and `TYPE=APPLE` one that asks for `TYPE=FRUIT`.
+
+When the [3D view](../3d-view/#seasons) shows the [sun](../sunlight/), it also shows the season of its date and place: the broadleaves are bare in winter, in blossom and fresh leaf in spring and turning in autumn, while conifers, palms and evergreen bushes stay green all year.
+
+`FLOWERS` is a flower bed or border: `WIDTH` along what it stands by and `DEPTH` out from it, 1000 mm by default.
+
+A `BARBECUE` is a grill, 600 mm deep: below 900 mm `WIDTH` it is drawn as a round kettle grill, wider as a gas grill with side shelves. On a plot it stands 3 m from every building, where its smoke stays out of the windows and its heat off the walls: US fire codes ask 10 ft (3 m) at a block of flats and fire services advise it at houses. Nearer is `BARBECUE_NEAR_HOUSE`, which says how much further to move it. A building may have one on an open terrace too, placed from the terrace's edge; in a `ROOM`, or under a [covered terrace's](#covered-terraces) roof, it is `MISPLACED_FIXTURE`. Anything that burns keeps 600 mm from it on every side and round its corners, as grill manuals ask: a house wall there is `CLEARANCE_INTO_WALL`, which gives the `PADDING` to write.
+
+### Sockets
+
+```plandl
+SOCKET NAME=House SIZE=[11m,8m] AT=(5m,6m) SURROUND=800mm HASH=6bnNvyRYCyuK5X2UWEuF4Nib2hRe9xPwX4Yk51Pvmeuq
+SOCKET NAME=Sauna SIZE=[4m,3m] FROM=House_BOTTOM_RIGHT AT=(3m,0m) ENTRANCE=LEFT
+```
+
+A `SOCKET` is a place on the plot a building plugs into: a house, a shed, a sauna, a garage. `SIZE` is its width and depth while nothing is plugged in, and drawings show it dashed with its size. `HASH` names the building, a plan of its own, by its hash. Plugged in, the socket takes the building's size, to its outer walls and terraces, and the building's front door is its entrance: of the doors from its first storey to the outside, a hall's first and a garage door last. While it is empty, `ENTRANCE` (the side, `BOTTOM` by default) and `ENTRANCE_OFFSET` (along that side from its bottom or left end, the middle by default) stand in for the door.
+
+`AT` places the socket's `ANCHOR` corner, `BOTTOM_LEFT` by default: at a point of the plot, or, with `FROM`, that far from a corner of another socket, so it moves when that one grows or shrinks. Plug an 11 × 9 m house into a 10 × 10 m socket and a sauna placed `FROM=House_BOTTOM_RIGHT` moves a metre right with its corner, and the path to it follows. A socket `FROM` one not on the plot is `UNKNOWN_SOCKET`, and two placed from each other are `SOCKET_CYCLE`.
+
+`SURROUND` paves a band that wide all round the socket: a path round the house. Each socket stands inside the fence (`SOCKET_OUTSIDE_PLOT`, which gives its corners past it), off the other sockets (`SOCKET_OVERLAP`, which says how far to move) and off the trees' trunks (`SOCKET_ON_TREE`).
+
+The building is mirrored left to right when `MIRROR=TRUE`, then turned clockwise by `ROTATE` degrees, `0` (the default), `90`, `180`, or `270`, exactly as [`plandl orient`](../tooling/) turns a plan, before it is plugged in. Its errors are one `PLAN_INVALID` error and its warnings one `PLAN_WARNINGS` warning, each quoting the first with its line in the building's file, so `check --strict` on a plot spec fails until its buildings pass `--strict` too. A plot spec in a socket is `PLAN_NESTED`. `plandl infer` writes a filled socket's `OUTER_DIMENSIONS` and `AREA`. The plot spec draws each building's first storey, labelled with its number of storeys, and the 3D view shows every storey.
+
+### Carports
+
+```plandl
+CARPORT NAME=Carport SIZE=[3.5m,6m] FROM=House_TOP_LEFT ANCHOR=TOP_RIGHT AT=(-1m,0m) ENTRANCE=TOP
+GATE NAME=Drive EDGE=3 WIDTH=3.5m
+PATH FROM=Drive TO=Carport WIDTH=3m
+```
+
+A `CARPORT` is a socket the compiler fills itself: a roof on 120 mm posts over its `SIZE`, open on every side, where one car parks nose to the side away from `ENTRANCE`, the side it drives in from. It is placed like any socket. The drawing shows its edges dashed, the roof's edge overhead, with a post at each corner and more along an edge longer than 6 m. One car needs at least 3.0 × 5.5 m (`CARPORT_TOO_SMALL`), and the posts leave room to drive in between them (`CARPORT_NO_ENTRY`). The drive to it is a `PATH` at least 3 m wide from a gate as wide on a road (`PLOT_NO_DRIVEWAY`, `DRIVE_NOT_FROM_ROAD`). The [carport example](../../examples/carport/) shows one, and the [Defaults](../defaults/#carports-and-cars) page gives the sizes and their sources. A garage built into the house is a [`ROOM TYPE=GARAGE`](#garages-and-garage-doors) of the building.
+
+### Swimming pools
+
+```plandl
+POOL NAME=Pool SIZE=[8m,4m] FROM=House_TOP_LEFT AT=(0m,3m) STEPS=START
+```
+
+A `POOL` is a socket the compiler fills too: `SIZE` is the water, and a deck `DECK` wide, 1.2 m unless written, is paved all round it, so the edge can be walked round and nobody steps out of the water onto grass. Its socket is the water with its deck. `STEPS=START` or `STEPS=END` draws entry steps across its left or right end; without `STEPS` the pool has a ladder. The drawing shows the water hatched with rows of waves, and the 3D view lowers it below the deck.
+
+### Finding a building by its hash
+
+`HASH` names a building by its content: base58 of the SHA-256 of its bytes (UTF-8, with LF line endings), which is also its id on plandl.com. `plandl hash house.plandl` prints it. A hash names exactly one text, so any edit to the house, even a comment or `plandl infer`, gives it a new hash, and the plot spec goes on naming the old text until you write the new hash on its `SOCKET` line. `plandl` looks for each hash in turn:
+
+1. in the `.plandl` files in the plot spec's folder and the folders below it (hidden folders and `node_modules` are skipped);
 2. in the plan cache, `~/.cache/plandl/plans` (`$XDG_CACHE_HOME/plandl/plans`, or `$PLANDL_CACHE_DIR`), as `<hash>.plandl`;
 3. on plandl.com, which stores every plan `plandl publish` stores under its hash. A plan fetched there is kept in the cache.
 
-Every text is checked against its hash, wherever it comes from, so what a site draws depends only on its own bytes. `--offline` on any command that reads a plan skips plandl.com: a site whose plans are in its folder or the cache needs no network. If no plan has the hash, `PLAN_NOT_FOUND` says where `plandl` looked. The [three houses example](../../examples/site-three-houses/) keeps its houses in `examples/site-three-houses/`, next to the site.
+Every text is checked against its hash, wherever it comes from, so what a plot spec draws depends only on its own bytes. `--offline` on any command that reads a plan skips plandl.com: a plot spec whose buildings are in its folder or the cache needs no network. If no plan has the hash, `PLAN_NOT_FOUND` says where `plandl` looked. `--socket House=house.plandl` plugs a file into the socket `House` instead, whatever its `HASH`, to try a house on the plot before it is saved. The [three houses example](../../examples/site-three-houses/) keeps its houses in `examples/site-three-houses/`, next to the plot spec.
 
 ## Options
 

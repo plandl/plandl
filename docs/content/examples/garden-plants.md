@@ -9,7 +9,7 @@ imageAlt: "PlanDL plan of a fenced garden round a garden room: five trees along 
 
 {{< plandl-view name="garden-plants" alt="PlanDL plan of a fenced garden round a garden room: five trees along the top fence, a deciduous tree, a conifer, a birch, a fruit tree and a palm; three bushes of each kind on the left, a hedge on the right, and two flower beds by the street fence" source=true >}}
 
-Every kind of tree and bush, on a fenced plot round a garden room. Trees, bushes and flowers grow only on a [plot](../plot-and-garden/), on its open land or a walkway, never on the house or a terrace. Each is placed from a side of the fence: `OFFSET` along it, `PADDING` out from it.
+Every kind of tree and bush, on a fenced plot round a garden room. Trees, bushes and flowers grow on a [plot spec](../plot-and-garden/)'s land, never on a building. A tree stands `AT` the middle of its trunk, where it grows; bushes and flowers stand `AT` a point or along the fence, a path or a socket's side: `WALL=EDGE4`, `OFFSET` along it, `PADDING` out from it.
 
 | Plant | `TYPE` | Width | In 3D |
 |---|---|---|---|
@@ -21,8 +21,8 @@ Every kind of tree and bush, on a fenced plot round a garden room. Trees, bushes
 | `BUSH` | `DECIDUOUS` (default), `EVERGREEN`, `FLOWERING` | 0.5–1.5 m | |
 | `FLOWERS` | | any; `DEPTH` 0.6–1.5 m | a bed or border |
 
-**Trees and bushes are round**: `WIDTH` is how far they spread, and they take no `DEPTH`. A tree's whole crown stays on the plot, but only its 400 mm trunk stands on the ground, so furniture may stand under its crown, but not a barbecue. A hedge is a row of bushes, as along the right fence here. **`FLOWERS`** is a bed or border, `WIDTH` along the fence and `DEPTH` out from it.
+**Trees and bushes are round**: `WIDTH` is how far they spread, and they take no `DEPTH`. A tree's whole crown stays on the plot, but only its 400 mm trunk stands on the ground, so furniture may stand under its crown, but not a barbecue. A hedge is a row of bushes, as along the right fence here. **`FLOWERS`** is a bed or border, `WIDTH` along what it stands by and `DEPTH` out from it.
 
 Turn on **3D** and the **Sun**, and pick a day: the broadleaves are bare in winter, in blossom and fresh leaf in spring and turning in autumn, while conifers, palms and evergreens stay green.
 
-The [language reference](../../docs/language/#gardens-trees-bushes-flowers-and-barbecues) has plants and barbecues.
+The [language reference](../../docs/language/#trees-bushes-flowers-and-barbecues) has plants and barbecues.

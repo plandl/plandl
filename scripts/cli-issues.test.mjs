@@ -65,10 +65,10 @@ test("png --issues writes a picture that differs from the plain one", () => {
   assert.equal(pictures[0].equals(pictures[1]), false);
 });
 
-test("a site marks the place of a placed plan that has warnings", () => {
+test("a plot spec marks the place of a building with warnings in its socket", () => {
   const house = file("house.plandl", PLACED.NO_WINDOW);
   const hash = plandl("hash", house).stdout.match(/[1-9A-HJ-NP-Za-km-z]{43,44}/)[0];
-  const site = file("site.plandl", `VERSION 1.0\nGRID LINES_X=[2m,20m] LINES_Y=[3m,20m]\nPLAN NAME=Home HASH=${hash} X=1 Y=1\n`);
+  const site = file("site.plandl", `VERSION 1.0\nPLOT NAME=Lot POINTS=[(0m,0m),(30m,0m),(30m,30m),(0m,30m)] FENCE=OPEN\nGATE NAME=Front EDGE=1 OFFSET=5m WIDTH=1m\nSOCKET NAME=Home SIZE=[10m,10m] AT=(2m,3m) HASH=${hash}\nPATH FROM=Front TO=Home\n`);
   const { diagnostics } = JSON.parse(plandl("check", site, "--json").stdout);
   const place = diagnostics.find(({ code }) => code === "PLAN_WARNINGS").place;
   assert.deepEqual([Math.min(...place.outlines[0].map(({ x }) => x)), Math.min(...place.outlines[0].map(({ y }) => y))], [2000, 3000]);

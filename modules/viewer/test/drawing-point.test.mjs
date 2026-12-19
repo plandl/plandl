@@ -8,7 +8,7 @@ import { resolvePlan } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 import { buildScene, WalkWorld } from "@plandl/3d";
 
-const { figureTransform, nearestPanel, planToSheet, sheetFrame, sheetHeading, sheetToPlan, siteGround } = await import("../dist/drawing-point.js");
+const { figureTransform, nearestPanel, planToSheet, sheetFrame, sheetHeading, sheetToPlan } = await import("../dist/drawing-point.js");
 
 async function load(file, source = readFileSync(file, "utf8")) {
   const parsed = parsePlan(source);
@@ -49,18 +49,14 @@ test("the grid band keeps the frame the same whether the grid is drawn or not", 
   assert.equal(viewBox(renderSvg(plan, { grid: false, keepGridSpace: true })), viewBox(renderSvg(plan, { grid: true, keepGridSpace: true })));
 });
 
-test("on a site the frame puts the plot's corner where its boundary is drawn", async () => {
+test("on a plot spec the frame puts the plot's corners where its land is drawn", async () => {
   const plan = await load("examples/site-three-houses.plandl");
-  const markup = renderSvg(plan, { grid: true, keepGridSpace: true, gridLabels: "numbers" });
+  const markup = renderSvg(plan, { grid: true, keepGridSpace: true });
   const frame = sheetFrame(markup, plan.grid);
-  const corner = markup.match(/<g class="plandl-plot"><polygon points="([-\d.]+),([-\d.]+)/);
-  assert.ok(frame && corner);
-  const at = planToSheet({ x: 0, y: 0 }, frame);
-  near(Number(corner[1]), at.x, "x");
-  near(Number(corner[2]), at.y, "y");
-  // The site's ground is the rectangle the plot boundary is drawn round.
-  const drawn = markup.match(/<g class="plandl-plot"><polygon points="([^"]+)"/)[1].split(" ").map((pair) => pair.split(",").map(Number));
-  siteGround(plan.grid).forEach((point, index) => {
+  assert.ok(frame);
+  // The land is drawn through the plot's corners, as written.
+  const drawn = markup.match(/<g class="plandl-land"><polygon points="([^"]+)"/)[1].split(" ").map((pair) => pair.split(",").map(Number));
+  plan.plot.points.forEach((point, index) => {
     const sheet = planToSheet(point, frame);
     near(drawn[index][0], sheet.x, `corner ${index} x`);
     near(drawn[index][1], sheet.y, `corner ${index} y`);

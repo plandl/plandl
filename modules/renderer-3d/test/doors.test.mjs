@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parsePlan } from "@plandl/core/internal";
-import { resolvePlan } from "@plandl/core/internal";
+import { resolvePlan, resolveSource } from "@plandl/core/internal";
 import { buildScene, DOOR_SWING, doorKey, DoorStates, swing, swingEase, WalkWorld } from "@plandl/3d";
 
 function sceneOf(source) {
@@ -65,8 +65,10 @@ test("a click takes hold of a door's handles anywhere in a box round both of the
 });
 
 test("a garage door is taken hold of by its panel; a gate is not a door that shuts", () => {
-  const scene = sceneOf(readFileSync("examples/sauna-pool-garage.plandl", "utf8"));
-  const garage = scene.solids.find((solid) => solid.id === "door@24");
+  // The plot spec with its house plugged into its socket.
+  const house = readFileSync("examples/sauna-pool-garage/house.plandl", "utf8");
+  const scene = buildScene(resolveSource(readFileSync("examples/sauna-pool-garage.plandl", "utf8"), (hash) => (hash ? { source: house, origin: "house.plandl" } : undefined)).plan);
+  const garage = scene.solids.find((solid) => solid.id === "House/door@16");
   assert.ok(garage.open && garage.grip && !garage.hinge);
   // The grip covers the panel, and stands 30mm proud of it on its inside.
   const box = (points) => [Math.min(...points.map((p) => p.x)), Math.max(...points.map((p) => p.x)), Math.min(...points.map((p) => p.y)), Math.max(...points.map((p) => p.y))];

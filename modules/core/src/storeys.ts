@@ -27,16 +27,13 @@ export function storeyPlan(plan: ResolvedPlan, storey: string): ResolvedPlan {
   const resolved = plan.storeys.find((candidate) => candidate.name === storey);
   if (!resolved) throw new Error(`Unknown storey ${storey}. Storeys: ${storeyNames(plan).join(", ")}.`);
   const on = <T extends { storey?: string }>(items: T[]): T[] => items.filter((item) => item.storey === storey);
-  // The plot and its walkways are the ground round the ground storey.
-  const { plot, walkways, roofs, columns, shafts, ...shared } = plan;
-  const ground = groundStorey(plan)?.name === storey ? { ...(plot ? { plot } : {}), ...(walkways ? { walkways } : {}) } : {};
+  const { roofs, columns, shafts, ...shared } = plan;
   const roof = roofs ? on(roofs) : [];
   const standing = columns ? on(columns) : [];
   // A chimney or vent rises through the storeys above its own: it is on each of them.
   const rising = (shafts ?? []).filter((shaft) => (shaft.storeys ?? [shaft.storey]).includes(storey));
   return {
     ...shared,
-    ...ground,
     storeys: [resolved],
     totalArea: resolved.area,
     rooms: on(plan.rooms),

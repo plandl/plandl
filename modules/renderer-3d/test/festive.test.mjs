@@ -1,14 +1,22 @@
 // node --test modules/renderer-3d/test/*.test.mjs (after npm run build): the Christmas decorations, from 25 November to
 // 25 January: lights under the eaves, a garland round the front door, and lights on every tree in the garden.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parsePlan, resolvePlan } from "@plandl/core/internal";
+import { hashOf } from "@plandl/cli";
+import { parsePlan, resolvePlan, resolveSource } from "@plandl/core/internal";
 import { buildScene, FESTIVE, festiveDay, seasonAt, SUMMER } from "@plandl/3d";
 
+/** An example, a plot spec with the buildings in its folder plugged into its sockets. */
 const scene = (name) => {
-  const parsed = parsePlan(readFileSync(`examples/${name}.plandl`, "utf8"));
-  return buildScene(resolvePlan(parsed.document, parsed.diagnostics));
+  const folder = `examples/${name}`;
+  const buildings = existsSync(folder) ? readdirSync(folder).filter((file) => file.endsWith(".plandl")).map((file) => readFileSync(`${folder}/${file}`, "utf8")) : [];
+  const find = (hash) => {
+    if (!hash) return undefined;
+    const text = buildings.find((building) => hashOf(building) === hash);
+    return text ? { source: text, origin: name } : { missing: `in ${folder}` };
+  };
+  return buildScene(resolveSource(readFileSync(`examples/${name}.plandl`, "utf8"), find).plan);
 };
 const bulbs = (string) => string.bulbs.length / 3;
 

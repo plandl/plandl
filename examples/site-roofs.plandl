@@ -1,17 +1,22 @@
 VERSION 1.0
-# Roofs: five copies of one L-shaped house, each with a different ROOF line, placed in two rows by their hash.
-# A roof is drawn in 3D only: turn on 3D under the drawing to see them. Each house is in examples/site-roofs/.
+# Roofs: five copies of one L-shaped house, each with a different ROOF line, plugged into sockets in two rows by their
+# hash. A roof is drawn in 3D only: turn on 3D under the drawing to see them. Each house is in examples/site-roofs/.
 # ROOF goes under its STOREY, at most one per storey, and covers every part of that storey with nothing above it.
-GRID LINES_X=[2m,12m,22m,32m] LINES_Y=[3m,13m,16m,26m]
-TERRACE NAME=Path X=[0,4] Y=[0,1]
-TERRACE NAME=Lane X=[0,4] Y=[2,3]
+PLOT NAME=Roofs POINTS=[(0m,0m),(34m,0m),(34m,26m),(0m,26m)] FENCE=OPEN BEYOND=FIELD
+FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD
+GATE NAME=Gate EDGE=1 WIDTH=1.2m
 # ROOF TYPE=HIP PITCH=35: the default, sloping up from every eave.
-PLAN NAME=Hip LABEL="Hip" HASH=EEf96M15Q1SJosSap88WFrCD8TzRJq5PWsDv5dLF2UVF X=1 Y=1
+SOCKET NAME=Hip LABEL="Hip" SIZE=[8m,8m] AT=(2m,3m) HASH=EEf96M15Q1SJosSap88WFrCD8TzRJq5PWsDv5dLF2UVF
 # ROOF TYPE=HIP GABLES=[Living_RIGHT,Bedroom_TOP] OVERHANG=600mm: a hip roof with gable ends on the walls named.
-PLAN NAME=Gables LABEL="Hip with gables" HASH=iJ15uJiGJAPDR1XgHjC7BRqejJARRuGucAWX46dTupm X=2 Y=1
+SOCKET NAME=Gables LABEL="Hip with gables" SIZE=[8m,8m] AT=(13m,3m) HASH=iJ15uJiGJAPDR1XgHjC7BRqejJARRuGucAWX46dTupm
 # ROOF TYPE=GABLE PITCH=40: gables at the short ends of each wing.
-PLAN NAME=Gable LABEL="Gable" HASH=EgoDXTC6G6s14ANhjZLZ148MSSx9uHUWJwCeeHFQZ89J X=3 Y=1
+SOCKET NAME=Gable LABEL="Gable" SIZE=[8m,8m] AT=(24m,3m) HASH=EgoDXTC6G6s14ANhjZLZ148MSSx9uHUWJwCeeHFQZ89J
 # ROOF TYPE=SHED PITCH=12 DOWN=TOP: one slope, falling towards the top of the plan.
-PLAN NAME=Shed LABEL="Shed" HASH=C7TAAYDbpSjEHFGwr24rxraDhrPcWpwHDoX7QDAuijMc X=1 Y=3
+SOCKET NAME=Shed LABEL="Shed" SIZE=[8m,8m] AT=(2m,16m) HASH=C7TAAYDbpSjEHFGwr24rxraDhrPcWpwHDoX7QDAuijMc
 # ROOF TYPE=FLAT: flat, behind a parapet.
-PLAN NAME=Flat LABEL="Flat" HASH=Dz9BzcCjR5phaxYzGPFgijBzTr9WDNgTwMt8j7trPE63 X=2 Y=3
+SOCKET NAME=Flat LABEL="Flat" SIZE=[8m,8m] AT=(13m,16m) HASH=Dz9BzcCjR5phaxYzGPFgijBzTr9WDNgTwMt8j7trPE63
+PATH FROM=Gate TO=Hip
+PATH FROM=Gate TO=Gables
+PATH FROM=Gate TO=Gable
+PATH FROM=Gate TO=Shed
+PATH FROM=Gate TO=Flat

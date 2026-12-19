@@ -4,12 +4,12 @@ seoTitle: "Roof types: hip, gable, shed and flat roofs"
 description: "PlanDL roofs side by side: one L-shaped house five times, with a hip roof, a hip roof with gable ends, a gable roof, a shed roof and a flat roof."
 weight: 11
 images: ["/og/examples/site-roofs.png"]
-imageAlt: "PlanDL plan: planDL site plan: five copies of the same L-shaped house in a row along a path, each with a different roof"
+imageAlt: "PlanDL plot spec: five copies of the same L-shaped house in two rows, with paths from a gate, each with a different roof"
 ---
 
-{{< plandl-view name="site-roofs" alt="PlanDL site plan: five copies of the same L-shaped house in two rows along two paths, each with a different roof" source=true view="outside" >}}
+{{< plandl-view name="site-roofs" alt="PlanDL plot spec: five copies of the same L-shaped house in two rows, with paths from a gate, each with a different roof" source=true view="outside" >}}
 
-A roof is drawn in 3D only, so this page opens in **3D**, seen from **Outside**; press **2D** under it for the plan. This site places one small L-shaped house five times, in two rows, each copy with its own `ROOF` line. Each house is a plan of its own in `examples/site-roofs/`; the site names it by its hash, as the [three houses on a plot](../site-three-houses/) are.
+A roof is drawn in 3D only, so this page opens in **3D**, seen from **Outside**; press **2D** under it for the plan. This plot spec plugs one small L-shaped house into five sockets, in two rows, each copy with its own `ROOF` line. Each house is a plan of its own in `examples/site-roofs/`; its socket names it by its hash, as the [three houses on a plot](../site-three-houses/) are.
 
 | House | Its roof line | The roof |
 |---|---|---|

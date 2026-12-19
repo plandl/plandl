@@ -1,12 +1,12 @@
 import type { ResolvedPlan } from "@plandl/core/internal";
 import type { WalkWorld } from "@plandl/3d";
-import { nearestPanel, sheetHeading, siteGround, sheetToPlan } from "./drawing-point.js";
+import { nearestPanel, sheetHeading, sheetToPlan } from "./drawing-point.js";
 import type { PlanPoint, SheetFrame } from "./drawing-point.js";
 import { WALK_CURSOR, WALK_TURN_CURSOR, walkTurns, walkerFigure } from "./walker.js";
 
 // Walking in from the 2D drawing (stage.ts), with a mouse, a pen or a finger alike. A press on the drawing moves it
 // (pan-zoom.ts) and never walks in by itself: Walk, in the line of controls, arms walking in first (arm). Then a press on
-// a floor someone could stand on, a room's, a terrace's, a plot's lawn and walkways, a site's open ground, the ground
+// a floor someone could stand on, a room's, a terrace's, a plot's lawn and paths, the ground
 // round a house with no plot (out to WalkWorld's yard), or a stair's step (WalkWorld.standAt), puts a person there, seen
 // from above (walker.ts), facing the way that is clear the furthest, or up the stair (WalkWorld.viewFrom). Dragging turns
 // them to face the pointer, and letting go walks in there in 3D, facing that way. A press anywhere else, a wall,
@@ -23,7 +23,7 @@ export interface WalkSpot {
   heading: number;
   /** On a site, the placed plan the point is in (its PLAN line's NAME). */
   house?: string;
-  /** On a site, its open ground (drawing-point.ts siteGround), where the model has no floor to find. */
+  /** Open ground the model has no floor for, to stand on as well. */
   ground?: PlanPoint[];
 }
 
@@ -47,7 +47,7 @@ interface Located {
   point: PlanPoint;
   storey: number;
   floor: number;
-  /** On a site, its open ground. */
+  /** Open ground the model has no floor for. */
   ground?: PlanPoint[];
   /** The group the storey is drawn in (or the SVG itself), whose transform the person shares. */
   group: SVGGraphicsElement;
@@ -113,9 +113,8 @@ export function connectWalkPress(drawing: HTMLElement, host: WalkPressHost): Wal
     const name = group.getAttribute("data-storey");
     const storey = name === null ? 0 : (plan.storeys ?? []).findIndex((candidate) => candidate.name === name);
     if (storey < 0) return undefined;
-    const ground = (plan.plans?.length ?? 0) > 0 ? siteGround(plan.grid) : undefined;
-    const floor = host.world()?.standAt(point.x, point.y, storey, ground);
-    return floor === undefined ? undefined : { point, storey, floor, group, svg, frame, ...(ground ? { ground } : {}) };
+    const floor = host.world()?.standAt(point.x, point.y, storey);
+    return floor === undefined ? undefined : { point, storey, floor, group, svg, frame };
   };
 
   /** The pointer, on the sheet of the person's group. */

@@ -146,8 +146,14 @@ function load(path) {
   return plan;
 }
 
+// Every building: the examples, less the plot specs, and the buildings in the plot specs' folders.
+const EXAMPLES = new URL("../../../examples/", import.meta.url);
+const isPlot = (url) => /^PLOT /m.test(readFileSync(url, "utf8"));
 const plans = [
-  ...readdirSync(new URL("../../../examples/", import.meta.url)).filter((name) => name.endsWith(".plandl") && !name.startsWith("site-")).map((name) => new URL(`../../../examples/${name}`, import.meta.url)),
+  ...readdirSync(EXAMPLES, { recursive: true })
+    .filter((name) => name.endsWith(".plandl") && !/^(step-by-step|as-read|as-written)\//.test(name))
+    .map((name) => new URL(name, EXAMPLES))
+    .filter((url) => !isPlot(url)),
   ...readdirSync(new URL("../dev/plans/", import.meta.url)).map((name) => new URL(`../dev/plans/${name}`, import.meta.url))
 ];
 
@@ -257,7 +263,7 @@ test("a placed plan's roof moves onto the site with it", async () => {
   const { hashOf } = await import("@plandl/cli");
   const { resolveSource } = await import("@plandl/core/internal");
   const house = readFileSync(new URL("../../../examples/two-storey.plandl", import.meta.url), "utf8");
-  const source = ["VERSION 1.0", "GRID LINES_X=[5m,40m] LINES_Y=[5m,40m]", `PLAN NAME=House HASH=${hashOf(house)} X=1 Y=1`].join("\n") + "\n";
+  const source = ["VERSION 1.0", "PLOT NAME=Lot POINTS=[(0m,0m),(40m,0m),(40m,40m),(0m,40m)]", `SOCKET NAME=House SIZE=[10m,10m] AT=(5m,5m) HASH=${hashOf(house)}`].join("\n") + "\n";
   const site = resolveSource(source, (hash) => (hash === hashOf(house) ? { source: house, origin: "two-storey.plandl" } : { missing: "here" })).plan;
   const { offset } = site.plans[0];
   const alone = buildScene(site.plans[0].plan).solids.find((solid) => solid.surfaces);

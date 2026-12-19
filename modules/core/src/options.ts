@@ -166,6 +166,7 @@ export function applySelection(document: PlanDocument, selection: readonly strin
   const unpicked = document.definitions.filter((definition) => !isPicked(definition, selection));
   return {
     ...(document.version ? { version: document.version } : {}),
+    ...(document.plot ? { plot: true as const } : {}),
     definitions: document.definitions.filter((definition) => isPicked(definition, selection)),
     ...(unpicked.length > 0 ? { unpicked } : {})
   };

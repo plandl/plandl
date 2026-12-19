@@ -18,6 +18,8 @@ const MAX_FILES = 5000;
 export interface FinderOptions {
   /** Do not ask plandl.com. */
   offline?: boolean;
+  /** Plans to plug into sockets by the socket's name, whatever its HASH: plandl check --socket House=house.plandl. Paths as given. */
+  sockets?: Record<string, string>;
 }
 
 /** The plan cache folder: PLANDL_CACHE_DIR, or plandl/plans under XDG_CACHE_HOME or ~/.cache. */
@@ -83,12 +85,24 @@ async function fetchPlan(hash: string): Promise<{ text: string } | { reason: str
 }
 
 /**
- * Finds the plans a plan's PLAN lines name, before it is resolved (resolving is synchronous; fetching is not).
- * `file` is the placing plan's path as given; paths in messages are relative to its folder.
+ * Finds the plans a plot's SOCKET lines name by HASH, before it is resolved (resolving is synchronous; fetching is
+ * not), and the plans options.sockets gives for sockets by name. `file` is the plot's path as given; paths in messages
+ * are relative to its folder. Throws when options.sockets names a socket the plot has not, or a file it cannot read.
  */
 export async function planFinder(file: string, document: PlanDocument, options: FinderOptions = {}): Promise<PlanFinder | undefined> {
-  const wanted = [...new Set(document.definitions.flatMap((definition) => (definition.kind === "plan" ? [definition.hash] : [])))];
-  if (wanted.length === 0) return undefined;
+  const sockets = document.definitions.filter((definition) => definition.kind === "socket" && definition.socketType === "SOCKET");
+  const given = new Map<string, FoundPlan>();
+  for (const [name, path] of Object.entries(options.sockets ?? {})) {
+    if (!sockets.some((definition) => definition.kind === "socket" && definition.name === name)) {
+      const names = sockets.map((definition) => (definition.kind === "socket" ? definition.name : ""));
+      throw new Error(`--socket ${name}=${path}: ${file} has no SOCKET named ${name}${names.length > 0 ? `; its sockets are ${names.join(", ")}` : document.plot ? ", and no sockets" : ", which is a building plan, not a plot spec"}.`);
+    }
+    const text = readText(resolve(path));
+    if (text === undefined) throw new Error(`--socket ${name}=${path}: cannot read ${path}.`);
+    given.set(name, { source: text, origin: path });
+  }
+  const wanted = [...new Set(sockets.flatMap((definition) => (definition.kind === "socket" && definition.hash && !given.has(definition.name) ? [definition.hash] : [])))];
+  if (wanted.length === 0 && given.size === 0) return undefined;
   const folder = dirname(resolve(file));
   const shown = dirname(file);
   const found = new Map<string, FoundPlan>();
@@ -129,5 +143,5 @@ export async function planFinder(file: string, document: PlanDocument, options: 
     }
     missing.set(hash, `${local}, and on plandl.com (${fetched.reason})`);
   }
-  return (hash) => found.get(hash) ?? { missing: missing.get(hash) ?? local };
+  return (hash, socket) => given.get(socket) ?? (hash === undefined ? undefined : found.get(hash) ?? { missing: missing.get(hash) ?? local });
 }

@@ -371,11 +371,11 @@ export function mountViewer(element: HTMLElement, options: ViewerOptions = {}): 
   return handle;
 }
 
-/** A site's placed plans, from the element's data-placed ({ hash: { source, origin } }). */
+/** The buildings a plot's sockets take, from the element's data-placed ({ hash: { source, origin } }). */
 function placedFinder(element: HTMLElement): ReturnType<typeof placementOptions> {
   if (!element.dataset.placed) return {};
   const placed = JSON.parse(element.dataset.placed) as PlacedPlans;
-  const find: PlanFinder = (hash) => placed[hash] ?? { missing: "among the plans this page carries" };
+  const find: PlanFinder = (hash) => hash === undefined ? undefined : placed[hash] ?? { missing: "among the plans this page carries" };
   return placementOptions(find);
 }
 

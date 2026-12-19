@@ -48,7 +48,8 @@ test("a site: a level for each storey of its tallest house, every house unroofed
   assert.equal(scene.storeys[1].label, "First floor");
   const house = (solid) => solid.id.split("/")[0];
   const roofed = new Set(scene.solids.filter((solid) => solid.ceiling).map(house));
-  assert.deepEqual([...roofed].sort(), ["CarportHouse", "CornerHouse", "TwoStorey"]);
+  // The plot's carport is roofed too, as a plan core builds of its own.
+  assert.deepEqual([...roofed].sort(), ["Carport", "CarportHouse", "CornerHouse", "TwoStorey"]);
   // Roof off at every level: not one roof on any house. Roof on: every roof.
   assert.ok(!shown(scene, 1, false).some((solid) => solid.ceiling));
   assert.equal(shown(scene, 1, true).length, scene.solids.length);

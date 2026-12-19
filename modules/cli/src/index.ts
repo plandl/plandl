@@ -15,7 +15,7 @@ export { cacheDirectory, hashOf, planFinder } from "./library.js";
 const USAGE = `Usage: plandl <command> [arguments]
 
 Commands:
-  check <file> [--json] [--strict] [--quiet] [--units metric|us] [--offline] [--option name]
+  check <file> [--json] [--strict] [--quiet] [--units metric|us] [--offline] [--option name] [--socket Name=file]
                               Validate a plan, list warnings, then advice, and print a room table.
                               --strict fails on warnings (never on advice); --quiet omits the
                               coverage and the room table;
@@ -56,7 +56,7 @@ Commands:
                               Rewrite the source turned and/or mirrored, so _TOP is the
                               wall drawn at the top. INFER facts are dropped
   describe <file>             Write normalized resolved JSON
-  hash <file>...              Print a plan's hash, its plandl.com id, for PLAN HASH=...
+  hash <file>...              Print a plan's hash, its plandl.com id, for SOCKET HASH=...
                               (with several files, each id is followed by its file)
   defaults [--json]           List default wall thicknesses
   spec [<section>] [--main | --addons | --all]
@@ -66,8 +66,8 @@ Commands:
                               --main prints the main specification: the whole language and the
                               whole guide, all that an ordinary home needs. The section checks
                               lists every error, warning and advice. --addons lists the
-                              add-ons (roofs, gardens, garages, pools, sites, options) and,
-                              with --all, prints them whole; --all alone prints everything
+                              add-ons (roofs, garages, plots and sockets, options) and, with
+                              --all, prints them whole; --all alone prints everything
   guide [<section>] [--all]   Print the guide's index of sections (workflow, commands, standard
                               sizes, room-type rules, clearances, inference, the checks); a
                               section by its id; --all the whole guide
@@ -83,9 +83,10 @@ every option, and gives the selection to the links it prints (opt=).
 changeset to the plan first; diagnostics name the plan's lines, or the changeset's for
 the lines it added.
 
-A plan that places plans (PLAN HASH=...) finds each one by its hash: in the .plandl
-files in its folder and below, in the plan cache, then on plandl.com; --offline, on
-any command that reads a plan, skips plandl.com.
+A plot spec (a file that starts with PLOT) finds the building each SOCKET takes by its
+HASH: in the .plandl files in its folder and below, in the plan cache, then on plandl.com;
+--offline, on any command that reads a plan, skips plandl.com. --socket House=house.plandl
+plugs that file into the socket House instead, on any command that reads a plan.
 
 Exit codes: 0 success; 1 the plan has errors (check --strict: or warnings; advice never), or
 publish could not store it; 2 bad arguments or a file that cannot be read.
@@ -136,8 +137,13 @@ async function load(file: string, transform: (source: string) => string = (sourc
   }
   const source = transform(text);
   const parsed = parsePlan(source);
-  // Plans placed with PLAN lines are found by hash first: fetching may wait on the network, resolving does not.
-  const find = await planFinder(file, parsed.document, { offline: args.includes("--offline") });
+  // The plans a plot's sockets take are found by hash first: fetching may wait on the network, resolving does not.
+  let find: Awaited<ReturnType<typeof planFinder>>;
+  try {
+    find = await planFinder(file, parsed.document, { offline: args.includes("--offline"), sockets: socketOptions(args) });
+  } catch (error) {
+    throw new InputError(error instanceof Error ? error.message : String(error));
+  }
   const selection = selectionOption(parsed.document, args);
   const options = { ...(find ? placementOptions(find) : {}), ...(selection ? { selection } : {}) };
   const plan = resolvePlan(parsed.document, parsed.diagnostics, options);
@@ -171,6 +177,19 @@ function selectionOption(document: PlanDocument, args: string[]): string[] | und
 
 function sameOptions(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((option, index) => option === b[index]);
+}
+
+/** --socket Name=file.plandl, as often as there are sockets: the plan to plug into a socket, whatever its HASH. */
+function socketOptions(args: string[]): Record<string, string> {
+  const sockets: Record<string, string> = {};
+  args.forEach((argument, index) => {
+    if (argument !== "--socket") return;
+    const value = args[index + 1];
+    const match = value ? /^([^=]+)=(.+)$/.exec(value) : null;
+    if (!match) throw new InputError("--socket takes a socket's name and a plan's file: --socket House=house.plandl.");
+    sockets[match[1]!] = match[2]!;
+  });
+  return sockets;
 }
 
 function errors(plan: ResolvedPlan): Diagnostic[] {
@@ -303,8 +322,8 @@ async function publish(file: string, rest: string[]): Promise<number> {
     console.log(`Editor: ${editor}`);
     if (selection) console.log(`View: ${view}${chosen ? "" : " (the plan's default options)"}`);
     console.log(`Plan text: ${text}`);
-    if (document.definitions.some((definition) => definition.kind === "plan")) {
-      console.log("It places plans by their hash: publish each of them too, so the link shows them.");
+    if (document.definitions.some((definition) => definition.kind === "socket" && definition.hash)) {
+      console.log("Its sockets take buildings by their hash: publish each of them too, so the link shows them.");
     }
   }
   return 0;

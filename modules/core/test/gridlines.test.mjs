@@ -214,46 +214,6 @@ test("cells that are not one rectangle are listed one by one, a GRIDLINE by its 
   assert.match(overhang.message, /^18 m² of D on Upper has no room of Ground under it, at X=\[0,Mid\] Y=\[1,2\], X=\[Mid,1\] Y=\[0,1\]\./);
 });
 
-test("a walkway's messages name its GRIDLINE lines, and the plot's", () => {
-  const outside = errors(plan(
-    "GRID LINES_X=[2m,8m] LINES_Y=[2m,8m]",
-    "GRIDLINE NAME=Fence X=1m",
-    "ROOM NAME=Home TYPE=LIVING X=[1,2] Y=[1,2]",
-    "DOOR BETWEEN=[OUTSIDE,Home] SIDE=BOTTOM WIDTH=900mm",
-    "PLOT NAME=Garden X=[Fence,2] Y=[0,2]",
-    "WALKWAY X=[0,1] Y=[0,1]"
-  ));
-  assert.deepEqual(outside, ["OUTSIDE_PLOT WALKWAY X=[0,1] Y=[0,1] reaches outside PLOT Garden X=[Fence,2] Y=[0,2]. A walkway runs on the plot, inside its fence."]);
-
-  // A basement window's well that runs into a walkway with no NAME: the walkway is named by its cells.
-  const well = resolve(plan(
-    "GRID LINES_X=[3m,8m,9.2m] LINES_Y=[1m,5m,6m]",
-    "GRIDLINE NAME=Path X=1m",
-    "STOREY NAME=Basement HEIGHT=2.7m BASEMENT=TRUE",
-    "ROOM NAME=Store X=[1,2] Y=[0,3]",
-    "ROOM NAME=Lobby TYPE=CIRCULATION X=[2,3] Y=[0,1]",
-    "STAIR NAME=Stair X=[2,3] Y=[1,2] UP=TOP",
-    "ROOM NAME=Nook X=[2,3] Y=[2,3]",
-    "DOOR BETWEEN=[Store,Lobby] WIDTH=800mm",
-    "DOOR BETWEEN=[Store,Nook] WIDTH=800mm",
-    "OPENING BETWEEN=[Lobby,Stair] WIDTH=900mm",
-    "WINDOW WALL=Store_LEFT OFFSET=2m WIDTH=1.2m",
-    "STOREY NAME=Ground HEIGHT=3m",
-    "ROOM NAME=Hall TYPE=CIRCULATION X=[1,2] Y=[0,3]",
-    "ROOM NAME=Porch TYPE=CIRCULATION X=[2,3] Y=[0,1]",
-    "ROOM NAME=Landing TYPE=CIRCULATION X=[2,3] Y=[2,3]",
-    "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=LEFT WIDTH=900mm",
-    "OPENING BETWEEN=[Hall,Porch] WIDTH=900mm",
-    "OPENING BETWEEN=[Hall,Landing] WIDTH=900mm",
-    "OPENING BETWEEN=[Landing,Stair] WIDTH=900mm",
-    "PLOT NAME=Garden X=[0,3] Y=[0,3]",
-    "WALKWAY X=[Path,1] Y=[0,3]"
-  ));
-  assert.deepEqual(well.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
-  const blocked = well.diagnostics.find((diagnostic) => diagnostic.code === "WINDOW_WELL_BLOCKED");
-  assert.match(blocked.message, /^The well of the window on Store_LEFT at OFFSET=2m runs into the walkway at X=\[Path,1\] Y=\[0,3\]\./);
-});
-
 test("an index past GRID's own lines is out of range, however many named lines the grid has", () => {
   const { grid } = resolve(plan(...house));
   const index = (value) => ({ value, raw: String(value), location: { line: 1, column: 1 } });

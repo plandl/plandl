@@ -58,7 +58,7 @@ function facts(definition: Definition, plan: ResolvedPlan): string[] {
     if (room.type !== "VOID") result.push(`ACCESS=${names(accessOf(plan, room.name))}`);
     return result;
   }
-  if (definition.kind === "plan") {
+  if (definition.kind === "socket") {
     const placement = plan.plans?.find((candidate) => candidate.name === definition.name);
     return placement ? [`OUTER_DIMENSIONS=${list(placement.outerDimensions.map(metres))}`, `AREA=${squareMetres(placement.area)}`] : [];
   }

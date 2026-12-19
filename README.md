@@ -4,7 +4,7 @@
 
 <table>
   <tr>
-    <td colspan="2"><a href="https://plandl.org/examples/site-three-houses/"><img src="docs/static/readme/site-three-houses-sunset.jpg" width="100%" alt="Three houses on one plot at sunset, seen from low down at the end of their shared path: a one-storey house with a blue car under its carport, a two-storey house, and a smaller house beyond. The sun is setting behind the two-storey house and the sky glows orange along the horizon."></a><br><sub><b>Sunset:</b> the <a href="https://plandl.org/examples/site-three-houses/">three houses</a> example, each house a plan of its own that the site places by its hash; London, 21 June, 20:08 (<a href="https://plandl.org/docs/sunlight/">sunlight</a>)</sub></td>
+    <td colspan="2"><a href="https://plandl.org/examples/site-three-houses/"><img src="docs/static/readme/site-three-houses-sunset.jpg" width="100%" alt="Three houses on one plot at sunset, seen from low down at the end of their shared path: a one-storey house with a blue car under its carport, a two-storey house, and a smaller house beyond. The sun is setting behind the two-storey house and the sky glows orange along the horizon."></a><br><sub><b>Sunset:</b> the <a href="https://plandl.org/examples/site-three-houses/">three houses</a> example, each house a plan of its own that the plot spec plugs into a socket by its hash; London, 21 June, 20:08 (<a href="https://plandl.org/docs/sunlight/">sunlight</a>)</sub></td>
   </tr>
   <tr>
     <td width="50%"><a href="https://plandl.org/examples/three-bedroom-house/"><img src="docs/static/readme/three-bedroom-house-2d.svg" width="100%" alt="Floor plan drawing of a three-bedroom house in a fenced garden: a living room with a kitchen island and a round table, a study, a utility room, a store, an entrance hall, a walk-in wardrobe, a shower room, a bathroom and two bedrooms, a terrace with a table, a barbecue and two loungers, flower beds and trees. Each room is labelled with its name and area, and the distances between grid lines run along the top and the left."></a><br><sub><b>2D:</b> the <a href="https://plandl.org/examples/three-bedroom-house/">three-bedroom house</a> from <code>plandl compile --grid</code>, the distances between its grid lines along the edges</sub></td>
@@ -139,16 +139,7 @@ ROOM NAME=Bedroom TYPE=BEDROOM X=[1,3] Y=[1,2]
 TERRACE NAME=Patio X=[0,1] Y=[0,1]
 ```
 
-`X` and `Y` are start and end grid lines: indices, or the name of a `GRIDLINE`. Rectangles must be nonempty, and room and terrace names are unique. The optional `TYPE` is one of `LIVING`, `KITCHEN`, `DINING`, `BEDROOM`, `BATHROOM`, `WC`, `CIRCULATION`, `STORAGE`, `UTILITY`, `OFFICE`, `SAUNA`, or `GARAGE`, and enables the room-type checks. `TERRACE TYPE=CARPORT` is a carport.
-
-A `PLOT` is the land round the house, fenced on its edge: `FENCE=OPEN` makes the fence see-through instead of solid boards, and `FENCE_BOTTOM=OPEN` and the like set one side. `GATE` opens the fence, and `WALKWAY` paves a path or a drive; `check` warns when the fence has no gate, when no walkway leads from a gate to a door, and when no gate at least 3 m wide lines up with a garage door or carport:
-
-```text
-PLOT NAME=Garden X=[0,3] Y=[0,4]
-WALKWAY NAME=Path X=[1,2] Y=[0,1]
-GATE WALL=Garden_BOTTOM OFFSET=5m WIDTH=1m
-TREE WALL=Garden_TOP OFFSET=1m PADDING=1m WIDTH=4m TYPE=CONIFER
-```
+`X` and `Y` are start and end grid lines: indices, or the name of a `GRIDLINE`. Rectangles must be nonempty, and room and terrace names are unique. The optional `TYPE` is one of `LIVING`, `KITCHEN`, `DINING`, `BEDROOM`, `BATHROOM`, `WC`, `CIRCULATION`, `STORAGE`, `UTILITY`, `OFFICE`, `SAUNA`, or `GARAGE`, and enables the room-type checks.
 
 Names are bare words of letters, digits, `_` and `-` (`Bed-2`, `En-suite`), and every reference uses them. To draw something else, such as text with spaces, add a `LABEL`; `ROOM`, `TERRACE`, `STAIR`, `VOID`, and `STOREY` take one:
 
@@ -213,20 +204,26 @@ ROOF OVER=Veranda
 
 To carry the house's own roof on over a terrace beside it, list the terrace on the storey's `ROOF` line: `ROOF COVERS=[Terrace]` gives one hip roof over the rooms and the terrace. Its open edges stand on your columns, or on posts, as above.
 
-## Placing plans
+## Plot specs
 
-A plan can place other plans: a plot with three houses, each a plan of its own. `PLAN` names a house by its hash, base58 of the SHA-256 of its bytes (its plandl.com id, which `plandl hash house.plandl` prints), puts its outer bottom-left corner on a grid intersection, and turns it by quarter turns, optionally mirrored first:
+A building's plan holds the building: rooms, terraces, balconies and porches. The land round it is a plot spec, a file of its own that starts with `PLOT` and has no grid: points are in metres from the plot's bottom left. The plot is any polygon, its edges numbered from the first corner, and fenced; `BEYOND` says what lies past a fence (`ROAD`, `FOOTPATH`, `FIELD`, `FOREST`, `NEIGHBOUR`). A `SOCKET` is a placeholder for a building, with a default `SIZE`, placed `AT` a point or `FROM` another socket's corner. `HASH` plugs in a house by its hash, base58 of the SHA-256 of its bytes (its plandl.com id, which `plandl hash house.plandl` prints): the socket takes the house's size and its front door, and the sockets placed from it move. `CARPORT` and `POOL` are sockets the compiler fills. A `PATH` is routed from a gate to a socket's entrance, and a `GATE` without `OFFSET` stands where its path meets the fence. Trees stand `AT` fixed points; bushes, flowers and garden furniture stand at a point or along the fence, a path or a socket's side:
 
 ```text
 VERSION 1.0
-GRID LINES_X=[2m,16m,30m,42m] LINES_Y=[3m,16m,22m]
-TERRACE NAME=Path X=[0,4] Y=[0,1]
-PLAN NAME=CarportHouse HASH=CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W X=1 Y=1
-PLAN NAME=PorchHouse HASH=3ohKomBaDbV8VT5WzXchbor38Vd1s4v6isui7mk4H2Wn X=2 Y=1 ROTATE=90
-PLAN NAME=CornerHouse HASH=EbkuEYGHZ87oeZNYFhBvFUMBRPWUNACQuHQvzRzfkme9 X=3 Y=1 ROTATE=270 MIRROR=TRUE
+PLOT NAME=Site POINTS=[(0m,0m),(42m,0m),(42m,22m),(0m,22m)] BEYOND=NEIGHBOUR
+FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD
+SOCKET NAME=CarportHouse SIZE=[8m,7m] AT=(6.5m,3m) HASH=6bnNvyRYCyuK5X2UWEuF4Nib2hRe9xPwX4Yk51Pvmeuq
+SOCKET NAME=TwoStorey SIZE=[10m,11m] AT=(17m,3m) ROTATE=90 HASH=3ohKomBaDbV8VT5WzXchbor38Vd1s4v6isui7mk4H2Wn
+SOCKET NAME=CornerHouse SIZE=[9m,9m] AT=(30m,3m) ROTATE=270 MIRROR=TRUE HASH=EbkuEYGHZ87oeZNYFhBvFUMBRPWUNACQuHQvzRzfkme9
+CARPORT NAME=Carport SIZE=[3.5m,6m] FROM=CarportHouse_TOP_LEFT ANCHOR=TOP_RIGHT AT=(-500mm,0m)
+GATE NAME=Drive EDGE=1 WIDTH=3.5m
+GATE NAME=Front EDGE=1 WIDTH=1.2m
+PATH NAME=Driveway FROM=Drive TO=Carport WIDTH=3m
+PATH FROM=Front TO=CarportHouse
+TREE AT=(3m,19m) WIDTH=4m TYPE=FRUIT
 ```
 
-`plandl` finds each house in the `.plandl` files in the site's folder and below it, then in its cache, then on plandl.com (`--offline` skips plandl.com), and checks every text against its hash. `check` reports a hash it cannot find, a house past the plot's edge or overlapping another house or a space, and a house's own errors and warnings. The site draws every house in full at its turn. See `examples/site-three-houses.plandl`.
+`plandl` finds each house in the `.plandl` files in the plot spec's folder and below it, then in its cache, then on plandl.com (`--offline` skips plandl.com), and checks every text against its hash; `--socket CornerHouse=house.plandl` plugs a file in instead. `check` reports a hash it cannot find, a house past the fence or overlapping another, a path with no route, and a house's own errors and warnings. The plot spec draws every house in full at its turn. See `examples/site-three-houses.plandl`.
 
 ## Options
 
@@ -282,7 +279,7 @@ VENT WALL=Bath_BOTTOM OFFSET=300mm WIDTH=300mm
 
 ## Inference
 
-`INFER` marks compiler-derived facts: the house's outer size, area and perimeter, measured round its outer walls without terraces, porches and carports (and total area with storeys); storey elevation and area; room inner size, area and access; stair risers, riser height and tread depth; the wall, offset, hinge, swing and slide chosen for `BETWEEN` doors, and what each door connects; standard furniture depths. `plandl infer` writes them into the source. Values you write after `INFER` are checked against the computed ones, and a difference is reported as `INFER_MISMATCH`. Resolved JSON always contains recomputed values, in millimetres and square millimetres.
+`INFER` marks compiler-derived facts: the house's outer size, area and perimeter, measured round its outer walls without terraces and porches (and total area with storeys); storey elevation and area; room inner size, area and access; stair risers, riser height and tread depth; the wall, offset, hinge, swing and slide chosen for `BETWEEN` doors, and what each door connects; standard furniture depths. `plandl infer` writes them into the source. Values you write after `INFER` are checked against the computed ones, and a difference is reported as `INFER_MISMATCH`. Resolved JSON always contains recomputed values, in millimetres and square millimetres.
 
 ## Checks
 
@@ -333,7 +330,7 @@ A door on an inner wall generates a mirrored definition for the adjoining room. 
 - `modules/cli` — `check` (`lint`), `infer`, `apply` (changesets), `orient`, `compile`, `png`, `publish`, `describe`, `hash`, `defaults`, `spec`, and `version` commands, and finding placed plans by hash (`src/library.ts`).
 - `modules/viewer` — [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer): the plan viewer on the site and plandl.com, with one bar of controls for 2D, 3D, Outside and Walk, the sun, the storeys, a plan's options and full screen; `mountViewer`, a `<plandl-viewer>` element, and `plandl-viewer.js` for a script tag.
 - `modules/playground` — the live browser editor used on the documentation front page.
-- `examples` — the example plans the site shows: houses from a small open plan to the three-bedroom house and the sauna, pool and garage, a two-storey house, a bungalow over a basement with window wells, a three-storey house with a chimney and vent channels through its floors, stair, shower and table shapes, diagonal walls, a carport, a veranda and pavilion under `ROOF OVER`, a terrace under the house's roof with `ROOF COVERS`, a plot with three houses (`site-three-houses.plandl`, whose houses are in `site-three-houses/` and placed by hash), a house with options (`options.plandl`), and a changeset next to the plan it changes (`changeset.plandl` and `changeset/changes.txt`). Each checks with `--strict`. `step-by-step/` is the tutorial, one plan per step.
+- `examples` — the example plans the site shows: houses from a small open plan to the three-bedroom house and the sauna, pool and garage, a two-storey house, a bungalow over a basement with window wells, a three-storey house with a chimney and vent channels through its floors, stair, shower and table shapes, diagonal walls, a carport, a veranda and pavilion under `ROOF OVER`, a terrace under the house's roof with `ROOF COVERS`, plot specs with their buildings in a folder of the same name, a plot with three houses (`site-three-houses.plandl`, whose houses are in `site-three-houses/` and plugged in by hash), a house with options (`options.plandl`), and a changeset next to the plan it changes (`changeset.plandl` and `changeset/changes.txt`). Each checks with `--strict`. `step-by-step/` is the tutorial, one plan per step.
 - `packages/plandl` — the [`plandl` npm package](https://www.npmjs.com/package/plandl): the CLI bundled into one file by `npm run package:build` (`npm run package:pack` makes the tarball). It and the four `@plandl` packages are released together, with one version: `npm run packages:check` tests the five as an app installs them.
 - `skills/plandl` — the agent skill installed by `npx skills add plandl/plandl`.
 - `docs` — Hugo/Hextra documentation site.
@@ -364,7 +361,7 @@ The maintainers publish plandl.org from a separate repository; this one holds no
 
 ## Project scope
 
-PlanDL 1.0 (work in progress) supports rectangular grids, typed rectangular and compound rooms, half rooms behind diagonal walls, terraces and carports, roofs and roofs over terraces on posts, plots with fences, gates, walkways and planting, several storeys on one grid joined by straight, L, U and C stairs with landings or winders, basements with window wells, voids and overhangs, inner/bearing/outer walls, columns on bearing lines, dimension, area and access inference, doors between named rooms, wall-attached furniture with clearances, windows, hinged, double, sliding, pocket, glass and garage doors, doors set into windows, openings, mirrored inner-door inference, relational checks, sites that place other plans by their hash, turning and mirroring a plan by rewriting its source, normalized JSON, SVG and PNG, and on the site a 3D model with sunlight that you can walk through. It does not currently target other off-grid geometry, curved rooms, automatic layout, DXF/PDF, IFC, or full BIM semantics.
+PlanDL 1.0 (work in progress) supports rectangular grids, typed rectangular and compound rooms, half rooms behind diagonal walls, terraces, roofs and roofs over terraces on posts, several storeys on one grid joined by straight, L, U and C stairs with landings or winders, basements with window wells, voids and overhangs, inner/bearing/outer walls, columns on bearing lines, dimension, area and access inference, doors between named rooms, wall-attached furniture with clearances, windows, hinged, double, sliding, pocket, glass and garage doors, doors set into windows, openings, mirrored inner-door inference, relational checks, plot specs of any shape with sockets that buildings plug into by their hash, carports, pools, routed paths, fences, gates and planting, turning and mirroring a plan by rewriting its source, normalized JSON, SVG and PNG, and on the site a 3D model with sunlight that you can walk through. It does not currently target other off-grid geometry, curved rooms, automatic layout, DXF/PDF, IFC, or full BIM semantics.
 
 ## License
 

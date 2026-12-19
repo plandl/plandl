@@ -181,10 +181,9 @@ test("a sauna is lined with boards: its walls' faces into it and its ceiling, ov
   assert.equal(plain.solids.filter((solid) => solid.lining || solid.under === "panel").length, 0);
 });
 
-test("the scene is the same every time it is built", () => {
+test("the scene is the same every time it is built", async () => {
   for (const name of ["three-bedroom-house.plandl", "sauna-pool-garage.plandl"]) {
-    const source = readFileSync(new URL(name, EXAMPLES), "utf8");
-    assert.deepEqual(buildScene(load(source)), buildScene(load(source)), name);
+    assert.deepEqual(buildScene(await example(name)), buildScene(await example(name)), name);
   }
 });
 
@@ -296,13 +295,17 @@ test("a car of any size, its doors shut, stays in its footprint and under its he
 });
 
 test("a car's headlights light the floor between its nose and its wall, and none when it is parked against it", () => {
-  const source = readFileSync(new URL("carport.plandl", EXAMPLES), "utf8");
-  const plan = load(source);
+  // A carport as core builds one for a plot's CARPORT, the car's nose to its back.
+  const carport = (padding) => {
+    const parsed = parsePlan(`VERSION 1.0\nGRID LINES_X=[2.8m] LINES_Y=[5.3m]\nTERRACE NAME=Port TYPE=CARPORT X=[0,1] Y=[0,1]\nCAR WALL=Port_TOP OFFSET=500mm PADDING=${padding} WIDTH=1800mm DEPTH=4400mm\n`, { builtin: true });
+    return resolvePlan(parsed.document, parsed.diagnostics);
+  };
+  const plan = carport("700mm");
   const car = plan.furniture.find((item) => item.type === "CAR");
   const scene = buildScene(plan);
   const beams = scene.beams.filter((beam) => beam.car === `furniture@${car.location.line}`);
   assert.equal(beams.length, 2);
-  // The car's nose is its footprint's first edge, on y = 5800, and it faces the wall PADDING beyond it.
+  // The car's nose is its footprint's first edge, and it faces the carport's open end PADDING beyond it.
   const nose = car.footprint[0].y;
   const away = Math.sign(car.footprint[0].y - car.footprint[3].y);
   for (const beam of beams) {
@@ -313,7 +316,7 @@ test("a car's headlights light the floor between its nose and its wall, and none
     const xs = beam.footprint.map((point) => point.x);
     assert.ok(Math.min(...xs) > car.footprint[0].x - 500 && Math.max(...xs) < car.footprint[1].x + 500);
   }
-  const against = buildScene(load(source.replace("PADDING=700mm", "PADDING=0mm")));
+  const against = buildScene(carport("0mm"));
   assert.equal(against.beams.length, 0);
 });
 
@@ -387,7 +390,7 @@ test("while walking a door stands open: its leaf square to the wall beside the h
 });
 
 test("while walking a garage door is up under its head", () => {
-  const plan = load(readFileSync(new URL("sauna-pool-garage.plandl", EXAMPLES), "utf8"));
+  const plan = load(readFileSync(new URL("sauna-pool-garage/house.plandl", EXAMPLES), "utf8"));
   const scene = buildScene(plan);
   const garage = plan.openings.filter((opening) => opening.overhead);
   assert.ok(garage.length > 0);
@@ -420,10 +423,9 @@ test("a rounded knob as wide as twice its radius is drawn whole, with no corner 
   assert.ok(Math.min(...xs) < 0.002 && Math.max(...xs) > 0.022 && Math.min(...ys) < 0.0005 && Math.max(...ys) > 0.0155, "fills its box");
 });
 
-test("every part of every example is drawn with numbers only: a broken corner would block clicks on doors and fireplaces", () => {
-  for (const name of readdirSync("examples").filter((file) => file.endsWith(".plandl") && !file.startsWith("site-"))) {
-    const parsed = parsePlan(readFileSync(`examples/${name}`, "utf8"));
-    const model = buildScene(resolvePlan(parsed.document, parsed.diagnostics));
+test("every part of every example is drawn with numbers only: a broken corner would block clicks on doors and fireplaces", async () => {
+  for (const name of examples) {
+    const model = buildScene(await example(name));
     for (const solid of model.solids) for (const part of solid.parts ?? []) {
       const sink = { positions: [], normals: [] };
       shaped(part.footprint, part.bottom, part.top, part.form, sink);

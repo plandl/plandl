@@ -24,21 +24,19 @@ const flat = (...lines) => plan(
   ...lines
 );
 
-test("an untyped room, unfurnished rooms and no plot are said, with what was not checked", () => {
+test("an untyped room and unfurnished rooms are said, with what was not checked", () => {
   assert.deepEqual(coverageOf(resolve(flat("SINK WALL=Kitchen_TOP OFFSET=500mm WIDTH=600mm"))), [
     { family: "rooms", status: "partial", reason: "Store has no TYPE: no size, window or fixture checks there" },
     { family: "furniture", status: "partial", reason: "Bed has no furniture: no clearances checked there" },
     { family: "routes", status: "ran" },
-    { family: "home", status: "ran" },
-    { family: "garden", status: "skipped", reason: "no PLOT: no gate, walkway or driveway checks" }
+    { family: "home", status: "ran" }
   ]);
   assert.equal(coverageReport(resolve(flat())), [
     "Coverage:",
     "  rooms      partial  Store has no TYPE: no size, window or fixture checks there",
     "  furniture  skipped  no furniture: no clearance, overlap or door-swing checks",
     "  routes     ran",
-    "  home       ran",
-    "  garden     skipped  no PLOT: no gate, walkway or driveway checks"
+    "  home       ran"
   ].join("\n"));
 });
 
@@ -47,14 +45,13 @@ test("no way in skips the routes; no kitchen, the home; and a plan where all ran
   assert.deepEqual(coverage.find((entry) => entry.family === "routes"), { family: "routes", status: "skipped", reason: "no door from outside into a room: no routes from the front door checked" });
   assert.deepEqual(coverage.find((entry) => entry.family === "home"), { family: "home", status: "skipped", reason: "no KITCHEN, so not a whole home: no dining place, bathroom or main double bedroom checks" });
   const done = plan(
-    "GRID LINES_X=[1m,4m,7m,8m] LINES_Y=[1m,5m,6m]",
-    "PLOT NAME=Garden X=[0,4] Y=[0,3]",
-    "ROOM NAME=Kitchen TYPE=KITCHEN X=[1,2] Y=[1,2]",
-    "ROOM NAME=Bed TYPE=BEDROOM X=[2,3] Y=[1,2]",
+    "GRID LINES_X=[3m,6m] LINES_Y=[4m]",
+    "ROOM NAME=Kitchen TYPE=KITCHEN X=[0,1] Y=[0,1]",
+    "ROOM NAME=Bed TYPE=BEDROOM X=[1,2] Y=[0,1]",
     "DOOR BETWEEN=[OUTSIDE,Kitchen] SIDE=BOTTOM WIDTH=900mm",
     "DOOR BETWEEN=[Kitchen,Bed] WIDTH=800mm",
     "SINK WALL=Kitchen_TOP OFFSET=500mm WIDTH=600mm",
     "BED WALL=Bed_TOP OFFSET=500mm WIDTH=900mm"
   );
-  assert.equal(coverageReport(resolve(done)), "Coverage: every check ran (rooms, furniture, routes, home, garden).");
+  assert.equal(coverageReport(resolve(done)), "Coverage: every check ran (rooms, furniture, routes, home).");
 });

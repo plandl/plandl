@@ -29,7 +29,8 @@ test("the site uploads every plan a site example places, before the plan that pl
     const path = `examples/${example}.plandl`;
     // plandl describe finds the placed plans as plandl check does, independently of sitePlans.
     const described = JSON.parse(execFileSync(process.execPath, [cli, "describe", path, "--offline"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
-    for (const placement of described.plans ?? []) {
+    // A CARPORT or POOL is built in, with no hash and no file of its own.
+    for (const placement of (described.plans ?? []).filter(({ hash }) => hash)) {
       placements += 1;
       assert.ok(order.has(placement.hash), `${path} places examples/${placement.source} (${placement.hash}), which the site does not upload to plandl.com`);
       assert.ok(order.get(placement.hash) < order.get(planId(planBytes(path))), `examples/${placement.source} is uploaded after ${path}, which places it`);
@@ -42,7 +43,7 @@ test("a placed plan that cannot be found stops the upload list", () => {
   const folder = mkdtempSync(join(tmpdir(), "plandl-site-"));
   try {
     const site = join(folder, "site.plandl");
-    writeFileSync(site, "VERSION 1.0\nPLAN NAME=House HASH=2AhYb6bjWSN5ernsmX7oAu1MxZbiiJBHSumT8v2gE5A6 X=1 Y=1\n");
+    writeFileSync(site, "VERSION 1.0\nPLOT NAME=Lot POINTS=[(0m,0m),(30m,0m),(30m,30m),(0m,30m)]\nSOCKET NAME=House SIZE=[10m,10m] AT=(5m,5m) HASH=2AhYb6bjWSN5ernsmX7oAu1MxZbiiJBHSumT8v2gE5A6\n");
     assert.throws(() => placedPlanPaths(site), /would not be uploaded to plandl\.com/);
   } finally {
     rmSync(folder, { recursive: true, force: true });

@@ -3,13 +3,18 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parsePlan } from "@plandl/core/internal";
-import { CAR_DOOR_SPAN, FURNITURE_CLEARANCES, resolvePlan } from "@plandl/core/internal";
+import { CAR_DOOR_SPAN, FURNITURE_CLEARANCES, resolvePlan, resolveSource } from "@plandl/core/internal";
 import { buildScene, doorGroup, doorKey, DoorStates, opensForWalkers, swing, WalkWorld } from "@plandl/3d";
 
 const EXAMPLES = new URL("../../../examples/", import.meta.url);
-const parsed = parsePlan(readFileSync(new URL("carport.plandl", EXAMPLES), "utf8"));
-const plan = resolvePlan(parsed.document, parsed.diagnostics);
+// The carport core builds for the example plot's CARPORT, in its own coordinates.
+const house = readFileSync(new URL("carport/house.plandl", EXAMPLES), "utf8");
+const plot = resolveSource(readFileSync(new URL("carport.plandl", EXAMPLES), "utf8"), (hash) => (hash ? { source: house, origin: "house.plandl" } : undefined)).plan;
+const plan = plot.plans.find((placement) => placement.name === "Carport").plan;
 const scene = buildScene(plan);
+// The house the plot's carport stands by, for its doors.
+const houseParsed = parsePlan(house);
+const houseScene = buildScene(resolvePlan(houseParsed.document, houseParsed.diagnostics));
 const item = plan.furniture.find((piece) => piece.type === "CAR");
 const carId = `furniture@${item.location.line}`;
 const body = scene.solids.find((solid) => solid.id === carId);
@@ -116,7 +121,7 @@ test("a car's doors stand shut, walking too, until a reader opens one; a click o
     assert.equal(states.isOpen(doorKey(door), false), false, "shut from outside");
   }
   // A house's doors open for walkers.
-  const houseDoor = scene.solids.find((solid) => solid.kind === "door" && solid.hinge);
+  const houseDoor = houseScene.solids.find((solid) => solid.kind === "door" && solid.hinge);
   assert.equal(opensForWalkers(houseDoor), true);
   // A click opens one, swinging it open; another shuts it again.
   const [door] = doors;
@@ -162,7 +167,7 @@ test("a car's doors are as long as a family car's, and open to the clearance at 
 test("a click on any of a car's doors opens or shuts all four together; a house's doors go one by one", () => {
   assert.equal(new Set(doors.map(doorGroup)).size, 1);
   assert.equal(doorGroup(doors[0]), carId);
-  const houseDoors = scene.solids.filter((solid) => solid.kind === "door" && solid.grip);
+  const houseDoors = houseScene.solids.filter((solid) => solid.kind === "door" && solid.grip);
   assert.ok(houseDoors.length > 1);
   assert.equal(new Set(houseDoors.map(doorGroup)).size, houseDoors.length);
 });

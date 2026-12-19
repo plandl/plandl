@@ -186,7 +186,7 @@ function overall(svg) {
 }
 
 test("a house's overall dimensions are its OUTER_DIMENSIONS, on every kind of plan", () => {
-  for (const name of ["open-plan", "carport", "terrace", "two-storey", "storeys", "veranda", "three-bedroom-house"]) {
+  for (const name of ["open-plan", "carport/house", "terrace", "two-storey", "storeys", "veranda", "three-bedroom-house"]) {
     const file = `${examples}${name}.plandl`;
     const described = JSON.parse(spawnSync(process.execPath, [cli, "describe", file], { encoding: "utf8" }).stdout);
     const svg = spawnSync(process.execPath, [cli, "compile", file, "--grid"], { encoding: "utf8" }).stdout;
@@ -194,9 +194,9 @@ test("a house's overall dimensions are its OUTER_DIMENSIONS, on every kind of pl
   }
 });
 
-test("the overall dimensions are the house's, outer wall to outer wall, without its terrace, porch and plot", () => {
-  const svg = spawnSync(process.execPath, [cli, "compile", `${examples}sauna-pool-garage.plandl`, "--grid"], { encoding: "utf8" }).stdout;
-  // Not the plot's 18 × 26 m, nor the 12.7 × 14.7 m of the house with its terrace.
+test("the overall dimensions are the house's, outer wall to outer wall, without its terrace and porch", () => {
+  const svg = spawnSync(process.execPath, [cli, "compile", `${examples}sauna-pool-garage/house.plandl`, "--grid"], { encoding: "utf8" }).stdout;
+  // Not the 12.7 × 10.7 m of the house with its terrace.
   assert.deepEqual(overall(svg), [12700, 7700]);
   assert.match(svg, /<title>X overall, outside to outside: 12\.7 m<\/title>/);
   // The three-bedroom house is square without its terrace.
@@ -216,16 +216,16 @@ test("plandl compile --grid draws dimensions; --grid-labels numbers draws the in
   assert.match(bad.stderr, /--grid-labels takes dimensions or numbers/);
 });
 
-test("a site's dimensions measure the plot, outside it", () => {
+test("a plot spec's dimensions measure the plot across its corners, outside it", () => {
   const result = spawnSync(process.execPath, [cli, "compile", site, "--grid", "--offline"], { encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
   const svg = result.stdout;
-  assert.ok(texts(svg, "X").includes("42 m"));
-  assert.ok(texts(svg, "Y").includes("22 m"));
-  // The plot's edge is the grid's outer lines: every label is above it or to its left.
-  const plot = /<g class="plandl-plot"><polygon points="([-\d.]+),([-\d.]+) /.exec(svg);
-  const [left, bottom] = [Number(plot[1]), Number(plot[2])];
-  const top = Math.min(...plot.input.slice(plot.index).match(/points="([^"]+)"/)[1].split(" ").map((point) => Number(point.split(",")[1])));
+  assert.deepEqual(texts(svg, "X"), ["42 m"]);
+  assert.deepEqual(texts(svg, "Y"), ["22 m"]);
+  assert.match(svg, /<title>Plot Site, left to right: 42 m<\/title>/);
+  // Every label is above the plot or to its left.
+  const land = /<g class="plandl-land"><polygon points="([^"]+)"/.exec(svg)[1].split(" ").map((point) => point.split(",").map(Number));
+  const [left, bottom, top] = [Math.min(...land.map(([x]) => x)), Math.max(...land.map(([, y]) => y)), Math.min(...land.map(([, y]) => y))];
   for (const label of placedLabels(svg, "X")) assert.ok(label.y < top, `${label.text} is above the plot`);
   for (const label of placedLabels(svg, "Y")) assert.ok(label.x < left && label.y <= bottom, `${label.text} is left of the plot`);
 });

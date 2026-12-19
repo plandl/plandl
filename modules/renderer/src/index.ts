@@ -1,5 +1,5 @@
 import { allSpaces, glassSpans, lineLabel, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
-import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedRoom, ResolvedShaft, ResolvedWalkway, ResolvedWall, Units } from "@plandl/core/internal";
+import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedPlotEdge, ResolvedRoom, ResolvedShaft, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import { AREA_SIZE, DIMENSION_SIZE, labelBox, labelObstacles, NAME_SIZE, placeLabel, textWidth } from "./labels.js";
 import type { Frame } from "./frame.js";
@@ -734,6 +734,26 @@ export function spreadLabels(wanted: number[], widths: number[], gap: number, lo
  * left, or with "numbers" a numbered bubble at the end of each line. Every grid line is drawn before any label, X lines
  * first, so the first line of the group is X line 0 and the one after the last X line is Y line 0.
  */
+/**
+ * A plot spec has no grid: its dimensions are the plot's, across its corners on X and on Y, with dashed lines at its
+ * extremes as their extension lines, drawn as grid lines are (the viewer finds plan (0, 0) on the sheet from them).
+ */
+function plotDimensions(plot: ResolvedPlot, frame: Frame, bounds: Bounds, style: GridStyle, units: Units): string {
+  const stroke = Math.max(12, style.radius / 9);
+  const lineStyle = `stroke="${GRID_COLOUR}" stroke-width="${format(stroke)}" stroke-dasharray="${format(stroke * 8)} ${format(stroke * 5)}" stroke-opacity="0.7"`;
+  const gap = style.radius * 1.1;
+  const reach = style.textSize * (DIMENSION.chain + DIMENSION.overrun);
+  const { minX, maxX, minY, maxY } = plot.bounds;
+  const name = `Plot ${plot.label ?? plot.name}`;
+  const output = [`<g class="plandl-grid" data-labels="dimensions">`];
+  for (const x of [minX, maxX]) output.push(line({ x, y: bounds.minY - gap }, { x, y: bounds.maxY + reach }, frame, lineStyle));
+  for (const y of [minY, maxY]) output.push(line({ x: bounds.minX - reach, y }, { x: bounds.maxX + gap, y }, frame, lineStyle));
+  output.push(dimensionString([minX, maxX], [minX, maxX], "X", frame, bounds, style.textSize, stroke, units, name));
+  output.push(dimensionString([minY, maxY], [minY, maxY], "Y", frame, bounds, style.textSize, stroke, units, name));
+  output.push("</g>");
+  return output.join("\n");
+}
+
 function gridOverlay(plan: ResolvedPlan, frame: Frame, bounds: Bounds, style: GridStyle, units: Units): string {
   const grid = plan.grid!;
   const stroke = Math.max(12, style.radius / 9);
@@ -800,7 +820,7 @@ function gridOverlay(plan: ResolvedPlan, frame: Frame, bounds: Bounds, style: Gr
  * line across `outside`, from one outer face of the house to the other, with extension lines from the faces; it is left
  * out when it would only repeat a single spacing.
  */
-function dimensionString(lines: number[], outside: [number, number], axis: "X" | "Y", frame: Frame, bounds: Bounds, size: number, stroke: number, units: Units): string {
+function dimensionString(lines: number[], outside: [number, number], axis: "X" | "Y", frame: Frame, bounds: Bounds, size: number, stroke: number, units: Units, across?: string): string {
   if (lines.length < 2) return "";
   // u runs along the axis, v outward from the plan's edge.
   const at = (u: number, v: number): Point => axis === "X" ? { x: u, y: bounds.maxY + v } : { x: bounds.minX - v, y: u };
@@ -832,7 +852,7 @@ function dimensionString(lines: number[], outside: [number, number], axis: "X" |
     const centre = centres[index]!;
     const middle = (span.start + span.end) / 2;
     if (centre < span.start || centre > span.end) output.push(line(at(middle, chain), at(centre, chain + lift * 0.8), frame, thin));
-    output.push(label(centre, chain, span.text, `${axis} grid lines ${span.index} to ${span.index + 1}: ${formatLength(span.end - span.start, units)} apart`, small));
+    output.push(label(centre, chain, span.text, across ? `${across}, ${axis === "X" ? "left to right" : "bottom to top"}: ${formatLength(span.end - span.start, units)}` : `${axis} grid lines ${span.index} to ${span.index + 1}: ${formatLength(span.end - span.start, units)} apart`, small));
   });
   const [from, to] = outside;
   const walled = Math.abs(from - first) > 1 || Math.abs(to - last) > 1;
@@ -871,22 +891,76 @@ function post(at: Point, frame: Frame): string {
   return polygon(boxPoints({ minX: at.x - half, maxX: at.x + half, minY: at.y - half, maxY: at.y + half }), frame, 'fill="#744210" stroke="none"');
 }
 
-/** The plot's land: a lawn, with its walkways paved over it, laid with joints about every 600mm across their length. */
-function plotGround(plot: ResolvedPlot, walkways: ResolvedWalkway[], frame: Frame): string {
-  const output = [polygon(boxPoints(plot.bounds), frame, 'fill="#f0fff4" stroke="none"')];
-  for (const walkway of walkways) {
-    const { minX, maxX, minY, maxY } = walkway.bounds;
-    output.push(polygon(boxPoints(walkway.bounds), frame, 'fill="#edf2f7" stroke="#a0aec0" stroke-width="16"'));
-    const along = maxX - minX >= maxY - minY;
-    const span = along ? maxX - minX : maxY - minY;
-    const joints = Math.max(1, Math.round(span / 600));
-    for (let index = 1; index < joints; index += 1) {
-      const at = (along ? minX : minY) + span * index / joints;
-      output.push(along
-        ? line({ x: at, y: minY }, { x: at, y: maxY }, frame, 'stroke="#cbd5e0" stroke-width="10"')
-        : line({ x: minX, y: at }, { x: maxX, y: at }, frame, 'stroke="#cbd5e0" stroke-width="10"'));
-    }
+/** What lies past each edge of a plot, drawn as a band this deep outside its fence. */
+export const BEYOND_DEPTH = 3000;
+const BEYOND_FILL: Record<string, string> = {
+  ROAD: 'fill="#cbd5e0" stroke="none"',
+  FOOTPATH: 'fill="#e2e8f0" stroke="none"',
+  FIELD: 'fill="#fefcbf" stroke="none"',
+  FOREST: 'fill="#9ae6b4" stroke="none"',
+  NEIGHBOUR: 'fill="url(#plandl-neighbour)" stroke="none"'
+};
+const PATH_FILL = 'fill="#edf2f7" stroke="none"';
+const SOCKET_EDGE = 'fill="#fffaf0" stroke="#975a16" stroke-width="30" stroke-dasharray="200 100"';
+
+/** The band outside an edge of the plot, as deep as BEYOND_DEPTH: a quadrilateral between the edge and its outer parallel. */
+function beyondBand(edge: ResolvedPlotEdge, depth = BEYOND_DEPTH): Point[] {
+  const out = { x: -edge.inward.x * depth, y: -edge.inward.y * depth };
+  return [edge.start, edge.end, { x: edge.end.x + out.x, y: edge.end.y + out.y }, { x: edge.start.x + out.x, y: edge.start.y + out.y }];
+}
+
+/** The points a plot's drawing reaches: its corners, what lies past them, its sockets and its paths. */
+function plotPoints(plan: ResolvedPlan): Point[] {
+  const plot = plan.plot!;
+  return [
+    ...plot.points,
+    ...plot.edges.filter((edge) => edge.beyond).flatMap((edge) => beyondBand(edge)),
+    ...(plan.sockets ?? []).flatMap((socket) => [...boxPoints(socket.bounds), ...(socket.surround?.polygons.flat() ?? [])]),
+    ...(plan.paths ?? []).flatMap((path) => path.polygons.flat())
+  ];
+}
+
+/**
+ * The plot's land: what lies past each edge, the lawn inside the fence, the paving round the sockets and the paths,
+ * and each socket nothing is plugged into, dashed, with its name and its way in.
+ */
+function plotGround(plan: ResolvedPlan, frame: Frame, nameSize: number): string {
+  const plot = plan.plot!;
+  const output = ['<g class="plandl-plot">'];
+  output.push('<defs><pattern id="plandl-neighbour" width="400" height="400" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="400" height="400" fill="#f7fafc"/><line x1="0" y1="0" x2="0" y2="400" stroke="#cbd5e0" stroke-width="60"/></pattern></defs>');
+  for (const edge of plot.edges) {
+    if (edge.beyond) output.push(`<g class="plandl-beyond" data-beyond="${edge.beyond}">${polygon(beyondBand(edge), frame, BEYOND_FILL[edge.beyond]!)}</g>`);
   }
+  output.push(`<g class="plandl-land">${polygon(plot.points, frame, 'fill="#f0fff4" stroke="none"')}</g>`);
+  const sockets = plan.sockets ?? [];
+  for (const socket of sockets) for (const piece of socket.surround?.polygons ?? []) output.push(polygon(piece, frame, PATH_FILL));
+  // A path: its edges, then its paving over them, so the paving's mitred turns stay square.
+  for (const path of plan.paths ?? []) {
+    const points = path.points.map((point) => project(point, frame));
+    output.push(`<path d="M ${points.map((point) => `${format(point.x)} ${format(point.y)}`).join(" L ")}" fill="none" stroke="#a0aec0" stroke-width="${format(path.width + 16)}" stroke-linejoin="miter" stroke-opacity="0.35"/>`);
+    output.push(`<path d="M ${points.map((point) => `${format(point.x)} ${format(point.y)}`).join(" L ")}" fill="none" stroke="#edf2f7" stroke-width="${format(path.width - 16)}" stroke-linejoin="miter"/>`);
+  }
+  for (const socket of sockets) {
+    if (socket.filled) continue;
+    output.push(`<g class="plandl-socket" data-socket="${escapeXml(socket.name)}">`);
+    output.push(polygon(boxPoints(socket.bounds), frame, SOCKET_EDGE));
+    const middle = { x: (socket.bounds.minX + socket.bounds.maxX) / 2, y: (socket.bounds.minY + socket.bounds.maxY) / 2 };
+    output.push(text(middle, frame, socket.label ?? socket.name, nameSize, 700));
+    const size = `${formatLength(socket.bounds.maxX - socket.bounds.minX, "metric")} × ${formatLength(socket.bounds.maxY - socket.bounds.minY, "metric")}`;
+    output.push(text({ x: middle.x, y: middle.y - nameSize * 1.3 }, frame, size, nameSize * 0.75));
+    output.push("</g>");
+  }
+  // Each socket's way in: a small arrow pointing in at its entrance.
+  for (const socket of sockets) {
+    const out = socket.entrance.side === "BOTTOM" ? { x: 0, y: -1 } : socket.entrance.side === "TOP" ? { x: 0, y: 1 } : socket.entrance.side === "LEFT" ? { x: -1, y: 0 } : { x: 1, y: 0 };
+    const at = socket.entrance.point;
+    const size = 450;
+    const tip = { x: at.x + out.x * 60, y: at.y + out.y * 60 };
+    const back = { x: at.x + out.x * (size + 60), y: at.y + out.y * (size + 60) };
+    const side = { x: -out.y * size * 0.5, y: out.x * size * 0.5 };
+    output.push(`<g class="plandl-entrance">${polygon([tip, { x: back.x + side.x, y: back.y + side.y }, { x: back.x - side.x, y: back.y - side.y }], frame, 'fill="#975a16" stroke="none"')}</g>`);
+  }
+  output.push("</g>");
   return output.join("");
 }
 
@@ -907,7 +981,7 @@ function plotFence(plot: ResolvedPlot, frame: Frame): string {
   }
   // A gate is drawn open, swung into the plot: one leaf, or two meeting in the middle for a gate wider than 1.5m.
   for (const gate of plot.gates) {
-    const inward = gate.side === "BOTTOM" ? { x: 0, y: 1 } : gate.side === "TOP" ? { x: 0, y: -1 } : gate.side === "LEFT" ? { x: 1, y: 0 } : { x: -1, y: 0 };
+    const inward = gate.inward;
     const leaves: Array<[Point, Point]> = gate.width > 1500
       ? [[gate.start, gate.end], [gate.end, gate.start]].map(([hinge, other]) => [hinge!, { x: (hinge!.x + other!.x) / 2, y: (hinge!.y + other!.y) / 2 }] as [Point, Point])
       : [[gate.start, gate.end]];
@@ -1022,7 +1096,7 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
   const joins = parts.map(wallJoins);
   // A site's placed plans: the label size used to place their names follows the site's own extent.
   const placed = placedDrawings(plan);
-  const allPoints = [...parts.flatMap((part, index) => planPoints(part, joins[index]!)), ...placed.flatMap(placedPoints)];
+  const allPoints = [...parts.flatMap((part, index) => planPoints(part, joins[index]!)), ...placed.flatMap(placedPoints), ...(plan.plot ? plotPoints(plan) : [])];
   const planBounds: Bounds = {
     minX: Math.min(...allPoints.map((point) => point.x)),
     maxX: Math.max(...allPoints.map((point) => point.x)),
@@ -1030,7 +1104,7 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
     maxY: Math.max(...allPoints.map((point) => point.y))
   };
   // A site, which places plans, is wider than a house: its labels are half as large, so the houses' rooms still read.
-  const siteScale = plan.plans ? 2 : 1;
+  const siteScale = plan.plot ? 2 : 1;
   // The grid's labels sit outside the plan: X's above it, Y's to its left.
   const longestY = Math.max(0, ...(plan.grid?.names?.y ?? []).map((name) => name?.length ?? 0));
   const style = gridStyle(options.gridLabels ?? "dimensions", planBounds, siteScale > 1, longestY);
@@ -1083,7 +1157,8 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
       output.push("</g>");
     }
     if (options.labels !== false) {
-      for (const drawing of placed) output.push(text(drawing.labelAt, frame, placedLabel(drawing.placement), drawing.labelSize, 700));
+      // A carport or pool names itself on its ground; a building's name stands above it.
+      for (const drawing of placed) if (drawing.placement.hash !== "" || drawing.placement.source === "") output.push(text(drawing.labelAt, frame, placedLabel(drawing.placement), drawing.labelSize, 700));
     }
     if (storey !== undefined) output.push("</g>");
     const marked = options.issues ? marksOn(options.issues, storey, index === 0) : [];
@@ -1109,23 +1184,6 @@ export function renderSvg(plan: ResolvedPlan, options: RenderOptions = {}): stri
   return `${output.join("\n")}\n`;
 }
 
-function plotCorners(plan: ResolvedPlan): Point[] {
-  const grid = plan.grid!;
-  const maxX = grid.x[grid.x.length - 1]!;
-  const maxY = grid.y[grid.y.length - 1]!;
-  return [{ x: 0, y: 0 }, { x: maxX, y: 0 }, { x: maxX, y: maxY }, { x: 0, y: maxY }];
-}
-
-/** The ground of a site, a plan that places plans: the rectangle inside its grid's outer lines. */
-function siteGround(plan: ResolvedPlan, frame: Frame): string {
-  return polygon(plotCorners(plan), frame, 'fill="#f0fff4" stroke="none"');
-}
-
-/** The edge of a site: its grid's outer lines, as a dash-dot line. */
-function plotBoundary(plan: ResolvedPlan, frame: Frame): string {
-  return `<g class="plandl-plot">${polygon(plotCorners(plan), frame, 'fill="none" stroke="#2f855a" stroke-width="40" stroke-dasharray="300 80 40 80"')}</g>`;
-}
-
 function drawPart(
   plan: ResolvedPlan,
   joins: Point[][],
@@ -1143,8 +1201,8 @@ function drawPart(
   const output: string[] = [];
   const spaces = allSpaces(plan);
   const inset = plan.defaults.innerThickness / 2;
-  // A site's ground under everything, its edge over its terraces.
-  if (site) output.push(siteGround(plan, frame));
+  // A plot's land under everything.
+  if (plan.plot) output.push(plotGround(plan, frame, fullName));
   // A carport, or a terrace a ROOF OVER covers, has a roof on posts: a darker floor, and its open edges dashed as the
   // roof's edge above. A roof with OVERHANG reaches past the ground: its edge is dashed where it is, out there. One
   // under the house's roof (ROOF COVERS) is dashed along its ground: the house's eaves are not drawn anywhere.
@@ -1152,7 +1210,6 @@ function drawPart(
   const roofOf = (room: ResolvedRoom) => roots.get(room.compound)?.roof;
   const covered = new Set(spaces.filter((room) => room.type === "TERRACE" && roofOf(room)).map((room) => room.name));
   const carports = new Set([...covered].filter((name) => roofOf(roots.get(name)!)!.joined || roofOf(roots.get(name)!)!.overhang === 0));
-  if (plan.plot) output.push(plotGround(plan.plot, plan.walkways ?? [], frame));
   for (const room of spaces) {
     const fill = covered.has(room.name) ? "#e2e8f0" : room.type === "TERRACE" ? "#edf2f7" : room.type === "VOID" ? "white" : "#f7fafc";
     // A terrace's ground reaches past its grid lines where it faces the open, flush with the outer walls' faces.
@@ -1199,7 +1256,6 @@ function drawPart(
   for (const join of joins) {
     output.push(polygon(join, frame, 'fill="#2d3748" stroke="none"'));
   }
-  if (site) output.push(plotBoundary(plan, frame));
   for (const room of spaces) {
     for (const post of room.roof?.posts ?? room.carport?.posts ?? []) output.push(polygon(post, frame, 'fill="#2d3748" stroke="none"'));
   }
@@ -1277,7 +1333,7 @@ function drawPart(
   for (const furniture of [...plan.furniture].sort((a, b) => overhead(a) - overhead(b))) {
     output.push(renderFurniture(furniture, frame));
   }
-  if (options.grid) output.push(gridOverlay(plan, frame, planBounds, gridStyle, options.units ?? "metric"));
+  if (options.grid) output.push(plan.plot ? plotDimensions(plan.plot, frame, planBounds, gridStyle, options.units ?? "metric") : gridOverlay(plan, frame, planBounds, gridStyle, options.units ?? "metric"));
 
   const walls = options.labels === false ? [] : [...plan.walls.filter((wall) => wall.type !== "TERRACE").map(wallPoints), ...joins];
   const obstacles = options.labels === false ? [] : labelObstacles(plan);

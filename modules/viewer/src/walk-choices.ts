@@ -1,10 +1,10 @@
 import type { ResolvedPlan } from "@plandl/core/internal";
 
-// What Walk offers to walk into (stage.ts): on a site with two or more houses, the houses, and the storeys of the house
-// chosen, or of the plan, when it has two or more. With nothing to choose, Walk walks in at once.
+// What Walk offers to walk into (stage.ts): on a plot spec with two or more buildings, the buildings, and the storeys of
+// the one chosen, or of the plan, when it has two or more. With nothing to choose, Walk walks in at once.
 
 export interface WalkHouse {
-  /** The PLAN line's NAME, which PlanViewer3D.startWalk takes. */
+  /** The SOCKET line's NAME, which PlanViewer3D.startWalk takes. */
   name: string;
   /** Its LABEL, or its NAME. */
   label: string;
@@ -16,25 +16,30 @@ export interface WalkStorey {
   label: string;
 }
 
-/** The houses of a site with two or more, by LABEL or NAME, in the order its PLAN lines place them; else none. */
+/** The buildings plugged into a plot spec's sockets: not the carports and pools core builds, which have no hash. */
+function buildings(plan: ResolvedPlan): NonNullable<ResolvedPlan["plans"]> {
+  return (plan.plans ?? []).filter((placement) => placement.hash !== "");
+}
+
+/** The buildings of a plot spec with two or more, by LABEL or NAME, in the order its SOCKET lines place them; else none. */
 export function walkHouses(plan: ResolvedPlan): WalkHouse[] {
-  const houses = (plan.plans ?? []).map((placement) => ({ name: placement.name, label: placement.label ?? placement.name }));
+  const houses = buildings(plan).map((placement) => ({ name: placement.name, label: placement.label ?? placement.name }));
   return houses.length > 1 ? houses : [];
 }
 
 /**
- * The house walked into when nothing else names one: on a site that places one house, that house; else undefined (a
- * plan that is not a site, or a site whose house the reader picks).
+ * The house walked into when nothing else names one: on a plot spec with one building, that one; else undefined (a
+ * building plan, or a plot spec whose building the reader picks).
  */
 export function onlyHouse(plan: ResolvedPlan): string | undefined {
-  const placed = plan.plans ?? [];
+  const placed = buildings(plan);
   return placed.length === 1 ? placed[0]!.name : undefined;
 }
 
 /**
- * The storeys to walk on, lowest first, by their labels: of the house named on a site (or its only house), or of the
- * plan itself. None when there are fewer than two, or on a site whose house is not named. On a site a house's storeys
- * count from its ground storey, as the site's model has them, and its basements are left out.
+ * The storeys to walk on, lowest first, by their labels: of the building named on a plot spec (or its only one), or of
+ * the plan itself. None when there are fewer than two, or on a plot spec whose building is not named. On a plot a
+ * building's storeys count from its ground storey, as the plot's model has them, and its basements are left out.
  */
 export function walkStoreys(plan: ResolvedPlan, house?: string): WalkStorey[] {
   const placed = plan.plans ?? [];
