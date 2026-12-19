@@ -78,7 +78,7 @@ export function roomTable(plan: ResolvedPlan, units: Units, options: RoomTableOp
   const placed = summary.plans.map((entry) => [
     entry.label !== undefined && entry.label !== entry.name ? `${entry.label} (${entry.name})` : entry.name,
     options.placed === "hash" ? entry.hash : entry.source,
-    `X=${entry.x} Y=${entry.y}`,
+    `X=${entry.lines?.x ?? entry.x} Y=${entry.lines?.y ?? entry.y}`,
     [entry.mirror ? "mirrored" : "", entry.rotate ? `${entry.rotate}°` : ""].filter(Boolean).join(", ") || "-",
     formatSize(entry.outerDimensions[0], entry.outerDimensions[1], units),
     formatArea(entry.area, units),

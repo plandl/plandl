@@ -36,6 +36,14 @@ DOOR WALL=Living_TOP OFFSET=300mm WIDTH=900mm
 DOOR BETWEEN=[Living,Bedroom] SIDE=DIAGONAL WIDTH=800mm`,
   "ROOM NAME=Sauna TYPE=SAUNA X=[2,3] Y=[1,2]": (example) => `${sauna}
 ${example}`,
+  "GRID LINES_X=[4m,7m] LINES_Y=[3m,6m]": (example) => `${example}
+ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,2]
+ROOM NAME=Hall X=[1,2] Y=[1,2]
+DOOR WALL=Hall_TOP OFFSET=300mm WIDTH=900mm
+DOOR BETWEEN=[Hall,Living] WIDTH=800mm
+DOOR BETWEEN=[Hall,Pantry] WIDTH=800mm
+DOOR BETWEEN=[Hall,Closet] WIDTH=800mm
+WINDOW WALL=Living_LEFT OFFSET=1m WIDTH=2m`,
   "GRID LINES_X=[4m,8m] LINES_Y=[3m,6m]": (example) => `${example}
 DOOR WALL=Living_BOTTOM OFFSET=300mm WIDTH=900mm
 WINDOW WALL=Living_TOP OFFSET=1m WIDTH=3m`,

@@ -47,7 +47,7 @@ test("neither line bearing is an error that names both lines and says what to ad
 
 test("other errors: the index, the parameters, two on one crossing", () => {
   assert.match(errors(plan("COLUMN X=9 Y=1"))[0], /INVALID_GRID_INDEX COLUMN X must be a unitless integer from 0 to 3/);
-  assert.match(errors(plan("COLUMN X=[1,2] Y=1"))[0], /X must be one grid line index; write a COLUMN line for each column/);
+  assert.match(errors(plan("COLUMN X=[1,2] Y=1"))[0], /X must be one grid line, an index or a GRIDLINE's NAME; write a COLUMN line for each column/);
   assert.match(errors(plan("COLUMN X=1"))[0], /MISSING_PARAMETER.*Y/);
   assert.match(errors(plan("COLUMN X=1 Y=1 SHAPE=ROUND DEPTH=300mm"))[0], /is WIDTH across, so it takes no DEPTH/);
   assert.match(errors(plan("COLUMN X=1 Y=1 SHAPE=OVAL"))[0], /SHAPE must be RECTANGLE or ROUND/);

@@ -185,8 +185,8 @@ const LANGUAGE = {
 - A double-quoted string holds any text on its line. Inside it write \\" for a double quote and \\\\ for a backslash;
   there are no other escapes (INVALID_ESCAPE), and # does not start a comment.
 - Lengths accept mm, cm, and m suffixes. Unitless lengths are millimetres.
-- Areas accept sqm. Grid indices are unitless integers.
-- A leading + or - is only allowed in GRID LINES_X and LINES_Y.
+- Areas accept sqm. Grid indices are unitless integers; a line GRIDLINE adds is referred to by its NAME instead.
+- A leading + or - is only allowed in GRID LINES_X and LINES_Y, and in GRIDLINE X and Y.
 - INFER marks every property after it on the line as a compiler-derived fact, not part of the design: check compares
   each with the value it computes and warns when they differ, and plandl infer writes them. A line that starts with
   INFER (INFER DOOR ...) is a complete compiler-generated opening and adds no new door.`,
@@ -194,6 +194,7 @@ const LANGUAGE = {
   definitions: `DEFINITIONS
 VERSION ${SPEC_VERSION}
 GRID LINES_X=[line,...] LINES_Y=[line,...] [INFER OUTER_DIMENSIONS=[length,length] OUTER_AREA=area PERIMETER=length TOTAL_AREA=area]
+GRIDLINE NAME=name X=length|Y=length [FROM=grid_index|name]
 ROOM NAME=name [LABEL="text"] [TYPE=type] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [HALF=BOTTOM_LEFT|BOTTOM_RIGHT|TOP_LEFT|TOP_RIGHT] [OVERHANG=TRUE] [INFER INNER_DIMENSIONS=[length,length] AREA=area ACCESS=[name,...]]
 TERRACE NAME=name [LABEL="text"] X=[start_index,end_index] Y=[start_index,end_index] [MERGE=[name,...]] [INFER ...]
 STOREY NAME=name [LABEL="text"] [HEIGHT=length] [INFER ELEVATION=length AREA=area]
@@ -227,6 +228,18 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
 - These are equivalent: [3m,6m,9m,12m], [+3m,+3m,+3m,+3m], [3m,+3m,-3m,12m]. Each gives lines at 0, 3, 6, 9 and 12m.
 - A -X line needs a next line that is absolute or another -X line. Lines must strictly increase, so 0 is never listed.
 - Every line should be the edge of some ROOM, TERRACE, STAIR or VOID; check warns about one that is not.
+- GRIDLINE adds one more line without renumbering GRID's: GRIDLINE NAME=Core X=-1.2m FROM=2 is an X line 1.2m before
+  X line 2. X=length gives a line across X (upright on the drawing), Y=length a level one. The length is measured from
+  FROM, + (or no sign) towards higher X or Y, - towards lower; FROM is one of GRID's lines on that axis by its index,
+  or another GRIDLINE's NAME, and without FROM it is line 0, so X=10m is at 10m and X=-1.5m before line 0.
+- A named line takes no index: GRID's lines keep theirs, and X, Y, BEARING, COLUMN and FROM name it where they would
+  write an index, X=[1,Core]. Adding a line to a finished plan is one GRIDLINE line, with nothing else renumbered:
+    GRID LINES_X=[4m,7m] LINES_Y=[3m,6m]
+    GRIDLINE NAME=Core X=-1.2m FROM=2
+    ROOM NAME=Pantry X=[1,Core] Y=[0,1]
+    ROOM NAME=Closet X=[Core,2] Y=[0,1]
+- NAME is a bare word, unique among GRIDLINEs. A GRIDLINE on the spot of another line, FROM a line on the other axis,
+  or measured FROM itself through other GRIDLINEs, is an error. GRIDLINE comes before the first STOREY.
 - ROOM and TERRACE bounds are grid-line index ranges. Walls lie only on grid lines. X runs to the right and
   Y runs up the drawing, so a room's TOP side is at its high Y and its RIGHT side at its high X.
 - Add a grid line wherever a wall should start or stop. A room can span several cells. A coarse grid forces every
@@ -276,7 +289,7 @@ OPENING WALL=RoomName_SIDE OFFSET=length WIDTH=length [CLEARANCE=length]`,
   storeys: `STOREYS AND STAIRS
 - Without STOREY lines a plan is one storey. For several floors, start each floor with STOREY NAME=Ground HEIGHT=3m,
   lowest first. Every ROOM, TERRACE, STAIR, VOID, COLUMN, DOOR, OPENING, WINDOW and furniture line after it belongs to that
-  storey, up to the next STOREY. GRID, DEFAULT and BEARING come before the first STOREY and apply to every storey.
+  storey, up to the next STOREY. GRID, GRIDLINE, DEFAULT and BEARING come before the first STOREY and apply to every storey.
 - All storeys share the one GRID: X and Y name the same place on every floor, so walls line up between floors.
 - HEIGHT is the floor-to-floor height (default ${DEFAULT_STOREY_HEIGHT / 1000}m).
 - Names are unique across all storeys, so walls (Bed2_TOP) and BETWEEN never need a storey prefix. A line must be
@@ -549,6 +562,7 @@ const GUIDE = {
   workflow: `WORKFLOW
 1. List the rooms the brief needs, with TYPE and a target area for each.
 2. Start the plan with VERSION ${SPEC_VERSION}. Choose grid lines so each room is a rectangle of cells; add lines where room sizes differ.
+   A line added to a plan already written is a GRIDLINE, so no index changes.
 3. Connect the rooms with DOOR BETWEEN, starting with an entrance from OUTSIDE into a hall or living room.
 4. Add windows on outer walls, then furniture away from door swings and out of each other's clearances.
 5. Run plandl check and fix every warning. Run plandl infer to read areas and access in the source.
@@ -564,7 +578,7 @@ plandl infer <file> [--write | -o file]
 plandl compile <file> [--output file.svg] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (storeys side by side unless --storey; --units us labels areas in ft² and lengths in feet and inches)
 plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (writes <file>.png, 1600px wide by default)
 plandl publish <file> [--force] [--json]   (stores the plan on plandl.com and prints its editor link, https://plandl.com/edit#<id>; anyone with the link can read it; refuses a plan with errors unless --force)
-plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the source turned: _TOP stays the wall drawn on top)
+plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the source turned: _TOP stays the wall drawn on top; a GRIDLINE keeps its NAME, written from line 0)
 plandl describe <file>
 plandl defaults [--json]   (the default wall thicknesses)
 plandl spec [<section> | --section <section>] [--main | --addons | --all]   (the core: the syntax, every line, the essentials and the workflow, then an index of sections; a section by its id; --main the main specification, the whole language, then this whole guide; --addons the index of the add-on specification, with --all all of it; --all everything)
@@ -572,7 +586,7 @@ plandl guide [<section> | --section <section>] [--all]   (this guide's introduct
 plandl version   (the CLI version and the spec version it reads)
 - --grid draws the grid lines with the distances between them, along the top and down the left, and the overall
   size of the house, outer wall to outer wall (OUTER_DIMENSIONS).
-  --grid-labels numbers draws them with their indices instead, the numbers X=[..] and Y=[..] use. --clearances shades
+  --grid-labels numbers draws them with their indices instead, the numbers X=[..] and Y=[..] use, and a GRIDLINE's NAME. --clearances shades
   every clearance: furniture amber, doors and openings green, windows blue.
 - --issues marks on the drawing where each warning of plandl check is, in red with a number, and prints the warnings with
   the same numbers (on stderr). If you can see images, run plandl png <file> --issues after a check with warnings and
@@ -888,7 +902,7 @@ function section(id: string, title: string, summary: string, language: readonly 
 export const SPEC_SECTIONS: readonly SpecSection[] = [
   section("syntax", "Syntax and every line", "VERSION, the lexical rules, every line and its parameters (in the core)",
     [LANGUAGE.version, LANGUAGE.lexical, LANGUAGE.definitions]),
-  section("grid", "Grid, rooms and names", "GRID lines and indices, rooms and terraces as cells, NAME and LABEL",
+  section("grid", "Grid, rooms and names", "GRID lines and indices, named lines (GRIDLINE), rooms and terraces as cells, NAME and LABEL",
     [LANGUAGE.gridRooms, LANGUAGE.names]),
   section("walls", "Walls and wall coordinates", "wall thicknesses, DEFAULT, BEARING, COLUMN, a terrace's ground, Name_SIDE and OFFSET",
     [LANGUAGE.walls, LANGUAGE.wallCoordinates], [GUIDE.columns]),
@@ -1001,6 +1015,7 @@ Furniture types: ${MAIN_FURNITURE.join(", ")}.
 GRID AND ROOMS
 - GRID LINES_X=[4m,7m] LINES_Y=[3m,6m] puts grid lines at 0 and at each listed length (absolute, or +3m from the
   line before). X and Y are grid-line indices: index 0 is the line at 0, so X=[0,1] runs from 0 to 4m.
+- GRIDLINE NAME=Core X=-1.2m FROM=2 adds a line 1.2m before X line 2 and renumbers nothing: write Core for an index.
 - X runs to the right and Y up the drawing: a room's TOP side is at its high Y, its RIGHT side at its high X.
 - ROOM X=[i,j] Y=[k,l] is a rectangle of cells. Walls lie only on grid lines, so add a line wherever a wall starts or
   stops. A room may span several cells, across lines other rooms use. Spaces may not overlap, every cell inside the
