@@ -184,6 +184,22 @@ test("infer writes each line's facts from a selection that picks it, and check h
   assert.deepEqual(resolve(inferred).diagnostics, []);
 });
 
+test("check --option holds INFER to the facts infer wrote, whichever options are picked", () => {
+  const { document } = parsePlan(example);
+  const inferred = inferSource(example, document, resolvePlan(document));
+  // With the porch, the hall's door leads onto it, but the hall's INFER holds the defaults' facts, as infer wrote them.
+  for (const selection of [["Porch"], ["Kid"], ["Guest", "Porch", "Back_terrace", "Porch_roof"]]) {
+    assert.deepEqual(resolve(inferred, { selection }).diagnostics, [], selection.join(", "));
+  }
+  // A wrong INFER is still found with any selection, held to the selection infer would have written it from.
+  const wrong = inferred.replace("CONNECTS=[Hall,OUTSIDE]", "CONNECTS=[Hall,Bath]");
+  assert.notEqual(wrong, inferred);
+  for (const selection of [undefined, ["Kid"], ["Porch"]]) {
+    const mismatches = resolve(wrong, selection && { selection }).diagnostics.filter(({ code }) => code === "INFER_MISMATCH");
+    assert.deepEqual(mismatches.map(({ message }) => message), ["DOOR on Hall_BOTTOM: INFER CONNECTS=[Hall,Bath], but the compiler computes [Hall,OUTSIDE]."], String(selection));
+  }
+});
+
 test("orient turns the lines of every option, and keeps OPTION and GROUP", () => {
   const turned = orientSource(example, 1);
   assert.notEqual(turned, example);
