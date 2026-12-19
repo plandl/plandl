@@ -40,6 +40,10 @@ export { allSpaces, groundStorey, storeyNames, storeyPlan } from "./storeys.js";
 // Grid lines as a plan writes them: GRID's index or a GRIDLINE's NAME, and the resolved grid's index of either.
 export { findLine, lineLabel, lineNames, ownLines, rangeLabel } from "./gridlines.js";
 
+// Options: the alternatives a plan offers (OPTION= and GROUP= on its lines, GROUP lines), and the selections that pick them.
+export { applySelection, defaultSelection, normalizeSelection, optionSetup, pickOption } from "./options.js";
+export type { OptionSetup } from "./options.js";
+
 // Reports, as plandl check prints them.
 export { countAdvice, countIssues, countWarnings, coverageReport, diagnosticsByLine, diagnosticsInOrder, formatDiagnostic, issuesOf, numberWarnings, roomTable } from "./report.js";
 export type { NumberedWarning, RoomTableOptions } from "./report.js";

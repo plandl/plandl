@@ -243,6 +243,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   SHAFT_IN_STAIR: { fireplaces: "a chimney or vent channel rises through a stair" },
   CHIMNEY_STACK_TALL: { fireplaces: "a chimney leaves the roof so low beside a higher roof that its stack must stand more than 4.5 times its least width above the roof" },
   PLAN_WARNINGS: { sites: "a plan placed with PLAN has warnings of its own" },
+  OPTION_ALWAYS_PICKED: { options: "a PICK=ONE group of options has only one, so it is always picked" },
   INFER_MISMATCH: "a value written after INFER differs from what the compiler computes"
 };
 
@@ -3968,6 +3969,12 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
       used.add(range[1]);
     }
     for (const column of plan.columns ?? []) used.add(axis === "X" ? column.x : column.y);
+    // A line that options not picked here stand on is used: a porch only some selections build still needs its line.
+    for (const other of document.unpicked ?? []) {
+      if (other.kind === "room" || other.kind === "terrace" || other.kind === "stair" || other.kind === "void" || other.kind === "plot" || other.kind === "walkway") {
+        for (const entry of axis === "X" ? other.x : other.y) used.add(Number(entry.value));
+      } else if (other.kind === "column" || other.kind === "plan") used.add(Number((axis === "X" ? other.x : other.y).value));
+    }
     if (plan.plans) {
       used.add(0);
       used.add(lines.length - 1);

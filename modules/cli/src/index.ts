@@ -1,6 +1,6 @@
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { DEFAULT_DEFINITIONS, formatArea, formatSize, parseUnits, PLANDL_ADDONS, PLANDL_ADDONS_INDEX, PLANDL_CHECKS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_MAIN, resolvePlan, SPEC_LABEL, SPEC_SECTIONS, specSection, summarizePlan } from "@plandl/core/internal";
+import { DEFAULT_DEFINITIONS, defaultSelection, formatArea, formatString, optionSetup, pickOption, formatSize, parseUnits, PLANDL_ADDONS, PLANDL_ADDONS_INDEX, PLANDL_CHECKS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_MAIN, resolvePlan, SPEC_LABEL, SPEC_SECTIONS, specSection, summarizePlan } from "@plandl/core/internal";
 import type { Diagnostic, PlanDocument, PlanRotation, ResolvedPlan, Units } from "@plandl/core/internal";
 import { countAdvice, countIssues, coverageOf, coverageReport, diagnosticsByLine, diagnosticsInOrder, formatDiagnostic, inferSource, issuesOf, numberWarnings, orientDiagnostic, orientSource, parsePlan, placedErrors, placementOptions, roomTable } from "@plandl/core/internal";
 import { parseGridLabels, renderSvg } from "@plandl/svg";
@@ -15,7 +15,7 @@ export { cacheDirectory, hashOf, planFinder } from "./library.js";
 const USAGE = `Usage: plandl <command> [arguments]
 
 Commands:
-  check <file> [--json] [--strict] [--quiet] [--units metric|us] [--offline]
+  check <file> [--json] [--strict] [--quiet] [--units metric|us] [--offline] [--option name]
                               Validate a plan, list warnings, then advice, and print a room table.
                               --strict fails on warnings (never on advice); --quiet omits the
                               coverage and the room table;
@@ -24,7 +24,7 @@ Commands:
   infer <file> [--write | -o file]
                               Write computed facts back into the source after INFER
   compile <file> [-o file] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels]
-      [--issues] [--storey name] [--rotate deg] [--mirror] [--units metric|us]
+      [--issues] [--storey name] [--rotate deg] [--mirror] [--units metric|us] [--option name]
                               Render a plan as deterministic SVG, optionally with grid lines
                               and the clear floor furniture, doors and windows need.
                               --issues marks where each of check's warnings is, in red with a
@@ -39,7 +39,7 @@ Commands:
                               --units us labels areas in ft² and lengths in feet and inches
   png <file> [-o file.png] [--width px | --scale n] [--grid] [--grid-labels dimensions|numbers]
       [--clearances] [--no-labels] [--issues] [--storey name] [--rotate deg] [--mirror]
-      [--units metric|us]
+      [--units metric|us] [--option name]
                               Render a plan as PNG, with the options of compile. Writes
                               <file>.png beside the plan unless -o is given (-o - for stdout).
                               ${DEFAULT_PNG_WIDTH}px wide by default; --scale multiplies the SVG's 1200px
@@ -61,12 +61,17 @@ Commands:
                               --main prints the main specification: the whole language and the
                               whole guide, all that an ordinary home needs. The section checks
                               lists every error, warning and advice. --addons lists the
-                              add-ons (roofs, gardens, garages, pools, sites) and, with --all,
-                              prints them whole; --all alone prints everything
+                              add-ons (roofs, gardens, garages, pools, sites, options) and,
+                              with --all, prints them whole; --all alone prints everything
   guide [<section>] [--all]   Print the guide's index of sections (workflow, commands, standard
                               sizes, room-type rules, clearances, inference, the checks); a
                               section by its id; --all the whole guide
   version                     Print the CLI version and the PlanDL spec version it reads
+
+A plan with options (OPTION= on its lines) is checked as its defaults pick them and with
+each option picked in turn. On check, infer's errors, compile, png and describe,
+--option <name> picks an option (repeat it for more) and --no-option <name> clears a
+checkbox, and the plan is read with that selection alone.
 
 A plan that places plans (PLAN HASH=...) finds each one by its hash: in the .plandl
 files in its folder and below, in the plan cache, then on plandl.com; --offline, on
@@ -100,7 +105,32 @@ async function load(file: string, transform: (source: string) => string = (sourc
   const parsed = parsePlan(source);
   // Plans placed with PLAN lines are found by hash first: fetching may wait on the network, resolving does not.
   const find = await planFinder(file, parsed.document, { offline: args.includes("--offline") });
-  return { plan: resolvePlan(parsed.document, parsed.diagnostics, find ? placementOptions(find) : {}), document: parsed.document, source };
+  const selection = selectionOption(parsed.document, args);
+  const options = { ...(find ? placementOptions(find) : {}), ...(selection ? { selection } : {}) };
+  return { plan: resolvePlan(parsed.document, parsed.diagnostics, options), document: parsed.document, source };
+}
+
+/**
+ * --option <name> and --no-option <name>, in the order given, on top of the plan's default options: the selection to
+ * read the plan with, or undefined when neither is given. InputError for a name that is no option of the plan.
+ */
+function selectionOption(document: PlanDocument, args: string[]): string[] | undefined {
+  const flags = args.flatMap((argument, index) => argument === "--option" || argument === "--no-option" ? [{ on: argument === "--option", name: args[index + 1] }] : []);
+  if (flags.length === 0) return undefined;
+  const setup = optionSetup(document);
+  let selection = defaultSelection(setup);
+  for (const { on, name } of flags) {
+    const flag = on ? "--option" : "--no-option";
+    if (setup.options.length === 0) throw new InputError(`${flag}: this plan has no options (no line has OPTION=).`);
+    if (name === undefined || !setup.options.includes(name)) {
+      throw new InputError(`${flag} needs one of the plan's options: ${setup.options.map(formatString).join(", ")}.`);
+    }
+    if (!on && setup.groupOf.get(name)!.pick === "ONE") {
+      throw new InputError(`--no-option ${name}: ${name} is one of GROUP ${setup.groupOf.get(name)!.name}'s radio buttons, so one of them is always picked. Pick another with --option.`);
+    }
+    selection = pickOption(setup, selection, name, on);
+  }
+  return selection;
 }
 
 function errors(plan: ResolvedPlan): Diagnostic[] {

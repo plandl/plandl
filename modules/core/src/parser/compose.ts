@@ -50,8 +50,12 @@ export function placementOptions(find: PlanFinder): ResolveOptions {
   };
 }
 
-/** Parse and resolve a plan, placing the plans its PLAN lines name with `find`. */
-export function resolveSource(source: string, find?: PlanFinder): { plan: ResolvedPlan; document: ReturnType<typeof parsePlan>["document"] } {
+/**
+ * Parse and resolve a plan, placing the plans its PLAN lines name with `find`. With `selection`, a plan with options
+ * is resolved as those options pick it (see ResolveOptions.selection).
+ */
+export function resolveSource(source: string, find?: PlanFinder, selection?: readonly string[]): { plan: ResolvedPlan; document: ReturnType<typeof parsePlan>["document"] } {
   const parsed = parsePlan(source);
-  return { plan: resolvePlan(parsed.document, parsed.diagnostics, find ? placementOptions(find) : {}), document: parsed.document };
+  const options = { ...(find ? placementOptions(find) : {}), ...(selection ? { selection } : {}) };
+  return { plan: resolvePlan(parsed.document, parsed.diagnostics, options), document: parsed.document };
 }

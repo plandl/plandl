@@ -1,5 +1,6 @@
 import { accessOf } from "./analyze.js";
 import { formatString, maskQuoted, splitComment } from "./names.js";
+import { planFor } from "./options.js";
 import { allSpaces } from "./storeys.js";
 import { OUTSIDE } from "./types.js";
 import type { Definition, PlanDocument, ResolvedPlan } from "./types.js";
@@ -110,7 +111,8 @@ export function inferSource(source: string, document: PlanDocument, plan: Resolv
   const lines = source.split(/\r?\n/);
   for (const definition of document.definitions) {
     if (definition.kind === "opening" && definition.isInferred) continue;
-    const computed = facts(definition, plan);
+    // A line of an option takes its facts from a selection that picks it.
+    const computed = facts(definition, planFor(plan, definition));
     if (computed.length === 0) continue;
     const lineIndex = definition.location.line - 1;
     const [content, comment] = splitComment(lines[lineIndex] ?? "");
