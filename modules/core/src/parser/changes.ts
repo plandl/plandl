@@ -34,7 +34,7 @@ export interface ChangesResult {
 }
 
 /** Lines that apply to every storey, so they go above the first STOREY line. */
-const GLOBAL_COMMANDS = new Set(["VERSION", "GRID", "GRIDLINE", "DEFAULT", "BEARING", "PLAN"]);
+const GLOBAL_COMMANDS = new Set(["VERSION", "GRID", "GRIDLINE", "DEFAULT", "BEARING", "PLAN", "GROUP"]);
 /** Lines whose NAME names a space (or the plot): what IN= and the other lines' WALL and BETWEEN name. */
 const NAMED_SPACES = new Set(["ROOM", "TERRACE", "STAIR", "VOID", "PLOT", "WALKWAY"]);
 /** Parameters that name spaces, and those that name walls (Name_SIDE). */
@@ -42,7 +42,7 @@ const SPACE_LISTS = ["BETWEEN", "MERGE", "COVERS", "OVER"];
 const WALL_LISTS = ["WALL", "GABLES"];
 const WALL_SIDE = /_(?:TOP|BOTTOM|LEFT|RIGHT|DIAGONAL)$/;
 /** Parameters worth naming first when two lines must be told apart. */
-const TELLING = ["NAME", "WALL", "OFFSET", "BETWEEN", "AT", "SIDE", "X", "Y", "OVER", "WIDTH"];
+const TELLING = ["NAME", "OPTION", "WALL", "OFFSET", "BETWEEN", "AT", "SIDE", "X", "Y", "OVER", "WIDTH"];
 
 interface PlanLine {
   text: string;
@@ -312,7 +312,15 @@ export function applyChanges(base: string, changes: string): ChangesResult {
     else if (GLOBAL_COMMANDS.has(keyword)) after = sectionEnd(0);
     else {
       const named = references(read.fields).find((name) => spaces.has(name) || addedSpaces.has(name));
-      if (named !== undefined) after = spaces.has(named) ? afterSpace(named) : addedSpaces.get(named)!;
+      // A line of an option goes with the option's other lines, on the storey of the room it names.
+      const option = read.fields.OPTION;
+      const storey = named === undefined ? undefined : spaces.has(named) ? spaces.get(named) : lines[addedSpaces.get(named)!]?.section ?? 0;
+      const sameOption = option === undefined ? [] : [...lines.keys()].filter((index) => {
+        const theirs = lines[index]!.fields.OPTION;
+        return theirs !== undefined && sameParameter("OPTION", theirs, option) && (storey === undefined || lines[index]!.section === storey);
+      });
+      if (sameOption.length > 0 && (named === undefined || spaces.has(named))) after = sameOption.at(-1)!;
+      else if (named !== undefined) after = spaces.has(named) ? afterSpace(named) : addedSpaces.get(named)!;
       else if (storeys.length === 0) after = sectionEnd(0);
       else if (storeys.length === 1) after = sectionEnd(storeys[0]!.section);
       else if (keyword === "PLOT" || keyword === "WALKWAY") after = sectionEnd((storeys.find((storey) => !storey.basement) ?? storeys[0]!).section);

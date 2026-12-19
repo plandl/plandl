@@ -30,6 +30,8 @@ Lines are picked by what they say, never by their number: "the sofa in the livin
 - Any other parameter must have the value written. Lengths match in any unit, so `OFFSET=650mm`, `OFFSET=65cm` and `OFFSET=0.65m` pick the same line, and `BETWEEN` matches in either order.
 - Parameters the line has but the `DELETE` leaves out do not matter: `DELETE STAIR` is enough in a plan with one stair, and copying the whole line after `DELETE` always works.
 
+In a plan with [options](../language/#options), `OPTION=` tells an option's line from the others' (`DELETE BED IN=Bedroom OPTION=Kid`), `DELETE GROUP NAME=Outside` picks a group's line, and a line added with `OPTION=` goes after the other lines of its option.
+
 It must pick out exactly one line. If it picks several, the error lists them and names a parameter that tells them apart:
 
 ```text

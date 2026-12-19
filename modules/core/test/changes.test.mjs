@@ -206,3 +206,36 @@ test("an X or Y that names a grid line matches the name, and an index its index"
   assert.deepEqual(widened.diagnostics, []);
   assert.deepEqual(errorsOf(widened.source), []);
 });
+
+const optioned = readFileSync("examples/options.plandl", "utf8");
+
+test("OPTION tells an option's line from the others', and a line added for an option goes with its lines", () => {
+  const ambiguous = apply(optioned, "DELETE BED IN=Bedroom");
+  assert.deepEqual(codes(ambiguous), ["CHANGE_AMBIGUOUS@1"]);
+  assert.match(ambiguous.diagnostics[0].message, /such as DELETE BED IN=Bedroom OPTION=Couple for line 29/);
+  assert.deepEqual(apply(optioned, "DELETE BED IN=Bedroom OPTION=Kid").removed, [31]);
+
+  const added = apply(optioned, "ARMCHAIR WALL=Bedroom_RIGHT OFFSET=1.3m WIDTH=800mm OPTION=Kid");
+  assert.deepEqual(added.diagnostics, []);
+  assert.equal(lines(added.source)[32], "ARMCHAIR WALL=Bedroom_RIGHT OFFSET=1.3m WIDTH=800mm OPTION=Kid");
+  assert.deepEqual(errorsOf(added.source), []);
+});
+
+test("GROUP lines are picked by NAME, and a new group and its options can be added", () => {
+  assert.deepEqual(apply(optioned, "DELETE GROUP NAME=Outside").removed, [37]);
+  const result = apply(optioned, "GROUP NAME=Extras PICK=ANY", "DISHWASHER WALL=Kitchen_TOP OFFSET=1.1m WIDTH=600mm OPTION=Dishwasher GROUP=Extras");
+  assert.deepEqual(result.diagnostics, []);
+  const out = lines(result.source);
+  assert.equal(out[out.indexOf("FRIDGE WALL=Kitchen_RIGHT OFFSET=0mm WIDTH=600mm") + 1], "DISHWASHER WALL=Kitchen_TOP OFFSET=1.1m WIDTH=600mm OPTION=Dishwasher GROUP=Extras");
+  assert.ok(out.includes("GROUP NAME=Extras PICK=ANY"));
+  assert.deepEqual(errorsOf(result.source), []);
+});
+
+test("--changes and --option work together: the option may be one the changeset adds", () => {
+  const changes = "DELETE DESK OPTION=Kid\nDISHWASHER WALL=Kitchen_TOP OFFSET=1.1m WIDTH=600mm OPTION=Dishwasher\n";
+  const checked = run(["check", "examples/options.plandl", "--changes", "-", "--option", "Kid", "--option", "Dishwasher", "--quiet"], changes);
+  assert.equal(checked.status, 0, checked.stderr);
+  const unknown = run(["check", "examples/options.plandl", "--changes", "-", "--option", "Desk"], changes);
+  assert.equal(unknown.status, 2);
+  assert.match(unknown.stderr, /--option needs one of the plan's options: .*Dishwasher/);
+});
