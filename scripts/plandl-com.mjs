@@ -66,7 +66,7 @@ export function sitePlans() {
 }
 
 /**
- * The files of the buildings a plot spec plugs into its sockets by hash (SOCKET ... HASH=), found as plandl check finds them locally: among the
+ * The files of the buildings a plot spec plugs into its sockets by hash (BUILDING ... HASH=), found as plandl check finds them locally: among the
  * .plandl files in the plan's folder and the folders below it. A placed plan that is not there throws: the site would
  * show a plan whose houses plandl.com never receives, so plandl check on it alone could not resolve them.
  */

@@ -9,7 +9,7 @@ imageAlt: "PlanDL plan of a fenced garden round a garden room: five trees along 
 
 {{< plandl-view name="garden-plants" alt="PlanDL plan of a fenced garden round a garden room: five trees along the top fence, a deciduous tree, a conifer, a birch, a fruit tree and a palm; three bushes of each kind on the left, a hedge on the right, and two flower beds by the street fence" source=true >}}
 
-Every kind of tree and bush, on a fenced plot round a garden room. Trees, bushes and flowers grow on a [plot spec](../plot-and-garden/)'s land, never on a building. A tree stands `AT` the middle of its trunk, where it grows; bushes and flowers stand `AT` a point or along the fence, a path or a socket's side: `WALL=EDGE4`, `OFFSET` along it, `PADDING` out from it.
+Every kind of tree and bush, on a fenced plot round a garden room. Trees, bushes and flowers grow on a [plot spec](../plot-and-garden/)'s land, never on a building. A tree stands `AT` the middle of its trunk, where it grows; bushes and flowers stand `AT` a point or along the fence, a path or a building's side: `WALL=EDGE4`, `OFFSET` along it, `PADDING` out from it.
 
 | Plant | `TYPE` | Width | In 3D |
 |---|---|---|---|

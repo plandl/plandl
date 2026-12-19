@@ -4,7 +4,7 @@ import type { ResolvedPlan } from "@plandl/core/internal";
 // the one chosen, or of the plan, when it has two or more. With nothing to choose, Walk walks in at once.
 
 export interface WalkHouse {
-  /** The SOCKET line's NAME, which PlanViewer3D.startWalk takes. */
+  /** The BUILDING line's NAME, which PlanViewer3D.startWalk takes. */
   name: string;
   /** Its LABEL, or its NAME. */
   label: string;
@@ -21,7 +21,7 @@ function buildings(plan: ResolvedPlan): NonNullable<ResolvedPlan["plans"]> {
   return (plan.plans ?? []).filter((placement) => placement.hash !== "");
 }
 
-/** The buildings of a plot spec with two or more, by LABEL or NAME, in the order its SOCKET lines place them; else none. */
+/** The buildings of a plot spec with two or more, by LABEL or NAME, in the order its BUILDING lines place them; else none. */
 export function walkHouses(plan: ResolvedPlan): WalkHouse[] {
   const houses = buildings(plan).map((placement) => ({ name: placement.name, label: placement.label ?? placement.name }));
   return houses.length > 1 ? houses : [];

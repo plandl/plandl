@@ -330,7 +330,7 @@ function orient(source: string, quarterTurns: number, mirror: boolean): string |
   const parsed = parsePlan(source);
   if (parsed.document.plot) {
     // A plot has no grid: its corners are where the land's are, and north is where its surveyor drew it.
-    throw new Error("a plot spec cannot be turned or mirrored: its corners are the land's, measured on the ground. Turn the buildings in its sockets with ROTATE and MIRROR on their SOCKET lines instead.");
+    throw new Error("a plot spec cannot be turned or mirrored: its corners are the land's, measured on the ground. Turn its buildings with ROTATE and MIRROR on their BUILDING lines instead.");
   }
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
   if (!plan.grid || plan.diagnostics.some((diagnostic) => diagnostic.severity === "error") || !selectionsValid(plan)) return undefined;

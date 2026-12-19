@@ -16,7 +16,7 @@ Most of this page is the main language: everything an ordinary home is written w
 - [roofs](#roofs) and [covered terraces](#covered-terraces): `ROOF`, `ROOF OVER`;
 - [garages and garage doors](#garages-and-garage-doors), and cars: `ROOM TYPE=GARAGE`, `DOOR TYPE=SECTIONAL|ROLLER|TILT`, `CAR`;
 - [fireplaces, chimneys, and vent channels](#fireplaces-chimneys-and-vent-channels): `FIREPLACE`, `CHIMNEY`, `VENT`;
-- [plot specs](#plot-specs), the land apart from the buildings: [the plot and its fence](#the-plot-and-its-fence), [gates and paths](#gates-and-paths), [plants and barbecues](#trees-bushes-flowers-and-barbecues): `PLOT`, `FENCE`, `GATE`, `PATH`, `TREE`, `BUSH`, `FLOWERS`, `BARBECUE`; and [sockets](#sockets) the buildings plug into, [carports](#carports) and [swimming pools](#swimming-pools): `SOCKET`, `CARPORT`, `POOL`;
+- [plot specs](#plot-specs), the land apart from the buildings: [the plot and its fence](#the-plot-and-its-fence), [gates and paths](#gates-and-paths), [plants and barbecues](#trees-bushes-flowers-and-barbecues): `PLOT`, `FENCE`, `GATE`, `PATH`, `TREE`, `BUSH`, `FLOWERS`, `BARBECUE`; and [buildings](#buildings-on-a-plot) by their plans' hashes, [carports](#carports) and [swimming pools](#swimming-pools): `BUILDING`, `CARPORT`, `POOL`;
 - [basements and window wells](#basements-and-window-wells): `STOREY ... BASEMENT=TRUE`;
 - [options](#options), alternatives within one plan or plot: `OPTION=`, `GROUP=`, `GROUP`.
 
@@ -92,7 +92,7 @@ ROOM NAME=Closet X=[Core,2] Y=[0,1]
 
 `X=` gives a line across X, upright on the drawing, and `Y=` a level one; a `GRIDLINE` has one or the other. The length is measured from `FROM`: with a `+` or no sign towards higher X or Y, with a `-` towards lower. `FROM` is one of `GRID`'s lines on the same axis, by its index, or another `GRIDLINE`'s `NAME`. Without `FROM` the length is measured from line 0, so `X=10m` is a line at 10 m and `X=-1.5m` one 1.5 m before line 0. A named line may lie anywhere: between `GRID`'s lines, past the last one, or before line 0.
 
-A named line takes no index. `GRID`'s lines keep theirs, and `X`, `Y`, `BEARING` and `COLUMN` write its `NAME` where they would write an index: `X=[1,Core]`, `BEARING X=[Core]`, `COLUMN X=Core Y=1`. Its `NAME` is a bare word, unique among the `GRIDLINE` lines. `GRIDLINE` comes after `GRID` and, in a plan with storeys, before the first `STOREY`: like `GRID`, it is on every storey. Named lines are a building's: a plot spec has none, and a building plugged into a [socket](#sockets) keeps its own, turned and mirrored with it.
+A named line takes no index. `GRID`'s lines keep theirs, and `X`, `Y`, `BEARING` and `COLUMN` write its `NAME` where they would write an index: `X=[1,Core]`, `BEARING X=[Core]`, `COLUMN X=Core Y=1`. Its `NAME` is a bare word, unique among the `GRIDLINE` lines. `GRIDLINE` comes after `GRID` and, in a plan with storeys, before the first `STOREY`: like `GRID`, it is on every storey. Named lines are a building's: a plot spec has none, and a building plugged into a [`BUILDING`](#buildings-on-a-plot) keeps its own, turned and mirrored with it.
 
 These are errors:
 
@@ -844,14 +844,14 @@ DOOR BETWEEN=[Hall,Bedroom] WIDTH=800mm CLEARANCE=1.2m
 
 ## Plot specs
 
-A building plan holds a building alone: its rooms, and its terraces, balconies and porches. The land it stands on is a file of its own, a plot spec: the plot's shape, its fence and gates, the paths across it, its trees, plants and garden furniture, and sockets, the places the buildings plug into. One plot spec can take one house today and another tomorrow: plug a bigger house into its socket and the sockets placed from it move, the paths follow its door, and the gate moves to meet them.
+A building plan holds a building alone: its rooms, and its terraces, balconies and porches. The land it stands on is a file of its own, a plot spec: the plot's shape, its fence and gates, the paths across it, its trees, plants and garden furniture, and `BUILDING` lines, the places of the buildings, each named by its plan's hash. One plot spec can take one house today and another tomorrow: give its house a bigger plan and what is placed from it moves, the paths follow its door, and the gate moves to meet them.
 
 ```plandl
 VERSION 1.0
 PLOT NAME=Garden POINTS=[(0m,0m),(22m,0m),(22m,20m),(0m,23m)] BEYOND=NEIGHBOUR
 FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD
-SOCKET NAME=House SIZE=[11m,8m] AT=(5m,6m) SURROUND=800mm HASH=6bnNvyRYCyuK5X2UWEuF4Nib2hRe9xPwX4Yk51Pvmeuq
-SOCKET NAME=Shed SIZE=[3m,2.5m] FROM=House_TOP_RIGHT ANCHOR=BOTTOM_RIGHT AT=(0m,3m) ENTRANCE=LEFT
+BUILDING NAME=House SIZE=[11m,8m] AT=(5m,6m) SURROUND=800mm HASH=6bnNvyRYCyuK5X2UWEuF4Nib2hRe9xPwX4Yk51Pvmeuq
+BUILDING NAME=Shed SIZE=[3m,2.5m] FROM=House_TOP_RIGHT ANCHOR=BOTTOM_RIGHT AT=(0m,3m) ENTRANCE=LEFT
 GATE NAME=Front EDGE=1
 PATH NAME=Walk FROM=Front TO=House
 PATH FROM=House TO=Shed WIDTH=1m
@@ -875,19 +875,19 @@ FENCE EDGE=3 BEYOND=FOREST
 
 ### Gates and paths
 
-A `GATE` stands in the fence of edge `EDGE`. Without `OFFSET` it stands where its path comes out of the fence: the compiler places it where the paths from it to the sockets are shortest with the fewest turns, and moves it when a building with its door elsewhere is plugged in. It is as wide as its widest path unless `WIDTH` says. A gate with no path has nowhere to stand (`GATE_NO_PATH`). `OFFSET` fixes a gate that far along its edge from the edge's first corner; past the edge's end is `GATE_OUTSIDE_FENCE`, and on another gate `GATE_OVERLAP`. Drawings show each gate open into the plot, with two leaves when it is wider than 1.5 m.
+A `GATE` stands in the fence of edge `EDGE`. Without `OFFSET` it stands where its path comes out of the fence: the compiler places it where the paths from it to the buildings are shortest with the fewest turns, and moves it when a building with its door elsewhere is plugged in. It is as wide as its widest path unless `WIDTH` says. A gate with no path has nowhere to stand (`GATE_NO_PATH`). `OFFSET` fixes a gate that far along its edge from the edge's first corner; past the edge's end is `GATE_OUTSIDE_FENCE`, and on another gate `GATE_OVERLAP`. Drawings show each gate open into the plot, with two leaves when it is wider than 1.5 m.
 
 ```plandl
 GATE NAME=Back EDGE=3 OFFSET=6m WIDTH=1m
 ```
 
-A `PATH` is a paved path or drive from a gate or socket to another, named by their `NAME`s (`UNKNOWN_PATH_END`). It has no shape of its own: the compiler routes it along X and Y, round the sockets, the trees' trunks and what stands on the land, inside the fence, the shortest way with few turns, square out of the gate and into the socket's entrance. No way through is `PATH_NO_ROUTE`. Its `WIDTH` is 1.2 m unless written. A `NAME` lets plants and furniture stand along it. Names are unique across the plot, its gates, sockets and paths (`DUPLICATE_NAME`).
+A `PATH` is a paved path or drive from a gate or building to another, named by their `NAME`s (`UNKNOWN_PATH_END`). It has no shape of its own: the compiler routes it along X and Y, round the buildings, the trees' trunks and what stands on the land, inside the fence, the shortest way with few turns, square out of the gate and into the building's entrance. No way through is `PATH_NO_ROUTE`. Its `WIDTH` is 1.2 m unless written. A `NAME` lets plants and furniture stand along it. Names are unique across the plot, its gates, sockets and paths (`DUPLICATE_NAME`).
 
 `check` follows the way in from the street:
 
 - `PLOT_NO_GATE`: a fence with no gate. The warning gives the `GATE` and the `PATH` to add.
 - `PLOT_NO_STREET_GATE`: no gate on an edge with a road or footpath beyond it, where the plot has one.
-- `SOCKET_NO_PATH`: no path leads to a building, carport or pool from a gate, directly or through other sockets.
+- `BUILDING_NO_PATH`: no path leads to a building, carport or pool from a gate, directly or through other buildings.
 - `PLOT_NO_DRIVEWAY`: no path at least 3 m wide leads to a carport from a gate as wide. `DRIVE_NOT_FROM_ROAD`: the drive's gate opens onto no road.
 - `PATH_TOO_NARROW`: a path less than 900 mm across.
 - `PATH_BLOCKED`: a plant or a piece of furniture stands on a path.
@@ -902,13 +902,13 @@ FLOWERS WALL=EDGE3 OFFSET=2m PADDING=300mm WIDTH=4m DEPTH=1m
 BARBECUE AT=(16m,15m) WIDTH=1.4m
 ```
 
-A `TREE` stands where it grows: `AT` is the middle of its trunk, a fixed point on the plot that sockets keep off (`SOCKET_ON_TREE`). `BUSH`, `FLOWERS`, and garden furniture, `BARBECUE`, `LOUNGER`, `TABLE`, and `BENCH`, stand `AT` a point, the middle of the piece, or along something, with `WALL`, `OFFSET` along it and `PADDING` out from it, as furniture stands along a wall:
+A `TREE` stands where it grows: `AT` is the middle of its trunk, a fixed point on the plot that buildings keep off (`BUILDING_ON_TREE`). `BUSH`, `FLOWERS`, and garden furniture, `BARBECUE`, `LOUNGER`, `TABLE`, and `BENCH`, stand `AT` a point, the middle of the piece, or along something, with `WALL`, `OFFSET` along it and `PADDING` out from it, as furniture stands along a wall:
 
 - `WALL=EDGE2`: the fence of edge 2, `OFFSET` from its first corner and `PADDING` into the plot;
-- `WALL=House_LEFT`: a side of a socket, `OFFSET` from its bottom or left end and `PADDING` away from it. It moves with the socket;
+- `WALL=House_LEFT`: a side of a building, carport or pool, `OFFSET` from its bottom or left end and `PADDING` away from it. It moves with it;
 - `WALL=Walk_LEFT`: a side of a named path, `LEFT` or `RIGHT` as you walk it from `FROM` to `TO`, `OFFSET` along it and `PADDING` out from its edge. It moves with the path.
 
-Each stands inside the fence (`OUTSIDE_PLOT`), off the sockets (`ON_SOCKET`), and within what it stands along (`FURNITURE_OUTSIDE_WALL`). Two that overlap are `FURNITURE_OVERLAP`.
+Each stands inside the fence (`OUTSIDE_PLOT`), off the buildings, carports and pools (`ON_BUILDING`), and within what it stands along (`FURNITURE_OUTSIDE_WALL`). Two that overlap are `FURNITURE_OVERLAP`.
 
 A `TREE` or `BUSH` is round: `WIDTH` is how far it spreads, a tree's crown, and it takes no `DEPTH`. Only a tree's 400 mm trunk, at the middle, stands on the ground, so a lounger or a table may stand under its crown but not on its trunk. Trees are drawn last, their crowns over whatever stands beneath them. Tree roots reach about as far as the tree is tall, so plant big trees well away from the house: on clay soils, NHBC Standards 4.2 deepens the foundations of a house near a thirsty tree.
 
@@ -930,20 +930,20 @@ When the [3D view](../3d-view/#seasons) shows the [sun](../sunlight/), it also s
 
 A `BARBECUE` is a grill, 600 mm deep: below 900 mm `WIDTH` it is drawn as a round kettle grill, wider as a gas grill with side shelves. On a plot it stands 3 m from every building, where its smoke stays out of the windows and its heat off the walls: US fire codes ask 10 ft (3 m) at a block of flats and fire services advise it at houses. Nearer is `BARBECUE_NEAR_HOUSE`, which says how much further to move it. A building may have one on an open terrace too, placed from the terrace's edge; in a `ROOM`, or under a [covered terrace's](#covered-terraces) roof, it is `MISPLACED_FIXTURE`. Anything that burns keeps 600 mm from it on every side and round its corners, as grill manuals ask: a house wall there is `CLEARANCE_INTO_WALL`, which gives the `PADDING` to write.
 
-### Sockets
+### Buildings on a plot
 
 ```plandl
-SOCKET NAME=House SIZE=[11m,8m] AT=(5m,6m) SURROUND=800mm HASH=6bnNvyRYCyuK5X2UWEuF4Nib2hRe9xPwX4Yk51Pvmeuq
-SOCKET NAME=Sauna SIZE=[4m,3m] FROM=House_BOTTOM_RIGHT AT=(3m,0m) ENTRANCE=LEFT
+BUILDING NAME=House SIZE=[11m,8m] AT=(5m,6m) SURROUND=800mm HASH=6bnNvyRYCyuK5X2UWEuF4Nib2hRe9xPwX4Yk51Pvmeuq
+BUILDING NAME=Sauna SIZE=[4m,3m] FROM=House_BOTTOM_RIGHT AT=(3m,0m) ENTRANCE=LEFT
 ```
 
-A `SOCKET` is a place on the plot a building plugs into: a house, a shed, a sauna, a garage. `SIZE` is its width and depth while nothing is plugged in, and drawings show it dashed with its size. `HASH` names the building, a plan of its own, by its hash. Plugged in, the socket takes the building's size, to its outer walls and terraces, and the building's front door is its entrance: of the doors from its first storey to the outside, a hall's first and a garage door last. While it is empty, `ENTRANCE` (the side, `BOTTOM` by default) and `ENTRANCE_OFFSET` (along that side from its bottom or left end, the middle by default) stand in for the door.
+A `BUILDING` is a building on the plot: a house, a shed, a sauna, a garage. `HASH` names its plan, a file of its own, by its hash. With its plan, the `BUILDING` takes the plan's size, to its outer walls and terraces, and the plan's front door is its entrance: of the doors from its first storey to the outside, a hall's first and a garage door last. Until a plan is found for it, `SIZE` is its width and depth, drawn dashed with its size, and `ENTRANCE` (the side, `BOTTOM` by default) and `ENTRANCE_OFFSET` (along that side from its bottom or left end, the middle by default) stand in for the door.
 
-`AT` places the socket's `ANCHOR` corner, `BOTTOM_LEFT` by default: at a point of the plot, or, with `FROM`, that far from a corner of another socket, so it moves when that one grows or shrinks. Plug an 11 × 9 m house into a 10 × 10 m socket and a sauna placed `FROM=House_BOTTOM_RIGHT` moves a metre right with its corner, and the path to it follows. A socket `FROM` one not on the plot is `UNKNOWN_SOCKET`, and two placed from each other are `SOCKET_CYCLE`.
+`AT` places its `ANCHOR` corner, `BOTTOM_LEFT` by default: at a point of the plot, or, with `FROM`, that far from a corner of another building, carport or pool, so it moves when that one grows or shrinks. Give a 10 × 10 m `House` an 11 × 9 m plan and a sauna placed `FROM=House_BOTTOM_RIGHT` moves a metre right with its corner, and the path to it follows. One placed `FROM` a name not on the plot is `UNKNOWN_BUILDING`, and two placed from each other are `BUILDING_CYCLE`.
 
-`SURROUND` paves a band that wide all round the socket: a path round the house. Each socket stands inside the fence (`SOCKET_OUTSIDE_PLOT`, which gives its corners past it), off the other sockets (`SOCKET_OVERLAP`, which says how far to move) and off the trees' trunks (`SOCKET_ON_TREE`).
+`SURROUND` paves a band that wide all round it: a path round the house. Each building, carport and pool stands inside the fence (`BUILDING_OUTSIDE_PLOT`, which gives its corners past it), off the others (`BUILDING_OVERLAP`, which says how far to move) and off the trees' trunks (`BUILDING_ON_TREE`).
 
-The building is mirrored left to right when `MIRROR=TRUE`, then turned clockwise by `ROTATE` degrees, `0` (the default), `90`, `180`, or `270`, exactly as [`plandl orient`](../tooling/) turns a plan, before it is plugged in. Its errors are one `PLAN_INVALID` error and its warnings one `PLAN_WARNINGS` warning, each quoting the first with its line in the building's file, so `check --strict` on a plot spec fails until its buildings pass `--strict` too. A plot spec in a socket is `PLAN_NESTED`. `plandl infer` writes a filled socket's `OUTER_DIMENSIONS` and `AREA`. The plot spec draws each building's first storey, labelled with its number of storeys, and the 3D view shows every storey.
+The building is mirrored left to right when `MIRROR=TRUE`, then turned clockwise by `ROTATE` degrees, `0` (the default), `90`, `180`, or `270`, exactly as [`plandl orient`](../tooling/) turns a plan, before it is placed. Its errors are one `PLAN_INVALID` error and its warnings one `PLAN_WARNINGS` warning, each quoting the first with its line in the building's file, so `check --strict` on a plot spec fails until its buildings pass `--strict` too. A `BUILDING` whose hash names a plot spec is `PLAN_NESTED`. `plandl infer` writes a `BUILDING`'s `OUTER_DIMENSIONS` and `AREA`, from its plan. The plot spec draws each building's first storey, labelled with its number of storeys, and the 3D view shows every storey.
 
 ### Carports
 
@@ -953,7 +953,7 @@ GATE NAME=Drive EDGE=3 WIDTH=3.5m
 PATH FROM=Drive TO=Carport WIDTH=3m
 ```
 
-A `CARPORT` is a socket the compiler fills itself: a roof on 120 mm posts over its `SIZE`, open on every side, where one car parks nose to the side away from `ENTRANCE`, the side it drives in from. It is placed like any socket. The drawing shows its edges dashed, the roof's edge overhead, with a post at each corner and more along an edge longer than 6 m. One car needs at least 3.0 × 5.5 m (`CARPORT_TOO_SMALL`), and the posts leave room to drive in between them (`CARPORT_NO_ENTRY`). The drive to it is a `PATH` at least 3 m wide from a gate as wide on a road (`PLOT_NO_DRIVEWAY`, `DRIVE_NOT_FROM_ROAD`). The [carport example](../../examples/carport/) shows one, and the [Defaults](../defaults/#carports-and-cars) page gives the sizes and their sources. A garage built into the house is a [`ROOM TYPE=GARAGE`](#garages-and-garage-doors) of the building.
+A `CARPORT` is a structure the compiler builds itself: a roof on 120 mm posts over its `SIZE`, open on every side, where one car parks nose to the side away from `ENTRANCE`, the side it drives in from. It is placed as a `BUILDING` is, with `SIZE`, `AT`, `FROM` and `ANCHOR`. The drawing shows its edges dashed, the roof's edge overhead, with a post at each corner and more along an edge longer than 6 m. One car needs at least 3.0 × 5.5 m (`CARPORT_TOO_SMALL`), and the posts leave room to drive in between them (`CARPORT_NO_ENTRY`). The drive to it is a `PATH` at least 3 m wide from a gate as wide on a road (`PLOT_NO_DRIVEWAY`, `DRIVE_NOT_FROM_ROAD`). The [carport example](../../examples/carport/) shows one, and the [Defaults](../defaults/#carports-and-cars) page gives the sizes and their sources. A garage built into the house is a [`ROOM TYPE=GARAGE`](#garages-and-garage-doors) of the building.
 
 ### Swimming pools
 
@@ -961,17 +961,17 @@ A `CARPORT` is a socket the compiler fills itself: a roof on 120 mm posts over i
 POOL NAME=Pool SIZE=[8m,4m] FROM=House_TOP_LEFT AT=(0m,3m) STEPS=START
 ```
 
-A `POOL` is a socket the compiler fills too: `SIZE` is the water, and a deck `DECK` wide, 1.2 m unless written, is paved all round it, so the edge can be walked round and nobody steps out of the water onto grass. Its socket is the water with its deck. `STEPS=START` or `STEPS=END` draws entry steps across its left or right end; without `STEPS` the pool has a ladder. The drawing shows the water hatched with rows of waves, and the 3D view lowers it below the deck.
+A `POOL` is the compiler's too, placed the same way: `SIZE` is the water, and a deck `DECK` wide, 1.2 m unless written, is paved all round it, so the edge can be walked round and nobody steps out of the water onto grass. It takes up the water with its deck. `STEPS=START` or `STEPS=END` draws entry steps across its left or right end; without `STEPS` the pool has a ladder. The drawing shows the water hatched with rows of waves, and the 3D view lowers it below the deck.
 
 ### Finding a building by its hash
 
-`HASH` names a building by its content: base58 of the SHA-256 of its bytes (UTF-8, with LF line endings), which is also its id on plandl.com. `plandl hash house.plandl` prints it. A hash names exactly one text, so any edit to the house, even a comment or `plandl infer`, gives it a new hash, and the plot spec goes on naming the old text until you write the new hash on its `SOCKET` line. `plandl` looks for each hash in turn:
+`HASH` names a building by its content: base58 of the SHA-256 of its bytes (UTF-8, with LF line endings), which is also its id on plandl.com. `plandl hash house.plandl` prints it. A hash names exactly one text, so any edit to the house, even a comment or `plandl infer`, gives it a new hash, and the plot spec goes on naming the old text until you write the new hash on its `BUILDING` line. `plandl` looks for each hash in turn:
 
 1. in the `.plandl` files in the plot spec's folder and the folders below it (hidden folders and `node_modules` are skipped);
 2. in the plan cache, `~/.cache/plandl/plans` (`$XDG_CACHE_HOME/plandl/plans`, or `$PLANDL_CACHE_DIR`), as `<hash>.plandl`;
 3. on plandl.com, which stores every plan `plandl publish` stores under its hash. A plan fetched there is kept in the cache.
 
-Every text is checked against its hash, wherever it comes from, so what a plot spec draws depends only on its own bytes. `--offline` on any command that reads a plan skips plandl.com: a plot spec whose buildings are in its folder or the cache needs no network. If no plan has the hash, `PLAN_NOT_FOUND` says where `plandl` looked. `--socket House=house.plandl` plugs a file into the socket `House` instead, whatever its `HASH`, to try a house on the plot before it is saved. The [three houses example](../../examples/site-three-houses/) keeps its houses in `examples/site-three-houses/`, next to the plot spec.
+Every text is checked against its hash, wherever it comes from, so what a plot spec draws depends only on its own bytes. `--offline` on any command that reads a plan skips plandl.com: a plot spec whose buildings are in its folder or the cache needs no network. If no plan has the hash, `PLAN_NOT_FOUND` says where `plandl` looked. `--building House=house.plandl` takes that file for the `BUILDING` named `House` instead, whatever its `HASH`, to try a house on the plot before it is saved. The [three houses example](../../examples/site-three-houses/) keeps its houses in `examples/site-three-houses/`, next to the plot spec.
 
 ## Options
 
@@ -1009,12 +1009,12 @@ A [plot spec](#plot-specs)'s lines take `OPTION` and `GROUP` the same way, all b
 ```plandl
 GROUP NAME=Parking DEFAULT=Carport
 CARPORT NAME=Carport SIZE=[3.5m,6m] FROM=House_TOP_LEFT ANCHOR=TOP_RIGHT AT=(-1m,0m) OPTION=Carport GROUP=Parking
-SOCKET NAME=Garage SIZE=[4.3m,7.2m] FROM=House_TOP_LEFT ANCHOR=TOP_RIGHT AT=(-1m,0m) HASH=CG3aYEv8Rn4NTQtAptCKbnrwaWoPj7oLrqvwC8KRpJgu OPTION=Garage GROUP=Parking
+BUILDING NAME=Garage SIZE=[4.3m,7.2m] FROM=House_TOP_LEFT ANCHOR=TOP_RIGHT AT=(-1m,0m) HASH=5MN9VDxHQaAJFGLZQJBuS9EFmDMFBG8zvkoL2zuPpoVX OPTION=Garage GROUP=Parking
 PATH NAME=Driveway FROM=Drive TO=Carport WIDTH=3m OPTION=Carport
 PATH NAME=Driveway FROM=Drive TO=Garage WIDTH=3m OPTION=Garage
 ```
 
-A building in a socket is plugged in as its own defaults pick its options. To offer a building's options on the plot, plug each version into a socket with an option of its own. The [carport example](../../examples/carport/) offers its garage this way.
+A `BUILDING` takes its plan as the plan's own defaults pick its options. To offer a building's options on the plot, give each version a `BUILDING` line with an option of its own. The [carport example](../../examples/carport/) offers its garage this way.
 
 ## Changing a plan
 
@@ -1028,4 +1028,4 @@ APPEND IN=Bath
 WINDOW WALL=Bath_BOTTOM OFFSET=600mm WIDTH=600mm
 ```
 
-`plandl apply` writes the changed plan, and `--changes` on `check`, `png` and the other commands checks or draws it first. A plot spec is changed the same way, its sockets, paths and gates picked by `NAME`. [Changing a plan](../changes/) has the rules.
+`plandl apply` writes the changed plan, and `--changes` on `check`, `png` and the other commands checks or draws it first. A plot spec is changed the same way, its buildings, paths and gates picked by `NAME`. [Changing a plan](../changes/) has the rules.

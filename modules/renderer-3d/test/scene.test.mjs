@@ -370,7 +370,7 @@ test("garden: a tree is a trunk under a round crown, a bush a round mound, a bar
 test("a plot: lawn round the sockets at the ground floor's level, paths paved, an empty socket a pad, a fence on posts with its gates shut", () => {
   const plan = garden(
     "FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD",
-    "SOCKET NAME=House SIZE=[10m,8m] AT=(7m,5m)",
+    "BUILDING NAME=House SIZE=[10m,8m] AT=(7m,5m)",
     "GATE NAME=Front EDGE=1 WIDTH=1m",
     "GATE NAME=Drive EDGE=1 OFFSET=1m WIDTH=3m",
     "PATH FROM=Front TO=House",
@@ -400,7 +400,7 @@ test("a plot: lawn round the sockets at the ground floor's level, paths paved, a
 
 test("an open fence is see-through: a railing panel, which casts no shadow, between metal posts; a solid one is boards", () => {
   // An open street fence along edge 1, and board fences on the other edges.
-  const plan = garden("FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD", "SOCKET NAME=House SIZE=[10m,8m] AT=(7m,5m)", "GATE NAME=Front EDGE=1", "PATH FROM=Front TO=House");
+  const plan = garden("FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD", "BUILDING NAME=House SIZE=[10m,8m] AT=(7m,5m)", "GATE NAME=Front EDGE=1", "PATH FROM=Front TO=House");
   const scene = buildScene(plan);
   const pieces = plan.plot.fence.map((piece, n) => ({ piece, solid: scene.solids.find((solid) => solid.id === `fence:Garden:${n}`) }));
   const open = pieces.filter(({ piece }) => piece.type === "OPEN");
@@ -428,7 +428,7 @@ test("a plot's buildings: every storey in 3D, moved onto the plot, and their sun
   const { sunPatches } = await import("@plandl/3d");
   const { renderSvg } = await import("@plandl/svg");
   const house = readFileSync("examples/two-storey.plandl", "utf8");
-  const source = ["VERSION 1.0", "PLOT NAME=Lot POINTS=[(0m,0m),(40m,0m),(40m,40m),(0m,40m)]", `SOCKET NAME=House SIZE=[10m,10m] AT=(5m,5m) HASH=${hashOf(house)}`].join("\n") + "\n";
+  const source = ["VERSION 1.0", "PLOT NAME=Lot POINTS=[(0m,0m),(40m,0m),(40m,40m),(0m,40m)]", `BUILDING NAME=House SIZE=[10m,10m] AT=(5m,5m) HASH=${hashOf(house)}`].join("\n") + "\n";
   const site = resolveSource(source, (hash) => (hash === hashOf(house) ? { source: house, origin: "two-storey.plandl" } : { missing: "here" })).plan;
   assert.deepEqual(site.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
   const placement = site.plans[0];
@@ -441,7 +441,7 @@ test("a plot's buildings: every storey in 3D, moved onto the plot, and their sun
   const same = moved.find((solid) => solid.id === `House/${first.id}`);
   assert.deepEqual(same.footprint, first.footprint.map((point) => ({ x: point.x + placement.offset.x, y: point.y + placement.offset.y })));
   assert.equal(same.top, first.top);
-  // Summer noon in London: the house's own patches, named after its SOCKET line, drawn inside the house.
+  // Summer noon in London: the house's own patches, named after its BUILDING line, drawn inside the house.
   const position = { azimuth: 180, altitude: 60 };
   const patches = sunPatches(site, position);
   const own = sunPatches(placement.plan, position);

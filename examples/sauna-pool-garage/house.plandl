@@ -1,5 +1,5 @@
 VERSION 1.0
-# The house sauna-pool-garage.plandl plugs into its socket: a garage, a sauna and a terrace at the back, which leads
+# The house sauna-pool-garage.plandl places on its BUILDING line: a garage, a sauna and a terrace at the back, which leads
 # to the pool on the plot. The garage is a ROOM TYPE=GARAGE with a sectional door; the sauna opens
 # outward into a washroom with a shower, which leads out to the terrace.
 GRID LINES_X=[3.4m,5.6m,7.8m,12m] LINES_Y=[4.2m,7m,10m]

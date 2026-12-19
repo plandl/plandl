@@ -50,17 +50,17 @@ Lines starting with `#` are comments, and a comment after an added line is kept 
 
 ## Plot specs
 
-A [plot spec](../language/#plot-specs) is changed the same way. Its lines are picked by what they say, `NAME` first: `DELETE SOCKET NAME=Shed`, `REPLACE PATH NAME=Driveway`. A point matches in any unit, so `DELETE TREE AT=(4000mm,20m)` picks `TREE AT=(4m,20m)`. `IN=` names the plot, or a socket, carport, pool, path or gate, and keeps to the lines about it: its own line, a `PATH` to or from it, a line placed `FROM` its corner, and a plant or a bench along its side (`WALL=House_LEFT`). A fence edge (`FENCE EDGE=3`, `WALL=EDGE3`) is the plot's. A line added without `APPEND` goes after the last line about what its `WALL`, `FROM` or `TO` names, and otherwise at the end; `APPEND IN=<the plot>` adds at the end too.
+A [plot spec](../language/#plot-specs) is changed the same way. Its lines are picked by what they say, `NAME` first: `DELETE BUILDING NAME=Shed`, `REPLACE PATH NAME=Driveway`. A point matches in any unit, so `DELETE TREE AT=(4000mm,20m)` picks `TREE AT=(4m,20m)`. `IN=` names the plot, or a building, carport, pool, path or gate, and keeps to the lines about it: its own line, a `PATH` to or from it, a line placed `FROM` its corner, and a plant or a bench along its side (`WALL=House_LEFT`). A fence edge (`FENCE EDGE=3`, `WALL=EDGE3`) is the plot's. A line added without `APPEND` goes after the last line about what its `WALL`, `FROM` or `TO` names, and otherwise at the end; `APPEND IN=<the plot>` adds at the end too.
 
 ```plandl
 # The house moves a metre to the right, and a bush goes by its left side.
-REPLACE SOCKET NAME=House
-SOCKET NAME=House SIZE=[10m,10m] AT=(10m,6m) HASH=CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W
+REPLACE BUILDING NAME=House
+BUILDING NAME=House SIZE=[10m,10m] AT=(10m,6m) HASH=CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W
 APPEND IN=House
 BUSH WALL=House_LEFT OFFSET=1m PADDING=500mm WIDTH=1m TYPE=EVERGREEN
 ```
 
-Paths and gates without `OFFSET` follow the socket they lead to, so moving a socket needs no other line. `--changes` goes with `--socket`, so a changed plot can be checked with a house that is not yet stored: `plandl check plot.plandl --changes move.txt --socket House=house.plandl`. A building plugged in is changed in its own file, which gives it a new hash.
+Paths and gates without `OFFSET` follow the building they lead to, so moving a building needs no other line. `--changes` goes with `--building`, so a changed plot can be checked with a house that is not yet stored: `plandl check plot.plandl --changes move.txt --building House=house.plandl`. A building's plan is changed in its own file, which gives it a new hash.
 
 ## Errors and checking
 
@@ -68,7 +68,7 @@ The changes apply all together or not at all. Each error names the changeset's l
 
 | Code | What it means |
 |---|---|
-| `CHANGE_NOT_FOUND` | A `DELETE` or `REPLACE` picks out no line, or `IN=` names no storey or room, or on a plot spec no plot, socket, carport, pool, path or gate. Lists the closest lines. |
+| `CHANGE_NOT_FOUND` | A `DELETE` or `REPLACE` picks out no line, or `IN=` names no storey or room, or on a plot spec no plot, building, carport, pool, path or gate. Lists the closest lines. |
 | `CHANGE_AMBIGUOUS` | A `DELETE` or `REPLACE` picks out several lines. Lists them, with a parameter that tells them apart. |
 | `CHANGE_CONFLICT` | Two changes delete or replace the same line. |
 | `CHANGE_EMPTY` | A `REPLACE` or `APPEND` with no lines after it, or a changeset that changes nothing. |

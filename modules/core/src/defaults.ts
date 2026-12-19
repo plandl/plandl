@@ -175,7 +175,7 @@ export const WELL_MAX_DEPTH = 2000;
 /** The retaining walls round a well's three open sides, mm (precast concrete well rings are 80-120mm). */
 export const WELL_WALL = 100;
 export const BASEMENT_SOURCE = "a basement window lights its room through a window well, a pit dug out of the ground in front of it with retaining walls round it. Its floor is at the sill, 1.1m up, so the whole glass sees the sky; it is 1m out from the wall and 200mm wider than the window on each side. The IRC asks an escape window in a basement bedroom to have its sill at most 44in (1118mm) up and a well at least 36in (914mm) out and 9 sq ft (0.84m²) in area, with a ladder when it is over 44in deep (R310.2); Germany's DIN 4095 and makers' light wells (Lichtschächte) are 400-1000mm deep out from the wall and up to about 1.5-2m deep. Only the storey just below the ground floor can have windows: a storey under it is too deep for a well to reach";
-export const PLOT_SOURCE = "a PLOT is the land, fenced round its edge, with the buildings in its SOCKETs. Its PATHs are at least 900mm wide (UK Approved Document M asks 900mm clear on an approach route; the US ADA 36in). A gate for a car is at least 3m wide: gate makers ask 10-12ft (3.0-3.7m) clear for one car";
+export const PLOT_SOURCE = "a PLOT is the land, fenced round its edge, with its BUILDINGs on it. Its PATHs are at least 900mm wide (UK Approved Document M asks 900mm clear on an approach route; the US ADA 36in). A gate for a car is at least 3m wide: gate makers ask 10-12ft (3.0-3.7m) clear for one car";
 
 /**
  * Clearance: the floor next to a piece of furniture that has to stay free so it can be used, in mm.

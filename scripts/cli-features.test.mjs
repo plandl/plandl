@@ -139,19 +139,19 @@ test("a plot spec plugs in a house with GRIDLINE lines and options by its hash, 
   const site = file("site/site.plandl", [
     "VERSION 1.0",
     "PLOT NAME=Lot POINTS=[(0m,0m),(30m,0m),(30m,22m),(0m,22m)]",
-    `SOCKET NAME=Home LABEL="Split house" SIZE=[8m,8m] AT=(2m,3m) HASH=${hash}`,
-    `SOCKET NAME=Turned SIZE=[8m,8m] AT=(15m,12m) ROTATE=90 MIRROR=TRUE HASH=${hash}`,
+    `BUILDING NAME=Home LABEL="Split house" SIZE=[8m,8m] AT=(2m,3m) HASH=${hash}`,
+    `BUILDING NAME=Turned SIZE=[8m,8m] AT=(15m,12m) ROTATE=90 MIRROR=TRUE HASH=${hash}`,
     ""
   ].join("\n"));
   const checked = plandl(["check", site, "--offline"]);
   assert.equal(checked.status, 0, checked.stderr);
-  assert.match(checked.stdout, /^Split house \(Home\) +SOCKET +houses\/split\.plandl +\(2m,3m\) +7\.9 x 8\.9 m /m);
-  assert.match(checked.stdout, /^Turned +SOCKET +houses\/split\.plandl +\(15m,12m\) +8\.9 x 7\.9 m /m);
+  assert.match(checked.stdout, /^Split house \(Home\) +BUILDING +houses\/split\.plandl +\(2m,3m\) +7\.9 x 8\.9 m /m);
+  assert.match(checked.stdout, /^Turned +BUILDING +houses\/split\.plandl +\(15m,12m\) +8\.9 x 7\.9 m /m);
   const plan = described(site, "--offline");
   assert.deepEqual(plan.plans.map(({ name, bounds }) => [name, bounds.minX, bounds.minY]), [["Home", 2000, 3000], ["Turned", 15000, 12000]]);
-  // A changeset to the plot spec moves a socket; --socket plugs the house in by its file with it.
-  const changes = file("site/move.changes", "REPLACE SOCKET NAME=Home\n" + `SOCKET NAME=Home LABEL="Split house" SIZE=[8m,8m] AT=(3m,3m) HASH=${hash}\n`);
-  const shifted = plandl(["describe", site, "--offline", "--changes", changes, "--socket", `Turned=${home}`]);
+  // A changeset to the plot spec moves a socket; --building plugs the house in by its file with it.
+  const changes = file("site/move.changes", "REPLACE BUILDING NAME=Home\n" + `BUILDING NAME=Home LABEL="Split house" SIZE=[8m,8m] AT=(3m,3m) HASH=${hash}\n`);
+  const shifted = plandl(["describe", site, "--offline", "--changes", changes, "--building", `Turned=${home}`]);
   assert.equal(shifted.status, 0, shifted.stderr);
   assert.deepEqual(JSON.parse(shifted.stdout).plans.map(({ name, bounds }) => [name, bounds.minX]), [["Home", 3000], ["Turned", 15000]]);
 });

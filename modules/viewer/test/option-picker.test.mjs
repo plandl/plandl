@@ -60,9 +60,9 @@ test("a plot spec's options make sections as a plan's do: a carport or a shed be
     "VERSION 1.0",
     "PLOT NAME=Lot POINTS=[(0m,0m),(30m,0m),(30m,24m),(0m,24m)]",
     "GROUP NAME=Parking DEFAULT=Carport",
-    "SOCKET NAME=House SIZE=[9m,6m] AT=(10m,6m)",
+    "BUILDING NAME=House SIZE=[9m,6m] AT=(10m,6m)",
     "CARPORT NAME=Carport SIZE=[3.5m,6m] FROM=House_BOTTOM_LEFT ANCHOR=BOTTOM_RIGHT AT=(-1m,0m) OPTION=Carport GROUP=Parking",
-    "SOCKET NAME=Shed SIZE=[3m,4m] FROM=House_BOTTOM_LEFT ANCHOR=BOTTOM_RIGHT AT=(-1m,0m) OPTION=Shed GROUP=Parking",
+    "BUILDING NAME=Shed SIZE=[3m,4m] FROM=House_BOTTOM_LEFT ANCHOR=BOTTOM_RIGHT AT=(-1m,0m) OPTION=Shed GROUP=Parking",
     ""
   ].join("\n")).document;
   const start = selectionFor(plot, undefined);

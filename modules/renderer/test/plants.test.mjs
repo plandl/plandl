@@ -9,7 +9,7 @@ import { renderSvg } from "@plandl/svg";
 const GARDEN = [
   "VERSION 1.0",
   "PLOT NAME=Garden POINTS=[(0m,0m),(24m,0m),(24m,14m),(0m,14m)]",
-  "SOCKET NAME=Shed SIZE=[4m,4m] AT=(4m,4m)",
+  "BUILDING NAME=Shed SIZE=[4m,4m] AT=(4m,4m)",
   "GATE NAME=Gate EDGE=1",
   "PATH FROM=Gate TO=Shed",
   "TREE AT=(11m,11.5m) WIDTH=4m",

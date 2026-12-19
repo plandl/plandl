@@ -1,10 +1,10 @@
 VERSION 1.0
 # Outdoor furniture on a plot round a small house: a swimming pool and a plunge pool, sun loungers, barbecues and a
 # bench, and a car in the carport beside the house. Garden furniture stands on the plot's land, AT a point or along a
-# fence, a path or a socket's side, as furniture stands along a wall.
+# fence, a path or a building's side, as furniture stands along a wall.
 PLOT NAME=Garden POINTS=[(0m,0m),(30m,0m),(30m,24m),(0m,24m)] BEYOND=NEIGHBOUR
 FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD
-SOCKET NAME=House SIZE=[6.7m,9.7m] AT=(3m,3m) SURROUND=600mm HASH=HmFcnrHCRkXJAX5oHtpbBG5UbWPzxweHt66TzunP6x4C
+BUILDING NAME=House SIZE=[6.7m,9.7m] AT=(3m,3m) SURROUND=600mm HASH=5Qcot456G6WUvNPrXtmwfaEZDY6dPQcbjUgZB5oPv4f7
 # A CAR parks in a CARPORT nose to the side away from its way in: here it drives in from the road, at the bottom.
 CARPORT NAME=Carport SIZE=[3.6m,6m] FROM=House_BOTTOM_RIGHT AT=(1.5m,0m)
 GATE NAME=Front EDGE=1 WIDTH=1m
@@ -12,7 +12,7 @@ GATE NAME=Drive EDGE=1 WIDTH=3.6m
 PATH FROM=Front TO=House
 PATH FROM=Drive TO=Carport WIDTH=3m
 
-# A POOL is a socket too: SIZE is the water, with a 1.2m deck paved all round it. STEPS=START puts entry steps across
+# A POOL is placed as a BUILDING is: SIZE is the water, with a 1.2m deck paved all round it. STEPS=START puts entry steps across
 # its left end. Placed FROM the house's top-left corner, 2m behind it, it moves with the house.
 POOL NAME=Pool SIZE=[7m,4m] FROM=House_TOP_LEFT AT=(0m,2m) STEPS=START
 # A plunge pool, 2.5m square, with no STEPS: it has a ladder instead.

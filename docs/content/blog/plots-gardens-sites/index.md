@@ -16,7 +16,7 @@ imageAlt: "A PlanDL site plan: three houses placed by their hash between a share
 {{< review-style >}}
 
 {{< callout type="info" >}}
-This is a record of PlanDL as it stood on 6 December 2026. Since [plandl 0.10.0](../changing-a-plan-in-a-few-lines/) the land is a plot spec, a file of its own that starts with `PLOT POINTS=[...]`, and houses plug into its `SOCKET` lines by hash. The `PLOT`, `WALKWAY` and `PLAN` lines below, inside a building's plan, are now errors that say what to write instead. See [Plot, fences and gates](../../examples/plot-and-garden/) and [Three houses on a plot](../../examples/site-three-houses/) for the current way.
+This is a record of PlanDL as it stood on 6 December 2026. Since [plandl 0.10.0](../changing-a-plan-in-a-few-lines/) the land is a plot spec, a file of its own that starts with `PLOT POINTS=[...]`, and its `BUILDING` lines name the houses by hash. The `PLOT`, `WALKWAY` and `PLAN` lines below, inside a building's plan, are now errors that say what to write instead. See [Plot, fences and gates](../../examples/plot-and-garden/) and [Three houses on a plot](../../examples/site-three-houses/) for the current way.
 {{< /callout >}}
 
 Until this week a plan stopped at the house's outer walls and its terraces. Since 5 December it can say what lies around them: the plot the house stands on, its fence and gates, the paths to the door, and what grows in the garden. A plan can also be a site, which places other plans, whole houses, on its grid. All of it is in [plandl 0.2.0](https://www.npmjs.com/package/plandl) on npm, published on 6 December.

@@ -43,7 +43,7 @@ test("a placed plan that cannot be found stops the upload list", () => {
   const folder = mkdtempSync(join(tmpdir(), "plandl-site-"));
   try {
     const site = join(folder, "site.plandl");
-    writeFileSync(site, "VERSION 1.0\nPLOT NAME=Lot POINTS=[(0m,0m),(30m,0m),(30m,30m),(0m,30m)]\nSOCKET NAME=House SIZE=[10m,10m] AT=(5m,5m) HASH=2AhYb6bjWSN5ernsmX7oAu1MxZbiiJBHSumT8v2gE5A6\n");
+    writeFileSync(site, "VERSION 1.0\nPLOT NAME=Lot POINTS=[(0m,0m),(30m,0m),(30m,30m),(0m,30m)]\nBUILDING NAME=House SIZE=[10m,10m] AT=(5m,5m) HASH=2AhYb6bjWSN5ernsmX7oAu1MxZbiiJBHSumT8v2gE5A6\n");
     assert.throws(() => placedPlanPaths(site), /would not be uploaded to plandl\.com/);
   } finally {
     rmSync(folder, { recursive: true, force: true });

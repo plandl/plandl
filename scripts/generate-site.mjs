@@ -76,7 +76,7 @@ for (const example of examples) {
 // Every placed plan must also be among the plans uploaded to plandl.com (uploadedIds), or plandl check on the site file
 // alone, as in the plandl.com editor, cannot find it: the build stops if one is not.
 function writePlaced(example) {
-  // Every building a SOCKET line names, in any option: a reader may pick an option whose socket the defaults leave out.
+  // Every building a BUILDING line names, in any option: a reader may pick an option whose socket the defaults leave out.
   // A CARPORT or POOL is built in, with no hash and no file of its own.
   const paths = placedPlanPaths(`examples/${example}.plandl`);
   if (paths.length === 0) return undefined;

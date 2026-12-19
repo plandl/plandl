@@ -9,7 +9,7 @@ imageAlt: "PlanDL plot spec: five copies of the same L-shaped house in two rows,
 
 {{< plandl-view name="site-roofs" alt="PlanDL plot spec: five copies of the same L-shaped house in two rows, with paths from a gate, each with a different roof" source=true view="outside" >}}
 
-A roof is drawn in 3D only, so this page opens in **3D**, seen from **Outside**; press **2D** under it for the plan. This plot spec plugs one small L-shaped house into five sockets, in two rows, each copy with its own `ROOF` line. Each house is a plan of its own in `examples/site-roofs/`; its socket names it by its hash, as the [three houses on a plot](../site-three-houses/) are.
+A roof is drawn in 3D only, so this page opens in **3D**, seen from **Outside**; press **2D** under it for the plan. This plot spec places one small L-shaped house five times, in two rows, each copy with its own `ROOF` line. Each house is a plan of its own in `examples/site-roofs/`; its `BUILDING` line names it by its hash, as the [three houses on a plot](../site-three-houses/) are.
 
 | House | Its roof line | The roof |
 |---|---|---|

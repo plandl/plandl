@@ -4,7 +4,7 @@ VERSION 1.0
 # in blossom in spring; conifers, palms and evergreens stay green.
 PLOT NAME=Garden POINTS=[(0m,0m),(24m,0m),(24m,16m),(0m,16m)] BEYOND=NEIGHBOUR
 FENCE EDGE=1 TYPE=OPEN BEYOND=FOOTPATH
-SOCKET NAME=GardenRoom LABEL="Garden room" SIZE=[4.7m,4.7m] AT=(9.65m,2.65m) HASH=CNXgjHEVmSdUcjW9cSTqoU9eRXPLyrk2d5ZSWt7hQpeU
+BUILDING NAME=GardenRoom LABEL="Garden room" SIZE=[4.7m,4.7m] AT=(9.65m,2.65m) HASH=7Zt3Qc65MyYMrhcnnPcXpjpygjZdkEUcHkkQd5UrVYhm
 GATE NAME=Gate EDGE=1 WIDTH=1.1m
 PATH NAME=Path FROM=Gate TO=GardenRoom WIDTH=1.1m
 

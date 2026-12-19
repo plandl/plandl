@@ -395,7 +395,7 @@ One car in a `GARAGE` needs the car and room to open its doors on both sides. Th
 |---|---:|---|
 | Sauna | 1.8 m², 1.2 m wide | two on a 1.2 m bench beside the heater (`ROOM_TOO_SMALL`) |
 | Heater safety distance | 500mm | in front of the heater, free of benches; manuals ask 50–870mm (`CLEARANCE_BLOCKED`) |
-| Pool deck | 1200mm | all round the water: the pool's socket is the water with its deck (`DECK`) |
+| Pool deck | 1200mm | all round the water: the pool takes up the water with its deck (`DECK`) |
 | Pool steps | 3 × 300mm | `STEPS=START` or `END`: three treads across that end, drawn on the water |
 | Garage | 3.2 × 6.0m | one 1.8m car with 700mm beside each side and room to walk round it (`ROOM_TOO_SMALL`) |
 | Garage door | 2400mm | the least for one car; 4800mm for two (`GARAGE_DOOR_TOO_NARROW`) |
@@ -408,7 +408,7 @@ One car in a `GARAGE` needs the car and room to open its doors on both sides. Th
 | `PATH` width | at least 900 mm, 1200 mm unless written | `PATH_TOO_NARROW` |
 | The drive to a carport, and its `GATE` | at least 3000 mm | `PLOT_NO_DRIVEWAY` |
 | Fence posts | every 2400 mm | drawn only |
-| Tree trunk | 400 mm square | `FURNITURE_OVERLAP`, `PATH_BLOCKED`, `SOCKET_ON_TREE` |
+| Tree trunk | 400 mm square | `FURNITURE_OVERLAP`, `PATH_BLOCKED`, `BUILDING_ON_TREE` |
 | Barbecue from a building | at least 3000 mm | `BARBECUE_NEAR_HOUSE` |
 | Barbecue clearance | 600 mm on every side | `CLEARANCE_BLOCKED`, `CLEARANCE_INTO_WALL` |
 

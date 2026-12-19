@@ -18,7 +18,7 @@ const MAX_FILES = 5000;
 export interface FinderOptions {
   /** Do not ask plandl.com. */
   offline?: boolean;
-  /** Plans to plug into sockets by the socket's name, whatever its HASH: plandl check --socket House=house.plandl. Paths as given. */
+  /** Plans to plug into sockets by the socket's name, whatever its HASH: plandl check --building House=house.plandl. Paths as given. */
   sockets?: Record<string, string>;
 }
 
@@ -85,20 +85,20 @@ async function fetchPlan(hash: string): Promise<{ text: string } | { reason: str
 }
 
 /**
- * Finds the plans a plot's SOCKET lines name by HASH, before it is resolved (resolving is synchronous; fetching is
+ * Finds the plans a plot's BUILDING lines name by HASH, before it is resolved (resolving is synchronous; fetching is
  * not), and the plans options.sockets gives for sockets by name. `file` is the plot's path as given; paths in messages
  * are relative to its folder. Throws when options.sockets names a socket the plot has not, or a file it cannot read.
  */
 export async function planFinder(file: string, document: PlanDocument, options: FinderOptions = {}): Promise<PlanFinder | undefined> {
-  const sockets = document.definitions.filter((definition) => definition.kind === "socket" && definition.socketType === "SOCKET");
+  const sockets = document.definitions.filter((definition) => definition.kind === "socket" && definition.socketType === "BUILDING");
   const given = new Map<string, FoundPlan>();
   for (const [name, path] of Object.entries(options.sockets ?? {})) {
     if (!sockets.some((definition) => definition.kind === "socket" && definition.name === name)) {
       const names = sockets.map((definition) => (definition.kind === "socket" ? definition.name : ""));
-      throw new Error(`--socket ${name}=${path}: ${file} has no SOCKET named ${name}${names.length > 0 ? `; its sockets are ${names.join(", ")}` : document.plot ? ", and no sockets" : ", which is a building plan, not a plot spec"}.`);
+      throw new Error(`--building ${name}=${path}: ${file} has no BUILDING named ${name}${names.length > 0 ? `; its BUILDING lines are ${names.join(", ")}` : document.plot ? ", and no BUILDING lines" : ", which is a building plan, not a plot spec"}.`);
     }
     const text = readText(resolve(path));
-    if (text === undefined) throw new Error(`--socket ${name}=${path}: cannot read ${path}.`);
+    if (text === undefined) throw new Error(`--building ${name}=${path}: cannot read ${path}.`);
     given.set(name, { source: text, origin: path });
   }
   const wanted = [...new Set(sockets.flatMap((definition) => (definition.kind === "socket" && definition.hash && !given.has(definition.name) ? [definition.hash] : [])))];

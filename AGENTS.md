@@ -8,7 +8,7 @@ PlanDL is a small, strict, LLM-friendly language for grid-based floor plans. Thi
 - `modules/renderer` (`@plandl/svg`): the deterministic SVG renderer and furniture symbols, and PNGs with resvg (`src/png.ts`, `fonts/`).
 - `modules/renderer-3d` (`@plandl/3d`): the 3D model, the sun and walking, and the three.js viewer.
 - `modules/viewer` (`@plandl/viewer`): the plan viewer with its controls, used by the site's figures (`src/auto.ts`), the playground, and plandl.com. Its styles are in `style/`.
-- `modules/cli`: the `plandl` commands (`check`/`lint`, `infer`, `apply`, `orient`, `compile`, `png`, `publish`, `describe`, `hash`, `defaults`, `spec`, `version`), and finding the buildings a plot spec plugs into its sockets by their hash.
+- `modules/cli`: the `plandl` commands (`check`/`lint`, `infer`, `apply`, `orient`, `compile`, `png`, `publish`, `describe`, `hash`, `defaults`, `spec`, `version`), and finding the buildings a plot spec names by their hash.
 - `modules/playground`: the live editor on the plandl.org front page, on `@plandl/viewer/internal`.
 - `packages/plandl`: the `plandl` npm package, the CLI bundled by `npm run package:build`.
 

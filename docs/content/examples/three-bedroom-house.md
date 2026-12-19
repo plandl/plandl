@@ -14,7 +14,7 @@ imageAlt: "PlanDL plan of a square single-storey three-bedroom house with a terr
 
 This single-storey house on an 11.3 m square grid has three bedrooms, one of them furnished as a study, a bathroom, a shower room, a utility room, storage, a walk-in wardrobe, two halls, and a living room with an open kitchen. It began as a [raster floor plan converted to PlanDL](../../blog/raster-to-plandl/), and every room keeps its converted size. Every room has a `TYPE`, and the plan passes `plandl check --strict` with no warnings. Open **Source** under the drawing to read it: its comments explain each construct as it appears, and the choices it could have made instead.
 
-**The house alone.** The plan is the building: its rooms and its terrace. The land round it, the fence, the path to the front door and the garden would be a [plot spec](../plot-and-garden/) of their own, with a socket this house plugs into.
+**The house alone.** The plan is the building: its rooms and its terrace. The land round it, the fence, the path to the front door and the garden would be a [plot spec](../plot-and-garden/) of their own, with a `BUILDING` line that names this house.
 
 **The entrance hall.** Just inside the front door, `HOOKS` over a `SHOE_BENCH` stand on the wall between the storage and utility doors, clear of every door's landing.
 

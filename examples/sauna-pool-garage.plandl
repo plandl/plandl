@@ -4,7 +4,7 @@ VERSION 1.0
 # top-left corner, so a deeper house pushes the pool back with it.
 PLOT NAME=Garden POINTS=[(0m,0m),(18m,0m),(18m,26m),(0m,26m)] BEYOND=NEIGHBOUR
 FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD
-SOCKET NAME=House SIZE=[12.7m,10.7m] AT=(2.65m,5.65m) HASH=AMs8nGwPyTe3PtY5JvsXsAGxo9DyQjUXydZy345CLYC7
+BUILDING NAME=House SIZE=[12.7m,10.7m] AT=(2.65m,5.65m) HASH=3hhQsickjoJzPaKqfVnckgCMVcuTi88pXHUtKKPHrmES
 GATE NAME=Front EDGE=1 WIDTH=1m
 PATH FROM=Front TO=House
 

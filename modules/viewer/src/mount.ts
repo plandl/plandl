@@ -36,7 +36,7 @@ export type PlacedPlans = Record<string, FoundPlan>;
 export interface ViewerOptions {
   /** The plan's PlanDL text; else the element's data-source. */
   source?: string;
-  /** The buildings a plot spec's SOCKET lines take, by hash; else the element's data-placed (JSON). */
+  /** The buildings a plot spec's BUILDING lines take, by hash; else the element's data-placed (JSON). */
   placed?: PlacedPlans;
   /** A view to open on (view-state.ts, or parseViewQuery in "@plandl/viewer/link"); else the drawing. */
   state?: Partial<PlanViewState>;

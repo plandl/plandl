@@ -1,5 +1,5 @@
 VERSION 1.0
-# The small house outdoor-furniture.plandl plugs into its socket: a living room with a terrace at the back. A
+# The small house outdoor-furniture.plandl places on its BUILDING line: a living room with a terrace at the back. A
 # TERRACE is open ground: outdoor furniture stands on it, as on the plot.
 GRID LINES_X=[6m] LINES_Y=[6m,9m]
 ROOM NAME=Living LABEL="Living room" TYPE=LIVING X=[0,1] Y=[0,1]
