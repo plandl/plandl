@@ -969,7 +969,7 @@ Every text is checked against its hash, wherever it comes from, so what a site d
 
 ## Options
 
-A plan can offer alternatives that a reader picks: a bedroom furnished for a couple, a child or a guest, a porch or none, a garage or a carport. Any line but `GRID`, `STOREY`, `DEFAULT` and `GROUP` may end with `OPTION=name`, and is then in the plan only when that option is picked. A line without `OPTION` is in the plan whatever is picked, and lines with the same `OPTION` come and go together:
+A plan can offer alternatives that a reader picks: a bedroom furnished for a couple, a child or a guest, a porch or none, a garage or a carport. Any line but `GRID`, `GRIDLINE`, `STOREY`, `DEFAULT` and `GROUP` may end with `OPTION=name`, and is then in the plan only when that option is picked. A line without `OPTION` is in the plan whatever is picked, and lines with the same `OPTION` come and go together:
 
 ```plandl
 GROUP NAME=Bedroom LABEL="The bedroom"
@@ -988,7 +988,7 @@ ROOF OVER=Porch OPTION=[Porch,Porch_roof]
 - `PICK=ANY` is checkboxes: any of the options, or none. None is picked until a reader picks one, unless `DEFAULT=[...]` lists some.
 - `LABEL` is the text a viewer shows for the group. An option is shown by its name, with `_` as a space.
 
-An option in no group is a checkbox of its own. `OPTION=[Porch,Porch_roof]` puts a line in the plan only when every option it names is picked: the porch's roof needs the porch. Such a line takes no `GROUP`; give each option its group on a line that names it alone. Options and groups are named as spaces are, and apart from them. A space's `NAME` need only be unique among the lines picked together, so a room may be written once in each of a group's options. Every option shares the grid, the storeys and the wall thicknesses; a grid line that only some options use is still used.
+An option in no group is a checkbox of its own. `OPTION=[Porch,Porch_roof]` puts a line in the plan only when every option it names is picked: the porch's roof needs the porch. Such a line takes no `GROUP`; give each option its group on a line that names it alone. Options and groups are named as spaces are, and apart from them. A space's `NAME` need only be unique among the lines picked together, so a room may be written once in each of a group's options. Every option shares the grid and its [named lines](#named-grid-lines), the storeys and the wall thicknesses; a grid line, named or not, that only some options use is still used.
 
 `plandl check` checks the plan as its defaults pick it, then once for each set of options a line names, with those picked and the rest as by default, so every line is checked and `--strict` holds every option to it. A problem only such a selection has begins `With option Kid picked:`. `plandl infer` writes each line's values as the first such selection has them, and `INFER` on the line is held to them. On `check`, `compile`, `png` and `describe`, `--option name` picks an option (repeat it for more) and `--no-option name` clears a checkbox, and the plan is read with that selection alone:
 
