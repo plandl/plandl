@@ -969,7 +969,7 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [], [], ["options"]),
   section("workflow", "Workflow", "the steps from a brief to a checked plan (in the core)",
     [], [GUIDE.workflow]),
-  section("changes", "Changing a plan", "changesets: DELETE, REPLACE and APPEND lines that change a plan without writing it again",
+  section("changes", "Changing a plan", "editing a plan with DELETE, REPLACE and APPEND lines",
     [], [GUIDE.changes]),
   section("commands", "Commands", "every plandl command and option",
     [], [GUIDE.commands]),
@@ -1114,7 +1114,7 @@ plandl spec [<section>] [--main | --all]   this core, one section, the main spec
 SECTIONS
 Load a section with plandl spec <section>, from plandl.org/spec/<section>.txt, or on the plandl.com MCP server with
 get_plandl_spec and its section. A topic's section holds the language's lines, then the guide's rules and checks for
-it, then add-ons. Sizes are of the section's text.
+it, then add-ons.
 ${sectionIndex(SPEC_SECTIONS)}
 `;
 
