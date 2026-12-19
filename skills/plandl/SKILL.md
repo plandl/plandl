@@ -14,7 +14,7 @@ Run it with `npx -y plandl@0.9.10 <command>` (Node.js 18+, nothing to install). 
 - `npx -y plandl@0.9.10 spec` prints the core, about 15 KB. Read all of it before writing a plan. It has the syntax, every
   line of an ordinary home with its parameters, the essentials of grid, walls, doors, windows, furniture and room types,
   an example and the workflow. It ends with an index of sections, each with its size. Those marked add-on (roofs,
-  carports, garages, cars and pools, gardens, sites, basements) have lines the core does not list: load one when the brief asks
+  garages and cars, plot specs and their sockets, options, basements) have lines the core does not list: load one when the brief asks
   for it.
 - `npx -y plandl@0.9.10 spec <section>` prints one section, such as `storeys-stairs`, `furniture`, `clearances`, `roofs` or
   `gardens`. Load a section when the plan needs that topic, or to look up a warning: `checks` lists every
@@ -127,10 +127,10 @@ npx -y plandl@0.9.10 publish plan.plandl        # store on plandl.com, print the
 npx -y plandl@0.9.10 hash house.plandl          # a plan's hash, for SOCKET HASH=... in a plot spec
 ```
 
-Changesets (`plandl apply` and `--changes`, the section `changes`), named grid lines (`GRIDLINE`) and options
-(`OPTION=` and `GROUP`, the section `options`) need the next release of `plandl`, after 0.9.10; the version above
-reads none of them. Until this skill moves to that release, write a changed plan whole, and add a grid line to
-`LINES_X` or `LINES_Y`.
+Plot specs (`PLOT` and `SOCKET`, below), changesets (`plandl apply` and `--changes`, the section `changes`), named
+grid lines (`GRIDLINE`) and options (`OPTION=` and `GROUP`, the section `options`) need the next release of `plandl`,
+after 0.9.10; the version above reads none of them. Until this skill moves to that release, write a changed plan
+whole, add a grid line to `LINES_X` or `LINES_Y`, and leave the land round a house out.
 
 ## Sharing a plan
 

@@ -59,7 +59,7 @@ Lengths accept `mm`, `cm`, and `m` suffixes; unitless lengths are millimetres. A
 
 ## Grid
 
-After `VERSION`, a plan starts with one `GRID` definition. There is always a grid line at 0. `LINES_X` and `LINES_Y` list the lines after it, and each entry can be written three ways:
+After `VERSION`, a building's plan starts with one `GRID` definition; a [plot spec](#plot-specs) starts with `PLOT` instead and has no grid. There is always a grid line at 0. `LINES_X` and `LINES_Y` list the lines after it, and each entry can be written three ways:
 
 - `3m` is an absolute line at 3 m.
 - `+3m` is 3 m after the previous line. The first entry's previous line is 0.
@@ -92,7 +92,7 @@ ROOM NAME=Closet X=[Core,2] Y=[0,1]
 
 `X=` gives a line across X, upright on the drawing, and `Y=` a level one; a `GRIDLINE` has one or the other. The length is measured from `FROM`: with a `+` or no sign towards higher X or Y, with a `-` towards lower. `FROM` is one of `GRID`'s lines on the same axis, by its index, or another `GRIDLINE`'s `NAME`. Without `FROM` the length is measured from line 0, so `X=10m` is a line at 10 m and `X=-1.5m` one 1.5 m before line 0. A named line may lie anywhere: between `GRID`'s lines, past the last one, or before line 0.
 
-A named line takes no index. `GRID`'s lines keep theirs, and `X`, `Y`, `BEARING`, `COLUMN`, a site's `PLAN` and `FROM` write its `NAME` where they would write an index: `X=[1,Core]`, `BEARING X=[Core]`, `COLUMN X=Core Y=1`. Its `NAME` is a bare word, unique among the `GRIDLINE` lines. `GRIDLINE` comes after `GRID` and, in a plan with storeys, before the first `STOREY`: like `GRID`, it is on every storey.
+A named line takes no index. `GRID`'s lines keep theirs, and `X`, `Y`, `BEARING` and `COLUMN` write its `NAME` where they would write an index: `X=[1,Core]`, `BEARING X=[Core]`, `COLUMN X=Core Y=1`. Its `NAME` is a bare word, unique among the `GRIDLINE` lines. `GRIDLINE` comes after `GRID` and, in a plan with storeys, before the first `STOREY`: like `GRID`, it is on every storey. Named lines are a building's: a plot spec has none, and a building plugged into a [socket](#sockets) keeps its own, turned and mirrored with it.
 
 These are errors:
 
@@ -156,9 +156,9 @@ ROOF OVER=Terrace [TYPE=SHED|FLAT|HIP|GABLE] [PITCH=10] [OVERHANG=300mm] [DOWN=T
 - `PITCH` is 10° for `SHED` and 35° for `HIP` and `GABLE`, from 5 to 60.
 - `OVERHANG` is how far the roof reaches past the terrace's ground, from 0 to 1 m: 300 mm unless you write it, or 0 when the terrace meets another covered terrace, so the two roofs do not run into each other. Where the terrace meets the house, the roof stops at the wall.
 
-The roof covers the terrace's [ground](#a-terraces-ground), 350 mm past its open grid lines, and every terrace [merged](#compound-rooms) with it, so one `ROOF OVER` line, naming any of them, covers the compound; a second is `DUPLICATE_ROOF`. It stands on 120 mm posts along the open edges, one at each corner and more where an edge is longer than 4.5 m. Where the terrace meets a wall of the house, the wall carries the roof and no post stands there. Your own [columns](#columns) replace the posts: an open edge with a `COLUMN` on its grid line rests on its columns, however far apart they are, and gets a post only at an end with neither a column nor a wall. The drawing shades the covered ground and dashes the roof's edge overhead, as for a carport: out past the ground by the `OVERHANG`, or along the ground's open edges without one. The terrace stays outdoor ground: it is not part of the net floor area, and a door from it on the first storey is an entrance.
+The roof covers the terrace's [ground](#a-terraces-ground), 350 mm past its open grid lines, and every terrace [merged](#compound-rooms) with it, so one `ROOF OVER` line, naming any of them, covers the compound; a second is `DUPLICATE_ROOF`. It stands on 120 mm posts along the open edges, one at each corner and more where an edge is longer than 4.5 m. Where the terrace meets a wall of the house, the wall carries the roof and no post stands there. Your own [columns](#columns) replace the posts: an open edge with a `COLUMN` on its grid line rests on its columns, however far apart they are, and gets a post only at an end with neither a column nor a wall. The drawing shades the covered ground and dashes the roof's edge overhead, as for a plot's carport: out past the ground by the `OVERHANG`, or along the ground's open edges without one. The terrace stays outdoor ground: it is not part of the net floor area, and a door from it on the first storey is an entrance.
 
-In the [3D view](../3d-view/) the roof is 2.4 m above the terrace at the edge of its ground, over the posts, and an overhang carries its slope on down past them. A lean-to against the house stays under it: its top keeps 50 mm below the underside of the house's eaves, or 150 mm below the sills of the storey above where that storey's wall stands over it. To fit, its eaves come down to 2.1 m, and then its slope flattens. Below 15° the roof is a metal sheet, from 15° tiles. `TYPE=CARPORT` terraces have a flat roof without a `ROOF` line; `ROOF OVER=` a carport gives it another.
+In the [3D view](../3d-view/) the roof is 2.4 m above the terrace at the edge of its ground, over the posts, and an overhang carries its slope on down past them. A lean-to against the house stays under it: its top keeps 50 mm below the underside of the house's eaves, or 150 mm below the sills of the storey above where that storey's wall stands over it. To fit, its eaves come down to 2.1 m, and then its slope flattens. Below 15° the roof is a metal sheet, from 15° tiles.
 
 A post is as solid as a wall: furniture on one is `FURNITURE_OVERLAP`, and a post in a door's landing or a piece of furniture's clearance is `CLEARANCE_BLOCKED`, which gives the `OFFSET` that moves the door or the furniture beside it. A `BARBECUE` under the roof is `MISPLACED_FIXTURE`. `OVER` must name a terrace on the `ROOF` line's own storey (`UNKNOWN_ROOF_TERRACE`, `WRONG_STOREY`), and `check` warns when the storey above already stands over the whole terrace (`ROOF_NOTHING_TO_COVER`). `plandl orient` turns `DOWN` with the plan. The [veranda example](../../examples/veranda/) has a lean-to and a pavilion, and the [Defaults](../defaults/#covered-terraces) page gives the sizes and their sources.
 
@@ -171,7 +171,7 @@ ROOF COVERS=[Terrace]                      # the house's hip roof, over the terr
 
 `COVERS` on the storey's own [`ROOF`](#roofs) line lists the terraces that roof carries on over. `TYPE`, `PITCH`, `OVERHANG`, `DOWN`, and `GABLES` then describe one roof over the outline of the rooms and those terraces together, at the height of the house's roof. Use it for a terrace in a notch between two wings, at a cut-away corner, or along a whole side under the main roof; use `ROOF OVER=` for a veranda or porch built on lower down, or a pavilion that stands free. One plan may have both, over different terraces. `GABLES` may name a terrace's open side, such as `Terrace_BOTTOM`, for a gable over it.
 
-The terrace stays outdoor ground, as under a `ROOF OVER`: it is not part of the net floor area, and its doors and windows still lead outside. The roof stands on the house's walls and, along the terrace's open edges, on your [columns](#columns) or on posts by the same rule as `ROOF OVER`; they reach up to the ceiling under the roof. The drawing shades the covered ground and dashes its open edges, and a `BARBECUE` there is `MISPLACED_FIXTURE`. Naming one terrace of a [merged](#compound-rooms) compound covers all of it. A carport may be listed too: the house's roof takes the place of its flat one, and its posts and checks stay a carport's.
+The terrace stays outdoor ground, as under a `ROOF OVER`: it is not part of the net floor area, and its doors and windows still lead outside. The roof stands on the house's walls and, along the terrace's open edges, on your [columns](#columns) or on posts by the same rule as `ROOF OVER`; they reach up to the ceiling under the roof. The drawing shades the covered ground and dashes its open edges, and a `BARBECUE` there is `MISPLACED_FIXTURE`. Naming one terrace of a [merged](#compound-rooms) compound covers all of it.
 
 Each terrace in `COVERS` must be on the `ROOF` line's own storey (`UNKNOWN_ROOF_TERRACE`, `WRONG_STOREY`), have no `ROOF OVER` (`DUPLICATE_ROOF`), and lie beside a room this roof covers, or beside another terrace in `COVERS` that does (`ROOF_TERRACE_APART`). A room under the storey above has that storey's roof, not this one, so a terrace beside only such rooms takes a `ROOF OVER=`. Where the storey above stands over part of the terrace, the roof covers the rest; where it stands over all of it, `check` warns (`ROOF_NOTHING_TO_COVER`). The [terrace under the house's roof](../../examples/terrace-under-roof/) is an example.
 
@@ -218,7 +218,7 @@ ROOM NAME=Wardrobe X=[0,1] Y=[1,2]
 ROOM NAME=Bedroom X=[0,2] Y=[0,1] MERGE=[Wardrobe]
 ```
 
-A compound room combines rectangles into a more complex space. Each member is its own non-overlapping rectangle, and the parent lists its members in `MERGE`; never draw the parent as a bounding box around them, which is `ROOM_OVERLAP`. Walls between members of the compound are omitted. A member keeps its own name for its walls and can have its own `TYPE`, such as an open kitchen merged into a living room. Members with the same `TYPE` are one room to `plandl check`: a bay of a bathroom shares its basin and its area, and a strip open along its whole long side only widens the part beside it. Rooms can merge only rooms, and terraces only terraces (a carport only carports). A space cannot have more than one merge parent, and merge cycles are invalid.
+A compound room combines rectangles into a more complex space. Each member is its own non-overlapping rectangle, and the parent lists its members in `MERGE`; never draw the parent as a bounding box around them, which is `ROOM_OVERLAP`. Walls between members of the compound are omitted. A member keeps its own name for its walls and can have its own `TYPE`, such as an open kitchen merged into a living room. Members with the same `TYPE` are one room to `plandl check`: a bay of a bathroom shares its basin and its area, and a strip open along its whole long side only widens the part beside it. Rooms can merge only rooms, and terraces only terraces. A space cannot have more than one merge parent, and merge cycles are invalid.
 
 ### Diagonal walls
 
@@ -237,7 +237,7 @@ The other half of the rectangle is either outside, so the diagonal is an outer w
 
 The diagonal is `Name_DIAGONAL`, for example `WALL=BedNook_DIAGONAL`, and `SIDE=DIAGONAL` picks it in `BETWEEN`. `OFFSET` on it runs along its inner face from the end with the lower X. Its usable length is the hypotenuse of the triangle's inner legs, which `plandl check` lists as the room's inner size: a 4 m by 3 m triangle has legs of 3.8 m and 2.85 m inside its walls, and a diagonal of 4.75 m. A diagonal is never bearing, even on a `BEARING` line's end, and has the inner or outer thickness. Windows go in an outer diagonal, and doors and openings in an inner one; `BETWEEN` finds an inner diagonal like any other shared wall, as in `DOOR BETWEEN=[Living,Bedroom]` for the plan above.
 
-Furniture stands only against straight walls: furniture on a diagonal is `FURNITURE_ON_DIAGONAL`. On a leg, the floor in front narrows toward the diagonal, so a piece's depth must fit before the diagonal along its whole width; `FURNITURE_OUTSIDE_ROOM` gives the depth that fits. `HALF` is for rooms only, not for terraces, carports, stairs, or voids. See the [diagonal walls example](../../examples/diagonal-walls/).
+Furniture stands only against straight walls: furniture on a diagonal is `FURNITURE_ON_DIAGONAL`. On a leg, the floor in front narrows toward the diagonal, so a piece's depth must fit before the diagonal along its whole width; `FURNITURE_OUTSIDE_ROOM` gives the depth that fits. `HALF` is for rooms only, not for terraces, stairs, or voids. See the [diagonal walls example](../../examples/diagonal-walls/).
 
 ## Names and labels
 
@@ -975,7 +975,7 @@ Every text is checked against its hash, wherever it comes from, so what a plot s
 
 ## Options
 
-A plan can offer alternatives that a reader picks: a bedroom furnished for a couple, a child or a guest, a porch or none, a garage or a carport. Any line but `GRID`, `GRIDLINE`, `STOREY`, `DEFAULT` and `GROUP` may end with `OPTION=name`, and is then in the plan only when that option is picked. A line without `OPTION` is in the plan whatever is picked, and lines with the same `OPTION` come and go together:
+A plan can offer alternatives that a reader picks: a bedroom furnished for a couple, a child or a guest, a porch or none. Any line but `GRID`, `GRIDLINE`, `STOREY`, `DEFAULT`, `PLOT` and `GROUP` may end with `OPTION=name`, and is then in the plan only when that option is picked. A line without `OPTION` is in the plan whatever is picked, and lines with the same `OPTION` come and go together:
 
 ```plandl
 GROUP NAME=Bedroom LABEL="The bedroom"
@@ -1004,6 +1004,18 @@ plandl png house.plandl --option Kid --option Porch
 
 The viewers and the playground show an **Options** menu under a plan with options, each group as radio buttons or checkboxes, and draw the plan as picked; a view link keeps the selection as `opt=`, as in `https://plandl.com/view#<id>?2d&opt=Kid,Porch`. `plandl publish` stores the whole plan, and with `--option` prints links that open it with those options picked; `DEFAULT=` on the `GROUP` lines picks what everyone else opens it with. The [options example](../../examples/options/) has a house to try them on, and [checks](../checks/#errors) lists the errors.
 
+A [plot spec](#plot-specs)'s lines take `OPTION` and `GROUP` the same way, all but `PLOT`, whose corners every option shares: a carport or a garage beside the house, a pool or none, an open fence or a closed one. Lines of different options may share a `NAME`, as the drive to the carport and the drive to the garage do:
+
+```plandl
+GROUP NAME=Parking DEFAULT=Carport
+CARPORT NAME=Carport SIZE=[3.5m,6m] FROM=House_TOP_LEFT ANCHOR=TOP_RIGHT AT=(-1m,0m) OPTION=Carport GROUP=Parking
+SOCKET NAME=Garage SIZE=[4.3m,7.2m] FROM=House_TOP_LEFT ANCHOR=TOP_RIGHT AT=(-1m,0m) HASH=CG3aYEv8Rn4NTQtAptCKbnrwaWoPj7oLrqvwC8KRpJgu OPTION=Garage GROUP=Parking
+PATH NAME=Driveway FROM=Drive TO=Carport WIDTH=3m OPTION=Carport
+PATH NAME=Driveway FROM=Drive TO=Garage WIDTH=3m OPTION=Garage
+```
+
+A building in a socket is plugged in as its own defaults pick its options. To offer a building's options on the plot, plug each version into a socket with an option of its own. The [carport example](../../examples/carport/) offers its garage this way.
+
 ## Changing a plan
 
 A plan already written is changed with a changeset: `DELETE`, `REPLACE` and `APPEND` lines that pick the plan's lines by what they say, followed by the plan lines to put in. It is written in PlanDL, so a model writes the change instead of the whole plan again:
@@ -1016,4 +1028,4 @@ APPEND IN=Bath
 WINDOW WALL=Bath_BOTTOM OFFSET=600mm WIDTH=600mm
 ```
 
-`plandl apply` writes the changed plan, and `--changes` on `check`, `png` and the other commands checks or draws it first. [Changing a plan](../changes/) has the rules.
+`plandl apply` writes the changed plan, and `--changes` on `check`, `png` and the other commands checks or draws it first. A plot spec is changed the same way, its sockets, paths and gates picked by `NAME`. [Changing a plan](../changes/) has the rules.

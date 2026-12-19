@@ -39,7 +39,7 @@
     {{- if .stored -}}{{- $editorLink = printf "%s%s" $manifest.editor .id -}}{{- end -}}
   {{- end -}}
 {{- end -}}
-{{- /* A site's placed plans, by hash (generate-site.mjs writes <name>.placed.json for a plan with PLAN lines). */ -}}
+{{- /* The buildings a plot spec plugs into its sockets, by hash (generate-site.mjs writes <name>.placed.json for a plot spec with SOCKET ... HASH= lines). */ -}}
 {{- $placed := "" -}}
 {{- if fileExists (printf "%s.placed.json" $base) -}}{{- $placed = readFile (printf "%s.placed.json" $base) -}}{{- end -}}
 {{- /* The front page's plan is the first thing in view; elsewhere the image waits until it nears the screen. */ -}}

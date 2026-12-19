@@ -26,7 +26,7 @@ Lines are picked by what they say, never by their number: "the sofa in the livin
 
 `DELETE <command> [IN=name] [KEY=value ...]` picks the one line with that command whose parameters have the values written:
 
-- `IN=` keeps to the lines of a storey (`IN=Upper`), or to those about a room, a terrace or the plot: the room's own line, the lines that name it or one of its walls (`WALL=Living_LEFT`, `BETWEEN=[Hall,Living]`, `MERGE=[Living]`), and those of the rooms it [merges](../language/#compound-rooms).
+- `IN=` keeps to the lines of a storey (`IN=Upper`), or to those about a room or a terrace: the room's own line, the lines that name it or one of its walls (`WALL=Living_LEFT`, `BETWEEN=[Hall,Living]`, `MERGE=[Living]`), and those of the rooms it [merges](../language/#compound-rooms).
 - Any other parameter must have the value written. Lengths match in any unit, so `OFFSET=650mm`, `OFFSET=65cm` and `OFFSET=0.65m` pick the same line, and `BETWEEN` matches in either order.
 - Parameters the line has but the `DELETE` leaves out do not matter: `DELETE STAIR` is enough in a plan with one stair, and copying the whole line after `DELETE` always works.
 
@@ -44,9 +44,23 @@ If it picks none, the error lists the lines of that command that come closest. `
 
 `REPLACE` picks a line as `DELETE` does and puts the plan lines after it in its place, up to the next `DELETE`, `REPLACE` or `APPEND`. To change one parameter, write the whole new line.
 
-`APPEND IN=<name>` adds the plan lines after it at the end of a storey, or after the last line about a room, a terrace or the plot. `APPEND` alone, or no `APPEND` at all, lets each line find its own place. Since `REPLACE` and `APPEND IN=` take every plan line after them up to the next change, write the lines that are to find their own place before them, or after an `APPEND` alone. The order of a plan's lines makes no difference to the plan except for [storeys](../language/#storeys-stairs-and-voids), where every line after a `STOREY` belongs to it. So a line goes after the last line about the room it names, in `WALL`, `BETWEEN` or `MERGE`, on that room's storey, and a door to a room the changeset adds goes with that room. A line that names no room, such as a new `ROOM`, goes at the end of the plan; a [`GRIDLINE`](../language/#grid) goes after the grid's lines, and a `DEFAULT` or `BEARING` line above the first `STOREY`. `DELETE GRIDLINE NAME=Core` picks a named line, and an `X` or `Y` that names one matches by its name: `DELETE ROOM X=[Core,3]`. Where no room is named, on a plan with several storeys, a new room needs `APPEND IN=<storey>` above it, and the error says so.
+`APPEND IN=<name>` adds the plan lines after it at the end of a storey, or after the last line about a room or a terrace. `APPEND` alone, or no `APPEND` at all, lets each line find its own place. Since `REPLACE` and `APPEND IN=` take every plan line after them up to the next change, write the lines that are to find their own place before them, or after an `APPEND` alone. The order of a plan's lines makes no difference to the plan except for [storeys](../language/#storeys-stairs-and-voids), where every line after a `STOREY` belongs to it. So a line goes after the last line about the room it names, in `WALL`, `BETWEEN` or `MERGE`, on that room's storey, and a door to a room the changeset adds goes with that room. A line that names no room, such as a new `ROOM`, goes at the end of the plan; a [`GRIDLINE`](../language/#grid) goes after the grid's lines, and a `DEFAULT` or `BEARING` line above the first `STOREY`. `DELETE GRIDLINE NAME=Core` picks a named line, and an `X` or `Y` that names one matches by its name: `DELETE ROOM X=[Core,3]`. Where no room is named, on a plan with several storeys, a new room needs `APPEND IN=<storey>` above it, and the error says so.
 
 Lines starting with `#` are comments, and a comment after an added line is kept with it.
+
+## Plot specs
+
+A [plot spec](../language/#plot-specs) is changed the same way. Its lines are picked by what they say, `NAME` first: `DELETE SOCKET NAME=Shed`, `REPLACE PATH NAME=Driveway`. A point matches in any unit, so `DELETE TREE AT=(4000mm,20m)` picks `TREE AT=(4m,20m)`. `IN=` names the plot, or a socket, carport, pool, path or gate, and keeps to the lines about it: its own line, a `PATH` to or from it, a line placed `FROM` its corner, and a plant or a bench along its side (`WALL=House_LEFT`). A fence edge (`FENCE EDGE=3`, `WALL=EDGE3`) is the plot's. A line added without `APPEND` goes after the last line about what its `WALL`, `FROM` or `TO` names, and otherwise at the end; `APPEND IN=<the plot>` adds at the end too.
+
+```plandl
+# The house moves a metre to the right, and a bush goes by its left side.
+REPLACE SOCKET NAME=House
+SOCKET NAME=House SIZE=[10m,10m] AT=(10m,6m) HASH=CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W
+APPEND IN=House
+BUSH WALL=House_LEFT OFFSET=1m PADDING=500mm WIDTH=1m TYPE=EVERGREEN
+```
+
+Paths and gates without `OFFSET` follow the socket they lead to, so moving a socket needs no other line. `--changes` goes with `--socket`, so a changed plot can be checked with a house that is not yet stored: `plandl check plot.plandl --changes move.txt --socket House=house.plandl`. A building plugged in is changed in its own file, which gives it a new hash.
 
 ## Errors and checking
 
@@ -54,7 +68,7 @@ The changes apply all together or not at all. Each error names the changeset's l
 
 | Code | What it means |
 |---|---|
-| `CHANGE_NOT_FOUND` | A `DELETE` or `REPLACE` picks out no line, or `IN=` names no storey, room or plot. Lists the closest lines. |
+| `CHANGE_NOT_FOUND` | A `DELETE` or `REPLACE` picks out no line, or `IN=` names no storey or room, or on a plot spec no plot, socket, carport, pool, path or gate. Lists the closest lines. |
 | `CHANGE_AMBIGUOUS` | A `DELETE` or `REPLACE` picks out several lines. Lists them, with a parameter that tells them apart. |
 | `CHANGE_CONFLICT` | Two changes delete or replace the same line. |
 | `CHANGE_EMPTY` | A `REPLACE` or `APPEND` with no lines after it, or a changeset that changes nothing. |

@@ -15,4 +15,6 @@ It is placed like any socket. `FROM=House_TOP_LEFT ANCHOR=TOP_RIGHT AT=(-1m,0m)`
 
 `PATH NAME=Driveway FROM=Drive TO=Carport WIDTH=3m` is the drive, routed from a 3.5 m gate in the road fence. The house is a plan of its own, `carport/house.plandl`, with its front door at the top.
 
+**A garage instead.** The plot offers a choice: open **Options** under the drawing and pick **Garage**. `GROUP NAME=Parking DEFAULT=Carport` makes the carport and the garage radio buttons. The carport's line ends with `OPTION=Carport GROUP=Parking`, and a `SOCKET NAME=Garage ... OPTION=Garage GROUP=Parking` at the same corner plugs in `carport/garage.plandl`, a single garage behind a sectional door. Each has its own `PATH NAME=Driveway`, so the drive leads to whichever is picked. `plandl check` checks the plot with each, and `plandl png carport.plandl --option Garage` draws the garage.
+
 `plandl check` warns when a carport is smaller than 3.0 × 5.5 m, when its posts leave no way in 2.4 m wide, and when the drive to it is narrower than 3 m or comes from no road. The [language reference](../../docs/language/#carports) describes carports, and the [Defaults](../../docs/defaults/#carports-and-cars) page gives the sizes and where they come from.

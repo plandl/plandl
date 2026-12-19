@@ -22,6 +22,6 @@ The ground floor's `STOREY` comes after it, and its floor stays at elevation 0; 
 - **Window wells.** The guest room, the hobby room and the utility room have windows in the outer walls, on the left and right. Each looks out into a well dug out of the ground in front of it: 1 m out from the wall, 200 mm wider than the window on each side, with concrete retaining walls round it. A basement window's sill is 1100 mm up, and the well's floor is at the sill, so these wells are 2.7 − 0.25 − 1.1 = 1.35 m deep. The drawing shows each well outside its wall; nothing is written for one, it comes with the window.
 - **A guest bedroom in a basement** needs a window like a bedroom upstairs (`NO_WINDOW`), and its well is also its way out in a fire. The store and the utility room need none, but the utility room has one anyway.
 
-Only the storey just below the ground storey can have windows: on a second basement under this one they would be `BASEMENT_WINDOW_TOO_DEEP`. A well that would run into a terrace, a walkway or another well is `WINDOW_WELL_BLOCKED`.
+Only the storey just below the ground storey can have windows: on a second basement under this one they would be `BASEMENT_WINDOW_TOO_DEEP`. A well that would run into a terrace or another well is `WINDOW_WELL_BLOCKED`.
 
 The [language reference](../../docs/language/#basements-and-window-wells) has basements and window wells, and [defaults](../../docs/defaults/#basements) their sizes.

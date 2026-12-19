@@ -129,7 +129,7 @@ ROOM NAME=Pantry TYPE=STORAGE X=[3,Pantry_end] Y=[2,3]
 ```
 
 - **`FROM`** is the line it is measured from: an index of `GRID`, or another named line. Without `FROM`, it is measured from line 0. The distance can be negative, so a named line can lie before line 0 or beyond the last line.
-- **Where names go:** anywhere an index goes. That includes `X` and `Y` on rooms, terraces, stairs, voids and plots, and on `BEARING`, `COLUMN` and `PLAN`.
+- **Where names go:** anywhere an index goes. That includes `X` and `Y` on rooms, terraces, stairs and voids, and on `BEARING` and `COLUMN`.
 - **Where it is written:** before the first `STOREY`, since every storey shares the grid.
 - **When two lines meet:** a named line that lands exactly on another line is an error.
 
