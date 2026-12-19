@@ -25,7 +25,8 @@ export function menuSection(menu: HTMLElement, title: string | undefined, items:
   if (title) {
     const heading = document.createElement("div");
     heading.className = "plandl-menu-heading";
-    heading.id = `${menu.id}-${title.toLowerCase()}`;
+    // aria-labelledby is a list of ids split at spaces, so an option group's LABEL ("The bedroom") must not keep its own.
+    heading.id = `${menu.id}-${title.toLowerCase().replace(/\s+/g, "-")}`;
     heading.textContent = title;
     heading.setAttribute("aria-hidden", "true");
     group.setAttribute("aria-labelledby", heading.id);
