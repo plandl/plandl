@@ -2632,24 +2632,49 @@ export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic
   if (!hasOptions(document)) return resolveSelected(document, parseDiagnostics, options);
   const setup = optionSetup(document);
   const written = [...parseDiagnostics, ...setup.diagnostics];
+  const valid = !setup.diagnostics.some((diagnostic) => diagnostic.severity === "error");
+  const picks = valid ? checkedSelections(setup, document) : [defaultSelection(setup)];
+  const documents = picks.map((picked) => applySelection(document, picked));
+  // The first selection with each line: the one whose INFER values it is held to, as plandl infer writes them.
+  const home = new Map<number, number>();
+  documents.forEach((selected, index) => {
+    for (const definition of selected.definitions) if (!home.has(definition.location.line)) home.set(definition.location.line, index);
+  });
   if (options.selection !== undefined) {
     const picked = normalizeSelection(setup, options.selection);
     const plan = resolveSelected(applySelection(document, picked), written, options);
     plan.options = { groups: setup.groups, picked };
+    // A line's INFER holds the facts of its home selection, as plandl infer writes them, so check --option holds it to
+    // those, whatever this selection makes of the line: it agrees with plain check on a plan plandl infer wrote.
+    // Only lines with INFER values matter, so a plan without them is resolved once, as before.
+    const same = (a: readonly string[], b: readonly string[]): boolean => [...a].sort().join("\n") === [...b].sort().join("\n");
+    const homeOf = (line: number): number | undefined => {
+      const index = home.get(line);
+      return index === undefined || same(picks[index]!, picked) ? undefined : index;
+    };
+    const inferring = new Set(
+      applySelection(document, picked)
+        .definitions.filter((definition) => "inferred" in definition && Object.keys(definition.inferred).length > 0)
+        .map((definition) => definition.location.line)
+        .filter((line) => homeOf(line) !== undefined)
+    );
+    if (inferring.size === 0) return plan;
+    const kept = plan.diagnostics.filter((diagnostic) => diagnostic.code !== "INFER_MISMATCH" || !inferring.has(diagnostic.location?.line ?? -1));
+    const elsewhere = [...new Set([...inferring].map((line) => homeOf(line)!))].sort((a, b) => a - b);
+    for (const index of elsewhere) {
+      for (const diagnostic of resolveSelected(documents[index]!, [], options).diagnostics) {
+        const line = diagnostic.location?.line ?? -1;
+        if (diagnostic.code === "INFER_MISMATCH" && inferring.has(line) && homeOf(line) === index) kept.push(diagnostic);
+      }
+    }
+    plan.diagnostics = kept;
     return plan;
   }
-  const valid = !setup.diagnostics.some((diagnostic) => diagnostic.severity === "error");
-  const picks = valid ? checkedSelections(setup, document) : [defaultSelection(setup)];
   const selections: ResolvedSelection[] = picks.map((picked, index) => {
-    const selected = applySelection(document, picked);
+    const selected = documents[index]!;
     return { picked, document: selected, plan: resolveSelected(selected, index === 0 ? written : [], options) };
   });
   const plan = selections[0]!.plan;
-  // The first selection with each line: the one whose INFER values it is held to, as plandl infer writes them.
-  const home = new Map<number, number>();
-  selections.forEach((selection, index) => {
-    for (const definition of selection.document.definitions) if (!home.has(definition.location.line)) home.set(definition.location.line, index);
-  });
   // While the defaults have errors, the warnings they hide would be reported as other options': report only errors.
   const defaultsValid = !hasErrors(plan.diagnostics);
   const belongs = (diagnostic: Diagnostic, index: number): boolean => {

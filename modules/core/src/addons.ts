@@ -423,7 +423,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
 - plandl check checks the plan as its defaults pick it, then once for each set of options a line names, with those
   picked and the rest as by default, so every line is checked. A problem only such a selection has begins "With
   option Kid picked:"; while the defaults have errors, only the other selections' errors are reported. plandl infer
-  writes each line's facts as the first selection with the line has them, and INFER on the line is held to them.
+  writes each line's facts as the first selection with the line has them, and INFER on the line is held to them, also
+  under --option.
     plandl check <file> --option Kid --option Porch   (check, compile, png, describe: --option picks an option, --no-option clears a checkbox, and the plan is read with that selection alone)
 - Viewers offer each group as radio buttons or checkboxes and draw the plan as picked; a link keeps the selection.
 - Errors: OPTION on GRID, GRIDLINE, STOREY, DEFAULT or GROUP; GROUP without OPTION, or with several; an option in two
