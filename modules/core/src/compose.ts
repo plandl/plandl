@@ -41,6 +41,12 @@ export type PlacedPlanResult =
 export interface ResolveOptions {
   /** Finds and resolves the plan a PLAN line places. Without it, every PLAN line is PLAN_NOT_FOUND. */
   placed?: (definition: PlacementDefinition) => PlacedPlanResult;
+  /**
+   * In a plan with options, the options to pick (radio groups not named keep their default, checkboxes not named are
+   * off): the plan is resolved and checked as they pick it alone. Without it, the plan is resolved as its defaults pick
+   * it and checked in every selection that tries each option.
+   */
+  selection?: readonly string[];
 }
 
 const outerBoundsOf = new WeakMap<object, Bounds>();

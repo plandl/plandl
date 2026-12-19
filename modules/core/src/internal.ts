@@ -24,6 +24,7 @@ export * from "./leaves.js";
 export * from "./glazing.js";
 export * from "./sliding.js";
 export * from "./compose.js";
+export * from "./options.js";
 export * from "./place.js";
 export * from "./gridlines.js";
 export { anticlockwise, area, clipConvex, EPSILON, rectangle, signedArea, subtractConvex, tidy } from "./polygons.js";

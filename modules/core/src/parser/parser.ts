@@ -3,7 +3,7 @@ import { BATH_SHAPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, TOILET_TY
 import { MAX_BENCH_TIERS, TERRACE_ROOF_TYPE } from "../defaults.js";
 import { COFFEE_TABLE_HEIGHT, FURNITURE_HEIGHTS } from "../heights.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
-import type { Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureType, GridLineRef, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PlanDocument, PlanRotation, RoofType, RoomType, Scalar, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
+import type { Definition, Diagnostic, FenceType, GroupDefinition, FurnitureDefinition, FurnitureType, GridLineRef, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PlanDocument, PlanRotation, RoofType, RoomType, Scalar, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
 import { TERRACE_TYPES } from "../types.js";
 import type { TerraceType } from "../types.js";
 
@@ -26,7 +26,16 @@ const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "SLIDE", "CONNE
 const FENCE_SIDES = ["FENCE_TOP", "FENCE_BOTTOM", "FENCE_LEFT", "FENCE_RIGHT"];
 
 /** Every command keyword, for suggestions when a line starts with an unknown one, and for highlighting. */
-export const COMMANDS = ["VERSION", "GRID", "GRIDLINE", "STOREY", "ROOF", "PLOT", "ROOM", "TERRACE", "STAIR", "VOID", "PLAN", "DEFAULT", "BEARING", "COLUMN", "CHIMNEY", "VENT", "WINDOW", "OPENING", "DOOR", "GATE", "WALKWAY", ...FURNITURE_TYPES];
+export const COMMANDS = ["VERSION", "GRID", "GRIDLINE", "STOREY", "ROOF", "PLOT", "ROOM", "TERRACE", "STAIR", "VOID", "PLAN", "DEFAULT", "BEARING", "COLUMN", "CHIMNEY", "VENT", "WINDOW", "OPENING", "DOOR", "GATE", "WALKWAY", "GROUP", ...FURNITURE_TYPES];
+
+/** OPTION and GROUP, which any line but these may end with: they say when a line is in the plan, not what it is. */
+const WITHOUT_OPTIONS: Readonly<Record<string, string>> = {
+  GRID: "every option shares the grid, and a grid line only some options use is fine",
+  GRIDLINE: "every option shares the grid, named lines too, and a line only some options use is fine",
+  STOREY: "the lines after a STOREY belong to it in every option",
+  DEFAULT: "wall thicknesses are the same in every option",
+  GROUP: "a GROUP line describes how its options are picked"
+};
 
 /**
  * The bare words a parameter may take besides names, lengths and the types and shapes core lists (ROOM_TYPES and the
@@ -35,12 +44,12 @@ export const COMMANDS = ["VERSION", "GRID", "GRIDLINE", "STOREY", "ROOF", "PLOT"
  */
 export const VALUE_WORDS = [
   "OUTSIDE", "TOP", "BOTTOM", "LEFT", "RIGHT", "DIAGONAL", "START", "CENTER", "END", "BOTH", "FRONT", "BACK",
-  "INWARD", "OUTWARD", "TRUE", "FALSE", "CEILING", "STRAIGHT", "L", "U", "C", "RECTANGLE", "FREESTANDING"
+  "INWARD", "OUTWARD", "TRUE", "FALSE", "CEILING", "STRAIGHT", "L", "U", "C", "RECTANGLE", "FREESTANDING", "ONE", "ANY"
 ] as const;
 
 /** Every parameter name any command takes, written or inferred. */
 export function parameterNames(): string[] {
-  const names = new Set<string>(FENCE_SIDES);
+  const names = new Set<string>([...FENCE_SIDES, "OPTION", "GROUP"]);
   for (const command of COMMANDS) {
     const fields = commandFields(command);
     for (const name of [...(fields?.explicit ?? []), ...(fields?.inferred ?? [])]) names.add(name);
@@ -107,6 +116,7 @@ const article = (word: string): string => `${/^[aeiou]/.test(word) ? "an" : "a"}
 const PLAN_HASH = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 function commandFields(command: string): { explicit: string[]; inferred: string[] } | undefined {
+  if (command === "GROUP") return { explicit: ["NAME", "LABEL", "PICK", "DEFAULT"], inferred: [] };
   if (command === "GRID") return { explicit: ["LINES_X", "LINES_Y"], inferred: ["OUTER_DIMENSIONS", "OUTER_AREA", "PERIMETER", "TOTAL_AREA"] };
   if (command === "GRIDLINE") return { explicit: ["NAME", "X", "Y", "FROM"], inferred: [] };
   if (command === "STOREY") return { explicit: ["NAME", "LABEL", "HEIGHT", "BASEMENT"], inferred: ["ELEVATION", "AREA"] };
@@ -390,7 +400,13 @@ function stringArray(value: ParameterValue | undefined): string[] | undefined {
   return Array.isArray(value) && value.every((entry) => typeof entry === "string") ? value as string[] : undefined;
 }
 
-function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnostic[]): Definition | null {
+/** What OPTION= and GROUP= on a line say, filled in by parseDefinition. */
+interface OptionTag {
+  options?: string[];
+  group?: string;
+}
+
+function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnostic[], tag: OptionTag = {}): Definition | GroupDefinition | null {
   const initialDiagnostics = diagnostics.length;
   const parser = new LineParser(tokenize(line, lineNumber, diagnostics), lineNumber, diagnostics);
   if (parser.peekToken().type === "eof") return null;
@@ -427,6 +443,39 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     const fieldToken = parser.peekToken();
     const field = parser.identifier("parameter name");
     if (!field || !parser.expect("=")) return null;
+    // OPTION=Kid and GROUP=Bedroom2: when the line is in the plan, kept apart from what the line is.
+    if (!infer && (field === "OPTION" || (field === "GROUP" && keyword !== "GROUP"))) {
+      if (WITHOUT_OPTIONS[keyword]) {
+        parser.error("OPTION_NOT_ALLOWED", `${keyword} takes no ${field}: ${WITHOUT_OPTIONS[keyword]}. Put OPTION on the lines that differ between options.`, fieldToken);
+        return null;
+      }
+      if ((field === "OPTION" ? tag.options : tag.group) !== undefined) {
+        parser.error("DUPLICATE_PARAMETER", `Duplicate parameter ${field}.`, fieldToken);
+        return null;
+      }
+      const value = parser.value();
+      if (value === null) return null;
+      if (field === "GROUP") {
+        if (typeof value !== "string" || !value) {
+          parser.error("INVALID_PARAMETER", `${keyword} GROUP must be the name of a group of options, such as GROUP=Bedroom2.`, fieldToken);
+          return null;
+        }
+        tag.group = value;
+        continue;
+      }
+      const options = typeof value === "string" ? [value] : stringArray(value);
+      if (!options?.length || options.some((option) => !option)) {
+        parser.error("INVALID_PARAMETER", `${keyword} OPTION must be the name of an option, such as OPTION=Kid, or a list of them, such as OPTION=[Porch,PorchRoof] for a line in the plan only when both are picked.`, fieldToken);
+        return null;
+      }
+      const repeated = options.find((option, index) => options.indexOf(option) !== index);
+      if (repeated !== undefined) {
+        parser.error("INVALID_PARAMETER", `${keyword} OPTION names ${formatString(repeated)} twice. Name each option once.`, fieldToken);
+        return null;
+      }
+      tag.options = options;
+      continue;
+    }
     const target = infer ? inferred : fields;
     if (fields[field] !== undefined || inferred[field] !== undefined) {
       parser.error("DUPLICATE_PARAMETER", `Duplicate parameter ${field}.`, fieldToken);
@@ -446,7 +495,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       parser.error(
         "UNKNOWN_PARAMETER",
         infer
-          ? `${field} cannot be inferred for ${keyword}.`
+          ? field === "OPTION" || field === "GROUP" ? `${field} goes before INFER: everything after INFER is computed. Move ${field}=... before INFER.` : `${field} cannot be inferred for ${keyword}.`
           : field === "DEPTH" && (keyword === "TREE" || keyword === "BUSH")
             ? `A ${keyword} is round, WIDTH across, so it takes no DEPTH. Remove DEPTH${keyword === "TREE" ? " and give the crown's width as WIDTH" : ""}.`
             : keyword === "TERRACE" && field === "ROOF"
@@ -483,6 +532,15 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     target[field] = value;
   }
 
+  if (tag.group !== undefined && tag.options === undefined) {
+    parser.error("MISSING_PARAMETER", `${keyword} GROUP=${formatString(tag.group)} names the group of the line's option: write OPTION=name with it.`, keywordToken);
+    return null;
+  }
+  if (tag.group !== undefined && tag.options!.length > 1) {
+    parser.error("INVALID_PARAMETER", `${keyword} GROUP goes with a single OPTION, the option it is a group of. A line with OPTION=[${tag.options!.map(formatString).join(",")}] is in the plan when all of them are picked: give each its GROUP on a line that names it alone.`, keywordToken);
+    return null;
+  }
+
   const missing = (field: string): boolean => {
     if (fields[field] !== undefined) return false;
     parser.error("MISSING_PARAMETER", `${keyword} requires ${field}.`, keywordToken);
@@ -509,6 +567,20 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       location: parser.location(keywordToken)
     });
   };
+
+  if (keyword === "GROUP") {
+    missing("NAME");
+    const name = stringValue(fields.NAME);
+    if (fields.NAME !== undefined && !name) invalid("NAME", "the name of a group of options, such as NAME=Bedroom2");
+    const pick = stringValue(fields.PICK) ?? "ONE";
+    if (pick !== "ONE" && pick !== "ANY") invalid("PICK", "ONE, radio buttons that pick exactly one option, or ANY, checkboxes that pick any of them");
+    const defaults = typeof fields.DEFAULT === "string" ? [fields.DEFAULT] : stringArray(fields.DEFAULT);
+    if (fields.DEFAULT !== undefined && (!defaults || defaults.some((option) => !option))) {
+      invalid("DEFAULT", "the option picked when nobody chooses, such as DEFAULT=Kid, or for PICK=ANY a list of them, such as DEFAULT=[Front,Back]");
+    }
+    if (diagnostics.length > initialDiagnostics) return null;
+    return { kind: "group", name: name!, ...labelled, pick: pick as GroupDefinition["pick"], ...(defaults ? { defaults } : {}), location };
+  }
 
   if (keyword === "GRID") {
     missing("LINES_X");
@@ -1211,6 +1283,7 @@ function parseVersion(line: string, lineNumber: number, diagnostics: Diagnostic[
 export function parsePlan(source: string): ParseResult {
   const diagnostics: Diagnostic[] = [];
   const definitions: Definition[] = [];
+  const groups: GroupDefinition[] = [];
   const lines = source.replace(/^\uFEFF/, "").split(/\r?\n/);
   let version: VersionDeclaration | undefined;
   // The line of the first VERSION, valid or not, so a second one is reported once as a duplicate.
@@ -1235,8 +1308,10 @@ export function parsePlan(source: string): ParseResult {
       return;
     }
     content ??= lineNumber;
-    const definition = parseDefinition(line, lineNumber, diagnostics);
-    if (definition) definitions.push(definition);
+    const tag: OptionTag = {};
+    const definition = parseDefinition(line, lineNumber, diagnostics, tag);
+    if (definition?.kind === "group") groups.push(definition);
+    else if (definition) definitions.push(Object.assign(definition, tag));
   });
   if (versionLine === undefined && content !== undefined) {
     diagnostics.unshift({
@@ -1246,6 +1321,6 @@ export function parsePlan(source: string): ParseResult {
       location: { line: content, column: 1 }
     });
   }
-  const document: PlanDocument = { ...(version ? { version } : {}), definitions };
+  const document: PlanDocument = { ...(version ? { version } : {}), definitions, ...(groups.length > 0 ? { groups } : {}) };
   return { document, diagnostics };
 }
