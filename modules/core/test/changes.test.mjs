@@ -239,3 +239,24 @@ test("--changes and --option work together: the option may be one the changeset 
   assert.equal(unknown.status, 2);
   assert.match(unknown.stderr, /--option needs one of the plan's options: .*Dishwasher/);
 });
+
+test("a DELETE or REPLACE with no command, or a bare word after it, says how to write it, at that word", () => {
+  const bare = apply(CORE_EXAMPLE, "DELETE");
+  assert.deepEqual(codes(bare), ["CHANGE_SYNTAX@1"]);
+  assert.match(bare.diagnostics[0].message, /^DELETE needs the command of the line to delete, then parameters that pick it out, such as DELETE SOFA IN=Living/);
+  assert.match(apply(CORE_EXAMPLE, "REPLACE").diagnostics[0].message, /^REPLACE needs the command of the line to replace/);
+  const word = apply(CORE_EXAMPLE, "DELETE BED Bedroom");
+  assert.deepEqual(word.diagnostics.map(({ code, location }) => [code, location]), [["CHANGE_SYNTAX", { line: 1, column: 12 }]]);
+  assert.match(word.diagnostics[0].message, /^DELETE takes one command, then the parameters that pick out its line: write Bedroom as KEY=value, as in DELETE BED NAME=Bedroom\./);
+  assert.equal(word.source, undefined);
+});
+
+test("on a DELETE, the parameters after INFER are left out, and a parameter given twice is an error", () => {
+  // INFER's values are what the compiler worked out: they do not pick a line out.
+  assert.deepEqual(apply(CORE_EXAMPLE, "DELETE BED IN=Bedroom INFER DEPTH=1m AREA=99sqm").removed, [16]);
+  assert.deepEqual(apply(CORE_EXAMPLE, "DELETE BED IN=Bedroom INFER IN=Living").removed, [16]);
+  const twice = apply(CORE_EXAMPLE, "DELETE BED IN=Bedroom IN=Living");
+  assert.deepEqual(twice.diagnostics.map(({ code, location }) => [code, location]), [["DUPLICATE_PARAMETER", { line: 1, column: 23 }]]);
+  assert.equal(twice.source, undefined);
+  assert.deepEqual(codes(apply(CORE_EXAMPLE, "DELETE BED IN=")), ["EXPECTED_VALUE@1"]);
+});
