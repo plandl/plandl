@@ -1,6 +1,6 @@
 import { resolvePlan } from "@plandl/core/internal";
-import { highlightPlandl, orientSource, parsePlan, placementOptions } from "@plandl/core/internal";
-import type { FoundPlan, PlanFinder } from "@plandl/core/internal";
+import { applyChanges, highlightPlandl, orientSource, parsePlan, placementOptions } from "@plandl/core/internal";
+import type { ChangesResult, FoundPlan, PlanFinder } from "@plandl/core/internal";
 import type { PlanDocument, ResolvedPlan, Units } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 import type { GridLabels } from "@plandl/svg";
@@ -67,6 +67,11 @@ export interface ViewerHandle extends PlanViewHandle {
   readonly element: HTMLElement;
   /** Shows another plan (and the plans it places) in the same viewer, keeping the view where it can. */
   setSource(source: string, placed?: PlacedPlans): void;
+  /**
+   * Applies a changeset (DELETE, REPLACE and APPEND lines) to the plan shown and shows the changed plan. When the
+   * changeset has errors, the plan stays as it is and the result has no source.
+   */
+  applyChanges(changes: string): ChangesResult;
   /** Takes the viewer off the element and out of the page's shared toggles, and lets the 3D view go. */
   destroy(): void;
 }
@@ -340,6 +345,11 @@ export function mountViewer(element: HTMLElement, options: ViewerOptions = {}): 
       else delete element.dataset.placed;
       render();
       if (options.onViewChange) changed();
+    },
+    applyChanges(changes) {
+      const result = applyChanges(element.dataset.source ?? "", changes);
+      if (result.source !== undefined) handle.setSource(result.source, element.dataset.placed ? JSON.parse(element.dataset.placed) as PlacedPlans : undefined);
+      return result;
     },
     destroy() {
       clearTimeout(quiet);

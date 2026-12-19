@@ -1230,6 +1230,54 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   };
 }
 
+/** One line as a plan line: its definition, or null with the line's errors in diagnostics. For changesets (changes.ts). */
+export function parseLine(line: string, lineNumber: number, diagnostics: Diagnostic[]): Definition | GroupDefinition | null {
+  return parseDefinition(line, lineNumber, diagnostics);
+}
+
+/** A line read loosely, without its command's rules: the bare words before the first KEY=, and its written parameters. */
+export interface LineWords {
+  words: Array<{ text: string; column: number }>;
+  fields: Record<string, ParameterValue>;
+}
+
+/**
+ * Reads a line as words and KEY=value parameters, for changesets (changes.ts): DELETE SOFA IN=Bedroom is the words
+ * DELETE and SOFA and the parameter IN. Parameters after INFER are left out. Undefined, with errors in diagnostics, when
+ * the line does not read; a blank or comment line has no words.
+ */
+export function readLineWords(line: string, lineNumber: number, diagnostics: Diagnostic[]): LineWords | undefined {
+  const initial = diagnostics.length;
+  const parser = new LineParser(tokenize(line, lineNumber, diagnostics), lineNumber, diagnostics);
+  const words: LineWords["words"] = [];
+  // A leading INFER (INFER DOOR ...) is a word; INFER after the command starts the inferred parameters.
+  while (parser.peekToken().type === "identifier" && parser.peekToken(1).text !== "=" && (words.length === 0 || !parser.peek("INFER"))) {
+    const token = parser.take();
+    words.push({ text: token.text, column: token.column });
+  }
+  const fields: LineWords["fields"] = {};
+  let infer = false;
+  while (parser.peekToken().type !== "eof") {
+    if (parser.peek("INFER") && parser.peekToken(1).text !== "=") {
+      parser.take();
+      infer = true;
+      continue;
+    }
+    const fieldToken = parser.peekToken();
+    const field = parser.identifier("parameter name");
+    if (!field || !parser.expect("=")) return undefined;
+    const value = parser.value();
+    if (value === null) return undefined;
+    if (infer) continue;
+    if (fields[field] !== undefined) {
+      parser.error("DUPLICATE_PARAMETER", `Duplicate parameter ${field}.`, fieldToken);
+      return undefined;
+    }
+    fields[field] = value;
+  }
+  return diagnostics.length > initial ? undefined : { words, fields };
+}
+
 const VERSION_LINE = /^\s*VERSION(?=[\s#]|$)/;
 
 function supportedList(): string {

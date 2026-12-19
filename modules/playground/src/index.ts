@@ -1,5 +1,5 @@
 import { countAdvice, issuesOf, resolvePlan } from "@plandl/core/internal";
-import { highlightPlandl, orientSource, parsePlan } from "@plandl/core/internal";
+import { applyChanges, highlightPlandl, isChangeset, orientSource, parsePlan } from "@plandl/core/internal";
 import { parseGridLabels, renderSvg } from "@plandl/svg";
 import type { Diagnostic, PlanDocument, ResolvedPlan } from "@plandl/core/internal";
 import { connectOptionsMenu, connectUnitsButtons, createControls, gridPreference, isDefaultSelection, issuesPreference, onUnitsChange, PlanStage, planControls, selectionFor, setGridPreference, setIssuesPreference, showUnits, syncStoreyPicker, toggledSelection, unitsPreference } from "@plandl/viewer/internal";
@@ -55,17 +55,40 @@ if (editor && preview && status && diagnostics) {
     }
     const turned = orientSource(editor.value, quarterTurns, mirror);
     if (turned === editor.value) return;
-    // Replace the text as an edit, so the browser's undo takes the turn back. In full screen the editor is out of sight:
-    // the focus and the page under it stay where they were.
+    replaceText(turned);
+  };
+  // Replace the whole text as an edit, so the browser's undo takes it back. In full screen the editor is out of sight:
+  // the focus and the page under it stay where they were.
+  const replaceText = (text: string): void => {
     const full = stage?.fullscreen === true;
     const back = document.activeElement;
     editor.focus({ preventScroll: full });
     editor.select();
-    if (!document.execCommand("insertText", false, turned)) editor.value = turned;
+    replacing = true;
+    if (!document.execCommand("insertText", false, text)) editor.value = text;
+    replacing = false;
     paint();
     update();
     if (full && back instanceof HTMLElement) back.focus({ preventScroll: true });
   };
+  // Pasting a changeset (DELETE, REPLACE and APPEND lines, as an agent writes them) applies it to the whole plan,
+  // instead of putting its lines where the cursor is. A changeset that does not apply changes nothing and says why.
+  editor.addEventListener("paste", (event) => {
+    const pasted = event.clipboardData?.getData("text/plain") ?? "";
+    if (!isChangeset(pasted)) return;
+    event.preventDefault();
+    const result = applyChanges(editor.value, pasted);
+    if (result.source === undefined) {
+      const first = result.diagnostics.find((diagnostic) => diagnostic.severity === "error");
+      status.textContent = `The pasted changes were not applied${first ? `: line ${first.location?.line ?? 1} of them: ${first.message}` : "."}`;
+      status.dataset.state = "error";
+      return;
+    }
+    const removed = result.removed.length;
+    const added = result.added.length;
+    note = `Changes applied: ${removed} ${removed === 1 ? "line" : "lines"} removed, ${added} added`;
+    replaceText(result.source);
+  });
 
   // The options the reader picked in the Options menu, or undefined for the plan's defaults; and the plan as last drawn.
   let wanted: string[] | undefined;
@@ -76,6 +99,9 @@ if (editor && preview && status && diagnostics) {
     update();
   }) : undefined;
 
+  // What the last action did, said before the plan's status until the next edit: "Changes applied: ...".
+  let note = "";
+  let replacing = false;
   const update = () => {
     const parsed = parsePlan(editor.value);
     // With the plan's default options, it is checked as plandl check does, in every option; with others picked, as
@@ -93,7 +119,7 @@ if (editor && preview && status && diagnostics) {
     const errors = plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
 
     if (errors.length > 0) {
-      status.textContent = `${errors.length} ${errors.length === 1 ? "issue" : "issues"} — showing the last valid plan`;
+      status.textContent = `${note ? `${note} · ` : ""}${errors.length} ${errors.length === 1 ? "issue" : "issues"} — showing the last valid plan`;
       status.dataset.state = "error";
       issueList.showErrors(errors);
       return;
@@ -112,6 +138,7 @@ if (editor && preview && status && diagnostics) {
     const advised = adviceCount > 0 ? ` · ${countAdvice(adviceCount)}` : "";
     status.textContent = `Valid · ${storeys}${plan.rooms.length} rooms · ${warningCount === 0 ? "no warnings" : `${warningCount} ${warningCount === 1 ? "warning" : "warnings"}`}${advised}`;
     status.dataset.state = warningCount > 0 ? "warning" : adviceCount > 0 ? "advice" : "valid";
+    if (note) status.textContent = `${note} · ${status.textContent}`;
     issueList.showWarnings(warnings, marked);
   };
 
@@ -125,6 +152,7 @@ if (editor && preview && status && diagnostics) {
   };
 
   editor.addEventListener("input", () => {
+    if (!replacing) note = "";
     paint();
     schedule();
   });

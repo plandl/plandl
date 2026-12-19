@@ -571,10 +571,42 @@ For a house with several storeys, plan the ground storey first, place the STAIR 
 then write the upper STOREY over the rooms below, starting with a landing at the head of the stair.
 Every diagnostic names its line and says what to change, with numbers. Fix errors first.`,
 
+  changes: `CHANGESETS
+To change a plan, write only the change: a changeset of DELETE, REPLACE and APPEND lines, applied with plandl apply
+<file> <changes>, or with --changes <changes> on check, png and the other commands. It picks lines by what they say,
+never by their number. Write a changeset instead of the whole plan again when a few lines change.
+DELETE <command> [IN=name] [KEY=value ...]
+- Removes the one line with that command whose parameters have these values. IN=name keeps to the lines of a storey,
+  or to those about a room: its own line, lines naming it or one of its walls (Name_SIDE), and the rooms it merges.
+  Lengths match in any unit (650mm or 0.65m), BETWEEN in either order. It must pick out exactly one line: add
+  parameters until it does, or copy the whole line after DELETE.
+- DELETE SOFA IN=Living, DELETE DOOR BETWEEN=[Hall,Bath], DELETE WINDOW WALL=Bedroom_TOP OFFSET=2.75m.
+- DELETE STOREY removes the storey and every line on it. Deleting a room keeps the lines that name it: delete or
+  change them too.
+REPLACE <command> [IN=name] [KEY=value ...]
+- Picks out a line as DELETE does and puts the plan lines after it in its place, up to the next DELETE, REPLACE or
+  APPEND. To change a parameter, write the whole new line.
+APPEND [IN=name]
+- Adds the plan lines after it at the end of a storey, or after the last line about a room.
+A plan line with no APPEND above it goes after the last line about the room it names (in WALL, BETWEEN or MERGE), on
+that room's storey. A line that names no room goes at the end of the plan; with several storeys, write APPEND
+IN=<storey> above it. Lines starting with # are comments. The changes all apply or none does: an error names the
+changeset's line and what to write. The changed plan is checked as any plan is, its diagnostics at the plan's lines,
+or at the changeset's for the lines it added. For example:
+# Two armchairs for the sofa, a wider bathroom door and a window in the bathroom.
+DELETE SOFA IN=Living
+ARMCHAIR WALL=Living_LEFT OFFSET=200mm WIDTH=800mm
+ARMCHAIR WALL=Living_LEFT OFFSET=1.2m WIDTH=800mm
+REPLACE DOOR BETWEEN=[Hall,Bath]
+DOOR BETWEEN=[Hall,Bath] WIDTH=900mm
+APPEND IN=Bath
+WINDOW WALL=Bath_BOTTOM OFFSET=600mm WIDTH=600mm`,
+
   commands: `COMMANDS
 Run them with npx -y plandl <command> (Node.js 18 or newer), or install the plandl npm package.
 plandl check <file> [--json] [--strict] [--quiet] [--units metric|us]   (lint is the same command; exit 0 valid, 1 errors or --strict warnings, 2 bad arguments)
 plandl infer <file> [--write | -o file]
+plandl apply <file> <changes> [--write | -o file] [--force]   (applies a changeset, - reads it from stdin, and prints the changed plan; refuses a changed plan with errors unless --force)
 plandl compile <file> [--output file.svg] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (storeys side by side unless --storey; --units us labels areas in ft² and lengths in feet and inches)
 plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (writes <file>.png, 1600px wide by default)
 plandl publish <file> [--force] [--json]   (stores the plan on plandl.com and prints its editor link, https://plandl.com/edit#<id>; anyone with the link can read it; refuses a plan with errors unless --force)
@@ -584,6 +616,7 @@ plandl defaults [--json]   (the default wall thicknesses)
 plandl spec [<section> | --section <section>] [--main | --addons | --all]   (the core: the syntax, every line, the essentials and the workflow, then an index of sections; a section by its id; --main the main specification, the whole language, then this whole guide; --addons the index of the add-on specification, with --all all of it; --all everything)
 plandl guide [<section> | --section <section>] [--all]   (this guide's introduction and the index of its sections; a section, as plandl spec <section>; --all this whole guide)
 plandl version   (the CLI version and the spec version it reads)
+- --changes <changes> on any command that reads a plan applies that changeset to it first (section changes).
 - --grid draws the grid lines with the distances between them, along the top and down the left, and the overall
   size of the house, outer wall to outer wall (OUTER_DIMENSIONS).
   --grid-labels numbers draws them with their indices instead, the numbers X=[..] and Y=[..] use, and a GRIDLINE's NAME. --clearances shades
@@ -936,6 +969,8 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [], [], ["options"]),
   section("workflow", "Workflow", "the steps from a brief to a checked plan (in the core)",
     [], [GUIDE.workflow]),
+  section("changes", "Changing a plan", "changesets: DELETE, REPLACE and APPEND lines that change a plan without writing it again",
+    [], [GUIDE.changes]),
   section("commands", "Commands", "every plandl command and option",
     [], [GUIDE.commands]),
   section("inference", "Inference", "what plandl infer writes after INFER, and how areas are counted",

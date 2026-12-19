@@ -74,6 +74,7 @@ node modules/cli/dist/cli.js compile examples/open-plan.plandl -o open-plan.svg 
 node modules/cli/dist/cli.js compile examples/two-storey.plandl -o upper.svg --storey Upper
 node modules/cli/dist/cli.js compile examples/three-bedroom-house.plandl -o clearances.svg --clearances
 node modules/cli/dist/cli.js png examples/three-bedroom-house.plandl -o three-bedroom-house.png
+printf 'DELETE SOFA IN=Living\n' | node modules/cli/dist/cli.js apply examples/storeys.plandl -
 ```
 
 Other commands:
@@ -313,7 +314,7 @@ A door on an inner wall generates a mirrored definition for the adjoining room. 
 - `modules/core` — [`@plandl/core`](https://www.npmjs.com/package/@plandl/core): the line-oriented parser and the PlanDL syntax highlighter the playground and the site's code blocks use, defaults, grid and room resolver, inference, normalized model, validation, the relational checks, and each storey's roof outline with its weighted straight skeleton.
 - `modules/renderer` — [`@plandl/svg`](https://www.npmjs.com/package/@plandl/svg): deterministic SVG renderer and furniture symbols, and PNGs (`src/png.ts`, with the Roboto subset in `fonts/`).
 - `modules/renderer-3d` — [`@plandl/3d`](https://www.npmjs.com/package/@plandl/3d): the 3D view: a scene of solids built from the resolved plan, the roofs a plan's `ROOF` lines ask for, built on core's roof outlines, a three.js viewer with a sky and grass, the sun's position (NOAA's equations) and the sunlit floor through windows, lamps after sunset, doors that open, fires that light, chimney stacks over the roof, and walking through the house at eye height.
-- `modules/cli` — `check` (`lint`), `infer`, `orient`, `compile`, `png`, `publish`, `describe`, `hash`, `defaults`, `spec`, and `version` commands, and finding placed plans by hash (`src/library.ts`).
+- `modules/cli` — `check` (`lint`), `infer`, `apply` (changesets), `orient`, `compile`, `png`, `publish`, `describe`, `hash`, `defaults`, `spec`, and `version` commands, and finding placed plans by hash (`src/library.ts`).
 - `modules/viewer` — [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer): the plan viewer on the site and plandl.com, with one bar of controls for 2D, 3D, Outside and Walk, the sun, the storeys, a plan's options and full screen; `mountViewer`, a `<plandl-viewer>` element, and `plandl-viewer.js` for a script tag.
 - `modules/playground` — the live browser editor used on the documentation front page.
 - `examples` — the example plans the site shows: houses from a small open plan to the three-bedroom house and the sauna, pool and garage, a two-storey house, a bungalow over a basement with window wells, a three-storey house with a chimney and vent channels through its floors, stair, shower and table shapes, diagonal walls, a carport, a veranda and pavilion under `ROOF OVER`, a terrace under the house's roof with `ROOF COVERS`, a plot with three houses (`site-three-houses.plandl`, whose houses are in `site-three-houses/` and placed by hash), and a house with options (`options.plandl`). Each checks with `--strict`. `step-by-step/` is the tutorial, one plan per step.
