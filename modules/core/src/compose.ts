@@ -1,6 +1,6 @@
 import type { Diagnostic, SocketDefinition, ResolvedPlan, SourceLocation } from "./types.js";
 
-// Composition: a plot spec plugs building plans into its sockets. A SOCKET line names a plan by its hash (its
+// Composition: a plot spec plugs building plans into its sockets. A BUILDING line names a plan by its hash (its
 // plandl.com id), and the caller (the CLI) finds that plan and resolves it, mirrored and turned, through
 // ResolveOptions.placed: core never reads files or the network, so it stays synchronous and deterministic. plot.ts puts
 // each plan in its socket and checks it against the plot and the other sockets.
@@ -22,7 +22,7 @@ export type PlacedPlanResult =
       diagnostics: Diagnostic[];
       /** Its PLOT line, when it is a plot spec itself, which no socket can take. */
       nested?: SourceLocation;
-      /** The placed plan mirrored and turned as the SOCKET line says. Present when it has no errors and is not nested. */
+      /** The placed plan mirrored and turned as the BUILDING line says. Present when it has no errors and is not nested. */
       plan?: ResolvedPlan;
     }
   | {

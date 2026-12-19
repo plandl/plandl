@@ -28,7 +28,7 @@ const MAIN_ROOM_TYPES = except(ROOM_TYPES, ADDON_ROOM_TYPES);
 
 // What only the add-ons have. A new command, parameter or type is missing from the main specification until it is
 // written there or added to the add-ons (and, for a command or a parameter, here).
-const ADDON_COMMANDS = ["ROOF", "PLOT", "FENCE", "GATE", "SOCKET", "CARPORT", "PATH", "CHIMNEY", "VENT", "GROUP", ...ADDON_FURNITURE];
+const ADDON_COMMANDS = ["ROOF", "PLOT", "FENCE", "GATE", "BUILDING", "CARPORT", "PATH", "CHIMNEY", "VENT", "GROUP", ...ADDON_FURNITURE];
 const ADDON_PARAMETERS = ["ANCHOR", "BASEMENT", "BEYOND", "DECK", "DOWN", "EDGE", "ENTRANCE", "ENTRANCE_OFFSET", "FENCE", "GABLES", "HASH", "OVER", "COVERS", "PITCH", "POINTS", "ROTATE", "STEPS", "SURROUND", "TO", "OPTION", "GROUP", "PICK"];
 const ADDON_TYPES = [...ADDON_ROOM_TYPES, ...ADDON_DOOR_TYPES, ...TERRACE_TYPES, ...ROOF_TYPES, ...TREE_TYPES, ...BUSH_TYPES];
 

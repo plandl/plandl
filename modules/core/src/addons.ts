@@ -57,7 +57,7 @@ import { BEYOND_TYPES, BUSH_TYPES, FENCE_TYPES, TREE_TYPES, type DOOR_TYPES, typ
 // leaves its types out of the main specification's lists. To add one, add an entry here, give its warnings its id in
 // WARNINGS (analyze.ts), and name it in a section of SPEC_SECTIONS (spec.ts).
 
-export type AddonId = "basements" | "roofs" | "coveredTerraces" | "fireplaces" | "cars" | "plots" | "sockets" | "options";
+export type AddonId = "basements" | "roofs" | "coveredTerraces" | "fireplaces" | "cars" | "plots" | "buildings" | "options";
 
 export interface Addon {
   readonly heading: string;
@@ -240,7 +240,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     ],
     text: `- ROOM ... TYPE=GARAGE is a garage: a room with walls, built into the house, where a CAR parks, entered by a garage
   door. It needs at least ${GARAGE_MIN_SIZE.narrow / 1000} x ${GARAGE_MIN_SIZE.long / 1000}m inside for one car (ROOM_TOO_SMALL) and a garage door to the outside (GARAGE_NO_DOOR).
-  A carport is no part of a building: it stands on the plot, a CARPORT line of the plot spec (see SOCKETS).
+  A carport is no part of a building: it stands on the plot, a CARPORT line of the plot spec (see BUILDINGS, CARPORTS AND POOLS).
 - DOOR ... TYPE=SECTIONAL|ROLLER|TILT is a garage door. It opens overhead, so it has no HINGE, OPENING or swing:
   drawings show the shut door on the inside face and, dashed, where it lies open. A car may stand in its landing. It is
   at least ${GARAGE_DOOR_MIN_WIDTH}mm wide for one car, 4800mm for two (GARAGE_DOOR_TOO_NARROW), and joins a GARAGE to the
@@ -264,7 +264,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
       `PLOT NAME=name [LABEL="text"] POINTS=[(x,y),(x,y),(x,y),...] [FENCE=${FENCE_TYPES.join("|")}] [BEYOND=${BEYOND_TYPES.join("|")}]`,
       `FENCE EDGE=n [TYPE=${FENCE_TYPES.join("|")}] [BEYOND=${BEYOND_TYPES.join("|")}]`,
       "GATE NAME=name EDGE=n [WIDTH=length] [OFFSET=length]",
-      "PATH [NAME=name] FROM=GateOrSocket TO=GateOrSocket [WIDTH=length]",
+      "PATH [NAME=name] FROM=GateOrBuilding TO=GateOrBuilding [WIDTH=length]",
       `TREE AT=(x,y) WIDTH=length [TYPE=${TREE_TYPES.join("|")}]   (round: no DEPTH)`,
       `BUSH AT=(x,y)|WALL=Where OFFSET=length [PADDING=length] WIDTH=length [TYPE=${BUSH_TYPES.join("|")}]`,
       "FLOWERS AT=(x,y)|WALL=Where OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length]",
@@ -272,7 +272,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
       "BARBECUE WALL=TerraceName_SIDE OFFSET=length [PADDING=length] WIDTH=length [DEPTH=length] [CLEARANCE=length]   (in a building, on a terrace)"
     ],
     text: `- A plot spec is a file of its own, apart from the buildings: the land, its fence and gates, the paths across it,
-  its trees, plants and garden furniture, and the SOCKETs the buildings plug into (see SOCKETS). It starts with its
+  its trees, plants and garden furniture, and the BUILDING lines that place the buildings on it (see BUILDINGS, CARPORTS AND POOLS). It starts with its
   PLOT line, after VERSION, and has no GRID: it is measured in metres from the plot's origin, its bottom left. A
   building plan (a file that starts with GRID) holds the building alone, with its terraces, balconies and porches;
   a plot's lines in it, or a building's in a plot spec, are errors that say which file each belongs in.
@@ -289,31 +289,31 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   FOREST, or NEIGHBOUR (a neighbour's garden). Drawings show it as a ${3}m band outside the edge. A gate opens onto a road
   or footpath where the plot meets one (PLOT_NO_STREET_GATE), and a drive comes from a road.
 - GATE stands in the fence of edge EDGE, where the PATH from it comes out of the fence: the compiler places it, on
-  that edge, where its paths to the sockets are shortest with fewest turns, and moves it when a building in a socket
+  that edge, where its paths to the buildings are shortest with fewest turns, and moves it when a building
   brings its door elsewhere. WIDTH is its widest path's by default. A gate with no path is GATE_NO_PATH. OFFSET fixes it
   instead, that far along the edge from its first corner (GATE_OUTSIDE_FENCE past its end, GATE_OVERLAP on another
   gate). A fence needs a gate (PLOT_NO_GATE). Drawings show the fence with posts every ${FENCE_POST_SPACING / 1000}m and each gate open into
   the plot, two leaves above 1.5m.
     GATE NAME=Front EDGE=1 WIDTH=1m
     GATE NAME=Back EDGE=3 OFFSET=6m WIDTH=1m
-- PATH is a paved path or drive from a named gate or socket to another (UNKNOWN_PATH_END), WIDTH across (${1.2}m by
+- PATH is a paved path or drive from a named gate or building to another (UNKNOWN_PATH_END), WIDTH across (${1.2}m by
   default; a drive to a carport ${DRIVEWAY_GATE_MIN_WIDTH / 1000}m). It has no shape of its own: the compiler routes it, along X and Y round the
-  sockets, the trees' trunks and what stands on the land, inside the fence, the shortest way with few turns, square
-  out of the gate and into the socket's entrance. Plug in another house with its door elsewhere, and the path goes to
+  buildings, the trees' trunks and what stands on the land, inside the fence, the shortest way with few turns, square
+  out of the gate and into the building's entrance. Plug in another house with its door elsewhere, and the path goes to
   the new door. No way through is PATH_NO_ROUTE. A path is at least ${WALKWAY_MIN_WIDTH}mm wide (PATH_TOO_NARROW) and
   has nothing standing on it (PATH_BLOCKED). Every building, carport and pool is reached by paths from a gate
-  (SOCKET_NO_PATH). Names are unique across the plot, its gates, sockets and paths (DUPLICATE_NAME).
+  (BUILDING_NO_PATH). Names are unique across the plot, its gates, buildings, carports, pools and paths (DUPLICATE_NAME).
     PATH NAME=Walk FROM=Front TO=House WIDTH=1.2m
     PATH FROM=House TO=Sauna WIDTH=1m
-- TREE stands where it grows, AT the middle of its trunk: a fixed point the sockets keep off (SOCKET_ON_TREE). WIDTH
+- TREE stands where it grows, AT the middle of its trunk: a fixed point the buildings keep off (BUILDING_ON_TREE). WIDTH
   is how far its crown spreads; only its ${TREE_TRUNK}mm trunk stands on the ground.
     TREE AT=(5m,20m) WIDTH=6m TYPE=CONIFER
 - BUSH, FLOWERS and garden furniture (${outdoorFurniture}) stand AT a point, the middle of the piece, or along
   something, with WALL, OFFSET along it and PADDING out from it, as furniture stands along a wall:
     WALL=EDGE2          the fence of edge 2: OFFSET from its first corner, PADDING into the plot;
-    WALL=House_LEFT     a side of a socket: OFFSET from its bottom or left end, PADDING away from it; it moves with the socket;
+    WALL=House_LEFT     a side of a building, carport or pool: OFFSET from its bottom or left end, PADDING away from it; it moves with it;
     WALL=Walk_LEFT      a side of a named path, LEFT or RIGHT walking it from FROM to TO: OFFSET along it, PADDING out from its edge.
-  Each stands inside the fence (OUTSIDE_PLOT), off the sockets (ON_SOCKET) and within what it stands along
+  Each stands inside the fence (OUTSIDE_PLOT), off the buildings, carports and pools (ON_BUILDING) and within what it stands along
   (FURNITURE_OUTSIDE_WALL, UNKNOWN_FURNITURE_WALL).
     BUSH WALL=Walk_LEFT OFFSET=1m WIDTH=1m TYPE=FLOWERING
     FLOWERS WALL=EDGE4 OFFSET=2m PADDING=300mm WIDTH=4m DEPTH=1m
@@ -329,54 +329,54 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   CLEARANCE_INTO_WALL, which says the PADDING to give it; on the terrace it stands ${BARBECUE_HOUSE_DISTANCE}mm from the outer walls
   (BARBECUE_NEAR_HOUSE).
     BARBECUE WALL=Patio_BOTTOM OFFSET=1m PADDING=3m WIDTH=1.4m
-- check prints each socket, where it stands, what is plugged in and its way in, then the plot's area and the garden's,
-  what the sockets, their surrounds and the paths leave. A plot spec cannot be turned (plandl orient): its corners are
+- check prints each building, carport and pool, where it stands, what is plugged in and its way in, then the plot's area and the garden's,
+  what the buildings, their surrounds and the paths leave. A plot spec cannot be turned (plandl orient): its corners are
   the land's.
-- A changeset (section changes) changes a plot spec as it does a plan. IN= names the plot or a socket, carport, pool,
+- A changeset (section changes) changes a plot spec as it does a plan. IN= names the plot or a building, carport, pool,
   path or gate, and keeps to the lines about it: its own, a PATH to or from it, a line placed FROM its corner, a plant
   along its side; a fence edge (FENCE EDGE=3, WALL=EDGE3) is the plot's. A point matches in any unit: DELETE TREE
   AT=(4000mm,20m) picks TREE AT=(4m,20m). A line added without APPEND goes after the last line about what its WALL,
-  FROM or TO names, else at the end; APPEND IN=<the plot> adds at the end. --changes and --socket go together.
-    REPLACE SOCKET NAME=House
-    SOCKET NAME=House SIZE=[10m,10m] AT=(9m,6m) HASH=CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W
+  FROM or TO names, else at the end; APPEND IN=<the plot> adds at the end. --changes and --building go together.
+    REPLACE BUILDING NAME=House
+    BUILDING NAME=House SIZE=[10m,10m] AT=(9m,6m) HASH=CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W
     APPEND IN=House
     BUSH WALL=House_LEFT OFFSET=1m PADDING=500mm WIDTH=1m`,
     furniture: ["TREE", "BUSH", "FLOWERS", "BARBECUE"],
     sources: [`Plots: ${PLOT_SOURCE}`, `Gardens: ${GARDEN_SOURCE}`]
   },
 
-  sockets: {
-    heading: "SOCKETS: BUILDINGS, CARPORTS AND POOLS ON A PLOT",
+  buildings: {
+    heading: "BUILDINGS, CARPORTS AND POOLS ON A PLOT",
     lines: [
-      `SOCKET NAME=name [LABEL="text"] SIZE=[length,length] AT=(x,y) [FROM=Socket_CORNER] [ANCHOR=BOTTOM_LEFT|BOTTOM_RIGHT|TOP_LEFT|TOP_RIGHT] [ENTRANCE=BOTTOM|TOP|LEFT|RIGHT] [ENTRANCE_OFFSET=length] [SURROUND=length] [HASH=plan_id] [ROTATE=0|90|180|270] [MIRROR=TRUE] [INFER OUTER_DIMENSIONS=[length,length] AREA=area]`,
+      `BUILDING NAME=name [LABEL="text"] SIZE=[length,length] AT=(x,y) [FROM=Name_CORNER] [ANCHOR=BOTTOM_LEFT|BOTTOM_RIGHT|TOP_LEFT|TOP_RIGHT] [ENTRANCE=BOTTOM|TOP|LEFT|RIGHT] [ENTRANCE_OFFSET=length] [SURROUND=length] [HASH=plan_id] [ROTATE=0|90|180|270] [MIRROR=TRUE] [INFER OUTER_DIMENSIONS=[length,length] AREA=area]`,
       "CARPORT NAME=name SIZE=[length,length] AT=(x,y) [FROM=...] [ANCHOR=...] [ENTRANCE=SIDE] [SURROUND=length]",
       "POOL NAME=name SIZE=[length,length] AT=(x,y) [FROM=...] [ANCHOR=...] [ENTRANCE=SIDE] [SURROUND=length] [STEPS=START|END] [DECK=length]"
     ],
-    text: `- A SOCKET is a place on the plot a building plugs into: a house, a shed, a sauna, a garage. SIZE is its width (X)
-  and depth (Y) while nothing is plugged in; HASH names the building, a plan of its own, by its plandl.com id, which
-  plandl hash <file> prints. Plugged in, the socket takes the building's size, its outer walls and terraces, and its
+    text: `- A BUILDING is a building on the plot: a house, a shed, a sauna, a garage. HASH names its plan, a file of its own, by
+  its plandl.com id, which plandl hash <file> prints. SIZE is its width (X) and depth (Y) until a plan is found for
+  it. With its plan, the BUILDING takes the plan's size, its outer walls and terraces, and its
   front door: the door to the outside from a hall first, a garage door last. ENTRANCE (the side, BOTTOM by default) and
-  ENTRANCE_OFFSET (along it from its bottom or left end, the middle by default) stand in for the door while it is empty.
-    SOCKET NAME=House SIZE=[10m,10m] AT=(8m,6m) ENTRANCE=BOTTOM SURROUND=1m HASH=CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W
+  ENTRANCE_OFFSET (along it from its bottom or left end, the middle by default) stand in for the door while it has no plan.
+    BUILDING NAME=House SIZE=[10m,10m] AT=(8m,6m) ENTRANCE=BOTTOM SURROUND=1m HASH=CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W
 - AT places its ANCHOR corner (BOTTOM_LEFT by default): at a point of the plot, or, with FROM, that far from a corner of
-  another socket, so it moves when that one grows or shrinks. A socket placed FROM another is placed after it
-  (UNKNOWN_SOCKET, and SOCKET_CYCLE for two placed from each other).
-    SOCKET NAME=Sauna SIZE=[4m,3m] FROM=House_BOTTOM_RIGHT AT=(3m,0m) ENTRANCE=LEFT
-  Plug in an 11 x 9m house for the 10 x 10m socket and the sauna moves a metre right with its corner, and the path to
-  it follows. Its anchor corner's way matters: a socket placed FROM House_TOP_LEFT with ANCHOR=BOTTOM_LEFT sits on the
+  another building, carport or pool, so it moves when that one grows or shrinks. One placed FROM another is placed after it
+  (UNKNOWN_BUILDING, and BUILDING_CYCLE for two placed from each other).
+    BUILDING NAME=Sauna SIZE=[4m,3m] FROM=House_BOTTOM_RIGHT AT=(3m,0m) ENTRANCE=LEFT
+  Give House an 11 x 9m plan instead of its 10 x 10m SIZE and the sauna moves a metre right with its corner, and the path to
+  it follows. Its anchor corner's way matters: a building placed FROM House_TOP_LEFT with ANCHOR=BOTTOM_LEFT sits on the
   house's top side whatever its depth.
 - SURROUND is paving all round it, that wide: a path round the house.
-- Each stands on the plot (SOCKET_OUTSIDE_PLOT, which gives its corners past the fence), off the others
-  (SOCKET_OVERLAP, which says how far to move) and off the trees' trunks (SOCKET_ON_TREE).
+- Each stands on the plot (BUILDING_OUTSIDE_PLOT, which gives its corners past the fence), off the others
+  (BUILDING_OVERLAP, which says how far to move) and off the trees' trunks (BUILDING_ON_TREE).
 - The building is mirrored left to right (MIRROR=TRUE), then turned clockwise by ROTATE degrees, as plandl orient does,
-  before it is plugged in. A plot spec finds each building by its hash: in the .plandl files in its folder and the
+  before it is placed. A plot spec finds each building by its hash: in the .plandl files in its folder and the
   folders below, then in the plan cache (~/.cache/plandl/plans), then on plandl.com, checking every text against its
   hash; --offline skips plandl.com. Any edit to the building gives it a new hash: write the new one in HASH. plandl check
-  --socket House=house.plandl plugs a file into the socket House instead, to try a house on the plot before it is
-  saved. PLAN_NOT_FOUND says where it looked. A building's errors are one PLAN_INVALID error, and its warnings are
-  one warning, PLAN_WARNINGS, each quoting the first with its line; a plot spec in a socket is PLAN_NESTED.
-    plandl hash <file>...   (a building's id, for SOCKET HASH=...)
-- plandl infer writes a filled socket's OUTER_DIMENSIONS and AREA (net, all storeys).
+  --building House=house.plandl takes that file for the BUILDING named House instead, to try a house on the plot before
+  it is saved. PLAN_NOT_FOUND says where it looked. A building's errors are one PLAN_INVALID error, and its warnings are
+  one warning, PLAN_WARNINGS, each quoting the first with its line; a plot spec named in a BUILDING is PLAN_NESTED.
+    plandl hash <file>...   (a building's id, for BUILDING HASH=...)
+- plandl infer writes a BUILDING's OUTER_DIMENSIONS and AREA, from its plan, (net, all storeys).
 - CARPORT is a carport: a roof on ${CARPORT_POST}mm posts over SIZE, open on every side, where one car parks nose to the side away
   from ENTRANCE, the side it drives in from (BOTTOM by default). One car needs at least ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m
   (CARPORT_TOO_SMALL); no span between posts is over ${CARPORT_POST_SPACING / 1000}m, and ${CARPORT_MIN_ENTRY}mm stays clear between them to drive in
@@ -385,7 +385,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     CARPORT NAME=Cars SIZE=[3.5m,6m] AT=(26m,3m) ENTRANCE=BOTTOM
     PATH FROM=Drive TO=Cars
 - POOL is a swimming pool: SIZE is the water, and a deck DECK wide (${POOL_DECK}mm by default) is paved all round it.
-  STEPS=START|END draws entry steps across its left or right end; without STEPS it has a ladder. Its socket is the
+  STEPS=START|END draws entry steps across its left or right end; without STEPS it has a ladder. It takes up the
   water with its deck.
     POOL NAME=Pool SIZE=[8m,4m] FROM=House_TOP_LEFT AT=(0m,3m) STEPS=START`,
     furniture: ["POOL"],
@@ -425,11 +425,11 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   NAME, as a path to the carport and one to the garage may.
     GROUP NAME=Parking DEFAULT=Carport
     CARPORT NAME=Carport SIZE=[3.5m,6m] FROM=House_TOP_LEFT ANCHOR=TOP_RIGHT AT=(-1m,0m) OPTION=Carport GROUP=Parking
-    SOCKET NAME=Garage SIZE=[4.3m,7.2m] FROM=House_TOP_LEFT ANCHOR=TOP_RIGHT AT=(-1m,0m) HASH=... OPTION=Garage GROUP=Parking
+    BUILDING NAME=Garage SIZE=[4.3m,7.2m] FROM=House_TOP_LEFT ANCHOR=TOP_RIGHT AT=(-1m,0m) HASH=... OPTION=Garage GROUP=Parking
     PATH NAME=Drive FROM=Gate TO=Carport WIDTH=3m OPTION=Carport
     PATH NAME=Drive FROM=Gate TO=Garage WIDTH=3m OPTION=Garage
-  A building in a socket is plugged in as its own defaults pick its options; to offer its options on the plot, plug
-  each version into a socket of its own option.
+  A BUILDING takes its plan as the plan's own defaults pick its options; to offer those options on the plot, give
+  each version a BUILDING of its own option.
 - plandl check checks the plan as its defaults pick it, then once for each set of options a line names, with those
   picked and the rest as by default, so every line is checked. A problem only such a selection has begins "With
   option Kid picked:"; while the defaults have errors, only the other selections' errors are reported. plandl infer
