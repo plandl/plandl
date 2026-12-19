@@ -4,6 +4,9 @@ VERSION 1.0
 # GRID lists the lines after the one at 0. Each is absolute (3.6m), +X from the line before (+1.4m), or -X back from
 # the line after (-1.2m back from 4.2m is 3m). So the lines run X: 0, 3.6, 5, 8.4m and Y: 0, 3, 4.2, 7.2m.
 GRID LINES_X=[3.6m,+1.4m,8.4m] LINES_Y=[-1.2m,4.2m,+3m]
+# A line added later goes in a GRIDLINE, with a name, so that no index above changes: Closet is an X line 1.1m before
+# X line 3, at 7.3m. Lines below write its NAME where they would write an index.
+GRIDLINE NAME=Closet X=-1.1m FROM=3
 
 # X and Y are grid-line indices, not lengths: index 0 is the line at 0, so X=[0,1] runs from 0 to 3.6m.
 # X runs to the right and Y up the drawing, so Y=[2,3] is the top row.
@@ -12,7 +15,8 @@ GRID LINES_X=[3.6m,+1.4m,8.4m] LINES_Y=[-1.2m,4.2m,+3m]
 ROOM NAME=Bedroom TYPE=BEDROOM X=[0,1] Y=[0,2]
 ROOM NAME=Hall TYPE=CIRCULATION X=[1,2] Y=[0,2]
 ROOM NAME=Study TYPE=OFFICE X=[2,3] Y=[0,1]
-ROOM NAME=Store LABEL="Box room" TYPE=STORAGE X=[2,3] Y=[1,2]
+ROOM NAME=Store LABEL="Box room" TYPE=STORAGE X=[2,Closet] Y=[1,2]
+ROOM NAME=Linen TYPE=STORAGE X=[Closet,3] Y=[1,2]
 # A room may span several cells: the living room runs the whole width of the top row, across lines 1 and 2.
 ROOM NAME=Living LABEL="Living room" TYPE=LIVING X=[0,3] Y=[2,3]
 
@@ -21,6 +25,7 @@ DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=1m AT=CENTER
 DOOR BETWEEN=[Hall,Bedroom] WIDTH=800mm AT=END
 DOOR BETWEEN=[Hall,Study] WIDTH=800mm
 DOOR BETWEEN=[Hall,Store] WIDTH=800mm AT=CENTER
+DOOR BETWEEN=[Living,Linen] WIDTH=700mm AT=CENTER
 OPENING BETWEEN=[Hall,Living] WIDTH=1.2m AT=CENTER
 
 # A bedroom, a study and a living room each need a window in an outer wall.

@@ -12,7 +12,7 @@ One small plan per idea, its source commented to teach it. Start with the step-b
 
 <ul class="pd-examples">
 {{< plandl-example href="step-by-step/" plan="step-by-step/07-bedroom-furniture" title="Step by step" >}}Start here: one house built up in seven validated steps, a single room, a door, windows, a second room, its openings, and furniture, with the check after each.{{< /plandl-example >}}
-{{< plandl-example href="grid-and-rooms/" plan="grid-and-rooms" title="Grid and rooms" >}}Grid lines written absolute, +X or −X, rooms as rectangles of cells by line index, names and labels, room types, and the walls on the lines.{{< /plandl-example >}}
+{{< plandl-example href="grid-and-rooms/" plan="grid-and-rooms" title="Grid and rooms" >}}Grid lines written absolute, +X or −X, a named line added later, rooms as rectangles of cells by line index, names and labels, room types, and the walls on the lines.{{< /plandl-example >}}
 {{< plandl-example href="doors-and-openings/" plan="doors-and-openings" title="Doors and openings" >}}Doors between rooms and from outside, placed with SIDE and AT, hinged left or right, double, sliding and pocket doors, a WC door opening outward, and a doorway with no door.{{< /plandl-example >}}
 {{< plandl-example href="glass-doors/" plan="glass-doors" title="Glass doors" >}}A glass entrance in a glass wall up to the ceiling, glass double and pocket doors inside, a sliding patio door, and a balcony door beside a window.{{< /plandl-example >}}
 {{< plandl-example href="windows/" plan="windows" title="Windows" >}}A window with curtains, a tall pane behind a sofa, glass up to the ceiling with a pair of doors in it, and a glass door beside a window with a sill.{{< /plandl-example >}}
