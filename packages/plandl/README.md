@@ -44,7 +44,7 @@ BED WALL=Bedroom_TOP OFFSET=3m PADDING=50mm WIDTH=1.6m
 | `plandl check <file> [--json] [--strict] [--quiet] [--units us]` | Validate a plan and list warnings, then print a room table (in feet and inches and ft² with `--units us`). `lint` is the same command. |
 | `plandl png <file> [-o file.png] [--width px \| --scale n]` | Render a PNG (1600px wide by default) beside the plan. |
 | `plandl compile <file> [-o file.svg]` | Render deterministic SVG. |
-| `plandl publish <file> [--force] [--json]` | Store the plan on [plandl.com](https://plandl.com) and print its editor link. Anyone with the link can read it. Plans with errors are refused unless `--force`. |
+| `plandl publish <file> [--force] [--json] [--option name]` | Store the plan on [plandl.com](https://plandl.com) and print its editor link. Anyone with the link can read it. Plans with errors are refused unless `--force`. |
 | `plandl infer <file> [--write]` | Write computed sizes, areas and access back into the source. |
 | `plandl orient <file> --rotate 90 [--mirror]` | Turn or mirror the source. |
 | `plandl apply <file> <changes> [--write \| -o file] [--force]` | Apply a changeset, `DELETE`, `REPLACE` and `APPEND` lines that change the plan without writing it again, and print the changed plan, or write it. A changed plan with errors is not written unless `--force`. |
@@ -67,7 +67,8 @@ printf 'DELETE SOFA IN=Living\n' | npx plandl check house.plandl --changes -
 ```
 
 On a plan with options (`OPTION=` on its lines), `check` covers the defaults and each option; `--option name` (and
-`--no-option name`) reads it with one selection on `check`, `compile`, `png` and `describe`.
+`--no-option name`) reads it with one selection on `check`, `compile`, `png` and `describe`. `publish` stores and
+checks every option, and with `--option` prints links that open the plan with those picked.
 
 Diagnostics read `file:line:column: error|warning CODE message`, in source order. Exit codes: `0` success
 (for `check`, a valid plan; with `--strict`, also no warnings), `1` the plan has errors (or warnings under

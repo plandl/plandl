@@ -240,7 +240,7 @@ TERRACE NAME=Porch X=[1,2] Y=[0,1] OPTION=Porch GROUP=Outside
 ROOF OVER=Porch OPTION=[Porch,Porch_roof]
 ```
 
-`check` checks the default selection and then each option once, and says which option a problem comes with; `--option name` and `--no-option name` read the plan with one selection. The viewers and the playground show an Options menu. See `examples/options.plandl`.
+`check` checks the default selection and then each option once, and says which option a problem comes with; `--option name` and `--no-option name` read the plan with one selection, and on `publish` give it to the links printed. The viewers and the playground show an Options menu. See `examples/options.plandl`.
 
 ## Changing a plan
 

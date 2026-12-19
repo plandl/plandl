@@ -998,7 +998,7 @@ An option in no group is a checkbox of its own. `OPTION=[Porch,Porch_roof]` puts
 plandl png house.plandl --option Kid --option Porch
 ```
 
-The viewers and the playground show an **Options** menu under a plan with options, each group as radio buttons or checkboxes, and draw the plan as picked; a view link keeps the selection. The [options example](../../examples/options/) has a house to try them on, and [checks](../checks/#errors) lists the errors.
+The viewers and the playground show an **Options** menu under a plan with options, each group as radio buttons or checkboxes, and draw the plan as picked; a view link keeps the selection as `opt=`, as in `https://plandl.com/view#<id>?2d&opt=Kid,Porch`. `plandl publish` stores the whole plan, and with `--option` prints links that open it with those options picked; `DEFAULT=` on the `GROUP` lines picks what everyone else opens it with. The [options example](../../examples/options/) has a house to try them on, and [checks](../checks/#errors) lists the errors.
 
 ## Changing a plan
 
