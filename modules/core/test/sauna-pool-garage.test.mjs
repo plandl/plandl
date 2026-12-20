@@ -1,13 +1,13 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — saunas, pools, garages and garage doors.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { orientSource, parsePlan } from "@plandl/core/internal";
+import { orientSource, parseLines } from "@plandl/core/internal";
 import { resolvePlan } from "@plandl/core/internal";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 

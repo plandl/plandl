@@ -3,14 +3,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { orientSource, parsePlan } from "@plandl/core/internal";
+import { orientSource, parseLines } from "@plandl/core/internal";
 import { resolvePlan, terraceRoofs, TERRACE_POST_SPACING, TERRACE_ROOF_HEIGHT, TERRACE_ROOF_MIN_HEIGHT, CARPORT_HEIGHT } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
+import { buildingOf, parseAny, resolveAny } from "./plans.mjs";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 
 function resolve(source) {
-  const parsed = parsePlan(source, { builtin: true });
+  const parsed = parseAny(source, { builtin: true });
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 
@@ -345,7 +346,7 @@ test("a roof over a terrace that meets another covered one ends at its ground, u
 });
 
 test("the veranda example checks clean", () => {
-  const resolved = resolve(readFileSync("examples/veranda.plandl", "utf8"));
+  const resolved = resolve(readFileSync("examples/veranda.plandl.json", "utf8"));
   assert.deepEqual(resolved.diagnostics, []);
   const shapes = terraceRoofs(resolved).map((shape) => [shape.terrace.name, shape.type, shape.pitch, shape.eaves]);
   assert.deepEqual(shapes, [["Veranda", "SHED", 6.8, 2100], ["Pavilion", "HIP", 30, 2400]]);

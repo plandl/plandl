@@ -1,8 +1,9 @@
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { DEFAULT_DEFINITIONS, defaultSelection, formatArea, formatString, optionSetup, pickOption, formatSize, parseUnits, PLANDL_ADDONS, PLANDL_ADDONS_INDEX, PLANDL_CHECKS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_MAIN, resolvePlan, SPEC_LABEL, SPEC_SECTIONS, specSection, summarizePlan } from "@plandl/core/internal";
-import type { Diagnostic, PlanDocument, PlanRotation, ResolvedPlan, Units } from "@plandl/core/internal";
-import { applyChanges, countAdvice, countIssues, coverageOf, coverageReport, diagnosticsByLine, diagnosticsInOrder, formatDiagnostic, inferSource, issuesOf, locateChanged, numberWarnings, orientDiagnostic, orientSource, parsePlan, placedErrors, placementOptions, roomTable } from "@plandl/core/internal";
+import { DEFAULT_DEFINITIONS, defaultSelection, formatString, optionSetup, pickOption, parseUnits, PLANDL_ADDONS, PLANDL_ADDONS_INDEX, PLANDL_CHECKS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_MAIN, resolvePlan, SPEC_LABEL, SPEC_SECTIONS, specSection, summarizePlan } from "@plandl/core/internal";
+import type { Diagnostic, PlanDocument, PlanRotation, ResolvedPlan, ResolveOptions, Units } from "@plandl/core/internal";
+import { applyPatch, countAdvice, countIssues, coverageOf, coverageReport, diagnosticsByLine, diagnosticsInOrder, formatDiagnostic, inferPlan, issuesOf, numberWarnings, orientDiagnostic, orientPlan, parsePlan, placedErrors, placementOptions, planSchema, roomTable } from "@plandl/core/internal";
+import type { PlanChange } from "@plandl/core/internal";
 import { parseGridLabels, renderSvg } from "@plandl/svg";
 import type { GridLabels } from "@plandl/svg";
 import { DEFAULT_PNG_WIDTH, MAX_PNG_WIDTH, renderPng } from "@plandl/svg/png";
@@ -14,19 +15,24 @@ export { cacheDirectory, hashOf, planFinder } from "./library.js";
 
 const USAGE = `Usage: plandl <command> [arguments]
 
+A plan is JSON, in a .plandl.json file: {"version":"1.0","building:House":{...}}.
+
 Commands:
   check <file> [--json] [--strict] [--quiet] [--units metric|us] [--offline] [--option name] [--building Name=file]
                               Validate a plan, list warnings, then advice, and print a room table.
-                              --strict fails on warnings (never on advice); --quiet omits the
-                              coverage and the room table;
+                              Each diagnostic gives its line and column and the JSON Pointer of
+                              what it is about. --strict fails on warnings (never on advice);
+                              --quiet omits the coverage and the room table;
                               --units us gives its sizes in feet and inches and ft².
                               lint is the same command
   infer <file> [--write | -o file]
-                              Write computed facts back into the source after INFER
-  apply <file> <changes> [--write | -o file] [--force]
-                              Apply a changeset (DELETE, REPLACE and APPEND lines; - reads it
-                              from stdin) and print the changed plan, or write it with --write
-                              or -o. A changed plan with errors is not written unless --force
+                              Write what the compiler computes into each object's "inferred"
+  apply <file> <patch> [--write | -o file] [--force]
+                              Apply a JSON Merge Patch (RFC 7386: the part of the plan that
+                              changes, null deletes; - reads it from stdin), print the changed
+                              plan, or write it with --write or -o, and list on stderr what it
+                              added, changed and removed. A changed plan with errors is not
+                              written unless --force
   compile <file> [-o file] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels]
       [--issues] [--storey name] [--rotate deg] [--mirror] [--units metric|us] [--option name]
                               Render a plan as deterministic SVG, optionally with grid lines
@@ -36,7 +42,7 @@ Commands:
                               them numbered (on stderr).
                               --grid labels the lines with the distances between them;
                               --grid-labels numbers draws them with their indices instead,
-                              the numbers X=[..] and Y=[..] use.
+                              the numbers "x":[..] and "y":[..] use.
                               Storeys are drawn side by side; --storey draws one.
                               --rotate 90|180|270 turns it clockwise; --mirror flips it
                               left to right first, as plandl orient does.
@@ -53,40 +59,41 @@ Commands:
                               is not published unless --force is given. --option and
                               --no-option pick the options its links open with
   orient <file> [--rotate deg] [--mirror] [--write | -o file]
-                              Rewrite the source turned and/or mirrored, so _TOP is the
-                              wall drawn at the top. INFER facts are dropped
+                              Rewrite the plan turned and/or mirrored, so "top" is the wall
+                              drawn at the top. Its "inferred" values are dropped
   describe <file>             Write normalized resolved JSON
-  hash <file>...              Print a plan's hash, its plandl.com id, for BUILDING HASH=...
+  hash <file>...              Print a plan's hash, its plandl.com id, for a spot's "hash"
                               (with several files, each id is followed by its file)
+  schema                      Print the JSON Schema of a plan
   defaults [--json]           List default wall thicknesses
   spec [<section>] [--main | --addons | --all]
-                              Print the core of the specification: the syntax, every line, the
+                              Print the core of the specification: the syntax, every kind, the
                               essentials, an example and the workflow, then an index of sections.
                               With a section id (or --section id), print that section.
                               --main prints the main specification: the whole language and the
                               whole guide, all that an ordinary home needs. The section checks
                               lists every error, warning and advice. --addons lists the
-                              add-ons (roofs, garages, plots and sockets, options) and, with
+                              add-ons (roofs, garages, plots and spots, options) and, with
                               --all, prints them whole; --all alone prints everything
   guide [<section>] [--all]   Print the guide's index of sections (workflow, commands, standard
                               sizes, room-type rules, clearances, inference, the checks); a
                               section by its id; --all the whole guide
   version                     Print the CLI version and the PlanDL spec version it reads
 
-A plan with options (OPTION= on its lines) is checked as its defaults pick them and with
-each option picked in turn. On check, infer's errors, compile, png and describe,
+A plan with options (keys that end in :group:option) is checked as its defaults pick them
+and with each option picked in turn. On check, infer's errors, compile, png and describe,
 --option <name> picks an option (repeat it for more) and --no-option <name> clears a
 checkbox, and the plan is read with that selection alone. publish stores and checks
 every option, and gives the selection to the links it prints (opt=).
 
---changes <file> (or - for stdin), on any command that reads a plan, applies that
-changeset to the plan first; diagnostics name the plan's lines, or the changeset's for
-the lines it added.
+--changes <file> (or - for stdin), on any command that reads a plan, applies that JSON
+Merge Patch to the plan first.
 
-A plot spec (a file that starts with PLOT) finds the building each BUILDING takes by its
-HASH: in the .plandl files in its folder and below, in the plan cache, then on plandl.com;
---offline, on any command that reads a plan, skips plandl.com. --building House=house.plandl
-puts that file in the BUILDING named House instead, on any command that reads a plan.
+A plot holds its buildings in the same file, or names one in a spot by its "hash": the
+CLI looks for it in the .plandl.json files in the plot's folder and below, in the plan
+cache, then on plandl.com; --offline, on any command that reads a plan, skips
+plandl.com. --building Home=house.plandl.json puts that file's building in the spot
+named Home instead, on any command that reads a plan.
 
 Exit codes: 0 success; 1 the plan has errors (check --strict: or warnings; advice never), or
 publish could not store it; 2 bad arguments or a file that cannot be read.
@@ -104,7 +111,7 @@ function cliVersion(): string {
   }
 }
 
-/** A changeset that could not be applied: its errors, at its own lines. Nothing was changed. */
+/** A patch that could not be applied: its errors, at its own lines. Nothing was changed. */
 class ChangesError extends Error {
   constructor(readonly file: string, readonly diagnostics: Diagnostic[]) {
     super(`${file}: the changes were not applied.`);
@@ -122,18 +129,17 @@ function readText(file: string, what = "plan"): string {
 }
 
 /**
- * Reads, changes and resolves a plan. With --changes <file> in args, that changeset is applied first, and the plan's
- * diagnostics are given at the lines they came from: the plan's own, or the changeset's for the lines it added.
+ * Reads, changes and resolves a plan. With --changes <file> in args, that JSON Merge Patch is applied first, and the
+ * plan's diagnostics are at the changed plan's lines (and pointers, which a patch keeps).
  */
-async function load(file: string, transform: (source: string) => string = (source) => source, args: string[] = []): Promise<{ plan: ResolvedPlan; document: PlanDocument; source: string }> {
+async function load(file: string, transform: (source: string) => string = (source) => source, args: string[] = []): Promise<{ plan: ResolvedPlan; document: PlanDocument; source: string; options: ResolveOptions; changes?: PlanChange[] }> {
   let text = readText(file);
   const changesFile = option(args, "--changes");
-  if (args.includes("--changes") && !changesFile) throw new InputError("--changes needs a changeset file, or - for the standard input.");
-  const changes = changesFile === undefined ? undefined : applyChanges(text, readText(changesFile, "changeset"));
-  const changesName = changesFile === "-" ? "<stdin>" : changesFile!;
-  if (changes) {
-    if (changes.source === undefined) throw new ChangesError(changesName, changes.diagnostics);
-    text = changes.source;
+  if (args.includes("--changes") && !changesFile) throw new InputError("--changes needs a JSON Merge Patch file, or - for the standard input.");
+  const patched = changesFile === undefined ? undefined : applyPatch(text, readText(changesFile, "patch"));
+  if (patched) {
+    if (patched.source === undefined) throw new ChangesError(changesFile === "-" ? "<stdin>" : changesFile!, patched.diagnostics);
+    text = patched.source;
   }
   const source = transform(text);
   const parsed = parsePlan(source);
@@ -147,9 +153,7 @@ async function load(file: string, transform: (source: string) => string = (sourc
   const selection = selectionOption(parsed.document, args);
   const options = { ...(find ? placementOptions(find) : {}), ...(selection ? { selection } : {}) };
   const plan = resolvePlan(parsed.document, parsed.diagnostics, options);
-  // Turned or mirrored, the lines are the changed plan's still: orient keeps every line where it is.
-  if (changes) plan.diagnostics = locateChanged(plan.diagnostics, changes, changesName);
-  return { plan, document: parsed.document, source };
+  return { plan, document: parsed.document, source, options, ...(patched ? { changes: patched.changes } : {}) };
 }
 
 /**
@@ -163,12 +167,12 @@ function selectionOption(document: PlanDocument, args: string[]): string[] | und
   let selection = defaultSelection(setup);
   for (const { on, name } of flags) {
     const flag = on ? "--option" : "--no-option";
-    if (setup.options.length === 0) throw new InputError(`${flag}: this plan has no options (no line has OPTION=).`);
+    if (setup.options.length === 0) throw new InputError(`${flag}: this plan has no options (no key ends in :group:option).`);
     if (name === undefined || !setup.options.includes(name)) {
       throw new InputError(`${flag} needs one of the plan's options: ${setup.options.map(formatString).join(", ")}.`);
     }
     if (!on && setup.groupOf.get(name)!.pick === "ONE") {
-      throw new InputError(`--no-option ${name}: ${name} is one of GROUP ${setup.groupOf.get(name)!.name}'s radio buttons, so one of them is always picked. Pick another with --option.`);
+      throw new InputError(`--no-option ${name}: ${name} is one of group ${setup.groupOf.get(name)!.name}'s radio buttons, so one of them is always picked. Pick another with --option.`);
     }
     selection = pickOption(setup, selection, name, on);
   }
@@ -179,14 +183,14 @@ function sameOptions(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((option, index) => option === b[index]);
 }
 
-/** --building Name=file.plandl, as often as there are BUILDING lines: the plan a BUILDING takes, whatever its HASH. --socket, its name in 0.10.0, still works. */
+/** --building Name=file.plandl.json, as often as a plot has spots: the building a spot takes, whatever its hash. --socket, its name in 0.10.0, still works. */
 function socketOptions(args: string[]): Record<string, string> {
   const sockets: Record<string, string> = {};
   args.forEach((argument, index) => {
     if (argument !== "--building" && argument !== "--socket") return;
     const value = args[index + 1];
     const match = value ? /^([^=]+)=(.+)$/.exec(value) : null;
-    if (!match) throw new InputError("--building takes a BUILDING's name and a plan's file: --building House=house.plandl.");
+    if (!match) throw new InputError("--building takes a spot's name and a plan's file: --building Home=house.plandl.json.");
     sockets[match[1]!] = match[2]!;
   });
   return sockets;
@@ -268,9 +272,9 @@ function numberOption(args: string[], name: string, max: number): number | undef
   return value;
 }
 
-/** <file> without .plandl, plus .<storey> when one storey is drawn, plus .png. */
+/** <file> without .plandl.json, plus .<storey> when one storey is drawn, plus .png. */
 function defaultPngPath(file: string, storey: string | undefined): string {
-  return `${file.replace(/\.plandl$/i, "")}${storey ? `.${storey}` : ""}.png`;
+  return `${file.replace(/\.plandl(\.json)?$/i, "").replace(/\.json$/i, "")}${storey ? `.${storey}` : ""}.png`;
 }
 
 /**
@@ -323,7 +327,7 @@ async function publish(file: string, rest: string[]): Promise<number> {
     if (selection) console.log(`View: ${view}${chosen ? "" : " (the plan's default options)"}`);
     console.log(`Plan text: ${text}`);
     if (document.definitions.some((definition) => definition.kind === "socket" && definition.hash)) {
-      console.log("Its BUILDING lines take plans by their hash: publish each of them too, so the link shows them.");
+      console.log("Its spots take buildings by their hash: publish each of them too, so the link shows them.");
     }
   }
   return 0;
@@ -367,6 +371,10 @@ export async function runCli(args: string[]): Promise<number> {
       process.stdout.write(specText(command, rest));
       return 0;
     }
+    if (command === "schema") {
+      console.log(JSON.stringify(planSchema(), null, 2));
+      return 0;
+    }
     if (command === "defaults") {
       if (rest.includes("--json")) {
         console.log(JSON.stringify(DEFAULT_DEFINITIONS, null, 2));
@@ -383,12 +391,12 @@ export async function runCli(args: string[]): Promise<number> {
         process.stderr.write(USAGE);
         return 2;
       }
-      const { plan, document, source } = await load(file, undefined, rest);
+      const { plan, source, options } = await load(file, undefined, rest);
       if (errors(plan).length > 0) {
         printDiagnostics(file, plan.diagnostics);
         return 1;
       }
-      const result = inferSource(source, document, plan);
+      const result = inferPlan(source, options).source!;
       const output = rest.includes("--write") ? file : option(rest, "--output", "-o");
       if (output) {
         const path = resolve(output);
@@ -406,12 +414,14 @@ export async function runCli(args: string[]): Promise<number> {
         process.stderr.write(USAGE);
         return 2;
       }
-      const { plan, source } = await load(file, undefined, [...rest.slice(2), "--changes", changes]);
+      const { plan, source, changes: changed = [] } = await load(file, undefined, [...rest.slice(2), "--changes", changes]);
       if (errors(plan).length > 0 && !rest.includes("--force")) {
         printDiagnostics(file, plan.diagnostics);
-        console.error(`plandl: the changes were not applied to ${file}: the changed plan has the errors above. Change the changeset, or apply it anyway with --force.`);
+        console.error(`plandl: the patch was not applied to ${file}: the changed plan has the errors above. Change the patch, or apply it anyway with --force.`);
         return 1;
       }
+      // What the patch did, object by object: a key it wrote that was taken changed that object rather than adding one.
+      console.error(changed.length === 0 ? "plandl: the patch changes nothing." : changed.map(({ change, pointer, fields }) => `${change} ${pointer}${fields ? ` (${fields.join(", ")})` : ""}`).join("\n"));
       const output = rest.includes("--write") ? file : option(rest, "--output", "-o");
       if (output) {
         const path = resolve(output);
@@ -466,7 +476,8 @@ export async function runCli(args: string[]): Promise<number> {
         console.error("plandl: --rotate takes 0, 90, 180 or 270 (degrees clockwise).");
         return 2;
       }
-      const result = orientSource(source, rotate / 90, rest.includes("--mirror"));
+      const result = orientPlan(source, rotate / 90, rest.includes("--mirror"));
+      if (result === undefined) throw new Error(`${file} could not be turned.`);
       const output = rest.includes("--write") ? file : option(rest, "--output", "-o");
       if (output) {
         const path = resolve(output);
@@ -546,7 +557,7 @@ export async function runCli(args: string[]): Promise<number> {
         return 2;
       }
       const mirror = rest.includes("--mirror");
-      const drawn = rotate === 0 && !mirror ? plan : (await load(file, (source) => orientSource(source, rotate / 90, mirror), rest)).plan;
+      const drawn = rotate === 0 && !mirror ? plan : (await load(file, (source) => orientPlan(source, rotate / 90, mirror) ?? source, rest)).plan;
       // The warnings of the plan as written, whose walls and lines the author knows, marked where the turned drawing has them.
       // Of an invalid plan, its errors, numbered with nothing else.
       const marked = diagnostics.length > 0 ? placedErrors(plan) : issuesOf(plan.diagnostics);

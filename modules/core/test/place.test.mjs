@@ -1,11 +1,11 @@
 // node --test modules/core/test/place.test.mjs (after npm run build) — where each warning is on the plan (Diagnostic.place).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { orientDiagnostic, orientSource, parsePlan, resolvePlan, WARNING_CODES } from "../dist/internal.js";
+import { orientDiagnostic, orientSource, parseLines, resolvePlan, WARNING_CODES } from "../dist/internal.js";
 import { PLACED, UNPLACED } from "./fixtures-issues.mjs";
 
 function resolve(source, options) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   const plan = resolvePlan(parsed.document, parsed.diagnostics, options);
   assert.deepEqual(plan.diagnostics.filter(({ severity }) => severity === "error"), []);
   return plan;

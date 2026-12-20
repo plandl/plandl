@@ -2,7 +2,7 @@
 // alone reaches at most 1.5m out from it; further out it stands on columns or rooms below.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan, resolvePlan } from "@plandl/core/internal";
+import { parseLines, resolvePlan } from "@plandl/core/internal";
 
 // A two-storey house 6m wide, 5m deep, with a balcony along its front over a porch. DEEP is how far the balcony
 // and the porch reach out: Y line 1 is the house's front wall.
@@ -14,7 +14,7 @@ const plan = (deep, { ground = [], upper = [], bearing = [] } = {}) => ["VERSION
   "OPENING BETWEEN=[Bedroom,Stair] WIDTH=900mm AT=END", "DOOR BETWEEN=[Bedroom,Balcony] WIDTH=900mm AT=CENTER GLASS=TRUE", ...upper].join("\n") + "\n";
 
 function found(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   const result = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(result.diagnostics.filter((entry) => entry.severity === "error"), []);
   return result.diagnostics.filter((entry) => entry.code === "BALCONY_UNSUPPORTED").map((entry) => entry.message);

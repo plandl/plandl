@@ -17,7 +17,7 @@ import {
   defaultDepth,
   furnitureHeight,
   inferSource,
-  parsePlan,
+  parseLines,
   resolvePlan
 } from "@plandl/core/internal";
 import { buildScene } from "@plandl/3d";
@@ -53,7 +53,7 @@ const outside = (hallBench = "BENCH WALL=Hall_TOP OFFSET=500mm WIDTH=1.2m") => [
 ].join("\n") + "\n";
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 
@@ -64,7 +64,7 @@ function warnings(source, ...codes) {
 }
 
 function errors(source) {
-  return parsePlan(source).diagnostics.filter((diagnostic) => diagnostic.severity === "error").map((diagnostic) => [diagnostic.code, diagnostic.message]);
+  return parseLines(source).diagnostics.filter((diagnostic) => diagnostic.severity === "error").map((diagnostic) => [diagnostic.code, diagnostic.message]);
 }
 
 /** A heater in the bottom right corner, beside the benches on the top wall, for a sauna too shallow for one opposite. */
@@ -74,7 +74,7 @@ const bench = (source) => resolve(source).furniture.find((item) => item.type ===
 
 test("TIERS parses as 1, 2 or 3 on a BENCH, and nothing else", () => {
   for (const tiers of [1, 2, 3]) {
-    const parsed = parsePlan(sauna(`BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m TIERS=${tiers}`));
+    const parsed = parseLines(sauna(`BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m TIERS=${tiers}`));
     assert.equal(parsed.document.definitions.find((definition) => definition.furnitureType === "BENCH").tiers, tiers);
   }
   const message = "BENCH TIERS must be 1, 2 or 3, how many tiers of benches step down from the wall: TIERS=2, an upper bench and a lower one in front of it, is a sauna's default, TIERS=1 a single bench.";
@@ -111,7 +111,7 @@ test("outside a sauna a BENCH has one tier and its old depth, unless TIERS says 
 
 test("infer writes a sauna bench's depth, all its tiers", () => {
   const source = sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m");
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   const inferred = inferSource(source, parsed.document, resolvePlan(parsed.document, parsed.diagnostics));
   assert.match(inferred, /BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m[^\n]*DEPTH=1050mm/);
 });
@@ -264,9 +264,9 @@ test("3D: the tiers stand at their heights, with backrest boards on the wall ove
 });
 
 test("the spec says how a sauna's BENCH steps down in tiers, and the core stays within its budget", () => {
-  assert.ok(PLANDL_CORE.includes("BENCH ... [TIERS=1|2|3]"));
+  assert.ok(PLANDL_CORE.includes('"bench:<n>" ... "tiers"?:1|2|3'));
   assert.ok(new TextEncoder().encode(PLANDL_CORE).length <= 15000);
-  assert.ok(PLANDL_SPEC.includes("In a SAUNA it has 2 tiers unless TIERS says"));
+  assert.ok(PLANDL_SPEC.includes('In a sauna it has 2 tiers unless "tiers" says'));
   assert.ok(PLANDL_SPEC.includes("1050mm in two, 1450mm in three"));
   assert.ok(PLANDL_GUIDE.includes("takes at least 500mm for the upper bench and 350mm for each tier in front of it"));
   assert.ok(specSection("checks").text.includes("BENCH_TOO_SHALLOW"));

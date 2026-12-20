@@ -6,14 +6,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { hashOf, planFinder } from "@plandl/cli";
-import { applyChanges } from "@plandl/core";
-import { orientSource, parsePlan, placementOptions, resolvePlan, resolveSource } from "@plandl/core/internal";
+import { orientSource, parseLines, placementOptions, resolvePlan, resolveLines } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
+import { buildingOf, parseAny, resolveAny } from "./plans.mjs";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 
-// An 8 x 5m house, 8.7 x 5.7m outside its 350mm outer walls, its front door in its bottom wall, with no warnings.
-const house = readFileSync("examples/open-plan.plandl", "utf8");
+// An 8 x 5m house, 8.7 x 5.7m outside its 350mm outer walls, its front door in its bottom wall, with no warnings: the
+// open-plan example as it was written in lines, before 1.0.
+const house = readFileSync(new URL("./lines/open-plan.plandl", import.meta.url), "utf8");
 const houseHash = hashOf(house);
 // A studio with no door: valid, with warnings.
 const studio = plan("GRID LINES_X=[4m] LINES_Y=[3m]", "ROOM NAME=Studio TYPE=LIVING X=[0,1] Y=[0,1]");
@@ -29,7 +30,7 @@ const find = (hash) => (hash === undefined ? undefined : library.get(hash) ?? { 
 const lot = (...lines) => plan("PLOT NAME=Lot POINTS=[(0m,0m),(30m,0m),(30m,24m),(0m,24m)] BEYOND=NEIGHBOUR", "FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD", ...lines);
 
 function resolve(source, finder = find) {
-  return resolveSource(source, finder).plan;
+  return resolveAny(source, finder).plan;
 }
 const codes = (resolved, severity) => resolved.diagnostics.filter((diagnostic) => !severity || diagnostic.severity === severity).map((diagnostic) => diagnostic.code);
 const messages = (resolved, code) => resolved.diagnostics.filter((diagnostic) => diagnostic.code === code).map((diagnostic) => diagnostic.message);
@@ -62,17 +63,17 @@ test("a plot spec holds no building, and a building plan no plot: each error say
   assert.equal(code, "BUILDING_LINE_IN_PLOT");
   assert.match(message, /name it in a BUILDING line with HASH=/);
   for (const line of ["PLOT NAME=Garden POINTS=[(0m,0m),(9m,0m),(9m,9m)]", "TREE AT=(1m,1m) WIDTH=3m", "GATE NAME=Front EDGE=1", "BUILDING NAME=Shed SIZE=[3m,3m] AT=(1m,1m)", "POOL NAME=Pool SIZE=[6m,3m] AT=(1m,1m)"]) {
-    const parsed = parsePlan(plan("GRID LINES_X=[4m] LINES_Y=[4m]", "ROOM NAME=Hall X=[0,1] Y=[0,1]", line));
+    const parsed = parseAny(plan("GRID LINES_X=[4m] LINES_Y=[4m]", "ROOM NAME=Hall X=[0,1] Y=[0,1]", line));
     assert.deepEqual(parsed.diagnostics.map((diagnostic) => diagnostic.code), ["PLOT_LINE_IN_BUILDING"], line);
   }
   // A carport terrace is a plot's CARPORT now; the old PLAN and WALKWAY lines say what replaced them.
-  const carport = parsePlan(plan("GRID LINES_X=[4m] LINES_Y=[6m]", "TERRACE NAME=Port TYPE=CARPORT X=[0,1] Y=[0,1]"));
+  const carport = parseAny(plan("GRID LINES_X=[4m] LINES_Y=[6m]", "TERRACE NAME=Port TYPE=CARPORT X=[0,1] Y=[0,1]"));
   assert.match(carport.diagnostics[0].message, /CARPORT NAME=Carport SIZE=\[3m,5.5m\] AT=\(x,y\)/);
-  const site = parsePlan(plan("GRID LINES_X=[20m] LINES_Y=[20m]", `PLAN NAME=Home HASH=${houseHash} X=0 Y=0`, "WALKWAY X=[0,1] Y=[0,1]"));
-  assert.match(site.diagnostics[0].message, /PLAN lines were replaced by plot specs/);
+  const site = parseAny(plan("GRID LINES_X=[20m] LINES_Y=[20m]", `PLAN NAME=Home HASH=${houseHash} X=0 Y=0`, "WALKWAY X=[0,1] Y=[0,1]"));
+  assert.match(site.diagnostics[0].message, /PLAN starts a building.s plan inside a plot spec/);
   assert.match(site.diagnostics[1].message, /PATH FROM=<gate> TO=<building>/);
   // SOCKET, as 0.10.0 called BUILDING, says what it is called now, in a plot spec and in a building plan.
-  for (const parsed of [parsePlan(lot("SOCKET NAME=House SIZE=[10m,8m] AT=(5m,6m)")), parsePlan(plan("GRID LINES_X=[4m] LINES_Y=[4m]", "ROOM NAME=Hall X=[0,1] Y=[0,1]", "SOCKET NAME=Shed SIZE=[3m,3m] AT=(1m,1m)"))]) {
+  for (const parsed of [parseAny(lot("SOCKET NAME=House SIZE=[10m,8m] AT=(5m,6m)")), parseLines(plan("GRID LINES_X=[4m] LINES_Y=[4m]", "ROOM NAME=Hall X=[0,1] Y=[0,1]", "SOCKET NAME=Shed SIZE=[3m,3m] AT=(1m,1m)"))]) {
     assert.deepEqual(parsed.diagnostics.map((diagnostic) => diagnostic.code), ["UNKNOWN_COMMAND"]);
     assert.match(parsed.diagnostics[0].message, /SOCKET is called BUILDING since plandl 0\.10\.1: write BUILDING with the same parameters/);
   }
@@ -167,7 +168,7 @@ test("a gate with no OFFSET stands where its path meets the fence, and moves wit
   assert.deepEqual(gaps, [[0, door - 600], [door + 600, 30000]]);
   // A gate with no OFFSET and no path has nowhere to stand.
   assert.deepEqual(codes(resolve(lot("GATE NAME=Front EDGE=1")), "error"), ["GATE_NO_PATH"]);
-  assert.deepEqual(parsePlan(lot("GATE EDGE=1")).diagnostics.map((diagnostic) => diagnostic.code), ["MISSING_PARAMETER"]);
+  assert.deepEqual(parseAny(lot("GATE EDGE=1")).diagnostics.map((diagnostic) => diagnostic.code), ["MISSING_PARAMETER"]);
 });
 
 test("a fixed gate stays on its edge and off the other gates", () => {
@@ -242,11 +243,11 @@ test("plants and garden furniture stand AT a point, or along an edge, a socket's
 test("TREE TYPE and BUSH TYPE say what kind of plant; DECIDUOUS is the default and is not kept", () => {
   const resolved = resolve(lot("TREE AT=(3m,3m) WIDTH=4m", "TREE AT=(10m,3m) WIDTH=3m TYPE=PALM", "BUSH AT=(20m,3m) WIDTH=1m TYPE=FLOWERING", "BUSH AT=(25m,3m) WIDTH=1m TYPE=DECIDUOUS"));
   assert.deepEqual(resolved.furniture.map((item) => [item.type, item.plantType]), [["TREE", undefined], ["TREE", "PALM"], ["BUSH", "FLOWERING"], ["BUSH", undefined]]);
-  const error = (line) => parsePlan(lot(line)).diagnostics.map((diagnostic) => diagnostic.message);
+  const error = (line) => parseAny(lot(line)).diagnostics.map((diagnostic) => diagnostic.message);
   assert.deepEqual(error("TREE AT=(3m,3m) WIDTH=4m TYPE=PINE"), ["TREE TYPE must be DECIDUOUS, CONIFER, BIRCH, FRUIT or PALM; DECIDUOUS is the default. Write TYPE=CONIFER for a pine."]);
   assert.deepEqual(error("BUSH AT=(3m,3m) WIDTH=1m TYPE=LILAC"), ["BUSH TYPE must be DECIDUOUS, EVERGREEN or FLOWERING; DECIDUOUS is the default. Write TYPE=FLOWERING for a lilac."]);
   // A tree or a bush is round: WIDTH across, no DEPTH.
-  assert.equal(parsePlan(lot("TREE AT=(3m,3m) WIDTH=4m DEPTH=2m")).diagnostics[0].code, "UNKNOWN_PARAMETER");
+  assert.equal(parseAny(lot("TREE AT=(3m,3m) WIDTH=4m DEPTH=2m")).diagnostics[0].code, "UNKNOWN_PARAMETER");
 });
 
 test("what stands on a path, a barbecue by a building, and two pieces on one spot are warned of", () => {
@@ -278,22 +279,22 @@ test("the CLI finds a socket's building in a folder below the plot, or a file gi
   process.env.PLANDL_CACHE_DIR = cache;
   try {
     mkdirSync(join(folder, "houses"));
-    writeFileSync(join(folder, "houses", "home.plandl"), house);
-    writeFileSync(join(folder, "notes.plandl"), studio);
+    writeFileSync(join(folder, "houses", "home.plandl.json"), house);
+    writeFileSync(join(folder, "notes.plandl.json"), studio);
     const source = lot(`BUILDING NAME=Home SIZE=[10m,10m] AT=(2m,2m) HASH=${houseHash}`, "BUILDING NAME=Gone SIZE=[5m,5m] AT=(20m,2m) HASH=5Kd3NBUAdUnhyzenEwVLy9pBKxSwXvE9FMPyEfEApjX9", "BUILDING NAME=Empty SIZE=[3m,3m] AT=(20m,15m)");
-    writeFileSync(join(folder, "plot.plandl"), source);
-    const parsed = parsePlan(source);
-    const finder = await planFinder(join(folder, "plot.plandl"), parsed.document, { offline: true });
-    assert.deepEqual(finder(houseHash, "Home"), { source: house, origin: "houses/home.plandl" });
-    assert.match(finder("5Kd3NBUAdUnhyzenEwVLy9pBKxSwXvE9FMPyEfEApjX9", "Gone").missing, /in the 2 \.plandl files in .*\/ and the folders below it, and in the plan cache; plandl\.com was not asked \(--offline\)/);
+    writeFileSync(join(folder, "plot.plandl.json"), source);
+    const parsed = parseAny(source);
+    const finder = await planFinder(join(folder, "plot.plandl.json"), parsed.document, { offline: true });
+    assert.deepEqual(finder(houseHash, "Home"), { source: house, origin: "houses/home.plandl.json" });
+    assert.match(finder("5Kd3NBUAdUnhyzenEwVLy9pBKxSwXvE9FMPyEfEApjX9", "Gone").missing, /in the 2 \.plandl\.json files in .*\/ and the folders below it, and in the plan cache; plandl\.com was not asked \(--offline\)/);
     assert.equal(finder(undefined, "Empty"), undefined);
     const resolved = resolvePlan(parsed.document, parsed.diagnostics, placementOptions(finder));
     assert.deepEqual(codes(resolved, "error"), ["PLAN_NOT_FOUND"]);
     // --building plugs a file into a socket by name, whatever its HASH.
-    const given = await planFinder(join(folder, "plot.plandl"), parsed.document, { offline: true, sockets: { Gone: join(folder, "notes.plandl"), Empty: join(folder, "houses", "home.plandl") } });
+    const given = await planFinder(join(folder, "plot.plandl.json"), parsed.document, { offline: true, sockets: { Gone: join(folder, "notes.plandl.json"), Empty: join(folder, "houses", "home.plandl.json") } });
     assert.equal(given("5Kd3NBUAdUnhyzenEwVLy9pBKxSwXvE9FMPyEfEApjX9", "Gone").source, studio);
     assert.equal(given(undefined, "Empty").source, house);
-    await assert.rejects(planFinder(join(folder, "plot.plandl"), parsed.document, { sockets: { Garage: "x.plandl" } }), /has no BUILDING named Garage; its BUILDING lines are Home, Gone, Empty/);
+    await assert.rejects(planFinder(join(folder, "plot.plandl.json"), parsed.document, { sockets: { Garage: "x.plandl.json" } }), /has no spot named Garage; its spots are Home, Gone, Empty/);
   } finally {
     delete process.env.PLANDL_CACHE_DIR;
   }
@@ -318,9 +319,9 @@ test("the CLI fetches a building it cannot find from plandl.com, checks it again
       `BUILDING NAME=Wrong SIZE=[5m,5m] AT=(20m,2m) HASH=${hashOf(studio)}`,
       "BUILDING NAME=Gone SIZE=[5m,5m] AT=(20m,12m) HASH=5Kd3NBUAdUnhyzenEwVLy9pBKxSwXvE9FMPyEfEApjX9"
     );
-    const finder = await planFinder(join(empty, "plot.plandl"), parsePlan(source).document);
+    const finder = await planFinder(join(empty, "plot.plandl.json"), parseLines(source).document);
     assert.deepEqual(finder(houseHash, "Home"), { source: house, origin: "plandl.com" });
-    assert.equal(readFileSync(join(cache, `${houseHash}.plandl`), "utf8"), house);
+    assert.equal(readFileSync(join(cache, `${houseHash}.plandl.json`), "utf8"), house);
     assert.match(finder(hashOf(studio), "Wrong").missing, /plandl\.com sent a plan whose bytes do not hash to that id/);
     assert.match(finder("5Kd3NBUAdUnhyzenEwVLy9pBKxSwXvE9FMPyEfEApjX9", "Gone").missing, /plandl\.com has no plan with that id/);
   } finally {
@@ -351,7 +352,7 @@ test("a plot spec's lines take OPTION and GROUP: the plot is resolved as picked,
   assert.deepEqual(resolved.options.picked, ["Carport"]);
   assert.deepEqual(resolved.options.groups.map(({ name, pick, options }) => [name, pick, options]), [["Parking", "ONE", ["Carport", "Shed"]]]);
   assert.deepEqual(resolved.sockets.map(({ name }) => name), ["House", "Carport"]);
-  const shed = resolveSource(parking, find, ["Shed"]).plan;
+  const shed = resolveAny(parking, find, ["Shed"]).plan;
   assert.deepEqual(shed.sockets.map(({ name }) => name), ["House", "Shed"]);
   assert.deepEqual(shed.options.picked, ["Shed"]);
   // The path named Way leads to the carport or to the shed, whichever is picked.
@@ -364,44 +365,12 @@ test("a plot spec's lines take OPTION and GROUP: the plot is resolved as picked,
   assert.match(warning.message, /^With option Shed picked: PATH Way /);
   assert.deepEqual(warning.options, ["Shed"]);
   // The plot is the same in every option: PLOT takes no OPTION, but a FENCE may.
-  const parsed = parsePlan(plan("PLOT NAME=Lot POINTS=[(0m,0m),(30m,0m),(30m,24m)] OPTION=Big"));
+  const parsed = parseAny(plan("PLOT NAME=Lot POINTS=[(0m,0m),(30m,0m),(30m,24m)] OPTION=Big"));
   assert.deepEqual(parsed.diagnostics.map((diagnostic) => diagnostic.code), ["OPTION_NOT_ALLOWED"]);
   assert.match(parsed.diagnostics[0].message, /^PLOT takes no OPTION: every option shares the plot's land/);
-  const open = resolveSource(lot("FENCE EDGE=3 TYPE=OPEN OPTION=Open_back"), find, ["Open_back"]).plan;
+  const open = resolveAny(lot("FENCE EDGE=3 TYPE=OPEN OPTION=Open_back"), find, ["Open_back"]).plan;
   assert.equal(open.plot.edges[2].fence, "OPEN");
   assert.equal(resolve(lot("FENCE EDGE=3 TYPE=OPEN OPTION=Open_back")).plot.edges[2].fence, "SOLID");
-});
-
-test("a changeset picks a plot spec's lines by what they say, and adds lines after what they name", () => {
-  const apply = (...changes) => applyChanges(parking, changes.join("\n") + "\n");
-  const lines = (text) => text.split("\n");
-  // DELETE and REPLACE pick by NAME, by FROM and TO, by OPTION, and by a point however its lengths are written.
-  const moved = apply("REPLACE BUILDING NAME=House", `BUILDING NAME=House SIZE=[9m,6m] AT=(11m,6m) HASH=${houseHash}`, "DELETE TREE AT=(4000mm,20m)", "DELETE PATH NAME=Way OPTION=Shed");
-  assert.deepEqual(moved.diagnostics, []);
-  assert.ok(lines(moved.source).includes(`BUILDING NAME=House SIZE=[9m,6m] AT=(11m,6m) HASH=${houseHash}`));
-  assert.ok(!moved.source.includes("TREE") && !moved.source.includes("TO=Shed"));
-  assert.equal(resolve(moved.source).sockets.find(({ name }) => name === "Carport").bounds.maxX, 10000);
-  // Two GATE lines: the error names what tells them apart.
-  const [ambiguous] = apply("DELETE GATE EDGE=1").diagnostics;
-  assert.equal(ambiguous.code, "CHANGE_AMBIGUOUS");
-  assert.match(ambiguous.message, /such as DELETE GATE NAME=Front for line \d+/);
-  // IN= a socket picks the lines about it: its own, a path to it, plants along its sides.
-  const inShed = apply("DELETE PATH IN=Shed");
-  assert.deepEqual(inShed.diagnostics, []);
-  assert.ok(!inShed.source.includes("TO=Shed"));
-  assert.match(apply("DELETE BUSH IN=Hous").diagnostics[0].message, /^IN=Hous names no plot, building, carport, pool, path or gate of the plot spec\. Did you mean House\?/);
-  // A line added without APPEND goes after the last line about what it names; APPEND IN= the plot puts it at the end.
-  const added = apply("FLOWERS WALL=House_RIGHT OFFSET=1m PADDING=500mm WIDTH=3m DEPTH=800mm", "APPEND IN=Lot", "TREE AT=(26m,20m) WIDTH=3m TYPE=BIRCH");
-  assert.deepEqual(added.diagnostics, []);
-  const after = lines(added.source);
-  assert.equal(after.indexOf("FLOWERS WALL=House_RIGHT OFFSET=1m PADDING=500mm WIDTH=3m DEPTH=800mm"), after.indexOf("PATH NAME=Walk FROM=Front TO=House") + 1);
-  assert.equal(after.at(-2), "TREE AT=(26m,20m) WIDTH=3m TYPE=BIRCH");
-  assert.deepEqual(errors(resolve(added.source)), []);
-  // APPEND IN= a socket puts the lines after the last line about it; a plot line in a building is still an error there.
-  const appended = apply("APPEND IN=Shed", "BUSH WALL=Shed_LEFT OFFSET=1m PADDING=300mm WIDTH=1m OPTION=Shed");
-  assert.deepEqual(appended.diagnostics, []);
-  assert.equal(lines(appended.source).indexOf("BUSH WALL=Shed_LEFT OFFSET=1m PADDING=300mm WIDTH=1m OPTION=Shed"), lines(appended.source).indexOf("PATH NAME=Way FROM=Front TO=Shed OPTION=Shed") + 1);
-  assert.equal(apply("ROOM NAME=Hall X=[0,1] Y=[0,1]").diagnostics[0].code, "BUILDING_LINE_IN_PLOT");
 });
 
 test("a building plugged into a socket keeps its named grid lines and its own default options", () => {
@@ -422,4 +391,68 @@ test("a building plugged into a socket keeps its named grid lines and its own de
   assert.ok(home.plan.grid.names.y.includes("Split"), "turned a quarter, the X line Split is a Y line");
   assert.deepEqual(home.plan.options.picked, ["Open"]);
   assert.deepEqual(home.plan.rooms.map(({ name }) => name).sort(), ["Hall", "Living"]);
+});
+
+// A plot spec that holds its building's plan: the house written after the plot's lines, under PLAN NAME=House.
+const withPlan = (building = "BUILDING NAME=House AT=(10m,6m) PLAN=House", ...after) =>
+  lot("GATE NAME=Front EDGE=1 OFFSET=14m WIDTH=1m", building, "PATH FROM=Front TO=House", ...after, "", "PLAN NAME=House", ...house.split("\n").filter((line) => !line.startsWith("VERSION")));
+
+test("a BUILDING takes the plan written in the same file, in its PLAN section, and its size with it", () => {
+  const source = withPlan();
+  const resolved = resolveAny(source).plan;
+  assert.deepEqual(errors(resolved), []);
+  const placed = resolved.plans.find((placement) => placement.name === "House");
+  assert.equal(placed.source, "building:House");
+  // Its hash is the hash of the plan as a file of its own: VERSION, then the section's lines.
+  const section = parseAny(source).document.plans[0];
+  assert.equal(placed.hash, hashOf(section.source));
+  assert.equal(section.source, `VERSION 1.0\n${house.split("\n").filter((line) => !line.startsWith("VERSION")).join("\n").trimEnd()}\n`);
+  // The same house placed by HASH stands in the same place.
+  const byHash = resolve(lot("GATE NAME=Front EDGE=1 OFFSET=14m WIDTH=1m", `BUILDING NAME=House SIZE=[5m,5m] AT=(10m,6m) HASH=${houseHash}`, "PATH FROM=Front TO=House"));
+  assert.deepEqual(box(socket(resolved, "House").bounds), box(socket(byHash, "House").bounds));
+  assert.ok(renderSvg(resolved).includes("Living"));
+});
+
+test("a PLAN section's diagnostics are at its own lines in the plot spec", () => {
+  const source = withPlan().replace("ROOM NAME=Living TYPE=LIVING", "ROOM NAME=Living TYPE=LIVINGG");
+  const line = source.split("\n").findIndex((text) => text.includes("TYPE=LIVINGG")) + 1;
+  const resolved = resolveAny(source).plan;
+  assert.ok(resolved.diagnostics.some((diagnostic) => diagnostic.severity === "error" && diagnostic.location?.line === line), JSON.stringify(errors(resolved)));
+  // The building is not placed, and no PLAN_INVALID repeats its errors.
+  assert.equal(resolved.plans, undefined);
+  assert.ok(!codes(resolved).includes("PLAN_INVALID"));
+});
+
+test("PLAN= names a section of the file; each section is placed, once named, and is a building plan", () => {
+  assert.deepEqual(codes(resolveAny(withPlan("BUILDING NAME=House AT=(10m,6m) PLAN=Hose")).plan, "error"), ["UNKNOWN_PLAN"]);
+  assert.match(messages(resolveAny(withPlan("BUILDING NAME=House AT=(10m,6m) PLAN=Hose")).plan, "UNKNOWN_PLAN")[0], /Did you mean House\?/);
+  assert.ok(codes(resolveAny(withPlan("BUILDING NAME=House SIZE=[9m,6m] AT=(10m,6m)")).plan, "warning").includes("UNUSED_PLAN"));
+  assert.deepEqual(codes(resolveAny(withPlan(`BUILDING NAME=House AT=(10m,6m) PLAN=House HASH=${houseHash}`)).plan, "error"), ["INVALID_PARAMETER"]);
+  assert.ok(codes(resolveAny(withPlan("BUILDING NAME=House AT=(10m,6m)")).plan, "error").includes("MISSING_PARAMETER"));
+  const twice = withPlan() + "PLAN NAME=House\nGRID LINES_X=[3m] LINES_Y=[3m]\n";
+  assert.ok(codes(resolveAny(twice).plan, "error").includes("DUPLICATE_NAME"));
+  const plot = withPlan("BUILDING NAME=House AT=(10m,6m) PLAN=Inner") + "PLAN NAME=Inner\nPLOT NAME=Inner POINTS=[(0m,0m),(10m,0m),(10m,10m)]\n";
+  assert.ok(codes(resolveAny(plot).plan, "error").includes("PLAN_NESTED"));
+  // In a building plan, PLAN is no command, and says where it belongs.
+  const inHouse = parseAny(`${house}PLAN NAME=House\n`);
+  assert.match(inHouse.diagnostics.find((diagnostic) => diagnostic.code === "PLOT_LINE_IN_BUILDING").message, /inside a plot spec/);
+});
+
+test("a PLAN section turns with ROTATE as a plan kept apart does", () => {
+  const turned = resolveAny(withPlan("BUILDING NAME=House AT=(10m,6m) PLAN=House ROTATE=90")).plan;
+  const byHash = resolve(lot("GATE NAME=Front EDGE=1 OFFSET=14m WIDTH=1m", `BUILDING NAME=House SIZE=[5m,5m] AT=(10m,6m) HASH=${houseHash} ROTATE=90`, "PATH FROM=Front TO=House"));
+  assert.deepEqual(errors(turned), []);
+  assert.deepEqual(box(socket(turned, "House").bounds), box(socket(byHash, "House").bounds));
+});
+
+test("infer writes a PLAN section's facts on its lines, and a carport's or pool's line takes none", async () => {
+  const { inferSource } = await import("@plandl/core/internal");
+  const source = withPlan(undefined, "POOL NAME=Pool SIZE=[6m,3m] AT=(2m,16m)");
+  const parsed = parseAny(source);
+  const inferred = inferSource(source, parsed.document, resolvePlan(parsed.document, parsed.diagnostics));
+  assert.match(inferred, /\nROOM NAME=Living TYPE=LIVING .* INFER .*AREA=/);
+  assert.match(inferred, /\nBUILDING NAME=House .* INFER OUTER_DIMENSIONS=/);
+  assert.doesNotMatch(inferred, /\nPOOL .* INFER/);
+  assert.equal(inferred.split("\n").length, source.split("\n").length);
+  assert.deepEqual(errors(resolveAny(inferred).plan), []);
 });

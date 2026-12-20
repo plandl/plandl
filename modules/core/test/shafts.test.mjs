@@ -3,16 +3,17 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parsePlan, resolvePlan, shaftStacks, storeyPlan } from "@plandl/core/internal";
+import { parseLines, resolvePlan, shaftStacks, storeyPlan } from "@plandl/core/internal";
+import { buildingOf, parseAny, resolveAny } from "./plans.mjs";
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseAny(source);
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error").map((diagnostic) => diagnostic.message), []);
   return plan;
 }
 
-const house = resolve(readFileSync(new URL("../../../examples/three-storey-house.plandl", import.meta.url), "utf8"));
+const house = resolve(readFileSync(new URL("../../../examples/three-storey-house.plandl.json", import.meta.url), "utf8"));
 
 test("a chimney or vent channel rises from its storey through every storey above that stands over it", () => {
   const rises = house.shafts.map((shaft) => [shaft.type, shaft.storey, shaft.storeys]);
@@ -53,7 +54,7 @@ test("a stack stands 900mm over where it leaves the roof and 600mm over the roof
 });
 
 test("a fireplace is against a wall, in a corner or a free-standing stove", () => {
-  const plan = resolve(readFileSync(new URL("../../../examples/fireplaces.plandl", import.meta.url), "utf8"));
+  const plan = resolve(readFileSync(new URL("../../../examples/fireplaces.plandl.json", import.meta.url), "utf8"));
   const kinds = plan.furniture.filter((item) => item.type === "FIREPLACE").map((item) => item.fireplace?.type ?? "WALL");
   assert.equal(kinds.length, 3);
   assert.equal(new Set(kinds).size, 3);

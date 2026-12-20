@@ -11,7 +11,7 @@ import { promisify } from "node:util";
 import { planBytesOf, planId } from "@plandl/cli";
 
 const cli = new URL("../../cli/dist/cli.js", import.meta.url).pathname;
-const example = new URL("../../../examples/open-plan.plandl", import.meta.url).pathname;
+const example = new URL("../../../examples/open-plan.plandl.json", import.meta.url).pathname;
 
 test("publish links straight to the editor at plandl.com/edit#<id>, and to the plan text", async () => {
   // A stand-in for plandl.com's save function: it checks the content hash and answers with the plan's id.
@@ -43,7 +43,7 @@ test("publish links straight to the editor at plandl.com/edit#<id>, and to the p
 });
 
 test("publish stores every option, checks them all, and opens its links on the options --option picks", async () => {
-  const optioned = new URL("../../../examples/options.plandl", import.meta.url).pathname;
+  const optioned = new URL("../../../examples/options.plandl.json", import.meta.url).pathname;
   const server = createServer((request, response) => {
     const chunks = [];
     request.on("data", (chunk) => chunks.push(chunk));
@@ -70,11 +70,11 @@ test("publish stores every option, checks them all, and opens its links on the o
     assert.equal(plain.editor, `https://plandl.com/edit#${id}`);
     assert.equal(plain.options, undefined);
     // An error only one option has keeps the plan from plandl.com, whichever options the links open with.
-    const broken = join(mkdtempSync(join(tmpdir(), "plandl-publish-")), "options.plandl");
-    writeFileSync(broken, readFileSync(optioned, "utf8").replace("ROOF OVER=Porch", "ROOF OVER=Stoop"));
+    const broken = join(mkdtempSync(join(tmpdir(), "plandl-publish-")), "options.plandl.json");
+    writeFileSync(broken, readFileSync(optioned, "utf8").replace('"over":"Porch"', '"over":"Stoop"'));
     await assert.rejects(promisify(execFile)(process.execPath, [cli, "publish", broken, "--option", "Kid"], { encoding: "utf8", env }), (error) => {
       assert.equal(error.code, 1);
-      assert.match(error.stderr, /With options Porch and Porch_roof picked: ROOF OVER=Stoop/);
+      assert.match(error.stderr, /With options Porch and Porch_roof picked: "roof:…"[^\n]*"over":"Stoop"/);
       return true;
     });
   } finally {

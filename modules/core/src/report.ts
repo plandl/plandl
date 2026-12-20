@@ -15,7 +15,9 @@ export interface RoomTableOptions {
 
 export function formatDiagnostic(file: string, diagnostic: Diagnostic): string {
   const location = diagnostic.location ? `:${diagnostic.location.line}:${diagnostic.location.column}` : "";
-  return `${diagnostic.file ?? file}${location}: ${diagnostic.severity} ${diagnostic.code} ${diagnostic.message}`;
+  // In a plan's JSON, the object it is about too: at /building:House/room:Living.
+  const at = diagnostic.location?.pointer ? ` at ${diagnostic.location.pointer}:` : "";
+  return `${file}${location}: ${diagnostic.severity} ${diagnostic.code}${at} ${diagnostic.message}`;
 }
 
 /** Diagnostics in source order, so they can be fixed top to bottom; ones without a line come first. */

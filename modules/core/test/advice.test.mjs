@@ -1,7 +1,7 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — advice: a third severity, after the warnings.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ADVICE, countIssues, diagnosticsInOrder, issuesOf, numberWarnings, parsePlan, resolvePlan, WARNING_CODES } from "@plandl/core/internal";
+import { ADVICE, countIssues, diagnosticsInOrder, issuesOf, numberWarnings, parseLines, resolvePlan, WARNING_CODES } from "@plandl/core/internal";
 import { PLANDL_CHECKS, PLANDL_GUIDE } from "@plandl/core/spec";
 import { PLACED } from "./fixtures-issues.mjs";
 
@@ -9,7 +9,7 @@ const at = (code, severity, line) => ({ code, message: code, severity, location:
 
 test("PRIVATE_THROUGH_DAY_ROOM and BEDROOM_SMALL_FOR_BED are advice, and every advice code is a check's", () => {
   const resolve = (source) => {
-    const parsed = parsePlan(source);
+    const parsed = parseLines(source);
     return resolvePlan(parsed.document, parsed.diagnostics);
   };
   assert.deepEqual(resolve(PLACED.BEDROOM_SMALL_FOR_BED).diagnostics.filter(({ code }) => code === "BEDROOM_SMALL_FOR_BED").map(({ severity }) => severity), ["advice"]);
@@ -37,5 +37,5 @@ test("the checks mark advice in their list of warnings, and the guide says --str
   assert.match(PLANDL_CHECKS, /PRIVATE_THROUGH_DAY_ROOM +\(advice\) /);
   assert.match(PLANDL_CHECKS, /BEDROOM_SMALL_FOR_BED +\(advice\) /);
   assert.match(PLANDL_GUIDE, /check --strict exits with an error when there are warnings; advice never fails it/);
-  assert.match(PLANDL_GUIDE, /Advice: the stair, and a BEDROOM or BATHROOM while other bedrooms have a hall, are better not\n  entered only through a LIVING, DINING or KITCHEN room/);
+  assert.match(PLANDL_GUIDE, /Advice: the stair, and a bedroom or bathroom while other bedrooms have a hall, are better not\n  entered only through a living, dining or kitchen room/);
 });

@@ -1,0 +1,39 @@
+{
+  "version":"1.0",
+  "building:House":{
+    "note":"A 29 sqm studio, written from the main specification alone.",
+    "grid":{"lines_x":["2.4m","6.4m"],"lines_y":["2.4m","4.8m"]},
+    "room:Bathroom":{
+      "type":"bathroom",
+      "x":[0,1],
+      "y":[0,1],
+      "shower:1":{"wall":"bottom","offset":"0mm","width":"900mm","quadrant":"start"},
+      "toilet:1":{"wall":"bottom","offset":"1.35m","width":"500mm"},
+      "sink:1":{"wall":"left","offset":"1.4m","width":"600mm","depth":"450mm"},
+      "mirror:1":{"wall":"left","offset":"1.4m","width":"600mm"}
+    },
+    "room:Hall":{
+      "type":"circulation",
+      "x":[0,1],
+      "y":[1,2],
+      "door:1":{"wall":"left","offset":"1.2m","width":"900mm"},
+      "hooks:1":{"wall":"top","offset":"1m","width":"1m"},
+      "shoe_bench:1":{"wall":"top","offset":"1m","width":"1m"}
+    },
+    "room:Studio":{
+      "type":"living",
+      "x":[1,2],
+      "y":[0,2],
+      "window:1":{"wall":"top","offset":"1m","width":"2m"},
+      "window:2":{"wall":"right","offset":"400mm","width":"1.2m"},
+      "fridge:1":{"wall":"bottom","offset":"0mm","width":"600mm"},
+      "cabinet:1":{"wall":"bottom","offset":"600mm","width":"1.8m"},
+      "sink:1":{"wall":"bottom","offset":"700mm","width":"600mm"},
+      "oven:1":{"wall":"bottom","offset":"2.4m","width":"600mm"},
+      "hood:1":{"wall":"bottom","offset":"2.4m","width":"600mm"},
+      "bed:1":{"wall":"right","offset":"2.2m","width":"1.6m"}
+    },
+    "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":"800mm","at":"end"},
+    "door:Hall-Studio":{"between":["Hall","Studio"],"width":"900mm","at":"start"}
+  }
+}

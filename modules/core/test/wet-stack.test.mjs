@@ -1,12 +1,12 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — an upstairs bathroom over, or beside, a wet room below.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan, resolvePlan } from "@plandl/core/internal";
+import { parseLines, resolvePlan } from "@plandl/core/internal";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 
 function stacking(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   const resolved = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(resolved.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
   return resolved.diagnostics.filter((diagnostic) => diagnostic.code === "WET_ROOM_NOT_STACKED").map((diagnostic) => diagnostic.message);

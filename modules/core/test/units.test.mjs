@@ -2,9 +2,10 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/core/internal";
+import { parseLines } from "@plandl/core/internal";
 import { areaValue, formatArea, formatLength, formatSize, lengthValue, parseUnits, resolvePlan } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
+import { buildingOf, parseAny, resolveAny } from "./plans.mjs";
 
 test("metric lengths and areas keep two decimals, trailing zeros dropped", () => {
   assert.equal(formatLength(3600), "3.6 m");
@@ -54,7 +55,7 @@ const source = [
 ].join("\n");
 
 function resolved(text) {
-  const parsed = parsePlan(text);
+  const parsed = parseAny(text);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 
@@ -95,7 +96,7 @@ test("units: us titles each storey with its height in feet and inches and its ar
 });
 
 const cli = new URL("../../cli/dist/cli.js", import.meta.url).pathname;
-const example = new URL("../../../examples/open-plan.plandl", import.meta.url).pathname;
+const example = new URL("../../../examples/open-plan.plandl.json", import.meta.url).pathname;
 
 test("plandl check --units us prints the room table in feet and inches and ft²", () => {
   const metric = execFileSync(process.execPath, [cli, "check", example], { encoding: "utf8" });

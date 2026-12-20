@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parsePlan, resolvePlan } from "../dist/index.js";
+import { resolvePlan } from "../dist/index.js";
+import { parseLines } from "../dist/internal.js";
 
 const resolve = (source) => {
-  const { document, diagnostics } = parsePlan(source);
+  const { document, diagnostics } = parseLines(source);
   return resolvePlan(document, diagnostics);
 };
 const found = (source, ...codes) => resolve(source).diagnostics

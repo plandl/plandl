@@ -2,13 +2,13 @@
 // terrace: the joint outline, its columns and posts, the drawing, the checks, and each error.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { orientSource, parsePlan, summarizePlan, resolvePlan, roofOutlines, TERRACE_POST_SPACING, terraceRoofs } from "@plandl/core/internal";
+import { orientSource, parseLines, summarizePlan, resolvePlan, roofOutlines, TERRACE_POST_SPACING, terraceRoofs } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 
 function resolve(source) {
-  const parsed = parsePlan(source, { builtin: true });
+  const parsed = parseLines(source, { builtin: true });
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 

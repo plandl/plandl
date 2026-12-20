@@ -1,7 +1,7 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — bar stools at a kitchen ISLAND.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/core/internal";
+import { parseLines } from "@plandl/core/internal";
 import { ISLAND_SEATING_CLEARANCE, islandStools, resolvePlan } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 
@@ -23,7 +23,7 @@ const kitchen = (island, ...more) => [
 ].join("\n") + "\n";
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 

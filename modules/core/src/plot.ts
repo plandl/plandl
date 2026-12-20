@@ -33,7 +33,9 @@ import type {
 } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 // Late-bound: plot.ts and resolve.ts import each other, so these are used only inside functions.
-import { parsePlan } from "./parser/parser.js";
+import { parseLines } from "./parser/parser.js";
+import { orientPlacedSource } from "./parser/orient.js";
+import { planIdSync } from "./plan-id.js";
 import { resolvePlan } from "./resolve.js";
 
 // A plot spec: the land, a polygon with a fence round it, gates in the fence, sockets the buildings plug into, paths
@@ -348,6 +350,22 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   const lands = definitions.filter((definition): definition is LandDefinition => definition.kind === "land");
   const trunkOf = (center: Point): Bounds => ({ minX: center.x - TREE_TRUNK / 2, maxX: center.x + TREE_TRUNK / 2, minY: center.y - TREE_TRUNK / 2, maxY: center.y + TREE_TRUNK / 2 });
 
+  // The buildings' plans written in this file, its PLAN sections: each resolved as written, its diagnostics at the
+  // file's own lines, whether a BUILDING places it or not.
+  const embedded = new Map<string, { plan?: ResolvedPlan; nested?: SourceLocation; source: string; failed: boolean; location: SourceLocation }>();
+  for (const section of document.plans ?? []) {
+    const parsed = parseLines(section.padded);
+    const nested = parsed.document.plot ? parsed.document.definitions[0]?.location ?? section.location : undefined;
+    if (nested) {
+      embedded.set(section.name, { nested, source: section.source, failed: true, location: section.location });
+      continue;
+    }
+    const resolved = resolvePlan(parsed.document, parsed.diagnostics);
+    const own = resolved.diagnostics.filter((diagnostic) => diagnostic.code !== "MISSING_VERSION");
+    diagnostics.push(...own);
+    embedded.set(section.name, { plan: resolved, source: section.source, failed: own.some((diagnostic) => diagnostic.severity === "error"), location: section.location });
+  }
+
   // Sockets: in the order they can be placed, each after the socket its FROM names.
   const socketDefinitions = definitions.filter((definition): definition is SocketDefinition => definition.kind === "socket");
   for (const definition of socketDefinitions) claim(definition.name, definition.socketType, definition.location);
@@ -375,9 +393,10 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
 
   function resolveSocket(definition: SocketDefinition): ResolvedSocket | undefined {
     const what = `${definition.socketType} ${definition.name}`;
-    const size: [number, number] = [length(definition.size[0], `${definition.socketType} SIZE width`, diagnostics), length(definition.size[1], `${definition.socketType} SIZE depth`, diagnostics)];
+    // A BUILDING with PLAN and no SIZE takes its plan's size.
+    const size: [number, number] = definition.size ? [length(definition.size[0], `${definition.socketType} SIZE width`, diagnostics), length(definition.size[1], `${definition.socketType} SIZE depth`, diagnostics)] : [0, 0];
     const deck = definition.deck ? length(definition.deck, "POOL DECK", diagnostics, true) : POOL_DECK;
-    if (size[0] <= 0 || size[1] <= 0) return undefined;
+    if (definition.size && (size[0] <= 0 || size[1] <= 0)) return undefined;
     // Where AT is measured from.
     let origin = { x: 0, y: 0 };
     if (definition.from) {
@@ -396,8 +415,35 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     // What is plugged in: a plan found by its hash, or the carport or pool this line stands for.
     let child: ResolvedPlan | undefined;
     let source = "";
+    let hash = definition.hash ?? "";
     let childBounds: Bounds | undefined;
-    if (definition.socketType === "BUILDING") {
+    if (definition.socketType === "BUILDING" && definition.plan !== undefined) {
+      const entry = embedded.get(definition.plan);
+      if (!entry) {
+        report(diagnostics, "UNKNOWN_PLAN", `${what} names "building":"${definition.plan}", but this file has no "building:${definition.plan}".${didYouMean(definition.plan, embedded.keys())} Add the building to the file, next to the plot, or name one it has.`, definition.location);
+        return undefined;
+      }
+      if (entry.nested) {
+        report(diagnostics, "PLAN_NESTED", `${what}: PLAN ${definition.plan} on line ${entry.location.line} starts with PLOT, on line ${entry.nested.line}. A BUILDING takes a building plan, which starts with GRID.`, definition.location);
+        return undefined;
+      }
+      // Its own errors are reported at its lines.
+      if (entry.failed || !entry.plan) return undefined;
+      child = entry.plan;
+      if (definition.rotate !== 0 || definition.mirror) {
+        const turned = orientPlacedSource(entry.source, definition.rotate / 90, definition.mirror === true);
+        const parsed = turned === undefined ? undefined : parseLines(turned);
+        const plan = parsed ? resolvePlan(parsed.document, parsed.diagnostics) : undefined;
+        if (!plan || plan.diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
+          report(diagnostics, "PLAN_INVALID", `${what}: PLAN ${definition.plan} could not be mirrored or turned as written. Place it unturned, without ROTATE and MIRROR, and turn the plan's own lines instead.`, definition.location);
+          return undefined;
+        }
+        child = plan;
+      }
+      source = `building:${definition.plan}`;
+      hash = planIdSync(entry.source);
+      childBounds = child.grid ? outerBounds(child.grid) : undefined;
+    } else if (definition.socketType === "BUILDING") {
       const found = options.placed?.(definition) ?? (definition.hash ? { found: false as const, searched: "" } : { found: false as const, empty: true as const });
       if (!found.found && "empty" in found) {
         // An empty socket keeps its SIZE.
@@ -444,7 +490,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
         return undefined;
       }
       const text = builtinSource(definition, size, deck);
-      const parsed = parsePlan(text, { builtin: true });
+      const parsed = parseLines(text, { builtin: true });
       child = resolvePlan(parsed.document, parsed.diagnostics);
       source = definition.socketType.toLowerCase();
       const own = child.diagnostics.filter((diagnostic) => diagnostic.severity !== "advice" && diagnostic.code !== "NO_ENTRANCE" && diagnostic.code !== "MISSING_VERSION");
@@ -500,7 +546,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       placements.push({
         name: definition.name,
         ...(definition.label !== undefined ? { label: definition.label } : {}),
-        hash: definition.hash ?? "",
+        hash,
         source,
         rotate: definition.rotate,
         mirror: definition.mirror === true,
@@ -532,6 +578,11 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   }
 
   for (const definition of socketDefinitions) placeSocket(definition);
+  // A spot of any option places its building: one the selection leaves out too.
+  const placesPlan = new Set([...socketDefinitions, ...(document.unpicked ?? [])].flatMap((definition) => (definition.kind === "socket" ? [definition.plan] : [])));
+  for (const [name, entry] of embedded) {
+    if (!placesPlan.has(name)) warn(diagnostics, "UNUSED_PLAN", `"building:${name}" is in no spot of the plot. Place it with a spot in the plot, "spot:${name}":{"building":"${name}","at":["x","y"]}, or remove it.`, entry.location);
+  }
   const placed = socketDefinitions.map((definition) => sockets.get(definition.name)).filter((socket): socket is ResolvedSocket => socket !== undefined);
   if (placed.length > 0) plan.sockets = placed;
   if (placements.length > 0) plan.plans = placements;
@@ -622,7 +673,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       return end ? [{ end, width: pathWidth(path) }] : [];
     });
     if (own.length === 0) {
-      report(diagnostics, "GATE_NO_PATH", `${gateLabel(definition)} has no OFFSET, so it stands where its path meets the fence, but no PATH starts or ends at it. Lead one from it, PATH FROM=${name} TO=<a building>, or fix the gate along edge ${edge.index} with OFFSET.`, definition.location);
+      report(diagnostics, "GATE_NO_PATH", `${gateLabel(definition)} has no OFFSET, so it stands where its path meets the fence, but no PATH starts or ends at it. Lead one from it, PATH FROM=${name} TO=... to a building, or fix the gate along edge ${edge.index} with OFFSET.`, definition.location);
       continue;
     }
     const width = definition.width ? length(definition.width, "GATE WIDTH", diagnostics) : Math.max(PATH_WIDTH, ...own.map(pathWidth));

@@ -1,0 +1,56 @@
+// The compiler's messages, written for lines, as a JSON plan's: a fix a message gives as a line, DOOR
+// BETWEEN=[OUTSIDE,Living] WIDTH=900mm, or a parameter, OFFSET=900mm, it gives as JSON,
+// "door:outside-Living":{"between":["outside","Living"],"width":"900mm"} and "offset":"900mm"; a wall, Living_BOTTOM, as
+// Living.bottom; a command or parameter named alone, BED and DEPTH, as "bed:…" and "depth".
+
+import { COMMANDS, PLOT_COMMANDS, VALUE_WORDS, parameterNames, readLineWords } from "../parser/parser.js";
+import { ROOM_TYPES } from "../types.js";
+import { jsonValue, SIDES } from "./keys.js";
+
+// A number with its unit, not the start of a word such as a hash, 28H4YMn...
+const VALUE = String.raw`(?:\.\.\.|\[[^\]]*\]|\([^)]*\)|"[^"]*"|[+-]?\d+(?:\.\d+)?[a-z]*(?![A-Za-z0-9_])|[A-Za-z0-9_]+)`;
+const RUN = new RegExp(String.raw`\b(?:([A-Z][A-Z_]*) )?((?:[A-Z][A-Z0-9_]*=${VALUE})(?: [A-Z][A-Z0-9_]*=${VALUE})*)`, "g");
+const WORDS = new Set<string>([...VALUE_WORDS, ...ROOM_TYPES]);
+const ALL_COMMANDS = new Set<string>([...COMMANDS, ...PLOT_COMMANDS]);
+let parameters: Set<string> | undefined;
+
+/** A message as a JSON plan's. `spaceKinds` tells, by a space's name, its kind: what a fix on Living_LEFT is in. */
+export function jsonMessage(message: string, spaceKinds: ReadonlyMap<string, string> = new Map()): string {
+  parameters ??= new Set(parameterNames());
+  const known = parameters;
+  return message
+    // A list of words a parameter takes, room types among them: "type" must be one of living, kitchen, ....
+    .replace(/\bone of ((?:[A-Z][A-Z0-9_]*, )+(?:or )?[A-Z][A-Z0-9_]*)/g, (whole, list: string) => `one of ${list.toLowerCase()}`)
+    .replace(/\bVERSION (\d+\.\d+)\b/g, '"version":"$1"')
+    .replace(/\bevery space, opening, furniture, COLUMN and ROOF line belongs under a STOREY line\. Move this line below STOREY NAME=(\w+)/g,
+      (whole, storey: string) => `every space, opening, piece of furniture, "column:…" and "roof:…" belongs in a "storey:…". Move this one into "storey:${storey}"`)
+    .replace(RUN, (whole, command: string | undefined, run: string) => {
+      const isCommand = command === "INFER" || (command !== undefined && ALL_COMMANDS.has(command));
+      // "..." stands for a name the message leaves to the reader.
+      const read = readLineWords(`ROOM ${run.replace(/\.\.\./g, "ELIDED_")}`, 1, []);
+      if (!read) return whole;
+      const elided = (value: unknown): unknown => (Array.isArray(value) ? value.map(elided) : value === "ELIDED_" ? "…" : value);
+      const fields: Record<string, unknown> = Object.fromEntries(Object.entries(read.fields).map(([field, value]) => [field.toLowerCase(), elided(jsonValue(value, field.toLowerCase()))]));
+      const loose = Object.entries(fields)
+        .map(([field, value]) => `"${field}":${JSON.stringify(value)}`)
+        .join(",");
+      if (!isCommand) return `${command ? `${command} ` : ""}${loose}`;
+      if (command === "INFER") return `"inferred":{${loose}}`;
+      // A plot's BUILDING line is a spot, and its PLAN= the building of the file it places.
+      const kind = command === "BUILDING" ? "spot" : command!.toLowerCase();
+      if (command === "BUILDING" && "plan" in fields) {
+        fields.building = fields.plan;
+        delete fields.plan;
+      }
+      const { name, wall, ...rest } = fields;
+      const side = typeof wall === "string" ? /^(.+)\.(top|bottom|left|right|diagonal)$/.exec(wall) : null;
+      if (side && spaceKinds.has(side[1]!)) return `"${spaceKinds.get(side[1]!)}:${side[1]}":{"${kind}:…":${JSON.stringify({ wall: side[2], ...rest })}}`;
+      const key = name ?? (Array.isArray(fields.between) ? fields.between.join("-") : "…");
+      if (name !== undefined && Object.keys(rest).length === 0 && wall === undefined) return `"${kind}:${String(name)}"`;
+      return `"${kind}:${String(key)}":${JSON.stringify(name === undefined ? fields : { ...(wall !== undefined ? { wall } : {}), ...rest })}`;
+    })
+    // A spot by its name: BUILDING Home.
+    .replace(/\bBUILDING ([A-Z][A-Za-z0-9_]*)\b(?!=)/g, (whole, name: string) => (/^[A-Z][A-Z_]+$/.test(name) ? whole : `"spot:${name}"`))
+    .replace(/\b[A-Z][A-Z_]+\b(?!=)/g, (word) => (ALL_COMMANDS.has(word) ? `"${word.toLowerCase()}:…"` : known.has(word) ? `"${word.toLowerCase()}"` : WORDS.has(word) ? word.toLowerCase() : word))
+    .replace(new RegExp(`\\b([A-Z][a-z][A-Za-z0-9]*)_(${SIDES})\\b`, "g"), (whole, name: string, side: string) => `${name}.${side.toLowerCase()}`);
+}
