@@ -1,11 +1,11 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — STAIR_WRONG_END: where a stair is stepped on and off.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/core/internal";
+import { parseLines } from "@plandl/core/internal";
 import { resolvePlan } from "@plandl/core/internal";
 
 function wrongEnds(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
   const errors = plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
   assert.deepEqual(errors, [], "the test plan must resolve without errors");

@@ -3,14 +3,14 @@
 // another terrace.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/core/internal";
+import { parseLines } from "@plandl/core/internal";
 import { resolvePlan } from "@plandl/core/internal";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 
 /** A carport is a plot's now, written by core as a plan of its own: builtin reads its TYPE=CARPORT. */
 function resolve(source) {
-  const parsed = parsePlan(source, { builtin: true });
+  const parsed = parseLines(source, { builtin: true });
   const resolved = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(resolved.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
   return resolved;

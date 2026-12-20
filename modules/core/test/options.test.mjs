@@ -7,25 +7,28 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
-  applySelection, checkedSelections, defaultSelection, inferSource, normalizeSelection, optionSetup, orientSource, parsePlan, pickOption, resolvePlan
+  applySelection, checkedSelections, defaultSelection, inferSource, normalizeSelection, optionSetup, orientSource, parseLines, pickOption, resolvePlan
 } from "../dist/internal.js";
+import { buildingOf, parseAny, resolveAny } from "./plans.mjs";
 
 const cli = new URL("../../cli/dist/cli.js", import.meta.url).pathname;
-const example = readFileSync(new URL("../../../examples/options.plandl", import.meta.url), "utf8");
+// The options example as it was written in lines, before 1.0, for the compiler's own tests; the CLI reads it as JSON.
+const example = readFileSync(new URL("./lines/options.plandl", import.meta.url), "utf8");
+const exampleJson = readFileSync(new URL("../../../examples/options.plandl.json", import.meta.url), "utf8");
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 // One bedroom, 5m x 4m, with a door at the left and a window.
 const room = (...lines) => plan("GRID LINES_X=[5m] LINES_Y=[4m]", "ROOM NAME=Bed TYPE=BEDROOM X=[0,1] Y=[0,1]",
   "DOOR BETWEEN=[OUTSIDE,Bed] SIDE=LEFT WIDTH=900mm AT=START", "WINDOW WALL=Bed_BOTTOM OFFSET=2m WIDTH=1.2m", ...lines);
 const resolve = (source, options) => {
-  const parsed = parsePlan(source);
+  const parsed = parseAny(source);
   return resolvePlan(parsed.document, parsed.diagnostics, options);
 };
 const codes = (diagnostics) => diagnostics.map(({ code }) => code);
 const errors = (resolved) => resolved.diagnostics.filter(({ severity }) => severity === "error");
 
 test("OPTION and GROUP are read apart from what a line is, and GROUP lines apart from the plan's lines", () => {
-  const { document, diagnostics } = parsePlan(room(
+  const { document, diagnostics } = parseAny(room(
     "GROUP NAME=Use LABEL=\"Who sleeps here\" PICK=ONE DEFAULT=Kid",
     "BED WALL=Bed_TOP OFFSET=1m WIDTH=1.6m NIGHTSTANDS=BOTH OPTION=Couple GROUP=Use",
     "BED WALL=Bed_TOP OFFSET=1m WIDTH=900mm OPTION=Kid GROUP=Use",
@@ -53,7 +56,7 @@ test("OPTION is refused where it means nothing, and GROUP needs one OPTION", () 
     [plan("GROUP NAME=Use PICK=SOME"), "INVALID_PARAMETER", /PICK must be ONE, radio buttons/]
   ];
   for (const [source, code, message] of cases) {
-    const { diagnostics } = parsePlan(source);
+    const { diagnostics } = parseAny(source);
     const found = diagnostics.find((diagnostic) => diagnostic.code === code);
     assert.ok(found, `${code} for ${source}`);
     assert.match(found.message, message);
@@ -61,7 +64,7 @@ test("OPTION is refused where it means nothing, and GROUP needs one OPTION", () 
 });
 
 test("groups, their kinds and their defaults, in the order the plan first mentions them", () => {
-  const setup = optionSetup(parsePlan(example).document);
+  const setup = optionSetup(parseAny(example).document);
   assert.deepEqual(setup.diagnostics, []);
   assert.deepEqual(setup.groups, [
     { name: "Bedroom", label: "The bedroom", pick: "ONE", options: ["Couple", "Kid", "Guest"], defaults: ["Couple"] },
@@ -79,7 +82,7 @@ test("groups, their kinds and their defaults, in the order the plan first mentio
 });
 
 test("DEFAULT picks a group's options when nobody chooses, and an option in no group is a checkbox", () => {
-  const setup = optionSetup(parsePlan(room(
+  const setup = optionSetup(parseAny(room(
     "GROUP NAME=Out PICK=ANY DEFAULT=[Back]",
     "TABLE WALL=Bed_TOP OFFSET=1m WIDTH=1m OPTION=Front GROUP=Out",
     "TABLE WALL=Bed_TOP OFFSET=3m WIDTH=1m OPTION=Back GROUP=Out",
@@ -90,7 +93,7 @@ test("DEFAULT picks a group's options when nobody chooses, and an option in no g
 });
 
 test("a selection keeps the lines it picks, where they were written", () => {
-  const { document } = parsePlan(example);
+  const { document } = parseAny(example);
   const picked = applySelection(document, ["Kid", "Porch"]);
   const lines = picked.definitions.filter((definition) => definition.options).map(({ location, options }) => [location.line, options.join("+")]);
   assert.deepEqual(lines, [[31, "Kid"], [32, "Kid"], [38, "Porch"]]);
@@ -98,7 +101,7 @@ test("a selection keeps the lines it picks, where they were written", () => {
 });
 
 test("check resolves the defaults, then each set of options a line names, so every line is checked", () => {
-  const { document } = parsePlan(example);
+  const { document } = parseAny(example);
   assert.deepEqual(checkedSelections(optionSetup(document), document), [["Couple"], ["Kid"], ["Guest"], ["Couple", "Porch"], ["Couple", "Back_terrace"], ["Couple", "Porch", "Porch_roof"]]);
   const resolved = resolvePlan(document);
   assert.deepEqual(resolved.diagnostics, []);
@@ -176,7 +179,7 @@ test("the setup's errors and the warning for a group that cannot change", () => 
 });
 
 test("infer writes each line's facts from a selection that picks it, and check holds INFER to the same", () => {
-  const { document } = parsePlan(example);
+  const { document } = parseAny(example);
   const resolved = resolvePlan(document);
   const inferred = inferSource(example, document, resolved);
   assert.match(inferred, /TERRACE NAME=Porch X=\[1,2\] Y=\[0,1\] OPTION=Porch GROUP=Outside INFER INNER_DIMENSIONS=\[2m,2m\] AREA=4sqm ACCESS=\[Hall\]/);
@@ -185,7 +188,7 @@ test("infer writes each line's facts from a selection that picks it, and check h
 });
 
 test("check --option holds INFER to the facts infer wrote, whichever options are picked", () => {
-  const { document } = parsePlan(example);
+  const { document } = parseAny(example);
   const inferred = inferSource(example, document, resolvePlan(document));
   // With the porch, the hall's door leads onto it, but the hall's INFER holds the defaults' facts, as infer wrote them.
   for (const selection of [["Porch"], ["Kid"], ["Guest", "Porch", "Back_terrace", "Porch_roof"]]) {
@@ -210,8 +213,8 @@ test("orient turns the lines of every option, and keeps OPTION and GROUP", () =>
 
 test("the CLI picks options with --option and clears a checkbox with --no-option", () => {
   const directory = mkdtempSync(join(tmpdir(), "plandl-options-"));
-  const file = join(directory, "options.plandl");
-  writeFileSync(file, example);
+  const file = join(directory, "options.plandl.json");
+  writeFileSync(file, exampleJson);
   const run = (...args) => execFileSync(process.execPath, [cli, ...args], { encoding: "utf8", stdio: "pipe" });
   const described = (...args) => JSON.parse(run("describe", file, ...args));
   assert.deepEqual(described().options.picked, ["Couple"]);
@@ -226,5 +229,5 @@ test("the CLI picks options with --option and clears a checkbox with --no-option
     assert.fail("expected a failure");
   };
   assert.deepEqual(fails("check", file, "--option", "Nowhere"), { status: 2, stderr: "plandl: --option needs one of the plan's options: Couple, Kid, Guest, Porch, Back_terrace, Porch_roof.\n" });
-  assert.match(fails("check", file, "--no-option", "Kid").stderr, /Kid is one of GROUP Bedroom's radio buttons/);
+  assert.match(fails("check", file, "--no-option", "Kid").stderr, /Kid is one of group Bedroom's radio buttons/);
 });

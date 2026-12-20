@@ -2,7 +2,18 @@ import { resolvePlan } from "../resolve.js";
 import type { PlacedPlanResult, ResolveOptions } from "../compose.js";
 import type { ResolvedPlan, SocketDefinition } from "../types.js";
 import { orientPlacedSource } from "./orient.js";
-import { parsePlan } from "./parser.js";
+import { parseLines } from "./parser.js";
+import { parsePlan } from "../json/plan.js";
+import { lowerPlan } from "../json/lower.js";
+import { readJson } from "../json/read.js";
+import { isObject } from "../json/keys.js";
+
+/** A found plan's text as the compiler's lines: a plan of the store is JSON. */
+function linesOf(source: string): string {
+  if (!/^\s*\{/.test(source)) return source;
+  const read = readJson(source);
+  return isObject(read.json) ? lowerPlan(read.json).text : source;
+}
 
 /** A plan found for a socket: its text, and where it was found (a path, the cache, or plandl.com), for messages. */
 export interface FoundPlan {
@@ -27,12 +38,13 @@ export function placementOptions(find: PlanFinder): ResolveOptions {
   const written = new Map<string, { found: FoundPlan; plan: ResolvedPlan; nested?: { line: number; column: number } } | { missing: string } | undefined>();
   return {
     placed(definition: SocketDefinition): PlacedPlanResult {
-      const result = find(definition.hash, definition.name);
-      if (result === undefined) return { found: false, empty: true };
-      if ("missing" in result) return { found: false, searched: result.missing };
+      const given = find(definition.hash, definition.name);
+      if (given === undefined) return { found: false, empty: true };
+      if ("missing" in given) return { found: false, searched: given.missing };
+      const result = { ...given, source: linesOf(given.source) };
       let entry = written.get(result.source);
       if (!entry) {
-        const parsed = parsePlan(result.source);
+        const parsed = parseLines(result.source);
         const nested = parsed.document.plot ? parsed.document.definitions[0]?.location : undefined;
         entry = { found: result, plan: nested ? { ...emptyPlan(), diagnostics: parsed.diagnostics } : resolvePlan(parsed.document, parsed.diagnostics), ...(nested ? { nested } : {}) };
         written.set(result.source, entry);
@@ -44,7 +56,7 @@ export function placementOptions(find: PlanFinder): ResolveOptions {
       if (definition.rotate === 0 && !definition.mirror) return { ...base, plan: entry.plan };
       const turned = orientPlacedSource(entry.found.source, definition.rotate / 90, definition.mirror === true);
       if (turned === undefined) return base;
-      const parsed = parsePlan(turned);
+      const parsed = parseLines(turned);
       const plan = resolvePlan(parsed.document, parsed.diagnostics);
       return plan.diagnostics.some((diagnostic) => diagnostic.severity === "error") ? base : { ...base, plan };
     }
@@ -61,6 +73,13 @@ function emptyPlan(): ResolvedPlan {
  */
 export function resolveSource(source: string, find?: PlanFinder, selection?: readonly string[]): { plan: ResolvedPlan; document: ReturnType<typeof parsePlan>["document"] } {
   const parsed = parsePlan(source);
+  const options = { ...(find ? placementOptions(find) : {}), ...(selection ? { selection } : {}) };
+  return { plan: resolvePlan(parsed.document, parsed.diagnostics, options), document: parsed.document };
+}
+
+/** resolveSource for the compiler's lines, as the compiler's own tests write plans. */
+export function resolveLines(source: string, find?: PlanFinder, selection?: readonly string[]): { plan: ResolvedPlan; document: ReturnType<typeof parseLines>["document"] } {
+  const parsed = parseLines(source);
   const options = { ...(find ? placementOptions(find) : {}), ...(selection ? { selection } : {}) };
   return { plan: resolvePlan(parsed.document, parsed.diagnostics, options), document: parsed.document };
 }

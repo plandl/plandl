@@ -1,4 +1,4 @@
-// @plandl/core: the PlanDL language. Read a plan's text (parsePlan), check and resolve it into rooms, walls, doors,
+// @plandl/core: the PlanDL language. Read a plan's JSON (parsePlan), check and resolve it into rooms, walls, doors,
 // windows and furniture with their geometry (resolvePlan, or resolveSource for both), summarize it, turn or mirror its
 // text (orientSource), and format sizes in metric or U.S. units. Everything here is stable within a minor version.
 // The language's text is in "@plandl/core/spec", the syntax highlighter in "@plandl/core/highlight", and the rest of
@@ -26,16 +26,19 @@ export {
   TREE_TYPES
 } from "./types.js";
 
-// Reading, checking and resolving.
-export { parsePlan } from "./parser/parser.js";
+// Reading, checking and resolving a plan's JSON.
+export { applyPatch, inferPlan, orientPlan, parsePlan } from "./json/plan.js";
 export { resolvePlan } from "./resolve.js";
 export type { PlacedPlanResult, ResolveOptions } from "./compose.js";
 export { placementOptions, resolveSource } from "./parser/compose.js";
 export type { FoundPlan, PlanFinder } from "./parser/compose.js";
-export { orientPlacedSource, orientSource } from "./parser/orient.js";
-// Changesets: DELETE, REPLACE and APPEND lines that change a plan's text.
-export { applyChanges, CHANGE_COMMANDS, isChangeset, locateChanged } from "./parser/changes.js";
-export type { ChangesResult } from "./parser/changes.js";
+// Writing and changing a plan's JSON: its layout, JSON Merge Patch and what a patch changed, its schema.
+export { changesOf, formatPlan, mergePatch } from "./json/format.js";
+export type { PlanChange } from "./json/format.js";
+export { planSchema, validatePlan } from "./json/schema.js";
+export { readJson } from "./json/read.js";
+export type { ReadJson } from "./json/read.js";
+export { positionOf } from "./json/locate.js";
 export { orientDiagnostic } from "./place.js";
 export { WARNING_CODES, coverageOf, summarizePlan } from "./analyze.js";
 export type { CoverageEntry, PlacementSummary, PlanSummary, RoomSummary } from "./analyze.js";

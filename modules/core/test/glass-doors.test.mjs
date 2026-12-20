@@ -2,7 +2,7 @@
 // WINDOW TALL=CEILING, and doors over a drop.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { glassSpans, highlightPlandl, inferSource, openingHeights, orientSource, parsePlan, resolvePlan, slidingLeaves, tokenizePlandl, windowGlass } from "@plandl/core/internal";
+import { glassSpans, highlightPlandl, inferSource, openingHeights, orientSource, parseLines, resolvePlan, slidingLeaves, tokenizePlandl, windowGlass } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 
 const ENTRANCE = "DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=900mm AT=END";
@@ -10,7 +10,7 @@ const bare = (...lines) => ["VERSION 1.0", "GRID LINES_X=[6m] LINES_Y=[4m]", "RO
 const plan = (...lines) => bare(ENTRANCE, ...lines);
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 const errors = (source) => resolve(source).diagnostics.filter((diagnostic) => diagnostic.severity === "error").map((diagnostic) => diagnostic.message);
@@ -46,10 +46,10 @@ test("what is written on the wrong line, or as a door's TYPE, is told where it g
 });
 
 test("the highlighter knows GLASS and CEILING", () => {
-  const kinds = (source) => tokenizePlandl(source).filter(({ kind }) => kind !== "text").map(({ kind, text }) => `${kind}:${text}`);
-  assert.deepEqual(kinds("WINDOW TALL=CEILING"), ["keyword:WINDOW", "attribute:TALL=", "constant:CEILING"]);
-  assert.deepEqual(kinds("DOOR GLASS=TRUE"), ["keyword:DOOR", "attribute:GLASS=", "constant:TRUE"]);
-  assert.ok(highlightPlandl("DOOR GLASS=TRUE").includes("GLASS"));
+  const kinds = (source) => tokenizePlandl(source).filter(({ kind }) => kind !== "text" && kind !== "punctuation").map(({ kind, text }) => `${kind}:${text}`);
+  assert.deepEqual(kinds('"window:1":{"tall":"ceiling"}'), ["keyword:window", "name:1", 'attribute:"tall"', 'constant:"ceiling"']);
+  assert.deepEqual(kinds('"door:1":{"glass":true}'), ["keyword:door", "name:1", 'attribute:"glass"', "constant:true"]);
+  assert.ok(highlightPlandl('"door:1":{"glass":true}').includes("glass"));
 });
 
 test("TALL=CEILING glass runs from the floor to the ceiling, over the doors' heads", () => {
@@ -188,7 +188,7 @@ test("turned and mirrored, the door stays in its window and keeps GLASS and CEIL
 
 test("infer keeps the door's own parameters and writes a sliding one's SLIDE", () => {
   const source = plan("WINDOW WALL=Living_TOP OFFSET=500mm WIDTH=3m TALL=CEILING", "DOOR BETWEEN=[OUTSIDE,Living] SIDE=TOP AT=CENTER WIDTH=1.5m TYPE=SLIDING GLASS=TRUE");
-  const { document, diagnostics } = parsePlan(source);
+  const { document, diagnostics } = parseLines(source);
   const text = inferSource(source, document, resolvePlan(document, diagnostics));
   assert.match(text, /WINDOW WALL=Living_TOP OFFSET=500mm WIDTH=3m TALL=CEILING\n/);
   assert.match(text, /DOOR BETWEEN=\[OUTSIDE,Living\] SIDE=TOP AT=CENTER WIDTH=1.5m TYPE=SLIDING GLASS=TRUE INFER WALL=Living_TOP .*SLIDE=/);

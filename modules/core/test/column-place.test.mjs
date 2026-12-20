@@ -2,11 +2,11 @@
 // lines up with the outer walls', elsewhere it is centred on its grid line, each axis on its own.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { orientSource, parsePlan, resolvePlan } from "@plandl/core/internal";
+import { orientSource, parseLines, resolvePlan } from "@plandl/core/internal";
 
 const GRID = "GRID LINES_X=[4m,8m] LINES_Y=[4m,8m]";
 function resolve(...lines) {
-  const parsed = parsePlan(["VERSION 1.0", ...lines].join("\n") + "\n", { builtin: true });
+  const parsed = parseLines(["VERSION 1.0", ...lines].join("\n") + "\n", { builtin: true });
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(plan.diagnostics.filter((entry) => entry.severity === "error"), []);
   return plan;
@@ -127,7 +127,7 @@ test("each storey decides for itself, and columns stack by their crossing", () =
 test("turned and mirrored, a column stands at the same place in the plan", () => {
   const source = ["VERSION 1.0", GRID, "BEARING X=[1]", "ROOM NAME=A X=[0,1] Y=[0,2]", "TERRACE NAME=Deck X=[1,2] Y=[1,2]", "COLUMN X=1 Y=0 WIDTH=300mm DEPTH=500mm", "COLUMN X=1 Y=2 WIDTH=300mm", ""].join("\n");
   const area = (text) => {
-    const parsed = parsePlan(text);
+    const parsed = parseLines(text);
     const plan = resolvePlan(parsed.document, parsed.diagnostics);
     // How far each column's nearest faces are from the four sides of everything built, in any order.
     return plan.columns.map((column) => {

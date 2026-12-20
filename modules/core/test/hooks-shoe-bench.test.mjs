@@ -1,7 +1,7 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — coat HOOKS on the wall and a SHOE_BENCH under them.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/core/internal";
+import { parseLines } from "@plandl/core/internal";
 import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, HOOKS_HEM, resolvePlan, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core/internal";
 import { buildScene } from "@plandl/3d";
 import { renderSvg } from "@plandl/svg";
@@ -19,7 +19,7 @@ const hall = (...lines) => [
 ].join("\n") + "\n";
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 
@@ -36,10 +36,10 @@ test("HOOKS and SHOE_BENCH take their standard depths and are in the spec and gu
   assert.equal(FURNITURE_DEPTHS.HOOKS, 100);
   assert.equal(FURNITURE_CLEARANCES.HOOKS.depth, 700);
   assert.equal(FURNITURE_CLEARANCES.SHOE_BENCH.depth, 600);
-  assert.match(PLANDL_SPEC, /^- Furniture types: .*\bHOOKS, SHOE_BENCH\b/m);
-  assert.match(PLANDL_GUIDE, /^ {2}HOOKS {8}depth {2}100mm/m);
-  assert.match(PLANDL_GUIDE, /^ {2}SHOE_BENCH {3}depth {2}350mm/m);
-  assert.match(PLANDL_GUIDE, /tall furniture \(WARDROBE, FRIDGE, HOOKS\)/);
+  assert.match(PLANDL_SPEC, /^- Furniture kinds: .*\bhooks, shoe_bench\b/m);
+  assert.match(PLANDL_GUIDE, /^ {2}hooks {8}depth {2}100mm/m);
+  assert.match(PLANDL_GUIDE, /^ {2}shoe_bench {3}depth {2}350mm/m);
+  assert.match(PLANDL_GUIDE, /tall furniture \(wardrobe, fridge, hooks\)/);
 });
 
 test("a shoe bench or a bench may stand under hooks on the same wall", () => {

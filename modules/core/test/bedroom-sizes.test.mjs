@@ -2,13 +2,13 @@
 // nationally described space standard: a single 7.5 m² and 2.15m wide, a double 11.5 m² and 2.55m, one double 2.75m.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan, resolvePlan } from "@plandl/core/internal";
+import { parseLines, resolvePlan } from "@plandl/core/internal";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 
 /** The ROOM_TOO_SMALL warnings and BEDROOM_SMALL_FOR_BED advice; the plan must have no errors. */
 function small(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   const resolved = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(resolved.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
   return resolved.diagnostics.filter((diagnostic) => diagnostic.code === "ROOM_TOO_SMALL" || diagnostic.code === "BEDROOM_SMALL_FOR_BED")

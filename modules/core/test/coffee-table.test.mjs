@@ -11,7 +11,7 @@ import {
   inferSource,
   orientSource,
   OVAL_TABLE_DEPTH,
-  parsePlan,
+  parseLines,
   PLANDL_GUIDE,
   resolvePlan,
   specSection
@@ -36,7 +36,7 @@ const ROUND = "TABLE WALL=Living_BOTTOM OFFSET=2.7m PADDING=1.3m WIDTH=750mm TYP
 const OVAL = `${COFFEE} SHAPE=OVAL`;
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 const errors = (source) => resolve(source).diagnostics.filter((diagnostic) => diagnostic.severity === "error").map((diagnostic) => [diagnostic.code, diagnostic.message]);
@@ -142,7 +142,7 @@ test("a table with CHAIRS=[] and no TYPE keeps its checks, its height and its dr
 test("plandl infer writes its depth, and plandl orient keeps its TYPE", () => {
   for (const [line, depth] of [[COFFEE, 600], [ROUND, 750], [OVAL, 600]]) {
     const source = living(line);
-    const parsed = parsePlan(source);
+    const parsed = parseLines(source);
     assert.ok(inferSource(source, parsed.document, resolvePlan(parsed.document, parsed.diagnostics)).includes(`${line} INFER DEPTH=${depth}mm\n`));
     const turned = tableOf(orientSource(source, 1, true));
     assert.deepEqual([turned.wall, turned.tableType, turned.shape, turned.width, turned.depth, turned.chairs], ["Living_LEFT", "COFFEE", tableOf(source).shape, tableOf(source).width, depth, []]);
@@ -150,9 +150,9 @@ test("plandl infer writes its depth, and plandl orient keeps its TYPE", () => {
 });
 
 test("the highlighter colours COFFEE as it does other TYPEs, and the specification describes it", () => {
-  const value = (line, word) => new RegExp(`<span class="(\\w+)">${word}</span>`).exec(highlightPlandl(line))?.[1];
-  assert.ok(value(COFFEE, "COFFEE"));
-  assert.equal(value(COFFEE, "COFFEE"), value("TOILET TYPE=SQUAT", "SQUAT"));
-  assert.match(specSection("furniture").text, /TABLE TYPE=COFFEE is a coffee table, a low one for a sofa: 420mm high/);
-  assert.match(PLANDL_GUIDE, /A coffee table \(TABLE TYPE=COFFEE\) may stand in front of a TV_STAND/);
+  const value = (json, word) => new RegExp(`<span class="(\\w+)">"${word}"</span>`).exec(highlightPlandl(json))?.[1];
+  assert.ok(value('"table:1":{"type":"coffee"}', "coffee"));
+  assert.equal(value('"table:1":{"type":"coffee"}', "coffee"), value('"toilet:1":{"type":"squat"}', "squat"));
+  assert.match(specSection("furniture").text, /A table with "type":"coffee" is a coffee table, a low one for a sofa: 420mm high/);
+  assert.match(PLANDL_GUIDE, /A coffee table may stand in front of a tv_stand/);
 });

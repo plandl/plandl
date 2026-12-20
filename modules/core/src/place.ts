@@ -127,7 +127,7 @@ function placeOfLine(plan: ResolvedPlan, line: number): Placed | undefined {
 export function placeByLine(plan: ResolvedPlan): void {
   plan.diagnostics.forEach((diagnostic, index) => {
     if (diagnostic.severity === "error" || diagnostic.place || !diagnostic.location) return;
-    const place = tidyPlace(placeOfLine(plan, diagnostic.location.line));
+    const place = tidyPlace(placeOfLine(plan, diagnostic.location.compiledLine ?? diagnostic.location.line));
     if (place) plan.diagnostics[index] = { ...diagnostic, place };
   });
 }
@@ -138,7 +138,7 @@ export function placeByLine(plan: ResolvedPlan): void {
  */
 export function placedErrors(plan: ResolvedPlan): Diagnostic[] {
   return plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error").map((diagnostic) => {
-    const place = diagnostic.place ?? (diagnostic.location ? tidyPlace(placeOfLine(plan, diagnostic.location.line)) : undefined);
+    const place = diagnostic.place ?? (diagnostic.location ? tidyPlace(placeOfLine(plan, diagnostic.location.compiledLine ?? diagnostic.location.line)) : undefined);
     return place ? { ...diagnostic, place } : diagnostic;
   });
 }

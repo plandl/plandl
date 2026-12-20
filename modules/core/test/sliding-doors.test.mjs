@@ -1,7 +1,7 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — DOOR LEAVES=2, TYPE=SLIDING and TYPE=POCKET.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { inferSource, openingLeaves, orientSource, parsePlan, resolvePlan, slidingLeaves } from "@plandl/core/internal";
+import { inferSource, openingLeaves, orientSource, parseLines, resolvePlan, slidingLeaves } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 
 // A 4m room over another: the wall between them has 3.9m clear, OFFSET 0 at x = 50mm.
@@ -9,7 +9,7 @@ const plan = (...lines) => ["VERSION 1.0", "GRID LINES_X=[4m] LINES_Y=[3m,6m]", 
   "DOOR BETWEEN=[OUTSIDE,Low] SIDE=BOTTOM WIDTH=900mm AT=CENTER", ...lines].join("\n") + "\n";
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 const errors = (source) => resolve(source).diagnostics.filter((entry) => entry.severity === "error").map((entry) => entry.message);
@@ -84,14 +84,14 @@ test("without SLIDE a door slides toward the end with more free wall, and infer 
   assert.equal(to("BETWEEN=[Low,High] WIDTH=900mm TYPE=SLIDING AT=END"), "START");
   assert.equal(to("BETWEEN=[Low,High] WIDTH=900mm TYPE=SLIDING AT=CENTER"), "START", "a tie is START");
   const source = plan("DOOR BETWEEN=[Low,High] WIDTH=900mm TYPE=SLIDING");
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   const inferred = inferSource(source, parsed.document, resolvePlan(parsed.document, parsed.diagnostics));
   assert.match(inferred, /TYPE=SLIDING INFER WALL=High_BOTTOM OFFSET=100mm OPENING=INWARD SLIDE=END CONNECTS=\[High,Low\]$/m);
   assert.deepEqual(resolve(inferred).diagnostics.filter((entry) => entry.code === "INFER_MISMATCH"), []);
   assert.equal(found(inferred.replace("SLIDE=END CONNECTS", "SLIDE=START CONNECTS"), "INFER_MISMATCH").length, 1);
   // A garage door has no hinge and no swing to write.
   const garage = ["VERSION 1.0", "GRID LINES_X=[4m] LINES_Y=[7m]", "ROOM NAME=G TYPE=GARAGE X=[0,1] Y=[0,1]", "DOOR BETWEEN=[OUTSIDE,G] SIDE=BOTTOM WIDTH=2.5m TYPE=ROLLER"].join("\n");
-  const garageParsed = parsePlan(garage);
+  const garageParsed = parseLines(garage);
   assert.doesNotMatch(inferSource(garage, garageParsed.document, resolvePlan(garageParsed.document, garageParsed.diagnostics)), /undefined/);
 });
 

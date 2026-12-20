@@ -1,82 +1,54 @@
-// node --test modules/core/test/*.test.mjs (after npm run build) — PlanDL syntax highlighting (modules/core/src/parser/highlight.ts).
+// node --test modules/core/test/*.test.mjs (after npm run build) — highlighting a plan's JSON (modules/core/src/parser/highlight.ts).
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { DESK_TYPES, DOOR_TYPES, FENCE_TYPES, FURNITURE_TYPES, HALF_CORNERS, ROOF_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES, TERRACE_TYPES, TREE_TYPES, BIDET_TYPES, BUSH_TYPES, TOILET_TYPES } from "@plandl/core/internal";
-import { COMMANDS, highlightGrammar, highlightPlandl, parameterNames, tokenizePlandl, VALUE_WORDS } from "@plandl/core/internal";
+import { DESK_TYPES, DOOR_TYPES, FENCE_TYPES, FURNITURE_TYPES, HALF_CORNERS, ROOF_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES, TERRACE_TYPES, BIDET_TYPES, TOILET_TYPES } from "@plandl/core/internal";
+import { COMMANDS, highlightGrammar, highlightPlandl, tokenizePlandl, VALUE_WORDS } from "@plandl/core/internal";
 
 const root = new URL("../../../", import.meta.url).pathname;
-const pairs = (source) => tokenizePlandl(source).filter(({ kind }) => kind !== "text").map(({ kind, text }) => `${kind}:${text}`);
+const pairs = (source) => tokenizePlandl(source).filter(({ kind }) => kind !== "text" && kind !== "punctuation").map(({ kind, text }) => `${kind}:${text}`);
 
 function plans(directory) {
   return readdirSync(`${root}${directory}`, { withFileTypes: true }).flatMap((entry) => {
     if (entry.isDirectory()) return plans(`${directory}/${entry.name}`);
-    return entry.name.endsWith(".plandl") ? [`${directory}/${entry.name}`] : [];
+    return entry.name.endsWith(".plandl.json") ? [`${directory}/${entry.name}`] : [];
   });
 }
 
-test("a line's command, parameters, ranges, lengths and names each get their kind", () => {
-  assert.deepEqual(pairs("GRID LINES_X=[+2m, +0.75m] INFER OUTER_AREA=20.91sqm"), [
-    "keyword:GRID", "attribute:LINES_X=", "range:[+2m, +0.75m]", "infer:INFER", "attribute:OUTER_AREA=", "number:20.91sqm"
-  ]);
-  assert.deepEqual(pairs('ROOM NAME=En-suite LABEL="Main \\"bed\\" # not a comment" TYPE=BATHROOM X=[0,2] # a comment'), [
-    "keyword:ROOM", "attribute:NAME=", "name:En-suite", "attribute:LABEL=", 'string:"Main \\"bed\\" # not a comment"',
-    "attribute:TYPE=", "constant:BATHROOM", "attribute:X=", "range:[0,2]", "comment:# a comment"
-  ]);
-  assert.deepEqual(pairs("SOFA WALL=Living_TOP OFFSET=.5m CORNER=END"), [
-    "furniture:SOFA", "attribute:WALL=", "name:Living", "wall-side:_TOP", "attribute:OFFSET=", "number:.5m", "attribute:CORNER=", "constant:END"
-  ]);
-  // A list of names is read word by word; a lone sign is an operator.
-  assert.deepEqual(pairs("ROOM MERGE=[Hall,WC] ACCESS=[] X=-1"), [
-    "keyword:ROOM", "attribute:MERGE=", "punctuation:[", "name:Hall", "punctuation:,", "constant:WC", "punctuation:]",
-    "attribute:ACCESS=", "punctuation:[", "punctuation:]", "attribute:X=", "operator:-", "number:1"
-  ]);
-});
-
-test("a wall is a name and a side, whatever the name looks like", () => {
-  assert.deepEqual(pairs("WALL=En-suite_LEFT"), ["attribute:WALL=", "name:En-suite", "wall-side:_LEFT"]);
-  // WC is a room type, but WC_BOTTOM is the bottom wall of the room named WC.
-  assert.deepEqual(pairs("WALL=WC_BOTTOM"), ["attribute:WALL=", "name:WC", "wall-side:_BOTTOM"]);
-  assert.deepEqual(pairs("WALL=Hall_East_RIGHT"), ["attribute:WALL=", "name:Hall_East", "wall-side:_RIGHT"]);
-  // A constant with an underscore is one word; a name with a dash is never a keyword, though it starts like one.
-  assert.deepEqual(pairs("HALF=TOP_LEFT MERGE=[BATH-2,Hall]"), [
-    "attribute:HALF=", "constant:TOP_LEFT", "attribute:MERGE=", "punctuation:[", "name:BATH-2",
-    "punctuation:,", "name:Hall", "punctuation:]"
-  ]);
-  // A parameter named like a wall, such as FENCE_TOP, is a parameter.
-  assert.deepEqual(pairs("PLOT FENCE_TOP=OPEN"), ["keyword:PLOT", "attribute:FENCE_TOP=", "constant:OPEN"]);
-});
-
-test("a command is a keyword only where it starts the line; a plan's hash is read whole", () => {
-  assert.deepEqual(pairs("  DOOR OPENING=INWARD"), ["keyword:DOOR", "attribute:OPENING=", "constant:INWARD"]);
-  assert.deepEqual(pairs("ROOM NAME=Pool"), ["keyword:ROOM", "attribute:NAME=", "name:Pool"]);
-  assert.deepEqual(pairs("BUILDING HASH=5Kd3qZ AT=(1m,2m)"), ["keyword:BUILDING", "attribute:HASH=", "hash:5Kd3qZ", "attribute:AT=", "range:(1m,2m)"]);
-  assert.deepEqual(pairs("PLOT POINTS=[(0m,0m),(20m,-1.5m)] BEYOND=ROAD"), ["keyword:PLOT", "attribute:POINTS=", "punctuation:[", "range:(0m,0m)", "punctuation:,", "range:(20m,-1.5m)", "punctuation:]", "attribute:BEYOND=", "constant:ROAD"]);
-  assert.deepEqual(pairs("PLAN HASH=5Kd3qZ X=[0,1]").slice(0, 3), ["name:PLAN", "attribute:HASH=", "hash:5Kd3qZ"]);
+test("a part's key shows its kind, its name and its options; a bare key is a parameter", () => {
+  assert.deepEqual(pairs('"room:Living":{"type":"living","x":[0,2]}'), ["keyword:room", "name:Living", "attribute:\"type\"", "constant:\"living\"", "attribute:\"x\"", "number:0", "number:2"]);
+  assert.deepEqual(pairs('"sofa:1":{"wall":"left","offset":".5m"}'), ["furniture:sofa", "name:1", "attribute:\"wall\"", "constant:\"left\"", "attribute:\"offset\"", "number:\".5m\""]);
+  assert.deepEqual(pairs('"bed:1:Bedroom:Kid" : {}'), ["furniture:bed", "name:1", "option::Bedroom:Kid"]);
+  assert.deepEqual(pairs('"grid":{"lines_x":["4.1m","+2m"]}'), ["attribute:\"grid\"", "attribute:\"lines_x\"", "number:\"4.1m\"", "number:\"+2m\""]);
+  // A kind the language does not have is read as a parameter, as the checker reads it.
+  assert.deepEqual(pairs('"thing:1":{}'), ["attribute:\"thing:1\""]);
   for (const command of COMMANDS) {
-    const [first] = tokenizePlandl(`${command} X=[0,1]`);
-    assert.deepEqual(first, { kind: FURNITURE_TYPES.includes(command) ? "furniture" : "keyword", text: command });
+    const [, kind] = tokenizePlandl(`"${command.toLowerCase()}:A":1`);
+    assert.deepEqual(kind, { kind: FURNITURE_TYPES.includes(command) ? "furniture" : "keyword", text: command.toLowerCase() });
   }
+  for (const kind of ["building", "plot", "storey", "group", "gridline"]) assert.equal(tokenizePlandl(`"${kind}:A":{}`)[1].kind, "keyword", kind);
+});
+
+test("a note is a comment, inferred values are inferred, a wall is a wall, a hash is read whole", () => {
+  assert.deepEqual(pairs('"note":"The \\"big\\" room: \\"x\\":1","label":"Main bed"'), ['comment:"note":"The \\"big\\" room: \\"x\\":1"', "attribute:\"label\"", "string:\"Main bed\""]);
+  assert.deepEqual(pairs('"inferred":{"area":"20.91sqm"}'), ["infer:\"inferred\"", "attribute:\"area\"", "number:\"20.91sqm\""]);
+  assert.deepEqual(pairs('"wall":"En-suite.top","from":"Living.bottom_left","between":["Hall","WC"]'), [
+    "attribute:\"wall\"", "wall-side:\"En-suite.top\"", "attribute:\"from\"", "wall-side:\"Living.bottom_left\"", "attribute:\"between\"", "string:\"Hall\"", "string:\"WC\""
+  ]);
+  assert.deepEqual(pairs('"hash":"5Kd3qZ","glass":true,"x":-1.5e3,"y":null'), ["attribute:\"hash\":", "hash:\"5Kd3qZ\"", "attribute:\"glass\"", "constant:true", "attribute:\"x\"", "number:-1.5e3", "attribute:\"y\"", "constant:null"]);
 });
 
 test("every value word of the language is a constant", () => {
   for (const word of new Set([...VALUE_WORDS, ...ROOM_TYPES, ...TERRACE_TYPES, ...DOOR_TYPES, ...FENCE_TYPES, ...ROOF_TYPES, ...HALF_CORNERS, ...BIDET_TYPES, ...SHOWER_SHAPES, ...TABLE_SHAPES, ...TABLE_TYPES, ...DESK_TYPES, ...TOILET_TYPES])) {
-    assert.deepEqual(pairs(`TYPE=${word}`), ["attribute:TYPE=", `constant:${word}`], word);
+    const expected = word === "TRUE" || word === "FALSE" ? "string" : "constant";
+    assert.deepEqual(pairs(`"type":"${word.toLowerCase()}"`), ["attribute:\"type\"", `${expected}:"${word.toLowerCase()}"`], word);
   }
 });
 
-test("the parser compares values only with words the highlighter knows", () => {
-  // A new value word in a check of parser.ts must join VALUE_WORDS (or a list in core), so it is highlighted too.
-  const parser = readFileSync(`${root}modules/core/src/parser/parser.ts`, "utf8");
-  const known = new Set([...COMMANDS, ...parameterNames(), ...VALUE_WORDS, ...ROOM_TYPES, ...TERRACE_TYPES, ...DOOR_TYPES, ...FENCE_TYPES, ...ROOF_TYPES, ...HALF_CORNERS, ...BIDET_TYPES, ...SHOWER_SHAPES, ...TABLE_SHAPES, ...TABLE_TYPES, ...DESK_TYPES, ...TREE_TYPES, ...BUSH_TYPES, ...TOILET_TYPES, "INFER", "STEPS_X", "STEPS_Y", "NORTH", "SOUTH", "EAST", "WEST"]);
-  const compared = [...parser.matchAll(/[!=]== "([A-Z][A-Z_]*)"/g)].map((match) => match[1]);
-  const listed = [...parser.matchAll(/\[((?:"[A-Z][A-Z_]*",? ?)+)\]\.includes/g)].flatMap((match) => match[1].match(/[A-Z][A-Z_]*/g));
-  assert.ok(compared.length > 20 && listed.length > 4);
-  for (const word of [...compared, ...listed]) assert.ok(known.has(word), `${word} is compared in parser.ts but is not in VALUE_WORDS`);
-});
-
 test("every example and tutorial step comes back whole, with no character left plain but spaces", () => {
-  for (const path of plans("examples")) {
+  const files = plans("examples");
+  assert.ok(files.length > 10);
+  for (const path of files) {
     const source = readFileSync(`${root}${path}`, "utf8");
     const tokens = tokenizePlandl(source);
     assert.equal(tokens.map(({ text }) => text).join(""), source, path);
@@ -87,11 +59,11 @@ test("every example and tutorial step comes back whole, with no character left p
 });
 
 test("any text comes back whole, and the HTML is escaped", () => {
-  for (const source of ["", "\n", 'ROOM <b>&"x', 'LABEL="open', "x y\r\n# é → ²", "[..] 3 x 4 ... :)"]) {
+  for (const source of ["", "\n", '{"a":"<b>&"', '"open', "x y\r\n# é → ²", "[..] 3 x 4 ... :)", 'ROOM NAME=Hall X=[0,1]']) {
     assert.equal(tokenizePlandl(source).map(({ text }) => text).join(""), source);
   }
   // A name is drawn in the text's colour, without a span.
-  assert.equal(highlightPlandl('ROOM NAME=Hall LABEL="<b>&"'), '<span class="k">ROOM</span> <span class="na">NAME=</span>Hall <span class="na">LABEL=</span><span class="s2">"&lt;b&gt;&amp;"</span>');
+  assert.equal(highlightPlandl('{"room:Hall":{"label":"<b>&"}}'), '<span class="p">{</span><span class="p">"</span><span class="k">room</span><span class="p">:</span>Hall<span class="p">"</span><span class="p">:</span><span class="p">{</span><span class="na">"label"</span><span class="p">:</span><span class="s2">"&lt;b&gt;&amp;"</span><span class="p">}</span><span class="p">}</span>');
 });
 
 test("the grammar Hugo reads is the same expression, in syntax Go accepts", () => {

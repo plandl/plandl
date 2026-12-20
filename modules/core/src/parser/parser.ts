@@ -3,7 +3,7 @@ import { BATH_SHAPES, BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TY
 import { MAX_BENCH_TIERS, TERRACE_ROOF_TYPE } from "../defaults.js";
 import { COFFEE_TABLE_HEIGHT, FURNITURE_HEIGHTS } from "../heights.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
-import type { BeyondType, Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureFace, GridLineRef, GroupDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PlanDocument, PlanRotation, PlantType, PointValue, RoofType, RoomType, Scalar, SocketType, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
+import type { BeyondType, Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureFace, GridLineRef, GroupDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PlanDocument, EmbeddedPlan, PlanRotation, PlantType, PointValue, RoofType, RoomType, Scalar, SocketType, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
 import { TERRACE_TYPES } from "../types.js";
 import type { TerraceType } from "../types.js";
 
@@ -155,6 +155,11 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   return undefined;
 }
 
+/** The parameters a command takes as written, in a building plan or a plot spec, and those INFER writes. */
+export function commandParameters(command: string, plot = false): { explicit: string[]; inferred: string[] } | undefined {
+  return plot ? plotCommandFields(command) : commandFields(command);
+}
+
 const SOCKET_FIELDS = ["NAME", "LABEL", "SIZE", "AT", "FROM", "ANCHOR", "ENTRANCE", "ENTRANCE_OFFSET", "SURROUND"];
 const LAND_FIELDS = ["AT", "WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH"];
 
@@ -164,7 +169,7 @@ function plotCommandFields(command: string): { explicit: string[]; inferred: str
   if (command === "PLOT") return { explicit: ["NAME", "LABEL", "POINTS", "FENCE", "BEYOND"], inferred: ["AREA"] };
   if (command === "FENCE") return { explicit: ["EDGE", "TYPE", "BEYOND"], inferred: [] };
   if (command === "GATE") return { explicit: ["NAME", "EDGE", "OFFSET", "WIDTH"], inferred: [] };
-  if (command === "BUILDING") return { explicit: [...SOCKET_FIELDS, "HASH", "ROTATE", "MIRROR"], inferred: ["OUTER_DIMENSIONS", "AREA"] };
+  if (command === "BUILDING") return { explicit: [...SOCKET_FIELDS, "HASH", "PLAN", "ROTATE", "MIRROR"], inferred: ["OUTER_DIMENSIONS", "AREA"] };
   if (command === "CARPORT") return { explicit: SOCKET_FIELDS, inferred: [] };
   if (command === "POOL") return { explicit: [...SOCKET_FIELDS, "STEPS", "DECK"], inferred: [] };
   if (command === "PATH") return { explicit: ["NAME", "FROM", "TO", "WIDTH"], inferred: [] };
@@ -183,7 +188,7 @@ const BEYOND_SYNONYMS: Record<string, BeyondType> = {
 
 /** Commands the language had before plot specs, and what took their place. */
 const RETIRED_COMMANDS: Record<string, string> = {
-  PLAN: "PLAN lines were replaced by plot specs: a file that starts with PLOT, whose BUILDING lines take the buildings by HASH. Write a plot spec, and a BUILDING NAME=... SIZE=[..] AT=(x,y) HASH=... for each plan this site placed.",
+  PLAN: "PLAN starts a building's plan inside a plot spec, a file that starts with PLOT: after the plot's lines, PLAN NAME=House and the house's lines, placed by BUILDING NAME=House AT=(x,y) PLAN=House. A building plan of its own needs no PLAN line.",
   WALKWAY: "Paths are a plot spec's now: PATH FROM=<gate> TO=<building> WIDTH=1.2m, in a file that starts with PLOT, routed to the building's entrance. A building plan holds the building alone."
 };
 
@@ -1374,7 +1379,7 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
 
   if (keyword === "BUILDING" || keyword === "CARPORT" || keyword === "POOL") {
     missing("NAME");
-    missing("SIZE");
+    if (keyword !== "BUILDING" || fields.PLAN === undefined) missing("SIZE");
     missing("AT");
     const size = scalarArray(fields.SIZE);
     if (fields.SIZE !== undefined && size?.length !== 2) invalid("SIZE", `two lengths, its width along X and its depth along Y, such as SIZE=[${keyword === "BUILDING" ? "10m,10m" : keyword === "CARPORT" ? "3m,5.5m" : "8m,4m"}]`);
@@ -1399,6 +1404,9 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
     if (fields.HASH !== undefined && !PLAN_HASH.test(hash ?? "")) {
       invalid("HASH", "the hash of the building's plan, as plandl hash prints it: 44 letters and digits, such as HASH=5Kd3NBUAdUnhyzenEwVLy9pBKxSwXvE9FMPyEfEApjX9");
     }
+    const embedded = stringValue(fields.PLAN);
+    if (fields.PLAN !== undefined && !isBareWord(embedded ?? "")) invalid("PLAN", "the NAME of a PLAN section of this file, the building's plan written after the plot's lines, such as PLAN=House");
+    if (fields.PLAN !== undefined && fields.HASH !== undefined) parser.error("INVALID_PARAMETER", "BUILDING takes its plan from HASH, a plan stored apart, or from PLAN, a PLAN section of this file, not both: remove one of them.", keywordToken);
     const rotate = scalar(fields.ROTATE);
     if (fields.ROTATE !== undefined && (!rotate || rotate.unit !== undefined || ![0, 90, 180, 270].includes(rotate.value))) {
       invalid("ROTATE", "0, 90, 180 or 270: the quarter turn clockwise, in degrees");
@@ -1416,7 +1424,7 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
       socketType: keyword as SocketType,
       name: name!,
       ...labelled,
-      size: size as [Scalar, Scalar],
+      ...(size ? { size: size as [Scalar, Scalar] } : {}),
       at: at!,
       ...(from ? { from } : {}),
       anchor: (anchor ?? "BOTTOM_LEFT") as HalfCorner,
@@ -1424,6 +1432,7 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
       ...(entranceOffset ? { entranceOffset } : {}),
       ...(surround ? { surround } : {}),
       ...(hash ? { hash } : {}),
+      ...(embedded ? { plan: embedded } : {}),
       rotate: (rotate?.value ?? 0) as PlanRotation,
       ...(mirror === "TRUE" ? { mirror: true } : {}),
       ...(steps === "START" || steps === "END" ? { steps } : {}),
@@ -1560,7 +1569,11 @@ export interface ParseOptions {
   builtin?: boolean;
 }
 
-export function parsePlan(source: string, options: ParseOptions = {}): ParseResult {
+/**
+ * Reads the compiler's lines: what a plan's JSON is written as for the compiler (json/lower.ts), and the plans core
+ * writes itself (a plot's carport or pool). Not a language of its own since PlanDL 1.0, which is JSON.
+ */
+export function parseLines(source: string, options: ParseOptions = {}): ParseResult {
   const diagnostics: Diagnostic[] = [];
   const definitions: Definition[] = [];
   const groups: GroupDefinition[] = [];
@@ -1571,9 +1584,18 @@ export function parsePlan(source: string, options: ParseOptions = {}): ParseResu
   // The first line that is not a comment, a blank line or VERSION.
   let content: number | undefined;
   let mode: ReadMode | undefined;
+  // A plot spec's PLAN sections: each takes the lines after its PLAN line, up to the next one.
+  const sections: Array<{ name: string; location: SourceLocation; start: number }> = [];
   lines.forEach((line, index) => {
     if (!line.trim() || line.trimStart().startsWith("#")) return;
     const lineNumber = index + 1;
+    if (mode?.plot && firstWord(line) === "PLAN") {
+      const section = parsePlanLine(line, lineNumber, diagnostics, sections);
+      if (section) sections.push(section);
+      else sections.push({ name: "", location: { line: lineNumber, column: 1 }, start: index });
+      return;
+    }
+    if (sections.length > 0) return;
     if (VERSION_LINE.test(line)) {
       const column = line.indexOf("VERSION") + 1;
       if (versionLine !== undefined) {
@@ -1604,6 +1626,44 @@ export function parsePlan(source: string, options: ParseOptions = {}): ParseResu
       location: { line: content, column: 1 }
     });
   }
-  const document: PlanDocument = { ...(version ? { version } : {}), ...(mode?.plot ? { plot: true as const } : {}), definitions, ...(groups.length > 0 ? { groups } : {}) };
+  const plans = embeddedPlans(lines, sections, versionLine);
+  const document: PlanDocument = { ...(version ? { version } : {}), ...(mode?.plot ? { plot: true as const } : {}), definitions, ...(groups.length > 0 ? { groups } : {}), ...(plans.length > 0 ? { plans } : {}) };
   return { document, diagnostics };
+}
+
+/** A plot spec's PLAN line: PLAN NAME=House, which starts the building's plan written in the same file. */
+function parsePlanLine(line: string, lineNumber: number, diagnostics: Diagnostic[], earlier: ReadonlyArray<{ name: string; location: SourceLocation }>): { name: string; location: SourceLocation; start: number } | undefined {
+  const read = readLineWords(line, lineNumber, diagnostics);
+  const column = line.indexOf("PLAN") + 1;
+  const location = { line: lineNumber, column };
+  if (!read) return undefined;
+  const error = (code: string, message: string): undefined => {
+    diagnostics.push({ code, message, severity: "error", location });
+    return undefined;
+  };
+  if (read.words.length > 1) return error("INVALID_SYNTAX", `PLAN takes only NAME, such as PLAN NAME=House: write ${read.words[1]!.text} as a parameter or remove it.`);
+  const unknown = Object.keys(read.fields).find((field) => field !== "NAME");
+  if (unknown) return error("UNKNOWN_PARAMETER", `PLAN takes only NAME, the name its BUILDING line gives in PLAN=: remove ${unknown}. The building's own lines go on the lines after it.`);
+  const name = read.fields.NAME;
+  if (name === undefined) return error("MISSING_PARAMETER", "PLAN needs NAME, such as PLAN NAME=House, for its BUILDING line to name in PLAN=House.");
+  if (typeof name !== "string" || !isBareWord(name)) return error("INVALID_PARAMETER", "PLAN NAME is a name of letters, digits and underscores, such as PLAN NAME=House.");
+  const before = earlier.find((section) => section.name === name);
+  if (before) return error("DUPLICATE_NAME", `PLAN ${name} is already written on line ${before.location.line}. Give each building's plan its own NAME.`);
+  return { name, location, start: lineNumber - 1 };
+}
+
+/** The plot spec's PLAN sections as plans: padded with blank lines to keep the file's line numbers, and on their own. */
+function embeddedPlans(lines: string[], sections: ReadonlyArray<{ name: string; location: SourceLocation; start: number }>, versionLine: number | undefined): EmbeddedPlan[] {
+  const plans: EmbeddedPlan[] = [];
+  const version = versionLine !== undefined ? lines[versionLine - 1]! : undefined;
+  sections.forEach((section, index) => {
+    if (section.name === "") return;
+    const end = index + 1 < sections.length ? sections[index + 1]!.start : lines.length;
+    const own = lines.slice(section.start + 1, end);
+    while (own.length > 0 && !own.at(-1)!.trim()) own.pop();
+    const padded = lines.map((line, at) => (at > section.start && at < end) || at === (versionLine ?? 0) - 1 ? line : "");
+    const source = `${version !== undefined ? `${version.trim()}\n` : ""}${own.join("\n")}\n`;
+    plans.push({ name: section.name, location: section.location, endLine: section.start + own.length + 1, padded: padded.join("\n"), source });
+  });
+  return plans;
 }

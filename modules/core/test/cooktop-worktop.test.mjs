@@ -1,14 +1,14 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — COOKTOP, and a SINK or COOKTOP set into a worktop.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { orientSource, parsePlan, resolvePlan } from "@plandl/core/internal";
+import { orientSource, parseLines, resolvePlan } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 
 // A kitchen 4.9 x 4.4m inside, its door at the bottom.
 const kitchen = (...lines) => ["VERSION 1.0", "GRID LINES_X=[5m] LINES_Y=[4.5m]", "ROOM NAME=Kitchen TYPE=KITCHEN X=[0,1] Y=[0,1]",
   "DOOR BETWEEN=[OUTSIDE,Kitchen] SIDE=BOTTOM WIDTH=900mm AT=END", "WINDOW WALL=Kitchen_LEFT OFFSET=1m WIDTH=1m", ...lines].join("\n") + "\n";
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 function found(source, code) {

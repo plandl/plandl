@@ -9,7 +9,7 @@ import {
   highlightPlandl,
   inferSource,
   orientSource,
-  parsePlan,
+  parseLines,
   PLANDL_CORE,
   PLANDL_GUIDE,
   PLANDL_SPEC,
@@ -36,7 +36,7 @@ const VANITY = "DESK WALL=Bedroom_TOP OFFSET=4m WIDTH=1m TYPE=VANITY";
 const on = (wall, rest = "") => `DESK WALL=Bedroom_${wall} OFFSET=1m WIDTH=1m TYPE=VANITY${rest}`;
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 const errors = (source) => resolve(source).diagnostics.filter((diagnostic) => diagnostic.severity === "error").map((diagnostic) => [diagnostic.code, diagnostic.message]);
@@ -189,19 +189,19 @@ test("in 3D the mirror stands on the desk at its back and faces the chair, and t
 
 test("plandl infer writes its depth", () => {
   const source = room(VANITY);
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   assert.ok(inferSource(source, parsed.document, resolvePlan(parsed.document, parsed.diagnostics)).includes(`${VANITY} INFER DEPTH=450mm\n`));
 });
 
 test("the highlighter colours VANITY as it does other TYPEs, and the specification describes it within its budget", () => {
-  const value = (line, word) => new RegExp(`<span class="(\\w+)">${word}</span>`).exec(highlightPlandl(line))?.[1];
-  assert.ok(value(VANITY, "VANITY"));
-  assert.equal(value(VANITY, "VANITY"), value("TOILET TYPE=SQUAT", "SQUAT"));
-  assert.match(PLANDL_SPEC, /^DESK \.\.\. \[TYPE=VANITY\]$/m);
-  assert.match(PLANDL_CORE, /^DESK \.\.\. \[TYPE=VANITY\]$/m);
-  assert.match(specSection("furniture").text, /DESK TYPE=VANITY is a vanity desk \(a make-up desk, a dressing table\), for a bedroom or a dressing room.*\n.*DEPTH, unless written, 450mm/);
-  assert.match(specSection("furniture").text, /400mm wide \(at most 60% of WIDTH\) and 900 to\s+1450mm up/);
-  assert.match(PLANDL_CORE, /a bathroom vanity is a SINK/);
-  assert.match(PLANDL_GUIDE, /The mirror of a DESK TYPE=VANITY hides a MIRROR on the wall behind it/);
+  const value = (json, word) => new RegExp(`<span class="(\\w+)">"${word}"</span>`).exec(highlightPlandl(json))?.[1];
+  assert.ok(value('"desk:1":{"type":"vanity"}', "vanity"));
+  assert.equal(value('"desk:1":{"type":"vanity"}', "vanity"), value('"toilet:1":{"type":"squat"}', "squat"));
+  assert.match(PLANDL_SPEC, /^"desk:<n>" \.\.\. "type"\?:"vanity"$/m);
+  assert.match(PLANDL_CORE, /^"desk:<n>" \.\.\. "type"\?:"vanity"$/m);
+  assert.match(specSection("furniture").text, /A desk with "type":"vanity" is a vanity desk \(a make-up desk, a dressing table\), for a bedroom or a dressing room.*\n.*"depth", unless written,\s+450mm/);
+  assert.match(specSection("furniture").text, /400mm wide \(at most\s+60% of "width"\) and 900 to\s+1450mm up/);
+  assert.match(PLANDL_CORE, /a bathroom vanity is a sink/);
+  assert.match(PLANDL_GUIDE, /The mirror of a vanity desk hides a mirror on the wall behind it/);
   assert.ok(new TextEncoder().encode(PLANDL_CORE).length <= 15000);
 });
