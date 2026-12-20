@@ -5,7 +5,7 @@ description: "Put a PlanDL floor plan on any web page with @plandl/viewer, in 2D
 weight: 11
 ---
 
-The viewer under every plan on this site is the npm package [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer). It has the 2D drawing, the 3D model, **Outside**, **Walk**, the **Sun** panel, storeys and full screen. plandl.com's viewer and its app in Claude and ChatGPT use the same package. It runs in the reader's browser, with no server and no framework: give it a plan's text and it draws it. Here it is with a one-bedroom flat; try **3D**, **Outside** and **Walk**:
+The viewer under every plan on this site is the npm package [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer). It has the 2D drawing, the 3D model, **Outside**, **Walk**, the **Sun** panel, storeys and full screen. plandl.com's viewer and its app in Claude and ChatGPT use the same package. It runs in the reader's browser, with no server and no framework: give it a plan's JSON and it draws it. Here it is with a one-bedroom flat; try **3D**, **Outside** and **Walk**:
 
 {{< plandl-view name="chat-flat" alt="A one-bedroom flat: a hall, a bathroom, a bedroom, and a living room open to the kitchen" >}}
 
@@ -24,26 +24,38 @@ Every way except the image gives the whole viewer, 2D and 3D. The 3D view and th
 
 ## With a script tag
 
-Load the stylesheet and `plandl-viewer.js`, and put the plan's text in a figure's `data-source`:
+Load the stylesheet and `plandl-viewer.js`, and put the plan's JSON in a figure's `data-source`, in single quotes, so the JSON's double quotes need no escaping:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plandl/viewer@0.9/dist/viewer.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plandl/viewer@0.11/dist/viewer.css">
 
-<figure class="plandl-view" data-alt="A flat with a living room and a bedroom" data-source="VERSION 1.0
-GRID LINES_X=[5.5m,9m] LINES_Y=[6m]
-ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]
-ROOM NAME=Bedroom TYPE=BEDROOM X=[1,2] Y=[0,1]
-DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=900mm
-DOOR BETWEEN=[Living,Bedroom] WIDTH=800mm
-WINDOW WALL=Living_BOTTOM OFFSET=1m WIDTH=1.5m
-WINDOW WALL=Bedroom_RIGHT OFFSET=2m WIDTH=1.2m
-BED WALL=Bedroom_TOP OFFSET=0.95m WIDTH=1.6m"></figure>
+<figure class="plandl-view" data-alt="A flat with a living room and a bedroom" data-source='{
+  "version":"1.0",
+  "building:House":{
+    "grid":{"lines_x":["5.5m","9m"],"lines_y":["6m"]},
+    "room:Living":{
+      "type":"living",
+      "x":[0,1],
+      "y":[0,1],
+      "window:1":{"wall":"bottom","offset":"1m","width":"1.5m"}
+    },
+    "room:Bedroom":{
+      "type":"bedroom",
+      "x":[1,2],
+      "y":[0,1],
+      "window:1":{"wall":"right","offset":"2m","width":"1.2m"},
+      "bed:1":{"wall":"top","offset":"0.95m","width":"1.6m"}
+    },
+    "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":"900mm"},
+    "door:Living-Bedroom":{"between":["Living","Bedroom"],"width":"800mm"}
+  }
+}'></figure>
 
-<script defer src="https://cdn.jsdelivr.net/npm/@plandl/viewer@0.9/dist/plandl-viewer.js"
-        data-plandl-3d="https://cdn.jsdelivr.net/npm/@plandl/viewer@0.9/dist/plandl-3d.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@plandl/viewer@0.11/dist/plandl-viewer.js"
+        data-plandl-3d="https://cdn.jsdelivr.net/npm/@plandl/viewer@0.11/dist/plandl-3d.js"></script>
 ```
 
-Every `figure.plandl-view` with a `data-source` on the page becomes a viewer. `data-plandl-3d` says where `plandl-3d.js`, the 3D view, comes from. In the attribute, write `&` as `&amp;` and `"` as `&quot;`. unpkg serves the same files at `https://unpkg.com/@plandl/viewer@0.9/dist/…`. `@0.9` takes the latest 0.9 release; for a page that must never change, pin one, such as `@0.9.9`, or copy the three files to your own server.
+Every `figure.plandl-view` with a `data-source` on the page becomes a viewer. `data-plandl-3d` says where `plandl-3d.js`, the 3D view, comes from. In the attribute, write `&` as `&amp;` and `'` as `&#39;`. unpkg serves the same files at `https://unpkg.com/@plandl/viewer@0.11/dist/…`. `@0.11` takes the latest 0.11 release, the first to read JSON plans; for a page that must never change, pin one, such as `@0.11.0`, or copy the three files to your own server.
 
 A figure can also carry:
 
@@ -54,7 +66,7 @@ A figure can also carry:
 | `data-plan` | A name for the plan: the Sun panel remembers its north under it. |
 | `data-grid-labels="numbers"` | Numbers the grid lines, as this site does, instead of giving the distances between them. |
 | `data-clearances="on"` | Opens the page with **Clearances** on, as this site's furniture pages do. |
-| `data-placed` | For a plot spec, the buildings its `BUILDING` lines plug in, as JSON: `{ "<hash>": { "source": "...", "origin": "..." } }`. |
+| `data-placed` | For a plot whose spots name stored plans by `"hash"`, those plans, as JSON: `{ "<hash>": { "source": "...", "origin": "..." } }`. A plot that holds its buildings in its own file needs none. |
 | `data-editor-link` | An address for the **⋯** menu's **Open in editor**. |
 
 **Grid**, **Labels**, **Clearances** and the units are one choice for every viewer on a page, as they are for a reader on this site.
@@ -64,18 +76,22 @@ A figure can also carry:
 Without a build step, a module script can import the package from [esm.sh](https://esm.sh/), which serves npm packages as ES modules:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plandl/viewer@0.9/dist/viewer.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plandl/viewer@0.11/dist/viewer.css">
 <div id="plan"></div>
 
 <script type="module">
-  import { mountViewer } from "https://esm.sh/@plandl/viewer@0.9";
+  import { mountViewer } from "https://esm.sh/@plandl/viewer@0.11";
 
   const viewer = mountViewer(document.querySelector("#plan"), {
-    source: `VERSION 1.0
-GRID LINES_X=[9m] LINES_Y=[6m]
-ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]
-DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=900mm`,
-    three: "https://cdn.jsdelivr.net/npm/@plandl/viewer@0.9/dist/plandl-3d.js",
+    source: `{
+  "version":"1.0",
+  "building:House":{
+    "grid":{"lines_x":["9m"],"lines_y":["6m"]},
+    "room:Living":{"type":"living","x":[0,1],"y":[0,1]},
+    "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":"900mm"}
+  }
+}`,
+    three: "https://cdn.jsdelivr.net/npm/@plandl/viewer@0.11/dist/plandl-3d.js",
     state: { mode: "3d", look: "outside" }
   });
 </script>
@@ -94,13 +110,13 @@ import { mountViewer } from "@plandl/viewer";
 import "@plandl/viewer/style.css";
 
 const viewer = mountViewer(document.querySelector("#plan"), {
-  source: planText,
+  source: planJson,
   controls: { sun: false },
   onViewChange: (state) => save(state)
 });
 
 viewer.apply({ mode: "3d", look: "outside" });
-viewer.setSource(editedText);
+viewer.setSource(editedJson);
 ```
 
 The package is ESM, with TypeScript types. A bundler such as Vite or esbuild puts the 3D view and three.js in a chunk of their own, loaded the first time 3D is turned on. three.js is a peer dependency, so the page and the viewer share one copy.
@@ -109,13 +125,13 @@ The package is ESM, with TypeScript types. A bundler such as Vite or esbuild put
 
 | Option | What it does |
 |---|---|
-| `source` | The plan's text. |
+| `source` | The plan's JSON, as text. |
 | `state` | A view to open on: `{ mode: "3d", look: "outside" }`, `{ rotate: 90, units: "us" }`, or the `state` of a [view link](#the-view-in-a-link) read with `parseViewLink`. |
 | `controls` | `{ sun, rotate, units, shading, walking, drawing }`: set one to `false` to leave it out of the bar. `drawing: false` leaves out Grid, Labels and Clearances. |
 | `gridLabels` | `"numbers"` to number the grid lines; else the distances between them. |
 | `planKey` | A name to remember the plan's north under. |
 | `alt` | The drawing's description for screen readers. |
-| `placed` | For a plot spec, the buildings its `BUILDING` lines plug in, by hash. |
+| `placed` | For a plot whose spots name stored plans by `"hash"`, those plans, by hash. |
 | `fullscreen` | `false` where full screen is refused, as in some frames. |
 | `storage` | `"memory"` where `localStorage` is not allowed, as in a sandboxed frame. Otherwise the reader's units, grid, shading and walking are remembered on your site. |
 | `three` | Where the 3D view comes from: a function that imports it, or the address of `plandl-3d.js`. |
@@ -123,21 +139,25 @@ The package is ESM, with TypeScript types. A bundler such as Vite or esbuild put
 
 ### The handle
 
-`mountViewer` returns a handle. `state()` gives the whole view as JSON: 2D or 3D, the turn, the storey, the options picked, the toggles, the units, the sun, the camera or the walker, and the doors. `apply(state)` shows a view and resolves once the model stands as asked. `setSource(text)` shows another plan in the same viewer, keeping the view where it can. `applyChanges(changes)` applies a [changeset](../changes/) to the plan shown and shows the changed plan; it returns the changed text as `source`, or, when the changeset has errors, leaves the plan as it is and returns them as `diagnostics`. `destroy()` takes the viewer off the page.
+`mountViewer` returns a handle. `state()` gives the whole view as JSON: 2D or 3D, the turn, the storey, the options picked, the toggles, the units, the sun, the camera or the walker, and the doors. `apply(state)` shows a view and resolves once the model stands as asked. `setSource(json)` shows another plan in the same viewer, keeping the view where it can. `applyPatch(patch)` applies a [JSON Merge Patch](../changes/) to the plan shown and shows the changed plan; it returns the changed plan as `source` and what it added, changed and removed, object by object, as `changes`, or, when the plan or the patch is not JSON, leaves the plan as it is and returns the problem as `diagnostics`. `destroy()` takes the viewer off the page.
 
 The bar of controls lays itself out for the width it has: one line from about 640 px, two rows below that. The drawing keeps the plan's proportions, so give the element a width and let its height follow.
 
 ## As an element
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plandl/viewer@0.9/dist/viewer.css">
-<script type="module" src="https://esm.sh/@plandl/viewer@0.9/element"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plandl/viewer@0.11/dist/viewer.css">
+<script type="module" src="https://esm.sh/@plandl/viewer@0.11/element"></script>
 
 <plandl-viewer view="3d&roof" hide="sun">
-  <script type="text/plain">VERSION 1.0
-GRID LINES_X=[9m] LINES_Y=[6m]
-ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]
-DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=900mm</script>
+  <script type="text/plain">{
+  "version":"1.0",
+  "building:House":{
+    "grid":{"lines_x":["9m"],"lines_y":["6m"]},
+    "room:Living":{"type":"living","x":[0,1],"y":[0,1]},
+    "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":"900mm"}
+  }
+}</script>
 </plandl-viewer>
 ```
 
@@ -155,14 +175,14 @@ plandl.com cannot be put in an iframe on another site: it sends `X-Frame-Options
 
 ### Showing it on your page
 
-`https://plandl.com/p/<id>` is the plan's text. Any page can fetch it, and it is cached for good:
+`https://plandl.com/p/<id>` is the plan's file, as it was saved. Any page can fetch it, and it is cached for good:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plandl/viewer@0.9/dist/viewer.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plandl/viewer@0.11/dist/viewer.css">
 <div id="plan"></div>
 
 <script type="module">
-  import { mountViewer, parseViewLink } from "https://esm.sh/@plandl/viewer@0.9";
+  import { mountViewer, parseViewLink } from "https://esm.sh/@plandl/viewer@0.11";
 
   const { id, state } = parseViewLink("https://plandl.com/view#2237YLrALV9Wxg4ty3P8C9j5LvH3wh5v2S2jUjoFn3H8?3d&roof");
   const source = await fetch(`https://plandl.com/p/${id}`).then((response) => response.text());
@@ -170,7 +190,7 @@ plandl.com cannot be put in an iframe on another site: it sends `X-Frame-Options
   mountViewer(document.querySelector("#plan"), {
     source,
     state,
-    three: "https://cdn.jsdelivr.net/npm/@plandl/viewer@0.9/dist/plandl-3d.js"
+    three: "https://cdn.jsdelivr.net/npm/@plandl/viewer@0.11/dist/plandl-3d.js"
   });
 </script>
 ```
@@ -199,8 +219,8 @@ After the id, a view link can say how to show the plan, as plandl.com's **Share*
 Where there is no JavaScript, or no need to turn the plan, draw it once with the [CLI](../tooling/) and put the image on the page:
 
 ```sh
-npx plandl compile plan.plandl -o plan.svg --grid
-npx plandl png plan.plandl -o plan.png --width 1200
+npx plandl compile plan.plandl.json -o plan.svg --grid
+npx plandl png plan.plandl.json -o plan.png --width 1200
 ```
 
 ```html
@@ -213,7 +233,7 @@ The SVG is the same drawing as the viewer's 2D, and the same plan always gives t
 import { resolveSource } from "@plandl/core";
 import { renderSvg } from "@plandl/svg";
 
-const { plan } = resolveSource(planText);
+const { plan } = resolveSource(planJson);
 const svg = renderSvg(plan, { grid: true });
 ```
 

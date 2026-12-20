@@ -3,11 +3,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parsePlan, resolvePlan, shaftStacks } from "@plandl/core/internal";
+import { parseLines, resolvePlan, shaftStacks } from "@plandl/core/internal";
 import { buildScene } from "@plandl/3d";
+import { buildingOf, parseAny, resolveAny } from "../../core/test/plans.mjs";
 
 function example(name) {
-  const parsed = parsePlan(readFileSync(new URL(`../../../examples/${name}.plandl`, import.meta.url), "utf8"));
+  const parsed = parseAny(readFileSync(new URL(`../../../examples/${name}.plandl.json`, import.meta.url), "utf8"));
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 

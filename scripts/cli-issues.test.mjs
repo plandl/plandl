@@ -6,14 +6,16 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { formatPlan, linesToJson } from "@plandl/core/internal";
 import { PLACED, UNPLACED } from "../modules/core/test/fixtures-issues.mjs";
 
 const folder = mkdtempSync(join(tmpdir(), "plandl-issues-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 
+/** A plan's file: the fixtures are written in the compiler's lines, and the CLI reads JSON. */
 function file(name, source) {
-  const path = join(folder, name);
-  writeFileSync(path, source);
+  const path = join(folder, name.replace(/\.plandl$/, ".plandl.json"));
+  writeFileSync(path, /^\s*\{/.test(source) ? source : formatPlan(linesToJson(source)));
   return path;
 }
 
@@ -44,7 +46,7 @@ test("a warning without a mark says why, and a plan without warnings says so", (
   assert.ok(plandl("compile", file("entrance.plandl", UNPLACED.NO_ENTRANCE), "--issues").lines.some((line) => /NO_ENTRANCE .*\(no mark: it is about no single place\)$/.test(line)));
   const upstairs = plandl("compile", file("storeys.plandl", PLACED.UNSUPPORTED_ROOM), "--issues", "--storey", "Ground1").lines;
   assert.ok(upstairs.some((line) => /UNSUPPORTED_ROOM .*\(no mark here: it is on storey Upper\)$/.test(line)));
-  assert.match(plandl("compile", "examples/bedroom-furniture.plandl", "--issues").stderr, /no warnings or advice to mark/);
+  assert.match(plandl("compile", "examples/bedroom-furniture.plandl.json", "--issues").stderr, /no warnings or advice to mark/);
 });
 
 test("turned, the warnings are still those of the plan as written", () => {
@@ -97,7 +99,7 @@ test("compile --issues draws an invalid plan with its errors marked, and still e
   assert.equal(status, 1);
   assert.match(stdout, /^<svg[^]*<\/svg>\n$/);
   assert.match(stdout, /class="plandl-issue-badge" data-issue="1" data-code="FURNITURE_OUTSIDE_ROOM"/);
-  assert.match(lines[0], /^1\. .*:5:1: error FURNITURE_OUTSIDE_ROOM /);
+  assert.match(lines[0], /^1\. .*:9:7: error FURNITURE_OUTSIDE_ROOM at \/building:House\/room:Living\/sofa:1: /);
   const plain = plandl("compile", path);
   assert.equal(plain.status, 1);
   assert.equal(plain.stdout, "");
@@ -117,7 +119,7 @@ test("advice is listed after the warnings, counted apart, marked in blue after t
   assert.equal(checked.status, 0);
   const [summary, line] = checked.stdout.trim().split("\n");
   assert.equal(summary, `${path}: valid, 1 piece of advice`);
-  assert.match(line, /:6:1: advice PRIVATE_THROUGH_DAY_ROOM Every way from the front door to Bed2 goes through Living/);
+  assert.match(line, /:19:5: advice PRIVATE_THROUGH_DAY_ROOM at \/building:House\/room:Bed2: Every way from the front door to Bed2 goes through Living/);
   const json = JSON.parse(plandl("check", path, "--json").stdout);
   assert.deepEqual([json.warnings, json.advice, json.problems], [0, 1, 0]);
   assert.deepEqual(json.diagnostics.map(({ severity, number }) => [severity, number]), [["advice", 1]]);

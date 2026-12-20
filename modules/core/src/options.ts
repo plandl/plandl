@@ -164,9 +164,10 @@ export function isPicked(definition: Definition, selection: readonly string[]): 
 /** The document for a selection: the lines it picks, each where it was written, and no GROUP lines. */
 export function applySelection(document: PlanDocument, selection: readonly string[]): PlanDocument {
   const unpicked = document.definitions.filter((definition) => !isPicked(definition, selection));
+  // The rest as it is: a plot's buildings (its plans) and where in the JSON each line came from.
+  const { unpicked: _, ...rest } = document;
   return {
-    ...(document.version ? { version: document.version } : {}),
-    ...(document.plot ? { plot: true as const } : {}),
+    ...rest,
     definitions: document.definitions.filter((definition) => isPicked(definition, selection)),
     ...(unpicked.length > 0 ? { unpicked } : {})
   };

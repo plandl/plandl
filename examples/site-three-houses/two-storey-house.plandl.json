@@ -1,0 +1,159 @@
+{
+  "version":"1.0",
+  "building:House":{
+    "note":"A two-storey house with an entrance porch, placed on the site in site-three-houses.plandl.json, which draws its ground floor. It is a copy of examples/two-storey.plandl.json: the site names it by its hash, so it is kept as it is here.",
+    "grid":{"lines_x":["1.6m","4m","5.6m","9.3m"],"lines_y":["1.5m","+1.4m","+1.9m","+2.2m","+1.2m","10.8m"]},
+    "storey:Ground":{
+      "label":"Ground floor",
+      "height":"3.2m",
+      "room:Boiler":{
+        "type":"utility",
+        "x":[0,2],
+        "y":[1,2],
+        "window:1":{"wall":"bottom","offset":"1500mm","width":"900mm"},
+        "washer:1":{"wall":"left","offset":"100mm","width":"600mm"}
+      },
+      "room:Pantry":{
+        "type":"storage",
+        "x":[0,1],
+        "y":[2,3],
+        "cabinet:1":{"wall":"left","offset":"100mm","width":"1600mm","depth":"400mm"}
+      },
+      "room:GuestBath":{
+        "label":"Guest bathroom",
+        "type":"bathroom",
+        "x":[1,2],
+        "y":[2,3],
+        "shower:1":{"wall":"top","offset":"0mm","width":"900mm","depth":"900mm"},
+        "toilet:1":{"wall":"top","offset":"1100mm","width":"600mm"},
+        "sink:1":{"wall":"bottom","offset":"900mm","width":"600mm","depth":"400mm"}
+      },
+      "room:Hall":{"type":"circulation","x":[2,3],"y":[1,4]},
+      "room:GuestBedroom":{
+        "label":"Guest bedroom",
+        "type":"bedroom",
+        "x":[3,4],
+        "y":[1,3],
+        "window:1":{"wall":"bottom","offset":"1200mm","width":"1500mm"},
+        "bed:1":{"wall":"right","offset":"800mm","width":"1600mm","nightstands":"both"},
+        "wardrobe:1":{"wall":"left","offset":"200mm","width":"1800mm"}
+      },
+      "room:Kitchen":{
+        "type":"kitchen",
+        "x":[0,2],
+        "y":[3,4],
+        "window:1":{"wall":"left","offset":"300mm","width":"900mm"},
+        "fridge:1":{"wall":"bottom","offset":"1600mm","width":"700mm"},
+        "sink:1":{"wall":"bottom","offset":"2300mm","width":"600mm"},
+        "oven:1":{"wall":"bottom","offset":"2900mm","width":"600mm"}
+      },
+      "room:Living":{
+        "label":"Living room",
+        "type":"living",
+        "x":[0,4],
+        "y":[4,6],
+        "merge":["Kitchen"],
+        "window:1":{"wall":"top","offset":"1300mm","width":"1500mm"},
+        "window:2":{"wall":"top","offset":"6200mm","width":"1800mm"},
+        "window:3":{"wall":"right","offset":"2800mm","width":"1500mm"},
+        "table:1":{"wall":"top","offset":"1200mm","padding":"1100mm","width":"1800mm"},
+        "sofa:1":{"wall":"top","offset":"5800mm","padding":"200mm","width":"2800mm","chaise":"end"}
+      },
+      "terrace:Porch":{"x":[2,3],"y":[0,1]},
+      "stair:Stair":{
+        "note":"A half-turn stair: the first flight rises rightward from the living room, turns right on the landing at the right end, and the second flight returns leftward to the landing on the storey above.",
+        "x":[3,4],
+        "y":[3,4],
+        "up":"right",
+        "turn":"right"
+      },
+      "door:Porch-Hall":{"between":["Porch","Hall"],"width":"900mm","at":"center"},
+      "door:Hall-Boiler":{"between":["Hall","Boiler"],"width":"800mm"},
+      "door:Hall-GuestBath":{"between":["Hall","GuestBath"],"width":"700mm"},
+      "door:Hall-GuestBedroom":{"between":["Hall","GuestBedroom"],"width":"800mm","at":"end"},
+      "door:Kitchen-Pantry":{"between":["Kitchen","Pantry"],"width":"700mm","at":"end"},
+      "opening:Hall-Living":{"between":["Hall","Living"],"width":"1000mm","at":"center"},
+      "opening:Hall-Stair":{"between":["Hall","Stair"],"width":"900mm","at":"end"}
+    },
+    "storey:Upper":{
+      "label":"First floor",
+      "height":"2.8m",
+      "room:Dressing":{
+        "label":"Walk-in wardrobe",
+        "type":"storage",
+        "x":[0,2],
+        "y":[1,2],
+        "window:1":{"wall":"bottom","offset":"1500mm","width":"900mm"},
+        "wardrobe:1":{
+          "note":"A walk-in dressing room: 700mm in front of the rail is enough, so \"clearance\" narrows the standard 900mm.",
+          "wall":"top",
+          "offset":"200mm",
+          "width":"2400mm",
+          "depth":"600mm",
+          "clearance":"700mm"
+        }
+      },
+      "room:En-suite":{
+        "type":"bathroom",
+        "x":[0,2],
+        "y":[2,3],
+        "window:1":{"wall":"left","offset":"700mm","width":"700mm"},
+        "bathtub:1":{"wall":"left","offset":"50mm","width":"1700mm","depth":"750mm"},
+        "toilet:1":{"wall":"bottom","offset":"2200mm","width":"600mm"},
+        "sink:1":{"wall":"top","offset":"2950mm","width":"800mm","depth":"500mm"}
+      },
+      "room:Bath":{
+        "label":"Bathroom",
+        "type":"bathroom",
+        "x":[0,2],
+        "y":[3,4],
+        "window:1":{"wall":"left","offset":"400mm","width":"700mm"},
+        "bathtub:1":{"wall":"top","offset":"0mm","width":"1700mm","depth":"750mm"},
+        "toilet:1":{"wall":"bottom","offset":"2000mm","width":"600mm"},
+        "sink:1":{"wall":"top","offset":"2300mm","width":"700mm","depth":"450mm"}
+      },
+      "room:Bedroom2":{
+        "label":"Bedroom 2",
+        "type":"bedroom",
+        "x":[0,2],
+        "y":[4,6],
+        "window:1":{"wall":"top","offset":"1200mm","width":"1500mm"},
+        "bed:1":{"wall":"left","offset":"1500mm","padding":"50mm","width":"1600mm","nightstands":"both"},
+        "wardrobe:1":{"wall":"bottom","offset":"500mm","width":"2000mm","depth":"600mm"}
+      },
+      "room:Master":{
+        "label":"Main bedroom",
+        "type":"bedroom",
+        "x":[2,4],
+        "y":[1,3],
+        "window:1":{"wall":"bottom","offset":"500mm","width":"1500mm"},
+        "window:2":{"wall":"right","offset":"1000mm","width":"1500mm"},
+        "bed:1":{"wall":"bottom","offset":"2600mm","padding":"50mm","width":"1800mm","nightstands":"both"}
+      },
+      "room:Landing":{"type":"circulation","x":[2,3],"y":[3,5]},
+      "room:Linen":{"type":"storage","x":[2,3],"y":[5,6]},
+      "room:Bedroom3":{
+        "label":"Bedroom 3",
+        "type":"bedroom",
+        "x":[3,4],
+        "y":[4,6],
+        "window:1":{"wall":"top","offset":"1000mm","width":"1500mm"},
+        "bed:1":{"wall":"right","offset":"1500mm","padding":"50mm","width":"1600mm","nightstands":"both"},
+        "wardrobe:1":{"wall":"bottom","offset":"1100mm","width":"2000mm","depth":"600mm"}
+      },
+      "door:Landing-Master":{"between":["Landing","Master"],"width":"800mm","at":"center"},
+      "door:Landing-Bath":{"between":["Landing","Bath"],"width":"700mm"},
+      "door:Landing-Bedroom2":{"between":["Landing","Bedroom2"],"width":"800mm","at":"center"},
+      "door:Landing-Bedroom3":{"between":["Landing","Bedroom3"],"width":"800mm","at":"center"},
+      "door:Landing-Linen":{"between":["Landing","Linen"],"width":"700mm","at":"center"},
+      "door:Master-Dressing":{"between":["Master","Dressing"],"width":"700mm"},
+      "door:Master-En-suite":{"between":["Master","En-suite"],"width":"700mm"},
+      "opening:Landing-Stair":{
+        "note":"Stair, declared on Ground, arrives here at the same cells: its head is the left end of its bottom half.",
+        "between":["Landing","Stair"],
+        "width":"900mm"
+      },
+      "window:1":{"wall":"Stair.right","offset":"400mm","width":"700mm"}
+    }
+  }
+}

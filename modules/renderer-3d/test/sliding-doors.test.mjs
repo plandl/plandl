@@ -1,11 +1,11 @@
 // node --test modules/renderer-3d/test/*.test.mjs (after npm run build) — double, sliding and pocket doors in 3D.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan, resolvePlan } from "@plandl/core/internal";
+import { parseLines, resolvePlan } from "@plandl/core/internal";
 import { buildScene, doorGroup, opensForWalkers, WalkWorld } from "@plandl/3d";
 
 const sceneOf = (door) => {
-  const parsed = parsePlan(["VERSION 1.0", "GRID LINES_X=[4m] LINES_Y=[3m,6m]", "ROOM NAME=Low X=[0,1] Y=[0,1]", "ROOM NAME=High X=[0,1] Y=[1,2]", `DOOR ${door}`].join("\n"));
+  const parsed = parseLines(["VERSION 1.0", "GRID LINES_X=[4m] LINES_Y=[3m,6m]", "ROOM NAME=Low X=[0,1] Y=[0,1]", "ROOM NAME=High X=[0,1] Y=[1,2]", `DOOR ${door}`].join("\n"));
   return buildScene(resolvePlan(parsed.document, parsed.diagnostics));
 };
 const leavesOf = (scene) => scene.solids.filter((solid) => solid.kind === "door" && solid.material === "door");

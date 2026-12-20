@@ -43,7 +43,7 @@ test("the furniture pages show every furniture type, in every TYPE and shape", (
   const plans = sections().get("Furniture and equipment").map(({ plan }) => plan);
   const shown = new Set();
   for (const plan of plans) {
-    const { document } = parsePlan(readFileSync(`examples/${plan}.plandl`, "utf8"));
+    const { document } = parsePlan(readFileSync(`examples/${plan}.plandl.json`, "utf8"));
     for (const piece of document.definitions) {
       // A plot spec's CARPORT holds a car and its POOL the pool, which core builds.
       if (piece.kind === "socket" && piece.socketType === "CARPORT") shown.add("CAR");

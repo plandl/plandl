@@ -1,0 +1,239 @@
+{
+  "version":"1.0",
+  "building:House":{
+    "note":"A square single-storey house, with a terrace onto the back garden.",
+    "grid":{
+      "note":"\"lines_x\" and \"lines_y\" list the grid lines after the one at 0; walls stand only on grid lines. x runs right and y runs up, so a room's top wall is at its high y. Here the house runs from x line 0 to 5 and y line 0 to 4, and the terrace on to y line 5. A line is written from 0 (7.9m), as a width from the line before it (+1.8m), or as a width back from the next line written from 0 (-2.045m). Fix the outer walls from 0 and give the rooms between them as widths: here the house's outer walls are lines 0 and 5 on x (0 and 11295mm), and the terrace reaches 3.205m past the top wall.",
+      "lines_x":["3.425m","+1.8m","7.9m","-2.045m","11295mm"],
+      "lines_y":["1.8m","-2.9m","6925mm","11295mm","+3.205m"]
+    },
+    "default":{
+      "note":"Wall thicknesses for the whole plan (the defaults are 100, 250 and 400mm); grid lines in a bearing object would use the middle one.",
+      "inner_thickness":"220mm",
+      "bearing_thickness":"400mm",
+      "outer_thickness":"400mm"
+    },
+    "room:Kitchen":{
+      "note":"A room covers grid cells by index range: \"x\":[1,2] runs from line 1 to line 2. \"type\" sets the rules check holds it to (a kitchen needs a sink, an oven, a fridge and a window; a bedroom a bed and a window); \"label\" is the text drawn. The living room is a compound: \"merge\" joins the kitchen to it with no wall between them, while the kitchen keeps its own type and its own wall names, such as Kitchen.left.",
+      "type":"kitchen",
+      "x":[0,1],
+      "y":[3,4],
+      "window:1":{
+        "note":"Windows go in outer walls, to the outside or to a terrace, and keep 600mm in front of them free of tall furniture. \"tall\":true takes the glass down to the floor. A door inside the window is set into it: here a pair of French windows onto the terrace (\"leaves\":2, \"glass\":true), as wide as the window, which carries their curtains. \"curtains\":true hangs curtains 150mm deep from the wall and 200mm past each side; nothing may stand there, so a desk under them needs \"padding\":\"150mm\".",
+        "wall":"left",
+        "offset":"3.05m",
+        "width":"1m"
+      },
+      "window:2":{"wall":"top","offset":"875mm","width":"1.55m"},
+      "cabinet:1":{
+        "note":"The kitchen units make an L; units on perpendicular walls meet in its corner without blocking each other's 1m work aisle. A wall_cabinet and a hood hang on the wall over them and take no floor. A hood must cover the whole oven (the hob) under it, and neither may hang in front of a window, so the wall units stop at the sink window.",
+        "wall":"left",
+        "offset":"0mm",
+        "width":"1665mm",
+        "depth":"680mm"
+      },
+      "oven:1":{"wall":"left","offset":"1665mm","width":"810mm","depth":"620mm"},
+      "cabinet:2":{"wall":"left","offset":"2475mm","width":"710mm","depth":"680mm"},
+      "sink:1":{"wall":"left","offset":"3195mm","width":"730mm","depth":"620mm"},
+      "wall_cabinet:1":{"wall":"left","offset":"0mm","width":"1620mm"},
+      "hood:1":{"wall":"left","offset":"1620mm","width":"900mm"},
+      "wall_cabinet:2":{"wall":"left","offset":"2520mm","width":"530mm"},
+      "dishwasher:1":{"wall":"bottom","offset":"720mm","width":"600mm","depth":"520mm"},
+      "cabinet:3":{"wall":"bottom","offset":"1320mm","width":"900mm","depth":"600mm"},
+      "fridge:1":{"wall":"bottom","offset":"2220mm","width":"750mm","depth":"600mm"},
+      "wall_cabinet:3":{"wall":"bottom","offset":"720mm","width":"1500mm"},
+      "island:1":{
+        "note":"An island stands free, its padding out from its wall, with the 1m aisle on both long sides. \"stools\":\"front\" seats the side away from the wall, one stool per 600mm (\"seats\":n sets the number), with 1.1m clear behind the sitters.",
+        "wall":"left",
+        "offset":"1665mm",
+        "padding":"1680mm",
+        "width":"1.8m",
+        "depth":"900mm",
+        "stools":"front"
+      }
+    },
+    "room:Living":{
+      "label":"Living room",
+      "type":"living",
+      "x":[1,3],
+      "y":[2,4],
+      "merge":["Kitchen"],
+      "door:1":{"wall":"right","offset":"195mm","width":"870mm","hinge":"right"},
+      "window:1":{"wall":"top","offset":"4.2m","width":"2m","tall":true,"curtains":true},
+      "door:2":{"wall":"top","offset":"4.2m","width":"2m","leaves":2,"glass":true},
+      "table:1":{
+        "note":"\"shape\":\"round\" makes a round table its width across: 1200mm seats five, with a ring of clear floor round it. \"shape\":\"oval\", or a rectangle with \"chairs\":[\"front\",\"start\",\"end\"], are the other choices.",
+        "wall":"top",
+        "offset":"5180mm",
+        "padding":"1200mm",
+        "width":"1200mm",
+        "shape":"round"
+      },
+      "tv_stand:1":{
+        "note":"A TV keeps a 1.2m viewing zone in front. The sofa is written on the opposite wall with \"padding\", so it stands free in the room facing the screen, with a path behind it.",
+        "wall":"right",
+        "offset":"1090mm",
+        "width":"1.6m"
+      },
+      "sofa:1":{"wall":"left","offset":"990mm","padding":"1355mm","width":"1.8m","depth":"950mm"},
+      "armchair:1":{"wall":"top","offset":"6055mm","padding":"3425mm","width":"850mm"}
+    },
+    "room:MainBedroom":{
+      "label":"Main bedroom",
+      "type":"bedroom",
+      "x":[3,5],
+      "y":[3,4],
+      "window:1":{"wall":"top","offset":"725mm","width":"1.59m","curtains":true},
+      "bed:1":{
+        "note":"\"nightstands\":\"both\" adds a 450mm nightstand on each side of the headboard, beyond the bed's width. A double bed keeps 600mm clear at its foot and both sides. A wardrobe runs right to the wall at its ends, or check flags the slot.",
+        "wall":"right",
+        "offset":"1950mm",
+        "width":"1.6m",
+        "depth":"2.07m",
+        "nightstands":"both"
+      },
+      "wardrobe:1":{"wall":"bottom","offset":"975mm","width":"2.2m","depth":"600mm"},
+      "mirror:1":{
+        "note":"\"tall\":true makes a full-length mirror, 0.3-2m up, facing the foot of the bed. Nothing may stand in front of it.",
+        "wall":"left",
+        "offset":"2.5m",
+        "width":"500mm",
+        "tall":true
+      }
+    },
+    "room:Study":{
+      "type":"office",
+      "x":[0,1],
+      "y":[2,3],
+      "door:1":{"wall":"right","offset":"720mm","width":"870mm","hinge":"right"},
+      "window:1":{"wall":"left","offset":"1205mm","width":"1.45m"},
+      "sofa:1":{"wall":"bottom","offset":"0mm","width":"2m"},
+      "desk:1":{"wall":"top","offset":"0mm","width":"1.4m","depth":"700mm"}
+    },
+    "room:Hall":{"type":"circulation","x":[3,4],"y":[2,3]},
+    "room:Bathroom":{
+      "type":"bathroom",
+      "x":[4,5],
+      "y":[2,3],
+      "window:1":{"wall":"right","offset":"0m","width":"730mm"},
+      "shower:1":{
+        "note":"\"quadrant\" showers stand in a corner and keep only a 700mm square in front of their curved door, not a strip along the whole front. \"start\" puts the shower at the low end of its wall (\"offset\":\"0mm\"), \"end\" at the high end (its offset the wall's length less its width). \"pentagon\", \"corner\" and \"walk_in\" are the other enclosures.",
+        "wall":"top",
+        "offset":"0mm",
+        "width":"800mm",
+        "depth":"800mm",
+        "quadrant":"start"
+      },
+      "toilet:1":{"wall":"top","offset":"1165mm","width":"520mm","depth":"560mm"},
+      "bathtub:1":{"wall":"right","offset":"0mm","width":"1.5m","depth":"700mm"},
+      "sink:1":{"wall":"left","offset":"200mm","width":"600mm","depth":"400mm"},
+      "mirror:1":{
+        "note":"A mirror hangs on the wall over each basin, its glass 1.15-1.95m up, and takes no floor. It may not hang in front of a window or across a doorway on its wall.",
+        "wall":"left",
+        "offset":"200mm",
+        "width":"600mm"
+      }
+    },
+    "room:EntranceHall":{
+      "label":"Entrance hall",
+      "type":"circulation",
+      "x":[1,2],
+      "y":[0,2],
+      "door:1":{
+        "note":"A door on a named wall of its room: \"offset\" along the wall's inner face from its low end, \"hinge\" as seen from inside the room, and \"opening\" relative to it, so this front door swings out onto the path. \"width\" is the hole in the wall; the leaf is 100mm narrower, between two 50mm jambs.",
+        "wall":"bottom",
+        "offset":"320mm",
+        "width":"970mm",
+        "hinge":"left",
+        "opening":"outward"
+      },
+      "hooks:1":{
+        "note":"Furniture stands on a wall: \"offset\" along it, \"width\" along it, \"depth\" out into the room (each type has a standard depth), and \"padding\" to stand it away from the wall. Each piece keeps its type's clearance free; \"clearance\" changes it. Hooks hang 1.6m up, so a shoe_bench may stand under them on the same wall.",
+        "wall":"left",
+        "offset":"950mm",
+        "width":"1m"
+      },
+      "shoe_bench:1":{"wall":"left","offset":"950mm","width":"1m"}
+    },
+    "room:ShowerRoom":{
+      "label":"Shower room",
+      "type":"bathroom",
+      "x":[2,3],
+      "y":[1,2],
+      "door:1":{"wall":"left","offset":"290mm","width":"770mm","hinge":"left"},
+      "shower:1":{"wall":"top","offset":"1555mm","width":"900mm","quadrant":"end"},
+      "toilet:1":{"wall":"right","offset":"275mm","width":"540mm","depth":"560mm"},
+      "sink:1":{"wall":"top","offset":"300mm","width":"600mm","depth":"450mm"},
+      "mirror:1":{"wall":"top","offset":"300mm","width":"600mm"}
+    },
+    "room:Bedroom3":{
+      "label":"Bedroom 3",
+      "type":"bedroom",
+      "x":[3,5],
+      "y":[0,2],
+      "window:1":{"wall":"bottom","offset":"840mm","width":"1.47m","curtains":true},
+      "bed:1":{"wall":"left","offset":"600mm","width":"1.6m","depth":"2.05m","nightstands":"both"},
+      "wardrobe:1":{"wall":"top","offset":"1.2m","width":"1975mm","depth":"600mm"}
+    },
+    "room:Utility":{
+      "type":"utility",
+      "x":[0,1],
+      "y":[1,2],
+      "door:1":{"wall":"right","offset":"290mm","width":"770mm","hinge":"right"},
+      "window:1":{"wall":"left","offset":"330mm","width":"660mm"},
+      "washer:1":{
+        "note":"A washer and a dryer, a utility sink (a sink keeps 700mm clear in a utility room, 1m in a kitchen) and a cupboard.",
+        "wall":"top",
+        "offset":"0mm",
+        "width":"600mm"
+      },
+      "washer:2":{"wall":"top","offset":"600mm","width":"600mm"},
+      "sink:1":{"wall":"top","offset":"1300mm","width":"600mm","depth":"500mm"},
+      "wardrobe:1":{"wall":"top","offset":"2205mm","width":"1m","depth":"600mm"}
+    },
+    "room:Storage":{
+      "type":"storage",
+      "x":[0,1],
+      "y":[0,1],
+      "window:1":{"wall":"bottom","offset":"1495mm","width":"970mm"}
+    },
+    "room:Wardrobe":{
+      "label":"Walk-in wardrobe",
+      "type":"storage",
+      "x":[2,3],
+      "y":[0,1],
+      "window:1":{"wall":"bottom","offset":"765mm","width":"850mm"},
+      "wardrobe:1":{"wall":"top","offset":"0mm","width":"2455mm","depth":"600mm"},
+      "wardrobe:2":{"wall":"right","offset":"0mm","width":"980mm","depth":"600mm"}
+    },
+    "terrace:Terrace":{
+      "note":"A terrace is open ground with no walls. Its open edges reach past the grid lines, in line with the outer walls.",
+      "x":[0,3],
+      "y":[4,5],
+      "table:1":{
+        "note":"On the terrace, furniture stands from the edge of its ground. A rectangular table seats one per 650mm front and back and one at each end: six here. A lounger keeps 600mm clear beside it.",
+        "wall":"top",
+        "offset":"1.2m",
+        "padding":"1.2m",
+        "width":"1.8m"
+      },
+      "lounger:1":{"wall":"top","offset":"6.1m","width":"700mm"},
+      "lounger:2":{"wall":"top","offset":"7.4m","width":"700mm"}
+    },
+    "door:EntranceHall-Storage":{
+      "note":"A door \"between\" two spaces finds the wall they share and swings into the second one, so list the hall first. \"at\" places it at the \"start\" of the shared stretch (the default, 100mm from the corner), its \"center\" or its \"end\".",
+      "between":["EntranceHall","Storage"],
+      "width":"750mm"
+    },
+    "door:Hall-Bedroom3":{"between":["Hall","Bedroom3"],"width":"870mm"},
+    "door:Hall-MainBedroom":{"between":["Hall","MainBedroom"],"width":"870mm"},
+    "door:Living-Terrace":{"between":["Living","Terrace"],"width":"1m","at":"end"},
+    "opening:EntranceHall-Wardrobe":{
+      "note":"An opening is a doorway with no door. Doors and openings each keep an 800mm landing clear on both sides.",
+      "between":["EntranceHall","Wardrobe"],
+      "width":"750mm"
+    },
+    "opening:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":"770mm","at":"center"},
+    "opening:EntranceHall-Living":{"between":["EntranceHall","Living"],"width":"1.06m","at":"center"}
+  }
+}

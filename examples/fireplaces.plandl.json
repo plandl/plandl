@@ -1,0 +1,89 @@
+{
+  "version":"1.0",
+  "building:House":{
+    "note":"Fireplaces, stoves and chimneys: three living rooms, one kind of fireplace each, and a bathroom with a vent channel, off one hall. The chimneys stand in the wall down the middle of the house, under the roof's ridge, so their stacks need not be tall.",
+    "grid":{"lines_x":["4.4m","5.6m","10m"],"lines_y":["4.2m","8.4m"]},
+    "room:Hall":{"type":"circulation","x":[1,2],"y":[0,2]},
+    "room:Lounge":{
+      "label":"Fireplace",
+      "type":"living",
+      "x":[0,1],
+      "y":[0,1],
+      "window:1":{"wall":"bottom","offset":"1.4m","width":"1.6m"},
+      "window:2":{"wall":"left","offset":"1.3m","width":"1.4m"},
+      "chimney:1":{
+        "note":"A chimney in the wall behind the fireplace: its width along the wall from its offset, through the whole wall and its depth out into the room as a chimney breast; without \"depth\", as far as it takes to be 400mm deep with its wall.",
+        "wall":"top",
+        "offset":"1.6m",
+        "width":"1.2m"
+      },
+      "fireplace:1":{
+        "note":"A fireplace against its wall, its fire in the middle of its front, over the chimney: its flue joins the chimney behind it. It keeps 900mm clear in front, the hearth and room beyond so nothing near the fire can catch fire.",
+        "wall":"top",
+        "offset":"1.6m",
+        "width":"1.2m",
+        "padding":"300mm"
+      },
+      "armchair:1":{"wall":"left","offset":"2.6m","width":"850mm"},
+      "armchair:2":{"wall":"right","offset":"1.6m","width":"850mm"}
+    },
+    "room:Den":{
+      "label":"Corner fireplace",
+      "type":"living",
+      "x":[0,1],
+      "y":[1,2],
+      "window:1":{"wall":"top","offset":"1.4m","width":"1.6m"},
+      "chimney:1":{
+        "note":"A corner fireplace, \"corner\":\"end\": in the corner at the high-offset end of its wall, its front cut across the corner. Its flue joins the chimney behind the corner.",
+        "wall":"bottom",
+        "offset":"3.6m",
+        "width":"700mm"
+      },
+      "fireplace:1":{"wall":"bottom","offset":"3.2m","width":"1.1m","corner":"end"},
+      "sofa:1":{"wall":"left","offset":"900mm","padding":"100mm","width":"2.2m"}
+    },
+    "room:Studio":{
+      "label":"Stove",
+      "type":"living",
+      "x":[2,3],
+      "y":[0,1],
+      "window:1":{"wall":"bottom","offset":"1.4m","width":"1.6m"},
+      "window:2":{"wall":"right","offset":"1.3m","width":"1.4m"},
+      "chimney:1":{
+        "note":"A wood stove, \"type\":\"freestanding\": a metal stove standing off its wall (\"padding\", 300mm by default), its flue pipe rising from its top and running back into the chimney breast behind it.",
+        "wall":"top",
+        "offset":"1m",
+        "width":"500mm"
+      },
+      "fireplace:1":{
+        "wall":"top",
+        "offset":"950mm",
+        "padding":"450mm",
+        "width":"600mm",
+        "depth":"450mm",
+        "type":"freestanding"
+      },
+      "sofa:1":{"wall":"bottom","offset":"2.4m","padding":"100mm","width":"1.8m"}
+    },
+    "room:Bath":{
+      "type":"bathroom",
+      "x":[2,3],
+      "y":[1,2],
+      "window:1":{"wall":"top","offset":"1.6m","width":"1.2m"},
+      "vent:1":{
+        "note":"A vent channel draws the bathroom's stale air up and out over the roof, 150mm round its flue.",
+        "wall":"bottom",
+        "offset":"300mm",
+        "width":"300mm"
+      },
+      "bathtub:1":{"wall":"left","offset":"600mm","width":"1.7m"},
+      "toilet:1":{"wall":"right","offset":"900mm","width":"400mm"},
+      "sink:1":{"wall":"right","offset":"2.2m","width":"600mm"}
+    },
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"1m","at":"center"},
+    "door:Hall-Lounge":{"between":["Hall","Lounge"],"width":"900mm","at":"start"},
+    "door:Hall-Den":{"between":["Hall","Den"],"width":"900mm","at":"end"},
+    "door:Hall-Studio":{"between":["Hall","Studio"],"width":"900mm","at":"start"},
+    "door:Hall-Bath":{"between":["Hall","Bath"],"width":"800mm","at":"end"}
+  }
+}

@@ -1,14 +1,14 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — WINDOW TALL=TRUE OPENING=...: the old French window, still read and drawn.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { orientSource, parsePlan } from "@plandl/core/internal";
+import { orientSource, parseLines } from "@plandl/core/internal";
 import { openingLeaves, resolvePlan } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 
 const plan = (...lines) => ["VERSION 1.0", "GRID LINES_X=[5m] LINES_Y=[4m]", "ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]", "DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=900mm AT=END", ...lines].join("\n") + "\n";
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 

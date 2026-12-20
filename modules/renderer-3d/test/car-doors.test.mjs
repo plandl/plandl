@@ -2,18 +2,19 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/core/internal";
-import { CAR_DOOR_SPAN, FURNITURE_CLEARANCES, resolvePlan, resolveSource } from "@plandl/core/internal";
+import { parseLines } from "@plandl/core/internal";
+import { CAR_DOOR_SPAN, FURNITURE_CLEARANCES, resolvePlan, resolveLines } from "@plandl/core/internal";
 import { buildScene, doorGroup, doorKey, DoorStates, opensForWalkers, swing, WalkWorld } from "@plandl/3d";
+import { buildingOf, parseAny, resolveAny } from "../../core/test/plans.mjs";
 
 const EXAMPLES = new URL("../../../examples/", import.meta.url);
 // The carport core builds for the example plot's CARPORT, in its own coordinates.
-const house = readFileSync(new URL("carport/house.plandl", EXAMPLES), "utf8");
-const plot = resolveSource(readFileSync(new URL("carport.plandl", EXAMPLES), "utf8"), (hash) => (hash ? { source: house, origin: "house.plandl" } : undefined)).plan;
+const house = buildingOf(new URL("carport.plandl.json", EXAMPLES));
+const plot = resolveAny(readFileSync(new URL("carport.plandl.json", EXAMPLES), "utf8"), (hash) => (hash ? { source: house, origin: "house.plandl" } : undefined)).plan;
 const plan = plot.plans.find((placement) => placement.name === "Carport").plan;
 const scene = buildScene(plan);
 // The house the plot's carport stands by, for its doors.
-const houseParsed = parsePlan(house);
+const houseParsed = parseAny(house);
 const houseScene = buildScene(resolvePlan(houseParsed.document, houseParsed.diagnostics));
 const item = plan.furniture.find((piece) => piece.type === "CAR");
 const carId = `furniture@${item.location.line}`;

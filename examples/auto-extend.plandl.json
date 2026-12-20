@@ -1,0 +1,48 @@
+{
+  "version":"1.0",
+  "building:House":{
+    "note":"A compound room: a bedroom with a wardrobe alcove, two rectangles joined into one L-shaped space with \"merge\". The values in each \"inferred\" are what plandl infer writes: the compiler's sizes, areas and access, not part of the design.",
+    "grid":{
+      "inferred":{"outer_dimensions":["4.7m","4.45m"],"outer_area":"20.91sqm","perimeter":"18.3m"},
+      "lines_x":["+2m","+2m"],
+      "lines_y":["+3m","+0.75m"]
+    },
+    "room:Wardrobe":{
+      "note":"Each member is its own rectangle, and keeps its own name for its walls (Wardrobe.top) and its own \"type\".",
+      "inferred":{"inner_dimensions":["1.9m","0.7m"],"area":"1.33sqm","access":[]},
+      "type":"storage",
+      "x":[0,1],
+      "y":[1,2],
+      "wardrobe:1":{
+        "note":"The wardrobe stands in the alcove, on the alcove's own top wall.",
+        "wall":"top",
+        "offset":"0mm",
+        "width":"1.6m",
+        "depth":"600mm"
+      }
+    },
+    "room:Bedroom":{
+      "note":"The parent lists its members in \"merge\": the wall between them is left out, and its area takes in both. Never draw the parent as a box round its members; that is ROOM_OVERLAP.",
+      "inferred":{"area":"12.74sqm","access":["outside"]},
+      "type":"bedroom",
+      "x":[0,2],
+      "y":[0,1],
+      "merge":["Wardrobe"],
+      "window:1":{"wall":"bottom","offset":"1000mm","width":"1500mm"},
+      "bed:1":{"wall":"left","inferred":{"depth":"2000mm"},"offset":"600mm","padding":"50mm","width":"1400mm"}
+    },
+    "door:outside-Bedroom":{
+      "inferred":{
+        "wall":"Bedroom.bottom",
+        "offset":"3000mm",
+        "hinge":"left",
+        "opening":"inward",
+        "connects":["Bedroom","outside"],
+        "swings_into":"Bedroom"
+      },
+      "between":["outside","Bedroom"],
+      "width":"800mm",
+      "at":"end"
+    }
+  }
+}

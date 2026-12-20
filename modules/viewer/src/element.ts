@@ -1,8 +1,8 @@
 // "@plandl/viewer/element": <plandl-viewer>, the viewer as an HTML element. Importing this module defines it.
-//   <plandl-viewer source="VERSION 1.0&#10;GRID ...">...</plandl-viewer>   the plan in an attribute
-//   <plandl-viewer><script type="text/plain">VERSION 1.0 ...</script></plandl-viewer>   or in the element, as text
+//   <plandl-viewer source='{"version":"1.0",...}'>...</plandl-viewer>   the plan's JSON in an attribute
+//   <plandl-viewer><script type="application/json">{"version":"1.0",...}</script></plandl-viewer>   or in the element
 // Attributes:
-//   source           the plan's PlanDL text (else the text in the element)
+//   source           the plan's JSON (else the text in the element)
 //   view             a view to open on, as a view link's query: "3d", "3d&roof", "2d&rot=90&ft" (link.ts)
 //   grid-labels      "numbers" to number the grid lines
 //   plan-key         a name to remember the plan's north under
@@ -21,7 +21,7 @@ export class PlanViewerElement extends HTMLElement {
 
   connectedCallback(): void {
     if (this.viewer) return;
-    const text = this.getAttribute("source") ?? this.querySelector("script[type='text/plain']")?.textContent ?? this.textContent ?? "";
+    const text = this.getAttribute("source") ?? this.querySelector("script[type='application/json'], script[type='text/plain']")?.textContent ?? this.textContent ?? "";
     this.replaceChildren();
     const hide = new Set((this.getAttribute("hide") ?? "").split(/\s+/).filter(Boolean));
     const view = this.getAttribute("view");

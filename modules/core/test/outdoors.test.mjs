@@ -2,13 +2,13 @@
 // terrace away from the house.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan, resolvePlan } from "@plandl/core/internal";
+import { parseLines, resolvePlan } from "@plandl/core/internal";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 
 /** The warnings with the given code, as messages; the plan must have no errors. */
 function warnings(code, source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   const resolved = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(resolved.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
   return resolved.diagnostics.filter((diagnostic) => diagnostic.code === code).map((diagnostic) => diagnostic.message);

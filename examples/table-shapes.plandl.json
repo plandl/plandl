@@ -1,0 +1,74 @@
+{
+  "version":"1.0",
+  "building:House":{
+    "note":"Four dining rooms either side of a hall, one table shape each: a rectangle and an oval for 6 along the top, a round table for 4 and a small round table pushed against its wall along the bottom. Every table keeps the clear floor its chairs need; the round and oval ones keep it as a ring round the top. The plan passes check with every clearance kept.",
+    "grid":{"lines_x":["3.9m","8m"],"lines_y":["3.3m","4.5m","7.8m"]},
+    "room:Hall":{
+      "type":"circulation",
+      "x":[0,2],
+      "y":[1,2],
+      "window:1":{"wall":"right","offset":"200mm","width":"800mm"}
+    },
+    "room:Rectangle":{
+      "type":"dining",
+      "x":[0,1],
+      "y":[2,3],
+      "window:1":{"wall":"top","offset":"1.1m","width":"1.6m"},
+      "table:1":{
+        "note":"A rectangle for 6: two chairs on each long side and one at each end.",
+        "wall":"top",
+        "offset":"1.1m",
+        "padding":"1.1m",
+        "width":"1600mm",
+        "depth":"900mm"
+      }
+    },
+    "room:Oval":{
+      "type":"dining",
+      "x":[1,2],
+      "y":[2,3],
+      "window:1":{"wall":"top","offset":"1.2m","width":"1.6m"},
+      "table:1":{
+        "note":"An oval for 6, 1800 x 1000mm (the default depth): two chairs on each side and one at each end.",
+        "wall":"top",
+        "offset":"1.1m",
+        "padding":"1.1m",
+        "width":"1800mm",
+        "shape":"oval"
+      }
+    },
+    "room:Round":{
+      "type":"dining",
+      "x":[0,1],
+      "y":[0,1],
+      "window:1":{"wall":"bottom","offset":"1.1m","width":"1.6m"},
+      "table:1":{
+        "note":"A round table for 4, its width across: one chair per 650mm of its edge, and a 1.1m ring of clear floor round it.",
+        "wall":"bottom",
+        "offset":"1.4m",
+        "padding":"1.1m",
+        "width":"1000mm",
+        "shape":"round"
+      }
+    },
+    "room:Nook":{
+      "type":"dining",
+      "x":[1,2],
+      "y":[0,1],
+      "window:1":{"wall":"right","offset":"1m","width":"1.2m"},
+      "table:1":{
+        "note":"A small round table against the wall: its \"chairs\" leave out \"back\", so it needs no floor there, and three chairs round the rest of its edge.",
+        "wall":"bottom",
+        "offset":"1.55m",
+        "width":"900mm",
+        "shape":"round",
+        "chairs":["front","start","end"]
+      }
+    },
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"left","width":"1m","at":"center"},
+    "door:Hall-Rectangle":{"between":["Hall","Rectangle"],"width":"900mm","at":"end"},
+    "door:Hall-Oval":{"between":["Hall","Oval"],"width":"900mm","at":"start"},
+    "door:Hall-Round":{"between":["Hall","Round"],"width":"900mm","at":"end"},
+    "door:Hall-Nook":{"between":["Hall","Nook"],"width":"900mm","at":"start"}
+  }
+}

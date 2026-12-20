@@ -1,26 +1,28 @@
 ---
 name: plandl
-description: Design, check and draw floor plans with PlanDL, a grid language for house layouts. Use when asked to plan, sketch, lay out, draw or revise a floor plan, house plan, apartment or room layout, or to place rooms, doors, windows or furniture; also when editing .plandl files, rendering them to PNG or SVG, sharing a plan as a plandl.com editor link, or turning a picture of a floor plan into an editable one.
+description: Design, check and draw floor plans with PlanDL, a JSON format for house layouts on a grid. Use when asked to plan, sketch, lay out, draw or revise a floor plan, house plan, apartment or room layout, or to place rooms, doors, windows or furniture; also when editing .plandl.json files, rendering them to PNG or SVG, sharing a plan as a plandl.com editor link, or turning a picture of a floor plan into an editable one.
 ---
 
 # PlanDL floor plans
 
-PlanDL describes a floor plan as text: a rectangular grid, rooms as ranges of grid cells, doors that connect rooms
-by name, and windows and furniture placed along room walls. The `plandl` CLI checks a plan as a home (reachable
-rooms, door swings, windows, fixtures, clearances) and renders it to PNG so you can look at it.
+PlanDL describes a floor plan as JSON, in a `.plandl.json` file: a rectangular grid, rooms as ranges of grid cells,
+doors that connect rooms by name, and windows and furniture placed along room walls. The `plandl` CLI checks a plan as
+a home (reachable rooms, door swings, windows, fixtures, clearances) and renders it to PNG so you can look at it.
+`plandl schema` prints the JSON Schema of a plan, for an editor or a validator; the specification says what the keys
+mean and what check holds a plan to.
 
-Run it with `npx -y plandl@0.10.0 <command>` (Node.js 18+, nothing to install). Read the specification a part at a time:
+Run it with `npx -y plandl@0.11.0 <command>` (Node.js 18+, nothing to install). Read the specification a part at a time:
 
-- `npx -y plandl@0.10.0 spec` prints the core, about 15 KB. Read all of it before writing a plan. It has the syntax, every
-  line of an ordinary home with its parameters, the essentials of grid, walls, doors, windows, furniture and room types,
+- `npx -y plandl@0.11.0 spec` prints the core, about 15 KB. Read all of it before writing a plan. It has the syntax, every
+  key of an ordinary home with its values, the essentials of grid, walls, doors, windows, furniture and room types,
   an example and the workflow. It ends with an index of sections, each with its size. Those marked add-on (roofs,
-  garages and cars, plot specs and their buildings, options, basements) have lines the core does not list: load one when the brief asks
+  garages and cars, plots and their buildings, options, basements) have keys the core does not list: load one when the brief asks
   for it.
-- `npx -y plandl@0.10.0 spec <section>` prints one section, such as `storeys-stairs`, `furniture`, `clearances`, `roofs` or
+- `npx -y plandl@0.11.0 spec <section>` prints one section, such as `storeys-stairs`, `furniture`, `clearances`, `roofs` or
   `gardens`. Load a section when the plan needs that topic, or to look up a warning: `checks` lists every
   error, warning and advice code but the add-ons' own, which are in their sections.
-  A topic's section gives the language's lines first, then the guide's rules and checks for them.
-- `npx -y plandl@0.10.0 spec --main` prints the main specification whole, about 76 KB, and `--all` the checks and add-ons too, about 129 KB.
+  A topic's section gives the language's keys first, then the guide's rules and checks for them.
+- `npx -y plandl@0.11.0 spec --main` prints the main specification whole, about 76 KB, and `--all` the checks and add-ons too, about 129 KB.
   Don't load either whole into a prompt.
 
 The same text is online. [plandl.org/spec/core.txt](https://plandl.org/spec/core.txt) is the core and
@@ -37,12 +39,12 @@ which the Claude Code plugin installs. The workflow below does not change:
 - `open_plan` opens the plan for the user in the PlanDL app, inside the chat in hosts with MCP Apps (Claude, ChatGPT,
   VS Code and others). View shows the 2D drawing or the 3D model with the sun, storeys and a walk through it; Edit lets
   the user move grid lines, rooms, doors, windows and furniture. When the user presses Send, the edited plan is saved
-  and comes back to you as a message with its new id and a diff of its text. Hosts without apps show nothing; use
+  and comes back to you as a message with its new id and what changed. Hosts without apps show nothing; use
   `render_svg` there.
 - `save_plan` stores a plan and returns its editor link, like `publish`.
 - `load_plan` reads a saved plan from its id or link.
 - `import_picture` reads a picture of an existing floor plan (PNG, JPEG, WebP or GIF, one plan to a picture) into PlanDL.
-  It returns an `import_id`: call `get_import` with it, about every 10 seconds, until it returns the plan's text, usually
+  It returns an `import_id`: call `get_import` with it, about every 10 seconds, until it returns the plan, usually
   within one to two minutes. Furniture is only approximate, so compare the plan with the picture, then check it and fix
   what is wrong. It is free, with a daily limit shared by everyone. The picture goes through OpenRouter to an AI model at OpenAI,
   and plandl.com keeps it privately for 30 days: import one only when the user wants that, and leave out pictures with
@@ -63,109 +65,153 @@ node -e 'console.log(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call
 
 ## Workflow
 
-1. List the rooms the brief needs, each with a TYPE and a target size.
-2. Write `<name>.plandl`, starting with `VERSION 1.0`. Put grid lines wherever a wall starts or stops.
-3. `npx -y plandl@0.10.0 check <name>.plandl` and fix what it reports. Every message gives the line, a code and the
-   numbers needed to fix it; fix errors first, then warnings, then run check again. Repeat until it prints
-   `valid` with no warnings. Exit code 0 means valid; 1 means errors (with `--strict`, warnings too).
-   If you can look at images and check prints warnings, run `npx -y plandl@0.10.0 png <name>.plandl --issues` and open
+1. List the rooms the brief needs, each with a `type` and a target size.
+2. Write `<name>.plandl.json`, starting with `"version":"1.0"`. Put grid lines wherever a wall starts or stops.
+3. `npx -y plandl@0.11.0 check <name>.plandl.json` and fix what it reports. Each diagnostic gives the line and column,
+   a code, the JSON Pointer of what it is about (`/building:House/room:Bedroom/bed:1`) and the numbers needed to fix
+   it; fix errors first, then warnings, then run check again. Repeat until it prints `valid` with no warnings. Exit
+   code 0 means valid; 1 means errors (with `--strict`, warnings too).
+   If you can look at images and check prints warnings, run `npx -y plandl@0.11.0 png <name>.plandl.json --issues` and open
    `<name>.png` before you move anything: each warning is marked in red where it is, with a number, and the command
    prints the warnings with the same numbers. A filled area is where things clash; a dashed outline is the thing the
    warning is about. A plan with errors is not drawn, so fix errors first.
-4. `npx -y plandl@0.10.0 png <name>.plandl` writes `<name>.png`. Open the image and look at it: room proportions,
+4. `npx -y plandl@0.11.0 png <name>.plandl.json` writes `<name>.png`. Open the image and look at it: room proportions,
    where doors and furniture landed, labels that collide. Add `--clearances` to see the free floor each item
-   needs (the areas warnings talk about) `--grid-labels numbers` to see the grid-line indices that X=[..] and Y=[..] use, and `--grid` for the grid
-   with the distances between its lines.
+   needs (the areas warnings talk about), `--grid-labels numbers` to see the grid-line indices that `"x":[..]` and
+   `"y":[..]` use, and `--grid` for the grid with the distances between its lines.
 5. Change the plan and go back to step 3 until the plan both checks clean and looks right.
 
 ## Example
 
-```text
-VERSION 1.0
-# A one-bedroom house. Grid lines at x = 0, 3.5, 5, 9 m and y = 0, 3, 7 m.
-GRID LINES_X=[3.5m,+1.5m,+4m] LINES_Y=[3m,7m]
-ROOM NAME=Hall TYPE=CIRCULATION X=[1,2] Y=[0,2]
-ROOM NAME=Bathroom TYPE=BATHROOM X=[0,1] Y=[0,1]
-ROOM NAME=Bedroom TYPE=BEDROOM X=[0,1] Y=[1,2]
-ROOM NAME=Living LABEL="Living room" TYPE=LIVING X=[2,3] Y=[0,1]
-ROOM NAME=Kitchen TYPE=KITCHEN X=[2,3] Y=[1,2]
-DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=900mm
-DOOR BETWEEN=[Hall,Bathroom] WIDTH=800mm
-DOOR BETWEEN=[Hall,Bedroom] WIDTH=800mm
-OPENING BETWEEN=[Hall,Living] WIDTH=1200mm
-OPENING BETWEEN=[Living,Kitchen] WIDTH=1500mm AT=END
-WINDOW WALL=Bedroom_LEFT OFFSET=1200mm WIDTH=1500mm
-WINDOW WALL=Living_BOTTOM OFFSET=1200mm WIDTH=1800mm
-WINDOW WALL=Kitchen_RIGHT OFFSET=1500mm WIDTH=1200mm
-WINDOW WALL=Hall_TOP OFFSET=300mm WIDTH=900mm
-BED WALL=Bedroom_TOP OFFSET=900mm PADDING=50mm WIDTH=1600mm NIGHTSTANDS=BOTH
-SHOWER WALL=Bathroom_LEFT OFFSET=1800mm WIDTH=900mm
-TOILET WALL=Bathroom_TOP OFFSET=1600mm WIDTH=400mm
-SINK WALL=Bathroom_BOTTOM OFFSET=200mm WIDTH=600mm
-SOFA WALL=Living_TOP OFFSET=200mm PADDING=100mm WIDTH=2000mm
-OVEN WALL=Kitchen_TOP OFFSET=100mm WIDTH=600mm
-SINK WALL=Kitchen_TOP OFFSET=700mm WIDTH=800mm
-FRIDGE WALL=Kitchen_TOP OFFSET=1500mm WIDTH=700mm
-TABLE WALL=Kitchen_LEFT OFFSET=600mm WIDTH=1400mm DEPTH=800mm CHAIRS=[FRONT]
+```json
+{
+  "version":"1.0",
+  "note":"A one-bedroom flat. Grid lines at x = 0, 2.4, 3.6, 7.5 m and y = 0, 3, 6 m.",
+  "building:House":{
+    "grid":{"lines_x":["2.4m","3.6m","7.5m"],"lines_y":["3m","6m"]},
+    "room:Bathroom":{
+      "type":"bathroom",
+      "x":[0,1],
+      "y":[0,1],
+      "shower:1":{"wall":"top","offset":"0mm","width":"900mm"},
+      "sink:1":{"wall":"top","offset":"1.2m","width":"600mm"},
+      "toilet:1":{"wall":"left","offset":"0.4m","width":"500mm"}
+    },
+    "room:Hall":{"type":"circulation","x":[1,2],"y":[0,1]},
+    "room:Bedroom":{
+      "type":"bedroom",
+      "x":[0,2],
+      "y":[1,2],
+      "window:1":{"wall":"left","offset":"0.8m","width":"1.4m"},
+      "bed:1":{"wall":"top","offset":"0.95m","width":"1.6m","nightstands":"both"}
+    },
+    "room:Living":{
+      "type":"living",
+      "x":[2,3],
+      "y":[0,1],
+      "merge":["Kitchen"],
+      "window:1":{"wall":"right","offset":"0.8m","width":"1.4m"},
+      "sofa:1":{"wall":"bottom","offset":"0.9m","width":"2.2m"}
+    },
+    "room:Kitchen":{
+      "type":"kitchen",
+      "x":[2,3],
+      "y":[1,2],
+      "window:1":{"wall":"right","offset":"0.8m","width":"1.2m"},
+      "fridge:1":{"wall":"top","offset":"0mm","width":"600mm"},
+      "cabinet:1":{"wall":"top","offset":"600mm","width":"600mm"},
+      "sink:1":{"wall":"top","offset":"1200mm","width":"900mm"},
+      "oven:1":{"wall":"top","offset":"2100mm","width":"600mm"},
+      "cabinet:2":{"wall":"top","offset":"2700mm","width":"600mm"}
+    },
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"900mm","at":"center"},
+    "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":"800mm","at":"start"},
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":"800mm","at":"center"},
+    "opening:Hall-Living":{"between":["Hall","Living"],"width":"900mm","at":"end"}
+  }
+}
 ```
 
-X and Y are grid-line indices (X runs right, Y runs up the drawing). `WALL=Room_SIDE OFFSET=` places an item
-along that wall's inner face, measured from its lowest X or Y end (the inside corner). `DOOR BETWEEN=[A,B]` lets the compiler place the door on
-the wall the two spaces share; `OUTSIDE` is outside the building.
+Every key that holds a part is `kind:Name`: `building:House`, `room:Kitchen`, `sink:1`. `"x"` and `"y"` are grid-line
+indices (x runs right, y runs up the drawing). A window or a piece of furniture inside a room is on one of its walls,
+`"wall":"top"`, and `"offset"` runs along that wall's inner face from its lowest x or y end (the inside corner). A door
+`"between":["A","B"]` lets the compiler place it on the wall the two spaces share; `"outside"` is outside the building.
+`"note"` holds a comment, since JSON has none.
 
 ## Commands
 
 ```sh
-npx -y plandl@0.10.0 spec                       # the core: syntax, every line, essentials, workflow, index of sections
-npx -y plandl@0.10.0 spec furniture             # one section (spec storeys-stairs, spec clearances, spec checks, ...)
-npx -y plandl@0.10.0 check plan.plandl          # errors, warnings, room table (areas, access, windows)
-npx -y plandl@0.10.0 check plan.plandl --json   # the same as data
-npx -y plandl@0.10.0 png plan.plandl [-o out.png] [--width 1600] [--issues] [--clearances] [--grid | --grid-labels numbers] [--storey Name] [--units us]
-npx -y plandl@0.10.0 compile plan.plandl -o plan.svg   # SVG, same drawing options as png
-npx -y plandl@0.10.0 infer plan.plandl --write  # write computed sizes, areas and access into the source
-npx -y plandl@0.10.0 apply plan.plandl changes.txt --write   # apply a changeset (DELETE, REPLACE, APPEND lines)
-npx -y plandl@0.10.0 check plan.plandl --changes changes.txt # check a change before keeping it
-npx -y plandl@0.10.0 publish plan.plandl        # store on plandl.com, print the editor link (see below)
-npx -y plandl@0.10.0 hash house.plandl          # a plan's hash, for BUILDING HASH=... in a plot spec
+npx -y plandl@0.11.0 spec                            # the core: keys, essentials, workflow, index of sections
+npx -y plandl@0.11.0 spec furniture                  # one section (spec storeys-stairs, spec clearances, spec checks, ...)
+npx -y plandl@0.11.0 schema                          # the JSON Schema of a plan
+npx -y plandl@0.11.0 check plan.plandl.json          # errors, warnings, room table (areas, access, windows)
+npx -y plandl@0.11.0 check plan.plandl.json --json   # the same as data
+npx -y plandl@0.11.0 png plan.plandl.json [-o out.png] [--width 1600] [--issues] [--clearances] [--grid | --grid-labels numbers] [--storey Name] [--units us]
+npx -y plandl@0.11.0 compile plan.plandl.json -o plan.svg      # SVG, same drawing options as png
+npx -y plandl@0.11.0 infer plan.plandl.json --write  # write computed sizes, areas and access into each object's "inferred"
+npx -y plandl@0.11.0 apply plan.plandl.json patch.json --write # apply a JSON Merge Patch
+npx -y plandl@0.11.0 check plan.plandl.json --changes patch.json  # check a change before keeping it
+npx -y plandl@0.11.0 publish plan.plandl.json        # store on plandl.com, print the editor link (see below)
+npx -y plandl@0.11.0 hash house.plandl.json          # a plan's hash, for a spot's "hash" in a plot
 ```
 
-To change a plan that is already written, write a changeset, not the whole plan again: `DELETE`, `REPLACE` and
-`APPEND` lines that pick the plan's lines by what they say (`spec changes`). Add a grid line to a written plan with
-`GRIDLINE NAME=... X=... FROM=...`, which renumbers nothing. Options (`OPTION=` and `GROUP`, `spec options`) keep a
-plan's variants in one file, and plot specs (`PLOT` and `BUILDING`, below) hold the land round a house.
+To change a plan that is already written, write a JSON Merge Patch (RFC 7386), not the whole plan again: the part of
+the plan that changes, with `null` for what goes (`spec changes`). `{"building:House":{"room:Living":{"sofa:1":null,
+"armchair:1":{"wall":"left","offset":"200mm","width":"800mm"}}}}` takes the sofa out and puts an armchair in;
+`apply` lists what it added, changed and removed. A patch replaces a list whole, so a grid line goes in as a
+`"gridline:Name":{"x":"+1.2m","from":2}`, which renumbers nothing, not in `lines_x`. Options (`spec options`) keep a
+plan's variants in one file, and a plot (below) holds the land round a house.
 
 ## Sharing a plan
 
-`npx -y plandl@0.10.0 publish plan.plandl` stores the plan on plandl.com, the PlanDL editor, and prints an `Editor:` link
+`npx -y plandl@0.11.0 publish plan.plandl.json` stores the plan on plandl.com, the PlanDL editor, and prints an `Editor:` link
 (`https://plandl.com/edit#<id>`) and a `Plan text:` link. Publishing makes the plan **publicly readable** by anyone
 with the link, and it cannot be taken down from the CLI. Publish only when the user asks for a link or to share
-the plan, never as a routine step; then give the user the editor link. The id comes from the plan's text, so
-publishing the same text again gives the same link, and every edit gives a new one.
+the plan, never as a routine step; then give the user the editor link. The id comes from the file's bytes, so
+publishing the same file again gives the same link, and every edit gives a new one.
 
 `publish` runs check first and refuses a plan with errors (warnings are fine). If plandl.com refuses the plan
 (HTTP 422, usually because it reads an older PlanDL than the CLI), tell the user its message; it exits 1.
 
-A building's plan holds only the building (rooms, terraces, balconies, porches). The land round it is a plot spec,
-a file of its own starting with `PLOT NAME=Lot POINTS=[(0m,0m),(20m,0m),(20m,16m),(0m,16m)]`, with no grid: points in
-metres from its bottom left. A house plugs into `BUILDING NAME=House SIZE=[10m,8m] AT=(5m,4m) HASH=<plandl hash of its
-file> [ROTATE=90] [MIRROR=TRUE]`; it takes the house's size and front door, and buildings placed `FROM=House_TOP_LEFT`
-move with it. Keep the houses in the plot spec's folder (or below it); `check` finds them by hash and reports their
-own warnings on the `BUILDING` line. Editing a house changes its hash, so run `plandl hash` again and update `HASH`.
-Read `spec gardens` and `spec sites` before writing one.
+A plan holds buildings (`building:House`: rooms, terraces, balconies, porches) and the land round them, a
+`plot:Lot` with `"points":[["0m","0m"],["20m","0m"],["20m","16m"],["0m","16m"]]` in metres from its bottom left and no
+grid. A building stands on a spot of the plot, `"spot:House":{"building":"House","at":["5m","4m"]}` (with
+`"rotate":90` or `"mirror":true` if it must turn), and takes the house's size and front door; a spot placed
+`"from":"House.top_left"` moves with it. A spot can also name a house in a file of its own by `"hash"` (what
+`plandl hash` prints for it): keep that file in the plot's folder or below, where `check` finds it, and update the hash
+when you edit the house. Read `spec gardens` and `spec sites` before writing a plot.
 
-Multi-storey houses use `STOREY` lines and `STAIR`; `png` draws the storeys side by side, or one with
-`--storey`. A `ROOF` line under a storey sets its roof in 3D (`TYPE=HIP|GABLE|SHED|FLAT`, `PITCH`, `OVERHANG`,
-`DOWN`, `GABLES=[Room_SIDE,...]`); without one it is hipped at 35°. `ROOF OVER=Terrace` roofs a terrace on posts
-(a veranda: a lean-to falling away from the house unless `TYPE=FLAT|HIP|GABLE`); keep doors and furniture clear of its posts; a `COLUMN` on an open edge replaces them. To put a terrace under the house's own roof instead, list it on the storey's `ROOF` line: `ROOF COVERS=[Terrace]`. A `COLUMN X=1 Y=2 [WIDTH=250mm] [SHAPE=ROUND]` stands where two grid lines cross, at least one of them in `BEARING`,
-and is as solid as a wall. The sections (`npx -y plandl@0.10.0 spec <section>`) cover storeys and stairs (a basement is `STOREY ... BASEMENT=TRUE`, written first; its windows get window wells), MERGE (L-shaped rooms), garages (`ROOM TYPE=GARAGE` with `DOOR ... TYPE=SECTIONAL|ROLLER|TILT`), saunas (`ROOM TYPE=SAUNA`
-with a `BENCH`, in two tiers there, 1050mm deep (`TIERS=1|2|3`), and a `HEATER`, its door opening outward), plot specs (`FENCE EDGE=1 TYPE=OPEN BEYOND=ROAD`, `GATE`
-and a `PATH FROM=Gate TO=House` routed to the door, `CARPORT` and `POOL`, `TREE AT=(x,y)`, `BUSH` and
-`FLOWERS` along `WALL=EDGE3`, a path's or a building's side, `BARBECUE` 3m from every building), round and oval tables
-(`TABLE SHAPE=ROUND|OVAL`), coffee tables (`TABLE ... TYPE=COFFEE`, 420mm high, no chairs, 300-450mm in front of the sofa), vanity desks for make-up (`DESK ... TYPE=VANITY`, 450mm deep, with its own oval mirror and a chair: write no `MIRROR` for it, and stand it beside a window, not under it; a bathroom vanity is a `SINK`), floor-length windows (`WINDOW ... TALL=TRUE`, or `TALL=CEILING` up to the ceiling; nothing may stand in front), glass doors (`DOOR ... GLASS=TRUE`, which count as a window in an outer wall; a window never opens, so French windows are `DOOR ... LEAVES=2 GLASS=TRUE`), a door set into a window (a `DOOR` whose `OFFSET` and `WIDTH` lie inside a `WINDOW` on the same wall: a glass entrance, a balcony door), double doors (`DOOR ... LEAVES=2`), sliding and pocket doors (`DOOR ... TYPE=SLIDING|POCKET SLIDE=START|END`, no swing, but free wall as wide as the door on that side, and a pocket only in an inner wall that is not bearing), curtains (`WINDOW ... CURTAINS=TRUE`, which
-keep the floor under them clear), counter stools at
-a kitchen island (`ISLAND ... STOOLS=FRONT|BACK [SEATS=n]`), coat `HOOKS` over a `SHOE_BENCH` in the hall, kitchen
-wall units (`WALL_CABINET`) and a cooker `HOOD` over the `OVEN` or `COOKTOP` (a hob; a `SINK` or `COOKTOP` written inside a `CABINET` or `ISLAND` on the same wall is set into its worktop), written on the same wall as the base units under them
-(they take no floor, but never hang over a window), a `MIRROR` over a basin or `MIRROR ... TALL=TRUE` full length
-(never over a window or a doorway on its wall), a corner bath (`BATHTUB ... QUADRANT=START|END` curved, `PENTAGON=` straight across, the named end in the room's corner), a squat toilet (`TOILET ... TYPE=SQUAT`, 800mm clear beside and
-500mm in front), a `BIDET` beside the toilet (`TYPE=WALL_HUNG` hangs it on the wall, and `BOXED=TRUE` on a box in line with a wall-hung toilet's; 360mm wide, at least 220mm from its neighbours and the side wall), and every furniture type. Enter a stair at its foot and leave it at its head: an opening in the side of a flight counts only
-beside its first or last step (`STAIR_WRONG_END`).
+Multi-storey houses put their rooms in `"storey:Ground":{...}` and `"storey:Upper":{...}` and climb by a
+`"stair:Stair":{"x":[1,2],"y":[2,3],"up":"top"}`; `png` draws the storeys side by side, or one with `--storey`. A
+`"roof:1"` in a storey sets its roof in 3D (`"type":"hip|gable|shed|flat"`, `"pitch"`, `"overhang"`, `"down"`,
+`"gables":["Living.right"]`); without one it is hipped at 35°. `"roof:1":{"over":"Terrace"}` roofs a terrace on posts
+(a veranda: a lean-to falling away from the house unless its `"type"` is `flat`, `hip` or `gable`); keep doors and
+furniture clear of its posts; a column on an open edge replaces them. To put a terrace under the house's own roof
+instead, list it in the storey's roof: `"covers":["Terrace"]`. A `"column:1":{"x":1,"y":2}` (`"width"`,
+`"shape":"round"`) stands where two grid lines cross, at least one of them bearing (`"bearing:1":{"x":[2]}`), and is as
+solid as a wall. The sections (`npx -y plandl@0.11.0 spec <section>`) cover storeys and stairs (a basement is a storey
+with `"basement":true`, written first; its windows get window wells), `"merge"` (L-shaped rooms), garages (a room of
+`"type":"garage"` with a door of `"type":"sectional|roller|tilt"`), saunas (`"type":"sauna"` with a `bench`, in two
+tiers there, 1050mm deep (`"tiers":1|2|3`), and a `heater`, its door opening outward), plots (a fence edge open to the
+road, `"fence:1":{"edge":1,"type":"open","beyond":"road"}`, a `gate` and a `"path:1":{"from":"Gate","to":"House"}`
+routed to the door, a carport and a pool, a `"tree:1":{"at":["2m","9m"]}`, a `bush` and `flowers` along
+`"wall":"edge3"`, a path's or a building's side, a `barbecue` 3m from every building), round and oval tables
+(`"shape":"round|oval"`), coffee tables (a table of `"type":"coffee"`, 420mm high, no chairs, 300-450mm in front of
+the sofa), vanity desks for make-up (a desk of `"type":"vanity"`, 450mm deep, with its own oval mirror and a chair:
+write no `mirror` for it, and stand it beside a window, not under it; a bathroom vanity is a `sink`), floor-length
+windows (`"tall":true`, or `"tall":"ceiling"` up to the ceiling; nothing may stand in front), glass doors
+(`"glass":true`, which count as a window in an outer wall; a window never opens, so French windows are a door with
+`"leaves":2,"glass":true`), a door set into a window (a door whose offset and width lie inside a window on the same
+wall: a glass entrance, a balcony door), double doors (`"leaves":2`), sliding and pocket doors
+(`"type":"sliding|pocket","slide":"start|end"`, no swing, but free wall as wide as the door on that side, and a pocket
+only in an inner wall that is not bearing), curtains (a window with `"curtains":true`, which keep the floor under them
+clear), counter stools at a kitchen island (`"stools":"front|back"`, `"seats":n`), coat `hooks` over a `shoe_bench`
+in the hall, kitchen wall units (`wall_cabinet`) and a cooker `hood` over the `oven` or `cooktop` (a hob; a `sink` or
+`cooktop` inside a `cabinet` or `island` on the same wall is set into its worktop), on the same wall as the base units
+under them (they take no floor, but never hang over a window), a `mirror` over a basin or a mirror with `"tall":true`
+full length (never over a window or a doorway on its wall), a corner bath (a bathtub with `"quadrant":"start|end"`
+curved, `"pentagon"` straight across, the named end in the room's corner), a squat toilet (`"type":"squat"`, 800mm
+clear beside and 500mm in front), a `bidet` beside the toilet (`"type":"wall_hung"` hangs it on the wall, and
+`"boxed":true` on a box in line with a wall-hung toilet's; 360mm wide, at least 220mm from its neighbours and the side
+wall), and every furniture type. Enter a stair at its foot and leave it at its head: an opening in the side of a flight
+counts only beside its first or last step (`STAIR_WRONG_END`).

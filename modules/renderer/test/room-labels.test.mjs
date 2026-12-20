@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readdirSync, readFileSync } from "node:fs";
-import { area, clipConvex, occupiedFloor, parsePlan, resolvePlan } from "@plandl/core/internal";
+import { area, clipConvex, occupiedFloor, parseLines, resolvePlan } from "@plandl/core/internal";
 import { renderSvg } from "../dist/index.js";
+import { buildingOf, parseAny, resolveAny } from "../../core/test/plans.mjs";
 
 const draw = (lines, options) => {
-  const { document, diagnostics } = parsePlan(["VERSION 1.0", ...lines].join("\n"));
+  const { document, diagnostics } = parseAny(["VERSION 1.0", ...lines].join("\n"));
   const plan = resolvePlan(document, diagnostics);
   assert.deepEqual(plan.diagnostics.filter(({ severity }) => severity === "error"), []);
   return { plan, svg: renderSvg(plan, options) };
@@ -89,8 +90,8 @@ test("a room full of furniture still has its label, where it covers least", () =
 test("in the examples, no bedroom's or living room's label lies on its furniture", () => {
   const folder = new URL("../../../examples/", import.meta.url);
   let checked = 0;
-  for (const file of readdirSync(folder).filter((name) => name.endsWith(".plandl"))) {
-    const { document, diagnostics } = parsePlan(readFileSync(new URL(file, folder), "utf8"));
+  for (const file of readdirSync(folder).filter((name) => name.endsWith(".plandl.json"))) {
+    const { document, diagnostics } = parseAny(readFileSync(new URL(file, folder), "utf8"));
     const plan = resolvePlan(document, diagnostics);
     if (plan.storeys || plan.plans || plan.plot || !plan.grid?.outerBounds || plan.terraces?.length) continue;
     const drawn = { plan, svg: renderSvg(plan) };

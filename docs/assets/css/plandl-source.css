@@ -1,0 +1,121 @@
+/* A plan's source on plandl.org: the collapsible JSON trees of the Source, Inferred and Changes tabs
+   (scripts/plan-tree.mjs writes them), the bar with Copy and Expand all, the Check tab's list, and a plan in PlanDL's
+   lines from before 1.0, shown as text (_partials/plandl-view.html). On graphite, in the colours of the site's code
+   blocks (css/site.css, tokens.css). Loaded by _partials/custom/head-end.html on pages with a plan. */
+
+.plandl-source { position: relative; }
+
+/* The tree: the JSON as the file lays it out, two characters an indent, each object a <details> opened on its key. */
+.plandl-tree {
+  background: var(--color-graphite);
+  color: var(--color-code-punctuation);
+  border-radius: var(--radius-card);
+  padding: var(--space-md) var(--space-lg) var(--space-md) calc(var(--space-lg) + 0.5ch);
+  font: 400 0.875rem/1.6 var(--font-outlier);
+  overflow-x: auto;
+  max-height: 40rem;
+  overflow-y: auto;
+}
+.plandl-tree .pt-row { white-space: pre; }
+.plandl-tree .pt-body { padding-left: 2ch; }
+.plandl-tree details.pt-node { margin: 0; border: 0; }
+.plandl-tree details.pt-node > summary {
+  display: block;
+  min-height: 0;
+  position: relative;
+  white-space: pre;
+  cursor: pointer;
+  list-style: none;
+  color: inherit;
+  font-weight: 400;
+  border-radius: 3px;
+}
+.plandl-tree details.pt-node > summary::-webkit-details-marker { display: none; }
+/* The disclosure triangle sits in the indent before the key, so the keys line up as in the file. */
+.plandl-tree details.pt-node > summary::before {
+  content: "";
+  position: absolute;
+  left: -1.6ch;
+  top: 0.55em;
+  border-style: solid;
+  border-width: 0.3em 0 0.3em 0.45em;
+  border-color: transparent transparent transparent var(--color-graphite-muted);
+  /* Hextra draws a chevron of its own there. */
+  box-sizing: content-box;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  transition: transform var(--dur-micro, 120ms) var(--ease-out, ease-out);
+}
+.plandl-tree details.pt-node[open] > summary::before { transform: rotate(90deg); }
+.plandl-tree details.pt-node > summary:hover { background: var(--color-graphite-2); }
+.plandl-tree details.pt-node > summary:hover::before { border-left-color: var(--color-graphite-ink); }
+.plandl-tree details.pt-node[open] > summary > .pt-more { display: none; }
+.plandl-tree details.pt-node:not([open]) > .pt-close { display: none; }
+.plandl-tree .pt-more { color: var(--color-graphite-muted); }
+
+.plandl-tree .pt-key { color: var(--color-code-parameter); }
+.plandl-tree .pt-kind { color: var(--color-code-command); font-weight: 500; }
+.plandl-tree .pt-kind.pt-furniture { color: var(--color-code-furniture); }
+.plandl-tree .pt-name { color: var(--color-graphite-ink); font-weight: 500; }
+.plandl-tree .pt-option { color: var(--color-code-constant); }
+.plandl-tree .pt-inferred-key,
+.plandl-tree .pt-inferred > summary .pt-key { color: var(--color-code-infer); }
+.plandl-tree .pt-string { color: var(--color-code-string); }
+.plandl-tree .pt-number { color: var(--color-code-number); }
+.plandl-tree .pt-constant { color: var(--color-code-constant); }
+/* A note is prose: it wraps, under its key, in the ink of the text around it. */
+.plandl-tree .pt-note-row { white-space: normal; padding-left: 2ch; text-indent: -2ch; max-width: 80ch; }
+.plandl-tree .pt-note { color: var(--color-graphite-ink); font-family: var(--font-body, inherit); font-style: italic; }
+/* What the Check tab points at. */
+.plandl-tree .pt-found,
+.plandl-tree details.pt-found > summary { background: color-mix(in oklch, var(--color-code-infer) 28%, transparent); border-radius: 3px; }
+
+/* Copy and Expand all, over the tree's top right corner. */
+.plandl-source-bar { position: absolute; top: var(--space-sm); right: var(--space-md); display: flex; gap: var(--space-xs); z-index: 1; }
+.plandl-source-bar[hidden] { display: none; }
+.plandl-source-bar button {
+  font: 500 0.75rem/1 var(--font-body, inherit);
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  border: var(--rule-hair, 1px) solid var(--color-graphite-muted);
+  background: var(--color-graphite-2);
+  color: var(--color-graphite-ink);
+  cursor: pointer;
+}
+.plandl-source-bar button:hover { background: var(--color-graphite); }
+.plandl-source-bar button.copied { border-color: var(--color-code-number); color: var(--color-code-number); }
+
+/* Check: each diagnostic, its line:column, severity, code and JSON Pointer, then what to change. */
+.plandl-check { font-size: 0.875rem; }
+.plandl-check .pc-count { margin: 0 0 var(--space-sm); color: var(--color-ink-2); }
+.plandl-check .pc-list { list-style: none; margin: 0; padding: 0; }
+.plandl-check .pc-list > li { margin: 0; padding: var(--space-sm) 0; border-top: var(--rule-hair, 1px) solid var(--color-rule, #ddd); }
+.plandl-check .pc-head { font-family: var(--font-outlier); font-size: 0.8125rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6ch; }
+.plandl-check .pc-where { color: var(--color-ink-2); }
+.plandl-check .pc-severity { font-weight: 600; }
+.plandl-check .pc-error .pc-severity { color: var(--color-diff-del, #b42318); }
+.plandl-check .pc-warning .pc-severity { color: var(--color-accent-deep, #b54708); }
+.plandl-check .pc-advice .pc-severity { color: var(--color-ink-2); }
+.plandl-check .pc-code { font-weight: 600; background: transparent; border: 0; padding: 0; font-size: inherit; }
+.plandl-check .pc-pointer {
+  font: inherit;
+  color: var(--color-accent, inherit);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.plandl-check .pc-options { color: var(--color-ink-2); }
+.plandl-check .pc-message { margin-top: 0.25rem; overflow-wrap: anywhere; }
+.plandl-check-ok { margin: 0; font-size: 0.875rem; }
+
+/* A plan in the lines PlanDL was written in before 1.0, as text. */
+.plandl-lines pre { max-height: 32rem; overflow: auto; }

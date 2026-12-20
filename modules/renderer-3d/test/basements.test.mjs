@@ -3,13 +3,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parsePlan, resolvePlan, SLAB_THICKNESS } from "@plandl/core/internal";
+import { parseLines, resolvePlan, SLAB_THICKNESS } from "@plandl/core/internal";
 import { buildScene, WalkWorld } from "@plandl/3d";
+import { buildingOf, parseAny, resolveAny } from "../../core/test/plans.mjs";
 
-const source = readFileSync(new URL("../../../examples/basement.plandl", import.meta.url), "utf8");
+const source = readFileSync(new URL("../../../examples/basement.plandl.json", import.meta.url), "utf8");
 
 function sceneOf(text) {
-  const parsed = parsePlan(text);
+  const parsed = parseAny(text);
   return buildScene(resolvePlan(parsed.document, parsed.diagnostics));
 }
 

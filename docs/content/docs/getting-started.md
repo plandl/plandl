@@ -10,11 +10,12 @@ weight: 2
 The [`plandl` package](https://www.npmjs.com/package/plandl) needs Node.js 18 or newer and nothing else:
 
 ```sh
-npx plandl spec                         # the core: syntax, every line, essentials, workflow, index of sections
+npx plandl spec                         # the core: the format, every kind, essentials, workflow, index of sections
 npx plandl spec storeys-stairs          # one section; spec --main prints the main specification, --all the checks and add-ons too
-npx plandl check house.plandl
-npx plandl png house.plandl            # writes house.png
-npx plandl compile house.plandl -o house.svg
+npx plandl check house.plandl.json
+npx plandl png house.plandl.json       # writes house.png
+npx plandl compile house.plandl.json -o house.svg
+npx plandl schema > plandl.schema.json  # the JSON Schema, for an editor's completion
 ```
 
 For a coding agent, install the [agent skill](../ai-agents/) instead: it teaches the agent this loop.
@@ -36,9 +37,9 @@ npm run build
 ## Check and render a plan
 
 ```sh
-node modules/cli/dist/cli.js check examples/open-plan.plandl
-node modules/cli/dist/cli.js compile examples/open-plan.plandl -o open-plan.svg
-node modules/cli/dist/cli.js png examples/open-plan.plandl -o open-plan.png
+node modules/cli/dist/cli.js check examples/open-plan.plandl.json
+node modules/cli/dist/cli.js compile examples/open-plan.plandl.json -o open-plan.svg
+node modules/cli/dist/cli.js png examples/open-plan.plandl.json -o open-plan.png
 ```
 
 `check` returns a nonzero exit status when validation fails. Add `--json` for machine-readable diagnostics.
@@ -46,7 +47,7 @@ node modules/cli/dist/cli.js png examples/open-plan.plandl -o open-plan.png
 ## Inspect the resolved model
 
 ```sh
-node modules/cli/dist/cli.js describe examples/open-plan.plandl
+node modules/cli/dist/cli.js describe examples/open-plan.plandl.json
 node modules/cli/dist/cli.js defaults --json
 node modules/cli/dist/cli.js spec
 ```

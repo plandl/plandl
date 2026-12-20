@@ -3,15 +3,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { planFinder } from "@plandl/cli";
-import { orientSource, parsePlan, placementOptions } from "@plandl/core/internal";
+import { orientSource, parseLines, placementOptions } from "@plandl/core/internal";
 import { resolvePlan } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 import { buildScene, WalkWorld } from "@plandl/3d";
+import { buildingOf, parseAny, resolveAny } from "../../core/test/plans.mjs";
 
 const { figureTransform, nearestPanel, planToSheet, sheetFrame, sheetHeading, sheetToPlan } = await import("../dist/drawing-point.js");
 
 async function load(file, source = readFileSync(file, "utf8")) {
-  const parsed = parsePlan(source);
+  const parsed = parseAny(source);
   const finder = await planFinder(file, parsed.document, { offline: true });
   return resolvePlan(parsed.document, parsed.diagnostics, finder ? placementOptions(finder) : undefined);
 }
@@ -27,7 +28,7 @@ const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected
 
 for (const gridLabels of ["dimensions", "numbers"]) {
   test(`the frame puts every grid line where the drawing has it, with ${gridLabels}`, async () => {
-    const plan = await load("examples/three-bedroom-house.plandl");
+    const plan = await load("examples/three-bedroom-house.plandl.json");
     const markup = renderSvg(plan, { grid: true, keepGridSpace: true, gridLabels });
     const frame = sheetFrame(markup, plan.grid);
     assert.ok(frame);
@@ -38,19 +39,19 @@ for (const gridLabels of ["dimensions", "numbers"]) {
 }
 
 test("without a grid drawn there is no frame to read", async () => {
-  const plan = await load("examples/three-bedroom-house.plandl");
+  const plan = await load("examples/three-bedroom-house.plandl.json");
   assert.equal(sheetFrame(renderSvg(plan, { grid: false, keepGridSpace: true }), plan.grid), undefined);
 });
 
 test("the grid band keeps the frame the same whether the grid is drawn or not", async () => {
   // The drawing without its grid has the same viewBox as with it, so the frame read with the grid on holds for both.
-  const plan = await load("examples/three-bedroom-house.plandl");
+  const plan = await load("examples/three-bedroom-house.plandl.json");
   const viewBox = (markup) => markup.match(/viewBox="([^"]+)"/)[1];
   assert.equal(viewBox(renderSvg(plan, { grid: false, keepGridSpace: true })), viewBox(renderSvg(plan, { grid: true, keepGridSpace: true })));
 });
 
 test("on a plot spec the frame puts the plot's corners where its land is drawn", async () => {
-  const plan = await load("examples/site-three-houses.plandl");
+  const plan = await load("examples/site-three-houses.plandl.json");
   const markup = renderSvg(plan, { grid: true, keepGridSpace: true });
   const frame = sheetFrame(markup, plan.grid);
   assert.ok(frame);
@@ -78,7 +79,7 @@ test("a sheet point and a plan point map to each other", () => {
 });
 
 test("storeys side by side: a press is on the storey whose drawing it is in", async () => {
-  const plan = await load("examples/two-storey.plandl");
+  const plan = await load("examples/two-storey.plandl.json");
   const markup = renderSvg(plan, { grid: true, keepGridSpace: true });
   const frame = sheetFrame(markup, plan.grid);
   const offsets = [...markup.matchAll(/<g class="plandl-storey" data-storey="[^"]+" transform="translate\(([-\d.]+) 0\)">/g)].map((match) => Number(match[1]));
@@ -97,7 +98,7 @@ test("storeys side by side: a press is on the storey whose drawing it is in", as
 });
 
 test("a rotated plan maps the same way: the drawing is of the plan as turned", async () => {
-  const file = "examples/three-bedroom-house.plandl";
+  const file = "examples/three-bedroom-house.plandl.json";
   const plan = await load(file, orientSource(readFileSync(file, "utf8"), 1, false));
   const markup = renderSvg(plan, { grid: true, keepGridSpace: true });
   const frame = sheetFrame(markup, plan.grid);

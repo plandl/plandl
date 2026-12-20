@@ -1,0 +1,116 @@
+// The JSON Schema of a plan, from the parameters the compiler takes, and a validator for the part of JSON Schema it
+// uses, so check needs no schema library.
+
+import { COMMANDS, PLOT_COMMANDS, commandParameters } from "../parser/parser.js";
+import { isObject, NAMED, pointer, type JsonObject } from "./keys.js";
+
+type SchemaNode = JsonObject;
+
+const KEY_FIXED = new Set(["STOREY", "GROUP", "GRIDLINE", "BUILDING", "PLOT"]);
+/** kind:name, or with group:option pairs for what only some options have; a building, its storeys, groups and named lines are in every option. */
+const keyPattern = (kind: string): string => (KEY_FIXED.has(kind) ? `^${kind.toLowerCase()}:[^:]+$` : `^${kind.toLowerCase()}:[^:]+(:[^:]+:[^:]+)*$`);
+
+let cached: SchemaNode | undefined;
+
+/** A JSON Schema (draft 2020-12) for plans. */
+export function planSchema(): SchemaNode {
+  if (cached) return structuredClone(cached);
+  const definitions: Record<string, SchemaNode> = { value: { anyOf: [{ type: "string" }, { type: "number" }, { type: "boolean" }, { type: "array" }] } };
+  const value = { $ref: "#/$defs/value" };
+  const objectFor = (kind: string, plot: boolean, children: Record<string, SchemaNode> = {}, omit: readonly string[] = [], extra: Record<string, SchemaNode> = {}): SchemaNode => {
+    const fields = (commandParameters(kind, plot)?.explicit ?? []).filter((field) => field !== "OPTION" && field !== "GROUP");
+    const properties: Record<string, SchemaNode> = { note: { type: "string" }, inferred: { type: "object", description: "What plandl infer computed; check compares it" }, ...extra };
+    for (const field of fields) if (!(field === "NAME" && NAMED.has(kind)) && !omit.includes(field) && !(field.toLowerCase() in properties)) properties[field.toLowerCase()] = value;
+    return { type: "object", properties, patternProperties: children, additionalProperties: false };
+  };
+  const ref = (name: string): SchemaNode => ({ $ref: `#/$defs/${name}` });
+  const furniture = COMMANDS.filter((command) => commandParameters(command)?.explicit.includes("WALL"));
+  // In a space, its wall is a side; elsewhere (on a stair's wall on the storey it rises to) a wall by its space's name.
+  const onWall = Object.fromEntries(furniture.map((kind) => [keyPattern(kind), ref(`wall-${kind.toLowerCase()}`)]));
+  const onNamedWall = Object.fromEntries(furniture.map((kind) => [keyPattern(kind), ref(`named-wall-${kind.toLowerCase()}`)]));
+  for (const kind of furniture) {
+    definitions[`wall-${kind.toLowerCase()}`] = objectFor(kind, false, {}, ["BETWEEN", "SIDE"], { wall: { enum: ["top", "bottom", "left", "right", "diagonal"] } });
+    definitions[`named-wall-${kind.toLowerCase()}`] = objectFor(kind, false, {}, [], { wall: { type: "string", pattern: "\\.(top|bottom|left|right|diagonal)$" } });
+  }
+  const parts: Record<string, SchemaNode> = {};
+  for (const kind of ["ROOM", "TERRACE", "STAIR", "VOID"]) {
+    definitions[kind.toLowerCase()] = objectFor(kind, false, onWall);
+    parts[keyPattern(kind)] = ref(kind.toLowerCase());
+  }
+  for (const kind of ["DOOR", "OPENING", "COLUMN", "ROOF", "BEARING", "GRIDLINE", "GROUP"]) {
+    definitions[kind.toLowerCase()] = objectFor(kind, false);
+    parts[keyPattern(kind)] = ref(kind.toLowerCase());
+  }
+  Object.assign(parts, onNamedWall);
+  definitions.storey = objectFor("STOREY", false, parts);
+  definitions.building = { ...objectFor("GRID", false, { ...parts, [keyPattern("STOREY")]: ref("storey") }), properties: { note: { type: "string" }, grid: objectFor("GRID", false), default: objectFor("DEFAULT", false) } };
+  const plotParts: Record<string, SchemaNode> = { [keyPattern("SPOT")]: ref("spot") };
+  for (const kind of PLOT_COMMANDS.filter((command) => command !== "PLOT" && command !== "BUILDING")) {
+    definitions[`plot-${kind.toLowerCase()}`] = objectFor(kind, true);
+    plotParts[keyPattern(kind)] = ref(`plot-${kind.toLowerCase()}`);
+  }
+  definitions.spot = objectFor("BUILDING", true, {}, ["HASH", "PLAN"], {
+    building: { type: "string", description: "A building of this file, by its name" },
+    hash: { type: "string", description: "A plan from the store, by its hash" }
+  });
+  definitions.plot = objectFor("PLOT", true, plotParts);
+  cached = {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    $id: "https://plandl.org/schema/plan-1.0.json",
+    title: "PlanDL 1.0 plan",
+    type: "object",
+    properties: { version: { type: "string" }, note: { type: "string" } },
+    patternProperties: { [keyPattern("PLOT")]: ref("plot"), [keyPattern("BUILDING")]: ref("building") },
+    additionalProperties: false,
+    $defs: definitions
+  };
+  return structuredClone(cached);
+}
+
+/**
+ * A plan's errors by the schema: the subset of JSON Schema planSchema uses (type, properties, patternProperties,
+ * additionalProperties, $ref, anyOf, enum, pattern). Each is a JSON Pointer and what is wrong there.
+ */
+export function validatePlan(json: unknown, root: SchemaNode = planSchema()): Array<{ pointer: string; message: string }> {
+  const errors: Array<{ pointer: string; message: string }> = [];
+  const defs = root.$defs as Record<string, SchemaNode>;
+  const resolveRef = (node: SchemaNode): SchemaNode => (typeof node.$ref === "string" ? defs[node.$ref.replace("#/$defs/", "")]! : node);
+  const typeOf = (value: unknown): string => (Array.isArray(value) ? "array" : value === null ? "null" : typeof value);
+  const visit = (value: unknown, given: SchemaNode, at: string): void => {
+    const node = resolveRef(given);
+    if (Array.isArray(node.anyOf)) {
+      const fits = (node.anyOf as SchemaNode[]).some((option) => {
+        const before = errors.length;
+        visit(value, option, at);
+        const ok = errors.length === before;
+        errors.length = before;
+        return ok;
+      });
+      if (!fits) errors.push({ pointer: at, message: `${JSON.stringify(value)} is no string, number, true or false or list.` });
+      return;
+    }
+    if (Array.isArray(node.enum) && !node.enum.includes(value)) errors.push({ pointer: at, message: `${JSON.stringify(value)} is not one of ${node.enum.join(", ")}.` });
+    if (typeof node.pattern === "string" && typeof value === "string" && !new RegExp(node.pattern).test(value)) errors.push({ pointer: at, message: `${JSON.stringify(value)} is no wall: write a side of a space by its name, such as "Stair.right".` });
+    if (typeof node.type === "string" && typeOf(value) !== node.type) {
+      errors.push({ pointer: at, message: `is ${typeOf(value) === "array" ? "a list" : `a ${typeOf(value)}`}, not ${node.type === "object" ? "an object" : `a ${node.type}`}.` });
+      return;
+    }
+    if (node.type !== "object" || !isObject(value)) return;
+    for (const [key, child] of Object.entries(value)) {
+      const here = `${at}${pointer(key)}`;
+      const properties = (node.properties ?? {}) as Record<string, SchemaNode>;
+      if (properties[key]) {
+        visit(child, properties[key], here);
+        continue;
+      }
+      const pattern = Object.entries((node.patternProperties ?? {}) as Record<string, SchemaNode>).find(([source]) => new RegExp(source).test(key));
+      if (pattern) visit(child, pattern[1], here);
+      else if (node.additionalProperties === false) {
+        const kinds = [...Object.keys(properties), ...Object.keys((node.patternProperties ?? {}) as object).map((source) => source.replace(/^\^([a-z_]+):.*$/, "$1:<name>"))];
+        errors.push({ pointer: here, message: `${key} is not allowed here: ${at || "the plan"} takes ${kinds.join(", ")}.` });
+      }
+    }
+  };
+  visit(json, root, "");
+  return errors;
+}

@@ -10,6 +10,10 @@ sidebar:
   hide: true
 ---
 
+{{< callout type="info" >}}
+Since 20 December PlanDL 1.0 is JSON: a plan is `{"version":"1.0", ...}`, and the line syntax below is gone. See [PlanDL 1.0 is JSON](../plandl-1-0-is-json/).
+{{< /callout >}}
+
 Every PlanDL plan now starts with one more line:
 
 ```plandl

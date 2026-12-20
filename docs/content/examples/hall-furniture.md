@@ -13,18 +13,18 @@ An entrance hall, a utility room and a pantry, with **Clearances** on.
 
 | Piece | Standard depth | Typical width | Keeps clear |
 |---|---|---|---|
-| `HOOKS` | 100 mm | 600–1200 mm | 700 mm in front, for the coats; tall, so not in front of a window |
-| `SHOE_BENCH` | 350 mm | 600–1200 mm | 600 mm in front |
-| `WARDROBE` | 700 mm, never under 600 | 1000–2400 mm | 900 mm in front |
-| `MIRROR TALL=TRUE` | 25 mm | 400–600 mm | nothing may stand in front of it |
-| `WASHER` | 600 mm | 600 mm | 900 mm in front |
-| `SINK` | 600 mm | 600–1000 mm | 700 mm in front in a utility room |
-| `CABINET` | 600 mm | any | 1 m in front |
+| `hooks` | 100 mm | 600–1200 mm | 700 mm in front, for the coats; tall, so not in front of a window |
+| `shoe_bench` | 350 mm | 600–1200 mm | 600 mm in front |
+| `wardrobe` | 700 mm, never under 600 | 1000–2400 mm | 900 mm in front |
+| `mirror` with `"tall":true` | 25 mm | 400–600 mm | nothing may stand in front of it |
+| `washer` | 600 mm | 600 mm | 900 mm in front |
+| `sink` | 600 mm | 600–1000 mm | 700 mm in front in a utility room |
+| `cabinet` | 600 mm | any | 1 m in front |
 
-**The hall.** `HOOKS` is a row of coat hooks on a board, 1600 mm up, so a `SHOE_BENCH` (or a `BENCH`) may stand under it on the same wall, at the same `OFFSET`; any other piece under hooks overlaps them. Beside them, a coat cupboard is a 600 mm `WARDROBE`, and a full-length mirror hangs by the way into the living room.
+**The hall.** `hooks` is a row of coat hooks on a board, 1600 mm up, so a `shoe_bench` (or a `bench`) may stand under it on the same wall, at the same `offset`; any other piece under hooks overlaps them. Beside them, a coat cupboard is a 600 mm `wardrobe`, and a full-length mirror hangs by the way into the living room.
 
-**The utility room** has a washing machine and a tumble dryer, both `WASHER`, side by side, a utility sink, and a cupboard. A `UTILITY` room needs at least 1.5 m² and 1 m across, and no window.
+**The utility room** has a washing machine and a tumble dryer, both a `washer`, side by side, a utility sink, and a cupboard. A `utility` room needs at least 1.5 m² and 1 m across, and no window.
 
-**The pantry** is `TYPE=STORAGE`, with shelves as 400 mm `CABINET`s on two walls that meet in the corner. A `STORAGE` room has no rules of its own.
+**The pantry** is `"type":"storage"`, with shelves as 400 mm deep `cabinet`s on two walls that meet in the corner. A `storage` room has no rules of its own.
 
 The [language reference](../../docs/language/#furniture) has every piece's parameters.

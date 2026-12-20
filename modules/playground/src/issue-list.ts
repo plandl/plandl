@@ -1,4 +1,5 @@
 import type { Diagnostic } from "@plandl/core/internal";
+import { diagnosticText } from "@plandl/viewer/internal";
 
 // The list under the plan: the warnings, then the advice. A warning or piece of advice has the number its mark has on the drawing (renderSvg's `issues`), on a button, so
 // the keyboard reaches it. Pointing at a warning or focusing its number brings its mark forward while the others fade;
@@ -8,11 +9,8 @@ import type { Diagnostic } from "@plandl/core/internal";
 /** The page's header, which stays at the top as it scrolls, in CSS pixels. */
 const HEADER = 64;
 
-/** A diagnostic as one line of text: its place in the source, code and message. */
-function textOf(diagnostic: Diagnostic): string {
-  const location = diagnostic.location ? `${diagnostic.location.line}:${diagnostic.location.column} ` : "";
-  return `${location}${diagnostic.code} ${diagnostic.message}`;
-}
+/** A diagnostic as one line of text: its line and column in the plan's JSON, its JSON Pointer, code and message. */
+const textOf = (diagnostic: Diagnostic): string => diagnosticText(diagnostic);
 
 export class IssueList {
   private warnings: readonly Diagnostic[] = [];

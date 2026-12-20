@@ -1,0 +1,224 @@
+{
+  "version":"1.0",
+  "building:House":{
+    "note":"A narrow three-storey house on a narrow plot. Its two straight stairs stand side by side, each on cells of its own: the first rises from the hall to the landing across the middle of the first floor, the second turns back from that landing and rises to the front of the second floor. A fireplace in the living room has its chimney in the left wall, rising through both floors above and out of the roof by the ridge; the kitchen and both bathrooms have vent channels. All three storeys share the one grid, so every wall upstairs stands on a wall below it, and the chimney and the vents rise straight through the floors. Round the house: a porch at the front door under the main bedroom's balcony, and a veranda and a patio off the kitchen at the back. The house stands on \"x\":[0,3], \"y\":[1,5]; the garden round it would be a plot of its own.",
+    "grid":{"lines_x":["4m","+1.1m","+1.1m","+3m"],"lines_y":["2m","+1.6m","+4.2m","+1.4m","+3.8m","+3.5m"]},
+    "bearing:1":{
+      "note":"The porch's outer edge is a bearing line: the columns on it carry the balcony above.",
+      "y":[0]
+    },
+    "storey:Ground":{
+      "label":"Ground floor",
+      "height":"3m",
+      "room:Hall":{"type":"circulation","x":[1,3],"y":[1,2]},
+      "room:Living":{
+        "label":"Living room",
+        "type":"living",
+        "x":[0,1],
+        "y":[1,3],
+        "window:1":{"wall":"bottom","offset":"1m","width":"1.8m","curtains":true},
+        "window:2":{"wall":"left","offset":"1m","width":"1.4m"},
+        "chimney:1":{
+          "note":"The chimney stands in the outer wall and 200mm out of it as a breast, halfway back, where the ridge runs over it. The fireplace stands in front of the breast, and its flue joins the chimney behind it.",
+          "wall":"left",
+          "offset":"4.2m",
+          "width":"1.4m",
+          "depth":"200mm"
+        },
+        "fireplace:1":{"wall":"left","offset":"4.3m","padding":"200mm","width":"1.2m"},
+        "armchair:1":{"wall":"left","offset":"2.6m","width":"850mm"},
+        "sofa:1":{"wall":"right","offset":"2.9m","padding":"200mm","width":"2m"},
+        "table:1":{"wall":"left","offset":"3.6m","padding":"1.7m","width":"1m","type":"coffee"}
+      },
+      "room:Kitchen":{
+        "label":"Kitchen and dining",
+        "type":"kitchen",
+        "x":[0,3],
+        "y":[3,5],
+        "window:1":{"wall":"top","offset":"2.4m","width":"1.8m"},
+        "window:2":{"wall":"left","offset":"2.2m","width":"1.2m"},
+        "vent:1":{
+          "note":"A vent channel from the kitchen in the outer wall, beside the bathrooms' channels from the storeys above.",
+          "wall":"right",
+          "offset":"1.6m",
+          "width":"300mm"
+        },
+        "fridge:1":{"wall":"right","offset":"0mm","width":"700mm"},
+        "cabinet:1":{"wall":"right","offset":"700mm","width":"900mm"},
+        "oven:1":{"wall":"right","offset":"1.6m","width":"600mm"},
+        "hood:1":{"wall":"right","offset":"1.6m","width":"600mm"},
+        "cabinet:2":{"wall":"right","offset":"2.2m","width":"600mm"},
+        "sink:1":{"wall":"right","offset":"2.8m","width":"800mm"},
+        "cabinet:3":{"wall":"right","offset":"3.6m","width":"600mm"},
+        "table:1":{"wall":"left","offset":"1.2m","padding":"1.1m","width":"1.6m"}
+      },
+      "room:Store":{
+        "type":"storage",
+        "x":[2,3],
+        "y":[2,3],
+        "cabinet:1":{"wall":"left","offset":"1.2m","width":"2.8m","depth":"400mm","clearance":"600mm"}
+      },
+      "terrace:Porch":{
+        "note":"The porch at the front door. The balcony above is its roof: it reaches 2m out, further than the house alone can hold it, so two columns at the porch's outer corners carry its outer edge.",
+        "x":[0,3],
+        "y":[0,1]
+      },
+      "terrace:Veranda":{
+        "note":"At the back, a veranda under a lean-to roof off the kitchen, and an open patio beside it with a barbecue.",
+        "x":[0,2],
+        "y":[5,6],
+        "table:1":{
+          "note":"Outside: a table under the veranda and loungers on the patio.",
+          "wall":"bottom",
+          "offset":"2.8m",
+          "padding":"1.2m",
+          "width":"1.6m",
+          "depth":"900mm",
+          "chairs":["front","back","start","end"]
+        }
+      },
+      "terrace:Patio":{
+        "x":[2,4],
+        "y":[5,6],
+        "lounger:1":{"wall":"top","offset":"600mm","width":"700mm"},
+        "lounger:2":{"wall":"top","offset":"1.9m","width":"700mm"}
+      },
+      "stair:Stair1":{"x":[1,2],"y":[2,3],"up":"top"},
+      "door:Porch-Hall":{"between":["Porch","Hall"],"width":"1m","at":"center"},
+      "door:Hall-Store":{"between":["Hall","Store"],"width":"800mm"},
+      "door:Hall-Living":{"between":["Hall","Living"],"width":"900mm","at":"center"},
+      "door:Veranda-Kitchen":{"between":["Veranda","Kitchen"],"width":"900mm","at":"start","glass":true},
+      "door:Patio-Kitchen":{"between":["Patio","Kitchen"],"width":"900mm","glass":true},
+      "opening:Hall-Stair1":{"between":["Hall","Stair1"],"width":"900mm"},
+      "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":"1.2m","at":"end"},
+      "column:1":{"x":0,"y":0},
+      "column:2":{"x":3,"y":0},
+      "roof:1":{"over":"Veranda"}
+    },
+    "storey:Upper":{
+      "label":"First floor",
+      "height":"2.8m",
+      "room:Landing":{
+        "type":"circulation",
+        "x":[0,3],
+        "y":[3,4],
+        "window:1":{"wall":"left","offset":"300mm","width":"800mm"}
+      },
+      "room:Bedroom1":{
+        "label":"Main bedroom",
+        "type":"bedroom",
+        "x":[0,1],
+        "y":[1,3],
+        "bed:1":{"wall":"left","offset":"1.1m","width":"1.6m","nightstands":"both"},
+        "desk:1":{"wall":"top","offset":"1.2m","width":"1.2m","type":"vanity"}
+      },
+      "room:Dressing":{
+        "type":"storage",
+        "x":[1,3],
+        "y":[1,2],
+        "window:1":{"wall":"bottom","offset":"700mm","width":"800mm"},
+        "wardrobe:1":{"wall":"top","offset":"900mm","width":"1.2m","depth":"600mm"}
+      },
+      "room:Bedroom2":{
+        "label":"Bedroom 2",
+        "type":"bedroom",
+        "x":[0,1],
+        "y":[4,5],
+        "window:1":{"wall":"top","offset":"1m","width":"1.6m"},
+        "window:2":{"wall":"left","offset":"1.3m","width":"1.2m"},
+        "bed:1":{"wall":"left","offset":"0mm","padding":"50mm","width":"1.2m"},
+        "wardrobe:1":{"wall":"right","offset":"1.5m","width":"1.8m","depth":"600mm"}
+      },
+      "room:Bath1":{
+        "label":"Bathroom",
+        "type":"bathroom",
+        "x":[1,3],
+        "y":[4,5],
+        "window:1":{"wall":"top","offset":"1m","width":"800mm"},
+        "vent:1":{"wall":"right","offset":"800mm","width":"300mm"},
+        "bathtub:1":{"wall":"top","offset":"0mm","width":"1.7m","depth":"750mm"},
+        "toilet:1":{"wall":"right","offset":"1.6m","width":"600mm"},
+        "sink:1":{"wall":"left","offset":"1.5m","width":"600mm","depth":"450mm"}
+      },
+      "terrace:Balcony":{
+        "note":"The balcony over the porch, off the main bedroom.",
+        "x":[0,3],
+        "y":[0,1],
+        "table:1":{
+          "wall":"bottom",
+          "offset":"4.2m",
+          "padding":"300mm",
+          "width":"900mm",
+          "depth":"700mm",
+          "chairs":["start","end"]
+        }
+      },
+      "stair:Stair2":{
+        "note":"The second stair starts beside the first one's head and climbs back toward the front.",
+        "x":[2,3],
+        "y":[2,3],
+        "up":"bottom"
+      },
+      "door:Landing-Bedroom1":{"between":["Landing","Bedroom1"],"width":"800mm","at":"end"},
+      "door:Bedroom1-Dressing":{"between":["Bedroom1","Dressing"],"width":"800mm","at":"center"},
+      "door:Balcony-Bedroom1":{"between":["Balcony","Bedroom1"],"width":"900mm","at":"end","glass":true},
+      "door:Landing-Bedroom2":{"between":["Landing","Bedroom2"],"width":"800mm","at":"end"},
+      "door:Landing-Bath1":{"between":["Landing","Bath1"],"width":"800mm","at":"center"},
+      "opening:Landing-Stair1":{"between":["Landing","Stair1"],"width":"900mm"},
+      "opening:Landing-Stair2":{"between":["Landing","Stair2"],"width":"900mm"}
+    },
+    "storey:Top":{
+      "label":"Second floor",
+      "height":"2.8m",
+      "room:Landing2":{
+        "label":"Landing",
+        "type":"circulation",
+        "x":[1,3],
+        "y":[1,2],
+        "window:1":{"wall":"bottom","offset":"700mm","width":"800mm"}
+      },
+      "room:Corridor":{"type":"circulation","x":[1,2],"y":[2,4],"merge":["Landing2"]},
+      "room:Bedroom3":{
+        "label":"Bedroom 3",
+        "type":"bedroom",
+        "x":[0,1],
+        "y":[1,3],
+        "window:1":{"wall":"bottom","offset":"1m","width":"1.6m"},
+        "bed:1":{"wall":"left","offset":"1.1m","width":"1.6m","nightstands":"both"},
+        "wardrobe:1":{"wall":"right","offset":"2.1m","width":"1.8m","depth":"600mm"}
+      },
+      "room:Box":{"label":"Box room","type":"storage","x":[2,3],"y":[3,4]},
+      "room:Study":{
+        "type":"office",
+        "x":[0,1],
+        "y":[3,5],
+        "window:1":{"wall":"top","offset":"1m","width":"1.6m"},
+        "window:2":{"wall":"left","offset":"1m","width":"1.2m"},
+        "desk:1":{"wall":"top","offset":"2.6m","width":"1.2m"},
+        "cabinet:1":{"wall":"left","offset":"2.6m","width":"1.2m","depth":"400mm"}
+      },
+      "room:Bath2":{
+        "label":"Shower room",
+        "type":"bathroom",
+        "x":[1,3],
+        "y":[4,5],
+        "window:1":{"wall":"top","offset":"1m","width":"800mm"},
+        "vent:1":{"wall":"right","offset":"1.2m","width":"300mm"},
+        "shower:1":{"wall":"top","offset":"0mm","width":"900mm","depth":"900mm"},
+        "toilet:1":{"wall":"right","offset":"1.6m","width":"600mm"},
+        "sink:1":{"wall":"left","offset":"1.5m","width":"600mm","depth":"450mm"}
+      },
+      "door:Landing2-Bedroom3":{"between":["Landing2","Bedroom3"],"width":"800mm","at":"center"},
+      "door:Corridor-Box":{"between":["Corridor","Box"],"width":"700mm"},
+      "door:Corridor-Study":{"between":["Corridor","Study"],"width":"800mm"},
+      "door:Corridor-Bath2":{"between":["Corridor","Bath2"],"width":"700mm"},
+      "opening:Landing2-Stair2":{"between":["Landing2","Stair2"],"width":"900mm"},
+      "roof:1":{
+        "note":"A gable roof: its ridge runs from the left gable to the right one, over the chimney.",
+        "type":"gable",
+        "pitch":35,
+        "gables":["Bedroom3.left","Landing2.right"]
+      }
+    }
+  }
+}

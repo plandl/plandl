@@ -1,6 +1,8 @@
 import { accessOf } from "./analyze.js";
 import { formatString, maskQuoted, splitComment } from "./names.js";
 import { planFor } from "./options.js";
+import { parseLines } from "./parser/parser.js";
+import { resolvePlan } from "./resolve.js";
 import { allSpaces } from "./storeys.js";
 import { OUTSIDE } from "./types.js";
 import type { Definition, PlanDocument, ResolvedPlan } from "./types.js";
@@ -59,6 +61,8 @@ function facts(definition: Definition, plan: ResolvedPlan): string[] {
     return result;
   }
   if (definition.kind === "socket") {
+    // A carport and a pool take nothing after INFER: their SIZE is what they are.
+    if (definition.socketType !== "BUILDING") return [];
     const placement = plan.plans?.find((candidate) => candidate.name === definition.name);
     return placement ? [`OUTER_DIMENSIONS=${list(placement.outerDimensions.map(metres))}`, `AREA=${squareMetres(placement.area)}`] : [];
   }
@@ -118,6 +122,13 @@ export function inferSource(source: string, document: PlanDocument, plan: Resolv
     const [content, comment] = splitComment(lines[lineIndex] ?? "");
     const base = stripInferred(content).trimEnd();
     lines[lineIndex] = `${base} INFER ${computed.join(" ")}${comment ? ` ${comment.trim()}` : ""}`;
+  }
+  // A plot spec's PLAN sections are building plans: each is inferred as one, on the file's own lines.
+  for (const section of document.plans ?? []) {
+    const parsed = parseLines(section.padded);
+    if (parsed.document.plot) continue;
+    const inferred = inferSource(section.padded, parsed.document, resolvePlan(parsed.document, parsed.diagnostics)).split("\n");
+    for (let index = section.location.line; index < section.endLine; index += 1) lines[index] = inferred[index] ?? lines[index]!;
   }
   return lines.join("\n");
 }

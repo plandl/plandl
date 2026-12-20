@@ -271,6 +271,8 @@ main#content:not(.pd-home) h1:first-of-type {
 :is(.highlight .chroma [data-lang="plandl"], .plandl-editor-highlight) .na { color: var(--color-code-parameter); }
 :is(.highlight .chroma [data-lang="plandl"], .plandl-editor-highlight) :is(.o, .p) { color: var(--color-code-punctuation); }
 :is(.highlight .chroma [data-lang="plandl"], .plandl-editor-highlight) .c1 { color: var(--color-graphite-muted); }
+/* An option's :group:option after a key's name. */
+:is(.highlight .chroma [data-lang="plandl"], .plandl-editor-highlight) .nl { color: var(--color-code-constant); }
 
 .hextra-code-copy-btn-container { opacity: 0; transition: opacity var(--dur-micro) var(--ease-out); }
 .hextra-code-block:hover .hextra-code-copy-btn-container,

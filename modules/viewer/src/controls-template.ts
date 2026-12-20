@@ -24,7 +24,7 @@ import { CARET_ICON, CLEARANCES_ICON, EDIT_ICON, GRID_ICON, ISSUES_ICON, MINUS_I
 export interface ControlsChoice {
   /** The Sun button and its panel. */
   sun?: boolean;
-  /** Rotate and Mirror in More, which turn the plan's text (orientSource). */
+  /** Rotate and Mirror in More, which turn the plan's JSON (orientPlan). */
   rotate?: boolean;
   /** The m / ft switch in More. */
   units?: boolean;

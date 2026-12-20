@@ -1,14 +1,14 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — BATHTUB QUADRANT and PENTAGON: corner baths.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { inferSource, orientSource, parsePlan, resolvePlan } from "@plandl/core/internal";
+import { inferSource, orientSource, parseLines, resolvePlan } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 
 // A bathroom 3 x 2.9m inside, its corner at (50, 50).
 const bathroom = (...lines) => ["VERSION 1.0", "GRID LINES_X=[3.1m] LINES_Y=[3m]", "ROOM NAME=Bath TYPE=BATHROOM X=[0,1] Y=[0,1]",
   "DOOR BETWEEN=[OUTSIDE,Bath] SIDE=BOTTOM WIDTH=900mm AT=END", "SINK WALL=Bath_LEFT OFFSET=0 WIDTH=600mm DEPTH=450mm", ...lines].join("\n") + "\n";
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 const messages = (source, severity) => resolve(source).diagnostics.filter((entry) => entry.severity === severity).map((entry) => entry.message);
@@ -25,7 +25,7 @@ test("a corner bath is as deep as it is wide, and stands on its outline alone", 
   // The corner, then the ends: the front leaves each wall after 30% of 1400 = 420mm.
   assert.deepEqual(points.slice(0, 3), [[50, 2950], [1450, 2950], [1450, 2530]]);
   assert.deepEqual(points.slice(-2), [[470, 1550], [50, 1550]]);
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   assert.match(inferSource(source, parsed.document, resolvePlan(parsed.document, parsed.diagnostics)), /QUADRANT=START INFER DEPTH=1400mm/);
   // A plain bath is as it was.
   const plain = bath(bathroom("BATHTUB WALL=Bath_TOP OFFSET=0 WIDTH=1.4m"));

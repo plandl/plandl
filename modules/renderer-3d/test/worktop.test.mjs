@@ -1,11 +1,11 @@
 // node --test modules/renderer-3d/test/*.test.mjs (after npm run build) — sinks and cooktops set into a worktop in 3D.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan, resolvePlan } from "@plandl/core/internal";
+import { parseLines, resolvePlan } from "@plandl/core/internal";
 import { buildScene } from "@plandl/3d";
 
 const sceneOf = (...lines) => {
-  const parsed = parsePlan(["VERSION 1.0", "GRID LINES_X=[5m] LINES_Y=[4.5m]", "ROOM NAME=K X=[0,1] Y=[0,1]", ...lines].join("\n"));
+  const parsed = parseLines(["VERSION 1.0", "GRID LINES_X=[5m] LINES_Y=[4.5m]", "ROOM NAME=K X=[0,1] Y=[0,1]", ...lines].join("\n"));
   return buildScene(resolvePlan(parsed.document, parsed.diagnostics));
 };
 const box = (points) => [Math.min(...points.map((p) => p.x)), Math.max(...points.map((p) => p.x)), Math.min(...points.map((p) => p.y)), Math.max(...points.map((p) => p.y))].map(Math.round);

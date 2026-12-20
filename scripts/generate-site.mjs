@@ -1,12 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
 import { build } from "esbuild";
 import { browserBundle, viewerCss } from "./build-viewer.mjs";
 import { checkImageReferences, resetImages, writeBlogImages, writeExampleImage } from "./og-images.mjs";
 import { PLANDL_ADDONS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_MAIN, PLANDL_SPEC, SPEC_SECTIONS, resolvePlan } from "@plandl/core/internal";
-import { highlightGrammar, parsePlan, placementOptions } from "@plandl/core/internal";
+import { applyPatch, highlightGrammar, parsePlan, placementOptions } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
+import { checkList, patchBetween, planTree } from "./plan-tree.mjs";
 import { asReadDirectory, asWrittenDirectory, editorUrl, examples, needsNewerPlandlCom, placedPlanPaths, planBytes, planId, readStoredIds, sitePlans, stepsDirectory } from "./plandl-com.mjs";
 
 const cli = "modules/cli/dist/cli.js";
@@ -25,67 +26,86 @@ function checkAndCompile(source, output, { strict = true } = {}) {
   execFileSync(process.execPath, [cli, "compile", source, "--output", output], { stdio: "inherit" });
 }
 
-function checkReport(source) {
-  const result = JSON.parse(execFileSync(process.execPath, [cli, "check", source, "--json"], { encoding: "utf8" }));
-  const warnings = result.diagnostics.filter((diagnostic) => diagnostic.severity === "warning");
-  if (warnings.length === 0) return "valid, no warnings\n";
-  return warnings.map((warning) => `line ${warning.location?.line ?? "-"}: ${warning.code} ${warning.message}`).join("\n") + "\n";
-}
-
-// Writes <base>.check (what plandl check reports) and <base>.inferred.plandl (the plan with every computed value written
-// after INFER, as plandl infer writes it), shown in the Check and Inferred tabs of a step or an example's Source panel.
-function writeInferredAndCheck(source, base) {
-  writeFileSync(`${base}.check`, checkReport(source));
-  execFileSync(process.execPath, [cli, "infer", source, "--output", `${base}.inferred.plandl`], { stdio: ["ignore", "ignore", "inherit"] });
+/**
+ * Everything a plan's Source panel shows (layouts/_partials/plandl-source-tabs.html), beside <base>.plandl.json, the file
+ * itself, which the figure draws and the Copy button copies:
+ * - <base>.tree.html, the file as a collapsible tree (scripts/plan-tree.mjs);
+ * - <base>.inferred.tree.html, the tree of the plan with every computed value in its "inferred", as plandl infer writes it;
+ * - <base>.check.html, what plandl check reports, each diagnostic with its line:column and JSON Pointer.
+ * plandl infer and check find the buildings a plot names by "hash" in the plan's folder, as they do for anyone.
+ */
+function writePlanFiles(source, base) {
+  const text = readFileSync(source, "utf8");
+  if (source !== `${base}.plandl.json`) copyFileSync(source, `${base}.plandl.json`);
+  writeFileSync(`${base}.tree.html`, planTree(JSON.parse(text), { label: "Source" }));
+  const inferred = execFileSync(process.execPath, [cli, "infer", source], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 64 * 1024 * 1024 });
+  writeFileSync(`${base}.inferred.tree.html`, planTree(JSON.parse(inferred), { label: "Inferred" }));
+  // check exits 1 on errors; the site's plans have none, but a failed check still prints its JSON.
+  let report;
+  try {
+    report = execFileSync(process.execPath, [cli, "check", source, "--json"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  } catch (error) {
+    report = error.stdout;
+  }
+  writeFileSync(`${base}.check.html`, checkList(JSON.parse(report).diagnostics));
 }
 
 for (const example of examples) {
-  checkAndCompile(`examples/${example}.plandl`, `${outputDirectory}/${example}.svg`);
+  const source = `examples/${example}.plandl.json`;
+  checkAndCompile(source, `${outputDirectory}/${example}.svg`);
   // The source is embedded in the page and rendered in the browser; the SVG is the no-JavaScript fallback.
-  copyFileSync(`examples/${example}.plandl`, `${outputDirectory}/${example}.plandl`);
-  // The Inferred and Check tabs of the example's Source panel (plandl-view with source=true).
-  writeInferredAndCheck(`examples/${example}.plandl`, `${outputDirectory}/${example}`);
-  writeViewSvg(`examples/${example}.plandl`, `${outputDirectory}/${example}`, writePlaced(example));
+  writePlanFiles(source, `${outputDirectory}/${example}`);
+  writeViewSvg(source, `${outputDirectory}/${example}`, writePlaced(example));
   // The page's social preview (og:image), docs/static/og/examples/<example>.png.
-  writeExampleImage(example, `examples/${example}.plandl`, `${outputDirectory}/${example}.svg`);
+  writeExampleImage(example, source, `${outputDirectory}/${example}.svg`);
 }
 
-// The changeset example (docs/content/examples/changeset.md): examples/changeset/changes.txt applied to
-// examples/changeset.plandl with plandl apply, so the plan after the change is always what apply makes of the two files.
-// The page shows the plan before, the changeset, which it must quote as the file has it, and the plan after as
-// changeset/after, with what the change did to the plan's lines as changeset/after.diff.
+// The changeset example (docs/content/examples/changeset.md): examples/changeset/patch.json, a JSON Merge Patch, applied
+// to examples/changeset.plandl.json with applyPatch, as plandl apply does, so the plan after the change is always what
+// the two files make. The page shows the plan before, the patch, which it must quote as the file has it, and the plan
+// after as changeset/after. Beside it: changeset/patch.tree.html, the patch as a tree; changeset/after.diff, the lines of
+// the plan the patch changed; and changeset/after.changes, what it added, changed and removed, object by object, as
+// plandl apply lists it.
 {
-  const changes = "examples/changeset/changes.txt";
+  const patchFile = "examples/changeset/patch.json";
+  const patch = readFileSync(patchFile, "utf8");
   const page = readFileSync("docs/content/examples/changeset.md", "utf8");
-  if (!page.includes(readFileSync(changes, "utf8").trimEnd())) {
-    throw new Error(`docs/content/examples/changeset.md must quote ${changes} as it is; copy the file into its plandl block`);
+  if (!page.includes(patch.trimEnd())) {
+    throw new Error(`docs/content/examples/changeset.md must quote ${patchFile} as it is; copy the file into its json block`);
   }
   const output = `${outputDirectory}/changeset`;
   mkdirSync(output, { recursive: true });
-  const after = `${output}/after.plandl`;
-  execFileSync(process.execPath, [cli, "apply", "examples/changeset.plandl", changes, "-o", after], { stdio: "inherit" });
+  const before = readFileSync("examples/changeset.plandl.json", "utf8");
+  const applied = applyPatch(before, patch);
+  if (applied.source === undefined) {
+    throw new Error(`${patchFile} does not apply to examples/changeset.plandl.json:\n${applied.diagnostics.map((diagnostic) => diagnostic.message).join("\n")}`);
+  }
+  const after = `${output}/after.plandl.json`;
+  writeFileSync(after, applied.source);
   checkAndCompile(after, `${output}/after.svg`);
-  writeInferredAndCheck(after, `${output}/after`);
+  writePlanFiles(after, `${output}/after`);
   writeViewSvg(after, `${output}/after`);
-  copyFileSync(changes, `${output}/changes.txt`);
-  writeFileSync(`${output}/after.diff`, changedLines(readFileSync("examples/changeset.plandl", "utf8"), readFileSync(after, "utf8")));
+  copyFileSync(patchFile, `${output}/patch.json`);
+  writeFileSync(`${output}/patch.tree.html`, planTree(JSON.parse(patch), { open: Infinity, label: "Patch" }));
+  writeFileSync(`${output}/after.diff`, changedLines(before, applied.source));
+  writeFileSync(`${output}/after.changes`, `${applied.changes.map(({ change, pointer, fields }) => `${change.padEnd(7)} ${pointer}${fields ? `: ${fields.join(", ")}` : ""}`).join("\n")}\n`);
 }
 
-// A plot spec plugs buildings into its sockets by their hash. The viewer cannot look for them, so the texts of the plans an example places go in
-// <example>.placed.json ({ hash: { source, origin } }), which plandl-view puts on the figure for viewer.js.
+// A plot spec plugs buildings into its spots by their hash. The viewer cannot look for them, so the texts of the plans an example places go in
+// <example>.placed.json ({ hash: { source, origin } }), which plandl-view puts on the figure for viewer.js. A building in
+// the plot's own file needs none.
 // Every placed plan must also be among the plans uploaded to plandl.com (uploadedIds), or plandl check on the site file
 // alone, as in the plandl.com editor, cannot find it: the build stops if one is not.
 function writePlaced(example) {
-  // Every building a BUILDING line names, in any option: a reader may pick an option whose socket the defaults leave out.
-  // A CARPORT or POOL is built in, with no hash and no file of its own.
-  const paths = placedPlanPaths(`examples/${example}.plandl`);
+  // Every building a spot names by hash, in any option: a reader may pick an option whose spot the defaults leave out.
+  const paths = placedPlanPaths(`examples/${example}.plandl.json`);
   if (paths.length === 0) return undefined;
   const placed = {};
   for (const path of paths) {
     const hash = planId(planBytes(path));
     const origin = relative("examples", path);
     if (!uploadedIds.has(hash)) {
-      throw new Error(`examples/${example}.plandl places ${path} (${hash}), which npm run site:plans would not upload to plandl.com; see sitePlans in scripts/plandl-com.mjs`);
+      throw new Error(`examples/${example}.plandl.json places ${path} (${hash}), which npm run site:plans would not upload to plandl.com; see sitePlans in scripts/plandl-com.mjs`);
     }
     placed[hash] = { source: readFileSync(path, "utf8"), origin };
   }
@@ -104,7 +124,7 @@ function writeViewSvg(source, base, placed) {
   writeFileSync(`${base}.view.svg`, renderSvg(plan, { grid: true, gridLabels: "numbers", keepGridSpace: true }));
 }
 
-// Line diff (LCS) listing only removed and added lines, used to show what each step changes.
+// Line diff (LCS) listing only removed and added lines.
 function changedLines(before, after) {
   const a = before.split("\n").filter((line) => line.trim() !== "");
   const b = after.split("\n").filter((line) => line.trim() !== "");
@@ -132,40 +152,34 @@ function changedLines(before, after) {
   return `${lines.join("\n")}\n`;
 }
 
-// The step-by-step tutorial: every step is a complete plan that must validate on its own.
+// The step-by-step tutorial: every step is a complete plan that must validate on its own. Its Changes tab is the JSON
+// Merge Patch that makes it of the step before (the first step's is the whole plan), as a tree open all the way down.
 const stepsOutput = `${outputDirectory}/step-by-step`;
 mkdirSync(stepsOutput, { recursive: true });
-let previous;
-let previousFile;
-for (const file of readdirSync(stepsDirectory).filter((name) => name.endsWith(".plandl")).sort()) {
-  const step = file.replace(/\.plandl$/, "");
+let previous = {};
+let previousStep;
+for (const file of readdirSync(stepsDirectory).filter((name) => name.endsWith(".plandl.json")).sort()) {
+  const step = file.replace(/\.plandl\.json$/, "");
   const source = `${stepsDirectory}/${file}`;
   checkAndCompile(source, `${stepsOutput}/${step}.svg`, { strict: false });
-  copyFileSync(source, `${stepsOutput}/${file}`);
-  writeInferredAndCheck(source, `${stepsOutput}/${step}`);
+  writePlanFiles(source, `${stepsOutput}/${step}`);
   writeViewSvg(source, `${stepsOutput}/${step}`);
-  const text = readFileSync(source, "utf8");
-  // The first step's changes are all of its lines.
-  writeFileSync(`${stepsOutput}/${step}.diff`, changedLines(previous ?? "", text));
-  previous = text;
-  previousFile = file;
+  const json = JSON.parse(readFileSync(source, "utf8"));
+  writeFileSync(`${stepsOutput}/${step}.patch.tree.html`, planTree(patchBetween(previous, json), { open: Infinity, label: "Changes" }));
+  previous = json;
+  previousStep = step;
 }
 // The step-by-step page's social preview is the finished house, its last step.
-writeExampleImage("step-by-step", `${stepsDirectory}/${previousFile}`, `${stepsOutput}/${previousFile.replace(/\.plandl$/, "")}.svg`);
+writeExampleImage("step-by-step", `${stepsDirectory}/${previousStep}.plandl.json`, `${stepsOutput}/${previousStep}.svg`);
 
-// Plans as AI models read them from pictures (examples/as-read) or wrote them from a brief (examples/as-written), shown
-// in blog reviews and benchmarks as they were written: they may have warnings, which their Check tab lists.
+// Plans as AI models read them from pictures (examples/as-read) or wrote them from a brief (examples/as-written), in the
+// lines PlanDL was written in before 1.0, which PlanDL 1.0 does not read: blog reviews and benchmarks show them as text,
+// as they were written, with no figure (plandl-view shows a .plandl file so).
 for (const [directory, folder] of [[asReadDirectory, "as-read"], [asWrittenDirectory, "as-written"]]) {
+  if (!existsSync(directory)) continue;
   const output = `${outputDirectory}/${folder}`;
   mkdirSync(output, { recursive: true });
-  for (const file of readdirSync(directory).filter((name) => name.endsWith(".plandl")).sort()) {
-    const name = file.replace(/\.plandl$/, "");
-    const source = `${directory}/${file}`;
-    checkAndCompile(source, `${output}/${name}.svg`, { strict: false });
-    copyFileSync(source, `${output}/${file}`);
-    writeInferredAndCheck(source, `${output}/${name}`);
-    writeViewSvg(source, `${output}/${name}`);
-  }
+  for (const file of readdirSync(directory).filter((name) => name.endsWith(".plandl")).sort()) copyFileSync(`${directory}/${file}`, `${output}/${file}`);
 }
 
 // Every blog post's social preview, from its plate; then every page's images front matter must name a file that exists.
@@ -178,7 +192,7 @@ const storedIds = readStoredIds();
 const plans = Object.fromEntries(
   sitePlans().map(({ name, path }) => {
     const id = planId(planBytes(path));
-    // A plan with lines plandl.com cannot read yet gets no editor link, even if it is stored there.
+    // A plan plandl.com cannot read yet gets no editor link, even if it is stored there.
     return [name, { id, stored: storedIds.has(id) && !needsNewerPlandlCom(path) }];
   })
 );

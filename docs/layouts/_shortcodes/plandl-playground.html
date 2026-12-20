@@ -1,3 +1,8 @@
+{{- /* The playground on the front page: an editor of a plan's JSON, opening on the three-bedroom house, and its plan. */ -}}
+{{- $plan := readFile "static/examples/three-bedroom-house.plandl.json" -}}
+{{- if not $plan -}}
+  {{- errorf "plandl-playground: static/examples/three-bedroom-house.plandl.json was not generated; run npm run site:generate" -}}
+{{- end -}}
 {{ $script := partial "versioned-url.html" "playground.js" }}
 {{ $styles := partial "versioned-url.html" "playground.css" }}
 <link rel="stylesheet" href="{{ $styles }}">
@@ -7,7 +12,7 @@
     <label for="plandl-editor">PlanDL source</label>
     <div class="plandl-editor-frame">
       <pre class="plandl-editor-highlight" aria-hidden="true"></pre>
-      <textarea id="plandl-editor" rows="22" spellcheck="false" autocapitalize="off" autocomplete="off">{{ readFile "static/examples/three-bedroom-house.plandl" }}</textarea>
+      <textarea id="plandl-editor" rows="22" spellcheck="false" autocapitalize="off" autocomplete="off">{{ $plan }}</textarea>
     </div>
   </div>
   <div class="plandl-preview">

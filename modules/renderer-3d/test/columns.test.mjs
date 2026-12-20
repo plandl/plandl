@@ -1,12 +1,12 @@
 // node --test modules/renderer-3d/test/*.test.mjs (after npm run build) — columns in 3D, and walking up to one.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan, resolvePlan } from "@plandl/core/internal";
+import { parseLines, resolvePlan } from "@plandl/core/internal";
 import { buildScene } from "@plandl/3d";
 import { WalkWorld } from "../dist/walk.js";
 
 function scene(...lines) {
-  const parsed = parsePlan(["VERSION 1.0", "GRID LINES_X=[4m,8m] LINES_Y=[4m,8m]", ...lines].join("\n"));
+  const parsed = parseLines(["VERSION 1.0", "GRID LINES_X=[4m,8m] LINES_Y=[4m,8m]", ...lines].join("\n"));
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(plan.diagnostics.filter((entry) => entry.severity === "error"), []);
   return buildScene(plan);

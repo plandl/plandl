@@ -1,95 +1,94 @@
 ---
 title: Changing a plan
-seoTitle: "Changesets: change a floor plan in a few lines"
-description: "A PlanDL changeset changes a plan with DELETE, REPLACE and APPEND lines that pick lines by what they say, so an agent never writes a long plan again."
+seoTitle: "Change a floor plan with a JSON Merge Patch"
+description: "A PlanDL plan is changed with a JSON Merge Patch (RFC 7386): only the part that changes, null to delete, so an agent never writes a long plan again."
 weight: 5
 ---
 
-A plan of a whole house runs to a hundred lines or more. To move a sofa or widen a door, an agent should not have to write all of them again, and a person reading the change should see what it does. A changeset is the change alone: a few lines of PlanDL that delete, replace and add plan lines. It is plain text, so a model writes it as it writes a plan, with no tool calls, and `plandl apply` turns the plan into the changed one.
+A plan of a whole house runs to a hundred lines or more. To move a sofa or widen a door, an agent should not have to write all of them again, and a person reading the change should see what it does. A patch is the change alone: a [JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7386) (RFC 7386), a JSON object that holds only the part of the plan that changes. It is plain JSON, so a model writes it as it writes a plan, with no tool calls, and `plandl apply` turns the plan into the changed one.
 
-```plandl
-# Two armchairs for the sofa, a wider bathroom door and a window in the bathroom.
-DELETE SOFA IN=Living
-ARMCHAIR WALL=Living_LEFT OFFSET=200mm WIDTH=800mm
-ARMCHAIR WALL=Living_LEFT OFFSET=1.2m WIDTH=800mm
-REPLACE DOOR BETWEEN=[Hall,Bath]
-DOOR BETWEEN=[Hall,Bath] WIDTH=900mm
-APPEND IN=Bath
-WINDOW WALL=Bath_BOTTOM OFFSET=600mm WIDTH=600mm
+```json
+{
+  "building:House":{
+    "room:Living":{
+      "sofa:1":null,
+      "armchair:1":{"wall":"left","offset":"200mm","width":"800mm"},
+      "armchair:2":{"wall":"left","offset":"1.2m","width":"800mm"}
+    },
+    "door:Hall-Bath":{"width":"900mm"},
+    "room:Bath":{
+      "window:1":{"wall":"bottom","offset":"600mm","width":"600mm"}
+    }
+  }
+}
 ```
 
-Applied to the [example of the core specification](../../spec/core.txt), it removes the sofa and puts the two armchairs after the living room's last line, swaps the door's line for the wider one where it stood, and adds the window after the bathroom's last line. Every other line of the plan stays as it was written, comments and all. The [changeset example](../../examples/changeset/) shows another next to the plan it changes, and the plan it makes.
+Applied to a plan with a living room, a hall and a bathroom, such as the [changeset example's](../../examples/changeset/), it removes the sofa and adds the two armchairs to the living room, makes the bathroom door 900 mm wide and leaves the rest of it as it was, and adds a window to the bathroom. Every other object of the plan stays as it was written, notes and all. The [changeset example](../../examples/changeset/) shows its own patch next to the plan it changes, and the plan it makes.
 
-## Picking a line
+## How a patch merges
 
-Lines are picked by what they say, never by their number: "the sofa in the living room", not "line 18", so the change reads the same to anyone and still applies after other edits have moved the lines.
+A patch is laid over the plan key by key, from the top:
 
-`DELETE <command> [IN=name] [KEY=value ...]` picks the one line with that command whose parameters have the values written:
+- An object in the patch merges into the plan's object with the same key: its keys are laid over the plan's in turn. `"door:Hall-Bath":{"width":"900mm"}` changes the door's width and keeps its `between`, `side` and the rest.
+- A key the plan does not have is added, with all of it, at the end of its object: a new room, a new window in a room, a new `gridline`. So write a new object whole, as it would be written in the plan.
+- A value that is not an object (a string, a number, `true`, a list) replaces the plan's. A list is replaced whole: `"chairs":["front"]` is the new list of chairs, not one to add to the old one, and a grid's `lines_x` is written out in full.
+- `null` deletes the key, with everything in it: `"sofa:1":null` removes the sofa, `"room:Study":null` the study with its windows and furniture, `"note":null` an object's note. Deleting a key the plan does not have changes nothing.
 
-- `IN=` keeps to the lines of a storey (`IN=Upper`), or to those about a room or a terrace: the room's own line, the lines that name it or one of its walls (`WALL=Living_LEFT`, `BETWEEN=[Hall,Living]`, `MERGE=[Living]`), and those of the rooms it [merges](../language/#compound-rooms).
-- Any other parameter must have the value written. Lengths match in any unit, so `OFFSET=650mm`, `OFFSET=65cm` and `OFFSET=0.65m` pick the same line, and `BETWEEN` matches in either order.
-- Parameters the line has but the `DELETE` leaves out do not matter: `DELETE STAIR` is enough in a plan with one stair, and copying the whole line after `DELETE` always works.
+Objects are found by their keys, never by their place in the file: "the sofa in the living room", `/building:House/room:Living/sofa:1`, not "line 18", so a patch reads the same to anyone and still applies after other edits have moved the lines. Write the path down to the object from the top of the plan: the building, then its storey, if it has storeys, then the space, then the object. A key in the patch must be spelled as the plan spells it, its options too (`"bed:1:Bedroom:Kid"`): a misspelt key is not an error of the patch but a new object, which `check` then finds incomplete, as `"room:Livng"` with no `x` or `y`.
 
-In a plan with [options](../language/#options), `OPTION=` tells an option's line from the others' (`DELETE BED IN=Bedroom OPTION=Kid`), `DELETE GROUP NAME=Outside` picks a group's line, and a line added with `OPTION=` goes after the other lines of its option.
+A key is a name, so to rename an object, delete its key and write it under the new one. Deleting a room deletes what stands in it, its windows and its furniture, but not what names it from elsewhere: a door `between` it and the hall, a `merge` that lists it, a roof's `gables`. `check` reports each of those, so delete or change them in the same patch. A patch cannot set a value to `null`; no plan needs one.
 
-It must pick out exactly one line. If it picks several, the error lists them and names a parameter that tells them apart:
+## Plots
 
-```text
-changes.txt:1:1: error CHANGE_AMBIGUOUS DELETE WINDOW IN=Bedroom picks out 2 lines: line 48 (WINDOW WALL=Bedroom_LEFT OFFSET=1.2m WIDTH=1.4m), line 49 (WINDOW WALL=Bedroom_TOP OFFSET=2.75m WIDTH=1.4m). Add parameters that pick out one, such as DELETE WINDOW IN=Bedroom WALL=Bedroom_LEFT for line 48, or copy its whole line after DELETE.
+A [plot](../language/#plot-specs) is changed the same way: its spots, paths, gates and plants are keys of the plot, and the buildings of its file are keys of the plan, beside it. One patch can move a spot half a metre to the right, plant a bush beside it and change the house on it. Applied to the [house and studio example](../../examples/house-and-shed/):
+
+```json
+{
+  "plot:Garden":{
+    "spot:House":{"at":["2m","4m"]},
+    "bush:2":{"wall":"House.left","offset":"1m","padding":"500mm","width":"1m","type":"evergreen"}
+  },
+  "building:House":{
+    "room:Living":{"sofa:1":{"width":"2.4m"}}
+  }
+}
 ```
 
-If it picks none, the error lists the lines of that command that come closest. `DELETE STOREY NAME=Upper` removes the storey with every line on it. Deleting a room deletes its line only: the doors, windows and furniture that name it stay, and `check` reports each of them, so delete or change them too.
-
-## Replacing and adding
-
-`REPLACE` picks a line as `DELETE` does and puts the plan lines after it in its place, up to the next `DELETE`, `REPLACE` or `APPEND`. To change one parameter, write the whole new line.
-
-`APPEND IN=<name>` adds the plan lines after it at the end of a storey, or after the last line about a room or a terrace. `APPEND` alone, or no `APPEND` at all, lets each line find its own place. Since `REPLACE` and `APPEND IN=` take every plan line after them up to the next change, write the lines that are to find their own place before them, or after an `APPEND` alone. The order of a plan's lines makes no difference to the plan except for [storeys](../language/#storeys-stairs-and-voids), where every line after a `STOREY` belongs to it. So a line goes after the last line about the room it names, in `WALL`, `BETWEEN` or `MERGE`, on that room's storey, and a door to a room the changeset adds goes with that room. A line that names no room, such as a new `ROOM`, goes at the end of the plan; a [`GRIDLINE`](../language/#grid) goes after the grid's lines, and a `DEFAULT` or `BEARING` line above the first `STOREY`. `DELETE GRIDLINE NAME=Core` picks a named line, and an `X` or `Y` that names one matches by its name: `DELETE ROOM X=[Core,3]`. Where no room is named, on a plan with several storeys, a new room needs `APPEND IN=<storey>` above it, and the error says so.
-
-Lines starting with `#` are comments, and a comment after an added line is kept with it.
-
-## Plot specs
-
-A [plot spec](../language/#plot-specs) is changed the same way. Its lines are picked by what they say, `NAME` first: `DELETE BUILDING NAME=Shed`, `REPLACE PATH NAME=Driveway`. A point matches in any unit, so `DELETE TREE AT=(4000mm,20m)` picks `TREE AT=(4m,20m)`. `IN=` names the plot, or a building, carport, pool, path or gate, and keeps to the lines about it: its own line, a `PATH` to or from it, a line placed `FROM` its corner, and a plant or a bench along its side (`WALL=House_LEFT`). A fence edge (`FENCE EDGE=3`, `WALL=EDGE3`) is the plot's. A line added without `APPEND` goes after the last line about what its `WALL`, `FROM` or `TO` names, and otherwise at the end; `APPEND IN=<the plot>` adds at the end too.
-
-```plandl
-# The house moves a metre to the right, and a bush goes by its left side.
-REPLACE BUILDING NAME=House
-BUILDING NAME=House SIZE=[10m,10m] AT=(10m,6m) HASH=CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W
-APPEND IN=House
-BUSH WALL=House_LEFT OFFSET=1m PADDING=500mm WIDTH=1m TYPE=EVERGREEN
-```
-
-Paths and gates without `OFFSET` follow the building they lead to, so moving a building needs no other line. `--changes` goes with `--building`, so a changed plot can be checked with a house that is not yet stored: `plandl check plot.plandl --changes move.txt --building House=house.plandl`. A building's plan is changed in its own file, which gives it a new hash.
+Paths and gates without `offset` follow the spot they lead to, so moving a building needs nothing else. A spot that names a stored plan by its `hash` is changed only on the plot: the building's own plan is changed in its own file, which gives it a new hash for the spot. `--changes` goes with `--building`, so a changed plot can be checked with a house that is not yet stored: `plandl check plot.plandl.json --changes move.json --building House=house.plandl.json`.
 
 ## Errors and checking
 
-The changes apply all together or not at all. Each error names the changeset's line and says what to write instead:
+A patch applies all together or not at all. The patch is read first: a patch that is not JSON is `JSON_SYNTAX`, given at its own line and column with `In the patch:`, and one that is not a JSON object, such as a list, is `NOT_A_PATCH`. Nothing else can go wrong in merging it.
 
-| Code | What it means |
-|---|---|
-| `CHANGE_NOT_FOUND` | A `DELETE` or `REPLACE` picks out no line, or `IN=` names no storey or room, or on a plot spec no plot, building, carport, pool, path or gate. Lists the closest lines. |
-| `CHANGE_AMBIGUOUS` | A `DELETE` or `REPLACE` picks out several lines. Lists them, with a parameter that tells them apart. |
-| `CHANGE_CONFLICT` | Two changes delete or replace the same line. |
-| `CHANGE_EMPTY` | A `REPLACE` or `APPEND` with no lines after it, or a changeset that changes nothing. |
-| `CHANGE_WHERE` | A line to add names no room, on a plan with several storeys: write `APPEND IN=<storey>` above it. |
-| `CHANGE_SYNTAX` | A changeset line that is not `DELETE <command> ...`, `REPLACE <command> ...` or `APPEND [IN=name]`, or a `VERSION` line. |
-
-A line to add is read as any plan line is, and its errors (`UNKNOWN_COMMAND`, `MISSING_PARAMETER` and the rest) are given at the changeset's line. Then the changed plan is checked as every plan is. Its diagnostics name the lines they came from: a line of the plan keeps its number in the plan's file, and a line the changeset added is named by its line in the changeset.
-
-## Applying a changeset
+Then the changed plan is checked as every plan is, and every diagnostic names the object it is about by its JSON Pointer, `at /building:House/room:Living/armchair:1`, the same path the patch wrote. An object the patch added and left incomplete is reported like any other:
 
 ```text
-plandl apply <file> <changes> [--write | -o file] [--force]
-plandl check <file> --changes <changes>
+house.plandl.json:30:7: error MISSING_PARAMETER at /building:House/room:Living/armchair:1: "armchair:…" requires "width".
 ```
 
-`apply` prints the changed plan, or writes it back with `--write`, or to another file with `-o`. It does not write a changed plan with errors unless `--force` is given. `--changes` on `check`, `png`, `compile`, `infer`, `orient`, `publish` and `describe` applies a changeset to the plan first and leaves the file as it is, so an agent can check and draw a change before it keeps it. For either, `-` reads the changeset from standard input:
+## Applying a patch
+
+```text
+plandl apply <file> <patch> [--write | -o file] [--force]
+plandl check <file> --changes <patch>
+```
+
+`apply` prints the changed plan, or writes it back with `--write`, or to another file with `-o`, and lists on standard error, one a line in the plan's order, what the patch added, changed and removed, by its JSON Pointer, with the parameters it changed. For the patch at the top of this page:
+
+```text
+added /building:House/room:Bath/window:1
+removed /building:House/room:Living/sofa:1
+added /building:House/room:Living/armchair:1
+added /building:House/room:Living/armchair:2
+changed /building:House/door:Hall-Bath (width)
+```
+
+A patch that changes nothing says so. `apply` does not write a changed plan with errors unless `--force` is given. `--changes` on `check`, `png`, `compile`, `infer`, `orient`, `publish` and `describe` applies a patch to the plan first and leaves the file as it is, so an agent can check and draw a change before it keeps it. For either, `-` reads the patch from standard input:
 
 ```sh
-printf 'DELETE SOFA IN=Living\n' | npx plandl check house.plandl --changes -
+echo '{"building:House":{"room:Living":{"sofa:1":null}}}' | npx plandl check house.plandl.json --changes -
 ```
 
-In the [playground](/) on the front page, pasting a changeset into the editor applies it to the whole plan instead of putting its lines where the cursor is. If it cannot be applied, the plan stays as it is and the status line says why; undo takes an applied changeset back.
+`plandl apply` writes the plan as PlanDL writes every plan: two spaces an indent, and an object with no parts on one line. A patch keeps the plan's keys in their order and adds new ones at the end of their object.
 
-In code, `applyChanges(plan, changes)` from [`@plandl/core`](https://www.npmjs.com/package/@plandl/core) returns the changed text, or the changeset's errors and no text, and `locateChanged` gives the changed plan's diagnostics at the lines they came from. A mounted viewer's `applyChanges(changes)` from [`@plandl/viewer`](../embed/) changes the plan it shows. The section [changes](../../spec/changes.txt) of the specification is the same for agents.
+In code, `applyPatch(plan, patch)` from [`@plandl/core`](https://www.npmjs.com/package/@plandl/core) returns the changed text and what changed, or the patch's errors and no text, and `mergePatch` merges two JSON values as RFC 7386 does. A mounted viewer's `applyPatch(patch)` from [`@plandl/viewer`](../embed/) changes the plan it shows. The section [changes](../../spec/changes.txt) of the specification is the same for agents.

@@ -1,6 +1,6 @@
 import { resolvePlan } from "@plandl/core/internal";
-import { applyChanges, highlightPlandl, orientSource, parsePlan, placementOptions } from "@plandl/core/internal";
-import type { ChangesResult, FoundPlan, PlanFinder } from "@plandl/core/internal";
+import { applyPatch, highlightPlandl, orientPlan, parsePlan, placementOptions } from "@plandl/core/internal";
+import type { Diagnostic, FoundPlan, PlanChange, PlanFinder } from "@plandl/core/internal";
 import type { PlanDocument, ResolvedPlan, Units } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 import type { GridLabels } from "@plandl/svg";
@@ -13,6 +13,7 @@ import { figureStage, setThreeSource } from "./stage.js";
 import type { PlanStage, ThreeSource } from "./stage.js";
 import { useStorage } from "./storage.js";
 import type { ViewerStorage } from "./storage.js";
+import { diagnosticText } from "./diagnostic-text.js";
 import { connectOptionsMenu, isDefaultSelection, selectionFor, toggledSelection } from "./option-picker.js";
 import { syncStoreyPicker } from "./storey-picker.js";
 import { onUnitsChange, unitsPreference } from "./units-preference.js";
@@ -21,8 +22,8 @@ import type { PlanViewHandle, PlanViewState } from "./view-state.js";
 // One plan viewer: a PlanDL plan drawn in an element, with the controls under it (controls-template.ts, controls.ts):
 // one bar with the views (2D, 3D, Outside, Walk), Sun, Storey and full screen (stage.ts), Grid, Labels and Clearances,
 // and More, with Rotate and Mirror, units, shading, walking and Open in editor; Source (on plandl.org's examples) under
-// it. Rotate (a quarter turn clockwise) and Mirror (left to right) turn the source (orientSource), not the picture, so the
-// wall named _TOP is always the one drawn at the top; under a tutorial step the Source tab shows the turned source too.
+// it. Rotate (a quarter turn clockwise) and Mirror (left to right) turn the plan's JSON (orientPlan), not the picture, so
+// the wall named top is always the one drawn at the top; under a tutorial step the Source tab shows the turned JSON too.
 // The Grid, Labels and Clearances toggles and the m / ft switch act on every viewer on the page, as one reader's
 // choice; grid and units are remembered (storage.ts), and the units are shared with the playground.
 // The grid's lines are labelled with the distances between them, in the chosen units, unless `gridLabels` is
@@ -34,9 +35,9 @@ import type { PlanViewHandle, PlanViewState } from "./view-state.js";
 export type PlacedPlans = Record<string, FoundPlan>;
 
 export interface ViewerOptions {
-  /** The plan's PlanDL text; else the element's data-source. */
+  /** The plan's JSON, as text; else the element's data-source. */
   source?: string;
-  /** The buildings a plot spec's BUILDING lines take, by hash; else the element's data-placed (JSON). */
+  /** The buildings a plot spec's spots take, by hash; else the element's data-placed (JSON). */
   placed?: PlacedPlans;
   /** A view to open on (view-state.ts, or parseViewQuery in "@plandl/viewer/link"); else the drawing. */
   state?: Partial<PlanViewState>;
@@ -68,10 +69,11 @@ export interface ViewerHandle extends PlanViewHandle {
   /** Shows another plan (and the plans it places) in the same viewer, keeping the view where it can. */
   setSource(source: string, placed?: PlacedPlans): void;
   /**
-   * Applies a changeset (DELETE, REPLACE and APPEND lines) to the plan shown and shows the changed plan. When the
-   * changeset has errors, the plan stays as it is and the result has no source.
+   * Changes the plan shown by a JSON Merge Patch (RFC 7386: the part of the plan that changes, null to delete) and shows
+   * the changed plan; the result says what changed, object by object. When the plan or the patch is not JSON, the plan
+   * stays as it is and the result has no source.
    */
-  applyChanges(changes: string): ChangesResult;
+  applyPatch(patch: string): { source?: string; changes: PlanChange[]; diagnostics: Diagnostic[] };
   /** Takes the viewer off the element and out of the page's shared toggles, and lets the 3D view go. */
   destroy(): void;
 }
@@ -166,9 +168,11 @@ export function mountViewer(element: HTMLElement, options: ViewerOptions = {}): 
     const canvas = element.querySelector<HTMLElement>(".plandl-view-canvas");
     if (!canvas) return;
     const { rotate, mirror } = orientation;
+    const written = element.dataset.source ?? "";
     let source: string;
     try {
-      source = orientSource(element.dataset.source ?? "", rotate / 90, mirror);
+      // A plan with errors cannot be turned: it is drawn as written, with its errors.
+      source = rotate !== 0 || mirror ? (orientPlan(written, rotate / 90, mirror) ?? written) : written;
     } catch (error) {
       // A plot spec, whose sockets take buildings, cannot be turned as a whole.
       const message = document.createElement("p");
@@ -177,7 +181,7 @@ export function mountViewer(element: HTMLElement, options: ViewerOptions = {}): 
       canvas.replaceChildren(message);
       return;
     }
-    showTurnedSource(element, source, rotate !== 0 || mirror);
+    showTurnedSource(element, source, source !== written);
     const editorLink = controls.editorLink;
     if (editorLink) {
       editorLink.dataset.title ??= editorLink.title;
@@ -194,9 +198,7 @@ export function mountViewer(element: HTMLElement, options: ViewerOptions = {}): 
     if (errors.length > 0) {
       const message = document.createElement("p");
       message.className = "plandl-view-error";
-      message.textContent = errors
-        .map((diagnostic) => `${diagnostic.location ? `${diagnostic.location.line}:${diagnostic.location.column} ` : ""}${diagnostic.code} ${diagnostic.message}`)
-        .join("\n");
+      message.textContent = errors.map(diagnosticText).join("\n");
       if (stage) stage.showError(message);
       else canvas.replaceChildren(message);
       return;
@@ -346,8 +348,8 @@ export function mountViewer(element: HTMLElement, options: ViewerOptions = {}): 
       render();
       if (options.onViewChange) changed();
     },
-    applyChanges(changes) {
-      const result = applyChanges(element.dataset.source ?? "", changes);
+    applyPatch(patch) {
+      const result = applyPatch(element.dataset.source ?? "", patch);
       if (result.source !== undefined) handle.setSource(result.source, element.dataset.placed ? JSON.parse(element.dataset.placed) as PlacedPlans : undefined);
       return result;
     },

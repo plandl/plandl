@@ -1,0 +1,84 @@
+{
+  "version":"1.0",
+  "note":"Garden plants: every kind of tree and bush, and flower beds, on a fenced plot round a garden room. Plants grow on the plot's land, never on a building. Turn on the sun in 3D and pick a day: the broadleaves are bare in winter and in blossom in spring; conifers, palms and evergreens stay green.",
+  "plot:Garden":{
+    "points":[["0m","0m"],["24m","0m"],["24m","16m"],["0m","16m"]],
+    "beyond":"neighbour",
+    "fence:1":{"edge":1,"type":"open","beyond":"footpath"},
+    "spot:GardenRoom":{"building":"GardenRoom","label":"Garden room","at":["9.65m","2.65m"]},
+    "gate:Gate":{"edge":1,"width":"1.1m"},
+    "path:Path":{"from":"Gate","to":"GardenRoom","width":"1.1m"},
+    "tree:1":{
+      "note":"A tree stands \"at\" the middle of its trunk, where it grows. It is round: its width is its crown across. \"type\" says what kind it is, drawn as its kind and in 3D its height. \"deciduous\", the default: a broad crown, bare in winter; 6m tall.",
+      "at":["3m","12.5m"],
+      "width":"5m"
+    },
+    "tree:2":{
+      "note":"\"conifer\": an evergreen cone, pine, spruce or fir; 9m tall.",
+      "at":["8m","13.5m"],
+      "width":"3m",
+      "type":"conifer"
+    },
+    "tree:3":{
+      "note":"\"birch\": slender, with a white trunk and a light, high crown; 8m tall.",
+      "at":["12.25m","13.25m"],
+      "width":"3.5m",
+      "type":"birch"
+    },
+    "tree:4":{
+      "note":"\"fruit\": a small apple, pear or cherry tree, low and spreading, in blossom in spring; 4m tall.",
+      "at":["16.75m","13.25m"],
+      "width":"3.5m",
+      "type":"fruit"
+    },
+    "tree:5":{
+      "note":"\"palm\": a bare trunk under a head of fronds, for warm places; 7m tall.",
+      "at":["21.5m","13m"],
+      "width":"4m",
+      "type":"palm"
+    },
+    "bush:1":{
+      "note":"A bush is round too, 500-1500mm across: \"deciduous\" (the default), \"evergreen\" (box, holly, laurel) or \"flowering\" (lilac, hydrangea, rose). Along the fence it stands like furniture along a wall: \"wall\":\"edge4\" is the left fence, which runs down from the plot's top-left corner, \"offset\" along it and \"padding\" into the plot.",
+      "wall":"edge4",
+      "offset":"13.8m",
+      "padding":"400mm",
+      "width":"1.2m"
+    },
+    "bush:2":{"wall":"edge4","offset":"11.8m","padding":"400mm","width":"1.2m","type":"evergreen"},
+    "bush:3":{"wall":"edge4","offset":"9.8m","padding":"400mm","width":"1.2m","type":"flowering"},
+    "bush:4":{
+      "note":"A hedge is a row of bushes, along the right fence, edge 2.",
+      "wall":"edge2",
+      "offset":"500mm",
+      "padding":"300mm",
+      "width":"1m",
+      "type":"evergreen"
+    },
+    "bush:5":{"wall":"edge2","offset":"1.5m","padding":"300mm","width":"1m","type":"evergreen"},
+    "bush:6":{"wall":"edge2","offset":"2.5m","padding":"300mm","width":"1m","type":"evergreen"},
+    "bush:7":{"wall":"edge2","offset":"3.5m","padding":"300mm","width":"1m","type":"evergreen"},
+    "bush:8":{"wall":"edge2","offset":"4.5m","padding":"300mm","width":"1m","type":"evergreen"},
+    "bush:9":{"wall":"edge2","offset":"5.5m","padding":"300mm","width":"1m","type":"evergreen"},
+    "flowers:1":{
+      "note":"Flowers are a flower bed or border: \"width\" along the fence, \"depth\" out from it.",
+      "wall":"edge1",
+      "offset":"14.5m",
+      "padding":"300mm",
+      "width":"7m",
+      "depth":"1.2m"
+    },
+    "flowers:2":{"wall":"edge1","offset":"2.5m","padding":"300mm","width":"6m","depth":"800mm"}
+  },
+  "building:GardenRoom":{
+    "note":"The garden room the plot places on its spot: one room with a door onto the garden.",
+    "grid":{"lines_x":["4m"],"lines_y":["4m"]},
+    "room:GardenRoom":{
+      "label":"Garden room",
+      "x":[0,1],
+      "y":[0,1],
+      "window:1":{"wall":"top","offset":"1m","width":"2m"},
+      "window:2":{"wall":"right","offset":"1m","width":"1.6m"}
+    },
+    "door:outside-GardenRoom":{"between":["outside","GardenRoom"],"side":"bottom","width":"900mm"}
+  }
+}

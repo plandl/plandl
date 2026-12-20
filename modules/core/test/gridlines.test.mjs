@@ -1,12 +1,12 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — GRIDLINE: named grid lines added without renumbering.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findLine, lineLabel, orientSource, parsePlan, resolvePlan } from "@plandl/core/internal";
+import { findLine, lineLabel, orientSource, parseLines, resolvePlan } from "@plandl/core/internal";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 
@@ -191,7 +191,7 @@ test("turned and mirrored, a GRIDLINE keeps its NAME, is written from line 0 on 
 });
 
 test("a GRIDLINE given an area in code, past the parser, is refused as a length that is not one", () => {
-  const parsed = parsePlan(plan("GRID LINES_X=[4m] LINES_Y=[3m]", "GRIDLINE NAME=Core X=2m", "ROOM NAME=A X=[0,Core] Y=[0,1]", "ROOM NAME=B X=[Core,1] Y=[0,1]"));
+  const parsed = parseLines(plan("GRID LINES_X=[4m] LINES_Y=[3m]", "GRIDLINE NAME=Core X=2m", "ROOM NAME=A X=[0,Core] Y=[0,1]", "ROOM NAME=B X=[Core,1] Y=[0,1]"));
   const gridline = parsed.document.definitions.find((definition) => definition.kind === "gridline");
   gridline.offset = { ...gridline.offset, unit: "sqm" };
   const [first] = resolvePlan(parsed.document, parsed.diagnostics).diagnostics;

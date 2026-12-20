@@ -24,7 +24,7 @@ export interface SunView {
 
 export interface PlanViewState {
   mode: "2d" | "3d";
-  /** A quarter turn clockwise at a time (0, 90, 180 or 270), and left to right: the source is turned (orientSource). */
+  /** A quarter turn clockwise at a time (0, 90, 180 or 270), and left to right: the plan's JSON is turned (orientPlan). */
   rotate: number;
   mirror: boolean;
   /** The storey chosen, by name; absent for all of them or a plan without storeys. */

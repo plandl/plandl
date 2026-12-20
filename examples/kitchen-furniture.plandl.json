@@ -1,0 +1,85 @@
+{
+  "version":"1.0",
+  "building:House":{
+    "note":"Kitchen furniture: an island kitchen and a galley kitchen either side of a hall. A kitchen needs a sink, an oven or a cooktop, and a fridge. Base units keep a 1m work aisle in front; the wall units and the hood hang over them and take no floor.",
+    "grid":{"lines_x":["5.2m","6.6m","9.4m"],"lines_y":["4.6m"]},
+    "room:Island":{
+      "label":"Island kitchen",
+      "type":"kitchen",
+      "x":[0,1],
+      "y":[0,1],
+      "window:1":{"wall":"top","offset":"1.2m","width":"1.2m"},
+      "window:2":{"wall":"left","offset":"1m","width":"1.2m"},
+      "fridge:1":{
+        "note":"A run along the top wall. Every piece is its width along the wall from its offset, and its standard depth into the room: 600mm each, so their fronts line up. The sink sits under the window. A sink or cooktop written wholly inside a cabinet is set into its worktop, drawn as one plain top. A cooktop keeps 300mm of worktop on one side and 380mm on the other for hot pans. The oven is built in apart from it.",
+        "wall":"top",
+        "offset":"0mm",
+        "width":"700mm"
+      },
+      "cabinet:1":{"wall":"top","offset":"700mm","width":"1.5m"},
+      "sink:1":{"wall":"top","offset":"1.2m","width":"1m"},
+      "dishwasher:1":{"wall":"top","offset":"2.2m","width":"600mm"},
+      "cabinet:2":{"wall":"top","offset":"2.8m","width":"1.7m"},
+      "cooktop:1":{"wall":"top","offset":"3.4m","width":"600mm"},
+      "oven:1":{"wall":"top","offset":"4.5m","width":"600mm"},
+      "wall_cabinet:1":{
+        "note":"Wall units hang 1450-2170mm up, the hood's canopy 1550mm up over the cooktop, centred on it. Neither hangs in front of the window, so the run stops at its edge, and the fridge reaches up past them on its own.",
+        "wall":"top",
+        "offset":"700mm",
+        "width":"500mm"
+      },
+      "wall_cabinet:2":{"wall":"top","offset":"2.4m","width":"850mm"},
+      "hood:1":{"wall":"top","offset":"3.25m","width":"900mm"},
+      "wall_cabinet:3":{"wall":"top","offset":"4.15m","width":"950mm"},
+      "island:1":{
+        "note":"An island stands free, its padding out from its wall, past the 1m aisle. \"stools\":\"front\" seats its far side, one stool per 600mm of its width (or \"seats\":n); the worktop overhangs 300mm there for knees.",
+        "wall":"top",
+        "offset":"1.4m",
+        "padding":"1.6m",
+        "width":"2.4m",
+        "stools":"front"
+      },
+      "sink:2":{
+        "note":"A second, small sink set into the island, used from the side away from the stools. Its wall and its padding put it there.",
+        "wall":"top",
+        "offset":"1.6m",
+        "padding":"1.6m",
+        "width":"600mm",
+        "depth":"500mm"
+      }
+    },
+    "room:Hall":{
+      "type":"circulation",
+      "x":[1,2],
+      "y":[0,1],
+      "window:1":{"wall":"top","offset":"300mm","width":"800mm"}
+    },
+    "room:Galley":{
+      "label":"Galley kitchen",
+      "type":"kitchen",
+      "x":[2,3],
+      "y":[0,1],
+      "window:1":{"wall":"right","offset":"1.7m","width":"1.2m"},
+      "cabinet:1":{
+        "note":"A galley: units on both long walls, at least 1m apart. The oven with its hob and the hood on one side, the sink and the dishwasher under the window on the other, and a washing machine at the end of the run.",
+        "wall":"left",
+        "offset":"1m",
+        "width":"600mm"
+      },
+      "oven:1":{"wall":"left","offset":"1.6m","width":"600mm"},
+      "cabinet:2":{"wall":"left","offset":"2.2m","width":"1m"},
+      "fridge:1":{"wall":"left","offset":"3.8m","width":"700mm"},
+      "hood:1":{"wall":"left","offset":"1.6m","width":"600mm"},
+      "wall_cabinet:1":{"wall":"left","offset":"1m","width":"600mm"},
+      "wall_cabinet:2":{"wall":"left","offset":"2.2m","width":"1m"},
+      "dishwasher:1":{"wall":"right","offset":"1.2m","width":"450mm"},
+      "sink:1":{"wall":"right","offset":"1.65m","width":"800mm"},
+      "cabinet:3":{"wall":"right","offset":"2.45m","width":"1.05m"},
+      "washer:1":{"wall":"right","offset":"3.5m","width":"600mm"},
+      "wall_cabinet:3":{"wall":"right","offset":"2.9m","width":"1.2m"}
+    },
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"1m","at":"center"},
+    "door:Hall-Island":{"between":["Hall","Island"],"width":"900mm"},
+    "door:Hall-Galley":{"between":["Hall","Galley"],"width":"800mm"}
+  }
+}

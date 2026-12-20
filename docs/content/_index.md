@@ -72,11 +72,11 @@ Chat models draw plans that look right and don't work. Give one PlanDL, and `pla
 <dt>A link to a plan</dt>
 <dd><code>https://plandl.com/p/&lt;id&gt;</code> The plan's text: the id is what follows the # in the link. <a href="https://plandl.com/llms.txt">Change it and save a new version</a></dd>
 <dt>A plan to change</dt>
-<dd><code>DELETE SOFA IN=Living</code> A model writes only the change, a few lines that pick the plan's lines by what they say, and the CLI or the playground below applies it. <a href="docs/changes/">Change a plan with a changeset</a></dd>
+<dd><code>{"building:House":{"room:Living":{"sofa:1":null}}}</code> A model writes only the change, a JSON Merge Patch with what changes, and the CLI or the playground below applies it. <a href="docs/changes/">Change a plan with a patch</a></dd>
 <dt>A plan you already have</dt>
 <dd>Find the rooms nobody can reach and the doors that hit the bath. <a href="docs/check-ai-floor-plans/">Check a floor plan an AI made</a></dd>
 <dt>Your own terminal</dt>
-<dd><code>npx plandl check house.plandl</code> Needs Node.js and nothing else. <a href="docs/getting-started/">Getting started</a></dd>
+<dd><code>npx plandl check house.plandl.json</code> Needs Node.js and nothing else. <a href="docs/getting-started/">Getting started</a></dd>
 </dl>
 
 </div>
@@ -96,7 +96,7 @@ PlanDL aims only to provide a compact grid language, normalized JSON, validation
 
 ## Try PlanDL
 
-Edit the [three-bedroom house](examples/three-bedroom-house/) and watch the real parser, validator, and SVG renderer update the plan in your browser. Paste a [changeset](docs/changes/) into it, such as `DELETE SOFA IN=Living`, and it changes the whole plan.
+Edit the [three-bedroom house](examples/three-bedroom-house/) and watch the real parser, validator, and SVG renderer update the plan in your browser. Paste a [patch](docs/changes/) into it, such as `{"building:House":{"room:Living":{"sofa:1":null}}}`, and it changes the whole plan.
 
 </div>
 

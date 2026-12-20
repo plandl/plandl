@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { planFinder } from "@plandl/cli";
-import { parsePlan, placementOptions } from "@plandl/core/internal";
+import { parseLines, placementOptions } from "@plandl/core/internal";
 import { resolvePlan, SLAB_THICKNESS } from "@plandl/core/internal";
 import { BODY_RADIUS, buildScene, ENTRANCE_FAR, EYE_ROOM, parseWalking, passable, WalkWorld, YARD_EASE, YARD_MARGIN } from "@plandl/3d";
+import { buildingOf, parseAny, resolveAny } from "../../core/test/plans.mjs";
 
 function sceneOf(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseAny(source);
   return buildScene(resolvePlan(parsed.document, parsed.diagnostics));
 }
 
@@ -53,7 +54,7 @@ test("you walk out through an open door, stepping down onto the ground", () => {
 });
 
 for (const walking of ["solid", "free"]) test(`up the half-turn stair to the floor above, step by step, walking ${walking}`, () => {
-  const scene = sceneOf(readFileSync("examples/two-storey.plandl", "utf8"));
+  const scene = sceneOf(readFileSync("examples/two-storey.plandl.json", "utf8"));
   const world = new WalkWorld(scene);
   world.walking = walking;
   const steps = scene.solids.filter((solid) => solid.kind === "stair").sort((a, b) => a.top - b.top);
@@ -79,7 +80,7 @@ for (const walking of ["solid", "free"]) test(`up the half-turn stair to the flo
 });
 
 test("you walk round a pool, not into it", async () => {
-  const scene = await siteScene("examples/sauna-pool-garage.plandl");
+  const scene = await siteScene("examples/sauna-pool-garage.plandl.json");
   const world = new WalkWorld(scene);
   const water = scene.solids.find((solid) => solid.material === "water");
   const ys = water.footprint.map((point) => point.y);
@@ -105,13 +106,13 @@ test("you bump into an island's stools, not just the island", () => {
 });
 
 async function siteScene(file) {
-  const parsed = parsePlan(readFileSync(file, "utf8"));
+  const parsed = parseAny(readFileSync(file, "utf8"));
   const finder = await planFinder(file, parsed.document, { offline: true });
   return buildScene(resolvePlan(parsed.document, parsed.diagnostics, finder ? placementOptions(finder) : undefined));
 }
 
 test("on a plot you start in the house chosen, on its ground floor or upstairs", async () => {
-  const scene = await siteScene("examples/site-three-houses.plandl");
+  const scene = await siteScene("examples/site-three-houses.plandl.json");
   const world = new WalkWorld(scene);
   const houses = ["CarportHouse", "TwoStorey", "CornerHouse"];
   const starts = houses.map((house) => {
@@ -147,9 +148,9 @@ test("a plan that places none starts as before, whatever house is named", () => 
 });
 
 test("every example has somewhere free to start on each storey", async () => {
-  for (const file of readdirSync("examples").filter((name) => name.endsWith(".plandl"))) {
+  for (const file of readdirSync("examples").filter((name) => name.endsWith(".plandl.json"))) {
     // A site finds its placed plans in the folder next to it, as plandl check does.
-    const parsed = parsePlan(readFileSync(`examples/${file}`, "utf8"));
+    const parsed = parseAny(readFileSync(`examples/${file}`, "utf8"));
     const finder = await planFinder(`examples/${file}`, parsed.document, { offline: true });
     const scene = buildScene(resolvePlan(parsed.document, parsed.diagnostics, finder ? placementOptions(finder) : undefined));
     const world = new WalkWorld(scene);
@@ -174,8 +175,8 @@ test("put down on a floor you stand on it; on a wall, outside or off the storey 
 });
 
 test("a plot's open ground is a floor; past the plot and on the furniture there is none", async () => {
-  const path = "examples/sauna-pool-garage.plandl";
-  const parsed = parsePlan(readFileSync(path, "utf8"));
+  const path = "examples/sauna-pool-garage.plandl.json";
+  const parsed = parseAny(readFileSync(path, "utf8"));
   const finder = await planFinder(path, parsed.document, { offline: true });
   const plan = resolvePlan(parsed.document, parsed.diagnostics, placementOptions(finder));
   const scene = buildScene(plan);
@@ -196,7 +197,7 @@ test("a plot's open ground is a floor; past the plot and on the furniture there 
 
 
 test("upstairs you stand on that storey's floor, at its height, and not on the air beside the house", async () => {
-  const scene = await siteScene("examples/two-storey.plandl");
+  const scene = await siteScene("examples/two-storey.plandl.json");
   const world = new WalkWorld(scene);
   const start = world.start(1);
   assert.equal(world.standAt(start.x, start.y, 1), scene.storeys[1].elevation);
@@ -206,7 +207,7 @@ test("upstairs you stand on that storey's floor, at its height, and not on the a
 });
 
 test("on a plot the shared garden is a floor too, and in no house", async () => {
-  const scene = await siteScene("examples/site-three-houses.plandl");
+  const scene = await siteScene("examples/site-three-houses.plandl.json");
   const world = new WalkWorld(scene);
   const shared = scene.solids.filter((solid) => solid.kind === "slab" && !solid.id.includes("/"));
   const spot = shared.flatMap((solid) => solid.footprint.map((corner) => ({ x: (corner.x * 3 + centre(solid).x) / 4, y: (corner.y * 3 + centre(solid).y) / 4 })))
@@ -307,18 +308,18 @@ test("walking free a shut door is no more in the way than an open one; walking s
 
 test("what free walking passes through: furniture, inner walls, doors; not outer walls, windows, stairs, railings or a fence", async () => {
   const kinds = (scene, pass) => [...new Set(scene.solids.filter((solid) => passable(solid) === pass).map((solid) => solid.sides === "inner-wall" || solid.sides === "outer-wall" ? `${solid.kind}:${solid.sides}` : solid.kind))].sort();
-  const house = sceneOf(readFileSync("examples/two-storey.plandl", "utf8"));
+  const house = sceneOf(readFileSync("examples/two-storey.plandl.json", "utf8"));
   assert.deepEqual(kinds(house, true), ["curtain", "door", "furniture", "wall:inner-wall"]);
   assert.ok(!kinds(house, true).includes("wall:outer-wall"));
   for (const kind of ["window", "stair", "wall:outer-wall"]) assert.ok(kinds(house, false).includes(kind), kind);
-  const garden = await siteScene("examples/sauna-pool-garage.plandl");
+  const garden = await siteScene("examples/sauna-pool-garage.plandl.json");
   const fence = garden.solids.filter((solid) => solid.id.includes("fence:"));
   assert.ok(fence.length > 0);
   assert.ok(fence.every((solid) => !passable(solid)), "the fence and its posts stop you");
 });
 
 test("walking free you cross the pool at the deck's height, and the fence still stops you", async () => {
-  const scene = await siteScene("examples/sauna-pool-garage.plandl");
+  const scene = await siteScene("examples/sauna-pool-garage.plandl.json");
   const world = new WalkWorld(scene);
   world.walking = "free";
   const water = scene.solids.find((solid) => solid.material === "water");
@@ -377,7 +378,7 @@ test("walking free changes only walking: you are still not put down on furniture
 });
 
 for (const walking of ["solid", "free"]) test(`put down on a stair you stand on its step, facing up the stair, from either storey's drawing, walking ${walking}`, () => {
-  for (const file of ["examples/two-storey.plandl", "examples/stair-shapes.plandl"]) {
+  for (const file of ["examples/two-storey.plandl.json", "examples/stair-shapes.plandl.json"]) {
     const scene = sceneOf(readFileSync(file, "utf8"));
     const world = new WalkWorld(scene);
     world.walking = walking;
@@ -456,14 +457,14 @@ test("outside, at the front door: on the ground a few metres in front of the way
 });
 
 test("the gate a path leads in by comes first, and you start on the plot's land in front of it", async () => {
-  const scene = await siteScene("examples/sauna-pool-garage.plandl");
+  const scene = await siteScene("examples/sauna-pool-garage.plandl.json");
   const world = new WalkWorld(scene);
   const [first, ...rest] = scene.entrances;
   assert.match(first.id, /^gate@/, "the gate the path to the house leads in by");
   assert.ok(rest.every((entrance) => entrance.rank < first.rank));
   // Then the house's front door, from its hall, before its garage door.
-  assert.equal(rest[0].id, "House/door@14");
-  assert.ok(rest.at(-1).id === "House/door@16");
+  assert.equal(rest[0].id, "House/door@54");
+  assert.ok(rest.at(-1).id === "House/door@56");
   const spot = world.entrance();
   // On the road outside the gate, facing it.
   assert.equal(spot.x, first.x);
@@ -473,7 +474,7 @@ test("the gate a path leads in by comes first, and you start on the plot's land 
 
 
 test("a door onto a porch is the way in: you start in front of the porch, facing the door", async () => {
-  const scene = await siteScene("examples/two-storey.plandl");
+  const scene = await siteScene("examples/two-storey.plandl.json");
   const world = new WalkWorld(scene);
   const door = scene.entrances[0];
   assert.deepEqual(door.out, { x: 0, y: -1 });
@@ -488,7 +489,7 @@ test("a door onto a porch is the way in: you start in front of the porch, facing
 });
 
 test("on a plot you start outside the house chosen, on the plot's land, facing its door", async () => {
-  const scene = await siteScene("examples/site-three-houses.plandl");
+  const scene = await siteScene("examples/site-three-houses.plandl.json");
   const world = new WalkWorld(scene);
   for (const house of ["CarportHouse", "TwoStorey", "CornerHouse"]) {
     const spot = world.entrance(house);
@@ -511,7 +512,7 @@ test("on a plot you start outside the house chosen, on the plot's land, facing i
 });
 
 test("a plan with no way in starts in front of its bottom side, facing it", async () => {
-  const scene = await siteScene("examples/terrace.plandl");
+  const scene = await siteScene("examples/terrace.plandl.json");
   assert.deepEqual(scene.entrances, []);
   const world = new WalkWorld(scene);
   const spot = world.entrance();

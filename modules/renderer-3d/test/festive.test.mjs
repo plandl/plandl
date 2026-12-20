@@ -4,19 +4,20 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { hashOf } from "@plandl/cli";
-import { parsePlan, resolvePlan, resolveSource } from "@plandl/core/internal";
+import { parseLines, resolvePlan, resolveLines } from "@plandl/core/internal";
 import { buildScene, FESTIVE, festiveDay, seasonAt, SUMMER } from "@plandl/3d";
+import { buildingOf, parseAny, resolveAny } from "../../core/test/plans.mjs";
 
 /** An example, a plot spec with the buildings in its folder plugged into its sockets. */
 const scene = (name) => {
   const folder = `examples/${name}`;
-  const buildings = existsSync(folder) ? readdirSync(folder).filter((file) => file.endsWith(".plandl")).map((file) => readFileSync(`${folder}/${file}`, "utf8")) : [];
+  const buildings = existsSync(folder) ? readdirSync(folder).filter((file) => file.endsWith(".plandl.json")).map((file) => readFileSync(`${folder}/${file}`, "utf8")) : [];
   const find = (hash) => {
     if (!hash) return undefined;
     const text = buildings.find((building) => hashOf(building) === hash);
     return text ? { source: text, origin: name } : { missing: `in ${folder}` };
   };
-  return buildScene(resolveSource(readFileSync(`examples/${name}.plandl`, "utf8"), find).plan);
+  return buildScene(resolveAny(readFileSync(`examples/${name}.plandl.json`, "utf8"), find).plan);
 };
 const bulbs = (string) => string.bulbs.length / 3;
 
@@ -79,7 +80,7 @@ test("every tree on the plot has lights: a conifer in colours up to a star, the 
 });
 
 test("a room with no door to the outside and no trees has only its roof's lights: no garland, no tree lights", () => {
-  const parsed = parsePlan("VERSION 1.0\nGRID LINES_X=[4m] LINES_Y=[3m]\nROOM NAME=A TYPE=LIVING X=[0,1] Y=[0,1]\n");
+  const parsed = parseAny("VERSION 1.0\nGRID LINES_X=[4m] LINES_Y=[3m]\nROOM NAME=A TYPE=LIVING X=[0,1] Y=[0,1]\n");
   const model = buildScene(resolvePlan(parsed.document, parsed.diagnostics));
   assert.deepEqual(model.festive.map((string) => string.kind), ["eaves"]);
 });

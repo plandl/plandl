@@ -12,7 +12,7 @@ import {
   TOILET_TYPES,
   clearanceRule,
   furnitureHeight,
-  parsePlan,
+  parseLines,
   resolvePlan,
   specSection
 } from "@plandl/core/internal";
@@ -34,7 +34,7 @@ const wc = (...lines) => [
 ].join("\n") + "\n";
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 
@@ -117,11 +117,11 @@ test("a side wall in a squat toilet's room to squat gives the OFFSET that centre
 });
 
 test("TOILET TYPE is in the syntax, the furniture section, the clearances and the sources", () => {
-  assert.match(PLANDL_CORE, /^TOILET \.\.\. \[TYPE=SEATED\|SQUAT\]$/m);
-  assert.match(PLANDL_SPEC, /^- TOILET TYPE=SQUAT is a squat pan/m);
-  assert.match(specSection("furniture").text, /TOILET WALL=WC_TOP OFFSET=175mm WIDTH=450mm TYPE=SQUAT/);
-  assert.match(specSection("furniture").text, /A squat toilet \(TYPE=SQUAT\) keeps that width beside the\n  pan too/);
-  assert.match(specSection("clearances").text, /TYPE=SQUAT 500mm in front/);
+  assert.match(PLANDL_CORE, /^"toilet:<n>" \.\.\. "type"\?:"seated\|squat"$/m);
+  assert.match(PLANDL_SPEC, /^- A toilet with "type":"squat" is a squat pan/m);
+  assert.match(specSection("furniture").text, /"toilet:1":\{"wall":"top","offset":"175mm","width":"450mm","type":"squat"\}/);
+  assert.match(specSection("furniture").text, /A squat toilet keeps that width beside the pan too/);
+  assert.match(specSection("clearances").text, /"type":"squat" 500mm in front/);
   assert.match(PLANDL_GUIDE, /^- Squat toilets: a squat pan .*IS 2556-3/m);
 });
 

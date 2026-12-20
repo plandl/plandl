@@ -1,0 +1,16 @@
+{
+  "building:House":{
+    "gridline:Garden":{"y":"+2.5m","from":2},
+    "room:Living":{
+      "sofa:1":null,
+      "armchair:1":{"wall":"left","offset":"200mm","width":"800mm"},
+      "armchair:2":{"wall":"left","offset":"1.2m","width":"800mm"}
+    },
+    "terrace:Terrace":{"x":[0,2],"y":[2,"Garden"]},
+    "door:Living-Terrace":{"between":["Living","Terrace"],"width":"900mm","glass":true},
+    "door:Hall-Bath":{"width":"900mm"},
+    "room:Bath":{
+      "window:1":{"wall":"bottom","offset":"600mm","width":"600mm"}
+    }
+  }
+}

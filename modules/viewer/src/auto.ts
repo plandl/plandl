@@ -1,7 +1,7 @@
 // "@plandl/viewer/auto", and plandl-viewer.js: shows every <figure class="plandl-view" data-source="..."> on the page
 // as a plan viewer (mount.ts) when it runs, as plandl.org's pages and plandl.com's /view do. Each figure says the rest
 // in data attributes:
-//   data-source        the plan's PlanDL text
+//   data-source        the plan's JSON
 //   data-placed        the plans a site places, as JSON { hash: { source, origin } }
 //   data-plan          a name for the plan, under which its north is remembered on the site
 //   data-alt           the drawing's description

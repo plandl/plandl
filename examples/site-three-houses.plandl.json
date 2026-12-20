@@ -1,0 +1,52 @@
+{
+  "version":"1.0",
+  "note":"A plot with three houses. Each house is a plan of its own, in examples/site-three-houses/, and the plot names it on a spot by its \"hash\" (plandl hash prints it), turned and mirrored as the plot needs: the house's corner stands \"at\" its point, and the house takes its size. A road runs along the bottom, a shared garden along the top.",
+  "plot:Site":{
+    "points":[["0m","0m"],["42m","0m"],["42m","22m"],["0m","22m"]],
+    "beyond":"neighbour",
+    "fence:1":{"edge":1,"type":"open","beyond":"road"},
+    "spot:CarportHouse":{
+      "hash":"DzdDWw7UxZJ6tXmhMk38GkZoKi14MyTuX2MHpyLRbLRM",
+      "label":"Carport house",
+      "size":["8m","7m"],
+      "at":["6.5m","3m"]
+    },
+    "spot:TwoStorey":{
+      "hash":"BbwQJ79bg3QpjnmLfN4J84QFdZ5bvrTtvUYP1Um57ebK",
+      "label":"Porch house",
+      "size":["10m","11m"],
+      "at":["17m","3m"],
+      "rotate":90
+    },
+    "spot:CornerHouse":{
+      "hash":"6Pb5KJYa5sNXRXQ1Z9f7Jhx5BDoQwMB74cXACKZPsuB2",
+      "label":"Corner house",
+      "size":["9m","9m"],
+      "at":["30m","3m"],
+      "rotate":270,
+      "mirror":true
+    },
+    "carport:Carport":{
+      "note":"The carport house's carport stands beside it, \"from\" its top-left corner, so it stays beside a wider house too.",
+      "size":["3.5m","6m"],
+      "from":"CarportHouse.top_left",
+      "anchor":"top_right",
+      "at":["-500mm","0m"]
+    },
+    "gate:Drive":{"edge":1,"width":"3.5m"},
+    "gate:Front":{"edge":1,"width":"1.2m"},
+    "path:Driveway":{"from":"Drive","to":"Carport","width":"3m"},
+    "path:1":{"from":"Front","to":"CarportHouse"},
+    "path:2":{"from":"Front","to":"TwoStorey"},
+    "path:3":{"from":"Front","to":"CornerHouse"},
+    "table:1":{
+      "note":"In the shared garden: a table and two loungers along the top fence, edge 3, which runs from the top-right corner.",
+      "at":["31m","19.5m"],
+      "width":"2.4m",
+      "depth":"1m"
+    },
+    "lounger:1":{"wall":"edge3","offset":"35.3m","padding":"300mm","width":"700mm"},
+    "lounger:2":{"wall":"edge3","offset":"33.7m","padding":"300mm","width":"700mm"},
+    "tree:1":{"at":["3m","19m"],"width":"4m","type":"fruit"}
+  }
+}

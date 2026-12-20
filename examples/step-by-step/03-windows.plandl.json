@@ -1,0 +1,15 @@
+{
+  "version":"1.0",
+  "building:House":{
+    "grid":{"lines_x":["9m"],"lines_y":["6m"]},
+    "room:Living":{
+      "type":"living",
+      "x":[0,1],
+      "y":[0,1],
+      "window:1":{"wall":"top","offset":"2000mm","width":"1800mm"},
+      "window:2":{"wall":"left","offset":"2000mm","width":"1800mm"},
+      "window:3":{"wall":"bottom","offset":"3000mm","width":"1500mm"}
+    },
+    "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":"900mm"}
+  }
+}

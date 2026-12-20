@@ -78,7 +78,7 @@ assert.match(roomTable(plan, "metric"), /^STOREY +ROOM/);
 assert.ok(FURNITURE_DEFAULT_WIDTHS.BED > 0);
 assert.match(SPEC_VERSION, /^\\d/);
 assert.ok(PLANDL_SPEC.length > 1000 && specSection("furniture"));
-assert.match(highlightPlandl("ROOM A"), /<span/);
+assert.match(highlightPlandl('{"room:A":{}}'), /<span class="k">room<\/span>/);
 const parsed = parsePlan(source);
 assert.equal(resolvePlan(parsed.document, parsed.diagnostics).rooms.length, plan.rooms.length);
 const svg = renderSvg(plan);

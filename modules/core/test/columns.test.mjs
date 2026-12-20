@@ -1,7 +1,7 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — COLUMN: where two grid lines cross, one of them bearing.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { inferSource, orientSource, parsePlan, resolvePlan } from "@plandl/core/internal";
+import { inferSource, orientSource, parseLines, resolvePlan } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 
 // An open room 8 x 8m over a bearing line at X = 4m, and two rooms beside it whose wall is on Y = 4m.
@@ -9,7 +9,7 @@ const plan = (...lines) => ["VERSION 1.0", "GRID LINES_X=[4m,8m,12m] LINES_Y=[4m
   "ROOM NAME=Low X=[2,3] Y=[0,1]", "ROOM NAME=High X=[2,3] Y=[1,2]", "DOOR BETWEEN=[OUTSIDE,Open] SIDE=BOTTOM WIDTH=1m",
   "DOOR BETWEEN=[Open,Low] WIDTH=800mm AT=CENTER", "DOOR BETWEEN=[Open,High] WIDTH=800mm AT=CENTER", ...lines].join("\n") + "\n";
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 const found = (source, severity) => resolve(source).diagnostics.filter((entry) => entry.severity === severity).map((entry) => `${entry.code} ${entry.message}`);
@@ -26,7 +26,7 @@ test("a column is 250mm square on the crossing, and changes no room", () => {
   const bare = resolve(plan().replace("BEARING X=[1] Y=[1]", "BEARING Y=[1]"));
   assert.equal(bare.columns, undefined);
   assert.deepEqual(resolved.rooms.map((room) => room.area), bare.rooms.map((room) => room.area));
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   assert.match(inferSource(source, parsed.document, resolvePlan(parsed.document, parsed.diagnostics)), /COLUMN X=1 Y=1 INFER WIDTH=250mm DEPTH=250mm/);
   assert.match(warnings(plan("COLUMN X=1 Y=1 INFER WIDTH=300mm"))[0], /INFER_MISMATCH COLUMN X=1 Y=1: INFER WIDTH=300mm, but the compiler computes 250mm/);
 });

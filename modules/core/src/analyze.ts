@@ -123,21 +123,21 @@ export const FAMILY_BEDROOMS = 3;
 type WarningText = string | Readonly<Partial<Record<"main" | AddonId, string>>>;
 
 const WARNINGS: Readonly<Record<string, WarningText>> = {
-  MISSING_VERSION: `the plan has no VERSION line, so it is read as PlanDL ${SPEC_VERSION}`,
-  QUOTED_NAME: "a NAME is a quoted string rather than a bare word; give it a bare NAME and draw the text with LABEL",
+  MISSING_VERSION: `the plan has no "version", so it is read as PlanDL ${SPEC_VERSION}`,
+  QUOTED_NAME: "a space's or storey's name is not a bare word (it has a space or other text in it); give it a bare name and draw the text with \"label\"",
   NO_ENTRANCE: "no door or opening leads outside",
   UNREACHABLE_ROOM: "a room has no door, or cannot be reached from an entrance",
   ACCESS_THROUGH_ROOM: "a typed room is entered only through a bathroom, WC, kitchen or bedroom",
-  PRIVATE_THROUGH_DAY_ROOM: "the stair, or a BEDROOM or BATHROOM while other bedrooms have a hall, is entered only through a LIVING, DINING or KITCHEN room",
-  ROOM_ONLY_FROM_OUTSIDE: "a habitable, UTILITY or CIRCULATION room's doors lead only outside or to a terrace",
-  DAY_ROOM_DEEPER: `a LIVING room or KITCHEN is ${DAY_ROOM_DEPTH}+ doorways deeper from the front door than the nearest BEDROOM`,
-  WET_ROOM_OFF_KITCHEN: "a BATHROOM or WC opens directly off a KITCHEN",
-  NO_DINING_PLACE: `a home with a KITCHEN, ${FAMILY_BEDROOMS}+ BEDROOMs and furniture has no DINING room, TABLE or ISLAND with STOOLS`,
-  FEW_BATHROOMS: `in a home with a KITCHEN, a storey has ${FEW_BATHROOMS_BEDROOMS}+ BEDROOMs and one BATHROOM, or 2+ and none`,
-  DOOR_INTO_CORRIDOR: "a door swings into a CIRCULATION room instead of into the room, unless that passage is reached only through the room",
-  DEAD_END_CORRIDOR: `a CIRCULATION room at least twice as long as it is wide runs on past its last door, more than ${DEAD_END_LIMIT}mm and more than it is wide, with nothing at that end: no door, window or furniture`,
+  PRIVATE_THROUGH_DAY_ROOM: "the stair, or a bedroom or bathroom while other bedrooms have a hall, is entered only through a living, dining or kitchen room",
+  ROOM_ONLY_FROM_OUTSIDE: "a habitable, utility or circulation room's doors lead only outside or to a terrace",
+  DAY_ROOM_DEEPER: `a living room or kitchen is ${DAY_ROOM_DEPTH}+ doorways deeper from the front door than the nearest bedroom`,
+  WET_ROOM_OFF_KITCHEN: "a bathroom or WC opens directly off a kitchen",
+  NO_DINING_PLACE: `a home with a kitchen, ${FAMILY_BEDROOMS}+ bedrooms and furniture has no dining room, table or island with "stools"`,
+  FEW_BATHROOMS: `in a home with a kitchen, a storey has ${FEW_BATHROOMS_BEDROOMS}+ bedrooms and one bathroom, or 2+ and none`,
+  DOOR_INTO_CORRIDOR: "a door swings into a circulation room instead of into the room, unless that passage is reached only through the room",
+  DEAD_END_CORRIDOR: `a circulation room at least twice as long as it is wide runs on past its last door, more than ${DEAD_END_LIMIT}mm and more than it is wide, with nothing at that end: no door, window or furniture`,
   NO_WINDOW: {
-    main: "a LIVING, KITCHEN, DINING, BEDROOM or OFFICE room has no window, and no door with GLASS=TRUE, in an outer wall",
+    main: "a living, kitchen, dining, bedroom or office room has no window, and no door with \"glass\":true, in an outer wall",
     basements: "in a basement too, where a window gets a well; a room on a storey deeper down can have none"
   },
   WINDOW_IN_INNER_WALL: "a window is in a wall between two rooms",
@@ -148,97 +148,98 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
     plots: "a barbecue stands indoors or under a roof over a terrace"
   },
   ROOM_TOO_SMALL: "a typed room is below its minimum area or width",
-  BEDROOM_SMALL_FOR_BED: `a BEDROOM with a bed ${DOUBLE_BED_WIDTH}mm+ wide, or two beds, is under the UK's ${BEDROOM_SIZES.double.area / 1e6} m² and ${m(BEDROOM_SIZES.double.width)} (one ${m(BEDROOM_SIZES.double.main)} in a home with a KITCHEN)`,
-  CARPORT_TOO_SMALL: { buildings: `a CARPORT is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car` },
-  CARPORT_NO_ENTRY: { buildings: `a CARPORT has no side with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts` },
-  SAUNA_DOOR_OPENS_IN: "a door swings into a SAUNA; a sauna door opens outward, so a bather who faints cannot block it",
-  SAUNA_NO_SHOWER: "no space next to a SAUNA, through its doors and openings, has a SHOWER",
-  GARAGE_NO_DOOR: { cars: "a GARAGE has no garage door (DOOR TYPE=SECTIONAL, ROLLER or TILT) to the outside" },
+  BEDROOM_SMALL_FOR_BED: `a bedroom with a bed ${DOUBLE_BED_WIDTH}mm+ wide, or two beds, is under the UK's ${BEDROOM_SIZES.double.area / 1e6} m² and ${m(BEDROOM_SIZES.double.width)} (one ${m(BEDROOM_SIZES.double.main)} in a home with a kitchen)`,
+  CARPORT_TOO_SMALL: { buildings: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car` },
+  CARPORT_NO_ENTRY: { buildings: `a carport has no side with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts` },
+  SAUNA_DOOR_OPENS_IN: "a door swings into a sauna; a sauna door opens outward, so a bather who faints cannot block it",
+  SAUNA_NO_SHOWER: "no space next to a sauna, through its doors and openings, has a shower",
+  GARAGE_NO_DOOR: { cars: "a garage has no garage door (a door with \"type\" \"sectional\", \"roller\" or \"tilt\") to the outside" },
   GARAGE_DOOR_TOO_NARROW: { cars: `a garage door is narrower than ${GARAGE_DOOR_MIN_WIDTH}mm, the least for one car` },
-  GARAGE_DOOR_MISPLACED: { cars: "a garage door does not lead from a GARAGE to the outside or a terrace" },
-  BARBECUE_NEAR_HOUSE: { plots: `a BARBECUE stands within ${BARBECUE_HOUSE_DISTANCE}mm of a building on the plot, or, on a building's terrace, of its outer walls` },
-  PLOT_NO_GATE: { plots: "a plot's fence has no GATE, so nobody can come in" },
-  PLOT_NO_STREET_GATE: { plots: "the plot meets a ROAD or FOOTPATH, but no gate opens onto one" },
-  PATH_TOO_NARROW: { plots: `a PATH is narrower than ${WALKWAY_MIN_WIDTH}mm` },
-  PATH_BLOCKED: { plots: "a plant or a piece of garden furniture stands on a PATH (a tree on its trunk)" },
-  BUILDING_NO_PATH: { buildings: "no PATH leads from a gate, directly or through other buildings, to a building, carport or pool" },
-  PLOT_NO_DRIVEWAY: { buildings: `the PATH to a CARPORT, or the gate it starts at, is narrower than ${DRIVEWAY_GATE_MIN_WIDTH}mm` },
-  DRIVE_NOT_FROM_ROAD: { buildings: "the drive to a CARPORT starts at a gate whose edge is BEYOND something other than a ROAD" },
-  CIRCULATION_SHARE: `CIRCULATION rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
+  GARAGE_DOOR_MISPLACED: { cars: "a garage door does not lead from a garage to the outside or a terrace" },
+  BARBECUE_NEAR_HOUSE: { plots: `a barbecue stands within ${BARBECUE_HOUSE_DISTANCE}mm of a building on the plot, or, on a building's terrace, of its outer walls` },
+  PLOT_NO_GATE: { plots: "a plot's fence has no gate, so nobody can come in" },
+  PLOT_NO_STREET_GATE: { plots: "the plot meets a road or footpath, but no gate opens onto one" },
+  PATH_TOO_NARROW: { plots: `a path is narrower than ${WALKWAY_MIN_WIDTH}mm` },
+  PATH_BLOCKED: { plots: "a plant or a piece of garden furniture stands on a path (a tree on its trunk)" },
+  BUILDING_NO_PATH: { buildings: "no path leads from a gate, directly or through other buildings, to a spot, carport or pool" },
+  PLOT_NO_DRIVEWAY: { buildings: `the path to a carport, or the gate it starts at, is narrower than ${DRIVEWAY_GATE_MIN_WIDTH}mm` },
+  DRIVE_NOT_FROM_ROAD: { buildings: "the drive to a carport starts at a gate whose edge has \"beyond\" something other than \"road\"" },
+  CIRCULATION_SHARE: `circulation rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
   FURNITURE_OVERLAP: {
-    main: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a SINK or COOKTOP reaches out of the worktop it is set into or overlaps another in it; a WALL_CABINET, HOOD or MIRROR overlaps only tall furniture under it and other pieces hung on the wall, and a MIRROR also the mirror of a DESK TYPE=VANITY in front of it; a TALL=TRUE MIRROR overlaps any piece",
+    main: "two pieces of furniture overlap (often at a corner between perpendicular walls), or a sink or cooktop reaches out of the worktop it is set into or overlaps another in it; a wall_cabinet, hood or mirror overlaps only tall furniture under it and other pieces hung on the wall, and a mirror also the mirror of a vanity desk in front of it; a \"tall\":true mirror overlaps any piece",
     coveredTerraces: "a piece stands on a post of a covered terrace's roof",
-    fireplaces: "a piece stands on a chimney or vent channel, on its own storey or one it rises through; a FIREPLACE may stand into a chimney",
-    buildings: "a CARPORT's car stands on a post of its roof",
+    fireplaces: "a piece stands on a chimney or vent channel, on its own storey or one it rises through; a fireplace may stand into a chimney",
+    buildings: "a carport's car stands on a post of its roof",
     plots: "two plants or pieces of garden furniture on a plot overlap (a tree by its trunk)"
   },
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings",
-  BIDET_TOO_SHALLOW: `a BIDET with BOXED=TRUE is less than ${BIDET.frame.depth + BIDET.hungMin}mm deep: its DEPTH counts the ${BIDET.frame.depth}mm box it hangs on`,
-  WARDROBE_TOO_SHALLOW: `a WARDROBE is less than ${WARDROBE_MIN_DEPTH}mm deep`,
-  ISLAND_TOO_MANY_STOOLS: `an ISLAND's SEATS asks more stools than fit along it at ${ISLAND_STOOL_SPACING}mm each`,
-  BENCH_TOO_SHALLOW: `a BENCH is too shallow for its tiers: the upper bench takes at least ${SAUNA_BENCH.upperMin}mm, and each lower tier ${SAUNA_BENCH.lowerMin}mm`,
-  ISLAND_TOO_SHALLOW: `an ISLAND with STOOLS is less than ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep: its ${ISLAND_OVERHANG}mm overhang for knees and a base under it`,
-  HANGS_OVER_WINDOW: "a WALL_CABINET, HOOD or MIRROR hangs in front of a window on its wall, or the mirror of a DESK TYPE=VANITY stands in front of one",
-  HANGS_OVER_DOOR: "a MIRROR hangs across a door or opening on its wall",
-  HOOD_NOT_OVER_OVEN: "a HOOD does not hang over the whole width of an OVEN (the hob) or COOKTOP on its wall",
-  COOKTOP_NO_LANDING: `a COOKTOP has less than ${COOKTOP_LANDING.narrow}mm of worktop on one side or ${COOKTOP_LANDING.wide}mm on the other, before a sink, tall furniture, a wall or the end of the units, or on an ISLAND less than ${COOKTOP_BEHIND}mm behind it`,
-  COOKTOP_UNDER_WINDOW: "a COOKTOP stands under a window on its wall",
-  BED_HEAD_AT_WINDOW: `a BED's head stands against a window: the window, in the wall within ${BED_HEAD_GAP}mm behind it, runs more than ${BED_WINDOW_OVERLAP}mm across the bed's width`,
-  WARDROBE_WALL_GAP: `a WARDROBE stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
-  SHOWER_NOT_IN_CORNER: "a QUADRANT, PENTAGON or CORNER shower does not stand in a room corner, with its back and its corner end against walls",
-  BATH_NOT_IN_CORNER: "a QUADRANT or PENTAGON bath does not stand in a room corner, with its back and its corner end against walls",
-  FRENCH_WINDOW_REPLACED: "a WINDOW has OPENING, the old French window, which nobody can walk through; only a DOOR opens, with GLASS=TRUE for glass",
-  DOOR_OVER_DROP: "a door above the first storey opens OUTWARD, or slides on the outside, with no floor outside it, where a guard stands across it",
-  SLIDING_DOOR_NO_WALL: "a SLIDING or POCKET door's leaf has less free wall beside the opening than it is wide, before the wall ends, another wall meets it, or another opening or sliding leaf stands in its way",
-  SLIDING_DOOR_BLOCKED: `furniture stands or hangs within ${SLIDING_DOOR_REACH}mm of the wall where a SLIDING door's leaf runs`,
-  POCKET_WALL_TOO_THIN: `a POCKET door's wall is thinner than ${POCKET_MIN_WALL}mm`,
-  POCKET_IN_BEARING_WALL: "a POCKET door is cut into a bearing or outer wall, which then spans the opening and the pocket",
-  POCKET_WALL_FIXTURE: `a fixture's pipes (${PIPED_FURNITURE.join(", ")}) or screws (${SCREWED_FURNITURE.join(", ")}) are in the wall a POCKET door's leaf slides into`,
+  BIDET_TOO_SHALLOW: `a bidet with "boxed":true is less than ${BIDET.frame.depth + BIDET.hungMin}mm deep: its "depth" counts the ${BIDET.frame.depth}mm box it hangs on`,
+  WARDROBE_TOO_SHALLOW: `a wardrobe is less than ${WARDROBE_MIN_DEPTH}mm deep`,
+  ISLAND_TOO_MANY_STOOLS: `an island's "seats" asks more stools than fit along it at ${ISLAND_STOOL_SPACING}mm each`,
+  BENCH_TOO_SHALLOW: `a bench is too shallow for its tiers: the upper bench takes at least ${SAUNA_BENCH.upperMin}mm, and each lower tier ${SAUNA_BENCH.lowerMin}mm`,
+  ISLAND_TOO_SHALLOW: `an island with "stools" is less than ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep: its ${ISLAND_OVERHANG}mm overhang for knees and a base under it`,
+  HANGS_OVER_WINDOW: "a wall_cabinet, hood or mirror hangs in front of a window on its wall, or the mirror of a vanity desk stands in front of one",
+  HANGS_OVER_DOOR: "a mirror hangs across a door or opening on its wall",
+  HOOD_NOT_OVER_OVEN: "a hood does not hang over the whole width of an oven (the hob) or cooktop on its wall",
+  COOKTOP_NO_LANDING: `a cooktop has less than ${COOKTOP_LANDING.narrow}mm of worktop on one side or ${COOKTOP_LANDING.wide}mm on the other, before a sink, tall furniture, a wall or the end of the units, or on an island less than ${COOKTOP_BEHIND}mm behind it`,
+  COOKTOP_UNDER_WINDOW: "a cooktop stands under a window on its wall",
+  BED_HEAD_AT_WINDOW: `a bed's head stands against a window: the window, in the wall within ${BED_HEAD_GAP}mm behind it, runs more than ${BED_WINDOW_OVERLAP}mm across the bed's width`,
+  WARDROBE_WALL_GAP: `a wardrobe stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
+  SHOWER_NOT_IN_CORNER: "a \"quadrant\", \"pentagon\" or \"corner\" shower does not stand in a room corner, with its back and its corner end against walls",
+  BATH_NOT_IN_CORNER: "a \"quadrant\" or \"pentagon\" bath does not stand in a room corner, with its back and its corner end against walls",
+  FRENCH_WINDOW_REPLACED: "a window has \"opening\", the old French window, which nobody can walk through; only a door opens, with \"glass\":true for glass",
+  DOOR_OVER_DROP: "a door above the first storey opens outward, or slides on the outside, with no floor outside it, where a guard stands across it",
+  SLIDING_DOOR_NO_WALL: "a sliding or pocket door's leaf has less free wall beside the opening than it is wide, before the wall ends, another wall meets it, or another opening or sliding leaf stands in its way",
+  SLIDING_DOOR_BLOCKED: `furniture stands or hangs within ${SLIDING_DOOR_REACH}mm of the wall where a sliding door's leaf runs`,
+  POCKET_WALL_TOO_THIN: `a pocket door's wall is thinner than ${POCKET_MIN_WALL}mm`,
+  POCKET_IN_BEARING_WALL: "a pocket door is cut into a bearing or outer wall, which then spans the opening and the pocket",
+  POCKET_WALL_FIXTURE: `a fixture's pipes (${PIPED_FURNITURE.map((type) => type.toLowerCase()).join(", ")}) or screws (${SCREWED_FURNITURE.map((type) => type.toLowerCase()).join(", ")}) are in the wall a pocket door's leaf slides into`,
   DOOR_SWINGS_COLLIDE: "two door leaves swing into the same floor",
   DOOR_BLOCKS_DOORWAY: `a hinged door between two rooms stands open within ${LEAF_BEFORE_DOORWAY}mm in front of more than half of another doorway`,
   BALCONY_UNSUPPORTED: `a balcony reaches more than ${BALCONY_CANTILEVER}mm out from the house with no column, and no room below, under its outer part`,
   DOOR_HINGE_SIDE: `a hinged door is hung from the side away from a wall that stands within ${DOOR_CORNER_GAP}mm of its handle, so it opens out into the room instead of back against that wall`,
   CLEARANCE_BLOCKED: {
-    main: "furniture stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and HOOKS; any piece for a TALL=TRUE one); a WALL_CABINET or HOOD takes no floor, so it blocks only a door's landing, and a MIRROR, flat on the wall, blocks none",
+    main: "furniture stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and hooks; any piece for a \"tall\":true one); a wall_cabinet or hood takes no floor, so it blocks only a door's landing, and a mirror, flat on the wall, blocks none",
     coveredTerraces: "a post of a covered terrace's roof stands in the clear floor a piece, a door or an opening needs",
     fireplaces: "a chimney or vent channel, on its own storey or one it rises through, stands in the clear floor a piece, a door or an opening needs",
-    buildings: "a post of a CARPORT's roof stands in the clear floor its car needs"
+    buildings: "a post of a carport's roof stands in the clear floor its car needs"
   },
   CLEARANCE_INTO_WALL: "the clear floor a piece of furniture, a door or a window needs runs into a wall",
   CURTAINS_BLOCKED: "furniture stands where a window's curtains hang",
   OPENINGS_OVERLAP: "two openings overlap on the same wall; a door may stand inside a window, but not stick out of it",
   OPENING_SPANS_ROOMS: "a door or opening spans the walls of two different rooms",
   ENCLOSED_EMPTY_CELL: "a grid cell surrounded by rooms belongs to no room",
-  UNUSED_GRID_LINE: "a GRID or GRIDLINE line is the edge of no ROOM, TERRACE, STAIR or VOID on any storey, so it can be dropped",
-  WINDOW_WELL_TOO_DEEP: { basements: `a basement window's well is deeper than ${WELL_MAX_DEPTH / 1000}m from the ground to its sill (a TALL window's, to the floor)` },
+  UNUSED_GRID_LINE: "a line of the grid, or a gridline, is the edge of no room, terrace, stair or void on any storey, so it can be dropped",
+  WINDOW_WELL_TOO_DEEP: { basements: `a basement window's well is deeper than ${WELL_MAX_DEPTH / 1000}m from the ground to its sill (a tall window's, to the floor)` },
   WINDOW_WELL_BLOCKED: { basements: "a basement window's well runs into a terrace of the ground storey or another well" },
   STOREY_NOT_REACHED: {
     main: "no space on a storey can be reached from an entrance, because no connected stair arrives there",
-    basements: "a basement is reached only by a STAIR written under it, rising to the storey above"
+    basements: "a basement is reached only by a stair written in it, rising to the storey above"
   },
   ROOF_NOTHING_TO_COVER: {
-    roofs: "a ROOF is on a storey with nothing open to the sky",
-    coveredTerraces: "a ROOF OVER is on a terrace, or COVERS names one, and the storey above covers all of it"
+    roofs: "a roof is on a storey with nothing open to the sky",
+    coveredTerraces: "a roof is \"over\" a terrace, or \"covers\" names one, and the storey above covers all of it"
   },
   STAIR_NOT_CONNECTED: "a stair has no door or opening on one of the two storeys it joins",
   STAIR_WRONG_END: "on the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head: an opening in the side of a flight counts only beside its first or last tread",
   STAIR_TOO_STEEP: `a stair's flights give treads shallower than ${STAIR_MIN_GOING}mm for its rise (risers are at most 200mm)`,
   STAIR_TOO_NARROW: `a stair flight is narrower than ${STAIR_MIN_WIDTH}mm clear`,
-  UNSUPPORTED_ROOM: "an upper-storey room stands over no room of the storey below and is not marked OVERHANG=TRUE",
-  VOID_NOT_OVER_ROOM: "a VOID does not open onto a room of the storey below",
+  UNSUPPORTED_ROOM: "an upper-storey room stands over no room of the storey below and is not marked \"overhang\":true",
+  VOID_NOT_OVER_ROOM: "a void does not open onto a room of the storey below",
   BEARING_NOT_STACKED: "a bearing wall on an upper storey has no wall, and no columns, under it on the storey below",
-  WET_ROOM_NOT_STACKED: `an upstairs BATHROOM or WC has no BATHROOM, WC, KITCHEN, UTILITY or plumbed room within ${WET_STACK_REACH}mm below`,
+  WET_ROOM_NOT_STACKED: `an upstairs bathroom or WC has no bathroom, WC, kitchen, utility or plumbed room within ${WET_STACK_REACH}mm below`,
   COLUMN_NOT_STACKED: "a column on an upper storey has no column, bearing wall or outer wall under it on the storey below",
   COLUMN_IN_OPENING: "a column stands in a door, an opening or a window, or where its leaf swings",
   COLUMN_IN_STAIR: "a column stands in a stair",
   COLUMN_OUTSIDE: "a column stands outside every room and terrace",
-  FIREPLACE_NO_CHIMNEY: { fireplaces: "a FIREPLACE indoors has no CHIMNEY behind it for its flue to join, on its storey or rising from one below" },
+  FIREPLACE_NO_CHIMNEY: { fireplaces: "a fireplace indoors has no chimney behind it for its flue to join, on its storey or rising from one below" },
   SHAFT_IN_OPENING: { fireplaces: "a door, an opening or a window cuts a chimney or vent channel, on its own storey or one it rises through, or a leaf swings into one" },
   SHAFT_IN_STAIR: { fireplaces: "a chimney or vent channel rises through a stair" },
   CHIMNEY_STACK_TALL: { fireplaces: "a chimney leaves the roof so low beside a higher roof that its stack must stand more than 4.5 times its least width above the roof" },
-  OPTION_ALWAYS_PICKED: { options: "a PICK=ONE group of options has only one, so it is always picked" },
-  PLAN_WARNINGS: { buildings: "the plan a BUILDING takes has warnings of its own" },
-  INFER_MISMATCH: "a value written after INFER differs from what the compiler computes"
+  OPTION_ALWAYS_PICKED: { options: "a \"pick\":\"one\" group of options has only one, so it is always picked" },
+  PLAN_WARNINGS: { buildings: "the building a spot takes by its \"hash\" has warnings of its own" },
+  UNUSED_PLAN: { buildings: "a building of a plot's file is in no spot" },
+  INFER_MISMATCH: "a value written in \"inferred\" differs from what the compiler computes"
 };
 
 /** The checks that give advice, not warnings: a matter of judgement, which check --strict never fails on. */
@@ -789,8 +790,8 @@ export function coverageOf(plan: ResolvedPlan): CoverageEntry[] {
       { family: "plot", status: "ran" },
       empty.length === 0
         ? { family: "buildings", status: "ran" }
-        : { family: "buildings", status: empty.length === (plan.sockets ?? []).filter((socket) => socket.type === "BUILDING").length ? "skipped" : "partial", reason: `${listed(empty.map((socket) => socket.name))} ${empty.length > 1 ? "have" : "has"} no plan (HASH=, or plandl check --building ${empty[0]!.name}=file.plandl): ${empty.length > 1 ? "their" : "its"} SIZE and ENTRANCE stand in for the plan and its front door` },
-      (plan.paths ?? []).length > 0 ? { family: "paths", status: "ran" } : { family: "paths", status: "skipped", reason: "no PATH" }
+        : { family: "buildings", status: empty.length === (plan.sockets ?? []).filter((socket) => socket.type === "BUILDING").length ? "skipped" : "partial", reason: `${listed(empty.map((socket) => socket.name))} ${empty.length > 1 ? "have" : "has"} no plan ("hash", "building", or plandl check --building ${empty[0]!.name}=file.plandl.json): ${empty.length > 1 ? "their" : "its"} "size" and "entrance" stand in for the plan and its front door` },
+      (plan.paths ?? []).length > 0 ? { family: "paths", status: "ran" } : { family: "paths", status: "skipped", reason: "no path" }
     ];
   }
   const index = indexSpaces(plan);
@@ -827,7 +828,7 @@ export function coverageOf(plan: ResolvedPlan): CoverageEntry[] {
   coverage.push(bedrooms.length === 0
     ? { family: "home", status: "skipped", reason: "no BEDROOM: no checks of the home as a whole" }
     : !roots.some((room) => typeOf(room) === "KITCHEN")
-      ? { family: "home", status: "skipped", reason: "no KITCHEN, so not a whole home: no dining place, bathroom or main double bedroom checks" }
+      ? { family: "home", status: "skipped", reason: "no kitchen, so not a whole home: no dining place, bathroom or main double bedroom checks" }
       : bedrooms.length >= FAMILY_BEDROOMS && !dayRooms.some(furnished)
         ? { family: "home", status: "partial", reason: "the living room and kitchen have no furniture: no dining place check" }
         : { family: "home", status: "ran" });

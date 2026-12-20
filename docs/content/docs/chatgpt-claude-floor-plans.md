@@ -2,17 +2,17 @@
 title: How to get ChatGPT or Claude to draw a floor plan that works
 linkTitle: ChatGPT and Claude
 seoTitle: "ChatGPT floor plans: how to get one that works"
-description: "Chat models draw floor plans that look right but don't work. Ask ChatGPT or Claude for PlanDL text, check it with plandl check, then render it."
+description: "Chat models draw floor plans that look right but don't work. Ask ChatGPT or Claude for a PlanDL plan, check it with plandl check, then render it."
 weight: 3
 ---
 
-Ask ChatGPT or Claude for a floor plan and you get a picture or a list of rooms that looks right, but nothing has checked that every room has a door, that the furniture fits, or that the sizes add up. Ask for the plan as PlanDL text instead, run `plandl check` on it, and paste what it reports back to the model until it passes. Then render it: the drawing is made from a plan a program has checked.
+Ask ChatGPT or Claude for a floor plan and you get a picture or a list of rooms that looks right, but nothing has checked that every room has a door, that the furniture fits, or that the sizes add up. Ask for the plan as PlanDL instead, a small JSON format, run `plandl check` on it, and paste what it reports back to the model until it passes. Then render it: the drawing is made from a plan a program has checked.
 
 If you already have a plan from a chat, see [How to check a floor plan an AI made](../check-ai-floor-plans/).
 
 ## Why chat plans break
 
-A model can write a plan that reads well and still does not work. In our [agent review](../../blog/agent-review-0-2/), 11 agent runs wrote plans from the PlanDL specification alone. All 11 were valid, but **8 of the 11 had at least one defect an architect would redline**: a bedroom reached only through the kitchen, a kitchen with no window, a kitchen with a sink but no cooker or fridge, a sofa in the swing of two doors, front and bathroom doors that swing into each other. 6 of the 11 spent 19–23% of the floor on halls and corridors. The checker of that version saw none of it. It does now, and that is what makes the steps below work: the model writes text, and `plandl check` tells it, with numbers, what is wrong.
+A model can write a plan that reads well and still does not work. In our [agent review](../../blog/agent-review-0-2/), 11 agent runs wrote plans from the PlanDL specification alone. All 11 were valid, but **8 of the 11 had at least one defect an architect would redline**: a bedroom reached only through the kitchen, a kitchen with no window, a kitchen with a sink but no cooker or fridge, a sofa in the swing of two doors, front and bathroom doors that swing into each other. 6 of the 11 spent 19–23% of the floor on halls and corridors. The checker of that version saw none of it. It does now, and that is what makes the steps below work: the model writes the plan, and `plandl check` tells it, with numbers, what is wrong.
 
 You need [Node.js](https://nodejs.org/) 18 or newer for the commands. `npx -y` runs the [`plandl` package](https://www.npmjs.com/package/plandl) without installing it.
 
@@ -30,97 +30,112 @@ Paste it into the chat or attach the file. It is about 76 KB of plain text: the 
 
 ### 2. Ask for a plan
 
-Put your request after the specification, in the same message. Say what rooms you want and about how big, and ask for the PlanDL text only. This is the request we used, word for word, after the specification:
+Put your request after the specification, in the same message. Say what rooms you want and about how big, and ask for the plan's JSON only. This is the request we used after the specification, its last sentence brought up to date for PlanDL 1.0's JSON:
 
 ```text
-Using the PlanDL specification above, write a floor plan for a one-bedroom flat of about 45 m²: an entrance hall, a bathroom, a bedroom with a double bed, and a kitchen open to the living room. Reply with the PlanDL text only.
+Using the PlanDL specification above, write a floor plan for a one-bedroom flat of about 45 m²: an entrance hall, a bathroom, a bedroom with a double bed, and a kitchen open to the living room. Reply with the plan's JSON only.
 ```
 
-Save the answer as `flat.plandl`. If the model wraps it in a code block, save only the text between the `` ``` `` lines.
+Save the answer as `flat.plandl.json`. If the model wraps it in a code block, save only the text between the `` ``` `` lines.
 
 ### 3. Check it
 
 ```sh
-npx -y plandl check flat.plandl --strict
+npx -y plandl check flat.plandl.json --strict
 ```
 
-`check` lists every error and warning with its line, a code, and the numbers to change. `--strict` treats warnings as failures, so exit code `0` means the plan has neither. When it passes, `check` prints a table of the rooms with their sizes, areas and doors.
+`check` lists every error and warning with its line and column, a code, the [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901) of the object it is about, and the numbers to change. `--strict` treats warnings as failures, so exit code `0` means the plan has neither. When it passes, `check` prints a table of the rooms with their sizes, areas and doors.
 
 ### 4. Paste the diagnostics back
 
-If `check` reports anything, paste its output back into the same chat and ask for the whole corrected plan. Claude Haiku's first answer to the request above had one warning, so this was our second message:
+If `check` reports anything, paste its output back into the same chat and ask for the whole corrected plan. For a flat whose living room window runs into the kitchen's, the message reads:
 
 ```text
 plandl check --strict says:
 
-flat.plandl: valid, 1 warning
-flat.plandl:17:1: warning OPENINGS_OVERLAP The window on Living_RIGHT (OFFSET 1000mm) overlaps the window on Kitchen_RIGHT (OFFSET 800mm) by 1000mm.
+flat.plandl.json: valid, 1 warning, 1 piece of advice
+flat.plandl.json:33:7: warning OPENINGS_OVERLAP at /building:House/room:Kitchen/window:1: The window in Living (/building:House/room:Kitchen/window:1) overlaps the window in Living (/building:House/room:Living/window:1) by 1150mm. Move one of them.
+flat.plandl.json:14:5: advice BEDROOM_SMALL_FOR_BED at /building:House/room:Bedroom: Bedroom is small for a 1600mm bed: it has 10.15 m², and the UK's space standard asks 11.5 m² and 2.55m of a double bedroom (doubles of 10-11 m² are common elsewhere). To meet it, make it 390mm wider (3.29m across) or 470mm longer (3.97m), or make its bed a single: "width":"900mm" on /building:House/room:Bedroom/bed:1.
 
 (the room table that check prints followed here)
 
-Fix the plan and reply with the whole corrected PlanDL text only.
+Fix the plan and reply with the whole corrected JSON only.
 ```
 
-Haiku changed one line, moving the living room window along its wall from `OFFSET=1000mm` to `OFFSET=3500mm`, and the next check passed. Repeat steps 3 and 4 until `check` reports nothing.
+Claude Haiku's first answer to the request above had a warning like that one, two windows overlapping on the flat's right wall. Given the output, Haiku moved the living room window along its wall, from an offset of 1000mm to 3500mm, and the next check passed. Repeat steps 3 and 4 until `check --strict` passes: advice, a matter of judgement, never fails it.
 
-A long plan is slow to write out again for a change to one line. Ask for a [changeset](../changes/) instead, the change alone, which the specification describes: end the message with `Reply with a PlanDL changeset only: DELETE, REPLACE and APPEND lines.` Save the answer as `changes.txt` and apply it:
+A long plan is slow to write out again for a change to one value. Ask for a [JSON Merge Patch](../changes/) instead, the change alone, which the specification describes: end the message with `Reply with a JSON Merge Patch only: the part of the plan that changes, with null for what goes.` Save the answer as `patch.json` and apply it:
 
 ```sh
-npx -y plandl apply flat.plandl changes.txt --write
+npx -y plandl apply flat.plandl.json patch.json --write
 ```
 
-`apply` refuses a change that leaves the plan with errors, and says why; `npx -y plandl check flat.plandl --changes changes.txt` shows what the changed plan would report before you keep it. Or paste the plan into the playground on the [plandl.org front page](../../#try-plandl), then paste the changeset into it too: the playground applies it to the whole plan.
+`apply` refuses a change that leaves the plan with errors, and says why; `npx -y plandl check flat.plandl.json --changes patch.json` shows what the changed plan would report before you keep it.
 
 ### 5. Render it and look
 
 ```sh
-npx -y plandl png flat.plandl
+npx -y plandl png flat.plandl.json
 ```
 
-This writes `flat.png` beside the plan. `npx -y plandl compile flat.plandl -o flat.svg` writes SVG instead. Add `--clearances` to shade the floor that furniture, doors and windows need, which is what the warnings measure.
+This writes `flat.png` beside the plan. `npx -y plandl compile flat.plandl.json -o flat.svg` writes SVG instead. Add `--clearances` to shade the floor that furniture, doors and windows need, which is what the warnings measure.
 
 Look at the drawing before you use the plan. `check` tells you whether the plan works as a home, not whether it is the home you wanted: Haiku's plan passed, but its bedroom opens off the living room instead of the hall.
 
-To edit the plan in a browser, paste it into the editor on the [plandl.org front page](../../#try-plandl), or run `npx -y plandl publish flat.plandl`, which stores it on [plandl.com](https://plandl.com/) and prints an editor link. Anyone with that link can read the plan.
+To edit the plan in a browser, paste it into the editor on the [plandl.org front page](../../#try-plandl), or run `npx -y plandl publish flat.plandl.json`, which stores it on [plandl.com](https://plandl.com/) and prints an editor link. Anyone with that link can read the plan.
 
 ## The result
 
-Claude Sonnet's first answer to the same request passed `check --strict` with no errors and no warnings. This is that plan, unedited, drawn by the same renderer the CLI uses:
+Claude Sonnet's first answer to the same request passed `check --strict` with no errors and no warnings. This is that plan, drawn by the same renderer the CLI uses. The model wrote it in the line syntax PlanDL had before 1.0; shown here in JSON, it is the same plan, unedited:
 
 {{< plandl-view name="chat-flat" source=true alt="The one-bedroom flat Claude Sonnet wrote: a bedroom with a double bed and a bathroom with a shower on the left, a narrow hall from the front door between the bathroom and the living room, and an open kitchen along the top of the living room" >}}
 
-```plandl
-VERSION 1.0
-GRID LINES_X=[2.4m,3.6m,7.5m] LINES_Y=[3m,6m]
-
-ROOM NAME=Bathroom TYPE=BATHROOM X=[0,1] Y=[0,1]
-ROOM NAME=Hall TYPE=CIRCULATION X=[1,2] Y=[0,1]
-ROOM NAME=Bedroom TYPE=BEDROOM X=[0,2] Y=[1,2]
-ROOM NAME=Living TYPE=LIVING X=[2,3] Y=[0,1] MERGE=[Kitchen]
-ROOM NAME=Kitchen TYPE=KITCHEN X=[2,3] Y=[1,2]
-
-DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=900mm AT=CENTER
-DOOR BETWEEN=[Hall,Bathroom] WIDTH=800mm AT=START
-DOOR BETWEEN=[Hall,Bedroom] WIDTH=800mm AT=CENTER
-OPENING BETWEEN=[Hall,Living] WIDTH=900mm AT=END
-
-WINDOW WALL=Bedroom_LEFT OFFSET=0.8m WIDTH=1.4m
-WINDOW WALL=Living_RIGHT OFFSET=0.8m WIDTH=1.4m
-WINDOW WALL=Kitchen_RIGHT OFFSET=0.8m WIDTH=1.2m
-
-BED WALL=Bedroom_TOP OFFSET=0.95m WIDTH=1.6m NIGHTSTANDS=BOTH
-
-SHOWER WALL=Bathroom_TOP OFFSET=0mm WIDTH=900mm
-SINK WALL=Bathroom_TOP OFFSET=1.2m WIDTH=600mm
-TOILET WALL=Bathroom_LEFT OFFSET=0.4m WIDTH=500mm
-
-FRIDGE WALL=Kitchen_TOP OFFSET=0mm WIDTH=600mm
-CABINET WALL=Kitchen_TOP OFFSET=600mm WIDTH=600mm
-SINK WALL=Kitchen_TOP OFFSET=1200mm WIDTH=900mm
-OVEN WALL=Kitchen_TOP OFFSET=2100mm WIDTH=600mm
-CABINET WALL=Kitchen_TOP OFFSET=2700mm WIDTH=600mm
-
-SOFA WALL=Living_BOTTOM OFFSET=0.9m WIDTH=2.2m
+```json
+{
+  "version":"1.0",
+  "building:House":{
+    "grid":{"lines_x":["2.4m","3.6m","7.5m"],"lines_y":["3m","6m"]},
+    "room:Bathroom":{
+      "type":"bathroom",
+      "x":[0,1],
+      "y":[0,1],
+      "shower:1":{"wall":"top","offset":"0mm","width":"900mm"},
+      "sink:1":{"wall":"top","offset":"1.2m","width":"600mm"},
+      "toilet:1":{"wall":"left","offset":"0.4m","width":"500mm"}
+    },
+    "room:Hall":{"type":"circulation","x":[1,2],"y":[0,1]},
+    "room:Bedroom":{
+      "type":"bedroom",
+      "x":[0,2],
+      "y":[1,2],
+      "window:1":{"wall":"left","offset":"0.8m","width":"1.4m"},
+      "bed:1":{"wall":"top","offset":"0.95m","width":"1.6m","nightstands":"both"}
+    },
+    "room:Living":{
+      "type":"living",
+      "x":[2,3],
+      "y":[0,1],
+      "merge":["Kitchen"],
+      "window:1":{"wall":"right","offset":"0.8m","width":"1.4m"},
+      "sofa:1":{"wall":"bottom","offset":"0.9m","width":"2.2m"}
+    },
+    "room:Kitchen":{
+      "type":"kitchen",
+      "x":[2,3],
+      "y":[1,2],
+      "window:1":{"wall":"right","offset":"0.8m","width":"1.2m"},
+      "fridge:1":{"wall":"top","offset":"0mm","width":"600mm"},
+      "cabinet:1":{"wall":"top","offset":"600mm","width":"600mm"},
+      "sink:1":{"wall":"top","offset":"1200mm","width":"900mm"},
+      "oven:1":{"wall":"top","offset":"2100mm","width":"600mm"},
+      "cabinet:2":{"wall":"top","offset":"2700mm","width":"600mm"}
+    },
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"900mm","at":"center"},
+    "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":"800mm","at":"start"},
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":"800mm","at":"center"},
+    "opening:Hall-Living":{"between":["Hall","Living"],"width":"900mm","at":"end"}
+  }
+}
 ```
 
 `check` measures 42.43 m² of floor, 8% of it hall.
@@ -134,7 +149,7 @@ SOFA WALL=Living_BOTTOM OFFSET=0.9m WIDTH=2.2m
 | [An agent designs a house](../../blog/agents/), a 110 m² family house | Claude Opus 5.5 in Claude Code | 1 error, then 3 warnings | 2 |
 | [Agent review of PlanDL 0.2](../../blog/agent-review-0-2/), six briefs | 11 agent runs | 8 of 11 valid at once, all 11 within four checks | 8 of 11 still had defects the checker of 0.2 could not see |
 
-The two chat runs went through `claude -p` with every tool turned off, so the model could only answer in text, as it does in a chat. Each request ran once, so read these as examples, not a benchmark. We did not run ChatGPT for this page. The steps do not depend on the model: the specification goes in as text and the plan comes back as text, so they are the same in ChatGPT, Claude, Gemini or any other chat model.
+The two chat runs went through `claude -p` with every tool turned off, before PlanDL moved to JSON, so the model could only answer in text, as it does in a chat. Each request ran once, so read these as examples, not a benchmark. We did not run ChatGPT for this page. The steps do not depend on the model: the specification goes in as text and the plan comes back as JSON, so they are the same in ChatGPT, Claude, Gemini or any other chat model.
 
 ## With a coding agent
 

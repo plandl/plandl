@@ -1,0 +1,34 @@
+{{- /*
+  The tabs of a plan's Source panel (plandl-view.html) and of a tutorial step (plandl-step.html), for Hextra's tabs
+  partial. Returns the slice of tabs.
+  Context: dict "name" (path under static/examples, without .plandl.json) and, for a step, "changes" (true): a Changes
+  tab first, <name>.patch.tree.html, the JSON Merge Patch that makes this step of the one before.
+  Every file is written by scripts/generate-site.mjs:
+  - Source: <name>.tree.html, the file as a collapsible tree that keeps its keys' order (scripts/plan-tree.mjs), under
+    a bar with Copy, which copies the file's exact text (the figure's data-source), and Expand all / Collapse all,
+    which assets/js/plandl-source.js shows and runs;
+  - Inferred: <name>.inferred.tree.html, the same tree of the plan as plandl infer writes it, with Expand all;
+  - Check: <name>.check.html, what plandl check reports, each diagnostic with its line:column and JSON Pointer, which
+    opens the Source tree at what it is about.
+  The HTML is on one line, so Hextra's markdownify leaves it as it is.
+*/ -}}
+{{- $base := printf "static/examples/%s" .name -}}
+{{- $read := dict -}}
+{{- range $file := slice "tree.html" "inferred.tree.html" "check.html" -}}
+  {{- $text := readFile (printf "%s.%s" $base $file) -}}
+  {{- if not $text -}}{{- errorf "plandl-source-tabs: %s.%s was not generated; run npm run site:generate" $base $file -}}{{- end -}}
+  {{- $read = merge $read (dict $file $text) -}}
+{{- end -}}
+{{- $expand := `<button type="button" class="plandl-source-expand" aria-pressed="false">Expand all</button>` -}}
+{{- $bar := printf `<div class="plandl-source-bar" data-plan="%s" hidden><button type="button" class="plandl-source-copy" title="Copy the plan's JSON as the file has it">Copy</button>%s</div>` .name $expand -}}
+{{- $inferredBar := printf `<div class="plandl-source-bar" hidden>%s</div>` $expand -}}
+{{- $tabs := slice -}}
+{{- if .changes -}}
+  {{- $patch := readFile (printf "%s.patch.tree.html" $base) -}}
+  {{- if not $patch -}}{{- errorf "plandl-source-tabs: %s.patch.tree.html was not generated; run npm run site:generate" $base -}}{{- end -}}
+  {{- $tabs = $tabs | append (dict "id" (len $tabs) "name" "Changes" "content" (printf `<div class="plandl-source plandl-source-changes">%s</div>` (chomp $patch))) -}}
+{{- end -}}
+{{- $tabs = $tabs | append (dict "id" (len $tabs) "name" "Source" "content" (printf `<div class="plandl-source plandl-source-file" data-source-tree>%s%s</div>` $bar (chomp (index $read "tree.html")))) -}}
+{{- $tabs = $tabs | append (dict "id" (len $tabs) "name" "Inferred" "content" (printf `<div class="plandl-source plandl-source-inferred">%s%s</div>` $inferredBar (chomp (index $read "inferred.tree.html")))) -}}
+{{- $tabs = $tabs | append (dict "id" (len $tabs) "name" "Check" "content" (printf `<div class="plandl-source plandl-source-check">%s</div>` (chomp (index $read "check.html")))) -}}
+{{- return $tabs -}}

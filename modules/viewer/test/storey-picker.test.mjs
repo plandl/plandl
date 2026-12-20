@@ -3,19 +3,20 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { planFinder } from "@plandl/cli";
-import { parsePlan, placementOptions } from "@plandl/core/internal";
+import { parseLines, placementOptions } from "@plandl/core/internal";
 import { resolvePlan } from "@plandl/core/internal";
+import { buildingOf, parseAny, resolveAny } from "../../core/test/plans.mjs";
 
 const { storeyChoices, storeyIndex } = await import("../dist/storey-picker.js");
 
 async function load(file) {
-  const parsed = parsePlan(readFileSync(file, "utf8"));
+  const parsed = parseAny(readFileSync(file, "utf8"));
   const finder = await planFinder(file, parsed.document, { offline: true });
   return resolvePlan(parsed.document, parsed.diagnostics, finder ? placementOptions(finder) : undefined);
 }
 
 test("a house: its own storeys, by name", async () => {
-  const plan = await load("examples/two-storey.plandl");
+  const plan = await load("examples/two-storey.plandl.json");
   const choices = storeyChoices(plan);
   assert.deepEqual(choices.map((choice) => choice.value), plan.storeys.map((storey) => storey.name));
   assert.equal(storeyIndex(plan, plan.storeys[1].name), 1);
@@ -25,18 +26,18 @@ test("a house: its own storeys, by name", async () => {
 });
 
 test("a plan without storeys offers none", async () => {
-  assert.deepEqual(storeyChoices(await load("examples/site-three-houses/carport-house.plandl")), []);
+  assert.deepEqual(storeyChoices(await load("examples/site-three-houses/carport-house.plandl.json")), []);
 });
 
 test("a site: a level for each storey of its tallest house, named as its houses name them", async () => {
-  const plan = await load("examples/site-three-houses.plandl");
+  const plan = await load("examples/site-three-houses.plandl.json");
   assert.deepEqual(storeyChoices(plan), [{ value: "0", label: "Ground floor" }, { value: "1", label: "First floor" }]);
   assert.equal(storeyIndex(plan, "1"), 1);
   assert.equal(storeyIndex(plan, "2"), undefined);
 });
 
 test("a site whose houses name their storeys differently: Ground floor, First floor and so on", async () => {
-  const plan = await load("examples/site-three-houses.plandl");
+  const plan = await load("examples/site-three-houses.plandl.json");
   const house = plan.plans.find((placement) => placement.plan.storeys);
   const other = { ...house, name: "Other", plan: { ...house.plan, storeys: house.plan.storeys.map((storey, index) => ({ ...storey, label: `Level ${index}` })) } };
   const site = { ...plan, plans: [...plan.plans, other] };

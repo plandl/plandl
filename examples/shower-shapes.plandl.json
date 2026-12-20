@@ -1,0 +1,100 @@
+{
+  "version":"1.0",
+  "building:House":{
+    "note":"Six shower rooms on either side of a deck, like beach cabins, one shower shape each: a plain tray, a quadrant and an offset quadrant along the top; a pentagon, a corner shower with sliding doors and a walk-in along the bottom. Every room also has a toilet and a basin, and passes check with every clearance kept.",
+    "grid":{"lines_x":["2.2m","4.4m","6.6m"],"lines_y":["2.4m","4.2m","6.6m"]},
+    "room:Tray":{
+      "type":"bathroom",
+      "x":[0,1],
+      "y":[2,3],
+      "shower:1":{
+        "note":"A plain tray: a door along its whole front, so it keeps a 700mm strip across that front.",
+        "wall":"top",
+        "offset":"0mm",
+        "width":"900mm",
+        "depth":"900mm"
+      },
+      "toilet:1":{"wall":"top","offset":"1350mm","width":"520mm","depth":"600mm"},
+      "sink:1":{"wall":"left","offset":"100mm","width":"600mm","depth":"450mm"}
+    },
+    "room:Quadrant":{
+      "type":"bathroom",
+      "x":[1,2],
+      "y":[2,3],
+      "shower:1":{
+        "note":"A quadrant: a curved door across the corner, entered on the diagonal; it keeps a 700 x 700mm square in front of it.",
+        "wall":"top",
+        "offset":"0mm",
+        "width":"900mm",
+        "quadrant":"start"
+      },
+      "toilet:1":{"wall":"top","offset":"1350mm","width":"520mm","depth":"600mm"},
+      "sink:1":{"wall":"left","offset":"100mm","width":"600mm","depth":"450mm"}
+    },
+    "room:Offset":{
+      "type":"bathroom",
+      "x":[2,3],
+      "y":[2,3],
+      "shower:1":{
+        "note":"An offset quadrant: longer along the wall than it is deep, for a narrow room.",
+        "wall":"top",
+        "offset":"0mm",
+        "width":"1200mm",
+        "depth":"800mm",
+        "quadrant":"start"
+      },
+      "toilet:1":{"wall":"top","offset":"1450mm","width":"520mm","depth":"600mm"},
+      "sink:1":{"wall":"left","offset":"100mm","width":"600mm","depth":"450mm"}
+    },
+    "room:Pentagon":{
+      "type":"bathroom",
+      "x":[0,1],
+      "y":[0,1],
+      "shower:1":{
+        "note":"The bottom row is entered from the deck above it, so each shower stands in the bottom-left corner. A pentagon: a straight door on the diagonal.",
+        "wall":"bottom",
+        "offset":"0mm",
+        "width":"900mm",
+        "pentagon":"start"
+      },
+      "toilet:1":{"wall":"bottom","offset":"1350mm","width":"520mm","depth":"600mm"},
+      "sink:1":{"wall":"left","offset":"1600mm","width":"600mm","depth":"450mm"}
+    },
+    "room:Corner":{
+      "type":"bathroom",
+      "x":[1,2],
+      "y":[0,1],
+      "shower:1":{
+        "note":"A corner shower: two sliding doors that meet at the outer corner.",
+        "wall":"bottom",
+        "offset":"0mm",
+        "width":"900mm",
+        "corner":"start"
+      },
+      "toilet:1":{"wall":"bottom","offset":"1350mm","width":"520mm","depth":"600mm"},
+      "sink:1":{"wall":"left","offset":"1600mm","width":"600mm","depth":"450mm"}
+    },
+    "room:WalkIn":{
+      "type":"bathroom",
+      "x":[2,3],
+      "y":[0,1],
+      "shower:1":{
+        "note":"A walk-in: a fixed screen along its front and an open end at the start, \"walk_in\":\"start\", so its clear floor is only at that end.",
+        "wall":"bottom",
+        "offset":"0mm",
+        "width":"1200mm",
+        "depth":"900mm",
+        "walk_in":"start"
+      },
+      "toilet:1":{"wall":"bottom","offset":"1440mm","width":"520mm","depth":"600mm"},
+      "sink:1":{"wall":"top","offset":"100mm","width":"600mm","depth":"450mm"}
+    },
+    "terrace:Deck":{"x":[0,3],"y":[1,2]},
+    "door:Deck-Tray":{"between":["Deck","Tray"],"width":"700mm","at":"end"},
+    "door:Deck-Quadrant":{"between":["Deck","Quadrant"],"width":"700mm","at":"end"},
+    "door:Deck-Offset":{"between":["Deck","Offset"],"width":"700mm","at":"end"},
+    "door:Deck-Pentagon":{"between":["Deck","Pentagon"],"width":"700mm","at":"end"},
+    "door:Deck-Corner":{"between":["Deck","Corner"],"width":"700mm","at":"end"},
+    "door:Deck-WalkIn":{"between":["Deck","WalkIn"],"width":"700mm","at":"end"}
+  }
+}

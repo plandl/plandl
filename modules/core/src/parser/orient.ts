@@ -4,7 +4,7 @@ import { planFor, selectionsValid } from "../options.js";
 import { resolvePlan } from "../resolve.js";
 import { findLine, lineLabel } from "../gridlines.js";
 import type { Definition, GridLineRef, HalfCorner, ResolvedPlan, WallName, WallSide } from "../types.js";
-import { parsePlan } from "./parser.js";
+import { parseLines } from "./parser.js";
 
 // Turns a plan to suit its site by rewriting its source, so the wall named _TOP is always the one drawn at the top.
 // The plan is mirrored left to right first (when asked), then turned clockwise by quarter turns. Every grid line,
@@ -327,7 +327,7 @@ export function orientPlacedSource(source: string, quarterTurns: number, mirror:
 function orient(source: string, quarterTurns: number, mirror: boolean): string | undefined {
   const steps = stepsFor(quarterTurns, mirror);
   if (steps.length === 0) return source;
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   if (parsed.document.plot) {
     // A plot has no grid: its corners are where the land's are, and north is where its surveyor drew it.
     throw new Error("a plot spec cannot be turned or mirrored: its corners are the land's, measured on the ground. Turn its buildings with ROTATE and MIRROR on their BUILDING lines instead.");

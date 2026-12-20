@@ -1,9 +1,30 @@
 import { countAdvice, issuesOf, resolvePlan } from "@plandl/core/internal";
-import { applyChanges, highlightPlandl, isChangeset, orientSource, parsePlan } from "@plandl/core/internal";
+import { applyPatch, highlightPlandl, isObject, orientPlan, parsePlan, readJson } from "@plandl/core/internal";
 import { parseGridLabels, renderSvg } from "@plandl/svg";
-import type { Diagnostic, PlanDocument, ResolvedPlan } from "@plandl/core/internal";
-import { connectOptionsMenu, connectUnitsButtons, createControls, gridPreference, isDefaultSelection, issuesPreference, onUnitsChange, PlanStage, planControls, selectionFor, setGridPreference, setIssuesPreference, showUnits, syncStoreyPicker, toggledSelection, unitsPreference } from "@plandl/viewer/internal";
+import type { Diagnostic, PlanChange, PlanDocument, ResolvedPlan } from "@plandl/core/internal";
+import { connectOptionsMenu, connectUnitsButtons, createControls, elementAt, gridPreference, isDefaultSelection, issuesPreference, jsonValueRange, onUnitsChange, PlanStage, planControls, selectionFor, setGridPreference, setIssuesPreference, showUnits, syncStoreyPicker, toggledSelection, unitsPreference } from "@plandl/viewer/internal";
 import { IssueList } from "./issue-list.js";
+
+// The playground on plandl.org's front page: a plan's JSON in an editor, highlighted as it is typed, drawn beside it
+// with the viewers' controls, and checked as plandl check checks it. Pasting a JSON Merge Patch changes the whole plan;
+// pressing a room, a door or a piece of furniture on the drawing selects its object in the editor.
+
+/**
+ * A pasted text that is a JSON Merge Patch to the plan, rather than text to put where the cursor is: a JSON object
+ * without "version", which a whole plan starts with. Pasted over the whole text, it is the new text instead.
+ */
+function isPatch(text: string): boolean {
+  if (!/^\s*\{/.test(text)) return false;
+  const read = readJson(text);
+  return isObject(read.json) && read.diagnostics.length === 0 && !("version" in read.json);
+}
+
+/** What a patch did, in a few words: "1 added, 1 removed, 2 changed". */
+function changeSummary(changes: readonly PlanChange[]): string {
+  const count = (change: PlanChange["change"]): number => changes.filter((entry) => entry.change === change).length;
+  const parts = (["added", "removed", "changed"] as const).filter((change) => count(change) > 0).map((change) => `${count(change)} ${change}`);
+  return parts.length > 0 ? parts.join(", ") : "nothing changed";
+}
 
 const editor = document.querySelector<HTMLTextAreaElement>("#plandl-editor");
 const preview = document.querySelector<HTMLDivElement>("#plandl-preview");
@@ -25,10 +46,12 @@ const gridLabels = parseGridLabels(preview?.dataset.gridLabels) ?? "dimensions";
 if (editor && preview && status && diagnostics) {
   let scheduled = false;
   // Repaint the highlight at once on every edit, not on the next frame, so new text never shows unhighlighted. A last
-  // empty line still needs its height, so a source ending in a line break gets a space after it.
-  const paint = (): void => {
+  // empty line still needs its height, so a source ending in a line break gets a space after it. `anchor` marks an
+  // offset in it, to scroll to.
+  const paint = (anchor?: number): void => {
     if (!highlight) return;
-    highlight.innerHTML = highlightPlandl(editor.value.endsWith("\n") ? `${editor.value} ` : editor.value);
+    const text = editor.value.endsWith("\n") ? `${editor.value} ` : editor.value;
+    highlight.innerHTML = anchor === undefined ? highlightPlandl(text) : `${highlightPlandl(text.slice(0, anchor))}<span class="plandl-editor-anchor"></span>${highlightPlandl(text.slice(anchor))}`;
   };
   if (highlight) {
     paint();
@@ -44,16 +67,16 @@ if (editor && preview && status && diagnostics) {
     controls.storeySelect.value = storey;
     update();
   });
-  // Rotate turns the plan a quarter turn clockwise and Mirror flips it left to right by rewriting the source in the
-  // editor, so the wall named _TOP is always the one drawn at the top. A plan with errors is left as it is.
+  // Rotate turns the plan a quarter turn clockwise and Mirror flips it left to right by rewriting its JSON in the
+  // editor (orientPlan), so the wall named top is always the one drawn at the top. A plan with errors is left as it is.
   const turn = (quarterTurns: number, mirror: boolean): void => {
     const parsed = parsePlan(editor.value);
-    if (resolvePlan(parsed.document, parsed.diagnostics).diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
+    const turned = resolvePlan(parsed.document, parsed.diagnostics).diagnostics.some((diagnostic) => diagnostic.severity === "error") ? undefined : orientPlan(editor.value, quarterTurns, mirror);
+    if (turned === undefined) {
       status.textContent = "Fix the issues first: only a valid plan can be turned.";
       status.dataset.state = "error";
       return;
     }
-    const turned = orientSource(editor.value, quarterTurns, mirror);
     if (turned === editor.value) return;
     replaceText(turned);
   };
@@ -71,28 +94,58 @@ if (editor && preview && status && diagnostics) {
     update();
     if (full && back instanceof HTMLElement) back.focus({ preventScroll: true });
   };
-  // Pasting a changeset (DELETE, REPLACE and APPEND lines, as an agent writes them) applies it to the whole plan,
-  // instead of putting its lines where the cursor is. A changeset that does not apply changes nothing and says why.
+  // Pasting a JSON Merge Patch (the part of the plan that changes, null to delete, as an agent writes a change)
+  // applies it to the whole plan, instead of putting it where the cursor is. One that does not apply changes nothing
+  // and says why.
   editor.addEventListener("paste", (event) => {
     const pasted = event.clipboardData?.getData("text/plain") ?? "";
-    if (!isChangeset(pasted)) return;
+    const whole = editor.selectionStart === 0 && editor.selectionEnd === editor.value.length;
+    if (whole || editor.value.trim() === "" || !isPatch(pasted)) return;
     event.preventDefault();
-    const result = applyChanges(editor.value, pasted);
+    const result = applyPatch(editor.value, pasted);
     if (result.source === undefined) {
       const first = result.diagnostics.find((diagnostic) => diagnostic.severity === "error");
-      status.textContent = `The pasted changes were not applied${first ? `: line ${first.location?.line ?? 1} of them: ${first.message}` : "."}`;
+      status.textContent = `The pasted patch was not applied${first ? `: ${first.location ? `line ${first.location.line}: ` : ""}${first.message}` : "."}`;
       status.dataset.state = "error";
       return;
     }
-    const removed = result.removed.length;
-    const added = result.added.length;
-    note = `Changes applied: ${removed} ${removed === 1 ? "line" : "lines"} removed, ${added} added`;
+    note = `Patch applied: ${changeSummary(result.changes)}`;
     replaceText(result.source);
+  });
+
+  // Pressing a room, a door, a window or a piece of furniture on the drawing selects its object in the editor: the
+  // compiler's line it was read as gives its JSON Pointer, and that where it starts. A press that moved the drawing,
+  // or one on a warning's mark, is not one; nor is one while the drawing is of an older text than the editor's.
+  let pressedAt: { x: number; y: number } | undefined;
+  stage?.drawing.addEventListener("pointerdown", (event) => {
+    pressedAt = { x: event.clientX, y: event.clientY };
+  });
+  stage?.drawing.addEventListener("click", (event) => {
+    const moved = !pressedAt || Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > 4;
+    pressedAt = undefined;
+    if (moved || !drawn || drawn.source !== editor.value || (event.target instanceof Element && event.target.closest(".plandl-issues"))) return;
+    const map = drawn.document.json;
+    const at = stage.pointAt(event.clientX, event.clientY);
+    const picked = at && elementAt(drawn.plan, at.point, at.storey);
+    const pointer = picked && map ? map.pointers[picked.location.line - 1] : undefined;
+    const position = pointer === undefined ? undefined : map?.positions.get(pointer);
+    const range = position && jsonValueRange(editor.value, position.line, position.column);
+    if (!range) return;
+    editor.focus({ preventScroll: true });
+    editor.setSelectionRange(range[0], range[1]);
+    // The frame scrolls, not the textarea: bring the object's first line a third of the way down it.
+    const frame = editor.parentElement;
+    paint(range[0]);
+    const anchor = highlight?.querySelector(".plandl-editor-anchor");
+    if (frame && anchor) frame.scrollTop += anchor.getBoundingClientRect().top - frame.getBoundingClientRect().top - frame.clientHeight / 3;
+    paint();
   });
 
   // The options the reader picked in the Options menu, or undefined for the plan's defaults; and the plan as last drawn.
   let wanted: string[] | undefined;
   let shown: { document: PlanDocument; plan: ResolvedPlan } | undefined;
+  // The plan drawn, and the text it was drawn from: with errors, the drawing is of the last valid text.
+  let drawn: { source: string; document: PlanDocument; plan: ResolvedPlan } | undefined;
   const optionsMenu = controls ? connectOptionsMenu(controls, () => shown?.plan, (option) => {
     if (!shown?.plan.options) return;
     wanted = toggledSelection(shown.document, shown.plan.options.picked, option);
@@ -134,6 +187,7 @@ if (editor && preview && status && diagnostics) {
     const marked = controls?.issues?.checked ?? true;
     (stage?.drawing ?? preview).innerHTML = renderSvg(plan, { ...(marked ? { issues: warnings } : {}), grid: controls?.grid.checked ?? true, gridLabels, clearances: controls?.clearances.checked ?? false, labels: controls?.labels.checked ?? true, storey, keepGridSpace: true, units, ...stage?.svgOptions(plan) });
     stage?.show(plan, storey);
+    drawn = { source: editor.value, document: parsed.document, plan };
     const storeys = plan.storeys && plan.storeys.length > 1 ? `${plan.storeys.length} storeys · ` : "";
     const advised = adviceCount > 0 ? ` · ${countAdvice(adviceCount)}` : "";
     status.textContent = `Valid · ${storeys}${plan.rooms.length} rooms · ${warningCount === 0 ? "no warnings" : `${warningCount} ${warningCount === 1 ? "warning" : "warnings"}`}${advised}`;

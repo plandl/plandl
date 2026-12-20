@@ -29,6 +29,8 @@ const columns = (ground, upper, stair = "STAIR NAME=Stair X=[0,2] Y=[2,3] UP=RIG
 /** Warnings with no single place. */
 export const UNPLACED = {
   MISSING_VERSION: room("").replace("VERSION 1.0\n", ""),
+  // A building's plan written in the plot spec that no BUILDING places.
+  UNUSED_PLAN: lot(...front, "PLAN NAME=Spare", "GRID LINES_X=[3m] LINES_Y=[3m]", "ROOM NAME=Store TYPE=STORAGE X=[0,1] Y=[0,1]", "DOOR BETWEEN=[OUTSIDE,Store] SIDE=BOTTOM WIDTH=900mm"),
   NO_ENTRANCE: room("").replace(/DOOR.*\n/, ""),
   CIRCULATION_SHARE: room("CIRCULATION"),
   // The storey above covers a whole storey, and a storey no stair comes to.

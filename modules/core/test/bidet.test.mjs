@@ -16,7 +16,7 @@ import {
   highlightPlandl,
   inferSource,
   orientSource,
-  parsePlan,
+  parseLines,
   PLANDL_CORE,
   PLANDL_GUIDE,
   resolvePlan,
@@ -45,7 +45,7 @@ const BOXED = `${HUNG} BOXED=TRUE`;
 const TOILET = "TOILET WALL=Bath_TOP OFFSET=2.2m WIDTH=500mm";
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 
@@ -86,7 +86,7 @@ test("BIDET stands on the floor, 570mm deep, and TYPE=WALL_HUNG hangs it on its 
 test("plandl infer writes each kind's own depth and keeps its TYPE", () => {
   for (const [type, depth] of [["", 570], [" TYPE=WALL_HUNG", 540], [" TYPE=WALL_HUNG BOXED=TRUE", 690]]) {
     const source = bathroom(`${BIDET}${type}`);
-    const parsed = parsePlan(source);
+    const parsed = parseLines(source);
     assert.match(inferSource(source, parsed.document, resolvePlan(parsed.document, parsed.diagnostics)), new RegExp(`^BIDET WALL=Bath_TOP OFFSET=1\\.5m WIDTH=360mm${type} INFER DEPTH=${depth}mm$`, "m"));
   }
 });
@@ -124,10 +124,10 @@ test("BOXED takes TRUE or FALSE, and only a wall-hung bidet has a box", () => {
 });
 
 test("the highlighter marks BIDET as furniture", () => {
-  assert.match(highlightPlandl(BIDET), /^<span class="kt">BIDET<\/span>/);
-  // Its TYPE is coloured as a toilet's is.
-  const value = (line, word) => new RegExp(`<span class="(\\w+)">${word}</span>`).exec(highlightPlandl(line))?.[1];
-  for (const type of BIDET_TYPES) assert.equal(value(`${BIDET} TYPE=${type}`, type), value(`${TOILET} TYPE=SQUAT`, "SQUAT"));
+  assert.match(highlightPlandl('"bidet:1":{}'), /^<span class="p">"<\/span><span class="kt">bidet<\/span>/);
+  // Its type is coloured as a toilet's is.
+  const value = (json, word) => new RegExp(`<span class="(\\w+)">"${word}"</span>`).exec(highlightPlandl(json))?.[1];
+  for (const type of BIDET_TYPES) assert.equal(value(`"bidet:1":{"type":"${type.toLowerCase()}"}`, type.toLowerCase()), value('"toilet:1":{"type":"squat"}', "squat"));
 });
 
 test("their sizes are the makers': 360mm wide, 570 or 540mm deep, the rim 400mm up, the hung one 100mm clear of the floor", () => {
@@ -259,13 +259,13 @@ test("turned and mirrored plans keep it on its wall, at its size and as clear", 
 });
 
 test("BIDET is in the spec's core, its furniture section, the clearances and the sources", () => {
-  assert.match(PLANDL_CORE, /TOILET, BIDET, SHOWER/);
+  assert.match(PLANDL_CORE, /toilet, bidet, shower/);
   assert.ok(new TextEncoder().encode(PLANDL_CORE).length <= 15000);
-  assert.match(PLANDL_CORE, /^BIDET \.\.\. \[TYPE=FLOOR_STANDING\|WALL_HUNG \[BOXED=TRUE\]\]$/m);
-  assert.match(specSection("furniture").text, /^- BIDET is a ceramic bidet on its own foot/m);
+  assert.match(PLANDL_CORE, /^"bidet:<n>" \.\.\. "type"\?:"floor_standing\|wall_hung","boxed"\?:true$/m);
+  assert.match(specSection("furniture").text, /^- A bidet is a ceramic bidet on its own foot/m);
   assert.match(specSection("furniture").text, /unless written, is 570mm, or 540mm for a wall-hung one/);
-  assert.match(specSection("furniture").text, /least 220mm from a side wall and from the TOILET, basin or bath beside it/);
-  assert.match(specSection("clearances").text, /BIDET +600mm +in front and beside it, 800mm wide/);
+  assert.match(specSection("furniture").text, /least 220mm from a side wall and from the toilet, basin or bath beside it/);
+  assert.match(specSection("clearances").text, /bidet +600mm +in front and beside it, 800mm wide/);
   assert.match(PLANDL_GUIDE, /^- Bidets: .*A floor-standing one .*Duravit.*A wall-hung one .*Duravit.*NKBA/m);
 });
 

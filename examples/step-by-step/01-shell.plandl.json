@@ -1,0 +1,7 @@
+{
+  "version":"1.0",
+  "building:House":{
+    "grid":{"lines_x":["9m"],"lines_y":["6m"]},
+    "room:Living":{"type":"living","x":[0,1],"y":[0,1]}
+  }
+}

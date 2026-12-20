@@ -2,7 +2,7 @@
 // without HINGE it is hung so, and a HINGE written the other way is DOOR_HINGE_SIDE.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan, resolvePlan } from "@plandl/core/internal";
+import { parseLines, resolvePlan } from "@plandl/core/internal";
 
 // A bedroom over a living room, its ensuite to the right; the bedroom's door is on its BOTTOM wall, 3.9m long inside.
 const plan = (door, ...lines) => ["VERSION 1.0", "GRID LINES_X=[4m,6.2m] LINES_Y=[3m,6.6m]",
@@ -12,7 +12,7 @@ const near = { START: "OFFSET=100mm", END: "OFFSET=2900mm", MIDDLE: "OFFSET=1500
 const door = (at, hinge) => `DOOR WALL=Bedroom_BOTTOM ${near[at]} WIDTH=900mm${hinge ? ` HINGE=${hinge}` : ""}`;
 
 function resolved(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   const result = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(result.diagnostics.filter((entry) => entry.severity === "error"), []);
   return {

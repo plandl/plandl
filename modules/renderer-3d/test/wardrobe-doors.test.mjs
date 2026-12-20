@@ -3,14 +3,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/core/internal";
+import { parseLines } from "@plandl/core/internal";
 import { resolvePlan } from "@plandl/core/internal";
 import { area, buildScene, clipConvex, doorGroup, doorKey, opensForWalkers, WalkWorld } from "@plandl/3d";
 import { wardrobeLeaves } from "../dist/furniture.js";
 import { shaped } from "../dist/mesh.js";
+import { buildingOf, parseAny, resolveAny } from "../../core/test/plans.mjs";
 
 function load(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseAny(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 
@@ -154,9 +155,9 @@ test("a leaf opens only as far as the wall or furniture in front of it lets it, 
   for (const leaf of wardrobeIn(bed, bedScene).leaves) assert.ok(Math.abs(leaf.hinge.angle) < Math.PI / 2, `${leaf.id}: stopped by the bed`);
   // In the three-bedroom example's walk-in, the corner leaves of the top wardrobe run into the one on the right wall: they
   // stay shut, plain parts of the wardrobe that a click does not take hold of; the rest open a quarter turn.
-  const example = load(readFileSync(new URL("../../../examples/three-bedroom-house.plandl", import.meta.url), "utf8"));
+  const example = load(readFileSync(new URL("../../../examples/three-bedroom-house.plandl.json", import.meta.url), "utf8"));
   const exampleScene = buildScene(example);
-  const top = wardrobeIn(example, exampleScene, 2);
+  const top = wardrobeIn(example, exampleScene, 3);
   assert.equal(top.item.width, 2455);
   const stuck = top.leaves.filter((leaf) => !leaf.hinge);
   assert.ok(stuck.length >= 1 && stuck.every((leaf) => !leaf.open && !leaf.grip), "the corner leaves stay shut");

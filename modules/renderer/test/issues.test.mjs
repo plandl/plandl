@@ -1,12 +1,12 @@
 // node --test modules/renderer/test/*.test.mjs (after npm run build) — renderSvg's `issues`: numbered red marks on the plan.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { issuesOf, orientDiagnostic, orientSource, parsePlan, resolvePlan } from "@plandl/core/internal";
+import { issuesOf, orientDiagnostic, orientSource, parseLines, resolvePlan } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 import { PLACED, UNPLACED } from "../../core/test/fixtures-issues.mjs";
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 

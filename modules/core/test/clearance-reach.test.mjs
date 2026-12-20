@@ -1,10 +1,10 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — what counts as standing in a clearance, and the parts of one room.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan, resolvePlan } from "@plandl/core/internal";
+import { parseLines, resolvePlan } from "@plandl/core/internal";
 
 const resolve = (source) => {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(plan.diagnostics.filter(({ severity }) => severity === "error").map(({ code, message }) => `${code} ${message}`), []);
   return plan;

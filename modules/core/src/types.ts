@@ -3,6 +3,13 @@ import type { WorktopInset } from "./worktop.js";
 export interface SourceLocation {
   line: number;
   column: number;
+  /** In a plan's JSON, the JSON Pointer of what the diagnostic is about: /building:House/room:Living. */
+  pointer?: string;
+  /**
+   * In a plan's JSON, the line of the compiler's lines it was read as: what a resolved element's own location gives,
+   * so a diagnostic can be put where its element is drawn.
+   */
+  compiledLine?: number;
 }
 
 export type Severity = "error" | "warning" | "advice";
@@ -20,8 +27,6 @@ export interface Diagnostic {
    * that the plan as it opens (its default options) does not have.
    */
   options?: string[];
-  /** The file its location is in, when that is not the plan's own: the changeset a line came from (applyChanges). */
-  file?: string;
 }
 
 /**
@@ -544,8 +549,8 @@ export interface SocketDefinition extends DefinitionBase {
   socketType: SocketType;
   name: string;
   label?: string;
-  /** SIZE=[width,depth]: its size while empty; a carport's or pool's size always. */
-  size: [Scalar, Scalar];
+  /** SIZE=[width,depth]: its size while empty; a carport's or pool's size always. A BUILDING with PLAN may leave it out. */
+  size?: [Scalar, Scalar];
   at: PointValue;
   /** FROM=Name_CORNER: AT is measured from that corner of another socket. */
   from?: string;
@@ -558,6 +563,8 @@ export interface SocketDefinition extends DefinitionBase {
   surround?: Scalar;
   /** The plan plugged in: its hash, as plandl hash prints it. */
   hash?: string;
+  /** PLAN=name: the plan is the plot spec's own PLAN section of that NAME, in the same file. */
+  plan?: string;
   rotate: PlanRotation;
   mirror?: boolean;
   /** POOL STEPS: the end with entry steps. DECK: the paving round the water. */
@@ -654,12 +661,47 @@ export interface VersionDeclaration {
   location: SourceLocation;
 }
 
+/**
+ * A building's plan written in a plot spec, after the plot's lines: PLAN NAME=House and every line after it up to the
+ * next PLAN line or the end of the file. A BUILDING line places it with PLAN=House.
+ */
+export interface EmbeddedPlan {
+  name: string;
+  /** The PLAN line. */
+  location: SourceLocation;
+  /** The file's last line of the section. */
+  endLine: number;
+  /**
+   * The plan's text for resolving it: the file with every line outside the section blank but VERSION, so its
+   * diagnostics carry the file's line numbers.
+   */
+  padded: string;
+  /** The plan as a file of its own: VERSION, then its lines. Its hash is the plan's id on plandl.com. */
+  source: string;
+}
+
+/** A plan read from its JSON: the compiler's lines for it, and where in the JSON each line came from. */
+export interface JsonSourceMap {
+  /** The compiler's lines. */
+  text: string;
+  /** Each line's JSON Pointer, by its index (line number - 1). */
+  pointers: readonly string[];
+  /** Where each value of the JSON starts, by its JSON Pointer. */
+  positions: ReadonlyMap<string, SourceLocation>;
+  /** Each space's kind by its name, for messages. */
+  spaceKinds: ReadonlyMap<string, string>;
+}
+
 export interface PlanDocument {
+  /** For a plan read from JSON (every PlanDL 1.0 plan): its lines, and where each came from. */
+  json?: JsonSourceMap;
   /** Present when the plan has a valid VERSION line. */
   version?: VersionDeclaration;
   /** A plot spec, whose first line is PLOT, rather than a building plan, whose first line is GRID. */
   plot?: true;
   definitions: Definition[];
+  /** A plot spec's PLAN sections, the buildings' plans written in the same file. Present only when it has any. */
+  plans?: EmbeddedPlan[];
   /** The GROUP lines, which describe how options are picked. Present only when the plan has any. */
   groups?: GroupDefinition[];
   /**

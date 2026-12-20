@@ -2,12 +2,13 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/core/internal";
+import { parseLines } from "@plandl/core/internal";
 import { resolvePlan } from "@plandl/core/internal";
 import { offsetRings, straightSkeleton, unionOutline } from "@plandl/core/internal";
 import { buildRoofs } from "../dist/roof.js";
 import { triangles } from "../dist/mesh.js";
 import { buildScene, WalkWorld } from "@plandl/3d";
+import { buildingOf, parseAny, resolveAny } from "../../core/test/plans.mjs";
 
 const R = (x0, y0, x1, y1) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
 const P = (...xy) => xy.reduce((points, value, index) => (index % 2 ? [...points.slice(0, -1), { x: points.at(-1), y: value }] : [...points, value]), []);
@@ -140,18 +141,18 @@ test("cells and half cells join into one outline", () => {
 });
 
 function load(path) {
-  const parsed = parsePlan(readFileSync(path, "utf8"));
+  const parsed = parseAny(readFileSync(path, "utf8"));
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
-  assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), [], path);
+  assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), [], String(path));
   return plan;
 }
 
-// Every building: the examples, less the plot specs, and the buildings in the plot specs' folders.
+// Every building: the examples, less the plots, and the test houses.
 const EXAMPLES = new URL("../../../examples/", import.meta.url);
-const isPlot = (url) => /^PLOT /m.test(readFileSync(url, "utf8"));
+const isPlot = (url) => /"plot:/.test(readFileSync(url, "utf8"));
 const plans = [
   ...readdirSync(EXAMPLES, { recursive: true })
-    .filter((name) => name.endsWith(".plandl") && !/^(step-by-step|as-read|as-written)\//.test(name))
+    .filter((name) => name.endsWith(".plandl.json") && !/^(step-by-step|as-read|as-written)\//.test(name))
     .map((name) => new URL(name, EXAMPLES))
     .filter((url) => !isPlot(url)),
   ...readdirSync(new URL("../dev/plans/", import.meta.url)).map((name) => new URL(`../dev/plans/${name}`, import.meta.url))
@@ -202,7 +203,7 @@ test("a single-storey wing leans on the storey above, no higher than its windows
 });
 
 test("a gable roof puts gables on a rectangle's short ends and the L's wing ends", () => {
-  const rect = buildRoofs(load(new URL("../../../examples/three-bedroom-house.plandl", import.meta.url)), { type: "GABLE" });
+  const rect = buildRoofs(load(new URL("../../../examples/three-bedroom-house.plandl.json", import.meta.url)), { type: "GABLE" });
   assert.equal(rect.regions[0].gables.length, 2);
   assert.ok(rect.surfaces.some((surface) => surface.material === "gable" && surface.positions.length > 0));
   const l = buildRoofs(load(new URL("../dev/plans/l-house.plandl", import.meta.url)), { type: "GABLE" });
@@ -220,7 +221,7 @@ test("a building standing in a courtyard gets its own roof, and the courtyard st
     "ROOM NAME=Pavilion TYPE=LIVING X=[2,3] Y=[2,3]",
     "DOOR BETWEEN=[OUTSIDE,Front] SIDE=BOTTOM WIDTH=1000mm AT=CENTER"
   ].join("\n") + "\n";
-  const parsed = parsePlan(source);
+  const parsed = parseAny(source);
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
   const model = buildRoofs(plan, { type: "HIP" });
@@ -261,10 +262,10 @@ test("the scene puts a roof solid on each region, over its storey, carrying the 
 
 test("a placed plan's roof moves onto the site with it", async () => {
   const { hashOf } = await import("@plandl/cli");
-  const { resolveSource } = await import("@plandl/core/internal");
-  const house = readFileSync(new URL("../../../examples/two-storey.plandl", import.meta.url), "utf8");
+  const { resolveLines } = await import("@plandl/core/internal");
+  const house = readFileSync(new URL("../../../examples/two-storey.plandl.json", import.meta.url), "utf8");
   const source = ["VERSION 1.0", "PLOT NAME=Lot POINTS=[(0m,0m),(40m,0m),(40m,40m),(0m,40m)]", `BUILDING NAME=House SIZE=[10m,10m] AT=(5m,5m) HASH=${hashOf(house)}`].join("\n") + "\n";
-  const site = resolveSource(source, (hash) => (hash === hashOf(house) ? { source: house, origin: "two-storey.plandl" } : { missing: "here" })).plan;
+  const site = resolveAny(source, (hash) => (hash === hashOf(house) ? { source: house, origin: "two-storey.plandl" } : { missing: "here" })).plan;
   const { offset } = site.plans[0];
   const alone = buildScene(site.plans[0].plan).solids.find((solid) => solid.surfaces);
   const moved = buildScene(site).solids.find((solid) => solid.id === `House/${alone.id}`);
@@ -274,7 +275,7 @@ test("a placed plan's roof moves onto the site with it", async () => {
 });
 
 test("nobody stands on the roof: walking, the floor under the attic is the top storey's ceiling at most", () => {
-  const plan = load(new URL("../../../examples/three-bedroom-house.plandl", import.meta.url));
+  const plan = load(new URL("../../../examples/three-bedroom-house.plandl.json", import.meta.url));
   const scene = buildScene(plan);
   const roof = scene.solids.find((solid) => solid.surfaces);
   const world = new WalkWorld(scene);
@@ -295,7 +296,7 @@ test("a surface's triangles keep their texture coordinates, less those too thin 
 });
 
 test("the plan's ROOF lines choose each storey's roof; options override them", () => {
-  const plan = load(new URL("../../../examples/two-storey.plandl", import.meta.url));
+  const plan = load(new URL("../../../examples/two-storey.plandl.json", import.meta.url));
   const model = buildRoofs(plan);
   assert.deepEqual(model.failures, []);
   // The upper storey: TYPE=GABLE PITCH=40 with its left and right walls as gables.
@@ -329,7 +330,7 @@ test("a hip roof with named gable ends, and a flat roof over one storey only", (
     roof
   ].join("\n") + "\n";
   const parse = (text) => {
-    const parsed = parsePlan(text);
+    const parsed = parseAny(text);
     const plan = resolvePlan(parsed.document, parsed.diagnostics);
     assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
     return plan;
@@ -350,7 +351,7 @@ test("a hip roof with named gable ends, and a flat roof over one storey only", (
 const JOINED = { side: [[], "0,3"], corner: [["0,2"], "2,3"], notch: [["0,1", "2,3"], "1,2"] };
 const joinedHouse = (where, roofLine, { room = false, bearing = "", more = [] } = {}) => {
   const [bedrooms, deck] = JOINED[where];
-  const parsed = parsePlan(["VERSION 1.0", `GRID LINES_X=[4m,8m,12m] LINES_Y=[3m,7m,10m]${bearing}`, roofLine,
+  const parsed = parseAny(["VERSION 1.0", `GRID LINES_X=[4m,8m,12m] LINES_Y=[3m,7m,10m]${bearing}`, roofLine,
     "ROOM NAME=Living TYPE=LIVING X=[0,3] Y=[1,3]",
     ...bedrooms.map((x, i) => `ROOM NAME=Bed${i} TYPE=BEDROOM X=[${x}] Y=[0,1]`),
     `${room ? "ROOM" : "TERRACE"} NAME=Deck${room ? " TYPE=BEDROOM" : ""} X=[${deck}] Y=[0,1]`,
@@ -392,7 +393,7 @@ test("ROOF COVERS: the terrace has a ceiling over all its ground, and its posts 
 });
 
 test("ROOF COVERS under a storey above: the roof over the rest leans on it, and the ceiling stops at its walls", () => {
-  const parsed = parsePlan(`VERSION 1.0
+  const parsed = parseAny(`VERSION 1.0
 GRID LINES_X=[4m,8m,12m] LINES_Y=[3m,7m,10m]
 STOREY NAME=Ground HEIGHT=2.8m
 ROOF COVERS=[Deck]

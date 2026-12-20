@@ -1,0 +1,61 @@
+{
+  "version":"1.0",
+  "building:House":{
+    "note":"Wall thicknesses, bearing walls and columns. Every wall stands on a grid line: inner and bearing walls centred on it, outer walls mostly outside it, so the grid stays the same whatever the walls are.",
+    "grid":{"lines_x":["3m","6m","7.6m","11.4m"],"lines_y":["3.6m","7m"]},
+    "default":{
+      "note":"\"default\" sets the thicknesses for the whole plan: here 120mm inner walls, 300mm bearing walls and 500mm outer walls (100mm, 250mm and 400mm when not written). inner_thickness <= bearing_thickness <= outer_thickness.",
+      "inner_thickness":"120mm",
+      "bearing_thickness":"300mm",
+      "outer_thickness":"500mm"
+    },
+    "bearing:1":{
+      "note":"A bearing object marks whole grid lines as bearing: the walls on x line 2, between the living room and the rest, and on y line 1, between the study and the bedroom, carry the floor or roof above, so they are drawn thicker. Rooms either side lose 150mm of floor to them instead of 60mm.",
+      "x":[2],
+      "y":[1]
+    },
+    "room:Living":{
+      "label":"Living room",
+      "type":"living",
+      "x":[0,2],
+      "y":[0,2],
+      "window:1":{"wall":"left","offset":"1m","width":"1.8m"},
+      "window:2":{"wall":"top","offset":"1.4m","width":"1.6m"},
+      "sofa:1":{"wall":"left","offset":"3.9m","padding":"100mm","width":"2.2m"},
+      "tv_stand:1":{"wall":"right","offset":"4.2m","width":"1.6m"},
+      "table:1":{"wall":"bottom","offset":"1.8m","padding":"1.1m","width":"1.6m"}
+    },
+    "room:Hall":{
+      "type":"circulation",
+      "x":[2,3],
+      "y":[0,2],
+      "window:1":{"wall":"top","offset":"400mm","width":"800mm"}
+    },
+    "room:Study":{
+      "type":"office",
+      "x":[3,4],
+      "y":[0,1],
+      "window:1":{"wall":"bottom","offset":"1.4m","width":"1.4m"},
+      "desk:1":{"wall":"right","offset":"1.2m","width":"1.4m"}
+    },
+    "room:Bedroom":{
+      "type":"bedroom",
+      "x":[3,4],
+      "y":[1,2],
+      "window:1":{"wall":"top","offset":"1.4m","width":"1.4m"},
+      "bed:1":{"wall":"right","offset":"1.1m","width":"1.4m","nightstands":"both"}
+    },
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"1m","at":"center"},
+    "door:Hall-Living":{"between":["Hall","Living"],"width":"900mm"},
+    "door:Hall-Study":{"between":["Hall","Study"],"width":"800mm","at":"center"},
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":"800mm","at":"center"},
+    "column:1":{
+      "note":"Grid line 1 on y goes on across the open living room, where no wall stands on it: a beam there rests on a column where it crosses x line 1, and on one in the outer wall. That one is flush with the wall outside and, 200mm deeper than the wall, stands out of it into the room as a pier. At least one of a column's two lines must be bearing. \"width\" is along x, \"depth\" along y, 250mm square unless written; \"shape\":\"round\" is its width across.",
+      "x":1,
+      "y":1,
+      "shape":"round",
+      "width":"300mm"
+    },
+    "column:2":{"x":0,"y":1,"width":"700mm","depth":"300mm"}
+  }
+}

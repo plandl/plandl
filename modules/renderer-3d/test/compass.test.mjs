@@ -3,19 +3,20 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { planFinder } from "@plandl/cli";
-import { parsePlan, placementOptions } from "@plandl/core/internal";
+import { parseLines, placementOptions } from "@plandl/core/internal";
 import { resolvePlan } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 import { normalizeDegrees, northInView, northVector, screenBearing } from "@plandl/3d";
 import { rememberedNorth, rememberNorth } from "../../viewer/dist/sun-panel.js";
+import { buildingOf, parseAny, resolveAny } from "../../core/test/plans.mjs";
 
 const close = (actual, expected, label) =>
   assert.ok(Math.abs(actual - expected) <= 1e-9, `${label}: ${actual} is not ${expected}`);
 
 async function example(name) {
-  const parsed = parsePlan(readFileSync(`examples/${name}.plandl`, "utf8"));
+  const parsed = parseAny(readFileSync(`examples/${name}.plandl.json`, "utf8"));
   // A site finds its placed plans in the folder next to it, as plandl check does.
-  const finder = await planFinder(`examples/${name}.plandl`, parsed.document, { offline: true });
+  const finder = await planFinder(`examples/${name}.plandl.json`, parsed.document, { offline: true });
   return resolvePlan(parsed.document, parsed.diagnostics, finder ? placementOptions(finder) : undefined);
 }
 

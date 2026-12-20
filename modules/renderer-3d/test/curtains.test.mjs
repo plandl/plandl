@@ -1,13 +1,13 @@
 // node --test modules/renderer-3d/test/*.test.mjs (after npm run build) — WINDOW CURTAINS=TRUE in 3D and in the drawing.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/core/internal";
+import { parseLines } from "@plandl/core/internal";
 import { CURTAIN_DEPTH, CURTAIN_STACK, openingHeights, resolvePlan, SLAB_THICKNESS, WINDOW_HEAD } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 import { BODY_RADIUS, buildScene, WalkWorld } from "@plandl/3d";
 
 function load(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
   return plan;

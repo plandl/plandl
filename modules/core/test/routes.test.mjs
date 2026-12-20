@@ -2,14 +2,14 @@
 // day room, rooms reached only from outside, and day rooms deeper than the bedrooms.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan, resolvePlan } from "@plandl/core/internal";
+import { parseLines, resolvePlan } from "@plandl/core/internal";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 const CODES = ["PRIVATE_THROUGH_DAY_ROOM", "ROOM_ONLY_FROM_OUTSIDE", "DAY_ROOM_DEEPER", "ACCESS_THROUGH_ROOM"];
 
 /** The route warnings, as [code, message] pairs; the plan must have no errors. */
 function routes(source) {
-  const parsed = parsePlan(source, { builtin: true });
+  const parsed = parseLines(source, { builtin: true });
   const resolved = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(resolved.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
   return resolved.diagnostics.filter((diagnostic) => CODES.includes(diagnostic.code)).map((diagnostic) => [diagnostic.code, diagnostic.message]);

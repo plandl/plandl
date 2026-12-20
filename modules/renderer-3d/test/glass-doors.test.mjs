@@ -2,11 +2,11 @@
 // TALL=CEILING glass in 3D: their solids, the sun through them, and walking through them.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { openingHeights, parsePlan, RAILING_HEIGHT, resolvePlan } from "@plandl/core/internal";
+import { openingHeights, parseLines, RAILING_HEIGHT, resolvePlan } from "@plandl/core/internal";
 import { buildScene, doorGroup, opensForWalkers, sunPatches, WalkWorld, area } from "@plandl/3d";
 
 function planOf(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
   return plan;

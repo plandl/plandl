@@ -1,7 +1,7 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — DOOR_BLOCKS_DOORWAY and POCKET_WALL_FIXTURE.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { orientSource, parsePlan, resolvePlan } from "@plandl/core/internal";
+import { orientSource, parseLines, resolvePlan } from "@plandl/core/internal";
 
 // A bedroom over a living room, its ensuite to the right: the ensuite's door is in the corner by the bedroom's.
 const plan = (bedroomDoor, ensuiteDoor, ...lines) => ["VERSION 1.0", "GRID LINES_X=[4m,6.2m] LINES_Y=[3m,6.6m]",
@@ -11,7 +11,7 @@ const bedroom = (hinge, at = "AT=END") => `DOOR BETWEEN=[Living,Bedroom] WIDTH=9
 const pocket = "DOOR BETWEEN=[Ensuite,Bedroom] WIDTH=800mm AT=START TYPE=POCKET SLIDE=END";
 
 function found(source, code) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   const { diagnostics } = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(diagnostics.filter((entry) => entry.severity === "error"), []);
   return diagnostics.filter((entry) => entry.code === code).map((entry) => entry.message);

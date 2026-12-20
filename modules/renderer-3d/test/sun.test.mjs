@@ -1,10 +1,11 @@
 // node --test modules/renderer-3d/test/*.test.mjs (after npm run build) — the sun's position and the sunlit floor.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/core/internal";
+import { parseLines } from "@plandl/core/internal";
 import { readFileSync } from "node:fs";
 import { resolvePlan, spaceContains, WINDOW_HEAD, WINDOW_SILL } from "@plandl/core/internal";
 import { area, CITIES, daylight, nightToNight, NIGHT_DEPTH, solarPosition, sunInstant, sunPatches, sunPosition, sunVector } from "@plandl/3d";
+import { buildingOf, parseAny, resolveAny } from "../../core/test/plans.mjs";
 
 const close = (actual, expected, tolerance, label) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} is not within ${tolerance} of ${expected}`);
@@ -52,7 +53,7 @@ test("north turns the sun on the drawing", () => {
 
 function room(window) {
   const source = ["VERSION 1.0", "GRID LINES_X=[4m] LINES_Y=[3m]", "ROOM NAME=Room X=[0,1] Y=[0,1]", window].join("\n") + "\n";
-  const parsed = parsePlan(source);
+  const parsed = parseAny(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 
@@ -94,19 +95,19 @@ test("lower sun at a slant: the patch is cut where it reaches the far wall", () 
 });
 
 test("a window in a diagonal wall lights the half room behind it, and nothing past the diagonal", () => {
-  const parsed = parsePlan(readFileSync("examples/diagonal-walls.plandl", "utf8"));
+  const parsed = parseAny(readFileSync("examples/diagonal-walls.plandl.json", "utf8"));
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
   const bay = plan.rooms.find((room) => room.name === "Bay");
   const living = plan.rooms.find((room) => room.name === "Living");
   // The Bay's diagonal faces up and right on the drawing: a sun from the north-east shines through it.
-  const patches = sunPatches(plan, { azimuth: 60, altitude: 35 }, 0).filter((patch) => patch.line === 26);
+  const patches = sunPatches(plan, { azimuth: 60, altitude: 35 }, 0).filter((patch) => patch.line === 35);
   assert.ok(patches.length > 0 && patches.every((patch) => patch.room === "Living"));
   assert.ok(patches.reduce((sum, patch) => sum + area(patch.polygon), 0) > 1e6);
   for (const point of patches.flatMap((patch) => patch.polygon)) {
     assert.ok(spaceContains(bay, point) || spaceContains(living, point), `(${point.x}, ${point.y}) is outside`);
   }
   // From the south-west the same window gets no sun.
-  assert.equal(sunPatches(plan, { azimuth: 240, altitude: 35 }, 0).filter((patch) => patch.line === 26).length, 0);
+  assert.equal(sunPatches(plan, { azimuth: 240, altitude: 35 }, 0).filter((patch) => patch.line === 35).length, 0);
 });
 
 test("daylight runs from sunrise to sunset, all day in the midnight sun and not at all in the polar night", () => {

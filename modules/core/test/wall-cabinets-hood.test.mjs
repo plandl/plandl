@@ -1,7 +1,7 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — kitchen WALL_CABINETs and a cooker HOOD on the wall.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/core/internal";
+import { parseLines } from "@plandl/core/internal";
 import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, HOOD_BOTTOM, WALL_CABINET_BOTTOM, resolvePlan, PLANDL_CHECKS, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core/internal";
 import { buildScene } from "@plandl/3d";
 import { renderSvg } from "@plandl/svg";
@@ -26,7 +26,7 @@ const kitchen = (...lines) => [
 ].join("\n") + "\n";
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 
@@ -50,11 +50,11 @@ test("WALL_CABINET and HOOD take their standard depths, keep no clearance and ar
   assert.equal(FURNITURE_DEPTHS.HOOD, 500);
   assert.equal(FURNITURE_CLEARANCES.WALL_CABINET.depth, 0);
   assert.equal(FURNITURE_CLEARANCES.HOOD.depth, 0);
-  assert.match(PLANDL_SPEC, /^- Furniture types: .*\bWALL_CABINET\b.*\bHOOD\b/m);
-  assert.match(PLANDL_SPEC, /^- WALL_CABINET is a run of kitchen wall units/m);
-  assert.match(PLANDL_GUIDE, /^ {2}WALL_CABINET depth {2}350mm/m);
-  assert.match(PLANDL_GUIDE, /^ {2}HOOD {9}depth {2}500mm/m);
-  assert.match(PLANDL_GUIDE, /HOOD hangs over the whole width of an OVEN or COOKTOP on its wall/);
+  assert.match(PLANDL_SPEC, /^- Furniture kinds: .*\bwall_cabinet\b.*\bhood\b/m);
+  assert.match(PLANDL_SPEC, /^- A wall_cabinet is a run of kitchen wall units/m);
+  assert.match(PLANDL_GUIDE, /^ {2}wall_cabinet depth {2}350mm/m);
+  assert.match(PLANDL_GUIDE, /^ {2}hood {9}depth {2}500mm/m);
+  assert.match(PLANDL_GUIDE, /A hood hangs over the whole width of an oven or cooktop on its wall/);
   assert.match(PLANDL_GUIDE, /neither hangs in front of a window on its wall/);
   assert.match(PLANDL_CHECKS, /^ {2}HANGS_OVER_WINDOW /m);
   assert.match(PLANDL_CHECKS, /^ {2}HOOD_NOT_OVER_OVEN /m);

@@ -1,7 +1,7 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — BED_HEAD_AT_WINDOW: a bed's head against a window.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ADVICE, parsePlan, resolvePlan } from "@plandl/core/internal";
+import { ADVICE, parseLines, resolvePlan } from "@plandl/core/internal";
 
 /** A 4m square bedroom with a door at the bottom left, and these lines. */
 const bedroom = (...lines) => ["VERSION 1.0", "GRID LINES_X=[4m] LINES_Y=[4m]", "ROOM NAME=Bed TYPE=BEDROOM X=[0,1] Y=[0,1]",
@@ -9,7 +9,7 @@ const bedroom = (...lines) => ["VERSION 1.0", "GRID LINES_X=[4m] LINES_Y=[4m]", 
 
 /** The BED_HEAD_AT_WINDOW diagnostics, as [severity, message]; the plan must have no errors. */
 function atWindow(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(plan.diagnostics.filter(({ severity }) => severity === "error"), []);
   return plan.diagnostics.filter(({ code }) => code === "BED_HEAD_AT_WINDOW").map(({ severity, message }) => [severity, message]);

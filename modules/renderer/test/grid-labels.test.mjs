@@ -2,13 +2,17 @@
 // between them (the default) or their indices.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/core/internal";
+import { parseLines } from "@plandl/core/internal";
 import { resolvePlan } from "@plandl/core/internal";
 import { dimensionText, parseGridLabels, renderSvg, spreadLabels } from "@plandl/svg";
+import { buildingOf, parseAny, resolveAny } from "../../core/test/plans.mjs";
 
 function resolved(text) {
-  const parsed = parsePlan(text);
+  const parsed = parseAny(text);
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
   return plan;
@@ -176,8 +180,8 @@ test("the drawing is deterministic", () => {
 });
 
 const cli = new URL("../../cli/dist/cli.js", import.meta.url).pathname;
-const example = new URL("../../../examples/open-plan.plandl", import.meta.url).pathname;
-const site = new URL("../../../examples/site-three-houses.plandl", import.meta.url).pathname;
+const example = new URL("../../../examples/open-plan.plandl.json", import.meta.url).pathname;
+const site = new URL("../../../examples/site-three-houses.plandl.json", import.meta.url).pathname;
 const examples = new URL("../../../examples/", import.meta.url).pathname;
 
 /** The overall distances a drawing writes, in millimetres to the nearest one, X then Y. */
@@ -185,9 +189,16 @@ function overall(svg) {
   return ["X", "Y"].map((axis) => Math.round(Number(texts(svg, axis).at(-1).replace(" m", "")) * 1000));
 }
 
+/** A building of a plot's file, in a file of its own for the CLI. */
+function houseFile(plot) {
+  const file = join(mkdtempSync(join(tmpdir(), "plandl-house-")), "house.plandl.json");
+  writeFileSync(file, buildingOf(`${examples}${plot}.plandl.json`));
+  return file;
+}
+
 test("a house's overall dimensions are its OUTER_DIMENSIONS, on every kind of plan", () => {
-  for (const name of ["open-plan", "carport/house", "terrace", "two-storey", "storeys", "veranda", "three-bedroom-house"]) {
-    const file = `${examples}${name}.plandl`;
+  for (const name of ["open-plan", "carport", "terrace", "two-storey", "storeys", "veranda", "three-bedroom-house"]) {
+    const file = name === "carport" ? houseFile("carport") : `${examples}${name}.plandl.json`;
     const described = JSON.parse(spawnSync(process.execPath, [cli, "describe", file], { encoding: "utf8" }).stdout);
     const svg = spawnSync(process.execPath, [cli, "compile", file, "--grid"], { encoding: "utf8" }).stdout;
     assert.deepEqual(overall(svg), described.grid.outerDimensions.map(Math.round), name);
@@ -195,12 +206,12 @@ test("a house's overall dimensions are its OUTER_DIMENSIONS, on every kind of pl
 });
 
 test("the overall dimensions are the house's, outer wall to outer wall, without its terrace and porch", () => {
-  const svg = spawnSync(process.execPath, [cli, "compile", `${examples}sauna-pool-garage/house.plandl`, "--grid"], { encoding: "utf8" }).stdout;
+  const svg = spawnSync(process.execPath, [cli, "compile", houseFile("sauna-pool-garage"), "--grid"], { encoding: "utf8" }).stdout;
   // Not the 12.7 × 10.7 m of the house with its terrace.
   assert.deepEqual(overall(svg), [12700, 7700]);
   assert.match(svg, /<title>X overall, outside to outside: 12\.7 m<\/title>/);
   // The three-bedroom house is square without its terrace.
-  const house = spawnSync(process.execPath, [cli, "compile", `${examples}three-bedroom-house.plandl`, "--grid"], { encoding: "utf8" }).stdout;
+  const house = spawnSync(process.execPath, [cli, "compile", `${examples}three-bedroom-house.plandl.json`, "--grid"], { encoding: "utf8" }).stdout;
   assert.deepEqual(overall(house), [11875, 11875]);
 });
 
@@ -231,7 +242,7 @@ test("a plot spec's dimensions measure the plot across its corners, outside it",
 });
 
 test("gridLabels numbers draws a GRIDLINE's NAME in a pill, and GRID's lines keep their indices", () => {
-  const parsed = parsePlan([
+  const parsed = parseAny([
     "VERSION 1.0",
     "GRID LINES_X=[4m,8m] LINES_Y=[3m]",
     "GRIDLINE NAME=Core X=-1.5m FROM=2",

@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { planFinder } from "@plandl/cli";
-import { parsePlan, placementOptions } from "@plandl/core/internal";
+import { parseLines, placementOptions } from "@plandl/core/internal";
 import { resolvePlan } from "@plandl/core/internal";
 import { buildScene, cutStorey, solidShown, WalkWorld } from "@plandl/3d";
+import { buildingOf, parseAny, resolveAny } from "../../core/test/plans.mjs";
 
 async function sceneOf(file) {
-  const parsed = parsePlan(readFileSync(file, "utf8"));
+  const parsed = parseAny(readFileSync(file, "utf8"));
   const finder = await planFinder(file, parsed.document, { offline: true });
   const plan = resolvePlan(parsed.document, parsed.diagnostics, finder ? placementOptions(finder) : undefined);
   assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), [], file);
@@ -26,7 +27,7 @@ test("the cut: the storey chosen, else the highest; walking, every storey", () =
 });
 
 test("Roof off takes every roof off the storeys shown, a one-storey part's too; on, it puts them all back", async () => {
-  const { scene } = await sceneOf("examples/site-three-houses/two-storey-house.plandl");
+  const { scene } = await sceneOf("examples/site-three-houses/two-storey-house.plandl.json");
   const ceilings = scene.solids.filter((solid) => solid.ceiling);
   // The house has a roof over its upper storey and one over the part of its ground floor with nothing above it.
   assert.ok(ceilings.some((solid) => solid.storey === 0));
@@ -42,7 +43,7 @@ test("Roof off takes every roof off the storeys shown, a one-storey part's too; 
 });
 
 test("a site: a level for each storey of its tallest house, every house unroofed at once, and Walk upstairs", async () => {
-  const { plan, scene } = await sceneOf("examples/site-three-houses.plandl");
+  const { plan, scene } = await sceneOf("examples/site-three-houses.plandl.json");
   // The porch house has two storeys; the site's levels run as high and take its upper storey.
   assert.equal(scene.storeys.length, 2);
   assert.equal(scene.storeys[1].label, "First floor");

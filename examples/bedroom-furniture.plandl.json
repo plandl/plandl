@@ -1,0 +1,85 @@
+{
+  "version":"1.0",
+  "building:House":{
+    "note":"Bedroom furniture: a main bedroom with a vanity desk, a single bedroom with a desk, and a walk-in wardrobe, off one hall. A bedroom needs a bed, and a bed belongs in a bedroom.",
+    "grid":{"lines_x":["4.4m","5.6m","9m"],"lines_y":["1.8m","4.6m"]},
+    "room:Main":{
+      "label":"Main bedroom",
+      "type":"bedroom",
+      "x":[0,1],
+      "y":[0,2],
+      "window:1":{"wall":"bottom","offset":"1.4m","width":"1.2m"},
+      "window:2":{"wall":"left","offset":"2.4m","width":"1.2m","curtains":true},
+      "bed:1":{
+        "note":"A double bed, its headboard on the top wall: \"nightstands\":\"both\" adds a 450mm nightstand each side, beyond its width. It keeps 600mm clear at its foot and both sides, to walk round it and make it.",
+        "wall":"top",
+        "offset":"600mm",
+        "width":"1.6m",
+        "nightstands":"both"
+      },
+      "desk:1":{
+        "note":"A vanity desk (a dressing table) for make-up: \"type\":\"vanity\" is a small desk, 450mm deep, with its own mirror on it. The mirror would cover the glass of a window behind it, so the desk stands against a plain wall.",
+        "wall":"top",
+        "offset":"3.2m",
+        "width":"1m",
+        "type":"vanity"
+      },
+      "wardrobe:1":{
+        "note":"A wardrobe has doors on its front and keeps 900mm in front to open them. Run it right to a side wall.",
+        "wall":"left",
+        "offset":"0mm",
+        "width":"1.6m"
+      },
+      "mirror:1":{
+        "note":"A full-length mirror (\"tall\":true), 300mm to 2000mm up the wall, with nothing standing in front of it.",
+        "wall":"bottom",
+        "offset":"2.9m",
+        "width":"500mm",
+        "tall":true
+      }
+    },
+    "room:Hall":{
+      "type":"circulation",
+      "x":[1,2],
+      "y":[0,2],
+      "window:1":{"wall":"top","offset":"200mm","width":"800mm"}
+    },
+    "room:Single":{
+      "label":"Single bedroom",
+      "type":"bedroom",
+      "x":[2,3],
+      "y":[1,2],
+      "window:1":{"wall":"right","offset":"1.5m","width":"1m"},
+      "bed:1":{
+        "note":"A single bed, under 1200mm wide, needs its clear floor on one side only, so it may stand against a wall.",
+        "wall":"right",
+        "offset":"0mm",
+        "width":"900mm",
+        "nightstands":"end"
+      },
+      "desk:1":{
+        "note":"A desk draws its chair in front, and keeps 900mm clear to pull it out.",
+        "wall":"top",
+        "offset":"200mm",
+        "width":"1.2m"
+      }
+    },
+    "room:Dressing":{
+      "label":"Walk-in wardrobe",
+      "type":"storage",
+      "x":[2,3],
+      "y":[0,1],
+      "wardrobe:1":{
+        "note":"Wardrobes on two walls meet in the corner, an L of rails, without blocking each other.",
+        "wall":"top",
+        "offset":"0mm",
+        "width":"2.6m"
+      },
+      "wardrobe:2":{"wall":"right","offset":"0mm","width":"1.05m"}
+    },
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"900mm","at":"center"},
+    "door:Hall-Main":{"between":["Hall","Main"],"width":"800mm"},
+    "door:Hall-Single":{"between":["Hall","Single"],"width":"800mm"},
+    "door:Hall-Dressing":{"between":["Hall","Dressing"],"width":"800mm"}
+  }
+}

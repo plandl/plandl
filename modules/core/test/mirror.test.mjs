@@ -1,7 +1,7 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — a MIRROR on the wall, over a basin or full length.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/core/internal";
+import { parseLines } from "@plandl/core/internal";
 import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_HUNG, resolvePlan, PLANDL_CHECKS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core/internal";
 import { buildScene } from "@plandl/3d";
 import { renderSvg } from "@plandl/svg";
@@ -27,7 +27,7 @@ const bathroom = (...lines) => [
 ].join("\n") + "\n";
 
 function resolve(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 
@@ -50,21 +50,21 @@ test("MIRROR parses, with TALL=TRUE for a full-length one, and takes its standar
   assert.equal(FURNITURE_HEIGHTS.MIRROR - MIRROR_BOTTOM, 800);
   assert.ok(MIRROR_TALL_BOTTOM <= 350 && MIRROR_TALL_TOP - MIRROR_TALL_BOTTOM >= 1600);
 
-  const wrong = parsePlan(bathroom("MIRROR WALL=Bathroom_BOTTOM OFFSET=500mm WIDTH=600mm TALL=YES"));
+  const wrong = parseLines(bathroom("MIRROR WALL=Bathroom_BOTTOM OFFSET=500mm WIDTH=600mm TALL=YES"));
   assert.ok(wrong.diagnostics.some((diagnostic) => diagnostic.severity === "error" && /TALL/.test(diagnostic.message)), JSON.stringify(wrong.diagnostics));
-  const elsewhere = parsePlan(bathroom("CABINET WALL=Bathroom_BOTTOM OFFSET=0mm WIDTH=600mm TALL=TRUE"));
+  const elsewhere = parseLines(bathroom("CABINET WALL=Bathroom_BOTTOM OFFSET=0mm WIDTH=600mm TALL=TRUE"));
   assert.ok(elsewhere.diagnostics.some((diagnostic) => diagnostic.severity === "error"), "TALL belongs to MIRROR");
 });
 
 test("MIRROR is in the spec, the guide and the core's furniture list", () => {
-  assert.match(PLANDL_SPEC, /^- Furniture types: .*\bMIRROR\b/m);
-  assert.match(PLANDL_SPEC, /^MIRROR \.\.\. \[TALL=TRUE\]$/m);
-  assert.match(PLANDL_SPEC, /^- MIRROR is a mirror on the wall/m);
-  assert.match(PLANDL_GUIDE, /^ {2}MIRROR {7}depth {3}25mm/m);
+  assert.match(PLANDL_SPEC, /^- Furniture kinds: .*\bmirror\b/m);
+  assert.match(PLANDL_SPEC, /^"mirror:<n>" \.\.\. "tall"\?:true$/m);
+  assert.match(PLANDL_SPEC, /^- A mirror hangs on the wall/m);
+  assert.match(PLANDL_GUIDE, /^ {2}mirror {7}depth {3}25mm/m);
   assert.match(PLANDL_GUIDE, /It never hangs in front of a window, or across\n  a door or opening, on its wall/);
   assert.match(PLANDL_CHECKS, /^ {2}HANGS_OVER_DOOR /m);
   assert.match(PLANDL_GUIDE, /^- Mirrors: /m);
-  assert.match(PLANDL_CORE, /^Furniture types: .*\bMIRROR\b/m);
+  assert.match(PLANDL_CORE, /^- Standard depths in mm, .*\bmirror 25\b/m);
   assert.ok(new TextEncoder().encode(PLANDL_CORE).length <= 15000);
 });
 

@@ -1,3 +1,4 @@
+import { JSON_ERRORS, locateDiagnostics } from "./json/locate.js";
 import {
   BASIN_CLEARANCE,
   BASIN_ROOMS,
@@ -2345,7 +2346,18 @@ function measureHouse(plan: ResolvedPlan): void {
  * checkedSelections lists, so each option is checked once against the defaults: a problem only another selection has is
  * reported with the options it was found with.
  */
+/**
+ * Resolves a plan read by parsePlan: its rooms, walls, doors, windows and furniture with their geometry, and every
+ * diagnostic, given at the plan's JSON (its line, column and pointer).
+ */
 export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic[] = [], options: ResolveOptions = {}): ResolvedPlan {
+  const plan = resolveDocument(document, parseDiagnostics, options);
+  if (document.json) plan.diagnostics = locateDiagnostics(plan.diagnostics, document.json);
+  else if (parseDiagnostics.some((diagnostic) => diagnostic.severity === "error" && JSON_ERRORS.has(diagnostic.code))) plan.diagnostics = [...parseDiagnostics];
+  return plan;
+}
+
+function resolveDocument(document: PlanDocument, parseDiagnostics: Diagnostic[] = [], options: ResolveOptions = {}): ResolvedPlan {
   if (!hasOptions(document)) return resolveSelected(document, parseDiagnostics, options);
   const setup = optionSetup(document);
   const written = [...parseDiagnostics, ...setup.diagnostics];

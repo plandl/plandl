@@ -22,8 +22,8 @@ import { WALK_HINT } from "./walker.js";
 import { threeFailure } from "./three-failure.js";
 import { connectPanZoom, ZOOM_STEP } from "./pan-zoom.js";
 import type { PanZoom } from "./pan-zoom.js";
-import { sheetFrame } from "./drawing-point.js";
-import type { SheetFrame } from "./drawing-point.js";
+import { nearestPanel, sheetFrame, sheetToPlan } from "./drawing-point.js";
+import type { PlanPoint, SheetFrame } from "./drawing-point.js";
 import type { Look, SunView } from "./view-state.js";
 
 // The plan on its stage, and the views of it, shared by the plan viewers and the playground: one bar of controls
@@ -419,6 +419,29 @@ export class PlanStage {
     const scene = this.sceneOf(plan);
     this.built!.world ??= new WalkWorld(scene);
     return this.built!.world;
+  }
+
+  /**
+   * The plan point drawn under a point on the screen (CSS px, as a pointer event gives it), and the storey it is drawn
+   * on (undefined: a plan without storeys): undefined off the 2D drawing, or while Walk is armed, whose press it is.
+   */
+  pointAt(clientX: number, clientY: number): { point: PlanPoint; storey?: string } | undefined {
+    const plan = this.plan;
+    const svg = this.drawing.querySelector<SVGSVGElement>(":scope > svg");
+    if (this.mode !== "2d" || this.drawing.hidden || this.press.armed || !plan?.grid || !svg) return undefined;
+    const frame = this.frameOf(svg);
+    if (!frame) return undefined;
+    const groups: SVGGraphicsElement[] = [...svg.querySelectorAll<SVGGElement>("g.plandl-storey")];
+    if (groups.length === 0) groups.push(svg);
+    const points = groups.map((group) => {
+      const matrix = group.getScreenCTM();
+      return matrix ? sheetToPlan(new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse()), frame) : { x: NaN, y: NaN };
+    });
+    const index = nearestPanel(points, plan.grid);
+    const point = points[index];
+    if (!point || !Number.isFinite(point.x)) return undefined;
+    const storey = groups[index]!.getAttribute("data-storey") ?? (plan.storeys && plan.storeys.length > 0 ? this.parts.controls.storeySelect?.value || undefined : undefined);
+    return storey ? { point, storey } : { point };
   }
 
   /**

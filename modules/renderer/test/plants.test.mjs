@@ -1,7 +1,7 @@
 // node --test modules/renderer/test/*.test.mjs (after npm run build) — trees and bushes drawn by their TYPE.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/core/internal";
+import { parseLines } from "@plandl/core/internal";
 import { resolvePlan } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 
@@ -24,7 +24,7 @@ const GARDEN = [
 ].join("\n");
 
 function svgOf(text) {
-  const parsed = parsePlan(text);
+  const parsed = parseLines(text);
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
   assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
   return renderSvg(plan);

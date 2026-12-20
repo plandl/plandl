@@ -2,7 +2,7 @@
 // the plants' colours through it, what snow can lie on, and the trees' and bushes' shapes by TYPE.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/core/internal";
+import { parseLines } from "@plandl/core/internal";
 import { resolvePlan, TREE_FORMS } from "@plandl/core/internal";
 import { autumnColour, buildScene, clumpGrowth, clumpTurn, grassTint, plantSeed, seasonAt, SUMMER, coverGrid, underCover } from "@plandl/3d";
 
@@ -167,7 +167,7 @@ const GARDEN = [
 ].join("\n");
 
 function load(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseLines(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 

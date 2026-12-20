@@ -1,7 +1,7 @@
 // Finding a placed plan by its hash. A PLAN line names a plan by its plandl.com id, base58(SHA-256) of its bytes, so a
 // plan found anywhere is the right one once its bytes hash to that id. The CLI looks, in order:
-//   1. in the .plandl files in the placing plan's folder and every folder below it (not hidden ones or node_modules);
-//   2. in the plan cache, PLANDL_CACHE_DIR or ~/.cache/plandl/plans (XDG_CACHE_HOME is honoured), as <id>.plandl;
+//   1. in the .plandl.json files in the placing plan's folder and every folder below it (not hidden ones or node_modules);
+//   2. in the plan cache, PLANDL_CACHE_DIR or ~/.cache/plandl/plans (XDG_CACHE_HOME is honoured), as <id>.plandl.json;
 //   3. on plandl.com, at PLAN_URL + id, unless --offline; a plan fetched there is checked and kept in the cache.
 // Every text is checked against its hash, so what a plan places never depends on where it was found.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -18,7 +18,7 @@ const MAX_FILES = 5000;
 export interface FinderOptions {
   /** Do not ask plandl.com. */
   offline?: boolean;
-  /** Plans to plug into sockets by the socket's name, whatever its HASH: plandl check --building House=house.plandl. Paths as given. */
+  /** Buildings to put in spots by the spot's name, whatever its hash: plandl check --building Home=house.plandl.json. Paths as given. */
   sockets?: Record<string, string>;
 }
 
@@ -33,7 +33,7 @@ function planUrl(): string {
   return process.env.PLANDL_COM_PLAN_URL ?? PLAN_URL;
 }
 
-/** Every .plandl file in `folder` and below, in sorted order so the first of two identical files is always the same. */
+/** Every .plandl.json file in `folder` and below, in sorted order so the first of two identical files is always the same. */
 function planFiles(folder: string): string[] {
   const found: string[] = [];
   const walk = (directory: string, depth: number): void => {
@@ -49,7 +49,7 @@ function planFiles(folder: string): string[] {
       if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
       const path = join(directory, entry.name);
       if (entry.isDirectory() && depth < MAX_DEPTH) walk(path, depth + 1);
-      else if (entry.isFile() && entry.name.endsWith(".plandl")) found.push(path);
+      else if (entry.isFile() && entry.name.endsWith(".plandl.json")) found.push(path);
     }
   };
   walk(folder, 0);
@@ -95,7 +95,7 @@ export async function planFinder(file: string, document: PlanDocument, options: 
   for (const [name, path] of Object.entries(options.sockets ?? {})) {
     if (!sockets.some((definition) => definition.kind === "socket" && definition.name === name)) {
       const names = sockets.map((definition) => (definition.kind === "socket" ? definition.name : ""));
-      throw new Error(`--building ${name}=${path}: ${file} has no BUILDING named ${name}${names.length > 0 ? `; its BUILDING lines are ${names.join(", ")}` : document.plot ? ", and no BUILDING lines" : ", which is a building plan, not a plot spec"}.`);
+      throw new Error(`--building ${name}=${path}: ${file} has no spot named ${name}${names.length > 0 ? `; its spots are ${names.join(", ")}` : document.plot ? ", and no spots" : ", which is a building, not a plot"}.`);
     }
     const text = readText(resolve(path));
     if (text === undefined) throw new Error(`--building ${name}=${path}: cannot read ${path}.`);
@@ -118,10 +118,10 @@ export async function planFinder(file: string, document: PlanDocument, options: 
   }
 
   const cache = cacheDirectory();
-  const local = `in the ${files.length} .plandl file${files.length === 1 ? "" : "s"} in ${shown === "." ? "this folder" : `${shown}/`} and the folders below it, and in the plan cache`;
+  const local = `in the ${files.length} .plandl.json file${files.length === 1 ? "" : "s"} in ${shown === "." ? "this folder" : `${shown}/`} and the folders below it, and in the plan cache`;
   for (const hash of wanted) {
     if (found.has(hash)) continue;
-    const cached = readText(join(cache, `${hash}.plandl`));
+    const cached = readText(join(cache, `${hash}.plandl.json`));
     if (cached !== undefined && hashOf(cached) === hash) {
       found.set(hash, { source: cached, origin: "plandl.com" });
       continue;
@@ -135,7 +135,7 @@ export async function planFinder(file: string, document: PlanDocument, options: 
       found.set(hash, { source: fetched.text, origin: "plandl.com" });
       try {
         mkdirSync(cache, { recursive: true });
-        writeFileSync(join(cache, `${hash}.plandl`), fetched.text);
+        writeFileSync(join(cache, `${hash}.plandl.json`), fetched.text);
       } catch {
         // A cache that cannot be written only means fetching again next time.
       }

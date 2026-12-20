@@ -9,20 +9,20 @@ imageAlt: "PlanDL plot spec: a small house with a terrace, a swimming pool with 
 
 {{< plandl-view name="outdoor-furniture" alt="PlanDL plot spec: a small house with a terrace, a swimming pool with entry steps behind it and a plunge pool beside that, three sun loungers, two barbecues, a bench by the back fence, and a car in a carport beside the house" source=true clearances=true >}}
 
-A plot round a small house, with **Clearances** on. Garden furniture stands on the plot's land, `AT` a point or along a fence, a path or a building's side; the house, `outdoor-furniture/house.plandl`, has a table on its own terrace.
+A plot round a small house, with **Clearances** on. Garden furniture stands on the plot's land, `at` a point or along a fence, a path or a building's side; the house, `"building:House"` in the same file, has a table on its own terrace.
 
 | Piece | Standard depth | Typical width | Keeps clear |
 |---|---|---|---|
-| `POOL` | its `SIZE`, the water | 6–10 m, a plunge pool 2–3 m | a 1.2 m deck all round, paved |
-| `LOUNGER` | 1900 mm | 650–750 mm | 600 mm on both sides |
-| `BARBECUE` | 600 mm | 600 mm a kettle, 1200–1500 mm a gas grill | 600 mm all round, from anything that burns, and 3 m from a building |
-| `BENCH` | 600 mm | 600 mm a person | 600 mm in front |
-| `CAR` | 4700 mm long | 1700–1900 mm | 700 mm beside its doors and across its nose |
+| `pool` | its `size`, the water | 6–10 m, a plunge pool 2–3 m | a 1.2 m deck all round, paved |
+| `lounger` | 1900 mm | 650–750 mm | 600 mm on both sides |
+| `barbecue` | 600 mm | 600 mm a kettle, 1200–1500 mm a gas grill | 600 mm all round, from anything that burns, and 3 m from a building |
+| `bench` | 600 mm | 600 mm a person | 600 mm in front |
+| `car` | 4700 mm long | 1700–1900 mm | 700 mm beside its doors and across its nose |
 
-**The pool** is a structure the compiler builds: `POOL NAME=Pool SIZE=[7m,4m] FROM=House_TOP_LEFT AT=(0m,2m) STEPS=START` is 7 × 4 m of water with a 1.2 m deck paved all round it, 2 m behind the house, and it moves with the house. `STEPS=START` puts entry steps across its left end. The plunge pool, placed from the pool's corner, has no `STEPS`, so it has a ladder. Paths join the house, the pool and the plunge pool.
+**The pool** is a structure the compiler builds: `"pool:Pool":{"size":["7m","4m"],"from":"House.top_left","at":["0m","2m"],"steps":"start"}` is 7 × 4 m of water with a 1.2 m deck paved all round it, 2 m behind the house, and it moves with the house. `"steps":"start"` puts entry steps across its left end. The plunge pool, placed from the pool's corner, has no `steps`, so it has a ladder. Paths join the house, the pool and the plunge pool.
 
-**Loungers** stand along the pool's top side, `WALL=Pool_TOP`, their backrests to it, 600 mm clear on both sides to get on and off. **A barbecue** under 900 mm wide is a round kettle grill, wider a gas grill with side shelves. Anything that burns keeps 600 mm from it, and it stands 3 m from every building.
+**Loungers** stand along the pool's top side, `"wall":"Pool.top"`, their backrests to it, 600 mm clear on both sides to get on and off. **A barbecue** under 900 mm wide is a round kettle grill, wider a gas grill with side shelves. Anything that burns keeps 600 mm from it, and it stands 3 m from every building.
 
-**The car** parks in the `CARPORT` beside the house, nose to the side away from the road; see the [carport](../carport/) and [garages](../garages/) pages.
+**The car** parks in the `carport` beside the house, nose to the side away from the road; see the [carport](../carport/) and [garages](../garages/) pages.
 
 The [language reference](../../docs/language/#swimming-pools) has pools, and [barbecues](../../docs/language/#trees-bushes-flowers-and-barbecues).

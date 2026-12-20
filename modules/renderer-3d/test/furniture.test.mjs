@@ -3,20 +3,21 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parsePlan } from "@plandl/core/internal";
+import { parseLines } from "@plandl/core/internal";
 import { DOUBLE_BED_WIDTH, islandStools, resolvePlan, STOOL_SEAT_HEIGHT, tableChairs, tableGeometry } from "@plandl/core/internal";
 import { area, buildScene } from "@plandl/3d";
 import { ellipsoid, loft, roller, rounded, shaped } from "../dist/mesh.js";
 import { car } from "../dist/car.js";
 import { LocalFrame } from "../dist/furniture.js";
+import { buildingOf, parseAny, resolveAny } from "../../core/test/plans.mjs";
 
 function load(source) {
-  const parsed = parsePlan(source);
+  const parsed = parseAny(source);
   return resolvePlan(parsed.document, parsed.diagnostics);
 }
 
 const EXAMPLES = new URL("../../../examples/", import.meta.url);
-const examples = readdirSync(EXAMPLES).filter((name) => name.endsWith(".plandl"));
+const examples = readdirSync(EXAMPLES).filter((name) => name.endsWith(".plandl.json"));
 const bounds = (points) => ({
   x0: Math.min(...points.map((p) => p.x)), x1: Math.max(...points.map((p) => p.x)),
   y0: Math.min(...points.map((p) => p.y)), y1: Math.max(...points.map((p) => p.y))
@@ -28,7 +29,7 @@ async function example(name) {
   const { placementOptions } = await import("@plandl/core/internal");
   const path = new URL(name, EXAMPLES).pathname;
   const source = readFileSync(path, "utf8");
-  const parsed = parsePlan(source);
+  const parsed = parseAny(source);
   const finder = await planFinder(path, parsed.document, { offline: true });
   return finder ? resolvePlan(parsed.document, parsed.diagnostics, placementOptions(finder)) : load(source);
 }
@@ -86,7 +87,7 @@ test("a rectangular table gets the chairs the plan drawing shows, a desk one", (
 });
 
 test("a round or oval table gets the chairs of its core geometry", () => {
-  const plan = load(readFileSync(new URL("table-shapes.plandl", EXAMPLES), "utf8"));
+  const plan = load(readFileSync(new URL("table-shapes.plandl.json", EXAMPLES), "utf8"));
   const scene = buildScene(plan);
   const shaped = plan.furniture.filter((furniture) => furniture.type === "TABLE" && furniture.shape);
   assert.ok(shaped.length >= 2, "the example has round or oval tables");
@@ -182,7 +183,7 @@ test("a sauna is lined with boards: its walls' faces into it and its ceiling, ov
 });
 
 test("the scene is the same every time it is built", async () => {
-  for (const name of ["three-bedroom-house.plandl", "sauna-pool-garage.plandl"]) {
+  for (const name of ["three-bedroom-house.plandl.json", "sauna-pool-garage.plandl.json"]) {
     assert.deepEqual(buildScene(await example(name)), buildScene(await example(name)), name);
   }
 });
@@ -297,7 +298,7 @@ test("a car of any size, its doors shut, stays in its footprint and under its he
 test("a car's headlights light the floor between its nose and its wall, and none when it is parked against it", () => {
   // A carport as core builds one for a plot's CARPORT, the car's nose to its back.
   const carport = (padding) => {
-    const parsed = parsePlan(`VERSION 1.0\nGRID LINES_X=[2.8m] LINES_Y=[5.3m]\nTERRACE NAME=Port TYPE=CARPORT X=[0,1] Y=[0,1]\nCAR WALL=Port_TOP OFFSET=500mm PADDING=${padding} WIDTH=1800mm DEPTH=4400mm\n`, { builtin: true });
+    const parsed = parseAny(`VERSION 1.0\nGRID LINES_X=[2.8m] LINES_Y=[5.3m]\nTERRACE NAME=Port TYPE=CARPORT X=[0,1] Y=[0,1]\nCAR WALL=Port_TOP OFFSET=500mm PADDING=${padding} WIDTH=1800mm DEPTH=4400mm\n`, { builtin: true });
     return resolvePlan(parsed.document, parsed.diagnostics);
   };
   const plan = carport("700mm");
@@ -331,7 +332,7 @@ test("a rough ellipsoid is the same for the same seed and stays inside its box",
 });
 
 test("each room has a lamp under its ceiling, and outside windows of the first storey light the ground", () => {
-  const plan = load(readFileSync(new URL("three-bedroom-house.plandl", EXAMPLES), "utf8"));
+  const plan = load(readFileSync(new URL("three-bedroom-house.plandl.json", EXAMPLES), "utf8"));
   const scene = buildScene(plan);
   const rooms = new Set(plan.rooms.filter((room) => room.type === "ROOM").map((room) => room.compound));
   assert.equal(scene.lamps.length, rooms.size);
@@ -354,7 +355,7 @@ test("each room has a lamp under its ceiling, and outside windows of the first s
 });
 
 test("window light falls on a terrace or the plot's land at its height, else on the ground", async () => {
-  const scene = buildScene(await example("sauna-pool-garage.plandl"));
+  const scene = buildScene(await example("sauna-pool-garage.plandl.json"));
   assert.ok(scene.glows.length > 0);
   for (const glow of scene.glows) assert.ok(glow.z === 0 || glow.z === scene.ground, `${glow.window} at ${glow.z}`);
   assert.ok(scene.glows.some((glow) => glow.z === 0), "a window over the plot's lawn lights the lawn");
@@ -362,7 +363,7 @@ test("window light falls on a terrace or the plot's land at its height, else on 
 
 test("while walking a door stands open: its leaf square to the wall beside the hinge, on the side it swings to", async () => {
   const { doorLeafGeometry } = await import("@plandl/core/internal");
-  const plan = load(readFileSync(new URL("three-bedroom-house.plandl", EXAMPLES), "utf8"));
+  const plan = load(readFileSync(new URL("three-bedroom-house.plandl.json", EXAMPLES), "utf8"));
   const scene = buildScene(plan);
   const doors = plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead && !opening.inferred && opening.leaves !== 2);
   assert.ok(doors.length > 3);
@@ -390,7 +391,7 @@ test("while walking a door stands open: its leaf square to the wall beside the h
 });
 
 test("while walking a garage door is up under its head", () => {
-  const plan = load(readFileSync(new URL("sauna-pool-garage/house.plandl", EXAMPLES), "utf8"));
+  const plan = load(buildingOf(new URL("sauna-pool-garage.plandl.json", EXAMPLES)));
   const scene = buildScene(plan);
   const garage = plan.openings.filter((opening) => opening.overhead);
   assert.ok(garage.length > 0);

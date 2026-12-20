@@ -41,7 +41,7 @@ From the keyboard, focus the compass: the arrow keys turn north 1° at a time, a
 
 ### Which way is north
 
-PlanDL has no north. A room's sides are `TOP`, `BOTTOM`, `LEFT` and `RIGHT` as drawn, because a plan can be turned to suit its site: `plandl orient` and **Rotate** and **Mirror** in the viewers' **⋯** menu rewrite the source so that the wall named `_TOP` is always drawn at the top. North belongs to the site, not the plan, so it is set in the timeline and measured on the drawing as it is shown. If you rotate a plan, north stays where you set it on the page.
+PlanDL has no north. A room's sides are `top`, `bottom`, `left` and `right` as drawn, because a plan can be turned to suit its site: `plandl orient` and **Rotate** and **Mirror** in the viewers' **⋯** menu rewrite the source so that the wall named `top` is always drawn at the top. North belongs to the site, not the plan, so it is set in the timeline and measured on the drawing as it is shown. If you rotate a plan, north stays where you set it on the page.
 
 ## How it is worked out
 

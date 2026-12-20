@@ -13,3 +13,6 @@ export { syncStoreyPicker } from "./storey-picker.js";
 export { connectOptionsMenu, isDefaultSelection, optionLabel, optionSections, selectionFor, toggledSelection } from "./option-picker.js";
 export type { OptionChoice, OptionSection, OptionsControls } from "./option-picker.js";
 export { useStorage, viewerStorage } from "./storage.js";
+export { diagnosticText } from "./diagnostic-text.js";
+export { elementAt, jsonValueRange } from "./pick.js";
+export type { PickedElement } from "./pick.js";
