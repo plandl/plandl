@@ -196,7 +196,7 @@ const roomRules = (types: readonly RoomType[]): string => types.map((type) => {
 
 const warningList = (part: "main" | AddonId): string => warningsOf(part).map(([code, description]) => `  ${code.padEnd(23)} ${ADVICE.has(code) ? "(advice) " : ""}${description}`).join("\n");
 
-const LANGUAGE_INTRO = `PlanDL is a JSON format for floor plans on a rectangular grid. This specification is the language: every
+const LANGUAGE_INTRO = `PlanDL is an LLM-first language for floor plans on a rectangular grid, written as JSON. This specification is the language: every
 object an ordinary home is written with and what it means. ${GUIDE_REF.charAt(0).toUpperCase()}${GUIDE_REF.slice(1)} goes with it:
 the workflow, the commands, the standard sizes, each room type's rules, the clearances and what plandl check expects
 of such a plan. Read both before writing a plan.
@@ -1143,7 +1143,7 @@ export const CORE_EXAMPLE = `{
  */
 export const PLANDL_CORE = `PlanDL ${SPEC_VERSION} core
 
-PlanDL is a JSON format for floor plans on a rectangular grid. Read this core first. It ends with an index of
+PlanDL is an LLM-first language for floor plans on a rectangular grid, written as JSON. Read this core first. It ends with an index of
 sections that give the details; those marked add-on are for what a brief may ask beyond the home itself. The main
 specification is plandl spec --main, or plandl.org/spec.txt and guide.txt; the add-ons plandl.org/addons.txt.
 
