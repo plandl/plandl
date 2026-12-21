@@ -24,11 +24,10 @@ const setsIn = (opening: ResolvedOpening): boolean => opening.type === "DOOR" &&
 /**
  * Sets each door that lies wholly inside a window of one storey into it: `inWindow` on the door (and on its mirrored
  * definition), `doors` on the window, whose clear floor is then kept only in front of the glass left beside the doors.
- * The old French window, whose leaves fill it, takes no door.
  */
 export function setDoorsInWindows(openings: readonly ResolvedOpening[]): void {
   for (const window of openings) {
-    if (window.type !== "WINDOW" || window.inferred || window.leaves) continue;
+    if (window.type !== "WINDOW" || window.inferred) continue;
     const spans: Array<[number, number]> = [];
     for (const door of openings) {
       if (!setsIn(door) || door.inWindow !== undefined) continue;

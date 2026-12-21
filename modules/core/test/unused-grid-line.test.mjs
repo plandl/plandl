@@ -36,42 +36,16 @@ test("an unused line in the middle: drop it, and lower the indices above it", ()
   assert.deepEqual(warning.location, { line: 2, column: 18 });
 });
 
-test("dropping a line rewrites the relative entries measured from it", () => {
-  const [after] = unusedLines(plan(
-    "GRID LINES_X=[+4m,+2m,+4m] LINES_Y=[5m]",
-    "ROOM NAME=A X=[0,1] Y=[0,1]",
-    "ROOM NAME=B X=[1,3] Y=[0,1]"
-  ));
-  assert.match(after.message, /^X line 2 at 6m \(\+2m in LINES_X\) .* write LINES_X=\[\+4m,\+6m\], and lower every X index above 2 by one\.$/);
-  const [before] = unusedLines(plan(
-    "GRID LINES_X=[-4m,-2m,10m] LINES_Y=[5m]",
-    "ROOM NAME=A X=[0,1] Y=[0,1]",
-    "ROOM NAME=B X=[1,3] Y=[0,1]"
-  ));
-  assert.match(before.message, /write LINES_X=\[-6m,10m\]/);
-});
-
-test("an unused last line after a -X entry leaves that entry absolute", () => {
-  const [warning] = unusedLines(plan(
-    "GRID LINES_X=[-2m,6m] LINES_Y=[5m]",
-    "ROOM NAME=A X=[0,1] Y=[0,1]"
-  ));
-  assert.equal(
-    warning.message,
-    "X line 2 at 6m (6m in LINES_X) is the edge of no ROOM, TERRACE, STAIR or VOID. Drop it: write LINES_X=[4m]."
-  );
-});
-
 test("an unused line 0 moves the grid down to the lowest used line", () => {
   const [warning, ...rest] = unusedLines(plan(
-    "GRID LINES_X=[4m] LINES_Y=[1500mm,+3m,7.5m]",
+    "GRID LINES_X=[4m] LINES_Y=[1.5m,4.5m,7.5m]",
     "ROOM NAME=A X=[0,1] Y=[1,2]",
     "ROOM NAME=B X=[0,1] Y=[2,3]"
   ));
   assert.equal(rest.length, 0);
   assert.equal(
     warning.message,
-    "Y line 0 at 0m is the edge of no ROOM, TERRACE, STAIR or VOID; the lowest line used on Y is 1, at 1.5m. Line 0 always exists, so move the grid 1.5m down to start there: write LINES_Y=[+3m,6m], and lower every Y index by 1."
+    "Y line 0 at 0m is the edge of no ROOM, TERRACE, STAIR or VOID; the lowest line used on Y is 1, at 1.5m. Line 0 always exists, so move the grid 1.5m down to start there: write LINES_Y=[3m,6m], and lower every Y index by 1."
   );
   assert.deepEqual(warning.location, { line: 2, column: 1 });
 });

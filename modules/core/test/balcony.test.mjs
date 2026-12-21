@@ -7,7 +7,7 @@ import { parseLines, resolvePlan } from "@plandl/core/internal";
 // A two-storey house 6m wide, 5m deep, with a balcony along its front over a porch. DEEP is how far the balcony
 // and the porch reach out: Y line 1 is the house's front wall.
 const plan = (deep, { ground = [], upper = [], bearing = [] } = {}) => ["VERSION 1.0",
-  `GRID LINES_X=[3m,6m] LINES_Y=[${deep},+5m]`, ...bearing,
+  `GRID LINES_X=[3m,6m] LINES_Y=[${deep},${parseFloat(deep) + 5}m]`, ...bearing,
   "STOREY NAME=Ground HEIGHT=3m", "TERRACE NAME=Porch X=[0,2] Y=[0,1]", "ROOM NAME=Living X=[0,1] Y=[1,2]", "STAIR NAME=Stair X=[1,2] Y=[1,2] UP=TOP",
   "DOOR BETWEEN=[Porch,Living] WIDTH=900mm AT=CENTER", "OPENING BETWEEN=[Living,Stair] WIDTH=900mm", ...ground,
   "STOREY NAME=Upper HEIGHT=3m", "ROOM NAME=Bedroom X=[0,1] Y=[1,2]", "TERRACE NAME=Balcony X=[0,2] Y=[0,1]",

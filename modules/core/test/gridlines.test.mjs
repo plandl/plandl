@@ -118,7 +118,7 @@ test("the GRIDLINE line itself: X or Y, a length, FROM a line, a bare NAME", () 
   assert.match(errors(plan(grid, 'GRIDLINE NAME="Core line" X=1m'))[0], /^INVALID_PARAMETER GRIDLINE NAME must be a bare word .* such as CoreLine/);
   assert.match(errors(plan(grid, "GRIDLINE NAME=Core X=Wide"))[0], /^INVALID_PARAMETER GRIDLINE X must be a length from FROM/);
   assert.match(errors(plan(grid, "GRIDLINE NAME=Core X=1m FROM=1.5"))[0], /^INVALID_PARAMETER GRIDLINE FROM must be the grid line it is measured from/);
-  assert.match(errors(plan(grid, "ROOM NAME=A X=[0,1] Y=[0,1]", "DOOR WALL=A_BOTTOM OFFSET=+1m WIDTH=900mm"))[0], /in GRID LINES_X and LINES_Y, and in GRIDLINE X and Y\./);
+  assert.match(errors(plan(grid, "ROOM NAME=A X=[0,1] Y=[0,1]", "DOOR WALL=A_BOTTOM OFFSET=+1m WIDTH=900mm"))[0], /Only a GRIDLINE's X and Y are measured from another line, with \+ or -; GRID's lines are where each lies from line 0\./);
 });
 
 test("GRIDLINE is on every storey, and comes before the first STOREY", () => {

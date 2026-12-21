@@ -100,7 +100,6 @@ interface RawValue {
   raw?: string;
   value?: number;
   unit?: string;
-  sign?: "+" | "-";
   x?: RawValue;
   y?: RawValue;
 }
@@ -127,25 +126,7 @@ export function jsonValue(value: unknown, field: string): unknown {
     if (entry !== null && typeof entry === "object" && "x" in entry && "y" in entry && !("raw" in entry)) return [scalar((entry as RawValue).x!), scalar((entry as RawValue).y!)];
     return entry !== null && typeof entry === "object" ? scalar(entry as RawValue) : entry;
   };
-  if ((field === "lines_x" || field === "lines_y") && Array.isArray(value)) return absoluteLines(value.map(one), value as RawValue[]);
   return Array.isArray(value) ? value.map(one) : one(value);
-}
-
-/**
- * The base grid's lines as positions from line 0: a line written relative to the one before (+3m) or back from the
- * one after (-1.2m), as lines could be before 1.0, becomes where it lies. One that cannot be placed is left as it was.
- */
-function absoluteLines(values: unknown[], raw: RawValue[]): unknown[] {
-  const lines: Array<number | undefined> = values.map((value, index) => (raw[index]?.sign === undefined && typeof value === "number" ? value : undefined));
-  for (let index = 0; index < values.length; index += 1) {
-    const previous = index === 0 ? 0 : lines[index - 1];
-    if (raw[index]?.sign === "+" && previous !== undefined && typeof values[index] === "number") lines[index] = tidy(previous + (values[index] as number));
-  }
-  for (let index = values.length - 1; index >= 0; index -= 1) {
-    const next = lines[index + 1];
-    if (raw[index]?.sign === "-" && next !== undefined && typeof values[index] === "number") lines[index] = tidy(next + (values[index] as number));
-  }
-  return values.map((value, index) => lines[index] ?? value);
 }
 
 /** A JSON value as a line's parameter value: AT's pair is a point, as is each of POINTS's. */

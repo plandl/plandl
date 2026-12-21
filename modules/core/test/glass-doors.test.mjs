@@ -162,18 +162,6 @@ test("upstairs, a door with no floor outside is no way in and gets a guard; onto
   assert.equal("drop" in openingOn(plan("DOOR WALL=Living_TOP OFFSET=1m WIDTH=1m"), "DOOR"), false);
 });
 
-test("the old French window is told the lines to write instead, and they check clean", () => {
-  const [pair] = found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE OPENING=INWARD CURTAINS=TRUE"), "FRENCH_WINDOW_REPLACED");
-  const lines = /write two: (WINDOW .*) and (DOOR .*)\. A door is a way out, so keep its landing clear: 800mm deep on both sides, and 950mm where its leaves swing\.$/.exec(pair);
-  assert.ok(lines, pair);
-  assert.equal(lines[1], "WINDOW WALL=Living_TOP OFFSET=1000mm WIDTH=2000mm TALL=TRUE CURTAINS=TRUE");
-  assert.equal(lines[2], "DOOR WALL=Living_TOP OFFSET=1000mm WIDTH=2000mm LEAVES=2 GLASS=TRUE");
-  assert.deepEqual(codes(plan(lines[1], lines[2])), []);
-  const [one] = found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=900mm TALL=TRUE OPENING=OUTWARD LEAVES=1 HINGE=RIGHT"), "FRENCH_WINDOW_REPLACED");
-  assert.match(one, /write DOOR WALL=Living_TOP OFFSET=1000mm WIDTH=900mm HINGE=RIGHT OPENING=OUTWARD GLASS=TRUE\./);
-  assert.equal(found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE"), "FRENCH_WINDOW_REPLACED").length, 0);
-});
-
 test("turned and mirrored, the door stays in its window and keeps GLASS and CEILING", () => {
   const source = plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=3m TALL=CEILING", "DOOR WALL=Living_TOP OFFSET=1.5m WIDTH=1m GLASS=TRUE", "DOOR WALL=Living_LEFT OFFSET=1m WIDTH=1m GLASS=TRUE");
   for (const [rotate, mirror] of [[90, false], [180, false], [270, true], [0, true]]) {
