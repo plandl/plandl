@@ -1,8 +1,8 @@
 // Prepares a release of every PlanDL npm package at one version: @plandl/core, @plandl/svg, @plandl/3d, @plandl/viewer
 // and plandl. They are released together (lockstep): one language change touches all of them, and each depends on the
 // others at exactly the same version. This script does everything but publish:
-//   1. sets the version in every workspace and in packages/plandl, and their @plandl/* dependencies to it, and writes
-//      the agent-host plugin manifests that carry it (scripts/gen-manifests.mjs);
+//   1. sets the version in every workspace and in packages/plandl, and their @plandl/* dependencies to it and in the
+//      commands of the skill, and writes the agent-host plugin manifests that carry it (scripts/gen-manifests.mjs);
 //   2. refreshes package-lock.json, builds, runs the tests and checks every example with --strict;
 //   3. builds the plandl package and packs all five into release/<version>/;
 //   4. installs those tarballs into an empty project and checks them (scripts/check-packages.mjs);
@@ -34,12 +34,16 @@ for (const dir of manifests) {
   writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`${manifest.name} ${version}`);
 }
+// The skill runs the CLI at the version it was written for.
+const skill = join(root, "skills/plandl/SKILL.md");
+writeFileSync(skill, readFileSync(skill, "utf8").replace(/\bplandl@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/g, `plandl@${version}`));
 run(process.execPath, ["scripts/gen-manifests.mjs"]);
 
 step("Building and testing");
 run("npm", ["install", "--no-audit", "--no-fund"]);
 run("npm", ["test"]);
-const examples = readdirSync(join(root, "examples")).filter((file) => file.endsWith(".plandl"));
+const examples = readdirSync(join(root, "examples")).filter((file) => file.endsWith(".plandl.json"));
+if (examples.length === 0) throw new Error("No examples to check in examples/");
 for (const file of examples) run(process.execPath, ["modules/cli/dist/cli.js", "check", join("examples", file), "--strict", "--quiet"]);
 console.log(`${examples.length} examples check with --strict`);
 run("npm", ["run", "package:build"]);
@@ -60,4 +64,4 @@ run(process.execPath, ["scripts/check-packages.mjs", "--from", out]);
 const tag = version.includes("-") ? " --tag next" : "";
 step("Ready. To publish, signed in to npm as the owner of the @plandl scope (npm whoami), run in this order:");
 for (const name of tarballs) console.log(`npm publish release/${version}/${name} --access public${tag}`);
-console.log(`\nThen commit the version change ("plandl ${version}") and tag it v${version}.`);
+console.log(`\nThen commit the version change ("plandl ${version}"), tag it v${version} and push: the skill on main runs this version, so publish first.`);
