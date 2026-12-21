@@ -53,8 +53,8 @@ try {
   const three = JSON.parse(readFileSync(join(root, "modules/renderer-3d/package.json"), "utf8")).devDependencies;
   run("npm", ["install", "--no-audit", "--no-fund", "--prefer-offline", "--loglevel=error", ...tarballs, `three@${three.three}`, `@types/three@${three["@types/three"]}`], { cwd: app });
 
-  const example = readFileSync(join(root, "examples/two-storey.plandl"), "utf8");
-  writeFileSync(join(app, "example.plandl"), example);
+  const example = readFileSync(join(root, "examples/two-storey.plandl.json"), "utf8");
+  writeFileSync(join(app, "example.plandl.json"), example);
 
   // Node: the stable APIs end to end.
   writeFileSync(join(app, "node.mjs"), `
@@ -68,7 +68,7 @@ import { renderPng } from "@plandl/svg/png";
 import { buildScene, sunPosition } from "@plandl/3d";
 import { viewLink, parseViewLink } from "@plandl/viewer/link";
 import { walkerFigure } from "@plandl/viewer/walker";
-const source = readFileSync("example.plandl", "utf8");
+const source = readFileSync("example.plandl.json", "utf8");
 const { plan } = resolveSource(source);
 assert.equal(plan.diagnostics.filter((d) => d.severity === "error").length, 0);
 assert.ok(summarizePlan(plan).rooms.length > 3);
@@ -78,7 +78,7 @@ assert.match(roomTable(plan, "metric"), /^STOREY +ROOM/);
 assert.ok(FURNITURE_DEFAULT_WIDTHS.BED > 0);
 assert.match(SPEC_VERSION, /^\\d/);
 assert.ok(PLANDL_SPEC.length > 1000 && specSection("furniture"));
-assert.match(highlightPlandl('{"room:A":{}}'), /<span class="k">room<\/span>/);
+assert.match(highlightPlandl('{"room:A":{}}'), /<span class="k">room<\\/span>/);
 const parsed = parsePlan(source);
 assert.equal(resolvePlan(parsed.document, parsed.diagnostics).rooms.length, plan.rooms.length);
 const svg = renderSvg(plan);
@@ -93,7 +93,7 @@ assert.match(walkerFigure({ point: { x: 1000, y: 1000 }, heading: 0, frame: { x:
 console.log("node: ok");
 `);
   process.stdout.write(run(process.execPath, ["node.mjs"], { cwd: app }));
-  process.stdout.write(run(join(app, "node_modules/.bin/plandl"), ["check", "example.plandl", "--strict", "--quiet"], { cwd: app }) || "plandl check: ok\n");
+  process.stdout.write(run(join(app, "node_modules/.bin/plandl"), ["check", "example.plandl.json", "--strict", "--quiet"], { cwd: app }) || "plandl check: ok\n");
 
   // Browser: every entry bundles, as an app's bundler sees the packages.
   for (const entry of ["@plandl/core", "@plandl/svg", "@plandl/3d/viewer", "@plandl/viewer", "@plandl/viewer/element"]) {
@@ -112,7 +112,7 @@ import { renderSvg, type RenderOptions } from "@plandl/svg";
 import { buildScene, type Scene3D } from "@plandl/3d";
 import { PlanViewer3D } from "@plandl/3d/viewer";
 import { mountViewer, type PlanViewState, type ViewerHandle } from "@plandl/viewer";
-const { plan }: { plan: ResolvedPlan } = resolveSource("VERSION 1.0\\nGRID LINES_X=[9m] LINES_Y=[6m]\\nROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]");
+const { plan }: { plan: ResolvedPlan } = resolveSource('{"version":"1.0","plan:Flat":{"grid":{"lines_x":[9000],"lines_y":[6000]},"room:Living":{"type":"living","x":[0,1],"y":[0,1]}}}');
 const errors: Diagnostic[] = plan.diagnostics;
 const units: Units = "us";
 const options: RenderOptions = { units };

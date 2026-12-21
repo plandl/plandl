@@ -40,12 +40,12 @@ if (JSON.stringify(manifest.dependencies) !== JSON.stringify(dependencies)) {
 }
 // The example plan in the agent skill must keep checking clean with the bundle that ships beside it.
 const skill = readFileSync("skills/plandl/SKILL.md", "utf8");
-const example = /```text\n([\s\S]*?)```/.exec(skill)?.[1];
-if (!example) throw new Error("skills/plandl/SKILL.md has no ```text example plan.");
+const example = /```json\n([\s\S]*?)```/.exec(skill)?.[1];
+if (!example) throw new Error("skills/plandl/SKILL.md has no ```json example plan.");
 const scratch = mkdtempSync(join(tmpdir(), "plandl-skill-"));
 try {
-  writeFileSync(join(scratch, "example.plandl"), example);
-  execFileSync(process.execPath, [`${packageDirectory}/dist/plandl.js`, "check", join(scratch, "example.plandl"), "--strict", "--quiet"], { stdio: "inherit" });
+  writeFileSync(join(scratch, "example.plandl.json"), example);
+  execFileSync(process.execPath, [`${packageDirectory}/dist/plandl.js`, "check", join(scratch, "example.plandl.json"), "--strict", "--quiet"], { stdio: "inherit" });
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }
