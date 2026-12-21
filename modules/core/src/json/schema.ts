@@ -2,13 +2,16 @@
 // uses, so check needs no schema library.
 
 import { COMMANDS, PLOT_COMMANDS, commandParameters } from "../parser/parser.js";
-import { isObject, NAMED, pointer, type JsonObject } from "./keys.js";
+import { BARE, isObject, NAMED, pointer, type JsonObject } from "./keys.js";
 
 type SchemaNode = JsonObject;
 
-const KEY_FIXED = new Set(["STOREY", "GROUP", "GRIDLINE", "BUILDING", "PLOT"]);
+// Kinds whose key takes no options. A plot's building does; a file's plan is keyed "^plan:[^:]+$".
+const KEY_FIXED = new Set(["STOREY", "GROUP", "GRIDLINE", "PLOT"]);
 /** kind:name, or with group:option pairs for what only some options have; a building, its storeys, groups and named lines are in every option. */
-const keyPattern = (kind: string): string => (KEY_FIXED.has(kind) ? `^${kind.toLowerCase()}:[^:]+$` : `^${kind.toLowerCase()}:[^:]+(:[^:]+:[^:]+)*$`);
+// A kind with a free name may also be keyed bare, "bed", where an object has one.
+const keyPattern = (kind: string): string =>
+  KEY_FIXED.has(kind) ? `^${kind.toLowerCase()}:[^:]+$` : BARE.has(kind.toLowerCase()) ? `^${kind.toLowerCase()}(:[^:]+(:[^:]+:[^:]+)*)?$` : `^${kind.toLowerCase()}:[^:]+(:[^:]+:[^:]+)*$`;
 
 let cached: SchemaNode | undefined;
 
@@ -43,15 +46,15 @@ export function planSchema(): SchemaNode {
   }
   Object.assign(parts, onNamedWall);
   definitions.storey = objectFor("STOREY", false, parts);
-  definitions.building = { ...objectFor("GRID", false, { ...parts, [keyPattern("STOREY")]: ref("storey") }), properties: { note: { type: "string" }, grid: objectFor("GRID", false), default: objectFor("DEFAULT", false) } };
-  const plotParts: Record<string, SchemaNode> = { [keyPattern("SPOT")]: ref("spot") };
+  definitions.plan = { ...objectFor("GRID", false, { ...parts, [keyPattern("STOREY")]: ref("storey") }), properties: { note: { type: "string" }, grid: objectFor("GRID", false), default: objectFor("DEFAULT", false) } };
+  const plotParts: Record<string, SchemaNode> = { [keyPattern("BUILDING")]: ref("plot-building") };
   for (const kind of PLOT_COMMANDS.filter((command) => command !== "PLOT" && command !== "BUILDING")) {
     definitions[`plot-${kind.toLowerCase()}`] = objectFor(kind, true);
     plotParts[keyPattern(kind)] = ref(`plot-${kind.toLowerCase()}`);
   }
-  definitions.spot = objectFor("BUILDING", true, {}, ["HASH", "PLAN"], {
-    building: { type: "string", description: "A building of this file, by its name" },
-    hash: { type: "string", description: "A plan from the store, by its hash" }
+  definitions["plot-building"] = objectFor("BUILDING", true, {}, ["HASH", "PLAN"], {
+    plan: { type: "string", description: "The plan it is built to: a plan of this file, by its name" },
+    hash: { type: "string", description: "The plan it is built to: a plan from the store, by its hash" }
   });
   definitions.plot = objectFor("PLOT", true, plotParts);
   cached = {
@@ -60,7 +63,7 @@ export function planSchema(): SchemaNode {
     title: "PlanDL 1.0 plan",
     type: "object",
     properties: { version: { type: "string" }, note: { type: "string" } },
-    patternProperties: { [keyPattern("PLOT")]: ref("plot"), [keyPattern("BUILDING")]: ref("building") },
+    patternProperties: { [keyPattern("PLOT")]: ref("plot"), ["^plan:[^:]+$"]: ref("plan") },
     additionalProperties: false,
     $defs: definitions
   };
@@ -107,7 +110,11 @@ export function validatePlan(json: unknown, root: SchemaNode = planSchema()): Ar
       if (pattern) visit(child, pattern[1], here);
       else if (node.additionalProperties === false) {
         const kinds = [...Object.keys(properties), ...Object.keys((node.patternProperties ?? {}) as object).map((source) => source.replace(/^\^([a-z_]+):.*$/, "$1:<name>"))];
-        errors.push({ pointer: here, message: `${key} is not allowed here: ${at || "the plan"} takes ${kinds.join(", ")}.` });
+        // A kind keyed bare that may not be: its word is a parameter's too.
+        const named = kinds.includes(`${key}:<name>`)
+          ? ` A ${key} is always named, as "${key}:1".`
+          : key === "north" ? ' North is the land\'s: write it on the plot, "plot:Lot":{"north":30}. A plan has none of its own; it turns with the building built to it.' : "";
+        errors.push({ pointer: here, message: `${key} is not allowed here: ${at || "the plan"} takes ${kinds.join(", ")}.${named}` });
       }
     }
   };

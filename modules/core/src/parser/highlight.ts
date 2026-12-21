@@ -2,7 +2,7 @@
  * Syntax highlighting for a PlanDL plan's JSON: one regular expression whose capturing groups each stand for one kind
  * of token, built from the language's own word lists so it keeps in step with the language. A key "room:Living" shows
  * its kind (room, or furniture such as sofa) and its name, and any group:option pairs after it; a bare key such as
- * "width" is a parameter; "note" and its text are a comment; a length such as "900mm", a wall such as "Living.top" and
+ * "width" is a parameter; "note" and its text are a comment; a number such as 900, a wall such as "Living.top" and
  * the language's own words such as "bedroom" are told apart from other strings.
  *
  * The same expression runs in two places. The playground and anything else in the browser call highlightPlandl. The
@@ -15,6 +15,7 @@
  */
 import { BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, FENCE_TYPES, FURNITURE_TYPES, HALF_CORNERS, ROOF_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES, TERRACE_TYPES, TOILET_TYPES, TREE_TYPES } from "../types.js";
 import { COMMANDS, VALUE_WORDS } from "./parser.js";
+import { BARE } from "../json/keys.js";
 
 export type PlandlTokenKind =
   | "comment"
@@ -66,7 +67,7 @@ const lower = (words: readonly string[]): string[] => words.map((word) => word.t
 const SIDES = ["top_left", "top_right", "bottom_left", "bottom_right", "top", "bottom", "left", "right", "diagonal"];
 /** The kinds of a key that are furniture, and the rest: the plan's structure, and a file's buildings and plot. */
 const FURNITURE_KINDS = lower(FURNITURE_TYPES);
-const STRUCTURE_KINDS = [...new Set([...lower(COMMANDS).filter((kind) => !FURNITURE_KINDS.includes(kind)), "building", "plot", "spot", "storey", "group", "gridline"])];
+const STRUCTURE_KINDS = [...new Set([...lower(COMMANDS).filter((kind) => !FURNITURE_KINDS.includes(kind)), "plan", "plot", "building", "storey", "group", "gridline"])];
 const CONSTANTS = lower([
   ...new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...TERRACE_TYPES, ...DOOR_TYPES, ...FENCE_TYPES, ...ROOF_TYPES, ...HALF_CORNERS, ...BIDET_TYPES, ...SHOWER_SHAPES, ...TABLE_SHAPES, ...TABLE_TYPES, ...DESK_TYPES, ...TREE_TYPES, ...BUSH_TYPES, ...TOILET_TYPES, ...BEYOND_TYPES])
 ]).filter((word) => word !== "true" && word !== "false");
@@ -76,6 +77,9 @@ const either = (words: readonly string[]): string => [...words].sort((a, b) => b
 
 /** A string's inside: no quote, backslash or line break, or a backslash and what it escapes. */
 const INSIDE = '(?:[^"\\\\\\n]|\\\\.)';
+/** The kinds a part may be keyed by alone. */
+const BARE_FURNITURE = FURNITURE_KINDS.filter((kind) => BARE.has(kind));
+const BARE_STRUCTURE = STRUCTURE_KINDS.filter((kind) => BARE.has(kind));
 /** A part of a key between colons. */
 const PART = '(?:[^":\\\\\\n]|\\\\.)';
 const NUMBER = "(?:\\d+(?:\\.\\d+)?|\\.\\d+)";
@@ -86,6 +90,8 @@ const ALTERNATIVES: Array<[string, PlandlTokenKind[]]> = [
   [`("note"[ \\t]*:[ \\t]*"${INSIDE}*"?)`, ["comment"]],
   // A key of a part: "room:Living", "sofa:1", "bed:1:Bedroom:Kid" with the group:option pairs it is in the plan for.
   [`(")(?:(${either(STRUCTURE_KINDS)})|(${either(FURNITURE_KINDS)}))(:)(${PART}*)((?::${PART}*)*)(")([ \\t]*)(:)`, ["punctuation", "keyword", "furniture", "punctuation", "name", "option", "punctuation", "text", "punctuation"]],
+  // A part keyed bare, the only one of its kind in its object: "bed", "window".
+  [`(")(?:(${either(BARE_STRUCTURE)})|(${either(BARE_FURNITURE)}))(")([ \\t]*)(:)`, ["punctuation", "keyword", "furniture", "punctuation", "text", "punctuation"]],
   // What plandl infer wrote, which check holds the plan to.
   ['("inferred")([ \\t]*)(:)', ["infer", "text", "punctuation"]],
   // A plan's hash may start with a digit: it is read whole, after "hash".

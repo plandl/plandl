@@ -18,7 +18,7 @@ const MAX_FILES = 5000;
 export interface FinderOptions {
   /** Do not ask plandl.com. */
   offline?: boolean;
-  /** Buildings to put in spots by the spot's name, whatever its hash: plandl check --building Home=house.plandl.json. Paths as given. */
+  /** Plans to build a plot's buildings to, by the building's name, whatever its hash: plandl check --building Home=house.plandl.json. Paths as given. */
   sockets?: Record<string, string>;
 }
 
@@ -95,7 +95,7 @@ export async function planFinder(file: string, document: PlanDocument, options: 
   for (const [name, path] of Object.entries(options.sockets ?? {})) {
     if (!sockets.some((definition) => definition.kind === "socket" && definition.name === name)) {
       const names = sockets.map((definition) => (definition.kind === "socket" ? definition.name : ""));
-      throw new Error(`--building ${name}=${path}: ${file} has no spot named ${name}${names.length > 0 ? `; its spots are ${names.join(", ")}` : document.plot ? ", and no spots" : ", which is a building, not a plot"}.`);
+      throw new Error(`--building ${name}=${path}: ${file} has no building named ${name}${names.length > 0 ? `; its buildings are ${names.join(", ")}` : document.plot ? ", and no buildings" : ", which is a plan, not a plot"}.`);
     }
     const text = readText(resolve(path));
     if (text === undefined) throw new Error(`--building ${name}=${path}: cannot read ${path}.`);

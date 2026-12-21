@@ -2,7 +2,7 @@
 // examples before 1.0, a plan from the store) becomes JSON.
 
 import { readLineWords } from "../parser/parser.js";
-import { isObject, jsonValue, keyFor, NAMED, ORDER, SPACES, UNIQUE, WALL_SIDE, kindOf, wordToJson, findKey, type JsonObject } from "./keys.js";
+import { BARE, isObject, jsonValue, keyFor, NAMED, ORDER, SPACES, UNIQUE, WALL_SIDE, kindOf, wordToJson, findKey, type JsonObject } from "./keys.js";
 
 /** One line read: its command, parameters, comment, the comment lines above it and its INFER values. */
 export interface LineRecord {
@@ -128,6 +128,22 @@ function addCheckboxes(lines: readonly LineRecord[], target: JsonObject, groupOf
 }
 
 /** A building's or storey's parts in a fixed order: parameters, then grid, rooms, doors and the rest, storeys last. */
+/**
+ * The object with the only one of a kind keyed bare: "bed:1" alone in its room is "bed". A second of the kind, a name of
+ * its own or options keep the key as it is. Its parts are done alike.
+ */
+export function bareSingles(object: JsonObject): JsonObject {
+  const count = new Map<string, number>();
+  for (const key of Object.keys(object)) if (key.includes(":")) count.set(kindOf(key), (count.get(kindOf(key)) ?? 0) + 1);
+  return Object.fromEntries(
+    Object.entries(object).map(([key, value]) => {
+      const kind = kindOf(key);
+      const bare = key === `${kind}:1` && BARE.has(kind) && count.get(kind) === 1 && !(kind in object);
+      return [bare ? kind : key, isObject(value) && key.includes(":") ? bareSingles(value) : value];
+    })
+  );
+}
+
 function sortParts(object: JsonObject): JsonObject {
   const rank = (key: string): number => {
     if (!key.includes(":") && !UNIQUE.has(key.toUpperCase())) return key === "note" ? -2 : -1;
@@ -212,15 +228,15 @@ export function linesToBuilding(text: string): { version?: string; building: Jso
     container[freeKey(container, kind, undefined, options, groupOf)] = objectOf(record);
   });
   addCheckboxes(lines, building, groupOf);
-  return { ...(version !== undefined ? { version } : {}), building: sortParts(building) };
+  return { ...(version !== undefined ? { version } : {}), building: bareSingles(sortParts(building)) };
 }
 
 /**
- * A plot's lines as JSON: the plot, its spots, and each building it places, found by `find(hash)`, as a building of the
- * file. A plan placed twice is one building in two spots; one not found keeps its hash in its spot.
+ * A plot's lines as JSON: the plot, its buildings, and the plan each is built to, found by `find(hash)`, as a plan of
+ * the file. Two buildings built to one plan name it both; one not found keeps its hash.
  */
 export function linesToPlot(text: string, find: (hash: string) => { source: string } | undefined = () => undefined): JsonObject {
-  // The plans written in the file, PLAN NAME=House and its lines, are buildings of the file.
+  // The plans written in the file, PLAN NAME=House and its lines, are plans of the file.
   const all = text.split(/\r?\n/);
   const starts = all.map((line, index) => (/^\s*PLAN\s/.test(line) ? index : -1)).filter((index) => index !== -1);
   const sections = starts.map((start, at) => ({ name: /NAME=("[^"]*"|\S+)/.exec(all[start]!)?.[1]?.replace(/^"|"$/g, "") ?? `Plan${at + 1}`, text: all.slice(start + 1, starts[at + 1] ?? all.length).join("\n") }));
@@ -230,37 +246,37 @@ export function linesToPlot(text: string, find: (hash: string) => { source: stri
   const groupOf = groupsOf(lines);
   const plot = objectOf(plotRecord);
   const json: JsonObject = { version: version ?? "1.0", ...(header ? { note: header } : {}), [`plot:${String(plotRecord.fields.NAME)}`]: plot };
-  for (const section of sections) json[`building:${section.name}`] = linesToBuilding(section.text).building;
+  for (const section of sections) json[`plan:${section.name}`] = linesToBuilding(section.text).building;
   const byHash = new Map<string, string>();
   for (const record of lines) {
     if (record === plotRecord) continue;
     const kind = record.keyword.toLowerCase();
     if (record.keyword === "BUILDING") {
-      const spotKey = keyFor("spot", String(record.fields.NAME), optionList(record.fields), groupOf);
+      const buildingKey = keyFor("building", String(record.fields.NAME), optionList(record.fields), groupOf);
       const spot = objectOf(record, ["HASH", "PLAN"]);
       const hash = typeof record.fields.HASH === "string" ? record.fields.HASH : undefined;
       const found = hash ? find(hash) : undefined;
       if (typeof record.fields.PLAN === "string") {
         delete spot.size;
         const { note, ...rest } = spot;
-        plot[spotKey] = { ...(note !== undefined ? { note } : {}), building: record.fields.PLAN, ...rest };
+        plot[buildingKey] = { ...(note !== undefined ? { note } : {}), plan: record.fields.PLAN, ...rest };
       } else if (hash && found) {
         let name = byHash.get(hash);
         if (!name) {
           const base = String(record.fields.NAME);
           name = base;
-          for (let n = 2; `building:${name}` in json; n += 1) name = `${base}${n}`;
+          for (let n = 2; `plan:${name}` in json; n += 1) name = `${base}${n}`;
           byHash.set(hash, name);
-          json[`building:${name}`] = found.source.trimStart().startsWith("{")
-            ? Object.entries(JSON.parse(found.source) as JsonObject).find(([key]) => kindOf(key) === "building")?.[1]
+          json[`plan:${name}`] = found.source.trimStart().startsWith("{")
+            ? Object.entries(JSON.parse(found.source) as JsonObject).find(([key]) => kindOf(key) === "plan")?.[1]
             : linesToBuilding(found.source).building;
         }
-        // The building's size comes with it.
+        // The plan's size comes with it.
         delete spot.size;
         const { note, ...rest } = spot;
-        plot[spotKey] = { ...(note !== undefined ? { note } : {}), building: name, ...rest };
+        plot[buildingKey] = { ...(note !== undefined ? { note } : {}), plan: name, ...rest };
       } else {
-        plot[spotKey] = { ...(hash ? { hash } : {}), ...spot };
+        plot[buildingKey] = { ...(hash ? { hash } : {}), ...spot };
       }
       continue;
     }
@@ -270,6 +286,8 @@ export function linesToPlot(text: string, find: (hash: string) => { source: stri
     plot[key] = { ...(name !== undefined && key !== keyFor(kind, name, options, groupOf) ? { name } : {}), ...objectOf(record) };
   }
   addCheckboxes(lines, plot, groupOf);
+  const plotKey = `plot:${String(plotRecord.fields.NAME)}`;
+  json[plotKey] = bareSingles(plot);
   return json;
 }
 
@@ -278,11 +296,11 @@ export function linesToJson(text: string, { name = "House", find }: { name?: str
   const first = text.split(/\r?\n/).find((line) => line.trim() && !line.trim().startsWith("#") && !/^\s*VERSION\s/.test(line));
   if (first?.trim().startsWith("PLOT")) return linesToPlot(text, find);
   const { version, building } = linesToBuilding(text);
-  return { version: version ?? "1.0", [`building:${name}`]: building };
+  return { version: version ?? "1.0", [`plan:${name}`]: building };
 }
 
-/** The spot in a plot that names a building, by the spot's name. */
-export const spotOf = (plot: JsonObject, spot: string): JsonObject | undefined => {
-  const key = findKey(plot, "spot", spot);
+/** A plot's building, by its name. */
+export const buildingOf = (plot: JsonObject, name: string): JsonObject | undefined => {
+  const key = findKey(plot, "building", name);
   return key !== undefined && isObject(plot[key]) ? (plot[key] as JsonObject) : undefined;
 };

@@ -509,6 +509,8 @@ export interface PlotDefinition extends DefinitionBase {
   /** FENCE=SOLID|OPEN and BEYOND= for every edge; FENCE lines say an edge's own. Only what was written. */
   fence?: FenceType;
   beyond?: BeyondType;
+  /** Where north points on the drawing, degrees clockwise from its top (NORTH=). */
+  north?: number;
   inferred: InferredProperties;
 }
 
@@ -1154,6 +1156,8 @@ export interface ResolvedPlot {
   gardenArea: number;
   /** The plot's whole area, mm². */
   area: number;
+  /** Where north points on the drawing, degrees clockwise from its top, when the plot says: the land is on the compass. */
+  north?: number;
   location: SourceLocation;
 }
 
