@@ -1,11 +1,11 @@
-"""Write PlanDL from geometry plus semantics, using the PlanDL compiler as an oracle.
+"""Write a PlanDL plan (JSON) from geometry plus semantics, using the PlanDL compiler as an oracle.
 
-Openings, windows and furniture are placed with the WALL form: OFFSET runs along a
-room's inner wall face, whose start depends on wall thicknesses, merged members and
+Openings, windows and furniture are placed on a named wall of their room: "offset" runs along
+the room's inner wall face, whose start depends on wall thicknesses, merged members and
 bearing lines. Rather than re-implementing those rules, we emit a first guess, ask
-`plandl describe` where each item landed, shift every OFFSET by the difference to the
+`plandl describe` where each item landed, shift every offset by the difference to the
 position measured on the raster, and emit again. Doors and openings that land where a
-DOOR BETWEEN=[...] AT=... form would put them are then rewritten in that preferred form.
+"between":[a,b] door with "at" would put them are then rewritten in that preferred form.
 """
 from __future__ import annotations
 
@@ -20,29 +20,63 @@ from dataclasses import dataclass, field
 from .analyze import Geometry, Gap
 
 TYPE_NAMES = {
-    "LIVING": "Living", "KITCHEN": "Kitchen", "DINING": "Dining", "BEDROOM": "Bedroom",
-    "BATHROOM": "Bathroom", "WC": "WC", "CIRCULATION": "Hall", "STORAGE": "Storage",
-    "UTILITY": "Utility", "OFFICE": "Office",
+    "living": "Living", "kitchen": "Kitchen", "dining": "Dining", "bedroom": "Bedroom",
+    "bathroom": "Bathroom", "wc": "WC", "circulation": "Hall", "storage": "Storage",
+    "utility": "Utility", "office": "Office",
 }
 FURNITURE_DEPTH = {
-    "BED": 2000, "DESK": 600, "CABINET": 600, "SINK": 600, "FRIDGE": 700, "OVEN": 600, "SOFA": 900,
-    "TABLE": 900, "ISLAND": 900, "TOILET": 700, "BIDET": 570, "SHOWER": 900, "BATHTUB": 800, "WARDROBE": 700,
-    "WASHER": 600, "DISHWASHER": 600, "ARMCHAIR": 850, "LOUNGER": 1900,
+    "bed": 2000, "desk": 600, "cabinet": 600, "sink": 600, "fridge": 700, "oven": 600, "sofa": 900,
+    "table": 900, "island": 900, "toilet": 700, "bidet": 570, "shower": 900, "bathtub": 800, "wardrobe": 700,
+    "washer": 600, "dishwasher": 600, "armchair": 850, "lounger": 1900,
 }
+OPENINGS = ("door", "opening", "window")
 
 
-def fmt(mm: float) -> str:
-    mm = round(mm / 5) * 5
-    if mm % 1000 == 0:
-        return f"{int(mm // 1000)}m"
-    if mm % 10 == 0 and mm >= 1000:
-        return f"{mm / 1000:g}m"
-    return f"{int(mm)}mm"
+def mm(value: float) -> int:
+    """A length as PlanDL writes it: a whole number of millimetres, rounded to 5mm."""
+    return int(round(value / 5) * 5)
 
 
-def fmt_floor(mm: float) -> str:
-    """Like fmt, but rounds down to 5mm so an item never creeps past its wall end."""
-    return fmt(math.floor(mm / 5 + 1e-6) * 5)
+def mm_floor(value: float) -> int:
+    """Like mm, but rounds down to 5mm so an item never creeps past its wall end."""
+    return int(math.floor(value / 5 + 1e-6) * 5)
+
+
+def format_plan(value) -> str:
+    """A plan's JSON as PlanDL writes it (formatPlan in modules/core/src/json/format.ts): two spaces an
+    indent, no space after a comma or colon, and a list or an object with no parts and no note on
+    one line when it fits in 120 characters."""
+
+    def inline(v) -> str:
+        if isinstance(v, dict):
+            return "{" + ",".join(f"{json.dumps(k, ensure_ascii=False)}:{inline(e)}" for k, e in v.items()) + "}"
+        if isinstance(v, list):
+            return "[" + ",".join(inline(e) for e in v) + "]"
+        return json.dumps(v, ensure_ascii=False)
+
+    def plain(v) -> bool:
+        return not isinstance(v, (dict, list)) or (isinstance(v, list) and all(plain(e) for e in v))
+
+    def leaf(v) -> bool:
+        return isinstance(v, dict) and all(k != "note" and plain(e) for k, e in v.items())
+
+    def write(v, indent: str, prefix: int) -> str:
+        if plain(v):
+            return inline(v)
+        if leaf(v) and prefix + len(inline(v)) <= 120:
+            return inline(v)
+        inner = indent + "  "
+        if isinstance(v, list):
+            return "[\n" + ",\n".join(inner + write(e, inner, len(inner)) for e in v) + "\n" + indent + "]"
+        if not v:
+            return "{}"
+        parts = []
+        for k, e in v.items():
+            key = json.dumps(k, ensure_ascii=False)
+            parts.append(f"{inner}{key}:{write(e, inner, len(inner) + len(key) + 1)}")
+        return "{\n" + ",\n".join(parts) + "\n" + indent + "}"
+
+    return write(value, "", 0) + "\n"
 
 
 def plandl_cmd() -> list[str]:
@@ -54,7 +88,8 @@ def plandl_cmd() -> list[str]:
 
 
 def run_plandl(args: list[str], source: str) -> subprocess.CompletedProcess:
-    fd, path = tempfile.mkstemp(suffix=".plandl")
+    """Run a plandl command on a plan given as JSON text."""
+    fd, path = tempfile.mkstemp(suffix=".plandl.json")
     with os.fdopen(fd, "w") as f:
         f.write(source)
     try:
@@ -72,37 +107,37 @@ def describe(source: str) -> dict:
 
 @dataclass
 class Item:
-    kind: str  # DOOR, OPENING, WINDOW or a furniture type
-    room: str
-    side: str
+    kind: str  # door, opening, window or a furniture type, as PlanDL words
+    room: str  # the room (or merge member) whose wall it stands on
+    side: str  # top, bottom, left or right
     width: float
     target_lo: float  # measured start along the wall, grid mm
-    params: dict = field(default_factory=dict)  # HINGE, OPENING, PADDING, DEPTH
+    params: dict = field(default_factory=dict)  # hinge, opening, padding, depth
     offset: float = 0.0
     between: tuple | None = None  # (from, into) for doors and openings
-    at: str | None = None  # BETWEEN form chosen by the oracle
+    at: str | None = None  # "between" form chosen by the oracle: start, center or end
     source: str = ""  # what produced it (for the report)
+    pointer: str = ""  # its JSON Pointer in the plan last rendered
 
-    def line(self) -> str:
+    def entry(self) -> dict:
+        """The item's object in the plan: on its room's wall, or between two spaces when `at` is set."""
         if self.at is not None:
-            head = f"{self.kind} BETWEEN=[{self.between[0]},{self.between[1]}] WIDTH={fmt(self.width)}"
-            if self.at != "START":
-                head += f" AT={self.at}"
-            if self.between[0] == "OUTSIDE":
-                head += f" SIDE={self.side}"
-            if "HINGE" in self.params and self.kind == "DOOR":
-                head += f" HINGE={self.params['HINGE']}"
-            return head
-        parts = [self.kind, f"WALL={self.room}_{self.side}", f"OFFSET={fmt_floor(max(0.0, self.offset))}"]
-        if "PADDING" in self.params and self.params["PADDING"] > 0:
-            parts.append(f"PADDING={fmt(self.params['PADDING'])}")
-        parts.append(f"WIDTH={fmt(self.width)}")
-        if "DEPTH" in self.params:
-            parts.append(f"DEPTH={fmt(self.params['DEPTH'])}")
-        for key in ("HINGE", "OPENING"):
+            out = {"between": list(self.between), "width": mm(self.width)}
+            if self.at != "start":
+                out["at"] = self.at
+            if self.between[0] == "outside":
+                out["side"] = self.side
+            return out
+        out = {"wall": self.side, "offset": mm_floor(max(0.0, self.offset))}
+        if self.params.get("padding", 0) > 0:
+            out["padding"] = mm(self.params["padding"])
+        out["width"] = mm(self.width)
+        if "depth" in self.params:
+            out["depth"] = mm(self.params["depth"])
+        for key in ("hinge", "opening"):
             if key in self.params:
-                parts.append(f"{key}={self.params[key]}")
-        return " ".join(parts)
+                out[key] = self.params[key]
+        return out
 
 
 @dataclass
@@ -176,8 +211,8 @@ def _member_for(geo: Geometry, room: RoomOut, axis: str, line: int, along_mm: fl
 
 
 def _hinge(side: str, hinge_high: bool) -> str:
-    left_at_end = side in ("BOTTOM", "RIGHT")
-    return "LEFT" if hinge_high == left_at_end else "RIGHT"
+    left_at_end = side in ("bottom", "right")
+    return "left" if hinge_high == left_at_end else "right"
 
 
 def gap_items(geo: Geometry, rooms: list[RoomOut]) -> tuple[list[Item], list[str]]:
@@ -194,24 +229,24 @@ def gap_items(geo: Geometry, rooms: list[RoomOut]) -> tuple[list[Item], list[str
             if into == -1:
                 # entrance door swinging out: name it from the room inside, opening outward
                 owner, low_side = other, g.swing > 0
-                opening = "OUTWARD"
+                opening = "outward"
             else:
                 owner, low_side = into, g.swing < 0
-                opening = "INWARD"
+                opening = "inward"
             room = by_id[owner]
             found = _member_for(geo, room, axis, g.line, mid, low_side)
             if not found:
                 notes.append(f"door at {g.orient}{g.line} {g.lo_mm:.0f}-{g.hi_mm:.0f} has no owning wall")
                 continue
             member, _ = found
-            side = ("RIGHT" if low_side else "LEFT") if axis == "x" else ("TOP" if low_side else "BOTTOM")
-            params = {"HINGE": _hinge(side, g.hinge_high)}
-            if opening == "OUTWARD":
-                params["OPENING"] = "OUTWARD"
-            frm = "OUTSIDE" if other == -1 else by_id[other].name
+            side = ("right" if low_side else "left") if axis == "x" else ("top" if low_side else "bottom")
+            params = {"hinge": _hinge(side, g.hinge_high)}
+            if opening == "outward":
+                params["opening"] = "outward"
+            frm = "outside" if other == -1 else by_id[other].name
             into_name = room.name if into != -1 else None
             between = (frm, into_name) if into_name else None
-            items.append(Item("DOOR", member, side, width, g.lo_mm, params, between=between, source=f"arc {g.score:.2f}"))
+            items.append(Item("door", member, side, width, g.lo_mm, params, between=between, source=f"arc {g.score:.2f}"))
         elif g.kind == "opening":
             owner, low_side = hi_room, False
             room = by_id[owner]
@@ -219,8 +254,8 @@ def gap_items(geo: Geometry, rooms: list[RoomOut]) -> tuple[list[Item], list[str
             if not found:
                 continue
             member, _ = found
-            side = "LEFT" if axis == "x" else "BOTTOM"
-            items.append(Item("OPENING", member, side, width, g.lo_mm, {}, between=(by_id[lo_room].name, room.name), source="gap without arc"))
+            side = "left" if axis == "x" else "bottom"
+            items.append(Item("opening", member, side, width, g.lo_mm, {}, between=(by_id[lo_room].name, room.name), source="gap without arc"))
         elif g.kind == "window":
             owner = hi_room if lo_room == -1 else lo_room
             low_side = lo_room != -1
@@ -229,8 +264,8 @@ def gap_items(geo: Geometry, rooms: list[RoomOut]) -> tuple[list[Item], list[str
             if not found:
                 continue
             member, _ = found
-            side = ("RIGHT" if low_side else "LEFT") if axis == "x" else ("TOP" if low_side else "BOTTOM")
-            items.append(Item("WINDOW", member, side, width, g.lo_mm, {}, source="outer wall gap"))
+            side = ("right" if low_side else "left") if axis == "x" else ("top" if low_side else "bottom")
+            items.append(Item("window", member, side, width, g.lo_mm, {}, source="outer wall gap"))
     return items, notes
 
 
@@ -254,92 +289,123 @@ def furniture_items(geo: Geometry, rooms: list[RoomOut], fixtures: list[dict]) -
             continue
         i0, i1, j0, j1 = room.rects[best]
         faces = {
-            "LEFT": geo.gx[i0] + geo.half("x", i0),
-            "RIGHT": geo.gx[i1] - geo.half("x", i1),
-            "BOTTOM": geo.gy[j0] + geo.half("y", j0),
-            "TOP": geo.gy[j1] - geo.half("y", j1),
+            "left": geo.gx[i0] + geo.half("x", i0),
+            "right": geo.gx[i1] - geo.half("x", i1),
+            "bottom": geo.gy[j0] + geo.half("y", j0),
+            "top": geo.gy[j1] - geo.half("y", j1),
         }
         dist = {
-            "LEFT": x0 - faces["LEFT"], "RIGHT": faces["RIGHT"] - x1,
-            "BOTTOM": y0 - faces["BOTTOM"], "TOP": faces["TOP"] - y1,
+            "left": x0 - faces["left"], "right": faces["right"] - x1,
+            "bottom": y0 - faces["bottom"], "top": faces["top"] - y1,
         }
         t = fx["type"]
         # long items (beds, tubs, wardrobes) stand on a short or long side by type
         side = fx.get("wall") or min(dist, key=lambda s: dist[s])
-        along_lo, along_hi = (x0, x1) if side in ("TOP", "BOTTOM") else (y0, y1)
-        across = (y1 - y0) if side in ("TOP", "BOTTOM") else (x1 - x0)
+        along_lo, along_hi = (x0, x1) if side in ("top", "bottom") else (y0, y1)
+        across = (y1 - y0) if side in ("top", "bottom") else (x1 - x0)
         pad = max(0.0, dist[side])
         if pad < 120:
             pad = 0.0
         width = max(300.0, along_hi - along_lo)
         # a wardrobe is never shallower than 600mm, however thin the drawing makes it
-        depth = max(600.0, across) if t in ("TABLE", "WARDROBE") else max(250.0, across)
-        params = {"DEPTH": round(depth / 10) * 10}
+        depth = max(600.0, across) if t in ("table", "wardrobe") else max(250.0, across)
+        params = {"depth": round(depth / 10) * 10}
         if pad:
-            params["PADDING"] = round(pad / 10) * 10
+            params["padding"] = round(pad / 10) * 10
         items.append(Item(t, f"{room.member_names[best]}", side, round(width / 10) * 10, along_lo, params, source=fx.get("source", "")))
     return items, notes
 
 
-def grid_line(geo: Geometry) -> str:
-    def lines(vals):
-        out, prev = [], 0.0
-        for v in vals[1:]:
-            out.append(fmt(v))
-            prev = v
-        return ",".join(out)
-
-    return f"GRID LINES_X=[{lines(geo.gx)}] LINES_Y=[{lines(geo.gy)}]"
-
-
 # The PlanDL spec version the converter writes plans against (modules/core/src/version.ts SPEC_VERSION).
 SPEC_VERSION = "1.0"
+PLAN_NAME = "House"
 
 
-def render(geo: Geometry, rooms: list[RoomOut], items: list[Item], header: list[str] | None = None) -> str:
-    out = [f"VERSION {SPEC_VERSION}", *(header or [])]
-    out.append(grid_line(geo))
-    out.append(f"DEFAULT INNER_THICKNESS={fmt(geo.inner)} BEARING_THICKNESS={fmt(geo.bearing)} OUTER_THICKNESS={fmt(geo.outer)}")
+def _keys(kinds: list[str]) -> list[str]:
+    """Keys for things of these kinds in one object: the only one of its kind is keyed bare ("bed"),
+    several are numbered ("window:1", "window:2"); an opening is always numbered."""
+    totals: dict[str, int] = {}
+    for k in kinds:
+        totals[k] = totals.get(k, 0) + 1
+    seen: dict[str, int] = {}
+    out = []
+    for k in kinds:
+        if totals[k] == 1 and k != "opening":
+            out.append(k)
+        else:
+            seen[k] = seen.get(k, 0) + 1
+            out.append(f"{k}:{seen[k]}")
+    return out
+
+
+def build(geo: Geometry, rooms: list[RoomOut], items: list[Item], notes: list[str] | None = None) -> dict:
+    """The plan as a dict, ready for format_plan. Sets each item's `pointer`."""
+    plan: dict = {}
+    if notes:
+        plan["note"] = " ".join(notes)
+    plan["grid"] = {"lines_x": [mm(v) for v in geo.gx[1:]], "lines_y": [mm(v) for v in geo.gy[1:]]}
+    plan["default"] = {"inner_thickness": mm(geo.inner), "bearing_thickness": mm(geo.bearing), "outer_thickness": mm(geo.outer)}
     if geo.bearing_x or geo.bearing_y:
-        parts = ["BEARING"]
+        bearing = {}
         if geo.bearing_x:
-            parts.append(f"X=[{','.join(map(str, geo.bearing_x))}]")
+            bearing["x"] = list(geo.bearing_x)
         if geo.bearing_y:
-            parts.append(f"Y=[{','.join(map(str, geo.bearing_y))}]")
-        out.append(" ".join(parts))
-    # members first, so parents can MERGE them
+            bearing["y"] = list(geo.bearing_y)
+        plan["bearing"] = bearing
+    spaces: dict[str, dict] = {}
+    # members first, then the room that merges them
     for r in rooms:
-        if r.label:
-            out.append(f"# {r.name}: plan label {r.label} sqm")
         for k in range(1, len(r.rects)):
             x0, x1, y0, y1 = r.rects[k]
-            out.append(f"ROOM NAME={r.member_names[k]} X=[{x0},{x1}] Y=[{y0},{y1}]")
+            spaces[r.member_names[k]] = {"x": [x0, x1], "y": [y0, y1]}
         x0, x1, y0, y1 = r.rects[0]
-        t = f" TYPE={r.type}" if r.type else ""
-        merge = f" MERGE=[{','.join(r.member_names[1:])}]" if len(r.rects) > 1 else ""
-        out.append(f"ROOM NAME={r.name}{t} X=[{x0},{x1}] Y=[{y0},{y1}]{merge}")
-    order = {"DOOR": 0, "OPENING": 1, "WINDOW": 2}
-    for it in sorted(items, key=lambda i: order.get(i.kind, 3)):
-        out.append(it.line())
-    return "\n".join(out) + "\n"
+        room: dict = {}
+        if r.label:
+            room["note"] = f"Plan label {r.label} sqm."
+        if r.type:
+            room["type"] = r.type
+        room["x"], room["y"] = [x0, x1], [y0, y1]
+        if len(r.rects) > 1:
+            room["merge"] = list(r.member_names[1:])
+        spaces[r.name] = room
+    for name, room in spaces.items():
+        plan[f"room:{name}"] = room
+    order = {"door": 0, "opening": 1, "window": 2}
+    ordered = sorted(items, key=lambda i: order.get(i.kind, 3))
+    on_walls: dict[str, list[Item]] = {}
+    for it in ordered:
+        if it.at is None:
+            on_walls.setdefault(it.room, []).append(it)
+    for name, its in on_walls.items():
+        room = plan[f"room:{name}"]
+        for key, it in zip(_keys([i.kind for i in its]), its):
+            room[key] = it.entry()
+            it.pointer = f"/plan:{PLAN_NAME}/room:{name}/{key}"
+    for it in ordered:
+        if it.at is None:
+            continue
+        base = f"{it.kind}:{it.between[0]}-{it.between[1]}"
+        key, n = base, 1
+        while key in plan:
+            n += 1
+            key = f"{base}-{n}"
+        plan[key] = it.entry()
+        it.pointer = f"/plan:{PLAN_NAME}/{key}"
+    return {"version": SPEC_VERSION, f"plan:{PLAN_NAME}": plan}
 
 
-def _resolved_lo(entry: dict, side: str) -> float | None:
-    pts = entry.get("footprint") or [entry.get("start"), entry.get("end")]
-    pts = [p for p in pts if p]
-    if not pts:
-        return None
-    key = "x" if side in ("TOP", "BOTTOM") else "y"
-    return min(p[key] for p in pts)
+def render(geo: Geometry, rooms: list[RoomOut], items: list[Item], notes: list[str] | None = None) -> str:
+    """The plan as PlanDL JSON text."""
+    return format_plan(build(geo, rooms, items, notes))
 
 
 def wall_segments(geo: Geometry, rooms: list[RoomOut], member: str, side: str) -> list[tuple[float, float]]:
-    """The compiler's usable wall pieces for `member`_`side`, in OFFSET order.
+    """The compiler's usable wall pieces for `member`.`side`, in "offset" order.
 
     Mirrors segmentsFor() in modules/core/src/resolve.ts: a wall named after a room covers
     that room and the members it merges; each member contributes the cells on that side
     whose neighbour is not the same compound, inset by half a wall where the next cell
-    along the wall is closed. Pieces of different members are never joined, and OFFSET
+    along the wall is closed. Pieces of different members are never joined, and "offset"
     runs along the pieces laid end to end."""
     owner = next(r for r in rooms if member in r.member_names)
     k = owner.member_names.index(member)
@@ -352,9 +418,9 @@ def wall_segments(geo: Geometry, rooms: list[RoomOut], member: str, side: str) -
     segs = []
     for (x0, x1, y0, y1) in rects:
         pieces = []
-        if side in ("BOTTOM", "TOP"):
-            j = y0 if side == "BOTTOM" else y1 - 1
-            nj = j - 1 if side == "BOTTOM" else j + 1
+        if side in ("bottom", "top"):
+            j = y0 if side == "bottom" else y1 - 1
+            nj = j - 1 if side == "bottom" else j + 1
             for i in range(x0, x1):
                 if same(i, nj):
                     continue
@@ -362,8 +428,8 @@ def wall_segments(geo: Geometry, rooms: list[RoomOut], member: str, side: str) -
                 east = 0 if same(i + 1, j) else geo.half("x", i + 1)
                 pieces.append((geo.gx[i] + west, geo.gx[i + 1] - east))
         else:
-            i = x0 if side == "LEFT" else x1 - 1
-            ni = i - 1 if side == "LEFT" else i + 1
+            i = x0 if side == "left" else x1 - 1
+            ni = i - 1 if side == "left" else i + 1
             for j in range(y0, y1):
                 if same(ni, j):
                     continue
@@ -379,8 +445,8 @@ def wall_segments(geo: Geometry, rooms: list[RoomOut], member: str, side: str) -
 
 
 def place(geo: Geometry, rooms: list[RoomOut], items: list[Item], header: list[str] | None = None, notes: list | None = None) -> str:
-    """Turn each item's measured start along its wall into an OFFSET, clipping it to one
-    usable wall piece (an opening or a fixture cannot span two)."""
+    """Turn each item's measured start along its wall into an "offset", clipping it to one
+    usable wall piece (an opening or a fixture cannot span two). `header` is the plan's note."""
     keep = []
     for it in items:
         segs = wall_segments(geo, rooms, it.room, it.side)
@@ -393,16 +459,16 @@ def place(geo: Geometry, rooms: list[RoomOut], items: list[Item], header: list[s
             cursor += z - a
         if best is None:
             if notes is not None:
-                notes.append(f"dropped {it.kind} on {it.room}_{it.side}: no wall there")
+                notes.append(f"dropped {it.kind} on {it.room}.{it.side}: no wall there")
             continue
         _, a, z = best
         nlo, nhi = max(lo, a), min(hi, z)
         if nhi - nlo < 0.6 * (hi - lo) or nhi - nlo < 250:
             if notes is not None:
-                notes.append(f"dropped {it.kind} on {it.room}_{it.side}: only {max(0, nhi - nlo):.0f} of {hi - lo:.0f}mm fits one wall piece")
+                notes.append(f"dropped {it.kind} on {it.room}.{it.side}: only {max(0, nhi - nlo):.0f} of {hi - lo:.0f}mm fits one wall piece")
             continue
         if abs((nhi - nlo) - (hi - lo)) > 5 and notes is not None:
-            notes.append(f"clipped {it.kind} on {it.room}_{it.side} from {hi - lo:.0f} to {nhi - nlo:.0f}mm to fit one wall piece")
+            notes.append(f"clipped {it.kind} on {it.room}.{it.side} from {hi - lo:.0f} to {nhi - nlo:.0f}mm to fit one wall piece")
         it.target_lo = nlo
         it.width = max(10.0, math.floor((nhi - nlo) / 10) * 10)
         it.offset = best_cursor + (nlo - a)
@@ -411,65 +477,85 @@ def place(geo: Geometry, rooms: list[RoomOut], items: list[Item], header: list[s
     return render(geo, rooms, items, header)
 
 
-def prefer_between(geo: Geometry, rooms: list[RoomOut], items: list[Item], header: list[str] | None, tol: float = 60.0) -> str:
-    """Rewrite doors and openings as BETWEEN=[a,b] AT=... where that lands within `tol`
-    of the measured position and keeps the measured hinge."""
-    base = render(geo, rooms, items, header)
+def _opening_key(e: dict) -> tuple:
+    return (e.get("type"), e.get("room"), e.get("side"), round(float(e.get("offset", 0)), 1), e.get("hinge"), e.get("swing"))
+
+
+def _placed(plan: dict) -> list[dict]:
+    return [e for e in plan.get("openings", []) if not e.get("inferred")]
+
+
+def _find(entries: list[dict], it: Item) -> dict | None:
+    """The resolved entry of a wall-form item: its kind on its room's wall, at its offset."""
+    want = mm_floor(max(0.0, it.offset))
+    found = [e for e in entries if e.get("type") == it.kind.upper() and e.get("room") == it.room and e.get("side") == it.side.upper()]
+    found = [e for e in found if abs(float(e.get("offset", 0)) - want) <= 10]
+    return min(found, key=lambda e: abs(float(e["offset"]) - want)) if found else None
+
+
+def prefer_between(geo: Geometry, rooms: list[RoomOut], items: list[Item], notes: list[str] | None, tol: float = 60.0) -> str:
+    """Rewrite doors and openings as "between":[a,b] with "at" where that lands within `tol`
+    of the measured position and keeps the measured hinge and swing."""
+    base = render(geo, rooms, items, notes)
     base_plan = describe(base)
-    base_lines = base.splitlines()
-    measured = {}
-    for e in base_plan.get("openings", []):
-        if e.get("inferred"):
-            continue
-        measured[e["location"]["line"]] = e
     for it in items:
-        if it.kind not in ("DOOR", "OPENING") or not it.between:
+        if it.kind not in ("door", "opening") or not it.between or it.at is not None:
             continue
-        ln = base_lines.index(it.line()) + 1
-        target = measured.get(ln)
+        target = _find(_placed(base_plan), it)
         if target is None:
             continue
-        for at in ("START", "CENTER", "END"):
-            trial = Item(it.kind, it.room, it.side, it.width, it.target_lo, dict(it.params), it.offset, it.between, at)
-            trial.params.pop("HINGE", None)
-            trial_src = base.replace(it.line(), trial.line(), 1)
+        # what stays put when this item changes form; the rest of the trial's entries are the item's
+        others = [_opening_key(e) for e in _placed(base_plan)]
+        others.remove(_opening_key(target))
+        for at in ("start", "center", "end"):
+            it.at = at
+            trial_src = render(geo, rooms, items, notes)
             try:
                 plan = describe(trial_src)
             except Exception:
+                it.at = None
                 continue
-            tl = trial_src.splitlines().index(trial.line()) + 1
-            got = next((e for e in plan.get("openings", []) if not e.get("inferred") and e["location"]["line"] == tl), None)
+            rest = list(others)
+            new = []
+            for e in _placed(plan):
+                k = _opening_key(e)
+                if k in rest:
+                    rest.remove(k)
+                else:
+                    new.append(e)
+            got = new[0] if len(new) == 1 else None
             if got is None or any(d.get("severity") == "error" for d in plan.get("diagnostics", [])):
+                it.at = None
                 continue
             same_wall = got["room"] == target["room"] and got["side"] == target["side"]
             close = abs(got["offset"] - target["offset"]) <= tol
-            hinge_ok = it.kind != "DOOR" or got.get("hinge") == target.get("hinge")
-            swing_ok = it.kind != "DOOR" or got.get("swing") == target.get("swing")
+            hinge_ok = it.kind != "door" or got.get("hinge") == target.get("hinge")
+            swing_ok = it.kind != "door" or got.get("swing") == target.get("swing")
             if same_wall and close and hinge_ok and swing_ok:
-                it.at = at
-                base = trial_src
+                base, base_plan = trial_src, plan
                 break
-    return base
+            it.at = None
+    return render(geo, rooms, items, notes)
 
 
-PRIORITY = {"TOILET": 3, "BIDET": 3, "SHOWER": 3, "BATHTUB": 3, "SINK": 3, "OVEN": 3, "FRIDGE": 3, "BED": 3,
-            "WASHER": 2, "DISHWASHER": 2, "WARDROBE": 2, "DESK": 2, "SOFA": 2, "TABLE": 2, "ISLAND": 2, "CABINET": 1}
+PRIORITY = {"toilet": 3, "bidet": 3, "shower": 3, "bathtub": 3, "sink": 3, "oven": 3, "fridge": 3, "bed": 3,
+            "washer": 2, "dishwasher": 2, "wardrobe": 2, "desk": 2, "sofa": 2, "table": 2, "island": 2, "cabinet": 1}
 
 
 def _footprint(geo: Geometry, rooms: list[RoomOut], it: Item) -> tuple[float, float, float, float]:
     """Axis-aligned footprint (x0, x1, y0, y1) in grid mm, from the item's wall face."""
     owner = next(r for r in rooms if it.room in r.member_names)
     x0, x1, y0, y1 = owner.rects[owner.member_names.index(it.room)]
-    pad = it.params.get("PADDING", 0)
-    depth = it.params.get("DEPTH", FURNITURE_DEPTH.get(it.kind, 600))
+    pad = it.params.get("padding", 0)
+    depth = it.params.get("depth", FURNITURE_DEPTH.get(it.kind, 600))
     lo, hi = it.target_lo, it.target_lo + it.width
-    if it.side == "BOTTOM":
+    if it.side == "bottom":
         f = geo.gy[y0] + geo.half("y", y0) + pad
         return lo, hi, f, f + depth
-    if it.side == "TOP":
+    if it.side == "top":
         f = geo.gy[y1] - geo.half("y", y1) - pad
         return lo, hi, f - depth, f
-    if it.side == "LEFT":
+    if it.side == "left":
         f = geo.gx[x0] + geo.half("x", x0) + pad
         return f, f + depth, lo, hi
     f = geo.gx[x1] - geo.half("x", x1) - pad
@@ -481,8 +567,8 @@ def resolve_overlaps(geo: Geometry, rooms: list[RoomOut], items: list[Item], not
     against a bed). PlanDL warns on overlaps, so the lower-priority item gives way: it is
     trimmed along its wall, made shallower, or split around the other item; if too little
     is left it is dropped. Fixtures the checker requires always win over cabinets."""
-    furn = [it for it in items if it.kind not in ("DOOR", "OPENING", "WINDOW")]
-    rest = [it for it in items if it.kind in ("DOOR", "OPENING", "WINDOW")]
+    furn = [it for it in items if it.kind not in ("door", "opening", "window")]
+    rest = [it for it in items if it.kind in ("door", "opening", "window")]
     changed = True
     guard = 0
     while changed and guard < 200:
@@ -502,7 +588,7 @@ def resolve_overlaps(geo: Geometry, rooms: list[RoomOut], items: list[Item], not
                 area_a = (fa[1] - fa[0]) * (fa[3] - fa[2])
                 area_b = (fb[1] - fb[0]) * (fb[3] - fb[2])
                 loser, winner, fl, fw = (a, b, fa, fb) if (pa, area_a) < (pb, area_b) else (b, a, fb, fa)
-                along_x = loser.side in ("TOP", "BOTTOM")
+                along_x = loser.side in ("top", "bottom")
                 l_lo, l_hi = (fl[0], fl[1]) if along_x else (fl[2], fl[3])
                 w_lo, w_hi = (fw[0], fw[1]) if along_x else (fw[2], fw[3])
                 left = (l_lo, min(l_hi, w_lo))
@@ -511,22 +597,22 @@ def resolve_overlaps(geo: Geometry, rooms: list[RoomOut], items: list[Item], not
                 # depth fix: the winner stands in front of the loser's wall face
                 d_lo, d_hi = (fl[2], fl[3]) if along_x else (fl[0], fl[1])
                 e_lo, e_hi = (fw[2], fw[3]) if along_x else (fw[0], fw[1])
-                face_low = loser.side in ("BOTTOM", "LEFT")
+                face_low = loser.side in ("bottom", "left")
                 room_depth = (e_lo - d_lo) if face_low else (d_hi - e_hi)
-                if keep and (keep[0][1] - keep[0][0]) + (keep[-1][1] - keep[-1][0] if len(keep) > 1 else 0) >= 0.5 * (l_hi - l_lo) or (keep and loser.kind == "CABINET"):
+                if keep and (keep[0][1] - keep[0][0]) + (keep[-1][1] - keep[-1][0] if len(keep) > 1 else 0) >= 0.5 * (l_hi - l_lo) or (keep and loser.kind == "cabinet"):
                     pieces = []
                     for lo, hi in keep:
                         piece = Item(loser.kind, loser.room, loser.side, math.floor((hi - lo) / 10) * 10, lo, dict(loser.params), source=loser.source)
                         pieces.append(piece)
                     furn.remove(loser)
                     furn.extend(pieces)
-                    notes.append(f"{loser.kind} on {loser.room}_{loser.side} trimmed around {winner.kind}")
+                    notes.append(f"{loser.kind} on {loser.room}.{loser.side} trimmed around {winner.kind}")
                 elif room_depth >= 250:
-                    loser.params["DEPTH"] = math.floor(room_depth / 10) * 10 - 10
-                    notes.append(f"{loser.kind} on {loser.room}_{loser.side} made {loser.params['DEPTH']:.0f}mm deep to clear {winner.kind}")
+                    loser.params["depth"] = math.floor(room_depth / 10) * 10 - 10
+                    notes.append(f"{loser.kind} on {loser.room}.{loser.side} made {loser.params['depth']:.0f}mm deep to clear {winner.kind}")
                 else:
                     furn.remove(loser)
-                    notes.append(f"dropped {loser.kind} on {loser.room}_{loser.side}: overlaps {winner.kind}")
+                    notes.append(f"dropped {loser.kind} on {loser.room}.{loser.side}: overlaps {winner.kind}")
                 changed = True
                 break
             if changed:

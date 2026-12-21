@@ -136,53 +136,17 @@ function length(
 }
 
 /**
- * Resolves GRID LINES_X or LINES_Y into coordinates, starting with the implicit line at 0.
- * Each entry is absolute (3m), measured from the previous line (+3m), or measured back
- * from the next line (-3m). A run of "-" entries is anchored by the first non-"-" entry after it.
+ * Resolves GRID LINES_X or LINES_Y into coordinates, starting with the implicit line at 0: each entry is where its
+ * line lies from line 0. A line measured from another is a GRIDLINE.
  */
 function gridLines(entries: Scalar[], field: string, diagnostics: Diagnostic[]): number[] {
-  const kinds = entries.map((entry) => entry.sign ?? "absolute");
-  const amounts = entries.map((entry, index) => {
-    const label = `${field}[${index}] (${entry.raw})`;
-    return kinds[index] === "absolute"
-      ? length(entry, label, diagnostics, true)
-      : length({ ...entry, value: Math.abs(entry.value) }, label, diagnostics);
-  });
-  const lines: Array<number | undefined> = entries.map(() => undefined);
-  // Forward pass: absolute lines and "+" lines whose previous line is known.
-  for (let index = 0; index < entries.length; index += 1) {
-    const previous = index === 0 ? 0 : lines[index - 1];
-    if (kinds[index] === "absolute") lines[index] = amounts[index];
-    else if (kinds[index] === "+" && previous !== undefined) lines[index] = previous + amounts[index]!;
-  }
-  // Backward pass: "-" lines whose next line is known. A "-" followed by "+" stays unresolved:
-  // each would be measured from the other.
-  for (let index = entries.length - 1; index >= 0; index -= 1) {
-    const next = lines[index + 1];
-    if (kinds[index] === "-" && next !== undefined) lines[index] = next - amounts[index]!;
-  }
-
   const result = [0];
   let reported = false;
   for (let index = 0; index < entries.length; index += 1) {
     const entry = entries[index]!;
     const previous = result[result.length - 1]!;
-    let line = lines[index];
-    if (line === undefined) {
-      if (!reported) {
-        const reason = index === entries.length - 1
-          ? "it is the last line, so there is no next line to measure from"
-          : "the next line is itself relative to this one";
-        report(
-          diagnostics,
-          "UNRESOLVED_GRID_LINE",
-          `${field}[${index}] (${entry.raw}) is measured back from the next line, but ${reason}. Follow a -X entry with an absolute line or another -X entry.`,
-          entry.location
-        );
-        reported = true;
-      }
-      line = previous + 1;
-    } else if (!reported && line <= previous) {
+    let line = length(entry, `${field}[${index}] (${entry.raw})`, diagnostics, true);
+    if (!reported && line <= previous) {
       report(
         diagnostics,
         "GRID_LINES_NOT_INCREASING",
@@ -227,7 +191,7 @@ export function wallPoints(wall: ResolvedWall): Point[] {
   return wallPolygon(wall);
 }
 
-/** Sides used to be compass words; say which side replaces one, since a plan can be turned and they no longer fit. */
+/** A compass word written for a side: sides are the drawing's, since a plan turns with its building; name the one meant. */
 const COMPASS_SIDES: Readonly<Record<string, WallSide>> = { NORTH: "TOP", SOUTH: "BOTTOM", WEST: "LEFT", EAST: "RIGHT" };
 
 function wallReferenceMessage(wall: string): string {
@@ -2023,10 +1987,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const points = placed.segment ? openingPoints(placed.segment, side as WallSide, alongStart, alongStart + width) : { start: at(offset), end: at(offset + width) };
     // A garage door opens overhead, a SLIDING or POCKET one along its wall: they have no hinge and no swing.
     const swinging = definition.openingType === "DOOR" && !definition.doorType;
-    // The old French window (TALL=TRUE with OPENING), still read and drawn: its leaves swing like a door's, a pair unless LEAVES=1.
-    const french = definition.openingType === "WINDOW" && definition.tall === true && definition.swing !== undefined;
     const pair = swinging && definition.leaves === 2;
-    const leaves = french ? definition.leaves ?? 2 : pair ? 2 : undefined;
+    const leaves = pair ? 2 : undefined;
     const sliding = definition.doorType === "SLIDING" || definition.doorType === "POCKET" ? definition.doorType : undefined;
     const opening: ResolvedOpening = {
       type: definition.openingType,
@@ -2037,9 +1999,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(face ? { normal: face.inward } : {}),
       offset,
       width,
-      hinge: (swinging && !pair) || leaves === 1 ? hingeChoice ?? "LEFT" : undefined,
-      ...(definition.hinge && ((swinging && !pair) || leaves === 1) ? { hingeWritten: true as const } : {}),
-      swing: swinging ? swingChoice ?? "INWARD" : french ? definition.swing : undefined,
+      hinge: swinging && !pair ? hingeChoice ?? "LEFT" : undefined,
+      ...(definition.hinge && swinging && !pair ? { hingeWritten: true as const } : {}),
+      swing: swinging ? swingChoice ?? "INWARD" : undefined,
       ...(leaves ? { leaves } : {}),
       ...(sliding
         ? { slide: { type: sliding, to: definition.leaves === 2 ? "BOTH" as const : definition.slide ?? "START", ...(sliding === "SLIDING" ? { face: definition.swing ?? "INWARD" } : {}) } }

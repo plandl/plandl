@@ -1,0 +1,15 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"Four corners cut off by diagonal outer walls.",
+    "grid":{"lines_x":[3000,9000,12000],"lines_y":[3000,7000,10000]},
+    "room:Hall":{"type":"living","x":[1,2],"y":[0,3],"merge":["West","East","SW","NW","SE","NE"]},
+    "room:West":{"x":[0,1],"y":[1,2]},
+    "room:East":{"x":[2,3],"y":[1,2]},
+    "room:SW":{"x":[0,1],"y":[0,1],"half":"top_right"},
+    "room:NW":{"x":[0,1],"y":[2,3],"half":"bottom_right"},
+    "room:SE":{"x":[2,3],"y":[0,1],"half":"top_left"},
+    "room:NE":{"x":[2,3],"y":[2,3],"half":"bottom_left"},
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"at":"center"}
+  }
+}

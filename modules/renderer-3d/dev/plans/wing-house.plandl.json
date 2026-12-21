@@ -1,0 +1,20 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"A two-storey block with a single-storey wing: the wing's roof leans on the upper storey's wall.",
+    "grid":{"lines_x":[6000,11000],"lines_y":[5000,8000]},
+    "storey:Ground":{
+      "height":3000,
+      "room:Living":{"type":"living","x":[0,1],"y":[0,1]},
+      "room:Kitchen":{"type":"kitchen","x":[1,2],"y":[0,1]},
+      "room:Garden":{"type":"living","x":[0,1],"y":[1,2]},
+      "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":1000,"at":"center"},
+      "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":1200,"at":"center"},
+      "opening:Living-Garden":{"between":["Living","Garden"],"width":1200,"at":"center"}
+    },
+    "storey:Upper":{
+      "height":2800,
+      "room:Bedroom":{"type":"bedroom","x":[0,1],"y":[0,1]}
+    }
+  }
+}

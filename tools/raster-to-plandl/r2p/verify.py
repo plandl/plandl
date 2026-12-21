@@ -1,11 +1,11 @@
-"""Verification: compare any .plandl with the raster it came from.
+"""Verification: compare any PlanDL plan (a .plandl.json) with the raster it came from.
 
 Works for any plan, not just this converter's output, so the same metrics score a model's
 direct transcription. The plan is aligned to the image by its outer envelope only (no
 knowledge of how it was made), then:
 
   check      plandl check errors and warnings
-  envelope   OUTER_DIMENSIONS against the overall dimension labels
+  envelope   the plan's outer dimensions against the overall dimension labels
   walls      IoU, precision and recall of the plan's walls (rendered, openings cut out)
              against the wall mask measured on the raster
   areas      for every area label, the area of the room the label falls in

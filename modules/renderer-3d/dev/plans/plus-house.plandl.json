@@ -1,0 +1,17 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"A cross: four wings of one width, four inner corners meeting at the middle.",
+    "grid":{"lines_x":[4000,8000,12000],"lines_y":[4000,8000,12000]},
+    "room:Middle":{"type":"living","x":[1,2],"y":[1,2]},
+    "room:North":{"type":"bedroom","x":[1,2],"y":[2,3]},
+    "room:South":{"type":"circulation","x":[1,2],"y":[0,1]},
+    "room:West":{"type":"bedroom","x":[0,1],"y":[1,2]},
+    "room:East":{"type":"kitchen","x":[2,3],"y":[1,2]},
+    "door:outside-South":{"between":["outside","South"],"side":"bottom","width":1000,"at":"center"},
+    "door:Middle-North":{"between":["Middle","North"],"width":900,"at":"center"},
+    "door:Middle-West":{"between":["Middle","West"],"width":900,"at":"center"},
+    "opening:South-Middle":{"between":["South","Middle"],"width":1200,"at":"center"},
+    "opening:Middle-East":{"between":["Middle","East"],"width":1200,"at":"center"}
+  }
+}

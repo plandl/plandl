@@ -1,0 +1,13 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"A U with a 1 m slot: narrower than the two eaves' overhangs, so the eaves close it up.",
+    "grid":{"lines_x":[5000,6000,11000],"lines_y":[4000,10000]},
+    "room:Base":{"type":"living","x":[0,3],"y":[0,1]},
+    "room:WingA":{"type":"bedroom","x":[0,1],"y":[1,2]},
+    "room:WingB":{"type":"bedroom","x":[2,3],"y":[1,2]},
+    "door:outside-Base":{"between":["outside","Base"],"side":"bottom","width":1000,"at":"center"},
+    "door:Base-WingA":{"between":["Base","WingA"],"width":900,"at":"center"},
+    "door:Base-WingB":{"between":["Base","WingB"],"width":900,"at":"center"}
+  }
+}

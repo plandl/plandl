@@ -1,0 +1,13 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"U: two wings round a yard open to the top.",
+    "grid":{"lines_x":[4500,9000,13500],"lines_y":[4500,10000]},
+    "room:Living":{"type":"living","x":[0,3],"y":[0,1]},
+    "room:WingA":{"type":"bedroom","x":[0,1],"y":[1,2]},
+    "room:WingB":{"type":"bedroom","x":[2,3],"y":[1,2]},
+    "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":1000,"at":"center"},
+    "door:Living-WingA":{"between":["Living","WingA"],"width":900,"at":"center"},
+    "door:Living-WingB":{"between":["Living","WingB"],"width":900,"at":"center"}
+  }
+}

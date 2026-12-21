@@ -235,7 +235,7 @@ function doorDrawing(opening: ResolvedOpening): DoorDrawing {
 /** A leaf swung open at 90 degrees, as drawn: square to the wall at its hinge, as thick as a leaf. */
 interface SwungLeaf { hinge: Point; end: Point; closed: Point; radius: number; leaf: Point[] }
 
-/** The leaves of a double door or an old French window, each drawn open. */
+/** The leaves of a double door, each drawn open. */
 function swungLeaves(opening: ResolvedOpening): SwungLeaf[] {
   const face = opening.swing === "OUTWARD" ? opening.faces.outside : opening.faces.inside;
   return openingLeaves(opening).map((leaf) => {
@@ -314,25 +314,21 @@ const TALL_WINDOW_GLASS_GAP = 60;
 /**
  * A tall window in plan, drawn like the other windows in their blue, but with no sill: the white gap between its
  * jambs, a thin grey threshold across it just inside the outer face, where the floor runs out under the glass, and
- * the glass doubled in the middle of the wall. An old French window draws its leaves open instead of the glass, each as
- * a door's is: the leaf square to the wall at its hinge, and the quarter circle it sweeps, dashed.
+ * the glass doubled in the middle of the wall.
  */
 function tallWindowDrawing(opening: ResolvedOpening): {
   threshold: [Point, Point];
   glass: Array<[Point, Point]>;
-  leaves: SwungLeaf[];
 } {
   const inward = openingInward(opening);
   const across = (point: Point, depth: number): Point => ({ x: point.x + inward.x * depth, y: point.y + inward.y * depth });
   const thickness = opening.faces.inside + opening.faces.outside;
   const outer = -opening.faces.outside + Math.min(TALL_WINDOW_THRESHOLD_INSET, thickness / 4);
   const threshold: [Point, Point] = [across(opening.start, outer), across(opening.end, outer)];
-  const leaves = swungLeaves(opening);
-  if (leaves.length > 0) return { threshold, glass: [], leaves };
   const middle = (opening.faces.inside - opening.faces.outside) / 2;
   const gap = Math.min(TALL_WINDOW_GLASS_GAP, thickness / 3) / 2;
   const glass = [middle - gap, middle + gap].map((depth): [Point, Point] => [across(opening.start, depth), across(opening.end, depth)]);
-  return { threshold, glass, leaves };
+  return { threshold, glass };
 }
 
 /**
@@ -1273,10 +1269,6 @@ function drawPart(
       const tall = tallWindowDrawing(opening);
       output.push(line(tall.threshold[0], tall.threshold[1], frame, TALL_WINDOW_THRESHOLD));
       for (const [from, to] of tall.glass) output.push(line(from, to, frame, 'stroke="#3182ce" stroke-width="18"'));
-      for (const leaf of tall.leaves) {
-        output.push(swingArc(leaf, frame, `stroke="${GLASS_COLOUR}"`));
-        output.push(polygon(leaf.leaf, frame, 'fill="#3182ce" stroke="none"'));
-      }
     } else if (opening.type === "WINDOW") {
       output.push(line(opening.start, opening.end, frame, 'stroke="#3182ce" stroke-width="24"'));
       if (opening.wallThickness > 0) {

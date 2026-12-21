@@ -1,0 +1,11 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"T: a cross wing on a long bar.",
+    "grid":{"lines_x":[5000,9000,14000],"lines_y":[5000,9500]},
+    "room:Stem":{"type":"living","x":[1,2],"y":[0,1]},
+    "room:Bar":{"type":"living","x":[0,3],"y":[1,2]},
+    "door:outside-Stem":{"between":["outside","Stem"],"side":"bottom","width":1000,"at":"center"},
+    "opening:Stem-Bar":{"between":["Stem","Bar"],"width":1200,"at":"center"}
+  }
+}

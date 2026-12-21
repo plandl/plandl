@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Round-trip test that needs no third-party plans: render tests/fixtures/roundtrip-house.plandl
-to SVG with the PlanDL compiler, rasterise it with ImageMagick, convert the raster back
-and check the result against the source plan.
+"""Round-trip test that needs no third-party plans: render tests/fixtures/roundtrip-house.plandl.json
+to a PNG with the PlanDL CLI (plandl png), convert the raster back and check the result against
+the source plan.
 
   python3 tests/roundtrip.py   (from tools/raster-to-plandl, with the venv's python)
 
-ImageMagick's built-in SVG renderer draws no door arcs, so doors come back as openings or
-are missed; the test checks walls, rooms, areas and the envelope, which it does draw.
+The test checks walls, rooms, areas and the envelope.
 """
 import json
 import os
@@ -27,12 +26,11 @@ from r2p.verify import verify  # noqa: E402
 def main() -> int:
     # A fixed hand-written ten-room house (the three-bedroom house before it was itself converted by this tool),
     # so the test does not change when the docs examples do.
-    src_plan = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "roundtrip-house.plandl")
+    src_plan = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "roundtrip-house.plandl.json")
     cli = ["node", os.path.join(REPO, "modules", "cli", "dist", "cli.js")]
     with tempfile.TemporaryDirectory() as tmp:
-        svg, png, out = (os.path.join(tmp, n) for n in ("ref.svg", "ref.png", "ref.plandl"))
-        subprocess.run(cli + ["compile", src_plan, "-o", svg], check=True, capture_output=True)
-        subprocess.run(["magick", "-density", "72", svg, "-background", "white", "-flatten", png], check=True)
+        png, out = (os.path.join(tmp, n) for n in ("ref.png", "ref.plandl.json"))
+        subprocess.run(cli + ["png", src_plan, "-o", png], check=True, capture_output=True)
         truth = describe(open(src_plan).read())
         w, h = truth["grid"]["outerDimensions"]
         res = subprocess.run([sys.executable, os.path.join(TOOL, "raster-to-plandl"), "convert", png, "-o", out,

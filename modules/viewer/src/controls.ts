@@ -56,7 +56,7 @@ function find<T extends Element>(root: HTMLElement, selector: string): T | undef
   return root.querySelector<T>(selector) ?? undefined;
 }
 
-/** The controls inside `container`, shown, or undefined when it has none (or an older markup). */
+/** The controls inside `container`, shown, or undefined when it has none. */
 export function planControls(container: ParentNode | null | undefined): PlanControls | undefined {
   const root = container?.querySelector<HTMLElement>(".plandl-controls");
   if (!root) return undefined;

@@ -1,5 +1,5 @@
-// The compiler's lines as a plan's JSON: what plandl infer and orient write back, and how a plan written as lines (the
-// examples before 1.0, a plan from the store) becomes JSON.
+// The compiler's lines as a plan's JSON: what plandl infer and orient write back, and how the tests write their
+// fixtures, written as the compiler's lines, as JSON.
 
 import { readLineWords } from "../parser/parser.js";
 import { BARE, isObject, jsonValue, keyFor, NAMED, ORDER, SPACES, UNIQUE, WALL_SIDE, kindOf, wordToJson, findKey, type JsonObject } from "./keys.js";

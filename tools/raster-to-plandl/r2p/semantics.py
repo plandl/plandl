@@ -10,8 +10,10 @@ three interchangeable sources, all producing the same JSON:
              with the detected rooms numbered, and answers in JSON.
 
 JSON shape (pixel boxes are in the ORIGINAL image):
-  {"rooms": {"R0": {"type": "BEDROOM", "name": "Bedroom"}, ...},
-   "fixtures": [{"room": "R0", "type": "BED", "box": [x0, y0, x1, y1], "wall": "TOP"}, ...]}
+  {"rooms": {"R0": {"type": "bedroom", "name": "Bedroom"}, ...},
+   "fixtures": [{"room": "R0", "type": "bed", "box": [x0, y0, x1, y1], "wall": "top"}, ...]}
+
+Types and walls are PlanDL's lowercase words.
 """
 from __future__ import annotations
 
@@ -26,9 +28,10 @@ import numpy as np
 
 from .analyze import Geometry
 
-ROOM_TYPES = ["LIVING", "KITCHEN", "DINING", "BEDROOM", "BATHROOM", "WC", "CIRCULATION", "STORAGE", "UTILITY", "OFFICE"]
-FIXTURE_TYPES = ["BED", "WARDROBE", "SINK", "OVEN", "FRIDGE", "DISHWASHER", "WASHER", "TOILET", "BIDET", "SHOWER",
-                 "BATHTUB", "SOFA", "TABLE", "DESK", "CABINET", "ISLAND"]
+ROOM_TYPES = ["living", "kitchen", "dining", "bedroom", "bathroom", "wc", "circulation", "storage", "utility", "office"]
+FIXTURE_TYPES = ["bed", "wardrobe", "sink", "oven", "fridge", "dishwasher", "washer", "toilet", "bidet", "shower",
+                 "bathtub", "sofa", "table", "desk", "cabinet", "island"]
+SIDES = ("top", "bottom", "right", "left")
 
 
 def room_areas(geo: Geometry) -> dict[int, float]:
@@ -56,9 +59,9 @@ def heuristic(geo: Geometry) -> dict:
         doors = sum(1 for g in geo.gaps if r.id in g.rooms and g.kind in ("door", "opening", "entrance"))
         t = None
         if r.id == biggest and areas[r.id] >= 14:
-            t = "LIVING"
+            t = "living"
         elif min(width, depth) < 1700 and doors >= 3:
-            t = "CIRCULATION"
+            t = "circulation"
         rooms[f"R{r.id}"] = {"type": t}
     return {"rooms": rooms, "fixtures": [], "source": "heuristic"}
 
@@ -107,22 +110,22 @@ Answer with ONE JSON object and nothing else:
   "fixtures": [{{"room": "R0", "type": FIXTURE, "box": [x0, y0, x1, y1], "wall": SIDE}}, ...]}}
 
 TYPE is one of {types} or null. Rules:
-- a bed -> BEDROOM; a bathtub or shower -> BATHROOM; a toilet without tub or shower -> WC.
-- the main day room is LIVING, also when the kitchen is open to it (open-plan kitchen-living).
-  A separate, enclosed room with the hob, sink and fridge is KITCHEN.
-- halls, corridors, vestibules -> CIRCULATION; a small room holding only wardrobes or shelves
-  -> STORAGE; laundry, boiler or technical room -> UTILITY. If you cannot tell, use null.
+- a bed -> "bedroom"; a bathtub or shower -> "bathroom"; a toilet without tub or shower -> "wc".
+- the main day room is "living", also when the kitchen is open to it (open-plan kitchen-living).
+  A separate, enclosed room with the hob, sink and fridge is "kitchen".
+- halls, corridors, vestibules -> "circulation"; a small room holding only wardrobes or shelves
+  -> "storage"; laundry, boiler or technical room -> "utility". If you cannot tell, use null.
 Names are short CamelCase words such as Living, Kitchen, Bedroom, Bathroom, Hall, Storage.
 Never put a compass direction (North, West, ...) in a name: the plan may be rotated. Rooms
 that share a name are numbered for you (Bedroom1, Bedroom2).
 
 Fixtures: list every drawn fixture and piece of furniture. FIXTURE is one of {fixtures}.
-A cooktop or cooker is OVEN, a fridge (often a snowflake symbol) is FRIDGE, a plain kitchen
-counter run is CABINET, a washing machine is WASHER. A bowl like a toilet's beside one, with a tap and
-no cistern, is BIDET. Text such as a shower label marks a SHOWER.
+A cooktop or cooker is "oven", a fridge (often a snowflake symbol) is "fridge", a plain kitchen
+counter run is "cabinet", a washing machine is "washer". A bowl like a toilet's beside one, with a tap and
+no cistern, is "bidet". Text such as a shower label marks a "shower".
 box is the item's bounding box in pixels of image 1 (x right, y down), as tight as you can.
-wall is the room side the item's back stands against, as drawn in image 1: TOP, BOTTOM, LEFT, RIGHT,
-or null for free-standing items such as dining tables.
+wall is the room side the item's back stands against, as drawn in image 1: "top", "bottom", "left",
+"right", or null for free-standing items such as dining tables.
 """
 
 
@@ -133,7 +136,7 @@ def llm_claude(geo: Geometry, image: str, annotated: str, model: str | None = No
     W, H = geo.image_size
     rooms = ", ".join(f"R{r.id}" + (f" (label {r.label.text} sqm)" if r.label else "") for r in geo.rooms)
     prompt = PROMPT.format(image=os.path.abspath(image), annotated=os.path.abspath(annotated), w=W, h=H, rooms=rooms,
-                           types=", ".join(ROOM_TYPES), fixtures=", ".join(FIXTURE_TYPES))
+                           types=", ".join(f'"{t}"' for t in ROOM_TYPES), fixtures=", ".join(f'"{t}"' for t in FIXTURE_TYPES))
     cmd = [exe, "-p", prompt, "--output-format", "json", "--allowedTools", "Read"]
     if model:
         cmd += ["--model", model]
@@ -177,14 +180,14 @@ def apply(geo: Geometry, sem: dict) -> tuple[dict, dict, list, list]:
             continue
         rid = int(m.group(1))
         t = v.get("type")
-        if t and str(t).upper() in ROOM_TYPES:
-            types[rid] = str(t).upper()
+        if t and str(t).lower() in ROOM_TYPES:
+            types[rid] = str(t).lower()
         elif t:
             notes.append(f"R{rid}: unknown type {t}")
         if v.get("name"):
             names[rid] = str(v["name"])
     for f in sem.get("fixtures") or []:
-        t = str(f.get("type", "")).upper()
+        t = str(f.get("type", "")).lower()
         if t not in FIXTURE_TYPES:
             notes.append(f"unknown fixture type {t}")
             continue
@@ -205,9 +208,9 @@ def apply(geo: Geometry, sem: dict) -> tuple[dict, dict, list, list]:
         claimed = f.get("room")
         if claimed is not None and str(claimed).lstrip("R") != str(rid):
             notes.append(f"{t}: model said {claimed}, box centre is in R{rid}; using R{rid}")
-        wall = f.get("wall")
-        # Older semantics files and some models answer with compass words; north is the top of the image.
-        wall = {"NORTH": "TOP", "SOUTH": "BOTTOM", "WEST": "LEFT", "EAST": "RIGHT"}.get(wall, wall)
-        fixtures.append({"type": t, "room": rid, "box_mm": mm, "wall": wall if wall in ("TOP", "BOTTOM", "RIGHT", "LEFT") else None,
+        wall = str(f.get("wall") or "").lower()
+        # Some models answer with compass words; north is the top of the image.
+        wall = {"north": "top", "south": "bottom", "west": "left", "east": "right"}.get(wall, wall)
+        fixtures.append({"type": t, "room": rid, "box_mm": mm, "wall": wall if wall in SIDES else None,
                          "source": sem.get("source", "")})
     return types, names, fixtures, notes

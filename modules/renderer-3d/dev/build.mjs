@@ -15,14 +15,14 @@ mkdirSync(out, { recursive: true });
 const plans = [];
 const placed = {};
 const add = (folder, label) => {
-  for (const file of readdirSync(folder).filter((name) => name.endsWith(".plandl")).sort()) {
-    plans.push({ name: `${label}${file.replace(/\.plandl$/, "")}`, source: readFileSync(join(folder, file), "utf8") });
+  for (const file of readdirSync(folder).filter((name) => name.endsWith(".plandl.json")).sort()) {
+    plans.push({ name: `${label}${file.replace(/\.plandl\.json$/, "")}`, source: readFileSync(join(folder, file), "utf8") });
   }
 };
 add(join(root, "examples"), "");
 add(join(here, "plans"), "dev/");
 for (const folder of [join(root, "examples/site-three-houses")]) {
-  for (const file of readdirSync(folder).filter((name) => name.endsWith(".plandl"))) {
+  for (const file of readdirSync(folder).filter((name) => name.endsWith(".plandl.json"))) {
     const text = readFileSync(join(folder, file), "utf8");
     placed[hashOf(text)] = text;
   }

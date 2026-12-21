@@ -70,7 +70,6 @@ test("view links: roof stands for Outside, the model's mode with its roofs on, a
   assert.equal(parseViewHash(`#${ID}?3d`).state.look, "top");
   assert.equal(viewQuery({ mode: "3d", look: "outside" }), "3d&roof");
   assert.equal(viewQuery({ mode: "3d", look: "top" }), "3d");
-  assert.equal(viewQuery({ mode: "3d", roof: true }), "3d&roof", "a state from before look");
 });
 
 test("view links: the origin is kept for links to a local or test site", () => {

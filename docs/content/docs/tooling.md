@@ -111,7 +111,7 @@ The [playground](../../#try-plandl) marks the warnings and advice as you type. P
 
 ## Converting plan images
 
-`tools/raster-to-plandl` converts a raster floor plan (PNG, JPEG or WebP) into a plan and scores the result against the image. It needs Python, OpenCV and Tesseract. It still writes the line form PlanDL had before 1.0, a `.plandl` file, which `plandl check` no longer reads. See [Raster to PlanDL](../../blog/raster-to-plandl/) for how it works and how accurate it is.
+`tools/raster-to-plandl` converts a raster floor plan (PNG, JPEG or WebP) into a plan and scores the result against the image. It needs Python, OpenCV and Tesseract. It writes a `.plandl.json` plan that passes `plandl check`, using the PlanDL CLI to place each door, window and piece of furniture where it was measured. See [Raster to PlanDL](../../blog/raster-to-plandl/) for how it works and how accurate it is.
 
 ## Furniture symbols
 

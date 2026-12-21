@@ -49,7 +49,7 @@ export type Walking = "free" | "solid";
 
 export const WALKINGS: readonly Walking[] = ["free", "solid"];
 
-/** A stored or written way of walking, or undefined for anything else (missing, misspelt, from an older site). */
+/** A stored or written way of walking, or undefined for anything else (missing or misspelt). */
 export function parseWalking(value: string | null | undefined): Walking | undefined {
   const text = value?.trim().toLowerCase();
   return WALKINGS.find((walking) => walking === text);

@@ -1,0 +1,11 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"L: two wings, one inner corner.",
+    "grid":{"lines_x":[5000,11000],"lines_y":[4500,10000]},
+    "room:Living":{"type":"living","x":[0,2],"y":[0,1]},
+    "room:Bedroom":{"type":"bedroom","x":[0,1],"y":[1,2]},
+    "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":1000,"at":"center"},
+    "door:Living-Bedroom":{"between":["Living","Bedroom"],"width":900,"at":"center"}
+  }
+}

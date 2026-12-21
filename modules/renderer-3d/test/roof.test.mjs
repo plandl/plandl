@@ -192,7 +192,7 @@ test("a hipped roof's tiles cover the eaves' outline once, seen from above", () 
 });
 
 test("a single-storey wing leans on the storey above, no higher than its windows' sills", () => {
-  const model = buildRoofs(load(new URL("../dev/plans/wing-house.plandl", import.meta.url)), { type: "HIP" });
+  const model = buildRoofs(load(new URL("../dev/plans/wing-house.plandl.json", import.meta.url)), { type: "HIP" });
   const ground = model.regions.filter((region) => region.storey === 0);
   assert.equal(ground.length, 2);
   for (const region of ground) {
@@ -206,7 +206,7 @@ test("a gable roof puts gables on a rectangle's short ends and the L's wing ends
   const rect = buildRoofs(load(new URL("../../../examples/three-bedroom-house.plandl.json", import.meta.url)), { type: "GABLE" });
   assert.equal(rect.regions[0].gables.length, 2);
   assert.ok(rect.surfaces.some((surface) => surface.material === "gable" && surface.positions.length > 0));
-  const l = buildRoofs(load(new URL("../dev/plans/l-house.plandl", import.meta.url)), { type: "GABLE" });
+  const l = buildRoofs(load(new URL("../dev/plans/l-house.plandl.json", import.meta.url)), { type: "GABLE" });
   assert.equal(l.regions[0].gables.length, 2);
 });
 
@@ -233,7 +233,7 @@ test("a building standing in a courtyard gets its own roof, and the courtyard st
 });
 
 test("the scene puts a roof solid on each region, over its storey, carrying the roof's triangles", () => {
-  const plan = load(new URL("../dev/plans/wing-house.plandl", import.meta.url));
+  const plan = load(new URL("../dev/plans/wing-house.plandl.json", import.meta.url));
   const scene = buildScene(plan);
   const roofs = scene.solids.filter((solid) => solid.surfaces);
   const model = buildRoofs(plan);

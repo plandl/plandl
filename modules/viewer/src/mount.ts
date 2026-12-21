@@ -126,9 +126,7 @@ function parts(element: HTMLElement, options: ViewerOptions): { controls: PlanCo
     canvas.className = "plandl-view-canvas";
     element.prepend(canvas);
   }
-  // Built here, also in place of a copy that a page written for an older viewer carries, without the four views.
-  const carried = element.querySelector<HTMLElement>(".plandl-controls");
-  if (carried && !carried.querySelector(".plandl-mode-walk")) (carried.closest(".plandl-view-caption") ?? carried).remove();
+  // Built here when the page carries none.
   if (!element.querySelector(".plandl-controls")) {
     const caption = document.createElement(element.tagName === "FIGURE" ? "figcaption" : "div");
     caption.className = "plandl-view-caption";
@@ -306,8 +304,7 @@ export function mountViewer(element: HTMLElement, options: ViewerOptions = {}): 
     };
     await stage.applyView({
       ...(next.mode ? { mode: next.mode } : {}),
-      // An older link's Roof stands for the look: roofs on is Outside, off is from the top.
-      ...(next.look ? { look: next.look } : next.roof !== undefined ? { look: next.roof ? "outside" : "top" } : {}),
+      ...(next.look ? { look: next.look } : {}),
       ...("sun" in next ? { sun: next.sun } : {}),
       ...(Object.keys(model).length > 0 ? { model } : {})
     });

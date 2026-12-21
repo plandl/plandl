@@ -21,8 +21,6 @@ import numpy as np
 from .ocr import Label, find_labels
 from .raster import Bar, binarize, wall_kernel, clean_walls, extract_bars, footprint_mask, load_gray, wall_mask
 
-SIDES = ("TOP", "BOTTOM", "RIGHT", "LEFT")
-
 
 class ConversionError(RuntimeError):
     pass
@@ -435,7 +433,7 @@ def analyze(path: str, width_mm: float | None = None, height_mm: float | None = 
     lines_y = _cluster(cy, tol)
     off_x = outer - inner / 2
     off_y = outer - inner / 2
-    # pin the envelope lines so OUTER_DIMENSIONS reproduce the labels exactly
+    # pin the envelope lines so the plan's outer dimensions reproduce the labels exactly
     def pin(lines, total, off):
         out = []
         for pos, thick, w in lines:
@@ -464,7 +462,7 @@ def analyze(path: str, width_mm: float | None = None, height_mm: float | None = 
     bearing_x = [i for i, (_, t, _) in enumerate(lx) if t > bearing_cut]
     bearing_y = [i for i, (_, t, _) in enumerate(ly) if t > bearing_cut]
     if not bearing_x and not bearing_y:
-        # No bearing walls, so BEARING_THICKNESS draws nothing: keep it within INNER <= BEARING <= OUTER, as PlanDL requires.
+        # No bearing walls, so "bearing_thickness" draws nothing: keep it within inner <= bearing <= outer, as PlanDL requires.
         bearing = min(max(bearing, inner), max(outer, inner))
 
     geo = Geometry(

@@ -1,8 +1,8 @@
 """raster-to-plandl command line.
 
-  python -m r2p convert PLAN.png -o plan.plandl [--semantics heuristic|claude|FILE.json]
+  python -m r2p convert PLAN.png -o plan.plandl.json [--semantics heuristic|claude|FILE.json]
                         [--out-dir DIR] [--truth truth.json] [--width-mm N] [--height-mm N]
-  python -m r2p verify PLAN.png plan.plandl [--truth truth.json] [--out-dir DIR]
+  python -m r2p verify PLAN.png plan.plandl.json [--truth truth.json] [--out-dir DIR]
 """
 from __future__ import annotations
 
@@ -19,6 +19,11 @@ from . import semantics as sem_mod
 from .verify import verify
 
 
+def _item_at(items, pointer: str):
+    """The item a diagnostic's JSON Pointer is about: the one at that pointer or holding it."""
+    return next((it for it in items if it.pointer and (pointer == it.pointer or pointer.startswith(it.pointer + "/"))), None)
+
+
 def _fix_errors(geo, rooms, items, header, notes):
     """Drop items the compiler rejects (a fixture that does not fit its wall), one at a time."""
     for _ in range(len(items) + 1):
@@ -28,15 +33,13 @@ def _fix_errors(geo, rooms, items, header, notes):
         errors = [d for d in data.get("diagnostics", []) if d.get("severity") == "error"]
         if not errors:
             return src
-        lines = src.splitlines()
         bad = None
         for d in errors:
-            ln = (d.get("location") or {}).get("line")
-            if ln:
-                text = lines[ln - 1]
-                bad = next((it for it in items if it.line() == text), None)
+            pointer = (d.get("location") or {}).get("pointer")
+            if pointer:
+                bad = _item_at(items, pointer)
                 if bad:
-                    notes.append(f"dropped `{text}`: {d['code']}")
+                    notes.append(f"dropped {bad.pointer} {json.dumps(bad.entry(), separators=(',', ':'))}: {d['code']}")
                     break
         if bad is None:
             return src
@@ -44,10 +47,19 @@ def _fix_errors(geo, rooms, items, header, notes):
     return place(geo, rooms, items, header, notes)
 
 
+def _stem(path: str) -> str:
+    """plan.plandl.json -> plan"""
+    name = os.path.basename(path)
+    for ext in (".plandl.json", ".json"):
+        if name.endswith(ext):
+            return name[: -len(ext)]
+    return os.path.splitext(name)[0]
+
+
 def convert(args) -> int:
     out_dir = args.out_dir or os.path.dirname(os.path.abspath(args.output)) or "."
     os.makedirs(out_dir, exist_ok=True)
-    stem = os.path.splitext(os.path.basename(args.output))[0]
+    stem = _stem(args.output)
     try:
         geo = analyze(args.image, args.width_mm, args.height_mm, snap=args.snap)
     except ConversionError as exc:
@@ -75,8 +87,8 @@ def convert(args) -> int:
     fitems, n2 = furniture_items(geo, rooms, fixtures)
     notes += geo.notes + n1 + n2
     header = [
-        f"# Converted from {os.path.basename(args.image)} by raster-to-plandl.",
-        f"# Scale {geo.sx:.5f} x {geo.sy:.5f} px/mm ({geo.dims_source}); semantics: {sem.get('source', '?')}.",
+        f"Converted from {os.path.basename(args.image)} by raster-to-plandl.",
+        f"Scale {geo.sx:.5f} x {geo.sy:.5f} px/mm ({geo.dims_source}); semantics: {sem.get('source', '?')}.",
     ]
     all_items = items + fitems
     place(geo, rooms, all_items, header, notes)  # clip to wall pieces first
@@ -85,8 +97,8 @@ def convert(args) -> int:
     if not args.no_between:
         try:
             src = prefer_between(geo, rooms, all_items, header)
-        except Exception as exc:  # keep the WALL form if the oracle fails
-            notes.append(f"BETWEEN rewrite skipped: {exc}")
+        except Exception as exc:  # keep every door on its room's wall if the oracle fails
+            notes.append(f"\"between\" rewrite skipped: {exc}")
     with open(args.output, "w") as f:
         f.write(src)
     truth = None
@@ -146,7 +158,7 @@ def verify_cmd(args) -> int:
         with open(args.truth) as f:
             truth = json.load(f)
     report, overlay = verify(src, geo, truth)
-    stem = os.path.splitext(os.path.basename(args.plan))[0]
+    stem = _stem(args.plan)
     out_dir = args.out_dir or os.path.dirname(os.path.abspath(args.plan))
     with open(os.path.join(out_dir, f"{stem}.report.json"), "w") as f:
         json.dump(report, f, indent=2, default=float)
@@ -170,7 +182,7 @@ def main(argv=None) -> int:
     c.add_argument("--height-mm", type=float, default=None)
     c.add_argument("--snap", type=float, default=25.0)
     c.add_argument("--write-template", default=None)
-    c.add_argument("--no-between", action="store_true", help="keep every opening in WALL form")
+    c.add_argument("--no-between", action="store_true", help="keep every door and opening on its room's wall instead of \"between\" two spaces")
     c.set_defaults(fn=convert)
     v = sub.add_parser("verify")
     v.add_argument("image")

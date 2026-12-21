@@ -40,11 +40,6 @@ export interface PlanViewState {
    * decides the roofs: off from the top, on from Outside and while walking.
    */
   look?: Look;
-  /**
-   * From links made before the mode decided the roofs, when the model had a Roof switch: no longer written. Read only
-   * when `look` is absent, as the look it stands for: roofs on is Outside, off is from the top.
-   */
-  roof?: boolean;
   /** Present while the Sun panel is open. */
   sun?: SunView;
   /** In 3D: the camera outside the model, or the walker inside it. */

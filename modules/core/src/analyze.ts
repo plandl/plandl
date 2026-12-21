@@ -187,7 +187,6 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   WARDROBE_WALL_GAP: `a wardrobe stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
   SHOWER_NOT_IN_CORNER: "a \"quadrant\", \"pentagon\" or \"corner\" shower does not stand in a room corner, with its back and its corner end against walls",
   BATH_NOT_IN_CORNER: "a \"quadrant\" or \"pentagon\" bath does not stand in a room corner, with its back and its corner end against walls",
-  FRENCH_WINDOW_REPLACED: "a window has \"opening\", the old French window, which nobody can walk through; only a door opens, with \"glass\":true for glass",
   DOOR_OVER_DROP: "a door above the first storey opens outward, or slides on the outside, with no floor outside it, where a guard stands across it",
   SLIDING_DOOR_NO_WALL: "a sliding or pocket door's leaf has less free wall beside the opening than it is wide, before the wall ends, another wall meets it, or another opening or sliding leaf stands in its way",
   SLIDING_DOOR_BLOCKED: `furniture stands or hangs within ${SLIDING_DOOR_REACH}mm of the wall where a sliding door's leaf runs`,
@@ -466,7 +465,7 @@ export function doorLeafGeometry(opening: ResolvedOpening): { hinge: Point; clos
   };
 }
 
-/** The floor each leaf of a door or French window sweeps, swinging into `swingsInto`: a quarter disk per leaf. */
+/** The floor each leaf of a door sweeps, swinging into `swingsInto`: a quarter disk per leaf. */
 function sweepsFor(plan: ResolvedPlan, opening: ResolvedOpening, hosts: ResolvedWall[], swingsInto: string): DoorSweep[] {
   const wall = hosts[0];
   const room = allSpaces(plan).find((candidate) => candidate.name === swingsInto);
@@ -2446,12 +2445,10 @@ function checkCollisions(plan: ResolvedPlan): void {
   const swings: DoorSweep[] = [];
   for (const opening of openings) {
     if (!swingsOpen(opening)) continue;
-    // An old French window is no connection, nor is a door over a drop: an outward one swings into the space beyond its
-    // wall, or the outside.
+    // A door over a drop is no connection: an outward one swings into the outside.
     const hosts = hostsOf(opening);
-    const beyond = opening.type === "WINDOW" ? hosts.flatMap((wall) => wall.rooms).find((name) => name !== opening.component) : undefined;
     const connection = connectionFor(opening);
-    const into = connection?.swingsInto ?? (opening.swing === "OUTWARD" ? beyond ?? OUTSIDE : opening.component);
+    const into = connection?.swingsInto ?? (opening.swing === "OUTWARD" ? OUTSIDE : opening.component);
     swings.push(...sweepsFor(plan, opening, hosts, into));
   }
   // A sink or cooktop set into a worktop stands on its unit's floor, which the unit answers for.
@@ -2544,16 +2541,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     if (!overDrop(opening) || !(slides || swings.some((swing) => swing.opening === opening && swing.swingsInto === OUTSIDE))) continue;
     warn(plan, "DOOR_OVER_DROP", `${capitalize(describeOpening(opening))} ${slides ? "slides on the outside of its wall" : "opens outward"} over a drop: there is no floor outside it on ${plan.storeys![0]!.name}, so a guard rail stands across it, in the way of its ${opening.leaves === 2 ? "leaves" : "leaf"}. Write OPENING=INWARD, or put a TERRACE outside it.`, opening.location, { ...openingPlace(opening), areas: swings.filter((swing) => swing.opening === opening).map((swing) => counterClockwise(swing.area)) });
   }
-  // The old French window is still drawn. A glass door is the same glass and a way out; CURTAINS stay on a window.
-  for (const opening of openings) {
-    if (opening.type !== "WINDOW" || !opening.leaves) continue;
-    const place = `WALL=${formatString(opening.wall)} OFFSET=${mm(opening.offset)} WIDTH=${mm(opening.width)}`;
-    const drop = overDrop(opening);
-    const leaf = openingLeaves(opening)[0]!.width;
-    const door = ["DOOR", place, ...(opening.leaves === 2 ? ["LEAVES=2"] : [`HINGE=${opening.hinge ?? "LEFT"}`]), ...(opening.swing === "OUTWARD" && !drop ? ["OPENING=OUTWARD"] : []), "GLASS=TRUE"].join(" ");
-    const way = drop ? "With no floor outside, the door gets a guard too: a Juliet balcony" : `A door is a way out, so keep its landing clear: ${mm(PASSAGE_CLEARANCE)} deep on both sides${leaf > PASSAGE_CLEARANCE ? `, and ${mm(leaf)} where ${opening.leaves === 2 ? "its leaves swing" : "its leaf swings"}` : ""}`;
-    warn(plan, "FRENCH_WINDOW_REPLACED", `${capitalize(describeOpening(opening))} is a WINDOW with OPENING, which nobody can walk through: only a DOOR opens. In place of this line write ${opening.curtains ? `two: WINDOW ${place} TALL=TRUE CURTAINS=TRUE and ${door}` : door}. ${way}.`, opening.location);
-  }
+
 
   /**
    * Whether a piece could stand `by` further along its wall and `out` further from it: on its room's floor, on nothing
@@ -3569,21 +3557,9 @@ function formatLength(value: number, unit: Scalar["unit"]): string {
   return `${Math.round(value)}${unit === "mm" ? "mm" : ""}`;
 }
 
-/**
- * LINES_X or LINES_Y with line `index` (1 or more) left out. Entries measured from the dropped line are rewritten so
- * every other line keeps its position: a +X entry after it is measured from the line before it, and a -X entry
- * before it back from the line after it (or made absolute, when the dropped line was the last).
- */
-function withoutLine(entries: Scalar[], lines: number[], index: number): string[] {
+/** LINES_X or LINES_Y with line `index` (1 or more) left out: the others keep their positions. */
+function withoutLine(entries: Scalar[], index: number): string[] {
   const raws = entries.map((entry) => entry.raw);
-  const next = entries[index];
-  if (next?.sign === "+") raws[index] = `+${formatLength(lines[index + 1]! - lines[index - 1]!, next.unit)}`;
-  const previous = entries[index - 2];
-  if (previous?.sign === "-") {
-    raws[index - 2] = next
-      ? `-${formatLength(lines[index + 1]! - lines[index - 1]!, previous.unit)}`
-      : formatLength(lines[index - 1]!, previous.unit);
-  }
   raws.splice(index - 1, 1);
   return raws;
 }
@@ -3591,7 +3567,7 @@ function withoutLine(entries: Scalar[], lines: number[], index: number): string[
 /** LINES_X or LINES_Y with line `origin` made the new line 0: the lines before it are dropped and the rest moved down. */
 function fromOrigin(entries: Scalar[], lines: number[], origin: number): string[] {
   const shift = lines[origin]!;
-  return entries.slice(origin).map((entry, offset) => entry.sign ? entry.raw : formatLength(lines[origin + offset + 1]! - shift, entry.unit));
+  return entries.slice(origin).map((entry, offset) => formatLength(lines[origin + offset + 1]! - shift, entry.unit));
 }
 
 /**
@@ -3680,7 +3656,7 @@ function checkGridLines(plan: ResolvedPlan, document: PlanDocument): void {
         plan,
         "UNUSED_GRID_LINE",
         `${unused} (${entries[at - 1]!.raw} in ${field}) is the edge of no ROOM, TERRACE, STAIR or VOID. ` +
-          `Drop it: write ${field}=[${withoutLine(entries, own, at).join(",")}]${bearing}${above}${remeasure}.`,
+          `Drop it: write ${field}=[${withoutLine(entries, at).join(",")}]${bearing}${above}${remeasure}.`,
         entries[at - 1]!.location,
         drawn
       );

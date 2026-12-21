@@ -1149,81 +1149,6 @@ function glassLeaf(
   ];
 }
 
-/** An old French window's leaf: its frame's face width and depth, and the threshold it shuts onto, mm. */
-const FRENCH_LEAF_BAR = 70;
-const FRENCH_LEAF_DEPTH = 60;
-const FRENCH_THRESHOLD = 20;
-
-/**
- * The old French window (WINDOW TALL=TRUE with OPENING), which a glass DOOR replaces: a fixed frame round the opening, a jamb each side, a head and a low
- * threshold, and its glazed leaves, which open and shut as a house door's leaf does. Each leaf is a `door` solid of its
- * own, named `<id>:leaf:<n>`, hung on the jamb `openingLeaves` gives it, with a lever handle inside at its free edge;
- * a pair's leaves meet in the middle and open together (doorGroup). Shut, they stand in the middle of the wall.
- */
-function frenchWindow(
-  opening: ResolvedOpening,
-  part: (material: Material, a0: number, a1: number, d0: number, d1: number, z0: number, z1: number, form?: Form) => Part,
-  frame: (a0: number, a1: number, d0: number, d1: number) => Point[],
-  width: number,
-  middle: number,
-  head: number,
-  L: number,
-  id: string
-): Array<Omit<Solid, "storey">> {
-  const leaves = openingLeaves(opening);
-  const jamb = leaves[0]!.frame;
-  const half = Math.min(WINDOW_FRAME_DEPTH, Math.max(opening.faces.inside + opening.faces.outside, FRENCH_LEAF_DEPTH)) / 2;
-  const d0 = middle - half;
-  const d1 = middle + half;
-  const top = head - jamb;
-  const fixed = (suffix: string, a0: number, a1: number, z0: number, z1: number): Omit<Solid, "storey"> =>
-    ({ id: `${id}${suffix}`, kind: "window", material: "frame", footprint: frame(a0, a1, d0, d1), bottom: L + z0, top: L + z1, parts: [part("frame", a0, a1, d0, d1, z0, z1)] });
-  const solids = [
-    fixed(":jamb:0", 0, jamb, 0, head),
-    fixed(":jamb:1", width - jamb, width, 0, head),
-    fixed("", jamb, width - jamb, top, head),
-    fixed(":threshold", jamb, width - jamb, 0, FRENCH_THRESHOLD)
-  ];
-  const t = FRENCH_LEAF_DEPTH / 2;
-  const opensTo = opening.swing === "OUTWARD" ? -1 : 1;
-  const { along } = direction(opening);
-  leaves.forEach((leaf, k) => {
-    // Along the opening from its start: the hinge edge and the free edge of the leaf.
-    const fromStart = (leaf.closed.x * along.x + leaf.closed.y * along.y) > 0;
-    const hingeAt = fromStart ? jamb : width - jamb;
-    const freeAt = fromStart ? hingeAt + leaf.width : hingeAt - leaf.width;
-    const [a0, a1] = [Math.min(hingeAt, freeAt), Math.max(hingeAt, freeAt)];
-    const bar = Math.min(FRENCH_LEAF_BAR, leaf.width / 5);
-    const z0 = FRENCH_THRESHOLD;
-    const parts: Part[] = [
-      part("pane", a0 + bar, a1 - bar, middle - 4, middle + 4, z0 + bar, top - bar),
-      part("frame", a0, a1, middle - t, middle + t, z0, z0 + bar * 1.6),
-      part("frame", a0, a1, middle - t, middle + t, top - bar, top),
-      part("frame", a0, a0 + bar, middle - t, middle + t, z0 + bar * 1.6, top - bar),
-      part("frame", a1 - bar, a1, middle - t, middle + t, z0 + bar * 1.6, top - bar)
-    ];
-    // A lever handle on the inside face, near the free edge, turned towards the hinge.
-    const handle = freeAt + (fromStart ? -bar / 2 : bar / 2);
-    const toward = fromStart ? -1 : 1;
-    const near = middle + t;
-    parts.push(part("metal", handle - 18, handle + 18, near, near + 12, HANDLE_HEIGHT - 40, HANDLE_HEIGHT + 40, { shape: "rounded", radius: 5 }));
-    parts.push(part("metal", Math.min(handle, handle + toward * 110), Math.max(handle, handle + toward * 110), near + 12, near + 40, HANDLE_HEIGHT - 9, HANDLE_HEIGHT + 9, { shape: "rounded", radius: 8 }));
-    // Open, the leaf turns a quarter turn about its hinge edge, on its face on the side it opens to.
-    const [pivot] = frame(hingeAt, hingeAt, middle + opensTo * t, middle + opensTo * t);
-    const angle = Math.atan2(leaf.closed.x * leaf.open.y - leaf.closed.y * leaf.open.x, leaf.closed.x * leaf.open.x + leaf.closed.y * leaf.open.y);
-    const open = parts.map((piece) => ({ ...piece, footprint: piece.footprint.map((point) => turn(point, pivot!, angle)) }));
-    // A click takes hold of the handle, or of the leaf's free edge from outside, where it has none.
-    const reach = t + 40 + HANDLE_GRIP;
-    const grip = {
-      footprint: frame(Math.min(handle - 18, handle + toward * 110) - HANDLE_GRIP, Math.max(handle + 18, handle + toward * 110) + HANDLE_GRIP, middle - reach, middle + reach),
-      bottom: L + HANDLE_HEIGHT - 40 - HANDLE_GRIP,
-      top: L + HANDLE_HEIGHT + 40 + HANDLE_GRIP
-    };
-    solids.push({ id: `${id}:leaf:${k}`, kind: "door", material: "door", footprint: frame(a0, a1, middle - t, middle + t), bottom: L + z0, top: L + top, parts, open, hinge: { pivot: pivot!, angle }, grip });
-  });
-  return solids;
-}
-
 /** How much of an open SLIDING or POCKET leaf still shows in the clear opening, so it can be pulled shut, mm. */
 const SLIDING_LEAF_SHOWS = 40;
 /** The rail a SLIDING door hangs from: its underside over the door's head, and how tall it is, mm. */
@@ -1969,9 +1894,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         const filled = opening.doors !== undefined && glassSpans(opening).length === 0;
         const fanlight = opening.doors !== undefined && glass.head - heights.door >= MIN_FANLIGHT;
         if (index === groundIndex && (!filled || fanlight)) spills.push({ footprint: frame(width + GLOW_SPREAD, -GLOW_SPREAD, -opening.faces.outside - 20, -opening.faces.outside - 20 - GLOW_DEPTH), storey: index, window: `window${line}${filled ? ":over" : ""}`, floor: L });
-        if (opening.leaves) {
-          for (const solid of frenchWindow(opening, part, frame, width, middle, glass.head, L, `window${line}`)) add({ ...solid, storey: index });
-        } else {
+        {
           const pane = (suffix: string, span: [number, number], sill: number, head: number): void =>
             add({ id: `window${line}${suffix}`, kind: "window", material: "glass", storey: index, footprint: frame(span[0], span[1], middle - 12, middle + 12), bottom: L + sill, top: L + head, parts: windowParts(part, span, middle, opening.faces, { sill, head }, suffix === ":over" ? { over: opening.doors! } : { ends: [span[0] <= 1, span[1] >= width - 1] }) });
           if (!opening.doors) pane("", [0, width], glass.sill, glass.head);
@@ -1996,7 +1919,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
             add({ id: `curtains${line}:${stack.side}`, kind: "curtain", material: "linen", storey: index, footprint: frame(stack.a0, stack.a1, face, face + CURTAIN_DEPTH), bottom: L + stack.bottom, top: L + stack.top, parts: stack.parts });
           });
         }
-        // A tall window above the first storey with no floor outside it (a French window onto the drop) has a guard
+        // A tall window above the first storey with no floor outside it has a guard
         // across it outside, as high as a balcony's: a Juliet balcony.
         if (opening.tall && index > 0) {
           const inward = openingInward(opening);

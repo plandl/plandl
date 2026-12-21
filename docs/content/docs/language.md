@@ -43,14 +43,11 @@ A plan is a JSON file, named `house.plandl.json` or the like, and names the vers
 |---|---|
 | `"version":"1.0"` | Nothing: the plan is read as PlanDL 1.0. |
 | No `"version"` | Warning `MISSING_VERSION`. The plan is read as 1.0, so it still compiles, but `check --strict` fails until you add it. |
-| `"version":"2.0"`, `"version":"1.5"` | Error `UNSUPPORTED_VERSION`: the version is newer than this compiler, which names the versions it supports. |
-| `"version":"0.4"` | Error `UNSUPPORTED_VERSION`. Versions before 1.0 were never declared in plans; write `"version":"1.0"`. |
+| `"version":"2.0"`, `"version":"0.4"` | Error `UNSUPPORTED_VERSION`: this compiler reads PlanDL 1.0 only; write `"version":"1.0"`. |
 | `"version":"abc"`, `"version":"1"` | Error `INVALID_VERSION`: write the version as `MAJOR.MINOR`, such as `"1.0"`. |
 | `"version":1.0` | Error `SCHEMA`: the version is a string. |
 
 `plandl version` prints the CLI version and the language version it reads, and normalized JSON from `plandl describe` starts with `"version": "1.0"`. `plandl infer` and `plandl orient` keep `"version"` as written.
-
-PlanDL plans before 1.0 were written as lines (`ROOM NAME=Living X=[0,1] Y=[0,1]`). Version 1.0 reads JSON only.
 
 ## Lexical rules
 
@@ -75,7 +72,7 @@ Parameters are lowercase keys with a value: `"type":"bedroom"`, `"width":900`, `
 - A point on a plot is a pair: `"at":[5000,6000]`.
 - A wall of the space an object is in is its side, `"wall":"top"`; a wall named from anywhere else is the space's name, a dot and its side: `"Living.top"`.
 
-Every object may carry a `"note"`, any text, which the compiler ignores: what a line's comment was. `"inferred"` holds what [`plandl infer`](#inference) computed. `plandl schema` prints the whole JSON Schema, which editors can use to complete and check a plan as it is typed.
+Every object may carry a `"note"`, any text, which the compiler ignores: a remark for whoever reads or edits the plan. `"inferred"` holds what [`plandl infer`](#inference) computed. `plandl schema` prints the whole JSON Schema, which editors can use to complete and check a plan as it is typed.
 
 Plans are always written in metric. To read one in U.S. customary units, draw it with `plandl compile --units us` or `plandl png --units us`, or pick **ft** under **Units** in the **⋯** menu under any plan on this site: areas then show in square feet and lengths in feet and inches, and the plan itself does not change (see [Tooling](../tooling/)).
 
@@ -703,15 +700,7 @@ The door may be glass or solid, and hinged, double or sliding. A sliding leaf ne
 
 ### French windows
 
-French windows are glass doors: a `door` with `"leaves":2,"glass":true`, in a `window` of their own width when they have `curtains`. Older plans wrote them as a window that opens, a `window` with `"tall":true` and `opening`, `leaves` and `hinge`. Those plans still check, draw and open in 3D as they did, but nobody can walk through a window, so `plandl check` warns with `FRENCH_WINDOW_REPLACED` and gives what to write instead; on a window that is not tall, `opening` is the error `CONFLICTING_PARAMETERS`. Before:
-
-```json
-"room:Living":{
-  "window":{"wall":"top","offset":4200,"width":2000,"tall":true,"opening":"inward","curtains":true}
-}
-```
-
-Now:
+French windows are glass doors: a `door` with `"leaves":2,"glass":true`, in a `window` of their own width when they have `curtains`. A window never opens, so it takes no `opening`, `leaves` or `hinge`:
 
 ```json
 "room:Living":{

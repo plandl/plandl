@@ -10,8 +10,7 @@
 //   storey=<name>                    the storey chosen
 //   opt=<option>,...                 in a plan with options, the options picked; without it, the plan's defaults
 //   grid=0, labels=0, clear=1, ft    the drawing's toggles where they differ from the viewer's defaults, and U.S. units
-//   roof                             Outside: the 3D model's mode with the roofs on (without it, from the top, roofs off). The
-//                                    word is from when the model had a Roof switch, so older links read the same
+//   roof                             Outside: the 3D model's mode with the roofs on (without it, from the top, roofs off)
 //   sun=<lat>,<lon>,<MM-DD>,<HH:MM>,<north>
 //                                    the Sun panel open: the place, the day, the clock time (the place's standard
 //                                    time) and north, degrees clockwise from the top of the drawing
@@ -98,7 +97,7 @@ export function viewQuery(state: ViewState): string {
   if (state.labels === false) add("labels", "0");
   if (state.clearances) add("clear", "1");
   if (state.units === "us") add("ft");
-  if (state.look === "outside" || (state.look === undefined && state.roof)) add("roof");
+  if (state.look === "outside") add("roof");
   if (state.sun) {
     const { latitude, longitude, dayOfYear, minutes, north } = state.sun;
     add("sun", [short(latitude, 4), short(longitude, 4), dayToDate(dayOfYear), clock(minutes), short(north)].join(","));

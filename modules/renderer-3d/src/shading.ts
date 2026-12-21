@@ -7,7 +7,7 @@ export type Shading = "auto" | "on" | "off";
 
 export const SHADINGS: readonly Shading[] = ["auto", "on", "off"];
 
-/** A stored or written shading, or undefined for anything else (missing, misspelt, from an older site). */
+/** A stored or written shading, or undefined for anything else (missing or misspelt). */
 export function parseShading(value: string | null | undefined): Shading | undefined {
   const text = value?.trim().toLowerCase();
   return SHADINGS.find((shading) => shading === text);

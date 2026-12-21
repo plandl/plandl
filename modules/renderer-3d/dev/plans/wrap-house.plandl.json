@@ -1,0 +1,16 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"A small upper storey in the middle of a wide ground floor: the ground floor's roof is a ring leaning on it.",
+    "grid":{"lines_x":[3500,9500,13000],"lines_y":[3500,8500,12000]},
+    "storey:Ground":{
+      "height":3000,
+      "room:Living":{"type":"living","x":[0,3],"y":[0,3]},
+      "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":1000,"at":"center"}
+    },
+    "storey:Upper":{
+      "height":2800,
+      "room:Study":{"type":"bedroom","x":[1,2],"y":[1,2]}
+    }
+  }
+}

@@ -21,7 +21,7 @@ function resolved(text) {
 // Three rooms either side of a 900mm path, and a grid with spacings down to 150mm.
 const house = resolved([
   "VERSION 1.0",
-  "GRID LINES_X=[3.425m,+0.9m,+3.6m] LINES_Y=[4.2m,+0.3m,+0.15m]",
+  "GRID LINES_X=[3425mm,4325mm,7925mm] LINES_Y=[4.2m,4.5m,4650mm]",
   "ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,3]",
   "ROOM NAME=Path TYPE=CIRCULATION X=[1,2] Y=[0,3]",
   "ROOM NAME=Bedroom TYPE=BEDROOM X=[2,3] Y=[0,3]",

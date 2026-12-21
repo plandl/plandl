@@ -1,0 +1,18 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"A house round a courtyard: the roof has a hole, and the courtyard's edges are eaves too.",
+    "grid":{"lines_x":[4000,9000,13000],"lines_y":[4000,9000,13000]},
+    "room:Front":{"type":"living","x":[0,3],"y":[0,1]},
+    "room:Back":{"type":"living","x":[0,3],"y":[2,3]},
+    "room:Left":{"type":"bedroom","x":[0,1],"y":[1,2]},
+    "room:Right":{"type":"kitchen","x":[2,3],"y":[1,2]},
+    "terrace:Court":{"x":[1,2],"y":[1,2]},
+    "door:outside-Front":{"between":["outside","Front"],"side":"bottom","width":1000,"at":"center"},
+    "door:Front-Court":{"between":["Front","Court"],"width":900,"at":"center"},
+    "opening:Front-Left":{"between":["Front","Left"],"width":1200,"at":"center"},
+    "opening:Front-Right":{"between":["Front","Right"],"width":1200,"at":"center"},
+    "opening:Back-Left":{"between":["Back","Left"],"width":1200,"at":"center"},
+    "opening:Back-Right":{"between":["Back","Right"],"width":1200,"at":"center"}
+  }
+}
