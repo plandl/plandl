@@ -148,12 +148,12 @@ test("Each mistake in COVERS is an error that says what to change", () => {
   assert.deepEqual(roof("ROOF COVERS=[Living]"), [["UNKNOWN_ROOF_TERRACE", "ROOF COVERS names Living. COVERS lists terraces, and Living is a room, which this roof covers already. Take it out of COVERS."]]);
   assert.deepEqual(found(GRID, SIDE[1], DOOR, "ROOF COVERS=[Deck]"), [["UNKNOWN_ROOF_TERRACE", "ROOF COVERS names Deck. COVERS lists terraces, and there is no terrace Deck here. Add the TERRACE first."]]);
   assert.deepEqual(roof("ROOF COVERS=[Deck,Deck]"), [["DUPLICATE_PARAMETER", "ROOF COVERS names Deck twice. Remove one."]]);
-  assert.deepEqual(roof("ROOF COVERS=[Deck]", "ROOF OVER=Deck"), [["DUPLICATE_ROOF", "Deck has two roofs: the house's (COVERS on line 7) and one of its own (ROOF OVER on line 6). Remove the ROOF OVER line to put it under the house's roof, or take Deck out of COVERS."]]);
+  assert.deepEqual(roof("ROOF COVERS=[Deck]", "ROOF OVER=Deck"), [["DUPLICATE_ROOF", "Deck has two roofs: the house's (COVERS on line 7) and one of its own (ROOF OVER on line 6). Remove the ROOF with OVER to put it under the house's roof, or take Deck out of COVERS."]]);
   assert.deepEqual(roof("ROOF OVER=Deck COVERS=[Deck]").map(([code]) => code), ["CONFLICTING_PARAMETERS"]);
   for (const value of ["[]", "Deck", "[1]"]) assert.equal(roof(`ROOF COVERS=${value}`)[0][0], "INVALID_PARAMETER");
   // On another storey.
   assert.deepEqual(found(GRID, GROUND, ...SIDE.slice(1), UPPER, "ROOM NAME=Bed TYPE=BEDROOM X=[0,3] Y=[1,3]", "ROOF COVERS=[Deck]"),
-    [["WRONG_STOREY", "ROOF COVERS names Deck, which is on storey Ground, not Upper. A storey's roof covers its own terraces: name Deck in COVERS on the ROOF line under STOREY NAME=Ground."]]);
+    [["WRONG_STOREY", "ROOF COVERS names Deck, which is on storey Ground, not Upper. A storey's roof covers its own terraces: name Deck in the COVERS of the ROOF in STOREY NAME=Ground."]]);
 });
 
 test("A terrace that touches no room the roof covers is ROOF_TERRACE_APART", () => {

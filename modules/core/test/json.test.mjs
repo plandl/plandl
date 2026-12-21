@@ -125,7 +125,7 @@ test("infer writes each object's computed values in its inferred, and check hold
   const [mismatch] = check(formatPlan(json));
   assert.equal(mismatch.code, "INFER_MISMATCH");
   assert.equal(mismatch.location.pointer, "/plan:House/room:Living");
-  assert.match(mismatch.message, /"inferred":\{"area":99\}, but the compiler computes 15\.21 m²/);
+  assert.match(mismatch.message, /"inferred" says "area":99, but the compiler computes 15\.21 m²/);
 });
 
 test("orient turns a plan and keeps its names, notes and keys", () => {

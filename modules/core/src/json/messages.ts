@@ -10,7 +10,12 @@ import { jsonValue, SIDES } from "./keys.js";
 // A number with its unit, not the start of a word such as a hash, 28H4YMn...
 const VALUE = String.raw`(?:\.\.\.|\[[^\]]*\]|\([^)]*\)|"[^"]*"|[+-]?\d+(?:\.\d+)?[a-z]*(?![A-Za-z0-9_])|[A-Za-z0-9_]+)`;
 const RUN = new RegExp(String.raw`\b(?:([A-Z][A-Z_]*) )?((?:[A-Z][A-Z0-9_]*=${VALUE})(?: [A-Z][A-Z0-9_]*=${VALUE})*)`, "g");
-const WORDS = new Set<string>([...VALUE_WORDS, ...ROOM_TYPES]);
+// The values of "type" and the like that a message names alone: a HIP roof, SLIDING, an OVAL table.
+const TYPE_WORDS = ["HIP", "GABLE", "SHED", "FLAT", "HINGED", "SLIDING", "POCKET", "SECTIONAL", "ROLLER", "TILT", "COFFEE", "VANITY", "SEATED", "SQUAT", "SOLID", "OPEN", "DECIDUOUS", "CONIFER", "BIRCH", "FRUIT", "PALM", "ROUND", "OVAL"];
+const WORDS = new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...TYPE_WORDS]);
+/** The kinds a plan has one of, keyed by their word alone: "grid", not "grid:…". */
+const SINGLE = new Set(["grid", "default", "version"]);
+const keyOf = (kind: string, name = "…"): string => (SINGLE.has(kind) ? `"${kind}"` : `"${kind}:${name}"`);
 const ALL_COMMANDS = new Set<string>([...COMMANDS, ...PLOT_COMMANDS]);
 let parameters: Set<string> | undefined;
 
@@ -19,6 +24,8 @@ export function jsonMessage(message: string, spaceKinds: ReadonlyMap<string, str
   parameters ??= new Set(parameterNames());
   const known = parameters;
   return message
+    // A point a message leaves to the reader: AT=(x,y) is "at":[x,y].
+    .replace(/\bAT=\(x,y\)/g, "AT=...")
     // A list of words a parameter takes, room types among them: "type" must be one of living, kitchen, ....
     .replace(/\bone of ((?:[A-Z][A-Z0-9_]*, )+(?:or )?[A-Z][A-Z0-9_]*)/g, (whole, list: string) => `one of ${list.toLowerCase()}`)
     .replace(/\bVERSION (\d+\.\d+)\b/g, '"version":"$1"')
@@ -29,7 +36,7 @@ export function jsonMessage(message: string, spaceKinds: ReadonlyMap<string, str
       // "..." stands for a name the message leaves to the reader.
       const read = readLineWords(`ROOM ${run.replace(/\.\.\./g, "ELIDED_")}`, 1, []);
       if (!read) return whole;
-      const elided = (value: unknown): unknown => (Array.isArray(value) ? value.map(elided) : value === "ELIDED_" ? "…" : value);
+      const elided = (value: unknown): unknown => (Array.isArray(value) ? value.map(elided) : typeof value === "string" && value.toUpperCase() === "ELIDED_" ? "…" : value);
       const fields: Record<string, unknown> = Object.fromEntries(Object.entries(read.fields).map(([field, value]) => [field.toLowerCase(), elided(jsonValue(value, field.toLowerCase()))]));
       const loose = Object.entries(fields)
         .map(([field, value]) => `"${field}":${JSON.stringify(value)}`)
@@ -42,12 +49,14 @@ export function jsonMessage(message: string, spaceKinds: ReadonlyMap<string, str
       if (side && spaceKinds.has(side[1]!)) return `"${spaceKinds.get(side[1]!)}:${side[1]}":{"${kind}:…":${JSON.stringify({ wall: side[2], ...rest })}}`;
       const key = name ?? (Array.isArray(fields.between) ? fields.between.join("-") : "…");
       if (name !== undefined && Object.keys(rest).length === 0 && wall === undefined) return `"${kind}:${String(name)}"`;
-      return `"${kind}:${String(key)}":${JSON.stringify(name === undefined ? fields : { ...(wall !== undefined ? { wall } : {}), ...rest })}`;
+      return `${keyOf(kind, String(key))}:${JSON.stringify(name === undefined ? fields : { ...(wall !== undefined ? { wall } : {}), ...rest })}`;
     })
     // A plot's building by its name: BUILDING Home.
     .replace(/\bBUILDING ([A-Z][A-Za-z0-9_]*)\b(?!=)/g, (whole, name: string) => (/^[A-Z][A-Z_]+$/.test(name) ? whole : `"building:${name}"`))
-    .replace(/\b[A-Z][A-Z_]+\b(?!=)/g, (word) => (ALL_COMMANDS.has(word) ? `"${word.toLowerCase()}:…"` : known.has(word) ? `"${word.toLowerCase()}"` : WORDS.has(word) ? word.toLowerCase() : word))
+    .replace(/\b[A-Z][A-Z_]+\b(?!=)/g, (word) => (ALL_COMMANDS.has(word) ? keyOf(word.toLowerCase()) : known.has(word) ? `"${word.toLowerCase()}"` : WORDS.has(word) ? word.toLowerCase() : word))
     .replace(new RegExp(`\\b([A-Z][a-z][A-Za-z0-9]*)_(${SIDES})\\b`, "g"), (whole, name: string, side: string) => `${name}.${side.toLowerCase()}`)
+    .replace(/"at":"…"/g, '"at":[x,y]')
+    .replace(/\bEDGE(?=\d)/g, "edge")
     // Lengths in the prose as the plan writes them, in millimetres, and areas in square metres: 1.2m is 1200 mm.
     .replace(/(?<![\w.])(\d+(?:\.\d+)?)[-–](\d+(?:\.\d+)?)(mm|cm|m)\b/g, (whole, low: string, high: string, unit: string) => `${millimetres(low, unit)}–${millimetres(high, unit)} mm`)
     .replace(/(?<![\w.])([+-]?\d+(?:\.\d+)?)(mm|cm|m)\b/g, (whole, value: string, unit: string) => `${millimetres(value, unit)} mm`)

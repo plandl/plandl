@@ -109,7 +109,7 @@ test("two gables may not meet at a corner", () => {
 
 test("a ROOF on a storey the storey above covers is a warning that says where to move it", () => {
   const found = problems(plan("GRID LINES_X=[6m] LINES_Y=[5m]", "STOREY NAME=Ground", "ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]", "ROOF TYPE=FLAT", "STOREY NAME=Upper", "ROOM NAME=Bedroom TYPE=BEDROOM X=[0,1] Y=[0,1]"));
-  assert.deepEqual(found, [["ROOF_NOTHING_TO_COVER", "ROOF on STOREY Ground covers nothing: STOREY Upper stands over all of it. Move the ROOF line under STOREY Upper, or remove it."]]);
+  assert.deepEqual(found, [["ROOF_NOTHING_TO_COVER", "ROOF on STOREY Ground covers nothing: storey Upper stands over all of it. Move the ROOF into STOREY NAME=Upper, or remove it."]]);
 });
 
 test("orient turns a shed roof's DOWN and the sides of its GABLES with the plan", () => {

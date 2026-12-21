@@ -409,15 +409,15 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
 
   const gridDefinitions = document.definitions.filter((definition) => definition.kind === "grid");
   if (context.checkGridFirst !== false && document.definitions[0]?.kind !== "grid") {
-    report(diagnostics, "GRID_FIRST", "A plan must start with a GRID definition, after its VERSION line.", document.definitions[0]?.location);
+    report(diagnostics, "GRID_FIRST", "A plan needs a GRID: the lines its walls stand on, such as GRID LINES_X=[5000mm,8000mm] LINES_Y=[5000mm].", document.definitions[0]?.location);
   }
   if (gridDefinitions.length === 0) {
-    report(diagnostics, "MISSING_GRID", "A plan requires exactly one GRID definition.");
+    report(diagnostics, "MISSING_GRID", "A plan needs a GRID: the lines its walls stand on, such as GRID LINES_X=[5000mm,8000mm] LINES_Y=[5000mm].");
     return plan;
   }
   if (gridDefinitions.length > 1) {
     for (const duplicate of gridDefinitions.slice(1)) {
-      report(diagnostics, "DUPLICATE_GRID", "A plan may contain only one GRID definition.", duplicate.location);
+      report(diagnostics, "DUPLICATE_GRID", "A plan has only one GRID.", duplicate.location);
     }
   }
 
@@ -477,7 +477,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       report(diagnostics, "GRID_LINE_AXIS", `${label} ${ref} is a ${axis === "X" ? "Y" : "X"} line, but ${axis} takes ${axis} lines. Write an ${axis} line, or move GRIDLINE ${ref} to ${axis}.`, location);
     } else if (!gridLineDefinitions.some((definition) => definition.name === ref && definition.axis === axis)) {
       // A GRIDLINE that could not be placed has its error already.
-      report(diagnostics, "UNKNOWN_GRID_LINE", `${label} ${ref} names no ${axis} grid line.${didYouMean(ref, lineNames(lines, axis))} Write one of GRID's ${axis} lines by its index, 0 to ${found.count}, or add a line with GRIDLINE NAME=${ref} ${axis}=<distance from line 0>.`, location);
+      report(diagnostics, "UNKNOWN_GRID_LINE", `${label} ${ref} names no ${axis} grid line.${didYouMean(ref, lineNames(lines, axis))} Write one of the ${axis} grid lines by its index, 0 to ${found.count}, or add one to the plan: "gridline:${ref}":{"${axis.toLowerCase()}":<millimetres from line 0>}.`, location);
     }
     return 0;
   };
@@ -517,7 +517,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   const wrongStorey = (name: string, location: SourceLocation): boolean => {
     const storey = elsewhere(name);
     if (!storey) return false;
-    report(diagnostics, "WRONG_STOREY", `${name} is on storey ${storey}, not ${context.storey}. Write this line under STOREY NAME=${storey}.`, location);
+    report(diagnostics, "WRONG_STOREY", `${name} is on storey ${storey}, not ${context.storey}. Move it into STOREY NAME=${storey}.`, location);
     return true;
   };
 
@@ -1015,7 +1015,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       report(
         diagnostics,
         "COLUMN_NOT_ON_BEARING_LINE",
-        `COLUMN X=${xAt} Y=${yAt} stands where X line ${xAt} (${metres(at.x)}) crosses Y line ${yAt} (${metres(at.y)}), and neither line is in BEARING. A column carries a bearing line: add BEARING X=[${xAt}] or BEARING Y=[${yAt}]${context.storey === undefined ? "" : " above the first STOREY line"}.`,
+        `COLUMN X=${xAt} Y=${yAt} stands where X line ${xAt} (${metres(at.x)}) crosses Y line ${yAt} (${metres(at.y)}), and neither line is in BEARING. A column carries a bearing line: add BEARING X=[${xAt}] or BEARING Y=[${yAt}]${context.storey === undefined ? "" : " to the plan, outside its storeys"}.`,
         definition.location
       );
       continue;
@@ -1043,7 +1043,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const root = space.compound;
     const before = roofsOver.get(root);
     if (before) {
-      report(diagnostics, "DUPLICATE_ROOF", `${root} already has a ROOF on line ${before.definition.location.line}: one ROOF OVER line covers a terrace and every terrace merged with it. Remove this one, or merge the two.`, definition.location);
+      report(diagnostics, "DUPLICATE_ROOF", `${root} already has a ROOF on line ${before.definition.location.line}: one ROOF covers a terrace and every terrace merged with it. Remove this one, or merge the two.`, definition.location);
       continue;
     }
     const type = definition.type ?? TERRACE_ROOF_TYPE;
@@ -1067,7 +1067,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (!space || space.type !== "TERRACE") {
       const storey = space ? undefined : elsewhere(name);
       if (storey) {
-        report(diagnostics, "WRONG_STOREY", `ROOF COVERS names ${name}, which is on storey ${storey}, not ${context.storey}. A storey's roof covers its own terraces: name ${name} in COVERS on the ROOF line under STOREY NAME=${storey}.`, location);
+        report(diagnostics, "WRONG_STOREY", `ROOF COVERS names ${name}, which is on storey ${storey}, not ${context.storey}. A storey's roof covers its own terraces: name ${name} in the COVERS of the ROOF in STOREY NAME=${storey}.`, location);
         continue;
       }
       const terraces = spaces.filter((candidate) => candidate.type === "TERRACE").map((candidate) => candidate.name);
@@ -1087,7 +1087,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     const own = roofsOver.get(root);
     if (own) {
-      report(diagnostics, "DUPLICATE_ROOF", `${root} has two roofs: the house's (COVERS on line ${location.line}) and one of its own (ROOF OVER on line ${own.definition.location.line}). Remove the ROOF OVER line to put it under the house's roof, or take ${name} out of COVERS.`, location);
+      report(diagnostics, "DUPLICATE_ROOF", `${root} has two roofs: the house's (COVERS on line ${location.line}) and one of its own (ROOF OVER on line ${own.definition.location.line}). Remove the ROOF with OVER to put it under the house's roof, or take ${name} out of COVERS.`, location);
       continue;
     }
     joined.set(root, name);
@@ -2177,7 +2177,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (definition.kind !== "roof" || definition.over !== undefined) continue;
     if (roofs.length > 0) {
       const where = context.storey ? `STOREY ${context.storey}` : "The plan";
-      report(diagnostics, "DUPLICATE_ROOF", `${where} already has a ROOF on line ${roofs[0]!.location.line}: one ROOF line covers every part of a storey with nothing above it. Remove this one, or merge the two.`, definition.location);
+      report(diagnostics, "DUPLICATE_ROOF", `${where} already has a ROOF on line ${roofs[0]!.location.line}: one ROOF covers every part of a storey with nothing above it. Remove this one, or merge the two.`, definition.location);
       continue;
     }
     const type = definition.type ?? "HIP";
@@ -2426,7 +2426,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
   const diagnostics = [...parseDiagnostics];
   const storeyDefinitions = document.definitions.filter((definition): definition is StoreyDefinition => definition.kind === "storey");
   if (document.definitions[0]?.kind !== "grid") {
-    report(diagnostics, "GRID_FIRST", "A plan must start with a GRID definition, after its VERSION line.", document.definitions[0]?.location);
+    report(diagnostics, "GRID_FIRST", "A plan needs a GRID: the lines its walls stand on, such as GRID LINES_X=[5000mm,8000mm] LINES_Y=[5000mm].", document.definitions[0]?.location);
   }
 
   // Assign every line to the STOREY block it follows. GRID, GRIDLINE, DEFAULT and BEARING apply to all storeys and come first.
@@ -2453,7 +2453,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
       }
       storeyOf.set(definition, current);
     } else if (current >= 0 && (definition.kind === "default" || definition.kind === "bearing" || definition.kind === "gridline")) {
-      report(diagnostics, "GLOBAL_IN_STOREY", `${definition.kind.toUpperCase()} applies to every storey. Move it above the first STOREY line.`, definition.location);
+      report(diagnostics, "GLOBAL_IN_STOREY", `${definition.kind.toUpperCase()} applies to every storey. Move it out of the storey, into the plan.`, definition.location);
     }
   }
 

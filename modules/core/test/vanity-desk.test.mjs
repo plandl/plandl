@@ -94,7 +94,7 @@ test("its chair keeps 900mm in front, as at any desk", () => {
 
 test("a MIRROR on the wall behind the desk's own mirror is hidden by it; one beside it, or over a plain desk, is not", () => {
   const mirror = (offset, rest = "") => `MIRROR WALL=Bedroom_TOP OFFSET=${offset}mm WIDTH=500mm${rest}`;
-  const hidden = [["FURNITURE_OVERLAP", "The mirror in Bedroom hangs behind the mirror of the vanity desk. A DESK TYPE=VANITY has its own mirror: remove the MIRROR line, or take TYPE=VANITY off the DESK."]];
+  const hidden = [["FURNITURE_OVERLAP", "The mirror in Bedroom hangs behind the mirror of the vanity desk. A DESK TYPE=VANITY has its own mirror: remove the MIRROR, or take TYPE=VANITY off the DESK."]];
   assert.deepEqual(warnings(room(VANITY, mirror(4250))), hidden);
   assert.deepEqual(warnings(room(mirror(4250), VANITY)), hidden, "in either order");
   assert.deepEqual(warnings(room(`${VANITY} PADDING=100mm`, mirror(4250))), hidden);

@@ -99,7 +99,7 @@ test("errors: a NAME twice, a line on another's spot, an unknown line, the wrong
   assert.match(errors(plan(grid, "GRIDLINE NAME=Core X=-4m FROM=2", room))[0], /^GRID_LINE_ON_LINE GRIDLINE Core is at X=4m, where X line 1 already is\. A grid line stands only once: write 1 in place of Core, or move it\./);
   assert.match(errors(plan(grid, "GRIDLINE NAME=A1 X=2m", "GRIDLINE NAME=A2 X=0 FROM=A1", room))[0], /^GRID_LINE_ON_LINE GRIDLINE A2 is at X=2m, where GRIDLINE A1 \(line 3\) already is/);
   assert.match(errors(plan(grid, "GRIDLINE NAME=Core X=1m FROM=Cor", room))[0], /^UNKNOWN_GRID_LINE GRIDLINE Core FROM=Cor names no grid line\./);
-  assert.match(errors(plan(grid, "GRIDLINE NAME=Core X=1m", "ROOM NAME=A X=[0,Cor] Y=[0,1]", "ROOM NAME=B X=[Core,2] Y=[0,1]"))[0], /^UNKNOWN_GRID_LINE A X end Cor names no X grid line\. Did you mean Core\? Write one of GRID's X lines by its index, 0 to 2, or add a line with GRIDLINE NAME=Cor X=<distance from line 0>\./);
+  assert.match(errors(plan(grid, "GRIDLINE NAME=Core X=1m", "ROOM NAME=A X=[0,Cor] Y=[0,1]", "ROOM NAME=B X=[Core,2] Y=[0,1]"))[0], /^UNKNOWN_GRID_LINE A X end Cor names no X grid line\. Did you mean Core\? Write one of the X grid lines by its index, 0 to 2, or add one to the plan: "gridline:Cor":\{"x":<millimetres from line 0>\}\./);
   assert.match(errors(plan(grid, "GRIDLINE NAME=Hall Y=1m", "GRIDLINE NAME=Core X=1m FROM=Hall", room))[0], /^GRID_LINE_AXIS GRIDLINE Core is an X line, but FROM=Hall is a Y line \(line 3\)/);
   assert.match(errors(plan(grid, "GRIDLINE NAME=Hall Y=1m", "ROOM NAME=A X=[0,Hall] Y=[0,1]", "ROOM NAME=B X=[1,2] Y=[0,Hall]", "ROOM NAME=C X=[1,2] Y=[Hall,1]"))[0], /^GRID_LINE_AXIS A X end Hall is a Y line, but X takes X lines/);
   assert.deepEqual(errors(plan(grid, "GRIDLINE NAME=P X=1m FROM=Q", "GRIDLINE NAME=Q X=1m FROM=P", room)), [
@@ -136,7 +136,7 @@ test("GRIDLINE is on every storey, and comes before the first STOREY", () => {
   assert.deepEqual(errors(source), []);
   assert.deepEqual(resolved.rooms.map((room) => `${room.name} ${room.bounds.maxX}`), ["A 3000", "B 6000", "C 3000", "D 6000"]);
   const late = source.replace("GRIDLINE NAME=Wall X=3m\nSTOREY NAME=Ground", "STOREY NAME=Ground\nGRIDLINE NAME=Wall X=3m");
-  assert.match(errors(late)[0], /^GLOBAL_IN_STOREY GRIDLINE applies to every storey\. Move it above the first STOREY line\./);
+  assert.match(errors(late)[0], /^GLOBAL_IN_STOREY GRIDLINE applies to every storey\. Move it out of the storey, into the plan\./);
 });
 
 test("an unused GRIDLINE: remove it; an unused GRID line among named ones keeps GRID's index", () => {

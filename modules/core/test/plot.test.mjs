@@ -61,7 +61,7 @@ test("a plot's shape, edges and fences are checked, and the errors say what to w
 test("a plot spec holds no building, and a building plan no plot: each error says which file the line belongs in", () => {
   const [[code, message]] = errors(resolve(lot("ROOM NAME=Hall X=[0,1] Y=[0,1]")));
   assert.equal(code, "BUILDING_LINE_IN_PLOT");
-  assert.match(message, /name it in a BUILDING line with HASH=/);
+  assert.match(message, /Move it into a "plan:House" beside the plot, and build it there with BUILDING NAME=House PLAN=House/);
   for (const line of ["PLOT NAME=Garden POINTS=[(0m,0m),(9m,0m),(9m,9m)]", "TREE AT=(1m,1m) WIDTH=3m", "GATE NAME=Front EDGE=1", "BUILDING NAME=Shed SIZE=[3m,3m] AT=(1m,1m)", "POOL NAME=Pool SIZE=[6m,3m] AT=(1m,1m)"]) {
     const parsed = parseAny(plan("GRID LINES_X=[4m] LINES_Y=[4m]", "ROOM NAME=Hall X=[0,1] Y=[0,1]", line));
     assert.deepEqual(parsed.diagnostics.map((diagnostic) => diagnostic.code), ["PLOT_LINE_IN_BUILDING"], line);
