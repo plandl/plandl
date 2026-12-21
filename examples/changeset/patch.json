@@ -1,16 +1,16 @@
 {
-  "building:House":{
-    "gridline:Garden":{"y":"+2.5m","from":2},
+  "plan:House":{
+    "gridline:Garden":{"y":2500,"from":2},
     "room:Living":{
-      "sofa:1":null,
-      "armchair:1":{"wall":"left","offset":"200mm","width":"800mm"},
-      "armchair:2":{"wall":"left","offset":"1.2m","width":"800mm"}
+      "sofa":null,
+      "armchair:1":{"wall":"left","offset":200,"width":800},
+      "armchair:2":{"wall":"left","offset":1200,"width":800}
     },
     "terrace:Terrace":{"x":[0,2],"y":[2,"Garden"]},
-    "door:Living-Terrace":{"between":["Living","Terrace"],"width":"900mm","glass":true},
-    "door:Hall-Bath":{"width":"900mm"},
+    "door:Living-Terrace":{"between":["Living","Terrace"],"width":900,"glass":true},
+    "door:Hall-Bath":{"width":900},
     "room:Bath":{
-      "window:1":{"wall":"bottom","offset":"600mm","width":"600mm"}
+      "window":{"wall":"bottom","offset":600,"width":600}
     }
   }
 }

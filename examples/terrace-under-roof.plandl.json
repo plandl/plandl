@@ -1,70 +1,70 @@
 {
   "version":"1.0",
-  "building:House":{
+  "plan:House":{
     "note":"A cottage whose terrace lies in a notch between two wings, under the house's own roof. \"covers\" on the house's roof carries that roof on over the terrace, so one hip roof covers the whole rectangle: no separate roof, and no posts where a column of the plan stands.",
-    "grid":{"lines_x":["3.6m","6.6m","9.6m","13.4m"],"lines_y":["2.6m","4.2m","7.2m"]},
-    "bearing:1":{"y":[0,1]},
+    "grid":{"lines_x":[3600,6600,9600,13400],"lines_y":[2600,4200,7200]},
+    "bearing":{"y":[0,1]},
     "room:Bedroom":{
       "type":"bedroom",
       "x":[0,1],
       "y":[0,2],
-      "window:1":{"wall":"left","offset":"1.2m","width":"1.6m"},
-      "bed:1":{"wall":"bottom","offset":"950mm","width":"1600mm"},
-      "wardrobe:1":{"wall":"top","offset":"0mm","width":"1900mm"}
+      "window":{"wall":"left","offset":1200,"width":1600},
+      "bed":{"wall":"bottom","offset":950,"width":1600},
+      "wardrobe":{"wall":"top","offset":0,"width":1900}
     },
     "room:Bathroom":{
       "type":"bathroom",
       "x":[0,1],
       "y":[2,3],
-      "window:1":{"wall":"left","offset":"1m","width":"700mm"},
-      "toilet:1":{"wall":"top","offset":"400mm","width":"400mm"},
-      "sink:1":{"wall":"top","offset":"1.1m","width":"600mm"},
-      "shower:1":{"wall":"top","offset":"2.5m","width":"1m"}
+      "window":{"wall":"left","offset":1000,"width":700},
+      "toilet":{"wall":"top","offset":400,"width":400},
+      "sink":{"wall":"top","offset":1100,"width":600},
+      "shower":{"wall":"top","offset":2500,"width":1000}
     },
     "room:Living":{
       "type":"living",
       "x":[1,3],
       "y":[1,3],
-      "door:1":{"wall":"bottom","offset":"500mm","width":"1.6m","leaves":2,"glass":true},
-      "window:1":{"wall":"bottom","offset":"3.1m","width":"1.8m","tall":true},
-      "window:2":{"wall":"top","offset":"3m","width":"1.8m"},
-      "sofa:1":{"wall":"top","offset":"2.8m","width":"2.2m"}
+      "door":{"wall":"bottom","offset":500,"width":1600,"leaves":2,"glass":true},
+      "window:1":{"wall":"bottom","offset":3100,"width":1800,"tall":true},
+      "window:2":{"wall":"top","offset":3000,"width":1800},
+      "sofa":{"wall":"top","offset":2800,"width":2200}
     },
     "room:Kitchen":{
       "type":"kitchen",
       "x":[3,4],
       "y":[0,3],
-      "window:1":{"wall":"right","offset":"1m","width":"1.6m"},
-      "window:2":{"wall":"top","offset":"1.3m","width":"1.1m"},
-      "sink:1":{"wall":"top","offset":"1.5m","width":"800mm"},
-      "oven:1":{"wall":"top","offset":"700mm","width":"600mm"},
-      "cabinet:1":{"wall":"top","offset":"100mm","width":"600mm"},
-      "cabinet:2":{"wall":"top","offset":"2.3m","width":"700mm"},
-      "fridge:1":{"wall":"top","offset":"3m","width":"700mm"},
-      "table:1":{"wall":"bottom","offset":"1m","padding":"1m","width":"1.6m","depth":"900mm","chairs":["front","back"]}
+      "window:1":{"wall":"right","offset":1000,"width":1600},
+      "window:2":{"wall":"top","offset":1300,"width":1100},
+      "sink":{"wall":"top","offset":1500,"width":800},
+      "oven":{"wall":"top","offset":700,"width":600},
+      "cabinet:1":{"wall":"top","offset":100,"width":600},
+      "cabinet:2":{"wall":"top","offset":2300,"width":700},
+      "fridge":{"wall":"top","offset":3000,"width":700},
+      "table":{"wall":"bottom","offset":1000,"padding":1000,"width":1600,"depth":900,"chairs":["front","back"]}
     },
     "terrace:Terrace":{
       "x":[1,3],
       "y":[0,1],
-      "table:1":{
+      "table":{
         "note":"Dry in the rain: a table on the terrace.",
         "wall":"right",
-        "offset":"700mm",
-        "width":"1.4m",
-        "depth":"800mm",
+        "offset":700,
+        "width":1400,
+        "depth":800,
         "chairs":["front"]
       }
     },
-    "door:outside-Living":{"between":["outside","Living"],"side":"top","width":"1m","at":"start"},
-    "door:Living-Bedroom":{"between":["Living","Bedroom"],"width":"800mm"},
-    "door:Living-Bathroom":{"between":["Living","Bathroom"],"width":"800mm"},
-    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":"1.6m"},
-    "column:1":{
+    "door:outside-Living":{"between":["outside","Living"],"side":"top","width":1000,"at":"start"},
+    "door:Living-Bedroom":{"between":["Living","Bedroom"],"width":800},
+    "door:Living-Bathroom":{"between":["Living","Bathroom"],"width":800},
+    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":1600},
+    "column":{
       "note":"In the middle of the terrace's open edge, where the roof needs a support between the wings. It is flush with their walls.",
       "x":2,
       "y":0,
-      "width":"300mm"
+      "width":300
     },
-    "roof:1":{"covers":["Terrace"]}
+    "roof":{"covers":["Terrace"]}
   }
 }

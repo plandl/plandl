@@ -161,7 +161,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   PLOT_NO_STREET_GATE: { plots: "the plot meets a road or footpath, but no gate opens onto one" },
   PATH_TOO_NARROW: { plots: `a path is narrower than ${WALKWAY_MIN_WIDTH}mm` },
   PATH_BLOCKED: { plots: "a plant or a piece of garden furniture stands on a path (a tree on its trunk)" },
-  BUILDING_NO_PATH: { buildings: "no path leads from a gate, directly or through other buildings, to a spot, carport or pool" },
+  BUILDING_NO_PATH: { buildings: "no path leads from a gate, directly or through other buildings, to a building, carport or pool" },
   PLOT_NO_DRIVEWAY: { buildings: `the path to a carport, or the gate it starts at, is narrower than ${DRIVEWAY_GATE_MIN_WIDTH}mm` },
   DRIVE_NOT_FROM_ROAD: { buildings: "the drive to a carport starts at a gate whose edge has \"beyond\" something other than \"road\"" },
   CIRCULATION_SHARE: `circulation rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
@@ -237,8 +237,8 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   SHAFT_IN_STAIR: { fireplaces: "a chimney or vent channel rises through a stair" },
   CHIMNEY_STACK_TALL: { fireplaces: "a chimney leaves the roof so low beside a higher roof that its stack must stand more than 4.5 times its least width above the roof" },
   OPTION_ALWAYS_PICKED: { options: "a \"pick\":\"one\" group of options has only one, so it is always picked" },
-  PLAN_WARNINGS: { buildings: "the building a spot takes by its \"hash\" has warnings of its own" },
-  UNUSED_PLAN: { buildings: "a building of a plot's file is in no spot" },
+  PLAN_WARNINGS: { buildings: "the plan a building takes by its \"hash\" has warnings of its own" },
+  UNUSED_PLAN: { buildings: "a plan of a plot's file is the plan of no building" },
   INFER_MISMATCH: "a value written in \"inferred\" differs from what the compiler computes"
 };
 
@@ -790,7 +790,7 @@ export function coverageOf(plan: ResolvedPlan): CoverageEntry[] {
       { family: "plot", status: "ran" },
       empty.length === 0
         ? { family: "buildings", status: "ran" }
-        : { family: "buildings", status: empty.length === (plan.sockets ?? []).filter((socket) => socket.type === "BUILDING").length ? "skipped" : "partial", reason: `${listed(empty.map((socket) => socket.name))} ${empty.length > 1 ? "have" : "has"} no plan ("hash", "building", or plandl check --building ${empty[0]!.name}=file.plandl.json): ${empty.length > 1 ? "their" : "its"} "size" and "entrance" stand in for the plan and its front door` },
+        : { family: "buildings", status: empty.length === (plan.sockets ?? []).filter((socket) => socket.type === "BUILDING").length ? "skipped" : "partial", reason: `${listed(empty.map((socket) => socket.name))} ${empty.length > 1 ? "have" : "has"} no plan ("hash", "plan", or plandl check --building ${empty[0]!.name}=file.plandl.json): ${empty.length > 1 ? "their" : "its"} "size" and "entrance" stand in for the plan and its front door` },
       (plan.paths ?? []).length > 0 ? { family: "paths", status: "ran" } : { family: "paths", status: "skipped", reason: "no path" }
     ];
   }

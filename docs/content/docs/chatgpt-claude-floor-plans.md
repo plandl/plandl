@@ -54,8 +54,8 @@ If `check` reports anything, paste its output back into the same chat and ask fo
 plandl check --strict says:
 
 flat.plandl.json: valid, 1 warning, 1 piece of advice
-flat.plandl.json:33:7: warning OPENINGS_OVERLAP at /building:House/room:Kitchen/window:1: The window in Living (/building:House/room:Kitchen/window:1) overlaps the window in Living (/building:House/room:Living/window:1) by 1150mm. Move one of them.
-flat.plandl.json:14:5: advice BEDROOM_SMALL_FOR_BED at /building:House/room:Bedroom: Bedroom is small for a 1600mm bed: it has 10.15 m², and the UK's space standard asks 11.5 m² and 2.55m of a double bedroom (doubles of 10-11 m² are common elsewhere). To meet it, make it 390mm wider (3.29m across) or 470mm longer (3.97m), or make its bed a single: "width":"900mm" on /building:House/room:Bedroom/bed:1.
+flat.plandl.json:33:7: warning OPENINGS_OVERLAP at /plan:House/room:Kitchen/window: The window in Living (/plan:House/room:Kitchen/window) overlaps the window in Living (/plan:House/room:Living/window) by 1150 mm. Move one of them.
+flat.plandl.json:14:5: advice BEDROOM_SMALL_FOR_BED at /plan:House/room:Bedroom: Bedroom is small for a 1600 mm bed: it has 10.15 m², and the UK's space standard asks 11.5 m² and 2550 mm of a double bedroom (doubles of 10-11 m² are common elsewhere). To meet it, make it 390 mm wider (3290 mm across) or 470 mm longer (3970 mm), or make its bed a single: "width":900 on /plan:House/room:Bedroom/bed.
 
 (the room table that check prints followed here)
 
@@ -93,47 +93,47 @@ Claude Sonnet's first answer to the same request passed `check --strict` with no
 ```json
 {
   "version":"1.0",
-  "building:House":{
-    "grid":{"lines_x":["2.4m","3.6m","7.5m"],"lines_y":["3m","6m"]},
+  "plan:House":{
+    "grid":{"lines_x":[2400,3600,7500],"lines_y":[3000,6000]},
     "room:Bathroom":{
       "type":"bathroom",
       "x":[0,1],
       "y":[0,1],
-      "shower:1":{"wall":"top","offset":"0mm","width":"900mm"},
-      "sink:1":{"wall":"top","offset":"1.2m","width":"600mm"},
-      "toilet:1":{"wall":"left","offset":"0.4m","width":"500mm"}
+      "shower":{"wall":"top","offset":0,"width":900},
+      "sink":{"wall":"top","offset":1200,"width":600},
+      "toilet":{"wall":"left","offset":400,"width":500}
     },
     "room:Hall":{"type":"circulation","x":[1,2],"y":[0,1]},
     "room:Bedroom":{
       "type":"bedroom",
       "x":[0,2],
       "y":[1,2],
-      "window:1":{"wall":"left","offset":"0.8m","width":"1.4m"},
-      "bed:1":{"wall":"top","offset":"0.95m","width":"1.6m","nightstands":"both"}
+      "window":{"wall":"left","offset":800,"width":1400},
+      "bed":{"wall":"top","offset":950,"width":1600,"nightstands":"both"}
     },
     "room:Living":{
       "type":"living",
       "x":[2,3],
       "y":[0,1],
       "merge":["Kitchen"],
-      "window:1":{"wall":"right","offset":"0.8m","width":"1.4m"},
-      "sofa:1":{"wall":"bottom","offset":"0.9m","width":"2.2m"}
+      "window":{"wall":"right","offset":800,"width":1400},
+      "sofa":{"wall":"bottom","offset":900,"width":2200}
     },
     "room:Kitchen":{
       "type":"kitchen",
       "x":[2,3],
       "y":[1,2],
-      "window:1":{"wall":"right","offset":"0.8m","width":"1.2m"},
-      "fridge:1":{"wall":"top","offset":"0mm","width":"600mm"},
-      "cabinet:1":{"wall":"top","offset":"600mm","width":"600mm"},
-      "sink:1":{"wall":"top","offset":"1200mm","width":"900mm"},
-      "oven:1":{"wall":"top","offset":"2100mm","width":"600mm"},
-      "cabinet:2":{"wall":"top","offset":"2700mm","width":"600mm"}
+      "window":{"wall":"right","offset":800,"width":1200},
+      "fridge":{"wall":"top","offset":0,"width":600},
+      "cabinet:1":{"wall":"top","offset":600,"width":600},
+      "sink":{"wall":"top","offset":1200,"width":900},
+      "oven":{"wall":"top","offset":2100,"width":600},
+      "cabinet:2":{"wall":"top","offset":2700,"width":600}
     },
-    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"900mm","at":"center"},
-    "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":"800mm","at":"start"},
-    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":"800mm","at":"center"},
-    "opening:Hall-Living":{"between":["Hall","Living"],"width":"900mm","at":"end"}
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":900,"at":"center"},
+    "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":800,"at":"start"},
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"at":"center"},
+    "opening:Hall-Living":{"between":["Hall","Living"],"width":900,"at":"end"}
   }
 }
 ```

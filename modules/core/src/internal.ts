@@ -44,7 +44,7 @@ export { placementOptions, resolveLines, resolveSource } from "./parser/compose.
 export * from "./json/keys.js";
 export { lowerPlan } from "./json/lower.js";
 export type { LoweredPlan } from "./json/lower.js";
-export { linesToBuilding, linesToJson, linesToPlot, readRecords } from "./json/raise.js";
+export { bareSingles, linesToBuilding, linesToJson, linesToPlot, readRecords } from "./json/raise.js";
 export { jsonMessage } from "./json/messages.js";
 export { jsonRules, spaceKinds } from "./json/rules.js";
 export { locateDiagnostics, positionOf } from "./json/locate.js";

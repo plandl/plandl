@@ -31,23 +31,23 @@ Load the stylesheet and `plandl-viewer.js`, and put the plan's JSON in a figure'
 
 <figure class="plandl-view" data-alt="A flat with a living room and a bedroom" data-source='{
   "version":"1.0",
-  "building:House":{
-    "grid":{"lines_x":["5.5m","9m"],"lines_y":["6m"]},
+  "plan:House":{
+    "grid":{"lines_x":[5500,9000],"lines_y":[6000]},
     "room:Living":{
       "type":"living",
       "x":[0,1],
       "y":[0,1],
-      "window:1":{"wall":"bottom","offset":"1m","width":"1.5m"}
+      "window":{"wall":"bottom","offset":1000,"width":1500}
     },
     "room:Bedroom":{
       "type":"bedroom",
       "x":[1,2],
       "y":[0,1],
-      "window:1":{"wall":"right","offset":"2m","width":"1.2m"},
-      "bed:1":{"wall":"top","offset":"0.95m","width":"1.6m"}
+      "window":{"wall":"right","offset":2000,"width":1200},
+      "bed":{"wall":"top","offset":950,"width":1600}
     },
-    "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":"900mm"},
-    "door:Living-Bedroom":{"between":["Living","Bedroom"],"width":"800mm"}
+    "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":900},
+    "door:Living-Bedroom":{"between":["Living","Bedroom"],"width":800}
   }
 }'></figure>
 
@@ -66,7 +66,7 @@ A figure can also carry:
 | `data-plan` | A name for the plan: the Sun panel remembers its north under it. |
 | `data-grid-labels="numbers"` | Numbers the grid lines, as this site does, instead of giving the distances between them. |
 | `data-clearances="on"` | Opens the page with **Clearances** on, as this site's furniture pages do. |
-| `data-placed` | For a plot whose spots name stored plans by `"hash"`, those plans, as JSON: `{ "<hash>": { "source": "...", "origin": "..." } }`. A plot that holds its buildings in its own file needs none. |
+| `data-placed` | For a plot whose buildings name stored plans by `"hash"`, those plans, as JSON: `{ "<hash>": { "source": "...", "origin": "..." } }`. A plot that holds its plans in its own file needs none. |
 | `data-editor-link` | An address for the **⋯** menu's **Open in editor**. |
 
 **Grid**, **Labels**, **Clearances** and the units are one choice for every viewer on a page, as they are for a reader on this site.
@@ -85,10 +85,10 @@ Without a build step, a module script can import the package from [esm.sh](https
   const viewer = mountViewer(document.querySelector("#plan"), {
     source: `{
   "version":"1.0",
-  "building:House":{
-    "grid":{"lines_x":["9m"],"lines_y":["6m"]},
+  "plan:House":{
+    "grid":{"lines_x":[9000],"lines_y":[6000]},
     "room:Living":{"type":"living","x":[0,1],"y":[0,1]},
-    "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":"900mm"}
+    "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":900}
   }
 }`,
     three: "https://cdn.jsdelivr.net/npm/@plandl/viewer@0.11/dist/plandl-3d.js",
@@ -131,7 +131,7 @@ The package is ESM, with TypeScript types. A bundler such as Vite or esbuild put
 | `gridLabels` | `"numbers"` to number the grid lines; else the distances between them. |
 | `planKey` | A name to remember the plan's north under. |
 | `alt` | The drawing's description for screen readers. |
-| `placed` | For a plot whose spots name stored plans by `"hash"`, those plans, by hash. |
+| `placed` | For a plot whose buildings name stored plans by `"hash"`, those plans, by hash. |
 | `fullscreen` | `false` where full screen is refused, as in some frames. |
 | `storage` | `"memory"` where `localStorage` is not allowed, as in a sandboxed frame. Otherwise the reader's units, grid, shading and walking are remembered on your site. |
 | `three` | Where the 3D view comes from: a function that imports it, or the address of `plandl-3d.js`. |
@@ -152,10 +152,10 @@ The bar of controls lays itself out for the width it has: one line from about 64
 <plandl-viewer view="3d&roof" hide="sun">
   <script type="text/plain">{
   "version":"1.0",
-  "building:House":{
-    "grid":{"lines_x":["9m"],"lines_y":["6m"]},
+  "plan:House":{
+    "grid":{"lines_x":[9000],"lines_y":[6000]},
     "room:Living":{"type":"living","x":[0,1],"y":[0,1]},
-    "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":"900mm"}
+    "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":900}
   }
 }</script>
 </plandl-viewer>

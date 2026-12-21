@@ -27,7 +27,7 @@ It has one slider, for the date or for the time, whichever button beside it is p
 
 - **Place**: a city from a short built-in list, or **Custom** for any latitude and longitude. The place is remembered on this site and shared by every plan.
 - **Latitude**, **Longitude**: degrees, north and east positive. Typing one switches the place to Custom.
-- **North**: which way north points on the drawing, in whole degrees clockwise from its top: 0 when the top of the drawing faces north, 90 when north is to the right, and any angle between. Type it, slide it, or [pull it out of the compass](#setting-north). North belongs to the house, so it is remembered for each plan on this site; a plan you have not set starts at 0.
+- **North**: which way north points on the drawing, in whole degrees clockwise from its top: 0 when the top of the drawing faces north, 90 when north is to the right, and any angle between. Type it, slide it, or [pull it out of the compass](#setting-north). North belongs to the land, so it is remembered for each plan on this site; a plan you have not set starts at 0. A [plot](../language/#the-plot-and-its-fence) with `"north"` fixes it: the field shows the plot's north, greyed, and the compass cannot be pulled.
 
 With the slider focused, the arrow keys go a day or 5 minutes at a time. On a phone the slider has a line of its own, with the date, the time and the place under it. In full screen the timeline opens above the bar of controls.
 
@@ -37,11 +37,11 @@ While the timeline is open, a compass stands at the bottom right of the plan. On
 
 Press the compass and pull. An arrow follows the pointer with the angle beside its tip, such as **North 318°**, and the light moves as you turn it. Pull further out to aim more finely: close to the compass a small move is many degrees, far from it less than one. The angle goes in whole degrees and is held lightly at 0, 90, 180 and 270. Let go to keep it, or press <kbd>Esc</kbd> before that to put the old one back. A click alone changes nothing.
 
-From the keyboard, focus the compass: the arrow keys turn north 1° at a time, and 15° with <kbd>Shift</kbd>. The drawing itself never turns.
+From the keyboard, focus the compass: the arrow keys turn north 1° at a time, and 15° with <kbd>Shift</kbd>. The drawing itself never turns. On a plot with `"north"` the compass only shows north: it is the land's, and changes with the plot.
 
 ### Which way is north
 
-PlanDL has no north. A room's sides are `top`, `bottom`, `left` and `right` as drawn, because a plan can be turned to suit its site: `plandl orient` and **Rotate** and **Mirror** in the viewers' **⋯** menu rewrite the source so that the wall named `top` is always drawn at the top. North belongs to the site, not the plan, so it is set in the timeline and measured on the drawing as it is shown. If you rotate a plan, north stays where you set it on the page.
+A plan has no north. A room's sides are `top`, `bottom`, `left` and `right` as drawn, because a plan can be turned to suit its site: `plandl orient` and **Rotate** and **Mirror** in the viewers' **⋯** menu rewrite the source so that the wall named `top` is always drawn at the top, and a building on a plot turns with its `rotate` and `mirror`. North belongs to the land, not the plan. A [plot](../language/#the-plot-and-its-fence) is bound to the compass by its `"north"`, in degrees clockwise from the top of the drawing, the same angle as the timeline's: `"north":160` on `"plot:Garden"` puts north 160° round from the top, and the viewers take the sun's path from it, with the timeline's north fixed. For a plan alone, or a plot without `"north"`, north is set in the timeline and measured on the drawing as it is shown. If you rotate a plan, north stays where you set it on the page.
 
 ## How it is worked out
 

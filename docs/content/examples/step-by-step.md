@@ -21,9 +21,9 @@ node modules/cli/dist/cli.js check examples/step-by-step/04-partition.plandl.jso
 
 {{< plandl-step name="01-shell" alt="A single rectangular room enclosed by four exterior walls" >}}
 
-A plan is a JSON object. `"version":"1.0"` names the version of PlanDL the plan is written in, and every plan has one; without it, `check` warns `MISSING_VERSION`. `"building:House"` is the building, named House.
+A plan is a JSON object. `"version":"1.0"` names the version of PlanDL the plan is written in, and every plan has one; without it, `check` warns `MISSING_VERSION`. `"plan:House"` is the plan of the house, named House.
 
-`"grid"` lays down the grid lines. There is always a line at 0, so `"lines_x":["9m"]` gives vertical lines at 0 and 9 m, and `"lines_y":["6m"]` gives horizontal lines at 0 and 6 m. x runs to the right and y runs up the drawing.
+`"grid"` lays down the grid lines. There is always a line at 0, so `"lines_x":[9000]` gives vertical lines at 0 and 9 m, and `"lines_y":[6000]` gives horizontal lines at 0 and 6 m. x runs to the right and y runs up the drawing.
 
 `"room:Living"` is a room named Living. It selects a rectangle by grid-line index, not by length: `"x":[0,1],"y":[0,1]` is the whole 9 × 6 m grid. You don't write the walls yourself; the compiler puts an exterior wall on each side that has no neighbouring room. A default exterior wall is 400 mm thick, 50 mm inside the grid line and 350 mm outside, which leaves an 8.9 × 5.9 m interior.
 
@@ -33,7 +33,7 @@ A plan is a JSON object. `"version":"1.0"` names the version of PlanDL the plan 
 
 {{< plandl-step name="02-front-door" alt="The room with a hinged front door in the bottom wall" >}}
 
-`"door:outside-Living":{"between":["outside","Living"]}` names the two spaces the door connects, and the compiler finds the wall between them. A door between two spaces belongs to the building, beside the rooms, not inside one of them. `outside` borders the room on all four sides, so `"side":"bottom"` picks the bottom wall. The door goes 100 mm from the corner at the start of that wall, is hinged on the corner side, and swings into the second space, the living room. The entrance warning is gone.
+`"door:outside-Living":{"between":["outside","Living"]}` names the two spaces the door connects, and the compiler finds the wall between them. A door between two spaces belongs to the plan, beside the rooms, not inside one of them. `outside` borders the room on all four sides, so `"side":"bottom"` picks the bottom wall. The door goes 100 mm from the corner at the start of that wall, is hinged on the corner side, and swings into the second space, the living room. The entrance warning is gone.
 
 ## 3. Windows
 
@@ -45,7 +45,7 @@ Windows are placed inside their room, on one of its walls: `"window:1":{"wall":"
 
 {{< plandl-step name="04-partition" alt="An internal wall on a new grid line splits the house into Living and Bedroom" >}}
 
-`"lines_x":["5.5m","9m"]` adds a vertical grid line at 5.5 m and keeps the outer line at 9 m. `Living` keeps `"x":[0,1]`, so everything on its walls still fits. `"room:Bedroom"` takes `"x":[1,2]`, and the compiler puts a 100 mm internal wall on the shared grid line. Here the new line goes in before the last one, which only `Bedroom` uses yet. In a plan with more rooms, a line put into `lines_x` renumbers every index after it; add it as a [named line](../../docs/language/#named-grid-lines), a `gridline`, instead, and nothing else changes.
+`"lines_x":[5500,9000]` adds a vertical grid line at 5.5 m and keeps the outer line at 9 m. `Living` keeps `"x":[0,1]`, so everything on its walls still fits. `"room:Bedroom"` takes `"x":[1,2]`, and the compiler puts a 100 mm internal wall on the shared grid line. Here the new line goes in before the last one, which only `Bedroom` uses yet. In a plan with more rooms, a line put into `lines_x` renumbers every index after it; add it as a [named line](../../docs/language/#named-grid-lines), a `gridline`, instead, and nothing else changes.
 
 Because the bedroom has `"type":"bedroom"`, `check` lists what it is missing: a door, a window, and a bed. The next steps fix them in that order.
 
@@ -59,7 +59,7 @@ Because the bedroom has `"type":"bedroom"`, `check` lists what it is missing: a 
 
 {{< plandl-step name="06-living-furniture" alt="A sofa, a kitchen run and a dining table against the top wall in the living room" >}}
 
-Furniture goes inside its room, keyed by its kind: `"sofa:1"`, `"table:1"`. `width` runs along the wall, `padding` is the gap from the wall face, and `depth` runs into the room. Without `depth`, the kind's standard depth is used. The sofa has `"padding":"100mm"`, a small gap behind it. The dining table stands against the top wall, beside the kitchen run, so `"chairs":["front","end"]` puts chairs only on its open sides: two along the front and one at the right-hand end. Without `chairs`, a table has chairs all round, and `check` would ask for 1100 mm of floor behind the ones against the wall. Each side with chairs keeps 1100 mm clear, enough to pull a chair out and walk behind it; the end facing the kitchen run has no chair and keeps a 700 mm walkway. `check` would report any piece that overlapped another, stood in a door's swing or in another's clearance; here everything is clear, and only the bedroom's bed is still missing.
+Furniture goes inside its room, keyed by its kind: `"sofa"`, `"table"`. `width` runs along the wall, `padding` is the gap from the wall face, and `depth` runs into the room. Without `depth`, the kind's standard depth is used. The sofa has `"padding":100`, a small gap behind it. The dining table stands against the top wall, beside the kitchen run, so `"chairs":["front","end"]` puts chairs only on its open sides: two along the front and one at the right-hand end. Without `chairs`, a table has chairs all round, and `check` would ask for 1100 mm of floor behind the ones against the wall. Each side with chairs keeps 1100 mm clear, enough to pull a chair out and walk behind it; the end facing the kitchen run has no chair and keeps a 700 mm walkway. `check` would report any piece that overlapped another, stood in a door's swing or in another's clearance; here everything is clear, and only the bedroom's bed is still missing.
 
 ## 7. Bedroom furniture
 
@@ -74,11 +74,11 @@ Each step here is the whole plan again, so you can read it on its own. Once a pl
 <!-- nocheck: a patch, not a whole plan -->
 ```json
 {
-  "building:House":{
+  "plan:House":{
     "room:Bedroom":{
       "window:2":{"curtains":true},
-      "bed:1":{"wall":"left","offset":"1000mm","padding":"50mm","width":"1600mm","nightstands":"both"},
-      "wardrobe:1":{"wall":"right","offset":"4300mm","width":"1600mm"}
+      "bed":{"wall":"left","offset":1000,"padding":50,"width":1600,"nightstands":"both"},
+      "wardrobe":{"wall":"right","offset":4300,"width":1600}
     }
   }
 }

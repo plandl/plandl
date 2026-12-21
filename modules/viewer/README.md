@@ -11,7 +11,7 @@ import { mountViewer } from "@plandl/viewer";
 import "@plandl/viewer/style.css";
 
 const viewer = mountViewer(document.querySelector("#plan"), {
-  source: planJson, // the plan's JSON, as text: {"version":"1.0","building:House":{...}}
+  source: planJson, // the plan's JSON, as text: {"version":"1.0","plan:House":{...}}
   onViewChange: (state) => console.log(state.mode, state.camera)
 });
 viewer.apply({ mode: "3d", look: "outside" });
@@ -21,7 +21,7 @@ three.js and the 3D view load the first time a reader turns 3D on: a bundler spl
 
 ## Options
 
-`source` · `placed` (the buildings a plot spec's spots take, by hash) · `state` (a view to open on) · `controls` (`{ sun, rotate, units, shading, walking, drawing: false }` to leave one out; `source` and `editorLink` to add them) · `gridLabels` · `planKey` (a name to remember the plan's north under) · `alt` · `fullscreen: false` · `storage` (`"memory"` where `localStorage` is not allowed) · `three` (another way to load the 3D view: a function, or the address of `plandl-3d.js`) · `onViewChange`.
+`source` · `placed` (the plans a plot spec's buildings name by hash) · `state` (a view to open on) · `controls` (`{ sun, rotate, units, shading, walking, drawing: false }` to leave one out; `source` and `editorLink` to add them) · `gridLabels` · `planKey` (a name to remember the plan's north under) · `alt` · `fullscreen: false` · `storage` (`"memory"` where `localStorage` is not allowed) · `three` (another way to load the 3D view: a function, or the address of `plandl-3d.js`) · `onViewChange`.
 
 The handle: `state()`, `apply(state)`, `setSource(json, placed?)`, `applyPatch(patch)` (a [JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7386) to the plan shown, which returns the changed plan's text and what changed), `destroy()`. Several viewers on one page share Grid, Labels, Clearances and units, as one reader's choice.
 
@@ -29,7 +29,7 @@ The handle: `state()`, `apply(state)`, `setSource(json, placed?)`, `applyPatch(p
 
 ```html
 <link rel="stylesheet" href="https://unpkg.com/@plandl/viewer/dist/viewer.css">
-<figure class="plandl-view" data-source='{"version":"1.0","building:House":{"grid":{"lines_x":["9m"],"lines_y":["6m"]},"room:Living":{"type":"living","x":[0,1],"y":[0,1]}}}'></figure>
+<figure class="plandl-view" data-source='{"version":"1.0","plan:House":{"grid":{"lines_x":[9000],"lines_y":[6000]},"room:Living":{"type":"living","x":[0,1],"y":[0,1]}}}'></figure>
 <script defer src="https://unpkg.com/@plandl/viewer/dist/plandl-viewer.js"
         data-plandl-3d="https://unpkg.com/@plandl/viewer/dist/plandl-3d.js"></script>
 ```
@@ -44,7 +44,7 @@ import "@plandl/viewer/element";
 
 ```html
 <plandl-viewer view="3d&roof" hide="sun fullscreen">
-  <script type="application/json">{"version":"1.0","building:House":{…}}</script>
+  <script type="application/json">{"version":"1.0","plan:House":{…}}</script>
 </plandl-viewer>
 ```
 

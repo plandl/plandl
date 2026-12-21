@@ -32,11 +32,11 @@ We now think a language built on JSON has the edge over anything custom, for any
 
 <div class="review-stats">
   <div class="review-stat"><b>61/61</b><span>examples resolve from JSON to the same plans, with the same warnings, as from the line syntax</span></div>
-  <div class="review-stat"><b>1.29×</b><span>the tokens of the line syntax, in the layout we chose</span></div>
+  <div class="review-stat"><b>1.21×</b><span>the tokens of the line syntax, in the layout we chose, with lengths as numbers</span></div>
   <div class="review-stat"><b>1.83×</b><span>the tokens, if the same JSON is pretty-printed with spaces</span></div>
 </div>
 
-**The same plans.** Every example on this site, converted to JSON and checked, gives the same rooms, areas, doors, furniture and spots, and the same errors and warnings, as before. So do the 92 small plans in the compiler's tests that bring out its warnings.
+**The same plans.** Every example on this site, converted to JSON and checked, gives the same rooms, areas, doors, furniture and buildings on plots, and the same errors and warnings, as before. So do the 92 small plans in the compiler's tests that bring out its warnings.
 
 **The cost is in the spaces.** We counted tokens over all the examples with a common tokenizer:
 
@@ -47,6 +47,8 @@ We now think a language built on JSON has the edge over anything custom, for any
 | **JSON with no spaces, short objects on one line** | 68,713 | **1.29** |
 | The same, with a space after `,` and `:` | 81,940 | 1.54 |
 | JSON pretty-printed with 2 spaces | 97,350 | 1.83 |
+
+We measured with lengths as strings with their units, `"900mm"`, as the line syntax wrote them. Lengths are now plain numbers of millimetres, `900`. On the same examples that is 6% fewer tokens, so the layout we chose comes to about 1.21 times the line syntax.
 
 The quotes and braces cost less than we feared: minified JSON is only 14% more tokens. The spaces cost more than the quotes and braces put together. So PlanDL files are written with no space after `,` or `:`, a short object is written on one line, as a PlanDL line was, and anything longer is indented. A plan in that layout is 29% more tokens and reads like the old one, one thing per line.
 
@@ -70,61 +72,63 @@ And now:
 ```json
 {
   "version":"1.0",
-  "building:House":{
-    "grid":{"lines_x":["5.5m","9m"],"lines_y":["6m"]},
+  "plan:House":{
+    "grid":{"lines_x":[5500,9000],"lines_y":[6000]},
     "room:Living":{
       "type":"living",
       "x":[0,1],
       "y":[0,1],
-      "window:1":{"wall":"top","offset":"2000mm","width":"1800mm"},
-      "window:2":{"wall":"left","offset":"2000mm","width":"1800mm"},
-      "window:3":{"wall":"bottom","offset":"3000mm","width":"1500mm"}
+      "window:1":{"wall":"top","offset":2000,"width":1800},
+      "window:2":{"wall":"left","offset":2000,"width":1800},
+      "window:3":{"wall":"bottom","offset":3000,"width":1500}
     },
     "room:Bedroom":{"type":"bedroom","x":[1,2],"y":[0,1]},
-    "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":"900mm"}
+    "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":900}
   }
 }
 ```
 
 The grid and rooms are the same. What changed:
 
-- **Every key is `kind:name`.** A room, a group, a gate or a spot is keyed by its name, and a door by the spaces it joins. Anything else, such as a window or a bed, takes any name you like, often a number: `window:1`. A building has its `grid` once and so needs no name.
-- **What is on a room's wall is in the room.** A window says only `"wall":"top"`, since the room is the one it is in. A door between two rooms belongs to the building, where both rooms can find it. `check` refuses one written inside a room, so every door is written once, in one place.
-- **Words are lowercase, and values are JSON.** A length is a string with its unit, `"900mm"`, a point is a pair, `["7m","3m"]`, a yes is `true`, and the side of a named room is `"Living.top"`.
+- **Every key is `kind:name`.** A room, a group, a gate or a plot's building is keyed by its name, and a door by the spaces it joins. Anything else, such as a window or a bed, takes any name you like, often a number: `window:1`, `window:2`. The only one of its kind in a room needs no name at all: `"bed"`. A plan has its `grid` once and so needs no name.
+- **What is on a room's wall is in the room.** A window says only `"wall":"top"`, since the room is the one it is in. A door between two rooms belongs to the plan, where both rooms can find it. `check` refuses one written inside a room, so every door is written once, in one place.
+- **Words are lowercase, and values are JSON.** A length is a number of millimetres, `900`, never a string with a unit. A point is a pair, `[7000,3000]`, a yes is `true`, and the side of a named room is `"Living.top"`. The base grid's lines are where each lies from line 0, `"lines_x":[4000,7500]`; a line measured from another is a `"gridline:…"` of its own, `{"x":-1100,"from":3}`.
 - **Options are in the key.** `"bed:2:Bedroom:Kid"` is in the plan only when the Bedroom group's Kid option is picked. A group, `"group:Bedroom":{"label":"Second bedroom"}`, picks one of its options, or any of them with `"pick":"any"`.
 - **A note on anything.** `"note"` is allowed on any object, where a comment used to be. Notes stay with their object when a tool rewrites the file, which comments in the line syntax never did reliably.
 - **Inferred facts have their own key.** `plandl infer` writes an `"inferred"` object into each room and door, with its size, area and access, and `check` holds the plan to it.
 
-## A plot and its buildings, in one file
+## A plot and its plans, in one file
 
-A plot used to be a file of its own, naming each house by the hash of another file. Now a plot and its buildings are in one file. The plot places a building in a **spot**, naming the building, and the building knows nothing of where it stands. This is the [carport example](../../examples/carport/)'s plot, less its garage option:
+A plot used to be a file of its own, naming each house by the hash of another file. Now a plot and its plans are in one file. The plot has **buildings**, each built to a plan it names, and a plan knows nothing of where it stands. Two buildings may be built to the same plan. This is the [carport example](../../examples/carport/)'s plot, less its garage option:
 
 ```json
 "plot:Lot":{
-  "points":[["0m","0m"],["18m","0m"],["18m","16m"],["0m","16m"]],
+  "points":[[0,0],[18000,0],[18000,16000],[0,16000]],
   "beyond":"neighbour",
   "fence:1":{"edge":3,"type":"open","beyond":"road"},
-  "spot:House":{"building":"House","at":["7m","3m"],"surround":"600mm"},
-  "carport:Carport":{"size":["3.5m","6m"],"from":"House.top_left","anchor":"top_right","at":["-1m","0m"],"entrance":"top"},
-  "gate:Drive":{"edge":3,"width":"3.5m"},
-  "gate:Front":{"edge":3,"width":"1m"},
-  "path:Driveway":{"from":"Drive","to":"Carport","width":"3m"},
+  "building:House":{"plan":"House","at":[7000,3000],"surround":600},
+  "carport:Carport":{"size":[3500,6000],"from":"House.top_left","anchor":"top_right","at":[-1000,0],"entrance":"top"},
+  "gate:Drive":{"edge":3,"width":3500},
+  "gate:Front":{"edge":3,"width":1000},
+  "path:Driveway":{"from":"Drive","to":"Carport","width":3000},
   "path:Walk":{"from":"Front","to":"House"},
-  "tree:1":{"at":["16.2m","3.5m"],"width":"3m","type":"fruit"}
+  "tree":{"at":[16200,3500],"width":3000,"type":"fruit"}
 },
-"building:House":{
-  "grid":{"lines_x":["2.2m","7.2m"],"lines_y":["2.6m","6.5m"]},
+"plan:House":{
+  "grid":{"lines_x":[2200,7200],"lines_y":[2600,6500]},
   ...
 }
 ```
 
-The carport stands `"from"` the house's top-left corner and the walk leads to the house's door, so another house in the spot moves them with it.
+The carport stands `"from"` the house's top-left corner and the walk leads to the house's door, so a house built to another plan moves them with it.
 
-A spot can still place a plan from plandl.com by its `"hash"`, as the [three houses on a plot](../../examples/site-three-houses/) do.
+A plot may also say where north is: `"north":160` puts it 160 degrees clockwise from the top of the drawing. The land is on the compass and a plan is not, so a plan has no north of its own. It turns with the building built to it, and the viewer's sun comes from where it would on that land.
+
+A building can also name a plan from plandl.com by its `"hash"`, as the [three houses on a plot](../../examples/site-three-houses/) do.
 
 {{< plandl-view name="sauna-pool-garage" alt="A house with a sauna, a pool and a garage on a fenced plot, all in one JSON file" >}}
 
-The figure's Source tab shows the file as a tree. Open the plot, then a building, then a room, to find what you are after without reading the whole file.
+The figure's Source tab shows the file as a tree. Open the plot, or a plan and then a room, to find what you are after without reading the whole file.
 
 ## Changes are JSON Merge Patch
 
@@ -132,18 +136,18 @@ Our `DELETE`, `REPLACE` and `APPEND` lines [from last week](../changing-a-plan-i
 
 ```json
 {
-  "building:House":{
-    "gridline:Garden":{"y":"+2.5m","from":2},
+  "plan:House":{
+    "gridline:Garden":{"y":2500,"from":2},
     "room:Living":{
-      "sofa:1":null,
-      "armchair:1":{"wall":"left","offset":"200mm","width":"800mm"},
-      "armchair:2":{"wall":"left","offset":"1.2m","width":"800mm"}
+      "sofa":null,
+      "armchair:1":{"wall":"left","offset":200,"width":800},
+      "armchair:2":{"wall":"left","offset":1200,"width":800}
     },
     "terrace:Terrace":{"x":[0,2],"y":[2,"Garden"]},
-    "door:Living-Terrace":{"between":["Living","Terrace"],"width":"900mm","glass":true},
-    "door:Hall-Bath":{"width":"900mm"},
+    "door:Living-Terrace":{"between":["Living","Terrace"],"width":900,"glass":true},
+    "door:Hall-Bath":{"width":900},
     "room:Bath":{
-      "window:1":{"wall":"bottom","offset":"600mm","width":"600mm"}
+      "window":{"wall":"bottom","offset":600,"width":600}
     }
   }
 }
@@ -152,14 +156,14 @@ Our `DELETE`, `REPLACE` and `APPEND` lines [from last week](../changing-a-plan-i
 Merge Patch fits PlanDL because a plan has almost no lists. Every part has a key, so a patch can reach any of them. `plandl apply` prints the changed plan, and on stderr what the patch did, so a patch that writes a key the plan already has shows up as a change, not a new part:
 
 ```text
-added /building:House/room:Bath/window:1
-removed /building:House/room:Living/sofa:1
-added /building:House/room:Living/armchair:1
-added /building:House/room:Living/armchair:2
-changed /building:House/door:Hall-Bath (width)
-added /building:House/gridline:Garden
-added /building:House/terrace:Terrace
-added /building:House/door:Living-Terrace
+added /plan:House/room:Bath/window
+removed /plan:House/room:Living/sofa
+added /plan:House/room:Living/armchair:1
+added /plan:House/room:Living/armchair:2
+changed /plan:House/door:Hall-Bath (width)
+added /plan:House/gridline:Garden
+added /plan:House/terrace:Terrace
+added /plan:House/door:Living-Terrace
 ```
 
 ## Messages in JSON
@@ -167,7 +171,7 @@ added /building:House/door:Living-Terrace
 Every diagnostic now gives its line, its column and the JSON Pointer of what it is about. Where it says what to write, it says it in JSON:
 
 ```text
-04-partition.plandl.json:13:5: warning UNREACHABLE_ROOM at /building:House/room:Bedroom: Bedroom has no door or opening, so nobody can get in. Add one, for example "door:Living-Bedroom":{"between":["Living","Bedroom"],"width":"800mm"}.
+04-partition.plandl.json:13:5: warning UNREACHABLE_ROOM at /plan:House/room:Bedroom: Bedroom has no door or opening, so nobody can get in. Add one, for example "door:Living-Bedroom":{"between":["Living","Bedroom"],"width":800}.
 ```
 
 The JSON is read by a parser of our own, which keeps the position of every key and reports a key written twice (`DUPLICATE_KEY`). `JSON.parse` silently keeps the last of them, which is how a model loses a window. `plandl schema` prints the JSON Schema. An editor can use it to complete keys and flag a wall side that is no side before PlanDL runs.
@@ -176,7 +180,7 @@ The JSON is read by a parser of our own, which keeps the position of every key a
 
 - **The line syntax.** `plandl` reads `.plandl.json` files. A `.plandl` file is refused with `NOT_JSON`, which says that PlanDL 1.0 plans are JSON.
 - **Line changesets.** `DELETE`, `REPLACE` and `APPEND` are replaced by Merge Patch.
-- **Plot specs in a file of their own**, with houses in other files. A plot holds its buildings, or places them by hash.
+- **Plot specs in a file of their own**, with houses in other files. A plot holds the plans of its buildings, or names them by hash.
 
 The plans models wrote in our earlier posts, such as the one [GPT-6.2 Sol read from a picture](../drafted-redraws-a-plan/) and [the house Claude designed](../plandl-vs-archlang/), stay on the site as they were written, in the old syntax, as a record. They are shown as text now, since the compiler no longer reads them.
 

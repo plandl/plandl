@@ -34,6 +34,8 @@ export interface CompassHost {
   /** The north that would lie at `bearing` on screen, degrees clockwise from straight up. */
   northAt(bearing: number): number;
   setNorth(north: number): void;
+  /** Whether north is fixed, by the plot's "north": then the compass only shows it. */
+  fixed?(): boolean;
   /** What the arrow is drawn in, over the whole window: the page's body, or the stage in full screen. */
   layer(): HTMLElement;
 }
@@ -75,7 +77,7 @@ export function connectCompass(compass: HTMLElement, host: CompassHost): void {
   };
 
   compass.addEventListener("pointerdown", (event) => {
-    if (pull || event.button !== 0 || !event.isPrimary) return;
+    if (pull || event.button !== 0 || !event.isPrimary || host.fixed?.()) return;
     const box = compass.getBoundingClientRect();
     pull = { pointer: event.pointerId, start: { x: event.clientX, y: event.clientY }, centre: { x: box.left + box.width / 2, y: box.top + box.height / 2 }, radius: box.width / 2, was: host.north() };
     event.preventDefault();
@@ -112,7 +114,7 @@ export function connectCompass(compass: HTMLElement, host: CompassHost): void {
   compass.addEventListener("pointercancel", end);
   compass.addEventListener("lostpointercapture", end);
   compass.addEventListener("keydown", (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || host.fixed?.()) return;
     const north = keyedNorth(host.north(), event.key, event.shiftKey);
     if (north === undefined) return;
     event.preventDefault();

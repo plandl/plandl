@@ -1,94 +1,94 @@
 {
   "version":"1.0",
-  "note":"A house and a garden studio on one plot, all in one file. The plot comes first, under \"plot:Garden\"; then each building's plan, under its own \"building:\" key. A spot places a building with \"building\", so the file is the whole site: no plan is looked up by its hash, and a patch can change any part of it.",
+  "note":"A house and a garden studio on one plot, all in one file. The plot comes first, under \"plot:Garden\", with a \"building:\" for each building on it; then the plan each is built to, under its own \"plan:\" key. A building names its plan with \"plan\", so the file is the whole site: no plan is looked up by its hash, and a patch can change any part of it.",
   "plot:Garden":{
-    "points":[["0m","0m"],["16m","0m"],["16m","22m"],["0m","22m"]],
+    "points":[[0,0],[16000,0],[16000,22000],[0,22000]],
     "beyond":"neighbour",
     "fence:1":{"edge":1,"type":"open","beyond":"road"},
-    "gate:Front":{"edge":1,"offset":"3m","width":"1m"},
-    "spot:House":{
-      "note":"The house takes the size of its plan: a spot with \"building\" needs no \"size\".",
-      "building":"House",
-      "at":["1.5m","4m"],
-      "surround":"600mm"
+    "gate:Front":{"edge":1,"offset":3000,"width":1000},
+    "building:House":{
+      "note":"The house takes the size of its plan: a building with \"plan\" needs no \"size\".",
+      "plan":"House",
+      "at":[1500,4000],
+      "surround":600
     },
     "path:1":{"from":"Front","to":"House"},
-    "spot:Studio":{
+    "building:Studio":{
       "note":"The studio stands 5m behind the house's top-right corner, so a deeper house pushes it back.",
-      "building":"Studio",
+      "plan":"Studio",
       "from":"House.top_right",
       "anchor":"bottom_right",
-      "at":["0m","5m"]
+      "at":[0,5000]
     },
     "path:2":{"from":"House","to":"Studio"},
-    "tree:1":{"at":["3.5m","19m"],"width":"4m"},
-    "bush:1":{"wall":"edge2","offset":"3m","padding":"300mm","width":"1.2m"},
-    "flowers:1":{"wall":"edge1","offset":"7m","padding":"300mm","width":"6m","depth":"1m"},
-    "table:1":{"at":["6m","15m"],"width":"1.6m","depth":"900mm"}
+    "tree":{"at":[3500,19000],"width":4000},
+    "bush":{"wall":"edge2","offset":3000,"padding":300,"width":1200},
+    "flowers":{"wall":"edge1","offset":7000,"padding":300,"width":6000,"depth":1000},
+    "table":{"at":[6000,15000],"width":1600,"depth":900}
   },
-  "building:House":{
+  "plan:House":{
     "note":"A hall, a bathroom, a bedroom, and a living room with its kitchen, its front door towards the road.",
-    "grid":{"lines_x":["2.4m","6m","10.5m"],"lines_y":["4m","7.5m"]},
+    "grid":{"lines_x":[2400,6000,10500],"lines_y":[4000,7500]},
     "room:Hall":{"type":"circulation","x":[0,1],"y":[0,1]},
     "room:Bath":{
       "type":"bathroom",
       "x":[0,1],
       "y":[1,2],
-      "window:1":{"wall":"left","offset":"1.2m","width":"600mm"},
-      "bathtub:1":{"wall":"top","offset":"0mm","width":"1.7m"},
-      "toilet:1":{"wall":"right","offset":"300mm","width":"400mm"},
-      "sink:1":{"wall":"left","offset":"1m","width":"600mm","depth":"450mm"}
+      "window":{"wall":"left","offset":1200,"width":600},
+      "bathtub":{"wall":"top","offset":0,"width":1700},
+      "toilet":{"wall":"right","offset":300,"width":400},
+      "sink":{"wall":"left","offset":1000,"width":600,"depth":450}
     },
     "room:Bedroom":{
       "type":"bedroom",
       "x":[1,2],
       "y":[1,2],
-      "window:1":{"wall":"top","offset":"1m","width":"1.6m"},
-      "bed:1":{"wall":"right","offset":"700mm","width":"1.6m","nightstands":"both"}
+      "window":{"wall":"top","offset":1000,"width":1600},
+      "bed":{"wall":"right","offset":700,"width":1600,"nightstands":"both"}
     },
     "room:Living":{
       "type":"living",
       "x":[1,3],
       "y":[0,1],
-      "window:1":{"wall":"bottom","offset":"1.5m","width":"2.4m"},
-      "sofa:1":{"wall":"bottom","offset":"4.5m","width":"2.2m"}
+      "window":{"wall":"bottom","offset":1500,"width":2400},
+      "sofa":{"wall":"bottom","offset":4500,"width":2200}
     },
     "room:Kitchen":{
       "type":"kitchen",
       "x":[2,3],
       "y":[1,2],
-      "window:1":{"wall":"right","offset":"1m","width":"1.2m"},
-      "sink:1":{"wall":"top","offset":"1.8m","width":"800mm"},
-      "oven:1":{"wall":"right","offset":"2000mm","width":"600mm"},
-      "fridge:1":{"wall":"left","offset":"0mm","width":"700mm"}
+      "window":{"wall":"right","offset":1000,"width":1200},
+      "sink":{"wall":"top","offset":1800,"width":800},
+      "oven":{"wall":"right","offset":2000,"width":600},
+      "fridge":{"wall":"left","offset":0,"width":700}
     },
-    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"1m"},
-    "door:Hall-Bath":{"between":["Hall","Bath"],"width":"800mm"},
-    "door:Hall-Living":{"between":["Hall","Living"],"width":"900mm","at":"end","hinge":"left"},
-    "door:Living-Bedroom":{"between":["Living","Bedroom"],"width":"900mm","at":"start"},
-    "door:outside-Kitchen":{"between":["outside","Kitchen"],"side":"top","width":"900mm","at":"end"},
-    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":"1.6m","at":"end"}
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000},
+    "door:Hall-Bath":{"between":["Hall","Bath"],"width":800},
+    "door:Hall-Living":{"between":["Hall","Living"],"width":900,"at":"end","hinge":"left"},
+    "door:Living-Bedroom":{"between":["Living","Bedroom"],"width":900,"at":"start"},
+    "door:outside-Kitchen":{"between":["outside","Kitchen"],"side":"top","width":900,"at":"end"},
+    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":1600,"at":"end"}
   },
-  "building:Studio":{
+  "plan:Studio":{
     "note":"A garden studio: one room to work in, with a shower room, its door towards the house.",
-    "grid":{"lines_x":["2m","5m"],"lines_y":["3.2m"]},
+    "grid":{"lines_x":[2000,5000],"lines_y":[3200]},
     "room:Shower":{
       "type":"bathroom",
       "x":[0,1],
       "y":[0,1],
-      "shower:1":{"wall":"top","offset":"0mm","width":"900mm"},
-      "toilet:1":{"wall":"left","offset":"300mm","width":"400mm"},
-      "sink:1":{"wall":"left","offset":"1m","width":"500mm","depth":"400mm"}
+      "shower":{"wall":"top","offset":0,"width":900},
+      "toilet":{"wall":"left","offset":300,"width":400},
+      "sink":{"wall":"left","offset":1000,"width":500,"depth":400}
     },
     "room:Studio":{
       "type":"office",
       "x":[1,2],
       "y":[0,1],
-      "window:1":{"wall":"right","offset":"800mm","width":"1.6m"},
-      "window:2":{"wall":"top","offset":"1m","width":"1.2m"},
-      "desk:1":{"wall":"right","offset":"600mm","width":"1.4m"}
+      "window:1":{"wall":"right","offset":800,"width":1600},
+      "window:2":{"wall":"top","offset":1000,"width":1200},
+      "desk":{"wall":"right","offset":600,"width":1400}
     },
-    "door:outside-Studio":{"between":["outside","Studio"],"side":"bottom","width":"900mm"},
-    "door:Studio-Shower":{"between":["Studio","Shower"],"width":"700mm"}
+    "door:outside-Studio":{"between":["outside","Studio"],"side":"bottom","width":900},
+    "door:Studio-Shower":{"between":["Studio","Shower"],"width":700}
   }
 }

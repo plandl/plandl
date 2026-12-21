@@ -12,7 +12,7 @@ imageAlt: "PlanDL plan of a basement and the ground floor above it: a guest room
 A bungalow on an 11.2 × 9.4 m footprint over a full basement. The basement is a storey like any other, marked below the ground and written first:
 
 ```json
-"storey:Basement":{"height":"2.7m","basement":true}
+"storey:Basement":{"height":2700,"basement":true}
 ```
 
 The ground floor's `storey` comes after it, and its floor stays at elevation 0; the basement's is 2.7 m below. Use the **Storey** menu under the drawing to show one floor at a time. In 3D, pick the basement to cut the house away above it and look down into it, or **Walk** in and go down the stair.

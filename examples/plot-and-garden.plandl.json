@@ -1,8 +1,8 @@
 {
   "version":"1.0",
-  "note":"A plot: the land, its fence and gates, the paths across it and the garden. It has no grid: corners and points are in metres from the plot's bottom left, x right and y up. The house is a building of its own, building:House in this file, placed on a spot. \"points\" lists the corners in order round the plot: any shape. Its edges are numbered from the first corner, and the whole edge is a fence, \"solid\" (close-boarded, the default) or \"open\". \"beyond\" says what lies past it.",
+  "note":"A plot: the land, its fence and gates, the paths across it and the garden. It has no grid: corners and points are in metres from the plot's bottom left, x right and y up. The house is a building of the plot, \"building:House\", built to \"plan:House\" in this file. \"points\" lists the corners in order round the plot: any shape. Its edges are numbered from the first corner, and the whole edge is a fence, \"solid\" (close-boarded, the default) or \"open\". \"beyond\" says what lies past it.",
   "plot:Garden":{
-    "points":[["0m","0m"],["22m","0m"],["22m","20m"],["0m","23m"]],
+    "points":[[0,0],[22000,0],[22000,20000],[0,23000]],
     "beyond":"neighbour",
     "fence:1":{
       "note":"Edge 1, along the bottom, is an open fence to the street; edge 2, on the right, backs onto a footpath.",
@@ -11,66 +11,66 @@
       "beyond":"road"
     },
     "fence:2":{"edge":2,"beyond":"footpath"},
-    "spot:House":{
-      "note":"A spot is where a building goes: \"at\" places its bottom-left corner. It takes the size and the front door of the building it names; \"surround\" paves a path 600mm wide round it.",
-      "building":"House",
-      "at":["5.5m","6m"],
-      "surround":"600mm"
+    "building:House":{
+      "note":"A building stands on the plot: \"at\" places its bottom-left corner. It takes the size and the front door of the plan it names; \"surround\" paves a path 600mm wide round it.",
+      "plan":"House",
+      "at":[5500,6000],
+      "surround":600
     },
     "gate:Front":{
       "note":"A gate stands in the fence of an edge. A path runs \"from\" a named gate \"to\" a building: the compiler routes it round what stands in the way, to the house's front door wherever that is, and the gate stands where the path meets the fence. Give the house a plan with its door elsewhere, and the path and its gate move with it. \"offset\", along the edge from its first corner, fixes a gate instead.",
       "edge":1,
-      "width":"1m"
+      "width":1000
     },
-    "gate:Side":{"edge":2,"offset":"14m","width":"1.2m"},
-    "path:Walk":{"from":"Front","to":"House","width":"1.2m"},
-    "path:1":{"from":"Side","to":"House","width":"1m"},
+    "gate:Side":{"edge":2,"offset":14000,"width":1200},
+    "path:Walk":{"from":"Front","to":"House","width":1200},
+    "path:1":{"from":"Side","to":"House","width":1000},
     "tree:1":{
       "note":"A tree stands where it grows, \"at\" the middle of its trunk; \"width\" is its crown across, \"type\" what kind it is.",
-      "at":["4m","18m"],
-      "width":"4m"
+      "at":[4000,18000],
+      "width":4000
     },
-    "tree:2":{"at":["2.5m","9m"],"width":"2.8m","type":"conifer"},
+    "tree:2":{"at":[2500,9000],"width":2800,"type":"conifer"},
     "bush:1":{
       "note":"Bushes beside the path, on its left or right as one walks it from the gate (\"wall\":\"Walk.right\"): \"offset\" along it, \"padding\" out from its edge. They move with the path when it is routed anew.",
       "wall":"Walk.right",
-      "offset":"800mm",
-      "padding":"300mm",
-      "width":"1.2m",
+      "offset":800,
+      "padding":300,
+      "width":1200,
       "type":"evergreen"
     },
-    "bush:2":{"wall":"Walk.left","offset":"2.4m","padding":"300mm","width":"1.2m","type":"evergreen"},
+    "bush:2":{"wall":"Walk.left","offset":2400,"padding":300,"width":1200,"type":"evergreen"},
     "flowers:1":{
       "note":"A flower border along the slanting back fence, edge 3, and one along the house's left side.",
       "wall":"edge3",
-      "offset":"8m",
-      "padding":"300mm",
-      "width":"7m",
-      "depth":"1.2m"
+      "offset":8000,
+      "padding":300,
+      "width":7000,
+      "depth":1200
     },
-    "flowers:2":{"wall":"House.left","offset":"1m","padding":"800mm","width":"5m","depth":"800mm"}
+    "flowers:2":{"wall":"House.left","offset":1000,"padding":800,"width":5000,"depth":800}
   },
-  "building:House":{
-    "note":"The house the plot places on its spot House: a hall and a living room. It holds the building alone; the land round it, its fence, gates, paths and plants, are the plot's.",
-    "grid":{"lines_x":["2m","10m"],"lines_y":["7m"]},
+  "plan:House":{
+    "note":"The plan of the plot's building House: a hall and a living room. It holds the house alone; the land round it, its fence, gates, paths and plants, are the plot's.",
+    "grid":{"lines_x":[2000,10000],"lines_y":[7000]},
     "room:Hall":{
       "type":"circulation",
       "x":[0,1],
       "y":[0,1],
-      "window:1":{"wall":"top","offset":"600mm","width":"800mm"}
+      "window":{"wall":"top","offset":600,"width":800}
     },
     "room:Living":{
       "label":"Living room",
       "type":"living",
       "x":[1,2],
       "y":[0,1],
-      "window:1":{"wall":"bottom","offset":"1.5m","width":"2.4m"},
-      "window:2":{"wall":"top","offset":"1m","width":"2.4m"},
-      "sofa:1":{"wall":"right","offset":"2.4m","padding":"100mm","width":"2.4m"},
-      "table:1":{"wall":"bottom","offset":"2.4m","padding":"1.4m","width":"1.6m"}
+      "window:1":{"wall":"bottom","offset":1500,"width":2400},
+      "window:2":{"wall":"top","offset":1000,"width":2400},
+      "sofa":{"wall":"right","offset":2400,"padding":100,"width":2400},
+      "table":{"wall":"bottom","offset":2400,"padding":1400,"width":1600}
     },
-    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"1m","at":"center"},
-    "door:Hall-Living":{"between":["Hall","Living"],"width":"900mm","at":"center"},
-    "door:outside-Living":{"between":["outside","Living"],"side":"top","width":"900mm","at":"end"}
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"at":"center"},
+    "door:Hall-Living":{"between":["Hall","Living"],"width":900,"at":"center"},
+    "door:outside-Living":{"between":["outside","Living"],"side":"top","width":900,"at":"end"}
   }
 }

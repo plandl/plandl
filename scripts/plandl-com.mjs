@@ -64,7 +64,7 @@ export function sitePlans() {
 }
 
 /**
- * The files of the buildings a plot places in its spots by "hash", found as plandl check finds them locally: among the
+ * The files of the plans a plot's buildings name by "hash", found as plandl check finds them locally: among the
  * .plandl.json files in the plan's folder and the folders below it. A placed plan that is not there throws: the site would
  * show a plan whose houses plandl.com never receives, so plandl check on it alone could not resolve them.
  */
@@ -75,7 +75,7 @@ export function placedPlanPaths(path) {
   return hashes.map((hash) => {
     const found = byId.get(hash);
     if (found === undefined || found === path) {
-      throw new Error(`${path} places a building with "hash":"${hash}" in a spot, but no .plandl.json file in ${dirname(path)}/ or below hashes to it, so it would not be uploaded to plandl.com. Put the building's plan there, or set "hash" to what plandl hash prints for it.`);
+      throw new Error(`${path} builds a building to "hash":"${hash}", but no .plandl.json file in ${dirname(path)}/ or below hashes to it, so it would not be uploaded to plandl.com. Put the plan there, or set "hash" to what plandl hash prints for it.`);
     }
     return found;
   });

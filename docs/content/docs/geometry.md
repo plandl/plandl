@@ -6,7 +6,7 @@ weight: 5
 
 ## Grid coordinates
 
-The grid always has a line at 0. Each entry in `lines_x` or `lines_y` adds one more line: absolute (`"5m"`), after the previous line (`"+2m"`), or before the next line (`"-3m"`). For example, `["3m","+2m","8m"]` and `["+3m","-3m","8m"]` both produce X coordinates 0, 3m, 5m, and 8m. Unresolvable `-` entries and lines that do not strictly increase are reported as `UNRESOLVED_GRID_LINE` and `GRID_LINES_NOT_INCREASING`.
+The grid always has a line at 0. Each entry in `lines_x` or `lines_y` adds one more line, at its distance from line 0 in millimetres: `[3000,5000,8000]` produces X coordinates 0, 3 m, 5 m and 8 m. Lines that are not above 0 and strictly increasing are `GRID_LINE_ORDER`.
 
 A [`gridline`](../language/#named-grid-lines) adds a named line among them, at a distance from line 0 or from the line its `from` names. The resolved grid holds every line in order of position, `grid`'s and the named ones together, and a plan refers to a named line by its `name`, never by an index: `grid`'s indices are the same with or without it. In the normalized JSON `plandl describe` writes, `grid.x` and `grid.y` list every line, and `grid.names` gives the `name` of each named line at its place in them; the `x` and `y` ranges of rooms and other spaces are indices into those lists.
 
@@ -58,7 +58,8 @@ An inner door has two resolved definitions: the explicit source definition and a
 
 Errors reject a plan. The resolver checks, among other rules:
 
-- One `grid` in the building, resolvable grid lines, and strictly increasing line coordinates.
+- One `grid` in the plan, and grid lines each above 0 and above the one before.
+- Lengths that are numbers of millimetres, not strings with a unit.
 - Unitless, in-range grid indices and nonempty room ranges, and named grid lines that exist, on the right axis, each named once and in a place of its own.
 - Duplicate names and overlapping spaces, where only the two opposite halves of one rectangle may share it.
 - Unknown, mixed-type, repeated, and cyclic merges.

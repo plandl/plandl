@@ -9,7 +9,7 @@ imageAlt: "PlanDL plan: a cottage with a bedroom, bathroom, living room and kitc
 
 {{< plandl-view name="terrace-under-roof" alt="A cottage with a bedroom, bathroom, living room and kitchen, and a terrace with a table and a column between its two wings" source=true >}}
 
-The terrace lies in a notch of the house: the bedroom on its left, the kitchen on its right, the living room behind it. Without a word about it, the house's roof would follow the rooms and leave the notch open to the sky. `"roof:1":{"covers":["Terrace"]}` carries the roof on over it, so one hip roof covers the whole rectangle, at one height and with one line of eaves. Press **3D**, then **Outside**, to see it.
+The terrace lies in a notch of the house: the bedroom on its left, the kitchen on its right, the living room behind it. Without a word about it, the house's roof would follow the rooms and leave the notch open to the sky. `"roof":{"covers":["Terrace"]}` carries the roof on over it, so one hip roof covers the whole rectangle, at one height and with one line of eaves. Press **3D**, then **Outside**, to see it.
 
 `covers` is a parameter of the house's own [`roof`](../../docs/language/#roofs), and its `type`, `pitch`, `overhang`, and `gables` are those of the whole roof. Here it has none of them, so the roof is hipped at 35° with eaves 400 mm out.
 

@@ -5,7 +5,7 @@ description: "PlanDL defaults: wall thicknesses a plan may override, and the roo
 weight: 7
 ---
 
-A building's `"default"` overrides wall thicknesses for the whole building, on every storey. Values are lengths and must be greater than zero. Any omitted setting keeps its built-in value.
+A plan's `"default"` overrides wall thicknesses for the whole building, on every storey. Values are lengths and must be greater than zero. Any omitted setting keeps its built-in value.
 
 | Setting | Default | Purpose |
 |---|---:|---|
@@ -16,10 +16,10 @@ A building's `"default"` overrides wall thicknesses for the whole building, on e
 An outer wall's outer part, `outer_thickness` less half `inner_thickness` (half `bearing_thickness` on a [`bearing`](../language/#wall-defaults-and-bearing-lines) line), stands outside its grid line: 350 mm with these defaults, 275 mm on a bearing line. A terrace's edge to the open lies as far past its grid line, flush with the outer faces (see [A terrace's ground](../language/#a-terraces-ground)).
 
 ```json
-"default":{"inner_thickness":"120mm","bearing_thickness":"300mm","outer_thickness":"450mm"}
+"default":{"inner_thickness":120,"bearing_thickness":300,"outer_thickness":450}
 ```
 
-A building has one `"default"`, beside its `"grid"`. Walls never get thinner from inner to bearing to outer: `inner_thickness` ≤ `bearing_thickness` ≤ `outer_thickness`, counting the built-in values of any setting left out. So a plan with outer walls thinner than 250mm also sets `bearing_thickness`, even if it has no bearing lines.
+A plan has one `"default"`, beside its `"grid"`. Walls never get thinner from inner to bearing to outer: `inner_thickness` ≤ `bearing_thickness` ≤ `outer_thickness`, counting the built-in values of any setting left out. So a plan with outer walls thinner than 250mm also sets `bearing_thickness`, even if it has no bearing lines.
 
 ### Columns
 
@@ -307,7 +307,7 @@ A [`bidet`](../language/#bidets) stands on its own foot, or hangs on the wall cl
 | Duravit DuraStyle 228310 | 370 × 630mm | 400mm | 235 × 455mm |
 | **PlanDL** | **360 × 570mm** | **400mm** | **230 × 430mm** |
 
-Some stand well away from the wall: Kohler's Memoirs K-4886 is 387 × 649mm and its back is 152mm off it, so write `"depth":"800mm"` for that one.
+Some stand well away from the wall: Kohler's Memoirs K-4886 is 387 × 649mm and its back is 152mm off it, so write `"depth":800` for that one.
 
 | Wall-hung bidet | Width × depth, from the finished wall it hangs on | Rim above the floor | Underside above the floor |
 |---|---:|---:|---:|
@@ -414,7 +414,7 @@ One car in a `garage` needs the car and room to open its doors on both sides. Th
 
 A `path` is at least 900 mm wide: the UK's Approved Document M asks 900 mm clear on an approach route to a dwelling, and the US ADA 36 in (915 mm) for an accessible route. A gate a car drives through is at least 3 m wide; gate makers ask 10–12 ft (3.0–3.7 m) clear for one car. A gate is drawn with one leaf up to 1.5 m and two above.
 
-A `barbecue` keeps anything that burns 600 mm away on every side: Weber's grill manuals ask that no combustible material be within 24 in (610 mm) of the grill. A house wall counts: on a terrace against the house, `padding` counts from the wall's outer face, so a barbecue backed onto the house needs `"padding":"600mm"`. The US fire codes (IFC 308.1.4, NFPA 1) keep charcoal and other open-flame cooking 10 ft (3 m) from combustible construction, except at one- and two-family houses, where fire services advise it too; on a plot a barbecue keeps 3 m from every building.
+A `barbecue` keeps anything that burns 600 mm away on every side: Weber's grill manuals ask that no combustible material be within 24 in (610 mm) of the grill. A house wall counts: on a terrace against the house, `padding` counts from the wall's outer face, so a barbecue backed onto the house needs `"padding":600`. The US fire codes (IFC 308.1.4, NFPA 1) keep charcoal and other open-flame cooking 10 ft (3 m) from combustible construction, except at one- and two-family houses, where fire services advise it too; on a plot a barbecue keeps 3 m from every building.
 
 A `tree` is drawn as its crown, `width` across. Only its trunk, 400 mm square at the middle, stands on the ground and is checked against other furniture. Roots reach about as far as a tree is tall: on shrinkable clay soils, NHBC Standards 4.2 sets the foundations of a house by each tree's mature height and its distance, deeper within about 1.25 times the height of a thirsty tree (oak, poplar, willow). PlanDL does not check this, so keep big trees well away from the house.
 

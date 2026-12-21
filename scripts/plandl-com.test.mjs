@@ -30,8 +30,8 @@ test("the site uploads every plan a site example places, before the plan that pl
     // plandl describe finds the placed plans as plandl check does, independently of sitePlans.
     const described = JSON.parse(execFileSync(process.execPath, [cli, "describe", path, "--offline"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
     // A CARPORT or POOL is built in, with no hash and no file of its own.
-    // A building of the plot's own file goes with it, uploaded as part of it.
-    for (const placement of (described.plans ?? []).filter(({ hash, source }) => hash && !source?.startsWith("building:"))) {
+    // A plan of the plot's own file goes with it, uploaded as part of it.
+    for (const placement of (described.plans ?? []).filter(({ hash, source }) => hash && !source?.startsWith("plan:"))) {
       placements += 1;
       assert.ok(order.has(placement.hash), `${path} places examples/${placement.source} (${placement.hash}), which the site does not upload to plandl.com`);
       assert.ok(order.get(placement.hash) < order.get(planId(planBytes(path))), `examples/${placement.source} is uploaded after ${path}, which places it`);
@@ -44,7 +44,7 @@ test("a placed plan that cannot be found stops the upload list", () => {
   const folder = mkdtempSync(join(tmpdir(), "plandl-site-"));
   try {
     const site = join(folder, "site.plandl.json");
-    writeFileSync(site, JSON.stringify({ version: "1.0", "plot:Lot": { points: [["0m", "0m"], ["30m", "0m"], ["30m", "30m"], ["0m", "30m"]], "spot:House": { size: ["10m", "10m"], at: ["5m", "5m"], hash: "2AhYb6bjWSN5ernsmX7oAu1MxZbiiJBHSumT8v2gE5A6" } } }));
+    writeFileSync(site, JSON.stringify({ version: "1.0", "plot:Lot": { points: [[0, 0], [30000, 0], [30000, 30000], [0, 30000]], "building:House": { size: [10000, 10000], at: [5000, 5000], hash: "2AhYb6bjWSN5ernsmX7oAu1MxZbiiJBHSumT8v2gE5A6" } } }));
     assert.throws(() => placedPlanPaths(site), /would not be uploaded to plandl\.com/);
   } finally {
     rmSync(folder, { recursive: true, force: true });

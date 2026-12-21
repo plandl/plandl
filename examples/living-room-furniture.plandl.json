@@ -1,41 +1,41 @@
 {
   "version":"1.0",
-  "building:House":{
+  "plan:House":{
     "note":"Living room furniture: three living rooms, one kind of sofa each, and a dining room, off one hall.",
-    "grid":{"lines_x":["4.6m","5.8m","10.4m"],"lines_y":["4.4m","8.8m"]},
+    "grid":{"lines_x":[4600,5800,10400],"lines_y":[4400,8800]},
     "room:Hall":{
       "type":"circulation",
       "x":[1,2],
       "y":[0,2],
-      "window:1":{"wall":"top","offset":"200mm","width":"800mm"}
+      "window":{"wall":"top","offset":200,"width":800}
     },
     "room:Corner":{
       "label":"Corner sofa",
       "type":"living",
       "x":[0,1],
       "y":[0,1],
-      "window:1":{"wall":"bottom","offset":"2.2m","width":"1.6m"},
-      "sofa:1":{
+      "window":{"wall":"bottom","offset":2200,"width":1600},
+      "sofa":{
         "note":"A corner sofa: its width is its whole length on the wall, and \"corner\":\"start\" turns a second seated side along the bottom wall, \"return\" (1700mm by default) out from the wall. Put its corner end in the room's corner.",
         "wall":"left",
-        "offset":"0mm",
-        "padding":"100mm",
-        "width":"2.8m",
+        "offset":0,
+        "padding":100,
+        "width":2800,
         "corner":"start"
       },
-      "tv_stand:1":{
+      "tv_stand":{
         "note":"A TV stand keeps a 1200mm viewing zone in front: face it with the sofa, 2-3m from the screen.",
         "wall":"right",
-        "offset":"1.3m",
-        "width":"1.4m"
+        "offset":1300,
+        "width":1400
       },
-      "armchair:1":{"wall":"top","offset":"300mm","width":"850mm"},
-      "table:1":{
+      "armchair":{"wall":"top","offset":300,"width":850},
+      "table":{
         "note":"A round coffee table in the angle of the sofa: \"type\":\"coffee\" is a low table, 420mm high, without chairs. It stands at least 300mm from the seats, and may stand in front of the TV.",
         "wall":"left",
-        "offset":"1.6m",
-        "padding":"1.4m",
-        "width":"750mm",
+        "offset":1600,
+        "padding":1400,
+        "width":750,
         "type":"coffee",
         "shape":"round"
       }
@@ -45,22 +45,22 @@
       "type":"living",
       "x":[2,3],
       "y":[0,1],
-      "window:1":{"wall":"bottom","offset":"1m","width":"1.6m"},
-      "sofa:1":{
+      "window":{"wall":"bottom","offset":1000,"width":1600},
+      "sofa":{
         "note":"A sofa with a chaise longue at its start end, \"chaise\":\"start\", its \"return\" 1600mm by default.",
         "wall":"right",
-        "offset":"0mm",
-        "padding":"100mm",
-        "width":"2.8m",
+        "offset":0,
+        "padding":100,
+        "width":2800,
         "chaise":"start"
       },
-      "tv_stand:1":{"wall":"left","offset":"1.4m","width":"1.4m"},
-      "table:1":{
+      "tv_stand":{"wall":"left","offset":1400,"width":1400},
+      "table":{
         "note":"An oval coffee table beside the chaise, its width along the sofa, 600mm deep by default.",
         "wall":"right",
-        "offset":"1.35m",
-        "padding":"1.4m",
-        "width":"1.1m",
+        "offset":1350,
+        "padding":1400,
+        "width":1100,
         "type":"coffee",
         "shape":"oval"
       }
@@ -70,23 +70,23 @@
       "type":"living",
       "x":[0,1],
       "y":[1,2],
-      "window:1":{"wall":"top","offset":"1.4m","width":"1.6m"},
-      "sofa:1":{
+      "window":{"wall":"top","offset":1400,"width":1600},
+      "sofa":{
         "note":"A plain sofa, 900mm deep, under the window, with an armchair either side, and the TV across from it.",
         "wall":"top",
-        "offset":"1.1m",
-        "padding":"100mm",
-        "width":"2.2m"
+        "offset":1100,
+        "padding":100,
+        "width":2200
       },
-      "armchair:1":{"wall":"left","offset":"1.6m","width":"850mm"},
-      "armchair:2":{"wall":"right","offset":"2.4m","width":"850mm"},
-      "tv_stand:1":{"wall":"bottom","offset":"1.4m","width":"1.6m"},
-      "table:1":{
+      "armchair:1":{"wall":"left","offset":1600,"width":850},
+      "armchair:2":{"wall":"right","offset":2400,"width":850},
+      "tv_stand":{"wall":"bottom","offset":1400,"width":1600},
+      "table":{
         "note":"A rectangular coffee table, about two-thirds as long as its sofa and 400mm in front of it.",
         "wall":"top",
-        "offset":"1.5m",
-        "padding":"1.4m",
-        "width":"1.4m",
+        "offset":1500,
+        "padding":1400,
+        "width":1400,
         "type":"coffee"
       }
     },
@@ -94,21 +94,21 @@
       "type":"dining",
       "x":[2,3],
       "y":[1,2],
-      "window:1":{"wall":"top","offset":"1.5m","width":"1.6m"},
-      "window:2":{"wall":"right","offset":"1.4m","width":"1.4m"},
-      "table:1":{
+      "window:1":{"wall":"top","offset":1500,"width":1600},
+      "window:2":{"wall":"right","offset":1400,"width":1400},
+      "table":{
         "note":"A table for eight: chairs at the front and back, one per 650mm of its width, and at each end, with 1.1m clear all round to pull them out. The table shapes page has round and oval tables. A low cabinet stands as a sideboard.",
         "wall":"top",
-        "offset":"1.4m",
-        "padding":"1.1m",
-        "width":"1.8m"
+        "offset":1400,
+        "padding":1100,
+        "width":1800
       },
-      "cabinet:1":{"wall":"bottom","offset":"2.4m","width":"1.6m","depth":"450mm"}
+      "cabinet":{"wall":"bottom","offset":2400,"width":1600,"depth":450}
     },
-    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"1m","at":"center"},
-    "door:Hall-Corner":{"between":["Hall","Corner"],"width":"900mm"},
-    "door:Hall-Chaise":{"between":["Hall","Chaise"],"width":"900mm"},
-    "door:Hall-Classic":{"between":["Hall","Classic"],"width":"900mm"},
-    "opening:Hall-Dining":{"between":["Hall","Dining"],"width":"1.2m"}
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"at":"center"},
+    "door:Hall-Corner":{"between":["Hall","Corner"],"width":900},
+    "door:Hall-Chaise":{"between":["Hall","Chaise"],"width":900},
+    "door:Hall-Classic":{"between":["Hall","Classic"],"width":900},
+    "opening:Hall-Dining":{"between":["Hall","Dining"],"width":1200}
   }
 }

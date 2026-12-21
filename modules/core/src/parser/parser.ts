@@ -166,7 +166,7 @@ const LAND_FIELDS = ["AT", "WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH"];
 /** The parameters of a plot spec's lines. */
 function plotCommandFields(command: string): { explicit: string[]; inferred: string[] } | undefined {
   if (command === "GROUP") return commandFields(command);
-  if (command === "PLOT") return { explicit: ["NAME", "LABEL", "POINTS", "FENCE", "BEYOND"], inferred: ["AREA"] };
+  if (command === "PLOT") return { explicit: ["NAME", "LABEL", "POINTS", "FENCE", "BEYOND", "NORTH"], inferred: ["AREA"] };
   if (command === "FENCE") return { explicit: ["EDGE", "TYPE", "BEYOND"], inferred: [] };
   if (command === "GATE") return { explicit: ["NAME", "EDGE", "OFFSET", "WIDTH"], inferred: [] };
   if (command === "BUILDING") return { explicit: [...SOCKET_FIELDS, "HASH", "PLAN", "ROTATE", "MIRROR"], inferred: ["OUTER_DIMENSIONS", "AREA"] };
@@ -1352,9 +1352,14 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
     if (fields.POINTS !== undefined && (!points || points.length < 3)) invalid("POINTS", "at least three corners in brackets, in order round the plot, such as POINTS=[(0m,0m),(30m,0m),(30m,25m),(0m,25m)]");
     const fenceType = fence("FENCE");
     const beyond = beyondOf();
+    // Where north points on the drawing, degrees clockwise from its top: the land is bound to the compass, a plan is not.
+    const north = scalar(fields.NORTH);
+    if (fields.NORTH !== undefined && (!north || north.unit !== undefined || north.value < 0 || north.value >= 360)) {
+      invalid("NORTH", "where north points on the drawing, in degrees clockwise from its top, from 0 up to 360: 0 when the top faces north, 90 when north is to the right");
+    }
     if (failed()) return null;
     noteQuotedName(name!);
-    return { kind: "plot", name: name!, ...labelled, points: points!, ...(fenceType ? { fence: fenceType } : {}), ...(beyond ? { beyond } : {}), inferred, location };
+    return { kind: "plot", name: name!, ...labelled, points: points!, ...(fenceType ? { fence: fenceType } : {}), ...(beyond ? { beyond } : {}), ...(north ? { north: north.value } : {}), inferred, location };
   }
 
   if (keyword === "FENCE") {

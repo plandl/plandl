@@ -8,6 +8,7 @@
 // through Markdown, which leaves an HTML block alone until a blank line.
 
 import { FURNITURE_TYPES } from "@plandl/core";
+import { BARE } from "@plandl/core/internal";
 
 const FURNITURE = new Set(FURNITURE_TYPES.map((type) => type.toLowerCase()));
 const LINE = 120;
@@ -42,6 +43,8 @@ function keyHtml(key) {
     const suffix = option.length > 0 ? span("pt-option", `:${text(option.join(":"))}`) : "";
     return span("pt-key", `"${span(kindClass, text(kind))}:${span("pt-name", text(name))}${suffix}"`);
   }
+  // The only one of its kind in its object, keyed bare: "bed".
+  if (BARE.has(key)) return span("pt-key", `"${span(FURNITURE.has(key) ? "pt-kind pt-furniture" : "pt-kind", text(key))}"`);
   if (key === "inferred") return span("pt-key pt-inferred-key", text(JSON.stringify(key)));
   return span("pt-key", text(JSON.stringify(key)));
 }
@@ -56,7 +59,7 @@ function valueHtml(value) {
 }
 
 /**
- * The tree of a plan's JSON (or of a patch). `open` is how many levels open on their own: 1 opens the plan's buildings
+ * The tree of a plan's JSON (or of a patch). `open` is how many levels open on their own: 1 opens the file's plans
  * and plot, whose parts stay closed; Infinity opens every object.
  */
 export function planTree(json, { open = 1, label = "Plan" } = {}) {

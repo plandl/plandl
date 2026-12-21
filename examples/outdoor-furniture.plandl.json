@@ -2,87 +2,87 @@
   "version":"1.0",
   "note":"Outdoor furniture on a plot round a small house: a swimming pool and a plunge pool, sun loungers, barbecues and a bench, and a car in the carport beside the house. Garden furniture stands on the plot's land, \"at\" a point or along a fence, a path or a building's side, as furniture stands along a wall.",
   "plot:Garden":{
-    "points":[["0m","0m"],["30m","0m"],["30m","24m"],["0m","24m"]],
+    "points":[[0,0],[30000,0],[30000,24000],[0,24000]],
     "beyond":"neighbour",
     "fence:1":{"edge":1,"type":"open","beyond":"road"},
-    "spot:House":{"building":"House","at":["3m","3m"],"surround":"600mm"},
+    "building:House":{"plan":"House","at":[3000,3000],"surround":600},
     "carport:Carport":{
       "note":"A car parks in a carport nose to the side away from its way in: here it drives in from the road, at the bottom.",
-      "size":["3.6m","6m"],
+      "size":[3600,6000],
       "from":"House.bottom_right",
-      "at":["1.5m","0m"]
+      "at":[1500,0]
     },
-    "gate:Front":{"edge":1,"width":"1m"},
-    "gate:Drive":{"edge":1,"width":"3.6m"},
+    "gate:Front":{"edge":1,"width":1000},
+    "gate:Drive":{"edge":1,"width":3600},
     "path:1":{"from":"Front","to":"House"},
-    "path:2":{"from":"Drive","to":"Carport","width":"3m"},
+    "path:2":{"from":"Drive","to":"Carport","width":3000},
     "pool:Pool":{
-      "note":"A pool is placed as a building's spot is: its \"size\" is the water, with a 1.2m deck paved all round it. \"steps\":\"start\" puts entry steps across its left end. Placed \"from\" the house's top-left corner, 2m behind it, it moves with the house.",
-      "size":["7m","4m"],
+      "note":"A pool is placed as a building is: its \"size\" is the water, with a 1.2m deck paved all round it. \"steps\":\"start\" puts entry steps across its left end. Placed \"from\" the house's top-left corner, 2m behind it, it moves with the house.",
+      "size":[7000,4000],
       "from":"House.top_left",
-      "at":["0m","2m"],
+      "at":[0,2000],
       "steps":"start"
     },
     "pool:Plunge":{
       "note":"A plunge pool, 2.5m square, with no \"steps\": it has a ladder instead.",
       "label":"Plunge pool",
-      "size":["2.5m","2.5m"],
+      "size":[2500,2500],
       "from":"Pool.bottom_right",
-      "at":["1.5m","0m"],
+      "at":[1500,0],
       "entrance":"left"
     },
     "path:3":{"from":"House","to":"Pool"},
-    "path:4":{"from":"Pool","to":"Plunge","width":"1m"},
+    "path:4":{"from":"Pool","to":"Plunge","width":1000},
     "lounger:1":{
       "note":"Sun loungers along the pool's top side, 600mm clear on both sides to get on and off.",
       "wall":"Pool.top",
-      "offset":"1m",
-      "padding":"200mm",
-      "width":"700mm"
+      "offset":1000,
+      "padding":200,
+      "width":700
     },
-    "lounger:2":{"wall":"Pool.top","offset":"2.4m","padding":"200mm","width":"700mm"},
-    "lounger:3":{"wall":"Pool.top","offset":"3.8m","padding":"200mm","width":"700mm"},
+    "lounger:2":{"wall":"Pool.top","offset":2400,"padding":200,"width":700},
+    "lounger:3":{"wall":"Pool.top","offset":3800,"padding":200,"width":700},
     "barbecue:1":{
       "note":"A barbecue under 900mm wide is a round kettle grill; wider, a gas grill with side shelves. It stands 3m from every building, and anything that burns keeps 600mm from it.",
-      "at":["25m","4m"],
-      "width":"1.4m"
+      "at":[25000,4000],
+      "width":1400
     },
-    "barbecue:2":{"at":["27.5m","4m"],"width":"600mm"},
-    "bench:1":{
+    "barbecue:2":{"at":[27500,4000],"width":600},
+    "bench":{
       "note":"A bench along the back fence, edge 3, which runs from the top-right corner to the left.",
       "wall":"edge3",
-      "offset":"13m",
-      "padding":"300mm",
-      "width":"1.6m",
-      "depth":"450mm"
+      "offset":13000,
+      "padding":300,
+      "width":1600,
+      "depth":450
     },
-    "tree:1":{"at":["26m","20m"],"width":"5m"}
+    "tree":{"at":[26000,20000],"width":5000}
   },
-  "building:House":{
-    "note":"The small house the plot places on its spot: a living room with a terrace at the back. A terrace is open ground: outdoor furniture stands on it, as on the plot.",
-    "grid":{"lines_x":["6m"],"lines_y":["6m","9m"]},
+  "plan:House":{
+    "note":"The plan of the plot's small house: a living room with a terrace at the back. A terrace is open ground: outdoor furniture stands on it, as on the plot.",
+    "grid":{"lines_x":[6000],"lines_y":[6000,9000]},
     "room:Living":{
       "label":"Living room",
       "type":"living",
       "x":[0,1],
       "y":[0,1],
-      "window:1":{"wall":"top","offset":"1m","width":"2.4m"},
-      "window:2":{"wall":"left","offset":"1.4m","width":"1.6m"},
-      "sofa:1":{"wall":"bottom","offset":"2m","padding":"100mm","width":"2.2m"}
+      "window:1":{"wall":"top","offset":1000,"width":2400},
+      "window:2":{"wall":"left","offset":1400,"width":1600},
+      "sofa":{"wall":"bottom","offset":2000,"padding":100,"width":2200}
     },
     "terrace:Terrace":{
       "x":[0,1],
       "y":[1,2],
-      "table:1":{
+      "table":{
         "note":"An outdoor table with chairs all round, on the terrace.",
         "wall":"bottom",
-        "offset":"1.3m",
-        "padding":"900mm",
-        "width":"1.6m",
-        "depth":"900mm"
+        "offset":1300,
+        "padding":900,
+        "width":1600,
+        "depth":900
       }
     },
-    "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":"1m"},
-    "door:Terrace-Living":{"between":["Terrace","Living"],"width":"900mm","at":"end"}
+    "door:outside-Living":{"between":["outside","Living"],"side":"bottom","width":1000},
+    "door:Terrace-Living":{"between":["Terrace","Living"],"width":900,"at":"end"}
   }
 }

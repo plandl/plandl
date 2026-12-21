@@ -1,46 +1,46 @@
 {
   "version":"1.0",
-  "building:House":{
+  "plan:House":{
     "note":"A JSON Merge Patch changes this plan without writing it again: see examples/changeset/patch.json, and the page plandl.org/examples/changeset/, which shows the plan before and after.",
-    "grid":{"lines_x":["4.1m","5.4m","7.2m"],"lines_y":["3m","6m"]},
+    "grid":{"lines_x":[4100,5400,7200],"lines_y":[3000,6000]},
     "room:Bedroom":{
       "type":"bedroom",
       "x":[0,1],
       "y":[0,1],
-      "window:1":{"wall":"bottom","offset":"2.3m","width":"1m"},
-      "bed:1":{"wall":"left","offset":"650mm","width":"1.6m","nightstands":"both"},
-      "wardrobe:1":{"wall":"right","offset":"0mm","width":"1.6m"}
+      "window":{"wall":"bottom","offset":2300,"width":1000},
+      "bed":{"wall":"left","offset":650,"width":1600,"nightstands":"both"},
+      "wardrobe":{"wall":"right","offset":0,"width":1600}
     },
     "room:Hall":{"type":"circulation","x":[1,2],"y":[0,1]},
     "room:Bath":{
       "type":"bathroom",
       "x":[2,3],
       "y":[0,1],
-      "shower:1":{"wall":"top","offset":"0mm","width":"900mm"},
-      "sink:1":{"wall":"right","offset":"1.2m","width":"600mm"},
-      "toilet:1":{"wall":"right","offset":"300mm","width":"500mm"}
+      "shower":{"wall":"top","offset":0,"width":900},
+      "sink":{"wall":"right","offset":1200,"width":600},
+      "toilet":{"wall":"right","offset":300,"width":500}
     },
     "room:Living":{
       "type":"living",
       "x":[0,2],
       "y":[1,2],
-      "window:1":{"wall":"top","offset":"1.5m","width":"2m"},
-      "sofa:1":{"wall":"left","offset":"200mm","padding":"100mm","width":"2.2m"},
-      "tv_stand:1":{"wall":"right","offset":"1.4m","width":"1.4m"}
+      "window":{"wall":"top","offset":1500,"width":2000},
+      "sofa":{"wall":"left","offset":200,"padding":100,"width":2200},
+      "tv_stand":{"wall":"right","offset":1400,"width":1400}
     },
     "room:Kitchen":{
       "type":"kitchen",
       "x":[2,3],
       "y":[1,2],
-      "window:1":{"wall":"right","offset":"1m","width":"1m"},
-      "sink:1":{"wall":"top","offset":"0mm","width":"800mm"},
-      "oven:1":{"wall":"top","offset":"800mm","width":"600mm"},
-      "fridge:1":{"wall":"right","offset":"0mm","width":"600mm"}
+      "window":{"wall":"right","offset":1000,"width":1000},
+      "sink":{"wall":"top","offset":0,"width":800},
+      "oven":{"wall":"top","offset":800,"width":600},
+      "fridge":{"wall":"right","offset":0,"width":600}
     },
-    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"1m","at":"center"},
-    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":"800mm","at":"end"},
-    "door:Hall-Bath":{"between":["Hall","Bath"],"width":"800mm"},
-    "opening:Hall-Living":{"between":["Hall","Living"],"width":"1m","at":"center"},
-    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":"1.2m","at":"start"}
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"at":"center"},
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"at":"end"},
+    "door:Hall-Bath":{"between":["Hall","Bath"],"width":800},
+    "opening:Hall-Living":{"between":["Hall","Living"],"width":1000,"at":"center"},
+    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":1200,"at":"start"}
   }
 }

@@ -1,12 +1,12 @@
 {
   "version":"1.0",
-  "building:House":{
+  "plan:House":{
     "note":"Storeys: every floor shares the one grid, so walls and the stair line up from floor to floor.",
-    "grid":{"lines_x":["3m","4.5m","8m","9.5m"],"lines_y":["3.2m","4.4m","7.4m","8.6m"]},
+    "grid":{"lines_x":[3000,4500,8000,9500],"lines_y":[3200,4400,7400,8600]},
     "storey:Ground":{
       "note":"Each storey is a floor, lowest first; everything in it belongs to it. \"height\" is floor to floor.",
       "label":"Ground floor",
-      "height":"3m",
+      "height":3000,
       "room:Front":{
         "note":"The living room is L-shaped: it merges the front corner beside the stair (see \"merge\").",
         "x":[2,3],
@@ -18,21 +18,21 @@
         "x":[0,2],
         "y":[0,3],
         "merge":["Front"],
-        "window:1":{"wall":"left","offset":"1m","width":"1.6m"},
-        "window:2":{"wall":"bottom","offset":"800mm","width":"2.4m","tall":true},
-        "sofa:1":{"wall":"left","offset":"3.4m","padding":"100mm","width":"2.4m"},
-        "tv_stand:1":{"wall":"right","offset":"3.8m","width":"1.4m"}
+        "window:1":{"wall":"left","offset":1000,"width":1600},
+        "window:2":{"wall":"bottom","offset":800,"width":2400,"tall":true},
+        "sofa":{"wall":"left","offset":3400,"padding":100,"width":2400},
+        "tv_stand":{"wall":"right","offset":3800,"width":1400}
       },
       "room:Hall":{"type":"circulation","x":[3,4],"y":[0,2]},
       "room:Kitchen":{
         "type":"kitchen",
         "x":[2,3],
         "y":[2,3],
-        "window:1":{"wall":"top","offset":"1.2m","width":"1.2m"},
-        "cabinet:1":{"wall":"right","offset":"0mm","width":"600mm"},
-        "sink:1":{"wall":"right","offset":"600mm","width":"800mm"},
-        "oven:1":{"wall":"right","offset":"1.4m","width":"600mm"},
-        "fridge:1":{"wall":"right","offset":"2m","width":"700mm"}
+        "window":{"wall":"top","offset":1200,"width":1200},
+        "cabinet":{"wall":"right","offset":0,"width":600},
+        "sink":{"wall":"right","offset":600,"width":800},
+        "oven":{"wall":"right","offset":1400,"width":600},
+        "fridge":{"wall":"right","offset":2000,"width":700}
       },
       "stair:Stair":{
         "note":"A stair is written once, in the storey it starts from, and rises to the next. It takes the same cells on both: the flight here, the stairwell above. \"up\" is the way you walk up: \"up\":\"left\" puts its foot at the right end, in the hall.",
@@ -40,25 +40,25 @@
         "y":[1,2],
         "up":"left"
       },
-      "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"1m","at":"center"},
-      "door:Hall-Front":{"between":["Hall","Front"],"width":"900mm","at":"end"},
+      "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"at":"center"},
+      "door:Hall-Front":{"between":["Hall","Front"],"width":900,"at":"end"},
       "opening:Hall-Stair":{
         "note":"Step on at the foot, through the wall across the end of the flight.",
         "between":["Hall","Stair"],
-        "width":"1m"
+        "width":1000
       },
-      "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":"1.6m","at":"end"}
+      "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":1600,"at":"end"}
     },
     "storey:Upper":{
       "label":"First floor",
-      "height":"2.8m",
+      "height":2800,
       "room:Landing":{"type":"circulation","x":[1,2],"y":[1,2]},
       "room:Study":{
         "type":"office",
         "x":[1,3],
         "y":[0,1],
-        "window:1":{"wall":"bottom","offset":"1.2m","width":"1.6m"},
-        "desk:1":{"wall":"bottom","offset":"3m","width":"1.4m"}
+        "window":{"wall":"bottom","offset":1200,"width":1600},
+        "desk":{"wall":"bottom","offset":3000,"width":1400}
       },
       "room:Bedroom":{
         "note":"\"overhang\":true marks a room that reaches past the storey below: the bedroom projects 1.2m over the garden.",
@@ -66,20 +66,20 @@
         "x":[0,2],
         "y":[2,4],
         "overhang":true,
-        "window:1":{"wall":"left","offset":"1.2m","width":"1.4m"},
-        "window:2":{"wall":"top","offset":"2.75m","width":"1.4m"},
-        "bed:1":{"wall":"top","offset":"650mm","width":"1.6m","nightstands":"end"},
-        "wardrobe:1":{"wall":"bottom","offset":"0mm","width":"1.8m"}
+        "window:1":{"wall":"left","offset":1200,"width":1400},
+        "window:2":{"wall":"top","offset":2750,"width":1400},
+        "bed":{"wall":"top","offset":650,"width":1600,"nightstands":"end"},
+        "wardrobe":{"wall":"bottom","offset":0,"width":1800}
       },
       "room:Bath":{
         "label":"Bathroom",
         "type":"bathroom",
         "x":[2,3],
         "y":[2,3],
-        "window:1":{"wall":"right","offset":"1m","width":"800mm"},
-        "shower:1":{"wall":"top","offset":"0mm","width":"900mm"},
-        "sink:1":{"wall":"right","offset":"200mm","width":"600mm","depth":"450mm"},
-        "toilet:1":{"wall":"top","offset":"2.4m","width":"500mm"}
+        "window":{"wall":"right","offset":1000,"width":800},
+        "shower":{"wall":"top","offset":0,"width":900},
+        "sink":{"wall":"right","offset":200,"width":600,"depth":450},
+        "toilet":{"wall":"top","offset":2400,"width":500}
       },
       "terrace:Balcony":{
         "note":"A terrace upstairs is a balcony: it needs nothing under it, and a door onto it is not an entrance.",
@@ -92,14 +92,14 @@
         "x":[0,1],
         "y":[0,2]
       },
-      "door:Landing-Study":{"between":["Landing","Study"],"width":"800mm"},
-      "door:Landing-Bedroom":{"between":["Landing","Bedroom"],"width":"800mm"},
-      "door:Bedroom-Bath":{"between":["Bedroom","Bath"],"width":"700mm"},
-      "door:Balcony-Study":{"between":["Balcony","Study"],"width":"900mm","at":"center"},
+      "door:Landing-Study":{"between":["Landing","Study"],"width":800},
+      "door:Landing-Bedroom":{"between":["Landing","Bedroom"],"width":800},
+      "door:Bedroom-Bath":{"between":["Bedroom","Bath"],"width":700},
+      "door:Balcony-Study":{"between":["Balcony","Study"],"width":900,"at":"center"},
       "opening:Landing-Stair":{
         "note":"Step off at the head, the stair's left end, onto the landing.",
         "between":["Landing","Stair"],
-        "width":"1m"
+        "width":1000
       }
     }
   }

@@ -69,7 +69,7 @@ test("a garage door is taken hold of by its panel; a gate is not a door that shu
   // The plot spec with its house plugged into its socket.
   const house = buildingOf("examples/sauna-pool-garage.plandl.json");
   const scene = buildScene(resolveAny(readFileSync("examples/sauna-pool-garage.plandl.json", "utf8"), (hash) => (hash ? { source: house, origin: "house.plandl" } : undefined)).plan);
-  const garage = scene.solids.find((solid) => solid.id === "House/door@56");
+  const garage = scene.solids.find((solid) => solid.id === "House/door@59");
   assert.ok(garage.open && garage.grip && !garage.hinge);
   // The grip covers the panel, and stands 30mm proud of it on its inside.
   const box = (points) => [Math.min(...points.map((p) => p.x)), Math.max(...points.map((p) => p.x)), Math.min(...points.map((p) => p.y)), Math.max(...points.map((p) => p.y))];

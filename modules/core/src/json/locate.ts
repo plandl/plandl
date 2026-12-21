@@ -5,7 +5,7 @@ import type { Diagnostic, JsonSourceMap, SourceLocation } from "../types.js";
 import { jsonMessage } from "./messages.js";
 
 /** Errors of a plan's JSON itself: while it has one, the compiler does not read the plan, and has nothing to add. */
-export const JSON_ERRORS = new Set(["NOT_JSON", "JSON_SYNTAX", "NOT_A_PLAN", "DUPLICATE_KEY", "SCHEMA", "OPTION_GROUP", "DOOR_IN_ROOM", "NO_BUILDING", "SEVERAL_BUILDINGS", "SEVERAL_PLOTS"]);
+export const JSON_ERRORS = new Set(["NOT_JSON", "JSON_SYNTAX", "NOT_A_PLAN", "DUPLICATE_KEY", "SCHEMA", "OPTION_GROUP", "DOOR_IN_ROOM", "NO_PLAN", "SEVERAL_PLANS", "SEVERAL_PLOTS"]);
 
 /** Where a JSON Pointer's value starts, or the nearest object around it that has a place. */
 export function positionOf(map: Pick<JsonSourceMap, "positions">, path: string): SourceLocation {

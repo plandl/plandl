@@ -1,39 +1,39 @@
 {
   "version":"1.0",
-  "building:House":{
+  "plan:House":{
     "note":"A 29 sqm studio, written from the main specification alone.",
-    "grid":{"lines_x":["2.4m","6.4m"],"lines_y":["2.4m","4.8m"]},
+    "grid":{"lines_x":[2400,6400],"lines_y":[2400,4800]},
     "room:Bathroom":{
       "type":"bathroom",
       "x":[0,1],
       "y":[0,1],
-      "shower:1":{"wall":"bottom","offset":"0mm","width":"900mm","quadrant":"start"},
-      "toilet:1":{"wall":"bottom","offset":"1.35m","width":"500mm"},
-      "sink:1":{"wall":"left","offset":"1.4m","width":"600mm","depth":"450mm"},
-      "mirror:1":{"wall":"left","offset":"1.4m","width":"600mm"}
+      "shower":{"wall":"bottom","offset":0,"width":900,"quadrant":"start"},
+      "toilet":{"wall":"bottom","offset":1350,"width":500},
+      "sink":{"wall":"left","offset":1400,"width":600,"depth":450},
+      "mirror:1":{"wall":"left","offset":1400,"width":600}
     },
     "room:Hall":{
       "type":"circulation",
       "x":[0,1],
       "y":[1,2],
-      "door:1":{"wall":"left","offset":"1.2m","width":"900mm"},
-      "hooks:1":{"wall":"top","offset":"1m","width":"1m"},
-      "shoe_bench:1":{"wall":"top","offset":"1m","width":"1m"}
+      "door":{"wall":"left","offset":1200,"width":900},
+      "hooks":{"wall":"top","offset":1000,"width":1000},
+      "shoe_bench":{"wall":"top","offset":1000,"width":1000}
     },
     "room:Studio":{
       "type":"living",
       "x":[1,2],
       "y":[0,2],
-      "window:1":{"wall":"top","offset":"1m","width":"2m"},
-      "window:2":{"wall":"right","offset":"400mm","width":"1.2m"},
-      "fridge:1":{"wall":"bottom","offset":"0mm","width":"600mm"},
-      "cabinet:1":{"wall":"bottom","offset":"600mm","width":"1.8m"},
-      "sink:1":{"wall":"bottom","offset":"700mm","width":"600mm"},
-      "oven:1":{"wall":"bottom","offset":"2.4m","width":"600mm"},
-      "hood:1":{"wall":"bottom","offset":"2.4m","width":"600mm"},
-      "bed:1":{"wall":"right","offset":"2.2m","width":"1.6m"}
+      "window:1":{"wall":"top","offset":1000,"width":2000},
+      "window:2":{"wall":"right","offset":400,"width":1200},
+      "fridge":{"wall":"bottom","offset":0,"width":600},
+      "cabinet":{"wall":"bottom","offset":600,"width":1800},
+      "sink":{"wall":"bottom","offset":700,"width":600},
+      "oven":{"wall":"bottom","offset":2400,"width":600},
+      "hood":{"wall":"bottom","offset":2400,"width":600},
+      "bed":{"wall":"right","offset":2200,"width":1600}
     },
-    "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":"800mm","at":"end"},
-    "door:Hall-Studio":{"between":["Hall","Studio"],"width":"900mm","at":"start"}
+    "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":800,"at":"end"},
+    "door:Hall-Studio":{"between":["Hall","Studio"],"width":900,"at":"start"}
   }
 }

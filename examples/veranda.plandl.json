@@ -1,66 +1,66 @@
 {
   "version":"1.0",
-  "building:House":{
+  "plan:House":{
     "note":"A cottage with a veranda along its garden side, and a pavilion at the end of the garden. Each is a terrace with a roof \"over\" it: a roof on posts. The veranda's roof is a lean-to, the default, falling away from the house wall that carries it; the pavilion stands on its own, under a hip roof on four corner posts.",
-    "grid":{"lines_x":["3.5m","8.5m","12m"],"lines_y":["3.5m","5.5m","9m","13.5m"]},
+    "grid":{"lines_x":[3500,8500,12000],"lines_y":[3500,5500,9000,13500]},
     "room:Bedroom":{
       "type":"bedroom",
       "x":[0,1],
       "y":[3,4],
-      "window:1":{"wall":"bottom","offset":"1m","width":"1.5m"},
-      "window:2":{"wall":"left","offset":"1.5m","width":"1.2m"},
-      "bed:1":{"wall":"top","offset":"900mm","width":"1600mm"},
-      "wardrobe:1":{"wall":"right","offset":"900mm","width":"800mm"}
+      "window:1":{"wall":"bottom","offset":1000,"width":1500},
+      "window:2":{"wall":"left","offset":1500,"width":1200},
+      "bed":{"wall":"top","offset":900,"width":1600},
+      "wardrobe":{"wall":"right","offset":900,"width":800}
     },
     "room:Living":{
       "type":"living",
       "x":[1,2],
       "y":[3,4],
-      "window:1":{"wall":"top","offset":"2.5m","width":"1.8m"},
-      "window:2":{"wall":"bottom","offset":"2.5m","width":"1.8m","tall":true},
-      "sofa:1":{"wall":"top","offset":"1.6m","width":"2.2m"}
+      "window:1":{"wall":"top","offset":2500,"width":1800},
+      "window:2":{"wall":"bottom","offset":2500,"width":1800,"tall":true},
+      "sofa":{"wall":"top","offset":1600,"width":2200}
     },
     "room:Kitchen":{
       "type":"kitchen",
       "x":[2,3],
       "y":[3,4],
-      "window:1":{"wall":"right","offset":"600mm","width":"1.2m"},
-      "sink:1":{"wall":"top","offset":"900mm","width":"800mm"},
-      "oven:1":{"wall":"top","offset":"1.7m","width":"600mm"},
-      "cabinet:1":{"wall":"top","offset":"2.3m","width":"400mm"},
-      "fridge:1":{"wall":"top","offset":"2.7m","width":"700mm"}
+      "window":{"wall":"right","offset":600,"width":1200},
+      "sink":{"wall":"top","offset":900,"width":800},
+      "oven":{"wall":"top","offset":1700,"width":600},
+      "cabinet":{"wall":"top","offset":2300,"width":400},
+      "fridge":{"wall":"top","offset":2700,"width":700}
     },
     "terrace:Veranda":{
       "x":[1,3],
       "y":[2,3],
-      "table:1":{
+      "table":{
         "note":"On the veranda, out of the sun and the rain: a table and two loungers.",
         "wall":"top",
-        "offset":"2m",
-        "width":"1600mm",
-        "depth":"900mm",
+        "offset":2000,
+        "width":1600,
+        "depth":900,
         "chairs":["front","start","end"]
       },
-      "lounger:1":{"wall":"top","offset":"6.6m","width":"700mm"},
-      "lounger:2":{"wall":"top","offset":"7.9m","width":"700mm"}
+      "lounger:1":{"wall":"top","offset":6600,"width":700},
+      "lounger:2":{"wall":"top","offset":7900,"width":700}
     },
     "terrace:Pavilion":{
       "x":[2,3],
       "y":[0,1],
-      "table:1":{
+      "table":{
         "note":"In the pavilion, a round table for six.",
         "wall":"bottom",
-        "offset":"1.3m",
-        "padding":"1.3m",
-        "width":"1.6m",
+        "offset":1300,
+        "padding":1300,
+        "width":1600,
         "shape":"round"
       }
     },
-    "door:outside-Living":{"between":["outside","Living"],"side":"top","width":"1m"},
-    "door:Living-Bedroom":{"between":["Living","Bedroom"],"width":"800mm"},
-    "door:Veranda-Living":{"between":["Veranda","Living"],"width":"900mm","glass":true},
-    "door:Veranda-Kitchen":{"between":["Veranda","Kitchen"],"width":"900mm","glass":true},
-    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":"1.2m","at":"end"},
+    "door:outside-Living":{"between":["outside","Living"],"side":"top","width":1000},
+    "door:Living-Bedroom":{"between":["Living","Bedroom"],"width":800},
+    "door:Veranda-Living":{"between":["Veranda","Living"],"width":900,"glass":true},
+    "door:Veranda-Kitchen":{"between":["Veranda","Kitchen"],"width":900,"glass":true},
+    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":1200,"at":"end"},
     "roof:1":{"over":"Veranda"},
     "roof:2":{"over":"Pavilion","type":"hip","pitch":30}
   }

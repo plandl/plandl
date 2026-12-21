@@ -4,7 +4,7 @@
 
 <table>
   <tr>
-    <td colspan="2"><a href="https://plandl.org/examples/site-three-houses/"><img src="docs/static/readme/site-three-houses-sunset.jpg" width="100%" alt="Three houses on one plot at sunset, seen from low down at the end of their shared path: a one-storey house with a blue car under its carport, a two-storey house, and a smaller house beyond. The sun is setting behind the two-storey house and the sky glows orange along the horizon."></a><br><sub><b>Sunset:</b> the <a href="https://plandl.org/examples/site-three-houses/">three houses</a> example, each house a plan of its own that the plot spec names on a spot by its hash; London, 21 June, 20:08 (<a href="https://plandl.org/docs/sunlight/">sunlight</a>)</sub></td>
+    <td colspan="2"><a href="https://plandl.org/examples/site-three-houses/"><img src="docs/static/readme/site-three-houses-sunset.jpg" width="100%" alt="Three houses on one plot at sunset, seen from low down at the end of their shared path: a one-storey house with a blue car under its carport, a two-storey house, and a smaller house beyond. The sun is setting behind the two-storey house and the sky glows orange along the horizon."></a><br><sub><b>Sunset:</b> the <a href="https://plandl.org/examples/site-three-houses/">three houses</a> example, each house a plan of its own that a building of the plot spec names by its hash; London, 21 June, 20:08 (<a href="https://plandl.org/docs/sunlight/">sunlight</a>)</sub></td>
   </tr>
   <tr>
     <td width="50%"><a href="https://plandl.org/examples/three-bedroom-house/"><img src="docs/static/readme/three-bedroom-house-2d.svg" width="100%" alt="Floor plan drawing of a three-bedroom house in a fenced garden: a living room with a kitchen island and a round table, a study, a utility room, a store, an entrance hall, a walk-in wardrobe, a shower room, a bathroom and two bedrooms, a terrace with a table, a barbecue and two loungers, flower beds and trees. Each room is labelled with its name and area, and the distances between grid lines run along the top and the left."></a><br><sub><b>2D:</b> the <a href="https://plandl.org/examples/three-bedroom-house/">three-bedroom house</a> from <code>plandl compile --grid</code>, the distances between its grid lines along the edges</sub></td>
@@ -94,27 +94,27 @@ node modules/cli/dist/cli.js version
 
 A plan is a JSON object in a `.plandl.json` file. It starts with `"version":"1.0"`, the version of the language it is written in; a plan without it is read as 1.0 with a `MISSING_VERSION` warning, and a version this compiler does not read (`"2.0"`, `"abc"`) is an error. `plandl schema` prints the JSON Schema of a plan.
 
-Everything in a plan is a named object, keyed `kind:name`: `"building:House"` is the building, `"room:Living"` a room in it, `"window:1"` a window in that room. A building has its `"grid"` and its `"default"` wall thicknesses once, keyed by their kind alone. Parameters and the language's words are lowercase (`"type":"bedroom"`, `"side":"bottom"`, `"glass":true`); names are written as they are, and a wall of a named space is `Name.side`, as in `Living.top`. Lengths and areas are strings with their unit, such as `"400mm"`, `"1.8m"` and `"45sqm"`; grid indices and counts are numbers, and a point is a pair, `["1.5m","4m"]`. Any object may have a `"note"`, which the compiler keeps and does not read.
+Everything in a plan is a named object, keyed `kind:name`: `"plan:House"` is the plan, `"room:Living"` a room in it, `"window:1"` a window in that room. A plan has its `"grid"` and its `"default"` wall thicknesses once, keyed by their kind alone, and the only one of a kind in its object may be too: `"bed"` for a room's one bed, `"window:1"` and `"window:2"` for two windows. Rooms and the other spaces always keep their names, and so do a `mirror`, an `opening` and a `fence`, whose words are parameters too. Parameters and the language's words are lowercase (`"type":"bedroom"`, `"side":"bottom"`, `"glass":true`); names are written as they are, and a wall of a named space is `Name.side`, as in `Living.top`. Lengths are numbers of millimetres (below), and a point is a pair, `[1500,4000]`. Any object may have a `"note"`, which the compiler keeps and does not read.
 
-Lengths accept `mm`, `cm`, and `m`, and a length written as a bare number, such as `0`, is millimetres; areas accept `sqm`. Grid indices are integers.
+Every length is a number of millimetres, with no unit: `"width":900`, `"height":2700`. A length written as a string, `"900mm"`, is the error `LENGTH_AS_STRING`, which gives the number to write. Areas, which only `plandl infer` writes, are numbers of square metres. Grid indices are integers.
 
 ## Example
 
 ```json
 {
   "version":"1.0",
-  "building:House":{
-    "grid":{"lines_x":["1.6m","9m"],"lines_y":["4m"]},
+  "plan:House":{
+    "grid":{"lines_x":[1600,9000],"lines_y":[4000]},
     "room:Hall":{"type":"circulation","x":[0,1],"y":[0,1]},
     "room:Bedroom":{
       "type":"bedroom",
       "x":[1,2],
       "y":[0,1],
-      "window:1":{"wall":"right","offset":"1m","width":"1.8m"},
-      "bed:1":{"wall":"top","offset":"3m","padding":"50mm","width":"1.6m"}
+      "window":{"wall":"right","offset":1000,"width":1800},
+      "bed":{"wall":"top","offset":3000,"padding":50,"width":1600}
     },
-    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"900mm","at":"center"},
-    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":"800mm","at":"end"}
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":900,"at":"center"},
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"at":"end"}
   }
 }
 ```
@@ -126,32 +126,32 @@ Lengths accept `mm`, `cm`, and `m`, and a length written as a bare number, such 
   "type":"bedroom",
   "x":[1,2],
   "y":[0,1],
-  "inferred":{"inner_dimensions":["7.3m","3.9m"],"area":"28.47sqm","access":["Hall"]},
-  "window:1":{"wall":"right","offset":"1m","width":"1.8m"},
-  "bed:1":{"wall":"top","offset":"3m","padding":"50mm","width":"1.6m","inferred":{"depth":"2000mm"}}
+  "inferred":{"inner_dimensions":[7300,3900],"area":28.47,"access":["Hall"]},
+  "window":{"wall":"right","offset":1000,"width":1800},
+  "bed":{"wall":"top","offset":3000,"padding":50,"width":1600,"inferred":{"depth":2000}}
 },
 "door:Hall-Bedroom":{
   "between":["Hall","Bedroom"],
-  "width":"800mm",
+  "width":800,
   "at":"end",
-  "inferred":{"wall":"Bedroom.left","offset":"3000mm","hinge":"right","opening":"inward","connects":["Bedroom","Hall"],"swings_into":"Bedroom"}
+  "inferred":{"wall":"Bedroom.left","offset":3000,"hinge":"right","opening":"inward","connects":["Bedroom","Hall"],"swings_into":"Bedroom"}
 }
 ```
 
 ## Grid
 
-A building starts with its `"grid"`:
+A plan starts with its `"grid"`:
 
 ```json
-"grid":{"lines_x":["1m","+2m"],"lines_y":["3m"]}
+"grid":{"lines_x":[1000,3000],"lines_y":[3000]}
 ```
 
-There is always a grid line at 0, and `lines_x`/`lines_y` list the lines after it. Each entry is absolute (`"3m"`), measured from the previous line (`"+3m"`), or measured back to the next line (`"-3m"`), and the forms can be mixed: `["3m","6m","9m","12m"]`, `["+3m","+3m","+3m","+3m"]`, and `["3m","+3m","-3m","12m"]` all give lines at 0, 3, 6, 9, and 12m. This example creates vertical lines at x=0, x=1m, and x=3m, and horizontal lines at y=0 and y=3m. x runs to the right and y runs up the drawing. Wall thickness does not change grid coordinates.
+There is always a grid line at 0, and `lines_x`/`lines_y` list the lines after it, each its distance from line 0 in millimetres, ascending. This example creates vertical lines at x=0, x=1m, and x=3m, and horizontal lines at y=0 and y=3m. x runs to the right and y runs up the drawing. Wall thickness does not change grid coordinates.
 
 To add a line to a plan already written without renumbering the indices after it, name it with a `gridline`, measured from line 0 or `from` another line, and write its name where an index would go:
 
 ```json
-"gridline:Core":{"x":"-1.2m","from":2},
+"gridline:Core":{"x":-1200,"from":2},
 "room:Pantry":{"x":[1,"Core"],"y":[0,1]}
 ```
 
@@ -173,7 +173,7 @@ Names are words of letters, digits, `_` and `-` (`Bed-2`, `En-suite`), and every
 A room or terrace can merge other spaces of the same kind:
 
 ```json
-"grid":{"lines_x":["+2m","+2m"],"lines_y":["+3m","+0.6m"]},
+"grid":{"lines_x":[2000,4000],"lines_y":[3000,3600]},
 "room:Wardrobe":{"x":[0,1],"y":[1,2]},
 "room:Bedroom":{"x":[0,2],"y":[0,1],"merge":["Wardrobe"]}
 ```
@@ -191,64 +191,64 @@ Diagonals are never bearing, and furniture stands only on straight walls.
 
 ## Storeys and stairs
 
-A building without storeys is a single storey. A house with several floors writes each floor as a `storey`, lowest first, holding its spaces, doors, openings, and furniture. All storeys share the building's one grid, so walls line up between floors:
+A plan without storeys is a single storey. A house with several floors writes each floor as a `storey`, lowest first, holding its spaces, doors, openings, and furniture. All storeys share the plan's one grid, so walls line up between floors:
 
 ```json
-"grid":{"lines_x":["4m","+1.6m","9.3m"],"lines_y":["3.6m","+1.6m","9.3m"]},
+"grid":{"lines_x":[4000,5600,9300],"lines_y":[3600,5200,9300]},
 "storey:Ground":{
-  "height":"3.2m",
+  "height":3200,
   "room:Living":{"type":"living","x":[0,3],"y":[2,3]},
   "stair:Stair":{"x":[2,3],"y":[1,2],"up":"left"},
-  "opening:Living-Stair":{"between":["Living","Stair"],"width":"1m","at":"end"}
+  "opening:Living-Stair":{"between":["Living","Stair"],"width":1000,"at":"end"}
 },
 "storey:Upper":{
-  "height":"2.8m",
+  "height":2800,
   "room:Landing":{"type":"circulation","x":[1,2],"y":[1,2]},
-  "opening:Landing-Stair":{"between":["Landing","Stair"],"width":"1m"}
+  "opening:Landing-Stair":{"between":["Landing","Stair"],"width":1000}
 }
 ```
 
-A `stair` is written once, in the storey it starts from, and takes the same cells on the storey above, where it is the stairwell; `up` is the direction you walk going up. `"shape":"u"` or `"l"` with `"turn":"left"` or `"right"` makes a half-turn or quarter-turn stair, two flights joined by a landing, or by winder steps with `"winders":true`; `"shape":"c"` turns twice, three flights round three sides; `width` sets the flight width of an L or C. It keeps its name on both storeys, so each storey connects to it by name. Room names are unique across the building, so wall names such as `Landing.top` need no storey prefix. A room upstairs that projects beyond the storey below is marked `"overhang":true`; a terrace upstairs is a balcony; a `void` opens a floor onto a double-height room below. The `grid`, `default`, `gridline`s and `bearing`s are the building's and apply to every storey. See `examples/two-storey.plandl.json`.
+A `stair` is written once, in the storey it starts from, and takes the same cells on the storey above, where it is the stairwell; `up` is the direction you walk going up. `"shape":"u"` or `"l"` with `"turn":"left"` or `"right"` makes a half-turn or quarter-turn stair, two flights joined by a landing, or by winder steps with `"winders":true`; `"shape":"c"` turns twice, three flights round three sides; `width` sets the flight width of an L or C. It keeps its name on both storeys, so each storey connects to it by name. Room names are unique across the plan, so wall names such as `Landing.top` need no storey prefix. A room upstairs that projects beyond the storey below is marked `"overhang":true`; a terrace upstairs is a balcony; a `void` opens a floor onto a double-height room below. The `grid`, `default`, `gridline`s and `bearing`s are the plan's and apply to every storey. See `examples/two-storey.plandl.json`.
 
-A basement is a storey below the ground, `"storey:Basement":{"height":"2.7m","basement":true}`, written first and reached by a stair written in it. It lies under the house, with no terrace or way outside. Only the storey just below the ground storey has windows, and each looks out into a window well dug out of the ground in front of it, its floor at the window's 1100 mm sill; the drawing shows the well outside the wall, and the 3D model a hole in the ground with retaining walls. See `examples/basement.plandl.json`.
+A basement is a storey below the ground, `"storey:Basement":{"height":2700,"basement":true}`, written first and reached by a stair written in it. It lies under the house, with no terrace or way outside. Only the storey just below the ground storey has windows, and each looks out into a window well dug out of the ground in front of it, its floor at the window's 1100 mm sill; the drawing shows the well outside the wall, and the 3D model a hole in the ground with retaining walls. See `examples/basement.plandl.json`.
 
-Every part of a storey with nothing above it gets a roof in 3D, hipped at 35° unless a `roof` in that storey (or in the building, without storeys) says otherwise: `type` `hip`, `gable`, `shed` or `flat`, `pitch` in degrees, `overhang`, `down` for a shed roof, and `gables` to name the walls that end in a gable:
+Every part of a storey with nothing above it gets a roof in 3D, hipped at 35° unless a `roof` in that storey (or in the plan, without storeys) says otherwise: `type` `hip`, `gable`, `shed` or `flat`, `pitch` in degrees, `overhang`, `down` for a shed roof, and `gables` to name the walls that end in a gable:
 
 ```json
-"roof:1":{"type":"gable","pitch":40,"gables":["Bed1.left","Bed2.right"]}
+"roof":{"type":"gable","pitch":40,"gables":["Bed1.left","Bed2.right"]}
 ```
 
 A `roof` with `"over"` puts a roof on posts over a terrace instead: a veranda, a covered patio or a porch. Without `type` it is a lean-to at 10°, falling away from the house and staying under its eaves; `"flat"`, `"hip"` or `"gable"` give other roofs, and `overhang` is how far it reaches past the terrace's ground, 300 mm by default. Posts stand along its open edges, at most 4.5 m apart, and `check` warns when one stands in a door's landing or under furniture:
 
 ```json
 "terrace:Veranda":{"x":[1,3],"y":[2,3]},
-"roof:1":{"over":"Veranda"}
+"roof":{"over":"Veranda"}
 ```
 
-To carry the house's own roof on over a terrace beside it, list the terrace in the storey's `roof`: `"roof:1":{"covers":["Terrace"]}` gives one hip roof over the rooms and the terrace. Its open edges stand on your columns, or on posts, as above.
+To carry the house's own roof on over a terrace beside it, list the terrace in the storey's `roof`: `"roof":{"covers":["Terrace"]}` gives one hip roof over the rooms and the terrace. Its open edges stand on your columns, or on posts, as above.
 
 ## Plot specs
 
-A building's plan holds the building: rooms, terraces, balconies and porches. The land round it is a plot, `"plot:Site"`, which has no grid: points are in metres from the plot's bottom left. The plot is any polygon, `points`, its edges numbered from the first corner, and fenced; `beyond` says what lies past a fence (`road`, `footpath`, `field`, `forest`, `neighbour`). A `spot` is where a building stands on the plot, placed `at` a point or `from` another's corner. Its `"building"` names a building in the same file, beside the plot; its `"hash"` names a plan of its own file by its hash, base58 of the SHA-256 of its bytes (its plandl.com id, which `plandl hash house.plandl.json` prints). The spot takes the building's size and its front door, `size` standing in until a hashed plan is found, and what is placed from it moves. A `carport` and a `pool` are placed the same way, and the compiler builds them. A `path` is routed from a gate to a building's entrance, and a `gate` without `offset` stands where its path meets the fence. Trees stand `at` fixed points; bushes, flowers and garden furniture stand at a point or along the fence, a path or a building's side:
+A plan holds the building: rooms, terraces, balconies and porches. The land round it is a plot, `"plot:Site"`, which has no grid: points are in millimetres from the plot's bottom left, and `"north"` binds it to the compass. The plot is any polygon, `points`, its edges numbered from the first corner, and fenced; `beyond` says what lies past a fence (`road`, `footpath`, `field`, `forest`, `neighbour`). A `building` stands on the plot, placed `at` a point or `from` another's corner, and is built to a plan. Its `"plan"` names a plan in the same file, beside the plot; its `"hash"` names a plan of its own file by its hash, base58 of the SHA-256 of its bytes (its plandl.com id, which `plandl hash house.plandl.json` prints). The building takes the plan's size and its front door, `size` standing in until a hashed plan is found, and what is placed from it moves. A `carport` and a `pool` are placed the same way, and the compiler builds them. A `path` is routed from a gate to a building's entrance, and a `gate` without `offset` stands where its path meets the fence. Trees stand `at` fixed points; bushes, flowers and garden furniture stand at a point or along the fence, a path or a building's side:
 
 ```json
 "plot:Site":{
-  "points":[["0m","0m"],["42m","0m"],["42m","22m"],["0m","22m"]],
+  "points":[[0,0],[42000,0],[42000,22000],[0,22000]],
   "beyond":"neighbour",
   "fence:1":{"edge":1,"type":"open","beyond":"road"},
-  "spot:CarportHouse":{"hash":"DzdDWw7UxZJ6tXmhMk38GkZoKi14MyTuX2MHpyLRbLRM","size":["8m","7m"],"at":["6.5m","3m"]},
-  "spot:TwoStorey":{"hash":"BbwQJ79bg3QpjnmLfN4J84QFdZ5bvrTtvUYP1Um57ebK","size":["10m","11m"],"at":["17m","3m"],"rotate":90},
-  "spot:CornerHouse":{"hash":"6Pb5KJYa5sNXRXQ1Z9f7Jhx5BDoQwMB74cXACKZPsuB2","size":["9m","9m"],"at":["30m","3m"],"rotate":270,"mirror":true},
-  "carport:Carport":{"size":["3.5m","6m"],"from":"CarportHouse.top_left","anchor":"top_right","at":["-500mm","0m"]},
-  "gate:Drive":{"edge":1,"width":"3.5m"},
-  "gate:Front":{"edge":1,"width":"1.2m"},
-  "path:Driveway":{"from":"Drive","to":"Carport","width":"3m"},
+  "building:CarportHouse":{"hash":"9gja3PuVkkZaP98kTntvGS2LvPEFoL8nbEqcFM67GckD","size":[8000,7000],"at":[6500,3000]},
+  "building:TwoStorey":{"hash":"6ieGYuweMMW3CZ7EJXKUuMDFXzgY6ygB2So4uCAufnMV","size":[10000,11000],"at":[17000,3000],"rotate":90},
+  "building:CornerHouse":{"hash":"CvfstYGNT1bMj4Pq3rLfL141nZNHjLBvAP17CGFm56UV","size":[9000,9000],"at":[30000,3000],"rotate":270,"mirror":true},
+  "carport:Carport":{"size":[3500,6000],"from":"CarportHouse.top_left","anchor":"top_right","at":[-500,0]},
+  "gate:Drive":{"edge":1,"width":3500},
+  "gate:Front":{"edge":1,"width":1200},
+  "path:Driveway":{"from":"Drive","to":"Carport","width":3000},
   "path:1":{"from":"Front","to":"CarportHouse"},
-  "tree:1":{"at":["3m","19m"],"width":"4m","type":"fruit"}
+  "tree":{"at":[3000,19000],"width":4000,"type":"fruit"}
 }
 ```
 
-`plandl` finds each hashed house in the `.plandl.json` files in the plot's folder and below it, then in its cache, then on plandl.com (`--offline` skips plandl.com), and checks every text against its hash; `--building CornerHouse=house.plandl.json` puts that file's building in the spot instead. `check` reports a hash it cannot find, a house past the fence or overlapping another, a path with no route, and a house's own errors and warnings. The plot draws every house in full at its turn. See `examples/site-three-houses.plandl.json`, and `examples/house-and-shed.plandl.json` for a plot that holds its buildings.
+`plandl` finds each hashed house in the `.plandl.json` files in the plot's folder and below it, then in its cache, then on plandl.com (`--offline` skips plandl.com), and checks every text against its hash; `--building CornerHouse=house.plandl.json` builds the building CornerHouse to that file's plan instead. `check` reports a hash it cannot find, a house past the fence or overlapping another, a path with no route, and a house's own errors and warnings. The plot draws every house in full at its turn. See `examples/site-three-houses.plandl.json`, and `examples/house-and-shed.plandl.json` for a plot whose file holds the plans of its buildings.
 
 ## Options
 
@@ -260,8 +260,8 @@ A plan can offer alternatives within itself: a bedroom furnished for a couple or
 "room:Bedroom":{
   "x":[0,1],
   "y":[1,2],
-  "bed:1:Bedroom:Couple":{"wall":"left","offset":"900mm","width":"1.6m","nightstands":"both"},
-  "bed:1:Bedroom:Kid":{"wall":"left","offset":"200mm","width":"900mm"}
+  "bed:1:Bedroom:Couple":{"wall":"left","offset":900,"width":1600,"nightstands":"both"},
+  "bed:1:Bedroom:Kid":{"wall":"left","offset":200,"width":900}
 },
 "terrace:Porch:Outside:Porch":{"x":[1,2],"y":[0,1]},
 "roof:1:Outside:Porch:Porch_roof:Porch_roof":{"over":"Porch"}
@@ -276,14 +276,14 @@ A patch changes a plan without writing it again. It is a [JSON Merge Patch](http
 <!-- nocheck: a patch, not a whole plan -->
 ```json
 {
-  "building:House":{
+  "plan:House":{
     "room:Living":{
-      "sofa:1":null,
-      "armchair:1":{"wall":"left","offset":"200mm","width":"800mm"}
+      "sofa":null,
+      "armchair":{"wall":"left","offset":200,"width":800}
     },
-    "door:Hall-Bath":{"width":"900mm"},
+    "door:Hall-Bath":{"width":900},
     "room:Bath":{
-      "window:1":{"wall":"bottom","offset":"600mm","width":"600mm"}
+      "window":{"wall":"bottom","offset":600,"width":600}
     }
   }
 }
@@ -294,11 +294,11 @@ A patch changes a plan without writing it again. It is a [JSON Merge Patch](http
 ## Wall thickness and bearing lines
 
 ```json
-"default":{"inner_thickness":"100mm","bearing_thickness":"250mm","outer_thickness":"400mm"},
+"default":{"inner_thickness":100,"bearing_thickness":250,"outer_thickness":400},
 "bearing:1":{"x":[2,4]},
 "bearing:2":{"y":[1]},
 "column:1":{"x":2,"y":1},
-"column:2":{"x":4,"y":2,"shape":"round","width":"300mm"}
+"column:2":{"x":4,"y":2,"shape":"round","width":300}
 ```
 
 `default` overrides any of the three thicknesses, keeping `inner_thickness` ≤ `bearing_thickness` ≤ `outer_thickness`. A `bearing` marks complete vertical or horizontal grid lines. A `column` stands where two grid lines cross, at least one of them bearing, 250mm square unless `width`, `depth` or `"shape":"round"` says otherwise. In an outer wall or on a terrace's open side its outer face lines up with the outer wall's; elsewhere it is centred on the crossing.
@@ -308,8 +308,8 @@ Inner and bearing walls are centered on grid lines. Outer walls put half the app
 ## Chimneys and vent channels
 
 ```json
-"room:Living":{"x":[0,1],"y":[0,1],"chimney:1":{"wall":"top","offset":"1.6m","width":"1.2m"}},
-"room:Bath":{"x":[1,2],"y":[0,1],"vent:1":{"wall":"bottom","offset":"300mm","width":"300mm"}}
+"room:Living":{"x":[0,1],"y":[0,1],"chimney":{"wall":"top","offset":1600,"width":1200}},
+"room:Bath":{"x":[1,2],"y":[0,1],"vent":{"wall":"bottom","offset":300,"width":300}}
 ```
 
 A `chimney` and a `vent` are shafts in a wall, `width` along it from `offset`, through the wall and `depth` out into the room as a breast (by default as far as a 400mm chimney or a 250mm vent needs). Written on a storey, a shaft rises through every storey above that stands over it and out of the roof, where the 3D view stands its stack as high as the rules ask: 900mm above where it leaves the roof and 600mm above any roof within 3m. `check` keeps furniture, doors, windows and stairs out of it on every storey, warns about a fireplace with no chimney behind it, and about a chimney whose stack would stand more than 4.5 times its width above the roof. In the 3D view a click on a fireplace lights its fire.
@@ -327,8 +327,8 @@ A `chimney` and a `vent` are shafts in a wall, `width` along it from `offset`, t
 Furniture stands inside its room, keyed by its kind: `bed`, `desk`, `cabinet`, `wall_cabinet`, `sink`, `fridge`, `oven`, `cooktop`, `hood`, `mirror`, `sofa`, `armchair`, `tv_stand`, `table`, `island`, `toilet`, `bidet`, `shower`, `bathtub`, `wardrobe`, `hooks`, `shoe_bench`, `washer`, `dishwasher`, `lounger`, `car`, `bench`, `heater`, `barbecue`, and `fireplace`; a plot has `tree`, `bush`, `flowers`, `pool` and garden furniture:
 
 ```json
-"room:Bedroom":{"x":[1,2],"y":[0,1],"bed:1":{"wall":"bottom","offset":"1m","padding":"50mm","width":"1.8m"}},
-"room:Living":{"x":[0,1],"y":[0,1],"sofa:1":{"wall":"top","offset":"500mm","width":"2.5m","depth":"900mm"}}
+"room:Bedroom":{"x":[1,2],"y":[0,1],"bed":{"wall":"bottom","offset":1000,"padding":50,"width":1800}},
+"room:Living":{"x":[0,1],"y":[0,1],"sofa":{"wall":"top","offset":500,"width":2500,"depth":900}}
 ```
 
 A `bed` takes `nightstands` (`"start"`, `"end"` or `"both"`), nightstands that are part of the bed. A `sofa` takes `corner` (`"start"` or `"end"`) for an L-shaped corner sofa or `chaise` for a chaise longue, with an optional `return` for how far that end reaches from the wall. A `table` takes `chairs`, the sides chairs stand on, as `["front","start","end"]`; leave out `"back"` to stand it against its wall. `"shape":"round"` makes the top a circle `width` across, and `"shape":"oval"` a stadium `width` long and `depth` deep, with chairs spaced round the edge and a ring of clear floor round it. `"type":"coffee"` makes it a low coffee table for a sofa, without chairs. A `desk` takes `"type":"vanity"`, a make-up desk (a dressing table) with its own mirror. An `island` takes `stools` (`"front"` or `"back"`), counter stools along that long side, one per 600 mm of `width` or `seats`; the worktop overhangs 300 mm there and that side keeps 1.1 m clear. An `armchair` is a single seat, a `tv_stand` a low cabinet with the screen on it, and a `lounger` a sun lounger for terraces. A `cooktop` is a hob with no oven under it; a `sink` or `cooktop` written wholly inside a `cabinet` or an `island`, on the same wall, is set into its worktop. A `bathtub` takes `quadrant` (`"start"` or `"end"`) for a corner bath with a curved front or `pentagon` for one cut straight across, the named end in the room's corner; it is as deep as it is wide unless `depth` makes it an offset one. A `wardrobe` is 700 mm deep by default and never less than 600 mm. A `car` parks in a carport or a garage. `hooks` is a row of coat hooks on the wall and a `shoe_bench` a seat over shoe shelves, which may stand under them. A `wall_cabinet` is a run of kitchen wall units, 350 mm deep and hung 550 mm over the worktop, and a `hood` a cooker hood over the hob of an `oven` or over a `cooktop`; both hang on the wall over the units below, take no floor, and are drawn dashed. `check` warns when one hangs in front of a window (`HANGS_OVER_WINDOW`) or a hood misses the hob (`HOOD_NOT_OVER_OVEN`). A `mirror` is a mirror on the wall, its glass 1.15–1.95 m up over a basin, a cabinet or a desk, and `"tall":true` makes a full-length one from 0.3 m to 2 m; it takes no floor, and `check` keeps it off a window and a doorway on its wall (`HANGS_OVER_DOOR`). A `toilet` with `"type":"squat"` is a squat pan set in the floor, with footrests and a cistern high on the wall; it keeps 800 mm clear beside and 500 mm in front of it, and counts as the toilet a WC needs. A `bidet` is a bidet on its own foot, usually beside the toilet, 360 mm wide and 570 mm deep, and `"type":"wall_hung"` hangs it on its wall, 540 mm deep, or 690 mm with `"boxed":true`, which puts it on a box in line with a wall-hung toilet's; either keeps 800 mm clear, centred on it, from the wall to 600 mm in front. A `bench` and a `heater` furnish a sauna, where a `bench` has two tiers, an upper bench against the wall and a lower one in front, 1050 mm deep in all (`tiers` 1, 2 or 3). A `pool` is a swimming pool on the plot, with a 1.2 m deck clear round it and `steps` (`"start"` or `"end"`) for entry steps (a ladder without). A `tree`, `bush`, and `flowers` grow on the plot (below), placed from its fence; a tree or a bush is round, `width` across, and only a tree's trunk stands on the ground. A `tree` takes `type` `deciduous`, `conifer`, `birch`, `fruit` or `palm`, and a `bush` `deciduous`, `evergreen` or `flowering`; each is drawn as its kind, and with the sun on, the 3D view shows the season of the day and place: snow and bare branches in winter, blossom in spring, turning leaves in autumn. A `barbecue` stands on an open terrace or the plot and keeps anything that burns, the house wall included, 600 mm away. A `fireplace` stands against its wall, `corner` (`"start"` or `"end"`) in a corner, and `"type":"freestanding"` is a metal stove off the wall; each keeps a hearth and 900 mm clear in front, and its flue joins the `chimney` behind it.
@@ -339,12 +339,12 @@ Furniture, doors, and windows keep a **clearance**: floor that must stay free fo
 
 ## Windows, doors, and openings
 
-Doors and openings usually name the two spaces they connect, and the compiler finds the shared wall. Such a door belongs to the building (or its storey), not to either room, and is keyed by the two names:
+Doors and openings usually name the two spaces they connect, and the compiler finds the shared wall. Such a door belongs to the plan (or its storey), not to either room, and is keyed by the two names:
 
 ```json
-"door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"900mm"},
-"door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":"800mm","at":"end"},
-"opening:Kitchen-Dining":{"between":["Kitchen","Dining"],"width":"1.2m","at":"center"}
+"door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":900},
+"door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"at":"end"},
+"opening:Kitchen-Dining":{"between":["Kitchen","Dining"],"width":1200,"at":"center"}
 ```
 
 The door is placed near the start (default), centre, or end of the shared stretch, hinged on the corner side, and swings into the second space. `outside` names the exterior, and `side` picks a side of the second space when they share several walls. Doors and openings can also be written inside a room, on one of its walls at an `offset`, which is the only form for windows:
@@ -353,13 +353,13 @@ The door is placed near the start (default), centre, or end of the shared stretc
 "room:Bedroom":{
   "x":[1,2],
   "y":[0,1],
-  "window:1":{"wall":"right","offset":"1m","width":"2m","curtains":true},
-  "door:1":{"wall":"left","offset":"1m","width":"0.8m","hinge":"left","opening":"inward"}
+  "window":{"wall":"right","offset":1000,"width":2000,"curtains":true},
+  "door":{"wall":"left","offset":1000,"width":800,"hinge":"left","opening":"inward"}
 },
-"room:Living":{"x":[0,2],"y":[1,2],"opening:1":{"wall":"left","offset":"1m","width":"3m"}}
+"room:Living":{"x":[0,2],"y":[1,2],"opening:1":{"wall":"left","offset":1000,"width":3000}}
 ```
 
-Openings use the same wall coordinates as furniture. A window is fixed glass; `"tall":true` takes it down to the floor, and `"tall":"ceiling"` up to the ceiling as well, and nothing may stand in front of it. `"glass":true` makes a door glass, and a `door` written inside a `window` on the same wall is set into it, with the window's glass beside it and, under `"tall":"ceiling"`, over it. `"curtains":true` hangs curtains at a window: they take 150 mm from the wall and run 200 mm past each side, and furniture may not stand there. `hinge` is `"left"` or `"right"` as seen from inside the room and defaults to `"left"`, except that a door beside a corner hangs from the corner's side, where its leaf folds back against the wall. `opening` is `"inward"` or `"outward"` relative to that room and defaults to `"inward"`. `"type":"sectional"`, `"roller"`, or `"tilt"` makes a door a garage door, which opens overhead with no hinge or swing: `"door:outside-Garage":{"between":["outside","Garage"],"side":"bottom","width":"2500mm","type":"sectional"}`. `"leaves":2` makes a double door, and `"type":"sliding"` or `"pocket"` one that slides along the wall or into it, toward `slide` (`"start"` or `"end"`), where it needs as much free wall as its leaf is wide.
+Openings use the same wall coordinates as furniture. A window is fixed glass; `"tall":true` takes it down to the floor, and `"tall":"ceiling"` up to the ceiling as well, and nothing may stand in front of it. `"glass":true` makes a door glass, and a `door` written inside a `window` on the same wall is set into it, with the window's glass beside it and, under `"tall":"ceiling"`, over it. `"curtains":true` hangs curtains at a window: they take 150 mm from the wall and run 200 mm past each side, and furniture may not stand there. `hinge` is `"left"` or `"right"` as seen from inside the room and defaults to `"left"`, except that a door beside a corner hangs from the corner's side, where its leaf folds back against the wall. `opening` is `"inward"` or `"outward"` relative to that room and defaults to `"inward"`. `"type":"sectional"`, `"roller"`, or `"tilt"` makes a door a garage door, which opens overhead with no hinge or swing: `"door:outside-Garage":{"between":["outside","Garage"],"side":"bottom","width":2500,"type":"sectional"}`. `"leaves":2` makes a double door, and `"type":"sliding"` or `"pocket"` one that slides along the wall or into it, toward `slide` (`"start"` or `"end"`), where it needs as much free wall as its leaf is wide.
 
 A door on an inner wall serves the room on its other side too: the compiler finds that room, and the door's `"inferred"` says which two spaces it `connects` and which it `swings_into`. Resolved JSON from `plandl describe` lists such a door for each room it opens from, the one the compiler adds with an `inferred` flag.
 
@@ -368,10 +368,10 @@ A door on an inner wall serves the room on its other side too: the compiler find
 - `modules/core` — [`@plandl/core`](https://www.npmjs.com/package/@plandl/core): reading a plan's JSON (its JSON Schema, JSON Merge Patch, and diagnostics located by JSON Pointer), the syntax highlighter the playground and the site's code blocks use, defaults, grid and room resolver, inference, normalized model, validation, the relational checks, and each storey's roof outline with its weighted straight skeleton.
 - `modules/renderer` — [`@plandl/svg`](https://www.npmjs.com/package/@plandl/svg): deterministic SVG renderer and furniture symbols, and PNGs (`src/png.ts`, with the Roboto subset in `fonts/`).
 - `modules/renderer-3d` — [`@plandl/3d`](https://www.npmjs.com/package/@plandl/3d): the 3D view: a scene of solids built from the resolved plan, the roofs a plan's `roof` objects ask for, built on core's roof outlines, a three.js viewer with a sky and grass, the sun's position (NOAA's equations) and the sunlit floor through windows, lamps after sunset, doors that open, fires that light, chimney stacks over the roof, and walking through the house at eye height.
-- `modules/cli` — `check` (`lint`), `infer`, `apply` (JSON Merge Patches), `orient`, `compile`, `png`, `publish`, `describe`, `hash`, `schema`, `defaults`, `spec`, and `version` commands, and finding the buildings a plot spec names by hash (`src/library.ts`).
+- `modules/cli` — `check` (`lint`), `infer`, `apply` (JSON Merge Patches), `orient`, `compile`, `png`, `publish`, `describe`, `hash`, `schema`, `defaults`, `spec`, and `version` commands, and finding the plans a plot spec names by hash (`src/library.ts`).
 - `modules/viewer` — [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer): the plan viewer on the site and plandl.com, with one bar of controls for 2D, 3D, Outside and Walk, the sun, the storeys, a plan's options and full screen; `mountViewer`, a `<plandl-viewer>` element, and `plandl-viewer.js` for a script tag.
 - `modules/playground` — the live browser editor used on the documentation front page.
-- `examples` — the example plans the site shows: houses from a small open plan to the three-bedroom house and the sauna, pool and garage, a two-storey house, a bungalow over a basement with window wells, a three-storey house with a chimney and vent channels through its floors, stair, shower and table shapes, diagonal walls, a carport, a veranda and pavilion under roofs `"over"` them, a terrace under the house's roof with `"covers"`, plots that hold their buildings in the same file, a plot with three houses (`site-three-houses.plandl.json`, whose houses are in `site-three-houses/` and placed by hash), a house with options (`options.plandl.json`), and a patch next to the plan it changes (`changeset.plandl.json` and `changeset/patch.json`). Every plan is a `.plandl.json` file. Each checks with `--strict`. `step-by-step/` is the tutorial, one plan per step.
+- `examples` — the example plans the site shows: houses from a small open plan to the three-bedroom house and the sauna, pool and garage, a two-storey house, a bungalow over a basement with window wells, a three-storey house with a chimney and vent channels through its floors, stair, shower and table shapes, diagonal walls, a carport, a veranda and pavilion under roofs `"over"` them, a terrace under the house's roof with `"covers"`, plots that hold their plans in the same file, a plot with three houses (`site-three-houses.plandl.json`, whose houses are in `site-three-houses/` and placed by hash), a house with options (`options.plandl.json`), and a patch next to the plan it changes (`changeset.plandl.json` and `changeset/patch.json`). Every plan is a `.plandl.json` file. Each checks with `--strict`. `step-by-step/` is the tutorial, one plan per step.
 - `packages/plandl` — the [`plandl` npm package](https://www.npmjs.com/package/plandl): the CLI bundled into one file by `npm run package:build` (`npm run package:pack` makes the tarball). It and the four `@plandl` packages are released together, with one version: `npm run packages:check` tests the five as an app installs them.
 - `skills/plandl` — the agent skill installed by `npx skills add plandl/plandl`.
 - `docs` — Hugo/Hextra documentation site.
@@ -402,7 +402,7 @@ The maintainers publish plandl.org from a separate repository; this one holds no
 
 ## Project scope
 
-PlanDL 1.0 (work in progress) supports rectangular grids, typed rectangular and compound rooms, half rooms behind diagonal walls, terraces, roofs and roofs over terraces on posts, several storeys on one grid joined by straight, L, U and C stairs with landings or winders, basements with window wells, voids and overhangs, inner/bearing/outer walls, columns on bearing lines, dimension, area and access inference, doors between named rooms, wall-attached furniture with clearances, windows, hinged, double, sliding, pocket, glass and garage doors, doors set into windows, openings, inner doors placed from either room, relational checks, plot specs of any shape holding their buildings or placing them by their hash, carports, pools, routed paths, fences, gates and planting, turning and mirroring a plan by rewriting its source, changing a plan with a JSON Merge Patch, normalized JSON, SVG and PNG, and on the site a 3D model with sunlight that you can walk through. It does not currently target other off-grid geometry, curved rooms, automatic layout, DXF/PDF, IFC, or full BIM semantics.
+PlanDL 1.0 (work in progress) supports rectangular grids, typed rectangular and compound rooms, half rooms behind diagonal walls, terraces, roofs and roofs over terraces on posts, several storeys on one grid joined by straight, L, U and C stairs with landings or winders, basements with window wells, voids and overhangs, inner/bearing/outer walls, columns on bearing lines, dimension, area and access inference, doors between named rooms, wall-attached furniture with clearances, windows, hinged, double, sliding, pocket, glass and garage doors, doors set into windows, openings, inner doors placed from either room, relational checks, plot specs of any shape holding their plans or naming them by their hash, carports, pools, routed paths, fences, gates and planting, turning and mirroring a plan by rewriting its source, changing a plan with a JSON Merge Patch, normalized JSON, SVG and PNG, and on the site a 3D model with sunlight that you can walk through. It does not currently target other off-grid geometry, curved rooms, automatic layout, DXF/PDF, IFC, or full BIM semantics.
 
 ## License
 

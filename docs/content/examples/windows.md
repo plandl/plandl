@@ -9,7 +9,7 @@ imageAlt: "PlanDL plan: a living room and a bedroom with a terrace behind, a cur
 
 {{< plandl-view name="windows" alt="PlanDL plan: a living room and a bedroom with a terrace behind, a curtained window, a tall fixed pane behind a sofa, a glass wall with a pair of doors in it onto the terrace and a glass door beside a window in the bedroom" source=true >}}
 
-`"window:1":{"wall":"left","offset":"1.4m","width":"1.6m"}`, in the living room, puts a window in its left wall, `width` along it from `offset`. Windows go only in outer walls, onto the outside or onto a terrace; a window between two rooms is `WINDOW_IN_INNER_WALL`. Living rooms, bedrooms, kitchens, dining rooms and studies each need one.
+`"window:1":{"wall":"left","offset":1400,"width":1600}`, in the living room, puts a window in its left wall, `width` along it from `offset`. Windows go only in outer walls, onto the outside or onto a terrace; a window between two rooms is `WINDOW_IN_INNER_WALL`. Living rooms, bedrooms, kitchens, dining rooms and studies each need one.
 
 - **A window with a sill** keeps 600 mm in front of it free of tall furniture, a wardrobe, a fridge or coat hooks. Low furniture, a sofa, a bed or a desk, may stand under it.
 - **`"curtains":true`** hangs curtains 150 mm into the room, running 200 mm past each side of the glass. Nothing may stand where they hang.

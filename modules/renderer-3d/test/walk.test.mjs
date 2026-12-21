@@ -463,8 +463,8 @@ test("the gate a path leads in by comes first, and you start on the plot's land 
   assert.match(first.id, /^gate@/, "the gate the path to the house leads in by");
   assert.ok(rest.every((entrance) => entrance.rank < first.rank));
   // Then the house's front door, from its hall, before its garage door.
-  assert.equal(rest[0].id, "House/door@54");
-  assert.ok(rest.at(-1).id === "House/door@56");
+  assert.equal(rest[0].id, "House/door@57");
+  assert.ok(rest.at(-1).id === "House/door@59");
   const spot = world.entrance();
   // On the road outside the gate, facing it.
   assert.equal(spot.x, first.x);

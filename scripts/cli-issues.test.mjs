@@ -67,7 +67,7 @@ test("png --issues writes a picture that differs from the plain one", () => {
   assert.equal(pictures[0].equals(pictures[1]), false);
 });
 
-test("a plot spec marks the place of a building with warnings in its socket", () => {
+test("a plot spec marks the place of a building whose plan has warnings", () => {
   const house = file("house.plandl", PLACED.NO_WINDOW);
   const hash = plandl("hash", house).stdout.match(/[1-9A-HJ-NP-Za-km-z]{43,44}/)[0];
   const site = file("site.plandl", `VERSION 1.0\nPLOT NAME=Lot POINTS=[(0m,0m),(30m,0m),(30m,30m),(0m,30m)] FENCE=OPEN\nGATE NAME=Front EDGE=1 OFFSET=5m WIDTH=1m\nBUILDING NAME=Home SIZE=[10m,10m] AT=(2m,3m) HASH=${hash}\nPATH FROM=Front TO=Home\n`);
@@ -99,7 +99,7 @@ test("compile --issues draws an invalid plan with its errors marked, and still e
   assert.equal(status, 1);
   assert.match(stdout, /^<svg[^]*<\/svg>\n$/);
   assert.match(stdout, /class="plandl-issue-badge" data-issue="1" data-code="FURNITURE_OUTSIDE_ROOM"/);
-  assert.match(lines[0], /^1\. .*:9:7: error FURNITURE_OUTSIDE_ROOM at \/building:House\/room:Living\/sofa:1: /);
+  assert.match(lines[0], /^1\. .*:9:7: error FURNITURE_OUTSIDE_ROOM at \/plan:House\/room:Living\/sofa: /);
   const plain = plandl("compile", path);
   assert.equal(plain.status, 1);
   assert.equal(plain.stdout, "");
@@ -119,7 +119,7 @@ test("advice is listed after the warnings, counted apart, marked in blue after t
   assert.equal(checked.status, 0);
   const [summary, line] = checked.stdout.trim().split("\n");
   assert.equal(summary, `${path}: valid, 1 piece of advice`);
-  assert.match(line, /:19:5: advice PRIVATE_THROUGH_DAY_ROOM at \/building:House\/room:Bed2: Every way from the front door to Bed2 goes through Living/);
+  assert.match(line, /:19:5: advice PRIVATE_THROUGH_DAY_ROOM at \/plan:House\/room:Bed2: Every way from the front door to Bed2 goes through Living/);
   const json = JSON.parse(plandl("check", path, "--json").stdout);
   assert.deepEqual([json.warnings, json.advice, json.problems], [0, 1, 0]);
   assert.deepEqual(json.diagnostics.map(({ severity, number }) => [severity, number]), [["advice", 1]]);

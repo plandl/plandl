@@ -1,93 +1,93 @@
 {
   "version":"1.0",
-  "building:House":{
+  "plan:House":{
     "note":"A house with a bearing wall down its middle, placed on the site in site-three-houses.plandl.json mirrored and turned. It is a copy of examples/headline-house.plandl.json: the site names it by its hash, so it is kept as it is here.",
-    "grid":{"lines_x":["2050mm","4250mm","8.5m"],"lines_y":["2830mm","5.8m","8770mm"]},
-    "default":{"inner_thickness":"170mm","bearing_thickness":"340mm","outer_thickness":"400mm"},
-    "bearing:1":{"x":[2]},
+    "grid":{"lines_x":[2050,4250,8500],"lines_y":[2830,5800,8770]},
+    "default":{"inner_thickness":170,"bearing_thickness":340,"outer_thickness":400},
+    "bearing":{"x":[2]},
     "room:Bathroom":{
       "type":"bathroom",
       "x":[0,1],
       "y":[0,1],
-      "door:1":{"wall":"right","offset":"950mm","width":"823mm","hinge":"right"},
-      "window:1":{"wall":"left","offset":"1850mm","width":"790mm"},
-      "bathtub:1":{
+      "door":{"wall":"right","offset":950,"width":823,"hinge":"right"},
+      "window":{"wall":"left","offset":1850,"width":790},
+      "bathtub":{
         "note":"The bathroom fits four fixtures into 5 m²: the basin stands where you would step out of the bath, so the bath keeps only the 200mm the basin leaves instead of the standard 700mm.",
         "wall":"top",
-        "offset":"0mm",
-        "width":"1800mm",
-        "depth":"750mm",
-        "clearance":"200mm"
+        "offset":0,
+        "width":1800,
+        "depth":750,
+        "clearance":200
       },
-      "sink:1":{"wall":"left","offset":"1000mm","width":"600mm","depth":"550mm"},
-      "shower:1":{"wall":"left","offset":"0mm","width":"1000mm","depth":"1000mm","pentagon":"start"},
-      "toilet:1":{"wall":"bottom","offset":"1200mm","width":"500mm","depth":"750mm"}
+      "sink":{"wall":"left","offset":1000,"width":600,"depth":550},
+      "shower":{"wall":"left","offset":0,"width":1000,"depth":1000,"pentagon":"start"},
+      "toilet":{"wall":"bottom","offset":1200,"width":500,"depth":750}
     },
     "room:Utility":{
       "type":"utility",
       "x":[0,1],
       "y":[1,2],
-      "door:1":{"wall":"right","offset":"1175mm","width":"680mm","hinge":"right"},
-      "window:1":{"wall":"left","offset":"1300mm","width":"780mm"},
-      "washer:1":{"wall":"top","offset":"1280mm","width":"600mm","depth":"600mm"},
-      "wardrobe:1":{"wall":"top","offset":"0mm","width":"1250mm"}
+      "door":{"wall":"right","offset":1175,"width":680,"hinge":"right"},
+      "window":{"wall":"left","offset":1300,"width":780},
+      "washer":{"wall":"top","offset":1280,"width":600,"depth":600},
+      "wardrobe":{"wall":"top","offset":0,"width":1250}
     },
     "room:Hall":{
       "type":"circulation",
       "x":[1,2],
       "y":[0,1],
-      "door:1":{"wall":"bottom","offset":"165mm","width":"980mm","hinge":"left","opening":"outward"},
-      "wardrobe:1":{"wall":"right","offset":"0mm","width":"2660mm","depth":"700mm"}
+      "door":{"wall":"bottom","offset":165,"width":980,"hinge":"left","opening":"outward"},
+      "wardrobe":{"wall":"right","offset":0,"width":2660,"depth":700}
     },
     "room:Kitchen":{
       "type":"kitchen",
       "x":[2,3],
       "y":[0,1],
-      "window:1":{"wall":"bottom","offset":"1000mm","width":"2430mm"},
-      "window:2":{"wall":"right","offset":"800mm","width":"1650mm"},
+      "window:1":{"wall":"bottom","offset":1000,"width":2430},
+      "window:2":{"wall":"right","offset":800,"width":1650},
       "opening:1":{
         "note":"The kitchen opens into the living room, so the wide opening between them keeps no landing.",
         "wall":"top",
-        "offset":"800mm",
-        "width":"3150mm",
+        "offset":800,
+        "width":3150,
         "clearance":0
       },
-      "sink:1":{"wall":"bottom","offset":"1105mm","width":"800mm","depth":"650mm"},
-      "cabinet:1":{"wall":"left","offset":"0mm","width":"1960mm","depth":"650mm"},
-      "fridge:1":{"wall":"left","offset":"1960mm","width":"700mm","depth":"650mm"},
-      "oven:1":{"wall":"bottom","offset":"2450mm","width":"750mm","depth":"650mm"},
-      "cabinet:2":{"wall":"bottom","offset":"3200mm","width":"790mm","depth":"650mm"},
-      "cabinet:3":{"wall":"bottom","offset":"1900mm","width":"550mm","depth":"650mm"},
-      "cabinet:4":{"wall":"bottom","offset":"650mm","width":"455mm","depth":"650mm"},
-      "island:1":{"wall":"right","offset":"1750mm","width":"900mm","depth":"1300mm","padding":"1000mm"}
+      "sink":{"wall":"bottom","offset":1105,"width":800,"depth":650},
+      "cabinet:1":{"wall":"left","offset":0,"width":1960,"depth":650},
+      "fridge":{"wall":"left","offset":1960,"width":700,"depth":650},
+      "oven":{"wall":"bottom","offset":2450,"width":750,"depth":650},
+      "cabinet:2":{"wall":"bottom","offset":3200,"width":790,"depth":650},
+      "cabinet:3":{"wall":"bottom","offset":1900,"width":550,"depth":650},
+      "cabinet:4":{"wall":"bottom","offset":650,"width":455,"depth":650},
+      "island":{"wall":"right","offset":1750,"width":900,"depth":1300,"padding":1000}
     },
     "room:Living":{
       "type":"living",
       "x":[1,3],
       "y":[1,2],
-      "opening:1":{"wall":"bottom","offset":"0mm","width":"1080mm"},
-      "window:1":{"wall":"right","offset":"450mm","width":"2000mm"},
-      "table:1":{"wall":"right","offset":"1100mm","width":"1600mm","depth":"800mm","chairs":["front","start"]},
-      "sofa:1":{"wall":"bottom","offset":"1100mm","width":"2000mm","depth":"900mm"},
-      "tv_stand:1":{"wall":"top","offset":"1150mm","width":"1950mm","depth":"450mm"}
+      "opening:1":{"wall":"bottom","offset":0,"width":1080},
+      "window":{"wall":"right","offset":450,"width":2000},
+      "table":{"wall":"right","offset":1100,"width":1600,"depth":800,"chairs":["front","start"]},
+      "sofa":{"wall":"bottom","offset":1100,"width":2000,"depth":900},
+      "tv_stand":{"wall":"top","offset":1150,"width":1950,"depth":450}
     },
     "room:Bedroom1":{
       "type":"bedroom",
       "x":[0,2],
       "y":[2,3],
-      "door:1":{"wall":"bottom","offset":"2200mm","width":"970mm","hinge":"left"},
-      "window:1":{"wall":"top","offset":"1400mm","width":"1850mm","curtains":true},
-      "bed:1":{"wall":"left","offset":"600mm","width":"1600mm","depth":"2040mm","nightstands":"both"},
-      "wardrobe:1":{"wall":"right","offset":"0mm","width":"2800mm","depth":"600mm"}
+      "door":{"wall":"bottom","offset":2200,"width":970,"hinge":"left"},
+      "window":{"wall":"top","offset":1400,"width":1850,"curtains":true},
+      "bed":{"wall":"left","offset":600,"width":1600,"depth":2040,"nightstands":"both"},
+      "wardrobe":{"wall":"right","offset":0,"width":2800,"depth":600}
     },
     "room:Bedroom2":{
       "type":"bedroom",
       "x":[2,3],
       "y":[2,3],
-      "door:1":{"wall":"bottom","offset":"850mm","width":"970mm","hinge":"right"},
-      "window:1":{"wall":"right","offset":"350mm","width":"1850mm","curtains":true},
-      "bed:1":{"wall":"top","offset":"1950mm","width":"1400mm","depth":"2040mm","nightstands":"both"},
-      "wardrobe:1":{"wall":"left","offset":"0mm","width":"2800mm","depth":"600mm"}
+      "door":{"wall":"bottom","offset":850,"width":970,"hinge":"right"},
+      "window":{"wall":"right","offset":350,"width":1850,"curtains":true},
+      "bed":{"wall":"top","offset":1950,"width":1400,"depth":2040,"nightstands":"both"},
+      "wardrobe":{"wall":"left","offset":0,"width":2800,"depth":600}
     }
   }
 }

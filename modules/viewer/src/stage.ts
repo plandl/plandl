@@ -261,6 +261,7 @@ export class PlanStage {
       north: () => this.panel.state().north,
       northAt: (bearing) => this.northAt(bearing),
       setNorth: (north) => this.panel.setNorth(north),
+      fixed: () => this.panel.northFixed(),
       layer: () => (this.toggle.active ? canvas : document.body)
     });
 
@@ -899,6 +900,8 @@ export class PlanStage {
   /** Called after each redraw with the plan drawn and the storey chosen (undefined for all). */
   show(plan: ResolvedPlan, storey?: string): void {
     this.plan = plan;
+    // A plot on the compass fixes north; a plan alone has none of its own.
+    this.panel.fixNorth(plan.plot?.north);
     // The zoom goes on the new SVG; a drawing of other proportions (turned, another storey) fits again.
     const sheet = this.drawing.querySelector(":scope > svg")?.getAttribute("viewBox") ?? "";
     if (sheet !== this.sheet) {

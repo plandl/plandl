@@ -43,12 +43,12 @@ The [PlanDL MCP server](https://plandl.com/mcp) serves the same parts: its `get_
 
 ## The loop
 
-1. Write `house.plandl.json`: `{"version":"1.0","building:House":{...}}`. `npx plandl schema` prints its JSON Schema, for an agent that writes to one.
+1. Write `house.plandl.json`: `{"version":"1.0","plan:House":{...}}`. `npx plandl schema` prints its JSON Schema, for an agent that writes to one.
 2. `npx -y plandl check house.plandl.json` and fix every error, then every warning. Each line reads `file:line:column: error|warning CODE at /json/pointer: message`, in the plan's order, and the message gives the values to change. Exit code `0` means valid.
 3. `npx -y plandl png house.plandl.json` writes `house.png`. The agent opens the image: proportions, door swings, where the furniture went. `--clearances` shades the floor each item needs, the areas the warnings speak of; `--grid-labels numbers` numbers the grid lines that `"x":[..]` and `"y":[..]` refer to, and `--grid` writes the distances between them.
 4. Edit and go back to step 2.
 
-Once a plan is written, the agent changes it with a [JSON Merge Patch](../changes/) instead of writing the whole plan again: only the part of the plan that changes, by the same keys, with `null` for what goes. `npx -y plandl check house.plandl.json --changes patch.json` checks the plan as the patch would leave it, and `npx -y plandl apply house.plandl.json patch.json --write` keeps the change and lists what it added, changed and removed. A grid line added to a written plan is a [named grid line](../language/#named-grid-lines), `"gridline:Core"`, so no index in the plan changes. The core's workflow says both, and `npx plandl spec changes` has the rules. A plot is changed the same way, its spots, paths and gates and the buildings in its file picked by their keys.
+Once a plan is written, the agent changes it with a [JSON Merge Patch](../changes/) instead of writing the whole plan again: only the part of the plan that changes, by the same keys, with `null` for what goes. `npx -y plandl check house.plandl.json --changes patch.json` checks the plan as the patch would leave it, and `npx -y plandl apply house.plandl.json patch.json --write` keeps the change and lists what it added, changed and removed. A grid line added to a written plan is a [named grid line](../language/#named-grid-lines), `"gridline:Core"`, so no index in the plan changes. The core's workflow says both, and `npx plandl spec changes` has the rules. A plot is changed the same way, its buildings, paths and gates and the plans in its file picked by their keys.
 
 `-y` stops `npx` asking before it downloads the package the first time. Nothing else is installed: the `plandl` package needs Node.js 18 or newer, and `png` uses prebuilt [resvg](https://github.com/linebender/resvg) binaries with a bundled font, so images look the same on every machine.
 

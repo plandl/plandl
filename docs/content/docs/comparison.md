@@ -30,16 +30,16 @@ About the same studio in PlanDL:
 ```json
 {
   "version":"1.0",
-  "building:House":{
-    "grid":{"lines_x":["4m"],"lines_y":["3m"]},
-    "default":{"bearing_thickness":"200mm","outer_thickness":"200mm"},
+  "plan:House":{
+    "grid":{"lines_x":[4000],"lines_y":[3000]},
+    "default":{"bearing_thickness":200,"outer_thickness":200},
     "room:Studio":{
       "type":"living",
       "x":[0,1],
       "y":[0,1],
-      "window:1":{"wall":"left","offset":"900mm","width":"1200mm"}
+      "window":{"wall":"left","offset":900,"width":1200}
     },
-    "door:outside-Studio":{"between":["outside","Studio"],"side":"top","at":"center","width":"900mm"}
+    "door:outside-Studio":{"between":["outside","Studio"],"side":"top","at":"center","width":900}
   }
 }
 ```

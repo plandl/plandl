@@ -167,6 +167,13 @@ export interface SunPanel {
   /** Sets north (degrees clockwise from the top of the drawing, any value; kept to a whole 0–359), remembers it for the
    * plan and redraws. */
   setNorth: (degrees: number) => void;
+  /**
+   * Fixes north where a plot says it is (degrees clockwise from the top of the drawing): the land is on the compass, so
+   * north cannot be moved and is not remembered. Undefined frees it again, at the north remembered for the plan.
+   */
+  fixNorth: (degrees: number | undefined) => void;
+  /** Whether a plot fixes north. */
+  northFixed: () => boolean;
   /** Reads the remembered place and the plan's north again, as the panel opens; the caller redraws. */
   restore: () => void;
   /**
@@ -183,6 +190,8 @@ export interface SunPanel {
 export function createSunPanel(changed: (state: SunState) => void, planKey?: string): SunPanel {
   const place = rememberedPlace();
   let north = rememberedNorth(planKey);
+  /** North as the plot fixes it, if it does. */
+  let fixed: number | undefined;
   // The panel opens on the March equinox at 14:00: the sun is high enough to light the floor through windows that face
   // it, in either hemisphere. (Today's date left many plans unlit in winter, when the sun is low.)
   let day = EQUINOX;
@@ -439,6 +448,7 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
     });
   }
   const setNorth = (degrees: number): void => {
+    if (fixed !== undefined) return;
     const whole = Math.round(normalizeDegrees(degrees)) % 360;
     if (whole === north) return;
     north = whole;
@@ -451,7 +461,7 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
     city.value = CITIES.some((entry) => entry.name === saved.city) ? saved.city : CUSTOM;
     latitude.value = String(saved.latitude);
     longitude.value = String(saved.longitude);
-    north = rememberedNorth(planKey);
+    north = fixed ?? rememberedNorth(planKey);
     findLight();
     show();
   };
@@ -486,12 +496,21 @@ export function createSunPanel(changed: (state: SunState) => void, planKey?: str
     day = Math.max(1, Math.min(365, Math.round(view.dayOfYear)));
     minutes = Math.max(0, Math.min(1435, view.minutes));
     timeChosen = true;
-    north = Math.round(normalizeDegrees(view.north)) % 360;
+    north = fixed ?? Math.round(normalizeDegrees(view.north)) % 360;
     findLight();
     update();
   };
 
   findLight();
   show();
-  return { element, state, setNorth, restore, set };
+  const fixNorth = (degrees: number | undefined): void => {
+    const whole = degrees === undefined ? undefined : Math.round(normalizeDegrees(degrees)) % 360;
+    if (whole === fixed) return;
+    fixed = whole;
+    north = fixed ?? rememberedNorth(planKey);
+    northInput.disabled = northNumber.disabled = fixed !== undefined;
+    northLabel.title = fixed !== undefined ? `North is the plot's: "north":${fixed} in its file` : "";
+    update();
+  };
+  return { element, state, setNorth, fixNorth, northFixed: () => fixed !== undefined, restore, set };
 }

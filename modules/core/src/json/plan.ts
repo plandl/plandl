@@ -28,11 +28,11 @@ const error = (code: string, message: string, at = "", line = 1, column = 1): Di
 export function parsePlan(source: string): ParseResult {
   const empty = { definitions: [] };
   if (!/^\s*[{[]/.test(source.replace(/^\uFEFF/, "")) && source.trim() !== "") {
-    return { document: empty, diagnostics: [error("NOT_JSON", `A PlanDL ${SPEC_VERSION} plan is JSON, an object that starts with {: {"version":"${SPEC_VERSION}","building:House":{"grid":{...},"room:Living":{...}}}.`)] };
+    return { document: empty, diagnostics: [error("NOT_JSON", `A PlanDL ${SPEC_VERSION} plan is JSON, an object that starts with {: {"version":"${SPEC_VERSION}","plan:House":{"grid":{...},"room:Living":{...}}}.`)] };
   }
   const read = readJson(source);
   if (read.json === undefined) return { document: empty, diagnostics: read.diagnostics };
-  if (!isObject(read.json)) return { document: empty, diagnostics: [error("NOT_A_PLAN", 'A plan is a JSON object: {"version":"1.0","building:House":{...}}.')] };
+  if (!isObject(read.json)) return { document: empty, diagnostics: [error("NOT_A_PLAN", 'A plan is a JSON object: {"version":"1.0","plan:House":{...}}.')] };
   const json = read.json;
   const own = jsonRules(json);
   const where = (diagnostic: Diagnostic): Diagnostic => {
@@ -120,10 +120,6 @@ export function orientPlan(source: string, quarterTurns: number, mirror = false)
     const wall = typeof record.fields.WALL === "string" ? WALL_SIDE.exec(record.fields.WALL) : null;
     const fresh = objectOf(record, inSpace && wall ? ["WALL"] : []);
     delete fresh.note;
-    if (record.keyword === "BUILDING" && "plan" in fresh) {
-      fresh.building = fresh.plan;
-      delete fresh.plan;
-    }
     const children = Object.entries(object).filter(([key]) => isChild(key) || key === "grid" || key === "default");
     const note = object.note;
     for (const key of Object.keys(object)) delete object[key];
@@ -138,7 +134,7 @@ export function applyPatch(source: string, patch: string): { source?: string; ch
   const change = readJson(patch);
   const diagnostics = [...plan.diagnostics, ...change.diagnostics.map((diagnostic) => ({ ...diagnostic, message: `In the patch: ${diagnostic.message}` }))];
   if (!isObject(plan.json) || !isObject(change.json) || diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
-    if (change.json !== undefined && !isObject(change.json)) diagnostics.push(error("NOT_A_PATCH", 'A patch is a JSON object, the part of the plan that changes: {"building:House":{"room:Living":{"sofa:1":{"width":"2.6m"}}}}. null deletes.'));
+    if (change.json !== undefined && !isObject(change.json)) diagnostics.push(error("NOT_A_PATCH", 'A patch is a JSON object, the part of the plan that changes: {"plan:House":{"room:Living":{"sofa":{"width":2600}}}}. null deletes.'));
     return { changes: [], diagnostics };
   }
   const changed = mergePatch(plan.json, change.json);

@@ -1,19 +1,19 @@
 {
   "version":"1.0",
-  "building:House":{
+  "plan:House":{
     "grid":{
-      "inferred":{"outer_dimensions":["6.7m","4.7m"],"outer_area":"31.49sqm","perimeter":"22.8m"},
-      "lines_x":["6m"],
-      "lines_y":["4m"]
+      "inferred":{"outer_dimensions":[6700,4700],"outer_area":31.49,"perimeter":22800},
+      "lines_x":[6000],
+      "lines_y":[4000]
     },
     "terrace:Patio":{
-      "inferred":{"inner_dimensions":["6.7m","4.7m"],"area":"31.49sqm","access":[]},
+      "inferred":{"inner_dimensions":[6700,4700],"area":31.49,"access":[]},
       "x":[0,1],
       "y":[0,1],
-      "table:1":{"wall":"bottom","offset":"1500mm","padding":"500mm","width":"1600mm","depth":"1000mm"},
-      "cabinet:1":{"wall":"left","offset":"3050mm","padding":"200mm","width":"1200mm","depth":"600mm"},
-      "lounger:1":{"wall":"top","offset":"4300mm","width":"700mm"},
-      "lounger:2":{"wall":"top","offset":"5600mm","width":"700mm"}
+      "table":{"wall":"bottom","offset":1500,"padding":500,"width":1600,"depth":1000},
+      "cabinet":{"wall":"left","offset":3050,"padding":200,"width":1200,"depth":600},
+      "lounger:1":{"wall":"top","offset":4300,"width":700},
+      "lounger:2":{"wall":"top","offset":5600,"width":700}
     }
   }
 }

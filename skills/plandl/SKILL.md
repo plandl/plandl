@@ -68,7 +68,7 @@ node -e 'console.log(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call
 1. List the rooms the brief needs, each with a `type` and a target size.
 2. Write `<name>.plandl.json`, starting with `"version":"1.0"`. Put grid lines wherever a wall starts or stops.
 3. `npx -y plandl@0.11.0 check <name>.plandl.json` and fix what it reports. Each diagnostic gives the line and column,
-   a code, the JSON Pointer of what it is about (`/building:House/room:Bedroom/bed:1`) and the numbers needed to fix
+   a code, the JSON Pointer of what it is about (`/plan:House/room:Bedroom/bed:1`) and the numbers needed to fix
    it; fix errors first, then warnings, then run check again. Repeat until it prints `valid` with no warnings. Exit
    code 0 means valid; 1 means errors (with `--strict`, warnings too).
    If you can look at images and check prints warnings, run `npx -y plandl@0.11.0 png <name>.plandl.json --issues` and open
@@ -87,52 +87,54 @@ node -e 'console.log(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call
 {
   "version":"1.0",
   "note":"A one-bedroom flat. Grid lines at x = 0, 2.4, 3.6, 7.5 m and y = 0, 3, 6 m.",
-  "building:House":{
-    "grid":{"lines_x":["2.4m","3.6m","7.5m"],"lines_y":["3m","6m"]},
+  "plan:House":{
+    "grid":{"lines_x":[2400,3600,7500],"lines_y":[3000,6000]},
     "room:Bathroom":{
       "type":"bathroom",
       "x":[0,1],
       "y":[0,1],
-      "shower:1":{"wall":"top","offset":"0mm","width":"900mm"},
-      "sink:1":{"wall":"top","offset":"1.2m","width":"600mm"},
-      "toilet:1":{"wall":"left","offset":"0.4m","width":"500mm"}
+      "shower":{"wall":"top","offset":0,"width":900},
+      "sink":{"wall":"top","offset":1200,"width":600},
+      "toilet":{"wall":"left","offset":400,"width":500}
     },
     "room:Hall":{"type":"circulation","x":[1,2],"y":[0,1]},
     "room:Bedroom":{
       "type":"bedroom",
       "x":[0,2],
       "y":[1,2],
-      "window:1":{"wall":"left","offset":"0.8m","width":"1.4m"},
-      "bed:1":{"wall":"top","offset":"0.95m","width":"1.6m","nightstands":"both"}
+      "window":{"wall":"left","offset":800,"width":1400},
+      "bed":{"wall":"top","offset":950,"width":1600,"nightstands":"both"}
     },
     "room:Living":{
       "type":"living",
       "x":[2,3],
       "y":[0,1],
       "merge":["Kitchen"],
-      "window:1":{"wall":"right","offset":"0.8m","width":"1.4m"},
-      "sofa:1":{"wall":"bottom","offset":"0.9m","width":"2.2m"}
+      "window":{"wall":"right","offset":800,"width":1400},
+      "sofa":{"wall":"bottom","offset":900,"width":2200}
     },
     "room:Kitchen":{
       "type":"kitchen",
       "x":[2,3],
       "y":[1,2],
-      "window:1":{"wall":"right","offset":"0.8m","width":"1.2m"},
-      "fridge:1":{"wall":"top","offset":"0mm","width":"600mm"},
-      "cabinet:1":{"wall":"top","offset":"600mm","width":"600mm"},
-      "sink:1":{"wall":"top","offset":"1200mm","width":"900mm"},
-      "oven:1":{"wall":"top","offset":"2100mm","width":"600mm"},
-      "cabinet:2":{"wall":"top","offset":"2700mm","width":"600mm"}
+      "window":{"wall":"right","offset":800,"width":1200},
+      "fridge":{"wall":"top","offset":0,"width":600},
+      "cabinet:1":{"wall":"top","offset":600,"width":600},
+      "sink":{"wall":"top","offset":1200,"width":900},
+      "oven":{"wall":"top","offset":2100,"width":600},
+      "cabinet:2":{"wall":"top","offset":2700,"width":600}
     },
-    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"900mm","at":"center"},
-    "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":"800mm","at":"start"},
-    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":"800mm","at":"center"},
-    "opening:Hall-Living":{"between":["Hall","Living"],"width":"900mm","at":"end"}
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":900,"at":"center"},
+    "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":800,"at":"start"},
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"at":"center"},
+    "opening:Hall-Living":{"between":["Hall","Living"],"width":900,"at":"end"}
   }
 }
 ```
 
-Every key that holds a part is `kind:Name`: `building:House`, `room:Kitchen`, `sink:1`. `"x"` and `"y"` are grid-line
+Every key that holds a part is `kind:Name`: `plan:House`, `room:Kitchen`, `window:2`. The only one of its kind in its
+object may be keyed by the kind alone, `"sink"`, `"bed"`; spaces keep their names, and a `mirror`, `opening`, `fence`
+or `group` is always named (`"mirror:1"`). A bare key takes no options. `"x"` and `"y"` are grid-line
 indices (x runs right, y runs up the drawing). A window or a piece of furniture inside a room is on one of its walls,
 `"wall":"top"`, and `"offset"` runs along that wall's inner face from its lowest x or y end (the inside corner). A door
 `"between":["A","B"]` lets the compiler place it on the wall the two spaces share; `"outside"` is outside the building.
@@ -152,14 +154,14 @@ npx -y plandl@0.11.0 infer plan.plandl.json --write  # write computed sizes, are
 npx -y plandl@0.11.0 apply plan.plandl.json patch.json --write # apply a JSON Merge Patch
 npx -y plandl@0.11.0 check plan.plandl.json --changes patch.json  # check a change before keeping it
 npx -y plandl@0.11.0 publish plan.plandl.json        # store on plandl.com, print the editor link (see below)
-npx -y plandl@0.11.0 hash house.plandl.json          # a plan's hash, for a spot's "hash" in a plot
+npx -y plandl@0.11.0 hash house.plandl.json          # a plan's hash, for a building's "hash" in a plot
 ```
 
 To change a plan that is already written, write a JSON Merge Patch (RFC 7386), not the whole plan again: the part of
-the plan that changes, with `null` for what goes (`spec changes`). `{"building:House":{"room:Living":{"sofa:1":null,
-"armchair:1":{"wall":"left","offset":"200mm","width":"800mm"}}}}` takes the sofa out and puts an armchair in;
+the plan that changes, with `null` for what goes (`spec changes`). `{"plan:House":{"room:Living":{"sofa":null,
+"armchair":{"wall":"left","offset":200,"width":800}}}}` takes the sofa out and puts an armchair in;
 `apply` lists what it added, changed and removed. A patch replaces a list whole, so a grid line goes in as a
-`"gridline:Name":{"x":"+1.2m","from":2}`, which renumbers nothing, not in `lines_x`. Options (`spec options`) keep a
+`"gridline:Name":{"x":1200,"from":2}`, which renumbers nothing, not in `lines_x`. Options (`spec options`) keep a
 plan's variants in one file, and a plot (below) holds the land round a house.
 
 ## Sharing a plan
@@ -173,28 +175,28 @@ publishing the same file again gives the same link, and every edit gives a new o
 `publish` runs check first and refuses a plan with errors (warnings are fine). If plandl.com refuses the plan
 (HTTP 422, usually because it reads an older PlanDL than the CLI), tell the user its message; it exits 1.
 
-A plan holds buildings (`building:House`: rooms, terraces, balconies, porches) and the land round them, a
-`plot:Lot` with `"points":[["0m","0m"],["20m","0m"],["20m","16m"],["0m","16m"]]` in metres from its bottom left and no
-grid. A building stands on a spot of the plot, `"spot:House":{"building":"House","at":["5m","4m"]}` (with
-`"rotate":90` or `"mirror":true` if it must turn), and takes the house's size and front door; a spot placed
-`"from":"House.top_left"` moves with it. A spot can also name a house in a file of its own by `"hash"` (what
-`plandl hash` prints for it): keep that file in the plot's folder or below, where `check` finds it, and update the hash
-when you edit the house. Read `spec gardens` and `spec sites` before writing a plot.
+A file holds a plan (`plan:House`: rooms, terraces, balconies, porches), or the land round its buildings, a
+`plot:Lot` with `"points":[[0,0],[20000,0],[20000,16000],[0,16000]]` in millimetres from its bottom left and no
+grid, with the plans its buildings are built to. A building stands on the plot, built to a plan of the file,
+`"building:Home":{"plan":"House","at":[5000,4000]}` (with `"rotate":90` or `"mirror":true` if it must turn), and
+takes the plan's size and front door; a building placed `"from":"Home.top_left"` moves with it. A building can also
+name a plan in a file of its own by `"hash"` (what `plandl hash` prints for it): keep that file in the plot's folder
+or below, where `check` finds it, and update the hash when you edit the house. Read `spec gardens` and `spec sites` before writing a plot.
 
 Multi-storey houses put their rooms in `"storey:Ground":{...}` and `"storey:Upper":{...}` and climb by a
 `"stair:Stair":{"x":[1,2],"y":[2,3],"up":"top"}`; `png` draws the storeys side by side, or one with `--storey`. A
-`"roof:1"` in a storey sets its roof in 3D (`"type":"hip|gable|shed|flat"`, `"pitch"`, `"overhang"`, `"down"`,
-`"gables":["Living.right"]`); without one it is hipped at 35°. `"roof:1":{"over":"Terrace"}` roofs a terrace on posts
+`"roof"` in a storey sets its roof in 3D (`"type":"hip|gable|shed|flat"`, `"pitch"`, `"overhang"`, `"down"`,
+`"gables":["Living.right"]`); without one it is hipped at 35°. `"roof":{"over":"Terrace"}` roofs a terrace on posts
 (a veranda: a lean-to falling away from the house unless its `"type"` is `flat`, `hip` or `gable`); keep doors and
 furniture clear of its posts; a column on an open edge replaces them. To put a terrace under the house's own roof
-instead, list it in the storey's roof: `"covers":["Terrace"]`. A `"column:1":{"x":1,"y":2}` (`"width"`,
-`"shape":"round"`) stands where two grid lines cross, at least one of them bearing (`"bearing:1":{"x":[2]}`), and is as
+instead, list it in the storey's roof: `"covers":["Terrace"]`. A `"column":{"x":1,"y":2}` (`"width"`,
+`"shape":"round"`) stands where two grid lines cross, at least one of them bearing (`"bearing":{"x":[2]}`), and is as
 solid as a wall. The sections (`npx -y plandl@0.11.0 spec <section>`) cover storeys and stairs (a basement is a storey
 with `"basement":true`, written first; its windows get window wells), `"merge"` (L-shaped rooms), garages (a room of
 `"type":"garage"` with a door of `"type":"sectional|roller|tilt"`), saunas (`"type":"sauna"` with a `bench`, in two
 tiers there, 1050mm deep (`"tiers":1|2|3`), and a `heater`, its door opening outward), plots (a fence edge open to the
-road, `"fence:1":{"edge":1,"type":"open","beyond":"road"}`, a `gate` and a `"path:1":{"from":"Gate","to":"House"}`
-routed to the door, a carport and a pool, a `"tree:1":{"at":["2m","9m"]}`, a `bush` and `flowers` along
+road, `"fence:1":{"edge":1,"type":"open","beyond":"road"}`, a `gate` and a `"path":{"from":"Gate","to":"Home"}`
+routed to the door, a carport and a pool, a `"tree":{"at":[2000,9000]}`, a `bush` and `flowers` along
 `"wall":"edge3"`, a path's or a building's side, a `barbecue` 3m from every building), round and oval tables
 (`"shape":"round|oval"`), coffee tables (a table of `"type":"coffee"`, 420mm high, no chairs, 300-450mm in front of
 the sofa), vanity desks for make-up (a desk of `"type":"vanity"`, 450mm deep, with its own oval mirror and a chair:

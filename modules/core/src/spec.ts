@@ -127,7 +127,12 @@ let PARAMETERS: Set<string> | undefined;
  */
 function jsonTerms(text: string): string {
   PARAMETERS ??= new Set(parameterNames());
-  const value = (word: string): string => (word === "TRUE" || word === "FALSE" || /^\d+$/.test(word) ? lower(word) : /^[A-Z][A-Z_]*$/.test(word) ? `"${lower(word)}"` : `"${word}"`);
+  // A length is a number of millimetres: 900mm is 900, 1.2m 1200.
+  const length = (word: string): string | undefined => {
+    const match = /^(\d+(?:\.\d+)?)(mm|cm|m)$/.exec(word);
+    return match ? String(Number((Number(match[1]) * { mm: 1, cm: 10, m: 1000 }[match[2] as "mm" | "cm" | "m"]).toFixed(3))) : undefined;
+  };
+  const value = (word: string): string => (word === "TRUE" || word === "FALSE" || /^\d+$/.test(word) ? lower(word) : length(word) ?? (/^[A-Z][A-Z_]*$/.test(word) ? `"${lower(word)}"` : `"${word}"`));
   return text
     .replace(/\b([A-Z][A-Z_]*)=(\[[^\]]*\]|[A-Za-z0-9_.]+)?/g, (whole, key: string, given?: string) => {
       if (!PARAMETERS!.has(key)) return whole;
@@ -199,20 +204,23 @@ ${ADDONS_REF}`;
 
 const LANGUAGE = {
   version: `VERSION
-- A plan is a JSON file named <name>.plandl.json: one object, its "version" first, then its building under the key
-  "building:<name>":
-    {"version":"${SPEC_VERSION}","building:House":{"grid":{"lines_x":["7m"],"lines_y":["4m"]},"room:Living":{"x":[0,1],"y":[0,1]}}}
+- A plan is a JSON file named <name>.plandl.json: one object, its "version" first, then the plan under the key
+  "plan:<name>":
+    {"version":"${SPEC_VERSION}","plan:House":{"grid":{"lines_x":[7000],"lines_y":[4000]},"room:Living":{"x":[0,1],"y":[0,1]}}}
 - "version" is the version of this specification the plan is written against. This compiler reads PlanDL
   ${SUPPORTED_VERSIONS.join(", ")}. A newer or unknown version is an error (UNSUPPORTED_VERSION), and so is a malformed one
   (INVALID_VERSION: write MAJOR.MINOR, such as "${SPEC_VERSION}"). A plan without "version" is read as ${SPEC_VERSION}, with a warning.
-- A plan holds one building: a second "building:" key is an error.`,
+- A file holds one plan: a second "plan:" key is an error.`,
 
   lexical: `KEYS, NESTING AND VALUES
 - Every object of a plan is under a key "kind:name": "room:Kitchen", "door:Hall-Bath", "window:1". The kind says what
-  it is, lowercase; the name tells it from the others. What a building has once is under its kind alone: "grid",
-  "default". A key written twice in one object is an error (DUPLICATE_KEY): JSON would keep only one of them.
-- An object holds its parameters, lowercase keys with values ("width":"900mm"), and its parts, each under its own key.
-  Nesting says what belongs to what: the building holds its grid, its spaces and the doors and openings between
+  it is, lowercase; the name tells it from the others. What a plan has once is under its kind alone: "grid",
+  "default". So may the only object of a kind in the object that holds it: "bed" for a room's one bed, "bed:1" and
+  "bed:2" for two. Spaces and storeys keep their names, and a mirror or opening is always named ("mirror:1"), its
+  word being a parameter too. A key written twice in one object is an error (DUPLICATE_KEY): JSON would keep only
+  one of them.
+- An object holds its parameters, lowercase keys with values ("width":900), and its parts, each under its own key.
+  Nesting says what belongs to what: the plan holds its grid, its spaces and the doors and openings between
   them; a space (a room, terrace, stair or void) holds what is on its walls: its windows, its own doors and openings,
   and its furniture. Nothing else names the room or storey it is in. A parameter or part a kind does not take, or a
   value of the wrong type, is an error (SCHEMA) that lists what the object takes.
@@ -220,10 +228,11 @@ const LANGUAGE = {
   or _, then letters, digits, _ and -, every - followed by a letter, digit or _ (MainBedroom, Bed-2, En-suite). Names
   are case-sensitive. Other objects need a name only unique in the object that holds them: number them ("window:1",
   "window:2") or name a door by its two spaces ("door:Hall-Bath").
-- Lengths are strings with a unit, mm, cm or m: "900mm", "90cm", "0.9m"; a plain number is millimetres. Areas are
-  strings in sqm ("12sqm"). Grid indices, counts and degrees are numbers. A choice is a lowercase word ("bottom",
+- Every length is a number of millimetres, with no unit: "width":900, "offset":2300. A length written as a string,
+  "900mm", is an error (LENGTH_AS_STRING). Areas, which only plandl infer writes, are numbers of square metres
+  ("area":12.25). Grid indices, counts and degrees are numbers too. A choice is a lowercase word ("bottom",
   "sliding"), yes is true, and several values are a list (["front","end"]).
-- A leading + or - is allowed only in the grid's "lines_x" and "lines_y" and in a gridline's "x" or "y".
+- A length is negative only where it is measured back, towards lower x or y, as a gridline's "x" or "y" may be.
 - "note":"text" may go on any object: a comment, kept with what it is about.
 - "inferred":{...} on an object holds what the compiler computes for it, which plandl infer writes and check holds
   the plan to (see INFERENCE). Leave it out of a new plan.
@@ -232,14 +241,14 @@ const LANGUAGE = {
 
   definitions: `EVERY OBJECT
 "key"? may be left out; a|b is a choice; side is "top", "bottom", "left", "right" or "diagonal"; i a grid index.
-In the building, once:
+In the plan, once:
 "grid":{"lines_x":[length,...],"lines_y":[length,...]}
 "default":{"inner_thickness"?:length,"bearing_thickness"?:length,"outer_thickness"?:length}
-In the building:
+In the plan:
 "gridline:<name>":{"x"|"y":length,"from"?:i|name}
 "bearing:<n>":{"x"?:[i,...],"y"?:[i,...]}
 "storey:<name>":{"label"?:text,"height"?:length, and its spaces, doors, openings and columns}
-In the building, or with storeys in a storey:
+In the plan, or with storeys in a storey:
 "room:<name>":{"x":[i,i],"y":[i,i],"type"?:type,"label"?:text,"merge"?:[name,...],"half"?:"bottom_left|bottom_right|top_left|top_right","overhang"?:true}
 "terrace:<name>":{"x":[i,i],"y":[i,i],"label"?:text,"merge"?:[name,...]}
 "stair:<name>":{"x":[i,i],"y":[i,i],"up":side,"shape"?:"straight|l|u|c","turn"?:"left|right","winders"?:true,"width"?:length,"label"?:text}
@@ -265,26 +274,24 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 "bench:<n>" ... "tiers"?:1|2|3`,
 
   gridRooms: `GRID AND ROOMS
-- "grid" is the building's one grid. There is always a grid line at 0; "lines_x" and "lines_y" list the lines after it.
-- Each line is absolute ("3m"), "+3m" from the previous line, or "-3m" back from the next line.
-- These are equivalent: ["3m","6m","9m","12m"], ["+3m","+3m","+3m","+3m"], ["3m","+3m","-3m","12m"]. Each gives lines at
-  0, 3, 6, 9 and 12m. A - line needs a next line that is absolute or another - line. Lines must strictly increase, so
-  0 is never listed.
+- "grid" is the plan's one grid. There is always a grid line at 0; "lines_x" and "lines_y" list the lines after it,
+  each its distance from line 0 in mm: [3000,6000,9000,12000] gives lines at 0, 3, 6, 9 and 12m. Lines must be above 0
+  and strictly increase (GRID_LINE_ORDER), so 0 is never listed. A line measured from another is a gridline.
 - Every line should be the edge of some room, terrace, stair or void; check warns about one that is not.
-- A gridline adds one more line without renumbering the grid's: "gridline:Core":{"x":"-1.2m","from":2} is an x line
+- A gridline adds one more line without renumbering the grid's: "gridline:Core":{"x":-1200,"from":2} is an x line
   1.2m before x line 2. "x" gives a line across x (upright on the drawing), "y" a level one. The length is measured
-  from "from", + (or no sign) towards higher x or y, - towards lower; "from" is one of the grid's lines on that axis by
-  its index, or another gridline's name, and without "from" it is line 0, so "x":"10m" is at 10m and "x":"-1.5m"
+  from "from", positive towards higher x or y, negative towards lower; "from" is one of the grid's lines on that axis by
+  its index, or another gridline's name, and without "from" it is line 0, so "x":10000 is at 10m and "x":-1500
   before line 0.
 - A gridline takes no index: the grid's lines keep theirs, and "x", "y", a bearing line, a column and "from" name it
   where they would write an index, "x":[1,"Core"]. Adding a line to a finished plan is one gridline, with nothing else
   renumbered:
-    "grid":{"lines_x":["4m","7m"],"lines_y":["3m","6m"]},
-    "gridline:Core":{"x":"-1.2m","from":2},
+    "grid":{"lines_x":[4000,7000],"lines_y":[3000,6000]},
+    "gridline:Core":{"x":-1200,"from":2},
     "room:Pantry":{"x":[1,"Core"],"y":[0,1]},
     "room:Closet":{"x":["Core",2],"y":[0,1]}
-- A gridline's name is unique among gridlines. One on the spot of another line, "from" a line on the other axis, or
-  measured from itself through other gridlines, is an error. Gridlines are the building's, never a storey's.
+- A gridline's name is unique among gridlines. One where another line is, "from" a line on the other axis, or
+  measured from itself through other gridlines, is an error. Gridlines are the plan's, never a storey's.
 - A space's "x" and "y" are grid-line index ranges. Walls lie only on grid lines. x runs to the right and y runs up the
   drawing, so a room's top side is at its high y and its right side at its high x.
 - Add a grid line wherever a wall should start or stop. A room can span several cells. A coarse grid forces every
@@ -298,7 +305,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - "label":"text" on a room, terrace, stair, void or storey is the text drawn on the plan instead of the name, and
   plandl check shows it beside the name: Main bedroom (MainBedroom). References always use the name:
     "room:MainBedroom":{"label":"Main bedroom","type":"bedroom","x":[0,2],"y":[0,1]},
-    "door:Hall-MainBedroom":{"between":["Hall","MainBedroom"],"width":"800mm"}
+    "door:Hall-MainBedroom":{"between":["Hall","MainBedroom"],"width":800}
 - A merge member's label is not drawn, only the compound's (the member still shows it in plandl check).
 - A name with a space or other text in it ("room:Main bedroom") still works, but check warns about it: write a bare
   name and a label.`,
@@ -306,7 +313,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   merge: `COMPOUND SPACES (MERGE)
 - Each member of a compound is its own non-overlapping rectangle. The parent lists its members in "merge", and the
   walls between members are omitted. An L-shaped living room:
-    "grid":{"lines_x":["3m","5m"],"lines_y":["3m","4.5m"]},
+    "grid":{"lines_x":[3000,5000],"lines_y":[3000,4500]},
     "room:Nook":{"x":[1,2],"y":[1,2]},
     "room:Living":{"type":"living","x":[0,2],"y":[0,1],"merge":["Nook"]}
 - Never draw the parent as a bounding box around its members: that is ROOM_OVERLAP.
@@ -333,10 +340,10 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - "half" is for rooms only: not for terraces, stairs or voids.`,
 
   storeys: `STOREYS AND STAIRS
-- A building without storeys is one storey. For several floors, write each as "storey:Ground":{"height":"3m",...} in
-  the building, lowest first. Its rooms, terraces, stairs, voids, columns, and the doors and openings between them, go
+- A plan without storeys is one storey. For several floors, write each as "storey:Ground":{"height":3000,...} in
+  the plan, lowest first. Its rooms, terraces, stairs, voids, columns, and the doors and openings between them, go
   in it; then every space and its furniture, windows and doors are on that storey. The grid, gridlines, "default" and
-  bearing lines stay in the building and apply to every storey. With storeys, every space is in one.
+  bearing lines stay in the plan and apply to every storey. With storeys, every space is in one.
 - All storeys share the one grid: "x" and "y" name the same place on every floor, so walls line up between floors.
 - "height" is the floor-to-floor height (default ${DEFAULT_STOREY_HEIGHT / 1000}m).
 - Names are unique across all storeys, so "between" never needs a storey. A door or opening between two spaces goes in
@@ -365,8 +372,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - "turn" is the way you turn between the flights, so each flight lies on that side of the one before.
 - Each turn of an L, U or C is a flat landing, or "winders":true for winder steps: three per quarter turn.
 - The stair keeps its name on both storeys. Connect it in each storey: at its foot on the lower storey and at its head
-  on the upper one, for example "opening:Hall-Stair":{"between":["Hall","Stair"],"width":"1m","at":"end"} in the lower
-  storey and "opening:Landing-Stair":{"between":["Landing","Stair"],"width":"1m"} in the upper one. Put each opening in
+  on the upper one, for example "opening:Hall-Stair":{"between":["Hall","Stair"],"width":1000,"at":"end"} in the lower
+  storey and "opening:Landing-Stair":{"between":["Landing","Stair"],"width":1000} in the upper one. Put each opening in
   the wall across the end of the flight, facing along it. An opening in the wall along a flight's side reaches the
   foot or head only with its middle within one tread of the first or last step: further along it opens onto steps
   above the floor, or a drop below.
@@ -384,10 +391,10 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - A room with "type":"sauna" is a sauna, with a bench and a heater (a sauna heater) inside:
     "room:Sauna":{
       "type":"sauna","x":[2,3],"y":[1,2],
-      "bench:1":{"wall":"right","offset":"0mm","width":"2m"},
-      "heater:1":{"wall":"right","offset":"2.15m","padding":"100mm","width":"450mm"}
+      "bench":{"wall":"right","offset":0,"width":2000},
+      "heater":{"wall":"right","offset":2150,"padding":100,"width":450}
     },
-    "door:Sauna-Washroom":{"between":["Sauna","Washroom"],"width":"700mm"}
+    "door:Sauna-Washroom":{"between":["Sauna","Washroom"],"width":700}
   Its bench has two tiers, ${defaultDepth("BENCH", 2)}mm deep (see FURNITURE). A sauna door opens outward, so list the sauna first
   in "between".`,
 
@@ -404,15 +411,15 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   defaults.
 - "inner_thickness" <= "bearing_thickness" <= "outer_thickness", whether written or default (INVALID_THICKNESS_ORDER).
   A plan with thin outer walls lowers "bearing_thickness" too, even with no bearing lines.
-- "bearing:1":{"x":[1],"y":[0,2]} marks whole grid lines as bearing: x lines upright on the drawing, y lines level.
+- "bearing":{"x":[1],"y":[0,2]} marks whole grid lines as bearing: x lines upright on the drawing, y lines level.
 - A column stands where x line "x" crosses y line "y", from floor to ceiling, and carries a bearing line: at least
   one of the two must be in a bearing (COLUMN_NOT_ON_BEARING_LINE). It is "width" along x by "depth" along y:
   ${COLUMN_SIZE}mm square unless written, "depth" being "width"; "shape":"round" is "width" across and takes no "depth". One
   column to a crossing. It suits an open room over a bearing line with no wall on it:
-    "grid":{"lines_x":["4m","8m"],"lines_y":["3m","6m"]},
-    "bearing:1":{"x":[1]},
+    "grid":{"lines_x":[4000,8000],"lines_y":[3000,6000]},
+    "bearing":{"x":[1]},
     "room:Living":{"type":"living","x":[0,2],"y":[0,2]},
-    "column:1":{"x":1,"y":1}
+    "column":{"x":1,"y":1}
 - A column stands as the walls do, on each axis by itself. On an outer edge (an outer wall, also one towards a
   terrace, or the open side of a terrace) its outer face lines up with the outer wall's outer face, whatever its size;
   at an outside corner both faces do. On any other line it is centred, as an inner wall is. Where a line is an outer
@@ -441,24 +448,24 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   on the storey it rises to goes in that storey, with "wall":"Stair.right".
 - "offset" runs along the inner face of that wall from its lowest x or y end, which is the inside corner, not the grid
   line. With 100mm inner walls, a room between grid lines x=0 and x=4m has its inner faces at 50mm and 3950mm, so its
-  top and bottom walls are 3.9m long and "offset":"0mm" is at 50mm. The usable length of each wall is the room's
+  top and bottom walls are 3.9m long and "offset":0 is at 50mm. The usable length of each wall is the room's
   "inner_dimensions".
 - Things on perpendicular walls meet in the corner: in a kitchen, a cabinet at offset 0 on its bottom wall and a fridge
   at offset 0 on its left wall overlap unless one starts beyond the other's depth.`,
 
   doors: `DOORS, OPENINGS, AND WINDOWS
-- A door between two spaces is the building's (or its storey's), written once and named by the two:
-  "door:Hall-Bed1":{"between":["Hall","Bed1"],"width":"800mm"}. The compiler finds the wall Hall and Bed1 share,
+- A door between two spaces is the plan's (or its storey's), written once and named by the two:
+  "door:Hall-Bed1":{"between":["Hall","Bed1"],"width":800}. The compiler finds the wall Hall and Bed1 share,
   places the door "at":"start" (the default: 100mm from the corner at the low x or y end of the shared stretch),
   "center" or "end", hinges it on the corner side, and swings it into the second space (Bed1). List the hall first so
   doors open into rooms. Written in a room it is an error (DOOR_IN_ROOM), which says where it goes.
-- "outside" names the exterior: "door:outside-Hall":{"between":["outside","Hall"],"width":"900mm"} is an entrance
+- "outside" names the exterior: "door:outside-Hall":{"between":["outside","Hall"],"width":900} is an entrance
   that swings into Hall.
 - When the two spaces share more than one wall (always true for "outside"), "side" picks the side of the space the
   door opens into: "side":"bottom". Without it the longest shared stretch is used.
-- "opening:Kitchen-Dining":{"between":["Kitchen","Dining"],"width":"1.2m"} is a doorless opening on the shared wall.
-- A door can also be written in a space, on its wall, like a window: "door:1":{"wall":"bottom","offset":"300mm",
-  "width":"900mm"} in Hall. There "hinge" is "left" or "right" as seen from inside the space, and "opening" is
+- "opening:Kitchen-Dining":{"between":["Kitchen","Dining"],"width":1200} is a doorless opening on the shared wall.
+- A door can also be written in a space, on its wall, like a window: "door":{"wall":"bottom","offset":300,
+  "width":900} in Hall. There "hinge" is "left" or "right" as seen from inside the space, and "opening" is
   "inward" (the default) or "outward" for that space: an inward door on Hall's right wall swings into Hall. A door in
   an inner wall belongs to both rooms: write it in one of them, never in both.
 - A door's "width" is the structural opening in the wall. A ${DOOR_FRAME}mm frame (jamb) stands on each side of it, so the
@@ -474,8 +481,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   with more free wall. "opening" on a sliding door is the side of the wall its leaf hangs on, "inward" (the default)
   for the space it is written in, or the second of "between"; a pocket door takes no "opening". "leaves":2 slides
   half the door each way, with no "slide":
-    "door:Hall-Pantry":{"between":["Hall","Pantry"],"width":"800mm","type":"pocket","slide":"end"},
-    "door:Hall-Living":{"between":["Hall","Living"],"width":"1.6m","at":"center","type":"sliding","leaves":2}
+    "door:Hall-Pantry":{"between":["Hall","Pantry"],"width":800,"type":"pocket","slide":"end"},
+    "door:Hall-Living":{"between":["Hall","Living"],"width":1600,"at":"center","type":"sliding","leaves":2}
 - Doors and openings are what connect rooms. Windows go in outer walls: walls to "outside" or to a terrace.
 - "glass":true on a door makes its leaves glass, a frame round a pane: an inner door, an entrance, a patio door, of
   any type. In an outer wall it lets in daylight, so it serves a room as a window does.
@@ -485,8 +492,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   over it when the window is "tall":"ceiling". Write both, each with its own "offset" and "width". The door may be
   glass or solid, hinged, a pair or sliding (its leaf runs along the glass beside it), and a window may hold several.
   In Hall:
-    "window:1":{"wall":"bottom","offset":"400mm","width":"2.4m","tall":"ceiling"},
-    "door:1":{"wall":"bottom","offset":"1.1m","width":"1m","glass":true}
+    "window":{"wall":"bottom","offset":400,"width":2400,"tall":"ceiling"},
+    "door":{"wall":"bottom","offset":1100,"width":1000,"glass":true}
 - Above the first storey, a tall window or a door with no floor outside it has a guard across it outside (a Juliet
   balcony: a door with "leaves":2 and "glass":true). Such a door is no way in or out. With a terrace outside it, it
   leads onto a balcony.
@@ -494,12 +501,12 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   draw, but connect nothing; write a door with "glass":true instead, and a window round it for "curtains".
 - "curtains":true on a window hangs curtains in front of it. They take ${CURTAIN_DEPTH}mm from the inner wall face and run
   ${CURTAIN_STACK}mm past each side of the window (as far as the wall goes).
-- "clearance" on a door, opening or window sets the depth of the floor kept free in front of it ("0mm" for none);
+- "clearance" on a door, opening or window sets the depth of the floor kept free in front of it (0 for none);
   ${GUIDE_REF} gives the standard clearances.`,
 
   furniture: `FURNITURE
 - Furniture kinds: ${words(MAIN_FURNITURE)}.
-- A piece is written in its room, numbered: "sofa:1":{"wall":"left","offset":"200mm","width":"2.2m"}. "padding" is the
+- A piece is written in its room: "sofa":{"wall":"left","offset":200,"width":2200}. "padding" is the
   gap from the inner wall face. "width" runs along the wall and "depth" extends into the room.
 - "depth" is optional: each kind has a standard depth, listed in ${GUIDE_REF}. Furniture must fit on one wall
   segment and inside the room.
@@ -508,7 +515,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   room's wall gives way to an open kitchen, it is several segments; a piece placed on one may run on past its end,
   across the step, again only on the compound's floor. "offset" and "padding" then count on the segment it starts on.
 - Start is the end of a piece at the low x or y end of its wall, end the other one.
-- "clearance" sets the depth of the floor the piece keeps free round it ("0mm" for none); without it the piece keeps
+- "clearance" sets the depth of the floor the piece keeps free round it (0 for none); without it the piece keeps
   its kind's standard clearance, from ${GUIDE_REF}.
 - A bed's "nightstands" puts a ${NIGHTSTAND_WIDTH}mm wide, ${NIGHTSTAND_DEPTH}mm deep nightstand beside the headboard at "start", "end" or
   "both". The nightstands are part of the bed: "width" and "offset" are the bed's, the nightstands stand on the wall
@@ -519,7 +526,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - A table's "chairs" lists the sides chairs stand on: "front" (away from the wall), "back" (toward it), "start",
   "end"; [] for none. Without it, chairs stand on the front and back, one per ${TABLE_CHAIR_SPACING}mm of width, and at both ends of
   a table at least ${TABLE_END_CHAIR_DEPTH}mm deep. Leave "back" out to stand a table against its wall; in Kitchen:
-    "table:1":{"wall":"top","offset":"1.2m","width":"1.2m","chairs":["front","start","end"]}
+    "table":{"wall":"top","offset":1200,"width":1200,"chairs":["front","start","end"]}
 - "shape":"round" is a round top "width" across; "depth" is "width", and a different "depth" is an error.
   "shape":"oval" is a stadium "width" long and "depth" deep (default ${OVAL_TABLE_DEPTH}mm): two semicircles "depth" across
   joined by straight sides. "width" must be longer than "depth", so an oval runs along its wall. Chairs face the
@@ -527,36 +534,36 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   one at each end of an oval (an oval always seats an even number). Each side is the quarter of the edge facing that
   way, with an oval's straight side, so "chairs" works as for a rectangle and spreads the chairs evenly over the sides
   it names; in Nook:
-    "table:1":{"wall":"bottom","offset":"1.7m","width":"900mm","shape":"round","chairs":["front","start","end"]}
+    "table":{"wall":"bottom","offset":1700,"width":900,"shape":"round","chairs":["front","start","end"]}
 - A table with "type":"coffee" is a coffee table, a low one for a sofa: ${COFFEE_TABLE_HEIGHT}mm high where other tables are
   ${FURNITURE_HEIGHTS.TABLE}mm, and without chairs, so "chairs" naming a side is an error. "depth", unless written, is ${COFFEE_TABLE.depth}mm, for
   an oval too, and "width" for a round one. "width" is about two-thirds of the sofa's: 900-1400mm, round 700-1000mm
   across, oval 1100-1800mm. Place it from the sofa's wall, "padding" the sofa's "padding" and "depth" and 300-450mm
   more; in Living:
-    "sofa:1":{"wall":"top","offset":"1m","width":"2.2m"},
-    "table:1":{"wall":"top","offset":"1.4m","padding":"1.3m","width":"1.4m","type":"coffee"}
+    "sofa":{"wall":"top","offset":1000,"width":2200},
+    "table":{"wall":"top","offset":1400,"padding":1300,"width":1400,"type":"coffee"}
 - A desk with "type":"vanity" is a vanity desk (a make-up desk, a dressing table), for a bedroom or a dressing room:
   one object for the desk, the mirror on it and its chair. "width" is 800-1200mm, "depth", unless written,
   ${VANITY_DESK.depth}mm. Its oval mirror stands in the middle of its back, facing the chair, ${VANITY_DESK.mirror.width}mm wide (at most
   ${VANITY_DESK.mirror.share * 100}% of "width") and ${VANITY_DESK.mirror.bottom} to ${VANITY_DESK.mirror.top}mm up, so write no mirror for it. A bathroom vanity is a sink, with a
   cabinet round it if wanted. In Bedroom:
-    "desk:1":{"wall":"top","offset":"3.2m","width":"1m","type":"vanity"}
+    "desk":{"wall":"top","offset":3200,"width":1000,"type":"vanity"}
 - An island is a kitchen island standing free of its wall (give it "padding"). "stools":"front" or "back" puts
   counter stools along that long side: front away from its wall, back toward it, one per ${ISLAND_STOOL_SPACING}mm of width, or
   "seats":n of them. "width" x "depth" is the worktop; it overhangs the base ${ISLAND_OVERHANG}mm on the stools' side for knees.
   The seats are ${STOOL_SEAT_HEIGHT}mm high and the stools reach ${STOOL_REACH}mm out from the worktop; in Kitchen:
-    "island:1":{"wall":"left","offset":"1.5m","padding":"1.6m","width":"1.8m","stools":"front"}
+    "island":{"wall":"left","offset":1500,"padding":1600,"width":1800,"stools":"front"}
 - A cooktop is a hob alone, usually 600mm wide; an oven is a cooker with its hob on top, or a built-in oven without
   one where the same open space has a cooktop. A sink or cooktop wholly inside a cabinet or an island, written on the
   same wall, is set into its worktop: the two do not overlap, the unit is drawn as one plain top with it let in, and
   the floor in front of the unit serves it. Give it the island's "padding" or a little more; in an island it is used
   from the side away from the stools, or the long side it is nearer to. On its own either is a base unit. One half in
   a worktop, or two that overlap in it, is an overlap. In Kitchen:
-    "cabinet:1":{"wall":"top","offset":"0mm","width":"3.2m"},
-    "sink:1":{"wall":"top","offset":"300mm","width":"800mm"},
-    "cooktop:1":{"wall":"top","offset":"2m","width":"600mm"},
-    "island:1":{"wall":"top","offset":"500mm","padding":"1.6m","width":"2.4m","stools":"front"},
-    "cooktop:2":{"wall":"top","offset":"1.4m","padding":"1.6m","width":"600mm"}
+    "cabinet":{"wall":"top","offset":0,"width":3200},
+    "sink":{"wall":"top","offset":300,"width":800},
+    "cooktop:1":{"wall":"top","offset":2000,"width":600},
+    "island":{"wall":"top","offset":500,"padding":1600,"width":2400,"stools":"front"},
+    "cooktop:2":{"wall":"top","offset":1400,"padding":1600,"width":600}
 - A shower without a shape is a tray with its door along the front. "quadrant":"start" or "end" (a curved door),
   "pentagon" (a door on the diagonal) and "corner" (two sliding doors meeting at the outer corner) stand in a room
   corner, entered across it: the end named is the one in the corner, so write offset 0 for start, or the wall's length
@@ -567,14 +574,14 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   straight front across the corner) are corner baths: the end named stands in the room's corner, as a corner shower's
   does. "width" x "depth" is the rectangle round it, and "depth" is "width" unless written: write it for an offset
   bath, longer along one wall. In Bath:
-    "bathtub:1":{"wall":"top","offset":"0mm","width":"1.4m","quadrant":"start"},
-    "bathtub:2":{"wall":"top","offset":"1.2m","width":"1.5m","depth":"1m","quadrant":"end"}
+    "bathtub:1":{"wall":"top","offset":0,"width":1400,"quadrant":"start"},
+    "bathtub:2":{"wall":"top","offset":1200,"width":1500,"depth":1000,"quadrant":"end"}
 - A toilet with "type":"squat" is a squat pan (an Asian or Turkish toilet) set in the floor, its hooded end toward the
   wall, with a footrest on each side and a flush cistern high on the wall; "seated", the default, is a toilet with a
   seat. "width" is the pan's, about ${SQUAT_TOILET.width}mm; "depth", as for a seated toilet ${FURNITURE_DEPTHS.TOILET}mm, takes the pan and the drain and pipe
   behind it. Either is the toilet a WC needs. The floor kept clear is ${SQUAT_TOILET_CLEARANCE.minWidth}mm wide, centred on the pan, from the wall
   to ${SQUAT_TOILET_CLEARANCE.depth}mm in front of it, ${(FURNITURE_DEPTHS.TOILET + SQUAT_TOILET_CLEARANCE.depth) / 1000}m deep in all, for knees and elbows beside the pan and heels past it. In WC:
-    "toilet:1":{"wall":"top","offset":"175mm","width":"450mm","type":"squat"}
+    "toilet":{"wall":"top","offset":175,"width":450,"type":"squat"}
 - A bidet is a ceramic bidet on its own foot, its tap at the back and its rim ${FURNITURE_HEIGHTS.BIDET}mm up, usually beside the toilet.
   "type":"wall_hung" hangs it on its wall, ${BIDET_BOTTOM}mm clear of the floor; "floor_standing" is the default. "width" is
   about ${FURNITURE_DEFAULT_WIDTHS.BIDET}mm; "depth", unless written, is ${FURNITURE_DEPTHS.BIDET}mm, or ${BIDET.hungDepth}mm for a wall-hung one. A wall-hung toilet stands out from its
@@ -582,27 +589,27 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   "boxed":true puts one behind a wall-hung bidet to line it up with the toilet, ${BIDET.frame.depth}mm deep, ${BIDET.frame.width}mm wide and
   ${BIDET.frame.height}mm high. "depth" counts the box and is then ${defaultDepth("BIDET", 1, { bidetType: "WALL_HUNG", boxed: true })}mm. Both kinds keep the same floor clear, and neither is the
   toilet a WC needs. In Bath, then in Ensuite:
-    "bidet:1":{"wall":"top","offset":"1.83m","width":"360mm"},
-    "toilet:1":{"wall":"top","offset":"2.45m","width":"500mm"}
-    "bidet:2":{"wall":"left","offset":"1.2m","width":"360mm","type":"wall_hung","boxed":true}
+    "bidet":{"wall":"top","offset":1830,"width":360},
+    "toilet":{"wall":"top","offset":2450,"width":500}
+    "bidet:2":{"wall":"left","offset":1200,"width":360,"type":"wall_hung","boxed":true}
 - An armchair is a single seat; a lounger is a sun lounger for a terrace, its backrest against the wall.
 - A tv_stand is a low cabinet with the screen at its back.
 - A wardrobe is a wardrobe or a run of them, with doors on its front.
 - Hooks are a row of coat hooks on a board, hung on the wall with the hooks ${HOOKS_LINE}mm up; "depth" is the board and
   hooks. A shoe_bench is a seat over open shoe shelves. A ${UNDER_HOOKS.map(lower).join(" or ")} may stand under hooks on the same wall;
   any other piece under them overlaps them. In Hall:
-    "hooks:1":{"wall":"left","offset":"300mm","width":"1m"},
-    "shoe_bench:1":{"wall":"left","offset":"300mm","width":"1m"}
+    "hooks":{"wall":"left","offset":300,"width":1000},
+    "shoe_bench":{"wall":"left","offset":300,"width":1000}
 - A wall_cabinet is a run of kitchen wall units (upper cabinets), hung on the wall ${WALL_CABINET_BOTTOM}mm up (550mm over the
   worktop) to ${FURNITURE_HEIGHTS.WALL_CABINET}mm, ${FURNITURE_DEPTHS.WALL_CABINET}mm deep. A hood is a chimney cooker hood over an oven's hob or a cooktop: its canopy
   ${HOOD_BOTTOM}mm up (650mm over the hob), ${FURNITURE_DEPTHS.HOOD}mm deep, its chimney up to the ceiling. Neither takes floor, so they hang
   over the base units, the sink and the oven on the same wall; plans draw them dashed. In Kitchen:
-    "cabinet:1":{"wall":"top","offset":"0mm","width":"1.2m"},
-    "oven:1":{"wall":"top","offset":"1.2m","width":"600mm"},
-    "cabinet:2":{"wall":"top","offset":"1.8m","width":"1.2m"},
-    "wall_cabinet:1":{"wall":"top","offset":"0mm","width":"1.05m"},
-    "hood:1":{"wall":"top","offset":"1.05m","width":"900mm"},
-    "wall_cabinet:2":{"wall":"top","offset":"1.95m","width":"1.05m"}
+    "cabinet:1":{"wall":"top","offset":0,"width":1200},
+    "oven":{"wall":"top","offset":1200,"width":600},
+    "cabinet:2":{"wall":"top","offset":1800,"width":1200},
+    "wall_cabinet:1":{"wall":"top","offset":0,"width":1050},
+    "hood":{"wall":"top","offset":1050,"width":900},
+    "wall_cabinet:2":{"wall":"top","offset":1950,"width":1050}
   They overlap only tall furniture (${words(TALL_FURNITURE)}) and each other. A hood hangs over the whole width of an
   oven or cooktop on its wall, and neither hangs in front of a window on its wall: stop the run at the window's edge.
 - A mirror hangs on the wall, ${FURNITURE_DEPTHS.MIRROR}mm deep with its frame, its glass ${MIRROR_BOTTOM}mm up to ${FURNITURE_HEIGHTS.MIRROR}mm. It takes no floor, so it
@@ -610,9 +617,9 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   full-length mirror, ${MIRROR_TALL_BOTTOM}mm to ${MIRROR_TALL_TOP}mm up, 400-600mm wide, with nothing standing in front of it. Plans draw a
   mirror as a thin pane of glass on the wall, dashed where it hangs over the pieces under it. In Bathroom, then in
   Hall:
-    "sink:1":{"wall":"left","offset":"200mm","width":"600mm","depth":"450mm"},
-    "mirror:1":{"wall":"left","offset":"200mm","width":"600mm"}
-    "mirror:2":{"wall":"right","offset":"1.2m","width":"500mm","tall":true}
+    "sink":{"wall":"left","offset":200,"width":600,"depth":450},
+    "mirror:1":{"wall":"left","offset":200,"width":600}
+    "mirror:2":{"wall":"right","offset":1200,"width":500,"tall":true}
   A mirror hangs indoors, in any room, and never in front of a window or across a door or opening on its wall.
 - A bench is a slatted bench, in a hall or on a terrace. In a sauna it has ${SAUNA_BENCH.tiers} tiers unless "tiers" says
   otherwise: an upper bench against the wall, ${SAUNA_UPPER_BENCH[2]}mm up where the heat is, and a lower bench in front of it, ${SAUNA_UPPER_BENCH[2]! - SAUNA_TIER_RISE}mm up,
@@ -622,7 +629,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   least ${SAUNA_BENCH.upperMin}mm; in a shallower bench the lower tiers give way, down to ${SAUNA_BENCH.lowerMin}mm each. Without "depth" a bench is ${defaultDepth("BENCH", 1)}mm deep in one tier,
   ${defaultDepth("BENCH", 2)}mm in two, ${defaultDepth("BENCH", 3)}mm in three. The ceiling is best 1.1-1.2m above the upper bench. A heater is a
   sauna heater (see SAUNAS). In Sauna:
-    "bench:1":{"wall":"right","offset":"0mm","width":"2m","tiers":3}`
+    "bench":{"wall":"right","offset":0,"width":2000,"tiers":3}`
 };
 
 export const PLANDL_SPEC = `PlanDL ${SPEC_VERSION}\n\n${LANGUAGE_INTRO}\n\n${Object.values(LANGUAGE).join("\n\n")}\n`;
@@ -635,7 +642,7 @@ ${ADDONS_REF}`;
 const GUIDE = {
   workflow: `WORKFLOW
 1. List the rooms the brief needs, with a type and a target area for each.
-2. Write {"version":"${SPEC_VERSION}","building:House":{...}} and its "grid": choose grid lines so each room is a rectangle
+2. Write {"version":"${SPEC_VERSION}","plan:House":{...}} and its "grid": choose grid lines so each room is a rectangle
    of cells; add lines where room sizes differ.
 3. Connect the rooms with doors "between" them, starting with an entrance from "outside" into a hall or living room.
 4. Add windows on outer walls, then furniture away from door swings and out of each other's clearances.
@@ -650,27 +657,27 @@ Every diagnostic gives its line, column and JSON Pointer and says what to change
 To change a plan, write only the change: a JSON Merge Patch (RFC 7386), the part of the plan that changes, applied
 with plandl apply <file> <patch>, or with --changes <patch> on check, png and the other commands. Write a patch
 instead of the whole plan again when a few objects change.
-- A patch has the plan's shape with only the keys that change: {"building:House":{"room:Living":{...}}}. Objects
+- A patch has the plan's shape with only the keys that change: {"plan:House":{"room:Living":{...}}}. Objects
   merge key by key, any other value (a string, a number, a list) replaces the one there, and null removes the key and
   all it holds.
 - A key the plan does not have adds that object. A key it has changes the parameters the patch gives and keeps the
-  others: "door:Hall-Bath":{"width":"900mm"} widens the door. A list is replaced whole: write all of "x":[0,3].
+  others: "door:Hall-Bath":{"width":900} widens the door. A list is replaced whole: write all of "x":[0,3].
 - To move an object to another room, or rename it, remove its key with null and write it under its new key. Removing
   a room keeps what names it (a door "between" it and another, a "merge"): remove or change those too.
 - plandl apply prints the changed plan, or writes it with --write or -o, and lists on stderr what the patch did,
   object by object, each by its JSON Pointer: added, removed, or changed with the parameters it changed, as
-  changed /building:House/door:Hall-Bath (width). A key the plan already has changes that object rather than adding
+  changed /plan:House/door:Hall-Bath (width). A key the plan already has changes that object rather than adding
   one, so read the list: a new object under a taken key is merged into the old one. It refuses a changed plan with
   errors unless --force. The changed plan is checked as any plan is.
 For example, two armchairs for the sofa, a wider bathroom door and a window in the bathroom:
-{"building:House":{
+{"plan:House":{
   "room:Living":{
-    "sofa:1":null,
-    "armchair:1":{"wall":"left","offset":"200mm","width":"800mm"},
-    "armchair:2":{"wall":"left","offset":"1.2m","width":"800mm"}
+    "sofa":null,
+    "armchair:1":{"wall":"left","offset":200,"width":800},
+    "armchair:2":{"wall":"left","offset":1200,"width":800}
   },
-  "door:Hall-Bath":{"width":"900mm"},
-  "room:Bath":{"window:1":{"wall":"bottom","offset":"600mm","width":"600mm"}}
+  "door:Hall-Bath":{"width":900},
+  "room:Bath":{"window":{"wall":"bottom","offset":600,"width":600}}
 }}`,
 
   commands: `COMMANDS
@@ -690,7 +697,7 @@ plandl guide [<section> | --section <section>] [--all]   (this guide's introduct
 plandl version   (the CLI version and the spec version it reads)
 - --changes <patch> on any command that reads a plan applies that JSON Merge Patch to it first (section changes).
 - A diagnostic is file:line:column, its severity and code, "at" the JSON Pointer of the object it is about, and what
-  to change: plan.plandl.json:9:7: error FURNITURE_OUTSIDE_WALL at /building:House/room:Living/sofa:1: ...
+  to change: plan.plandl.json:9:7: error FURNITURE_OUTSIDE_WALL at /plan:House/room:Living/sofa:1: ...
 - --grid draws the grid lines with the distances between them, along the top and down the left, and the overall
   size of the house, outer wall to outer wall ("outer_dimensions").
   --grid-labels numbers draws them with their indices instead, the numbers "x":[..] and "y":[..] use, and a
@@ -702,7 +709,7 @@ plandl version   (the CLI version and the spec version it reads)
   too much circulation or no entrance, has a number and no mark. On an invalid plan it marks the errors instead, when the
   plan got far enough to be drawn. check --json gives the same places as data: a warning's place has its storey, areas
   and outlines, each a ring of {x, y} points in mm from the grid's bottom-left corner; number is its number on the
-  drawing, and problem groups warnings about one object or one spot, which one change fixes.`,
+  drawing, and problem groups warnings about one object or one place, which one change fixes.`,
 
   defaults: `DEFAULTS
 - Walls, unless "default" sets them:
@@ -738,7 +745,7 @@ ${roomRules(MAIN_ROOM_TYPES)}
 - A column is as solid as a wall: no furniture stands on one, and none stands in a clearance or a landing, in a door,
   opening or window, or where a sliding or pocket leaf runs. The warning gives the "offset" that clears it. A ${COLUMN_SIZE}mm
   column stands 75mm out of a 100mm inner wall on each side, so a piece in the corner beside one starts at
-  "offset":"75mm". In an outer wall it is out of the way unless it is deeper than the wall.
+  "offset":75. In an outer wall it is out of the way unless it is deeper than the wall.
 - It stands in or on the edge of a room, a terrace or a void, never inside a stair.
 - On an upper storey it stands over a column, a bearing wall or an outer wall of the storey below.
   In a double-height room, write it on both storeys, the upper one in the void.
@@ -782,7 +789,7 @@ ${roomRules(MAIN_ROOM_TYPES)}
 - A window goes in an outer wall, never in a wall between two rooms. A door or opening lies in the wall of one room,
   never across the walls of two.
 - Nothing stands in front of a tall window: its ${WINDOW_CLEARANCE}mm clearance is kept free of all furniture, not only tall
-  furniture. Write "clearance":"0mm" on fixed glass that may have a sofa against it.
+  furniture. Write "clearance":0 on fixed glass that may have a sofa against it.
 - A door inside a window is set into it. It may not stick out past the window's end; the warning gives the "offset"
   or "width" that fits it. The door keeps its landing and swing, and the window its clearance beside the door only.
 - Above the first storey, a door with no floor outside opens inward, never outward into the guard.
@@ -805,7 +812,7 @@ ${roomRules(MAIN_ROOM_TYPES)}
   the "offset" and "padding" that set it in. A cooktop has at least ${COOKTOP_LANDING.narrow}mm of worktop on one side and ${COOKTOP_LANDING.wide}mm on the
   other, to put hot pans down and keep clear of a sink, tall units and walls, and on an island at least ${COOKTOP_BEHIND}mm behind
   its glass; the units beside it count as long as they touch. It never stands under a window on its wall: put the sink
-  there. Fixed glass, written with "clearance":"0mm", is no window to open.
+  there. Fixed glass, written with "clearance":0, is no window to open.
 - A wall_cabinet and a hood hang over the base units, the sink, the oven and the cooktop, whose work aisle serves them.
   A hood hangs over the whole width of an oven or cooktop on its wall (the message gives the "offset" and "width" that
   centre it), and neither hangs in front of a window on its wall. Doors still sweep and land under them, and curtains
@@ -871,7 +878,7 @@ ${showerTable}
   tall window, which reaches the floor: its clearance is kept free of all furniture.
 - ${WALL_HUNG.filter((type) => type !== "MIRROR").map(lower).join(" and ")} hang on the wall and take no floor: they may hang in any piece's clearance or a window's, but not in a
   door's landing. A mirror, flat on the wall, blocks no clearance at all.
-- "clearance" overrides the depth on every side and corner the item has one; "clearance":"0mm" turns it off.
+- "clearance" overrides the depth on every side and corner the item has one; "clearance":0 turns it off.
 - plandl compile --clearances shades every clearance: furniture amber, doors and openings green, windows blue.`,
 
   inference: `INFERENCE
@@ -880,14 +887,15 @@ ${showerTable}
   "inner_dimensions", "area" and "access" (the spaces reached through its doors and openings); a stair's
   "inner_dimensions", "risers", "riser", "going" (tread depth) and "access"; a void's "inner_dimensions" and "area"; a
   door's and an opening's "connects" and "swings_into", and with "between" also "wall", "offset", "hinge", "opening"
-  and "slide" (those the door has); a piece of furniture's "depth".
+  and "slide" (those the door has); a piece of furniture's "depth". Its lengths are millimetres and its areas square
+  metres: "inferred":{"inner_dimensions":[3500,3500],"area":12.25,"access":["Hall"]}.
 - A terrace's "area" is its ground's: past its grid lines on its open edges, up to the house wall. Terraces, voids and
   stairwells are not in the net area, a storey's "area" or "total_area".
 - "outer_dimensions" is the size of the house: the rectangle round its outer walls' outer faces, on all storeys,
   without its terraces and porches. "outer_area" and "perimeter" are that rectangle's. A plan with no outer walls (a
   terrace alone) is measured over its whole grid.
 - check compares the "inferred" values you write with the computed ones and warns where they differ. Writing your
-  expectation, such as "inferred":{"area":"12sqm"} on a bedroom, is a cheap way to catch a wrong mental picture of the
+  expectation, such as "inferred":{"area":12} on a bedroom, is a cheap way to catch a wrong mental picture of the
   plan.`,
 
   checks: `WHAT CHECK VERIFIES
@@ -932,8 +940,8 @@ const CHECKS = {
 Errors reject the plan. The JSON first, before the compiler reads it: text that is not JSON (NOT_JSON), JSON that
 stops (JSON_SYNTAX, at the line and column where it does) or is not an object (NOT_A_PLAN), a key written twice in one
 object (DUPLICATE_KEY), a key, parameter or value a kind does not take (SCHEMA, which lists what it takes), a door or
-opening "between" two spaces written in a room (DOOR_IN_ROOM, which says where it goes), no building (NO_BUILDING) or
-a second one with no plot to place them (SEVERAL_BUILDINGS), a second plot (SEVERAL_PLOTS), and an option key that
+opening "between" two spaces written in a room (DOOR_IN_ROOM, which says where it goes), no plan (NO_PLAN) or
+a second one with no plot to build it on (SEVERAL_PLANS), a second plot (SEVERAL_PLOTS), and an option key that
 names an option's group wrongly (OPTION_GROUP). Then the plan: a "version" this compiler does not read, unknown names
 and walls, the grid, overlapping spaces, rooms with no interior, furniture and openings that do not fit their wall or
 room, and "between" spaces that share no wall or too little wall. With storeys also: spaces outside the storeys,
@@ -1049,9 +1057,9 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [], [], ["fireplaces"]),
   section("gardens", "Plots: land, fence, paths, garden", "a plot: the land, its fence, gates, paths, plants, garden furniture; checks",
     [], [], ["plots"]),
-  section("sites", "Buildings, carports, pools on a plot", "spots that place buildings on a plot; carports, pools; checks",
+  section("sites", "Buildings, carports, pools on a plot", "buildings on a plot, each built to a plan; carports, pools; checks",
     [], [], ["buildings"]),
-  section("options", "Options", "groups and options: alternatives a reader picks, in a building or a plot",
+  section("options", "Options", "groups and options: alternatives a reader picks, in a plan or a plot",
     [], [], ["options"]),
   section("workflow", "Workflow", "the steps from a brief to a checked plan (in the core)",
     [], [GUIDE.workflow]),
@@ -1086,47 +1094,47 @@ const clearanceList = MAIN_FURNITURE.map((type) => `${lower(type)} ${FURNITURE_C
 /** A small plan that passes plandl check --strict, as plandl writes it; the tests hold it to both. */
 export const CORE_EXAMPLE = `{
   "version":"${SPEC_VERSION}",
-  "building:House":{
-    "grid":{"lines_x":["4.1m","5.4m","7.2m"],"lines_y":["3m","6m"]},
+  "plan:House":{
+    "grid":{"lines_x":[4100,5400,7200],"lines_y":[3000,6000]},
     "room:Bedroom":{
       "type":"bedroom",
       "x":[0,1],
       "y":[0,1],
-      "window:1":{"wall":"bottom","offset":"2.3m","width":"1m"},
-      "bed:1":{"wall":"left","offset":"650mm","width":"1.6m","nightstands":"both"},
-      "wardrobe:1":{"wall":"right","offset":"0mm","width":"1.6m"}
+      "window":{"wall":"bottom","offset":2300,"width":1000},
+      "bed":{"wall":"left","offset":650,"width":1600,"nightstands":"both"},
+      "wardrobe":{"wall":"right","offset":0,"width":1600}
     },
     "room:Hall":{"type":"circulation","x":[1,2],"y":[0,1]},
     "room:Bath":{
       "type":"bathroom",
       "x":[2,3],
       "y":[0,1],
-      "shower:1":{"wall":"top","offset":"0mm","width":"900mm"},
-      "sink:1":{"wall":"right","offset":"1.2m","width":"600mm"},
-      "toilet:1":{"wall":"right","offset":"300mm","width":"500mm"}
+      "shower":{"wall":"top","offset":0,"width":900},
+      "sink":{"wall":"right","offset":1200,"width":600},
+      "toilet":{"wall":"right","offset":300,"width":500}
     },
     "room:Living":{
       "type":"living",
       "x":[0,2],
       "y":[1,2],
-      "window:1":{"wall":"top","offset":"1.5m","width":"2m"},
-      "sofa:1":{"wall":"left","offset":"200mm","padding":"100mm","width":"2.2m"},
-      "tv_stand:1":{"wall":"right","offset":"1.4m","width":"1.4m"}
+      "window":{"wall":"top","offset":1500,"width":2000},
+      "sofa":{"wall":"left","offset":200,"padding":100,"width":2200},
+      "tv_stand":{"wall":"right","offset":1400,"width":1400}
     },
     "room:Kitchen":{
       "type":"kitchen",
       "x":[2,3],
       "y":[1,2],
-      "window:1":{"wall":"right","offset":"1m","width":"1m"},
-      "sink:1":{"wall":"top","offset":"0mm","width":"800mm"},
-      "oven:1":{"wall":"top","offset":"800mm","width":"600mm"},
-      "fridge:1":{"wall":"right","offset":"0mm","width":"600mm"}
+      "window":{"wall":"right","offset":1000,"width":1000},
+      "sink":{"wall":"top","offset":0,"width":800},
+      "oven":{"wall":"top","offset":800,"width":600},
+      "fridge":{"wall":"right","offset":0,"width":600}
     },
-    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"1m","at":"center"},
-    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":"800mm","at":"end"},
-    "door:Hall-Bath":{"between":["Hall","Bath"],"width":"800mm"},
-    "opening:Hall-Living":{"between":["Hall","Living"],"width":"1m","at":"center"},
-    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":"1.2m","at":"start"}
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"at":"center"},
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"at":"end"},
+    "door:Hall-Bath":{"between":["Hall","Bath"],"width":800},
+    "opening:Hall-Living":{"between":["Hall","Living"],"width":1000,"at":"center"},
+    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":1200,"at":"start"}
   }
 }
 `;
@@ -1142,20 +1150,21 @@ sections that give the details; those marked add-on are for what a brief may ask
 specification is plandl spec --main, or plandl.org/spec.txt and guide.txt; the add-ons plandl.org/addons.txt.
 
 SYNTAX
-- A plan is a .plandl.json file, {"version":"${SPEC_VERSION}","building:House":{...}}, of objects under keys "kind:name"
-  ("room:Kitchen", "bed:1"), and "grid" and "default". Parameters are lowercase keys.
-- The building holds the grid, the spaces and the doors and openings between them; a space holds what is on its
+- A plan is a .plandl.json file, {"version":"${SPEC_VERSION}","plan:House":{...}}, of objects under keys "kind:name"
+  ("room:Kitchen", "bed:1"), and "grid" and "default"; the only one of a kind in its object may be bare, "bed".
+  Parameters are lowercase keys.
+- The plan holds the grid, the spaces and the doors and openings between them; a space holds what is on its
   walls (windows, its own doors, furniture), each with "wall" a side of that space.
-- Lengths are strings with a unit ("900mm", "2.4m"), grid indices numbers, choices lowercase words, yes true.
+- Lengths are numbers of millimetres, never strings with a unit; grid indices numbers, choices lowercase words, yes true.
 - "note" is a comment on any object. Leave "inferred", the facts plandl infer writes, out of a new plan.
 
 ${LANGUAGE.definitions}
 Room types: ${words(MAIN_ROOM_TYPES)}.
 
 GRID AND ROOMS
-- "grid":{"lines_x":["4m","7m"],"lines_y":["3m","6m"]} puts grid lines at 0 and at each length (absolute, or "+3m" from
-  the line before). "x" and "y" are grid-line indices: 0 is the line at 0, so "x":[0,1] runs from 0 to 4m.
-- "gridline:Core":{"x":"-1.2m","from":2} adds a line 1.2m before x line 2, renumbering nothing: "Core" is its index.
+- "grid":{"lines_x":[4000,7000],"lines_y":[3000,6000]} puts grid lines at 0 and at each distance from it, ascending.
+  "x" and "y" are grid-line indices: 0 is the line at 0, so "x":[0,1] runs from 0 to 4m.
+- "gridline:Core":{"x":-1200,"from":2} adds a line 1.2m before x line 2, renumbering nothing: "Core" is its index.
 - x runs to the right and y up the drawing: a room's top side is at its high y, its right side at its high x.
 - "x":[i,j],"y":[k,l] is a rectangle of cells. Walls lie only on grid lines, so add a line wherever a wall starts or
   stops. Spaces may not overlap, every cell inside the building belongs to a room, and every grid line should be the
@@ -1172,7 +1181,7 @@ WALLS AND OFFSETS
   that meet share the corner, so they overlap unless one starts past the other's depth.
 
 DOORS, OPENINGS AND WINDOWS
-- "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":"800mm"}, in the building, goes in the wall the two share
+- "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800}, in the plan, goes in the wall the two share
   and swings into the second, so list the hall first. "at":"start" (the default, 100mm from the low end of the
   shared wall), "center" or "end" places it. An opening is a doorway with no door.
 - "outside" is the exterior: {"between":["outside","Hall"],"side":"bottom"...} is an entrance. "side" picks the
@@ -1180,7 +1189,7 @@ DOORS, OPENINGS AND WINDOWS
 - A door's "width" is the opening in the wall: its leaf is "width" - ${2 * DOOR_FRAME}mm and sweeps a quarter circle that wide,
   which furniture must keep out of. Entrances are 900-1000mm, room doors 800-900mm. "leaves":2 is a double door;
   "type":"sliding" slides along the wall beside it, "pocket" into it.
-- "window:1":{"wall":"top","offset":"1.5m","width":"2m"} in a room goes in an outer wall (to "outside" or a terrace),
+- "window":{"wall":"top","offset":1500,"width":2000} in a room goes in an outer wall (to "outside" or a terrace),
   never between rooms. It is fixed glass: what opens is a door. "glass":true makes a door glass, which serves as a
   window in an outer wall. A door inside a window is set into it. "tall":true takes a window down to the floor,
   "ceiling" to the ceiling too.

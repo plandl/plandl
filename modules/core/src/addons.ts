@@ -85,15 +85,15 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     ],
     text: `- "basement":true marks a storey below the ground. Basements come first, the deepest first, then the ground storey
   (the first storey without it) and the storeys above it (BASEMENT_ORDER). The ground storey's floor is at elevation 0
-  and a basement's below it: plandl infer writes its "elevation":"-2.7m". The ground is ${SLAB_THICKNESS}mm below the ground
+  and a basement's below it: plandl infer writes its "elevation":-2700. The ground is ${SLAB_THICKNESS}mm below the ground
   storey's floor, under its slab, so the ceiling of a basement just under it is at the ground.
     "storey:Basement":{
-      "height":"2.7m","basement":true,
+      "height":2700,"basement":true,
       "room:Utility":{"type":"utility","x":[0,1],"y":[0,1]},
       "stair:Stair":{"x":[1,2],"y":[0,1],"up":"top"},
-      "opening:Utility-Stair":{"between":["Utility","Stair"],"width":"900mm"}
+      "opening:Utility-Stair":{"between":["Utility","Stair"],"width":900}
     },
-    "storey:Ground":{"height":"3m"}
+    "storey:Ground":{"height":3000}
 - A basement is reached by a stair written in it, rising to the storey above like any stair, with an opening at its
   foot and its head (STOREY_NOT_REACHED otherwise). It has no terrace and no door or opening to "outside"
   (BASEMENT_OUTDOORS), and lies under the house: each space of it under rooms, stairs, voids or terraces of the storey
@@ -111,7 +111,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   its well, is also the way out in a fire. A room on a deeper basement gets no daylight: make it a store or a utility.
 - Drawings show each well as an outline outside its wall on the basement's plan. In 3D the ground covers the basement's
   walls, each well is a hole in it with its retaining walls, and the sun reaches the basement only through its windows.
-- Errors: a basement above a storey that is not one, a building of basements only, a terrace or a way "outside" in a
+- Errors: a basement above a storey that is not one, a plan of basements only, a terrace or a way "outside" in a
   basement, a basement reaching past the storey above, a window deeper than the storey under the ground storey, and a
   window whose well would be under the house.`,
     sources: [`Basements: ${BASEMENT_SOURCE}`]
@@ -125,7 +125,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     text: `- Every part of a storey with nothing above it has a roof: its rooms, stairs and voids, less what the storey above
   stands on. Its edges are eaves where open air is outside; where a room or terrace of the storey above is, the roof
   stops at it and leans against that storey's wall, made flatter if need be to stay below the sills of its windows.
-- A roof object describes that roof. Write it in its storey (in the building when it has no storeys), at most one to a
+- A roof object describes that roof. Write it in its storey (in the plan when it has no storeys), at most one to a
   storey (DUPLICATE_ROOF). A storey without one has a hip roof at ${ROOF_PITCH} degrees with eaves ${ROOF_OVERHANG}mm out.
 - "type":"hip" (the default) slopes up from every eave. "gable" ends some eaves in an upright gable: those "gables"
   names, or without "gables" the short ends of each wing, never two side by side. "shed" is one slope falling towards
@@ -143,12 +143,12 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
 - The roof is drawn in 3D only. plandl orient turns "down" and the sides in "gables" with the plan.
 - Each kind of roof, one of these to a storey: hipped at ${ROOF_PITCH} degrees, the same as no roof object; gables at the short
   ends of each wing; one slope falling towards the top; flat, behind a parapet:
-    "roof:1":{}
-    "roof:1":{"type":"gable"}
-    "roof:1":{"type":"shed","pitch":12,"down":"top"}
-    "roof:1":{"type":"flat"}
+    "roof":{}
+    "roof":{"type":"gable"}
+    "roof":{"type":"shed","pitch":12,"down":"top"}
+    "roof":{"type":"flat"}
   and gables named wall by wall:
-    "roof:1":{"type":"gable","pitch":40,"gables":["Bedroom.left","Kitchen.right"]}`
+    "roof":{"type":"gable","pitch":40,"gables":["Bedroom.left","Kitchen.right"]}`
   },
 
   coveredTerraces: {
@@ -164,8 +164,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
 - "covers" is a parameter of the storey's roof: one roof over its rooms and the terraces it lists. "type", "pitch",
   "overhang", "down" and "gables" are that whole roof's, and "gables" may name a terrace's open side, such as
   "Terrace.bottom". The hip roof of the house, over the terrace as well, or a gable roof over two:
-    "roof:1":{"covers":["Terrace"]}
-    "roof:1":{"type":"gable","pitch":30,"covers":["Terrace","Porch"]}
+    "roof":{"covers":["Terrace"]}
+    "roof":{"type":"gable","pitch":30,"covers":["Terrace","Porch"]}
   Each is a terrace on the roof's storey (UNKNOWN_ROOF_TERRACE, WRONG_STOREY), without a roof "over" it
   (DUPLICATE_ROOF), and beside a room this roof covers, or beside another terrace in "covers" that is
   (ROOF_TERRACE_APART). Where the storey above stands over part of it, the roof covers the rest; all of it is
@@ -190,8 +190,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   span is over ${TERRACE_POST_SPACING / 1000}m. Your own columns replace them: an open edge with a column on its grid line rests on its
   columns, however far apart, and gets a post only at an end with neither a column nor a wall. A corner of the
   pavilion on a column, and no post:
-    "bearing:1":{"y":[0]},
-    "column:1":{"x":4,"y":0}
+    "bearing":{"y":[0]},
+    "column":{"x":4,"y":0}
   Drawings shade the covered ground, dash its open edges (or with a roof "over" it that overhangs, the roof's edge, out
   past the ground) and show the posts. A post is as solid as a wall for furniture, doors and their clearances: one in
   a door's landing or a furniture clearance is CLEARANCE_BLOCKED, which gives the "offset" that moves the door or the
@@ -216,9 +216,9 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   of its wall, its front cut across the corner ("depth" defaults to "width"). "type":"freestanding" is a metal stove on
   legs, ${STOVE_PADDING}mm off its wall unless "padding" says, its flue pipe rising from its top and running back into the wall. In
   the 3D view a click lights its fire. In Living, a fireplace, a corner one and a stove:
-    "fireplace:1":{"wall":"top","offset":"1.6m","width":"1.2m"}
-    "fireplace:2":{"wall":"left","offset":"0mm","width":"900mm","corner":"start"}
-    "fireplace:3":{"wall":"right","offset":"2m","width":"600mm","depth":"450mm","type":"freestanding"}
+    "fireplace:1":{"wall":"top","offset":1600,"width":1200}
+    "fireplace:2":{"wall":"left","offset":0,"width":900,"corner":"start"}
+    "fireplace:3":{"wall":"right","offset":2000,"width":600,"depth":450,"type":"freestanding"}
 - It keeps ${FIREPLACE_CLEARANCE}mm free in front ("clearance" to change it): the hearth, fireproof floor ${HEARTH_DEPTH}mm deep and ${HEARTH_SIDE}mm past each
   side, drawn in front of it, and room beyond so nothing that burns stands near the fire.
 - A chimney and a vent are shafts in a wall: a chimney for a fireplace's smoke, a vent channel to draw stale air out of
@@ -227,8 +227,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   far as it needs to be ${SHAFT_SIZES.CHIMNEY.least}mm deep with its wall (a chimney, round a ${SHAFT_SIZES.CHIMNEY.flue}mm flue) or ${SHAFT_SIZES.VENT.least}mm (a vent, round a ${SHAFT_SIZES.VENT.flue}mm flue):
   ${SHAFT_SIZES.CHIMNEY.least - 100}mm out of a 100mm inner wall, not at all out of a 400mm outer wall. "width" is at least that size too. In
   Living, then in Kitchen:
-    "chimney:1":{"wall":"top","offset":"2m","width":"500mm"}
-    "vent:1":{"wall":"top","offset":"0mm","width":"300mm"}
+    "chimney":{"wall":"top","offset":2000,"width":500}
+    "vent":{"wall":"top","offset":0,"width":300}
 - A shaft written in a storey rises from its floor through every storey above that stands over it, and out of the
   roof over the last. It is drawn on each of those storeys, a hatched block with its flue, and nothing there may use
   its place: furniture on it is FURNITURE_OVERLAP, a door, opening or window in it SHAFT_IN_OPENING, a stair through it
@@ -254,16 +254,16 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     ],
     text: `- A room with "type":"garage" is a garage: a room with walls, built into the house, where a car parks, entered by a
   garage door. It needs at least ${GARAGE_MIN_SIZE.narrow / 1000} x ${GARAGE_MIN_SIZE.long / 1000}m inside for one car (ROOM_TOO_SMALL) and a garage door to the outside
-  (GARAGE_NO_DOOR). A carport is no part of a building: it stands on the plot (see BUILDINGS, CARPORTS AND POOLS).
+  (GARAGE_NO_DOOR). A carport is no part of a plan: it stands on the plot (see BUILDINGS, CARPORTS AND POOLS).
 - A door with "type" "sectional", "roller" or "tilt" is a garage door. It opens overhead, so it has no "hinge",
   "opening" or swing: drawings show the shut door on the inside face and, dashed, where it lies open. A car may stand
   in its landing. It is at least ${GARAGE_DOOR_MIN_WIDTH}mm wide for one car, 4800mm for two (GARAGE_DOOR_TOO_NARROW), and joins a
   garage to the outside or a terrace (GARAGE_DOOR_MISPLACED).
-    "door:outside-Garage":{"between":["outside","Garage"],"side":"bottom","width":"2500mm","at":"center","type":"sectional"}
+    "door:outside-Garage":{"between":["outside","Garage"],"side":"bottom","width":2500,"at":"center","type":"sectional"}
 - A car is a car seen from above, parked nose to its wall in a garage (anywhere else is MISPLACED_FIXTURE): "width" is
   its width without mirrors (1800mm), "depth" its length. It drives in from the side away from the wall. Give it
   "padding" for the walk across its nose. In Garage:
-    "car:1":{"wall":"top","offset":"1m","padding":"700mm","width":"1800mm"}
+    "car":{"wall":"top","offset":1000,"padding":700,"width":1800}
 - A car keeps ${FURNITURE_CLEARANCES.CAR.depth}mm across its nose and ${FURNITURE_CLEARANCES.CAR.depth}mm beside its doors: along each long side from ${CAR_DOOR_SPAN.from * 100}% to ${CAR_DOOR_SPAN.to * 100}% of
   its length back from the nose. These strips do not meet round its corners.`,
     furniture: ["CAR"],
@@ -275,27 +275,30 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   plots: {
     heading: "PLOTS: THE LAND, ITS FENCE, PATHS AND GARDEN",
     lines: [
-      `{"version":"1.0","plot:<name>":{plot},"building:<name>":{building},...}`,
-      `"plot:<name>":{"points":[[x,y],[x,y],[x,y],...],"label"?:text,"fence"?:"${choices(FENCE_TYPES)}","beyond"?:"${choices(BEYOND_TYPES)}", and its parts}`,
+      `{"version":"1.0","plot:<name>":{plot},"plan:<name>":{plan},...}`,
+      `"plot:<name>":{"points":[[x,y],[x,y],[x,y],...],"label"?:text,"fence"?:"${choices(FENCE_TYPES)}","beyond"?:"${choices(BEYOND_TYPES)}","north"?:degrees, and its parts}`,
       "In the plot:",
       `"fence:<n>":{"edge":n,"type"?:"${choices(FENCE_TYPES)}","beyond"?:"${choices(BEYOND_TYPES)}"}`,
       `"gate:<name>":{"edge":n,"width"?:length,"offset"?:length}`,
-      `"path:<name>":{"from":gate|spot,"to":gate|spot,"width"?:length}`,
+      `"path:<name>":{"from":gate|building,"to":gate|building,"width"?:length}`,
       `"tree:<n>":{"at":[x,y],"width":length,"type"?:"${choices(TREE_TYPES)}"}   (round: no "depth")`,
       `"bush:<n>":{"at":[x,y] | "wall":where,"offset":length,"padding"?:length,"width":length,"type"?:"${choices(BUSH_TYPES)}"}`,
       `"flowers:<n>":{"at":[x,y] | "wall":where,"offset":length,"padding"?:length,"width":length,"depth"?:length}`,
       `"barbecue:<n>", "lounger:<n>", "table:<n>", "bench:<n>":{"at":[x,y] | "wall":where,"offset":length,"padding"?:length,"width":length,"depth"?:length}`,
-      `"barbecue:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length,"clearance"?:length}   (in a building, on a terrace)`
+      `"barbecue:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length,"clearance"?:length}   (in a plan, on a terrace)`
     ],
-    text: `- A plot is the land: its fence and gates, the paths across it, its trees, plants and garden furniture, and the spots
-  that place buildings on it (see BUILDINGS, CARPORTS AND POOLS). It is under the key "plot:<name>", at the top of the
-  file beside "version", and the buildings it places are beside it, each "building:<name>", or kept in files of their
-  own. A file holds one plot (SEVERAL_PLOTS); a file with several buildings needs a plot to place them
-  (SEVERAL_BUILDINGS). A plot has no grid: it is measured in metres from its origin, its bottom left. A building holds
-  the building alone, with its terraces, balconies and porches, and the plot's kinds in it are errors, as are a
-  building's in the plot.
+    text: `- A plot is the land: its fence and gates, the paths across it, its trees, plants and garden furniture, and the
+  buildings on it (see BUILDINGS, CARPORTS AND POOLS). It is under the key "plot:<name>", at the top of the file beside
+  "version", and the plans its buildings are built to are beside it, each "plan:<name>", or kept in files of their own.
+  A file holds one plot (SEVERAL_PLOTS); a file with several plans needs a plot to build them on (SEVERAL_PLANS). A
+  plot has no grid: it is measured in millimetres from its origin, its bottom left. A plan holds the building alone, with
+  its terraces, balconies and porches, and the plot's kinds in it are errors, as are a plan's in the plot.
 - "points" lists the plot's corners in order round it, x right and y up, each 0 or more: a polygon of any shape, at
   least three corners, its edges meeting only at its corners (INVALID_PLOT_SHAPE).
+- "north" binds the plot to the compass: the degrees, from 0 up to 360, that north points clockwise from the top of the
+  drawing, 0 when the top faces north, 90 when north is to the right. The land is bound to the compass; a plan is not.
+  It has no north of its own and turns with the building built to it ("rotate", "mirror"), and "north" in a plan is
+  SCHEMA. A viewer takes its compass and the sun's path from the plot's "north"; without it, north is the viewer's.
 - Its edges are numbered from the first corner: edge 1 runs from corner 1 to corner 2, the last edge back to corner 1
   (UNKNOWN_EDGE past them). The whole edge is a fence. "fence":"solid" (the default) is a close-boarded fence; "open"
   a see-through one of rails, pickets or mesh. A fence object sets one edge's "type" and what lies "beyond" it, over
@@ -309,20 +312,20 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   instead, that far along the edge from its first corner (GATE_OUTSIDE_FENCE past its end, GATE_OVERLAP on another
   gate). A fence needs a gate (PLOT_NO_GATE). Drawings show the fence with posts every ${FENCE_POST_SPACING / 1000}m and each gate open into
   the plot, two leaves above 1.5m.
-- A path is a paved path or drive from a gate or spot to another, by name (UNKNOWN_PATH_END), "width" across (${1.2}m by
+- A path is a paved path or drive from a gate or building to another, by name (UNKNOWN_PATH_END), "width" across (${1.2}m by
   default; a drive to a carport ${DRIVEWAY_GATE_MIN_WIDTH / 1000}m). It has no shape of its own: the compiler routes it, along x and y round
   the buildings, the trees' trunks and what stands on the land, inside the fence, the shortest way with few turns,
   square out of the gate and into the building's entrance. Place another house with its door elsewhere, and the path
   goes to the new door. No way through is PATH_NO_ROUTE. A path is at least ${WALKWAY_MIN_WIDTH}mm wide (PATH_TOO_NARROW) and
   has nothing standing on it (PATH_BLOCKED). Every building, carport and pool is reached by paths from a gate
-  (BUILDING_NO_PATH). Names are unique across the plot, its gates, spots, carports, pools and paths (DUPLICATE_NAME);
-  a path or gate may be numbered instead ("path:1").
+  (BUILDING_NO_PATH). Names are unique across the plot, its gates, buildings, carports, pools and paths (DUPLICATE_NAME);
+  a path or gate may be numbered instead ("path:1"), or keyed bare when it is the plot's only one ("path").
 - A tree stands where it grows, "at" the middle of its trunk: a fixed point the buildings keep off (BUILDING_ON_TREE).
   "width" is how far its crown spreads; only its ${TREE_TRUNK}mm trunk stands on the ground.
 - A bush, flowers and garden furniture (${outdoorFurniture}) stand "at" a point, the middle of the piece, or along
   something, with "wall", "offset" along it and "padding" out from it, as furniture stands along a wall:
   "wall":"edge2", the fence of edge 2: "offset" from its first corner, "padding" into the plot;
-  "wall":"House.left", a side of a spot, carport or pool: "offset" from its bottom or left end, "padding" away from it,
+  "wall":"House.left", a side of a building, carport or pool: "offset" from its bottom or left end, "padding" away from it,
   and it moves with it;
   "wall":"Walk.left", a side of a named path, left or right walking it from "from" to "to": "offset" along it,
   "padding" out from its edge.
@@ -335,33 +338,34 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   shows the sun, it shows the season of its date and place. Flowers are a bed or border: "width" along, "depth" out
   (default 1000mm).
 - A barbecue is a grill: below 900mm "width" a round kettle, wider a gas grill with side shelves. On a plot it stands
-  ${BARBECUE_HOUSE_DISTANCE}mm from every building (BARBECUE_NEAR_HOUSE). A building may have one on an open terrace; indoors or under
+  ${BARBECUE_HOUSE_DISTANCE}mm from every building (BARBECUE_NEAR_HOUSE). A plan may have one on an open terrace; indoors or under
   a roof "over" a terrace it is MISPLACED_FIXTURE. Anything that burns keeps ${BARBECUE_CLEARANCE}mm from it: a house wall is
   CLEARANCE_INTO_WALL, which says the "padding" to give it; on the terrace it stands ${BARBECUE_HOUSE_DISTANCE}mm from the outer walls
   (BARBECUE_NEAR_HOUSE). On Patio:
-    "barbecue:1":{"wall":"bottom","offset":"1m","padding":"3m","width":"1.4m"}
-- A plot with its house, a road along the bottom and a garden: the house is the file's building, placed on a spot.
+    "barbecue":{"wall":"bottom","offset":1000,"padding":3000,"width":1400}
+- A plot with its house, a road along the bottom and a garden: the house is built to the file's plan.
     {
       "version":"1.0",
       "plot:Lot":{
-        "points":[["0m","0m"],["16m","0m"],["16m","18m"],["0m","18m"]],
+        "points":[[0,0],[16000,0],[16000,18000],[0,18000]],
         "beyond":"neighbour",
+        "north":20,
         "fence:1":{"edge":1,"type":"open","beyond":"road"},
-        "gate:Front":{"edge":1,"width":"1.2m"},
-        "spot:House":{"building":"House","at":["4m","4m"]},
-        "path:Walk":{"from":"Front","to":"House","width":"1.2m"},
-        "tree:1":{"at":["3m","15m"],"width":"5m","type":"conifer"},
-        "bush:1":{"wall":"Walk.left","offset":"1m","width":"1m","type":"flowering"},
-        "flowers:1":{"wall":"edge3","offset":"2m","padding":"300mm","width":"4m","depth":"1m"},
-        "barbecue:1":{"at":["13m","15m"],"width":"1.4m"}
+        "gate:Front":{"edge":1,"width":1200},
+        "building:House":{"plan":"House","at":[4000,4000]},
+        "path:Walk":{"from":"Front","to":"House","width":1200},
+        "tree":{"at":[3000,15000],"width":5000,"type":"conifer"},
+        "bush":{"wall":"Walk.left","offset":1000,"width":1000,"type":"flowering"},
+        "flowers":{"wall":"edge3","offset":2000,"padding":300,"width":4000,"depth":1000},
+        "barbecue":{"at":[13000,15000],"width":1400}
       },
-      "building:House":{...}
+      "plan:House":{...}
     }
-- check prints each spot, carport and pool, where it stands, what is in it and its way in, then the plot's area and
+- check prints each building, carport and pool, where it stands, what is in it and its way in, then the plot's area and
   the garden's, what the buildings, their surrounds and the paths leave. A plot cannot be turned (plandl orient): its
   corners are the land's.
-- A patch (section changes) changes a plot as it does a building: {"plot:Lot":{"tree:1":null}} removes the tree,
-  {"plot:Lot":{"spot:House":{"at":["5m","4m"]}}} moves the house, and a patch may change the plot and its buildings at
+- A patch (section changes) changes a plot as it does a plan: {"plot:Lot":{"tree":null}} removes the tree,
+  {"plot:Lot":{"building:House":{"at":[5000,4000]}}} moves the house, and a patch may change the plot and its plans at
   once. --changes and --building go together.`,
     furniture: ["TREE", "BUSH", "FLOWERS", "BARBECUE"],
     sources: [`Plots: ${PLOT_SOURCE}`, `Gardens: ${GARDEN_SOURCE}`]
@@ -370,53 +374,53 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   buildings: {
     heading: "BUILDINGS, CARPORTS AND POOLS ON A PLOT",
     lines: [
-      `"spot:<name>":{"building":name | "hash":plan_id,"at":[x,y],"size"?:[length,length],"label"?:text,"from"?:Name.corner,"anchor"?:"bottom_left|bottom_right|top_left|top_right","entrance"?:side,"entrance_offset"?:length,"surround"?:length,"rotate"?:0|90|180|270,"mirror"?:true}`,
+      `"building:<name>":{"plan":name | "hash":plan_id,"at":[x,y],"size"?:[length,length],"label"?:text,"from"?:Name.corner,"anchor"?:"bottom_left|bottom_right|top_left|top_right","entrance"?:side,"entrance_offset"?:length,"surround"?:length,"rotate"?:0|90|180|270,"mirror"?:true}`,
       `"carport:<name>":{"size":[length,length],"at":[x,y],"from"?:...,"anchor"?:...,"entrance"?:side,"surround"?:length}`,
       `"pool:<name>":{"size":[length,length],"at":[x,y],"from"?:...,"anchor"?:...,"entrance"?:side,"surround"?:length,"steps"?:"start|end","deck"?:length}`
     ],
-    text: `- A spot is where a building stands on the plot: a house, a shed, a sauna, a garage. "building":"House" places
-  the file's own "building:House", beside the plot; a plot with several buildings has a spot for each. A spot's
-  "building" that names no building of the file is UNKNOWN_PLAN, and a building of the file in no spot is UNUSED_PLAN.
-  A building's errors and warnings are reported at its own objects, as a building's are in a file of its own.
-- "hash" names a building kept apart instead, a file of its own, by its plandl.com id, which plandl hash <file> prints.
-  A spot takes "building" or "hash", not both. "size" is its width (x) and depth (y) until a plan is found for it;
-  with "building" it may be left out. With its plan, the spot takes the plan's size, its outer walls and terraces,
-  and its front door: the door to the outside from a hall first, a garage door last. "entrance" (the side, "bottom" by
-  default) and "entrance_offset" (along it from its bottom or left end, the middle by default) stand in for the door
-  while it has no plan.
-    "spot:House":{"hash":"CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W","size":["10m","10m"],"at":["8m","6m"],"entrance":"bottom","surround":"1m"}
+    text: `- A building stands on the plot: a house, a shed, a sauna, a garage. It is built to a plan: "plan":"House" builds
+  it to the file's own "plan:House", beside the plot. Two buildings may be built to the same plan. A building's "plan"
+  that names no plan of the file is UNKNOWN_PLAN, and a plan of the file that no building is built to is UNUSED_PLAN.
+  A plan's errors and warnings are reported at its own objects, as they are in a file of its own.
+- "hash" names a plan kept apart instead, a file of its own, by its plandl.com id, which plandl hash <file> prints.
+  A building takes "plan" or "hash", not both. "size" is its width (x) and depth (y) until a plan is found for it;
+  with "plan" it may be left out, and with only a "size" it reserves the ground before a plan is chosen. With its
+  plan, the building takes the plan's size, its outer walls and terraces, and its front door: the door to the outside
+  from a hall first, a garage door last. "entrance" (the side, "bottom" by default) and "entrance_offset" (along it
+  from its bottom or left end, the middle by default) stand in for the door while it has no plan.
+    "building:House":{"hash":"CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W","size":[10000,10000],"at":[8000,6000],"entrance":"bottom","surround":1000}
 - "at" places its "anchor" corner ("bottom_left" by default): at a point of the plot, or, with "from", that far from a
-  corner of another spot, carport or pool, so it moves when that one grows or shrinks. One placed from another is
+  corner of another building, carport or pool, so it moves when that one grows or shrinks. One placed from another is
   placed after it (UNKNOWN_BUILDING, and BUILDING_CYCLE for two placed from each other).
-    "spot:Sauna":{"hash":"...","size":["4m","3m"],"from":"House.bottom_right","at":["3m","0m"],"entrance":"left"}
+    "building:Sauna":{"hash":"...","size":[4000,3000],"from":"House.bottom_right","at":[3000,0],"entrance":"left"}
   Give House an 11 x 9m plan instead of its 10 x 10m "size" and the sauna moves a metre right with its corner, and the
-  path to it follows. Its anchor corner's way matters: a spot placed from "House.top_left" with "anchor":"bottom_left"
+  path to it follows. Its anchor corner's way matters: a building placed from "House.top_left" with "anchor":"bottom_left"
   sits on the house's top side whatever its depth.
 - "surround" is paving all round it, that wide: a path round the house.
 - Each stands on the plot (BUILDING_OUTSIDE_PLOT, which gives its corners past the fence), off the others
   (BUILDING_OVERLAP, which says how far to move) and off the trees' trunks (BUILDING_ON_TREE).
-- The building is mirrored left to right ("mirror":true), then turned clockwise by "rotate" degrees, as plandl orient
-  does, before it is placed. A plot finds each "hash" in the .plandl.json files in its folder and the folders below,
-  then in the plan cache (~/.cache/plandl/plans), then on plandl.com, checking every text against its hash; --offline
-  skips plandl.com. Any edit to the building gives it a new hash: write the new one in "hash". plandl check
-  --building House=house.plandl.json takes that file's building for the spot named House instead, to try a house on
-  the plot before it is saved. PLAN_NOT_FOUND says where it looked. A stored building's errors are one PLAN_INVALID
+- The plan is mirrored left to right ("mirror":true), then turned clockwise by "rotate" degrees, as plandl orient
+  does, before the building is placed. A plot finds each "hash" in the .plandl.json files in its folder and the
+  folders below, then in the plan cache (~/.cache/plandl/plans), then on plandl.com, checking every text against its
+  hash; --offline skips plandl.com. Any edit to the plan gives it a new hash: write the new one in "hash". plandl
+  check --building House=house.plandl.json builds the plot's building House to that file's plan instead, to try a
+  house on the plot before it is saved. PLAN_NOT_FOUND says where it looked. A stored plan's errors are one PLAN_INVALID
   error, and its warnings one warning, PLAN_WARNINGS, each quoting the first with its line; a "hash" naming a plot is
   PLAN_NESTED.
-    plandl hash <file>...   (a building's id, for a spot's "hash")
-- plandl infer writes a spot's "outer_dimensions" and "area", from its plan (net, all storeys), and infers the file's
-  buildings as it does any building.
+    plandl hash <file>...   (a plan's id, for a building's "hash")
+- plandl infer writes a building's "outer_dimensions" and "area", from its plan (net, all storeys), and infers the
+  file's plans as it does any plan.
 - A carport is a roof on ${CARPORT_POST}mm posts over "size", open on every side, where one car parks nose to the side away
   from "entrance", the side it drives in from ("bottom" by default). One car needs at least ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m
   (CARPORT_TOO_SMALL); no span between posts is over ${CARPORT_POST_SPACING / 1000}m, and ${CARPORT_MIN_ENTRY}mm stays clear between them to drive in
   (CARPORT_NO_ENTRY). A drive to it, a path, is at least ${DRIVEWAY_GATE_MIN_WIDTH}mm wide and starts at a gate as wide
   (PLOT_NO_DRIVEWAY), on a road (DRIVE_NOT_FROM_ROAD).
-    "carport:Cars":{"size":["3.5m","6m"],"at":["11m","3m"],"entrance":"bottom"},
-    "path:Drive":{"from":"Gate","to":"Cars","width":"3m"}
+    "carport:Cars":{"size":[3500,6000],"at":[11000,3000],"entrance":"bottom"},
+    "path:Drive":{"from":"Gate","to":"Cars","width":3000}
 - A pool is a swimming pool: "size" is the water, and a deck "deck" wide (${POOL_DECK}mm by default) is paved all round it.
   "steps":"start" or "end" draws entry steps across its left or right end; without "steps" it has a ladder. It takes
   up the water with its deck.
-    "pool:Pool":{"size":["8m","4m"],"from":"House.top_left","at":["0m","3m"],"steps":"start"}`,
+    "pool:Pool":{"size":[8000,4000],"from":"House.top_left","at":[0,3000],"steps":"start"}`,
     furniture: ["POOL"],
     sources: [`Carports: ${CARPORT_SOURCE}`, `Pools: ${POOL_SOURCE}`]
   },
@@ -424,8 +428,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   options: {
     heading: "OPTIONS",
     lines: [
-      `"<kind>:<name>:<group>:<option>":{...}   (any object but a building, plot, storey, gridline or group, and "grid" and "default"; a pair more for each option it needs)`,
-      `"group:<name>":{"label"?:text,"pick"?:"one|any","default"?:option|[option,...]}   (in the building or the plot)`
+      `"<kind>:<name>:<group>:<option>":{...}   (any object but a plan, plot, storey, gridline or group, and "grid" and "default"; a pair more for each option it needs)`,
+      `"group:<name>":{"label"?:text,"pick"?:"one|any","default"?:option|[option,...]}   (in the plan or the plot)`
     ],
     text: `- Options are alternatives within one plan that a reader picks: a bedroom furnished for a child or for a couple,
   a porch or none, a garage or a carport. An object whose key ends in :group:option is in the plan only when that
@@ -435,10 +439,10 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     "group:Bedroom":{"label":"The bedroom"},
     "group:Outside":{"label":"Outdoor spaces","pick":"any"},
     "room:Bedroom":{
-      "bed:1:Bedroom:Couple":{"wall":"left","offset":"900mm","width":"1.6m","nightstands":"both"},
-      "wardrobe:1:Bedroom:Couple":{"wall":"right","offset":"0mm","width":"1.6m"},
-      "bed:1:Bedroom:Kid":{"wall":"left","offset":"200mm","width":"900mm"},
-      "desk:1:Bedroom:Kid":{"wall":"right","offset":"0mm","width":"1.2m"}
+      "bed:1:Bedroom:Couple":{"wall":"left","offset":900,"width":1600,"nightstands":"both"},
+      "wardrobe:1:Bedroom:Couple":{"wall":"right","offset":0,"width":1600},
+      "bed:1:Bedroom:Kid":{"wall":"left","offset":200,"width":900},
+      "desk:1:Bedroom:Kid":{"wall":"right","offset":0,"width":1200}
     },
     "terrace:Porch:Outside:Porch":{"x":[1,2],"y":[0,1]},
     "roof:1:Outside:Porch:Outside:Porch_roof":{"over":"Porch"}
@@ -452,19 +456,20 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   it names is picked: the porch's roof needs the porch.
 - Options and groups are named as spaces are, apart from them. A space's name need only be unique among the objects
   picked together, so a room may be written once in each of a group's options.
-- A building, a plot, a storey, a gridline or a group has no option in its key, and nor have "grid" and "default":
+- A plan, a plot, a storey, a gridline or a group has no option in its key, and nor have "grid" and "default":
   every option shares the grid and its gridlines, the storeys and the walls' thicknesses. A grid line, named or not,
-  that only some options use is still used.
-- A plot's objects take options as a building's do, all but the plot itself, whose corners every option shares, with
+  that only some options use is still used. A bare key takes no option either: a room's only bed is "bed", but one
+  with an option is named, "bed:1:Bedroom:Kid".
+- A plot's objects take options as a plan's do, all but the plot itself, whose corners every option shares, with
   its groups in the plot: a carport or a garage beside the house, a pool or none, an open fence or a closed one. Paths
   of different options may share a name, as a drive to the carport and one to the garage may.
     "group:Parking":{"default":"Carport"},
-    "carport:Carport:Parking:Carport":{"size":["3.5m","6m"],"from":"House.top_left","anchor":"top_right","at":["-1m","0m"]},
-    "spot:Garage:Parking:Garage":{"building":"Garage","from":"House.top_left","anchor":"top_right","at":["-1m","0m"]},
-    "path:Drive:Parking:Carport":{"from":"Gate","to":"Carport","width":"3m"},
-    "path:Drive:Parking:Garage":{"from":"Gate","to":"Garage","width":"3m"}
-  A spot takes its building as the building's own defaults pick its options; to offer those options on the plot, give
-  each version a spot of its own option.
+    "carport:Carport:Parking:Carport":{"size":[3500,6000],"from":"House.top_left","anchor":"top_right","at":[-1000,0]},
+    "building:Garage:Parking:Garage":{"plan":"Garage","from":"House.top_left","anchor":"top_right","at":[-1000,0]},
+    "path:Drive:Parking:Carport":{"from":"Gate","to":"Carport","width":3000},
+    "path:Drive:Parking:Garage":{"from":"Gate","to":"Garage","width":3000}
+  A building takes its plan as the plan's own defaults pick its options; to offer those options on the plot, give
+  each version a building of its own option.
 - plandl check checks the plan as its defaults pick it, then once for each set of options a key names, with those
   picked and the rest as by default, so every object is checked. A problem only such a selection has begins "With
   option Kid picked:"; while the defaults have errors, only the other selections' errors are reported. plandl infer
@@ -473,7 +478,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     plandl check <file> --option Kid --option Porch   (check, compile, png, describe: --option picks an option, --no-option clears a checkbox, and the plan is read with that selection alone)
 - Viewers offer each group as radio buttons or checkboxes and draw the plan as picked; a link keeps the selection
   (opt=Kid,Porch). plandl publish stores the whole plan; with --option its links open with those options picked.
-- A patch (section changes) names an object of an option by its whole key: {"building:House":{"room:Bedroom":
+- A patch (section changes) names an object of an option by its whole key: {"plan:House":{"room:Bedroom":
   {"bed:1:Bedroom:Kid":null}}}. --changes applies before --option, so --option may pick an option the patch adds.
 - Errors: an option in two groups; a group described twice, or with no options; a "default" that is none of the
   group's options, or several for "pick":"one"; a key that needs two options of one "pick":"one" group, so is never

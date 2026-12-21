@@ -38,12 +38,12 @@ All four are true. This is the plan drawn, with the floor each thing needs shade
 
 ```text
 flat.plandl.json: valid, 6 warnings in 5 places
-flat.plandl.json:21:7: warning FURNITURE_IN_DOOR_SWING at /building:House/room:Bathroom/bathtub:1: The bathtub in Bathroom is in the way of the door between Bathroom and Hall as it opens. The door sweeps 700mm into Bathroom. Move one of them.
-flat.plandl.json:22:7: warning CLEARANCE_INTO_WALL at /building:House/room:Bathroom/toilet:1: The toilet in Bathroom is too close to a side wall: it needs a space 800mm wide in front of it, and the wall cuts 100mm off it. Make "offset" at most 1700mm.
-flat.plandl.json:38:7: warning CLEARANCE_BLOCKED at /building:House/room:Kitchen/table:1: The table in Kitchen stands 350mm in front of the opening between Kitchen and Living room. Keep 800mm free there to walk through.
-flat.plandl.json:38:7: warning CLEARANCE_BLOCKED at /building:House/room:Kitchen/table:1: The table in Kitchen is 450mm from the front of the cabinet (/building:House/room:Kitchen/cabinet:1) and the sink. Keep 1000mm free in front of them to open them and work there.
-flat.plandl.json:55:7: warning FURNITURE_OVERLAP at /building:House/room:Bedroom2/desk:1: A chair at the desk in Bedroom 2 overlaps the bed by 450 x 50mm. Move one of them.
-flat.plandl.json:72:7: warning CLEARANCE_BLOCKED at /building:House/room:Living/sofa:1: The sofa in Living room is 300mm from the front of the armchair. Keep 600mm free there for legs and to stand up. Move the armchair: "offset":"100mm".
+flat.plandl.json:21:7: warning FURNITURE_IN_DOOR_SWING at /plan:House/room:Bathroom/bathtub: The bathtub in Bathroom is in the way of the door between Bathroom and Hall as it opens. The door sweeps 700 mm into Bathroom. Move one of them.
+flat.plandl.json:22:7: warning CLEARANCE_INTO_WALL at /plan:House/room:Bathroom/toilet: The toilet in Bathroom is too close to a side wall: it needs a space 800 mm wide in front of it, and the wall cuts 100 mm off it. Make "offset" at most 1700 mm.
+flat.plandl.json:38:7: warning CLEARANCE_BLOCKED at /plan:House/room:Kitchen/table: The table in Kitchen stands 350 mm in front of the opening between Kitchen and Living room. Keep 800 mm free there to walk through.
+flat.plandl.json:38:7: warning CLEARANCE_BLOCKED at /plan:House/room:Kitchen/table: The table in Kitchen is 450 mm from the front of the cabinet (/plan:House/room:Kitchen/cabinet:1) and the sink. Keep 1000 mm free in front of them to open them and work there.
+flat.plandl.json:48:7: warning FURNITURE_OVERLAP at /plan:House/room:Bedroom2/desk: A chair at the desk in Bedroom 2 overlaps the bed by 450 x 50 mm. Move one of them.
+flat.plandl.json:65:7: warning CLEARANCE_BLOCKED at /plan:House/room:Living/sofa: The sofa in Living room is 300 mm from the front of the armchair. Keep 600 mm free there for legs and to stand up. Move the armchair: "offset":100.
 ```
 
 In plain words:

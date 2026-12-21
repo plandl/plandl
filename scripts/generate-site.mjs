@@ -32,7 +32,7 @@ function checkAndCompile(source, output, { strict = true } = {}) {
  * - <base>.tree.html, the file as a collapsible tree (scripts/plan-tree.mjs);
  * - <base>.inferred.tree.html, the tree of the plan with every computed value in its "inferred", as plandl infer writes it;
  * - <base>.check.html, what plandl check reports, each diagnostic with its line:column and JSON Pointer.
- * plandl infer and check find the buildings a plot names by "hash" in the plan's folder, as they do for anyone.
+ * plandl infer and check find the plans a plot's buildings name by "hash" in the plan's folder, as they do for anyone.
  */
 function writePlanFiles(source, base) {
   const text = readFileSync(source, "utf8");
@@ -91,13 +91,13 @@ for (const example of examples) {
   writeFileSync(`${output}/after.changes`, `${applied.changes.map(({ change, pointer, fields }) => `${change.padEnd(7)} ${pointer}${fields ? `: ${fields.join(", ")}` : ""}`).join("\n")}\n`);
 }
 
-// A plot spec plugs buildings into its spots by their hash. The viewer cannot look for them, so the texts of the plans an example places go in
-// <example>.placed.json ({ hash: { source, origin } }), which plandl-view puts on the figure for viewer.js. A building in
+// A plot's buildings may take their plans by hash. The viewer cannot look for them, so the texts of the plans an example places go in
+// <example>.placed.json ({ hash: { source, origin } }), which plandl-view puts on the figure for viewer.js. A plan in
 // the plot's own file needs none.
 // Every placed plan must also be among the plans uploaded to plandl.com (uploadedIds), or plandl check on the site file
 // alone, as in the plandl.com editor, cannot find it: the build stops if one is not.
 function writePlaced(example) {
-  // Every building a spot names by hash, in any option: a reader may pick an option whose spot the defaults leave out.
+  // Every plan a building names by hash, in any option: a reader may pick an option whose building the defaults leave out.
   const paths = placedPlanPaths(`examples/${example}.plandl.json`);
   if (paths.length === 0) return undefined;
   const placed = {};

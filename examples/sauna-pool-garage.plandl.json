@@ -1,53 +1,55 @@
 {
   "version":"1.0",
-  "note":"A house with a garage, a sauna and a terrace, on a fenced plot with a pool behind it, a front garden and a back garden. The house is a building of its own, building:House in this file; the plot places the pool \"from\" the house's top-left corner, so a deeper house pushes the pool back with it.",
+  "note":"A house with a garage, a sauna and a terrace, on a fenced plot with a pool behind it, a front garden and a back garden. The house is the plot's \"building:House\", built to \"plan:House\" in this file; the plot places the pool \"from\" the house's top-left corner, so a deeper house pushes the pool back with it.",
   "plot:Garden":{
-    "points":[["0m","0m"],["18m","0m"],["18m","26m"],["0m","26m"]],
+    "note":"\"north\":160 says where north points on the drawing, 160 degrees clockwise from its top: the plot is on the compass, so the sun in 3D comes from where it would on this land, and the back garden, at the top, faces south. A plan has no north of its own: it turns with the building built to it.",
+    "points":[[0,0],[18000,0],[18000,26000],[0,26000]],
     "beyond":"neighbour",
+    "north":160,
     "fence:1":{"edge":1,"type":"open","beyond":"road"},
-    "spot:House":{"building":"House","at":["2.65m","5.65m"]},
-    "gate:Front":{"edge":1,"width":"1m"},
+    "building:House":{"plan":"House","at":[2650,5650]},
+    "gate:Front":{"edge":1,"width":1000},
     "path:1":{"from":"Front","to":"House"},
     "pool:Pool":{
       "note":"The pool: its \"size\" is the water, 7m by 3.5m, with a 1.2m deck all round it, 1.5m behind the house's terrace.",
-      "size":["7m","3.5m"],
+      "size":[7000,3500],
       "from":"House.top_left",
-      "at":["1.5m","1.5m"],
+      "at":[1500,1500],
       "steps":"start",
       "entrance":"bottom"
     },
     "path:2":{"from":"Front","to":"Pool"},
-    "lounger:1":{"wall":"Pool.right","offset":"1m","padding":"400mm","width":"700mm"},
-    "lounger:2":{"wall":"Pool.right","offset":"2.4m","padding":"400mm","width":"700mm"},
-    "barbecue:1":{
+    "lounger:1":{"wall":"Pool.right","offset":1000,"padding":400,"width":700},
+    "lounger:2":{"wall":"Pool.right","offset":2400,"padding":400,"width":700},
+    "barbecue":{
       "note":"A gas barbecue in the back corner, 3m and more from the house.",
-      "at":["16m","24.9m"],
-      "width":"1.4m"
+      "at":[16000,24900],
+      "width":1400
     },
     "tree:1":{
       "note":"Plants grow on the plot's land: \"at\" a point, or along the fence, \"offset\" along an edge and \"padding\" out from it.",
-      "at":["3m","23.5m"],
-      "width":"4m"
+      "at":[3000,23500],
+      "width":4000
     },
-    "tree:2":{"at":["16.5m","3m"],"width":"3m","type":"birch"},
-    "flowers:1":{"wall":"edge3","offset":"4m","padding":"300mm","width":"7m","depth":"1.2m"},
-    "bush:1":{"wall":"edge4","offset":"14m","padding":"300mm","width":"1.2m"},
-    "bush:2":{"wall":"edge4","offset":"16.5m","padding":"300mm","width":"1.2m"},
-    "flowers:2":{"wall":"edge1","offset":"9.5m","padding":"300mm","width":"6m","depth":"1m"}
+    "tree:2":{"at":[16500,3000],"width":3000,"type":"birch"},
+    "flowers:1":{"wall":"edge3","offset":4000,"padding":300,"width":7000,"depth":1200},
+    "bush:1":{"wall":"edge4","offset":14000,"padding":300,"width":1200},
+    "bush:2":{"wall":"edge4","offset":16500,"padding":300,"width":1200},
+    "flowers:2":{"wall":"edge1","offset":9500,"padding":300,"width":6000,"depth":1000}
   },
-  "building:House":{
-    "note":"The house the plot places on its spot: a garage, a sauna and a terrace at the back, which leads to the pool on the plot. The garage is a room with \"type\":\"garage\" and a sectional door; the sauna opens outward into a washroom with a shower, which leads out to the terrace.",
-    "grid":{"lines_x":["3.4m","5.6m","7.8m","12m"],"lines_y":["4.2m","7m","10m"]},
+  "plan:House":{
+    "note":"The plan of the plot's house: a garage, a sauna and a terrace at the back, which leads to the pool on the plot. The garage is a room with \"type\":\"garage\" and a sectional door; the sauna opens outward into a washroom with a shower, which leads out to the terrace.",
+    "grid":{"lines_x":[3400,5600,7800,12000],"lines_y":[4200,7000,10000]},
     "room:Garage":{
       "type":"garage",
       "x":[0,1],
       "y":[0,2],
-      "car:1":{
+      "car":{
         "note":"Nose to the back wall with 700mm to walk round it, 750mm from each side to open the doors.",
         "wall":"top",
-        "offset":"750mm",
-        "padding":"700mm",
-        "width":"1800mm"
+        "offset":750,
+        "padding":700,
+        "width":1800
       }
     },
     "room:Hall":{"type":"circulation","x":[1,2],"y":[0,1]},
@@ -55,60 +57,60 @@
       "type":"bathroom",
       "x":[1,2],
       "y":[1,2],
-      "sink:1":{"wall":"left","offset":"900mm","width":"600mm","depth":"500mm"},
-      "shower:1":{"wall":"left","offset":"1.8m","width":"900mm"}
+      "sink":{"wall":"left","offset":900,"width":600,"depth":500},
+      "shower":{"wall":"left","offset":1800,"width":900}
     },
     "room:Sauna":{
       "type":"sauna",
       "x":[2,3],
       "y":[1,2],
-      "bench:1":{
+      "bench":{
         "note":"Benches for three along the inner wall, in two tiers as a sauna's are: an upper bench 600mm deep against the wall, 1m up where the heat is, and a lower one 450mm deep in front to put your feet on and climb up from. The heater stands beside them on the same wall, its 500mm safety distance clear in front.",
         "wall":"right",
-        "offset":"0mm",
-        "width":"2m"
+        "offset":0,
+        "width":2000
       },
-      "heater:1":{"wall":"right","offset":"2.15m","padding":"100mm","width":"450mm"}
+      "heater":{"wall":"right","offset":2150,"padding":100,"width":450}
     },
     "room:Living":{
       "type":"living",
       "x":[2,4],
       "y":[0,1],
-      "window:1":{"wall":"bottom","offset":"1.5m","width":"2.4m"},
-      "window:2":{"wall":"right","offset":"1m","width":"1.6m"},
-      "sofa:1":{"wall":"bottom","offset":"2m","width":"2.2m"},
-      "tv_stand:1":{"wall":"top","offset":"2.4m","width":"1.6m"}
+      "window:1":{"wall":"bottom","offset":1500,"width":2400},
+      "window:2":{"wall":"right","offset":1000,"width":1600},
+      "sofa":{"wall":"bottom","offset":2000,"width":2200},
+      "tv_stand":{"wall":"top","offset":2400,"width":1600}
     },
     "room:Kitchen":{
       "type":"kitchen",
       "x":[3,4],
       "y":[1,2],
-      "window:1":{"wall":"right","offset":"600mm","width":"1.2m"},
-      "fridge:1":{"wall":"left","offset":"0mm","width":"700mm"},
-      "oven:1":{"wall":"left","offset":"700mm","width":"600mm"},
-      "sink:1":{"wall":"left","offset":"1.3m","width":"800mm"},
-      "cabinet:1":{"wall":"left","offset":"2.1m","width":"600mm"}
+      "window":{"wall":"right","offset":600,"width":1200},
+      "fridge":{"wall":"left","offset":0,"width":700},
+      "oven":{"wall":"left","offset":700,"width":600},
+      "sink":{"wall":"left","offset":1300,"width":800},
+      "cabinet":{"wall":"left","offset":2100,"width":600}
     },
     "terrace:Terrace":{"x":[0,4],"y":[2,3]},
-    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"1m","at":"end"},
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"at":"end"},
     "door:outside-Garage":{
       "note":"A sectional door opens up and back under the ceiling, so it needs no floor to swing: 2.5m takes one car.",
       "between":["outside","Garage"],
       "side":"bottom",
-      "width":"2500mm",
+      "width":2500,
       "at":"center",
       "type":"sectional"
     },
-    "door:Hall-Garage":{"between":["Hall","Garage"],"width":"900mm"},
-    "door:Hall-Washroom":{"between":["Hall","Washroom"],"width":"800mm"},
-    "door:Hall-Living":{"between":["Hall","Living"],"width":"900mm","at":"end"},
+    "door:Hall-Garage":{"between":["Hall","Garage"],"width":900},
+    "door:Hall-Washroom":{"between":["Hall","Washroom"],"width":800},
+    "door:Hall-Living":{"between":["Hall","Living"],"width":900,"at":"end"},
     "door:Sauna-Washroom":{
       "note":"The sauna door opens outward, into the washroom, so a bather who faints cannot block it.",
       "between":["Sauna","Washroom"],
-      "width":"700mm"
+      "width":700
     },
-    "door:Washroom-Terrace":{"between":["Washroom","Terrace"],"width":"900mm","at":"end"},
-    "door:Kitchen-Terrace":{"between":["Kitchen","Terrace"],"width":"900mm","at":"end"},
-    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":"1.6m","at":"end"}
+    "door:Washroom-Terrace":{"between":["Washroom","Terrace"],"width":900,"at":"end"},
+    "door:Kitchen-Terrace":{"between":["Kitchen","Terrace"],"width":900,"at":"end"},
+    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":1600,"at":"end"}
   }
 }

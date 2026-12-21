@@ -15,6 +15,10 @@ imageAlt: "A PlanDL plot spec: three houses along a road, with a carport, a driv
 
 {{< review-style >}}
 
+{{< callout type="info" >}}
+This is a record of PlanDL as it stood on 19 December 2026. Since 20 December PlanDL 1.0 is JSON: a plot and the plans of its buildings are in one file, `"plot:Lot":{"building:Home":{"plan":"House",...}}` and `"plan:House":{...}`. See [PlanDL 1.0 is JSON](../plandl-1-0-is-json/).
+{{< /callout >}}
+
 Two weeks ago a PlanDL plan learned to say [what lies around the house](../plots-gardens-sites/): a fenced plot, gates, paths and a garden. Those lines lived inside the house's plan, on the house's grid. Since [plandl 0.10.0](https://www.npmjs.com/package/plandl) the land is a file of its own, a **plot spec**. A `BUILDING` line names each house by its hash, and everything round it (a carport, the gates, the paths) fits itself to whichever house that is.
 
 ## Why the land moved out

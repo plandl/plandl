@@ -15,36 +15,36 @@ PlanDL is a domain-specific language (DSL) for floor plans. A plan is JSON, name
 ```json
 {
   "version":"1.0",
-  "building:House":{
-    "grid":{"lines_x":["+5m","+3m"],"lines_y":["5m"]},
+  "plan:House":{
+    "grid":{"lines_x":[5000,8000],"lines_y":[5000]},
     "room:Living":{
       "type":"living",
       "x":[0,1],
       "y":[0,1],
-      "window:1":{"wall":"top","offset":"3000mm","width":"1500mm"}
+      "window":{"wall":"top","offset":3000,"width":1500}
     },
     "room:Kitchen":{
       "type":"kitchen",
       "x":[1,2],
       "y":[0,1],
-      "window:1":{"wall":"right","offset":"2500mm","width":"1200mm"},
-      "oven:1":{"wall":"top","offset":"1300mm","width":"600mm","depth":"650mm"},
-      "sink:1":{"wall":"top","offset":"1900mm","width":"1000mm","depth":"650mm"},
-      "fridge:1":{"wall":"right","offset":"500mm","width":"700mm"}
+      "window":{"wall":"right","offset":2500,"width":1200},
+      "oven":{"wall":"top","offset":1300,"width":600,"depth":650},
+      "sink":{"wall":"top","offset":1900,"width":1000,"depth":650},
+      "fridge":{"wall":"right","offset":500,"width":700}
     },
-    "door:outside-Living":{"between":["outside","Living"],"width":"900mm","at":"end"},
-    "door:Living-Kitchen":{"between":["Living","Kitchen"],"width":"800mm"}
+    "door:outside-Living":{"between":["outside","Living"],"width":900,"at":"end"},
+    "door:Living-Kitchen":{"between":["Living","Kitchen"],"width":800}
   }
 }
 ```
 
-That is a complete plan: a living room and a kitchen, two doors, two windows and the kitchen's fixtures. The windows and fixtures are inside the room whose wall they stand on; the doors, between two spaces, belong to the building. `plandl check` finds nothing wrong with it, and `plandl compile` draws it.
+That is a complete plan: a living room and a kitchen, two doors, two windows and the kitchen's fixtures. The windows and fixtures are inside the room whose wall they stand on; the doors, between two spaces, belong to the plan. `plandl check` finds nothing wrong with it, and `plandl compile` draws it.
 
 ## Why a DSL and not a drawing format
 
 A drawing format such as SVG or DXF stores lines and shapes. It can show a wall, but it does not know that the wall belongs to the kitchen, that a door in it leads to the hall, or that a bed stands in front of it, so no program can tell whether the drawing works as a home. PlanDL states those things directly, and three parts of it depend on that.
 
-- **A strict schema.** PlanDL has a fixed set of kinds and parameters, rooms are named, and everything else refers to them by name: `"door:Hall-Bedroom":{"between":["Hall","Bedroom"]}`, or a bed inside `"room:Bedroom"` with `"wall":"top"`. The compiler rejects anything it does not know and gives the line, the column and the JSON Pointer, for example `plan.plandl.json:7:5: error UNKNOWN_ROOM at /building:House/door:Hall-Bedroom: "door:…" "between" names unknown room Bedrom. Did you mean Bedroom?` `plandl schema` prints the JSON Schema.
+- **A strict schema.** PlanDL has a fixed set of kinds and parameters, rooms are named, and everything else refers to them by name: `"door:Hall-Bedroom":{"between":["Hall","Bedroom"]}`, or a bed inside `"room:Bedroom"` with `"wall":"top"`. The compiler rejects anything it does not know and gives the line, the column and the JSON Pointer, for example `plan.plandl.json:7:5: error UNKNOWN_ROOM at /plan:House/door:Hall-Bedroom: "door:…" "between" names unknown room Bedrom. Did you mean Bedroom?` `plandl schema` prints the JSON Schema.
 - **A checker.** `plandl check` resolves the plan and tests how its parts relate: whether every room can be reached, whether furniture blocks a door or stands in another item's clearance, and whether rooms have the windows and fixtures their type needs. Each diagnostic gives the numbers to change. [Checks](checks/) lists them all.
 - **Deterministic output.** The same plan always compiles to the same normalized JSON and the same SVG, byte for byte, so a plan can be diffed, reviewed and regenerated like code.
 
@@ -52,7 +52,7 @@ This is what lets a language model work on a plan: it writes JSON, the checker s
 
 ## Core ideas
 
-- A plan is a JSON object: `{"version":"1.0","building:House":{...}}`. Keys are `kind:name`, such as `"room:Living"`, and what is on a room's walls goes inside the room. Words and parameters are lowercase, lengths are strings such as `"900mm"`, and any object can carry a `"note"`.
+- A plan is a JSON object: `{"version":"1.0","plan:House":{...}}`. Keys are `kind:name`, such as `"room:Living"`, and what is on a room's walls goes inside the room. Words and parameters are lowercase, lengths are numbers of millimetres such as `"width":900`, and any object can carry a `"note"`.
 - A leading rectangular grid defines all legal wall coordinates.
 - Rooms and terraces select rectangles using grid-line indices. A line added later is a named `"gridline:Core"`, so no index changes.
 - Compound rooms merge rectangles and suppress their shared walls.

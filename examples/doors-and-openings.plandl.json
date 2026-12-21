@@ -1,104 +1,104 @@
 {
   "version":"1.0",
-  "building:House":{
+  "plan:House":{
     "note":"Doors and openings: how rooms connect to each other and to the outside.",
-    "grid":{"lines_x":["3.4m","4.6m","8.6m"],"lines_y":["2.2m","5.4m","8.4m","11m"]},
+    "grid":{"lines_x":[3400,4600,8600],"lines_y":[2200,5400,8400,11000]},
     "room:Hall":{"type":"circulation","x":[1,2],"y":[0,2]},
     "room:Bath":{
       "label":"Bathroom",
       "type":"bathroom",
       "x":[0,1],
       "y":[0,1],
-      "shower:1":{"wall":"left","offset":"0mm","width":"900mm"},
-      "sink:1":{"wall":"top","offset":"1.2m","width":"600mm","depth":"450mm"}
+      "shower":{"wall":"left","offset":0,"width":900},
+      "sink":{"wall":"top","offset":1200,"width":600,"depth":450}
     },
     "room:WC":{
       "type":"wc",
       "x":[2,3],
       "y":[0,1],
-      "door:1":{
+      "door":{
         "note":"The other way to write a door: inside its room, on a named wall, at an \"offset\" along it. \"opening\":\"outward\" swings it out of the room, here out of the WC into the hall, so someone who falls inside cannot block it.",
         "wall":"left",
-        "offset":"1.2m",
-        "width":"700mm",
+        "offset":1200,
+        "width":700,
         "opening":"outward",
         "hinge":"right"
       },
-      "toilet:1":{"wall":"right","offset":"800mm","width":"500mm"},
-      "sink:1":{"wall":"bottom","offset":"300mm","width":"500mm","depth":"400mm"}
+      "toilet":{"wall":"right","offset":800,"width":500},
+      "sink":{"wall":"bottom","offset":300,"width":500,"depth":400}
     },
     "room:Bedroom":{
       "type":"bedroom",
       "x":[0,1],
       "y":[1,2],
-      "window:1":{
+      "window":{
         "note":"Windows go in outer walls: onto \"outside\", or onto a terrace, which counts as daylight too.",
         "wall":"left",
-        "offset":"1m",
-        "width":"1.2m"
+        "offset":1000,
+        "width":1200
       },
-      "bed:1":{
+      "bed":{
         "note":"Furniture keeps out of every door's swing and every landing.",
         "wall":"left",
-        "offset":"2.2m",
-        "width":"900mm"
+        "offset":2200,
+        "width":900
       }
     },
     "room:Dining":{
       "type":"dining",
       "x":[2,3],
       "y":[1,2],
-      "window:1":{"wall":"right","offset":"900mm","width":"1.2m"},
-      "table:1":{"wall":"bottom","offset":"1.85m","padding":"1.1m","width":"900mm","shape":"round"}
+      "window":{"wall":"right","offset":900,"width":1200},
+      "table":{"wall":"bottom","offset":1850,"padding":1100,"width":900,"shape":"round"}
     },
     "room:Living":{
       "label":"Living room",
       "type":"living",
       "x":[0,3],
       "y":[2,3],
-      "window:1":{"wall":"top","offset":"1.2m","width":"2m"},
-      "window:2":{"wall":"left","offset":"700mm","width":"1.4m"},
-      "sofa:1":{"wall":"left","offset":"200mm","padding":"100mm","width":"2m"}
+      "window:1":{"wall":"top","offset":1200,"width":2000},
+      "window:2":{"wall":"left","offset":700,"width":1400},
+      "sofa":{"wall":"left","offset":200,"padding":100,"width":2000}
     },
     "terrace:Terrace":{
       "x":[0,3],
       "y":[3,4],
-      "lounger:1":{"wall":"top","offset":"1.2m","width":"700mm"},
-      "lounger:2":{"wall":"top","offset":"2.5m","width":"700mm"}
+      "lounger:1":{"wall":"top","offset":1200,"width":700},
+      "lounger:2":{"wall":"top","offset":2500,"width":700}
     },
     "door:outside-Hall":{
       "note":"\"outside\" is the exterior. A door \"between\" two spaces swings into the second, so the entrance swings into the hall. The hall meets \"outside\" on three sides, so \"side\" picks the hall's wall the door goes in. \"hinge\" says which jamb the leaf hangs on, \"left\" or \"right\" as you go through into the room it swings into.",
       "between":["outside","Hall"],
       "side":"bottom",
-      "width":"900mm",
+      "width":900,
       "at":"center",
       "hinge":"right"
     },
     "door:Hall-Bedroom":{
       "note":"\"between\" finds the wall two rooms share. \"at\" places the door along it: \"start\" (the default, 100mm from the low end), \"center\" or \"end\". List the hall first, so the door swings into the room, not across the hall.",
       "between":["Hall","Bedroom"],
-      "width":"800mm",
+      "width":800,
       "at":"end",
       "hinge":"left"
     },
     "door:Terrace-Living":{
       "note":"\"leaves\":2 is a double door, a leaf on each jamb. A door onto a terrace on the first storey is a second entrance.",
       "between":["Terrace","Living"],
-      "width":"1.5m",
+      "width":1500,
       "at":"end",
       "leaves":2
     },
     "door:Hall-Bath":{
       "note":"\"type\":\"pocket\" slides into the wall, so it sweeps no floor: for a small bathroom. \"slide\":\"end\" opens it toward the high end of the wall, where the wall has room for the whole leaf.",
       "between":["Hall","Bath"],
-      "width":"800mm",
+      "width":800,
       "type":"pocket",
       "slide":"end"
     },
     "door:Hall-Dining":{
       "note":"\"type\":\"sliding\" runs along the face of the wall, here a pair on the dining room's side, each leaf 700mm to its own side.",
       "between":["Hall","Dining"],
-      "width":"1.4m",
+      "width":1400,
       "at":"center",
       "type":"sliding",
       "leaves":2
@@ -106,7 +106,7 @@
     "opening:Hall-Living":{
       "note":"An opening is a doorway with no door: it connects the rooms and keeps a landing either side, but has no swing.",
       "between":["Hall","Living"],
-      "width":"1.1m",
+      "width":1100,
       "at":"center"
     }
   }

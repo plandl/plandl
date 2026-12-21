@@ -1,11 +1,11 @@
 {
   "version":"1.0",
-  "building:House":{
-    "note":"Grid and rooms: every wall stands on a grid line, and every room is a rectangle of grid cells.\n\n\"grid\" lists the lines after the one at 0, in \"lines_x\" and \"lines_y\". Each is absolute (3.6m), a length on from the line before (+1.4m), or a length back from the line after (-1.2m back from 4.2m is 3m). So the lines run x: 0, 3.6, 5, 8.4m and y: 0, 3, 4.2, 7.2m.",
-    "grid":{"lines_x":["3.6m","+1.4m","8.4m"],"lines_y":["-1.2m","4.2m","+3m"]},
+  "plan:House":{
+    "note":"Grid and rooms: every wall stands on a grid line, and every room is a rectangle of grid cells.\n\n\"grid\" lists the lines after the one at 0, in \"lines_x\" and \"lines_y\": where each lies from line 0, in millimetres, as every length in a plan is. So the lines run x: 0, 3600, 5000, 8400 and y: 0, 3000, 4200, 7200.",
+    "grid":{"lines_x":[3600,5000,8400],"lines_y":[3000,4200,7200]},
     "gridline:Closet":{
-      "note":"A line added later goes in a gridline, with a name, so that no index in \"grid\" changes: Closet is an x line 1.1m before x line 3, at 7.3m. Rooms write its name where they would write an index, as in \"x\":[2,\"Closet\"].",
-      "x":"-1.1m",
+      "note":"A line added later goes in a gridline, with a name, so that no index in \"grid\" changes: Closet is an x line 1100 before x line 3, \"x\":-1100, so at 7300. Rooms write its name where they would write an index, as in \"x\":[2,\"Closet\"].",
+      "x":-1100,
       "from":3
     },
     "room:Bedroom":{
@@ -13,17 +13,17 @@
       "type":"bedroom",
       "x":[0,1],
       "y":[0,2],
-      "window:1":{
+      "window":{
         "note":"A bedroom, a study and a living room each need a window in an outer wall.",
         "wall":"bottom",
-        "offset":"1.1m",
-        "width":"1.4m"
+        "offset":1100,
+        "width":1400
       },
-      "bed:1":{
+      "bed":{
         "note":"A bedroom needs a bed. \"offset\" runs along a wall's inner face from its low end, \"padding\" out from it.",
         "wall":"left",
-        "offset":"1.2m",
-        "width":"1.6m",
+        "offset":1200,
+        "width":1600,
         "nightstands":"both"
       }
     },
@@ -32,8 +32,8 @@
       "type":"office",
       "x":[2,3],
       "y":[0,1],
-      "window:1":{"wall":"bottom","offset":"1m","width":"1.4m"},
-      "desk:1":{"wall":"right","offset":"800mm","width":"1.4m"}
+      "window":{"wall":"bottom","offset":1000,"width":1400},
+      "desk":{"wall":"right","offset":800,"width":1400}
     },
     "room:Store":{"label":"Box room","type":"storage","x":[2,"Closet"],"y":[1,2]},
     "room:Linen":{"type":"storage","x":["Closet",3],"y":[1,2]},
@@ -43,21 +43,21 @@
       "type":"living",
       "x":[0,3],
       "y":[2,3],
-      "window:1":{"wall":"top","offset":"1.2m","width":"2m"},
-      "window:2":{"wall":"top","offset":"5.2m","width":"2m"},
-      "sofa:1":{"wall":"bottom","offset":"500mm","padding":"100mm","width":"2.2m"}
+      "window:1":{"wall":"top","offset":1200,"width":2000},
+      "window:2":{"wall":"top","offset":5200,"width":2000},
+      "sofa":{"wall":"bottom","offset":500,"padding":100,"width":2200}
     },
     "door:outside-Hall":{
       "note":"Every room needs a way in, and the plan needs a door from \"outside\".",
       "between":["outside","Hall"],
       "side":"bottom",
-      "width":"1m",
+      "width":1000,
       "at":"center"
     },
-    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":"800mm","at":"end"},
-    "door:Hall-Study":{"between":["Hall","Study"],"width":"800mm"},
-    "door:Hall-Store":{"between":["Hall","Store"],"width":"800mm","at":"center"},
-    "door:Living-Linen":{"between":["Living","Linen"],"width":"700mm","at":"center"},
-    "opening:Hall-Living":{"between":["Hall","Living"],"width":"1.2m","at":"center"}
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"at":"end"},
+    "door:Hall-Study":{"between":["Hall","Study"],"width":800},
+    "door:Hall-Store":{"between":["Hall","Store"],"width":800,"at":"center"},
+    "door:Living-Linen":{"between":["Living","Linen"],"width":700,"at":"center"},
+    "opening:Hall-Living":{"between":["Hall","Living"],"width":1200,"at":"center"}
   }
 }

@@ -1,22 +1,22 @@
 {
   "version":"1.0",
-  "building:House":{
+  "plan:House":{
     "note":"A small house with two diagonal walls. A room with \"half\" keeps one triangle of its grid rectangle, the one with the right angle at the corner \"half\" names, and a diagonal wall cuts it off from the other half.",
-    "grid":{"lines_x":["3.5m","6.5m","8.5m","10.5m"],"lines_y":["3.5m","7m"]},
+    "grid":{"lines_x":[3500,6500,8500,10500],"lines_y":[3500,7000]},
     "room:Bedroom":{
       "note":"An inner diagonal splits \"x\":[1,2], \"y\":[0,1] in two. The lower-left half joins the bedroom on its left, and the upper-right half joins the living room above it, so the wall between them runs at an angle.",
       "type":"bedroom",
       "x":[0,1],
       "y":[0,1],
       "merge":["BedroomNook"],
-      "window:1":{"wall":"bottom","offset":"900mm","width":"1.5m"},
-      "bed:1":{"wall":"left","offset":"600mm","width":"1.6m","nightstands":"both"},
-      "wardrobe:1":{
+      "window":{"wall":"bottom","offset":900,"width":1500},
+      "bed":{"wall":"left","offset":600,"width":1600,"nightstands":"both"},
+      "wardrobe":{
         "note":"Furniture stands on straight walls only. Bedroom.bottom runs on along the nook's bottom leg, where the floor in front narrows toward the diagonal.",
         "wall":"bottom",
-        "offset":"3.5m",
-        "width":"1.2m",
-        "depth":"600mm"
+        "offset":3500,
+        "width":1200,
+        "depth":600
       }
     },
     "room:BedroomNook":{"x":[1,2],"y":[0,1],"half":"bottom_left"},
@@ -26,52 +26,52 @@
       "type":"bathroom",
       "x":[3,4],
       "y":[0,1],
-      "window:1":{"wall":"right","offset":"2.2m","width":"800mm"},
-      "shower:1":{"wall":"top","offset":"1m","width":"900mm","quadrant":"end"},
-      "toilet:1":{"wall":"right","offset":"200mm","width":"520mm"},
-      "sink:1":{"wall":"right","offset":"1100mm","width":"600mm","depth":"450mm"}
+      "window":{"wall":"right","offset":2200,"width":800},
+      "shower":{"wall":"top","offset":1000,"width":900,"quadrant":"end"},
+      "toilet":{"wall":"right","offset":200,"width":520},
+      "sink":{"wall":"right","offset":1100,"width":600,"depth":450}
     },
     "room:Kitchen":{
       "type":"kitchen",
       "x":[0,1],
       "y":[1,2],
-      "window:1":{"wall":"top","offset":"1m","width":"1.5m"},
-      "fridge:1":{"wall":"left","offset":0,"width":"700mm"},
-      "oven:1":{"wall":"left","offset":"700mm","width":"600mm"},
-      "sink:1":{"wall":"left","offset":"1300mm","width":"800mm"},
-      "dishwasher:1":{"wall":"left","offset":"2100mm","width":"600mm"}
+      "window":{"wall":"top","offset":1000,"width":1500},
+      "fridge":{"wall":"left","offset":0,"width":700},
+      "oven":{"wall":"left","offset":700,"width":600},
+      "sink":{"wall":"left","offset":1300,"width":800},
+      "dishwasher":{"wall":"left","offset":2100,"width":600}
     },
     "room:Living":{
       "type":"living",
       "x":[1,3],
       "y":[1,2],
       "merge":["LivingNook","Bay"],
-      "window:1":{"wall":"top","offset":"300mm","width":"2m"},
-      "tv_stand:1":{"wall":"bottom","offset":0,"width":"1.6m"},
-      "sofa:1":{"wall":"top","offset":"2.75m","width":"2.1m"}
+      "window":{"wall":"top","offset":300,"width":2000},
+      "tv_stand":{"wall":"bottom","offset":0,"width":1600},
+      "sofa":{"wall":"top","offset":2750,"width":2100}
     },
     "room:Bay":{
       "note":"An outer diagonal cuts off the top-right corner of the house: the bay keeps the lower-left half of \"x\":[3,4], \"y\":[1,2], and the upper-right half is outside.",
       "x":[3,4],
       "y":[1,2],
       "half":"bottom_left",
-      "window:1":{
+      "window":{
         "note":"A window in the outer diagonal: \"offset\" runs along its inner face from the end with the lower x.",
         "wall":"diagonal",
-        "offset":"700mm",
-        "width":"2.4m"
+        "offset":700,
+        "width":2400
       },
-      "armchair:1":{"wall":"bottom","offset":"100mm","width":"850mm"}
+      "armchair":{"wall":"bottom","offset":100,"width":850}
     },
-    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"1000mm","at":"center"},
-    "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":"800mm","at":"end"},
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"at":"center"},
+    "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":800,"at":"end"},
     "door:Living-Bedroom":{
       "note":"The living room and the bedroom share only the diagonal, so the door goes in it, in the middle.",
       "between":["Living","Bedroom"],
-      "width":"900mm",
+      "width":900,
       "at":"center"
     },
-    "opening:Hall-Living":{"between":["Hall","Living"],"side":"right","width":"1.2m","at":"end"},
-    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":"1.2m","at":"end"}
+    "opening:Hall-Living":{"between":["Hall","Living"],"side":"right","width":1200,"at":"end"},
+    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":1200,"at":"end"}
   }
 }

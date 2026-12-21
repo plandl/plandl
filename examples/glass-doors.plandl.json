@@ -1,73 +1,73 @@
 {
   "version":"1.0",
-  "building:House":{
+  "plan:House":{
     "note":"Glass doors. \"glass\":true makes any door but a garage door a glazed one: it lets daylight in and is seen through. A door placed inside a window on the same wall is set into it: the glass goes on beside the door, and over it when the window is higher. Windows are fixed glass: whatever opens is a door.",
-    "grid":{"lines_x":["3.6m","9.4m"],"lines_y":["3m","6.6m","9.6m"]},
+    "grid":{"lines_x":[3600,9400],"lines_y":[3000,6600,9600]},
     "room:Hall":{
       "type":"circulation",
       "x":[0,1],
       "y":[0,1],
-      "window:1":{
+      "window":{
         "note":"The entrance: a glass door in a glass wall. \"tall\":\"ceiling\" takes the glass from the floor to the ceiling, so it goes on over the door, which is 2.1m high, as well as on both sides of it.",
         "wall":"bottom",
-        "offset":"400mm",
-        "width":"2.4m",
+        "offset":400,
+        "width":2400,
         "tall":"ceiling"
       },
-      "door:1":{"wall":"bottom","offset":"1.1m","width":"1m","glass":true}
+      "door":{"wall":"bottom","offset":1100,"width":1000,"glass":true}
     },
     "room:Study":{
       "type":"office",
       "x":[0,1],
       "y":[1,2],
-      "window:1":{
+      "window":{
         "note":"A balcony door beside a window with a sill: the door takes one end of the window, whose sill goes on from there.",
         "wall":"top",
-        "offset":"500mm",
-        "width":"2.3m"
+        "offset":500,
+        "width":2300
       },
-      "door:1":{"wall":"top","offset":"500mm","width":"900mm","glass":true},
-      "desk:1":{"wall":"left","offset":"700mm","width":"1.4m"}
+      "door":{"wall":"top","offset":500,"width":900,"glass":true},
+      "desk":{"wall":"left","offset":700,"width":1400}
     },
     "room:Living":{
       "label":"Living room",
       "type":"living",
       "x":[1,2],
       "y":[0,2],
-      "window:1":{
+      "window":{
         "note":"A patio door: a glass leaf that slides along the fixed half of a tall window (\"tall\":true: as high as the doors).",
         "wall":"top",
-        "offset":"1m",
-        "width":"4m",
+        "offset":1000,
+        "width":4000,
         "tall":true,
         "curtains":true
       },
-      "door:1":{"wall":"top","offset":"1m","width":"2m","type":"sliding","glass":true},
+      "door:1":{"wall":"top","offset":1000,"width":2000,"type":"sliding","glass":true},
       "door:2":{
         "note":"A glass door on its own in a wall counts as daylight too, so a room with one needs no window.",
         "wall":"right",
-        "offset":"700mm",
-        "width":"1.6m",
+        "offset":700,
+        "width":1600,
         "leaves":2,
         "opening":"outward",
         "glass":true
       },
-      "sofa:1":{"wall":"right","offset":"3.6m","width":"2.2m"},
-      "armchair:1":{"wall":"left","offset":"4.2m","width":"850mm"}
+      "sofa":{"wall":"right","offset":3600,"width":2200},
+      "armchair":{"wall":"left","offset":4200,"width":850}
     },
     "terrace:Terrace":{
       "x":[0,2],
       "y":[2,3],
-      "table:1":{"wall":"top","offset":"3.6m","padding":"300mm","width":"1.4m","chairs":["start","end"]}
+      "table":{"wall":"top","offset":3600,"padding":300,"width":1400,"chairs":["start","end"]}
     },
     "door:Hall-Living":{
       "note":"Inside: a glass double door to the living room, and a glass pocket door to the study.",
       "between":["Hall","Living"],
-      "width":"1.5m",
+      "width":1500,
       "at":"center",
       "leaves":2,
       "glass":true
     },
-    "door:Hall-Study":{"between":["Hall","Study"],"width":"900mm","at":"end","type":"pocket","glass":true}
+    "door:Hall-Study":{"between":["Hall","Study"],"width":900,"at":"end","type":"pocket","glass":true}
   }
 }

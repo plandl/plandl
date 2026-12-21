@@ -9,10 +9,10 @@ import { checkList, patchBetween, planTree } from "./plan-tree.mjs";
 const plan = {
   version: "1.0",
   note: 'A note with "quotes" & <angles>',
-  "building:House": {
-    grid: { lines_x: ["4m", "+3m"], lines_y: ["5m"] },
-    "room:Zed": { type: "living", x: [0, 1], y: [0, 1], "window:1": { wall: "top", offset: "1m", width: "1.2m" } },
-    "room:Alpha": { type: "kitchen", x: [1, 2], y: [0, 1], "bed:1:Bedroom:Kid": { wall: "left", offset: 0, width: "900mm" } }
+  "plan:House": {
+    grid: { lines_x: [4000, 7000], lines_y: [5000] },
+    "room:Zed": { type: "living", x: [0, 1], y: [0, 1], "window:1": { wall: "top", offset: 1000, width: 1200 } },
+    "room:Alpha": { type: "kitchen", x: [1, 2], y: [0, 1], "bed:1:Bedroom:Kid": { wall: "left", offset: 0, width: 900 } }
   }
 };
 
@@ -37,12 +37,12 @@ test("the tree reads as the file formatPlan writes, in the file's order", () => 
   assert.ok(lines.indexOf('"room:Zed":{') < lines.indexOf('"room:Alpha":{'), "keys keep the file's order, not sorted");
 });
 
-test("the plan's buildings open, their parts stay closed, an object of one line is no <details>", () => {
+test("the file's plans open, their parts stay closed, an object of one line is no <details>", () => {
   const html = planTree(plan);
-  assert.match(html, /<details class="pt-node" data-pointer="\/building:House" open>/);
-  assert.match(html, /<details class="pt-node" data-pointer="\/building:House\/room:Zed">/);
-  assert.doesNotMatch(html, /<details[^>]*data-pointer="\/building:House\/grid"/);
-  assert.match(html, /<div class="pt-row pt-leaf" data-pointer="\/building:House\/grid">/);
+  assert.match(html, /<details class="pt-node" data-pointer="\/plan:House" open>/);
+  assert.match(html, /<details class="pt-node" data-pointer="\/plan:House\/room:Zed">/);
+  assert.doesNotMatch(html, /<details[^>]*data-pointer="\/plan:House\/grid"/);
+  assert.match(html, /<div class="pt-row pt-leaf" data-pointer="\/plan:House\/grid">/);
   assert.doesNotMatch(html, /\n/, "one line, which Markdown leaves alone");
 });
 
@@ -67,10 +67,10 @@ test("each step's patch makes it of the step before", () => {
 
 test("the Check list gives each diagnostic's line:column, code and pointer", () => {
   assert.match(checkList([]), /Valid, no warnings/);
-  const html = checkList([{ code: "NO_WINDOW", severity: "warning", message: "Living has <no> window.", location: { line: 5, column: 5, pointer: "/building:House/room:Living" } }]);
+  const html = checkList([{ code: "NO_WINDOW", severity: "warning", message: "Living has <no> window.", location: { line: 5, column: 5, pointer: "/plan:House/room:Living" } }]);
   assert.match(html, /<span class="pc-where">5:5<\/span>/);
   assert.match(html, /NO_WINDOW/);
-  assert.match(html, /data-pointer="\/building:House\/room:Living"/);
+  assert.match(html, /data-pointer="\/plan:House\/room:Living"/);
   assert.match(html, /Living has &lt;no&gt; window\./);
   assert.match(html, /1 warning</);
 });

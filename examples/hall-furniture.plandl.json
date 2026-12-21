@@ -1,31 +1,31 @@
 {
   "version":"1.0",
-  "building:House":{
+  "plan:House":{
     "note":"Hall, utility and storage furniture: an entrance hall, a utility room and a pantry, by the living room.",
-    "grid":{"lines_x":["2.2m","5.6m"],"lines_y":["1.8m","3.6m","8m"]},
+    "grid":{"lines_x":[2200,5600],"lines_y":[1800,3600,8000]},
     "room:Hall":{
       "type":"circulation",
       "x":[0,1],
       "y":[0,2],
-      "hooks:1":{
+      "hooks":{
         "note":"Inside the front door: a row of coat hooks on the wall, 1600mm up, over a shoe_bench to sit on. A shoe_bench or a bench may stand under hooks on the same wall; the hooks keep 700mm in front for the coats and the one taking one.",
         "wall":"left",
-        "offset":"1m",
-        "width":"1m"
+        "offset":1000,
+        "width":1000
       },
-      "shoe_bench:1":{"wall":"left","offset":"1m","width":"1m"},
-      "wardrobe:1":{
+      "shoe_bench":{"wall":"left","offset":1000,"width":1000},
+      "wardrobe":{
         "note":"A coat cupboard, a shallow wardrobe: it is never under 600mm deep.",
         "wall":"left",
-        "offset":"2.2m",
-        "width":"1.2m",
-        "depth":"600mm"
+        "offset":2200,
+        "width":1200,
+        "depth":600
       },
       "mirror:1":{
         "note":"A full-length mirror by the way out, with nothing in front of it.",
         "wall":"top",
-        "offset":"200mm",
-        "width":"500mm",
+        "offset":200,
+        "width":500,
         "tall":true
       }
     },
@@ -33,16 +33,16 @@
       "type":"utility",
       "x":[1,2],
       "y":[0,1],
-      "window:1":{"wall":"bottom","offset":"1.2m","width":"600mm"},
+      "window":{"wall":"bottom","offset":1200,"width":600},
       "washer:1":{
         "note":"A utility room: a washing machine and a tumble dryer (both a washer) side by side, a utility sink and a cupboard.",
         "wall":"right",
-        "offset":"0mm",
-        "width":"600mm"
+        "offset":0,
+        "width":600
       },
-      "washer:2":{"wall":"right","offset":"600mm","width":"600mm"},
-      "sink:1":{"wall":"bottom","offset":"1.8m","width":"600mm","depth":"500mm"},
-      "cabinet:1":{"wall":"top","offset":"900mm","width":"600mm","depth":"400mm"}
+      "washer:2":{"wall":"right","offset":600,"width":600},
+      "sink":{"wall":"bottom","offset":1800,"width":600,"depth":500},
+      "cabinet":{"wall":"top","offset":900,"width":600,"depth":400}
     },
     "room:Pantry":{
       "type":"storage",
@@ -51,24 +51,24 @@
       "cabinet:1":{
         "note":"A pantry: shelves are cabinets, here 400mm deep, along two walls that meet in the corner.",
         "wall":"top",
-        "offset":"900mm",
-        "width":"2.4m",
-        "depth":"400mm"
+        "offset":900,
+        "width":2400,
+        "depth":400
       },
-      "cabinet:2":{"wall":"right","offset":"0mm","width":"1.3m","depth":"400mm"}
+      "cabinet:2":{"wall":"right","offset":0,"width":1300,"depth":400}
     },
     "room:Living":{
       "label":"Living room",
       "type":"living",
       "x":[0,2],
       "y":[2,3],
-      "window:1":{"wall":"top","offset":"1.8m","width":"2m"},
-      "sofa:1":{"wall":"top","offset":"1.9m","padding":"100mm","width":"2.2m"},
-      "tv_stand:1":{"wall":"bottom","offset":"2.2m","width":"1.6m"}
+      "window":{"wall":"top","offset":1800,"width":2000},
+      "sofa":{"wall":"top","offset":1900,"padding":100,"width":2200},
+      "tv_stand":{"wall":"bottom","offset":2200,"width":1600}
     },
-    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":"1m"},
-    "door:Hall-Utility":{"between":["Hall","Utility"],"width":"800mm"},
-    "door:Hall-Pantry":{"between":["Hall","Pantry"],"width":"800mm","at":"end"},
-    "opening:Hall-Living":{"between":["Hall","Living"],"width":"900mm","at":"end"}
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000},
+    "door:Hall-Utility":{"between":["Hall","Utility"],"width":800},
+    "door:Hall-Pantry":{"between":["Hall","Pantry"],"width":800,"at":"end"},
+    "opening:Hall-Living":{"between":["Hall","Living"],"width":900,"at":"end"}
   }
 }

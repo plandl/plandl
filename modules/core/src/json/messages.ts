@@ -1,6 +1,6 @@
 // The compiler's messages, written for lines, as a JSON plan's: a fix a message gives as a line, DOOR
 // BETWEEN=[OUTSIDE,Living] WIDTH=900mm, or a parameter, OFFSET=900mm, it gives as JSON,
-// "door:outside-Living":{"between":["outside","Living"],"width":"900mm"} and "offset":"900mm"; a wall, Living_BOTTOM, as
+// "door:outside-Living":{"between":["outside","Living"],"width":900} and "offset":900; a wall, Living_BOTTOM, as
 // Living.bottom; a command or parameter named alone, BED and DEPTH, as "bed:…" and "depth".
 
 import { COMMANDS, PLOT_COMMANDS, VALUE_WORDS, parameterNames, readLineWords } from "../parser/parser.js";
@@ -36,12 +36,7 @@ export function jsonMessage(message: string, spaceKinds: ReadonlyMap<string, str
         .join(",");
       if (!isCommand) return `${command ? `${command} ` : ""}${loose}`;
       if (command === "INFER") return `"inferred":{${loose}}`;
-      // A plot's BUILDING line is a spot, and its PLAN= the building of the file it places.
-      const kind = command === "BUILDING" ? "spot" : command!.toLowerCase();
-      if (command === "BUILDING" && "plan" in fields) {
-        fields.building = fields.plan;
-        delete fields.plan;
-      }
+      const kind = command!.toLowerCase();
       const { name, wall, ...rest } = fields;
       const side = typeof wall === "string" ? /^(.+)\.(top|bottom|left|right|diagonal)$/.exec(wall) : null;
       if (side && spaceKinds.has(side[1]!)) return `"${spaceKinds.get(side[1]!)}:${side[1]}":{"${kind}:…":${JSON.stringify({ wall: side[2], ...rest })}}`;
@@ -49,8 +44,17 @@ export function jsonMessage(message: string, spaceKinds: ReadonlyMap<string, str
       if (name !== undefined && Object.keys(rest).length === 0 && wall === undefined) return `"${kind}:${String(name)}"`;
       return `"${kind}:${String(key)}":${JSON.stringify(name === undefined ? fields : { ...(wall !== undefined ? { wall } : {}), ...rest })}`;
     })
-    // A spot by its name: BUILDING Home.
-    .replace(/\bBUILDING ([A-Z][A-Za-z0-9_]*)\b(?!=)/g, (whole, name: string) => (/^[A-Z][A-Z_]+$/.test(name) ? whole : `"spot:${name}"`))
+    // A plot's building by its name: BUILDING Home.
+    .replace(/\bBUILDING ([A-Z][A-Za-z0-9_]*)\b(?!=)/g, (whole, name: string) => (/^[A-Z][A-Z_]+$/.test(name) ? whole : `"building:${name}"`))
     .replace(/\b[A-Z][A-Z_]+\b(?!=)/g, (word) => (ALL_COMMANDS.has(word) ? `"${word.toLowerCase()}:…"` : known.has(word) ? `"${word.toLowerCase()}"` : WORDS.has(word) ? word.toLowerCase() : word))
-    .replace(new RegExp(`\\b([A-Z][a-z][A-Za-z0-9]*)_(${SIDES})\\b`, "g"), (whole, name: string, side: string) => `${name}.${side.toLowerCase()}`);
+    .replace(new RegExp(`\\b([A-Z][a-z][A-Za-z0-9]*)_(${SIDES})\\b`, "g"), (whole, name: string, side: string) => `${name}.${side.toLowerCase()}`)
+    // Lengths in the prose as the plan writes them, in millimetres, and areas in square metres: 1.2m is 1200 mm.
+    .replace(/(?<![\w.])(\d+(?:\.\d+)?)[-–](\d+(?:\.\d+)?)(mm|cm|m)\b/g, (whole, low: string, high: string, unit: string) => `${millimetres(low, unit)}–${millimetres(high, unit)} mm`)
+    .replace(/(?<![\w.])([+-]?\d+(?:\.\d+)?)(mm|cm|m)\b/g, (whole, value: string, unit: string) => `${millimetres(value, unit)} mm`)
+    .replace(/(?<![\w.])(\d+(?:\.\d+)?)sqm\b/g, "$1 m²");
+}
+
+/** A length in a unit as millimetres, without float noise. */
+function millimetres(value: string, unit: string): string {
+  return String(Number((Number(value) * (unit === "m" ? 1000 : unit === "cm" ? 10 : 1)).toFixed(3)));
 }

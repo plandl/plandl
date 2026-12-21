@@ -15,6 +15,10 @@ imageAlt: "A PlanDL plan after a changeset: a bedroom, hall and bath across the 
 
 {{< review-style >}}
 
+{{< callout type="info" >}}
+This is a record of PlanDL as it stood on 19 December 2026. Since 20 December PlanDL 1.0 is JSON, and a change to a plan is a JSON Merge Patch, not `DELETE`, `REPLACE` and `APPEND` lines. See [PlanDL 1.0 is JSON](../plandl-1-0-is-json/).
+{{< /callout >}}
+
 PlanDL is written by language models. Writing a plan is only the first step. Most of the work after that is changing one that already exists. "Move the fridge." "Add a pantry behind the kitchen." "Show me the second bedroom furnished for a child." Until now, each of those requests meant writing the whole plan out again.
 
 Three changes, merged together this week, fix that. A model can now change a plan by writing only the lines that change. A grid line can be added without moving any other line. And one plan can hold all the ways a house might be built or furnished.
