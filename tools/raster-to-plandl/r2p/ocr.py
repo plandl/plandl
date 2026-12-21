@@ -47,11 +47,11 @@ def tesseract_available() -> bool:
 
 def _read(crop: np.ndarray, text_height: int | None = None) -> str:
     """Read one word. Tesseract is sensitive to glyph size, so the word is read at three
-    normalised heights and the most common answer wins (a plain 2x read misread 5 as 9 on
-    small labels)."""
+    normalised heights and the most common answer wins. The heights are small: scaled up past
+    about 40 px, the 5 of plandl's drawings reads as 9 (5.77 as 9.77, 56.23 as 96.23)."""
     if text_height:
         votes: dict[str, int] = {}
-        for target in (36, 48, 64):
+        for target in (24, 30, 36):
             t = _read_once(crop, target / max(1, text_height))
             if t:
                 votes[t] = votes.get(t, 0) + 1 + (0.5 if AREA_RE.match(t) or DIM_RE.match(t) else 0)
