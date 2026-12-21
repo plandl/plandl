@@ -1,11 +1,11 @@
 ---
 name: plandl
-description: Design, check and draw floor plans with PlanDL, a JSON format for house layouts on a grid. Use when asked to plan, sketch, lay out, draw or revise a floor plan, house plan, apartment or room layout, or to place rooms, doors, windows or furniture; also when editing .plandl.json files, rendering them to PNG or SVG, sharing a plan as a plandl.com editor link, or turning a picture of a floor plan into an editable one.
+description: Design, check and draw floor plans with PlanDL, an LLM-first JSON language for house layouts on a grid. Use when asked to plan, sketch, lay out, draw or revise a floor plan, house plan, apartment or room layout, or to place rooms, doors, windows or furniture; also when editing .plandl.json files, rendering them to PNG or SVG, sharing a plan as a plandl.com editor link, or turning a picture of a floor plan into an editable one.
 ---
 
 # PlanDL floor plans
 
-PlanDL describes a floor plan as JSON, in a `.plandl.json` file: a rectangular grid, rooms as ranges of grid cells,
+PlanDL is an LLM-first language for floor plans. A plan is JSON, in a `.plandl.json` file: a rectangular grid, rooms as ranges of grid cells,
 doors that connect rooms by name, and windows and furniture placed along room walls. The `plandl` CLI checks a plan as
 a home (reachable rooms, door swings, windows, fixtures, clearances) and renders it to PNG so you can look at it.
 `plandl schema` prints the JSON Schema of a plan, for an editor or a validator; the specification says what the keys

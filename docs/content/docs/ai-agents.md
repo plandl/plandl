@@ -5,7 +5,7 @@ description: "With the PlanDL skill, AI agents such as Claude Code, Codex and Cu
 weight: 3
 ---
 
-PlanDL is built for language models: the grid keeps geometry simple, and `plandl check` reports, with numbers, what a model cannot see in its own text. With the PlanDL skill a local coding agent works the same loop a person would: write the plan, check it, draw it, look at the picture, and fix it.
+PlanDL is an LLM-first language, designed for models to write: the grid keeps geometry simple, and `plandl check` reports, with numbers, what a model cannot see in its own text. With the PlanDL skill a local coding agent works the same loop a person would: write the plan, check it, draw it, look at the picture, and fix it.
 
 ## Install the skill
 

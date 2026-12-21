@@ -2,7 +2,7 @@
 
 Check, compile and render [PlanDL](https://plandl.org) floor plans from the command line.
 
-PlanDL is a small, strict, LLM-friendly language for grid-based floor plans: a rectangular grid, typed rooms,
+PlanDL is an LLM-first language for floor plans, small, strict and written as JSON: a rectangular grid, typed rooms,
 doors that connect rooms by name, wall-attached windows and furniture. `plandl check` validates the geometry and
 then checks the plan as a home (every room reachable, nothing in a door's swing, windows and fixtures where a room
 needs them), with a fix in every message. `plandl png` draws it, so you or an AI agent can look at the result.

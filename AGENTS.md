@@ -1,6 +1,6 @@
 # AGENTS.md
 
-PlanDL is a small, strict, LLM-friendly language for grid-based floor plans. A plan is JSON, a `.plandl.json` file: `{"version":"1.0","plan:House":{"grid":{...},"room:Living":{...}}}`, or a plot whose buildings are built to the plans in the same file. This repository holds the language, its compiler and checker, the `plandl` CLI and npm package, the agent skill, and the plandl.org documentation site. It is MIT-licensed.
+PlanDL is an LLM-first language for floor plans: small, strict and on a grid, designed for language models to write, check and repair. A plan is JSON, a `.plandl.json` file: `{"version":"1.0","plan:House":{"grid":{...},"room:Living":{...}}}`, or a plot whose buildings are built to the plans in the same file. This repository holds the language, its compiler and checker, the `plandl` CLI and npm package, the agent skill, and the plandl.org documentation site. It is MIT-licensed.
 
 ## Repository structure
 

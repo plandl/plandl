@@ -1,7 +1,7 @@
 {
   "name": "plandl",
   "version": "0.11.0",
-  "description": "Check, compile and render PlanDL floor plans: an LLM-friendly grid language for house layouts",
+  "description": "Check, compile and render PlanDL floor plans: an LLM-first language for house layouts, written as JSON",
   "keywords": [
     "floor-plan",
     "floorplan",

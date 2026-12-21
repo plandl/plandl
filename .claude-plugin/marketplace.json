@@ -5,7 +5,7 @@
     "email": "contact@plandl.org"
   },
   "metadata": {
-    "description": "PlanDL: a floor plan language for AI agents, with its skill and MCP server."
+    "description": "PlanDL: an LLM-first language for floor plans, with its skill and MCP server."
   },
   "plugins": [
     {

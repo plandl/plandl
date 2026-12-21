@@ -26,7 +26,7 @@ export const PLUGIN = {
   name: "plandl",
   displayName: "PlanDL",
   description:
-    "Design, check and draw floor plans with PlanDL, a strict grid language for house layouts. Adds the PlanDL skill (write a plan, check it with the plandl CLI, render it to PNG or SVG) and the plandl.com MCP server (load, save, check and draw plans, turn a picture of a floor plan into one, and open them in an app to view in 2D and 3D and edit, with no sign-in).",
+    "Design, check and draw floor plans with PlanDL, an LLM-first language for house layouts. Adds the PlanDL skill (write a plan, check it with the plandl CLI, render it to PNG or SVG) and the plandl.com MCP server (load, save, check and draw plans, turn a picture of a floor plan into one, and open them in an app to view in 2D and 3D and edit, with no sign-in).",
   shortDescription: "Design, check and draw floor plans with PlanDL: the skill plus the plandl.com MCP server.",
   author: { name: "Dmitry Degtyarev", email: "contact@plandl.org", url: "https://plandl.org" },
   owner: { name: "PlanDL", email: "contact@plandl.org" },
@@ -89,7 +89,7 @@ export function manifests() {
     ".claude-plugin/marketplace.json": {
       name: p.name,
       owner: p.owner,
-      metadata: { description: "PlanDL: a floor plan language for AI agents, with its skill and MCP server." },
+      metadata: { description: "PlanDL: an LLM-first language for floor plans, with its skill and MCP server." },
       plugins: [
         {
           name: p.name,

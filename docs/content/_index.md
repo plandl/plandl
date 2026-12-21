@@ -7,7 +7,7 @@ title: PlanDL
 
 <h1><span class="pd-hero-name">PlanDL<span class="pd-sr-only">: </span></span> Floor plans on a grid.</h1>
 
-<p class="pd-lead">PlanDL is a small, strict, LLM-friendly language for floor plans.</p>
+<p class="pd-lead">PlanDL is an LLM-first language for floor plans: small, strict, and written as JSON.</p>
 
 <p class="pd-actions"><a class="pd-key pd-key--primary" href="docs/">Read the documentation</a> <a class="pd-key" href="examples/">See the examples</a></p>
 

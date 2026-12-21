@@ -1,8 +1,8 @@
 ---
 title: "PlanDL: a floor plan DSL"
 linkTitle: Introduction
-seoTitle: "PlanDL: a floor plan DSL for LLM agents"
-description: "PlanDL is a floor plan DSL: a small, strict language for grid-based floor plans that people and LLM agents write, check for mistakes, and render to SVG."
+seoTitle: "PlanDL: an LLM-first floor plan DSL"
+description: "PlanDL is an LLM-first DSL for floor plans: a small, strict JSON language on a grid that AI agents write, check for mistakes, repair, and render to SVG."
 weight: 1
 ---
 
@@ -10,7 +10,7 @@ weight: 1
 This documentation describes **PlanDL 1.0 (work in progress)**. Version 1.0 is a draft: features are still being added before it is released. Plans declare it with [`"version":"1.0"`](language/#version). The language is also in plain text. The main specification has all that an ordinary home needs, in two files: [spec.txt](../spec.txt), the language, and [guide.txt](../guide.txt), what `plandl check` expects of a plan; `plandl spec --main` prints both. The [add-ons](language/#add-ons) are a third file, [addons.txt](../addons.txt). An agent can start with the 15 KB core that `plandl spec` prints, and [read the rest a section at a time](ai-agents/#reading-the-specification).
 {{< /callout >}}
 
-PlanDL is a domain-specific language (DSL) for floor plans. A plan is JSON, named objects on a rectangular grid, in a `.plandl.json` file. It is designed for straightforward generation, parsing, validation, and repair by people and language models. The grid and wall-relative placement keep geometry simple enough that a model rarely gets it wrong, and the checker catches what geometry cannot: rooms nobody can enter, furniture in the way of doors, rooms without windows or fixtures.
+PlanDL is an LLM-first domain-specific language (DSL) for floor plans: it is designed for language models to generate, check and repair, and for people to read and edit. A plan is JSON, named objects on a rectangular grid, in a `.plandl.json` file. The grid and wall-relative placement keep geometry simple enough that a model rarely gets it wrong, and the checker catches what geometry cannot: rooms nobody can enter, furniture in the way of doors, rooms without windows or fixtures.
 
 ```json
 {
