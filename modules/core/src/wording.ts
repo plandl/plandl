@@ -133,7 +133,7 @@ const CLEARANCE_USES: Readonly<Partial<Record<FurnitureType, string>>> = {
 export function openingWord(opening: ResolvedOpening): string {
   if (opening.overhead) return "garage door";
   if (opening.slide) return opening.slide.type === "POCKET" ? "pocket door" : "sliding door";
-  if (opening.type === "WINDOW") return opening.leaves ? "French window" : opening.tall ? "tall window" : "window";
+  if (opening.type === "WINDOW") return opening.tall ? "tall window" : "window";
   if (opening.type === "OPENING") return "opening";
   return opening.leaves === 2 ? "double door" : "door";
 }

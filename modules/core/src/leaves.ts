@@ -3,7 +3,7 @@ import { leftAtEnd, openingInward } from "./half.js";
 import type { Point, ResolvedOpening } from "./types.js";
 
 /**
- * A leaf that swings on hinges: a hinged door's, or one of a French window's. Shut, it lies along the wall from its
+ * A leaf that swings on hinges: a hinged door's. Shut, it lies along the wall from its
  * hinge towards `closed`; open, it stands square to the wall, along `open`.
  */
 export interface Leaf {
@@ -19,14 +19,13 @@ export interface Leaf {
   width: number;
 }
 
-/** Whether an opening has leaves that swing on hinges: a hinged door, or a French window (TALL=TRUE with OPENING). */
-export function swingsOpen(opening: Pick<ResolvedOpening, "type" | "overhead" | "slide" | "leaves" | "swing">): boolean {
-  if (opening.type === "DOOR") return !opening.overhead && !opening.slide;
-  return opening.type === "WINDOW" && opening.leaves !== undefined && opening.swing !== undefined;
+/** Whether an opening has leaves that swing on hinges: a hinged door. */
+export function swingsOpen(opening: Pick<ResolvedOpening, "type" | "overhead" | "slide">): boolean {
+  return opening.type === "DOOR" && !opening.overhead && !opening.slide;
 }
 
 /**
- * The leaves of a hinged door or a French window. One leaf (a door's without LEAVES=2, a window's with LEAVES=1) is
+ * The leaves of a hinged door. One leaf (without LEAVES=2) is
  * WIDTH less a frame each side wide, on the jamb HINGE names (seen from inside the named room); a pair hangs half that
  * on each jamb, their free edges meeting in the middle. None for anything that does not swing open.
  */

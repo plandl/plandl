@@ -136,7 +136,7 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   if (command === "CHIMNEY" || command === "VENT") return { explicit: ["WALL", "OFFSET", "WIDTH", "DEPTH"], inferred: [] };
   if (command === "FIREPLACE") return { explicit: [...FURNITURE_FIELDS, "CORNER", "TYPE"], inferred: ["DEPTH"] };
   if (command === "COLUMN") return { explicit: ["X", "Y", "WIDTH", "DEPTH", "SHAPE"], inferred: ["WIDTH", "DEPTH"] };
-  if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "TALL", "OPENING", "LEAVES", "HINGE", "CURTAINS", "CLEARANCE"], inferred: [] };
+  if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "TALL", "CURTAINS", "CLEARANCE"], inferred: [] };
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "SLIDE", "LEAVES", "GLASS", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS"], inferred: ["DEPTH"] };
@@ -186,17 +186,6 @@ const BEYOND_SYNONYMS: Record<string, BeyondType> = {
   PAVEMENT: "FOOTPATH", SIDEWALK: "FOOTPATH", WALKWAY: "FOOTPATH", WOOD: "FOREST", WOODS: "FOREST"
 };
 
-/** Commands the language had before plot specs, and what took their place. */
-const RETIRED_COMMANDS: Record<string, string> = {
-  PLAN: "PLAN starts a building's plan inside a plot spec, a file that starts with PLOT: after the plot's lines, PLAN NAME=House and the house's lines, placed by BUILDING NAME=House AT=(x,y) PLAN=House. A building plan of its own needs no PLAN line.",
-  WALKWAY: "Paths are a plot spec's now: PATH FROM=<gate> TO=<building> WIDTH=1.2m, in a file that starts with PLOT, routed to the building's entrance. A building plan holds the building alone."
-};
-
-/** Commands renamed since they were released, and what to write now. */
-const RENAMED_COMMANDS: Record<string, string> = {
-  SOCKET: " SOCKET is called BUILDING since plandl 0.10.1: write BUILDING with the same parameters, in a plot spec."
-};
-
 /** Lines that belong to the other kind of file, and what to do with them. */
 function otherSpec(keyword: string, plot: boolean): string | undefined {
   if (plot) {
@@ -204,8 +193,6 @@ function otherSpec(keyword: string, plot: boolean): string | undefined {
     return `${keyword} is a line of a building plan, a file of its own that starts with GRID. This is a plot spec, which starts with PLOT and holds ${PLOT_COMMANDS.slice(1, -1).join(", ")}: put the building in a plan of its own and name it in a BUILDING line with HASH=, the hash plandl hash prints.`;
   }
   if (keyword === "PLOT") return "PLOT starts a plot spec, a file of its own: the land, its fence, gates, paths, plants and the BUILDING lines that take the buildings. A building plan holds the building alone, with its terraces and balconies. Move PLOT and the garden into a plot spec that starts with the PLOT line, and put this plan in one of its BUILDING lines.";
-  const retired = RETIRED_COMMANDS[keyword];
-  if (retired) return retired;
   if (["GATE", "FENCE", "BUILDING", "CARPORT", "PATH", "TREE", "BUSH", "FLOWERS", "POOL"].includes(keyword)) {
     return `${keyword} is a line of a plot spec, a file of its own that starts with PLOT: the land, its fence and gates, paths, plants, carports, pools and the BUILDING lines that take the buildings. A building plan holds the building alone, with its terraces and balconies: move ${keyword} to the plot spec.`;
   }
@@ -451,10 +438,10 @@ function suggestName(name: string): string | undefined {
   return joined && isBareWord(joined) ? joined : undefined;
 }
 
-/** Sides used to be compass words; name the side that replaces one. */
+/** A compass word written for a side: sides are the drawing's, so name the one meant. */
 function compassHint(value: string | undefined): string {
   const side = ({ NORTH: "TOP", SOUTH: "BOTTOM", WEST: "LEFT", EAST: "RIGHT" } as Record<string, string>)[value ?? ""];
-  return side ? ` (sides are no longer compass directions: ${value} is now ${side})` : "";
+  return side ? ` (sides are the drawing's, not compass directions: for ${value} write ${side}, the side at the drawing's ${side.toLowerCase()})` : "";
 }
 
 function isPoint(value: unknown): value is PointValue {
@@ -526,7 +513,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   if (!schema) {
     const named = FURNITURE_NAMES[keyword];
     const hint = named === "BIDET" ? " Write BIDET for a bidet that stands on the floor." : named === "BIDET TYPE=WALL_HUNG" ? " Write BIDET ... TYPE=WALL_HUNG for a bidet hung on its wall." : named === "TABLE TYPE=COFFEE" ? " Write TABLE ... TYPE=COFFEE for a low table at a sofa." : named === "DESK TYPE=VANITY" ? " Write DESK ... TYPE=VANITY for a make-up desk with its mirror. The vanity in a bathroom is a SINK." : named === "COOKTOP" ? " Write COOKTOP for a hob." : named && /^(FIREPLACE|CHIMNEY|VENT)/.test(named) ? ` Write ${named} for ${article(keyword.toLowerCase().replace(/_/g, " "))}.` : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
-    parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.${RENAMED_COMMANDS[keyword] ?? (mode.plot ? didYouMean(keyword, PLOT_COMMANDS) : hint)}`, keywordToken);
+    parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.${mode.plot ? didYouMean(keyword, PLOT_COMMANDS) : hint}`, keywordToken);
     return null;
   }
   if (inferredDefinition && keyword !== "WINDOW" && keyword !== "DOOR" && keyword !== "OPENING") {
@@ -588,15 +575,6 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       return null;
     }
     const allowed = infer ? schema.inferred : schema.explicit;
-    if (keyword === "GRID" && !infer && (field === "STEPS_X" || field === "STEPS_Y")) {
-      const replacement = field.replace("STEPS", "LINES");
-      parser.error(
-        "REPLACED_PARAMETER",
-        `GRID ${field} was replaced by ${replacement}. Write each step as a relative line, for example ${replacement}=[+3m,+3m].`,
-        fieldToken
-      );
-      return null;
-    }
     if (!allowed.includes(field)) {
       parser.error(
         "UNKNOWN_PARAMETER",
@@ -624,13 +602,13 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (parser.peekToken().type === "string") quoted.add(field);
     const value = parser.value();
     if (value === null) return null;
-    const gridLines = !infer && (keyword === "GRID" ? field === "LINES_X" || field === "LINES_Y" : keyword === "GRIDLINE" && (field === "X" || field === "Y"));
+    const gridLines = !infer && keyword === "GRIDLINE" && (field === "X" || field === "Y");
     if (!gridLines) {
-      const signed = (Array.isArray(value) ? value : [value]).find((entry) => typeof entry !== "string" && !isPoint(entry) && entry.sign === "+");
+      const signed = (Array.isArray(value) ? value : [value]).find((entry) => typeof entry !== "string" && !isPoint(entry) && (entry.sign === "+" || (entry.sign === "-" && keyword === "GRID")));
       if (signed && typeof signed !== "string" && !isPoint(signed)) {
         diagnostics.push({
           code: "UNEXPECTED_SIGN",
-          message: `${keyword} ${field} cannot use +. Relative values with + or - are only allowed in GRID LINES_X and LINES_Y, and in GRIDLINE X and Y.`,
+          message: `${keyword} ${field} cannot use ${signed.sign}. Only a GRIDLINE's X and Y are measured from another line, with + or -; GRID's lines are where each lies from line 0.`,
           severity: "error",
           location: signed.location
         });
@@ -983,22 +961,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     // GLASS=TRUE: a door whose leaves are glass.
     const glass = stringValue(fields.GLASS);
     if (fields.GLASS !== undefined && glass !== "TRUE" && glass !== "FALSE") invalid("GLASS", "TRUE or FALSE: TRUE makes the door's leaves glass");
-    // The old French window, WINDOW TALL=TRUE OPENING=INWARD|OUTWARD [LEAVES] [HINGE], is still read, so published
-    // plans stay as they are; check gives the glass DOOR to write instead (FRENCH_WINDOW_REPLACED).
     const leaves = scalar(fields.LEAVES);
     if (fields.LEAVES !== undefined && (!leaves || leaves.unit !== undefined || (leaves.value !== 1 && leaves.value !== 2))) {
-      invalid("LEAVES", keyword === "DOOR" ? "1 or 2: LEAVES=2 is a double door, a pair of leaves meeting in the middle; one leaf is the default" : "1 or 2; but only a DOOR opens: write DOOR with GLASS=TRUE, and LEAVES=2 for a pair");
-    }
-    if (keyword === "WINDOW") {
-      const leafFields = ["OPENING", "LEAVES", "HINGE"].filter((field) => fields[field] !== undefined);
-      if (leafFields.length > 0 && tall !== "TRUE") {
-        const written = leafFields.join(" and ");
-        parser.error("CONFLICTING_PARAMETERS", `A WINDOW has no leaves to walk through, so it takes no ${written}: only a DOOR opens. Remove ${written}, and for a way out write DOOR with GLASS=TRUE on the same WALL; inside the window's OFFSET and WIDTH it is set into the window.`, keywordToken);
-      } else if (leafFields.length > 0 && fields.OPENING === undefined) {
-        parser.error("MISSING_PARAMETER", `Only a DOOR opens: remove ${leafFields.join(" and ")} to keep the WINDOW as it is, or write DOOR with GLASS=TRUE and ${leafFields.join(" and ")} for glass that opens.`, keywordToken);
-      } else if (fields.HINGE !== undefined && leaves?.value !== 1) {
-        parser.error("CONFLICTING_PARAMETERS", `A pair of leaves hangs one on each jamb, so it takes no HINGE. Only a DOOR opens now: write DOOR with GLASS=TRUE HINGE=${hinge ?? "LEFT"} for one leaf, or GLASS=TRUE LEAVES=2 for a pair.`, keywordToken);
-      }
+      invalid("LEAVES", "1 or 2: LEAVES=2 is a double door, a pair of leaves meeting in the middle; one leaf is the default");
     }
     // TYPE=SLIDING runs along the wall's face, POCKET into the wall; SECTIONAL|ROLLER|TILT is a garage door, which opens
     // overhead. None of them has a hinge or a swing; HINGED is the default.
@@ -1555,7 +1520,7 @@ function parseVersion(line: string, lineNumber: number, diagnostics: Diagnostic[
       code: "UNSUPPORTED_VERSION",
       message: compareVersions(raw, latest) > 0
         ? `PlanDL ${raw} is newer than this compiler, which supports PlanDL ${supportedList()}. Update plandl, or write the plan for VERSION ${latest}.`
-        : `PlanDL ${raw} is not a version this compiler reads; it supports PlanDL ${supportedList()}. Plans before 1.0 did not declare a version: write VERSION ${latest} and run plandl check.`,
+        : `PlanDL ${raw} is not a version this compiler reads; it supports PlanDL ${supportedList()}: write VERSION ${latest}.`,
       severity: "error",
       location: { line: lineNumber, column: value.column }
     });

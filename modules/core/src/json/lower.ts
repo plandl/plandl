@@ -7,7 +7,7 @@
 
 import type { Diagnostic } from "../types.js";
 
-/** A length or an area written as a string, as before 1.0: "900mm", "3.4m", "+2m", "12sqm". */
+/** A length or an area written as a string, with or without a unit: "900mm", "3.4m", "+2m", "12sqm", "900". */
 const UNIT_STRING = /^([+-]?)(\d+(?:\.\d+)?|\.\d+)(mm|cm|m|sqm)?$/;
 
 /** What a length written as a string is, as a number of millimetres: "3.4m" is 3400. */

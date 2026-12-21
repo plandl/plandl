@@ -46,7 +46,7 @@ export const PLACED = {
   ACCESS_THROUGH_ROOM: flat(doors[0], pocket).replace("NAME=Bedroom", "NAME=Bedroom TYPE=BATHROOM").replace("NAME=Ensuite", "NAME=Ensuite TYPE=BEDROOM"),
   // Advice, not a warning: the plan has nothing else.
   // Advice: a double bed in 10.89 m².
-  BEDROOM_SMALL_FOR_BED: plan("GRID LINES_X=[3.4m,+3m] LINES_Y=[3.4m]", "ROOM NAME=Bed TYPE=BEDROOM X=[0,1] Y=[0,1]", "ROOM NAME=Kitchen TYPE=KITCHEN X=[1,2] Y=[0,1]",
+  BEDROOM_SMALL_FOR_BED: plan("GRID LINES_X=[3.4m,6.4m] LINES_Y=[3.4m]", "ROOM NAME=Bed TYPE=BEDROOM X=[0,1] Y=[0,1]", "ROOM NAME=Kitchen TYPE=KITCHEN X=[1,2] Y=[0,1]",
     "DOOR BETWEEN=[OUTSIDE,Kitchen] SIDE=BOTTOM WIDTH=900mm", "DOOR BETWEEN=[Kitchen,Bed] WIDTH=800mm", "BED WALL=Bed_TOP OFFSET=900mm WIDTH=1400mm"),
   PRIVATE_THROUGH_DAY_ROOM: plan("GRID LINES_X=[2m,6m,9m] LINES_Y=[4m,8m]", "ROOM NAME=Porch TYPE=CIRCULATION X=[0,1] Y=[0,1]", "ROOM NAME=Living TYPE=LIVING X=[1,3] Y=[0,1]",
     "ROOM NAME=Bed TYPE=BEDROOM X=[0,2] Y=[1,2]", "ROOM NAME=Bed2 TYPE=BEDROOM X=[2,3] Y=[1,2]", "DOOR BETWEEN=[OUTSIDE,Porch] SIDE=BOTTOM WIDTH=900mm",
@@ -108,7 +108,6 @@ export const PLACED = {
   SHOWER_NOT_IN_CORNER: room("", "SHOWER WALL=Room_TOP OFFSET=1m WIDTH=900mm DEPTH=900mm QUADRANT=START"),
   BATH_NOT_IN_CORNER: room("", "BATHTUB WALL=Room_TOP OFFSET=1m WIDTH=1400mm DEPTH=1400mm QUADRANT=START"),
   DOOR_OVER_DROP: storeys({ upper: ["DOOR WALL=Landing_LEFT OFFSET=1m WIDTH=1.2m LEAVES=2 OPENING=OUTWARD GLASS=TRUE"] }),
-  FRENCH_WINDOW_REPLACED: room("", "WINDOW WALL=Room_TOP OFFSET=1m WIDTH=2m TALL=TRUE OPENING=INWARD"),
   SLIDING_DOOR_NO_WALL: flat(doors[0], sliding.replace("SLIDE=END", "SLIDE=START")),
   SLIDING_DOOR_BLOCKED: flat(doors[0], sliding, "WARDROBE WALL=Bedroom_RIGHT OFFSET=1.5m WIDTH=1.9m"),
   POCKET_WALL_TOO_THIN: flat(doors[0], pocket).replace("ROOM", "DEFAULT INNER_THICKNESS=80mm\nROOM"),
@@ -117,7 +116,7 @@ export const PLACED = {
   DOOR_SWINGS_COLLIDE: flat(doors[0].replace("RIGHT", "LEFT"), "DOOR BETWEEN=[Ensuite,Bedroom] WIDTH=800mm AT=START HINGE=RIGHT"),
   DOOR_BLOCKS_DOORWAY: flat(doors[0].replace("RIGHT", "LEFT"), pocket),
   // A balcony 2m deep along the front of a two-storey house, over a porch, with nothing under its outer edge.
-  BALCONY_UNSUPPORTED: plan("GRID LINES_X=[3m,6m] LINES_Y=[2m,+5m]", "STOREY NAME=Ground HEIGHT=3m", "TERRACE NAME=Porch X=[0,2] Y=[0,1]",
+  BALCONY_UNSUPPORTED: plan("GRID LINES_X=[3m,6m] LINES_Y=[2m,7m]", "STOREY NAME=Ground HEIGHT=3m", "TERRACE NAME=Porch X=[0,2] Y=[0,1]",
     "ROOM NAME=Living X=[0,1] Y=[1,2]", "STAIR NAME=Stair X=[1,2] Y=[1,2] UP=TOP", "DOOR BETWEEN=[Porch,Living] WIDTH=900mm AT=CENTER", "OPENING BETWEEN=[Living,Stair] WIDTH=900mm",
     "STOREY NAME=Upper HEIGHT=3m", "ROOM NAME=Bedroom X=[0,1] Y=[1,2]", "TERRACE NAME=Balcony X=[0,2] Y=[0,1]",
     "OPENING BETWEEN=[Bedroom,Stair] WIDTH=900mm AT=END", "DOOR BETWEEN=[Bedroom,Balcony] WIDTH=900mm AT=CENTER GLASS=TRUE"),

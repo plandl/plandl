@@ -208,7 +208,7 @@ const LANGUAGE = {
   "plan:<name>":
     {"version":"${SPEC_VERSION}","plan:House":{"grid":{"lines_x":[7000],"lines_y":[4000]},"room:Living":{"x":[0,1],"y":[0,1]}}}
 - "version" is the version of this specification the plan is written against. This compiler reads PlanDL
-  ${SUPPORTED_VERSIONS.join(", ")}. A newer or unknown version is an error (UNSUPPORTED_VERSION), and so is a malformed one
+  ${SUPPORTED_VERSIONS.join(", ")}. Any other version is an error (UNSUPPORTED_VERSION), and so is a malformed one
   (INVALID_VERSION: write MAJOR.MINOR, such as "${SPEC_VERSION}"). A plan without "version" is read as ${SPEC_VERSION}, with a warning.
 - A file holds one plan: a second "plan:" key is an error.`,
 
@@ -497,8 +497,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - Above the first storey, a tall window or a door with no floor outside it has a guard across it outside (a Juliet
   balcony: a door with "leaves":2 and "glass":true). Such a door is no way in or out. With a terrace outside it, it
   leads onto a balcony.
-- Older plans have French windows, a window with "tall":true and "opening" (and "leaves", "hinge"). They still read and
-  draw, but connect nothing; write a door with "glass":true instead, and a window round it for "curtains".
+- A French window is a door with "glass":true (and "leaves":2 for a pair), with a window round it for "curtains". A
+  window never opens: it takes no "opening", "leaves" or "hinge".
 - "curtains":true on a window hangs curtains in front of it. They take ${CURTAIN_DEPTH}mm from the inner wall face and run
   ${CURTAIN_STACK}mm past each side of the window (as far as the wall goes).
 - "clearance" on a door, opening or window sets the depth of the floor kept free in front of it (0 for none);
@@ -793,8 +793,6 @@ ${roomRules(MAIN_ROOM_TYPES)}
 - A door inside a window is set into it. It may not stick out past the window's end; the warning gives the "offset"
   or "width" that fits it. The door keeps its landing and swing, and the window its clearance beside the door only.
 - Above the first storey, a door with no floor outside opens inward, never outward into the guard.
-- A window with "opening", the old French window, opens nothing: write a door with "glass":true (check gives the
-  objects to write).
 - Curtains keep their floor free of furniture: a desk or counter under a curtained window needs "padding" of at least
   ${CURTAIN_DEPTH}mm.`,
 

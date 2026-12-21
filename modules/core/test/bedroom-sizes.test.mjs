@@ -17,7 +17,7 @@ function small(source) {
 
 /** A kitchen, and a bedroom `x` by `y` between grid lines (100mm walls: 100mm less inside) with these beds. */
 const bedroom = (x, y, ...beds) => plan(
-  `GRID LINES_X=[${x},+3m] LINES_Y=[${y}]`,
+  `GRID LINES_X=[${x},${parseFloat(x) + 3}m] LINES_Y=[${y}]`,
   "ROOM NAME=Bed TYPE=BEDROOM X=[0,1] Y=[0,1]",
   "ROOM NAME=Kitchen TYPE=KITCHEN X=[1,2] Y=[0,1]",
   "DOOR BETWEEN=[OUTSIDE,Kitchen] SIDE=BOTTOM WIDTH=900mm",

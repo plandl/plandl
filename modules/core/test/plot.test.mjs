@@ -66,17 +66,9 @@ test("a plot spec holds no building, and a building plan no plot: each error say
     const parsed = parseAny(plan("GRID LINES_X=[4m] LINES_Y=[4m]", "ROOM NAME=Hall X=[0,1] Y=[0,1]", line));
     assert.deepEqual(parsed.diagnostics.map((diagnostic) => diagnostic.code), ["PLOT_LINE_IN_BUILDING"], line);
   }
-  // A carport terrace is a plot's CARPORT now; the old PLAN and WALKWAY lines say what replaced them.
+  // A carport terrace is a plot's CARPORT.
   const carport = parseAny(plan("GRID LINES_X=[4m] LINES_Y=[6m]", "TERRACE NAME=Port TYPE=CARPORT X=[0,1] Y=[0,1]"));
   assert.match(carport.diagnostics[0].message, /CARPORT NAME=Carport SIZE=\[3m,5.5m\] AT=\(x,y\)/);
-  const site = parseAny(plan("GRID LINES_X=[20m] LINES_Y=[20m]", `PLAN NAME=Home HASH=${houseHash} X=0 Y=0`, "WALKWAY X=[0,1] Y=[0,1]"));
-  assert.match(site.diagnostics[0].message, /PLAN starts a building.s plan inside a plot spec/);
-  assert.match(site.diagnostics[1].message, /PATH FROM=<gate> TO=<building>/);
-  // SOCKET, as 0.10.0 called BUILDING, says what it is called now, in a plot spec and in a building plan.
-  for (const parsed of [parseAny(lot("SOCKET NAME=House SIZE=[10m,8m] AT=(5m,6m)")), parseLines(plan("GRID LINES_X=[4m] LINES_Y=[4m]", "ROOM NAME=Hall X=[0,1] Y=[0,1]", "SOCKET NAME=Shed SIZE=[3m,3m] AT=(1m,1m)"))]) {
-    assert.deepEqual(parsed.diagnostics.map((diagnostic) => diagnostic.code), ["UNKNOWN_COMMAND"]);
-    assert.match(parsed.diagnostics[0].message, /SOCKET is called BUILDING since plandl 0\.10\.1: write BUILDING with the same parameters/);
-  }
 });
 
 test("an empty socket stands in for its building: SIZE, its corner AT a point, and its entrance in the middle of a side", () => {
@@ -433,9 +425,6 @@ test("PLAN= names a section of the file; each section is placed, once named, and
   assert.ok(codes(resolveAny(twice).plan, "error").includes("DUPLICATE_NAME"));
   const plot = withPlan("BUILDING NAME=House AT=(10m,6m) PLAN=Inner") + "PLAN NAME=Inner\nPLOT NAME=Inner POINTS=[(0m,0m),(10m,0m),(10m,10m)]\n";
   assert.ok(codes(resolveAny(plot).plan, "error").includes("PLAN_NESTED"));
-  // In a building plan, PLAN is no command, and says where it belongs.
-  const inHouse = parseAny(`${house}PLAN NAME=House\n`);
-  assert.match(inHouse.diagnostics.find((diagnostic) => diagnostic.code === "PLOT_LINE_IN_BUILDING").message, /inside a plot spec/);
 });
 
 test("a PLAN section turns with ROTATE as a plan kept apart does", () => {
