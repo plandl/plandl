@@ -178,11 +178,13 @@ const isolate = (selector, css = "") => `(() => {
 
 // The playground: the editor on the left, the drawing on the right, no controls.
 const PLAYGROUND_CSS = `
-  .plandl-playground { display: grid !important; grid-template-columns: 318px minmax(0, 1fr) !important; gap: 14px !important;
-    padding: 14px !important; background: var(--color-paper) !important; align-items: stretch; }
+  .plandl-playground { display: grid !important; grid-template-columns: 404px minmax(0, 1fr) !important; gap: 14px !important;
+    padding: 14px !important; background: var(--color-paper) !important; align-items: stretch; box-sizing: border-box;
+    height: ${HEIGHT}px !important; overflow: hidden !important; }
   .plandl-editor label { padding: 6px 12px !important; font-size: 12px !important; }
-  .plandl-editor-frame { height: auto !important; flex: 1 !important; resize: none !important; outline: none !important; }
-  .plandl-editor-frame > :is(#plandl-editor, .plandl-editor-highlight) { font-size: 10.5px !important; line-height: 1.55 !important; padding: 10px 12px !important; }
+  .plandl-editor-frame { height: auto !important; min-height: 0 !important; flex: 1 !important; resize: none !important; outline: none !important;
+    overflow: hidden !important; }
+  .plandl-editor-frame > :is(#plandl-editor, .plandl-editor-highlight) { font-size: 10px !important; line-height: 1.5 !important; padding: 10px 12px !important; }
   .plandl-preview { align-content: center !important; gap: 8px; }
   .plandl-preview .plandl-controls, .plandl-preview .plandl-over { display: none !important; }
   #plandl-status { margin: 0 !important; font-size: 12px !important; }
@@ -202,20 +204,52 @@ const VIEW_CSS = `
   :focus, :focus-visible { outline: none !important; }
 `;
 
-const PLAN = [
-  "VERSION 1.0",
-  "GRID LINES_X=[4.5m,8m] LINES_Y=[5.5m]",
-  "ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]",
-  "ROOM NAME=Bedroom TYPE=BEDROOM X=[1,2] Y=[0,1]",
-  "DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=900mm",
-  "DOOR BETWEEN=[Living,Bedroom] WIDTH=800mm",
-  "WINDOW WALL=Living_TOP OFFSET=1200mm WIDTH=1800mm",
-  "WINDOW WALL=Bedroom_RIGHT OFFSET=1800mm WIDTH=1500mm",
-  "SOFA WALL=Living_LEFT OFFSET=1000mm WIDTH=2200mm",
-  "TABLE WALL=Living_TOP OFFSET=1400mm WIDTH=1400mm CHAIRS=[FRONT,END]",
-  "BED WALL=Bedroom_TOP OFFSET=900mm WIDTH=1600mm NIGHTSTANDS=BOTH",
-  "WARDROBE WALL=Bedroom_BOTTOM OFFSET=1300mm WIDTH=1600mm",
-];
+// The plan the playground clips write, check and turn, as plandl formats it.
+const PLAN = `{
+  "version":"1.0",
+  "plan:Flat":{
+    "grid":{"lines_x":[4500,8000],"lines_y":[5500]},
+    "room:Living":{
+      "type":"living",
+      "x":[0,1],
+      "y":[0,1],
+      "window":{"wall":"top","offset":1200,"width":1800},
+      "sofa":{"wall":"left","offset":1000,"width":2200},
+      "door":{"wall":"bottom","offset":600,"width":900}
+    },
+    "room:Bedroom":{
+      "type":"bedroom",
+      "x":[1,2],
+      "y":[0,1],
+      "window":{"wall":"right","offset":1800,"width":1500},
+      "bed":{"wall":"top","offset":900,"width":1600},
+      "wardrobe":{"wall":"bottom","offset":1300,"width":1600},
+      "door":{"wall":"left","offset":3600,"width":800}
+    }
+  }
+}`;
+const LINES = PLAN.split("\n");
+
+/**
+ * What the editor shows with `typed` written so far, as an editor that closes brackets shows it: every bracket still open
+ * closed on a line of its own below, and a finished line's comma left for the next one.
+ */
+function shown(typed) {
+  const text = /,\s*$/.test(typed) ? typed.replace(/,\s*$/, "") : typed;
+  const open = [];
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      if (c === "\\") i++;
+      else if (c === '"') inString = false;
+    } else if (c === '"') inString = true;
+    else if (c === "{" || c === "[") open.push(c === "{" ? "}" : "]");
+    else if (c === "}" || c === "]") open.pop();
+  }
+  const closers = open.reverse().map((close, index) => `\n${"  ".repeat(open.length - 1 - index)}${close}`).join("");
+  return { text: text + closers, caret: text.length };
+}
 
 /** Puts `text` in the playground's editor as if typed, with the caret at `caret` (default: the end). */
 const setSource = (page, text, caret) => page.eval(`(async () => {
@@ -252,6 +286,15 @@ const cameraSettled = (page) => page.eval(`(async () => {
   throw new Error("the 3D model did not load, or its camera kept moving");
 })()`);
 
+/**
+ * Once Outside's flight has landed, stops the flyover the viewer then starts round the house, as a key press does, so the
+ * clip turns the camera itself. The flyover sets off slowly enough that the moment before shows no movement.
+ */
+async function stopFlyover(page) {
+  await sleep(900);
+  await page.eval(`document.querySelector(".plandl-view .plandl-3d canvas").dispatchEvent(new KeyboardEvent("keydown", { key: "Shift" }))`);
+}
+
 async function openView(page, path, css = "") {
   await page.goto(`${BASE}${path}`);
   await page.eval(`document.fonts.ready.then(() => true)`);
@@ -285,30 +328,35 @@ const clips = {
     await openPlayground(page, "#plandl-status, #plandl-diagnostics { display: none !important; }");
     // No issue marks: a plan half typed has warnings, and this clip has no list to say what its numbers mean.
     await page.eval(`(() => { const box = document.querySelector(".plandl-preview .plandl-issues-toggle"); if (box.checked) box.click(); })()`);
-    const done = [];
-    await setSource(page, `${PLAN[0]}\n`);
-    // Until the grid line is complete the source has errors and the playground keeps the last valid plan: start blank.
+    let typed = `${LINES[0]}\n`;
+    const show = (text) => setSource(page, shown(text).text, shown(text).caret);
+    await show(typed);
+    // Until the grid is complete the source has errors and the playground keeps the last valid plan: start blank.
     await page.eval(`document.querySelector("#plandl-preview .plandl-drawing, #plandl-preview").querySelector("svg")?.remove()`);
-    done.push(PLAN[0]);
     await rec.shot(0.6);
-    for (const line of PLAN.slice(1)) {
-      const before = `${done.join("\n")}\n`;
-      for (let n = 3; n <= line.length; n += 3) {
-        await setSource(page, before + line.slice(0, n));
+    for (const line of LINES.slice(1)) {
+      // A line that only closes a bracket is already there: the editor closed it when it was opened.
+      if (/^\s*[}\]],?$/.test(line)) {
+        typed += `${line}\n`;
+        continue;
+      }
+      const indent = line.length - line.trimStart().length;
+      for (let n = indent + 3; n <= line.length; n += 3) {
+        await show(typed + line.slice(0, n));
         await rec.shot();
       }
-      if (line.length % 3) {
-        await setSource(page, before + line);
+      if ((line.length - indent) % 3) {
+        await show(typed + line);
         await rec.shot();
       }
-      done.push(line);
+      typed += `${line}\n`;
       rec.hold(0.3);
     }
     rec.hold(2.2);
     return { poster: "last" };
   },
 
-  /** The checker: a table too near a wall, the warning with its numbers, the fix, and no warnings. */
+  /** The checker: a sofa in the way of the front door, the warning with its numbers, the fix, and no warnings. */
   async check(rec, page) {
     await openPlayground(page, `
       .plandl-preview { align-content: start !important; padding-top: 4px; }
@@ -316,16 +364,16 @@ const clips = {
       #plandl-diagnostics { font-size: 10.5px !important; }
     `);
     await page.eval(`(() => { const box = document.querySelector(".plandl-preview .plandl-clearance-toggle"); if (!box.checked) box.click(); })()`);
-    const wrong = PLAN.map((line) => (line.startsWith("TABLE") ? line.replace("OFFSET=1400mm", "OFFSET=2400mm") : line));
-    const source = wrong.join("\n");
-    const at = source.indexOf("OFFSET=2400mm") + "OFFSET=".length;
-    await setSource(page, source, at + 4);
+    const [wrong, right] = ["200", "1000"];
+    const at = PLAN.indexOf(`"offset":${right}`, PLAN.indexOf('"sofa":{')) + '"offset":'.length;
+    const source = `${PLAN.slice(0, at)}${wrong}${PLAN.slice(at + right.length)}`;
+    await setSource(page, source, at + wrong.length);
     await rec.shot(3.2);
     // Select the number, then type the new one over it.
-    await page.eval(`document.querySelector("#plandl-editor").setSelectionRange(${at}, ${at + 4})`);
+    await page.eval(`document.querySelector("#plandl-editor").setSelectionRange(${at}, ${at + wrong.length})`);
     await rec.shot(0.6);
-    const after = (digits) => source.slice(0, at) + digits + source.slice(at + 4);
-    for (const digits of ["1", "14", "140", "1400"]) {
+    const after = (digits) => source.slice(0, at) + digits + source.slice(at + wrong.length);
+    for (const digits of [...right].map((_, n) => right.slice(0, n + 1))) {
       await setSource(page, after(digits), at + digits.length);
       await rec.shot(0.12);
     }
@@ -333,10 +381,13 @@ const clips = {
     return { poster: 0 };
   },
 
-  /** Rotate and Mirror rewrite the source, so the wall named _TOP is always the one drawn at the top. */
+  /** Rotate and Mirror rewrite the source, so a "wall":"top" is always the one drawn at the top. */
   async turn(rec, page) {
-    await openPlayground(page, "#plandl-status, #plandl-diagnostics { display: none !important; }");
-    await setSource(page, PLAN.join("\n"));
+    // Turned, a door keeps its hinge: "hinge" makes its line longer, so the editor's text is a little smaller here.
+    await openPlayground(page, `#plandl-status, #plandl-diagnostics { display: none !important; }
+      .plandl-playground { grid-template-columns: 420px minmax(0, 1fr) !important; }
+      .plandl-editor-frame > :is(#plandl-editor, .plandl-editor-highlight) { font-size: 9px !important; }`);
+    await setSource(page, PLAN);
     await page.eval(`document.querySelector("#plandl-editor").blur()`);
     await rec.shot(1.2);
     for (const button of ["rotate", "rotate", "rotate", "rotate", "mirror"]) {
@@ -355,7 +406,7 @@ const clips = {
       await page.eval(`document.querySelector(".plandl-view .plandl-mode-3d").click()`);
       await sleep(1600);
       await page.eval(`document.querySelector(".plandl-view .plandl-mode-outside").click()`);
-      await sleep(400);
+      await stopFlyover(page);
       await cameraSettled(page);
     });
     await orbit(rec, page, { degrees: 70, seconds: 4, zoom: 0.72, lift: -0.25 });

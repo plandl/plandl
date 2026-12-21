@@ -481,7 +481,7 @@ export interface RenderOptions {
   /**
    * How the grid lines are labelled when drawn: "dimensions" (the default), the distance between neighbouring lines
    * and the overall distance outside to outside, in the drawing's units; or "numbers", each line's index in a bubble, the numbers
-   * X=[..] and Y=[..] use, for learning the language. The band kept for them (keepGridSpace) follows the choice.
+   * "x" and "y" use, for learning the language. The band kept for them (keepGridSpace) follows the choice.
    */
   gridLabels?: GridLabels;
   /** For a plan with storeys: draw only this storey. Without it every storey is drawn side by side, lowest first. */
@@ -607,7 +607,7 @@ function voidSymbol(space: ResolvedRoom, inset: number, frame: Frame): string {
 /**
  * How the grid lines are labelled. "dimensions" (the default) writes the distance between each pair of neighbouring
  * lines, and the overall distance outside to outside, along the top and down the left, as on a builder's drawing.
- * "numbers" puts each line's index in a bubble, the numbers X=[..] and Y=[..] use: for learning the language and
+ * "numbers" puts each line's index in a bubble, the numbers "x" and "y" use: for learning the language and
  * writing plans.
  */
 export type GridLabels = "dimensions" | "numbers";

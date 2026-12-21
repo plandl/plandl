@@ -60,7 +60,7 @@ export function controlsMarkup(choice: PlaygroundChoice = {}, gridLabels: "numbe
   const source = choice.source ? escape(choice.source) : "";
   const editor = choice.editorLink ? escape(choice.editorLink) : "";
   const moreTitle = `More: ${rotate ? "rotate, mirror, " : ""}units, shading, walking${editor ? ", open in the editor" : ""}`;
-  const gridTitle = gridLabels === "numbers" ? "Grid lines, numbered as X=[..] and Y=[..] count them" : "Grid lines, with the distances between them";
+  const gridTitle = gridLabels === "numbers" ? "Grid lines, numbered as \"x\" and \"y\" count them" : "Grid lines, with the distances between them";
   return `<div class="plandl-controls" data-mode="2d" data-layout="line" hidden>
   <div class="plandl-view-bar">
     <div class="plandl-bar-views">
