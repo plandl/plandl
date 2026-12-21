@@ -8,7 +8,7 @@ import { PLANDL_ADDONS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_MAIN, PLANDL_SPEC, SPE
 import { applyPatch, highlightGrammar, parsePlan, placementOptions } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 import { checkList, patchBetween, planTree } from "./plan-tree.mjs";
-import { asReadDirectory, asWrittenDirectory, editorUrl, examples, needsNewerPlandlCom, placedPlanPaths, planBytes, planId, readStoredIds, sitePlans, stepsDirectory } from "./plandl-com.mjs";
+import { asReadDirectory, asWrittenDirectory, editorUrl, examples, placedPlanPaths, planBytes, planId, readStoredIds, sitePlans, stepsDirectory } from "./plandl-com.mjs";
 
 const cli = "modules/cli/dist/cli.js";
 const outputDirectory = "docs/static/examples";
@@ -192,8 +192,7 @@ const storedIds = readStoredIds();
 const plans = Object.fromEntries(
   sitePlans().map(({ name, path }) => {
     const id = planId(planBytes(path));
-    // A plan plandl.com cannot read yet gets no editor link, even if it is stored there.
-    return [name, { id, stored: storedIds.has(id) && !needsNewerPlandlCom(path) }];
+    return [name, { id, stored: storedIds.has(id) }];
   })
 );
 writeFileSync(`${outputDirectory}/plans.json`, `${JSON.stringify({ editor: editorUrl, plans }, null, 2)}\n`);

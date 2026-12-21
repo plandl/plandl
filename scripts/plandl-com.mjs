@@ -104,15 +104,6 @@ function plansById(folder) {
   return byId;
 }
 
-/**
- * Whether plandl.com's editor and viewer cannot read a plan yet. They read PlanDL's lines, and every plan is JSON since
- * PlanDL 1.0, so no plan the site shows gets an "Open in editor" link, which would open it with errors there. Make this
- * look at the plan again (or remove it) once plandl.com runs a @plandl release that reads JSON.
- */
-export function needsNewerPlandlCom(_path) {
-  return true;
-}
-
 /** The bytes uploaded for a plan file: UTF-8 with LF line endings (plandl.com does no normalisation). */
 export function planBytes(path) {
   return planBytesOf(readFileSync(path, "utf8"));
