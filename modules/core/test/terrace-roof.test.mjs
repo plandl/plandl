@@ -155,7 +155,7 @@ test("ROOF OVER names a terrace on its storey, once", () => {
   ];
   assert.deepEqual(errors(plan(...merged, "ROOF OVER=Veranda", "ROOF OVER=East TYPE=FLAT")), [[
     "DUPLICATE_ROOF",
-    "Veranda already has a ROOF on line 7: one ROOF OVER line covers a terrace and every terrace merged with it. Remove this one, or merge the two."
+    "Veranda already has a ROOF on line 7: one ROOF covers a terrace and every terrace merged with it. Remove this one, or merge the two."
   ]]);
   assert.deepEqual(errors(plan(...merged, "ROOF OVER=East")), []);
   assert.equal(resolve(plan(...merged, "ROOF OVER=East")).terraces.find((terrace) => terrace.name === "Veranda").roof.type, "SHED");
@@ -187,7 +187,7 @@ test("a roof over a terrace takes the ROOF line's parameters, and says which do 
   // ROOF= on the TERRACE line points to the ROOF line.
   assert.deepEqual(errors(plan("GRID LINES_X=[4m] LINES_Y=[3m]", "TERRACE NAME=Patio X=[0,1] Y=[0,1] ROOF=SHED")), [[
     "UNKNOWN_PARAMETER",
-    "A TERRACE takes no ROOF parameter: cover it with a ROOF line of its own, ROOF OVER=<the terrace's NAME>, which is a lean-to against the house unless it says TYPE=FLAT, HIP or GABLE."
+    "A TERRACE takes no ROOF parameter: cover it with a ROOF of its own, whose OVER is the terrace's name, which is a lean-to against the house unless it says TYPE=FLAT, HIP or GABLE."
   ]]);
 });
 
@@ -206,7 +206,7 @@ test("its posts count as walls for furniture and doors, and a barbecue does not 
     "BARBECUE WALL=Veranda_LEFT OFFSET=500mm PADDING=500mm WIDTH=600mm"
   );
   assert.deepEqual(found(source, "FURNITURE_OVERLAP", "MISPLACED_FIXTURE"), [
-    ["MISPLACED_FIXTURE", "The barbecue stands on Veranda, under the roof over it (ROOF OVER=Veranda, line 11). Its smoke and carbon monoxide need the open air: put it on an open TERRACE or on the plot, away from the house wall, or remove the ROOF OVER line."],
+    ["MISPLACED_FIXTURE", "The barbecue stands on Veranda, under the roof over it (ROOF OVER=Veranda, line 11). Its smoke and carbon monoxide need the open air: put it on an open TERRACE or on the plot, away from the house wall, or remove the ROOF over it."],
     ["FURNITURE_OVERLAP", "The sun lounger on Veranda stands on the roof post on the lower edge of Veranda, 4.35m from its left end. Move it clear of the post."]
   ]);
   // A post in a door's landing: the door moves along its wall, by so much one way or the other. A 9.7m porch, 950mm deep,
@@ -255,7 +255,7 @@ test("a ROOF OVER a terrace the storey above stands over covers nothing", () => 
   );
   assert.deepEqual(found(source("ROOM NAME=West X=[0,1] Y=[0,3] OVERHANG=TRUE"), "ROOF_NOTHING_TO_COVER"), [[
     "ROOF_NOTHING_TO_COVER",
-    "ROOF OVER=Loggia covers nothing: STOREY Upper stands over all of Loggia, and its floor is the roof there. Remove the ROOF line."
+    "ROOF OVER=Loggia covers nothing: storey Upper stands over all of Loggia, and its floor is the roof there. Remove the ROOF."
   ]]);
   assert.deepEqual(found(source("ROOM NAME=West X=[0,1] Y=[0,2]"), "ROOF_NOTHING_TO_COVER"), []);
 });

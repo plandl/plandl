@@ -288,8 +288,8 @@ export function checkRoofs(plan: ResolvedPlan): Diagnostic[] {
       diagnostics.push({
         code: "ROOF_NOTHING_TO_COVER",
         message: above
-          ? `ROOF on ${where} covers nothing: STOREY ${above} stands over all of it. Move the ROOF line under STOREY ${above}, or remove it.`
-          : `ROOF on ${where} covers nothing: it has no rooms, stairs or voids. Remove the ROOF line.`,
+          ? `ROOF on ${where} covers nothing: storey ${above} stands over all of it. Move the ROOF into STOREY NAME=${above}, or remove it.`
+          : `ROOF on ${where} covers nothing: it has no rooms, stairs or voids. Remove the ROOF.`,
         severity: "warning",
         location: roof.location
       });
@@ -620,7 +620,7 @@ export function checkTerraceRoofs(plan: ResolvedPlan): Diagnostic[] {
       if (open.reduce((sum, polygon) => sum + polygonArea(polygon), 0) > 1e4) continue;
       diagnostics.push({
         code: "ROOF_NOTHING_TO_COVER",
-        message: `ROOF OVER=${root.name} covers nothing: STOREY ${upper.name} stands over all of ${root.name}, and its floor is the roof there. Remove the ROOF line.`,
+        message: `ROOF OVER=${root.name} covers nothing: storey ${upper.name} stands over all of ${root.name}, and its floor is the roof there. Remove the ROOF.`,
         severity: "warning",
         location: root.roof.location
       });

@@ -80,7 +80,7 @@ export function optionSetup(document: PlanDocument): OptionSetup {
   for (const [name, line] of declared) {
     const group = named.get(name);
     if (!group) {
-      error(diagnostics, "EMPTY_GROUP", `GROUP ${formatString(name)} has no options: no line says GROUP=${formatString(name)}. Give its options' lines OPTION=name GROUP=${formatString(name)}, or remove the GROUP line.`, line.location);
+      error(diagnostics, "EMPTY_GROUP", `GROUP ${formatString(name)} has no options: no key names it. An option's key ends in its group and its name, "bed:1:${name}:Double", or remove the GROUP.`, line.location);
       continue;
     }
     const unknown = (line.defaults ?? []).filter((option) => !group.options.includes(option));

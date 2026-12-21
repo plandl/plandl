@@ -194,7 +194,7 @@ test("a garage too short for a car, and a car parked in a living room", () => {
   );
   assert.deepEqual(diagnostics(living, "MISPLACED_FIXTURE"), [[
     "MISPLACED_FIXTURE",
-    "The car is parked in Living. Park it in a garage or a carport: make it ROOM NAME=Living TYPE=GARAGE with a garage door to the outside, or leave it out and put a CARPORT on the plot spec."
+    "The car is parked in Living. Park it in a garage or a carport: make it ROOM NAME=Living TYPE=GARAGE with a garage door to the outside, or leave it out and put a CARPORT on the plot."
   ]]);
 });
 

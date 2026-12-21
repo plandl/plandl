@@ -868,7 +868,7 @@ function areaDiffers(claimed: number, actual: number): boolean {
 
 function checkClaims(plan: ResolvedPlan, document: PlanDocument): void {
   const mismatch = (subject: string, field: string, claimed: string, actual: string, location: SourceLocation): void => {
-    warn(plan, "INFER_MISMATCH", `${subject}: INFER ${field}=${claimed}, but the compiler computes ${actual}.`, location);
+    warn(plan, "INFER_MISMATCH", `${subject}: "inferred" says ${field}=${claimed}, but the compiler computes ${actual}. Run plandl infer to write it again, or remove it.`, location);
   };
   const one = (value: Exclude<ParameterValue, unknown[]>): string => typeof value === "string" ? value
     : "raw" in value ? value.raw : `(${value.x.raw},${value.y.raw})`;
@@ -1638,8 +1638,8 @@ function checkRooms(plan: ResolvedPlan): void {
     if (!holder || holder.terraceType === "CARPORT" || index.typeOf(holder.name) === "GARAGE") continue;
     const what = holder.type === "TERRACE" ? `${index.label(holder.name)}, an open terrace` : index.label(holder.name);
     const fix = holder.type === "TERRACE"
-      ? "leave it out of the building and put a CARPORT, which parks its own car, on the plot spec"
-      : `make it ROOM NAME=${formatString(holder.name)} TYPE=GARAGE with a garage door to the outside, or leave it out and put a CARPORT on the plot spec`;
+      ? "leave it out of the building and put a CARPORT, which parks its own car, on the plot"
+      : `make it ROOM NAME=${formatString(holder.name)} TYPE=GARAGE with a garage door to the outside, or leave it out and put a CARPORT on the plot`;
     warn(plan, "MISPLACED_FIXTURE", `The car is parked in ${what}. Park it in a garage or a carport: ${fix}.`, item.location);
   }
   // A sauna heater belongs in a sauna; a pool on a terrace or in a room of its own (an untyped ROOM, a pool hall).
@@ -1680,7 +1680,7 @@ function checkRooms(plan: ResolvedPlan): void {
       const joined = root.roof?.joined;
       const over = carport ? "carport's roof" : joined ? `house's roof (COVERS, line ${root.roof?.location?.line})` : `roof over it (ROOF OVER=${root.name}, line ${root.roof?.location?.line})`;
       const under = holder.type === "TERRACE" ? `${index.label(holder.name)}, under the ${over}` : `${index.label(holder.name)}, indoors`;
-      warn(plan, "MISPLACED_FIXTURE", `The barbecue stands ${holder.type === "TERRACE" && !carport ? "on" : "in"} ${under}. Its smoke and carbon monoxide need the open air: put it on an open TERRACE or on the plot, away from the house wall${holder.type === "TERRACE" && !carport ? joined ? `, or take ${root.name} out of COVERS` : ", or remove the ROOF OVER line" : ""}.`, item.location);
+      warn(plan, "MISPLACED_FIXTURE", `The barbecue stands ${holder.type === "TERRACE" && !carport ? "on" : "in"} ${under}. Its smoke and carbon monoxide need the open air: put it on an open TERRACE or on the plot, away from the house wall${holder.type === "TERRACE" && !carport ? joined ? `, or take ${root.name} out of COVERS` : ", or remove the ROOF over it" : ""}.`, item.location);
       continue;
     }
   }
@@ -2636,7 +2636,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       const [mirror, desk] = a.type === "MIRROR" ? [a, b] : [b, a];
       const hidden = (a.storey ?? "") === (b.storey ?? "") ? behindVanity(mirror, desk) : undefined;
       if (hidden) {
-        warn(plan, "FURNITURE_OVERLAP", `${capitalize(describeFurniture(mirror))} hangs behind the mirror of ${describeFurniture(desk, mirror)}. A DESK TYPE=VANITY has its own mirror: remove the MIRROR line, or take TYPE=VANITY off the DESK.`, mirror.location, { ...piecePlace(mirror, desk), areas: [hidden] });
+        warn(plan, "FURNITURE_OVERLAP", `${capitalize(describeFurniture(mirror))} hangs behind the mirror of ${describeFurniture(desk, mirror)}. A DESK TYPE=VANITY has its own mirror: remove the MIRROR, or take TYPE=VANITY off the DESK.`, mirror.location, { ...piecePlace(mirror, desk), areas: [hidden] });
         continue;
       }
       if (underHooks(a, b) || hangsOver(a, b)) continue;

@@ -199,7 +199,7 @@ test("check --option holds INFER to the facts infer wrote, whichever options are
   assert.notEqual(wrong, inferred);
   for (const selection of [undefined, ["Kid"], ["Porch"]]) {
     const mismatches = resolve(wrong, selection && { selection }).diagnostics.filter(({ code }) => code === "INFER_MISMATCH");
-    assert.deepEqual(mismatches.map(({ message }) => message), ["DOOR on Hall_BOTTOM: INFER CONNECTS=[Hall,Bath], but the compiler computes [Hall,OUTSIDE]."], String(selection));
+    assert.deepEqual(mismatches.map(({ message }) => message), ['DOOR on Hall_BOTTOM: "inferred" says CONNECTS=[Hall,Bath], but the compiler computes [Hall,OUTSIDE]. Run plandl infer to write it again, or remove it.'], String(selection));
   }
 });
 

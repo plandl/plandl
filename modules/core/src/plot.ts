@@ -203,11 +203,11 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   const definitions = document.definitions;
   const plotDefinitions = definitions.filter((definition) => definition.kind === "plot");
   for (const duplicate of plotDefinitions.slice(1)) {
-    report(diagnostics, "DUPLICATE_PLOT", `A plot spec has one PLOT, its first line, and ${plotDefinitions[0]!.name} is already defined on line ${plotDefinitions[0]!.location.line}. Each plot is a file of its own.`, duplicate.location);
+    report(diagnostics, "DUPLICATE_PLOT", `A file has one PLOT, and ${plotDefinitions[0]!.name} is already defined on line ${plotDefinitions[0]!.location.line}. Write each plot in a file of its own.`, duplicate.location);
   }
   const plotDefinition = plotDefinitions[0];
   if (!plotDefinition || definitions[0] !== plotDefinition) {
-    if (!diagnostics.some((diagnostic) => diagnostic.severity === "error")) report(diagnostics, "PLOT_FIRST", "A plot spec starts with its PLOT line, after VERSION.", definitions[0]?.location);
+    if (!diagnostics.some((diagnostic) => diagnostic.severity === "error")) report(diagnostics, "PLOT_FIRST", "The PLOT comes first in the file, after its version.", definitions[0]?.location);
     return plan;
   }
 
@@ -251,7 +251,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     if (!edge) continue;
     const earlier = fenced.get(edge.index);
     if (earlier) {
-      report(diagnostics, "DUPLICATE_FENCE", `FENCE EDGE=${edge.index} is already described on line ${earlier.location.line}. Write one FENCE line an edge, with its TYPE and BEYOND.`, definition.location);
+      report(diagnostics, "DUPLICATE_FENCE", `FENCE EDGE=${edge.index} is already described on line ${earlier.location.line}. Write one FENCE for an edge, with its TYPE and BEYOND.`, definition.location);
       continue;
     }
     fenced.set(edge.index, definition);
@@ -425,7 +425,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
         return undefined;
       }
       if (entry.nested) {
-        report(diagnostics, "PLAN_NESTED", `${what}: PLAN ${definition.plan} on line ${entry.location.line} starts with PLOT, on line ${entry.nested.line}. A BUILDING takes a building plan, which starts with GRID.`, definition.location);
+        report(diagnostics, "PLAN_NESTED", `${what}: PLAN ${definition.plan} on line ${entry.location.line} holds a PLOT, on line ${entry.nested.line}. A BUILDING is built to a plan of a building, which has a GRID.`, definition.location);
         return undefined;
       }
       // Its own errors are reported at its lines.
@@ -461,7 +461,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       } else {
         const label = `${definition.name} (${found.source})`;
         if (found.nested) {
-          report(diagnostics, "PLAN_NESTED", `${what}: ${label} is a plot spec, its PLOT on line ${found.nested.line}. A BUILDING takes a building plan, a file that starts with GRID.`, definition.location);
+          report(diagnostics, "PLAN_NESTED", `${what}: ${label} is a file with a plot, on line ${found.nested.line}. A BUILDING is built to a plan of a building alone, which has a GRID.`, definition.location);
           return undefined;
         }
         const childErrors = found.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
