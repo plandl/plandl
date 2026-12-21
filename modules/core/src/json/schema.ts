@@ -2,6 +2,7 @@
 // uses, so check needs no schema library.
 
 import { COMMANDS, PLOT_COMMANDS, commandParameters } from "../parser/parser.js";
+import { didYouMean } from "../names.js";
 import { BARE, isObject, NAMED, pointer, type JsonObject } from "./keys.js";
 
 type SchemaNode = JsonObject;
@@ -12,6 +13,8 @@ const KEY_FIXED = new Set(["STOREY", "GROUP", "GRIDLINE", "PLOT"]);
 // A kind with a free name may also be keyed bare, "bed", where an object has one.
 const keyPattern = (kind: string): string =>
   KEY_FIXED.has(kind) ? `^${kind.toLowerCase()}:[^:]+$` : BARE.has(kind.toLowerCase()) ? `^${kind.toLowerCase()}(:[^:]+(:[^:]+:[^:]+)*)?$` : `^${kind.toLowerCase()}:[^:]+(:[^:]+:[^:]+)*$`;
+
+const LAND = new Set(["POOL", "TREE", "BUSH", "FLOWERS"]);
 
 let cached: SchemaNode | undefined;
 
@@ -27,7 +30,8 @@ export function planSchema(): SchemaNode {
     return { type: "object", properties, patternProperties: children, additionalProperties: false };
   };
   const ref = (name: string): SchemaNode => ({ $ref: `#/$defs/${name}` });
-  const furniture = COMMANDS.filter((command) => commandParameters(command)?.explicit.includes("WALL"));
+  // Plants and pools stand on the plot, never in a building's plan.
+  const furniture = COMMANDS.filter((command) => commandParameters(command)?.explicit.includes("WALL") && !LAND.has(command));
   // In a space, its wall is a side; elsewhere (on a stair's wall on the storey it rises to) a wall by its space's name.
   const onWall = Object.fromEntries(furniture.map((kind) => [keyPattern(kind), ref(`wall-${kind.toLowerCase()}`)]));
   const onNamedWall = Object.fromEntries(furniture.map((kind) => [keyPattern(kind), ref(`named-wall-${kind.toLowerCase()}`)]));
@@ -109,12 +113,18 @@ export function validatePlan(json: unknown, root: SchemaNode = planSchema()): Ar
       const pattern = Object.entries((node.patternProperties ?? {}) as Record<string, SchemaNode>).find(([source]) => new RegExp(source).test(key));
       if (pattern) visit(child, pattern[1], here);
       else if (node.additionalProperties === false) {
-        const kinds = [...Object.keys(properties), ...Object.keys((node.patternProperties ?? {}) as object).map((source) => source.replace(/^\^([a-z_]+):.*$/, "$1:<name>"))];
+        const fields = Object.keys(properties);
+        // The kinds it holds, by their word: a pattern, ^bed(:...)?$, is no use to whoever wrote the plan.
+        const held = Object.keys((node.patternProperties ?? {}) as object).map((source) => ({ kind: /^\^([a-z_]+)/.exec(source)![1]!, named: /^\^[a-z_]+:/.test(source) }));
+        const kinds = held.filter(({ named }) => named).map(({ kind }) => `${kind}:<name>`);
+        const kind = key.split(":")[0]!;
         // A kind keyed bare that may not be: its word is a parameter's too.
         const named = kinds.includes(`${key}:<name>`)
           ? ` A ${key} is always named, as "${key}:1".`
           : key === "north" ? ' North is the land\'s: write it on the plot, "plot:Lot":{"north":30}. A plan has none of its own; it turns with the building built to it.' : "";
-        errors.push({ pointer: here, message: `${key} is not allowed here: ${at || "the plan"} takes ${kinds.join(", ")}.${named}` });
+        const takes = [fields.join(", "), held.length > 0 ? `the kinds ${held.map((one) => one.kind).join(", ")}` : ""].filter(Boolean).join(", and ");
+        const place = (PLOT_COMMANDS as readonly string[]).includes(kind.toUpperCase()) && at.startsWith("/plan:") ? kind === "plot" ? ' A plot stands at the top of the file, beside the plan, and the plan is built on it with a "building:…".' : ' It belongs on the plot, a "plot:Lot" at the top of the file beside the plan.' : "";
+        errors.push({ pointer: here, message: `${key} is not allowed here.${named || place || didYouMean(kind, [...fields, ...held.map((one) => one.kind)])} ${at || "The file"} takes ${takes}.` });
       }
     }
   };

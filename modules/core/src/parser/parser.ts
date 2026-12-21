@@ -190,11 +190,11 @@ const BEYOND_SYNONYMS: Record<string, BeyondType> = {
 function otherSpec(keyword: string, plot: boolean): string | undefined {
   if (plot) {
     if (!BUILDING_COMMANDS.includes(keyword) || PLOT_COMMANDS.includes(keyword)) return undefined;
-    return `${keyword} is a line of a building plan, a file of its own that starts with GRID. This is a plot spec, which starts with PLOT and holds ${PLOT_COMMANDS.slice(1, -1).join(", ")}: put the building in a plan of its own and name it in a BUILDING line with HASH=, the hash plandl hash prints.`;
+    return `${keyword} belongs in a building's plan, not on the plot, which holds ${PLOT_COMMANDS.slice(1, -1).join(", ")}. Move it into a "plan:House" beside the plot, and build it there with BUILDING NAME=House PLAN=House AT=(x,y).`;
   }
-  if (keyword === "PLOT") return "PLOT starts a plot spec, a file of its own: the land, its fence, gates, paths, plants and the BUILDING lines that take the buildings. A building plan holds the building alone, with its terraces and balconies. Move PLOT and the garden into a plot spec that starts with the PLOT line, and put this plan in one of its BUILDING lines.";
+  if (keyword === "PLOT") return "A PLOT is the land, with its fence, gates, paths, plants and buildings. It stands at the top of the file beside the plan, not in it: a plan holds the building alone, with its terraces and balconies. Move PLOT and the garden there, and build this plan on it with BUILDING NAME=House PLAN=House AT=(x,y).";
   if (["GATE", "FENCE", "BUILDING", "CARPORT", "PATH", "TREE", "BUSH", "FLOWERS", "POOL"].includes(keyword)) {
-    return `${keyword} is a line of a plot spec, a file of its own that starts with PLOT: the land, its fence and gates, paths, plants, carports, pools and the BUILDING lines that take the buildings. A building plan holds the building alone, with its terraces and balconies: move ${keyword} to the plot spec.`;
+    return `${keyword} belongs on the plot, not in a building's plan: a plan holds the building alone, with its terraces and balconies, and the plot the land, its fence, gates, paths, plants, carports, pools and buildings. Move ${keyword} to a "plot:Lot" at the top of the file, beside the plan.`;
   }
   return undefined;
 }
@@ -558,7 +558,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       }
       const options = typeof value === "string" ? [value] : stringArray(value);
       if (!options?.length || options.some((option) => !option)) {
-        parser.error("INVALID_PARAMETER", `${keyword} OPTION must be the name of an option, such as OPTION=Kid, or a list of them, such as OPTION=[Porch,PorchRoof] for a line in the plan only when both are picked.`, fieldToken);
+        parser.error("INVALID_PARAMETER", `${keyword} OPTION must be the name of an option, such as OPTION=Kid, or a list of them, such as OPTION=[Porch,PorchRoof] for an object in the plan only when both are picked.`, fieldToken);
         return null;
       }
       const repeated = options.find((option, index) => options.indexOf(option) !== index);
@@ -583,9 +583,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
           : field === "DEPTH" && (keyword === "TREE" || keyword === "BUSH")
             ? `A ${keyword} is round, WIDTH across, so it takes no DEPTH. Remove DEPTH${keyword === "TREE" ? " and give the crown's width as WIDTH" : ""}.`
             : mode.plot && keyword === "TREE" && ["WALL", "OFFSET", "PADDING"].includes(field)
-              ? "A TREE stands where it grows and is not moved with the fence, a path or a building: give its trunk's place as AT=(x,y), in metres from the plot's origin."
+              ? "A TREE stands where it grows and is not moved with the fence, a path or a building: give its trunk's place as AT=(x,y), in millimetres from the plot's origin."
             : keyword === "TERRACE" && field === "ROOF"
-              ? "A TERRACE takes no ROOF parameter: cover it with a ROOF line of its own, ROOF OVER=<the terrace's NAME>, which is a lean-to against the house unless it says TYPE=FLAT, HIP or GABLE."
+              ? "A TERRACE takes no ROOF parameter: cover it with a ROOF of its own, whose OVER is the terrace's name, which is a lean-to against the house unless it says TYPE=FLAT, HIP or GABLE."
               : keyword === "BATHTUB" && field === "CORNER"
                 ? "Unknown BATHTUB parameter CORNER. Write QUADRANT=START or END for a corner bath with a curved front, or PENTAGON=START or END for one with a straight front across the corner, naming the end that stands in the corner."
                 : keyword === "WINDOW" && field === "GLASS"
@@ -623,7 +623,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     return null;
   }
   if (tag.group !== undefined && tag.options!.length > 1) {
-    parser.error("INVALID_PARAMETER", `${keyword} GROUP goes with a single OPTION, the option it is a group of. A line with OPTION=[${tag.options!.map(formatString).join(",")}] is in the plan when all of them are picked: give each its GROUP on a line that names it alone.`, keywordToken);
+    parser.error("INVALID_PARAMETER", `${keyword} GROUP goes with a single OPTION, the option it is a group of. An object with OPTION=[${tag.options!.map(formatString).join(",")}] is in the plan when all of them are picked: give each its GROUP on an object that names it alone.`, keywordToken);
     return null;
   }
 
@@ -842,7 +842,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     }
     if (fields.TYPE !== undefined) {
       if (keyword === "TERRACE" && roomType === "CARPORT" && !mode.builtin) {
-        parser.error("PLOT_LINE_IN_BUILDING", "A carport stands on the plot, so it is a line of the plot spec, a file of its own that starts with PLOT: CARPORT NAME=Carport SIZE=[3m,5.5m] AT=(x,y) ENTRANCE=BOTTOM, or FROM=House_BOTTOM_RIGHT to keep it beside the house. Leave it out of the building plan, or make this an open terrace by removing TYPE.", keywordToken);
+        parser.error("PLOT_LINE_IN_BUILDING", "A carport stands on the plot, not in a building's plan: write CARPORT NAME=Carport SIZE=[3m,5.5m] AT=(x,y) ENTRANCE=BOTTOM on the PLOT, with FROM=House_BOTTOM_RIGHT to keep it beside the house. Leave it out of the plan, or make this an open terrace by removing TYPE.", keywordToken);
       } else if (keyword === "TERRACE") {
         if (!roomType || !(TERRACE_TYPES as readonly string[]).includes(roomType)) invalid("TYPE", `${TERRACE_TYPES.join(", ")}, or omitted for an open terrace`);
       } else if (!roomType || !(ROOM_TYPES as readonly string[]).includes(roomType)) invalid("TYPE", `one of ${ROOM_TYPES.join(", ")}`);
@@ -911,8 +911,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     const width = scalar(fields.WIDTH);
     const depth = scalar(fields.DEPTH);
     const shape = stringValue(fields.SHAPE);
-    if (fields.X !== undefined && !x) invalid("X", "one grid line, an index or a GRIDLINE's NAME; write a COLUMN line for each column");
-    if (fields.Y !== undefined && !y) invalid("Y", "one grid line, an index or a GRIDLINE's NAME; write a COLUMN line for each column");
+    if (fields.X !== undefined && !x) invalid("X", "one grid line, an index or a GRIDLINE's NAME; write a COLUMN for each");
+    if (fields.Y !== undefined && !y) invalid("Y", "one grid line, an index or a GRIDLINE's NAME; write a COLUMN for each");
     if (fields.WIDTH !== undefined && !width) invalid("WIDTH", "a length, the column's size along X");
     if (fields.DEPTH !== undefined && !depth) invalid("DEPTH", "a length, the column's size along Y");
     if (fields.SHAPE !== undefined && shape !== "ROUND" && shape !== "RECTANGLE") invalid("SHAPE", "RECTANGLE or ROUND (a square column is a RECTANGLE, the default, with no DEPTH)");

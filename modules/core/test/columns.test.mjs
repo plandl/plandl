@@ -28,7 +28,7 @@ test("a column is 250mm square on the crossing, and changes no room", () => {
   assert.deepEqual(resolved.rooms.map((room) => room.area), bare.rooms.map((room) => room.area));
   const parsed = parseLines(source);
   assert.match(inferSource(source, parsed.document, resolvePlan(parsed.document, parsed.diagnostics)), /COLUMN X=1 Y=1 INFER WIDTH=250mm DEPTH=250mm/);
-  assert.match(warnings(plan("COLUMN X=1 Y=1 INFER WIDTH=300mm"))[0], /INFER_MISMATCH COLUMN X=1 Y=1: INFER WIDTH=300mm, but the compiler computes 250mm/);
+  assert.match(warnings(plan("COLUMN X=1 Y=1 INFER WIDTH=300mm"))[0], /INFER_MISMATCH COLUMN X=1 Y=1: "inferred" says WIDTH=300mm, but the compiler computes 250mm/);
 });
 
 test("DEPTH is WIDTH unless written, and a round one is WIDTH across", () => {
@@ -47,7 +47,7 @@ test("neither line bearing is an error that names both lines and says what to ad
 
 test("other errors: the index, the parameters, two on one crossing", () => {
   assert.match(errors(plan("COLUMN X=9 Y=1"))[0], /INVALID_GRID_INDEX COLUMN X must be a unitless integer from 0 to 3/);
-  assert.match(errors(plan("COLUMN X=[1,2] Y=1"))[0], /X must be one grid line, an index or a GRIDLINE's NAME; write a COLUMN line for each column/);
+  assert.match(errors(plan("COLUMN X=[1,2] Y=1"))[0], /X must be one grid line, an index or a GRIDLINE's NAME; write a COLUMN for each/);
   assert.match(errors(plan("COLUMN X=1"))[0], /MISSING_PARAMETER.*Y/);
   assert.match(errors(plan("COLUMN X=1 Y=1 SHAPE=ROUND DEPTH=300mm"))[0], /is WIDTH across, so it takes no DEPTH/);
   assert.match(errors(plan("COLUMN X=1 Y=1 SHAPE=OVAL"))[0], /SHAPE must be RECTANGLE or ROUND/);
