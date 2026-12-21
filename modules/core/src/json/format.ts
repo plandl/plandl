@@ -2,7 +2,7 @@
 // that fits in 120 characters on one line, as a line of the language once was; and no space after a comma or colon,
 // which costs a model more tokens than every quote and brace (a fifth of the whole). `spaced` puts them back.
 
-import { isObject, pointer } from "./keys.js";
+import { isChild, isObject, pointer } from "./keys.js";
 
 export function formatPlan(json: unknown, { spaced = false }: { spaced?: boolean } = {}): string {
   const comma = spaced ? ", " : ",";
@@ -54,7 +54,7 @@ export interface PlanChange {
  */
 export function changesOf(before: unknown, after: unknown, at = ""): PlanChange[] {
   const changes: PlanChange[] = [];
-  const isPart = (key: string): boolean => key.includes(":") || key === "grid" || key === "default";
+  const isPart = (key: string): boolean => isChild(key) || key === "grid" || key === "default";
   const from = isObject(before) ? before : {};
   const to = isObject(after) ? after : {};
   const keys = [...new Set([...Object.keys(from), ...Object.keys(to)])];

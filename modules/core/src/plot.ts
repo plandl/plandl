@@ -269,6 +269,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     bounds: boxOf(points),
     gardenArea: 0,
     area: area(points),
+    ...(plotDefinition.north !== undefined ? { north: plotDefinition.north } : {}),
     location: plotDefinition.location
   };
   plan.plot = plot;
@@ -420,7 +421,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     if (definition.socketType === "BUILDING" && definition.plan !== undefined) {
       const entry = embedded.get(definition.plan);
       if (!entry) {
-        report(diagnostics, "UNKNOWN_PLAN", `${what} names "building":"${definition.plan}", but this file has no "building:${definition.plan}".${didYouMean(definition.plan, embedded.keys())} Add the building to the file, next to the plot, or name one it has.`, definition.location);
+        report(diagnostics, "UNKNOWN_PLAN", `${what} names "plan":"${definition.plan}", but this file has no "plan:${definition.plan}".${didYouMean(definition.plan, embedded.keys())} Add the plan to the file, next to the plot, or name one it has.`, definition.location);
         return undefined;
       }
       if (entry.nested) {
@@ -440,7 +441,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
         }
         child = plan;
       }
-      source = `building:${definition.plan}`;
+      source = `plan:${definition.plan}`;
       hash = planIdSync(entry.source);
       childBounds = child.grid ? outerBounds(child.grid) : undefined;
     } else if (definition.socketType === "BUILDING") {
@@ -578,10 +579,10 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   }
 
   for (const definition of socketDefinitions) placeSocket(definition);
-  // A spot of any option places its building: one the selection leaves out too.
+  // A building of any option is built to its plan: one the selection leaves out too.
   const placesPlan = new Set([...socketDefinitions, ...(document.unpicked ?? [])].flatMap((definition) => (definition.kind === "socket" ? [definition.plan] : [])));
   for (const [name, entry] of embedded) {
-    if (!placesPlan.has(name)) warn(diagnostics, "UNUSED_PLAN", `"building:${name}" is in no spot of the plot. Place it with a spot in the plot, "spot:${name}":{"building":"${name}","at":["x","y"]}, or remove it.`, entry.location);
+    if (!placesPlan.has(name)) warn(diagnostics, "UNUSED_PLAN", `"plan:${name}" is the plan of no building of the plot. Build it with a building in the plot, "building:${name}":{"plan":"${name}","at":["x","y"]}, or remove it.`, entry.location);
   }
   const placed = socketDefinitions.map((definition) => sockets.get(definition.name)).filter((socket): socket is ResolvedSocket => socket !== undefined);
   if (placed.length > 0) plan.sockets = placed;

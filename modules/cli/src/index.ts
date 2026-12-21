@@ -15,7 +15,7 @@ export { cacheDirectory, hashOf, planFinder } from "./library.js";
 
 const USAGE = `Usage: plandl <command> [arguments]
 
-A plan is JSON, in a .plandl.json file: {"version":"1.0","building:House":{...}}.
+A plan is JSON, in a .plandl.json file: {"version":"1.0","plan:House":{...}}.
 
 Commands:
   check <file> [--json] [--strict] [--quiet] [--units metric|us] [--offline] [--option name] [--building Name=file]
@@ -62,7 +62,7 @@ Commands:
                               Rewrite the plan turned and/or mirrored, so "top" is the wall
                               drawn at the top. Its "inferred" values are dropped
   describe <file>             Write normalized resolved JSON
-  hash <file>...              Print a plan's hash, its plandl.com id, for a spot's "hash"
+  hash <file>...              Print a plan's hash, its plandl.com id, for a building's "hash"
                               (with several files, each id is followed by its file)
   schema                      Print the JSON Schema of a plan
   defaults [--json]           List default wall thicknesses
@@ -73,7 +73,7 @@ Commands:
                               --main prints the main specification: the whole language and the
                               whole guide, all that an ordinary home needs. The section checks
                               lists every error, warning and advice. --addons lists the
-                              add-ons (roofs, garages, plots and spots, options) and, with
+                              add-ons (roofs, garages, plots and buildings, options) and, with
                               --all, prints them whole; --all alone prints everything
   guide [<section>] [--all]   Print the guide's index of sections (workflow, commands, standard
                               sizes, room-type rules, clearances, inference, the checks); a
@@ -89,11 +89,11 @@ every option, and gives the selection to the links it prints (opt=).
 --changes <file> (or - for stdin), on any command that reads a plan, applies that JSON
 Merge Patch to the plan first.
 
-A plot holds its buildings in the same file, or names one in a spot by its "hash": the
-CLI looks for it in the .plandl.json files in the plot's folder and below, in the plan
+A plot's buildings are built to plans of the same file, or to a plan named by its "hash":
+the CLI looks for it in the .plandl.json files in the plot's folder and below, in the plan
 cache, then on plandl.com; --offline, on any command that reads a plan, skips
-plandl.com. --building Home=house.plandl.json puts that file's building in the spot
-named Home instead, on any command that reads a plan.
+plandl.com. --building Home=house.plandl.json builds the building named Home to that
+file's plan instead, on any command that reads a plan.
 
 Exit codes: 0 success; 1 the plan has errors (check --strict: or warnings; advice never), or
 publish could not store it; 2 bad arguments or a file that cannot be read.
@@ -183,14 +183,14 @@ function sameOptions(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((option, index) => option === b[index]);
 }
 
-/** --building Name=file.plandl.json, as often as a plot has spots: the building a spot takes, whatever its hash. --socket, its name in 0.10.0, still works. */
+/** --building Name=file.plandl.json, as often as a plot has buildings: the plan a building is built to, whatever its hash. --socket, its name in 0.10.0, still works. */
 function socketOptions(args: string[]): Record<string, string> {
   const sockets: Record<string, string> = {};
   args.forEach((argument, index) => {
     if (argument !== "--building" && argument !== "--socket") return;
     const value = args[index + 1];
     const match = value ? /^([^=]+)=(.+)$/.exec(value) : null;
-    if (!match) throw new InputError("--building takes a spot's name and a plan's file: --building Home=house.plandl.json.");
+    if (!match) throw new InputError("--building takes a building's name and a plan's file: --building Home=house.plandl.json.");
     sockets[match[1]!] = match[2]!;
   });
   return sockets;
@@ -327,7 +327,7 @@ async function publish(file: string, rest: string[]): Promise<number> {
     if (selection) console.log(`View: ${view}${chosen ? "" : " (the plan's default options)"}`);
     console.log(`Plan text: ${text}`);
     if (document.definitions.some((definition) => definition.kind === "socket" && definition.hash)) {
-      console.log("Its spots take buildings by their hash: publish each of them too, so the link shows them.");
+      console.log("Its buildings take their plans by hash: publish each of those too, so the link shows them.");
     }
   }
   return 0;
@@ -380,7 +380,8 @@ export async function runCli(args: string[]): Promise<number> {
         console.log(JSON.stringify(DEFAULT_DEFINITIONS, null, 2));
       } else {
         for (const entry of DEFAULT_DEFINITIONS) {
-          console.log(`${entry.name} = ${entry.value}${entry.unit}  ${entry.description}`);
+          // As a plan's "default" writes it: a length is a number of millimetres.
+          console.log(`"${entry.name.toLowerCase()}":${entry.value}  ${entry.description}, mm`);
         }
       }
       return 0;

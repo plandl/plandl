@@ -15,7 +15,7 @@ export function jsonRules(json: JsonObject): Diagnostic[] {
     for (const [key, value] of Object.entries(object)) {
       if (!isChild(key)) continue;
       const here = `${at}${pointer(key)}`;
-      if (key.split(":").length % 2 === 1) error(here, "OPTION_GROUP", `${key}: after its kind and name a key names each option as group:option, such as ${kindOf(key)}:${nameOf(key)}:Parking:Garage.`);
+      if (key.includes(":") && key.split(":").length % 2 === 1) error(here, "OPTION_GROUP", `${key}: after its kind and name a key names each option as group:option, such as ${kindOf(key)}:${nameOf(key)}:Parking:Garage; a key with options needs a name, ${kindOf(key)}:1:Parking:Garage.`);
       for (const [group, option] of pairsOfKey(key)) {
         const known = groupOf.get(option);
         if (known === undefined) groupOf.set(option, { group, at: here });
@@ -39,21 +39,21 @@ export function jsonRules(json: JsonObject): Diagnostic[] {
           }
         }
       }
-      if (kind === "building" || kind === "storey") doors(value, here);
+      if (kind === "plan" || kind === "storey") doors(value, here);
     }
   };
   doors(json, "");
   return diagnostics;
 }
 
-/** Every space's kind by its name, in every building: what a message's fix on Living_LEFT is in. */
+/** Every space's kind by its name, in every plan: what a message's fix on Living_LEFT is in. */
 export function spaceKinds(json: JsonObject): Map<string, string> {
   const kinds = new Map<string, string>();
   const visit = (object: JsonObject): void => {
     for (const [key, value] of Object.entries(object)) {
       if (!isChild(key) || !isObject(value)) continue;
       if (SPACES.has(kindOf(key).toUpperCase())) kinds.set(nameOf(key), kindOf(key));
-      if (kindOf(key) === "building" || kindOf(key) === "storey") visit(value);
+      if (kindOf(key) === "plan" || kindOf(key) === "storey") visit(value);
     }
   };
   visit(json);

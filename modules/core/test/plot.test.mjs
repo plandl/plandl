@@ -294,7 +294,7 @@ test("the CLI finds a socket's building in a folder below the plot, or a file gi
     const given = await planFinder(join(folder, "plot.plandl.json"), parsed.document, { offline: true, sockets: { Gone: join(folder, "notes.plandl.json"), Empty: join(folder, "houses", "home.plandl.json") } });
     assert.equal(given("5Kd3NBUAdUnhyzenEwVLy9pBKxSwXvE9FMPyEfEApjX9", "Gone").source, studio);
     assert.equal(given(undefined, "Empty").source, house);
-    await assert.rejects(planFinder(join(folder, "plot.plandl.json"), parsed.document, { sockets: { Garage: "x.plandl.json" } }), /has no spot named Garage; its spots are Home, Gone, Empty/);
+    await assert.rejects(planFinder(join(folder, "plot.plandl.json"), parsed.document, { sockets: { Garage: "x.plandl.json" } }), /has no building named Garage; its buildings are Home, Gone, Empty/);
   } finally {
     delete process.env.PLANDL_CACHE_DIR;
   }
@@ -402,7 +402,7 @@ test("a BUILDING takes the plan written in the same file, in its PLAN section, a
   const resolved = resolveAny(source).plan;
   assert.deepEqual(errors(resolved), []);
   const placed = resolved.plans.find((placement) => placement.name === "House");
-  assert.equal(placed.source, "building:House");
+  assert.equal(placed.source, "plan:House");
   // Its hash is the hash of the plan as a file of its own: VERSION, then the section's lines.
   const section = parseAny(source).document.plans[0];
   assert.equal(placed.hash, hashOf(section.source));

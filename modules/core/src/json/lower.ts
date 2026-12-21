@@ -1,11 +1,21 @@
 // A plan's JSON as the compiler's lines, and the JSON Pointer of each line, so every diagnostic the compiler gives
 // about a line is given at the object it came from.
 //
-// A building alone is a building's lines. A plot with buildings is the plot's lines, each spot a BUILDING line, then
-// each building of the file as a PLAN section (PLAN NAME=House and its lines), which a spot's BUILDING ... PLAN=House
-// places: the compiler resolves the sections and places them as plans of their own.
+// A plan alone is its lines. A plot is the plot's lines, each of its buildings a BUILDING line, then each plan of the
+// file as a PLAN section (PLAN NAME=House and its lines), which a building's BUILDING ... PLAN=House places: the
+// compiler resolves the sections and places them as plans of their own.
 
 import type { Diagnostic } from "../types.js";
+
+/** A length or an area written as a string, as before 1.0: "900mm", "3.4m", "+2m", "12sqm". */
+const UNIT_STRING = /^([+-]?)(\d+(?:\.\d+)?|\.\d+)(mm|cm|m|sqm)?$/;
+
+/** What a length written as a string is, as a number of millimetres: "3.4m" is 3400. */
+function millimetresOf(text: string): string {
+  const [, sign, number, unit] = UNIT_STRING.exec(text.trim())!;
+  const factor = unit === "m" ? 1000 : unit === "cm" ? 10 : 1;
+  return String(Number((Number(number) * factor * (sign === "-" ? -1 : 1)).toFixed(3)));
+}
 import { isChild, isObject, kindOf, lineValue, nameOf, NAMED, OPTIONAL_NAME, optionsOfKey, pairsOfKey, pointer, SPACES, type JsonObject } from "./keys.js";
 
 /** The compiler's lines for a plan, and what each is about. */
@@ -47,6 +57,42 @@ class Writer {
   private checkboxes = new Set<string>();
   /** Options whose GROUP= is written: on the first line naming the option alone. */
   private grouped = new Set<string>();
+  /** Lengths written as strings, and grid lines that are not positions. */
+  readonly diagnostics: Diagnostic[] = [];
+
+  /** Refuses a length written as a string: every length is a number of millimetres. */
+  private numbers(field: string, value: unknown, at: string): void {
+    if (field === "inferred" || field === "note" || field === "label" || field === "version" || field === "hash") return;
+    const strings = (entry: unknown): string[] => (Array.isArray(entry) ? entry.flatMap(strings) : typeof entry === "string" && UNIT_STRING.test(entry.trim()) ? [entry] : []);
+    const found = strings(value);
+    if (found.length === 0) return;
+    const fixed = (entry: unknown): unknown => (Array.isArray(entry) ? entry.map(fixed) : typeof entry === "string" && UNIT_STRING.test(entry.trim()) ? Number(millimetresOf(entry)) : entry);
+    const area = found.some((entry) => entry.trim().endsWith("sqm"));
+    this.diagnostics.push({
+      code: "LENGTH_AS_STRING",
+      message: area
+        ? `"${field}" is ${JSON.stringify(found[0])}, a string. Areas are only written by plandl infer, in "inferred", as numbers of square metres: remove "${field}".`
+        : `"${field}" is ${JSON.stringify(value)}, with ${found.length === 1 ? "a length as a string" : "lengths as strings"}. Every length is a number of millimetres, without a unit: write "${field}":${JSON.stringify(fixed(value))}.`,
+      severity: "error",
+      location: { line: 1, column: 1, pointer: `${at}/${field}` }
+    });
+  }
+
+  /** The base grid's lines are positions from line 0, ascending, in millimetres; a gridline is an offset from another. */
+  private gridLines(field: string, value: unknown, at: string): void {
+    if (!Array.isArray(value)) return;
+    const numbers = value.filter((entry): entry is number => typeof entry === "number");
+    if (numbers.length !== value.length) return;
+    const bad = numbers.findIndex((entry, index) => entry <= (index === 0 ? 0 : numbers[index - 1]!));
+    if (bad < 0) return;
+    const axis = field.endsWith("x") ? "x" : "y";
+    this.diagnostics.push({
+      code: "GRID_LINE_ORDER",
+      message: `"${field}" is ${JSON.stringify(value)}: the base grid's lines are where each lies from line 0, in millimetres, greater than 0 and each greater than the one before, such as [4000,7500]. ${numbers[bad]} is not. A line measured from another is a "gridline:…" of its own, such as "gridline:Hall":{"${axis}":-1200,"from":1}.`,
+      severity: "error",
+      location: { line: 1, column: 1, pointer: `${at}/${field}/${bad}` }
+    });
+  }
 
   /** Starts on a container's options: a building's or a plot's. */
   use(container: JsonObject): void {
@@ -89,6 +135,8 @@ class Writer {
     if (NAMED.has(kind) && key.includes(":") && !(OPTIONAL_NAME.has(kind) && /^\d+$/.test(nameOf(key)))) parts.push(`NAME=${lineValue(own.name ?? nameOf(key), "name")}`);
     for (const [field, value] of Object.entries({ ...own, ...extra })) {
       if (field === "note" || field === "name" || field === "inferred" || isChild(field)) continue;
+      this.numbers(field, value, at);
+      if (kind === "GRID" && (field === "lines_x" || field === "lines_y")) this.gridLines(field, value, at);
       if (field === "wall" && space !== undefined && typeof value === "string" && /^[a-z]+$/.test(value)) parts.push(`WALL=${space}_${value.toUpperCase()}`);
       else parts.push(`${field.toUpperCase()}=${lineValue(value, field)}`);
     }
@@ -99,7 +147,8 @@ class Writer {
       parts.push(`GROUP=${group}`);
       this.grouped.add(options[0]!);
     }
-    if (isObject(own.inferred)) parts.push("INFER", ...Object.entries(own.inferred).map(([field, value]) => `${field.toUpperCase()}=${lineValue(value, field)}`));
+    // An area in "inferred" is a number of square metres; every length a number of millimetres.
+    if (isObject(own.inferred)) parts.push("INFER", ...Object.entries(own.inferred).map(([field, value]) => `${field.toUpperCase()}=${lineValue(value, field)}${/area$/.test(field) && typeof value === "number" ? "sqm" : ""}`));
     this.note(own.note, at);
     this.push(parts.join(" "), at);
   }
@@ -134,21 +183,21 @@ export function lowerPlan(json: JsonObject): LoweredPlan {
   const diagnostics: Diagnostic[] = [];
   const version = typeof json.version === "string" ? json.version : "1.0";
   const plots = Object.keys(json).filter((key) => kindOf(key) === "plot");
-  const buildings = Object.keys(json).filter((key) => kindOf(key) === "building");
+  const buildings = Object.keys(json).filter((key) => kindOf(key) === "plan");
   writer.push(`VERSION ${version}`, "");
   if (plots.length === 0) {
     if (buildings.length === 0) {
-      diagnostics.push({ code: "NO_BUILDING", message: 'The plan has no building: write one as "building:House":{"grid":{...},"room:Living":{...}}, or a plot with its buildings.', severity: "error", location: { line: 1, column: 1, pointer: "" } });
-      return { text: writer.lines.join("\n") + "\n", pointers: writer.pointers, diagnostics };
+      diagnostics.push({ code: "NO_PLAN", message: 'The file has no plan: write one as "plan:House":{"grid":{...},"room:Living":{...}}, or a plot with its plans.', severity: "error", location: { line: 1, column: 1, pointer: "" } });
+      return { text: writer.lines.join("\n") + "\n", pointers: writer.pointers, diagnostics: [...diagnostics, ...writer.diagnostics] };
     }
     for (const extra of buildings.slice(1)) {
-      diagnostics.push({ code: "SEVERAL_BUILDINGS", message: `A plan holds one building, or a plot that places its buildings: ${extra} is a second building with no plot. Add a "plot:..." with a "spot:..." for each building, or keep ${extra} in a file of its own.`, severity: "error", location: { line: 1, column: 1, pointer: pointer(extra) } });
+      diagnostics.push({ code: "SEVERAL_PLANS", message: `A file holds one plan, or a plot and the plans its buildings are built to: ${extra} is a second plan with no plot. Add a "plot:..." with a "building:..." for each, or keep ${extra} in a file of its own.`, severity: "error", location: { line: 1, column: 1, pointer: pointer(extra) } });
     }
     const key = buildings[0]!;
     const building = isObject(json[key]) ? json[key] : {};
     writer.note(building.note, pointer(key));
     writer.building(building, pointer(key));
-    return { text: writer.lines.join("\n") + "\n", pointers: writer.pointers, diagnostics };
+    return { text: writer.lines.join("\n") + "\n", pointers: writer.pointers, diagnostics: [...diagnostics, ...writer.diagnostics] };
   }
   for (const extra of plots.slice(1)) {
     diagnostics.push({ code: "SEVERAL_PLOTS", message: `A plan has one plot: ${extra} is a second. Put it in a file of its own.`, severity: "error", location: { line: 1, column: 1, pointer: pointer(extra) } });
@@ -162,13 +211,8 @@ export function lowerPlan(json: JsonObject): LoweredPlan {
   for (const [key, value] of Object.entries(plot)) {
     if (!isChild(key)) continue;
     const here = `${root}${pointer(key)}`;
-    if (kindOf(key) === "spot" && isObject(value)) {
-      // A spot names a building of the file, whose PLAN section the BUILDING line places, or a plan of the store by its hash.
-      const { building, ...spot } = value;
-      writer.element(`building:${key.split(":").slice(1).join(":")}`, spot, here, undefined, [], building !== undefined ? { plan: building } : {});
-    } else {
-      writer.element(key, value, here);
-    }
+    // A building names a plan of the file, whose PLAN section its BUILDING line places, or a plan of the store by its hash.
+    writer.element(key, value, here);
   }
   for (const key of buildings) {
     const building = isObject(json[key]) ? json[key] : {};
@@ -176,5 +220,5 @@ export function lowerPlan(json: JsonObject): LoweredPlan {
     writer.note(building.note, pointer(key));
     writer.building(building, pointer(key));
   }
-  return { text: writer.lines.join("\n") + "\n", pointers: writer.pointers, diagnostics };
+  return { text: writer.lines.join("\n") + "\n", pointers: writer.pointers, diagnostics: [...diagnostics, ...writer.diagnostics] };
 }

@@ -32,13 +32,13 @@ const MAIN_ROOM_TYPES = except(ROOM_TYPES, ADDON_ROOM_TYPES);
 
 // What only the add-ons have, as a plan writes it: kinds in keys ("roof:1"), parameters and values quoted. A new kind,
 // parameter or type is missing from the main specification until it is written there or added to the add-ons (and,
-// for a kind or a parameter, here). A plot's buildings are spots; every plan has its "building:<name>".
-const ADDON_KINDS = ["ROOF", "PLOT", "FENCE", "GATE", "SPOT", "CARPORT", "PATH", "CHIMNEY", "VENT", "GROUP", ...ADDON_FURNITURE];
-const ADDON_PARAMETERS = ["ANCHOR", "BASEMENT", "BEYOND", "DECK", "DOWN", "EDGE", "ENTRANCE", "ENTRANCE_OFFSET", "GABLES", "HASH", "OVER", "COVERS", "PITCH", "POINTS", "ROTATE", "STEPS", "SURROUND", "TO", "PICK", "SIZE", "MIRROR"];
+// for a kind or a parameter, here). A plot's buildings are "building:<name>"; every file has its "plan:<name>".
+const ADDON_KINDS = ["ROOF", "PLOT", "FENCE", "GATE", "BUILDING", "CARPORT", "PATH", "CHIMNEY", "VENT", "GROUP", ...ADDON_FURNITURE];
+const ADDON_PARAMETERS = ["ANCHOR", "BASEMENT", "BEYOND", "DECK", "DOWN", "EDGE", "ENTRANCE", "ENTRANCE_OFFSET", "GABLES", "HASH", "PLAN", "NORTH", "OVER", "COVERS", "PITCH", "POINTS", "ROTATE", "STEPS", "SURROUND", "TO", "PICK", "SIZE", "MIRROR"];
 const ADDON_TYPES = [...ADDON_ROOM_TYPES, ...ADDON_DOOR_TYPES, ...TERRACE_TYPES, ...ROOF_TYPES, ...TREE_TYPES, ...BUSH_TYPES];
-// The compiler's parameters a plan does not write as parameters: a name and its options are in the key, a spot
-// takes its building by "building" or "hash", and a fence is an object of its own.
-const NOT_PARAMETERS = ["NAME", "OPTION", "GROUP", "PLAN", "FENCE"];
+// The compiler's parameters a plan does not write as parameters: a name and its options are in the key, and a fence
+// is an object of its own.
+const NOT_PARAMETERS = ["NAME", "OPTION", "GROUP", "FENCE"];
 
 test("the main specification is the language and the guide, and stays within its budget", () => {
   assert.equal(PLANDL_MAIN, `${PLANDL_SPEC}\n${PLANDL_GUIDE}`);
@@ -64,8 +64,8 @@ test("the main specification and the core's text name nothing that only an add-o
 
 test("every command, parameter, type and warning of the language is explained in the main specification or an add-on", () => {
   const furniture = lower(except(FURNITURE_TYPES, ADDON_FURNITURE));
-  for (const kind of except(COMMANDS, [...ADDON_KINDS, "BUILDING"])) assert.ok(hasKind(PLANDL_SPEC, kind) || furniture.includes(kind.toLowerCase()), `the language lacks "${kind.toLowerCase()}"`);
-  assert.ok(hasKind(PLANDL_SPEC, "BUILDING"));
+  for (const kind of except(COMMANDS, ADDON_KINDS)) assert.ok(hasKind(PLANDL_SPEC, kind) || furniture.includes(kind.toLowerCase()), `the language lacks "${kind.toLowerCase()}"`);
+  assert.ok(hasKind(PLANDL_SPEC, "PLAN"));
   for (const name of except(parameterNames(), [...ADDON_PARAMETERS, ...NOT_PARAMETERS])) assert.ok(hasWord(PLANDL_MAIN, name), `the main specification lacks "${name.toLowerCase()}"`);
   for (const type of [...except(DOOR_TYPES, ADDON_DOOR_TYPES), ...TOILET_TYPES, ...BIDET_TYPES]) assert.ok(hasWord(PLANDL_SPEC, type) || PLANDL_SPEC.includes(`|${type.toLowerCase()}`) || PLANDL_SPEC.includes(`${type.toLowerCase()}|`), `the language lacks "${type.toLowerCase()}"`);
   for (const type of FENCE_TYPES) assert.ok(hasWord(PLANDL_ADDONS, type));
@@ -130,8 +130,8 @@ function diagnosticsOf(source) {
 
 /** A form of the notation, such as {"version":"1.0","plot:<name>":{plot},...}, rather than an example. */
 const isForm = (snippet) => /<[a-z]+>/.test(snippet);
-/** A patch printed from the first column: {"building:House":{...}}. */
-const isPatch = (snippet) => /^\{"building:/.test(snippet);
+/** A patch printed from the first column: {"plan:House":{...}}. */
+const isPatch = (snippet) => /^\{"plan:/.test(snippet);
 
 test("every example in the main specification checks with no warnings in a plan that has its rooms", () => {
   const snippets = snippetsOf(PLANDL_MAIN).filter((snippet) => !isForm(snippet) && !isPatch(snippet));
@@ -149,11 +149,11 @@ test("the main specification's patch applies to the core's example and gives a p
   const { source, changes, diagnostics } = applyPatch(CORE_EXAMPLE, patches[0]);
   assert.deepEqual(diagnostics, []);
   assert.deepEqual(changes.map(({ change, pointer, fields }) => `${change} ${pointer}${fields ? ` (${fields.join(", ")})` : ""}`).sort(), [
-    "added /building:House/room:Bath/window:1",
-    "added /building:House/room:Living/armchair:1",
-    "added /building:House/room:Living/armchair:2",
-    "changed /building:House/door:Hall-Bath (width)",
-    "removed /building:House/room:Living/sofa:1"
+    "added /plan:House/room:Bath/window",
+    "added /plan:House/room:Living/armchair:1",
+    "added /plan:House/room:Living/armchair:2",
+    "changed /plan:House/door:Hall-Bath (width)",
+    "removed /plan:House/room:Living/sofa"
   ]);
   assert.deepEqual(diagnosticsOf(source).filter((line) => line.startsWith("error")), []);
 });
@@ -165,17 +165,20 @@ test("every example in the add-ons checks with no errors", () => {
     const first = snippet.split("\n")[0];
     assert.ok(ADDON_SNIPPETS[first], `write a plan for the example ${first} in fixtures-main-snippets.mjs`);
     for (const plan of [ADDON_SNIPPETS[first](membersOf(snippet))].flat()) {
-      // A spot that takes its building by "hash" is looked up by the CLI, from the plot's folder or plandl.com.
+      // A building that takes its plan by "hash" is looked up by the CLI, from the plot's folder or plandl.com.
       const errors = diagnosticsOf(formatPlan(plan)).filter((line) => line.startsWith("error") && !line.startsWith("error PLAN_NOT_FOUND"));
       assert.deepEqual(errors, [], first);
     }
   }
 });
 
-/** The objects written inline in a text, "kind:name":{...}, each with its kind. */
+const BARE_KINDS = new Set(lower(COMMANDS).filter((kind) => !["grid", "default", "version"].includes(kind)));
+/** The objects written inline in a text, "kind:name":{...} or bare, "bed":{...}, each with its kind. */
 function fragmentsOf(text) {
   const fragments = [];
-  for (const match of text.matchAll(/"([a-z_]+):[^"\s]*":\{/g)) {
+  // "kind:name":{...}, or a bare key, "bed":{...}: a key of a kind, not a parameter that holds an object ("inferred").
+  for (const match of text.matchAll(/"([a-z_]+)(:[^"\s]*)?":\{/g)) {
+    if (match[2] === undefined && !BARE_KINDS.has(match[1])) continue;
     let depth = 0;
     let quoted = false;
     let end = match.index + match[0].length - 1;
@@ -194,7 +197,7 @@ function fragmentsOf(text) {
 }
 
 test("every object the texts write inline is JSON, of a kind the language has", () => {
-  const kinds = new Set([...lower(COMMANDS), "spot"]);
+  const kinds = new Set([...lower(COMMANDS), "plan"]);
   let count = 0;
   for (const text of [PLANDL_MAIN, PLANDL_ADDONS, PLANDL_CORE]) {
     for (const [kind, fragment] of fragmentsOf(text)) {
