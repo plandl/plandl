@@ -1,6 +1,6 @@
 # @plandl/core
 
-The [PlanDL](https://plandl.org) floor-plan language: parse a plan, check it and resolve it into storeys, rooms, walls, doors, windows, furniture and roofs. No dependencies, no DOM, no Node APIs: it runs in Node 20+, browsers, workers and edge runtimes.
+[PlanDL](https://plandl.org) is an LLM-first language for floor plans, written as JSON. This package is its compiler: parse a plan, check it and resolve it into storeys, rooms, walls, doors, windows, furniture and roofs. No dependencies, no DOM, no Node APIs: it runs in Node 20+, browsers, workers and edge runtimes.
 
 ```sh
 npm install @plandl/core
