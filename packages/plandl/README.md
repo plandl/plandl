@@ -20,21 +20,29 @@ No install needed (Node.js 18 or newer):
 ```sh
 npx plandl spec                    # the core for an agent's prompt, ending with an index of sections
 npx plandl spec clearances         # one section; spec --main prints the main specification, --all the checks and add-ons too
-npx plandl check house.plandl      # errors, warnings, and a room table
-npx plandl png house.plandl        # writes house.png
+npx plandl check house.plandl.json # errors, warnings, and a room table
+npx plandl png house.plandl.json   # writes house.png
 ```
 
-A plan:
+A plan is JSON, in a `.plandl.json` file, with every length a number of millimetres:
 
-```text
-VERSION 1.0
-GRID LINES_X=[1.6m,9m] LINES_Y=[4m]
-ROOM NAME=Hall TYPE=CIRCULATION X=[0,1] Y=[0,1]
-ROOM NAME=Bedroom TYPE=BEDROOM X=[1,2] Y=[0,1]
-DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=900mm AT=CENTER
-DOOR BETWEEN=[Hall,Bedroom] WIDTH=800mm
-WINDOW WALL=Bedroom_RIGHT OFFSET=1m WIDTH=1.8m
-BED WALL=Bedroom_TOP OFFSET=3m PADDING=50mm WIDTH=1.6m
+```json
+{
+  "version":"1.0",
+  "plan:House":{
+    "grid":{"lines_x":[1600,9000],"lines_y":[4000]},
+    "room:Hall":{"type":"circulation","x":[0,1],"y":[0,1]},
+    "room:Bedroom":{
+      "type":"bedroom",
+      "x":[1,2],
+      "y":[0,1],
+      "window":{"wall":"right","offset":1000,"width":1800},
+      "bed":{"wall":"top","offset":3000,"padding":50,"width":1600}
+    },
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":900,"at":"center"},
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800}
+  }
+}
 ```
 
 ## Commands
@@ -45,12 +53,13 @@ BED WALL=Bedroom_TOP OFFSET=3m PADDING=50mm WIDTH=1.6m
 | `plandl png <file> [-o file.png] [--width px \| --scale n]` | Render a PNG (1600px wide by default) beside the plan. |
 | `plandl compile <file> [-o file.svg]` | Render deterministic SVG. |
 | `plandl publish <file> [--force] [--json] [--option name]` | Store the plan on [plandl.com](https://plandl.com) and print its editor link. Anyone with the link can read it. Plans with errors are refused unless `--force`. |
-| `plandl infer <file> [--write]` | Write computed sizes, areas and access back into the source. |
+| `plandl infer <file> [--write]` | Write computed sizes, areas and access into each object's `"inferred"`. |
 | `plandl orient <file> --rotate 90 [--mirror]` | Turn or mirror the source. |
-| `plandl apply <file> <changes> [--write \| -o file] [--force]` | Apply a changeset, `DELETE`, `REPLACE` and `APPEND` lines that change the plan without writing it again, and print the changed plan, or write it. A changed plan with errors is not written unless `--force`. |
+| `plandl apply <file> <patch> [--write \| -o file] [--force]` | Apply a JSON Merge Patch (RFC 7386), the part of the plan that changes, where `null` deletes; print the changed plan, or write it, and list what was added, changed and removed. A changed plan with errors is not written unless `--force`. |
 | `plandl describe <file>` | Print the resolved plan as JSON. |
-| `plandl hash <file>...` | Print each plan's hash (its plandl.com id), for `PLAN HASH=...` in a site plan that places other plans. |
-| `plandl spec [<section>] [--main \| --addons \| --all]`, `guide` | The core of the specification (syntax, every line, essentials, an example, the workflow) and an index of sections; one section by its id; `--main` the main specification (the whole language and guide of an ordinary home); `--addons` the index of the add-ons (roofs, gardens, garages, pools, sites, options), printed whole with `--all`; `--all` alone everything. `guide` lists the guide's sections, `guide --all` prints it whole. |
+| `plandl hash <file>...` | Print each plan's hash (its plandl.com id), for the `"hash"` of a plot's building. |
+| `plandl schema` | Print the JSON Schema of a plan. |
+| `plandl spec [<section>] [--main \| --addons \| --all]`, `guide` | The core of the specification (syntax, every kind of object, essentials, an example, the workflow) and an index of sections; one section by its id; `--main` the main specification (the whole language and guide of an ordinary home); `--addons` the index of the add-ons (roofs, garages, pools, plots and buildings, options), printed whole with `--all`; `--all` alone everything. `guide` lists the guide's sections, `guide --all` prints it whole. |
 | `plandl defaults`, `version` | Default wall thicknesses, versions. |
 
 `png` and `compile` take `--grid` (the grid with the distances between its lines; `--grid-labels numbers` numbers
@@ -59,18 +68,18 @@ them instead), `--clearances`, `--no-labels`, `--storey <name>`, `--rotate 90|18
 warnings with the same numbers. Plans are written in metric; `--units us` labels the drawing in ft² and feet and
 inches.
 
-`--changes <file>` (`-` for stdin), on every command that reads a plan, applies a changeset to it first and leaves the
-file as it is, so a change can be checked and drawn before `apply --write` keeps it:
+`--changes <file>` (`-` for stdin), on every command that reads a plan, applies a JSON Merge Patch to it first and leaves
+the file as it is, so a change can be checked and drawn before `apply --write` keeps it:
 
 ```sh
-printf 'DELETE SOFA IN=Living\n' | npx plandl check house.plandl --changes -
+echo '{"plan:House":{"room:Bedroom":{"bed":{"width":1400}}}}' | npx plandl check house.plandl.json --changes -
 ```
 
-On a plan with options (`OPTION=` on its lines), `check` covers the defaults and each option; `--option name` (and
+On a plan with options (keys that end in `:group:option`), `check` covers the defaults and each option; `--option name` (and
 `--no-option name`) reads it with one selection on `check`, `compile`, `png` and `describe`. `publish` stores and
 checks every option, and with `--option` prints links that open the plan with those picked.
 
-Diagnostics read `file:line:column: error|warning CODE message`, in source order. Exit codes: `0` success
+Diagnostics read `file:line:column: error|warning|advice CODE at <JSON Pointer>: message`, in source order. Exit codes: `0` success
 (for `check`, a valid plan; with `--strict`, also no warnings), `1` the plan has errors (or warnings under
 `--strict`, or a plan `publish` could not store), `2` bad arguments or a file that cannot be read.
 
@@ -83,7 +92,7 @@ on their own:
 npx skills add plandl/plandl
 ```
 
-An agent changes a plan it has written with a changeset rather than the whole plan again (`npx plandl spec changes`).
+An agent changes a plan it has written with a JSON Merge Patch rather than the whole plan again (`npx plandl spec changes`).
 
 ## PNG rendering
 
