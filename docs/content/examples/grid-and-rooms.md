@@ -1,7 +1,7 @@
 ---
 title: Grid and rooms
 seoTitle: "Grid and rooms: laying out a PlanDL floor plan"
-description: "PlanDL's grid: lines written absolute, +x or -x, a named line added later, rooms as rectangles of cells, room types and labels, and the walls."
+description: "PlanDL's grid: lines in millimetres from line 0, a named line added later as an offset, rooms as rectangles of cells, room types and labels, and the walls."
 weight: 3
 images: ["/og/examples/grid-and-rooms.png"]
 imageAlt: "PlanDL plan on a numbered grid: a bedroom, a hall, a study, a box room and a linen cupboard along the bottom, and a living room across the whole top row"
