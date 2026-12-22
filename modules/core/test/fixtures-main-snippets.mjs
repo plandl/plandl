@@ -74,6 +74,7 @@ export const MAIN_SNIPPETS = {
     ...members
   }),
   '"window":{"wall":"bottom","offset":400,"width":2400,"tall":"ceiling"},': (members) => plan(room("Hall", 4000, 3000, members)),
+  '"armchair":{"wall":"left","offset":300,"padding":300,"width":850,"rotate":15}': (members) => plan(room("Living", 5000, 4000, { "door:1": door("bottom", 2200, 900), ...members })),
   '"table":{"wall":"top","offset":1200,"width":1200,"chairs":["front","start","end"]}': (members) => plan(into(kitchen, "room:Kitchen", members)),
   '"table":{"wall":"bottom","offset":1700,"width":900,"shape":"round","chairs":["front","start","end"]}': (members) => plan(room("Nook", 5000, 4000, { "door:1": door("top", 200, 900), ...members })),
   '"sofa":{"wall":"top","offset":1000,"width":2200},': (members) => plan(room("Living", 5000, 4000, { "door:1": door("bottom", 200, 900), ...members })),

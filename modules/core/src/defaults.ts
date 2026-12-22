@@ -290,6 +290,32 @@ export const KITCHEN_CLEARANCE = 1000;
  * and a person needs about 400mm more to stand at them and take one down.
  */
 export const HOOKS_CLEARANCE = 700;
+/**
+ * Furniture that takes no ROTATE, and why: "a mirror hangs on its wall". Every other kind stands loose on the floor and
+ * may be turned to any angle.
+ */
+export const FIXED_FURNITURE: Readonly<Partial<Record<FurnitureType, string>>> = Object.freeze({
+  WALL_CABINET: "hangs on its wall",
+  HOOD: "hangs on its wall",
+  MIRROR: "hangs on its wall",
+  HOOKS: "hangs on its wall",
+  SINK: "is piped to its wall",
+  TOILET: "is piped to its wall",
+  BIDET: "is piped to its wall",
+  SHOWER: "is piped to its wall",
+  BATHTUB: "is piped to its wall",
+  WASHER: "is piped to its wall",
+  DISHWASHER: "is piped to its wall",
+  FRIDGE: "stands square in its row of kitchen units",
+  OVEN: "stands square in its row of kitchen units",
+  COOKTOP: "stands square in its row of kitchen units",
+  HEATER: "is fixed by its wall",
+  FIREPLACE: "is fixed by its wall, where its flue runs",
+  POOL: "is dug square to its wall",
+  CAR: "parks nose to its wall",
+  TREE: "is round, so turning it changes nothing",
+  BUSH: "is round, so turning it changes nothing"
+});
 /** Seats that may stand under HOOKS, in their clearance: a bench under a row of coat hooks is the usual hall layout. */
 export const UNDER_HOOKS: readonly FurnitureType[] = ["SHOE_BENCH", "BENCH"];
 /**

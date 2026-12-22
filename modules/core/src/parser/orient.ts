@@ -270,6 +270,8 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       if (total === undefined) return false;
       line.set("WALL", formatString(`${room}_${mapSide(item.side, steps)}`));
       line.set("OFFSET", mm(flip ? total - item.offset - item.width : item.offset));
+      // A mirror turns every angle the other way; a quarter turn of the plan carries a turned piece with it.
+      if (mirror && item.rotate) line.set("ROTATE", String(360 - item.rotate));
       if (flip) {
         // Ends named by NIGHTSTANDS, a sofa's CORNER or CHAISE, a shaped SHOWER (QUADRANT, PENTAGON, CORNER, WALK_IN)
         // or a corner BATHTUB, and a POOL's STEPS.

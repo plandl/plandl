@@ -46,7 +46,8 @@ import { COLUMN_SIZE, columnOutline } from "./column.js";
 import { boxIn, insetFacing, worktopUnit } from "./worktop.js";
 import type { WorktopInset } from "./worktop.js";
 import type { LocalPoint } from "./shower.js";
-import { analyzePlan } from "./analyze.js";
+import { analyzePlan, attachedParts } from "./analyze.js";
+import { turnFootprint, turnVector, wallAxes } from "./turn.js";
 import { slideRoom, slidesInFrame } from "./sliding.js";
 import { setDoorsInWindows } from "./glazing.js";
 import { OUTSIDE } from "./types.js";
@@ -94,6 +95,7 @@ import { carportFrame } from "./carport.js";
 import { outlines } from "./outline.js";
 import { diagonalEnds, halfLegs, halfTriangle, isDiagonal, leftAtEnd as leftAtEndOf, openingInward, otherHalf } from "./half.js";
 import { overlapArea } from "./analyze.js";
+import { area as polygonArea } from "./polygons.js";
 import { recordOuterBounds } from "./compose.js";
 import { resolvePlot } from "./plot.js";
 import type { ResolveOptions } from "./compose.js";
@@ -222,6 +224,13 @@ function edgeRectangle(a: Point, b: Point, out: Point, depth: number): Point[] {
   return [a, b, { x: b.x + out.x * depth, y: b.y + out.y * depth }, { x: a.x + out.x * depth, y: a.y + out.y * depth }];
 }
 
+/** The free wall beside each end of a piece; for a turned one, the free floor at its ends and its back. */
+interface FreeWall {
+  start: number;
+  end: number;
+  back?: number;
+}
+
 /**
  * The clear floor a piece of furniture needs, from its footprint: depth deep, or for a TABLE `depth` on the sides
  * with chairs and the rule's walkway on the others, unless `override` (CLEARANCE=length) sets every side.
@@ -236,7 +245,7 @@ function furnitureClearance(
   furniture: ResolvedFurniture,
   depth: number,
   override: number | undefined,
-  room: { start: number; end: number }
+  room: FreeWall
 ): ResolvedClearance[] {
   const rule = clearanceRule(furniture);
   const [origin, alongEnd, , inwardEnd] = furniture.footprint as [Point, Point, Point, Point];
@@ -247,7 +256,7 @@ function furnitureClearance(
   const { width, depth: itemDepth } = furniture;
   // How deep each side is, 0 where it has none.
   const chairs = furniture.chairs;
-  const gap: Record<FurnitureFace, number> = { FRONT: Infinity, BACK: furniture.padding, START: room.start, END: room.end };
+  const gap: Record<FurnitureFace, number> = { FRONT: Infinity, BACK: room.back ?? furniture.padding, START: room.start, END: room.end };
   const sideDepth = (face: FurnitureFace): number => {
     // An island's stools: their side keeps room to sit and to walk past behind the sitters.
     if (furniture.stools?.side === face) return override ?? ISLAND_SEATING_CLEARANCE;
@@ -308,7 +317,7 @@ function furnitureClearance(
   return result;
 }
 
-interface SingleBed { bed: ResolvedFurniture; depth: number; override: number | undefined; room: { start: number; end: number } }
+interface SingleBed { bed: ResolvedFurniture; depth: number; override: number | undefined; room: FreeWall }
 
 /**
  * A single bed is got into from one side: where furniture stands on the side with more free wall and the other side is
@@ -1380,6 +1389,82 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     return undefined;
   };
 
+  /** The floor of a compound space as convex pieces that do not overlap. */
+  const floorPieces = (compound: string): Point[][] => [
+    ...compoundFloor(compound).map(({ minX, minY, maxX, maxY }) => [{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }]),
+    ...spaces.filter((space) => space.half && space.compound === compound).map((space) => halfFloor(space).floor)
+  ];
+  /** Whether a convex shape lies wholly on some floor: all but 1 mm² of it. */
+  const onFloor = (shape: Point[], floor: readonly Point[][]): boolean =>
+    polygonArea(shape) - floor.reduce((sum, piece) => sum + overlapArea(shape, piece), 0) <= 1;
+
+  /** How much floor is free at the ends and the back of a turned piece, before a wall cuts any of it off: up to 3m, to 10mm. */
+  const floorRound = (item: ResolvedFurniture, compound: string): FreeWall => {
+    const floor = floorPieces(compound);
+    const [a, b, , d] = item.footprint as [Point, Point, Point, Point];
+    const c = item.footprint[2]!;
+    const free = (from: Point, to: Point, out: Point, length: number): number => {
+      let deep = 0;
+      while (deep < 3000 && onFloor(edgeRectangle(from, to, { x: out.x / length, y: out.y / length }, deep + 10), floor)) deep += 10;
+      return deep;
+    };
+    return {
+      start: free(a, d, { x: a.x - b.x, y: a.y - b.y }, item.width),
+      end: free(b, c, { x: b.x - a.x, y: b.y - a.y }, item.width),
+      back: free(a, b, { x: a.x - d.x, y: a.y - d.y }, item.depth)
+    };
+  };
+
+  /**
+   * A turned piece whose corners swing out past its room's floor, into a wall: an error, with the OFFSET and PADDING
+   * that hold it once turned. First those that keep it clear of the walls it is placed from, then the shortest move
+   * along its wall or out from it.
+   */
+  const reportTurned = (item: ResolvedFurniture, segment: WallSegment, definition: FurnitureDefinition): void => {
+    const floor = floorPieces(segment.room.compound);
+    const parts = [item.outline ?? item.footprint, ...attachedParts(item)];
+    const { along, inward } = wallAxes(item);
+    const stands = (by: number, out: number): boolean => item.offset + by >= 0 && item.padding + out >= 0
+      && parts.every((part) => onFloor(part.map((point) => ({ x: point.x + along.x * by + inward.x * out, y: point.y + along.y * by + inward.y * out })), floor));
+    if (stands(0, 0)) return;
+    const horizontal = item.side === "BOTTOM" || item.side === "TOP";
+    const points = parts.flat();
+    const alongs = points.map((point) => horizontal ? point.x : point.y);
+    const outs = points.map((point) => ((horizontal ? point.y : point.x) - segment.fixed) * (horizontal ? inward.y : inward.x));
+    const [low, high, near, far] = [Math.min(...alongs), Math.max(...alongs), Math.min(...outs), Math.max(...outs)];
+    // To a round 10mm in the direction of the move.
+    const step = (from: number, by: number): number => Math.abs(by) < 0.1 ? 0 : (by > 0 ? Math.ceil((from + by) / 10 - 1e-3) : Math.floor((from + by) / 10 + 1e-3)) * 10 - from;
+    const into = (least: number, most: number): number => least > 0 ? least : Math.min(0, most);
+    const moves: Array<[by: number, out: number]> = [];
+    // Off its own wall first; and off the wall across from it, where that is as near as this stretch of floor is deep.
+    for (const most of [Infinity, segment.availableDepth - far]) {
+      const clear: [number, number] = [step(item.offset, into(segment.start - low, segment.end - high)), step(item.padding, into(-near, most))];
+      if (moves.length === 0 && stands(...clear)) moves.push(clear);
+    }
+    for (const [x, y] of [[0, 1], [1, 0], [-1, 0], [0, -1]] as const) {
+      if (moves.length > 0) break;
+      for (let by = 10; by <= 3000; by += 10) {
+        const move: [number, number] = [x === 0 ? 0 : step(item.offset, x * by), y === 0 ? 0 : step(item.padding, y * by)];
+        if (!stands(...move)) continue;
+        moves.push(move);
+        break;
+      }
+    }
+    const move = moves[0];
+    const compound = segment.room.compound;
+    const fix = move
+      ? `Write ${[...(move[0] !== 0 ? [`OFFSET=${mmText(item.offset + move[0])}`] : []), ...(move[1] !== 0 ? [`PADDING=${mmText(item.padding + move[1])}`] : [])].join(" ")}.`
+      : `There is no room for it near there: turn it less, make it smaller, or stand it elsewhere in ${compound}.`;
+    report(diagnostics, "FURNITURE_OUTSIDE_ROOM", `${item.type} on ${item.wall} does not fit once turned: with ROTATE=${item.rotate} about its middle it reaches ${mmText(Math.ceil(high - low))} along that wall and ${mmText(Math.ceil(far - near))} out from it, and its corners stand past the floor of ${compound}. ${fix}`, definition.location);
+  };
+
+  /** The largest OFFSET, to 10mm, at which a piece turned on a wall `along` long keeps its corners off the next one. */
+  const swungWithin = (along: number, width: number, depth: number, rotate: number): number => {
+    const { x, y } = turnVector({ x: 1, y: 0 }, rotate);
+    const swing = Math.max(0, (Math.abs(x) * width + Math.abs(y) * depth - width) / 2);
+    return Math.max(0, Math.floor((along - width - swing) / 10) * 10);
+  };
+
   for (const definition of document.definitions) {
     if (definition.kind !== "furniture") continue;
     const diagonal = spaceByName.get(definition.wall.replace(/_DIAGONAL$/, ""));
@@ -1426,8 +1511,6 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     // Nightstands stand on the wall beside the bed, so the wall must hold them too.
     const nightstands: FurnitureEnd[] = definition.nightstands === "BOTH" ? ["START", "END"] : definition.nightstands ? [definition.nightstands] : [];
-    const before = nightstands.includes("START") ? NIGHTSTAND_WIDTH : 0;
-    const after = nightstands.includes("END") ? NIGHTSTAND_WIDTH : 0;
     let wing: ResolvedFurniture["wing"];
     if (definition.wing) {
       const reach = definition.reach
@@ -1444,10 +1527,14 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       wing = { ...definition.wing, reach };
     }
     const segments = segmentsFor(descendants(roomName), side);
+    const { rotate } = definition;
+    // Turned, a bed takes its nightstands with it off the wall: only the bed is placed along it.
+    const before = !rotate && nightstands.includes("START") ? NIGHTSTAND_WIDTH : 0;
+    const after = !rotate && nightstands.includes("END") ? NIGHTSTAND_WIDTH : 0;
     const fitted = placeOnWall(segments, offset - before, width + before + after);
     const placed = fitted ?? runOnFromWall(segments, offset - before);
     if (!placed) {
-      const what = nightstands.length > 0 ? `${definition.furnitureType} with its nightstands` : definition.furnitureType;
+      const what = before + after > 0 ? `${definition.furnitureType} with its nightstands` : definition.furnitureType;
       const room = [before ? `${NIGHTSTAND_WIDTH}mm before OFFSET` : "", after ? `${NIGHTSTAND_WIDTH}mm after the bed` : ""].filter(Boolean).join(" and ");
       const hint = room ? ` The nightstands need ${room} on the same wall.` : "";
       // The numbers that make it fit: on a plain wall its length, and the WIDTH or OFFSET it leaves room for; on a
@@ -1458,14 +1545,15 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         const along = lengths[0]!;
         fix = width + before + after > along + EPSILON
           ? ` ${definition.wall} is ${mmText(along)} long: make WIDTH at most ${mmText(Math.max(0, along - before - after))}${before ? ` with OFFSET ${mmText(before)}` : " with OFFSET 0"}.`
-          : ` ${definition.wall} is ${mmText(along)} long: make OFFSET at most ${mmText(along - width - after)}.`;
+          : ` ${definition.wall} is ${mmText(along)} long: make OFFSET at most ${mmText(rotate ? swungWithin(along, width, depth, rotate) : along - width - after)}${rotate ? `, its corners swinging out with ROTATE=${rotate}` : ""}.`;
       } else if (lengths.length > 1) fix = ` ${definition.wall} runs in stretches ${lengths.map(mmText).join(", ")} long, and a piece stands on one of them.`;
       report(diagnostics, "FURNITURE_OUTSIDE_WALL", `${what} does not fit on ${definition.wall} at OFFSET ${definition.offset.raw}.${fix}${hint}`, definition.location);
       continue;
     }
     const { segment } = placed;
     const reach = padding + Math.max(depth, wing?.reach ?? 0);
-    if (!fitted || reach > segment.availableDepth + EPSILON) {
+    // A turned piece is checked where it stands once turned, below.
+    if (!rotate && (!fitted || reach > segment.availableDepth + EPSILON)) {
       // Past its own member, a piece may still stand in the rest of a compound space: a sofa hung on the far wall
       // of an open kitchen, standing in the living room it faces, or one that runs on past where its wall steps
       // back, across the opening into the kitchen.
@@ -1533,6 +1621,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       const near = segment.fixed - padding;
       footprint = [{ x: near, y: alongStart }, { x: near, y: alongEnd }, { x: near - depth, y: alongEnd }, { x: near - depth, y: alongStart }];
     }
+    if (rotate) footprint = turnFootprint(footprint, rotate);
     const resolved: ResolvedFurniture = {
       type: definition.furnitureType,
       wall: definition.wall,
@@ -1542,6 +1631,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       padding,
       width,
       depth,
+      ...(rotate ? { rotate } : {}),
       footprint,
       clearance: [],
       ...(nightstands.length > 0 ? { nightstands } : {}),
@@ -1574,6 +1664,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     // the end of the furthest stretch it reaches.
     const reached = fitted ? segment : segments.filter((other) => other.start < alongEnd - EPSILON).reduce((far, other) => other.end > far.end ? other : far, segment);
     const wallLength = reached.end - segment.start;
+    const freeWall: FreeWall = rotate ? floorRound(resolved, segment.room.compound) : { start: localOffset, end: wallLength - localOffset - width };
     if (definition.fireplace?.type === "CORNER") {
       // A corner fireplace: its front across the corner, and its hearth's clearance square in front of that.
       const geometry = cornerFireplace(width, depth, definition.fireplace.at);
@@ -1615,9 +1706,10 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
           y: origin.y + (alongEnd.y - origin.y) * a / width + (inwardEnd.y - origin.y) * d / depth
         }));
       }
-      resolved.clearance = override === 0 ? [] : furnitureClearance(resolved, standardClearance, override, { start: localOffset, end: wallLength - localOffset - width });
+      resolved.clearance = override === 0 ? [] : furnitureClearance(resolved, standardClearance, override, freeWall);
     }
-    if (resolved.type === "BED" && width < DOUBLE_BED_WIDTH - EPSILON && override !== 0) singles.push({ bed: resolved, depth: standardClearance, override, room: { start: localOffset, end: wallLength - localOffset - width } });
+    if (resolved.type === "BED" && width < DOUBLE_BED_WIDTH - EPSILON && override !== 0) singles.push({ bed: resolved, depth: standardClearance, override, room: freeWall });
+    if (rotate) reportTurned(resolved, segment, definition);
     plan.furniture.push(resolved);
   }
   singleBedSides(plan.furniture, singles);

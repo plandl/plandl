@@ -77,11 +77,14 @@ export function boxIn(unit: ResolvedFurniture, item: ResolvedFurniture): LocalBo
   return { a0: Math.min(...local.map((p) => p.a)), d0: Math.min(...local.map((p) => p.d)), a1: Math.max(...local.map((p) => p.a)), d1: Math.max(...local.map((p) => p.d)) };
 }
 
-/** The unit whose worktop holds this SINK or COOKTOP: the CABINET or ISLAND on its wall's side that it lies wholly in. */
+/**
+ * The unit whose worktop holds this SINK or COOKTOP: the CABINET or ISLAND on its wall's side that it lies wholly in. A
+ * turned one holds none, as a sink or cooktop does not turn with it.
+ */
 export function worktopUnit(item: ResolvedFurniture, furniture: readonly ResolvedFurniture[]): ResolvedFurniture | undefined {
   if (!WORKTOP_INSETS.includes(item.type)) return undefined;
   return furniture.find((unit) => {
-    if (!WORKTOP_UNITS.includes(unit.type) || unit.side !== item.side || (unit.storey ?? "") !== (item.storey ?? "")) return false;
+    if (!WORKTOP_UNITS.includes(unit.type) || unit.side !== item.side || unit.rotate || (unit.storey ?? "") !== (item.storey ?? "")) return false;
     const box = boxIn(unit, item);
     return box.a0 >= -1 && box.d0 >= -1 && box.a1 <= unit.width + 1 && box.d1 <= unit.depth + 1;
   });
