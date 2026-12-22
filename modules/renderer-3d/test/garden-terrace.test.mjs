@@ -31,8 +31,8 @@ test("a garden terrace's ground is lawn at the paving's height, green to its edg
 });
 
 test("the plants grow from the courtyard's ground at their kinds' heights", () => {
-  const crown = scene.solids.find((solid) => solid.id.startsWith("furniture@") && solid.top === TREE_FORMS.BIRCH.height);
-  assert.ok(crown, "a birch, its height above the ground");
+  const crown = scene.solids.find((solid) => solid.id.startsWith("furniture@") && solid.top === TREE_FORMS.FRUIT.height);
+  assert.ok(crown, "a fruit tree, its height above the ground");
   assert.equal(scene.solids.find((solid) => solid.id === `${crown.id}:trunk`).bottom, 0);
 });
 
@@ -62,6 +62,6 @@ test("on a plot the courtyard keeps its grass, its open sky and its plants, turn
     const points = lawn.flatMap((solid) => solid.footprint);
     const middle = { x: (Math.min(...points.map((p) => p.x)) + Math.max(...points.map((p) => p.x))) / 2, y: (Math.min(...points.map((p) => p.y)) + Math.max(...points.map((p) => p.y))) / 2 };
     assert.equal(underCover(covers(model), middle.x / 1000, middle.y / 1000, 0), false, JSON.stringify(building));
-    assert.ok(model.solids.some((solid) => solid.id.startsWith("House/furniture@") && solid.top === TREE_FORMS.BIRCH.height));
+    assert.ok(model.solids.some((solid) => solid.id.startsWith("House/furniture@") && solid.top === TREE_FORMS.FRUIT.height));
   }
 });
