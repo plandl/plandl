@@ -54,8 +54,11 @@ export function keyFor(kind: string, name: string | number, options: readonly st
 }
 /** The key of a kind's object with a name, whatever its options. */
 export const findKey = (container: JsonObject, kind: string, name: string): string | undefined => Object.keys(container).find((key) => kindOf(key) === kind && nameOf(key) === name);
-/** A part of an object, rather than one of its parameters: "room:Hall". */
-export const isChild = (key: string): boolean => key.includes(":") || isBare(key);
+/**
+ * A part of an object, rather than one of its parameters: "room:Hall". A bare key is a part when it holds an object: a
+ * plot's "flowers":{...} is a flower bed, a table's "flowers":true a parameter.
+ */
+export const isChild = (key: string, value: unknown): boolean => key.includes(":") || (isBare(key) && isObject(value));
 /** A JSON Pointer (RFC 6901) to the keys. */
 export const pointer = (...keys: Array<string | number>): string => keys.map((key) => `/${String(key).replace(/~/g, "~0").replace(/\//g, "~1")}`).join("");
 /** The value a JSON Pointer names. */

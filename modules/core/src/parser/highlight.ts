@@ -13,7 +13,7 @@
  *
  * The classes are Chroma's short names, as Hugo gives highlighted code, styled in docs/static/css/site.css.
  */
-import { BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, FENCE_TYPES, FURNITURE_TYPES, HALF_CORNERS, ROOF_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES, TERRACE_TYPES, TOILET_TYPES, TREE_TYPES } from "../types.js";
+import { BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, FENCE_TYPES, FURNITURE_TYPES, HALF_CORNERS, POTTED_PLANT_TYPES, ROOF_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES, TERRACE_TYPES, TOILET_TYPES, TREE_TYPES } from "../types.js";
 import { COMMANDS, VALUE_WORDS } from "./parser.js";
 import { BARE } from "../json/keys.js";
 
@@ -69,7 +69,7 @@ const SIDES = ["top_left", "top_right", "bottom_left", "bottom_right", "top", "b
 const FURNITURE_KINDS = lower(FURNITURE_TYPES);
 const STRUCTURE_KINDS = [...new Set([...lower(COMMANDS).filter((kind) => !FURNITURE_KINDS.includes(kind)), "plan", "plot", "building", "storey", "group", "gridline"])];
 const CONSTANTS = lower([
-  ...new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...TERRACE_TYPES, ...DOOR_TYPES, ...FENCE_TYPES, ...ROOF_TYPES, ...HALF_CORNERS, ...BIDET_TYPES, ...SHOWER_SHAPES, ...TABLE_SHAPES, ...TABLE_TYPES, ...DESK_TYPES, ...TREE_TYPES, ...BUSH_TYPES, ...TOILET_TYPES, ...BEYOND_TYPES])
+  ...new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...TERRACE_TYPES, ...DOOR_TYPES, ...FENCE_TYPES, ...ROOF_TYPES, ...HALF_CORNERS, ...BIDET_TYPES, ...SHOWER_SHAPES, ...TABLE_SHAPES, ...TABLE_TYPES, ...DESK_TYPES, ...TREE_TYPES, ...BUSH_TYPES, ...POTTED_PLANT_TYPES, ...TOILET_TYPES, ...BEYOND_TYPES])
 ]).filter((word) => word !== "true" && word !== "false");
 
 /** Longest first, so a word is never cut short by another it starts with. */
@@ -90,6 +90,8 @@ const ALTERNATIVES: Array<[string, PlandlTokenKind[]]> = [
   [`("note"[ \\t]*:[ \\t]*"${INSIDE}*"?)`, ["comment"]],
   // A key of a part: "room:Living", "sofa:1", "bed:1:Bedroom:Kid" with the group:option pairs it is in the plan for.
   [`(")(?:(${either(STRUCTURE_KINDS)})|(${either(FURNITURE_KINDS)}))(:)(${PART}*)((?::${PART}*)*)(")([ \\t]*)(:)`, ["punctuation", "keyword", "furniture", "punctuation", "name", "option", "punctuation", "text", "punctuation"]],
+  // "flowers":true is a table's parameter; "flowers":{...} below is a plot's flower bed.
+  ['("flowers")([ \\t]*)(:)([ \\t]*)(true|false)', ["attribute", "text", "punctuation", "text", "constant"]],
   // A part keyed bare, the only one of its kind in its object: "bed", "window".
   [`(")(?:(${either(BARE_STRUCTURE)})|(${either(BARE_FURNITURE)}))(")([ \\t]*)(:)`, ["punctuation", "keyword", "furniture", "punctuation", "text", "punctuation"]],
   // What plandl infer wrote, which check holds the plan to.

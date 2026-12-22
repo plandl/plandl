@@ -17,7 +17,7 @@ import { outward, tableGeometry } from "./table.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_STOOL_SPACING, islandStools, STOOL_SIZE } from "./island.js";
 import { boxIn, COOKTOP_BEHIND, COOKTOP_LANDING, cooktopGlass, facingBox, WORKTOP_INSETS, WORKTOP_RUN, WORKTOP_UNITS, worktopUnit } from "./worktop.js";
 import { allSpaces, groundStorey, storeyPlan } from "./storeys.js";
-import { WELL_MARGIN, WELL_MAX_DEPTH, WELL_PROJECTION } from "./defaults.js";
+import { POTTED_PLANTS, WELL_MARGIN, WELL_MAX_DEPTH, WELL_PROJECTION } from "./defaults.js";
 import { checkRoofs, checkTerraceRoofs } from "./roofs.js";
 import { mergeAreas, openingOutline, openingPlace, pieceOutline, piecePlace, placeByLine, spaceOutlines, spacePlace, tidyPlace, wallPlace } from "./place.js";
 import { outlineHolds } from "./outline.js";
@@ -288,6 +288,14 @@ function hangsOver(a: ResolvedFurniture, b: ResolvedFurniture): boolean {
   const hungA = WALL_HUNG.includes(a.type);
   if (hungA === WALL_HUNG.includes(b.type)) return false;
   return !TALL_FURNITURE.includes((hungA ? b : a).type);
+}
+
+/**
+ * Whether a piece in the floor a window keeps clear is in its way: anything before a tall one, tall furniture before
+ * any. Plants in pots and planters never are: they belong in the light, and are easily moved.
+ */
+function blocksWindow(window: { tall?: boolean }, item: ResolvedFurniture): boolean {
+  return !POTTED_PLANTS.includes(item.type) && (window.tall === true || TALL_FURNITURE.includes(item.type));
 }
 
 /** The part of a wall mirror that hangs behind a vanity desk's own mirror, which stands at the back of the desk. */
@@ -2629,7 +2637,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     const partnerNeeds = partner ? partner.clearance.map(({ area }) => area) : [];
     const needs = [
       ...plan.furniture.filter((other) => other !== item && (other.storey ?? "") === (item.storey ?? "")).flatMap((other) => other.clearance.map(({ area }) => area)),
-      ...openings.filter((opening) => (opening.storey ?? "") === (item.storey ?? "") && (opening.type !== "WINDOW" || opening.tall || TALL_FURNITURE.includes(item.type))).flatMap((opening) => opening.clearance.map(({ area }) => area))
+      ...openings.filter((opening) => (opening.storey ?? "") === (item.storey ?? "") && (opening.type !== "WINDOW" || blocksWindow(opening, item))).flatMap((opening) => opening.clearance.map(({ area }) => area))
     ];
     const clear = ([by, out]: [number, number]): boolean => {
       const shift = (parts: Point[][]): Point[][] => parts.map(mover(item, by, out));
@@ -2971,7 +2979,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     // A wall cabinet or hood takes no floor: it hangs over the clear floor of furniture and windows. A door's landing,
     // walked through at its height, it does block.
     if (WALL_HUNG.includes(other.type) && (owner.item || owner.opening?.type === "WINDOW")) return false;
-    if (owner.opening?.type === "WINDOW") return owner.opening.tall === true || TALL_FURNITURE.includes(other.type);
+    if (owner.opening?.type === "WINDOW") return blocksWindow(owner.opening, other);
     // A car drives through a garage door, so it may stand in the landing behind it.
     if (owner.opening?.overhead && other.type === "CAR") return false;
     const item = owner.item;

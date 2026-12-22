@@ -87,12 +87,14 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
   BENCH: 600,
   HEATER: 450,
   POOL: 4000,
-  // A TREE or BUSH is round: its DEPTH is always its WIDTH (see ROUND_PLANTS).
+  // A TREE, BUSH or PLANT is round: its DEPTH is always its WIDTH (see ROUND_PLANTS).
   TREE: 0,
   BUSH: 0,
   BARBECUE: 600,
   FLOWERS: 1000,
-  FIREPLACE: 500
+  FIREPLACE: 500,
+  PLANT: 0,
+  PLANTER: 300
 });
 
 /** Typical widths along the wall, published in the spec so authors do not have to guess. */
@@ -131,7 +133,9 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   BUSH: "500-1500mm across, any TYPE; a hedge is a row of them",
   BARBECUE: "600mm a kettle grill, 1200-1500mm a gas grill with its side shelves",
   FLOWERS: "any; a flower bed or border, 600-1500mm DEPTH",
-  FIREPLACE: "900-1500mm against a wall, 400-600mm deep with its surround; CORNER=START|END 800-1100mm along each wall, as deep as it is wide; TYPE=FREESTANDING a metal stove 450-700mm wide, 400-550mm deep, standing 300-500mm off its wall (PADDING)"
+  FIREPLACE: "900-1500mm against a wall, 400-600mm deep with its surround; CORNER=START|END 800-1100mm along each wall, as deep as it is wide; TYPE=FREESTANDING a metal stove 450-700mm wide, 400-550mm deep, standing 300-500mm off its wall (PADDING)",
+  PLANT: "a potted plant, across its leaves, by TYPE: leafy (ficus, monstera) 500-900mm; palm (kentia, areca) 800-1200mm; upright (snake plant, cactus) 300-500mm; flowering (orchid, peace lily) 300-500mm",
+  PLANTER: "750-1200mm; a long box of plants, 300-400mm deep, by a wall, along a railing or out in a room as a low divider"
 });
 
 /**
@@ -173,14 +177,29 @@ export const FURNITURE_DEFAULT_WIDTHS: Readonly<Record<FurnitureType, number>> =
   BUSH: 1000,
   BARBECUE: 600,
   FLOWERS: 2000,
-  FIREPLACE: 1200
+  FIREPLACE: 1200,
+  PLANT: 600,
+  PLANTER: 900
 });
 
 /** Plants are round: WIDTH is how far they spread, and their DEPTH is always their WIDTH. */
-export const ROUND_PLANTS: readonly FurnitureType[] = ["TREE", "BUSH"];
+export const ROUND_PLANTS: readonly FurnitureType[] = ["TREE", "BUSH", "PLANT"];
+/**
+ * Plants in pots and boxes, indoors, on a terrace or on a balcony. They like the light and a pot is easily moved, so
+ * one may stand in front of a window, however tall it or the glass is.
+ */
+export const POTTED_PLANTS: readonly FurnitureType[] = ["PLANT", "PLANTER"];
+export const POTTED_PLANT_SOURCE = "Gardens Illustrated gives the height and spread of large indoor plants: fiddle leaf fig 1.8 x 1.2m, areca palm 1.8m x 750mm, Sansevieria cylindrica 1.2m x 500mm, Euphorbia trigona 1.8m x 500mm, kentia palm 3 x 2m full grown; the RHS a peace lily 100-500mm high and wide. A planter sold as a room divider, Lechuza's Cararo, is 750 x 300mm and 430mm high. World Market keeps flowers on a dining table under 12in (305mm), so people see each other over them. How tall a plant of each type stands for its width, and how wide the vase is drawn, are our judgement";
+/** TABLE FLOWERS=TRUE: the vase of flowers as drawn, mm across, and the most of a narrow top it takes. */
+export const TABLE_FLOWERS = Object.freeze({ width: 300, share: 0.45 });
+
+/** How far across the flowers on a table WIDTH x DEPTH are drawn, in the middle of its top, mm. */
+export function tableFlowers(width: number, depth: number): number {
+  return Math.min(TABLE_FLOWERS.width, Math.min(width, depth) * TABLE_FLOWERS.share);
+}
 /** TREE: the trunk, a square this wide at the middle of its crown, the only part of it on the ground, mm. */
 export const TREE_TRUNK = 400;
-/** Plants grow in the ground: on a PLOT, not on a terrace or indoors. */
+/** Plants that grow in the ground: on a PLOT, not on a terrace or indoors. */
 export const GARDEN_PLANTS: readonly FurnitureType[] = ["TREE", "BUSH", "FLOWERS"];
 /** What may stand in the garden, on a PLOT's land: plants, and furniture made for outdoors. */
 export const GARDEN_FURNITURE: readonly FurnitureType[] = [...GARDEN_PLANTS, "BARBECUE", "LOUNGER", "POOL", "TABLE", "BENCH"];
@@ -340,7 +359,8 @@ export const FIXED_FURNITURE: Readonly<Partial<Record<FurnitureType, string>>> =
   POOL: "is dug square to its wall",
   CAR: "parks nose to its wall",
   TREE: "is round, so turning it changes nothing",
-  BUSH: "is round, so turning it changes nothing"
+  BUSH: "is round, so turning it changes nothing",
+  PLANT: "is round, so turning it changes nothing"
 });
 /** Seats that may stand under HOOKS, in their clearance: a bench under a row of coat hooks is the usual hall layout. */
 export const UNDER_HOOKS: readonly FurnitureType[] = ["SHOE_BENCH", "BENCH"];
@@ -542,7 +562,9 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   BUSH: { depth: 0, front: false, reason: "none" },
   BARBECUE: { depth: BARBECUE_CLEARANCE, front: true, back: true, ends: true, reason: "on every side, with the corners: anything that burns keeps 600mm away (Weber's manuals: 24in, 610mm), a house wall, a bush or a tree's crown included, and the cook stands in front" },
   FLOWERS: { depth: 0, front: false, reason: "none" },
-  FIREPLACE: { depth: FIREPLACE_CLEARANCE, front: true, reason: `in front: the hearth, ${HEARTH_DEPTH}mm of fireproof floor before the fire, and room beyond it so nothing that burns stands within about 900mm of the flames (a stove's manual asks 36in, 914mm, to anything combustible in front); a corner fireplace keeps it in front of the middle of its front` }
+  FIREPLACE: { depth: FIREPLACE_CLEARANCE, front: true, reason: `in front: the hearth, ${HEARTH_DEPTH}mm of fireproof floor before the fire, and room beyond it so nothing that burns stands within about 900mm of the flames (a stove's manual asks 36in, 914mm, to anything combustible in front); a corner fireplace keeps it in front of the middle of its front` },
+  PLANT: { depth: 0, front: false, reason: "none" },
+  PLANTER: { depth: 0, front: false, reason: "none" }
 });
 
 /** A piece's clearance rule: its type's, or for a squat toilet SQUAT_TOILET_CLEARANCE. */

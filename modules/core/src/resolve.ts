@@ -1588,6 +1588,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     const { segment } = placed;
     const reach = padding + Math.max(depth + (footBench?.depth ?? 0), wing?.reach ?? 0);
+    // A round piece is as deep as it is wide, and its WIDTH is what is written.
+    const across = ROUND_PLANTS.includes(definition.furnitureType) || tableShape === "ROUND";
     // A turned piece is checked where it stands once turned, below.
     if (!rotate && (!fitted || reach > segment.availableDepth + EPSILON)) {
       // Past its own member, a piece may still stand in the rest of a compound space: a sofa hung on the far wall
@@ -1628,7 +1630,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         const label = `${definition.furnitureType} on ${definition.wall} (OFFSET ${definition.offset.raw}, WIDTH ${definition.width.raw})`;
         let message: string;
         if (deepest >= body - EPSILON && padding > EPSILON) {
-          const parts = `PADDING ${mmText(padding)} and ${wing && wing.reach > depth ? `RETURN ${mmText(wing.reach)}` : `DEPTH ${mmText(depth)}`}${footBench ? ` with the ${mmText(footBench.depth)} bench at its foot` : ""}`;
+          const parts = `PADDING ${mmText(padding)} and ${wing && wing.reach > depth ? `RETURN ${mmText(wing.reach)}` : `${across ? "WIDTH" : "DEPTH"} ${mmText(depth)}`}${footBench ? ` with the ${mmText(footBench.depth)} bench at its foot` : ""}`;
           message = `${label} reaches ${mmText(reach)} from its wall (${parts}), but ${compound} has only ${mmText(deepest)} of floor in front of it. Make PADDING at most ${mmText(deepest - body)}.`;
         } else if (!fitted) {
           const ends = edges(horizontal).filter((edge) => edge > along[0]! + EPSILON && edge < along[1]! - EPSILON && covers(floor, rectFor(along[0]!, edge, body), triangles));
@@ -1637,7 +1639,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         } else {
           message = footBench
             ? `${label} is ${mmText(body)} deep with the bench at its foot, but ${compound} has only ${mmText(deepest)} of floor in front of it. ${deepest >= depth - EPSILON ? "Leave out FOOT_BENCH=TRUE" : `Leave out FOOT_BENCH=TRUE and make DEPTH at most ${mmText(deepest)}`}, or put it on another wall.`
-            : `${label} is ${mmText(body)} deep, but ${compound} has only ${mmText(deepest)} of floor in front of it. Make ${wing && wing.reach > depth ? "RETURN" : "DEPTH"} at most ${mmText(deepest)}${padding > EPSILON ? " with no PADDING" : ""}, or put it on another wall.`;
+            : `${label} is ${mmText(body)} ${across ? "across" : "deep"}, but ${compound} has only ${mmText(deepest)} of floor in front of it. Make ${wing && wing.reach > depth ? "RETURN" : across ? "WIDTH" : "DEPTH"} at most ${mmText(deepest)}${padding > EPSILON ? " with no PADDING" : ""}, or put it on another wall.`;
         }
         report(diagnostics, "FURNITURE_OUTSIDE_ROOM", message, definition.location);
       }
@@ -1680,6 +1682,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         : {}),
       ...(tableShape ? { shape: tableShape } : {}),
       ...(definition.tableType ? { tableType: definition.tableType } : {}),
+      ...(definition.flowers ? { flowers: true as const } : {}),
       ...(definition.deskType ? { deskType: definition.deskType } : {}),
       ...(definition.steps ? { steps: definition.steps } : {}),
       ...(definition.plantType ? { plantType: definition.plantType } : {}),
@@ -1738,9 +1741,11 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       const clearDepth = override ?? (definition.enclosure ? SHOWER_SHAPE_RULES[shape].depth : CORNER_BATH_CLEARANCE);
       resolved.clearance = clearDepth === 0 ? [] : [{ where: "FRONT", depth: clearDepth, area: geometry.clearance(clearDepth).map(toPlan) }];
     } else {
-      if (tableShape) {
+      // A round piece, a table or a potted plant, stands on the floor inside its outline, not on its box's corners.
+      const shape = tableShape ?? (definition.furnitureType === "PLANT" ? "ROUND" : undefined);
+      if (shape) {
         const [origin, alongEnd, , inwardEnd] = footprint as [Point, Point, Point, Point];
-        resolved.outline = tableGeometry(width, depth, tableShape, resolved.chairs ?? []).outline.map(({ a, d }) => ({
+        resolved.outline = tableGeometry(width, depth, shape, resolved.chairs ?? []).outline.map(({ a, d }) => ({
           x: origin.x + (alongEnd.x - origin.x) * a / width + (inwardEnd.x - origin.x) * d / depth,
           y: origin.y + (alongEnd.y - origin.y) * a / width + (inwardEnd.y - origin.y) * d / depth
         }));
