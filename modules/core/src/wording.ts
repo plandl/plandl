@@ -40,7 +40,9 @@ export const FURNITURE_WORDS: Readonly<Record<FurnitureType, string>> = Object.f
   BUSH: "bush",
   FLOWERS: "flower bed",
   BARBECUE: "barbecue",
-  FIREPLACE: "fireplace"
+  FIREPLACE: "fireplace",
+  PLANT: "potted plant",
+  PLANTER: "planter"
 });
 
 /** Each room type in words. */

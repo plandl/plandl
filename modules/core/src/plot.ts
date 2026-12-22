@@ -866,6 +866,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       footprint,
       clearance: [],
       ...(type === "TABLE" ? { chairs: definition.chairs ?? (depth >= 1200 ? ["FRONT", "BACK", "START", "END"] : ["FRONT", "BACK"]) } : {}),
+      ...(definition.flowers ? { flowers: true as const } : {}),
       ...(definition.plantType ? { plantType: definition.plantType } : {}),
       location: definition.location
     };

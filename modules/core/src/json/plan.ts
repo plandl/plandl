@@ -93,9 +93,9 @@ export function inferPlan(source: string, options: ResolveOptions = {}): { sourc
   writeBack(result, map, inferSource(map.text, parsed.document, plan), (object, record) => {
     // Its inferred after its own parameters, before its parts.
     const entries = Object.entries(object).filter(([key]) => key !== "inferred");
-    const own = entries.filter(([key]) => !isChild(key));
+    const own = entries.filter(([key, value]) => !isChild(key, value));
     for (const key of Object.keys(object)) delete object[key];
-    Object.assign(object, Object.fromEntries(own), record.inferred ? { inferred: record.inferred } : {}, Object.fromEntries(entries.filter(([key]) => isChild(key))));
+    Object.assign(object, Object.fromEntries(own), record.inferred ? { inferred: record.inferred } : {}, Object.fromEntries(entries.filter(([key, value]) => isChild(key, value))));
   });
   return { source: formatPlan(result), plan };
 }
@@ -116,11 +116,11 @@ export function orientPlan(source: string, quarterTurns: number, mirror = false)
   writeBack(result, map, turned, (object, record, at) => {
     // An element on a space's wall keeps its wall a side of that space.
     const parentKey = at.split("/").slice(-2, -1)[0]?.replace(/~1/g, "/").replace(/~0/g, "~") ?? "";
-    const inSpace = SPACES.has(kindOf(parentKey).toUpperCase()) && isChild(parentKey);
+    const inSpace = SPACES.has(kindOf(parentKey).toUpperCase());
     const wall = typeof record.fields.WALL === "string" ? WALL_SIDE.exec(record.fields.WALL) : null;
     const fresh = objectOf(record, inSpace && wall ? ["WALL"] : []);
     delete fresh.note;
-    const children = Object.entries(object).filter(([key]) => isChild(key) || key === "grid" || key === "default");
+    const children = Object.entries(object).filter(([key, value]) => isChild(key, value) || key === "grid" || key === "default");
     const note = object.note;
     for (const key of Object.keys(object)) delete object[key];
     Object.assign(object, note !== undefined ? { note } : {}, inSpace && wall ? { wall: wall[2]!.toLowerCase() } : {}, fresh, Object.fromEntries(children));

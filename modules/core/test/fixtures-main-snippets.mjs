@@ -174,6 +174,10 @@ export const ADDON_SNIPPETS = {
     "terrace:Patio": { x: [0, 1], y: [1, 2], ...members },
     "door:Living-Patio": { between: ["Living", "Patio"], width: 900 }
   }),
+  '"plant":{"wall":"left","offset":100,"padding":100,"width":800,"type":"palm"},': (members) => plan({
+    ...grid([5000], [4500]),
+    "room:Living": { x: [0, 1], y: [0, 1], ...members, "door:1": door("bottom", 3500, 900), "window:1": door("left", 2000, 1500) }
+  }),
   // The plot's plan is written {...}: the house above stands in for it.
   "{": (whole) => ({ ...whole, "plan:House": house }),
   '"building:House":{"hash":"CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W","size":[10000,10000],"at":[8000,6000],"entrance":"bottom","surround":1000}': (members) => {

@@ -40,14 +40,15 @@ import {
   TERRACE_POST_SPACING,
   TERRACE_ROOF_OVERHANG,
   TERRACE_ROOF_SOURCE,
+  POTTED_PLANT_SOURCE,
   TREE_TRUNK,
   WALKWAY_MIN_WIDTH,
   WELL_MARGIN,
   WELL_MAX_DEPTH,
   WELL_PROJECTION
 } from "./defaults.js";
-import { BASEMENT_WINDOW_SILL, SLAB_THICKNESS, TREE_FORMS } from "./heights.js";
-import { BEYOND_TYPES, BUSH_TYPES, FENCE_TYPES, TREE_TYPES, type DOOR_TYPES, type FurnitureType, type RoomType } from "./types.js";
+import { BASEMENT_WINDOW_SILL, PLANTER_BOX_HEIGHT, POTTED_PLANT_FORMS, SLAB_THICKNESS, TABLE_FLOWERS_HEIGHT, TREE_FORMS } from "./heights.js";
+import { BEYOND_TYPES, BUSH_TYPES, FENCE_TYPES, POTTED_PLANT_TYPES, TREE_TYPES, type DOOR_TYPES, type FurnitureType, type RoomType } from "./types.js";
 
 // PlanDL's add-ons: the features an ordinary home does without, kept out of the main specification (spec.txt and
 // guide.txt) and published as a specification of their own, addons.txt. The compiler reads them like any other object.
@@ -57,7 +58,7 @@ import { BEYOND_TYPES, BUSH_TYPES, FENCE_TYPES, TREE_TYPES, type DOOR_TYPES, typ
 // compiler's own tables, and leaves its types out of the main specification's lists. To add one, add an entry here,
 // give its warnings its id in WARNINGS (analyze.ts), and name it in a section of SPEC_SECTIONS (spec.ts).
 
-export type AddonId = "basements" | "roofs" | "coveredTerraces" | "fireplaces" | "cars" | "plots" | "buildings" | "options";
+export type AddonId = "basements" | "roofs" | "coveredTerraces" | "fireplaces" | "cars" | "indoorPlants" | "plots" | "buildings" | "options";
 
 export interface Addon {
   readonly heading: string;
@@ -270,6 +271,32 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     roomTypes: ["GARAGE"],
     doorTypes: ["SECTIONAL", "ROLLER", "TILT"],
     sources: [`Garages: ${GARAGE_SOURCE}`]
+  },
+
+  indoorPlants: {
+    heading: "INDOOR PLANTS AND FLOWERS",
+    lines: [
+      `"plant:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"type"?:"${choices(POTTED_PLANT_TYPES)}"}   (round: no "depth" or "rotate")`,
+      `"planter:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length,"rotate"?:degrees}`,
+      `"table:<n>" ... "flowers"?:true`
+    ],
+    text: `- A plant is a potted plant, in any room, on a terrace or on a balcony. It is round, "width" across its leaves,
+  which is also how far it reaches from its wall. "type" says what it looks like: "leafy", the default, has broad
+  leaves (ficus, monstera, rubber plant, fern), "palm" long arching fronds (kentia, areca, yucca), "upright" is stiff
+  and narrow (snake plant, cactus, aloe), "flowering" low leaves under flowers (orchid, peace lily). Its height
+  in 3D is its "width" times ${POTTED_PLANT_TYPES.map((type) => `${POTTED_PLANT_FORMS[type].ratio} for ${type.toLowerCase()} (at most ${POTTED_PLANT_FORMS[type].most}mm)`).join(", ")}.
+- A planter is a long box of plants, ${PLANTER_BOX_HEIGHT}mm high: along a wall or a railing, or out in an open room as a low divider:
+  with "padding" in line with its wall, or end-on to it with "width":300 and a long "depth".
+- "flowers":true on a table, a dining, coffee or garden table of any shape, stands a vase of flowers in the middle of
+  its top, ${TABLE_FLOWERS_HEIGHT}mm high. It is part of the table and takes no floor. No other furniture takes it.
+- A plant or planter needs no clearance, and stands on its floor as any piece does: keep it off other pieces and the
+  floor they, doors and openings need. It may stand in front of any window, a tall one too, but not where curtains
+  hang. Corners, the ends of a sofa and the light by a window suit it. All stay green and in flower in every season.
+- What grows in the ground, a tree, a bush or a bed of flowers, belongs on the plot (see PLOTS).
+    "plant":{"wall":"left","offset":100,"padding":100,"width":800,"type":"palm"},
+    "table":{"wall":"top","offset":1200,"padding":900,"width":1600,"flowers":true}`,
+    furniture: ["PLANT", "PLANTER"],
+    sources: [`Indoor plants: ${POTTED_PLANT_SOURCE}`]
   },
 
   plots: {

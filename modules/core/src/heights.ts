@@ -1,6 +1,6 @@
 import { benchTierDepths, DEFAULT_STOREY_HEIGHT } from "./defaults.js";
-import { TREE_TYPES } from "./types.js";
-import type { FireplaceKind, FurnitureType, PlantType, TableType, TreeType } from "./types.js";
+import { POTTED_PLANT_TYPES, TREE_TYPES } from "./types.js";
+import type { FireplaceKind, FurnitureType, PlantType, PottedPlantType, TableType, TreeType } from "./types.js";
 
 // Heights. A plan is drawn in plan view and says nothing about heights except each STOREY's floor-to-floor HEIGHT,
 // so the 3D view and the sunlight use these fixed values. They are not part of the language: no line sets them, and
@@ -115,8 +115,38 @@ export const FURNITURE_HEIGHTS: Readonly<Record<FurnitureType, number>> = Object
   /** A grill with its lid shut. */
   BARBECUE: 1100,
   /** The mantel shelf over a fireplace's surround; a stove (TYPE=FREESTANDING) is FIREPLACE_STOVE_HEIGHT. */
-  FIREPLACE: 1150
+  FIREPLACE: 1150,
+  /** A LEAFY potted plant 600mm across; POTTED_PLANT_FORMS has each TYPE's by its WIDTH. */
+  PLANT: 1080,
+  /** The top of the plants in a planter; its box is PLANTER_BOX_HEIGHT. */
+  PLANTER: 1000
 });
+
+/** The box of a PLANTER, mm (Lechuza Cararo, sold as a room divider: 430mm). */
+export const PLANTER_BOX_HEIGHT = 450;
+
+/**
+ * How tall each TYPE of potted PLANT is, pot and all: `ratio` times its WIDTH, at most `most`, mm. Gardens
+ * Illustrated gives a fiddle leaf fig 1.8m tall and 1.2m across, an areca palm 1.8m and 750mm, a snake plant (Sansevieria
+ * cylindrica) 1.2m and 500mm; the ratios lie between such plants, and are our judgement.
+ */
+export const POTTED_PLANT_FORMS: Readonly<Record<PottedPlantType, { ratio: number; most: number }>> = Object.freeze({
+  LEAFY: { ratio: 1.8, most: 1900 },
+  PALM: { ratio: 2, most: 2200 },
+  UPRIGHT: { ratio: 2.5, most: 1500 },
+  FLOWERING: { ratio: 1.4, most: 900 }
+});
+
+/** A PLANT's TYPE, LEAFY when it has none. */
+export function pottedPlantType(item: { type: FurnitureType; plantType?: PlantType }): PottedPlantType {
+  return item.type === "PLANT" && item.plantType && (POTTED_PLANT_TYPES as readonly string[]).includes(item.plantType) ? item.plantType as PottedPlantType : "LEAFY";
+}
+
+/**
+ * TABLE FLOWERS=TRUE: how far the flowers rise above the top, mm. World Market's guide keeps a centrepiece under 12in
+ * (305mm), so people see each other over it.
+ */
+export const TABLE_FLOWERS_HEIGHT = 300;
 
 /** A free-standing stove's body; its flue pipe rises from its top. */
 export const FIREPLACE_STOVE_HEIGHT = 950;
@@ -204,14 +234,18 @@ export function benchTierLayout(depth: number, tiers: number): Array<{ d0: numbe
 }
 
 /**
- * A piece's height: FURNITURE_HEIGHTS, for a TREE its TYPE's (TREE_FORMS), for a squat toilet its pan's rim, for a
+ * A piece's height: FURNITURE_HEIGHTS, for a TREE its TYPE's (TREE_FORMS), for a PLANT its TYPE's by its WIDTH, for a squat toilet its pan's rim, for a
  * bench in tiers its upper bench's top, for a coffee table COFFEE_TABLE_HEIGHT.
  */
-export function furnitureHeight(item: { type: FurnitureType; plantType?: PlantType; toiletType?: "SQUAT"; tableType?: TableType; tiers?: number; fireplace?: FireplaceKind }): number {
+export function furnitureHeight(item: { type: FurnitureType; width?: number; plantType?: PlantType; toiletType?: "SQUAT"; tableType?: TableType; tiers?: number; fireplace?: FireplaceKind }): number {
   if (item.type === "FIREPLACE" && item.fireplace?.type === "FREESTANDING") return FIREPLACE_STOVE_HEIGHT;
   if (item.type === "TABLE" && item.tableType === "COFFEE") return COFFEE_TABLE_HEIGHT;
   if (item.type === "TOILET" && item.toiletType === "SQUAT") return SQUAT_PAN_RIM;
   if (item.type === "BENCH" && item.tiers && item.tiers > 1) return SAUNA_UPPER_BENCH[item.tiers] ?? FURNITURE_HEIGHTS.BENCH;
+  if (item.type === "PLANT" && item.width !== undefined) {
+    const { ratio, most } = POTTED_PLANT_FORMS[pottedPlantType(item)];
+    return Math.min(most, Math.round(item.width * ratio));
+  }
   return item.type === "TREE" ? TREE_FORMS[treeType(item)].height : FURNITURE_HEIGHTS[item.type];
 }
 

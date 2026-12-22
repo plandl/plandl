@@ -266,7 +266,9 @@ export const FURNITURE_TYPES = [
   "BUSH",
   "BARBECUE",
   "FLOWERS",
-  "FIREPLACE"
+  "FIREPLACE",
+  "PLANT",
+  "PLANTER"
 ] as const;
 
 export type FurnitureType = typeof FURNITURE_TYPES[number];
@@ -314,8 +316,15 @@ export const TREE_TYPES: readonly TreeType[] = ["DECIDUOUS", "CONIFER", "BIRCH",
  */
 export type BushType = "DECIDUOUS" | "EVERGREEN" | "FLOWERING";
 export const BUSH_TYPES: readonly BushType[] = ["DECIDUOUS", "EVERGREEN", "FLOWERING"];
-/** A TREE's or a BUSH's TYPE. */
-export type PlantType = TreeType | BushType;
+/**
+ * PLANT TYPE, a potted plant: LEAFY (the default), broad leaves on stems, like a ficus, a monstera or a rubber plant;
+ * PALM, long fronds arching out from the pot, like a kentia or an areca; UPRIGHT, stiff and narrow, like a snake plant
+ * or a cactus; FLOWERING, low leaves under flowers, like an orchid or a peace lily.
+ */
+export type PottedPlantType = "LEAFY" | "PALM" | "UPRIGHT" | "FLOWERING";
+export const POTTED_PLANT_TYPES: readonly PottedPlantType[] = ["LEAFY", "PALM", "UPRIGHT", "FLOWERING"];
+/** The TYPE of a TREE, a BUSH or a PLANT. */
+export type PlantType = TreeType | BushType | PottedPlantType;
 /**
  * TOILET TYPE: SEATED (the default), a WC with a seat and a cistern behind it, on a pedestal or hung on a boxed-in frame; SQUAT, a squat
  * pan (an Asian or Turkish toilet) set in the floor, with a footrest on each side and a flush cistern high on the wall.
@@ -368,6 +377,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   chairs?: FurnitureFace[];
   /** TABLE TYPE=COFFEE: a low table for a sofa. Omitted for a table without TYPE. */
   tableType?: TableType;
+  /** TABLE FLOWERS=TRUE: a vase of flowers in the middle of its top. */
+  flowers?: true;
   /** DESK TYPE=VANITY: a dressing table, its mirror part of it. Omitted for a desk without TYPE. */
   deskType?: DeskType;
   /** TABLE SHAPE=ROUND|OVAL: a round or oval top. Omitted for the plain rectangle. */
@@ -383,7 +394,7 @@ export interface FurnitureDefinition extends DefinitionBase {
   corner?: { shape: BathShape; at: FurnitureEnd };
   /** POOL STEPS=START|END: entry steps across that end. Without it the pool has a ladder. */
   steps?: FurnitureEnd;
-  /** TREE or BUSH TYPE, as written; omitted for the default, DECIDUOUS. */
+  /** TREE, BUSH or PLANT TYPE, as written; omitted for the default, DECIDUOUS or for a PLANT LEAFY. */
   plantType?: PlantType;
   /** BENCH TIERS=n, as written: how many tiers of benches it has, the upper one against the wall. */
   tiers?: number;
@@ -611,6 +622,8 @@ export interface LandDefinition extends DefinitionBase {
   plantType?: PlantType;
   /** TABLE: the sides with chairs. */
   chairs?: FurnitureFace[];
+  /** TABLE FLOWERS=TRUE: a vase of flowers in the middle of its top. */
+  flowers?: true;
   inferred: InferredProperties;
 }
 
@@ -995,6 +1008,8 @@ export interface ResolvedFurniture {
   shape?: TableShape;
   /** TABLE TYPE=COFFEE: a low table for a sofa, without chairs. Omitted for a table without TYPE. */
   tableType?: TableType;
+  /** TABLE FLOWERS=TRUE: a vase of flowers in the middle of its top, part of the table. Omitted for a table without. */
+  flowers?: true;
   /** DESK TYPE=VANITY: a small desk with an oval mirror standing at its back (vanityMirror). Omitted for a desk without TYPE. */
   deskType?: DeskType;
   /** ISLAND: the long side its bar stools stand on, and how many (SEATS, or one per 600mm of WIDTH). */
@@ -1014,7 +1029,7 @@ export interface ResolvedFurniture {
   corner?: { shape: BathShape; at: FurnitureEnd };
   /** POOL: the end with entry steps; omitted for a pool entered by a ladder. */
   steps?: FurnitureEnd;
-  /** TREE or BUSH: its TYPE; omitted for the default, DECIDUOUS. */
+  /** TREE, BUSH or PLANT: its TYPE; omitted for the default, DECIDUOUS or for a PLANT LEAFY. */
   plantType?: PlantType;
   /** TOILET TYPE=SQUAT: a squat pan in the floor. Omitted for a seated toilet. */
   toiletType?: "SQUAT";
