@@ -902,7 +902,7 @@ ${showerTable}
   "inner_dimensions", "area" and "access" (the spaces reached through its doors and openings); a stair's
   "inner_dimensions", "risers", "riser", "going" (tread depth) and "access"; a void's "inner_dimensions" and "area"; a
   door's and an opening's "connects" and "swings_into", and with "between" also "wall", "offset", "hinge", "opening"
-  and "slide" (those the door has); a piece of furniture's "depth". Its lengths are millimetres and its areas square
+  and "slide" (those you left out); a piece of furniture's "depth". Its lengths are millimetres and its areas square
   metres: "inferred":{"inner_dimensions":[3500,3500],"area":12.25,"access":["Hall"]}.
 - A terrace's "area" is its ground's: past its grid lines on its open edges, up to the house wall. Terraces, voids and
   stairwells are not in the net area, a storey's "area" or "total_area".
