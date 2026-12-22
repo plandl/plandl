@@ -385,7 +385,7 @@ export class WalkWorld {
   }
 
   /**
-   * Where to start on a storey: the most open spot on its room floors (on its terraces, if it has no rooms), facing
+   * Where to start on a storey: the most open spot on its room floors (on its terraces and gardens, if it has no rooms), facing
    * the longest clear view from there. On a site, `plan` names the placed plan to start in (its PLAN line's NAME);
    * without it, the most open spot among its houses' rooms on that storey, so in the biggest. Undefined when the
    * storey has nowhere to stand, or the plan named has nothing on it.
@@ -398,7 +398,7 @@ export class WalkWorld {
     const slabs = this.scene.solids.filter((solid) => solid.kind === "slab" && solid.storey === storey && (Math.abs(solid.top - elevation) < 1 || solid.material === "floor")
       && (plan === undefined || solid.id.startsWith(`${plan}/`)));
     const rooms = slabs.filter((solid) => solid.material === "floor");
-    const floors = rooms.length > 0 ? rooms : slabs.filter((solid) => solid.material === "terrace" || solid.material === "carport");
+    const floors = rooms.length > 0 ? rooms : slabs.filter((solid) => solid.material === "terrace" || solid.material === "carport" || (solid.material === "lawn" && /(^|\/)slab:/.test(solid.id)));
     let best: { x: number; y: number; level: number; room: number } | undefined;
     for (const solid of floors) {
       const level = solid.top;

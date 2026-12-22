@@ -35,6 +35,7 @@ import {
   TREE_FORMS,
   TREE_TRUNK,
   treeType,
+  enclosedCourtyards,
   WALL_CABINET_BOTTOM,
   RAILING_HEIGHT,
   SLAB_THICKNESS,
@@ -217,6 +218,8 @@ export interface Solid {
   ceiling?: boolean;
   /** Floor polygon, plan millimetres. */
   footprint: Point[];
+  /** A roof's holes, open to the sky: the courtyards inside its outline, plan millimetres. */
+  holes?: Point[][];
   /** Bottom and top, millimetres above the first storey's floor. */
   bottom: number;
   top: number;
@@ -553,7 +556,9 @@ function storeysOf(plan: ResolvedPlan): Array<SceneStorey & { part: ResolvedPlan
   }));
 }
 
-type CellKind = "room" | "stair-bottom" | "stair-top" | "void" | "terrace" | "carport";
+type CellKind = "room" | "stair-bottom" | "stair-top" | "void" | TerraceKind;
+/** A terrace's ground, by its material: paving, a garden's grass or a carport's. */
+type TerraceKind = "terrace" | "lawn" | "carport";
 
 function lookup(values: readonly number[], value: number): number {
   return values.findIndex((candidate) => Math.abs(candidate - value) < 1e-6);
@@ -591,7 +596,11 @@ function kindOf(space: ResolvedRoom): CellKind {
   return space.type === "ROOM" ? "room"
     : space.type === "VOID" ? "void"
     : space.type === "STAIR" ? (space.stair?.part === "TOP" ? "stair-top" : "stair-bottom")
-    : space.terraceType === "CARPORT" ? "carport" : "terrace";
+    : terraceKind(space);
+}
+
+function terraceKind(terrace: ResolvedRoom): TerraceKind {
+  return terrace.terraceType === "CARPORT" ? "carport" : terrace.terraceType === "GARDEN" ? "lawn" : "terrace";
 }
 
 function occupancyOf(plan: ResolvedPlan, part: ResolvedPlan): Occupancy {
@@ -628,7 +637,7 @@ function cellPieces(occupancy: Occupancy | undefined, cell: string, rect: Point[
     .filter((piece) => piece.polygon.length >= 3);
 }
 
-type SlabBase = "floor" | "terrace" | "carport" | "roof" | "floor:tile" | "floor:concrete" | "floor:duckboard";
+type SlabBase = "floor" | TerraceKind | "roof" | "floor:tile" | "floor:concrete" | "floor:duckboard";
 /** A slab's kind and floor finish, and after a bar what lines its underside when it is not the painted ceiling. */
 type SlabKey = SlabBase | `${SlabBase}|${Material}`;
 
@@ -658,7 +667,7 @@ function edgesAlong(polygon: readonly Point[], outlines: readonly (readonly Poin
 /** The slab under a space of the storey above: its floor, or none for a stairwell or a void. */
 function slabAbove(kind: CellKind | undefined): SlabBase | undefined {
   if (kind === "room" || kind === "stair-bottom") return "floor";
-  if (kind === "terrace" || kind === "carport") return kind;
+  if (kind === "terrace" || kind === "lawn" || kind === "carport") return kind;
   return undefined;
 }
 
@@ -1398,11 +1407,13 @@ const ENTRANCE_RANK = { walkway: 4, gate: 2, hall: 1, opening: -1, carport: -2, 
 
 /**
  * The ways into a plan's house from outside, on its first storey (`part`, at `elevation`): each door and opening that
- * connects a room to the outside or to a terrace, the most fitting first (Entrance.rank).
+ * connects a room to the outside or to a terrace that lies open to it, the most fitting first (Entrance.rank).
  */
 function entrancesOf(plan: ResolvedPlan, part: ResolvedPlan, elevation: number): Entrance[] {
   const rooms = new Map(part.rooms.filter((room) => room.type === "ROOM").map((room) => [room.name, room]));
-  const terraces = new Map(part.terraces.map((terrace) => [terrace.name, terrace]));
+  // A courtyard the house closes in is no way in from outside.
+  const courtyards = enclosedCourtyards(plan);
+  const terraces = new Map(part.terraces.filter((terrace) => !courtyards.has(terrace.compound)).map((terrace) => [terrace.name, terrace]));
   const found: Array<Entrance & { order: number }> = [];
   part.openings.forEach((opening, order) => {
     if (opening.type === "WINDOW") return;
@@ -1642,7 +1653,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     // A terrace's ground past its grid lines, flush with the outer walls' faces.
     if (level < storeys.length) {
       for (const terrace of storeys[level]!.part.terraces) {
-        for (const piece of groundPastGrid(terrace)) pieces.push({ key: terrace.terraceType === "CARPORT" ? "carport" : "terrace", rect: piece });
+        for (const piece of groundPastGrid(terrace)) pieces.push({ key: terraceKind(terrace), rect: piece });
       }
     }
     // The ceiling of a terrace under the house's roof reaches as far as its ground, over its posts and columns, less
@@ -1666,14 +1677,15 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     });
     slabs.forEach(({ key, rect }, index) => {
       const [base, lining] = key.split("|") as [SlabBase, Material | undefined];
-      const [kind, finish] = base.split(":") as ["floor" | "terrace" | "carport" | "roof", Material | undefined];
+      const [kind, finish] = base.split(":") as ["floor" | TerraceKind | "roof", Material | undefined];
       const roof = kind === "roof";
       add({
         id: `slab:${level}:${index}`,
         kind: roof ? "roof" : "slab",
         material: kind,
         ...(finish ? { finish } : {}),
-        sides: OUTSIDE_MATERIAL,
+        // A garden's ground is grass to its edges, as the plot's lawn is.
+        ...(kind === "lawn" ? {} : { sides: OUTSIDE_MATERIAL }),
         under: lining ?? "ceiling",
         storey: roof ? level - 1 : level,
         ...(roof ? { ceiling: true } : {}),
@@ -1737,6 +1749,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       storey: region.storey,
       ceiling: true,
       footprint: region.eaves[0]!,
+      ...(region.eaves.length > 1 ? { holes: region.eaves.slice(1) } : {}),
       bottom: Math.min(...zs),
       top: Math.max(...zs),
       surfaces
@@ -2074,6 +2087,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
             storey: index,
             ceiling: true,
             footprint: region.eaves[0]!,
+            ...(region.eaves.length > 1 ? { holes: region.eaves.slice(1) } : {}),
             bottom: Math.min(...zs),
             top: Math.max(...zs),
             surfaces
@@ -2378,6 +2392,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         id: `${placement.name}/${solid.id}`,
         storey: solid.storey - shift,
         footprint: move(solid.footprint),
+        ...(solid.holes ? { holes: solid.holes.map(move) } : {}),
         ...(solid.parts ? { parts: solid.parts.map((part) => ({ ...part, footprint: move(part.footprint) })) } : {}),
         ...(solid.open ? { open: solid.open.map((part) => ({ ...part, footprint: move(part.footprint) })) } : {}),
         ...(solid.hinge ? { hinge: { ...solid.hinge, pivot: move([solid.hinge.pivot])[0]! } } : {}),

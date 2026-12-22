@@ -197,7 +197,9 @@ with `"basement":true`, written first; its windows get window wells), `"merge"` 
 tiers there, 1050mm deep (`"tiers":1|2|3`), and a `heater`, its door opening outward), plots (a fence edge open to the
 road, `"fence:1":{"edge":1,"type":"open","beyond":"road"}`, a `gate` and a `"path":{"from":"Gate","to":"Home"}`
 routed to the door, a carport and a pool, a `"tree":{"at":[2000,9000]}`, a `bush` and `flowers` along
-`"wall":"edge3"`, a path's or a building's side, a `barbecue` 3m from every building), round and oval tables
+`"wall":"edge3"`, a path's or a building's side, a `barbecue` 3m from every building), a planted courtyard
+(`"terrace:Court":{"type":"garden",...}` is grass, with a `tree`, `bush` and `flowers` on its walls as furniture
+stands; the house still needs a door to `outside`), round and oval tables
 (`"shape":"round|oval"`), coffee tables (a table of `"type":"coffee"`, 420mm high, no chairs, 300-450mm in front of
 the sofa), a bench at the foot of a bed (`"foot_bench":true` on the bed, never a `bench` of its own), a baby's
 `cot` (a long side on its wall, or `"width":700,"depth":1250` end-on; right against the bed's side it is a bedside cot;

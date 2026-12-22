@@ -24,7 +24,7 @@ const FURNITURE_FIELDS = ["WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH", "CLEARA
 const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "SLIDE", "CONNECTS", "SWINGS_INTO"];
 
 /** The lines of a building plan, which starts with GRID. */
-const BUILDING_COMMANDS = ["VERSION", "GRID", "GRIDLINE", "GROUP", "STOREY", "ROOF", "ROOM", "TERRACE", "STAIR", "VOID", "DEFAULT", "BEARING", "COLUMN", "CHIMNEY", "VENT", "WINDOW", "OPENING", "DOOR", ...FURNITURE_TYPES.filter((type) => !["TREE", "BUSH", "FLOWERS", "POOL"].includes(type))];
+const BUILDING_COMMANDS = ["VERSION", "GRID", "GRIDLINE", "GROUP", "STOREY", "ROOF", "ROOM", "TERRACE", "STAIR", "VOID", "DEFAULT", "BEARING", "COLUMN", "CHIMNEY", "VENT", "WINDOW", "OPENING", "DOOR", ...FURNITURE_TYPES.filter((type) => type !== "POOL")];
 /** The lines of a plot spec, which starts with PLOT. */
 export const PLOT_COMMANDS = ["PLOT", "FENCE", "GATE", "BUILDING", "CARPORT", "POOL", "PATH", "TREE", "BUSH", "FLOWERS", "BARBECUE", "LOUNGER", "TABLE", "BENCH", "GROUP"];
 /** The garden furniture a plot spec places: plants, and furniture made for outdoors. */
@@ -40,7 +40,7 @@ const WITHOUT_OPTIONS: Readonly<Record<string, string>> = {
   PLOT: "every option shares the plot's land and its corners"
 };
 /** Every command keyword, for suggestions when a line starts with an unknown one, and for highlighting. */
-export const COMMANDS = [...new Set([...BUILDING_COMMANDS, ...PLOT_COMMANDS, "TREE", "BUSH", "FLOWERS", "POOL"])];
+export const COMMANDS = [...new Set([...BUILDING_COMMANDS, ...PLOT_COMMANDS, "POOL"])];
 
 /**
  * The bare words a parameter may take besides names, lengths and the types and shapes core lists (ROOM_TYPES and the
@@ -75,6 +75,9 @@ const BUSH_NAMES: Readonly<Record<string, string>> = {
   BOX: "EVERGREEN", BOXWOOD: "EVERGREEN", LAUREL: "EVERGREEN", HOLLY: "EVERGREEN", YEW: "EVERGREEN", CONIFER: "EVERGREEN",
   LILAC: "FLOWERING", HYDRANGEA: "FLOWERING", RHODODENDRON: "FLOWERING", AZALEA: "FLOWERING", ROSE: "FLOWERING", FORSYTHIA: "FLOWERING", BLOSSOM: "FLOWERING", FLOWERS: "FLOWERING"
 };
+/** What people call planted and paved ground, as a TERRACE's TYPE: GARDEN, and none. */
+const GARDEN_NAMES: readonly string[] = ["COURTYARD", "COURT", "ATRIUM", "LAWN", "GRASS", "GREEN", "PLANTED", "PLANTING", "LANDSCAPE", "YARD"];
+const PAVED_NAMES: readonly string[] = ["PATIO", "TERRACE", "PAVED", "PAVING", "OPEN", "DECK", "BALCONY", "PORCH", "VERANDA", "LOGGIA"];
 /** What people call the two kinds of toilet, and the TYPE each is written as. */
 const TOILET_NAMES: Readonly<Record<string, string>> = {
   ASIAN: "SQUAT", TURKISH: "SQUAT", EASTERN: "SQUAT", ORIENTAL: "SQUAT", INDIAN: "SQUAT", ORISSA: "SQUAT", JAPANESE: "SQUAT", WASHIKI: "SQUAT", PAN: "SQUAT", SQUATTING: "SQUAT", FLOOR: "SQUAT",
@@ -152,6 +155,9 @@ function squareFields(command: string): { explicit: string[]; inferred: string[]
   if (command === "TOILET") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
   if (command === "BIDET") return { explicit: [...FURNITURE_FIELDS, "TYPE", "BOXED"], inferred: ["DEPTH"] };
   if (command === "BENCH") return { explicit: [...FURNITURE_FIELDS, "TIERS"], inferred: ["DEPTH"] };
+  // Plants, in a TERRACE TYPE=GARDEN: a TREE or BUSH is round, WIDTH across, so it takes no DEPTH. None keeps floor clear.
+  if (command === "TREE" || command === "BUSH") return { explicit: ["WALL", "OFFSET", "PADDING", "WIDTH", "TYPE"], inferred: [] };
+  if (command === "FLOWERS") return { explicit: FURNITURE_FIELDS.filter((field) => field !== "CLEARANCE"), inferred: ["DEPTH"] };
   if ((FURNITURE_TYPES as readonly string[]).includes(command)) return { explicit: FURNITURE_FIELDS, inferred: ["DEPTH"] };
   return undefined;
 }
@@ -216,8 +222,8 @@ function otherSpec(keyword: string, plot: boolean): string | undefined {
     return `${keyword} belongs in a building's plan, not on the plot, which holds ${PLOT_COMMANDS.slice(1, -1).join(", ")}. Move it into a "plan:House" beside the plot, and build it there with BUILDING NAME=House PLAN=House AT=(x,y).`;
   }
   if (keyword === "PLOT") return "A PLOT is the land, with its fence, gates, paths, plants and buildings. It stands at the top of the file beside the plan, not in it: a plan holds the building alone, with its terraces and balconies. Move PLOT and the garden there, and build this plan on it with BUILDING NAME=House PLAN=House AT=(x,y).";
-  if (["GATE", "FENCE", "BUILDING", "CARPORT", "PATH", "TREE", "BUSH", "FLOWERS", "POOL"].includes(keyword)) {
-    return `${keyword} belongs on the plot, not in a building's plan: a plan holds the building alone, with its terraces and balconies, and the plot the land, its fence, gates, paths, plants, carports, pools and buildings. Move ${keyword} to a "plot:Lot" at the top of the file, beside the plan.`;
+  if (["GATE", "FENCE", "BUILDING", "CARPORT", "PATH", "POOL"].includes(keyword)) {
+    return `${keyword} belongs on the plot, not in a building's plan: a plan holds the building alone, with its terraces and balconies, and the plot the land, its fence, gates, paths, garden, carports, pools and buildings. Move ${keyword} to a "plot:Lot" at the top of the file, beside the plan.`;
   }
   return undefined;
 }
@@ -869,8 +875,16 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       if (keyword === "TERRACE" && roomType === "CARPORT" && !mode.builtin) {
         parser.error("PLOT_LINE_IN_BUILDING", "A carport stands on the plot, not in a building's plan: write CARPORT NAME=Carport SIZE=[3m,5.5m] AT=(x,y) ENTRANCE=BOTTOM on the PLOT, with FROM=House_BOTTOM_RIGHT to keep it beside the house. Leave it out of the plan, or make this an open terrace by removing TYPE.", keywordToken);
       } else if (keyword === "TERRACE") {
-        if (!roomType || !(TERRACE_TYPES as readonly string[]).includes(roomType)) invalid("TYPE", `${TERRACE_TYPES.join(", ")}, or omitted for an open terrace`);
-      } else if (!roomType || !(ROOM_TYPES as readonly string[]).includes(roomType)) invalid("TYPE", `one of ${ROOM_TYPES.join(", ")}`);
+        if (!roomType || !(TERRACE_TYPES as readonly string[]).includes(roomType)) {
+          const hint = PAVED_NAMES.includes(roomType ?? "") ? " Leave TYPE out." : GARDEN_NAMES.includes(roomType ?? "") ? " Write TYPE=GARDEN." : didYouMean(roomType ?? "", ["GARDEN"]);
+          parser.error("INVALID_PARAMETER", `TERRACE TYPE takes one value, GARDEN: planted ground, grass where trees, bushes and flowers grow. Without TYPE a terrace is paved.${hint}`, keywordToken);
+        }
+      } else if (!roomType || !(ROOM_TYPES as readonly string[]).includes(roomType)) {
+        const planted = GARDEN_NAMES.includes(roomType ?? "") || roomType === "GARDEN";
+        if (planted || PAVED_NAMES.includes(roomType ?? "")) {
+          parser.error("INVALID_PARAMETER", `ROOM TYPE=${roomType} is no room: ground open to the sky is a TERRACE, ${planted ? "with TYPE=GARDEN where it is planted and without TYPE where it is paved" : "without TYPE where it is paved and with TYPE=GARDEN where it is planted"}. Write TERRACE in place of ROOM.`, keywordToken);
+        } else invalid("TYPE", `one of ${ROOM_TYPES.join(", ")}`);
+      }
     }
     if (diagnostics.length > initialDiagnostics) return null;
     noteQuotedName(name!);
