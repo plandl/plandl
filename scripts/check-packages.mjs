@@ -12,15 +12,9 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { build } from "esbuild";
+import { PACKAGES } from "./packages.mjs";
 
 const root = resolve(import.meta.dirname, "..");
-export const PACKAGES = [
-  { name: "@plandl/core", dir: "modules/core" },
-  { name: "@plandl/svg", dir: "modules/renderer" },
-  { name: "@plandl/3d", dir: "modules/renderer-3d" },
-  { name: "@plandl/viewer", dir: "modules/viewer" },
-  { name: "plandl", dir: "packages/plandl" }
-];
 
 const args = process.argv.slice(2);
 const from = args.includes("--from") ? resolve(args[args.indexOf("--from") + 1]) : undefined;

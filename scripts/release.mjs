@@ -11,7 +11,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { PACKAGES } from "./check-packages.mjs";
+import { PACKAGES } from "./packages.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const version = process.argv[2];
