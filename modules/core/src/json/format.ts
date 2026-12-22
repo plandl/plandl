@@ -54,9 +54,9 @@ export interface PlanChange {
  */
 export function changesOf(before: unknown, after: unknown, at = ""): PlanChange[] {
   const changes: PlanChange[] = [];
-  const isPart = (key: string): boolean => isChild(key) || key === "grid" || key === "default";
   const from = isObject(before) ? before : {};
   const to = isObject(after) ? after : {};
+  const isPart = (key: string): boolean => isChild(key, from[key]) || isChild(key, to[key]) || key === "grid" || key === "default";
   const keys = [...new Set([...Object.keys(from), ...Object.keys(to)])];
   const fields = keys.filter((key) => !isPart(key) && JSON.stringify(from[key]) !== JSON.stringify(to[key]));
   if (at !== "" && isObject(before) && isObject(after) && fields.length > 0) changes.push({ change: "changed", pointer: at, fields });

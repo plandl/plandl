@@ -1,6 +1,6 @@
 import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
-import { BATH_SHAPES, BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES } from "../types.js";
-import { FIXED_FURNITURE, MAX_BENCH_TIERS, TERRACE_ROOF_TYPE } from "../defaults.js";
+import { BATH_SHAPES, BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, POTTED_PLANT_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES } from "../types.js";
+import { FIXED_FURNITURE, MAX_BENCH_TIERS, ROUND_PLANTS, TERRACE_ROOF_TYPE } from "../defaults.js";
 import { COFFEE_TABLE_HEIGHT, FURNITURE_HEIGHTS } from "../heights.js";
 import { cannotTurn } from "../turn.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
@@ -75,6 +75,13 @@ const BUSH_NAMES: Readonly<Record<string, string>> = {
   BOX: "EVERGREEN", BOXWOOD: "EVERGREEN", LAUREL: "EVERGREEN", HOLLY: "EVERGREEN", YEW: "EVERGREEN", CONIFER: "EVERGREEN",
   LILAC: "FLOWERING", HYDRANGEA: "FLOWERING", RHODODENDRON: "FLOWERING", AZALEA: "FLOWERING", ROSE: "FLOWERING", FORSYTHIA: "FLOWERING", BLOSSOM: "FLOWERING", FLOWERS: "FLOWERING"
 };
+/** Common potted plants, and the TYPE of PLANT each is written as. */
+export const POTTED_PLANT_NAMES: Readonly<Record<string, string>> = {
+  FICUS: "LEAFY", FIDDLE_LEAF_FIG: "LEAFY", FIG: "LEAFY", FIG_TREE: "LEAFY", MONSTERA: "LEAFY", RUBBER_PLANT: "LEAFY", RUBBER_TREE: "LEAFY", PHILODENDRON: "LEAFY", POTHOS: "LEAFY", SCHEFFLERA: "LEAFY", DIEFFENBACHIA: "LEAFY", CALATHEA: "LEAFY", FERN: "LEAFY", OLIVE: "LEAFY", OLIVE_TREE: "LEAFY", CITRUS: "LEAFY", LEMON_TREE: "LEAFY", ZZ_PLANT: "LEAFY", FOLIAGE: "LEAFY", GREEN: "LEAFY", BUSHY: "LEAFY",
+  PALM: "PALM", KENTIA: "PALM", KENTIA_PALM: "PALM", ARECA: "PALM", ARECA_PALM: "PALM", PARLOUR_PALM: "PALM", PARLOR_PALM: "PALM", PALM_TREE: "PALM", DRACAENA: "PALM", YUCCA: "PALM", BIRD_OF_PARADISE: "PALM", STRELITZIA: "PALM",
+  SNAKE_PLANT: "UPRIGHT", SANSEVIERIA: "UPRIGHT", CACTUS: "UPRIGHT", SUCCULENT: "UPRIGHT", ALOE: "UPRIGHT", ALOE_VERA: "UPRIGHT", EUPHORBIA: "UPRIGHT", BAMBOO: "UPRIGHT", TALL: "UPRIGHT",
+  ORCHID: "FLOWERING", PEACE_LILY: "FLOWERING", ANTHURIUM: "FLOWERING", BEGONIA: "FLOWERING", GERANIUM: "FLOWERING", AFRICAN_VIOLET: "FLOWERING", HYDRANGEA: "FLOWERING", AZALEA: "FLOWERING", ROSE: "FLOWERING", FLOWER: "FLOWERING", FLOWERS: "FLOWERING"
+};
 /** What people call the two kinds of toilet, and the TYPE each is written as. */
 const TOILET_NAMES: Readonly<Record<string, string>> = {
   ASIAN: "SQUAT", TURKISH: "SQUAT", EASTERN: "SQUAT", ORIENTAL: "SQUAT", INDIAN: "SQUAT", ORISSA: "SQUAT", JAPANESE: "SQUAT", WASHIKI: "SQUAT", PAN: "SQUAT", SQUATTING: "SQUAT", FLOOR: "SQUAT",
@@ -141,7 +148,7 @@ function squareFields(command: string): { explicit: string[]; inferred: string[]
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "SLIDE", "LEAVES", "GLASS", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS", "FOOT_BENCH"], inferred: ["DEPTH"] };
-  if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE", "TYPE"], inferred: ["DEPTH"] };
+  if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE", "TYPE", "FLOWERS"], inferred: ["DEPTH"] };
   if (command === "DESK") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
   if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, ...SHOWER_SHAPES], inferred: ["DEPTH"] };
@@ -152,6 +159,8 @@ function squareFields(command: string): { explicit: string[]; inferred: string[]
   if (command === "TOILET") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
   if (command === "BIDET") return { explicit: [...FURNITURE_FIELDS, "TYPE", "BOXED"], inferred: ["DEPTH"] };
   if (command === "BENCH") return { explicit: [...FURNITURE_FIELDS, "TIERS"], inferred: ["DEPTH"] };
+  // A potted plant is round, WIDTH across its leaves, and needs no floor round it.
+  if (command === "PLANT") return { explicit: ["WALL", "OFFSET", "PADDING", "WIDTH", "TYPE"], inferred: [] };
   if ((FURNITURE_TYPES as readonly string[]).includes(command)) return { explicit: FURNITURE_FIELDS, inferred: ["DEPTH"] };
   return undefined;
 }
@@ -198,7 +207,7 @@ function plotCommandFields(command: string): { explicit: string[]; inferred: str
   if (command === "PATH") return { explicit: ["NAME", "FROM", "TO", "WIDTH"], inferred: [] };
   // A TREE or BUSH is round, WIDTH across, so it takes no DEPTH; TYPE says what kind it is.
   if (command === "TREE" || command === "BUSH") return { explicit: [...LAND_FIELDS.filter((field) => field !== "DEPTH"), "TYPE"], inferred: [] };
-  if (command === "TABLE") return { explicit: [...LAND_FIELDS, "CHAIRS", "ROTATE"], inferred: [] };
+  if (command === "TABLE") return { explicit: [...LAND_FIELDS, "CHAIRS", "FLOWERS", "ROTATE"], inferred: [] };
   if (LAND_FURNITURE.includes(command)) return { explicit: [...LAND_FIELDS, "ROTATE"], inferred: [] };
   return undefined;
 }
@@ -487,6 +496,15 @@ function stringValue(value: ParameterValue | undefined): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
+/** TABLE FLOWERS=TRUE: a vase of flowers in the middle of its top. Anything but TRUE or FALSE is an error. */
+function tableFlowersOf(parser: LineParser, value: ParameterValue | undefined, token: Token): true | undefined {
+  const written = stringValue(value);
+  if (value !== undefined && written !== "TRUE" && written !== "FALSE") {
+    parser.error("INVALID_PARAMETER", "A table has a vase of flowers in the middle of its top or none: write FLOWERS=TRUE or FLOWERS=FALSE. Their kind and number are not written.", token);
+  }
+  return written === "TRUE" ? true : undefined;
+}
+
 function scalarArray(value: ParameterValue | undefined): Scalar[] | undefined {
   return Array.isArray(value) && value.every((entry) => typeof entry !== "string" && !isPoint(entry)) ? value as Scalar[] : undefined;
 }
@@ -603,8 +621,10 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
         "UNKNOWN_PARAMETER",
         infer
           ? field === "OPTION" || field === "GROUP" ? `${field} goes before INFER: everything after INFER is computed. Move ${field}=... before INFER.` : `${field} cannot be inferred for ${keyword}.`
-          : field === "DEPTH" && (keyword === "TREE" || keyword === "BUSH")
-            ? `A ${keyword} is round, WIDTH across, so it takes no DEPTH. Remove DEPTH${keyword === "TREE" ? " and give the crown's width as WIDTH" : ""}.`
+          : field === "DEPTH" && (ROUND_PLANTS as readonly string[]).includes(keyword)
+            ? `A ${keyword} is round, WIDTH across, so it takes no DEPTH. Remove DEPTH${keyword === "TREE" ? " and give the crown's width as WIDTH" : keyword === "PLANT" ? " and give how far its leaves spread as WIDTH" : ""}.`
+            : field === "CLEARANCE" && keyword === "PLANT"
+              ? "A potted plant needs no clear floor round it, so it takes no CLEARANCE. Remove CLEARANCE."
             : mode.plot && keyword === "TREE" && ["WALL", "OFFSET", "PADDING"].includes(field)
               ? "A TREE stands where it grows and is not moved with the fence, a path or a building: give its trunk's place as AT=(x,y), in millimetres from the plot's origin."
             : field === "ROTATE" && keyword in FIXED_FURNITURE
@@ -1067,6 +1087,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   }
   const footBench = stringValue(fields.FOOT_BENCH);
   if (fields.FOOT_BENCH !== undefined && footBench !== "TRUE" && footBench !== "FALSE") invalid("FOOT_BENCH", "TRUE or FALSE: TRUE puts a bench across the foot of the bed");
+  const flowers = tableFlowersOf(parser, fields.FLOWERS, keywordToken);
   // CHAIRS=[FRONT,START,END]: the sides of a TABLE that seat people; one side may be written without brackets.
   const faces = ["FRONT", "BACK", "START", "END"];
   const chairs = fields.CHAIRS === undefined ? undefined : typeof fields.CHAIRS === "string" ? [fields.CHAIRS] : stringArray(fields.CHAIRS);
@@ -1149,10 +1170,10 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   }
   // TREE TYPE=CONIFER and the like, BUSH TYPE=EVERGREEN: what kind of plant. Common names of trees get their TYPE.
   const plantType = stringValue(fields.TYPE);
-  if (fields.TYPE !== undefined && (keyword === "TREE" || keyword === "BUSH")) {
-    const types: readonly string[] = keyword === "TREE" ? TREE_TYPES : BUSH_TYPES;
+  if (fields.TYPE !== undefined && (keyword === "TREE" || keyword === "BUSH" || keyword === "PLANT")) {
+    const types: readonly string[] = keyword === "TREE" ? TREE_TYPES : keyword === "BUSH" ? BUSH_TYPES : POTTED_PLANT_TYPES;
     if (!plantType || !types.includes(plantType)) {
-      const named = keyword === "TREE" ? TREE_NAMES[plantType ?? ""] : BUSH_NAMES[plantType ?? ""];
+      const named = (keyword === "TREE" ? TREE_NAMES : keyword === "BUSH" ? BUSH_NAMES : POTTED_PLANT_NAMES)[plantType ?? ""];
       const hint = named ? ` Write TYPE=${named} for ${article(plantType!.toLowerCase())}.` : didYouMean(plantType ?? "", types);
       parser.error("INVALID_PARAMETER", `${keyword} TYPE must be ${types.slice(0, -1).join(", ")} or ${types.at(-1)}; ${types[0]} is the default.${hint}`, keywordToken);
     }
@@ -1222,6 +1243,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     nightstands: nightstands as FurnitureDefinition["nightstands"],
     ...(footBench === "TRUE" ? { footBench: true as const } : {}),
     ...(tableType === "COFFEE" ? { tableType: "COFFEE" as const, chairs: [] } : chairs ? { chairs: chairs as FurnitureDefinition["chairs"] } : {}),
+    ...(flowers ? { flowers } : {}),
     ...(deskType === "VANITY" ? { deskType: "VANITY" as const } : {}),
     ...(shape && shape !== "RECTANGLE" ? { shape: shape as FurnitureDefinition["shape"] } : {}),
     wing,
@@ -1229,7 +1251,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     enclosure,
     ...(corner ? { corner } : {}),
     ...(steps === "START" || steps === "END" ? { steps } : {}),
-    ...((keyword === "TREE" || keyword === "BUSH") && plantType && plantType !== "DECIDUOUS" ? { plantType: plantType as FurnitureDefinition["plantType"] } : {}),
+    ...((ROUND_PLANTS as readonly string[]).includes(keyword) && plantType && plantType !== (keyword === "PLANT" ? "LEAFY" : "DECIDUOUS") ? { plantType: plantType as FurnitureDefinition["plantType"] } : {}),
     ...(toiletType === "SQUAT" ? { toiletType: "SQUAT" as const } : {}),
     ...(bidetType === "WALL_HUNG" ? { bidetType: "WALL_HUNG" as const } : {}),
     ...(bidetType === "WALL_HUNG" && boxed === "TRUE" ? { boxed: true as const } : {}),
@@ -1493,6 +1515,7 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
   if (fields.CHAIRS !== undefined && (!chairs || chairs.some((side) => !faces.includes(side)) || new Set(chairs).size !== chairs.length)) {
     invalid("CHAIRS", "a list of the sides with chairs, each once: FRONT, BACK, START, END, or [] for none");
   }
+  const flowers = tableFlowersOf(parser, fields.FLOWERS, keywordToken);
   if (failed()) return null;
   return {
     kind: "land",
@@ -1506,6 +1529,7 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
     ...(rotate !== undefined ? { rotate } : {}),
     ...(plantType && plantType !== "DECIDUOUS" ? { plantType: plantType as PlantType } : {}),
     ...(chairs ? { chairs: chairs as FurnitureFace[] } : {}),
+    ...(flowers ? { flowers } : {}),
     inferred,
     location
   };

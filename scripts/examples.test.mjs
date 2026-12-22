@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { BATH_SHAPES, BUSH_TYPES, DESK_TYPES, FURNITURE_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES, TOILET_TYPES, TREE_TYPES } from "@plandl/core";
+import { BATH_SHAPES, BUSH_TYPES, DESK_TYPES, FURNITURE_TYPES, POTTED_PLANT_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES, TOILET_TYPES, TREE_TYPES } from "@plandl/core";
 import { parsePlan } from "@plandl/core/internal";
 import { examples } from "./plandl-com.mjs";
 
@@ -53,6 +53,8 @@ test("the furniture pages show every furniture type, in every TYPE and shape", (
       shown.add(type);
       if (type === "TOILET") shown.add(`TOILET TYPE=${piece.toiletType ?? "SEATED"}`);
       if (type === "TREE" || type === "BUSH") shown.add(`${type} TYPE=${piece.plantType ?? "DECIDUOUS"}`);
+      if (type === "PLANT") shown.add(`PLANT TYPE=${piece.plantType ?? "LEAFY"}`);
+      if (type === "TABLE" && piece.flowers) shown.add("TABLE with FLOWERS");
       if (type === "SHOWER") shown.add(`SHOWER ${piece.enclosure?.shape ?? "tray"}`);
       if (type === "BATHTUB") shown.add(`BATHTUB ${piece.corner?.shape ?? "plain"}`);
       if (type === "TABLE") shown.add(`TABLE SHAPE=${piece.shape ?? "RECTANGLE"}`);
@@ -71,6 +73,8 @@ test("the furniture pages show every furniture type, in every TYPE and shape", (
     ...TOILET_TYPES.map((kind) => `TOILET TYPE=${kind}`),
     ...TREE_TYPES.map((kind) => `TREE TYPE=${kind}`),
     ...BUSH_TYPES.map((kind) => `BUSH TYPE=${kind}`),
+    ...POTTED_PLANT_TYPES.map((kind) => `PLANT TYPE=${kind}`),
+    "TABLE with FLOWERS",
     "SHOWER tray",
     ...SHOWER_SHAPES.map((shape) => `SHOWER ${shape}`),
     "BATHTUB plain",

@@ -17,6 +17,7 @@ Most of this page is the main language: everything an ordinary home is written w
 - [garages and garage doors](#garages-and-garage-doors), and cars: a `room` with `"type":"garage"`, a `door` with `"type":"sectional"`, `"roller"` or `"tilt"`, `car`;
 - [fireplaces, chimneys, and vent channels](#fireplaces-chimneys-and-vent-channels): `fireplace`, `chimney`, `vent`;
 - [plot specs](#plot-specs), the land round the buildings: [the plot and its fence](#the-plot-and-its-fence), [gates and paths](#gates-and-paths), [plants and barbecues](#trees-bushes-flowers-and-barbecues): `plot`, `fence`, `gate`, `path`, `tree`, `bush`, `flowers`, `barbecue`; and the [buildings](#buildings-on-a-plot) on it, each built to a plan, [carports](#carports) and [swimming pools](#swimming-pools): `building`, `carport`, `pool`;
+- [indoor plants and flowers](#indoor-plants-and-flowers): `plant`, `planter`, a `table` with `"flowers":true`;
 - [basements and window wells](#basements-and-window-wells): a `storey` with `"basement":true`;
 - [options](#options), alternatives within one plan or plot: keys that end in `:group:option`, and `group`.
 
@@ -661,7 +662,7 @@ A drawing shows a sliding leaf open, along the wall, with the place it shuts ove
 
 A window is fixed glass: nobody goes through it, and whatever opens is a `door`. (A plan does not say which windows have a sash to open for air, so `check` still keeps a `cooktop` out from under every window.) `"tall":true` takes its glass down to the floor, and a tall window keeps the usual head, level with the doors, and loses its sill and the wall under it. `"tall":"ceiling"` takes the glass up to the ceiling as well, 2.75 m in a 3 m storey, so the glass goes on over a [door set into it](#doors-in-windows). Drawings show a tall window in the blue of the other windows, with the gap through the wall white between grey jamb lines, and tell it apart in two ways: there are no sill lines on the wall faces, its glass is drawn doubled in the middle of the wall, and a thin grey threshold runs across the opening just inside the outer face, where the floor runs out to the outside.
 
-Nothing stands under a tall window, so its 600 mm [clearance](#clearances) is kept free of all furniture, not only of a wardrobe or a fridge: a sofa or a desk stands 600 mm back from the glass. If a sofa may stand against it, write `"clearance":0` on the window. A window lets in light, but it is not a way in or out: a way onto a garden or a balcony is a `door`. In the [3D view](../3d-view/) the sun reaches further into the room through a tall window, and above the first storey one with no floor outside it, terrace or room, has a glass guard across it outside, as high as a balcony's.
+Nothing stands under a tall window, so its 600 mm [clearance](#clearances) is kept free of all furniture, not only of a wardrobe or a fridge (a [potted plant](#indoor-plants-and-flowers), which is easily moved, may stand there): a sofa or a desk stands 600 mm back from the glass. If a sofa may stand against it, write `"clearance":0` on the window. A window lets in light, but it is not a way in or out: a way onto a garden or a balcony is a `door`. In the [3D view](../3d-view/) the sun reaches further into the room through a tall window, and above the first storey one with no floor outside it, terrace or room, has a glass guard across it outside, as high as a balcony's.
 
 ### Glass doors
 
@@ -717,7 +718,7 @@ The door connects the room to the terrace or the garden, so it also keeps an 800
 
 ## Furniture
 
-The kinds of furniture are `bed`, `cot`, `desk`, `cabinet`, `wall_cabinet`, `sink`, `fridge`, `oven`, `cooktop`, `hood`, `mirror`, `sofa`, `armchair`, `tv_stand`, `table`, `island`, `toilet`, `bidet`, `shower`, `bathtub`, `wardrobe`, `hooks`, `shoe_bench`, `washer`, `dishwasher`, `lounger`, `car`, `bench`, `heater`, and `barbecue`; a [plot](#plot-specs) adds `tree`, `bush`, and `flowers`, and its `carport` and `pool` hold a car and a pool. Their standard depths and typical widths are listed in the [guide](../../guide.txt) and on the [Defaults](../defaults/) page.
+The kinds of furniture are `bed`, `cot`, `desk`, `cabinet`, `wall_cabinet`, `sink`, `fridge`, `oven`, `cooktop`, `hood`, `mirror`, `sofa`, `armchair`, `tv_stand`, `table`, `island`, `toilet`, `bidet`, `shower`, `bathtub`, `wardrobe`, `hooks`, `shoe_bench`, `washer`, `dishwasher`, `lounger`, `car`, `bench`, `heater`, `barbecue`, `plant`, and `planter`; a [plot](#plot-specs) adds `tree`, `bush`, and `flowers`, and its `carport` and `pool` hold a car and a pool. Their standard depths and typical widths are listed in the [guide](../../guide.txt) and on the [Defaults](../defaults/) page.
 
 ```json
 "room:Bedroom":{
@@ -742,7 +743,7 @@ A piece of furniture goes in the room or terrace it stands in, named by a number
 - At 0, or without `rotate`, a piece stands square to its wall, its back to it. `offset`, `padding`, `width` and `depth` place it there first; then it turns on the spot, so changing `rotate` never moves its middle. A quarter turn to the left is 270, not -90.
 - Turned, its corners swing out: an armchair 850 mm square needs 100 mm of `padding` at 15 degrees, 160 mm at 30 and 180 mm at 45, and as much `offset` in a corner of the room. Where a corner would stand in a wall, `FURNITURE_OUTSIDE_ROOM` gives the `offset` and `padding` that hold it.
 - Everything about the piece turns with it: its clearance, a desk's or a table's chairs, a bed's nightstands, a sofa's corner. `front`, `back`, `start` and `end` stay the piece's own sides.
-- Loose furniture turns: `bed`, with its nightstands and foot bench, `cot`, `sofa`, `armchair`, `desk`, `table`, `tv_stand`, `cabinet`, `wardrobe`, `island`, `bench`, `shoe_bench`, `lounger`, `barbecue` and `flowers`. What hangs on its wall (`wall_cabinet`, `hood`, `mirror`, `hooks`), is piped to it (`sink`, `toilet`, `bidet`, `shower`, `bathtub`, `washer`, `dishwasher`), stands in a row of kitchen units (`fridge`, `oven`, `cooktop`) or is fixed in its place (`heater`, `fireplace`, `pool`, `car`) takes no `rotate`, nor does a `tree` or a `bush`, which is round. A sink or cooktop is not set into a turned cabinet or island.
+- Loose furniture turns: `bed`, with its nightstands and foot bench, `cot`, `sofa`, `armchair`, `desk`, `table`, `tv_stand`, `cabinet`, `wardrobe`, `island`, `bench`, `shoe_bench`, `lounger`, `barbecue`, `planter` and `flowers`. What hangs on its wall (`wall_cabinet`, `hood`, `mirror`, `hooks`), is piped to it (`sink`, `toilet`, `bidet`, `shower`, `bathtub`, `washer`, `dishwasher`), stands in a row of kitchen units (`fridge`, `oven`, `cooktop`) or is fixed in its place (`heater`, `fireplace`, `pool`, `car`) takes no `rotate`, nor does a `plant`, a `tree` or a `bush`, which is round. A sink or cooktop is not set into a turned cabinet or island.
 - [`plandl orient`](../tooling/) keeps the look: a turned plan leaves `rotate` as it is, since it counts from the piece's wall, and a mirrored one writes 360 less it.
 
 A compound's wall steps where one member's wall gives way to another's: `Living.bottom` runs along the hall wall under the living room, then along the kitchen's far wall under an open kitchen. Each such stretch is a wall segment, and `offset` counts along the segments one after another. A piece placed on one segment may run on past its end, across the step, if all of it stays on the compound's floor; its `offset` and `padding` count on the segment it starts on. So a sofa with its back to the hall wall can run on across the opening into the kitchen, centred under a TV on `Living.top`.
@@ -1015,6 +1016,38 @@ A wall-hung bidet takes its floor as one standing on it does: nothing stands und
 
 Drawings show a bidet from above with its round front, its bowl and drain, and the tap behind them, where a toilet has its cistern. The rim hides the foot of one and the gap under the other, so the two kinds look the same; the SVG marks a wall-hung one with `data-type="WALL_HUNG"`. A boxed one has its box behind it, wider than the bidet. The [3D view](../3d-view/) shows one on its foot and the other clear of the floor. A wrong `type` is an error that names the right one: `"wall_mounted"` or `"hung"` asks for `"wall_hung"`, `"pedestal"` or `"back_to_wall"` for `"floor_standing"`. The sizes and their sources are on the [Defaults](../defaults/#bidets) page.
 
+### Indoor plants and flowers
+
+An add-on. A `plant` is a potted plant, in any room, on a terrace or on a balcony. It is round: `width` is how far its leaves spread, which is also how far it reaches from its wall, so it takes no `depth` and no `rotate`. A `planter` is a long box of plants, 450 mm high and 300 mm deep unless you write `depth`. `"flowers":true` on a `table` stands a vase of flowers in the middle of its top:
+
+```json
+"room:Living":{
+  "plant:1":{"wall":"left","offset":100,"padding":100,"width":1000,"type":"palm"},
+  "plant:2":{"wall":"left","offset":3800,"padding":100,"width":800},
+  "planter":{"wall":"right","offset":1200,"padding":4300,"width":2200},
+  "table":{"wall":"right","offset":1450,"padding":1300,"width":1800,"flowers":true}
+}
+```
+
+`type` says what the plant looks like, and with its `width` how tall it stands in the [3D view](../3d-view/):
+
+| `type` | Looks like | Such as | Height |
+|---|---|---|---|
+| `"leafy"` (default) | broad leaves up its stems | ficus, monstera, rubber plant, fern | 1.8 × its `width`, at most 1.9 m |
+| `"palm"` | long arching fronds | kentia, areca, yucca | 2 × its `width`, at most 2.2 m |
+| `"upright"` | stiff leaves, narrow | snake plant, cactus, aloe | 2.5 × its `width`, at most 1.5 m |
+| `"flowering"` | low leaves under flowers | orchid, peace lily | 1.4 × its `width`, at most 900 mm |
+
+A plant's own name is an error that gives the type to write: `"type":"monstera"` is told `"type":"leafy"`.
+
+A plant or planter needs no clear floor of its own, but it stands on the floor as any piece does: `check` reports one in a door's swing, in the way through an opening, or in the floor a sofa, a counter or a table needs. It may stand in front of any window, a tall one too, since a pot is moved to reach the glass, but not where [curtains](#curtains) hang (`CURTAINS_BLOCKED`).
+
+A planter is a rectangular piece like a cabinet, and takes `rotate`. It stands along a wall or a terrace's open edge, or out in an open room as a low divider: `padding` holds it off its wall, as behind the sofa above, or `"width":300` with a long `depth` stands it end-on.
+
+`"flowers":true` works on a table of any shape, on a coffee table, and on a table in the garden. The vase is part of the table: always in its middle, it moves and turns with it and takes no floor. No other furniture takes it.
+
+What grows in the ground, a tree, a bush or a bed of `flowers`, belongs on the [plot](#trees-bushes-flowers-and-barbecues). The [indoor plants example](../../examples/indoor-plants/) has every type, and the [Defaults](../defaults/#indoor-plants-and-flowers) page has the sizes and their sources.
+
 ## Clearances
 
 Furniture is only usable with free floor next to it: an aisle to work at a counter, room to pull out a chair, space to walk round a bed. PlanDL calls that floor a **clearance**. Every piece of furniture, door, opening, and window has one, and `plandl check` keeps it free:
@@ -1037,7 +1070,7 @@ Where two sides that meet at a corner both have a clearance, the corner between 
 - A `car` keeps 700 mm across its nose and 700 mm beside its doors, which is the middle of each long side, so the strips do not meet round its corners. In a plot's carport the posts count like walls: none may stand in those strips.
 - A `bed` keeps 600 mm at the foot. A double bed (`width` 1300 mm or more) also keeps 600 mm along both sides and both foot corners, to walk round it and make it. A single bed keeps 600 mm along one side and the foot corner on that side; its other side may stand against a wall. The clear side is the freer one, so a single bed pushed into a corner is used from its open side, and 800 mm of its length free is enough to get in and out: a desk may stand beside the rest.
 
-Doors and openings keep a landing 800 mm deep on each side that has a space. It is as wide as the opening, or for a hinged door as the way through between its jambs, `width` less 100 mm. On the side a door swings into, the landing is at least as deep as the leaf is wide, so it covers the whole swing of the leaf. A window keeps 600 mm in front of it free of tall furniture (`wardrobe` and `fridge`) and of `hooks`, whose coats would hang over it: a desk, a bed, a sofa, a TV stand, or a counter may stand under a window, a wardrobe may not. A [tall window](#tall-windows) reaches the floor, so nothing stands under it and its 600 mm are kept free of all furniture. A window with a [door set into it](#doors-in-windows) keeps them only in front of the glass beside the door.
+Doors and openings keep a landing 800 mm deep on each side that has a space. It is as wide as the opening, or for a hinged door as the way through between its jambs, `width` less 100 mm. On the side a door swings into, the landing is at least as deep as the leaf is wide, so it covers the whole swing of the leaf. A window keeps 600 mm in front of it free of tall furniture (`wardrobe` and `fridge`) and of `hooks`, whose coats would hang over it: a desk, a bed, a sofa, a TV stand, or a counter may stand under a window, a wardrobe may not. A [tall window](#tall-windows) reaches the floor, so nothing stands under it and its 600 mm are kept free of all furniture but potted plants and planters. A window with a [door set into it](#doors-in-windows) keeps them only in front of the glass beside the door.
 
 `clearance` overrides the standard depth on every side the item has one, corners included (a table's sides with and without chairs alike), and `"clearance":0` turns it off. Use it for a deliberate exception, and say why in a `"note"`:
 

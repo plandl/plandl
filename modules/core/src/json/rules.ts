@@ -16,7 +16,7 @@ export function jsonRules(json: JsonObject): Diagnostic[] {
   const groupOf = new Map<string, { group: string; at: string }>();
   const keys = (object: JsonObject, at: string): void => {
     for (const [key, value] of Object.entries(object)) {
-      if (!isChild(key)) continue;
+      if (!isChild(key, value)) continue;
       const here = `${at}${pointer(key)}`;
       if (key.includes(":") && key.split(":").length % 2 === 1) error(here, "OPTION_GROUP", `${key}: after its kind and name a key names each option as group:option, such as ${kindOf(key)}:${nameOf(key)}:Parking:Garage; a key with options needs a name, ${kindOf(key)}:1:Parking:Garage.`);
       for (const [group, option] of pairsOfKey(key)) {
@@ -33,7 +33,7 @@ export function jsonRules(json: JsonObject): Diagnostic[] {
   keys(json, "");
   const doors = (object: JsonObject, at: string): void => {
     for (const [key, value] of Object.entries(object)) {
-      if (!isChild(key) || !isObject(value)) continue;
+      if (!isChild(key, value) || !isObject(value)) continue;
       const here = `${at}${pointer(key)}`;
       const kind = kindOf(key);
       if (SPACES.has(kind.toUpperCase())) {
@@ -57,7 +57,7 @@ export function spaceKinds(json: JsonObject): Map<string, string> {
   const kinds = new Map<string, string>();
   const visit = (object: JsonObject): void => {
     for (const [key, value] of Object.entries(object)) {
-      if (!isChild(key) || !isObject(value)) continue;
+      if (!isChild(key, value) || !isObject(value)) continue;
       if (SPACES.has(kindOf(key).toUpperCase())) kinds.set(nameOf(key), kindOf(key));
       if (kindOf(key) === "plan" || kindOf(key) === "storey") visit(value);
     }

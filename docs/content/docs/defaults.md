@@ -68,7 +68,9 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 | 900mm | `cabinet`, `sink`, `oven`, `cooktop`, `island`, `bench` (a single bench) |
 | 1000mm | `bench` in a sauna: the upper bench of two tiers, the lower one 550mm; with `"tiers":3` 1150, 700 and 250mm |
 | 1000mm | `bush`, round |
+| 1000mm | `planter`: a box 450mm high, and its plants |
 | 1100mm | `barbecue`, its lid shut |
+| 1080mm | `plant` 600mm across, `leafy`; by its `type` and `width` (see [below](#indoor-plants-and-flowers)) |
 | 1450mm | `car` |
 | 1700mm | `hooks`: a board on the wall with the hooks 1600mm up and coats hanging to 900mm; the floor under them is free |
 | 1700mm | `hood`: a chimney cooker hood, its canopy from 1550mm up (650mm over the hob), its chimney on up to the ceiling |
@@ -141,6 +143,8 @@ Each kind of furniture has a standard depth, used when `depth` is omitted. `plan
 | `tree` | = `width` | the crown across, by `type`: `deciduous` 3000–5000mm a small garden tree (rowan, crab apple), 6000–10000mm a large one (oak, maple); `conifer` 2500–4000mm; `birch` 3000–4000mm; `fruit` 2500–4000mm; `palm` 3000–5000mm; round, so no `depth` |
 | `bush` | = `width` | 500–1500mm across, any `type`; a hedge is a row of them; round, so no `depth` |
 | `flowers` | 1000mm | any; a flower bed or border, 600–1500mm deep, on the [plot](#gardens) |
+| `plant` | = `width` | across its leaves, by `type`: `leafy` 500–900mm, `palm` 800–1200mm, `upright` 300–500mm, `flowering` 300–500mm; round, so no `depth` (see [below](#indoor-plants-and-flowers)) |
+| `planter` | 300mm | 750–1200mm; a longer one is a row of boxes |
 | `barbecue` | 600mm | 600mm a kettle grill, 1200–1500mm a gas grill with its side shelves (see [below](#gardens)) |
 
 ## Clearances
@@ -173,9 +177,10 @@ Each kind keeps a [clearance](../language/#clearances): floor no other furniture
 | `heater` | 500mm | in front: the heater's safety distance, free of benches and anything else that burns; write the figure from the heater's manual with `clearance` |
 | `pool` | 1200mm | the deck all round the water, a plot's `pool` `deck` |
 | `tree`, `bush`, `flowers` | none | a tree's crown is overhead and only its 400mm trunk stands on the ground, so furniture may stand under it, but not a `barbecue` |
+| `plant`, `planter` | none | a pot is reached from anywhere and can be moved, so one may stand before any window; it still stands on the floor, and no other piece's clearance may hold it |
 | `barbecue` | 600mm | on every side, with the corners: anything that burns keeps away, a house wall, a bush or a tree's crown included, and the cook stands in front |
 | `door`, `opening` | 800mm | on each side that has a space, as wide as the opening, or for a hinged door as the way through between its jambs (`width` − 100mm); on the side a door swings into, at least as deep as the leaf is wide (`width` − 100mm, half that for `"leaves":2`), so it covers the swing; a `sliding` or `pocket` door does not swing; a car may stand in a garage door's landing |
-| `window` | 600mm | in front, kept free of tall furniture (`wardrobe`, `fridge`) and `hooks` only; of all furniture for a tall window (`"tall":true` or `ceiling`). With a door set into it, only in front of the glass beside the door |
+| `window` | 600mm | in front, kept free of tall furniture (`wardrobe`, `fridge`) and `hooks` only; of all furniture but a `plant` or a `planter` for a tall window (`"tall":true` or `ceiling`). With a door set into it, only in front of the glass beside the door |
 
 ### Double beds
 
@@ -204,6 +209,19 @@ A bed counts as a double from 1300mm. The narrowest standard double is 1350mm wi
 | From a window | 300mm, advice | RoSPA keeps a cot [away from radiators and sunny windows](https://rospa.com/keeping-kids-safe-hub/bedtime) and looped blind cords out of a child's bedroom. It gives no distance: 300mm is our judgement |
 
 A cot in the parents' room is usual: Northern Ireland's [housing association guide](https://www.communities-ni.gov.uk/sites/default/files/publications/communities/hagds-tba-standards-bedroom-furniture-and-space-requirements.pdf) asks for occasional space for one, 600 × 1200mm, in the main bedroom of a family home. PlanDL has no radiators, so `check` cannot tell when a cot stands beside one.
+
+### Indoor plants and flowers
+
+| Setting | Value | Why |
+|---|---:|---|
+| `leafy` | 1.8 × `width` high, at most 1900mm | Gardens Illustrated gives a fiddle leaf fig [1.8 × 1.2m](https://www.gardensillustrated.com/plants/house-plants/large-indoor-plants-best), 1.5 times; most in a room are narrower |
+| `palm` | 2 × `width`, at most 2200mm | the same list: an areca palm 1.8m × 750mm, 2.4 times, and a kentia 3 × 2m, 1.5 times |
+| `upright` | 2.5 × `width`, at most 1500mm | the same list: a cylindrical snake plant 1.2m × 500mm, 2.4 times, and an African milk tree 1.8m × 500mm |
+| `flowering` | 1.4 × `width`, at most 900mm | a peace lily is up to [500mm high and wide](https://www.rhs.org.uk/plants/17623/spathiphyllum-wallisii/details) (RHS), here with its pot |
+| `planter` | 300mm deep, its box 450mm high | [Lechuza's Cararo](https://www.bloomling.ch/en-CH/lechuza/cararo-premium-planter), sold as a room divider, is 750 × 300mm and 430mm high |
+| Flowers on a table | 300mm across and high | World Market keeps flowers on a dining table [under 12in](https://www.worldmarket.com/inspiration/ideas-and-tips/entertaining/table-centerpiece-ideas-every-style-occasion.html) (305mm), so people see each other over them; the width is our judgement. On a narrow table the vase is at most 45% of its narrower side across |
+
+The heights include the pot, and are drawn in the 3D view alone: nothing in a plan sets them. Under a low ceiling a plant stops 100mm short of it.
 
 ### Coffee tables
 

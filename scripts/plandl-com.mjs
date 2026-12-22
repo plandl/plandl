@@ -26,7 +26,7 @@ export const examples = [
   // The language's constructs, one page each.
   "grid-and-rooms", "doors-and-openings", "glass-doors", "windows", "walls", "storeys", "basement", "site-roofs", "garages", "plot-and-garden", "house-and-shed", "options", "changeset",
   // The furniture demos, by room.
-  "kitchen-furniture", "bathroom-furniture", "bedroom-furniture", "living-room-furniture", "fireplaces", "hall-furniture",
+  "kitchen-furniture", "bathroom-furniture", "bedroom-furniture", "living-room-furniture", "indoor-plants", "fireplaces", "hall-furniture",
   "outdoor-furniture", "garden-plants"
 ];
 export const stepsDirectory = "examples/step-by-step";

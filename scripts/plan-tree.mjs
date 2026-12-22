@@ -33,7 +33,7 @@ const inline = (value) => {
 };
 
 /** A key: "room:Living" as its kind and its name (and an option's group and option), "inferred" as the compiler's, any other as a parameter. */
-function keyHtml(key) {
+function keyHtml(key, value) {
   const colon = key.indexOf(":");
   if (colon > 0) {
     const kind = key.slice(0, colon);
@@ -44,7 +44,8 @@ function keyHtml(key) {
     return span("pt-key", `"${span(kindClass, text(kind))}:${span("pt-name", text(name))}${suffix}"`);
   }
   // The only one of its kind in its object, keyed bare: "bed".
-  if (BARE.has(key)) return span("pt-key", `"${span(FURNITURE.has(key) ? "pt-kind pt-furniture" : "pt-kind", text(key))}"`);
+  // A table's "flowers":true is a parameter, a plot's "flowers":{...} a flower bed.
+  if (BARE.has(key) && value !== null && typeof value === "object") return span("pt-key", `"${span(FURNITURE.has(key) ? "pt-kind pt-furniture" : "pt-kind", text(key))}"`);
   if (key === "inferred") return span("pt-key pt-inferred-key", text(JSON.stringify(key)));
   return span("pt-key", text(JSON.stringify(key)));
 }
@@ -55,7 +56,7 @@ function valueHtml(value) {
   if (typeof value === "number") return span("pt-number", String(value));
   if (typeof value === "string") return span("pt-string", text(JSON.stringify(value)));
   if (Array.isArray(value)) return `[${value.map(valueHtml).join(",")}]`;
-  return `{${Object.entries(value).map(([key, entry]) => `${keyHtml(key)}:${valueHtml(entry)}`).join(",")}}`;
+  return `{${Object.entries(value).map(([key, entry]) => `${keyHtml(key, entry)}:${valueHtml(entry)}`).join(",")}}`;
 }
 
 /**

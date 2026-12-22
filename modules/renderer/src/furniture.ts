@@ -1,5 +1,5 @@
-import { cornerFireplace, HEARTH_DEPTH, HEARTH_SIDE, bathGeometry, benchTierLayout, bidetFrame, bidetGeometry, cooktopGlass, cooktopZones, islandStools, sinkBowl, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType, vanityMirror } from "@plandl/core/internal";
-import type { BushType, FurnitureFace, ResolvedFurniture, TableShape, TreeType } from "@plandl/core/internal";
+import { cornerFireplace, HEARTH_DEPTH, HEARTH_SIDE, bathGeometry, benchTierLayout, bidetFrame, bidetGeometry, cooktopGlass, cooktopZones, islandStools, sinkBowl, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType, vanityMirror, pottedPlantType, tableFlowers } from "@plandl/core/internal";
+import type { BushType, FurnitureFace, PottedPlantType, ResolvedFurniture, TableShape, TreeType } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
 
@@ -878,6 +878,80 @@ function flowers(width: number, depth: number): string {
   return shapes.join("");
 }
 
+const POT = 'fill="#ecd9c6" stroke="#2d3748" stroke-width="20"';
+const POT_LEAF = 'fill="#9ae6b4" stroke="#276749" stroke-width="12" stroke-linejoin="round"';
+const POT_LEAF_BACK = 'fill="#68d391" stroke="#276749" stroke-width="12" stroke-linejoin="round"';
+const POT_VEIN = 'fill="none" stroke="#276749" stroke-width="9" stroke-linecap="round"';
+
+/** A leaf from (cx, cy) at an angle, from r0 to r1 out, `wide` across at `swell` of its length, with its midrib. */
+function leaf(cx: number, cy: number, angle: number, r0: number, r1: number, wide: number, swell: number, attributes: string): string {
+  const at = (r: number, side: number): string => `${format(cx + r * Math.cos(angle) - side * Math.sin(angle))} ${format(cy + r * Math.sin(angle) + side * Math.cos(angle))}`;
+  const r = r0 + (r1 - r0) * swell;
+  return [
+    path(`M ${at(r0, 0)} Q ${at(r, wide)} ${at(r1, 0)} Q ${at(r, -wide)} ${at(r0, 0)} Z`, attributes),
+    path(`M ${at(r0, 0)} L ${at(r0 + (r1 - r0) * 0.85, 0)}`, POT_VEIN)
+  ].join("");
+}
+
+/** A flower seen from above: five petals round its eye, `radius` out. */
+function bloom(x: number, y: number, radius: number, colour: string): string {
+  const petals = Array.from({ length: 5 }, (_, index) => {
+    const angle = 2 * Math.PI * index / 5 - Math.PI / 2;
+    return ellipse(x + radius * 0.55 * Math.cos(angle), y + radius * 0.55 * Math.sin(angle), radius * 0.45, radius * 0.45, `fill="${colour}" stroke="none"`);
+  });
+  return [...petals, ellipse(x, y, radius * 0.28, radius * 0.28, 'fill="#f6e05e" stroke="none"')].join("");
+}
+
+/** A potted plant from above: its pot, and leaves out to its WIDTH as its TYPE has them. */
+function pottedPlant(size: number, type: PottedPlantType): string {
+  const middle = size / 2;
+  const around = (count: number, turn: number, r0: number, r1: number, wide: number, swell: number, attributes: string): string[] => Array.from({ length: count }, (_, index) =>
+    leaf(middle, middle, 2 * Math.PI * (index + turn) / count, middle * r0, middle * r1, middle * wide, swell, attributes));
+  switch (type) {
+    case "PALM":
+      // Long slim fronds arching out over the pot.
+      return [ellipse(middle, middle, middle * 0.36, middle * 0.36, POT), ...around(7, 0.5, 0, 0.84, 0.2, 0.45, POT_LEAF_BACK), ...around(7, 0, 0, 1, 0.2, 0.5, POT_LEAF)].join("");
+    case "UPRIGHT":
+      // Stiff blades that stay over the pot.
+      return [ellipse(middle, middle, middle * 0.96, middle * 0.96, POT), ...around(6, 0.5, 0.05, 0.62, 0.24, 0.5, POT_LEAF_BACK), ...around(6, 0, 0.05, 0.78, 0.24, 0.5, POT_LEAF)].join("");
+    case "FLOWERING": {
+      const blooms = [[0, -0.42], [0.42, 0.06], [-0.4, 0.02], [0.12, 0.42]].map(([x, y], index) => bloom(middle * (1 + x!), middle * (1 + y!), middle * 0.32, index % 2 === 0 ? "#f687b3" : "#ed64a6"));
+      return [ellipse(middle, middle, middle * 0.5, middle * 0.5, POT), ...around(9, 0, 0.1, 1, 0.42, 0.55, POT_LEAF), ...blooms].join("");
+    }
+    default:
+      // Broad leaves, the lower ones reaching out from under the upper ones.
+      return [ellipse(middle, middle, middle * 0.45, middle * 0.45, POT), ...around(6, 0.5, 0.1, 1, 0.6, 0.62, POT_LEAF_BACK), ...around(5, 0.2, 0.05, 0.7, 0.5, 0.6, POT_LEAF)].join("");
+  }
+}
+
+/** A planter: a long box, and a row of plants in it along its longer side. */
+function planter(width: number, depth: number): string {
+  const long = Math.max(width, depth);
+  const short = Math.min(width, depth);
+  const rim = Math.min(45, short * 0.15);
+  const count = Math.max(1, Math.round((long - 2 * rim) / (short * 0.85)));
+  const shapes = [rect(0, 0, width, depth, OUTLINE, 20), rect(rim, rim, width - 2 * rim, depth - 2 * rim, 'fill="#ecd9c6" stroke="#2d3748" stroke-width="12"', 12)];
+  for (let index = 0; index < count; index += 1) {
+    const along = rim + (long - 2 * rim) * (index + 0.5) / count;
+    const [x, y] = width >= depth ? [along, short / 2] : [short / 2, along];
+    const reach = Math.min(short / 2 - rim, (long - 2 * rim) / count / 2);
+    for (let blade = 0; blade < 7; blade += 1) shapes.push(leaf(x, y, 2 * Math.PI * (blade + index * 0.5) / 7, 0, reach, reach * 0.45, 0.55, blade % 2 === 0 ? POT_LEAF : POT_LEAF_BACK));
+  }
+  return shapes.join("");
+}
+
+/** The vase of flowers in the middle of a table WIDTH x DEPTH: a round bunch of blooms with leaves under them. */
+function vaseOfFlowers(width: number, depth: number): string {
+  const radius = tableFlowers(width, depth) / 2;
+  const [x, y] = [width / 2, depth / 2];
+  const leaves = Array.from({ length: 8 }, (_, index) => leaf(x, y, 2 * Math.PI * (index + 0.5) / 8, 0, radius, radius * 0.4, 0.6, POT_LEAF));
+  const blooms = Array.from({ length: 5 }, (_, index) => {
+    const angle = 2 * Math.PI * index / 5 - Math.PI / 2;
+    return bloom(x + radius * 0.5 * Math.cos(angle), y + radius * 0.5 * Math.sin(angle), radius * 0.36, BLOOMS[index % BLOOMS.length]!);
+  });
+  return `<g data-part="flowers">${[...leaves, ...blooms, bloom(x, y, radius * 0.36, "#ffffff")].join("")}</g>`;
+}
+
 /** Draws a piece mirrored along its wall, so a part at its START is drawn like one at its END. */
 function mirrored(width: number, body: string): string {
   return `<g transform="matrix(-1 0 0 1 ${format(width)} 0)">${body}</g>`;
@@ -905,7 +979,10 @@ function symbol(furniture: ResolvedFurniture): string {
     case "ARMCHAIR": return armchair(width, depth);
     case "TV_STAND": return tvStand(width, depth);
     case "LOUNGER": return lounger(width, depth);
-    case "TABLE": return furniture.shape ? shapedTable(width, depth, furniture.shape, furniture.chairs ?? []) : table(width, depth, furniture.chairs);
+    case "TABLE": {
+      const body = furniture.shape ? shapedTable(width, depth, furniture.shape, furniture.chairs ?? []) : table(width, depth, furniture.chairs);
+      return furniture.flowers ? `${body}${vaseOfFlowers(width, depth)}` : body;
+    }
     case "SINK": return furniture.setInto ? facing(furniture, inlaidSink(width, depth)) : sink(width, depth);
     case "TOILET": return furniture.toiletType === "SQUAT" ? squatToilet(width, depth) : toilet(width, depth);
     case "BIDET": return furniture.boxed ? boxedBidet(width, depth) : bidet(width, depth);
@@ -937,6 +1014,8 @@ function symbol(furniture: ResolvedFurniture): string {
     case "BARBECUE": return barbecue(width, depth);
     case "FLOWERS": return flowers(width, depth);
     case "FIREPLACE": return fireplace(furniture);
+    case "PLANT": return pottedPlant(width, pottedPlantType(furniture));
+    case "PLANTER": return planter(width, depth);
   }
 }
 
