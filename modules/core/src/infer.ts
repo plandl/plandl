@@ -1,4 +1,5 @@
 import { accessOf } from "./analyze.js";
+import { ROUND_PLANTS } from "./defaults.js";
 import { formatString, maskQuoted, splitComment } from "./names.js";
 import { planFor } from "./options.js";
 import { parseLines } from "./parser/parser.js";
@@ -72,7 +73,8 @@ function facts(definition: Definition, plan: ResolvedPlan): string[] {
     return [...(definition.width ? [] : [`WIDTH=${millimetres(column.width)}`]), ...(definition.depth || definition.shape ? [] : [`DEPTH=${millimetres(column.depth)}`])];
   }
   if (definition.kind === "furniture") {
-    if (definition.depth) return [];
+    // A TREE or BUSH is round: it has no DEPTH to write.
+    if (definition.depth || ROUND_PLANTS.includes(definition.furnitureType)) return [];
     const furniture = plan.furniture.find((candidate) => candidate.location.line === definition.location.line);
     return furniture ? [`DEPTH=${millimetres(furniture.depth)}`] : [];
   }
