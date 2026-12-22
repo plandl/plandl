@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parseLines } from "@plandl/core/internal";
 import { resolvePlan } from "@plandl/core/internal";
-import { offsetRings, straightSkeleton, unionOutline } from "@plandl/core/internal";
+import { offsetRings, ROOF_BUILD, straightSkeleton, unionOutline } from "@plandl/core/internal";
 import { buildRoofs } from "../dist/roof.js";
 import { triangles } from "../dist/mesh.js";
 import { buildScene, WalkWorld } from "@plandl/3d";
@@ -230,6 +230,71 @@ test("a building standing in a courtyard gets its own roof, and the courtyard st
   const [ring, pavilion] = [...model.regions].sort((a, b) => b.outline.length - a.outline.length);
   assert.equal(ring.outline.length, 2);
   assert.equal(pavilion.outline.length, 1);
+});
+
+// A 12 x 12m square ring of rooms round a 4 x 4m paved court, open to the sky unless a roof is written over it.
+const courtHouse = (...roofs) => {
+  const parsed = parseAny(["VERSION 1.0", "GRID LINES_X=[4m,8m,12m] LINES_Y=[4m,8m,12m]", ...roofs,
+    "ROOM NAME=Front TYPE=LIVING X=[0,3] Y=[0,1]",
+    "ROOM NAME=Back TYPE=LIVING X=[0,3] Y=[2,3]",
+    "ROOM NAME=Left TYPE=BEDROOM X=[0,1] Y=[1,2]",
+    "ROOM NAME=Right TYPE=BEDROOM X=[2,3] Y=[1,2]",
+    "TERRACE NAME=Court X=[1,2] Y=[1,2]",
+    "DOOR BETWEEN=[OUTSIDE,Front] SIDE=BOTTOM WIDTH=1m"].join("\n"));
+  const plan = resolvePlan(parsed.document, parsed.diagnostics);
+  assert.deepEqual(plan.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+  return plan;
+};
+
+/** The triangles of a material's surfaces, each as three points. */
+const trianglesOf = (surfaces, material) => surfaces.filter((surface) => surface.material === material).flatMap(({ positions }) =>
+  Array.from({ length: positions.length / 9 }, (_, k) => [0, 3, 6].map((at) => ({ x: positions[9 * k + at], y: positions[9 * k + at + 1], z: positions[9 * k + at + 2] }))));
+
+/** How many triangles lie over a point, seen from above. */
+const over = (faces, x, y) => faces.filter((face) => {
+  const sides = face.map((a, i) => (face[(i + 1) % 3].x - a.x) * (y - a.y) - (face[(i + 1) % 3].y - a.y) * (x - a.x));
+  return sides.every((side) => side > 0) || sides.every((side) => side < 0);
+}).length;
+
+test("a flat roof leaves a courtyard open to the sky, behind a parapet of its own", () => {
+  const model = buildRoofs(courtHouse("ROOF TYPE=FLAT"));
+  assert.deepEqual(model.failures, []);
+  assert.equal(model.regions.length, 1);
+  const [{ walls, base }] = model.regions;
+  assert.equal(walls.length, 2);
+  const faces = trianglesOf(model.surfaces, "flat");
+  assert.equal(over(faces, 6010, 6003), 0, "the middle of the court is open");
+  assert.equal(over(faces, 2010, 6003), 1, "the rooms beside it are roofed");
+  // The membrane and the parapets' tops together cover what the walls stand round, once, and none of the court.
+  const areaAt = (z) => faces.filter((face) => face.every((p) => p.z === z)).reduce((sum, face) => sum + area2d(face), 0);
+  const ringed = (rings) => rings.reduce((sum, ring) => sum + area2d(ring), 0);
+  const inner = offsetRings(walls, walls.map((ring) => ring.map(() => -ROOF_BUILD.parapetWidth)));
+  assert.ok(Math.abs(areaAt(base + 60) - ringed(inner)) < 1);
+  assert.ok(Math.abs(areaAt(base + ROOF_BUILD.parapet) - (ringed(walls) - ringed(inner))) < 1);
+  // The parapet stands on the court's walls, on both its faces, and nothing of the roof reaches past them.
+  const court = walls[1];
+  const [x0, x1] = [Math.min(...court.map((p) => p.x)), Math.max(...court.map((p) => p.x))];
+  const [y0, y1] = [Math.min(...court.map((p) => p.y)), Math.max(...court.map((p) => p.y))];
+  const upright = trianglesOf(model.surfaces, "parapet");
+  for (const x of [x0, x0 - ROOF_BUILD.parapetWidth, x1, x1 + ROOF_BUILD.parapetWidth]) {
+    assert.equal(upright.filter((face) => face.every((p) => Math.abs(p.x - x) < 1e-6)).length, 2, `a parapet face at x ${x}`);
+  }
+  const inside = (p) => p.x > x0 + 1e-6 && p.x < x1 - 1e-6 && p.y > y0 + 1e-6 && p.y < y1 - 1e-6;
+  assert.ok(![...faces, ...upright].flat().some(inside));
+});
+
+test("a flat roof over a courtyard stays when the plan roofs it: the house's own roof, or one on posts", () => {
+  const joined = buildRoofs(courtHouse("ROOF TYPE=FLAT COVERS=[Court]"));
+  assert.equal(joined.regions[0].walls.length, 1);
+  assert.equal(over(trianglesOf(joined.surfaces, "flat"), 6010, 6003), 1);
+  // With a roof of its own, lower down, the house's roof is open over it.
+  const plan = courtHouse("ROOF TYPE=FLAT", "ROOF OVER=Court TYPE=FLAT");
+  assert.equal(over(trianglesOf(buildRoofs(plan).surfaces, "flat"), 6010, 6003), 0);
+  const covering = (scene) => scene.solids.filter((solid) => solid.kind === "carport-roof");
+  const [cover, ...rest] = covering(buildScene(plan));
+  assert.deepEqual(rest, []);
+  assert.ok(Math.abs(area2d(cover.footprint)) > 3000 * 3000);
+  assert.deepEqual(covering(buildScene(courtHouse("ROOF TYPE=FLAT"))), []);
 });
 
 test("the scene puts a roof solid on each region, over its storey, carrying the roof's triangles", () => {
