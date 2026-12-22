@@ -38,20 +38,20 @@ test("the plants grow from the courtyard's ground at their kinds' heights", () =
 
 test("you walk into the courtyard, but start outside at the front door", () => {
   const world = new WalkWorld(scene);
-  assert.equal(world.standAt(9000, 7500, 0), 0);
-  assert.equal(world.standAt(9000, 9500, 0), 0);
-  assert.deepEqual(scene.entrances.map(({ x, y }) => [x, y]), [[5900, 0]]);
+  assert.equal(world.standAt(7500, 5900, 0), 0);
+  assert.equal(world.standAt(6600, 7600, 0), 0);
+  assert.deepEqual(scene.entrances.map(({ x, y }) => [x, y]), [[4200, 0]]);
   // From the grass onto the paving.
-  const spot = { storey: 0, x: 9000, y: 7500, z: 0, heading: Math.PI / 2 };
-  assert.ok(world.move(spot, 0, 2000).y > 9000);
+  const spot = { storey: 0, x: 7500, y: 5900, z: 0, heading: Math.PI / 2 };
+  assert.ok(world.move(spot, 0, 2000).y > 6800);
 });
 
 test("snow falls into the courtyard and not into the rooms round it", () => {
   const grid = covers(scene);
-  assert.equal(underCover(grid, 9, 7.5, 0), false);
-  assert.equal(underCover(grid, 9, 9.5, 0), false);
+  assert.equal(underCover(grid, 7.1, 5.9, 0), false);
+  assert.equal(underCover(grid, 7.1, 7.6, 0), false);
   assert.equal(underCover(grid, 2, 7, 0), true);
-  assert.equal(underCover(grid, 9, 13, 0), true);
+  assert.equal(underCover(grid, 9, 11, 0), true);
 });
 
 test("on a plot the courtyard keeps its grass, its open sky and its plants, turned or not", () => {

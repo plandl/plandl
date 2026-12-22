@@ -1,116 +1,129 @@
 {
   "version":"1.0",
   "plan:House":{
-    "grid":{"lines_x":[4400,5800,7400,9300,11200,13300,15400],"lines_y":[3600,5000,8400,11000,15600]},
+    "grid":{"lines_x":[3000,4200,5400,7500,9000,11000,13200],"lines_y":[3000,4200,6700,9000,13200]},
     "terrace:Garden":{
       "type":"garden",
       "label":"Courtyard garden",
       "x":[2,5],
       "y":[2,3],
-      "tree":{"wall":"left","offset":700,"padding":650,"width":1800,"type":"fruit"},
-      "bush:1":{"wall":"right","offset":100,"padding":100,"width":900,"type":"evergreen"},
-      "bush:2":{"wall":"right","offset":1050,"padding":150,"width":800,"type":"flowering"},
-      "flowers":{"wall":"bottom","offset":2100,"width":1500,"depth":500}
+      "tree":{"wall":"left","offset":450,"padding":850,"width":1600,"type":"fruit"},
+      "bush:1":{"wall":"right","offset":50,"padding":50,"width":800,"type":"evergreen"},
+      "bush:2":{"wall":"right","offset":900,"padding":100,"width":700,"type":"flowering"},
+      "flowers":{"wall":"bottom","offset":2000,"width":1100,"depth":400}
     },
     "terrace:Patio":{
       "x":[2,5],
       "y":[3,4],
-      "table":{"wall":"right","offset":600,"padding":50,"width":900,"shape":"round","chairs":["front","start"]},
-      "bench":{"wall":"left","offset":500,"width":1200,"depth":450}
+      "table":{"wall":"right","offset":450,"padding":50,"width":900,"shape":"round","chairs":["front","start"]},
+      "bench":{"wall":"left","offset":350,"width":1200,"depth":450}
     },
     "room:Hall":{
       "type":"circulation",
       "x":[1,3],
       "y":[0,1],
       "merge":["Gallery","WestGallery"],
-      "wardrobe":{"wall":"right","offset":0,"width":1800}
+      "wardrobe":{"wall":"right","offset":0,"width":1600},
+      "hooks":{"wall":"left","offset":500,"width":1000},
+      "shoe_bench":{"wall":"left","offset":500,"width":1000},
+      "mirror:1":{"wall":"right","offset":1800,"width":500,"tall":true},
+      "plant":{"wall":"left","offset":50,"padding":50,"width":350,"type":"flowering"}
     },
     "room:Gallery":{
       "x":[1,5],
       "y":[1,2],
-      "window":{"wall":"top","offset":500,"width":3400,"tall":true},
-      "door":{"wall":"top","offset":500,"width":900,"glass":true}
+      "window":{"wall":"top","offset":650,"width":3400,"tall":true},
+      "door":{"wall":"top","offset":650,"width":900,"glass":true}
     },
-    "room:WestGallery":{"x":[1,2],"y":[2,4],"window":{"wall":"right","offset":700,"width":2200,"tall":true}},
+    "room:WestGallery":{
+      "x":[1,2],
+      "y":[2,4],
+      "window":{"wall":"right","offset":650,"width":1700,"tall":true}
+    },
     "room:Living":{
       "type":"living",
       "label":"Living and dining",
       "x":[1,7],
       "y":[4,5],
-      "window:1":{"wall":"top","offset":1300,"width":2000},
-      "window:2":{"wall":"top","offset":6500,"width":2400},
-      "window:3":{"wall":"bottom","offset":2000,"width":3600,"tall":true},
-      "table":{"wall":"top","offset":1400,"padding":1000,"width":2000,"depth":1000,"chairs":["front","back"]},
-      "sofa":{"wall":"left","offset":1000,"padding":6200,"width":2500},
-      "table:2":{"wall":"right","offset":1700,"padding":1900,"width":1100,"depth":600,"type":"coffee"},
-      "tv_stand":{"wall":"right","offset":1350,"width":1800}
+      "window:1":{"wall":"top","offset":900,"width":1800},
+      "window:2":{"wall":"top","offset":6600,"width":2400},
+      "window:3":{"wall":"bottom","offset":1900,"width":3400,"tall":true},
+      "table":{"wall":"top","offset":800,"padding":1100,"width":2000,"depth":900,"chairs":["front","back"],"flowers":true},
+      "sofa":{"wall":"left","offset":800,"padding":5900,"width":2500},
+      "table:2":{"wall":"right","offset":1500,"padding":2100,"width":1100,"depth":600,"type":"coffee","flowers":true},
+      "tv_stand":{"wall":"right","offset":1150,"width":1800},
+      "plant:1":{"wall":"right","offset":3150,"padding":50,"width":850,"type":"palm"},
+      "plant:2":{"wall":"top","offset":4400,"padding":100,"width":600}
     },
     "room:Kitchen":{
       "type":"kitchen",
       "x":[0,1],
       "y":[4,5],
-      "window:1":{"wall":"top","offset":800,"width":1400},
-      "window:2":{"wall":"left","offset":500,"width":1200},
+      "window:1":{"wall":"top","offset":700,"width":1200},
+      "window:2":{"wall":"left","offset":300,"width":1000},
       "cabinet:1":{"wall":"top","offset":0,"width":900},
       "sink":{"wall":"top","offset":900,"width":800},
       "dishwasher":{"wall":"top","offset":1700,"width":600},
-      "cabinet:2":{"wall":"top","offset":2300,"width":600},
-      "fridge":{"wall":"top","offset":2900,"width":600},
-      "cabinet:3":{"wall":"left","offset":3300,"width":600},
-      "oven":{"wall":"left","offset":2700,"width":600},
-      "hood":{"wall":"left","offset":2700,"width":600},
-      "cabinet:4":{"wall":"left","offset":2100,"width":600}
+      "fridge":{"wall":"top","offset":2300,"width":600},
+      "cabinet:2":{"wall":"left","offset":2900,"width":600},
+      "oven":{"wall":"left","offset":2300,"width":600},
+      "hood":{"wall":"left","offset":2300,"width":600},
+      "cabinet:3":{"wall":"left","offset":1500,"width":800}
     },
     "room:Study":{
       "type":"office",
       "x":[5,7],
       "y":[3,4],
-      "window":{"wall":"right","offset":300,"width":1300},
-      "desk":{"wall":"right","offset":200,"width":1500},
-      "cabinet":{"wall":"bottom","offset":500,"width":1800,"depth":350}
+      "window":{"wall":"right","offset":200,"width":1200},
+      "desk":{"wall":"right","offset":50,"width":1350},
+      "cabinet":{"wall":"bottom","offset":700,"width":1600,"depth":350},
+      "plant":{"wall":"left","offset":100,"padding":100,"width":400,"type":"upright"}
     },
     "room:Master":{
       "type":"bedroom",
       "label":"Main bedroom",
       "x":[5,7],
       "y":[1,3],
-      "window:1":{"wall":"right","offset":3500,"width":1000},
-      "window:2":{"wall":"left","offset":2400,"width":1600},
-      "bed":{"wall":"right","offset":1250,"width":1800,"nightstands":"both"}
+      "window:1":{"wall":"right","offset":2750,"width":800},
+      "window:2":{"wall":"left","offset":1900,"width":1400},
+      "bed":{"wall":"right","offset":850,"width":1800,"nightstands":"both"},
+      "plant":{"wall":"left","offset":3000,"padding":50,"width":500}
     },
     "room:Dressing":{
       "type":"storage",
       "x":[6,7],
       "y":[0,1],
-      "window":{"wall":"bottom","offset":500,"width":800},
-      "wardrobe":{"wall":"right","offset":0,"width":2600}
+      "window":{"wall":"bottom","offset":400,"width":800},
+      "wardrobe":{"wall":"right","offset":0,"width":2000},
+      "mirror:1":{"wall":"left","offset":1000,"width":500,"tall":true}
     },
     "room:Ensuite":{
       "type":"bathroom",
       "x":[5,6],
       "y":[0,1],
       "window":{"wall":"bottom","offset":600,"width":700},
-      "shower":{"wall":"bottom","offset":0,"width":2000,"depth":900},
-      "sink":{"wall":"left","offset":1100,"width":900,"depth":500},
-      "toilet":{"wall":"left","offset":2250,"width":400}
+      "shower":{"wall":"bottom","offset":0,"width":1900,"depth":900},
+      "sink":{"wall":"left","offset":1050,"width":800,"depth":450},
+      "mirror:1":{"wall":"left","offset":1050,"width":800},
+      "toilet":{"wall":"right","offset":1250,"width":400}
     },
     "room:Bathroom":{
       "type":"bathroom",
       "x":[0,1],
       "y":[3,4],
-      "window":{"wall":"left","offset":800,"width":800},
+      "window":{"wall":"left","offset":800,"width":700},
       "bathtub":{"wall":"top","offset":0,"width":1700},
-      "sink":{"wall":"top","offset":2000,"width":900,"depth":500},
-      "toilet":{"wall":"bottom","offset":1400,"width":400},
-      "washer":{"wall":"bottom","offset":0,"width":600}
+      "sink":{"wall":"top","offset":1950,"width":800,"depth":450},
+      "mirror:1":{"wall":"top","offset":1950,"width":800},
+      "toilet":{"wall":"bottom","offset":700,"width":400}
     },
     "room:Bedroom2":{
       "type":"bedroom",
       "label":"Bedroom 2",
       "x":[0,1],
       "y":[0,1],
-      "window":{"wall":"bottom","offset":1400,"width":1600},
-      "bed":{"wall":"left","offset":600,"width":1600,"nightstands":"both"},
+      "window":{"wall":"bottom","offset":700,"width":1400},
+      "bed":{"wall":"top","offset":0,"width":1200},
       "wardrobe":{"wall":"right","offset":0,"width":1800}
     },
     "room:Bedroom3":{
@@ -118,34 +131,36 @@
       "label":"Bedroom 3",
       "x":[0,1],
       "y":[1,3],
-      "window":{"wall":"left","offset":2300,"width":1800},
-      "bed":{"wall":"left","offset":600,"width":1400,"nightstands":"end"},
-      "desk":{"wall":"top","offset":600,"width":1400},
-      "wardrobe":{"wall":"right","offset":2700,"width":2000}
+      "window":{"wall":"left","offset":1500,"width":1400},
+      "bed":{"wall":"top","offset":0,"width":1200,"nightstands":"end"},
+      "desk":{"wall":"bottom","offset":0,"width":1400},
+      "wardrobe":{"wall":"right","offset":1350,"width":1700}
     },
     "room:Utility":{
       "type":"utility",
       "x":[3,4],
       "y":[0,1],
-      "window":{"wall":"bottom","offset":500,"width":800},
-      "sink":{"wall":"left","offset":700,"width":600},
-      "cabinet":{"wall":"left","offset":100,"width":600}
+      "window":{"wall":"bottom","offset":600,"width":800},
+      "cabinet":{"wall":"left","offset":0,"width":600},
+      "washer":{"wall":"left","offset":600,"width":600},
+      "sink":{"wall":"left","offset":1200,"width":600}
     },
     "room:WC":{
       "type":"wc",
       "x":[4,5],
       "y":[0,1],
-      "window":{"wall":"bottom","offset":600,"width":600},
-      "toilet":{"wall":"bottom","offset":700,"width":400},
-      "sink":{"wall":"left","offset":1300,"width":600,"depth":450}
+      "window":{"wall":"bottom","offset":400,"width":600},
+      "toilet":{"wall":"bottom","offset":500,"width":400},
+      "sink":{"wall":"left","offset":1200,"width":500,"depth":400},
+      "mirror:1":{"wall":"left","offset":1200,"width":500}
     },
     "door:Front":{"between":["outside","Hall"],"side":"bottom","width":1000,"at":"center"},
     "door:Bedroom2":{"between":["Hall","Bedroom2"],"width":800,"at":"end"},
     "door:Bedroom3":{"between":["Gallery","Bedroom3"],"width":800},
-    "door:Bathroom":{"between":["WestGallery","Bathroom"],"width":800},
+    "door:Bathroom":{"between":["WestGallery","Bathroom"],"width":800,"at":"start"},
     "door:Utility":{"between":["Gallery","Utility"],"width":800},
     "door:WC":{"between":["Gallery","WC"],"width":800},
-    "door:Master":{"between":["Gallery","Master"],"width":900,"hinge":"right"},
+    "door:Master":{"between":["Gallery","Master"],"width":800,"hinge":"right"},
     "door:Dressing":{"between":["Master","Dressing"],"width":800},
     "door:Ensuite":{"between":["Master","Ensuite"],"width":800},
     "door:Study":{"between":["Living","Study"],"width":800,"at":"end"},
