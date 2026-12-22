@@ -174,6 +174,20 @@ export const ADDON_SNIPPETS = {
     "terrace:Patio": { x: [0, 1], y: [1, 2], ...members },
     "door:Living-Patio": { between: ["Living", "Patio"], width: 900 }
   }),
+  // A courtyard 5000mm square, with a room below it and one on each other side.
+  '"terrace:Court":{"type":"garden","x":[1,2],"y":[1,2],': (members) => plan({
+    ...grid([4000, 9700, 13700], [4000, 9700, 13700]),
+    ...members,
+    "room:Living": { type: "living", x: [0, 3], y: [0, 1], window: { wall: "bottom", offset: 2000, width: 1500 } },
+    "room:West": { x: [0, 1], y: [1, 3] },
+    "room:East": { x: [2, 3], y: [1, 3] },
+    "room:North": { x: [1, 2], y: [2, 3] },
+    "door:Front": { between: ["outside", "Living"], side: "bottom", width: 1000 },
+    "door:West": { between: ["Living", "West"], width: 800 },
+    "door:East": { between: ["Living", "East"], width: 800 },
+    "door:North": { between: ["West", "North"], width: 800 },
+    "door:Court": { between: ["Living", "Court"], width: 900, at: "center" }
+  }),
   // The plot's plan is written {...}: the house above stands in for it.
   "{": (whole) => ({ ...whole, "plan:House": house }),
   '"building:House":{"hash":"CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W","size":[10000,10000],"at":[8000,6000],"entrance":"bottom","surround":1000}': (members) => {
