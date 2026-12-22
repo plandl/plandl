@@ -32,25 +32,25 @@ We now think a language built on JSON has the edge over anything custom, for any
 
 <div class="review-stats">
   <div class="review-stat"><b>61/61</b><span>examples resolve from JSON to the same plans, with the same warnings, as from the line syntax</span></div>
-  <div class="review-stat"><b>1.21×</b><span>the tokens of the line syntax, in the layout we chose, with lengths as numbers</span></div>
-  <div class="review-stat"><b>1.83×</b><span>the tokens, if the same JSON is pretty-printed with spaces</span></div>
+  <div class="review-stat"><b>1.18×</b><span>the tokens of the line syntax, in the layout we chose</span></div>
+  <div class="review-stat"><b>1.72×</b><span>the tokens, if the same JSON is pretty-printed with spaces</span></div>
 </div>
 
-**The same plans.** Every example on this site, converted to JSON and checked, gives the same rooms, areas, doors, furniture and buildings on plots, and the same errors and warnings, as before. So do the 92 small plans in the compiler's tests that bring out its warnings.
+**The same plans.** Every example this site had in the line syntax, converted to JSON and checked, gives the same rooms, areas, doors, furniture and buildings on plots, and the same errors and warnings, as before. So do the 92 small plans in the compiler's tests that bring out its warnings.
 
-**The cost is in the spaces.** We counted tokens over all the examples with a common tokenizer:
+**The cost is in the spaces.** We counted tokens over the same 61 examples with a common tokenizer, and counted them again on 22 December, in the format as it is now:
 
 | Layout | Tokens | Against the line syntax |
 |---|---|---|
 | The line syntax | 53,223 | 1 |
-| JSON minified | 60,433 | 1.14 |
-| **JSON with no spaces, short objects on one line** | 68,713 | **1.29** |
-| The same, with a space after `,` and `:` | 81,940 | 1.54 |
-| JSON pretty-printed with 2 spaces | 97,350 | 1.83 |
+| JSON minified | 54,039 | 1.02 |
+| **JSON with no spaces, short objects on one line** | 62,936 | **1.18** |
+| The same, with a space after `,` and `:` | 76,266 | 1.43 |
+| JSON pretty-printed with 2 spaces | 91,803 | 1.72 |
 
-We measured with lengths as strings with their units, `"900mm"`, as the line syntax wrote them. Lengths are now plain numbers of millimetres, `900`. On the same examples that is 6% fewer tokens, so the layout we chose comes to about 1.21 times the line syntax.
+Lengths are plain numbers of millimetres, `900`. With lengths as strings with their units, `"900mm"`, as our first JSON had them, the same plans come to 67,047 tokens in the layout we chose, 1.26 times the line syntax. Numbers take 6% off.
 
-The quotes and braces cost less than we feared: minified JSON is only 14% more tokens. The spaces cost more than the quotes and braces put together. So PlanDL files are written with no space after `,` or `:`, a short object is written on one line, as a PlanDL line was, and anything longer is indented. A plan in that layout is 29% more tokens and reads like the old one, one thing per line.
+The quotes and braces cost less than we feared: minified JSON is only 2% more tokens, and was 10% more with lengths as strings. A space after every `,` and `:` costs far more, 13,330 tokens. So PlanDL files are written with no space after `,` or `:`, a short object is written on one line, as a PlanDL line was, and anything longer is indented. A plan in that layout is 18% more tokens and reads like the old one, one thing per line.
 
 ## What a plan looks like
 
