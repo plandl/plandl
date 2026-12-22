@@ -9,6 +9,7 @@ import { alongLine, boxOf, boxOverlap, boxPoints, convexInside, convexPieces, in
 import type { Box, RouteEnd } from "./route.js";
 import { unionOutline } from "./skeleton.js";
 import { groundStorey, storeyPlan } from "./storeys.js";
+import { enclosedCourtyards } from "./courtyards.js";
 import type {
   Corner,
   Diagnostic,
@@ -159,7 +160,9 @@ function frontDoor(plan: ResolvedPlan, offset: Point, bounds: Bounds, preferred:
   const storey = groundStorey(plan);
   const part = storey ? storeyPlan(plan, storey.name) : plan;
   const rooms = new Map(part.rooms.filter((room) => room.type === "ROOM").map((room) => [room.name, room]));
-  const terraces = new Set(part.terraces.map((terrace) => terrace.name));
+  // Nobody comes from the plot into a courtyard the building closes in.
+  const courtyards = enclosedCourtyards(plan);
+  const terraces = new Set(part.terraces.filter((terrace) => !courtyards.has(terrace.compound)).map((terrace) => terrace.name));
   const found: Array<{ side: WallSide; point: Point; rank: number; order: number }> = [];
   part.openings.forEach((opening, order) => {
     if (opening.type === "WINDOW") return;

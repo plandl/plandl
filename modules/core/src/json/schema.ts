@@ -24,7 +24,25 @@ const KEY_FIXED = new Set(["STOREY", "GROUP", "GRIDLINE", "PLOT"]);
 const keyPattern = (kind: string): string =>
   KEY_FIXED.has(kind) ? `^${kind.toLowerCase()}:[^:]+$` : BARE.has(kind.toLowerCase()) ? `^${kind.toLowerCase()}(:[^:]+(:[^:]+:[^:]+)*)?$` : `^${kind.toLowerCase()}:[^:]+(:[^:]+:[^:]+)*$`;
 
-const LAND = new Set(["POOL", "TREE", "BUSH", "FLOWERS"]);
+/** What grows in the ground, and what else people call a bush and flowers. */
+const PLANTS = new Set(["TREE", "BUSH", "FLOWERS"]);
+const PLANT_NAMES: Readonly<Record<string, string>> = { shrub: "bush", hedge: "bush", flower_bed: "flowers", flowerbed: "flowers", flower: "flowers", planting: "flowers" };
+/** How a plant is written where one may not stand, or with a parameter it does not take. */
+function plantName(key: string, at: string, held: readonly string[]): string {
+  const kind = key.split(":")[0]!;
+  const holder = /(?:^|\/)(tree|bush|flowers)(?::[^/]*)?$/.exec(at)?.[1];
+  const inPlan = at.startsWith("/plan:");
+  if (holder) {
+    if (kind === "depth") return ` A ${holder} is round, "width" across${holder === "tree" ? ": the spread of its crown" : ""}. Leave "depth" out.`;
+    if (kind === "at" && inPlan) return ` In a plan ${holder === "flowers" ? "flowers are" : `a ${holder} is`} placed from a wall, as furniture is: "wall":"left","offset":1000,"padding":800.`;
+    return "";
+  }
+  if (PLANTS.has(kind.toUpperCase()) && inPlan) {
+    return ` ${kind === "flowers" ? "Flowers grow" : `A ${kind} grows`} in planted ground: write ${kind === "flowers" ? "them" : "it"} in a terrace that is a garden, "terrace:Court":{"type":"garden",...,"${key}":{"wall":"left","offset":1000,"padding":800,"width":${kind === "bush" ? 1000 : 2000}}}, or on the plot, a "plot:Lot" at the top of the file beside the plan.`;
+  }
+  const meant = PLANT_NAMES[kind];
+  return meant && held.includes(meant) ? ` ${kind === "hedge" ? "A hedge is a row of bushes, each" : `A ${kind.replace("_", " ")} is`} written "${meant}".` : "";
+}
 
 let cached: SchemaNode | undefined;
 
@@ -40,14 +58,16 @@ export function planSchema(): SchemaNode {
     return { type: "object", properties, patternProperties: children, additionalProperties: false };
   };
   const ref = (name: string): SchemaNode => ({ $ref: `#/$defs/${name}` });
-  // Plants and pools stand on the plot, never in a building's plan.
-  const furniture = COMMANDS.filter((command) => commandParameters(command)?.explicit.includes("WALL") && !LAND.has(command));
+  // A pool stands on the plot, never in a building's plan.
+  const furniture = COMMANDS.filter((command) => commandParameters(command)?.explicit.includes("WALL") && command !== "POOL");
   // In a space, its wall is a side; elsewhere (on a stair's wall on the storey it rises to) a wall by its space's name.
   const onWall = Object.fromEntries(furniture.map((kind) => [keyPattern(kind), ref(`wall-${kind.toLowerCase()}`)]));
-  const onNamedWall = Object.fromEntries(furniture.map((kind) => [keyPattern(kind), ref(`named-wall-${kind.toLowerCase()}`)]));
+  // Plants grow in a garden terrace, so only in a space.
+  const named = furniture.filter((kind) => !PLANTS.has(kind));
+  const onNamedWall = Object.fromEntries(named.map((kind) => [keyPattern(kind), ref(`named-wall-${kind.toLowerCase()}`)]));
   for (const kind of furniture) {
     definitions[`wall-${kind.toLowerCase()}`] = objectFor(kind, false, {}, ["BETWEEN", "SIDE"], { wall: { enum: ["top", "bottom", "left", "right", "diagonal"] } });
-    definitions[`named-wall-${kind.toLowerCase()}`] = objectFor(kind, false, {}, [], { wall: { type: "string", pattern: "\\.(top|bottom|left|right|diagonal)$" } });
+    if (named.includes(kind)) definitions[`named-wall-${kind.toLowerCase()}`] = objectFor(kind, false, {}, [], { wall: { type: "string", pattern: "\\.(top|bottom|left|right|diagonal)$" } });
   }
   const parts: Record<string, SchemaNode> = {};
   for (const kind of ["ROOM", "TERRACE", "STAIR", "VOID"]) {
@@ -134,7 +154,7 @@ export function validatePlan(json: unknown, root: SchemaNode = planSchema()): Ar
           : key === "north" ? ' North is the land\'s: write it on the plot, "plot:Lot":{"north":30}. A plan has none of its own; it turns with the building built to it.' : "";
         const takes = [fields.join(", "), held.length > 0 ? `the kinds ${held.map((one) => one.kind).join(", ")}` : ""].filter(Boolean).join(", and ");
         const place = (PLOT_COMMANDS as readonly string[]).includes(kind.toUpperCase()) && at.startsWith("/plan:") ? kind === "plot" ? ' A plot stands at the top of the file, beside the plan, and the plan is built on it with a "building:…".' : ' It belongs on the plot, a "plot:Lot" at the top of the file beside the plan.' : "";
-        errors.push({ pointer: here, message: `${key} is not allowed here.${named || bedroomName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || place || didYouMean(kind, [...fields, ...held.map((one) => one.kind)])} ${at || "The file"} takes ${takes}.` });
+        errors.push({ pointer: here, message: `${key} is not allowed here.${named || plantName(key, at, held.map((one) => one.kind)) || bedroomName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || place || didYouMean(kind, [...fields, ...held.map((one) => one.kind)])} ${at || "The file"} takes ${takes}.` });
       }
     }
   };
