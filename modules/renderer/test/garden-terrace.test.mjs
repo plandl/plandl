@@ -18,8 +18,8 @@ test("a garden terrace is filled with the plot's green and a paved one is not", 
 test("a garden terrace's tree, bushes and flowers are drawn with their symbols, the tree over what stands beneath it", () => {
   const svg = drawn(EXAMPLE);
   const kinds = [...svg.matchAll(/data-furniture="(TREE|BUSH|FLOWERS)"(?: data-type="([A-Z]+)")?/g)].map(([, kind, type]) => type ? `${kind} ${type}` : kind);
-  assert.deepEqual([...kinds].sort(), ["BUSH EVERGREEN", "BUSH FLOWERING", "FLOWERS", "TREE BIRCH"]);
-  assert.equal(kinds.at(-1), "TREE BIRCH");
+  assert.deepEqual([...kinds].sort(), ["BUSH EVERGREEN", "BUSH FLOWERING", "FLOWERS", "TREE FRUIT"]);
+  assert.equal(kinds.at(-1), "TREE FRUIT");
   // The same plan gives the same drawing.
   assert.equal(drawn(EXAMPLE), svg);
 });
