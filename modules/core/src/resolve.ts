@@ -14,6 +14,10 @@ import {
   defaultDepth,
   ROUND_PLANTS,
   TREE_TRUNK,
+  COT_BESIDE_BED,
+  COT_MIN_LENGTH,
+  FOOT_BENCH_DEPTH,
+  footBenchWidth,
   NIGHTSTAND_WIDTH,
   doorFrame,
   doorLeafWidth,
@@ -231,6 +235,8 @@ function edgeRectangle(a: Point, b: Point, out: Point, depth: number): Point[] {
  * clearance: nobody walks there, so a table can stand against its wall or in a corner. An ISLAND's side with stools
  * keeps ISLAND_SEATING_CLEARANCE, to sit and to walk past behind the sitters.
  * Where two sides that meet at a corner both have a clearance, a corner piece fills the gap between them.
+ * A bed's bench counts as the end of the bed: the clearance at its foot starts from the bench, and its sides' run as far.
+ * A cot keeps one long side: its front, or end-on to its wall the end `room` picks, as for a single bed.
  */
 function furnitureClearance(
   furniture: ResolvedFurniture,
@@ -244,7 +250,8 @@ function furnitureClearance(
   const inward = { x: (inwardEnd.x - origin.x) / furniture.depth, y: (inwardEnd.y - origin.y) / furniture.depth };
   const at = (a: number, d: number): Point => ({ x: origin.x + along.x * a + inward.x * d, y: origin.y + along.y * a + inward.y * d });
   const back = (vector: Point): Point => ({ x: -vector.x, y: -vector.y });
-  const { width, depth: itemDepth } = furniture;
+  const { width } = furniture;
+  const itemDepth = furniture.depth + (furniture.footBench?.depth ?? 0);
   // How deep each side is, 0 where it has none.
   const chairs = furniture.chairs;
   const gap: Record<FurnitureFace, number> = { FRONT: Infinity, BACK: furniture.padding, START: room.start, END: room.end };
@@ -257,7 +264,8 @@ function furnitureClearance(
   };
   const double = width >= DOUBLE_BED_WIDTH - EPSILON;
   const singleEnd: FurnitureEnd = room.start > room.end + EPSILON ? "START" : "END";
-  const hasEnd = (end: FurnitureEnd): boolean => rule.ends === true || (rule.ends === "BED" && (double || end === singleEnd));
+  const endOn = rule.longSide === true && itemDepth > width + EPSILON;
+  const hasEnd = (end: FurnitureEnd): boolean => rule.ends === true || (rule.ends === "BED" && (double || end === singleEnd)) || (endOn && end === singleEnd);
   if (furniture.type === "CAR") {
     // A car: a strip across its nose, toward its wall, and one beside each long side where the doors open. They do
     // not meet round the corners, so a carport's corner posts may stand by its bonnet and its tail.
@@ -273,7 +281,7 @@ function furnitureClearance(
       ] : [])
     ];
   }
-  const front = rule.front ? sideDepth("FRONT") : 0;
+  const front = rule.front && !endOn ? sideDepth("FRONT") : 0;
   const behind = rule.back ? sideDepth("BACK") : 0;
   const start = hasEnd("START") ? sideDepth("START") : 0;
   const end = hasEnd("END") ? sideDepth("END") : 0;
@@ -312,7 +320,8 @@ interface SingleBed { bed: ResolvedFurniture; depth: number; override: number | 
 
 /**
  * A single bed is got into from one side: where furniture stands on the side with more free wall and the other side is
- * freer, from that one. How free a side is, is the longest stretch of it with nothing on the floor beside it.
+ * freer, from that one. How free a side is, is the longest stretch of it with nothing on the floor beside it. A cot
+ * end-on to its wall is used from one side in the same way.
  */
 function singleBedSides(furniture: readonly ResolvedFurniture[], singles: readonly SingleBed[]): void {
   const onFloor = furniture.filter((item) => !WALL_HUNG.includes(item.type));
@@ -345,6 +354,23 @@ function singleBedSides(furniture: readonly ResolvedFurniture[], singles: readon
     const other: FurnitureEnd = usual === "START" ? "END" : "START";
     if (free(other) > free(usual) + 1) bed.clearance = furnitureClearance(bed, depth, override, other === "START" ? { start: 1, end: 0 } : { start: 0, end: 1 });
   }
+}
+
+/**
+ * How far a cot's long side is from the side of a bed it stands along, mm, the two given in either order; undefined
+ * where it stands along none, as at the foot or turned across. Within COT_BESIDE_BED it is a bedside cot: the child is
+ * reached from the bed, so the cot needs no clear side of its own and is not in the bed's way.
+ */
+export function bedsideGap(a: ResolvedFurniture, b: ResolvedFurniture): number | undefined {
+  const [bed, cot] = a.type === "BED" ? [a, b] : [b, a];
+  if (bed.type !== "BED" || cot.type !== "COT" || (bed.storey ?? "") !== (cot.storey ?? "")) return undefined;
+  const [origin, alongEnd, , inwardEnd] = bed.footprint as [Point, Point, Point, Point];
+  const as = cot.footprint.map((point) => ((point.x - origin.x) * (alongEnd.x - origin.x) + (point.y - origin.y) * (alongEnd.y - origin.y)) / bed.width);
+  const ds = cot.footprint.map((point) => ((point.x - origin.x) * (inwardEnd.x - origin.x) + (point.y - origin.y) * (inwardEnd.y - origin.y)) / bed.depth);
+  const [a0, a1, d0, d1] = [Math.min(...as), Math.max(...as), Math.min(...ds), Math.max(...ds)];
+  const gap = Math.max(-a1, a0 - bed.width);
+  if (gap < -1 || d1 - d0 <= a1 - a0 || Math.min(d1, bed.depth) - Math.max(d0, 0) < (d1 - d0) / 2) return undefined;
+  return Math.max(0, gap);
 }
 
 /** The wall pieces an opening cuts through: same grid line, overlapping span, bordering the opening's room. */
@@ -1424,6 +1450,11 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       report(diagnostics, "INVALID_PARAMETER", `An OVAL TABLE's WIDTH ${mmText(width)} must be longer than its DEPTH ${mmText(depth)}${written}. ${fix}`, definition.location);
       continue;
     }
+    if (definition.furnitureType === "COT" && Math.max(width, depth) < COT_MIN_LENGTH - EPSILON) {
+      report(diagnostics, "INVALID_PARAMETER", `A COT is at least ${mmText(COT_MIN_LENGTH)} long, and this one's longer side is ${mmText(Math.max(width, depth))}. Write WIDTH=1250mm with its long side on the wall, or WIDTH=700mm DEPTH=1250mm to stand it end-on.`, definition.location);
+      continue;
+    }
+    const footBench = definition.footBench ? { width: footBenchWidth(width), depth: FOOT_BENCH_DEPTH } : undefined;
     // Nightstands stand on the wall beside the bed, so the wall must hold them too.
     const nightstands: FurnitureEnd[] = definition.nightstands === "BOTH" ? ["START", "END"] : definition.nightstands ? [definition.nightstands] : [];
     const before = nightstands.includes("START") ? NIGHTSTAND_WIDTH : 0;
@@ -1464,7 +1495,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       continue;
     }
     const { segment } = placed;
-    const reach = padding + Math.max(depth, wing?.reach ?? 0);
+    const reach = padding + Math.max(depth + (footBench?.depth ?? 0), wing?.reach ?? 0);
     if (!fitted || reach > segment.availableDepth + EPSILON) {
       // Past its own member, a piece may still stand in the rest of a compound space: a sofa hung on the far wall
       // of an open kitchen, standing in the living room it faces, or one that runs on past where its wall steps
@@ -1504,14 +1535,16 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         const label = `${definition.furnitureType} on ${definition.wall} (OFFSET ${definition.offset.raw}, WIDTH ${definition.width.raw})`;
         let message: string;
         if (deepest >= body - EPSILON && padding > EPSILON) {
-          const parts = `PADDING ${mmText(padding)} and ${wing && wing.reach > depth ? `RETURN ${mmText(wing.reach)}` : `DEPTH ${mmText(depth)}`}`;
+          const parts = `PADDING ${mmText(padding)} and ${wing && wing.reach > depth ? `RETURN ${mmText(wing.reach)}` : `DEPTH ${mmText(depth)}`}${footBench ? ` with the ${mmText(footBench.depth)} bench at its foot` : ""}`;
           message = `${label} reaches ${mmText(reach)} from its wall (${parts}), but ${compound} has only ${mmText(deepest)} of floor in front of it. Make PADDING at most ${mmText(deepest - body)}.`;
         } else if (!fitted) {
           const ends = edges(horizontal).filter((edge) => edge > along[0]! + EPSILON && edge < along[1]! - EPSILON && covers(floor, rectFor(along[0]!, edge, body), triangles));
           const over = along[1]! - Math.max(along[0]!, ...ends);
           message = `${label} runs ${mmText(over)} past the end of ${compound}'s floor along ${definition.wall}. Make WIDTH at most ${mmText(Math.max(0, width - over))}${offset - over >= -EPSILON ? `, or OFFSET at most ${mmText(offset - over)}` : ""}.`;
         } else {
-          message = `${label} is ${mmText(body)} deep, but ${compound} has only ${mmText(deepest)} of floor in front of it. Make ${wing && wing.reach > depth ? "RETURN" : "DEPTH"} at most ${mmText(deepest)}${padding > EPSILON ? " with no PADDING" : ""}, or put it on another wall.`;
+          message = footBench
+            ? `${label} is ${mmText(body)} deep with the bench at its foot, but ${compound} has only ${mmText(deepest)} of floor in front of it. ${deepest >= depth - EPSILON ? "Leave out FOOT_BENCH=TRUE" : `Leave out FOOT_BENCH=TRUE and make DEPTH at most ${mmText(deepest)}`}, or put it on another wall.`
+            : `${label} is ${mmText(body)} deep, but ${compound} has only ${mmText(deepest)} of floor in front of it. Make ${wing && wing.reach > depth ? "RETURN" : "DEPTH"} at most ${mmText(deepest)}${padding > EPSILON ? " with no PADDING" : ""}, or put it on another wall.`;
         }
         report(diagnostics, "FURNITURE_OUTSIDE_ROOM", message, definition.location);
       }
@@ -1545,6 +1578,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       footprint,
       clearance: [],
       ...(nightstands.length > 0 ? { nightstands } : {}),
+      ...(footBench ? { footBench } : {}),
       ...(wing ? { wing } : {}),
       ...(definition.furnitureType === "TABLE"
         ? { chairs: tableShape ? [...(definition.chairs ?? ["FRONT", "BACK", "START", "END"])] : tableChairs(width, depth, definition.chairs).sides }
@@ -1617,10 +1651,14 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       }
       resolved.clearance = override === 0 ? [] : furnitureClearance(resolved, standardClearance, override, { start: localOffset, end: wallLength - localOffset - width });
     }
-    if (resolved.type === "BED" && width < DOUBLE_BED_WIDTH - EPSILON && override !== 0) singles.push({ bed: resolved, depth: standardClearance, override, room: { start: localOffset, end: wallLength - localOffset - width } });
+    const oneSided = resolved.type === "BED" ? width < DOUBLE_BED_WIDTH - EPSILON : resolved.type === "COT" && depth > width + EPSILON;
+    if (oneSided && override !== 0) singles.push({ bed: resolved, depth: standardClearance, override, room: { start: localOffset, end: wallLength - localOffset - width } });
     plan.furniture.push(resolved);
   }
   singleBedSides(plan.furniture, singles);
+  for (const cot of plan.furniture) {
+    if (cot.type === "COT" && plan.furniture.some((bed) => (bedsideGap(bed, cot) ?? Infinity) <= COT_BESIDE_BED + EPSILON)) cot.clearance = [];
+  }
 
   // CHIMNEY and VENT: a shaft in a room's wall, WIDTH along it from OFFSET as furniture is, through the whole wall and
   // DEPTH out from its inner face into the room. Without DEPTH it stands out as far as it needs to be its type's least

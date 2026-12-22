@@ -47,6 +47,38 @@ function nightstand(x: number): string {
   ].join("");
 }
 
+/** The bench across the foot of a bed: a padded seat, buttoned along its middle, centred on the bed. */
+function footBench(bed: number, foot: number, { width, depth }: { width: number; depth: number }): string {
+  const x = (bed - width) / 2;
+  const inset = depth * 0.12;
+  const buttons = Math.max(2, Math.round(width / 350));
+  return [
+    rect(x, foot, width, depth, OUTLINE, 30),
+    rect(x + inset, foot + inset, width - 2 * inset, depth - 2 * inset, FILLED_DETAIL, 40),
+    ...Array.from({ length: buttons }, (_, index) => ellipse(x + width * (index + 0.5) / buttons, foot + depth / 2, 14, 14))
+  ].join("");
+}
+
+/** A cot: its frame, the bars down both long sides, and the mattress with a blanket tucked in at the foot. */
+function cot(width: number, depth: number): string {
+  const long = Math.max(width, depth);
+  const short = Math.min(width, depth);
+  const rail = short * 0.09;
+  const bars = Math.max(4, Math.round((long - 2 * rail) / 110));
+  const shapes = [rect(0, 0, long, short, OUTLINE, 30)];
+  for (let index = 1; index < bars; index += 1) {
+    const x = rail + (long - 2 * rail) * index / bars;
+    shapes.push(line(x, 0, x, rail), line(x, short - rail, x, short));
+  }
+  shapes.push(
+    rect(rail, rail, long - 2 * rail, short - 2 * rail, OUTLINE, 50),
+    rect(long * 0.45, rail, long * 0.55 - rail, short - 2 * rail, FILLED_DETAIL, 40),
+    line(long * 0.52, rail, long * 0.52, short - rail)
+  );
+  // End-on to its wall it lies along its depth, its head at the wall.
+  return width >= depth ? shapes.join("") : `<g transform="matrix(0 1 1 0 0 0)">${shapes.join("")}</g>`;
+}
+
 /** Divides a seat running from `from` to `to` (along x or y) into cushions about 700mm long. */
 function cushionLines(from: number, to: number, line: (at: number) => string): string[] {
   const count = Math.max(1, Math.round((to - from) / 700));
@@ -861,8 +893,10 @@ function symbol(furniture: ResolvedFurniture): string {
   switch (furniture.type) {
     case "BED": return [
       ...(furniture.nightstands ?? []).map((end) => nightstand(end === "START" ? -NIGHTSTAND_WIDTH : width)),
-      bed(width, depth)
+      bed(width, depth),
+      ...(furniture.footBench ? [footBench(width, depth, furniture.footBench)] : [])
     ].join("");
+    case "COT": return cot(width, depth);
     case "SOFA": {
       if (!wing) return sofa(width, depth);
       const body = shapedSofa(width, depth, wing.shape, wing.reach);

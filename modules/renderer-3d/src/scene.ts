@@ -22,6 +22,7 @@ import {
   HOOKS_HEM,
   HEIGHT_DEFINITIONS,
   isDiagonal,
+  FOOT_BENCH_HEIGHT,
   NIGHTSTAND_HEIGHT,
   openingHeights,
   openingInward,
@@ -906,6 +907,7 @@ function openingFrame(opening: ResolvedOpening): (a0: number, a1: number, d0: nu
 
 const FURNITURE_MATERIALS: Readonly<Record<FurnitureType, Material>> = {
   BED: "soft",
+  COT: "wood",
   DESK: "wood",
   CABINET: "wood",
   WALL_CABINET: "wood",
@@ -2203,14 +2205,15 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       // A bidet's box is drawn whole above.
       (item.type === "BIDET" ? [] : attachedParts(item)).forEach((partFootprint, partIndex) => {
         const nightstand = partIndex < nightstands;
+        const bench = !nightstand && item.footBench !== undefined;
         add({
-          id: `furniture${line}:${nightstand ? "nightstand" : "wing"}:${partIndex}`,
+          id: `furniture${line}:${nightstand ? "nightstand" : bench ? "bench" : "wing"}:${partIndex}`,
           kind: "furniture",
           material: nightstand ? "wood" : FURNITURE_MATERIALS[item.type],
           storey: index,
           footprint: partFootprint,
           bottom: L,
-          top: L + (nightstand ? NIGHTSTAND_HEIGHT : height),
+          top: L + (nightstand ? NIGHTSTAND_HEIGHT : bench ? FOOT_BENCH_HEIGHT : height),
           parts: looks.attached[partIndex] ?? []
         });
       });

@@ -23,6 +23,27 @@ export const DEFAULT_WALLS: Readonly<WallDefaults> = Object.freeze({
 export const NIGHTSTAND_WIDTH = 450;
 export const NIGHTSTAND_DEPTH = 400;
 /**
+ * BED FOOT_BENCH=TRUE: a bench across the foot of the bed, centred on it and against it: this deep, and this much
+ * shorter than the bed is wide, so it ends within the bed's sides. The bed's clear floor starts at the bench's front.
+ */
+export const FOOT_BENCH_DEPTH = 400;
+export const FOOT_BENCH_INSET = 200;
+export const FOOT_BENCH_SOURCE = "furniture shops sell benches for the foot of a bed 1200-1500mm long, 400-460mm deep and about 450mm high, and advise one 75-90% of the bed's width, within its sides (Chita Living, Homemakers, Houzz). They ask 30-36in (762-914mm) of floor past it for a main way through; PlanDL asks the 600mm it asks at any bed's foot";
+/** How long the bench at the foot of a bed WIDTH wide is, mm. */
+export function footBenchWidth(bed: number): number {
+  return Math.max(bed - FOOT_BENCH_INSET, bed / 2);
+}
+/**
+ * COT: its longer side is at least this long, mm (EN 716 covers cots 900-1400mm long inside). It stands with that side
+ * on its wall, or end-on, with DEPTH written longer than WIDTH, and is used from one long side.
+ */
+export const COT_MIN_LENGTH = 900;
+/** COT: a long side this close to a bed's side stands against it, a bedside cot reached from the bed, mm. */
+export const COT_BESIDE_BED = 50;
+/** COT_AT_WINDOW: a cot nearer to a window than this, mm. The advice is RoSPA's; the distance is our judgement, that of a bed's head. */
+export const COT_WINDOW_GAP = 300;
+export const COT_SOURCE = "a cot for a 600 x 1200mm mattress is about 660 x 1240mm outside, a cot bed for a 700 x 1400mm one 760 x 1450mm, their sides 800-850mm high (IKEA SNIGLAR, SUNDVIK); EN 716 covers cots 900-1400mm long inside. Northern Ireland's housing association guide asks space for a cot in a family home's main bedroom. A bedside cot stands with no gap between it and the bed (BASIS). RoSPA keeps a cot away from radiators and sunny windows, and looped blind cords out of a child's room. None gives the clear floor beside a cot: the 600mm is a bed's";
+/**
  * A BED's head is against a window when the window, in the wall at most BED_HEAD_GAP behind the bed's back, runs more
  * than BED_WINDOW_OVERLAP across its width (less is the frame at its edge), mm. Moved to another wall, a bed asks the
  * room BED_FOOT_ROOM past its foot.
@@ -37,6 +58,7 @@ export const WARDROBE_MIN_DEPTH = 600;
 
 export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.freeze({
   BED: 2000,
+  COT: 700,
   DESK: 600,
   CABINET: 600,
   WALL_CABINET: 350,
@@ -76,6 +98,7 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
 /** Typical widths along the wall, published in the spec so authors do not have to guess. */
 export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> = Object.freeze({
   BED: `900mm single, 1400-1800mm double, plus ${NIGHTSTAND_WIDTH}mm for each nightstand`,
+  COT: "1250mm; a cot bed 1450mm, 760mm deep; end-on to its wall WIDTH=700mm DEPTH=1250mm",
   DESK: "1200-1600mm; WIDTH x DEPTH is the desktop, a chair is drawn in front of it, so keep about 600mm clear there; TYPE=VANITY, a make-up desk with its mirror, 800-1200mm wide and 450mm deep",
   CABINET: "any; kitchen base units 600mm each",
   WALL_CABINET: "any; wall units 300-1000mm each, usually 600mm, in a run over the base units; 300-350mm deep (US wall cabinets 12in, 305mm; IKEA METOD 370mm with doors)",
@@ -117,6 +140,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
  */
 export const FURNITURE_DEFAULT_WIDTHS: Readonly<Record<FurnitureType, number>> = Object.freeze({
   BED: 1600,
+  COT: 1250,
   DESK: 1200,
   CABINET: 600,
   WALL_CABINET: 600,
@@ -195,6 +219,8 @@ export interface ClearanceRule {
    * one end of a single bed, the one with more free wall beside it, as a single bed may stand with its side to a wall.
    */
   ends?: boolean | "BED";
+  /** A COT: only one long side, the front, or end-on to its wall the end with more free floor beside it. */
+  longSide?: boolean;
   /** TABLE: the depth on a side without chairs, a walkway past the table; none where a wall is nearer than this. */
   walkway?: number;
   /** The front clearance is at least this wide, centred on the item (the activity space in front of a toilet). */
@@ -406,7 +432,7 @@ export const COFFEE_TABLE_GAP = 300;
 export const TABLE_PUSHED_AGAINST = 50;
 /** SHOWER, BATHTUB with a straight front: this much of the front's width kept free is enough to step out, mm. */
 export const STEP_OUT_WIDTH = 700;
-/** A single BED's side: this much of its length kept free is enough to get in and out, mm; a desk may stand beside the rest. Our judgement, not a published figure. */
+/** A single BED's side, and a COT's: this much of its length kept free is enough to get in and out, mm; a desk may stand beside the rest. Our judgement, not a published figure. */
 export const BED_ACCESS_WIDTH = 800;
 /** A sauna BENCH: this much of its length kept free in front is enough to get on and off it, one person's width on a bench, mm; the heater may stand before the rest. Our judgement, not a published figure. */
 export const BENCH_ACCESS_WIDTH = 600;
@@ -457,6 +483,7 @@ export const SQUAT_TOILET_CLEARANCE: Readonly<ClearanceRule> = Object.freeze({
 
 export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>> = Object.freeze({
   BED: { depth: 600, front: true, ends: "BED", reason: "at the foot and on both sides of a double bed (WIDTH 1300mm or more), to walk round it and make it; a single bed needs only its freer side, so the other may stand against a wall, and 800mm of that side is enough" },
+  COT: { depth: 600, front: true, longSide: true, reason: "along one long side, to lift the child out, and 800mm of it is enough; none for a cot with a long side right against a bed's side" },
   DESK: { depth: 900, front: true, reason: "in front, to pull out the chair and stand up" },
   CABINET: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front: the kitchen work aisle" },
   WALL_CABINET: { depth: 0, front: false, reason: "none: it hangs on the wall over the worktop, and the base units under it keep the work aisle" },

@@ -67,6 +67,8 @@ export const HEIGHT_DEFINITIONS: readonly HeightEntry[] = [
  */
 export const FURNITURE_HEIGHTS: Readonly<Record<FurnitureType, number>> = Object.freeze({
   BED: 550,
+  /** The top of a cot's sides: 800-850mm. */
+  COT: 850,
   DESK: 750,
   CABINET: 900,
   /** The top of a kitchen wall unit, 720mm tall (UK standard units), hung from WALL_CABINET_BOTTOM. */
@@ -223,6 +225,8 @@ export const POOL_STEP_RISE = 60;
 
 /** A nightstand beside a BED, and a chair's seat at a TABLE or DESK, mm. */
 export const NIGHTSTAND_HEIGHT = 550;
+/** The seat of the bench at the foot of a BED, a little below the mattress, mm. */
+export const FOOT_BENCH_HEIGHT = 450;
 export const CHAIR_SEAT_HEIGHT = 450;
 
 /**

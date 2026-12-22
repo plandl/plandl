@@ -717,7 +717,7 @@ The door connects the room to the terrace or the garden, so it also keeps an 800
 
 ## Furniture
 
-The kinds of furniture are `bed`, `desk`, `cabinet`, `wall_cabinet`, `sink`, `fridge`, `oven`, `cooktop`, `hood`, `mirror`, `sofa`, `armchair`, `tv_stand`, `table`, `island`, `toilet`, `bidet`, `shower`, `bathtub`, `wardrobe`, `hooks`, `shoe_bench`, `washer`, `dishwasher`, `lounger`, `car`, `bench`, `heater`, and `barbecue`; a [plot](#plot-specs) adds `tree`, `bush`, and `flowers`, and its `carport` and `pool` hold a car and a pool. Their standard depths and typical widths are listed in the [guide](../../guide.txt) and on the [Defaults](../defaults/) page.
+The kinds of furniture are `bed`, `cot`, `desk`, `cabinet`, `wall_cabinet`, `sink`, `fridge`, `oven`, `cooktop`, `hood`, `mirror`, `sofa`, `armchair`, `tv_stand`, `table`, `island`, `toilet`, `bidet`, `shower`, `bathtub`, `wardrobe`, `hooks`, `shoe_bench`, `washer`, `dishwasher`, `lounger`, `car`, `bench`, `heater`, and `barbecue`; a [plot](#plot-specs) adds `tree`, `bush`, and `flowers`, and its `carport` and `pool` hold a car and a pool. Their standard depths and typical widths are listed in the [guide](../../guide.txt) and on the [Defaults](../defaults/) page.
 
 ```json
 "room:Bedroom":{
@@ -736,9 +736,11 @@ Outside such a step, furniture must fit on one wall segment and within the room 
 
 A bed's nightstands are part of the bed. `nightstands` with `"start"`, `"end"`, or `"both"` puts a 450 mm wide, 400 mm deep nightstand against the wall beside the headboard. `start` is the end at the lowest X or Y coordinate. `offset` and `width` stay the bed's own, so the nightstands stand on the wall beyond them. They must fit on that wall, and `plandl check` counts them for overlaps and door swings.
 
+A bench at the foot of a bed is part of the bed too: `"foot_bench":true`. It stands against the foot, always centred on the bed and 200 mm shorter than the bed is wide, so it follows when the bed moves or changes width. It is 400 mm deep, and the bed's 600 mm of clear floor starts from its front, so a 2 m bed with a bench takes 2.4 m from its wall and 3 m with the floor past it. Write no `bench` for it: one of its own there is in the bed's way (`CLEARANCE_BLOCKED`).
+
 ```json
 "room:Bedroom":{
-  "bed":{"wall":"top","offset":1000,"width":1600,"nightstands":"both"}
+  "bed":{"wall":"top","offset":1000,"width":1600,"nightstands":"both","foot_bench":true}
 },
 "room:Living":{
   "sofa:1":{"wall":"top","offset":0,"width":2800,"corner":"start"},
@@ -750,6 +752,22 @@ A bed's nightstands are part of the bed. `nightstands` with `"start"`, `"end"`, 
   "lounger":{"wall":"top","offset":500,"width":700}
 }
 ```
+
+A `cot` is a baby's cot, or crib. It stands with a long side on its wall, about 1250 mm of `width` and 700 mm deep, or end-on, with `depth` the longer: `"width":700,"depth":1250`. A cot bed is about 1450 × 760 mm. One whose longer side is under 900 mm is an error. A `bedroom` with a cot and no bed is a nursery, and complete.
+
+A cot keeps 600 mm clear along one long side, to lift the child out: its front, or end-on the freer of its two sides. With a long side right against a bed's side, within 50 mm of it, it is a bedside cot: it is reached from the bed, so it needs no clear side of its own and is not in the bed's way. `padding` takes it past a nightstand:
+
+```json
+"room:Main":{
+  "bed":{"wall":"top","offset":1000,"width":1600,"nightstands":"both"},
+  "cot":{"wall":"top","offset":2600,"padding":400,"width":700,"depth":1250}
+},
+"room:Nursery":{
+  "cot":{"wall":"left","offset":300,"width":1250}
+}
+```
+
+Stand a cot 300 mm or more from any window, out of the sun and out of reach of blind cords (`COT_AT_WINDOW`, advice). The [Defaults](../defaults/#cots) page has the sources.
 
 A `table`'s `width` × `depth` is its top, and chairs are drawn round it. `chairs` lists the sides they stand on: `"front"` (away from the wall), `"back"` (toward it), `"start"`, and `"end"`, or `[]` for none. Without it, chairs stand on the front and back, one per 650 mm of `width`, and at both ends of a table 700 mm or more deep. Leave `back` out to push a table against its wall, or leave out an end as well to put it in a corner:
 
