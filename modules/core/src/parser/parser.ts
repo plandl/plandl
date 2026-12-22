@@ -140,7 +140,7 @@ function squareFields(command: string): { explicit: string[]; inferred: string[]
   if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "TALL", "CURTAINS", "CLEARANCE"], inferred: [] };
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "SLIDE", "LEAVES", "GLASS", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
-  if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS"], inferred: ["DEPTH"] };
+  if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS", "FOOT_BENCH"], inferred: ["DEPTH"] };
   if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE", "TYPE"], inferred: ["DEPTH"] };
   if (command === "DESK") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
@@ -1065,6 +1065,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   if (fields.NIGHTSTANDS !== undefined && nightstands !== "START" && nightstands !== "END" && nightstands !== "BOTH") {
     invalid("NIGHTSTANDS", "START, END, or BOTH");
   }
+  const footBench = stringValue(fields.FOOT_BENCH);
+  if (fields.FOOT_BENCH !== undefined && footBench !== "TRUE" && footBench !== "FALSE") invalid("FOOT_BENCH", "TRUE or FALSE: TRUE puts a bench across the foot of the bed");
   // CHAIRS=[FRONT,START,END]: the sides of a TABLE that seat people; one side may be written without brackets.
   const faces = ["FRONT", "BACK", "START", "END"];
   const chairs = fields.CHAIRS === undefined ? undefined : typeof fields.CHAIRS === "string" ? [fields.CHAIRS] : stringArray(fields.CHAIRS);
@@ -1218,6 +1220,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     ...(rotate !== undefined ? { rotate } : {}),
     clearance,
     nightstands: nightstands as FurnitureDefinition["nightstands"],
+    ...(footBench === "TRUE" ? { footBench: true as const } : {}),
     ...(tableType === "COFFEE" ? { tableType: "COFFEE" as const, chairs: [] } : chairs ? { chairs: chairs as FurnitureDefinition["chairs"] } : {}),
     ...(deskType === "VANITY" ? { deskType: "VANITY" as const } : {}),
     ...(shape && shape !== "RECTANGLE" ? { shape: shape as FurnitureDefinition["shape"] } : {}),

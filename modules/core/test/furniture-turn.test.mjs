@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyPatch, FIXED_FURNITURE, FURNITURE_TYPES, inferPlan, orientPlan, planSchema, resolveSource } from "../dist/internal.js";
+import { applyPatch, attachedParts, FIXED_FURNITURE, FURNITURE_TYPES, inferPlan, orientPlan, planSchema, resolveSource } from "../dist/internal.js";
 
 // "rotate": furniture turned about its middle, by any whole number of degrees, clockwise as drawn.
 
@@ -204,4 +204,47 @@ test("garden furniture turns too, about the point it stands at", () => {
   assert.equal(bench.rotate, 45);
   const [message] = errors({ version: "1.0", "plot:Lot": { points: garden(0)["plot:Lot"].points, tree: { at: [5000, 5000], width: 3000, rotate: 45 } } }).map((entry) => entry.message);
   assert.match(message, /A tree is round.*takes no "rotate"\. Remove "rotate"\.$/);
+});
+
+test("a bed's foot bench and its clear floor turn with it", () => {
+  const plan = (rotate, properties = {}) => room({ type: "bedroom", bed: { wall: "top", offset: 2000, padding: 1000, width: 1600, nightstands: "both", foot_bench: true, rotate, ...properties } }, [6000, 6000]);
+  const [square, turned] = [piece(plan(0), "BED"), piece(plan(20), "BED")];
+  const about = middle(square.footprint);
+  const angle = (20 * Math.PI) / 180;
+  const turn = ({ x, y }) => ({ x: about.x + (x - about.x) * Math.cos(angle) + (y - about.y) * Math.sin(angle), y: about.y - (x - about.x) * Math.sin(angle) + (y - about.y) * Math.cos(angle) });
+  assert.deepEqual(turned.footBench, square.footBench);
+  assert.equal(attachedParts(turned).length, 3);
+  for (const [at, part] of attachedParts(square).entries()) for (const [corner, point] of part.entries()) near(attachedParts(turned)[at][corner], turn(point));
+  const foot = (item) => item.clearance.find((entry) => entry.where === "FRONT");
+  for (const [corner, point] of foot(square).area.entries()) near(foot(turned).area[corner], turn(point));
+  // The bench swings into the far wall where the bed alone would not.
+  assert.match(errors(plan(20, { padding: 3400, nightstands: undefined }))[0].message, /does not fit once turned.*Write "padding":\d+\.$/);
+  const [into] = said(plan(20, { padding: 2850, nightstands: undefined }), "CLEARANCE_INTO_WALL");
+  assert.match(into, /^The bench at the foot of the bed .*Move it: "padding":\d+.*, or leave out "foot_bench":true\.$/);
+});
+
+test("a cot turned to lie along the bed is a bedside cot, one at an angle to it is not", () => {
+  const plan = (cot, bed = {}) => room({ type: "bedroom", bed: { wall: "top", offset: 2000, padding: 0, width: 1600, ...bed }, cot: { wall: "top", ...cot } }, [8000, 6000]);
+  const clear = (made) => piece(made, "COT").clearance.length;
+  assert.equal(clear(plan({ offset: 3600, width: 700, depth: 1250 })), 0);
+  for (const rotate of [90, 270]) {
+    const lying = plan({ offset: 3325, padding: 275, width: 1250, rotate });
+    assert.equal(clear(lying), 0);
+    assert.deepEqual(said(lying, "CLEARANCE_BLOCKED"), []);
+  }
+  const angled = plan({ offset: 3900, padding: 300, width: 700, depth: 1250, rotate: 20 });
+  assert.ok(clear(angled) > 0);
+  assert.ok(said(angled, "CLEARANCE_BLOCKED").length > 0);
+  // The two turned alike, side by side: the cot's middle 1150 along the bed's width from the bed's, and 375 up it.
+  const angle = (20 * Math.PI) / 180;
+  const [x, y] = [1150 * Math.cos(angle) + 375 * Math.sin(angle), 1150 * Math.sin(angle) - 375 * Math.cos(angle)];
+  assert.equal(clear(plan({ offset: Math.round(2800 + x - 350), padding: Math.round(1600 + y - 625), width: 700, depth: 1250, rotate: 20 }, { padding: 600, rotate: 20 })), 0);
+});
+
+test("a turned cot near a window is told how far to move along its wall", () => {
+  const plan = (offset) => room({ type: "bedroom", cot: { wall: "right", offset, padding: 400, width: 1250, rotate: 30 }, "window:Sun": { wall: "right", offset: 2500, width: 1200 } }, [5000, 6000]);
+  const [message] = said(plan(2500), "COT_AT_WINDOW");
+  const offsets = [...message.matchAll(/"offset":(\d+)/g)].map((match) => Number(match[1]));
+  assert.ok(offsets.length > 0, message);
+  for (const offset of offsets) assert.deepEqual(said(plan(offset), "COT_AT_WINDOW"), []);
 });
