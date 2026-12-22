@@ -643,7 +643,7 @@ The usual way to write a door is to name the two spaces it connects. The compile
 
 When the spaces share more than one wall, which is always the case with `outside`, `side` picks the side of the second space to use: `top`, `bottom`, `left`, `right`, or `diagonal` for the diagonal of a [half room](#diagonal-walls). Without it, the longest shared stretch is used. `hinge` and `opening` can still override the defaults, and [`leaves` and `type`](#double-doors) make it a double, sliding or pocket door. If the spaces share no wall, or not enough of it for the width, `check` rejects the plan and lists what the room does border.
 
-`plandl infer` writes the chosen `wall`, `offset`, `hinge`, `opening` and `slide` in the door's `"inferred"`, those the door has.
+`plandl infer` writes the chosen `wall`, `offset`, `hinge`, `opening` and `slide` in the door's `"inferred"`, those the door has and you did not write yourself.
 
 ### On a named wall
 
