@@ -49,7 +49,11 @@ import {
   treeType,
   VANITY_DESK,
   vanityMirror,
-  WALL_CABINET_BOTTOM
+  WALL_CABINET_BOTTOM,
+  PLANTER_BOX_HEIGHT,
+  pottedPlantType,
+  tableFlowers,
+  TABLE_FLOWERS_HEIGHT
 } from "@plandl/core/internal";
 import type { BushType, LocalBox, LocalPoint, Point, ResolvedFurniture } from "@plandl/core/internal";
 import { type FurnitureDoor, carParts } from "./car.js";
@@ -77,6 +81,9 @@ const CHAIR_BACK = 880;
 const PLINTH = 100;
 const PLINTH_RECESS = 60;
 const WORKTOP = 40;
+
+/** How far below the ceiling a tall potted plant ends, mm. */
+export const PLANT_HEADROOM = 100;
 
 /** A piece's own frame: plan points from (a, d), and boxes and polygons in it as parts. */
 export class LocalFrame {
@@ -1698,6 +1705,192 @@ function flowers(frame: LocalFrame, H: number): Part[] {
   return parts;
 }
 
+/** A leaf or frond from `from`, `reach` out at `angle` and `rise` up, `wide` across, arching `arch` above the straight line. */
+function leafOf(frame: LocalFrame, material: Material, from: LocalPoint3, angle: number, reach: number, rise: number, wide: number, arch: number): Part {
+  const to = { a: from.a + reach * Math.cos(angle), d: from.d + reach * Math.sin(angle), z: from.z + rise };
+  // Thin, and widest a little past its middle.
+  const thick = Math.min(7, wide * 0.12);
+  return limb(frame, material, from, to, [[0, thick * 0.12], [0.14, thick * 0.55], [0.32, thick * 0.9], [0.52, thick], [0.72, thick * 0.84], [0.88, thick * 0.46], [1, thick * 0.02]], wide / 2 / thick, (v) => arch * Math.sin(Math.PI * v));
+}
+
+/** A round stem from `from` to `to`, `r0` thick at its foot and `r1` at its end, however steep. */
+function stemOf(frame: LocalFrame, material: Material, from: LocalPoint3, to: LocalPoint3, r0: number, r1: number, arch = 0): Part {
+  const out = Math.hypot(to.a - from.a, to.d - from.d);
+  if (out < 1) return frame.ellipse(material, from.a, from.d, r0, r0, from.z, to.z, { shape: "round", taper: r1 / r0 }, 8);
+  // A limb's cross-sections stand upright, so a steep one is as much taller across as it is steeper.
+  const steep = Math.hypot(1, (to.z - from.z) / out);
+  return limb(frame, material, from, to, [0, 0.25, 0.5, 0.75, 1].map((v) => [v, (r0 + (r1 - r0) * v) * steep] as const), 1 / steep, (v) => arch * Math.sin(Math.PI * v));
+}
+
+/** A round pot from the floor to `top`, `radius` across at its rim, and the earth in it. */
+function pot(frame: LocalFrame, middle: LocalPoint, radius: number, top: number): Part[] {
+  return [
+    // Widening from its foot to its rim.
+    frame.ellipse("pot", middle.a, middle.d, radius * 0.74, radius * 0.74, 0, top - 40, { shape: "round", taper: 1.27 }, 28),
+    frame.ellipse("pot", middle.a, middle.d, radius, radius, top - 40, top, ROUND, 28),
+    frame.ellipse("compost", middle.a, middle.d, radius * 0.86, radius * 0.86, top, top + 3, ROUND, 24)
+  ];
+}
+
+/** An open flower: petals round its eye, `r` out, facing up. */
+function openFlower(frame: LocalFrame, material: Material, at: LocalPoint3, r: number, turn: number): Part[] {
+  const ball = (kind: Material, a: number, d: number, z: number, half: number, up: number): Part => frame.box(kind, a - half, d - half, a + half, d + half, z - up, z + up, { shape: "ellipsoid" });
+  const petals = Array.from({ length: 5 }, (_, k) => {
+    const angle = turn + (2 * Math.PI * k) / 5;
+    return ball(material, at.a + r * 0.52 * Math.cos(angle), at.d + r * 0.52 * Math.sin(angle), at.z, r * 0.48, r * 0.3);
+  });
+  return [...petals, ball("flower-eye", at.a, at.d, at.z + r * 0.12, r * 0.26, r * 0.26)];
+}
+
+/**
+ * A potted plant H high by its TYPE, all of it within its WIDTH: LEAFY, broad leaves up a few stems; PALM, fronds with
+ * their leaflets arching out from the pot; UPRIGHT, stiff blades; FLOWERING, low leaves under open flowers.
+ */
+function pottedPlant(item: ResolvedFurniture, frame: LocalFrame, H: number): Part[] {
+  const radius = item.width / 2;
+  const middle = { a: radius, d: radius };
+  const type = pottedPlantType(item);
+  const green = (k: number): Material => (hash(k, 41) < 0.55 ? "potted" : "potted-light");
+  const around = (out: number, angle: number, z: number): LocalPoint3 => ({ a: middle.a + out * Math.cos(angle), d: middle.d + out * Math.sin(angle), z });
+  switch (type) {
+    case "PALM": {
+      const rim = Math.min(380, H * 0.2);
+      const parts = pot(frame, middle, Math.min(210, radius * 0.42), rim);
+      const fronds = 11;
+      for (let k = 0; k < fronds; k += 1) {
+        // The young fronds stand up in the middle, the old ones arch out low.
+        const young = k % 3 === 0;
+        const angle = (2 * Math.PI * k) / fronds + (hash(k, 43) - 0.5) * 0.3;
+        const reach = radius * (young ? 0.55 : 0.86);
+        const rise = (H - rim) * (young ? 0.86 : 0.4 + 0.2 * hash(k, 47));
+        const arch = (H - rim) * (young ? 0.12 : 0.3);
+        const root = around(radius * 0.05, angle, rim);
+        const stalk = (v: number): LocalPoint3 => ({ ...around(radius * 0.05 + reach * v, angle, 0), z: rim + rise * v + arch * Math.sin(Math.PI * v) });
+        parts.push(stemOf(frame, "potted-light", root, stalk(1), 8, 2, arch));
+        const pairs = 11;
+        for (let pair = 0; pair < pairs; pair += 1) {
+          const v = 0.24 + 0.75 * pair / (pairs - 1);
+          const from = stalk(v);
+          const long = radius * 0.56 * Math.sin(Math.PI * (0.22 + 0.6 * pair / (pairs - 1)));
+          for (const side of [-1, 1]) {
+            const way = angle + side * (1.05 - 0.55 * v);
+            // No leaflet reaches past the plant's width.
+            const a = from.a - middle.a, d = from.d - middle.d;
+            const b = a * Math.cos(way) + d * Math.sin(way);
+            const room = -b + Math.sqrt(Math.max(0, b * b - (a * a + d * d - (radius * 0.99) ** 2)));
+            parts.push(leafOf(frame, green(k), from, way, Math.min(long, room), -long * 0.3, long * 0.2, long * 0.1));
+          }
+        }
+      }
+      return parts;
+    }
+    case "UPRIGHT": {
+      const rim = H * 0.28;
+      const parts = pot(frame, middle, radius * 0.8, rim);
+      const blades = 13;
+      for (let k = 0; k < blades; k += 1) {
+        const angle = k * 2.4;
+        const out = radius * 0.5 * Math.sqrt((k + 0.4) / blades);
+        const tall = (H - rim) * (k === 0 ? 1 : 0.62 + 0.36 * hash(k, 53));
+        const wide = Math.min(75, radius * 0.4);
+        parts.push(limb(frame, green(k), around(out, angle, rim), around(out + radius * (0.12 + 0.24 * hash(k, 59)), angle, rim + tall), [[0, 14], [0.4, 18], [0.75, 14], [1, 0.5]], wide / 2 / 18));
+      }
+      return parts;
+    }
+    case "FLOWERING": {
+      const rim = H * 0.34;
+      const parts = pot(frame, middle, radius * 0.55, rim);
+      for (let k = 0; k < 14; k += 1) {
+        const angle = k * 2.4;
+        const low = k < 8;
+        parts.push(leafOf(frame, green(k), around(radius * 0.08, angle, rim), angle, radius * (low ? 0.88 : 0.6), (H - rim) * (low ? 0.12 : 0.4), radius * 0.38, (H - rim) * 0.2));
+      }
+      for (let k = 0; k < 6; k += 1) {
+        const angle = (2 * Math.PI * k) / 5 + 0.3;
+        const r = radius * 0.24;
+        const top = around(k === 5 ? 0 : radius * 0.5, angle, k === 5 ? H - r * 0.4 : H - r * 0.4 - (H - rim) * (0.12 + 0.2 * hash(k, 61)));
+        parts.push(stemOf(frame, "potted-light", around(k === 5 ? 0 : radius * 0.08, angle, rim), top, 5, 3, k === 5 ? 0 : (H - rim) * 0.12));
+        parts.push(...openFlower(frame, k % 2 === 0 ? "flower" : "flower-light", top, r, k));
+      }
+      return parts;
+    }
+    default: {
+      const rim = Math.min(360, H * 0.26);
+      const parts = pot(frame, middle, Math.min(200, radius * 0.5), rim);
+      const stems = 3;
+      const leaves = 30;
+      const stem = (k: number, share: number): LocalPoint3 => around(radius * (0.05 + 0.24 * share), (2 * Math.PI * k) / stems + 0.4, rim + (H - rim) * (0.84 + 0.05 * k) * share);
+      for (let k = 0; k < stems; k += 1) parts.push(stemOf(frame, "bark", stem(k, 0), stem(k, 0.97), 13, 5));
+      for (let k = 0; k < leaves; k += 1) {
+        const share = 0.22 + 0.76 * (k + 0.5) / leaves;
+        const from = stem(k % stems, share);
+        const angle = k * 2.4;
+        // The leaves are longest low down, and those at the top stand up; none reaches past the plant's width.
+        const a = from.a - middle.a, d = from.d - middle.d;
+        const b = a * Math.cos(angle) + d * Math.sin(angle);
+        const room = -b + Math.sqrt(Math.max(0, b * b - (a * a + d * d - (radius * 0.97) ** 2)));
+        const long = Math.min(room, radius * (0.95 - 0.35 * share));
+        const rise = share > 0.85 ? Math.min(long * 0.5, H - from.z - long * 0.2) : -long * 0.12;
+        parts.push(leafOf(frame, green(k), from, angle, long, rise, long * 0.62, long * 0.16));
+      }
+      return parts;
+    }
+  }
+}
+
+/** A planter H high to the top of its plants: a long box with a row of leafy plants along its longer side. */
+function planter(frame: LocalFrame, H: number): Part[] {
+  const { width: W, depth: D } = frame;
+  const rim = PLANTER_BOX_HEIGHT;
+  const wall = Math.min(30, Math.min(W, D) * 0.1);
+  const parts: Part[] = [
+    frame.box("pot", 0, 0, W, D, 0, rim - 25),
+    ...[[0, 0, W, wall], [0, D - wall, W, D], [0, wall, wall, D - wall], [W - wall, wall, W, D - wall]].map(([a0, d0, a1, d1]) => frame.box("pot", a0!, d0!, a1!, d1!, rim - 25, rim)),
+    frame.box("compost", wall, wall, W - wall, D - wall, rim - 25, rim - 12)
+  ];
+  const long = Math.max(W, D);
+  const short = Math.min(W, D);
+  const count = Math.max(1, Math.round(long / (short * 0.7)));
+  for (let index = 0; index < count; index += 1) {
+    const along = short / 2 + (long - short) * (count === 1 ? 0.5 : index / (count - 1));
+    const middle = W >= D ? { a: along, d: short / 2 } : { a: short / 2, d: along };
+    const top = (H - rim) * (0.78 + 0.2 * hash(index, 67));
+    for (let k = 0; k < 14; k += 1) {
+      const angle = k * 2.4 + index;
+      const upright = k / 14;
+      parts.push(leafOf(frame, hash(index, k, 71) < 0.55 ? "potted" : "potted-light", { ...middle, z: rim - 12 }, angle, short / 2 * (0.95 - 0.6 * upright), top * (0.35 + 0.6 * upright), 52, top * 0.16 * (1 - upright)));
+    }
+  }
+  return parts;
+}
+
+/** TABLE FLOWERS=TRUE: a vase in the middle of the top, H up, and the flowers in it. */
+function vaseOfFlowers(frame: LocalFrame, H: number): Part[] {
+  const across = tableFlowers(frame.width, frame.depth) / 2;
+  const scale = across / 150;
+  const middle = { a: frame.width / 2, d: frame.depth / 2 };
+  const neck = H + 125 * scale;
+  const top = H + TABLE_FLOWERS_HEIGHT * scale;
+  const parts: Part[] = [
+    frame.ellipse("pot", middle.a, middle.d, 40 * scale, 40 * scale, H, H + 12 * scale, ROUND, 24),
+    frame.box("pot", middle.a - 58 * scale, middle.d - 58 * scale, middle.a + 58 * scale, middle.d + 58 * scale, H + 4 * scale, H + 108 * scale, { shape: "ellipsoid" }),
+    frame.ellipse("pot", middle.a, middle.d, 32 * scale, 32 * scale, H + 90 * scale, neck, ROUND, 24)
+  ];
+  const stems = 8;
+  for (let k = 0; k < stems; k += 1) {
+    const inner = k >= 6;
+    const angle = inner ? k * Math.PI + 0.5 : (2 * Math.PI * k) / 6;
+    const r = 36 * scale;
+    const out = inner ? 28 * scale : across - r - 6 * scale;
+    const z = inner ? top - r * 0.45 : top - r * 0.45 - (45 + 30 * hash(k, 73)) * scale;
+    const head = { a: middle.a + out * Math.cos(angle), d: middle.d + out * Math.sin(angle), z };
+    parts.push(stemOf(frame, "potted", { a: middle.a, d: middle.d, z: neck - 5 }, head, 4 * scale, 3 * scale, 14 * scale));
+    parts.push(...openFlower(frame, k % 2 === 0 ? "flower" : "flower-light", head, r, k));
+    if (!inner) parts.push(leafOf(frame, k % 2 === 0 ? "potted-light" : "potted", { a: middle.a, d: middle.d, z: neck - 5 }, angle + 0.5, across * 0.92, 25 * scale, 46 * scale, 35 * scale));
+  }
+  return parts;
+}
+
 /**
  * The parts of one piece: `main` for its WIDTH x DEPTH, and `attached` for each of its attachedParts in order (a bed's
  * nightstands and its bench, a sofa's wing). A tree's trunk is a solid of its own: `trunk`; so is each of a car's or a wardrobe's
@@ -1714,7 +1907,7 @@ export interface FurnitureParts {
 
 /** `ceiling`: how high the storey's ceiling is above `floor`, which a wall unit stops under and a hood's chimney reaches. */
 export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling = Infinity): FurnitureParts {
-  const H = furnitureHeight(item);
+  const H = item.type === "PLANT" ? Math.min(furnitureHeight(item), ceiling - PLANT_HEADROOM) : furnitureHeight(item);
   const frame = LocalFrame.of(item, floor);
   // Set into an island, a sink or a cooktop may be used from the side toward the island's wall.
   const [p0, p1, p2, p3] = item.footprint as [Point, Point, Point, Point];
@@ -1737,7 +1930,7 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
       return { main: parts.main, attached: attached.map(() => parts.wing) };
     }
     case "ARMCHAIR": return main(armchair(frame, H));
-    case "TABLE": return main(table(item, frame, H));
+    case "TABLE": return main(item.flowers ? [...table(item, frame, H), ...vaseOfFlowers(frame, H)] : table(item, frame, H));
     case "DESK": return main(item.deskType === "VANITY" ? vanityDesk(frame, H) : desk(frame, H));
     case "CABINET": return main(cabinet(item, frame, H));
     case "WALL_CABINET": return main(wallCabinet(frame, Math.min(H, ceiling)));
@@ -1788,5 +1981,7 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
     }
     case "BUSH": return main(bush(item, frame, H));
     case "FLOWERS": return main(flowers(frame, H));
+    case "PLANT": return main(pottedPlant(item, frame, H));
+    case "PLANTER": return main(planter(frame, H));
   }
 }

@@ -37,7 +37,7 @@ export * from "./roofs.js";
 export * from "./roof-shape.js";
 export * from "./shafts.js";
 export { boxPolygon, outlineHolds } from "./outline.js";
-export { parseLines, parseLine, readLineWords, COMMANDS, PLOT_COMMANDS, commandParameters, parameterNames, VALUE_WORDS } from "./parser/parser.js";
+export { parseLines, parseLine, readLineWords, COMMANDS, PLOT_COMMANDS, POTTED_PLANT_NAMES, commandParameters, parameterNames, VALUE_WORDS } from "./parser/parser.js";
 export type { LineWords } from "./parser/parser.js";
 export { band, convexPieces } from "./route.js";
 export { PATH_WIDTH } from "./plot.js";

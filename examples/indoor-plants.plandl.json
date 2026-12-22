@@ -1,0 +1,96 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"Indoor plants: every type of potted plant, planters as a divider and along a terrace, and flowers on the tables.",
+    "grid":{"lines_x":[5600,9000],"lines_y":[2400,7400]},
+    "terrace:Terrace":{
+      "x":[0,1],
+      "y":[0,1],
+      "planter":{
+        "note":"A planter along the terrace's open edge. Its plants stay green in winter, as all potted plants do.",
+        "wall":"bottom",
+        "offset":300,
+        "width":2400
+      },
+      "plant:1":{"wall":"left","offset":1400,"padding":100,"width":800,"type":"palm"},
+      "plant:2":{"wall":"right","offset":1850,"padding":100,"width":400,"type":"flowering"},
+      "table":{
+        "note":"Flowers stand on a terrace's table too, of any shape.",
+        "wall":"right",
+        "offset":550,
+        "padding":700,
+        "width":700,
+        "shape":"round",
+        "chairs":["start","end"],
+        "flowers":true
+      }
+    },
+    "room:Hall":{
+      "type":"circulation",
+      "x":[1,2],
+      "y":[0,1],
+      "plant":{
+        "note":"Upright leaves for a narrow place: this one is 350mm across, clear of the door's swing and of the way through.",
+        "wall":"right",
+        "offset":1700,
+        "padding":50,
+        "width":350,
+        "type":"upright"
+      }
+    },
+    "room:Living":{
+      "label":"Living and dining",
+      "type":"living",
+      "x":[0,2],
+      "y":[1,2],
+      "window:1":{"wall":"top","offset":1100,"width":2000},
+      "window:2":{"wall":"top","offset":5600,"width":2000},
+      "tv_stand":{"wall":"left","offset":1500,"width":1600},
+      "sofa":{
+        "note":"The sofa stands out in the room and faces the TV, its back to the dining end.",
+        "wall":"right",
+        "offset":1200,
+        "padding":4650,
+        "width":2200
+      },
+      "planter":{
+        "note":"A planter behind the sofa is a low divider: 300mm deep, its box 450mm high and its plants 1000mm.",
+        "wall":"right",
+        "offset":1200,
+        "padding":4300,
+        "width":2200
+      },
+      "table:1":{
+        "note":"Flowers on the coffee table.",
+        "wall":"right",
+        "offset":1900,
+        "padding":5950,
+        "width":800,
+        "type":"coffee",
+        "shape":"round",
+        "flowers":true
+      },
+      "table:2":{
+        "note":"\"flowers\":true stands a vase in the middle of the table. It is part of the table and moves with it.",
+        "wall":"right",
+        "offset":1450,
+        "padding":1300,
+        "width":1800,
+        "flowers":true
+      },
+      "plant:1":{
+        "note":"A leafy plant, the default type, in the corner by the window. \"width\" is how far its leaves spread.",
+        "wall":"left",
+        "offset":3800,
+        "padding":100,
+        "width":800
+      },
+      "plant:2":{"wall":"left","offset":100,"padding":100,"width":1000,"type":"palm"},
+      "plant:3":{"wall":"right","offset":4000,"padding":150,"width":500,"type":"flowering"},
+      "plant:4":{"wall":"right","offset":150,"padding":150,"width":500,"type":"upright"}
+    },
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"at":"center"},
+    "opening:Hall-Living":{"between":["Hall","Living"],"width":1200},
+    "door:Living-Terrace":{"between":["Living","Terrace"],"width":1800,"at":"center","type":"sliding","leaves":2,"glass":true}
+  }
+}

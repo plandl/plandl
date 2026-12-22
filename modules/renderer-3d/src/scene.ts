@@ -61,7 +61,7 @@ import {
 } from "@plandl/core/internal";
 import type { FurnitureType, LowCeiling, Point, ResolvedColumn, ResolvedFurniture, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedShaft, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core/internal";
 import { headlightPools } from "./car.js";
-import { chairsOf, furnitureParts, LocalFrame, mirrorGlass, vanityGlass, vanityMirrorParts } from "./furniture.js";
+import { chairsOf, furnitureParts, LocalFrame, mirrorGlass, PLANT_HEADROOM, vanityGlass, vanityMirrorParts } from "./furniture.js";
 import { anticlockwise, area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
 import { buildRoofs, buildTerraceRoof } from "./roof.js";
 import type { RoofMaterial, RoofOptions, RoofRegion, RoofSurface } from "./roof.js";
@@ -126,7 +126,15 @@ export type Material =
   | "panel"
   | "duckboard"
   | "brick"
-  | "flame";
+  | "flame"
+  // Plants in pots, and flowers in a vase: they keep their leaves and flowers all year, and no snow lies on them.
+  | "potted"
+  | "potted-light"
+  | "pot"
+  | "compost"
+  | "flower"
+  | "flower-eye"
+  | "flower-light";
 
 /**
  * How the viewer draws a part inside the box of its footprint and heights. Without one it is a plain prism. `rounded`:
@@ -956,7 +964,9 @@ const FURNITURE_MATERIALS: Readonly<Record<FurnitureType, Material>> = {
   BUSH: "foliage",
   FLOWERS: "foliage",
   BARBECUE: "appliance",
-  FIREPLACE: "stone"
+  FIREPLACE: "stone",
+  PLANT: "potted",
+  PLANTER: "pot"
 };
 
 /** A round plant's outline: a 16-sided polygon inscribed in its square footprint. */
@@ -2182,7 +2192,8 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       const line = `@${item.location.line}`;
       const footprint = item.outline ?? item.footprint;
       const ceiling = top - L;
-      const height = furnitureHeight(item);
+      // A tall potted plant grows no higher than the ceiling lets it.
+      const height = item.type === "PLANT" ? Math.min(furnitureHeight(item), ceiling - PLANT_HEADROOM) : furnitureHeight(item);
       const looks = furnitureParts(item, L, ceiling);
       const parts = looks.main;
       if (item.type === "CAR") {

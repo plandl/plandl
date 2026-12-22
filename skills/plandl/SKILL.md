@@ -203,7 +203,9 @@ stands; the house still needs a door to `outside`), round and oval tables
 (`"shape":"round|oval"`), coffee tables (a table of `"type":"coffee"`, 420mm high, no chairs, 300-450mm in front of
 the sofa), a bench at the foot of a bed (`"foot_bench":true` on the bed, never a `bench` of its own), a baby's
 `cot` (a long side on its wall, or `"width":700,"depth":1250` end-on; right against the bed's side it is a bedside cot;
-300mm or more from a window), vanity desks for make-up (a desk of `"type":"vanity"`, 450mm deep, with its own oval
+300mm or more from a window), potted plants (`"plant":{"wall":"left","offset":100,"width":800,"type":"palm"}`, or
+`leafy`, `upright`, `flowering`; round, so no `depth`), a `planter` as a low divider, a vase of flowers on a table
+(`"flowers":true` on the table), vanity desks for make-up (a desk of `"type":"vanity"`, 450mm deep, with its own oval
 mirror and a chair: write no `mirror` for it, and stand it beside a window, not under it; a bathroom vanity is a `sink`),
 armchairs and other loose pieces turned to any angle (`"rotate":45`, degrees clockwise as drawn about the piece's
 middle; its corners swing out, so an armchair at 45 needs `"padding":180`), floor-length

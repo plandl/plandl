@@ -1,8 +1,9 @@
 // The JSON Schema of a plan, from the parameters the compiler takes, and a validator for the part of JSON Schema it
 // uses, so check needs no schema library.
 
-import { COMMANDS, PLOT_COMMANDS, commandParameters } from "../parser/parser.js";
+import { COMMANDS, PLOT_COMMANDS, POTTED_PLANT_NAMES, commandParameters } from "../parser/parser.js";
 import { didYouMean } from "../names.js";
+import { POTTED_PLANT_TYPES } from "../types.js";
 import { BARE, isObject, NAMED, pointer, type JsonObject } from "./keys.js";
 
 type SchemaNode = JsonObject;
@@ -17,6 +18,32 @@ function bedroomName(kind: string, holder: string, fields: readonly string[], he
   return held.includes("bed") ? ' The bench at the foot of a bed is part of the bed: write "foot_bench":true on it.' : "";
 }
 
+/** What people call a potted plant, a box of plants and a vase of flowers, and how each is written. */
+const PLANT_NAMES = new Set(["houseplant", "house_plant", "potted_plant", "pot_plant", "indoor_plant", "plants", "plant_pot", "flower_pot", "flowerpot", "pot"]);
+const PLANTER_NAMES = new Set(["planter_box", "plant_box", "flower_box", "window_box", "trough", "plant_divider", "raised_bed", "jardiniere"]);
+const VASE_NAMES = new Set(["flowers", "vase", "flower_vase", "vase_of_flowers", "bouquet", "flower", "centerpiece", "centrepiece"]);
+function plantName(kind: string, holder: string, fields: readonly string[], held: readonly string[]): string {
+  const potted = (type?: string): string => `"plant":{"wall":"left","offset":100,"width":600${type ? `,"type":"${type}"` : ""}}`;
+  if (VASE_NAMES.has(kind)) {
+    if (fields.includes("flowers")) return ' A vase of flowers in the middle of a table is written "flowers":true on the table.';
+    if (held.includes("plant")) return ` Flowers in a vase stand on a table: write "flowers":true on the table. A flowering plant in a pot is written ${potted("flowering")}, and a flower bed belongs in a terrace that is a garden or on the plot.`;
+    if (kind === "flowers" || kind === "vase") return fields.includes("wall") ? ' A vase of flowers stands on a table only: write "flowers":true on a "table".' : "";
+    return "";
+  }
+  if (/^plant(:|$)/.test(holder)) {
+    if (kind === "depth" || kind === "diameter" || kind === "spread") return ' A plant is round: "width" is how far its leaves spread, and it takes no "depth".';
+    if (kind === "clearance") return " A plant needs no clear floor round it.";
+    if (kind === "height") return ' A plant\'s height follows its "type" and "width".';
+  }
+  // In the garden plants grow in the ground.
+  if (/^plot(:|$)/.test(holder)) return kind === "plant" || PLANT_NAMES.has(kind) ? ' A potted plant stands in a building\'s plan, in a room or on a terrace. In the garden write a "bush:1", a "tree:1" or a bed of "flowers:1".' : "";
+  if (!held.includes("plant")) return "";
+  if (PLANT_NAMES.has(kind)) return ` A potted plant is written ${potted()}, "type" one of ${POTTED_PLANT_TYPES.map((type) => type.toLowerCase()).join(", ")}.`;
+  if (PLANTER_NAMES.has(kind)) return ' A long box of plants is written "planter":{"wall":"left","offset":100,"width":900,"depth":300}.';
+  const type = Object.hasOwn(POTTED_PLANT_NAMES, kind.toUpperCase()) ? POTTED_PLANT_NAMES[kind.toUpperCase()]!.toLowerCase() : undefined;
+  return type ? ` A potted plant such as ${/^[aeiou]/.test(kind) ? "an" : "a"} ${kind.replaceAll("_", " ")} is written ${potted(type)}.` : "";
+}
+
 // Kinds whose key takes no options. A plot's building does; a file's plan is keyed "^plan:[^:]+$".
 const KEY_FIXED = new Set(["STOREY", "GROUP", "GRIDLINE", "PLOT"]);
 /** kind:name, or with group:option pairs for what only some options have; a building, its storeys, groups and named lines are in every option. */
@@ -26,9 +53,9 @@ const keyPattern = (kind: string): string =>
 
 /** What grows in the ground, and what else people call a bush and flowers. */
 const PLANTS = new Set(["TREE", "BUSH", "FLOWERS"]);
-const PLANT_NAMES: Readonly<Record<string, string>> = { shrub: "bush", hedge: "bush", flower_bed: "flowers", flowerbed: "flowers", flower: "flowers", planting: "flowers" };
+const GARDEN_PLANT_NAMES: Readonly<Record<string, string>> = { shrub: "bush", hedge: "bush", flower_bed: "flowers", flowerbed: "flowers", flower: "flowers", planting: "flowers" };
 /** How a plant is written where one may not stand, or with a parameter it does not take. */
-function plantName(key: string, at: string, held: readonly string[]): string {
+function gardenPlantName(key: string, at: string, held: readonly string[]): string {
   const kind = key.split(":")[0]!;
   const holder = /(?:^|\/)(tree|bush|flowers)(?::[^/]*)?$/.exec(at)?.[1];
   const inPlan = at.startsWith("/plan:");
@@ -38,9 +65,9 @@ function plantName(key: string, at: string, held: readonly string[]): string {
     return "";
   }
   if (PLANTS.has(kind.toUpperCase()) && inPlan) {
-    return ` ${kind === "flowers" ? "Flowers grow" : `A ${kind} grows`} in planted ground: write ${kind === "flowers" ? "them" : "it"} in a terrace that is a garden, "terrace:Court":{"type":"garden",...,"${key}":{"wall":"left","offset":1000,"padding":800,"width":${kind === "bush" ? 1000 : 2000}}}, or on the plot, a "plot:Lot" at the top of the file beside the plan.`;
+    return ` ${kind === "flowers" ? "Flowers grow" : `A ${kind} grows`} in planted ground: write ${kind === "flowers" ? "them" : "it"} in a terrace that is a garden, "terrace:Court":{"type":"garden",...,"${key}":{"wall":"left","offset":1000,"padding":800,"width":${kind === "bush" ? 1000 : 2000}}}, or on the plot, a "plot:Lot" at the top of the file beside the plan.${kind === "flowers" ? "" : ' In a room or on paving write a potted plant, "plant":{"wall":"left","offset":100,"width":600}.'}`;
   }
-  const meant = PLANT_NAMES[kind];
+  const meant = GARDEN_PLANT_NAMES[kind];
   return meant && held.includes(meant) ? ` ${kind === "hedge" ? "A hedge is a row of bushes, each" : `A ${kind.replace("_", " ")} is`} written "${meant}".` : "";
 }
 
@@ -129,7 +156,7 @@ export function validatePlan(json: unknown, root: SchemaNode = planSchema()): Ar
     if (Array.isArray(node.enum) && !node.enum.includes(value)) errors.push({ pointer: at, message: `${JSON.stringify(value)} is not one of ${node.enum.join(", ")}.` });
     if (typeof node.pattern === "string" && typeof value === "string" && !new RegExp(node.pattern).test(value)) errors.push({ pointer: at, message: `${JSON.stringify(value)} is no wall: write a side of a space by its name, such as "Stair.right".` });
     if (typeof node.type === "string" && typeOf(value) !== node.type) {
-      errors.push({ pointer: at, message: `is ${typeOf(value) === "array" ? "a list" : `a ${typeOf(value)}`}, not ${node.type === "object" ? "an object" : `a ${node.type}`}.` });
+      errors.push({ pointer: at, message: `is ${typeOf(value) === "array" ? "a list" : `a ${typeOf(value)}`}, not ${node.type === "object" ? "an object" : `a ${node.type}`}.${value === true && /\/flowers$/.test(at) ? ' For a vase of flowers write "flowers":true on the table it stands on.' : ""}` });
       return;
     }
     if (node.type !== "object" || !isObject(value)) return;
@@ -154,7 +181,7 @@ export function validatePlan(json: unknown, root: SchemaNode = planSchema()): Ar
           : key === "north" ? ' North is the land\'s: write it on the plot, "plot:Lot":{"north":30}. A plan has none of its own; it turns with the building built to it.' : "";
         const takes = [fields.join(", "), held.length > 0 ? `the kinds ${held.map((one) => one.kind).join(", ")}` : ""].filter(Boolean).join(", and ");
         const place = (PLOT_COMMANDS as readonly string[]).includes(kind.toUpperCase()) && at.startsWith("/plan:") ? kind === "plot" ? ' A plot stands at the top of the file, beside the plan, and the plan is built on it with a "building:…".' : ' It belongs on the plot, a "plot:Lot" at the top of the file beside the plan.' : "";
-        errors.push({ pointer: here, message: `${key} is not allowed here.${named || plantName(key, at, held.map((one) => one.kind)) || bedroomName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || place || didYouMean(kind, [...fields, ...held.map((one) => one.kind)])} ${at || "The file"} takes ${takes}.` });
+        errors.push({ pointer: here, message: `${key} is not allowed here.${named || bedroomName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || plantName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || gardenPlantName(key, at, held.map((one) => one.kind)) || place || didYouMean(kind, [...fields, ...held.map((one) => one.kind)])} ${at || "The file"} takes ${takes}.` });
       }
     }
   };
