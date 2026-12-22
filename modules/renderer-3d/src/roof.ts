@@ -245,13 +245,17 @@ function flatPolygon(surface: RoofSurface, rings: Point[][], z: number): void {
   }
 }
 
-/** A flat roof: a membrane a little above the storey top, inside a parapet round the walls' outer faces. */
+/**
+ * A flat roof: a membrane a little above the storey top, inside a parapet on the walls' outer faces: round the outline,
+ * and round each courtyard, which stays open to the sky.
+ */
 function flatRoof(wallFaces: Point[][], base: number, sink: Sink): void {
   const width = ROOF_DEFAULTS.parapetWidth;
   const inner = offsetRings(wallFaces, wallFaces.map((ring) => ring.map(() => -width)));
   const top = base + ROOF_DEFAULTS.parapet;
-  flatPolygon(sink.get("flat"), [wallFaces[0]!, ...inner.filter((ring) => ring.length > 0)], top);
-  for (const ring of inner) flatPolygon(sink.get("flat"), [ring], base + 60);
+  // The parapet's top lies between the walls' faces and the inner ones, turned round to be its other edge.
+  for (const group of ringGroups([...wallFaces, ...inner.map((ring) => [...ring].reverse())])) flatPolygon(sink.get("flat"), group, top);
+  for (const group of ringGroups(inner)) flatPolygon(sink.get("flat"), group, base + 60);
   // The parapet's outer and inner faces.
   const side = (ring: Point[], outward: boolean, from: number, to: number): void => ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length]!;
