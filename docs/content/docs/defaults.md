@@ -32,11 +32,12 @@ In an outer wall and on the open side of a terrace, a column's outer face [lines
 
 ## Heights
 
-A plan states one height: each `storey`'s floor-to-floor `height`. The [3D view](../3d-view/) and the [sunlight](../sunlight/) use the fixed heights below for everything else. They are not part of the language: nothing in a plan sets them, and `plandl check` does not use them. All are measured up from the storey's finished floor.
+A plan states one height: each `storey`'s floor-to-floor `height`. The [3D view](../3d-view/) and the [sunlight](../sunlight/) use the fixed heights below for everything else. They are not part of the language: nothing in a plan sets them, and `plandl check` uses none of them but the stair's. All are measured up from the storey's finished floor.
 
 | Height | Value | What it is |
 |---|---:|---|
 | Storey | 3000mm | Floor-to-floor height of a `storey` without `height`, and of a plan without `storey` |
+| Under a stair | 300mm | From the line through a stair's nosings, or a landing's top, down to its underside. `plandl check` uses this one, for a room [under a stair](../language/#under-a-stair) |
 | Floor slab | 250mm | The floor structure at the bottom of each storey, inside its `height`: a 3m storey has a 2.75m ceiling |
 | Door head | 2100mm | Top of a `door` |
 | Opening head | 2100mm | Top of a doorless `opening` |

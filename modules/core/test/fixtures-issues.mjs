@@ -26,6 +26,10 @@ const basement = ({ height = "2.7m", below = [], above = [] } = {}) => plan("GRI
 const columns = (ground, upper, stair = "STAIR NAME=Stair X=[0,2] Y=[2,3] UP=RIGHT") => plan("GRID LINES_X=[4m,8m] LINES_Y=[4m,8m,8500mm,9m]", "BEARING X=[1] Y=[3]", "STOREY NAME=Ground",
   "ROOM NAME=Open X=[0,2] Y=[0,2]", stair, "DOOR BETWEEN=[OUTSIDE,Open] SIDE=BOTTOM WIDTH=1m", "OPENING WALL=Open_TOP OFFSET=100mm WIDTH=900mm", ...ground, "STOREY NAME=Upper", ...upper);
 
+/** A room under the second flight of a U stair. */
+const underStair = (...under) => plan("GRID LINES_X=[4m,5.25m,6.5m] LINES_Y=[1.2m,4.8m]", "STOREY NAME=Ground", "ROOM NAME=Hall TYPE=CIRCULATION X=[0,3] Y=[0,1]", "STAIR NAME=Stair X=[1,3] Y=[1,2] UP=TOP SHAPE=U TURN=RIGHT",
+  "OPENING BETWEEN=[Hall,Stair] WIDTH=900mm", ...under, "STOREY NAME=Upper", "ROOM NAME=Landing X=[0,3] Y=[0,1]", "OPENING BETWEEN=[Landing,Stair] WIDTH=900mm AT=END");
+
 /** Warnings with no single place. */
 export const UNPLACED = {
   MISSING_VERSION: room("").replace("VERSION 1.0\n", ""),
@@ -137,6 +141,8 @@ export const PLACED = {
   STAIR_WRONG_END: storeys({ down: "OPENING BETWEEN=[Ground,Stair] WIDTH=900mm AT=END" }),
   STAIR_TOO_STEEP: storeys({ lines: "GRID LINES_X=[5m,6.2m] LINES_Y=[3m]" }),
   STAIR_TOO_NARROW: storeys({ lines: "GRID LINES_X=[5m,5.7m] LINES_Y=[5m]" }),
+  LOW_HEADROOM: underStair("ROOM NAME=Under TYPE=WC X=[2,3] Y=[1,2]", "TOILET WALL=Under_RIGHT OFFSET=2.8m WIDTH=450mm"),
+  LOW_FLOOR_EMPTY: underStair("ROOM NAME=Under TYPE=UTILITY X=[2,3] Y=[1,2]"),
   WINDOW_WELL_TOO_DEEP: basement({ height: "3.5m", below: ["WINDOW WALL=Store_BOTTOM OFFSET=1m WIDTH=1.2m"] }),
   WINDOW_WELL_BLOCKED: basement({ below: ["WINDOW WALL=Store_BOTTOM OFFSET=500mm WIDTH=1m", "WINDOW WALL=Store_BOTTOM OFFSET=1.8m WIDTH=1m"] }),
   UNSUPPORTED_ROOM: storeys({ upper: ["ROOM NAME=Loose X=[2,3] Y=[0,1]", "DOOR BETWEEN=[Stair,Loose] WIDTH=800mm AT=END"] }),

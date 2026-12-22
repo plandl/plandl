@@ -64,7 +64,7 @@ export function roomTable(plan: ResolvedPlan, units: Units, options: RoomTableOp
     room.type ?? "-",
     room.innerDimensions ? `${room.half ? "triangle " : ""}${formatSize(room.innerDimensions[0], room.innerDimensions[1], units)}` : "compound",
     formatArea(room.area, units),
-    [...(room.partOf !== undefined ? [`part of ${room.partOf}`] : []), ...room.access].join(", ") || "none",
+    [...(room.partOf !== undefined ? [`part of ${room.partOf}`] : []), ...(room.over ? [`over ${room.over.join(" and ")}`] : []), ...room.access].join(", ") || "none",
     String(room.windows)
   ]);
   const header = [...(storeys ? ["STOREY"] : []), "ROOM", "TYPE", "INNER SIZE", "AREA", "ACCESS", "WINDOWS"];

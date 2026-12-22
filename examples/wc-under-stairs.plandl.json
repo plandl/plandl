@@ -1,0 +1,94 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"A WC under the upper flight of a U stair, and a washing machine under its landing. The grid has a line down the middle of the stair, x line 1, so rooms can take the half under the upper flight.",
+    "grid":{"lines_x":[1150,2300,3500,8400],"lines_y":[1900,5500,8200]},
+    "gridline:WCEnd":{"note":"Behind the toilet, where the stair comes down to about 1500 mm.","y":4100},
+    "gridline:Middle":{"note":"Between the bedrooms upstairs.","y":4300},
+    "storey:Ground":{
+      "height":3000,
+      "room:Hall":{"type":"circulation","x":[0,3],"y":[0,1],"merge":["HallBack"]},
+      "room:HallBack":{"x":[2,3],"y":[1,2],"hooks":{"wall":"right","offset":1200,"width":1000}},
+      "stair:Stair":{
+        "note":"Up from the hall along the outer wall, round the landing, and back toward the front over the WC.",
+        "x":[0,2],
+        "y":[1,2],
+        "up":"top",
+        "shape":"u",
+        "turn":"right"
+      },
+      "room:WC":{
+        "note":"Its door is at the high end of the upper flight, and the toilet at the low end, facing it.",
+        "type":"wc",
+        "x":[1,2],
+        "y":[1,"WCEnd"],
+        "toilet":{"wall":"top","offset":200,"width":400},
+        "sink":{"wall":"right","offset":150,"width":400,"depth":250}
+      },
+      "room:LowStore":{
+        "note":"Under the landing, 1200 mm high: a part of the utility room.",
+        "x":[1,2],
+        "y":["WCEnd",2],
+        "washer":{"wall":"bottom","offset":50,"width":600}
+      },
+      "room:Utility":{
+        "type":"utility",
+        "x":[0,3],
+        "y":[2,3],
+        "merge":["LowStore"],
+        "window":{"wall":"top","offset":1000,"width":1000},
+        "sink":{"wall":"left","offset":1700,"width":800},
+        "cabinet":{"wall":"left","offset":2500,"width":1000}
+      },
+      "room:Living":{
+        "type":"living",
+        "x":[3,4],
+        "y":[0,3],
+        "window:1":{"wall":"right","offset":1200,"width":1800},
+        "window:2":{"wall":"right","offset":5000,"width":1800},
+        "sofa":{"wall":"top","offset":1200,"padding":100,"width":2400},
+        "tv_stand":{"wall":"right","offset":3300,"width":1500},
+        "table":{"wall":"bottom","offset":1500,"padding":900,"width":1800}
+      },
+      "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"at":"center"},
+      "opening:Hall-Stair":{"between":["Hall","Stair"],"width":950},
+      "door:Hall-WC":{"between":["Hall","WC"],"side":"bottom","width":700,"at":"start","opening":"outward"},
+      "door:HallBack-Utility":{"between":["HallBack","Utility"],"side":"bottom","width":800,"at":"end"},
+      "opening:Hall-Living":{"between":["Hall","Living"],"width":1200,"at":"start"}
+    },
+    "storey:Upper":{
+      "height":2700,
+      "room:Landing":{"type":"circulation","x":[0,3],"y":[0,1],"merge":["LandingBack"],"window":{"wall":"bottom","offset":1200,"width":1000}},
+      "room:LandingBack":{"x":[2,3],"y":[1,2]},
+      "room:Bathroom":{
+        "type":"bathroom",
+        "x":[0,3],
+        "y":[2,3],
+        "window":{"wall":"top","offset":1200,"width":900},
+        "bathtub":{"wall":"left","offset":900,"width":1700},
+        "sink":{"wall":"top","offset":1300,"width":700},
+        "toilet":{"wall":"top","offset":2500,"width":400}
+      },
+      "room:Bedroom1":{
+        "type":"bedroom",
+        "x":[3,4],
+        "y":[0,"Middle"],
+        "window":{"wall":"right","offset":1300,"width":1500},
+        "bed":{"wall":"top","offset":1500,"width":1600},
+        "wardrobe":{"wall":"bottom","offset":2700,"width":2100}
+      },
+      "room:Bedroom2":{
+        "type":"bedroom",
+        "x":[3,4],
+        "y":["Middle",3],
+        "window":{"wall":"right","offset":1200,"width":1500},
+        "bed":{"wall":"bottom","offset":1700,"width":1600},
+        "wardrobe":{"wall":"top","offset":0,"width":2000}
+      },
+      "opening:Landing-Stair":{"between":["Landing","Stair"],"side":"bottom","width":950,"at":"end"},
+      "door:LandingBack-Bathroom":{"between":["LandingBack","Bathroom"],"width":800,"hinge":"left"},
+      "door:Landing-Bedroom1":{"between":["Landing","Bedroom1"],"width":800},
+      "door:LandingBack-Bedroom2":{"between":["LandingBack","Bedroom2"],"width":800,"at":"end","hinge":"left"}
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import type { ResolvedPlan, SourceLocation } from "@plandl/core/internal";
+import type { ResolvedPlan, ResolvedRoom, SourceLocation } from "@plandl/core/internal";
 import type { PlanPoint } from "./drawing-point.js";
 
 // What a press on the 2D drawing is on, and where that is in the plan's JSON: plain arithmetic, tested without a
@@ -57,7 +57,9 @@ export function elementAt(plan: ResolvedPlan, point: PlanPoint, storey?: string)
     .filter((candidate) => here(candidate) && candidate.footprint.length > 2 && inside(point, candidate.footprint))
     .sort((a, b) => area(a.footprint) - area(b.footprint))[0];
   if (piece) return { location: piece.location, kind: "furniture" };
-  const space = [...plan.rooms, ...plan.terraces, ...plan.stairs, ...plan.voids]
+  // Over the floor a room takes under a stair, the room.
+  const taken = ({ under }: Pick<ResolvedRoom, "under">): boolean => under?.some(({ bounds }) => point.x >= bounds.minX && point.x <= bounds.maxX && point.y >= bounds.minY && point.y <= bounds.maxY) ?? false;
+  const space = [...plan.rooms, ...plan.terraces, ...plan.stairs.filter((stair) => !taken(stair)), ...plan.voids]
     .filter(({ bounds }) => point.x >= bounds.minX && point.x <= bounds.maxX && point.y >= bounds.minY && point.y <= bounds.maxY)
     .filter(here)
     .sort((a, b) => (a.bounds.maxX - a.bounds.minX) * (a.bounds.maxY - a.bounds.minY) - (b.bounds.maxX - b.bounds.minX) * (b.bounds.maxY - b.bounds.minY))[0];
