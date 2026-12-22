@@ -170,6 +170,8 @@ Names are words of letters, digits, `_` and `-` (`Bed-2`, `En-suite`), and every
 "room:MainBedroom":{"label":"Main bedroom","type":"bedroom","x":[0,2],"y":[0,1]}
 ```
 
+A terrace is paved; `"type":"garden"` makes it grass, a planted courtyard for instance, where a `tree`, a `bush` and `flowers` stand along its sides as furniture does. A courtyard the house closes in is outdoors, but no way in.
+
 A room or terrace can merge other spaces of the same kind:
 
 ```json
@@ -324,7 +326,7 @@ A `chimney` and a `vent` are shafts in a wall, `width` along it from `offset`, t
 
 ## Furniture
 
-Furniture stands inside its room, keyed by its kind: `bed`, `cot`, `desk`, `cabinet`, `wall_cabinet`, `sink`, `fridge`, `oven`, `cooktop`, `hood`, `mirror`, `sofa`, `armchair`, `tv_stand`, `table`, `island`, `toilet`, `bidet`, `shower`, `bathtub`, `wardrobe`, `hooks`, `shoe_bench`, `washer`, `dishwasher`, `lounger`, `car`, `bench`, `heater`, `barbecue`, and `fireplace`; a plot has `tree`, `bush`, `flowers`, `pool` and garden furniture:
+Furniture stands inside its room, keyed by its kind: `bed`, `cot`, `desk`, `cabinet`, `wall_cabinet`, `sink`, `fridge`, `oven`, `cooktop`, `hood`, `mirror`, `sofa`, `armchair`, `tv_stand`, `table`, `island`, `toilet`, `bidet`, `shower`, `bathtub`, `wardrobe`, `hooks`, `shoe_bench`, `washer`, `dishwasher`, `lounger`, `car`, `bench`, `heater`, `barbecue`, and `fireplace`; a terrace with `"type":"garden"` takes `tree`, `bush` and `flowers` too; a plot has `tree`, `bush`, `flowers`, `pool` and garden furniture:
 
 ```json
 "room:Bedroom":{"x":[1,2],"y":[0,1],"bed":{"wall":"bottom","offset":1000,"padding":50,"width":1800}},
@@ -371,7 +373,7 @@ A door on an inner wall serves the room on its other side too: the compiler find
 - `modules/cli` — `check` (`lint`), `infer`, `apply` (JSON Merge Patches), `orient`, `compile`, `png`, `publish`, `describe`, `hash`, `schema`, `defaults`, `spec`, and `version` commands, and finding the plans a plot spec names by hash (`src/library.ts`).
 - `modules/viewer` — [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer): the plan viewer on the site and plandl.com, with one bar of controls for 2D, 3D, Outside and Walk, the sun, the storeys, a plan's options and full screen; `mountViewer`, a `<plandl-viewer>` element, and `plandl-viewer.js` for a script tag.
 - `modules/playground` — the live browser editor used on the documentation front page.
-- `examples` — the example plans the site shows: houses from a small open plan to the three-bedroom house and the sauna, pool and garage, a two-storey house, a bungalow over a basement with window wells, a three-storey house with a chimney and vent channels through its floors, stair, shower and table shapes, diagonal walls, a carport, a veranda and pavilion under roofs `"over"` them, a terrace under the house's roof with `"covers"`, plots that hold their plans in the same file, a plot with three houses (`site-three-houses.plandl.json`, whose houses are in `site-three-houses/` and placed by hash), a house with options (`options.plandl.json`), and a patch next to the plan it changes (`changeset.plandl.json` and `changeset/patch.json`). Every plan is a `.plandl.json` file. Each checks with `--strict`. `step-by-step/` is the tutorial, one plan per step.
+- `examples` — the example plans the site shows: houses from a small open plan to the three-bedroom house and the sauna, pool and garage, a house round a planted courtyard, a two-storey house, a bungalow over a basement with window wells, a three-storey house with a chimney and vent channels through its floors, stair, shower and table shapes, diagonal walls, a carport, a veranda and pavilion under roofs `"over"` them, a terrace under the house's roof with `"covers"`, plots that hold their plans in the same file, a plot with three houses (`site-three-houses.plandl.json`, whose houses are in `site-three-houses/` and placed by hash), a house with options (`options.plandl.json`), and a patch next to the plan it changes (`changeset.plandl.json` and `changeset/patch.json`). Every plan is a `.plandl.json` file. Each checks with `--strict`. `step-by-step/` is the tutorial, one plan per step.
 - `packages/plandl` — the [`plandl` npm package](https://www.npmjs.com/package/plandl): the CLI bundled into one file by `npm run package:build` (`npm run package:pack` makes the tarball). It and the four `@plandl` packages are released together, with one version: `npm run packages:check` tests the five as an app installs them.
 - `skills/plandl` — the agent skill installed by `npx skills add plandl/plandl`.
 - `docs` — Hugo/Hextra documentation site.
@@ -402,7 +404,7 @@ The maintainers publish plandl.org from a separate repository; this one holds no
 
 ## Project scope
 
-PlanDL 1.0 (work in progress) supports rectangular grids, typed rectangular and compound rooms, half rooms behind diagonal walls, terraces, roofs and roofs over terraces on posts, several storeys on one grid joined by straight, L, U and C stairs with landings or winders, basements with window wells, voids and overhangs, inner/bearing/outer walls, columns on bearing lines, dimension, area and access inference, doors between named rooms, wall-attached furniture with clearances, windows, hinged, double, sliding, pocket, glass and garage doors, doors set into windows, openings, inner doors placed from either room, relational checks, plot specs of any shape holding their plans or naming them by their hash, carports, pools, routed paths, fences, gates and planting, turning and mirroring a plan by rewriting its source, changing a plan with a JSON Merge Patch, normalized JSON, SVG and PNG, and on the site a 3D model with sunlight that you can walk through. It does not currently target other off-grid geometry, curved rooms, automatic layout, DXF/PDF, IFC, or full BIM semantics.
+PlanDL 1.0 (work in progress) supports rectangular grids, typed rectangular and compound rooms, half rooms behind diagonal walls, paved and planted terraces, roofs and roofs over terraces on posts, several storeys on one grid joined by straight, L, U and C stairs with landings or winders, basements with window wells, voids and overhangs, inner/bearing/outer walls, columns on bearing lines, dimension, area and access inference, doors between named rooms, wall-attached furniture with clearances, windows, hinged, double, sliding, pocket, glass and garage doors, doors set into windows, openings, inner doors placed from either room, relational checks, plot specs of any shape holding their plans or naming them by their hash, carports, pools, routed paths, fences, gates and planting, turning and mirroring a plan by rewriting its source, changing a plan with a JSON Merge Patch, normalized JSON, SVG and PNG, and on the site a 3D model with sunlight that you can walk through. It does not currently target other off-grid geometry, curved rooms, automatic layout, DXF/PDF, IFC, or full BIM semantics.
 
 ## License
 

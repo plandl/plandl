@@ -19,6 +19,7 @@ import { outward, tableGeometry } from "./table.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_STOOL_SPACING, islandStools, STOOL_SIZE } from "./island.js";
 import { boxIn, COOKTOP_BEHIND, COOKTOP_LANDING, cooktopGlass, facingBox, WORKTOP_INSETS, WORKTOP_RUN, WORKTOP_UNITS, worktopUnit } from "./worktop.js";
 import { allSpaces, groundStorey, storeyPlan } from "./storeys.js";
+import { enclosedCourtyards } from "./courtyards.js";
 import { WELL_MARGIN, WELL_MAX_DEPTH, WELL_PROJECTION } from "./defaults.js";
 import { checkRoofs, checkTerraceRoofs } from "./roofs.js";
 import { mergeAreas, openingOutline, openingPlace, pieceOutline, piecePlace, placeByLine, spaceOutlines, spacePlace, tidyPlace, wallPlace } from "./place.js";
@@ -129,7 +130,7 @@ type WarningText = string | Readonly<Partial<Record<"main" | AddonId, string>>>;
 const WARNINGS: Readonly<Record<string, WarningText>> = {
   MISSING_VERSION: `the plan has no "version", so it is read as PlanDL ${SPEC_VERSION}`,
   QUOTED_NAME: "a space's or storey's name is not a bare word (it has a space or other text in it); give it a bare name and draw the text with \"label\"",
-  NO_ENTRANCE: "no door or opening leads outside",
+  NO_ENTRANCE: "no door or opening leads outside; one onto a courtyard the house closes in does not",
   UNREACHABLE_ROOM: "a room has no door, or cannot be reached from an entrance",
   ACCESS_THROUGH_ROOM: "a typed room is entered only through a bathroom, WC, kitchen or bedroom",
   PRIVATE_THROUGH_DAY_ROOM: "the stair, or a bedroom or bathroom while other bedrooms have a hall, is entered only through a living, dining or kitchen room",
@@ -149,7 +150,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   MISPLACED_FIXTURE: {
     main: "a toilet, bidet, shower or bathtub stands in a dry room, a bed or cot in a kitchen, bathroom, WC or hall, a heater outside a sauna, or a mirror on a terrace",
     cars: "a car stands anywhere but in a garage",
-    plots: "a barbecue stands indoors or under a roof over a terrace"
+    plots: "a barbecue stands indoors or under a roof over a terrace, or a tree, bush or flowers in a plan anywhere but on a terrace with \"type\":\"garden\" on the ground storey, with no roof over it"
   },
   ROOM_TOO_SMALL: "a typed room is below its minimum area or width",
   BEDROOM_SMALL_FOR_BED: `a bedroom with a bed ${DOUBLE_BED_WIDTH}mm+ wide, or two beds, is under the UK's ${BEDROOM_SIZES.double.area / 1e6} m² and ${m(BEDROOM_SIZES.double.width)} (one ${m(BEDROOM_SIZES.double.main)} in a home with a kitchen)`,
@@ -604,7 +605,7 @@ export interface RoomSummary {
   name: string;
   /** The space's LABEL, when it has one. */
   label?: string;
-  type?: RoomType | "TERRACE" | "CARPORT" | "STAIR" | "VOID";
+  type?: RoomType | "TERRACE" | "GARDEN" | "CARPORT" | "STAIR" | "VOID";
   /** With storeys: the storey the space is on (for a stair, the one it starts from). */
   storey?: string;
   /** A ROOM with HALF: its innerDimensions are the triangle's two legs. */
@@ -1061,13 +1062,17 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   placeByLine(plan);
 }
 
-/** The space a name belongs to as walking sees it: its compound, or OUTSIDE for a terrace on the first storey. */
+/**
+ * The space a name belongs to as walking sees it: its compound, or OUTSIDE for a terrace on the first storey. One the
+ * building closes in on every side is a space of its own, its courtyard: nobody comes into it from the land.
+ */
 function outdoorsOrRoot(plan: ResolvedPlan, index: SpaceIndex): (name: string) => string {
   const firstStorey = groundStorey(plan)?.name;
+  const courtyards = enclosedCourtyards(plan);
   return (name) => {
     if (name === OUTSIDE) return OUTSIDE;
     const root = index.root(name);
-    if (root?.type === "TERRACE" && root.storey === firstStorey) return OUTSIDE;
+    if (root?.type === "TERRACE" && root.storey === firstStorey) return courtyards.get(root.name) ?? OUTSIDE;
     return root?.name ?? name;
   };
 }
@@ -1105,7 +1110,8 @@ function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
 
   // --- access: entrance and reachability ---
   // Stairs are nodes too: a stair keeps its name on both storeys, so its openings join them.
-  // A terrace on the first storey is outdoor ground; one higher up is a balcony and leads nowhere else.
+  // A terrace on the first storey is outdoor ground, but for an enclosed courtyard, which is walked through as a room
+  // is; one higher up is a balcony and leads nowhere else.
   const roots = rooms.filter((room) => room.compound === room.name);
   const rootName = outdoorsOrRoot(plan, index);
   const graph = doorGraph(plan, rootName);
@@ -1115,10 +1121,12 @@ function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
     const ground = parts[Math.max(0, plan.storeys?.findIndex((storey) => storey === groundStorey(plan)) ?? 0)]!;
     const outerWalls = roots.filter((room) => room.storey === ground.storeys?.[0]?.name)
       .filter((room) => borders(ground, index, room.name).some((entry) => entry.name === OUTSIDE)).map((room) => room.name);
+    const courtyards = [...new Set(enclosedCourtyards(plan).values())].filter((name) => (graph.get(name)?.size ?? 0) > 0).map((name) => index.label(name));
+    const closed = courtyards.length > 0 ? ` ${listed(courtyards)} ${courtyards.length > 1 ? "are" : "is"} open to the sky, but the house closes ${courtyards.length > 1 ? "them" : "it"} in on every side, so a door there is no way in.` : "";
     warn(
       plan,
       "NO_ENTRANCE",
-      `The home has no way in: no door or opening leads outside. Add one, for example DOOR BETWEEN=[OUTSIDE,${outerWalls[0] ?? "Hall"}] WIDTH=900mm. Rooms with an outer wall: ${outerWalls.join(", ") || "none"}.`,
+      `The home has no way in: no door or opening leads outside.${closed} Add one, for example DOOR BETWEEN=[OUTSIDE,${outerWalls[0] ?? "Hall"}] WIDTH=900mm. Rooms with an outer wall: ${outerWalls.join(", ") || "none"}.`,
       gridLocation
     );
   }
@@ -1161,16 +1169,19 @@ function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
 
 /**
  * The room the front door opens into: a door from the outside, or from an open terrace on the ground, into a hall,
- * else into any room but a garage; a door before an opening, the outside before a terrace, then source order.
+ * else into any room but a garage; a door before an opening, the outside before a terrace, then source order. A door
+ * from an enclosed courtyard is no front door.
  */
 function mainEntrance(plan: ResolvedPlan, index: SpaceIndex): string | undefined {
   const firstStorey = groundStorey(plan)?.name;
+  const courtyards = enclosedCourtyards(plan);
   const outdoors = (name: string): boolean => name === OUTSIDE
     || (index.byName.get(name)?.type === "TERRACE" && index.root(name)?.storey === firstStorey && index.root(name)?.terraceType !== "CARPORT");
+  const closed = (name: string): boolean => courtyards.has(index.root(name)?.name ?? name);
   const doors = plan.connections.flatMap((connection) => {
     const [a, b] = connection.rooms;
     const inside = outdoors(a) && !outdoors(b) ? b : outdoors(b) && !outdoors(a) ? a : undefined;
-    const root = inside === undefined ? undefined : index.root(inside);
+    const root = inside === undefined || closed(a) || closed(b) ? undefined : index.root(inside);
     if (!root || root.type !== "ROOM" || index.typeOf(root.name) === "GARAGE") return [];
     const rank = (index.typeOf(root.name) === "CIRCULATION" ? 0 : 4) + (connection.rooms.includes(OUTSIDE) ? 0 : 2) + (connection.type === "DOOR" ? 0 : 1);
     return [{ room: root.name, rank }];
@@ -1181,12 +1192,16 @@ function mainEntrance(plan: ResolvedPlan, index: SpaceIndex): string | undefined
 /**
  * Routes through the house from the front door, along doors and openings, never out of the house and back in:
  * private rooms reached only through a day room, rooms reached only from outside, and day rooms deeper than the
- * bedrooms. Stairs join their storeys; a terrace on the first storey is the outside.
+ * bedrooms. Stairs join their storeys; a terrace on the first storey is the outside, and so is an enclosed courtyard:
+ * crossing it is going out of the house.
  */
 function checkRoutes(plan: ResolvedPlan): void {
   const index = indexSpaces(plan);
   const rootName = outdoorsOrRoot(plan, index);
-  const graph = doorGraph(plan, rootName);
+  const graph = doorGraph(plan, (name) => {
+    const root = rootName(name);
+    return index.byName.get(root)?.type === "TERRACE" && index.byName.get(root)?.storey === groundStorey(plan)?.name ? OUTSIDE : root;
+  });
   const start = mainEntrance(plan, index);
   const roots = index.spaces.filter((space) => space.type === "ROOM" && space.compound === space.name);
   const roomType = (name: string): RoomType | undefined => {
@@ -1681,8 +1696,8 @@ function checkRooms(plan: ResolvedPlan): void {
     }
     warn(plan, "MISPLACED_FIXTURE", `A mirror hangs outdoors on ${index.label(holder.name)}, ${what}, where sun and rain spoil it. Hang it on a wall of a ROOM.`, item.location);
   }
-  // Plants grow in the ground, on the plot's land; a barbecue's smoke and fumes need the open air. On the plot stand
-  // only plants and furniture made for outdoors.
+  // A barbecue's smoke and fumes need the open air (plants: checkOutdoors). On the plot stand only
+  // plants and furniture made for outdoors.
   for (const item of plan.furniture) {
     const point = center(item.footprint);
     const holder = index.spaces.find((space) => inside(point, space));
@@ -1882,7 +1897,9 @@ function checkCarports(plan: ResolvedPlan): void {
 function checkGarages(plan: ResolvedPlan): void {
   const index = indexSpaces(plan);
   const firstStorey = groundStorey(plan)?.name;
-  const outdoor = (name: string): boolean => name === OUTSIDE || (index.typeOf(name) === "TERRACE" && index.root(name)?.storey === firstStorey);
+  // No car drives into a courtyard the house closes in.
+  const courtyards = enclosedCourtyards(plan);
+  const outdoor = (name: string): boolean => name === OUTSIDE || (index.typeOf(name) === "TERRACE" && index.root(name)?.storey === firstStorey && !courtyards.has(index.root(name)!.name));
   const garage = (name: string): boolean => index.typeOf(name) === "GARAGE" || index.root(name)?.terraceType === "CARPORT";
   const doors = physicalOpenings(plan).filter((opening) => opening.overhead);
   const connectionFor = (opening: ResolvedOpening): ResolvedConnection | undefined =>
@@ -1926,12 +1943,42 @@ function checkGarages(plan: ResolvedPlan): void {
   }
 }
 
+/**
+ * What is wrong with where a plant grows, and what to write instead: in the ground and under the open sky is a garden
+ * terrace of the ground storey with no roof over it. Undefined there.
+ */
+function misplacedPlant(plan: ResolvedPlan, index: SpaceIndex, holder: ResolvedRoom, item: ResolvedFurniture): string | undefined {
+  const root = index.root(holder.name) ?? holder;
+  const name = index.label(root.name);
+  const ground = groundStorey(plan)?.name;
+  const garden = "a TERRACE with TYPE=GARDEN" + (plan.storeys ? ` on storey ${ground}` : "");
+  if (holder.type !== "TERRACE") {
+    const type = index.typeOf(holder.name);
+    const what = holder.type === "ROOM" && holder.roomType ? `, ${withArticle(ROOM_WORDS[type as RoomType])}` : "";
+    return `stands in ${name}${what}, indoors, and grows in the ground under the open sky. Move it to ${garden}, such as a courtyard, or to the plot, or take it out.`;
+  }
+  if (root.storey !== ground) {
+    return `stands on ${name}, on storey ${root.storey}, above the ground it grows in. Move it to ${garden}, or to the plot, or take it out.`;
+  }
+  const planted = root.terraceType === "GARDEN";
+  if (root.roof || root.terraceType === "CARPORT") {
+    const by = !root.roof?.location ? "its roof" : root.roof.joined ? `the house's roof (COVERS, line ${root.roof.location.line})` : `the roof over it (ROOF OVER=${root.name}, line ${root.roof.location.line})`;
+    const fix = !root.roof?.location ? `Move it to ${garden} or to the plot.` : `${root.roof.joined ? `Take ${root.name} out of COVERS` : "Remove that ROOF"}${planted ? "" : ` and write TYPE=GARDEN on TERRACE NAME=${formatString(root.name)}`}, or move it to a garden with no roof over it, or to the plot.`;
+    return `stands on ${name}, under ${by}, where no rain reaches it. ${fix}`;
+  }
+  const middle = center(item.footprint);
+  const above = index.spaces.find((space) => space.storey !== ground && space.type !== "VOID" && !(plan.storeys ?? []).find((storey) => storey.name === space.storey)?.basement && spaceContains(space, middle));
+  if (above) return `stands on ${name}, under ${index.label(above.name)} on storey ${above.storey}, where no rain reaches it. Move it out from under that floor, or to the plot, or take it out.`;
+  if (planted) return undefined;
+  return `stands on ${name}, a paved terrace, and grows in the ground. Write TYPE=GARDEN on TERRACE NAME=${formatString(root.name)} to make it planted ground, grass in place of paving, or move it to ${garden} of its own or to the plot.`;
+}
+
 /** How far a point is from a wall, mm: from its grid line less the wider of its two sides; within it, below zero. */
 function fromWall(point: Point, wall: ResolvedWall): number {
   return edgeDistance(point, [wall.start, wall.end]) - Math.max(wall.inside, wall.outside);
 }
 
-/** A barbecue on a terrace stands 3m from the house's outer walls. */
+/** Plants grow in the ground, in a garden terrace; a barbecue on a terrace stands 3m from the house's outer walls. */
 function checkOutdoors(plan: ResolvedPlan): void {
   const index = indexSpaces(plan);
   const firstStorey = groundStorey(plan)?.name;
@@ -1940,7 +1987,13 @@ function checkOutdoors(plan: ResolvedPlan): void {
     const middle = center(item.footprint);
     return index.spaces.find((space) => space.storey === item.storey && inside(middle, space));
   };
-  const STEP = 25;
+
+  // --- plants: in the ground, where rain and sun reach them ---
+  for (const item of plan.furniture) {
+    const holder = GARDEN_PLANTS.includes(item.type) ? holderOf(item) : undefined;
+    const place = holder && misplacedPlant(plan, index, holder, item);
+    if (place) warn(plan, "MISPLACED_FIXTURE", `${capitalize(withArticle(FURNITURE_WORDS[item.type]))} ${place}`, item.location);
+  }
 
   // --- barbecues: 3m from the house ---
   for (const item of plan.furniture) {

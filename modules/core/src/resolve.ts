@@ -734,8 +734,11 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         report(diagnostics, "INVALID_MERGE_TYPE", `${room.name} and ${child.name} must both be rooms or both be terraces.`, room.location);
         continue;
       }
-      if (child.terraceType !== room.terraceType) {
-        report(diagnostics, "INVALID_MERGE_TYPE", `${room.name} and ${child.name} must both be carports or both be open terraces. Join a carport to a terrace with an OPENING instead.`, room.location);
+      // A member without a TYPE is part of its parent's garden (below).
+      if (child.terraceType !== room.terraceType && !(room.terraceType === "GARDEN" && !child.terraceType)) {
+        report(diagnostics, "INVALID_MERGE_TYPE", child.terraceType === "GARDEN"
+          ? `${room.name} merges ${child.name}, which is a garden, and merged terraces are one ground. Write TYPE=GARDEN on ${room.name} to make all of it garden, or take ${child.name} out of ${room.name}'s MERGE: two terraces side by side lie open to each other as they are.`
+          : `${room.name} and ${child.name} must both be carports or both be open terraces. Join a carport to a terrace with an OPENING instead.`, room.location);
         continue;
       }
       const previousParent = parentByChild.get(childName);
@@ -766,6 +769,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     return root;
   };
   for (const room of spaces) room.compound = rootFor(room.name);
+  for (const room of spaces) if (room.type === "TERRACE" && spaceByName.get(room.compound)?.terraceType === "GARDEN") room.terraceType = "GARDEN";
   for (const name of cyclic) {
     const room = spaceByName.get(name);
     if (room) report(diagnostics, "MERGE_CYCLE", `Room merge cycle includes ${name}.`, room.location);
@@ -1649,7 +1653,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         const label = `${definition.furnitureType} on ${definition.wall} (OFFSET ${definition.offset.raw}, WIDTH ${definition.width.raw})`;
         let message: string;
         if (deepest >= body - EPSILON && padding > EPSILON) {
-          const parts = `PADDING ${mmText(padding)} and ${wing && wing.reach > depth ? `RETURN ${mmText(wing.reach)}` : `DEPTH ${mmText(depth)}`}${footBench ? ` with the ${mmText(footBench.depth)} bench at its foot` : ""}`;
+          const parts = `PADDING ${mmText(padding)} and ${wing && wing.reach > depth ? `RETURN ${mmText(wing.reach)}` : `${ROUND_PLANTS.includes(definition.furnitureType) ? "WIDTH" : "DEPTH"} ${mmText(depth)}`}${footBench ? ` with the ${mmText(footBench.depth)} bench at its foot` : ""}`;
           message = `${label} reaches ${mmText(reach)} from its wall (${parts}), but ${compound} has only ${mmText(deepest)} of floor in front of it. Make PADDING at most ${mmText(deepest - body)}.`;
         } else if (!fitted) {
           const ends = edges(horizontal).filter((edge) => edge > along[0]! + EPSILON && edge < along[1]! - EPSILON && covers(floor, rectFor(along[0]!, edge, body), triangles));
@@ -1658,6 +1662,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         } else {
           message = footBench
             ? `${label} is ${mmText(body)} deep with the bench at its foot, but ${compound} has only ${mmText(deepest)} of floor in front of it. ${deepest >= depth - EPSILON ? "Leave out FOOT_BENCH=TRUE" : `Leave out FOOT_BENCH=TRUE and make DEPTH at most ${mmText(deepest)}`}, or put it on another wall.`
+            : ROUND_PLANTS.includes(definition.furnitureType)
+            ? `${label} is round, so it is ${mmText(body)} across both ways, but ${compound} has only ${mmText(deepest)} of ground in front of it. Make WIDTH at most ${mmText(deepest)}${padding > EPSILON ? " with no PADDING" : ""}.`
             : `${label} is ${mmText(body)} deep, but ${compound} has only ${mmText(deepest)} of floor in front of it. Make ${wing && wing.reach > depth ? "RETURN" : "DEPTH"} at most ${mmText(deepest)}${padding > EPSILON ? " with no PADDING" : ""}, or put it on another wall.`;
         }
         report(diagnostics, "FURNITURE_OUTSIDE_ROOM", message, definition.location);

@@ -246,6 +246,8 @@ export function clumpGrowth(amount: number, seed: number): number {
 /** A roof, a carport's roof or a floor slab, which keeps the snow off what is under it: its outline and heights, mm. */
 export interface Cover {
   footprint: readonly Point[];
+  /** The courtyards inside a roof's outline: it covers nothing there. */
+  holes?: ReadonlyArray<readonly Point[]>;
   bottom: number;
   top: number;
 }
@@ -303,7 +305,8 @@ export function coverGrid(covers: readonly Cover[], bounds: { min: { x: number; 
       for (let i = i0; i <= i1; i += 1) {
         const at = j * width + i;
         if (data[at]! >= underside) continue;
-        if (inside({ x: minX + (i + 0.5) * cell, y: minY + (j + 0.5) * cell }, cover.footprint)) data[at] = underside;
+        const middle = { x: minX + (i + 0.5) * cell, y: minY + (j + 0.5) * cell };
+        if (inside(middle, cover.footprint) && !cover.holes?.some((hole) => inside(middle, hole))) data[at] = underside;
       }
     }
   }

@@ -141,7 +141,7 @@ Each kind of furniture has a standard depth, used when `depth` is omitted. `plan
 | `pool` | 4000mm | the water: 6000–10000mm long, 3000–5000mm `depth`; a plunge pool 2000–3000mm (see [below](#saunas-pools-and-garages)) |
 | `tree` | = `width` | the crown across, by `type`: `deciduous` 3000–5000mm a small garden tree (rowan, crab apple), 6000–10000mm a large one (oak, maple); `conifer` 2500–4000mm; `birch` 3000–4000mm; `fruit` 2500–4000mm; `palm` 3000–5000mm; round, so no `depth` |
 | `bush` | = `width` | 500–1500mm across, any `type`; a hedge is a row of them; round, so no `depth` |
-| `flowers` | 1000mm | any; a flower bed or border, 600–1500mm deep, on the [plot](#gardens) |
+| `flowers` | 1000mm | any; a flower bed or border, 600–1500mm deep, on the [plot](#gardens) or a [garden terrace](../language/#a-terrace-that-is-a-garden) |
 | `barbecue` | 600mm | 600mm a kettle grill, 1200–1500mm a gas grill with its side shelves (see [below](#gardens)) |
 
 ## Clearances

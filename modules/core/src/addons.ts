@@ -285,14 +285,19 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
       `"bush:<n>":{"at":[x,y] | "wall":where,"offset":length,"padding"?:length,"width":length,"type"?:"${choices(BUSH_TYPES)}"}`,
       `"flowers:<n>":{"at":[x,y] | "wall":where,"offset":length,"padding"?:length,"width":length,"depth"?:length}`,
       `"barbecue:<n>", "lounger:<n>", "table:<n>", "bench:<n>":{"at":[x,y] | "wall":where,"offset":length,"padding"?:length,"width":length,"depth"?:length}`,
-      `"barbecue:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length,"clearance"?:length}   (in a plan, on a terrace)`
+      "In a plan:",
+      `"terrace:<name>":{"type":"garden", and a terrace's parameters}   (grass, not paving)`,
+      `"tree:<n>", "bush:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"type"?:type}   (on a garden terrace)`,
+      `"flowers:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length}   (on a garden terrace)`,
+      `"barbecue:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length,"clearance"?:length}   (on a terrace)`
     ],
     text: `- A plot is the land: its fence and gates, the paths across it, its trees, plants and garden furniture, and the
   buildings on it (see BUILDINGS, CARPORTS AND POOLS). It is under the key "plot:<name>", at the top of the file beside
   "version", and the plans its buildings are built to are beside it, each "plan:<name>", or kept in files of their own.
   A file holds one plot (SEVERAL_PLOTS); a file with several plans needs a plot to build them on (SEVERAL_PLANS). A
   plot has no grid: it is measured in millimetres from its origin, its bottom left. A plan holds the building alone, with
-  its terraces, balconies and porches, and the plot's kinds in it are errors, as are a plan's in the plot.
+  its terraces, balconies and porches: a plot's fence, gates, paths and buildings in it are errors, as are a plan's
+  kinds in the plot. Plants grow in both: on the plot's land, and on a plan's garden terraces.
 - "points" lists the plot's corners in order round it, x right and y up, each 0 or more: a polygon of any shape, at
   least three corners, its edges meeting only at its corners (INVALID_PLOT_SHAPE).
 - "north" binds the plot to the compass: the degrees, from 0 up to 360, that north points clockwise from the top of the
@@ -338,6 +343,20 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   Each is drawn as its kind, and in 3D stands its own height: ${TREE_TYPES.map((type) => `${type.toLowerCase()} ${TREE_FORMS[type].height / 1000}m`).join(", ")}. When the 3D view
   shows the sun, it shows the season of its date and place. Flowers are a bed or border: "width" along, "depth" out
   (default 1000mm).
+- A courtyard, or any planted ground that belongs to the house, is a terrace of the plan with "type":"garden": grass in
+  place of paving. Without "type" a terrace is paved. Trees, bushes and flowers stand on it as furniture does, along a
+  side of it: "wall" (top, bottom, left, right), "offset" along it and "padding" out from it, never "at". They have
+  their plot "type"s, a tree or bush no "depth", and the whole crown fits inside the garden: a 3000mm birch in the
+  middle of a garden 5000mm wide has "offset":1000. In a room, on a paved terrace or a balcony, or under a roof or an upper floor, a
+  plant is MISPLACED_FIXTURE. A garden and a paved terrace side by side lie open to each other: part grass, part patio.
+  A terrace merged into a garden is garden too, unless it says otherwise; a paved terrace merges no garden.
+    "terrace:Court":{"type":"garden","x":[1,2],"y":[1,2],
+      "tree":{"wall":"left","offset":1000,"padding":800,"width":3000,"type":"birch"},
+      "bush":{"wall":"right","offset":300,"padding":200,"width":900,"type":"flowering"},
+      "flowers":{"wall":"top","offset":600,"width":2000,"depth":600}}
+- A courtyard the house closes in on every side, garden or paved, is outdoors: its windows give daylight and its doors
+  open onto it. It is no way in: a house needs a door to "outside", or to a terrace that lies open (NO_ENTRANCE), and
+  on a plot the path comes to that door.
 - A barbecue is a grill: below 900mm "width" a round kettle, wider a gas grill with side shelves. On a plot it stands
   ${BARBECUE_HOUSE_DISTANCE}mm from every building (BARBECUE_NEAR_HOUSE). A plan may have one on an open terrace; indoors or under
   a roof "over" a terrace it is MISPLACED_FIXTURE. Anything that burns keeps ${BARBECUE_CLEARANCE}mm from it: a house wall is

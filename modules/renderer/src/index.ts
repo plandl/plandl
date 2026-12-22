@@ -69,6 +69,8 @@ function endpointKey(point: Point): string {
 }
 
 const CARPORT_EDGE = 'stroke="#4a5568" stroke-width="22" stroke-dasharray="120 70"';
+/** Grass: a plot's land, and a garden terrace. */
+const LAWN_FILL = "#f0fff4";
 const TERRACE_EDGE = 'stroke="#718096" stroke-width="18"';
 
 /**
@@ -988,7 +990,7 @@ function plotGround(plan: ResolvedPlan, frame: Frame, nameSize: number): string 
   for (const edge of plot.edges) {
     if (edge.beyond) output.push(`<g class="plandl-beyond" data-beyond="${edge.beyond}">${polygon(beyondBand(edge), frame, BEYOND_FILL[edge.beyond]!)}</g>`);
   }
-  output.push(`<g class="plandl-land">${polygon(plot.points, frame, 'fill="#f0fff4" stroke="none"')}</g>`);
+  output.push(`<g class="plandl-land">${polygon(plot.points, frame, `fill="${LAWN_FILL}" stroke="none"`)}</g>`);
   const sockets = plan.sockets ?? [];
   for (const socket of sockets) for (const piece of socket.surround?.polygons ?? []) output.push(polygon(piece, frame, PATH_FILL));
   // A path: its edges, then its paving over them, so the paving's mitred turns stay square.
@@ -1268,7 +1270,7 @@ function drawPart(
   const covered = new Set(spaces.filter((room) => room.type === "TERRACE" && roofOf(room)).map((room) => room.name));
   const carports = new Set([...covered].filter((name) => roofOf(roots.get(name)!)!.joined || roofOf(roots.get(name)!)!.overhang === 0));
   for (const room of spaces) {
-    const fill = covered.has(room.name) ? "#e2e8f0" : room.type === "TERRACE" ? "#edf2f7" : room.type === "VOID" ? "white" : "#f7fafc";
+    const fill = room.terraceType === "GARDEN" ? LAWN_FILL : covered.has(room.name) ? "#e2e8f0" : room.type === "TERRACE" ? "#edf2f7" : room.type === "VOID" ? "white" : "#f7fafc";
     // A terrace's ground reaches past its grid lines where it faces the open, flush with the outer walls' faces.
     const shapes = room.outline ? room.outline.polygons : [room.half ? spaceOutline(room) : roomRectangle(room)];
     for (const shape of shapes) output.push(polygon(shape, frame, `fill="${fill}" stroke="none"`));

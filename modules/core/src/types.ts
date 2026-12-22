@@ -154,10 +154,12 @@ export const ROOM_TYPES = [
 export type RoomType = typeof ROOM_TYPES[number];
 
 /**
- * What a TERRACE is used for, when it is more than an open patio. CARPORT: a roof on posts over open ground, where a
- * CAR parks. It is still a terrace: no outer walls, outdoor ground on the first storey, and not part of the net area.
+ * What a TERRACE is, when it is more than a paved patio. GARDEN: planted ground, grass in place of paving, where trees,
+ * bushes and flowers grow: a planted courtyard, a front garden. CARPORT: a roof on posts over open ground, where a CAR
+ * parks; the compiler writes it for a plot's carport, and a plan does not. Each is still a terrace: no outer walls,
+ * outdoor ground on the first storey, and not part of the net area.
  */
-export const TERRACE_TYPES = ["CARPORT"] as const;
+export const TERRACE_TYPES = ["GARDEN", "CARPORT"] as const;
 
 export type TerraceType = typeof TERRACE_TYPES[number];
 
@@ -168,7 +170,7 @@ export interface RoomDefinition extends DefinitionBase {
   /** LABEL: the text drawn and shown for the space instead of its NAME. References always use NAME. */
   label?: string;
   roomType?: RoomType;
-  /** TERRACE TYPE=CARPORT: a covered terrace to park a car in. */
+  /** TERRACE TYPE: GARDEN, planted ground; CARPORT, a covered terrace to park a car in. */
   terraceType?: TerraceType;
   x: [GridLineRef, GridLineRef];
   y: [GridLineRef, GridLineRef];
@@ -788,7 +790,7 @@ export interface ResolvedRoom {
   label?: string;
   type: SpaceKind;
   roomType?: RoomType;
-  /** TERRACE TYPE=CARPORT, on every member of a carport compound. */
+  /** TERRACE TYPE, on every member of a compound: GARDEN or CARPORT. */
   terraceType?: TerraceType;
   /** A carport's posts and its way in, on the compound's root only. */
   carport?: ResolvedCarport;

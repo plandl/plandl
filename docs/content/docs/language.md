@@ -17,6 +17,7 @@ Most of this page is the main language: everything an ordinary home is written w
 - [garages and garage doors](#garages-and-garage-doors), and cars: a `room` with `"type":"garage"`, a `door` with `"type":"sectional"`, `"roller"` or `"tilt"`, `car`;
 - [fireplaces, chimneys, and vent channels](#fireplaces-chimneys-and-vent-channels): `fireplace`, `chimney`, `vent`;
 - [plot specs](#plot-specs), the land round the buildings: [the plot and its fence](#the-plot-and-its-fence), [gates and paths](#gates-and-paths), [plants and barbecues](#trees-bushes-flowers-and-barbecues): `plot`, `fence`, `gate`, `path`, `tree`, `bush`, `flowers`, `barbecue`; and the [buildings](#buildings-on-a-plot) on it, each built to a plan, [carports](#carports) and [swimming pools](#swimming-pools): `building`, `carport`, `pool`;
+- [garden terraces](#a-terrace-that-is-a-garden), such as a planted courtyard: a `terrace` with `"type":"garden"`, and `tree`, `bush` and `flowers` on it;
 - [basements and window wells](#basements-and-window-wells): a `storey` with `"basement":true`;
 - [options](#options), alternatives within one plan or plot: keys that end in `:group:option`, and `group`.
 
@@ -148,6 +149,27 @@ An outer wall stands on its grid line with its inner part inside, half `inner_th
 A terrace on its own, `"terrace:Patio":{"x":[0,1],"y":[0,1]}` on a 6 × 4 m grid, is 6.7 × 4.7 m, the grid's outer dimensions. One beside a house runs from the house wall's outer face to 350 mm past its open grid lines. A balcony upstairs reaches past its grid lines like any terrace.
 
 Its ground is what is drawn, in 2D and in 3D, and what the [inferred](#inference) `inner_dimensions` and `area` measure. Furniture on a terrace stands from the edge of its ground, as furniture in a room stands from its walls' inner faces: `padding` from the edge, `offset` from the corner where the edge starts. Against the house that edge is the wall's outer face, so a piece with no `padding` stands against the wall. Where the ground steps round a corner of the house, its side is the stretches facing that way, laid end to end, as a room's wall is round a step.
+
+### A terrace that is a garden
+
+```json
+"terrace:Court":{
+  "type":"garden",
+  "x":[1,2],
+  "y":[1,2],
+  "tree":{"wall":"left","offset":1000,"padding":800,"width":3000,"type":"birch"},
+  "bush":{"wall":"right","offset":300,"padding":200,"width":900,"type":"flowering"},
+  "flowers":{"wall":"top","offset":600,"width":2000,"depth":600}
+}
+```
+
+A `terrace` is paved unless it has `"type":"garden"`, which makes its ground grass: a planted courtyard, or a bed of green against the house. It is a terrace in everything else. `tree`, `bush` and `flowers` grow on it, and stand on it as [furniture](#furniture) does, along one of its sides: `wall`, `offset` along it, and `padding` out from it, never `at`. Their `type`s and widths are those of [a plot's plants](#trees-bushes-flowers-and-barbecues). A `tree` or `bush` is round, so it has a `width` and no `depth`, and its whole crown fits inside the garden: a tree 3 m wide in the middle of a garden 5 m wide has `"offset":1000`.
+
+Plants grow in the ground and in the open. In a `room`, on a paved terrace or a balcony, under a [roof over a terrace](#covered-terraces) or under a room of the storey above, a plant is `MISPLACED_FIXTURE`, which says what to write instead.
+
+Two terraces side by side lie open to each other, so a courtyard can be part grass and part patio: one `terrace` with `"type":"garden"` and one without. A terrace [merged](#compound-rooms) into a garden is garden too, unless it has a `type` of its own. A paved terrace merges no garden (`INVALID_MERGE_TYPE`): put `"type":"garden"` on the one that merges the others, or leave the two apart.
+
+A courtyard the house closes in on every side is outdoors, planted or paved. A window onto it lets in daylight, and a door onto it leads into the open air. But nobody gets into the house through it, so a plan whose only outside doors open onto such a courtyard has `NO_ENTRANCE`, and on a [plot](#plot-specs) the path never leads to one. A courtyard with a gap to the outside, through another terrace or an empty stretch of the grid, is open, and its doors are entrances as any terrace's are. The [courtyard house](../../examples/courtyard-house/) has a garden and a patio in one courtyard.
 
 ### Room types
 
@@ -738,7 +760,7 @@ The door connects the room to the terrace or the garden, so it also keeps an 800
 
 ## Furniture
 
-The kinds of furniture are `bed`, `cot`, `desk`, `cabinet`, `wall_cabinet`, `sink`, `fridge`, `oven`, `cooktop`, `hood`, `mirror`, `sofa`, `armchair`, `tv_stand`, `table`, `island`, `toilet`, `bidet`, `shower`, `bathtub`, `wardrobe`, `hooks`, `shoe_bench`, `washer`, `dishwasher`, `lounger`, `car`, `bench`, `heater`, and `barbecue`; a [plot](#plot-specs) adds `tree`, `bush`, and `flowers`, and its `carport` and `pool` hold a car and a pool. Their standard depths and typical widths are listed in the [guide](../../guide.txt) and on the [Defaults](../defaults/) page.
+The kinds of furniture are `bed`, `cot`, `desk`, `cabinet`, `wall_cabinet`, `sink`, `fridge`, `oven`, `cooktop`, `hood`, `mirror`, `sofa`, `armchair`, `tv_stand`, `table`, `island`, `toilet`, `bidet`, `shower`, `bathtub`, `wardrobe`, `hooks`, `shoe_bench`, `washer`, `dishwasher`, `lounger`, `car`, `bench`, `heater`, and `barbecue`; a [plot](#plot-specs) and a [garden terrace](#a-terrace-that-is-a-garden) add `tree`, `bush`, and `flowers`, and its `carport` and `pool` hold a car and a pool. Their standard depths and typical widths are listed in the [guide](../../guide.txt) and on the [Defaults](../defaults/) page.
 
 ```json
 "room:Bedroom":{
@@ -1152,6 +1174,8 @@ A `path` is a paved path or drive from a gate or building to another, named in `
 - `PATH_BLOCKED`: a plant or a piece of furniture stands on a path.
 
 ### Trees, bushes, flowers, and barbecues
+
+Plants grow on the plot's land, as here, and in a plan on a terrace with [`"type":"garden"`](#a-terrace-that-is-a-garden), where they stand along its sides.
 
 ```json
 "tree:1":{"at":[4000,19000],"width":5000},
