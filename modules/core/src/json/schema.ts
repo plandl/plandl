@@ -7,6 +7,16 @@ import { BARE, isObject, NAMED, pointer, type JsonObject } from "./keys.js";
 
 type SchemaNode = JsonObject;
 
+/** What people call a cot and the bench at the foot of a bed, and how each is written. */
+const COT_NAMES = new Set(["crib", "baby_cot", "baby_crib", "baby_bed", "cot_bed", "bassinet", "cradle", "bedside_cot", "bedside_crib"]);
+const FOOT_BENCH_NAMES = new Set(["foot_bench", "bed_bench", "bed_end_bench", "end_of_bed_bench", "bedroom_bench", "bench"]);
+function bedroomName(kind: string, holder: string, fields: readonly string[], held: readonly string[]): string {
+  if (COT_NAMES.has(kind) && held.includes("cot")) return ' A baby\'s cot is written "cot":{"wall":"top","offset":0,"width":1250}.';
+  if (!FOOT_BENCH_NAMES.has(kind)) return "";
+  if (/^bed(:|$)/.test(holder) && fields.includes("foot_bench")) return ' The bench at the foot of a bed is written "foot_bench":true on the bed.';
+  return held.includes("bed") ? ' The bench at the foot of a bed is part of the bed: write "foot_bench":true on it.' : "";
+}
+
 // Kinds whose key takes no options. A plot's building does; a file's plan is keyed "^plan:[^:]+$".
 const KEY_FIXED = new Set(["STOREY", "GROUP", "GRIDLINE", "PLOT"]);
 /** kind:name, or with group:option pairs for what only some options have; a building, its storeys, groups and named lines are in every option. */
@@ -124,7 +134,7 @@ export function validatePlan(json: unknown, root: SchemaNode = planSchema()): Ar
           : key === "north" ? ' North is the land\'s: write it on the plot, "plot:Lot":{"north":30}. A plan has none of its own; it turns with the building built to it.' : "";
         const takes = [fields.join(", "), held.length > 0 ? `the kinds ${held.map((one) => one.kind).join(", ")}` : ""].filter(Boolean).join(", and ");
         const place = (PLOT_COMMANDS as readonly string[]).includes(kind.toUpperCase()) && at.startsWith("/plan:") ? kind === "plot" ? ' A plot stands at the top of the file, beside the plan, and the plan is built on it with a "building:…".' : ' It belongs on the plot, a "plot:Lot" at the top of the file beside the plan.' : "";
-        errors.push({ pointer: here, message: `${key} is not allowed here.${named || place || didYouMean(kind, [...fields, ...held.map((one) => one.kind)])} ${at || "The file"} takes ${takes}.` });
+        errors.push({ pointer: here, message: `${key} is not allowed here.${named || bedroomName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || place || didYouMean(kind, [...fields, ...held.map((one) => one.kind)])} ${at || "The file"} takes ${takes}.` });
       }
     }
   };

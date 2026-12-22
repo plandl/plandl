@@ -5,8 +5,8 @@
 import { describeColumn } from "./column.js";
 import { chimneyOf, describeShaft } from "./fireplace.js";
 import { leastStackWidth, shaftStacks } from "./shafts.js";
-import { BENCH_ACCESS_WIDTH, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, BEDROOM_SIZES, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS, POOL_DECK, BARBECUE_HOUSE_DISTANCE, WET_STACK_REACH, BED_HEAD_GAP, BED_WINDOW_OVERLAP, BED_FOOT_ROOM } from "./defaults.js";
-import { wallPoints } from "./resolve.js";
+import { BENCH_ACCESS_WIDTH, COT_BESIDE_BED, COT_WINDOW_GAP, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, BEDROOM_SIZES, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS, POOL_DECK, BARBECUE_HOUSE_DISTANCE, WET_STACK_REACH, BED_HEAD_GAP, BED_WINDOW_OVERLAP, BED_FOOT_ROOM } from "./defaults.js";
+import { bedsideGap, wallPoints } from "./resolve.js";
 import { describeStairEnd, stairReaches, straightTreads } from "./stairs.js";
 import { formatString } from "./names.js";
 import { findLine, lineLabel, ownLines, rangeLabel } from "./gridlines.js";
@@ -77,7 +77,8 @@ export const REQUIRED_FIXTURES: Readonly<Partial<Record<RoomType, ReadonlyArray<
   KITCHEN: [["SINK"], ["OVEN", "COOKTOP"], ["FRIDGE"]],
   BATHROOM: [["SINK"], ["SHOWER", "BATHTUB"]],
   WC: [["TOILET"]],
-  BEDROOM: [["BED"]],
+  // A nursery sleeps a baby in a cot alone.
+  BEDROOM: [["BED", "COT"]],
   SAUNA: [["BENCH"], ["HEATER"]]
 };
 
@@ -143,7 +144,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   WINDOW_IN_INNER_WALL: "a window is in a wall between two rooms",
   MISSING_FIXTURE: "a typed room lacks its required fixtures",
   MISPLACED_FIXTURE: {
-    main: "a toilet, bidet, shower or bathtub stands in a dry room, a bed in a kitchen, bathroom, WC or hall, a heater outside a sauna, or a mirror on a terrace",
+    main: "a toilet, bidet, shower or bathtub stands in a dry room, a bed or cot in a kitchen, bathroom, WC or hall, a heater outside a sauna, or a mirror on a terrace",
     cars: "a car stands anywhere but in a garage",
     plots: "a barbecue stands indoors or under a roof over a terrace"
   },
@@ -184,6 +185,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   COOKTOP_NO_LANDING: `a cooktop has less than ${COOKTOP_LANDING.narrow}mm of worktop on one side or ${COOKTOP_LANDING.wide}mm on the other, before a sink, tall furniture, a wall or the end of the units, or on an island less than ${COOKTOP_BEHIND}mm behind it`,
   COOKTOP_UNDER_WINDOW: "a cooktop stands under a window on its wall",
   BED_HEAD_AT_WINDOW: `a bed's head stands against a window: the window, in the wall within ${BED_HEAD_GAP}mm behind it, runs more than ${BED_WINDOW_OVERLAP}mm across the bed's width`,
+  COT_AT_WINDOW: `a cot stands less than ${COT_WINDOW_GAP}mm from a window`,
   WARDROBE_WALL_GAP: `a wardrobe stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
   SHOWER_NOT_IN_CORNER: "a \"quadrant\", \"pentagon\" or \"corner\" shower does not stand in a room corner, with its back and its corner end against walls",
   BATH_NOT_IN_CORNER: "a \"quadrant\" or \"pentagon\" bath does not stand in a room corner, with its back and its corner end against walls",
@@ -242,7 +244,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
 };
 
 /** The checks that give advice, not warnings: a matter of judgement, which check --strict never fails on. */
-export const ADVICE: ReadonlySet<string> = new Set(["PRIVATE_THROUGH_DAY_ROOM", "BEDROOM_SMALL_FOR_BED", "BED_HEAD_AT_WINDOW"]);
+export const ADVICE: ReadonlySet<string> = new Set(["PRIVATE_THROUGH_DAY_ROOM", "BEDROOM_SMALL_FOR_BED", "BED_HEAD_AT_WINDOW", "COT_AT_WINDOW"]);
 
 /** Every warning check gives, by its code, with what it means. */
 export const WARNING_CODES: Readonly<Record<string, string>> = Object.fromEntries(
@@ -1625,9 +1627,9 @@ function checkRooms(plan: ResolvedPlan): void {
     if (!holder) continue;
     const type = index.typeOf(holder.name);
     const wetInDry = WET_FIXTURES.includes(item.type) && type && DRY_ROOMS.includes(type as RoomType);
-    const bedMisplaced = item.type === "BED" && (type === "KITCHEN" || type === "BATHROOM" || type === "WC" || type === "CIRCULATION");
+    const bedMisplaced = (item.type === "BED" || item.type === "COT") && (type === "KITCHEN" || type === "BATHROOM" || type === "WC" || type === "CIRCULATION");
     if (wetInDry || bedMisplaced) {
-      warn(plan, "MISPLACED_FIXTURE", `${capitalize(withArticle(pieceWord(item)))} stands in ${index.label(holder.name)}, ${withArticle(ROOM_WORDS[type as RoomType])}. Move it to a ${item.type === "BED" ? "bedroom" : item.type === "TOILET" ? "bathroom or a WC" : "bathroom"}.`, item.location);
+      warn(plan, "MISPLACED_FIXTURE", `${capitalize(withArticle(pieceWord(item)))} stands in ${index.label(holder.name)}, ${withArticle(ROOM_WORDS[type as RoomType])}. Move it to a ${bedMisplaced ? "bedroom" : item.type === "TOILET" ? "bathroom or a WC" : "bathroom"}.`, item.location);
     }
   }
   // A car parks in a carport or a garage: another room has no way in for it, and an open terrace is a patio.
@@ -2004,7 +2006,7 @@ function localRectangle(item: ResolvedFurniture, a0: number, d0: number, a1: num
   return [at(a0, d0), at(a1, d0), at(a1, d1), at(a0, d1)];
 }
 
-/** The floor a piece takes, as convex parts: with a table's and a desk's chairs, an island's stools, a bed's nightstands, and of a tree its trunk. */
+/** The floor a piece takes, as convex parts: with a table's and a desk's chairs, an island's stools, a bed's nightstands and bench, and of a tree its trunk. */
 export function occupiedFloor(item: ResolvedFurniture): Point[][] {
   // A tree's crown is overhead: only its trunk, at the middle, stands on the ground.
   if (item.type === "TREE") {
@@ -2046,7 +2048,7 @@ function roundTableChairs(item: ResolvedFurniture): Point[][] {
 }
 
 /**
- * The parts a line adds beyond its WIDTH x DEPTH: a bed's nightstands, the deeper end of a corner or chaise sofa, and the
+ * The parts a line adds beyond its WIDTH x DEPTH: a bed's nightstands and the bench at its foot, the deeper end of a corner or chaise sofa, and the
  * ends of the box behind a BOXED wall-hung bidet, which is wider than the bidet.
  */
 export function attachedParts(item: ResolvedFurniture): Point[][] {
@@ -2054,6 +2056,11 @@ export function attachedParts(item: ResolvedFurniture): Point[][] {
   for (const end of item.nightstands ?? []) {
     const start = end === "START" ? -NIGHTSTAND_WIDTH : item.width;
     parts.push(localRectangle(item, start, 0, start + NIGHTSTAND_WIDTH, NIGHTSTAND_DEPTH));
+  }
+  if (item.footBench) {
+    const { width, depth } = item.footBench;
+    const start = (item.width - width) / 2;
+    parts.push(localRectangle(item, start, item.depth, start + width, item.depth + depth));
   }
   if (item.wing) {
     const start = item.wing.at === "START" ? 0 : item.width - item.depth;
@@ -2524,12 +2531,13 @@ function checkCollisions(plan: ResolvedPlan): void {
     const [xs, ys] = [areas.flat().map(({ x }) => x), areas.flat().map(({ y }) => y)];
     return `${Math.round(Math.max(...xs) - Math.min(...xs))} x ${mm(Math.max(...ys) - Math.min(...ys))}`;
   };
-  /** What of a piece is in some floor: the piece, or only a chair, a stool or a nightstand of it. */
+  /** What of a piece is in some floor: the piece, or only a chair, a stool, a nightstand or the foot bench of it. */
   const partIn = (item: ResolvedFurniture, floor: Point[][], beside?: ResolvedFurniture): string => {
     const name = describeFurniture(item, beside);
     if (overlapOf([item.outline ?? item.footprint], floor) > OVERLAP_TOLERANCE / 10) return name;
     if (item.type === "TABLE" || item.type === "DESK") return `a chair at ${name}`;
     if (item.type === "ISLAND") return `a stool at ${name}`;
+    if (item.footBench && overlapOf(attachedParts(item).slice(item.nightstands?.length ?? 0), floor) > OVERLAP_TOLERANCE / 10) return `the bench at the foot of ${name}`;
     return item.nightstands ? `a nightstand of ${name}` : name;
   };
 
@@ -2871,6 +2879,7 @@ function checkCollisions(plan: ResolvedPlan): void {
   const edgeOf = (item: ResolvedFurniture, where: ResolvedClearance["where"], beside?: ResolvedFurniture): string => {
     const name = describeFurniture(item, beside);
     if (where.includes("_")) return `the corner of ${name}`;
+    if (where === "FRONT" && item.footBench) return `the bench at the foot of ${name}`;
     if (where === "FRONT") return `the ${item.enclosure ? "entry" : item.type === "BED" ? "foot" : "front"} of ${name}`;
     if (where === "BACK") return `the ${item.type === "CAR" ? "nose" : "back"} of ${name}`;
     return `the ${endWord(item.side, where as FurnitureEnd)} side of ${name}`;
@@ -2904,7 +2913,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     const access = accessWidth(owner, clearance);
     const free = access === undefined ? 0 : widestFree(owner, clearance);
     // A bench with none of its length free faces a wall: its depth is what to change (tieredBenchFix).
-    const along = access === undefined || (item.type === "BENCH" && free < 1) ? "" : `, over a ${item.type === "BED" || item.type === "BENCH" ? "length" : "width"} of at least ${mm(access)} (now ${mm(free)})`;
+    const along = access === undefined || (item.type === "BENCH" && free < 1) ? "" : `, over a ${item.type === "BED" || item.type === "COT" || item.type === "BENCH" ? "length" : "width"} of at least ${mm(access)} (now ${mm(free)})`;
     // The distance depends on the heater, and this one is only the usual figure.
     const manual = item.type === "HEATER" && Math.abs(clearance.depth - HEATER_SAFETY_DISTANCE) < 1 ? " If its manual gives another distance, write that as CLEARANCE on the HEATER." : "";
     return `Keep ${depth} free there ${clearanceUse(item, clearance.where)}${seated(owner, clearance) ? ` (${mm(SEATED_PASS_MIN)} is the least)` : ""}${along}.${manual}`;
@@ -2920,6 +2929,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     // A car drives through a garage door, so it may stand in the landing behind it.
     if (owner.opening?.overhead && other.type === "CAR") return false;
     const item = owner.item;
+    if (item && (bedsideGap(item, other) ?? Infinity) <= COT_BESIDE_BED + EPSILON) return false;
     if (item && underHooks(item, other)) return false;
     if (item && isHorizontal(item.side) !== isHorizontal(other.side)
       && RUNS.some((run) => run.includes(item.type) && run.includes(other.type))) return false;
@@ -3014,11 +3024,12 @@ function checkCollisions(plan: ResolvedPlan): void {
   };
   /**
    * How much of a clearance's width is enough to get in and out, where not all of it is needed: the front of a straight
-   * shower or bath, the front of a sauna's bench, and the side of a single bed.
+   * shower or bath, the front of a sauna's bench, the side of a single bed and the long side of a cot.
    */
   const accessWidth = (owner: Owner, clearance: ResolvedClearance): number | undefined => {
     const item = owner.item;
     if (!item) return undefined;
+    if (item.type === "COT") return Math.min(BED_ACCESS_WIDTH, Math.max(item.width, item.depth));
     if (item.type === "BENCH" && index.typeOf(item.room) === "SAUNA") return Math.min(BENCH_ACCESS_WIDTH, item.width);
     if ((item.type === "SHOWER" || item.type === "BATHTUB") && !item.enclosure && !item.corner) return Math.min(STEP_OUT_WIDTH, item.width);
     if (item.type === "BED" && item.width < DOUBLE_BED_WIDTH - EPSILON && (clearance.where === "START" || clearance.where === "END")) return Math.min(BED_ACCESS_WIDTH, item.depth);
@@ -3085,6 +3096,18 @@ function checkCollisions(plan: ResolvedPlan): void {
     const access = accessWidth(owner, clearance);
     return access === undefined || widestFree(owner, clearance) < access - 1;
   });
+  /**
+   * The other way to put a cot or a bench by a bed: a cot along its side goes right against it, and a bench of its own
+   * at its foot is written on the bed.
+   */
+  const cotOrBench = (item: ResolvedFurniture, clearance: ResolvedClearance, other: ResolvedFurniture): string => {
+    if (item.type === "BED" && clearance.where === "FRONT" && (other.type === "BENCH" || other.type === "SHOE_BENCH")) {
+      return ` A bench at the foot of a bed is part of the bed: write FOOT_BENCH=TRUE on the bed and take the ${FURNITURE_WORDS[other.type]} out.`;
+    }
+    const gap = bedsideGap(item, other);
+    if (gap === undefined) return "";
+    return ` Or stand the cot right against the bed, ${mm(gap)} nearer: a bedside cot is reached from the bed.`;
+  };
   // Two pieces that stand in each other's clearance (counters facing across a galley) are reported once.
   const mutual = new Set<string>();
   // Kitchen units on two facing walls of a room share the floor between them: an aisle too narrow for both is one
@@ -3152,6 +3175,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       // What to move: the piece out of that floor, or the piece that needs the floor clear of it.
       const special = (stools && first.where === stools.side) || owner.item?.type === "BIDET" || owner.item?.type === "HEATER" || (owner.item && coffeeTableAtSeat(owner.item, other));
       const needed = hits.flatMap((hit) => floorToward(owner, hit.clearance, other.room)).filter((part) => part.length >= 3);
+      const instead = owner.item ? cotOrBench(owner.item, first, other) : "";
       const fix = special ? "" : eitherOf(other, movesOff(other, needed), owner.item, owner.item ? movesOff(owner.item, taken, hits.map((hit) => hit.clearance.area)) : []);
       if (owner.item && unit(owner.item) && !unit(other) && !special) {
         const key = `${plan.furniture.indexOf(other)}@${owner.item.storey ?? ""}:${owner.item.wall}`;
@@ -3160,7 +3184,7 @@ function checkCollisions(plan: ResolvedPlan): void {
         run.found.push({ units: [owner.item], message: `${lead} ${why}${fix ? ` ${fix}` : ""}`, gap: nearest.gap, depth: first.depth, floors: floor.length ? floor : [], needed });
         continue;
       }
-      warn(plan, "CLEARANCE_BLOCKED", `${lead} ${why}${fix ? ` ${fix}` : ""}`, other.location, { ...piecePlace(other), areas: floor });
+      warn(plan, "CLEARANCE_BLOCKED", `${lead} ${why}${fix ? ` ${fix}` : ""}${instead}`, other.location, { ...piecePlace(other), areas: floor });
     }
     if (owner.opening?.type !== "WINDOW") {
       for (const post of posts) {
@@ -3262,7 +3286,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       const away = ahead > 10 ? `is ${mm(ahead)} from` : "stands right against";
       const problem = item
         ? ahead !== Infinity
-          ? `${capitalize(describeFurniture(item))} ${away} the wall ${sideOfIt(item, clearance.where)}. ${keepFree(owner, clearance)}`
+          ? `${item.footBench && clearance.where === "FRONT" ? `The bench at the foot of ${describeFurniture(item)} ${away} the wall` : `${capitalize(describeFurniture(item))} ${away} the wall ${sideOfIt(item, clearance.where)}`}. ${keepFree(owner, clearance)}`
           : `${capitalize(describeFurniture(item))} is too close to a side wall: it needs a space ${mm(width)} wide ${sideOfIt(item, clearance.where)}, and the wall cuts ${mm(side)} off it.`
         : ahead !== Infinity
           ? `A wall ${ahead > 10 ? `is ${mm(ahead)} from` : "stands right against"} ${describeOpening(opening!)}. Keep ${mm(clearance.depth)} free in front of it ${opening!.type === "WINDOW" ? "to open it" : "to walk through"}.`
@@ -3293,6 +3317,8 @@ function checkCollisions(plan: ResolvedPlan): void {
           ? ` The house wall counts too: ${clearance.where === "BACK"
             ? `make PADDING at least ${mm(owner.item.padding + clearance.depth - face)}`
             : `move it ${mm(clearance.depth - face)} further from that wall`}.`
+        : owner.item?.footBench && clearance.where === "FRONT" && short <= owner.item.footBench.depth
+          ? ` ${moves ? `${moves}, or leave` : "Leave"} out FOOT_BENCH=TRUE.`
           : moves ? ` ${moves}.` : "";
       warn(plan, "CLEARANCE_INTO_WALL", `${problem}${hint}`, owner.location, { ...(owner.item ? piecePlace(owner.item) : openingPlace(owner.opening!)), areas: mergeAreas(found.flatMap((piece) => piece.walls)) });
     }
@@ -3491,7 +3517,7 @@ function checkCollisions(plan: ResolvedPlan): void {
           ? Math.abs(middle.y - line) <= opening.wallThickness && middle.x > minX - EPSILON && middle.x < maxX + EPSILON
           : Math.abs(middle.x - line) <= opening.wallThickness && middle.y > minY - EPSILON && middle.y < maxY + EPSILON;
       };
-      return length + EPSILON >= item.width + (item.nightstands?.length ?? 0) * NIGHTSTAND_WIDTH && across + EPSILON >= item.depth + BED_FOOT_ROOM
+      return length + EPSILON >= item.width + (item.nightstands?.length ?? 0) * NIGHTSTAND_WIDTH && across + EPSILON >= item.depth + (item.footBench?.depth ?? 0) + BED_FOOT_ROOM
         && !openings.some((opening) => (opening.storey ?? "") === (item.storey ?? "") && onSide(opening));
     }).map((side) => `${root!.name}_${side}`);
     const ways = [
@@ -3506,6 +3532,37 @@ function checkCollisions(plan: ResolvedPlan): void {
       `${capitalize(describeFurniture(item))} has its head against ${describeOpening(window)}: along ${item.wall} the window runs ${mm(item.offset + hit.a0)}-${mm(item.offset + hit.a1)}, and the bed ${mm(item.offset)}-${mm(item.offset + item.width)}. A head under a window lies in the cold and the draught off the glass, and the window is hard to reach to open, shut or curtain. ${fix}`,
       item.location,
       { ...piecePlace(item), outlines: [...pieceOutline(item), openingOutline(window)] }
+    );
+  }
+
+  // --- a cot by a window ---
+  for (const item of plan.furniture) {
+    if (item.type !== "COT") continue;
+    const root = index.root(item.room);
+    const windows = openings.filter((opening) => opening.type === "WINDOW" && (opening.storey ?? "") === (item.storey ?? "") && index.root(opening.component) === root)
+      .map((opening) => ({ opening, area: openingOutline(opening) }));
+    const [from] = localRectangle(item, 0, 0, 1, 1);
+    const nearest = (by: number): { opening: ResolvedOpening; gap: number } | undefined => {
+      const [to] = localRectangle(item, by, 0, by + 1, 1);
+      const moved = item.footprint.map((point) => ({ x: point.x + to!.x - from!.x, y: point.y + to!.y - from!.y }));
+      return windows.map(({ opening, area }) => ({ opening, gap: polygonDistance(moved, area) })).filter(({ gap }) => gap < COT_WINDOW_GAP - 1).sort((a, b) => a.gap - b.gap)[0];
+    };
+    const hit = nearest(0);
+    if (!hit) continue;
+    // The least move along its wall, either way, that clears every window and leaves the cot standing.
+    const moves = [-1, 1].flatMap((sign) => {
+      for (let step = 10; step <= MOVE_LIMIT && item.offset + sign * step >= -EPSILON; step += 10) {
+        if (!nearest(sign * step) && fits(item, sign * step, 0)) return [{ step, offset: item.offset + sign * step }];
+      }
+      return [];
+    }).sort((a, b) => a.step - b.step);
+    const fix = moves.length > 0 ? `Move it along the wall: ${moves.map(({ offset }) => `OFFSET=${mm(offset)}`).join(" or ")}.` : `Move it to a wall ${mm(COT_WINDOW_GAP)} or more from every window.`;
+    warn(
+      plan,
+      "COT_AT_WINDOW",
+      `${capitalize(describeFurniture(item))} stands ${hit.gap > 10 ? `${mm(hit.gap)} from` : "right against"} ${describeOpening(hit.opening, item)}. The sun through it can overheat a baby, and the cords of its blinds and curtains must stay out of reach. ${fix}`,
+      item.location,
+      { ...piecePlace(item), outlines: [...pieceOutline(item), openingOutline(hit.opening)] }
     );
   }
 
