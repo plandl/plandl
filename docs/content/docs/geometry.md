@@ -63,7 +63,7 @@ Errors reject a plan. The resolver checks, among other rules:
 - One `grid` in the plan, and grid lines each above 0 and above the one before.
 - Lengths that are numbers of millimetres, not strings with a unit.
 - Unitless, in-range grid indices and nonempty room ranges, and named grid lines that exist, on the right axis, each named once and in a place of its own.
-- Duplicate names and overlapping spaces, where only the two opposite halves of one rectangle may share it.
+- Duplicate names and overlapping spaces, where only the two opposite halves of one rectangle may share it, and a room the cells under a stair whose underside is at least 900mm up.
 - Unknown, mixed-type, repeated, and cyclic merges.
 - Positive thicknesses, with `inner_thickness` ≤ `bearing_thickness` ≤ `outer_thickness`.
 - Valid wall references, lengths, offsets, padding, and furniture sizes.

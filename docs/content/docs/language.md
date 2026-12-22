@@ -329,7 +329,7 @@ The [two-storey example](../../examples/two-storey/) is a whole house. All store
 "stair:TwoTurns":{"x":[2,3],"y":[1,2],"up":"bottom","shape":"c","turn":"left"}
 ```
 
-These are four stairs that could stand in one place, one at a time. A `stair` is written once, in the storey it starts from, and rises to the next storey. It takes the same grid cells on both storeys: on the lower one it is the flight, on the upper one the stairwell. Nothing else on either storey may use those cells. The stair keeps its name on both storeys: connect it with an `opening` (or `door`) in each storey, at its foot on the lower one and at its head on the upper one. Put each opening in the wall across the end of the flight, so you step on and off facing along it. An opening in the wall along a flight's side counts only with its middle within one tread of the first or last step: further along, it opens onto steps already above the floor, or onto a drop to the storey below, and `plandl check` warns `STAIR_WRONG_END`.
+These are four stairs that could stand in one place, one at a time. A `stair` is written once, in the storey it starts from, and rises to the next storey. It takes the same grid cells on both storeys: on the lower one it is the flight, on the upper one the stairwell. No other space uses those cells on either storey, except a room [under the stair](#under-a-stair). The stair keeps its name on both storeys: connect it with an `opening` (or `door`) in each storey, at its foot on the lower one and at its head on the upper one. Put each opening in the wall across the end of the flight, so you step on and off facing along it. An opening in the wall along a flight's side counts only with its middle within one tread of the first or last step: further along, it opens onto steps already above the floor, or onto a drop to the storey below, and `plandl check` warns `STAIR_WRONG_END`.
 
 `up` is the direction you walk up the first flight, and `shape` says how the stair turns:
 
@@ -343,6 +343,27 @@ These are four stairs that could stand in one place, one at a time. A `stair` is
 The stair counts as circulation, and its floor area counts on the lower storey only. `plandl check` works out the steps from the lower storey's height and the length of the straight flights: risers of 150–200 mm, treads (goings) of at least 220 mm, and as many risers as bring twice the riser plus the going closest to a 630 mm stride. Winders take three of the risers at each quarter turn.
 
 Drawings show every tread, the edges where flights meet the floor or each other, and the walking line: it starts with a dot in the doorway you step on from, and runs to an arrow. On the lower storey it is marked UP; on the upper storey it starts in the doorway at the head and is marked DN.
+
+### Under a stair
+
+The floor under a stair's landing and its later flights is good for a WC, a wardrobe or a store. On the storey the stair starts from, a room takes that floor by taking its cells: write them in the room's `x` and `y`, and nothing else.
+
+```json
+"grid":{"lines_x":[1200,2400,6000],"lines_y":[2000,5600]},
+"stair:Stair":{"x":[0,2],"y":[1,2],"up":"top","shape":"u","turn":"right"},
+"room:WC":{"type":"wc","x":[1,2],"y":[1,2]}
+```
+
+The stair is a U between `x` lines 0 and 2, and the WC takes its right half, under the flight that comes back. The grid needs a line there, down the middle of the stair; a [named grid line](#named-grid-lines) adds one to a finished plan without renumbering the others. The wall between the WC and the first flight stands on that line. The room keeps to the lower storey: upstairs the whole rectangle is still the stairwell.
+
+- **Where a room may stand.** The underside of a flight runs 300 mm below the line through its nosings, and the underside of a landing 300 mm below its top; `plandl check` works both out from the stair's steps. A room may take the cells where the underside is at least 900 mm above the floor: the later flights of a U, L or C, usually the landing, and the high part of a straight flight. The first steps, and the floor inside an L or C, stay the stair's. Anywhere lower is an error (`ROOM_OVERLAP`) that says how low the stair is there, which part is high enough, and the `x` and `y` to write, or the grid line to add.
+- **A part of the next room.** A bedroom or hall that runs on under the flight takes the cells in its own `x` and `y`, or with a small room it [merges](#merge). There is no wall between them, and the drawing shows the edge of the flight overhead.
+- **Headroom.** The ceiling slopes with the flight and is highest at its head, so put the door at the high end and the toilet's back at the low end. `LOW_HEADROOM` keeps 2 m over a door, over a hall and over the floor where someone stands at a piece of furniture or in a shower, and 1.5 m over a toilet, a sink, a bed or a seat. A wardrobe is built to the slope, so it may stand where the stair is lower. A `"type":"storage"` room may be low all over, with a door made to fit.
+- **Areas.** The room counts all its floor and the stair counts the rest. Floor less than 1.5 m high does not count toward the room's [least size](../checks/#room-type-rules).
+
+One flight above another leaves no such room: on a storey in the middle of the house, the cells of the stair that arrives from below are its stairwell, open to the flight under it.
+
+The drawing shows the flight over the room in dashed lines, and the [3D view](../3d-view/) its sloping underside. The [rooms under stairs example](../../examples/under-stairs/) has a WC, a corner for a washing machine and a wardrobe there.
 
 ### Overhangs, balconies, and double height
 

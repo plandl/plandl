@@ -1,4 +1,4 @@
-import { allSpaces, glassSpans, lineLabel, offsetRingsWithSources, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairReaches, storeyPlan, WALL_HUNG, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
+import { allSpaces, area as polygonArea, glassSpans, lineLabel, offsetRingsWithSources, openEdges, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairFloor, stairReaches, storeyPlan, WALL_HUNG, wallInStair, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
 import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedPlotEdge, ResolvedRoom, ResolvedShaft, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import { AREA_SIZE, DIMENSION_SIZE, labelBox, labelObstacles, NAME_SIZE, placeLabel, textWidth } from "./labels.js";
@@ -531,6 +531,8 @@ function walkingRoute(plan: ResolvedPlan, stair: ResolvedRoom, path: Point[], go
   const middle = (opening: ResolvedOpening): Point => ({ x: (opening.start.x + opening.end.x) / 2, y: (opening.start.y + opening.end.y) / 2 });
   const doorways = plan.openings
     .filter((opening) => opening.type !== "WINDOW")
+    // Not a door from the floor inside the stair into a room under it.
+    .filter((opening) => !openingHostWalls(plan, opening).some((wall) => wallInStair(stair, wall)))
     .filter((opening) => opening.component === stair.name || openingHostWalls(plan, opening).some((wall) => wall.rooms.includes(stair.name)))
     .map(middle)
     .filter((point) => stairReaches(stair, point, target));
@@ -556,18 +558,63 @@ function walkingRoute(plan: ResolvedPlan, stair: ResolvedRoom, path: Point[], go
   return [door, elbow, ...route];
 }
 
+/** The lines of a stair's higher flights over a room that takes the floor under them: overhead, so dashed and pale. */
+const FLIGHT_OVERHEAD = 'stroke="#a0aec0" stroke-width="12" stroke-dasharray="60 50"';
+
+/** A line split where it runs over some boxes: the stretches outside them all, and those inside one. */
+function splitByBoxes(a: Point, b: Point, boxes: readonly Bounds[]): { outside: Array<[Point, Point]>; inside: Array<[Point, Point]> } {
+  const at = (t: number): Point => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  const spans = boxes.flatMap(({ minX, maxX, minY, maxY }) => {
+    let [from, to] = [0, 1];
+    for (const [start, delta, low, high] of [[a.x, b.x - a.x, minX, maxX], [a.y, b.y - a.y, minY, maxY]] as const) {
+      if (Math.abs(delta) < 1e-9) {
+        if (start <= low || start >= high) return [];
+        continue;
+      }
+      const [enter, leave] = [(low - start) / delta, (high - start) / delta].sort((p, q) => p - q) as [number, number];
+      [from, to] = [Math.max(from, enter), Math.min(to, leave)];
+    }
+    return to - from > 1e-9 ? [[from, to] as [number, number]] : [];
+  }).sort((p, q) => p[0] - q[0]);
+  const outside: Array<[Point, Point]> = [];
+  let done = 0;
+  for (const [from, to] of [...spans, [1, 1] as [number, number]]) {
+    if (from - done > 1e-9) outside.push([at(done), at(from)]);
+    done = Math.max(done, to);
+  }
+  return { outside, inside: spans.map(([from, to]) => [at(from), at(to)]) };
+}
+
 /** Tread lines, the walking line with its arrow, and UP or DN, for one part of a stair. */
 function stairSymbol(plan: ResolvedPlan, stair: ResolvedRoom, inset: number, frame: Frame, labelSize: number): string {
   const flight = stair.stair!;
   const drawing = stairDrawing(stair, inset);
   const output = ['<g class="plandl-stair">'];
-  for (const [a, b] of drawing.treads) output.push(line(a, b, frame, 'stroke="#4a5568" stroke-width="14"'));
-  for (const [a, b] of drawing.edges) output.push(line(a, b, frame, 'stroke="#4a5568" stroke-width="22"'));
-  const route = walkingRoute(plan, stair, drawing.path, drawing.going);
+  // Over a room that takes the floor under it the stair is overhead, out to the faces of the walls round that room: its
+  // own lines stop there, and stairOverhead draws the rest under the room's furniture.
+  const taken = takenBoxes(stair, inset);
+  const draw = (lines: ReadonlyArray<[Point, Point]>, style: string): void => {
+    for (const [a, b] of lines) for (const [from, to] of taken.length > 0 ? splitByBoxes(a, b, taken).outside : [[a, b] as const]) output.push(line(from, to, frame, style));
+  };
+  draw(drawing.treads, 'stroke="#4a5568" stroke-width="14"');
+  draw(drawing.edges, 'stroke="#4a5568" stroke-width="22"');
+  let route = walkingRoute(plan, stair, drawing.path, drawing.going);
+  const whole = [...route];
+  // The walking line ends, with its arrow, at the wall the flight climbs over.
+  for (let leg = 0; taken.length > 0 && leg + 1 < route.length; leg += 1) {
+    const [clear] = splitByBoxes(route[leg]!, route[leg + 1]!, taken).outside;
+    const end = clear && Math.hypot(clear[0].x - route[leg]!.x, clear[0].y - route[leg]!.y) < 1 ? clear[1] : route[leg]!;
+    if (Math.hypot(end.x - route[leg + 1]!.x, end.y - route[leg + 1]!.y) < 1) continue;
+    // A little short of the wall, but not back past where this leg starts.
+    const length = Math.hypot(end.x - route[leg]!.x, end.y - route[leg]!.y);
+    const share = Math.max(0, length - 80) / (length || 1);
+    route.splice(leg + 1, route.length, ...(length > 1 ? [{ x: route[leg]!.x + (end.x - route[leg]!.x) * share, y: route[leg]!.y + (end.y - route[leg]!.y) * share }] : []));
+  }
   const across = Math.min(flight.width, stair.bounds.maxX - stair.bounds.minX, stair.bounds.maxY - stair.bounds.minY);
   const head = Math.min(drawing.going * 0.9, across * 0.25);
   const arrow = 'stroke="#2d3748" stroke-width="22" fill="none" stroke-linecap="round" stroke-linejoin="round"';
   output.push(`<polyline points="${pointsAttribute(route, frame)}" ${arrow}/>`);
+  if (route.length < 2) route = whole;
   const tip = route[route.length - 1]!;
   const before = route[route.length - 2]!;
   const span = Math.hypot(tip.x - before.x, tip.y - before.y) || 1;
@@ -592,6 +639,20 @@ function stairSymbol(plan: ResolvedPlan, stair: ResolvedRoom, inset: number, fra
   output.push(text(labelAt, frame, flight.part === "BOTTOM" ? "UP" : "DN", labelSize, 600, labelSize * 0.35));
   output.push("</g>");
   return output.join("");
+}
+
+/** What rooms take under a stair, out to the far faces of the walls round it. */
+function takenBoxes(stair: ResolvedRoom, inset: number): Bounds[] {
+  return (stair.under ?? []).map(({ bounds: { minX, maxX, minY, maxY } }) => ({ minX: minX - inset, maxX: maxX + inset, minY: minY - inset, maxY: maxY + inset }));
+}
+
+/** The treads of a stair's higher flights that pass over a room, between the faces of its walls, and their edge where the room runs on out from under them. */
+function stairOverhead(plan: ResolvedPlan, stair: ResolvedRoom, inset: number, frame: Frame): string {
+  if (!stair.under) return "";
+  const boxes = stair.under.map(({ bounds: { minX, maxX, minY, maxY } }) => ({ minX: minX + inset, maxX: maxX - inset, minY: minY + inset, maxY: maxY - inset }));
+  const { treads } = stairDrawing(stair, inset);
+  const edges = openEdges(plan, stair).map(({ start, end }) => [start, end] as const);
+  return `<g class="plandl-stair-overhead">${[...treads.flatMap(([a, b]) => splitByBoxes(a, b, boxes).inside), ...edges].map(([a, b]) => line(a, b, frame, FLIGHT_OVERHEAD)).join("")}</g>`;
 }
 
 /** The two diagonals drawn across an opening in the floor. */
@@ -1216,6 +1277,7 @@ function drawPart(
     if (room.type === "VOID") output.push(voidSymbol(room, inset, frame));
   }
   if (options.sunlight) output.push(sunlightOverlay(plan, options.sunlight, frame));
+  for (const stair of plan.stairs) if (stair.under) output.push(stairOverhead(plan, stair, inset, frame));
   // A basement window's well, outside its wall: the pit, and its retaining walls round it.
   const wells = plan.openings.filter((opening) => opening.well);
   if (wells.length > 0) {
@@ -1323,7 +1385,7 @@ function drawPart(
   // Sinks and cooktops over the worktops that hold them, then hooks, wall cabinets and hoods on the wall over the pieces beneath them, and trees last: their crowns spread overhead.
   const overhead = (item: ResolvedFurniture): number => item.type === "TREE" ? 2 : WALL_HUNG.includes(item.type) || item.type === "HOOKS" ? 1 : item.setInto ? 0.5 : 0;
   for (const furniture of [...plan.furniture].sort((a, b) => overhead(a) - overhead(b))) {
-    output.push(renderFurniture(furniture, frame));
+    output.push(renderFurniture(furniture, frame, plan));
   }
   if (options.grid) output.push(plan.plot ? plotDimensions(plan.plot, frame, planBounds, gridStyle, options.units ?? "metric") : gridOverlay(plan, frame, planBounds, gridStyle, options.units ?? "metric"));
 
@@ -1337,6 +1399,16 @@ function drawPart(
     let weight = 0;
     const center = { x: 0, y: 0 };
     for (const member of members) {
+      if (member.under) {
+        // A stair with a room under it: the floor it keeps.
+        for (const piece of stairFloor(member)) {
+          const area = polygonArea(piece);
+          center.x += piece.reduce((sum, point) => sum + point.x, 0) / piece.length * area;
+          center.y += piece.reduce((sum, point) => sum + point.y, 0) / piece.length * area;
+          weight += area;
+        }
+        continue;
+      }
       // A half room weighs half its rectangle, at the triangle's centroid.
       const outline = member.half ? spaceOutline(member) : undefined;
       const area = (member.bounds.maxX - member.bounds.minX) * (member.bounds.maxY - member.bounds.minY) / (outline ? 2 : 1);
@@ -1351,7 +1423,7 @@ function drawPart(
     // A space's LABEL is drawn in place of its NAME; a merged member's is not drawn, only its compound's.
     // A stairwell and a void are holes in this floor: they have no floor area of their own here.
     const note = room.type === "VOID" ? "open below" : room.stair?.part === "TOP" ? undefined : formatArea(room.area, options.units ?? "metric");
-    const shapes = members.map((member) => spaceOutline(member));
+    const shapes = members.flatMap((member) => member.under ? stairFloor(member) : [spaceOutline(member)]);
     const label = placeLabel({ value: room.label ?? room.name, note, centre: center, members, shapes, inset, walls, obstacles, nameSize: fullName, areaSize: fullArea });
     const { at, lines, nameSize, areaSize } = label;
     const lineHeight = nameSize * 1.15;

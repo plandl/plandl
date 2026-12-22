@@ -1,11 +1,20 @@
 import { cornerFireplace, HEARTH_DEPTH, HEARTH_SIDE, bathGeometry, benchTierLayout, bidetFrame, bidetGeometry, cooktopGlass, cooktopZones, islandStools, sinkBowl, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType, vanityMirror, pottedPlantType, tableFlowers } from "@plandl/core/internal";
-import type { BushType, FurnitureFace, PottedPlantType, ResolvedFurniture, TableShape, TreeType } from "@plandl/core/internal";
+import type { BushType, FurnitureFace, Point, PottedPlantType, ResolvedFurniture, ResolvedPlan, RoomType, TableShape, TreeType } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
 
 const OUTLINE = 'fill="white" stroke="#2d3748" stroke-width="26" stroke-linejoin="round"';
 const DETAIL = 'fill="none" stroke="#2d3748" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"';
 const FILLED_DETAIL = 'fill="#e2e8f0" stroke="#2d3748" stroke-width="20" stroke-linejoin="round"';
+
+const LIGHT = 'fill="white" stroke="#2d3748" stroke-width="20" stroke-linejoin="round"';
+/** An outline alone, over a fill drawn before it, or along one edge. */
+const EDGE = 'fill="none" stroke="#2d3748" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"';
+/** The finest lines: a burner's inner ring. */
+const FINE = 'fill="none" stroke="#2d3748" stroke-width="13"';
+const SOLID = 'fill="#2d3748" stroke="none"';
+/** How deep the panel along the front of an oven, a washer or a dishwasher is drawn. */
+const APPLIANCE_PANEL = 90;
 
 function format(value: number): string {
   return Number(value.toFixed(2)).toString();
@@ -27,15 +36,20 @@ function path(data: string, attributes = DETAIL): string {
   return `<path d="${data}" ${attributes}/>`;
 }
 
-function bed(width: number, height: number): string {
+/** A bed, its head at the wall: the headboard, one pillow or two, and the duvet with its top turned down. */
+function bed(width: number, depth: number): string {
+  const head = Math.min(70, depth * 0.04);
+  const deep = Math.min(420, depth * 0.2);
+  const pillows = width < 1200 ? 1 : 2;
+  const gap = pillows === 1 ? width * 0.13 : width * 0.055;
+  const wide = (width - gap * (pillows + 1)) / pillows;
+  const duvet = head + deep + depth * 0.09;
   return [
-    rect(0, 0, width, height, OUTLINE, Math.min(width, height) * 0.04),
-    rect(0, 0, width, height * 0.05, FILLED_DETAIL),
-    rect(width * 0.1, height * 0.09, width * 0.35, height * 0.17, FILLED_DETAIL, height * 0.04),
-    rect(width * 0.55, height * 0.09, width * 0.35, height * 0.17, FILLED_DETAIL, height * 0.04),
-    line(0, height * 0.36, width, height * 0.36),
-    path(`M 0 ${format(height * 0.42)} L ${format(width * 0.48)} ${format(height * 0.7)} L ${format(width)} ${format(height * 0.42)}`),
-    line(width * 0.48, height * 0.7, width * 0.48, height)
+    rect(0, 0, width, depth, OUTLINE, 50),
+    rect(0, 0, width, head, FILLED_DETAIL, 30),
+    ...Array.from({ length: pillows }, (_, index) => rect(gap + index * (wide + gap), head + depth * 0.035, wide, deep, FILLED_DETAIL, 70)),
+    rect(0, duvet, width, depth * 0.075, FILLED_DETAIL),
+    rect(0, 0, width, depth, EDGE, 50)
   ].join("");
 }
 
@@ -79,12 +93,30 @@ function cot(width: number, depth: number): string {
   return width >= depth ? shapes.join("") : `<g transform="matrix(0 1 1 0 0 0)">${shapes.join("")}</g>`;
 }
 
-/** Divides a seat running from `from` to `to` (along x or y) into cushions about 700mm long. */
-function cushionLines(from: number, to: number, line: (at: number) => string): string[] {
-  const count = Math.max(1, Math.round((to - from) / 700));
-  const lines: string[] = [];
-  for (let index = 1; index < count; index += 1) lines.push(line(from + (to - from) * index / count));
-  return lines;
+/** A sofa's or an armchair's back and arms, round its white cushions. */
+const SOFA_BODY = `fill="#e2e8f0" stroke="#2d3748" stroke-width="26" stroke-linejoin="round"`;
+
+/** The seat cushions of a sofa in the box (x0, y0) to (x1, y1), side by side along x or along y, each about 700mm. */
+function cushions(x0: number, y0: number, x1: number, y1: number, along: "x" | "y", count?: number): string[] {
+  const run = along === "x" ? x1 - x0 : y1 - y0;
+  const seats = count ?? Math.max(1, Math.round(run / 700));
+  return Array.from({ length: seats }, (_, index) => along === "x"
+    ? rect(x0 + run * index / seats, y0, run / seats, y1 - y0, LIGHT, 60)
+    : rect(x0, y0 + run * index / seats, x1 - x0, run / seats, LIGHT, 60));
+}
+
+/** A closed outline through right-angled or slanted corners, each rounded by its own radius. */
+function rounded(corners: ReadonlyArray<readonly [number, number, number?]>, attributes = OUTLINE): string {
+  const parts = corners.map(([x, y, radius = 0], index) => {
+    const [px, py] = corners[(index + corners.length - 1) % corners.length]!;
+    const [nx, ny] = corners[(index + 1) % corners.length]!;
+    const [before, after] = [Math.hypot(px - x, py - y), Math.hypot(nx - x, ny - y)];
+    const r = Math.min(radius, before / 2, after / 2);
+    if (r === 0) return `${format(x)} ${format(y)}`;
+    const from = `${format(x + (px - x) * r / before)} ${format(y + (py - y) * r / before)}`;
+    return `${from} Q ${format(x)} ${format(y)} ${format(x + (nx - x) * r / after)} ${format(y + (ny - y) * r / after)}`;
+  });
+  return path(`M ${parts.join(" L ")} Z`, attributes);
 }
 
 /**
@@ -93,37 +125,26 @@ function cushionLines(from: number, to: number, line: (at: number) => string): s
  * side and an arm across its end; a chaise has a low arm along its outside and an open foot.
  */
 function shapedSofa(width: number, depth: number, shape: "CORNER" | "CHAISE", reach: number): string {
-  const back = depth * 0.2;
-  const arm = depth * 0.2;
+  const back = depth * 0.22;
+  const arm = depth * 0.17;
   const inner = width - depth;
-  const shapes = [
-    path(`M 0 0 H ${format(width)} V ${format(reach)} H ${format(inner)} V ${format(depth)} H 0 Z`, OUTLINE),
-    rect(0, 0, width, back, FILLED_DETAIL, back * 0.25),
-    rect(0, depth * 0.15, arm, depth * 0.85, FILLED_DETAIL, arm * 0.2),
-    ...cushionLines(arm, inner, (x) => line(x, back, x, depth)),
-    line(inner, back, inner, depth)
-  ];
+  const round = 110;
+  const outline = rounded([[0, 0, round], [width, 0, round], [width, reach, round], [inner, reach, 60], [inner, depth, 40], [0, depth, round]], SOFA_BODY);
   if (shape === "CORNER") {
-    shapes.push(rect(width - back, 0, back, reach, FILLED_DETAIL, back * 0.25));
-    shapes.push(rect(inner, reach - arm, depth, arm, FILLED_DETAIL, arm * 0.2));
-    shapes.push(line(inner, depth, width - back, depth));
-    shapes.push(...cushionLines(depth, reach - arm, (y) => line(inner, y, width - back, y)));
-  } else {
-    const low = arm * 0.6;
-    shapes.push(rect(width - low, depth * 0.15, low, reach - depth * 0.15, FILLED_DETAIL, low * 0.3));
-    shapes.push(line(inner + depth * 0.1, reach - depth * 0.12, width - low - depth * 0.1, reach - depth * 0.12));
+    return [
+      outline,
+      ...cushions(arm, back, inner, depth, "x"),
+      rect(inner, back, depth - back, depth - back, LIGHT, 60),
+      ...cushions(inner, depth, width - back, reach - arm, "y")
+    ].join("");
   }
-  return shapes.join("");
+  return [outline, ...cushions(arm, back, inner, depth, "x"), rect(inner, back, depth - arm * 0.6, reach - back, LIGHT, 60)].join("");
 }
 
 function armchair(width: number, depth: number): string {
-  return [
-    rect(0, 0, width, depth, OUTLINE, depth * 0.1),
-    rect(0, 0, width, depth * 0.25, FILLED_DETAIL, depth * 0.06),
-    rect(0, depth * 0.15, width * 0.18, depth * 0.85, FILLED_DETAIL, depth * 0.05),
-    rect(width * 0.82, depth * 0.15, width * 0.18, depth * 0.85, FILLED_DETAIL, depth * 0.05),
-    line(width * 0.18, depth * 0.85, width * 0.82, depth * 0.85)
-  ].join("");
+  const arm = width * 0.17;
+  const back = depth * 0.24;
+  return rect(0, 0, width, depth, SOFA_BODY, Math.min(width, depth) * 0.2) + rect(arm, back, width - 2 * arm, depth - back, LIGHT, 80);
 }
 
 /** A sun lounger, head against the wall: a raised backrest, then slats down to the foot. */
@@ -174,34 +195,44 @@ function car(width: number, length: number): string {
   ].join("");
 }
 
-function sofa(width: number, height: number): string {
-  const shapes = [
-    rect(0, 0, width, height, OUTLINE, height * 0.08),
-    rect(0, 0, width, height * 0.2, FILLED_DETAIL, height * 0.05),
-    rect(0, height * 0.15, width * 0.1, height * 0.85, FILLED_DETAIL, height * 0.04),
-    rect(width * 0.9, height * 0.15, width * 0.1, height * 0.85, FILLED_DETAIL, height * 0.04)
-  ];
-  const cushions = width > 2200 ? 3 : 2;
-  for (let index = 1; index < cushions; index += 1) {
-    shapes.push(line(width * 0.1 + width * 0.8 * index / cushions, height * 0.22, width * 0.1 + width * 0.8 * index / cushions, height * 0.9));
-  }
-  shapes.push(line(width * 0.1, height * 0.82, width * 0.9, height * 0.82));
-  return shapes.join("");
+function sofa(width: number, depth: number): string {
+  const arm = Math.min(170, width * 0.1);
+  return [
+    rect(0, 0, width, depth, SOFA_BODY, Math.min(110, depth * 0.14)),
+    ...cushions(arm, depth * 0.24, width - arm, depth, "x", width > 2200 ? 3 : 2)
+  ].join("");
 }
 
 /** Real chair size in millimetres, and how far a chair tucks under the tabletop. */
 const CHAIR = 450;
 const CHAIR_TUCK = 100;
 
-/** A chair with its backrest on the side away from the table. (x, y) is its top-left corner. */
+/** A dining chair with its backrest on the side away from the table. (x, y) is its top-left corner. */
 function chairSymbol(x: number, y: number, back: "top" | "bottom" | "left" | "right"): string {
-  const shapes = [rect(x, y, CHAIR, CHAIR, OUTLINE, CHAIR * 0.12)];
-  const inset = CHAIR * 0.16;
-  if (back === "top") shapes.push(line(x + inset, y + inset, x + CHAIR - inset, y + inset));
-  if (back === "bottom") shapes.push(line(x + inset, y + CHAIR - inset, x + CHAIR - inset, y + CHAIR - inset));
-  if (back === "left") shapes.push(line(x + inset, y + inset, x + inset, y + CHAIR - inset));
-  if (back === "right") shapes.push(line(x + CHAIR - inset, y + inset, x + CHAIR - inset, y + CHAIR - inset));
-  return shapes.join("");
+  const rail = 70;
+  const side = 20;
+  if (back === "top" || back === "bottom") {
+    return rect(x + side, back === "top" ? y + side : y, CHAIR - 2 * side, CHAIR - side, OUTLINE, 90)
+      + rect(x, back === "top" ? y : y + CHAIR - rail, CHAIR, rail, FILLED_DETAIL, rail / 2);
+  }
+  return rect(back === "left" ? x + side : x, y + side, CHAIR - side, CHAIR - 2 * side, OUTLINE, 90)
+    + rect(back === "left" ? x : x + CHAIR - rail, y, rail, CHAIR, FILLED_DETAIL, rail / 2);
+}
+
+/** A desk chair with its arms is larger than a dining chair, and rolls a little further under the desk. */
+const DESK_CHAIR = 540;
+const DESK_CHAIR_TUCK = 130;
+
+/** A desk chair: a round seat between two arms, and a curved back away from the desk. (x, y) is its top-left corner. */
+function deskChair(x: number, y: number): string {
+  const at = (a: number, d: number): string => `${format(x + a)} ${format(y + d)}`;
+  const arm = 78;
+  return [
+    rect(x + arm, y, DESK_CHAIR - 2 * arm, 480, OUTLINE, 144),
+    rect(x, y + 156, arm, 252, FILLED_DETAIL, 38),
+    rect(x + DESK_CHAIR - arm, y + 156, arm, 252, FILLED_DETAIL, 38),
+    path(`M ${at(66, 420)} C ${at(126, 580)} ${at(414, 580)} ${at(474, 420)} L ${at(426, 390)} C ${at(378, 486)} ${at(162, 486)} ${at(114, 390)} Z`, FILLED_DETAIL)
+  ].join("");
 }
 
 /**
@@ -269,13 +300,9 @@ function island(furniture: ResolvedFurniture): string {
   ].join("");
 }
 
-/** WIDTH x DEPTH is the desktop; one real-size chair sits in front of it, tucked slightly under. */
+/** WIDTH x DEPTH is the desktop; one real-size desk chair sits in front of it, tucked slightly under. */
 function desk(width: number, depth: number): string {
-  return [
-    chairSymbol(width / 2 - CHAIR / 2, depth - CHAIR_TUCK, "bottom"),
-    rect(0, 0, width, depth, FILLED_DETAIL, Math.min(width, depth) * 0.03),
-    line(width * 0.1, depth * 0.25, width * 0.9, depth * 0.25)
-  ].join("");
+  return deskChair(width / 2 - DESK_CHAIR / 2, depth - DESK_CHAIR_TUCK) + rect(0, 0, width, depth, FILLED_DETAIL, 20);
 }
 
 /**
@@ -291,21 +318,109 @@ function vanityDesk(width: number, depth: number): string {
   ].join("");
 }
 
-function sink(width: number, height: number): string {
+/** Where the pieces of one worktop touch this one: stretches of each of its sides, in its own frame. */
+type Joins = Readonly<Record<"BACK" | "FRONT" | "START" | "END", ReadonlyArray<readonly [number, number]>>> & {
+  /** The ends whose neighbour's front lies in line with this one's, so their doors meet there; not at the inside corner of an L. */
+  flush: ReadonlyArray<"START" | "END">;
+};
+
+/** Units under one worktop, drawn as one counter where they touch: no line between them but their doors. */
+const COUNTER: readonly ResolvedFurniture["type"][] = ["CABINET", "SINK", "COOKTOP", "OVEN", "DISHWASHER", "WASHER"];
+
+/** The stretches of a piece's sides that other units of its worktop stand against. A turned unit joins ones turned with it. */
+function counterJoins(item: ResolvedFurniture, furniture: readonly ResolvedFurniture[]): Joins {
+  const sides: Record<"BACK" | "FRONT" | "START" | "END", Array<readonly [number, number]>> = { BACK: [], FRONT: [], START: [], END: [] };
+  const flush: Array<"START" | "END"> = [];
+  const joins = { ...sides, flush };
+  if (!COUNTER.includes(item.type) || item.setInto) return joins;
+  const [origin, end, , last] = item.footprint as [Point, Point, Point, Point];
+  const along = { x: (end.x - origin.x) / item.width, y: (end.y - origin.y) / item.width };
+  const inward = { x: (last.x - origin.x) / item.depth, y: (last.y - origin.y) / item.depth };
+  const near = (a: number, b: number): boolean => Math.abs(a - b) <= 1;
+  for (const other of furniture) {
+    if (other === item || other.setInto || !COUNTER.includes(other.type)) continue;
+    const local = other.footprint.map(({ x, y }) => ({
+      a: (x - origin.x) * along.x + (y - origin.y) * along.y,
+      d: (x - origin.x) * inward.x + (y - origin.y) * inward.y
+    }));
+    const [as, ds] = [local.map(({ a }) => a), local.map(({ d }) => d)];
+    const [a0, a1, d0, d1] = [Math.min(...as), Math.max(...as), Math.min(...ds), Math.max(...ds)];
+    if (!local.every(({ a, d }) => (near(a, a0) || near(a, a1)) && (near(d, d0) || near(d, d1)))) continue;
+    const across = [Math.max(0, d0), Math.min(item.depth, d1)] as const;
+    const wide = [Math.max(0, a0), Math.min(item.width, a1)] as const;
+    if (across[1] - across[0] > 1) {
+      for (const [end, touches] of [["START", near(a1, 0)], ["END", near(a0, item.width)]] as const) {
+        if (!touches) continue;
+        joins[end].push(across);
+        if (near(d1, item.depth)) flush.push(end);
+      }
+    }
+    if (wide[1] - wide[0] > 1) {
+      if (near(d1, 0)) joins.BACK.push(wide);
+      if (near(d0, item.depth)) joins.FRONT.push(wide);
+    }
+  }
+  return joins;
+}
+
+/** A unit's top: its fill, and its outline but where the worktop runs on into the next unit. */
+function worktop(width: number, depth: number, joins: Joins): string {
+  if ([joins.BACK, joins.FRONT, joins.START, joins.END].every((side) => side.length === 0)) return rect(0, 0, width, depth);
+  const open = (length: number, taken: ReadonlyArray<readonly [number, number]>): Array<[number, number]> => {
+    const free: Array<[number, number]> = [];
+    let at = 0;
+    for (const [low, high] of [...taken].sort((a, b) => a[0] - b[0])) {
+      if (low - at > 1) free.push([at, low]);
+      at = Math.max(at, high);
+    }
+    if (length - at > 1) free.push([at, length]);
+    return free;
+  };
+  const edges = [
+    ...open(width, joins.BACK).map(([from, to]) => line(from, 0, to, 0, EDGE)),
+    ...open(width, joins.FRONT).map(([from, to]) => line(from, depth, to, depth, EDGE)),
+    ...open(depth, joins.START).map(([from, to]) => line(0, from, 0, to, EDGE)),
+    ...open(depth, joins.END).map(([from, to]) => line(width, from, width, to, EDGE))
+  ];
+  return rect(0, 0, width, depth, 'fill="white" stroke="none"') + edges.join("");
+}
+
+/** The front of a machine under a worktop: a thin line at each side where the top runs on, and its panel along the front. */
+function appliance(width: number, depth: number, joins: Joins): string {
+  const panel = depth - APPLIANCE_PANEL;
+  const seams = [...(joins.START.length ? [line(0, 0, 0, depth)] : []), ...(joins.END.length ? [line(width, 0, width, depth)] : [])];
+  return [worktop(width, depth, joins), ...seams, line(0, panel, width, panel)].join("");
+}
+
+/** A mixer tap over a bowl: its body on the ledge behind, its spout reaching over. */
+function tap(x: number, from: number, to: number): string {
+  return line(x, from, x, to, EDGE) + ellipse(x, from, 24, 24, SOLID);
+}
+
+/** A bathroom basin on its top: a bowl with round ends, its drain and tap. */
+function basin(width: number, depth: number): string {
+  const wide = Math.min(width * 0.74, 640);
+  const [top, deep] = [depth * 0.27, depth * 0.58];
   return [
-    rect(0, 0, width, height, OUTLINE, Math.min(width, height) * 0.05),
-    ellipse(width * 0.5, height * 0.58, width * 0.32, height * 0.26, FILLED_DETAIL),
-    ellipse(width * 0.5, height * 0.16, width * 0.05, height * 0.05),
-    path(`M ${format(width * 0.5)} ${format(height * 0.18)} v ${format(height * 0.12)}`)
+    rect((width - wide) / 2, top, wide, deep, FILLED_DETAIL, deep * 0.42),
+    ellipse(width / 2, top + deep * 0.55, 20, 20),
+    tap(width / 2, depth * 0.13, top + deep * 0.22)
   ].join("");
 }
 
-function toilet(width: number, height: number): string {
+/** A toilet, its cistern against the wall: the bowl, straight at the hinge and round at the front, and the seat in it. */
+function toilet(width: number, depth: number): string {
+  const middle = width / 2;
+  const egg = (half: number, from: number, to: number, attributes: string): string => {
+    const at = (a: number, share: number): string => `${format(middle + half * a)} ${format(from + (to - from) * share)}`;
+    return path(`M ${at(-0.62, 0)} L ${at(0.62, 0)} C ${at(0.86, 0.1)} ${at(1, 0.28)} ${at(1, 0.48)} C ${at(1, 0.8)} ${at(0.6, 1)} ${at(0, 1)} C ${at(-0.6, 1)} ${at(-1, 0.8)} ${at(-1, 0.48)} C ${at(-1, 0.28)} ${at(-0.86, 0.1)} ${at(-0.62, 0)} Z`, attributes);
+  };
+  const cistern = depth * 0.25;
   return [
-    rect(width * 0.15, 0, width * 0.7, height * 0.25, FILLED_DETAIL, width * 0.05),
-    ellipse(width * 0.5, height * 0.6, width * 0.38, height * 0.36, OUTLINE),
-    ellipse(width * 0.5, height * 0.62, width * 0.24, height * 0.23),
-    ellipse(width * 0.5, height * 0.12, width * 0.04, height * 0.025)
+    egg(width * 0.38, cistern - 10, depth, OUTLINE),
+    egg(width * 0.25, depth * 0.38, depth * 0.91, LIGHT),
+    rect(width * 0.1, 0, width * 0.8, cistern, FILLED_DETAIL, 40),
+    line(middle - width * 0.07, cistern / 2, middle + width * 0.07, cistern / 2)
   ].join("");
 }
 
@@ -364,13 +479,20 @@ function boxedBidet(width: number, depth: number): string {
   return rect(frame.a0, 0, frame.a1 - frame.a0, frame.depth) + `<g transform="translate(0 ${format(frame.depth)})">${bidet(width, depth - frame.depth)}</g>`;
 }
 
-function bath(width: number, height: number): string {
-  const radius = Math.min(width, height) * 0.15;
-  return [
-    rect(0, 0, width, height, OUTLINE, radius),
-    rect(width * 0.1, height * 0.1, width * 0.8, height * 0.8, FILLED_DETAIL, radius),
-    ellipse(width * 0.5, height * 0.82, width * 0.04, height * 0.025)
+/** A bath along its wall: the rim, the bowl, sloped and rounder at the end to lie back against, and the tap and drain at the other. */
+function bath(width: number, depth: number): string {
+  const [long, short] = [Math.max(width, depth), Math.min(width, depth)];
+  const rim = Math.min(80, short * 0.11);
+  const [far, middle] = [long - rim, short / 2];
+  const lean = (short - 2 * rim) * 0.48;
+  const body = [
+    rect(0, 0, long, short, OUTLINE, 60),
+    rounded([[rim, rim, lean], [far, rim, 130], [far, short - rim, 130], [rim, short - rim, lean]], FILLED_DETAIL),
+    ellipse(far - 150, middle, 26, 26),
+    line(long - rim / 2, middle, far - 60, middle, EDGE)
   ].join("");
+  // End-on to its wall it lies along its depth, the tap at the wall.
+  return width >= depth ? body : `<g transform="matrix(0 -1 1 0 0 ${format(depth)})">${body}</g>`;
 }
 
 /**
@@ -400,38 +522,38 @@ function cornerBath(furniture: ResolvedFurniture): string {
   return geometry.mirrored ? mirrored(width, body) : body;
 }
 
-/** A COOKTOP's glass and the rings of its zones, as set into a worktop; on its own it stands in a unit's outline. */
-function cooktop(width: number, depth: number, setIn: boolean): string {
+/** A COOKTOP's glass and the rings of its zones, let into the worktop. */
+function cooktop(width: number, depth: number): string {
   const glass = cooktopGlass(width, depth);
+  const inset = 25;
   return [
-    ...(setIn ? [] : [rect(0, 0, width, depth)]),
-    rect(glass.a0, glass.d0, glass.a1 - glass.a0, glass.d1 - glass.d0, FILLED_DETAIL, 20),
-    ...cooktopZones(width, depth).map(({ a, d, r }) => ellipse(a, d, r, r))
+    rect(glass.a0 + inset, glass.d0, glass.a1 - glass.a0 - 2 * inset, glass.d1 - glass.d0, FILLED_DETAIL, 30),
+    ...cooktopZones(width, depth).flatMap(({ a, d, r }) => [ellipse(a, d, r * 0.92, r * 0.92), ellipse(a, d, r * 0.4, r * 0.4, FINE)])
   ].join("");
 }
 
-/** A SINK set into a worktop: its bowl alone, with the drain, and the tap behind it. */
-function inlaidSink(width: number, depth: number): string {
+/** A kitchen SINK let into the worktop: its bowl, with the drain, and the tap behind it. */
+function kitchenSink(width: number, depth: number): string {
   const bowl = sinkBowl(width, depth);
   const middle = width / 2;
   return [
-    rect(bowl.a0, bowl.d0, bowl.a1 - bowl.a0, bowl.d1 - bowl.d0, FILLED_DETAIL, 50),
-    ellipse(middle, (bowl.d0 + bowl.d1) / 2, 28, 28),
-    ellipse(middle, depth * 0.16, 26, 26),
-    path(`M ${format(middle)} ${format(depth * 0.16 + 26)} V ${format(bowl.d0 + 60)}`)
+    rect(bowl.a0, bowl.d0, bowl.a1 - bowl.a0, bowl.d1 - bowl.d0, FILLED_DETAIL, 60),
+    ellipse(middle, (bowl.d0 + bowl.d1) / 2 + depth * 0.05, 26, 26),
+    tap(middle, depth * 0.15, bowl.d0 + depth * 0.14)
   ].join("");
 }
 
-/** Base units; with a sink or cooktop set into them, one plain worktop, whose insets are drawn over it. */
-function cabinet(width: number, height: number, worktop = false): string {
-  const shapes = [rect(0, 0, width, height)];
-  if (worktop) return shapes.join("");
-  const divisions = Math.max(2, Math.round(width / 600));
-  for (let index = 1; index < divisions; index += 1) {
-    shapes.push(line(width * index / divisions, 0, width * index / divisions, height));
-  }
-  shapes.push(line(0, height, width, 0));
-  return shapes.join("");
+/**
+ * Base units: a plain top, and short ticks at the front between doors about 600mm wide, also where the next unit
+ * begins. With a sink or a cooktop set into it, no ticks of its own: the insets are drawn over the plain worktop.
+ */
+function cabinet(width: number, depth: number, joins: Joins, insets: boolean): string {
+  const tick = Math.min(120, depth * 0.22);
+  const doors = Math.max(width < 700 ? 1 : 2, Math.round(width / 600));
+  const seams = insets ? [] : Array.from({ length: doors - 1 }, (_, index) => width * (index + 1) / doors);
+  if (joins.flush.includes("START")) seams.unshift(0);
+  if (joins.flush.includes("END")) seams.push(width);
+  return worktop(width, depth, joins) + seams.map((x) => line(x, depth - tick, x, depth)).join("");
 }
 
 /** Drawn dashed: a piece that hangs on the wall above the floor, as plans draw wall units and a hood over the counter. */
@@ -477,14 +599,20 @@ function mirror(width: number, depth: number, tall: boolean): string {
   return shapes.join("");
 }
 
-function oven(width: number, height: number): string {
-  return [
-    rect(0, 0, width, height),
-    rect(width * 0.12, height * 0.3, width * 0.76, height * 0.58, FILLED_DETAIL, height * 0.03),
-    line(width * 0.12, height * 0.16, width * 0.88, height * 0.16),
-    ellipse(width * 0.25, height * 0.12, width * 0.04, height * 0.04),
-    ellipse(width * 0.75, height * 0.12, width * 0.04, height * 0.04)
-  ].join("");
+/** A cooker: its hob's four rings, and the knobs along its front. Built in under a worktop (no hob), its door dashed below. */
+function oven(width: number, depth: number, hob: boolean, joins: Joins): string {
+  const panel = depth - APPLIANCE_PANEL;
+  const knobs = Array.from({ length: 4 }, (_, index) => ellipse(width * (0.26 + 0.16 * index), depth - APPLIANCE_PANEL / 2, 18, 18));
+  const plate = { x: 40, y: 45, width: width - 80, height: panel - 80 };
+  const rings = [[0.27, 0.27, 0.8], [0.73, 0.27, 1], [0.27, 0.73, 1], [0.73, 0.73, 0.8]] as const;
+  const r = Math.min(plate.width, plate.height) * 0.2;
+  const top = hob
+    ? [rect(plate.x, plate.y, plate.width, plate.height, FILLED_DETAIL, 30), ...rings.flatMap(([x, y, size]) => [
+      ellipse(plate.x + plate.width * x, plate.y + plate.height * y, r * size, r * size),
+      ellipse(plate.x + plate.width * x, plate.y + plate.height * y, r * size * 0.4, r * size * 0.4, FINE)
+    ])]
+    : [rect(plate.x + 30, plate.y + 60, plate.width - 60, plate.height - 60, 'fill="none" stroke="#2d3748" stroke-width="16" stroke-dasharray="40 30"', 20)];
+  return [appliance(width, depth, joins), ...top, ...knobs].join("");
 }
 
 function shower(width: number, height: number): string {
@@ -552,54 +680,64 @@ function shapedShower(furniture: ResolvedFurniture): string {
   return geometry.mirrored ? mirrored(width, body.join("")) : body.join("");
 }
 
-function wardrobe(width: number, height: number): string {
-  // Hanging rail along the middle with coat hangers across it; doors face into the room (y = depth).
-  const shapes = [rect(0, 0, width, height), line(width * 0.04, height * 0.5, width * 0.96, height * 0.5)];
-  const hangers = Math.max(3, Math.round(width / 250));
-  for (let index = 1; index < hangers; index += 1) {
-    const x = width * index / hangers;
-    shapes.push(line(x - height * 0.08, height * 0.25, x + height * 0.08, height * 0.75));
+/** A wardrobe: close straight hangers across its rail, and the line of its doors along the front (y = depth). */
+function wardrobe(width: number, depth: number): string {
+  const doors = Math.min(70, depth * 0.12);
+  const middle = (depth - doors) / 2;
+  const half = depth * 0.27;
+  const [from, to] = [Math.min(60, width * 0.06), width - Math.min(60, width * 0.06)];
+  const hangers = Math.max(4, Math.round((to - from) / 85));
+  const shapes = [rect(0, 0, width, depth), line(0, depth - doors, width, depth - doors), line(from, middle, to, middle)];
+  for (let index = 0; index < hangers; index += 1) {
+    const x = from + (to - from) * (index + 0.5) / hangers;
+    shapes.push(line(x, middle - half, x, middle + half));
   }
   return shapes.join("");
 }
 
-function washer(width: number, height: number): string {
-  const size = Math.min(width, height);
+function washer(width: number, depth: number, joins: Joins): string {
+  const middle = (depth - APPLIANCE_PANEL) / 2;
+  const r = Math.min(width, depth - APPLIANCE_PANEL) * 0.36;
   return [
-    rect(0, 0, width, height, OUTLINE, size * 0.06),
-    line(0, height * 0.18, width, height * 0.18),
-    ellipse(width * 0.5, height * 0.58, size * 0.3, size * 0.3, FILLED_DETAIL),
-    ellipse(width * 0.5, height * 0.58, size * 0.18, size * 0.18)
+    appliance(width, depth, joins),
+    ellipse(width / 2, middle, r, r, FILLED_DETAIL),
+    ellipse(width / 2, middle, r * 0.68, r * 0.68),
+    ellipse(width * 0.8, depth - APPLIANCE_PANEL / 2, 18, 18)
   ].join("");
 }
 
-function dishwasher(width: number, height: number): string {
-  const shapes = [rect(0, 0, width, height), rect(width * 0.1, height * 0.12, width * 0.8, height * 0.76, FILLED_DETAIL)];
-  for (const y of [0.35, 0.5, 0.65]) shapes.push(line(width * 0.18, height * y, width * 0.82, height * y));
+/** A dishwasher: plates standing in its rack. */
+function dishwasher(width: number, depth: number, joins: Joins): string {
+  const inside = depth - APPLIANCE_PANEL;
+  const shapes = [appliance(width, depth, joins), rect(width * 0.14, inside * 0.14, width * 0.72, inside * 0.72, FILLED_DETAIL, 40)];
+  for (const x of [0.29, 0.43, 0.57, 0.71]) shapes.push(line(width * x, inside * 0.28, width * x, inside * 0.72));
+  shapes.push(line(width * 0.4, depth - APPLIANCE_PANEL / 2, width * 0.6, depth - APPLIANCE_PANEL / 2));
   return shapes.join("");
 }
 
 /** A low cabinet with doors on its front and a flat screen standing on a foot along its back (y = 0 is the wall). */
-function tvStand(width: number, height: number): string {
-  const shapes = [rect(0, 0, width, height, OUTLINE, Math.min(width, height) * 0.04)];
+function tvStand(width: number, depth: number): string {
   const doors = Math.max(2, Math.round(width / 600));
-  for (let index = 1; index < doors; index += 1) {
-    shapes.push(line(width * index / doors, height * 0.55, width * index / doors, height));
-  }
-  const panel = Math.max(30, height * 0.1);
-  shapes.push(rect(width * 0.4, height * 0.12 + panel, width * 0.2, height * 0.18, FILLED_DETAIL, height * 0.03));
-  shapes.push(rect(width * 0.1, height * 0.12, width * 0.8, panel, FILLED_DETAIL));
-  return shapes.join("");
+  const panel = Math.max(36, depth * 0.09);
+  const back = depth * 0.16;
+  return [
+    rect(0, 0, width, depth, OUTLINE, 20),
+    ...Array.from({ length: doors - 1 }, (_, index) => line(width * (index + 1) / doors, depth * 0.78, width * (index + 1) / doors, depth)),
+    path(`M ${format(width * 0.42)} ${format(back + panel)} L ${format(width * 0.39)} ${format(back + panel + depth * 0.17)} H ${format(width * 0.61)} L ${format(width * 0.58)} ${format(back + panel)} Z`, FILLED_DETAIL),
+    rect(width * 0.12, back, width * 0.76, panel, SOLID, panel / 2)
+  ].join("");
 }
 
-/** A fridge from above: its body plain against the wall (y = 0), its door a shaded strip along the front with a handle. */
-function fridge(width: number, height: number): string {
-  const door = height * 0.16;
-  return [
-    rect(0, 0, width, height),
-    rect(0, height - door, width, door, FILLED_DETAIL),
-    line(width * 0.66, height - door * 1.7, width * 0.88, height - door * 1.7)
-  ].join("");
+/** A fridge: its door along the front with a handle, and a snowflake on top. */
+function fridge(width: number, depth: number): string {
+  const door = depth - 70;
+  const [cx, cy, r] = [width / 2, door / 2, Math.min(width, door) * 0.24];
+  const arms = Array.from({ length: 6 }, (_, index) => {
+    const angle = Math.PI * index / 3 + Math.PI / 6;
+    const at = (reach: number, turn: number): string => `${format(cx + reach * Math.cos(angle + turn))} ${format(cy + reach * Math.sin(angle + turn))}`;
+    return `M ${format(cx)} ${format(cy)} L ${at(r, 0)} M ${at(r * 0.92, 0.34)} L ${at(r * 0.6, 0)} L ${at(r * 0.92, -0.34)}`;
+  });
+  return [rect(0, 0, width, depth, OUTLINE, 20), line(0, door, width, door), path(arms.join(" "))].join("");
 }
 
 /** The edge where a sauna bench's tier steps down to the next: drawn heavier than the slats. */
@@ -962,7 +1100,7 @@ function facing(furniture: ResolvedFurniture, body: string): string {
   return furniture.setInto?.facing === "BACK" ? `<g transform="matrix(-1 0 0 -1 ${format(furniture.width)} ${format(furniture.depth)})">${body}</g>` : body;
 }
 
-function symbol(furniture: ResolvedFurniture): string {
+function symbol(furniture: ResolvedFurniture, joins: Joins, room: RoomType | undefined): string {
   const { width, depth, wing } = furniture;
   switch (furniture.type) {
     case "BED": return [
@@ -983,11 +1121,14 @@ function symbol(furniture: ResolvedFurniture): string {
       const body = furniture.shape ? shapedTable(width, depth, furniture.shape, furniture.chairs ?? []) : table(width, depth, furniture.chairs);
       return furniture.flowers ? `${body}${vaseOfFlowers(width, depth)}` : body;
     }
-    case "SINK": return furniture.setInto ? facing(furniture, inlaidSink(width, depth)) : sink(width, depth);
+    case "SINK": {
+      const bowl = room === "BATHROOM" || room === "WC" ? basin(width, depth) : kitchenSink(width, depth);
+      return furniture.setInto ? facing(furniture, bowl) : worktop(width, depth, joins) + bowl;
+    }
     case "TOILET": return furniture.toiletType === "SQUAT" ? squatToilet(width, depth) : toilet(width, depth);
     case "BIDET": return furniture.boxed ? boxedBidet(width, depth) : bidet(width, depth);
     case "BATHTUB": return furniture.corner ? cornerBath(furniture) : bath(width, depth);
-    case "CABINET": return cabinet(width, depth, furniture.insets !== undefined);
+    case "CABINET": return cabinet(width, depth, joins, furniture.insets !== undefined);
     case "WALL_CABINET": return wallCabinet(width, depth);
     case "HOOD": return hood(width, depth);
     case "FRIDGE": return fridge(width, depth);
@@ -995,10 +1136,10 @@ function symbol(furniture: ResolvedFurniture): string {
     case "HOOKS": return hooks(width, depth);
     case "MIRROR": return mirror(width, depth, furniture.tall === true);
     case "SHOE_BENCH": return shoeBench(width, depth);
-    case "WASHER": return washer(width, depth);
-    case "DISHWASHER": return dishwasher(width, depth);
-    case "OVEN": return oven(width, depth);
-    case "COOKTOP": return facing(furniture, cooktop(width, depth, furniture.setInto !== undefined));
+    case "WASHER": return washer(width, depth, joins);
+    case "DISHWASHER": return dishwasher(width, depth, joins);
+    case "OVEN": return oven(width, depth, furniture.hob !== false, joins);
+    case "COOKTOP": return furniture.setInto ? facing(furniture, cooktop(width, depth)) : worktop(width, depth, joins) + cooktop(width, depth);
     case "SHOWER": return furniture.enclosure ? shapedShower(furniture) : shower(width, depth);
     case "DESK": return furniture.deskType === "VANITY" ? vanityDesk(width, depth) : desk(width, depth);
     case "CAR": return car(width, depth);
@@ -1030,10 +1171,11 @@ function transform(furniture: ResolvedFurniture, frame: Frame): string {
   return `matrix(${format(along.x)} ${format(-along.y)} ${format(inward.x)} ${format(-inward.y)} ${format(projected.x)} ${format(projected.y)})`;
 }
 
-export function renderFurniture(furniture: ResolvedFurniture, frame: Frame): string {
+/** A piece's symbol. `plan` holds the units beside it, which its worktop runs on into, and its room, whose sinks are basins in a bathroom. */
+export function renderFurniture(furniture: ResolvedFurniture, frame: Frame, plan: Pick<ResolvedPlan, "furniture" | "rooms">): string {
   const shaped = furniture.wing?.shape ?? furniture.enclosure?.shape ?? furniture.corner?.shape ?? furniture.shape ?? furniture.fireplace?.type;
   const shape = shaped ? ` data-shape="${shaped}"` : furniture.tall ? ' data-shape="TALL"' : "";
   const type = furniture.plantType ?? furniture.toiletType ?? furniture.bidetType ?? furniture.tableType ?? furniture.deskType;
   const kind = type ? ` data-type="${type}"` : "";
-  return `<g data-furniture="${furniture.type}"${shape}${kind} transform="${transform(furniture, frame)}">${symbol(furniture)}</g>`;
+  return `<g data-furniture="${furniture.type}"${shape}${kind} transform="${transform(furniture, frame)}">${symbol(furniture, counterJoins(furniture, plan.furniture), plan.rooms.find((room) => room.name === furniture.room)?.roomType)}</g>`;
 }

@@ -1,4 +1,9 @@
 import {
+  givenUp,
+  lowCeilings,
+  lowestOver,
+  openingOutline,
+  wallInStair,
   allSpaces,
   band,
   convexPieces,
@@ -53,13 +58,14 @@ import {
   VANITY_DESK,
   vanityMirror
 } from "@plandl/core/internal";
-import type { FurnitureType, Point, ResolvedColumn, ResolvedFurniture, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedShaft, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core/internal";
+import type { FurnitureType, LowCeiling, Point, ResolvedColumn, ResolvedFurniture, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedShaft, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core/internal";
 import { headlightPools } from "./car.js";
 import { chairsOf, furnitureParts, LocalFrame, mirrorGlass, PLANT_HEADROOM, vanityGlass, vanityMirrorParts } from "./furniture.js";
 import { anticlockwise, area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
 import { buildRoofs, buildTerraceRoof } from "./roof.js";
 import type { RoofMaterial, RoofOptions, RoofRegion, RoofSurface } from "./roof.js";
 import type { PlantTag } from "./season.js";
+import { fitUnder, stepPieces, wallOver, wallUnder } from "./under-stair.js";
 
 // The 3D model of a plan, as plain data: every solid is a floor polygon (plan millimetres, X right, Y up) raised
 // between two heights (Z up, 0 at the first storey's floor). It is built from the resolved plan, never from the SVG,
@@ -613,7 +619,8 @@ function occupancyOf(plan: ResolvedPlan, part: ResolvedPlan): Occupancy {
     const j1 = lookup(grid.y, space.bounds.maxY);
     if (i0 < 0 || i1 < 0 || j0 < 0 || j1 < 0) continue;
     const cells: string[] = [];
-    for (let i = i0; i < i1; i += 1) for (let j = j0; j < j1; j += 1) cells.push(`${i},${j}`);
+    // Floor a room takes under a stair is the room's.
+    for (let i = i0; i < i1; i += 1) for (let j = j0; j < j1; j += 1) if (!givenUp(space, i, j)) cells.push(`${i},${j}`);
     const lining = space.type === "ROOM" ? liningOf(space.roomType) : undefined;
     if (space.half) occupancy.halves.push({ outline: spaceOutline(space), kind: kindOf(space), cells, ...(lining ? { lining } : {}) });
     else for (const cell of cells) occupancy.cells.set(cell, kindOf(space));
@@ -1331,6 +1338,9 @@ const SOCKET_PAD = 100;
 /** How far past a plot's fence what lies beyond it is drawn, mm. */
 const BEYOND_DEPTH = 3000;
 
+/** The frame and lining over a door made low to fit under a stair, mm. */
+const DOOR_UNDER_STAIR = 60;
+
 /** Local (a, c) rectangles and wedges of a stair, in walking order, each one step up from the last. */
 function stairSteps(stair: ResolvedRoom, inset: number): { steps: Point[][]; floor: Point[] | undefined } {
   const flight = stair.stair!;
@@ -1595,9 +1605,11 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
   const festive: FestiveString[] = [];
   /** The ids of the wardrobes' leaves, whose swing is cut down to what is clear once every solid is in. */
   const swingLeaves: string[] = [];
+  /** The undersides of stairs over rooms, by storey. */
+  const lowOver = new Map<number, LowCeiling[]>();
   // Window light outside the first storey, before it is known whether a terrace or the ground is under it.
   const spills: Array<{ footprint: Point[]; storey: number; window: string; floor: number }> = [];
-  const add = (solid: Solid): void => {
+  const addSolid = (solid: Solid): void => {
     if (solid.top - solid.bottom > EPSILON && solid.footprint.length >= 3 && area(solid.footprint) > 1) {
       const clean = (list: Part[]): Part[] => list.filter((part) => part.top - part.bottom > EPSILON && part.footprint.length >= 3 && area(part.footprint) > 1)
         .map((part) => ({ ...part, footprint: tidy(part.footprint), bottom: round(part.bottom), top: round(part.top) }));
@@ -1611,6 +1623,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       });
     }
   };
+  const add = addSolid;
   const inset = plan.defaults.innerThickness / 2;
 
   // Slabs: one at each level, the floor of the storey above it and the roof of any part of the storey below that has
@@ -1697,7 +1710,8 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     for (const [from, ceiling] of [[level, false], [level - 1, true]] as const) {
       const storey = storeys[from];
       if (!storey) continue;
-      const walls = storey.part.walls.filter((wall) => wall.thickness > 0);
+      // A wall under a stair's flight ends there, below the stairwell.
+      const walls = storey.part.walls.filter((wall) => wall.thickness > 0 && !storey.part.stairs.some((stair) => stair.under && wallInStair(stair, wall)));
       [...walls.map((wall) => wallPoints(wall)), ...wallJoins(walls).map((join) => join.square)].forEach((footprint, index) => {
         add({
           id: `slab:${level}:${ceiling ? "over" : "under"}:${index}`,
@@ -1759,9 +1773,24 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
   storeys.forEach((storey, index) => {
     const L = storey.elevation;
     const top = levels[index + 1]! - SLAB_THICKNESS;
-    const heights = openingHeights(storey.height, storey.basement === true);
+    const usual = openingHeights(storey.height, storey.basement === true);
     const part = storey.part;
     const openings = part.openings;
+    // Where rooms take the floor under a stair it is over them: a door there is made as low as it has to be.
+    const ceilings = lowCeilings(part);
+    if (ceilings.length > 0) lowOver.set(index, ceilings);
+    const headsOf = (opening: ResolvedOpening): typeof usual => {
+      const over = ceilings.length > 0 ? lowestOver(ceilings, openingOutline(opening)) : undefined;
+      if (!over) return usual;
+      const head = Math.max(600, Math.floor((over.height - DOOR_UNDER_STAIR) / 10) * 10);
+      return { ...usual, door: Math.min(usual.door, head), opening: Math.min(usual.opening, head) };
+    };
+    const add = (solid: Solid): void => addSolid(ceilings.length > 0 && solid.kind === "furniture" ? fitUnder(solid, ceilings, L) : solid);
+    const flights = part.stairs.filter((stair) => stair.stair?.part === "BOTTOM").map((stair) => ({
+      stair,
+      pieces: stairSteps(stair, inset).steps.map((step, k, all) => stepPieces(stair, step, stair.stair!.rise / stair.stair!.risers * (k + 1), all[k - 1]))
+    }));
+    const overRooms = flights.filter(({ stair }) => stair.under).map(({ stair, pieces }) => ({ stair, pieces: pieces.flat() }));
 
     // A lamp for each room, under the ceiling in the middle of its largest part, reaching its far corners and a little more.
     const compounds = new Map<string, typeof part.rooms>();
@@ -1777,12 +1806,13 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       const maxY = Math.max(...rooms.map((room) => room.bounds.maxY));
       // A column in the middle of the room would swallow the lamp: it hangs beside it.
       const centre = { x: (largest.bounds.minX + largest.bounds.maxX) / 2, y: (largest.bounds.minY + largest.bounds.maxY) / 2 };
+      const lowest = lowestOver(ceilings, rectangle(centre.x - 50, centre.y - 50, centre.x + 50, centre.y + 50));
       const column = part.columns?.find(({ centre: at, width, depth }) => Math.abs(at.x - centre.x) < width / 2 + LAMP_CLEAR && Math.abs(at.y - centre.y) < depth / 2 + LAMP_CLEAR);
       if (column) centre.x = column.centre.x + column.width / 2 + LAMP_CLEAR;
       lamps.push({
         x: round(centre.x),
         y: round(centre.y),
-        z: round(top - LAMP_DROP),
+        z: round(Math.min(top, L + (lowest?.height ?? Infinity)) - LAMP_DROP),
         reach: round(Math.hypot(maxX - minX, maxY - minY) / 2 + 1500),
         storey: index,
         room: name
@@ -1806,15 +1836,17 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       const piece = (suffix: string, from: number, to: number, bottom: number, height: number): void => {
         let footprints = [wallSlice(wall, from, to)];
         for (const join of joins) footprints = footprints.flatMap((footprint) => subtractConvex(footprint, join.square));
-        footprints.forEach((footprint, part) => {
+        const cut = footprints.flatMap((footprint) => overRooms.length > 0 ? wallUnder(overRooms, footprint, height - L, inset).map((piece) => ({ ...piece, top: piece.top + L })) : [{ footprint, top: height }]);
+        cut.filter((piece) => piece.top > bottom).forEach(({ footprint, top: end }, part) => {
           // A head's underside is the plaster of the opening, not the cut.
-          add({ id: `wall:${storey.name ?? ""}:${wallIndex}${suffix}${part > 0 ? `~${part}` : ""}`, kind: "wall", material: "wall-top", sides, ...faces(sides, footprint), ...lining(footprint), ...(bottom > L ? { under: "inner-wall" as Material } : {}), storey: index, footprint, bottom, top: height });
+          add({ id: `wall:${storey.name ?? ""}:${wallIndex}${suffix}${part > 0 ? `~${part}` : ""}`, kind: "wall", material: end < height ? "inner-wall" : "wall-top", sides, ...faces(sides, footprint), ...lining(footprint), ...(bottom > L ? { under: "inner-wall" as Material } : {}), storey: index, footprint, bottom, top: end });
         });
       };
       // A door set into a window is cut through by it: the window's head is over it, and no wall stands under it.
       for (const [cut, { from, to, opening }] of openingsIn(wall, openings.filter((candidate) => candidate.inWindow === undefined)).entries()) {
         if (from > cursor + EPSILON) piece(`:${cut}`, cursor, from, L, top);
         if (opening.type === "WINDOW" && !opening.tall) {
+          const heights = headsOf(opening);
           if (opening.doors) {
             glassSpans(opening).forEach((span, k) => {
               const [low, high] = spanAlong(wall, stretch(opening, span))!;
@@ -1822,6 +1854,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
             });
           } else piece(`:${cut}:sill`, from, to, L, L + heights.sill);
         }
+        const heights = headsOf(opening);
         const head = opening.type === "WINDOW" ? windowGlass(opening, heights).head : opening.type === "DOOR" ? heights.door : heights.opening;
         piece(`:${cut}:head`, from, to, L + head, top);
         cursor = Math.max(cursor, to);
@@ -1830,7 +1863,11 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     });
     joins.forEach((join, joinIndex) => {
       const sides: Material = join.outer ? "outer-wall" : "inner-wall";
-      add({ id: `wall:${storey.name ?? ""}:join:${joinIndex}`, kind: "wall", material: "wall-top", sides, ...faces(sides, join.square), ...lining(join.square), storey: index, footprint: join.square, bottom: L, top });
+      const pieces = overRooms.length > 0 ? wallUnder(overRooms, join.square, top - L, inset) : [{ footprint: join.square, top: top - L }];
+      pieces.forEach((piece, k) => {
+        const { footprint } = piece;
+        add({ id: `wall:${storey.name ?? ""}:join:${joinIndex}${k > 0 ? `~${k}` : ""}`, kind: "wall", material: L + piece.top < top ? "inner-wall" : "wall-top", sides, ...faces(sides, footprint), ...lining(footprint), storey: index, footprint, bottom: L, top: L + piece.top });
+      });
     });
 
     // Columns, floor to ceiling. Only what stands clear of the walls is drawn, so a column in a wall shows no seam.
@@ -1870,6 +1907,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     // Windows as glass in the middle of the wall; doors closed, their leaf between two jambs.
     for (const opening of openings) {
       if (opening.inferred) continue;
+      const heights = headsOf(opening);
       const frame = openingFrame(opening);
       const width = Math.hypot(opening.end.x - opening.start.x, opening.end.y - opening.start.y);
       const middle = (opening.faces.inside - opening.faces.outside) / 2;
@@ -2105,13 +2143,24 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       });
     }
 
-    // Stairs: each tread a solid block, one riser above the last; the head is the floor of the storey above.
-    for (const stair of part.stairs) {
-      const flight = stair.stair;
-      if (!flight || flight.part !== "BOTTOM") continue;
-      const riser = flight.rise / flight.risers;
-      stairSteps(stair, inset).steps.forEach((step, stepIndex) => {
-        add({ id: `stair:${stair.name}:${stepIndex + 1}`, kind: "stair", material: "stair", storey: index, footprint: step, bottom: L, top: L + riser * (stepIndex + 1) });
+    // Stairs: each tread a solid block, one riser above the last; the head is the floor of the storey above. Over a room
+    // that takes the floor under it, a tread is a thin piece of the flight instead, with the slope of its underside.
+    const raised = (surfaces: Surface[]): Surface[] => surfaces.map((surface) => ({ ...surface, positions: surface.positions.map((value, at) => round(at % 3 === 2 ? value + L : value)) }));
+    for (const { stair, pieces } of flights) {
+      pieces.forEach((step, stepIndex) => step.forEach(({ footprint, bottom, top, surfaces }, k) => {
+        add({
+          id: `stair:${stair.name}:${stepIndex + 1}${k > 0 ? `~${k}` : ""}`, kind: "stair", material: "stair", storey: index, footprint, bottom: L + bottom, top: L + top,
+          ...(surfaces ? { surfaces: raised(surfaces) } : {})
+        });
+      }));
+    }
+    for (const { stair, pieces } of overRooms) {
+      const standing = [...walls.filter((wall) => !wallInStair(stair, wall)).map((wall) => wallPoints(wall)), ...joins.map((join) => join.square)];
+      wallOver(part, stair, pieces, top - L, inset, standing).forEach((piece, k) => {
+        add({
+          id: `stair:${stair.name}:wall:${k}`, kind: "wall", material: piece.surfaces ? "inner-wall" : "wall-top", sides: "inner-wall", storey: index, footprint: piece.footprint, bottom: L + piece.bottom, top: L + piece.top,
+          ...(piece.surfaces ? { surfaces: raised(piece.surfaces) } : {})
+        });
       });
     }
 
@@ -2357,12 +2406,19 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
   }
 
   // A wardrobe's leaves open as far as the walls and furniture in front of it let them.
+  // Under a stair's flight a leaf hinged at its higher edge turns out from under it freely; hinged at the lower, it runs into it.
+  const freeOfFlight = ({ storey, hinge, footprint }: Solid): boolean => {
+    const over = (point: Point): number => lowestOver(lowOver.get(storey) ?? [], rectangle(point.x - 10, point.y - 10, point.x + 10, point.y + 10))?.height ?? Infinity;
+    const heights = footprint.map(over);
+    return hinge !== undefined && over(hinge.pivot) >= Math.max(...heights.filter(Number.isFinite), 0) - 1;
+  };
   for (const id of swingLeaves) {
     const at = solids.findIndex((solid) => solid.id === id);
     const leaf = solids[at];
     if (!leaf?.hinge || !leaf.parts) continue;
     const owner = id.slice(0, id.indexOf(":door:"));
-    const angle = clearSwing(leaf, leaf.hinge.angle, solids.filter((solid) => solid.storey === leaf.storey && solid.id !== owner && !solid.id.startsWith(`${owner}:`)));
+    const free = freeOfFlight(leaf);
+    const angle = clearSwing(leaf, leaf.hinge.angle, solids.filter((solid) => solid.storey === leaf.storey && solid.id !== owner && !solid.id.startsWith(`${owner}:`) && !(free && (solid.kind === "stair" && solid.surfaces || /^stair:.*:wall:/.test(solid.id)))));
     // A leaf with no room to open at all stays shut, as a plain part of the wardrobe that a click does not take hold of.
     const { open: _open, hinge: _hinge, grip: _grip, ...shut } = leaf;
     const hinge = { pivot: leaf.hinge.pivot, angle };
