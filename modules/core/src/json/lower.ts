@@ -103,7 +103,7 @@ class Writer {
     this.grouped = new Set();
     const visit = (object: JsonObject): void => {
       for (const [key, value] of Object.entries(object)) {
-        if (!isChild(key)) continue;
+        if (!isChild(key, value)) continue;
         for (const [group, option] of pairsOfKey(key)) if (!this.groups.has(option)) this.groups.set(option, group);
         if (isObject(value)) visit(value);
       }
@@ -136,7 +136,7 @@ class Writer {
     const parts = [kind];
     if (NAMED.has(kind) && key.includes(":") && !(OPTIONAL_NAME.has(kind) && /^\d+$/.test(nameOf(key)))) parts.push(`NAME=${lineValue(own.name ?? nameOf(key), "name")}`);
     for (const [field, value] of Object.entries({ ...own, ...extra })) {
-      if (field === "note" || field === "name" || field === "inferred" || isChild(field)) continue;
+      if (field === "note" || field === "name" || field === "inferred" || isChild(field, value)) continue;
       this.numbers(field, value, at);
       if (kind === "GRID" && (field === "lines_x" || field === "lines_y")) this.gridLines(field, value, at);
       if (field === "wall" && space !== undefined && typeof value === "string" && /^[a-z]+$/.test(value)) parts.push(`WALL=${space}_${value.toUpperCase()}`);
@@ -161,11 +161,11 @@ class Writer {
     for (const key of ["grid", "default"]) if (building[key] !== undefined) this.element(key, building[key], `${root}${pointer(key)}`);
     const contents = (object: JsonObject, at: string): void => {
       for (const [key, value] of Object.entries(object)) {
-        if (!isChild(key) || kindOf(key) === "storey") continue;
+        if (!isChild(key, value) || kindOf(key) === "storey") continue;
         const here = `${at}${pointer(key)}`;
         this.element(key, value, here);
         if (SPACES.has(kindOf(key).toUpperCase()) && isObject(value)) {
-          for (const [child, part] of Object.entries(value)) if (isChild(child)) this.element(child, part, `${here}${pointer(child)}`, nameOf(key), optionsOfKey(key));
+          for (const [child, part] of Object.entries(value)) if (isChild(child, part)) this.element(child, part, `${here}${pointer(child)}`, nameOf(key), optionsOfKey(key));
         }
       }
     };
@@ -211,7 +211,7 @@ export function lowerPlan(json: JsonObject): LoweredPlan {
   writer.use(plot);
   writer.element(plotKey, plot, root);
   for (const [key, value] of Object.entries(plot)) {
-    if (!isChild(key)) continue;
+    if (!isChild(key, value)) continue;
     const here = `${root}${pointer(key)}`;
     // A building names a plan of the file, whose PLAN section its BUILDING line places, or a plan of the store by its hash.
     writer.element(key, value, here);

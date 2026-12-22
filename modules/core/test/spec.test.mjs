@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import {
   ADDON_DOOR_TYPES, ADDON_FURNITURE, ADDON_ROOM_TYPES, ADDONS, BIDET_TYPES, BUSH_TYPES, COMMANDS, CORE_EXAMPLE, DOOR_TYPES, FENCE_TYPES,
-  FURNITURE_TYPES, PLANDL_ADDONS, PLANDL_ADDONS_INDEX, PLANDL_CHECKS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_MAIN, PLANDL_SPEC, ROOF_TYPES,
+  FURNITURE_TYPES, PLANDL_ADDONS, PLANDL_ADDONS_INDEX, PLANDL_CHECKS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_MAIN, PLANDL_SPEC, POTTED_PLANT_TYPES, ROOF_TYPES,
   ROOM_TYPES, SPEC_SECTIONS, SPEC_VERSION, TERRACE_TYPES, TOILET_TYPES, TREE_TYPES, WARNING_CODES, applyPatch, formatPlan, parameterNames, parsePlan,
   resolvePlan, specSection, warningsOf
 } from "@plandl/core/internal";
@@ -34,8 +34,8 @@ const MAIN_ROOM_TYPES = except(ROOM_TYPES, ADDON_ROOM_TYPES);
 // parameter or type is missing from the main specification until it is written there or added to the add-ons (and,
 // for a kind or a parameter, here). A plot's buildings are "building:<name>"; every file has its "plan:<name>".
 const ADDON_KINDS = ["ROOF", "PLOT", "FENCE", "GATE", "BUILDING", "CARPORT", "PATH", "CHIMNEY", "VENT", "GROUP", ...ADDON_FURNITURE];
-const ADDON_PARAMETERS = ["ANCHOR", "BASEMENT", "BEYOND", "DECK", "DOWN", "EDGE", "ENTRANCE", "ENTRANCE_OFFSET", "GABLES", "HASH", "PLAN", "NORTH", "OVER", "COVERS", "PITCH", "POINTS", "STEPS", "SURROUND", "TO", "PICK", "SIZE", "MIRROR"];
-const ADDON_TYPES = [...ADDON_ROOM_TYPES, ...ADDON_DOOR_TYPES, ...TERRACE_TYPES, ...ROOF_TYPES, ...TREE_TYPES, ...BUSH_TYPES];
+const ADDON_PARAMETERS = ["ANCHOR", "BASEMENT", "BEYOND", "DECK", "DOWN", "EDGE", "ENTRANCE", "ENTRANCE_OFFSET", "FLOWERS", "GABLES", "HASH", "PLAN", "NORTH", "OVER", "COVERS", "PITCH", "POINTS", "STEPS", "SURROUND", "TO", "PICK", "SIZE", "MIRROR"];
+const ADDON_TYPES = [...ADDON_ROOM_TYPES, ...ADDON_DOOR_TYPES, ...TERRACE_TYPES, ...ROOF_TYPES, ...TREE_TYPES, ...BUSH_TYPES, ...POTTED_PLANT_TYPES];
 // The compiler's parameters a plan does not write as parameters: a name and its options are in the key, and a fence
 // is an object of its own.
 const NOT_PARAMETERS = ["NAME", "OPTION", "GROUP", "FENCE"];
@@ -57,7 +57,7 @@ test("the main specification and the core's text name nothing that only an add-o
       assert.ok(named(PLANDL_ADDONS, word), `the add-ons do not explain ${word}`);
     }
   }
-  for (const word of ["carports?", "garages?", "cars?", "roofs?", "eaves", "gardens?", "plots?", "fences?", "gates?", "walkways", "trees?", "bush(es)?", "flowers?", "barbecues?", "pools?", "sites?"]) {
+  for (const word of ["carports?", "garages?", "cars?", "roofs?", "eaves", "gardens?", "plots?", "fences?", "gates?", "walkways", "trees?", "bush(es)?", "flowers?", "barbecues?", "pools?", "sites?", "potted plants?", "planters?", "vases?"]) {
     assert.doesNotMatch(PLANDL_MAIN, new RegExp(`\\b${word}\\b`, "i"), `the main specification speaks of ${word}`);
   }
 });
