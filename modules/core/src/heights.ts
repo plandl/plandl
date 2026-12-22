@@ -4,7 +4,8 @@ import type { FireplaceKind, FurnitureType, PlantType, TableType, TreeType } fro
 
 // Heights. A plan is drawn in plan view and says nothing about heights except each STOREY's floor-to-floor HEIGHT,
 // so the 3D view and the sunlight use these fixed values. They are not part of the language: no line sets them, and
-// check does not use them. All in mm, measured up from the finished floor of the storey.
+// check uses them only under a stair's flight, where the ceiling is low (headroom.ts). All in mm, measured up from the
+// finished floor of the storey.
 
 /** The floor structure at the bottom of every storey, inside its floor-to-floor height: ceiling height is HEIGHT less this. */
 export const SLAB_THICKNESS = 250;

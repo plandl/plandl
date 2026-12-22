@@ -220,4 +220,6 @@ curved, `"pentagon"` straight across, the named end in the room's corner), a squ
 clear beside and 500mm in front), a `bidet` beside the toilet (`"type":"wall_hung"` hangs it on the wall, and
 `"boxed":true` on a box in line with a wall-hung toilet's; 360mm wide, at least 220mm from its neighbours and the side
 wall), and every furniture type. Enter a stair at its foot and leave it at its head: an opening in the side of a flight
-counts only beside its first or last step (`STAIR_WRONG_END`).
+counts only beside its first or last step (`STAIR_WRONG_END`). A WC, a wardrobe or a store goes under the stairs by
+taking the stair's cells there, under its landing or a later flight, in its own `"x"` and `"y"`: `check` says where the
+stair is too low for it.

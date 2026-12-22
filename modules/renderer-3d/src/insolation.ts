@@ -26,11 +26,11 @@ function isHole(space: ResolvedRoom): boolean {
   return space.type === "VOID" || space.stair?.part === "TOP";
 }
 
-/** Whether a point lies inside a space: its rectangle, and for a half room its side of the diagonal. */
+/** Whether a point lies inside a space: its rectangle, for a half room its side of the diagonal, and for a stair not the floor a room takes under it. */
 function contains(space: ResolvedRoom, point: Point): boolean {
   const { minX, maxX, minY, maxY } = space.bounds;
   const inBox = point.x > minX + EPSILON && point.x < maxX - EPSILON && point.y > minY + EPSILON && point.y < maxY - EPSILON;
-  return inBox && (!space.half || spaceContains(space, point));
+  return inBox && (!space.half && !space.under || spaceContains(space, point));
 }
 
 /**

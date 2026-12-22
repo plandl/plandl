@@ -71,3 +71,14 @@ test("a diagnostic's text has its line, column and JSON Pointer; one about the w
   assert.match(diagnosticText(error), /^\d+:\d+ \/plan:House\/room:Bath\S* [A-Z_]+ /);
   assert.equal(diagnosticText({ code: "X", message: "m.", severity: "error" }), "X m.");
 });
+
+test("a press on the floor a room takes under a stair picks the room; on the first flight, the stair", () => {
+  const text = readFileSync(`${root}examples/wc-under-stairs.plandl.json`, "utf8");
+  const { document, diagnostics } = parsePlan(text);
+  const under = resolvePlan(document, diagnostics);
+  const pointer = (x, y, storey) => document.json.pointers[elementAt(under, { x, y }, storey).location.line - 1];
+  assert.equal(pointer(1500, 3000, "Ground"), "/plan:House/storey:Ground/room:WC");
+  assert.equal(pointer(1500, 5000, "Ground"), "/plan:House/storey:Ground/room:LowStore");
+  assert.equal(pointer(600, 3000, "Ground"), "/plan:House/storey:Ground/stair:Stair");
+  assert.equal(pointer(1500, 3000, "Upper"), "/plan:House/storey:Ground/stair:Stair");
+});

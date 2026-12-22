@@ -161,14 +161,15 @@ export class WalkWorld {
     const { min, max } = scene.bounds;
     this.yard = { minX: min.x - YARD_MARGIN, maxX: max.x + YARD_MARGIN, minY: min.y - YARD_MARGIN, maxY: max.y + YARD_MARGIN };
     // Glass and guards are see-through but solid; a gate is walked through, shut as it is; a pool's water is walked
-    // round, never on. A pitched roof is out of reach over the top ceiling, and its box is no shape to stand on.
-    this.fixed = scene.solids.filter((solid) => !isLeaf(solid) && !solid.surfaces).map(blockOf);
+    // round, never on. A pitched roof is out of reach over the top ceiling, and its box is no shape to stand on;
+    // a step over a room under the stair is one.
+    this.fixed = scene.solids.filter((solid) => !isLeaf(solid) && (!solid.surfaces || solid.kind === "stair")).map(blockOf);
     for (const solid of scene.solids) if (isLeaf(solid) && solid.open) this.leaves.set(solid, blockOf(solid));
     this.blocks = this.fixed;
     for (const solid of this.leaves.keys()) if (shut(solid)) this.shut(solid, true);
   }
 
-  /** The stairs' steps, each a solid of its own: `<stair>:<n>`, numbered up from 1. */
+  /** The stairs' steps, each a solid of its own: `<stair>:<n>`, numbered up from 1, and `<stair>:<n>~1` where part of it is over a room. */
   private steps(): Solid[] {
     this.stairSteps ??= this.scene.solids.filter((solid) => solid.kind === "stair");
     return this.stairSteps;
@@ -424,7 +425,7 @@ export class WalkWorld {
   viewFrom(x: number, y: number, z: number): number {
     const step = this.steps().find((solid) => Math.abs(solid.top - z) < 1 && inside(solid.footprint, x, y));
     if (step) {
-      const match = /^(.*:)(\d+)$/.exec(step.id);
+      const match = /^(.*:)(\d+)(?:~\d+)?$/.exec(step.id);
       const number = match ? Number(match[2]) : NaN;
       const byNumber = (n: number): Solid | undefined => this.steps().find((solid) => solid.id === `${match?.[1]}${n}`);
       const next = byNumber(number + 1);
