@@ -1,6 +1,7 @@
 import { ADVICE, CIRCULATION_LIMIT, DAY_ROOM_DEPTH, DEAD_END_LIMIT, FAMILY_BEDROOMS, FEW_BATHROOMS_BEDROOMS, HABITABLE_TYPES, MINIMUM_SIZES, REQUIRED_FIXTURES, warningsOf } from "./analyze.js";
 import { ADDON_DOOR_TYPES, ADDON_FURNITURE, ADDON_ROOM_TYPES, ADDONS, type AddonId } from "./addons.js";
 import {
+  COT_WINDOW_GAP,
   CURTAIN_DEPTH,
   CURTAIN_STACK,
   DEFAULT_DEFINITIONS,
@@ -16,6 +17,8 @@ import {
   BIDET_SOURCE,
   FURNITURE_CLEARANCES,
   FURNITURE_DEFAULT_WIDTHS,
+  FOOT_BENCH_DEPTH,
+  FOOT_BENCH_INSET,
   FURNITURE_DEPTHS,
   FURNITURE_TYPICAL_WIDTHS,
   ROUND_PLANTS,
@@ -76,7 +79,7 @@ import { BIDET_TYPES, DOOR_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TA
 import { BATH_SOURCE } from "./bath.js";
 import { COLUMN_SIZE, COLUMN_SOURCE } from "./column.js";
 import { COOKTOP_BEHIND, COOKTOP_LANDING, COOKTOP_SOURCE } from "./worktop.js";
-import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SEATING_CLEARANCE, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
+import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "./version.js";
 
 import { COMMANDS, PLOT_COMMANDS, VALUE_WORDS, parameterNames } from "./parser/parser.js";
@@ -261,7 +264,7 @@ In a room, terrace, stair or void, on its walls:
 "<furniture>:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length,"rotate"?:degrees}
 Doors, openings, windows and furniture take "clearance"?:length. A door, either way, also takes "type"?:"${choices(MAIN_DOOR_TYPES)}","leaves"?:1|2,"hinge"?:"left|right","slide"?:"start|end",
 "opening"?:"inward|outward","glass"?:true. Some furniture takes more:
-"bed:<n>" ... "nightstands"?:"start|end|both"
+"bed:<n>" ... "nightstands"?:"start|end|both","foot_bench"?:true
 "desk:<n>" ... "type"?:"vanity"
 "table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
 "sofa:<n>" ... "corner"?:"start|end" | "chaise"?:"start|end","return"?:length
@@ -510,10 +513,9 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   gap from the inner wall face. "width" runs along the wall and "depth" extends into the room.
 - "depth" is optional: each kind has a standard depth, listed in ${GUIDE_REF}. Furniture must fit on one wall
   segment and inside the room.
-  In a compound room it may stand across into the other members (a sofa on the open kitchen's far wall, in the living
-  room), on the compound's floor. Where a compound's wall steps, as from a living room to an open kitchen, it is
-  several segments; a piece may run on past the end of one, across the step, on the compound's floor. "offset" and
-  "padding" then count on the segment it starts on.
+  In a compound room it may stand across into the other members (a sofa on the open kitchen's far wall, standing
+  in the living room), always on the compound's floor. Where a compound's wall steps, it is several segments; a piece
+  may run on past the end of its own, across the step: "offset" and "padding" count on the segment it starts on.
 - "rotate" turns a loose piece, as an armchair facing out of a corner, about its middle: whole degrees clockwise as
   drawn, 0 to 359. The other numbers place it square to its wall first, then its corners swing out: at 45 an armchair
   850mm square needs "padding" 180, and "offset" 180 in a corner. Its clearance turns with it. What is hung, piped or
@@ -523,7 +525,11 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - "clearance" sets the depth of the floor the piece keeps free round it (0 for none); without it the piece keeps
   its kind's standard clearance, from ${GUIDE_REF}.
 - A bed's "nightstands" puts a ${NIGHTSTAND_WIDTH}mm wide, ${NIGHTSTAND_DEPTH}mm deep nightstand beside the headboard at "start", "end" or
-  "both". "width" and "offset" stay the bed's own: the nightstands stand on the wall beyond them and must fit on it.
+  "both", on the wall beyond the bed's own "width" and "offset", where they must fit. "foot_bench":true puts a bench
+  across its foot, ${FOOT_BENCH_DEPTH}mm deep and ${FOOT_BENCH_INSET}mm shorter than the bed is wide, always centred on it: write no bench for it. Both are
+  part of the bed.
+- A cot, a baby's crib, has a long side on its wall, or stands end-on with "width":700,"depth":1250. With a long side
+  right against a bed's side ("padding" takes it past a nightstand) it is a bedside cot, reached from the bed.
 - A sofa with "corner":"start" or "end" is an L-shaped corner sofa: "width" is its whole length on the wall, "depth"
   the seat, and at that end a second seated side runs "return" (default ${SOFA_RETURNS.CORNER}mm) from the wall. "chaise" instead adds a
   chaise longue there, "return" default ${SOFA_RETURNS.CHAISE}mm. Put a corner sofa's corner end in the room's corner.
@@ -535,9 +541,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   "shape":"oval" is a stadium "width" long and "depth" deep (default ${OVAL_TABLE_DEPTH}mm): two semicircles "depth" across
   joined by straight sides. "width" must be longer than "depth", so an oval runs along its wall. Chairs face the
   middle, spaced round the edge, one per ${TABLE_CHAIR_SPACING}mm of it: all round by default, one facing front on a round table and
-  one at each end of an oval (an oval always seats an even number). Each side is the quarter of the edge facing that
-  way, with an oval's straight side, so "chairs" works as for a rectangle and spreads the chairs evenly over the sides
-  it names; in Nook:
+  one at each end of an oval (an oval always seats an even number). "chairs"
+  works as for a rectangle and spreads the chairs evenly over the sides it names; in Nook:
     "table":{"wall":"bottom","offset":1700,"width":900,"shape":"round","chairs":["front","start","end"]}
 - A table with "type":"coffee" is a coffee table, a low one for a sofa: ${COFFEE_TABLE_HEIGHT}mm high where other tables are
   ${FURNITURE_HEIGHTS.TABLE}mm, and without chairs, so "chairs" naming a side is an error. "depth", unless written, is ${COFFEE_TABLE.depth}mm, for
@@ -730,7 +735,7 @@ ${roomRules(MAIN_ROOM_TYPES)}
   wall.
 - Every room needs a door or opening, and the plan needs a door to "outside". A typed room should not be entered only
   through a bathroom, WC, kitchen or bedroom, and a bathroom or WC should not open off a kitchen.
-- A bed belongs in a bedroom, wet fixtures (toilet, bidet, shower, bathtub) in a bathroom or WC, a heater in a sauna,
+- A bed or cot belongs in a bedroom, wet fixtures (toilet, bidet, shower, bathtub) in a bathroom or WC, a heater in a sauna,
   and nowhere else.
 - Plan the way in from the front door. The living room and the kitchen are not ${DAY_ROOM_DEPTH} or more doorways deeper than the
   nearest bedroom. Advice: the stair, and a bedroom or bathroom while other bedrooms have a hall, are better not
@@ -836,7 +841,8 @@ ${roomRules(MAIN_ROOM_TYPES)}
 - A bench in tiers takes at least ${SAUNA_BENCH.upperMin}mm for the upper bench and ${SAUNA_BENCH.lowerMin}mm for each tier in front of it, and keeps
   ${FURNITURE_CLEARANCES.BENCH.depth}mm clear in front of its lowest tier: where the room is too shallow for that, the warning says how deep it
   may be, or how many tiers fit.
-- A bed's nightstands count as part of the bed for overlaps and clearances.`,
+- A bed's nightstands and bench count as part of it: the clearance at its foot starts from the bench. Advice: a cot
+  stands ${COT_WINDOW_GAP}mm or more from any window, out of the sun and of reach of blind cords.`,
 
   clearances: `CLEARANCES
 - A clearance is floor that must stay free for something to be used: the work aisle in front of a counter, room to
@@ -852,17 +858,15 @@ ${showerTable}
 - Where two sides that meet at a corner both have a clearance, the corner between them is clear too, as deep as
   both, so the free floor runs on round the item: all round a table, round the foot of a double bed. What stands that
   far from the item itself, measured straight to it, is clear.
-- A table's chairs stand on the sides "chairs" names (by default front and back, one per ${TABLE_CHAIR_SPACING}mm of width, and each end
-  of a table at least ${TABLE_END_CHAIR_DEPTH}mm deep). Sides with chairs keep ${FURNITURE_CLEARANCES.TABLE.depth}mm; sides without keep a ${FURNITURE_CLEARANCES.TABLE.walkway}mm walkway,
-  or nothing where a wall is nearer than that ("padding" behind the table, the free wall beyond an end). A round or
-  oval table keeps a ring round its top instead, as deep beside each side as that side's clearance; beside a side
-  with none, the ring stops level with the top, so a round table may stand against its wall.
+- A table's sides with chairs keep ${FURNITURE_CLEARANCES.TABLE.depth}mm; its sides without keep a ${FURNITURE_CLEARANCES.TABLE.walkway}mm walkway, or nothing
+  where a wall is nearer than that ("padding" behind the table, the free wall beyond an end). A round or oval table
+  keeps a ring round its top instead, as deep beside each side as that side's clearance; beside a side with none, the
+  ring stops level with the top, so a round table may stand against its wall.
 - A rectangular table's side without chairs may be pushed against another piece (within ${TABLE_PUSHED_AGAINST}mm), such as the end of
   an island. A coffee table may stand in front of a tv_stand, and in front of a sofa or armchair at least
   ${COFFEE_TABLE_GAP}mm from it. A table with "chairs":[] may too, but it is ${FURNITURE_HEIGHTS.TABLE}mm high.
 - A straight shower or bathtub needs ${STEP_OUT_WIDTH}mm of its front free, anywhere along it, not all of it: a basin may stand before
   the rest. A bench in a sauna needs ${BENCH_ACCESS_WIDTH}mm: the heater may stand before the rest, at its safety distance.
-- An island keeps ${FURNITURE_CLEARANCES.ISLAND.depth}mm on both long sides, and ${ISLAND_SEATING_CLEARANCE}mm from the worktop's edge on the side with stools.
 - A single bed ("width" under ${DOUBLE_BED_WIDTH}mm) keeps its side clearance on one end only, the freer one, and ${BED_ACCESS_WIDTH}mm of
   its length free is enough: a desk may stand beside the rest. Push it into a corner and it is used from its open side.
 - Stand a bed's head against a wall without a window: one that runs across its width there is advice to move it.
@@ -1203,16 +1207,16 @@ FURNITURE
   clearances may overlap. Depths in mm: ${clearanceList}.
   Doors and openings keep a landing ${PASSAGE_CLEARANCE}mm deep on each side. A window keeps ${WINDOW_CLEARANCE}mm in front free of tall
   furniture (${words(TALL_FURNITURE)}); low furniture may stand under it.
-  A bed keeps its clearance at the foot and on both sides (a single bed on one side); a table all round.
-- "nightstands":"both" adds a ${NIGHTSTAND_WIDTH}mm nightstand each side of a bed's headboard, beyond "width". A table seats chairs
-  front and back. A vanity desk is a dressing table; a bathroom vanity is a sink.
+  A bed keeps its clearance at the foot and on both sides (a single bed or a cot on one side); a table all round.
+- "nightstands":"both" adds a ${NIGHTSTAND_WIDTH}mm nightstand each side of a bed's headboard, beyond "width"; "foot_bench":true a bench
+  across its foot. A table seats chairs front and back. A vanity desk is a dressing table; a bathroom vanity is a sink.
 
 ROOM TYPES
 "type" is optional. plandl check holds a typed room to its type's rules; an untyped room gets only geometric checks.
 ${roomRules(MAIN_ROOM_TYPES)}
 A bathroom or WC needs no window. A typed room should not be entered only through a bathroom, WC, kitchen or
-bedroom, nor a bathroom or WC off a kitchen. A toilet, bidet, shower or bathtub goes in a bathroom or WC, a bed in
-a bedroom.
+bedroom, nor a bathroom or WC off a kitchen. A toilet, bidet, shower or bathtub goes in a bathroom or WC, a bed or
+cot in a bedroom.
 
 EXAMPLE (passes plandl check --strict)
 ${CORE_EXAMPLE}

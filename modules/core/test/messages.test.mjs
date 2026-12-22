@@ -32,6 +32,15 @@ const WRONG = {
   "an edge the plot has not": [plan({}, lot({ bush: { wall: "edge9", offset: 1000, width: 1000 } }))],
   "a group with no options": [plan({ "group:Bed": { label: "Bed" } })],
   "a roof of no kind": [plan({ roof: { type: "domed" } })],
+  "a crib": [plan({ "room:Living": { ...room, crib: { wall: "top", offset: 500, width: 1250 } } }), "SCHEMA", /written "cot":\{"wall":"top","offset":0,"width":1250\}/],
+  "a cot too short": [plan({ "room:Living": { ...room, cot: { wall: "top", offset: 500, width: 700 } } }), "INVALID_PARAMETER", /Write "width":1250 .*, or "width":700,"depth":1250 to stand it end-on/],
+  "a cot in a bathroom": [plan({ "room:Living": { ...room, type: "bathroom", cot: { wall: "top", offset: 500, width: 1250 } } }), "MISPLACED_FIXTURE", /A cot stands in Living, a bathroom\. Move it to a bedroom\./],
+  "a cot under a window": [plan({ "room:Living": { ...room, window: { wall: "top", offset: 500, width: 1200 }, cot: { wall: "top", offset: 500, width: 1250 } } }), "COT_AT_WINDOW", /Move it along the wall: "offset":2000\./],
+  "a bench on a bed": [plan({ "room:Living": { ...room, bed: { wall: "top", offset: 500, width: 1600, bench: true } } }), "SCHEMA", /written "foot_bench":true on the bed/],
+  "a bed's bench as a kind": [plan({ "room:Living": { ...room, bed: { wall: "top", offset: 500, width: 1600 }, foot_bench: { wall: "top", offset: 600, width: 1400 } } }), "SCHEMA", /part of the bed: write "foot_bench":true on it/],
+  "a foot bench misspelt": [plan({ "room:Living": { ...room, bed: { wall: "top", offset: 500, width: 1600, footbench: true } } }), "SCHEMA", /Did you mean foot_bench\?/],
+  "a foot bench that is no yes or no": [plan({ "room:Living": { ...room, bed: { wall: "top", offset: 500, width: 1600, foot_bench: "wood" } } }), "INVALID_PARAMETER", /"foot_bench" must be true or false/],
+  "a bench of its own at a bed's foot": [plan({ "room:Living": { ...room, bed: { wall: "top", offset: 700, width: 1600 }, bench: { wall: "top", offset: 800, padding: 2000, width: 1400, depth: 400 } } }), "CLEARANCE_BLOCKED", /write "foot_bench":true on the bed and take the bench out/],
   "a table of no shape": [plan({ "room:Living": { ...room, table: { wall: "top", offset: 500, width: 1200, shape: "star" } } })]
 };
 
