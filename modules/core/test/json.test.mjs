@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { planFinder } from "@plandl/cli";
 import { applyPatch, formatPlan, inferPlan, orientPlan, parsePlan, planSchema, resolvePlan, resolveSource, validatePlan } from "@plandl/core";
-import { linesToJson, resolveLines } from "@plandl/core/internal";
+import { linesToJson, placementOptions, resolveLines } from "@plandl/core/internal";
 import { PLACED, UNPLACED } from "./fixtures-issues.mjs";
 
 // A living room and a bedroom, the door between them the plan's, a bed and a window on the bedroom's walls.
@@ -126,6 +130,46 @@ test("infer writes each object's computed values in its inferred, and check hold
   assert.equal(mismatch.code, "INFER_MISMATCH");
   assert.equal(mismatch.location.pointer, "/plan:House/room:Living");
   assert.match(mismatch.message, /"inferred" says "area":99, but the compiler computes 15\.21 m²/);
+});
+
+test("infer leaves out of a door's inferred the hinge, opening and slide its author wrote", () => {
+  const door = (own) => {
+    const { source } = inferPlan(house((json) => {
+      json["plan:House"] = {
+        grid: { lines_x: [4000, 8000], lines_y: [4000] },
+        "room:A": { type: "living", x: [0, 1], y: [0, 1], door: { wall: "bottom", offset: 1000, width: 900 } },
+        "room:B": { type: "office", x: [1, 2], y: [0, 1] },
+        "door:B": { between: ["A", "B"], width: 900, ...own }
+      };
+      return json;
+    }));
+    assert.deepEqual(check(source).filter(({ severity, code }) => severity === "error" || code === "INFER_MISMATCH"), [], JSON.stringify(own));
+    const { inferred } = JSON.parse(source)["plan:House"]["door:B"];
+    return ["hinge", "opening", "slide"].filter((key) => key in inferred);
+  };
+  assert.deepEqual(door({}), ["hinge", "opening"]);
+  assert.deepEqual(door({ hinge: "right" }), ["opening"]);
+  assert.deepEqual(door({ opening: "outward" }), ["hinge"]);
+  assert.deepEqual(door({ hinge: "left", opening: "outward" }), []);
+  assert.deepEqual(door({ type: "sliding" }), ["opening", "slide"]);
+  assert.deepEqual(door({ type: "sliding", slide: "end" }), ["opening"]);
+  assert.deepEqual(door({ type: "sliding", opening: "outward" }), ["slide"]);
+  assert.deepEqual(door({ type: "pocket", slide: "start" }), []);
+});
+
+test("what infer writes of every example has no errors", async () => {
+  const examples = fileURLToPath(new URL("../../../examples/", import.meta.url));
+  const files = readdirSync(examples).filter((file) => file.endsWith(".plandl.json"));
+  assert.ok(files.length > 0);
+  for (const file of files) {
+    const text = readFileSync(join(examples, file), "utf8");
+    // A plot's buildings are found by their hash in the folders beside it, as the CLI finds them.
+    const find = await planFinder(join(examples, file), parsePlan(text).document, { offline: true });
+    const { source } = inferPlan(text, find ? placementOptions(find) : {});
+    assert.ok(source, file);
+    const wrong = resolveSource(source, find).plan.diagnostics.filter(({ severity, code }) => severity === "error" || code === "INFER_MISMATCH");
+    assert.deepEqual(wrong.map(({ code, message }) => `${code}: ${message}`), [], file);
+  }
 });
 
 test("orient turns a plan and keeps its names, notes and keys", () => {
