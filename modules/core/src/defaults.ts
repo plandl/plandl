@@ -180,7 +180,7 @@ export const FURNITURE_DEFAULT_WIDTHS: Readonly<Record<FurnitureType, number>> =
 export const ROUND_PLANTS: readonly FurnitureType[] = ["TREE", "BUSH"];
 /** TREE: the trunk, a square this wide at the middle of its crown, the only part of it on the ground, mm. */
 export const TREE_TRUNK = 400;
-/** Plants grow in the ground: on a PLOT, not on a terrace or indoors. */
+/** Plants grow in the ground: on a PLOT, or in a plan's TERRACE TYPE=GARDEN, not in paving or indoors. */
 export const GARDEN_PLANTS: readonly FurnitureType[] = ["TREE", "BUSH", "FLOWERS"];
 /** What may stand in the garden, on a PLOT's land: plants, and furniture made for outdoors. */
 export const GARDEN_FURNITURE: readonly FurnitureType[] = [...GARDEN_PLANTS, "BARBECUE", "LOUNGER", "POOL", "TABLE", "BENCH"];
