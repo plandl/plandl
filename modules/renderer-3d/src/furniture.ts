@@ -54,7 +54,7 @@ import {
 import type { BushType, LocalBox, LocalPoint, Point, ResolvedFurniture } from "@plandl/core/internal";
 import { type FurnitureDoor, carParts } from "./car.js";
 import { hash } from "./mesh.js";
-import type { Form, Material, Part } from "./scene.js";
+import type { Form, LoftSection, Material, Part } from "./scene.js";
 import { PLANT_KINDS, plantSeed } from "./season.js";
 
 /** A cross-section in a piece's frame: `a` along its wall, `z` up from its floor. */
@@ -536,6 +536,10 @@ const WARDROBE_ONE_LEAF = 700;
 const WARDROBE_BOARD = 18;
 const WARDROBE_LEAF = 20;
 const WARDROBE_PLINTH = 70;
+/** A section lower than this has shelves behind a pair of leaves too: a shirt on a rail would touch its floor. */
+const WARDROBE_RAIL_LEAST = 1350;
+/** A garment on a hanger, seen from its front: straight sides, sloping shoulders and a collar. */
+const GARMENT: LoftSection[] = [0, 1].map((v) => ({ v, ring: [[0.06, 0], [0.94, 0], [1, 0.86], [0.62, 1], [0.38, 1], [0, 0.86]] }));
 
 /**
  * A wardrobe's leaves along its front, from its START end: each from `a0` to `a1`, hinged at its `hinge` end. As many
@@ -565,8 +569,11 @@ export function wardrobeLeaves(width: number): Array<{ a0: number; a1: number; h
  * open on its hinge (scene.ts limits the swing to what the room leaves clear). Behind each pair of leaves a hanging
  * rail under a hat shelf, with clothes on it edge on, as they hang; behind a single leaf shelves with folded clothes.
  * Sections are divided by a board where a pair meets a single leaf or the next pair.
+ * Under a stair, where `over` gives the height there is at a point, it is built to the slope: each section is fitted
+ * out for its own height, with shelves where clothes would not hang, and each leaf hangs from its higher edge, so it
+ * opens clear of the flight. scene.ts cuts its boards and leaves to the slope.
  */
-function wardrobe(frame: LocalFrame, H: number): { body: Part[]; doors: FurnitureDoor[] } {
+function wardrobe(frame: LocalFrame, H: number, over?: (point: Point) => number): { body: Part[]; doors: FurnitureDoor[] } {
   const { width: W, depth: D } = frame;
   const b = WARDROBE_BOARD;
   const front = D - WARDROBE_LEAF - 2;
@@ -577,9 +584,10 @@ function wardrobe(frame: LocalFrame, H: number): { body: Part[]; doors: Furnitur
     frame.box("lacquer", 0, 0, W, front, H - b, H),
     frame.box("lacquer", 0, 0, b, front, z0 + b, H - b),
     frame.box("lacquer", W - b, 0, W, front, z0 + b, H - b),
-    // The back, dark inside.
-    frame.box("dark", b, 0, W - b, 12, z0 + b, H - b)
+    frame.box("lacquer", b, 0, W - b, 12, z0 + b, H - b)
   ];
+  // How high it is at `a` along its front, over its whole depth or at its front only.
+  const heightAt = (a: number, depths: readonly number[] = [0, D]): number => over ? Math.min(H, ...depths.map((d) => over(frame.at(a, d)))) : H;
   const leaves = wardrobeLeaves(W);
   // Sections: a pair of leaves, or a single one.
   const sections: Array<{ a0: number; a1: number; rail: boolean }> = [];
@@ -589,12 +597,13 @@ function wardrobe(frame: LocalFrame, H: number): { body: Part[]; doors: Furnitur
     sections.push({ a0: leaf.a0, a1: pair ? leaves[index + 1]!.a1 : leaf.a1, rail: pair || leaves.length === 1 });
     if (pair) index += 1;
   }
-  const shelf = H - 380;
   sections.forEach((section, index) => {
     const s0 = index === 0 ? b : section.a0 + b / 2;
     const s1 = index === sections.length - 1 ? W - b : section.a1 - b / 2;
     if (index > 0) parts.push(frame.box("lacquer", section.a0 - b / 2, 12, section.a0 + b / 2, front, z0 + b, H - b));
-    if (section.rail) {
+    const high = Math.min(heightAt(s0), heightAt(s1));
+    const shelf = high - (high < H ? 120 : 380);
+    if (section.rail && high >= WARDROBE_RAIL_LEAST) {
       parts.push(frame.box("lacquer", s0, 12, s1, front - 20, shelf, shelf + b));
       const rail = shelf - 70;
       const middle = (12 + front) / 2;
@@ -607,13 +616,14 @@ function wardrobe(frame: LocalFrame, H: number): { body: Part[]; doors: Furnitur
         const a = count > 1 ? s0 + 60 + pitch * k : (s0 + s1) / 2;
         const long = hash(index, k, 1);
         const hem = Math.max(z0 + b + 80, rail - (long < 0.3 ? 1150 : long < 0.7 ? 900 : 650));
-        const material: Material = (["linen", "soft", "linen", "dark"] as const)[Math.floor(hash(index, k, 2) * 4)]!;
-        parts.push(frame.box(material, a - 18, middle - half, a + 18, middle + half, hem, rail - 30, { taper: 0.85 }));
+        const material: Material = (["linen", "soft", "wood", "linen", "dark", "soft"] as const)[Math.floor(hash(index, k, 2) * 6)]!;
+        const thick = 14 + 10 * hash(index, k, 4);
+        parts.push(frame.box(material, a - thick, middle - half, a + thick, middle + half, hem, rail - 20, { shape: "loft", sections: GARMENT }, true));
       }
     } else {
       // Shelves about every 350mm, a stack or two of folded clothes on each.
-      const count = Math.max(1, Math.floor((H - b - z0) / 350) - 1);
-      const pitch = (H - b - z0 - b) / (count + 1);
+      const count = Math.max(1, Math.floor((high - b - z0) / 350) - 1);
+      const pitch = (high - b - z0 - b) / (count + 1);
       for (let k = 0; k <= count; k += 1) {
         const z = z0 + b + pitch * k;
         if (k > 0) parts.push(frame.box("lacquer", s0, 12, s1, front - 20, z, z + b));
@@ -621,7 +631,7 @@ function wardrobe(frame: LocalFrame, H: number): { body: Part[]; doors: Furnitur
         const width = (s1 - s0 - 40) / stacks;
         for (let j = 0; j < stacks; j += 1) {
           const a = s0 + 20 + width * j;
-          const material: Material = (["linen", "soft", "dark"] as const)[Math.floor(hash(index, k, j + 3) * 3)]!;
+          const material: Material = (["linen", "soft", "wood", "linen"] as const)[Math.floor(hash(index, k, j + 3) * 4)]!;
           parts.push(frame.box(material, a + 10, 60, a + width - 10, Math.min(front - 40, 360), z + (k > 0 ? b : 0), z + (k > 0 ? b : 0) + 80 + 100 * hash(index, k, j + 7)));
         }
       }
@@ -632,10 +642,13 @@ function wardrobe(frame: LocalFrame, H: number): { body: Part[]; doors: Furnitur
   const top = H - 4;
   const doors = leaves.map((leaf): FurnitureDoor => {
     const [a0, a1] = [leaf.a0 + 2, leaf.a1 - 2];
-    const [hingeA, freeA] = leaf.hinge === "a0" ? [a0, a1] : [a1, a0];
+    const [h0, h1] = [heightAt(a0, [D]), heightAt(a1, [D])];
+    const hinge = Math.abs(h0 - h1) < 1 ? leaf.hinge : h0 > h1 ? "a0" : "a1";
+    const [hingeA, freeA] = hinge === "a0" ? [a0, a1] : [a1, a0];
     const toFree = Math.sign(freeA - hingeA);
     const handle = freeA - toFree * 50;
-    const middle = Math.min(1100, (z0 + top) / 2);
+    // Under a slope the handle stays below the leaf's low corner.
+    const middle = Math.min(1100, (z0 + top) / 2, heightAt(freeA, [D]) - 230);
     const panel = frame.box("lacquer", a0, front, a1, D - 2, z0 + 2, top);
     const bar = frame.box("metal", handle - 8, D - 2, handle + 8, D + 23, middle - 150, middle + 150);
     const pivot = frame.at(hingeA, D - 2), free = frame.at(freeA, D - 2), out = frame.at(hingeA, D + 100);
@@ -1712,8 +1725,8 @@ export interface FurnitureParts {
   fire?: Fire;
 }
 
-/** `ceiling`: how high the storey's ceiling is above `floor`, which a wall unit stops under and a hood's chimney reaches. */
-export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling = Infinity): FurnitureParts {
+/** `ceiling`: how high the storey's ceiling is above `floor`, which a wall unit stops under and a hood's chimney reaches. `over`: how high a stair is over a point there, for a wardrobe built to its slope. */
+export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling = Infinity, over?: (point: Point) => number): FurnitureParts {
   const H = furnitureHeight(item);
   const frame = LocalFrame.of(item, floor);
   // Set into an island, a sink or a cooktop may be used from the side toward the island's wall.
@@ -1748,7 +1761,7 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
     case "ISLAND": return main(island(item, frame, H));
     case "FRIDGE": return main(fridge(frame, H));
     case "WARDROBE": {
-      const { body, doors } = wardrobe(frame, H);
+      const { body, doors } = wardrobe(frame, H, over);
       return { main: body, attached: attached.map(() => []), doors };
     }
     case "HOOKS": return main(hooks(frame, H));

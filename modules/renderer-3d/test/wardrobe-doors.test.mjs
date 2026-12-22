@@ -112,13 +112,13 @@ test("one click opens or shuts all of a wardrobe's leaves together, each with a 
   assert.ok(leaves.every((leaf) => !opensForWalkers(leaf)));
 });
 
-test("behind the leaves the wardrobe is open: a dark back, a hat shelf, a hanging rail and clothes, in few triangles", () => {
+test("behind the leaves the wardrobe is open: a white back, a hat shelf, a hanging rail and clothes, in few triangles", () => {
   const { item, body, leaves, d } = wardrobe;
   // Nothing of the carcass stands across its front where the leaves are.
   for (const part of body.parts) assert.ok(Math.max(...part.footprint.map(d)) <= item.depth - 21, `a ${part.material} part on the front`);
-  assert.ok(body.parts.some((part) => part.material === "dark" && part.bottom > body.bottom + 50), "a dark back");
+  assert.ok(body.parts.some((part) => part.material === "lacquer" && part.bottom > body.bottom + 50 && part.top - part.bottom > 1500 && Math.max(...part.footprint.map(d)) < 15), "a white back");
   assert.ok(body.parts.some((part) => part.material === "metal" && part.form?.shape === "roller"), "a rail");
-  const clothes = body.parts.filter((part) => ["linen", "soft"].includes(part.material) || (part.material === "dark" && part.top - part.bottom < 1500));
+  const clothes = body.parts.filter((part) => part.form?.shape === "loft");
   assert.ok(clothes.length >= 10, `${clothes.length} clothes`);
   let triangles = 0;
   for (const part of [...body.parts, ...leaves.flatMap((leaf) => leaf.parts)]) {

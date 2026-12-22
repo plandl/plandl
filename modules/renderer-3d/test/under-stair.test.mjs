@@ -95,12 +95,20 @@ test("a low store's door is made to fit, and a wardrobe under the flight is cut 
   assert.ok(wardrobe.concat(low.solids.filter(({ id }) => id.startsWith("furniture"))).some(({ parts }) => parts?.some(({ form }) => form?.shape === "loft")));
 });
 
-test("a wardrobe's leaves under a flight open where they are hinged at the higher edge", () => {
+test("a wardrobe under a flight is built to the slope: every leaf opens from its higher edge, and nothing hangs above it", () => {
   const { solids } = sceneOf(readFileSync(new URL("../../../examples/wardrobe-under-stairs.plandl.json", import.meta.url), "utf8"));
-  const leaves = solids.filter(({ id, storey }) => storey === 0 && id.startsWith("furniture") && id.includes(":door:"));
-  // The stair climbs to the right, so the underside is higher there: the leaves hinged at their left edge stay shut.
+  const pieces = solids.filter(({ id, storey }) => storey === 0 && id.startsWith("furniture"));
+  const leaves = pieces.filter(({ id }) => id.includes(":door:"));
   assert.equal(leaves.length, 5);
-  const open = leaves.filter(({ hinge }) => hinge);
-  assert.equal(open.length, 3);
-  for (const { hinge, footprint } of open) assert.ok(Math.abs(hinge.angle) > 1.5 && (hinge.pivot.x > Math.min(...footprint.map(({ x }) => x)) + 100 || Math.min(...footprint.map(({ x }) => x)) > 2900));
+  for (const { hinge, footprint, parts, grip } of leaves) {
+    assert.ok(Math.abs(hinge.angle) > 1.5, "it opens square");
+    // The stair climbs to the right, so the higher edge is the right one.
+    assert.ok(Math.abs(hinge.pivot.x - Math.max(...footprint.map(({ x }) => x))) < 1);
+    const handle = parts.find(({ material }) => material === "metal");
+    assert.ok(handle.top - handle.bottom > 290 && handle.top < grip.top, "its handle is whole");
+  }
+  const body = pieces.find(({ id }) => leaves[0].id.startsWith(`${id}:`));
+  const clothes = body.parts.filter(({ form, material }) => form?.shape === "loft" && material !== "lacquer");
+  assert.ok(clothes.length > 5, `${clothes.length} clothes`);
+  assert.ok(clothes.every(({ footprint }) => Math.min(...footprint.map(({ x }) => x)) > 2150), "shelves, not a rail, at the low end");
 });
