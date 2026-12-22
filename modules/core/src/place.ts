@@ -13,7 +13,7 @@ import type { Diagnostic, DiagnosticPlace, PlanRotation, Point, ResolvedFurnitur
 /** An opening in a wall without thickness (a terrace's edge) is outlined this deep on each side, mm. */
 const THIN_OPENING = 60;
 
-type Placed = Omit<DiagnosticPlace, "storey"> & { storey?: string | undefined };
+export type Placed = Omit<DiagnosticPlace, "storey"> & { storey?: string | undefined };
 
 /** Convex polygons that may touch or overlap as the rings round what they cover: holes run clockwise. */
 export function mergeAreas(polygons: readonly (readonly Point[])[]): Point[][] {
