@@ -162,8 +162,8 @@ export class WalkWorld {
     this.yard = { minX: min.x - YARD_MARGIN, maxX: max.x + YARD_MARGIN, minY: min.y - YARD_MARGIN, maxY: max.y + YARD_MARGIN };
     // Glass and guards are see-through but solid; a gate is walked through, shut as it is; a pool's water is walked
     // round, never on. A pitched roof is out of reach over the top ceiling, and its box is no shape to stand on;
-    // a step over a room under the stair is one.
-    this.fixed = scene.solids.filter((solid) => !isLeaf(solid) && (!solid.surfaces || solid.kind === "stair")).map(blockOf);
+    // a step over a room under the stair is one. A doormat is stepped on as the floor is.
+    this.fixed = scene.solids.filter((solid) => !isLeaf(solid) && solid.kind !== "mat" && (!solid.surfaces || solid.kind === "stair")).map(blockOf);
     for (const solid of scene.solids) if (isLeaf(solid) && solid.open) this.leaves.set(solid, blockOf(solid));
     this.blocks = this.fixed;
     for (const solid of this.leaves.keys()) if (shut(solid)) this.shut(solid, true);

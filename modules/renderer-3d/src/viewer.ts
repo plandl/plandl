@@ -193,6 +193,7 @@ const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; meta
   brick: { colour: "#ffffff", roughness: 0.85 },
   // A fire's flames glow by themselves (the viewer draws them unlit) and cast no shadow.
   flame: { colour: "#ff6a1c", roughness: 1 },
+  coir: { colour: "#ffffff", roughness: 1 },
   potted: { colour: "#4d7f45", roughness: 0.75 },
   "potted-light": { colour: "#77a657", roughness: 0.75 },
   pot: { colour: "#e6ddcf", roughness: 0.6 },
@@ -213,7 +214,7 @@ const PLANT_ROLES: Readonly<Partial<Record<Material, PlantRole>>> = {
 };
 
 /** Materials that are never outdoors, or are a cut through a wall: no snow on them, so they need no cover test. */
-const NO_SNOW: ReadonlySet<Material> = new Set(["potted", "potted-light", "pot", "compost", "flower", "flower-eye", "flower-light", "wall-top", "inner-wall", "floor", "tile", "ceiling", "linen", "sanitary", "glass", "pane", "railing", "water", "blossom", "litter", "bloom", "petal", "brake", "lens", "tint", "soffit", "mirror", "panel", "duckboard", "flame"]);
+const NO_SNOW: ReadonlySet<Material> = new Set(["potted", "potted-light", "pot", "compost", "flower", "flower-eye", "flower-light", "wall-top", "inner-wall", "floor", "tile", "ceiling", "linen", "sanitary", "glass", "pane", "railing", "water", "blossom", "litter", "bloom", "petal", "brake", "lens", "tint", "soffit", "mirror", "panel", "duckboard", "flame", "coir"]);
 /** Faceted, like clumps of leaves. */
 const FACETED: ReadonlySet<Material> = new Set(["foliage", "leaf", "evergreen", "blossom"]);
 

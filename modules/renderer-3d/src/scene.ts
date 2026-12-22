@@ -127,6 +127,8 @@ export type Material =
   | "duckboard"
   | "brick"
   | "flame"
+  // The bristles of a doormat, coconut fibre.
+  | "coir"
   // Plants in pots, and flowers in a vase: they keep their leaves and flowers all year, and no snow lies on them.
   | "potted"
   | "potted-light"
@@ -200,12 +202,13 @@ export type SolidKind =
   | "railing"
   | "post"
   | "carport-roof"
-  | "curtain";
+  | "curtain"
+  | "mat";
 
 export interface Solid {
   /**
    * Names the plan element: wall:<storey>:<n>, window@<line>, curtains@<line>:<part>, furniture@<line>,
-   * stair:<name>:<step>, slab:<level>:<n>.
+   * stair:<name>:<step>, slab:<level>:<n>, mat@<line of its door>.
    */
   id: string;
   kind: SolidKind;
@@ -1524,34 +1527,80 @@ function eavesLights(region: RoofRegion, surfaces: RoofSurface[], storey: number
   }));
 }
 
-/**
- * A garland round the front door (the most fitting way in that is a door, not an opening or a garage door), with lights
- * on it: up from near the ground beside the doorway, over its head and down the other side, on the wall's outside face.
- */
-function doorGarland(part: ResolvedPlan, elevation: number, storeyHeight: number, entrances: Entrance[], storey: number): FestiveString | undefined {
+/** A house's front door: the most fitting of its ways in (Entrance.rank) that is a door, not an opening or a garage door. */
+function frontDoor(part: ResolvedPlan, entrances: readonly Entrance[]): { entrance: Entrance; opening: ResolvedOpening } | undefined {
   const rooms = new Map(part.rooms.map((room) => [room.name, room]));
   for (const entrance of entrances) {
     const line = Number(/^door@(\d+)$/.exec(entrance.id)?.[1]);
     const opening = part.openings.find((candidate) => candidate.location.line === line && candidate.type === "DOOR");
-    if (!opening || opening.overhead || rooms.get(opening.room)?.roomType === "GARAGE") continue;
-    const { out } = entrance;
-    const along = { x: out.y, y: -out.x };
-    const face = opening.wallThickness / 2 + GARLAND.radius;
-    const half = opening.width / 2 + GARLAND.side;
-    const head = elevation + openingHeights(storeyHeight).door + GARLAND.above;
-    const at = (a: number, z: number, more = 0): { x: number; y: number; z: number } =>
-      ({ x: entrance.x + along.x * a + out.x * (face + more), y: entrance.y + along.y * a + out.y * (face + more), z });
-    // Its corners rounded, so it hangs as a rope of greenery does.
-    const corner = GARLAND.side;
-    const path = (more = 0): Array<{ x: number; y: number; z: number }> => [
-      at(-half, elevation + GARLAND.foot, more), at(-half, head - corner, more), at(-half + corner * 0.3, head - corner * 0.3, more), at(-half + corner, head, more),
-      at(half - corner, head, more), at(half - corner * 0.3, head - corner * 0.3, more), at(half, head - corner, more), at(half, elevation + GARLAND.foot, more)
-    ];
+    if (opening && !opening.overhead && rooms.get(opening.room)?.roomType !== "GARAGE") return { entrance, opening };
+  }
+  return undefined;
+}
+
+/**
+ * A garland round the front door, with lights on it: up from near the ground beside the doorway, over its head and down
+ * the other side, on the wall's outside face.
+ */
+function doorGarland(front: ReturnType<typeof frontDoor>, elevation: number, storeyHeight: number, storey: number): FestiveString | undefined {
+  if (!front) return undefined;
+  const { entrance, opening } = front;
+  const { out } = entrance;
+  const along = { x: out.y, y: -out.x };
+  const face = opening.wallThickness / 2 + GARLAND.radius;
+  const half = opening.width / 2 + GARLAND.side;
+  const head = elevation + openingHeights(storeyHeight).door + GARLAND.above;
+  const at = (a: number, z: number, more = 0): { x: number; y: number; z: number } =>
+    ({ x: entrance.x + along.x * a + out.x * (face + more), y: entrance.y + along.y * a + out.y * (face + more), z });
+  // Its corners rounded, so it hangs as a rope of greenery does.
+  const corner = GARLAND.side;
+  const path = (more = 0): Array<{ x: number; y: number; z: number }> => [
+    at(-half, elevation + GARLAND.foot, more), at(-half, head - corner, more), at(-half + corner * 0.3, head - corner * 0.3, more), at(-half + corner, head, more),
+    at(half - corner, head, more), at(half - corner * 0.3, head - corner * 0.3, more), at(half, head - corner, more), at(half, elevation + GARLAND.foot, more)
+  ];
+  return {
+    kind: "door",
+    bulbs: beads(path(GARLAND.radius * 0.8), BULB_SPACING.door, false),
+    garland: { path: path().flatMap((point) => [round(point.x), round(point.y), round(point.z)]), radius: GARLAND.radius },
+    storey
+  };
+}
+
+/**
+ * The doormat inside the front door, mm: how much narrower than the doorway it is, its width at most and at least, the
+ * depths it comes in, how far from the wall it lies, how high its bristles stand and its rubber edge, and how wide that is.
+ */
+const MAT = { narrower: 150, widest: 900, narrowest: 450, depths: [450, 350], gap: 60, height: 12, edge: 8, border: 35 } as const;
+
+/**
+ * A doormat on the floor just inside the front door, in the middle of the doorway: coir with a dark rubber edge. It
+ * needs clear floor under all of it, so where furniture, a wall or a stair stands too near, a shallower one is laid, or none.
+ */
+function doorMat(front: ReturnType<typeof frontDoor>, elevation: number, storey: number, solids: readonly Solid[]): Solid | undefined {
+  if (!front) return undefined;
+  const { entrance: { x, y, out }, opening } = front;
+  const width = Math.min(MAT.widest, opening.width - MAT.narrower);
+  if (width < MAT.narrowest) return undefined;
+  const inward = openingInward(opening);
+  // The wall's face on the house's side: the named room's, or the other where the door is written on a porch.
+  const near = (inward.x * out.x + inward.y * out.y < 0 ? opening.faces.inside : opening.faces.outside) + MAT.gap;
+  const rectangleIn = (inset: number, depth: number): Point[] => {
+    const at = (a: number, d: number): Point => ({ x: round(x + out.y * a - out.x * d), y: round(y - out.x * a - out.y * d) });
+    const half = width / 2 - inset;
+    return anticlockwise([at(-half, near + inset), at(half, near + inset), at(half, near + depth - inset), at(-half, near + depth - inset)]);
+  };
+  const here = solids.filter((solid) => solid.storey === storey);
+  const floors = here.filter((solid) => solid.kind === "slab" && Math.abs(solid.top - elevation) < 1);
+  const standing = here.filter((solid) => ["wall", "post", "stair", "furniture"].includes(solid.kind) && solid.top > elevation + 1 && solid.bottom < elevation + MAT.height);
+  for (const depth of MAT.depths) {
+    const footprint = rectangleIn(0, depth);
+    if (!footprint.every((corner) => floors.some((floor) => inside(corner, floor.footprint)))) continue;
+    if (standing.some((solid) => area(clipConvex(solid.footprint, footprint)) > 1)) continue;
+    const part = (material: Material, inset: number, height: number): Part =>
+      ({ material, footprint: rectangleIn(inset, depth), bottom: elevation, top: elevation + height, form: { shape: "rounded", radius: 4 } });
     return {
-      kind: "door",
-      bulbs: beads(path(GARLAND.radius * 0.8), BULB_SPACING.door, false),
-      garland: { path: path().flatMap((point) => [round(point.x), round(point.y), round(point.z)]), radius: GARLAND.radius },
-      storey
+      id: `mat@${opening.location.line}`, kind: "mat", material: "coir", storey, footprint, bottom: elevation, top: elevation + MAT.height,
+      parts: [part("dark", 0, MAT.edge), part("coir", MAT.border, MAT.height)]
     };
   }
   return undefined;
@@ -2444,8 +2493,11 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
   let sceneStoreys: SceneStorey[] = storeys.map(({ part: _part, ...storey }) => storey);
   const houseEntrances = entrancesOf(plan, storeys[groundIndex]!.part, storeys[groundIndex]!.elevation);
   const entrances = [...gateEntrances(plan), ...houseEntrances];
-  const garland = doorGarland(storeys[groundIndex]!.part, storeys[groundIndex]!.elevation, storeys[groundIndex]!.height, houseEntrances, groundIndex);
+  const front = frontDoor(storeys[groundIndex]!.part, houseEntrances);
+  const garland = doorGarland(front, storeys[groundIndex]!.elevation, storeys[groundIndex]!.height, groundIndex);
   if (garland) festive.push(garland);
+  const mat = doorMat(front, storeys[groundIndex]!.elevation, groundIndex, solids);
+  if (mat) solids.push(mat);
   const siteHoles: Point[][] = [];
   for (const placement of plan.plans ?? []) {
     const child = buildScene(placement.plan, options);
