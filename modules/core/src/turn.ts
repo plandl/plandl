@@ -64,6 +64,6 @@ export function endAsDrawn(item: Pick<ResolvedFurniture, "side" | "rotate">, end
 /** Why a kind of furniture takes no ROTATE, and what to write instead. */
 export function cannotTurn(type: FurnitureType): string {
   const lead = `${withArticle(FURNITURE_WORDS[type])} ${FIXED_FURNITURE[type]}, so it takes no ROTATE. Remove ROTATE`;
-  const elsewhere = ["POOL", "CAR", "TREE", "BUSH"].includes(type) ? "" : "; to face it another way, put it on another wall";
+  const elsewhere = ["POOL", "CAR", "TREE", "BUSH", "PLANT"].includes(type) ? "" : "; to face it another way, put it on another wall";
   return `${lead[0]!.toUpperCase()}${lead.slice(1)}${elsewhere}.`;
 }
