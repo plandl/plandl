@@ -333,6 +333,7 @@ const RECIPES: Partial<Record<Material | "ground", TextureRecipe>> = {
   panel: { px: 512, size: 0.96, paint: panelling(36, 50, 77, 10) },
   // Slats of 72mm with 13mm gaps.
   duckboard: { px: 512, size: 0.85, paint: duckboards(32, 40, 64, 10, 8) },
+  coir: { px: 256, size: 0.3, paint: speckle("#a47c4c", 9000, 0.3, [0.5, 1.6]) },
   lawn: { px: 512, size: 2, paint: grass(88, 34, 44) },
   ground: { px: 512, size: 2, paint: grass(84, 30, 45) }
 };
