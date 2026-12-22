@@ -2194,7 +2194,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       const ceiling = top - L;
       // A tall potted plant grows no higher than the ceiling lets it.
       const height = item.type === "PLANT" ? Math.min(furnitureHeight(item), ceiling - PLANT_HEADROOM) : furnitureHeight(item);
-      const looks = furnitureParts(item, L, ceiling);
+      const looks = furnitureParts(item, L, ceiling, ceilings.length > 0 ? (point) => lowestOver(ceilings, rectangle(point.x - 5, point.y - 5, point.x + 5, point.y + 5))?.height ?? Infinity : undefined);
       const parts = looks.main;
       if (item.type === "CAR") {
         for (const footprint of headlightPools(LocalFrame.of(item, L), FURNITURE_HEIGHTS.CAR, item.padding)) beams.push({ footprint, z: L, storey: index, car: `furniture${line}` });

@@ -137,7 +137,7 @@ const SUN_INTENSITY = 3.5;
 /**
  * How each material looks: its colour (white under a texture, which brings its own), and how rough or shiny it is.
  * `bounce` strengthens the soft environment light on it: white paint indoors catches the light every white wall round
- * it throws back, which the renderer does not trace, so the room's walls and ceiling read white and not grey.
+ * it throws back, which the renderer does not trace, so the room's walls, ceiling, doors and painted furniture read white and not grey.
  */
 const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; metalness?: number; opacity?: number; bounce?: number }>> = {
   "wall-top": { colour: "#3d434d", roughness: 0.9 },
@@ -154,8 +154,8 @@ const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; meta
   carport: { colour: "#ffffff", roughness: 0.8 },
   glass: { colour: "#cfe6f5", roughness: 0.05, opacity: 0.25 },
   pane: { colour: "#cfe6f5", roughness: 0.05, opacity: 0.25 },
-  door: { colour: "#f1ede6", roughness: 0.55 },
-  frame: { colour: "#f7f7f4", roughness: 0.5 },
+  door: { colour: "#f1ede6", roughness: 0.55, bounce: 2 },
+  frame: { colour: "#f7f7f4", roughness: 0.5, bounce: 2 },
   stair: { colour: "#ffffff", roughness: 0.6 },
   railing: { colour: "#9fb3c4", roughness: 0.2, opacity: 0.4 },
   post: { colour: "#4a5568", roughness: 0.6, metalness: 0.3 },
@@ -164,7 +164,7 @@ const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; meta
   linen: { colour: "#ffffff", roughness: 0.95 },
   sanitary: { colour: "#fbfcfd", roughness: 0.2 },
   appliance: { colour: "#d5dbe1", roughness: 0.35, metalness: 0.2 },
-  lacquer: { colour: "#f3f1ec", roughness: 0.45 },
+  lacquer: { colour: "#f3f1ec", roughness: 0.45, bounce: 2 },
   stone: { colour: "#ffffff", roughness: 0.6 },
   metal: { colour: "#c9cdd2", roughness: 0.3, metalness: 0.85 },
   dark: { colour: "#2b2f35", roughness: 0.45, metalness: 0.1 },
