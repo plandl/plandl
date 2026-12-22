@@ -1,7 +1,7 @@
 {
   "version":"1.0",
   "plan:House":{
-    "note":"Bedroom furniture: a main bedroom with a vanity desk, a single bedroom with a desk, and a walk-in wardrobe, off one hall. A bedroom needs a bed, and a bed belongs in a bedroom.",
+    "note":"Bedroom furniture: a main bedroom with a bench at the foot of the bed, a cot and a vanity desk, a single bedroom with a desk, and a walk-in wardrobe, off one hall. A bedroom needs a bed or a cot, and both belong in a bedroom.",
     "grid":{"lines_x":[4400,5600,9000],"lines_y":[1800,4600]},
     "room:Main":{
       "label":"Main bedroom",
@@ -11,11 +11,18 @@
       "window:1":{"wall":"bottom","offset":1400,"width":1200},
       "window:2":{"wall":"left","offset":2400,"width":1200,"curtains":true},
       "bed":{
-        "note":"A double bed, its headboard on the top wall: \"nightstands\":\"both\" adds a 450mm nightstand each side, beyond its width. It keeps 600mm clear at its foot and both sides, to walk round it and make it.",
+        "note":"A double bed, its headboard on the top wall: \"nightstands\":\"both\" adds a 450mm nightstand each side, beyond its width. \"foot_bench\":true puts a bench across its foot, centred on it. It keeps 600mm clear past the bench and on both sides, to walk round it and make it.",
         "wall":"top",
         "offset":600,
         "width":1600,
-        "nightstands":"both"
+        "nightstands":"both",
+        "foot_bench":true
+      },
+      "cot":{
+        "note":"A baby's cot, a long side on the wall and away from the windows. It keeps 600mm clear along its other long side, to lift the child out.",
+        "wall":"right",
+        "offset":1700,
+        "width":1250
       },
       "desk":{
         "note":"A vanity desk (a dressing table) for make-up: \"type\":\"vanity\" is a small desk, 450mm deep, with its own mirror on it. The mirror would cover the glass of a window behind it, so the desk stands against a plain wall.",

@@ -15,6 +15,7 @@ import {
   bidetGeometry,
   cornerFireplace,
   facingBox,
+  FOOT_BENCH_HEIGHT,
   FIREBOX_BOTTOM,
   FIREBOX_HEIGHT,
   HEARTH_DEPTH,
@@ -240,6 +241,48 @@ function nightstand(frame: LocalFrame): Part[] {
     frame.ellipse("metal", W / 2, D * 0.45, 10, 10, NIGHTSTAND_HEIGHT + 20, NIGHTSTAND_HEIGHT + 260, ROUND, 10),
     frame.ellipse("linen", W / 2, D * 0.45, 120, 120, NIGHTSTAND_HEIGHT + 200, NIGHTSTAND_HEIGHT + 400, { shape: "round", taper: 0.7 }, 24)
   ];
+}
+
+/** The bench at the foot of a bed: a padded seat on a wooden frame. The duvet hangs over the foot, so it stands clear of that. */
+function footBench(frame: LocalFrame): Part[] {
+  const { width: W, depth: D } = frame;
+  const H = FOOT_BENCH_HEIGHT;
+  const back = 15;
+  return [
+    ...legs(frame, "wood", 0, back, W, D, 55, 25, H - 150),
+    frame.box("wood", 0, back, W, D, H - 160, H - 90, rounded(10)),
+    frame.box("linen", 5, back + 5, W - 5, D - 5, H - 95, H, rounded(35))
+  ];
+}
+
+/** A cot: a post at each corner, solid ends, bars down both long sides and a mattress on a raised base, with no pillow. */
+function cot(item: ResolvedFurniture, floor: number, H: number): Part[] {
+  // Drawn along its length: end-on to its wall, the frame is turned, its head at the wall.
+  const [p0, p1, p2, p3] = item.footprint as [Point, Point, Point, Point];
+  const frame = item.width >= item.depth ? LocalFrame.of(item, floor) : new LocalFrame([p0, p3, p2, p1], item.depth, item.width, floor);
+  const { width: L, depth: S } = frame;
+  const post = 45;
+  const rail = 28;
+  const parts: Part[] = [];
+  for (const a of [0, L - post]) {
+    for (const d of [0, S - post]) parts.push(frame.box("wood", a, d, a + post, d + post, 0, H, rounded(10)));
+    parts.push(frame.box("wood", a + 10, post, a + post - 10, S - post, 150, H - 20));
+  }
+  const bars = Math.max(6, Math.round((L - 2 * post) / 80));
+  for (const d of [8, S - 8 - rail]) {
+    parts.push(frame.box("wood", post, d, L - post, d + rail, H - 40, H, rounded(8)));
+    parts.push(frame.box("wood", post, d, L - post, d + rail, 150, 200, rounded(8)));
+    for (let index = 1; index < bars; index += 1) {
+      const a = post + (L - 2 * post) * index / bars;
+      parts.push(frame.box("wood", a - 9, d + 5, a + 9, d + rail - 5, 190, H - 30));
+    }
+  }
+  parts.push(
+    frame.box("wood", post, 40, L - post, S - 40, 250, 280),
+    frame.box("linen", post + 5, 42, L - post - 5, S - 42, 280, 390, rounded(30)),
+    frame.box("soft", L * 0.45, 40, L - post - 3, S - 40, 340, 410, rounded(20))
+  );
+  return parts;
 }
 
 /** Upholstery shared by sofas and armchairs. */
@@ -1657,7 +1700,7 @@ function flowers(frame: LocalFrame, H: number): Part[] {
 
 /**
  * The parts of one piece: `main` for its WIDTH x DEPTH, and `attached` for each of its attachedParts in order (a bed's
- * nightstands, a sofa's wing). A tree's trunk is a solid of its own: `trunk`; so is each of a car's or a wardrobe's
+ * nightstands and its bench, a sofa's wing). A tree's trunk is a solid of its own: `trunk`; so is each of a car's or a wardrobe's
  * `doors`, shut.
  */
 export interface FurnitureParts {
@@ -1684,8 +1727,10 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
         const a = end === "START" ? -NIGHTSTAND_WIDTH : item.width;
         return nightstand(new LocalFrame([frame.at(a, 0), frame.at(a + NIGHTSTAND_WIDTH, 0), frame.at(a + NIGHTSTAND_WIDTH, NIGHTSTAND_DEPTH), frame.at(a, NIGHTSTAND_DEPTH)], NIGHTSTAND_WIDTH, NIGHTSTAND_DEPTH, floor));
       });
-      return { main: bed(frame, H), attached: stands };
+      const bench = item.footBench && attached[stands.length] ? [footBench(new LocalFrame(attached[stands.length]!, item.footBench.width, item.footBench.depth, floor))] : [];
+      return { main: bed(frame, H), attached: [...stands, ...bench] };
     }
+    case "COT": return main(cot(item, floor, H));
     case "SOFA": {
       const mirrored = item.wing?.at === "START";
       const parts = sofa(item, LocalFrame.of(item, floor, mirrored), H);

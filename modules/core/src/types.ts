@@ -233,6 +233,7 @@ export interface ColumnDefinition extends DefinitionBase {
 
 export const FURNITURE_TYPES = [
   "BED",
+  "COT",
   "DESK",
   "CABINET",
   "WALL_CABINET",
@@ -359,6 +360,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   clearance?: Scalar;
   /** BED: nightstands beside the headboard, part of the bed. */
   nightstands?: FurnitureEnd | "BOTH";
+  /** BED FOOT_BENCH=TRUE: a bench across its foot, part of the bed. */
+  footBench?: true;
   /** SOFA: a corner or chaise at one end. */
   wing?: { shape: SofaWing; at: FurnitureEnd };
   /** TABLE: the sides chairs stand on, as written; none for TYPE=COFFEE. */
@@ -979,6 +982,8 @@ export interface ResolvedFurniture {
   clearance: ResolvedClearance[];
   /** BED: the ends that carry a nightstand. */
   nightstands?: FurnitureEnd[];
+  /** BED FOOT_BENCH=TRUE: the bench across its foot, centred on the bed: how long it is and how far it reaches past the foot. */
+  footBench?: { width: number; depth: number };
   /** SOFA: the corner or chaise, reaching `reach` from the wall at one end. */
   wing?: { shape: SofaWing; at: FurnitureEnd; reach: number };
   /**

@@ -7,6 +7,7 @@ import type { FurnitureEnd, FurnitureType, ResolvedClearance, ResolvedFurniture,
 /** Each furniture type in words. */
 export const FURNITURE_WORDS: Readonly<Record<FurnitureType, string>> = Object.freeze({
   BED: "bed",
+  COT: "cot",
   DESK: "desk",
   CABINET: "cabinet",
   WALL_CABINET: "wall cabinet",
@@ -102,6 +103,7 @@ export function clearanceUse(item: ResolvedFurniture, where: ResolvedClearance["
 }
 
 const CLEARANCE_USES: Readonly<Partial<Record<FurnitureType, string>>> = {
+  COT: "to lift the child in and out",
   DESK: "to pull out the chair and stand up",
   CABINET: "to open it and work there",
   SINK: "to stand at it",

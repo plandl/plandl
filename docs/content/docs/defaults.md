@@ -59,12 +59,12 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 | 20mm | `toilet` with `"type":"squat"`: the pan's rim, set in the floor; its flush cistern hangs on the wall from 1500mm to 1850mm up |
 | 400mm | `toilet` (the seat), `bidet` (the rim; a `"type":"wall_hung"` one has its underside 100mm off the floor) |
 | 420mm | `table` with `"type":"coffee"`, a [coffee table](#coffee-tables) |
-| 450mm | `shoe_bench` (the seat) |
+| 450mm | `shoe_bench` (the seat), and the bench at the foot of a bed |
 | 500mm | `tv_stand` |
 | 550mm | `bed`, `bathtub`, and a bed's nightstands |
 | 700mm | `heater` |
 | 750mm | `desk`, `table`; on a `desk` with `"type":"vanity"`, a [vanity desk](#vanity-desks), the mirror stands from 900mm to 1450mm up |
-| 850mm | `sofa`, `armchair`, `washer`, `dishwasher` |
+| 850mm | `cot` (the top of its sides), `sofa`, `armchair`, `washer`, `dishwasher` |
 | 900mm | `cabinet`, `sink`, `oven`, `cooktop`, `island`, `bench` (a single bench) |
 | 1000mm | `bench` in a sauna: the upper bench of two tiers, the lower one 550mm; with `"tiers":3` 1150, 700 and 250mm |
 | 1000mm | `bush`, round |
@@ -106,7 +106,8 @@ Each kind of furniture has a standard depth, used when `depth` is omitted. `plan
 
 | Kind | Standard depth | Typical width along the wall |
 |---|---:|---|
-| `bed` | 2000mm | 900mm single, 1400–1800mm double, plus 450mm for each nightstand (`"nightstands":"start"`, `end` or `both`; a nightstand is 400mm deep) |
+| `bed` | 2000mm | 900mm single, 1400–1800mm double, plus 450mm for each nightstand (`"nightstands":"start"`, `end` or `both`; a nightstand is 400mm deep); `"foot_bench":true` adds 400mm at its foot (see [below](#benches-at-the-foot-of-a-bed)) |
+| `cot` | 700mm | 1250mm, a long side on its wall; end-on 700mm with `"depth":1250`; a cot bed 1450 × 760mm (see [below](#cots)) |
 | `desk` | 600mm | 1200–1600mm; `width` × `depth` is the desktop, and a chair is drawn in front of it, so keep about 600mm clear there |
 | `desk` with `"type":"vanity"` | 450mm | 800–1200mm, with an oval mirror 400mm wide on it (see [below](#vanity-desks)) |
 | `cabinet` | 600mm | any; kitchen base units 600mm each |
@@ -148,7 +149,8 @@ Each kind keeps a [clearance](../language/#clearances): floor no other furniture
 
 | Kind | Clearance | Where |
 |---|---:|---|
-| `bed` | 600mm | at the foot and on both sides of a double bed (`width` 1300mm or more), with both foot corners; a single bed only on its freer side, with that foot corner, where 800mm of the length free is enough |
+| `bed` | 600mm | at the foot and on both sides of a double bed (`width` 1300mm or more), with both foot corners; a single bed only on its freer side, with that foot corner, where 800mm of the length free is enough; with a `foot_bench`, from the front of the bench |
+| `cot` | 600mm | along one long side, to lift the child out, where 800mm of it free is enough: the front, or for one end-on to its wall the freer side; none for a cot right against a bed's side |
 | `desk` | 900mm | in front, to pull out the chair |
 | `cabinet`, `oven`, `cooktop`, `fridge`, `dishwasher` | 1000mm | in front: the kitchen work aisle and open doors |
 | `sink` | 1000mm | in front; 700mm for a basin in a `bathroom`, `wc`, or `utility` room |
@@ -178,6 +180,30 @@ Each kind keeps a [clearance](../language/#clearances): floor no other furniture
 ### Double beds
 
 A bed counts as a double from 1300mm. The narrowest standard double is 1350mm wide (4 ft 6 in in the UK, 54 in in the US). A 1200mm small double suits one sleeper, or [two now and then](https://bedadvice.co.uk/bed-talk/bed-sizes-uk-bed-and-mattress-size-guide/), so one side may stand against a wall. If two people share yours, leave 600mm on both sides yourself: `plandl check` will not ask for it.
+
+### Benches at the foot of a bed
+
+`"foot_bench":true` on a `bed` puts a bench across its foot, part of the bed and centred on it.
+
+| Setting | Value | Why |
+|---|---:|---|
+| Length | the bed's `width` less 200mm | Within the bed's sides. Homemakers says [80–90% of the bed's width](https://www.homemakers.com/blog/ideas-and-advice/5-steps-to-choosing-the-perfect-bedroom-bench.html), Chita Living pairs [a 48in bench with a 64in frame and a 60in one with an 80in frame](https://chitaliving.com/blogs/furniture-guide/end-of-bed-bench), 75%. 200mm less is 86% of a 1400mm bed and 89% of an 1800mm one |
+| Depth | 400mm | Chita Living's example is 18in (457mm); shops sell many at 400mm |
+| Height | 450mm | Homemakers asks for a seat a few inches below the top of the mattress, here 550mm |
+| Clear floor past it | 600mm | What PlanDL asks at any bed's foot. Chita Living and [Houzz](https://www.houzz.com/magazine/key-measurements-to-help-you-design-your-dream-bedroom-stsetivw-vs~25889748) ask 30–36in (762–914mm) for a way people walk through, so leave more where the room allows: `"clearance":900` on the bed makes `check` ask for it |
+
+### Cots
+
+| Setting | Value | Why |
+|---|---:|---|
+| Size | 1250 × 700mm | IKEA's [SNIGLAR](https://www.ikea.com/gb/en/p/sniglar-cot-beech-30248537/) is 1240 × 660mm for a 1200 × 600mm mattress, its [SUNDVIK](https://www.ikea.com/gb/en/p/sundvik-cot-white-60497587/) cot bed 1450 × 760mm for a 1400 × 700mm one |
+| Height | 850mm | SNIGLAR's sides are 800mm high, SUNDVIK's 850mm |
+| Least length | 900mm | The European standard for cots, EN 716, covers those 900–1400mm long inside |
+| Clear floor | 600mm on one long side | Our judgement, a bed's own figure: we found no published one |
+| Against a bed | within 50mm | [No gap between the cot and the bed](https://www.basisonline.org.uk/side-car-cribs-bedside-cots-and-co-sleepers/) (BASIS); 50mm is the check's tolerance, not a safe gap |
+| From a window | 300mm, advice | RoSPA keeps a cot [away from radiators and sunny windows](https://rospa.com/keeping-kids-safe-hub/bedtime) and looped blind cords out of a child's bedroom. It gives no distance: 300mm is our judgement |
+
+A cot in the parents' room is usual: Northern Ireland's [housing association guide](https://www.communities-ni.gov.uk/sites/default/files/publications/communities/hagds-tba-standards-bedroom-furniture-and-space-requirements.pdf) asks for occasional space for one, 600 × 1200mm, in the main bedroom of a family home. PlanDL has no radiators, so `check` cannot tell when a cot stands beside one.
 
 ### Coffee tables
 

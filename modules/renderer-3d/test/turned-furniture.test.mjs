@@ -57,3 +57,36 @@ test("the 2D symbol is drawn in the turned frame, the same symbol as square", ()
   for (const [value, expected] of [[a, 1], [b, -1], [c, 1], [d, 1]]) assert.equal(Math.sign(value), expected);
   assert.ok(Math.abs(Math.abs(a) - Math.abs(b)) < 1e-3 * Math.abs(a));
 });
+
+test("a turned bed takes its foot bench with it, and a cot turns, in the model and the drawing", () => {
+  const made = (rotate) => resolveSource(JSON.stringify({
+    version: "1.0",
+    "plan:House": {
+      grid: { lines_x: [7000], lines_y: [6000] },
+      "room:Bed": {
+        type: "bedroom", x: [0, 1], y: [0, 1],
+        bed: { wall: "top", offset: 1500, padding: 900, width: 1600, foot_bench: true, rotate },
+        cot: { wall: "bottom", offset: 5000, padding: 500, width: 1250, rotate }
+      },
+      "door:Entry": { wall: "Bed.right", offset: 300, width: 900 }
+    }
+  })).plan;
+  const [square, turned] = [made(0), made(30)];
+  for (const [at, item] of square.furniture.entries()) {
+    const about = { x: (item.footprint[0].x + item.footprint[2].x) / 2, y: (item.footprint[0].y + item.footprint[2].y) / 2 };
+    // The piece's own solid, and the bench's beside the bed's.
+    const parts = (made) => {
+      const solids = buildScene(made).solids.filter((entry) => entry.id.startsWith("furniture"));
+      return (at === 0 ? solids.slice(0, -1) : solids.slice(-1)).flatMap((entry) => entry.parts);
+    };
+    const [before, after] = [parts(square), parts(turned)];
+    assert.equal(after.length, before.length);
+    const [cos, sin] = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
+    for (const [index, part] of before.entries()) for (const [corner, { x, y }] of part.footprint.entries()) {
+      const expected = { x: about.x + (x - about.x) * cos + (y - about.y) * sin, y: about.y - (x - about.x) * sin + (y - about.y) * cos };
+      const other = after[index].footprint[corner];
+      assert.ok(Math.hypot(other.x - expected.x, other.y - expected.y) < 0.2, `${item.type} part ${index}`);
+    }
+  }
+  assert.notEqual(renderSvg(square), renderSvg(turned));
+});
