@@ -42,10 +42,14 @@ export function spaceOutline(room: ResolvedRoom): Point[] {
   return [{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }];
 }
 
-/** Whether a point lies in a space: in its rectangle, and for a half room on its side of the diagonal. */
+/**
+ * Whether a point lies in a space: in its rectangle, for a half room on its side of the diagonal, and for a stair not
+ * on the floor a room takes under it.
+ */
 export function spaceContains(room: ResolvedRoom, point: Point): boolean {
   const { minX, maxX, minY, maxY } = room.bounds;
   const inBox = point.x > minX - EPSILON && point.x < maxX + EPSILON && point.y > minY - EPSILON && point.y < maxY + EPSILON;
+  if (inBox && room.under?.some(({ bounds }) => point.x > bounds.minX + EPSILON && point.x < bounds.maxX - EPSILON && point.y > bounds.minY + EPSILON && point.y < bounds.maxY - EPSILON)) return false;
   if (!inBox || !room.half) return inBox;
   const [corner, a, b] = halfTriangle(room.bounds, room.half) as [Point, Point, Point];
   const side = (p: Point): number => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);

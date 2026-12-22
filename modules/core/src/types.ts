@@ -803,6 +803,11 @@ export interface ResolvedRoom {
   storey?: string;
   overhang?: boolean;
   stair?: ResolvedStairFlight;
+  /**
+   * A stair on the storey it starts from: the cells of its rectangle that rooms use, under its landing and higher
+   * flights. They are the rooms' floor, not the stair's: `x`, `y` and `bounds` stay the whole stair.
+   */
+  under?: Array<{ room: string; x: [number, number]; y: [number, number]; bounds: { minX: number; maxX: number; minY: number; maxY: number } }>;
   /** ROOM HALF: the triangle of the rectangle this room keeps. `bounds` stays the whole rectangle. */
   half?: HalfCorner;
   x: [number, number];
