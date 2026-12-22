@@ -353,6 +353,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   padding?: Scalar;
   width: Scalar;
   depth?: Scalar;
+  /** ROTATE: degrees clockwise about its middle, 1 to 359. Omitted for 0, square to its wall. */
+  rotate?: number;
   /** CLEARANCE: how deep the clear floor around it is, on every side its type needs one. 0 means none. */
   clearance?: Scalar;
   /** BED: nightstands beside the headboard, part of the bed. */
@@ -601,6 +603,8 @@ export interface LandDefinition extends DefinitionBase {
   padding?: Scalar;
   width: Scalar;
   depth?: Scalar;
+  /** ROTATE: degrees clockwise about its middle, 1 to 359. Omitted for 0. */
+  rotate?: number;
   plantType?: PlantType;
   /** TABLE: the sides with chairs. */
   chairs?: FurnitureFace[];
@@ -962,7 +966,15 @@ export interface ResolvedFurniture {
   padding: number;
   width: number;
   depth: number;
-  /** WIDTH x DEPTH from the wall: for a BED the bed alone, for a corner or chaise SOFA its straight part. */
+  /**
+   * ROTATE: degrees it is turned clockwise about the middle of its footprint, 1 to 359. Omitted for a piece square to
+   * its wall. `side`, `offset` and `padding` are where it stood before the turn.
+   */
+  rotate?: number;
+  /**
+   * WIDTH x DEPTH from the wall: for a BED the bed alone, for a corner or chaise SOFA its straight part. Its corners in
+   * the order near start, near end, far end, far start, turned with the piece.
+   */
   footprint: Point[];
   clearance: ResolvedClearance[];
   /** BED: the ends that carry a nightstand. */

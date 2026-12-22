@@ -1,3 +1,4 @@
+import { turnFootprint } from "./turn.js";
 import { BARBECUE_HOUSE_DISTANCE, DEFAULT_WALLS, DRIVEWAY_GATE_MIN_WIDTH, FURNITURE_DEPTHS, POOL_DECK, ROUND_PLANTS, TREE_TRUNK, WALKWAY_MIN_WIDTH } from "./defaults.js";
 import { outerBounds } from "./compose.js";
 import type { ResolveOptions } from "./compose.js";
@@ -829,13 +830,14 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
         return;
       }
     }
-    // [near start, near end, far end, far start], as furniture against a wall is.
-    const footprint: Point[] = [
+    // [near start, near end, far end, far start], as furniture against a wall is; ROTATE turns it about its middle.
+    const square: Point[] = [
       origin,
       { x: origin.x + along.x * width, y: origin.y + along.y * width },
       { x: origin.x + along.x * width + inward.x * depth, y: origin.y + along.y * width + inward.y * depth },
       { x: origin.x + inward.x * depth, y: origin.y + inward.y * depth }
     ];
+    const footprint = definition.rotate ? turnFootprint(square, definition.rotate) : square;
     const middle = { x: (footprint[0]!.x + footprint[2]!.x) / 2, y: (footprint[0]!.y + footprint[2]!.y) / 2 };
     const ground = type === "TREE" ? trunkOf(middle) : boxOf(footprint);
     // It stands on the land: a tree's trunk inside the fence; anything else wholly inside it, off the sockets.
@@ -845,7 +847,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       return;
     }
     if (type !== "TREE") {
-      const on = placed.find((socket) => boxOverlap(socket.bounds, ground) > 1);
+      const on = placed.find((socket) => boxOverlap(socket.bounds, ground) > 1 && (!definition.rotate || area(clipConvex(footprint, boxPoints(socket.bounds))) > 1));
       if (on) {
         report(diagnostics, "ON_BUILDING", `${label} stands on ${on.type} ${on.name} (${sizeText(on.bounds)}, from ${pointText({ x: on.bounds.minX, y: on.bounds.minY })}). Plants and garden furniture stand on the land round the buildings: move it clear${definition.wall && !/^EDGE/.test(definition.wall) ? `, with a larger PADDING` : ""}.`, definition.location);
         return;
@@ -860,6 +862,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       padding,
       width,
       depth,
+      ...(definition.rotate ? { rotate: definition.rotate } : {}),
       footprint,
       clearance: [],
       ...(type === "TABLE" ? { chairs: definition.chairs ?? (depth >= 1200 ? ["FRONT", "BACK", "START", "END"] : ["FRONT", "BACK"]) } : {}),
@@ -949,7 +952,7 @@ function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurnitur
 
   // Nothing stands on a path; a barbecue keeps its smoke away from the buildings.
   for (const { item, ground } of furniture) {
-    const path = paths.find((candidate) => candidate.polygons.some((polygon) => boxOverlap(boxOf(polygon), ground) > 1 && clipConvex(polygon, boxPoints(ground)).length > 0));
+    const path = paths.find((candidate) => candidate.polygons.some((polygon) => boxOverlap(boxOf(polygon), ground) > 1 && clipConvex(polygon, item.rotate ? item.footprint : boxPoints(ground)).length > 0));
     if (path) {
       warn(diagnostics, "PATH_BLOCKED", `${item.type === "TREE" ? "The trunk of the tree" : `The ${item.type.toLowerCase()}`} on line ${item.location.line} stands on PATH${path.name ? ` ${path.name}` : ""} from ${path.from} to ${path.to}. Move it off the path, with a larger PADDING or another OFFSET.`, item.location);
     }

@@ -1,8 +1,11 @@
 // The JSON's own rules, which no line has: an option's key names its group, and a door or opening between two rooms
 // is the building's (or its storey's), written once, not in one of the rooms.
 
-import type { Diagnostic } from "../types.js";
+import { FIXED_FURNITURE } from "../defaults.js";
+import { cannotTurn } from "../turn.js";
+import type { Diagnostic, FurnitureType } from "../types.js";
 import { isChild, isObject, keyFor, kindOf, nameOf, optionsOfKey, pairsOfKey, pointer, SPACES, type JsonObject } from "./keys.js";
+import { jsonMessage } from "./messages.js";
 
 export function jsonRules(json: JsonObject): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
@@ -21,6 +24,9 @@ export function jsonRules(json: JsonObject): Diagnostic[] {
         if (known === undefined) groupOf.set(option, { group, at: here });
         else if (known.group !== group) error(here, "OPTION_GROUP", `Option ${option} is in group ${known.group} (${known.at}), so a key names it ${known.group}:${option}, not ${group}:${option}.`);
       }
+      // A piece fixed to its wall does not turn.
+      const type = kindOf(key).toUpperCase() as FurnitureType;
+      if (isObject(value) && "rotate" in value && type in FIXED_FURNITURE) error(`${here}/rotate`, "INVALID_PARAMETER", jsonMessage(cannotTurn(type)));
       if (isObject(value)) keys(value, here);
     }
   };

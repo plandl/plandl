@@ -323,7 +323,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
 - A tree stands where it grows, "at" the middle of its trunk: a fixed point the buildings keep off (BUILDING_ON_TREE).
   "width" is how far its crown spreads; only its ${TREE_TRUNK}mm trunk stands on the ground.
 - A bush, flowers and garden furniture (${outdoorFurniture}) stand "at" a point, the middle of the piece, or along
-  something, with "wall", "offset" along it and "padding" out from it, as furniture stands along a wall:
+  something, with "wall", "offset" along it and "padding" out from it, as furniture stands along a wall;
+  "rotate" turns flowers or garden furniture about its middle, in degrees clockwise as drawn. "wall" is:
   "wall":"edge2", the fence of edge 2: "offset" from its first corner, "padding" into the plot;
   "wall":"House.left", a side of a building, carport or pool: "offset" from its bottom or left end, "padding" away from it,
   and it moves with it;
