@@ -1,7 +1,8 @@
 import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
 import { BATH_SHAPES, BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES } from "../types.js";
-import { MAX_BENCH_TIERS, TERRACE_ROOF_TYPE } from "../defaults.js";
+import { FIXED_FURNITURE, MAX_BENCH_TIERS, TERRACE_ROOF_TYPE } from "../defaults.js";
 import { COFFEE_TABLE_HEIGHT, FURNITURE_HEIGHTS } from "../heights.js";
+import { cannotTurn } from "../turn.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
 import type { BeyondType, Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureFace, GridLineRef, GroupDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PlanDocument, EmbeddedPlan, PlanRotation, PlantType, PointValue, RoofType, RoomType, Scalar, SocketType, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
 import { TERRACE_TYPES } from "../types.js";
@@ -121,7 +122,7 @@ const article = (word: string): string => `${/^[aeiou]/.test(word) ? "an" : "a"}
 /** A plan's hash, its plandl.com id: base58 (no 0, O, I or l) of a SHA-256, so at most 44 characters. */
 const PLAN_HASH = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
-function commandFields(command: string): { explicit: string[]; inferred: string[] } | undefined {
+function squareFields(command: string): { explicit: string[]; inferred: string[] } | undefined {
   if (command === "GROUP") return { explicit: ["NAME", "LABEL", "PICK", "DEFAULT"], inferred: [] };
   if (command === "GRID") return { explicit: ["LINES_X", "LINES_Y"], inferred: ["OUTER_DIMENSIONS", "OUTER_AREA", "PERIMETER", "TOTAL_AREA"] };
   if (command === "GRIDLINE") return { explicit: ["NAME", "X", "Y", "FROM"], inferred: [] };
@@ -155,6 +156,28 @@ function commandFields(command: string): { explicit: string[]; inferred: string[
   return undefined;
 }
 
+/** The parameters of a building plan's lines: ROTATE too, on furniture that may be turned. */
+function commandFields(command: string): { explicit: string[]; inferred: string[] } | undefined {
+  const fields = squareFields(command);
+  return fields && turns(command) ? { ...fields, explicit: [...fields.explicit, "ROTATE"] } : fields;
+}
+
+/** Whether a kind of furniture takes ROTATE: one that stands loose on the floor. */
+function turns(command: string): boolean {
+  return (FURNITURE_TYPES as readonly string[]).includes(command) && !(command in FIXED_FURNITURE);
+}
+
+/** ROTATE as written: whole degrees from 0 to 359, 0 as undefined. Anything else is an error, with the turn it means where that is plain. */
+function rotation(value: ParameterValue | undefined, invalid: (field: string, expected: string) => void): number | undefined {
+  if (value === undefined) return undefined;
+  const degrees = scalar(value);
+  const plain = degrees !== undefined && degrees.unit === undefined;
+  if (plain && Number.isInteger(degrees.value) && degrees.value >= 0 && degrees.value < 360) return degrees.value === 0 ? undefined : degrees.value;
+  const meant = plain ? ((Math.round(degrees.value) % 360) + 360) % 360 : undefined;
+  invalid("ROTATE", `whole degrees from 0 to 359, how far the piece is turned clockwise about its middle${meant === undefined ? ", such as ROTATE=45" : `: write ROTATE=${meant}`}`);
+  return undefined;
+}
+
 /** The parameters a command takes as written, in a building plan or a plot spec, and those INFER writes. */
 export function commandParameters(command: string, plot = false): { explicit: string[]; inferred: string[] } | undefined {
   return plot ? plotCommandFields(command) : commandFields(command);
@@ -175,8 +198,8 @@ function plotCommandFields(command: string): { explicit: string[]; inferred: str
   if (command === "PATH") return { explicit: ["NAME", "FROM", "TO", "WIDTH"], inferred: [] };
   // A TREE or BUSH is round, WIDTH across, so it takes no DEPTH; TYPE says what kind it is.
   if (command === "TREE" || command === "BUSH") return { explicit: [...LAND_FIELDS.filter((field) => field !== "DEPTH"), "TYPE"], inferred: [] };
-  if (command === "TABLE") return { explicit: [...LAND_FIELDS, "CHAIRS"], inferred: [] };
-  if (LAND_FURNITURE.includes(command)) return { explicit: LAND_FIELDS, inferred: [] };
+  if (command === "TABLE") return { explicit: [...LAND_FIELDS, "CHAIRS", "ROTATE"], inferred: [] };
+  if (LAND_FURNITURE.includes(command)) return { explicit: [...LAND_FIELDS, "ROTATE"], inferred: [] };
   return undefined;
 }
 
@@ -584,6 +607,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
             ? `A ${keyword} is round, WIDTH across, so it takes no DEPTH. Remove DEPTH${keyword === "TREE" ? " and give the crown's width as WIDTH" : ""}.`
             : mode.plot && keyword === "TREE" && ["WALL", "OFFSET", "PADDING"].includes(field)
               ? "A TREE stands where it grows and is not moved with the fence, a path or a building: give its trunk's place as AT=(x,y), in millimetres from the plot's origin."
+            : field === "ROTATE" && keyword in FIXED_FURNITURE
+              ? cannotTurn(keyword as FurnitureType)
             : keyword === "TERRACE" && field === "ROOF"
               ? "A TERRACE takes no ROOF parameter: cover it with a ROOF of its own, whose OVER is the terrace's name, which is a lean-to against the house unless it says TYPE=FLAT, HIP or GABLE."
               : keyword === "BATHTUB" && field === "CORNER"
@@ -1033,6 +1058,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   if (fields.PADDING !== undefined && !padding) invalid("PADDING", "a scalar");
   if (!width) invalid("WIDTH", "a scalar");
   if (fields.DEPTH !== undefined && !depth) invalid("DEPTH", "a scalar");
+  const rotate = rotation(fields.ROTATE, invalid);
   const clearance = scalar(fields.CLEARANCE);
   if (fields.CLEARANCE !== undefined && !clearance) invalid("CLEARANCE", "a length");
   const nightstands = stringValue(fields.NIGHTSTANDS);
@@ -1189,6 +1215,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     padding,
     width: width!,
     depth,
+    ...(rotate !== undefined ? { rotate } : {}),
     clearance,
     nightstands: nightstands as FurnitureDefinition["nightstands"],
     ...(tableType === "COFFEE" ? { tableType: "COFFEE" as const, chairs: [] } : chairs ? { chairs: chairs as FurnitureDefinition["chairs"] } : {}),
@@ -1448,6 +1475,7 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
   if (fields.PADDING !== undefined && !padding) invalid("PADDING", "a length");
   if (fields.WIDTH !== undefined && !width) invalid("WIDTH", "a length");
   if (fields.DEPTH !== undefined && !depth) invalid("DEPTH", "a length");
+  const rotate = rotation(fields.ROTATE, invalid);
   const plantType = stringValue(fields.TYPE);
   if (fields.TYPE !== undefined) {
     const types: readonly string[] = keyword === "TREE" ? TREE_TYPES : BUSH_TYPES;
@@ -1472,6 +1500,7 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
     ...(padding ? { padding } : {}),
     width: width!,
     ...(depth ? { depth } : {}),
+    ...(rotate !== undefined ? { rotate } : {}),
     ...(plantType && plantType !== "DECIDUOUS" ? { plantType: plantType as PlantType } : {}),
     ...(chairs ? { chairs: chairs as FurnitureFace[] } : {}),
     inferred,

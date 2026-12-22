@@ -730,6 +730,21 @@ The kinds of furniture are `bed`, `desk`, `cabinet`, `wall_cabinet`, `sink`, `fr
 
 A piece of furniture goes in the room or terrace it stands in, named by a number or anything else unique there. `wall` is one of the space's sides, `top`, `bottom`, `left`, or `right`, as drawn (furniture never stands on a [diagonal](#diagonal-walls)). They are not compass directions: a plan can be turned to suit its site, and the wall names stay the same. A piece may also stand in the plan, or its storey, with a named wall: `"wall":"Bedroom.bottom"`. `offset` runs along the inner wall face from its lowest X or Y coordinate. `padding` is the gap from that face and defaults to zero. `width` runs along the wall; optional `depth` extends into the room and otherwise uses the furniture type's standard depth. In a compound room a piece may stand across into the other members, since no wall divides them: it must stay on the compound's floor, not on its wall's member. A `sofa` on the bottom wall of an open kitchen merged into the living room, with `"padding":3600`, can stand in the living room, facing a TV on `Living.top`.
 
+`rotate` turns a piece about its middle, in whole degrees clockwise as drawn, from 0 to 359: an armchair angled toward the TV, or facing out of a corner.
+
+```json
+"room:Living":{
+  "armchair:1":{"wall":"left","offset":300,"padding":300,"width":850,"rotate":15},
+  "armchair:2":{"wall":"top","offset":180,"padding":180,"width":850,"rotate":315}
+}
+```
+
+- At 0, or without `rotate`, a piece stands square to its wall, its back to it. `offset`, `padding`, `width` and `depth` place it there first; then it turns on the spot, so changing `rotate` never moves its middle. A quarter turn to the left is 270, not -90.
+- Turned, its corners swing out: an armchair 850 mm square needs 100 mm of `padding` at 15 degrees, 160 mm at 30 and 180 mm at 45, and as much `offset` in a corner of the room. Where a corner would stand in a wall, `FURNITURE_OUTSIDE_ROOM` gives the `offset` and `padding` that hold it.
+- Everything about the piece turns with it: its clearance, a desk's or a table's chairs, a bed's nightstands, a sofa's corner. `front`, `back`, `start` and `end` stay the piece's own sides.
+- Loose furniture turns: `bed`, `sofa`, `armchair`, `desk`, `table`, `tv_stand`, `cabinet`, `wardrobe`, `island`, `bench`, `shoe_bench`, `lounger`, `barbecue` and `flowers`. What hangs on its wall (`wall_cabinet`, `hood`, `mirror`, `hooks`), is piped to it (`sink`, `toilet`, `bidet`, `shower`, `bathtub`, `washer`, `dishwasher`), stands in a row of kitchen units (`fridge`, `oven`, `cooktop`) or is fixed in its place (`heater`, `fireplace`, `pool`, `car`) takes no `rotate`, nor does a `tree` or a `bush`, which is round. A sink or cooktop is not set into a turned cabinet or island.
+- [`plandl orient`](../tooling/) keeps the look: a turned plan leaves `rotate` as it is, since it counts from the piece's wall, and a mirrored one writes 360 less it.
+
 A compound's wall steps where one member's wall gives way to another's: `Living.bottom` runs along the hall wall under the living room, then along the kitchen's far wall under an open kitchen. Each such stretch is a wall segment, and `offset` counts along the segments one after another. A piece placed on one segment may run on past its end, across the step, if all of it stays on the compound's floor; its `offset` and `padding` count on the segment it starts on. So a sofa with its back to the hall wall can run on across the opening into the kitchen, centred under a TV on `Living.top`.
 
 Outside such a step, furniture must fit on one wall segment and within the room perpendicular to the wall. `offset` starts at the inside corner, not at the grid line: a room between grid lines at 0 and 4 m has inner faces at 50 mm and 3950 mm, so its top and bottom walls are 3.9 m long. Items on perpendicular walls meet in the corner, and a door's leaf sweeps a quarter circle as wide as the leaf (`width` − 100 mm, see [Door width and leaf](#door-width-and-leaf)), so keep furniture clear of both; `plandl check` reports overlaps and furniture in door swings.
@@ -1112,6 +1127,8 @@ A `tree` stands where it grows: `at` is the middle of its trunk, a fixed point o
 - `"wall":"edge2"`: the fence of edge 2, `offset` from its first corner and `padding` into the plot;
 - `"wall":"House.left"`: a side of a building, carport or pool, `offset` from its bottom or left end and `padding` away from it. It moves with it;
 - `"wall":"Walk.left"`: a side of a named path, `left` or `right` as you walk it from `from` to `to`, `offset` along it and `padding` out from its edge. It moves with the path.
+
+`rotate` turns `flowers` or garden furniture about its middle, clockwise as drawn, as [indoors](#furniture): with `at`, about that point.
 
 Each stands inside the fence (`OUTSIDE_PLOT`), off the buildings, carports and pools (`ON_BUILDING`), and within what it stands along (`FURNITURE_OUTSIDE_WALL`). Two that overlap are `FURNITURE_OVERLAP`.
 

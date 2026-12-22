@@ -12,6 +12,7 @@ import { formatString } from "./names.js";
 import { findLine, lineLabel, ownLines, rangeLabel } from "./gridlines.js";
 import { clearanceUse, endWord, FURNITURE_WORDS, isCoffeeTable, namesOf, openingWord, pieceWord, ROOM_WORDS, withArticle } from "./wording.js";
 import type { Names } from "./wording.js";
+import { backSide, endAsDrawn, isAngled, turnFootprint, turnVector, wallAxes } from "./turn.js";
 import { outward, tableGeometry } from "./table.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_STOOL_SPACING, islandStools, STOOL_SIZE } from "./island.js";
 import { boxIn, COOKTOP_BEHIND, COOKTOP_LANDING, cooktopGlass, facingBox, WORKTOP_INSETS, WORKTOP_RUN, WORKTOP_UNITS, worktopUnit } from "./worktop.js";
@@ -271,6 +272,7 @@ const RUNS: ReadonlyArray<readonly FurnitureType[]> = [["CABINET", "SINK", "OVEN
 function underHooks(a: ResolvedFurniture, b: ResolvedFurniture): boolean {
   const [hooks, seat] = a.type === "HOOKS" ? [a, b] : [b, a];
   if (hooks.type !== "HOOKS" || !UNDER_HOOKS.includes(seat.type) || hooks.wall !== seat.wall) return false;
+  if (seat.rotate) return Math.min(alongExtent(hooks)[1], alongExtent(seat)[1]) - Math.max(alongExtent(hooks)[0], alongExtent(seat)[0]) > EPSILON;
   return Math.min(hooks.offset + hooks.width, seat.offset + seat.width) - Math.max(hooks.offset, seat.offset) > EPSILON;
 }
 
@@ -288,7 +290,7 @@ function hangsOver(a: ResolvedFurniture, b: ResolvedFurniture): boolean {
 
 /** The part of a wall mirror that hangs behind a vanity desk's own mirror, which stands at the back of the desk. */
 function behindVanity(mirror: ResolvedFurniture, desk: ResolvedFurniture): Point[] | undefined {
-  if (mirror.type !== "MIRROR" || desk.deskType !== "VANITY" || mirror.wall !== desk.wall || desk.padding > BEHIND_VANITY) return undefined;
+  if (mirror.type !== "MIRROR" || desk.deskType !== "VANITY" || mirror.wall !== desk.wall || desk.rotate || desk.padding > BEHIND_VANITY) return undefined;
   const { a0, a1, d } = vanityMirror(desk.width);
   const hidden = intersection(mirror.footprint, localRectangle(desk, a0, -desk.padding, a1, d));
   return hidden.length >= 3 && Math.abs(signedArea(hidden)) > OVERLAP_TOLERANCE / 10 ? hidden : undefined;
@@ -1947,9 +1949,7 @@ function checkOutdoors(plan: ResolvedPlan): void {
     const by = opening ? `, and ${m(opening.distance)} from ${names.opening(opening.entry)}` : "";
     // The least move along its wall (OFFSET) or out from it (PADDING), in 10mm steps, that stands it 3m from every outer
     // wall, on the plot and out of the rooms.
-    const [origin, alongEnd, , inwardEnd] = item.footprint as [Point, Point, Point, Point];
-    const along = { x: (alongEnd.x - origin.x) / item.width, y: (alongEnd.y - origin.y) / item.width };
-    const inward = { x: (inwardEnd.x - origin.x) / item.depth, y: (inwardEnd.y - origin.y) / item.depth };
+    const { along, inward } = wallAxes(item);
     const rooms = plan.rooms.filter((space) => space.storey === item.storey);
     const clear = (by: number, out: number): boolean => {
       const moved = item.footprint.map((point) => ({ x: point.x + along.x * by + inward.x * out, y: point.y + along.y * by + inward.y * out }));
@@ -2307,6 +2307,7 @@ function setInHint(a: ResolvedFurniture, b: ResolvedFurniture): string {
   if (!WORKTOP_INSETS.includes(item.type) || !WORKTOP_UNITS.includes(unit.type)) return "";
   const [it, its] = [pieceWord(item), pieceWord(unit)];
   const lead = ` To set the ${it} into the ${its}'s worktop, `;
+  if (unit.rotate) return `${lead}stand the ${its} square to its wall: a turned one holds none, so remove its ROTATE.`;
   if (item.side !== unit.side) return `${lead}write it on the ${its}'s wall, ${unit.wall}, wholly inside it.`;
   if (item.width > unit.width + EPSILON) return `${lead}make the ${its} at least ${mm(item.width)} wide, or write the units beside each other as one ${unit.type}.`;
   const box = boxIn(unit, item);
@@ -2340,8 +2341,8 @@ function checkCooktops(plan: ResolvedPlan, openings: ResolvedOpening[], describe
       const ys = piece.footprint.map((point) => horizontal ? point.y : point.x);
       return Math.min(...ys) < middle && Math.max(...ys) > middle ? [[Math.min(...xs), Math.max(...xs)] as [number, number]] : [];
     });
-    const tops = stretches(plan.furniture.filter((other) => WORKTOP_RUN.includes(other.type)));
-    const stops = stretches(plan.furniture.filter((other) => other !== item && !WORKTOP_RUN.includes(other.type) && !WALL_HUNG.includes(other.type)));
+    const tops = stretches(plan.furniture.filter((other) => WORKTOP_RUN.includes(other.type) && !isAngled(other)));
+    const stops = stretches(plan.furniture.filter((other) => other !== item && (!WORKTOP_RUN.includes(other.type) || isAngled(other)) && !WALL_HUNG.includes(other.type)));
     const free = (edge: number, way: 1 | -1): number => {
       let at = edge;
       for (let next = at; ; at = next) {
@@ -2543,21 +2544,36 @@ function checkCollisions(plan: ResolvedPlan): void {
   }
 
 
+  /** Points moved `by` along a piece's wall and `out` from it, however the piece is turned. */
+  const mover = (item: ResolvedFurniture, by: number, out: number): ((area: Point[]) => Point[]) => {
+    const [from] = localRectangle(item, 0, 0, 1, 1);
+    const [to] = localRectangle(item, by, out, by + 1, out + 1);
+    const back = item.rotate ? -item.rotate : 0;
+    const shift = back ? turnVector({ x: to!.x - from!.x, y: to!.y - from!.y }, back) : undefined;
+    return (area) => area.map((point) => shift ? { x: point.x + shift.x, y: point.y + shift.y } : { x: point.x + to!.x - from!.x, y: point.y + to!.y - from!.y });
+  };
+  /** The least overlap that counts: a piece at an angle meets another with a corner, which goes deep for its area. */
+  const touching = (...items: Array<ResolvedFurniture | undefined>): number => items.some((item) => item && isAngled(item)) ? OVERLAP_TOLERANCE / 10 : OVERLAP_TOLERANCE;
   /**
    * Whether a piece could stand `by` further along its wall and `out` further from it: on its room's floor, on nothing
    * else, and with no post, wall or piece in its clearance that is not in it now. A suggested move is tried first.
    */
   const fits = (item: ResolvedFurniture, by: number, out: number): boolean => {
     if (item.offset + by < -1 || item.padding + out < -1) return false;
-    const [from] = localRectangle(item, 0, 0, 1, 1);
-    const [to] = localRectangle(item, by, out, by + 1, out + 1);
-    const moved = (area: Point[]): Point[] => area.map((point) => ({ x: point.x + to!.x - from!.x, y: point.y + to!.y - from!.y }));
+    const moved = mover(item, by, out);
     const root = index.root(item.room);
+    // Before its turn a piece stands square to its wall, and its OFFSET and WIDTH must be on that wall.
+    if (root && item.rotate) {
+      const [start, end] = turnFootprint(moved(item.footprint), -item.rotate) as [Point, Point];
+      const { inward } = wallAxes(item);
+      const back = [start, end, { x: end.x + inward.x * 10, y: end.y + inward.y * 10 }, { x: start.x + inward.x * 10, y: start.y + inward.y * 10 }];
+      if (![start, end].every((point) => index.members(root.name).some((member) => inside(point, member))) || solidWalls.some((wall) => overlapArea(back, wall) > 1)) return false;
+    }
     if (root && !moved(item.footprint).every((point) => index.members(root.name).some((member) => inside(point, member)))) return false;
     const body = occupied(item).map(moved);
     const others = standing.filter((other) => other !== item && (other.storey ?? "") === (item.storey ?? "") && !underHooks(item, other) && !hangsOver(item, other));
-    if (solidWalls.some((wall) => overlapOf(body, [wall]) > 100) || posts.some((post) => overlapOf(body, [post.area]) > 100)) return false;
-    if (others.some((other) => overlapOf(body, occupied(other)) > OVERLAP_TOLERANCE) || swings.some((swing) => overlapOf(body, [swing.area]) > OVERLAP_TOLERANCE)) return false;
+    if (solidWalls.some((wall) => overlapOf(body, [wall]) > (item.rotate ? 1 : 100)) || posts.some((post) => overlapOf(body, [post.area]) > 100)) return false;
+    if (others.some((other) => overlapOf(body, occupied(other)) > touching(item, other)) || swings.some((swing) => overlapOf(body, [swing.area]) > touching(item))) return false;
     return item.clearance.every(({ area }) => {
       const clear = moved(area);
       return posts.every((post) => overlapArea(clear, post.area) <= OVERLAP_TOLERANCE / 10)
@@ -2580,7 +2596,12 @@ function checkCollisions(plan: ResolvedPlan): void {
   const movesOff = (item: ResolvedFurniture, areas: Point[][], clearances?: Point[][], partner?: ResolvedFurniture): string[] => {
     // A pool is dug and a tree or a bush grows: neither is moved to make room.
     if (areas.length === 0 || item.type === "POOL" || GARDEN_PLANTS.includes(item.type)) return [];
-    const local = frameOf(item);
+    // Along the wall it is placed from and out from it, which for a turned piece is not its own frame.
+    const axes = wallAxes(item);
+    const [origin] = item.footprint as [Point];
+    const local = item.rotate
+      ? (point: Point): { a: number; d: number } => ({ a: (point.x - origin.x) * axes.along.x + (point.y - origin.y) * axes.along.y, d: (point.x - origin.x) * axes.inward.x + (point.y - origin.y) * axes.inward.y })
+      : frameOf(item);
     const moving = clearances ?? occupied(item);
     const span = (parts: Point[][]): { a0: number; a1: number; d0: number; d1: number } => {
       const points = parts.flat().map(local);
@@ -2594,7 +2615,6 @@ function checkCollisions(plan: ResolvedPlan): void {
       [step(item.offset, fixed.a1 - own.a0), 0], [step(item.offset, fixed.a0 - own.a1), 0],
       [0, step(item.padding, fixed.d1 - own.d0)], [0, step(item.padding, fixed.d0 - own.d1)]
     ];
-    const [from] = localRectangle(item, 0, 0, 1, 1);
     // Nor may it move into the floor another piece, a door or a window needs, more than it stands in that now; and
     // out of a clash with a partner, it leaves the partner's own floor free too, or that is the next warning.
     const body = occupied(item);
@@ -2604,17 +2624,43 @@ function checkCollisions(plan: ResolvedPlan): void {
       ...openings.filter((opening) => (opening.storey ?? "") === (item.storey ?? "") && (opening.type !== "WINDOW" || opening.tall || TALL_FURNITURE.includes(item.type))).flatMap((opening) => opening.clearance.map(({ area }) => area))
     ];
     const clear = ([by, out]: [number, number]): boolean => {
-      const [to] = localRectangle(item, by, out, by + 1, out + 1);
-      const shift = (parts: Point[][]): Point[][] => parts.map((part) => part.map((point) => ({ x: point.x + to!.x - from!.x, y: point.y + to!.y - from!.y })));
+      const shift = (parts: Point[][]): Point[][] => parts.map(mover(item, by, out));
       const moved = shift(body);
       return overlapOf(shift(moving), areas) <= OVERLAP_TOLERANCE / 10
         && needs.every((area) => overlapOf(moved, [area]) <= Math.max(OVERLAP_TOLERANCE, partnerNeeds.includes(area) ? 0 : overlapOf(body, [area])));
     };
+    // Those candidates clear the box round a piece. One at an angle, or beside one, may clear it sooner.
+    if (item.rotate || partner?.rotate) {
+      candidates.forEach(([by, out], at) => {
+        const most = Math.min(Math.abs(by + out), MOVE_LIMIT);
+        for (let tried = 10; tried < most; tried += 10) {
+          const move: [number, number] = by !== 0 ? [step(item.offset, Math.sign(by) * tried), 0] : [0, step(item.padding, Math.sign(out) * tried)];
+          if (!clear(move) || !fits(item, ...move)) continue;
+          candidates[at] = move;
+          break;
+        }
+      });
+    }
     // A move of more than MOVE_LIMIT is a new plan for the room, not a fix.
     return candidates.filter(([by, out]) => (by !== 0 || out !== 0) && Math.abs(by) + Math.abs(out) <= MOVE_LIMIT && clear([by, out]) && fits(item, by, out))
       .sort((x, y) => Math.abs(x[0] + x[1]) - Math.abs(y[0] + y[1]))
       .map(([by, out]) => by !== 0 ? `OFFSET=${mm(item.offset + by)}` : `PADDING=${mm(Math.max(0, item.padding + out))}`)
       .filter((move, at, all) => all.indexOf(move) === at);
+  };
+  /** The shortest moves that take a turned piece's clearances off every wall, along the wall it is placed from or out from it. */
+  const movesIntoOpen = (item: ResolvedFurniture): string[] => {
+    const found: Array<{ by: number; text: string }> = [];
+    for (const [along, way] of [[true, 1], [true, -1], [false, 1], [false, -1]] as const) {
+      const from = along ? item.offset : item.padding;
+      for (let to = way > 0 ? Math.floor(from / 10) * 10 + 10 : Math.ceil(from / 10) * 10 - 10; to >= 0 && Math.abs(to - from) <= MOVE_LIMIT; to += way * 10) {
+        const [by, out] = along ? [to - from, 0] : [0, to - from];
+        const move = mover(item, by, out);
+        if (item.clearance.some(({ area }) => solidWalls.some((wall) => overlapArea(move(area), wall) > OVERLAP_TOLERANCE)) || !fits(item, by, out)) continue;
+        found.push({ by: Math.abs(to - from), text: `${along ? "OFFSET" : "PADDING"}=${mm(to)}` });
+        break;
+      }
+    }
+    return found.sort((a, b) => a.by - b.by).map(({ text }) => text);
   };
   /** "Move it: OFFSET=2600mm or PADDING=800mm." for the first two moves, or nothing. */
   const moveIt = (moves: readonly string[], who = "it"): string => moves.length === 0 ? "" : `Move ${who}: ${moves.slice(0, 2).join(" or ")}.`;
@@ -2644,7 +2690,7 @@ function checkCollisions(plan: ResolvedPlan): void {
       const unit = a.setInto || b.setInto ? worktopUnit(a.setInto ? a : b, plan.furniture) : undefined;
       if (unit && !(a.setInto && b.setInto && worktopUnit(b, plan.furniture) === unit)) continue;
       const area = overlapOf(occupied(a), occupied(b));
-      if (area > OVERLAP_TOLERANCE) {
+      if (area > touching(a, b)) {
         const shared = overlapsOf(occupied(a), occupied(b));
         clashed.add(pairOf(a, b));
         const apart = setInHint(a, b).trim()
@@ -2720,14 +2766,14 @@ function checkCollisions(plan: ResolvedPlan): void {
     const { a0, a1, d } = vanityMirror(desk.width);
     const mirror = localRectangle(desk, a0, 0, a1, d);
     for (const opening of openings) {
-      if (opening.type !== "WINDOW" || opening.side === "DIAGONAL" || isHorizontal(opening.side) !== isHorizontal(desk.side) || (opening.storey ?? "") !== (desk.storey ?? "")) continue;
+      if (opening.type !== "WINDOW" || opening.side === "DIAGONAL" || (!isAngled(desk) && isHorizontal(opening.side) !== isHorizontal(backSide(desk)!)) || (opening.storey ?? "") !== (desk.storey ?? "")) continue;
       if (opening.tall && (opening.clearance ?? []).some(({ area }) => overlapArea(area, desk.footprint) > OVERLAP_TOLERANCE)) continue;
       const inward = openingInward(opening);
       const at = (point: Point, out: number): Point => ({ x: point.x + inward.x * out, y: point.y + inward.y * out });
       const [back, front] = [-opening.faces.outside - WINDOW_FRONT, opening.faces.inside + WINDOW_FRONT];
       const covered = intersection(mirror, [at(opening.start, back), at(opening.end, back), at(opening.end, front), at(opening.start, front)]);
       if (covered.length < 3 || Math.abs(signedArea(covered)) <= OVERLAP_TOLERANCE / 10) continue;
-      const along = covered.map((point) => isHorizontal(desk.side) ? point.x : point.y);
+      const along = covered.map((point) => Math.abs(inward.y) > 0.5 ? point.x : point.y);
       const fix = moveTo(desk, movesClear(desk, openingOutline(opening), mirror, (by) => fits(desk, by, 0)), "Stand the desk beside the window or against another wall.");
       warn(plan, "HANGS_OVER_WINDOW", `The mirror of ${describeFurniture(desk)} stands in front of ${describeOpening(opening, desk)}, over ${mm(Math.max(...along) - Math.min(...along))} of its glass. ${fix}`, desk.location, { ...piecePlace(desk), areas: [covered], outlines: [...pieceOutline(desk), openingOutline(opening)] });
     }
@@ -2793,10 +2839,10 @@ function checkCollisions(plan: ResolvedPlan): void {
   for (const swing of swings) {
     for (const item of standing) {
       const area = overlapOf(occupied(item), [swing.area]);
-      if (area > OVERLAP_TOLERANCE) {
+      if (area > touching(item)) {
         const shared = overlapsOf(occupied(item), [swing.area]);
         clashed.add(inSwingOf(item, swing.opening));
-        const keep = item.wall === swing.opening.wall
+        const keep = item.wall === swing.opening.wall && !item.rotate
           ? `Keep it out of OFFSET ${mm(swing.opening.offset)}-${mm(swing.opening.offset + swing.opening.width)} on that wall.`
           : `${swing.opening.leaves === 2 ? "Each leaf sweeps" : "The door sweeps"} ${mm(swing.radius)} into ${swing.swingsInto === OUTSIDE ? "the outside" : index.label(index.root(swing.swingsInto)?.name ?? swing.swingsInto)}. ${moveIt(movesOff(item, [swing.area])) || "Move one of them."}`;
         warn(plan, "FURNITURE_IN_DOOR_SWING", `${capitalize(partIn(item, shared))} is in the way of ${describeOpening(swing.opening, item)} as it opens. ${keep}`, item.location, { ...piecePlace(item), areas: shared });
@@ -2845,14 +2891,14 @@ function checkCollisions(plan: ResolvedPlan): void {
         const run: [number, number] = [opening.offset + low, opening.offset + high];
         const span: [number, number] = [item.offset, item.offset + item.width];
         const takes = Math.min(run[1], span[1]) - Math.max(run[0], span[0]);
-        const shorter = item.wall !== opening.wall ? undefined
+        const shorter = item.wall !== opening.wall || item.rotate ? undefined
           : span[0] >= run[0] - 1 && span[1] > run[1] + 1 ? `OFFSET=${mm(run[1])} WIDTH=${mm(span[1] - run[1])}`
             : span[1] <= run[1] + 1 && span[0] < run[0] - 1 ? `WIDTH=${mm(run[0] - span[0])}` : undefined;
         const shortened = shorter !== undefined && Number(shorter.match(/WIDTH=(\d+)/)![1]) >= 400 ? shorter : undefined;
-        const moves = movesOff(item, [strip]).filter((move) => !move.startsWith("PADDING"));
+        const moves = movesOff(item, [strip]).filter((move) => item.rotate || !move.startsWith("PADDING"));
         const along = [moves.length > 0 ? `move it along: ${moves.slice(0, 2).join(" or ")}` : shortened ? "" : "move it clear of it", shortened ? `make it shorter: ${shortened}` : ""].filter(Boolean).join(", ");
-        const move = hung || item.wall !== opening.wall ? capitalize(along) : `Pull it ${mm(off)} off the wall with PADDING=${mm(item.padding + off)}, ${along}`;
-        const part = item.wall === opening.wall && takes > 0 && takes < high - low - 1 ? `, and ${hung ? "it hangs over" : "it takes"} ${mm(takes)} of that` : "";
+        const move = hung || item.wall !== opening.wall || item.rotate ? capitalize(along) : `Pull it ${mm(off)} off the wall with PADDING=${mm(item.padding + off)}, ${along}`;
+        const part = item.wall === opening.wall && !item.rotate && takes > 0 && takes < high - low - 1 ? `, and ${hung ? "it hangs over" : "it takes"} ${mm(takes)} of that` : "";
         warn(plan, "SLIDING_DOOR_BLOCKED", `${capitalize(describeFurniture(item))} ${hung ? "hangs" : "stands"} where ${describeOpening(opening)} slides open: its leaf runs ${mm(high - low)} along the wall ${toward(opening, leaf.to)} the door, within ${mm(SLIDING_DOOR_REACH)} of its face${part}. ${move}${turn}, or write TYPE=POCKET.`, item.location, { ...piecePlace(item), areas: overlapsOf(occupied(item), [strip]) });
       }
     }
@@ -2873,14 +2919,14 @@ function checkCollisions(plan: ResolvedPlan): void {
     if (where.includes("_")) return `the corner of ${name}`;
     if (where === "FRONT") return `the ${item.enclosure ? "entry" : item.type === "BED" ? "foot" : "front"} of ${name}`;
     if (where === "BACK") return `the ${item.type === "CAR" ? "nose" : "back"} of ${name}`;
-    return `the ${endWord(item.side, where as FurnitureEnd)} side of ${name}`;
+    return `the ${endAsDrawn(item, where as FurnitureEnd)} side of ${name}`;
   };
   /** The same, said of a wall: "in front of it", "on its left side". */
   const sideOfIt = (item: ResolvedFurniture, where: ResolvedClearance["where"]): string => {
     if (where.includes("_")) return "past its corner";
     if (where === "FRONT") return item.enclosure ? "in front of its entry" : item.type === "BED" ? "at its foot" : "in front of it";
     if (where === "BACK") return item.type === "CAR" ? "at its nose" : "behind it";
-    return `on its ${endWord(item.side, where as FurnitureEnd)} side`;
+    return `on its ${endAsDrawn(item, where as FurnitureEnd)} side`;
   };
   /** What is in a clearance, and how far from the edge it starts at: the piece's own for a corner or a round table. */
   const gapTo = (owner: Owner, clearance: ResolvedClearance, parts: Point[][]): number => {
@@ -2921,7 +2967,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     if (owner.opening?.overhead && other.type === "CAR") return false;
     const item = owner.item;
     if (item && underHooks(item, other)) return false;
-    if (item && isHorizontal(item.side) !== isHorizontal(other.side)
+    if (item && !isAngled(item) && !isAngled(other) && isHorizontal(backSide(item)!) !== isHorizontal(backSide(other)!)
       && RUNS.some((run) => run.includes(item.type) && run.includes(other.type))) return false;
     return true;
   };
@@ -3090,7 +3136,7 @@ function checkCollisions(plan: ResolvedPlan): void {
   // Kitchen units on two facing walls of a room share the floor between them: an aisle too narrow for both is one
   // problem, the room's width, however many units face each other across it.
   const FACING: Readonly<Record<WallSide, WallSide>> = { LEFT: "RIGHT", RIGHT: "LEFT", TOP: "BOTTOM", BOTTOM: "TOP" };
-  const unit = (item: ResolvedFurniture): boolean => RUNS[0]!.includes(item.type) && !item.setInto;
+  const unit = (item: ResolvedFurniture): boolean => RUNS[0]!.includes(item.type) && !item.setInto && !item.rotate;
   type Aisle = { room: ResolvedRoom; sides: [WallSide, WallSide]; gap: number; depth: number; floors: Point[][]; pieces: Set<ResolvedFurniture> };
   const aisles = new Map<string, Aisle>();
   // A piece in front of several units of one run stands in front of the run: one warning, naming them all.
@@ -3239,7 +3285,8 @@ function checkCollisions(plan: ResolvedPlan): void {
         ? Math.min(...hits.filter((hit) => hit.distance > 1 || spansWidth).map((hit) => hit.distance))
         : Infinity;
       // Past a corner there is no one way out: the shortest way to the wall is what it has to move by.
-      if (clearance.where.includes("_") && ahead !== Infinity) face = ahead;
+      // Nor does the wall in front of a piece at an angle run along its clearance: its nearest point says how far it is.
+      if ((clearance.where.includes("_") || (owner.item && isAngled(owner.item))) && ahead !== Infinity) face = ahead;
       return { ahead, side: Math.max(...hits.map((hit) => hit.high - hit.low)), width, face, low: Math.min(...hits.map((hit) => hit.low)), reach, walls };
     };
     for (const pieces of sides) {
@@ -3270,13 +3317,16 @@ function checkCollisions(plan: ResolvedPlan): void {
       // Standing free, it can often just move away from that wall.
       const short = Math.ceil(clearance.depth - face);
       const shift: [by: number, out: number] = clearance.where === "FRONT" ? [0, -short] : clearance.where === "BACK" ? [0, short] : clearance.where === "START" ? [short, 0] : [-short, 0];
-      const moves = item && ahead !== Infinity && !clearance.where.includes("_") && fits(item, ...shift)
+      const moves = item?.rotate ? moveIt(movesIntoOpen(item)).replace(/\.$/, "") || undefined
+        : item && ahead !== Infinity && !clearance.where.includes("_") && fits(item, ...shift)
         ? `Move it ${mm(short)} away from that wall: ${shift[0] === 0 ? `PADDING=${mm(item.padding + shift[1])}` : `OFFSET=${mm(item.offset + shift[0])}`}` : undefined;
       // A table side with chairs against a wall: say how to take the chairs off that side.
       const chairSide = owner.item?.type === "TABLE" && owner.item.chairs?.includes(clearance.where as FurnitureFace);
       const stoolSide = owner.item?.stools?.side === clearance.where ? owner.item.stools : undefined;
       const hint = chairSide
         ? ` ${moves ? `${moves}. ` : ""}If nobody sits on that side, write CHAIRS=[${owner.item!.chairs!.filter((face) => face !== clearance.where).join(",")}] and it may stand against the wall.`
+        : item?.rotate
+          ? ` ${moves ?? `Turn it another way with ROTATE, now ${item.rotate}, or move it further from that wall`}.`
         : stoolSide
           ? ` ${ahead === Infinity ? "S" : stoolSide.side === "BACK"
             ? `Make PADDING at least ${mm(owner.item!.padding + clearance.depth - face)}, or s`
@@ -3327,7 +3377,8 @@ function checkCollisions(plan: ResolvedPlan): void {
   // A wardrobe that stops just short of a side wall leaves a slot too narrow to use or to clean: it should run to the
   // wall. Measured across the wardrobe's own depth, from each end; another piece standing in the slot is fine.
   for (const item of plan.furniture) {
-    if (item.type !== "WARDROBE") continue;
+    // Turned, a wardrobe is not built in along its wall.
+    if (item.type !== "WARDROBE" || item.rotate) continue;
     const [origin, alongEnd] = item.footprint as [Point, Point];
     const along = { x: (alongEnd.x - origin.x) / item.width, y: (alongEnd.y - origin.y) / item.width };
     const alongOf = (point: Point): number => (point.x - origin.x) * along.x + (point.y - origin.y) * along.y;
@@ -3498,8 +3549,12 @@ function checkCollisions(plan: ResolvedPlan): void {
       offsets.length > 0 ? `move it along the wall: ${offsets.join(" or ")}` : "",
       sides.length > 0 ? `stand it against a wall with no window or door: ${listed(sides.map((side) => `WALL=${side}`), "or")}` : ""
     ].filter(Boolean);
-    const fix = ways.length > 0 ? `${capitalize(ways.join(", or "))}.` : "Move it to a wall without a window, or move the window.";
     const window = hit.opening;
+    if (item.rotate) {
+      warn(plan, "BED_HEAD_AT_WINDOW", `${capitalize(describeFurniture(item))} has its head against ${describeOpening(window)}, once turned by ROTATE=${item.rotate}. A head under a window lies in the cold and the draught off the glass, and the window is hard to reach to open, shut or curtain. Turn it another way, or move it to a wall without a window.`, item.location, { ...piecePlace(item), outlines: [...pieceOutline(item), openingOutline(window)] });
+      continue;
+    }
+    const fix = ways.length > 0 ? `${capitalize(ways.join(", or "))}.` : "Move it to a wall without a window, or move the window.";
     warn(
       plan,
       "BED_HEAD_AT_WINDOW",

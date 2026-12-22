@@ -21,7 +21,9 @@ Three living rooms, one kind of sofa in each, and a dining room, with **Clearanc
 | `table` with `"type":"coffee"` | 600 mm | 900–1400 mm | 700 mm to walk past; 300 mm from a sofa or armchair is enough |
 | `table` | 900 mm | 1200–1800 mm | 1.1 m on every side with chairs |
 
-**A corner sofa**, `"corner":"start"`: `width` is its whole length on the wall, and a second seated side runs `return` (1700 mm by default) out along the bottom wall. Put its corner end in the room's corner. **A chaise sofa**, `"chaise":"start"`, has a lounge seat at that end instead, `return` 1600 mm by default. **A plain sofa** sits under the window with an armchair at each side. Each faces a `tv_stand`, whose 1.2 m viewing zone keeps the seats about 2–3 m from the screen.
+**A corner sofa**, `"corner":"start"`: `width` is its whole length on the wall, and a second seated side runs `return` (1700 mm by default) out along the bottom wall. Put its corner end in the room's corner. **A chaise sofa**, `"chaise":"start"`, has a lounge seat at that end instead, `return` 1600 mm by default. **A plain sofa** sits under the window with an armchair at each side, each turned 20 degrees toward the TV. Each faces a `tv_stand`, whose 1.2 m viewing zone keeps the seats about 2–3 m from the screen.
+
+**A turned armchair** has `rotate`: whole degrees clockwise, as drawn, about its middle. `"rotate":20` turns one to its right as it sits, `"rotate":340` the same to its left. Its corners swing out as it turns, so it needs some `padding` from its wall: 100 mm at 15 degrees, 160 mm at 30, 180 mm at 45. Any loose piece turns the same way.
 
 **A coffee table**, `"type":"coffee"`, is a low table without chairs, 420 mm high in the **3D** view. There is a round one in the angle of the corner sofa, an oval one beside the chaise, and a rectangular one, about two-thirds as long as its sofa, between the armchairs. Each stands 400 mm from its sofa, and may stand in front of the TV.
 

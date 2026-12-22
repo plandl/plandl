@@ -29,7 +29,14 @@
         "offset":1300,
         "width":1400
       },
-      "armchair":{"wall":"top","offset":300,"width":850},
+      "armchair":{
+        "note":"An armchair turned to face the TV: \"rotate\" turns it about its middle, in degrees clockwise as drawn, so 330 is 30 the other way. Turned, its corners swing out: \"padding\" holds them off the wall.",
+        "wall":"top",
+        "offset":530,
+        "padding":200,
+        "width":850,
+        "rotate":330
+      },
       "table":{
         "note":"A round coffee table in the angle of the sofa: \"type\":\"coffee\" is a low table, 420mm high, without chairs. It stands at least 300mm from the seats, and may stand in front of the TV.",
         "wall":"left",
@@ -72,14 +79,14 @@
       "y":[1,2],
       "window":{"wall":"top","offset":1400,"width":1600},
       "sofa":{
-        "note":"A plain sofa, 900mm deep, under the window, with an armchair either side, and the TV across from it.",
+        "note":"A plain sofa, 900mm deep, under the window, with an armchair either side turned a little toward the TV across from it.",
         "wall":"top",
         "offset":1100,
         "padding":100,
         "width":2200
       },
-      "armchair:1":{"wall":"left","offset":1600,"width":850},
-      "armchair:2":{"wall":"right","offset":2400,"width":850},
+      "armchair:1":{"wall":"left","offset":1800,"padding":150,"width":850,"rotate":20},
+      "armchair:2":{"wall":"right","offset":1800,"padding":150,"width":850,"rotate":340},
       "tv_stand":{"wall":"bottom","offset":1400,"width":1600},
       "table":{
         "note":"A rectangular coffee table, about two-thirds as long as its sofa and 400mm in front of it.",

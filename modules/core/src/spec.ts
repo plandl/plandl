@@ -258,7 +258,7 @@ In the plan, or with storeys in a storey:
 In a room, terrace, stair or void, on its walls:
 "window:<n>":{"wall":side,"offset":length,"width":length,"tall"?:true|"ceiling","curtains"?:true}
 "door:<n>", "opening:<n>":{"wall":side,"offset":length,"width":length}
-"<furniture>:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length}
+"<furniture>:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length,"rotate"?:degrees}
 Doors, openings, windows and furniture take "clearance"?:length. A door, either way, also takes "type"?:"${choices(MAIN_DOOR_TYPES)}","leaves"?:1|2,"hinge"?:"left|right","slide"?:"start|end",
 "opening"?:"inward|outward","glass"?:true. Some furniture takes more:
 "bed:<n>" ... "nightstands"?:"start|end|both"
@@ -510,19 +510,23 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   gap from the inner wall face. "width" runs along the wall and "depth" extends into the room.
 - "depth" is optional: each kind has a standard depth, listed in ${GUIDE_REF}. Furniture must fit on one wall
   segment and inside the room.
-  In a compound room it may stand across into the other members (a sofa on the open kitchen's far wall, standing
-  in the living room): it must stay on the compound's floor. Where a compound's wall steps, as where a living
-  room's wall gives way to an open kitchen, it is several segments; a piece placed on one may run on past its end,
-  across the step, again only on the compound's floor. "offset" and "padding" then count on the segment it starts on.
+  In a compound room it may stand across into the other members (a sofa on the open kitchen's far wall, in the living
+  room), on the compound's floor. Where a compound's wall steps, as from a living room to an open kitchen, it is
+  several segments; a piece may run on past the end of one, across the step, on the compound's floor. "offset" and
+  "padding" then count on the segment it starts on.
+- "rotate" turns a loose piece, as an armchair facing out of a corner, about its middle: whole degrees clockwise as
+  drawn, 0 to 359. The other numbers place it square to its wall first, then its corners swing out: at 45 an armchair
+  850mm square needs "padding" 180, and "offset" 180 in a corner. Its clearance turns with it. What is hung, piped or
+  built in (a mirror, a sink, an oven, a heater) takes none. In Living:
+    "armchair":{"wall":"left","offset":300,"padding":300,"width":850,"rotate":15}
 - Start is the end of a piece at the low x or y end of its wall, end the other one.
 - "clearance" sets the depth of the floor the piece keeps free round it (0 for none); without it the piece keeps
   its kind's standard clearance, from ${GUIDE_REF}.
 - A bed's "nightstands" puts a ${NIGHTSTAND_WIDTH}mm wide, ${NIGHTSTAND_DEPTH}mm deep nightstand beside the headboard at "start", "end" or
-  "both". The nightstands are part of the bed: "width" and "offset" are the bed's, the nightstands stand on the wall
-  beyond them and must fit on it.
+  "both". "width" and "offset" stay the bed's own: the nightstands stand on the wall beyond them and must fit on it.
 - A sofa with "corner":"start" or "end" is an L-shaped corner sofa: "width" is its whole length on the wall, "depth"
   the seat, and at that end a second seated side runs "return" (default ${SOFA_RETURNS.CORNER}mm) from the wall. "chaise" instead adds a
-  chaise longue there, "return" default ${SOFA_RETURNS.CHAISE}mm. Put a corner sofa's corner end in the room's corner to use both walls.
+  chaise longue there, "return" default ${SOFA_RETURNS.CHAISE}mm. Put a corner sofa's corner end in the room's corner.
 - A table's "chairs" lists the sides chairs stand on: "front" (away from the wall), "back" (toward it), "start",
   "end"; [] for none. Without it, chairs stand on the front and back, one per ${TABLE_CHAIR_SPACING}mm of width, and at both ends of
   a table at least ${TABLE_END_CHAIR_DEPTH}mm deep. Leave "back" out to stand a table against its wall; in Kitchen:
@@ -684,32 +688,31 @@ For example, two armchairs for the sofa, a wider bathroom door and a window in t
 Run them with npx -y plandl <command> (Node.js 18 or newer), or install the plandl npm package.
 plandl check <file> [--json] [--strict] [--quiet] [--units metric|us]   (lint is the same command; exit 0 valid, 1 errors or --strict warnings, 2 bad arguments)
 plandl infer <file> [--write | -o file]   (writes what the compiler computes into each object's "inferred")
-plandl apply <file> <patch> [--write | -o file] [--force]   (applies a JSON Merge Patch, - reads it from stdin, prints the changed plan and lists what it added, changed and removed; refuses a changed plan with errors unless --force)
+plandl apply <file> <patch> [--write | -o file] [--force]   (applies a JSON Merge Patch, - for stdin, prints the changed plan and lists what changed; refuses a changed plan with errors unless --force)
 plandl compile <file> [--output file.svg] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (storeys side by side unless --storey; --units us labels areas in ft² and lengths in feet and inches)
 plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (writes <file>.png, 1600px wide by default)
 plandl publish <file> [--force] [--json]   (stores the plan on plandl.com and prints its editor link, https://plandl.com/edit#<id>; anyone with the link can read it; refuses a plan with errors unless --force)
-plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the plan turned: "top" stays the wall drawn on top; a gridline keeps its name, measured from line 0; "inferred" is dropped)
+plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the plan turned: "top" stays the wall drawn on top; "inferred" is dropped)
 plandl describe <file>   (the resolved plan as JSON)
 plandl schema   (the JSON Schema of a plan)
 plandl defaults [--json]   (the default wall thicknesses)
-plandl spec [<section> | --section <section>] [--main | --addons | --all]   (the core: the syntax, every object, the essentials and the workflow, then an index of sections; a section by its id; --main the main specification, the whole language, then this whole guide; --addons the index of the add-on specification, with --all all of it; --all everything)
-plandl guide [<section> | --section <section>] [--all]   (this guide's introduction and the index of its sections; a section, as plandl spec <section>; --all this whole guide)
+plandl spec [<section> | --section <section>] [--main | --addons | --all]   (the core, which ends with an index of sections; a section by its id; --main the main specification, the language and this guide; --addons the index of the add-ons, with --all all of them; --all everything)
+plandl guide [<section> | --section <section>] [--all]   (the index of this guide's sections; a section; --all this whole guide)
 plandl version   (the CLI version and the spec version it reads)
 - --changes <patch> on any command that reads a plan applies that JSON Merge Patch to it first (section changes).
 - A diagnostic is file:line:column, its severity and code, "at" the JSON Pointer of the object it is about, and what
   to change: plan.plandl.json:9:7: error FURNITURE_OUTSIDE_WALL at /plan:House/room:Living/sofa:1: ...
 - --grid draws the grid lines with the distances between them, along the top and down the left, and the overall
-  size of the house, outer wall to outer wall ("outer_dimensions").
+  size of the house, outer wall to outer wall.
   --grid-labels numbers draws them with their indices instead, the numbers "x":[..] and "y":[..] use, and a
   gridline's name. --clearances shades every clearance: furniture amber, doors and openings green, windows blue.
 - --issues marks on the drawing where each warning of plandl check is, in red with a number, and prints the warnings with
   the same numbers (on stderr). If you can see images, run plandl png <file> --issues after a check with warnings and
   look at it before you move anything. A filled area is where things clash, or the part that is missing or too small; a
-  dashed outline is the thing the warning is about. A warning about the whole plan or a whole storey, such as
-  too much circulation or no entrance, has a number and no mark. On an invalid plan it marks the errors instead, when the
-  plan got far enough to be drawn. check --json gives the same places as data: a warning's place has its storey, areas
+  dashed outline is the thing the warning is about. A warning about the whole plan or a whole storey has
+  a number and no mark. On an invalid plan it marks the errors instead, where it can. check --json gives the same places as data: a warning's place has its storey, areas
   and outlines, each a ring of {x, y} points in mm from the grid's bottom-left corner; number is its number on the
-  drawing, and problem groups warnings about one object or one place, which one change fixes.`,
+  drawing, and problem groups warnings that one change fixes.`,
 
   defaults: `DEFAULTS
 - Walls, unless "default" sets them:
@@ -1194,7 +1197,7 @@ DOORS, OPENINGS AND WINDOWS
 
 FURNITURE
 - In its room, "width" runs along the wall from "offset", "depth" out into the room, and "padding" is a gap from the
-  wall. A piece must fit on its wall and inside its room.
+  wall. "rotate":45 then turns a loose piece, as an armchair, clockwise about its middle. It must fit on its wall and in its room.
 - Standard depths in mm, used without "depth": ${depthList}.
 - Each piece keeps a clearance, floor in front of it that nothing else stands on and no wall cuts;
   clearances may overlap. Depths in mm: ${clearanceList}.
@@ -1223,7 +1226,7 @@ plandl spec [<section>] [--main | --all]   this core, one section, the main spec
 
 SECTIONS
 Load a section with plandl spec <section>, from plandl.org/spec/<section>.txt, or on the plandl.com MCP server with
-get_plandl_spec and its section: the language, then the guide's rules and checks for it, then add-ons.
+get_plandl_spec and its section.
 ${sectionIndex(SPEC_SECTIONS)}
 `;
 

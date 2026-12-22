@@ -72,6 +72,8 @@ class Writer {
       code: "LENGTH_AS_STRING",
       message: area
         ? `"${field}" is ${JSON.stringify(found[0])}, a string. Areas are only written by plandl infer, in "inferred", as numbers of square metres: remove "${field}".`
+        : field === "rotate"
+          ? `"rotate" is ${JSON.stringify(value)}, a string. It is a number of degrees, without a unit: write "rotate":${JSON.stringify(fixed(value))}.`
         : `"${field}" is ${JSON.stringify(value)}, with ${found.length === 1 ? "a length as a string" : "lengths as strings"}. Every length is a number of millimetres, without a unit: write "${field}":${JSON.stringify(fixed(value))}.`,
       severity: "error",
       location: { line: 1, column: 1, pointer: `${at}/${field}` }

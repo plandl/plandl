@@ -200,7 +200,9 @@ routed to the door, a carport and a pool, a `"tree":{"at":[2000,9000]}`, a `bush
 `"wall":"edge3"`, a path's or a building's side, a `barbecue` 3m from every building), round and oval tables
 (`"shape":"round|oval"`), coffee tables (a table of `"type":"coffee"`, 420mm high, no chairs, 300-450mm in front of
 the sofa), vanity desks for make-up (a desk of `"type":"vanity"`, 450mm deep, with its own oval mirror and a chair:
-write no `mirror` for it, and stand it beside a window, not under it; a bathroom vanity is a `sink`), floor-length
+write no `mirror` for it, and stand it beside a window, not under it; a bathroom vanity is a `sink`), armchairs and
+other loose pieces turned to any angle (`"rotate":45`, degrees clockwise as drawn about the piece's middle; its corners
+swing out, so an armchair at 45 needs `"padding":180`), floor-length
 windows (`"tall":true`, or `"tall":"ceiling"` up to the ceiling; nothing may stand in front), glass doors
 (`"glass":true`, which count as a window in an outer wall; a window never opens, so French windows are a door with
 `"leaves":2,"glass":true`), a door set into a window (a door whose offset and width lie inside a window on the same
