@@ -687,18 +687,18 @@ For example, two armchairs for the sofa, a wider bathroom door and a window in t
   commands: `COMMANDS
 Run them with npx -y plandl <command> (Node.js 18 or newer), or install the plandl npm package.
 plandl check <file> [--json] [--strict] [--quiet] [--units metric|us]   (lint is the same command; exit 0 valid, 1 errors or --strict warnings, 2 bad arguments)
-plandl infer <file> [--write | -o file]   (writes what the compiler computes into each object's "inferred")
-plandl apply <file> <patch> [--write | -o file] [--force]   (applies a JSON Merge Patch, - for stdin, prints the changed plan and lists what changed; refuses a changed plan with errors unless --force)
-plandl compile <file> [--output file.svg] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (storeys side by side unless --storey; --units us labels areas in ft² and lengths in feet and inches)
+plandl infer <file> [--write | -o file]   (writes what it computes into each object's "inferred")
+plandl apply <file> <patch> [--write | -o file] [--force]   (applies a JSON Merge Patch, - for stdin, prints the changed plan and lists what changed; refuses errors unless --force)
+plandl compile <file> [--output file.svg] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (storeys side by side unless --storey; --units us labels in ft² and feet and inches)
 plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (writes <file>.png, 1600px wide by default)
-plandl publish <file> [--force] [--json]   (stores the plan on plandl.com and prints its editor link, https://plandl.com/edit#<id>; anyone with the link can read it; refuses a plan with errors unless --force)
+plandl publish <file> [--force] [--json]   (stores the plan on plandl.com and prints its editor link, https://plandl.com/edit#<id>; anyone with the link can read it; refuses errors unless --force)
 plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the plan turned: "top" stays the wall drawn on top; "inferred" is dropped)
 plandl describe <file>   (the resolved plan as JSON)
 plandl schema   (the JSON Schema of a plan)
 plandl defaults [--json]   (the default wall thicknesses)
 plandl spec [<section> | --section <section>] [--main | --addons | --all]   (the core, which ends with an index of sections; a section by its id; --main the main specification, the language and this guide; --addons the index of the add-ons, with --all all of them; --all everything)
 plandl guide [<section> | --section <section>] [--all]   (the index of this guide's sections; a section; --all this whole guide)
-plandl version   (the CLI version and the spec version it reads)
+plandl version   (the CLI's version and the spec's)
 - --changes <patch> on any command that reads a plan applies that JSON Merge Patch to it first (section changes).
 - A diagnostic is file:line:column, its severity and code, "at" the JSON Pointer of the object it is about, and what
   to change: plan.plandl.json:9:7: error FURNITURE_OUTSIDE_WALL at /plan:House/room:Living/sofa:1: ...
@@ -707,9 +707,9 @@ plandl version   (the CLI version and the spec version it reads)
   --grid-labels numbers draws them with their indices instead, the numbers "x":[..] and "y":[..] use, and a
   gridline's name. --clearances shades every clearance: furniture amber, doors and openings green, windows blue.
 - --issues marks on the drawing where each warning of plandl check is, in red with a number, and prints the warnings with
-  the same numbers (on stderr). If you can see images, run plandl png <file> --issues after a check with warnings and
-  look at it before you move anything. A filled area is where things clash, or the part that is missing or too small; a
-  dashed outline is the thing the warning is about. A warning about the whole plan or a whole storey has
+  the same numbers (on stderr). If you can see images, look at plandl png <file> --issues after a check with warnings,
+  before you move anything. A filled area is where things clash, or the part that is missing or too small; a
+  dashed outline is what the warning is about. A warning about the whole plan or a whole storey has
   a number and no mark. On an invalid plan it marks the errors instead, where it can. check --json gives the same places as data: a warning's place has its storey, areas
   and outlines, each a ring of {x, y} points in mm from the grid's bottom-left corner; number is its number on the
   drawing, and problem groups warnings that one change fixes.`,
