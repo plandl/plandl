@@ -22,7 +22,7 @@ The bar is the same in every view, in the page and in full screen, with every bu
 | **Storey** | Choose the [storey](#storeys) to show, or while you walk, [where to walk](#walking-through). The button shows the current one |
 | **Options** | On a plan with [options](../language/#options) only: pick how it is built and furnished, each group of options as radio buttons or checkboxes. The drawing, the model and the walk show the plan as picked |
 | The grid, **Aa** and the dotted square | Show the grid, the labels and the clearances on the drawing. The playground has a fourth, for the issues |
-| **⋯** | **Rotate**, **Mirror**, **Units**, **Shading**, **Walking** and **Open in editor**, as far as the page has them. On a touch screen, **Zoom** too |
+| **⋯** | **Rotate**, **Mirror**, **Units**, **Shading**, **Walking** and **Open in editor**, as far as the page has them |
 | The four corners | [Full screen](#full-screen) |
 
 What does nothing in the view you are in is greyed and stays where it is: the grid, the labels and the clearances in 3D, for instance, or **Storey** on a plan with one.
@@ -36,7 +36,7 @@ On a phone the bar takes two rows. **Source**, on the example pages, is on a lin
 | Drag with a mouse | Move the drawing |
 | <kbd>Ctrl</kbd> or <kbd>⌘</kbd> and the wheel, or a pinch on a trackpad | Zoom about the pointer |
 | Two fingers on a touch screen | Zoom and move |
-| **−** and **+**, at the bottom left of the plan, or on a touch screen under **⋯** | Zoom about the middle |
+| **−** and **+**, at the bottom left of the plan | Zoom about the middle |
 | **Fit**, beside them, or a double-click | Fit the whole drawing again |
 
 The plain wheel and one finger always scroll the page, never the drawing. In full screen there is no page to scroll, so they are the drawing's: the wheel zooms, one finger moves it, and <kbd>+</kbd>, <kbd>−</kbd> and <kbd>0</kbd> zoom and fit.

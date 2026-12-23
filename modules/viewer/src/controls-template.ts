@@ -1,4 +1,4 @@
-import { CARET_ICON, CLEARANCES_ICON, EDIT_ICON, GRID_ICON, ISSUES_ICON, MINUS_ICON, MIRROR_ICON, MORE_ICON, OPTIONS_ICON, OUTSIDE_ICON, PLUS_ICON, ROTATE_ICON, STOREY_ICON, SUN_ICON, WALK_ICON } from "./icons.js";
+import { CARET_ICON, CLEARANCES_ICON, EDIT_ICON, GRID_ICON, ISSUES_ICON, MIRROR_ICON, MORE_ICON, OPTIONS_ICON, OUTSIDE_ICON, ROTATE_ICON, STOREY_ICON, SUN_ICON, WALK_ICON } from "./icons.js";
 
 // The controls under a plan, built here for every viewer (mountViewer) and the playground, so a page carries no copy of
 // them. One bar, the same in 2D, in 3D, from outside and while walking, in the page and in full screen:
@@ -82,8 +82,7 @@ export function controlsMarkup(choice: PlaygroundChoice = {}, gridLabels: "numbe
         </span>
         <details class="plandl-more">
           <summary class="plandl-tool" title="${moreTitle}">${MORE_ICON}<span class="plandl-word">More</span></summary>
-          <div class="plandl-menu plandl-more-menu">
-            <div class="plandl-menu-row plandl-menu-zoom"><span>Zoom</span><span class="plandl-segmented plandl-zoom-row" role="group" aria-label="Zoom"><button type="button" data-zoom="out" aria-label="Zoom out">${MINUS_ICON}</button><button type="button" data-zoom="in" aria-label="Zoom in">${PLUS_ICON}</button></span></div>${rotate ? `
+          <div class="plandl-menu plandl-more-menu">${rotate ? `
             <button type="button" class="plandl-menu-item plandl-rotate" title="Rotate the plan 90° clockwise">${ROTATE_ICON} Rotate 90°</button>
             <button type="button" class="plandl-menu-item plandl-mirror" aria-pressed="false" title="Mirror the plan left to right">${MIRROR_ICON} Mirror</button>` : ""}
             <div class="plandl-menu-row plandl-menu-units"${hidden(choice.units)}><span>Units</span><span class="plandl-segmented plandl-units" role="group" aria-label="Units"><button type="button" data-units="metric" aria-pressed="true" title="Metric: m and m²; remembered on this site">m</button><button type="button" data-units="us" aria-pressed="false" title="U.S. units: feet and inches, ft²; remembered on this site">ft</button></span></div>

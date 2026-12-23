@@ -68,6 +68,11 @@
   word-break: normal;
 }
 
+/* Safari on an iPhone zooms the page into a field with text under 16 px. */
+@media (pointer: coarse) {
+  .plandl-editor-frame > :is(#plandl-editor, .plandl-editor-highlight) { font-size: 1rem; }
+}
+
 #plandl-editor {
   caret-color: var(--color-accent-2);
   resize: none;

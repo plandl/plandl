@@ -4,11 +4,11 @@ seoTitle: "Floor plan examples, validated at every build"
 description: "PlanDL floor plan examples: one page per language construct, furniture by room with its clearances, and complete houses, all validated at every build."
 ---
 
-Every plan here is checked with `plandl check --strict` and rendered during every documentation build, so none can drift from what the tools say. Each page draws its plan in 2D and 3D, with its source, the values `plandl infer` writes, and the check's output under the drawing.
+Every plan here passes `plandl check --strict` each time this site is built. Each page has the plan in 2D and 3D, its source and the check's output.
 
 ## Language constructs
 
-One small plan per idea, its source annotated with notes to teach it. Start with the step-by-step tutorial, which builds a house the way an author or an agent does: add something, run `plandl check`, fix what it reports. Then each page takes one part of the language: the grid and rooms, doors and windows, compound rooms and diagonal walls, walls, storeys and stairs, basements, roofs, terraces, carports and garages, plot specs that hold the land round the buildings and hold their plans or name them by their hash, options that offer alternatives within a plan or a plot, and patches that change a plan without writing it again. The [language reference](../docs/language/) has every rule.
+One small plan per idea, its source annotated with notes to teach it. The [language reference](../docs/language/) has every rule.
 
 <ul class="pd-examples">
 {{< plandl-example href="step-by-step/" plan="step-by-step/07-bedroom-furniture" title="Step by step" >}}Start here: one house built up in seven validated steps, a single room, a door, windows, a second room, its openings, and furniture, with the check after each.{{< /plandl-example >}}

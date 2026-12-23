@@ -33,8 +33,6 @@ export interface PlanControls {
   storeySelect?: HTMLSelectElement;
   /** Hidden where there is no storey to choose (storey-picker.ts). */
   storeyLabel?: HTMLElement;
-  /** Zoom in More, for a touch screen: "in" and "out". */
-  zoom: HTMLButtonElement[];
   rotate?: HTMLButtonElement;
   mirror?: HTMLButtonElement;
   sun: HTMLButtonElement;
@@ -90,7 +88,6 @@ export function planControls(container: ParentNode | null | undefined): PlanCont
     storeyMenu,
     options: find<HTMLButtonElement>(root, ".plandl-options-button"),
     optionsMenu: find<HTMLElement>(root, ".plandl-options-menu"),
-    zoom: [...root.querySelectorAll<HTMLButtonElement>("[data-zoom]")],
     storeySelect,
     storeyLabel: storeySelect?.closest<HTMLElement>(".plandl-storey-label") ?? undefined,
     rotate: find<HTMLButtonElement>(root, ".plandl-rotate"),
