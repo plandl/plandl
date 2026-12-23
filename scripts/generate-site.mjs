@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { relative } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative, resolve } from "node:path";
 import { build } from "esbuild";
 import { browserBundle, viewerCss } from "./build-viewer.mjs";
 import { checkImageReferences, resetImages, writeBlogImages, writeExampleImage } from "./og-images.mjs";
-import { PLANDL_ADDONS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_MAIN, PLANDL_SPEC, SPEC_SECTIONS, resolvePlan } from "@plandl/core/internal";
+import { FURNITURE_TYPES, PLANDL_ADDONS, PLANDL_CHECKS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_MAIN, PLANDL_SPEC, SPEC_SECTIONS, resolvePlan } from "@plandl/core/internal";
 import { applyPatch, highlightGrammar, parsePlan, placementOptions } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 import { checkList, patchBetween, planTree } from "./plan-tree.mjs";
@@ -152,6 +153,24 @@ function changedLines(before, after) {
   return `${lines.join("\n")}\n`;
 }
 
+// Getting started (docs/content/docs/getting-started.md) has its reader save examples/first-plan.plandl.json as
+// house.plandl.json and check it, then check it without its inner door. first-plan.check.txt and first-plan.no-door.txt are
+// what plandl check prints for the two, so the page shows what the reader will see.
+{
+  const folder = mkdtempSync(join(tmpdir(), "plandl-first-plan-"));
+  const check = (plan, output) => {
+    writeFileSync(join(folder, "house.plandl.json"), plan);
+    const text = execFileSync(process.execPath, [resolve(cli), "check", "house.plandl.json"], { cwd: folder, encoding: "utf8" });
+    writeFileSync(`${outputDirectory}/${output}`, text);
+  };
+  const plan = readFileSync("examples/first-plan.plandl.json", "utf8");
+  check(plan, "first-plan.check.txt");
+  const door = /,\n    "door:Living-Kitchen":[^\n]*/;
+  if (!door.test(plan)) throw new Error("examples/first-plan.plandl.json has no door:Living-Kitchen on a line of its own; docs/content/docs/getting-started.md takes it out");
+  check(plan.replace(door, ""), "first-plan.no-door.txt");
+  rmSync(folder, { recursive: true, force: true });
+}
+
 // The step-by-step tutorial: every step is a complete plan that must validate on its own. Its Changes tab is the JSON
 // Merge Patch that makes it of the step before (the first step's is the whole plan), as a tree open all the way down.
 const stepsOutput = `${outputDirectory}/step-by-step`;
@@ -213,9 +232,15 @@ mkdirSync("docs/static/spec", { recursive: true });
 writeFileSync("docs/static/spec/core.txt", PLANDL_CORE);
 writeFileSync("docs/static/spec/main.txt", PLANDL_MAIN);
 for (const section of SPEC_SECTIONS) writeFileSync(`docs/static/spec/${section.id}.txt`, section.text);
+// The figures pages quote about the specification, filled in by the spec-figure shortcode so they cannot go out of date:
+// the size in bytes and words of each text, as plandl spec prints it (all is plandl spec --all), and how many kinds of
+// furniture there are.
+const specTexts = { core: PLANDL_CORE, main: PLANDL_MAIN, language: PLANDL_SPEC, guide: PLANDL_GUIDE, addons: PLANDL_ADDONS, all: `${PLANDL_MAIN}\n${PLANDL_CHECKS}\n${PLANDL_ADDONS}` };
+const specFigures = Object.fromEntries(Object.entries(specTexts).map(([name, text]) => [name, { bytes: Buffer.byteLength(text), words: text.split(/\s+/).filter(Boolean).length }]));
+mkdirSync("docs/data", { recursive: true });
+writeFileSync("docs/data/spec-figures.json", `${JSON.stringify({ texts: specFigures, furniture: FURNITURE_TYPES.length }, null, 2)}\n`);
 // The PlanDL highlighter's expression and classes (modules/core/src/parser/highlight.ts), which the render hook for ```plandl
 // blocks (layouts/_markup/render-codeblock-plandl.html) runs at build time: the same one the playground runs as you type.
-mkdirSync("docs/data", { recursive: true });
 writeFileSync("docs/data/plandl-highlight.json", `${JSON.stringify(highlightGrammar(), null, 2)}\n`);
 
 // The plan viewers (@plandl/viewer's auto.ts, the package's plandl-viewer.js) and the playground on its parts, with

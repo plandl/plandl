@@ -1,10 +1,11 @@
 {{- /*
   A file scripts/generate-site.mjs writes under static/examples, shown as a code block.
-  Usage: {{< plandl-file file="changeset/after.diff" lang="diff" >}}
+  Usage: {{< plandl-file file="changeset/after.diff" lang="diff" >}}, or with lines="2" for its first two lines.
 */ -}}
 {{- $path := printf "static/examples/%s" (.Get "file") -}}
 {{- $text := readFile $path -}}
 {{- if not $text -}}
   {{- errorf "plandl-file: %s was not generated; run npm run site:generate" $path -}}
 {{- end -}}
+{{- with .Get "lines" -}}{{- $text = delimit (first (int .) (split $text "\n")) "\n" -}}{{- end -}}
 {{ .Page.RenderString (printf "```%s\n%s\n```" (.Get "lang" | default "text") (chomp $text)) }}

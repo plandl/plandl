@@ -1,10 +1,27 @@
+{{- $figures := transform.Unmarshal (readFile "data/spec-figures.json") -}}
+{{- $core := printf "%.0f KB" (math.Round (div (float $figures.texts.core.bytes) 1000)) -}}
 # {{ site.Title }}
 
 > {{ site.Params.description }}
 
-Start with the [PlanDL core]({{ "spec/core.txt" | absURL }}), about 14 KB, printed by `plandl spec`. It has the syntax, every kind of object in an ordinary home, what a simple plan needs, an example and the workflow, and it ends with an index of sections, each at `spec/<section>.txt` and printed by `plandl spec <section>`. The main specification, all that an ordinary home needs, is two plain-text files. The [PlanDL specification]({{ "spec.txt" | absURL }}) is the language. The [PlanDL guide]({{ "guide.txt" | absURL }}) is what `plandl check` expects of a plan: the workflow, the commands, the standard sizes, each room type's rules and the clearances. `plandl spec --main` prints both, as [one file]({{ "spec/main.txt" | absURL }}). [Every check]({{ "spec/checks.txt" | absURL }}), each error, warning and advice by its code, is the section `checks`. The [PlanDL add-ons]({{ "addons.txt" | absURL }}) are the rest of the language: roofs and covered terraces, plots, fences, paths and plants, barbecues, cars, carports and garages, pools, buildings placed on a plot, and options a reader picks between. Read them when a brief asks for one. To change a plan already written, write a JSON Merge Patch, only the part that changes, with `null` to delete, rather than the whole plan again: the section `changes`, and [Changing a plan]({{ "docs/changes/" | absURL }}). `plandl spec --all` prints everything. It describes PlanDL 1.0, a work in progress: features are still being added before 1.0 is released. A plan is JSON, in a `.plandl.json` file: `{"version":"1.0","plan:House":{...}}`, with every length a number of millimetres. `plandl schema` prints its JSON Schema.
+To write a plan, read the [PlanDL core]({{ "spec/core.txt" | absURL }}) first, about {{ $core }}. A plan is JSON, in a `.plandl.json` file: `{"version":"1.0","plan:House":{...}}`, with every length a number of millimetres. To change a plan already written, write a JSON Merge Patch, only the part that changes, with `null` to delete, rather than the whole plan again: see [Changing a plan]({{ "docs/changes/" | absURL }}). This is PlanDL 1.0, a work in progress: features are still being added before 1.0 is released.
 
 A link such as `https://plandl.com/edit#<id>` is a saved plan. Its text is at `https://plandl.com/p/<id>`. To change it and save a new version, see https://plandl.com/llms.txt.
+
+## Specification
+
+- [PlanDL core]({{ "spec/core.txt" | absURL }}): start here. The syntax, every kind of object in an ordinary home, what a simple plan needs, an example, the workflow, and an index of sections, each at `spec/<section>.txt`. Printed by `plandl spec`, and a section by `plandl spec <section>`.
+- [PlanDL specification]({{ "spec.txt" | absURL }}): the language, all that an ordinary home needs.
+- [PlanDL guide]({{ "guide.txt" | absURL }}): what `plandl check` expects of a plan: the workflow, the commands, the standard sizes, each room type's rules and the clearances.
+- [Main specification]({{ "spec/main.txt" | absURL }}): the specification and the guide in one file, printed by `plandl spec --main`.
+- [PlanDL add-ons]({{ "addons.txt" | absURL }}): the rest of the language: roofs and covered terraces, plots, fences, paths and plants, barbecues, cars, carports and garages, pools, buildings placed on a plot, and options a reader picks between. Read them when a brief asks for one.
+- [Every check]({{ "spec/checks.txt" | absURL }}): each error, warning and advice by its code. `plandl spec --all` prints this, the main specification and the add-ons.
+
+## Tools
+
+- [Command line]({{ "docs/tooling/" | absURL }}): `npx -y plandl check house.plandl.json` checks a plan and `npx -y plandl png house.plandl.json` draws it. `plandl schema` prints the JSON Schema. Needs Node.js 20 or newer.
+- [Agent skill]({{ "docs/ai-agents/" | absURL }}): `npx skills add plandl/plandl` teaches a coding agent to write, check and draw plans.
+- [MCP server](https://plandl.com/mcp): `https://plandl.com/mcp` checks, draws, saves and loads plans, with no sign-in.
 {{ $json := site.GetPage "/blog/plandl-1-0-is-json" }}
 {{- range where site.Sections "Params.llms" "ne" false }}
 {{- $pages := where .RegularPages "Params.llms" "ne" false }}

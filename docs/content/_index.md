@@ -25,7 +25,7 @@ title: PlanDL
 
 <section class="pd-statement">
 
-Rooms select grid rectangles, doors connect named rooms, and furniture attaches to named walls. The compiler infers dimensions, areas, and access, checks that the plan makes sense as a home (every room reachable, nothing blocking a door, windows and fixtures where they belong), and renders SVG.
+PlanDL is a text format for floor plans that an LLM can write: a small domain-specific language (DSL) in JSON. Rooms sit on a grid, doors name the rooms they join, and windows and furniture stand on named walls. The open-source compiler works out dimensions and areas, checks that the plan makes sense as a home (every room reachable, nothing blocking a door, windows and fixtures where they belong), and draws it as SVG or PNG.
 
 </section>
 
@@ -68,7 +68,9 @@ Chat models draw plans that look right and don't work. Give one PlanDL, and `pla
 <dt>An MCP server</dt>
 <dd><code>https://plandl.com/mcp</code> Checks, draws and saves plans for any app that takes MCP servers, with no account. <a href="docs/ai-agents/#as-a-plugin">Add it as a plugin</a></dd>
 <dt>A chat</dt>
-<dd>Paste in the specification, then whatever the check reports. <a href="docs/chatgpt-claude-floor-plans/">Get a floor plan from ChatGPT or Claude</a></dd>
+<dd>Paste in the specification, then whatever the check reports. <a href="docs/chatgpt-claude-floor-plans/">Get a floor plan from Claude or ChatGPT</a></dd>
+<dt>A picture of a plan</dt>
+<dd>Import it in the editor on plandl.com, and a vision model writes it as PlanDL. <a href="https://plandl.com/">Open the editor</a> or see <a href="blog/vision-models/">which model reads a plan best</a></dd>
 <dt>A link to a plan</dt>
 <dd><code>https://plandl.com/p/&lt;id&gt;</code> The plan's text: the id is what follows the # in the link. <a href="https://plandl.com/llms.txt">Change it and save a new version</a></dd>
 <dt>A plan to change</dt>

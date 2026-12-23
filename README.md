@@ -29,7 +29,7 @@ PlanDL deliberately stays small; it is not trying to replace BIM. [PlanDL and Ar
 
 ## Quick start
 
-Run the CLI, the [`plandl` npm package](https://www.npmjs.com/package/plandl), with npx (Node.js 18 or newer, nothing to install):
+Run the CLI, the [`plandl` npm package](https://www.npmjs.com/package/plandl), with npx (Node.js 20 or newer, nothing to install):
 
 ```sh
 npx plandl spec                                # the core for an agent's prompt, ending with an index of sections

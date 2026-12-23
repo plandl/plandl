@@ -15,7 +15,7 @@ The [three-bedroom house](https://plandl.org/examples/three-bedroom-house/) exam
 
 ## Use
 
-No install needed (Node.js 18 or newer):
+No install needed (Node.js 20 or newer):
 
 ```sh
 npx plandl spec                    # the core for an agent's prompt, ending with an index of sections

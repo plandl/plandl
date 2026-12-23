@@ -33,7 +33,7 @@ One small plan per idea, its source annotated with notes to teach it. Start with
 {{< plandl-example href="house-and-shed/" plan="house-and-shed" title="House and studio in one file" >}}A plot spec that holds its buildings' plans: a house and a garden studio written beside the plot in its file, each building built to its plan by name.{{< /plandl-example >}}
 {{< plandl-example href="site-three-houses/" plan="site-three-houses" title="Three houses on a plot" >}}A plot spec that places three house plans by their hash: one as written, one turned, and one mirrored and turned, between a shared path and a shared garden.{{< /plandl-example >}}
 {{< plandl-example href="options/" plan="options" title="Options" >}}One small house built and furnished several ways: a bedroom for a couple, a child or a guest, and a porch, its roof and a back terrace, each to switch on or off.{{< /plandl-example >}}
-{{< plandl-example href="changeset/" plan="changeset" title="Changing a plan" >}}A JSON Merge Patch next to the plan it changes: two armchairs for a sofa, a wider door, a window, and a terrace out to a named grid line.{{< /plandl-example >}}
+{{< plandl-example href="changeset/" plan="changeset" title="A patch, before and after" >}}A JSON Merge Patch next to the plan it changes: two armchairs for a sofa, a wider door, a window, and a terrace out to a named grid line.{{< /plandl-example >}}
 {{< plandl-example href="open-plan/" plan="open-plan" title="Open plan and inference" >}}A living room and a kitchen with every value plandl infer writes in "inferred": sizes, areas, access, and where a door went.{{< /plandl-example >}}
 </ul>
 

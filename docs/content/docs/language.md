@@ -6,7 +6,7 @@ weight: 4
 ---
 
 {{< callout type="info" >}}
-This page describes **PlanDL 1.0 (work in progress)**. Version 1.0 is a draft: features are still being added, and a rule may still change before 1.0 is released. When one does, `plandl check` says what to write instead. [Why 1.0 is a work in progress](../../blog/plandl-1-0/). The same language in plain text, for an agent's prompt: [spec.txt](../../spec.txt), and [addons.txt](../../addons.txt) for the add-ons. `plandl schema` prints the JSON Schema of a plan.
+This page describes **PlanDL 1.0 (work in progress)**: a rule may still change before [1.0 is released](../../blog/plandl-1-0/), and `plandl check` then says what to write instead. The same in plain text: [spec.txt](../../spec.txt) and [addons.txt](../../addons.txt).
 {{< /callout >}}
 
 ## Add-ons
@@ -379,7 +379,7 @@ The floor under a stair's landing and its later flights is good for a WC, a ward
 The stair is a U between `x` lines 0 and 2, and the WC takes its right half, under the flight that comes back. The grid needs a line there, down the middle of the stair; a [named grid line](#named-grid-lines) adds one to a finished plan without renumbering the others. The wall between the WC and the first flight stands on that line. The room keeps to the lower storey: upstairs the whole rectangle is still the stairwell.
 
 - **Where a room may stand.** The underside of a flight runs 300 mm below the line through its nosings, and the underside of a landing 300 mm below its top; `plandl check` works both out from the stair's steps. A room may take the cells where the underside is at least 900 mm above the floor: the later flights of a U, L or C, usually the landing, and the high part of a straight flight. The first steps, and the floor inside an L or C, stay the stair's. Anywhere lower is an error (`ROOM_OVERLAP`) that says how low the stair is there, which part is high enough, and the `x` and `y` to write, or the grid line to add.
-- **A part of the next room.** A bedroom or hall that runs on under the flight takes the cells in its own `x` and `y`, or with a small room it [merges](#merge). There is no wall between them, and the drawing shows the edge of the flight overhead.
+- **A part of the next room.** A bedroom or hall that runs on under the flight takes the cells in its own `x` and `y`, or with a small room it [merges](#compound-rooms). There is no wall between them, and the drawing shows the edge of the flight overhead.
 - **Headroom.** The ceiling slopes with the flight and is highest at its head, so put the door at the high end and the toilet's back at the low end. `LOW_HEADROOM` keeps 2 m over a door, over a hall and over the floor where someone stands at a piece of furniture or in a shower, and 1.5 m over a toilet, a sink, a bed or a seat. A wardrobe is built to the slope, so it may stand where the stair is lower. A `"type":"storage"` room may be low all over, with a door made to fit.
 - **Areas.** The room counts all its floor and the stair counts the rest. Floor less than 1.5 m high does not count toward the room's [least size](../checks/#room-type-rules).
 

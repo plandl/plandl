@@ -6,7 +6,7 @@ description: "Is an AI-made floor plan livable? Write it as PlanDL and run pland
 weight: 3
 ---
 
-To check a floor plan that ChatGPT, Claude or another model made, write it out as a [PlanDL](../) plan, a small JSON format, and run `npx plandl check` on it. The checker reports every room nobody can reach, every door that hits furniture, every room without the window or fixtures it needs, and every piece of furniture without the floor it takes to use it. Each message gives the numbers that fix it, so you can paste them back to the model. The command is free and needs no account.
+To check a floor plan that ChatGPT, Claude or another model made, write it out as a [PlanDL](../) plan, a small JSON format, and run `npx plandl check` on it. The checker reports every room nobody can reach, every door that hits furniture, every room without the window or fixtures it needs, and every piece of furniture without the floor it takes to use it. Each message gives the numbers that fix it, so you can paste them back to the model. The command is free and needs no account, and the [editor on the front page](../../#try-plandl) runs the same check with nothing to install.
 
 Asking the model to check its own plan is not enough, as the plan below shows.
 
@@ -57,7 +57,7 @@ The rooms themselves are fine: each can be reached, and each that needs a window
 
 ## Check a plan of your own
 
-You need [Node.js](https://nodejs.org/) 18 or newer. `npx -y` runs the [`plandl` package](https://www.npmjs.com/package/plandl) without installing it.
+You can do this in the browser: paste the plan's JSON over the one in the [editor on the front page](../../#try-plandl), and copy the messages under the drawing back to the model. Nothing to install. The commands below run the same check from a terminal. They need [Node.js](https://nodejs.org/) 20 or newer, and `npx -y` runs the [`plandl` package](https://www.npmjs.com/package/plandl) without installing it.
 
 ### 1. Get the plan as PlanDL
 
