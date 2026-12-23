@@ -102,6 +102,24 @@ test("a bay of another TYPE is a room of its own", () => {
   assert.deepEqual(found(living(""), "ROOM_TOO_SMALL"), []);
 });
 
+test("a kitchen's fixtures may stand anywhere in its merge", () => {
+  const open = (...lines) => found(plan(
+    "GRID LINES_X=[4m,7m,8m] LINES_Y=[4m]",
+    "ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1] MERGE=[Kitchen,Niche]",
+    "ROOM NAME=Kitchen TYPE=KITCHEN X=[1,2] Y=[0,1]",
+    "ROOM NAME=Niche X=[2,3] Y=[0,1]",
+    "SINK WALL=Kitchen_TOP OFFSET=200mm WIDTH=600mm",
+    "COOKTOP WALL=Kitchen_TOP OFFSET=1.5m WIDTH=600mm",
+    ...lines
+  ), "MISSING_FIXTURE");
+  assert.deepEqual(open("FRIDGE WALL=Living_TOP OFFSET=3m WIDTH=600mm"), []);
+  assert.deepEqual(open("FRIDGE WALL=Niche_RIGHT OFFSET=1m WIDTH=600mm"), []);
+  assert.deepEqual(open().map((message) => message.replace(/\. Add.*/, "")), ["MISSING_FIXTURE Kitchen has no fridge"]);
+  // The basin of a bathroom in the same merge is the bathroom's, not the kitchen's sink.
+  const kitchen = found(bath("ROOM NAME=Bay TYPE=KITCHEN X=[1,2] Y=[0,2]", ...FIXTURES), "MISSING_FIXTURE");
+  assert.match(kitchen[0], /Bay has no sink, no oven or cooktop and no fridge\./);
+});
+
 test("a strip open along its long side is as wide as what it widens, a leg joined at its end is not", () => {
   const hall = (...lines) => found(plan("GRID LINES_X=[1.2m,1.8m,4.8m] LINES_Y=[700mm,4m]", ...lines), "ROOM_TOO_SMALL");
   assert.deepEqual(hall("ROOM NAME=Hall TYPE=CIRCULATION X=[0,1] Y=[0,2] MERGE=[Strip]", "ROOM NAME=Strip TYPE=CIRCULATION X=[1,2] Y=[0,2]"), []);
