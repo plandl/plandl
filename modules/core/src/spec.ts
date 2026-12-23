@@ -394,7 +394,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - Each room on an upper storey stands over rooms or stairs of the storey below. Mark a room that projects beyond the
   storey below "overhang":true. A terrace on an upper storey is a balcony: no room below and not an entrance. Held by
   the house alone it reaches ${BALCONY_CANTILEVER}mm out; further out, it stands on columns below its outer corners.
-- A void is an opening in the floor above a room of the storey below (a double-height space). It has no floor area.
+- A void leaves out the floor above a room of the storey below (a double-height space). It has no floor area.
 - Entrances are usually on the first storey; every other storey is reached by stairs.`,
 
   saunas: `SAUNAS
@@ -474,13 +474,15 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - When the two spaces share more than one wall (always true for "outside"), "side" picks the side of the space the
   door opens into: "side":"bottom". Without it the longest shared stretch is used.
 - "opening:Kitchen-Dining":{"between":["Kitchen","Dining"],"width":1200} is a doorless opening on the shared wall.
+  Onto a stair or a void it reaches the ceiling. Upstairs a railing closes it, but for a stair's head: no
+  way in there, and no landing.
 - A door can also be written in a space, on its wall, like a window: "door":{"wall":"bottom","offset":300,
   "width":900} in Hall. There "hinge" is "left" or "right" as seen from inside the space, and "opening" is
   "inward" (the default) or "outward" for that space: an inward door on Hall's right wall swings into Hall. A door in
-  an inner wall belongs to both rooms: write it in one of them, never in both.
+  an inner wall belongs to both rooms: write it in one, never in both.
 - A door's "width" is the structural opening in the wall. A ${DOOR_FRAME}mm frame (jamb) stands on each side of it, so the
-  leaf is "width" - ${2 * DOOR_FRAME}mm wide and ${DOOR_LEAF_THICKNESS}mm thick: a typical interior door set, an 826mm leaf in about 926mm.
-  Drawings show both jambs, the leaf open at 90 degrees, and the quarter circle it sweeps.
+  leaf is "width" - ${2 * DOOR_FRAME}mm wide and ${DOOR_LEAF_THICKNESS}mm thick: usually an 826mm leaf in about 926mm.
+  Drawings show the leaf open and the quarter circle it sweeps.
 - "leaves":2 is a double door: a pair of leaves, one hinged on each jamb, meeting in the middle, each half as wide and
   sweeping its own, smaller quarter circle. A pair takes no "hinge". Pairs are 1.2-1.7m wide.
 - A door swings on hinges ("type":"hinged", the default), unless "type" says otherwise.
@@ -496,7 +498,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - Doors and openings are what connect rooms. Windows go in outer walls: walls to "outside" or to a terrace.
 - "glass":true on a door makes its leaves glass, a frame round a pane: an inner door, an entrance, a patio door, of
   any type. In an outer wall it lets in daylight, so it serves a room as a window does.
-- A window is fixed glass and never opens. What opens is a door. "tall":true takes a window's glass down to the floor,
+- A window never opens. What opens is a door. "tall":true takes a window's glass down to the floor,
   with no sill; its head stays level with the doors'. "tall":"ceiling" takes it from the floor up to the ceiling.
 - A door that lies wholly inside a window on the same wall is set into it: the glass goes on beside the door, and
   over it when the window is "tall":"ceiling". Write both, each with its own "offset" and "width". The door may be
@@ -505,10 +507,9 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
     "window":{"wall":"bottom","offset":400,"width":2400,"tall":"ceiling"},
     "door":{"wall":"bottom","offset":1100,"width":1000,"glass":true}
 - Above the first storey, a tall window or a door with no floor outside it has a guard across it outside (a Juliet
-  balcony: a door with "leaves":2 and "glass":true). Such a door is no way in or out. With a terrace outside it, it
-  leads onto a balcony.
+  balcony). Such a door is no way in or out. With a terrace outside, it leads onto a balcony.
 - A French window is a door with "glass":true (and "leaves":2 for a pair), with a window round it for "curtains". A
-  window never opens: it takes no "opening", "leaves" or "hinge".
+  window takes no "opening", "leaves" or "hinge".
 - "curtains":true on a window hangs curtains in front of it. They take ${CURTAIN_DEPTH}mm from the inner wall face and run
   ${CURTAIN_STACK}mm past each side of the window (as far as the wall goes).
 - "clearance" on a door, opening or window sets the depth of the floor kept free in front of it (0 for none);
