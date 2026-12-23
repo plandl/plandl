@@ -1,53 +1,44 @@
 ---
-title: How to get a floor plan that works from Claude or ChatGPT
-linkTitle: Claude and ChatGPT
-seoTitle: "Get a floor plan that works from Claude or ChatGPT"
-description: "Can an AI chat draw a floor plan that works? Yes, if a program checks it. How to do it by hand in Claude, ChatGPT or any chat, with two test runs in Claude."
+title: How to get ChatGPT or Claude to draw a floor plan that works
+linkTitle: ChatGPT and Claude
+seoTitle: "ChatGPT floor plans: how to get one that works"
+description: "Chat models draw floor plans that look right but don't work. Ask ChatGPT or Claude for a PlanDL plan, check it with plandl check, then render it."
 weight: 3
 ---
 
-Yes, a chat model can make a floor plan that works, if it writes the plan as text that a program can check. Claude Sonnet wrote this one-bedroom flat in one answer, and the checker found no errors and no warnings in it:
-
-{{< plandl-view name="chat-flat" source=true alt="The one-bedroom flat Claude Sonnet wrote: a bedroom with a double bed and a bathroom with a shower on the left, a narrow hall from the front door between the bathroom and the living room, and an open kitchen along the top of the living room" >}}
-
-The text format is [PlanDL](../), a small JSON language for floor plans. You give the model the language, ask for a plan, check the answer, and paste what the check says back into the chat until nothing is left to fix. You can do all of it in a browser.
-
-We have tested these steps in Claude, and not yet in ChatGPT. They only need a chat that takes text and answers in text, so they are the same in ChatGPT, Gemini or any other. ChatGPT can also check and draw plans itself, inside the chat, once you add PlanDL to it: see [Draw floor plans in ChatGPT](https://plandl.com/chatgpt). This page is the way by hand.
+Ask ChatGPT or Claude for a floor plan and you get a picture or a list of rooms that looks right, but nothing has checked that every room has a door, that the furniture fits, or that the sizes add up. Ask for the plan as PlanDL instead, a small JSON format, run `plandl check` on it, and paste what it reports back to the model until it passes. Then render it: the drawing is made from a plan a program has checked.
 
 If you already have a plan from a chat, see [How to check a floor plan an AI made](../check-ai-floor-plans/). If you would rather talk than type, [SkyPlanDL](../../blog/skyplandl-voice-floor-plans/) is a desktop app that draws the plan while you speak.
 
-## Steps
+## Why chat plans break
 
-Each step works in the browser. The commands do the same from a terminal: they need [Node.js](https://nodejs.org/) 20 or newer, and `npx -y` runs the [`plandl` package](https://www.npmjs.com/package/plandl) without installing it.
+A model can write a plan that reads well and still does not work. In our [agent review](../../blog/agent-review-0-2/), 11 agent runs wrote plans from the PlanDL specification alone. All 11 were valid, but **8 of the 11 had at least one defect an architect would redline**: a bedroom reached only through the kitchen, a kitchen with no window, a kitchen with a sink but no cooker or fridge, a sofa in the swing of two doors, front and bathroom doors that swing into each other. 6 of the 11 spent 19–23% of the floor on halls and corridors. The checker of that version saw none of it. It does now, and that is what makes the steps below work: the model writes the plan, and `plandl check` tells it, with numbers, what is wrong.
+
+You need [Node.js](https://nodejs.org/) 18 or newer for the commands. `npx -y` runs the [`plandl` package](https://www.npmjs.com/package/plandl) without installing it.
+
+## Steps
 
 ### 1. Give the model the specification
 
-The model has to know the language before it writes it, and what the check will ask of the plan. Open [plandl.org/spec/main.txt](../../spec/main.txt), save the page as `plandl.txt`, and attach the file to the chat or paste its text. Or write the file with a command:
+The model has to know the language before it writes it, and what `check` will ask of the plan. Save both, the language and the guide, to one file:
 
 ```sh
 npx -y plandl spec --main > plandl.txt
 ```
 
-It is about {{< spec-figure text="main" >}} of plain text: the language, then the guide with the standard sizes, each room type's rules and the clearances. That is everything an ordinary home needs. Two other sizes:
-
-- **For a roof, a garden, a garage or a pool,** give it [the add-ons](../language/#add-ons) too, [plandl.org/addons.txt](../../addons.txt). `spec --all` prints everything, about {{< spec-figure text="all" >}}.
-- **For a model with less room,** give it the core, [plandl.org/spec/core.txt](../../spec/core.txt), about {{< spec-figure text="core" >}}. It is enough for a simple plan, and it ends with an index of the sections that hold the rest.
-
-If the model can read web pages, the links alone may do. [plandl.org/llms.txt](../../llms.txt) is an index of these docs that lists them.
+Paste it into the chat or attach the file. It is about 76 KB of plain text: the language, then the guide with the standard sizes, each room type's rules and the clearances. That is everything an ordinary home needs. For a roof, a garden, a garage or a pool, use `spec --all` instead, about 128 KB, which adds the list of checks and [the add-ons](../language/#add-ons). For a model with less room, `npx -y plandl spec` prints the core instead, about 15 KB. It is enough for a simple plan, and it ends with an index of the sections that hold the rest. If the model can read web pages, you can give it [plandl.org/spec.txt](https://plandl.org/spec.txt) and [plandl.org/guide.txt](https://plandl.org/guide.txt) instead, the same two texts ([plandl.org/addons.txt](https://plandl.org/addons.txt) has the add-ons), or [plandl.org/llms.txt](https://plandl.org/llms.txt), an index of these docs that links to them.
 
 ### 2. Ask for a plan
 
-Put your request after the specification, in the same message. Say what rooms you want and about how big, and ask for the plan's JSON only. This is the request we used, its last sentence brought up to date for PlanDL 1.0's JSON:
+Put your request after the specification, in the same message. Say what rooms you want and about how big, and ask for the plan's JSON only. This is the request we used after the specification, its last sentence brought up to date for PlanDL 1.0's JSON:
 
 ```text
 Using the PlanDL specification above, write a floor plan for a one-bedroom flat of about 45 m²: an entrance hall, a bathroom, a bedroom with a double bed, and a kitchen open to the living room. Reply with the plan's JSON only.
 ```
 
+Save the answer as `flat.plandl.json`. If the model wraps it in a code block, save only the text between the `` ``` `` lines.
+
 ### 3. Check it
-
-**In the browser:** open the [editor on the front page](../../#try-plandl), select everything in it, and paste the model's answer over it. The editor draws the plan and lists every error and warning under the drawing, each with the numbers to change. If the model wrapped its answer in a code block, paste only the text between the `` ``` `` lines.
-
-**With a command:** save the answer as `flat.plandl.json` and run
 
 ```sh
 npx -y plandl check flat.plandl.json --strict
@@ -55,9 +46,9 @@ npx -y plandl check flat.plandl.json --strict
 
 `check` lists every error and warning with its line and column, a code, the [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901) of the object it is about, and the numbers to change. `--strict` treats warnings as failures, so exit code `0` means the plan has neither. When it passes, `check` prints a table of the rooms with their sizes, areas and doors.
 
-### 4. Paste the messages back
+### 4. Paste the diagnostics back
 
-If anything is reported, copy it into the same chat and ask for the whole corrected plan. For a flat whose living room window runs into the kitchen's, the message reads:
+If `check` reports anything, paste its output back into the same chat and ask for the whole corrected plan. For a flat whose living room window runs into the kitchen's, the message reads:
 
 ```text
 plandl check --strict says:
@@ -71,15 +62,9 @@ flat.plandl.json:14:5: advice BEDROOM_SMALL_FOR_BED at /plan:House/room:Bedroom:
 Fix the plan and reply with the whole corrected JSON only.
 ```
 
-Claude Haiku's first answer to the request above had a warning like that one, two windows overlapping on the flat's right wall. Given the output, Haiku moved the living room window along its wall, from an offset of 1000mm to 3500mm, and the next check passed. Repeat steps 3 and 4 until there are no errors or warnings. Advice is a matter of judgement, and never fails the check.
+Claude Haiku's first answer to the request above had a warning like that one, two windows overlapping on the flat's right wall. Given the output, Haiku moved the living room window along its wall, from an offset of 1000mm to 3500mm, and the next check passed. Repeat steps 3 and 4 until `check --strict` passes: advice, a matter of judgement, never fails it.
 
-A long plan is slow to write out again for a change to one value. Ask for a [JSON Merge Patch](../changes/) instead, the change alone, which the specification describes. End the message with:
-
-```text
-Reply with a JSON Merge Patch only: the part of the plan that changes, with null for what goes.
-```
-
-Paste the patch into the editor on the front page, with nothing selected there, and it changes the whole plan. Or save it as `patch.json` and apply it:
+A long plan is slow to write out again for a change to one value. Ask for a [JSON Merge Patch](../changes/) instead, the change alone, which the specification describes: end the message with `Reply with a JSON Merge Patch only: the part of the plan that changes, with null for what goes.` Save the answer as `patch.json` and apply it:
 
 ```sh
 npx -y plandl apply flat.plandl.json patch.json --write
@@ -87,38 +72,23 @@ npx -y plandl apply flat.plandl.json patch.json --write
 
 `apply` refuses a change that leaves the plan with errors, and says why; `npx -y plandl check flat.plandl.json --changes patch.json` shows what the changed plan would report before you keep it.
 
-### 5. Look at it
-
-Look at the drawing before you use the plan. The check tells you whether the plan works as a home, not whether it is the home you wanted: Haiku's plan passed, but its bedroom opens off the living room instead of the hall. In the editor, **Clearances** under the drawing shades the floor that furniture, doors and windows need, which is what the warnings measure.
-
-To keep the drawing as a picture:
+### 5. Render it and look
 
 ```sh
 npx -y plandl png flat.plandl.json
 ```
 
-This writes `flat.png` beside the plan. Add `--clearances` for the shading, or run `npx -y plandl compile flat.plandl.json -o flat.svg` for SVG. To share the plan, run `npx -y plandl publish flat.plandl.json`, which stores it on [plandl.com](https://plandl.com/) and prints an editor link. Anyone with that link can read the plan.
+This writes `flat.png` beside the plan. `npx -y plandl compile flat.plandl.json -o flat.svg` writes SVG instead. Add `--clearances` to shade the floor that furniture, doors and windows need, which is what the warnings measure.
 
-## Why chat plans break
+Look at the drawing before you use the plan. `check` tells you whether the plan works as a home, not whether it is the home you wanted: Haiku's plan passed, but its bedroom opens off the living room instead of the hall.
 
-Ask a chat for a floor plan with no such format, and you get a picture or a list of rooms that looks right, but nothing has checked that every room has a door, that the furniture fits, or that the sizes add up.
+To edit the plan in a browser, paste it into the editor on the [plandl.org front page](../../#try-plandl), or run `npx -y plandl publish flat.plandl.json`, which stores it on [plandl.com](https://plandl.com/) and prints an editor link. Anyone with that link can read the plan.
 
-A model can write a plan that reads well and still does not work. In our [agent review](../../blog/agent-review-0-2/), 11 agent runs wrote plans from the PlanDL specification alone. All 11 were valid, but **8 of the 11 had at least one defect an architect would redline**: a bedroom reached only through the kitchen, a kitchen with no window, a kitchen with a sink but no cooker or fridge, a sofa in the swing of two doors, front and bathroom doors that swing into each other. 6 of the 11 spent 19–23% of the floor on halls and corridors. The checker of that version saw none of it. It does now, and that is what makes the steps below work: the model writes the plan, and `plandl check` tells it, with numbers, what is wrong.
+## The result
 
-## What we measured
+Claude Sonnet's first answer to the same request passed `check --strict` with no errors and no warnings. This is that plan, drawn by the same renderer the CLI uses. The model wrote it in the line syntax PlanDL had before 1.0; shown here in JSON, it is the same plan, unedited:
 
-| Run | Model | First check | Rounds to a clean plan |
-|---|---|---|---|
-| The request above, 7 December 2026 | Claude Sonnet | no errors, no warnings | 0 |
-| The request above, 7 December 2026 | Claude Haiku | 1 warning | 1 |
-| [An agent designs a house](../../blog/agents/), a 110 m² family house | Claude Opus 5.5 in Claude Code | 1 error, then 3 warnings | 2 |
-| [Agent review of PlanDL 0.2](../../blog/agent-review-0-2/), six briefs | 11 agent runs | 8 of 11 valid at once, all 11 within four checks | 8 of 11 still had defects the checker of 0.2 could not see |
-
-The two chat runs went through `claude -p` with every tool turned off, before PlanDL moved to JSON, so the model could only answer in text, as it does in a chat. Each request ran once, so read these as examples, not a benchmark.
-
-## The flat as text
-
-This is the plan at the top of the page, Claude Sonnet's first answer, which passed `check --strict` with no errors and no warnings. The drawing is made by the same renderer the CLI uses. The model wrote it in the line syntax PlanDL had before 1.0; shown here in JSON, it is the same plan, unedited:
+{{< plandl-view name="chat-flat" source=true alt="The one-bedroom flat Claude Sonnet wrote: a bedroom with a double bed and a bathroom with a shower on the left, a narrow hall from the front door between the bathroom and the living room, and an open kitchen along the top of the living room" >}}
 
 ```json
 {
@@ -170,6 +140,17 @@ This is the plan at the top of the page, Claude Sonnet's first answer, which pas
 
 `check` measures 42.43 m² of floor, 8% of it hall.
 
+## What we measured
+
+| Run | Model | First check | Rounds to a clean plan |
+|---|---|---|---|
+| The request above, 7 December 2026 | Claude Sonnet | no errors, no warnings | 0 |
+| The request above, 7 December 2026 | Claude Haiku | 1 warning | 1 |
+| [An agent designs a house](../../blog/agents/), a 110 m² family house | Claude Opus 5.5 in Claude Code | 1 error, then 3 warnings | 2 |
+| [Agent review of PlanDL 0.2](../../blog/agent-review-0-2/), six briefs | 11 agent runs | 8 of 11 valid at once, all 11 within four checks | 8 of 11 still had defects the checker of 0.2 could not see |
+
+The two chat runs went through `claude -p` with every tool turned off, before PlanDL moved to JSON, so the model could only answer in text, as it does in a chat. Each request ran once, so read these as examples, not a benchmark. We did not run ChatGPT for this page. The steps do not depend on the model: the specification goes in as text and the plan comes back as JSON, so they are the same in ChatGPT, Claude, Gemini or any other chat model.
+
 ## With a coding agent
 
-A coding agent such as Claude Code, Codex or Cursor can run the check itself and look at its own drawing. [AI agents](../ai-agents/) shows how to install the PlanDL skill that tells it how.
+A coding agent such as Claude Code, Codex or Cursor can run steps 3 to 5 itself and look at its own drawing. [AI agents](../ai-agents/) shows how to install the PlanDL skill that tells it how.

@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { relative } from "node:path";
 import { build } from "esbuild";
 import { browserBundle, viewerCss } from "./build-viewer.mjs";
 import { checkImageReferences, resetImages, writeBlogImages, writeExampleImage } from "./og-images.mjs";
@@ -151,24 +150,6 @@ function changedLines(before, after) {
     }
   }
   return `${lines.join("\n")}\n`;
-}
-
-// Getting started (docs/content/docs/getting-started.md) has its reader save examples/first-plan.plandl.json as
-// house.plandl.json and check it, then check it without its inner door. first-plan.check.txt and first-plan.no-door.txt are
-// what plandl check prints for the two, so the page shows what the reader will see.
-{
-  const folder = mkdtempSync(join(tmpdir(), "plandl-first-plan-"));
-  const check = (plan, output) => {
-    writeFileSync(join(folder, "house.plandl.json"), plan);
-    const text = execFileSync(process.execPath, [resolve(cli), "check", "house.plandl.json"], { cwd: folder, encoding: "utf8" });
-    writeFileSync(`${outputDirectory}/${output}`, text);
-  };
-  const plan = readFileSync("examples/first-plan.plandl.json", "utf8");
-  check(plan, "first-plan.check.txt");
-  const door = /,\n    "door:Living-Kitchen":[^\n]*/;
-  if (!door.test(plan)) throw new Error("examples/first-plan.plandl.json has no door:Living-Kitchen on a line of its own; docs/content/docs/getting-started.md takes it out");
-  check(plan.replace(door, ""), "first-plan.no-door.txt");
-  rmSync(folder, { recursive: true, force: true });
 }
 
 // The step-by-step tutorial: every step is a complete plan that must validate on its own. Its Changes tab is the JSON
