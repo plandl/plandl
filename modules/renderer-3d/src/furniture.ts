@@ -57,6 +57,7 @@ import {
 } from "@plandl/core/internal";
 import type { BushType, LocalBox, LocalPoint, Point, ResolvedFurniture } from "@plandl/core/internal";
 import { type FurnitureDoor, carParts } from "./car.js";
+import { deskThings, OFFICE_CHAIR_BACK, OFFICE_CHAIR_KNEES, officeChair } from "./desk.js";
 import { hash } from "./mesh.js";
 import type { Form, LoftSection, Material, Part } from "./scene.js";
 import { PLANT_KINDS, plantSeed } from "./season.js";
@@ -389,7 +390,11 @@ function stool(frame: LocalFrame, centre: LocalPoint): { footprint: Point[]; par
   return { footprint, parts, top: frame.floor + seat };
 }
 
-/** The chairs round a TABLE, the one in front of a DESK, or the stools at an ISLAND, where the 2D drawing puts them. */
+/**
+ * The chairs round a TABLE, the one in front of a DESK, or the stools at an ISLAND, where the 2D drawing puts them. The
+ * chair of a desk to work at is an office chair, on the same square as any other; a vanity desk (TYPE=VANITY), like a
+ * table, has an ordinary one. A plan cannot write a chair by itself, and an ARMCHAIR beside a desk stays an armchair.
+ */
 export function chairsOf(item: ResolvedFurniture, floor: number): Array<{ footprint: Point[]; parts: Part[]; top: number }> {
   const frame = LocalFrame.of(item, floor);
   const { width: W, depth: D } = item;
@@ -413,6 +418,13 @@ export function chairsOf(item: ResolvedFurniture, floor: number): Array<{ footpr
     }
     if (has("START")) placed.push({ centre: { a: -reach, d: D / 2 }, out: { a: -1, d: 0 } });
     if (has("END")) placed.push({ centre: { a: W + reach, d: D / 2 }, out: { a: 1, d: 0 } });
+  }
+  if (item.type === "DESK" && !item.deskType) {
+    return placed.map(({ centre }) => {
+      const half = CHAIR / 2;
+      const footprint = [frame.at(centre.a - half, centre.d - half), frame.at(centre.a + half, centre.d - half), frame.at(centre.a + half, centre.d + half), frame.at(centre.a - half, centre.d + half)];
+      return { footprint, parts: officeChair(new LocalFrame(footprint, CHAIR, CHAIR, floor), CHAIR_SEAT_HEIGHT), top: floor + OFFICE_CHAIR_BACK };
+    });
   }
   return placed.map(({ centre, out }) => ({ ...chair(frame, centre, out), top: floor + CHAIR_BACK }));
 }
@@ -467,12 +479,25 @@ function table(item: ResolvedFurniture, frame: LocalFrame, H: number): Part[] {
   ];
 }
 
+/** A desk's legs, mm square, and the narrowest drawers worth drawing under its top. */
+const DESK_LEG = 40;
+const DESK_DRAWERS_NARROWEST = 200;
+
+/**
+ * A desk to work at: a top on metal legs, with drawers under one end. They leave the chair, in the middle, its room;
+ * a desk too narrow for both has four legs and no drawers.
+ */
 function desk(frame: LocalFrame, H: number): Part[] {
   const { width: W, depth: D } = frame;
-  const drawers = Math.min(420, W * 0.3);
+  const drawers = Math.min(420, W * 0.3, W / 2 - OFFICE_CHAIR_KNEES - DESK_LEG - 5);
+  const top = frame.box("wood", 0, 0, W, D, H - 28, H, rounded(6));
+  // Where the seat does not fit between the front legs either, they stand back behind it.
+  const front = W / 2 - OFFICE_CHAIR_KNEES < 30 + DESK_LEG ? D - CHAIR_TUCK + 30 : D;
+  if (drawers < DESK_DRAWERS_NARROWEST) return [top, ...legs(frame, "metal", 0, 0, W, front, DESK_LEG, 30, H - 28)];
   return [
-    frame.box("wood", 0, 0, W, D, H - 28, H, rounded(6)),
-    ...legs(frame, "metal", 0, 0, W - drawers, D, 40, 30, H - 28),
+    top,
+    // At the drawers' end the legs stand against them.
+    ...[30, W - drawers - DESK_LEG].flatMap((a) => [30, D - 30 - DESK_LEG].map((d) => frame.box("metal", a, d, a + DESK_LEG, d + DESK_LEG, 0, H - 28))),
     frame.box("lacquer", W - drawers, 20, W - 20, D - 20, 0, H - 28, rounded(6)),
     ...[0.3, 0.62].map((share) => frame.box("dark", W - drawers + 10, D - 21, W - 30, D - 18, (H - 28) * share - 2, (H - 28) * share + 2)),
     ...[0.15, 0.47, 0.8].map((share) => frame.box("metal", W - drawers / 2 - 60 - 10, D - 20, W - drawers / 2 + 60 - 10, D - 5, (H - 28) * share + 20, (H - 28) * share + 30))
@@ -1944,7 +1969,11 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
     }
     case "ARMCHAIR": return main(armchair(frame, H));
     case "TABLE": return main(item.flowers ? [...table(item, frame, H), ...vaseOfFlowers(frame, H)] : table(item, frame, H));
-    case "DESK": return main(item.deskType === "VANITY" ? vanityDesk(frame, H) : desk(frame, H));
+    case "DESK": {
+      if (item.deskType) return main(vanityDesk(frame, H));
+      const seed = Math.round(item.width + 3 * item.depth + 7 * item.offset);
+      return main([...desk(frame, H), ...deskThings(frame, H, seed, (point) => Math.min(ceiling, over?.(point) ?? Infinity))]);
+    }
     case "CABINET": return main(cabinet(item, frame, H));
     case "WALL_CABINET": return main(wallCabinet(frame, Math.min(H, ceiling)));
     case "HOOD": return main(hood(frame, Math.min(H, ceiling), Number.isFinite(ceiling) ? ceiling : H));
