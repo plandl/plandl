@@ -1,11 +1,12 @@
 ---
 title: PlanDL 1.0, a work in progress
-seoTitle: "PlanDL 1.0: plans declare their language version"
-description: "Every PlanDL plan now starts with VERSION 1.0. Everything the language does today is version 1.0, a draft that keeps growing until it is released."
+seoTitle: "PlanDL 1.0 draft: how plans declare a version"
+description: "PlanDL 1.0 is a work in progress. This post of 3 December introduced the version line, in the syntax PlanDL had before it moved to JSON."
 linkTitle: PlanDL 1.0
 date: 2026-12-03
 topic: Release
 teaser: "Plans now start with `VERSION 1.0`, a draft that keeps growing until it is released."
+ownJsonNotice: true
 sidebar:
   hide: true
 ---

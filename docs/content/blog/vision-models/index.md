@@ -1,7 +1,7 @@
 ---
 title: Which model reads a floor plan best?
 seoTitle: "Which AI model reads floor plans best? 36 tested"
-description: "36 vision models turned the same floor plan into PlanDL. Scores, prices, speed, and every model's plan with its mistakes marked in red."
+description: "A benchmark of 36 vision models reading one floor plan image into PlanDL: scores, prices, speed, and every model's plan with its mistakes marked in red."
 linkTitle: Vision models compared
 date: 2026-12-16
 lastmod: 2026-12-17
@@ -57,6 +57,7 @@ We gave 36 vision models the same picture of a house, and asked each to write it
 - **GPT-6.3 Astra and Gemini 4 Neon are as good**, at 95.9 each. Astra was the fastest of the ten best, at 97 seconds and 52 cents.
 - **For the least money, take Muse Ember 1.1.** It found every room for less than a cent, in 52 seconds, and scored 77. Expect to fix doors, windows and furniture.
 - **Check any plan before you use it.** None of the 36 models got everything right.
+- **To try one picture with nothing to set up,** use Import in the editor on [plandl.com](https://plandl.com/). It runs on GPT-6.3 Astra.
 
 <div class="review-stats">
   <div class="review-stat"><b>36</b><span>models from 21 makers, each with one run</span></div>
@@ -190,4 +191,4 @@ Everything is in [plandl/plandl-bench](https://github.com/plandl/plandl-bench) o
 - [the method and the scoring](https://github.com/plandl/plandl-bench/blob/main/METHOD.md)
 - [every answer of every model](https://github.com/plandl/plandl-bench/blob/main/results/runs.jsonl)
 
-To try one picture without any setup, use Import in the editor on [plandl.com](https://plandl.com/). It runs on GPT-6.3 Astra. Then [check the plan](../../docs/check-ai-floor-plans/) before you rely on it.
+Whichever way you read a picture, [check the plan](../../docs/check-ai-floor-plans/) before you rely on it.

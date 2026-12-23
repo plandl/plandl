@@ -80,7 +80,7 @@ A few rules exist because the naive version reported things that are fine.
 
 - **Corners.** In an L-shaped kitchen, the unit in the corner stands in the aisle of the run on the other wall. Every L kitchen does that, so kitchen units on perpendicular walls do not block each other. Neither do two wardrobes, the L of rails in a walk-in wardrobe. Units *facing* each other across a galley still do.
 - **Windows.** A desk, a bed, a sofa or a kitchen sink under a window is good planning, not a fault. A window's clearance is only blocked by tall furniture: a wardrobe or a fridge, which would take the light and the reach to open it.
-- **Single beds.** A single bed in a corner is normal, so only beds 1200 mm or wider need floor on both sides.
+- **Single beds.** A single bed in a corner is normal, so only beds 1200 mm or wider need floor on both sides. (Now [1300 mm](../../docs/defaults/#double-beds).)
 - **Pairs.** When two counters stand in each other's clearance across a galley, that is one problem, and `check` reports it once.
 
 ## Overriding it

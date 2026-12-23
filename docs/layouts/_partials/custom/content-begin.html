@@ -1,0 +1,13 @@
+{{- /* Above the text of every blog post dated before PlanDL 1.0 became JSON (blog/plandl-1-0-is-json): a notice that any
+       PlanDL written out in it is in the old line syntax. A post whose own callout already says so sets
+       `ownJsonNotice: true` in its front matter. */ -}}
+{{- if and (eq .Section "blog") .IsPage (not .Params.ownJsonNotice) -}}
+  {{- with site.GetPage "/blog/plandl-1-0-is-json" -}}
+    {{- if $.Date.Before .Date -}}
+      {{- $text := printf "This post is from %s, before PlanDL plans were JSON. PlanDL code in it is in the old line syntax, which `plandl` and plandl.com no longer read. See [PlanDL 1.0 is JSON](%s) for why it changed, and the [language reference](%s) for how to write a plan today." ($.Date.Format "2 January 2006") .RelPermalink ((site.GetPage "/docs/language").RelPermalink) -}}
+      {{- printf "{{< callout type=\"info\" >}}\n%s\n{{< /callout >}}" $text | $.RenderString (dict "display" "block") -}}
+    {{- end -}}
+  {{- else -}}
+    {{- errorf "content-begin: blog/plandl-1-0-is-json, whose date the old-syntax notice goes by, was not found" -}}
+  {{- end -}}
+{{- end -}}

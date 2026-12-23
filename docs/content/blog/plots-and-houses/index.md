@@ -1,12 +1,13 @@
 ---
 title: "Plots and houses: the land in a file of its own"
 seoTitle: "PlanDL plot specs: the land apart from the houses"
-description: "A PlanDL plot is now a file of its own. It names its houses by hash, and the carport, gates and paths move to fit whichever house it is given."
+description: "How PlanDL split the land from the house plans on 19 December 2026. Since the move to JSON, a plot and its plans can share one file."
 linkTitle: Plots and houses
 date: 2026-12-19T18:30:00+05:00
 topic: Language
 plate: plate.svg
 teaser: "The land round a house moved out of the house's plan into a plot spec, which names its houses by hash, and the carport, gates and paths fit themselves round them."
+ownJsonNotice: true
 sidebar:
   hide: true
 images: ["/og/blog/plots-and-houses.png"]

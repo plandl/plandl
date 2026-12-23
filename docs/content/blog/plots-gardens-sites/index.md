@@ -1,7 +1,7 @@
 ---
 title: Plots, gardens and sites
 seoTitle: "Plots, gardens and site plans placed by hash"
-description: "PlanDL plans now reach past the walls: a fenced PLOT with gates and walkways, trees, bushes and flowers, and site plans that place whole houses by their hash."
+description: "PlanDL reaches past the walls: a fenced plot with gates and walkways, trees, bushes and flowers, and site plans that place whole houses by their hash."
 linkTitle: Plots, gardens and sites
 date: 2026-12-06T17:00:00+05:00
 topic: Language
@@ -174,4 +174,4 @@ They can be combined, but they do not know about each other. A site may hold a `
 - **A site is one level deep.** A placed house cannot place houses, and a site cannot be turned with `plandl orient`, since its houses' corners would leave the grid lines; turn each house with `ROTATE` and `MIRROR`.
 - **Plans are written in metric.** The [U.S. units](../../docs/language/#lexical-rules) switch, also new this week, changes only how sizes are shown: `plandl check --units us` gives the room table in feet and inches and square feet, so the example's garage is `10′ 10″ x 22′ 8″` and `245 ft²`.
 
-The syntax is in the language reference, under [the plot, its fence, gates, and walkways](../../docs/language/#gardens-the-plot-its-fence-gates-and-walkways), [trees, bushes, flowers, and barbecues](../../docs/language/#gardens-trees-bushes-flowers-and-barbecues) and [placing plans](../../docs/language/#placing-plans), and every warning above is listed in [Checks](../../docs/checks/).
+The syntax today is in the language reference, under [the plot and its fence](../../docs/language/#the-plot-and-its-fence), [trees, bushes, flowers, and barbecues](../../docs/language/#trees-bushes-flowers-and-barbecues) and [buildings on a plot](../../docs/language/#buildings-on-a-plot), and every warning above is listed in [Checks](../../docs/checks/).

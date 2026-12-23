@@ -1,12 +1,13 @@
 ---
 title: "Changing a plan in a few lines: changesets, named grid lines and options"
-seoTitle: "PlanDL changesets, named grid lines and options"
-description: "Agents now change a PlanDL plan by writing only the lines that change. Named grid lines keep edits local, and options keep variants in one plan."
+seoTitle: "Before JSON: DELETE, REPLACE and APPEND lines"
+description: "How PlanDL changed plans with DELETE, REPLACE and APPEND lines before 1.0 became JSON. Today a change to a plan is a JSON Merge Patch."
 linkTitle: Changing a plan in a few lines
 date: 2026-12-19T16:00:00+05:00
 topic: Language
 plate: plate.svg
 teaser: "`DELETE`, `REPLACE` and `APPEND` lines that change a plan without rewriting it, grid lines added by name without renumbering, and one plan with several ways to build it."
+ownJsonNotice: true
 sidebar:
   hide: true
 images: ["/og/blog/changing-a-plan-in-a-few-lines.png"]

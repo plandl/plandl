@@ -1,7 +1,7 @@
 ---
 title: Roofs, sky and tall windows
-seoTitle: "PlanDL: a ROOF line, sky, curtains, tall windows"
-description: "PlanDL gets a ROOF line for hip, gable, shed and flat roofs, tall windows, island stools and coat hooks. The 3D view gets a sky, white walls and curtains."
+seoTitle: "Roofs, sky, curtains and tall windows in PlanDL"
+description: "PlanDL adds hip, gable, shed and flat roofs, tall windows, island stools and coat hooks, and the 3D view gets a sky, white walls and curtains."
 linkTitle: Roofs, sky and tall windows
 date: 2026-12-07T12:00:00+05:00
 topic: Tool
