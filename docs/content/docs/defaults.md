@@ -40,11 +40,11 @@ A plan states one height: each `storey`'s floor-to-floor `height`. The [3D view]
 | Under a stair | 300mm | From the line through a stair's nosings, or a landing's top, down to its underside. `plandl check` uses this one, for a room [under a stair](../language/#under-a-stair) |
 | Floor slab | 250mm | The floor structure at the bottom of each storey, inside its `height`: a 3m storey has a 2.75m ceiling |
 | Door head | 2100mm | Top of a `door` |
-| Opening head | 2100mm | Top of a doorless `opening` |
+| Opening head | 2100mm | Top of a doorless `opening` between rooms; one onto a `stair` or a `void` [reaches the ceiling](../language/#openings-onto-stairs-and-voids) |
 | Window sill | 900mm | Bottom of a `window`'s glass; a `"tall":true` window's glass reaches the floor |
 | Basement window sill | 1100mm | Bottom of a `window`'s glass in a [basement](../language/#basements-and-window-wells), where its well's floor is |
 | Window head | 2100mm | Top of a `window`'s glass, level with the door heads; a `"tall":"ceiling"` window's glass reaches the ceiling |
-| Balcony guard | 1000mm | On the open edges of a `terrace` above the first storey, and across a tall window or a door above it with no floor outside |
+| Balcony guard | 1000mm | On the open edges of a `terrace` above the first storey, and across a tall window or a door above it with no floor outside; also the railing across an `opening` [onto a `void` or a stairwell](../language/#openings-onto-stairs-and-voids) |
 | Carport | 2400mm | Underside of a carport's roof, which is 150mm thick |
 | Covered terrace | 2400mm | Eaves of the roof over a terrace (a `roof` with `over`), 150mm thick; a lean-to's come down to 2100mm to stay under the house's eaves ([below](#covered-terraces)) |
 | Fence | 1200mm | Top of a `plot`'s fence, board or open (a `fence` with `"type":"open"`), on posts 100mm taller |

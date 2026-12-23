@@ -30,6 +30,7 @@ import {
   FOOT_BENCH_HEIGHT,
   NIGHTSTAND_HEIGHT,
   openingHeights,
+  opensToCeiling,
   openingInward,
   POOL_WATER_DROP,
   spaceContains,
@@ -43,6 +44,7 @@ import {
   enclosedCourtyards,
   WALL_CABINET_BOTTOM,
   RAILING_HEIGHT,
+  railingOutlines,
   SLAB_THICKNESS,
   STAIR_DEPTH,
   stairFrame,
@@ -1804,6 +1806,8 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
           kind: ceiling ? "roof" : "slab",
           material: "roof",
           sides: OUTSIDE_MATERIAL,
+          // Seen where no wall is below: at the edge of a void, or over an opening up to the ceiling.
+          under: "ceiling",
           storey: from,
           ...(ceiling ? { ceiling: true } : {}),
           footprint,
@@ -1867,10 +1871,12 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     const ceilings = lowCeilings(part);
     if (ceilings.length > 0) lowOver.set(index, ceilings);
     const headsOf = (opening: ResolvedOpening): typeof usual => {
+      // Beside a stair or a void an opening goes up to the ceiling.
+      const own = opensToCeiling(part, opening) ? { ...usual, opening: usual.ceiling } : usual;
       const over = ceilings.length > 0 ? lowestOver(ceilings, openingOutline(opening)) : undefined;
-      if (!over) return usual;
+      if (!over) return own;
       const head = Math.max(600, Math.floor((over.height - DOOR_UNDER_STAIR) / 10) * 10);
-      return { ...usual, door: Math.min(usual.door, head), opening: Math.min(usual.opening, head) };
+      return { ...own, door: Math.min(own.door, head), opening: Math.min(own.opening, head) };
     };
     const add = (solid: Solid): void => addSolid(ceilings.length > 0 && solid.kind === "furniture" ? fitUnder(solid, ceilings, L) : solid);
     const flights = part.stairs.filter((stair) => stair.stair?.part === "BOTTOM").map((stair) => {
@@ -2002,6 +2008,10 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       const line = `@${opening.location.line}`;
       const part = (material: Material, a0: number, a1: number, d0: number, d1: number, z0: number, z1: number, form?: Form): Part =>
         ({ material, footprint: frame(a0, a1, d0, d1), bottom: L + z0, top: L + z1, ...(form ? { form } : {}) });
+      // A doorless opening over a drop, onto a void or beside a stairwell, has a railing across it in its wall.
+      railingOutlines(storey.part, opening).forEach((footprint, k) => {
+        add({ id: `opening${line}:railing${k > 0 ? `~${k}` : ""}`, kind: "railing", material: "railing", storey: index, footprint, bottom: L, top: L + RAILING_HEIGHT });
+      });
       if (opening.overhead) {
         // A garage door (sectional, roller or tilt) shown shut: one panel across the opening at its inside face, in
         // sections of a sectional door, slats of a roller door, or one sheet with ribs for a tilting door.

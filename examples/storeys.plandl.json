@@ -100,6 +100,11 @@
         "note":"Step off at the head, the stair's left end, onto the landing.",
         "between":["Landing","Stair"],
         "width":1000
+      },
+      "opening:Landing-Void":{
+        "note":"An opening onto a void goes up to the ceiling, with a railing across it.",
+        "between":["Landing","Void"],
+        "width":1000
       }
     }
   }
