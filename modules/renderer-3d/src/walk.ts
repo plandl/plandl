@@ -25,7 +25,8 @@ export const STEP_UP = 300;
 export const STEP_DOWN = 600;
 /**
  * Furniture lower than this above the feet (a bed, a table) stops only the feet, which reach this far, mm. A stair's
- * step stops nobody but someone standing on the spot below it: the steps are climbed one at a time.
+ * step stops nobody but someone standing on the spot below it: the steps are climbed one at a time. Under the high part
+ * of a flight you walk as far as there is BODY_HEIGHT under it.
  */
 export const KNEE_HEIGHT = 1000;
 export const FOOT_RADIUS = 50;
@@ -71,6 +72,8 @@ interface Block {
   maxX: number;
   minY: number;
   maxY: number;
+  /** For a step of a stair: the height of the floor its first step stands on, mm. */
+  foot?: number;
 }
 
 function inside(polygon: readonly Point[], x: number, y: number): boolean {
@@ -162,8 +165,12 @@ export class WalkWorld {
     this.yard = { minX: min.x - YARD_MARGIN, maxX: max.x + YARD_MARGIN, minY: min.y - YARD_MARGIN, maxY: max.y + YARD_MARGIN };
     // Glass and guards are see-through but solid; a gate is walked through, shut as it is; a pool's water is walked
     // round, never on. A pitched roof is out of reach over the top ceiling, and its box is no shape to stand on;
-    // a step over a room under the stair is one. A doormat is stepped on as the floor is.
+    // a stair's step is one. A doormat is stepped on as the floor is.
     this.fixed = scene.solids.filter((solid) => !isLeaf(solid) && solid.kind !== "mat" && (!solid.surfaces || solid.kind === "stair")).map(blockOf);
+    const feet = new Map<string, number>();
+    const stairOf = (solid: Solid): string => `${solid.storey}:${solid.id.slice(0, solid.id.lastIndexOf(":"))}`;
+    for (const solid of this.steps()) feet.set(stairOf(solid), Math.min(solid.bottom, feet.get(stairOf(solid)) ?? Infinity));
+    for (const block of this.fixed) if (block.solid.kind === "stair") block.foot = feet.get(stairOf(block.solid))!;
     for (const solid of scene.solids) if (isLeaf(solid) && solid.open) this.leaves.set(solid, blockOf(solid));
     this.blocks = this.fixed;
     for (const solid of this.leaves.keys()) if (shut(solid)) this.shut(solid, true);
@@ -247,7 +254,10 @@ export class WalkWorld {
       const water = solid.material === "water";
       // A solid in the way reaches above a step and below the head; water stops you whatever its height.
       if (!water && (solid.top <= z + STEP_UP || solid.bottom >= z + BODY_HEIGHT)) continue;
-      const radius = solid.kind === "stair" ? 0 : solid.kind === "furniture" && !water && solid.top <= z + KNEE_HEIGHT ? FOOT_RADIUS : BODY_RADIUS;
+      // From the floor a stair stands on, the flight overhead stops you as a wall does, at its side and where it comes
+      // down too low; from its steps, only what is right over the feet, so it is climbed close to its edge.
+      const overhead = block.foot !== undefined && z < block.foot + 1 && solid.bottom > z + STEP_UP;
+      const radius = solid.kind === "stair" ? (overhead ? BODY_RADIUS : 0) : solid.kind === "furniture" && !water && solid.top <= z + KNEE_HEIGHT ? FOOT_RADIUS : BODY_RADIUS;
       if (x < block.minX - radius || x > block.maxX + radius || y < block.minY - radius || y > block.maxY + radius) continue;
       if (inside(solid.footprint, x, y) || distanceToEdges(solid.footprint, x, y) < radius) return true;
     }
