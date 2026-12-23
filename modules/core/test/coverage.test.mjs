@@ -55,3 +55,14 @@ test("no way in skips the routes; no kitchen, the home; and a plan where all ran
   );
   assert.equal(coverageReport(resolve(done)), "Coverage: every check ran (rooms, furniture, routes, home).");
 });
+
+test("a kitchen merged into the living room is a kitchen: the home is checked", () => {
+  const open = plan(
+    "GRID LINES_X=[3m,7m,10m] LINES_Y=[4m]",
+    "ROOM NAME=Living TYPE=LIVING X=[1,2] Y=[0,1] MERGE=[Kitchen]",
+    "ROOM NAME=Kitchen TYPE=KITCHEN X=[0,1] Y=[0,1]",
+    "ROOM NAME=Bed TYPE=BEDROOM X=[2,3] Y=[0,1]",
+    "DOOR BETWEEN=[Living,Bed] WIDTH=800mm"
+  );
+  assert.deepEqual(coverageOf(resolve(open)).find((entry) => entry.family === "home"), { family: "home", status: "ran" });
+});

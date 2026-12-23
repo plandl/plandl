@@ -413,8 +413,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   a hall, landing or corridor.
 - "type" is optional. check holds a typed room to its type's rules (the windows, fixtures and least size it needs,
   which ${GUIDE_REF} lists); an untyped room gets only the geometric checks.
-- Merge members with the same type are one room: a bay of a bathroom shares its fixtures and its area. A member with
-  another type is checked on its own.`,
+- Merge members with the same type are one room: a bathroom and its bay. One of another type is checked on its own,
+  but its fixtures may be anywhere in the merge.`,
 
   walls: `WALLS
 - "default" sets the thickness of inner, bearing and outer walls for the whole building; ${GUIDE_REF} gives the

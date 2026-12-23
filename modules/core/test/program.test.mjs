@@ -61,3 +61,29 @@ test("four bedrooms with one bathroom, or a floor of bedrooms with none, are too
   // A plan with no kitchen is part of a home: its bedrooms are not counted.
   assert.deepEqual(program(home({ bedrooms: 4, kitchen: "" }, furnished)), []);
 });
+
+/** The same home, its kitchen open to the living room: a member of the living room's merge, of its own TYPE. */
+const openPlan = (options, ...lines) => home(options, ...lines).replace("NAME=Living TYPE=LIVING", "NAME=Living TYPE=LIVING MERGE=[Kitchen]");
+
+test("a kitchen merged into the living room makes a whole home", () => {
+  assert.deepEqual(program(openPlan()).map(([code]) => code), ["NO_DINING_PLACE"]);
+  assert.match(program(openPlan())[0][1], /Add a dining table for 4 in Living \(/);
+  assert.deepEqual(program(openPlan({ bedrooms: 2, baths: [] })).map(([code]) => code), ["FEW_BATHROOMS"]);
+  // A table in either part is a place to eat.
+  assert.deepEqual(program(openPlan({}, "TABLE WALL=Living_BOTTOM OFFSET=2m PADDING=500mm WIDTH=1.2m")), []);
+  assert.deepEqual(program(openPlan({}, "TABLE WALL=Kitchen_BOTTOM OFFSET=800mm PADDING=500mm WIDTH=1.2m")), []);
+  // So is a dining room merged in.
+  assert.deepEqual(program(openPlan().replace("MERGE=[Kitchen]", "MERGE=[Kitchen,Store]").replace("NAME=Store X", "NAME=Store TYPE=DINING X")), []);
+});
+
+test("a bathroom or a bedroom that is a member of a merge is counted, and the parts of one room once", () => {
+  const furnished = "TABLE WALL=Living_BOTTOM OFFSET=2m PADDING=500mm WIDTH=1.2m";
+  // An en-suite open to its bedroom.
+  const ensuite = home({ bedrooms: 5, baths: ["Bath", "Bed5"] }, furnished).replace("NAME=Bed4 TYPE=BEDROOM", "NAME=Bed4 TYPE=BEDROOM MERGE=[Bed5]");
+  assert.deepEqual(program(ensuite), []);
+  // Bed3 and Bed4 are one bedroom of two parts: three bedrooms, for which one bathroom is enough.
+  assert.deepEqual(program(home({ bedrooms: 4 }, furnished).replace("NAME=Bed3 TYPE=BEDROOM", "NAME=Bed3 TYPE=BEDROOM MERGE=[Bed4]")), []);
+  // A bedroom merged into a dressing room without a TYPE is still a bedroom, the fourth.
+  const dressing = home({ bedrooms: 4 }, furnished).replace("NAME=Bed5 X", "NAME=Bed5 MERGE=[Bed4] X");
+  assert.deepEqual(program(dressing).map(([code]) => code), ["FEW_BATHROOMS"]);
+});
