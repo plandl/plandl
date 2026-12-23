@@ -1,6 +1,6 @@
 {{- /* The title, description and image that opengraph.html and twitter_cards.html put in a page's social preview.
        title: the front page's params.homeTitle, otherwise the page's seoTitle or its title, as <title> in head.html.
-       description: the meta description (utils/page-description.html) on one line, without surrounding space.
+       description: the meta description (utils/page-description.html) on one line, without surrounding space or HTML entities (the templates escape it).
        image: the page's first `images` entry (a page resource, or a path under static/), otherwise params.images; its
        absolute url, width and height (read from the file) and alt (the page's imageAlt, or params.imageAlt for the
        site image). A path that is not in static/ stops the build. scripts/og-images.mjs writes the images under og/. */ -}}
@@ -10,7 +10,7 @@
 {{- else -}}
   {{- $title = .Params.seoTitle | default .Title -}}
 {{- end -}}
-{{- $description := partial "utils/page-description.html" . | replaceRE `\s+` " " | strings.TrimSpace -}}
+{{- $description := partial "utils/page-description.html" . | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
 
 {{- $source := "" -}}
 {{- $alt := "" -}}
