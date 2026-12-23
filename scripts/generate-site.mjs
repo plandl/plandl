@@ -1,6 +1,7 @@
-import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { relative } from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative, resolve } from "node:path";
 import { build } from "esbuild";
 import { browserBundle, viewerCss } from "./build-viewer.mjs";
 import { checkImageReferences, resetImages, writeBlogImages, writeExampleImage } from "./og-images.mjs";
@@ -150,6 +151,33 @@ function changedLines(before, after) {
     }
   }
   return `${lines.join("\n")}\n`;
+}
+
+// Getting started (docs/content/docs/getting-started.md) has its reader save examples/first-plan.plandl.json as
+// house.plandl.json and check it, then make the sofa too long for its place, read the error and move the sofa as it says.
+// first-plan.check.txt and first-plan.error.txt are what plandl check prints for the plan and for the plan with the
+// long sofa, so the page shows what the reader will see. The build stops if the three plans no longer check as the
+// page says, or if the page no longer names the values changed here.
+{
+  const plan = readFileSync("examples/first-plan.plandl.json", "utf8");
+  const page = readFileSync("docs/content/docs/getting-started.md", "utf8");
+  const sofa = (offset, width) => `"sofa":{"wall":"left","offset":${offset},"width":${width}}`;
+  if (!plan.includes(sofa(1200, 2000))) throw new Error(`examples/first-plan.plandl.json has no ${sofa(1200, 2000)}, which docs/content/docs/getting-started.md changes`);
+  for (const line of [sofa(1200, 2800), sofa(900, 2800)]) {
+    if (!page.includes(line)) throw new Error(`docs/content/docs/getting-started.md must show ${line}, the change scripts/generate-site.mjs checks`);
+  }
+  const folder = mkdtempSync(join(tmpdir(), "plandl-first-plan-"));
+  const check = (source, status) => {
+    writeFileSync(join(folder, "house.plandl.json"), source);
+    const run = spawnSync(process.execPath, [resolve(cli), "check", "house.plandl.json", "--strict"], { cwd: folder, encoding: "utf8" });
+    const text = `${run.stdout}${run.stderr}`;
+    if (run.status !== status) throw new Error(`Getting started: plandl check exits with ${run.status}, not ${status}:\n${text}`);
+    return text;
+  };
+  writeFileSync(`${outputDirectory}/first-plan.check.txt`, check(plan, 0));
+  writeFileSync(`${outputDirectory}/first-plan.error.txt`, check(plan.replace(sofa(1200, 2000), sofa(1200, 2800)), 1));
+  check(plan.replace(sofa(1200, 2000), sofa(900, 2800)), 0);
+  rmSync(folder, { recursive: true, force: true });
 }
 
 // The step-by-step tutorial: every step is a complete plan that must validate on its own. Its Changes tab is the JSON
