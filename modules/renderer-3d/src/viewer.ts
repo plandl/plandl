@@ -993,7 +993,7 @@ export class PlanViewer3D {
     const meshes = [...this.drawnMeshes(), this.ground];
     const hit = this.raycaster.intersectObjects(meshes, false).find((candidate) => Number.isFinite(candidate.distance));
     if (!hit || !hit.face) return;
-    const to = hit.face.normal.z >= 0.7 ? hit.point : this.stepBeyond(hit.point, meshes);
+    const to = hit.face.normal.z >= 0.7 ? hit.point : hit.face.normal.z <= -0.5 ? undefined : this.stepBeyond(hit.point, meshes);
     if (!to) return;
     walking.target = { x: to.x * 1000, y: to.y * 1000 };
     walking.nudge = undefined;
@@ -1002,7 +1002,8 @@ export class PlanViewer3D {
 
   /**
    * Where a click on an upright face takes the walker: a stair's riser or its side, or a kerb, to the tread or the top
-   * just beyond it, if one lies there within a step's height above the point clicked; a wall, nowhere.
+   * just beyond it, if one lies there within a step's height above the point clicked; a wall, or a ceiling or the
+   * underside of a stair, nowhere.
    */
   private stepBeyond(point: Vector3, meshes: Object3D[]): Vector3 | undefined {
     const ahead = new Vector3(this.raycaster.ray.direction.x, this.raycaster.ray.direction.y, 0);

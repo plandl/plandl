@@ -44,6 +44,7 @@ import {
   WALL_CABINET_BOTTOM,
   RAILING_HEIGHT,
   SLAB_THICKNESS,
+  STAIR_DEPTH,
   stairFrame,
   spaceOutline,
   shaftStacks,
@@ -67,6 +68,7 @@ import { buildRoofs, buildTerraceRoof } from "./roof.js";
 import type { RoofMaterial, RoofOptions, RoofRegion, RoofSurface } from "./roof.js";
 import type { PlantTag } from "./season.js";
 import { fitUnder, stepPieces, wallOver, wallUnder } from "./under-stair.js";
+import type { StairStep } from "./under-stair.js";
 
 // The 3D model of a plan, as plain data: every solid is a floor polygon (plan millimetres, X right, Y up) raised
 // between two heights (Z up, 0 at the first storey's floor). It is built from the resolved plan, never from the SVG,
@@ -1350,21 +1352,40 @@ const SOCKET_PAD = 100;
 /** How far past a plot's fence what lies beyond it is drawn, mm. */
 const BEYOND_DEPTH = 3000;
 
+/** How much of the floor in front of a stair's first step is taken as its foot, mm: only to tell the step's riser. */
+const FOOT_EDGE = 100;
+
 /** The frame and lining over a door made low to fit under a stair, mm. */
 const DOOR_UNDER_STAIR = 60;
 
-/** Local (a, c) rectangles and wedges of a stair, in walking order, each one step up from the last. */
-function stairSteps(stair: ResolvedRoom, inset: number): { steps: Point[][]; floor: Point[] | undefined } {
+/**
+ * The rectangles and wedges of a stair, in walking order, each one step up from the last, with the height of the
+ * flight's underside at each corner; the floor inside an L or C; and the edge of the floor the first step rises from.
+ * The underside runs STAIR_DEPTH below the line through a flight's nosings and below a landing's top, and in a turn of
+ * winders STAIR_DEPTH below the lowest step of each quarter. At the foot it runs on down into the floor.
+ */
+function stairSteps(stair: ResolvedRoom, inset: number): { steps: StairStep[]; floor: Point[] | undefined; foot: Point[] } {
   const flight = stair.stair!;
   const frame = stairFrame(stair, inset);
   const { length, across, world } = frame;
   const local = (a0: number, a1: number, c0: number, c1: number): Point[] => rectangle(a0, c0, a1, c1);
   const counts = treadsPerFlight(flight, length, across);
-  const steps: Point[][] = [];
+  const steps: StairStep[] = [];
+  /** How high the underside is below the nosing of the step `ahead` of the next one. */
+  const depth = (ahead = 0): number => (steps.length + 1 + ahead) * flight.rise / flight.risers - STAIR_DEPTH;
+  // A tread of a flight climbing along a, back along it, or across: its underside rises to that of the next nosing.
+  const tread = (a0: number, a1: number, c0: number, c1: number, toward: "a" | "-a" | "c"): void => {
+    const [low, high] = [depth(), depth(1)];
+    const end = (point: Point): boolean => toward === "a" ? point.x === a1 : toward === "-a" ? point.x === a0 : point.y === c1;
+    const outline = local(a0, a1, c0, c1);
+    steps.push({ outline, under: outline.map((point) => end(point) ? high : low) });
+  };
+  const level = (outline: Point[], under: number): void => void steps.push({ outline, under: outline.map(() => under) });
   // A turn: one flat landing, or its winders, fanning from (a0, c0) between two angles, 30 degrees each.
   const turn = (region: Point[], a0: number, c0: number, from: number, to: number): void => {
+    let under = depth();
     if (flight.winders === 0) {
-      steps.push(region);
+      level(region, under);
       return;
     }
     const reach = 1e7;
@@ -1374,50 +1395,55 @@ function stairSteps(stair: ResolvedRoom, inset: number): { steps: Point[][]; flo
     };
     for (let angle = from; angle < to - EPSILON; angle += 30) {
       const wedge = clipConvex(region, [{ x: a0, y: c0 }, ray(angle), ray(angle + 30)]);
-      if (wedge.length > 0) steps.push(wedge);
+      if (angle % 90 === 0) under = depth();
+      if (wedge.length > 0) level(wedge, under);
     }
   };
   let floor: Point[] | undefined;
   if (flight.shape === "STRAIGHT") {
     const going = length / counts[0]!;
-    for (let k = 0; k < counts[0]!; k += 1) steps.push(local(going * k, going * (k + 1), 0, across));
+    for (let k = 0; k < counts[0]!; k += 1) tread(going * k, going * (k + 1), 0, across, "a");
   } else if (flight.shape === "U") {
     const half = across / 2;
     const run = length - half;
     const [first, second] = counts as [number, number];
-    for (let k = 0; k < first; k += 1) steps.push(local(run / first * k, run / first * (k + 1), 0, half));
+    for (let k = 0; k < first; k += 1) tread(run / first * k, run / first * (k + 1), 0, half, "a");
     turn(local(run, length, 0, across), run, half, 0, 180);
-    for (let k = 0; k < second; k += 1) steps.push(local(run - run / second * (k + 1), run - run / second * k, half, across));
+    for (let k = 0; k < second; k += 1) tread(run - run / second * (k + 1), run - run / second * k, half, across, "-a");
   } else if (flight.shape === "C") {
     const width = Math.min(flight.width, (across - EPSILON) / 2, length - EPSILON);
     const sideRun = length - width;
     const far = across - width;
     const [first, second, third] = counts as [number, number, number];
-    for (let k = 0; k < first; k += 1) steps.push(local(sideRun / first * k, sideRun / first * (k + 1), 0, width));
+    for (let k = 0; k < first; k += 1) tread(sideRun / first * k, sideRun / first * (k + 1), 0, width, "a");
     turn(local(sideRun, length, 0, width), sideRun, width, 0, 90);
     const middle = (far - width) / second;
-    for (let k = 0; k < second; k += 1) steps.push(local(sideRun, length, width + middle * k, width + middle * (k + 1)));
+    for (let k = 0; k < second; k += 1) tread(sideRun, length, width + middle * k, width + middle * (k + 1), "c");
     turn(local(sideRun, length, far, across), sideRun, far, 90, 180);
-    for (let k = 0; k < third; k += 1) steps.push(local(sideRun - sideRun / third * (k + 1), sideRun - sideRun / third * k, far, across));
+    for (let k = 0; k < third; k += 1) tread(sideRun - sideRun / third * (k + 1), sideRun - sideRun / third * k, far, across, "-a");
     floor = local(-inset, sideRun, width, far);
   } else {
     const width = Math.min(flight.width, across - EPSILON, length - EPSILON);
     const firstRun = length - width;
     const [first, second] = counts as [number, number];
-    for (let k = 0; k < first; k += 1) steps.push(local(firstRun / first * k, firstRun / first * (k + 1), 0, width));
+    for (let k = 0; k < first; k += 1) tread(firstRun / first * k, firstRun / first * (k + 1), 0, width, "a");
     turn(local(firstRun, length, 0, width), firstRun, width, 0, 90);
     const secondGoing = (across - width) / second;
-    for (let k = 0; k < second; k += 1) steps.push(local(firstRun, length, width + secondGoing * k, width + secondGoing * (k + 1)));
+    for (let k = 0; k < second; k += 1) tread(firstRun, length, width + secondGoing * k, width + secondGoing * (k + 1), "c");
     floor = local(-inset, firstRun, width, across + inset);
   }
   const toWorld = (polygon: Point[]): Point[] => polygon.map((point) => world(point.x, point.y));
-  return { steps: steps.map(toWorld), floor: floor ? toWorld(floor) : undefined };
+  return {
+    steps: steps.map(({ outline, under }) => ({ outline: toWorld(outline), under })),
+    floor: floor ? toWorld(floor) : undefined,
+    foot: toWorld(local(-FOOT_EDGE, 0, 0, across))
+  };
 }
 
 /**
  * Builds the 3D model of a resolved plan without errors. Storeys stand at their elevations; each has a floor slab at
  * its bottom (SLAB_THICKNESS deep, inside its HEIGHT), walls up to the slab above, openings cut through them at the
- * fixed heights in @plandl/core (heights.ts), stairs as solid steps, and furniture as blocks at their standard heights
+ * fixed heights in @plandl/core (heights.ts), stairs as flights with an open underside, and furniture as blocks at their standard heights
  * with the shaped parts drawn in their place (furniture.ts).
  */
 export interface SceneOptions {
@@ -1848,10 +1874,10 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       return { ...usual, door: Math.min(usual.door, head), opening: Math.min(usual.opening, head) };
     };
     const add = (solid: Solid): void => addSolid(ceilings.length > 0 && solid.kind === "furniture" ? fitUnder(solid, ceilings, L) : solid);
-    const flights = part.stairs.filter((stair) => stair.stair?.part === "BOTTOM").map((stair) => ({
-      stair,
-      pieces: stairSteps(stair, inset).steps.map((step, k, all) => stepPieces(stair, step, stair.stair!.rise / stair.stair!.risers * (k + 1), all[k - 1]))
-    }));
+    const flights = part.stairs.filter((stair) => stair.stair?.part === "BOTTOM").map((stair) => {
+      const { steps, foot } = stairSteps(stair, inset);
+      return { stair, pieces: steps.map((step, k) => stepPieces(stair, step, stair.stair!.rise / stair.stair!.risers * (k + 1), steps[k - 1]?.outline ?? foot)) };
+    });
     const overRooms = flights.filter(({ stair }) => stair.under).map(({ stair, pieces }) => ({ stair, pieces: pieces.flat() }));
 
     // A lamp for each room, under the ceiling in the middle of its largest part, reaching its far corners and a little more.
@@ -2206,8 +2232,8 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
       });
     }
 
-    // Stairs: each tread a solid block, one riser above the last; the head is the floor of the storey above. Over a room
-    // that takes the floor under it, a tread is a thin piece of the flight instead, with the slope of its underside.
+    // Stairs: each tread a thin piece of its flight, one riser above the last, with the slope of its underside, over the
+    // open floor; the head is the floor of the storey above. A stair with a room under it stands on the floor it keeps.
     const raised = (surfaces: Surface[]): Surface[] => surfaces.map((surface) => ({ ...surface, positions: surface.positions.map((value, at) => round(at % 3 === 2 ? value + L : value)) }));
     for (const { stair, pieces } of flights) {
       pieces.forEach((step, stepIndex) => step.forEach(({ footprint, bottom, top, surfaces }, k) => {
