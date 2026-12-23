@@ -36,7 +36,7 @@ Two days ago we [gave 36 vision models one picture of a house](../vision-models/
 
 ## What we gave it
 
-<figure class="dr-sheet"><img src="picture.png" alt="The picture: a one-storey house 17.50 m by 11.88 m, with an office, three bedrooms, three bathrooms, a sauna and a row of small rooms round a living room with a kitchen, and a terrace cut into the top of the house. Each room's area is written on it, but no names."><figcaption>The picture, exactly as the 36 models saw it: the overall size, each room's area, and no names.</figcaption></figure>
+<figure class="dr-sheet"><img src="picture.png" width="1600" height="1323" alt="The picture: a one-storey house 17.50 m by 11.88 m, with an office, three bedrooms, three bathrooms, a sauna and a row of small rooms round a living room with a kitchen, and a terrace cut into the top of the house. Each room's area is written on it, but no names."><figcaption>The picture, exactly as the 36 models saw it: the overall size, each room's area, and no names.</figcaption></figure>
 
 On Drafted's front page we attached the picture, marked it as a floor plan, and wrote:
 
@@ -46,7 +46,7 @@ Drafted answered that it would use the uploaded plan as the source, with no desi
 
 ## What came back
 
-<figure class="dr-sheet"><img src="drafted.jpg" alt="Drafted's copy of the house: the same rooms, walls, doors and windows in a warm hand-drawn style, the same area labels, and added plants, rugs, armchairs, two people and a dog"><figcaption>Drafted's floor plan, 1376 × 1136 pixels, as it showed it in the browser.</figcaption></figure>
+<figure class="dr-sheet"><img src="drafted.jpg" width="1356" height="1096" alt="Drafted's copy of the house: the same rooms, walls, doors and windows in a warm hand-drawn style, the same area labels, and added plants, rugs, armchairs, two people and a dog"><figcaption>Drafted's floor plan, 1376 × 1136 pixels, as it showed it in the browser.</figcaption></figure>
 
 Side by side, it is the same house:
 
@@ -59,7 +59,7 @@ Side by side, it is the same house:
 
 The extras make it look like a home someone lives in, but they were put where they look nice, not where they work:
 
-<figure class="dr-sheet"><img src="drafted-marked.jpg" alt="Drafted's copy with six red marks: a plant in front of the office wardrobe, an armchair and a plant across the way in from the hall, a plant at the door of the small room by the kitchen, a plant in front of a bedroom wardrobe, and two terrace armchairs facing the house wall"><figcaption>What Drafted added that's in the way, circled in red.</figcaption></figure>
+<figure class="dr-sheet"><img src="drafted-marked.jpg" width="1356" height="1096" alt="Drafted's copy with six red marks: a plant in front of the office wardrobe, an armchair and a plant across the way in from the hall, a plant at the door of the small room by the kitchen, a plant in front of a bedroom wardrobe, and two terrace armchairs facing the house wall"><figcaption>What Drafted added that's in the way, circled in red.</figcaption></figure>
 
 1. **A plant in front of the office wardrobe**, where its doors open.
 2. **An armchair** and
