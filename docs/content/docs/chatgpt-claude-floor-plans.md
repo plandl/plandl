@@ -8,7 +8,7 @@ weight: 3
 
 Ask ChatGPT or Claude for a floor plan and you get a picture or a list of rooms that looks right, but nothing has checked that every room has a door, that the furniture fits, or that the sizes add up. Ask for the plan as PlanDL instead, a small JSON format, run `plandl check` on it, and paste what it reports back to the model until it passes. Then render it: the drawing is made from a plan a program has checked.
 
-If you already have a plan from a chat, see [How to check a floor plan an AI made](../check-ai-floor-plans/).
+If you already have a plan from a chat, see [How to check a floor plan an AI made](../check-ai-floor-plans/). If you would rather talk than type, [SkyPlanDL](../../blog/skyplandl-voice-floor-plans/) is a desktop app that draws the plan while you speak.
 
 ## Why chat plans break
 

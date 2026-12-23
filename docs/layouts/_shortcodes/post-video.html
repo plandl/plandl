@@ -1,0 +1,14 @@
+{{- /*
+  A silent recording in a post, from the post's own folder, with the browser's controls. It is fetched only when played.
+  Usage: {{< post-video src="demo.mp4" poster="demo.webp" width="1280" height="840" alt="What it shows" >}}The caption.{{< /post-video >}}
+*/ -}}
+{{- $page := .Page -}}
+{{- $video := $page.Resources.Get (.Get "src") -}}
+{{- $poster := $page.Resources.Get (.Get "poster") -}}
+{{- if not (and $video $poster) }}{{ errorf "post-video: %q or %q is not a resource of %s" (.Get "src") (.Get "poster") $page.File.Path }}{{ end -}}
+<figure style="margin: 1.75rem 0">
+  <video width="{{ .Get "width" }}" height="{{ .Get "height" }}" style="width: 100%; height: auto; border-radius: 6px" muted playsinline controls preload="none" poster="{{ $poster.RelPermalink }}" aria-label="{{ .Get "alt" }}">
+    <source src="{{ $video.RelPermalink }}" type="video/mp4">
+  </video>
+  <figcaption style="font-size: 0.85rem; opacity: 0.8; margin-top: 0.5rem">{{ .Inner | $page.RenderString }}</figcaption>
+</figure>
