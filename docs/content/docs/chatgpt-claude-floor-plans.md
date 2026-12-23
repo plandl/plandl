@@ -6,7 +6,7 @@ description: "Can an AI chat draw a floor plan that works? Yes, if a program che
 weight: 3
 ---
 
-Yes, a chat model can make a floor plan that works, if it writes the plan as text that a program can check. Claude Sonnet wrote this one-bedroom flat in one answer, and the checker found nothing wrong with it:
+Yes, a chat model can make a floor plan that works, if it writes the plan as text that a program can check. Claude Sonnet wrote this one-bedroom flat in one answer, and the checker found no errors and no warnings in it:
 
 {{< plandl-view name="chat-flat" source=true alt="The one-bedroom flat Claude Sonnet wrote: a bedroom with a double bed and a bathroom with a shower on the left, a narrow hall from the front door between the bathroom and the living room, and an open kitchen along the top of the living room" >}}
 
