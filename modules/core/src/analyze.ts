@@ -843,13 +843,12 @@ export function coverageOf(plan: ResolvedPlan): CoverageEntry[] {
     ? { family: "routes", status: "skipped", reason: "no door from outside into a room: no routes from the front door checked" }
     : { family: "routes", status: roots.length > 0 ? "ran" : "skipped", ...(roots.length > 0 ? {} : { reason: "no ROOM" }) });
 
-  const bedrooms = roots.filter((room) => typeOf(room) === "BEDROOM");
-  const dayRooms = roots.filter((room) => typeOf(room) === "LIVING" || typeOf(room) === "KITCHEN");
+  const { bedrooms, kitchens, livingRooms } = homeRooms(index);
   coverage.push(bedrooms.length === 0
     ? { family: "home", status: "skipped", reason: "no BEDROOM: no checks of the home as a whole" }
-    : !roots.some((room) => typeOf(room) === "KITCHEN")
+    : kitchens.length === 0
       ? { family: "home", status: "skipped", reason: "no kitchen, so not a whole home: no dining place, bathroom or main double bedroom checks" }
-      : bedrooms.length >= FAMILY_BEDROOMS && !dayRooms.some(furnished)
+      : bedrooms.length >= FAMILY_BEDROOMS && ![...livingRooms, ...kitchens].some(furnished)
         ? { family: "home", status: "partial", reason: "the living room and kitchen have no furniture: no dining place check" }
         : { family: "home", status: "ran" });
 
@@ -1347,19 +1346,18 @@ const EATING_ROOMS: readonly (RoomType | undefined)[] = ["LIVING", "KITCHEN", "D
  */
 function checkProgram(plan: ResolvedPlan): void {
   const index = indexSpaces(plan);
-  const roots = index.spaces.filter((space) => space.type === "ROOM" && space.compound === space.name);
   const typeOf = (name: string): RoomType | undefined => index.byName.get(name)?.type === "ROOM" ? index.typeOf(name) as RoomType | undefined : undefined;
-  const bedrooms = roots.filter((room) => typeOf(room.name) === "BEDROOM");
+  const { bedrooms, kitchens, livingRooms, diningRooms, bathrooms } = homeRooms(index);
   // A plan with no kitchen is part of a home, not the whole of one.
-  if (bedrooms.length === 0 || !roots.some((room) => typeOf(room.name) === "KITCHEN")) return;
+  if (bedrooms.length === 0 || kitchens.length === 0) return;
 
   // --- somewhere to eat ---
   const indoors = (item: ResolvedFurniture): boolean => index.byName.get(item.room)?.type === "ROOM";
   const furnished = plan.furniture.some((item) => indoors(item) && (typeOf(item.room) === "LIVING" || typeOf(item.room) === "KITCHEN"));
-  const dining = roots.some((room) => typeOf(room.name) === "DINING") || plan.furniture.some((item) => indoors(item) && EATING_ROOMS.includes(typeOf(item.room))
+  const dining = diningRooms.length > 0 || plan.furniture.some((item) => indoors(item) && EATING_ROOMS.includes(typeOf(item.room))
     && ((item.type === "TABLE" && !isCoffeeTable(item)) || (item.type === "ISLAND" && (item.stools?.count ?? 0) > 0)));
   if (furnished && !dining && bedrooms.length >= FAMILY_BEDROOMS) {
-    const candidates = roots.filter((room) => typeOf(room.name) === "KITCHEN" || typeOf(room.name) === "LIVING").sort((a, b) => b.area - a.area);
+    const candidates = [...livingRooms, ...kitchens].sort((a, b) => b.area - a.area);
     const outside = plan.furniture.find((item) => item.type === "TABLE" && !isCoffeeTable(item) && !indoors(item));
     const where = candidates[0];
     warn(
@@ -1392,7 +1390,7 @@ function checkProgram(plan: ResolvedPlan): void {
   for (const storey of storeys) {
     const beds = bedrooms.filter((room) => room.storey === storey);
     if (beds.length === 0) continue;
-    const baths = roots.filter((room) => room.storey === storey && typeOf(room.name) === "BATHROOM");
+    const baths = bathrooms.filter((room) => room.storey === storey);
     const on = storey === undefined ? "" : ` on storey ${storey}`;
     const largest = [...beds].sort((a, b) => b.area - a.area)[0]!;
     const named = listed(beds.map((room) => index.label(room.name)));
@@ -1489,6 +1487,16 @@ const MOVE_LIMIT = 2000;
 function roomParts(index: SpaceIndex, room: ResolvedRoom): ResolvedRoom[] {
   const parts = index.members(room.compound).filter((member) => member.type === "ROOM" && member.roomType === room.roomType);
   return parts.sort((a, b) => Number(b.name === room.compound) - Number(a.name === room.compound));
+}
+
+/**
+ * The rooms of a home by TYPE, each once, by the first of its parts: the members of a merge are looked at too, so the
+ * open kitchen of a living room is a kitchen, and a bedroom with its bay is one bedroom.
+ */
+function homeRooms(index: SpaceIndex): Record<"bedrooms" | "kitchens" | "livingRooms" | "diningRooms" | "bathrooms", ResolvedRoom[]> {
+  const rooms = index.spaces.filter((room) => room.type === "ROOM" && room.roomType && roomParts(index, room)[0] === room);
+  const of = (type: RoomType): ResolvedRoom[] => rooms.filter((room) => room.roomType === type);
+  return { bedrooms: of("BEDROOM"), kitchens: of("KITCHEN"), livingRooms: of("LIVING"), diningRooms: of("DINING"), bathrooms: of("BATHROOM") };
 }
 
 /**
@@ -1646,7 +1654,13 @@ function checkRooms(plan: ResolvedPlan): void {
     // The parts of one room share its fixtures: they are asked of the first.
     const parts = roomParts(index, room);
     if (!required || parts[0] !== room) continue;
+    // One that stands elsewhere in the compound counts too, as the fridge of an open kitchen in its living room, unless
+    // it is a fixture of the room it stands in: a bathroom's basin is no kitchen sink.
     const present = new Set(parts.flatMap((part) => furnitureIn(part.name)).map((item) => item.type));
+    for (const other of index.members(room.compound)) {
+      const own = new Set(other.roomType ? REQUIRED_FIXTURES[other.roomType]?.flat() : []);
+      for (const item of plan.furniture) if (!own.has(item.type) && inside(center(item.footprint), other)) present.add(item.type);
+    }
     const missing = required.filter((options) => !options.some((type) => present.has(type)));
     if (missing.length > 0) {
       const tiers = (type: FurnitureType): number => benchTiers(type, undefined, room.roomType);
