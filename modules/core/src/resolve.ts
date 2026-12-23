@@ -44,6 +44,7 @@ import { applySelection, checkedSelections, defaultSelection, describePicked, ha
 import type { ResolvedSelection } from "./options.js";
 import { givenUp, layOutFlights, stairUnderside, wallInStair, winderCount } from "./stairs.js";
 import { claimUnderStair } from "./under-stair.js";
+import { railedAcross } from "./open-edges.js";
 import { showerGeometry } from "./shower.js";
 import { tableGeometry } from "./table.js";
 import { ISLAND_SEATING_CLEARANCE, islandSeats } from "./island.js";
@@ -1917,6 +1918,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const depth = clearanceDepth ?? (opening.type === "WINDOW" ? WINDOW_CLEARANCE : PASSAGE_CLEARANCE);
     opening.clearance = [];
     if (depth <= 0) return;
+    // Nobody walks through an opening with a railing across all of it.
+    if (clearanceDepth === undefined && railedAcross(plan, opening)) return;
     const horizontal = opening.side === "TOP" || opening.side === "BOTTOM";
     const span = opening.side === "DIAGONAL"
       ? Math.hypot(opening.end.x - opening.start.x, opening.end.y - opening.start.y)

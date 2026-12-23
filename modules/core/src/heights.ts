@@ -11,7 +11,7 @@ import type { FireplaceKind, FurnitureType, PlantType, PottedPlantType, TableTyp
 export const SLAB_THICKNESS = 250;
 /** The top of a door opening (a door set's head). */
 export const DOOR_HEAD = 2100;
-/** The top of a doorless OPENING. */
+/** The top of a doorless OPENING between rooms. One onto a stair or a void goes up to the ceiling (open-edges.ts). */
 export const OPENING_HEAD = 2100;
 /** A window's sill: the bottom of the glass. A TALL window has none: its glass reaches the floor. */
 export const WINDOW_SILL = 900;
@@ -24,7 +24,10 @@ export const BASEMENT_WINDOW_SILL = 1100;
 export const GROUND_LEVEL = -SLAB_THICKNESS;
 /** A window's head: the top of the glass, level with the door heads. A TALL=CEILING window's is the ceiling. */
 export const WINDOW_HEAD = 2100;
-/** The guard round a TERRACE above the first storey (a balcony), on its edges that have no wall, and across a tall window or a door there with no floor outside. */
+/**
+ * The guard round a TERRACE above the first storey (a balcony), on its edges that have no wall, and across a tall window
+ * or a door there with no floor outside. Also the railing across a doorless OPENING over a drop (open-edges.ts).
+ */
 export const RAILING_HEIGHT = 1000;
 /** A carport: the underside of its roof, and the roof's thickness. */
 export const CARPORT_HEIGHT = 2400;
@@ -53,11 +56,11 @@ export const HEIGHT_DEFINITIONS: readonly HeightEntry[] = [
   { name: "STOREY_HEIGHT", value: DEFAULT_STOREY_HEIGHT, unit: "mm", description: "Floor-to-floor height of a storey without HEIGHT, and of a plan without STOREY" },
   { name: "SLAB_THICKNESS", value: SLAB_THICKNESS, unit: "mm", description: "Floor structure, inside the floor-to-floor height: a 3m storey has a 2.75m ceiling" },
   { name: "DOOR_HEAD", value: DOOR_HEAD, unit: "mm", description: "Top of a DOOR" },
-  { name: "OPENING_HEAD", value: OPENING_HEAD, unit: "mm", description: "Top of a doorless OPENING" },
+  { name: "OPENING_HEAD", value: OPENING_HEAD, unit: "mm", description: "Top of a doorless OPENING; one onto a stair or a void reaches the ceiling" },
   { name: "WINDOW_SILL", value: WINDOW_SILL, unit: "mm", description: "Bottom of a WINDOW's glass; a TALL window's glass reaches the floor" },
   { name: "BASEMENT_WINDOW_SILL", value: BASEMENT_WINDOW_SILL, unit: "mm", description: "Bottom of a basement WINDOW's glass, and the floor of its window well; a TALL one's reaches the floor" },
   { name: "WINDOW_HEAD", value: WINDOW_HEAD, unit: "mm", description: "Top of a WINDOW's glass, level with the door heads; a TALL=CEILING window's glass reaches the ceiling" },
-  { name: "RAILING_HEIGHT", value: RAILING_HEIGHT, unit: "mm", description: "Guard on the open edges of a TERRACE above the first storey, and across a TALL window or a DOOR above it with no floor outside" },
+  { name: "RAILING_HEIGHT", value: RAILING_HEIGHT, unit: "mm", description: "Guard on the open edges of a TERRACE above the first storey, and across a TALL window or a DOOR above it with no floor outside; the railing across an OPENING onto a VOID or a stairwell" },
   { name: "CARPORT_HEIGHT", value: CARPORT_HEIGHT, unit: "mm", description: "Underside of a carport's roof" },
   { name: "TERRACE_ROOF_HEIGHT", value: TERRACE_ROOF_HEIGHT, unit: "mm", description: "Underside of a covered terrace's roof (ROOF OVER) at its eaves, over its posts; down to 2100mm where a lean-to must stay under the house's eaves" }
 ] as const;
