@@ -697,7 +697,7 @@ For example, two armchairs for the sofa, a wider bathroom door and a window in t
 }}`,
 
   commands: `COMMANDS
-Run them with npx -y plandl <command> (Node.js 18 or newer), or install the plandl npm package.
+Run them with npx -y plandl <command> (Node.js 20 or newer), or install the plandl npm package.
 plandl check <file> [--json] [--strict] [--quiet] [--units metric|us]   (lint is the same command; exit 0 valid, 1 errors or --strict warnings, 2 bad arguments)
 plandl infer <file> [--write | -o file]   (writes what it computes into each object's "inferred")
 plandl apply <file> <patch> [--write | -o file] [--force]   (applies a JSON Merge Patch, - for stdin, prints the changed plan and lists what changed; refuses errors unless --force)
