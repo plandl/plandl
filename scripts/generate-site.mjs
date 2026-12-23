@@ -15,7 +15,7 @@ const cli = "modules/cli/dist/cli.js";
 const outputDirectory = "docs/static/examples";
 // Generated output only (gitignored): start clean so removed examples are not published.
 rmSync(outputDirectory, { recursive: true, force: true });
-mkdirSync(outputDirectory, { recursive: true });
+mkdirSync(`${outputDirectory}/chats`, { recursive: true });
 resetImages();
 
 // The plandl.com ids of every plan npm run site:plans uploads (sitePlans: the examples, the steps and the plans they place).

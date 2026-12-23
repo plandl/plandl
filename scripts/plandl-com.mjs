@@ -20,9 +20,10 @@ export const storedRecord = ".cache/plandl-com-stored.json";
 // The examples shown on the site, in examples/<name>.plandl.json; the tutorial steps are every
 // examples/step-by-step/*.plandl.json. The plans a site example places by hash, such as the houses in
 // examples/site-three-houses/, are uploaded with them.
+// chats/ has plans exactly as a chat model answered (docs/chatgpt-claude-floor-plans.md): never edit one.
 export const examples = [
   "first-plan", "open-plan", "terrace", "auto-extend", "three-bedroom-house", "headline-house", "two-storey", "three-storey-house", "stair-shapes", "wc-under-stairs", "wardrobe-under-stairs", "shower-shapes",
-  "table-shapes", "carport", "veranda", "terrace-under-roof", "sauna-pool-garage", "courtyard-house", "diagonal-walls", "site-three-houses", "chat-flat", "ai-checked-flat",
+  "table-shapes", "carport", "veranda", "terrace-under-roof", "sauna-pool-garage", "courtyard-house", "diagonal-walls", "site-three-houses", "chat-flat", "chats/claude-flat", "ai-checked-flat",
   // The language's constructs, one page each.
   "grid-and-rooms", "doors-and-openings", "glass-doors", "windows", "walls", "storeys", "basement", "site-roofs", "garages", "plot-and-garden", "house-and-shed", "options", "changeset",
   // The furniture demos, by room.

@@ -8,7 +8,7 @@
 // write the tags. The output is deterministic: the same plans and plates give the same bytes.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 // The rasterizer behind plandl png (resvg with the bundled Roboto), for composing the card and for blog plates.
 import { renderPng } from "@plandl/svg/png";
 
@@ -78,8 +78,9 @@ function rasterCard(png) {
 export function writeExampleImage(name, planPath, svgPath) {
   const width = fitWidth(svgAspect(readFileSync(svgPath, "utf8")));
   const plan = execFileSync(process.execPath, [cli, "png", planPath, "--width", String(width), "-o", "-"], { maxBuffer: 64 * 1024 * 1024 });
-  mkdirSync(`${outputDirectory}/examples`, { recursive: true });
-  writeFileSync(`${outputDirectory}/examples/${name}.png`, drawingCard(plan));
+  const path = `${outputDirectory}/examples/${name}.png`;
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, drawingCard(plan));
 }
 
 /** og/blog/<post>.png for every post in docs/content/blog that sets a plate. */

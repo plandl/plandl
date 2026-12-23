@@ -1,0 +1,44 @@
+{"version":"1.0","plan:Flat":{
+  "grid":{"lines_x":[2000,3500,8400],"lines_y":[2000,5600]},
+  "room:Bathroom":{
+    "type":"bathroom","x":[0,1],"y":[0,1],
+    "shower":{"wall":"bottom","offset":0,"width":900,"depth":800},
+    "toilet":{"wall":"bottom","offset":1300,"width":400},
+    "sink":{"wall":"top","offset":200,"width":600,"depth":400},
+    "mirror:1":{"wall":"top","offset":200,"width":600}
+  },
+  "room:Hall":{
+    "type":"circulation","label":"Entrance hall","x":[1,2],"y":[0,1],
+    "hooks":{"wall":"left","offset":0,"width":700}
+  },
+  "room:Bedroom":{
+    "type":"bedroom","x":[0,2],"y":[1,2],
+    "window":{"wall":"left","offset":1100,"width":1500},
+    "bed":{"wall":"right","offset":1300,"width":1600,"nightstands":"both"},
+    "wardrobe":{"wall":"bottom","offset":0,"width":1300,"depth":600}
+  },
+  "room:Kitchen":{
+    "type":"kitchen","x":[2,3],"y":[0,1],
+    "window":{"wall":"right","offset":750,"width":1000},
+    "fridge":{"wall":"bottom","offset":900,"width":600},
+    "sink":{"wall":"bottom","offset":1500,"width":800},
+    "cabinet:1":{"wall":"bottom","offset":2300,"width":600},
+    "oven":{"wall":"bottom","offset":2900,"width":600},
+    "cabinet:2":{"wall":"bottom","offset":3500,"width":700},
+    "washer":{"wall":"bottom","offset":4200,"width":600},
+    "hood":{"wall":"bottom","offset":2900,"width":600},
+    "wall_cabinet":{"wall":"bottom","offset":3500,"width":1300}
+  },
+  "room:Living":{
+    "type":"living","label":"Living room and kitchen","x":[2,3],"y":[1,2],"merge":["Kitchen"],
+    "window":{"wall":"top","offset":1200,"width":2400},
+    "sofa":{"wall":"left","offset":3350,"width":2000},
+    "table:1":{"wall":"left","offset":3800,"padding":1300,"width":1100,"type":"coffee"},
+    "tv_stand":{"wall":"right","offset":3550,"width":1500},
+    "table:2":{"wall":"right","offset":2050,"width":800,"depth":800,"chairs":["front","start"]}
+  },
+  "door:outside-Hall":{"between":["outside","Hall"],"width":1000,"side":"bottom","at":"center"},
+  "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":800,"at":"end"},
+  "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":900,"at":"center"},
+  "opening:Hall-Kitchen":{"between":["Hall","Kitchen"],"width":900,"at":"center"}
+}}
