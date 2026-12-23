@@ -1,6 +1,6 @@
 ---
 title: Three houses on a plot
-seoTitle: "Plot spec: three houses plugged in by their hash"
+seoTitle: "Site plan: three houses on one plot"
 description: "A PlanDL plot spec with three houses placed by their hash, one as written, one turned and one mirrored and turned, with a carport and paths."
 weight: 17
 images: ["/og/examples/site-three-houses.png"]

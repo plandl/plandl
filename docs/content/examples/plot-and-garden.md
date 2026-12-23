@@ -1,6 +1,6 @@
 ---
 title: Plot, fences and gates
-seoTitle: "Plot spec: the land, fences, gates and paths"
+seoTitle: "Plot plan with fences, gates and a garden"
 description: "A PlanDL plot spec: a plot of any shape, fences with what lies beyond, a building for the house, gates and paths routed to its door, trees and plants."
 weight: 16
 images: ["/og/examples/plot-and-garden.png"]

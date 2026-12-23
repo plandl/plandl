@@ -4,11 +4,11 @@ seoTitle: "Floor plan examples, validated at every build"
 description: "PlanDL floor plan examples: one page per language construct, furniture by room with its clearances, and complete houses, all validated at every build."
 ---
 
-Every plan here is checked with `plandl check --strict` and rendered during every documentation build, so none can drift from what the tools say. Each page draws its plan in 2D and 3D, with its source, the values `plandl infer` writes, and the check's output under the drawing.
+Every plan here passes `plandl check --strict` each time this site is built. Each page has the plan in 2D and 3D, its source and the check's output.
 
 ## Language constructs
 
-One small plan per idea, its source annotated with notes to teach it. Start with the step-by-step tutorial, which builds a house the way an author or an agent does: add something, run `plandl check`, fix what it reports. Then each page takes one part of the language: the grid and rooms, doors and windows, compound rooms and diagonal walls, walls, storeys and stairs, basements, roofs, terraces, carports and garages, plot specs that hold the land round the buildings and hold their plans or name them by their hash, options that offer alternatives within a plan or a plot, and patches that change a plan without writing it again. The [language reference](../docs/language/) has every rule.
+One small plan per idea, its source annotated with notes to teach it. The [language reference](../docs/language/) has every rule.
 
 <ul class="pd-examples">
 {{< plandl-example href="step-by-step/" plan="step-by-step/07-bedroom-furniture" title="Step by step" >}}Start here: one house built up in seven validated steps, a single room, a door, windows, a second room, its openings, and furniture, with the check after each.{{< /plandl-example >}}
@@ -33,7 +33,7 @@ One small plan per idea, its source annotated with notes to teach it. Start with
 {{< plandl-example href="house-and-shed/" plan="house-and-shed" title="House and studio in one file" >}}A plot spec that holds its buildings' plans: a house and a garden studio written beside the plot in its file, each building built to its plan by name.{{< /plandl-example >}}
 {{< plandl-example href="site-three-houses/" plan="site-three-houses" title="Three houses on a plot" >}}A plot spec that places three house plans by their hash: one as written, one turned, and one mirrored and turned, between a shared path and a shared garden.{{< /plandl-example >}}
 {{< plandl-example href="options/" plan="options" title="Options" >}}One small house built and furnished several ways: a bedroom for a couple, a child or a guest, and a porch, its roof and a back terrace, each to switch on or off.{{< /plandl-example >}}
-{{< plandl-example href="changeset/" plan="changeset" title="Changing a plan" >}}A JSON Merge Patch next to the plan it changes: two armchairs for a sofa, a wider door, a window, and a terrace out to a named grid line.{{< /plandl-example >}}
+{{< plandl-example href="changeset/" plan="changeset" title="A patch, before and after" >}}A JSON Merge Patch next to the plan it changes: two armchairs for a sofa, a wider door, a window, and a terrace out to a named grid line.{{< /plandl-example >}}
 {{< plandl-example href="open-plan/" plan="open-plan" title="Open plan and inference" >}}A living room and a kitchen with every value plandl infer writes in "inferred": sizes, areas, access, and where a door went.{{< /plandl-example >}}
 </ul>
 

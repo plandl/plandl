@@ -1,6 +1,6 @@
 ---
 title: House and studio in one file
-seoTitle: "A plot spec with its buildings' plans in one file"
+seoTitle: "House and garden studio on one plot"
 description: "A PlanDL plot that holds its buildings' plans: a house and a garden studio written in the plot's own file, each building built to its plan by name."
 weight: 17
 images: ["/og/examples/house-and-shed.png"]

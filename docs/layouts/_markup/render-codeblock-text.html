@@ -1,0 +1,13 @@
+{{- /*
+  A ```text block. One with a line over 100 characters is prose, a prompt to copy or what plandl check says, so it wraps
+  (pd-wrap in site.css) instead of running off the side; any other keeps its lines, since a table's columns stand on them.
+  Otherwise as Hextra's _markup/render-codeblock.html.
+*/ -}}
+{{- $wrap := false -}}
+{{- range split .Inner "\n" }}{{ if gt (strings.RuneCount .) 100 }}{{ $wrap = true }}{{ end }}{{ end -}}
+<div class="hextra-code-block{{ if $wrap }} pd-wrap{{ end }} hx:relative hx:mt-6 hx:first:mt-0 hx:group/code">
+  {{- partial "components/codeblock" (dict "filename" (.Attributes.filename | default "") "lang" .Type "base_url" "" "content" .Inner "options" .Options) -}}
+  {{- if or (eq site.Params.highlight.copy.enable nil) (site.Params.highlight.copy.enable) -}}
+    {{- partialCached "components/codeblock-copy-button" (dict "filename" "") "" -}}
+  {{- end -}}
+</div>

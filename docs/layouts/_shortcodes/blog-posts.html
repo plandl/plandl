@@ -1,18 +1,23 @@
 {{- /*
   The blog index: every post in the section, newest first, as rows of the examples ledger.
   Each post sets topic (Review, Language, Release or Tool), teaser (one line), and optionally plate (an image in its folder).
+  A plate that is a PNG or a JPEG is sent as a WebP, at most 640 px wide, twice the widest it is shown. The first plate is in view
+  when the page opens, so it is not lazy.
   Usage: {{< blog-posts >}}
 */ -}}
 <ul class="pd-examples pd-posts">
-{{- range .Page.RegularPages.ByDate.Reverse }}
+{{- range $index, $post := .Page.RegularPages.ByDate.Reverse }}
   {{- $plate := "" }}
   {{- with .Params.plate }}{{ $plate = . }}{{ end }}
   {{- $image := cond (ne $plate "") (.Resources.Get $plate) nil }}
   {{- if and (ne $plate "") (not $image) }}{{ errorf "blog-posts: %s sets plate %q, which is not in its folder" .File.Path $plate }}{{ end }}
+  {{- with $image }}
+    {{- if in (slice "png" "jpeg" "webp") .MediaType.SubType }}{{ $image = cond (gt .Width 640) (.Resize "640x webp q80") (.Resize (printf "%dx webp q80" .Width)) }}{{ end }}
+  {{- end }}
   {{- if not .Params.teaser }}{{ errorf "blog-posts: %s has no teaser" .File.Path }}{{ end }}
 <li class="pd-example">
   <a class="pd-example-plate{{ if not $image }} pd-plate-text{{ end }}" href="{{ .RelPermalink }}" tabindex="-1" aria-hidden="true">
-    {{- with $image }}<img src="{{ .RelPermalink }}" alt="" loading="lazy" width="320" height="240">{{ else }}<span>{{ .LinkTitle }}</span>{{ end -}}
+    {{- with $image }}<img src="{{ .RelPermalink }}" alt=""{{ if eq $index 0 }} fetchpriority="high"{{ else }} loading="lazy"{{ end }} width="320" height="240">{{ else }}<span>{{ .LinkTitle }}</span>{{ end -}}
   </a>
   <p class="pd-post-meta"><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2 January 2006" }}</time>{{ with .Params.topic }} · {{ . }}{{ end }}</p>
   <a class="pd-example-title" href="{{ .RelPermalink }}">{{ .Title }}</a>

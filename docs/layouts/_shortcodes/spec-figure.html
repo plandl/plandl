@@ -1,0 +1,22 @@
+{{- /*
+  A figure about the specification, as it is in this build: scripts/generate-site.mjs counts them into
+  data/spec-figures.json.
+  Usage: {{< spec-figure text="main" >}} the text's size, "80 KB", in thousands of bytes;
+         {{< spec-figure text="addons" unit="words" >}} its length to the nearest hundred words, "7,700";
+         {{< spec-figure furniture >}} how many kinds of furniture there are.
+  The texts: core (plandl spec), main (--main), language (spec.txt), guide (guide.txt), addons (addons.txt), all (--all).
+*/ -}}
+{{- $file := "data/spec-figures.json" -}}
+{{- if not (fileExists $file) }}{{ errorf "spec-figure: %s was not generated; run npm run site:generate" $file }}{{ end -}}
+{{- $figures := transform.Unmarshal (readFile $file) -}}
+{{- if .IsNamedParams -}}
+  {{- $size := index $figures.texts (.Get "text") -}}
+  {{- if not $size }}{{ errorf "spec-figure: no text %q in %s (%s)" (.Get "text") $file .Position }}{{ end -}}
+  {{- if eq (.Get "unit") "words" -}}
+    {{- lang.FormatNumber 0 (mul 100 (math.Round (div (float $size.words) 100))) -}}
+  {{- else -}}
+    {{- printf "%.0f KB" (math.Round (div (float $size.bytes) 1000)) -}}
+  {{- end -}}
+{{- else -}}
+  {{- with index $figures (.Get 0) }}{{ . }}{{ else }}{{ errorf "spec-figure: no figure %q in %s (%s)" ($.Get 0) $file $.Position }}{{ end -}}
+{{- end -}}

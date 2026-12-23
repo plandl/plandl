@@ -274,10 +274,7 @@
 .plandl-menu-row .plandl-segmented button { height: 32px; padding: 0 10px; font-weight: 500; }
 .plandl-menu-row:has(button:disabled) > span:first-child { opacity: 0.4; }
 
-.plandl-menu-zoom,
-.plandl-mirror + .plandl-menu-units { border-block: 0 solid var(--plandl-color-rule-2); }
-.plandl-menu-zoom { border-bottom-width: 1px; }
-.plandl-mirror + .plandl-menu-units { border-top-width: 1px; }
+.plandl-mirror + .plandl-menu-units { border-top: 1px solid var(--plandl-color-rule-2); }
 .plandl-editor-link { border-top: 1px solid var(--plandl-color-rule-2) !important; }
 
 .plandl-menu-group + .plandl-menu-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--plandl-color-rule-2); }
@@ -611,16 +608,12 @@ details.plandl-source-panel > summary span { font: 500 0.85em/1 var(--plandl-fon
 .plandl-zoom button { color: var(--plandl-color-ink); }
 .plandl-zoom button[data-zoom] { width: 36px; padding: 0; }
 
-/* Fingers zoom on a touch screen, so only Fit shows there, and only once there is something to fit. More has − and +. */
+/* On a touch screen two fingers zoom too, but nothing says so, and a phone's drawing has labels too small to read:
+   − and + show there as well, sized for a finger. Fit shows only once there is something to fit. */
 @media (pointer: coarse) {
-  .plandl-zoom button[data-zoom],
-  .plandl-zoom.plandl-fitted { display: none; }
   .plandl-zoom button { height: 42px; padding: 0 14px; }
-  .plandl-zoom .plandl-fit { border-left: 0; }
-}
-
-@media not (pointer: coarse) {
-  .plandl-menu-zoom { display: none; }
+  .plandl-zoom button[data-zoom] { width: 44px; }
+  .plandl-zoom.plandl-fitted .plandl-fit { display: none; }
 }
 
 /* The compass: a press on it takes nothing by itself, pulled it draws an arrow to the pointer (compass-pull.ts). */

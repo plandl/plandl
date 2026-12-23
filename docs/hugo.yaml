@@ -19,10 +19,10 @@ markup:
 menu:
   main:
     - name: Docs
-      pageRef: /docs
+      pageRef: /docs/
       weight: 1
     - name: Examples
-      pageRef: /examples
+      pageRef: /examples/
       weight: 2
     - name: Editor
       url: https://plandl.com/
@@ -30,7 +30,7 @@ menu:
       params:
         footer: PlanDL Editor, a free floor plan editor
     - name: Blog
-      pageRef: /blog
+      pageRef: /blog/
       weight: 4
     - name: GitHub
       url: https://github.com/plandl/plandl

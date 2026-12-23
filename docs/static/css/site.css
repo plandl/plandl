@@ -62,6 +62,11 @@ html [class*="hx:shadow-[0_-12px_16px"] { box-shadow: 0 -12px 16px var(--color-p
   border-radius: 0 var(--radius-input) var(--radius-input) 0;
 }
 
+/* The arrows that open a section of the menu: big enough for a finger, over the end of the section's link. */
+@media (pointer: coarse), (max-width: 767px) {
+  .hextra-sidebar-container .hextra-sidebar-collapsible-button { display: grid; place-items: center; width: 44px; height: 36px; inset-inline-end: 0; }
+}
+
 .hextra-theme-toggle { min-height: 44px; color: var(--color-muted); }
 .hextra-theme-toggle-options { background: var(--color-paper); border-color: var(--color-rule); box-shadow: var(--shadow-card); }
 
@@ -217,6 +222,12 @@ main#content:not(.pd-home) h1:first-of-type {
 /* Tables: ruled, no stripes, heads in the body face. */
 .content table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin-top: var(--space-lg); font-size: var(--text-sm); }
 .content table :is(td, th):last-child { min-width: 14rem; }
+/* A wide ranking scrolls sideways on a phone: the rank and the name stay in place. */
+@media (max-width: 47.99rem) {
+  .content .pd-ranked table :is(th, td):nth-child(-n+2) { position: sticky; left: 0; z-index: 1; background: var(--color-paper); }
+  .content .pd-ranked table :is(th, td):first-child { min-width: 1.8rem; width: 1.8rem; }
+  .content .pd-ranked table :is(th, td):nth-child(2) { left: 1.8rem; box-shadow: inset -1px 0 var(--color-rule); }
+}
 .content table tr { background: transparent; border: 0; border-bottom: var(--rule-hair) solid var(--color-rule); }
 .content table th {
   text-align: left;
@@ -277,6 +288,13 @@ main#content:not(.pd-home) h1:first-of-type {
 .hextra-code-copy-btn-container { opacity: 0; transition: opacity var(--dur-micro) var(--ease-out); }
 .hextra-code-block:hover .hextra-code-copy-btn-container,
 .hextra-code-block:focus-within .hextra-code-copy-btn-container { opacity: 1; }
+/* Nothing to hover with, as on a phone: the button always shows. */
+@media (hover: none) {
+  .hextra-code-copy-btn-container { opacity: 1; }
+}
+/* Prose in a ```text block (_markup/render-codeblock-text.html) wraps, clear of the button. */
+.hextra-code-block.pd-wrap pre { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: calc(var(--space-2xl) - var(--space-xs)); }
+.hextra-code-block.pd-wrap code { white-space: inherit; }
 .hextra-code-copy-btn {
   background: var(--color-graphite-2);
   border-color: var(--color-graphite-muted);
@@ -599,6 +617,18 @@ main#content:not(.pd-home) h1:first-of-type {
   .pd-key, .pd-key:hover, .pd-key:active { transition: none; transform: none; }
 }
 
+/* ---------- Example pages: one line on what is drawn, then the plan, its controls in view on a computer ---------- */
+
+.pd-example-lead { margin-bottom: var(--space-lg); max-width: var(--content-measure); font-size: var(--text-lead); line-height: 1.5; color: var(--color-ink-2); }
+.pd-example-file { margin-top: var(--space-md); font-size: var(--text-sm); color: var(--color-muted); }
+@media (min-width: 48rem) {
+  .pd-example-page .plandl-view-canvas:not(.plandl-stage-full),
+  .pd-example-page .plandl-view-canvas:not(.plandl-stage-full) > :is(svg, img),
+  .pd-example-page .plandl-view-canvas:not(.plandl-stage-full) > .plandl-drawing > svg { max-height: max(20rem, calc(100svh - 27rem)); }
+  .pd-example-page .plandl-view-canvas:not(.plandl-stage-full) > :is(svg, img),
+  .pd-example-page .plandl-view-canvas:not(.plandl-stage-full) > .plandl-drawing > svg { width: 100%; object-fit: contain; }
+}
+
 /* ---------- Examples index: a ruled ledger, each row led by its own compiled plan ---------- */
 
 .content .pd-examples {
@@ -668,7 +698,7 @@ main#content:not(.pd-home) h1:first-of-type {
   font-family: var(--font-display);
   font-weight: 500;
   font-size: var(--text-title);
-  color: var(--color-ink-2);
+  color: oklch(36% 0.022 260); /* the plate is white in the dark theme too */
   text-decoration: none;
 }
 

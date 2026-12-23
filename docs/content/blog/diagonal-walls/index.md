@@ -1,7 +1,7 @@
 ---
 title: Diagonal walls in a grid language
-seoTitle: "Diagonal walls in a grid language: ROOM HALF"
-description: "How PlanDL draws diagonal walls on its grid: a ROOM with HALF keeps one triangle of a rectangle. Why the grid stays, what the checks do, and what is left out."
+seoTitle: "Diagonal walls in a grid floor plan language"
+description: "How PlanDL draws diagonal walls on its grid: a half room keeps one triangle of a rectangle. Why the grid stays, what the checks do, and what is left out."
 linkTitle: Diagonal walls
 date: 2026-12-06T16:00:00+05:00
 topic: Language

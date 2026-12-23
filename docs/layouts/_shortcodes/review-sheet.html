@@ -12,9 +12,9 @@
 {{- if $src2 -}}
   {{- $img2 := $page.Resources.Get $src2 -}}
   {{- if not $img2 }}{{ errorf "review-sheet: %q is not a resource of %s" $src2 $page.File.Path }}{{ end -}}
-  {{- $draw = printf `<div class="review-pair"><figure><img src="%s" alt="%s" loading="lazy"><figcaption>%s</figcaption></figure><figure><img src="%s" alt="%s" loading="lazy"><figcaption>%s</figcaption></figure></div>` $img.RelPermalink (.Get "alt") (.Get "label") $img2.RelPermalink (.Get "alt2") (.Get "label2") -}}
+  {{- $draw = printf `<div class="review-pair"><figure><img src="%s" alt="%s" %s loading="lazy"><figcaption>%s</figcaption></figure><figure><img src="%s" alt="%s" %s loading="lazy"><figcaption>%s</figcaption></figure></div>` $img.RelPermalink (.Get "alt") (partial "image-size.html" $img) (.Get "label") $img2.RelPermalink (.Get "alt2") (partial "image-size.html" $img2) (.Get "label2") -}}
 {{- else -}}
-  {{- $draw = printf `<img src="%s" alt="%s" loading="lazy">` $img.RelPermalink (.Get "alt") -}}
+  {{- $draw = printf `<img src="%s" alt="%s" %s loading="lazy">` $img.RelPermalink (.Get "alt") (partial "image-size.html" $img) -}}
 {{- end -}}
 <div class="review-sheet{{ if $src2 }} wide{{ end }}">
   {{- if $src2 }}

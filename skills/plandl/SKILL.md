@@ -11,7 +11,7 @@ a home (reachable rooms, door swings, windows, fixtures, clearances) and renders
 `plandl schema` prints the JSON Schema of a plan, for an editor or a validator; the specification says what the keys
 mean and what check holds a plan to.
 
-Run it with `npx -y plandl@0.12.0 <command>` (Node.js 18+, nothing to install). Read the specification a part at a time:
+Run it with `npx -y plandl@0.12.0 <command>` (Node.js 20+, nothing to install). Read the specification a part at a time:
 
 - `npx -y plandl@0.12.0 spec` prints the core, about 15 KB. Read all of it before writing a plan. It has the syntax, every
   key of an ordinary home with its values, the essentials of grid, walls, doors, windows, furniture and room types,
@@ -22,7 +22,7 @@ Run it with `npx -y plandl@0.12.0 <command>` (Node.js 18+, nothing to install). 
   `gardens`. Load a section when the plan needs that topic, or to look up a warning: `checks` lists every
   error, warning and advice code but the add-ons' own, which are in their sections.
   A topic's section gives the language's keys first, then the guide's rules and checks for them.
-- `npx -y plandl@0.12.0 spec --main` prints the main specification whole, about 76 KB, and `--all` the checks and add-ons too, about 129 KB.
+- `npx -y plandl@0.12.0 spec --main` prints the main specification whole, about 80 KB, and `--all` the checks and add-ons too, about 142 KB.
   Don't load either whole into a prompt.
 
 The same text is online. [plandl.org/spec/core.txt](https://plandl.org/spec/core.txt) is the core and

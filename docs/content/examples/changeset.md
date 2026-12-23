@@ -1,6 +1,6 @@
 ---
-title: Changing a plan
-seoTitle: "Changing a plan: a floor plan before and after"
+title: "A patch, before and after"
+seoTitle: "Floor plan patch example: before and after"
 description: "A JSON Merge Patch next to the PlanDL plan it changes: swap a sofa for armchairs, widen a door, add a window and a terrace on a named grid line."
 weight: 18
 images: ["/og/examples/changeset.png"]

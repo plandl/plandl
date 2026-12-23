@@ -1,0 +1,11 @@
+{{- /* The width and height of an image resource in whole pixels, as attributes for its <img>, so the browser keeps its
+       place before it loads. An SVG's are the ones on its <svg>. Usage: {{ partial "image-size.html" $image }}, "" for none. */ -}}
+{{- $size := "" -}}
+{{- if eq .MediaType.SubType "svg" -}}
+  {{- with findRESubmatch `<svg [^>]*?width="([\d.]+)"[^>]*? height="([\d.]+)"` .Content 1 -}}
+    {{- $size = printf `width="%.0f" height="%.0f"` (float (index . 0 1)) (float (index . 0 2)) -}}
+  {{- end -}}
+{{- else if in (slice "png" "jpeg" "webp" "gif") .MediaType.SubType -}}
+  {{- $size = printf `width="%d" height="%d"` .Width .Height -}}
+{{- end -}}
+{{- return $size -}}

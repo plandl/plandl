@@ -111,7 +111,7 @@ A post is as solid as a wall. Furniture on one is `FURNITURE_OVERLAP`, and a pos
 
 An outer wall stands on its grid line with most of its thickness outside: 350 mm with the default walls, 275 mm on a bearing line. A terrace used to stop at its grid lines, so the paving ended 350 mm short of the house's corner. Now a terrace's or carport's ground reaches past its grid lines by the same rule, so its edges line up with the building's outer faces. Each stretch of its edge goes by what lies beyond it. Facing open ground, it reaches 350 mm out, as a wall's outer face would. Against the house, it stops at the wall's outer face. Where it meets another terrace, a walkway or a half room, it stays on the shared grid line. A terrace on its own on a 6 × 4 m grid is now 6.7 × 4.7 m.
 
-The drawing, the 3D decks, carport roofs, posts, balcony guards, the terrace's area and the carport checks all follow the new ground, and furniture on a terrace is placed from its edge. Walkways keep to their grid lines, and so do terraces on a [site](../../docs/language/#placing-plans), where houses stand with their outer faces on the grid lines.
+The drawing, the 3D decks, carport roofs, posts, balcony guards, the terrace's area and the carport checks all follow the new ground, and furniture on a terrace is placed from its edge. Walkways keep to their grid lines, and so do terraces on a [site](../../docs/language/#buildings-on-a-plot), where houses stand with their outer faces on the grid lines.
 
 ## Dimension strings on the grid
 

@@ -271,7 +271,7 @@ export class PlanStage {
     controls.walk.addEventListener("click", () => this.pressWalk());
     controls.sun.addEventListener("click", () => this.showSun(!this.sun));
     this.connectStoreyMenu();
-    for (const button of [...controls.zoom, ...this.zoomGroup.querySelectorAll<HTMLButtonElement>("[data-zoom]")]) {
+    for (const button of this.zoomGroup.querySelectorAll<HTMLButtonElement>("[data-zoom]")) {
       button.addEventListener("click", () => this.zoomBy(button.dataset.zoom === "in" ? ZOOM_STEP : 1 / ZOOM_STEP));
     }
     this.fitButton.addEventListener("click", () => this.fit());
@@ -678,7 +678,6 @@ export class PlanStage {
     this.zoomGroup.classList.toggle("plandl-fitted", fitted);
     if (fitted && document.activeElement === this.fitButton) this.zoomGroup.querySelector<HTMLElement>("[data-zoom='in']")?.focus({ preventScroll: true });
     this.fitButton.disabled = fitted;
-    for (const button of this.parts.controls.zoom) button.disabled = walking;
   }
 
   /** Opens or closes the Sun panel; opening it reads the remembered place and north, unless `restore` is false. */

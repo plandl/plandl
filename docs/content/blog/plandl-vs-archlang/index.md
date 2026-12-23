@@ -1,7 +1,7 @@
 ---
 title: "PlanDL or ArchLang: one house, designed by Claude in each"
-seoTitle: "PlanDL vs ArchLang: one house designed by Claude"
-description: "Claude Opus 5.5 designed the same two-storey house in PlanDL and in ArchLang, on its own. Both met the brief and checked clean. Here is how they differ."
+seoTitle: "One brief, two languages: PlanDL and ArchLang"
+description: "Claude Opus 5.5 designed the same two-storey house in PlanDL and in ArchLang, before PlanDL moved to JSON. Both met the brief and checked clean."
 linkTitle: PlanDL and ArchLang compared
 date: 2026-12-18T22:00:00+05:00
 topic: Review
@@ -26,7 +26,7 @@ imageAlt: "The same two-storey house brief designed by Claude Opus 5.5 twice: on
   .pa-bad { color: #b3261e; font-weight: 600; }
 </style>
 
-[ArchLang](https://archlang.uk) and PlanDL are both text languages for floor plans, written for AI agents to use. We wanted to see what an agent builds in each when it is given the same house to design and nothing but what each project offers a newcomer. So we gave Claude Opus 5.5 one brief, once in each language, and let it work on its own.
+[ArchLang](https://archlang.uk) and PlanDL are both text languages for floor plans, written for AI agents to use. We wanted to see what an agent builds in each when it is given the same house to design and nothing but what each project offers a newcomer. So we gave Claude Opus 5.5 one brief, once in each language, and let it work on its own. For what each language can do, feature by feature, see [PlanDL and ArchLang compared](../../docs/comparison/).
 
 ## The brief
 

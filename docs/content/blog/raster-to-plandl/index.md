@@ -97,9 +97,9 @@ Wall IoU compares each plan's walls, with openings cut out, to the walls measure
 The three plans as the converter wrote them, rendered by `plandl compile`. These are PlanDL drawings, not the source images: the rooms, doors, windows and fixtures are the converter's output.
 
 <div class="r2p-plans">
-  <figure><div class="r2p-sheet"><img src="plan-a.svg" alt="Plan A as converted: ten rooms around a central living room" loading="lazy"></div><figcaption>plan A · 10 rooms · 11 875 × 10 000 mm</figcaption></figure>
-  <figure><div class="r2p-sheet"><img src="plan-b.svg" alt="Plan B as converted: two bedrooms, an open kitchen-living room, bathroom, hall and utility room" loading="lazy"></div><figcaption>plan B · 6 rooms · 8 750 × 8 750 mm</figcaption></figure>
-  <figure><div class="r2p-sheet"><img src="plan-c.svg" alt="Plan C as converted: a bedroom, an open kitchen-living room, bathroom and store" loading="lazy"></div><figcaption>plan C · 4 rooms · 8 125 × 6 000 mm</figcaption></figure>
+  <figure><div class="r2p-sheet"><img src="plan-a.svg" width="1200" height="1079" alt="Plan A as converted: ten rooms around a central living room" loading="lazy"></div><figcaption>plan A · 10 rooms · 11 875 × 10 000 mm</figcaption></figure>
+  <figure><div class="r2p-sheet"><img src="plan-b.svg" width="1200" height="1269" alt="Plan B as converted: two bedrooms, an open kitchen-living room, bathroom, hall and utility room" loading="lazy"></div><figcaption>plan B · 6 rooms · 8 750 × 8 750 mm</figcaption></figure>
+  <figure><div class="r2p-sheet"><img src="plan-c.svg" width="1200" height="992" alt="Plan C as converted: a bedroom, an open kitchen-living room, bathroom and store" loading="lazy"></div><figcaption>plan C · 4 rooms · 8 125 × 6 000 mm</figcaption></figure>
 </div>
 
 Each plan's walls are compared below with the walls measured on its source image, first the converter's and then the direct model's. Grey is wall in both, red is wall only in the image, and blue is wall only in the plan.

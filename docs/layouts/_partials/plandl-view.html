@@ -7,7 +7,7 @@
   "clearances" (true to open with Clearances on: data-clearances="on"),
   "view" ("outside" to open in 3D from outside, with the roofs: data-view="outside"), and
   "sourcePanel" (true on the example pages): a "Source" button in place of Rotate and Mirror, so the plan stays as the
-  source and the panel describe it, and under the figure a panel with Source, Inferred and Check tabs
+  source and the panel describe it, and under the figure a link to the file and a panel with Source, Inferred and Check tabs
   (plandl-source-tabs.html): the file as a collapsible tree with a Copy button, the inferred plan as a tree, and what
   plandl check reports. A plot's buildings are in its file, so they are in its tree; the plans a plot names by "hash"
   go to viewer.js in <name>.placed.json.
@@ -63,5 +63,6 @@
 {{- partial "shortcodes/tabs" (dict "tabs" (partial "plandl-source-tabs.html" (dict "name" .name)) "enableSync" false "id" $panelID) -}}
 </div>
 </details>
+<p class="pd-example-file">The plan's file: <a href="{{ printf "examples/%s.plandl.json" .name | relURL }}">{{ path.Base .name }}.plandl.json</a></p>
 {{- end }}
 {{- end }}
