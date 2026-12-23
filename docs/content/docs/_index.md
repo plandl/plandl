@@ -34,7 +34,7 @@ PlanDL is an LLM-first domain-specific language (DSL) for floor plans: it is des
 }
 ```
 
-That is a complete plan: a living room and a kitchen, two doors, two windows and the kitchen's fixtures. The windows and fixtures are inside the room whose wall they stand on; the doors, between two spaces, belong to the plan. `plandl check` finds nothing wrong with it, and `plandl compile` draws it. [Getting started](getting-started/) does both.
+That is a complete plan: a living room and a kitchen, two doors, two windows and the kitchen's fixtures. The windows and fixtures are inside the room whose wall they stand on; the doors, between two spaces, belong to the plan. `plandl check` finds nothing wrong with it, and `plandl compile` draws it. [Getting started](getting-started/) does both, with a small home to copy.
 
 {{< callout type="info" >}}
 This documentation describes **PlanDL 1.0 (work in progress)**: features are still being added before it is released. Plans declare it with [`"version":"1.0"`](language/#version).
