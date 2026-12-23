@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { resolveSource, STAIR_DEPTH, stairFrame, stairUnderside, undersideAt } from "@plandl/core/internal";
+import { applyPatch, resolveSource, STAIR_DEPTH, stairFrame, stairUnderside, undersideAt } from "@plandl/core/internal";
 import { BODY_HEIGHT, BODY_RADIUS, buildScene, WalkWorld } from "@plandl/3d";
 
 const load = (file) => {
@@ -137,6 +137,58 @@ test("walking on the floor from under the head of a straight stair, you stop whe
   const edge = Math.max(...low.footprint.map((point) => local(point).a));
   const { a } = local(walked);
   assert.ok(a >= edge + BODY_RADIUS && a < edge + BODY_RADIUS + 30, `stopped at ${a}, the low part ends at ${edge}`);
+});
+
+test("a closet under one part of a stair keeps its walls, and the rest of the stair is open underneath", () => {
+  // The stair climbs to the left, x 8000 to 4500, y 3200 to 4400: the closet takes the floor under its high end, to x 6000.
+  const example = readFileSync(new URL("../../../examples/storeys.plandl.json", import.meta.url), "utf8");
+  const house = Object.keys(JSON.parse(example)).find((key) => key.startsWith("plan:"));
+  const { source } = applyPatch(example, JSON.stringify({ [house]: { "gridline:Closet": { x: 6000 }, "storey:Ground": {
+    "room:Closet": { type: "storage", x: [2, "Closet"], y: [1, 2] },
+    "door:Living-Closet": { between: ["Living", "Closet"], width: 700, at: "center" }
+  } } }));
+  const { plan } = resolveSource(source);
+  assert.deepEqual(plan.diagnostics.filter(({ severity }) => severity === "error"), []);
+  const stair = plan.stairs.find((space) => space.stair.part === "BOTTOM");
+  assert.deepEqual(stair.under.map(({ room, bounds }) => [room, bounds.minX, bounds.maxX]), [["Closet", 4500, 6000]]);
+  const scene = buildScene(plan);
+  const ground = scene.solids.filter(({ storey, ceiling }) => storey === 0 && !ceiling);
+  const steps = ground.filter(({ kind }) => kind === "stair");
+  const at = (x, y) => ground.filter((solid) => inside(solid, x, y));
+
+  // Every piece of every step is thin, over the closet and beside it, and has its floor below.
+  for (const step of steps) {
+    assert.ok(step.surfaces && step.top - step.bottom <= STAIR_DEPTH + 1, `${step.id} ${step.bottom}–${step.top}`);
+    const { x, y } = centre(step);
+    assert.deepEqual(at(x, y).filter(({ kind }) => kind === "slab").map(({ material, top }) => [material, top]), [["floor", 0]], step.id);
+  }
+  const rest = steps.filter((step) => centre(step).x > 6060);
+  assert.ok(rest.length > 5);
+  for (const step of rest) assert.deepEqual(at(centre(step).x, centre(step).y).filter(({ kind }) => kind !== "slab").map(({ id }) => id), [step.id], "nothing stands under the open part");
+
+  // The closet has a wall on every side: the one toward the open part ends inside the step over it, on both its faces.
+  for (const x of [5960, 6040]) for (let y = 3260; y < 4350; y += 100) {
+    const [wall, ...more] = at(x, y).filter(({ kind }) => kind === "wall");
+    assert.ok(wall && more.length === 0 && wall.bottom === 0, `a wall at ${x},${y}`);
+    const step = steps.find((solid) => inside(solid, x, y));
+    assert.ok(wall.top > step.bottom && wall.top < step.top, `${wall.top} in ${step.bottom}–${step.top}`);
+  }
+  for (let x = 4600; x < 6000; x += 100) for (const y of [3200, 4400]) assert.ok(at(x, y + 10).some(({ kind, bottom }) => (kind === "wall" || kind === "door") && bottom === 0), `a wall or the door at ${x},${y}`);
+
+  // No wall shows in front of a riser: each riser's face is clear of the end of any wall inside its step.
+  for (const step of steps) for (const { material, points } of triangles(step.surfaces)) {
+    if (material !== "stair" || new Set(points.map(([, , z]) => z)).size === 1) continue;
+    const face = points[0][0];
+    assert.ok(points.every(([x]) => Math.abs(x - face) < 0.2), step.id);
+    assert.ok(!ground.some(({ kind, footprint, top }) => kind === "wall" && top > step.top - 170 && top < step.top && footprint.some(({ x }) => Math.abs(x - face) < 0.5)), step.id);
+  }
+
+  // Walking: in the closet you stop at its wall; up the stair you still get to the storey above.
+  const world = new WalkWorld(scene);
+  const inCloset = world.move({ x: 4900, y: 3800, z: 0, heading: 0, pitch: 0 }, 3000, 0);
+  assert.ok(inCloset.z === 0 && inCloset.x < 5950 - BODY_RADIUS + 1, `stopped at ${inCloset.x}`);
+  const up = world.move({ x: 8600, y: 3800, z: 0, heading: 0, pitch: 0 }, -4400, 0);
+  assert.equal(up.z, scene.storeys[1].elevation);
 });
 
 test("the same plan gives the same flights", () => {

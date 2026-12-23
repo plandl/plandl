@@ -1360,7 +1360,7 @@ const DOOR_UNDER_STAIR = 60;
 
 /**
  * The rectangles and wedges of a stair, in walking order, each one step up from the last, with the height of the
- * flight's underside at each corner; the floor inside an L or C; and the edge of the floor the first step rises from.
+ * flight's underside over them; the floor inside an L or C; and the edge of the floor the first step rises from.
  * The underside runs STAIR_DEPTH below the line through a flight's nosings and below a landing's top, and in a turn of
  * winders STAIR_DEPTH below the lowest step of each quarter. At the foot it runs on down into the floor.
  */
@@ -1376,11 +1376,10 @@ function stairSteps(stair: ResolvedRoom, inset: number): { steps: StairStep[]; f
   // A tread of a flight climbing along a, back along it, or across: its underside rises to that of the next nosing.
   const tread = (a0: number, a1: number, c0: number, c1: number, toward: "a" | "-a" | "c"): void => {
     const [low, high] = [depth(), depth(1)];
-    const end = (point: Point): boolean => toward === "a" ? point.x === a1 : toward === "-a" ? point.x === a0 : point.y === c1;
-    const outline = local(a0, a1, c0, c1);
-    steps.push({ outline, under: outline.map((point) => end(point) ? high : low) });
+    const share = ({ a, c }: { a: number; c: number }): number => toward === "a" ? (a - a0) / (a1 - a0) : toward === "-a" ? (a1 - a) / (a1 - a0) : (c - c0) / (c1 - c0);
+    steps.push({ outline: local(a0, a1, c0, c1), under: (point) => low + (high - low) * share(frame.local(point)) });
   };
-  const level = (outline: Point[], under: number): void => void steps.push({ outline, under: outline.map(() => under) });
+  const level = (outline: Point[], under: number): void => void steps.push({ outline, under: () => under });
   // A turn: one flat landing, or its winders, fanning from (a0, c0) between two angles, 30 degrees each.
   const turn = (region: Point[], a0: number, c0: number, from: number, to: number): void => {
     let under = depth();
@@ -2233,7 +2232,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     }
 
     // Stairs: each tread a thin piece of its flight, one riser above the last, with the slope of its underside, over the
-    // open floor; the head is the floor of the storey above. A stair with a room under it stands on the floor it keeps.
+    // open floor; the head is the floor of the storey above. A room under it keeps its walls, up into the flight.
     const raised = (surfaces: Surface[]): Surface[] => surfaces.map((surface) => ({ ...surface, positions: surface.positions.map((value, at) => round(at % 3 === 2 ? value + L : value)) }));
     for (const { stair, pieces } of flights) {
       pieces.forEach((step, stepIndex) => step.forEach(({ footprint, bottom, top, surfaces }, k) => {

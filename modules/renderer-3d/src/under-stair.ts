@@ -1,21 +1,22 @@
 import { lowestOver, openEdges, stairUnderside, undersideAbove, undersideAt } from "@plandl/core/internal";
 import type { LowCeiling, Point, ResolvedPlan, ResolvedRoom } from "@plandl/core/internal";
-import { anticlockwise as ccw, area as areaOf, clipConvex, signedArea, subtractConvex } from "./geometry.js";
+import { anticlockwise as ccw, area as areaOf, clipConvex, subtractConvex } from "./geometry.js";
 import type { Material, Part, Solid, Surface } from "./scene.js";
 
-// A stair's steps, a thin flight with a sloping underside. Where rooms take the floor under it, the walls under the
-// flight end inside it, and what stands there is cut down to fit; the steps over the floor such a stair keeps to itself,
-// walled off from the rooms, are blocks down to the floor.
+// A stair's steps, a thin flight with a sloping underside, open to the floor. Where rooms take the floor under it, their
+// walls end inside the flight, and what stands there is cut down to fit.
 
 /** A piece under a flight stops this far short of it, mm. */
 const FIT = 10;
 /** A step of a thin flight is at least this thick, mm. */
 const LEAST_STEP = 40;
+/** How far a riser stands in front of the walls that end inside its step, mm. */
+const PROUD = 1;
 
-/** One step of a stair: its outline, and how high the flight's underside is at each corner, above the storey's floor, mm. */
+/** One step of a stair: its outline, and how high the flight's underside is over a point of it, above the storey's floor, mm. */
 export interface StairStep {
   outline: Point[];
-  under: number[];
+  under: (point: Point) => number;
 }
 
 /** One step of a stair, or the part of it over the floor it keeps or over a room. */
@@ -24,7 +25,7 @@ export interface StepPiece {
   /** Above the storey's floor, mm. */
   bottom: number;
   top: number;
-  /** For a step of a thin flight: its shape, `surfaces` as the viewer draws them, their heights above the storey's floor. */
+  /** Its shape, `surfaces` as the viewer draws them, their heights above the storey's floor; a plain block without. */
   surfaces?: Surface[];
   /** Whether it is over a room. */
   overRoom?: true;
@@ -53,9 +54,10 @@ function shareAlong(point: Point, p: Point, q: Point): number | undefined {
 
 /**
  * A prism with a level top and an underside of its own height at each corner, as triangles seen from outside. Its top is
- * `tread`, and so is its riser, the side facing the step before it (`previous`); the rest is plastered.
+ * `tread`, and so is its riser, the side facing the step before it (`previous`); the rest is plastered. The riser stands
+ * `proud` of that side, so the end of a wall inside the step, in the same plane, does not show through it.
  */
-function slopedBlock(polygon: Point[], under: readonly number[], top: number, tread: Material, previous?: readonly Point[]): Surface[] {
+function slopedBlock(polygon: Point[], under: readonly number[], top: number, tread: Material, previous?: readonly Point[], proud = 0): Surface[] {
   const sides: number[] = [];
   const riser: number[] = [];
   const treads: number[] = [];
@@ -63,7 +65,15 @@ function slopedBlock(polygon: Point[], under: readonly number[], top: number, tr
   const side = (p: Point, zp: number, q: Point, zq: number): void => {
     const span = Math.hypot(q.x - p.x, q.y - p.y) || 1;
     const ahead = { x: (p.x + q.x) / 2 + (q.y - p.y) / span * 20, y: (p.y + q.y) / 2 - (q.x - p.x) / span * 20 };
-    (previous && inside(ahead, previous) ? riser : sides).push(p.x, p.y, zp, q.x, q.y, zq, q.x, q.y, top, p.x, p.y, zp, q.x, q.y, top, p.x, p.y, top);
+    const face = (to: number[], a: Point, b: Point): void => void to.push(a.x, a.y, zp, b.x, b.y, zq, b.x, b.y, top, a.x, a.y, zp, b.x, b.y, top, a.x, a.y, top);
+    if (!previous || !inside(ahead, previous)) {
+      face(sides, p, q);
+      return;
+    }
+    const [dx, dy] = [(q.y - p.y) / span * proud, (p.x - q.x) / span * proud];
+    const [a, b] = [{ x: p.x + dx, y: p.y + dy }, { x: q.x + dx, y: q.y + dy }];
+    face(riser, a, b);
+    if (proud > 0) treads.push(p.x, p.y, top, a.x, a.y, top, b.x, b.y, top, p.x, p.y, top, b.x, b.y, top, q.x, q.y, top);
   };
   polygon.forEach((p, k) => {
     const next = (k + 1) % polygon.length;
@@ -87,37 +97,33 @@ function slopedBlock(polygon: Point[], under: readonly number[], top: number, tr
 }
 
 /**
- * The pieces of a stair's step `top` high, after `previous`, the step before it or the floor at its foot: one thin piece
- * of the flight. In a stair with rooms under it, thin over a room and a block down to the floor over the rest.
+ * The pieces of a stair's step `top` high, after `previous`, the step before it or the floor at its foot: a thin piece of
+ * the flight over the floor the stair keeps, and one over each room under it.
  */
 export function stepPieces(stair: ResolvedRoom, step: StairStep, top: number, previous?: readonly Point[]): StepPiece[] {
-  if (!stair.under) {
-    const turned = signedArea(step.outline) < 0;
-    const footprint = turned ? [...step.outline].reverse() : step.outline;
-    const under = (turned ? [...step.under].reverse() : step.under).map((height) => Math.min(top - LEAST_STEP, height));
-    // At the foot the underside runs on down into the floor's slab, out of sight: the step stands on the floor.
-    return [{ footprint, bottom: Math.max(0, Math.min(...under)), top, surfaces: slopedBlock(footprint, under, top, "stair", previous) }];
-  }
-  const footprint = step.outline;
-  const undersides = stairUnderside(stair);
-  let solid = [footprint];
+  let open = [step.outline];
   const over: StepPiece[] = [];
-  for (const { bounds } of stair.under) {
+  const undersides = stair.under ? stairUnderside(stair) : [];
+  for (const { bounds } of stair.under ?? []) {
     const box = rectangleOf(bounds);
     for (const part of undersides) {
-      const piece = ccw(clipConvex(clipConvex(footprint, box), rectangleOf(part.box)));
+      const piece = ccw(clipConvex(clipConvex(step.outline, box), rectangleOf(part.box)));
       if (piece.length < 3 || areaOf(piece) < 100) continue;
       const under = piece.map((point) => Math.min(top - LEAST_STEP, undersideAt(part, point)));
-      over.push({ footprint: piece, bottom: Math.min(...under), top, surfaces: slopedBlock(piece, under, top, "stair", previous), overRoom: true });
+      over.push({ footprint: piece, bottom: Math.min(...under), top, surfaces: slopedBlock(piece, under, top, "stair", previous, PROUD), overRoom: true });
     }
-    solid = solid.flatMap((piece) => subtractConvex(piece, box));
+    open = open.flatMap((piece) => subtractConvex(piece, box));
   }
-  return [...solid.filter((piece) => areaOf(piece) > 100).map((piece) => ({ footprint: piece, bottom: 0, top })), ...over];
+  return [...open.filter((piece) => areaOf(piece) > 100).map(ccw).map((footprint) => {
+    const under = footprint.map((point) => Math.min(top - LEAST_STEP, step.under(point)));
+    // At the foot the underside runs on down into the floor's slab, out of sight: the step stands on the floor.
+    return { footprint, bottom: Math.max(0, Math.min(...under)), top, surfaces: slopedBlock(footprint, under, top, "stair", previous, stair.under ? PROUD : 0) };
+  }), ...over];
 }
 
 /**
  * A piece of wall cut where it stands under a stair's flight: there it ends inside the step over it. Its other half,
- * beside the flight, ends level with the step too. What stands outside the stair keeps its height.
+ * beside the flight, ends level with the step too, or where the wall crosses the flight, inside the step on that side. What stands outside the stair keeps its height.
  */
 export function wallUnder(stairs: ReadonlyArray<{ stair: ResolvedRoom; pieces: readonly StepPiece[] }>, footprint: Point[], top: number, inset: number): Array<{ footprint: Point[]; top: number }> {
   let left = [footprint];
@@ -129,12 +135,19 @@ export function wallUnder(stairs: ReadonlyArray<{ stair: ResolvedRoom; pieces: r
     if (within.length === 0) continue;
     left = left.flatMap((piece) => subtractConvex(piece, inner)).filter((piece) => areaOf(piece) > 1);
     const steps = pieces.filter((piece) => piece.overRoom);
+    const riser = stair.stair!.rise / stair.stair!.risers;
     for (const grow of [0, inset + 1]) {
       for (const step of steps) {
         const xs = step.footprint.map((point) => point.x);
         const ys = step.footprint.map((point) => point.y);
         const area = grow === 0 ? step.footprint : rectangleOf({ minX: Math.min(...xs) - grow, maxX: Math.max(...xs) + grow, minY: Math.min(...ys) - grow, maxY: Math.max(...ys) + grow });
-        cut.push(...within.map((piece) => clipConvex(piece, area)).filter((piece) => piece.length >= 3 && areaOf(piece) > 1).map((piece) => ({ footprint: piece, top: Math.min(top, step.top - 1) })));
+        let here = within.map((piece) => clipConvex(piece, area)).filter((piece) => piece.length >= 3 && areaOf(piece) > 1);
+        // Across a flight, the half under the step before this one ends inside that step, not above its tread.
+        for (const before of grow === 0 ? [] : pieces.filter((piece) => !piece.overRoom && piece.top <= step.top && step.top - piece.top < 1.5 * riser)) {
+          cut.push(...here.map((piece) => clipConvex(piece, before.footprint)).filter((piece) => piece.length >= 3 && areaOf(piece) > 1).map((piece) => ({ footprint: piece, top: Math.min(top, before.top - 1) })));
+          here = here.flatMap((piece) => subtractConvex(piece, before.footprint)).filter((piece) => areaOf(piece) > 1);
+        }
+        cut.push(...here.map((piece) => ({ footprint: piece, top: Math.min(top, step.top - 1) })));
         within = within.flatMap((piece) => subtractConvex(piece, area)).filter((piece) => areaOf(piece) > 1);
       }
     }

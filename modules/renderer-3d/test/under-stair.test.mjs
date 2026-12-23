@@ -23,7 +23,7 @@ const scene = sceneOf(source);
 const steps = scene.solids.filter(({ kind }) => kind === "stair");
 const WC = { x: 1725, y: 2400 };
 
-test("over the WC the steps are a thin flight with a sloping underside; the first flight stands on the floor", () => {
+test("over the WC the steps are a thin flight with a sloping underside; the first flight is open underneath too", () => {
   const over = steps.filter((step) => inside(step, WC.x, 2400) || inside(step, WC.x, 3500));
   assert.equal(over.length, 2);
   for (const step of over) {
@@ -32,7 +32,7 @@ test("over the WC the steps are a thin flight with a sloping underside; the firs
     const heights = new Set(soffit.positions.filter((_, k) => k % 3 === 2));
     assert.equal(heights.size, 2, "it slopes");
   }
-  for (const step of steps.filter((step) => inside(step, 500, 3000))) assert.equal(step.bottom, 0);
+  for (const step of steps.filter((step) => inside(step, 500, 3000))) assert.ok(step.top - step.bottom <= 301 && step.surfaces, `${step.id} ${step.bottom}–${step.top}`);
   // Every step still climbs one riser, whole or in two pieces.
   const tops = [...new Set(steps.map(({ top }) => Math.round(top)))].sort((a, b) => a - b);
   tops.reduce((below, top) => {
