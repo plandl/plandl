@@ -79,7 +79,7 @@ test("an opening onto the stairwell gets a railing and is no way through; a door
 
 test("a void has nothing to take over the steps, and the stair's checks go on as before", () => {
   const voided = plan(2380, { upper: { "void:Well": { x: [0, 1], y: [1, "OverFoot"] } }, cells: { x: [0, 1], y: [0, 1] } });
-  assert.match(errors(resolve(voided))[0], /^ROOM_OVERLAP Well and Stair overlap\. .*open/);
+  assert.match(errors(resolve(voided))[0], /^ROOM_OVERLAP Well and Stair overlap: .*over its steps the floor is open already\. End Well beside the stair\./);
   const stairs = (json) => resolve(json).diagnostics.filter(({ code }) => code.startsWith("STAIR")).map(({ code }) => code);
   assert.deepEqual(stairs(plan(2380)), stairs(plan(undefined, { cells: { x: [0, 1], y: [0, 1] } })));
 });

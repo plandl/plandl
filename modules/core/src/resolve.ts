@@ -42,8 +42,8 @@ import {
 import { cornerFireplace, flueOf } from "./fireplace.js";
 import { applySelection, checkedSelections, defaultSelection, describePicked, hasOptions, normalizeSelection, optionSetup, pickedBeyond, recordSelections } from "./options.js";
 import type { ResolvedSelection } from "./options.js";
-import { givenUp, layOutFlights, stairBeside, takenCells, wallInStair, winderCount } from "./stairs.js";
-import { claimOverStair, claimUnderStair } from "./under-stair.js";
+import { describeFreeFloor, freeFloors, givenUp, layOutFlights, stairBeside, takenCells, wallInStair, winderCount } from "./stairs.js";
+import { claimOverStair, claimUnderStair, keptFloor } from "./under-stair.js";
 import { railedAcross } from "./open-edges.js";
 import { showerGeometry } from "./shower.js";
 import { tableGeometry } from "./table.js";
@@ -199,6 +199,11 @@ function wallPolygon(wall: ResolvedWall): Point[] {
 export function wallPoints(wall: ResolvedWall): Point[] {
   return wallPolygon(wall);
 }
+
+type Bounds = ResolvedRoom["bounds"];
+
+/** Whether two boxes share more than a strip as wide as a wall. */
+const overlapsBox = (a: Bounds, b: Bounds): boolean => Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) > 200 && Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY) > 200;
 
 /** A compass word written for a side: sides are the drawing's, since a plan turns with its building; name the one meant. */
 const COMPASS_SIDES: Readonly<Record<string, WallSide>> = { NORTH: "TOP", SOUTH: "BOTTOM", WEST: "LEFT", EAST: "RIGHT" };
@@ -715,7 +720,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         }
         const stairwell = [spaces[index]!, spaces[other]!].find((space) => space.stair?.part === "TOP");
         const over = stairwell === spaces[index] ? spaces[other]! : spaces[index]!;
-        if (stairwell && over.type === "ROOM" && !over.half && layOutStair(stairwell, [])) {
+        if (stairwell && (over.type === "ROOM" || over.type === "VOID") && !over.half && layOutStair(stairwell, [])) {
           const claim = claimOverStair(stairwell, over, { grid: lines, wall: defaults.innerThickness / 2 });
           if (typeof claim !== "string") stairwell.given = [...stairwell.given ?? [], claim];
           else report(diagnostics, "ROOM_OVERLAP", claim, over.location);
@@ -723,7 +728,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         }
         const half = [spaces[other]!, spaces[index]!].find((space) => space.half);
         const why = stairwell
-          ? ` ${stairwell.name} rises from ${stairwell.stair!.from} through X=${rangeLabel(lines, "X", stairwell.x)} Y=${rangeLabel(lines, "Y", stairwell.y)}, so those cells stay free on ${stairwell.stair!.to}${over.type === "VOID" ? `: the floor is open there already. End ${over.name} beside the stair` : ""}.`
+          ? ` ${stairwell.name} rises from ${stairwell.stair!.from} through X=${rangeLabel(lines, "X", stairwell.x)} Y=${rangeLabel(lines, "Y", stairwell.y)}, so those cells stay free on ${stairwell.stair!.to}.`
           : half
           ? ` ${half.name} is HALF=${half.half} of X=${rangeLabel(lines, "X", half.x)} Y=${rangeLabel(lines, "Y", half.y)}: only a room with HALF=${otherHalf(half.half!)} and the same X and Y may share that rectangle.`
           : "";
@@ -975,6 +980,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   for (const room of spaces) room.area = aggregateArea(room.name);
 
   for (const room of spaces) if (room.stair && !invalidInterior.has(room.name)) layOutStair(room, diagnostics);
+  for (const room of spaces) if (room.given) room.stair!.floor = keptFloor(room, defaults.innerThickness / 2);
 
   const makeWall = (
     a: ResolvedRoom | undefined,
@@ -986,6 +992,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   ): ResolvedWall | null => {
     if (!a && !b) return null;
     if (sameCompound(a, b)) return null;
+    // A void on the floor a stair leaves free and the stairwell beside it are one hole.
+    const well = a?.stair?.part === "TOP" ? a : b?.stair?.part === "TOP" ? b : undefined;
+    if (well && (a?.type === "VOID" || b?.type === "VOID") && stairBeside(well, { start, end }) === "STEPS") return null;
     const rooms = [a?.name, b?.name].filter((name): name is string => name !== undefined);
     const aRoom = indoor(a);
     const bRoom = indoor(b);
@@ -1993,12 +2002,16 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     return stair !== undefined && stairBeside(stair, wall) === "STEPS";
   };
   const noDoorUnderStair = (room: string, stair: string, swapped = false): string => {
-    const flight = spaceByName.get(stair)?.stair;
-    if (flight?.part === "TOP") return `${room} stands over the first steps of ${stair}: behind the wall between them is the drop to the stair, so nobody can go through it. Put the door of ${room} in another of its walls. To leave the stairwell open to ${room}, write an OPENING there instead: a railing stands across it.`;
+    const space = spaceByName.get(stair);
+    const flight = space?.stair;
+    // On the floor inside an L, say, it stands neither under the stair nor over it.
+    const claims = space ? takenCells(space).filter((claim) => descendants(room).some(({ name }) => name === claim.room)) : [];
+    const beside = space && claims.length > 0 && claims.every(({ bounds }) => freeFloors(space).some((box) => overlapsBox(box, bounds))) ? `${room} stands on the floor ${describeFreeFloor(space)} of ${stair}` : undefined;
+    if (flight?.part === "TOP") return `${beside ?? `${room} stands over the first steps of ${stair}`}: behind the wall between them is the drop to the stair, so nobody can go through it. Put the door of ${room} in another of its walls. To leave the stairwell open to ${room}, write an OPENING there instead: a railing stands across it.`;
     const inner = flight && flight.floor > 0 && swapped ? ` To open onto the floor ${flight.shape === "U" ? "in front of its short flight" : `inside the ${flight.shape}`}, name the stair first: BETWEEN=[${stair},${room}] OPENING=OUTWARD.` : "";
-    return `${room} is under ${stair}: the wall between them has the stair's steps behind it, so nobody can go through it. Put the door of ${room} in another of its walls, at the end where the stair is high. To leave the steps open to ${room} instead, write an OPENING there: it takes the wall away, and nobody goes through.${inner}`;
+    return `${beside ?? `${room} is under ${stair}`}: the wall between them has the stair's steps behind it, so nobody can go through it. Put the door of ${room} in another of its walls${beside ? "" : ", at the end where the stair is high"}. To leave the steps open to ${room} instead, write an OPENING there: it takes the wall away, and nobody goes through.${inner}`;
   };
-  const placeBetween = (definition: OpeningDefinition, width: number): { wall: string; offset: number; hinge?: DoorHinge; swing?: DoorSwing } | undefined => {
+  const placeBetween = (definition: OpeningDefinition, width: number, turned = false): { wall: string; offset: number; hinge?: DoorHinge; swing?: DoorSwing } | undefined => {
     const [first, second] = definition.between!;
     for (const name of [first, second]) {
       if (name !== OUTSIDE && !spaceByName.has(name)) {
@@ -2054,7 +2067,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (pieces.length === 0 && !diagonal && underFlight && definition.openingType === "OPENING" && intoRoom.type === "STAIR") {
       // Inside its rectangle a stair has no side to measure along: the opening is measured on the room's.
       const { betweenSide, ...rest } = definition;
-      return placeBetween({ ...rest, between: [into, from], ...(betweenSide ? { betweenSide: oppositeSide(betweenSide) } : {}) }, width);
+      return placeBetween({ ...rest, between: [into, from], ...(betweenSide ? { betweenSide: oppositeSide(betweenSide) } : {}) }, width, true);
     }
     if (definition.betweenSide) {
       const wanted = definition.betweenSide;
@@ -2063,7 +2076,10 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       if (wanted !== "DIAGONAL") diagonal = undefined;
       closed.splice(0, closed.length, ...closed.filter((piece) => piece.side === wanted));
       if (sides.length > 0 && kept.length === 0 && closed.length === 0 && !diagonal) {
-        report(diagnostics, "ROOMS_NOT_ADJACENT", `${into} meets ${from === OUTSIDE ? "the outside" : from} only on its ${sides.join(", ")} side, not ${wanted}.`, definition.location);
+        report(diagnostics, "ROOMS_NOT_ADJACENT", turned
+          // Named the other way round in the plan: the sides are the stair's, across the wall.
+          ? `${from} meets ${into} only on its ${sides.map(oppositeSide).join(", ")} side, not ${oppositeSide(wanted)}.`
+          : `${into} meets ${from === OUTSIDE ? "the outside" : from} only on its ${sides.join(", ")} side, not ${wanted}.`, definition.location);
         return undefined;
       }
       pieces.splice(0, pieces.length, ...kept);

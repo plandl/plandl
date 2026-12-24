@@ -2,7 +2,7 @@ import { HEADROOM_STANDING, HEADROOM_STORE } from "./defaults.js";
 import { lineNames, rangeLabel } from "./gridlines.js";
 import { SLAB_THICKNESS } from "./heights.js";
 import { area as polygonArea, clipConvex, rectangle, subtractConvex } from "./polygons.js";
-import { clearOver, freeFloorUnder, heightOver, stairUnderside, takenCells, undersideAbove, undersideAt } from "./stairs.js";
+import { clearOver, describeFreeFloor, freeFloors, heightOver, stairUnderside, takenCells, undersideAbove, undersideAt, wallInStair } from "./stairs.js";
 import type { StairUnderside } from "./stairs.js";
 import type { Point, ResolvedGrid, ResolvedPlan, ResolvedRoom } from "./types.js";
 
@@ -29,11 +29,11 @@ export function partName(stair: ResolvedRoom, part: StairUnderside): string {
 }
 
 /**
- * The rectangles under a stair with `height` or more over the floor, joined where two make a larger one: also the free
- * floor in front of its short last flight, which has nothing over it.
+ * The rectangles under a stair with `height` or more over the floor, joined where two make a larger one: also the floor
+ * it leaves free, which has nothing over it.
  */
 export function clearUnder(stair: ResolvedRoom, height: number): Box[] {
-  const boxes = stairUnderside(stair).map((part) => undersideAbove(part, height)).concat(freeFloorUnder(stair)).filter((box) => box !== undefined);
+  const boxes = stairUnderside(stair).map((part) => undersideAbove(part, height)).filter((box) => box !== undefined).concat(freeFloors(stair));
   const same = (a: number, b: number): boolean => Math.abs(a - b) < EPSILON;
   for (let first = 0; first < boxes.length; first += 1) {
     const second = boxes.findIndex((b, at) => {
@@ -80,19 +80,18 @@ export function claimUnderStair(
   const y: [number, number] = [Math.max(stair.y[0], room.y[0]), Math.min(stair.y[1], room.y[1])];
   if (fits(x, y)) return { room: room.name, x, y, bounds: { minX: grid.x[x[0]]!, maxX: grid.x[x[1]]!, minY: grid.y[y[0]]!, maxY: grid.y[y[1]]! } };
 
-  // --- what is in the way: the floor inside an L or C, or the lowest part over the room ---
+  // --- what is in the way: the lowest part over the room ---
   const floor = floorOf(x, y);
   const over = parts.map((part) => ({ part, box: shared(floor, part.box) })).filter(({ box }) => box.maxX - box.minX > EPSILON && box.maxY - box.minY > EPSILON);
-  const inner = sizeOf(floor) - over.reduce((sum, { box }) => sum + sizeOf(box), 0) > 1;
   const lowest = over.map(({ part, box }) => ({ part, height: Math.min(...rectangle(box.minX, box.minY, box.maxX, box.maxY).map((point) => undersideAt(part, point))) })).sort((a, b) => a.height - b.height)[0];
   const why = lowest && lowest.height < HEADROOM_STORE - EPSILON
     ? lowest.height < 1 ? `${partName(stair, lowest.part)} comes down to the floor there` : `the underside of ${partName(stair, lowest.part)} is only ${Math.floor(lowest.height)}mm above the floor there`
-    : inner ? `the floor ${stair.stair!.shape === "U" ? "in front of its first flight" : `inside the ${stair.stair!.shape}`} is part of the stair` : "the stair is there";
+    : "the stair is there";
   const lead = `${room.name} and ${stair.name} overlap, and ${why}.`;
   if (free.length === 0) return `${lead} No part of ${stair.name} is ${HEADROOM_STORE}mm high underneath, so no room fits under it: move ${room.name} off its cells.`;
 
   // --- where a room may stand, and what to write ---
-  const where = `A room may take the floor under a stair where the underside is at least ${HEADROOM_STORE}mm up: under ${stair.name}, ${free.map(describeBox).join("; ")}.`;
+  const where = `A room may take the floor under a stair where the underside is at least ${HEADROOM_STORE}mm up${describeFreeFloor(stair) ? ", " : ": "}${describeFreeFloor(stair) ? `and the floor ${describeFreeFloor(stair)}: ` : ""}under ${stair.name}, ${free.map(describeBox).join("; ")}.`;
   return `${lead} ${where} ${placeOn(stair, room, { grid, inset, free, fits, floorOf, name: `Under${stair.name}` })}`;
 }
 
@@ -144,28 +143,39 @@ function placeOn(stair: ResolvedRoom, room: ResolvedRoom, { grid, inset, free, f
 }
 
 /**
- * The cells of a stairwell a room of its storey stands on, over the first steps, or, where the steps come too near its
- * floor, the message that says so: the height left, how far over this stair a room may reach, and what to write.
+ * The cells of a stair's rectangle a room or a void of the storey it rises to takes: over its first steps (a room only,
+ * since a void is open to them anyway), and on the floor the stair leaves free. Where it reaches further, the message
+ * that says so: the height left over the steps, where it may be, and what to write.
  */
-export function claimOverStair(stair: ResolvedRoom, room: ResolvedRoom, { grid, wall }: { grid: Grid; wall: number }): NonNullable<ResolvedRoom["given"]>[number] | string {
-  const free = clearOver(stair, HEADROOM_STANDING, wall);
+export function claimOverStair(stair: ResolvedRoom, space: ResolvedRoom, { grid, wall }: { grid: Grid; wall: number }): NonNullable<ResolvedRoom["given"]>[number] | string {
+  const { bounds } = stair;
+  const room = space.type === "ROOM";
+  const steps = room ? clearOver(stair, HEADROOM_STANDING, wall) : [];
+  const floors = freeFloors(stair);
+  // A line may miss the edge of a flight by half a wall, as under the stair.
+  const free = [...steps, ...floors.map((box) => ({ minX: Math.max(bounds.minX, box.minX - wall), maxX: Math.min(bounds.maxX, box.maxX + wall), minY: Math.max(bounds.minY, box.minY - wall), maxY: Math.min(bounds.maxY, box.maxY + wall) }))];
   const cells = (x: readonly [number, number], y: readonly [number, number]): Box => ({ minX: grid.x[x[0]]!, maxX: grid.x[x[1]]!, minY: grid.y[y[0]]!, maxY: grid.y[y[1]]! });
   const fits = (x: readonly [number, number], y: readonly [number, number]): boolean => {
     const { minX, maxX, minY, maxY } = cells(x, y);
     return free.reduce<Point[][]>((left, box) => left.flatMap((piece) => subtractConvex(piece, rectangle(box.minX, box.minY, box.maxX, box.maxY))), [rectangle(minX, minY, maxX, maxY)])
       .reduce((sum, piece) => sum + polygonArea(piece), 0) <= 1;
   };
-  const x: [number, number] = [Math.max(stair.x[0], room.x[0]), Math.min(stair.x[1], room.x[1])];
-  const y: [number, number] = [Math.max(stair.y[0], room.y[0]), Math.min(stair.y[1], room.y[1])];
-  if (fits(x, y)) return { room: room.name, x, y, bounds: cells(x, y) };
+  const x: [number, number] = [Math.max(stair.x[0], space.x[0]), Math.min(stair.x[1], space.x[1])];
+  const y: [number, number] = [Math.max(stair.y[0], space.y[0]), Math.min(stair.y[1], space.y[1])];
+  if (fits(x, y)) return { room: space.name, x, y, bounds: cells(x, y) };
   const flight = stair.stair!;
+  const inside = describeFreeFloor(stair);
   // The wall at its edge stands over the steps past its grid line.
   const { minX, maxX, minY, maxY } = cells(x, y);
   const left = heightOver(stair, { minX: minX - wall, maxX: maxX + wall, minY: minY - wall, maxY: maxY + wall });
-  const lead = `${room.name} and ${stair.name} overlap: ${stair.name} rises from ${flight.from} there, and ${left > 0 ? `leaves only ${Math.floor(left)}mm over its steps` : "comes up through the floor"}.`;
-  const rule = `A room of ${flight.to} may reach over a stair's first steps only where ${HEADROOM_STANDING}mm or more is left between them and the underside of its floor, ${SLAB_THICKNESS}mm thick`;
-  if (free.length === 0) return `${lead} ${rule}: ${stair.name} has no such step. Move ${room.name} off its cells.`;
-  return `${lead} ${rule}: over ${stair.name}, ${free.map(describeBox).join("; ")}. ${placeOn(stair, room, { grid, inset: () => 0, free, fits, floorOf: cells, name: `Over${stair.name}` })}`;
+  const lead = room
+    ? `${space.name} and ${stair.name} overlap: ${stair.name} rises from ${flight.from} there, and ${left > 0 ? `leaves only ${Math.floor(left)}mm over its steps` : "comes up through the floor"}.`
+    : `${space.name} and ${stair.name} overlap: ${stair.name} rises from ${flight.from} there, and over its steps the floor is open already.`;
+  const over = `over a stair's first steps only where ${HEADROOM_STANDING}mm or more is left between them and the underside of its floor, ${SLAB_THICKNESS}mm thick`;
+  const rule = !room ? inside ? `A void of ${flight.to} may take the floor ${inside}` : undefined
+    : inside ? `A room of ${flight.to} may take the floor ${inside}, and reach ${over}` : `A room of ${flight.to} may reach ${over}`;
+  if (free.length === 0) return room ? `${lead} ${rule}: ${stair.name} has no such step. Move ${space.name} off its cells.` : `${lead} End ${space.name} beside the stair.`;
+  return `${lead} ${rule}: ${room && !inside ? "over" : "in"} ${stair.name}, ${[...steps, ...floors].map(describeBox).join("; ")}. ${placeOn(stair, space, { grid, inset: () => 0, free: [...steps, ...floors], fits, floorOf: cells, name: `${room && !inside ? "Over" : "Beside"}${stair.name}` })}`;
 }
 
 /** A piece of the low ceiling a stair makes over a room: one flight or turn, over the cells the room takes. */
@@ -221,6 +231,25 @@ export function stairFloor(stair: ResolvedRoom): Point[][] {
   return takenCells(stair).reduce<Point[][]>((left, { bounds }) => left.flatMap((piece) => subtractConvex(piece, box(bounds))), [box(stair.bounds)]);
 }
 
+/** The free floor a stair keeps on its storey, mm²: inside an L or C and in front of a short flight, less what others take of it, out to `wall` past their grid lines. */
+export function keptFloor(stair: ResolvedRoom, wall: number): number {
+  const taken = takenCells(stair).map(({ bounds: { minX, maxX, minY, maxY } }) => rectangle(minX - wall, minY - wall, maxX + wall, maxY + wall));
+  return freeFloors(stair, true).flatMap((box) => taken.reduce<Point[][]>((left, cut) => left.flatMap((piece) => subtractConvex(piece, cut)), [rectangle(box.minX, box.minY, box.maxX, box.maxY)]))
+    .reduce((sum, piece) => sum + polygonArea(piece), 0);
+}
+
+/** Whether a wall inside a stair's rectangle stands under a flight or a turn, over a space that takes some of its cells. */
+export function wallUnderFlight(stair: ResolvedRoom, wall: { start: Point; end: Point }): boolean {
+  if (!stair.under || !wallInStair(stair, wall)) return false;
+  const upright = Math.abs(wall.start.x - wall.end.x) <= EPSILON;
+  const [x, y] = [(wall.start.x + wall.end.x) / 2, (wall.start.y + wall.end.y) / 2];
+  return [-1, 1].some((sign) => {
+    const at = upright ? { x: x + sign * 60, y } : { x, y: y + sign * 60 };
+    const holds = ({ minX, maxX, minY, maxY }: Box): boolean => at.x > minX && at.x < maxX && at.y > minY && at.y < maxY;
+    return stair.under!.some(({ bounds }) => holds(bounds)) && stairUnderside(stair).some(({ box }) => holds(box));
+  });
+}
+
 /**
  * Where a room runs on under a stair with no wall between: the stretches of the stair's edge over its floor, on the
  * grid lines. In the drawing nothing stands there; above, the stair is closed off from the room at that edge.
@@ -238,6 +267,16 @@ export function openEdges(plan: Pick<ResolvedPlan, "walls">, stair: ResolvedRoom
       const [low, high] = [wall.start[along], wall.end[along]].sort((a, b) => a - b) as [number, number];
       open = open.flatMap(([from, to]) => ([[from, Math.min(to, low)], [Math.max(from, high), to]] as Array<[number, number]>).filter(([a, b]) => b - a > 1));
     }
+    // Only under a flight: over the floor the stair leaves free nothing ends at its edge.
+    const flights = stairUnderside(stair).map(({ box: part }) => shared(box, part)).filter((part) => sizeOf(part) > 1 && (vertical ? part.minX <= at + EPSILON && part.maxX >= at - EPSILON : part.minY <= at + EPSILON && part.maxY >= at - EPSILON))
+      .map((part): [number, number] => vertical ? [part.minY, part.maxY] : [part.minX, part.maxX]).sort((a, b) => a[0] - b[0]);
+    const joined = flights.reduce<Array<[number, number]>>((runs, [from, to]) => {
+      const last = runs.at(-1);
+      if (last && from <= last[1] + EPSILON) last[1] = Math.max(last[1], to);
+      else runs.push([from, to]);
+      return runs;
+    }, []);
+    open = open.flatMap(([from, to]) => joined.map(([low, high]): [number, number] => [Math.max(from, low), Math.min(to, high)]).filter(([a, b]) => b - a > 1));
     return open.map(([from, to]) => vertical ? { start: { x: at, y: from }, end: { x: at, y: to } } : { start: { x: from, y: at }, end: { x: to, y: at } });
   }));
 }

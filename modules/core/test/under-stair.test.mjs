@@ -89,12 +89,12 @@ test("under a straight stair a room starts where the flight is 900mm up", () => 
   assert.equal(spaceOf(resolved, "Stair").under.length, 1);
 });
 
-test("the floor inside an L is the stair's, and the cells the message offers hold the room", () => {
+test("a room takes the floor inside an L, alone or with what is under the second flight, but not under the first", () => {
   const options = { x: [4000, 6200, 7200], y: [1200, 2200, 5200], stair: { x: [1, 3], y: [1, 3], up: "right", shape: "l", turn: "left" } };
   const make = (x, y) => plan({ "room:Under": { type: "storage", x, y } }, options);
-  assert.match(errors(resolve(make([1, 3], [2, 3])))[0], /the floor inside the L is part of the stair\..*take only "x":\[2,3\],"y":\[2,3\]/);
-  assert.equal(spaceOf(clean(make([2, 3], [2, 3])), "Stair").under.length, 1);
-  assert.equal(spaceOf(clean(make([2, 3], [1, 3])), "Stair").under.length, 1);
+  for (const [x, y] of [[[1, 3], [2, 3]], [[1, 2], [2, 3]], [[2, 3], [2, 3]], [[2, 3], [1, 3]]]) assert.equal(spaceOf(clean(make(x, y)), "Stair").under.length, 1);
+  const [message] = errors(resolve(make([1, 2], [1, 3])));
+  assert.match(message, /its first flight comes down to the floor there\. .*at least 900 ?mm up, and the floor inside the L: .*take only "x":\[1,2\],"y":\[2,3\]/);
 });
 
 test("a door from the stair into the room under it is an error, except from the floor inside an L", () => {
@@ -184,7 +184,7 @@ test("the wall of a room under one flight narrows the flight beside it", () => {
   narrow["plan:House"]["storey:Ground"]["opening:Hall-Stair"].width = 700;
   assert.deepEqual(found(clean(plan({}, options)), "STAIR_TOO_NARROW"), []);
   const [message] = found(clean(narrow), "STAIR_TOO_NARROW");
-  assert.match(message, /^The first flight of Stair is 790 mm wide between its wall and the wall of Under, which is under the flight beside it; a stair needs at least 800 mm\. Make Stair 20 mm wider, or take Under out from under it\.$/);
+  assert.match(message, /^The first flight of Stair is 790 mm wide between its wall and the wall of Under, which stands beside it on the stair's cells; a stair needs at least 800 mm\. Make Stair 20 mm wider, or take Under off the stair\.$/);
 });
 
 test("turned and mirrored, a plan says the same", () => {
