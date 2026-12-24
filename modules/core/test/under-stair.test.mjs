@@ -187,6 +187,13 @@ test("the wall of a room under one flight narrows the flight beside it", () => {
   assert.match(message, /^The first flight of Stair is 790 mm wide between its wall and the wall of Under, which stands beside it on the stair's cells; a stair needs at least 800 mm\. Make Stair 20 mm wider, or take Under off the stair\.$/);
 });
 
+test("a wall further under the second flight takes nothing from the first", () => {
+  const further = under({ type: "storage" }, { x: [4000, 5000, 5780, 8000], foot: "start" });
+  further["plan:House"]["storey:Ground"]["opening:Hall-Stair"].width = 700;
+  further["plan:House"]["storey:Ground"]["door:Hall-Under"].width = 650;
+  assert.deepEqual(found(clean(further), "STAIR_TOO_NARROW"), []);
+});
+
 test("turned and mirrored, a plan says the same", () => {
   const source = JSON.stringify(under({ type: "wc", toilet: { wall: "right", offset: 2300, width: 450 } }, { x: [4000, 5250, 6500, 8000] }));
   const codes = (resolved) => resolved.diagnostics.map(({ code }) => code).sort();

@@ -28,7 +28,7 @@ export const NIGHTSTAND_DEPTH = 400;
  */
 export const FOOT_BENCH_DEPTH = 400;
 export const FOOT_BENCH_INSET = 200;
-export const FOOT_BENCH_SOURCE = "furniture shops sell benches for the foot of a bed 1200-1500mm long, 400-460mm deep and about 450mm high, and advise one 75-90% of the bed's width, within its sides (Chita Living, Homemakers, Houzz). They ask 30-36in (762-914mm) of floor past it for a main way through; PlanDL asks the 600mm it asks at any bed's foot";
+export const FOOT_BENCH_SOURCE = "furniture shops sell benches for the foot of a bed 1200-1500mm long, 400-460mm deep and about 450mm high, and advise one 75-90% of the bed's width, within its sides (Chita Living, Homemakers, Houzz). They ask 30-36in (762-914mm) of floor past it for a main way through; PlanDL asks the 600mm it asks at a double bed's foot";
 /** How long the bench at the foot of a bed WIDTH wide is, mm. */
 export function footBenchWidth(bed: number): number {
   return Math.max(bed - FOOT_BENCH_INSET, bed / 2);
@@ -46,7 +46,7 @@ export const COT_SOURCE = "a cot for a 600 x 1200mm mattress is about 660 x 1240
 /**
  * A BED's head is against a window when the window, in the wall at most BED_HEAD_GAP behind the bed's back, runs more
  * than BED_WINDOW_OVERLAP across its width (less is the frame at its edge), mm. Moved to another wall, a bed asks the
- * room BED_FOOT_ROOM past its foot.
+ * room BED_FOOT_ROOM past its foot, but for a single bed with no bench there.
  */
 export const BED_HEAD_GAP = 300;
 export const BED_WINDOW_OVERLAP = 50;
@@ -55,6 +55,8 @@ export const BED_FOOT_ROOM = 600;
 export const SOFA_RETURNS = Object.freeze({ CORNER: 1700, CHAISE: 1600 });
 /** A WARDROBE shallower than this does not take a coat hanger across, mm. */
 export const WARDROBE_MIN_DEPTH = 600;
+/** The same in a walk-in wardrobe (a STORAGE room), where an open rail needs no doors to clear and shelves are shallower, mm. */
+export const WARDROBE_RAIL_DEPTH = 450;
 
 export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.freeze({
   BED: 2000,
@@ -103,7 +105,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   COT: "1250mm; a cot bed 1450mm, 760mm deep; end-on to its wall WIDTH=700mm DEPTH=1250mm",
   DESK: "1200-1600mm; WIDTH x DEPTH is the desktop, a chair is drawn in front of it, so keep about 600mm clear there; TYPE=VANITY, a make-up desk with its mirror, 800-1200mm wide and 450mm deep",
   CABINET: "any; kitchen base units 600mm each",
-  WALL_CABINET: "any; wall units 300-1000mm each, usually 600mm, in a run over the base units; 300-350mm deep (US wall cabinets 12in, 305mm; IKEA METOD 370mm with doors)",
+  WALL_CABINET: "any; wall units 300-1000mm each, usually 600mm, in a run over the base units; 300-350mm deep",
   SINK: "600-1000mm",
   FRIDGE: "600-700mm",
   OVEN: "600mm",
@@ -115,13 +117,13 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep; CHAIRS lists the sides; SHAPE=ROUND 900-1500mm across, SHAPE=OVAL 1600-2400mm long; TYPE=COFFEE, a low table for a sofa, 900-1400mm wide and 600mm deep",
   ISLAND: "1200-2000mm; with STOOLS, 600mm of WIDTH a stool",
   TOILET: "400-600mm; a wall-hung one and the boxed-in frame that holds it take 690mm too; TYPE=SQUAT a squat pan 400-450mm wide and 530-630mm long (IS 2556 Orissa pans 580 x 440 and 630 x 450mm), drawn about 100mm off its wall",
-  BIDET: "350-370mm; a floor-standing one reaches 550-580mm from its wall, TYPE=WALL_HUNG 530-540mm, or 690mm with the box BOXED=TRUE puts behind it (Duravit, Ideal Standard, Laufen, Roca; Geberit and Grohe frames); usually beside the TOILET",
+  BIDET: "350-370mm; a floor-standing one reaches 550-580mm from its wall, TYPE=WALL_HUNG 530-540mm, or 690mm with the box BOXED=TRUE puts behind it; usually beside the TOILET",
   SHOWER: "800-1000mm; a QUADRANT, PENTAGON or CORNER tray 800x800 to 1000x1000 (DEPTH = WIDTH unless offset), a WALK_IN tray 1200-1700mm",
   BATHTUB: "1500-1800mm; a corner bath (QUADRANT or PENTAGON) 1200-1500mm, as deep as it is wide, or offset about 1500x1000mm with DEPTH written",
   WARDROBE: `1000-2400mm; never less than ${WARDROBE_MIN_DEPTH}mm deep`,
-  HOOKS: "600-1200mm, one hook about every 150mm; a row of coat hooks on a board on the wall, the hooks 1.6m up (guides ask 60-66in, 1.5-1.7m), so DEPTH is only the board and hooks; a SHOE_BENCH or BENCH may stand under them",
+  HOOKS: "600-1200mm, one hook about every 150mm; a row of coat hooks on a board on the wall, the hooks 1.6m up, so DEPTH is only the board and hooks",
   MIRROR: "400-1200mm; over a basin about as wide as the basin, 500-900mm, and 800mm tall; TALL=TRUE a full-length mirror 400-600mm wide and 1700mm tall; 20-30mm deep with its frame",
-  SHOE_BENCH: "600-1200mm, 600mm a person; a seat 450-500mm high over open shoe shelves, 300-400mm deep (IKEA TJUSIG is 1080 x 340mm, 500mm high, for 8 pairs)",
+  SHOE_BENCH: "600-1200mm, 600mm a person; a seat 450-500mm high over open shoe shelves, 300-400mm deep",
   WASHER: "600mm",
   DISHWASHER: "450-600mm",
   LOUNGER: "650-750mm; a sun lounger for a terrace",
@@ -248,7 +250,8 @@ export interface ClearanceRule {
   back?: boolean;
   /**
    * true: both ends. "BED": both ends of a double bed (WIDTH at least DOUBLE_BED_WIDTH), which is used from both sides;
-   * one end of a single bed, the one with more free wall beside it, as a single bed may stand with its side to a wall.
+   * one end of a single bed, the one with more free wall beside it, as a single bed may stand with its side to a wall,
+   * and no front: a wall or a wardrobe may stand at its foot.
    */
   ends?: boolean | "BED";
   /** A COT: only one long side, the front, or end-on to its wall the end with more free floor beside it. */
@@ -282,7 +285,7 @@ export const SQUAT_TOILET = Object.freeze({
   /** The flush cistern on the wall behind it: its bottom and top, mm up, and how far it stands out from the wall. */
   cistern: { bottom: 1500, top: 1850, depth: 160 }
 });
-export const SQUAT_TOILET_SOURCE = "a squat pan (TOILET TYPE=SQUAT) is 400-450mm wide and 530-630mm long: India's IS 2556-3 makes Orissa pans 580 x 440mm and 630 x 450mm, Roca's oriental pans 600 x 450mm. It is set flush in the floor or on a low tiled step, its hooded end toward the wall, with a footrest on each side and a flush cistern or valve high on the wall. Squatting takes knees and elbows out beside the pan and heels past its open end, so the floor is clear 800mm wide from the wall to 500mm in front of it, 1.2m deep in all";
+export const SQUAT_TOILET_SOURCE = "a squat pan (TOILET TYPE=SQUAT) is 400-450mm wide and 530-630mm long: India's IS 2556-3 makes Orissa pans 580 x 440mm and 630 x 450mm, Roca's oriental pans 600 x 450mm. Squatting takes knees and elbows out beside the pan and heels past its open end, so the floor beside it is kept clear too";
 /**
  * BIDET: a ceramic bidet, its tap at the back and its drain in the bowl. The default stands on its own foot against the
  * wall; TYPE=WALL_HUNG hangs on it, and with BOXED=TRUE on a steel frame in front of it, boxed in (`frame`). Both are 350-370mm wide, with the tap hole 60-100mm from the wall, the drain
@@ -340,7 +343,7 @@ export function bidetGeometry(width: number, depth: number): { front: number; bo
     drain: BIDET.drain * out
   };
 }
-export const BIDET_SOURCE = "a bidet (BIDET) is 350-370mm wide, its rim 385-430mm above the floor. A floor-standing one reaches 550-580mm from its wall, some 630mm: Ideal Standard Tesi T350101 360 x 550mm, rim 400mm, its foot 230 x 425mm; Duravit D-Code 272310 370 x 570mm; Roca Laura 355394 355 x 530mm standing 40mm off the wall, rim 385mm. Kohler's Memoirs K-4886 is 387 x 649mm and stands 152mm off its wall: write its DEPTH as 800mm. A wall-hung one (TYPE=WALL_HUNG) reaches 530-540mm out from the finished wall it hangs on, compact ones 480mm, its underside 80-145mm clear of the floor: Duravit 2230150000 360 x 540mm, rim 400mm, 80mm clear; Ideal Standard Tesi T350401 360 x 530mm, 400mm, 100mm clear; Laufen PRO X H830860 360 x 540mm, 430mm, 145mm clear. It is held by bolts in the wall, or with BOXED=TRUE by a steel frame in front of it, boxed in, to line up with a wall-hung toilet beside it. Geberit's Duofix frames for bidets (111.524, 111.545) are 500mm wide, 820 or 1120mm high and 100mm deep, and boards and tiles go over them, so the box is drawn 540mm wide, 150mm deep and 840mm high, and DEPTH is 150 + 540 = 690mm. A wall-hung toilet always has such a box, for its cistern and flush button: Geberit's (111.383) and a 540mm pan take about 690mm, within the 700mm of a TOILET. The user of either kind sits astride, so the room is measured from the centreline: US code asks at least 15in (381mm) from there to any fixture or wall and 21in (533mm) clear in front (IRC P2705.1, R307.1), the NKBA 18in (457mm) and 30in (762mm). PlanDL keeps 400mm each side of the centreline and 600mm in front, between the two, the same activity space as a toilet's. Beside a toilet the two spaces may overlap, as clear spaces may (ICC A117.1 305.3), but neither fixture stands in the other's";
+export const BIDET_SOURCE = "a bidet (BIDET) is 350-370mm wide, its rim 385-430mm above the floor. A floor-standing one reaches 550-580mm from its wall, some 630mm (Ideal Standard Tesi 360 x 550mm, Duravit D-Code 370 x 570mm, Roca Laura 355 x 530mm). A wall-hung one (TYPE=WALL_HUNG) reaches 530-540mm out from the finished wall it hangs on, compact ones 480mm, its underside 80-145mm clear of the floor (Duravit, Ideal Standard, Laufen). It is held by bolts in the wall, or with BOXED=TRUE by a steel frame in front of it, boxed in, to line up with a wall-hung toilet beside it. Geberit's Duofix frames for bidets are 500mm wide, 820 or 1120mm high and 100mm deep, under boards and tiles, so the box is drawn 540mm wide, 150mm deep and 840mm high, and DEPTH is 150 + 540 = 690mm. A wall-hung toilet always has such a box, for its cistern, and takes about 690mm with it. The user of either kind sits astride, so the room is measured from the centreline: US code asks at least 15in (381mm) from there to any fixture or wall and 21in (533mm) clear in front (IRC P2705.1, R307.1), the NKBA 18in (457mm) and 30in (762mm). PlanDL keeps 400mm each side of the centreline and 600mm in front, between the two, the same activity space as a toilet's. Beside a toilet the two spaces may overlap, as clear spaces may (ICC A117.1 305.3), but neither fixture stands in the other's";
 /** Kitchen work aisle in front of counters and appliances: about 1m (NKBA asks 42in, 1070mm, for one cook). */
 export const KITCHEN_CLEARANCE = 1000;
 /**
@@ -385,8 +388,8 @@ export const UNDER_HOOKS: readonly FurnitureType[] = ["SHOE_BENCH", "BENCH"];
  * these.
  */
 export const WALL_HUNG: readonly FurnitureType[] = ["WALL_CABINET", "HOOD", "MIRROR"];
-export const WALL_UNITS_SOURCE = "kitchen wall units are 300-350mm deep (US wall cabinets 12in, 305mm; European units 320-370mm with doors) and hang with their underside 500-600mm above the worktop (NKBA asks at least 15in, 380mm; European makers 500-600mm), here 550mm, so 1450mm above the floor; they are 720mm tall (UK standard units 720mm, IKEA METOD 800mm). A cooker hood is 600-900mm wide, at least as wide as the hob, and hangs 650mm above it (makers ask 650-750mm over a gas hob, 550-650mm over an electric or induction one; NKBA 24-30in, 610-760mm), with its chimney up to the ceiling";
-export const MIRROR_SOURCE = "a bathroom mirror hangs over the basin with its bottom 1.1-1.2m up and its top about 1.9-2m, so it shows the face of a tall adult and a child; it is about as wide as the basin. A full-length mirror is 400-600mm wide and 1.5-1.8m tall, hung 250-350mm off the floor so it shows a standing person head to foot. A mirror is 4-6mm glass on a backing, 20-30mm deep in its frame";
+export const WALL_UNITS_SOURCE = "kitchen wall units are 300-350mm deep (US wall cabinets 12in, 305mm; European units 320-370mm with doors) and hang with their underside 500-600mm above the worktop (NKBA asks at least 15in, 380mm; European makers 500-600mm), here 550mm; they are 720mm tall (UK standard units 720mm, IKEA METOD 800mm). A cooker hood is 600-900mm wide and hangs 650mm above the hob (makers ask 650-750mm over a gas hob, 550-650mm over an electric or induction one; NKBA 24-30in, 610-760mm)";
+export const MIRROR_SOURCE = "a bathroom mirror hangs over the basin with its bottom 1.1-1.2m up and its top about 1.9-2m, so it shows the face of a tall adult and a child. A full-length mirror is 1.5-1.8m tall, hung 250-350mm off the floor, so it shows a standing person head to foot";
 /** HEATER: the safety distance kept free in front of a sauna heater, mm (manuals ask 50-870mm; about 500mm for a usual wall heater). */
 export const HEATER_SAFETY_DISTANCE = 500;
 /** POOL: the clear deck round the water, mm: 4ft, the width US public-pool codes ask (Idaho, Massachusetts, Oklahoma). */
@@ -491,12 +494,32 @@ export const COFFEE_TABLE_GAP = 300;
 export const TABLE_PUSHED_AGAINST = 50;
 /** SHOWER, BATHTUB with a straight front: this much of the front's width kept free is enough to step out, mm. */
 export const STEP_OUT_WIDTH = 700;
+/** A double BED's side: this much of its length kept free is enough to get in and out and make it, mm; the rest may stand beside a wardrobe or a desk. Our judgement, not a published figure. */
+export const DOUBLE_BED_ACCESS_WIDTH = 1200;
+/** On a short double bed, this much at its head is never asked for: a nightstand and the pillow end, mm. */
+export const BED_SIDE_HEAD = 650;
+/** A BED's side to a wall: `check` warns only below this, mm. The UK's Housing Quality Indicators (HQI v4) ask 400mm beside a bed to make it; Approved Document M 750mm in an accessible home. */
+export const BED_SIDE_WALL_MIN = 450;
+/** A DESK: this much of its width kept free in front is enough for the one chair, mm. HQI: 700mm to sit and work at a desk. */
+export const DESK_ACCESS_WIDTH = 700;
+/** A LOUNGER is got onto from one long side with this much of its length free, mm. Our judgement, not a published figure. */
+export const LOUNGER_ACCESS_WIDTH = 1000;
 /** A single BED's side, and a COT's: this much of its length kept free is enough to get in and out, mm; a desk may stand beside the rest. Our judgement, not a published figure. */
 export const BED_ACCESS_WIDTH = 800;
 /** A sauna BENCH: this much of its length kept free in front is enough to get on and off it, one person's width on a bench, mm; the heater may stand before the rest. Our judgement, not a published figure. */
 export const BENCH_ACCESS_WIDTH = 600;
 /** A TABLE's side with chairs: with this much behind it people still edge past a seated diner, mm (NKBA: at least 36in, 914mm, to edge past and 44in to walk past). `check` recommends the whole clearance and warns below this. */
 export const SEATED_PASS_MIN = 900;
+/** The same with a wall behind it, where nobody has to walk past: room to push the chair back and sit down, mm (HQI v4: 700mm; NKBA: 32in, 813mm). Kitchen units keep it to a table's chairs as well, which are pushed in while someone cooks. */
+export const CHAIR_PULL_OUT = 750;
+/** A coffee table no bigger than this each way is a side table, which stands right beside its seat, mm. */
+export const SIDE_TABLE_MAX = 600;
+/** A TV_STAND at the foot of a bed keeps a walkway to it, not the viewing zone of a seat, mm: the screen is watched from the pillows. */
+export const TV_BED_CLEARANCE = 600;
+/** CABINET outside a kitchen, living or dining room: to stand and open it, mm; KITCHEN_CLEARANCE is a work aisle. HQI v4 asks 700mm in front of storage. */
+export const STORAGE_CLEARANCE = 700;
+/** The rooms where a CABINET is a kitchen's or stands in one with it, and keeps KITCHEN_CLEARANCE. */
+export const WORKTOP_ROOMS: readonly RoomType[] = ["KITCHEN", "LIVING", "DINING"];
 /** What pokes into a piece's clearance no wider than `width` and no nearer than `gap` is walked round, mm: a chair's corner at the end of a run of cabinets, a thin post behind a table. Our judgement, not a published figure. */
 export const CLEARANCE_CORNER = Object.freeze({ width: 300, gap: 700 });
 /** TABLE SHAPE=OVAL written without DEPTH: how deep the oval is, mm. A ROUND table's DEPTH is its WIDTH. */
@@ -541,10 +564,10 @@ export const SQUAT_TOILET_CLEARANCE: Readonly<ClearanceRule> = Object.freeze({
 });
 
 export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>> = Object.freeze({
-  BED: { depth: 600, front: true, ends: "BED", reason: "at the foot and on both sides of a double bed (WIDTH 1300mm or more), to walk round it and make it; a single bed needs only its freer side, so the other may stand against a wall, and 800mm of that side is enough" },
+  BED: { depth: 600, front: true, ends: "BED", reason: "at the foot and on both sides of a double bed (WIDTH 1300mm or more), to walk round it and make it; a single bed only along its freer side, 800mm of it" },
   COT: { depth: 600, front: true, longSide: true, reason: "along one long side, to lift the child out, and 800mm of it is enough; none for a cot with a long side right against a bed's side" },
   DESK: { depth: 900, front: true, reason: "in front, to pull out the chair and stand up" },
-  CABINET: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front: the kitchen work aisle" },
+  CABINET: { depth: KITCHEN_CLEARANCE, front: true, reason: `in front: the kitchen work aisle; ${STORAGE_CLEARANCE}mm outside a KITCHEN, LIVING or DINING room` },
   WALL_CABINET: { depth: 0, front: false, reason: "none: it hangs on the wall over the worktop, and the base units under it keep the work aisle" },
   SINK: { depth: KITCHEN_CLEARANCE, front: true, reason: `in front: the kitchen work aisle; ${BASIN_CLEARANCE}mm for a basin in a BATHROOM, WC or UTILITY room` },
   FRIDGE: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and the work aisle" },
@@ -556,17 +579,19 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   TV_STAND: { depth: TV_VIEWING_CLEARANCE, front: true, reason: "in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2-3m from the screen; a coffee table (TABLE TYPE=COFFEE) may stand there" },
   TABLE: { depth: 1100, front: true, back: true, ends: true, walkway: 700, reason: "on every side of the top that has chairs: 750mm to pull a chair out and sit, and room to walk behind it (NKBA asks 44in, about 1100mm, to pass a seated diner); 700mm on a side without chairs, a walkway past it, unless a wall is nearer than that (CHAIRS=[FRONT,START,END] for a table against its wall) or the side is pushed against another piece; round a ROUND or OVAL top, a ring just as deep" },
   ISLAND: { depth: KITCHEN_CLEARANCE, front: true, back: true, reason: "on both long sides: the work aisles; 1100mm on the side with STOOLS, to sit and walk past behind the sitters (NKBA asks 44in)" },
-  TOILET: { depth: 600, front: true, minWidth: 800, reason: `in front, at least 800mm wide, centred: the activity space; TYPE=SQUAT ${SQUAT_TOILET_CLEARANCE.depth}mm in front, and the 800mm runs back beside the pan to the wall, to squat with knees and elbows out` },
-  BIDET: { depth: 600, front: true, minWidth: 800, beside: true, reason: "in front and beside it, 800mm wide, centred, from the wall to 600mm in front: room to sit astride it, facing its tap or away (US code asks 15in, 381mm, from its centreline to any fixture or wall and 21in, 533mm, in front; the NKBA 18in and 30in)" },
-  SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off: 700mm of its width free is enough; a shaped enclosure (QUADRANT, PENTAGON, CORNER, WALK_IN) keeps a smaller space in front of its entry instead" },
-  BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off: 700mm of its length free is enough; a corner bath (QUADRANT, PENTAGON) a 700x700mm square in front of the middle of its front, turned to face it, or 700mm free straight out from its front or its open end" },
-  WARDROBE: { depth: 900, front: true, reason: "in front, for the open doors and to stand at them" },
+  // The IRC (P2705.1) asks 15in, 381mm, from a toilet's centreline to each side: 762mm in all.
+  TOILET: { depth: 600, front: true, minWidth: 760, reason: `in front, at least 760mm wide, centred: the activity space; TYPE=SQUAT ${SQUAT_TOILET_CLEARANCE.depth}mm in front, and 800mm wide, which runs back beside the pan to the wall, to squat with knees and elbows out` },
+  BIDET: { depth: 600, front: true, minWidth: 800, beside: true, reason: "in front and beside it, 800mm wide, centred, from the wall to 600mm in front: room to sit astride it, facing its tap or away" },
+  SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off: 700mm of its width free, or of an open end, is enough; a shaped enclosure (QUADRANT, PENTAGON, CORNER, WALK_IN) keeps a smaller space in front of its entry instead" },
+  BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off: 700mm of its length free, or of an open end, is enough; a corner bath (QUADRANT, PENTAGON) a 700x700mm square in front of the middle of its front, turned to face it, or 700mm free straight out from its front or its open end" },
+  // HQI v4 asks 700 x 1100mm to dress and 700mm before storage; makers advise 900-1000mm for hinged doors.
+  WARDROBE: { depth: 700, front: true, reason: "in front, to stand at it and dress; plan 900mm before hinged doors" },
   MIRROR: { depth: 0, front: false, reason: "none: it hangs flat on the wall and takes no floor, so it hangs over a SINK (basin), a CABINET or a DESK, whose floor in front serves it" },
   HOOKS: { depth: HOOKS_CLEARANCE, front: true, reason: "in front: coats hang about 300mm out from the wall, and you stand in front of them to take one; a SHOE_BENCH or BENCH may stand under the hooks, on the same wall, and in this clearance" },
   SHOE_BENCH: { depth: 600, front: true, reason: "in front, for legs and to bend down to your shoes" },
   WASHER: { depth: 900, front: true, reason: "in front, for the open door and to load it" },
   DISHWASHER: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and to load it" },
-  LOUNGER: { depth: 600, front: false, ends: true, reason: "beside it on both sides, to get on and off" },
+  LOUNGER: { depth: 600, front: false, ends: true, reason: "beside it, to get on and off: 1000mm of one long side is enough" },
   CAR: { depth: 700, front: false, back: true, ends: true, reason: "beside both long sides where the doors open, to get in and out, and across its nose, between it and its wall, to walk round it; nothing behind its tail, where it drives in" },
   BENCH: { depth: 600, front: true, reason: "in front, for legs and to stand up; in front of a sauna bench's lowest tier, to sit there with your feet down and to step up" },
   HEATER: { depth: HEATER_SAFETY_DISTANCE, front: true, reason: "in front: the heater's safety distance, kept free of benches and anything else that burns; heaters ask 50-870mm, so write CLEARANCE= from your heater's manual" },
@@ -591,7 +616,7 @@ export function clearanceRule(item: { type: FurnitureType; toiletType?: ToiletTy
  * is tight. The heater keeps a safety distance in front, free of the benches, as its manual gives: 50-870mm depending on
  * the model, about 500mm for a usual 6-9kW wall heater.
  */
-export const SAUNA_SOURCE = "a sauna seats one person per 600mm of BENCH. Its benches step down from the wall in two tiers, often three: an upper bench 500-600mm deep (Harvia; 600-900mm to lie on), its top about 1-1.1m up with the ceiling 1.1-1.2m above it (Harvia: at most 1.2m), and a lower bench 400-500mm deep (guides allow 14in, about 350mm, where space is tight) about 410-460mm below it, where bathers on the upper one put their feet and from which they climb up; a third tier is a footstep. The HEATER keeps its safety distance free in front, as its manual gives: 50-870mm depending on the model, 500mm here; write CLEARANCE= for your heater. The smallest home saunas, for two, are about 1.2 x 1.5m";
+export const SAUNA_SOURCE = "a sauna seats one person per 600mm of BENCH. Its benches step down from the wall in two tiers, often three: an upper bench 500-600mm deep (Harvia; 600-900mm to lie on), its top about 1-1.1m up with the ceiling 1.1-1.2m above it (Harvia: at most 1.2m), and a lower bench 400-500mm deep (guides allow 14in, about 350mm, where space is tight) about 410-460mm below it. The HEATER's safety distance is 50-870mm depending on the model, 500mm here. The smallest home saunas, for two, are about 1.2 x 1.5m";
 
 /** BENCH TIERS: at most this many tiers of benches, an upper bench, a lower bench and a footstep. */
 export const MAX_BENCH_TIERS = 3;
@@ -760,7 +785,7 @@ export interface ShowerShapeRule {
  * BS 6465-2 gives a shower a 900 x 700mm activity space and lets it be moved off the appliance's centre line and turned
  * to suit the entry; 700mm is the usual clear depth in front of a shower door in UK practice, 600mm the least.
  */
-export const SHOWER_SHAPE_SOURCE = "BS 6465-2 gives a shower a 900 x 700mm activity space and lets it be moved off the centre line and turned to suit the entry; 700mm is the usual clear depth in front of a shower door, 600mm the least. A corner shower is entered through one door across the corner, about 700mm wide with its frame, so it keeps a 700 x 700mm square in front of that door, turned to face it. A walk-in is entered through the gap beside its screen, so it keeps 700mm in front of that opening, as wide as it";
+export const SHOWER_SHAPE_SOURCE = "BS 6465-2 gives a shower a 900 x 700mm activity space and lets it be moved off the centre line and turned to suit the entry; 700mm is the usual clear depth in front of a shower door, 600mm the least";
 
 /**
  * The shower enclosures besides the plain front-entry tray, with the activity space in front of each one's entry.
@@ -768,16 +793,22 @@ export const SHOWER_SHAPE_SOURCE = "BS 6465-2 gives a shower a 900 x 700mm activ
  * that corner only; WALK_IN is entered at one end, beside its screen.
  */
 export const SHOWER_SHAPE_RULES: Readonly<Record<ShowerShape, ShowerShapeRule>> = Object.freeze({
-  QUADRANT: { sizes: "800x800, 900x900, 1000x1000; offset 1000x800, 1200x800, 1200x900", width: 700, depth: 700, reason: "a square in front of the curved door, turned to face it (BS 6465-2 activity space, moved to the entry)" },
-  PENTAGON: { sizes: "800x800, 900x900, 1000x1000; offset 1200x900", width: 700, depth: 700, reason: "a square in front of the diagonal door, turned to face it (BS 6465-2 activity space, moved to the entry)" },
-  CORNER: { sizes: "760x760, 800x800, 900x900, 1000x1000", width: 700, depth: 700, reason: "a square in front of the outer corner, where the two sliding doors meet, turned to face it (BS 6465-2 activity space, moved to the entry)" },
-  WALK_IN: { sizes: "1200x800, 1400x900, 1600x900, 1700x800", width: WALK_IN_ENTRY, depth: 700, reason: "in front of the open entry beside the screen, exactly as wide as it: a third of the tray's WIDTH, never under 500mm (BS 6465-2's shower activity space, moved to the entry)" }
+  QUADRANT: { sizes: "800x800, 900x900, 1000x1000; offset 1000x800, 1200x800, 1200x900", width: 700, depth: 700, reason: "a square in front of the curved door, turned to face it" },
+  PENTAGON: { sizes: "800x800, 900x900, 1000x1000; offset 1200x900", width: 700, depth: 700, reason: "a square in front of the diagonal door, turned to face it" },
+  CORNER: { sizes: "760x760, 800x800, 900x900, 1000x1000", width: 700, depth: 700, reason: "a square in front of the outer corner, where the two sliding doors meet, turned to face it" },
+  WALK_IN: { sizes: "1200x800, 1400x900, 1600x900, 1700x800", width: WALK_IN_ENTRY, depth: 700, reason: "in front of the open entry beside the screen, exactly as wide as it: a third of the tray's WIDTH, never under 500mm" }
 });
 
 /** A WARDROBE end this close to a wall, but not against it, leaves a gap too narrow to use; check warns below it, mm. */
 export const WARDROBE_WALL_GAP = 150;
 /** A door or doorless opening keeps a clear landing this deep on both sides, as wide as the opening, or for a hinged door as its leaf, mm. */
 export const PASSAGE_CLEARANCE = 800;
+/** A door's or opening's landing: a way this wide straight through it is enough, mm; a piece may stand in the rest. */
+export const PASSAGE_LANE = 600;
+/** A leaf standing open into a hall leaves at least this much of it to walk past, mm (Russia's SP 55 asks halls 850mm wide; Approved Document M 750mm past an obstruction). */
+export const HALL_PASS_MIN = 850;
+/** The floor before a stair's first step that no door leaf sweeps, across its whole flight, mm (UK Approved Document K). */
+export const STAIR_FOOT_CLEAR = 400;
 /**
  * DOOR: the frame (jamb) on each side of the opening, along the wall, mm. A DOOR's WIDTH is the structural opening
  * in the wall, between the jambs' outer edges, so the leaf is WIDTH - 2 x DOOR_FRAME: an 826mm leaf, the usual
@@ -795,7 +826,7 @@ export const POCKET_MIN_WALL = 100;
 export const PIPED_FURNITURE: readonly FurnitureType[] = ["SINK", "TOILET", "BIDET", "SHOWER", "BATHTUB"];
 /** What hangs its weight on screws into the wall: more than the thin skin over a POCKET door's slot holds. */
 export const SCREWED_FURNITURE: readonly FurnitureType[] = ["WALL_CABINET", "HOOD", "HOOKS"];
-export const POCKET_WALL_SOURCE = "a pocket leaves only a thin skin of board on each side of the leaf. Supply pipes, drains and vents cannot pass through it, and long screws for shelves and cabinets would reach the leaf; its split studs hold a towel bar, not a fixture that carries weight (Bob Vila, inspectandtest.net). Some makers sell reinforced frames that take wall units (Eclisse Ewoluto). A mirror is light and can be glued, so it may hang there";
+export const POCKET_WALL_SOURCE = "a pocket leaves only a thin skin of board on each side of the leaf. Pipes and vents cannot pass through it, and long screws would reach the leaf; its split studs hold a towel bar, not a fixture that carries weight (Bob Vila, inspectandtest.net). A mirror is light and can be glued";
 /** A hinged leaf standing open this close in front of another doorway leaves no room to walk round it, mm. */
 export const LEAF_BEFORE_DOORWAY = 600;
 /**
@@ -810,7 +841,7 @@ export const DOOR_CORNER_GAP = 500;
  * deep: deeper ones need a much heavier floor, or posts.
  */
 export const BALCONY_CANTILEVER = 1500;
-export const SLIDING_DOOR_SOURCE = "a leaf that slides is as wide as the opening, so it covers the clear width and laps 50mm past it on each side (makers of wall-hung sliding doors ask 2in, 50mm, a side), and open it needs as much free wall beside the opening as it is wide: a track twice the door's width, or for a pair half the width on each side. A pocket takes the same wall, cut open for the whole leaf: Eclisse's pocket kits finish a wall 100-125mm thick for leaves up to about 1.0-1.3m wide, 150mm for larger ones. In a wall that carries load the lintel has to span the opening and the pocket, about twice the door, which is an engineer's job";
+export const SLIDING_DOOR_SOURCE = "a leaf that slides is as wide as the opening, so it covers the clear width and laps 50mm past it on each side (makers of wall-hung sliding doors ask 2in, 50mm, a side). A pocket takes the same wall, cut open for the whole leaf: Eclisse's pocket kits finish a wall 100-125mm thick for leaves up to about 1.0-1.3m wide, 150mm for larger ones. In a wall that carries load the lintel has to span the opening and the pocket, about twice the door, which is an engineer's job";
 
 /** The jamb on each side of a door WIDTH wide, mm: DOOR_FRAME, or less in an opening too narrow for it. */
 export function doorFrame(width: number): number {

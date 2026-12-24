@@ -11,7 +11,7 @@ import { jsonValue, SIDES } from "./keys.js";
 const VALUE = String.raw`(?:\.\.\.|\[[^\]]*\]|\([^)]*\)|"[^"]*"|[+-]?\d+(?:\.\d+)?[a-z]*(?![A-Za-z0-9_])|[A-Za-z0-9_]+)`;
 const RUN = new RegExp(String.raw`\b(?:([A-Z][A-Z_]*) )?((?:[A-Z][A-Z0-9_]*=${VALUE})(?: [A-Z][A-Z0-9_]*=${VALUE})*)`, "g");
 // The values of "type" and the like that a message names alone: a HIP roof, SLIDING, an OVAL table.
-const TYPE_WORDS = ["HIP", "GABLE", "SHED", "FLAT", "HINGED", "SLIDING", "POCKET", "SECTIONAL", "ROLLER", "TILT", "COFFEE", "VANITY", "SEATED", "SQUAT", "SOLID", "OPEN", "DECIDUOUS", "CONIFER", "BIRCH", "FRUIT", "PALM", "EVERGREEN", "FLOWERING", "LEAFY", "UPRIGHT", "GARDEN", "ROUND", "OVAL"];
+const TYPE_WORDS = ["HIP", "GABLE", "SHED", "FLAT", "HINGED", "SLIDING", "POCKET", "SECTIONAL", "ROLLER", "TILT", "COFFEE", "VANITY", "SEATED", "SQUAT", "SOLID", "OPEN", "DECIDUOUS", "CONIFER", "BIRCH", "FRUIT", "PALM", "EVERGREEN", "FLOWERING", "LEAFY", "UPRIGHT", "GARDEN", "ROUND", "OVAL", "GLASS", "SLATS"];
 const WORDS = new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...TYPE_WORDS]);
 /** The kinds a plan has one of, keyed by their word alone: "grid", not "grid:…". */
 const SINGLE = new Set(["grid", "default", "version"]);

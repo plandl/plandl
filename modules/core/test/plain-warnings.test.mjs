@@ -67,11 +67,11 @@ test("a single bed is got into from whichever side is free, along 800mm of it", 
 
 test("a narrow thing 700mm or more away is walked round: 300mm wide is not a warning, 350mm is", () => {
   const wardrobe = (width, gap) => found(room("BEDROOM", 5, 4,
-    "WARDROBE WALL=Room_TOP OFFSET=0mm WIDTH=2.4m DEPTH=700mm",
+    "WARDROBE WALL=Room_TOP OFFSET=0mm WIDTH=2.4m DEPTH=700mm CLEARANCE=900mm",
     `CABINET WALL=Room_TOP OFFSET=1m PADDING=${700 + gap}mm WIDTH=${width}mm DEPTH=600mm CLEARANCE=0`), "CLEARANCE_BLOCKED");
   assert.deepEqual(wardrobe(300, 700), []);
   assert.equal(wardrobe(350, 700).length, 1);
-  assert.match(wardrobe(300, 650)[0], /^The cabinet in Room is 650mm from the front of the wardrobe\. Keep 900mm free there to open its doors\. Move the cabinet: PADDING=1600mm or OFFSET=2400mm\. Or move the wardrobe: OFFSET=1300mm\.$/);
+  assert.match(wardrobe(300, 650)[0], /^The cabinet in Room is 650mm from the front of the wardrobe\. Keep 900mm free there to open it and dress\. Move the cabinet: PADDING=1600mm or OFFSET=2400mm\. Or move the wardrobe: OFFSET=1300mm\.$/);
 });
 
 // --- past a corner ---
@@ -114,16 +114,20 @@ test("past a corner, a wall and a column are measured the same way", () => {
 
 // --- behind the chairs of a table ---
 
-test("900mm behind a table's chairs is enough to edge past; less is told how far to move", () => {
+test("750mm from a table's chairs to a wall is enough to pull one out, 900mm to a piece people edge past; less is told how far to move", () => {
   const table = (padding, deep = 4) => found(room("DINING", 5, deep, `TABLE WALL=Room_TOP OFFSET=1.5m PADDING=${padding}mm WIDTH=1.6m DEPTH=900mm CHAIRS=[FRONT,BACK]`), ...CLEAR);
   // The room is 3.9m deep inside.
   assert.deepEqual(table(2100), []);
-  assert.deepEqual(table(2200).length, 1);
-  const [message] = table(2200);
-  assert.match(message, /^The table in Room is 800mm from the wall in front of it\. Keep 1100mm free there to pull out a chair and walk past behind it \(900mm is the least\)\. Move it 300mm away from that wall: PADDING=1900mm\./);
+  assert.deepEqual(table(2250), []);
+  assert.deepEqual(table(2300).length, 1);
+  const [message] = table(2300);
+  assert.match(message, /^The table in Room is 700mm from the wall in front of it\. Keep 1100mm free there to pull out a chair and walk past behind it \(750mm is the least to a wall\)\. Move it 400mm away from that wall: PADDING=1900mm\./);
   assert.deepEqual(table(1900), []);
+  const before = (gap) => found(room("DINING", 5, 5, "TABLE WALL=Room_TOP OFFSET=1.5m PADDING=1.2m WIDTH=1.6m DEPTH=900mm CHAIRS=[FRONT,BACK]", `CABINET WALL=Room_TOP OFFSET=1.5m PADDING=${2100 + gap}mm WIDTH=1.6m DEPTH=400mm CLEARANCE=0`), ...CLEAR);
+  assert.deepEqual(before(900), []);
+  assert.match(before(850)[0], /\(900mm is the least\)/);
   // No room to move it: only the seats are left to change.
-  const [tight] = table(900, 2.7);
+  const [tight] = table(900, 2.6);
   assert.doesNotMatch(tight, /Move it/);
   assert.match(tight, /If nobody sits on that side, write CHAIRS=\[BACK\]/);
 });
@@ -149,8 +153,8 @@ test("a warning names things in words: the room once, a label with its NAME, and
   const beds = (label = "") => room("BEDROOM", 5, 4, "WARDROBE WALL=Room_BOTTOM OFFSET=0mm WIDTH=2m", "CABINET WALL=Room_BOTTOM OFFSET=0mm PADDING=900mm WIDTH=1m DEPTH=500mm CLEARANCE=0", "CABINET WALL=Room_BOTTOM OFFSET=1m PADDING=900mm WIDTH=1m DEPTH=500mm CLEARANCE=0")
     .replace("NAME=Room", `NAME=Room${label}`);
   assert.deepEqual(found(beds(), "CLEARANCE_BLOCKED"), [
-    "The cabinet in Room (line 5) is 200mm from the front of the wardrobe. Keep 900mm free there to open its doors. Move the cabinet (line 5): PADDING=1600mm or OFFSET=2000mm. Or move the wardrobe: OFFSET=1000mm.",
-    "The cabinet in Room (line 6) is 200mm from the front of the wardrobe. Keep 900mm free there to open its doors. Move the cabinet (line 6): PADDING=1600mm or OFFSET=2000mm. Or move the wardrobe: OFFSET=2000mm."
+    "The cabinet in Room (line 5) is 200mm from the front of the wardrobe. Keep 700mm free there to open it and dress. Move the cabinet (line 5): PADDING=1400mm or OFFSET=2000mm. Or move the wardrobe: OFFSET=1000mm.",
+    "The cabinet in Room (line 6) is 200mm from the front of the wardrobe. Keep 700mm free there to open it and dress. Move the cabinet (line 6): PADDING=1400mm or OFFSET=2000mm. Or move the wardrobe: OFFSET=2000mm."
   ]);
   assert.match(found(beds(' LABEL="Main bedroom"'), "CLEARANCE_BLOCKED")[0], /^The cabinet in Main bedroom \(Room\) \(line 5\) is/);
   // Nothing a reader has to look up: no keyword, wall name or overlap area before the fix.

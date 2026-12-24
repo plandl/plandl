@@ -226,13 +226,13 @@ test("it goes in a wet room, is never needed, and is not the toilet a WC needs",
   assert.ok(warnings(bathroom("BIDET WALL=Hall_LEFT OFFSET=500mm WIDTH=360mm TYPE=WALL_HUNG")).some(([code]) => code === "MISPLACED_FIXTURE"));
 });
 
-test("it takes its floor: no door swings into it, nothing overlaps it, and it may go under a window but not a tall one", () => {
+test("it takes its floor: no door swings into it, nothing overlaps it, and it may go under any window", () => {
   const codes = (...lines) => warnings(bathroom(...lines)).map(([code]) => code);
   for (const [line, type] of [[BIDET, ""], [HUNG, " TYPE=WALL_HUNG"], [BOXED, " TYPE=WALL_HUNG BOXED=TRUE"]]) {
     assert.ok(codes(`BIDET WALL=Bath_BOTTOM OFFSET=2.3m WIDTH=360mm${type}`).includes("FURNITURE_IN_DOOR_SWING"));
     assert.ok(codes(line, "TOILET WALL=Bath_TOP OFFSET=1.7m WIDTH=500mm").includes("FURNITURE_OVERLAP"));
     assert.deepEqual(codes(line, "WINDOW WALL=Bath_TOP OFFSET=1.4m WIDTH=600mm"), []);
-    assert.ok(codes(line, "WINDOW WALL=Bath_TOP OFFSET=1.4m WIDTH=600mm TALL=TRUE").includes("CLEARANCE_BLOCKED"));
+    assert.deepEqual(codes(line, "WINDOW WALL=Bath_TOP OFFSET=1.4m WIDTH=600mm TALL=TRUE"), []);
   }
 });
 
