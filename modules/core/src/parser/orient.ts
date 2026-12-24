@@ -1,10 +1,12 @@
 import { allSpaces } from "../storeys.js";
 import { formatString, maskQuoted, splitComment } from "../names.js";
-import { planFor, selectionsValid } from "../options.js";
+import { isPicked, optionSetup, pickOption, planFor, selectionsFor, selectionsValid } from "../options.js";
 import { resolvePlan } from "../resolve.js";
 import { findLine, lineLabel } from "../gridlines.js";
 import { OUTSIDE } from "../types.js";
-import type { Definition, GridLineRef, HalfCorner, ResolvedPlan, Scalar, WallName, WallSide } from "../types.js";
+import type { Definition, GridLineRef, HalfCorner, PlanDocument, Point, ResolvedPlan, Scalar, WallName, WallSide } from "../types.js";
+import { writingsOnWall } from "./orient-walls.js";
+import type { TurnedPair, TurnGeometry, Writing } from "./orient-walls.js";
 import { parseLines } from "./parser.js";
 
 // Turns a plan to suit its site by rewriting its source, so the wall named _TOP is always the one drawn at the top.
@@ -12,6 +14,10 @@ import { parseLines } from "./parser.js";
 // grid index, wall side, OFFSET, AT, START/END and hinge is rewritten; INFER facts are dropped, since they no longer
 // hold. A GRIDLINE keeps its NAME, and every line that refers to it keeps referring to it, but it is written from line
 // 0 on its new axis, without FROM. Comments are kept as written. A plan with errors is returned unchanged.
+//
+// An OFFSET counts a wall's stretches, which a compound space's wall may have several of, and options may change them.
+// So the turned plan is resolved, each piece is measured on its walls (orient-walls.ts), and a line whose piece would
+// stand elsewhere is written again.
 
 type Step = "MIRROR" | "TURN";
 
@@ -74,6 +80,15 @@ function orientGrid(grid: GridState, steps: Step[]): GridState {
     }
   }
   return { x, y, ...(names ? { names } : {}) };
+}
+
+/** Where a point of the plan is after the steps, as orientGrid moves the lines it stands between. */
+function orientPoint(grid: GridState, steps: Step[]): (point: Point) => Point {
+  const widths = steps.map((_, at) => {
+    const { x, names } = orientGrid(grid, steps.slice(0, at));
+    return x.filter((_, index) => names?.x[index] === undefined).at(-1)!;
+  });
+  return (point) => steps.reduce(({ x, y }, step, at) => (step === "MIRROR" ? { x: widths[at]! - x, y } : { x: y, y: widths[at]! - x }), point);
 }
 
 /** Grid-index ranges after the steps; counts are the number of grid lines on each axis, minus one. */
@@ -161,9 +176,22 @@ class Line {
     for (const field of this.fields) field[0] = rename(field[0]);
   }
 
+  copy(): Line {
+    const copy = new Line(this.keyword);
+    copy.replace(this);
+    return copy;
+  }
+
   /** Takes the keyword's fields from another line: a line written anew. */
   replace(other: Line): void {
-    this.fields.splice(0, this.fields.length, ...other.fields);
+    this.fields.splice(0, this.fields.length, ...other.fields.map(([key, value]): [string, string] => [key, value]));
+  }
+
+  remove(...keys: string[]): void {
+    for (const key of keys) {
+      const at = this.fields.findIndex(([name]) => name === key);
+      if (at >= 0) this.fields.splice(at, 1);
+    }
   }
 
   set(key: string, value: string): void {
@@ -177,10 +205,63 @@ class Line {
   }
 }
 
+/** A line's OFFSET in millimetres; undefined for a line without one. */
+function offsetOf(line: Line): number | undefined {
+  const [, value, unit] = /^([\d.]+)(mm|cm|m)?$/.exec(line.get("OFFSET") ?? "") ?? [];
+  return value === undefined ? undefined : Number(value) * (unit === "m" ? 1000 : unit === "cm" ? 10 : 1);
+}
+
 function wallLength(plan: ResolvedPlan, room: string, side: WallName, storey: string | undefined): number | undefined {
   const space = allSpaces(plan).find((candidate) => candidate.name === room && candidate.storey === storey && candidate.wallLengths)
     ?? allSpaces(plan).find((candidate) => candidate.name === room && candidate.wallLengths);
   return space?.wallLengths?.[side];
+}
+
+/** Ends named by NIGHTSTANDS, a sofa's CORNER or CHAISE, a shaped SHOWER (QUADRANT, PENTAGON, CORNER, WALK_IN) or a
+ * corner BATHTUB, a POOL's STEPS and a table's CHAIRS, each now the other one. */
+function swapEnds(line: Line): void {
+  for (const key of ["NIGHTSTANDS", "CORNER", "CHAISE", "QUADRANT", "PENTAGON", "WALK_IN", "STEPS"]) {
+    const end = line.get(key);
+    if (end && OTHER_END[end]) line.set(key, OTHER_END[end]!);
+  }
+  const chairs = line.get("CHAIRS");
+  if (chairs) line.set("CHAIRS", chairs.replace(/\b(START|END)\b/g, (end) => OTHER_END[end]!));
+}
+
+/** A line of the turned plan written so that its piece stands where it should. */
+function writeOnWall(line: Line, { room, side, offset, padding, turn, swapEnds: swapped }: Writing): void {
+  // A door BETWEEN two spaces that the compiler would now find another wall for is written on its own.
+  line.remove("BETWEEN", "SIDE", "AT");
+  line.set("WALL", formatString(`${room}_${side}`));
+  line.set("OFFSET", mm(offset));
+  if (padding !== undefined) line.set("PADDING", mm(padding));
+  if (turn) {
+    const rotate = (Number(line.get("ROTATE") ?? 0) + turn) % 360;
+    if (rotate === 0) line.remove("ROTATE");
+    else line.set("ROTATE", String(rotate));
+  }
+  if (swapped) swapEnds(line);
+}
+
+/** The plan and the plan turned, for each selection of options either is checked in, and with each checkbox that starts picked cleared. */
+function selectionPairs(document: PlanDocument, plan: ResolvedPlan, turned: string): TurnedPair[] {
+  const parsed = parseLines(turned);
+  const after = selectionsFor(resolvePlan(parsed.document, parsed.diagnostics), parsed.document);
+  const pairs = selectionsFor(plan, document).flatMap((selection, index): TurnedPair[] => {
+    const same = after[index];
+    return same ? [{ before: selection.plan, after: same.plan, has: (definition) => isPicked(definition, selection.picked) }] : [];
+  });
+  const setup = optionSetup(document);
+  const first = setup.groups.flatMap((group) => group.defaults);
+  for (const option of setup.groups.flatMap((group) => (group.pick === "ANY" ? group.defaults : []))) {
+    const picked = pickOption(setup, first, option, false);
+    pairs.push({
+      before: resolvePlan(document, [], { selection: picked }),
+      after: resolvePlan(parsed.document, parsed.diagnostics, { selection: picked }),
+      has: (definition) => isPicked(definition, picked)
+    });
+  }
+  return pairs;
 }
 
 function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: Step[], counts: [number, number], mirror: boolean): boolean {
@@ -279,16 +360,7 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       line.set("OFFSET", mm(flip ? total - item.offset - item.width : item.offset));
       // A mirror turns every angle the other way; a quarter turn of the plan carries a turned piece with it.
       if (mirror && item.rotate) line.set("ROTATE", String(360 - item.rotate));
-      if (flip) {
-        // Ends named by NIGHTSTANDS, a sofa's CORNER or CHAISE, a shaped SHOWER (QUADRANT, PENTAGON, CORNER, WALK_IN)
-        // or a corner BATHTUB, and a POOL's STEPS.
-        for (const key of ["NIGHTSTANDS", "CORNER", "CHAISE", "QUADRANT", "PENTAGON", "WALK_IN", "STEPS"]) {
-          const end = line.get(key);
-          if (end && OTHER_END[end]) line.set(key, OTHER_END[end]!);
-        }
-        const chairs = line.get("CHAIRS");
-        if (chairs) line.set("CHAIRS", chairs.replace(/\b(START|END)\b/g, (end) => OTHER_END[end]!));
-      }
+      if (flip) swapEnds(line);
       return true;
     }
     case "steps":
@@ -367,8 +439,9 @@ function orient(source: string, quarterTurns: number, mirror: boolean): string |
   const plan = resolvePlan(parsed.document, parsed.diagnostics);
   if (!plan.grid || plan.diagnostics.some((diagnostic) => diagnostic.severity === "error") || !selectionsValid(plan)) return undefined;
   const counts: [number, number] = [plan.grid.x.length - 1, plan.grid.y.length - 1];
-  const lines = source.replace(/^﻿/, "").split(/\r?\n/);
+  const lines = source.replace(/^\uFEFF/, "").split(/\r?\n/);
   const drop = new Set<number>();
+  const written = new Map<Definition, { index: number; line: Line; text(): string }>();
   for (const definition of parsed.document.definitions) {
     const index = definition.location.line - 1;
     // Generated counterparts (lines that start with INFER) are recomputed from the turned plan.
@@ -381,7 +454,52 @@ function orient(source: string, quarterTurns: number, mirror: boolean): string |
     // A line of an option is turned with a selection that picks it.
     if (!rewrite(definition, line, planFor(plan, definition), steps, counts, mirror)) return undefined;
     const indent = /^\s*/.exec(content)?.[0] ?? "";
-    lines[index] = `${indent}${line.toString()}${comment ? ` ${comment.trim()}` : ""}`;
+    written.set(definition, { index, line, text: () => `${indent}${line.toString()}${comment ? ` ${comment.trim()}` : ""}` });
   }
-  return lines.filter((_, index) => !drop.has(index)).join("\n");
+  const write = (): string[] => {
+    for (const { index, text } of written.values()) lines[index] = text();
+    return lines.map((line, index) => (drop.has(index) ? "" : line));
+  };
+  // Measured on the turned plan's own walls, line for line the same.
+  const pairs = selectionPairs(parsed.document, plan, write().join("\n"));
+  const geometry: TurnGeometry = {
+    point: orientPoint(plan.grid, steps),
+    side: (side) => mapSide(side, steps),
+    reverses: (side) => reverses(side, steps),
+    rotate: (degrees) => (mirror ? (360 - degrees) % 360 : degrees)
+  };
+  const asFound = new Set<Definition>();
+  // A door BETWEEN two spaces without SIDE is on the longest wall they share, which an option may make another: it is
+  // left to the compiler there too, when that finds it where it should be with every selection.
+  for (const [definition, { line }] of written) {
+    if (definition.kind !== "opening" || !definition.between || definition.betweenSide) continue;
+    const sides = pairs.flatMap(({ before, has }) => (has(definition) ? before.openings.filter((opening) => !opening.inferred && opening.location.line === definition.location.line).map(({ side }) => side) : []));
+    if (new Set(sides).size < 2) continue;
+    const asTurned = line.copy();
+    const found = (["START", "CENTER", "END"] as const).some((at) => {
+      line.replace(asTurned.copy());
+      line.remove("SIDE", ...(definition.hinge || at === "CENTER" ? [] : ["HINGE"]));
+      line.set("AT", at);
+      return writingsOnWall(definition, undefined, selectionPairs(parsed.document, plan, write().join("\n")), geometry).length === 0;
+    });
+    if (found) asFound.add(definition);
+    else line.replace(asTurned);
+  }
+  let moved = [...written].flatMap(([definition, { index, line }]) => {
+    if (asFound.has(definition)) return [];
+    const ways = writingsOnWall(definition, offsetOf(line), pairs, geometry);
+    return ways.length > 0 ? [{ at: index + 1, line, asTurned: line.copy(), ways, way: 0 }] : [];
+  });
+  // The compiler may refuse a way to write a piece that stands where it should, as off its wall across a corner of the
+  // building: then the next is tried, and the best kept when it refuses them all.
+  while (moved.length > 0) {
+    for (const { line, asTurned, ways, way } of moved) {
+      line.replace(asTurned.copy());
+      writeOnWall(line, ways[way] ?? ways[0]!);
+    }
+    const { document, diagnostics } = parseLines(write().join("\n"));
+    const refused = new Set(resolvePlan(document, diagnostics).diagnostics.flatMap(({ severity, location }) => (severity === "error" && location ? [location.line] : [])));
+    moved = moved.filter(({ at, ways, way }) => refused.has(at) && way < ways.length).map((one) => ({ ...one, way: one.way + 1 }));
+  }
+  return write().filter((_, index) => !drop.has(index)).join("\n");
 }

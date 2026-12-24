@@ -46,6 +46,8 @@ import { applySelection, checkedSelections, defaultSelection, describePicked, ha
 import type { ResolvedSelection } from "./options.js";
 import { acrossWall, stackedCells, stackProblem, wallFrom, wallRooms } from "./stacked-stairs.js";
 import { describeFreeFloor, freeFloors, givenUp, layOutFlights, openingReaches, stairBeside, takenCells, wallInStair, winderCount } from "./stairs.js";
+import { placeOnWall, recordStretches, runOnFromWall } from "./stretches.js";
+import type { WallStretch } from "./stretches.js";
 import { claimOverStair, claimUnderStair, keptFloor } from "./under-stair.js";
 import { railedAcross } from "./open-edges.js";
 import { showerGeometry } from "./shower.js";
@@ -443,11 +445,7 @@ export function openingHostWalls(plan: ResolvedPlan, opening: ResolvedOpening): 
   }).map((wall) => wallFrom(wall, own));
 }
 
-interface WallSegment {
-  start: number;
-  end: number;
-  fixed: number;
-  centerFixed: number;
+interface WallSegment extends WallStretch {
   room: ResolvedRoom;
   availableDepth: number;
 }
@@ -1611,33 +1609,6 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     return true;
   };
 
-  const placeOnWall = (segments: WallSegment[], offset: number, width: number): { segment: WallSegment; localOffset: number } | undefined => {
-    let cursor = 0;
-    for (const segment of segments) {
-      const segmentLength = segment.end - segment.start;
-      if (offset >= cursor - EPSILON && offset + width <= cursor + segmentLength + EPSILON) {
-        return { segment, localOffset: offset - cursor };
-      }
-      cursor += segmentLength;
-    }
-    return undefined;
-  };
-
-  // A piece too long for the stretch its OFFSET falls on, in a wall broken into stretches (a compound space's
-  // wall, stepping where one member meets the next), runs on past that stretch's end, across the gap; whether
-  // it then stands on the floor is for the caller to check.
-  const runOnFromWall = (segments: WallSegment[], offset: number): { segment: WallSegment; localOffset: number } | undefined => {
-    let cursor = 0;
-    for (const [index, segment] of segments.entries()) {
-      const segmentLength = segment.end - segment.start;
-      if (index + 1 < segments.length && offset >= cursor - EPSILON && offset < cursor + segmentLength - EPSILON) {
-        return { segment, localOffset: offset - cursor };
-      }
-      cursor += segmentLength;
-    }
-    return undefined;
-  };
-
   /** The floor of a compound space as convex pieces that do not overlap. */
   const floorPieces = (compound: string): Point[][] => [
     ...compoundFloor(compound).map(({ minX, minY, maxX, maxY }) => [{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }]),
@@ -1857,15 +1828,17 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         : [segment.start + placed.localOffset, segment.start + placed.localOffset + before + width + after];
       const horizontal = side === "BOTTOM" || side === "TOP";
       const inward = side === "BOTTOM" || side === "LEFT" ? 1 : -1;
-      const rectFor = (alongStart: number, alongEnd: number, deep: number) => {
-        const into = [segment.fixed, segment.fixed + inward * deep].sort((a, b) => a - b);
+      const rectFor = (alongStart: number, alongEnd: number, deep: number, from = 0) => {
+        const into = [segment.fixed + inward * from, segment.fixed + inward * deep].sort((a, b) => a - b);
         return horizontal
           ? { minX: alongStart, maxX: alongEnd, minY: into[0]!, maxY: into[1]! }
           : { minX: into[0]!, maxX: into[1]!, minY: alongStart, maxY: alongEnd };
       };
       const floor = compoundFloor(segment.room.compound);
       const triangles = spaces.filter((space) => space.half && space.compound === segment.room.compound).map((space) => halfFloor(space).floor);
-      if (!covers(floor, rectFor(along[0]!, along[1]!, reach), triangles)) {
+      // One that stands off its wall and runs on past it, where the wall steps out behind it, needs only its own floor.
+      const steppedOver = !fitted && padding > 0 && covers(floor, rectFor(along[0]!, along[1]!, reach, padding), triangles);
+      if (!steppedOver && !covers(floor, rectFor(along[0]!, along[1]!, reach), triangles)) {
         // Say how much floor there is, so the fix is a number: the deepest the piece may reach from its wall, or
         // how far it runs on past the end of the floor along the wall.
         const edges = (axisX: boolean) => floor.flatMap((cell) => (axisX ? [cell.minX, cell.maxX] : [cell.minY, cell.maxY]));
@@ -2695,9 +2668,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   // What OFFSET runs along on each side of each space: its usable wall pieces laid end to end.
   for (const space of spaces) {
     const lengths: Partial<Record<WallName, number>> = {};
+    const own = (side: WallSide): WallSegment[] => segmentsFor(descendants(space.name), side);
+    const stretches = { TOP: own("TOP"), BOTTOM: own("BOTTOM"), LEFT: own("LEFT"), RIGHT: own("RIGHT") };
     for (const side of ["TOP", "BOTTOM", "LEFT", "RIGHT"] as const) {
-      lengths[side] = segmentsFor(descendants(space.name), side).reduce((sum, segment) => sum + segment.end - segment.start, 0);
+      lengths[side] = stretches[side].reduce((sum, segment) => sum + segment.end - segment.start, 0);
     }
+    recordStretches(space, stretches);
     const diagonals = descendants(space.name).filter((member) => member.half).map(diagonalFace).filter((found) => found !== undefined);
     if (diagonals.length === 1) lengths.DIAGONAL = diagonals[0]!.length;
     space.wallLengths = lengths;
