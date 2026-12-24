@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  CHAIR_SEAT_HEIGHT,
   FURNITURE_DEPTHS,
   FURNITURE_HEIGHTS,
   PLANDL_CORE,
@@ -93,7 +94,7 @@ test("a BENCH in a SAUNA has two tiers, 1050mm deep; TIERS=1 and TIERS=3 change 
   assert.equal(three.tiers, 3);
   assert.equal(three.depth, 1450);
   const one = bench(sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m TIERS=1"));
-  assert.equal(one.tiers, undefined);
+  assert.equal(one.tiers, 1);
   assert.equal(one.depth, FURNITURE_DEPTHS.BENCH);
   // DEPTH, written, covers every tier.
   assert.equal(bench(sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m DEPTH=1.2m")).depth, 1200);
@@ -124,7 +125,7 @@ test("the upper bench takes what the lower tiers leave; tiers step down from the
   assert.deepEqual(benchTierLayout(1050, 2), [{ d0: 0, d1: 600, top: 1000 }, { d0: 600, d1: 1050, top: 550 }]);
   assert.deepEqual(benchTierLayout(1450, 3).map((tier) => tier.top), [1150, 700, 250]);
   assert.equal(SAUNA_UPPER_BENCH[2] - SAUNA_TIER_RISE, 550);
-  assert.deepEqual(benchTierLayout(600, 1), [{ d0: 0, d1: 600, top: FURNITURE_HEIGHTS.BENCH }]);
+  assert.deepEqual(benchTierLayout(600, 1), [{ d0: 0, d1: 600, top: 900 }]);
   // A shallower bench keeps 500mm for the upper tier, and the lower ones give way down to 350mm.
   assert.deepEqual(benchTierDepths(950, 2), [500, 450]);
   assert.deepEqual(benchTierDepths(900, 2), [500, 400]);
@@ -138,7 +139,10 @@ test("the upper bench takes what the lower tiers leave; tiers step down from the
   assert.ok(Math.abs(shallow[0] + shallow[1] - 600) < 1e-9 && shallow.every((depth) => depth > 200));
   assert.equal(furnitureHeight({ type: "BENCH", tiers: 2 }), 1000);
   assert.equal(furnitureHeight({ type: "BENCH", tiers: 3 }), 1150);
-  assert.equal(furnitureHeight({ type: "BENCH" }), FURNITURE_HEIGHTS.BENCH);
+  assert.equal(furnitureHeight({ type: "BENCH", tiers: 1 }), 900);
+  // An ordinary bench, in a hall or on a terrace, is as high as a chair's seat.
+  assert.equal(furnitureHeight({ type: "BENCH" }), 450);
+  assert.equal(FURNITURE_HEIGHTS.BENCH, CHAIR_SEAT_HEIGHT);
 });
 
 test("a sauna with a two-tier bench and its heater beside it passes", () => {
@@ -250,6 +254,38 @@ test("2D and 3D: a bench outside a sauna, or TIERS=1 in one, draws as a single b
   assert.equal(shapes(single), shapes(hall));
   const scene = buildScene(resolve(outside()));
   for (const line of [7, 8]) assert.equal(scene.solids.find((solid) => solid.id === `furniture@${line}`).top, FURNITURE_HEIGHTS.BENCH);
+});
+
+/** The parts of the bench on `line` that stand on the floor or hang under its seat, and its slats. */
+function benchParts(source, line) {
+  const solid = buildScene(resolve(source)).solids.find((candidate) => candidate.id === `furniture@${line}`);
+  const seat = Math.max(...solid.parts.map((part) => part.top));
+  const size = (part, axis) => Math.max(...part.footprint.map((point) => point[axis])) - Math.min(...part.footprint.map((point) => point[axis]));
+  return { top: solid.top, seat, slats: solid.parts.filter((part) => part.top === seat), under: solid.parts.filter((part) => part.top < seat), size };
+}
+
+test("3D: an ordinary bench is a 450mm seat on open legs; a sauna's single bench is 900mm up with a closed front", () => {
+  const hall = benchParts(outside(), 7);
+  assert.equal(hall.top, 450);
+  assert.equal(hall.seat, 450);
+  assert.equal(hall.slats.length, 5);
+  // Four legs down to the floor, and what else is under the seat stays right under it: nothing closes the front.
+  const legs = hall.under.filter((part) => part.bottom === 0);
+  assert.equal(legs.length, 4);
+  for (const leg of legs) assert.ok(hall.size(leg, "x") <= 60 && hall.size(leg, "y") <= 60);
+  assert.ok(hall.under.filter((part) => part.bottom > 0).every((part) => part.bottom >= 300));
+  // A long bench has more legs under its middle.
+  const long = benchParts(outside("BENCH WALL=Hall_TOP OFFSET=100mm WIDTH=2.6m"), 7);
+  assert.equal(long.under.filter((part) => part.bottom === 0).length, 6);
+  const single = benchParts(sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m TIERS=1"), 9);
+  assert.equal(single.top, 900);
+  assert.equal(single.seat, 900);
+  assert.ok(single.under.filter((part) => single.size(part, "x") > 1900 || single.size(part, "y") > 1900).length >= 6);
+});
+
+test("a sauna's single bench too close to a wall is not told about its tiers", () => {
+  const [[, message]] = warnings(sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m TIERS=1", { deep: "1.1m", heater: CORNER_HEATER }), "CLEARANCE_INTO_WALL");
+  assert.doesNotMatch(message, /tiers/i);
 });
 
 test("3D: the tiers stand at their heights, with backrest boards on the wall over the upper bench", () => {
