@@ -8,9 +8,10 @@
       "label":"Ground floor",
       "height":3000,
       "terrace:Porch":{
-        "note":"Steps along the whole front, so the railing has only the two short sides left. The columns carry the balcony.",
+        "note":"Steps along the whole front and a wall up to the balcony on the left, so the railing has only the right side left. The columns carry the balcony.",
         "x":[1,2],
         "y":[0,1],
+        "partition":{"wall":"left","offset":0,"width":1725},
         "steps":{"wall":"bottom"},
         "railing":{}
       },
@@ -43,10 +44,11 @@
         "table":{"wall":"bottom","offset":900,"padding":1000,"width":1600}
       },
       "terrace:Deck":{
-        "note":"A slatted screen towards the neighbour, a parapet with steps through it, and glass to the right.",
+        "note":"A slatted screen towards the neighbour, a parapet with steps through it, and glass to the right. A wall out from the house keeps the wind off the table.",
         "x":[0,2],
         "y":[4,5],
         "steps":{"wall":"top","offset":2200,"width":2400,"treads":3},
+        "partition":{"wall":"bottom","offset":4500,"depth":1500},
         "railing:1":{"wall":"left","type":"slats"},
         "railing:2":{"wall":"top","type":"solid"},
         "railing:3":{"wall":"right","type":"glass"},

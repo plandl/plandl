@@ -21,4 +21,4 @@ Switch to **3D** to see light pass through the glass, between the slats and over
 
 `plandl check` treats each of them as a wall: furniture may touch one but not overlap it, and none may stand in the floor a door, a window or a piece needs. It also warns when a partition leaves no way 600 mm wide between two parts of its room. A wall that closes a room off belongs on a grid line instead, between two rooms, as in [grid and rooms](../grid-and-rooms/).
 
-The [language reference](../../docs/language/#partitions) has the rules.
+The [language reference](../../docs/language/#partitions) has the rules. On a terrace a `partition` is a [wall outside](../../docs/language/#walls-on-a-terrace); the [porch and deck](../steps-and-railings/) example has two.
