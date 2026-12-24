@@ -284,6 +284,15 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       }
       return true;
     }
+    case "partition": {
+      const partition = plan.partitions?.find(atLine);
+      if (!partition) return false;
+      const total = wallLength(plan, partition.room, partition.side, partition.storey);
+      if (total === undefined) return false;
+      line.set("WALL", formatString(`${partition.room}_${mapSide(partition.side, steps)}`));
+      line.set("OFFSET", mm(reverses(partition.side, steps) ? total - partition.offset - partition.width : partition.offset));
+      return true;
+    }
     case "shaft": {
       const shaft = plan.shafts?.find(atLine);
       if (!shaft) return false;

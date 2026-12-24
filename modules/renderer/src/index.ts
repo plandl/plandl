@@ -1,5 +1,5 @@
-import { allSpaces, railingOutlines, area as polygonArea, glassSpans, lineLabel, offsetRingsWithSources, openEdges, rampGround, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairFloor, stairReaches, storeyPlan, WALL_HUNG, wallInStair, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
-import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedPlotEdge, ResolvedRamp, ResolvedRoom, ResolvedShaft, ResolvedWall, Units } from "@plandl/core/internal";
+import { allSpaces, railingOutlines, area as polygonArea, glassSpans, lineLabel, offsetRingsWithSources, openEdges, rampGround, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, partitionSlats, LOW_PARTITION, runsOut, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairFloor, stairReaches, storeyPlan, WALL_HUNG, wallInStair, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
+import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPartition, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedPlotEdge, ResolvedRamp, ResolvedRoom, ResolvedShaft, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import { AREA_SIZE, DIMENSION_SIZE, labelBox, labelObstacles, NAME_SIZE, placeLabel, textWidth } from "./labels.js";
 import type { Frame } from "./frame.js";
@@ -48,6 +48,24 @@ function shaftSymbol(shaft: ResolvedShaft, frame: Frame): string {
   parts.push(polygon(shaft.footprint, frame, 'fill="none" stroke="#2d3748" stroke-width="24"'));
   parts.push(polygon(shaft.flue, frame, `fill="${shaft.type === "CHIMNEY" ? "#4a5568" : "white"}" stroke="#2d3748" stroke-width="16"`));
   return `<g data-shaft="${shaft.type}">${parts.join("")}</g>`;
+}
+
+/**
+ * A partition: a solid one filled as the inner walls are, a low one in outline, since the plan is cut above it, a glass
+ * one a line as a window's glass is, and a slatted one its slats.
+ */
+function partitionSymbol(partition: ResolvedPartition, frame: Frame): string {
+  const drawn = (): string => {
+    if (partition.type === "SLATS") return partitionSlats(partition).map((slat) => polygon(slat, frame, 'fill="#4a5568" stroke="none"')).join("");
+    if (partition.type === "GLASS") {
+      const [a, b, c, d] = partition.footprint as [Point, Point, Point, Point];
+      const middle = (from: Point, to: Point): Point => ({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
+      const [start, end] = runsOut(partition) ? [middle(a, b), middle(c, d)] : [middle(a, d), middle(b, c)];
+      return line(start, end, frame, `stroke="#3182ce" stroke-width="${format(Math.max(24, Math.min(partition.width, partition.depth)))}"`);
+    }
+    return polygon(partition.footprint, frame, (partition.height ?? Infinity) <= LOW_PARTITION ? 'fill="white" stroke="#4a5568" stroke-width="16"' : 'fill="#4a5568" stroke="none"');
+  };
+  return `<g data-partition="${partition.type ?? "SOLID"}">${drawn()}</g>`;
 }
 
 function polygon(points: Point[], frame: Frame, attributes: string): string {
@@ -1112,6 +1130,7 @@ function planPoints(plan: ResolvedPlan, joins: Point[][]): Point[] {
     ...joins.flat(),
     ...(plan.columns ?? []).flatMap((column) => column.outline),
     ...(plan.shafts ?? []).flatMap((shaft) => shaft.footprint),
+    ...(plan.partitions ?? []).flatMap((partition) => partition.footprint),
     ...plan.furniture.flatMap((furniture) => furniture.footprint),
     ...plan.openings.flatMap(openingGap),
     ...plan.openings.flatMap((opening) => [...opening.well?.outline ?? [], ...wellWalls(opening).flat()]),
@@ -1415,6 +1434,7 @@ function drawPart(
   for (const column of plan.columns ?? []) output.push(polygon(column.outline, frame, 'fill="#2d3748" stroke="none"'));
   // Chimneys and vent channels on every storey they rise through: a hatched block over the wall, with its flue.
   for (const shaft of plan.shafts ?? []) output.push(shaftSymbol(shaft, frame));
+  for (const partition of plan.partitions ?? []) if (partition.type !== "GLASS") output.push(partitionSymbol(partition, frame));
   // Stairs go over the openings, so the walking line can start in the doorway it is entered from.
   for (const room of spaces) {
     if (room.stair) output.push(stairSymbol(plan, room, inset, frame, fullArea));
@@ -1428,6 +1448,8 @@ function drawPart(
   for (const furniture of [...plan.furniture].sort((a, b) => overhead(a) - overhead(b))) {
     output.push(renderFurniture(furniture, frame, plan));
   }
+  // A sheet of glass is thinner than the outline of the shower beside it, so it is drawn over it.
+  for (const partition of plan.partitions ?? []) if (partition.type === "GLASS") output.push(partitionSymbol(partition, frame));
   if (options.grid) output.push(plan.plot ? plotDimensions(plan.plot, frame, planBounds, gridStyle, options.units ?? "metric") : gridOverlay(plan, frame, planBounds, gridStyle, options.units ?? "metric"));
 
   const walls = options.labels === false ? [] : [...plan.walls.filter((wall) => wall.type !== "TERRACE").map(wallPoints), ...joins];

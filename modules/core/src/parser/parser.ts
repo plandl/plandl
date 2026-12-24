@@ -1,10 +1,10 @@
 import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
-import { BATH_SHAPES, BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, POTTED_PLANT_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES } from "../types.js";
+import { BATH_SHAPES, BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, PARTITION_TYPES, POTTED_PLANT_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES } from "../types.js";
 import { FIXED_FURNITURE, MAX_BENCH_TIERS, ROUND_PLANTS, TERRACE_ROOF_TYPE } from "../defaults.js";
 import { COFFEE_TABLE_HEIGHT, FURNITURE_HEIGHTS } from "../heights.js";
 import { cannotTurn } from "../turn.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
-import type { BeyondType, Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureFace, GridLineRef, GroupDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PlanDocument, EmbeddedPlan, PlanRotation, PlantType, PointValue, RoofType, RoomType, Scalar, SocketType, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
+import type { BeyondType, Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureFace, GridLineRef, GroupDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PartitionType, PlanDocument, EmbeddedPlan, PlanRotation, PlantType, PointValue, RoofType, RoomType, Scalar, SocketType, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
 import { TERRACE_TYPES } from "../types.js";
 import type { TerraceType } from "../types.js";
 
@@ -24,7 +24,7 @@ const FURNITURE_FIELDS = ["WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH", "CLEARA
 const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "SLIDE", "CONNECTS", "SWINGS_INTO"];
 
 /** The lines of a building plan, which starts with GRID. */
-const BUILDING_COMMANDS = ["VERSION", "GRID", "GRIDLINE", "GROUP", "STOREY", "ROOF", "ROOM", "TERRACE", "STAIR", "VOID", "DEFAULT", "BEARING", "COLUMN", "CHIMNEY", "VENT", "WINDOW", "OPENING", "DOOR", ...FURNITURE_TYPES.filter((type) => type !== "POOL")];
+const BUILDING_COMMANDS = ["VERSION", "GRID", "GRIDLINE", "GROUP", "STOREY", "ROOF", "ROOM", "TERRACE", "STAIR", "VOID", "DEFAULT", "BEARING", "COLUMN", "CHIMNEY", "VENT", "PARTITION", "WINDOW", "OPENING", "DOOR", ...FURNITURE_TYPES.filter((type) => type !== "POOL")];
 /** The lines of a plot spec, which starts with PLOT. */
 export const PLOT_COMMANDS = ["PLOT", "FENCE", "GATE", "BUILDING", "CARPORT", "POOL", "PATH", "TREE", "BUSH", "FLOWERS", "BARBECUE", "LOUNGER", "TABLE", "BENCH", "GROUP"];
 /** The garden furniture a plot spec places: plants, and furniture made for outdoors. */
@@ -127,6 +127,19 @@ const FURNITURE_NAMES: Readonly<Record<string, string>> = {
   FLUE: "CHIMNEY", STACK: "CHIMNEY", CHIMNEY_STACK: "CHIMNEY", VENTILATION: "VENT", VENT_CHANNEL: "VENT", VENTILATION_CHANNEL: "VENT", VENT_SHAFT: "VENT", DUCT: "VENT", SHAFT: "VENT",
   VANITY: "DESK TYPE=VANITY", VANITY_DESK: "DESK TYPE=VANITY", VANITY_TABLE: "DESK TYPE=VANITY", DRESSING_TABLE: "DESK TYPE=VANITY", MAKEUP_TABLE: "DESK TYPE=VANITY", MAKEUP_DESK: "DESK TYPE=VANITY"
 };
+/** What people call a wall inside a room, and the PARTITION each is written as. */
+export const PARTITION_NAMES: Readonly<Record<string, string>> = {
+  WALL: "PARTITION", PARTITION_WALL: "PARTITION", STUB_WALL: "PARTITION", NIB_WALL: "PARTITION", NIB: "PARTITION", WING_WALL: "PARTITION", INNER_WALL: "PARTITION", FREE_WALL: "PARTITION", FREESTANDING_WALL: "PARTITION", DIVIDER: "PARTITION", ROOM_DIVIDER: "PARTITION", HEADBOARD_WALL: "PARTITION", TV_WALL: "PARTITION", FEATURE_WALL: "PARTITION",
+  GLASS: "PARTITION TYPE=GLASS", GLASS_WALL: "PARTITION TYPE=GLASS", GLASS_PARTITION: "PARTITION TYPE=GLASS", GLASS_SCREEN: "PARTITION TYPE=GLASS", SHOWER_SCREEN: "PARTITION TYPE=GLASS", SHOWER_GLASS: "PARTITION TYPE=GLASS", SHOWER_PANEL: "PARTITION TYPE=GLASS",
+  SCREEN: "PARTITION TYPE=SLATS", SLATS: "PARTITION TYPE=SLATS", SLAT_WALL: "PARTITION TYPE=SLATS", SLATTED_SCREEN: "PARTITION TYPE=SLATS", SLATTED_WALL: "PARTITION TYPE=SLATS", BATTENS: "PARTITION TYPE=SLATS",
+  HALF_WALL: "PARTITION HEIGHT=1100mm", LOW_WALL: "PARTITION HEIGHT=1100mm", PONY_WALL: "PARTITION HEIGHT=1100mm", KNEE_WALL: "PARTITION HEIGHT=1100mm", HALF_HEIGHT_WALL: "PARTITION HEIGHT=1100mm", PARAPET: "PARTITION HEIGHT=1100mm"
+};
+/** What people call the kinds of partition, and the TYPE each is written as; none for a solid one. */
+const PARTITION_TYPE_NAMES: Readonly<Record<string, string>> = {
+  GLAZED: "GLASS", GLAZING: "GLASS", GLASS_BLOCK: "GLASS", GLASS_BLOCKS: "GLASS", TRANSPARENT: "GLASS",
+  SLATTED: "SLATS", SLAT: "SLATS", BATTEN: "SLATS", BATTENS: "SLATS", LOUVRE: "SLATS", LOUVRES: "SLATS", LOUVERS: "SLATS", SCREEN: "SLATS", WOOD: "SLATS",
+  SOLID: "", WALL: "", FULL: "", STUD: "", DRYWALL: "", BRICK: "", STANDARD: "", LOW: "", HALF: ""
+};
 const article = (word: string): string => `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
 
 /** A plan's hash, its plandl.com id: base58 (no 0, O, I or l) of a SHA-256, so at most 44 characters. */
@@ -145,6 +158,7 @@ function squareFields(command: string): { explicit: string[]; inferred: string[]
   if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
   if (command === "CHIMNEY" || command === "VENT") return { explicit: ["WALL", "OFFSET", "WIDTH", "DEPTH"], inferred: [] };
+  if (command === "PARTITION") return { explicit: ["WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH", "TYPE", "HEIGHT"], inferred: ["WIDTH", "DEPTH"] };
   if (command === "FIREPLACE") return { explicit: [...FURNITURE_FIELDS, "CORNER", "TYPE"], inferred: ["DEPTH"] };
   if (command === "COLUMN") return { explicit: ["X", "Y", "WIDTH", "DEPTH", "SHAPE"], inferred: ["WIDTH", "DEPTH"] };
   if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "TALL", "CURTAINS", "CLEARANCE"], inferred: [] };
@@ -559,7 +573,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   const schema = mode.plot ? plotCommandFields(keyword) : commandFields(keyword);
   if (!schema) {
     const named = FURNITURE_NAMES[keyword];
-    const hint = named === "BIDET" ? " Write BIDET for a bidet that stands on the floor." : named === "BIDET TYPE=WALL_HUNG" ? " Write BIDET ... TYPE=WALL_HUNG for a bidet hung on its wall." : named === "TABLE TYPE=COFFEE" ? " Write TABLE ... TYPE=COFFEE for a low table at a sofa." : named === "DESK TYPE=VANITY" ? " Write DESK ... TYPE=VANITY for a make-up desk with its mirror. The vanity in a bathroom is a SINK." : named === "COOKTOP" ? " Write COOKTOP for a hob." : named && /^(FIREPLACE|CHIMNEY|VENT)/.test(named) ? ` Write ${named} for ${article(keyword.toLowerCase().replace(/_/g, " "))}.` : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
+    const partition = PARTITION_NAMES[keyword];
+    const hint = partition ? ` Write ${partition} for a wall that stands inside a room without dividing it.` : named === "BIDET" ? " Write BIDET for a bidet that stands on the floor." : named === "BIDET TYPE=WALL_HUNG" ? " Write BIDET ... TYPE=WALL_HUNG for a bidet hung on its wall." : named === "TABLE TYPE=COFFEE" ? " Write TABLE ... TYPE=COFFEE for a low table at a sofa." : named === "DESK TYPE=VANITY" ? " Write DESK ... TYPE=VANITY for a make-up desk with its mirror. The vanity in a bathroom is a SINK." : named === "COOKTOP" ? " Write COOKTOP for a hob." : named && /^(FIREPLACE|CHIMNEY|VENT)/.test(named) ? ` Write ${named} for ${article(keyword.toLowerCase().replace(/_/g, " "))}.` : named ? ` Write OVEN for ${article(keyword.toLowerCase())} with its oven under the hob, or COOKTOP for a hob alone.` : didYouMean(keyword, COMMANDS);
     parser.error("UNKNOWN_COMMAND", `Unknown command ${keyword}.${mode.plot ? didYouMean(keyword, PLOT_COMMANDS) : hint}`, keywordToken);
     return null;
   }
@@ -968,6 +983,38 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (fields.DEPTH !== undefined && !depth) invalid("DEPTH", "a length, how far the shaft stands out from the wall's inner face into the room");
     if (diagnostics.length > initialDiagnostics) return null;
     return { kind: "shaft", shaftType: keyword, wall: wall!, offset: offset!, width: width!, ...(depth ? { depth } : {}), inferred, location };
+  }
+
+  // PARTITION: a wall inside a room, placed as furniture is; the one of WIDTH and DEPTH left out is its thickness.
+  if (keyword === "PARTITION") {
+    missing("WALL");
+    missing("OFFSET");
+    const wall = stringValue(fields.WALL);
+    const offset = scalar(fields.OFFSET);
+    const padding = scalar(fields.PADDING);
+    const width = scalar(fields.WIDTH);
+    const depth = scalar(fields.DEPTH);
+    const height = scalar(fields.HEIGHT);
+    const type = stringValue(fields.TYPE);
+    if (fields.WALL !== undefined && !wall) invalid("WALL", "a room wall such as Living_TOP, the wall the partition is placed from");
+    if (fields.OFFSET !== undefined && !offset) invalid("OFFSET", "a length along the wall from its low end");
+    if (fields.PADDING !== undefined && !padding) invalid("PADDING", "a length, how far from its wall the partition starts");
+    if (fields.WIDTH !== undefined && !width) invalid("WIDTH", "a length, the partition's size along its wall");
+    if (fields.DEPTH !== undefined && !depth) invalid("DEPTH", "a length, the partition's size out from its wall");
+    if (fields.HEIGHT !== undefined && !height) invalid("HEIGHT", "a length, how high the partition stands; leave it out from floor to ceiling");
+    if (fields.WIDTH === undefined && fields.DEPTH === undefined) {
+      parser.error("MISSING_PARAMETER", "PARTITION requires the length it runs: DEPTH=900mm when it runs out from its wall, WIDTH=2400mm when it runs along it.", keywordToken);
+    }
+    if (fields.TYPE !== undefined && !(PARTITION_TYPES as readonly string[]).includes(type ?? "")) {
+      const meant = PARTITION_TYPE_NAMES[type ?? ""];
+      invalid("TYPE", `one of GLASS, SLATS${meant ? `: write TYPE=${meant}` : meant === "" ? ": leave TYPE out for a solid wall" : "; leave TYPE out for a solid wall"}`);
+    }
+    if (diagnostics.length > initialDiagnostics) return null;
+    return {
+      kind: "partition", ...(type ? { partitionType: type as PartitionType } : {}), wall: wall!, offset: offset!,
+      ...(padding ? { padding } : {}), ...(width ? { width } : {}), ...(depth ? { depth } : {}), ...(height ? { height } : {}),
+      inferred, location
+    };
   }
 
   if (keyword === "COLUMN") {

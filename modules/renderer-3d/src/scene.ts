@@ -1,4 +1,5 @@
 import {
+  partitionSlats,
   givenUp,
   lowCeilings,
   lowestOver,
@@ -1970,6 +1971,13 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       const lowest = lowestOver(ceilings, rectangle(centre.x - 50, centre.y - 50, centre.x + 50, centre.y + 50));
       const column = part.columns?.find(({ centre: at, width, depth }) => Math.abs(at.x - centre.x) < width / 2 + LAMP_CLEAR && Math.abs(at.y - centre.y) < depth / 2 + LAMP_CLEAR);
       if (column) centre.x = column.centre.x + column.width / 2 + LAMP_CLEAR;
+      for (const { footprint } of part.partitions ?? []) {
+        const [xs, ys] = [footprint.map(({ x }) => x), footprint.map(({ y }) => y)];
+        const [x0, x1, y0, y1] = [Math.min(...xs) - LAMP_CLEAR, Math.max(...xs) + LAMP_CLEAR, Math.min(...ys) - LAMP_CLEAR, Math.max(...ys) + LAMP_CLEAR];
+        if (centre.x <= x0 || centre.x >= x1 || centre.y <= y0 || centre.y >= y1) continue;
+        if (x1 - x0 <= y1 - y0) centre.x = x1;
+        else centre.y = y1;
+      }
       lamps.push({
         x: round(centre.x),
         y: round(centre.y),
@@ -2063,6 +2071,17 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       footprints.filter((footprint) => area(footprint) > 100).forEach((footprint, piece) => {
         add({ id: `${shaftId(shaft)}:${storey.name ?? ""}${piece > 0 ? `~${piece}` : ""}`, kind: "post", material: "wall-top", sides: "inner-wall", storey: index, footprint, bottom: L, top });
       });
+    }
+
+    // Partitions: walls inside a room, floor to ceiling or as high as they are written. Glass is seen through, and light
+    // comes between slats and over a low wall.
+    for (const partition of part.partitions ?? []) {
+      const under = Math.min(top, L + (lowestOver(ceilings, partition.footprint)?.height ?? Infinity));
+      const high = Math.min(under, L + (partition.height ?? Infinity));
+      const place = { id: `partition@${partition.location.line}`, kind: "post" as const, storey: index, footprint: partition.footprint, bottom: L, top: high };
+      if (partition.type === "GLASS") add({ ...place, material: "glass" });
+      else if (partition.type === "SLATS") add({ ...place, material: "wood", parts: partitionSlats(partition).map((footprint) => ({ material: "wood", footprint, bottom: L, top: high })) });
+      else add({ ...place, material: high < top - 1 ? "inner-wall" : "wall-top", sides: "inner-wall" });
     }
 
     // Windows as glass in the middle of the wall; doors closed, their leaf between two jambs.
@@ -2346,7 +2365,7 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       const ceiling = top - L;
       // A tall potted plant grows no higher than the ceiling lets it.
       const height = item.type === "PLANT" ? Math.min(furnitureHeight(item), ceiling - PLANT_HEADROOM) : furnitureHeight(item);
-      const looks = furnitureParts(item, L, ceiling, ceilings.length > 0 ? (point) => lowestOver(ceilings, rectangle(point.x - 5, point.y - 5, point.x + 5, point.y + 5))?.height ?? Infinity : undefined);
+      const looks = furnitureParts(item, L, ceiling, ceilings.length > 0 ? (point) => lowestOver(ceilings, rectangle(point.x - 5, point.y - 5, point.x + 5, point.y + 5))?.height ?? Infinity : undefined, part.partitions);
       const parts = looks.main;
       if (item.type === "CAR") {
         for (const footprint of headlightPools(LocalFrame.of(item, L), FURNITURE_HEIGHTS.CAR, item.padding)) beams.push({ footprint, z: L, storey: index, car: `furniture${line}` });

@@ -191,7 +191,8 @@ Multi-storey houses put their rooms in `"storey:Ground":{...}` and `"storey:Uppe
 furniture clear of its posts; a column on an open edge replaces them. To put a terrace under the house's own roof
 instead, list it in the storey's roof: `"covers":["Terrace"]`. A `"column":{"x":1,"y":2}` (`"width"`,
 `"shape":"round"`) stands where two grid lines cross, at least one of them bearing (`"bearing":{"x":[2]}`), and is as
-solid as a wall. The sections (`npx -y plandl@0.12.1 spec <section>`) cover storeys and stairs (a basement is a storey
+solid as a wall. A wall that stands inside a room without dividing it, such as a wardrobe's end or a shower screen, is
+a `"partition":{"wall":"top","offset":1000,"depth":1000,"type":"glass"}` in that room, on no grid line. The sections (`npx -y plandl@0.12.1 spec <section>`) cover storeys and stairs (a basement is a storey
 with `"basement":true`, written first; its windows get window wells, and a garage's garage door there
 the ramp down to it), `"merge"` (L-shaped rooms), garages (a room of
 `"type":"garage"` with a door of `"type":"sectional|roller|tilt"`), saunas (`"type":"sauna"` with a `bench`, in two

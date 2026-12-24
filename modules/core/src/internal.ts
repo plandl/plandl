@@ -17,6 +17,7 @@ export * from "./shower.js";
 export * from "./bath.js";
 export * from "./fireplace.js";
 export * from "./column.js";
+export * from "./partition.js";
 export * from "./table.js";
 export * from "./island.js";
 export * from "./worktop.js";
