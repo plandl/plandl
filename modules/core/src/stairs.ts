@@ -1,4 +1,5 @@
 import { STAIR_DEPTH, STAIR_MAX_RISER, STAIR_MIN_GOING, STAIR_MIN_RISER, STAIR_STRIDE } from "./defaults.js";
+import { SLAB_THICKNESS } from "./heights.js";
 import type { Point, ResolvedRoom, ResolvedStairFlight, WallSide } from "./types.js";
 
 // Stair geometry shared by the resolver, the checks and the renderer.
@@ -242,7 +243,9 @@ export function stairEdgeBreaks(stair: ResolvedRoom): Point[] {
   const length = alongX ? clearX : clearY;
   const beside = short ? [frame.world(short.free + (frame.length - length) / 2, short.flight === "FIRST" ? 0 : frame.across)] : [];
   const at = shape === "U" ? across / 2 : shape === "L" || shape === "C" ? width : undefined;
-  return [...at === undefined ? [] : [frame.world(0, at + (frame.across - across) / 2)], ...beside];
+  // Beside the cells other spaces take, any part of the stair may begin or end.
+  const inside = takenCells(stair).length > 0 ? stairUnderside(stair).flatMap(({ box }) => [{ x: box.minX, y: box.minY }, { x: box.maxX, y: box.maxY }]) : [];
+  return [...at === undefined ? [] : [frame.world(0, at + (frame.across - across) / 2)], ...beside, ...inside];
 }
 
 /**
@@ -570,14 +573,19 @@ export function undersideAbove(part: StairUnderside, height: number): Box | unde
   };
 }
 
-/** Whether a grid cell of a stair's rectangle is a room's, under one of its higher parts (`under`). */
-export function givenUp(stair: Pick<ResolvedRoom, "under">, xIndex: number, yIndex: number): boolean {
-  return stair.under?.some(({ x, y }) => x[0] <= xIndex && x[1] > xIndex && y[0] <= yIndex && y[1] > yIndex) ?? false;
+/** The cells of a stair's rectangle that other spaces of its storey take: under it where it starts, over it where it ends. */
+export function takenCells(stair: Pick<ResolvedRoom, "under" | "given">): NonNullable<ResolvedRoom["under"]> {
+  return stair.under ?? stair.given ?? [];
+}
+
+/** Whether a grid cell of a stair's rectangle is another space's (`takenCells`). */
+export function givenUp(stair: Pick<ResolvedRoom, "under" | "given">, xIndex: number, yIndex: number): boolean {
+  return takenCells(stair).some(({ x, y }) => x[0] <= xIndex && x[1] > xIndex && y[0] <= yIndex && y[1] > yIndex);
 }
 
 /**
- * Whether a wall stands inside a stair's rectangle: between a room under its higher flights and the rest of the stair.
- * A door in it can only open onto the floor inside an L or C; elsewhere it opens onto the side of the steps.
+ * Whether a wall stands inside a stair's rectangle: between a room that takes some of its cells and the
+ * rest of the stair (stairBeside tells what is behind it).
  */
 export function wallInStair(stair: ResolvedRoom, wall: { start: Point; end: Point }): boolean {
   const { minX, maxX, minY, maxY } = stair.bounds;
@@ -593,14 +601,14 @@ export function wallInStair(stair: ResolvedRoom, wall: { start: Point; end: Poin
  */
 export function stairBeside(stair: ResolvedRoom, wall: { start: Point; end: Point }, doorway = false): "STEPS" | "FLOOR" | "END" | undefined {
   const flight = stair.stair;
-  if (!flight || !stair.under || !wallInStair(stair, wall)) return undefined;
+  if (!flight || !wallInStair(stair, wall)) return undefined;
   const upright = Math.abs(wall.start.x - wall.end.x) <= EPSILON;
   const middle = { x: (wall.start.x + wall.end.x) / 2, y: (wall.start.y + wall.end.y) / 2 };
   const within = ({ x, y }: Point, { minX, maxX, minY, maxY }: Box): boolean => x > minX - EPSILON && x < maxX + EPSILON && y > minY - EPSILON && y < maxY + EPSILON;
   // A step's depth or so past the wall, so that a strip of floor left between the wall and the first tread is no floor.
   const beyond = ([[1, upright ? "RIGHT" : "TOP"], [-1, upright ? "LEFT" : "BOTTOM"]] as const)
     .map(([sign, way]) => ({ way: way as WallSide, point: upright ? { x: middle.x + sign * STAIR_DEPTH, y: middle.y } : { x: middle.x, y: middle.y + sign * STAIR_DEPTH } }))
-    .filter(({ point }) => !stair.under!.some(({ bounds }) => within(point, bounds)));
+    .filter(({ point }) => !takenCells(stair).some(({ bounds }) => within(point, bounds)));
   let found: "STEPS" | "FLOOR" | undefined;
   for (const { way, point } of beyond) {
     const part = stairUnderside(stair).find(({ box }) => within(point, box));
@@ -617,4 +625,69 @@ export function stairBeside(stair: ResolvedRoom, wall: { start: Point; end: Poin
     if (way === (foot ? part.toward : OPPOSITE[part.toward]) ? away <= STAIR_DEPTH : doorway && upright === (part.toward === "TOP" || part.toward === "BOTTOM") && away <= flight.going + EPSILON) return "END";
   }
   return found;
+}
+
+/** Whether an opening reaches a stair's foot or head (stairReaches), also from a space that takes some of its cells. */
+export function openingReaches(stair: ResolvedRoom, opening: { start: Point; end: Point }, end: "FOOT" | "HEAD"): boolean {
+  const beside = stairBeside(stair, opening, true);
+  if (beside === undefined) return stairReaches(stair, { x: (opening.start.x + opening.end.x) / 2, y: (opening.start.y + opening.end.y) / 2 }, end);
+  return beside !== "STEPS" && (end === "FOOT") === (stair.stair!.part === "BOTTOM");
+}
+
+/**
+ * How far over a stair's steps a floor of the storey above may reach: the rectangles, out to the grid lines a room's
+ * walls may stand on, where every step has `height` or more up to that floor's underside. `wall` is half the thickness of
+ * a wall there, which stands over the steps past its grid line.
+ */
+export function clearOver(stair: ResolvedRoom, height: number, wall: number): Box[] {
+  const flight = stair.stair!;
+  const highest = Math.floor((flight.rise - SLAB_THICKNESS - height) / flight.riser + EPSILON);
+  if (highest < 1 || !stair.innerDimensions) return [];
+  const [clearX, clearY] = stair.innerDimensions;
+  const counts = treadsPerFlight(flight, ...(flight.up === "RIGHT" || flight.up === "LEFT" ? [clearX, clearY] : [clearY, clearX]) as [number, number]);
+  const { bounds } = stair;
+  // A wall on a flight's edge may stand to either side of it, but its floor ends over the last step high enough.
+  const grown = (box: Box): Box => ({ minX: Math.max(bounds.minX, box.minX - wall), maxX: Math.min(bounds.maxX, box.maxX + wall), minY: Math.max(bounds.minY, box.minY - wall), maxY: Math.min(bounds.maxY, box.maxY + wall) });
+  const boxes: Box[] = [];
+  let below = 0;
+  for (const part of stairUnderside(stair)) {
+    if (part.part === "TURN") {
+      below += flight.winders > 0 ? 3 : 1;
+      if (below > highest) break;
+      boxes.push(grown(part.box));
+      continue;
+    }
+    const treads = counts[part.number - 1]!;
+    const over = Math.min(treads, highest - below);
+    if (over < 1) break;
+    const [from, to] = part.span!;
+    const at = from + (to - from) * over / treads;
+    const box = grown(part.box);
+    if (over < treads) box[part.toward === "RIGHT" ? "maxX" : part.toward === "LEFT" ? "minX" : part.toward === "TOP" ? "maxY" : "minY"] = at - Math.sign(to - from) * wall;
+    boxes.push(box);
+    if (over < treads) break;
+    below += treads;
+  }
+  return boxes;
+}
+
+/** The least height left over the steps of a stair in a box, up to the underside of the floor above, mm; with none there, up from the floor below. */
+export function heightOver(stair: ResolvedRoom, box: Box): number {
+  const flight = stair.stair!;
+  const alongX = flight.up === "RIGHT" || flight.up === "LEFT";
+  const [clearX, clearY] = stair.innerDimensions!;
+  const counts = treadsPerFlight(flight, alongX ? clearX : clearY, alongX ? clearY : clearX);
+  let [below, highest] = [0, 0];
+  for (const { part, number, box: whole, span, toward } of stairUnderside(stair)) {
+    const steps = part === "FLIGHT" ? counts[number - 1]! : flight.winders > 0 ? 3 : 1;
+    const [minX, maxX, minY, maxY] = [Math.max(whole.minX, box.minX), Math.min(whole.maxX, box.maxX), Math.max(whole.minY, box.minY), Math.min(whole.maxY, box.maxY)];
+    if (maxX - minX > 1 && maxY - minY > 1) {
+      // The furthest step up the flight in the box.
+      const end = toward === "RIGHT" ? maxX : toward === "LEFT" ? minX : toward === "TOP" ? maxY : minY;
+      const share = span ? Math.min(1, Math.max(0, (end - span[0]) / (span[1] - span[0]))) : 1;
+      highest = Math.max(highest, below + Math.max(1, Math.ceil(share * steps - 1e-3)));
+    }
+    below += steps;
+  }
+  return flight.rise - SLAB_THICKNESS - highest * flight.riser;
 }

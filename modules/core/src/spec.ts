@@ -78,7 +78,7 @@ import {
   VANITY_DESK,
   VANITY_SOURCE
 } from "./defaults.js";
-import { BIDET_BOTTOM, COFFEE_TABLE_HEIGHT, SAUNA_TIER_RISE, SAUNA_UPPER_BENCH, HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS } from "./heights.js";
+import { SLAB_THICKNESS, BIDET_BOTTOM, COFFEE_TABLE_HEIGHT, SAUNA_TIER_RISE, SAUNA_UPPER_BENCH, HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS } from "./heights.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
 import { BIDET_TYPES, DOOR_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, type FurnitureType, type RoomType } from "./types.js";
@@ -350,15 +350,13 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 
   storeys: `STOREYS AND STAIRS
 - A plan without storeys is one storey. For several floors, write each as "storey:Ground":{"height":3000,...} in
-  the plan, lowest first. Its rooms, terraces, stairs, voids, columns, and the doors and openings between them, go
-  in it. The grid, gridlines, "default" and bearing lines stay in the plan and apply to every storey. With storeys,
-  every space is in one.
+  the plan, lowest first, with its rooms, terraces, stairs, voids, columns, doors and openings in it. The grid,
+  gridlines, "default" and bearing lines stay in the plan and apply to every storey.
 - "height" is the floor-to-floor height (default ${DEFAULT_STOREY_HEIGHT / 1000}m).
-- Names are unique across all storeys, so "between" never needs a storey. A door or opening between two spaces goes in
-  the storey that holds them.
+- Names are unique across all storeys, so "between" never needs a storey.
 - A stair is written once, in the storey it starts from, and rises to the next storey. It takes the same cells on
-  both storeys: the flight below, the stairwell above. No other space uses them, except a room under the
-  stair (below). "up" is the direction you walk going up the first flight: "up":"left" puts the foot at the right end.
+  both storeys: the flight below, the stairwell above. No other space uses them, except as said below. "up" is the
+  direction you walk going up the first flight: "up":"left" puts the foot at the right end.
 - "shape":"straight" (the default) is one flight filling the rectangle: foot at the end opposite "up", head at the
   "up" end.
 - "shape":"u" is a half-turn stair: two flights side by side, each half the stair's width, and the turn across the up
@@ -391,8 +389,10 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   up or more (its landing and later flights, the high part of a straight one), for a WC, a store or part of
   the next room. Its "x" and "y" take them; the grid needs a line there. With "stair:Stair":{"x":[0,2],"y":[1,2],
   "up":"top","shape":"u","turn":"right"} and x line 1 down its middle, "room:WC":{"type":"wc","x":[1,2],"y":[1,2]} is
-  under the flight that comes back. It may run on in front of a short last flight. The first steps and the floor
-  inside an L or C stay the stair's. An "opening" between the two bares the steps, with a railing: no way through.
+  under the flight that comes back. It may run on in front of a short last flight, not over the floor inside an L or C.
+- Over a stair: upstairs a room may reach over the first steps where ${HEADROOM_STANDING / 1000}m is left between them and its floor's
+  underside, ${SLAB_THICKNESS}mm down: 2 to 4 steps.
+- An "opening" between such a room and the stair bares the steps, with a railing: no way through.
 - A stair is circulation. Its floor area counts on its lower storey; the stairwell above has none.
 - Each room on an upper storey stands over rooms or stairs of the storey below. Mark a room that projects beyond the
   storey below "overhang":true. A terrace on an upper storey is a balcony: no room below and not an entrance. Held by

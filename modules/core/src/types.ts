@@ -834,6 +834,11 @@ export interface ResolvedRoom {
    * flights. They are the rooms' floor, not the stair's: `x`, `y` and `bounds` stay the whole stair.
    */
   under?: Array<{ room: string; x: [number, number]; y: [number, number]; bounds: { minX: number; maxX: number; minY: number; maxY: number } }>;
+  /**
+   * A stair on the storey it rises to: the cells of its rectangle that rooms of that storey stand on, over its first
+   * steps. They are the rooms' floor, not the stairwell's: `x`, `y` and `bounds` stay the whole stair.
+   */
+  given?: Array<{ room: string; x: [number, number]; y: [number, number]; bounds: { minX: number; maxX: number; minY: number; maxY: number } }>;
   /** ROOM HALF: the triangle of the rectangle this room keeps. `bounds` stays the whole rectangle. */
   half?: HalfCorner;
   x: [number, number];
