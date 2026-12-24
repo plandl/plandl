@@ -375,8 +375,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - "first" or "last" on a U or C is the length of that flight, without the turn, when it is the shorter of the two side
   by side; the other fills the rectangle. What is left in front of the short flight is floor on both storeys, where a
   room's door may open.
-- "turn" is the way you turn between the flights, so each flight lies on that side of the one before.
-- Each turn of an L, U or C is a flat landing, or "winders":true for winder steps.
+- "turn" is the way you turn between the flights. Each turn is a flat landing, or "winders":true for winder steps.
 - Connect the stair in each storey, by the same name: at its foot on the lower storey and at its head
   on the upper one, for example "opening:Hall-Stair":{"between":["Hall","Stair"],"width":1000,"at":"end"}. Put each in
   the wall across the end of the flight, leaving ${STAIR_END_OPENING}mm or more of its width free: at a wall you step on or off sideways,
@@ -480,7 +479,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   door opens into: "side":"bottom". Without it the longest shared stretch is used.
 - "opening:Kitchen-Dining":{"between":["Kitchen","Dining"],"width":1200} is a doorless opening on the shared wall.
   Onto a stair or a void it reaches the ceiling. Upstairs a railing closes it, but for a stair's head: no
-  way in there, and no landing.
+  way in. Such openings that meet at a corner, each as wide as its wall is clear, leave no post there.
 - A door can also be written in a space, on its wall, like a window: "door":{"wall":"bottom","offset":300,
   "width":900} in Hall. There "hinge" is "left" or "right" as seen from inside the space, and "opening" is
   "inward" (the default) or "outward" for that space: an inward door on Hall's right wall swings into Hall. A door in

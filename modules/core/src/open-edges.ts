@@ -2,7 +2,7 @@ import { openingInward, spaceContains } from "./half.js";
 import { openingReaches, stairBeside, stairEdgeBreaks, stairLevelAt, stairUnderside } from "./stairs.js";
 import { rectangle } from "./polygons.js";
 import { allSpaces } from "./storeys.js";
-import type { Point, ResolvedOpening, ResolvedPlan, ResolvedRoom } from "./types.js";
+import type { Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall } from "./types.js";
 
 // Doorless openings beside a stair or a void. There is no room to close off there, so the opening goes up to the
 // ceiling, and above a drop a railing stands across it: the plan says only that the wall is open.
@@ -97,15 +97,91 @@ export function railedAcross(plan: Spaces, opening: ResolvedOpening): boolean {
   return railing !== undefined && railing[0] < 1 && railing[1] > Math.hypot(opening.end.x - opening.start.x, opening.end.y - opening.start.y) - 1;
 }
 
-/** The railings across an opening as they stand on the floor, in the middle of its wall. */
-export function railingOutlines(plan: Spaces, opening: ResolvedOpening): Point[][] {
+type Corners = Spaces & Pick<ResolvedPlan, "walls" | "openings" | "columns">;
+
+/** A corner of the walls with nothing left standing in it, and which ways its walls run. */
+export interface OpenCorner {
+  at: Point;
+  storey?: string;
+  /** What stands there otherwise, over the walls' thickness. */
+  square: Point[];
+  /** The openings that run up to it, each with the end that does and the way its wall runs from the corner. */
+  ends: Array<{ opening: ResolvedOpening; end: "start" | "end"; way: Point }>;
+}
+
+/**
+ * The corners where every wall that meets there is open right up to the corner, and up to the ceiling: beside a stair or
+ * a void. No post is left in them, and their railings meet at the corner. A bearing wall, an outer one, a diagonal and a
+ * column each keep theirs.
+ */
+export function openCorners(plan: Corners): OpenCorner[] {
+  const open = plan.openings.filter((opening) => !opening.inferred && opening.type === "OPENING" && (opening.edge || opensToCeiling(plan, opening)));
+  if (open.length < 2) return [];
+  const corners = new Map<string, { at: Point; storey?: string; walls: Array<{ wall: ResolvedWall; way: Point }> }>();
+  for (const wall of plan.walls) {
+    if (wall.thickness <= 0) continue;
+    const run = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y);
+    const along = { x: (wall.end.x - wall.start.x) / run, y: (wall.end.y - wall.start.y) / run };
+    for (const [at, sign] of [[wall.start, 1], [wall.end, -1]] as const) {
+      const key = `${wall.storey ?? ""}|${Math.round(at.x)}|${Math.round(at.y)}`;
+      const corner = corners.get(key) ?? { at, ...(wall.storey !== undefined ? { storey: wall.storey } : {}), walls: [] };
+      corner.walls.push({ wall, way: { x: along.x * sign, y: along.y * sign } });
+      corners.set(key, corner);
+    }
+  }
+  const upright = ({ x }: Point): boolean => Math.abs(x) < 1e-6;
+  const level = ({ y }: Point): boolean => Math.abs(y) < 1e-6;
+  return [...corners.values()].flatMap(({ at, storey, walls }) => {
+    if (walls.some(({ wall, way }) => wall.type !== "INNER" || wall.bearing || !upright(way) && !level(way))) return [];
+    // Along one wall it is a corner only between a stair and a void with no wall between them.
+    const crossed = walls.some(({ way }) => upright(way)) && walls.some(({ way }) => level(way));
+    if (!crossed && (walls.length !== 2 || walls[0]!.wall.rooms.every((room) => walls[1]!.wall.rooms.includes(room)))) return [];
+    if (plan.columns?.some((column) => column.storey === storey && Math.hypot(column.at.x - at.x, column.at.y - at.y) < 1)) return [];
+    const ends: OpenCorner["ends"] = [];
+    // From the corner to the faces of the walls that run this way, or of the others where none does.
+    const half = (standing: boolean): number => Math.max(...walls.filter(({ way }) => !crossed || upright(way) === standing).map(({ wall }) => wall.thickness / 2));
+    for (const { way } of walls) {
+      const reach = half(!upright(way)) + 1;
+      const found = open.flatMap((opening) => {
+        if (opening.storey !== storey) return [];
+        const [a, b] = [opening.start, opening.end].map((point) => ({ along: (point.x - at.x) * way.x + (point.y - at.y) * way.y, off: Math.abs((point.x - at.x) * way.y - (point.y - at.y) * way.x) })) as [{ along: number; off: number }, { along: number; off: number }];
+        if (a.off > 0.5 || b.off > 0.5 || Math.max(a.along, b.along) <= reach || Math.min(a.along, b.along) > reach) return [];
+        return [{ opening, end: a.along < b.along ? "start" as const : "end" as const, way }];
+      })[0];
+      if (!found) return [];
+      ends.push(found);
+    }
+    return [{ at, ...(storey !== undefined ? { storey } : {}), square: rectangle(at.x - half(true), at.y - half(false), at.x + half(true), at.y + half(false)), ends }];
+  });
+}
+
+/** How much further a railing reaches past each end of an opening that runs up to an open corner, mm: to meet the next one there. */
+function toCorners(corners: readonly OpenCorner[], opening: ResolvedOpening): Record<"start" | "end", number> {
+  const past = { start: 0, end: 0 };
+  for (const { at, ends } of corners) for (const { end, way, opening: own } of ends) {
+    if (own !== opening) continue;
+    const from = opening[end];
+    const distance = (from.x - at.x) * way.x + (from.y - at.y) * way.y;
+    if (distance <= 0) continue;
+    // One of the two that meet takes the corner itself, and the other stops at its face.
+    const level = Math.abs(way.y) < 1e-6;
+    const facing = ends.some((other) => other.way.x * way.x + other.way.y * way.y < -0.5);
+    past[end] = distance + (level ? facing ? 0 : RAILING_THICKNESS / 2 : -RAILING_THICKNESS / 2);
+  }
+  return past;
+}
+
+/** The railings across an opening as they stand on the floor, in the middle of its wall. `corners` are the plan's open corners, where they meet. */
+export function railingOutlines(plan: Spaces, opening: ResolvedOpening, corners: readonly OpenCorner[] = []): Point[][] {
   const inward = openingInward(opening);
   const width = Math.hypot(opening.end.x - opening.start.x, opening.end.y - opening.start.y);
   const along = { x: (opening.end.x - opening.start.x) / width, y: (opening.end.y - opening.start.y) / width };
   const middle = (opening.faces.inside - opening.faces.outside) / 2;
   const point = (a: number, d: number): Point => ({ x: opening.start.x + along.x * a + inward.x * d, y: opening.start.y + along.y * a + inward.y * d });
   const [near, far] = [middle - RAILING_THICKNESS / 2, middle + RAILING_THICKNESS / 2];
-  return openingRailings(plan, opening).map(([from, to]) => [point(from, near), point(to, near), point(to, far), point(from, far)]);
+  const past = toCorners(corners, opening);
+  return openingRailings(plan, opening).map(([from, to]) => [from < 1 ? from - past.start : from, to > width - 1 ? to + past.end : to])
+    .map(([from, to]) => [point(from!, near), point(to!, near), point(to!, far), point(from!, far)]);
 }
 
 /** One stretch of a railing along a stair's steps, on the edge of a flight: its outline, on the steps. */
