@@ -321,13 +321,13 @@ A sauna's benches step down from the wall in tiers, so a `bench` in a sauna has 
   "type":"garage",
   "x":[0,1],
   "y":[0,2],
-  "car":{"wall":"top","offset":750,"padding":700,"width":1800}
+  "car":{"wall":"top","offset":750,"padding":700,"width":2000}
 },
 "door:outside-Garage":{"between":["outside","Garage"],"side":"bottom","width":2500,"at":"center","type":"sectional"},
 "door:Hall-Garage":{"between":["Hall","Garage"],"width":900}
 ```
 
-A garage is a `room` with `"type":"garage"`: walls all round, and a `car` parked in it as in a carport. One car needs at least 3.2 × 6.0 m inside, the 1.8 m car with 700 mm beside each side to open its doors, so `check` reports a smaller garage as `ROOM_TOO_SMALL`. A garage counts in the net floor area like any room.
+A garage is a `room` with `"type":"garage"`: walls all round, and a `car` parked in it as in a carport. One car needs at least 3.2 × 6.0 m inside, a 1.8 m family car with 700 mm beside each side to open its doors, so `check` reports a smaller garage as `ROOM_TOO_SMALL`. A 2 m wide SUV needs 3.4 m. A garage counts in the net floor area like any room.
 
 A garage door is a `door` with `"type":"sectional"`, `"roller"`, or `"tilt"`. It opens overhead, so it has no leaf to swing: it takes no `hinge` or `opening`, and nothing is checked for a door swing. A sectional door's panels run up and back under the ceiling, a roller door rolls up into a drum over the opening, and a tilt (up-and-over) door tilts up and lies under the ceiling, its lower edge swinging out past the wall as it opens. Drawings show the shut door across the opening on the inside face and, dashed, where it lies when open. The door keeps an 800 mm landing like any door, but a car may stand in it, since the car drives through. `"type":"hinged"`, the default, is an ordinary swinging door; `"sliding"` and `"pocket"` are [sliding doors](#sliding-and-pocket-doors).
 
@@ -1145,11 +1145,11 @@ A plain `shower` is a tray with its door along the front. Four other enclosures,
 
 `quadrant` has a curved sliding door, `pentagon` a door on the diagonal, and `corner` two sliding doors that meet at the outer corner. All three stand in a room corner and are entered across it, so the end you name must be in the corner: `"offset":0` for `start`, or the wall's length minus `width` for `end`, with no `padding`. `plandl check` warns `SHOWER_NOT_IN_CORNER` otherwise, and says which `offset` puts it there. `width` × `depth` is the tray; `depth` defaults to 900 mm, so write it for an 800 mm or an offset tray. `walk_in` has a fixed glass screen along its front and the open entry at the end you name. A shaped shower needs less free floor than a plain one: only the space in front of its entry (see [Clearances](#clearances)).
 
-A `car` is a car seen from above, parked nose to its wall: `width` is its width across, without mirrors (1800 mm), and `depth` its length, 5000 mm unless you write it: a large SUV. A family car is about 4700 mm. It drives in from the side away from its wall, so it keeps no clearance there. It keeps 700 mm beside its doors on both long sides and 700 mm across its nose, so stand it off its wall with `padding`; `check` gives the distance. A car belongs in a [garage](#garages-and-garage-doors); a plot's [carport](#carports) parks its own.
+A `car` is a car seen from above, parked nose to its wall: `width` is its width across, without mirrors (2000 mm), and `depth` its length, 5000 mm unless you write it: a large SUV. A family car is about 1800 × 4700 mm. It drives in from the side away from its wall, so it keeps no clearance there. It keeps 700 mm beside its doors on both long sides and 700 mm across its nose, so stand it off its wall with `padding`; `check` gives the distance. A car belongs in a [garage](#garages-and-garage-doors); a plot's [carport](#carports) parks its own.
 
 ```json
 "room:Garage":{
-  "car:1":{"wall":"top","offset":1000,"padding":700,"width":1800},
+  "car:1":{"wall":"top","offset":1000,"padding":700,"width":2000},
   "car:2":{"wall":"left","offset":1000,"padding":700,"width":1750,"depth":4200}
 }
 ```

@@ -207,9 +207,9 @@ test("a house's overall dimensions are its OUTER_DIMENSIONS, on every kind of pl
 
 test("the overall dimensions are the house's, outer wall to outer wall, without its terrace and porch", () => {
   const svg = spawnSync(process.execPath, [cli, "compile", houseFile("sauna-pool-garage"), "--grid"], { encoding: "utf8" }).stdout;
-  // Not the 12.7 × 10.7 m of the house with its terrace.
-  assert.deepEqual(overall(svg), [12700, 7700]);
-  assert.match(svg, /<title>X overall, outside to outside: 12\.7 m<\/title>/);
+  // Not the 12.9 × 10.7 m of the house with its terrace.
+  assert.deepEqual(overall(svg), [12900, 7700]);
+  assert.match(svg, /<title>X overall, outside to outside: 12\.9 m<\/title>/);
   // The three-bedroom house is square without its terrace.
   const house = spawnSync(process.execPath, [cli, "compile", `${examples}three-bedroom-house.plandl.json`, "--grid"], { encoding: "utf8" }).stdout;
   assert.deepEqual(overall(house), [11875, 11875]);

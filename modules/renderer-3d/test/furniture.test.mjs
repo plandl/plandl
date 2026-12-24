@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parseLines } from "@plandl/core/internal";
-import { DOOR_HEAD, DOUBLE_BED_WIDTH, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, islandStools, resolvePlan, STOOL_SEAT_HEIGHT, tableChairs, tableGeometry } from "@plandl/core/internal";
+import { CAR_DOOR_SPAN, DOOR_HEAD, DOUBLE_BED_WIDTH, FURNITURE_DEFAULT_WIDTHS, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, islandStools, resolvePlan, STOOL_SEAT_HEIGHT, tableChairs, tableGeometry } from "@plandl/core/internal";
 import { area, buildScene } from "@plandl/3d";
 import { ellipsoid, loft, roller, rounded, shaped } from "../dist/mesh.js";
 import { car } from "../dist/car.js";
@@ -267,7 +267,7 @@ test("a loft stays inside its box, faces out whichever way its footprint runs, a
 });
 
 test("a car of any size, its doors shut, stays in its footprint and under its height, but for its mirrors and handles", () => {
-  for (const [W, L] of [[1800, 4700], [1700, 4200], [1900, 5000], [1600, 3500], [2200, 6000]]) {
+  for (const [W, L] of [[2000, 5000], [1800, 4700], [1700, 4200], [1900, 5000], [1600, 3500], [2200, 6000]]) {
     for (const mirrored of [false, true]) {
       // Its wall along y = 0, the car reaching into the room along y, nose at the wall.
       const footprint = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: L }, { x: 0, y: L }];
@@ -296,7 +296,7 @@ test("a car of any size, its doors shut, stays in its footprint and under its he
 });
 
 test("a car is an upright SUV: a level waist, a long flat roof, large wheels near its nose, and no light paint", () => {
-  const [W, L, H] = [1800, FURNITURE_DEPTHS.CAR, FURNITURE_HEIGHTS.CAR];
+  const [W, L, H] = [FURNITURE_DEFAULT_WIDTHS.CAR, FURNITURE_DEPTHS.CAR, FURNITURE_HEIGHTS.CAR];
   const parts = car(new LocalFrame([{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: L }, { x: 0, y: L }], W, L, 0), H);
   const reach = (part) => [Math.min(...part.footprint.map((p) => p.y)), Math.max(...part.footprint.map((p) => p.y))];
   // As tall for its length as a large SUV, 1.87m to 5.05m, and under a garage door.
@@ -310,10 +310,13 @@ test("a car is an upright SUV: a level waist, a long flat roof, large wheels nea
   const roof = parts.find((part) => part.material === "car" && part.bottom > 0.85 * H);
   const [from, to] = reach(roof);
   assert.ok(to - from > 0.5 * L && roof.top - roof.bottom < 0.12 * H, `roof ${to - from} long, ${roof.top - roof.bottom} high`);
-  // Its front wheels stand close behind its nose, and its rear ones near its tail.
+  // Its front wheels stand close behind its nose, well ahead of its front doors, and its rear ones near its tail.
   const tyres = parts.filter((part) => part.form?.shape === "roller" && part.bottom <= 0.5);
   assert.ok(Math.min(...tyres.map((part) => reach(part)[0])) < 0.1 * L);
   assert.ok(Math.max(...tyres.map((part) => reach(part)[1])) > 0.85 * L);
+  const centres = tyres.map((part) => (reach(part)[0] + reach(part)[1]) / 2);
+  const [ahead, behind] = [Math.min(...centres), Math.max(...centres)];
+  assert.ok((CAR_DOOR_SPAN.from * L - ahead) / (behind - ahead) > 0.2, `front wheel ${CAR_DOOR_SPAN.from * L - ahead}mm ahead of the door`);
   assert.ok(tyres.every((part) => part.top > 0.4 * H));
 });
 

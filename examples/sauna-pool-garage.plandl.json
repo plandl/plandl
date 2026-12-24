@@ -39,7 +39,7 @@
   },
   "plan:House":{
     "note":"The plan of the plot's house: a garage, a sauna and a terrace at the back, which leads to the pool on the plot. The garage is a room with \"type\":\"garage\" and a sectional door; the sauna opens outward into a washroom with a shower, which leads out to the terrace.",
-    "grid":{"lines_x":[3400,5600,7800,12000],"lines_y":[4200,7000,10000]},
+    "grid":{"lines_x":[3600,5800,8000,12200],"lines_y":[4200,7000,10000]},
     "room:Garage":{
       "type":"garage",
       "x":[0,1],
@@ -49,7 +49,7 @@
         "wall":"top",
         "offset":750,
         "padding":700,
-        "width":1800
+        "width":2000
       }
     },
     "room:Hall":{"type":"circulation","x":[1,2],"y":[0,1]},

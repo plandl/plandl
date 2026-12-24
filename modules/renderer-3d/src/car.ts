@@ -7,7 +7,7 @@ import type { Material, Part } from "./scene.js";
 // float on its dark glass, the pillars as dark as the windows. Black paint shows its shape by what it reflects, so the
 // sides are gently barrelled, the edges rounded, and thin satin trim draws the waist and the foot of the doors.
 // Every length is a share of its WIDTH (W, mirrors not counted), its DEPTH (L, its length) or its standard height (H),
-// so a 1.7m small car and a 5m large one are the same car drawn to their sizes, and it stays inside its footprint but
+// so a 4.2m small car and a 5m large one are the same car drawn to their sizes, and it stays inside its footprint but
 // for its mirrors and door handles. The body and the glasshouse are lofts: cross-sections along its length, joined.
 
 /** Straight lines through (t, value) points, t from 0 to 1 along the car: the value at t. */
@@ -49,8 +49,11 @@ const ROOF_TOP: ReadonlyArray<readonly [number, number]> = [
 const ROOF_THICK = 0.042;
 /** The glass set in the roof, seen from above. */
 const SUNROOF = { from: 0.47, to: 0.85, half: 0.55 };
-/** The axles, as shares of the length from the nose: short overhangs, the rear one cut up underneath (BODY_BOTTOM). */
-const AXLES = [0.155, 0.79];
+/**
+ * The axles, as shares of the length from the nose: short overhangs, the rear one cut up underneath (BODY_BOTTOM), and the
+ * front wheels well ahead of the front doors (CAR_DOOR_SPAN), a long gap that a luxury car has, about a fifth of its wheelbase.
+ */
+const AXLES = [0.13, 0.79];
 /** The pillars, dark over the glass: B between the doors, and C behind the rear ones. */
 const B_PILLAR = { from: 0.508, to: 0.532 };
 const C_PILLAR = { from: 0.72, to: 0.745 };

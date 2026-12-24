@@ -153,7 +153,7 @@ Each kind of furniture has a standard depth, used when `depth` is omitted. `plan
 | `washer` | 600mm | 600mm |
 | `dishwasher` | 600mm | 450–600mm |
 | `lounger` | 1900mm | 650–750mm; a sun lounger for a terrace or the garden |
-| `car` | 5000mm | 1700–1900mm across the car, mirrors not counted; it parks nose to its wall, so `depth` is its length: 5000mm a large SUV, 4700mm family, 4200mm small (see [below](#carports-and-cars)) |
+| `car` | 5000mm | 2000mm across a large SUV, 1800mm a family car, 1700mm a small one, mirrors not counted; it parks nose to its wall, so `depth` is its length: 5000mm a large SUV, 4700mm family, 4200mm small (see [below](#carports-and-cars)) |
 | `bench` | 600mm | 600mm a person; in a `sauna` two tiers by default (`tiers`), 1050mm deep: an upper bench 600mm deep (500–600mm, 600–900mm to lie on) and a lower one 450mm in front of it; 1450mm with `"tiers":3`, a 400mm footstep in front |
 | `heater` | 450mm | 400–500mm; a sauna heater (stove), only in a `sauna` |
 | `pool` | 4000mm | the water: 6000–10000mm long, 3000–5000mm `depth`; a plunge pool 2000–3000mm (see [below](#saunas-pools-and-garages)) |
@@ -413,13 +413,13 @@ A 360mm bidet therefore stands at least 220mm from a side wall, and from the toi
 
 ### Carports and cars
 
-A `car` is a large SUV seen from above: 1.8 m across without its mirrors and 5 m long. A family car is shorter: a VW Golf is 4.28 × 1.79 m, a Toyota RAV4 4.60 × 1.86 m, and a Skoda Octavia 4.69 × 1.83 m. Write `width` and, for a shorter or longer car, `depth`. It keeps 700 mm beside each long side where its doors open, which is the middle of the side, from just behind the front wheel arch to just ahead of the rear one: 27% of its length behind the nose to 73%, so 1.35 m to 3.65 m on a 5 m car, a front door about 1.25 m long and a rear one about 1.05 m. Car door guidance asks 600–900 mm beside them; a 1.1 m front door stands 700 mm out at about 40°, its first or second stop. It also keeps 700 mm across its nose so you can walk round it. A carport's posts may stand by its bonnet and its tail, but not beside its doors. In the [3D view](../3d-view/) the car's doors stand over that stretch and open to it: click any of their handles and all four swing open, each one's back edge out to the clearance's depth, so the open doors show the floor the clearance keeps.
+A `car` is a large SUV seen from above: 2 m across without its mirrors and 5 m long. A family car is smaller: a VW Golf is 4.28 × 1.79 m, a Toyota RAV4 4.60 × 1.86 m, and a Skoda Octavia 4.69 × 1.83 m. Write `width`, 2000 mm for the SUV, and, for a shorter or longer car, `depth`. It keeps 700 mm beside each long side where its doors open, which is the middle of the side, from just behind the front wheel arch to just ahead of the rear one: 27% of its length behind the nose to 73%, so 1.35 m to 3.65 m on a 5 m car, a front door about 1.25 m long and a rear one about 1.05 m. Car door guidance asks 600–900 mm beside them; a 1.1 m front door stands 700 mm out at about 40°, its first or second stop. It also keeps 700 mm across its nose so you can walk round it. A carport's posts may stand by its bonnet and its tail, but not beside its doors. In the [3D view](../3d-view/) the car's doors stand over that stretch and open to it: click any of their handles and all four swing open, each one's back edge out to the clearance's depth, so the open doors show the floor the clearance keeps.
 
 A plot's [`carport`](../language/#carports) for one car should be at least 3.0 × 5.5 m, its `size`. US carport guidance gives 10 × 18 ft (3.05 × 5.5 m) as the least for one car and 3 × 6 m as usual. A garage, closed at both sides, needs more: the UK's *Manual for Streets* (DfT, 2007) asks 3.0 × 6.0 m inside, and a `room` with `"type":"garage"` asks 3.2 × 6.0 m (see [below](#saunas-pools-and-garages)). Its roof stands on posts round its edges:
 
 | Setting | Value | Why |
 |---|---:|---|
-| Least inside size | 3.0 × 5.5m | one 1.8m car with room to open its doors, and 4.7m long with room to walk round its nose (`CARPORT_TOO_SMALL`); the 5m car stands in a carport 5.8m deep or more, and a shallower one parks a shorter car |
+| Least inside size | 3.0 × 5.5m | one 1.8m car with room to open its doors, and 4.7m long with room to walk round its nose (`CARPORT_TOO_SMALL`); a carport 3.4 × 5.8m or more parks the 2 × 5m car, and a smaller one a smaller car |
 | Way in | 2400mm | clear between posts on an edge to the outside: a 2.4m parking bay; single garage doors are 2.25–2.4m (`CARPORT_NO_ENTRY`) |
 | Post | 120mm square | inside the carport, flush with its edges: a timber post, a steel one is about 100mm |
 | Post spacing | 6000mm at most | a post at each end of an edge, and more between on longer edges: a single carport up to 6m long stands on four corner posts |
@@ -468,7 +468,7 @@ A sauna seats one person per 600 mm of `bench`. Its benches step down from the w
 
 A plot's `pool` has a deck round the water, so nobody walks or lies at its very edge or steps out onto grass. US public-pool codes ask a continuous deck at least 4 ft (1.2 m) wide (for example Idaho 16.02.14, Massachusetts 105 CMR 435.13, Oklahoma 310:315-7-6), and a home pool keeps as much where people walk.
 
-One car in a `garage` needs the car and room to open its doors on both sides. The UK's *Manual for Streets* (DfT, 2007) asks at least 3.0 × 6.0 m inside; PlanDL asks 3.2 m wide, so a 1.8 m `car` keeps its 700 mm on each side. Garage doors come 2.4 m wide for one car and 4.8 m for two, 2.1 m high, the usual sizes in Australia and New Zealand; US doors are 8–9 ft (2.44–2.74 m) and 16 ft (4.88 m).
+One car in a `garage` needs the car and room to open its doors on both sides. The UK's *Manual for Streets* (DfT, 2007) asks at least 3.0 × 6.0 m inside; PlanDL asks 3.2 m wide, so a 1.8 m family `car` keeps its 700 mm on each side; a 2 m wide SUV needs 3.4 m. Garage doors come 2.4 m wide for one car and 4.8 m for two, 2.1 m high, the usual sizes in Australia and New Zealand; US doors are 8–9 ft (2.44–2.74 m) and 16 ft (4.88 m).
 
 | Setting | Value | Why |
 |---|---:|---|
