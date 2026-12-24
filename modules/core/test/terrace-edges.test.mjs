@@ -328,7 +328,10 @@ test("a wall before a window, a door or its swing is reported, and the offsets i
   assert.deepEqual(plan({ wall: "top", offset: 5000, padding: 600, width: 1500 }), []);
   assert.equal(plan({ wall: "top", offset: 5000, padding: 500, width: 1500 }).length, 1);
   assert.match(plan({ wall: "top", offset: 3300, padding: 300, width: 1500 })[0], /in front of the door between (Hall and Deck|Deck and Hall)/);
-  assert.match(plan({ wall: "top", offset: 4400, padding: 100, depth: 1500 }, { opening: "outward" })[0] ?? "", /swings open|in front of the door/);
+  // Beside the way through, but in the way of a leaf that opens onto the deck; one that opens into the hall is clear.
+  const beside = { wall: "top", offset: 4250, depth: 1500 };
+  assert.match(plan(beside)[0], /stands where the door between .* swings open/);
+  assert.deepEqual(plan(beside, { opening: "outward" }), []);
 });
 
 test("a wall on a terrace goes with its option, and turns with the plan", () => {
