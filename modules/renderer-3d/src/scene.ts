@@ -59,6 +59,8 @@ import {
   openCorners,
   voidRailings,
   stepRailings,
+  flightRailings,
+  undersideAt as stairUndersideAt,
   railingSlats,
   SLAB_THICKNESS,
   STAIR_DEPTH,
@@ -2112,19 +2114,29 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       });
     }
 
-    // Beside a void in the floor above, a railing runs along the steps, but where an opening here has one already.
+    // Along every open side of a stair a railing runs up its steps: beside a void in the floor above, between the
+    // flights and beside the floor the stair keeps, and beside an opening in its walls, but where an opening to a room
+    // under it has one already.
     for (const { stair } of flights) {
       const above = storeys[index + 1]?.part;
       const well = above?.stairs.find((candidate) => candidate.name === stair.name && candidate.stair?.part === "TOP");
-      if (!above || !well) continue;
-      const railed = openings.flatMap((opening) => stepRailings(part, opening)).map(({ outline }) => outline);
+      const { steps } = stairSteps(stair, inset);
+      const taken = openings.flatMap((opening) => stepRailings(part, opening)).map(({ outline }) => outline);
+      let count = 0;
+      const rail = (outline: Point[], limit?: (point: Point) => number): void => {
+        const pieces = taken.reduce((left, cut) => left.flatMap((piece) => subtractConvex(piece, cut)), [outline]);
+        for (const piece of pieces.flatMap((free) => stepRailingPieces(stair, free, steps, limit))) {
+          add({ id: `stair:${stair.name}:railing~${count}`, kind: "railing", material: "railing", storey: index, footprint: piece.footprint, bottom: L + piece.bottom, top: L + piece.top, surfaces: raised(piece.surfaces!) });
+          count += 1;
+        }
+        taken.push(outline);
+      };
       // Over another stair's well there may be a void beside the steps on this storey too: one railing for both.
-      const voids = voidRailings(above, well);
-      const own = stair.stacked ? voidRailings(part, stair).flatMap((outline) => voids.reduce((left, cut) => left.flatMap((piece) => subtractConvex(piece, cut)), [outline])) : [];
-      [...voids, ...own].flatMap((outline) => railed.reduce((left, cut) => left.flatMap((piece) => subtractConvex(piece, cut)), [outline]))
-        .flatMap((outline) => stepRailingPieces(stair, outline, stairSteps(stair, inset).steps)).forEach((piece, k) => {
-          add({ id: `stair:${stair.name}:railing~${k}`, kind: "railing", material: "railing", storey: index, footprint: piece.footprint, bottom: L + piece.bottom, top: L + piece.top, surfaces: raised(piece.surfaces!) });
-        });
+      if (above && well) for (const outline of [...voidRailings(above, well), ...stair.stacked ? voidRailings(part, stair) : []]) rail(outline);
+      for (const { outline, opening, ceiling, under } of flightRailings(part, stair, above)) {
+        const closed = Math.min(opening ? headsOf(opening).opening : Infinity, ceiling ? top - L : Infinity);
+        rail(outline, (point) => Math.min(closed, under ? stairUndersideAt(under, point) : Infinity));
+      }
     }
 
     // Walls, cut where openings pass through them: below a window's sill and above every head the wall goes on.

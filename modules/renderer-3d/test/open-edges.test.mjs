@@ -63,10 +63,11 @@ test("the railing stops you, walking free or solid, and the head of the stair le
   }
 });
 
-test("a long opening beside the flight has a railing all along it upstairs, and none on the storey below", () => {
+test("a long opening beside the flight has a railing all along it upstairs, and on the storey below one on the steps, not in the wall", () => {
   const { plan, scene } = load({ "opening:Study-Stair": { between: ["Study", "Stair"], width: 3000 } }, { "opening:Front-Stair": { between: ["Front", "Stair"], width: 2000 } });
   const [railing] = over(scene, 1, middle(opening(plan, "Study", "Stair")), "railing");
   assert.equal(Math.round(box(railing).maxX - box(railing).minX), 3000);
   assert.deepEqual(over(scene, 0, middle(opening(plan, "Front", "Stair")), "railing"), []);
   assert.deepEqual(over(scene, 0, middle(opening(plan, "Front", "Stair")), "wall"), []);
+  assert.ok(scene.solids.some(({ id, storey }) => storey === 0 && id.startsWith("stair:Stair:railing~")));
 });

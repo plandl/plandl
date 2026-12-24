@@ -58,7 +58,7 @@ A plan states one height: each `storey`'s floor-to-floor `height`. The [3D view]
 | Basement window sill | 1100mm | Bottom of a `window`'s glass in a [basement](../language/#basements-and-window-wells), where its well's floor is |
 | Window head | 2100mm | Top of a `window`'s glass, level with the door heads; a `"tall":"ceiling"` window's glass reaches the ceiling |
 | Balcony guard | 1000mm | On the open edges of a `terrace` above the first storey, and across a tall window or a door above it with no floor outside; also the railing across an `opening` [onto a `void` or a stairwell](../language/#openings-onto-stairs-and-voids) |
-| Stair railing | 900mm | Along a stair's steps, above the line through their nosings, where an `opening` [takes the wall beside them away](../language/#under-a-stair), and beside a `void` on [the floor the stair leaves free](../language/#the-floor-a-stair-leaves-free) |
+| Stair railing | 900mm | Along every open side of [a stair's steps](../3d-view/), above the line through their nosings: beside an `opening`, a `void` or [the floor the stair leaves free](../language/#the-floor-a-stair-leaves-free), and between the flights of a U |
 | Slatted screen | 1800mm | A `railing` with `"type":"slats"`; the other types stand as high as a balcony guard ([steps and railings](#outside-steps-and-railings)) |
 | Wall on a terrace | 2000mm | A [`partition` on a terrace](../language/#walls-on-a-terrace) open to the sky, without `height`; under a roof or a storey it reaches up to that |
 | Carport | 2400mm | Underside of a carport's roof, which is 150mm thick |

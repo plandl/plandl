@@ -13,6 +13,9 @@ const LEAST_STEP = 40;
 /** How far a riser stands in front of the walls that end inside its step, mm. */
 const PROUD = 1;
 
+/** A railing on a step is left out where less than this of it is open, mm. */
+const LEAST_RAILING = 100;
+
 /** One step of a stair: its outline, and how high the flight's underside is over a point of it, above the storey's floor, mm. */
 export interface StairStep {
   outline: Point[];
@@ -123,15 +126,17 @@ export function stepPieces(stair: ResolvedRoom, step: StairStep, top: number, pr
 
 /**
  * A railing along the edge of a flight, `outline` on its steps, a piece for each tread: from the tread up to
- * STAIR_RAILING_HEIGHT over the line through the nosings, which its top follows.
+ * STAIR_RAILING_HEIGHT over the line through the nosings, which its top follows, or over a landing or a winder. With
+ * `limit`, how high over the storey's floor something closes the side at a point, it ends there.
  */
-export function stepRailingPieces(stair: ResolvedRoom, outline: readonly Point[], steps: readonly StairStep[]): StepPiece[] {
+export function stepRailingPieces(stair: ResolvedRoom, outline: readonly Point[], steps: readonly StairStep[], limit?: (point: Point) => number): StepPiece[] {
   const { rise, risers } = stair.stair!;
   return steps.flatMap((step, k) => {
     const footprint = ccw(clipConvex(outline, step.outline));
     if (footprint.length < 3 || areaOf(footprint) < 100) return [];
     const bottom = rise / risers * (k + 1);
-    const tops = footprint.map((point) => step.under(point) + STAIR_DEPTH + STAIR_RAILING_HEIGHT);
+    const tops = footprint.map((point) => Math.max(bottom, Math.min(Math.max(bottom, step.under(point) + STAIR_DEPTH) + STAIR_RAILING_HEIGHT, limit?.(point) ?? Infinity)));
+    if (Math.max(...tops) - bottom < LEAST_RAILING) return [];
     const positions: number[] = [];
     footprint.forEach((p, i) => {
       const j = (i + 1) % footprint.length;
