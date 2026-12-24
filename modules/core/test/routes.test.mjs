@@ -93,26 +93,28 @@ test("a room whose doors lead only outside is reported, with a door to a room be
   const source = plan(
     "GRID LINES_X=[3m,6m] LINES_Y=[4m]",
     "ROOM NAME=Hall TYPE=CIRCULATION X=[0,1] Y=[0,1]",
-    "ROOM NAME=Utility TYPE=UTILITY X=[1,2] Y=[0,1]",
+    "ROOM NAME=Study TYPE=OFFICE X=[1,2] Y=[0,1]",
     "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=900mm",
-    "DOOR BETWEEN=[OUTSIDE,Utility] SIDE=BOTTOM WIDTH=900mm"
+    "DOOR BETWEEN=[OUTSIDE,Study] SIDE=BOTTOM WIDTH=900mm"
   );
   assert.deepEqual(routes(source), [[
     "ROOM_ONLY_FROM_OUTSIDE",
-    "Utility can be reached only from outside: its doors lead only to the outside, so nobody gets to it from inside the house. Add a door to Hall, for example DOOR BETWEEN=[Hall,Utility] WIDTH=900mm."
+    "Study can be reached only from outside: its doors lead only to the outside, so nobody gets to it from inside the house. Add a door to Hall, for example DOOR BETWEEN=[Hall,Study] WIDTH=900mm."
   ]]);
   // A store, a garage, a sauna, a bathroom or a WC may be an outbuilding's.
-  assert.deepEqual(routes(source.replace("TYPE=UTILITY", "TYPE=STORAGE")), []);
+  assert.deepEqual(routes(source.replace("TYPE=OFFICE", "TYPE=STORAGE")), []);
+  // Nor is a boiler room or a laundry with its own door outside.
+  assert.deepEqual(routes(source.replace("TYPE=OFFICE", "TYPE=UTILITY")), []);
   // A door to a carport is a door outside.
   const carport = plan(
     "GRID LINES_X=[3m,6m] LINES_Y=[4m,10m]",
     "ROOM NAME=Hall TYPE=CIRCULATION X=[0,1] Y=[0,1]",
-    "ROOM NAME=Utility TYPE=UTILITY X=[1,2] Y=[0,1]",
+    "ROOM NAME=Study TYPE=OFFICE X=[1,2] Y=[0,1]",
     "TERRACE NAME=Port TYPE=CARPORT X=[1,2] Y=[1,2]",
     "DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=900mm",
-    "DOOR BETWEEN=[Port,Utility] WIDTH=900mm"
+    "DOOR BETWEEN=[Port,Study] WIDTH=900mm"
   );
-  assert.match(routes(carport)[0][1], /^Utility can be reached only from outside: its doors lead only to Port/);
+  assert.match(routes(carport)[0][1], /^Study can be reached only from outside: its doors lead only to Port/);
 });
 
 /** A hall with a bedroom off it, and a corridor on to the living room and the kitchen beyond it. */

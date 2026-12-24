@@ -105,8 +105,9 @@ test("a window's clearance is kept only in front of the glass beside its door", 
   const source = plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=3m TALL=TRUE", "DOOR WALL=Living_TOP OFFSET=1.5m WIDTH=1m OPENING=OUTWARD");
   const spans = openingOn(source, "WINDOW").clearance.map(({ area }) => [Math.min(...area.map(({ x }) => x)), Math.max(...area.map(({ x }) => x))]);
   near(spans, [[1150, 1650], [2650, 4150]].map((span) => span.map((x) => x - 1150 + openingOn(source, "WINDOW").start.x)));
-  // A sofa in front of the glass is still in the way.
-  assert.match(found(source + "SOFA WALL=Living_TOP OFFSET=2.6m WIDTH=1.4m DEPTH=900mm\n", "CLEARANCE_BLOCKED")[0], /The sofa in Living stands in front of the tall window\./);
+  // A wardrobe in front of the glass is in the way; a sofa is not.
+  assert.deepEqual(found(source + "SOFA WALL=Living_TOP OFFSET=2.6m WIDTH=1.4m DEPTH=900mm\n", "CLEARANCE_BLOCKED"), []);
+  assert.match(found(source + "WARDROBE WALL=Living_TOP OFFSET=2.6m WIDTH=1.4m DEPTH=600mm\n", "CLEARANCE_BLOCKED")[0], /The wardrobe in Living stands in front of the tall window\./);
 });
 
 test("a glass door in an outer wall is a room's daylight; a solid or an inner one is not", () => {

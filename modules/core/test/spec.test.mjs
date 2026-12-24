@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import {
-  ADDON_DOOR_TYPES, ADDON_FURNITURE, ADDON_ROOM_TYPES, ADDONS, BIDET_TYPES, BUSH_TYPES, COMMANDS, CORE_EXAMPLE, DOOR_TYPES, FENCE_TYPES,
+  ADVICE, ADDON_DOOR_TYPES, ADDON_FURNITURE, ADDON_ROOM_TYPES, ADDONS, BIDET_TYPES, BUSH_TYPES, COMMANDS, CORE_EXAMPLE, DOOR_TYPES, FENCE_TYPES,
   FURNITURE_TYPES, PLANDL_ADDONS, PLANDL_ADDONS_INDEX, PLANDL_CHECKS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_GUIDE_INDEX, PLANDL_MAIN, PLANDL_SPEC, POTTED_PLANT_TYPES, ROOF_TYPES,
   ROOM_TYPES, SPEC_SECTIONS, SPEC_VERSION, TERRACE_TYPES, TOILET_TYPES, TREE_TYPES, WARNING_CODES, applyPatch, formatPlan, parameterNames, parsePlan,
   resolvePlan, specSection, warningsOf
@@ -103,7 +103,7 @@ test("every warning code is listed exactly once in the section checks or in each
   }
   for (const [code, text] of warningsOf("main")) assert.ok(PLANDL_CHECKS.includes(`  ${code.padEnd(23)} ${text}`) || PLANDL_CHECKS.includes(`  ${code.padEnd(23)} (advice) ${text}`), `PLANDL_CHECKS lacks ${code}'s text`);
   for (const id of Object.keys(ADDONS)) {
-    for (const [code, text] of warningsOf(id)) assert.ok(chapters[id].includes(`  ${code.padEnd(23)} ${text}`), `${id} lacks ${code}`);
+    for (const [code, text] of warningsOf(id)) assert.ok(chapters[id].includes(`  ${code.padEnd(23)} ${ADVICE.has(code) ? "(advice) " : ""}${text}`), `${id} lacks ${code}`);
   }
   assert.match(PLANDL_GUIDE, /plandl spec checks/);
 });
