@@ -445,3 +445,50 @@ test("infer writes a PLAN section's facts on its lines, and a carport's or pool'
   assert.equal(inferred.split("\n").length, source.split("\n").length);
   assert.deepEqual(errors(resolveAny(inferred).plan), []);
 });
+
+// The basement garage example: a house 10.1 x 11.9m at (18.6m,2.4m), its ramp running left from it towards the street.
+const garagePlot = (change = () => {}) => {
+  const json = JSON.parse(readFileSync(new URL("../../../examples/basement-garage.plandl.json", import.meta.url), "utf8"));
+  change(json["plot:Garden"], json["plan:House"]["storey:Basement"]);
+  return resolve(JSON.stringify(json));
+};
+
+test("the drive to a house with a garage in its basement ends at the top of the ramp, and a walk at the front door", () => {
+  const plot = garagePlot();
+  assert.deepEqual(codes(plot), []);
+  const [ramp] = socket(plot, "House").ramps;
+  assert.equal(ramp.length, 16500);
+  assert.equal(ramp.top.x, 18600 - 16500);
+  const [drive, walk] = plot.paths;
+  assert.deepEqual(drive.points.at(-1), ramp.top);
+  assert.equal(walk.points.at(-1).x, 18600);
+});
+
+test("a ramp stays on the plot and off what stands there, and wants a drive to it", () => {
+  const past = garagePlot((plot) => { plot["building:House"].at = [15000, 2400]; });
+  assert.deepEqual(codes(past, "error"), ["BUILDING_OUTSIDE_PLOT"]);
+  assert.match(messages(past, "BUILDING_OUTSIDE_PLOT")[0], /reaches 1500 mm past the edge.*each 100 mm of its "height" takes 500 mm off the ramp/);
+  const tree = garagePlot((plot) => { plot["tree:2"].at = [7000, 11700]; });
+  assert.deepEqual(codes(tree, "error"), ["BUILDING_ON_TREE"]);
+  const bench = garagePlot((plot) => { plot.bench = { at: [9000, 11700], width: 1500 }; });
+  assert.deepEqual(codes(bench, "error"), ["ON_BUILDING"]);
+  const none = garagePlot((plot) => { delete plot["path:1"]; delete plot["gate:Drive"]; });
+  assert.deepEqual(codes(none), ["PLOT_NO_DRIVEWAY"]);
+  const only = garagePlot((plot) => { delete plot["path:2"]; delete plot["gate:Walk"]; });
+  assert.deepEqual(codes(only), ["BUILDING_NO_PATH"]);
+  const lower = garagePlot((plot, basement) => { basement.height = 2350; });
+  assert.deepEqual(codes(lower, "error").filter((code) => code !== "STAIR_TOO_STEEP"), []);
+  assert.equal(socket(lower, "House").ramps[0].length, 14750);
+});
+
+test("a turned or mirrored building's ramp turns with it", () => {
+  const turned = garagePlot((plot) => {
+    plot.points = [[0, 0], [16000, 0], [16000, 36000], [0, 36000]];
+    plot["fence:1"].edge = 1;
+    for (const key of Object.keys(plot)) if (/^(tree|flowers|bush|gate|path):/.test(key)) delete plot[key];
+    plot["building:House"] = { plan: "House", at: [2000, 18600], rotate: 270 };
+  });
+  assert.deepEqual(codes(turned, "error"), []);
+  const [ramp] = socket(turned, "House").ramps;
+  assert.equal(ramp.top.y, 18600 - 16500);
+});
