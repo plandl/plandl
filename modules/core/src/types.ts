@@ -1123,6 +1123,11 @@ export interface ResolvedOpening {
    */
   drop?: true;
   /**
+   * An OPENING between a stair and a space that takes some of its cells, with the stair's steps behind it: the wall is
+   * open there, but nobody goes through, so it joins no spaces (`connections`) and keeps no clearance.
+   */
+  edge?: true;
+  /**
    * Doors and openings: a landing on each side that has a space. Windows: the floor in front, which only tall
    * furniture (TALL_FURNITURE) may not take, and no furniture at all in front of a TALL window.
    */

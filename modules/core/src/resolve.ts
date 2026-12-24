@@ -37,12 +37,12 @@ import {
   FIREPLACE_CLEARANCE,
   SHAFT_SIZES,
   STOVE_PADDING,
-  STAIR_DEPTH, STAIR_MIN_GOING
+  STAIR_MIN_GOING
 } from "./defaults.js";
 import { cornerFireplace, flueOf } from "./fireplace.js";
 import { applySelection, checkedSelections, defaultSelection, describePicked, hasOptions, normalizeSelection, optionSetup, pickedBeyond, recordSelections } from "./options.js";
 import type { ResolvedSelection } from "./options.js";
-import { givenUp, layOutFlights, stairUnderside, wallInStair, winderCount } from "./stairs.js";
+import { givenUp, layOutFlights, stairBeside, wallInStair, winderCount } from "./stairs.js";
 import { claimUnderStair } from "./under-stair.js";
 import { railedAcross } from "./open-edges.js";
 import { showerGeometry } from "./shower.js";
@@ -1934,7 +1934,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     opening.faces = { inside, outside };
     const depth = clearanceDepth ?? (opening.type === "WINDOW" ? WINDOW_CLEARANCE : PASSAGE_CLEARANCE);
     opening.clearance = [];
-    if (depth <= 0) return;
+    if (depth <= 0 || opening.edge) return;
     // Nobody walks through an opening with a railing across all of it.
     if (clearanceDepth === undefined && railedAcross(plan, opening)) return;
     const horizontal = opening.side === "TOP" || opening.side === "BOTTOM";
@@ -1978,20 +1978,15 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     return found.length > 0 ? found.join(", ") : "none";
   };
   // A room under a stair's higher flights has a wall to the rest of the stair, with steps behind it: no way through.
+  const stairInside = (rooms: readonly string[]): ResolvedRoom | undefined => rooms.map((name) => spaceByName.get(name)).find((space) => space?.under);
   const againstSteps = (wall: Pick<ResolvedWall, "start" | "end" | "rooms">): boolean => {
-    const stair = wall.rooms.map((name) => spaceByName.get(name)).find((space) => space?.under);
-    if (!stair || !wallInStair(stair, wall)) return false;
-    // Past the wall, on the stair's side of it: steps, unless it is the floor inside an L or C.
-    const vertical = Math.abs(wall.start.x - wall.end.x) <= EPSILON;
-    const [x, y] = [(wall.start.x + wall.end.x) / 2, (wall.start.y + wall.end.y) / 2];
-    const beyond = [-1, 1].map((side) => vertical ? { x: x + side * STAIR_DEPTH, y } : { x, y: y + side * STAIR_DEPTH })
-      .filter((point) => !stair.under!.some(({ bounds }) => point.x > bounds.minX && point.x < bounds.maxX && point.y > bounds.minY && point.y < bounds.maxY));
-    return beyond.some((point) => stairUnderside(stair).some(({ box }) => point.x > box.minX && point.x < box.maxX && point.y > box.minY && point.y < box.maxY));
+    const stair = stairInside(wall.rooms);
+    return stair !== undefined && stairBeside(stair, wall) === "STEPS";
   };
   const noDoorUnderStair = (room: string, stair: string, swapped = false): string => {
     const flight = spaceByName.get(stair)?.stair;
     const inner = flight && flight.floor > 0 && swapped ? ` To open onto the floor ${flight.shape === "U" ? "in front of its short flight" : `inside the ${flight.shape}`}, name the stair first: BETWEEN=[${stair},${room}] OPENING=OUTWARD.` : "";
-    return `${room} is under ${stair}: the wall between them has the stair's steps behind it, so nobody can go through it. Put the door of ${room} in another of its walls, at the end where the stair is high.${inner}`;
+    return `${room} is under ${stair}: the wall between them has the stair's steps behind it, so nobody can go through it. Put the door of ${room} in another of its walls, at the end where the stair is high. To leave the steps open to ${room} instead, write an OPENING there: it takes the wall away, and nobody goes through.${inner}`;
   };
   const placeBetween = (definition: OpeningDefinition, width: number): { wall: string; offset: number; hinge?: DoorHinge; swing?: DoorSwing } | undefined => {
     const [first, second] = definition.between!;
@@ -2017,6 +2012,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     interface Run { vertical: boolean; fixed: number; side: WallSide; start: number; end: number }
     const pieces: Run[] = [];
+    // Walls with steps behind them: an OPENING may take one away, but it is no way through.
+    const closed: Run[] = [];
     let diagonal: ReturnType<typeof diagonalFace>;
     let underFlight = false;
     for (const wall of plan.walls) {
@@ -2026,9 +2023,10 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       const matches = fromMembers ? others.length === 1 && fromMembers.has(others[0]!) : others.length === 0 && wall.type === "OUTER";
       if (!matches) continue;
       const member = spaceByName.get(own[0]!)!;
-      if (againstSteps(wall) || member.type === "STAIR" && wallInStair(member, wall)) {
+      const steps = againstSteps(wall);
+      if (steps || member.type === "STAIR" && wallInStair(member, wall)) {
         underFlight = true;
-        continue;
+        if (definition.openingType !== "OPENING" || member.type === "STAIR") continue;
       }
       if (isDiagonal(wall)) {
         diagonal = diagonalFace(member);
@@ -2041,19 +2039,27 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         : Math.abs(member.bounds.minY - fixed) <= EPSILON ? "BOTTOM" : "TOP";
       const a = vertical ? wall.start.y : wall.start.x;
       const b = vertical ? wall.end.y : wall.end.x;
-      pieces.push({ vertical, fixed, side, start: Math.min(a, b), end: Math.max(a, b) });
+      (steps ? closed : pieces).push({ vertical, fixed, side, start: Math.min(a, b), end: Math.max(a, b) });
+    }
+    if (pieces.length === 0 && !diagonal && underFlight && definition.openingType === "OPENING" && intoRoom.type === "STAIR") {
+      // Inside its rectangle a stair has no side to measure along: the opening is measured on the room's.
+      const { betweenSide, ...rest } = definition;
+      return placeBetween({ ...rest, between: [into, from], ...(betweenSide ? { betweenSide: oppositeSide(betweenSide) } : {}) }, width);
     }
     if (definition.betweenSide) {
       const wanted = definition.betweenSide;
-      const sides = [...new Set<WallName>([...pieces.map((piece) => piece.side), ...(diagonal ? ["DIAGONAL" as const] : [])])];
+      const sides = [...new Set<WallName>([...[...pieces, ...closed].map((piece) => piece.side), ...(diagonal ? ["DIAGONAL" as const] : [])])];
       const kept = pieces.filter((piece) => piece.side === wanted);
       if (wanted !== "DIAGONAL") diagonal = undefined;
-      if (sides.length > 0 && kept.length === 0 && !diagonal) {
+      closed.splice(0, closed.length, ...closed.filter((piece) => piece.side === wanted));
+      if (sides.length > 0 && kept.length === 0 && closed.length === 0 && !diagonal) {
         report(diagnostics, "ROOMS_NOT_ADJACENT", `${into} meets ${from === OUTSIDE ? "the outside" : from} only on its ${sides.join(", ")} side, not ${wanted}.`, definition.location);
         return undefined;
       }
       pieces.splice(0, pieces.length, ...kept);
     }
+    // The way onto the stair where there is one, or else the side of its steps.
+    if (pieces.length === 0 && !diagonal) pieces.push(...closed);
     if (pieces.length === 0 && !diagonal && underFlight) {
       const [under, stair] = intoRoom.type === "STAIR" ? [from, into] : [into, from];
       report(diagnostics, "ROOMS_NOT_ADJACENT", noDoorUnderStair(under, stair, intoRoom.type === "STAIR"), definition.location);
@@ -2231,6 +2237,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     };
     const hosts = hostWalls(opening);
     opening.wallThickness = Math.max(0, ...hosts.map((wall) => wall.thickness));
+    const inside = opening.type === "OPENING" ? stairInside(hosts.flatMap((wall) => wall.rooms)) : undefined;
+    if (inside && stairBeside(inside, opening, true) === "STEPS") opening.edge = true;
     const clearanceDepth = definition.clearance ? length(definition.clearance, `${definition.openingType} CLEARANCE`, diagnostics, true) : undefined;
     finishOpening(opening, hosts, clearanceDepth);
     if (definition.curtains && face) {
@@ -2364,7 +2372,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       });
       continue;
     }
-    if (hosts.some(againstSteps)) {
+    if (opening.edge) continue;
+    if (opening.type === "DOOR" && hosts.some(againstSteps)) {
       const [room, stair] = spaceByName.get(opening.component)?.type === "STAIR" ? [other, opening.component] : [opening.component, other];
       report(diagnostics, "ROOMS_NOT_ADJACENT", noDoorUnderStair(room, stair), opening.location);
       continue;
