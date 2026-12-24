@@ -869,6 +869,14 @@ export interface ResolvedStairFlight {
   short?: { flight: "FIRST" | "LAST"; length: number; free: number; treads: number[] };
 }
 
+/** The cells of a stair's rectangle that another space (`room`) is in too, by their grid lines and in mm. */
+export interface StairClaim {
+  room: string;
+  x: [number, number];
+  y: [number, number];
+  bounds: { minX: number; maxX: number; minY: number; maxY: number };
+}
+
 export interface ResolvedRoom {
   name: string;
   /** The text drawn for the space, from LABEL. Omitted when the space has none, and its NAME is drawn. */
@@ -894,12 +902,17 @@ export interface ResolvedRoom {
    * A stair on the storey it starts from: the cells of its rectangle that rooms use, under its landing and higher
    * flights. They are the rooms' floor, not the stair's: `x`, `y` and `bounds` stay the whole stair.
    */
-  under?: Array<{ room: string; x: [number, number]; y: [number, number]; bounds: { minX: number; maxX: number; minY: number; maxY: number } }>;
+  under?: StairClaim[];
   /**
    * A stair on the storey it rises to: the cells of its rectangle that rooms of that storey stand on, over its first
    * steps. They are the rooms' floor, not the stairwell's: `x`, `y` and `bounds` stay the whole stair.
    */
-  given?: Array<{ room: string; x: [number, number]; y: [number, number]; bounds: { minX: number; maxX: number; minY: number; maxY: number } }>;
+  given?: StairClaim[];
+  /**
+   * A stair on a storey between two others: the cells it shares with the stairs under or over it there, one that
+   * arrives and one that goes on up. Each names the other in `room`; the cells are still its own too.
+   */
+  stacked?: StairClaim[];
   /** ROOM HALF: the triangle of the rectangle this room keeps. `bounds` stays the whole rectangle. */
   half?: HalfCorner;
   x: [number, number];
@@ -985,6 +998,11 @@ export interface ResolvedWall {
   outside: number;
   interiorSide?: "LEFT" | "RIGHT";
   rooms: string[];
+  /**
+   * Beside a stair over another stair, two in the same cells: the well of the one that arrives is in `rooms`, and here,
+   * under its name, the one that goes on up.
+   */
+  stacked?: Record<string, string>;
 }
 
 /**

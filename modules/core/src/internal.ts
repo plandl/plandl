@@ -12,6 +12,7 @@ export * from "./basements.js";
 export * from "./ramps.js";
 export * from "./stairs.js";
 export * from "./under-stair.js";
+export * from "./stacked-stairs.js";
 export * from "./open-edges.js";
 export * from "./terrace-edges.js";
 export * from "./shower.js";
