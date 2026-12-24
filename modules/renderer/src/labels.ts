@@ -121,11 +121,12 @@ function share(label: LabelBox, { shape, box, square }: Shape): number {
 }
 
 /** What stands on one storey's floor: its furniture with its chairs, its columns and posts, and the doors' swings. */
-export function labelObstacles(plan: ResolvedPlan): LabelObstacle[] {
+export function labelObstacles(plan: ResolvedPlan, words: readonly Point[][] = []): LabelObstacle[] {
   const obstacle = (shape: Point[], cost: number): LabelObstacle => ({ ...shapeOf(shape), cost });
   return [
     // A tree is drawn with its crown.
     ...plan.furniture.filter((item) => item.type !== "MIRROR").flatMap((item) => item.type === "TREE" ? [item.outline ?? item.footprint] : occupiedFloor(item)).map((shape) => obstacle(shape, 1)),
+    ...words.map((shape) => obstacle(shape, 1.5)),
     ...(plan.columns ?? []).map((column) => obstacle(column.outline, 1.5)),
     ...(plan.partitions ?? []).map((partition) => obstacle(partition.footprint, 1.5)),
     ...allSpaces(plan).flatMap((room) => room.roof?.posts ?? room.carport?.posts ?? []).map((post) => obstacle(post, 1.5)),
