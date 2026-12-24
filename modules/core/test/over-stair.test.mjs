@@ -104,3 +104,20 @@ test("a room too far over the steps is given a grid line there, not the free cel
   far["plan:House"]["gridline:OverSteps"].y = 3800;
   assert.deepEqual(resolveSource(JSON.stringify(far)).plan.diagnostics.filter(({ severity }) => severity === "error"), []);
 });
+
+test("a balcony over the first steps is measured from the house's wall there, not from the stair under it", () => {
+  // The stair starts at the front of the house, entered from the hall beside it; the balcony runs out past the front.
+  const balcony = (out) => ({
+    version: "1.0",
+    "plan:House": {
+      grid: { lines_x: [1100, 5000], lines_y: [out, out + 4000, out + 6000] },
+      "gridline:OverFoot": { y: out + 500 },
+      "storey:Ground": { height: 2800, "room:Hall": { type: "circulation", x: [1, 2], y: [1, 3] }, "room:Back": { x: [0, 1], y: [2, 3] }, "stair:Stair": { x: [0, 1], y: [1, 2], up: "top" } },
+      "storey:Upper": { height: 2700, "room:Main": { x: [1, 2], y: ["OverFoot", 3] }, "room:Head": { x: [0, 1], y: [2, 3] }, "terrace:Balcony": { x: [0, 2], y: [0, "OverFoot"] } }
+    }
+  });
+  const found = (out) => resolve(balcony(out)).diagnostics.filter(({ code }) => code === "BALCONY_UNSUPPORTED").map(({ message }) => message);
+  assert.deepEqual(errors(resolve(balcony(1000))), []);
+  assert.deepEqual(found(1000), []);
+  assert.match(found(1200)[0], /reaches 1700 ?mm out from the house/);
+});
