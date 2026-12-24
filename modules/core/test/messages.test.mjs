@@ -40,7 +40,7 @@ const WRONG = {
   "a bed's bench as a kind": [plan({ "room:Living": { ...room, bed: { wall: "top", offset: 500, width: 1600 }, foot_bench: { wall: "top", offset: 600, width: 1400 } } }), "SCHEMA", /part of the bed: write "foot_bench":true on it/],
   "a foot bench misspelt": [plan({ "room:Living": { ...room, bed: { wall: "top", offset: 500, width: 1600, footbench: true } } }), "SCHEMA", /Did you mean foot_bench\?/],
   "a foot bench that is no yes or no": [plan({ "room:Living": { ...room, bed: { wall: "top", offset: 500, width: 1600, foot_bench: "wood" } } }), "INVALID_PARAMETER", /"foot_bench" must be true or false/],
-  "a bench of its own at a bed's foot": [plan({ "room:Living": { ...room, bed: { wall: "top", offset: 700, width: 1600 }, bench: { wall: "top", offset: 800, padding: 2000, width: 1400, depth: 400 } } }), "CLEARANCE_BLOCKED", /write "foot_bench":true on the bed and take the bench out/],
+  "a shoe bench at a bed's foot": [plan({ "room:Living": { ...room, bed: { wall: "top", offset: 700, width: 1600 }, shoe_bench: { wall: "top", offset: 800, padding: 2000, width: 1400, depth: 400 } } }), "CLEARANCE_BLOCKED", /write "foot_bench":true on the bed and take the shoe bench out/],
   "a table of no shape": [plan({ "room:Living": { ...room, table: { wall: "top", offset: 500, width: 1200, shape: "star" } } })]
 };
 

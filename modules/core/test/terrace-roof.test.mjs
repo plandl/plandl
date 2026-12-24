@@ -221,7 +221,7 @@ test("its posts count as walls for furniture and doors, and a barbecue does not 
   );
   assert.deepEqual(found(porch, "CLEARANCE_BLOCKED"), [[
     "CLEARANCE_BLOCKED",
-    "The roof post on the lower edge of Porch, 3.23m from its left end stands in front of the door between Hall and Porch, 480mm away. Keep 800mm free there to walk through. Move it along its wall: OFFSET=2844mm or OFFSET=1923mm."
+    "The roof post on the lower edge of Porch, 3.23m from its left end stands in front of the door between Hall and Porch, 480mm away. Keep 800mm free there to walk through, over a width of at least 600mm (now 357mm). Move it along its wall: OFFSET=2844mm or OFFSET=1923mm."
   ]]);
   assert.deepEqual(found(porch.replace("OFFSET=2.4m", "OFFSET=2844mm"), "CLEARANCE_BLOCKED"), []);
   assert.deepEqual(found(porch.replace("OFFSET=2.4m", "OFFSET=1923mm"), "CLEARANCE_BLOCKED"), []);

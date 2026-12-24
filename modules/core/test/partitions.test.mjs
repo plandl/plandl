@@ -114,6 +114,34 @@ test("none stands in the floor a piece, a door or a window needs, whatever it is
   const swing = found(house({ partition: { wall: "bottom", offset: 900, padding: 200, depth: 400 } }, { clearance: 0 }));
   assert.deepEqual(swing.map(([code]) => code), ["CLEARANCE_BLOCKED"]);
   assert.match(swing[0][1], /swings open/);
+  // Nor is a way 600mm wide past it enough where the leaf swings into it; a narrower one is said of the landing, once.
+  const lane = found(house({ partition: { wall: "bottom", offset: 900, depth: 500 } }));
+  assert.deepEqual(lane.map(([code]) => code), ["CLEARANCE_BLOCKED"]);
+  assert.match(lane[0][1], /swings open/);
+  const narrow = found(house({ partition: { wall: "bottom", offset: 700, depth: 500 } }));
+  assert.deepEqual(narrow.map(([code]) => code), ["CLEARANCE_BLOCKED"]);
+  assert.match(narrow[0][1], /stands in front of the door/);
+});
+
+test("a partition in a hall leaves room past a bathroom's door that opens into it", () => {
+  const hall = (padding) => {
+    const bare = found(plan());
+    return found(plan({ wall: "top", offset: 1700, padding, width: 1500 })).filter(([, message]) => !bare.some(([, other]) => other === message));
+  };
+  const plan = (partition) => ({
+    version: "1.0",
+    "plan:House": {
+      grid: { lines_x: [5000], lines_y: [3000, 5000] },
+      "room:Bath": { x: [0, 1], y: [0, 1], type: "bathroom" },
+      "room:Hall": { x: [0, 1], y: [1, 2], type: "circulation", ...(partition ? { partition } : {}) },
+      "door:Bath": { between: ["Bath", "Hall"], width: 800, at: "center" },
+      "door:Entrance": { between: ["Hall", "outside"], side: "left", width: 1000 }
+    }
+  });
+  assert.deepEqual(hall(100), []);
+  const [[code, message], ...rest] = hall(500);
+  assert.deepEqual([code, rest], ["DOOR_INTO_CORRIDOR", []]);
+  assert.match(message, /to walk past when it stands open/);
 });
 
 test("what stands behind a partition is not in the clearance before it", () => {
