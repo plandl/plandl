@@ -29,8 +29,8 @@
       "type":"garage",
       "x":[2,3],
       "y":[0,1],
-      "car:1":{"wall":"top","offset":700,"padding":850,"width":1800,"depth":5000},
-      "car:2":{"wall":"top","offset":3800,"padding":850,"width":1800}
+      "car:1":{"wall":"top","offset":700,"padding":850,"width":1800},
+      "car:2":{"wall":"top","offset":3800,"padding":850,"width":1800,"depth":4700}
     },
     "room:Workshop":{
       "type":"utility",

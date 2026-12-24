@@ -131,6 +131,7 @@ export type Material =
   | "dark"
   | "brake"
   | "tint"
+  | "trim"
   | "lens"
   | "lawn"
   | "ceiling"

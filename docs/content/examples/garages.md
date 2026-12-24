@@ -13,7 +13,7 @@ A `room` with `"type":"garage"` is a room with walls where a car parks. It needs
 
 **Garage doors** are a `door` with `"type":"sectional"`, `"roller"` or `"tilt"`. They open overhead, so they have no hinge and sweep no floor: the drawing shows the shut door on the inside face and, dashed, where it lies open. A sectional door folds up in panels under the ceiling, a roller door rolls up onto a drum over the opening, and a tilt door swings up in one piece, partly outside. A garage door is at least 2.4 m wide for one car and 4.8 m for two. Ordinary doors are `"type":"hinged"`, the default.
 
-**Cars.** `"car":{"wall":"top","offset":850,"padding":850,"width":1800}` in the garage parks a car nose to the back wall: `width` is its width without mirrors, `depth` its length, 4.7 m by default, 4.2 m for the small one and 5 m for the large one. It keeps 700 mm beside its doors and across its nose, and drives in from the side away from its wall, so its tail may stand in the garage door's landing. Turn on **Clearances** to see them.
+**Cars.** `"car":{"wall":"top","offset":850,"padding":850,"width":1800}` in the garage parks a car nose to the back wall: `width` is its width without mirrors, `depth` its length, 5 m by default, 4.7 m for the family car beside it in the double garage and 4.2 m for the small one. It keeps 700 mm beside its doors and across its nose, and drives in from the side away from its wall, so its tail may stand in the garage door's landing. Turn on **Clearances** to see them.
 
 A carport, a roof on posts with no walls, is on the [carport page](../carport/); a garage in a whole house, with a drive and a gate, is in [sauna, pool and garage](../sauna-pool-garage/).
 

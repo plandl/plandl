@@ -146,19 +146,19 @@ test("walking, a car stands in the way, its doors shut or open", () => {
   assert.ok(world.blocked(side.x, side.y, floor), "and its side");
 });
 
-test("a car's doors are as long as a family car's, and open to the clearance at a usual stop", () => {
-  // On the 4.7m car: a front door about 1.1m long, from behind the front wheel arch, and a rear one about 1.0m, ending
+test("a car's doors are as long as a large SUV's, and open to the clearance at a usual stop", () => {
+  // On the 5m car: a front door about 1.25m long, from behind the front wheel arch, and a rear one about 1.05m, ending
   // ahead of the rear one.
-  assert.equal(item.depth, 4700);
+  assert.equal(item.depth, 5000);
   const lengths = (side) => doors
     .filter((door) => Math.sign((middle(door.footprint).x - centre.x) * acrossUnit.x + (middle(door.footprint).y - centre.y) * acrossUnit.y) === side)
     .map((door) => ({ from: Math.min(...door.footprint.map(back)), length: Math.max(...door.footprint.map(back)) - Math.min(...door.footprint.map(back)), degrees: (Math.abs(door.hinge.angle) * 180) / Math.PI }))
     .sort((p, q) => p.from - q.from);
   for (const side of [1, -1]) {
     const [front, rear] = lengths(side);
-    assert.ok(front.from > 1200 && front.from < 1350, `front door starts ${front.from}mm back`);
-    assert.ok(front.length > 1050 && front.length < 1250, `front door ${front.length}mm long`);
-    assert.ok(rear.length > 900 && rear.length < 1100, `rear door ${rear.length}mm long`);
+    assert.ok(front.from > 1300 && front.from < 1400, `front door starts ${front.from}mm back`);
+    assert.ok(front.length > 1150 && front.length < 1300, `front door ${front.length}mm long`);
+    assert.ok(rear.length > 950 && rear.length < 1150, `rear door ${rear.length}mm long`);
     // Standing 700mm out takes the front door to its first or second stop, 30-45 degrees, not barely ajar.
     assert.ok(front.degrees > 30 && front.degrees < 45, `front door opens ${front.degrees} degrees`);
     assert.ok(rear.degrees > 35 && rear.degrees < 55, `rear door opens ${rear.degrees} degrees`);
