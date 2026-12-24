@@ -105,6 +105,8 @@ import type {
   WallSide
 } from "./types.js";
 import { carportFrame } from "./carport.js";
+import { doorSteps, openSides, terraceRailings, terraceSteps } from "./terrace-edges.js";
+import type { StepsLevel, TerraceEdge, TerraceSides } from "./terrace-edges.js";
 import { outlines } from "./outline.js";
 import { diagonalEnds, halfLegs, halfTriangle, isDiagonal, leftAtEnd as leftAtEndOf, openingInward, otherHalf } from "./half.js";
 import { overlapArea } from "./analyze.js";
@@ -464,6 +466,8 @@ interface LayoutContext {
   /** Stairs on this storey, both the flights that start here and the stairwells of flights from below. */
   stairs?: StairPart[];
   checkGridFirst?: boolean;
+  /** Where the storey is; on the ground without it. */
+  level?: StepsLevel;
 }
 
 const indoor = (room: ResolvedRoom | undefined): boolean => room !== undefined && room.type !== "TERRACE";
@@ -1261,6 +1265,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (!cover.definition.overhang && coveredRoots.some((other) => other !== root && groundsMeet(groundOf(root), groundOf(other)))) cover.overhang = 0;
   }
   // A carport's roof, and a covered terrace's, stands on the plan's columns along its open edges, and on posts of its own.
+  const framed: Array<{ root: ResolvedRoom; members: ResolvedRoom[]; spacing: number }> = [];
   const standing = columns.map((column) => ({ column, reach: { x: outsideOf("X", column.x), y: outsideOf("Y", column.y) } }));
   for (const root of spaces) {
     if (root.type !== "TERRACE" || root.compound !== root.name) continue;
@@ -1269,7 +1274,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const joins = joined.has(root.name);
     if (!carport && !cover && !joins) continue;
     const members = spaces.filter((space) => space.compound === root.name);
-    const frame = carportFrame(members, carport ? CARPORT_POST_SPACING : TERRACE_POST_SPACING, standing);
+    const spacing = carport ? CARPORT_POST_SPACING : TERRACE_POST_SPACING;
+    const frame = carportFrame(members, spacing, standing);
+    framed.push({ root, members, spacing });
     if (carport) root.carport = frame;
     if (joins) {
       const type = houseRoof!.type ?? "HIP";
@@ -1459,6 +1466,47 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     return segments.sort((a, b) => a.start - b.start);
   };
+
+  // Steps down from the terraces to the ground, and what may stand along their edges.
+  const terraceSides: TerraceSides = {
+    isTerrace: (wall, name, what, location) => {
+      const space = spaceByName.get(name);
+      if (space?.type === "TERRACE") return true;
+      if (!space && wrongStorey(name, location)) return false;
+      const terraces = spaces.filter((candidate) => candidate.type === "TERRACE").map((candidate) => candidate.name);
+      const why = space ? `${name} is a ${space.type === "ROOM" ? "room" : space.type.toLowerCase()}` : `there is no terrace ${name} here`;
+      report(diagnostics, "INVALID_WALL_REFERENCE", `${what} WALL=${wall}: ${what === "STEPS" ? "outside steps go down" : "a railing stands"} ${what === "STEPS" ? "from" : "along"} the edge of a TERRACE, and ${why}.${didYouMean(name, terraces)}${terraces.length > 0 ? ` Terraces: ${terraces.join(", ")}.` : ""}`, location);
+      return false;
+    },
+    compound: (name) => spaceByName.get(name)!.compound,
+    edges: (name, side) => {
+      const horizontal = side === "BOTTOM" || side === "TOP";
+      const found: TerraceEdge[] = [];
+      let cursor = 0;
+      for (const segment of segmentsFor(descendants(name), side)) {
+        const pieces = (segment.room.outline?.edges ?? []).filter((edge) => edge.beyond !== "MEMBER" && edgeSide(edge) === side).map((edge) => {
+          const values = horizontal ? [edge.start.x, edge.end.x] : [edge.start.y, edge.end.y];
+          return { fixed: horizontal ? edge.start.y : edge.start.x, from: Math.max(segment.start, Math.min(...values)), to: Math.min(segment.end, Math.max(...values)), beyond: edge.beyond };
+        }).filter((edge) => Math.abs(edge.fixed - segment.fixed) <= EPSILON && edge.to - edge.from > EPSILON).sort((a, b) => a.from - b.from);
+        for (const piece of pieces) {
+          const last = found.at(-1);
+          if (last && last.beyond === piece.beyond && Math.abs(last.fixed - piece.fixed) <= EPSILON && Math.abs(last.to - piece.from) <= EPSILON) last.to = piece.to;
+          else found.push({ side, ...piece, offset: cursor + piece.from - segment.start });
+        }
+        cursor += segment.end - segment.start;
+      }
+      return found;
+    },
+    millimetres: (value, label, allowZero) => length(value, label, diagnostics, allowZero),
+    report: (code, message, location) => report(diagnostics, code, message, location)
+  };
+  const outsideSteps = terraceSteps(document.definitions.filter((definition) => definition.kind === "steps"), terraceSides, context.level ?? "GROUND");
+  // The posts of a roof over steps stand clear of them.
+  for (const { root, members, spacing } of outsideSteps.length > 0 ? framed : []) {
+    const frame = carportFrame(members, spacing, standing, outsideSteps);
+    if (root.carport) root.carport = frame;
+    if (root.roof) root.roof.posts = frame.posts;
+  }
 
   // The floor of a compound space: each member cell inset by the walls around it, and open where it meets
   // another member, so furniture hung on one member's wall may stand across into the rest of the space.
@@ -1845,7 +1893,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(definition.furnitureType === "TOILET" && definition.toiletType ? { toiletType: definition.toiletType } : {}),
       ...(definition.bidetType ? { bidetType: definition.bidetType } : {}),
       ...(definition.boxed ? { boxed: true as const } : {}),
-      ...(tiers > 1 ? { tiers } : {}),
+      ...(tiers > 1 || (definition.furnitureType === "BENCH" && room.roomType === "SAUNA") ? { tiers } : {}),
       ...(definition.fireplace ? { fireplace: { ...definition.fireplace } } : {}),
       ...(definition.stools ? { stools: { side: definition.stools, count: definition.seats?.value ?? islandSeats(width) } } : {}),
       location: definition.location
@@ -2264,6 +2312,30 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     };
   };
 
+  // STEPS on a door or opening: down to the ground from its outer face.
+  const layDoorSteps = (opening: ResolvedOpening, definition: OpeningDefinition, hosts: ResolvedWall[]): void => {
+    const what = `This ${definition.openingType}'s STEPS=${definition.steps}`;
+    if (context.level && context.level !== "GROUND") {
+      report(diagnostics, "STEPS_NO_GROUND", `${what} ${context.level === "ABOVE" ? "would start above" : "would start below"} the ground: outside steps go down to the ground, from the ground storey only. Remove STEPS.`, definition.location);
+      return;
+    }
+    const names = [...new Set(hosts.flatMap((wall) => wall.rooms))];
+    const terrace = names.map((name) => spaceByName.get(name)!).find((space) => space.type === "TERRACE");
+    if (terrace) {
+      report(diagnostics, "STEPS_NOT_OUTSIDE", `${what} would go down onto the terrace ${terrace.name}, which is level with the floor. Remove STEPS here; where the terrace needs steps down to the ground, write STEPS WALL=${terrace.name}_${openSides(terraceSides, terrace.name)[0] ?? "BOTTOM"}, the side they go down from.`, definition.location);
+      return;
+    }
+    if (hosts.length === 0 || hosts.some((wall) => wall.type !== "OUTER")) {
+      report(diagnostics, "STEPS_NOT_OUTSIDE", `${what} would go down inside the house: it leads to ${names.filter((name) => name !== opening.component).join(" and ") || "no outside"}. Outside steps go down to the ground from a door in an outer wall. Remove STEPS.`, definition.location);
+      return;
+    }
+    const building = [
+      ...plan.walls.filter((wall) => wall.type === "OUTER").map(wallPoints),
+      ...spaces.filter((space) => space.type === "TERRACE").flatMap((space) => space.outline?.pieces ?? [])
+    ];
+    outsideSteps.push(doorSteps(opening, definition.steps!, building));
+  };
+
   for (const definition of document.definitions) {
     if (definition.kind !== "opening") continue;
     const width = length(definition.width, `${definition.openingType} WIDTH`, diagnostics);
@@ -2378,6 +2450,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       opening.curtains = wallRectangle(origin, along, inward, low, high, opening.faces.inside, opening.faces.inside + CURTAIN_DEPTH);
     }
     plan.openings.push(opening);
+    if (definition.steps) layDoorSteps(opening, definition, hosts);
 
     if (opening.type !== "DOOR" || opening.inferred || hosts.length === 0 || hosts.some((wall) => wall.type !== "INNER")) continue;
     const otherNames = new Set(hosts.flatMap((wall) => wall.rooms).filter((name) => name !== opening.component));
@@ -2510,6 +2583,22 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     plan.connections.push(connection);
   }
 
+  if (outsideSteps.length > 0) plan.steps = outsideSteps;
+  const railingLines = document.definitions.filter((definition) => definition.kind === "railing");
+  if (railingLines.length > 0) {
+    // A railing leaves out the steps, and every door and opening in or beside its edge, whichever face of the wall that is on.
+    const gaps = plan.openings.filter((opening) => opening.type !== "WINDOW").flatMap((opening) => {
+      const inward = openingInward(opening);
+      return [0, opening.faces.inside, -opening.faces.outside].map((by) => ({
+        start: { x: opening.start.x + inward.x * by, y: opening.start.y + inward.y * by },
+        end: { x: opening.end.x + inward.x * by, y: opening.end.y + inward.y * by }
+      }));
+    });
+    const posts = [...framed.flatMap(({ root }) => root.roof?.posts ?? root.carport?.posts ?? []), ...columns.map((column) => column.outline)];
+    const railings = terraceRailings(railingLines, terraceSides, [...outsideSteps, ...gaps], posts, defaults.outerThickness);
+    if (railings.length > 0) plan.railings = railings;
+  }
+
   // What OFFSET runs along on each side of each space: its usable wall pieces laid end to end.
   for (const space of spaces) {
     const lengths: Partial<Record<WallName, number>> = {};
@@ -2624,7 +2713,7 @@ function fallsToOpen(members: ResolvedRoom[], down: WallSide): boolean {
 }
 
 const SPACE_KINDS = new Set(["room", "terrace", "stair", "void"]);
-const STOREY_KINDS = new Set(["room", "terrace", "stair", "void", "opening", "furniture", "roof", "column", "shaft", "partition"]);
+const STOREY_KINDS = new Set(["room", "terrace", "stair", "void", "opening", "furniture", "roof", "column", "shaft", "partition", "steps", "railing"]);
 
 function hasErrors(diagnostics: Diagnostic[]): boolean {
   return diagnostics.some((diagnostic) => diagnostic.severity === "error");
@@ -2851,7 +2940,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     const elsewhere = new Map([...nameStorey].filter(([, owner]) => owner !== storey));
     for (const part of parts[index]!) elsewhere.delete(part.definition.name);
     const local: Diagnostic[] = [];
-    const layout = resolveLayout(subset, local, { storey, elsewhere, stairs: parts[index]!, checkGridFirst: false });
+    const layout = resolveLayout(subset, local, { storey, elsewhere, stairs: parts[index]!, checkGridFirst: false, level: index === groundIndex ? "GROUND" : index > groundIndex ? "ABOVE" : "BELOW" });
     // GRID, DEFAULT and BEARING are resolved once per storey: report each of their problems once.
     for (const diagnostic of local) {
       const key = diagnosticKey(diagnostic);
@@ -2899,6 +2988,8 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     if (layout.roofs) tag(layout.roofs, (plan.roofs ??= []));
     if (layout.columns) tag(layout.columns, (plan.columns ??= []));
     if (layout.shafts) tag(layout.shafts, (plan.shafts ??= []));
+    if (layout.steps) tag(layout.steps, (plan.steps ??= []));
+    if (layout.railings) tag(layout.railings, (plan.railings ??= []));
     if (layout.partitions) tag(layout.partitions, (plan.partitions ??= []));
     const definition = storeyDefinitions[index]!;
     const area = layout.rooms.filter((room) => room.compound === room.name).reduce((sum, room) => sum + room.area, 0)

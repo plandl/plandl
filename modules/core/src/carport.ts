@@ -43,9 +43,11 @@ function samePoint(a: Point, b: Point): boolean {
  * building meets it there and carries the roof, and evenly between, so no span is longer than `spacing`
  * (CARPORT_POST_SPACING for a carport, TERRACE_POST_SPACING for a covered terrace). The plan's own COLUMNs come first:
  * an edge with a column on its grid line rests on its columns, with no posts between, and a column at a corner stands
- * there in place of the post.
+ * there in place of the post. A post never stands in the way of outside steps (`ways`, the stretches of edge they go
+ * down from): it moves to their nearer end, and one stands at the other end too where the span would be too long. Steps
+ * wider than a span keep their posts.
  */
-export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_POST_SPACING, columns: FrameColumn[] = []): ResolvedCarport {
+export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_POST_SPACING, columns: FrameColumn[] = [], ways: ReadonlyArray<{ start: Point; end: Point }> = []): ResolvedCarport {
   const edges: Edge[] = [];
   for (const member of members) {
     for (const edge of member.outline?.edges ?? []) {
@@ -109,6 +111,26 @@ export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_
     const notch = quadrants.find((quadrant) => !floor.includes(quadrant));
     return floor.length === 3 && notch ? { x: -notch.x, y: -notch.y } : undefined;
   };
+  // Posts along a run, their middles, moved out of the way of the steps going down from it.
+  const offTheWays = (run: Run, middles: number[], size: number, spacing: number): number[] => {
+    let placed = middles;
+    for (const { start, end } of ways) {
+      const [a, b] = run.horizontal ? [start, end] : [{ x: start.y, y: start.x }, { x: end.y, y: end.x }];
+      if (Math.abs(a.y - run.fixed) > 1 || Math.abs(b.y - run.fixed) > 1) continue;
+      const [low, high] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
+      if (high - low > spacing + EPSILON) continue;
+      const inWay = (along: number): boolean => along - run.from > EPSILON && run.to - along > EPSILON && along + size / 2 > low + EPSILON && along - size / 2 < high - EPSILON;
+      const moved = placed.filter(inWay);
+      if (moved.length === 0) continue;
+      // Beside the steps: past an end of them, or the run's own end post when they reach it.
+      const beside = [Math.max(run.from, low - size / 2), Math.min(run.to, high + size / 2)] as const;
+      const near = moved.map((along) => (along - low <= high - along ? beside[0] : beside[1]));
+      let next = [...new Set([...placed.filter((along) => !inWay(along)), ...near])].sort((p, q) => p - q);
+      if (next.some((along, index) => index > 0 && along - next[index - 1]! > spacing + size)) next = [...new Set([...next, ...beside])].sort((p, q) => p - q);
+      placed = next;
+    }
+    return placed;
+  };
   const posts: Point[][] = [];
   const spans: Array<{ run: Run; low: number; high: number }> = [];
   for (const run of runs) {
@@ -120,12 +142,12 @@ export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_
     }
     const count = carrying.length > 0 ? 1 : Math.max(1, Math.ceil(length / spacing - EPSILON));
     const size = Math.min(CARPORT_POST, length);
-    for (let index = 0; index <= count; index += 1) {
-      if (index === 0 && held(run, run.from)) continue;
-      if (index === count && held(run, run.to)) continue;
-      const along = run.from + length * index / count;
+    for (const along of offTheWays(run, Array.from({ length: count + 1 }, (_, index) => run.from + length * index / count), size, spacing)) {
+      const [first, last] = [along - run.from < EPSILON, run.to - along < EPSILON];
+      if (first && held(run, run.from)) continue;
+      if (last && held(run, run.to)) continue;
       if (stands(along)) continue;
-      const end = index === 0 || index === count;
+      const end = first || last;
       const quadrant = end ? cornerQuadrant(point(run, along)) : undefined;
       // A post along an edge is centred on its place and stands inside it; one at a corner fills the corner.
       let square: { minX: number; minY: number };

@@ -11,10 +11,10 @@ import { jsonValue, SIDES } from "./keys.js";
 const VALUE = String.raw`(?:\.\.\.|\[[^\]]*\]|\([^)]*\)|"[^"]*"|[+-]?\d+(?:\.\d+)?[a-z]*(?![A-Za-z0-9_])|[A-Za-z0-9_]+)`;
 const RUN = new RegExp(String.raw`\b(?:([A-Z][A-Z_]*) )?((?:[A-Z][A-Z0-9_]*=${VALUE})(?: [A-Z][A-Z0-9_]*=${VALUE})*)`, "g");
 // The values of "type" and the like that a message names alone: a HIP roof, SLIDING, an OVAL table.
-const TYPE_WORDS = ["HIP", "GABLE", "SHED", "FLAT", "HINGED", "SLIDING", "POCKET", "SECTIONAL", "ROLLER", "TILT", "COFFEE", "VANITY", "SEATED", "SQUAT", "SOLID", "OPEN", "DECIDUOUS", "CONIFER", "BIRCH", "FRUIT", "PALM", "EVERGREEN", "FLOWERING", "LEAFY", "UPRIGHT", "GARDEN", "ROUND", "OVAL", "GLASS", "SLATS"];
+const TYPE_WORDS = ["HIP", "GABLE", "SHED", "FLAT", "HINGED", "SLIDING", "POCKET", "SECTIONAL", "ROLLER", "TILT", "COFFEE", "VANITY", "SEATED", "SQUAT", "SOLID", "OPEN", "SLATS", "DECIDUOUS", "CONIFER", "BIRCH", "FRUIT", "PALM", "EVERGREEN", "FLOWERING", "LEAFY", "UPRIGHT", "GARDEN", "ROUND", "OVAL", "GLASS"];
 const WORDS = new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...TYPE_WORDS]);
-/** The kinds a plan has one of, keyed by their word alone: "grid", not "grid:…". */
-const SINGLE = new Set(["grid", "default", "version"]);
+/** The kinds named by their word alone, "grid", not "grid:…": what a plan has one of, and what a terrace mostly has one of. */
+const SINGLE = new Set(["grid", "default", "version", "steps", "railing"]);
 const keyOf = (kind: string, name = "…"): string => (SINGLE.has(kind) ? `"${kind}"` : `"${kind}:${name}"`);
 const ALL_COMMANDS = new Set<string>([...COMMANDS, ...PLOT_COMMANDS]);
 let parameters: Set<string> | undefined;
@@ -46,7 +46,7 @@ export function jsonMessage(message: string, spaceKinds: ReadonlyMap<string, str
       const kind = command!.toLowerCase();
       const { name, wall, ...rest } = fields;
       const side = typeof wall === "string" ? /^(.+)\.(top|bottom|left|right|diagonal)$/.exec(wall) : null;
-      if (side && spaceKinds.has(side[1]!)) return `"${spaceKinds.get(side[1]!)}:${side[1]}":{"${kind}:…":${JSON.stringify({ wall: side[2], ...rest })}}`;
+      if (side && spaceKinds.has(side[1]!)) return `"${spaceKinds.get(side[1]!)}:${side[1]}":{${keyOf(kind)}:${JSON.stringify({ wall: side[2], ...rest })}}`;
       const key = name ?? (Array.isArray(fields.between) ? fields.between.join("-") : "…");
       if (name !== undefined && Object.keys(rest).length === 0 && wall === undefined) return `"${kind}:${String(name)}"`;
       return `${keyOf(kind, String(key))}:${JSON.stringify(name === undefined ? fields : { ...(wall !== undefined ? { wall } : {}), ...rest })}`;

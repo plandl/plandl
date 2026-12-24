@@ -13,6 +13,7 @@ export * from "./ramps.js";
 export * from "./stairs.js";
 export * from "./under-stair.js";
 export * from "./open-edges.js";
+export * from "./terrace-edges.js";
 export * from "./shower.js";
 export * from "./bath.js";
 export * from "./fireplace.js";

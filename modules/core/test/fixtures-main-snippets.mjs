@@ -128,6 +128,7 @@ const pavilion = {
   "room:Living": { type: "living", x: [0, 2], y: [0, 2], "door:1": door("left", 1000, 900) },
   "door:Living-Veranda": { between: ["Living", "Veranda"], width: 900 }
 };
+const porches = { ...grid([7000, 10000], [2500, 7000]), "room:Hall": { x: [0, 2], y: [1, 2], "door:1": door("left", 1000, 900) } };
 const living = room("Living", 5000, 4000, { type: "living", "door:1": door("bottom", 200, 900) });
 const garage = room("Garage", 3500, 6000, { type: "garage" });
 const garageDoor = { "door:outside-Garage": { between: ["outside", "Garage"], side: "bottom", width: 2500, at: "center", type: "sectional" } };
@@ -170,6 +171,10 @@ export const ADDON_SNIPPETS = {
   '"roof":{"type":"gable","pitch":30,"covers":["Terrace","Porch"]}': (members) => plan({ ...terraces, ...members }),
   '"terrace:Veranda":{"x":[1,3],"y":[2,3]},': (members) => plan({ ...pavilion, ...members }),
   '"bearing":{"y":[0]},': (members) => plan({ ...pavilion, "terrace:Pavilion": { x: [3, 4], y: [0, 1] }, "terrace:Veranda": { x: [1, 3], y: [2, 3] }, ...members }),
+  '"terrace:Porch":{"x":[1,2],"y":[0,1],"steps":{"wall":"bottom"},"railing":{}}': (members) => plan({ ...porches, ...members }),
+  '"terrace:Deck":{"x":[0,1],"y":[0,1],': (members) => plan({ ...porches, ...members }),
+  '"door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"steps":2}': (members) => plan({ ...porches, ...members }),
+  '"terrace:Balcony":{"x":[0,1],"y":[0,1],"railing":{"type":"solid"}}': (members) => plan({ ...porches, ...members }),
   '"fireplace:1":{"wall":"top","offset":1600,"width":1200}': (members) => plan(into(living, "room:Living", members)),
   '"fireplace:2":{"wall":"left","offset":0,"width":900,"corner":"start"}': (members) => plan(into(living, "room:Living", members)),
   '"fireplace:3":{"wall":"right","offset":2000,"width":600,"depth":450,"type":"freestanding"}': (members) => plan(into(living, "room:Living", members)),
