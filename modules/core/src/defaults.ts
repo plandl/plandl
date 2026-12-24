@@ -218,6 +218,19 @@ export const WELL_MAX_DEPTH = 2000;
 /** The retaining walls round a well's three open sides, mm (precast concrete well rings are 80-120mm). */
 export const WELL_WALL = 100;
 export const BASEMENT_SOURCE = "a basement window lights its room through a window well, a pit dug out of the ground in front of it with retaining walls round it. Its floor is at the sill, 1.1m up, so the whole glass sees the sky; it is 1m out from the wall and 200mm wider than the window on each side. The IRC asks an escape window in a basement bedroom to have its sill at most 44in (1118mm) up and a well at least 36in (914mm) out and 9 sq ft (0.84m²) in area, with a ladder when it is over 44in deep (R310.2); Germany's DIN 4095 and makers' light wells (Lichtschächte) are 400-1000mm deep out from the wall and up to about 1.5-2m deep. Only the storey just below the ground floor can have windows: a storey under it is too deep for a well to reach";
+/** The ramp down to a garage in a basement: its slope, rise over length. */
+export const RAMP_SLOPE = 0.2;
+/** A ramp eases into its slope at the foot, and out of it at the top, over this length at half the slope, mm. */
+export const RAMP_EASE = 2000;
+/** The level stretch between a ramp's foot and the garage door, with the drain across it, mm. */
+export const RAMP_LANDING = 1000;
+/** How far a ramp's retaining walls stand clear of the garage door on each side, mm. */
+export const RAMP_CLEARANCE = 300;
+/** The least width of a ramp, clear between its walls, mm. */
+export const RAMP_MIN_WIDTH = 3000;
+/** A ramp's retaining walls, mm. */
+export const RAMP_WALL = 200;
+export const RAMP_SOURCE = "the ramp to a garage in a basement climbs at 20%, the most West Vancouver's Driveway Grades guide allows a house (Australia's AS/NZS 2890.1 allows 25%, and Germany's GarBBAnO § 3 allows bigger garages 15%, so ask what holds locally). A change of slope over 12% grounds a car, so it eases over 2m at each end; it is at least 3m wide, with 300mm from door to wall (City of Ryde DCP 2014, part 8.3), and has a drain at the door (West Vancouver)";
 export const PLOT_SOURCE = "a PLOT is the land, fenced round its edge, with its BUILDINGs on it. Its PATHs are at least 900mm wide (UK Approved Document M asks 900mm clear on an approach route; the US ADA 36in). A gate for a car is at least 3m wide: gate makers ask 10-12ft (3.0-3.7m) clear for one car";
 
 /**

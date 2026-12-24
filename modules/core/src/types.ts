@@ -1136,6 +1136,36 @@ export interface ResolvedWell {
   depth: number;
 }
 
+/**
+ * The ramp a car drives down to a garage door in a basement: straight out from the door, dug open to the sky between
+ * two retaining walls. Its door's opening is on the same source line.
+ */
+export interface ResolvedRamp {
+  /** The garage door's source line, and the wall it is in. */
+  door: number;
+  wall: string;
+  /** The basement it leads down to. */
+  storey?: string;
+  /** The driving surface, clear between its walls: a rectangle from the wall's outer face to the top, mm. */
+  outline: Point[];
+  /** The retaining walls along its two sides, mm. */
+  walls: Point[][];
+  /** The middle of its foot, at the wall's outer face, and of its top. */
+  foot: Point;
+  top: Point;
+  /** The way from its foot to its top: a unit vector. */
+  out: Point;
+  width: number;
+  length: number;
+  /** How far it climbs, mm: from the basement's floor to the ground storey's. */
+  rise: number;
+  /** Its slope between its eased ends, rise over length. */
+  slope: number;
+  /** Its surface from foot to top: how far out, and how high above its foot, mm, straight from each to the next. */
+  profile: Array<[number, number]>;
+  location: SourceLocation;
+}
+
 /** A door or opening joining two spaces. Names are room or terrace names, or OUTSIDE. */
 export interface ResolvedConnection {
   storey?: string;
@@ -1211,6 +1241,8 @@ export interface ResolvedSocket {
   entrance: { side: WallSide; point: Point; door: boolean };
   /** SURROUND: the paving all round it, clipped to the plot. */
   surround?: { width: number; polygons: Point[][] };
+  /** The ramps of its building's basement garages, on the plot: the ground each takes with its walls, and its top, where a drive ends. */
+  ramps?: Array<{ ground: { minX: number; maxX: number; minY: number; maxY: number }; top: Point; side: WallSide; length: number; rise: number }>;
   /** Whether a building fills it: its placed plan in plan.plans, by the same name. */
   filled: boolean;
   location: SourceLocation;
@@ -1325,6 +1357,8 @@ export interface ResolvedPlan {
   furniture: ResolvedFurniture[];
   openings: ResolvedOpening[];
   connections: ResolvedConnection[];
+  /** The ramps down to garage doors in a basement. Present only when the plan has any. */
+  ramps?: ResolvedRamp[];
   /** A plot spec's buildings: the plans plugged into its sockets, in source order. */
   plans?: ResolvedPlacement[];
   /** The ROOF lines, at most one a storey. Present only when the plan has any; a storey without one has a hip roof. */
