@@ -173,6 +173,7 @@ export const ADDON_SNIPPETS = {
   '"bearing":{"y":[0]},': (members) => plan({ ...pavilion, "terrace:Pavilion": { x: [3, 4], y: [0, 1] }, "terrace:Veranda": { x: [1, 3], y: [2, 3] }, ...members }),
   '"terrace:Porch":{"x":[1,2],"y":[0,1],"steps":{"wall":"bottom"},"railing":{}}': (members) => plan({ ...porches, ...members }),
   '"terrace:Deck":{"x":[0,1],"y":[0,1],': (members) => plan({ ...porches, ...members }),
+  '"terrace:Porch":{"x":[0,2],"y":[0,1],': (members) => plan({ ...grid([6000, 9000], [2500, 7000]), "room:Hall": { x: [0, 2], y: [1, 2] }, "door:Hall-Porch": { between: ["Hall", "Porch"], width: 1000, at: "center" }, ...members }),
   '"door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"steps":2}': (members) => plan({ ...porches, ...members }),
   '"terrace:Balcony":{"x":[0,1],"y":[0,1],"railing":{"type":"solid"}}': (members) => plan({ ...porches, ...members }),
   '"fireplace:1":{"wall":"top","offset":1600,"width":1200}': (members) => plan(into(living, "room:Living", members)),

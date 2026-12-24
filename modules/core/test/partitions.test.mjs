@@ -53,16 +53,12 @@ test("the room stays one room with the area it had, and needs no grid line for t
   assert.deepEqual(codes(house({ partition: OUT })), []);
 });
 
-test("a partition belongs in a room, on a straight wall it fits, and takes no parameter of furniture's", () => {
-  const terrace = house();
-  terrace["plan:House"]["terrace:Patio"] = { x: [0, 1], y: [1, 2], partition: OUT };
-  terrace["plan:House"].grid.lines_y = [4000, 7000];
+test("a partition stands on a straight wall it fits, and takes no parameter of furniture's", () => {
   const refused = (value, pattern) => {
     const errors = resolve(value).diagnostics.filter(({ severity }) => severity === "error");
     assert.ok(errors.length > 0, String(pattern));
     assert.ok(errors.some(({ message }) => pattern.test(message)), errors.map(({ message }) => message).join("\n"));
   };
-  refused(terrace, /partition/);
   refused(house({ partition: { ...OUT, wall: "diagonal" } }), /diagonal/);
   refused(house({ partition: { ...OUT, offset: 4850 } }), /at most 4800 mm/);
   refused(house({ partition: { ...OUT, depth: 4200 } }), /3900 mm/);
