@@ -353,14 +353,31 @@ The [two-storey example](../../examples/two-storey/) is a whole house. All store
 
 These are four stairs that could stand in one place, one at a time. A `stair` is written once, in the storey it starts from, and rises to the next storey. It takes the same grid cells on both storeys: on the lower one it is the flight, on the upper one the stairwell. No other space uses those cells on either storey, except a room [under the stair](#under-a-stair). The stair keeps its name on both storeys: connect it with an `opening` (or `door`) in each storey, at its foot on the lower one and at its head on the upper one. Put each opening in the wall across the end of the flight, so you step on and off facing along it. An opening in the wall along a flight's side counts only with its middle within one tread of the first or last step: further along, it opens onto steps already above the floor, or onto a drop to the storey below, and `plandl check` warns `STAIR_WRONG_END`.
 
+A flight runs right up to the wall at its end. Where that wall is solid, you step on or off sideways, on a single tread, even if the floor inside an L or C lies beside it. `check` warns `STAIR_ENDS_AT_WALL` unless the opening leaves at least 400 mm of the flight's width free there.
+
 `up` is the direction you walk up the first flight, and `shape` says how the stair turns:
 
 - `"shape":"straight"`, the default, is one flight filling the rectangle. The first stair above has its foot at the right end and its head at the left end.
 - `"shape":"u"` is a half-turn stair: two flights side by side, each half the stair's width, with the turn across the `up` end, as deep as a flight is wide. You climb the first flight toward `up`, turn, and climb the second flight back, so the foot and the head are both at the end opposite `up`, on different halves. On the second stair above you start at the left end of the top half, climb toward the right, turn right, and arrive at the left end of the bottom half. `turn` without `shape` means `"shape":"u"`.
-- `"shape":"l"` is a quarter-turn stair. The first flight runs toward `up` along one side, turns in the far corner, and the second flight runs along the `up` end to the other corner, where the head is. Each flight is `width` wide (900 mm by default). The rest of the rectangle, inside the L, is floor on both storeys, so an opening onto it reaches the foot from below and the head from above. On the third stair you start at the top end of the left side, climb toward the bottom, turn left in the bottom-left corner, and arrive at the right end of the bottom side.
+- `"shape":"l"` is a quarter-turn stair. The first flight runs toward `up` along one side, turns in the far corner, and the second flight runs along the `up` end to the other corner, where the head is. Each flight is `width` wide (900 mm by default). The rest of the rectangle, inside the L, is floor on both storeys. On the third stair you start at the top end of the left side, climb toward the bottom, turn left in the bottom-left corner, and arrive at the right end of the bottom side.
 - `"shape":"c"` is an L that turns once more. The first flight runs toward `up` along one side, the second along the `up` end, and the third comes back along the other side, so the head is at the end opposite `up` and you step off facing that way. Each flight is `width` wide (900 mm by default), and the rest of the rectangle, inside the C, is floor on both storeys. On the fourth stair you start at the top end of the left side, climb toward the bottom, turn left in the bottom-left corner, climb toward the right, turn left in the bottom-right corner, and arrive at the top end of the right side.
 
 `turn` is the way you turn between the flights, `"left"` or `"right"`, so each flight lies on that side of the one before. Each turn of an L, U, or C is a flat landing, or with `"winders":true` a fan of winder steps, three for each quarter turn. The [stair shapes example](../../examples/stair-shapes/) shows L stairs with a landing and with winders, C stairs with landings and with winders, and a U with winders.
+
+#### Flights of different lengths
+
+The first and last flights of a U or C lie side by side and are equally long, unless one of them says how long it is:
+
+```json
+"stair:Stair":{"x":[0,1],"y":[1,2],"up":"top","shape":"u","turn":"left","first":1100}
+```
+
+- `"first":<length>` makes the first flight the shorter one, so its foot is further in. `"last":<length>` does the same to the last flight and its head. Write one of them, never both: the other flight fills the rectangle.
+- The length is the flight's own, without the landing or winders it turns on. Treads are equally deep in both flights, so it is rounded to whole treads; `plandl infer` writes what came out as `"flights":[1040,2600]`, first flight first.
+- What is left in front of the short flight is floor on both storeys. It belongs to the stair, as the floor inside an L or C does, and in a C the two are one floor. A room's door may open onto it, on either storey.
+- When that floor is at least as deep as the flight is wide, it is a landing: an opening anywhere along it reaches that end of the stair.
+
+A straight stair has one flight, and an L's two are as long as the sides of its rectangle, so neither takes these keys. The [uneven stair example](../../examples/uneven-stair/) is a small house built round such a stair.
 
 The stair counts as circulation, and its floor area counts on the lower storey only. `plandl check` works out the steps from the lower storey's height and the length of the straight flights: risers of 150–200 mm, treads (goings) of at least 220 mm, and as many risers as bring twice the riser plus the going closest to a 630 mm stride. Winders take three of the risers at each quarter turn.
 
@@ -378,7 +395,7 @@ The floor under a stair's landing and its later flights is good for a WC, a ward
 
 The stair is a U between `x` lines 0 and 2, and the WC takes its right half, under the flight that comes back. The grid needs a line there, down the middle of the stair; a [named grid line](#named-grid-lines) adds one to a finished plan without renumbering the others. The wall between the WC and the first flight stands on that line. The room keeps to the lower storey: upstairs the whole rectangle is still the stairwell.
 
-- **Where a room may stand.** The underside of a flight runs 300 mm below the line through its nosings, and the underside of a landing 300 mm below its top; `plandl check` works both out from the stair's steps. A room may take the cells where the underside is at least 900 mm above the floor: the later flights of a U, L or C, usually the landing, and the high part of a straight flight. The first steps, and the floor inside an L or C, stay the stair's. Anywhere lower is an error (`ROOM_OVERLAP`) that says how low the stair is there, which part is high enough, and the `x` and `y` to write, or the grid line to add.
+- **Where a room may stand.** The underside of a flight runs 300 mm below the line through its nosings, and the underside of a landing 300 mm below its top; `plandl check` works both out from the stair's steps. A room may take the cells where the underside is at least 900 mm above the floor: the later flights of a U, L or C, usually the landing, and the high part of a straight flight. A room there may run on across the floor in front of a short last flight, which has nothing over it. The first steps, and the floor inside an L or C, stay the stair's. Anywhere lower is an error (`ROOM_OVERLAP`) that says how low the stair is there, which part is high enough, and the `x` and `y` to write, or the grid line to add.
 - **A part of the next room.** A bedroom or hall that runs on under the flight takes the cells in its own `x` and `y`, or with a small room it [merges](#compound-rooms). There is no wall between them, and the drawing shows the edge of the flight overhead.
 - **Headroom.** The ceiling slopes with the flight and is highest at its head, so put the door at the high end and the toilet's back at the low end. `LOW_HEADROOM` keeps 2 m over a door, over a hall and over the floor where someone stands at a piece of furniture or in a shower, and 1.5 m over a toilet, a sink, a bed or a seat. A wardrobe is built to the slope, so it may stand where the stair is lower. A `"type":"storage"` room may be low all over, with a door made to fit.
 - **Areas.** The room counts all its floor and the stair counts the rest. Floor less than 1.5 m high does not count toward the room's [least size](../checks/#room-type-rules).
@@ -412,7 +429,7 @@ An `opening` between two rooms is 2100 mm high, with wall over it. One onto a `s
 On the upper storey a 1 m railing stands across such an opening wherever there is a drop behind it:
 
 - **Onto a void**, across its whole width.
-- **Onto a stairwell**, everywhere but at the stair's head, where you step off it. In the end of a U stair, the half over the first flight has a railing and the other half is open. The floor inside an L or C stair stays open too.
+- **Onto a stairwell**, everywhere but at the stair's head, where you step off it. In the end of a U stair, the half over the first flight has a railing and the other half is open. The floor inside an L or C stair, and in front of a short flight, stays open too.
 
 The drawing shows the railing as two thin lines in the opening, and the [3D view](../3d-view/) as glass. Nobody walks through it: a void leads nowhere, so a room that opens only onto one still needs a door (`UNREACHABLE_ROOM`), and an opening with a railing across all of it keeps no floor free in front of it, unless you write its `"clearance"`.
 

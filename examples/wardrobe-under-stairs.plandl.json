@@ -1,18 +1,18 @@
 {
   "version":"1.0",
   "plan:House":{
-    "note":"A bedroom's wardrobe under the second flight of an L stair. The bedroom is behind the stair and runs on under the flight.",
+    "note":"A bedroom's wardrobe under the last flight of a C stair. The bedroom is behind the stair and runs on under the flight.",
     "grid":{"lines_x":[1050,3800,5000,9000],"lines_y":[1650,2700,6000,8200]},
     "gridline:Middle":{"note":"Between the two bedrooms on the right, upstairs.","y":4200},
     "storey:Ground":{
       "height":3000,
       "room:Hall":{"type":"circulation","x":[2,3],"y":[0,3],"hooks":{"wall":"right","offset":1200,"width":1000}},
       "stair:Stair":{
-        "note":"Up along the left wall, a landing in the top-left corner, then right over the wardrobe. The floor inside the L is open to the hall.",
+        "note":"From the hall left along the front wall, up along the left one, then back right over the wardrobe to the landing.",
         "x":[0,2],
         "y":[0,2],
-        "up":"top",
-        "shape":"l",
+        "up":"left",
+        "shape":"c",
         "turn":"right",
         "width":1000,
         "window":{"wall":"bottom","offset":1700,"width":1000}
@@ -26,7 +26,7 @@
         "bed":{"wall":"top","offset":900,"width":1600}
       },
       "room:Alcove":{
-        "note":"The stair's cells under its second flight: 1100 mm high at the landing, 2700 mm at the hall. The wardrobe is built to the slope.",
+        "note":"The stair's cells under its last flight: 1650 mm high at the stair's second landing, 2700 mm at the hall. The wardrobe is built to the slope.",
         "x":[1,2],
         "y":[1,2],
         "wardrobe":{"wall":"bottom","offset":0,"width":2650}
@@ -51,7 +51,7 @@
         "tv_stand":{"wall":"right","offset":3200,"width":1500},
         "table":{"wall":"bottom","offset":1200,"padding":900,"width":1800}
       },
-      "door:outside-Hall":{"between":["outside","Hall"],"width":1000,"at":"center"},
+      "door:outside-Hall":{"between":["outside","Hall"],"width":1000,"at":"center","opening":"outward"},
       "opening:Hall-Stair":{"between":["Hall","Stair"],"width":1200,"at":"start"},
       "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"at":"end"},
       "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":800,"hinge":"left"},
@@ -92,7 +92,7 @@
         "bed":{"wall":"bottom","offset":1300,"width":1600},
         "wardrobe":{"wall":"top","offset":1900,"width":2000}
       },
-      "opening:Landing-Stair":{"note":"At the head, facing along the second flight.","between":["Landing","Stair"],"width":900,"at":"end"},
+      "opening:Landing-Stair":{"note":"At the head, facing along the last flight.","between":["Landing","Stair"],"width":900,"at":"end"},
       "door:Landing-Bedroom2":{"between":["Landing","Bedroom2"],"width":800,"at":"end"},
       "door:Landing-Bathroom2":{"between":["Landing","Bathroom2"],"width":800,"hinge":"left"},
       "door:Landing-Bedroom3":{"between":["Landing","Bedroom3"],"width":800},

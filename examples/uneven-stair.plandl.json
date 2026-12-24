@@ -1,0 +1,81 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"A small house whose stair turns back beside itself with flights of different lengths. The short first flight leaves floor in front of its foot, and the living room's door stands there.",
+    "grid":{"lines_x":[2300,3700,5000,9400],"lines_y":[1600,2300,5400]},
+    "storey:Ground":{
+      "height":2800,
+      "room:Hall":{"type":"circulation","x":[0,1],"y":[0,1]},
+      "stair:Stair":{
+        "note":"Four treads up beside the living room, a landing across the back wall, then ten back along the outer wall. The first flight is 1.1 m long, so the foot is 1.6 m in from the hall.",
+        "x":[0,1],
+        "y":[1,3],
+        "up":"top",
+        "shape":"u",
+        "turn":"left",
+        "first":1100
+      },
+      "room:WC":{
+        "type":"wc",
+        "x":[1,2],
+        "y":[0,1],
+        "toilet":{"wall":"right","offset":800,"width":520},
+        "sink":{"wall":"right","offset":150,"width":450,"depth":350}
+      },
+      "room:Living":{
+        "type":"living",
+        "x":[1,4],
+        "y":[1,3],
+        "merge":["Kitchen"],
+        "window:1":{"wall":"top","offset":900,"width":1800},
+        "window:2":{"wall":"right","offset":2500,"width":1800},
+        "sofa":{"wall":"top","offset":500,"padding":100,"width":2200},
+        "table":{"wall":"right","offset":2600,"padding":900,"width":1400,"depth":800}
+      },
+      "room:Kitchen":{
+        "type":"kitchen",
+        "x":[2,4],
+        "y":[0,1],
+        "window":{"wall":"bottom","offset":1400,"width":1600},
+        "fridge":{"wall":"bottom","offset":0,"width":600},
+        "cabinet":{"wall":"bottom","offset":600,"width":5000},
+        "sink":{"wall":"bottom","offset":1900,"width":600},
+        "cooktop":{"wall":"bottom","offset":3700,"width":600}
+      },
+      "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000},
+      "opening:Hall-Stair":{"note":"The whole width: the foot is behind the floor on the right.","between":["Hall","Stair"],"width":2200},
+      "door:Hall-WC":{"between":["Hall","WC"],"width":700,"opening":"inward"},
+      "door:Stair-Living":{"note":"Onto the floor in front of the first flight.","between":["Stair","Living"],"width":900,"at":"start"}
+    },
+    "storey:Upper":{
+      "height":2700,
+      "room:Landing":{"type":"circulation","x":[0,1],"y":[0,1],"window":{"wall":"bottom","offset":700,"width":900}},
+      "room:Bathroom":{
+        "type":"bathroom",
+        "x":[1,3],
+        "y":[0,2],
+        "window":{"wall":"bottom","offset":1500,"width":700},
+        "bathtub":{"wall":"right","offset":0,"width":1700},
+        "sink":{"wall":"top","offset":700,"width":600},
+        "toilet":{"wall":"bottom","offset":850,"width":520}
+      },
+      "room:Dressing":{
+        "type":"storage",
+        "x":[3,4],
+        "y":[0,2],
+        "wardrobe":{"wall":"bottom","offset":0,"width":4300}
+      },
+      "room:Bedroom":{
+        "type":"bedroom",
+        "x":[1,4],
+        "y":[2,3],
+        "window":{"wall":"right","offset":700,"width":1600},
+        "bed":{"wall":"top","offset":2800,"width":1600}
+      },
+      "opening:Landing-Stair":{"note":"The head is on the left; on the right the floor goes on over the hall below, to the bedroom's door.","between":["Landing","Stair"],"width":2200},
+      "door:Landing-Bathroom":{"between":["Landing","Bathroom"],"width":800},
+      "door:Stair-Bedroom":{"between":["Stair","Bedroom"],"width":800,"at":"start"},
+      "door:Bedroom-Dressing":{"between":["Bedroom","Dressing"],"width":800}
+    }
+  }
+}

@@ -140,7 +140,7 @@ function squareFields(command: string): { explicit: string[]; inferred: string[]
   if (command === "ROOF") return { explicit: ["OVER", "TYPE", "PITCH", "OVERHANG", "DOWN", "GABLES", "COVERS"], inferred: [] };
   if (command === "ROOM") return { explicit: ROOM_FIELDS, inferred: ROOM_INFERENCE };
   if (command === "TERRACE") return { explicit: TERRACE_FIELDS, inferred: ROOM_INFERENCE };
-  if (command === "STAIR") return { explicit: ["NAME", "LABEL", "X", "Y", "UP", "SHAPE", "TURN", "WINDERS", "WIDTH"], inferred: ["INNER_DIMENSIONS", "RISERS", "RISER", "GOING", "ACCESS"] };
+  if (command === "STAIR") return { explicit: ["NAME", "LABEL", "X", "Y", "UP", "SHAPE", "TURN", "WINDERS", "WIDTH", "FIRST", "LAST"], inferred: ["INNER_DIMENSIONS", "RISERS", "RISER", "GOING", "FLIGHTS", "ACCESS"] };
   if (command === "VOID") return { explicit: ["NAME", "LABEL", "X", "Y"], inferred: ["INNER_DIMENSIONS", "AREA"] };
   if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
@@ -853,6 +853,13 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     const stairWidth = scalar(fields.WIDTH);
     if (fields.WIDTH !== undefined && !stairWidth) invalid("WIDTH", "a length");
     if (fields.WIDTH !== undefined && shape !== "L" && shape !== "C") invalid("WIDTH", "used only with SHAPE=L or SHAPE=C: straight and U flights fill the stair's width");
+    const [first, last] = [scalar(fields.FIRST), scalar(fields.LAST)];
+    for (const [field, value] of [["FIRST", first], ["LAST", last]] as const) {
+      if (fields[field] === undefined) continue;
+      if (!value) invalid(field, "a length: how long that flight is, without its landing");
+      else if (shape !== "U" && shape !== "C") invalid(field, `used only with SHAPE=U or SHAPE=C, whose first and last flights lie side by side: ${shape === "L" ? "an L's flights are as long as the two sides of its rectangle" : "a straight stair is one flight, as long as its rectangle"}`);
+    }
+    if (first && last) invalid("LAST", "left out beside FIRST: write only the shorter flight, and the other one fills the stair's rectangle");
     if (diagnostics.length > initialDiagnostics) return null;
     noteQuotedName(name!);
     return {
@@ -867,6 +874,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       shape: keyword === "STAIR" ? shape : undefined,
       winders: winders === "TRUE" ? true : undefined,
       stairWidth,
+      shortFlight: first ? { flight: "FIRST", length: first } : last ? { flight: "LAST", length: last } : undefined,
       inferred,
       location
     };
