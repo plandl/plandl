@@ -4,6 +4,7 @@ import { formatString, maskQuoted, splitComment } from "./names.js";
 import { planFor } from "./options.js";
 import { parseLines } from "./parser/parser.js";
 import { resolvePlan } from "./resolve.js";
+import { flightLengths } from "./stairs.js";
 import { allSpaces } from "./storeys.js";
 import { OUTSIDE } from "./types.js";
 import type { Definition, PlanDocument, ResolvedPlan } from "./types.js";
@@ -54,6 +55,7 @@ function facts(definition: Definition, plan: ResolvedPlan): string[] {
     if (room.innerDimensions) result.push(`INNER_DIMENSIONS=${list(room.innerDimensions.map(metres))}`);
     if (room.stair) {
       result.push(`RISERS=${room.stair.risers}`, `RISER=${millimetres(room.stair.riser)}`, `GOING=${millimetres(room.stair.going)}`);
+      if (room.stair.short) result.push(`FLIGHTS=${list(flightLengths(room.stair).map(millimetres))}`);
       result.push(`ACCESS=${names(accessOf(plan, room.name))}`);
       return result;
     }

@@ -96,7 +96,10 @@ test("a low store's door is made to fit, and a wardrobe under the flight is cut 
 });
 
 test("a wardrobe under a flight is built to the slope: every leaf opens from its higher edge, and nothing hangs above it", () => {
-  const { solids } = sceneOf(readFileSync(new URL("../../../examples/wardrobe-under-stairs.plandl.json", import.meta.url), "utf8"));
+  // As an L the stair is lower there: 1.1m over the wardrobe's low end.
+  const json = JSON.parse(readFileSync(new URL("../../../examples/wardrobe-under-stairs.plandl.json", import.meta.url), "utf8"));
+  Object.assign(json["plan:House"]["storey:Ground"]["stair:Stair"], { up: "top", shape: "l", turn: "right" });
+  const { solids } = sceneOf(JSON.stringify(json));
   const pieces = solids.filter(({ id, storey }) => storey === 0 && id.startsWith("furniture"));
   const leaves = pieces.filter(({ id }) => id.includes(":door:"));
   assert.equal(leaves.length, 5);
