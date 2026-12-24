@@ -1,6 +1,6 @@
 {
   "name": "plandl",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Check, compile and render PlanDL floor plans: an LLM-first language for house layouts, written as JSON",
   "keywords": [
     "floor-plan",
@@ -30,8 +30,8 @@
     "dist"
   ],
   "dependencies": {
-    "@plandl/core": "0.13.0",
-    "@plandl/svg": "0.13.0",
+    "@plandl/core": "0.13.1",
+    "@plandl/svg": "0.13.1",
     "@resvg/resvg-js": "^2.6.2"
   },
   "engines": {
