@@ -72,13 +72,13 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 | 20mm | `toilet` with `"type":"squat"`: the pan's rim, set in the floor; its flush cistern hangs on the wall from 1500mm to 1850mm up |
 | 400mm | `toilet` (the seat), `bidet` (the rim; a `"type":"wall_hung"` one has its underside 100mm off the floor) |
 | 420mm | `table` with `"type":"coffee"`, a [coffee table](#coffee-tables) |
-| 450mm | `shoe_bench` (the seat), and the bench at the foot of a bed |
+| 450mm | `bench` (the seat; one in a sauna is higher, below), `shoe_bench` (the seat), and the bench at the foot of a bed |
 | 500mm | `tv_stand` |
 | 550mm | `bed`, `bathtub`, and a bed's nightstands |
 | 700mm | `heater` |
 | 750mm | `desk`, `table`; on a `desk` with `"type":"vanity"`, a [vanity desk](#vanity-desks), the mirror stands from 900mm to 1450mm up |
 | 850mm | `cot` (the top of its sides), `sofa`, `armchair`, `washer`, `dishwasher` |
-| 900mm | `cabinet`, `sink`, `oven`, `cooktop`, `island`, `bench` (a single bench) |
+| 900mm | `cabinet`, `sink`, `oven`, `cooktop`, `island`; a single `bench` in a sauna (`"tiers":1`) |
 | 1000mm | `bench` in a sauna: the upper bench of two tiers, the lower one 550mm; with `"tiers":3` 1150, 700 and 250mm |
 | 1000mm | `bush`, round |
 | 1000mm | `planter`: a box 450mm high, and its plants |

@@ -1134,28 +1134,34 @@ function lounger(frame: LocalFrame, H: number): Part[] {
   ];
 }
 
+/** A bench in a hall or on a terrace: a seat of slats, H high, on open legs, with nothing but the floor under it. */
 function bench(frame: LocalFrame, H: number): Part[] {
   const { width: W, depth: D } = frame;
   const slats = Math.max(2, Math.round(D / 120));
   const pitch = D / slats;
+  const under = H - 36;
   const parts: Part[] = [];
-  for (let index = 0; index < slats; index += 1) parts.push(frame.box("wood", 0, index * pitch + 6, W, (index + 1) * pitch - 6, H - 36, H, rounded(8)));
-  // Bearers under the slats, and a slatted skirt down the front.
-  const posts = Math.max(2, Math.round(W / 900) + 1);
-  for (let index = 0; index < posts; index += 1) {
-    const a = Math.min(W - 45, index * (W - 45) / (posts - 1));
-    parts.push(frame.box("wood", a, 0, a + 45, D - 25, 0, H - 36));
+  for (let index = 0; index < slats; index += 1) parts.push(frame.box("wood", 0, index * pitch + 6, W, (index + 1) * pitch - 6, under, H, rounded(8)));
+  // A pair of legs near each end, and more under a long one, each pair joined by a bearer the slats lie on.
+  const size = Math.min(55, W / 6, D / 4);
+  const side = Math.min(60, W * 0.08);
+  const inset = Math.min(30, D * 0.08);
+  const pairs = Math.max(2, Math.round(W / 1400) + 1);
+  for (let index = 0; index < pairs; index += 1) {
+    const a = side + index * (W - 2 * side - size) / (pairs - 1);
+    parts.push(frame.box("wood", a, inset, a + size, inset + size, 0, under));
+    parts.push(frame.box("wood", a, D - inset - size, a + size, D - inset, 0, under));
+    parts.push(frame.box("wood", a + size * 0.15, inset + size, a + size * 0.85, D - inset - size, under - 60, under));
   }
-  for (let z = 40; z < H - 80; z += 110) parts.push(frame.box("wood", 0, D - 25, W, D - 3, z, z + 90, rounded(6)));
   return parts;
 }
 
 /**
  * A sauna's benches in tiers (benchTierLayout), stepping down from the wall: each tier's slats on bearers that stand on
  * the floor, a slatted riser under the front of each tier down to the tier in front of it (to the floor under the
- * lowest), and two backrest boards on the wall above the upper bench.
+ * lowest), and two backrest boards on the wall above the upper bench. TIERS=1 is a single high bench, without the boards.
  */
-function tieredBench(frame: LocalFrame, tiers: number): Part[] {
+function saunaBench(frame: LocalFrame, tiers: number): Part[] {
   const { width: W, depth: D } = frame;
   const layout = benchTierLayout(D, tiers);
   const posts = Math.max(2, Math.round(W / 900) + 1);
@@ -1174,6 +1180,7 @@ function tieredBench(frame: LocalFrame, tiers: number): Part[] {
     for (let z = below + 40; z < top - 80; z += 110) parts.push(frame.box("wood", 0, d1 - 25, W, d1 - 3, z, Math.min(z + 90, top - 46), rounded(6)));
   }
   // The backrest: two boards on the wall, at the small of the back and the shoulders of a bather on the upper bench.
+  if (tiers === 1) return parts;
   const upper = layout[0]!.top;
   for (const z of [upper + 180, upper + 380]) parts.push(frame.box("wood", 0, 0, W, 24, z, z + 90, rounded(6)));
   return parts;
@@ -2021,7 +2028,7 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
       const { body, doors } = carParts(frame, H, reach);
       return { main: body, attached: attached.map(() => []), doors };
     }
-    case "BENCH": return main(item.tiers && item.tiers > 1 ? tieredBench(frame, item.tiers) : bench(frame, H));
+    case "BENCH": return main(item.tiers ? saunaBench(frame, item.tiers) : bench(frame, H));
     case "HEATER": return main(heater(frame, H));
     case "FIREPLACE": {
       const { parts, fire } = fireplace(item, floor, H);
