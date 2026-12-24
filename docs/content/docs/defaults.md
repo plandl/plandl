@@ -45,7 +45,7 @@ A plan states one height: each `storey`'s floor-to-floor `height`. The [3D view]
 | Basement window sill | 1100mm | Bottom of a `window`'s glass in a [basement](../language/#basements-and-window-wells), where its well's floor is |
 | Window head | 2100mm | Top of a `window`'s glass, level with the door heads; a `"tall":"ceiling"` window's glass reaches the ceiling |
 | Balcony guard | 1000mm | On the open edges of a `terrace` above the first storey, and across a tall window or a door above it with no floor outside; also the railing across an `opening` [onto a `void` or a stairwell](../language/#openings-onto-stairs-and-voids) |
-| Stair railing | 900mm | Along a stair's steps, above the line through their nosings, where an `opening` [takes the wall beside them away](../language/#under-a-stair) |
+| Stair railing | 900mm | Along a stair's steps, above the line through their nosings, where an `opening` [takes the wall beside them away](../language/#under-a-stair), and beside a `void` on [the floor the stair leaves free](../language/#the-floor-a-stair-leaves-free) |
 | Carport | 2400mm | Underside of a carport's roof, which is 150mm thick |
 | Covered terrace | 2400mm | Eaves of the roof over a terrace (a `roof` with `over`), 150mm thick; a lean-to's come down to 2100mm to stay under the house's eaves ([below](#covered-terraces)) |
 | Fence | 1200mm | Top of a `plot`'s fence, board or open (a `fence` with `"type":"open"`), on posts 100mm taller |

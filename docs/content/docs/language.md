@@ -464,6 +464,8 @@ On the upper storey a 1 m railing stands across such an opening wherever there i
 - **Onto a void**, across its whole width.
 - **Onto a stairwell**, everywhere but at the stair's head, where you step off it. In the end of a U stair, the half over the first flight has a railing and the other half is open. The floor inside an L or C stair, and in front of a short flight, stays open too.
 
+Where the openings of every wall that meets at a corner run right up to it, no post is left there, and their railings meet at the corner: a gallery round two sides of a void is open from wall to wall. Write each opening as wide as the clear length of its wall (a 3 m side between two 100 mm walls is 2900 mm). A post stays where a `column` stands, on a `bearing` line, and where one of the walls stops short of the corner. Openings between two rooms, 2.1 m high, keep theirs too.
+
 The drawing shows the railing as two thin lines in the opening, and the [3D view](../3d-view/) as glass. Nobody walks through it: a void leads nowhere, so a room that opens only onto one still needs a door (`UNREACHABLE_ROOM`), and an opening with a railing across all of it keeps no floor free in front of it, unless you write its `"clearance"`.
 
 ### Basements and window wells

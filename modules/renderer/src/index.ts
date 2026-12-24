@@ -1,4 +1,4 @@
-import { allSpaces, railingOutlines, stepRailings, voidRailings, takenCells, openingReaches, wayOntoStair, area as polygonArea, glassSpans, lineLabel, offsetRingsWithSources, openEdges, rampGround, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairFloor, storeyPlan, WALL_HUNG, wallInStair, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
+import { allSpaces, railingOutlines, openCorners, stepRailings, voidRailings, takenCells, openingReaches, wayOntoStair, area as polygonArea, glassSpans, lineLabel, offsetRingsWithSources, openEdges, rampGround, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairFloor, storeyPlan, WALL_HUNG, wallInStair, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
 import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedPlotEdge, ResolvedRamp, ResolvedRoom, ResolvedShaft, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import { AREA_SIZE, DIMENSION_SIZE, labelBox, labelObstacles, NAME_SIZE, placeLabel, textWidth } from "./labels.js";
@@ -144,6 +144,7 @@ function mitredJoin(at: Point, ends: Array<{ wall: ResolvedWall; corners: [Point
 }
 
 function wallJoins(plan: ResolvedPlan): Point[][] {
+  const open = openCorners(plan);
   const endpoints = new Map<string, { walls: number; points: Point[]; at: Point; ends: Array<{ wall: ResolvedWall; corners: [Point, Point] }> }>();
   for (const wall of plan.walls) {
     if (wall.thickness <= 0) continue;
@@ -159,7 +160,8 @@ function wallJoins(plan: ResolvedPlan): Point[][] {
   }
   const joins: Point[][] = [];
   for (const join of endpoints.values()) {
-    if (join.walls < 2) continue;
+    // Nothing stands in a corner that is open from every side.
+    if (join.walls < 2 || open.some(({ at }) => endpointKey(at) === endpointKey(join.at))) continue;
     if (join.ends.some(({ wall }) => isDiagonal(wall))) {
       joins.push(mitredJoin(join.at, join.ends));
       continue;
@@ -1364,6 +1366,8 @@ function drawPart(
   for (const join of joins) {
     output.push(polygon(join, frame, 'fill="#2d3748" stroke="none"'));
   }
+  const corners = openCorners(plan);
+  for (const { square } of corners) output.push(polygon(square, frame, 'fill="white" stroke="white" stroke-width="4"'));
   for (const room of spaces) {
     for (const post of room.roof?.posts ?? room.carport?.posts ?? []) output.push(polygon(post, frame, 'fill="#2d3748" stroke="none"'));
   }
@@ -1375,10 +1379,11 @@ function drawPart(
   for (const opening of drawn) {
     const gap = openingGap(opening);
     output.push(polygon(gap, frame, 'fill="white" stroke="none"'));
-    output.push(line(gap[0]!, gap[3]!, frame, 'stroke="#4a5568" stroke-width="18"'));
-    output.push(line(gap[1]!, gap[2]!, frame, 'stroke="#4a5568" stroke-width="18"'));
+    const cornered = (end: "start" | "end"): boolean => corners.some(({ ends }) => ends.some((other) => other.opening === opening && other.end === end));
+    if (!cornered("start")) output.push(line(gap[0]!, gap[3]!, frame, 'stroke="#4a5568" stroke-width="18"'));
+    if (!cornered("end")) output.push(line(gap[1]!, gap[2]!, frame, 'stroke="#4a5568" stroke-width="18"'));
     // The railing across an opening over a drop, onto a void or beside a stairwell: two thin lines, closed at its ends.
-    if (!opening.inferred) for (const railing of railingOutlines(plan, opening)) output.push(polygon(railing, frame, RAILING));
+    if (!opening.inferred) for (const railing of railingOutlines(plan, opening, corners)) output.push(polygon(railing, frame, RAILING));
     if (opening.type === "WINDOW" && opening.tall) {
       const tall = tallWindowDrawing(opening);
       output.push(line(tall.threshold[0], tall.threshold[1], frame, TALL_WINDOW_THRESHOLD));

@@ -52,6 +52,7 @@ import {
   WALL_CABINET_BOTTOM,
   RAILING_HEIGHT,
   railingOutlines,
+  openCorners,
   voidRailings,
   stepRailings,
   SLAB_THICKNESS,
@@ -2012,6 +2013,9 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
     // Where walls meet, a join fills the corner. The walls run into it, so they are cut back to its edge: two tops in
     // one plane would fight in the shadow map and show the junction darker than the walls.
     const joins = wallJoins(walls);
+    // In a corner open from every side nothing stands: the walls are cut back to it all the same.
+    const corners = openCorners(part);
+    const filled = joins.filter((join) => !corners.some(({ at }) => inside(at, join.square)));
     // An outer wall's render shows only on its faces outdoors; the rest are painted inside, as the inner walls are.
     const faces = outerFaces(walls);
     // The faces that look into a sauna are lined with boards; the other side of the same wall keeps its own finish.
@@ -2023,7 +2027,7 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       let cursor = 0;
       const piece = (suffix: string, from: number, to: number, bottom: number, height: number): void => {
         let footprints = [wallSlice(wall, from, to)];
-        for (const join of joins) footprints = footprints.flatMap((footprint) => subtractConvex(footprint, join.square));
+        for (const { square } of [...joins, ...corners]) footprints = footprints.flatMap((footprint) => subtractConvex(footprint, square));
         const cut = footprints.flatMap((footprint) => overRooms.length > 0 ? wallUnder(overRooms, footprint, height - L, inset).map((piece) => ({ ...piece, top: piece.top + L })) : [{ footprint, top: height }]);
         cut.filter((piece) => piece.top > bottom).forEach(({ footprint, top: end }, part) => {
           // A head's underside is the plaster of the opening, not the cut.
@@ -2054,7 +2058,7 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       }
       if (high > cursor + EPSILON) piece(":end", cursor, high, L, top);
     });
-    joins.forEach((join, joinIndex) => {
+    filled.forEach((join, joinIndex) => {
       const sides: Material = join.outer ? "outer-wall" : "inner-wall";
       const pieces = overRooms.length > 0 ? wallUnder(overRooms, join.square, top - L, inset) : [{ footprint: join.square, top: top - L }];
       pieces.forEach((piece, k) => {
@@ -2064,7 +2068,7 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
     });
 
     // Columns, floor to ceiling. Only what stands clear of the walls is drawn, so a column in a wall shows no seam.
-    const solidHere = [...walls.map((wall) => wallPoints(wall)), ...joins.map((join) => join.square)];
+    const solidHere = [...walls.map((wall) => wallPoints(wall)), ...filled.map((join) => join.square)];
     for (const column of part.columns ?? []) {
       const crossed = (space: ResolvedRoom): boolean => space.x[0] <= column.x && column.x <= space.x[1] && space.y[0] <= column.y && column.y <= space.y[1];
       const within = (space: ResolvedRoom): boolean => space.x[0] < column.x && column.x < space.x[1] && space.y[0] < column.y && column.y < space.y[1];
@@ -2109,7 +2113,7 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       const part = (material: Material, a0: number, a1: number, d0: number, d1: number, z0: number, z1: number, form?: Form): Part =>
         ({ material, footprint: frame(a0, a1, d0, d1), bottom: L + z0, top: L + z1, ...(form ? { form } : {}) });
       // A doorless opening over a drop, onto a void or beside a stairwell, has a railing across it in its wall.
-      railingOutlines(storey.part, opening).forEach((footprint, k) => {
+      railingOutlines(storey.part, opening, corners).forEach((footprint, k) => {
         add({ id: `opening${line}:railing${k > 0 ? `~${k}` : ""}`, kind: "railing", material: "railing", storey: index, footprint, bottom: L, top: L + RAILING_HEIGHT });
       });
       // Beside a stair's steps, where the wall is taken away, one runs along them, tread by tread.
@@ -2192,7 +2196,7 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
         const reveal = Math.min(CASING_REVEAL, jamb / 2);
         const spring = heights.door - jamb + reveal;
         const cased = opening.inWindow === undefined ? casedFaces(opening, walls) : [];
-        const obstacles = [...walls.map((wall) => wallPoints(wall)), ...joins.map((join) => join.square)];
+        const obstacles = [...walls.map((wall) => wallPoints(wall)), ...filled.map((join) => join.square)];
         const trim = (a0: number, a1: number, z0: number, z1: number): Part[] => casing(frame, opening.faces, cased, obstacles, L, a0, a1, z0, Math.min(z1, top - L));
         add({
           id: `door${line}:jamb:0`, kind: "door", material: "frame", storey: index, footprint: frame(0, jamb, d0, d1), bottom: L, top: L + heights.door,
@@ -2356,7 +2360,7 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       }));
     }
     for (const { stair, pieces } of overRooms) {
-      const standing = [...walls.filter((wall) => !wallInStair(stair, wall)).map((wall) => wallPoints(wall)), ...joins.map((join) => join.square)];
+      const standing = [...walls.filter((wall) => !wallInStair(stair, wall)).map((wall) => wallPoints(wall)), ...filled.map((join) => join.square)];
       wallOver(part, stair, pieces, top - L, inset, standing).forEach((piece, k) => {
         add({
           id: `stair:${stair.name}:wall:${k}`, kind: "wall", material: piece.surfaces ? "inner-wall" : "wall-top", sides: "inner-wall", storey: index, footprint: piece.footprint, bottom: L + piece.bottom, top: L + piece.top,
