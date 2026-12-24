@@ -152,6 +152,12 @@ export const ADDON_SNIPPETS = {
       "opening:Living-Stair": { between: ["Living", "Stair"], width: 900 }
     }
   }),
+  '"vent":{"wall":"right","offset":1200,"width":300}': (members) => plan({
+    ...grid([3000, 6000], [3000]),
+    "storey:Deep": { height: 2700, basement: true, "room:Bunks": { type: "bedroom", x: [0, 1], y: [0, 1], ...members }, "room:Day": { type: "living", x: [1, 2], y: [0, 1] } },
+    "storey:Basement": { height: 2700, basement: true, "room:Store": { x: [0, 1], y: [0, 1] } },
+    "storey:Ground": { height: 3000, "room:Entry": { x: [0, 1], y: [0, 1], "door:1": door("bottom", 1000, 900) } }
+  }),
   '"roof":{}': (members) => plan({ ...house, ...members }),
   '"roof":{"type":"gable"}': (members) => plan({ ...house, ...members }),
   '"roof":{"type":"shed","pitch":12,"down":"top"}': (members) => plan({ ...house, ...members }),

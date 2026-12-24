@@ -1,0 +1,282 @@
+{
+  "version":"1.0",
+  "plan:Shelter":{
+    "note":"A shelter for twelve, three storeys below the ground, under a stair cabin. Basements come first, the deepest first, and may be wider than the house above: the ground lies over them.",
+    "grid":{"lines_x":[5000,7450,9900,11700,14900],"lines_y":[2650,4250,5900,9500]},
+    "default":{"inner_thickness":250,"bearing_thickness":300,"outer_thickness":600},
+    "storey:Sleeping":{
+      "label":"Level 3: sleeping",
+      "height":3000,
+      "basement":true,
+      "room:Lobby3":{"label":"Lobby","type":"circulation","x":[1,4],"y":[2,3]},
+      "room:Bunks1":{
+        "label":"Bunk room 1",
+        "type":"bedroom",
+        "x":[0,2],
+        "y":[0,2],
+        "vent":{
+          "note":"Fresh air. No window well reaches this deep, so a living room or bedroom has a vent instead. In the wall between two rooms it serves both, and the two above.",
+          "wall":"right",
+          "offset":1250,
+          "width":300
+        },
+        "bed:1":{"wall":"bottom","offset":0,"width":900},
+        "bed:2":{"wall":"bottom","offset":1500,"width":900},
+        "bed:3":{"wall":"bottom","offset":2400,"width":900},
+        "bed:4":{"wall":"bottom","offset":3900,"width":900},
+        "bed:5":{"wall":"bottom","offset":4800,"width":900},
+        "bed:6":{"wall":"bottom","offset":6300,"width":900},
+        "wardrobe":{"wall":"top","offset":0,"width":3600,"depth":600}
+      },
+      "room:Bunks2":{
+        "label":"Bunk room 2",
+        "type":"bedroom",
+        "x":[2,5],
+        "y":[0,2],
+        "bed:1":{"wall":"bottom","offset":0,"width":900},
+        "bed:2":{"wall":"bottom","offset":1500,"width":900},
+        "bed:3":{"wall":"bottom","offset":2400,"width":900},
+        "bed:4":{"wall":"bottom","offset":3900,"width":900},
+        "bed:5":{"wall":"bottom","offset":4800,"width":900},
+        "bed:6":{"wall":"bottom","offset":6300,"width":900},
+        "wardrobe":{"wall":"top","offset":3600,"width":3600,"depth":600}
+      },
+      "room:Water":{
+        "note":"The tanks stand along the outer walls; PlanDL has no water tank, so the floor is left free for them.",
+        "label":"Water tanks and pump",
+        "type":"utility",
+        "x":[0,1],
+        "y":[2,4],
+        "sink":{"wall":"bottom","offset":3000,"width":800}
+      },
+      "room:Linen":{
+        "label":"Bedding",
+        "type":"storage",
+        "x":[2,3],
+        "y":[3,4],
+        "cabinet":{"wall":"right","offset":1000,"width":2300,"depth":500}
+      },
+      "room:WC3":{
+        "label":"WC",
+        "type":"wc",
+        "x":[3,4],
+        "y":[3,4],
+        "vent":{
+          "note":"Stale air, from the WC and the washroom behind the wall, and from the rooms above them.",
+          "wall":"right",
+          "offset":2900,
+          "width":300
+        },
+        "toilet":{"wall":"top","offset":515,"width":520},
+        "sink":{"wall":"left","offset":1400,"width":500,"depth":400}
+      },
+      "room:Wash":{
+        "label":"Washroom",
+        "type":"bathroom",
+        "x":[4,5],
+        "y":[2,4],
+        "sink:1":{"wall":"left","offset":1700,"width":600,"depth":500},
+        "sink:2":{"wall":"left","offset":2400,"width":600,"depth":500},
+        "sink:3":{"wall":"left","offset":3100,"width":600,"depth":500},
+        "shower:1":{"wall":"right","offset":4100,"width":900},
+        "shower:2":{"wall":"right","offset":3200,"width":900},
+        "toilet":{"wall":"right","offset":1700,"width":520}
+      },
+      "stair:Stair3":{
+        "note":"The stairs take turns in two wells side by side, since a stair's cells stay free on the storey it rises to.",
+        "label":"Stair",
+        "x":[1,2],
+        "y":[3,4],
+        "up":"top",
+        "shape":"u",
+        "turn":"right"
+      },
+      "opening:Lobby3-Stair3":{"between":["Lobby3","Stair3"],"width":1000,"at":"start"},
+      "door:Lobby3-Bunks1":{"between":["Lobby3","Bunks1"],"width":900,"at":"center"},
+      "door:Lobby3-Bunks2":{"between":["Lobby3","Bunks2"],"width":900,"at":"center"},
+      "door:Lobby3-Water":{"between":["Lobby3","Water"],"width":900},
+      "door:Lobby3-Linen":{"between":["Lobby3","Linen"],"width":900},
+      "door:Lobby3-WC3":{"between":["Lobby3","WC3"],"width":800},
+      "door:Lobby3-Wash":{"between":["Lobby3","Wash"],"width":900}
+    },
+    "storey:Living":{
+      "label":"Level 2: living",
+      "height":3000,
+      "basement":true,
+      "room:Lobby2":{"label":"Lobby","type":"circulation","x":[1,4],"y":[2,3]},
+      "room:Mess":{
+        "label":"Mess room",
+        "type":"dining",
+        "x":[0,2],
+        "y":[0,2],
+        "table:1":{"wall":"bottom","offset":700,"padding":1100,"width":1950,"chairs":["front","back"]},
+        "table:2":{"wall":"bottom","offset":3500,"padding":1100,"width":1950,"chairs":["front","back"]}
+      },
+      "room:Kitchen":{
+        "type":"kitchen",
+        "x":[2,4],
+        "y":[0,2],
+        "fridge":{"wall":"bottom","offset":0,"width":700},
+        "cabinet:1":{"wall":"bottom","offset":700,"width":900},
+        "oven":{"wall":"bottom","offset":1600,"width":600},
+        "cabinet:2":{"wall":"bottom","offset":2200,"width":1800},
+        "sink":{"wall":"bottom","offset":2800,"width":800},
+        "wall_cabinet":{"wall":"bottom","offset":2350,"width":1650},
+        "hood":{"wall":"bottom","offset":1450,"width":900}
+      },
+      "room:Food":{
+        "label":"Food store",
+        "type":"storage",
+        "x":[4,5],
+        "y":[0,2],
+        "cabinet:1":{"wall":"right","offset":0,"width":4000,"depth":500},
+        "cabinet:2":{"wall":"bottom","offset":0,"width":2450,"depth":500}
+      },
+      "room:Day":{
+        "label":"Day room",
+        "type":"living",
+        "x":[0,1],
+        "y":[2,4],
+        "vent":{"wall":"left","offset":2300,"width":400},
+        "sofa":{"wall":"top","offset":1200,"width":2400},
+        "table":{"wall":"top","offset":1800,"padding":1250,"width":1200,"type":"coffee"},
+        "armchair":{"wall":"left","offset":2900,"padding":100,"width":850},
+        "tv_stand":{"wall":"bottom","offset":1500,"width":1800}
+      },
+      "room:Control":{
+        "label":"Control room",
+        "type":"office",
+        "x":[4,5],
+        "y":[2,4],
+        "desk:1":{"wall":"right","offset":1200,"width":1600},
+        "desk:2":{"wall":"right","offset":2900,"width":1600},
+        "cabinet":{"wall":"left","offset":1800,"width":900,"depth":400}
+      },
+      "room:WC2":{
+        "label":"WC",
+        "type":"wc",
+        "x":[3,4],
+        "y":[3,4],
+        "toilet":{"wall":"top","offset":515,"width":520},
+        "sink":{"wall":"left","offset":1400,"width":500,"depth":400}
+      },
+      "stair:Stair2":{"label":"Stair","x":[2,3],"y":[3,4],"up":"top","shape":"u","turn":"right"},
+      "opening:Lobby2-Stair3":{"between":["Lobby2","Stair3"],"width":1000,"at":"end"},
+      "opening:Lobby2-Stair2":{"between":["Lobby2","Stair2"],"width":1000,"at":"start"},
+      "opening:Mess-Kitchen":{"between":["Mess","Kitchen"],"width":1200,"at":"end"},
+      "door:Lobby2-Mess":{"between":["Lobby2","Mess"],"width":900,"at":"start"},
+      "door:Lobby2-Kitchen":{"between":["Lobby2","Kitchen"],"width":900,"at":"center"},
+      "door:Kitchen-Food":{"between":["Kitchen","Food"],"width":900,"at":"end"},
+      "door:Lobby2-Day":{"between":["Lobby2","Day"],"width":900},
+      "door:Lobby2-Control":{"between":["Lobby2","Control"],"width":900},
+      "door:Lobby2-WC2":{"between":["Lobby2","WC2"],"width":800}
+    },
+    "storey:Airlock":{
+      "label":"Level 1: airlock and plant",
+      "height":3000,
+      "basement":true,
+      "room:Arrival":{
+        "note":"The first stair ends on the dirty side. The only way on is the airlock.",
+        "label":"Arrival",
+        "type":"circulation",
+        "x":[1,2],
+        "y":[2,3]
+      },
+      "room:Lock":{
+        "note":"With clean air outside, people walk straight through to the lobby. Otherwise they go round by the changing room, the shower and the clean clothes.",
+        "label":"Airlock",
+        "type":"circulation",
+        "x":[1,3],
+        "y":[1,2]
+      },
+      "room:Undress":{
+        "label":"Changing room",
+        "type":"utility",
+        "x":[1,2],
+        "y":[0,1],
+        "bench":{"wall":"left","offset":0,"width":1500,"depth":400},
+        "hooks":{"wall":"left","offset":0,"width":1500}
+      },
+      "room:Decon":{
+        "label":"Decontamination",
+        "type":"bathroom",
+        "x":[2,3],
+        "y":[0,1],
+        "shower:1":{"wall":"top","offset":300,"width":900},
+        "shower:2":{"wall":"top","offset":1200,"width":900},
+        "sink":{"wall":"bottom","offset":900,"width":500,"depth":400}
+      },
+      "room:Dress":{
+        "label":"Clean clothes",
+        "type":"utility",
+        "x":[3,4],
+        "y":[0,2],
+        "cabinet":{"wall":"left","offset":1500,"width":1300,"depth":400}
+      },
+      "room:Kit":{
+        "label":"Masks and first aid",
+        "type":"storage",
+        "x":[4,5],
+        "y":[0,2],
+        "cabinet":{"wall":"right","offset":0,"width":4000,"depth":500}
+      },
+      "room:Lobby1":{"label":"Lobby","type":"circulation","x":[2,4],"y":[2,3]},
+      "room:Generator":{
+        "label":"Generator",
+        "type":"utility",
+        "x":[0,1],
+        "y":[2,4],
+        "vent":{
+          "note":"The exhaust. It rises in the wall of the stair cabin and leaves by its roof; the other vents come out of the grass.",
+          "wall":"right",
+          "offset":4300,
+          "width":400
+        },
+        "cabinet":{"wall":"top","offset":0,"width":3000}
+      },
+      "room:Fuel":{"label":"Fuel store","type":"storage","x":[0,1],"y":[0,2]},
+      "room:Battery":{
+        "label":"Batteries",
+        "type":"utility",
+        "x":[3,4],
+        "y":[3,4],
+        "cabinet":{"wall":"left","offset":1000,"width":2300,"depth":500}
+      },
+      "room:Filters":{
+        "label":"Ventilation and filters",
+        "type":"utility",
+        "x":[4,5],
+        "y":[2,4],
+        "vent":{"note":"The air intake, to the filters.","wall":"right","offset":2300,"width":600},
+        "cabinet":{"wall":"top","offset":0,"width":2950,"depth":900}
+      },
+      "stair:Stair1":{"label":"Stair","x":[1,2],"y":[3,4],"up":"top","shape":"u","turn":"right"},
+      "opening:Arrival-Stair1":{"between":["Arrival","Stair1"],"width":1000,"at":"start"},
+      "opening:Lobby1-Stair2":{"between":["Lobby1","Stair2"],"width":1000,"at":"end"},
+      "door:Arrival-Lock":{"between":["Arrival","Lock"],"width":1000,"at":"start"},
+      "door:Lock-Lobby1":{"between":["Lock","Lobby1"],"width":1000,"at":"end"},
+      "door:Lock-Undress":{"between":["Lock","Undress"],"width":900,"at":"end"},
+      "door:Undress-Decon":{"between":["Undress","Decon"],"width":900,"at":"start"},
+      "door:Decon-Dress":{"between":["Decon","Dress"],"width":900,"at":"start"},
+      "door:Lobby1-Dress":{"between":["Lobby1","Dress"],"width":900,"at":"center"},
+      "door:Dress-Kit":{"between":["Dress","Kit"],"width":900,"at":"start"},
+      "door:Arrival-Generator":{"between":["Arrival","Generator"],"width":1000},
+      "door:Generator-Fuel":{"between":["Generator","Fuel"],"width":1000,"at":"center"},
+      "door:Lobby1-Battery":{"between":["Lobby1","Battery"],"width":800},
+      "door:Lobby1-Filters":{"between":["Lobby1","Filters"],"width":1000}
+    },
+    "storey:Ground":{
+      "label":"Ground",
+      "height":2600,
+      "room:Entry":{
+        "note":"All there is above the ground: a door, a few steps of floor and the head of the stair.",
+        "type":"circulation",
+        "x":[1,2],
+        "y":[1,3]
+      },
+      "roof":{"type":"flat"},
+      "door:outside-Entry":{"between":["outside","Entry"],"side":"bottom","width":1100,"at":"center"},
+      "opening:Entry-Stair1":{"between":["Entry","Stair1"],"width":1000,"at":"end"}
+    }
+  }
+}

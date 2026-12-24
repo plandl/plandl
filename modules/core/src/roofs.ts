@@ -87,7 +87,7 @@ export function roofOutlines(plan: ResolvedPlan): RoofOutline[] {
   const storeys = storeysOf(plan);
   const outlines: RoofOutline[] = [];
   storeys.forEach((storey, index) => {
-    // A basement lies under the house: the storey above covers it.
+    // A basement has no roof: the storey above covers it, or the ground.
     if (plan.storeys?.[index]?.basement) return;
     const above = index + 1 < storeys.length ? allSpaces(storeys[index + 1]!.part) : [];
     const pieces = roofedSpaces(storey.part).flatMap((space) => openParts(space, above));

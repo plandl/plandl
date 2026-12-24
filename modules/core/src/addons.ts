@@ -105,8 +105,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     "storey:Ground":{"height":3000}
 - A basement is reached by a stair written in it, rising to the storey above like any stair, with an opening at its
   foot and its head (STOREY_NOT_REACHED otherwise). It has no terrace and no door or opening to "outside" but the
-  garage door of a garage, which has a ramp (BASEMENT_OUTDOORS; see GARAGES AND CARS), and lies under the house: each space of it
-  under rooms, stairs, voids or terraces of the storey above (BASEMENT_PAST_HOUSE). The ground storey stands on the
+  garage door of a garage, which has a ramp (BASEMENT_OUTDOORS; see GARAGES AND CARS). It may be smaller than the storey
+  above or reach past it, out under the open ground: a shelter under a small stair cabin. The ground storey stands on the
   ground, so it needs nothing under its rooms; its land, terraces and entrances are a first storey's.
 - Only the storey just below the ground storey has windows; one on a storey deeper down is BASEMENT_WINDOW_TOO_DEEP.
   A window in an outer wall there gets a window well: a pit in the ground outside it, open to the sky, ${m(WELL_PROJECTION)} out from
@@ -117,12 +117,16 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   where it runs into a terrace of the ground storey or another well it is WINDOW_WELL_BLOCKED. Both say where the well
   lies; move the window along its wall or to another.
 - A living, kitchen, dining, bedroom or office room in a basement still needs a window (NO_WINDOW); a bedroom's, with
-  its well, is also the way out in a fire. A room on a deeper basement gets no daylight: make it a store or a utility.
-- Drawings show each well as an outline outside its wall on the basement's plan. In 3D the ground covers the basement's
-  walls, each well is a hole in it with its retaining walls, and the sun reaches the basement only through its windows.
+  its well, is also the way out in a fire. On a deeper basement, which gets no daylight, it needs a vent in one of its
+  walls instead, its own or one rising past from a storey below. A vent in the wall between two rooms serves both:
+    "vent":{"wall":"right","offset":1200,"width":300}
+- A vent or chimney written in a basement rises through each storey over it and out of the roof. Where only the ground
+  is over it, it comes out of the ground: a vent's stack stands ${VENT_ABOVE_ROOF}mm above the ground storey's floor.
+- Drawings show each well as an outline outside its wall on the basement's plan. In 3D the ground covers the basement
+  and its walls, level with the ground storey's floor where the basement reaches past the house, each well is a hole in
+  it with its retaining walls, and the sun reaches the basement only through its windows.
 - Errors: a basement above a storey that is not one, a plan of basements only, a terrace or a way "outside" in a
-  basement, a basement reaching past the storey above, a window deeper than the storey under the ground storey, and a
-  window whose well would be under the house.`,
+  basement, a window deeper than the storey under the ground storey, and a window whose well would be under the house.`,
     sources: [`Basements: ${BASEMENT_SOURCE}`]
   },
 
@@ -239,7 +243,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     "chimney":{"wall":"top","offset":2000,"width":500}
     "vent":{"wall":"top","offset":0,"width":300}
 - A shaft written in a storey rises from its floor through every storey above that stands over it, and out of the
-  roof over the last. It is drawn on each of those storeys, a hatched block with its flue, and nothing there may use
+  roof over the last, or out of the ground over a basement with nothing above it there. It is drawn on each of those storeys, a hatched block with its flue, and nothing there may use
   its place: furniture on it is FURNITURE_OVERLAP, a door, opening or window in it SHAFT_IN_OPENING, a stair through it
   SHAFT_IN_STAIR, and in a clearance it is CLEARANCE_BLOCKED; each gives the "offset" that clears it. Rooms above see
   it in their walls, so write it once, on the lowest storey it starts from.

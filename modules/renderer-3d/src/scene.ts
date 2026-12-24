@@ -36,7 +36,10 @@ import {
   spaceContains,
   furnitureHeight,
   GROUND_LEVEL,
+  groundBank,
+  groundCuts,
   groundHoles,
+  groundOver,
   groundPits,
   RAMP_WALL,
   wellWalls,
@@ -416,6 +419,11 @@ export interface Scene3D {
   groundStorey?: number;
   /** Where the ground is dug away, over the basement, its window wells and its ramps: rings, plan millimetres. Omitted when none. */
   groundHoles?: Point[][];
+  /**
+   * How far down the ground is taken away when the model is cut to a basement deeper than the one just below the ground
+   * storey, and its hole there, for each of those from the first storey up: a height and rings, plan millimetres.
+   */
+  groundCuts?: Array<{ level: number; holes: Point[][] }>;
   /** The ways in from outside, the most fitting first (Entrance.rank), then in the order the plan writes them. */
   entrances: Entrance[];
   /** The Christmas lights and the front door's garland, which the viewer shows only in their season. */
@@ -429,6 +437,16 @@ const OUTSIDE_MATERIAL: Material = "outer-wall";
 /** A window well's concrete floor, how thick, and how far its walls stand up above the ground as a curb, mm. */
 const WELL_FLOOR = 100;
 const WELL_CURB = 100;
+/**
+ * The ground over a basement that reaches past the house: how far it goes past the walls' faces, so they never show
+ * through its sides, how far under the ground storey's floor it lies, so a plot's lawn and paths lie over it, how far
+ * under that floor the basement's walls end, deep enough in the ground not to flicker through it from afar, and how wide
+ * the bank is that falls from its edge to the land round it, mm.
+ */
+const OVER_PAST = 20;
+const OVER_DROP = 3;
+const OVER_WALLS = 60;
+const OVER_BANK = 1500;
 /** The guard along a basement ramp's walls, where the ground is higher than this over the ramp, and how thick it is, mm. */
 const RAMP_GUARD_FROM = 600;
 const RAMP_GUARD = 40;
@@ -1734,6 +1752,8 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
     const L = levels[level]!;
     const upper = level < storeys.length ? occupancy[level]! : undefined;
     const lower = level > 0 ? occupancy[level - 1]! : undefined;
+    // Where a basement just below the ground storey reaches past the house, the ground lies over it, not a roof.
+    const buried = groundIndex > 0 && level === groundIndex;
     // Cells a half room's diagonal crosses, on either storey, are worked out piece by piece; the rest in rectangles.
     const split = new Set([upper, lower].flatMap((storey) => storey?.halves.flatMap((half) => half.cells) ?? []));
     const pieces: Array<{ key: SlabKey; rect: Point[] }> = cellRectangles<SlabKey>(plan, (i, j) => {
@@ -1745,6 +1765,7 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
         const kind = above === "room" && finish ? `floor:${finish}` as SlabBase : slabAbove(above);
         return kind && linedUnder(kind, lining);
       }
+      if (buried) return undefined;
       if (lower?.covered.has(`${i},${j}`)) return linedUnder("roof", "soffit");
       return roofed(lower?.cells.get(`${i},${j}`)) ? linedUnder("roof", lining) : undefined;
     });
@@ -1758,7 +1779,7 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       }
       // A roof over what the storey below has here, less whatever the storey above stands on.
       for (const piece of cellPieces(lower, cell, rect)) {
-        if (!roofed(piece.kind)) continue;
+        if (buried || !roofed(piece.kind)) continue;
         let open = [piece.polygon];
         for (const cover of above) open = open.flatMap((polygon) => subtractConvex(polygon, cover.polygon));
         for (const polygon of open) pieces.push({ key: linedUnder("roof", piece.lining), rect: polygon });
@@ -1827,7 +1848,7 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
           ...(ceiling ? { ceiling: true } : {}),
           footprint,
           bottom: L - SLAB_THICKNESS + 1,
-          top: L - 1
+          top: L - (buried ? OVER_WALLS : 1)
         });
       });
     }
@@ -1840,6 +1861,20 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       }
     }
   }
+
+  groundOver(plan, OVER_PAST).forEach(({ outline, space }, index) => add({
+    id: `ground:over:${index}`, kind: "slab", material: "lawn", under: liningOf(space.roomType) ?? "ceiling", storey: groundIndex,
+    footprint: outline, bottom: GROUND_LEVEL - OVER_DROP, top: -OVER_DROP
+  }));
+  // On a plot the land is level with the house's floor, so there is no bank.
+  if (land < -OVER_DROP) groundBank(plan, OVER_PAST, OVER_BANK).forEach((footprint, index) => {
+    const corners = footprint.map((point, k) => [point.x, point.y, k < 2 ? -OVER_DROP : land] as const);
+    const triangles = [corners[0]!, corners[3]!, corners[1]!, corners[1]!, corners[3]!, corners[2]!];
+    add({
+      id: `ground:bank:${index}`, kind: "slab", material: "lawn", storey: groundIndex, footprint: [...footprint].reverse(), bottom: GROUND_LEVEL, top: -OVER_DROP,
+      surfaces: [{ material: "lawn", positions: triangles.flat().map(round) }]
+    });
+  });
 
   // Pitched roofs over the flat ones (roof.ts): a hipped roof unless the options say otherwise, on each part of a
   // storey with nothing above it, out past the walls to the eaves. Each is a roof over its storey, shown with the roof.
@@ -2083,7 +2118,7 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
         }
         // A tall window above the first storey with no floor outside it has a guard
         // across it outside, as high as a balcony's: a Juliet balcony.
-        if (opening.tall && index > 0) {
+        if (opening.tall && index > groundIndex) {
           const inward = openingInward(opening);
           const out = opening.faces.outside + 300;
           const probe = { x: (opening.start.x + opening.end.x) / 2 - inward.x * out, y: (opening.start.y + opening.end.y) / 2 - inward.y * out };
@@ -2181,8 +2216,8 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       }
     }
 
-    // Balconies: a guard on the open edges of a terrace above the first storey.
-    if (index > 0) {
+    // Balconies: a guard on the open edges of a terrace above the ground storey.
+    if (index > groundIndex) {
       // Along the edges of its ground that face the open or a walkway, past its grid lines where the outer walls'
       // faces are. The ground lies on the left of each edge (outlines run anticlockwise).
       for (const terrace of part.terraces) {
@@ -2514,12 +2549,14 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
 
   // Each chimney's and vent channel's stack: brick from the ceiling of the last storey it passes up through the roof to
   // the height the rules ask (core shaftStacks), a little wider than the shaft so its faces never meet a wall's, with a
-  // concrete cap; a chimney's clay pot over its flue, a vent's cap raised on corner posts. Hidden with the roof.
+  // concrete cap; a chimney's clay pot over its flue, a vent's cap raised on corner posts. Hidden with the roof. One
+  // that ends in a basement comes up through the ground and stands on it, part of the ground storey, roof or no roof.
   for (const stack of shaftStacks(plan, options.roof === false ? false : options.roof ?? {})) {
     const { shaft } = stack;
     const last = shaft.storeys?.at(-1) ?? shaft.storey;
     const at = Math.max(0, storeys.findIndex((storey) => storey.name === last));
     const base = levels[at + 1]! - SLAB_THICKNESS;
+    const place = storeys[at]!.basement ? { storey: groundIndex } : { storey: at, ceiling: true };
     const id = shaftId(shaft);
     const box = (grow: number): Point[] => {
       const xs = shaft.footprint.map((point) => point.x);
@@ -2527,8 +2564,8 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       return rectangle(Math.min(...xs) - grow, Math.min(...ys) - grow, Math.max(...xs) + grow, Math.max(...ys) + grow);
     };
     const stackTop = shaft.type === "CHIMNEY" ? stack.top - STACK_CAP.thickness : stack.top - STACK_CAP.thickness - STACK_CAP.raised;
-    add({ id: `${id}:stack`, kind: "post", material: "brick", storey: at, ceiling: true, footprint: box(10), bottom: base, top: stackTop });
-    add({ id: `${id}:cap`, kind: "post", material: "concrete", storey: at, ceiling: true, footprint: box(STACK_CAP.over), bottom: stack.top - STACK_CAP.thickness, top: stack.top });
+    add({ id: `${id}:stack`, kind: "post", material: "brick", ...place, footprint: box(10), bottom: base, top: stackTop });
+    add({ id: `${id}:cap`, kind: "post", material: "concrete", ...place, footprint: box(STACK_CAP.over), bottom: stack.top - STACK_CAP.thickness, top: stack.top });
     const fx = shaft.flue.map((point) => point.x);
     const fy = shaft.flue.map((point) => point.y);
     const cx = (Math.min(...fx) + Math.max(...fx)) / 2;
@@ -2536,13 +2573,13 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
     if (shaft.type === "CHIMNEY") {
       const r = STACK_CAP.pot / 2;
       const pot = Array.from({ length: 16 }, (_, k) => ({ x: cx + r * Math.cos((k * Math.PI) / 8), y: cy + r * Math.sin((k * Math.PI) / 8) }));
-      add({ id: `${id}:pot`, kind: "post", material: "brick", storey: at, ceiling: true, footprint: pot, bottom: stack.top, top: stack.top + STACK_CAP.potHeight, parts: [{ material: "brick", footprint: pot, bottom: stack.top, top: stack.top + STACK_CAP.potHeight, form: { shape: "round", taper: 0.8 } }] });
+      add({ id: `${id}:pot`, kind: "post", material: "brick", ...place, footprint: pot, bottom: stack.top, top: stack.top + STACK_CAP.potHeight, parts: [{ material: "brick", footprint: pot, bottom: stack.top, top: stack.top + STACK_CAP.potHeight, form: { shape: "round", taper: 0.8 } }] });
     } else {
       const corners = box(0);
       corners.forEach((corner, k) => {
         const sx = corner.x < cx ? 1 : -1;
         const sy = corner.y < cy ? 1 : -1;
-        add({ id: `${id}:post:${k}`, kind: "post", material: "concrete", storey: at, ceiling: true, footprint: rectangle(Math.min(corner.x, corner.x + sx * 50), Math.min(corner.y, corner.y + sy * 50), Math.max(corner.x, corner.x + sx * 50), Math.max(corner.y, corner.y + sy * 50)), bottom: stackTop, top: stack.top - STACK_CAP.thickness });
+        add({ id: `${id}:post:${k}`, kind: "post", material: "concrete", ...place, footprint: rectangle(Math.min(corner.x, corner.x + sx * 50), Math.min(corner.y, corner.y + sy * 50), Math.max(corner.x, corner.x + sx * 50), Math.max(corner.y, corner.y + sy * 50)), bottom: stackTop, top: stack.top - STACK_CAP.thickness });
       });
     }
   }
@@ -2641,6 +2678,7 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
     ground: -SLAB_THICKNESS,
     ...(groundIndex > 0 ? { groundStorey: groundIndex } : {}),
     ...(holes.length > 0 ? { groundHoles: holes } : {}),
+    ...(groundIndex > 1 ? { groundCuts: groundCuts(plan) } : {}),
     entrances,
     festive,
     bounds: {

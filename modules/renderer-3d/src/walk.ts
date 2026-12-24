@@ -230,6 +230,8 @@ export class WalkWorld {
     for (const block of this.fixed) {
       const { solid } = block;
       if (solid.material === "water" || solid.material === "glass" || solid.material === "railing") continue;
+      // A bank of grass (scene.ts, ground:bank) is walked over from the land at its foot to the ground at its top.
+      if (solid.material === "lawn" && solid.surfaces) continue;
       if (solid.top > z + STEP_UP || solid.top <= floor) continue;
       if (x < block.minX || x > block.maxX || y < block.minY || y > block.maxY) continue;
       if (inside(solid.footprint, x, y)) floor = solid.top;

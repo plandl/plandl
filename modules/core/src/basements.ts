@@ -1,19 +1,20 @@
 import { WELL_MARGIN, WELL_PROJECTION, WELL_WALL } from "./defaults.js";
 import { GROUND_LEVEL, openingHeights, windowGlass } from "./heights.js";
 import { isDiagonal, openingInward, spaceOutline } from "./half.js";
-import { anticlockwise, area, clipConvex } from "./polygons.js";
+import { anticlockwise, area, clipConvex, subtractConvex } from "./polygons.js";
 import { rampGround, resolveRamps, wayOutProblem } from "./ramps.js";
-import { offsetRings, unionOutline } from "./skeleton.js";
+import { offsetRings, offsetRingsWithSources, unionOutline } from "./skeleton.js";
 import { allSpaces, groundStorey, storeyPlan } from "./storeys.js";
 import { OUTSIDE } from "./types.js";
-import type { Diagnostic, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall, StoreyDefinition } from "./types.js";
+import type { Diagnostic, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedStorey, ResolvedWall, StoreyDefinition } from "./types.js";
 
 // Basements: storeys below the ground (STOREY BASEMENT=TRUE). They come first, the deepest first, and the storey after
-// them is the ground storey, whose floor is at elevation 0. A basement lies under the house; nothing of it is open to
-// the air, so it has no terrace and no door to the outside but a garage's, at the foot of a ramp (ramps.ts), and the
-// storey just below the ground storey takes its daylight through windows in wells dug out of the ground outside them.
+// them is the ground storey, whose floor is at elevation 0. A basement may reach past the house, under the ground
+// (groundOver); nothing of it is open to the air, so it has no terrace and no door to the outside but a garage's, at the
+// foot of a ramp (ramps.ts), and the storey just below the ground storey takes its daylight through windows in wells dug
+// out of the ground outside them.
 
-/** How much of a cell a basement space may reach past the storey above, or a well into the house, before it counts, mm². */
+/** How far a well may reach under the house before it counts, mm². */
 const SLIVER = 1e4;
 
 function error(diagnostics: Diagnostic[], code: string, message: string, location: Diagnostic["location"]): void {
@@ -92,6 +93,24 @@ function wellFrame(opening: ResolvedOpening): { at: (past: number, outward: numb
   return { at, length, face: opening.faces.outside };
 }
 
+/** How far the outer walls of a storey stand out past their grid lines, mm. */
+function wallReach(part: ResolvedPlan): number {
+  return Math.max(0, ...part.walls.filter((wall) => wall.type === "OUTER").map((wall) => wall.outside));
+}
+
+/** The storeys below the ground storey, the deepest first; none for a plan without basements. */
+function basementsOf(plan: ResolvedPlan): ResolvedStorey[] {
+  const ground = groundStorey(plan);
+  return ground ? plan.storeys!.slice(0, plan.storeys!.indexOf(ground)) : [];
+}
+
+/** A storey out to its outer walls' faces: anticlockwise rings, plan millimetres. */
+function storeyFootprint(part: ResolvedPlan): Point[][] {
+  const rings = unionOutline(allSpaces(part).filter((space) => space.type !== "TERRACE").map(spaceOutline));
+  const reach = wallReach(part);
+  return offsetRings(rings, rings.map((ring) => ring.map(() => reach)));
+}
+
 /**
  * The pits dug outside a plan's basements: each window well and each ramp, with its retaining walls, from `gap` out from
  * the wall's face. Anticlockwise rectangles, plan millimetres.
@@ -116,16 +135,78 @@ export function groundPits(plan: ResolvedPlan, gap = 0): Point[][] {
  * not touch. Anticlockwise rings, plan millimetres; none for a plan without basements.
  */
 export function groundHoles(plan: ResolvedPlan, gap = 5): Point[][] {
-  const storeys = plan.storeys ?? [];
-  const ground = groundStorey(plan);
-  const index = ground ? storeys.indexOf(ground) : -1;
-  if (index <= 0) return [];
-  const part = storeyPlan(plan, storeys[index - 1]!.name);
-  const spaces = allSpaces(part).filter((space) => space.type !== "TERRACE");
-  const rings = unionOutline(spaces.map(spaceOutline));
-  const reach = Math.max(0, ...part.walls.filter((wall) => wall.type === "OUTER").map((wall) => wall.outside));
-  const footprint = offsetRings(rings, rings.map((ring) => ring.map(() => reach)));
-  return [...footprint, ...groundPits(plan, gap)];
+  const top = basementsOf(plan).at(-1);
+  if (!top) return [];
+  const part = storeyPlan(plan, top.name);
+  return [...storeyFootprint(part), ...groundPits(plan, gap)];
+}
+
+/**
+ * The ground dug down to look into a basement deeper than the one just below the ground storey, for each of them, the
+ * deepest first: level with its ceiling, with a hole over the storey itself.
+ */
+export function groundCuts(plan: ResolvedPlan): Array<{ level: number; holes: Point[][] }> {
+  return basementsOf(plan).slice(0, -1).map((storey) => ({
+    level: storey.elevation + storey.height + GROUND_LEVEL,
+    holes: storeyFootprint(storeyPlan(plan, storey.name))
+  }));
+}
+
+/**
+ * The ground lying over the storey just below the ground storey where that reaches past the house: over its spaces out
+ * to `past` beyond its outer walls' faces, less the ground storey out to its own. Convex pieces that do not overlap,
+ * each with the space it lies over; none where the house covers it all.
+ */
+export function groundOver(plan: ResolvedPlan, past = 0): Array<{ outline: Point[]; space: ResolvedRoom }> {
+  const top = basementsOf(plan).at(-1);
+  if (!top) return [];
+  const part = storeyPlan(plan, top.name);
+  const above = storeyPlan(plan, groundStorey(plan)!.name);
+  const grown = (space: ResolvedRoom, by: number): Point[] => {
+    const outline = anticlockwise(spaceOutline(space));
+    return offsetRings([outline], [outline.map(() => by)])[0]!;
+  };
+  const taken = allSpaces(above).map((space) => grown(space, wallReach(part)));
+  return allSpaces(part).flatMap((space) => {
+    const own = grown(space, wallReach(part) + past);
+    let open = [own];
+    for (const cover of taken) open = open.flatMap((piece) => subtractConvex(piece, cover));
+    taken.push(own);
+    return open.filter((piece) => area(piece) > SLIVER / 100).map((outline) => ({ outline, space }));
+  });
+}
+
+/**
+ * The bank at the edge of the ground over a basement: along each edge of the storey, `past` beyond its walls' faces, and
+ * from there `width` out, where the ground is as low as the land round it. The first two corners of each piece are at
+ * the top. None along a wall with a window well or a ramp, which needs the ground as low as its curb, and none where the
+ * house covers the whole basement.
+ */
+export function groundBank(plan: ResolvedPlan, past: number, width: number): Point[][] {
+  const top = basementsOf(plan).at(-1);
+  if (!top || groundOver(plan).length === 0) return [];
+  const part = storeyPlan(plan, top.name);
+  const footprint = storeyFootprint(part);
+  const crest = offsetRings(footprint, footprint.map((ring) => ring.map(() => past)));
+  const pits = [
+    ...part.openings.filter((opening) => opening.well).map((opening) => {
+      const { at, length, face } = wellFrame(opening);
+      return at(length / 2, face + past);
+    }),
+    ...(plan.ramps ?? []).map(({ foot, out }) => ({ x: foot.x + out.x * past, y: foot.y + out.y * past }))
+  ];
+  const along = (point: Point, a: Point, b: Point): boolean => {
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const t = ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) / length;
+    return t > 0 && t < length && Math.abs((point.x - a.x) * (b.y - a.y) - (point.y - a.y) * (b.x - a.x)) / length < 5;
+  };
+  const widths = crest.map((ring) => ring.map((a, index) => (pits.some((pit) => along(pit, a, ring[(index + 1) % ring.length]!)) ? 0 : width)));
+  return offsetRingsWithSources(crest, widths).flatMap(({ points, sources }) => points.flatMap((start, index) => {
+    const [ring, edge] = sources[index]!;
+    if (widths[ring]![edge] === 0) return [];
+    const from = crest[ring]!;
+    return [[from[edge]!, from[(edge + 1) % from.length]!, points[(index + 1) % points.length]!, start]];
+  }));
 }
 
 /** How much of a convex polygon lies in a space, mm². */
@@ -136,8 +217,8 @@ function overlapIn(polygon: Point[], space: ResolvedRoom): number {
 
 /**
  * The rules a basement keeps, its windows' wells and its garage doors' ramps. A basement has no terrace and no way out
- * to OUTSIDE but a garage door at the foot of a ramp, and lies under the storey above it; only the storey just below the ground storey has windows, each in a well that is out in the
- * open, not under the house. Each window in an outer wall there gets its `well`.
+ * to OUTSIDE but a garage door at the foot of a ramp; only the storey just below the ground storey has windows, each in
+ * a well that is out in the open, not under the house. Each window in an outer wall there gets its `well`.
  */
 export function resolveBasements(plan: ResolvedPlan, diagnostics: Diagnostic[]): void {
   const storeys = plan.storeys ?? [];
@@ -160,24 +241,6 @@ export function resolveBasements(plan: ResolvedPlan, diagnostics: Diagnostic[]):
       const problem = wayOutProblem(opening, garage, storey, storeys[groundIndex - 1]!, ground);
       if (problem === undefined) garageDoors.push(opening!);
       else error(diagnostics, "BASEMENT_OUTDOORS", `The ${connection.type === "DOOR" ? "door" : "opening"} on ${connection.wall} leads OUTSIDE from ${storey.name}, a basement below the ground. ${problem}`, connection.location);
-    }
-    // A basement lies under the house: under its rooms, stairs and terraces.
-    const cover = allSpaces(above);
-    const grid = plan.grid!;
-    for (const space of allSpaces(part)) {
-      if (space.stair?.part === "TOP" || space.type === "TERRACE") continue;
-      const loose: string[] = [];
-      for (let column = space.x[0]; column < space.x[1]; column += 1) {
-        for (let row = space.y[0]; row < space.y[1]; row += 1) {
-          const cell = [{ x: grid.x[column]!, y: grid.y[row]! }, { x: grid.x[column + 1]!, y: grid.y[row]! }, { x: grid.x[column + 1]!, y: grid.y[row + 1]! }, { x: grid.x[column]!, y: grid.y[row + 1]! }];
-          const mine = space.half ? clipConvex(cell, spaceOutline(space)) : cell;
-          if (mine.length < 3) continue;
-          const covered = cover.reduce((sum, other) => sum + overlapIn(mine, other), 0);
-          if (area(mine) - covered > SLIVER) loose.push(`X=[${column},${column + 1}] Y=[${row},${row + 1}]`);
-        }
-      }
-      if (loose.length === 0) continue;
-      error(diagnostics, "BASEMENT_PAST_HOUSE", `${space.name} on ${storey.name} reaches past ${above.storeys![0]!.name} above it, at ${loose.join(", ")}: a basement lies under the house, its rooms, stairs and terraces. Shrink it to the storey above, or put a ROOM or TERRACE over it there.`, space.location);
     }
     // Windows: in wells on the storey just below the ground storey, none deeper down.
     const houseAbove = [...above.rooms, ...above.stairs, ...above.voids];
