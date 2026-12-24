@@ -129,7 +129,7 @@ function isFence(solid: Solid): boolean {
 /**
  * Whether free walking passes through a solid: furniture (a car, a tree and a pool's water among it), curtains, a
  * door's leaf, jambs and head, an inner wall and where inner walls meet, and posts other than a fence's. Outer walls and
- * where they meet others, windows, railings and guards, the fence, floors, stairs and roofs stop you still.
+ * where they meet others, walls on a terrace, windows, railings and guards, the fence, floors, stairs and roofs stop you still.
  */
 export function passable(solid: Solid): boolean {
   switch (solid.kind) {
@@ -140,7 +140,7 @@ export function passable(solid: Solid): boolean {
     case "wall":
       return solid.sides === "inner-wall";
     case "post":
-      return !isFence(solid);
+      return !isFence(solid) && !/(^|\/)partition@\d+:outside:/.test(solid.id);
     default:
       return false;
   }

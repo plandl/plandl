@@ -194,7 +194,8 @@ instead, list it in the storey's roof: `"covers":["Terrace"]`. A terrace, porch 
 `open|solid|glass|slats`, `"wall"` for one side); an outside door with no terrace takes `"steps":2` itself. A `"column":{"x":1,"y":2}` (`"width"`,
 `"shape":"round"`) stands where two grid lines cross, at least one of them bearing (`"bearing":{"x":[2]}`), and is as
 solid as a wall. A wall that stands inside a room without dividing it, such as a wardrobe's end or a shower screen, is
-a `"partition":{"wall":"top","offset":1000,"depth":1000,"type":"glass"}` in that room, on no grid line. The sections (`npx -y plandl@0.13.0 spec <section>`) cover storeys and stairs (a basement is a storey
+a `"partition":{"wall":"top","offset":1000,"depth":1000,"type":"glass"}` in that room, on no grid line; in a terrace it is a wall outside, such as
+the closed side of a porch. The sections (`npx -y plandl@0.13.0 spec <section>`) cover storeys and stairs (a basement is a storey
 with `"basement":true`, written first; its windows get window wells, and a garage's garage door there
 the ramp down to it), `"merge"` (L-shaped rooms), garages (a room of
 `"type":"garage"` with a door of `"type":"sectional|roller|tilt"`), saunas (`"type":"sauna"` with a `bench`, in two

@@ -60,6 +60,7 @@ A plan states one height: each `storey`'s floor-to-floor `height`. The [3D view]
 | Balcony guard | 1000mm | On the open edges of a `terrace` above the first storey, and across a tall window or a door above it with no floor outside; also the railing across an `opening` [onto a `void` or a stairwell](../language/#openings-onto-stairs-and-voids) |
 | Stair railing | 900mm | Along a stair's steps, above the line through their nosings, where an `opening` [takes the wall beside them away](../language/#under-a-stair), and beside a `void` on [the floor the stair leaves free](../language/#the-floor-a-stair-leaves-free) |
 | Slatted screen | 1800mm | A `railing` with `"type":"slats"`; the other types stand as high as a balcony guard ([steps and railings](#outside-steps-and-railings)) |
+| Wall on a terrace | 2000mm | A [`partition` on a terrace](../language/#walls-on-a-terrace) open to the sky, without `height`; under a roof or a storey it reaches up to that |
 | Carport | 2400mm | Underside of a carport's roof, which is 150mm thick |
 | Covered terrace | 2400mm | Eaves of the roof over a terrace (a `roof` with `over`), 150mm thick; a lean-to's come down to 2100mm to stay under the house's eaves ([below](#covered-terraces)) |
 | Fence | 1200mm | Top of a `plot`'s fence, board or open (a `fence` with `"type":"open"`), on posts 100mm taller |
@@ -445,7 +446,7 @@ A [`roof` with `over`](../language/#covered-terraces) covers a terrace with a ro
 
 ### Outside steps and railings
 
-What a terrace's [`steps` and `railing`](../language/#outside-steps-and-railings) and a door's `steps` leave out takes these values. The heights are fixed, for the [3D view](../3d-view/) only.
+What a terrace's [`steps`, `railing`](../language/#outside-steps-and-railings) and [`partition`](../language/#walls-on-a-terrace) and a door's `steps` leave out takes these values. The heights of railings are fixed, for the [3D view](../3d-view/) only.
 
 | Setting | Default | Why |
 |---|---:|---|
@@ -457,6 +458,8 @@ What a terrace's [`steps` and `railing`](../language/#outside-steps-and-railings
 | `type` | `open` | a railing one sees through |
 | Height | 1000mm, `slats` 1800mm | a balcony guard's height; a screen hides people standing |
 | Thickness | `open` and `glass` 40mm, `slats` 50mm, `solid` 100mm | inside the edge of the ground |
+| A wall on the terrace | 200mm thick, or `inner_thickness` where that is more | a brick or a block: a wall [one brick thick](https://www.gov.uk/guidance/your-garden-walls-better-to-be-safe) stands higher by itself than one half a brick thick |
+| Its height | up to the roof or storey over it; 2000mm under the open sky | a wall or fence up to [2 m](https://www.planningportal.co.uk/permission/common-projects/fences-gates-and-garden-walls/planning-permission) needs no planning permission in England, away from a road |
 | Ground on a plot | 250mm below the floor | only for a building with outside steps; the others stand level with the lawn |
 
 ### Saunas, pools, and garages

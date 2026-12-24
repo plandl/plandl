@@ -256,10 +256,33 @@ Two railings on one stretch are `DUPLICATE_RAILING`, two flights of steps `DUPLI
 
 They are 200 mm wider than the door on each side, where nothing of the house is in the way. A door that opens `"outward"` first gets a landing as deep as its leaf, level with the floor. A door to a terrace takes no `steps`: write them on the terrace.
 
+#### Walls on a terrace
+
+```json
+"terrace:Porch":{
+  "x":[0,2],
+  "y":[0,1],
+  "partition:Side":{"wall":"left","offset":0,"width":2500},
+  "partition:Door":{"wall":"top","offset":4200,"depth":1500},
+  "partition:Wind":{"wall":"right","offset":0,"width":2500,"type":"slats"}
+}
+```
+
+A wall that stands outside is a `partition` in its `terrace`: the closed side of a porch, a wall out from the house beside the front door, a wind screen. It is placed as a [partition in a room](#partitions) is, measured from the edge of the terrace's ground:
+
+- `width` is its length along an open edge, or along the edge between two terraces;
+- `depth` is its length out from the house, or in from an edge;
+- `padding` holds it off, so it stands free. Along the house's own wall `width` needs one, or it would lie flat against it.
+
+A solid one is 200 mm thick, or as thick as `inner_thickness` where that is more. Glass is 10 mm and slats 40 mm, as in a room. Without `height` it reaches the roof or the storey above it, and stands 2 m high where the terrace is open to the sky. For what stands 1 m high along an edge, write a `railing`.
+
+**It carries the terrace's roof** where it stands along an open edge or ends at one, if it is solid and has no `height`: the [posts](#covered-terraces) it stands in for are left out, and the others are spaced from its ends. Glass, slats and a wall with a `height` carry nothing, and stand between the posts. None of them carries a storey or a balcony; a [`column`](#columns) does, and may stand in the wall.
+
 `plandl check` also looks at what the edge does to the rest of the plan:
 
-- **In the way.** Steps that run into the house, another terrace, a window well, a garage's ramp or other steps are `STEPS_BLOCKED`.
-- **The way in.** Nobody walks through a railing. A terrace on the ground with one along every open side, and no steps or gap, is closed like a courtyard, and a door onto it is no entrance (`NO_ENTRANCE`).
+- **In the way.** Steps that run into the house, another terrace, a window well, a garage's ramp or other steps are `STEPS_BLOCKED`. So are steps with an `offset` and `width` that go down where a wall stands along the edge; steps along a whole side leave the wall out. A railing leaves out a wall at least 1 m high.
+- **Beside windows and doors.** A wall on a terrace may not stand in a door's landing or swing, nor within 600 mm in front of a window, unless it is at most 1200 mm high and the window is not `tall` (`CLEARANCE_BLOCKED`).
+- **The way in.** Nobody walks through a railing or a wall. A terrace on the ground with one or the other along every open side, and no steps or gap, is closed like a courtyard, and a door onto it is no entrance (`NO_ENTRANCE`).
 - **Under a roof.** A post of a [covered terrace](#covered-terraces) that would stand in the way of the steps moves to their end, and the railing runs from post to post.
 - **Upstairs.** A balcony takes a railing too, which then shows in the drawing. Where none is written, the 3D view puts its usual guard.
 - **On a plot.** The [path](#gates-and-paths) to a building ends at the foot of the steps of its front door, or of the terrace before it. The steps stay inside the fence, and clear of the other buildings, the trees and the garden furniture.
@@ -729,7 +752,7 @@ The other one is its thickness. Leave it out for the default: the plan's `inner_
 - A wardrobe near one runs right to it (`WARDROBE_WALL_GAP`), and a cooktop's worktop ends at it.
 - A solid or glass one at least 2000 mm high makes a corner for a [corner shower or bath](#corner-baths). A shower draws no glass of its own along such a partition.
 
-A room's daylight does not count partitions. The [partitions example](../../examples/partitions/) has one of each kind.
+A room's daylight does not count partitions. A partition on a terrace is a [wall outside](#walls-on-a-terrace), with a thickness and height of its own. The [partitions example](../../examples/partitions/) has one of each kind.
 
 ### Fireplaces, chimneys, and vent channels
 

@@ -5,9 +5,9 @@
 import { acrossWall, wallFrom, wallRooms } from "./stacked-stairs.js";
 import { describeColumn } from "./column.js";
 import { chimneyOf, describeShaft } from "./fireplace.js";
-import { clearsWindow, describePartition, gapsPast, LOW_PARTITION, PARTITION_WAY, partsOfFloor, runsOut, standsAsWall } from "./partition.js";
+import { clearsWindow, describePartition, gapsPast, LOW_PARTITION, PARTITION_WAY, partitionBox, partsOfFloor, runsOut, standsAsWall } from "./partition.js";
 import { leastStackWidth, shaftStacks } from "./shafts.js";
-import { BENCH_ACCESS_WIDTH, COT_BESIDE_BED, COT_WINDOW_GAP, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, BEDROOM_SIZES, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, HEADROOM_SEATED, HEADROOM_STANDING, LOW_FLOOR_EMPTY, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS, BARBECUE_HOUSE_DISTANCE, WET_STACK_REACH, BED_HEAD_GAP, BED_WINDOW_OVERLAP, BED_FOOT_ROOM, BED_SIDE_HEAD, BED_SIDE_WALL_MIN, CHAIR_PULL_OUT, DESK_ACCESS_WIDTH, DOUBLE_BED_ACCESS_WIDTH, HALL_PASS_MIN, LOUNGER_ACCESS_WIDTH, PASSAGE_LANE, SIDE_TABLE_MAX, STAIR_FOOT_CLEAR, TV_BED_CLEARANCE, WARDROBE_RAIL_DEPTH, STAIR_END_OPENING } from "./defaults.js";
+import { WINDOW_CLEARANCE, BENCH_ACCESS_WIDTH, COT_BESIDE_BED, COT_WINDOW_GAP, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, BEDROOM_SIZES, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, HEADROOM_SEATED, HEADROOM_STANDING, LOW_FLOOR_EMPTY, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS, BARBECUE_HOUSE_DISTANCE, WET_STACK_REACH, BED_HEAD_GAP, BED_WINDOW_OVERLAP, BED_FOOT_ROOM, BED_SIDE_HEAD, BED_SIDE_WALL_MIN, CHAIR_PULL_OUT, DESK_ACCESS_WIDTH, DOUBLE_BED_ACCESS_WIDTH, HALL_PASS_MIN, LOUNGER_ACCESS_WIDTH, PASSAGE_LANE, SIDE_TABLE_MAX, STAIR_FOOT_CLEAR, TV_BED_CLEARANCE, WARDROBE_RAIL_DEPTH, STAIR_END_OPENING } from "./defaults.js";
 import { bedsideGap, wallPoints } from "./resolve.js";
 import { givenUp, besideFreeFloor, describeStairEnd, flightLengths, freeAtEnd, openingReaches, stairBeside, stairUnderside, straightTreads, wallInStair, wayOntoStair, stairFrame } from "./stairs.js";
 import { lowFloor } from "./under-stair.js";
@@ -24,6 +24,7 @@ import { subtractConvex } from "./polygons.js";
 import { allSpaces, groundStorey, storeyPlan } from "./storeys.js";
 import { enclosedCourtyards } from "./courtyards.js";
 import { rampGround } from "./ramps.js";
+import { wallsAlong } from "./terrace-edges.js";
 import { POTTED_PLANTS, WELL_MARGIN, WELL_MAX_DEPTH, WELL_PROJECTION } from "./defaults.js";
 import { checkRoofs, checkTerraceRoofs } from "./roofs.js";
 import { mergeAreas, openingOutline, openingPlace, pieceOutline, piecePlace, placeByLine, spaceOutlines, spacePlace, tidyPlace, wallPlace } from "./place.js";
@@ -221,7 +222,8 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
     main: "furniture stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and hooks); a wall_cabinet or hood takes no floor, so it blocks only a door's landing, and a mirror, flat on the wall, blocks none; a partition blocks them all as a wall does, but a low one no window that is not tall",
     coveredTerraces: "a post of a covered terrace's roof stands in the clear floor a piece, a door or an opening needs",
     fireplaces: "a chimney or vent channel, on its own storey or one it rises through, stands in the clear floor a piece, a door or an opening needs",
-    buildings: "a post of a carport's roof stands in the clear floor its car needs"
+    buildings: "a post of a carport's roof stands in the clear floor its car needs",
+    terraceEdges: `a wall on a terrace, higher than ${LOW_PARTITION}mm or before a \"tall\":true window, stands within ${WINDOW_CLEARANCE}mm in front of a window, outside it`
   },
   PARTITION_DIVIDES_ROOM: `a partition leaves no way at least ${PARTITION_WAY}mm wide between two parts of its room`,
   CLEARANCE_INTO_WALL: "the clear floor a piece of furniture, a door or a window needs runs into a wall",
@@ -230,7 +232,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   OPENING_SPANS_ROOMS: "a door or opening spans the walls of two different rooms",
   ENCLOSED_EMPTY_CELL: "a grid cell surrounded by rooms belongs to no room",
   UNUSED_GRID_LINE: "a line of the grid, or a gridline, is the edge of no room, terrace, stair or void on any storey, so it can be dropped",
-  STEPS_BLOCKED: { terraceEdges: "outside steps run into the house, a terrace, a window well, a garage's ramp or other steps" },
+  STEPS_BLOCKED: { terraceEdges: "outside steps run into the house, a terrace, a window well, a garage's ramp or other steps, or a wall stands along the edge they go down from" },
   FURNITURE_IN_RAILING: { terraceEdges: "a piece stands in a \"solid\" railing, which stands just inside the edge of its terrace" },
   WINDOW_WELL_TOO_DEEP: { basements: `a basement window's well is deeper than ${WELL_MAX_DEPTH / 1000}m from the ground to its sill (a tall window's, to the floor)` },
   WINDOW_WELL_BLOCKED: { basements: "a basement window's well runs into a terrace of the ground storey or another well" },
@@ -1170,7 +1172,7 @@ function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
     const outerWalls = roots.filter((room) => room.storey === ground.storeys?.[0]?.name)
       .filter((room) => borders(ground, index, room.name).some((entry) => entry.name === OUTSIDE)).map((room) => room.name);
     const courtyards = [...new Set(enclosedCourtyards(plan).values())].filter((name) => (graph.get(name)?.size ?? 0) > 0).map((name) => index.label(name));
-    const closed = courtyards.length > 0 ? ` ${listed(courtyards)} ${courtyards.length > 1 ? "are" : "is"} open to the sky, but the house${plan.railings ? " or a railing" : ""} closes ${courtyards.length > 1 ? "them" : "it"} in on every side, so a door there is no way in.${plan.railings ? " Give a railed terrace steps, STEPS WALL=..., or leave a side of it without a RAILING." : ""}` : "";
+    const closed = courtyards.length > 0 ? ` ${listed(courtyards)} ${courtyards.length > 1 ? "are" : "is"} open to the sky, but the house${plan.railings ? " or a railing" : plan.partitions?.some(({ outside }) => outside) ? " or a wall" : ""} closes ${courtyards.length > 1 ? "them" : "it"} in on every side, so a door there is no way in.${plan.railings ? " Give a railed terrace steps, STEPS WALL=..., or leave a side of it without a RAILING." : plan.partitions?.some(({ outside }) => outside) ? " Leave a way out past the walls on the terrace." : ""}` : "";
     warn(
       plan,
       "NO_ENTRANCE",
@@ -3538,6 +3540,8 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[]): vo
         if (post.column && owner.opening && columnsInOpenings.has(`${post.column.x}:${post.column.y}@${owner.opening.location.line}`)) continue;
         if (post.shaft && owner.opening && shaftsInOpenings.has(`${post.shaft.location.line}@${owner.opening.location.line}`)) continue;
         const hits = clearances.filter((clearance) => overlapArea(clearance.area, post.area) > OVERLAP_TOLERANCE / 10 && onFloor(owner, clearance, post.area)
+          // One inside the house is behind the wall from a terrace.
+          && !(post.partition && !post.partition.outside && outdoors(spaceOf(owner, clearance)))
           && !farEnough(owner, clearance, [intersection(clearance.area, post.area)]) && !pokesIn(owner, clearance, [intersection(clearance.area, post.area)]));
         if (hits.length === 0) continue;
         if (post.partition && owner.opening) inLandings.add(`${post.partition.location.line}@${owner.opening.location.line}`);
@@ -3827,6 +3831,38 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[]): vo
       const leaves = swings.filter((leaf) => leaf.opening === opening && hit(leaf.area));
       if (leaves.length === 0) continue;
       warn(plan, "CLEARANCE_BLOCKED", `${capitalize(describePartition(partition))} stands where ${describeOpening(opening)} swings open. Move the partition or make it shorter, or let the door open the other way.`, opening.location, { storey: opening.storey, areas: mergeAreas(leaves.map((leaf) => intersection(partition.footprint, leaf.area))), outlines: mergeAreas([partition.footprint]) });
+    }
+  }
+  // A window's own clearance is on the floor of its room. Outside, a wall on a terrace takes its light and its view too.
+  for (const opening of openings) {
+    if (opening.type !== "WINDOW" || !partitions.some(({ outside }) => outside)) continue;
+    const inward = openingInward(opening);
+    const strips = [[opening.faces.outside, -1], [opening.faces.inside, 1]].map(([face, sign]) => {
+      const out = (point: Point, d: number): Point => ({ x: point.x + inward.x * sign! * d, y: point.y + inward.y * sign! * d });
+      return {
+        area: counterClockwise([out(opening.start, face!), out(opening.end, face!), out(opening.end, face! + WINDOW_CLEARANCE), out(opening.start, face! + WINDOW_CLEARANCE)]),
+        from: (points: readonly Point[]): number => Math.min(...points.map((point) => ((point.x - opening.start.x) * inward.x + (point.y - opening.start.y) * inward.y) * sign! - face!))
+      };
+    });
+    for (const partition of partitions) {
+      if (!partition.outside || clearsWindow(partition, opening) || (opening.clearance ?? []).some(({ area }) => overlapArea(area, partition.footprint) > OVERLAP_TOLERANCE / 10)) continue;
+      const strip = strips.find(({ area }) => overlapArea(area, partition.footprint) > OVERLAP_TOLERANCE / 10);
+      if (!strip) continue;
+      // Along the window's wall, past either end of it, as far as the terrace goes.
+      const horizontal = opening.side === "TOP" || opening.side === "BOTTOM";
+      const box = partitionBox(partition);
+      const [low, high, from, to] = horizontal
+        ? [Math.min(opening.start.x, opening.end.x), Math.max(opening.start.x, opening.end.x), box.minX, box.maxX]
+        : [Math.min(opening.start.y, opening.end.y), Math.max(opening.start.y, opening.end.y), box.minY, box.maxY];
+      const along = (partition.side === "TOP" || partition.side === "BOTTOM") === horizontal;
+      const ground = index.members(index.root(partition.room)?.name ?? partition.room);
+      const places = opening.side === "DIAGONAL" ? [] : [low - to, high - from].flatMap((by) => {
+        const moved = partition.footprint.map((point) => (horizontal ? { x: point.x + by, y: point.y } : { x: point.x, y: point.y + by }));
+        const value = along ? partition.offset + by : partition.padding + (partition.side === "LEFT" || partition.side === "BOTTOM" ? by : -by);
+        return value >= -EPSILON && moved.every((point) => ground.some((terrace) => terrace.outline && outlineHolds(terrace.outline, point, 1))) ? [`${along ? "OFFSET" : "PADDING"}=${mm(Math.max(0, value))}`] : [];
+      });
+      const gap = strip.from(partition.footprint);
+      warn(plan, "CLEARANCE_BLOCKED", `${capitalize(describePartition(partition))} stands in front of ${describeOpening(opening)}, outside it${gap > 10 ? `, ${mm(gap)} away` : ""}. Keep ${mm(WINDOW_CLEARANCE)} free there for its light and view: ${places.length > 0 ? `write ${places.join(" or ")} on the partition` : "move the partition or make it shorter"}${opening.tall ? "" : `, or make it at most ${mm(LOW_PARTITION)} high with HEIGHT`}.`, partition.location, { storey: partition.storey, areas: [intersection(strip.area, partition.footprint)], outlines: mergeAreas([partition.footprint]) });
     }
   }
   // A bathroom's door that opens into a hall is in the way there only when its leaf leaves too little of the hall to walk
@@ -4144,7 +4180,8 @@ function checkColumns(part: ResolvedPlan): void {
 
 /** A partition leaves a way round it: a wall right across is the edge of a room, and a room of its own has a door. */
 function checkPartitions(part: ResolvedPlan): void {
-  const partitions = part.partitions ?? [];
+  // On a terrace a wall may stand right across: it is walked round over the ground, or there is a door on each side.
+  const partitions = (part.partitions ?? []).filter((partition) => !partition.outside);
   if (partitions.length === 0) return;
   const index = indexSpaces(part);
   const solids = [
@@ -4468,6 +4505,20 @@ function checkTerraceEdges(plan: ResolvedPlan): void {
       flight.location,
       { storey: flight.storey, outlines: [flight.outline], areas: mergeAreas(blockers.map(({ area }) => intersection(flight.outline, area))) }
     );
+  }
+  for (const flight of steps) {
+    if (flight.terrace === undefined) continue;
+    const horizontal = flight.side === "TOP" || flight.side === "BOTTOM";
+    const [fixed, a, b] = horizontal ? [flight.start.y, flight.start.x, flight.end.x] : [flight.start.x, flight.start.y, flight.end.y];
+    const [from, to] = [Math.min(a, b), Math.max(a, b)];
+    for (const wall of plan.partitions ?? []) {
+      if (!wall.outside || wall.storey !== flight.storey) continue;
+      const [span] = wallsAlong({ side: flight.side as WallSide, fixed, from, to }, [wall]);
+      if (!span || Math.min(span[1], to) - Math.max(span[0], from) <= 1) continue;
+      const [before, after] = [span[0] - from, to - span[1]];
+      const left = Math.max(before, after);
+      warn(plan, "STEPS_BLOCKED", `${capitalize(describePartition(wall))} stands along the edge the STEPS on ${flight.terrace}_${flight.side} go down from, across ${mm(Math.min(span[1], to) - Math.max(span[0], from))} of their ${mm(to - from)}. ${left >= PARTITION_WAY ? `Keep the steps beside it, ${mm(left)} wide at most, or remove their OFFSET and WIDTH and they leave it out by themselves` : "Put the steps on another side, or make the partition shorter"}.`, flight.location, { storey: flight.storey, outlines: [flight.outline], areas: mergeAreas([wall.footprint]) });
+    }
   }
   for (const item of plan.furniture) {
     const parapet = (plan.railings ?? []).filter((railing) => railing.type === "SOLID" && railing.storey === item.storey)

@@ -53,7 +53,8 @@ import { tableGeometry } from "./table.js";
 import { ISLAND_SEATING_CLEARANCE, islandSeats } from "./island.js";
 import { bathGeometry, CORNER_BATH_CLEARANCE } from "./bath.js";
 import { COLUMN_SIZE, columnOutline } from "./column.js";
-import { partitionThickness } from "./partition.js";
+import { RAILING_HEIGHT } from "./heights.js";
+import { carriesRoof, partitionThickness } from "./partition.js";
 import { boxIn, insetFacing, worktopUnit } from "./worktop.js";
 import type { WorktopInset } from "./worktop.js";
 import type { LocalPoint } from "./shower.js";
@@ -1715,9 +1716,24 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
 
   /** A PARTITION as a piece of furniture for the loop below to place: with its thickness, and its height read. */
   const asPiece = (definition: PartitionDefinition): FurnitureDefinition | undefined => {
-    const thickness = partitionThickness(definition.partitionType, defaults.innerThickness);
+    const terrace = spaceByName.get(definition.wall.replace(/_(TOP|BOTTOM|LEFT|RIGHT)$/, ""));
+    const outside = terrace?.type === "TERRACE";
+    const thickness = partitionThickness(definition.partitionType, defaults.innerThickness, outside);
     const written = { value: thickness, unit: "mm" as const, raw: mmText(thickness), location: definition.location };
-    if (!definition.depth && !(definition.padding && definition.padding.value > 0)) {
+    const flat = !(definition.padding && definition.padding.value > 0);
+    if (outside && !definition.depth && flat) {
+      // Along an open edge of a terrace it stands on the edge; along the house it would lie flat against its wall.
+      const [offset, width] = [length(definition.offset, "PARTITION OFFSET", [], true), length(definition.width!, "PARTITION WIDTH", [])];
+      const along = terraceSides.edges(terrace.name, definition.wall.slice(definition.wall.lastIndexOf("_") + 1) as WallSide);
+      const house = along.filter((edge) => edge.beyond === "BUILDING" && Math.min(offset + width, edge.offset + edge.to - edge.from) - Math.max(offset, edge.offset) > 1);
+      if (house.length > 0) {
+        const open = along.filter((edge) => edge.beyond !== "BUILDING").sort((a, b) => b.to - b.from - (a.to - a.from))[0];
+        const [from, to] = [Math.min(...house.map((edge) => edge.offset)), Math.max(...house.map((edge) => edge.offset + edge.to - edge.from))];
+        report(diagnostics, "INVALID_PARAMETER", `PARTITION on ${definition.wall} runs along the house's wall, which takes that side from ${mmText(from)} to ${mmText(to)}, and lies flat against it. ${open ? `Keep it on the open part of the side, from OFFSET ${mmText(open.offset)} with WIDTH at most ${mmText(open.to - open.from)}, or write` : "Write"} DEPTH=${definition.width!.raw} instead of WIDTH for one that runs out from the wall, or PADDING, how far it stands from the wall.`, definition.location);
+        return undefined;
+      }
+    }
+    if (!outside && !definition.depth && flat) {
       const size = definition.width!.raw;
       report(diagnostics, "INVALID_PARAMETER", `PARTITION on ${definition.wall} runs along its wall and lies flat against it. Write DEPTH=${size} instead of WIDTH for one that runs out from the wall, or PADDING, how far it stands from the wall.`, definition.location);
       return undefined;
@@ -1753,8 +1769,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       if (!wrongStorey(roomName, definition.location)) report(diagnostics, "UNKNOWN_FURNITURE_WALL", `Unknown room wall ${definition.wall}.${didYouMean(roomName, spaceByName.keys()).replace(/\?$/, `_${side}?`)}`, definition.location);
       continue;
     }
-    if (line.kind === "partition" && room.type !== "ROOM") {
-      report(diagnostics, "INVALID_WALL_REFERENCE", `A PARTITION stands in a ROOM, and ${roomName} is a ${room.type.toLowerCase()}. Write it in a room, or leave it out.`, definition.location);
+    if (line.kind === "partition" && room.type !== "ROOM" && room.type !== "TERRACE") {
+      report(diagnostics, "INVALID_WALL_REFERENCE", `A PARTITION stands in a ROOM or on a TERRACE, and ${roomName} is a ${room.type.toLowerCase()}. Write it in a room or a terrace, or leave it out.`, definition.location);
       continue;
     }
     const offset = length(definition.offset, `${definition.furnitureType} OFFSET`, diagnostics, true);
@@ -1908,6 +1924,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         ...(line.partitionType ? { type: line.partitionType } : {}),
         wall: definition.wall, room: roomName, side, offset, padding, width, depth,
         ...(height !== undefined ? { height } : {}),
+        ...(room.type === "TERRACE" ? { outside: true as const } : {}),
         footprint, location: definition.location
       });
       continue;
@@ -2010,6 +2027,19 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     plan.furniture.push(resolved);
   }
   if (partitions.length > 0) plan.partitions = partitions;
+  // Walls on the terraces: steps along a whole side leave them out, and a roof rests on them in place of its posts.
+  const outsideWalls = partitions.filter((partition) => partition.outside);
+  if (outsideWalls.length > 0) {
+    if (outsideSteps.length > 0) {
+      const lines = document.definitions.filter((definition) => definition.kind === "steps");
+      outsideSteps.splice(0, outsideSteps.length, ...terraceSteps(lines, { ...terraceSides, walls: outsideWalls, report: () => {} }, context.level ?? "GROUND"));
+    }
+    for (const { root, members, spacing } of framed) {
+      const frame = carportFrame(members, spacing, standing, outsideSteps, outsideWalls.filter(carriesRoof).map(({ footprint }) => footprint));
+      if (root.carport) root.carport = frame;
+      if (root.roof) root.roof.posts = frame.posts;
+    }
+  }
   singleBedSides(plan.furniture, singles, partitions);
   for (const cot of plan.furniture) {
     if (cot.type === "COT" && plan.furniture.some((bed) => (bedsideGap(bed, cot) ?? Infinity) <= COT_BESIDE_BED + EPSILON)) cot.clearance = [];
@@ -2655,7 +2685,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         end: { x: opening.end.x + inward.x * by, y: opening.end.y + inward.y * by }
       }));
     });
-    const posts = [...framed.flatMap(({ root }) => root.roof?.posts ?? root.carport?.posts ?? []), ...columns.map((column) => column.outline)];
+    const posts = [...framed.flatMap(({ root }) => root.roof?.posts ?? root.carport?.posts ?? []), ...columns.map((column) => column.outline),
+      // A wall as high as a railing stands in its place.
+      ...outsideWalls.filter(({ height }) => (height ?? Infinity) >= RAILING_HEIGHT).map(({ footprint }) => footprint)];
     const railings = terraceRailings(railingLines, terraceSides, [...outsideSteps, ...gaps], posts, defaults.outerThickness);
     if (railings.length > 0) plan.railings = railings;
   }

@@ -39,6 +39,8 @@ export const RAILING_HEIGHT = 1000;
 export const STAIR_RAILING_HEIGHT = 900;
 /** A slatted screen on a terrace's edge, mm: high enough not to be looked over. */
 export const SCREEN_HEIGHT = 1800;
+/** A partition on a terrace open to the sky, mm: as high as a garden wall may be without planning permission (England). */
+export const OUTSIDE_WALL_HEIGHT = 2000;
 /** A carport: the underside of its roof, and the roof's thickness. */
 export const CARPORT_HEIGHT = 2400;
 export const CARPORT_ROOF_THICKNESS = 150;
@@ -73,6 +75,7 @@ export const HEIGHT_DEFINITIONS: readonly HeightEntry[] = [
   { name: "RAILING_HEIGHT", value: RAILING_HEIGHT, unit: "mm", description: "Guard on the open edges of a TERRACE above the first storey, and across a TALL window or a DOOR above it with no floor outside; the railing across an OPENING onto a VOID or a stairwell" },
   { name: "STAIR_RAILING_HEIGHT", value: STAIR_RAILING_HEIGHT, unit: "mm", description: "The railing along a stair's steps, where an OPENING takes the wall beside them away: above the line through their nosings" },
   { name: "SCREEN_HEIGHT", value: SCREEN_HEIGHT, unit: "mm", description: "A terrace's RAILING of TYPE=SLATS; one of any other type is RAILING_HEIGHT" },
+  { name: "OUTSIDE_WALL_HEIGHT", value: OUTSIDE_WALL_HEIGHT, unit: "mm", description: "A PARTITION on a terrace open to the sky, without HEIGHT; under a roof or a storey it reaches up to that" },
   { name: "CARPORT_HEIGHT", value: CARPORT_HEIGHT, unit: "mm", description: "Underside of a carport's roof" },
   { name: "TERRACE_ROOF_HEIGHT", value: TERRACE_ROOF_HEIGHT, unit: "mm", description: "Underside of a covered terrace's roof (ROOF OVER) at its eaves, over its posts; down to 2100mm where a lean-to must stay under the house's eaves" }
 ] as const;

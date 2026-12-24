@@ -1068,6 +1068,8 @@ export interface ResolvedPartition {
   side: WallSide;
   /** Along the wall's inner face from its low end, as written, mm. */
   offset: number;
+  /** It stands on a terrace: a wall outside, along an edge, out from the house or free. */
+  outside?: true;
   /** From the wall's inner face to the partition, mm. */
   padding: number;
   /** Along the wall and out from it, mm: the longer is its length, the other its thickness. */
