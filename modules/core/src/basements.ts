@@ -1,3 +1,4 @@
+import { wallRooms } from "./stacked-stairs.js";
 import { WELL_MARGIN, WELL_PROJECTION, WELL_WALL } from "./defaults.js";
 import { GROUND_LEVEL, openingHeights, windowGlass } from "./heights.js";
 import { isDiagonal, openingInward, spaceOutline } from "./half.js";
@@ -44,7 +45,7 @@ function hostWalls(plan: ResolvedPlan, opening: ResolvedOpening): ResolvedWall[]
   const horizontal = opening.side === "TOP" || opening.side === "BOTTOM";
   const along = (point: Point): number => horizontal ? point.x : point.y;
   const fixed = (point: Point): number => horizontal ? point.y : point.x;
-  return plan.walls.filter((wall) => wall.storey === opening.storey && wall.rooms.includes(opening.component) && !isDiagonal(wall)
+  return plan.walls.filter((wall) => wall.storey === opening.storey && wallRooms(wall).includes(opening.component) && !isDiagonal(wall)
     && Math.abs(fixed(wall.start) - fixed(opening.start)) < 1
     && Math.min(along(wall.end), along(opening.end)) - Math.max(along(wall.start), along(opening.start)) > 1);
 }

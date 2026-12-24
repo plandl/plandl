@@ -1,5 +1,6 @@
 import { openingInward, spaceContains } from "./half.js";
-import { openingReaches, stairBeside, stairEdgeBreaks, stairLevelAt, stairUnderside } from "./stairs.js";
+import { openingReaches, stairBeside, stairEdgeBreaks, stairLevelAt, stairUnderside, takenCells } from "./stairs.js";
+import { footBox } from "./stacked-stairs.js";
 import { rectangle } from "./polygons.js";
 import { allSpaces } from "./storeys.js";
 import type { Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedWall } from "./types.js";
@@ -19,7 +20,9 @@ const BESIDE = 1;
 type Spaces = Pick<ResolvedPlan, "rooms" | "terraces" | "stairs" | "voids">;
 
 function besides(plan: Spaces, opening: ResolvedOpening): { spaces: ResolvedRoom[]; width: number; at: (along: number) => Point; sides: (along: number) => Array<ResolvedRoom | undefined> } {
-  const spaces = allSpaces(plan as ResolvedPlan).filter((space) => space.storey === opening.storey);
+  // Of a stair over another one, the well first: it is the drop.
+  const well = (space: ResolvedRoom): number => space.stacked && space.stair!.part === "TOP" ? 0 : 1;
+  const spaces = allSpaces(plan as ResolvedPlan).filter((space) => space.storey === opening.storey).sort((a, b) => well(a) - well(b));
   const inward = openingInward(opening);
   const width = Math.hypot(opening.end.x - opening.start.x, opening.end.y - opening.start.y);
   const at = (along: number): Point => ({
@@ -40,7 +43,8 @@ function stretches(opening: ResolvedOpening, spaces: ResolvedRoom[], width: numb
   const points = spaces.flatMap((space) => [
     { x: space.bounds.minX, y: space.bounds.minY },
     { x: space.bounds.maxX, y: space.bounds.maxY },
-    ...(space.stair ? stairEdgeBreaks(space) : [])
+    ...(space.stair ? stairEdgeBreaks(space) : []),
+    ...(space.stacked && space.stair!.part === "BOTTOM" ? [footBox(space)].flatMap((box) => box ? [{ x: box.minX, y: box.minY }, { x: box.maxX, y: box.maxY }] : []) : [])
   ]);
   const cuts = [0, width, ...points.map((point) => (point.x - opening.start.x) * alongX + (point.y - opening.start.y) * alongY).filter((along) => along > 0 && along < width)].sort((a, b) => a - b);
   return cuts.slice(1).map((to, k): [number, number] => [cuts[k]!, to]).filter(([from, to]) => to - from > 1e-6);
@@ -69,7 +73,10 @@ export function openingRailings(plan: Spaces, opening: ResolvedOpening): Array<[
     const beside = stairBeside(space, { start: at(along - 1), end: at(along + 1) });
     return beside === undefined ? stairLevelAt(space, at(along)) : beside !== "STEPS";
   };
-  const drops = (space: ResolvedRoom, along: number): boolean => space.type === "VOID" || well(space) && !level(space, along);
+  // The first steps of a stair that goes on up from here close the edge of the well under it.
+  const feet = spaces.flatMap((space) => space.stacked && space.stair!.part === "BOTTOM" ? footBox(space) ?? [] : []);
+  const closed = (point: Point): boolean => feet.some(({ minX, maxX, minY, maxY }) => point.x > minX - 1 && point.x < maxX + 1 && point.y > minY - 1 && point.y < maxY + 1);
+  const drops = (space: ResolvedRoom, along: number): boolean => space.type === "VOID" || well(space) && !level(space, along) && !(space.stacked && closed(at(along)));
   const railings: Array<[number, number]> = [];
   for (const [from, to] of stretches(opening, spaces, width)) {
     const middle = (from + to) / 2;
@@ -219,10 +226,10 @@ export function stepRailings(plan: Pick<ResolvedPlan, "stairs">, opening: Resolv
 /**
  * The railings along a stair's steps beside a void cut in the floor the stair leaves free: no wall stands between the
  * two, so one runs along the edge of each flight there, as far as the void goes. `well` is the stair on the storey it
- * rises to.
+ * rises to, or on the one it starts from, over another stair's well.
  */
 export function voidRailings(plan: Pick<ResolvedPlan, "voids">, well: ResolvedRoom): Point[][] {
-  const holes = (well.given ?? []).filter(({ room }) => plan.voids.some((space) => space.name === room && space.storey === well.storey));
+  const holes = takenCells(well).filter(({ room }) => plan.voids.some((space) => space.name === room && space.storey === well.storey));
   return holes.flatMap(({ bounds }) => stairUnderside(well).flatMap(({ part, toward, span, box }) => {
     if (part !== "FLIGHT" || !toward || !span) return [];
     const upright = toward === "TOP" || toward === "BOTTOM";

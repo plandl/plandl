@@ -152,11 +152,12 @@ function placeOn(stair: ResolvedRoom, room: ResolvedRoom, { grid, inset, free, f
 /**
  * The cells of a stair's rectangle a room or a void of the storey it rises to takes: over its first steps (a room only,
  * since a void is open to them anyway), and on the floor the stair leaves free. Where it reaches further, the message
- * that says so: the height left over the steps, where it may be, and what to write.
+ * that says so: the height left over the steps, where it may be, and what to write. Where another stair, `up`, goes on up
+ * over this one, only the free floor is left.
  */
-export function claimOverStair(stair: ResolvedRoom, space: ResolvedRoom, { grid, wall }: { grid: Grid; wall: number }): NonNullable<ResolvedRoom["given"]>[number] | string {
+export function claimOverStair(stair: ResolvedRoom, space: ResolvedRoom, { grid, wall, up }: { grid: Grid; wall: number; up?: string }): NonNullable<ResolvedRoom["given"]>[number] | string {
   const { bounds } = stair;
-  const room = space.type === "ROOM";
+  const room = space.type === "ROOM" && up === undefined;
   const steps = room ? clearOver(stair, HEADROOM_STANDING, wall) : [];
   const floors = freeFloors(stair);
   // A line may miss the edge of a flight by half a wall, as under the stair.
@@ -175,13 +176,13 @@ export function claimOverStair(stair: ResolvedRoom, space: ResolvedRoom, { grid,
   // The wall at its edge stands over the steps past its grid line.
   const { minX, maxX, minY, maxY } = cells(x, y);
   const left = heightOver(stair, { minX: minX - wall, maxX: maxX + wall, minY: minY - wall, maxY: maxY + wall });
-  const lead = room
+  const lead = up !== undefined ? `${space.name} and ${stair.name} overlap: the steps of ${stair.name} and ${up} are there, one over the other, with no floor between them.` : room
     ? `${space.name} and ${stair.name} overlap: ${stair.name} rises from ${flight.from} there, and ${left > 0 ? `leaves only ${Math.floor(left)}mm over its steps` : "comes up through the floor"}.`
     : `${space.name} and ${stair.name} overlap: ${stair.name} rises from ${flight.from} there, and over its steps the floor is open already.`;
   const over = `over a stair's first steps only where ${HEADROOM_STANDING}mm or more is left between them and the underside of its floor, ${SLAB_THICKNESS}mm thick`;
-  const rule = !room ? inside ? `A void of ${flight.to} may take the floor ${inside}` : undefined
+  const rule = up !== undefined ? inside ? `A room or a void may take the floor ${inside}` : undefined : !room ? inside ? `A void of ${flight.to} may take the floor ${inside}` : undefined
     : inside ? `A room of ${flight.to} may take the floor ${inside}, and reach ${over}` : `A room of ${flight.to} may reach ${over}`;
-  if (free.length === 0) return room ? `${lead} ${rule}: ${stair.name} has no such step. Move ${space.name} off its cells.` : `${lead} End ${space.name} beside the stair.`;
+  if (free.length === 0) return room ? `${lead} ${rule}: ${stair.name} has no such step. Move ${space.name} off its cells.` : up !== undefined ? `${lead} Move ${space.name} off both stairs.` : `${lead} End ${space.name} beside the stair.`;
   return `${lead} ${rule}: ${room && !inside ? "over" : "in"} ${stair.name}, ${[...steps, ...floors].map(describeBox).join("; ")}. ${placeOn(stair, space, { grid, inset: () => 0, free: [...steps, ...floors], fits, floorOf: cells, name: `${room && !inside ? "Over" : "Beside"}${stair.name}` })}`;
 }
 
@@ -241,6 +242,8 @@ export function stairFloor(stair: ResolvedRoom): Point[][] {
 /** The free floor a stair keeps on its storey, mm²: inside an L or C and in front of a short flight, less what others take of it, out to `wall` past their grid lines. */
 export function keptFloor(stair: ResolvedRoom, wall: number): number {
   const taken = takenCells(stair).map(({ bounds: { minX, maxX, minY, maxY } }) => rectangle(minX - wall, minY - wall, maxX + wall, maxY + wall));
+  // Under a stair that goes on up from here it is counted with that one.
+  if (stair.stair!.part === "TOP") for (const { bounds: { minX, maxX, minY, maxY } } of stair.stacked ?? []) taken.push(rectangle(minX, minY, maxX, maxY));
   return freeFloors(stair, true).flatMap((box) => taken.reduce<Point[][]>((left, cut) => left.flatMap((piece) => subtractConvex(piece, cut)), [rectangle(box.minX, box.minY, box.maxX, box.maxY)]))
     .reduce((sum, piece) => sum + polygonArea(piece), 0);
 }
