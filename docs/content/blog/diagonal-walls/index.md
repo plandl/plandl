@@ -74,7 +74,7 @@ The two halves of one rectangle differ by a few millimetres, because each leg is
 
 ## What the checks do with a diagonal
 
-A diagonal is never bearing, and it has the inner or the outer wall thickness. Windows go in an outer diagonal, and doors and openings in an inner one. A door in an inner diagonal has its counterpart on the other half's face, as on any inner wall, and both faces must have room for it.
+A diagonal is never bearing, and it has the inner or the outer wall thickness. Doors and openings go in either kind of diagonal, and windows only in an outer one. A door in an inner diagonal has its counterpart on the other half's face, as on any inner wall, and both faces must have room for it.
 
 Furniture stands against straight walls only. Write the wardrobe as `WARDROBE WALL=BedNook_DIAGONAL OFFSET=500mm WIDTH=1.2m`, and the error names the legs to use instead:
 
