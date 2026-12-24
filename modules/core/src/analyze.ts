@@ -4222,10 +4222,11 @@ function checkBalconies(plan: ResolvedPlan): void {
     const reaches = `${label} on ${balcony.storey} reaches ${mm(depth)} out from the house with nothing under its outer edge, and a balcony held by the house alone reaches at most ${mm(BALCONY_CANTILEVER)}.`;
     const others = `or put a room under it, or make it at most ${mm(BALCONY_CANTILEVER)} deep.`;
     const place = { storey: balcony.storey, outlines: spaceOutlines(plan, balcony) };
-    if (corners.length === 0) {
-      // None of them is: the balcony goes round a bay, or lies between rooms.
-      const taken = (plan.columns ?? []).filter((column) => column.storey === below);
-      const free = (at: Point): boolean => fromHouse(at) > BALCONY_CANTILEVER && !under.some((room) => within(room, at)) && !taken.some((column) => column.at.x === at.x && column.at.y === at.y);
+    const taken = (at: Point): boolean => (plan.columns ?? []).some((column) => column.storey === below && column.at.x === at.x && column.at.y === at.y);
+    // Columns there are not the answer when none of them is that far out, as round a bay or between rooms, when they
+    // leave floor uncarried, as under a balcony of several parts, or when one of them stands already.
+    if (corners.some((corner) => taken(corner.at)) || loose.some((point) => !corners.some((corner) => carries(corner.at, point)))) {
+      const free = (at: Point): boolean => fromHouse(at) > BALCONY_CANTILEVER && !under.some((room) => within(room, at)) && !taken(at);
       const { lines, columns: added, atCorners } = balconyColumns(plan.grid!, index.members(balcony.name), loose, { carries, free, fromHouse });
       const [xs, ys] = [[...new Set(added.map(({ x }) => x))], [...new Set(added.map(({ y }) => y))]];
       const bearing = ys.length <= xs.length ? `BEARING Y=[${ys.join(",")}]` : `BEARING X=[${xs.join(",")}]`;
@@ -4241,7 +4242,7 @@ function checkBalconies(plan: ResolvedPlan): void {
 }
 
 /**
- * Where columns carry the floor `loose` of a balcony whose bounding corners are not its deepest points: under the outer
+ * Where columns carry the floor `loose` of a balcony that columns at its first part's deepest corners do not: under the outer
  * corners of its parts; then where grid lines cross on its edge, the crossing that carries most first; then, where no
  * lines cross, under the deepest floor left along its edge, on grid lines to add. X and Y are lines as the plan writes them.
  */
