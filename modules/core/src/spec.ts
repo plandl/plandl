@@ -373,8 +373,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   "up":"bottom","shape":"c","turn":"left": foot at the top end of the left side, turns in the bottom-left and
   bottom-right corners, head at the top end of the right side.
 - "first" or "last" on a U or C is the length of that flight, without the turn, when it is the shorter of the two side
-  by side; the other fills the rectangle. "shape":"u","turn":"left","first":1100 has its foot further in. What is left
-  in front of the short flight is floor on both storeys, where a room's door may open.
+  by side; the other fills the rectangle. What is left in front of the short flight is floor on both storeys, where a
+  room's door may open.
 - "turn" is the way you turn between the flights, so each flight lies on that side of the one before.
 - Each turn of an L, U or C is a flat landing, or "winders":true for winder steps.
 - Connect the stair in each storey, by the same name: at its foot on the lower storey and at its head
@@ -387,12 +387,14 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   2 x riser + going closest to ${STAIR_STRIDE}mm. Winders take three risers per quarter turn where a landing takes one.
 - Under a stair: on the storey it starts from, a room may take the stair's cells where its underside is ${HEADROOM_STORE}mm
   up or more (its landing and later flights, the high part of a straight one), for a WC, a store or part of
-  the next room. Its "x" and "y" take them; the grid needs a line there. With "stair:Stair":{"x":[0,2],"y":[1,2],
+  the next room. The grid needs a line there. With "stair:Stair":{"x":[0,2],"y":[1,2],
   "up":"top","shape":"u","turn":"right"} and x line 1 down its middle, "room:WC":{"type":"wc","x":[1,2],"y":[1,2]} is
-  under the flight that comes back. It may run on in front of a short last flight, not over the floor inside an L or C.
+  under the flight that comes back.
 - Over a stair: upstairs a room may reach over the first steps where ${HEADROOM_STANDING / 1000}m is left between them and its floor's
   underside, ${SLAB_THICKNESS}mm down: 2 to 4 steps.
-- An "opening" between such a room and the stair bares the steps, with a railing: no way through.
+- The floor inside an L or C, or in front of a short flight: a room may take its cells on either storey, a void
+  upstairs. In front of the foot or head, such a room needs an opening to the stair.
+- An "opening" between any of these rooms and the steps bares them, with a railing: no way through.
 - A stair is circulation. Its floor area counts on its lower storey; the stairwell above has none.
 - Each room on an upper storey stands over rooms or stairs of the storey below. Mark a room that projects beyond the
   storey below "overhang":true. A terrace on an upper storey is a balcony: no room below and not an entrance. Held by

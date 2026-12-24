@@ -4,6 +4,8 @@ import {
   lowestOver,
   openingOutline,
   wallInStair,
+  wallUnderFlight,
+  takenCells,
   allSpaces,
   band,
   convexPieces,
@@ -50,6 +52,7 @@ import {
   WALL_CABINET_BOTTOM,
   RAILING_HEIGHT,
   railingOutlines,
+  voidRailings,
   stepRailings,
   SLAB_THICKNESS,
   STAIR_DEPTH,
@@ -1387,6 +1390,9 @@ const BEYOND_DEPTH = 3000;
 /** How much of the floor in front of a stair's first step is taken as its foot, mm: only to tell the step's riser. */
 const FOOT_EDGE = 100;
 
+/** A strip of the floor a stair keeps beside a room or void is left out when it is narrower than this, mm. */
+const SLIVER = 100;
+
 /** The frame and lining over a door made low to fit under a stair, mm. */
 const DOOR_UNDER_STAIR = 60;
 
@@ -1852,13 +1858,16 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       const storey = storeys[from];
       if (!storey) continue;
       // A wall under a stair's flight ends there, below the stairwell.
-      const walls = storey.part.walls.filter((wall) => wall.thickness > 0 && !storey.part.stairs.some((stair) => stair.under && wallInStair(stair, wall)));
+      const walls = storey.part.walls.filter((wall) => wall.thickness > 0 && !storey.part.stairs.some((stair) => wallUnderFlight(stair, wall)));
+      // Beside the floor a stair leaves free, the top of a wall may lie open to a void: it is plastered.
+      const inside = walls.map((wall) => storey.part.stairs.some((stair) => wallInStair(stair, wall)));
       [...walls.map((wall) => wallPoints(wall)), ...wallJoins(walls).map((join) => join.square)].forEach((footprint, index) => {
+        const plaster = inside[index] === true;
         add({
           id: `slab:${level}:${ceiling ? "over" : "under"}:${index}`,
           kind: ceiling ? "roof" : "slab",
-          material: "roof",
-          sides: OUTSIDE_MATERIAL,
+          material: plaster ? "inner-wall" : "roof",
+          sides: plaster ? "inner-wall" : OUTSIDE_MATERIAL,
           // Seen where no wall is below: at the edge of a void, or over an opening up to the ceiling.
           under: "ceiling",
           storey: from,
@@ -1874,7 +1883,10 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
     if (upper) {
       for (const stair of storeys[level]!.part.stairs) {
         if (stair.stair?.part !== "TOP") continue;
-        stairSteps(stair, inset).floors.forEach((footprint, n) => add({
+        // Less what a room or a void takes of it, and no sliver left beside their edge.
+        const taken = takenCells(stair).map(({ bounds: { minX, maxX, minY, maxY } }) => rectangle(minX, minY, maxX, maxY));
+        const floors = stairSteps(stair, inset).floors.flatMap((floor) => taken.reduce((left, cut) => left.flatMap((piece) => subtractConvex(piece, cut)), [floor]));
+        floors.filter((piece) => taken.length === 0 || Math.min(...(["x", "y"] as const).map((axis) => Math.max(...piece.map((point) => point[axis])) - Math.min(...piece.map((point) => point[axis])))) >= SLIVER).forEach((footprint, n) => add({
           id: `stair:${stair.name}:floor${n > 0 ? `~${n}` : ""}`, kind: "slab", material: "floor", sides: OUTSIDE_MATERIAL, under: "ceiling", storey: level, footprint, bottom: L - SLAB_THICKNESS, top: L
         }));
       }
@@ -1981,6 +1993,18 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
         storey: index,
         room: name
       });
+    }
+
+    // Beside a void in the floor above, a railing runs along the steps, but where an opening here has one already.
+    for (const { stair } of flights) {
+      const above = storeys[index + 1]?.part;
+      const well = above?.stairs.find((candidate) => candidate.name === stair.name && candidate.stair?.part === "TOP");
+      if (!above || !well) continue;
+      const railed = openings.flatMap((opening) => stepRailings(part, opening)).map(({ outline }) => outline);
+      voidRailings(above, well).flatMap((outline) => railed.reduce((left, cut) => left.flatMap((piece) => subtractConvex(piece, cut)), [outline]))
+        .flatMap((outline) => stepRailingPieces(stair, outline, stairSteps(stair, inset).steps)).forEach((piece, k) => {
+          add({ id: `stair:${stair.name}:railing~${k}`, kind: "railing", material: "railing", storey: index, footprint: piece.footprint, bottom: L + piece.bottom, top: L + piece.top, surfaces: raised(piece.surfaces!) });
+        });
     }
 
     // Walls, cut where openings pass through them: below a window's sill and above every head the wall goes on.

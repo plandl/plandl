@@ -112,7 +112,7 @@ test("upstairs the free floor is level and the long flight beside it a drop", ()
   assert.equal(stairLevelAt(last, { x: maxX - 500, y: minY }), false);
 });
 
-test("a room under a short last flight runs on over the floor in front of it, and not under a short first one", () => {
+test("a room under a short last flight runs on over the floor in front of it; one across a short first flight is told which part it may take", () => {
   const under = (stair) => plan({ ...stair, turn: "right", x: [0, 2] }, { x: [1150, 2300, 6000], hall: 0, ground: {
     "opening:Hall-Stair": { between: ["Hall", "Stair"], width: 900, at: "start" }, "room:Store": { type: "storage", x: [1, 2], y: [1, 2] }, "door:Hall-Store": { between: ["Hall", "Store"], width: 800 }
   } });

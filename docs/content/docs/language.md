@@ -351,7 +351,7 @@ The [two-storey example](../../examples/two-storey/) is a whole house. All store
 "stair:TwoTurns":{"x":[2,3],"y":[1,2],"up":"bottom","shape":"c","turn":"left"}
 ```
 
-These are four stairs that could stand in one place, one at a time. A `stair` is written once, in the storey it starts from, and rises to the next storey. It takes the same grid cells on both storeys: on the lower one it is the flight, on the upper one the stairwell. No other space uses those cells on either storey, except a room [under the stair](#under-a-stair). The stair keeps its name on both storeys: connect it with an `opening` (or `door`) in each storey, at its foot on the lower one and at its head on the upper one. Put each opening in the wall across the end of the flight, so you step on and off facing along it. An opening in the wall along a flight's side counts only with its middle within one tread of the first or last step: further along, it opens onto steps already above the floor, or onto a drop to the storey below, and `plandl check` warns `STAIR_WRONG_END`.
+These are four stairs that could stand in one place, one at a time. A `stair` is written once, in the storey it starts from, and rises to the next storey. It takes the same grid cells on both storeys: on the lower one it is the flight, on the upper one the stairwell. No other space uses those cells, except a room [under the stair](#under-a-stair), one [over its first steps](#over-the-first-steps), and a room or void on [the floor it leaves free](#the-floor-a-stair-leaves-free). The stair keeps its name on both storeys: connect it with an `opening` (or `door`) in each storey, at its foot on the lower one and at its head on the upper one. Put each opening in the wall across the end of the flight, so you step on and off facing along it. An opening in the wall along a flight's side counts only with its middle within one tread of the first or last step: further along, it opens onto steps already above the floor, or onto a drop to the storey below, and `plandl check` warns `STAIR_WRONG_END`.
 
 A flight runs right up to the wall at its end. Where that wall is solid, you step on or off sideways, on a single tread, even if the floor inside an L or C lies beside it. `check` warns `STAIR_ENDS_AT_WALL` unless the opening leaves at least 400 mm of the flight's width free there.
 
@@ -374,7 +374,7 @@ The first and last flights of a U or C lie side by side and are equally long, un
 
 - `"first":<length>` makes the first flight the shorter one, so its foot is further in. `"last":<length>` does the same to the last flight and its head. Write one of them, never both: the other flight fills the rectangle.
 - The length is the flight's own, without the landing or winders it turns on. Treads are equally deep in both flights, so it is rounded to whole treads; `plandl infer` writes what came out as `"flights":[1040,2600]`, first flight first.
-- What is left in front of the short flight is floor on both storeys. It belongs to the stair, as the floor inside an L or C does, and in a C the two are one floor. A room's door may open onto it, on either storey.
+- What is left in front of the short flight is floor on both storeys. It belongs to the stair, as the floor inside an L or C does, unless a room [takes it](#the-floor-a-stair-leaves-free), and in a C the two are one floor. A room's door may open onto it, on either storey.
 - When that floor is at least as deep as the flight is wide, it is a landing: an opening anywhere along it reaches that end of the stair.
 
 A straight stair has one flight, and an L's two are as long as the sides of its rectangle, so neither takes these keys. The [uneven stair example](../../examples/uneven-stair/) is a small house built round such a stair.
@@ -395,7 +395,7 @@ The floor under a stair's landing and its later flights is good for a WC, a ward
 
 The stair is a U between `x` lines 0 and 2, and the WC takes its right half, under the flight that comes back. The grid needs a line there, down the middle of the stair; a [named grid line](#named-grid-lines) adds one to a finished plan without renumbering the others. The wall between the WC and the first flight stands on that line. The room keeps to the lower storey: upstairs the rectangle is the stairwell.
 
-- **Where a room may stand.** The underside of a flight runs 300 mm below the line through its nosings, and the underside of a landing 300 mm below its top; `plandl check` works both out from the stair's steps. A room may take the cells where the underside is at least 900 mm above the floor: the later flights of a U, L or C, usually the landing, and the high part of a straight flight. A room there may run on across the floor in front of a short last flight, which has nothing over it. The first steps, and the floor inside an L or C, stay the stair's. Anywhere lower is an error (`ROOM_OVERLAP`) that says how low the stair is there, which part is high enough, and the `x` and `y` to write, or the grid line to add.
+- **Where a room may stand.** The underside of a flight runs 300 mm below the line through its nosings, and the underside of a landing 300 mm below its top; `plandl check` works both out from the stair's steps. A room may take the cells where the underside is at least 900 mm above the floor: the later flights of a U, L or C, usually the landing, and the high part of a straight flight. A room there may run on over [the floor the stair leaves free](#the-floor-a-stair-leaves-free), which has nothing over it. The first steps stay the stair's. Anywhere lower is an error (`ROOM_OVERLAP`) that says how low the stair is there, which part is high enough, and the `x` and `y` to write, or the grid line to add.
 - **A part of the next room.** A bedroom or hall that runs on under the flight takes the cells in its own `x` and `y`, or with a small room it [merges](#compound-rooms). There is no wall between them, and the drawing shows the edge of the flight overhead.
 - **Open to the steps.** An `opening` between the room and the stair takes the wall beside the steps away: `"opening:Under-Stair":{"between":["Under","Stair"],"width":2000}`. It is open up to the flight above, and a railing follows the steps along it, 900 mm over their nosings. Nobody goes through: it gives no way into the room, and it is not the stair's foot. A door there is an error (`ROOMS_NOT_ADJACENT`).
 - **Headroom.** The ceiling slopes with the flight and is highest at its head, so put the door at the high end and the toilet's back at the low end. `LOW_HEADROOM` keeps 2 m over a door, over a hall and over the floor where someone stands at a piece of furniture or in a shower, and 1.5 m over a toilet, a sink, a bed or a seat. A wardrobe is built to the slope, so it may stand where the stair is lower. A `"type":"storage"` room may be low all over, with a door made to fit.
@@ -419,6 +419,23 @@ Upstairs, a room may reach out over a stair's first steps, as far as 2 m stays f
 - **How far.** Usually over two to four steps; `plandl check` works it out from the storey's height and the stair's steps. In a U or C stair they are the first flight's, beside the head, never over it. A room too far in is an error (`ROOM_OVERLAP`) that says how much height is left there, and the cells to take or the grid line to add.
 - **The edge.** A wall stands between the room and the stairwell. An `opening` there takes it away, with a [railing](#openings-onto-stairs-and-voids) across the drop; nobody goes through it, and a door there is an error (`ROOMS_NOT_ADJACENT`).
 - **Areas.** The room counts its floor. The stairwell has none, and downstairs the stair keeps its whole rectangle.
+
+### The floor a stair leaves free
+
+The floor inside an L or C, and in front of a [short flight](#flights-of-different-lengths), is the stair's on both storeys until something else takes its cells. A room may, on either storey, and upstairs a `void`:
+
+```json
+"grid":{"lines_x":[950,2800,6000],"lines_y":[1600,3700,4700]},
+"stair:Stair":{"x":[0,2],"y":[1,3],"up":"top","shape":"l","turn":"right","width":900},
+"room:Closet":{"type":"storage","x":[1,2],"y":[1,2]}
+```
+
+The stair is an L along the left and the top of its rectangle, and the closet stands inside it. On the lower storey a hall can take the same floor, with a room it [merges](#compound-rooms), and counts it as its own.
+
+- **A room** has walls to the flights beside it. An `opening` takes one away: downstairs with a railing along the [steps](#under-a-stair), upstairs with one across the drop.
+- **A void** and the stairwell are one hole, with no wall between them. A railing follows the steps along it.
+- **In front of a foot or a head**, a room that takes the floor is the way onto the stair, and needs an `opening` to it there.
+- **How far.** A grid line may miss the edge of a flight by half a wall. Further over the steps is an error (`ROOM_OVERLAP`) that says which part is free. A short flight is rounded to whole treads, so it may end a little past the length you wrote: the message gives the line that fits.
 
 ### Overhangs, balconies, and double height
 

@@ -7,7 +7,7 @@ import { chimneyOf, describeShaft } from "./fireplace.js";
 import { leastStackWidth, shaftStacks } from "./shafts.js";
 import { BENCH_ACCESS_WIDTH, COT_BESIDE_BED, COT_WINDOW_GAP, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, BEDROOM_SIZES, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, HEADROOM_SEATED, HEADROOM_STANDING, LOW_FLOOR_EMPTY, STAIR_MIN_GOING, STAIR_END_OPENING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS, POOL_DECK, BARBECUE_HOUSE_DISTANCE, WET_STACK_REACH, BED_HEAD_GAP, BED_WINDOW_OVERLAP, BED_FOOT_ROOM } from "./defaults.js";
 import { bedsideGap, wallPoints } from "./resolve.js";
-import { besideFreeFloor, describeStairEnd, flightLengths, freeAtStairEnd, stairBeside, stairReaches, stairUnderside, straightTreads, wallInStair } from "./stairs.js";
+import { besideFreeFloor, describeStairEnd, flightLengths, freeAtEnd, openingReaches, stairBeside, stairUnderside, straightTreads, wallInStair, wayOntoStair } from "./stairs.js";
 import { lowFloor } from "./under-stair.js";
 import { checkHeadroom } from "./headroom.js";
 import { formatString } from "./names.js";
@@ -574,15 +574,20 @@ function sideOf(room: ResolvedRoom, wall: ResolvedWall): string {
   return Math.abs(wall.start.y - room.bounds.minY) < EPSILON ? "BOTTOM" : "TOP";
 }
 
+const OPPOSITE_SIDE: Readonly<Record<string, string>> = { LEFT: "RIGHT", RIGHT: "LEFT", TOP: "BOTTOM", BOTTOM: "TOP" };
+
 /** Everything across the walls of a space: other spaces and the outside, with the side of the space they are on. */
 function borders(plan: ResolvedPlan, index: SpaceIndex, name: string): Array<{ name: string; side: string }> {
   const members = new Set(index.members(name).map((room) => room.name));
   const found: Array<{ name: string; side: string }> = [];
   for (const wall of plan.walls) {
     const own = wall.rooms.find((room) => members.has(room));
-    // A room under a stair's higher flights is behind the steps: nobody goes from one to the other there.
-    if (!own || wall.rooms.some((room) => index.byName.get(room)?.type === "STAIR" && wallInStair(index.byName.get(room)!, wall))) continue;
-    const side = sideOf(index.byName.get(own)!, wall);
+    // A room under a stair's higher flights, or over its first steps, is behind them: nobody goes from one to the other there.
+    if (!own || wall.rooms.some((room) => index.byName.get(room)?.type === "STAIR" && stairBeside(index.byName.get(room)!, wall) === "STEPS")) continue;
+    // The side of a wall inside a stair's rectangle is the room's, seen from the stair.
+    const across = wall.rooms.find((room) => room !== own);
+    const inside = index.byName.get(own)!.type === "STAIR" && across !== undefined && wallInStair(index.byName.get(own)!, wall);
+    const side = inside ? OPPOSITE_SIDE[sideOf(index.byName.get(across)!, wall)]! : sideOf(index.byName.get(own)!, wall);
     const others = wall.rooms.filter((room) => !members.has(room));
     for (const other of others.length > 0 ? others : wall.type !== "INNER" ? [OUTSIDE] : []) {
       if (!found.some((entry) => entry.name === other && entry.side === side)) found.push({ name: other, side });
@@ -4083,7 +4088,7 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
     for (const stair of part.stairs) {
       const flight = stair.stair!;
       // A cupboard's door onto the floor inside an L or C is no way onto the stair.
-      const own = openings.filter((opening) => (opening.component === stair.name || hostsOf(opening).some((wall) => wall.rooms.includes(stair.name))) && !wallInStair(stair, opening));
+      const own = openings.filter((opening) => (opening.component === stair.name || hostsOf(opening).some((wall) => wall.rooms.includes(stair.name))) && wayOntoStair(part, stair, opening, [opening.component, ...hostsOf(opening).flatMap((wall) => wall.rooms)]));
       const target = flight.part === "BOTTOM" ? "FOOT" : "HEAD";
       if (own.length === 0) {
         const neighbours = formatBorders(borders(part, index, stair.name).filter((entry) => entry.name !== OUTSIDE), index);
@@ -4100,8 +4105,8 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
         const middle = (opening: ResolvedOpening): Point => ({ x: (opening.start.x + opening.end.x) / 2, y: (opening.start.y + opening.end.y) / 2 });
         const shape = `UP=${flight.up}${flight.shape === "STRAIGHT" ? "" : ` SHAPE=${flight.shape} TURN=${flight.turn}`}`;
         const change = flight.shape === "STRAIGHT" ? "UP" : "UP or TURN";
-        const free = Math.max(...own.map((opening) => freeAtStairEnd(stair, opening, target)));
-        if (!own.some((opening) => stairReaches(stair, middle(opening), target))) {
+        const free = Math.max(...own.map((opening) => freeAtEnd(stair, opening, target)));
+        if (!own.some((opening) => openingReaches(stair, opening, target))) {
           // The floor in front of the short flight is no way to the end of the long one beside it.
           const aside = own.some((opening) => besideFreeFloor(stair, middle(opening))) ? `onto the floor in front of its ${flight.short!.flight.toLowerCase()} flight` : undefined;
           warn(
@@ -4152,21 +4157,21 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
           : `Each flight of ${stair.name} is ${m(flight.width)} wide (WIDTH)`;
         warn(plan, "STAIR_TOO_NARROW", `${what}, and a stair needs at least ${m(STAIR_MIN_WIDTH)}.`, stair.location);
       } else {
-        // The wall of a room under the flight beside it stands half in the flight that starts on the floor.
+        // The wall of a room under the flight beside it, or on the floor inside, stands half in a flight.
         const beside = part.walls.filter((wall) => stair.under && wall.thickness > 0 && wallInStair(stair, wall) && wall.rooms.includes(stair.name)).flatMap((wall) => stairUnderside(stair)
           .filter(({ part: kind, box: { minX, maxX, minY, maxY } }) => kind === "FLIGHT" && !stair.under!.some(({ bounds }) => bounds.minX <= minX + EPSILON && bounds.maxX >= maxX - EPSILON && bounds.minY <= minY + EPSILON && bounds.maxY >= maxY - EPSILON))
-          .flatMap(({ toward, box: { minX, maxX, minY, maxY } }) => {
+          .flatMap(({ toward, number, box: { minX, maxX, minY, maxY } }) => {
             const upright = Math.abs(wall.start.x - wall.end.x) < EPSILON;
             if (upright !== (toward === "TOP" || toward === "BOTTOM")) return [];
             const [low, high, at] = upright ? [minX, maxX, wall.start.x] : [minY, maxY, wall.start.y];
             const taken = at + wall.thickness / 2 > low && at < (low + high) / 2 ? at + wall.thickness / 2 - low : at - wall.thickness / 2 < high && at > (low + high) / 2 ? high - at + wall.thickness / 2 : 0;
-            return taken > 0 ? [{ wall, clear: flight.width - taken }] : [];
+            return taken > 0 ? [{ wall, number, clear: flight.width - taken }] : [];
           })).sort((a, b) => a.clear - b.clear)[0];
         if (beside && beside.clear + EPSILON < STAIR_MIN_WIDTH) {
           const room = index.label(index.root(beside.wall.rooms.find((name) => name !== stair.name)!)!.name);
           const short = STAIR_MIN_WIDTH - beside.clear;
-          const wider = flight.shape === "U" ? `Make ${stair.name} ${mm(Math.ceil(2 * short / 10) * 10)} wider` : `Move that wall ${mm(Math.ceil(short / 10) * 10)} further under the flight above`;
-          warn(plan, "STAIR_TOO_NARROW", `The first flight of ${stair.name} is ${m(beside.clear)} wide between its wall and the wall of ${room}, which is under the flight beside it; a stair needs at least ${m(STAIR_MIN_WIDTH)}. ${wider}, or take ${room} out from under it.`, stair.location);
+          const wider = flight.shape === "U" ? `Make ${stair.name} ${mm(Math.ceil(2 * short / 10) * 10)} wider` : `Move that wall ${mm(Math.ceil(short / 10) * 10)} away from that flight`;
+          warn(plan, "STAIR_TOO_NARROW", `The ${["first", "second", "third"][beside.number - 1]} flight of ${stair.name} is ${m(beside.clear)} wide between its wall and the wall of ${room}, which stands beside it on the stair's cells; a stair needs at least ${m(STAIR_MIN_WIDTH)}. ${wider}, or take ${room} off the stair.`, stair.location);
         }
       }
     }
@@ -4220,7 +4225,7 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
       );
     }
     for (const space of part.voids) {
-      const open = cellsOf(space).filter(([column, row]) => !covers(below, column, row, (candidate) => candidate.type === "ROOM"));
+      const open = cellsOf(space).filter(([column, row]) => !covers(below, column, row, (candidate) => candidate.type === "ROOM" || candidate.stair?.part === "BOTTOM"));
       if (open.length === 0) continue;
       warn(plan, "VOID_NOT_OVER_ROOM", `${space.name} on ${storey} is not over a room of ${lower} at ${describeCells(plan.grid!, open)}. A VOID is the upper half of a double-height room.`, space.location, { ...spacePlace(part, space), areas: cellFloor(open) });
     }
