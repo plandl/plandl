@@ -869,6 +869,27 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   const ownAreas = new Map<string, number>();
   const invalidInterior = new Set<string>();
 
+  /** The grid lines of the walls on either side of a cell's floor, through the cells open to it, when the walls fill all of it. */
+  const tightRun = (room: ResolvedRoom, xIndex: number, yIndex: number): { axis: "X" | "Y"; low: number; high: number; walls: number } | undefined => {
+    if (room.type === "TERRACE") return undefined;
+    for (const axis of ["X", "Y"] as const) {
+      const [lines, cell, before, after] = axis === "X" ? [x, xIndex, "RIGHT", "LEFT"] as const : [y, yIndex, "TOP", "BOTTOM"] as const;
+      const open = (at: number, facing: WallSide): boolean => sameCompound(room, axis === "X" ? spaceAtCell(at, yIndex, facing) : spaceAtCell(xIndex, at, facing));
+      let low = cell;
+      let high = cell + 1;
+      while (open(low - 1, before)) low -= 1;
+      while (open(high, after)) high += 1;
+      const walls = insideAt(axis, low) + insideAt(axis, high);
+      if (lines[high]! - lines[low]! <= walls) return { axis, low, high, walls };
+    }
+    return undefined;
+  };
+  const noFloor = (room: ResolvedRoom, { axis, low, high, walls }: { axis: "X" | "Y"; low: number; high: number; walls: number }): string => {
+    const lines = axis === "X" ? x : y;
+    const line = (index: number): string => `${lineLabel(grid, axis, index)} at ${mmText(lines[index]!)}`;
+    return `${room.name} has no floor between ${axis} line ${line(low)} and ${axis} line ${line(high)}: they are ${mmText(lines[high]! - lines[low]!)} apart, and the walls take ${mmText(walls)} between them. Put the two lines more than ${mmText(walls)} apart.`;
+  };
+
   for (const room of spaces) {
     if (room.half) {
       const { floor: [c, onX, onY] } = halfFloor(room);
@@ -900,15 +921,25 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
           - inset(leftOpen, insideAt("X", xIndex)) - inset(rightOpen, insideAt("X", xIndex + 1));
         const depth = y[yIndex + 1]! - y[yIndex]!
           - inset(southOpen, insideAt("Y", yIndex)) - inset(northOpen, insideAt("Y", yIndex + 1));
-        if (width <= 0 || depth <= 0) {
+        // A wall may be thicker than the cell beside it, when the next grid line of the room is close: what it takes past
+        // that line comes off the next cell, which the negative width does. Only the floor from wall to wall must be there.
+        const tight = tightRun(room, xIndex, yIndex);
+        if (tight) {
           if (!invalidInterior.has(room.name)) {
-            report(diagnostics, "INVALID_ROOM_INTERIOR", `${room.name} has no positive interior dimensions after wall thickness is applied.`, room.location);
+            report(diagnostics, "INVALID_ROOM_INTERIOR", noFloor(room, tight), room.location);
             invalidInterior.add(room.name);
           }
         } else {
-          area += width * depth;
+          area += width < 0 && depth < 0 ? -width * depth : width * depth;
         }
       }
+    }
+    // A merge member all inside the wall beside it has no floor of its own.
+    if (area <= 0 && room.type !== "TERRACE" && !invalidInterior.has(room.name)) {
+      const across = room.bounds.maxX - room.bounds.minX <= room.bounds.maxY - room.bounds.minY ? "X" : "Y";
+      const [low, high] = across === "X" ? room.x : room.y;
+      report(diagnostics, "INVALID_ROOM_INTERIOR", noFloor(room, { axis: across, low, high, walls: Math.max(insideAt(across, low), insideAt(across, high)) }), room.location);
+      invalidInterior.add(room.name);
     }
     ownAreas.set(room.name, room.type === "TERRACE" && room.outline ? room.outline.area : area);
 
