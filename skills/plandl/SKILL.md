@@ -226,6 +226,7 @@ clear beside and 500mm in front), a `bidet` beside the toilet (`"type":"wall_hun
 `"boxed":true` on a box in line with a wall-hung toilet's; 360mm wide, at least 220mm from its neighbours and the side
 wall), and every furniture type. Enter a stair at its foot and leave it at its head: an opening in the side of a flight
 counts only beside its first or last step (`STAIR_WRONG_END`), and a flight that ends at a solid wall is stepped off
-sideways (`STAIR_ENDS_AT_WALL`). A WC, a wardrobe or a store goes under the stairs by
+sideways (`STAIR_ENDS_AT_WALL`). On a U or C, `"first":1100` or `"last":1100` makes that flight the shorter one and leaves
+floor in front of it, on both storeys, where a room's door may open. A WC, a wardrobe or a store goes under the stairs by
 taking the stair's cells there, under its landing or a later flight, in its own `"x"` and `"y"`: `check` says where the
 stair is too low for it.

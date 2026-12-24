@@ -7,7 +7,7 @@ import { chimneyOf, describeShaft } from "./fireplace.js";
 import { leastStackWidth, shaftStacks } from "./shafts.js";
 import { BENCH_ACCESS_WIDTH, COT_BESIDE_BED, COT_WINDOW_GAP, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, BEDROOM_SIZES, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, HEADROOM_SEATED, HEADROOM_STANDING, LOW_FLOOR_EMPTY, STAIR_MIN_GOING, STAIR_END_OPENING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS, POOL_DECK, BARBECUE_HOUSE_DISTANCE, WET_STACK_REACH, BED_HEAD_GAP, BED_WINDOW_OVERLAP, BED_FOOT_ROOM } from "./defaults.js";
 import { bedsideGap, wallPoints } from "./resolve.js";
-import { describeStairEnd, freeAtStairEnd, stairReaches, stairUnderside, straightTreads, wallInStair } from "./stairs.js";
+import { besideFreeFloor, describeStairEnd, flightLengths, freeAtStairEnd, stairReaches, stairUnderside, straightTreads, wallInStair } from "./stairs.js";
 import { lowFloor } from "./under-stair.js";
 import { checkHeadroom } from "./headroom.js";
 import { formatString } from "./names.js";
@@ -938,6 +938,12 @@ function checkClaims(plan: ResolvedPlan, document: PlanDocument): void {
         if (riser !== undefined && Math.abs(riser - flight.riser) > 1) mismatch(room.name, "RISER", raw(claims.RISER!), mm(flight.riser), definition.location);
         const going = scalarLength(claims.GOING);
         if (going !== undefined && Math.abs(going - flight.going) > 1) mismatch(room.name, "GOING", raw(claims.GOING!), mm(flight.going), definition.location);
+        const lengths = claims.FLIGHTS;
+        if (lengths !== undefined) {
+          const actual = flight.short ? flightLengths(flight) : [];
+          const given = Array.isArray(lengths) ? lengths.map((value) => scalarLength(value)) : [];
+          if (given.length !== actual.length || given.some((value, at) => value === undefined || Math.abs(value - actual[at]!) > 1)) mismatch(room.name, "FLIGHTS", raw(lengths), `[${actual.map(mm).join(",")}]`, definition.location);
+        }
       }
       const dims = claims.INNER_DIMENSIONS;
       if (Array.isArray(dims) && dims.length === 2 && room.innerDimensions) {
@@ -4094,19 +4100,26 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
         const change = flight.shape === "STRAIGHT" ? "UP" : "UP or TURN";
         const free = Math.max(...own.map((opening) => freeAtStairEnd(stair, opening, target)));
         if (!own.some((opening) => stairReaches(stair, middle(opening), target))) {
+          // The floor in front of the short flight is no way to the end of the long one beside it.
+          const aside = own.some((opening) => besideFreeFloor(stair, middle(opening))) ? `onto the floor in front of its ${flight.short!.flight.toLowerCase()} flight` : undefined;
           warn(
             plan,
             "STAIR_WRONG_END",
             flight.part === "BOTTOM"
-              ? `On ${storey}, the way onto ${stair.name} (${shape}) is not at its foot but where the steps are already above the floor. Its foot is at ${describeStairEnd(stair, "FOOT")}: put the opening in the wall across that end, facing up the flight, or in the side wall with its middle within one tread (${mm(flight.going)}) of the first step; or change ${change}.`
-              : `On ${storey}, the way off ${stair.name} (${shape}) is not at its head but over a drop to the storey below. Its head is at ${describeStairEnd(stair, "HEAD")}: put the opening in the wall across that end, facing along the last flight, or in the side wall with its middle within one tread (${mm(flight.going)}) of the last step; or change ${change}.`,
+              ? `On ${storey}, the way onto ${stair.name} (${shape}) is not at its foot but ${aside ?? "where the steps are already above the floor"}. Its foot is at ${describeStairEnd(stair, "FOOT")}: put the opening in the wall across that end, facing up the flight, or in the side wall with its middle within one tread (${mm(flight.going)}) of the first step; or change ${change}.`
+              : `On ${storey}, the way off ${stair.name} (${shape}) is not at its head but ${aside ?? "over a drop to the storey below"}. Its head is at ${describeStairEnd(stair, "HEAD")}: put the opening in the wall across that end, facing along the last flight, or in the side wall with its middle within one tread (${mm(flight.going)}) of the last step; or change ${change}.`,
             stair.location,
             { storey, outlines: [...spaceOutlines(part, stair), ...own.map(openingOutline)] }
           );
         } else if (free + EPSILON < STAIR_END_OPENING) {
           const foot = target === "FOOT";
           const open = free < 1 ? "is solid" : `leaves only ${mm(free)} of the flight's ${mm(flight.width)} open`;
-          const inner = flight.shape === "L" || flight.shape === "C" ? `, or make the stair ${mm(flight.width)} or more shorter there, give that floor to a room and put the opening between them` : "";
+          // A landing in front of that end: a shorter flight on a U or C, less stair on an L.
+          const key = foot ? "FIRST" : "LAST";
+          const longest = stair.innerDimensions![flight.up === "LEFT" || flight.up === "RIGHT" ? 0 : 1] - flight.landing - flight.width;
+          const other = flight.short !== undefined && flight.short.flight !== key;
+          const inner = (flight.shape === "U" || flight.shape === "C") && !other && longest >= STAIR_MIN_GOING ? `, or write ${key}=${Math.floor(longest / 10) * 10}mm or less on ${stair.name}, so that the floor in front of that flight is as deep as it is wide`
+            : flight.shape === "L" || flight.shape === "C" ? `, or make the stair ${mm(flight.width)} or more shorter there, give that floor to a room and put the opening between them` : "";
           warn(
             plan,
             "STAIR_ENDS_AT_WALL",
@@ -4122,7 +4135,7 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
         const turn = flight.shape === "STRAIGHT" ? "" : flight.winders > 0 ? ` plus ${flight.winders} winders`
           : flight.shape === "C" ? " plus two landings" : " plus a landing";
         const longer = flight.shape === "STRAIGHT" ? `along ${flight.up} to at least ${m(needed)} clear`
-          : flight.shape === "U" ? `along ${flight.up} to at least ${m(needed / 2 + flight.landing)} clear`
+          : flight.shape === "U" ? `along ${flight.up} to at least ${m((flight.short ? STAIR_MIN_GOING * Math.max(...flight.short.treads) : needed / 2) + flight.landing)} clear`
           : `so its ${flight.shape === "C" ? "three" : "two"} flights add up to at least ${m(needed)} (now ${m(flight.run)})`;
         warn(
           plan,
