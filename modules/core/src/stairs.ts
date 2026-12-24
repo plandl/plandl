@@ -138,6 +138,49 @@ export function stairFrame(stair: ResolvedRoom, inset = 0): StairFrame {
   };
 }
 
+type StairWall = "START" | "FAR" | "FIRST" | "OTHER";
+
+/**
+ * A point on a stair's edge: which wall it is in (the end the stair starts from, the far end, the first flight's side,
+ * or the other side), and where it is on the clear rectangle inside the walls, where the flights are laid out.
+ */
+function onStairEdge(stair: ResolvedRoom, point: Point): { wall: StairWall; a: number; c: number; length: number; across: number } {
+  const { up } = stair.stair!;
+  const frame = stairFrame(stair);
+  const raw = frame.local(point);
+  const distances: Record<StairWall, number> = { START: Math.abs(raw.a), FAR: Math.abs(raw.a - frame.length), FIRST: Math.abs(raw.c), OTHER: Math.abs(raw.c - frame.across) };
+  const wall = (Object.keys(distances) as StairWall[]).reduce((best, key) => distances[key] < distances[best] ? key : best, "START");
+  const alongX = up === "RIGHT" || up === "LEFT";
+  const [clearX, clearY] = stair.innerDimensions ?? [frame.length, frame.across];
+  const length = alongX ? clearX : clearY;
+  const across = alongX ? clearY : clearX;
+  return { wall, a: raw.a - (frame.length - length) / 2, c: raw.c - (frame.across - across) / 2, length, across };
+}
+
+/**
+ * Whether you can step off a stair onto the upper storey, or walk from the floor inside it, at this very point of its
+ * edge: across the end of the last flight, or beside the floor inside an L or C. Anywhere else on the edge is a drop.
+ */
+export function stairLevelAt(stair: ResolvedRoom, point: Point): boolean {
+  const { shape, width } = stair.stair!;
+  const { wall, c, across } = onStairEdge(stair, point);
+  if (shape === "STRAIGHT") return wall === "FAR";
+  if (shape === "U") return wall === "START" && c >= across / 2;
+  if (shape === "L") return wall === "OTHER" || wall === "START" && c >= width;
+  return wall === "START" && c >= width;
+}
+
+/** The points of a stair's edge where `stairLevelAt` may change along a wall: the edges of its flights. */
+export function stairEdgeBreaks(stair: ResolvedRoom): Point[] {
+  const { shape, width } = stair.stair!;
+  const frame = stairFrame(stair);
+  const alongX = stair.stair!.up === "RIGHT" || stair.stair!.up === "LEFT";
+  const [clearX, clearY] = stair.innerDimensions ?? [frame.length, frame.across];
+  const across = alongX ? clearY : clearX;
+  const at = shape === "U" ? across / 2 : shape === "L" || shape === "C" ? width : undefined;
+  return at === undefined ? [] : [frame.world(0, at + (frame.across - across) / 2)];
+}
+
 /**
  * Whether a point on a stair's edge (the middle of an opening) reaches its foot, where you step on from the lower
  * storey, or its head, where you step off onto the upper one. An opening in the wall across the end of a flight faces
@@ -146,18 +189,7 @@ export function stairFrame(stair: ResolvedRoom, inset = 0): StairFrame {
  */
 export function stairReaches(stair: ResolvedRoom, point: Point, end: "FOOT" | "HEAD"): boolean {
   const flight = stair.stair!;
-  const frame = stairFrame(stair);
-  const raw = frame.local(point);
-  // Which wall the point is in: the end the stair starts from, the far end, the first flight's side, or the other side.
-  const distances = { START: Math.abs(raw.a), FAR: Math.abs(raw.a - frame.length), FIRST: Math.abs(raw.c), OTHER: Math.abs(raw.c - frame.across) };
-  const wall = (Object.keys(distances) as Array<keyof typeof distances>).reduce((best, key) => distances[key] < distances[best] ? key : best, "START");
-  // Positions on the clear rectangle inside the walls, where the flights are laid out.
-  const alongX = flight.up === "RIGHT" || flight.up === "LEFT";
-  const [clearX, clearY] = stair.innerDimensions ?? [frame.length, frame.across];
-  const length = alongX ? clearX : clearY;
-  const across = alongX ? clearY : clearX;
-  const a = raw.a - (frame.length - length) / 2;
-  const c = raw.c - (frame.across - across) / 2;
+  const { wall, a, c, length, across } = onStairEdge(stair, point);
   const going = flight.going + EPSILON;
   const foot = end === "FOOT";
   if (flight.shape === "STRAIGHT") {

@@ -401,6 +401,21 @@ A `terrace` on an upper storey is a balcony or roof terrace: it needs no room be
 "void:LivingVoid":{"x":[0,1],"y":[2,3]}
 ```
 
+### Openings onto stairs and voids
+
+An `opening` between two rooms is 2100 mm high, with wall over it. One onto a `stair` or a `void` goes up to the ceiling, on either storey: it is written the same way, and nothing sets its height.
+
+```json
+"opening:Landing-LivingVoid":{"between":["Landing","LivingVoid"],"width":2400}
+```
+
+On the upper storey a 1 m railing stands across such an opening wherever there is a drop behind it:
+
+- **Onto a void**, across its whole width.
+- **Onto a stairwell**, everywhere but at the stair's head, where you step off it. In the end of a U stair, the half over the first flight has a railing and the other half is open. The floor inside an L or C stair stays open too.
+
+The drawing shows the railing as two thin lines in the opening, and the [3D view](../3d-view/) as glass. Nobody walks through it: a void leads nowhere, so a room that opens only onto one still needs a door (`UNREACHABLE_ROOM`), and an opening with a railing across all of it keeps no floor free in front of it, unless you write its `"clearance"`.
+
 ### Basements and window wells
 
 A basement is a storey below the ground. Mark it `"basement":true` and write it first; with two, the deeper first. The first `storey` without it is the ground storey, whose floor is at elevation 0, and the basements go down from there: `plandl infer` writes `"inferred":{"elevation":-2700,...}` on a 2.7 m basement. A basement is reached by a `stair` written in it, which rises to the storey above like any other stair:
