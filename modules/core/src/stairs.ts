@@ -185,7 +185,8 @@ export function stairEdgeBreaks(stair: ResolvedRoom): Point[] {
  * Whether a point on a stair's edge (the middle of an opening) reaches its foot, where you step on from the lower
  * storey, or its head, where you step off onto the upper one. An opening in the wall across the end of a flight faces
  * along it; one in the wall along a flight's side reaches it only beside its first or last tread, since further along
- * it opens onto steps already above the floor, or a drop to the one below. The floor inside an L or C reaches both.
+ * it opens onto steps already above the floor, or a drop to the one below. The floor inside an L or C is beside both;
+ * freeAtStairEnd tells whether the end itself is at a wall.
  */
 export function stairReaches(stair: ResolvedRoom, point: Point, end: "FOOT" | "HEAD"): boolean {
   const flight = stair.stair!;
@@ -217,6 +218,33 @@ export function stairReaches(stair: ResolvedRoom, point: Point, end: "FOOT" | "H
   return (wall === "OTHER" && a >= length - width - EPSILON) || (wall === "FAR" && c >= across - going);
 }
 
+/**
+ * How much of a flight's width an opening leaves free at the stair's foot or head, mm: the part of it in the wall
+ * across that end. A flight runs right up to that wall, so where it is solid you step on or off sideways, on a single
+ * tread, also where the floor inside an L or C lies beside it. An opening made in the wall along the flight's side,
+ * with its middle beside the first or last tread, is a way on or off by design: it counts as the whole width.
+ */
+export function freeAtStairEnd(stair: ResolvedRoom, opening: { start: Point; end: Point }, end: "FOOT" | "HEAD"): number {
+  const flight = stair.stair!;
+  const { shape, width } = flight;
+  const foot = end === "FOOT";
+  const middle = onStairEdge(stair, { x: (opening.start.x + opening.end.x) / 2, y: (opening.start.y + opening.end.y) / 2 });
+  const { wall, a, c, length, across } = middle;
+  const [from, to] = [onStairEdge(stair, opening.start), onStairEdge(stair, opening.end)];
+  const share = (one: number, other: number, low: number, high: number): number => Math.max(0, Math.min(Math.max(one, other), high) - Math.max(Math.min(one, other), low));
+  // The wall across the end, and the flight's stretch of it. Only an L's head is along UP; the others are across it.
+  if (shape === "L" && !foot) {
+    if (wall === "OTHER") return share(from.a, to.a, length - width, length);
+    return wall === "FAR" && c >= across - flight.going - EPSILON ? width : 0;
+  }
+  if (wall === (shape === "STRAIGHT" && !foot ? "FAR" : "START")) {
+    const [low, high] = shape === "STRAIGHT" ? [0, across] : foot ? [0, width] : [across - width, across];
+    return share(from.c, to.c, low, high);
+  }
+  if (shape === "STRAIGHT") return (wall === "FIRST" || wall === "OTHER") && (foot ? a : length - a) <= flight.going + EPSILON ? width : 0;
+  return wall === (foot ? "FIRST" : "OTHER") && a <= flight.going + EPSILON ? width : 0;
+}
+
 /** Where a stair's foot or head is, in words, for messages. */
 export function describeStairEnd(stair: ResolvedRoom, end: "FOOT" | "HEAD"): string {
   const flight = stair.stair!;
@@ -224,10 +252,10 @@ export function describeStairEnd(stair: ResolvedRoom, end: "FOOT" | "HEAD"): str
   const first = firstSide(flight);
   if (flight.shape === "STRAIGHT") return `the ${end === "FOOT" ? start : flight.up} end`;
   if (flight.shape === "U") return `the ${start} end of its ${end === "FOOT" ? first : OPPOSITE[first]} half`;
-  if (flight.shape === "C") return `the ${start} end of the flight along its ${end === "FOOT" ? first : OPPOSITE[first]} side, or the floor inside the C`;
+  if (flight.shape === "C") return `the ${start} end of the flight along its ${end === "FOOT" ? first : OPPOSITE[first]} side`;
   return end === "FOOT"
-    ? `the ${start} end of the flight along its ${first} side, or the floor inside the L`
-    : `the ${OPPOSITE[first]} end of the flight along its ${flight.up} side, or the floor inside the L`;
+    ? `the ${start} end of the flight along its ${first} side`
+    : `the ${OPPOSITE[first]} end of the flight along its ${flight.up} side`;
 }
 
 export interface StairDrawing {
