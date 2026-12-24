@@ -164,6 +164,7 @@ export function checkHeadroom(part: ResolvedPlan): HeadroomProblem[] {
 
   const hosts = hostWallsOf(part);
   for (const opening of physicalOpenings(part)) {
+    if (opening.edge) continue;
     const outline = openingOutline(opening);
     const found = lowestOver(ceilings, outline);
     const window = opening.type === "WINDOW";

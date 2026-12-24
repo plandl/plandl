@@ -1,5 +1,6 @@
 import { openingInward, spaceContains } from "./half.js";
-import { stairEdgeBreaks, stairLevelAt, stairReaches } from "./stairs.js";
+import { stairBeside, stairEdgeBreaks, stairLevelAt, stairReaches, stairUnderside } from "./stairs.js";
+import { rectangle } from "./polygons.js";
 import { allSpaces } from "./storeys.js";
 import type { Point, ResolvedOpening, ResolvedPlan, ResolvedRoom } from "./types.js";
 
@@ -101,4 +102,36 @@ export function railingOutlines(plan: Spaces, opening: ResolvedOpening): Point[]
   const point = (a: number, d: number): Point => ({ x: opening.start.x + along.x * a + inward.x * d, y: opening.start.y + along.y * a + inward.y * d });
   const [near, far] = [middle - RAILING_THICKNESS / 2, middle + RAILING_THICKNESS / 2];
   return openingRailings(plan, opening).map(([from, to]) => [point(from, near), point(to, near), point(to, far), point(from, far)]);
+}
+
+/** One stretch of a railing along a stair's steps, on the edge of a flight: its outline, on the steps. */
+export interface StepRailing {
+  stair: ResolvedRoom;
+  outline: Point[];
+}
+
+/**
+ * The railings along a stair's steps where an opening takes the wall beside them away (`edge`): on the edge of each
+ * flight that runs along the opening, as far as the opening goes. A turn has none here: it goes on past the opening.
+ */
+export function stepRailings(plan: Pick<ResolvedPlan, "stairs">, opening: ResolvedOpening): StepRailing[] {
+  if (!opening.edge) return [];
+  const stair = plan.stairs.find((candidate) => candidate.storey === opening.storey && stairBeside(candidate, opening) !== undefined);
+  if (!stair) return [];
+  const upright = Math.abs(opening.start.x - opening.end.x) < 1;
+  const reach = opening.faces.inside + opening.faces.outside + 1;
+  const [line, low, high] = upright ? [opening.start.x, opening.start.y, opening.end.y] : [opening.start.y, opening.start.x, opening.end.x];
+  return stairUnderside(stair).flatMap(({ part, toward, span, box }) => {
+    if (part !== "FLIGHT" || !toward || !span || upright !== (toward === "TOP" || toward === "BOTTOM")) return [];
+    // Not the flight over the room, which lies on the other side of the opening.
+    const middle = { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 };
+    if (stair.under!.some(({ bounds }) => middle.x > bounds.minX && middle.x < bounds.maxX && middle.y > bounds.minY && middle.y < bounds.maxY)) return [];
+    const [near, far] = upright ? [box.minX, box.maxX] : [box.minY, box.maxY];
+    const edge = Math.abs(near - line) <= Math.abs(far - line) ? { at: near, into: 1 } : { at: far, into: -1 };
+    if (Math.abs(edge.at - line) > reach) return [];
+    const [from, to] = [Math.max(Math.min(low, high), Math.min(...span)), Math.min(Math.max(low, high), Math.max(...span))];
+    if (to - from < SHORTEST_RAILING) return [];
+    const [a, b] = [edge.at, edge.at + edge.into * RAILING_THICKNESS].sort((p, q) => p - q) as [number, number];
+    return [{ stair, outline: upright ? rectangle(a, from, b, to) : rectangle(from, a, to, b) }];
+  });
 }

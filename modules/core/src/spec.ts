@@ -365,9 +365,9 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   end as deep as a flight is wide. Foot and head are both at the end opposite "up": the foot on the first flight's
   half, the head on the other. "up":"right","shape":"u","turn":"right": foot at the left end of the top half, head at
   the left end of the bottom half. "turn" without "shape" means "u".
-- "shape":"l" is a quarter-turn stair: the first flight runs toward "up" along one side, turns left or right in the
-  far corner, and the second flight runs along the up end to the far corner on the other side, where the head is. Each
-  flight is "width" wide (default ${STAIR_L_WIDTH}mm). The rest of the rectangle, inside the L, is floor on both storeys.
+- "shape":"l" is a quarter-turn stair: the first flight runs toward "up" along one side, the second from its far
+  corner along the up end, to the head in the other far corner. Each flight is "width" wide (default ${STAIR_L_WIDTH}mm).
+  The rest of the rectangle, inside the L, is floor on both storeys.
   "up":"bottom","shape":"l","turn":"left": foot at the top end of the left side, turn in the bottom-left corner, head
   at the right end of the bottom side.
 - "shape":"c" is an L that turns once more, in the other far corner: its third flight comes back along the other side,
@@ -379,20 +379,20 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   in front of the short flight is floor on both storeys, where a room's door may open.
 - "turn" is the way you turn between the flights, so each flight lies on that side of the one before.
 - Each turn of an L, U or C is a flat landing, or "winders":true for winder steps.
-- The stair keeps its name on both storeys. Connect it in each storey: at its foot on the lower storey and at its head
+- Connect the stair in each storey, by the same name: at its foot on the lower storey and at its head
   on the upper one, for example "opening:Hall-Stair":{"between":["Hall","Stair"],"width":1000,"at":"end"}. Put each in
   the wall across the end of the flight, leaving ${STAIR_END_OPENING}mm or more of its width free: at a wall you step on or off sideways,
   also from the floor inside an L or C. Floor in front of a short flight, as deep as it is wide, is a landing: an
   opening onto it counts. An opening in the wall along a flight's side counts only with its middle within one
   tread of the first or last step.
-- The compiler picks the number of risers: risers of ${STAIR_MIN_RISER}-${STAIR_MAX_RISER}mm and treads (goings) of at least ${STAIR_MIN_GOING}mm, with
+- The compiler picks the steps: risers of ${STAIR_MIN_RISER}-${STAIR_MAX_RISER}mm and treads (goings) of at least ${STAIR_MIN_GOING}mm, with
   2 x riser + going closest to ${STAIR_STRIDE}mm. Winders take three risers per quarter turn where a landing takes one.
 - Under a stair: on the storey it starts from, a room may take the stair's cells where its underside is ${HEADROOM_STORE}mm
   up or more (its landing and later flights, the high part of a straight one), for a WC, a store or part of
-  the next room. Write them in the room's "x" and "y"; the grid needs a line there. With "stair:Stair":{"x":[0,2],"y":[1,2],
+  the next room. Its "x" and "y" take them; the grid needs a line there. With "stair:Stair":{"x":[0,2],"y":[1,2],
   "up":"top","shape":"u","turn":"right"} and x line 1 down its middle, "room:WC":{"type":"wc","x":[1,2],"y":[1,2]} is
   under the flight that comes back. It may run on in front of a short last flight. The first steps and the floor
-  inside an L or C stay the stair's.
+  inside an L or C stay the stair's. An "opening" between the two bares the steps, with a railing: no way through.
 - A stair is circulation. Its floor area counts on its lower storey; the stairwell above has none.
 - Each room on an upper storey stands over rooms or stairs of the storey below. Mark a room that projects beyond the
   storey below "overhang":true. A terrace on an upper storey is a balcony: no room below and not an entrance. Held by

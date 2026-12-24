@@ -584,3 +584,37 @@ export function wallInStair(stair: ResolvedRoom, wall: { start: Point; end: Poin
   const [x, y] = [(wall.start.x + wall.end.x) / 2, (wall.start.y + wall.end.y) / 2];
   return x > minX + EPSILON && x < maxX - EPSILON && y > minY + EPSILON && y < maxY - EPSILON;
 }
+
+/**
+ * What is on the stair's side of a wall inside its rectangle, between the stair and a space that takes some of its
+ * cells: its STEPS, their side or a drop, which nobody goes through to; the FLOOR it keeps, inside an L or C or in front
+ * of a short flight; or its END, the foot on the storey it starts from and the head on the other. For an opening
+ * (`doorway`) the END is also beside the first or last tread, as in the stair's outer walls. Undefined for any other wall.
+ */
+export function stairBeside(stair: ResolvedRoom, wall: { start: Point; end: Point }, doorway = false): "STEPS" | "FLOOR" | "END" | undefined {
+  const flight = stair.stair;
+  if (!flight || !stair.under || !wallInStair(stair, wall)) return undefined;
+  const upright = Math.abs(wall.start.x - wall.end.x) <= EPSILON;
+  const middle = { x: (wall.start.x + wall.end.x) / 2, y: (wall.start.y + wall.end.y) / 2 };
+  const within = ({ x, y }: Point, { minX, maxX, minY, maxY }: Box): boolean => x > minX - EPSILON && x < maxX + EPSILON && y > minY - EPSILON && y < maxY + EPSILON;
+  // A step's depth or so past the wall, so that a strip of floor left between the wall and the first tread is no floor.
+  const beyond = ([[1, upright ? "RIGHT" : "TOP"], [-1, upright ? "LEFT" : "BOTTOM"]] as const)
+    .map(([sign, way]) => ({ way: way as WallSide, point: upright ? { x: middle.x + sign * STAIR_DEPTH, y: middle.y } : { x: middle.x, y: middle.y + sign * STAIR_DEPTH } }))
+    .filter(({ point }) => !stair.under!.some(({ bounds }) => within(point, bounds)));
+  let found: "STEPS" | "FLOOR" | undefined;
+  for (const { way, point } of beyond) {
+    const part = stairUnderside(stair).find(({ box }) => within(point, box));
+    if (!part) {
+      found ??= "FLOOR";
+      continue;
+    }
+    found = "STEPS";
+    if (part.part !== "FLIGHT" || !part.span || !part.toward) continue;
+    const foot = flight.part === "BOTTOM";
+    if (part.number !== (foot ? 1 : flight.flights)) continue;
+    const along = part.toward === "TOP" || part.toward === "BOTTOM" ? middle.y : middle.x;
+    const away = Math.abs(along - part.span[foot ? 0 : 1]);
+    if (way === (foot ? part.toward : OPPOSITE[part.toward]) ? away <= STAIR_DEPTH : doorway && upright === (part.toward === "TOP" || part.toward === "BOTTOM") && away <= flight.going + EPSILON) return "END";
+  }
+  return found;
+}
