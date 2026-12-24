@@ -881,6 +881,11 @@ export const STAIR_MIN_RISER = 150;
 export const STAIR_STRIDE = 630;
 export const STAIR_MIN_GOING = 220;
 export const STAIR_MIN_WIDTH = 800;
+/**
+ * The least of a flight's width an opening leaves free across the stair's foot or head, mm; with less it is at a wall.
+ * It is about as wide as a person, and lets one 900mm opening in the middle of a U's end serve both flights.
+ */
+export const STAIR_END_OPENING = 400;
 /** From the line through a stair's nosings, or a landing's top, straight down to its underside, mm: steps, structure and lining. */
 export const STAIR_DEPTH = 300;
 /**
