@@ -22,6 +22,8 @@ import {
   doorFrame,
   doorLeafWidth,
   PASSAGE_CLEARANCE,
+  STORAGE_CLEARANCE,
+  WORKTOP_ROOMS,
   ROOF_OVERHANG,
   ROOF_OVERHANG_MAX,
   ROOF_PITCH_MAX,
@@ -248,8 +250,10 @@ interface FreeWall {
  * side without chairs nearer a wall than the walkway (its PADDING behind it, the free wall beyond an end) keeps no
  * clearance: nobody walks there, so a table can stand against its wall or in a corner. An ISLAND's side with stools
  * keeps ISLAND_SEATING_CLEARANCE, to sit and to walk past behind the sitters.
- * Where two sides that meet at a corner both have a clearance, a corner piece fills the gap between them.
+ * Where two sides that meet at a corner both have a clearance, a corner piece fills the gap between them; not at a
+ * TABLE's, where nobody sits and people cut across.
  * A bed's bench counts as the end of the bed: the clearance at its foot starts from the bench, and its sides' run as far.
+ * A single bed keeps none at its foot, unless a bench stands there.
  * A cot keeps one long side: its front, or end-on to its wall the end `room` picks, as for a single bed.
  */
 function furnitureClearance(
@@ -295,7 +299,7 @@ function furnitureClearance(
       ] : [])
     ];
   }
-  const front = rule.front && !endOn ? sideDepth("FRONT") : 0;
+  const front = rule.front && !endOn && !(rule.ends === "BED" && !double && !furniture.footBench) ? sideDepth("FRONT") : 0;
   const behind = rule.back ? sideDepth("BACK") : 0;
   const start = hasEnd("START") ? sideDepth("START") : 0;
   const end = hasEnd("END") ? sideDepth("END") : 0;
@@ -322,6 +326,7 @@ function furnitureClearance(
   if (behind > 0) result.push({ where: "BACK", depth: behind, area: edgeRectangle(at(0, 0), at(width, 0), back(inward), behind) });
   if (start > 0) result.push({ where: "START", depth: start, area: edgeRectangle(at(0, 0), at(0, itemDepth), back(along), start) });
   if (end > 0) result.push({ where: "END", depth: end, area: edgeRectangle(at(width, 0), at(width, itemDepth), along, end) });
+  if (furniture.type === "TABLE") return result;
   // Corners: each carries the front or back clearance on past the end, as deep as it and as wide as the end's.
   if (front > 0 && start > 0) result.push({ where: "FRONT_START", depth: front, area: edgeRectangle(at(0, itemDepth), at(-start, itemDepth), inward, front) });
   if (front > 0 && end > 0) result.push({ where: "FRONT_END", depth: front, area: edgeRectangle(at(width, itemDepth), at(width + end, itemDepth), inward, front) });
@@ -1789,6 +1794,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const roomType = segment.room.roomType ?? room.roomType;
     const standardClearance = definition.furnitureType === "SINK" && roomType && BASIN_ROOMS.includes(roomType)
       ? BASIN_CLEARANCE
+      : definition.furnitureType === "CABINET" && !(roomType && WORKTOP_ROOMS.includes(roomType)) ? STORAGE_CLEARANCE
       : clearanceRule({ type: definition.furnitureType, toiletType: definition.toiletType }).depth;
     const override = definition.clearance
       ? length(definition.clearance, `${definition.furnitureType} CLEARANCE`, diagnostics, true)

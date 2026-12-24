@@ -14,14 +14,14 @@ A plot round a small house, with **Clearances** on. Garden furniture stands on t
 | Piece | Standard depth | Typical width | Keeps clear |
 |---|---|---|---|
 | `pool` | its `size`, the water | 6–10 m, a plunge pool 2–3 m | a 1.2 m deck all round, paved |
-| `lounger` | 1900 mm | 650–750 mm | 600 mm on both sides |
+| `lounger` | 1900 mm | 650–750 mm | 600 mm on one side |
 | `barbecue` | 600 mm | 600 mm a kettle, 1200–1500 mm a gas grill | 600 mm all round, from anything that burns, and 3 m from a building |
 | `bench` | 600 mm | 600 mm a person | 600 mm in front |
 | `car` | 4700 mm long | 1700–1900 mm | 700 mm beside its doors and across its nose |
 
 **The pool** is a structure the compiler builds: `"pool:Pool":{"size":[7000,4000],"from":"House.top_left","at":[0,2000],"steps":"start"}` is 7 × 4 m of water with a 1.2 m deck paved all round it, 2 m behind the house, and it moves with the house. `"steps":"start"` puts entry steps across its left end. The plunge pool, placed from the pool's corner, has no `steps`, so it has a ladder. Paths join the house, the pool and the plunge pool.
 
-**Loungers** stand along the pool's top side, `"wall":"Pool.top"`, their backrests to it, 600 mm clear on both sides to get on and off. **A barbecue** under 900 mm wide is a round kettle grill, wider a gas grill with side shelves. Anything that burns keeps 600 mm from it, and it stands 3 m from every building.
+**Loungers** stand along the pool's top side, `"wall":"Pool.top"`, their backrests to it, 600 mm clear beside each to get on and off. **A barbecue** under 900 mm wide is a round kettle grill, wider a gas grill with side shelves. Anything that burns keeps 600 mm from it, and it stands 3 m from every building.
 
 **The car** parks in the `carport` beside the house, nose to the side away from the road; see the [carport](../carport/) and [garages](../garages/) pages.
 

@@ -32,17 +32,16 @@ These are the faults a plan can have while looking right. You can go through the
 
 On 15 December 2026 we asked Claude Haiku for a two-bedroom flat of about 70 m², with every room, door, window and piece of furniture given by position and size. We did not mention PlanDL. The answer was a set of neat tables, and it ended with four checks of the model's own: the room areas add up to 70 m², every door is on a wall its two rooms share, every window is on an outer wall, and the armchair is clear of the living room door.
 
-All four are true. This is the plan drawn, with the floor each thing needs shaded, and it has 6 warnings:
+All four are true. This is the plan drawn, with the floor each thing needs shaded, and it has 5 warnings:
 
 <img src="before.svg" alt="The flat as Claude Haiku designed it: the desk's chair overlaps the single bed, the bathroom door hits the bath, and the dining table stands between the kitchen units and the opening to the living room" width="1200" height="893">
 
 ```text
-flat.plandl.json: valid, 6 warnings in 5 places
+flat.plandl.json: valid, 5 warnings
 flat.plandl.json:21:7: warning FURNITURE_IN_DOOR_SWING at /plan:House/room:Bathroom/bathtub: The bathtub in Bathroom is in the way of the door between Bathroom and Hall as it opens. The door sweeps 700 mm into Bathroom. Move one of them.
-flat.plandl.json:22:7: warning CLEARANCE_INTO_WALL at /plan:House/room:Bathroom/toilet: The toilet in Bathroom is too close to a side wall: it needs a space 800 mm wide in front of it, and the wall cuts 100 mm off it. Make "offset" at most 1700 mm.
-flat.plandl.json:38:7: warning CLEARANCE_BLOCKED at /plan:House/room:Kitchen/table: The table in Kitchen stands 350 mm in front of the opening between Kitchen and Living room. Keep 800 mm free there to walk through.
-flat.plandl.json:38:7: warning CLEARANCE_BLOCKED at /plan:House/room:Kitchen/table: The table in Kitchen is 450 mm from the front of the cabinet (/plan:House/room:Kitchen/cabinet:1) and the sink. Keep 1000 mm free in front of them to open them and work there.
-flat.plandl.json:48:7: warning FURNITURE_OVERLAP at /plan:House/room:Bedroom2/desk: A chair at the desk in Bedroom 2 overlaps the bed by 450 x 50 mm. Move one of them.
+flat.plandl.json:22:7: warning CLEARANCE_INTO_WALL at /plan:House/room:Bathroom/toilet: The toilet in Bathroom is too close to a side wall: it needs a space 760 mm wide in front of it, and the wall cuts 80 mm off it. Make "offset" at most 1720 mm.
+flat.plandl.json:38:7: warning CLEARANCE_BLOCKED at /plan:House/room:Kitchen/table: The table in Kitchen is 450 mm from the front of the cabinet (/plan:House/room:Kitchen/cabinet:1) and the sink. Keep 1000 mm free in front of them to open them and work there (to the table's top; 750 mm to its chairs).
+flat.plandl.json:48:7: warning FURNITURE_OVERLAP at /plan:House/room:Bedroom2/desk: A chair at the desk in Bedroom 2 overlaps the bed by 450 x 50 mm. Move it: "offset":2000.
 flat.plandl.json:65:7: warning CLEARANCE_BLOCKED at /plan:House/room:Living/sofa: The sofa in Living room is 300 mm from the front of the armchair. Keep 600 mm free there for legs and to stand up. Move the armchair: "offset":100.
 ```
 
@@ -50,7 +49,7 @@ In plain words:
 
 - **Bedroom 2.** The desk's chair is in the bed. Nobody can sit at the desk.
 - **Bathroom.** The door hits the bath before it is fully open, and the toilet is too close to the wall beside it.
-- **Kitchen.** The dining table stands in the way in from the living room, and its chairs take the floor in front of the sink.
+- **Kitchen.** The dining table stands 450 mm from the units, so nobody can work at the sink.
 - **Living room.** The sofa is slightly in the way of the armchair.
 
 The rooms themselves are fine: each can be reached, and each that needs a window has one. The faults are all in how the furniture and the doors share the floor, which a table of positions does not show.

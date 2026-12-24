@@ -5,9 +5,9 @@
 import { describeColumn } from "./column.js";
 import { chimneyOf, describeShaft } from "./fireplace.js";
 import { leastStackWidth, shaftStacks } from "./shafts.js";
-import { BENCH_ACCESS_WIDTH, COT_BESIDE_BED, COT_WINDOW_GAP, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, BEDROOM_SIZES, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, HEADROOM_SEATED, HEADROOM_STANDING, LOW_FLOOR_EMPTY, STAIR_MIN_GOING, STAIR_END_OPENING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS, POOL_DECK, BARBECUE_HOUSE_DISTANCE, WET_STACK_REACH, BED_HEAD_GAP, BED_WINDOW_OVERLAP, BED_FOOT_ROOM } from "./defaults.js";
+import { BENCH_ACCESS_WIDTH, COT_BESIDE_BED, COT_WINDOW_GAP, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, BEDROOM_SIZES, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, HEADROOM_SEATED, HEADROOM_STANDING, LOW_FLOOR_EMPTY, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS, BARBECUE_HOUSE_DISTANCE, WET_STACK_REACH, BED_HEAD_GAP, BED_WINDOW_OVERLAP, BED_FOOT_ROOM, BED_SIDE_HEAD, BED_SIDE_WALL_MIN, CHAIR_PULL_OUT, DESK_ACCESS_WIDTH, DOUBLE_BED_ACCESS_WIDTH, HALL_PASS_MIN, LOUNGER_ACCESS_WIDTH, PASSAGE_LANE, SIDE_TABLE_MAX, STAIR_FOOT_CLEAR, TV_BED_CLEARANCE, WARDROBE_RAIL_DEPTH, STAIR_END_OPENING } from "./defaults.js";
 import { bedsideGap, wallPoints } from "./resolve.js";
-import { besideFreeFloor, describeStairEnd, flightLengths, freeAtStairEnd, stairReaches, stairUnderside, straightTreads, wallInStair } from "./stairs.js";
+import { describeStairEnd, stairReaches, stairFrame, stairUnderside, straightTreads, wallInStair, besideFreeFloor, flightLengths, freeAtStairEnd } from "./stairs.js";
 import { lowFloor } from "./under-stair.js";
 import { checkHeadroom } from "./headroom.js";
 import { formatString } from "./names.js";
@@ -94,7 +94,7 @@ export const MINIMUM_SIZES: Readonly<Partial<Record<RoomType, { area: number; wi
   KITCHEN: { area: 4e6, width: 1500 },
   DINING: { area: 5e6, width: 2000 },
   BEDROOM: BEDROOM_SIZES.single,
-  BATHROOM: { area: 2.5e6, width: 1400 },
+  BATHROOM: { area: 2.5e6, width: 1200 },
   WC: { area: 0.9e6, width: 800 },
   OFFICE: { area: 4e6, width: 1800 },
   CIRCULATION: { area: 0, width: 900 },
@@ -104,6 +104,9 @@ export const MINIMUM_SIZES: Readonly<Partial<Record<RoomType, { area: number; wi
   // One car with room to open its doors on both sides and walk round it.
   GARAGE: { area: GARAGE_MIN_SIZE.narrow * GARAGE_MIN_SIZE.long, width: GARAGE_MIN_SIZE.narrow, length: GARAGE_MIN_SIZE.long }
 };
+
+/** A bathroom narrower than this, but wide enough for MINIMUM_SIZES, works only with its fixtures well placed: advice, mm. Russia's SP 55 asks 1500mm. */
+export const BATHROOM_USUAL_WIDTH = 1400;
 
 /** How far the chairs drawn at a TABLE or DESK reach beyond its top, and a chair's width, in millimetres. */
 export const CHAIR_REACH = 350;
@@ -117,8 +120,8 @@ export const DEAD_END_LIMIT = 1000;
 /** The rooms the household sits, cooks and eats in, and the private rooms a route from the front door should not cross them to reach. */
 const DAY_ROOMS: readonly RoomType[] = ["LIVING", "DINING", "KITCHEN"];
 const PRIVATE_ROOMS: readonly RoomType[] = ["BEDROOM", "OFFICE", "BATHROOM"];
-/** Rooms of the house that need a way in from inside it; a garage, store, sauna, WC or bathroom may be an outbuilding's. */
-const INDOOR_ONLY: readonly RoomType[] = ["LIVING", "KITCHEN", "DINING", "BEDROOM", "OFFICE", "UTILITY", "CIRCULATION"];
+/** Rooms of the house that need a way in from inside it; a garage, store, sauna, WC or bathroom may be an outbuilding's, and a boiler room often has only a door outside. */
+const INDOOR_ONLY: readonly RoomType[] = ["LIVING", "KITCHEN", "DINING", "BEDROOM", "OFFICE", "CIRCULATION"];
 /** How many doorways deeper than the nearest bedroom a living room or kitchen may be before DAY_ROOM_DEEPER. */
 export const DAY_ROOM_DEPTH = 2;
 /** A storey with this many bedrooms and one bathroom gets FEW_BATHROOMS. */
@@ -137,14 +140,15 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
     terraceEdges: "nor does one onto a terrace with a railing along every open side and no steps or gap in it"
   },
   UNREACHABLE_ROOM: "a room has no door, or cannot be reached from an entrance",
-  ACCESS_THROUGH_ROOM: "a typed room is entered only through a bathroom, WC, kitchen or bedroom",
+  ACCESS_THROUGH_ROOM: "a typed room is entered only through a bathroom, WC, kitchen or bedroom; a bedroom or an office may be entered through its walk-in wardrobe",
   PRIVATE_THROUGH_DAY_ROOM: "the stair, or a bedroom or bathroom while other bedrooms have a hall, is entered only through a living, dining or kitchen room",
-  ROOM_ONLY_FROM_OUTSIDE: "a habitable, utility or circulation room's doors lead only outside or to a terrace",
+  ROOM_ONLY_FROM_OUTSIDE: "a habitable or circulation room's doors lead only outside or to a terrace",
   DAY_ROOM_DEEPER: `a living room or kitchen is ${DAY_ROOM_DEPTH}+ doorways deeper from the front door than the nearest bedroom`,
   WET_ROOM_OFF_KITCHEN: "a bathroom or WC opens directly off a kitchen",
   NO_DINING_PLACE: `a home with a kitchen, ${FAMILY_BEDROOMS}+ bedrooms and furniture has no dining room, table or island with "stools"`,
   FEW_BATHROOMS: `in a home with a kitchen, a storey has ${FEW_BATHROOMS_BEDROOMS}+ bedrooms and one bathroom, or 2+ and none`,
-  DOOR_INTO_CORRIDOR: "a door swings into a circulation room instead of into the room, unless that passage is reached only through the room",
+  DOOR_INTO_CORRIDOR: `a door swings into a circulation room instead of into the room, unless that passage is reached only through the room; a utility room's may, and a bathroom's while it leaves ${HALL_PASS_MIN}mm of the passage free and meets no other door`,
+  DOOR_AT_STAIR: `a door swings over the first step of a stair, or within ${STAIR_FOOT_CLEAR}mm before it`,
   DEAD_END_CORRIDOR: `a circulation room at least twice as long as it is wide runs on past its last door, more than ${DEAD_END_LIMIT}mm and more than it is wide, with nothing at that end: no door, window or furniture`,
   NO_WINDOW: {
     main: "a living, kitchen, dining, bedroom or office room has no window, and no door with \"glass\":true, in an outer wall",
@@ -158,6 +162,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
     plots: "a barbecue stands indoors or under a roof over a terrace, or a tree, bush or flowers in a plan anywhere but on a terrace with \"type\":\"garden\" on the ground storey, with no roof over it"
   },
   ROOM_TOO_SMALL: "a typed room is below its minimum area or width",
+  BATHROOM_NARROW: `a bathroom is narrower than the usual ${BATHROOM_USUAL_WIDTH}mm, so its fixtures fit only with the toilet and the shower or bath at opposite ends`,
   BEDROOM_SMALL_FOR_BED: `a bedroom with a bed ${DOUBLE_BED_WIDTH}mm+ wide, or two beds, is under the UK's ${BEDROOM_SIZES.double.area / 1e6} m² and ${m(BEDROOM_SIZES.double.width)} (one ${m(BEDROOM_SIZES.double.main)} in a home with a kitchen)`,
   CARPORT_TOO_SMALL: { buildings: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car` },
   CARPORT_NO_ENTRY: { buildings: `a carport has no side with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts` },
@@ -184,7 +189,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   },
   FURNITURE_IN_DOOR_SWING: "furniture stands where a door leaf swings",
   BIDET_TOO_SHALLOW: `a bidet with "boxed":true is less than ${BIDET.frame.depth + BIDET.hungMin}mm deep: its "depth" counts the ${BIDET.frame.depth}mm box it hangs on`,
-  WARDROBE_TOO_SHALLOW: `a wardrobe is less than ${WARDROBE_MIN_DEPTH}mm deep`,
+  WARDROBE_TOO_SHALLOW: `a wardrobe is less than ${WARDROBE_MIN_DEPTH}mm deep, or in a walk-in wardrobe (a storage room) less than ${WARDROBE_RAIL_DEPTH}mm`,
   ISLAND_TOO_MANY_STOOLS: `an island's "seats" asks more stools than fit along it at ${ISLAND_STOOL_SPACING}mm each`,
   BENCH_TOO_SHALLOW: `a bench is too shallow for its tiers: the upper bench takes at least ${SAUNA_BENCH.upperMin}mm, and each lower tier ${SAUNA_BENCH.lowerMin}mm`,
   ISLAND_TOO_SHALLOW: `an island with "stools" is less than ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep: its ${ISLAND_OVERHANG}mm overhang for knees and a base under it`,
@@ -207,9 +212,9 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   DOOR_SWINGS_COLLIDE: "two door leaves swing into the same floor",
   DOOR_BLOCKS_DOORWAY: `a hinged door between two rooms stands open within ${LEAF_BEFORE_DOORWAY}mm in front of more than half of another doorway`,
   BALCONY_UNSUPPORTED: `a balcony reaches more than ${BALCONY_CANTILEVER}mm out from the house with no column, and no room below, under its outer part`,
-  DOOR_HINGE_SIDE: `a hinged door is hung from the side away from a wall that stands within ${DOOR_CORNER_GAP}mm of its handle, so it opens out into the room instead of back against that wall`,
+  DOOR_HINGE_SIDE: `a hinged door is hung from the side away from a wall that stands within ${DOOR_CORNER_GAP}mm of its handle, so it opens out into the room instead of back against that wall, with no wall that near its hinges either`,
   CLEARANCE_BLOCKED: {
-    main: "furniture stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and hooks; any piece for a \"tall\":true one); a wall_cabinet or hood takes no floor, so it blocks only a door's landing, and a mirror, flat on the wall, blocks none",
+    main: "furniture stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and hooks); a wall_cabinet or hood takes no floor, so it blocks only a door's landing, and a mirror, flat on the wall, blocks none",
     coveredTerraces: "a post of a covered terrace's roof stands in the clear floor a piece, a door or an opening needs",
     fireplaces: "a chimney or vent channel, on its own storey or one it rises through, stands in the clear floor a piece, a door or an opening needs",
     buildings: "a post of a carport's roof stands in the clear floor its car needs"
@@ -258,7 +263,8 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
 };
 
 /** The checks that give advice, not warnings: a matter of judgement, which check --strict never fails on. */
-export const ADVICE: ReadonlySet<string> = new Set(["PRIVATE_THROUGH_DAY_ROOM", "BEDROOM_SMALL_FOR_BED", "BED_HEAD_AT_WINDOW", "COT_AT_WINDOW", "LOW_FLOOR_EMPTY"]);
+export const ADVICE: ReadonlySet<string> = new Set(["PRIVATE_THROUGH_DAY_ROOM", "BEDROOM_SMALL_FOR_BED", "BED_HEAD_AT_WINDOW", "COT_AT_WINDOW", "LOW_FLOOR_EMPTY",
+  "BATHROOM_NARROW", "DOOR_HINGE_SIDE", "BEARING_NOT_STACKED", "WET_ROOM_NOT_STACKED", "FEW_BATHROOMS", "DAY_ROOM_DEEPER", "CIRCULATION_SHARE", "FIREPLACE_NO_CHIMNEY", "CHIMNEY_STACK_TALL"]);
 
 /** Every warning check gives, by its code, with what it means. */
 export const WARNING_CODES: Readonly<Record<string, string>> = Object.fromEntries(
@@ -304,11 +310,11 @@ function hangsOver(a: ResolvedFurniture, b: ResolvedFurniture): boolean {
 }
 
 /**
- * Whether a piece in the floor a window keeps clear is in its way: anything before a tall one, tall furniture before
- * any. Plants in pots and planters never are: they belong in the light, and are easily moved.
+ * Whether a piece in the floor a window keeps clear is in its way: tall furniture is, also before a window down to the
+ * floor, where a sofa, a bed or a table may stand. Plants in pots and planters never are: they belong in the light, and are easily moved.
  */
-function blocksWindow(window: { tall?: boolean }, item: ResolvedFurniture): boolean {
-  return !POTTED_PLANTS.includes(item.type) && (window.tall === true || TALL_FURNITURE.includes(item.type));
+function blocksWindow(item: ResolvedFurniture): boolean {
+  return !POTTED_PLANTS.includes(item.type) && TALL_FURNITURE.includes(item.type);
 }
 
 /** The part of a wall mirror that hangs behind a vanity desk's own mirror, which stands at the back of the desk. */
@@ -1059,7 +1065,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   }
   const parts = plan.storeys ? plan.storeys.map((storey) => storeyPlan(plan, storey.name)) : [plan];
   checkAccess(plan, parts);
-  for (const part of parts) checkRooms(part);
+  const hallDoors = parts.map(checkRooms);
   checkRoutes(plan);
   checkProgram(plan);
   for (const part of parts) checkDeadEnds(part);
@@ -1067,7 +1073,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   checkCarports(plan);
   checkGarages(plan);
   checkOutdoors(plan);
-  for (const part of parts) checkCollisions(part);
+  for (const [at, part] of parts.entries()) checkCollisions(part, hallDoors[at]!);
   for (const part of parts) checkColumns(part);
   for (const part of parts) checkFireplaces(part);
   for (const part of parts) for (const { code, message, location, place } of checkHeadroom(part)) warn(plan, code, message, location, place);
@@ -1543,7 +1549,14 @@ function narrowSide(plan: ResolvedPlan, room: ResolvedRoom, parts: ResolvedRoom[
   return narrow + beside(true) + beside(false);
 }
 
-function checkRooms(plan: ResolvedPlan): void {
+/** A bathroom's door into a hall, for checkCollisions to say when its leaf is in the way there, and why. */
+interface HallDoor {
+  connection: ResolvedConnection;
+  warn: (why: string) => void;
+}
+
+function checkRooms(plan: ResolvedPlan): HallDoor[] {
+  const hallDoors: HallDoor[] = [];
   const index = indexSpaces(plan);
   const openings = physicalOpenings(plan);
   const hostsOf = hostWallsOf(plan);
@@ -1564,6 +1577,8 @@ function checkRooms(plan: ResolvedPlan): void {
     if (!bad || room.compound !== room.name) continue;
     const neighbours = neighboursOf(room.name);
     if (neighbours.length === 0) continue;
+    // A suite: the bedroom, or an office, beyond its own walk-in wardrobe.
+    if ((type === "BEDROOM" || type === "OFFICE") && neighbours.some((name) => index.typeOf(name) === "STORAGE") && neighbours.every((name) => index.typeOf(name) === "STORAGE" || index.typeOf(name) === "BATHROOM")) continue;
     if (neighbours.every((name) => bad.includes(index.typeOf(name) ?? ""))) {
       const better = borders(plan, index, room.name)
         .map((entry) => entry.name)
@@ -1603,14 +1618,17 @@ function checkRooms(plan: ResolvedPlan): void {
       const from = other === OUTSIDE ? "The door from the outside" : `The door between ${index.label(index.root(other)?.name ?? other)} and ${index.label(index.root(into)?.name ?? into)}`;
       // A door opens into the space it leads to: a passage beyond this room, reached only through it, is that space.
       const beyond = reached.has(rootName(into)) && !reachedFrom(graph, rootName(other)).has(rootName(into));
-      if (index.typeOf(into) === "CIRCULATION" && !beyond && other !== OUTSIDE && otherType !== "CIRCULATION" && otherType !== "WC" && otherType !== "STORAGE" && otherType !== "TERRACE" && otherType !== "SAUNA") {
-        warn(
+      if (index.typeOf(into) === "CIRCULATION" && !beyond && other !== OUTSIDE && otherType !== "CIRCULATION" && otherType !== "WC" && otherType !== "STORAGE" && otherType !== "TERRACE" && otherType !== "SAUNA" && otherType !== "UTILITY") {
+        const say = (why: string): void => warn(
           plan,
           "DOOR_INTO_CORRIDOR",
-          `${from} opens into ${index.label(index.root(into)?.name ?? into)}, where it gets in the way of people walking past. Make it open into ${index.label(index.root(other)?.name ?? other)}: ${turned}.`,
+          `${from} opens into ${index.label(index.root(into)?.name ?? into)}, where it ${why}. Make it open into ${index.label(index.root(other)?.name ?? other)}: ${turned}.`,
           connection.location,
           swungInto(connection, into)
         );
+        // A bathroom is small, and a door that opens outward can be opened when someone has fallen behind it.
+        if (otherType === "BATHROOM") hallDoors.push({ connection, warn: say });
+        else say("gets in the way of people walking past");
       }
       if (index.typeOf(into) === "SAUNA") {
         warn(
@@ -1804,6 +1822,10 @@ function checkRooms(plan: ResolvedPlan): void {
       warn(plan, "ROOM_TOO_SMALL", `${index.label(room.name)} is too small for ${withArticle(ROOM_WORDS[room.roomType])}: ${problems.join(" and ")}.`, room.location);
       continue;
     }
+    if (room.roomType === "BATHROOM" && width !== undefined && width + EPSILON < BATHROOM_USUAL_WIDTH) {
+      warn(plan, "BATHROOM_NARROW", `${index.label(room.name)} is ${m(width)} wide, narrower than the usual ${m(BATHROOM_USUAL_WIDTH)}. It works with the toilet and the shower or bath at opposite ends and the basin between them; or make it ${mm(Math.ceil((BATHROOM_USUAL_WIDTH - width) / 10 - 1e-6) * 10)} wider.`, room.location);
+      continue;
+    }
     // A double bedroom by the UK's standard: advice, as doubles of 10-11 m² are common elsewhere.
     if (!bed) continue;
     const double = BEDROOM_SIZES.double;
@@ -1819,6 +1841,7 @@ function checkRooms(plan: ResolvedPlan): void {
       room.location
     );
   }
+  return hallDoors;
 }
 
 /** What makes a bedroom a double: "a 1400mm bed", "two beds"; or undefined for a single bed or none. */
@@ -2225,7 +2248,8 @@ function tieredBenchFix(item: ResolvedFurniture, clear: number, short: number): 
 }
 
 function checkFurnitureSizes(plan: ResolvedPlan): void {
-  const names = namesIn(plan, indexSpaces(plan));
+  const index = indexSpaces(plan);
+  const names = namesIn(plan, index);
   for (const item of plan.furniture) {
     if (item.type === "BENCH" && item.tiers && item.tiers > 1) {
       const least = leastBenchDepth(item.tiers);
@@ -2233,8 +2257,11 @@ function checkFurnitureSizes(plan: ResolvedPlan): void {
         warn(plan, "BENCH_TOO_SHALLOW", `${capitalize(names.piece(item))} is too shallow at ${mm(item.depth)} for its ${item.tiers} tiers: the upper bench takes at least ${mm(SAUNA_BENCH.upperMin)} to sit on, and the ${lowerTierNames(item.tiers)} at least ${mm(SAUNA_BENCH.lowerMin)}${item.tiers > 2 ? " each" : ""}. Make DEPTH at least ${mm(least)} (${mm(defaultDepth("BENCH", item.tiers))} is usual), or write TIERS=${item.tiers - 1}${item.tiers - 1 === 1 ? " for a single bench" : ""}.`, item.location);
       }
     }
-    if (item.type === "WARDROBE" && item.depth + EPSILON < WARDROBE_MIN_DEPTH) {
-      warn(plan, "WARDROBE_TOO_SHALLOW", `${capitalize(names.piece(item))} is only ${mm(item.depth)} deep. Clothes on hangers need a DEPTH of at least ${mm(WARDROBE_MIN_DEPTH)}; 700mm is usual.`, item.location);
+    const rail = index.typeOf(item.room) === "STORAGE";
+    if (item.type === "WARDROBE" && item.depth + EPSILON < (rail ? WARDROBE_RAIL_DEPTH : WARDROBE_MIN_DEPTH)) {
+      warn(plan, "WARDROBE_TOO_SHALLOW", rail
+        ? `${capitalize(names.piece(item))} is only ${mm(item.depth)} deep. An open rail or shelves in a walk-in wardrobe need a DEPTH of at least ${mm(WARDROBE_RAIL_DEPTH)}; ${mm(WARDROBE_MIN_DEPTH)} takes a hanger across.`
+        : `${capitalize(names.piece(item))} is only ${mm(item.depth)} deep. Clothes on hangers need a DEPTH of at least ${mm(WARDROBE_MIN_DEPTH)}; 700mm is usual.`, item.location);
     }
     if (item.boxed && item.depth + EPSILON < BIDET.frame.depth + BIDET.hungMin) {
       warn(plan, "BIDET_TOO_SHALLOW", `${capitalize(names.piece(item))} is too shallow at ${mm(item.depth)}: with BOXED=TRUE its DEPTH counts the box behind it, ${mm(BIDET.frame.depth)}, as well as the bidet, at least ${mm(BIDET.hungMin)}. Make DEPTH at least ${mm(BIDET.frame.depth + BIDET.hungMin)}, leave it out for the usual ${mm(BIDET.frame.depth + BIDET.hungDepth)}, or remove BOXED=TRUE.`, item.location);
@@ -2557,7 +2584,7 @@ function intoWindow(plan: ResolvedPlan, window: ResolvedOpening, door: ResolvedO
   return `${out}. To set it into the window, ${fixes.join(", or ")}${clear}.`;
 }
 
-function checkCollisions(plan: ResolvedPlan): void {
+function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[]): void {
   const index = indexSpaces(plan);
   const gridLocation = plan.grid?.location;
   const openings = physicalOpenings(plan);
@@ -2613,7 +2640,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     }
     return Math.max(0, gap);
   };
-  const rehung = (swing: DoorSweep): { hinge: DoorHinge; handleGap: number; leaf: DoorSweep } | undefined => {
+  const rehung = (swing: DoorSweep): { hinge: DoorHinge; handleGap: number; hingeGap: number; leaf: DoorSweep } | undefined => {
     const { opening } = swing;
     if (opening.type !== "DOOR" || opening.leaves === 2 || !opening.hinge) return undefined;
     const unit = (point: Point): Point => ({ x: (point.x - swing.hinge.x) / swing.radius, y: (point.y - swing.hinge.y) / swing.radius });
@@ -2621,14 +2648,15 @@ function checkCollisions(plan: ResolvedPlan): void {
     const open = unit(swing.area[swing.area.length - 1]!);
     const handle = { x: swing.hinge.x + closed.x * swing.radius, y: swing.hinge.y + closed.y * swing.radius };
     const handleGap = besideGap(swing, handle, closed, open);
-    if (!(handleGap < DOOR_CORNER_GAP) || besideGap(swing, swing.hinge, { x: -closed.x, y: -closed.y }, open) <= handleGap) return undefined;
+    const hingeGap = besideGap(swing, swing.hinge, { x: -closed.x, y: -closed.y }, open);
+    if (!(handleGap < DOOR_CORNER_GAP) || hingeGap <= handleGap) return undefined;
     const hinge = opening.hinge === "LEFT" ? "RIGHT" : "LEFT";
     const [leaf] = sweepsFor(plan, { ...opening, hinge }, hostsOf(opening), swing.swingsInto);
     if (!leaf || doorwaysBehind(leaf).length > 0
       || swings.some((sweep) => sweep.opening !== opening && overlapArea(sweep.area, leaf.area) > OVERLAP_TOLERANCE)
       || standing.some((item) => overlapArea(leaf.area, item.outline ?? item.footprint) > OVERLAP_TOLERANCE)
       || [...solidWalls, ...posts.map(({ area }) => area)].some((solid) => overlapArea(solid, leaf.area) > OVERLAP_TOLERANCE)) return undefined;
-    return { hinge, handleGap, leaf };
+    return { hinge, handleGap, hingeGap, leaf };
   };
   for (const [at, swing] of swings.entries()) {
     if (swing.opening.hingeWritten) continue;
@@ -2745,7 +2773,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     const partnerNeeds = partner ? partner.clearance.map(({ area }) => area) : [];
     const needs = [
       ...plan.furniture.filter((other) => other !== item && (other.storey ?? "") === (item.storey ?? "")).flatMap((other) => other.clearance.map(({ area }) => area)),
-      ...openings.filter((opening) => (opening.storey ?? "") === (item.storey ?? "") && (opening.type !== "WINDOW" || blocksWindow(opening, item))).flatMap((opening) => opening.clearance.map(({ area }) => area))
+      ...openings.filter((opening) => (opening.storey ?? "") === (item.storey ?? "") && (opening.type !== "WINDOW" || blocksWindow(item))).flatMap((opening) => opening.clearance.map(({ area }) => area))
     ];
     const clear = ([by, out]: [number, number]): boolean => {
       const shift = (parts: Point[][]): Point[][] => parts.map(mover(item, by, out));
@@ -2884,14 +2912,13 @@ function checkCollisions(plan: ResolvedPlan): void {
     }
   }
   // A vanity desk's mirror rises above the sill, so the desk stands beside a window, where a plain desk may stand under
-  // it. Under a tall window the desk is already in the way of its clearance.
+  // it.
   for (const desk of standing) {
     if (desk.deskType !== "VANITY") continue;
     const { a0, a1, d } = vanityMirror(desk.width);
     const mirror = localRectangle(desk, a0, 0, a1, d);
     for (const opening of openings) {
       if (opening.type !== "WINDOW" || opening.side === "DIAGONAL" || (!isAngled(desk) && isHorizontal(opening.side) !== isHorizontal(backSide(desk)!)) || (opening.storey ?? "") !== (desk.storey ?? "")) continue;
-      if (opening.tall && (opening.clearance ?? []).some(({ area }) => overlapArea(area, desk.footprint) > OVERLAP_TOLERANCE)) continue;
       const inward = openingInward(opening);
       const at = (point: Point, out: number): Point => ({ x: point.x + inward.x * out, y: point.y + inward.y * out });
       const [back, front] = [-opening.faces.outside - WINDOW_FRONT, opening.faces.inside + WINDOW_FRONT];
@@ -3030,8 +3057,8 @@ function checkCollisions(plan: ResolvedPlan): void {
   // --- clearances: the floor furniture, doors and windows need to be used ---
   // Clearances may overlap each other, but no other furniture may stand in one and none may run into a wall.
   // Kitchen units, or wardrobes, on perpendicular walls meet in the corner of an L and do not block each other.
-  // A window's clearance is only blocked by tall furniture: a desk, a bed or a counter may stand under a window. A
-  // TALL window's glass reaches the floor, so nothing stands under it and any piece blocks it.
+  // A window's clearance is only blocked by tall furniture: a desk, a bed or a sofa may stand under a window, or before
+  // a TALL one.
   type Owner = { location: SourceLocation; clearance: ResolvedClearance[]; item?: ResolvedFurniture; opening?: ResolvedOpening };
   const owners: Owner[] = [
     ...plan.furniture.map((item): Owner => ({ location: item.location, clearance: item.clearance, item })),
@@ -3068,17 +3095,22 @@ function checkCollisions(plan: ResolvedPlan): void {
     return Math.max(0, Math.min(...parts.map((part) => polygonDistance(edge, part))));
   };
   /** "Keep 900mm free there to open its doors." */
-  const keepFree = (owner: Owner, clearance: ResolvedClearance): string => {
+  const keepFree = (owner: Owner, clearance: ResolvedClearance, wall = false): string => {
     const depth = mm(clearance.depth);
     const item = owner.item;
-    if (!item) return `Keep ${depth} free there to walk through.`;
+    if (!item) {
+      const lane = accessWidth(owner, clearance);
+      return `Keep ${depth} free there to walk through${lane === undefined ? "" : `, over a width of at least ${mm(lane)} (now ${mm(widestFree(owner, clearance))})`}.`;
+    }
     const access = accessWidth(owner, clearance);
     const free = access === undefined ? 0 : widestFree(owner, clearance);
     // A bench with none of its length free faces a wall: its depth is what to change (tieredBenchFix).
-    const along = access === undefined || (item.type === "BENCH" && free < 1) ? "" : `, over a ${item.type === "BED" || item.type === "COT" || item.type === "BENCH" ? "length" : "width"} of at least ${mm(access)} (now ${mm(free)})`;
+    const along = access === undefined || (item.type === "BENCH" && free < 1) ? "" : `, over a ${item.type === "BED" || item.type === "COT" || item.type === "BENCH" || item.type === "LOUNGER" ? "length" : "width"} of at least ${mm(access)} (now ${mm(free)})`;
     // The distance depends on the heater, and this one is only the usual figure.
     const manual = item.type === "HEATER" && Math.abs(clearance.depth - HEATER_SAFETY_DISTANCE) < 1 ? " If its manual gives another distance, write that as CLEARANCE on the HEATER." : "";
-    return `Keep ${depth} free there ${clearanceUse(item, clearance.where)}${seated(owner, clearance) ? ` (${mm(SEATED_PASS_MIN)} is the least)` : ""}${along}.${manual}`;
+    const least = seated(owner, clearance) ? wall ? CHAIR_PULL_OUT : SEATED_PASS_MIN : wall && bedSide(owner, clearance) && clearance.depth > BED_SIDE_WALL_MIN ? BED_SIDE_WALL_MIN : undefined;
+    const either = item.type === "LOUNGER" ? " One long side is enough." : "";
+    return `Keep ${depth} free there ${clearanceUse(item, clearance.where)}${least === undefined ? "" : ` (${mm(least)} is the least${wall ? " to a wall" : ""})`}${along}.${either}${manual}`;
   };
   const blocks = (owner: Owner, other: ResolvedFurniture): boolean => {
     if (owner.item === other) return false;
@@ -3087,7 +3119,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     // A wall cabinet or hood takes no floor: it hangs over the clear floor of furniture and windows. A door's landing,
     // walked through at its height, it does block.
     if (WALL_HUNG.includes(other.type) && (owner.item || owner.opening?.type === "WINDOW")) return false;
-    if (owner.opening?.type === "WINDOW") return blocksWindow(owner.opening, other);
+    if (owner.opening?.type === "WINDOW") return blocksWindow(other);
     // A car drives through a garage door, so it may stand in the landing behind it.
     if (owner.opening?.overhead && other.type === "CAR") return false;
     const item = owner.item;
@@ -3166,6 +3198,13 @@ function checkCollisions(plan: ResolvedPlan): void {
   const gapBetween = (a: ResolvedFurniture, b: ResolvedFurniture): number =>
     Math.min(...occupied(a).flatMap((first) => occupied(b).map((second) => overlapArea(first, second) > 0 ? 0 : polygonDistance(first, second))));
   const coffeeTableAtSeat = (a: ResolvedFurniture, b: ResolvedFurniture): boolean => (isCoffeeTable(a) && seat(b)) || (seat(a) && isCoffeeTable(b));
+  /** A coffee table small enough to stand right beside its seat. */
+  const isSideTable = (item: ResolvedFurniture): boolean => isCoffeeTable(item) && Math.max(item.width, item.depth) <= SIDE_TABLE_MAX + EPSILON;
+  /** A table people eat at. */
+  const atTable = (item: ResolvedFurniture): boolean => item.type === "TABLE" && !isCoffeeTable(item);
+  /** A kitchen or laundry unit, standing square on the floor. */
+  const unit = (item: ResolvedFurniture): boolean => RUNS[0]!.includes(item.type) && !item.setInto && !item.rotate;
+  const bedSide = (owner: Owner, clearance: ResolvedClearance): boolean => owner.item?.type === "BED" && (clearance.where === "START" || clearance.where === "END");
   /** Whether `other` is pushed up against a side of a rectangular table where nobody sits. */
   const pushedAgainst = (table: ResolvedFurniture, side: string, other: ResolvedFurniture): boolean => {
     if (table.type !== "TABLE" || table.shape || table.chairs?.includes(side as FurnitureFace)) return false;
@@ -3181,20 +3220,33 @@ function checkCollisions(plan: ResolvedPlan): void {
     const item = owner.item;
     if (!item) return false;
     if (item.type === "TV_STAND" && isCoffeeTable(other)) return true;
-    if (coffeeTableAtSeat(item, other) && gapBetween(item, other) >= COFFEE_TABLE_GAP - 1) return true;
+    // From a bed the screen is watched from the pillows: only the walkway at its foot is kept.
+    if (item.type === "TV_STAND" && other.type === "BED" && gapBetween(item, other) >= TV_BED_CLEARANCE - 1) return true;
+    if (coffeeTableAtSeat(item, other) && (gapBetween(item, other) >= COFFEE_TABLE_GAP - 1 || [item, other].some(isSideTable))) return true;
+    // A dining table's chairs are pushed in while someone works at the units: the table's top keeps the whole depth.
+    if (unit(item) && atTable(other) && gapBetween(item, other) >= CHAIR_PULL_OUT - 1
+      && polygonDistance(item.footprint, other.outline ?? other.footprint) >= clearance.depth - 1) return true;
+    // Made to touch: a table joined to an island, and a seat at the foot of a bed.
+    if (((item.type === "ISLAND" && atTable(other)) || (atTable(item) && other.type === "ISLAND"))
+      && polygonDistance(item.outline ?? item.footprint, other.outline ?? other.footprint) <= TABLE_PUSHED_AGAINST) return true;
+    if (item.type === "BED" && clearance.where === "FRONT" && !item.footBench && (seat(other) || other.type === "BENCH")) return true;
     return clearance.where.split("_").some((side) => pushedAgainst(item, side, other));
   };
   /**
-   * How much of a clearance's width is enough to get in and out, where not all of it is needed: the front of a straight
-   * shower or bath, the front of a sauna's bench, the side of a single bed and the long side of a cot.
+   * How much of a clearance's width is enough to get in and out, where not all of it is needed: a lane through a door
+   * or an opening, the front of a straight shower or bath, the front of a sauna's bench or a desk, the side of a bed or
+   * a lounger and the long side of a cot. A car needs all of a garage door.
    */
   const accessWidth = (owner: Owner, clearance: ResolvedClearance): number | undefined => {
-    const item = owner.item;
+    const { item, opening } = owner;
+    if (opening) return opening.type === "WINDOW" || opening.overhead ? undefined : Math.min(PASSAGE_LANE, opening.width);
     if (!item) return undefined;
+    if (item.type === "DESK") return Math.min(DESK_ACCESS_WIDTH, item.width);
+    if (item.type === "LOUNGER" && (clearance.where === "START" || clearance.where === "END")) return Math.min(LOUNGER_ACCESS_WIDTH, item.depth);
     if (item.type === "COT") return Math.min(BED_ACCESS_WIDTH, Math.max(item.width, item.depth));
     if (item.type === "BENCH" && index.typeOf(item.room) === "SAUNA") return Math.min(BENCH_ACCESS_WIDTH, item.width);
     if ((item.type === "SHOWER" || item.type === "BATHTUB") && !item.enclosure && !item.corner) return Math.min(STEP_OUT_WIDTH, item.width);
-    if (item.type === "BED" && item.width < DOUBLE_BED_WIDTH - EPSILON && (clearance.where === "START" || clearance.where === "END")) return Math.min(BED_ACCESS_WIDTH, item.depth);
+    if (bedSide(owner, clearance)) return item.width < DOUBLE_BED_WIDTH - EPSILON ? Math.min(BED_ACCESS_WIDTH, item.depth) : Math.min(DOUBLE_BED_ACCESS_WIDTH, item.depth - BED_SIDE_HEAD);
     return undefined;
   };
   /** A table's side where people sit, with the usual clearance: they are still edged past with SEATED_PASS_MIN behind it. */
@@ -3253,29 +3305,88 @@ function checkCollisions(plan: ResolvedPlan): void {
     return [localRectangle(item, 0, item.depth, item.width, item.depth + deep), open]
       .some((area) => widestFree(owner, { where: "FRONT", depth: deep, area }) >= STEP_OUT_WIDTH - 1);
   };
+  // A straight shower or bath may be open at an end too: it is stepped out of there as well as at its front.
+  const endOpen = (owner: Owner): boolean => {
+    const { item } = owner;
+    const deep = owner.clearance[0]?.depth;
+    if (!item || (item.type !== "SHOWER" && item.type !== "BATHTUB") || item.enclosure || item.corner || deep === undefined) return false;
+    const [a, b, c, d] = localRectangle(item, -deep, 0, 0, item.depth);
+    const [e, f, g, h] = localRectangle(item, item.width, 0, item.width + deep, item.depth);
+    // Each from the piece's own edge out, as widestFree measures along the first one.
+    return [[b!, c!, d!, a!], [e!, h!, g!, f!]]
+      .some((area) => widestFree(owner, { where: "FRONT", depth: deep, area }) >= Math.min(STEP_OUT_WIDTH, item.width, item.depth) - 1);
+  };
+  /** Whether a lounger has one long side to get onto it from. */
+  const loungerOpen = (owner: Owner): boolean => owner.item?.type === "LOUNGER"
+    && owner.clearance.some((side) => { const access = accessWidth(owner, side); return access !== undefined && widestFree(owner, side) >= access - 1; });
   /** The clearances of a piece that still need looking at: not where enough of one is free to get in and out. */
-  const wanted = (owner: Owner): ResolvedClearance[] => cornerBathOpen(owner) ? [] : owner.clearance.filter((clearance) => {
+  const wanted = (owner: Owner): ResolvedClearance[] => cornerBathOpen(owner) || endOpen(owner) || loungerOpen(owner) ? [] : owner.clearance.filter((clearance) => {
     const access = accessWidth(owner, clearance);
     return access === undefined || widestFree(owner, clearance) < access - 1;
   });
   /**
-   * The other way to put a cot or a bench by a bed: a cot along its side goes right against it, and a bench of its own
-   * at its foot is written on the bed.
+   * The other way to put a cot or a shoe bench by a bed: a cot along its side goes right against it, and a bench at its
+   * foot is written on the bed.
    */
   const cotOrBench = (item: ResolvedFurniture, clearance: ResolvedClearance, other: ResolvedFurniture): string => {
-    if (item.type === "BED" && clearance.where === "FRONT" && (other.type === "BENCH" || other.type === "SHOE_BENCH")) {
+    if (item.type === "BED" && clearance.where === "FRONT" && other.type === "SHOE_BENCH") {
       return ` A bench at the foot of a bed is part of the bed: write FOOT_BENCH=TRUE on the bed and take the ${FURNITURE_WORDS[other.type]} out.`;
     }
     const gap = bedsideGap(item, other);
     if (gap === undefined) return "";
     return ` Or stand the cot right against the bed, ${mm(gap)} nearer: a bedside cot is reached from the bed.`;
   };
+  /** How much floor a leaf standing open leaves beyond its edge, to the wall or the piece across from it, mm. */
+  const leftToPass = (swing: DoorSweep): number => {
+    const reach = 6000;
+    const unitOf = (point: Point): Point => ({ x: (point.x - swing.hinge.x) / swing.radius, y: (point.y - swing.hinge.y) / swing.radius });
+    const closed = unitOf(swing.area[1]!);
+    const open = unitOf(swing.area.at(-1)!);
+    const at = (a: number, b: number): Point => ({ x: swing.hinge.x + closed.x * a + open.x * b, y: swing.hinge.y + closed.y * a + open.y * b });
+    const strip = counterClockwise([at(50, 30), at(swing.radius - 50, 30), at(swing.radius - 50, reach), at(50, reach)]);
+    const across = (solid: Point[], least: number): number => {
+      const cut = intersection(strip, solid);
+      if (cut.length < 3 || Math.abs(signedArea(cut)) <= least) return reach;
+      return Math.min(...cut.map((point) => (point.x - swing.hinge.x) * open.x + (point.y - swing.hinge.y) * open.y));
+    };
+    return Math.min(
+      ...solidWalls.map((wall) => across(wall, 1000)),
+      ...standing.filter((item) => (item.storey ?? "") === (swing.opening.storey ?? "")).map((item) => across(item.outline ?? item.footprint, 20000)),
+      reach
+    ) - swing.radius;
+  };
+  /** Another doorway of the same space whose way, as wide as it is and PASSAGE_LANE deep, a leaf swings across. */
+  const doorwayCrossed = (swing: DoorSweep): ResolvedOpening | undefined => openings.find((other) => other !== swing.opening && other.type !== "WINDOW"
+    && (other.storey ?? "") === (swing.opening.storey ?? "")
+    && connectionFor(other)?.rooms.some((name) => compoundOf(name) === compoundOf(swing.swingsInto))
+    && (other.clearance ?? []).some((clearance) => overlapArea(shallower(clearance, PASSAGE_LANE).area, swing.area) > 40000));
+  /** The floor at the foot of a stair that a leaf sweeps, where no wall stands between: before its first step, and on it. */
+  const footSwept = (stair: ResolvedRoom, swing: DoorSweep): Point[] | undefined => {
+    const { world, local, across } = stairFrame(stair);
+    const { going, width, shape } = stair.stair!;
+    const wide = shape === "STRAIGHT" ? across : Math.min(across, width);
+    const box = (a0: number, a1: number, c0: number, c1: number): Point[] => counterClockwise([world(a0, c0), world(a1, c0), world(a1, c1), world(a0, c1)]);
+    const swept = intersection(box(-STAIR_FOOT_CLEAR, going, 0, wide), swing.area);
+    if (swept.length < 3 || Math.abs(signedArea(swept)) <= OVERLAP_TOLERANCE) return undefined;
+    const at = swept.map(local);
+    const between = box(Math.min(...at.map(({ a }) => a)), Math.max(0, ...at.map(({ a }) => a)), Math.min(...at.map(({ c }) => c)), Math.max(...at.map(({ c }) => c)));
+    const walled = solidWalls.some((wall) => besideOpenings(intersection(between, wall)).some((part) => Math.abs(signedArea(part)) > OVERLAP_TOLERANCE));
+    return walled ? undefined : swept;
+  };
+  /** What a table with chairs keeps to kitchen units, beside the depth to its top. */
+  const toChairs = (table: ResolvedFurniture): string => atTable(table) && table.chairs?.length ? ` (to the table's top; ${mm(CHAIR_PULL_OUT)} to its chairs)` : "";
+  /** The part of a clearance nearest its piece, `depth` deep. */
+  const shallower = (clearance: ResolvedClearance, depth: number): ResolvedClearance => {
+    const [a, b, c, d] = clearance.area as [Point, Point, Point, Point];
+    const part = Math.min(1, depth / clearance.depth);
+    const toward = (from: Point, to: Point): Point => ({ x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part });
+    return { ...clearance, depth: Math.min(depth, clearance.depth), area: [a, b, toward(b, c), toward(a, d)] };
+  };
   // Two pieces that stand in each other's clearance (counters facing across a galley) are reported once.
   const mutual = new Set<string>();
   // Kitchen units on two facing walls of a room share the floor between them: an aisle too narrow for both is one
   // problem, the room's width, however many units face each other across it.
   const FACING: Readonly<Record<WallSide, WallSide>> = { LEFT: "RIGHT", RIGHT: "LEFT", TOP: "BOTTOM", BOTTOM: "TOP" };
-  const unit = (item: ResolvedFurniture): boolean => RUNS[0]!.includes(item.type) && !item.setInto && !item.rotate;
   type Aisle = { room: ResolvedRoom; sides: [WallSide, WallSide]; gap: number; depth: number; floors: Point[][]; pieces: Set<ResolvedFurniture> };
   const aisles = new Map<string, Aisle>();
   // A piece in front of several units of one run stands in front of the run: one warning, naming them all.
@@ -3323,8 +3434,9 @@ function checkCollisions(plan: ResolvedPlan): void {
         ? `${what} ${WALL_HUNG.includes(other.type) || other.type === "HOOKS" ? "hangs" : "stands"} ${nearest.gap > 10 ? `${mm(nearest.gap)} ` : ""}in front of ${describeOpening(owner.opening, other)}.`
         : `${capitalize(partIn(other, floor))} ${nearest.gap > 10 ? `is ${mm(nearest.gap)} from` : "stands right against"} ${edgeOf(owner.item!, first.where, other)}.`;
       const stools = owner.item?.stools;
-      const why = owner.opening?.tall
-        ? `Its glass reaches the floor, so nothing stands under it: keep ${mm(first.depth)} free there, or write CLEARANCE=0 on the window if it is fixed glass.`
+      const screenToBed = owner.item?.type === "TV_STAND" && other.type === "BED";
+      const why = screenToBed
+        ? `Keep ${mm(TV_BED_CLEARANCE)} free between them to walk past.`
         : owner.opening?.type === "WINDOW"
           ? `Tall furniture there blocks the light and the reach to open it: keep it ${mm(first.depth)} away.`
           : stools && first.where === stools.side
@@ -3333,12 +3445,15 @@ function checkCollisions(plan: ResolvedPlan): void {
               ? besideBidet(owner.item, other, first.where, first.depth)
               : owner.item && coffeeTableAtSeat(owner.item, other)
                 ? `Leave at least ${mm(COFFEE_TABLE_GAP)} between a coffee table and the seat.`
-                : keepFree(owner, first);
+                : owner.item && unit(owner.item) && atTable(other)
+                  ? keepFree(owner, first).replace(/\.$/, `${toChairs(other)}.`)
+                  : keepFree(owner, first);
       // What to move: the piece out of that floor, or the piece that needs the floor clear of it.
       const special = (stools && first.where === stools.side) || owner.item?.type === "BIDET" || owner.item?.type === "HEATER" || (owner.item && coffeeTableAtSeat(owner.item, other));
-      const needed = hits.flatMap((hit) => floorToward(owner, hit.clearance, other.room)).filter((part) => part.length >= 3);
+      const kept = hits.map(({ clearance }) => screenToBed ? shallower(clearance, TV_BED_CLEARANCE) : clearance);
+      const needed = kept.flatMap((clearance) => floorToward(owner, clearance, other.room)).filter((part) => part.length >= 3);
       const instead = owner.item ? cotOrBench(owner.item, first, other) : "";
-      const fix = special ? "" : eitherOf(other, movesOff(other, needed), owner.item, owner.item ? movesOff(owner.item, taken, hits.map((hit) => hit.clearance.area)) : []);
+      const fix = special ? "" : eitherOf(other, movesOff(other, needed), owner.item, owner.item ? movesOff(owner.item, taken, kept.map(({ area }) => area)) : []);
       if (owner.item && unit(owner.item) && !unit(other) && !special) {
         const key = `${plan.furniture.indexOf(other)}@${owner.item.storey ?? ""}:${owner.item.wall}`;
         const run = beforeRuns.get(key) ?? { other, found: [] };
@@ -3443,17 +3558,21 @@ function checkCollisions(plan: ResolvedPlan): void {
       const cutEnd: FurnitureEnd | undefined = (owner.item?.type === "TOILET" || owner.item?.type === "BIDET") && clearance.where === "FRONT" && ahead === Infinity ? (low <= 1 ? "START" : "END") : undefined;
       if (cutEnd && clearanceRule(owner.item!).beside && intoWall.has(cutEnd)) continue;
       intoWall.add(clearance.where);
-      // People still edge past behind the chairs.
-      if (seated(owner, clearance) && ahead !== Infinity && ahead >= SEATED_PASS_MIN - 1) continue;
+      // Nobody walks past between the chairs and a wall, and a bed is made from less.
+      if (seated(owner, clearance) && ahead !== Infinity && ahead >= CHAIR_PULL_OUT - 1) continue;
+      if (bedSide(owner, clearance) && ahead !== Infinity && ahead >= BED_SIDE_WALL_MIN - 1) continue;
       const { item, opening } = owner;
+      const lane = opening && accessWidth(owner, clearance);
       const away = ahead > 10 ? `is ${mm(ahead)} from` : "stands right against";
       const problem = item
         ? ahead !== Infinity
-          ? `${item.footBench && clearance.where === "FRONT" ? `The bench at the foot of ${describeFurniture(item)} ${away} the wall` : `${capitalize(describeFurniture(item))} ${away} the wall ${sideOfIt(item, clearance.where)}`}. ${keepFree(owner, clearance)}`
+          ? `${item.footBench && clearance.where === "FRONT" ? `The bench at the foot of ${describeFurniture(item)} ${away} the wall` : `${capitalize(describeFurniture(item))} ${away} the wall ${sideOfIt(item, clearance.where)}`}. ${keepFree(owner, clearance, true)}`
           : `${capitalize(describeFurniture(item))} is too close to a side wall: it needs a space ${mm(width)} wide ${sideOfIt(item, clearance.where)}, and the wall cuts ${mm(side)} off it.`
         : ahead !== Infinity
           ? `A wall ${ahead > 10 ? `is ${mm(ahead)} from` : "stands right against"} ${describeOpening(opening!)}. Keep ${mm(clearance.depth)} free in front of it ${opening!.type === "WINDOW" ? "to open it" : "to walk through"}.`
-          : `${capitalize(describeOpening(opening!))} is too close to a side wall: it needs a space ${mm(width)} wide in front of it, and the wall cuts ${mm(side)} off it.`;
+          : `${capitalize(describeOpening(opening!))} is too close to a side wall: ${lane === undefined
+            ? `it needs a space ${mm(width)} wide in front of it, and the wall cuts ${mm(side)} off it.`
+            : `it needs a way at least ${mm(lane)} wide in front of it, and ${mm(widestFree(owner, clearance))} is left.`}`;
       // Standing free, it can often just move away from that wall.
       const short = Math.ceil(clearance.depth - face);
       const shift: [by: number, out: number] = clearance.where === "FRONT" ? [0, -short] : clearance.where === "BACK" ? [0, short] : clearance.where === "START" ? [short, 0] : [-short, 0];
@@ -3501,7 +3620,7 @@ function checkCollisions(plan: ResolvedPlan): void {
     const names = listed(units.map((item, at) => at === 0 ? describeFurniture(item, other) : describeFurniture(item, other).replace(/^another /, "the ")));
     const lead = `${capitalize(partIn(other, floors))} ${gap > 10 ? `is ${mm(gap)} from` : "stands right against"} the front of ${names}.`;
     const fix = moveIt(movesOff(other, found.flatMap((entry) => entry.needed)));
-    warn(plan, "CLEARANCE_BLOCKED", `${lead} Keep ${mm(depth)} free in front of them to open them and work there.${fix ? ` ${fix}` : ""}`, other.location, { storey: other.storey, areas: floors, outlines: [...pieceOutline(other), ...units.flatMap((item) => pieceOutline(item))] });
+    warn(plan, "CLEARANCE_BLOCKED", `${lead} Keep ${mm(depth)} free in front of them to open them and work there${toChairs(other)}.${fix ? ` ${fix}` : ""}`, other.location, { storey: other.storey, areas: floors, outlines: [...pieceOutline(other), ...units.flatMap((item) => pieceOutline(item))] });
   }
   for (const { room, sides, gap, depth, floors, pieces } of aisles.values()) {
     const across = sides[0] === "LEFT" || sides[0] === "RIGHT" ? "X" : "Y";
@@ -3619,11 +3738,40 @@ function checkCollisions(plan: ResolvedPlan): void {
       warn(plan, "DOOR_BLOCKS_DOORWAY", `${capitalize(describeOpening(opening))} blocks ${describeOpening(doorway)} when it stands open: it covers ${mm(covered)} of the ${mm(clear)} you walk through, ${mm(away)} from the wall. ${fix}, or write TYPE=POCKET or TYPE=SLIDING.`, opening.location, { storey: opening.storey, areas: [area], outlines: [openingOutline(doorway)] });
     }
   }
+  // A bathroom's door that opens into a hall is in the way there only when its leaf leaves too little of the hall to walk
+  // past, stands in the way to another door or shares its floor with another leaf.
+  const said = new Set<ResolvedOpening>();
+  for (const { connection, warn: say } of hallDoors) {
+    const leaves = swings.filter(({ opening }) => opening.location.line === connection.location.line && opening.location.column === connection.location.column);
+    const passing = Math.min(...leaves.map(leftToPass));
+    const crossed = leaves.map((swing) => doorwayCrossed(swing)).find((doorway) => doorway !== undefined);
+    const shared = swings.find((other) => leaves.some((swing) => other.opening !== swing.opening && other.swingsInto === swing.swingsInto && overlapArea(other.area, swing.area) > OVERLAP_TOLERANCE / 10));
+    const why = passing < HALL_PASS_MIN ? `leaves only ${mm(Math.max(0, passing))} to walk past when it stands open (at least ${mm(HALL_PASS_MIN)})`
+      : shared ? `swings over the same floor as ${describeOpening(shared.opening)}`
+        : crossed ? `swings across the way to ${describeOpening(crossed)}` : undefined;
+    if (why === undefined) continue;
+    say(why);
+    for (const { opening } of leaves) said.add(opening);
+  }
+  // A leaf that swings across the foot of a stair meets whoever comes down it.
+  for (const swing of swings) {
+    const { opening } = swing;
+    if (said.has(opening) || plan.diagnostics.some(({ code, location }) => code === "DOOR_INTO_CORRIDOR" && location?.line === opening.location.line && location.column === opening.location.column)) continue;
+    for (const stair of plan.stairs ?? []) {
+      if (stair.stair?.part !== "BOTTOM" || (stair.storey ?? "") !== (opening.storey ?? "")) continue;
+      const swept = footSwept(stair, swing);
+      if (!swept) continue;
+      said.add(opening);
+      warn(plan, "DOOR_AT_STAIR", `${capitalize(describeOpening(opening))} swings across the foot of ${index.label(stair.name)}, where it meets whoever comes down: keep ${mm(STAIR_FOOT_CLEAR)} before the first step clear of it. Make it open the other way, hang it on its other side with HINGE, or move it.`, opening.location, { storey: opening.storey, areas: [counterClockwise(swept)] });
+      break;
+    }
+  }
   // A HINGE written on the side away from a corner; without one, the door was hung from the corner's side above.
   for (const swing of swings) {
     if (!swing.opening.hingeWritten) continue;
     const rehang = rehung(swing);
-    if (!rehang) continue;
+    // A wall near its hinges folds the leaf back out of the way on that side as well.
+    if (!rehang || rehang.hingeGap < DOOR_CORNER_GAP) continue;
     warn(plan, "DOOR_HINGE_SIDE", `${capitalize(describeOpening(swing.opening))} has its handle ${mm(rehang.handleGap)} from the wall beside it, so when it stands open its leaf sticks out into ${index.label(swing.swingsInto)}, with a pocket behind it that nobody can use. Write HINGE=${rehang.hinge} to hang it from the side by that wall, where it folds back flat against it.`, swing.opening.location, { storey: swing.opening.storey, areas: [counterClockwise(swing.area)] });
   }
   for (let first = 0; first < openings.length; first += 1) {
@@ -4213,9 +4361,10 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
           : `Each flight of ${stair.name} is ${m(flight.width)} wide (WIDTH)`;
         warn(plan, "STAIR_TOO_NARROW", `${what}, and a stair needs at least ${m(STAIR_MIN_WIDTH)}.`, stair.location);
       } else {
-        // The wall of a room under the flight beside it stands half in the flight that starts on the floor.
+        // The wall of a room under the flight beside it stands half in the flight that starts on the floor, the first;
+        // under a later flight it takes nothing from it.
         const beside = part.walls.filter((wall) => stair.under && wall.thickness > 0 && wallInStair(stair, wall) && wall.rooms.includes(stair.name)).flatMap((wall) => stairUnderside(stair)
-          .filter(({ part: kind, box: { minX, maxX, minY, maxY } }) => kind === "FLIGHT" && !stair.under!.some(({ bounds }) => bounds.minX <= minX + EPSILON && bounds.maxX >= maxX - EPSILON && bounds.minY <= minY + EPSILON && bounds.maxY >= maxY - EPSILON))
+          .filter(({ part: kind, number, box: { minX, maxX, minY, maxY } }) => kind === "FLIGHT" && number === 1 && !stair.under!.some(({ bounds }) => bounds.minX <= minX + EPSILON && bounds.maxX >= maxX - EPSILON && bounds.minY <= minY + EPSILON && bounds.maxY >= maxY - EPSILON))
           .flatMap(({ toward, box: { minX, maxX, minY, maxY } }) => {
             const upright = Math.abs(wall.start.x - wall.end.x) < EPSILON;
             if (upright !== (toward === "TOP" || toward === "BOTTOM")) return [];

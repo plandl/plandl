@@ -16,12 +16,11 @@
         "curtains":true
       },
       "window:2":{
-        "note":"\"tall\":true takes the glass down to the floor. Nothing may stand in front of a tall window, unless it is fixed glass with \"clearance\":0, like this pane with a sofa against it.",
+        "note":"\"tall\":true takes the glass down to the floor. Tall furniture keeps 600mm from it as from any window; a sofa may stand before it, as here.",
         "wall":"bottom",
         "offset":1600,
         "width":2600,
-        "tall":true,
-        "clearance":0
+        "tall":true
       },
       "window:3":{
         "note":"\"tall\":\"ceiling\" takes it up to the ceiling as well. A window never opens: what opens is a door placed inside it, here a pair of glass leaves onto the terrace, with the window's glass on both sides of them and above.",
