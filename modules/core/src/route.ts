@@ -210,6 +210,10 @@ export const TURN_COST = 2000;
 export function routePath(input: RouteInput): Point[] | undefined {
   const { from, to, width, obstacles, polygon } = input;
   const half = width / 2;
+  // Two ends that face each other, too near for a turn between them: straight across.
+  const across = { x: to.point.x - from.point.x, y: to.point.y - from.point.y };
+  const gap = across.x * from.out.x + across.y * from.out.y;
+  if (gap >= 0 && gap < width && from.out.x * to.out.x + from.out.y * to.out.y < -1 + EPSILON && Math.hypot(across.x, across.y) - gap < 1) return [from.point, to.point];
   const start = { x: from.point.x + from.out.x * half, y: from.point.y + from.out.y * half };
   const end = { x: to.point.x + to.out.x * half, y: to.point.y + to.out.y * half };
   const free = (box: Box): boolean => obstacles.every((obstacle) => boxOverlap(obstacle, box) < 1) && convexInside(boxPoints(box), polygon);
