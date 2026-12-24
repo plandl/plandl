@@ -4272,9 +4272,10 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
           : `Each flight of ${stair.name} is ${m(flight.width)} wide (WIDTH)`;
         warn(plan, "STAIR_TOO_NARROW", `${what}, and a stair needs at least ${m(STAIR_MIN_WIDTH)}.`, stair.location);
       } else {
-        // The wall of a room under the flight beside it stands half in the flight that starts on the floor.
+        // The wall of a room under the flight beside it stands half in the flight that starts on the floor, the first;
+        // under a later flight it takes nothing from it.
         const beside = part.walls.filter((wall) => stair.under && wall.thickness > 0 && wallInStair(stair, wall) && wall.rooms.includes(stair.name)).flatMap((wall) => stairUnderside(stair)
-          .filter(({ part: kind, box: { minX, maxX, minY, maxY } }) => kind === "FLIGHT" && !stair.under!.some(({ bounds }) => bounds.minX <= minX + EPSILON && bounds.maxX >= maxX - EPSILON && bounds.minY <= minY + EPSILON && bounds.maxY >= maxY - EPSILON))
+          .filter(({ part: kind, number, box: { minX, maxX, minY, maxY } }) => kind === "FLIGHT" && number === 1 && !stair.under!.some(({ bounds }) => bounds.minX <= minX + EPSILON && bounds.maxX >= maxX - EPSILON && bounds.minY <= minY + EPSILON && bounds.maxY >= maxY - EPSILON))
           .flatMap(({ toward, box: { minX, maxX, minY, maxY } }) => {
             const upright = Math.abs(wall.start.x - wall.end.x) < EPSILON;
             if (upright !== (toward === "TOP" || toward === "BOTTOM")) return [];
