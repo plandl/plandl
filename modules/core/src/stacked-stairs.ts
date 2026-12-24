@@ -205,6 +205,8 @@ export interface StairCut {
   /** The upper stair's steps over the lower one that are drawn, and those that are not: the well shows there. */
   shown: Box[];
   hidden: Box[];
+  /** The strip the break line stands in, which neither of them is drawn in. */
+  gap: Box[];
 }
 
 /**
@@ -220,6 +222,7 @@ export function stairCut(upper: ResolvedRoom, lower: ResolvedRoom, inset: number
   const meets = (box: Box): boolean => Math.min(box.maxX, over.maxX) - Math.max(box.minX, over.minX) > SLIVER && Math.min(box.maxY, over.maxY) - Math.max(box.minY, over.minY) > SLIVER;
   const shown: Box[] = [];
   const hidden: Box[] = [];
+  const gap: Box[] = [];
   let line: Point[] = [];
   let steps = 0;
   let cut = false;
@@ -259,6 +262,7 @@ export function stairCut(upper: ResolvedRoom, lower: ResolvedRoom, inset: number
     const [near, far] = [place(at), place(Math.min(treads, at + 1))];
     shown.push(slice(outer, near));
     hidden.push(slice(near, inner));
+    gap.push(slice(near, far));
     // Across the flight, from the last step drawn to the next, with the zigzag of a break in its middle.
     const [low, high] = along ? [part.box.minY, part.box.maxY] : [part.box.minX, part.box.maxX];
     const [c0, c1] = [Math.max(low, (along ? upper.bounds.minY : upper.bounds.minX) + inset), Math.min(high, (along ? upper.bounds.maxY : upper.bounds.maxX) - inset)];
@@ -268,5 +272,5 @@ export function stairCut(upper: ResolvedRoom, lower: ResolvedRoom, inset: number
     };
     line = [point(0, 0.1), point(0.42, 0.44), point(0.47, 0.05), point(0.53, 0.95), point(0.58, 0.56), point(1, 0.9)];
   }
-  return { line, shown, hidden };
+  return { line, shown, hidden, gap };
 }
