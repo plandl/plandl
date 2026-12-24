@@ -214,6 +214,58 @@ The terrace stays outdoor ground, as under a `roof` with `over`: it is not part 
 
 Each terrace in `covers` must be on the roof's own storey (`UNKNOWN_ROOF_TERRACE`, `WRONG_STOREY`), have no `roof` with `over` of its own (`DUPLICATE_ROOF`), and lie beside a room this roof covers, or beside another terrace in `covers` that does (`ROOF_TERRACE_APART`). A room under the storey above has that storey's roof, not this one, so a terrace beside only such rooms takes a `roof` with `over`. Where the storey above stands over part of the terrace, the roof covers the rest; where it stands over all of it, `check` warns (`ROOF_NOTHING_TO_COVER`). The [terrace under the house's roof](../../examples/terrace-under-roof/) is an example.
 
+### Outside steps and railings
+
+```json
+"terrace:Porch":{"x":[1,2],"y":[0,1],"steps":{"wall":"bottom"},"railing":{}},
+"terrace:Deck":{
+  "x":[0,2],
+  "y":[4,5],
+  "steps":{"wall":"top","offset":2200,"width":2400,"treads":3},
+  "railing:1":{"wall":"left","type":"slats"},
+  "railing:2":{"wall":"top","type":"solid"},
+  "railing:3":{"wall":"right","type":"glass"}
+}
+```
+
+`steps` and `railing` are parts of a `terrace` that stand along its edge. Each is on one side, `"wall":"bottom"`, `"top"`, `"left"` or `"right"`, and takes all of it, or the part `width` long that starts at `offset` from the side's left or bottom end. Write both or neither. A terrace without them is drawn as before. More than one of a kind takes a name in its key, as furniture does: `railing:1`, `railing:2`.
+
+**Steps** go down to the ground outside the edge, each tread 300 mm deep, 2 of them unless `treads` says (1 to 20). They count in no area, and not in the house's size. Steps with the same number of treads on two sides that meet go on round the corner. Only a terrace on the ground storey has ground to go down to (`STEPS_NO_GROUND`), and only on a side open to the outside (`STEPS_NOT_OUTSIDE`).
+
+**A railing** stands just inside the edge, so the terrace's area stays as it is:
+
+| `type` | what it is | height | thickness |
+| --- | --- | --- | --- |
+| `open` (the default) | a railing one sees through | 1 m | 40 mm |
+| `solid` | a parapet | 1 m | 100 mm |
+| `glass` | glass panes under a handrail | 1 m | 40 mm |
+| `slats` | a slatted screen, for privacy | 1.8 m | 50 mm |
+
+- Without `wall` it takes every stretch open to the outside that no other railing of the terrace has. `"railing":{}` is the whole edge.
+- A side against the house, another terrace or a carport has a railing only when `wall` names it.
+- It leaves out the steps, any door or opening in the edge, and the posts and [columns](#columns) that stand there. The deck above has steps in the middle of its parapet, and the parapet is simply `"wall":"top"`.
+- Furniture is measured from the edge, as without a railing. A piece that stands in a `solid` one is `FURNITURE_IN_RAILING`, which gives the `padding` that clears it.
+
+Two railings on one stretch are `DUPLICATE_RAILING`, two flights of steps `DUPLICATE_STEPS`, and an `offset` and `width` past the end of the side `STEPS_OUTSIDE_EDGE` or `RAILING_OUTSIDE_EDGE`.
+
+**A door with no terrace** before it takes its steps itself, as the number of treads, or `true` for 2:
+
+```json
+"door:outside-Kitchen":{"between":["outside","Kitchen"],"side":"right","width":900,"steps":2}
+```
+
+They are 200 mm wider than the door on each side, where nothing of the house is in the way. A door that opens `"outward"` first gets a landing as deep as its leaf, level with the floor. A door to a terrace takes no `steps`: write them on the terrace.
+
+`plandl check` also looks at what the edge does to the rest of the plan:
+
+- **In the way.** Steps that run into the house, another terrace, a window well, a garage's ramp or other steps are `STEPS_BLOCKED`.
+- **The way in.** Nobody walks through a railing. A terrace on the ground with one along every open side, and no steps or gap, is closed like a courtyard, and a door onto it is no entrance (`NO_ENTRANCE`).
+- **Under a roof.** A post of a [covered terrace](#covered-terraces) that would stand in the way of the steps moves to their end, and the railing runs from post to post.
+- **Upstairs.** A balcony takes a railing too, which then shows in the drawing. Where none is written, the 3D view puts its usual guard.
+- **On a plot.** The [path](#gates-and-paths) to a building ends at the foot of the steps of its front door, or of the terrace before it. The steps stay inside the fence, and clear of the other buildings, the trees and the garden furniture.
+
+In the [3D view](../3d-view/) a house on its own stands 250 mm above the ground, so 2 treads make three rises of 83 mm. On a plot, where the lawn is level with a house's floor, a building with outside steps stands 250 mm above it. The [steps and railings example](../../examples/steps-and-railings/) has a porch, a deck, a side door and a balcony.
+
 ### Saunas
 
 ```json
@@ -229,7 +281,7 @@ Each terrace in `covers` must be on the roof's own storey (`UNKNOWN_ROOF_TERRACE
 
 A sauna is a `room` with `"type":"sauna"`. It needs a `bench` and a `heater`, the sauna heater or stove, and no window. Its door opens outward, out of the sauna, so a bather who faints against it cannot block it: list the sauna first in `between`, and the door swings into the other space. Bathers shower before and after, so a space next to the sauna, through one of its doors or openings, should have a `shower`. The heater keeps its safety distance free in front of it, 500 mm unless you write the figure from its manual with `clearance`, and no tier of a bench may stand there. `plandl check` warns when a door swings into a sauna (`SAUNA_DOOR_OPENS_IN`), when no shower is next door (`SAUNA_NO_SHOWER`), when the bench or heater is missing, and when the sauna is smaller than 1.8 m² or 1.2 m wide. A `heater` anywhere but a sauna is `MISPLACED_FIXTURE`. A door from a hall that swings into the hall, as a sauna door must, is not `DOOR_INTO_CORRIDOR`.
 
-A sauna's benches step down from the wall in tiers, so a `bench` in a sauna has two unless `tiers` says otherwise: an upper bench against the wall, 1 m up where the heat is, and a lower bench in front of it, 550 mm up, where bathers on the upper bench put their feet and from which they climb up. `"tiers":3` adds a footstep in front, for a taller sauna (the tiers 1150, 700 and 250 mm up), and `"tiers":1` is a single bench, as a `bench` is anywhere else. `depth` covers every tier: the lower bench takes 450 mm, a footstep 400 mm, and the upper bench the rest. In a shallower bench the upper one keeps 500 mm and the tiers in front give way, down to 350 mm each. Without `depth` a sauna bench is 1050 mm deep, 1450 mm with three tiers. The ceiling is best 1.1–1.2 m above the upper bench.
+A sauna's benches step down from the wall in tiers, so a `bench` in a sauna has two unless `tiers` says otherwise: an upper bench against the wall, 1 m up where the heat is, and a lower bench in front of it, 550 mm up, where bathers on the upper bench put their feet and from which they climb up. `"tiers":3` adds a footstep in front, for a taller sauna (the tiers 1150, 700 and 250 mm up), and `"tiers":1` is a single bench 900 mm up. Anywhere else a `bench` is an ordinary one to sit on, its seat 450 mm up on open legs. `depth` covers every tier: the lower bench takes 450 mm, a footstep 400 mm, and the upper bench the rest. In a shallower bench the upper one keeps 500 mm and the tiers in front give way, down to 350 mm each. Without `depth` a sauna bench is 1050 mm deep, 1450 mm with three tiers. The ceiling is best 1.1–1.2 m above the upper bench.
 
 ```json
 "room:Sauna":{
@@ -295,7 +347,7 @@ A compound room combines rectangles into a more complex space. Each member is it
 
 The other half of the rectangle is either outside, so the diagonal is an outer wall with a window in it, or a `room` with the opposite `half` and the same `x` and `y`, so the diagonal is an inner wall between the two. No other space may share the rectangle (`ROOM_OVERLAP` says which `half` may). Merge each half into the room it belongs to, and the inner diagonal runs at an angle between two rooms: above, the bedroom gains the lower-left triangle and the living room the upper-right one. Merging both halves into one space removes the diagonal.
 
-The diagonal is the side `diagonal`, for example `"wall":"diagonal"` inside `BedNook`, or `BedNook.diagonal` from elsewhere, and `"side":"diagonal"` picks it for a door `between` two spaces. `offset` on it runs along its inner face from the end with the lower X. Its usable length is the hypotenuse of the triangle's inner legs, which `plandl check` lists as the room's inner size: a 4 m by 3 m triangle has legs of 3.8 m and 2.85 m inside its walls, and a diagonal of 4.75 m. A diagonal is never bearing, even on a bearing line's end, and has the inner or outer thickness. Windows go in an outer diagonal, and doors and openings in an inner one; `between` finds an inner diagonal like any other shared wall, as `"door:Living-Bedroom":{"between":["Living","Bedroom"]}` does in the plan above.
+The diagonal is the side `diagonal`, for example `"wall":"diagonal"` inside `BedNook`, or `BedNook.diagonal` from elsewhere, and `"side":"diagonal"` picks it for a door `between` two spaces. `offset` on it runs along its inner face from the end with the lower X. Its usable length is the hypotenuse of the triangle's inner legs, which `plandl check` lists as the room's inner size: a 4 m by 3 m triangle has legs of 3.8 m and 2.85 m inside its walls, and a diagonal of 4.75 m. A diagonal is never bearing, even on a bearing line's end, and has the inner or outer thickness. Doors and openings go in either kind of diagonal, windows only in an outer one: `"door:outside-Bay":{"between":["outside","Bay"],"side":"diagonal"}` is a front door across a corner of the house, where `Bay` has the outside behind its diagonal. `between` finds an inner diagonal like any other shared wall, as `"door:Living-Bedroom":{"between":["Living","Bedroom"]}` does in the plan above.
 
 Furniture stands only against straight walls: furniture on a diagonal is `FURNITURE_ON_DIAGONAL`. On a leg, the floor in front narrows toward the diagonal, so a piece's depth must fit before the diagonal along its whole width; `FURNITURE_OUTSIDE_ROOM` gives the depth that fits. `half` is for rooms only, not for terraces, stairs, or voids. See the [diagonal walls example](../../examples/diagonal-walls/).
 

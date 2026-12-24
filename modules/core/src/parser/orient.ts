@@ -4,7 +4,7 @@ import { planFor, selectionsValid } from "../options.js";
 import { resolvePlan } from "../resolve.js";
 import { findLine, lineLabel } from "../gridlines.js";
 import { OUTSIDE } from "../types.js";
-import type { Definition, GridLineRef, HalfCorner, ResolvedPlan, WallName, WallSide } from "../types.js";
+import type { Definition, GridLineRef, HalfCorner, ResolvedPlan, Scalar, WallName, WallSide } from "../types.js";
 import { parseLines } from "./parser.js";
 
 // Turns a plan to suit its site by rewriting its source, so the wall named _TOP is always the one drawn at the top.
@@ -101,6 +101,10 @@ function orientIndices(x: number[], y: number[], counts: [number, number], steps
     }
   }
   return { x: [...x].sort((a, b) => a - b), y: [...y].sort((a, b) => a - b) };
+}
+
+function inMillimetres(length: Scalar): number {
+  return length.value * (length.unit === "m" ? 1000 : length.unit === "cm" ? 10 : 1);
 }
 
 function mm(value: number): string {
@@ -284,6 +288,20 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
         }
         const chairs = line.get("CHAIRS");
         if (chairs) line.set("CHAIRS", chairs.replace(/\b(START|END)\b/g, (end) => OTHER_END[end]!));
+      }
+      return true;
+    }
+    case "steps":
+    case "railing": {
+      const match = /^(.*)_(TOP|BOTTOM|LEFT|RIGHT)$/.exec(definition.wall);
+      // A railing on every open side has no side to turn.
+      if (!match) return true;
+      const side = match[2] as WallSide;
+      line.set("WALL", formatString(`${match[1]}_${mapSide(side, steps)}`));
+      if (definition.offset && reverses(side, steps)) {
+        const total = plan.terraces.find((terrace) => terrace.name === match[1])?.wallLengths?.[side];
+        if (total === undefined) return false;
+        line.set("OFFSET", mm(total - inMillimetres(definition.offset) - inMillimetres(definition.width!)));
       }
       return true;
     }

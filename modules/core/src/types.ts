@@ -434,6 +434,41 @@ export interface ShaftDefinition extends DefinitionBase {
 }
 
 /**
+ * RAILING TYPE: what stands along a terrace's edge. OPEN (the default) is bars one sees through, SOLID a parapet, GLASS
+ * panes of glass, SLATS a screen of upright slats, taller than the others.
+ */
+export const RAILING_TYPES = ["OPEN", "SOLID", "GLASS", "SLATS"] as const;
+export type RailingType = (typeof RAILING_TYPES)[number];
+
+/**
+ * STEPS WALL=Porch_BOTTOM: outside steps from a terrace's edge down to the ground, along the whole side or, with OFFSET
+ * and WIDTH, a part of it.
+ */
+export interface StepsDefinition extends DefinitionBase {
+  kind: "steps";
+  wall: string;
+  offset?: Scalar;
+  width?: Scalar;
+  /** How many treads; OUTSIDE_TREADS without it. */
+  treads?: number;
+  inferred: InferredProperties;
+}
+
+/**
+ * RAILING WALL=Terrace_LEFT TYPE=SLATS: what stands along a side of a terrace, or a part of it with OFFSET and WIDTH.
+ * RAILING WALL=Terrace stands along every side open to the outside that no other railing takes.
+ */
+export interface RailingDefinition extends DefinitionBase {
+  kind: "railing";
+  /** A side of a terrace, or a terrace's name alone. */
+  wall: string;
+  offset?: Scalar;
+  width?: Scalar;
+  type?: RailingType;
+  inferred: InferredProperties;
+}
+
+/**
  * PARTITION WALL=Room_SIDE OFFSET [PADDING] WIDTH|DEPTH [TYPE] [HEIGHT]: a wall standing in a room without dividing it,
  * placed as furniture is. DEPTH is how far it runs out from its wall, WIDTH how far along it; the one left out is its
  * thickness.
@@ -513,6 +548,8 @@ export interface OpeningDefinition extends DefinitionBase {
    * A DOOR has one leaf unless LEAVES=2. Only what was written.
    */
   leaves?: WindowLeaves;
+  /** DOOR and OPENING STEPS: how many treads go down from it to the ground outside. */
+  steps?: number;
   /** CLEARANCE: how deep the clear floor in front of it is. 0 means none. */
   clearance?: Scalar;
   isInferred: boolean;
@@ -698,6 +735,8 @@ export type Definition =
   | BearingDefinition
   | ColumnDefinition
   | ShaftDefinition
+  | StepsDefinition
+  | RailingDefinition
   | PartitionDefinition
   | FurnitureDefinition
   | OpeningDefinition;
@@ -1108,8 +1147,8 @@ export interface ResolvedFurniture {
   /** BIDET BOXED=TRUE: a wall-hung bidet on a frame boxed in against the wall, which its DEPTH counts. Omitted without one. */
   boxed?: true;
   /**
-   * BENCH: how many tiers it has, 2 or 3, the upper one against the wall and each lower one in front of it (TIERS, or 2
-   * in a SAUNA). Omitted for a bench of one tier, the default outside a sauna.
+   * BENCH: how many tiers a sauna's bench has, the upper one against the wall and each lower one in front of it: TIERS,
+   * or 2 in a SAUNA. 1 is a single bench as high as a sauna's. Omitted for an ordinary bench of one tier outside a sauna.
    */
   tiers?: number;
   /** MIRROR TALL=TRUE: a full-length mirror, from MIRROR_TALL_BOTTOM up. Omitted for one hung over a basin or a chest. */
@@ -1188,6 +1227,48 @@ export interface ResolvedOpening {
   inferredFrom?: string;
   /** For openings written with BETWEEN: the two spaces as written. */
   between?: [string, string];
+  location: SourceLocation;
+}
+
+/**
+ * Outside steps down to the ground: from a stretch of a terrace's edge, or from a door or opening to the outside. They
+ * lie outside the edge and count in no area. Steps on two sides that meet go round the corner: their treads are mitred.
+ */
+export interface ResolvedSteps {
+  storey?: string;
+  /** The terrace they go down from, as written, with its side; not present on a door's. */
+  terrace?: string;
+  /** The space the door is in; not present on a terrace's. */
+  room?: string;
+  side: WallName;
+  /** The edge they go down from: the terrace's, or the outer face of the door's wall. The floor is on its left. */
+  start: Point;
+  end: Point;
+  /** Unit vector away from the building. */
+  out: Point;
+  /** Level with the floor, in front of a door that opens outward: as deep as its leaf. */
+  landing?: Point[];
+  /** Each tread's outline, the highest first. */
+  treads: Point[][];
+  /** All of it, landing and treads. */
+  outline: Point[];
+  location: SourceLocation;
+}
+
+/** A stretch of railing, parapet, glass or slatted screen, standing just inside a terrace's edge. */
+export interface ResolvedRailing {
+  storey?: string;
+  /** The terrace it is written on. */
+  terrace: string;
+  side: WallSide;
+  type: RailingType;
+  /** The stretch of the edge it stands along, the terrace on its left. */
+  start: Point;
+  end: Point;
+  thickness: number;
+  height: number;
+  /** The floor it takes, mm: a rectangle just inside the edge. */
+  outline: Point[];
   location: SourceLocation;
 }
 
@@ -1311,6 +1392,8 @@ export interface ResolvedSocket {
   surround?: { width: number; polygons: Point[][] };
   /** The ramps of its building's basement garages, on the plot: the ground each takes with its walls, and its top, where a drive ends. */
   ramps?: Array<{ ground: { minX: number; maxX: number; minY: number; maxY: number }; top: Point; side: WallSide; length: number; rise: number }>;
+  /** The outside steps of its building, on the plot: the ground each flight takes. */
+  steps?: Array<{ ground: { minX: number; maxX: number; minY: number; maxY: number } }>;
   /** Whether a building fills it: its placed plan in plan.plans, by the same name. */
   filled: boolean;
   location: SourceLocation;
@@ -1422,6 +1505,10 @@ export interface ResolvedPlan {
   columns?: ResolvedColumn[];
   /** The CHIMNEY and VENT lines, each tagged with the storey it starts on. Present only when the plan has any. */
   shafts?: ResolvedShaft[];
+  /** Outside steps from terraces and doors down to the ground. Present only when the plan has any. */
+  steps?: ResolvedSteps[];
+  /** The railings, parapets and screens along the edges of terraces. Present only when the plan has any. */
+  railings?: ResolvedRailing[];
   /** The PARTITION lines. Present only when the plan has any. */
   partitions?: ResolvedPartition[];
   furniture: ResolvedFurniture[];

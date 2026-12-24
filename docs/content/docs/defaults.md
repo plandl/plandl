@@ -58,6 +58,7 @@ A plan states one height: each `storey`'s floor-to-floor `height`. The [3D view]
 | Window head | 2100mm | Top of a `window`'s glass, level with the door heads; a `"tall":"ceiling"` window's glass reaches the ceiling |
 | Balcony guard | 1000mm | On the open edges of a `terrace` above the first storey, and across a tall window or a door above it with no floor outside; also the railing across an `opening` [onto a `void` or a stairwell](../language/#openings-onto-stairs-and-voids) |
 | Stair railing | 900mm | Along a stair's steps, above the line through their nosings, where an `opening` [takes the wall beside them away](../language/#under-a-stair), and beside a `void` on [the floor the stair leaves free](../language/#the-floor-a-stair-leaves-free) |
+| Slatted screen | 1800mm | A `railing` with `"type":"slats"`; the other types stand as high as a balcony guard ([steps and railings](#outside-steps-and-railings)) |
 | Carport | 2400mm | Underside of a carport's roof, which is 150mm thick |
 | Covered terrace | 2400mm | Eaves of the roof over a terrace (a `roof` with `over`), 150mm thick; a lean-to's come down to 2100mm to stay under the house's eaves ([below](#covered-terraces)) |
 | Fence | 1200mm | Top of a `plot`'s fence, board or open (a `fence` with `"type":"open"`), on posts 100mm taller |
@@ -73,13 +74,13 @@ Furniture is shown up to its type's standard height, the top of a worktop, a sea
 | 20mm | `toilet` with `"type":"squat"`: the pan's rim, set in the floor; its flush cistern hangs on the wall from 1500mm to 1850mm up |
 | 400mm | `toilet` (the seat), `bidet` (the rim; a `"type":"wall_hung"` one has its underside 100mm off the floor) |
 | 420mm | `table` with `"type":"coffee"`, a [coffee table](#coffee-tables) |
-| 450mm | `shoe_bench` (the seat), and the bench at the foot of a bed |
+| 450mm | `bench` (the seat; one in a sauna is higher, below), `shoe_bench` (the seat), and the bench at the foot of a bed |
 | 500mm | `tv_stand` |
 | 550mm | `bed`, `bathtub`, and a bed's nightstands |
 | 700mm | `heater` |
 | 750mm | `desk`, `table`; on a `desk` with `"type":"vanity"`, a [vanity desk](#vanity-desks), the mirror stands from 900mm to 1450mm up |
 | 850mm | `cot` (the top of its sides), `sofa`, `armchair`, `washer`, `dishwasher` |
-| 900mm | `cabinet`, `sink`, `oven`, `cooktop`, `island`, `bench` (a single bench) |
+| 900mm | `cabinet`, `sink`, `oven`, `cooktop`, `island`; a single `bench` in a sauna (`"tiers":1`) |
 | 1000mm | `bench` in a sauna: the upper bench of two tiers, the lower one 550mm; with `"tiers":3` 1150, 700 and 250mm |
 | 1000mm | `bush`, round |
 | 1000mm | `planter`: a box 450mm high, and its plants |
@@ -440,6 +441,22 @@ A [`roof` with `over`](../language/#covered-terraces) covers a terrace with a ro
 | Lowest eaves | 2100mm | to fit, a lean-to's eaves come down to the height of a door, and then its slope flattens, to 5° and below |
 | Covering | sheet below 15°, tiles from 15° | the pitch tiles need |
 | Thickness | 150mm | as a carport's roof, square to the slope |
+
+### Outside steps and railings
+
+What a terrace's [`steps` and `railing`](../language/#outside-steps-and-railings) and a door's `steps` leave out takes these values. The heights are fixed, for the [3D view](../3d-view/) only.
+
+| Setting | Default | Why |
+|---|---:|---|
+| `treads` | 2 | the floor of a house on its own is 250mm above the ground, so two treads make three rises of 83mm |
+| Tread | 300mm deep | the depth of a pool's steps, and enough for a whole foot |
+| `offset` and `width` | the whole side | for `railing` without `wall`, every open side the steps and the other railings leave |
+| A door's steps | 200mm wider on each side | room to stand beside the leaf's handle |
+| Landing | as deep as the leaf | only under a door that opens `"outward"`, so nobody stands on a step while it swings |
+| `type` | `open` | a railing one sees through |
+| Height | 1000mm, `slats` 1800mm | a balcony guard's height; a screen hides people standing |
+| Thickness | `open` and `glass` 40mm, `slats` 50mm, `solid` 100mm | inside the edge of the ground |
+| Ground on a plot | 250mm below the floor | only for a building with outside steps; the others stand level with the lawn |
 
 ### Saunas, pools, and garages
 

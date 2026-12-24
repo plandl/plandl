@@ -189,7 +189,9 @@ Multi-storey houses put their rooms in `"storey:Ground":{...}` and `"storey:Uppe
 `"gables":["Living.right"]`); without one it is hipped at 35°. `"roof":{"over":"Terrace"}` roofs a terrace on posts
 (a veranda: a lean-to falling away from the house unless its `"type"` is `flat`, `hip` or `gable`); keep doors and
 furniture clear of its posts; a column on an open edge replaces them. To put a terrace under the house's own roof
-instead, list it in the storey's roof: `"covers":["Terrace"]`. A `"column":{"x":1,"y":2}` (`"width"`,
+instead, list it in the storey's roof: `"covers":["Terrace"]`. A terrace, porch or balcony takes
+`"steps":{"wall":"bottom"}` down to the ground and `"railing":{}` along every other open side (`"type"`
+`open|solid|glass|slats`, `"wall"` for one side); an outside door with no terrace takes `"steps":2` itself. A `"column":{"x":1,"y":2}` (`"width"`,
 `"shape":"round"`) stands where two grid lines cross, at least one of them bearing (`"bearing":{"x":[2]}`), and is as
 solid as a wall. A wall that stands inside a room without dividing it, such as a wardrobe's end or a shower screen, is
 a `"partition":{"wall":"top","offset":1000,"depth":1000,"type":"glass"}` in that room, on no grid line. The sections (`npx -y plandl@0.12.1 spec <section>`) cover storeys and stairs (a basement is a storey

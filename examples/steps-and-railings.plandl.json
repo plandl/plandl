@@ -1,0 +1,111 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"A two-storey house with a front porch, a deck at the back, a side door with steps of its own and a balcony over the porch.",
+    "grid":{"lines_x":[4200,6600,10200],"lines_y":[1800,4000,5400,9000,11400]},
+    "bearing":{"y":[0]},
+    "storey:Ground":{
+      "label":"Ground floor",
+      "height":3000,
+      "terrace:Porch":{
+        "note":"Steps along the whole front, so the railing has only the two short sides left. The columns carry the balcony.",
+        "x":[1,2],
+        "y":[0,1],
+        "steps":{"wall":"bottom"},
+        "railing":{}
+      },
+      "column:1":{"x":1,"y":0},
+      "column:2":{"x":2,"y":0},
+      "room:Hall":{"type":"circulation","x":[1,2],"y":[1,3],"hooks":{"wall":"left","offset":200,"width":1000}},
+      "stair:Stair":{"x":[1,2],"y":[3,4],"up":"top","shape":"u","turn":"left"},
+      "room:Living":{
+        "label":"Living room",
+        "type":"living",
+        "x":[0,1],
+        "y":[1,4],
+        "window:1":{"wall":"bottom","offset":1100,"width":1800},
+        "window:2":{"wall":"left","offset":4200,"width":1800},
+        "sofa":{"wall":"left","offset":3700,"width":2200},
+        "tv_stand":{"wall":"right","offset":4000,"width":1600}
+      },
+      "room:Kitchen":{
+        "type":"kitchen",
+        "x":[2,3],
+        "y":[1,4],
+        "window:1":{"wall":"top","offset":1000,"width":1500},
+        "window:2":{"wall":"bottom","offset":900,"width":1500},
+        "fridge":{"wall":"top","offset":0,"width":600},
+        "cabinet:1":{"wall":"top","offset":600,"width":600},
+        "sink":{"wall":"top","offset":1200,"width":800},
+        "cabinet:2":{"wall":"top","offset":2000,"width":1500},
+        "oven":{"wall":"right","offset":5200,"width":600},
+        "cabinet:3":{"wall":"right","offset":4400,"width":800},
+        "table":{"wall":"bottom","offset":900,"padding":1000,"width":1600}
+      },
+      "terrace:Deck":{
+        "note":"A slatted screen towards the neighbour, a parapet with steps through it, and glass to the right.",
+        "x":[0,2],
+        "y":[4,5],
+        "steps":{"wall":"top","offset":2200,"width":2400,"treads":3},
+        "railing:1":{"wall":"left","type":"slats"},
+        "railing:2":{"wall":"top","type":"solid"},
+        "railing:3":{"wall":"right","type":"glass"},
+        "table":{"wall":"right","offset":1100,"padding":600,"width":1000,"depth":800,"chairs":["front","back"]}
+      },
+      "door:Porch-Hall":{"between":["Porch","Hall"],"width":1000,"at":"center"},
+      "opening:Hall-Stair":{"between":["Hall","Stair"],"width":1000,"at":"end"},
+      "door:Hall-Living":{"between":["Hall","Living"],"width":900,"at":"end"},
+      "door:Hall-Kitchen":{"between":["Hall","Kitchen"],"width":900,"at":"end"},
+      "door:Living-Deck":{"between":["Living","Deck"],"width":1600,"at":"center","leaves":2,"glass":true},
+      "door:outside-Kitchen":{
+        "note":"A door with no terrace before it takes its steps itself: two treads.",
+        "between":["outside","Kitchen"],
+        "side":"right",
+        "at":"center",
+        "width":900,
+        "steps":2
+      }
+    },
+    "storey:Upper":{
+      "label":"First floor",
+      "height":2800,
+      "terrace:Balcony":{"x":[1,2],"y":[0,1],"railing":{"type":"glass"}},
+      "room:Landing":{"type":"circulation","x":[1,2],"y":[1,3]},
+      "room:Main":{
+        "label":"Main bedroom",
+        "type":"bedroom",
+        "x":[0,1],
+        "y":[1,4],
+        "window:1":{"wall":"bottom","offset":1100,"width":1800},
+        "window:2":{"wall":"top","offset":1100,"width":1800},
+        "bed":{"wall":"left","offset":1000,"width":1800,"nightstands":"both"},
+        "wardrobe":{"wall":"left","offset":4600,"width":2200},
+        "desk":{"wall":"right","offset":4900,"width":1400}
+      },
+      "room:Bath":{
+        "label":"Bathroom",
+        "type":"bathroom",
+        "x":[2,3],
+        "y":[1,2],
+        "window":{"wall":"right","offset":700,"width":700},
+        "bathtub":{"wall":"bottom","offset":1800,"width":1700,"depth":750},
+        "toilet":{"wall":"bottom","offset":900,"width":600},
+        "sink":{"wall":"bottom","offset":0,"width":800,"depth":500}
+      },
+      "room:Bedroom2":{
+        "label":"Bedroom 2",
+        "type":"bedroom",
+        "x":[2,3],
+        "y":[2,4],
+        "window":{"wall":"top","offset":900,"width":1500},
+        "bed":{"wall":"right","offset":900,"width":1600,"nightstands":"both"},
+        "wardrobe":{"wall":"left","offset":2750,"width":2000}
+      },
+      "door:Landing-Balcony":{"between":["Landing","Balcony"],"width":900,"at":"center","glass":true},
+      "door:Landing-Main":{"between":["Landing","Main"],"width":800,"at":"end"},
+      "door:Landing-Bath":{"between":["Landing","Bath"],"width":700,"at":"center"},
+      "door:Landing-Bedroom2":{"between":["Landing","Bedroom2"],"width":800,"at":"center"},
+      "opening:Landing-Stair":{"between":["Landing","Stair"],"width":1000,"at":"start"}
+    }
+  }
+}
