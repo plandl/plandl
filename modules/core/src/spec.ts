@@ -657,7 +657,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
     "mirror:1":{"wall":"left","offset":200,"width":600}
     "mirror:2":{"wall":"right","offset":1200,"width":500,"tall":true}
   A mirror hangs indoors, in any room, and never in front of a window or across a door or opening on its wall.
-- A bench is a slatted bench, in a hall or on a terrace. In a sauna it has ${SAUNA_BENCH.tiers} tiers unless "tiers" says
+- A bench is a slatted bench, in a hall or on a terrace, its seat ${FURNITURE_HEIGHTS.BENCH}mm up. In a sauna it has ${SAUNA_BENCH.tiers} tiers unless "tiers" says
   otherwise: an upper bench against the wall, ${SAUNA_UPPER_BENCH[2]}mm up where the heat is, and a lower bench in front of it, ${SAUNA_UPPER_BENCH[2]! - SAUNA_TIER_RISE}mm up,
   where bathers on the upper one put their feet and from which they climb up. "tiers":3 adds a footstep in front (the
   tiers ${SAUNA_UPPER_BENCH[3]}, ${SAUNA_UPPER_BENCH[3]! - SAUNA_TIER_RISE} and ${SAUNA_UPPER_BENCH[3]! - 2 * SAUNA_TIER_RISE}mm up, for a taller sauna); "tiers":1 is a single bench, the default anywhere else.

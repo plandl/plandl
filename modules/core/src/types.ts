@@ -1142,8 +1142,8 @@ export interface ResolvedFurniture {
   /** BIDET BOXED=TRUE: a wall-hung bidet on a frame boxed in against the wall, which its DEPTH counts. Omitted without one. */
   boxed?: true;
   /**
-   * BENCH: how many tiers it has, 2 or 3, the upper one against the wall and each lower one in front of it (TIERS, or 2
-   * in a SAUNA). Omitted for a bench of one tier, the default outside a sauna.
+   * BENCH: how many tiers a sauna's bench has, the upper one against the wall and each lower one in front of it: TIERS,
+   * or 2 in a SAUNA. 1 is a single bench as high as a sauna's. Omitted for an ordinary bench of one tier outside a sauna.
    */
   tiers?: number;
   /** MIRROR TALL=TRUE: a full-length mirror, from MIRROR_TALL_BOTTOM up. Omitted for one hung over a basin or a chest. */

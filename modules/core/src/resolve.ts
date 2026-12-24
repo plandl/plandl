@@ -1875,7 +1875,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(definition.furnitureType === "TOILET" && definition.toiletType ? { toiletType: definition.toiletType } : {}),
       ...(definition.bidetType ? { bidetType: definition.bidetType } : {}),
       ...(definition.boxed ? { boxed: true as const } : {}),
-      ...(tiers > 1 ? { tiers } : {}),
+      ...(tiers > 1 || (definition.furnitureType === "BENCH" && room.roomType === "SAUNA") ? { tiers } : {}),
       ...(definition.fireplace ? { fireplace: { ...definition.fireplace } } : {}),
       ...(definition.stools ? { stools: { side: definition.stools, count: definition.seats?.value ?? islandSeats(width) } } : {}),
       location: definition.location

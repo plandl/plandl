@@ -3661,8 +3661,8 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[]): vo
           ? ` It takes ${mm(owner.item.width + 2 * clearance.depth)} of width in all, centred on it: make OFFSET ${clearance.where === "START"
             ? `at least ${mm(owner.item.offset + clearance.depth - face)}`
             : `at most ${mm(Math.max(0, owner.item.offset - (clearance.depth - face)))}`}.`
-        : owner.item?.tiers && clearance.where === "FRONT" && ahead !== Infinity
-          ? ` ${tieredBenchFix(owner.item, clearance.depth, clearance.depth - face)}`
+        : (owner.item?.tiers ?? 1) > 1 && clearance.where === "FRONT" && ahead !== Infinity
+          ? ` ${tieredBenchFix(owner.item!, clearance.depth, clearance.depth - face)}`
         : owner.item?.type === "BARBECUE" && ahead !== Infinity
           ? ` The house wall counts too: ${clearance.where === "BACK"
             ? `make PADDING at least ${mm(owner.item.padding + clearance.depth - face)}`
