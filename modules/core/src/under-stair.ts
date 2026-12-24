@@ -1,7 +1,7 @@
 import { HEADROOM_STORE } from "./defaults.js";
 import { lineNames, rangeLabel } from "./gridlines.js";
 import { area as polygonArea, clipConvex, rectangle, subtractConvex } from "./polygons.js";
-import { stairUnderside, undersideAbove, undersideAt } from "./stairs.js";
+import { freeFloorUnder, stairUnderside, undersideAbove, undersideAt } from "./stairs.js";
 import type { StairUnderside } from "./stairs.js";
 import type { Point, ResolvedGrid, ResolvedPlan, ResolvedRoom } from "./types.js";
 
@@ -27,9 +27,12 @@ export function partName(stair: ResolvedRoom, part: StairUnderside): string {
   return flight.winders > 0 ? `its ${which}turn` : `its ${which}landing`;
 }
 
-/** The rectangles under a stair with `height` or more over the floor, joined where two make a larger one. */
+/**
+ * The rectangles under a stair with `height` or more over the floor, joined where two make a larger one: also the free
+ * floor in front of its short last flight, which has nothing over it.
+ */
 export function clearUnder(stair: ResolvedRoom, height: number): Box[] {
-  const boxes = stairUnderside(stair).map((part) => undersideAbove(part, height)).filter((box) => box !== undefined);
+  const boxes = stairUnderside(stair).map((part) => undersideAbove(part, height)).concat(freeFloorUnder(stair)).filter((box) => box !== undefined);
   const same = (a: number, b: number): boolean => Math.abs(a - b) < EPSILON;
   for (let first = 0; first < boxes.length; first += 1) {
     const second = boxes.findIndex((b, at) => {
@@ -83,7 +86,7 @@ export function claimUnderStair(
   const lowest = over.map(({ part, box }) => ({ part, height: Math.min(...rectangle(box.minX, box.minY, box.maxX, box.maxY).map((point) => undersideAt(part, point))) })).sort((a, b) => a.height - b.height)[0];
   const why = lowest && lowest.height < HEADROOM_STORE - EPSILON
     ? lowest.height < 1 ? `${partName(stair, lowest.part)} comes down to the floor there` : `the underside of ${partName(stair, lowest.part)} is only ${Math.floor(lowest.height)}mm above the floor there`
-    : inner ? `the floor inside the ${stair.stair!.shape} is part of the stair` : "the stair is there";
+    : inner ? `the floor ${stair.stair!.shape === "U" ? "in front of its first flight" : `inside the ${stair.stair!.shape}`} is part of the stair` : "the stair is there";
   const lead = `${room.name} and ${stair.name} overlap, and ${why}.`;
   if (free.length === 0) return `${lead} No part of ${stair.name} is ${HEADROOM_STORE}mm high underneath, so no room fits under it: move ${room.name} off its cells.`;
 
