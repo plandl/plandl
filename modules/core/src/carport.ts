@@ -45,9 +45,10 @@ function samePoint(a: Point, b: Point): boolean {
  * an edge with a column on its grid line rests on its columns, with no posts between, and a column at a corner stands
  * there in place of the post. A post never stands in the way of outside steps (`ways`, the stretches of edge they go
  * down from): it moves to their nearer end, and one stands at the other end too where the span would be too long. Steps
- * wider than a span keep their posts.
+ * wider than a span keep their posts. A solid partition that reaches the roof (`walls`, their outlines) carries it where
+ * it stands along an open edge or ends at one: no post stands there, and the spans are counted from its ends.
  */
-export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_POST_SPACING, columns: FrameColumn[] = [], ways: ReadonlyArray<{ start: Point; end: Point }> = []): ResolvedCarport {
+export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_POST_SPACING, columns: FrameColumn[] = [], ways: ReadonlyArray<{ start: Point; end: Point }> = [], walls: readonly (readonly Point[])[] = []): ResolvedCarport {
   const edges: Edge[] = [];
   for (const member of members) {
     for (const edge of member.outline?.edges ?? []) {
@@ -101,6 +102,21 @@ export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_
     return [{ at, low: middle - half, high: middle + half, reach: along }];
   });
 
+  // The stretches of a run a wall carries the roof along.
+  const wallsOn = (run: Run): Array<{ low: number; high: number }> => {
+    const found = walls.flatMap((wall) => {
+      const along = wall.map((point) => (run.horizontal ? point.x : point.y));
+      const inside = wall.map((point) => ((run.horizontal ? point.y : point.x) - run.fixed) * run.inward);
+      const [low, high] = [Math.max(run.from, Math.min(...along)), Math.min(run.to, Math.max(...along))];
+      return Math.min(...inside) < CARPORT_POST - EPSILON && Math.max(...inside) > -1 && high - low > EPSILON ? [{ low, high }] : [];
+    }).sort((p, q) => p.low - q.low);
+    return found.reduce<Array<{ low: number; high: number }>>((joined, wall) => {
+      const last = joined.at(-1);
+      if (last && wall.low <= last.high + EPSILON) last.high = Math.max(last.high, wall.high);
+      else joined.push(wall);
+      return joined;
+    }, []);
+  };
   const covered = (at: Point): boolean => members.some((member) => member.outline !== undefined && outlineHolds(member.outline, at, -EPSILON));
   // A corner post stands in the corner's one quadrant on the carport's floor, or at an inside corner (an L-shaped
   // compound) in the quadrant diagonally opposite the notch, so it touches both edges whichever way the plan is turned.
@@ -140,9 +156,20 @@ export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_
     for (const { low, high } of carrying) {
       if (Math.min(high, run.to) - Math.max(low, run.from) > EPSILON) spans.push({ run, low, high });
     }
-    const count = carrying.length > 0 ? 1 : Math.max(1, Math.ceil(length / spacing - EPSILON));
     const size = Math.min(CARPORT_POST, length);
-    for (const along of offTheWays(run, Array.from({ length: count + 1 }, (_, index) => run.from + length * index / count), size, spacing)) {
+    const standing = wallsOn(run);
+    spans.push(...standing.map((wall) => ({ run, ...wall })));
+    // Between the walls that carry it, or along all of it: a post at each end no wall takes, and evenly between.
+    const middles = [...standing, undefined].flatMap((wall, index) => {
+      const before = standing[index - 1];
+      const from = before?.high ?? run.from;
+      const stretch = (wall?.low ?? run.to) - from;
+      if (standing.length > 0 && stretch < size) return [];
+      const count = carrying.length > 0 ? 1 : Math.max(1, Math.ceil(stretch / spacing - EPSILON));
+      return Array.from({ length: count + 1 }, (_, k) => from + stretch * k / count).slice(before ? 1 : 0, wall ? count : count + 1);
+    });
+    for (const along of offTheWays(run, middles, size, spacing)) {
+      if (standing.some(({ low, high }) => along > low - size / 2 && along < high + size / 2)) continue;
       const [first, last] = [along - run.from < EPSILON, run.to - along < EPSILON];
       if (first && held(run, run.from)) continue;
       if (last && held(run, run.to)) continue;
