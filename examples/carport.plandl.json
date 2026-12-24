@@ -81,7 +81,7 @@
       "type":"garage",
       "x":[0,1],
       "y":[0,1],
-      "car":{"wall":"bottom","offset":850,"padding":700,"width":1800}
+      "car":{"wall":"bottom","offset":750,"padding":700,"width":2000}
     },
     "door:outside-Garage":{"between":["outside","Garage"],"side":"top","width":2500,"at":"center","type":"sectional"}
   }

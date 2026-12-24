@@ -1,5 +1,5 @@
 import { turnFootprint } from "./turn.js";
-import { BARBECUE_HOUSE_DISTANCE, DEFAULT_WALLS, DRIVEWAY_GATE_MIN_WIDTH, FURNITURE_DEPTHS, POOL_DECK, ROUND_PLANTS, TREE_TRUNK, WALKWAY_MIN_WIDTH } from "./defaults.js";
+import { BARBECUE_HOUSE_DISTANCE, DEFAULT_WALLS, DRIVEWAY_GATE_MIN_WIDTH, FURNITURE_DEFAULT_WIDTHS, FURNITURE_DEPTHS, POOL_DECK, ROUND_PLANTS, TREE_TRUNK, WALKWAY_MIN_WIDTH } from "./defaults.js";
 import { outerBounds } from "./compose.js";
 import type { ResolveOptions } from "./compose.js";
 import { openingInward } from "./half.js";
@@ -135,12 +135,14 @@ function builtinSource(definition: SocketDefinition, size: [number, number], dec
     const back = OPPOSITE[entry];
     const across = back === "TOP" || back === "BOTTOM" ? size[0] : size[1];
     const deep = back === "TOP" || back === "BOTTOM" ? size[1] : size[0];
+    // As large as a CAR is by default, or as leaves room to open its doors and to walk past its nose; no narrower than a family car.
+    const carWidth = Math.min(FURNITURE_DEFAULT_WIDTHS.CAR, Math.max(1800, across - 1400));
     const carDepth = Math.min(FURNITURE_DEPTHS.CAR, Math.max(1000, deep - 800));
     return [
       `VERSION ${SPEC_VERSION}`,
       `GRID LINES_X=[${grid(size[0])}] LINES_Y=[${grid(size[1])}]`,
       `TERRACE NAME=${name} TYPE=CARPORT X=[0,1] Y=[0,1]`,
-      across >= 1800 ? `CAR WALL=${name}_${back} OFFSET=${Math.round((across - 1800) / 2)}mm PADDING=${Math.round(Math.min(700, Math.max(0, deep - carDepth - 100)))}mm WIDTH=1800mm DEPTH=${Math.round(carDepth)}mm` : "",
+      across >= carWidth ? `CAR WALL=${name}_${back} OFFSET=${Math.round((across - carWidth) / 2)}mm PADDING=${Math.round(Math.min(700, Math.max(0, deep - carDepth - 100)))}mm WIDTH=${Math.round(carWidth)}mm DEPTH=${Math.round(carDepth)}mm` : "",
       ""
     ].filter((line, index, lines) => line !== "" || index === lines.length - 1).join("\n");
   }

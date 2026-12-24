@@ -33,7 +33,7 @@
         "type":"garage",
         "x":[0,3],
         "y":[3,4],
-        "car":{"wall":"right","offset":1500,"padding":900,"width":1800}
+        "car":{"wall":"right","offset":1400,"padding":900,"width":2000}
       },
       "room:Store":{
         "x":[3,4],

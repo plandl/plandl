@@ -54,7 +54,7 @@ params:
   # blog posts have their own, written by scripts/og-images.mjs; see layouts/_partials/social-meta.html.
   images:
     - og-image.jpg
-  imageAlt: "3D view of a house drawn from a PlanDL plan: open-topped rooms on a fenced lawn, a paved terrace with a pool and loungers, two trees and flower beds along the fence"
+  imageAlt: "3D view of a house drawn from a PlanDL plan: open-topped rooms and a black SUV in the garage, on a fenced lawn with a paved terrace, a pool with loungers, two trees and flower beds"
   description: "PlanDL is an LLM-first language for floor plans, written as JSON. Rooms sit on a grid; the compiler checks the plan works as a home and renders SVG."
   search:
     enable: false

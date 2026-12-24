@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parseLines } from "@plandl/core/internal";
-import { DOUBLE_BED_WIDTH, islandStools, resolvePlan, STOOL_SEAT_HEIGHT, tableChairs, tableGeometry } from "@plandl/core/internal";
+import { CAR_DOOR_SPAN, DOOR_HEAD, DOUBLE_BED_WIDTH, FURNITURE_DEFAULT_WIDTHS, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, islandStools, resolvePlan, STOOL_SEAT_HEIGHT, tableChairs, tableGeometry } from "@plandl/core/internal";
 import { area, buildScene } from "@plandl/3d";
 import { ellipsoid, loft, roller, rounded, shaped } from "../dist/mesh.js";
 import { car } from "../dist/car.js";
@@ -267,11 +267,11 @@ test("a loft stays inside its box, faces out whichever way its footprint runs, a
 });
 
 test("a car of any size, its doors shut, stays in its footprint and under its height, but for its mirrors and handles", () => {
-  for (const [W, L] of [[1800, 4700], [1700, 4200], [1900, 5000], [1600, 3500], [2200, 6000]]) {
+  for (const [W, L] of [[2000, 5000], [1800, 4700], [1700, 4200], [1900, 5000], [1600, 3500], [2200, 6000]]) {
     for (const mirrored of [false, true]) {
       // Its wall along y = 0, the car reaching into the room along y, nose at the wall.
       const footprint = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: L }, { x: 0, y: L }];
-      const parts = car(new LocalFrame(footprint, W, L, 0, mirrored), 1450);
+      const parts = car(new LocalFrame(footprint, W, L, 0, mirrored), FURNITURE_HEIGHTS.CAR);
       let triangles = 0;
       for (const part of parts) {
         const sink = { positions: [], normals: [] };
@@ -279,20 +279,45 @@ test("a car of any size, its doors shut, stays in its footprint and under its he
         triangles += sink.positions.length / 9;
         for (const p of vertices(sink)) {
           assert.ok(p.y >= -0.5 && p.y <= L + 0.5, `${W}x${L}: ${part.material} reaches ${p.y} along the car`);
-          assert.ok(p.z >= -0.5 && p.z <= 1450.5, `${W}x${L}: ${part.material} reaches ${p.z} up`);
+          assert.ok(p.z >= -0.5 && p.z <= FURNITURE_HEIGHTS.CAR + 0.5, `${W}x${L}: ${part.material} reaches ${p.z} up`);
           assert.ok(p.x >= -110 && p.x <= W + 110, `${W}x${L}: ${part.material} reaches ${p.x} across`);
         }
         // Only the mirrors and the door handles stand out past its sides; a shut line lies on them.
         const xs = part.footprint.map((point) => point.x);
         if (Math.min(...xs) < -3 || Math.max(...xs) > W + 3) assert.ok(part.material === "metal" || part.top - part.bottom < 150, `${W}x${L}: a ${part.material} part stands out past the side`);
       }
-      assert.ok(triangles < 6500, `${W}x${L}: ${triangles} triangles`);
+      assert.ok(triangles < 7500, `${W}x${L}: ${triangles} triangles`);
       // Round wheels on the ground, and lamps at both ends.
       const tyres = parts.filter((part) => part.form?.shape === "roller" && part.bottom <= 0.5);
       assert.equal(tyres.length, 4);
       assert.ok(parts.some((part) => part.material === "lens") && parts.some((part) => part.material === "brake"));
     }
   }
+});
+
+test("a car is an upright SUV: a level waist, a long flat roof, large wheels near its nose, and no light paint", () => {
+  const [W, L, H] = [FURNITURE_DEFAULT_WIDTHS.CAR, FURNITURE_DEPTHS.CAR, FURNITURE_HEIGHTS.CAR];
+  const parts = car(new LocalFrame([{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: L }, { x: 0, y: L }], W, L, 0), H);
+  const reach = (part) => [Math.min(...part.footprint.map((p) => p.y)), Math.max(...part.footprint.map((p) => p.y))];
+  // As tall for its length as a large SUV, 1.87m to 5.05m, and under a garage door.
+  assert.ok(Math.abs(H / L - 1.87 / 5.05) < 0.005 && H < DOOR_HEAD);
+  // The satin trim under the windows: long, thin and level, from the windscreen to the tail.
+  const waist = parts.filter((part) => part.material === "trim" && part.bottom > 0.62 * H);
+  assert.equal(waist.length, 6);
+  assert.ok(Math.max(...waist.map((part) => part.top)) - Math.min(...waist.map((part) => part.bottom)) < 0.04 * H);
+  assert.ok(Math.max(...waist.map((part) => reach(part)[1])) > 0.95 * L);
+  // The roof is one slab over more than half its length, and all but flat.
+  const roof = parts.find((part) => part.material === "car" && part.bottom > 0.85 * H);
+  const [from, to] = reach(roof);
+  assert.ok(to - from > 0.5 * L && roof.top - roof.bottom < 0.12 * H, `roof ${to - from} long, ${roof.top - roof.bottom} high`);
+  // Its front wheels stand close behind its nose, well ahead of its front doors, and its rear ones near its tail.
+  const tyres = parts.filter((part) => part.form?.shape === "roller" && part.bottom <= 0.5);
+  assert.ok(Math.min(...tyres.map((part) => reach(part)[0])) < 0.1 * L);
+  assert.ok(Math.max(...tyres.map((part) => reach(part)[1])) > 0.85 * L);
+  const centres = tyres.map((part) => (reach(part)[0] + reach(part)[1]) / 2);
+  const [ahead, behind] = [Math.min(...centres), Math.max(...centres)];
+  assert.ok((CAR_DOOR_SPAN.from * L - ahead) / (behind - ahead) > 0.2, `front wheel ${CAR_DOOR_SPAN.from * L - ahead}mm ahead of the door`);
+  assert.ok(tyres.every((part) => part.top > 0.4 * H));
 });
 
 test("a car's headlights light the floor between its nose and its wall, and none when it is parked against it", () => {

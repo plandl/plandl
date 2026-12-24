@@ -85,7 +85,7 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
   WASHER: 600,
   DISHWASHER: 600,
   LOUNGER: 1900,
-  CAR: 4700,
+  CAR: 5000,
   BENCH: 600,
   HEATER: 450,
   POOL: 4000,
@@ -127,7 +127,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   WASHER: "600mm",
   DISHWASHER: "450-600mm",
   LOUNGER: "650-750mm; a sun lounger for a terrace",
-  CAR: "1700-1900mm across the car, mirrors not counted; it parks nose to its wall, so DEPTH is its length: 4200mm small, 4700mm family, 5000mm large",
+  CAR: "2000mm across a large SUV, 1800mm a family car, 1700mm a small one, mirrors not counted; it parks nose to its wall, so DEPTH is its length: 5000mm, a large SUV, without it; 4700mm family, 4200mm small",
   BENCH: "600mm a person; in a SAUNA two tiers by default (TIERS), 1050mm deep: an upper bench 600mm deep (500-600mm, 600-900mm to lie on) and a lower one 450mm in front of it",
   HEATER: "400-500mm; a sauna heater (stove), only in a SAUNA",
   POOL: "the water: 6000-10000mm long, 3000-5000mm DEPTH; a plunge pool 2000-3000mm",
@@ -171,7 +171,7 @@ export const FURNITURE_DEFAULT_WIDTHS: Readonly<Record<FurnitureType, number>> =
   WASHER: 600,
   DISHWASHER: 600,
   LOUNGER: 700,
-  CAR: 1800,
+  CAR: 2000,
   BENCH: 1200,
   HEATER: 450,
   POOL: 8000,
@@ -690,17 +690,19 @@ export function benchTierDepths(depth: number, tiers: number): number[] {
 }
 
 /**
- * Carports and cars. A CAR is a typical family car, 1.8m across without mirrors and 4.7m long (VW Golf 4.28 x 1.79m,
- * Toyota RAV4 4.60 x 1.86m, Skoda Octavia 4.69 x 1.83m). A carport for one needs room beside it to open the doors and
+ * Carports and cars. A CAR is a large SUV, 2m across without mirrors and, without DEPTH, 5m long; family
+ * cars are smaller (VW Golf 4.28 x 1.79m, Toyota RAV4 4.60 x 1.86m, Skoda Octavia 4.69 x 1.83m). A carport less than
+ * 5.8m deep parks a shorter car, 800mm less than its depth: 4.7m in the least one, 5.5m; and one less
+ * than 3.4m across a narrower one, with 700mm beside it, but never under 1.8m. A carport for one needs room beside it to open the doors and
  * to walk past its nose: US carport guidance gives 10 x 18ft (3.05 x 5.5m) as the least for one car and 3 x 6m as
  * usual, the UK's Manual for Streets (DfT 2007) asks 3.0 x 6.0m inside a garage, which is closed on both sides, and
  * the UK's 2.4 x 4.8m parking bay is the floor a car takes with no room beside it to open the doors.
  */
-export const CARPORT_SOURCE = "a CAR is 1.8m across without mirrors and 4.7m long, the size of a family car (VW Golf 4.28 x 1.79m, Skoda Octavia 4.69 x 1.83m). It keeps 700mm beside its doors on each long side to open them (guidance asks 600-900mm) and 700mm across its nose to walk round it. One car needs a carport at least 3.0 x 5.5m inside (US carport guidance, 10 x 18ft; 3 x 6m is usual); a garage, closed at the sides, needs 3.0 x 6.0m (UK Manual for Streets, 2007)";
+export const CARPORT_SOURCE = "a CAR is a large SUV, 2m across without mirrors and, without DEPTH, 5m long; a family car is smaller (VW Golf 4.28 x 1.79m, Skoda Octavia 4.69 x 1.83m), and a carport less than 3.4 x 5.8m parks one. It keeps 700mm beside its doors on each long side to open them (guidance asks 600-900mm) and 700mm across its nose to walk round it. One car needs a carport at least 3.0 x 5.5m inside (US carport guidance, 10 x 18ft; 3 x 6m is usual); a garage, closed at the sides, needs 3.0 x 6.0m (UK Manual for Streets, 2007)";
 /**
  * CAR: the stretch of each long side its doors open over, as shares of its length from the nose. Front doors start
- * just behind the front wheel arch, 27% of the way back (1.27m on a 4.7m car), and rear doors end just ahead of the rear
- * one, 73% of the way back (3.43m): a front door about 1.1m long and a rear one about 1.0m, as on a family car.
+ * just behind the front wheel arch, 27% of the way back (1.35m on a 5m car), and rear doors end just ahead of the rear
+ * one, 73% of the way back (3.65m): a front door about 1.25m long and a rear one about 1.05m, as on a large SUV.
  */
 export const CAR_DOOR_SPAN = Object.freeze({ from: 0.27, to: 0.73 });
 /** The least inside size of a carport for one car, narrow side x long side, mm. */
@@ -747,8 +749,8 @@ export const POOL_STEPS = 3;
 export const POOL_SOURCE = "a POOL is the water. It keeps a 1.2m deck clear on its front and at both ends, with the corners: US public-pool codes ask a continuous deck at least 4ft (1.2m) wide (Idaho 16.02.14, Massachusetts 105 CMR 435.13, Oklahoma 310:315-7-6), and a home pool should keep at least as much where people walk. It keeps none behind it, so it may stand against a wall; outdoors, paving (a terrace or walkway) reaches as far as the deck on every side not against a wall, so the water's edge can be walked round and nobody steps out onto grass (a convention: coping and a walkway all round). CLEARANCE= sets the deck";
 
 /**
- * Garages and garage doors. One car in a garage needs the car (1.8m) plus 700mm beside each side to open its doors,
- * 3.2m, and 6.0m of length (the UK's Manual for Streets, DfT 2007, asks at least 3.0 x 6.0m inside). Garage doors
+ * Garages and garage doors. One family car in a garage needs the car (1.8m) plus 700mm beside each side to open its doors,
+ * 3.2m (a 2m wide SUV 3.4m), and 6.0m of length (the UK's Manual for Streets, DfT 2007, asks at least 3.0 x 6.0m inside). Garage doors
  * come in single doors 2.4m wide and double doors 4.8m wide, 2.1m high (Australia and New Zealand; US singles are
  * 8-9ft, 2.44-2.74m, doubles 16ft, 4.88m); a single door narrower than 2.4m leaves too little room past the mirrors.
  */
@@ -761,7 +763,7 @@ export const GARAGE_DOOR_HEIGHT = 2100;
 export const GARAGE_DOOR_DRUM = 300;
 /** A TILT door: the share of its height that swings out past the wall as it opens (a canopy door), mm. */
 export const GARAGE_DOOR_TILT_OUT = 1 / 3;
-export const GARAGE_SOURCE = "one car in a GARAGE needs 3.2 x 6.0m inside: the CAR's 1.8m, 700mm beside each side to open its doors, and room to walk round it (the UK's Manual for Streets, DfT 2007, asks at least 3.0 x 6.0m). Garage doors are 2.4m wide for one car and 4.8m for two, 2.1m high (the usual sizes in Australia and New Zealand; US doors are 8-9ft, 2.44-2.74m, and 16ft, 4.88m); a single door under 2.4m leaves too little room past the mirrors";
+export const GARAGE_SOURCE = "one car in a GARAGE needs 3.2 x 6.0m inside: 1.8m for a family CAR, 700mm beside each side to open its doors, and room to walk round it; a 2m wide SUV needs 3.4m (the UK's Manual for Streets, DfT 2007, asks at least 3.0 x 6.0m). Garage doors are 2.4m wide for one car and 4.8m for two, 2.1m high (the usual sizes in Australia and New Zealand; US doors are 8-9ft, 2.44-2.74m, and 16ft, 4.88m); a single door under 2.4m leaves too little room past the mirrors";
 
 /** SHOWER QUADRANT: the radius of the curved front, as a share of the tray's shorter side (540mm on a 900mm tray). */
 export const SHOWER_QUADRANT_RADIUS = 0.6;

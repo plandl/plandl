@@ -17,7 +17,7 @@ A plot round a small house, with **Clearances** on. Garden furniture stands on t
 | `lounger` | 1900 mm | 650–750 mm | 600 mm on one side |
 | `barbecue` | 600 mm | 600 mm a kettle, 1200–1500 mm a gas grill | 600 mm all round, from anything that burns, and 3 m from a building |
 | `bench` | 600 mm | 600 mm a person | 600 mm in front |
-| `car` | 4700 mm long | 1700–1900 mm | 700 mm beside its doors and across its nose |
+| `car` | 5000 mm long | 2000 mm, a family car 1800 mm | 700 mm beside its doors and across its nose |
 
 **The pool** is a structure the compiler builds: `"pool:Pool":{"size":[7000,4000],"from":"House.top_left","at":[0,2000],"steps":"start"}` is 7 × 4 m of water with a 1.2 m deck paved all round it, 2 m behind the house, and it moves with the house. `"steps":"start"` puts entry steps across its left end. The plunge pool, placed from the pool's corner, has no `steps`, so it has a ladder. Paths join the house, the pool and the plunge pool.
 

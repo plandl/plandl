@@ -4,6 +4,7 @@ import {
   AmbientLight,
   CanvasTexture,
   CircleGeometry,
+  BackSide,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -26,6 +27,7 @@ import {
   Quaternion,
   Raycaster,
   Scene,
+  SphereGeometry,
   SRGBColorSpace,
   Vector2,
   Vector3,
@@ -114,9 +116,11 @@ const PANE_GLOW = 1.6;
 /** How strong the window light on the ground is at night, at its brightest by the wall. */
 const GLOW_STRENGTH = 0.65;
 const PANE_OPACITY = { day: 0.25, night: 0.75 };
-/** A car's lamps at night: its headlights' cool white and its tail lights' red, and how brightly each glows. */
 /** How strong a headlight's light on the floor ahead is at night, at its brightest by the nose. */
 const BEAM_STRENGTH = 0.6;
+/** How much brighter a car's reflections are at night with the lamps on, added to the environment light: black paint shows by nothing else. */
+const NIGHT_GLOSS = { inside: 0.1, outside: 0.03 };
+/** A car's lamps at night: its headlights' cool white and its tail lights' red, and how brightly each glows. */
 const CAR_LAMPS = { lens: { colour: "#eef4ff", glow: 2.4 }, brake: { colour: "#ff2a12", glow: 1.8 } } as const;
 
 /** The field of view from outside and while walking, degrees; and how long the camera takes between views, ms. */
@@ -138,8 +142,10 @@ const SUN_INTENSITY = 3.5;
  * How each material looks: its colour (white under a texture, which brings its own), and how rough or shiny it is.
  * `bounce` strengthens the soft environment light on it: white paint indoors catches the light every white wall round
  * it throws back, which the renderer does not trace, so the room's walls, ceiling, doors and painted furniture read white and not grey.
+ * `sky` has it reflect an open sky over the ground (skySurround) and not the studio: a car's paint, glass and trim. It
+ * needs a `bounce`.
  */
-const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; metalness?: number; opacity?: number; bounce?: number }>> = {
+const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; metalness?: number; opacity?: number; bounce?: number; sky?: boolean }>> = {
   "wall-top": { colour: "#3d434d", roughness: 0.9 },
   "outer-wall": { colour: "#ffffff", roughness: 0.92 },
   "inner-wall": { colour: "#ffffff", roughness: 0.92, bounce: 2.4 },
@@ -168,9 +174,11 @@ const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; meta
   stone: { colour: "#ffffff", roughness: 0.6 },
   metal: { colour: "#c9cdd2", roughness: 0.3, metalness: 0.85 },
   dark: { colour: "#2b2f35", roughness: 0.45, metalness: 0.1 },
-  car: { colour: "#2f5d9a", roughness: 0.28, metalness: 0.55 },
+  // Black paint: hardly a colour of its own, all reflection, so it reads by the sky on its tops and the ground on its sides.
+  car: { colour: "#43474d", roughness: 0.12, metalness: 1, bounce: 2.4, sky: true },
   brake: { colour: "#b3261e", roughness: 0.25 },
-  tint: { colour: "#1a2129", roughness: 0.08, metalness: 0.6 },
+  tint: { colour: "#48505a", roughness: 0.06, metalness: 1, bounce: 2.4, sky: true },
+  trim: { colour: "#d3d6da", roughness: 0.3, metalness: 0.65, bounce: 1.8, sky: true },
   lens: { colour: "#eef2f5", roughness: 0.12, metalness: 0.2 },
   water: { colour: "#3f93c4", roughness: 0.05, opacity: 0.85 },
   foliage: { colour: "#5e8a46", roughness: 0.9 },
@@ -203,6 +211,25 @@ const LOOKS: Readonly<Record<Material, { colour: string; roughness: number; meta
   "flower-light": { colour: "#fbf3e4", roughness: 0.8 }
 };
 
+/**
+ * What a car reflects: a pale sky, brightest at the horizon, over dark ground, all grey so that black stays black. Drawn
+ * once into an environment map, Y up. The edge between the two runs along the car's sides as a line of light.
+ */
+function skySurround(): Scene {
+  const geometry = new SphereGeometry(10, 16, 48);
+  const position = geometry.getAttribute("position");
+  const shades = new Float32Array(position.count * 3);
+  for (let k = 0; k < position.count; k += 1) {
+    const up = position.getY(k) / 10;
+    const shade = up > 0.03 ? 0.72 + 0.35 * Math.pow(1 - up, 3) : up > -0.05 ? 0.7 : 0.16 + 0.12 * Math.pow(1 + up, 4);
+    shades.fill(shade, k * 3, k * 3 + 3);
+  }
+  geometry.setAttribute("color", new BufferAttribute(shades, 3));
+  const surround = new Scene();
+  surround.add(new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true, side: BackSide, toneMapped: false })));
+  return surround;
+}
+
 /** Parts of plants that change with the seasons (season-look.ts), by material. */
 const PLANT_ROLES: Readonly<Partial<Record<Material, PlantRole>>> = {
   foliage: "leaves",
@@ -214,7 +241,7 @@ const PLANT_ROLES: Readonly<Partial<Record<Material, PlantRole>>> = {
 };
 
 /** Materials that are never outdoors, or are a cut through a wall: no snow on them, so they need no cover test. */
-const NO_SNOW: ReadonlySet<Material> = new Set(["potted", "potted-light", "pot", "compost", "flower", "flower-eye", "flower-light", "wall-top", "inner-wall", "floor", "tile", "ceiling", "linen", "sanitary", "glass", "pane", "railing", "water", "blossom", "litter", "bloom", "petal", "brake", "lens", "tint", "soffit", "mirror", "panel", "duckboard", "flame", "coir"]);
+const NO_SNOW: ReadonlySet<Material> = new Set(["potted", "potted-light", "pot", "compost", "flower", "flower-eye", "flower-light", "wall-top", "inner-wall", "floor", "tile", "ceiling", "linen", "sanitary", "glass", "pane", "railing", "water", "blossom", "litter", "bloom", "petal", "brake", "lens", "tint", "trim", "soffit", "mirror", "panel", "duckboard", "flame", "coir"]);
 /** Faceted, like clumps of leaves. */
 const FACETED: ReadonlySet<Material> = new Set(["foliage", "leaf", "evergreen", "blossom"]);
 
@@ -514,6 +541,8 @@ export class PlanViewer3D {
   private readonly groundTexture?: Texture;
   private readonly groundMaterial: GroundMaterial;
   private readonly environment: Texture;
+  /** What a car's paint, glass and trim reflect (skySurround). */
+  private readonly skyEnvironment: Texture;
   private readonly sky = new SkyDome();
   private readonly materials = new Map<Material, MeshStandardMaterial>();
   private composer?: EffectComposer;
@@ -621,6 +650,12 @@ export class PlanViewer3D {
     const room = new RoomEnvironment();
     this.environment = pmrem.fromScene(room, 0.04).texture;
     room.dispose();
+    const surround = skySurround();
+    this.skyEnvironment = pmrem.fromScene(surround, 0.01).texture;
+    for (const dome of surround.children as Mesh[]) {
+      dome.geometry.dispose();
+      (dome.material as MeshBasicMaterial).dispose();
+    }
     pmrem.dispose();
     this.scene.environment = this.environment;
     this.scene.environmentRotation.set(Math.PI / 2, 0, 0);
@@ -677,7 +712,7 @@ export class PlanViewer3D {
     for (const [name, look] of Object.entries(LOOKS) as Array<[Material, (typeof LOOKS)[Material]]>) {
       if (look.bounce === undefined) continue;
       const material = this.materials.get(name)!;
-      material.envMap = this.environment;
+      material.envMap = look.sky ? this.skyEnvironment : this.environment;
       material.envMapRotation.copy(this.scene.environmentRotation);
     }
     const warm = kelvinColour(LAMP_TEMPERATURE);
@@ -1587,8 +1622,10 @@ export class PlanViewer3D {
     this.hemisphere.intensity = sky.hemisphere;
     this.ambient.intensity = 0;
     this.scene.environmentIntensity = sky.environment;
+    // At night a car has the house's lamps to reflect, brighter in a lit garage than out of doors.
+    const lamplit = sun ? lampsOn(sun.altitude) * (walking ? NIGHT_GLOSS.inside : NIGHT_GLOSS.outside) : 0;
     for (const [name, look] of Object.entries(LOOKS) as Array<[Material, (typeof LOOKS)[Material]]>) {
-      if (look.bounce !== undefined) this.materials.get(name)!.envMapIntensity = sky.environment * look.bounce;
+      if (look.bounce !== undefined) this.materials.get(name)!.envMapIntensity = (sky.environment + (look.sky ? lamplit : 0)) * look.bounce;
     }
     (this.scene.background as Color).set(sun ? sky.background : "#eef2f6");
     // The sky is lit by the same sun as the model, or by the fixed light's direction without one.
@@ -2117,6 +2154,7 @@ export class PlanViewer3D {
     for (const { light } of this.lamps) light.dispose();
     this.dropMirrors();
     this.environment.dispose();
+    this.skyEnvironment.dispose();
     this.sky.dispose();
     this.dropOcclusion();
     this.ghost.dispose();
