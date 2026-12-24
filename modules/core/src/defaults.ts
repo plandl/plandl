@@ -85,7 +85,7 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
   WASHER: 600,
   DISHWASHER: 600,
   LOUNGER: 1900,
-  CAR: 4700,
+  CAR: 5000,
   BENCH: 600,
   HEATER: 450,
   POOL: 4000,
@@ -127,7 +127,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   WASHER: "600mm",
   DISHWASHER: "450-600mm",
   LOUNGER: "650-750mm; a sun lounger for a terrace",
-  CAR: "1700-1900mm across the car, mirrors not counted; it parks nose to its wall, so DEPTH is its length: 4200mm small, 4700mm family, 5000mm large",
+  CAR: "1700-1900mm across the car, mirrors not counted; it parks nose to its wall, so DEPTH is its length: 5000mm, a large SUV, without it; 4700mm family, 4200mm small",
   BENCH: "600mm a person; in a SAUNA two tiers by default (TIERS), 1050mm deep: an upper bench 600mm deep (500-600mm, 600-900mm to lie on) and a lower one 450mm in front of it",
   HEATER: "400-500mm; a sauna heater (stove), only in a SAUNA",
   POOL: "the water: 6000-10000mm long, 3000-5000mm DEPTH; a plunge pool 2000-3000mm",
@@ -690,17 +690,18 @@ export function benchTierDepths(depth: number, tiers: number): number[] {
 }
 
 /**
- * Carports and cars. A CAR is a typical family car, 1.8m across without mirrors and 4.7m long (VW Golf 4.28 x 1.79m,
- * Toyota RAV4 4.60 x 1.86m, Skoda Octavia 4.69 x 1.83m). A carport for one needs room beside it to open the doors and
+ * Carports and cars. A CAR is 1.8m across without mirrors and, without DEPTH, 5m long, the length of a large SUV; family
+ * cars are shorter (VW Golf 4.28 x 1.79m, Toyota RAV4 4.60 x 1.86m, Skoda Octavia 4.69 x 1.83m). A carport less than
+ * 5.8m deep parks a shorter car, 800mm less than its depth: 4.7m in the least one, 5.5m. A carport for one needs room beside it to open the doors and
  * to walk past its nose: US carport guidance gives 10 x 18ft (3.05 x 5.5m) as the least for one car and 3 x 6m as
  * usual, the UK's Manual for Streets (DfT 2007) asks 3.0 x 6.0m inside a garage, which is closed on both sides, and
  * the UK's 2.4 x 4.8m parking bay is the floor a car takes with no room beside it to open the doors.
  */
-export const CARPORT_SOURCE = "a CAR is 1.8m across without mirrors and 4.7m long, the size of a family car (VW Golf 4.28 x 1.79m, Skoda Octavia 4.69 x 1.83m). It keeps 700mm beside its doors on each long side to open them (guidance asks 600-900mm) and 700mm across its nose to walk round it. One car needs a carport at least 3.0 x 5.5m inside (US carport guidance, 10 x 18ft; 3 x 6m is usual); a garage, closed at the sides, needs 3.0 x 6.0m (UK Manual for Streets, 2007)";
+export const CARPORT_SOURCE = "a CAR is 1.8m across without mirrors and, without DEPTH, 5m long, the length of a large SUV; a family car is shorter (VW Golf 4.28 x 1.79m, Skoda Octavia 4.69 x 1.83m), and a carport less than 5.8m deep parks one. It keeps 700mm beside its doors on each long side to open them (guidance asks 600-900mm) and 700mm across its nose to walk round it. One car needs a carport at least 3.0 x 5.5m inside (US carport guidance, 10 x 18ft; 3 x 6m is usual); a garage, closed at the sides, needs 3.0 x 6.0m (UK Manual for Streets, 2007)";
 /**
  * CAR: the stretch of each long side its doors open over, as shares of its length from the nose. Front doors start
- * just behind the front wheel arch, 27% of the way back (1.27m on a 4.7m car), and rear doors end just ahead of the rear
- * one, 73% of the way back (3.43m): a front door about 1.1m long and a rear one about 1.0m, as on a family car.
+ * just behind the front wheel arch, 27% of the way back (1.35m on a 5m car), and rear doors end just ahead of the rear
+ * one, 73% of the way back (3.65m): a front door about 1.25m long and a rear one about 1.05m, as on a large SUV.
  */
 export const CAR_DOOR_SPAN = Object.freeze({ from: 0.27, to: 0.73 });
 /** The least inside size of a carport for one car, narrow side x long side, mm. */

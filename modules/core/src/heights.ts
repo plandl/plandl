@@ -118,7 +118,8 @@ export const FURNITURE_HEIGHTS: Readonly<Record<FurnitureType, number>> = Object
   WASHER: 850,
   DISHWASHER: 850,
   LOUNGER: 350,
-  CAR: 1450,
+  /** A large SUV's height to its length, 1.87m to 5.05m, on a car 5m long; it clears a garage door (DOOR_HEAD). */
+  CAR: 1850,
   /** The seat of a bench in a hall or on a terrace: a chair's seat height (CHAIR_SEAT_HEIGHT). A sauna's are SAUNA_UPPER_BENCH. */
   BENCH: 450,
   /** A sauna heater (stove) with its stones. */
