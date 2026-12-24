@@ -537,21 +537,37 @@ export function stairUnderside(stair: ResolvedRoom): StairUnderside[] {
 type Box = StairUnderside["box"];
 
 /**
- * The free floor in front of a short last flight, on the storey the stair starts from: past the stair's head there is
- * nothing over it, so a room under the stair may run on across it. In front of a short first flight it is the way on.
+ * The floor a stair leaves free in its rectangle, on both storeys: inside an L or C, and in front of a short flight.
+ * As the undersides beside it, it reaches out to the grid lines the stair's walls stand on; `clear` stops at the walls.
  */
-export function freeFloorUnder(stair: ResolvedRoom): Box | undefined {
+export function freeFloors(stair: ResolvedRoom, clear = false): Box[] {
   const flight = stair.stair!;
-  const free = freeDepth(flight, "HEAD");
-  if (free <= EPSILON || !stair.innerDimensions) return undefined;
+  if (!stair.innerDimensions) return [];
   const frame = stairFrame(stair);
   const alongX = flight.up === "RIGHT" || flight.up === "LEFT";
   const [length, across] = alongX ? stair.innerDimensions : [stair.innerDimensions[1], stair.innerDimensions[0]];
   const [insetA, insetC] = [(frame.length - length) / 2, (frame.across - across) / 2];
-  // As the undersides beside it: out to the grid lines the walls stand on.
-  const p = frame.world(0, across - flight.width + insetC);
-  const q = frame.world(free + insetA, frame.across);
-  return { minX: Math.min(p.x, q.x), maxX: Math.max(p.x, q.x), minY: Math.min(p.y, q.y), maxY: Math.max(p.y, q.y) };
+  const { width } = flight;
+  const [footAt, headAt] = [freeDepth(flight, "FOOT"), freeDepth(flight, "HEAD")];
+  const floors: Array<[number, number, number, number]> = [
+    ...flight.shape === "L" ? [[0, length - width, width, across] as [number, number, number, number]] : flight.shape === "C" ? [[0, length - width, width, across - width] as [number, number, number, number]] : [],
+    ...footAt > EPSILON ? [[0, footAt, 0, width] as [number, number, number, number]] : [],
+    ...headAt > EPSILON ? [[0, headAt, across - width, across] as [number, number, number, number]] : []
+  ];
+  const out = (value: number, size: number, inset: number): number => clear ? value + inset : value <= EPSILON ? 0 : value >= size - EPSILON ? size + 2 * inset : value + inset;
+  return floors.filter(([a0, a1, c0, c1]) => a1 - a0 > EPSILON && c1 - c0 > EPSILON).map(([a0, a1, c0, c1]) => {
+    const p = frame.world(out(a0, length, insetA), out(c0, across, insetC));
+    const q = frame.world(out(a1, length, insetA), out(c1, across, insetC));
+    return { minX: Math.min(p.x, q.x), maxX: Math.max(p.x, q.x), minY: Math.min(p.y, q.y), maxY: Math.max(p.y, q.y) };
+  });
+}
+
+/** The floor a stair leaves free, in words: "inside the L", "in front of its first flight"; undefined when it leaves none. */
+export function describeFreeFloor(stair: ResolvedRoom): string | undefined {
+  const { shape, short } = stair.stair!;
+  const front = short && short.free > EPSILON ? `in front of its ${short.flight.toLowerCase()} flight` : undefined;
+  const inside = shape === "L" || shape === "C" ? `inside the ${shape}` : undefined;
+  return [inside, front].filter((part) => part !== undefined).join(" and ") || undefined;
 }
 
 /** How high a part of a stair's underside is over a point of its box, mm. */
@@ -629,9 +645,42 @@ export function stairBeside(stair: ResolvedRoom, wall: { start: Point; end: Poin
 
 /** Whether an opening reaches a stair's foot or head (stairReaches), also from a space that takes some of its cells. */
 export function openingReaches(stair: ResolvedRoom, opening: { start: Point; end: Point }, end: "FOOT" | "HEAD"): boolean {
+  const flight = stair.stair!;
   const beside = stairBeside(stair, opening, true);
   if (beside === undefined) return stairReaches(stair, { x: (opening.start.x + opening.end.x) / 2, y: (opening.start.y + opening.end.y) / 2 }, end);
-  return beside !== "STEPS" && (end === "FOOT") === (stair.stair!.part === "BOTTOM");
+  if (beside === "STEPS" || (end === "FOOT") !== (flight.part === "BOTTOM")) return false;
+  // In a U the floor in front of the other flight is no way to this one.
+  return beside === "END" || flight.shape !== "U" || freeDepth(flight, end) > 0;
+}
+
+/** How much of a flight's width an opening leaves free at the stair's foot or head (freeAtStairEnd), also from a space that takes some of its cells. */
+export function freeAtEnd(stair: ResolvedRoom, opening: { start: Point; end: Point }, end: "FOOT" | "HEAD"): number {
+  if (stairBeside(stair, opening, true) === undefined) return freeAtStairEnd(stair, opening, end);
+  if (!openingReaches(stair, opening, end)) return 0;
+  const flight = stair.stair!;
+  const parts = stairUnderside(stair).filter(({ part }) => part === "FLIGHT");
+  const { box, toward } = end === "FOOT" ? parts[0]! : parts.at(-1)!;
+  const upright = Math.abs(opening.start.x - opening.end.x) <= EPSILON;
+  const landing = freeDepth(flight, end) + EPSILON >= flight.width;
+  // Along the flight: beside its first or last tread, or onto the floor beside it, which is a landing only in front of it.
+  if (upright === (toward === "TOP" || toward === "BOTTOM")) return landing || stairBeside(stair, opening, true) === "END" ? flight.width : 0;
+  const [from, to] = upright ? [opening.start.y, opening.end.y] : [opening.start.x, opening.end.x];
+  const [low, high] = upright ? [box.minY, box.maxY] : [box.minX, box.maxX];
+  const share = Math.max(0, Math.min(Math.max(from, to), high) - Math.max(Math.min(from, to), low));
+  return landing && flight.shape === "C" ? flight.width : Math.min(flight.width, share);
+}
+
+/**
+ * Whether an opening in a wall inside a stair's rectangle, to a space that takes some of its cells, is a way onto the
+ * stair: at its foot or head, or onto the floor it keeps when that space has another way in. The door of a cupboard on
+ * the floor inside an L is none. True for an opening in any other wall.
+ */
+export function wayOntoStair(plan: { connections: ReadonlyArray<{ rooms: readonly string[] }>; rooms: ReadonlyArray<{ name: string; compound: string }> }, stair: ResolvedRoom, opening: { start: Point; end: Point }, rooms: readonly string[]): boolean {
+  const beside = stairBeside(stair, opening, true);
+  if (beside !== "FLOOR") return beside !== "STEPS";
+  const own = new Set(plan.rooms.filter(({ name, compound }) => rooms.some((room) => room !== stair.name && (room === name || room === compound))).map(({ compound }) => compound));
+  const members = new Set(plan.rooms.filter(({ compound }) => own.has(compound)).map(({ name }) => name));
+  return plan.connections.some((connection) => connection.rooms.some((room) => members.has(room)) && !connection.rooms.includes(stair.name));
 }
 
 /**

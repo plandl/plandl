@@ -139,3 +139,23 @@ export function stepRailings(plan: Pick<ResolvedPlan, "stairs">, opening: Resolv
     return [{ stair, outline: upright ? rectangle(a, from, b, to) : rectangle(from, a, to, b) }];
   });
 }
+
+/**
+ * The railings along a stair's steps beside a void cut in the floor the stair leaves free: no wall stands between the
+ * two, so one runs along the edge of each flight there, as far as the void goes. `well` is the stair on the storey it
+ * rises to.
+ */
+export function voidRailings(plan: Pick<ResolvedPlan, "voids">, well: ResolvedRoom): Point[][] {
+  const holes = (well.given ?? []).filter(({ room }) => plan.voids.some((space) => space.name === room && space.storey === well.storey));
+  return holes.flatMap(({ bounds }) => stairUnderside(well).flatMap(({ part, toward, span, box }) => {
+    if (part !== "FLIGHT" || !toward || !span) return [];
+    const upright = toward === "TOP" || toward === "BOTTOM";
+    const [near, far, holeNear, holeFar] = upright ? [box.minX, box.maxX, bounds.minX, bounds.maxX] : [box.minY, box.maxY, bounds.minY, bounds.maxY];
+    const [low, high] = upright ? [bounds.minY, bounds.maxY] : [bounds.minX, bounds.maxX];
+    const edge = Math.abs(far - holeNear) < SHORTEST_RAILING ? { at: far, into: -1 } : Math.abs(near - holeFar) < SHORTEST_RAILING ? { at: near, into: 1 } : undefined;
+    const [from, to] = [Math.max(low, Math.min(...span)), Math.min(high, Math.max(...span))];
+    if (!edge || to - from < SHORTEST_RAILING) return [];
+    const [a, b] = [edge.at, edge.at + edge.into * RAILING_THICKNESS].sort((p, q) => p - q) as [number, number];
+    return [upright ? rectangle(a, from, b, to) : rectangle(from, a, to, b)];
+  }));
+}
