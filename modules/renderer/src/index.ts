@@ -51,7 +51,7 @@ function shaftSymbol(shaft: ResolvedShaft, frame: Frame): string {
 }
 
 /**
- * A partition: a solid one filled as the inner walls are, a low one in outline, since the plan is cut above it, a glass
+ * A partition: a solid one filled as the inner walls are, or on a terrace as the outer ones, a low one in outline, since the plan is cut above it, a glass
  * one a line as a window's glass is, and a slatted one its slats.
  */
 function partitionSymbol(partition: ResolvedPartition, frame: Frame): string {
@@ -63,7 +63,7 @@ function partitionSymbol(partition: ResolvedPartition, frame: Frame): string {
       const [start, end] = runsOut(partition) ? [middle(a, b), middle(c, d)] : [middle(a, d), middle(b, c)];
       return line(start, end, frame, `stroke="#3182ce" stroke-width="${format(Math.max(24, Math.min(partition.width, partition.depth)))}"`);
     }
-    return polygon(partition.footprint, frame, (partition.height ?? Infinity) <= LOW_PARTITION ? 'fill="white" stroke="#4a5568" stroke-width="16"' : 'fill="#4a5568" stroke="none"');
+    return polygon(partition.footprint, frame, (partition.height ?? Infinity) <= LOW_PARTITION ? 'fill="white" stroke="#4a5568" stroke-width="16"' : `fill="${partition.outside ? "#2d3748" : "#4a5568"}" stroke="none"`);
   };
   return `<g data-partition="${partition.type ?? "SOLID"}">${drawn()}</g>`;
 }

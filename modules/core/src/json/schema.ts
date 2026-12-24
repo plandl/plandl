@@ -2,6 +2,7 @@
 // uses, so check needs no schema library.
 
 import { COMMANDS, PARTITION_NAMES, PLOT_COMMANDS, POTTED_PLANT_NAMES, RAILING_NAMES, commandParameters } from "../parser/parser.js";
+import { RAILING_HEIGHT } from "../heights.js";
 import { didYouMean } from "../names.js";
 import { POTTED_PLANT_TYPES } from "../types.js";
 import { BARE, isObject, NAMED, pointer, type JsonObject } from "./keys.js";
@@ -51,7 +52,7 @@ function partitionName(kind: string, held: readonly string[]): string {
   const rest = named?.includes("GLASS") ? ',"type":"glass"' : named?.includes("SLATS") ? ',"type":"slats"' : named?.includes("HEIGHT") ? ',"height":1100' : "";
   const written = `"partition":{"wall":"top","offset":1000,"depth":900${rest}}`;
   if (held.includes("partition")) return ` A wall that stands inside a room without dividing it is written ${written}.`;
-  return held.includes("bed") || held.includes("room") ? ` A partition stands in a room: write it in the "room:…", as ${written}.${held.includes("room") ? " A wall that divides the floor in two rooms is not written: give each room its lines of the grid." : ""}` : "";
+  return held.includes("bed") || held.includes("room") ? ` A partition stands in a room or on a terrace: write it in the "room:…" or "terrace:…", as ${written}.${held.includes("room") ? " A wall that divides the floor in two rooms is not written: give each room its lines of the grid." : ""}` : "";
 }
 
 // Kinds whose key takes no options. A plot's building does; a file's plan is keyed "^plan:[^:]+$".
@@ -88,11 +89,11 @@ const STEPS_NAMES = new Set(["step", "outside_steps", "entrance_steps", "porch_s
 function edgePartName(kind: string, holder: string, held: readonly string[]): string {
   const inTerrace = held.includes("railing");
   const railing = Object.hasOwn(RAILING_NAMES, kind.toUpperCase()) && !["wall", "open", "closed", "metal", "steel", "brick", "concrete"].includes(kind) ? RAILING_NAMES[kind.toUpperCase()] : ["guard", "guardrail", "guard_rail", "banister", "balustrades"].includes(kind) ? "OPEN" : undefined;
-  // A wall that stands in a room, by any of its names, is a railing on a terrace.
-  const partition = kind === "partition" ? "PARTITION" : Object.hasOwn(PARTITION_NAMES, kind.toUpperCase()) ? PARTITION_NAMES[kind.toUpperCase()] : undefined;
+  // A wall on a terrace, by any of its names, is a partition; a low one along the edge is a railing.
+  const partition = Object.hasOwn(PARTITION_NAMES, kind.toUpperCase()) ? PARTITION_NAMES[kind.toUpperCase()] : undefined;
   if (inTerrace && !railing && partition) {
-    const type = partition.includes("GLASS") ? "glass" : partition.includes("SLATS") ? "slats" : "solid";
-    return ` A partition stands in a room. What stands along a terrace's edge is written "railing":{"type":"${type}"}, with a "wall" for one side of it.`;
+    const type = partition.includes("GLASS") ? "glass" : partition.includes("SLATS") ? "slats" : undefined;
+    return ` A wall on a terrace is written "partition":{"wall":"left","offset":0,"width":2000${type ? `,"type":"${type}"` : ""}} along its edge, or with "depth" out from the house. What stands ${RAILING_HEIGHT / 1000}m high along the edge is a "railing":{"type":"${type ?? "solid"}"}.`;
   }
   if (inTerrace && railing) return ` What stands along a terrace's edge is written "railing":{${railing === "OPEN" ? "" : `"type":"${railing.toLowerCase()}"`}}, with a "wall" for one side of it.`;
   if (STEPS_NAMES.has(kind) && inTerrace) return ' Steps down to the ground are written "steps":{"wall":"bottom"}.';
@@ -124,7 +125,7 @@ export function planSchema(): SchemaNode {
   // Steps and railings stand along a terrace's edge, so only in a terrace.
   const onEdge = Object.fromEntries([...EDGE_PARTS].map((kind) => [keyPattern(kind), ref(`edge-${kind.toLowerCase()}`)]));
   for (const kind of EDGE_PARTS) definitions[`edge-${kind.toLowerCase()}`] = objectFor(kind, false, {}, [], { wall: { enum: ["top", "bottom", "left", "right"] } });
-  // A partition stands in a room, and nowhere else.
+  // A partition stands in a room or on a terrace, and nowhere else.
   const { [keyPattern("PARTITION")]: partition, ...onOtherWall } = onWall;
   // Plants grow in a garden terrace, so only in a space.
   const named = inSpaces.filter((kind) => !PLANTS.has(kind) && kind !== "PARTITION");
@@ -135,7 +136,7 @@ export function planSchema(): SchemaNode {
   }
   const parts: Record<string, SchemaNode> = {};
   for (const kind of ["ROOM", "TERRACE", "STAIR", "VOID"]) {
-    definitions[kind.toLowerCase()] = objectFor(kind, false, kind === "ROOM" ? { ...onOtherWall, [keyPattern("PARTITION")]: partition! } : kind === "TERRACE" ? { ...onOtherWall, ...onEdge } : onOtherWall);
+    definitions[kind.toLowerCase()] = objectFor(kind, false, kind === "ROOM" ? { ...onOtherWall, [keyPattern("PARTITION")]: partition! } : kind === "TERRACE" ? { ...onOtherWall, [keyPattern("PARTITION")]: partition!, ...onEdge } : onOtherWall);
     parts[keyPattern(kind)] = ref(kind.toLowerCase());
   }
   for (const kind of ["DOOR", "OPENING", "COLUMN", "ROOF", "BEARING", "GRIDLINE", "GROUP"]) {

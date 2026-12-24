@@ -1,5 +1,7 @@
 import {
+  partitionBox,
   partitionSlats,
+  OUTSIDE_WALL_HEIGHT,
   givenUp,
   lowCeilings,
   lowestOver,
@@ -75,7 +77,7 @@ import {
   VANITY_DESK,
   vanityMirror
 } from "@plandl/core/internal";
-import type { FurnitureType, LowCeiling, Point, ResolvedColumn, ResolvedFurniture, ResolvedOpening, ResolvedPlan, ResolvedRailing, ResolvedRoom, ResolvedShaft, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core/internal";
+import type { FurnitureType, LowCeiling, Point, ResolvedColumn, ResolvedFurniture, ResolvedOpening, ResolvedPartition, ResolvedPlan, ResolvedRailing, ResolvedRoom, ResolvedShaft, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core/internal";
 import { headlightPools } from "./car.js";
 import { chairsOf, furnitureParts, LocalFrame, mirrorGlass, PLANT_HEADROOM, vanityGlass, vanityMirrorParts } from "./furniture.js";
 import { anticlockwise, area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
@@ -506,6 +508,38 @@ function roofOver(part: ResolvedPlan, shapes: readonly TerraceRoofShape[], store
   const regions = over.map((shape) => shape.type === "FLAT" ? undefined : terraceRegion(shape)).filter((region) => region !== undefined);
   const heights = regions.flatMap((region) => [column.centre, ...column.outline].map((point) => undersideAt(region.surfaces, point)).filter((z) => z !== undefined));
   return { low: heights.length > 0 ? round(Math.min(...heights)) : Math.min(...over.map((shape) => shape.eaves)), regions };
+}
+
+/**
+ * A partition on a terrace, in the parts that have different things over them: the storey above or the house's own roof
+ * (`low` undefined: up to the ceiling), the terrace's roof (its lowest underside there, and its slopes), or the sky (no
+ * `regions`).
+ */
+function overTerrace(partition: ResolvedPartition, part: ResolvedPlan, above: ResolvedPlan | undefined, shapes: readonly TerraceRoofShape[], reach: number): Array<{ footprint: Point[]; low?: number; regions?: RoofRegion[] }> {
+  const root = part.terraces.find((terrace) => terrace.name === partition.room)?.compound;
+  const upstairs = above ? allSpaces(above).filter((space) => space.type !== "VOID")
+    .map(({ bounds }) => rectangle(bounds.minX - reach, bounds.minY - reach, bounds.maxX + reach, bounds.maxY + reach)) : [];
+  const roof = part.terraces.find((terrace) => terrace.name === root)?.roof;
+  // The posts and columns it stands between or runs into are drawn by themselves.
+  let whole = [anticlockwise(partition.footprint)];
+  for (const post of [...(roof?.posts ?? []), ...(part.columns ?? []).map((column) => column.outline)]) whole = whole.flatMap((piece) => subtractConvex(piece, anticlockwise(post))).filter((piece) => area(piece) > 100);
+  let open = whole;
+  const covered: Point[][] = [];
+  for (const space of upstairs) {
+    covered.push(...open.map((piece) => clipConvex(piece, space)).filter((piece) => area(piece) > 100));
+    open = open.flatMap((piece) => subtractConvex(piece, space)).filter((piece) => area(piece) > 100);
+  }
+  const own = shapes.filter((shape) => shape.terrace.name === root);
+  if (roof?.joined || (open.length === 0 && covered.length > 0)) return whole.map((footprint) => ({ footprint, regions: [] }));
+  const under = own.map((shape) => shape.type === "FLAT" ? undefined : terraceRegion(shape)).filter((region) => region !== undefined);
+  return [
+    ...covered.map((footprint) => ({ footprint, regions: [] })),
+    ...open.map((footprint) => {
+      if (own.length === 0) return { footprint };
+      const heights = under.flatMap((region) => footprint.map((point) => undersideAt(region.surfaces, point)).filter((z) => z !== undefined));
+      return { footprint, low: heights.length > 0 ? round(Math.min(...heights)) : Math.min(...own.map((shape) => shape.eaves)), regions: under };
+    })
+  ];
 }
 
 /** The triangles of a roof's underside, each three points with their heights. */
@@ -2055,7 +2089,7 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       const lowest = lowestOver(ceilings, rectangle(centre.x - 50, centre.y - 50, centre.x + 50, centre.y + 50));
       const column = part.columns?.find(({ centre: at, width, depth }) => Math.abs(at.x - centre.x) < width / 2 + LAMP_CLEAR && Math.abs(at.y - centre.y) < depth / 2 + LAMP_CLEAR);
       if (column) centre.x = column.centre.x + column.width / 2 + LAMP_CLEAR;
-      for (const { footprint } of part.partitions ?? []) {
+      for (const { footprint } of (part.partitions ?? []).filter((partition) => !partition.outside)) {
         const [xs, ys] = [footprint.map(({ x }) => x), footprint.map(({ y }) => y)];
         const [x0, x1, y0, y1] = [Math.min(...xs) - LAMP_CLEAR, Math.max(...xs) + LAMP_CLEAR, Math.min(...ys) - LAMP_CLEAR, Math.max(...ys) + LAMP_CLEAR];
         if (centre.x <= x0 || centre.x >= x1 || centre.y <= y0 || centre.y >= y1) continue;
@@ -2178,8 +2212,28 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
     }
 
     // Partitions: walls inside a room, floor to ceiling or as high as they are written. Glass is seen through, and light
-    // comes between slats and over a low wall.
+    // comes between slats and over a low wall. On a terrace each part reaches what is over it.
     for (const partition of part.partitions ?? []) {
+      if (partition.outside) {
+        const over = storeys[index + 1]?.part;
+        overTerrace(partition, part, over, coverShapes.filter((shape) => shape.storey === index), plan.defaults.outerThickness - inset).forEach(({ footprint, regions, low: under }, piece) => {
+          const written = L + (partition.height ?? Infinity);
+          const low = Math.min(under ?? top, written, regions === undefined ? L + (partition.height ?? OUTSIDE_WALL_HEIGHT) : Infinity);
+          const place = { id: `partition@${partition.location.line}:outside:${piece}`, kind: "post" as const, storey: index, footprint, bottom: L, top: low };
+          const slats = partition.type === "SLATS" ? partitionSlats(partition).map((slat) => clipConvex(anticlockwise(slat), anticlockwise(footprint))).filter((slat) => area(slat) > 1) : [];
+          const sides: Material = partition.type === "GLASS" ? "glass" : partition.type === "SLATS" ? "wood" : "outer-wall";
+          if (partition.type === "GLASS") add({ ...place, material: "glass" });
+          else if (partition.type === "SLATS") add({ ...place, material: "wood", parts: slats.map((slat) => ({ material: "wood", footprint: slat, bottom: L, top: low })) });
+          else add({ ...place, material: low < top - 1 ? "outer-wall" : "wall-top", sides });
+          // Under a sloping roof its head is cut to the slope, as a column's is.
+          if (!regions?.length || written <= low) return;
+          const heads = (partition.type === "SLATS" ? slats : [footprint]).map((shape) => columnHead(shape, low, regions));
+          const high = Math.max(low, ...heads.flatMap(({ top: points }) => points.filter((_, n) => n % 3 === 2)));
+          if (high - low < 1) return;
+          add({ id: `partition@${partition.location.line}:outside:${piece}:head`, kind: "post", material: sides, storey: index, footprint, bottom: low, top: high, surfaces: heads.flatMap((head) => [{ material: sides, positions: head.sides }, { material: sides, positions: head.top }]) });
+        });
+        continue;
+      }
       const under = Math.min(top, L + (lowestOver(ceilings, partition.footprint)?.height ?? Infinity));
       const high = Math.min(under, L + (partition.height ?? Infinity));
       const place = { id: `partition@${partition.location.line}`, kind: "post" as const, storey: index, footprint: partition.footprint, bottom: L, top: high };
@@ -2399,7 +2453,12 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
           const into = alongX ? Math.sign(edge.end.x - edge.start.x) : -Math.sign(edge.end.y - edge.start.y);
           const near = fixed + into * 5;
           const far = fixed + into * 45;
-          spans.forEach(([from, to], k) => {
+          // A wall as high as the guard stands in its place.
+          const walls = (part.partitions ?? []).filter((wall) => wall.outside && (wall.height ?? Infinity) >= RAILING_HEIGHT).map(partitionBox)
+            .filter((box) => { const [a, b] = alongX ? [box.minY, box.maxY] : [box.minX, box.maxX]; return a < Math.max(near, far) && b > Math.min(near, far); })
+            .map((box): [number, number] => alongX ? [box.minX, box.maxX] : [box.minY, box.maxY]);
+          const guarded = walls.reduce<Array<[number, number]>>((open, [from, to]) => open.flatMap(([a, b]): Array<[number, number]> => (to <= a || from >= b ? [[a, b]] : [[a, from], [to, b]])).filter(([a, b]) => b - a > EPSILON), spans);
+          guarded.forEach(([from, to], k) => {
             const footprint = alongX ? rectangle(from, Math.min(near, far), to, Math.max(near, far)) : rectangle(Math.min(near, far), from, Math.max(near, far), to);
             add({ id: `railing:${storey.name ?? ""}:${terrace.name}:${edgeIndex}${k > 0 ? `~${k}` : ""}`, kind: "railing", material: "railing", storey: index, footprint, bottom: L, top: L + RAILING_HEIGHT });
           });

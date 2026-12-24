@@ -152,7 +152,8 @@ test("a part that does not fit, a second railing on one stretch, and half an off
   assert.match(say({ parapet: {} })[0], /"railing":\{"type":"solid"\}/);
   assert.match(say({ glass: {} })[0], /"railing":\{"type":"glass"\}/);
   assert.match(say({ half_wall: {} })[0], /"railing":\{"type":"solid"\}/);
-  assert.match(say({ partition: { wall: "left", offset: 0, depth: 900 } })[0], /stands in a room.*"railing":\{"type":"solid"\}/);
+  assert.match(say({ glass_wall: {} })[0], /"partition":\{"wall":"left","offset":0,"width":2000,"type":"glass"\}/);
+  assert.match(say({ wall: {} })[0], /"partition":.*"railing":\{"type":"solid"\}/);
   assert.match(say({ railing: { type: "bars" } })[0], /open, solid/);
   const room = house({});
   room["plan:House"]["room:Hall"].railing = {};
@@ -244,4 +245,100 @@ test("outside steps stay on the plot, off its trees and clear of garden furnitur
 test("the steps of a building are no garden", () => {
   const area = (terrace) => valid(lot({ at: [6000, 6000] }, terrace, { "path:Walk": undefined, "gate:Gate": { edge: 1, offset: 1000 } })).plot.gardenArea;
   assert.equal(Math.round(area({}) - area({ steps: { wall: "bottom" } })), 7700 * 600);
+});
+
+const walls = (plan) => plan.partitions.map(({ footprint }) => box(footprint).join(" "));
+/** The low left corners of the posts a terrace's roof stands on. */
+const posts = (plan) => plan.terraces.flatMap(({ roof }) => roof?.posts ?? []).map((post) => box(post).slice(0, 2).join(" ")).sort();
+const SIDE = { wall: "left", offset: 0, width: 2500 };
+const covered = { "roof:Deck": { over: "Deck" } };
+
+test("a partition on a terrace is a wall outside, 200mm thick, from the edge of the ground", () => {
+  assert.deepEqual(walls(valid(house({ partition: SIDE }))), ["-350 -350 -150 2150"]);
+  assert.deepEqual(walls(valid(house({ partition: { wall: "top", offset: 2000, depth: 1500 } }))), ["1650 650 1850 2150"]);
+  assert.deepEqual(walls(valid(house({ partition: { wall: "top", offset: 2000, padding: 700, width: 1500 } }))), ["1650 1250 3150 1450"]);
+  assert.deepEqual(walls(valid(house({ partition: { ...SIDE, type: "glass" } }))), ["-350 -350 -340 2150"]);
+  assert.deepEqual(walls(valid(house({ partition: { ...SIDE, depth: 300 } }))), ["-350 -350 -50 2150"]);
+  // As thick as thick inner walls are.
+  assert.deepEqual(walls(valid(house({ partition: SIDE }, { default: { inner_thickness: 250 } }))).map((wall) => wall.split(" ").slice(0, 1).concat(wall.split(" ")[2])), [["-275", "-25"]]);
+  const flat = errors(resolve(house({ partition: { wall: "top", offset: 2000, width: 1500 } })));
+  assert.match(flat[0], /^INVALID_PARAMETER .*lies flat against it\. Write "depth":1500 instead of "width"/);
+});
+
+test("it crosses the joint of merged terraces, and stands along the edge between two", () => {
+  const merged = house(undefined, { "terrace:A": { x: [0, 1], y: [0, 1], merge: ["B"], partition: { wall: "bottom", offset: 2000, width: 2500 } }, "terrace:B": { x: [1, 2], y: [0, 1] } });
+  const plan = resolve(merged);
+  assert.deepEqual(errors(plan), []);
+  assert.deepEqual(walls(plan), ["1650 -350 4150 -150"]);
+  const two = resolve(house(undefined, { "terrace:A": { x: [0, 1], y: [0, 1], partition: { wall: "right", offset: 0, width: 2500 } }, "terrace:B": { x: [1, 2], y: [0, 1] } }));
+  assert.deepEqual(errors(two), []);
+  assert.deepEqual(walls(two), ["2800 -350 3000 2150"]);
+});
+
+test("a solid one up to the roof carries it in place of posts, and glass, slats or a low one does not", () => {
+  const bare = posts(valid(house({}, covered)));
+  assert.deepEqual(bare, ["-350 -350", "3440 -350", "7230 -350"]);
+  // Along the left side: no post at that corner, and the one between is halfway from the wall's end.
+  assert.deepEqual(posts(valid(house({ partition: SIDE }, covered))), ["3540 -350", "7230 -350"]);
+  for (const more of [{ type: "glass" }, { type: "slats" }, { height: 1500 }]) assert.deepEqual(posts(valid(house({ partition: { ...SIDE, ...more } }, covered))), bare);
+  // One that ends at the front carries it there; one that stops short does not.
+  assert.deepEqual(posts(valid(house({ partition: { wall: "bottom", offset: 3800, depth: 1000 } }, covered))), ["-350 -350", "7230 -350"]);
+  assert.deepEqual(posts(valid(house({ partition: { wall: "bottom", offset: 3800, padding: 500, depth: 1000 } }, covered))), bare);
+  // No span is longer than without it.
+  const front = valid(house({ partition: { wall: "bottom", offset: 0, width: 7700 } }, covered));
+  assert.deepEqual(posts(front), []);
+});
+
+test("a railing and steps along a side leave a wall out, and steps placed where one stands are blocked", () => {
+  const wall = { wall: "bottom", offset: 2000, width: 1500 };
+  const railed = valid(house({ partition: wall, railing: { wall: "bottom" } }));
+  assert.deepEqual(railings(railed), ["OPEN BOTTOM -350 -350 1650 -310", "OPEN BOTTOM 3150 -350 7350 -310"]);
+  assert.equal(railings(valid(house({ partition: { ...wall, height: 500 }, railing: { wall: "bottom" } }))).length, 1);
+  const whole = valid(house({ partition: wall, steps: { wall: "bottom" } }));
+  assert.deepEqual(whole.steps.map(({ outline }) => box(outline).filter((_, k) => k % 2 === 0).join(" ")).sort(), ["-350 1650", "3150 7350"]);
+  assert.deepEqual(found(whole, "STEPS_BLOCKED"), []);
+  const across = found(valid(house({ partition: wall, steps: { wall: "bottom", offset: 1000, width: 2000 } })), "STEPS_BLOCKED");
+  assert.match(across[0], /stands along the edge the "steps" on Deck(_BOTTOM|\.bottom) go down from, across 1000 mm of their 2000 mm\. Keep the steps beside it, 1000 mm wide at most/);
+});
+
+test("walls and railings all round close a ground terrace", () => {
+  const right = { wall: "right", offset: 0, width: 2500 };
+  const closed = (front) => found(valid(house({ "partition:1": SIDE, "partition:2": right, ...front })), "NO_ENTRANCE");
+  assert.match(closed({ "partition:3": { wall: "bottom", offset: 0, width: 7700 } })[0], /a wall closes it in on every side.*Leave a way out past the walls/);
+  assert.match(closed({ railing: {} })[0], /a railing closes it in/);
+  assert.deepEqual(closed({ "partition:3": { wall: "bottom", offset: 0, width: 6700 } }), []);
+  assert.deepEqual(closed({ railing: {}, steps: { wall: "bottom", offset: 1000, width: 1500 } }), []);
+});
+
+test("a wall before a window, a door or its swing is reported, and the offsets it gives are clear", () => {
+  const WINDOW = { "window:2": { wall: "bottom", offset: 4800, width: 1500 } };
+  const plan = (partition, door = {}) => {
+    const source = house({ partition });
+    Object.assign(source["plan:House"]["room:Hall"], WINDOW);
+    Object.assign(source["plan:House"]["door:Hall-Deck"], door);
+    return found(valid(source), "CLEARANCE_BLOCKED");
+  };
+  const [message, ...rest] = plan({ wall: "top", offset: 5800, depth: 1500 });
+  assert.deepEqual(rest, []);
+  assert.match(message, /stands in front of the window in Hall.*, outside it.*Keep 600 mm free/);
+  const offsets = [...message.matchAll(/"offset":(\d+)/g)].map((match) => Number(match[1]));
+  assert.equal(offsets.length, 2);
+  for (const offset of offsets) assert.deepEqual(plan({ wall: "top", offset, depth: 1500 }), []);
+  assert.deepEqual(plan({ wall: "top", offset: 5800, depth: 1500, height: 1200 }), []);
+  assert.deepEqual(plan({ wall: "top", offset: 5000, padding: 600, width: 1500 }), []);
+  assert.equal(plan({ wall: "top", offset: 5000, padding: 500, width: 1500 }).length, 1);
+  assert.match(plan({ wall: "top", offset: 3300, padding: 300, width: 1500 })[0], /in front of the door between (Hall and Deck|Deck and Hall)/);
+  assert.match(plan({ wall: "top", offset: 4400, padding: 100, depth: 1500 }, { opening: "outward" })[0] ?? "", /swings open|in front of the door/);
+});
+
+test("a wall on a terrace goes with its option, and turns with the plan", () => {
+  const plan = valid(house({ "partition:1:Wind:Wall": SIDE, "railing:1:Wind:Rail": { wall: "left" } }));
+  assert.equal(plan.partitions.length, 1);
+  assert.equal(plan.railings, undefined);
+  const turned = valid(orientPlan(formatPlan(house({ partition: SIDE }, covered)), 1));
+  assert.equal(posts(turned).length, 2);
+  const [x1, y1, x2, y2] = box(turned.partitions[0].footprint);
+  assert.deepEqual([x2 - x1, y2 - y1], [2500, 200]);
+  const inferred = JSON.parse(inferPlan(formatPlan(house({ partition: SIDE }))).source)["plan:House"]["terrace:Deck"].partition;
+  assert.deepEqual(inferred, { ...SIDE, inferred: { depth: 200 } });
 });

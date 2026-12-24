@@ -1,12 +1,19 @@
-import type { PartitionType, Point, ResolvedOpening, ResolvedPartition } from "./types.js";
+import type { PartitionType, Point, ResolvedOpening, ResolvedPartition, WallSide } from "./types.js";
 
 // PARTITION: a wall that stands inside a room without dividing it: the end of a wardrobe, the glass between a shower
-// and a toilet, a screen, a low wall. It takes no grid line, and the room stays one room with one area.
+// and a toilet, a screen, a low wall. It takes no grid line, and the room stays one room with one area. On a terrace it
+// is a wall outside: along an edge, out from the house, or standing free.
 
 /** PARTITION TYPE=GLASS without its thickness, mm: the toughened glass of a shower screen (8-10mm). */
 export const GLASS_PARTITION = 10;
 /** PARTITION TYPE=SLATS without its thickness, mm: upright battens, usually 40x40mm. */
 export const SLATS_PARTITION = 40;
+/**
+ * A solid PARTITION on a terrace without its thickness, mm. A wall that stands outside by itself is a brick or a block
+ * thick: thicker than an inner wall, and without the insulation of an outer one.
+ */
+export const OUTSIDE_PARTITION = 200;
+export const OUTSIDE_PARTITION_SOURCE = "a garden wall half a brick (100mm) thick may stand only 525mm high without piers in the mildest wind zone, one a brick (215mm) thick 1450mm (UK government, Your garden walls: better to be safe); a wall or fence up to 2m high needs no planning permission in England, away from a road (GPDO 2015, Schedule 2, Part 2, Class A)";
 /** The gap between the slats of a TYPE=SLATS partition, mm: about as wide as a slat. */
 export const SLAT_GAP = 40;
 /** A partition no higher than this is a low one, mm: it may stand before a window, as a worktop does. */
@@ -18,8 +25,25 @@ export const PARTITION_WAY = 600;
 export const PARTITION_SOURCE = "shower screens are 8-10mm toughened glass, 2000mm high; slatted screens are usually 40x40mm battens; one person walks through 600mm (Neufert)";
 
 /** How thick a partition is when its line gives only the length it runs, mm. */
-export function partitionThickness(type: PartitionType | undefined, inner: number): number {
-  return type === "GLASS" ? GLASS_PARTITION : type === "SLATS" ? SLATS_PARTITION : inner;
+export function partitionThickness(type: PartitionType | undefined, inner: number, outside = false): number {
+  return type === "GLASS" ? GLASS_PARTITION : type === "SLATS" ? SLATS_PARTITION : outside ? Math.max(OUTSIDE_PARTITION, inner) : inner;
+}
+
+/** Whether a partition on a terrace carries the terrace's roof where it stands under the roof's edge: solid, and as high as the roof. */
+export function carriesRoof(partition: Pick<ResolvedPartition, "type" | "height" | "outside">): boolean {
+  return partition.outside === true && partition.type === undefined && partition.height === undefined;
+}
+
+/** The box round a partition: they are all square to the grid. */
+export function partitionBox(partition: Pick<ResolvedPartition, "footprint">): { minX: number; maxX: number; minY: number; maxY: number } {
+  const [xs, ys] = [partition.footprint.map(({ x }) => x), partition.footprint.map(({ y }) => y)];
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+}
+
+/** Whether a partition runs the way a terrace's side does, rather than out from it. */
+export function runsWith(partition: Pick<ResolvedPartition, "footprint">, side: WallSide): boolean {
+  const { minX, maxX, minY, maxY } = partitionBox(partition);
+  return side === "TOP" || side === "BOTTOM" ? maxX - minX > maxY - minY : maxY - minY > maxX - minX;
 }
 
 /** Whether a partition's length runs out from its wall, rather than along it. */

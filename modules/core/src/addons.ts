@@ -57,11 +57,13 @@ import {
   WALKWAY_MIN_WIDTH,
   WELL_MARGIN,
   WELL_MAX_DEPTH,
-  WELL_PROJECTION
+  WELL_PROJECTION,
+  WINDOW_CLEARANCE
 } from "./defaults.js";
-import { BASEMENT_WINDOW_SILL, PLANTER_BOX_HEIGHT, POTTED_PLANT_FORMS, RAILING_HEIGHT, SCREEN_HEIGHT, SLAB_THICKNESS, TABLE_FLOWERS_HEIGHT, TREE_FORMS } from "./heights.js";
+import { BASEMENT_WINDOW_SILL, OUTSIDE_WALL_HEIGHT, PLANTER_BOX_HEIGHT, POTTED_PLANT_FORMS, RAILING_HEIGHT, SCREEN_HEIGHT, SLAB_THICKNESS, TABLE_FLOWERS_HEIGHT, TREE_FORMS } from "./heights.js";
+import { LOW_PARTITION, OUTSIDE_PARTITION, OUTSIDE_PARTITION_SOURCE } from "./partition.js";
 import { RAMP_MIN_HEIGHT, rampLength } from "./ramps.js";
-import { BEYOND_TYPES, BUSH_TYPES, FENCE_TYPES, POTTED_PLANT_TYPES, RAILING_TYPES, TREE_TYPES, type DOOR_TYPES, type FurnitureType, type RoomType } from "./types.js";
+import { BEYOND_TYPES, BUSH_TYPES, FENCE_TYPES, PARTITION_TYPES, POTTED_PLANT_TYPES, RAILING_TYPES, TREE_TYPES, type DOOR_TYPES, type FurnitureType, type RoomType } from "./types.js";
 
 // PlanDL's add-ons: the features an ordinary home does without, kept out of the main specification (spec.txt and
 // guide.txt) and published as a specification of their own, addons.txt. The compiler reads them like any other object.
@@ -206,7 +208,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
 - Either roof covers the terrace's ground (see WALLS) and stands on ${CARPORT_POST}mm posts along its open edges, as a carport's: one at
   each end of an open edge, except where a wall of the house meets it and carries the roof, and more between them so no
   span is over ${TERRACE_POST_SPACING / 1000}m. Your own columns replace them: an open edge with a column on its grid line rests on its
-  columns, however far apart, and gets a post only at an end with neither a column nor a wall. A corner of the
+  columns, however far apart, and gets a post only at an end with neither a column nor a wall. A solid "partition"
+  along the edge or ending at it carries the roof too (OUTSIDE STEPS, RAILINGS AND WALLS). A corner of the
   pavilion on a column, and no post:
     "bearing":{"y":[0]},
     "column":{"x":4,"y":0}
@@ -223,10 +226,11 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   },
 
   terraceEdges: {
-    heading: "OUTSIDE STEPS AND RAILINGS",
+    heading: "OUTSIDE STEPS, RAILINGS AND WALLS",
     lines: [
       `"steps:<n>":{"wall":side,"offset"?:length,"width"?:length,"treads"?:1-${MAX_OUTSIDE_TREADS}}   in a terrace`,
       `"railing:<n>":{"wall"?:side,"offset"?:length,"width"?:length,"type"?:"${choices(RAILING_TYPES)}"}   in a terrace`,
+      `"partition:<n>":{"wall":side,"offset":length,"padding"?:length,"width"|"depth":length,"type"?:"${choices(PARTITION_TYPES)}","height"?:length}   in a terrace`,
       `"steps":treads|true   on a door or opening to "outside"`
     ],
     text: `- What stands along the edge of a terrace, porch or balcony: "steps" down to the ground and "railing", each on one side
@@ -259,10 +263,30 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     "terrace:Balcony":{"x":[0,1],"y":[0,1],"railing":{"type":"solid"}}
 - Nobody walks through a railing: a ground terrace with one along every open side, and no steps or gap in it, is closed
   like a courtyard, and a door to it is no way in (NO_ENTRANCE).
+- A wall outside is a "partition" in its terrace, placed as one in a room is (PARTITIONS), from the edge of the
+  terrace's ground: "width" long along an open edge, the closed side of a porch, or "depth" long out from the house or
+  from an edge; with "padding" it stands free. Against the house it takes "depth", or a "padding".
+    "terrace:Porch":{"x":[0,2],"y":[0,1],
+      "partition:1":{"wall":"left","offset":0,"width":2500},
+      "partition:2":{"wall":"top","offset":4200,"depth":1500},
+      "partition:3":{"wall":"right","offset":0,"width":2500,"type":"slats"}}
+  A solid one is ${OUTSIDE_PARTITION}mm thick, or the "inner_thickness" where that is more; "glass" and "slats" are as in a room. Without
+  "height" it reaches the roof or the storey over it, and is ${OUTSIDE_WALL_HEIGHT / 1000}m high where the terrace is open to the sky. For what stands
+  ${RAILING_HEIGHT / 1000}m high along an edge write a "railing".
+- A solid one without "height" carries the terrace's roof where it stands along an open edge or ends at one: no post
+  stands there, and the spans between posts begin at its ends. One of glass or slats, or with a "height", carries
+  nothing and stands between the posts. None carries a storey or a balcony: write a "column" for that, which may stand
+  in the wall.
+- A railing leaves out a wall at least ${RAILING_HEIGHT / 1000}m high, and steps along a whole side leave out one along that edge; steps with an
+  "offset" and "width" that go down where one stands are STEPS_BLOCKED. A ground terrace closed all round by walls and
+  railings is closed like a courtyard. A wall keeps out of the clear floor of doors and furniture as in a room, and
+  ${WINDOW_CLEARANCE}mm clear of a window outside it unless it is at most ${LOW_PARTITION}mm high and the window not "tall" (CLEARANCE_BLOCKED). It
+  may run right across a terrace, and along the edge between two.
 - On a plot, the path to a building ends at the foot of the steps of its front door, or of that door's terrace. The
   steps stay inside the fence and clear of the other buildings, trees and garden furniture.
 - In 3D a house alone stands ${SLAB_THICKNESS}mm above its land, so ${OUTSIDE_TREADS} treads make ${OUTSIDE_TREADS + 1} rises of ${Math.round(SLAB_THICKNESS / (OUTSIDE_TREADS + 1))}mm. On a plot, a building with outside
-  steps is raised as much above the lawn; the others are level with it.`
+  steps is raised as much above the lawn; the others are level with it.`,
+    sources: [`Walls on a terrace: ${OUTSIDE_PARTITION_SOURCE}`]
   },
 
   fireplaces: {

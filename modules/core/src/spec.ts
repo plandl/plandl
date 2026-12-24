@@ -1096,7 +1096,7 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [LANGUAGE.half]),
   section("storeys-stairs", "Storeys and stairs", "storeys, stairs, voids; as an add-on, basements",
     [LANGUAGE.storeys], [GUIDE.stairs], ["basements"]),
-  section("roofs", "Roofs, covered terraces, outside steps and railings", "roof types, pitch, gables; a terrace's roof, outside steps, railings",
+  section("roofs", "Roofs, covered terraces, outside steps, railings and walls", "roof types, pitch, gables; a terrace's roof, outside steps, railings, walls",
     [], [], ["roofs", "coveredTerraces", "terraceEdges"]),
   section("carports-garages-saunas-pools", "Garages and saunas", "saunas; as an add-on, garages and cars (carports and pools: sites)",
     [LANGUAGE.saunas], [GUIDE.saunas], ["cars"]),
