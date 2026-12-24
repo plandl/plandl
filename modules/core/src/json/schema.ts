@@ -1,7 +1,7 @@
 // The JSON Schema of a plan, from the parameters the compiler takes, and a validator for the part of JSON Schema it
 // uses, so check needs no schema library.
 
-import { COMMANDS, PLOT_COMMANDS, POTTED_PLANT_NAMES, commandParameters } from "../parser/parser.js";
+import { COMMANDS, PARTITION_NAMES, PLOT_COMMANDS, POTTED_PLANT_NAMES, commandParameters } from "../parser/parser.js";
 import { didYouMean } from "../names.js";
 import { POTTED_PLANT_TYPES } from "../types.js";
 import { BARE, isObject, NAMED, pointer, type JsonObject } from "./keys.js";
@@ -42,6 +42,16 @@ function plantName(kind: string, holder: string, fields: readonly string[], held
   if (PLANTER_NAMES.has(kind)) return ' A long box of plants is written "planter":{"wall":"left","offset":100,"width":900,"depth":300}.';
   const type = Object.hasOwn(POTTED_PLANT_NAMES, kind.toUpperCase()) ? POTTED_PLANT_NAMES[kind.toUpperCase()]!.toLowerCase() : undefined;
   return type ? ` A potted plant such as ${/^[aeiou]/.test(kind) ? "an" : "a"} ${kind.replaceAll("_", " ")} is written ${potted(type)}.` : "";
+}
+
+/** How a wall inside a room is written, by what people call it, and where it may not stand. */
+function partitionName(kind: string, held: readonly string[]): string {
+  const named = Object.hasOwn(PARTITION_NAMES, kind.toUpperCase()) ? PARTITION_NAMES[kind.toUpperCase()] : undefined;
+  if (named === undefined && kind !== "partition") return "";
+  const rest = named?.includes("GLASS") ? ',"type":"glass"' : named?.includes("SLATS") ? ',"type":"slats"' : named?.includes("HEIGHT") ? ',"height":1100' : "";
+  const written = `"partition":{"wall":"top","offset":1000,"depth":900${rest}}`;
+  if (held.includes("partition")) return ` A wall that stands inside a room without dividing it is written ${written}.`;
+  return held.includes("bed") || held.includes("room") ? ` A partition stands in a room: write it in the "room:…", as ${written}.${held.includes("room") ? " A wall that divides the floor in two rooms is not written: give each room its lines of the grid." : ""}` : "";
 }
 
 // Kinds whose key takes no options. A plot's building does; a file's plan is keyed "^plan:[^:]+$".
@@ -89,8 +99,10 @@ export function planSchema(): SchemaNode {
   const furniture = COMMANDS.filter((command) => commandParameters(command)?.explicit.includes("WALL") && command !== "POOL");
   // In a space, its wall is a side; elsewhere (on a stair's wall on the storey it rises to) a wall by its space's name.
   const onWall = Object.fromEntries(furniture.map((kind) => [keyPattern(kind), ref(`wall-${kind.toLowerCase()}`)]));
+  // A partition stands in a room, and nowhere else.
+  const { [keyPattern("PARTITION")]: partition, ...onOtherWall } = onWall;
   // Plants grow in a garden terrace, so only in a space.
-  const named = furniture.filter((kind) => !PLANTS.has(kind));
+  const named = furniture.filter((kind) => !PLANTS.has(kind) && kind !== "PARTITION");
   const onNamedWall = Object.fromEntries(named.map((kind) => [keyPattern(kind), ref(`named-wall-${kind.toLowerCase()}`)]));
   for (const kind of furniture) {
     definitions[`wall-${kind.toLowerCase()}`] = objectFor(kind, false, {}, ["BETWEEN", "SIDE"], { wall: { enum: ["top", "bottom", "left", "right", "diagonal"] } });
@@ -98,7 +110,7 @@ export function planSchema(): SchemaNode {
   }
   const parts: Record<string, SchemaNode> = {};
   for (const kind of ["ROOM", "TERRACE", "STAIR", "VOID"]) {
-    definitions[kind.toLowerCase()] = objectFor(kind, false, onWall);
+    definitions[kind.toLowerCase()] = objectFor(kind, false, kind === "ROOM" ? { ...onOtherWall, [keyPattern("PARTITION")]: partition! } : onOtherWall);
     parts[keyPattern(kind)] = ref(kind.toLowerCase());
   }
   for (const kind of ["DOOR", "OPENING", "COLUMN", "ROOF", "BEARING", "GRIDLINE", "GROUP"]) {
@@ -181,7 +193,7 @@ export function validatePlan(json: unknown, root: SchemaNode = planSchema()): Ar
           : key === "north" ? ' North is the land\'s: write it on the plot, "plot:Lot":{"north":30}. A plan has none of its own; it turns with the building built to it.' : "";
         const takes = [fields.join(", "), held.length > 0 ? `the kinds ${held.map((one) => one.kind).join(", ")}` : ""].filter(Boolean).join(", and ");
         const place = (PLOT_COMMANDS as readonly string[]).includes(kind.toUpperCase()) && at.startsWith("/plan:") ? kind === "plot" ? ' A plot stands at the top of the file, beside the plan, and the plan is built on it with a "building:…".' : ' It belongs on the plot, a "plot:Lot" at the top of the file beside the plan.' : "";
-        errors.push({ pointer: here, message: `${key} is not allowed here.${named || bedroomName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || plantName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || gardenPlantName(key, at, held.map((one) => one.kind)) || place || didYouMean(kind, [...fields, ...held.map((one) => one.kind)])} ${at || "The file"} takes ${takes}.` });
+        errors.push({ pointer: here, message: `${key} is not allowed here.${named || partitionName(kind, held.map((one) => one.kind)) || bedroomName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || plantName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || gardenPlantName(key, at, held.map((one) => one.kind)) || place || didYouMean(kind, [...fields, ...held.map((one) => one.kind)])} ${at || "The file"} takes ${takes}.` });
       }
     }
   };
