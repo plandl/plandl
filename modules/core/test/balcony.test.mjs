@@ -85,3 +85,19 @@ test("a column that stands under one outer corner is not asked for again", () =>
   assert.match(message, /Under its outer corner on Ground, write COLUMN X=3 Y=0, with BEARING Y=\[0\]; or/);
   assert.deepEqual(found(bay(ROUND_THE_BAY, { lines: ["BEARING Y=[0]"], ground: ["COLUMN X=0 Y=0", "COLUMN X=3 Y=0"] })), []);
 });
+
+test("a balcony of several parts gets columns under all of them, not only its first part's corners", () => {
+  // The same balcony written from its left part: that part's corner is the furthest out, and carries nothing at the right.
+  const fromLeft = ["TERRACE NAME=Balcony X=[0,2] Y=[0,1] MERGE=[Left,Right]", "TERRACE NAME=Left X=[0,1] Y=[1,2]", "TERRACE NAME=Right X=[2,3] Y=[0,2]"];
+  const [message, ...rest] = found(bay(fromLeft, { side: 3 }));
+  assert.deepEqual(rest, []);
+  const { ground } = advised(message);
+  assert.ok(ground.includes("COLUMN X=0 Y=0") && ground.includes("COLUMN X=3 Y=0"), message);
+  assert.deepEqual(found(bay(fromLeft, { side: 3, ...advised(message) })), []);
+});
+
+test("a plain balcony with a column under one of its outer corners is told only of the other", () => {
+  const wide = (options) => plan("2m", options).replace("LINES_X=[3m,6m]", "LINES_X=[6m,12m]");
+  const [message] = found(wide({ ground: ["COLUMN X=0 Y=0"], bearing: ["BEARING Y=[0]"] }));
+  assert.match(message, /Under its outer corner on Ground, write COLUMN X=2 Y=0, with BEARING Y=\[0\]; or/);
+});
