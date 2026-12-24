@@ -13,7 +13,7 @@
  *
  * The classes are Chroma's short names, as Hugo gives highlighted code, styled in docs/static/css/site.css.
  */
-import { BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, FENCE_TYPES, FURNITURE_TYPES, HALF_CORNERS, POTTED_PLANT_TYPES, ROOF_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES, TERRACE_TYPES, TOILET_TYPES, TREE_TYPES } from "../types.js";
+import { BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, FENCE_TYPES, FURNITURE_TYPES, HALF_CORNERS, POTTED_PLANT_TYPES, RAILING_TYPES, ROOF_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES, TERRACE_TYPES, TOILET_TYPES, TREE_TYPES } from "../types.js";
 import { COMMANDS, VALUE_WORDS } from "./parser.js";
 import { BARE } from "../json/keys.js";
 
@@ -69,7 +69,7 @@ const SIDES = ["top_left", "top_right", "bottom_left", "bottom_right", "top", "b
 const FURNITURE_KINDS = lower(FURNITURE_TYPES);
 const STRUCTURE_KINDS = [...new Set([...lower(COMMANDS).filter((kind) => !FURNITURE_KINDS.includes(kind)), "plan", "plot", "building", "storey", "group", "gridline"])];
 const CONSTANTS = lower([
-  ...new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...TERRACE_TYPES, ...DOOR_TYPES, ...FENCE_TYPES, ...ROOF_TYPES, ...HALF_CORNERS, ...BIDET_TYPES, ...SHOWER_SHAPES, ...TABLE_SHAPES, ...TABLE_TYPES, ...DESK_TYPES, ...TREE_TYPES, ...BUSH_TYPES, ...POTTED_PLANT_TYPES, ...TOILET_TYPES, ...BEYOND_TYPES])
+  ...new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...TERRACE_TYPES, ...DOOR_TYPES, ...FENCE_TYPES, ...RAILING_TYPES, ...ROOF_TYPES, ...HALF_CORNERS, ...BIDET_TYPES, ...SHOWER_SHAPES, ...TABLE_SHAPES, ...TABLE_TYPES, ...DESK_TYPES, ...TREE_TYPES, ...BUSH_TYPES, ...POTTED_PLANT_TYPES, ...TOILET_TYPES, ...BEYOND_TYPES])
 ]).filter((word) => word !== "true" && word !== "false");
 
 /** Longest first, so a word is never cut short by another it starts with. */

@@ -21,7 +21,7 @@ export const OPTIONAL_NAME = new Set(["PATH", "GATE"]);
 export const SPACES = new Set(["ROOM", "TERRACE", "STAIR", "VOID"]);
 export const WALL_SIDE = /^(.+)_(TOP|BOTTOM|LEFT|RIGHT|DIAGONAL)$/;
 /** The order a building's parts are written in. */
-export const ORDER = ["note", "grid", "gridline", "default", "bearing", "group", "room", "terrace", "stair", "void", "door", "opening", "column", "roof", "chimney", "vent"];
+export const ORDER = ["note", "grid", "gridline", "default", "bearing", "group", "room", "terrace", "stair", "void", "door", "opening", "column", "roof", "chimney", "vent", "steps", "railing"];
 
 /**
  * Kinds whose name is free, so an object holding just one of them may key it bare, "bed" for "bed:1": every kind but

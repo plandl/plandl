@@ -1,7 +1,7 @@
 // The JSON Schema of a plan, from the parameters the compiler takes, and a validator for the part of JSON Schema it
 // uses, so check needs no schema library.
 
-import { COMMANDS, PLOT_COMMANDS, POTTED_PLANT_NAMES, commandParameters } from "../parser/parser.js";
+import { COMMANDS, PLOT_COMMANDS, POTTED_PLANT_NAMES, RAILING_NAMES, commandParameters } from "../parser/parser.js";
 import { didYouMean } from "../names.js";
 import { POTTED_PLANT_TYPES } from "../types.js";
 import { BARE, isObject, NAMED, pointer, type JsonObject } from "./keys.js";
@@ -71,6 +71,21 @@ function gardenPlantName(key: string, at: string, held: readonly string[]): stri
   return meant && held.includes(meant) ? ` ${kind === "hedge" ? "A hedge is a row of bushes, each" : `A ${kind.replace("_", " ")} is`} written "${meant}".` : "";
 }
 
+/** What stands along a terrace's edge, and what else people call it. */
+const EDGE_PARTS = new Set(["STEPS", "RAILING"]);
+const STEPS_NAMES = new Set(["step", "outside_steps", "entrance_steps", "porch_steps", "garden_steps", "outdoor_steps", "treads", "stoop"]);
+/** How a terrace's steps and railings are written, for another word or another place. */
+function edgePartName(kind: string, holder: string, held: readonly string[]): string {
+  const inTerrace = held.includes("railing");
+  const railing = Object.hasOwn(RAILING_NAMES, kind.toUpperCase()) && !["wall", "open", "closed", "metal", "steel", "brick", "concrete"].includes(kind) ? RAILING_NAMES[kind.toUpperCase()] : ["guard", "guardrail", "guard_rail", "banister", "balustrades"].includes(kind) ? "OPEN" : undefined;
+  if (inTerrace && railing) return ` What stands along a terrace's edge is written "railing":{${railing === "OPEN" ? "" : `"type":"${railing.toLowerCase()}"`}}, with a "wall" for one side of it.`;
+  if (STEPS_NAMES.has(kind) && inTerrace) return ' Steps down to the ground are written "steps":{"wall":"bottom"}.';
+  if (/^(door|opening)(:|$)/.test(holder) && STEPS_NAMES.has(kind)) return ' Steps down to the ground outside a door are written "steps":2, the number of treads.';
+  if (inTerrace || (kind !== "railing" && kind !== "steps")) return "";
+  if (kind === "railing") return ' A railing stands along the edge of a terrace: write it in a "terrace:…". Round a stairwell or a void it comes by itself, where an "opening:…" leads onto it.';
+  return ' Outside steps are a terrace\'s, "terrace:Porch":{...,"steps":{"wall":"bottom"}}, or a door\'s, "door:…":{...,"steps":2}. Steps between storeys are a "stair:…".';
+}
+
 let cached: SchemaNode | undefined;
 
 /** A JSON Schema (draft 2020-12) for plans. */
@@ -88,17 +103,21 @@ export function planSchema(): SchemaNode {
   // A pool stands on the plot, never in a building's plan.
   const furniture = COMMANDS.filter((command) => commandParameters(command)?.explicit.includes("WALL") && command !== "POOL");
   // In a space, its wall is a side; elsewhere (on a stair's wall on the storey it rises to) a wall by its space's name.
-  const onWall = Object.fromEntries(furniture.map((kind) => [keyPattern(kind), ref(`wall-${kind.toLowerCase()}`)]));
+  const inSpaces = furniture.filter((kind) => !EDGE_PARTS.has(kind));
+  const onWall = Object.fromEntries(inSpaces.map((kind) => [keyPattern(kind), ref(`wall-${kind.toLowerCase()}`)]));
+  // Steps and railings stand along a terrace's edge, so only in a terrace.
+  const onEdge = Object.fromEntries([...EDGE_PARTS].map((kind) => [keyPattern(kind), ref(`edge-${kind.toLowerCase()}`)]));
+  for (const kind of EDGE_PARTS) definitions[`edge-${kind.toLowerCase()}`] = objectFor(kind, false, {}, [], { wall: { enum: ["top", "bottom", "left", "right"] } });
   // Plants grow in a garden terrace, so only in a space.
-  const named = furniture.filter((kind) => !PLANTS.has(kind));
+  const named = inSpaces.filter((kind) => !PLANTS.has(kind));
   const onNamedWall = Object.fromEntries(named.map((kind) => [keyPattern(kind), ref(`named-wall-${kind.toLowerCase()}`)]));
-  for (const kind of furniture) {
+  for (const kind of inSpaces) {
     definitions[`wall-${kind.toLowerCase()}`] = objectFor(kind, false, {}, ["BETWEEN", "SIDE"], { wall: { enum: ["top", "bottom", "left", "right", "diagonal"] } });
     if (named.includes(kind)) definitions[`named-wall-${kind.toLowerCase()}`] = objectFor(kind, false, {}, [], { wall: { type: "string", pattern: "\\.(top|bottom|left|right|diagonal)$" } });
   }
   const parts: Record<string, SchemaNode> = {};
   for (const kind of ["ROOM", "TERRACE", "STAIR", "VOID"]) {
-    definitions[kind.toLowerCase()] = objectFor(kind, false, onWall);
+    definitions[kind.toLowerCase()] = objectFor(kind, false, kind === "TERRACE" ? { ...onWall, ...onEdge } : onWall);
     parts[keyPattern(kind)] = ref(kind.toLowerCase());
   }
   for (const kind of ["DOOR", "OPENING", "COLUMN", "ROOF", "BEARING", "GRIDLINE", "GROUP"]) {
@@ -181,7 +200,7 @@ export function validatePlan(json: unknown, root: SchemaNode = planSchema()): Ar
           : key === "north" ? ' North is the land\'s: write it on the plot, "plot:Lot":{"north":30}. A plan has none of its own; it turns with the building built to it.' : "";
         const takes = [fields.join(", "), held.length > 0 ? `the kinds ${held.map((one) => one.kind).join(", ")}` : ""].filter(Boolean).join(", and ");
         const place = (PLOT_COMMANDS as readonly string[]).includes(kind.toUpperCase()) && at.startsWith("/plan:") ? kind === "plot" ? ' A plot stands at the top of the file, beside the plan, and the plan is built on it with a "building:…".' : ' It belongs on the plot, a "plot:Lot" at the top of the file beside the plan.' : "";
-        errors.push({ pointer: here, message: `${key} is not allowed here.${named || bedroomName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || plantName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || gardenPlantName(key, at, held.map((one) => one.kind)) || place || didYouMean(kind, [...fields, ...held.map((one) => one.kind)])} ${at || "The file"} takes ${takes}.` });
+        errors.push({ pointer: here, message: `${key} is not allowed here.${named || edgePartName(kind, at.split("/").at(-1)!, held.map((one) => one.kind)) || bedroomName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || plantName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || gardenPlantName(key, at, held.map((one) => one.kind)) || place || didYouMean(kind, [...fields, ...held.map((one) => one.kind)])} ${at || "The file"} takes ${takes}.` });
       }
     }
   };

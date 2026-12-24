@@ -118,7 +118,7 @@ export function orientPlan(source: string, quarterTurns: number, mirror = false)
     const parentKey = at.split("/").slice(-2, -1)[0]?.replace(/~1/g, "/").replace(/~0/g, "~") ?? "";
     const inSpace = SPACES.has(kindOf(parentKey).toUpperCase());
     const wall = typeof record.fields.WALL === "string" ? WALL_SIDE.exec(record.fields.WALL) : null;
-    const fresh = objectOf(record, inSpace && wall ? ["WALL"] : []);
+    const fresh = objectOf(record, inSpace && (wall || record.keyword === "RAILING") ? ["WALL"] : []);
     delete fresh.note;
     const children = Object.entries(object).filter(([key, value]) => isChild(key, value) || key === "grid" || key === "default");
     const note = object.note;

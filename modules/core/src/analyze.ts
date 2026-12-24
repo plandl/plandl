@@ -20,6 +20,7 @@ import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_STOOL_SPACING, islandStools, S
 import { boxIn, COOKTOP_BEHIND, COOKTOP_LANDING, cooktopGlass, facingBox, WORKTOP_INSETS, WORKTOP_RUN, WORKTOP_UNITS, worktopUnit } from "./worktop.js";
 import { allSpaces, groundStorey, storeyPlan } from "./storeys.js";
 import { enclosedCourtyards } from "./courtyards.js";
+import { rampGround } from "./ramps.js";
 import { POTTED_PLANTS, WELL_MARGIN, WELL_MAX_DEPTH, WELL_PROJECTION } from "./defaults.js";
 import { checkRoofs, checkTerraceRoofs } from "./roofs.js";
 import { mergeAreas, openingOutline, openingPlace, pieceOutline, piecePlace, placeByLine, spaceOutlines, spacePlace, tidyPlace, wallPlace } from "./place.js";
@@ -55,6 +56,7 @@ import type {
   ResolvedOpening,
   ResolvedPlan,
   ResolvedRoom,
+  ResolvedSteps,
   ResolvedWall,
   RoomType,
   Scalar,
@@ -130,7 +132,10 @@ type WarningText = string | Readonly<Partial<Record<"main" | AddonId, string>>>;
 const WARNINGS: Readonly<Record<string, WarningText>> = {
   MISSING_VERSION: `the plan has no "version", so it is read as PlanDL ${SPEC_VERSION}`,
   QUOTED_NAME: "a space's or storey's name is not a bare word (it has a space or other text in it); give it a bare name and draw the text with \"label\"",
-  NO_ENTRANCE: "no door or opening leads outside; one onto a courtyard the house closes in does not",
+  NO_ENTRANCE: {
+    main: "no door or opening leads outside; one onto a courtyard the house closes in does not",
+    terraceEdges: "nor does one onto a terrace with a railing along every open side and no steps or gap in it"
+  },
   UNREACHABLE_ROOM: "a room has no door, or cannot be reached from an entrance",
   ACCESS_THROUGH_ROOM: "a typed room is entered only through a bathroom, WC, kitchen or bedroom",
   PRIVATE_THROUGH_DAY_ROOM: "the stair, or a bedroom or bathroom while other bedrooms have a hall, is entered only through a living, dining or kitchen room",
@@ -215,6 +220,8 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   OPENING_SPANS_ROOMS: "a door or opening spans the walls of two different rooms",
   ENCLOSED_EMPTY_CELL: "a grid cell surrounded by rooms belongs to no room",
   UNUSED_GRID_LINE: "a line of the grid, or a gridline, is the edge of no room, terrace, stair or void on any storey, so it can be dropped",
+  STEPS_BLOCKED: { terraceEdges: "outside steps run into the house, a terrace, a window well, a garage's ramp or other steps" },
+  FURNITURE_IN_RAILING: { terraceEdges: "a piece stands in a \"solid\" railing, which stands just inside the edge of its terrace" },
   WINDOW_WELL_TOO_DEEP: { basements: `a basement window's well is deeper than ${WELL_MAX_DEPTH / 1000}m from the ground to its sill (a tall window's, to the floor)` },
   WINDOW_WELL_BLOCKED: { basements: "a basement window's well runs into a terrace of the ground storey or another well" },
   STOREY_NOT_REACHED: {
@@ -1069,6 +1076,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   if (plan.storeys) checkStoreys(plan, parts);
   checkBalconies(plan);
   checkWells(plan);
+  checkTerraceEdges(plan);
   plan.diagnostics.push(...checkRoofs(plan));
   plan.diagnostics.push(...checkTerraceRoofs(plan));
   checkStacks(plan);
@@ -1138,7 +1146,7 @@ function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
     const outerWalls = roots.filter((room) => room.storey === ground.storeys?.[0]?.name)
       .filter((room) => borders(ground, index, room.name).some((entry) => entry.name === OUTSIDE)).map((room) => room.name);
     const courtyards = [...new Set(enclosedCourtyards(plan).values())].filter((name) => (graph.get(name)?.size ?? 0) > 0).map((name) => index.label(name));
-    const closed = courtyards.length > 0 ? ` ${listed(courtyards)} ${courtyards.length > 1 ? "are" : "is"} open to the sky, but the house closes ${courtyards.length > 1 ? "them" : "it"} in on every side, so a door there is no way in.` : "";
+    const closed = courtyards.length > 0 ? ` ${listed(courtyards)} ${courtyards.length > 1 ? "are" : "is"} open to the sky, but the house${plan.railings ? " or a railing" : ""} closes ${courtyards.length > 1 ? "them" : "it"} in on every side, so a door there is no way in.${plan.railings ? " Give a railed terrace steps, STEPS WALL=..., or leave a side of it without a RAILING." : ""}` : "";
     warn(
       plan,
       "NO_ENTRANCE",
@@ -4060,6 +4068,61 @@ function checkWells(plan: ResolvedPlan): void {
       opening.location,
       place
     );
+  }
+}
+
+/** Outside steps that run into something, and furniture standing in a parapet. */
+function checkTerraceEdges(plan: ResolvedPlan): void {
+  const index = indexSpaces(plan);
+  const names = namesIn(plan, index);
+  const ground = groundStorey(plan)?.name;
+  const steps = plan.steps ?? [];
+  const describe = (flight: ResolvedSteps): string => flight.terrace !== undefined
+    ? `The STEPS on ${flight.terrace}_${flight.side}`
+    : `The steps of ${names.opening(plan.openings.find((opening) => opening.location.line === flight.location.line && !opening.inferred)!)}`;
+  const hits = (outline: Point[], shape: Point[]): boolean => overlapArea(outline, shape) > OVERLAP_TOLERANCE;
+  for (const [at, flight] of steps.entries()) {
+    const blockers: Array<{ name: string; area: Point[] }> = [];
+    for (const wall of plan.walls) {
+      if (wall.storey !== ground || wall.type !== "OUTER") continue;
+      const outline = wallPoints(wall);
+      if (hits(flight.outline, outline)) blockers.push({ name: `the wall of ${index.label(wall.rooms.find((name) => index.typeOf(name) !== "TERRACE") ?? wall.rooms[0]!)}`, area: outline });
+    }
+    for (const terrace of plan.terraces) {
+      const piece = terrace.storey === ground ? (terrace.outline?.pieces ?? []).find((outline) => hits(flight.outline, outline)) : undefined;
+      if (piece) blockers.push({ name: `${terrace.terraceType === "CARPORT" ? "the carport" : "the terrace"} ${index.label(terrace.compound)}`, area: piece });
+    }
+    for (const opening of plan.openings) if (opening.well && hits(flight.outline, opening.well.outline)) blockers.push({ name: `the well of the window on ${opening.wall}`, area: opening.well.outline });
+    for (const ramp of plan.ramps ?? []) {
+      const outline = rampGround(ramp);
+      if (hits(flight.outline, outline)) blockers.push({ name: "the ramp down to the basement garage", area: outline });
+    }
+    // Each pair once, at the later one.
+    for (const other of steps.slice(0, at)) if (hits(flight.outline, other.outline)) blockers.push({ name: describe(other).replace(/^The/, "the"), area: other.outline });
+    if (blockers.length === 0) continue;
+    const reach = Math.abs((flight.outline[0]!.x - flight.start.x) * flight.out.x + (flight.outline[0]!.y - flight.start.y) * flight.out.y);
+    warn(
+      plan,
+      "STEPS_BLOCKED",
+      `${describe(flight)} run into ${listed([...new Set(blockers.map(({ name }) => name))])}. They reach ${mm(reach)} out from the edge${flight.landing ? ", their landing counted" : ""}. ${flight.terrace !== undefined ? "Make them narrower with OFFSET and WIDTH, move them along the side or to another one" : "Move the door along its wall, or let it open INWARD"}, or write fewer treads.`,
+      flight.location,
+      { storey: flight.storey, outlines: [flight.outline], areas: mergeAreas(blockers.map(({ area }) => intersection(flight.outline, area))) }
+    );
+  }
+  for (const item of plan.furniture) {
+    const parapet = (plan.railings ?? []).filter((railing) => railing.type === "SOLID" && railing.storey === item.storey)
+      .map((railing) => ({ railing, area: overlapArea(item.outline ?? item.footprint, railing.outline) }))
+      .filter(({ area }) => area > OVERLAP_TOLERANCE).sort((a, b) => b.area - a.area)[0]?.railing;
+    if (!parapet || WALL_HUNG.includes(item.type)) continue;
+    // How far the piece reaches out past the parapet's inner face.
+    const inside = { x: parapet.start.x - parapet.outline[0]!.x + parapet.outline[3]!.x, y: parapet.start.y - parapet.outline[0]!.y + parapet.outline[3]!.y };
+    const inward = { x: (parapet.outline[3]!.x - parapet.outline[0]!.x) / parapet.thickness, y: (parapet.outline[3]!.y - parapet.outline[0]!.y) / parapet.thickness };
+    const deep = Math.ceil(Math.max(...(item.outline ?? item.footprint).map((point) => (inside.x - point.x) * inward.x + (inside.y - point.y) * inward.y)) - EPSILON);
+    const low = item.side === "BOTTOM" || item.side === "TOP" ? parapet.side === "LEFT" : parapet.side === "BOTTOM";
+    const fix = item.side === parapet.side ? `PADDING=${mm(item.padding + deep)}`
+      : (item.side === "BOTTOM" || item.side === "TOP") !== (parapet.side === "BOTTOM" || parapet.side === "TOP") ? `OFFSET=${mm(Math.max(0, item.offset + (low ? deep : -deep)))}`
+        : `PADDING=${mm(Math.max(0, item.padding - deep))}`;
+    warn(plan, "FURNITURE_IN_RAILING", `${capitalize(names.piece(item))} stands ${mm(deep)} into the solid RAILING along ${parapet.terrace}_${parapet.side}, which is ${mm(parapet.thickness)} thick and stands inside the edge. Write ${fix}.`, item.location, { ...piecePlace(item), areas: [intersection(item.outline ?? item.footprint, parapet.outline)] });
   }
 }
 
