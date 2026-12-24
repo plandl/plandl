@@ -1,4 +1,4 @@
-import { allSpaces, area as polygonArea, glassSpans, lineLabel, offsetRingsWithSources, openEdges, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairFloor, stairReaches, storeyPlan, WALL_HUNG, wallInStair, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
+import { allSpaces, railingOutlines, area as polygonArea, glassSpans, lineLabel, offsetRingsWithSources, openEdges, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairFloor, stairReaches, storeyPlan, WALL_HUNG, wallInStair, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
 import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedPlotEdge, ResolvedRoom, ResolvedShaft, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import { AREA_SIZE, DIMENSION_SIZE, labelBox, labelObstacles, NAME_SIZE, placeLabel, textWidth } from "./labels.js";
@@ -304,6 +304,8 @@ function swingArc(leaf: { hinge: Point; end: Point; closed: Point; radius: numbe
 /** A door's leaves and their swing, in green; a glass door's (GLASS=TRUE), like a window, in the window blue. */
 const DOOR_COLOUR = "#2f855a";
 const GLASS_COLOUR = "#3182ce";
+/** The railing across a doorless opening over a drop. */
+const RAILING = 'fill="white" stroke="#4a5568" stroke-width="12"';
 /** The guard across a door over a drop, a line outside the wall this far from its outer face, mm. */
 const GUARD_OUT = 60;
 /** The threshold of a tall window: where the floor runs out under the glass, a thin grey line. */
@@ -1329,6 +1331,8 @@ function drawPart(
     output.push(polygon(gap, frame, 'fill="white" stroke="none"'));
     output.push(line(gap[0]!, gap[3]!, frame, 'stroke="#4a5568" stroke-width="18"'));
     output.push(line(gap[1]!, gap[2]!, frame, 'stroke="#4a5568" stroke-width="18"'));
+    // The railing across an opening over a drop, onto a void or beside a stairwell: two thin lines, closed at its ends.
+    if (!opening.inferred) for (const railing of railingOutlines(plan, opening)) output.push(polygon(railing, frame, RAILING));
     if (opening.type === "WINDOW" && opening.tall) {
       const tall = tallWindowDrawing(opening);
       output.push(line(tall.threshold[0], tall.threshold[1], frame, TALL_WINDOW_THRESHOLD));

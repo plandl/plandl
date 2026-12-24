@@ -1084,10 +1084,12 @@ function outdoorsOrRoot(plan: ResolvedPlan, index: SpaceIndex): (name: string) =
   };
 }
 
-/** Which spaces doors and openings join. */
+/** Which spaces doors and openings join, for walking. A void has no floor, so an opening onto one leads nowhere. */
 function doorGraph(plan: ResolvedPlan, rootName: (name: string) => string): Map<string, Set<string>> {
   const graph = new Map<string, Set<string>>();
+  const voids = new Set(plan.voids.map((space) => space.name));
   for (const connection of plan.connections) {
+    if (connection.rooms.some((name) => voids.has(name))) continue;
     const [a, b] = connection.rooms.map(rootName) as [string, string];
     if (a === b) continue;
     graph.set(a, (graph.get(a) ?? new Set()).add(b));
@@ -1166,7 +1168,11 @@ function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
     const neighbours = [...(graph.get(room.name) ?? [])];
     if (neighbours.length === 0) {
       const drop = physicalOpenings(plan).find((opening) => opening.drop && opening.component === room.name);
-      const only = drop ? `The only door of ${index.label(room.name)} (on ${drop.wall}) opens over a drop, with no floor outside it. Put a TERRACE outside it, or add a door to a room beside it.` : `${index.label(room.name)} has no door or opening, so nobody can get in. ${doorInto(plan, index, room, reached)}`;
+      const overlooks = accessOf(plan, room.name).find((name) => plan.voids.some((space) => space.name === name));
+      const door = doorInto(plan, index, room, reached);
+      const only = drop ? `The only door of ${index.label(room.name)} (on ${drop.wall}) opens over a drop, with no floor outside it. Put a TERRACE outside it, or add a door to a room beside it.`
+        : overlooks ? `${index.label(room.name)} opens only onto ${index.label(overlooks)}, which has no floor, so nobody can get in. ${door.replace(/^Add one/, "Add a door")}`
+          : `${index.label(room.name)} has no door or opening, so nobody can get in. ${door}`;
       warn(plan, "UNREACHABLE_ROOM", `${only} It is next to ${formatBorders(borders(plan, index, room.name), index)}.`, room.location);
     } else if (hasEntrance) {
       warn(plan, "UNREACHABLE_ROOM", `Nobody can get to ${index.label(room.name)} from outside: its doors lead only to ${neighbours.map((name) => index.label(name)).join(", ")}, which cannot be reached either.`, room.location);
