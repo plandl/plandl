@@ -341,7 +341,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
     "room:Living":{"x":[0,2],"y":[1,2],"merge":["LivingNook"]}
 - The diagonal is never bearing. It is the wall "diagonal" (BedNook.diagonal), and "offset" runs along its inner face
   from its end with the lower x. Its usable length is the hypotenuse of the two legs check lists as the inner size:
-  3.8 x 2.85m gives 4.75m. Windows go in an outer diagonal, doors and openings in an inner one; "between" finds it like
+  3.8 x 2.85m gives 4.75m. Doors and openings go in either diagonal, windows in an outer one; "between" finds it like
   any shared wall, or name it with "side":"diagonal".
 - Furniture stands only on straight walls (FURNITURE_ON_DIAGONAL). On a leg, its "depth" must fit the floor in front
   of it before the diagonal; FURNITURE_OUTSIDE_ROOM says how deep it can be there.
