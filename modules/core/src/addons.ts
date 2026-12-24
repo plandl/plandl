@@ -351,9 +351,9 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   its terraces, window wells and front door (BASEMENT_RAMP), and stay on the plot (BUILDING_OUTSIDE_PLOT). There a path
   ${m(DRIVEWAY_GATE_MIN_WIDTH)} wide or more to the house is the drive, and ends at the ramp's top; a narrower one leads to the front door.
 - A car is a car seen from above, parked nose to its wall in a garage (anywhere else is MISPLACED_FIXTURE): "width" is
-  its width without mirrors (1800mm), "depth" its length. It drives in from the side away from the wall. Give it
+  its width without mirrors (2000mm), "depth" its length. It drives in from the side away from the wall. Give it
   "padding" for the walk across its nose. In Garage:
-    "car":{"wall":"top","offset":1000,"padding":700,"width":1800}
+    "car":{"wall":"top","offset":750,"padding":700,"width":2000}
 - A car keeps ${FURNITURE_CLEARANCES.CAR.depth}mm across its nose and ${FURNITURE_CLEARANCES.CAR.depth}mm beside its doors: along each long side from ${CAR_DOOR_SPAN.from * 100}% to ${CAR_DOOR_SPAN.to * 100}% of
   its length back from the nose. These strips do not meet round its corners.`,
     furniture: ["CAR"],
