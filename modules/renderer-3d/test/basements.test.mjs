@@ -40,6 +40,48 @@ test("each basement window has a well: a concrete pit floored at its sill, walle
   assert.equal(scene.groundHoles.length, 4);
 });
 
+/** The basement house on a plot, at (5m, 6m), with paving all round it. */
+function onPlot() {
+  const json = JSON.parse(source);
+  json["plot:Land"] = {
+    points: [[0, 0], [22000, 0], [22000, 22000], [0, 22000]],
+    "building:House": { plan: "House", at: [5000, 6000], surround: 600 }
+  };
+  return sceneOf(JSON.stringify(json));
+}
+
+const middleOf = (ring) => ({ x: ring.reduce((sum, p) => sum + p.x, 0) / ring.length, y: ring.reduce((sum, p) => sum + p.y, 0) / ring.length });
+const holds = (ring, point) => ring.every((a, k) => {
+  const b = ring[(k + 1) % ring.length];
+  return (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x) > 0;
+});
+
+test("on a plot each well is open through the lawn and the paving, its walls up to a curb above them", () => {
+  const scene = onPlot();
+  const land = scene.solids.filter((solid) => /^(plot|path):/.test(solid.id));
+  assert.ok(land.some((solid) => solid.id.startsWith("path:")) && land.every((solid) => solid.top === 0));
+  const pits = scene.solids.filter((solid) => /^House\/well@\d+$/.test(solid.id));
+  assert.equal(pits.length, 3);
+  for (const pit of pits) {
+    const walls = scene.solids.filter((solid) => solid.id.startsWith(`${pit.id}:wall:`));
+    assert.equal(walls.length, 3);
+    for (const wall of walls) assert.equal(wall.top, 100);
+    // No land over the pit or its walls, corner to corner, and land right past them.
+    for (const { footprint } of [pit, ...walls]) {
+      const middle = middleOf(footprint);
+      for (const point of [middle, ...footprint.map((corner) => ({ x: corner.x + Math.sign(middle.x - corner.x), y: corner.y + Math.sign(middle.y - corner.y) }))]) {
+        assert.ok(!land.some((solid) => holds(solid.footprint, point)));
+        assert.ok(scene.groundHoles.some((ring) => holds(ring, middle)));
+      }
+    }
+    const far = middleOf(walls[2].footprint);
+    const out = Math.sign(far.x - middleOf(pit.footprint).x);
+    assert.ok(land.some((solid) => holds(solid.footprint, { x: far.x + out * 60, y: far.y + 7 })));
+  }
+  // Round the house alone the curb is above the open ground, which is lower.
+  for (const wall of sceneOf(source).solids.filter((solid) => /^well@\d+:wall:/.test(solid.id))) assert.equal(wall.top, scene.ground + 100);
+});
+
 test("a plan without basements has no ground storey or holes in its model", () => {
   const scene = sceneOf("VERSION 1.0\nGRID LINES_X=[4m] LINES_Y=[3m]\nROOM NAME=Room TYPE=LIVING X=[0,1] Y=[0,1]\nDOOR BETWEEN=[OUTSIDE,Room] WIDTH=900mm\n");
   assert.equal(scene.groundStorey, undefined);
@@ -62,6 +104,22 @@ test("walking starts on the ground storey, and the basement's floor is walked on
   const middle = { x: pit.footprint.reduce((s, p) => s + p.x, 0) / 4, y: pit.footprint.reduce((s, p) => s + p.y, 0) / 4 };
   assert.equal(world.floorAt(middle.x, middle.y, scene.ground), pit.top);
   assert.equal(world.standAt(middle.x, middle.y), undefined);
+});
+
+test("on a plot a well is a drop in the lawn too, never walked into", () => {
+  const scene = onPlot();
+  const world = new WalkWorld(scene);
+  for (const pit of scene.solids.filter((solid) => /^House\/well@\d+$/.test(solid.id))) {
+    const middle = middleOf(pit.footprint);
+    assert.equal(world.floorAt(middle.x, middle.y, 0), pit.top);
+    assert.equal(world.standAt(middle.x, middle.y), undefined);
+    // From the lawn, straight at the house over the well: over the curb at most, not down into the pit.
+    const out = middle.x < 11000 ? -1 : 1;
+    let walker = { x: middle.x + out * 2000, y: middle.y, z: 0, heading: 0, pitch: 0 };
+    assert.equal(world.standAt(walker.x, walker.y), 0);
+    for (let step = 0; step < 60; step += 1) walker = world.move(walker, -out * 50, 0);
+    assert.ok(walker.z >= 0 && Math.abs(walker.x - middle.x) >= 500);
+  }
 });
 
 test("the stair is walked up from the basement's lobby to the entry above, and back down", () => {
