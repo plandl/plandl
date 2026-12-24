@@ -1,6 +1,6 @@
 import { HEADROOM_STANDING, STAIR_DEPTH } from "./defaults.js";
 import { clipConvex, rectangle } from "./polygons.js";
-import { describeStairEnd, freeDepth, freeFloors, stairFrame, stairUnderside, treadsPerFlight, undersideAt } from "./stairs.js";
+import { describeStairEnd, freeDepth, freeFloors, layOutFlights, stairFrame, stairUnderside, treadsPerFlight, undersideAt } from "./stairs.js";
 import type { StairUnderside } from "./stairs.js";
 import type { Point, ResolvedGrid, ResolvedPlan, ResolvedRoom, ResolvedWall, StairClaim } from "./types.js";
 
@@ -138,15 +138,40 @@ function closest(lower: ResolvedRoom, upper: ResolvedRoom): Closest | undefined 
 const sameCells = (a: ResolvedRoom, b: ResolvedRoom): boolean => a.x[0] === b.x[0] && a.x[1] === b.x[1] && a.y[0] === b.y[0] && a.y[1] === b.y[1];
 
 /** "SHAPE=U UP=TOP TURN=LEFT", as a stair writes it. */
-function written(stair: ResolvedRoom): string {
-  const { shape, up, turn, width, short } = stair.stair!;
+function written(stair: ResolvedRoom, short: { flight: string; length: number } | undefined = stair.stair!.short): string {
+  const { shape, up, turn, width } = stair.stair!;
   const wide = shape === "L" || shape === "C" ? ` WIDTH=${Math.round(width)}mm` : "";
   return `${shape === "STRAIGHT" ? "" : `SHAPE=${shape} `}UP=${up}${turn ? ` TURN=${turn}` : ""}${wide}${short ? ` ${short.flight}=${Math.round(short.length)}mm` : ""}`;
+}
+
+/**
+ * The shorter flight to write for a stair over `lower`, so that the two climb alike: undefined where both flights come
+ * out equally long. A flight is rounded to whole treads, which in a storey of another height are not the same, so it is
+ * the first length from the lower one's on whose foot is no further in.
+ */
+function shortOver(lower: ResolvedRoom, upper: ResolvedRoom): { flight: "FIRST" | "LAST"; length: number } | undefined {
+  const flight = lower.stair!;
+  const { short, shape, up, width } = flight;
+  if (!short) return undefined;
+  const [clearX, clearY] = lower.innerDimensions!;
+  const [run, across] = up === "RIGHT" || up === "LEFT" ? [clearX, clearY] : [clearY, clearX];
+  for (let length = Math.round(short.length); length < run - flight.landing - 1; length += 10 - length % 10) {
+    const trial = { ...flight, rise: upper.stair!.rise };
+    layOutFlights(trial, run, across, shape === "C" ? width : undefined, { flight: short.flight, length });
+    if (short.flight === "LAST" || trial.short!.free <= short.free + SLIVER) return { flight: short.flight, length };
+  }
+  return undefined;
 }
 
 /** Whether two stairs climb alike, over the same cells. */
 function alike(lower: ResolvedRoom, upper: ResolvedRoom): boolean {
   return sameCells(lower, upper) && written(lower) === written(upper);
+}
+
+/** Whether two stairs climb alike, over the same cells, but for the length of a shorter flight. */
+function nearlyAlike(lower: ResolvedRoom, upper: ResolvedRoom): boolean {
+  return sameCells(lower, upper) && upper.stair!.short?.flight === "FIRST" && lower.stair!.short?.flight !== "LAST"
+    && written(lower, { flight: "", length: 0 }) === written(upper, { flight: "", length: 0 });
 }
 
 /** The cells two stairs share. */
@@ -163,8 +188,9 @@ export function stackedCells(lower: ResolvedRoom, upper: ResolvedRoom, grid: Pic
 export function stackProblem(lower: ResolvedRoom, upper: ResolvedRoom): string | undefined {
   const { from, to } = lower.stair!;
   const lead = `${upper.name} starts on ${to} over ${lower.name}, which rises there from ${from}`;
+  const short = shortOver(lower, upper);
   const copy = alike(lower, upper) ? undefined
-    : `Give ${upper.name} the cells and the shape of ${lower.name}${sameCells(lower, upper) ? "" : `, its X and Y`}, ${written(lower)}: a stair right over its like keeps the same height all the way up. Or move ${upper.name} off the cells of ${lower.name}`;
+    : `Give ${upper.name} the cells and the shape of ${lower.name}${sameCells(lower, upper) ? "" : `, its X and Y`}, ${written({ ...lower, stair: { ...lower.stair!, short: undefined } }, short)}: a stair right over its like keeps the same height all the way up. Or move ${upper.name} off the cells of ${lower.name}`;
   const near = closest(lower, upper);
   if (near && near.left < HEADROOM_STANDING - 0.5) {
     const short = Math.ceil((HEADROOM_STANDING - near.left) / 10) * 10;
@@ -175,7 +201,7 @@ export function stackProblem(lower: ResolvedRoom, upper: ResolvedRoom): string |
     const [inside, ...front] = freeFloors(upper);
     const floor = front.length > 0 && upper.stair!.shape === "C" ? front[0]! : inside!;
     const steps = undersides(lower).map(({ polygon }) => clipConvex(polygon, corners(floor))).filter((piece) => !slim(piece));
-    if (steps.length > 0) return `${lead}, and the floor in front of its first flight, ${describeStairEnd(upper, "FOOT")}, would lie over the steps of ${lower.name}, where ${to} has no floor. ${copy ?? `Move ${upper.name} off the cells of ${lower.name}`}.`;
+    if (steps.length > 0) return `${lead}, and the floor in front of its first flight, ${describeStairEnd(upper, "FOOT")}, would lie over the steps of ${lower.name}, where ${to} has no floor. ${nearlyAlike(lower, upper) ? short ? `Make its first flight reach out as far as that of ${lower.name}: FIRST=${short.length}mm` : "Leave FIRST out of it" : copy ?? `Move ${upper.name} off the cells of ${lower.name}`}.`;
   }
   return undefined;
 }
@@ -191,7 +217,6 @@ export function footBox(upper: ResolvedRoom): Box | undefined {
   const at = from + (to - from) * Math.min(1, -first.low / (first.high - first.low));
   return { ...first.box, [first.toward === "RIGHT" ? "maxX" : first.toward === "LEFT" ? "minX" : first.toward === "TOP" ? "maxY" : "minY"]: at };
 }
-
 
 /** How high over the floor a plan of a storey is cut, mm: a stair going up is drawn as far as that, and its well beyond. */
 const CUT_HEIGHT = 1200;

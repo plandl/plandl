@@ -1,6 +1,6 @@
 import { HEADROOM_STANDING, HEADROOM_STORE, STAIR_DEPTH } from "./defaults.js";
 import { lineNames, rangeLabel } from "./gridlines.js";
-import { SLAB_THICKNESS } from "./heights.js";
+import { SLAB_THICKNESS, TERRACE_FLOOR } from "./heights.js";
 import { area as polygonArea, clipConvex, rectangle, subtractConvex } from "./polygons.js";
 import { clearOver, describeFreeFloor, freeFloors, heightOver, stairUnderside, takenCells, undersideAbove, undersideAt, wallInStair } from "./stairs.js";
 import type { StairUnderside } from "./stairs.js";
@@ -157,8 +157,9 @@ function placeOn(stair: ResolvedRoom, room: ResolvedRoom, { grid, inset, free, f
  */
 export function claimOverStair(stair: ResolvedRoom, space: ResolvedRoom, { grid, wall, up }: { grid: Grid; wall: number; up?: string }): NonNullable<ResolvedRoom["given"]>[number] | string {
   const { bounds } = stair;
-  const room = space.type === "ROOM" && up === undefined;
-  const steps = room ? clearOver(stair, HEADROOM_STANDING, wall) : [];
+  const room = space.type !== "VOID" && up === undefined;
+  const [kind, floor] = space.type === "TERRACE" ? ["terrace", TERRACE_FLOOR] : ["room", SLAB_THICKNESS];
+  const steps = room ? clearOver(stair, HEADROOM_STANDING, wall, floor) : [];
   const floors = freeFloors(stair);
   // A line may miss the edge of a flight by half a wall, as under the stair.
   const free = [...steps, ...floors.map((box) => ({ minX: Math.max(bounds.minX, box.minX - wall), maxX: Math.min(bounds.maxX, box.maxX + wall), minY: Math.max(bounds.minY, box.minY - wall), maxY: Math.min(bounds.maxY, box.maxY + wall) }))];
@@ -175,13 +176,13 @@ export function claimOverStair(stair: ResolvedRoom, space: ResolvedRoom, { grid,
   const inside = describeFreeFloor(stair);
   // The wall at its edge stands over the steps past its grid line.
   const { minX, maxX, minY, maxY } = cells(x, y);
-  const left = heightOver(stair, { minX: minX - wall, maxX: maxX + wall, minY: minY - wall, maxY: maxY + wall });
+  const left = heightOver(stair, { minX: minX - wall, maxX: maxX + wall, minY: minY - wall, maxY: maxY + wall }, floor);
   const lead = up !== undefined ? `${space.name} and ${stair.name} overlap: the steps of ${stair.name} and ${up} are there, one over the other, with no floor between them.` : room
     ? `${space.name} and ${stair.name} overlap: ${stair.name} rises from ${flight.from} there, and ${left > 0 ? `leaves only ${Math.floor(left)}mm over its steps` : "comes up through the floor"}.`
     : `${space.name} and ${stair.name} overlap: ${stair.name} rises from ${flight.from} there, and over its steps the floor is open already.`;
-  const over = `over a stair's first steps only where ${HEADROOM_STANDING}mm or more is left between them and the underside of its floor, ${SLAB_THICKNESS}mm thick`;
+  const over = `over a stair's first steps only where ${HEADROOM_STANDING}mm or more is left between them and the underside of its floor, ${floor}mm thick`;
   const rule = up !== undefined ? inside ? `A room or a void may take the floor ${inside}` : undefined : !room ? inside ? `A void of ${flight.to} may take the floor ${inside}` : undefined
-    : inside ? `A room of ${flight.to} may take the floor ${inside}, and reach ${over}` : `A room of ${flight.to} may reach ${over}`;
+    : inside ? `A ${kind} of ${flight.to} may take the floor ${inside}, and reach ${over}` : `A ${kind} of ${flight.to} may reach ${over}`;
   if (free.length === 0) return room ? `${lead} ${rule}: ${stair.name} has no such step. Move ${space.name} off its cells.` : up !== undefined ? `${lead} Move ${space.name} off both stairs.` : `${lead} End ${space.name} beside the stair.`;
   return `${lead} ${rule}: ${room && !inside ? "over" : "in"} ${stair.name}, ${[...steps, ...floors].map(describeBox).join("; ")}. ${placeOn(stair, space, { grid, inset: () => 0, free: [...steps, ...floors], fits, floorOf: cells, name: `${room && !inside ? "Over" : "Beside"}${stair.name}` })}`;
 }
@@ -258,6 +259,17 @@ export function wallUnderFlight(stair: ResolvedRoom, wall: { start: Point; end: 
     const holds = ({ minX, maxX, minY, maxY }: Box): boolean => at.x > minX && at.x < maxX && at.y > minY && at.y < maxY;
     return stair.under!.some(({ bounds }) => holds(bounds)) && stairUnderside(stair).some(({ box }) => holds(box));
   });
+}
+
+/**
+ * The flights and turns of a stair over another one that cross over a wall inside its rectangle, where a space takes its
+ * cells: such a wall may stand under one for a part of its length.
+ */
+export function flightsAcross(stair: ResolvedRoom, wall: { start: Point; end: Point }): Box[] {
+  if (!stair.stacked || !stair.under || !wallInStair(stair, wall)) return [];
+  const upright = Math.abs(wall.start.x - wall.end.x) <= EPSILON;
+  // Not a flight whose edge the wall stands along, half a wall off it at most.
+  return stairUnderside(stair).map(({ box }) => box).filter(({ minX, maxX, minY, maxY }) => upright ? wall.start.x > minX + 60 && wall.start.x < maxX - 60 : wall.start.y > minY + 60 && wall.start.y < maxY - 60);
 }
 
 /**
