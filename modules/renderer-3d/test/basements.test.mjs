@@ -74,3 +74,65 @@ test("the stair is walked up from the basement's lobby to the entry above, and b
   for (let step = 0; step < 150; step += 1) walker = world.move(walker, 0, 50);
   assert.equal(walker.z, -2700);
 });
+
+const shelter = readFileSync(new URL("../../../examples/shelter.plandl.json", import.meta.url), "utf8");
+const within = ({ x, y }, ring) => ring.every((a, k) => { const b = ring[(k + 1) % ring.length]; return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) >= 0; }) || ring.every((a, k) => { const b = ring[(k + 1) % ring.length]; return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) <= 0; });
+
+test("where a basement reaches past the house the ground lies over it, with no hole and no wall showing", () => {
+  const scene = sceneOf(shelter);
+  const over = scene.solids.filter((solid) => solid.id.startsWith("ground:over:"));
+  assert.ok(over.length > 0);
+  for (const solid of over) {
+    assert.equal(solid.material, "lawn");
+    assert.equal(solid.storey, scene.groundStorey);
+    assert.ok(solid.top < 0 && solid.top > -10);
+    // Its underside is the ceiling of the rooms below.
+    assert.ok(solid.under);
+  }
+  // Every point over the basement is under the ground or under the cabin, whose stairwell is open.
+  const well = [{ x: 5000, y: 5900 }, { x: 7450, y: 5900 }, { x: 7450, y: 9500 }, { x: 5000, y: 9500 }];
+  const cabin = scene.solids.filter((solid) => /^slab:3:/.test(solid.id));
+  for (let x = -250; x <= 15100; x += 487) for (let y = -250; y <= 9700; y += 393) assert.ok(within({ x, y }, well) || [...over, ...cabin].some((solid) => within({ x, y }, solid.footprint)), `${x},${y}`);
+  // Nothing of the basements comes up to the ground's surface but the vents.
+  for (const solid of scene.solids) if (solid.storey < scene.groundStorey) assert.ok(solid.top <= -50 || /^stair|stairs|rail|handrail/.test(`${solid.id} ${solid.kind}`), solid.id);
+  // No flat or pitched roof on a basement.
+  assert.ok(!scene.solids.some((solid) => solid.kind === "roof" && solid.storey < scene.groundStorey && !/:over:/.test(solid.id)));
+});
+
+test("vents under open ground stand on the ground storey, roof or no roof, and one under the cabin leaves by its roof", () => {
+  const scene = sceneOf(shelter);
+  const caps = scene.solids.filter((solid) => solid.id.endsWith(":cap"));
+  assert.equal(caps.length, 5);
+  const low = caps.filter((cap) => cap.top === 500);
+  assert.equal(low.length, 4);
+  for (const cap of low) assert.deepEqual([cap.storey, cap.ceiling], [scene.groundStorey, undefined]);
+  const high = caps.find((cap) => cap.top !== 500);
+  assert.ok(high.top > 2600 && high.ceiling);
+});
+
+test("cut to a deeper basement, the ground is taken away down to its ceiling", () => {
+  assert.deepEqual(sceneOf(shelter).groundCuts.map((cut) => cut.level), [-6250, -3250]);
+  assert.equal(sceneOf(source).groundCuts, undefined);
+});
+
+test("walking out of the cabin goes over the ground above the basement and down its bank", () => {
+  const scene = sceneOf(shelter);
+  const world = new WalkWorld(scene);
+  const over = scene.solids.find((solid) => solid.id === "ground:over:0");
+  assert.equal(world.floorAt(2000, 2000, 0), over.top);
+  // On the bank, and past it, the walker stands on the land round it, not in the air.
+  assert.equal(world.floorAt(-1500, 2000, scene.ground), scene.ground);
+  // Below, each storey is walked on its own floor.
+  for (const [storey, floor] of [[0, -9000], [1, -6000], [2, -3000]]) assert.equal(world.start(storey).z, floor);
+});
+
+test("a garden or terrace on the ground storey over a basement has no balcony's guard", () => {
+  const wide = JSON.parse(source);
+  const ground = wide["plan:House"]["storey:Ground"];
+  wide["plan:House"].grid.lines_x.push(14000);
+  ground["terrace:Patio"] = { x: [4, 5], y: [0, 3] };
+  const guards = (scene) => scene.solids.filter((solid) => solid.kind === "railing" && solid.storey === scene.groundStorey && solid.footprint.every(({ x }) => x > 11300));
+  const scene = sceneOf(JSON.stringify(wide));
+  assert.ok(scene.solids.some((solid) => solid.material === "terrace"));
+  assert.deepEqual(guards(scene).map(({ id }) => id), []);
+});
