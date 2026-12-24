@@ -509,6 +509,8 @@ export class PlanViewer3D {
   private readonly ambient = new AmbientLight("#ffffff", 0.05);
   private readonly light = new DirectionalLight("#ffffff", 2.2);
   private readonly ground: Mesh;
+  /** The storey whose deep cut the ground is laid for, -1 for the ground as it lies; undefined before it is laid. */
+  private groundCut: number | undefined;
   private readonly groundTexture?: Texture;
   private readonly groundMaterial: GroundMaterial;
   private readonly environment: Texture;
@@ -1508,10 +1510,8 @@ export class PlanViewer3D {
     const { min, max } = model.bounds;
     // Grass out to the horizon (ground.ts), its texture repeated at its real size.
     this.ground.scale.set(2 * GROUND_REACH, 2 * GROUND_REACH, 1);
-    this.ground.position.set((min.x + max.x) / 2000, (min.y + max.y) / 2000, model.ground / 1000 - 0.002);
-    // Dug away over a basement and its window wells, where there are any.
-    this.ground.geometry.dispose();
-    this.ground.geometry = groundGeometry(model.groundHoles, { x: this.ground.position.x, y: this.ground.position.y });
+    this.ground.position.set((min.x + max.x) / 2000, (min.y + max.y) / 2000, 0);
+    this.groundCut = undefined;
     if (this.walking) {
       // The plan changed while walking: keep walking from the same spot if it is still free, else start again.
       const world = this.walkWorld(model);
@@ -1534,6 +1534,20 @@ export class PlanViewer3D {
     this.materials.get("evergreen")!.color.copy(evergreen.multiplyScalar(1 - 0.18 * season.cold));
   }
 
+  /**
+   * Lays the ground for the storeys shown: dug away over a basement and its window wells, where there are any, and
+   * taken away down to the ceiling of a deeper basement the model is cut to.
+   */
+  private layGround(model: Scene3D, cut: number): void {
+    const deep = model.groundCuts?.[cut];
+    const key = deep ? cut : -1;
+    if (this.groundCut === key) return;
+    this.groundCut = key;
+    this.ground.position.z = (deep?.level ?? model.ground) / 1000 - 0.002;
+    this.ground.geometry.dispose();
+    this.ground.geometry = groundGeometry(deep?.holes ?? model.groundHoles, { x: this.ground.position.x, y: this.ground.position.y });
+  }
+
   /** Changes what is shown and how it is lit. */
   set(options: ViewOptions): void {
     this.options = options;
@@ -1542,6 +1556,9 @@ export class PlanViewer3D {
     // Walking, the whole house stands round you, roofed, with its doors open.
     const walking = this.walking !== undefined && !this.walking.arriving;
     const cut = cutStorey(model.storeys.length, options.storey, walking);
+    this.layGround(model, cut);
+    // Cut to a basement, the house is gone from the ground, and so is its shadow there.
+    this.ground.receiveShadow = cut >= (model.groundStorey ?? 0);
     for (const bucket of this.buckets) {
       const shown = solidShown(bucket, cut, options.roof === true || walking);
       // A cut-away solid still shades what is below it; those that cast no shadow simply go.

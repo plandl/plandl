@@ -1,7 +1,7 @@
 // node --test modules/core/test/basements.test.mjs (after npm run build) — basements: STOREY BASEMENT=TRUE and window wells.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseLines, resolvePlan } from "@plandl/core/internal";
+import { groundBank, groundCuts, groundHoles, groundOver, parseLines, resolvePlan, shaftStacks } from "@plandl/core/internal";
 
 function resolve(source) {
   const parsed = parseLines(source);
@@ -63,15 +63,12 @@ test("basements come first, and a plan of basements only has no ground storey", 
   assert.ok(codes(only, "error").includes("BASEMENT_ORDER"));
 });
 
-test("a basement has no terrace, no way outside, and lies under the house", () => {
+test("a basement has no terrace and no way outside", () => {
   const terrace = resolve(house({ extra: ["TERRACE NAME=Sunken X=[0,1] Y=[0,1]"] }).replace("ROOM NAME=Store X=[0,1] Y=[0,3]", "ROOM NAME=Store X=[0,1] Y=[1,3]").replace("DOOR BETWEEN=[Store,Lobby] WIDTH=800mm", "DOOR BETWEEN=[Store,Nook] WIDTH=700mm AT=END"));
   assert.ok(codes(terrace, "error").includes("BASEMENT_OUTDOORS"));
   const door = resolve(house({ below: ["DOOR BETWEEN=[OUTSIDE,Store] SIDE=LEFT WIDTH=900mm"] }));
   assert.deepEqual(codes(door, "error"), ["BASEMENT_OUTDOORS"]);
   assert.match(messages(door, "BASEMENT_OUTDOORS")[0], /leads OUTSIDE from Basement, a basement below the ground/);
-  const past = resolve(house().replace("GRID LINES_X=[5m,6.2m]", "GRID LINES_X=[5m,6.2m,8m]").replace("ROOM NAME=Store X=[0,1] Y=[0,3]", "ROOM NAME=Store X=[0,1] Y=[0,3]\nROOM NAME=Cellar X=[2,3] Y=[0,3]"));
-  assert.deepEqual(codes(past, "error"), ["BASEMENT_PAST_HOUSE"]);
-  assert.match(messages(past, "BASEMENT_PAST_HOUSE")[0], /Cellar on Basement reaches past Ground above it, at X=\[2,3\] Y=\[0,1\]/);
 });
 
 test("a basement window gets a well outside it, as deep as its sill", () => {
@@ -120,6 +117,83 @@ test("a ground storey over a basement stands on the ground, and a basement bedro
   assert.ok(!codes(wide, "warning").includes("UNSUPPORTED_ROOM"));
   const bedroom = resolve(house().replace("ROOM NAME=Store X=[0,1] Y=[0,3]", "ROOM NAME=Store TYPE=BEDROOM X=[0,1] Y=[0,3]\nBED WALL=Store_TOP OFFSET=1m WIDTH=1.4m"));
   assert.match(messages(bedroom, "NO_WINDOW")[0], /in the basement it gets a window well outside\. A bedroom below the ground needs one most: with its well, it is the way out in a fire\./);
+});
+
+// The house with a cellar past its right wall, 1.8m wide, under the open ground.
+const wide = (options = {}) => house(options).replace("GRID LINES_X=[5m,6.2m]", "GRID LINES_X=[5m,6.2m,8m]").replace("ROOM NAME=Nook X=[1,2] Y=[2,3]", "ROOM NAME=Nook X=[1,2] Y=[2,3]\nROOM NAME=Cellar X=[2,3] Y=[0,3]\nDOOR BETWEEN=[Nook,Cellar] WIDTH=800mm");
+const areaOf = (ring) => Math.abs(ring.reduce((sum, a, k) => { const b = ring[(k + 1) % ring.length]; return sum + a.x * b.y - b.x * a.y; }, 0)) / 2;
+const box = (ring) => [Math.min(...ring.map(({ x }) => x)), Math.min(...ring.map(({ y }) => y)), Math.max(...ring.map(({ x }) => x)), Math.max(...ring.map(({ y }) => y))].map(Math.round);
+
+test("a basement may reach past the house, and the ground lies over what it does", () => {
+  const plan = resolve(wide());
+  assert.deepEqual(codes(plan, "error"), []);
+  assert.deepEqual(ours(plan), []);
+  // The ground is dug away over the whole basement, and laid again over it from the house's outer face to the basement's.
+  const [hole] = groundHoles(plan);
+  const [left, bottom, right, top] = box(hole);
+  const over = groundOver(plan);
+  const reach = right - 8000;
+  assert.ok(reach > 0);
+  const total = over.reduce((sum, { outline }) => sum + areaOf(outline), 0);
+  assert.ok(Math.abs(total - (right - 6200 - reach) * (top - bottom)) < 1, `${total}`);
+  assert.ok(over.every(({ outline }) => box(outline)[0] >= 6200 + reach - 1));
+  assert.equal(left, -reach);
+  assert.ok(over.every(({ space }) => space.name === "Cellar"));
+  // A house over all of its basement has none, and no bank.
+  assert.deepEqual(groundOver(resolve(house())), []);
+  assert.deepEqual(groundBank(resolve(house()), 20, 1500), []);
+});
+
+test("the ground over a basement falls away in a bank at its edge, but not where a window needs its well", () => {
+  const plan = resolve(wide());
+  const [left, bottom, right, top] = box(groundHoles(plan)[0]);
+  const bank = groundBank(plan, 20, 1500);
+  assert.equal(bank.length, 4);
+  assert.deepEqual(box(bank.flat()), [left - 1520, bottom - 1520, right + 1520, top + 1520]);
+  const lit = groundBank(resolve(wide({ below: ["WINDOW WALL=Cellar_RIGHT OFFSET=2m WIDTH=1.2m"] })), 20, 1500);
+  assert.equal(lit.length, 3);
+  assert.equal(box(lit.flat())[2], right + 20);
+});
+
+test("cut to a deeper basement, the ground is dug away down to its ceiling, over it alone", () => {
+  const plan = resolve(wide({ storeys: ["STOREY NAME=Deep HEIGHT=2.5m BASEMENT=TRUE", "ROOM NAME=Vault X=[0,2] Y=[0,3]", "STOREY NAME=Basement HEIGHT=2.7m BASEMENT=TRUE"] }));
+  const cuts = groundCuts(plan);
+  assert.equal(cuts.length, 1);
+  assert.equal(cuts[0].level, -2700 - 250);
+  assert.equal(cuts[0].holes.length, 1);
+  assert.ok(box(cuts[0].holes[0])[2] < 8000);
+  assert.deepEqual(groundCuts(resolve(house())), []);
+});
+
+test("a vent under the house leaves by its roof, and one under open ground comes out of the ground", () => {
+  const plan = resolve(wide({ below: ["VENT WALL=Store_LEFT OFFSET=2m WIDTH=300mm", "VENT WALL=Cellar_RIGHT OFFSET=2m WIDTH=300mm"] }));
+  assert.deepEqual(codes(plan, "error"), []);
+  assert.deepEqual(plan.shafts.map((shaft) => shaft.storeys), [["Basement", "Ground"], ["Basement"]]);
+  const [roof, ground] = shaftStacks(plan, false);
+  assert.ok(roof.top > 3000, `${roof.top}`);
+  assert.equal(ground.top, 500);
+});
+
+test("a vent passes a basement that is not over it, up through the ground to the storeys that are", () => {
+  // The vault reaches past the basement over it on the right, and the house reaches as far as the vault.
+  const plan = resolve(house({ storeys: ["STOREY NAME=Deep HEIGHT=2.5m BASEMENT=TRUE", "ROOM NAME=Vault X=[0,3] Y=[0,3]", "VENT WALL=Vault_RIGHT OFFSET=2m WIDTH=300mm", "STOREY NAME=Basement HEIGHT=2.7m BASEMENT=TRUE"], above: ["ROOM NAME=Wing X=[2,3] Y=[0,3]", "DOOR BETWEEN=[Wing,Porch] WIDTH=800mm"] }).replace("GRID LINES_X=[5m,6.2m]", "GRID LINES_X=[5m,6.2m,8m]"));
+  assert.deepEqual(codes(plan, "error"), []);
+  assert.deepEqual(plan.shafts[0].storeys, ["Deep", "Ground"]);
+});
+
+test("too deep for a window, a bedroom needs a vent in one of its walls, its own or one rising past", () => {
+  const deep = (below = [], vault = []) => resolve(house({ storeys: ["STOREY NAME=Deep HEIGHT=2.5m BASEMENT=TRUE", "ROOM NAME=Vault TYPE=BEDROOM X=[0,1] Y=[0,3]", "ROOM NAME=Pump X=[1,2] Y=[0,3]", ...vault, "STOREY NAME=Basement HEIGHT=2.7m BASEMENT=TRUE"], below }));
+  assert.match(messages(deep(), "NO_WINDOW")[0], /^Vault has no window: it is on Deep, too deep below the ground for a window well to reach\. Give it air by a vent channel up to the open, for example VENT WALL=Vault_\w+ OFFSET=300mm WIDTH=300mm, or move it up/);
+  assert.deepEqual(messages(deep([], ["VENT WALL=Vault_LEFT OFFSET=2m WIDTH=300mm"]), "NO_WINDOW"), []);
+  // One written in the room behind the shared wall serves it too; one on the far side of that room does not.
+  assert.deepEqual(messages(deep([], ["VENT WALL=Pump_LEFT OFFSET=5.5m WIDTH=300mm"]), "NO_WINDOW"), []);
+  assert.equal(messages(deep([], ["VENT WALL=Pump_RIGHT OFFSET=2m WIDTH=300mm"]), "NO_WINDOW").length, 1);
+  // Nor does one that starts on the storey above, or a chimney.
+  assert.equal(messages(deep(["VENT WALL=Store_LEFT OFFSET=2m WIDTH=300mm"]), "NO_WINDOW").length, 1);
+  assert.equal(messages(deep([], ["CHIMNEY WALL=Vault_LEFT OFFSET=2m WIDTH=400mm"]), "NO_WINDOW").length, 1);
+  // Just below the ground a room still needs its window, vent or not.
+  const upper = resolve(house({ below: ["VENT WALL=Store_LEFT OFFSET=2m WIDTH=300mm"] }).replace("ROOM NAME=Store X", "ROOM NAME=Store TYPE=BEDROOM X"));
+  assert.match(messages(upper, "NO_WINDOW")[0], /window well outside/);
 });
 
 // The same house with its store a garage 5m x 6m less the walls, and a garage door in its bottom wall.
