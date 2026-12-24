@@ -34,7 +34,7 @@
     "path:3":{"from":"House","to":"Pool"},
     "path:4":{"from":"Pool","to":"Plunge","width":1000},
     "lounger:1":{
-      "note":"Sun loungers along the pool's top side, 600mm clear on both sides to get on and off.",
+      "note":"Sun loungers along the pool's top side, 600mm clear beside each to get on and off.",
       "wall":"Pool.top",
       "offset":1000,
       "padding":200,

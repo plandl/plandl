@@ -621,6 +621,41 @@ A column does not change a room's size or area: `area` and `inner_dimensions` ar
 
 A column may stand on a terrace, where it reaches up to the roof over it, if there is one. On the terrace's open edge it carries that roof [in place of posts](#covered-terraces). With storeys, write it in the `storey` it stands on. One upstairs needs a column, a bearing wall or an outer wall under it on the storey below (`COLUMN_NOT_STACKED`). Through a double-height room, write it on both storeys; the upper one stands in the `void`.
 
+### Partitions
+
+```json
+"room:Bedroom":{
+  "partition":{"wall":"top","offset":900,"padding":1700,"width":2400}
+},
+"room:Bath":{
+  "partition":{"wall":"top","offset":1000,"depth":1000,"type":"glass"}
+},
+"room:Living":{
+  "partition:Low":{"wall":"right","offset":2700,"depth":2700,"height":1100},
+  "partition:Screen":{"wall":"bottom","offset":1800,"depth":1400,"type":"slats"}
+}
+```
+
+A `partition` is a wall that stands inside a room without dividing it: at the end of a wardrobe, between a shower and a toilet, behind a bed. It takes no grid line, and the room stays one room with the area it had. A wall that closes off a room goes on a grid line, as the edge of two rooms.
+
+It is written in its `room`, on one of the room's straight walls, and `offset` and `padding` place it as they place [furniture](#furniture). Write the length it runs:
+
+- `depth` when it stands out from its wall, or
+- `width` when it runs along its wall, with `padding` to hold it off.
+
+The other one is its thickness. Leave it out for the default: the plan's `inner_thickness` for a solid partition, 10 mm for `"type":"glass"` and 40 mm for `"type":"slats"`, a row of upright battens. `plandl infer` writes the thickness it used. A partition reaches the ceiling unless `height` says how high it is. It has no doors in it and carries nothing, so it never replaces a bearing wall or a column.
+
+`plandl check` treats a partition as a wall, whatever it is made of:
+
+- Furniture may touch it, not overlap it (`FURNITURE_OVERLAP`). To put a piece's back to it, write the piece from the same wall with `padding` to the partition's far face.
+- It may not stand in the floor that a piece, a door or an opening needs, or where a door swings (`CLEARANCE_BLOCKED`), nor where a sliding leaf runs (`SLIDING_DOOR_BLOCKED`) or curtains hang (`CURTAINS_BLOCKED`). What stands behind it is not in the clearance before it.
+- It may not stand in front of a window, unless it is at most 1200 mm high and the window is not `tall`.
+- It leaves a way at least 600 mm wide between the parts of its room (`PARTITION_DIVIDES_ROOM`).
+- A wardrobe near one runs right to it (`WARDROBE_WALL_GAP`), and a cooktop's worktop ends at it.
+- A solid or glass one at least 2000 mm high makes a corner for a [corner shower or bath](#corner-baths). A shower draws no glass of its own along such a partition.
+
+A room's daylight does not count partitions. The [partitions example](../../examples/partitions/) has one of each kind.
+
 ### Fireplaces, chimneys, and vent channels
 
 ```json
@@ -758,7 +793,7 @@ A door's `width` is the structural opening in the wall, between the outer edges 
 
 The leaf hangs on the inner edge of one jamb and sweeps a quarter circle as wide as the leaf, on the side the door opens to. `plandl check` uses that circle for furniture in a door swing and for two doors swinging into each other, and the door's landing on that side is at least as deep as the leaf is wide. Drawings show both jambs, the leaf open at 90°, and the arc from its free end back to the other jamb. An `opening` has no frame or leaf: its `width` is all clear. Nor has a [garage door](#garages-and-garage-doors) (`"type":"sectional"`, `"roller"`, or `"tilt"`), which opens overhead: its `width` is the clear way in. Between two rooms a door often stays open, so `plandl check` also warns when its open leaf stands in front of another doorway, within 600 mm and over more than half of it (`DOOR_BLOCKS_DOORWAY`), and says when the other `hinge` clears it. A door to the outside or a terrace is shut behind you and does not count.
 
-A door beside a corner hangs from the corner's side, so that open, its leaf folds back flat against the wall there instead of sticking out into the room. Without `hinge`, a door whose handle would come within 500 mm of a wall on the side it opens to is hung from that side, when its leaf swings clear of everything there; a door in the middle of its wall keeps `left`, or with `between` the end it is placed at. A `hinge` written the other way gets a warning (`DOOR_HINGE_SIDE`) that gives the side to write.
+A door beside a corner hangs from the corner's side, so that open, its leaf folds back flat against the wall there instead of sticking out into the room. Without `hinge`, a door whose handle would come within 500 mm of a wall on the side it opens to is hung from that side, when its leaf swings clear of everything there; a door in the middle of its wall keeps `left`, or with `between` the end it is placed at. A `hinge` written the other way gets advice (`DOOR_HINGE_SIDE`) that gives the side to write.
 
 ### Double doors
 
@@ -794,7 +829,7 @@ A drawing shows a sliding leaf open, along the wall, with the place it shuts ove
 
 A window is fixed glass: nobody goes through it, and whatever opens is a `door`. (A plan does not say which windows have a sash to open for air, so `check` still keeps a `cooktop` out from under every window.) `"tall":true` takes its glass down to the floor, and a tall window keeps the usual head, level with the doors, and loses its sill and the wall under it. `"tall":"ceiling"` takes the glass up to the ceiling as well, 2.75 m in a 3 m storey, so the glass goes on over a [door set into it](#doors-in-windows). Drawings show a tall window in the blue of the other windows, with the gap through the wall white between grey jamb lines, and tell it apart in two ways: there are no sill lines on the wall faces, its glass is drawn doubled in the middle of the wall, and a thin grey threshold runs across the opening just inside the outer face, where the floor runs out to the outside.
 
-Nothing stands under a tall window, so its 600 mm [clearance](#clearances) is kept free of all furniture, not only of a wardrobe or a fridge (a [potted plant](#indoor-plants-and-flowers), which is easily moved, may stand there): a sofa or a desk stands 600 mm back from the glass. If a sofa may stand against it, write `"clearance":0` on the window. A window lets in light, but it is not a way in or out: a way onto a garden or a balcony is a `door`. In the [3D view](../3d-view/) the sun reaches further into the room through a tall window, and above the first storey one with no floor outside it, terrace or room, has a glass guard across it outside, as high as a balcony's.
+A tall window keeps the same 600 mm [clearance](#clearances) as any other, free of tall furniture, a wardrobe or a fridge. A sofa, a desk or a bed may stand before it, though it then hides the foot of the glass. A window lets in light, but it is not a way in or out: a way onto a garden or a balcony is a `door`. In the [3D view](../3d-view/) the sun reaches further into the room through a tall window, and above the first storey one with no floor outside it, terrace or room, has a glass guard across it outside, as high as a balcony's.
 
 ### Glass doors
 
@@ -884,7 +919,7 @@ Outside such a step, furniture must fit on one wall segment and within the room 
 
 A bed's nightstands are part of the bed. `nightstands` with `"start"`, `"end"`, or `"both"` puts a 450 mm wide, 400 mm deep nightstand against the wall beside the headboard. `start` is the end at the lowest X or Y coordinate. `offset` and `width` stay the bed's own, so the nightstands stand on the wall beyond them. They must fit on that wall, and `plandl check` counts them for overlaps and door swings.
 
-A bench at the foot of a bed is part of the bed too: `"foot_bench":true`. It stands against the foot, always centred on the bed and 200 mm shorter than the bed is wide, so it follows when the bed moves or changes width. It is 400 mm deep, and the bed's 600 mm of clear floor starts from its front, so a 2 m bed with a bench takes 2.4 m from its wall and 3 m with the floor past it. Write no `bench` for it: one of its own there is in the bed's way (`CLEARANCE_BLOCKED`).
+A bench at the foot of a bed is part of the bed too: `"foot_bench":true`. It stands against the foot, always centred on the bed and 200 mm shorter than the bed is wide, so it follows when the bed moves or changes width. It is 400 mm deep, and the 600 mm of clear floor starts from its front, on a single bed too, so a 2 m bed with a bench takes 2.4 m from its wall and 3 m with the floor past it. Write no `bench` for it: one of its own there is in the bed's way (`CLEARANCE_BLOCKED`).
 
 ```json
 "room:Bedroom":{
@@ -1021,7 +1056,7 @@ A `car` is a car seen from above, parked nose to its wall: `width` is its width 
 }
 ```
 
-A `wardrobe` is 700 mm deep unless `depth` says otherwise, and never less than 600 mm: `plandl check` warns `WARDROBE_TOO_SHALLOW` below that. A wardrobe near the end of its wall should run right to the side wall: `plandl check` warns `WARDROBE_WALL_GAP` when an end stops less than 150 mm short of it, a slot too narrow to use.
+A `wardrobe` is 700 mm deep unless `depth` says otherwise, and never less than 600 mm, or 450 mm in a `storage` room, a walk-in wardrobe with an open rail: `plandl check` warns `WARDROBE_TOO_SHALLOW` below that. A wardrobe near the end of its wall should run right to the side wall: `plandl check` warns `WARDROBE_WALL_GAP` when an end stops less than 150 mm short of it, a slot too narrow to use.
 
 `hooks` is a row of coat hooks on a board, hung on the wall with the hooks 1.6 m up. Its `depth`, 100 mm, is only the board and the hooks, and it keeps 700 mm in front for the coats, which hang about 300 mm out, and for someone taking one. A `shoe_bench` is a bench to sit on while you put your shoes on, a seat 450 mm high over open shoe shelves, 350 mm deep. A `shoe_bench` or a `bench` may stand under `hooks` on the same wall, in each other's clearance, the usual layout of a hall; any other piece under the hooks overlaps them, and hooks keep clear of a window like tall furniture:
 
@@ -1189,26 +1224,27 @@ Furniture is only usable with free floor next to it: an aisle to work at a count
 - A clearance ends at a wall. What stands behind the wall, in the next room or outside, is not in it, except straight through a doorless `opening`.
 - Clearances may overlap each other. One aisle serves the counters on both sides of a galley, and a bed's side and a wardrobe's front can share the same strip of floor.
 
-Each furniture type has a standard clearance, measured from its footprint (for a `table` and a `desk`, from the top, so the chairs stand in it). The values are listed on the [Defaults](../defaults/#clearances) page: 1 m in front of kitchen units, 900 mm in front of a desk or a wardrobe, a 1.2 m viewing zone in front of a TV stand, and an activity space 800 mm wide and 600 mm deep in front of a toilet or a bidet. A straight shower or bath keeps 700 mm in front of it, and 700 mm of its width free, anywhere along it, is enough to step out: a basin may stand before the rest. In front of a sauna bench 600 mm of its length is enough, and the heater may stand before the rest, at its safety distance. Of the shaped showers, a `quadrant`, `pentagon` or `corner` one keeps only a 700 × 700 mm square in front of its corner door, turned to face it, and a `walk_in` one 700 mm in front of its opening, as wide as the opening. Kitchen units on perpendicular walls meet in the corner of an L and do not block each other; neither do two wardrobes, nor a bench under coat hooks. [Wall cabinets and hoods](#wall-cabinets-and-hoods) take no floor and may hang in any clearance but a door's landing.
+Each furniture type has a standard clearance, measured from its footprint (for a `table` and a `desk`, from the top, so the chairs stand in it). The values are listed on the [Defaults](../defaults/#clearances) page: 1 m in front of kitchen units, 900 mm in front of a desk, 700 mm in front of a wardrobe, a 1.2 m viewing zone in front of a TV stand, and an activity space 600 mm deep in front of a toilet, 760 mm wide, or a bidet, 800 mm wide. A straight shower or bath keeps 700 mm in front of it, and 700 mm of its width free, anywhere along it, is enough to step out: a basin may stand before the rest. So is 700 mm of an open end. In front of a desk 700 mm of its width is enough, and beside a lounger 1000 mm of one side. In front of a sauna bench 600 mm of its length is enough, and the heater may stand before the rest, at its safety distance. Of the shaped showers, a `quadrant`, `pentagon` or `corner` one keeps only a 700 × 700 mm square in front of its corner door, turned to face it, and a `walk_in` one 700 mm in front of its opening, as wide as the opening. Kitchen units on perpendicular walls meet in the corner of an L and do not block each other; neither do two wardrobes, nor a bench under coat hooks. [Wall cabinets and hoods](#wall-cabinets-and-hoods) take no floor and may hang in any clearance but a door's landing.
 
 Something narrow that only pokes into a clearance, no more than 300 mm wide and at least 700 mm away, is walked round, and `check` does not warn about it: a chair's corner at the end of a run of cabinets, a thin post behind a table. A `barbecue` and a `heater` keep their whole distance.
 
 Where two sides that meet at a corner both have a clearance, the corner between them is clear too, so the free floor runs on round the item and you can walk round it. Past a corner, the distance is measured straight to the item: a chair 690 mm from the corner of a bed is clear of its 600 mm, wherever round the corner it stands:
 
-- A dining `table` keeps 1100 mm clear on every side its chairs stand on (see `chairs` under [Furniture](#furniture)): 750 mm to pull a chair out and sit, and room to walk behind it. `check` warns when less than 900 mm is left, the least to edge past. A side without chairs keeps a 700 mm walkway, unless a wall is nearer than that: nobody walks between a table and a wall 300 mm away, so a side without chairs may stand against its wall (`padding` behind the table) or a side wall (the free wall beyond an end). If a table's chairs back onto a wall, `check` says which side to leave out of `chairs`. The corners are clear as well. A `round` or `oval` table keeps a ring of clear floor round its top instead, 1100 mm deep beside the sides with chairs and 700 mm beside the others, measured from the edge of the top. Like the corners of a rectangular table, the ring only runs on past the line of a side that keeps a clearance itself, so it stops level with the back of a round table pushed against its wall.
+- A dining `table` keeps 1100 mm clear on every side its chairs stand on (see `chairs` under [Furniture](#furniture)): 750 mm to pull a chair out and sit, and room to walk behind it. `check` warns when less than 900 mm is left, the least to edge past, or less than 750 mm to a wall. A side without chairs keeps a 700 mm walkway, unless a wall is nearer than that: nobody walks between a table and a wall 300 mm away, so a side without chairs may stand against its wall (`padding` behind the table) or a side wall (the free wall beyond an end). If a table's chairs back onto a wall, `check` says which side to leave out of `chairs`. Its corners keep nothing: people cut past them. A `round` or `oval` table keeps a ring of clear floor round its top instead, 1100 mm deep beside the sides with chairs and 700 mm beside the others, measured from the edge of the top. The ring only runs on past the line of a side that keeps a clearance itself, so it stops level with the back of a round table pushed against its wall.
 - A rectangular table's side without chairs may also be pushed against another piece, within 50 mm, such as the end of an island.
 - A coffee table (`"type":"coffee"`) may stand in front of a `tv_stand`, and in front of a `sofa` or an `armchair` at least 300 mm from it, close enough to reach and with room for your knees. A `table` with `"chairs":[]` and no `type` is checked the same way.
 - An `island` keeps 1000 mm on both long sides, the work aisles, and 1100 mm from the worktop's edge on the side with `stools`, room to sit and to walk past behind the stools. If that side runs into a wall or another piece, `check` gives the distance to move it, or suggests seating the other side.
 - A `car` keeps 700 mm across its nose and 700 mm beside its doors, which is the middle of each long side, so the strips do not meet round its corners. In a plot's carport the posts count like walls: none may stand in those strips.
-- A `bed` keeps 600 mm at the foot. A double bed (`width` 1300 mm or more) also keeps 600 mm along both sides and both foot corners, to walk round it and make it. A single bed keeps 600 mm along one side and the foot corner on that side; its other side may stand against a wall. The clear side is the freer one, so a single bed pushed into a corner is used from its open side, and 800 mm of its length free is enough to get in and out: a desk may stand beside the rest.
+- A double `bed` (`width` 1300 mm or more) keeps 600 mm at the foot, along both sides and at both foot corners, to walk round it and make it. 1200 mm of each side is enough, and `check` warns of a wall beside it only under 450 mm. A single bed keeps 600 mm along one side only, the side it is got into from: its other side and its foot may stand against a wall or a wardrobe. The clear side is the freer one, so a single bed pushed into a corner is used from its open side, and 800 mm of its length free is enough to get in and out: a desk may stand beside the rest. A seat or a bench may stand at the foot of either.
+- A `cabinet` keeps 1000 mm in a kitchen, living or dining room, and 700 mm elsewhere, to open it. A dining table may stand before kitchen units with its top 1000 mm and its chairs 750 mm from them.
 
-Doors and openings keep a landing 800 mm deep on each side that has a space. It is as wide as the opening, or for a hinged door as the way through between its jambs, `width` less 100 mm. On the side a door swings into, the landing is at least as deep as the leaf is wide, so it covers the whole swing of the leaf. A window keeps 600 mm in front of it free of tall furniture (`wardrobe` and `fridge`) and of `hooks`, whose coats would hang over it: a desk, a bed, a sofa, a TV stand, or a counter may stand under a window, a wardrobe may not. A [tall window](#tall-windows) reaches the floor, so nothing stands under it and its 600 mm are kept free of all furniture but potted plants and planters. A window with a [door set into it](#doors-in-windows) keeps them only in front of the glass beside the door.
+Doors and openings keep a landing 800 mm deep on each side that has a space. It is as wide as the opening, or for a hinged door as the way through between its jambs, `width` less 100 mm. On the side a door swings into, the landing is at least as deep as the leaf is wide, so it covers the whole swing of the leaf. Furniture may stand in the rest of a landing where it leaves a way 600 mm wide straight through. A window keeps 600 mm in front of it free of tall furniture (`wardrobe` and `fridge`) and of `hooks`, whose coats would hang over it: a desk, a bed, a sofa, a TV stand, or a counter may stand under a window, a wardrobe may not. A [tall window](#tall-windows) keeps the same. A window with a [door set into it](#doors-in-windows) keeps them only in front of the glass beside the door.
 
 `clearance` overrides the standard depth on every side the item has one, corners included (a table's sides with and without chairs alike), and `"clearance":0` turns it off. Use it for a deliberate exception, and say why in a `"note"`:
 
 ```json
 "room:Dressing":{
-  "wardrobe":{"note":"A walk-in dressing room: 700mm in front of the rail is enough.","wall":"top","offset":200,"width":2400,"clearance":700}
+  "wardrobe":{"note":"A walk-in dressing room: 600mm in front of the rail is enough.","wall":"top","offset":200,"width":2400,"clearance":600}
 },
 "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"clearance":1200}
 ```

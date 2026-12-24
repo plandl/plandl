@@ -15,7 +15,7 @@ An entrance hall, a utility room and a pantry, with **Clearances** on.
 |---|---|---|---|
 | `hooks` | 100 mm | 600–1200 mm | 700 mm in front, for the coats; tall, so not in front of a window |
 | `shoe_bench` | 350 mm | 600–1200 mm | 600 mm in front |
-| `wardrobe` | 700 mm, never under 600 | 1000–2400 mm | 900 mm in front |
+| `wardrobe` | 700 mm, never under 600 | 1000–2400 mm | 700 mm in front, best 900 mm for hinged doors |
 | `mirror` with `"tall":true` | 25 mm | 400–600 mm | nothing may stand in front of it |
 | `washer` | 600 mm | 600 mm | 900 mm in front |
 | `sink` | 600 mm | 600–1000 mm | 700 mm in front in a utility room |

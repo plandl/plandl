@@ -13,11 +13,11 @@ A main bedroom, a single bedroom and a walk-in wardrobe off one hall, with **Cle
 
 | Piece | Standard depth | Typical width | Keeps clear |
 |---|---|---|---|
-| `bed` | 2000 mm | 900 mm single, 1400–1800 mm double | 600 mm at the foot and both sides; a single bed one side |
+| `bed` | 2000 mm | 900 mm single, 1400–1800 mm double | 600 mm at the foot and both sides; a single bed one side only |
 | `bed` with `"nightstands":"start"`, `"end"` or `"both"` | 400 mm | 450 mm each, beyond `width` | part of the bed |
 | `bed` with `"foot_bench":true` | 400 mm past the foot | the bed's less 200 mm | part of the bed: its 600 mm start from the bench |
 | `cot` | 700 mm | 1250 mm; a cot bed 1450 mm | 600 mm along one long side; none right against a bed's side |
-| `wardrobe` | 700 mm, never under 600 | 1000–2400 mm | 900 mm in front, for its doors |
+| `wardrobe` | 700 mm, never under 600, or 450 in a walk-in | 1000–2400 mm | 700 mm in front, best 900 mm for hinged doors |
 | `desk` | 600 mm | 1200–1600 mm | 900 mm in front, for the chair |
 | `desk` with `"type":"vanity"` | 450 mm | 800–1200 mm | 900 mm in front, for the chair |
 | `mirror` with `"tall":true` | 25 mm | 400–600 mm | nothing may stand in front of it |

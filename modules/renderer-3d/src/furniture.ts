@@ -1,4 +1,5 @@
 import {
+  edgeWithoutPartitions,
   attachedParts,
   CHAIR_SEAT_HEIGHT,
   DOUBLE_BED_WIDTH,
@@ -55,7 +56,7 @@ import {
   tableFlowers,
   TABLE_FLOWERS_HEIGHT
 } from "@plandl/core/internal";
-import type { BushType, LocalBox, LocalPoint, Point, ResolvedFurniture } from "@plandl/core/internal";
+import type { BushType, LocalBox, LocalPoint, Point, ResolvedFurniture, ResolvedPartition } from "@plandl/core/internal";
 import { type FurnitureDoor, carParts } from "./car.js";
 import { deskThings, OFFICE_CHAIR_BACK, OFFICE_CHAIR_KNEES, officeChair } from "./desk.js";
 import { hash } from "./mesh.js";
@@ -1062,7 +1063,18 @@ function glassAlong(frame: LocalFrame, p: LocalPoint, q: LocalPoint, inside: Loc
   return frame.polygon("glass", points, z0, z1);
 }
 
-function shower(item: ResolvedFurniture, floor: number, H: number): Part[] {
+/** A shower's glass along one edge of its tray, left out where a partition stands along it. */
+function showerGlass(frame: LocalFrame, p: LocalPoint, q: LocalPoint, inside: LocalPoint, z0: number, z1: number, partitions: readonly ResolvedPartition[]): Part[] {
+  const [from, to] = [frame.at(p.a, p.d), frame.at(q.a, q.d)];
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  const local = (point: Point): LocalPoint => {
+    const share = Math.hypot(point.x - from.x, point.y - from.y) / length;
+    return { a: p.a + (q.a - p.a) * share, d: p.d + (q.d - p.d) * share };
+  };
+  return edgeWithoutPartitions(from, to, partitions).map(([a, b]) => glassAlong(frame, local(a), local(b), inside, z0, z1));
+}
+
+function shower(item: ResolvedFurniture, floor: number, H: number, partitions: readonly ResolvedPartition[]): Part[] {
   const tray = 100;
   if (!item.enclosure) {
     const frame = LocalFrame.of(item, floor);
@@ -1071,8 +1083,8 @@ function shower(item: ResolvedFurniture, floor: number, H: number): Part[] {
     return [
       frame.box("sanitary", 0, 0, W, D, 0, tray, rounded(15)),
       frame.ellipse("metal", W / 2, D / 2, 45, 45, tray, tray + 2, ROUND, 16),
-      glassAlong(frame, { a: 0, d: D }, { a: W, d: D }, inside, tray, H),
-      glassAlong(frame, { a: W, d: D }, { a: W, d: 0 }, inside, tray, H),
+      ...showerGlass(frame, { a: 0, d: D }, { a: W, d: D }, inside, tray, H, partitions),
+      ...showerGlass(frame, { a: W, d: D }, { a: W, d: 0 }, inside, tray, H, partitions),
       ...showerHead(frame, W / 2, H)
     ];
   }
@@ -1093,10 +1105,10 @@ function shower(item: ResolvedFurniture, floor: number, H: number): Part[] {
     if (item.enclosure.shape === "WALK_IN") {
       // Only the fixed screen along the front, from the closed end to the entry.
       if (!(Math.abs(p.d - D) < 1 && Math.abs(q.d - D) < 1)) continue;
-      parts.push(glassAlong(frame, { a: 0, d: D }, { a: front, d: D }, inside, tray, H));
+      parts.push(...showerGlass(frame, { a: 0, d: D }, { a: front, d: D }, inside, tray, H, partitions));
       continue;
     }
-    parts.push(glassAlong(frame, p, q, inside, tray, H));
+    parts.push(...showerGlass(frame, p, q, inside, tray, H, partitions));
   }
   parts.push(...showerHead(frame, W * 0.4, H));
   return parts;
@@ -1943,8 +1955,8 @@ export interface FurnitureParts {
   fire?: Fire;
 }
 
-/** `ceiling`: how high the storey's ceiling is above `floor`, which a wall unit stops under and a hood's chimney reaches. `over`: how high a stair is over a point there, for a wardrobe built to its slope. */
-export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling = Infinity, over?: (point: Point) => number): FurnitureParts {
+/** `ceiling`: how high the storey's ceiling is above `floor`, which a wall unit stops under and a hood's chimney reaches. `over`: how high a stair is over a point there, for a wardrobe built to its slope. `partitions`: those of its storey, where a shower has no glass of its own. */
+export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling = Infinity, over?: (point: Point) => number, partitions: readonly ResolvedPartition[] = []): FurnitureParts {
   const H = item.type === "PLANT" ? Math.min(furnitureHeight(item), ceiling - PLANT_HEADROOM) : furnitureHeight(item);
   const frame = LocalFrame.of(item, floor);
   // Set into an island, a sink or a cooktop may be used from the side toward the island's wall.
@@ -2001,7 +2013,7 @@ export function furnitureParts(item: ResolvedFurniture, floor: number, ceiling =
       return main(bidet(new LocalFrame([frame.at(0, depth), frame.at(W, depth), p2, p3], W, item.depth - depth, floor), H, true));
     }
     case "BATHTUB": return main(item.corner ? cornerBath(item, floor, H) : bathtub(frame, H));
-    case "SHOWER": return main(shower(item, floor, H));
+    case "SHOWER": return main(shower(item, floor, H, partitions));
     case "LOUNGER": return main(lounger(frame, H));
     case "CAR": {
       // Its doors open as far as its clearance beside them reaches.

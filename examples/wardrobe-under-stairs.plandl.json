@@ -51,7 +51,7 @@
         "tv_stand":{"wall":"right","offset":3200,"width":1500},
         "table":{"wall":"bottom","offset":1200,"padding":900,"width":1800}
       },
-      "door:outside-Hall":{"between":["outside","Hall"],"width":1000,"at":"center"},
+      "door:outside-Hall":{"between":["outside","Hall"],"width":1000,"at":"center","opening":"outward"},
       "opening:Hall-Stair":{"between":["Hall","Stair"],"width":1200,"at":"start"},
       "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"at":"end"},
       "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":800,"hinge":"left"},

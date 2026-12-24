@@ -1,0 +1,84 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"Partitions: walls that stand inside a room without dividing it. None of them takes a grid line, and each room stays one room with one area.",
+    "grid":{"lines_x":[4300,7300,12400],"lines_y":[2600,6000]},
+    "room:Bedroom":{
+      "type":"bedroom",
+      "x":[0,1],
+      "y":[0,2],
+      "window":{"wall":"left","offset":1100,"width":1500},
+      "wardrobe":{"wall":"top","offset":700,"width":2800},
+      "partition":{
+        "note":"A wall behind the bed, free of every wall of the room: \"width\" is how long it runs, and \"padding\" holds it 1700mm off the top wall, so the wardrobe has its floor in front of it.",
+        "wall":"top",
+        "offset":900,
+        "padding":1700,
+        "width":2400
+      },
+      "bed":{
+        "note":"The bed's back is against the partition: it is written from the same wall, with \"padding\" to the partition's far face, 1700 + 100mm.",
+        "wall":"top",
+        "offset":1300,
+        "padding":1800,
+        "width":1600
+      }
+    },
+    "room:Bath":{
+      "type":"bathroom",
+      "x":[1,2],
+      "y":[1,2],
+      "shower":{"wall":"top","offset":0,"width":1000,"depth":1000},
+      "partition":{
+        "note":"A glass screen between the shower and the toilet, 10mm thick. The shower has no glass of its own on that side.",
+        "wall":"top",
+        "offset":1000,
+        "depth":1000,
+        "type":"glass"
+      },
+      "toilet":{"wall":"top","offset":1250,"width":500},
+      "sink":{"wall":"right","offset":1000,"width":800}
+    },
+    "room:Hall":{
+      "type":"circulation",
+      "x":[1,2],
+      "y":[0,1],
+      "wardrobe":{"wall":"top","offset":1000,"width":1200,"depth":600},
+      "partition":{
+        "note":"The wall at the end of the wardrobe stands out from the top wall: \"depth\" is how long it runs, and it is as thick as an inner wall, 100mm.",
+        "wall":"top",
+        "offset":2200,
+        "depth":600
+      }
+    },
+    "room:Living":{
+      "label":"Living room",
+      "type":"living",
+      "x":[2,3],
+      "y":[0,2],
+      "window:1":{"wall":"right","offset":600,"width":1500},
+      "window:2":{"wall":"right","offset":3600,"width":1500},
+      "table":{"wall":"top","offset":2300,"padding":1100,"width":1600,"depth":800},
+      "partition:Low":{
+        "note":"A wall 1100mm high between the dining table and the sofa: light and voices pass over it.",
+        "wall":"right",
+        "offset":2700,
+        "depth":2700,
+        "height":1100
+      },
+      "sofa":{"wall":"top","offset":2500,"padding":3200,"width":2200},
+      "tv_stand":{"wall":"bottom","offset":2700,"width":1800},
+      "partition:Screen":{
+        "note":"A screen of upright slats between the way in from the hall and the TV.",
+        "wall":"bottom",
+        "offset":1800,
+        "depth":1400,
+        "type":"slats"
+      }
+    },
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"at":"center"},
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":900},
+    "door:Hall-Bath":{"between":["Hall","Bath"],"width":800},
+    "opening:Hall-Living":{"between":["Hall","Living"],"width":1200}
+  }
+}
