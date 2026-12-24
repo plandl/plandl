@@ -1,5 +1,7 @@
 import { openingInward, spaceContains } from "./half.js";
-import { openingReaches, stairBeside, stairEdgeBreaks, stairLevelAt, stairUnderside, takenCells } from "./stairs.js";
+import { STAIR_DEPTH } from "./defaults.js";
+import { freeAtEnd, openingReaches, stairBeside, stairEdgeBreaks, stairLevelAt, stairUnderside, takenCells } from "./stairs.js";
+import type { StairUnderside } from "./stairs.js";
 import { footBox } from "./stacked-stairs.js";
 import { rectangle } from "./polygons.js";
 import { allSpaces } from "./storeys.js";
@@ -241,4 +243,105 @@ export function voidRailings(plan: Pick<ResolvedPlan, "voids">, well: ResolvedRo
     const [a, b] = [edge.at, edge.at + edge.into * RAILING_THICKNESS].sort((p, q) => p - q) as [number, number];
     return [upright ? rectangle(a, from, b, to) : rectangle(from, a, to, b)];
   }));
+}
+
+/** A railing along an open side of a stair, on the edge of its steps, and what closes that side higher up. */
+export interface FlightRailing {
+  outline: Point[];
+  /** The opening beside the stair that bares the side: the wall goes on over its head. */
+  opening?: ResolvedOpening;
+  /** Up to the ceiling only: a room of the storey above has its wall there. */
+  ceiling?: true;
+  /** The flight over the floor beside it, whose underside it ends at. */
+  under?: StairUnderside;
+}
+
+type Stretch = [number, number];
+const without = (stretches: Stretch[], [low, high]: Stretch): Stretch[] =>
+  stretches.flatMap(([from, to]): Stretch[] => [[from, Math.min(to, low)], [Math.max(from, high), to]]).filter(([from, to]) => to - from > 1e-6);
+
+/**
+ * The railings along a stair's steps on every side where nothing stands and someone could fall: beside an opening in the
+ * walls round the stair, along a flight or its turn; between the two flights of a U; and beside the floor inside an L
+ * or C. The way onto the first step and off the last stays open. `plan` is the storey the stair starts from and `above`
+ * the one it rises to. Not beside a room that takes the floor there, which has a wall or stepRailings, and it leaves
+ * voidRailings to the caller, since both run along the same edge.
+ */
+export function flightRailings(plan: Pick<ResolvedPlan, "openings">, stair: ResolvedRoom, above?: Pick<ResolvedPlan, "stairs" | "voids" | "openings">): FlightRailing[] {
+  const flight = stair.stair!;
+  const parts = stairUnderside(stair);
+  if (parts.length === 0) return [];
+  const { bounds } = stair;
+  const [insetX, insetY] = [(bounds.maxX - bounds.minX - stair.innerDimensions![0]) / 2, (bounds.maxY - bounds.minY - stair.innerDimensions![1]) / 2];
+  const well = above?.stairs.find((candidate) => candidate.name === stair.name && candidate.stair?.part === "TOP");
+  const roomsOver = (well?.given ?? []).filter(({ room }) => !above!.voids.some((space) => space.name === room));
+  const last = parts.findLast(({ part }) => part === "FLIGHT")!;
+  // Doors and openings elsewhere in the house may line up with the stair's end: only those in its own walls count.
+  const own = (openings: readonly ResolvedOpening[] = []): ResolvedOpening[] => openings.filter(({ start, end }) => {
+    const [x, y] = [(start.x + end.x) / 2, (start.y + end.y) / 2];
+    return x > bounds.minX - 1 && x < bounds.maxX + 1 && y > bounds.minY - 1 && y < bounds.maxY + 1;
+  });
+  const [here, there] = [own(plan.openings), own(above?.openings)];
+  // Whether you step on or off straight along the flight; else sideways, from the floor inside an L or C.
+  const straightOn = here.some((opening) => openingReaches(stair, opening, "FOOT") && freeAtEnd(stair, opening, "FOOT") >= WAY_OFF);
+  /** Whether an opening beside the first flight is the way on: beside its first step, or the only one near it. */
+  const wayOn = (opening: ResolvedOpening, near: number): boolean => openingReaches(stair, opening, "FOOT")
+    || near <= flight.going && !here.some((other) => openingReaches(stair, other, "FOOT"));
+  const straightOff = !well || there.some((opening) => openingReaches(well, opening, "HEAD") && freeAtEnd(well, opening, "HEAD") >= WAY_OFF);
+  const railings: FlightRailing[] = [];
+  for (const part of parts) for (const side of ["LEFT", "RIGHT", "BOTTOM", "TOP"] as const) {
+    const upright = side === "LEFT" || side === "RIGHT";
+    if (part.toward && upright !== (part.toward === "TOP" || part.toward === "BOTTOM")) continue;
+    const out = side === "RIGHT" || side === "TOP" ? 1 : -1;
+    const edgeOf = (box: StairUnderside["box"]): number => side === "LEFT" ? box.minX : side === "RIGHT" ? box.maxX : side === "BOTTOM" ? box.minY : box.maxY;
+    const line = edgeOf(part.box);
+    const outer = Math.abs(line - edgeOf(bounds)) < 1;
+    // Inside the stair a turn has only its flights beside it.
+    if (!outer && !part.span) continue;
+    const [boxLow, boxHigh] = upright ? [part.box.minY, part.box.maxY] : [part.box.minX, part.box.maxX];
+    const clear: Stretch = upright ? [bounds.minY + insetY, bounds.maxY - insetY] : [bounds.minX + insetX, bounds.maxX - insetX];
+    const whole: Stretch = part.span ? [Math.min(...part.span), Math.max(...part.span)] : [Math.max(boxLow, clear[0]), Math.min(boxHigh, clear[1])];
+    /** The stretches of this side with one of the cells `past` its edge, mm: on the stair where that is less than 0. */
+    const beside = (cells: NonNullable<ResolvedRoom["under"]>, past: number): Stretch[] => cells
+      .filter(({ bounds: { minX, maxX, minY, maxY } }) => line + out * past > (upright ? minX : minY) && line + out * past < (upright ? maxX : maxY))
+      .map(({ bounds: { minX, maxX, minY, maxY } }) => upright ? [minY, maxY] : [minX, maxX]);
+    const add = ([from, to]: Stretch, more: Omit<FlightRailing, "outline">): void => {
+      if (to - from < SHORTEST_RAILING) return;
+      const edge = outer ? line - out * (upright ? insetX : insetY) : line;
+      const [a, b] = [edge, edge - out * RAILING_THICKNESS].sort((p, q) => p - q) as [number, number];
+      railings.push({ outline: upright ? rectangle(a, from, b, to) : rectangle(from, a, to, b), ...more });
+    };
+    /** A stretch without the first or last WAY_OFF of the flight's side, where you step on or off over it. */
+    const leaving = ([from, to]: Stretch, end: "FOOT" | "HEAD", start: number): Stretch => {
+      const rising = part.span![0] < part.span![1];
+      return rising === (end === "FOOT") ? [Math.max(from, start + WAY_OFF), to] : [from, Math.min(to, start - WAY_OFF)];
+    };
+    if (outer) {
+      for (const opening of here) {
+        const [start, end] = upright ? [opening.start.y, opening.end.y] : [opening.start.x, opening.end.x];
+        const lines = upright ? [opening.start.x, opening.end.x] : [opening.start.y, opening.end.y];
+        if (opening.type !== "OPENING" || opening.inferred || opening.storey !== stair.storey || lines.some((at) => Math.abs(at - line) > 1)) continue;
+        let bared: Stretch = [Math.max(whole[0], Math.min(start, end)), Math.min(whole[1], Math.max(start, end))];
+        if (part.number === 1 && part.span) {
+          const near = part.span[0] < part.span[1] ? Math.min(start, end) : Math.max(start, end);
+          if (wayOn(opening, Math.abs(near - part.span[0]))) bared = leaving(bared, "FOOT", near);
+        }
+        // Under a flight over a room the opening is that room's, with the wall over its head.
+        for (const stretch of beside(stair.under ?? [], -1).reduce(without, [bared])) add(stretch, { opening });
+      }
+      continue;
+    }
+    const lower = flight.shape === "U" && part.number === 1;
+    // Between the flights of a U nothing stands over the lower one.
+    let open = flight.shape === "U" && !lower ? [whole] : beside(stair.under ?? [], STAIR_DEPTH).reduce(without, [whole]);
+    if (flight.shape !== "U" && part.number === 1 && !straightOn) open = open.map((stretch) => leaving(stretch, "FOOT", part.span![0]));
+    if (flight.shape !== "U" && part === last && !straightOff) open = open.map((stretch) => leaving(stretch, "HEAD", part.span![1]));
+    const over = [...beside(roomsOver, STAIR_DEPTH), ...beside(roomsOver, -STAIR_DEPTH)];
+    const uncovered = over.reduce(without, open);
+    const covered = uncovered.reduce(without, open);
+    const more = lower ? { under: last } : {};
+    for (const stretch of uncovered) add(stretch, more);
+    for (const stretch of covered) add(stretch, { ...more, ceiling: true });
+  }
+  return railings;
 }

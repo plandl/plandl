@@ -73,7 +73,7 @@ export const HEIGHT_DEFINITIONS: readonly HeightEntry[] = [
   { name: "BASEMENT_WINDOW_SILL", value: BASEMENT_WINDOW_SILL, unit: "mm", description: "Bottom of a basement WINDOW's glass, and the floor of its window well; a TALL one's reaches the floor" },
   { name: "WINDOW_HEAD", value: WINDOW_HEAD, unit: "mm", description: "Top of a WINDOW's glass, level with the door heads; a TALL=CEILING window's glass reaches the ceiling" },
   { name: "RAILING_HEIGHT", value: RAILING_HEIGHT, unit: "mm", description: "Guard on the open edges of a TERRACE above the first storey, and across a TALL window or a DOOR above it with no floor outside; the railing across an OPENING onto a VOID or a stairwell" },
-  { name: "STAIR_RAILING_HEIGHT", value: STAIR_RAILING_HEIGHT, unit: "mm", description: "The railing along a stair's steps, where an OPENING takes the wall beside them away: above the line through their nosings" },
+  { name: "STAIR_RAILING_HEIGHT", value: STAIR_RAILING_HEIGHT, unit: "mm", description: "The railing along every open side of a stair's steps: above the line through their nosings" },
   { name: "SCREEN_HEIGHT", value: SCREEN_HEIGHT, unit: "mm", description: "A terrace's RAILING of TYPE=SLATS; one of any other type is RAILING_HEIGHT" },
   { name: "OUTSIDE_WALL_HEIGHT", value: OUTSIDE_WALL_HEIGHT, unit: "mm", description: "A PARTITION on a terrace open to the sky, without HEIGHT; under a roof or a storey it reaches up to that" },
   { name: "CARPORT_HEIGHT", value: CARPORT_HEIGHT, unit: "mm", description: "Underside of a carport's roof" },
