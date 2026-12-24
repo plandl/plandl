@@ -144,6 +144,10 @@ export const PLACED = {
   STOREY_NOT_REACHED: storeys({ up: "" }),
   STAIR_NOT_CONNECTED: storeys({ up: "" }),
   STAIR_WRONG_END: storeys({ down: "OPENING BETWEEN=[Ground,Stair] WIDTH=900mm AT=END" }),
+  // An L in a corner of the house, left by the floor inside it.
+  STAIR_ENDS_AT_WALL: plan("GRID LINES_X=[3.2m,6m] LINES_Y=[2.2m,5m]", "STOREY NAME=Ground HEIGHT=3m", "ROOM NAME=Hall X=[1,2] Y=[0,2]", "ROOM NAME=Store X=[0,1] Y=[1,2]",
+    "STAIR NAME=Stair X=[0,1] Y=[0,1] UP=LEFT SHAPE=L TURN=LEFT", "OPENING BETWEEN=[Hall,Stair] WIDTH=900mm AT=END",
+    "STOREY NAME=Upper HEIGHT=3m", "ROOM NAME=Landing X=[1,2] Y=[0,2]", "ROOM NAME=Bedroom X=[0,1] Y=[1,2]", "OPENING BETWEEN=[Landing,Stair] WIDTH=900mm AT=START"),
   STAIR_TOO_STEEP: storeys({ lines: "GRID LINES_X=[5m,6.2m] LINES_Y=[3m]" }),
   STAIR_TOO_NARROW: storeys({ lines: "GRID LINES_X=[5m,5.7m] LINES_Y=[5m]" }),
   LOW_HEADROOM: underStair("ROOM NAME=Under TYPE=WC X=[2,3] Y=[1,2]", "TOILET WALL=Under_RIGHT OFFSET=2.8m WIDTH=450mm"),

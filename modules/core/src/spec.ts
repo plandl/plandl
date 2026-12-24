@@ -18,6 +18,7 @@ import { BED_SIDE_WALL_MIN, CHAIR_PULL_OUT, DESK_ACCESS_WIDTH, DOUBLE_BED_ACCESS
   HEADROOM_STANDING,
   HEADROOM_STORE,
   STAIR_DEPTH,
+  STAIR_END_OPENING,
   BIDET,
   BIDET_SOURCE,
   FURNITURE_CLEARANCES,
@@ -260,7 +261,7 @@ In the plan:
 In the plan, or with storeys in a storey:
 "room:<name>":{"x":[i,i],"y":[i,i],"type"?:type,"label"?:text,"merge"?:[name,...],"half"?:"bottom_left|bottom_right|top_left|top_right","overhang"?:true}
 "terrace:<name>":{"x":[i,i],"y":[i,i],"label"?:text,"merge"?:[name,...]}
-"stair:<name>":{"x":[i,i],"y":[i,i],"up":side,"shape"?:"straight|l|u|c","turn"?:"left|right","winders"?:true,"width"?:length,"label"?:text}
+"stair:<name>":{"x":[i,i],"y":[i,i],"up":side,"shape"?:"straight|l|u|c","turn"?:"left|right","winders"?:true,"width"?:length,"first"|"last"?:length,"label"?:text}
 "void:<name>":{"x":[i,i],"y":[i,i],"label"?:text}
 "column:<n>":{"x":i,"y":i,"width"?:length,"depth"?:length,"shape"?:"round"}   ("x" or "y" in a bearing line)
 "door:<name>", "opening:<name>":{"between":[from,into],"width":length,"side"?:side,"at"?:"start|center|end"}
@@ -351,52 +352,54 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   storeys: `STOREYS AND STAIRS
 - A plan without storeys is one storey. For several floors, write each as "storey:Ground":{"height":3000,...} in
   the plan, lowest first. Its rooms, terraces, stairs, voids, columns, and the doors and openings between them, go
-  in it; then every space and its furniture, windows and doors are on that storey. The grid, gridlines, "default" and
-  bearing lines stay in the plan and apply to every storey. With storeys, every space is in one.
-- All storeys share the one grid, so walls line up between floors.
+  in it. The grid, gridlines, "default" and bearing lines stay in the plan and apply to every storey. With storeys,
+  every space is in one.
 - "height" is the floor-to-floor height (default ${DEFAULT_STOREY_HEIGHT / 1000}m).
 - Names are unique across all storeys, so "between" never needs a storey. A door or opening between two spaces goes in
-  the storey that holds them (WRONG_STOREY otherwise).
+  the storey that holds them.
 - A stair is written once, in the storey it starts from, and rises to the next storey. It takes the same cells on
   both storeys: the flight below, the stairwell above. No other space uses them, except a room under the
   stair (below). "up" is the direction you walk going up the first flight: "up":"left" puts the foot at the right end.
 - "shape":"straight" (the default) is one flight filling the rectangle: foot at the end opposite "up", head at the
   "up" end.
 - "shape":"u" is a half-turn stair: two flights side by side, each half the stair's width, and the turn across the up
-  end as deep as a flight is wide. You climb the first flight toward "up", turn left or right, and climb the second
-  flight back. Foot and head are both at the end opposite "up": the foot on the first flight's half, the head on the
-  other. "up":"right","shape":"u","turn":"right": foot at the left end of the top half, head at the left end of the
-  bottom half. "turn" without "shape" means "u".
+  end as deep as a flight is wide. Foot and head are both at the end opposite "up": the foot on the first flight's
+  half, the head on the other. "up":"right","shape":"u","turn":"right": foot at the left end of the top half, head at
+  the left end of the bottom half. "turn" without "shape" means "u".
 - "shape":"l" is a quarter-turn stair: the first flight runs toward "up" along one side, turns left or right in the
   far corner, and the second flight runs along the up end to the far corner on the other side, where the head is. Each
-  flight is "width" wide (default ${STAIR_L_WIDTH}mm). The rest of the rectangle, inside the L, is floor on both storeys, so
-  an opening onto it reaches the foot below and the head above. "up":"bottom","shape":"l","turn":"left": foot at the
-  top end of the left side, turn in the bottom-left corner, head at the right end of the bottom side.
+  flight is "width" wide (default ${STAIR_L_WIDTH}mm). The rest of the rectangle, inside the L, is floor on both storeys.
+  "up":"bottom","shape":"l","turn":"left": foot at the top end of the left side, turn in the bottom-left corner, head
+  at the right end of the bottom side.
 - "shape":"c" is an L that turns once more, in the other far corner: its third flight comes back along the other side,
   so the head is at the end opposite "up", facing it. "width" and the floor inside are as in an L.
   "up":"bottom","shape":"c","turn":"left": foot at the top end of the left side, turns in the bottom-left and
   bottom-right corners, head at the top end of the right side.
+- "first" or "last" on a U or C is the length of that flight, without the turn, when it is the shorter of the two side
+  by side; the other fills the rectangle. "shape":"u","turn":"left","first":1100 has its foot further in. What is left
+  in front of the short flight is floor on both storeys, where a room's door may open.
 - "turn" is the way you turn between the flights, so each flight lies on that side of the one before.
-- Each turn of an L, U or C is a flat landing, or "winders":true for winder steps: three per quarter turn.
+- Each turn of an L, U or C is a flat landing, or "winders":true for winder steps.
 - The stair keeps its name on both storeys. Connect it in each storey: at its foot on the lower storey and at its head
-  on the upper one, for example "opening:Hall-Stair":{"between":["Hall","Stair"],"width":1000,"at":"end"} in the lower
-  storey and "opening:Landing-Stair":{"between":["Landing","Stair"],"width":1000} in the upper one. Put each opening in
-  the wall across the end of the flight, facing along it. An opening in the wall along a flight's side reaches the
-  foot or head only with its middle within one tread of the first or last step: further along it opens onto steps
-  above the floor, or a drop below.
+  on the upper one, for example "opening:Hall-Stair":{"between":["Hall","Stair"],"width":1000,"at":"end"}. Put each in
+  the wall across the end of the flight, leaving ${STAIR_END_OPENING}mm or more of its width free: at a wall you step on or off sideways,
+  also from the floor inside an L or C. Floor in front of a short flight, as deep as it is wide, is a landing: an
+  opening onto it counts. An opening in the wall along a flight's side counts only with its middle within one
+  tread of the first or last step.
 - The compiler picks the number of risers: risers of ${STAIR_MIN_RISER}-${STAIR_MAX_RISER}mm and treads (goings) of at least ${STAIR_MIN_GOING}mm, with
   2 x riser + going closest to ${STAIR_STRIDE}mm. Winders take three risers per quarter turn where a landing takes one.
 - Under a stair: on the storey it starts from, a room may take the stair's cells where its underside is ${HEADROOM_STORE}mm
-  up or more (its landing and later flights, the high part of a straight one), for a WC, a wardrobe, a store or part of
+  up or more (its landing and later flights, the high part of a straight one), for a WC, a store or part of
   the next room. Write them in the room's "x" and "y"; the grid needs a line there. With "stair:Stair":{"x":[0,2],"y":[1,2],
   "up":"top","shape":"u","turn":"right"} and x line 1 down its middle, "room:WC":{"type":"wc","x":[1,2],"y":[1,2]} is
-  under the flight that comes back. The first steps and the floor inside an L or C stay the stair's.
+  under the flight that comes back. It may run on in front of a short last flight. The first steps and the floor
+  inside an L or C stay the stair's.
 - A stair is circulation. Its floor area counts on its lower storey; the stairwell above has none.
 - Each room on an upper storey stands over rooms or stairs of the storey below. Mark a room that projects beyond the
   storey below "overhang":true. A terrace on an upper storey is a balcony: no room below and not an entrance. Held by
   the house alone it reaches ${BALCONY_CANTILEVER}mm out; further out, it stands on columns below its outer corners.
 - A void leaves out the floor above a room of the storey below (a double-height space). It has no floor area.
-- Entrances are usually on the first storey; every other storey is reached by stairs.`,
+- Every storey but the entrance's is reached by stairs.`,
 
   saunas: `SAUNAS
 - A room with "type":"sauna" is a sauna, with a bench and a heater (a sauna heater) inside:
@@ -666,7 +669,7 @@ const GUIDE = {
 4. Add windows on outer walls, then furniture away from door swings and out of each other's clearances.
 5. Run plandl check and fix every warning. Run plandl infer to read areas and access in the plan.
 6. Run plandl png and look at the image: proportions, door swings, furniture. Edit and check again.
-To change a plan already written, write only a patch: the part of the plan that changes (section changes).
+To change a plan, write only a patch: the part that changes (section changes).
 For a house with several storeys, plan the ground storey first, place the stair where it is free on both storeys,
 then write the upper storey over the rooms below, starting with a landing at the head of the stair.
 Every diagnostic gives its line, column and JSON Pointer and says what to change, with numbers. Fix errors first.`,
@@ -902,9 +905,9 @@ ${showerTable}
 - plandl infer writes into each object's "inferred" what the compiler computes for it: the grid's "outer_dimensions",
   "outer_area", "perimeter", and with storeys "total_area"; a storey's "elevation" and "area"; a room's
   "inner_dimensions", "area" and "access" (the spaces reached through its doors and openings); a stair's
-  "inner_dimensions", "risers", "riser", "going" (tread depth) and "access"; a void's "inner_dimensions" and "area"; a
-  door's and an opening's "connects" and "swings_into", and with "between" also "wall", "offset", "hinge", "opening"
-  and "slide" (those you left out); a piece of furniture's "depth". Its lengths are millimetres and its areas square
+  "inner_dimensions", "risers", "riser", "going" (tread depth), "flights" (lengths) and "access"; a void's "inner_dimensions"
+  and "area"; a door's and an opening's "connects" and "swings_into", and with "between" also "wall", "offset",
+  "hinge", "opening" and "slide" (those you left out); a piece of furniture's "depth". Its lengths are millimetres and its areas square
   metres: "inferred":{"inner_dimensions":[3500,3500],"area":12.25,"access":["Hall"]}.
 - A terrace's "area" is its ground's: past its grid lines on its open edges, up to the house wall. Terraces, voids and
   stairwells are not in the net area, a storey's "area" or "total_area".
