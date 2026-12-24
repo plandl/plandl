@@ -50,6 +50,7 @@ import { tableGeometry } from "./table.js";
 import { ISLAND_SEATING_CLEARANCE, islandSeats } from "./island.js";
 import { bathGeometry, CORNER_BATH_CLEARANCE } from "./bath.js";
 import { COLUMN_SIZE, columnOutline } from "./column.js";
+import { partitionThickness } from "./partition.js";
 import { boxIn, insetFacing, worktopUnit } from "./worktop.js";
 import type { WorktopInset } from "./worktop.js";
 import type { LocalPoint } from "./shower.js";
@@ -73,7 +74,9 @@ import type {
   FurnitureEnd,
   FurnitureDefinition,
   FurnitureFace,
+  FurnitureType,
   OpeningDefinition,
+  PartitionDefinition,
   PlotDefinition,
   PlanDocument,
   Point,
@@ -84,6 +87,7 @@ import type {
   ResolvedGrid,
   ResolvedGate,
   ResolvedOpening,
+  ResolvedPartition,
   ResolvedPlan,
   ResolvedPlot,
   ResolvedRoom,
@@ -328,6 +332,26 @@ function furnitureClearance(
   return result;
 }
 
+/** The free wall round a piece, cut short by the partitions standing on that side of it. */
+function freeOfPartitions(item: ResolvedFurniture, partitions: readonly ResolvedPartition[], room: FreeWall): FreeWall {
+  const free = { ...room };
+  const [origin, alongEnd, , inwardEnd] = item.footprint as [Point, Point, Point, Point];
+  for (const partition of partitions) {
+    const corners = partition.footprint.map((point) => ({
+      a: ((point.x - origin.x) * (alongEnd.x - origin.x) + (point.y - origin.y) * (alongEnd.y - origin.y)) / item.width,
+      d: ((point.x - origin.x) * (inwardEnd.x - origin.x) + (point.y - origin.y) * (inwardEnd.y - origin.y)) / item.depth
+    }));
+    const [a0, a1] = [Math.min(...corners.map(({ a }) => a)), Math.max(...corners.map(({ a }) => a))];
+    const [d0, d1] = [Math.min(...corners.map(({ d }) => d)), Math.max(...corners.map(({ d }) => d))];
+    if (Math.min(d1, item.depth) - Math.max(d0, 0) > 1) {
+      if (a1 <= 1) free.start = Math.min(free.start, Math.max(0, -a1));
+      if (a0 >= item.width - 1) free.end = Math.min(free.end, Math.max(0, a0 - item.width));
+    }
+    if (Math.min(a1, item.width) - Math.max(a0, 0) > 1 && d1 <= 1) free.back = Math.min(free.back ?? item.padding, Math.max(0, -d1));
+  }
+  return free;
+}
+
 interface SingleBed { bed: ResolvedFurniture; depth: number; override: number | undefined; room: FreeWall }
 
 /**
@@ -335,8 +359,8 @@ interface SingleBed { bed: ResolvedFurniture; depth: number; override: number | 
  * freer, from that one. How free a side is, is the longest stretch of it with nothing on the floor beside it. A cot
  * end-on to its wall is used from one side in the same way.
  */
-function singleBedSides(furniture: readonly ResolvedFurniture[], singles: readonly SingleBed[]): void {
-  const onFloor = furniture.filter((item) => !WALL_HUNG.includes(item.type));
+function singleBedSides(furniture: readonly ResolvedFurniture[], singles: readonly SingleBed[], partitions: readonly ResolvedPartition[] = []): void {
+  const onFloor: Array<Pick<ResolvedFurniture, "storey" | "outline" | "footprint">> = [...furniture.filter((item) => !WALL_HUNG.includes(item.type)), ...partitions];
   for (const { bed, depth, override, room } of singles) {
     const deep = override ?? depth;
     const [origin, alongEnd, , inwardEnd] = bed.footprint as [Point, Point, Point, Point];
@@ -1570,9 +1594,29 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     return Math.max(0, Math.floor((along - width - swing) / 10) * 10);
   };
 
-  for (const definition of document.definitions) {
-    if (definition.kind !== "furniture") continue;
+  /** A PARTITION as a piece of furniture for the loop below to place: with its thickness, and its height read. */
+  const asPiece = (definition: PartitionDefinition): FurnitureDefinition | undefined => {
+    const thickness = partitionThickness(definition.partitionType, defaults.innerThickness);
+    const written = { value: thickness, unit: "mm" as const, raw: mmText(thickness), location: definition.location };
+    if (!definition.depth && !(definition.padding && definition.padding.value > 0)) {
+      const size = definition.width!.raw;
+      report(diagnostics, "INVALID_PARAMETER", `PARTITION on ${definition.wall} runs along its wall and lies flat against it. Write DEPTH=${size} instead of WIDTH for one that runs out from the wall, or PADDING, how far it stands from the wall.`, definition.location);
+      return undefined;
+    }
+    const { kind, partitionType, height, width, depth, ...rest } = definition;
+    return { ...rest, kind: "furniture", furnitureType: "PARTITION" as FurnitureType, width: width ?? written, depth: depth ?? written };
+  };
+  const partitions: ResolvedPartition[] = [];
+  // The partitions first: they are walls to the furniture round them.
+  const placedLines = [...document.definitions].sort((a, b) => Number(b.kind === "partition") - Number(a.kind === "partition"));
+  for (const line of placedLines) {
+    const definition = line.kind === "partition" ? asPiece(line) : line;
+    if (definition?.kind !== "furniture") continue;
     const diagonal = spaceByName.get(definition.wall.replace(/_DIAGONAL$/, ""));
+    if (line.kind === "partition" && definition.wall.endsWith("_DIAGONAL") && diagonal) {
+      report(diagnostics, "INVALID_WALL_REFERENCE", `A PARTITION is square to the grid, so it is not placed from ${definition.wall}. Place it from a straight wall of ${diagonal.name}.`, definition.location);
+      continue;
+    }
     if (definition.wall.endsWith("_DIAGONAL") && diagonal) {
       const legs = descendants(diagonal.name).filter((member) => member.half).flatMap((member) => halfLegs(member.half!).map((side) => `${member.name}_${side}`));
       report(diagnostics, "FURNITURE_ON_DIAGONAL", `${definition.furnitureType} cannot stand on ${definition.wall}: furniture stands against straight walls only. Put it on ${legs.join(" or ") || `a side of ${diagonal.name}`}.`, definition.location);
@@ -1588,6 +1632,10 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const room = spaceByName.get(roomName);
     if (!room) {
       if (!wrongStorey(roomName, definition.location)) report(diagnostics, "UNKNOWN_FURNITURE_WALL", `Unknown room wall ${definition.wall}.${didYouMean(roomName, spaceByName.keys()).replace(/\?$/, `_${side}?`)}`, definition.location);
+      continue;
+    }
+    if (line.kind === "partition" && room.type !== "ROOM") {
+      report(diagnostics, "INVALID_WALL_REFERENCE", `A PARTITION stands in a ROOM, and ${roomName} is a ${room.type.toLowerCase()}. Write it in a room, or leave it out.`, definition.location);
       continue;
     }
     const offset = length(definition.offset, `${definition.furnitureType} OFFSET`, diagnostics, true);
@@ -1735,6 +1783,16 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       const near = segment.fixed - padding;
       footprint = [{ x: near, y: alongStart }, { x: near, y: alongEnd }, { x: near - depth, y: alongEnd }, { x: near - depth, y: alongStart }];
     }
+    if (line.kind === "partition") {
+      const height = line.height ? length(line.height, "PARTITION HEIGHT", diagnostics) : undefined;
+      partitions.push({
+        ...(line.partitionType ? { type: line.partitionType } : {}),
+        wall: definition.wall, room: roomName, side, offset, padding, width, depth,
+        ...(height !== undefined ? { height } : {}),
+        footprint, location: definition.location
+      });
+      continue;
+    }
     if (rotate) footprint = turnFootprint(footprint, rotate);
     const resolved: ResolvedFurniture = {
       type: definition.furnitureType,
@@ -1780,7 +1838,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     // the end of the furthest stretch it reaches.
     const reached = fitted ? segment : segments.filter((other) => other.start < alongEnd - EPSILON).reduce((far, other) => other.end > far.end ? other : far, segment);
     const wallLength = reached.end - segment.start;
-    const freeWall: FreeWall = rotate ? floorRound(resolved, segment.room.compound) : { start: localOffset, end: wallLength - localOffset - width };
+    const freeWall = freeOfPartitions(resolved, partitions, rotate ? floorRound(resolved, segment.room.compound) : { start: localOffset, end: wallLength - localOffset - width });
     if (definition.fireplace?.type === "CORNER") {
       // A corner fireplace: its front across the corner, and its hearth's clearance square in front of that.
       const geometry = cornerFireplace(width, depth, definition.fireplace.at);
@@ -1831,7 +1889,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (rotate) reportTurned(resolved, segment, definition);
     plan.furniture.push(resolved);
   }
-  singleBedSides(plan.furniture, singles);
+  if (partitions.length > 0) plan.partitions = partitions;
+  singleBedSides(plan.furniture, singles, partitions);
   for (const cot of plan.furniture) {
     if (cot.type === "COT" && plan.furniture.some((bed) => (bedsideGap(bed, cot) ?? Infinity) <= COT_BESIDE_BED + EPSILON)) cot.clearance = [];
   }
@@ -2524,7 +2583,7 @@ function fallsToOpen(members: ResolvedRoom[], down: WallSide): boolean {
 }
 
 const SPACE_KINDS = new Set(["room", "terrace", "stair", "void"]);
-const STOREY_KINDS = new Set(["room", "terrace", "stair", "void", "opening", "furniture", "roof", "column", "shaft"]);
+const STOREY_KINDS = new Set(["room", "terrace", "stair", "void", "opening", "furniture", "roof", "column", "shaft", "partition"]);
 
 function hasErrors(diagnostics: Diagnostic[]): boolean {
   return diagnostics.some((diagnostic) => diagnostic.severity === "error");
@@ -2799,6 +2858,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     if (layout.roofs) tag(layout.roofs, (plan.roofs ??= []));
     if (layout.columns) tag(layout.columns, (plan.columns ??= []));
     if (layout.shafts) tag(layout.shafts, (plan.shafts ??= []));
+    if (layout.partitions) tag(layout.partitions, (plan.partitions ??= []));
     const definition = storeyDefinitions[index]!;
     const area = layout.rooms.filter((room) => room.compound === room.name).reduce((sum, room) => sum + room.area, 0)
       + layout.stairs.filter((stair) => stair.stair?.part === "BOTTOM").reduce((sum, stair) => sum + stair.area, 0)
