@@ -47,7 +47,7 @@ test("a door that opens outward has a landing level with the floor", () => {
 
 test("a railing stands on the floor, in its material, and stops whoever walks into it", () => {
   const scene = house({ "railing:1": { wall: "left", type: "slats" }, "railing:2": { wall: "bottom", type: "solid" }, "railing:3": { wall: "right", type: "glass" } });
-  assert.deepEqual(railings(scene).map(({ material, bottom, top }) => [material, bottom, top]).sort(), [["glass", 0, 1000], ["wall-top", 0, 1000], ["wood", 0, 1800]]);
+  assert.deepEqual(railings(scene).map(({ material, bottom, top }) => [material, bottom, top]).sort(), [["glass", 0, 1000], ["outer-wall", 0, 1000], ["wood", 0, 1800]]);
   assert.ok(walkIn(scene, 3000, 1000, 4000, 0).y > 3900);
   const world = new WalkWorld(scene);
   for (const walking of ["solid", "free"]) {
@@ -68,7 +68,7 @@ test("a balcony keeps its guard where no railing is written", () => {
   assert.deepEqual(kinds(plan({ railing: { wall: "left", type: "slats" } })), ["railing 3000 4000", "railing 3000 4000", "wood 3000 4800"]);
   // Half of a side: the guard goes on from where the railing ends.
   const half = railings(plan({ railing: { wall: "bottom", offset: 0, width: 2000, type: "solid" } }));
-  const [guard, wall] = ["railing", "wall-top"].map((material) => half.filter((solid) => solid.material === material && solid.footprint.every(({ y }) => y < 0)).map(({ footprint }) => [Math.min(...footprint.map(({ x }) => x)), Math.max(...footprint.map(({ x }) => x))]));
+  const [guard, wall] = ["railing", "outer-wall"].map((material) => half.filter((solid) => solid.material === material && solid.footprint.every(({ y }) => y < 0)).map(({ footprint }) => [Math.min(...footprint.map(({ x }) => x)), Math.max(...footprint.map(({ x }) => x))]));
   assert.equal(wall.length, 1);
   assert.ok(guard.some(([low, high]) => Math.abs(low - wall[0][1]) < 1 && high > 4000), JSON.stringify([guard, wall]));
 });

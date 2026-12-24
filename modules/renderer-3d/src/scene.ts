@@ -1729,7 +1729,8 @@ function gardenTreeLights(cx: number, cy: number, radius: number, ground: number
 /** What a terrace's railing is made of: bars and glass are seen through, a parapet is a low wall, slats are wood. */
 function railingLook(railing: ResolvedRailing, floor: number): Pick<Solid, "material" | "sides" | "parts"> {
   const top = floor + railing.height;
-  if (railing.type === "SOLID") return { material: "wall-top", sides: OUTSIDE_MATERIAL };
+  // Not a wall cut open to look in: plaster on top as well, where snow lies.
+  if (railing.type === "SOLID") return { material: OUTSIDE_MATERIAL };
   if (railing.type === "OPEN") return { material: "railing" };
   if (railing.type === "GLASS") {
     return {
