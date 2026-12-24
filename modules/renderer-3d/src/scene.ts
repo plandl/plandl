@@ -50,6 +50,7 @@ import {
   WALL_CABINET_BOTTOM,
   RAILING_HEIGHT,
   railingOutlines,
+  railingSlats,
   SLAB_THICKNESS,
   STAIR_DEPTH,
   freeDepth,
@@ -68,7 +69,7 @@ import {
   VANITY_DESK,
   vanityMirror
 } from "@plandl/core/internal";
-import type { FurnitureType, LowCeiling, Point, ResolvedColumn, ResolvedFurniture, ResolvedOpening, ResolvedPlan, ResolvedRoom, ResolvedShaft, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core/internal";
+import type { FurnitureType, LowCeiling, Point, ResolvedColumn, ResolvedFurniture, ResolvedOpening, ResolvedPlan, ResolvedRailing, ResolvedRoom, ResolvedShaft, ResolvedWall, RoomType, TerraceRoofShape } from "@plandl/core/internal";
 import { headlightPools } from "./car.js";
 import { chairsOf, furnitureParts, LocalFrame, mirrorGlass, PLANT_HEADROOM, vanityGlass, vanityMirrorParts } from "./furniture.js";
 import { anticlockwise, area, clipConvex, EPSILON, rectangle, subtractConvex, tidy } from "./geometry.js";
@@ -218,7 +219,7 @@ export type SolidKind =
 export interface Solid {
   /**
    * Names the plan element: wall:<storey>:<n>, window@<line>, curtains@<line>:<part>, furniture@<line>,
-   * stair:<name>:<step>, slab:<level>:<n>, mat@<line of its door>.
+   * stair:<name>:<step>, steps@<line>:<n>:<tread>, slab:<level>:<n>, mat@<line of its door>.
    */
   id: string;
   kind: SolidKind;
@@ -434,6 +435,11 @@ export interface Scene3D {
 }
 
 const OUTSIDE_MATERIAL: Material = "outer-wall";
+
+/** A gap between written railings, or past the end of one, that a balcony's guard leaves to the post standing in it, mm. */
+const GUARD_GAP = 400;
+/** The handrail along the top of a glass railing, and the rails that hold a screen's slats, how deep, mm. */
+const HANDRAIL = 40;
 
 /** A window well's concrete floor, how thick, and how far its walls stand up above the ground as a curb, mm. */
 const WELL_FLOOR = 100;
@@ -1720,6 +1726,67 @@ function gardenTreeLights(cx: number, cy: number, radius: number, ground: number
   return { kind: "garden", bulbs, storey };
 }
 
+/** What a terrace's railing is made of: bars and glass are seen through, a parapet is a low wall, slats are wood. */
+function railingLook(railing: ResolvedRailing, floor: number): Pick<Solid, "material" | "sides" | "parts"> {
+  const top = floor + railing.height;
+  if (railing.type === "SOLID") return { material: "wall-top", sides: OUTSIDE_MATERIAL };
+  if (railing.type === "OPEN") return { material: "railing" };
+  if (railing.type === "GLASS") {
+    return {
+      material: "glass",
+      parts: [
+        { material: "glass", footprint: railing.outline, bottom: floor, top: top - HANDRAIL },
+        { material: "metal", footprint: railing.outline, bottom: top - HANDRAIL, top }
+      ]
+    };
+  }
+  const [a, b, c, d] = railing.outline as [Point, Point, Point, Point];
+  const between = (p: Point, q: Point, at: number): Point => ({ x: p.x + (q.x - p.x) * at, y: p.y + (q.y - p.y) * at });
+  // Two rails through the slats, in the middle third of their depth.
+  const rail = [between(a, d, 1 / 3), between(b, c, 1 / 3), between(b, c, 2 / 3), between(a, d, 2 / 3)];
+  return {
+    material: "wood",
+    parts: [
+      ...railingSlats(railing).map((footprint): Part => ({ material: "wood", footprint, bottom: floor, top })),
+      ...[200, railing.height - 200 - HANDRAIL].map((up): Part => ({ material: "wood", footprint: rail, bottom: floor + up, top: floor + up + HANDRAIL }))
+    ]
+  };
+}
+
+/** Whether a plan stands above a plot's lawn: one with outside steps, which go down to it. */
+const isRaised = (plan: ResolvedPlan): boolean => (plan.steps ?? []).length > 0;
+
+/** A model raised `by` mm, its ground with it. Its storeys keep their heights above its own floor. */
+function lifted(scene: Scene3D, by: number): Scene3D {
+  const box = <T extends { bottom: number; top: number }>(value: T): T => ({ ...value, bottom: round(value.bottom + by), top: round(value.top + by) });
+  const part = (value: Part): Part => ({ ...box(value), ...(value.plant ? { plant: { ...value.plant, z: value.plant.z + by } } : {}) });
+  const high = (values: number[]): number[] => values.map((value, k) => (k % 3 === 2 ? round(value + by) : value));
+  return {
+    ...scene,
+    ground: scene.ground + by,
+    solids: scene.solids.map((solid) => ({
+      ...box(solid),
+      ...(solid.parts ? { parts: solid.parts.map(part) } : {}),
+      ...(solid.open ? { open: solid.open.map(part) } : {}),
+      ...(solid.grip ? { grip: box(solid.grip) } : {}),
+      ...(solid.slope ? { slope: { ...solid.slope, heights: solid.slope.heights.map(([at, height]): [number, number] => [at, round(height + by)]) } } : {}),
+      ...(solid.surfaces ? { surfaces: solid.surfaces.map((surface) => ({ ...surface, positions: high(surface.positions) })) } : {}),
+      ...(solid.fire ? { fire: { flames: solid.fire.flames.map(part), light: { ...solid.fire.light, z: solid.fire.light.z + by } } } : {})
+    })),
+    lamps: scene.lamps.map((lamp) => ({ ...lamp, z: lamp.z + by })),
+    glows: scene.glows.map((glow) => ({ ...glow, z: glow.z + by })),
+    beams: scene.beams.map((beam) => ({ ...beam, z: beam.z + by })),
+    mirrors: scene.mirrors.map(box),
+    entrances: scene.entrances.map((entrance) => ({ ...entrance, z: entrance.z + by })),
+    festive: scene.festive.map((string) => ({
+      ...string,
+      bulbs: high(string.bulbs),
+      ...(string.garland ? { garland: { ...string.garland, path: high(string.garland.path) } } : {}),
+      ...(string.star ? { star: { ...string.star, z: string.star.z + by } } : {})
+    }))
+  };
+}
+
 export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scene3D {
   return sceneOn(plan, options, GROUND_LEVEL);
 }
@@ -2234,7 +2301,22 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       }
     }
 
-    // Balconies: a guard on the open edges of a terrace above the ground storey.
+    // Outside steps, on the ground: each tread a block as high as it stands, in equal rises from the ground up to the
+    // floor, and a door's landing level with it.
+    (part.steps ?? []).forEach((steps, n) => {
+      const id = `steps@${steps.location.line}:${n}`;
+      const rise = -GROUND_LEVEL / (steps.treads.length + 1);
+      const block = (name: string, footprint: Point[], top: number): void => add({ id: `${id}:${name}`, kind: "slab", material: "terrace", storey: index, footprint, bottom: L + GROUND_LEVEL, top });
+      if (steps.landing) block("landing", steps.landing, L);
+      steps.treads.forEach((tread, k) => block(`${steps.treads.length - k}`, tread, round(L - (k + 1) * rise)));
+    });
+
+    // What the plan writes along the edges of its terraces, on any storey.
+    (part.railings ?? []).forEach((railing, n) => add({
+      id: `railing@${railing.location.line}:${n}`, kind: "railing", storey: index, footprint: railing.outline, bottom: L, top: L + railing.height, ...railingLook(railing, L)
+    }));
+
+    // Balconies: a guard on the open edges of a terrace above the ground storey, where the plan writes no railing.
     if (index > groundIndex) {
       // Along the edges of its ground that face the open or a walkway, past its grid lines where the outer walls'
       // faces are. The ground lies on the left of each edge (outlines run anticlockwise).
@@ -2246,11 +2328,21 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
           const low = Math.min(alongX ? edge.start.x : edge.start.y, alongX ? edge.end.x : edge.end.y);
           const high = Math.max(alongX ? edge.start.x : edge.start.y, alongX ? edge.end.x : edge.end.y);
           const fixed = alongX ? edge.start.y : edge.start.x;
+          // A post or column between two railings, or at the end of one, leaves no gap to guard.
+          const written = (part.railings ?? [])
+            .filter((railing) => horizontal(railing) === alongX && Math.abs((alongX ? railing.start.y : railing.start.x) - fixed) < 1)
+            .map(({ start, end }) => alongX ? [start.x, end.x] : [start.y, end.y])
+            .map(([a, b]) => [Math.min(a!, b!) - GUARD_GAP / 2, Math.max(a!, b!) + GUARD_GAP / 2] as const);
+          const spans = written.reduce<Array<[number, number]>>((open, [from, to]) => open.flatMap(([a, b]): Array<[number, number]> => (to <= a || from >= b ? [[a, b]] : [[a, from], [to, b]]))
+            .filter(([a, b]) => b - a > EPSILON), [[low, high]]).filter(([a, b]) => written.length === 0 || b - a > GUARD_GAP / 2)
+            .map(([a, b]): [number, number] => [a === low ? a : a - GUARD_GAP / 2, b === high ? b : b + GUARD_GAP / 2]);
           const into = alongX ? Math.sign(edge.end.x - edge.start.x) : -Math.sign(edge.end.y - edge.start.y);
           const near = fixed + into * 5;
           const far = fixed + into * 45;
-          const footprint = alongX ? rectangle(low, Math.min(near, far), high, Math.max(near, far)) : rectangle(Math.min(near, far), low, Math.max(near, far), high);
-          add({ id: `railing:${storey.name ?? ""}:${terrace.name}:${edgeIndex}`, kind: "railing", material: "railing", storey: index, footprint, bottom: L, top: L + RAILING_HEIGHT });
+          spans.forEach(([from, to], k) => {
+            const footprint = alongX ? rectangle(from, Math.min(near, far), to, Math.max(near, far)) : rectangle(Math.min(near, far), from, Math.max(near, far), to);
+            add({ id: `railing:${storey.name ?? ""}:${terrace.name}:${edgeIndex}${k > 0 ? `~${k}` : ""}`, kind: "railing", material: "railing", storey: index, footprint, bottom: L, top: L + RAILING_HEIGHT });
+          });
         });
       }
     }
@@ -2502,7 +2594,9 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       ...sockets.flatMap((socket) => socket.surround?.polygons ?? []),
       ...(plan.paths ?? []).flatMap((path) => path.polygons.flatMap((piece) => convexPieces(piece).flatMap((part) => clipToPlot(part))))
     ];
-    const taken = sockets.map((socket) => rectangle(socket.bounds.minX, socket.bounds.minY, socket.bounds.maxX, socket.bounds.maxY));
+    // A raised building stands on the lawn, which goes on under it and into its corners, unless a basement is dug there.
+    const onLawn = new Set((plan.plans ?? []).filter(({ plan: child }) => isRaised(child) && groundHoles(child).length === 0).map(({ name }) => name));
+    const taken = sockets.filter((socket) => !onLawn.has(socket.name)).map((socket) => rectangle(socket.bounds.minX, socket.bounds.minY, socket.bounds.maxX, socket.bounds.maxY));
     function clipToPlot(piece: Point[]): Point[][] {
       return convexPieces(plot!.points).map((part) => clipConvex(piece, part)).filter((part) => part.length >= 3);
     }
@@ -2634,7 +2728,10 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
   if (mat) solids.push(mat);
   const siteHoles: Point[][] = [];
   for (const placement of plan.plans ?? []) {
-    const child = sceneOn(placement.plan, options, plot ? 0 : GROUND_LEVEL);
+    // On a plot the lawn is level with a house's floor, but one with outside steps stands that much higher than it.
+    const raised = plot !== undefined && isRaised(placement.plan);
+    const house = sceneOn(placement.plan, options, plot && !raised ? 0 : GROUND_LEVEL);
+    const child = raised ? lifted(house, -GROUND_LEVEL) : house;
     const { offset } = placement;
     // A placed plan's basements go below the site's first storey: its storeys count from its ground storey.
     const shift = child.groundStorey ?? 0;
@@ -2663,7 +2760,7 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
     for (const glow of child.glows) {
       const footprint = move(glow.footprint);
       const centre = { x: footprint.reduce((sum, point) => sum + point.x, 0) / footprint.length, y: footprint.reduce((sum, point) => sum + point.y, 0) / footprint.length };
-      const land = plan.plot && glow.z === -SLAB_THICKNESS
+      const land = plan.plot && glow.z === child.ground
         ? solids.find((solid) => solid.kind === "slab" && solid.storey === groundIndex && (solid.material === "lawn" || solid.material === "terrace") && !solid.id.includes("/") && inside(centre, solid.footprint))
         : undefined;
       glows.push({ ...glow, ...(land ? { z: land.top } : {}), storey: glow.storey - shift, footprint, window: `${placement.name}/${glow.window}` });

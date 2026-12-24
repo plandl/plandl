@@ -1,5 +1,5 @@
-import { allSpaces, railingOutlines, area as polygonArea, glassSpans, lineLabel, offsetRingsWithSources, openEdges, rampGround, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairFloor, stairReaches, storeyPlan, WALL_HUNG, wallInStair, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
-import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedPlotEdge, ResolvedRamp, ResolvedRoom, ResolvedShaft, ResolvedWall, Units } from "@plandl/core/internal";
+import { allSpaces, railingOutlines, area as polygonArea, glassSpans, lineLabel, offsetRingsWithSources, openEdges, rampGround, railingSlats, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairFloor, stairReaches, storeyPlan, WALL_HUNG, wallInStair, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
+import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedPlotEdge, ResolvedRailing, ResolvedRamp, ResolvedRoom, ResolvedShaft, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import { AREA_SIZE, DIMENSION_SIZE, labelBox, labelObstacles, NAME_SIZE, placeLabel, textWidth } from "./labels.js";
 import type { Frame } from "./frame.js";
@@ -99,6 +99,13 @@ function terraceEdges(spaces: ResolvedRoom[], carports: Set<string>, frame: Fram
   }
   for (const edge of shared.values()) output.push(line(edge.start, edge.end, frame, edge.carport ? CARPORT_EDGE : TERRACE_EDGE));
   return output;
+}
+
+/** What stands along a terrace's edge: bars as the railing across an opening over a drop, a parapet filled, glass, slats. */
+function railingSymbol(railing: ResolvedRailing, frame: Frame): string {
+  const shapes = railing.type === "SLATS" ? railingSlats(railing) : [railing.outline];
+  const style = railing.type === "OPEN" ? RAILING : railing.type === "GLASS" ? GLASS_RAILING : 'fill="#4a5568" stroke="none"';
+  return `<g class="plandl-railing" data-type="${railing.type.toLowerCase()}">${shapes.map((shape) => polygon(shape, frame, style)).join("")}</g>`;
 }
 
 function roomRectangle(room: ResolvedRoom): Point[] {
@@ -308,6 +315,10 @@ const DOOR_COLOUR = "#2f855a";
 const GLASS_COLOUR = "#3182ce";
 /** The railing across a doorless opening over a drop. */
 const RAILING = 'fill="white" stroke="#4a5568" stroke-width="12"';
+/** A terrace's glass railing: panes in the window blue. */
+const GLASS_RAILING = `fill="#ebf8ff" stroke="${GLASS_COLOUR}" stroke-width="12"`;
+/** Outside steps: their treads and landing. */
+const OUTSIDE_STEPS = 'fill="#f7fafc" stroke="#4a5568" stroke-width="14"';
 /** The guard across a door over a drop, a line outside the wall this far from its outer face, mm. */
 const GUARD_OUT = 60;
 /** The threshold of a tall window: where the floor runs out under the glass, a thin grey line. */
@@ -1116,6 +1127,7 @@ function planPoints(plan: ResolvedPlan, joins: Point[][]): Point[] {
     ...plan.openings.flatMap(openingGap),
     ...plan.openings.flatMap((opening) => [...opening.well?.outline ?? [], ...wellWalls(opening).flat()]),
     ...(plan.ramps ?? []).flatMap(rampGround),
+    ...(plan.steps ?? []).flatMap((steps) => steps.outline),
     ...plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead).flatMap((opening) => {
       if (opening.slide) {
         const door = slidingDoorDrawing(opening);
@@ -1152,7 +1164,7 @@ function placedDrawings(plan: ResolvedPlan): PlacedDrawing[] {
       part,
       joins: wallJoins(part),
       // A label's point is its baseline: the name stands on a line just above the house.
-      labelAt: { x: (placement.bounds.minX + placement.bounds.maxX) / 2, y: placement.bounds.maxY + nameSize * 0.5 },
+      labelAt: { x: (placement.bounds.minX + placement.bounds.maxX) / 2, y: Math.max(placement.bounds.maxY, ...(placement.plan.steps ?? []).flatMap((steps) => steps.outline.map((point) => point.y + placement.offset.y))) + nameSize * 0.5 },
       labelSize: nameSize * 1.5
     };
   });
@@ -1327,6 +1339,10 @@ function drawPart(
     output.push("</g>");
   }
   for (const ramp of plan.ramps ?? []) output.push(rampSymbol(ramp, plan.storeys?.[0]?.name === ramp.storey, frame, fullArea));
+  // Outside steps lie on the ground: the walls and the terrace's edge are drawn over them.
+  for (const steps of plan.steps ?? []) {
+    output.push(`<g class="plandl-steps">${[...(steps.landing ? [steps.landing] : []), ...steps.treads].map((tread) => polygon(tread, frame, OUTSIDE_STEPS)).join("")}</g>`);
+  }
   for (const wall of plan.walls) {
     // A terrace's edges are drawn from its ground below, where they lie; a wall of the building over them.
     if (wall.type === "TERRACE" && spaces.some((room) => room.outline && wall.rooms.includes(room.name))) continue;
@@ -1350,6 +1366,7 @@ function drawPart(
       });
     }
   }
+  for (const railing of plan.railings ?? []) output.push(railingSymbol(railing, frame));
   for (const join of joins) {
     output.push(polygon(join, frame, 'fill="#2d3748" stroke="none"'));
   }

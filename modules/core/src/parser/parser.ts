@@ -1,10 +1,10 @@
 import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
-import { BATH_SHAPES, BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, POTTED_PLANT_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES } from "../types.js";
-import { FIXED_FURNITURE, MAX_BENCH_TIERS, ROUND_PLANTS, TERRACE_ROOF_TYPE } from "../defaults.js";
+import { BATH_SHAPES, BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, POTTED_PLANT_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, RAILING_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES } from "../types.js";
+import { FIXED_FURNITURE, MAX_BENCH_TIERS, MAX_OUTSIDE_TREADS, OUTSIDE_TREADS, ROUND_PLANTS, TERRACE_ROOF_TYPE } from "../defaults.js";
 import { COFFEE_TABLE_HEIGHT, FURNITURE_HEIGHTS } from "../heights.js";
 import { cannotTurn } from "../turn.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
-import type { BeyondType, Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureFace, GridLineRef, GroupDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PlanDocument, EmbeddedPlan, PlanRotation, PlantType, PointValue, RoofType, RoomType, Scalar, SocketType, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
+import type { BeyondType, Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureFace, GridLineRef, GroupDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PlanDocument, EmbeddedPlan, PlanRotation, PlantType, PointValue, RailingType, RoofType, RoomType, Scalar, SocketType, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
 import { TERRACE_TYPES } from "../types.js";
 import type { TerraceType } from "../types.js";
 
@@ -24,7 +24,7 @@ const FURNITURE_FIELDS = ["WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH", "CLEARA
 const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "SLIDE", "CONNECTS", "SWINGS_INTO"];
 
 /** The lines of a building plan, which starts with GRID. */
-const BUILDING_COMMANDS = ["VERSION", "GRID", "GRIDLINE", "GROUP", "STOREY", "ROOF", "ROOM", "TERRACE", "STAIR", "VOID", "DEFAULT", "BEARING", "COLUMN", "CHIMNEY", "VENT", "WINDOW", "OPENING", "DOOR", ...FURNITURE_TYPES.filter((type) => type !== "POOL")];
+const BUILDING_COMMANDS = ["VERSION", "GRID", "GRIDLINE", "GROUP", "STOREY", "ROOF", "ROOM", "TERRACE", "STAIR", "VOID", "DEFAULT", "BEARING", "COLUMN", "CHIMNEY", "VENT", "STEPS", "RAILING", "WINDOW", "OPENING", "DOOR", ...FURNITURE_TYPES.filter((type) => type !== "POOL")];
 /** The lines of a plot spec, which starts with PLOT. */
 export const PLOT_COMMANDS = ["PLOT", "FENCE", "GATE", "BUILDING", "CARPORT", "POOL", "PATH", "TREE", "BUSH", "FLOWERS", "BARBECUE", "LOUNGER", "TABLE", "BENCH", "GROUP"];
 /** The garden furniture a plot spec places: plants, and furniture made for outdoors. */
@@ -116,6 +116,13 @@ const DOOR_NAMES: Readonly<Record<string, string>> = {
   DOUBLE: "LEAVES=2", PAIR: "LEAVES=2", FRENCH: "LEAVES=2 GLASS=TRUE", SINGLE: "TYPE=HINGED", SWING: "TYPE=HINGED", SWINGING: "TYPE=HINGED", GARAGE: "TYPE=SECTIONAL",
   GLASS: "GLASS=TRUE", GLAZED: "GLASS=TRUE", BALCONY: "GLASS=TRUE"
 };
+/** What people call the kinds of railing along a terrace's edge, and the TYPE each is written as. */
+export const RAILING_NAMES: Readonly<Record<string, string>> = {
+  PARAPET: "SOLID", WALL: "SOLID", LOW_WALL: "SOLID", BRICK: "SOLID", CONCRETE: "SOLID", MASONRY: "SOLID", CLOSED: "SOLID",
+  SCREEN: "SLATS", SLAT: "SLATS", SLATTED: "SLATS", SLATTED_SCREEN: "SLATS", PRIVACY: "SLATS", PRIVACY_SCREEN: "SLATS", LOUVRE: "SLATS", LOUVRES: "SLATS", LOUVER: "SLATS", LATTICE: "SLATS", TRELLIS: "SLATS", LAMELLA: "SLATS",
+  BARS: "OPEN", BALUSTERS: "OPEN", BALUSTRADE: "OPEN", RAILING: "OPEN", RAILS: "OPEN", HANDRAIL: "OPEN", METAL: "OPEN", STEEL: "OPEN", WIRE: "OPEN", CABLE: "OPEN", PICKET: "OPEN",
+  GLAZED: "GLASS", GLAZING: "GLASS", PANE: "GLASS", PANES: "GLASS"
+};
 /** Other names of furniture, and the type each is written as. */
 const FURNITURE_NAMES: Readonly<Record<string, string>> = {
   HOB: "COOKTOP", STOVETOP: "COOKTOP", COOKING_HOB: "COOKTOP", STOVE: "OVEN", COOKER: "OVEN", RANGE: "OVEN",
@@ -145,11 +152,13 @@ function squareFields(command: string): { explicit: string[]; inferred: string[]
   if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
   if (command === "CHIMNEY" || command === "VENT") return { explicit: ["WALL", "OFFSET", "WIDTH", "DEPTH"], inferred: [] };
+  if (command === "STEPS") return { explicit: ["WALL", "OFFSET", "WIDTH", "TREADS"], inferred: [] };
+  if (command === "RAILING") return { explicit: ["WALL", "OFFSET", "WIDTH", "TYPE"], inferred: [] };
   if (command === "FIREPLACE") return { explicit: [...FURNITURE_FIELDS, "CORNER", "TYPE"], inferred: ["DEPTH"] };
   if (command === "COLUMN") return { explicit: ["X", "Y", "WIDTH", "DEPTH", "SHAPE"], inferred: ["WIDTH", "DEPTH"] };
   if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "TALL", "CURTAINS", "CLEARANCE"], inferred: [] };
-  if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
-  if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "SLIDE", "LEAVES", "GLASS", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
+  if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "STEPS", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
+  if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "SLIDE", "LEAVES", "GLASS", "STEPS", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS", "FOOT_BENCH"], inferred: ["DEPTH"] };
   if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE", "TYPE", "FLOWERS"], inferred: ["DEPTH"] };
   if (command === "DESK") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
@@ -190,6 +199,14 @@ function rotation(value: ParameterValue | undefined, invalid: (field: string, ex
   if (plain && Number.isInteger(degrees.value) && degrees.value >= 0 && degrees.value < 360) return degrees.value === 0 ? undefined : degrees.value;
   const meant = plain ? ((Math.round(degrees.value) % 360) + 360) % 360 : undefined;
   invalid("ROTATE", `whole degrees from 0 to 359, how far the piece is turned clockwise about its middle${meant === undefined ? ", such as ROTATE=45" : `: write ROTATE=${meant}`}`);
+  return undefined;
+}
+
+/** How many treads outside steps have, as written: a whole number from 1 to MAX_OUTSIDE_TREADS. */
+function treadsOf(value: ParameterValue, field: string, invalid: (field: string, expected: string) => void): number | undefined {
+  const count = scalar(value);
+  if (count && count.unit === undefined && Number.isInteger(count.value) && count.value >= 1 && count.value <= MAX_OUTSIDE_TREADS) return count.value;
+  invalid(field, `the number of treads, a whole number from 1 to ${MAX_OUTSIDE_TREADS}${field === "STEPS" ? `, or TRUE for ${OUTSIDE_TREADS}` : ""}`);
   return undefined;
 }
 
@@ -970,6 +987,35 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     return { kind: "shaft", shaftType: keyword, wall: wall!, offset: offset!, width: width!, ...(depth ? { depth } : {}), inferred, location };
   }
 
+  // STEPS and RAILING: what stands along a terrace's edge, on a whole side of it or, with OFFSET and WIDTH, a part.
+  if (keyword === "STEPS" || keyword === "RAILING") {
+    missing("WALL");
+    const wall = stringValue(fields.WALL);
+    const offset = scalar(fields.OFFSET);
+    const width = scalar(fields.WIDTH);
+    if (fields.WALL !== undefined && !wall) invalid("WALL", "a side of a terrace, such as Porch_BOTTOM");
+    if (fields.OFFSET !== undefined && !offset) invalid("OFFSET", "a length along the side from its low end");
+    if (fields.WIDTH !== undefined && !width) invalid("WIDTH", "a length along the side");
+    if ((fields.OFFSET === undefined) !== (fields.WIDTH === undefined)) {
+      parser.error("MISSING_PARAMETER", `${keyword} on a part of a side takes both OFFSET and WIDTH, and this one has only ${fields.OFFSET === undefined ? "WIDTH" : "OFFSET"}. Add ${fields.OFFSET === undefined ? "OFFSET" : "WIDTH"}, or remove ${fields.OFFSET === undefined ? "WIDTH" : "OFFSET"} for the whole side.`, keywordToken);
+    }
+    if (keyword === "STEPS") {
+      const treads = fields.TREADS === undefined ? undefined : treadsOf(fields.TREADS, "TREADS", invalid);
+      if (diagnostics.length > initialDiagnostics) return null;
+      return { kind: "steps", wall: wall!, ...(offset ? { offset, width: width! } : {}), ...(treads !== undefined ? { treads } : {}), inferred, location };
+    }
+    if (fields.OFFSET !== undefined && wall && !/_(TOP|BOTTOM|LEFT|RIGHT|DIAGONAL)$/.test(wall)) {
+      parser.error("MISSING_PARAMETER", "A RAILING with OFFSET and WIDTH stands on a part of one side, and this one names no side. Add WALL, or remove OFFSET and WIDTH for every open side.", keywordToken);
+    }
+    const type = stringValue(fields.TYPE);
+    if (fields.TYPE !== undefined && !(RAILING_TYPES as readonly string[]).includes(type ?? "")) {
+      const named = RAILING_NAMES[type ?? ""];
+      parser.error("INVALID_PARAMETER", `RAILING TYPE must be ${RAILING_TYPES.slice(0, -1).join(", ")} or ${RAILING_TYPES.at(-1)}: OPEN is bars (the default), SOLID a parapet, GLASS panes, and SLATS a screen of upright slats.${named ? ` Write TYPE=${named}.` : didYouMean(type ?? "", RAILING_TYPES)}`, keywordToken);
+    }
+    if (diagnostics.length > initialDiagnostics) return null;
+    return { kind: "railing", wall: wall!, ...(offset ? { offset, width: width! } : {}), ...(type !== undefined ? { type: type as RailingType } : {}), inferred, location };
+  }
+
   if (keyword === "COLUMN") {
     missing("X");
     missing("Y");
@@ -1061,6 +1107,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     }
     const clearance = scalar(fields.CLEARANCE);
     if (fields.CLEARANCE !== undefined && !clearance) invalid("CLEARANCE", "a length");
+    // STEPS=2 or STEPS=TRUE: steps down to the ground outside, for a door with no terrace.
+    const stepsWord = stringValue(fields.STEPS);
+    const steps = fields.STEPS === undefined || stepsWord === "FALSE" ? undefined : stepsWord === "TRUE" ? OUTSIDE_TREADS : treadsOf(fields.STEPS, "STEPS", invalid);
     if (diagnostics.length > initialDiagnostics) return null;
     return {
       kind: "opening",
@@ -1080,6 +1129,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       ...(leaves && (leaves.value === 1 || leaves.value === 2) ? { leaves: leaves.value as 1 | 2 } : {}),
       ...(special ? { doorType: doorType as OpeningDefinition["doorType"] } : {}),
       ...(slide === "START" || slide === "END" ? { slide } : {}),
+      ...(steps !== undefined ? { steps } : {}),
       clearance,
       isInferred: inferredDefinition,
       inferred,

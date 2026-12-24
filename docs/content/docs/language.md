@@ -214,6 +214,58 @@ The terrace stays outdoor ground, as under a `roof` with `over`: it is not part 
 
 Each terrace in `covers` must be on the roof's own storey (`UNKNOWN_ROOF_TERRACE`, `WRONG_STOREY`), have no `roof` with `over` of its own (`DUPLICATE_ROOF`), and lie beside a room this roof covers, or beside another terrace in `covers` that does (`ROOF_TERRACE_APART`). A room under the storey above has that storey's roof, not this one, so a terrace beside only such rooms takes a `roof` with `over`. Where the storey above stands over part of the terrace, the roof covers the rest; where it stands over all of it, `check` warns (`ROOF_NOTHING_TO_COVER`). The [terrace under the house's roof](../../examples/terrace-under-roof/) is an example.
 
+### Outside steps and railings
+
+```json
+"terrace:Porch":{"x":[1,2],"y":[0,1],"steps":{"wall":"bottom"},"railing":{}},
+"terrace:Deck":{
+  "x":[0,2],
+  "y":[4,5],
+  "steps":{"wall":"top","offset":2200,"width":2400,"treads":3},
+  "railing:1":{"wall":"left","type":"slats"},
+  "railing:2":{"wall":"top","type":"solid"},
+  "railing:3":{"wall":"right","type":"glass"}
+}
+```
+
+`steps` and `railing` are parts of a `terrace` that stand along its edge. Each is on one side, `"wall":"bottom"`, `"top"`, `"left"` or `"right"`, and takes all of it, or the part `width` long that starts at `offset` from the side's left or bottom end. Write both or neither. A terrace without them is drawn as before. More than one of a kind takes a name in its key, as furniture does: `railing:1`, `railing:2`.
+
+**Steps** go down to the ground outside the edge, each tread 300 mm deep, 2 of them unless `treads` says (1 to 20). They count in no area, and not in the house's size. Steps with the same number of treads on two sides that meet go on round the corner. Only a terrace on the ground storey has ground to go down to (`STEPS_NO_GROUND`), and only on a side open to the outside (`STEPS_NOT_OUTSIDE`).
+
+**A railing** stands just inside the edge, so the terrace's area stays as it is:
+
+| `type` | what it is | height | thickness |
+| --- | --- | --- | --- |
+| `open` (the default) | a railing one sees through | 1 m | 40 mm |
+| `solid` | a parapet | 1 m | 100 mm |
+| `glass` | glass panes under a handrail | 1 m | 40 mm |
+| `slats` | a slatted screen, for privacy | 1.8 m | 50 mm |
+
+- Without `wall` it takes every stretch open to the outside that no other railing of the terrace has. `"railing":{}` is the whole edge.
+- A side against the house, another terrace or a carport has a railing only when `wall` names it.
+- It leaves out the steps, any door or opening in the edge, and the posts and [columns](#columns) that stand there. The deck above has steps in the middle of its parapet, and the parapet is simply `"wall":"top"`.
+- Furniture is measured from the edge, as without a railing. A piece that stands in a `solid` one is `FURNITURE_IN_RAILING`, which gives the `padding` that clears it.
+
+Two railings on one stretch are `DUPLICATE_RAILING`, two flights of steps `DUPLICATE_STEPS`, and an `offset` and `width` past the end of the side `STEPS_OUTSIDE_EDGE` or `RAILING_OUTSIDE_EDGE`.
+
+**A door with no terrace** before it takes its steps itself, as the number of treads, or `true` for 2:
+
+```json
+"door:outside-Kitchen":{"between":["outside","Kitchen"],"side":"right","width":900,"steps":2}
+```
+
+They are 200 mm wider than the door on each side, where nothing of the house is in the way. A door that opens `"outward"` first gets a landing as deep as its leaf, level with the floor. A door to a terrace takes no `steps`: write them on the terrace.
+
+`plandl check` also looks at what the edge does to the rest of the plan:
+
+- **In the way.** Steps that run into the house, another terrace, a window well, a garage's ramp or other steps are `STEPS_BLOCKED`.
+- **The way in.** Nobody walks through a railing. A terrace on the ground with one along every open side, and no steps or gap, is closed like a courtyard, and a door onto it is no entrance (`NO_ENTRANCE`).
+- **Under a roof.** A post of a [covered terrace](#covered-terraces) that would stand in the way of the steps moves to their end, and the railing runs from post to post.
+- **Upstairs.** A balcony takes a railing too, which then shows in the drawing. Where none is written, the 3D view puts its usual guard.
+- **On a plot.** The [path](#gates-and-paths) to a building ends at the foot of the steps of its front door, or of the terrace before it. The steps stay inside the fence, and clear of the other buildings, the trees and the garden furniture.
+
+In the [3D view](../3d-view/) a house on its own stands 250 mm above the ground, so 2 treads make three rises of 83 mm. On a plot, where the lawn is level with a house's floor, a building with outside steps stands 250 mm above it. The [steps and railings example](../../examples/steps-and-railings/) has a porch, a deck, a side door and a balcony.
+
 ### Saunas
 
 ```json

@@ -142,6 +142,8 @@ class Writer {
       if (field === "wall" && space !== undefined && typeof value === "string" && /^[a-z]+$/.test(value)) parts.push(`WALL=${space}_${value.toUpperCase()}`);
       else parts.push(`${field.toUpperCase()}=${lineValue(value, field)}`);
     }
+    // A railing on no side of its terrace stands along every open one.
+    if (kind === "RAILING" && space !== undefined && own.wall === undefined) parts.splice(1, 0, `WALL=${space}`);
     const options = [...inherited, ...optionsOfKey(key).filter((option) => !inherited.includes(option))];
     if (options.length > 0) parts.push(`OPTION=${options.length === 1 ? options[0] : `[${options.join(",")}]`}`);
     const group = options.length === 1 ? this.groups.get(options[0]!) : undefined;

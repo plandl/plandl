@@ -45,6 +45,7 @@ A plan states one height: each `storey`'s floor-to-floor `height`. The [3D view]
 | Basement window sill | 1100mm | Bottom of a `window`'s glass in a [basement](../language/#basements-and-window-wells), where its well's floor is |
 | Window head | 2100mm | Top of a `window`'s glass, level with the door heads; a `"tall":"ceiling"` window's glass reaches the ceiling |
 | Balcony guard | 1000mm | On the open edges of a `terrace` above the first storey, and across a tall window or a door above it with no floor outside; also the railing across an `opening` [onto a `void` or a stairwell](../language/#openings-onto-stairs-and-voids) |
+| Slatted screen | 1800mm | A `railing` with `"type":"slats"`; the other types stand as high as a balcony guard ([steps and railings](#outside-steps-and-railings)) |
 | Carport | 2400mm | Underside of a carport's roof, which is 150mm thick |
 | Covered terrace | 2400mm | Eaves of the roof over a terrace (a `roof` with `over`), 150mm thick; a lean-to's come down to 2100mm to stay under the house's eaves ([below](#covered-terraces)) |
 | Fence | 1200mm | Top of a `plot`'s fence, board or open (a `fence` with `"type":"open"`), on posts 100mm taller |
@@ -427,6 +428,22 @@ A [`roof` with `over`](../language/#covered-terraces) covers a terrace with a ro
 | Lowest eaves | 2100mm | to fit, a lean-to's eaves come down to the height of a door, and then its slope flattens, to 5° and below |
 | Covering | sheet below 15°, tiles from 15° | the pitch tiles need |
 | Thickness | 150mm | as a carport's roof, square to the slope |
+
+### Outside steps and railings
+
+What a terrace's [`steps` and `railing`](../language/#outside-steps-and-railings) and a door's `steps` leave out takes these values. The heights are fixed, for the [3D view](../3d-view/) only.
+
+| Setting | Default | Why |
+|---|---:|---|
+| `treads` | 2 | the floor of a house on its own is 250mm above the ground, so two treads make three rises of 83mm |
+| Tread | 300mm deep | the depth of a pool's steps, and enough for a whole foot |
+| `offset` and `width` | the whole side | for `railing` without `wall`, every open side the steps and the other railings leave |
+| A door's steps | 200mm wider on each side | room to stand beside the leaf's handle |
+| Landing | as deep as the leaf | only under a door that opens `"outward"`, so nobody stands on a step while it swings |
+| `type` | `open` | a railing one sees through |
+| Height | 1000mm, `slats` 1800mm | a balcony guard's height; a screen hides people standing |
+| Thickness | `open` and `glass` 40mm, `slats` 50mm, `solid` 100mm | inside the edge of the ground |
+| Ground on a plot | 250mm below the floor | only for a building with outside steps; the others stand level with the lawn |
 
 ### Saunas, pools, and garages
 

@@ -41,6 +41,11 @@ import {
   TERRACE_ROOF_OVERHANG,
   TERRACE_ROOF_SOURCE,
   POTTED_PLANT_SOURCE,
+  DOOR_STEPS_MARGIN,
+  MAX_OUTSIDE_TREADS,
+  OUTSIDE_TREAD,
+  OUTSIDE_TREADS,
+  RAILING_DEPTHS,
   RAMP_CLEARANCE,
   RAMP_EASE,
   RAMP_LANDING,
@@ -54,9 +59,9 @@ import {
   WELL_MAX_DEPTH,
   WELL_PROJECTION
 } from "./defaults.js";
-import { BASEMENT_WINDOW_SILL, PLANTER_BOX_HEIGHT, POTTED_PLANT_FORMS, SLAB_THICKNESS, TABLE_FLOWERS_HEIGHT, TREE_FORMS } from "./heights.js";
+import { BASEMENT_WINDOW_SILL, PLANTER_BOX_HEIGHT, POTTED_PLANT_FORMS, RAILING_HEIGHT, SCREEN_HEIGHT, SLAB_THICKNESS, TABLE_FLOWERS_HEIGHT, TREE_FORMS } from "./heights.js";
 import { RAMP_MIN_HEIGHT, rampLength } from "./ramps.js";
-import { BEYOND_TYPES, BUSH_TYPES, FENCE_TYPES, POTTED_PLANT_TYPES, TREE_TYPES, type DOOR_TYPES, type FurnitureType, type RoomType } from "./types.js";
+import { BEYOND_TYPES, BUSH_TYPES, FENCE_TYPES, POTTED_PLANT_TYPES, RAILING_TYPES, TREE_TYPES, type DOOR_TYPES, type FurnitureType, type RoomType } from "./types.js";
 
 // PlanDL's add-ons: the features an ordinary home does without, kept out of the main specification (spec.txt and
 // guide.txt) and published as a specification of their own, addons.txt. The compiler reads them like any other object.
@@ -66,7 +71,7 @@ import { BEYOND_TYPES, BUSH_TYPES, FENCE_TYPES, POTTED_PLANT_TYPES, TREE_TYPES, 
 // compiler's own tables, and leaves its types out of the main specification's lists. To add one, add an entry here,
 // give its warnings its id in WARNINGS (analyze.ts), and name it in a section of SPEC_SECTIONS (spec.ts).
 
-export type AddonId = "basements" | "roofs" | "coveredTerraces" | "fireplaces" | "cars" | "indoorPlants" | "plots" | "buildings" | "options";
+export type AddonId = "basements" | "roofs" | "coveredTerraces" | "terraceEdges" | "fireplaces" | "cars" | "indoorPlants" | "plots" | "buildings" | "options";
 
 export interface Addon {
   readonly heading: string;
@@ -215,6 +220,49 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   "covers" apart from the rooms that roof covers, "covers" with "over", and a lean-to falling towards the house wall.
 - A carport has a flat roof without a roof object; a roof "over" it gives it another. plandl orient turns "down".`,
     sources: [`Covered terraces: ${TERRACE_ROOF_SOURCE}`]
+  },
+
+  terraceEdges: {
+    heading: "OUTSIDE STEPS AND RAILINGS",
+    lines: [
+      `"steps:<n>":{"wall":side,"offset"?:length,"width"?:length,"treads"?:1-${MAX_OUTSIDE_TREADS}}   in a terrace`,
+      `"railing:<n>":{"wall"?:side,"offset"?:length,"width"?:length,"type"?:"${choices(RAILING_TYPES)}"}   in a terrace`,
+      `"steps":treads|true   on a door or opening to "outside"`
+    ],
+    text: `- What stands along the edge of a terrace, porch or balcony: "steps" down to the ground and "railing", each on one side
+  of it: "wall":"bottom", "top", "left" or "right". They take that whole side, or "width" of it from "offset", which
+  counts along the terrace's edge from its left or bottom end; write both or neither. A plan without them has none. A
+  porch with steps along its front and a railing on the sides that are left, and a terrace with steps in the middle of
+  a parapet, a slatted screen and glass:
+    "terrace:Porch":{"x":[1,2],"y":[0,1],"steps":{"wall":"bottom"},"railing":{}}
+    "terrace:Deck":{"x":[0,1],"y":[0,1],
+      "steps":{"wall":"bottom","offset":2600,"width":2500},
+      "railing:1":{"wall":"left","type":"slats"},
+      "railing:2":{"wall":"bottom","type":"solid"},
+      "railing:3":{"wall":"right","type":"glass"}}
+- "type":"open" is bars (the default), "solid" a parapet, "glass" panes and "slats" a slatted screen for privacy. Each is
+  ${RAILING_HEIGHT / 1000}m high, slats ${SCREEN_HEIGHT / 1000}m. It stands just inside the edge, ${RAILING_DEPTHS.OPEN}mm thick (solid ${RAILING_DEPTHS.SOLID}mm, slats ${RAILING_DEPTHS.SLATS}mm), so the terrace
+  keeps its area and furniture its offsets; give furniture against a solid one a "padding" of ${RAILING_DEPTHS.SOLID} (FURNITURE_IN_RAILING).
+- A railing without "wall" takes every stretch open to the outside that no other railing has. A side against the house,
+  another terrace or a carport gets one only when "wall" names it. Every railing leaves out the steps, the doors and
+  openings in its edge, and the posts and columns, so a side with steps in it needs no sums.
+- Steps lie outside the edge, ${OUTSIDE_TREAD}mm a tread, ${OUTSIDE_TREADS} treads unless "treads" says, and count in no area. They go down to the
+  ground, so only a terrace of the ground storey has them (STEPS_NO_GROUND), on a side open to the outside
+  (STEPS_NOT_OUTSIDE). Steps with as many treads on two sides that meet go on round the corner. A post of the
+  terrace's roof that would stand in their way moves to their end.
+- An outside door with no terrace before it has steps of its own, written as the number of treads, or true for ${OUTSIDE_TREADS}. They
+  are ${DOOR_STEPS_MARGIN}mm wider than the door on each side where there is room, and begin with a landing as deep as the leaf when it
+  opens outward. A door to a terrace takes none: write them on the terrace.
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"steps":2}
+- Keep the ground they lie on free of the house, other terraces, window wells and ramps (STEPS_BLOCKED).
+- A balcony takes a railing too; without one, 3D still puts a guard along its open edges.
+    "terrace:Balcony":{"x":[0,1],"y":[0,1],"railing":{"type":"solid"}}
+- Nobody walks through a railing: a ground terrace with one along every open side, and no steps or gap in it, is closed
+  like a courtyard, and a door to it is no way in (NO_ENTRANCE).
+- On a plot, the path to a building ends at the foot of the steps of its front door, or of that door's terrace. The
+  steps stay inside the fence and clear of the other buildings, trees and garden furniture.
+- In 3D a house alone stands ${SLAB_THICKNESS}mm above its land, so ${OUTSIDE_TREADS} treads make ${OUTSIDE_TREADS + 1} rises of ${Math.round(SLAB_THICKNESS / (OUTSIDE_TREADS + 1))}mm. On a plot, a building with outside
+  steps is raised as much above the lawn; the others are level with it.`
   },
 
   fireplaces: {
