@@ -403,7 +403,7 @@ The [two-storey example](../../examples/two-storey/) is a whole house. All store
 "stair:TwoTurns":{"x":[2,3],"y":[1,2],"up":"bottom","shape":"c","turn":"left"}
 ```
 
-These are four stairs that could stand in one place, one at a time. A `stair` is written once, in the storey it starts from, and rises to the next storey. It takes the same grid cells on both storeys: on the lower one it is the flight, on the upper one the stairwell. No other space uses those cells, except a room [under the stair](#under-a-stair), one [over its first steps](#over-the-first-steps), and a room or void on [the floor it leaves free](#the-floor-a-stair-leaves-free). The stair keeps its name on both storeys: connect it with an `opening` (or `door`) in each storey, at its foot on the lower one and at its head on the upper one. Put each opening in the wall across the end of the flight, so you step on and off facing along it. An opening in the wall along a flight's side counts only with its middle within one tread of the first or last step: further along, it opens onto steps already above the floor, or onto a drop to the storey below, and `plandl check` warns `STAIR_WRONG_END`.
+These are four stairs that could stand in one place, one at a time. A `stair` is written once, in the storey it starts from, and rises to the next storey. It takes the same grid cells on both storeys: on the lower one it is the flight, on the upper one the stairwell. No other space uses those cells, except a room [under the stair](#under-a-stair), a room or terrace [over its first steps](#over-the-first-steps), [the next stair up](#one-stair-over-another), and a room or void on [the floor it leaves free](#the-floor-a-stair-leaves-free). The stair keeps its name on both storeys: connect it with an `opening` (or `door`) in each storey, at its foot on the lower one and at its head on the upper one. Put each opening in the wall across the end of the flight, so you step on and off facing along it. An opening in the wall along a flight's side counts only with its middle within one tread of the first or last step: further along, it opens onto steps already above the floor, or onto a drop to the storey below, and `plandl check` warns `STAIR_WRONG_END`.
 
 A flight runs right up to the wall at its end. Where that wall is solid, you step on or off sideways, on a single tread, even if the floor inside an L or C lies beside it. `check` warns `STAIR_ENDS_AT_WALL` unless the opening leaves at least 400 mm of the flight's width free there.
 
@@ -453,7 +453,7 @@ The stair is a U between `x` lines 0 and 2, and the WC takes its right half, und
 - **Headroom.** The ceiling slopes with the flight and is highest at its head, so put the door at the high end and the toilet's back at the low end. `LOW_HEADROOM` keeps 2 m over a door, over a hall and over the floor where someone stands at a piece of furniture or in a shower, and 1.5 m over a toilet, a sink, a bed or a seat. A wardrobe is built to the slope, so it may stand where the stair is lower. A `"type":"storage"` room may be low all over, with a door made to fit.
 - **Areas.** The room counts all its floor and the stair counts the rest. Floor less than 1.5 m high does not count toward the room's [least size](../checks/#room-type-rules).
 
-One flight above another leaves no such room: on a storey in the middle of the house, the cells of the stair that arrives from below are its stairwell, open to the flight under it.
+Under [a stair that stands over another](#one-stair-over-another) there is no such room: the cells of the stair that arrives from below are its stairwell, open to the flight under it.
 
 The drawing shows the flight over the room in dashed lines, and the [3D view](../3d-view/) its sloping underside. The [rooms under stairs example](../../examples/under-stairs/) has a WC, a corner for a washing machine and a wardrobe there.
 
@@ -469,8 +469,31 @@ Upstairs, a room may reach out over a stair's first steps, as far as 2 m stays f
 ```
 
 - **How far.** Usually over two to four steps; `plandl check` works it out from the storey's height and the stair's steps. In a U or C stair they are the first flight's, beside the head, never over it. A room too far in is an error (`ROOM_OVERLAP`) that says how much height is left there, and the cells to take or the grid line to add.
+- **A terrace** may do the same, such as a roof terrace over the front of a stair. Its floor is taken as 400 mm thick, a room's 250 mm and about 150 mm of insulation, which a flat roof over a heated room needs, so it reaches over two or three steps. The house's outer wall stands at its edge, over the stair. The [3D view](../3d-view/) draws its floor 250 mm thick, as every floor.
 - **The edge.** A wall stands between the room and the stairwell. An `opening` there takes it away, with a [railing](#openings-onto-stairs-and-voids) across the drop; nobody goes through it, and a door there is an error (`ROOMS_NOT_ADJACENT`).
 - **Areas.** The room counts its floor. The stairwell has none, and downstairs the stair keeps its whole rectangle.
+
+### One stair over another
+
+In a house of three storeys or more, a basement counted, the stair that goes on up may take the cells of the one that arrives:
+
+```json
+"storey:Ground":{
+  "stair:Lower":{"x":[0,1],"y":[1,2],"up":"top"}
+},
+"storey:First":{
+  "stair:Upper":{"x":[0,1],"y":[1,2],"up":"top"},
+  "opening:Head-Lower":{"between":["Head","Lower"],"width":850},
+  "opening:Landing-Upper":{"between":["Landing","Upper"],"side":"bottom","width":850}
+}
+```
+
+- **What fits.** The same `x`, `y`, `shape`, `up` and `turn` always run at one height over each other, and that is how stairwells are usually built. Any other pair may share cells, all or some of them, where 2 m or more is left between the lower stair's steps and the upper one's underside, everywhere people walk. Where less is left it is an error (`ROOM_OVERLAP`) that says how much, where, and what to change.
+- **The way up.** On the storey between, people come off the lower stair at its head and step onto the upper one at its foot. Each end needs its `opening`, and one opening may serve both when it is in front of both, as at the end of a U stair.
+- **The floor beside them.** No room goes under the upper stair where the lower one's well is. Inside an L or C, a room or a void may take the floor that both stairs leave free.
+- **The drawing** of the storey between shows the upper stair, `UP`, as far as a break line where the plan is cut, and past it the lower one, `DN`.
+
+The [townhouse example](../../examples/townhouse/) has two straight stairs one over the other, and a roof terrace over the first steps of the upper one.
 
 ### The floor a stair leaves free
 

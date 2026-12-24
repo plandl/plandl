@@ -19,7 +19,7 @@ A narrow house, 6.2 m wide and 11 m deep, on three floors. Use the **Storey** me
 
 **Round the house.** The porch is a `terrace` on the ground floor, and the balcony a `terrace` on the same cells of the first floor, so the balcony is the porch's roof. At the back, the veranda has a lean-to `roof` `"over"` it, and the patio beside it is open to the sky, with loungers and a barbecue. The land round it, with a fence, a path and a garden, would be a [plot spec](../../docs/language/#plot-specs) with a building for the house.
 
-**Two stairs.** A `stair` takes the same cells on the storey it starts from and on the one above, so the second stair cannot stand where the first one's well is. They stand side by side: the first rises from the hall toward the back, `"up":"top"`, to the landing; the second starts beside its head and climbs back toward the front, `"up":"bottom"`, to the second floor. Each opens across its end, so you step on and off facing along it.
+**Two stairs.** A `stair` takes the same cells on the storey it starts from and on the one above. The second stair could stand right over the first, as in the [townhouse](../townhouse/). Here they stand side by side: the first rises from the hall toward the back, `"up":"top"`, to the landing; the second starts beside its head and climbs back toward the front, `"up":"bottom"`, to the second floor. Each opens across its end, so you step on and off facing along it.
 
 **The chimney.** The living room's `fireplace` stands in front of a `chimney` in the outer wall, both inside `"room:Living"`:
 

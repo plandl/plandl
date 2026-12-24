@@ -5,6 +5,7 @@ import {
   lowestOver,
   openingOutline,
   wallInStair,
+  flightsAcross,
   wallUnderFlight,
   takenCells,
   allSpaces,
@@ -1932,10 +1933,13 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       const walls = storey.part.walls.filter((wall) => wall.thickness > 0 && !storey.part.stairs.some((stair) => wallUnderFlight(stair, wall)));
       // Beside the floor a stair leaves free, the top of a wall may lie open to a void: it is plastered.
       const inside = walls.map((wall) => storey.part.stairs.some((stair) => wallInStair(stair, wall)));
-      [...walls.map((wall) => wallPoints(wall)), ...wallJoins(walls).map((join) => join.square)].forEach((footprint, index) => {
+      const crossed = walls.map((wall) => ceiling ? storey.part.stairs.flatMap((stair) => flightsAcross(stair, wall)) : []);
+      [...walls.map((wall) => wallPoints(wall)), ...wallJoins(walls).map((join) => join.square)].flatMap((footprint, index) => (crossed[index] ?? [])
+        .reduce((left, { minX, maxX, minY, maxY }) => left.flatMap((piece) => subtractConvex(piece, rectangle(minX, minY, maxX, maxY))), [footprint])
+        .map((piece, part) => ({ footprint: piece, index, part }))).forEach(({ footprint, index, part }) => {
         const plaster = inside[index] === true;
         add({
-          id: `slab:${level}:${ceiling ? "over" : "under"}:${index}`,
+          id: `slab:${level}:${ceiling ? "over" : "under"}:${index}${part > 0 ? `~${part}` : ""}`,
           kind: ceiling ? "roof" : "slab",
           material: plaster ? "inner-wall" : "roof",
           sides: plaster ? "inner-wall" : OUTSIDE_MATERIAL,

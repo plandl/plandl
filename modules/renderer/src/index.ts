@@ -1380,7 +1380,10 @@ function drawPart(
   for (const room of spaces) {
     const fill = room.terraceType === "GARDEN" ? LAWN_FILL : covered.has(room.name) ? "#e2e8f0" : room.type === "TERRACE" ? "#edf2f7" : room.type === "VOID" ? "white" : "#f7fafc";
     // A terrace's ground reaches past its grid lines where it faces the open, flush with the outer walls' faces.
-    const shapes = room.outline ? room.outline.polygons : [room.half ? spaceOutline(room) : roomRectangle(room)];
+    // A stair's rectangle ends where a terrace lies over its first steps.
+    const terraces = room.stair ? room.given?.filter((claim) => roots.get(claim.room)?.type === "TERRACE") ?? [] : [];
+    const shapes = room.outline ? room.outline.polygons
+      : terraces.reduce((left, { bounds: { minX, maxX, minY, maxY } }) => left.flatMap((piece) => subtractConvex(piece, rectangle(minX, minY, maxX, maxY))), [room.half ? spaceOutline(room) : roomRectangle(room)]);
     for (const shape of shapes) output.push(polygon(shape, frame, `fill="${fill}" stroke="none"`));
   }
   for (const room of spaces) {

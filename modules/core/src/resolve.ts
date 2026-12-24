@@ -763,7 +763,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         const taker = flights === spaces[index] ? spaces[other]! : spaces[index]!;
         // Over another stair's well, the well says what floor there is (below), and this one only what it leaves of it.
         const well = flights?.stacked?.map(({ room }) => plan.stairs.find((stair) => stair.name === room)!).find((stair) => overlaps(stair, taker));
-        if (well && (taker.type === "ROOM" || taker.type === "VOID") && !taker.half && layOutStair(well, []) && typeof claimOverStair(well, taker, { grid: lines, wall: defaults.innerThickness / 2, up: flights!.name }) === "string") continue;
+        if (well && (taker.type === "ROOM" || taker.type === "VOID" || taker.type === "TERRACE") && !taker.half && layOutStair(well, []) && typeof claimOverStair(well, taker, { grid: lines, wall: defaults.innerThickness / 2, up: flights!.name }) === "string") continue;
         if (flights && taker.type === "ROOM" && !taker.half && layOutStair(flights, [])) {
           const claim = claimUnderStair(flights, taker, { grid: lines, inset: insideAt });
           if (typeof claim !== "string") flights.under = [...flights.under ?? [], claim];
@@ -779,7 +779,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         }
         const stairwell = [spaces[index]!, spaces[other]!].find((space) => space.stair?.part === "TOP");
         const over = stairwell === spaces[index] ? spaces[other]! : spaces[index]!;
-        if (stairwell && (over.type === "ROOM" || over.type === "VOID") && !over.half && layOutStair(stairwell, [])) {
+        if (stairwell && (over.type === "ROOM" || over.type === "VOID" || over.type === "TERRACE") && !over.half && layOutStair(stairwell, [])) {
           const up = stairwell.stacked?.find(({ room }) => overlaps(plan.stairs.find((stair) => stair.name === room && stair !== stairwell)!, over))?.room;
           const claim = claimOverStair(stairwell, over, { grid: lines, wall: defaults.innerThickness / 2, ...(up !== undefined ? { up } : {}) });
           if (typeof claim !== "string") stairwell.given = [...stairwell.given ?? [], claim];
@@ -951,15 +951,19 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   // the building's outer faces.
   const outsideOf = (axis: "X" | "Y", index: number): number => outsideAt(axis, index);
   const terraces = spaces.filter((space) => space.type === "TERRACE");
+  const rangeOf = ([low, high]: readonly [number, number]): number[] => Array.from({ length: high - low }, (_, at) => low + at);
   const grounds = outlines({
     x,
     y,
     outside: outsideOf,
-    indoor: spaces.filter((space) => space.type !== "TERRACE").map((space) => ({
-      i: space.x,
-      j: space.y,
-      ...(space.half ? { legs: halfLegs(space.half), triangle: halfTriangle(space.bounds, space.half) } : {})
-    })),
+    // Of a stair with a terrace over its first steps, the cells it keeps.
+    indoor: spaces.filter((space) => space.type !== "TERRACE").flatMap((space) => space.given?.some(({ room }) => terraces.some(({ name }) => name === room))
+      ? rangeOf(space.x).flatMap((i) => rangeOf(space.y).filter((j) => !givenUp(space, i, j)).map((j) => ({ i: [i, i + 1] as [number, number], j: [j, j + 1] as [number, number] })))
+      : [{
+        i: space.x,
+        j: space.y,
+        ...(space.half ? { legs: halfLegs(space.half), triangle: halfTriangle(space.bounds, space.half) } : {})
+      }]),
     items: terraces.map((space) => ({ i: space.x, j: space.y, compound: space.compound })),
     walkways: []
   });
