@@ -1,8 +1,9 @@
 import { DOOR_STEPS_MARGIN, OUTSIDE_TREAD, OUTSIDE_TREADS, RAILING_DEPTHS, SLAT_SPACING, SLAT_WIDTH, doorLeafWidth } from "./defaults.js";
 import { openingInward } from "./half.js";
 import { RAILING_HEIGHT, SCREEN_HEIGHT } from "./heights.js";
+import { partitionBox, runsWith } from "./partition.js";
 import { anticlockwise, area, clipConvex } from "./polygons.js";
-import type { OutlineBeyond, Point, RailingDefinition, RailingType, ResolvedOpening, ResolvedRailing, ResolvedSteps, Scalar, SourceLocation, StepsDefinition, WallSide } from "./types.js";
+import type { OutlineBeyond, Point, RailingDefinition, RailingType, ResolvedOpening, ResolvedPartition, ResolvedRailing, ResolvedSteps, Scalar, SourceLocation, StepsDefinition, WallSide } from "./types.js";
 
 // What stands along the edge of a terrace: outside steps down to the ground, and railings, parapets, glass and slatted
 // screens. Steps lie outside the edge and a railing just inside it, so neither changes the terrace's ground. An outside
@@ -12,6 +13,8 @@ const EPSILON = 1e-6;
 const SIDES: readonly WallSide[] = ["BOTTOM", "TOP", "LEFT", "RIGHT"];
 /** A shorter end of a railing is left out, mm, as one across a stairwell's opening is. */
 const SHORTEST_RAILING = 100;
+/** A partition this close to a terrace's edge stands along it, mm: nobody walks between the two. */
+const WALL_AT_EDGE = 300;
 /** A stretch of a side too short to step off is not given steps, mm. */
 const SHORTEST_STEPS = 300;
 
@@ -35,6 +38,8 @@ export interface TerraceSides {
   edges: (name: string, side: WallSide) => TerraceEdge[];
   millimetres: (value: Scalar, label: string, allowZero: boolean) => number;
   report: (code: string, message: string, location: SourceLocation) => void;
+  /** The partitions standing on the terraces: steps along a whole side leave out the ones along its edge. */
+  walls?: readonly ResolvedPartition[];
 }
 
 const overlapArea = (a: readonly Point[], b: readonly Point[]): number => area(clipConvex(anticlockwise(a), anticlockwise(b)));
@@ -44,6 +49,23 @@ const across = (side: WallSide): boolean => side === "BOTTOM" || side === "TOP";
 /** Unit vector out of a terrace over one of its sides. */
 export function outOf(side: WallSide): Point {
   return side === "BOTTOM" ? { x: 0, y: -1 } : side === "TOP" ? { x: 0, y: 1 } : side === "LEFT" ? { x: -1, y: 0 } : { x: 1, y: 0 };
+}
+
+/** What is left of a stretch of a side once some spans along it are taken out. */
+const without = <Edge extends TerraceEdge>(edge: Edge, cuts: ReadonlyArray<readonly [number, number]>): Edge[] => cuts.reduce<Edge[]>((pieces, [low, high]) => pieces.flatMap((piece) => {
+  if (high <= piece.from + EPSILON || low >= piece.to - EPSILON) return [piece];
+  return [{ ...piece, to: Math.min(piece.to, low) }, { ...piece, from: Math.max(piece.from, high), offset: piece.offset + Math.max(piece.from, high) - piece.from }].filter(({ from, to }) => to - from > EPSILON);
+}), [edge]);
+
+/** The spans of a side that partitions standing along its edge take, so nobody steps off it there. */
+export function wallsAlong(edge: Pick<TerraceEdge, "side" | "fixed" | "from" | "to">, walls: readonly ResolvedPartition[]): Array<[number, number]> {
+  const out = outOf(edge.side);
+  return walls.filter((wall) => runsWith(wall, edge.side)).flatMap((wall): Array<[number, number]> => {
+    const { minX, maxX, minY, maxY } = partitionBox(wall);
+    const [low, high, near, far] = across(edge.side) ? [minX, maxX, minY, maxY] : [minY, maxY, minX, maxX];
+    const inside = [near, far].map((value) => (edge.fixed - value) * (out.x + out.y));
+    return Math.min(...inside) < WALL_AT_EDGE && Math.max(...inside) > 1 && high > edge.from && low < edge.to ? [[low, high]] : [];
+  });
 }
 
 /** The ends of a stretch of a side, in the direction that keeps the terrace on its left. */
@@ -150,7 +172,11 @@ export function terraceSteps(definitions: readonly StepsDefinition[], sides: Ter
     const whole = !definition.offset;
     const taken = whole ? sides.edges(name, side) : partOf(sides, definition, "STEPS");
     if (!taken) continue;
-    const open = taken.filter((edge) => edge.beyond === "OUTSIDE" && (!whole || edge.to - edge.from >= SHORTEST_STEPS));
+    let open = taken.filter((edge) => edge.beyond === "OUTSIDE" && (!whole || edge.to - edge.from >= SHORTEST_STEPS));
+    if (whole && sides.walls) {
+      const past = open.flatMap((edge) => without(edge, wallsAlong(edge, sides.walls!))).filter((edge) => edge.to - edge.from >= SHORTEST_STEPS);
+      if (past.length > 0) open = past;
+    }
     if (open.length === 0 || (!whole && open.length < taken.length)) {
       const free = openSides(sides, name).filter((other) => other !== side);
       const against = taken.some((edge) => edge.beyond === "TERRACE") ? "another terrace" : "the house";
@@ -228,10 +254,6 @@ export function terraceRailings(definitions: readonly RailingDefinition[], sides
   interface Stretch extends TerraceEdge { type: RailingType; terrace: string; compound: string; location: SourceLocation }
   const taken: Stretch[] = [];
   const same = (a: TerraceEdge, b: TerraceEdge): boolean => a.side === b.side && Math.abs(a.fixed - b.fixed) < 1;
-  const without = (edge: TerraceEdge, cuts: ReadonlyArray<[number, number]>): TerraceEdge[] => cuts.reduce<TerraceEdge[]>((pieces, [low, high]) => pieces.flatMap((piece) => {
-    if (high <= piece.from + EPSILON || low >= piece.to - EPSILON) return [piece];
-    return [{ ...piece, to: Math.min(piece.to, low) }, { ...piece, from: Math.max(piece.from, high) }].filter(({ from, to }) => to - from > EPSILON);
-  }), [edge]);
   const add = (definition: RailingDefinition, name: string, edges: TerraceEdge[]): void => {
     const compound = sides.compound(name);
     for (const edge of edges) {
@@ -289,7 +311,7 @@ export function terraceRailings(definitions: readonly RailingDefinition[], sides
       ...gaps.filter(({ start, end }) => Math.abs(depth(start) - depth(end)) < 1 && depth(start) > -1 && depth(start) < reach + 1).map(({ start, end }) => span([start, end])),
       ...posts.filter((post) => post.some((point) => depth(point) < RAILING_DEPTHS[stretch.type] - 1) && post.some((point) => depth(point) > 1)).map(span)
     ];
-    return without(stretch, cuts).map((piece) => ({ ...stretch, ...piece }));
+    return without(stretch, cuts);
   }).filter(({ from, to }) => to - from >= SHORTEST_RAILING);
 
   const lines = cut.map((stretch) => ({ stretch, thickness: RAILING_DEPTHS[stretch.type], ...ends(stretch.side, stretch.fixed, stretch.from, stretch.to) }));
