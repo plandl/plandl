@@ -32,7 +32,7 @@
         "type":"vanity"
       },
       "wardrobe":{
-        "note":"A wardrobe has doors on its front and keeps 900mm in front to open them. Run it right to a side wall.",
+        "note":"A wardrobe has doors on its front and keeps 700mm in front to stand at it; leave 900mm for hinged doors. Run it right to a side wall.",
         "wall":"left",
         "offset":0,
         "width":1600

@@ -174,22 +174,22 @@ test("a table's side without chairs may be pushed against another piece", () => 
 
 // --- a straight shower or bath ---
 
-test("700mm of a straight shower's or bath's front is enough to step out", () => {
-  const room = (width, type = "BATHTUB") => found(living(
-    `${type} WALL=Living_TOP OFFSET=2m WIDTH=1.7m DEPTH=750mm`,
-    `CABINET WALL=Living_TOP OFFSET=2m PADDING=800mm WIDTH=${width}mm DEPTH=400mm CLEARANCE=0`
-  ), "CLEARANCE_BLOCKED");
+test("700mm of a straight shower's or bath's front is enough to step out, or of an open end", () => {
+  // Units right against both ends, so only the front is left.
+  const closed = (width, type, long) => [`${type} WALL=Living_TOP OFFSET=2m WIDTH=${long}mm DEPTH=750mm`,
+    "CABINET WALL=Living_TOP OFFSET=1.4m WIDTH=600mm DEPTH=750mm CLEARANCE=0", `CABINET WALL=Living_TOP OFFSET=${2000 + long}mm WIDTH=600mm DEPTH=750mm CLEARANCE=0`,
+    `CABINET WALL=Living_TOP OFFSET=2m PADDING=1m WIDTH=${width}mm DEPTH=400mm CLEARANCE=0`];
+  const room = (width, type = "BATHTUB", long = 1700) => found(living(...closed(width, type, long)), "CLEARANCE_BLOCKED");
   assert.deepEqual(room(1000), []);
   const blocked = room(1100);
   assert.equal(blocked.length, 1);
-  assert.match(blocked[0], /Keep 700mm free there to step out, over a width of at least 700mm \(now 600mm\)\. Move the cabinet: PADDING=1450mm or OFFSET=900mm\. Or move the bathtub: OFFSET=3100mm\.$/);
-  assert.equal(room(1100, "SHOWER").length, 1);
+  assert.match(blocked[0], /Keep 700mm free there to step out, over a width of at least 700mm \(now 600mm\)\. Move it: /);
+  assert.equal(room(600, "SHOWER", 900).length, 1);
   // Two pieces that leave 1000mm between them in two halves leave too little.
-  const halves = living(
-    "BATHTUB WALL=Living_TOP OFFSET=2m WIDTH=1.7m DEPTH=750mm",
-    "CABINET WALL=Living_TOP OFFSET=2.5m PADDING=800mm WIDTH=700mm DEPTH=400mm CLEARANCE=0"
-  );
-  assert.equal(found(halves, "CLEARANCE_BLOCKED").length, 1);
+  const halves = [...closed(0, "BATHTUB", 1700).slice(0, 3), "CABINET WALL=Living_TOP OFFSET=2.5m PADDING=1m WIDTH=700mm DEPTH=400mm CLEARANCE=0"];
+  assert.equal(found(living(...halves), "CLEARANCE_BLOCKED").length, 1);
+  // With one end open it is stepped out of there.
+  for (const end of [1, 2]) assert.deepEqual(found(living(...halves.filter((_, at) => at !== end)), "CLEARANCE_BLOCKED"), []);
 });
 
 // --- double beds from 1300mm ---
@@ -202,9 +202,10 @@ test("a bed under 1300mm is a single: its side may stand against a wall", () => 
   // The single still needs its open side, and the double both.
   const beside = (width, depth) => found(living(`BED WALL=Living_TOP OFFSET=0mm WIDTH=${width}mm`, `CABINET WALL=Living_TOP OFFSET=${width + 300}mm WIDTH=1m DEPTH=${depth}mm CLEARANCE=0`), "CLEARANCE_BLOCKED");
   assert.deepEqual([beside(1200, 1400).length, beside(1300, 1400).length], [1, 1]);
-  assert.match(beside(1200, 1400)[0], /The cabinet in Living is 300mm from the right side of the bed\. .* over a length of at least 800mm \(now 600mm\)\. Move the cabinet: OFFSET=1800mm\. Or move the bed: PADDING=1400mm\.$/);
-  // 800mm of the single's 2m side is enough to get in and out: a desk may stand beside the rest. A double is made from both sides.
+  assert.match(beside(1200, 1400)[0], /The cabinet in Living is 300mm from the right side of the bed\. .* over a length of at least 800mm \(now 600mm\)\. Move the cabinet: OFFSET=1800mm or PADDING=2000mm\. Or move the bed: PADDING=1400mm\.$/);
+  // 800mm of the single's 2m side is enough to get in and out: a desk may stand beside the rest. A double is made from both sides, and needs 1200mm of each.
   assert.deepEqual([beside(1200, 1200).length, beside(1300, 1200).length], [0, 1]);
+  assert.deepEqual(found(living("BED WALL=Living_TOP OFFSET=1m WIDTH=1.6m", "CABINET WALL=Living_TOP OFFSET=2.9m WIDTH=1m DEPTH=800mm CLEARANCE=0"), "CLEARANCE_BLOCKED"), []);
 });
 
 // --- a door's landing is as wide as its leaf ---
@@ -216,8 +217,8 @@ test("a hinged door's landing lies between its jambs, an opening's or a sliding 
   assert.deepEqual(widths("DOOR WALL=West_RIGHT OFFSET=1.5m WIDTH=1.6m LEAVES=2"), [1500, 1500]);
   assert.deepEqual(widths("DOOR WALL=West_RIGHT OFFSET=1.5m WIDTH=900mm TYPE=SLIDING"), [900, 900]);
   assert.deepEqual(widths("OPENING WALL=West_RIGHT OFFSET=1.5m WIDTH=900mm"), [900, 900]);
-  // A cabinet that reaches only in front of the frame leaves the way through free.
+  // A way 600mm wide through the landing is enough: the leaf's is 800mm.
   const beside = (depth) => found(twoRooms("DOOR WALL=West_RIGHT OFFSET=600mm WIDTH=900mm OPENING=OUTWARD", `CABINET WALL=West_BOTTOM OFFSET=3m WIDTH=700mm DEPTH=${depth}mm CLEARANCE=0`), "CLEARANCE_BLOCKED");
-  assert.deepEqual(beside(645), []);
-  assert.equal(beside(700).length, 1);
+  assert.deepEqual(beside(845), []);
+  assert.equal(beside(900).length, 1);
 });
