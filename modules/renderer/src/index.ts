@@ -1,4 +1,4 @@
-import { allSpaces, railingOutlines, area as polygonArea, glassSpans, lineLabel, offsetRingsWithSources, openEdges, rampGround, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairFloor, stairReaches, storeyPlan, WALL_HUNG, wallInStair, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
+import { allSpaces, railingOutlines, stepRailings, area as polygonArea, glassSpans, lineLabel, offsetRingsWithSources, openEdges, rampGround, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairFloor, stairReaches, storeyPlan, WALL_HUNG, wallInStair, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
 import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedPlotEdge, ResolvedRamp, ResolvedRoom, ResolvedShaft, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import { AREA_SIZE, DIMENSION_SIZE, labelBox, labelObstacles, NAME_SIZE, placeLabel, textWidth } from "./labels.js";
@@ -606,6 +606,16 @@ function stairSymbol(plan: ResolvedPlan, stair: ResolvedRoom, inset: number, fra
   };
   draw(drawing.treads, 'stroke="#4a5568" stroke-width="14"');
   draw(drawing.edges, 'stroke="#4a5568" stroke-width="22"');
+  // Where an opening takes the wall beside the steps away, they reach the grid line, and their own edge closes them there.
+  for (const opening of plan.openings.filter((candidate) => candidate.edge && wallInStair(stair, candidate))) {
+    const { start, end } = opening;
+    const upright = Math.abs(start.x - end.x) < 1;
+    const strip = (stair.under ?? []).some(({ bounds: b }) => upright ? Math.abs(b.minX - start.x) < 1 : Math.abs(b.minY - start.y) < 1) ? [-inset, 0] as const : [0, inset] as const;
+    const box = upright ? { minX: start.x + strip[0], maxX: start.x + strip[1], minY: start.y, maxY: end.y } : { minX: start.x, maxX: end.x, minY: start.y + strip[0], maxY: start.y + strip[1] };
+    for (const [a, b] of drawing.treads) for (const [from, to] of splitByBoxes(a, b, [box]).inside) output.push(line(from, to, frame, 'stroke="#4a5568" stroke-width="14"'));
+    output.push(line(start, end, frame, 'stroke="#4a5568" stroke-width="22"'));
+    for (const { outline } of stepRailings(plan, opening)) output.push(polygon(outline, frame, RAILING));
+  }
   let route = walkingRoute(plan, stair, drawing.path, drawing.going);
   const whole = [...route];
   // The walking line ends, with its arrow, at the wall the flight climbs over.

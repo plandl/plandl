@@ -1,4 +1,4 @@
-import { lowestOver, openEdges, stairUnderside, undersideAbove, undersideAt } from "@plandl/core/internal";
+import { lowestOver, openEdges, STAIR_DEPTH, STAIR_RAILING_HEIGHT, stairUnderside, undersideAbove, undersideAt } from "@plandl/core/internal";
 import type { LowCeiling, Point, ResolvedPlan, ResolvedRoom } from "@plandl/core/internal";
 import { anticlockwise as ccw, area as areaOf, clipConvex, subtractConvex } from "./geometry.js";
 import type { Material, Part, Solid, Surface } from "./scene.js";
@@ -119,6 +119,30 @@ export function stepPieces(stair: ResolvedRoom, step: StairStep, top: number, pr
     // At the foot the underside runs on down into the floor's slab, out of sight: the step stands on the floor.
     return { footprint, bottom: Math.max(0, Math.min(...under)), top, surfaces: slopedBlock(footprint, under, top, "stair", previous, stair.under ? PROUD : 0) };
   }), ...over];
+}
+
+/**
+ * A railing along the edge of a flight, `outline` on its steps, a piece for each tread: from the tread up to
+ * STAIR_RAILING_HEIGHT over the line through the nosings, which its top follows.
+ */
+export function stepRailingPieces(stair: ResolvedRoom, outline: readonly Point[], steps: readonly StairStep[]): StepPiece[] {
+  const { rise, risers } = stair.stair!;
+  return steps.flatMap((step, k) => {
+    const footprint = ccw(clipConvex(outline, step.outline));
+    if (footprint.length < 3 || areaOf(footprint) < 100) return [];
+    const bottom = rise / risers * (k + 1);
+    const tops = footprint.map((point) => step.under(point) + STAIR_DEPTH + STAIR_RAILING_HEIGHT);
+    const positions: number[] = [];
+    footprint.forEach((p, i) => {
+      const j = (i + 1) % footprint.length;
+      const q = footprint[j]!;
+      // One sheet of glass: no face stands between two pieces of it.
+      const joint = inside({ x: (p.x + q.x) / 2 + (q.y - p.y) / 40, y: (p.y + q.y) / 2 - (q.x - p.x) / 40 }, outline);
+      if (!joint) positions.push(p.x, p.y, bottom, q.x, q.y, bottom, q.x, q.y, tops[j]!, p.x, p.y, bottom, q.x, q.y, tops[j]!, p.x, p.y, tops[i]!);
+      if (i > 0 && j > 0) positions.push(footprint[0]!.x, footprint[0]!.y, tops[0]!, p.x, p.y, tops[i]!, q.x, q.y, tops[j]!);
+    });
+    return [{ footprint, bottom, top: Math.max(...tops), surfaces: [{ material: "railing" as Material, positions }] }];
+  });
 }
 
 /**

@@ -3,6 +3,7 @@ import { formatString, maskQuoted, splitComment } from "../names.js";
 import { planFor, selectionsValid } from "../options.js";
 import { resolvePlan } from "../resolve.js";
 import { findLine, lineLabel } from "../gridlines.js";
+import { OUTSIDE } from "../types.js";
 import type { Definition, GridLineRef, HalfCorner, ResolvedPlan, WallName, WallSide } from "../types.js";
 import { parseLines } from "./parser.js";
 
@@ -246,7 +247,9 @@ function rewrite(definition: Definition, line: Line, plan: ResolvedPlan, steps: 
       const flip = reverses(opening.side, steps, opening.side === "DIAGONAL" ? { x: opening.end.x - opening.start.x, y: opening.end.y - opening.start.y } : undefined);
       const hinge = opening.hinge && (mirror ? OTHER_END[opening.hinge]! : opening.hinge);
       if (definition.between) {
-        line.set("SIDE", mapSide(opening.side, steps));
+        // Beside a stair's steps it is measured on the room's side, whichever is named first; SIDE is the second one's.
+        const into = opening.between?.[1] === OUTSIDE ? opening.between[0] : opening.between?.[1];
+        line.set("SIDE", mapSide(opening.edge && into !== undefined && opening.room !== into ? mapSide(opening.side, stepsFor(2, false)) : opening.side, steps));
         const at = definition.at ?? "START";
         line.set("AT", flip ? OTHER_END[at] ?? at : at);
       } else {

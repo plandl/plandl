@@ -115,3 +115,30 @@ test("a wardrobe under a flight is built to the slope: every leaf opens from its
   assert.ok(clothes.length > 5, `${clothes.length} clothes`);
   assert.ok(clothes.every(({ footprint }) => Math.min(...footprint.map(({ x }) => x)) > 2150), "shelves, not a rail, at the low end");
 });
+
+test("an opening beside the steps leaves nothing standing there, from the floor to the flight above", () => {
+  const { source: text } = applyPatch(source, JSON.stringify({ "plan:House": { "storey:Ground": { "opening:WC-Stair": { between: ["WC", "Stair"], width: 1800, at: "end" } } } }));
+  const standing = (model, y) => model.solids.filter((solid) => solid.kind === "wall" && inside(solid, 1150, y) && solid.bottom < 2800 && solid.storey === 0);
+  assert.equal(standing(scene, 3000).length, 1);
+  assert.deepEqual(standing(sceneOf(text), 3000), []);
+  assert.equal(standing(sceneOf(text), 2050).length, 1, "the wall goes on beside it");
+});
+
+test("where the wall beside the steps is taken away, a railing 900mm over the nosings follows them", () => {
+  const { source: text } = applyPatch(source, JSON.stringify({ "plan:House": { "storey:Ground": { "opening:WC-Stair": { between: ["WC", "Stair"], width: 1800, at: "end" } } } }));
+  const model = sceneOf(text);
+  const railing = model.solids.filter(({ kind, storey, footprint }) => kind === "railing" && storey === 0 && footprint.every(({ x }) => x >= 1109 && x <= 1151));
+  assert.ok(railing.length >= 6);
+  for (const piece of railing) {
+    const middle = { x: 1130, y: piece.footprint.reduce((sum, { y }) => sum + y, 0) / piece.footprint.length };
+    const step = model.solids.filter((solid) => solid.kind === "stair").find((solid) => inside(solid, middle.x, middle.y));
+    assert.equal(piece.bottom, step.top, "it stands on its tread");
+    assert.ok(piece.top - step.top > 850 && piece.top - step.top < 1100, `${piece.id} ${piece.top - step.top}`);
+    assert.equal(new Set(piece.surfaces[0].positions.filter((_, k) => k % 3 === 2)).size, 3, "its top slopes with the flight");
+  }
+  // Nobody gets through it, from the hall side up the steps or out of the WC.
+  const world = new WalkWorld(model);
+  world.walking = "solid";
+  const walked = world.move({ x: 1700, y: 3000, z: 0, heading: 180, pitch: 0 }, 0, 1500);
+  assert.ok(walked.x > 1150, `${walked.x}`);
+});

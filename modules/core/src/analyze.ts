@@ -1443,7 +1443,7 @@ function checkDeadEnds(part: ResolvedPlan): void {
     const along = (point: Point): number => alongX ? point.x : point.y;
     const [low, high] = alongX ? [minX, maxX] : [minY, maxY];
     const onRoom = (opening: ResolvedOpening): boolean => opening.component === room.name || hostsOf(opening).some((wall) => wall.rooms.includes(room.name));
-    const ways = openings.filter((opening) => opening.type !== "WINDOW" && onRoom(opening)).map((opening): [number, number] => [Math.min(along(opening.start), along(opening.end)), Math.max(along(opening.start), along(opening.end))]);
+    const ways = openings.filter((opening) => opening.type !== "WINDOW" && !opening.edge && onRoom(opening)).map((opening): [number, number] => [Math.min(along(opening.start), along(opening.end)), Math.max(along(opening.start), along(opening.end))]);
     if (ways.length === 0) continue;
     const used = [
       ...openings.filter((opening) => opening.type === "WINDOW" && onRoom(opening)).map((opening): [number, number] => [Math.min(along(opening.start), along(opening.end)), Math.max(along(opening.start), along(opening.end))]),
@@ -3102,7 +3102,7 @@ function checkCollisions(plan: ResolvedPlan): void {
   };
   const outdoors = (space: ResolvedRoom | undefined): boolean => space === undefined || space.type === "TERRACE";
   // The floor straight through each doorless opening of a space, as far as any clearance reaches, and what it leads to.
-  const ways = openings.filter((opening) => opening.type === "OPENING").map((opening) => {
+  const ways = openings.filter((opening) => opening.type === "OPENING" && !opening.edge).map((opening) => {
     const inward = openingInward(opening);
     const reach = 5000;
     const at = (point: Point, d: number): Point => ({ x: point.x + inward.x * d, y: point.y + inward.y * d });
@@ -3115,7 +3115,7 @@ function checkCollisions(plan: ResolvedPlan): void {
    * What of a piece of wall is wall: a doorless OPENING leaves a gap in it, through which a clearance carries on into
    * the space beyond. The wall is cut either side of each opening it holds.
    */
-  const doorless = openings.filter((opening) => opening.type === "OPENING").map((opening) => {
+  const doorless = openings.filter((opening) => opening.type === "OPENING" && !opening.edge).map((opening) => {
     const at = openingPoint(opening);
     const span = Math.hypot(opening.end.x - opening.start.x, opening.end.y - opening.start.y);
     const far = 100000;

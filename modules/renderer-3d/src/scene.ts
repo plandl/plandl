@@ -50,6 +50,7 @@ import {
   WALL_CABINET_BOTTOM,
   RAILING_HEIGHT,
   railingOutlines,
+  stepRailings,
   SLAB_THICKNESS,
   STAIR_DEPTH,
   freeDepth,
@@ -75,7 +76,7 @@ import { anticlockwise, area, clipConvex, EPSILON, rectangle, subtractConvex, ti
 import { buildRoofs, buildTerraceRoof } from "./roof.js";
 import type { RoofMaterial, RoofOptions, RoofRegion, RoofSurface } from "./roof.js";
 import type { PlantTag } from "./season.js";
-import { fitUnder, stepPieces, wallOver, wallUnder } from "./under-stair.js";
+import { fitUnder, stepPieces, stepRailingPieces, wallOver, wallUnder } from "./under-stair.js";
 import type { StairStep } from "./under-stair.js";
 
 // The 3D model of a plan, as plain data: every solid is a floor polygon (plan millimetres, X right, Y up) raised
@@ -1947,6 +1948,8 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       return { ...own, door: Math.min(own.door, head), opening: Math.min(own.opening, head) };
     };
     const add = (solid: Solid): void => addSolid(ceilings.length > 0 && solid.kind === "furniture" ? fitUnder(solid, ceilings, L) : solid);
+    /** A stair's surfaces, whose heights are above this storey's floor, in the model's. */
+    const raised = (surfaces: Surface[]): Surface[] => surfaces.map((surface) => ({ ...surface, positions: surface.positions.map((value, at) => round(at % 3 === 2 ? value + L : value)) }));
     const flights = part.stairs.filter((stair) => stair.stair?.part === "BOTTOM").map((stair) => {
       const { steps, foot } = stairSteps(stair, inset);
       return { stair, pieces: steps.map((step, k) => stepPieces(stair, step, stair.stair!.rise / stair.stair!.risers * (k + 1), steps[k - 1]?.outline ?? foot)) };
@@ -2015,6 +2018,11 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
             });
           } else piece(`:${cut}:sill`, from, to, L, L + heights.sill);
         }
+        // Beside a stair's steps nothing stands: the opening goes up to the flight over it.
+        if (opening.edge) {
+          cursor = Math.max(cursor, to);
+          continue;
+        }
         const heights = headsOf(opening);
         const head = opening.type === "WINDOW" ? windowGlass(opening, heights).head : opening.type === "DOOR" ? heights.door : heights.opening;
         piece(`:${cut}:head`, from, to, L + head, top);
@@ -2079,6 +2087,10 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       // A doorless opening over a drop, onto a void or beside a stairwell, has a railing across it in its wall.
       railingOutlines(storey.part, opening).forEach((footprint, k) => {
         add({ id: `opening${line}:railing${k > 0 ? `~${k}` : ""}`, kind: "railing", material: "railing", storey: index, footprint, bottom: L, top: L + RAILING_HEIGHT });
+      });
+      // Beside a stair's steps, where the wall is taken away, one runs along them, tread by tread.
+      stepRailings(storey.part, opening).flatMap(({ stair, outline }) => stepRailingPieces(stair, outline, stairSteps(stair, inset).steps)).forEach((piece, k) => {
+        add({ id: `opening${line}:railing${k > 0 ? `~${k}` : ""}`, kind: "railing", material: "railing", storey: index, footprint: piece.footprint, bottom: L + piece.bottom, top: L + piece.top, surfaces: raised(piece.surfaces!) });
       });
       if (opening.overhead) {
         // A garage door (sectional, roller or tilt) shown shut: one panel across the opening at its inside face, in
@@ -2311,7 +2323,6 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
 
     // Stairs: each tread a thin piece of its flight, one riser above the last, with the slope of its underside, over the
     // open floor; the head is the floor of the storey above. A room under it keeps its walls, up into the flight.
-    const raised = (surfaces: Surface[]): Surface[] => surfaces.map((surface) => ({ ...surface, positions: surface.positions.map((value, at) => round(at % 3 === 2 ? value + L : value)) }));
     for (const { stair, pieces } of flights) {
       pieces.forEach((step, stepIndex) => step.forEach(({ footprint, bottom, top, surfaces }, k) => {
         add({
