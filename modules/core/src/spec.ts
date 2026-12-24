@@ -345,7 +345,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
     "room:Living":{"x":[0,2],"y":[1,2],"merge":["LivingNook"]}
 - The diagonal is never bearing. It is the wall "diagonal" (BedNook.diagonal), and "offset" runs along its inner face
   from its end with the lower x. Its usable length is the hypotenuse of the two legs check lists as the inner size:
-  3.8 x 2.85m gives 4.75m. Windows go in an outer diagonal, doors and openings in an inner one; "between" finds it like
+  3.8 x 2.85m gives 4.75m. Doors and openings go in either diagonal, windows in an outer one; "between" finds it like
   any shared wall, or name it with "side":"diagonal".
 - Furniture stands only on straight walls (FURNITURE_ON_DIAGONAL). On a leg, its "depth" must fit the floor in front
   of it before the diagonal; FURNITURE_OUTSIDE_ROOM says how deep it can be there.
@@ -658,7 +658,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
     "mirror:1":{"wall":"left","offset":200,"width":600}
     "mirror:2":{"wall":"right","offset":1200,"width":500,"tall":true}
   A mirror hangs indoors, in any room, and never in front of a window or across a door or opening on its wall.
-- A bench is a slatted bench, in a hall or on a terrace. In a sauna it has ${SAUNA_BENCH.tiers} tiers unless "tiers" says
+- A bench is a slatted bench, in a hall or on a terrace, its seat ${FURNITURE_HEIGHTS.BENCH}mm up. In a sauna it has ${SAUNA_BENCH.tiers} tiers unless "tiers" says
   otherwise: an upper bench against the wall, ${SAUNA_UPPER_BENCH[2]}mm up where the heat is, and a lower bench in front of it, ${SAUNA_UPPER_BENCH[2]! - SAUNA_TIER_RISE}mm up,
   where bathers on the upper one put their feet and from which they climb up. "tiers":3 adds a footstep in front (the
   tiers ${SAUNA_UPPER_BENCH[3]}, ${SAUNA_UPPER_BENCH[3]! - SAUNA_TIER_RISE} and ${SAUNA_UPPER_BENCH[3]! - 2 * SAUNA_TIER_RISE}mm up, for a taller sauna); "tiers":1 is a single bench, the default anywhere else.
@@ -1096,8 +1096,8 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [LANGUAGE.half]),
   section("storeys-stairs", "Storeys and stairs", "storeys, stairs, voids; as an add-on, basements",
     [LANGUAGE.storeys], [GUIDE.stairs], ["basements"]),
-  section("roofs", "Roofs and covered terraces", "roof types, pitch, overhang and gables; a roof over a terrace, on posts",
-    [], [], ["roofs", "coveredTerraces"]),
+  section("roofs", "Roofs, covered terraces, outside steps and railings", "roof types, pitch, gables; a terrace's roof, outside steps, railings",
+    [], [], ["roofs", "coveredTerraces", "terraceEdges"]),
   section("carports-garages-saunas-pools", "Garages and saunas", "saunas; as an add-on, garages and cars (carports and pools: sites)",
     [LANGUAGE.saunas], [GUIDE.saunas], ["cars"]),
   section("fireplaces-chimneys", "Fireplaces, chimneys and vent channels", "fireplaces, stoves, chimneys and vent channels",

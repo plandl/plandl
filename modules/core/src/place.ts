@@ -103,6 +103,10 @@ function placeOfLine(plan: ResolvedPlan, line: number): Placed | undefined {
   if (opening) return openingPlace(opening);
   const column = plan.columns?.find(on);
   if (column) return { storey: column.storey, outlines: [column.outline] };
+  const steps = plan.steps?.filter((candidate) => on(candidate) && candidate.terrace !== undefined) ?? [];
+  if (steps.length > 0) return { storey: steps[0]!.storey, outlines: steps.map(({ outline }) => outline) };
+  const railings = plan.railings?.filter(on) ?? [];
+  if (railings.length > 0) return { storey: railings[0]!.storey, outlines: railings.map(({ outline }) => outline) };
   const partition = plan.partitions?.find(on);
   if (partition) return { storey: partition.storey, outlines: mergeAreas([partition.footprint]) };
   // A stair is on two storeys: its line is about the one it starts from.

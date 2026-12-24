@@ -155,3 +155,18 @@ test("the example plan checks clean, keeps its numbers when turned, and draws it
   assert.match(svg, /<polygon points="(?:[\d.-]+,[\d.-]+ ){2}[\d.-]+,[\d.-]+" fill="#f7fafc"/);
   assert.equal(diagonals(plan).length, 2);
 });
+
+test("a door in an outer diagonal is a way in, written with BETWEEN or on its wall", () => {
+  const rooms = ["ROOM NAME=A X=[0,1] Y=[0,1] HALF=BOTTOM_LEFT"];
+  for (const line of ["DOOR BETWEEN=[OUTSIDE,A] SIDE=DIAGONAL WIDTH=900mm AT=CENTER", "DOOR WALL=A_DIAGONAL OFFSET=1925mm WIDTH=900mm", "OPENING BETWEEN=[A,OUTSIDE] SIDE=DIAGONAL WIDTH=900mm AT=CENTER"]) {
+    const plan = resolve(...rooms, line);
+    assert.deepEqual(codes(plan, "error"), [], line);
+    assert.ok(!codes(plan).includes("NO_ENTRANCE"), line);
+    const [opening] = plan.openings;
+    assert.equal(opening.side, "DIAGONAL", line);
+    // It runs along the diagonal, falling from the top left corner to the bottom right one.
+    assert.ok(Math.abs((opening.end.y - opening.start.y) / (opening.end.x - opening.start.x) + 3 / 4) < 1e-6, line);
+    assert.deepEqual(plan.connections[0].rooms.toSorted(), ["A", "OUTSIDE"], line);
+  }
+  assert.ok(codes(resolve(...rooms)).includes("NO_ENTRANCE"));
+});

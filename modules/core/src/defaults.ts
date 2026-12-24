@@ -1,4 +1,4 @@
-import type { BidetType, DeskType, FurnitureFace, FurnitureType, RoomType, ShowerShape, TableShape, TableType, ToiletType, WallDefaults } from "./types.js";
+import type { BidetType, DeskType, FurnitureFace, FurnitureType, RailingType, RoomType, ShowerShape, TableShape, TableType, ToiletType, WallDefaults } from "./types.js";
 
 export interface DefaultEntry {
   name: "INNER_THICKNESS" | "BEARING_THICKNESS" | "OUTER_THICKNESS";
@@ -801,6 +801,19 @@ export const SHOWER_SHAPE_RULES: Readonly<Record<ShowerShape, ShowerShapeRule>> 
 
 /** A WARDROBE end this close to a wall, but not against it, leaves a gap too narrow to use; check warns below it, mm. */
 export const WARDROBE_WALL_GAP = 150;
+/** An outside step's tread is this deep, mm. */
+export const OUTSIDE_TREAD = 300;
+/** Outside steps written without TREADS have this many. */
+export const OUTSIDE_TREADS = 2;
+/** The most treads outside steps may have. */
+export const MAX_OUTSIDE_TREADS = 20;
+/** A door's outside steps run on past each side of it, mm, where nothing stands there. */
+export const DOOR_STEPS_MARGIN = 200;
+/** How thick each kind of railing along a terrace's edge is, mm. */
+export const RAILING_DEPTHS: Readonly<Record<RailingType, number>> = Object.freeze({ OPEN: 40, SOLID: 100, GLASS: 40, SLATS: 50 });
+/** A slatted screen's slats: each this wide along the edge, and one starting every so far, mm. */
+export const SLAT_WIDTH = 50;
+export const SLAT_SPACING = 120;
 /** A door or doorless opening keeps a clear landing this deep on both sides, as wide as the opening, or for a hinged door as its leaf, mm. */
 export const PASSAGE_CLEARANCE = 800;
 /** A door's or opening's landing: a way this wide straight through it is enough, mm; a piece may stand in the rest. */
