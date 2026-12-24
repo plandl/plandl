@@ -5,6 +5,7 @@ import type { ResolveOptions } from "./compose.js";
 import { openingInward } from "./half.js";
 import { didYouMean } from "./names.js";
 import { area, clipConvex, signedArea } from "./polygons.js";
+import { RAMP_MIN_HEIGHT, rampGround } from "./ramps.js";
 import { alongLine, boxOf, boxOverlap, boxPoints, convexInside, convexPieces, insidePolygon, lineLength, pathPolygons, routeCost, routePath, selfCrossing } from "./route.js";
 import type { Box, RouteEnd } from "./route.js";
 import { unionOutline } from "./skeleton.js";
@@ -544,6 +545,16 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       anchor: definition.anchor,
       entrance,
       ...(surroundWidth > 0 ? { surround: { width: surroundWidth, polygons: surroundOf(socketBounds, surroundWidth) } } : {}),
+      ...(child?.ramps ? { ramps: child.ramps.map((ramp) => {
+        const ground = boxOf(rampGround(ramp));
+        return {
+          ground: { minX: ground.minX + offset.x, maxX: ground.maxX + offset.x, minY: ground.minY + offset.y, maxY: ground.maxY + offset.y },
+          top: { x: ramp.top.x + offset.x, y: ramp.top.y + offset.y },
+          side: sideOf(ramp.out),
+          length: ramp.length,
+          rise: ramp.rise
+        };
+      }) } : {}),
       filled: child !== undefined,
       location: definition.location
     };
@@ -605,6 +616,30 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       );
     }
   }
+  // The ramp down to a building's basement garage: on the plot, clear of the other buildings and their ramps. A drive to
+  // one that is not has no way there either, which its own error already says.
+  const badRamps = new Set<string>();
+  for (const socket of placed) {
+    for (const ramp of socket.ramps ?? []) {
+      const what = `The ramp down to ${socket.name}'s basement garage, ${metres(ramp.length)} long from its ${ramp.side} side, from ${pointText({ x: ramp.ground.minX, y: ramp.ground.minY })} to ${pointText({ x: ramp.ground.maxX, y: ramp.ground.maxY })}`;
+      if (!convexInside(boxPoints(ramp.ground), points)) {
+        badRamps.add(socket.name);
+        const past = Math.max(bounds.minX - ramp.ground.minX, ramp.ground.maxX - bounds.maxX, bounds.minY - ramp.ground.minY, ramp.ground.maxY - bounds.maxY);
+        const lower = ramp.rise > RAMP_MIN_HEIGHT + 1 ? `, make the basement lower (each 100mm of its HEIGHT takes 0.5m off the ramp; ${metres(RAMP_MIN_HEIGHT)} is the least)` : "";
+        report(diagnostics, "BUILDING_OUTSIDE_PLOT", `${what}, reaches ${past > 1 ? `${metres(Math.ceil(past / 10) * 10)} past the edge of` : "outside"} ${where}. Move ${socket.name} away from that edge with AT${lower}, or turn the garage door to a longer side of the plot, with its SIDE or the building's ROTATE.`, socket.location);
+      }
+      for (const other of placed) {
+        const grounds = other === socket ? [] : [{ box: other.bounds, name: `${other.type} ${other.name}` }, ...(other.ramps ?? []).filter(() => placed.indexOf(other) < placed.indexOf(socket)).map((beside) => ({ box: beside.ground, name: `the ramp of ${other.type} ${other.name}` }))];
+        for (const { box, name } of grounds) {
+          if (boxOverlap(box, ramp.ground) <= 1) continue;
+          badRamps.add(socket.name);
+          const dx = Math.min(box.maxX, ramp.ground.maxX) - Math.max(box.minX, ramp.ground.minX);
+          const dy = Math.min(box.maxY, ramp.ground.maxY) - Math.max(box.minY, ramp.ground.minY);
+          report(diagnostics, "BUILDING_OVERLAP", `${what}, runs into ${name} by ${metres(dx)} × ${metres(dy)}. Move one of them ${metres(dx)} apart on X or ${metres(dy)} on Y.`, other.location.line > socket.location.line ? other.location : socket.location);
+        }
+      }
+    }
+  }
   for (let i = 0; i < placed.length; i += 1) {
     for (let j = i + 1; j < placed.length; j += 1) {
       const a = placed[i]!;
@@ -626,6 +661,9 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     const center = { x: mm(definition.at.x), y: mm(definition.at.y) };
     const trunk = trunkOf(center);
     for (const socket of placed) {
+      if (socket.ramps?.some((ramp) => boxOverlap(trunk, ramp.ground) > 1)) {
+        report(diagnostics, "BUILDING_ON_TREE", `The ramp down to ${socket.name}'s basement garage is dug where the tree at ${pointText(center)} grows, line ${definition.location.line}. Move ${socket.name} with AT, or remove the tree.`, socket.location);
+      }
       if (boxOverlap(trunk, socket.bounds) <= 1) continue;
       const room = {
         left: center.x - TREE_TRUNK / 2 - socket.bounds.minX,
@@ -661,11 +699,21 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   const gateEnd = (gate: ResolvedGate): RouteEnd => ({ point: { x: (gate.start.x + gate.end.x) / 2, y: (gate.start.y + gate.end.y) / 2 }, out: gate.inward });
   for (const gate of plot.gates) if (gate.name) ends.set(gate.name, () => gateEnd(gate));
   for (const socket of placed) ends.set(socket.name, () => ({ point: socket.entrance.point, out: SIDE_OUT[socket.entrance.side] }));
+  // A path as wide as a car's drive to a building with a garage in its basement is that garage's drive: it ends at the
+  // top of the ramp, the nearest to where it comes from when there are more. A narrower one leads to the front door.
+  const pathEnd = (name: string, width: number, other: string): (() => RouteEnd | undefined) | undefined => {
+    const socket = sockets.get(name);
+    if (!socket?.ramps || width + EPSILON < DRIVEWAY_GATE_MIN_WIDTH) return ends.get(name);
+    const start = ends.get(other)?.()?.point ?? socket.entrance.point;
+    const near = (point: Point): number => Math.abs(point.x - start.x) + Math.abs(point.y - start.y);
+    const ramp = [...socket.ramps].sort((a, b) => near(a.top) - near(b.top))[0]!;
+    return () => ({ point: ramp.top, out: SIDE_OUT[ramp.side] });
+  };
   const pathWidth = (definition: PathDefinition): number => {
     const target = sockets.get(definition.to) ?? sockets.get(definition.from);
     return definition.width ? length(definition.width, "PATH WIDTH", []) : target?.type === "CARPORT" ? DRIVEWAY_GATE_MIN_WIDTH : PATH_WIDTH;
   };
-  const obstacles = (): Bounds[] => [...placed.map((socket) => socket.bounds), ...furniture.map((entry) => entry.ground)];
+  const obstacles = (): Bounds[] => [...placed.map((socket) => socket.bounds), ...placed.flatMap((socket) => (socket.ramps ?? []).map((ramp) => ramp.ground)), ...furniture.map((entry) => entry.ground)];
 
   // A gate without OFFSET stands where its paths come out of the fence: of the places along its edge, the one whose
   // paths are shortest, with fewest turns; the nearest its edge's first corner of those that cost the same.
@@ -674,7 +722,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     const own = pathDefinitions.filter((path) => (path.from === name) !== (path.to === name));
     const others = own.flatMap((path) => {
       const other = path.from === name ? path.to : path.from;
-      const end = ends.get(other)?.();
+      const end = pathEnd(other, pathWidth(path), name)?.();
       return end ? [{ end, width: pathWidth(path) }] : [];
     });
     if (own.length === 0) {
@@ -745,10 +793,11 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     }
     const width = definition.width ? length(definition.width, "PATH WIDTH", diagnostics) : pathWidth(definition);
     if (width <= 0) continue;
-    const from = ends.get(definition.from)!()!;
-    const to = ends.get(definition.to)!()!;
+    const from = pathEnd(definition.from, width, definition.to)!()!;
+    const to = pathEnd(definition.to, width, definition.from)!()!;
     const route = routePath({ from, to, width, obstacles: obstacles(), polygon: points });
     if (!route) {
+      if (width + EPSILON >= DRIVEWAY_GATE_MIN_WIDTH && (badRamps.has(definition.from) || badRamps.has(definition.to))) continue;
       report(diagnostics, "PATH_NO_ROUTE", `${label} finds no way ${metres(width)} wide from ${pointText(from.point)} to ${pointText(to.point)}: buildings, trees or the fence close it off. Move what stands in the way, or make the path narrower.`, definition.location);
       continue;
     }
@@ -856,6 +905,11 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
         return;
       }
     }
+    const cut = type === "TREE" ? undefined : placed.find((socket) => socket.ramps?.some((ramp) => boxOverlap(ramp.ground, ground) > 1 && (!definition.rotate || area(clipConvex(footprint, boxPoints(ramp.ground))) > 1)));
+    if (cut) {
+      report(diagnostics, "ON_BUILDING", `${label} stands on the ramp down to ${cut.name}'s basement garage. Move it clear of the ramp, onto the land beside it.`, definition.location);
+      return;
+    }
     const item: ResolvedFurniture = {
       type: type as FurnitureType,
       wall,
@@ -877,7 +931,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   }
 
   // The garden: the land the sockets, their surrounds and the paths leave.
-  const paved = [...placed.map((socket) => boxPoints(socket.bounds)), ...placed.flatMap((socket) => socket.surround?.polygons ?? []), ...paths.flatMap((path) => clipToPlot(path.polygons))];
+  const paved = [...placed.map((socket) => boxPoints(socket.bounds)), ...placed.flatMap((socket) => (socket.ramps ?? []).map((ramp) => boxPoints(ramp.ground))), ...placed.flatMap((socket) => socket.surround?.polygons ?? []), ...paths.flatMap((path) => clipToPlot(path.polygons))];
   const covered = paved.length === 0 ? 0 : unionOutline(paved).reduce((sum, ring) => sum + signedArea(ring), 0);
   plot.gardenArea = Math.max(0, plot.area - covered);
 
@@ -940,17 +994,30 @@ function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurnitur
     );
   }
 
-  // A carport is driven into from a road, through a gate and along a drive a car's width.
-  for (const socket of sockets.filter((candidate) => candidate.type === "CARPORT")) {
-    const drive = paths.find((path) => path.to === socket.name || path.from === socket.name);
+  // A garage in a basement needs a drive to its ramp, and the front door still a path of its own.
+  for (const socket of sockets.filter((candidate) => candidate.ramps && reached.has(candidate.name))) {
+    const own = paths.filter((path) => path.to === socket.name || path.from === socket.name);
+    const gate = gates.find((candidate) => candidate.name)?.name ?? "Front";
+    const wide = own.filter((path) => path.width + EPSILON >= DRIVEWAY_GATE_MIN_WIDTH);
+    if (wide.length === 0) {
+      warn(diagnostics, "PLOT_NO_DRIVEWAY", `No drive leads to the ramp down to ${socket.name}'s basement garage. Add PATH FROM=${gate} TO=${socket.name} WIDTH=${metres(DRIVEWAY_GATE_MIN_WIDTH)}: a path that wide ends at the top of the ramp, a narrower one at the front door.`, socket.location);
+    } else if (own.length > 0 && wide.length === own.length && socket.entrance.door) {
+      warn(diagnostics, "BUILDING_NO_PATH", `The only path to ${socket.type} ${socket.name} is ${metres(wide[0]!.width)} wide, so it is the drive and ends at the top of the ramp; no path leads to the front door. Add PATH FROM=${gate} TO=${socket.name} WIDTH=${metres(PATH_WIDTH)}.`, socket.location);
+    }
+  }
+
+  // A carport, or a ramp, is driven into from a road, through a gate and along a drive a car's width.
+  for (const socket of sockets.filter((candidate) => candidate.type === "CARPORT" || candidate.ramps)) {
+    const drive = paths.find((path) => (path.to === socket.name || path.from === socket.name) && (socket.type === "CARPORT" || path.width + EPSILON >= DRIVEWAY_GATE_MIN_WIDTH));
     if (!drive) continue;
+    const target = socket.type === "CARPORT" ? `CARPORT ${socket.name}` : `${socket.name}'s ramp`;
     const gate = gates.find((candidate) => candidate.name !== undefined && (candidate.name === drive.from || candidate.name === drive.to));
     if (drive.width + EPSILON < DRIVEWAY_GATE_MIN_WIDTH) {
-      warn(diagnostics, "PLOT_NO_DRIVEWAY", `PATH${drive.name ? ` ${drive.name}` : ""} to CARPORT ${socket.name} is ${metres(drive.width)} wide, and a car needs ${metres(DRIVEWAY_GATE_MIN_WIDTH)}: make its WIDTH at least ${metres(DRIVEWAY_GATE_MIN_WIDTH)}.`, drive.location);
+      warn(diagnostics, "PLOT_NO_DRIVEWAY", `PATH${drive.name ? ` ${drive.name}` : ""} to ${target} is ${metres(drive.width)} wide, and a car needs ${metres(DRIVEWAY_GATE_MIN_WIDTH)}: make its WIDTH at least ${metres(DRIVEWAY_GATE_MIN_WIDTH)}.`, drive.location);
     } else if (gate && gate.width + EPSILON < DRIVEWAY_GATE_MIN_WIDTH) {
-      warn(diagnostics, "PLOT_NO_DRIVEWAY", `GATE ${gate.name}, where the drive to CARPORT ${socket.name} starts, is ${metres(gate.width)} wide, and a car needs ${metres(DRIVEWAY_GATE_MIN_WIDTH)}: make its WIDTH at least ${metres(DRIVEWAY_GATE_MIN_WIDTH)}.`, gate.location);
+      warn(diagnostics, "PLOT_NO_DRIVEWAY", `GATE ${gate.name}, where the drive to ${target} starts, is ${metres(gate.width)} wide, and a car needs ${metres(DRIVEWAY_GATE_MIN_WIDTH)}: make its WIDTH at least ${metres(DRIVEWAY_GATE_MIN_WIDTH)}.`, gate.location);
     } else if (gate && plot.edges[gate.edge - 1]!.beyond && plot.edges[gate.edge - 1]!.beyond !== "ROAD") {
-      warn(diagnostics, "DRIVE_NOT_FROM_ROAD", `The drive to CARPORT ${socket.name} starts at GATE ${gate.name}, on edge ${gate.edge}, past which is ${plot.edges[gate.edge - 1]!.beyond!.toLowerCase().replace("neighbour", "a neighbour's plot")}, not a road. Put the gate on an edge with BEYOND=ROAD.`, gate.location);
+      warn(diagnostics, "DRIVE_NOT_FROM_ROAD", `The drive to ${target} starts at GATE ${gate.name}, on edge ${gate.edge}, past which is ${plot.edges[gate.edge - 1]!.beyond!.toLowerCase().replace("neighbour", "a neighbour's plot")}, not a road. Put the gate on an edge with BEYOND=ROAD.`, gate.location);
     }
   }
 

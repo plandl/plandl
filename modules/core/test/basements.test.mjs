@@ -121,3 +121,45 @@ test("a ground storey over a basement stands on the ground, and a basement bedro
   const bedroom = resolve(house().replace("ROOM NAME=Store X=[0,1] Y=[0,3]", "ROOM NAME=Store TYPE=BEDROOM X=[0,1] Y=[0,3]\nBED WALL=Store_TOP OFFSET=1m WIDTH=1.4m"));
   assert.match(messages(bedroom, "NO_WINDOW")[0], /in the basement it gets a window well outside\. A bedroom below the ground needs one most: with its well, it is the way out in a fire\./);
 });
+
+// The same house with its store a garage 5m x 6m less the walls, and a garage door in its bottom wall.
+const DOOR = "DOOR BETWEEN=[OUTSIDE,Store] SIDE=BOTTOM WIDTH=2.5m AT=CENTER TYPE=SECTIONAL";
+const garage = ({ below = [DOOR], ...parts } = {}) => resolve(house({ below, ...parts }).replace("ROOM NAME=Store X", "ROOM NAME=Store TYPE=GARAGE X"));
+
+test("a garage door from a basement garage gets a ramp, straight out and as long as the storey is high", () => {
+  const plan = garage();
+  assert.deepEqual(codes(plan, "error"), []);
+  assert.equal(plan.ramps.length, 1);
+  const [ramp] = plan.ramps;
+  // 5 x 2.7m + 3m; the door 2.5m wide and 300mm on each side of it.
+  assert.deepEqual([ramp.length, ramp.width, ramp.rise, ramp.storey], [16500, 3100, 2700, "Basement"]);
+  assert.deepEqual(ramp.out, { x: 0, y: -1 });
+  assert.equal(ramp.foot.y - ramp.top.y, 16500);
+  // Level at the door, 10% over 2m at either end, and 20% between.
+  assert.deepEqual(ramp.profile, [[0, 0], [1000, 0], [3000, 200], [14500, 2500], [16500, 2700]]);
+  assert.deepEqual(garage({ storeys: ["STOREY NAME=Basement HEIGHT=2.35m BASEMENT=TRUE"] }).ramps.map(({ length }) => length), [14750]);
+});
+
+test("only a garage door, into a garage just below the ground, leads out of a basement", () => {
+  const plain = resolve(house({ below: [DOOR] }));
+  assert.deepEqual(codes(plain, "error"), ["BASEMENT_OUTDOORS"]);
+  assert.match(messages(plain, "BASEMENT_OUTDOORS")[0], /Only a garage has a ramp down to it: give the room TYPE=GARAGE/);
+  const hinged = garage({ below: [DOOR.replace(" TYPE=SECTIONAL", "")] });
+  assert.deepEqual(codes(hinged, "error"), ["BASEMENT_OUTDOORS"]);
+  assert.match(messages(hinged, "BASEMENT_OUTDOORS")[0], /give this one TYPE=SECTIONAL and WIDTH=2500mm/);
+  const deep = resolve(house({ storeys: ["STOREY NAME=Deep HEIGHT=2.7m BASEMENT=TRUE", "ROOM NAME=Vault TYPE=GARAGE X=[0,2] Y=[0,3]", DOOR.replace("Store", "Vault"), "STOREY NAME=Basement HEIGHT=2.7m BASEMENT=TRUE"] }));
+  assert.deepEqual(codes(deep, "error"), ["BASEMENT_OUTDOORS"]);
+  assert.match(messages(deep, "BASEMENT_OUTDOORS")[0], /Only Basement, the storey just below Ground, can have a garage/);
+});
+
+test("a ramp that is too low for its door, or not in the open, says what to change", () => {
+  const low = garage({ storeys: ["STOREY NAME=Basement HEIGHT=2.3m BASEMENT=TRUE"] });
+  assert.deepEqual(codes(low, "error"), ["BASEMENT_RAMP"]);
+  assert.match(messages(low, "BASEMENT_RAMP")[0], /2\.3m high, too low for the garage door on Store_BOTTOM.*at least 2\.35m/);
+  const step = garage({ above: ["DOOR BETWEEN=[OUTSIDE,Hall] SIDE=BOTTOM WIDTH=1m AT=CENTER"] });
+  assert.deepEqual(codes(step, "error"), ["BASEMENT_RAMP"]);
+  assert.match(messages(step, "BASEMENT_RAMP")[0], /the doorstep of the door on Hall_BOTTOM above it.*16\.5m straight out from the door and 3\.5m wide/);
+  const two = garage({ below: [DOOR.replace("2.5m AT=CENTER", "1.9m AT=START"), DOOR.replace("2.5m AT=CENTER", "1.9m AT=END")] });
+  assert.deepEqual(codes(two, "error"), ["BASEMENT_RAMP"]);
+  assert.match(messages(two, "BASEMENT_RAMP")[0], /For two cars write one door, WIDTH=4800mm/);
+});

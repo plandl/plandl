@@ -41,6 +41,13 @@ import {
   TERRACE_ROOF_OVERHANG,
   TERRACE_ROOF_SOURCE,
   POTTED_PLANT_SOURCE,
+  RAMP_CLEARANCE,
+  RAMP_EASE,
+  RAMP_LANDING,
+  RAMP_MIN_WIDTH,
+  RAMP_SLOPE,
+  RAMP_SOURCE,
+  RAMP_WALL,
   TREE_TRUNK,
   WALKWAY_MIN_WIDTH,
   WELL_MARGIN,
@@ -48,6 +55,7 @@ import {
   WELL_PROJECTION
 } from "./defaults.js";
 import { BASEMENT_WINDOW_SILL, PLANTER_BOX_HEIGHT, POTTED_PLANT_FORMS, SLAB_THICKNESS, TABLE_FLOWERS_HEIGHT, TREE_FORMS } from "./heights.js";
+import { RAMP_MIN_HEIGHT, rampLength } from "./ramps.js";
 import { BEYOND_TYPES, BUSH_TYPES, FENCE_TYPES, POTTED_PLANT_TYPES, TREE_TYPES, type DOOR_TYPES, type FurnitureType, type RoomType } from "./types.js";
 
 // PlanDL's add-ons: the features an ordinary home does without, kept out of the main specification (spec.txt and
@@ -96,10 +104,10 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     },
     "storey:Ground":{"height":3000}
 - A basement is reached by a stair written in it, rising to the storey above like any stair, with an opening at its
-  foot and its head (STOREY_NOT_REACHED otherwise). It has no terrace and no door or opening to "outside"
-  (BASEMENT_OUTDOORS), and lies under the house: each space of it under rooms, stairs, voids or terraces of the storey
-  above (BASEMENT_PAST_HOUSE). The ground storey stands on the ground, so it needs nothing under its rooms; its land,
-  terraces and entrances are a first storey's.
+  foot and its head (STOREY_NOT_REACHED otherwise). It has no terrace and no door or opening to "outside" but the
+  garage door of a garage, which has a ramp (BASEMENT_OUTDOORS; see GARAGES AND CARS), and lies under the house: each space of it
+  under rooms, stairs, voids or terraces of the storey above (BASEMENT_PAST_HOUSE). The ground storey stands on the
+  ground, so it needs nothing under its rooms; its land, terraces and entrances are a first storey's.
 - Only the storey just below the ground storey has windows; one on a storey deeper down is BASEMENT_WINDOW_TOO_DEEP.
   A window in an outer wall there gets a window well: a pit in the ground outside it, open to the sky, ${m(WELL_PROJECTION)} out from
   the wall's outer face and ${WELL_MARGIN}mm past each end of the window, with retaining walls round it. Its floor is at the
@@ -261,6 +269,11 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   in its landing. It is at least ${GARAGE_DOOR_MIN_WIDTH}mm wide for one car, 4800mm for two (GARAGE_DOOR_TOO_NARROW), and joins a
   garage to the outside or a terrace (GARAGE_DOOR_MISPLACED).
     "door:outside-Garage":{"between":["outside","Garage"],"side":"bottom","width":2500,"at":"center","type":"sectional"}
+- A garage may be on the basement just below the ground storey, at least ${m(RAMP_MIN_HEIGHT)} high. Its garage door to "outside" comes
+  with a ramp, which is not written: straight out from the door, open to the sky, ${1 / RAMP_SLOPE} times the storey's height and
+  ${m(RAMP_LANDING + RAMP_EASE)} long (${m(rampLength(2700))} at 2.7m), and with its walls ${2 * (RAMP_CLEARANCE + RAMP_WALL)}mm wider than the door, at least ${m(RAMP_MIN_WIDTH + 2 * RAMP_WALL)}. It must run clear of the house,
+  its terraces, window wells and front door (BASEMENT_RAMP), and stay on the plot (BUILDING_OUTSIDE_PLOT). There a path
+  ${m(DRIVEWAY_GATE_MIN_WIDTH)} wide or more to the house is the drive, and ends at the ramp's top; a narrower one leads to the front door.
 - A car is a car seen from above, parked nose to its wall in a garage (anywhere else is MISPLACED_FIXTURE): "width" is
   its width without mirrors (1800mm), "depth" its length. It drives in from the side away from the wall. Give it
   "padding" for the walk across its nose. In Garage:
@@ -270,7 +283,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     furniture: ["CAR"],
     roomTypes: ["GARAGE"],
     doorTypes: ["SECTIONAL", "ROLLER", "TILT"],
-    sources: [`Garages: ${GARAGE_SOURCE}`]
+    sources: [`Garages: ${GARAGE_SOURCE}`, `Garage ramps: ${RAMP_SOURCE}`]
   },
 
   indoorPlants: {

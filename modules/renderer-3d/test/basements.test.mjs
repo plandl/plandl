@@ -74,3 +74,44 @@ test("the stair is walked up from the basement's lobby to the entry above, and b
   for (let step = 0; step < 150; step += 1) walker = world.move(walker, 0, 50);
   assert.equal(walker.z, -2700);
 });
+
+const garage = new URL("../../../examples/basement-garage.plandl.json", import.meta.url);
+
+test("a basement garage's ramp slopes from its floor to the land, in a cutting with walls and a drain", () => {
+  const alone = sceneOf(buildingOf(garage));
+  const plot = buildScene(resolveAny(readFileSync(garage, "utf8")).plan);
+  for (const [scene, land] of [[alone, alone.ground], [plot, 0]]) {
+    const ramp = scene.solids.find((solid) => solid.slope);
+    assert.equal(ramp.slope.heights[0][1], -2700);
+    assert.equal(ramp.slope.heights.at(-1)[1], land);
+    const parts = scene.solids.filter((solid) => solid.id.startsWith(`${ramp.id}:`)).map((solid) => solid.id.slice(ramp.id.length + 1));
+    assert.deepEqual(parts.sort(), ["drain", "guard:0", "guard:1", "wall:0", "wall:1"]);
+    // The land is dug away over it: the lawn on a plot, the ground round a house alone.
+    const middle = { x: ramp.slope.from.x + ramp.slope.out.x * 8000, y: ramp.slope.from.y + ramp.slope.out.y * 8000 };
+    const within = (ring) => {
+      const xs = ring.map((point) => point.x);
+      const ys = ring.map((point) => point.y);
+      return middle.x > Math.min(...xs) && middle.x < Math.max(...xs) && middle.y > Math.min(...ys) && middle.y < Math.max(...ys);
+    };
+    assert.ok(scene.groundHoles.some(within));
+  }
+});
+
+test("the ramp is walked down from the gate into the garage, and back up", () => {
+  const scene = buildScene(resolveAny(readFileSync(garage, "utf8")).plan);
+  const world = new WalkWorld(scene);
+  const { from } = scene.solids.find((solid) => solid.slope).slope;
+  let walker = { x: 800, y: from.y, z: 0, heading: 0, pitch: 0 };
+  for (let step = 0; step < 160; step += 1) walker = world.move(walker, 50, 0);
+  // Halfway down, on the slope.
+  assert.ok(walker.z < -500 && walker.z > -2000);
+  for (let step = 0; step < 300; step += 1) walker = world.move(walker, 50, 0);
+  assert.equal(walker.z, -2700);
+  assert.ok(walker.x > from.x + 350);
+  for (let step = 0; step < 370; step += 1) walker = world.move(walker, -50, 0);
+  assert.equal(walker.z, 0);
+  // The railing keeps a walker on the lawn from falling in.
+  let beside = { x: 16000, y: from.y - 3000, z: 0, heading: 0, pitch: 0 };
+  for (let step = 0; step < 100; step += 1) beside = world.move(beside, 0, 50);
+  assert.equal(beside.z, 0);
+});
