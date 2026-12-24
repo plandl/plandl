@@ -2,17 +2,20 @@ import { spaceContains } from "./half.js";
 import { allSpaces, groundStorey, storeyPlan } from "./storeys.js";
 import type { Point, ResolvedPlan } from "./types.js";
 
-// Enclosed courtyards: ground-storey terraces the building closes in on every side. They are open to the sky but not to
+// Enclosed courtyards: ground-storey terraces the building, or a railing, closes in on every side. They are open to the sky but not to
 // the land round the house, so a door onto one is no way in from outside, and one is walked through as a room is.
 
 /** How far either side of a grid line a point is looked at, mm, and where along it: a half room's diagonal may end part way. */
 const STEP = 1;
 const ALONG = [0.05, 0.25, 0.5, 0.75, 0.95];
+/** The least gap in a terrace's railing somebody walks through, mm. */
+const WAY_THROUGH = 500;
 
 /**
  * The terraces of the ground storey that no open ground joins to the outside, by compound name, each with its
  * courtyard's name: the first terrace written of those that lie open to one another. Open ground is every grid cell
- * without a room, stair or void: a terrace, or ground the plan leaves empty.
+ * without a room, stair or void: a terrace, or ground the plan leaves empty. Nobody walks through a railing, so one
+ * along the whole of a terrace's edge closes it as a wall does, and steps or a gap in it leave it open.
  */
 export function enclosedCourtyards(plan: ResolvedPlan): ReadonlyMap<string, string> {
   const enclosed = new Map<string, string>();
@@ -23,6 +26,28 @@ export function enclosedCourtyards(plan: ResolvedPlan): ReadonlyMap<string, stri
   const indoor = allSpaces(part).filter((space) => space.type !== "TERRACE");
   const open = (point: Point): boolean => !indoor.some((space) => spaceContains(space, point));
   const [columns, rows] = [grid.x.length - 1, grid.y.length - 1];
+  /** Whether railings leave no way through across a cell's side: `at` on the line it lies on, from `low` to `high`. */
+  const railed = (vertical: boolean, at: number, low: number, high: number): boolean => {
+    const beside = part.defaults.outerThickness;
+    const spans = (part.railings ?? []).flatMap(({ side, start, end }) => {
+      if ((side === "LEFT" || side === "RIGHT") !== vertical || Math.abs((vertical ? start.x : start.y) - at) > beside + STEP) return [];
+      const [a, b] = vertical ? [start.y, end.y] : [start.x, end.x];
+      return [[Math.min(a, b), Math.max(a, b)] as const];
+    }).sort((a, b) => a[0] - b[0]);
+    if (!spans.some(([from, to]) => Math.min(to, high) - Math.max(from, low) > STEP)) return false;
+    // The gaps between the railings, and past the first and the last, where they stop at the house's face.
+    const gaps: Array<readonly [number, number]> = [];
+    let covered = -Infinity;
+    for (const [from, to] of spans) {
+      if (from > covered) gaps.push([covered, from]);
+      covered = Math.max(covered, to);
+    }
+    gaps.push([covered, Infinity]);
+    return !gaps.some(([from, to]) => {
+      const free = Math.min(to, high) - Math.max(from, low);
+      return Number.isFinite(to - from) ? to - from >= WAY_THROUGH && free > STEP : free >= Math.max(WAY_THROUGH, beside + STEP);
+    });
+  };
   /** The cells open ground runs on to from a cell; undefined when it runs off the grid, out to the land. */
   const next = (i: number, j: number): Array<[number, number]> | undefined => {
     const [x0, x1, y0, y1] = [grid.x[i]!, grid.x[i + 1]!, grid.y[j]!, grid.y[j + 1]!];
@@ -32,6 +57,7 @@ export function enclosedCourtyards(plan: ResolvedPlan): ReadonlyMap<string, stri
         ? { x: (di < 0 ? x0 : x1) + di * out, y: y0 + (y1 - y0) * t }
         : { x: x0 + (x1 - x0) * t, y: (dj < 0 ? y0 : y1) + dj * out };
       if (!ALONG.some((t) => open(at(t, -STEP)) && open(at(t, STEP)))) continue;
+      if (part.railings && (di !== 0 ? railed(true, di < 0 ? x0 : x1, y0, y1) : railed(false, dj < 0 ? y0 : y1, x0, x1))) continue;
       if (i + di < 0 || i + di >= columns || j + dj < 0 || j + dj >= rows) return undefined;
       found.push([i + di, j + dj]);
     }

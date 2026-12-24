@@ -208,14 +208,16 @@ export function linesToBuilding(text: string): { version?: string; building: Jso
     // On the wall of a space on its storey: in the space, its wall a side, and in the plan when the space is and its
     // own options are picked. (An opening on a stair's wall on the storey the stair rises to stays on that storey.)
     const wall = typeof record.fields.WALL === "string" ? WALL_SIDE.exec(record.fields.WALL) : null;
-    const space = wall
-      ? (spaces.get(wall[1]!) ?? [])
+    // A RAILING may name its terrace alone, for every open side of it.
+    const spaceName = wall ? wall[1]! : record.keyword === "RAILING" ? String(record.fields.WALL) : undefined;
+    const space = spaceName !== undefined
+      ? (spaces.get(spaceName) ?? [])
           .filter((candidate) => candidate.section === sectionOf[index] && candidate.options.every((option) => options.includes(option)))
           .sort((a, b) => b.options.length - a.options.length)[0]
       : undefined;
-    if (wall && space) {
+    if (space) {
       const own = objectOf(record, ["WALL"]);
-      const object = { ...(own.note !== undefined ? { note: own.note } : {}), wall: wall[2]!.toLowerCase(), ...own };
+      const object = { ...(own.note !== undefined ? { note: own.note } : {}), ...(wall ? { wall: wall[2]!.toLowerCase() } : {}), ...own };
       space.object[freeKey(space.object, kind, undefined, options.filter((option) => !space.options.includes(option)), groupOf)] = object;
       return;
     }

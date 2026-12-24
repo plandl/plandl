@@ -29,6 +29,8 @@ export const WINDOW_HEAD = 2100;
  * or a door there with no floor outside. Also the railing across a doorless OPENING over a drop (open-edges.ts).
  */
 export const RAILING_HEIGHT = 1000;
+/** A slatted screen on a terrace's edge, mm: high enough not to be looked over. */
+export const SCREEN_HEIGHT = 1800;
 /** A carport: the underside of its roof, and the roof's thickness. */
 export const CARPORT_HEIGHT = 2400;
 export const CARPORT_ROOF_THICKNESS = 150;
@@ -61,6 +63,7 @@ export const HEIGHT_DEFINITIONS: readonly HeightEntry[] = [
   { name: "BASEMENT_WINDOW_SILL", value: BASEMENT_WINDOW_SILL, unit: "mm", description: "Bottom of a basement WINDOW's glass, and the floor of its window well; a TALL one's reaches the floor" },
   { name: "WINDOW_HEAD", value: WINDOW_HEAD, unit: "mm", description: "Top of a WINDOW's glass, level with the door heads; a TALL=CEILING window's glass reaches the ceiling" },
   { name: "RAILING_HEIGHT", value: RAILING_HEIGHT, unit: "mm", description: "Guard on the open edges of a TERRACE above the first storey, and across a TALL window or a DOOR above it with no floor outside; the railing across an OPENING onto a VOID or a stairwell" },
+  { name: "SCREEN_HEIGHT", value: SCREEN_HEIGHT, unit: "mm", description: "A terrace's RAILING of TYPE=SLATS; one of any other type is RAILING_HEIGHT" },
   { name: "CARPORT_HEIGHT", value: CARPORT_HEIGHT, unit: "mm", description: "Underside of a carport's roof" },
   { name: "TERRACE_ROOF_HEIGHT", value: TERRACE_ROOF_HEIGHT, unit: "mm", description: "Underside of a covered terrace's roof (ROOF OVER) at its eaves, over its posts; down to 2100mm where a lean-to must stay under the house's eaves" }
 ] as const;

@@ -27,9 +27,11 @@ export function storeyPlan(plan: ResolvedPlan, storey: string): ResolvedPlan {
   const resolved = plan.storeys.find((candidate) => candidate.name === storey);
   if (!resolved) throw new Error(`Unknown storey ${storey}. Storeys: ${storeyNames(plan).join(", ")}.`);
   const on = <T extends { storey?: string }>(items: T[]): T[] => items.filter((item) => item.storey === storey);
-  const { roofs, columns, shafts, ramps, ...shared } = plan;
+  const { roofs, columns, shafts, steps, railings, ramps, ...shared } = plan;
   const roof = roofs ? on(roofs) : [];
   const standing = columns ? on(columns) : [];
+  const outside = steps ? on(steps) : [];
+  const edges = railings ? on(railings) : [];
   // A chimney or vent rises through the storeys above its own: it is on each of them.
   const rising = (shafts ?? []).filter((shaft) => (shaft.storeys ?? [shaft.storey]).includes(storey));
   // A ramp down to a basement is seen from the ground storey too.
@@ -45,6 +47,8 @@ export function storeyPlan(plan: ResolvedPlan, storey: string): ResolvedPlan {
     walls: on(plan.walls),
     ...(standing.length > 0 ? { columns: standing } : {}),
     ...(rising.length > 0 ? { shafts: rising } : {}),
+    ...(outside.length > 0 ? { steps: outside } : {}),
+    ...(edges.length > 0 ? { railings: edges } : {}),
     furniture: on(plan.furniture),
     openings: on(plan.openings),
     connections: on(plan.connections),
