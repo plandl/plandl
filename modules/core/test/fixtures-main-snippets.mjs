@@ -182,7 +182,7 @@ export const ADDON_SNIPPETS = {
   '"chimney":{"wall":"top","offset":2000,"width":500}': (members) => plan(into(living, "room:Living", members)),
   '"vent":{"wall":"top","offset":0,"width":300}': (members) => plan(into(kitchen, "room:Kitchen", members)),
   '"door:outside-Garage":{"between":["outside","Garage"],"side":"bottom","width":2500,"at":"center","type":"sectional"}': (members) => plan({ ...garage, ...members }),
-  '"car":{"wall":"top","offset":1000,"padding":700,"width":1800}': (members) => plan({ ...into(garage, "room:Garage", members), ...garageDoor }),
+  '"car":{"wall":"top","offset":750,"padding":700,"width":2000}': (members) => plan({ ...into(garage, "room:Garage", members), ...garageDoor }),
   '"barbecue":{"wall":"bottom","offset":1000,"padding":3000,"width":1400}': (members) => plan({
     ...grid([4000], [3000, 9000]),
     "room:Living": { type: "living", x: [0, 1], y: [0, 1], "door:1": door("left", 1000, 900) },
