@@ -7,7 +7,7 @@ import { chimneyOf, describeShaft } from "./fireplace.js";
 import { leastStackWidth, shaftStacks } from "./shafts.js";
 import { BENCH_ACCESS_WIDTH, COT_BESIDE_BED, COT_WINDOW_GAP, PASSAGE_CLEARANCE, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, BEDROOM_SIZES, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, HEADROOM_SEATED, HEADROOM_STANDING, LOW_FLOOR_EMPTY, STAIR_MIN_GOING, STAIR_END_OPENING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_FURNITURE, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS, POOL_DECK, BARBECUE_HOUSE_DISTANCE, WET_STACK_REACH, BED_HEAD_GAP, BED_WINDOW_OVERLAP, BED_FOOT_ROOM } from "./defaults.js";
 import { bedsideGap, wallPoints } from "./resolve.js";
-import { besideFreeFloor, describeStairEnd, flightLengths, freeAtStairEnd, stairReaches, stairUnderside, straightTreads, wallInStair } from "./stairs.js";
+import { besideFreeFloor, describeStairEnd, flightLengths, freeAtStairEnd, stairBeside, stairReaches, stairUnderside, straightTreads, wallInStair } from "./stairs.js";
 import { lowFloor } from "./under-stair.js";
 import { checkHeadroom } from "./headroom.js";
 import { formatString } from "./names.js";
@@ -581,7 +581,7 @@ function borders(plan: ResolvedPlan, index: SpaceIndex, name: string): Array<{ n
   for (const wall of plan.walls) {
     const own = wall.rooms.find((room) => members.has(room));
     // A room under a stair's higher flights is behind the steps: nobody goes from one to the other there.
-    if (!own || wall.rooms.some((room) => index.byName.get(room)?.under && wallInStair(index.byName.get(room)!, wall))) continue;
+    if (!own || wall.rooms.some((room) => index.byName.get(room)?.type === "STAIR" && wallInStair(index.byName.get(room)!, wall))) continue;
     const side = sideOf(index.byName.get(own)!, wall);
     const others = wall.rooms.filter((room) => !members.has(room));
     for (const other of others.length > 0 ? others : wall.type !== "INNER" ? [OUTSIDE] : []) {
@@ -1471,6 +1471,8 @@ function doorInto(plan: ResolvedPlan, index: SpaceIndex, room: ResolvedRoom, rea
   const shared = new Map<string, number>();
   for (const wall of plan.walls) {
     if (wall.type !== "INNER" || !wall.rooms.some((name) => members.has(name))) continue;
+    // Not onto the steps of a stair the room is under or over.
+    if (wall.rooms.some((name) => index.byName.get(name)?.stair && stairBeside(index.byName.get(name)!, wall) === "STEPS")) continue;
     for (const name of wall.rooms) {
       const other = index.root(name)?.name;
       if (other === undefined || members.has(name) || other === room.name) continue;
@@ -4081,7 +4083,7 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
     for (const stair of part.stairs) {
       const flight = stair.stair!;
       // A cupboard's door onto the floor inside an L or C is no way onto the stair.
-      const own = openings.filter((opening) => (opening.component === stair.name || hostsOf(opening).some((wall) => wall.rooms.includes(stair.name))) && !(stair.under && wallInStair(stair, opening)));
+      const own = openings.filter((opening) => (opening.component === stair.name || hostsOf(opening).some((wall) => wall.rooms.includes(stair.name))) && !wallInStair(stair, opening));
       const target = flight.part === "BOTTOM" ? "FOOT" : "HEAD";
       if (own.length === 0) {
         const neighbours = formatBorders(borders(part, index, stair.name).filter((entry) => entry.name !== OUTSIDE), index);

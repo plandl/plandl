@@ -1,4 +1,4 @@
-import { allSpaces, railingOutlines, stepRailings, area as polygonArea, glassSpans, lineLabel, offsetRingsWithSources, openEdges, rampGround, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairFloor, stairReaches, storeyPlan, WALL_HUNG, wallInStair, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
+import { allSpaces, railingOutlines, stepRailings, takenCells, area as polygonArea, glassSpans, lineLabel, offsetRingsWithSources, openEdges, rampGround, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairFloor, stairReaches, storeyPlan, WALL_HUNG, wallInStair, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
 import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedPlotEdge, ResolvedRamp, ResolvedRoom, ResolvedShaft, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import { AREA_SIZE, DIMENSION_SIZE, labelBox, labelObstacles, NAME_SIZE, placeLabel, textWidth } from "./labels.js";
@@ -607,7 +607,7 @@ function stairSymbol(plan: ResolvedPlan, stair: ResolvedRoom, inset: number, fra
   draw(drawing.treads, 'stroke="#4a5568" stroke-width="14"');
   draw(drawing.edges, 'stroke="#4a5568" stroke-width="22"');
   // Where an opening takes the wall beside the steps away, they reach the grid line, and their own edge closes them there.
-  for (const opening of plan.openings.filter((candidate) => candidate.edge && wallInStair(stair, candidate))) {
+  for (const opening of plan.openings.filter((candidate) => candidate.edge && flight.part === "BOTTOM" && wallInStair(stair, candidate))) {
     const { start, end } = opening;
     const upright = Math.abs(start.x - end.x) < 1;
     const strip = (stair.under ?? []).some(({ bounds: b }) => upright ? Math.abs(b.minX - start.x) < 1 : Math.abs(b.minY - start.y) < 1) ? [-inset, 0] as const : [0, inset] as const;
@@ -690,7 +690,7 @@ function rampSymbol(ramp: ResolvedRamp, up: boolean, frame: Frame, labelSize: nu
 
 /** What rooms take under a stair, out to the far faces of the walls round it. */
 function takenBoxes(stair: ResolvedRoom, inset: number): Bounds[] {
-  return (stair.under ?? []).map(({ bounds: { minX, maxX, minY, maxY } }) => ({ minX: minX - inset, maxX: maxX + inset, minY: minY - inset, maxY: maxY + inset }));
+  return takenCells(stair).map(({ bounds: { minX, maxX, minY, maxY } }) => ({ minX: minX - inset, maxX: maxX + inset, minY: minY - inset, maxY: maxY + inset }));
 }
 
 /** The treads of a stair's higher flights that pass over a room, between the faces of its walls, and their edge where the room runs on out from under them. */
@@ -1450,8 +1450,8 @@ function drawPart(
     let weight = 0;
     const center = { x: 0, y: 0 };
     for (const member of members) {
-      if (member.under) {
-        // A stair with a room under it: the floor it keeps.
+      if (takenCells(member).length > 0) {
+        // A stair with a room under it or over its first steps: what it keeps.
         for (const piece of stairFloor(member)) {
           const area = polygonArea(piece);
           center.x += piece.reduce((sum, point) => sum + point.x, 0) / piece.length * area;
@@ -1474,7 +1474,7 @@ function drawPart(
     // A space's LABEL is drawn in place of its NAME; a merged member's is not drawn, only its compound's.
     // A stairwell and a void are holes in this floor: they have no floor area of their own here.
     const note = room.type === "VOID" ? "open below" : room.stair?.part === "TOP" ? undefined : formatArea(room.area, options.units ?? "metric");
-    const shapes = members.flatMap((member) => member.under ? stairFloor(member) : [spaceOutline(member)]);
+    const shapes = members.flatMap((member) => takenCells(member).length > 0 ? stairFloor(member) : [spaceOutline(member)]);
     const label = placeLabel({ value: room.label ?? room.name, note, centre: center, members, shapes, inset, walls, obstacles, nameSize: fullName, areaSize: fullArea });
     const { at, lines, nameSize, areaSize } = label;
     const lineHeight = nameSize * 1.15;

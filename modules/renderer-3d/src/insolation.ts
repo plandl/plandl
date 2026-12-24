@@ -30,7 +30,7 @@ function isHole(space: ResolvedRoom): boolean {
 function contains(space: ResolvedRoom, point: Point): boolean {
   const { minX, maxX, minY, maxY } = space.bounds;
   const inBox = point.x > minX + EPSILON && point.x < maxX - EPSILON && point.y > minY + EPSILON && point.y < maxY - EPSILON;
-  return inBox && (!space.half && !space.under || spaceContains(space, point));
+  return inBox && (!space.half && !space.under && !space.given || spaceContains(space, point));
 }
 
 /**

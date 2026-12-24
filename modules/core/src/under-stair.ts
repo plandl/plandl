@@ -1,7 +1,8 @@
-import { HEADROOM_STORE } from "./defaults.js";
+import { HEADROOM_STANDING, HEADROOM_STORE } from "./defaults.js";
 import { lineNames, rangeLabel } from "./gridlines.js";
+import { SLAB_THICKNESS } from "./heights.js";
 import { area as polygonArea, clipConvex, rectangle, subtractConvex } from "./polygons.js";
-import { freeFloorUnder, stairUnderside, undersideAbove, undersideAt } from "./stairs.js";
+import { clearOver, freeFloorUnder, heightOver, stairUnderside, takenCells, undersideAbove, undersideAt } from "./stairs.js";
 import type { StairUnderside } from "./stairs.js";
 import type { Point, ResolvedGrid, ResolvedPlan, ResolvedRoom } from "./types.js";
 
@@ -92,6 +93,20 @@ export function claimUnderStair(
 
   // --- where a room may stand, and what to write ---
   const where = `A room may take the floor under a stair where the underside is at least ${HEADROOM_STORE}mm up: under ${stair.name}, ${free.map(describeBox).join("; ")}.`;
+  return `${lead} ${where} ${placeOn(stair, room, { grid, inset, free, fits, floorOf, name: `Under${stair.name}` })}`;
+}
+
+/** What to write so that a room keeps to the free cells of a stair's rectangle: the cells, or the new grid lines. */
+function placeOn(stair: ResolvedRoom, room: ResolvedRoom, { grid, inset, free, fits, floorOf, name: base }: {
+  grid: Grid;
+  /** How far past the edge of the free part a grid line may be, for the wall on it. */
+  inset: (axis: "X" | "Y", index: number) => number;
+  free: readonly Box[];
+  fits: (x: readonly [number, number], y: readonly [number, number]) => boolean;
+  floorOf: (x: readonly [number, number], y: readonly [number, number]) => Box;
+  name: string;
+}): string {
+  const floor = floorOf([Math.max(stair.x[0], room.x[0]), Math.min(stair.x[1], room.x[1])], [Math.max(stair.y[0], room.y[0]), Math.min(stair.y[1], room.y[1])]);
   let best: { x: [number, number]; y: [number, number]; score: number } | undefined;
   for (let x0 = stair.x[0]; x0 < stair.x[1]; x0 += 1) for (let x1 = x0 + 1; x1 <= stair.x[1]; x1 += 1) {
     for (let y0 = stair.y[0]; y0 < stair.y[1]; y0 += 1) for (let y1 = y0 + 1; y1 <= stair.y[1]; y1 += 1) {
@@ -102,7 +117,7 @@ export function claimUnderStair(
       if (!best || score > best.score) best = { x: [x0, x1], y: [y0, y1], score };
     }
   }
-  if (best) return `${lead} ${where} Of its cells, take only X=${rangeLabel(grid, "X", best.x)} Y=${rangeLabel(grid, "Y", best.y)}, or move ${room.name} off the stair.`;
+  if (best) return `Of its cells, take only X=${rangeLabel(grid, "X", best.x)} Y=${rangeLabel(grid, "Y", best.y)}, or move ${room.name} off the stair.`;
   // The largest rectangle of it, across the edges of its parts.
   const edges = (low: "minX" | "minY", high: "maxX" | "maxY"): number[] => [...new Set(free.flatMap((box) => [box[low], box[high]]))].sort((a, b) => a - b);
   const [xs, ys] = [edges("minX", "maxX"), edges("minY", "maxY")];
@@ -121,11 +136,36 @@ export function claimUnderStair(
   });
   const taken = new Set([...lineNames(grid, "X"), ...lineNames(grid, "Y")]);
   const written = lines.map(({ axis, value }, at) => {
-    let name = `Under${stair.name}${lines.length > 1 ? at + 1 : ""}`;
+    let name = `${base}${lines.length > 1 ? at + 1 : ""}`;
     while (taken.has(name)) name += "_";
     return `"gridline:${name}":{"${axis}":${value}}`;
   });
-  return `${lead} ${where} ${written.length > 0 ? `No grid line runs along that part: add ${written.join(" and ")} to the plan, and end ${room.name} on it` : `End ${room.name} there`}, or move ${room.name} off the stair.`;
+  return `${written.length > 0 ? `No grid line runs along that part: add ${written.join(" and ")} to the plan, and end ${room.name} on it` : `End ${room.name} there`}, or move ${room.name} off the stair.`;
+}
+
+/**
+ * The cells of a stairwell a room of its storey stands on, over the first steps, or, where the steps come too near its
+ * floor, the message that says so: the height left, how far over this stair a room may reach, and what to write.
+ */
+export function claimOverStair(stair: ResolvedRoom, room: ResolvedRoom, { grid, wall }: { grid: Grid; wall: number }): NonNullable<ResolvedRoom["given"]>[number] | string {
+  const free = clearOver(stair, HEADROOM_STANDING, wall);
+  const cells = (x: readonly [number, number], y: readonly [number, number]): Box => ({ minX: grid.x[x[0]]!, maxX: grid.x[x[1]]!, minY: grid.y[y[0]]!, maxY: grid.y[y[1]]! });
+  const fits = (x: readonly [number, number], y: readonly [number, number]): boolean => {
+    const { minX, maxX, minY, maxY } = cells(x, y);
+    return free.reduce<Point[][]>((left, box) => left.flatMap((piece) => subtractConvex(piece, rectangle(box.minX, box.minY, box.maxX, box.maxY))), [rectangle(minX, minY, maxX, maxY)])
+      .reduce((sum, piece) => sum + polygonArea(piece), 0) <= 1;
+  };
+  const x: [number, number] = [Math.max(stair.x[0], room.x[0]), Math.min(stair.x[1], room.x[1])];
+  const y: [number, number] = [Math.max(stair.y[0], room.y[0]), Math.min(stair.y[1], room.y[1])];
+  if (fits(x, y)) return { room: room.name, x, y, bounds: cells(x, y) };
+  const flight = stair.stair!;
+  // The wall at its edge stands over the steps past its grid line.
+  const { minX, maxX, minY, maxY } = cells(x, y);
+  const left = heightOver(stair, { minX: minX - wall, maxX: maxX + wall, minY: minY - wall, maxY: maxY + wall });
+  const lead = `${room.name} and ${stair.name} overlap: ${stair.name} rises from ${flight.from} there, and ${left > 0 ? `leaves only ${Math.floor(left)}mm over its steps` : "comes up through the floor"}.`;
+  const rule = `A room of ${flight.to} may reach over a stair's first steps only where ${HEADROOM_STANDING}mm or more is left between them and the underside of its floor, ${SLAB_THICKNESS}mm thick`;
+  if (free.length === 0) return `${lead} ${rule}: ${stair.name} has no such step. Move ${room.name} off its cells.`;
+  return `${lead} ${rule}: over ${stair.name}, ${free.map(describeBox).join("; ")}. ${placeOn(stair, room, { grid, inset: () => 0, free, fits, floorOf: cells, name: `Over${stair.name}` })}`;
 }
 
 /** A piece of the low ceiling a stair makes over a room: one flight or turn, over the cells the room takes. */
@@ -175,10 +215,10 @@ export function lowFloor(plan: Pick<ResolvedPlan, "stairs" | "walls">, rooms: Re
   });
 }
 
-/** The floor a stair keeps to itself on its storey, on the grid lines, as convex pieces: its rectangle less what rooms take under it. */
+/** What a stair keeps to itself on its storey, on the grid lines, as convex pieces: its rectangle less what rooms take of it. */
 export function stairFloor(stair: ResolvedRoom): Point[][] {
   const box = ({ minX, maxX, minY, maxY }: Box): Point[] => rectangle(minX, minY, maxX, maxY);
-  return (stair.under ?? []).reduce<Point[][]>((left, { bounds }) => left.flatMap((piece) => subtractConvex(piece, box(bounds))), [box(stair.bounds)]);
+  return takenCells(stair).reduce<Point[][]>((left, { bounds }) => left.flatMap((piece) => subtractConvex(piece, box(bounds))), [box(stair.bounds)]);
 }
 
 /**

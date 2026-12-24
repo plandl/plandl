@@ -1,5 +1,5 @@
 import { openingInward, spaceContains } from "./half.js";
-import { stairBeside, stairEdgeBreaks, stairLevelAt, stairReaches, stairUnderside } from "./stairs.js";
+import { openingReaches, stairBeside, stairEdgeBreaks, stairLevelAt, stairUnderside } from "./stairs.js";
 import { rectangle } from "./polygons.js";
 import { allSpaces } from "./storeys.js";
 import type { Point, ResolvedOpening, ResolvedPlan, ResolvedRoom } from "./types.js";
@@ -65,7 +65,11 @@ export function openingRailings(plan: Spaces, opening: ResolvedOpening): Array<[
   if (opening.type !== "OPENING") return [];
   const { spaces, width, at, sides } = besides(plan, opening);
   const well = (space: ResolvedRoom | undefined): space is ResolvedRoom => space?.stair?.part === "TOP";
-  const drops = (space: ResolvedRoom, along: number): boolean => space.type === "VOID" || well(space) && !stairLevelAt(space, at(along));
+  const level = (space: ResolvedRoom, along: number): boolean => {
+    const beside = stairBeside(space, { start: at(along - 1), end: at(along + 1) });
+    return beside === undefined ? stairLevelAt(space, at(along)) : beside !== "STEPS";
+  };
+  const drops = (space: ResolvedRoom, along: number): boolean => space.type === "VOID" || well(space) && !level(space, along);
   const railings: Array<[number, number]> = [];
   for (const [from, to] of stretches(opening, spaces, width)) {
     const middle = (from + to) / 2;
@@ -76,7 +80,7 @@ export function openingRailings(plan: Spaces, opening: ResolvedOpening): Array<[
     else railings.push([from, to]);
   }
   // The way off a stair stays wide enough to walk through, also in the side of a flight, beside its last tread.
-  if (sides(width / 2).some((space) => well(space) && stairReaches(space, at(width / 2), "HEAD"))) {
+  if (sides(width / 2).some((space) => well(space) && openingReaches(space, opening, "HEAD"))) {
     const wanted = Math.min(width, WAY_OFF) - (width - railings.reduce((sum, [from, to]) => sum + to - from, 0));
     const railing = railings[0];
     if (railing && wanted > 0) {
@@ -116,7 +120,7 @@ export interface StepRailing {
  */
 export function stepRailings(plan: Pick<ResolvedPlan, "stairs">, opening: ResolvedOpening): StepRailing[] {
   if (!opening.edge) return [];
-  const stair = plan.stairs.find((candidate) => candidate.storey === opening.storey && stairBeside(candidate, opening) !== undefined);
+  const stair = plan.stairs.find((candidate) => candidate.storey === opening.storey && candidate.stair?.part === "BOTTOM" && stairBeside(candidate, opening) !== undefined);
   if (!stair) return [];
   const upright = Math.abs(opening.start.x - opening.end.x) < 1;
   const reach = opening.faces.inside + opening.faces.outside + 1;

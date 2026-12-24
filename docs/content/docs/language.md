@@ -393,7 +393,7 @@ The floor under a stair's landing and its later flights is good for a WC, a ward
 "room:WC":{"type":"wc","x":[1,2],"y":[1,2]}
 ```
 
-The stair is a U between `x` lines 0 and 2, and the WC takes its right half, under the flight that comes back. The grid needs a line there, down the middle of the stair; a [named grid line](#named-grid-lines) adds one to a finished plan without renumbering the others. The wall between the WC and the first flight stands on that line. The room keeps to the lower storey: upstairs the whole rectangle is still the stairwell.
+The stair is a U between `x` lines 0 and 2, and the WC takes its right half, under the flight that comes back. The grid needs a line there, down the middle of the stair; a [named grid line](#named-grid-lines) adds one to a finished plan without renumbering the others. The wall between the WC and the first flight stands on that line. The room keeps to the lower storey: upstairs the rectangle is the stairwell.
 
 - **Where a room may stand.** The underside of a flight runs 300 mm below the line through its nosings, and the underside of a landing 300 mm below its top; `plandl check` works both out from the stair's steps. A room may take the cells where the underside is at least 900 mm above the floor: the later flights of a U, L or C, usually the landing, and the high part of a straight flight. A room there may run on across the floor in front of a short last flight, which has nothing over it. The first steps, and the floor inside an L or C, stay the stair's. Anywhere lower is an error (`ROOM_OVERLAP`) that says how low the stair is there, which part is high enough, and the `x` and `y` to write, or the grid line to add.
 - **A part of the next room.** A bedroom or hall that runs on under the flight takes the cells in its own `x` and `y`, or with a small room it [merges](#compound-rooms). There is no wall between them, and the drawing shows the edge of the flight overhead.
@@ -404,6 +404,21 @@ The stair is a U between `x` lines 0 and 2, and the WC takes its right half, und
 One flight above another leaves no such room: on a storey in the middle of the house, the cells of the stair that arrives from below are its stairwell, open to the flight under it.
 
 The drawing shows the flight over the room in dashed lines, and the [3D view](../3d-view/) its sloping underside. The [rooms under stairs example](../../examples/under-stairs/) has a WC, a corner for a washing machine and a wardrobe there.
+
+### Over the first steps
+
+Upstairs, a room may reach out over a stair's first steps, as far as 2 m stays free between them and the underside of its floor, 250 mm down. A landing or a bedroom over the hall gains 0.5 to 1.3 m that way in storeys of 2.8 to 3 m. The room takes the cells in its own `x` and `y`, and nothing else says so:
+
+```json
+"gridline:OverFoot":{"y":2350},
+"storey:Upper":{
+  "room:Landing":{"type":"circulation","x":[0,1],"y":[0,"OverFoot"]}
+}
+```
+
+- **How far.** Usually over two to four steps; `plandl check` works it out from the storey's height and the stair's steps. In a U or C stair they are the first flight's, beside the head, never over it. A room too far in is an error (`ROOM_OVERLAP`) that says how much height is left there, and the cells to take or the grid line to add.
+- **The edge.** A wall stands between the room and the stairwell. An `opening` there takes it away, with a [railing](#openings-onto-stairs-and-voids) across the drop; nobody goes through it, and a door there is an error (`ROOMS_NOT_ADJACENT`).
+- **Areas.** The room counts its floor. The stairwell has none, and downstairs the stair keeps its whole rectangle.
 
 ### Overhangs, balconies, and double height
 
