@@ -143,7 +143,7 @@ Each kind of furniture has a standard depth, used when `depth` is omitted. `plan
 | `bidet` | 570mm; 540mm with `"type":"wall_hung"`, 690mm with `"boxed":true` too | 350–370mm (see [below](#bidets)) |
 | `shower` | 900mm | 800–1000mm; a `quadrant`, `pentagon` or `corner` tray 800×800 to 1000×1000 (write `depth` for an offset one, such as 1200×800), a `walk_in` tray 1200–1700mm |
 | `bathtub` | 800mm; a corner bath as `width` | 1500–1800mm; a `quadrant` or `pentagon` corner bath 1200–1500mm, or offset about 1500×1000mm with `depth` written |
-| `wardrobe` | 700mm | 1000–2400mm; never less than 600mm deep |
+| `wardrobe` | 700mm | 1000–2400mm; never less than 600mm deep, or 450mm in a `storage` room, where the rail is open |
 | `hooks` | 100mm | 600–1200mm, a hook about every 150mm; a row of coat hooks on a board, the hooks 1.6m up (guides ask 60–66in, 1.5–1.7m), so `depth` is only the board and hooks; a `shoe_bench` or `bench` may stand under them |
 | `shoe_bench` | 350mm | 600–1200mm, 600mm a person; a seat 450–500mm high over open shoe shelves, 300–400mm deep (IKEA TJUSIG is 1080 × 340mm, 500mm high, for 8 pairs) |
 | `washer` | 600mm | 600mm |
@@ -166,25 +166,25 @@ Each kind keeps a [clearance](../language/#clearances): floor no other furniture
 
 | Kind | Clearance | Where |
 |---|---:|---|
-| `bed` | 600mm | at the foot and on both sides of a double bed (`width` 1300mm or more), with both foot corners; a single bed only on its freer side, with that foot corner, where 800mm of the length free is enough; with a `foot_bench`, from the front of the bench |
+| `bed` | 600mm | at the foot and on both sides of a double bed (`width` 1300mm or more), with both foot corners; 1200mm of each side free is enough, and a wall may stand 450mm from it, the least to edge past; a single bed only on its freer side, where 800mm of the length free is enough, and nothing at its foot; with a `foot_bench`, from the front of the bench. A seat may stand at a bed's foot |
 | `cot` | 600mm | along one long side, to lift the child out, where 800mm of it free is enough: the front, or for one end-on to its wall the freer side; none for a cot right against a bed's side |
-| `desk` | 900mm | in front, to pull out the chair |
-| `cabinet`, `oven`, `cooktop`, `fridge`, `dishwasher` | 1000mm | in front: the kitchen work aisle and open doors |
+| `desk` | 900mm | in front, to pull out the chair and stand up; 700mm of its width free is enough |
+| `cabinet`, `oven`, `cooktop`, `fridge`, `dishwasher` | 1000mm | in front: the kitchen work aisle and open doors; 700mm for a `cabinet` outside a `kitchen`, `living` or `dining` room, to open it. A dining table may stand nearer, with its top 1000mm and its chairs 750mm away |
 | `sink` | 1000mm | in front; 700mm for a basin in a `bathroom`, `wc`, or `utility` room |
-| `sofa`, `armchair` | 600mm | in front; a coffee table (`table` with `"type":"coffee"`) may stand there, at least 300mm away |
-| `tv_stand` | 1200mm | in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2–3m away. A coffee table (`table` with `"type":"coffee"`) may stand there |
-| `table` | 1100mm | on every side of the top that has chairs (`chairs`), to pull a chair out and walk behind it (`check` warns under 900mm, the least to edge past: NKBA asks 36in, and 44in to walk past); 700mm on a side without chairs, or none where a wall is nearer than that or the side is pushed against another piece (within 50mm); the corners too; round a `round` or `oval` top, a ring just as deep |
+| `sofa`, `armchair` | 600mm | in front; a coffee table (`table` with `"type":"coffee"`) may stand there, at least 300mm away, and a side table no more than 600mm each way right beside it |
+| `tv_stand` | 1200mm | in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2–3m away. A coffee table (`table` with `"type":"coffee"`) may stand there, and a bed 600mm away |
+| `table` | 1100mm | on every side of the top that has chairs (`chairs`), to pull a chair out and walk behind it (`check` warns under 900mm, the least to edge past, or 750mm to a wall, where nobody passes: NKBA asks 36in, and 44in to walk past); 700mm on a side without chairs, or none where a wall is nearer than that or the side is pushed against another piece (within 50mm); not at the corners; round a `round` or `oval` top, a ring just as deep |
 | `island` | 1000mm | on both long sides: the work aisles; 1100mm on the side with `stools`, to sit and walk past behind the stools (NKBA asks 44in) |
-| `toilet` | 600mm | in front, at least 800mm wide and centred; `"type":"squat"` 500mm in front, and the 800mm runs back beside the pan to the wall |
+| `toilet` | 600mm | in front, at least 760mm wide and centred (US code asks 15in, 381mm, from the centreline to each side: IRC P2705.1); `"type":"squat"` 500mm in front and 800mm wide, which runs back beside the pan to the wall |
 | `bidet` | 600mm | in front and beside it, 800mm wide and centred, from the wall to 600mm in front, to sit astride it |
-| `shower`, `bathtub` | 700mm | in front, to step out and dry off; 700mm of its width free, anywhere along it, is enough; a shaped shower keeps the smaller space below instead, and a corner bath a 700×700mm square in front of the middle of its front, turned to face it, or 700mm free straight out from its front or its open end |
-| `wardrobe` | 900mm | in front, for the open doors |
+| `shower`, `bathtub` | 700mm | in front, to step out and dry off; 700mm of its width free, anywhere along it, is enough, or 700mm of an open end; a shaped shower keeps the smaller space below instead, and a corner bath a 700×700mm square in front of the middle of its front, turned to face it, or 700mm free straight out from its front or its open end |
+| `wardrobe` | 700mm | in front, to stand at it and dress (the UK's Housing Quality Indicators ask 700mm in front of storage and 700 × 1100mm to dress); plan 900mm in front of hinged doors |
 | `wall_cabinet`, `hood` | none | they hang on the wall over the worktop and the hob, whose work aisle serves them; they may hang in any clearance but a door's landing |
 | `mirror` | none | it hangs flat on the wall and takes no floor, so it hangs over a `sink` (basin), a `cabinet` or a `desk`, and in any clearance |
 | `hooks` | 700mm | in front: coats hang about 300mm out from the wall, and you stand in front of them to take one; a `shoe_bench` or `bench` on the same wall may stand under the hooks and in this clearance |
 | `shoe_bench` | 600mm | in front, for legs and to bend down to your shoes |
 | `washer` | 900mm | in front, to load it |
-| `lounger` | 600mm | beside it on both sides, to get on and off |
+| `lounger` | 600mm | beside it, to get on and off; 1000mm of one side is enough |
 | `car` | 700mm | beside both long sides where the doors open (from 27% of its length behind the nose to 73%, behind the front wheel arch to ahead of the rear one), and across its nose, between it and its wall; none behind its tail, where it drives in |
 | `bench` | 600mm | in front, for legs and to stand up; in front of a sauna bench's lowest tier, to sit there with your feet down and to step up; in a sauna 600mm of the bench's length free is enough (our judgement: one person's width), and the heater may stand before the rest |
 | `heater` | 500mm | in front: the heater's safety distance, free of benches and anything else that burns; write the figure from the heater's manual with `clearance` |
@@ -192,8 +192,8 @@ Each kind keeps a [clearance](../language/#clearances): floor no other furniture
 | `tree`, `bush`, `flowers` | none | a tree's crown is overhead and only its 400mm trunk stands on the ground, so furniture may stand under it, but not a `barbecue` |
 | `plant`, `planter` | none | a pot is reached from anywhere and can be moved, so one may stand before any window; it still stands on the floor, and no other piece's clearance may hold it |
 | `barbecue` | 600mm | on every side, with the corners: anything that burns keeps away, a house wall, a bush or a tree's crown included, and the cook stands in front |
-| `door`, `opening` | 800mm | on each side that has a space, as wide as the opening, or for a hinged door as the way through between its jambs (`width` − 100mm); on the side a door swings into, at least as deep as the leaf is wide (`width` − 100mm, half that for `"leaves":2`), so it covers the swing; a `sliding` or `pocket` door does not swing; a car may stand in a garage door's landing |
-| `window` | 600mm | in front, kept free of tall furniture (`wardrobe`, `fridge`) and `hooks` only; of all furniture but a `plant` or a `planter` for a tall window (`"tall":true` or `ceiling`). With a door set into it, only in front of the glass beside the door |
+| `door`, `opening` | 800mm | on each side that has a space, as wide as the opening, or for a hinged door as the way through between its jambs (`width` − 100mm); on the side a door swings into, at least as deep as the leaf is wide (`width` − 100mm, half that for `"leaves":2`), so it covers the swing; furniture may stand in it beside a way 600mm wide straight through, but not in the swing; a `sliding` or `pocket` door does not swing; a car may stand in a garage door's landing |
+| `window` | 600mm | in front, kept free of tall furniture (`wardrobe`, `fridge`) and `hooks` only, before a tall window (`"tall":true` or `ceiling`) too. With a door set into it, only in front of the glass beside the door |
 
 ### Double beds
 
@@ -208,7 +208,7 @@ A bed counts as a double from 1300mm. The narrowest standard double is 1350mm wi
 | Length | the bed's `width` less 200mm | Within the bed's sides. Homemakers says [80–90% of the bed's width](https://www.homemakers.com/blog/ideas-and-advice/5-steps-to-choosing-the-perfect-bedroom-bench.html), Chita Living pairs [a 48in bench with a 64in frame and a 60in one with an 80in frame](https://chitaliving.com/blogs/furniture-guide/end-of-bed-bench), 75%. 200mm less is 86% of a 1400mm bed and 89% of an 1800mm one |
 | Depth | 400mm | Chita Living's example is 18in (457mm); shops sell many at 400mm |
 | Height | 450mm | Homemakers asks for a seat a few inches below the top of the mattress, here 550mm |
-| Clear floor past it | 600mm | What PlanDL asks at any bed's foot. Chita Living and [Houzz](https://www.houzz.com/magazine/key-measurements-to-help-you-design-your-dream-bedroom-stsetivw-vs~25889748) ask 30–36in (762–914mm) for a way people walk through, so leave more where the room allows: `"clearance":900` on the bed makes `check` ask for it |
+| Clear floor past it | 600mm | What PlanDL asks at a double bed's foot, and past a bench on any bed. Chita Living and [Houzz](https://www.houzz.com/magazine/key-measurements-to-help-you-design-your-dream-bedroom-stsetivw-vs~25889748) ask 30–36in (762–914mm) for a way people walk through, so leave more where the room allows: `"clearance":900` on the bed makes `check` ask for it |
 
 ### Cots
 

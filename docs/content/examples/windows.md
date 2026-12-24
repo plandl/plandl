@@ -13,7 +13,7 @@ imageAlt: "PlanDL plan: a living room and a bedroom with a terrace behind, a cur
 
 - **A window with a sill** keeps 600 mm in front of it free of tall furniture, a wardrobe, a fridge or coat hooks. Low furniture, a sofa, a bed or a desk, may stand under it.
 - **`"curtains":true`** hangs curtains 150 mm into the room, running 200 mm past each side of the glass. Nothing may stand where they hang.
-- **`"tall":true`** takes the glass down to the floor, with no sill. Nothing may stand in front of it, unless it is fixed glass with `"clearance":0`, as the pane behind the sofa is here.
+- **`"tall":true`** takes the glass down to the floor, with no sill. Tall furniture keeps 600 mm from it as from any window; a sofa may stand before it, as here.
 - **`"tall":"ceiling"`** takes the glass up to the ceiling as well, so it goes on over the doors, which are 2.1 m high.
 - **A window never opens.** What opens is a `door`, and one placed inside a window on the same wall is set into it: here a pair of glass leaves out onto the terrace, and in the bedroom a single one at the end of a window with a sill. The [glass doors](../glass-doors/) page has more of them.
 

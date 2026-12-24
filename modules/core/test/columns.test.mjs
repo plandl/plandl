@@ -78,7 +78,8 @@ test("a column in an opening, where a French window swings, and where a leaf sli
 
 test("a door's landing covers its swing; with a shallower CLEARANCE its leaf is checked, and a pair moves clear as one", () => {
   const door = (offset, rest) => warnings(`VERSION 1.0\nGRID LINES_X=[4m,8m] LINES_Y=[700mm,8m]\nBEARING X=[1]\nROOM NAME=A X=[0,2] Y=[0,2]\nCOLUMN X=1 Y=1\nDOOR WALL=A_BOTTOM OFFSET=${offset}mm ${rest}`);
-  const landing = door(3800, "WIDTH=1m");
+  const landing = door(3500, "WIDTH=1m");
+  assert.deepEqual(door(3800, "WIDTH=1m"), []);
   assert.equal(landing.length, 1);
   assert.match(landing[0], /CLEARANCE_BLOCKED The column .* in front of the door from A to the outside.*OFFSET=4025mm or OFFSET=2875mm\.$/);
   assert.deepEqual([...door(4025, "WIDTH=1m"), ...door(2875, "WIDTH=1m")], []);
@@ -113,7 +114,7 @@ OPENING WALL=East_TOP OFFSET=2.8m WIDTH=900mm
 const WALLED = "ROOM NAME=West X=[0,1] Y=[0,2]\nROOM NAME=East X=[1,2] Y=[0,2]\nDOOR BETWEEN=[East,West] WIDTH=800mm";
 
 test("upstairs it needs a column, a bearing wall or an outer wall under it", () => {
-  const stacked = (ground, upper) => warnings(house(ground, upper)).filter((entry) => /STACKED/.test(entry));
+  const stacked = (ground, upper) => [...warnings(house(ground, upper)), ...found(house(ground, upper), "advice")].filter((entry) => /STACKED/.test(entry));
   const open = "ROOM NAME=East X=[0,2] Y=[0,2]";
   assert.deepEqual(stacked("", `${open}\nCOLUMN X=1 Y=1`), [
     "COLUMN_NOT_STACKED The column at X line 1, Y line 1 (4m, 4m) on Upper has no column, bearing wall or outer wall under it on Ground. Write COLUMN X=1 Y=1 under STOREY NAME=Ground too, or move it over one."

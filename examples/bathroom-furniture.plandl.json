@@ -15,7 +15,7 @@
       "y":[1,2],
       "window":{"wall":"left","offset":1200,"width":1000},
       "bathtub":{
-        "note":"A bath along the top wall, then a bidet and a seated toilet side by side, a basin with a mirror over it, and a washing machine. A bidet stands on the floor on its own foot. Both keep an 800mm-wide activity space, centred, and the two may overlap; the bidet's runs back to the wall, so its neighbours stand at least 220mm away. A mirror takes no floor: it hangs over the basin, about as wide.",
+        "note":"A bath along the top wall, then a bidet and a seated toilet side by side, a basin with a mirror over it, and a washing machine. A bidet stands on the floor on its own foot. It keeps an activity space 800mm wide, the toilet one 760mm wide, centred, and the two may overlap; the bidet's runs back to the wall, so its neighbours stand at least 220mm away. A mirror takes no floor: it hangs over the basin, about as wide.",
         "wall":"top",
         "offset":0,
         "width":1600
