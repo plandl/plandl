@@ -110,7 +110,7 @@ test("a door from the stair into the room under it is an error, except from the 
 test("nothing takes the cells of a stair that arrives from below, on the storey between", () => {
   const json = plan({ "room:Under": { type: "storage", x: [2, 3], y: [1, 2] }, ...DOOR });
   json["plan:House"]["storey:Upper"]["room:Store"] = { x: [2, 3], y: [1, 2] };
-  assert.match(errors(resolve(json))[0], /^ROOM_OVERLAP Store and Stair overlap\. Stair rises from Ground through .*so those cells stay free on Upper\./);
+  assert.match(errors(resolve(json))[0], /^ROOM_OVERLAP Store and Stair overlap: Stair rises from Ground there, and comes up through the floor\./);
 });
 
 test("two rooms share the floor under one flight", () => {
