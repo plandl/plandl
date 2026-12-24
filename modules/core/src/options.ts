@@ -233,6 +233,11 @@ export function planFor(plan: ResolvedPlan, definition: Definition): ResolvedPla
   return selections.find((selection) => selection.document.definitions.includes(definition))?.plan ?? plan;
 }
 
+/** The selections a resolved plan was checked in, the defaults first; a plan without options has one, itself. */
+export function selectionsFor(plan: ResolvedPlan, document: PlanDocument): ResolvedSelection[] {
+  return selectionsOf.get(plan) ?? [{ picked: [], document, plan }];
+}
+
 /** Whether every selection a plan with options was checked in resolved without errors. */
 export function selectionsValid(plan: ResolvedPlan): boolean {
   return (selectionsOf.get(plan) ?? [{ plan }]).every((selection) => !selection.plan.diagnostics.some((diagnostic) => diagnostic.severity === "error"));
