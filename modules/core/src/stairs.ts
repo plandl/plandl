@@ -10,6 +10,10 @@ import type { Point, ResolvedRoom, ResolvedStairFlight, WallSide } from "./types
 // of the rectangle, inside the L, is floor on both storeys. A C stair goes on round: a second turn in the other far
 // corner, and a third flight back along the other side, so it ends at the same end it starts from, facing it. The
 // floor inside the C is floor on both storeys.
+//
+// The first and last flights of a U or C lie side by side, and one of them may be short (FIRST or LAST). It ends at the
+// turn like the other, so what it leaves of the rectangle is in front of its foot or head, at the end opposite UP: the
+// free floor, floor on both storeys, which in a C runs on into the floor inside.
 
 const EPSILON = 1e-6;
 const OPPOSITE: Readonly<Record<WallSide, WallSide>> = { TOP: "BOTTOM", BOTTOM: "TOP", RIGHT: "LEFT", LEFT: "RIGHT" };
@@ -39,7 +43,7 @@ export function firstSide(flight: ResolvedStairFlight): WallSide {
  * run, and the riser count. The fewest risers (each at most STAIR_MAX_RISER) give the deepest treads; when the run
  * allows, risers are added while twice the riser plus the going comes closer to a comfortable stride.
  */
-export function layOutFlights(flight: ResolvedStairFlight, length: number, across: number, requestedWidth?: number): void {
+export function layOutFlights(flight: ResolvedStairFlight, length: number, across: number, requestedWidth?: number, short?: { flight: "FIRST" | "LAST"; length: number }): void {
   if (flight.shape === "STRAIGHT") {
     flight.width = across;
     flight.landing = 0;
@@ -64,6 +68,10 @@ export function layOutFlights(flight: ResolvedStairFlight, length: number, acros
   // Each flight ends with a step up onto a turn or the floor above, so straight treads number the risers less one,
   // less the steps taken in the turns: one for each flat landing, or the winders.
   const steps = turnSteps(flight);
+  if (short) {
+    layOutShortFlight(flight, length, across, steps, short);
+    return;
+  }
   const treads = (risers: number): number => Math.max(1, risers - 1 - steps);
   const goingFor = (risers: number): number => flight.run / treads(risers);
   const fewest = Math.max(steps + 2 * flight.flights, Math.ceil(flight.rise / STAIR_MAX_RISER - EPSILON));
@@ -78,6 +86,52 @@ export function layOutFlights(flight: ResolvedStairFlight, length: number, acros
   flight.going = goingFor(risers);
 }
 
+/**
+ * A U or C with one short flight: its treads are as deep as the long one's, so it is rounded to whole treads, and the
+ * riser count follows from the treads of the long flight.
+ */
+function layOutShortFlight(flight: ResolvedStairFlight, length: number, across: number, steps: number, short: { flight: "FIRST" | "LAST"; length: number }): void {
+  const side = Math.max(1, length - flight.landing);
+  const middle = flight.shape === "C" ? Math.max(0, across - 2 * flight.width) : 0;
+  const lay = (long: number): { treads: number[]; risers: number; going: number; depth: number } => {
+    const depth = side / long;
+    const few = Math.min(long, Math.max(1, Math.round(short.length / depth)));
+    const between = flight.shape === "C" ? [Math.max(1, Math.round(middle / depth))] : [];
+    const treads = short.flight === "FIRST" ? [few, ...between, long] : [long, ...between, few];
+    const count = treads.reduce((a, b) => a + b, 0);
+    return { treads, risers: count + 1 + steps, going: (side + few * depth + middle) / count, depth };
+  };
+  const stride = ({ risers, going }: { risers: number; going: number }): number => Math.abs(2 * flight.rise / risers + going - STAIR_STRIDE);
+  let long = 1;
+  while (flight.rise / lay(long).risers > STAIR_MAX_RISER + EPSILON) long += 1;
+  let best = lay(long);
+  for (long += 1; ; long += 1) {
+    const next = lay(long);
+    if (flight.rise / next.risers < STAIR_MIN_RISER - EPSILON || next.depth + EPSILON < STAIR_MIN_GOING) break;
+    if (stride(next) < stride(best) - EPSILON) best = next;
+  }
+  const own = best.treads[short.flight === "FIRST" ? 0 : best.treads.length - 1]! * best.depth;
+  flight.short = { flight: short.flight, length: own, free: side - own, treads: best.treads };
+  flight.run = side + own + middle;
+  flight.floor += (side - own) * flight.width;
+  flight.risers = best.risers;
+  flight.riser = flight.rise / best.risers;
+  flight.going = best.going;
+}
+
+/** How far in from the end opposite UP a stair's foot or head is, mm: the depth of the free floor in front of a short flight, else 0. */
+export function freeDepth(flight: ResolvedStairFlight, end: "FOOT" | "HEAD"): number {
+  return flight.short?.flight === (end === "FOOT" ? "FIRST" : "LAST") ? flight.short.free : 0;
+}
+
+/** The lengths of a U or C stair's flights with a short one, first flight first, mm. */
+export function flightLengths(flight: ResolvedStairFlight): number[] {
+  const { length, free, flight: which } = flight.short!;
+  const long = length + free;
+  const middle = flight.shape === "C" ? [flight.run - length - long] : [];
+  return which === "FIRST" ? [length, ...middle, long] : [long, ...middle, length];
+}
+
 /** Straight treads in all flights: risers less one, less the steps taken in the turns. */
 export function straightTreads(flight: ResolvedStairFlight): number {
   return Math.max(1, flight.risers - 1 - turnSteps(flight));
@@ -87,6 +141,7 @@ export function straightTreads(flight: ResolvedStairFlight): number {
 export function treadsPerFlight(flight: ResolvedStairFlight, length: number, across: number): number[] {
   const total = straightTreads(flight);
   if (flight.shape === "STRAIGHT") return [total];
+  if (flight.short) return [...flight.short.treads];
   const runs = flight.shape === "U" ? [length - flight.landing, length - flight.landing]
     : flight.shape === "C" ? [length - flight.width, across - 2 * flight.width, length - flight.width]
     : [length - flight.width, across - flight.width];
@@ -159,12 +214,19 @@ function onStairEdge(stair: ResolvedRoom, point: Point): { wall: StairWall; a: n
 
 /**
  * Whether you can step off a stair onto the upper storey, or walk from the floor inside it, at this very point of its
- * edge: across the end of the last flight, or beside the floor inside an L or C. Anywhere else on the edge is a drop.
+ * edge: across the end of the last flight, beside the floor inside an L or C, or beside the free floor in front of a
+ * short flight. Anywhere else on the edge is a drop.
  */
 export function stairLevelAt(stair: ResolvedRoom, point: Point): boolean {
-  const { shape, width } = stair.stair!;
-  const { wall, c, across } = onStairEdge(stair, point);
+  const flight = stair.stair!;
+  const { shape, width } = flight;
+  const { wall, a, c, across } = onStairEdge(stair, point);
   if (shape === "STRAIGHT") return wall === "FAR";
+  if (flight.short) {
+    if (wall === "FIRST") return a < freeDepth(flight, "FOOT");
+    if (wall === "OTHER") return a < freeDepth(flight, "HEAD");
+    if (wall === "START" && freeDepth(flight, "FOOT") > 0) return true;
+  }
   if (shape === "U") return wall === "START" && c >= across / 2;
   if (shape === "L") return wall === "OTHER" || wall === "START" && c >= width;
   return wall === "START" && c >= width;
@@ -172,26 +234,31 @@ export function stairLevelAt(stair: ResolvedRoom, point: Point): boolean {
 
 /** The points of a stair's edge where `stairLevelAt` may change along a wall: the edges of its flights. */
 export function stairEdgeBreaks(stair: ResolvedRoom): Point[] {
-  const { shape, width } = stair.stair!;
+  const { shape, width, short } = stair.stair!;
   const frame = stairFrame(stair);
   const alongX = stair.stair!.up === "RIGHT" || stair.stair!.up === "LEFT";
   const [clearX, clearY] = stair.innerDimensions ?? [frame.length, frame.across];
   const across = alongX ? clearY : clearX;
+  const length = alongX ? clearX : clearY;
+  const beside = short ? [frame.world(short.free + (frame.length - length) / 2, short.flight === "FIRST" ? 0 : frame.across)] : [];
   const at = shape === "U" ? across / 2 : shape === "L" || shape === "C" ? width : undefined;
-  return at === undefined ? [] : [frame.world(0, at + (frame.across - across) / 2)];
+  return [...at === undefined ? [] : [frame.world(0, at + (frame.across - across) / 2)], ...beside];
 }
 
 /**
  * Whether a point on a stair's edge (the middle of an opening) reaches its foot, where you step on from the lower
  * storey, or its head, where you step off onto the upper one. An opening in the wall across the end of a flight faces
  * along it; one in the wall along a flight's side reaches it only beside its first or last tread, since further along
- * it opens onto steps already above the floor, or a drop to the one below. The floor inside an L or C reaches both.
+ * it opens onto steps already above the floor, or a drop to the one below. The floor inside an L or C is beside both;
+ * freeAtStairEnd tells whether the end itself is at a wall.
  */
 export function stairReaches(stair: ResolvedRoom, point: Point, end: "FOOT" | "HEAD"): boolean {
   const flight = stair.stair!;
   const { wall, a, c, length, across } = onStairEdge(stair, point);
   const going = flight.going + EPSILON;
   const foot = end === "FOOT";
+  // The side of a flight counts beside its first or last tread, and beside the free floor in front of it.
+  const beside = freeDepth(flight, end) + going;
   if (flight.shape === "STRAIGHT") {
     if (wall === "START") return foot;
     if (wall === "FAR") return !foot;
@@ -201,7 +268,7 @@ export function stairReaches(stair: ResolvedRoom, point: Point, end: "FOOT" | "H
     // An opening across the middle line of the start end serves both flights; the far end is the landing at the turn.
     if (wall === "START") return foot ? c <= across * 0.6 : c >= across * 0.4;
     if (wall === "FAR") return false;
-    return (wall === "FIRST") === foot && a <= going;
+    return (wall === "FIRST") === foot && a <= beside;
   }
   const width = flight.width;
   if (flight.shape === "C") {
@@ -209,12 +276,56 @@ export function stairReaches(stair: ResolvedRoom, point: Point, end: "FOOT" | "H
     if (insideC) return true;
     if (wall === "START") return foot ? c <= width + EPSILON : c >= across - width - EPSILON;
     if (wall === "FAR") return false;
-    return (wall === "FIRST") === foot && a <= going;
+    return (wall === "FIRST") === foot && a <= beside;
   }
   const insideL = a <= length - width + EPSILON && c >= width - EPSILON;
   if (insideL) return true;
   if (foot) return (wall === "START" && c <= width + EPSILON) || (wall === "FIRST" && a <= going);
   return (wall === "OTHER" && a >= length - width - EPSILON) || (wall === "FAR" && c >= across - going);
+}
+
+/**
+ * How much of a flight's width an opening leaves free at the stair's foot or head, mm: the part of it in the wall
+ * across that end. A flight runs right up to that wall, so where it is solid you step on or off sideways, on a single
+ * tread, also where the floor inside an L or C lies beside it. An opening made in the wall along the flight's side,
+ * with its middle beside the first or last tread, is a way on or off by design: it counts as the whole width.
+ */
+export function freeAtStairEnd(stair: ResolvedRoom, opening: { start: Point; end: Point }, end: "FOOT" | "HEAD"): number {
+  const flight = stair.stair!;
+  const { shape, width } = flight;
+  const foot = end === "FOOT";
+  const middle = onStairEdge(stair, { x: (opening.start.x + opening.end.x) / 2, y: (opening.start.y + opening.end.y) / 2 });
+  const { wall, a, c, length, across } = middle;
+  const [from, to] = [onStairEdge(stair, opening.start), onStairEdge(stair, opening.end)];
+  const share = (one: number, other: number, low: number, high: number): number => Math.max(0, Math.min(Math.max(one, other), high) - Math.max(Math.min(one, other), low));
+  // The wall across the end, and the flight's stretch of it. Only an L's head is along UP; the others are across it.
+  if (shape === "L" && !foot) {
+    if (wall === "OTHER") return share(from.a, to.a, length - width, length);
+    return wall === "FAR" && c >= across - flight.going - EPSILON ? width : 0;
+  }
+  // Free floor as deep as the flight is wide is a landing: whatever opens onto it reaches the end, in a C also from
+  // the floor inside, which it runs on into.
+  const free = freeDepth(flight, end);
+  const landing = free > 0 && free + EPSILON >= width;
+  if (wall === (shape === "STRAIGHT" && !foot ? "FAR" : "START")) {
+    const wide = landing && shape === "C" ? across - width : width;
+    const [low, high] = shape === "STRAIGHT" ? [0, across] : foot ? [0, wide] : [across - wide, across];
+    return share(from.c, to.c, low, high);
+  }
+  if (shape === "STRAIGHT") return (wall === "FIRST" || wall === "OTHER") && (foot ? a : length - a) <= flight.going + EPSILON ? width : 0;
+  if (wall !== (foot ? "FIRST" : "OTHER")) return 0;
+  if (a >= free - EPSILON && a <= free + flight.going + EPSILON) return width;
+  return landing ? share(from.a, to.a, 0, free) : 0;
+}
+
+/** Whether a point of a stair's edge (the middle of an opening) is beside the free floor in front of its short flight. */
+export function besideFreeFloor(stair: ResolvedRoom, point: Point): boolean {
+  const flight = stair.stair!;
+  if (!flight.short || flight.short.free <= EPSILON) return false;
+  const { wall, a, c, across } = onStairEdge(stair, point);
+  const first = flight.short.flight === "FIRST";
+  if (wall === "START") return first ? c <= flight.width + EPSILON : c >= across - flight.width - EPSILON;
+  return wall === (first ? "FIRST" : "OTHER") && a <= flight.short.free + EPSILON;
 }
 
 /** Where a stair's foot or head is, in words, for messages. */
@@ -223,11 +334,13 @@ export function describeStairEnd(stair: ResolvedRoom, end: "FOOT" | "HEAD"): str
   const start = OPPOSITE[flight.up];
   const first = firstSide(flight);
   if (flight.shape === "STRAIGHT") return `the ${end === "FOOT" ? start : flight.up} end`;
-  if (flight.shape === "U") return `the ${start} end of its ${end === "FOOT" ? first : OPPOSITE[first]} half`;
-  if (flight.shape === "C") return `the ${start} end of the flight along its ${end === "FOOT" ? first : OPPOSITE[first]} side, or the floor inside the C`;
+  const free = freeDepth(flight, end);
+  const inward = free > 0 ? `, ${Math.round(free)}mm in from the wall` : "";
+  if (flight.shape === "U") return `the ${start} end of its ${end === "FOOT" ? first : OPPOSITE[first]} half${inward}`;
+  if (flight.shape === "C") return `the ${start} end of the flight along its ${end === "FOOT" ? first : OPPOSITE[first]} side${inward}`;
   return end === "FOOT"
-    ? `the ${start} end of the flight along its ${first} side, or the floor inside the L`
-    : `the ${OPPOSITE[first]} end of the flight along its ${flight.up} side, or the floor inside the L`;
+    ? `the ${start} end of the flight along its ${first} side`
+    : `the ${OPPOSITE[first]} end of the flight along its ${flight.up} side`;
 }
 
 export interface StairDrawing {
@@ -267,6 +380,8 @@ export function stairDrawing(stair: ResolvedRoom, inset: number): StairDrawing {
   };
   let path: Array<[number, number]>;
   let going: number;
+  // How far in the first and last flights start and end; there the first or last riser has no wall in front of it.
+  const [footAt, headAt] = [freeDepth(flight, "FOOT"), freeDepth(flight, "HEAD")];
   if (flight.shape === "STRAIGHT") {
     const count = counts[0]!;
     going = length / count;
@@ -276,40 +391,40 @@ export function stairDrawing(stair: ResolvedRoom, inset: number): StairDrawing {
     const turn = across / 2;
     const run = length - turn;
     const [first, second] = counts as [number, number];
-    const firstGoing = run / first;
-    const secondGoing = run / second;
+    const firstGoing = (run - footAt) / first;
+    const secondGoing = (run - headAt) / second;
     going = (firstGoing + secondGoing) / 2;
     edges.push(segment(0, across / 2, run, across / 2));
     treads.push(segment(run, 0, run, across));
-    for (let step = 1; step < first; step += 1) treads.push(segment(firstGoing * step, 0, firstGoing * step, across / 2));
-    for (let step = 1; step < second; step += 1) treads.push(segment(secondGoing * step, across / 2, secondGoing * step, across));
+    for (let step = footAt > 0 ? 0 : 1; step < first; step += 1) treads.push(segment(footAt + firstGoing * step, 0, footAt + firstGoing * step, across / 2));
+    for (let step = headAt > 0 ? 0 : 1; step < second; step += 1) treads.push(segment(headAt + secondGoing * step, across / 2, headAt + secondGoing * step, across));
     if (flight.winders > 0) fan(run, across / 2, 0, 180, length, 0, across);
-    path = [[firstGoing / 2, across / 4], [run + turn / 2, across / 4], [run + turn / 2, across * 3 / 4], [secondGoing / 2, across * 3 / 4]];
+    path = [[footAt + firstGoing / 2, across / 4], [run + turn / 2, across / 4], [run + turn / 2, across * 3 / 4], [headAt + secondGoing / 2, across * 3 / 4]];
   } else if (flight.shape === "C") {
     const width = Math.min(flight.width, (across - EPSILON) / 2, length - EPSILON);
     const [first, second, third] = counts as [number, number, number];
     const sideRun = length - width;
     const middleRun = across - 2 * width;
-    const firstGoing = sideRun / first;
+    const firstGoing = (sideRun - footAt) / first;
     const secondGoing = middleRun / second;
-    const thirdGoing = sideRun / third;
+    const thirdGoing = (sideRun - headAt) / third;
     going = (firstGoing + secondGoing + thirdGoing) / 3;
     const far = across - width;
-    edges.push(segment(0, width, sideRun, width), segment(sideRun, width, sideRun, far), segment(sideRun, far, 0, far));
+    edges.push(segment(footAt, width, sideRun, width), segment(sideRun, width, sideRun, far), segment(sideRun, far, headAt, far));
     // First flight toward UP, then its step onto the first turn.
-    for (let step = 1; step <= first; step += 1) treads.push(segment(firstGoing * step, 0, firstGoing * step, width));
+    for (let step = footAt > 0 ? 0 : 1; step <= first; step += 1) treads.push(segment(footAt + firstGoing * step, 0, footAt + firstGoing * step, width));
     // Second flight across the UP end, from the first turn to the second.
     treads.push(segment(sideRun, width, length, width));
     for (let step = 1; step < second; step += 1) treads.push(segment(sideRun, width + secondGoing * step, length, width + secondGoing * step));
     treads.push(segment(sideRun, far, length, far));
     // Third flight back along the other side, to the head.
     treads.push(segment(sideRun, far, sideRun, across));
-    for (let step = 1; step < third; step += 1) treads.push(segment(sideRun - thirdGoing * step, far, sideRun - thirdGoing * step, across));
+    for (let step = 1; step < third + (headAt > 0 ? 1 : 0); step += 1) treads.push(segment(sideRun - thirdGoing * step, far, sideRun - thirdGoing * step, across));
     if (flight.winders > 0) {
       fan(sideRun, width, 0, 90, length, 0, width);
       fan(sideRun, far, 90, 180, length, far, across);
     }
-    path = [[firstGoing / 2, width / 2], [length - width / 2, width / 2], [length - width / 2, across - width / 2], [thirdGoing / 2, across - width / 2]];
+    path = [[footAt + firstGoing / 2, width / 2], [length - width / 2, width / 2], [length - width / 2, across - width / 2], [headAt + thirdGoing / 2, across - width / 2]];
   } else {
     const width = Math.min(flight.width, across - EPSILON, length - EPSILON);
     const [first, second] = counts as [number, number];
@@ -387,35 +502,54 @@ export function stairUnderside(stair: ResolvedRoom): StairUnderside[] {
   const counts = treadsPerFlight(flight, length, across);
   const up = flight.up;
   const quarter = flight.winders > 0 ? 3 : 1;
+  const [footAt, headAt] = [freeDepth(flight, "FOOT"), freeDepth(flight, "HEAD")];
   if (flight.shape === "STRAIGHT") {
     climb(counts[0]!, [0, length, 0, across], up);
   } else if (flight.shape === "U") {
     const run = length - across / 2;
-    climb(counts[0]!, [0, run, 0, across / 2], up);
+    climb(counts[0]!, [footAt, run, 0, across / 2], up);
     count.TURN += 1;
     if (flight.winders > 0) {
       turn([run, length, 0, across / 2], quarter);
       turn([run, length, across / 2, across], quarter);
     } else turn([run, length, 0, across], 1);
-    climb(counts[1]!, [0, run, across / 2, across], OPPOSITE[up]);
+    climb(counts[1]!, [headAt, run, across / 2, across], OPPOSITE[up]);
   } else {
     const width = flight.width;
     const run = length - width;
     const far = flight.shape === "C" ? across - width : across;
-    climb(counts[0]!, [0, run, 0, width], up);
+    climb(counts[0]!, [footAt, run, 0, width], up);
     count.TURN += 1;
     turn([run, length, 0, width], quarter);
     climb(counts[1]!, [run, length, width, far], OPPOSITE[first]);
     if (flight.shape === "C") {
       count.TURN += 1;
       turn([run, length, far, across], quarter);
-      climb(counts[2]!, [0, run, far, across], OPPOSITE[up]);
+      climb(counts[2]!, [headAt, run, far, across], OPPOSITE[up]);
     }
   }
   return parts.map((part) => ({ ...part, low: Math.max(0, part.low), high: Math.max(0, part.high) }));
 }
 
 type Box = StairUnderside["box"];
+
+/**
+ * The free floor in front of a short last flight, on the storey the stair starts from: past the stair's head there is
+ * nothing over it, so a room under the stair may run on across it. In front of a short first flight it is the way on.
+ */
+export function freeFloorUnder(stair: ResolvedRoom): Box | undefined {
+  const flight = stair.stair!;
+  const free = freeDepth(flight, "HEAD");
+  if (free <= EPSILON || !stair.innerDimensions) return undefined;
+  const frame = stairFrame(stair);
+  const alongX = flight.up === "RIGHT" || flight.up === "LEFT";
+  const [length, across] = alongX ? stair.innerDimensions : [stair.innerDimensions[1], stair.innerDimensions[0]];
+  const [insetA, insetC] = [(frame.length - length) / 2, (frame.across - across) / 2];
+  // As the undersides beside it: out to the grid lines the walls stand on.
+  const p = frame.world(0, across - flight.width + insetC);
+  const q = frame.world(free + insetA, frame.across);
+  return { minX: Math.min(p.x, q.x), maxX: Math.max(p.x, q.x), minY: Math.min(p.y, q.y), maxY: Math.max(p.y, q.y) };
+}
 
 /** How high a part of a stair's underside is over a point of its box, mm. */
 export function undersideAt(part: StairUnderside, point: Point): number {

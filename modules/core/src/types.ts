@@ -189,6 +189,8 @@ export interface RoomDefinition extends DefinitionBase {
   winders?: boolean;
   /** STAIR WIDTH: the clear width of each flight of an L or C stair. */
   stairWidth?: Scalar;
+  /** STAIR FIRST or LAST: the length of a U or C stair's first or last flight, shorter than the other. */
+  shortFlight?: { flight: "FIRST" | "LAST"; length: Scalar };
   inferred: InferredProperties;
 }
 
@@ -790,11 +792,20 @@ export interface ResolvedStairFlight {
   width: number;
   /** Depth of each turn (a landing or winders) of L, U and C stairs, as deep as a flight is wide; 0 when straight. */
   landing: number;
-  /** L and C stairs: floor area inside the L or C, which is floor on both storeys, mm². 0 for other shapes. */
+  /**
+   * Area of the stair's rectangle that is floor on both storeys, mm²: inside an L or C, and in front of a short flight
+   * (`short`). 0 for a straight stair and a U with equal flights.
+   */
   floor: number;
   risers: number;
   riser: number;
   going: number;
+  /**
+   * FIRST or LAST on a U or C stair: which of its two flights side by side is the short one. `length` is that flight's,
+   * in whole treads as deep as the long one's, and `free` the depth of the floor left in front of it, both mm; `treads`
+   * are the treads of each flight, first flight first.
+   */
+  short?: { flight: "FIRST" | "LAST"; length: number; free: number; treads: number[] };
 }
 
 export interface ResolvedRoom {
