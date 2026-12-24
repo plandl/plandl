@@ -18,6 +18,7 @@ import {
   HEADROOM_STANDING,
   HEADROOM_STORE,
   STAIR_DEPTH,
+  STAIR_END_OPENING,
   BIDET,
   BIDET_SOURCE,
   FURNITURE_CLEARANCES,
@@ -368,9 +369,9 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   bottom half. "turn" without "shape" means "u".
 - "shape":"l" is a quarter-turn stair: the first flight runs toward "up" along one side, turns left or right in the
   far corner, and the second flight runs along the up end to the far corner on the other side, where the head is. Each
-  flight is "width" wide (default ${STAIR_L_WIDTH}mm). The rest of the rectangle, inside the L, is floor on both storeys, so
-  an opening onto it reaches the foot below and the head above. "up":"bottom","shape":"l","turn":"left": foot at the
-  top end of the left side, turn in the bottom-left corner, head at the right end of the bottom side.
+  flight is "width" wide (default ${STAIR_L_WIDTH}mm). The rest of the rectangle, inside the L, is floor on both storeys.
+  "up":"bottom","shape":"l","turn":"left": foot at the top end of the left side, turn in the bottom-left corner, head
+  at the right end of the bottom side.
 - "shape":"c" is an L that turns once more, in the other far corner: its third flight comes back along the other side,
   so the head is at the end opposite "up", facing it. "width" and the floor inside are as in an L.
   "up":"bottom","shape":"c","turn":"left": foot at the top end of the left side, turns in the bottom-left and
@@ -380,9 +381,9 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - The stair keeps its name on both storeys. Connect it in each storey: at its foot on the lower storey and at its head
   on the upper one, for example "opening:Hall-Stair":{"between":["Hall","Stair"],"width":1000,"at":"end"} in the lower
   storey and "opening:Landing-Stair":{"between":["Landing","Stair"],"width":1000} in the upper one. Put each opening in
-  the wall across the end of the flight, facing along it. An opening in the wall along a flight's side reaches the
-  foot or head only with its middle within one tread of the first or last step: further along it opens onto steps
-  above the floor, or a drop below.
+  the wall across the end of the flight, leaving ${STAIR_END_OPENING}mm or more of its width free: at a wall you step on or off sideways,
+  also from the floor inside an L or C. An opening in the wall along a flight's side counts only with its middle within
+  one tread of the first or last step: further along are steps above the floor, or a drop.
 - The compiler picks the number of risers: risers of ${STAIR_MIN_RISER}-${STAIR_MAX_RISER}mm and treads (goings) of at least ${STAIR_MIN_GOING}mm, with
   2 x riser + going closest to ${STAIR_STRIDE}mm. Winders take three risers per quarter turn where a landing takes one.
 - Under a stair: on the storey it starts from, a room may take the stair's cells where its underside is ${HEADROOM_STORE}mm

@@ -1,7 +1,7 @@
 ---
 title: Rooms under stairs
 seoTitle: "Under the stairs: a WC, a laundry, a wardrobe"
-description: "Using the space under a stair in PlanDL: a WC and a washing machine under a U stair, and a bedroom wardrobe under an L stair, with headroom checked."
+description: "Using the space under a stair in PlanDL: a WC and a washing machine under a U stair, and a bedroom wardrobe under a C stair, with headroom checked."
 weight: 10
 images: ["/og/examples/wc-under-stairs.png"]
 imageAlt: "PlanDL plan of a two-storey house with a WC and a washing machine under the upper flight and landing of a U stair"
@@ -18,12 +18,12 @@ The floor under a stair's landing and later flights can be part of a room. The r
 - **LowStore**, under the landing, is 1.2 m high. It is a part of the utility room, by `"merge":["LowStore"]`, and holds the washing machine.
 - **Upstairs** the stair keeps its whole rectangle as the stairwell, and the landing meets it at the head.
 
-## A wardrobe under an L stair
+## A wardrobe under a C stair
 
-{{< plandl-view name="wardrobe-under-stairs" alt="PlanDL plan of a two-storey house with an L stair whose second flight passes over the wardrobe of the bedroom behind it" source=true >}}
+{{< plandl-view name="wardrobe-under-stairs" alt="PlanDL plan of a two-storey house with a C stair whose last flight passes over the wardrobe of the bedroom behind it" source=true >}}
 
-- **The stair** climbs along the left wall, turns on a landing in the corner, and runs right along the bedroom's side. The floor inside the L is the stair's, open to the hall.
-- **The alcove** is `"x":[1,2],"y":[1,2]`, the stair's cells under its second flight, and the bedroom merges it. No wall stands between them. The underside slopes from 1.1 m at the landing to 2.7 m at the hall.
+- **The stair** starts at the hall, climbs left along the front wall and up along the left one, and comes back right along the bedroom's side, to the landing over the hall. Both ends face an opening.
+- **The alcove** is `"x":[1,2],"y":[1,2]`, the stair's cells under its last flight, and the bedroom merges it. No wall stands between them. The underside slopes from 1.65 m at the stair's second landing to 2.7 m at the hall.
 - **The wardrobe** fills it from end to end. A wardrobe is built to the slope, so the low end is no problem; a bed or a desk there would get a warning.
 
 The drawing shows the flight over a room in dashed lines. The [language reference](../../docs/language/#under-a-stair) has the rules and the heights, and [stair shapes](../stair-shapes/) the other stairs.
