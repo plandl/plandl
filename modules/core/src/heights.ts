@@ -9,6 +9,12 @@ import type { FireplaceKind, FurnitureType, PlantType, PottedPlantType, TableTyp
 
 /** The floor structure at the bottom of every storey, inside its floor-to-floor height: ceiling height is HEIGHT less this. */
 export const SLAB_THICKNESS = 250;
+/**
+ * The floor of a terrace over a room, and so over a stair's first steps: the same structure under about 150mm of
+ * insulation, which a flat roof over a heated room needs (UK roofing suppliers give 130 to 150mm of PIR board). check
+ * measures the headroom under it with this; in 3D its floor is drawn SLAB_THICKNESS thick, level with the rooms'.
+ */
+export const TERRACE_FLOOR = 400;
 /** The top of a door opening (a door set's head). */
 export const DOOR_HEAD = 2100;
 /** The top of a doorless OPENING between rooms. One onto a stair or a void goes up to the ceiling (open-edges.ts). */

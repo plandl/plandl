@@ -5,6 +5,7 @@ import {
   lowestOver,
   openingOutline,
   wallInStair,
+  flightsAcross,
   wallUnderFlight,
   takenCells,
   allSpaces,
@@ -1409,7 +1410,8 @@ const DOOR_UNDER_STAIR = 60;
  * flight's underside over them; the floor inside an L or C and in front of a short flight; and the edge of the floor
  * the first step rises from.
  * The underside runs STAIR_DEPTH below the line through a flight's nosings and below a landing's top, and in a turn of
- * winders STAIR_DEPTH below the lowest step of each quarter. At the foot it runs on down into the floor.
+ * winders STAIR_DEPTH below the lowest step of each quarter, or over another stair (core stacked-stairs.ts) below each.
+ * At the foot it runs on down into the floor.
  */
 function stairSteps(stair: ResolvedRoom, inset: number): { steps: StairStep[]; floors: Point[][]; foot: Point[] } {
   const flight = stair.stair!;
@@ -1441,7 +1443,7 @@ function stairSteps(stair: ResolvedRoom, inset: number): { steps: StairStep[]; f
     };
     for (let angle = from; angle < to - EPSILON; angle += 30) {
       const wedge = clipConvex(region, [{ x: a0, y: c0 }, ray(angle), ray(angle + 30)]);
-      if (angle % 90 === 0) under = depth();
+      if (angle % 90 === 0 || stair.stacked) under = depth();
       if (wedge.length > 0) level(wedge, under);
     }
   };
@@ -1931,10 +1933,13 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       const walls = storey.part.walls.filter((wall) => wall.thickness > 0 && !storey.part.stairs.some((stair) => wallUnderFlight(stair, wall)));
       // Beside the floor a stair leaves free, the top of a wall may lie open to a void: it is plastered.
       const inside = walls.map((wall) => storey.part.stairs.some((stair) => wallInStair(stair, wall)));
-      [...walls.map((wall) => wallPoints(wall)), ...wallJoins(walls).map((join) => join.square)].forEach((footprint, index) => {
+      const crossed = walls.map((wall) => ceiling ? storey.part.stairs.flatMap((stair) => flightsAcross(stair, wall)) : []);
+      [...walls.map((wall) => wallPoints(wall)), ...wallJoins(walls).map((join) => join.square)].flatMap((footprint, index) => (crossed[index] ?? [])
+        .reduce((left, { minX, maxX, minY, maxY }) => left.flatMap((piece) => subtractConvex(piece, rectangle(minX, minY, maxX, maxY))), [footprint])
+        .map((piece, part) => ({ footprint: piece, index, part }))).forEach(({ footprint, index, part }) => {
         const plaster = inside[index] === true;
         add({
-          id: `slab:${level}:${ceiling ? "over" : "under"}:${index}`,
+          id: `slab:${level}:${ceiling ? "over" : "under"}:${index}${part > 0 ? `~${part}` : ""}`,
           kind: ceiling ? "roof" : "slab",
           material: plaster ? "inner-wall" : "roof",
           sides: plaster ? "inner-wall" : OUTSIDE_MATERIAL,
@@ -2078,7 +2083,10 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
       const well = above?.stairs.find((candidate) => candidate.name === stair.name && candidate.stair?.part === "TOP");
       if (!above || !well) continue;
       const railed = openings.flatMap((opening) => stepRailings(part, opening)).map(({ outline }) => outline);
-      voidRailings(above, well).flatMap((outline) => railed.reduce((left, cut) => left.flatMap((piece) => subtractConvex(piece, cut)), [outline]))
+      // Over another stair's well there may be a void beside the steps on this storey too: one railing for both.
+      const voids = voidRailings(above, well);
+      const own = stair.stacked ? voidRailings(part, stair).flatMap((outline) => voids.reduce((left, cut) => left.flatMap((piece) => subtractConvex(piece, cut)), [outline])) : [];
+      [...voids, ...own].flatMap((outline) => railed.reduce((left, cut) => left.flatMap((piece) => subtractConvex(piece, cut)), [outline]))
         .flatMap((outline) => stepRailingPieces(stair, outline, stairSteps(stair, inset).steps)).forEach((piece, k) => {
           add({ id: `stair:${stair.name}:railing~${k}`, kind: "railing", material: "railing", storey: index, footprint: piece.footprint, bottom: L + piece.bottom, top: L + piece.top, surfaces: raised(piece.surfaces!) });
         });

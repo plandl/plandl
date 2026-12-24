@@ -44,7 +44,8 @@ import {
 import { cornerFireplace, flueOf } from "./fireplace.js";
 import { applySelection, checkedSelections, defaultSelection, describePicked, hasOptions, normalizeSelection, optionSetup, pickedBeyond, recordSelections } from "./options.js";
 import type { ResolvedSelection } from "./options.js";
-import { describeFreeFloor, freeFloors, givenUp, layOutFlights, stairBeside, takenCells, wallInStair, winderCount } from "./stairs.js";
+import { acrossWall, stackedCells, stackProblem, wallFrom, wallRooms } from "./stacked-stairs.js";
+import { describeFreeFloor, freeFloors, givenUp, layOutFlights, openingReaches, stairBeside, takenCells, wallInStair, winderCount } from "./stairs.js";
 import { claimOverStair, claimUnderStair, keptFloor } from "./under-stair.js";
 import { railedAcross } from "./open-edges.js";
 import { showerGeometry } from "./shower.js";
@@ -428,16 +429,17 @@ export function bedsideGap(a: ResolvedFurniture, b: ResolvedFurniture): number |
 
 /** The wall pieces an opening cuts through: same grid line, overlapping span, bordering the opening's room. */
 export function openingHostWalls(plan: ResolvedPlan, opening: ResolvedOpening): ResolvedWall[] {
+  const own = (room: string): boolean => room === opening.component;
   if (opening.side === "DIAGONAL") return plan.walls.filter((wall) => isDiagonal(wall) && wall.rooms.includes(opening.component));
   const horizontal = opening.side === "TOP" || opening.side === "BOTTOM";
   const along = (point: Point): number => horizontal ? point.x : point.y;
   return plan.walls.filter((wall) => {
-    if (!wall.rooms.includes(opening.component) || isDiagonal(wall)) return false;
+    if (!wallRooms(wall).includes(opening.component) || isDiagonal(wall)) return false;
     const wallFixed = horizontal ? wall.start.y : wall.start.x;
     const openingFixed = horizontal ? opening.start.y : opening.start.x;
     if (Math.abs(wallFixed - openingFixed) > EPSILON) return false;
     return Math.min(along(wall.end), along(opening.end)) - Math.max(along(wall.start), along(opening.start)) > EPSILON;
-  });
+  }).map((wall) => wallFrom(wall, own));
 }
 
 interface WallSegment {
@@ -740,21 +742,46 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   // The two halves of one rectangle share it, and a room may stand under a stair's higher flights; nothing else may.
   const sameRectangle = (a: ResolvedRoom, b: ResolvedRoom): boolean => a.x[0] === b.x[0] && a.x[1] === b.x[1] && a.y[0] === b.y[0] && a.y[1] === b.y[1];
   const halves = (a: ResolvedRoom, b: ResolvedRoom): boolean => Boolean(a.half && b.half === otherHalf(a.half) && sameRectangle(a, b));
+  // A stair may go on up over the one that arrives here (stacked-stairs.ts).
+  const stacks = new Set<string>();
+  for (const lower of plan.stairs) for (const upper of plan.stairs) {
+    if (lower.stair!.part !== "TOP" || upper.stair!.part !== "BOTTOM" || !overlaps(lower, upper)) continue;
+    stacks.add(`${lower.name}|${upper.name}`);
+    if (!layOutStair(lower, []) || !layOutStair(upper, [])) continue;
+    const problem = stackProblem(lower, upper);
+    if (problem !== undefined) report(diagnostics, "ROOM_OVERLAP", problem, upper.location);
+    const claim = stackedCells(lower, upper, lines);
+    lower.stacked = [...lower.stacked ?? [], claim];
+    upper.stacked = [...upper.stacked ?? [], { ...claim, room: lower.name }];
+  }
+  const stacked = (a: ResolvedRoom, b: ResolvedRoom): boolean => stacks.has(`${a.name}|${b.name}`) || stacks.has(`${b.name}|${a.name}`);
   for (let index = 0; index < spaces.length; index += 1) {
     for (let other = index + 1; other < spaces.length; other += 1) {
+      if (stacked(spaces[index]!, spaces[other]!)) continue;
       if (overlaps(spaces[index]!, spaces[other]!) && !halves(spaces[index]!, spaces[other]!)) {
         const flights = [spaces[index]!, spaces[other]!].find((space) => space.stair?.part === "BOTTOM");
         const taker = flights === spaces[index] ? spaces[other]! : spaces[index]!;
+        // Over another stair's well, the well says what floor there is (below), and this one only what it leaves of it.
+        const well = flights?.stacked?.map(({ room }) => plan.stairs.find((stair) => stair.name === room)!).find((stair) => overlaps(stair, taker));
+        if (well && (taker.type === "ROOM" || taker.type === "VOID" || taker.type === "TERRACE") && !taker.half && layOutStair(well, []) && typeof claimOverStair(well, taker, { grid: lines, wall: defaults.innerThickness / 2, up: flights!.name }) === "string") continue;
         if (flights && taker.type === "ROOM" && !taker.half && layOutStair(flights, [])) {
           const claim = claimUnderStair(flights, taker, { grid: lines, inset: insideAt });
           if (typeof claim !== "string") flights.under = [...flights.under ?? [], claim];
           else report(diagnostics, "ROOM_OVERLAP", claim, spaces[other]!.location);
           continue;
         }
+        // A void may run on up the floor inside both of two stairs, one over the other.
+        if (flights && well && taker.type === "VOID" && layOutStair(flights, [])) {
+          const claim = claimOverStair(flights, taker, { grid: lines, wall: defaults.innerThickness / 2, up: well.name });
+          if (typeof claim !== "string") flights.under = [...flights.under ?? [], claim];
+          else report(diagnostics, "ROOM_OVERLAP", claim, taker.location);
+          continue;
+        }
         const stairwell = [spaces[index]!, spaces[other]!].find((space) => space.stair?.part === "TOP");
         const over = stairwell === spaces[index] ? spaces[other]! : spaces[index]!;
-        if (stairwell && (over.type === "ROOM" || over.type === "VOID") && !over.half && layOutStair(stairwell, [])) {
-          const claim = claimOverStair(stairwell, over, { grid: lines, wall: defaults.innerThickness / 2 });
+        if (stairwell && (over.type === "ROOM" || over.type === "VOID" || over.type === "TERRACE") && !over.half && layOutStair(stairwell, [])) {
+          const up = stairwell.stacked?.find(({ room }) => overlaps(plan.stairs.find((stair) => stair.name === room && stair !== stairwell)!, over))?.room;
+          const claim = claimOverStair(stairwell, over, { grid: lines, wall: defaults.innerThickness / 2, ...(up !== undefined ? { up } : {}) });
           if (typeof claim !== "string") stairwell.given = [...stairwell.given ?? [], claim];
           else report(diagnostics, "ROOM_OVERLAP", claim, over.location);
           continue;
@@ -840,12 +867,19 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
 
   const holds = (room: ResolvedRoom, xIndex: number, yIndex: number): boolean =>
     room.x[0] <= xIndex && room.x[1] > xIndex && room.y[0] <= yIndex && room.y[1] > yIndex;
+  const wellAt = (xIndex: number, yIndex: number): ResolvedRoom | undefined =>
+    spaces.find((room) => room.stacked && room.stair!.part === "TOP" && holds(room, xIndex, yIndex) && !givenUp(room, xIndex, yIndex));
+  // The stair that goes up from a cell where another one arrives.
+  const stairOverWell = (xIndex: number, yIndex: number): ResolvedRoom | undefined =>
+    wellAt(xIndex, yIndex) && spaces.find((room) => room.stacked && room.stair!.part === "BOTTOM" && holds(room, xIndex, yIndex));
   // The space in a cell that meets the side of the cell facing the one asking. In a rectangle split by a diagonal that
   // is the half whose leg that side is, or none when that half is outside.
   const spaceAtCell = (xIndex: number, yIndex: number, facing: WallSide): ResolvedRoom | undefined => {
     if (xIndex < 0 || yIndex < 0 || xIndex >= countX || yIndex >= countY) return undefined;
     // Under a stair's higher flights the floor is the room's that takes it, not the stair's.
-    const found = spaces.find((room) => holds(room, xIndex, yIndex) && !givenUp(room, xIndex, yIndex));
+    const first = spaces.find((room) => holds(room, xIndex, yIndex) && !givenUp(room, xIndex, yIndex));
+    // Of a stair over a stair, the well of the one that arrives here.
+    const found = first?.stacked && first.stair!.part === "BOTTOM" ? wellAt(xIndex, yIndex) ?? first : first;
     if (!found?.half) return found;
     return spaces.find((room) => room.half && halfLegs(room.half).includes(facing) && holds(room, xIndex, yIndex));
   };
@@ -853,6 +887,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   const oneSplit = (a: [number, number], b: [number, number]): boolean =>
     spaces.some((room) => room.half && holds(room, ...a) && holds(room, ...b));
   const sameCompound = (a: ResolvedRoom | undefined, b: ResolvedRoom | undefined): boolean => Boolean(a && b && a.compound === b.compound);
+  /** Whether a room runs on into a cell: it is its own compound's there, or for a stair over or under another one, its own. */
+  const joins = (room: ResolvedRoom, xIndex: number, yIndex: number, facing: WallSide): boolean =>
+    sameCompound(room, spaceAtCell(xIndex, yIndex, facing)) || Boolean(room.stacked && holds(room, xIndex, yIndex) && !givenUp(room, xIndex, yIndex));
   const opposite = (side: WallSide): WallSide => side === "TOP" ? "BOTTOM" : side === "BOTTOM" ? "TOP" : side === "LEFT" ? "RIGHT" : "LEFT";
 
   // A half room's floor: its triangle less the inside of each wall round it, as for a rectangle. A leg counts as open
@@ -876,7 +913,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     } else {
       for (let xIndex = room.x[0]; xIndex < room.x[1]; xIndex += 1) cells.push([xIndex, side === "BOTTOM" ? room.y[0] - 1 : room.y[1]]);
     }
-    return cells.every(([xIndex, yIndex]) => sameCompound(room, spaceAtCell(xIndex, yIndex, opposite(side))));
+    return cells.every(([xIndex, yIndex]) => joins(room, xIndex, yIndex, opposite(side)));
   };
   const halfFloor = (room: ResolvedRoom): HalfFloor => {
     const known = halfFloors.get(room.name);
@@ -914,15 +951,19 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   // the building's outer faces.
   const outsideOf = (axis: "X" | "Y", index: number): number => outsideAt(axis, index);
   const terraces = spaces.filter((space) => space.type === "TERRACE");
+  const rangeOf = ([low, high]: readonly [number, number]): number[] => Array.from({ length: high - low }, (_, at) => low + at);
   const grounds = outlines({
     x,
     y,
     outside: outsideOf,
-    indoor: spaces.filter((space) => space.type !== "TERRACE").map((space) => ({
-      i: space.x,
-      j: space.y,
-      ...(space.half ? { legs: halfLegs(space.half), triangle: halfTriangle(space.bounds, space.half) } : {})
-    })),
+    // Of a stair with a terrace over its first steps, the cells it keeps.
+    indoor: spaces.filter((space) => space.type !== "TERRACE").flatMap((space) => space.given?.some(({ room }) => terraces.some(({ name }) => name === room))
+      ? rangeOf(space.x).flatMap((i) => rangeOf(space.y).filter((j) => !givenUp(space, i, j)).map((j) => ({ i: [i, i + 1] as [number, number], j: [j, j + 1] as [number, number] })))
+      : [{
+        i: space.x,
+        j: space.y,
+        ...(space.half ? { legs: halfLegs(space.half), triangle: halfTriangle(space.bounds, space.half) } : {})
+      }]),
     items: terraces.map((space) => ({ i: space.x, j: space.y, compound: space.compound })),
     walkways: []
   });
@@ -936,7 +977,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (room.type === "TERRACE") return undefined;
     for (const axis of ["X", "Y"] as const) {
       const [lines, cell, before, after] = axis === "X" ? [x, xIndex, "RIGHT", "LEFT"] as const : [y, yIndex, "TOP", "BOTTOM"] as const;
-      const open = (at: number, facing: WallSide): boolean => sameCompound(room, axis === "X" ? spaceAtCell(at, yIndex, facing) : spaceAtCell(xIndex, at, facing));
+      const open = (at: number, facing: WallSide): boolean => axis === "X" ? joins(room, at, yIndex, facing) : joins(room, xIndex, at, facing);
       let low = cell;
       let high = cell + 1;
       while (open(low - 1, before)) low -= 1;
@@ -974,10 +1015,10 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     for (let xIndex = room.x[0]; xIndex < room.x[1]; xIndex += 1) {
       for (let yIndex = room.y[0]; yIndex < room.y[1]; yIndex += 1) {
         if (givenUp(room, xIndex, yIndex)) continue;
-        const leftOpen = sameCompound(room, spaceAtCell(xIndex - 1, yIndex, "RIGHT"));
-        const rightOpen = sameCompound(room, spaceAtCell(xIndex + 1, yIndex, "LEFT"));
-        const southOpen = sameCompound(room, spaceAtCell(xIndex, yIndex - 1, "TOP"));
-        const northOpen = sameCompound(room, spaceAtCell(xIndex, yIndex + 1, "BOTTOM"));
+        const leftOpen = joins(room, xIndex - 1, yIndex, "RIGHT");
+        const rightOpen = joins(room, xIndex + 1, yIndex, "LEFT");
+        const southOpen = joins(room, xIndex, yIndex - 1, "TOP");
+        const northOpen = joins(room, xIndex, yIndex + 1, "BOTTOM");
         const inset = (open: boolean, amount: number): number => room.type === "TERRACE" || open ? 0 : amount;
         const width = x[xIndex + 1]! - x[xIndex]!
           - inset(leftOpen, insideAt("X", xIndex)) - inset(rightOpen, insideAt("X", xIndex + 1));
@@ -1012,12 +1053,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         if (side === "LEFT" || side === "RIGHT") {
           const xIndex = side === "LEFT" ? room.x[0] - 1 : room.x[1];
           for (let yIndex = room.y[0]; yIndex < room.y[1]; yIndex += 1) {
-            if (!sameCompound(room, spaceAtCell(xIndex, yIndex, opposite(side)))) return false;
+            if (!joins(room, xIndex, yIndex, opposite(side))) return false;
           }
         } else {
           const yIndex = side === "BOTTOM" ? room.y[0] - 1 : room.y[1];
           for (let xIndex = room.x[0]; xIndex < room.x[1]; xIndex += 1) {
-            if (!sameCompound(room, spaceAtCell(xIndex, yIndex, opposite(side)))) return false;
+            if (!joins(room, xIndex, yIndex, opposite(side))) return false;
           }
         }
         return true;
@@ -1044,7 +1085,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   for (const room of spaces) room.area = aggregateArea(room.name);
 
   for (const room of spaces) if (room.stair && !invalidInterior.has(room.name)) layOutStair(room, diagnostics);
-  for (const room of spaces) if (room.given) room.stair!.floor = keptFloor(room, defaults.innerThickness / 2);
+  for (const room of spaces) if (room.given || room.stacked && room.stair!.part === "TOP") room.stair!.floor = keptFloor(room, defaults.innerThickness / 2);
 
   const makeWall = (
     a: ResolvedRoom | undefined,
@@ -1052,10 +1093,14 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     start: Point,
     end: Point,
     bearing: boolean,
-    interiorSide?: "LEFT" | "RIGHT"
+    interiorSide?: "LEFT" | "RIGHT",
+    // The stairs that go up from these cells over the well of another.
+    [upA, upB]: readonly [ResolvedRoom | undefined, ResolvedRoom | undefined] = [undefined, undefined]
   ): ResolvedWall | null => {
     if (!a && !b) return null;
     if (sameCompound(a, b)) return null;
+    // Nor does one stand across a stair that is over another one's well in part.
+    if (upA && (upA === b || upA === upB) || upB && upB === a) return null;
     // A void on the floor a stair leaves free and the stairwell beside it are one hole.
     const well = a?.stair?.part === "TOP" ? a : b?.stair?.part === "TOP" ? b : undefined;
     if (well && (a?.type === "VOID" || b?.type === "VOID") && stairBeside(well, { start, end }) === "STEPS") return null;
@@ -1076,7 +1121,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       inside,
       outside: type === "OUTER" ? thickness - inside : thickness / 2,
       interiorSide: type === "OUTER" ? interiorSide : undefined,
-      rooms
+      rooms,
+      ...(upA || upB ? { stacked: { ...(upA ? { [a!.name]: upA.name } : {}), ...(upB ? { [b!.name]: upB.name } : {}) } } : {})
     };
   };
 
@@ -1092,7 +1138,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         { x: x[xIndex]!, y: y[yIndex]! },
         { x: x[xIndex]!, y: y[yIndex + 1]! },
         bearingX.has(xIndex),
-        interiorSide
+        interiorSide,
+        [stairOverWell(xIndex - 1, yIndex), stairOverWell(xIndex, yIndex)]
       );
       if (wall) plan.walls.push(wall);
     }
@@ -1109,7 +1156,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         { x: x[xIndex]!, y: y[yIndex]! },
         { x: x[xIndex + 1]!, y: y[yIndex]! },
         bearingY.has(yIndex),
-        interiorSide
+        interiorSide,
+        [stairOverWell(xIndex, yIndex - 1), stairOverWell(xIndex, yIndex)]
       );
       if (wall) plan.walls.push(wall);
     }
@@ -1422,11 +1470,11 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         const yIndex = side === "BOTTOM" ? room.y[0] : room.y[1] - 1;
         const neighborY = side === "BOTTOM" ? yIndex - 1 : yIndex + 1;
         for (let xIndex = room.x[0]; xIndex < room.x[1]; xIndex += 1) {
-          if (givenUp(room, xIndex, yIndex) || sameCompound(room, spaceAtCell(xIndex, neighborY, opposite(side)))) continue;
-          const westOpen = sameCompound(room, spaceAtCell(xIndex - 1, yIndex, "RIGHT"));
-          const eastOpen = sameCompound(room, spaceAtCell(xIndex + 1, yIndex, "LEFT"));
-          const southOpen = sameCompound(room, spaceAtCell(xIndex, room.y[0] - 1, "TOP"));
-          const northOpen = sameCompound(room, spaceAtCell(xIndex, room.y[1], "BOTTOM"));
+          if (givenUp(room, xIndex, yIndex) || joins(room, xIndex, neighborY, opposite(side))) continue;
+          const westOpen = joins(room, xIndex - 1, yIndex, "RIGHT");
+          const eastOpen = joins(room, xIndex + 1, yIndex, "LEFT");
+          const southOpen = joins(room, xIndex, room.y[0] - 1, "TOP");
+          const northOpen = joins(room, xIndex, room.y[1], "BOTTOM");
           const west = inset(room, westOpen, insideAt("X", xIndex));
           const east = inset(room, eastOpen, insideAt("X", xIndex + 1));
           const south = inset(room, southOpen, insideAt("Y", room.y[0]));
@@ -1444,11 +1492,11 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         const xIndex = side === "LEFT" ? room.x[0] : room.x[1] - 1;
         const neighborX = side === "LEFT" ? xIndex - 1 : xIndex + 1;
         for (let yIndex = room.y[0]; yIndex < room.y[1]; yIndex += 1) {
-          if (givenUp(room, xIndex, yIndex) || sameCompound(room, spaceAtCell(neighborX, yIndex, opposite(side)))) continue;
-          const southOpen = sameCompound(room, spaceAtCell(xIndex, yIndex - 1, "TOP"));
-          const northOpen = sameCompound(room, spaceAtCell(xIndex, yIndex + 1, "BOTTOM"));
-          const westOpen = sameCompound(room, spaceAtCell(room.x[0] - 1, yIndex, "RIGHT"));
-          const eastOpen = sameCompound(room, spaceAtCell(room.x[1], yIndex, "LEFT"));
+          if (givenUp(room, xIndex, yIndex) || joins(room, neighborX, yIndex, opposite(side))) continue;
+          const southOpen = joins(room, xIndex, yIndex - 1, "TOP");
+          const northOpen = joins(room, xIndex, yIndex + 1, "BOTTOM");
+          const westOpen = joins(room, room.x[0] - 1, yIndex, "RIGHT");
+          const eastOpen = joins(room, room.x[1], yIndex, "LEFT");
           const west = inset(room, westOpen, insideAt("X", room.x[0]));
           const east = inset(room, eastOpen, insideAt("X", room.x[1]));
           const south = inset(room, southOpen, insideAt("Y", yIndex));
@@ -1523,10 +1571,10 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       for (let xIndex = room.x[0]; xIndex < room.x[1]; xIndex += 1) {
         for (let yIndex = room.y[0]; yIndex < room.y[1]; yIndex += 1) {
           cells.push({
-            minX: x[xIndex]! + inset(sameCompound(room, spaceAtCell(xIndex - 1, yIndex, "RIGHT")), insideAt("X", xIndex)),
-            maxX: x[xIndex + 1]! - inset(sameCompound(room, spaceAtCell(xIndex + 1, yIndex, "LEFT")), insideAt("X", xIndex + 1)),
-            minY: y[yIndex]! + inset(sameCompound(room, spaceAtCell(xIndex, yIndex - 1, "TOP")), insideAt("Y", yIndex)),
-            maxY: y[yIndex + 1]! - inset(sameCompound(room, spaceAtCell(xIndex, yIndex + 1, "BOTTOM")), insideAt("Y", yIndex + 1))
+            minX: x[xIndex]! + inset(joins(room, xIndex - 1, yIndex, "RIGHT"), insideAt("X", xIndex)),
+            maxX: x[xIndex + 1]! - inset(joins(room, xIndex + 1, yIndex, "LEFT"), insideAt("X", xIndex + 1)),
+            minY: y[yIndex]! + inset(joins(room, xIndex, yIndex - 1, "TOP"), insideAt("Y", yIndex)),
+            maxY: y[yIndex + 1]! - inset(joins(room, xIndex, yIndex + 1, "BOTTOM"), insideAt("Y", yIndex + 1))
           });
         }
       }
@@ -2130,9 +2178,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const members = new Set(descendants(name).map((room) => room.name));
     const found: string[] = [];
     for (const wall of plan.walls) {
-      const own = wall.rooms.filter((room) => members.has(room));
+      const own = wallRooms(wall).filter((room) => members.has(room));
       if (own.length === 0) continue;
-      const others = wall.rooms.filter((room) => !members.has(room));
+      const others = acrossWall(wall, (room) => members.has(room));
       for (const other of others.length > 0 ? others : wall.type === "OUTER" ? [OUTSIDE] : []) {
         if (!found.includes(other)) found.push(other);
       }
@@ -2183,7 +2231,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const closed: Run[] = [];
     let diagonal: ReturnType<typeof diagonalFace>;
     let underFlight = false;
-    for (const wall of plan.walls) {
+    for (const seen of plan.walls) {
+      // Of two stairs in the same cells, the one this opening names.
+      const wall = wallFrom(wallFrom(seen, (room) => intoMembers.has(room)), (room) => fromMembers?.has(room) === true && !intoMembers.has(room));
       const own = wall.rooms.filter((room) => intoMembers.has(room));
       if (own.length !== 1) continue;
       const others = wall.rooms.filter((room) => !intoMembers.has(room));
@@ -2573,14 +2623,25 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       report(diagnostics, "ROOMS_NOT_ADJACENT", noDoorUnderStair(room, stair), opening.location);
       continue;
     }
-    const connection: ResolvedConnection = {
-      type: opening.type,
-      rooms: [opening.component, other],
-      wall: opening.wall,
-      location: opening.location
-    };
-    if (opening.type === "DOOR" && opening.swing) connection.swingsInto = opening.swing === "INWARD" ? opening.component : other;
-    plan.connections.push(connection);
+    // Onto two stairs in the same cells: the one it names, and each whose foot or head it is in front of.
+    const partner = (name: string): string | undefined => hosts.map((wall) => wall.stacked?.[name]).find((found) => found !== undefined);
+    const named = (name: string): boolean => name === opening.component || opening.between?.includes(name) === true;
+    const sides = [opening.component, other].map((name) => {
+      const pair = [name, partner(name)].filter((found) => found !== undefined);
+      if (pair.length < 2) return pair;
+      const reached = pair.filter((found) => named(found) || openingReaches(spaceByName.get(found)!, opening, spaceByName.get(found)!.stair!.part === "TOP" ? "HEAD" : "FOOT"));
+      return reached.length > 0 ? reached.sort((a, b) => Number(named(b)) - Number(named(a))) : [name];
+    });
+    for (const own of sides[0]!) for (const across of sides[1]!) {
+      const connection: ResolvedConnection = {
+        type: opening.type,
+        rooms: [own, across],
+        wall: opening.wall,
+        location: opening.location
+      };
+      if (opening.type === "DOOR" && opening.swing) connection.swingsInto = opening.swing === "INWARD" ? own : across;
+      plan.connections.push(connection);
+    }
   }
 
   if (outsideSteps.length > 0) plan.steps = outsideSteps;

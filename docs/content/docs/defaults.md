@@ -51,6 +51,7 @@ A plan states one height: each `storey`'s floor-to-floor `height`. The [3D view]
 | Storey | 3000mm | Floor-to-floor height of a `storey` without `height`, and of a plan without `storey` |
 | Under a stair | 300mm | From the line through a stair's nosings, or a landing's top, down to its underside. `plandl check` uses this one, for a room [under a stair](../language/#under-a-stair) |
 | Floor slab | 250mm | The floor structure at the bottom of each storey, inside its `height`: a 3m storey has a 2.75m ceiling |
+| Terrace floor over a stair | 400mm | The floor of a terrace that reaches [over a stair's first steps](../language/#over-the-first-steps): the slab and about 150mm of insulation. `plandl check` uses it for the headroom there; the 3D view draws 250mm |
 | Door head | 2100mm | Top of a `door` |
 | Opening head | 2100mm | Top of a doorless `opening` between rooms; one onto a `stair` or a `void` [reaches the ceiling](../language/#openings-onto-stairs-and-voids) |
 | Window sill | 900mm | Bottom of a `window`'s glass; a `"tall":true` window's glass reaches the floor |

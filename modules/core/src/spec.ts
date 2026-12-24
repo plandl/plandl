@@ -78,7 +78,7 @@ import { BED_SIDE_WALL_MIN, CHAIR_PULL_OUT, DESK_ACCESS_WIDTH, DOUBLE_BED_ACCESS
   VANITY_DESK,
   VANITY_SOURCE
 } from "./defaults.js";
-import { SLAB_THICKNESS, BIDET_BOTTOM, COFFEE_TABLE_HEIGHT, SAUNA_TIER_RISE, SAUNA_UPPER_BENCH, HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS } from "./heights.js";
+import { SLAB_THICKNESS, TERRACE_FLOOR, BIDET_BOTTOM, COFFEE_TABLE_HEIGHT, SAUNA_TIER_RISE, SAUNA_UPPER_BENCH, HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS } from "./heights.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
 import { BIDET_TYPES, DOOR_TYPES, FURNITURE_TYPES, PARTITION_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, type FurnitureType, type RoomType } from "./types.js";
@@ -379,8 +379,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   by side; the other fills the rectangle. What is left in front of the short flight is floor on both storeys, where a
   room's door may open.
 - "turn" is the way you turn between the flights. Each turn is a flat landing, or "winders":true for winder steps.
-- Connect the stair in each storey, by the same name: at its foot on the lower storey and at its head
-  on the upper one, for example "opening:Hall-Stair":{"between":["Hall","Stair"],"width":1000,"at":"end"}. Put each in
+- Connect it in each storey, by the same name: at its foot on the lower one and at its head on the
+  upper one, as "opening:Hall-Stair":{"between":["Hall","Stair"],"width":1000,"at":"end"}. Put each in
   the wall across the end of the flight, leaving ${STAIR_END_OPENING}mm or more of its width free: at a wall you step on or off sideways,
   also from the floor inside an L or C. Floor in front of a short flight, as deep as it is wide, is a landing: an
   opening onto it counts. An opening in the wall along a flight's side counts only with its middle within one
@@ -388,12 +388,14 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - The compiler picks the steps: risers of ${STAIR_MIN_RISER}-${STAIR_MAX_RISER}mm and treads (goings) of at least ${STAIR_MIN_GOING}mm, with
   2 x riser + going closest to ${STAIR_STRIDE}mm. Winders take three risers per quarter turn where a landing takes one.
 - Under a stair: on the storey it starts from, a room may take the stair's cells where its underside is ${HEADROOM_STORE}mm
-  up or more (its landing and later flights, the high part of a straight one), for a WC, a store or part of
-  the next room. The grid needs a line there. With "stair:Stair":{"x":[0,2],"y":[1,2],
+  up or more (its landing and later flights, the high part of a straight one), as a WC, a store or part of
+  a room. The grid needs a line there. With "stair:Stair":{"x":[0,2],"y":[1,2],
   "up":"top","shape":"u","turn":"right"} and x line 1 down its middle, "room:WC":{"type":"wc","x":[1,2],"y":[1,2]} is
   under the flight that comes back.
 - Over a stair: upstairs a room may reach over the first steps where ${HEADROOM_STANDING / 1000}m is left between them and its floor's
-  underside, ${SLAB_THICKNESS}mm down: 2 to 4 steps.
+  underside, ${SLAB_THICKNESS}mm down: 2 to 4 steps. A terrace, ${TERRACE_FLOOR}mm thick there: 2 or 3.
+- Where a stair arrives, the next may start in its cells: with the same x, y, "shape", "up" and "turn", or any that
+  leave ${HEADROOM_STANDING / 1000}m over the lower one's steps. No room goes under it.
 - The floor inside an L or C, or in front of a short flight: a room may take its cells on either storey, a void
   upstairs. In front of the foot or head, such a room needs an opening to the stair.
 - An "opening" between any of these rooms and the steps bares them, with a railing: no way through.
