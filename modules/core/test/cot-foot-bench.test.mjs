@@ -87,7 +87,7 @@ test("a cot right against the bed's side is a bedside cot; nearer than 600mm oth
   assert.equal(code, "CLEARANCE_BLOCKED");
   assert.match(message, /^The cot in Main is 200 mm from the right side of the bed\..* Or stand the cot right against the bed, 200 mm nearer: a bedside cot is reached from the bed\.$/);
   // Its head against the bed is not its side.
-  assert.ok(found({ bed: double, cot: { wall: "top", offset: 2600, width: 1250 } }).some(([its]) => its === "CLEARANCE_BLOCKED"));
+  assert.ok(found({ bed: double, cot: { wall: "top", offset: 2600, padding: 600, width: 1250 } }).some(([its]) => its === "CLEARANCE_BLOCKED"));
 });
 
 test("COT_AT_WINDOW is advice, within 300mm of a window, and its fix clears it", () => {

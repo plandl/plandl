@@ -122,7 +122,7 @@ const CLEARANCE_USES: Readonly<Partial<Record<FurnitureType, string>>> = {
   BIDET: "to sit astride it",
   SHOWER: "to step out",
   BATHTUB: "to step out",
-  WARDROBE: "to open its doors",
+  WARDROBE: "to open it and dress",
   HOOKS: "to reach the coats",
   SHOE_BENCH: "to sit and put shoes on",
   LOUNGER: "to get on and off",
