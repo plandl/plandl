@@ -78,6 +78,9 @@ export const MAIN_SNIPPETS = {
   '"table":{"wall":"top","offset":1200,"width":1200,"chairs":["front","start","end"]}': (members) => plan(into(kitchen, "room:Kitchen", members)),
   '"table":{"wall":"bottom","offset":1700,"width":900,"shape":"round","chairs":["front","start","end"]}': (members) => plan(room("Nook", 5000, 4000, { "door:1": door("top", 200, 900), ...members })),
   '"sofa":{"wall":"top","offset":1000,"width":2200},': (members) => plan(room("Living", 5000, 4000, { "door:1": door("bottom", 200, 900), ...members })),
+  '"partition:1":{"wall":"top","offset":2200,"depth":600},': (members) => plan(room("Bedroom", 5500, 6000, { "door:1": door("bottom", 200, 900), ...members })),
+  '"partition":{"wall":"top","offset":1000,"depth":1000,"type":"glass"}': (members) => plan(room("Bath", 3000, 2600, { "door:1": door("bottom", 200, 800), "shower:1": door("top", 0, 1000), ...members })),
+  '"partition":{"wall":"right","offset":1800,"depth":2600,"height":1100}': (members) => plan(room("Living", 5000, 5000, { "door:1": door("bottom", 200, 900), ...members })),
   '"desk":{"wall":"top","offset":3200,"width":1000,"type":"vanity"}': (members) => plan(room("Bedroom", 5000, 4000, {
     type: "bedroom",
     "door:1": door("bottom", 200, 900),

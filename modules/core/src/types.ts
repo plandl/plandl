@@ -353,6 +353,10 @@ export type FireplaceKind = { type: "CORNER"; at: FurnitureEnd } | { type: "FREE
 export type ShaftType = "CHIMNEY" | "VENT";
 export const SHAFT_TYPES: readonly ShaftType[] = ["CHIMNEY", "VENT"];
 
+/** PARTITION TYPE: a sheet of glass or a row of upright slats. One without TYPE is a solid wall. */
+export type PartitionType = "GLASS" | "SLATS";
+export const PARTITION_TYPES: readonly PartitionType[] = ["GLASS", "SLATS"];
+
 export type TableType = "COFFEE";
 export const TABLE_TYPES: readonly TableType[] = ["COFFEE"];
 /** DESK TYPE: VANITY, a small desk with a mirror standing on it, for make-up. A desk without TYPE is one to work at. */
@@ -461,6 +465,23 @@ export interface RailingDefinition extends DefinitionBase {
   offset?: Scalar;
   width?: Scalar;
   type?: RailingType;
+  inferred: InferredProperties;
+}
+
+/**
+ * PARTITION WALL=Room_SIDE OFFSET [PADDING] WIDTH|DEPTH [TYPE] [HEIGHT]: a wall standing in a room without dividing it,
+ * placed as furniture is. DEPTH is how far it runs out from its wall, WIDTH how far along it; the one left out is its
+ * thickness.
+ */
+export interface PartitionDefinition extends DefinitionBase {
+  kind: "partition";
+  partitionType?: PartitionType;
+  wall: string;
+  offset: Scalar;
+  padding?: Scalar;
+  width?: Scalar;
+  depth?: Scalar;
+  height?: Scalar;
   inferred: InferredProperties;
 }
 
@@ -716,6 +737,7 @@ export type Definition =
   | ShaftDefinition
   | StepsDefinition
   | RailingDefinition
+  | PartitionDefinition
   | FurnitureDefinition
   | OpeningDefinition;
 
@@ -1006,6 +1028,31 @@ export interface ResolvedShaft {
   flue: Point[];
   /** The storeys it passes through, its own first. Present with storeys. */
   storeys?: string[];
+  location: SourceLocation;
+}
+
+/**
+ * A PARTITION: a wall that stands in a room without dividing it, from the floor to the ceiling or `height` high. It
+ * carries nothing and takes no grid line.
+ */
+export interface ResolvedPartition {
+  storey?: string;
+  /** Glass or slats; omitted for a solid one. */
+  type?: PartitionType;
+  wall: string;
+  /** The room its wall is in. */
+  room: string;
+  side: WallSide;
+  /** Along the wall's inner face from its low end, as written, mm. */
+  offset: number;
+  /** From the wall's inner face to the partition, mm. */
+  padding: number;
+  /** Along the wall and out from it, mm: the longer is its length, the other its thickness. */
+  width: number;
+  depth: number;
+  /** How high it stands, mm. Omitted from floor to ceiling. */
+  height?: number;
+  footprint: Point[];
   location: SourceLocation;
 }
 
@@ -1452,6 +1499,8 @@ export interface ResolvedPlan {
   steps?: ResolvedSteps[];
   /** The railings, parapets and screens along the edges of terraces. Present only when the plan has any. */
   railings?: ResolvedRailing[];
+  /** The PARTITION lines. Present only when the plan has any. */
+  partitions?: ResolvedPartition[];
   furniture: ResolvedFurniture[];
   openings: ResolvedOpening[];
   connections: ResolvedConnection[];
