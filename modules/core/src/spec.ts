@@ -81,8 +81,9 @@ import { BED_SIDE_WALL_MIN, CHAIR_PULL_OUT, DESK_ACCESS_WIDTH, DOUBLE_BED_ACCESS
 import { BIDET_BOTTOM, COFFEE_TABLE_HEIGHT, SAUNA_TIER_RISE, SAUNA_UPPER_BENCH, HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS } from "./heights.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
-import { BIDET_TYPES, DOOR_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, type FurnitureType, type RoomType } from "./types.js";
+import { BIDET_TYPES, DOOR_TYPES, FURNITURE_TYPES, PARTITION_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, type FurnitureType, type RoomType } from "./types.js";
 import { BATH_SOURCE } from "./bath.js";
+import { GLASS_PARTITION, LOW_PARTITION, PARTITION_SOURCE, PARTITION_WALL_HEIGHT, PARTITION_WAY, SLATS_PARTITION } from "./partition.js";
 import { COLUMN_SIZE, COLUMN_SOURCE } from "./column.js";
 import { COOKTOP_BEHIND, COOKTOP_LANDING, COOKTOP_SOURCE } from "./worktop.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
@@ -127,7 +128,7 @@ const words = (list: readonly string[]): string => list.map(lower).join(", ");
 const choices = (list: readonly string[]): string => list.map(lower).join("|");
 
 const KINDS = new Set<string>([...COMMANDS, ...PLOT_COMMANDS]);
-const VALUES = new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...DOOR_TYPES, ...SHOWER_SHAPES, ...TABLE_SHAPES, ...TOILET_TYPES, ...BIDET_TYPES]);
+const VALUES = new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...DOOR_TYPES, ...SHOWER_SHAPES, ...TABLE_SHAPES, ...TOILET_TYPES, ...BIDET_TYPES, ...PARTITION_TYPES]);
 let PARAMETERS: Set<string> | undefined;
 
 /**
@@ -269,6 +270,7 @@ In a room, terrace, stair or void, on its walls:
 "window:<n>":{"wall":side,"offset":length,"width":length,"tall"?:true|"ceiling","curtains"?:true}
 "door:<n>", "opening:<n>":{"wall":side,"offset":length,"width":length}
 "<furniture>:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length,"rotate"?:degrees}
+"partition:<n>":{"wall":side,"offset":length,"padding"?:length,"width"|"depth":length,"type"?:"glass|slats","height"?:length}   (in a room)
 Doors, openings, windows and furniture take "clearance"?:length. A door, either way, also takes "type"?:"${choices(MAIN_DOOR_TYPES)}","leaves"?:1|2,"hinge"?:"left|right","slide"?:"start|end",
 "opening"?:"inward|outward","glass"?:true. Some furniture takes more:
 "bed:<n>" ... "nightstands"?:"start|end|both","foot_bench"?:true
@@ -454,6 +456,19 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   and 3D, and what "inner_dimensions" and "area" measure. Furniture on it stands from the edge of its ground, as in a
   room from the walls' inner faces: "padding" from the edge (at the house, the wall's outer face), "offset" from the
   corner where that edge starts.`,
+
+  partitions: `PARTITIONS
+- A partition is a wall that stands inside a room without dividing it: at the end of a wardrobe, between a shower and a
+  toilet, behind a bed. It takes no grid line, and the room stays one room with one area. A wall that closes off
+  a room is on a grid line.
+- It is written in its room and placed as furniture is. Write the length it runs: "depth" when it stands out from its
+  wall, "width" when it runs along it, held off it by "padding". The other is its thickness, unless written: an
+  inner wall's, for "type":"glass" ${GLASS_PARTITION}mm, for "type":"slats" (upright battens) ${SLATS_PARTITION}mm. It reaches the ceiling unless
+  "height" is written, takes no door and carries nothing. In Bedroom, Bath and Living:
+    "partition:1":{"wall":"top","offset":2200,"depth":600},
+    "partition:2":{"wall":"top","offset":900,"padding":1500,"width":2400}
+    "partition":{"wall":"top","offset":1000,"depth":1000,"type":"glass"}
+    "partition":{"wall":"right","offset":1800,"depth":2600,"height":1100}`,
 
   wallCoordinates: `WALL COORDINATES
 - An object in a space stands on one of its walls: "wall":"top", "bottom", "left" or "right" (or "diagonal" for a
@@ -774,6 +789,14 @@ ${roomRules(MAIN_ROOM_TYPES)}
   In a double-height room, write it on both storeys, the upper one in the void.
 - A bearing wall of an upper storey has a wall under it, or a column under each of its ends.`,
 
+  partitions: `PARTITION RULES
+- A partition is as solid as a wall, a glass, slatted or low one too: furniture may touch it, not overlap it, and none
+  stands in a clearance, a landing or a door's swing, or across a door, opening or window. One up to
+  ${LOW_PARTITION}mm high may stand before a window that is not "tall".
+- It leaves a way ${PARTITION_WAY}mm wide or more between the parts of its room. A solid or glass one ${PARTITION_WALL_HEIGHT}mm high or more makes a corner
+  for a corner shower or bath, and a shower has no glass of its own along it.
+- A piece with its back to a partition is written from the same wall, its "padding" to the partition's far face.`,
+
   stairs: `STAIRS
 - A flight needs at least ${STAIR_MIN_WIDTH}mm clear width, so a half-turn stair at least ${STAIR_MIN_WIDTH * 2 / 1000}m wide. Treads (goings) are at least
   ${STAIR_MIN_GOING}mm and risers at most ${STAIR_MAX_RISER}mm.
@@ -947,7 +970,8 @@ plandl.org/spec/checks.txt).`,
 - Kitchen islands: ${jsonTerms(ISLAND_SOURCE)}.
 - Cooktops: ${jsonTerms(COOKTOP_SOURCE)}.
 - Corner baths: ${jsonTerms(BATH_SOURCE)}.
-- Columns: ${jsonTerms(COLUMN_SOURCE)}.`
+- Columns: ${jsonTerms(COLUMN_SOURCE)}.
+- Partitions: ${jsonTerms(PARTITION_SOURCE)}.`
 };
 
 export const PLANDL_GUIDE = `PlanDL ${SPEC_VERSION} guide\n\n${GUIDE_INTRO}\n\n${Object.values(GUIDE).join("\n\n")}\n`;
@@ -1053,11 +1077,11 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [LANGUAGE.version, LANGUAGE.lexical, LANGUAGE.definitions]),
   section("grid", "Grid, rooms and names", "the grid's lines and indices, gridlines, spaces as cells, names and labels",
     [LANGUAGE.gridRooms, LANGUAGE.names]),
-  section("walls", "Walls and wall coordinates", "wall thicknesses, default, bearing lines, columns, a terrace's ground, \"wall\" and \"offset\"",
-    [LANGUAGE.walls, LANGUAGE.wallCoordinates], [GUIDE.columns]),
-  section("doors-windows", "Doors, openings and windows", "hinged, double, sliding and pocket doors, openings, glass doors, windows, curtains; checks",
+  section("walls", "Walls and wall coordinates", "wall thicknesses, bearing lines, columns, partitions, a terrace's ground, \"offset\"",
+    [LANGUAGE.walls, LANGUAGE.partitions, LANGUAGE.wallCoordinates], [GUIDE.columns, GUIDE.partitions]),
+  section("doors-windows", "Doors, openings and windows", "doors of each type, openings, glass doors, windows, curtains",
     [LANGUAGE.doors], [GUIDE.doors]),
-  section("furniture", "Furniture", "each kind's parameters: beds, sofas, tables, islands, showers, kitchens; checks",
+  section("furniture", "Furniture", "each kind's parameters: beds, sofas, tables, islands, showers, kitchens",
     [LANGUAGE.furniture], [GUIDE.furniture]),
   section("room-types", "Room types", "\"type\" and each type's rules: windows, fixtures, least sizes, access",
     [LANGUAGE.roomTypes], [GUIDE.roomTypes]),
@@ -1069,31 +1093,31 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [LANGUAGE.merge]),
   section("diagonal-walls", "Diagonal walls (half)", "rooms cut on the diagonal, and what goes on a diagonal wall",
     [LANGUAGE.half]),
-  section("storeys-stairs", "Storeys and stairs", "storeys, stairs, voids; checks; as an add-on, basements",
+  section("storeys-stairs", "Storeys and stairs", "storeys, stairs, voids; as an add-on, basements",
     [LANGUAGE.storeys], [GUIDE.stairs], ["basements"]),
   section("roofs", "Roofs, covered terraces, outside steps and railings", "roof types, pitch, gables; a terrace's roof, outside steps, railings",
     [], [], ["roofs", "coveredTerraces", "terraceEdges"]),
-  section("carports-garages-saunas-pools", "Garages and saunas", "saunas; as an add-on, garages and cars; checks (carports and pools: sites)",
+  section("carports-garages-saunas-pools", "Garages and saunas", "saunas; as an add-on, garages and cars (carports and pools: sites)",
     [LANGUAGE.saunas], [GUIDE.saunas], ["cars"]),
-  section("fireplaces-chimneys", "Fireplaces, chimneys and vent channels", "fireplaces, stoves, chimneys and vent channels; checks",
+  section("fireplaces-chimneys", "Fireplaces, chimneys and vent channels", "fireplaces, stoves, chimneys and vent channels",
     [], [], ["fireplaces"]),
   section("indoor-plants", "Indoor plants and flowers", "potted plants, planters, flowers on a table",
     [], [], ["indoorPlants"]),
-  section("gardens", "Plots: land, fence, paths, garden", "a plot's fence, gates, paths, plants, furniture; a planted courtyard; checks",
+  section("gardens", "Plots: land, fence, paths, garden", "a plot's fence, gates, paths, plants, furniture; a planted courtyard",
     [], [], ["plots"]),
-  section("sites", "Buildings, carports, pools on a plot", "buildings on a plot, each built to a plan; carports, pools; checks",
+  section("sites", "Buildings, carports, pools on a plot", "buildings on a plot, each built to a plan; carports, pools",
     [], [], ["buildings"]),
-  section("options", "Options", "alternatives a reader picks, in a plan or a plot",
+  section("options", "Options", "alternatives a reader picks",
     [], [], ["options"]),
   section("workflow", "Workflow", "the steps from a brief to a checked plan (in the core)",
     [], [GUIDE.workflow]),
-  section("changes", "Changing a plan", "a JSON Merge Patch of what changes, and what plandl apply reports",
+  section("changes", "Changing a plan", "a JSON Merge Patch of what changes",
     [], [GUIDE.changes]),
   section("commands", "Commands", "every command and option, and how a diagnostic reads",
     [], [GUIDE.commands]),
   section("inference", "Inference", "what plandl infer writes in \"inferred\", and how areas are counted",
     [], [GUIDE.inference]),
-  section("checks", "What check verifies", "every error, warning and advice by its code, but the add-ons' own warnings",
+  section("checks", "What check verifies", "every error, warning and advice by its code, but the add-ons'",
     [], [GUIDE.checks], [], [CHECKS.errors, CHECKS.warnings]),
   section("sources", "Sources", "the standards behind the sizes and rules",
     [], [GUIDE.sources])
@@ -1170,8 +1194,8 @@ export const CORE_EXAMPLE = `{
 export const PLANDL_CORE = `PlanDL ${SPEC_VERSION} core
 
 PlanDL is an LLM-first language for floor plans on a rectangular grid, written as JSON. Read this core first. It ends with an index of
-sections that give the details; those marked add-on are for what a brief may ask beyond the home itself. The main
-specification is plandl spec --main, or plandl.org/spec.txt and guide.txt; the add-ons plandl.org/addons.txt.
+sections with the details; those marked add-on go beyond a home. The main
+specification is plandl.org/spec.txt and guide.txt, the add-ons plandl.org/addons.txt.
 
 SYNTAX
 - A plan is a .plandl.json file, {"version":"${SPEC_VERSION}","plan:House":{...}}, of objects under keys "kind:name"
@@ -1195,6 +1219,7 @@ GRID AND ROOMS
   edge of some space.
 - A name is a bare word (MainBedroom, Bed-2), unique and case-sensitive; "label":"Main bedroom" is drawn instead.
 - An L-shaped room is rectangles joined with "merge" (section merge). A terrace is open ground outside the walls.
+- A partition is a wall inside a room that does not divide it, "depth" long out from its wall or "width" along it.
 
 WALLS AND OFFSETS
 - Inner walls are ${wall("INNER_THICKNESS")}mm, centred on their grid line. Outer walls are ${wall("OUTER_THICKNESS")}mm: ${wall("INNER_THICKNESS") / 2}mm inside the grid line, the
@@ -1212,7 +1237,7 @@ DOORS, OPENINGS AND WINDOWS
   second space's wall when the two share more than one. Every room needs a door or opening, the plan an entrance.
 - A door's "width" is the opening in the wall: its leaf is "width" - ${2 * DOOR_FRAME}mm and sweeps a quarter circle that wide,
   which furniture must keep out of. Entrances are 900-1000mm, room doors 800-900mm. "leaves":2 is a double door;
-  "type":"sliding" slides along the wall beside it, "pocket" into it.
+  "type":"sliding" slides along the wall, "pocket" into it.
 - "window":{"wall":"top","offset":1500,"width":2000} in a room goes in an outer wall (to "outside" or a terrace),
   never between rooms. It is fixed glass: what opens is a door. "glass":true makes a door glass, which serves as a
   window in an outer wall. A door inside a window is set into it. "tall":true takes a window down to the floor,
@@ -1233,7 +1258,7 @@ FURNITURE
 ROOM TYPES
 "type" is optional. plandl check holds a typed room to its type's rules; an untyped room gets only geometric checks.
 ${roomRules(MAIN_ROOM_TYPES)}
-A bathroom or WC needs no window. A typed room should not be entered only through a bathroom, WC, kitchen or
+A typed room should not be entered only through a bathroom, WC, kitchen or
 bedroom, nor a bathroom or WC off a kitchen. A toilet, bidet, shower or bathtub goes in a bathroom or WC, a bed or
 cot in a bedroom.
 

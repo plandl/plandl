@@ -150,6 +150,9 @@ test("a part that does not fit, a second railing on one stretch, and half an off
   assert.match(say({ "steps:1": { wall: "left" }, "steps:2": { wall: "left" } })[0], /^DUPLICATE_STEPS/);
   assert.match(say({ steps: { wall: "bottom", width: 1000 } })[0], /^MISSING_PARAMETER .*"offset"/);
   assert.match(say({ parapet: {} })[0], /"railing":\{"type":"solid"\}/);
+  assert.match(say({ glass: {} })[0], /"railing":\{"type":"glass"\}/);
+  assert.match(say({ half_wall: {} })[0], /"railing":\{"type":"solid"\}/);
+  assert.match(say({ partition: { wall: "left", offset: 0, depth: 900 } })[0], /stands in a room.*"railing":\{"type":"solid"\}/);
   assert.match(say({ railing: { type: "bars" } })[0], /open, solid/);
   const room = house({});
   room["plan:House"]["room:Hall"].railing = {};

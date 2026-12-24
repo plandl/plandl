@@ -74,6 +74,11 @@ function facts(definition: Definition, plan: ResolvedPlan): string[] {
     if (!column) return [];
     return [...(definition.width ? [] : [`WIDTH=${millimetres(column.width)}`]), ...(definition.depth || definition.shape ? [] : [`DEPTH=${millimetres(column.depth)}`])];
   }
+  if (definition.kind === "partition") {
+    const partition = plan.partitions?.find((candidate) => candidate.location.line === definition.location.line);
+    if (!partition) return [];
+    return [...(definition.width ? [] : [`WIDTH=${millimetres(partition.width)}`]), ...(definition.depth ? [] : [`DEPTH=${millimetres(partition.depth)}`])];
+  }
   if (definition.kind === "furniture") {
     // A TREE or BUSH is round: it has no DEPTH to write.
     if (definition.depth || ROUND_PLANTS.includes(definition.furnitureType)) return [];

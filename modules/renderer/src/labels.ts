@@ -127,6 +127,7 @@ export function labelObstacles(plan: ResolvedPlan): LabelObstacle[] {
     // A tree is drawn with its crown.
     ...plan.furniture.filter((item) => item.type !== "MIRROR").flatMap((item) => item.type === "TREE" ? [item.outline ?? item.footprint] : occupiedFloor(item)).map((shape) => obstacle(shape, 1)),
     ...(plan.columns ?? []).map((column) => obstacle(column.outline, 1.5)),
+    ...(plan.partitions ?? []).map((partition) => obstacle(partition.footprint, 1.5)),
     ...allSpaces(plan).flatMap((room) => room.roof?.posts ?? room.carport?.posts ?? []).map((post) => obstacle(post, 1.5)),
     ...plan.openings.filter((opening) => !opening.inferred && !opening.slide).flatMap(openingLeaves).map((leaf) => {
       const at = (along: number, out: number): Point => ({ x: leaf.jamb.x + (leaf.closed.x * along + leaf.open.x * out) * leaf.width, y: leaf.jamb.y + (leaf.closed.y * along + leaf.open.y * out) * leaf.width });

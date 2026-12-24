@@ -1,5 +1,5 @@
-import { cornerFireplace, HEARTH_DEPTH, HEARTH_SIDE, bathGeometry, benchTierLayout, bidetFrame, bidetGeometry, cooktopGlass, cooktopZones, islandStools, sinkBowl, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType, vanityMirror, pottedPlantType, tableFlowers } from "@plandl/core/internal";
-import type { BushType, FurnitureFace, Point, PottedPlantType, ResolvedFurniture, ResolvedPlan, RoomType, TableShape, TreeType } from "@plandl/core/internal";
+import { cornerFireplace, edgeWithoutPartitions, HEARTH_DEPTH, HEARTH_SIDE, bathGeometry, benchTierLayout, bidetFrame, bidetGeometry, cooktopGlass, cooktopZones, islandStools, sinkBowl, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType, vanityMirror, pottedPlantType, tableFlowers } from "@plandl/core/internal";
+import type { BushType, FurnitureFace, Point, PottedPlantType, ResolvedFurniture, ResolvedPartition, ResolvedPlan, RoomType, TableShape, TreeType } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
 
@@ -629,7 +629,7 @@ function shower(width: number, height: number): string {
  * the open entry. QUADRANT has a curved sliding door, PENTAGON a door on the diagonal, CORNER two sliding doors that
  * meet at the outer corner, each front half panel and half door; WALK_IN a fixed screen along the front up to the entry.
  */
-function shapedShower(furniture: ResolvedFurniture): string {
+function shapedShower(furniture: ResolvedFurniture, partitions: readonly ResolvedPartition[]): string {
   const { width, depth } = furniture;
   const { shape, at } = furniture.enclosure!;
   const geometry = showerGeometry(width, depth, shape, at);
@@ -673,8 +673,14 @@ function shapedShower(furniture: ResolvedFurniture): string {
     body.push(drain(width * 0.4, depth * 0.4));
   } else {
     body.push(rect(0, 0, width, depth), line(0, 0, width, depth), line(width, 0, 0, depth));
-    // The fixed screen along the front, from the closed end to the open entry.
-    body.push(line(inset * 0.5, depth - inset * 0.5, width - geometry.entry!, depth - inset * 0.5, glass));
+    // The fixed screen along the front, from the closed end to the open entry, but where a partition is its screen.
+    const [, , end, start] = furniture.footprint as [Point, Point, Point, Point];
+    const [from, to] = geometry.mirrored ? [end, start] : [start, end];
+    const across = (point: Point): number => Math.hypot(point.x - from.x, point.y - from.y);
+    for (const [a, b] of edgeWithoutPartitions(from, to, partitions)) {
+      const [x1, x2] = [Math.max(inset * 0.5, across(a)), Math.min(width - geometry.entry!, across(b))];
+      if (x2 > x1) body.push(line(x1, depth - inset * 0.5, x2, depth - inset * 0.5, glass));
+    }
     body.push(drain(width * 0.5, depth * 0.5));
   }
   return geometry.mirrored ? mirrored(width, body.join("")) : body.join("");
@@ -1100,7 +1106,7 @@ function facing(furniture: ResolvedFurniture, body: string): string {
   return furniture.setInto?.facing === "BACK" ? `<g transform="matrix(-1 0 0 -1 ${format(furniture.width)} ${format(furniture.depth)})">${body}</g>` : body;
 }
 
-function symbol(furniture: ResolvedFurniture, joins: Joins, room: RoomType | undefined): string {
+function symbol(furniture: ResolvedFurniture, joins: Joins, room: RoomType | undefined, partitions: readonly ResolvedPartition[]): string {
   const { width, depth, wing } = furniture;
   switch (furniture.type) {
     case "BED": return [
@@ -1140,7 +1146,7 @@ function symbol(furniture: ResolvedFurniture, joins: Joins, room: RoomType | und
     case "DISHWASHER": return dishwasher(width, depth, joins);
     case "OVEN": return oven(width, depth, furniture.hob !== false, joins);
     case "COOKTOP": return furniture.setInto ? facing(furniture, cooktop(width, depth)) : worktop(width, depth, joins) + cooktop(width, depth);
-    case "SHOWER": return furniture.enclosure ? shapedShower(furniture) : shower(width, depth);
+    case "SHOWER": return furniture.enclosure ? shapedShower(furniture, partitions) : shower(width, depth);
     case "DESK": return furniture.deskType === "VANITY" ? vanityDesk(width, depth) : desk(width, depth);
     case "CAR": return car(width, depth);
     case "ISLAND": return island(furniture);
@@ -1172,10 +1178,10 @@ function transform(furniture: ResolvedFurniture, frame: Frame): string {
 }
 
 /** A piece's symbol. `plan` holds the units beside it, which its worktop runs on into, and its room, whose sinks are basins in a bathroom. */
-export function renderFurniture(furniture: ResolvedFurniture, frame: Frame, plan: Pick<ResolvedPlan, "furniture" | "rooms">): string {
+export function renderFurniture(furniture: ResolvedFurniture, frame: Frame, plan: Pick<ResolvedPlan, "furniture" | "rooms" | "partitions">): string {
   const shaped = furniture.wing?.shape ?? furniture.enclosure?.shape ?? furniture.corner?.shape ?? furniture.shape ?? furniture.fireplace?.type;
   const shape = shaped ? ` data-shape="${shaped}"` : furniture.tall ? ' data-shape="TALL"' : "";
   const type = furniture.plantType ?? furniture.toiletType ?? furniture.bidetType ?? furniture.tableType ?? furniture.deskType;
   const kind = type ? ` data-type="${type}"` : "";
-  return `<g data-furniture="${furniture.type}"${shape}${kind} transform="${transform(furniture, frame)}">${symbol(furniture, counterJoins(furniture, plan.furniture), plan.rooms.find((room) => room.name === furniture.room)?.roomType)}</g>`;
+  return `<g data-furniture="${furniture.type}"${shape}${kind} transform="${transform(furniture, frame)}">${symbol(furniture, counterJoins(furniture, plan.furniture), plan.rooms.find((room) => room.name === furniture.room)?.roomType, plan.partitions ?? [])}</g>`;
 }

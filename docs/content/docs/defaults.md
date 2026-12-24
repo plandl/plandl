@@ -30,6 +30,18 @@ A plan has one `"default"`, beside its `"grid"`. Walls never get thinner from in
 
 In an outer wall and on the open side of a terrace, a column's outer face [lines up with the outer wall's](../language/#columns), whatever its size. Several storeys usually take 300–400mm columns, and steel ones are 100–200mm. A structural engineer sizes the real one.
 
+### Partitions
+
+| Setting | Default | Why |
+|---|---:|---|
+| Solid | `inner_thickness`, 100mm | built as the inner walls are |
+| `"type":"glass"` | 10mm | shower screens are 8–10mm toughened glass, 2000mm high |
+| `"type":"slats"` | 40mm | screens are usually 40×40mm battens, drawn 40mm apart |
+| `height` | to the ceiling | a low one, up to 1200mm, may stand in front of a window that is not `tall` |
+| Way past one | 600mm | one person walks through (Neufert) |
+
+The thickness is the one of `width` and `depth` that a [partition](../language/#partitions) leaves out.
+
 ## Heights
 
 A plan states one height: each `storey`'s floor-to-floor `height`. The [3D view](../3d-view/) and the [sunlight](../sunlight/) use the fixed heights below for everything else. They are not part of the language: nothing in a plan sets them, and `plandl check` uses none of them but the stair's. All are measured up from the storey's finished floor.

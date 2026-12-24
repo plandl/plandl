@@ -638,6 +638,41 @@ A column does not change a room's size or area: `area` and `inner_dimensions` ar
 
 A column may stand on a terrace, where it reaches up to the roof over it, if there is one. On the terrace's open edge it carries that roof [in place of posts](#covered-terraces). With storeys, write it in the `storey` it stands on. One upstairs needs a column, a bearing wall or an outer wall under it on the storey below (`COLUMN_NOT_STACKED`). Through a double-height room, write it on both storeys; the upper one stands in the `void`.
 
+### Partitions
+
+```json
+"room:Bedroom":{
+  "partition":{"wall":"top","offset":900,"padding":1700,"width":2400}
+},
+"room:Bath":{
+  "partition":{"wall":"top","offset":1000,"depth":1000,"type":"glass"}
+},
+"room:Living":{
+  "partition:Low":{"wall":"right","offset":2700,"depth":2700,"height":1100},
+  "partition:Screen":{"wall":"bottom","offset":1800,"depth":1400,"type":"slats"}
+}
+```
+
+A `partition` is a wall that stands inside a room without dividing it: at the end of a wardrobe, between a shower and a toilet, behind a bed. It takes no grid line, and the room stays one room with the area it had. A wall that closes off a room goes on a grid line, as the edge of two rooms.
+
+It is written in its `room`, on one of the room's straight walls, and `offset` and `padding` place it as they place [furniture](#furniture). Write the length it runs:
+
+- `depth` when it stands out from its wall, or
+- `width` when it runs along its wall, with `padding` to hold it off.
+
+The other one is its thickness. Leave it out for the default: the plan's `inner_thickness` for a solid partition, 10 mm for `"type":"glass"` and 40 mm for `"type":"slats"`, a row of upright battens. `plandl infer` writes the thickness it used. A partition reaches the ceiling unless `height` says how high it is. It has no doors in it and carries nothing, so it never replaces a bearing wall or a column.
+
+`plandl check` treats a partition as a wall, whatever it is made of:
+
+- Furniture may touch it, not overlap it (`FURNITURE_OVERLAP`). To put a piece's back to it, write the piece from the same wall with `padding` to the partition's far face.
+- It may not stand in the floor that a piece, a door or an opening needs, or where a door swings (`CLEARANCE_BLOCKED`), nor where a sliding leaf runs (`SLIDING_DOOR_BLOCKED`) or curtains hang (`CURTAINS_BLOCKED`). What stands behind it is not in the clearance before it.
+- It may not stand in front of a window, unless it is at most 1200 mm high and the window is not `tall`.
+- It leaves a way at least 600 mm wide between the parts of its room (`PARTITION_DIVIDES_ROOM`).
+- A wardrobe near one runs right to it (`WARDROBE_WALL_GAP`), and a cooktop's worktop ends at it.
+- A solid or glass one at least 2000 mm high makes a corner for a [corner shower or bath](#corner-baths). A shower draws no glass of its own along such a partition.
+
+A room's daylight does not count partitions. The [partitions example](../../examples/partitions/) has one of each kind.
+
 ### Fireplaces, chimneys, and vent channels
 
 ```json
