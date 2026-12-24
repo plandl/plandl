@@ -136,3 +136,70 @@ test("a garden or terrace on the ground storey over a basement has no balcony's 
   assert.ok(scene.solids.some((solid) => solid.material === "terrace"));
   assert.deepEqual(guards(scene).map(({ id }) => id), []);
 });
+
+const garage = new URL("../../../examples/basement-garage.plandl.json", import.meta.url);
+
+test("a basement garage's ramp slopes from its floor to the land, in a cutting with walls and a drain", () => {
+  const alone = sceneOf(buildingOf(garage));
+  const plot = buildScene(resolveAny(readFileSync(garage, "utf8")).plan);
+  for (const [scene, land] of [[alone, alone.ground], [plot, 0]]) {
+    const ramp = scene.solids.find((solid) => solid.slope);
+    assert.equal(ramp.slope.heights[0][1], -2700);
+    assert.equal(ramp.slope.heights.at(-1)[1], land);
+    const parts = scene.solids.filter((solid) => solid.id.startsWith(`${ramp.id}:`)).map((solid) => solid.id.slice(ramp.id.length + 1));
+    assert.deepEqual(parts.sort(), ["drain", "guard:0", "guard:1", "wall:0", "wall:1"]);
+    // The land is dug away over it: the lawn on a plot, the ground round a house alone.
+    const middle = { x: ramp.slope.from.x + ramp.slope.out.x * 8000, y: ramp.slope.from.y + ramp.slope.out.y * 8000 };
+    const within = (ring) => {
+      const xs = ring.map((point) => point.x);
+      const ys = ring.map((point) => point.y);
+      return middle.x > Math.min(...xs) && middle.x < Math.max(...xs) && middle.y > Math.min(...ys) && middle.y < Math.max(...ys);
+    };
+    assert.ok(scene.groundHoles.some(within));
+  }
+});
+
+test("the ramp is walked down from the gate into the garage, and back up", () => {
+  const scene = buildScene(resolveAny(readFileSync(garage, "utf8")).plan);
+  const world = new WalkWorld(scene);
+  const { from } = scene.solids.find((solid) => solid.slope).slope;
+  let walker = { x: 800, y: from.y, z: 0, heading: 0, pitch: 0 };
+  for (let step = 0; step < 160; step += 1) walker = world.move(walker, 50, 0);
+  // Halfway down, on the slope.
+  assert.ok(walker.z < -500 && walker.z > -2000);
+  for (let step = 0; step < 300; step += 1) walker = world.move(walker, 50, 0);
+  assert.equal(walker.z, -2700);
+  assert.ok(walker.x > from.x + 350);
+  for (let step = 0; step < 370; step += 1) walker = world.move(walker, -50, 0);
+  assert.equal(walker.z, 0);
+  // The railing keeps a walker on the lawn from falling in.
+  let beside = { x: 16000, y: from.y - 3000, z: 0, heading: 0, pitch: 0 };
+  for (let step = 0; step < 100; step += 1) beside = world.move(beside, 0, 50);
+  assert.equal(beside.z, 0);
+});
+
+test("a garage in the part of a basement past the house has its ramp dug beside the ground over it", () => {
+  const plan = JSON.parse(source);
+  const house = plan["plan:House"];
+  const below = house["storey:Basement"];
+  house.grid.lines_x.push(15200);
+  for (const room of ["Hobby", "Utility"]) delete below[`room:${room}`].window;
+  below["room:Garage"] = { type: "garage", x: [4, 5], y: [0, 3] };
+  below["door:Hobby-Garage"] = { between: ["Hobby", "Garage"], width: 800 };
+  below["door:outside-Garage"] = { between: ["outside", "Garage"], side: "bottom", width: 2500, at: "center", type: "sectional" };
+  const scene = sceneOf(JSON.stringify(plan));
+  assert.ok(scene.solids.some((solid) => solid.id.startsWith("ground:over:")));
+  const ramp = scene.solids.find((solid) => solid.slope);
+  const banks = scene.solids.filter((solid) => solid.id.startsWith("ground:bank:"));
+  assert.ok(banks.length > 0);
+  // The bank stops at the ramp's wall of the house: none of it lies over the ramp, all the way up.
+  const { from, out } = ramp.slope;
+  for (let d = 50; d < 14000; d += 250) assert.ok(!banks.some((bank) => within({ x: from.x + out.x * d, y: from.y + out.y * d }, bank.footprint)), `${d}`);
+  // On a plot, level with the house's floor, there is no bank.
+  plan["plot:Land"] = { points: [[0, 0], [30000, 0], [30000, 40000], [0, 40000]], beyond: "neighbour", "building:House": { plan: "House", at: [4000, 24000] } };
+  const { plan: resolved } = resolveAny(JSON.stringify(plan));
+  assert.deepEqual(resolved.diagnostics.filter(({ severity }) => severity === "error"), []);
+  const land = buildScene(resolved);
+  assert.ok(land.solids.some((solid) => solid.id.includes("ground:over:")));
+  assert.ok(!land.solids.some((solid) => solid.id.includes("ground:bank:")));
+});

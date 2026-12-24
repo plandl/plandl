@@ -1,4 +1,5 @@
 import type { Point } from "@plandl/core/internal";
+import { rampHeight } from "@plandl/core/internal";
 import type { Entrance, Scene3D, Solid } from "./scene.js";
 
 // Walking through a Scene3D: a person as an upright cylinder who stands on whatever solid is under their feet, steps
@@ -151,6 +152,8 @@ export class WalkWorld {
   walking: Walking = "solid";
   /** What stands in the way whatever the doors do. */
   private readonly fixed: Block[];
+  /** The ramps, walked on at the height of their slope and never in the way. */
+  private readonly slopes: Block[];
   /** The leaves of the doors that open and shut, which stand in the way while they are shut. */
   private readonly leaves = new Map<Solid, Block>();
   /** Everything in the way: the fixed blocks and the shut leaves. */
@@ -166,7 +169,8 @@ export class WalkWorld {
     // Glass and guards are see-through but solid; a gate is walked through, shut as it is; a pool's water is walked
     // round, never on. A pitched roof is out of reach over the top ceiling, and its box is no shape to stand on;
     // a stair's step is one. A doormat is stepped on as the floor is.
-    this.fixed = scene.solids.filter((solid) => !isLeaf(solid) && solid.kind !== "mat" && (!solid.surfaces || solid.kind === "stair")).map(blockOf);
+    this.slopes = scene.solids.filter((solid) => solid.slope).map(blockOf);
+    this.fixed = scene.solids.filter((solid) => !isLeaf(solid) && solid.kind !== "mat" && !solid.slope && (!solid.surfaces || solid.kind === "stair")).map(blockOf);
     const feet = new Map<string, number>();
     const stairOf = (solid: Solid): string => `${solid.storey}:${solid.id.slice(0, solid.id.lastIndexOf(":"))}`;
     for (const solid of this.steps()) feet.set(stairOf(solid), Math.min(solid.bottom, feet.get(stairOf(solid)) ?? Infinity));
@@ -232,7 +236,16 @@ export class WalkWorld {
       if (x < block.minX || x > block.maxX || y < block.minY || y > block.maxY) continue;
       if (inside(solid.footprint, x, y)) floor = solid.top;
     }
-    return floor;
+    const slope = this.slopeAt(x, y);
+    return slope !== undefined && slope <= z + STEP_UP && slope > floor ? slope : floor;
+  }
+
+  /** The height of a ramp's surface at a point; undefined off the ramps. */
+  private slopeAt(x: number, y: number): number | undefined {
+    const block = this.slopes.find(({ solid, minX, maxX, minY, maxY }) => x >= minX && x <= maxX && y >= minY && y <= maxY && inside(solid.footprint, x, y));
+    if (!block) return undefined;
+    const { from, out, heights } = block.solid.slope!;
+    return rampHeight(heights, (x - from.x) * out.x + (y - from.y) * out.y);
   }
 
   /**
@@ -476,6 +489,8 @@ export class WalkWorld {
       if (solid.material === "water" || solid.material === "glass" || solid.material === "railing") continue;
       if ((top === undefined || solid.top > top) && inside(solid.footprint, x, y)) top = solid.top;
     }
+    // A ramp down to a basement is stood on from the ground storey too, as it is seen from there.
+    if (top === undefined && (storey === this.groundStorey || storey === this.groundStorey - 1)) top = this.slopeAt(x, y);
     // A stair's step: one going up from this storey stands on its floor; one coming up from the storey below shows in
     // the stairwell, where this storey has no floor.
     const step = (from: number): Solid | undefined => this.steps().find((solid) => solid.storey === from && inside(solid.footprint, x, y));

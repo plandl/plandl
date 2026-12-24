@@ -6,7 +6,7 @@ import { build } from "esbuild";
 import { browserBundle, viewerCss } from "./build-viewer.mjs";
 import { checkImageReferences, resetImages, writeBlogImages, writeExampleImage } from "./og-images.mjs";
 import { FURNITURE_TYPES, PLANDL_ADDONS, PLANDL_CHECKS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_MAIN, PLANDL_SPEC, SPEC_SECTIONS, resolvePlan } from "@plandl/core/internal";
-import { applyPatch, highlightGrammar, parsePlan, placementOptions } from "@plandl/core/internal";
+import { applyPatch, formatPlan, highlightGrammar, parsePlan, placementOptions } from "@plandl/core/internal";
 import { renderSvg } from "@plandl/svg";
 import { checkList, patchBetween, planTree } from "./plan-tree.mjs";
 import { asReadDirectory, asWrittenDirectory, editorUrl, examples, placedPlanPaths, planBytes, planId, readStoredIds, sitePlans, stepsDirectory } from "./plandl-com.mjs";
@@ -90,6 +90,19 @@ for (const example of examples) {
   writeFileSync(`${output}/patch.tree.html`, planTree(JSON.parse(patch), { open: Infinity, label: "Patch" }));
   writeFileSync(`${output}/after.diff`, changedLines(before, applied.source));
   writeFileSync(`${output}/after.changes`, `${applied.changes.map(({ change, pointer, fields }) => `${change.padEnd(7)} ${pointer}${fields ? `: ${fields.join(", ")}` : ""}`).join("\n")}\n`);
+}
+
+// The basement garage's page (docs/content/examples/basement-garage.md) shows the plot, whose drawing has the ground floor
+// alone, and then the house of the same file by itself, with its basement, as basement-garage/house.
+{
+  const output = `${outputDirectory}/basement-garage`;
+  mkdirSync(output, { recursive: true });
+  const { version, "plan:House": house } = JSON.parse(readFileSync("examples/basement-garage.plandl.json", "utf8"));
+  const alone = `${output}/house.plandl.json`;
+  writeFileSync(alone, formatPlan({ version, "plan:House": house }));
+  checkAndCompile(alone, `${output}/house.svg`);
+  writePlanFiles(alone, `${output}/house`);
+  writeViewSvg(alone, `${output}/house`);
 }
 
 // A plot's buildings may take their plans by hash. The viewer cannot look for them, so the texts of the plans an example places go in

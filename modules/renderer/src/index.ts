@@ -1,5 +1,5 @@
-import { allSpaces, railingOutlines, area as polygonArea, glassSpans, lineLabel, offsetRingsWithSources, openEdges, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairFloor, stairReaches, storeyPlan, WALL_HUNG, wallInStair, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
-import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedPlotEdge, ResolvedRoom, ResolvedShaft, ResolvedWall, Units } from "@plandl/core/internal";
+import { allSpaces, railingOutlines, area as polygonArea, glassSpans, lineLabel, offsetRingsWithSources, openEdges, rampGround, terraceRoofs, DOOR_LEAF_THICKNESS, FENCE_POST_SPACING, formatArea, formatLength, doorFrame, lengthValue, doorLeafWidth, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, isDiagonal, leftAtEnd, openingHostWalls, openingInward, openingLeaves, POCKET_MIN_WALL, SLIDING_DOOR_REACH, slidingLeaves, spaceOutline, stairDrawing, stairFloor, stairReaches, storeyPlan, WALL_HUNG, wallInStair, wallPoints, wellWalls, groundStorey } from "@plandl/core/internal";
+import type { Diagnostic, Point, ResolvedFurniture, ResolvedOpening, ResolvedPlacement, ResolvedPlan, ResolvedPlot, ResolvedPlotEdge, ResolvedRamp, ResolvedRoom, ResolvedShaft, ResolvedWall, Units } from "@plandl/core/internal";
 import { project } from "./frame.js";
 import { AREA_SIZE, DIMENSION_SIZE, labelBox, labelObstacles, NAME_SIZE, placeLabel, textWidth } from "./labels.js";
 import type { Frame } from "./frame.js";
@@ -10,6 +10,8 @@ import type { LabelBox } from "./issues.js";
 /** A window well: its pit, the gravel at its foot, and its low concrete retaining walls. */
 const WELL_FILL = "#e2e8f0";
 const WELL_WALL_FILL = "#718096";
+/** The ramp down to a basement garage: its paving. */
+const RAMP_FILL = "#edf2f7";
 
 function format(value: number): string {
   return Number(value.toFixed(2)).toString();
@@ -645,6 +647,35 @@ function stairSymbol(plan: ResolvedPlan, stair: ResolvedRoom, inset: number, fra
   return output.join("");
 }
 
+/**
+ * The ramp down to a garage in a basement: its paving between its retaining walls, a line across it where its slope
+ * changes, the drain in front of the garage door, and an arrow along it as a stair has: UP from the door on the
+ * basement's plan, DN to it on the ground storey's and the plot's.
+ */
+function rampSymbol(ramp: ResolvedRamp, up: boolean, frame: Frame, labelSize: number): string {
+  const { foot, out, width, length, profile } = ramp;
+  const at = (distance: number, aside: number): Point => ({ x: foot.x + out.x * distance - out.y * aside, y: foot.y + out.y * distance + out.x * aside });
+  const half = width / 2;
+  const output = ['<g class="plandl-ramp">', polygon(ramp.outline, frame, `fill="${RAMP_FILL}" stroke="none"`)];
+  for (const wall of ramp.walls) output.push(polygon(wall, frame, `fill="${WELL_WALL_FILL}" stroke="none"`));
+  for (const [distance] of profile.slice(1, -1)) output.push(line(at(distance, -half), at(distance, half), frame, 'stroke="#a0aec0" stroke-width="14" stroke-dasharray="120 70"'));
+  output.push(line(at(length, -half), at(length, half), frame, 'stroke="#4a5568" stroke-width="18"'));
+  output.push(polygon([at(150, -half), at(150, half), at(300, half), at(300, -half)], frame, 'fill="#cbd5e0" stroke="#4a5568" stroke-width="12"'));
+  // From just past the drain to just short of the top, or back down.
+  const line2 = up ? [at(900, 0), at(length - 400, 0)] : [at(length - 400, 0), at(900, 0)];
+  const sign = up ? 1 : -1;
+  const tip = up ? length - 400 : 900;
+  const head = 420;
+  const arrow = 'stroke="#2d3748" stroke-width="22" fill="none" stroke-linecap="round" stroke-linejoin="round"';
+  output.push(`<polyline points="${pointsAttribute(line2, frame)}" ${arrow}/>`);
+  output.push(`<polyline points="${pointsAttribute([at(tip - sign * head, head * 0.6), at(tip, 0), at(tip - sign * head, -head * 0.6)], frame)}" ${arrow}/>`);
+  const origin = project(line2[0]!, frame);
+  output.push(`<circle cx="${format(origin.x)}" cy="${format(origin.y)}" r="55" fill="#2d3748"/>`);
+  output.push(text(at(up ? 900 + labelSize * 2 : length - 400 - labelSize * 2, half * 0.5), frame, up ? "UP" : "DN", labelSize, 600, labelSize * 0.35));
+  output.push("</g>");
+  return output.join("");
+}
+
 /** What rooms take under a stair, out to the far faces of the walls round it. */
 function takenBoxes(stair: ResolvedRoom, inset: number): Bounds[] {
   return (stair.under ?? []).map(({ bounds: { minX, maxX, minY, maxY } }) => ({ minX: minX - inset, maxX: maxX + inset, minY: minY - inset, maxY: maxY + inset }));
@@ -1082,6 +1113,7 @@ function planPoints(plan: ResolvedPlan, joins: Point[][]): Point[] {
     ...plan.furniture.flatMap((furniture) => furniture.footprint),
     ...plan.openings.flatMap(openingGap),
     ...plan.openings.flatMap((opening) => [...opening.well?.outline ?? [], ...wellWalls(opening).flat()]),
+    ...(plan.ramps ?? []).flatMap(rampGround),
     ...plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead).flatMap((opening) => {
       if (opening.slide) {
         const door = slidingDoorDrawing(opening);
@@ -1292,6 +1324,7 @@ function drawPart(
     }
     output.push("</g>");
   }
+  for (const ramp of plan.ramps ?? []) output.push(rampSymbol(ramp, plan.storeys?.[0]?.name === ramp.storey, frame, fullArea));
   for (const wall of plan.walls) {
     // A terrace's edges are drawn from its ground below, where they lie; a wall of the building over them.
     if (wall.type === "TERRACE" && spaces.some((room) => room.outline && wall.rooms.includes(room.name))) continue;

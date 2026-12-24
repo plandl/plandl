@@ -440,13 +440,35 @@ A basement is a storey below the ground. Mark it `"basement":true` and write it 
 }
 ```
 
-A basement has no terrace and no door or opening to `outside` (`BASEMENT_OUTDOORS`). It may be smaller than the storey above, or reach past it, out under the open ground: the [shelter example](../../examples/shelter/) has three wide basements under a small stair cabin. The ground storey is what an ordinary plan's first storey is: it stands on the ground, needs nothing under its rooms, and holds the entrances.
+A basement has no terrace and no door or opening to `outside` (`BASEMENT_OUTDOORS`) but the garage door of [a garage](#a-garage-in-the-basement). It may be smaller than the storey above, or reach past it, out under the open ground: the [shelter example](../../examples/shelter/) has three wide basements under a small stair cabin. The ground storey is what an ordinary plan's first storey is: it stands on the ground, needs nothing under its rooms, and holds the entrances.
 
 Only the storey just below the ground storey has windows; a window on a storey deeper down is an error (`BASEMENT_WINDOW_TOO_DEEP`), since no well reaches that far. A `window` in an outer wall of that storey looks out into a window well: a pit dug out of the ground in front of it, open to the sky, with retaining walls round it. A well is 1 m deep out from the wall's outer face and 200 mm wider than the window on each side, and its floor is at the window's sill, which is 1100 mm up in a basement, low enough for the window to be a way out in a fire. A window with `"tall":true` has a well that goes down to the floor. So a 2.7 m basement, whose ceiling is at the ground, has wells 2.7 − 0.25 − 1.1 = 1.35 m deep. Nothing is written for a well: it comes with the window.
 
 `plandl check` keeps the wells in the open: a well under a room or stair of the storey above is an error (`BASEMENT_WINDOW_UNDER_HOUSE`); one deeper than 2 m (`WINDOW_WELL_TOO_DEEP`), or one that runs into a terrace of the ground storey or another well (`WINDOW_WELL_BLOCKED`) is a warning. A living room, kitchen, dining room, bedroom or office in a basement needs a window like any other (`NO_WINDOW`). On a storey deeper down, where it cannot have one, it needs a [vent](#fireplaces-chimneys-and-vent-channels) in one of its walls instead: its own, or one that rises past it from a storey below. A vent in the wall between two rooms serves both. A basement no stair reaches is `STOREY_NOT_REACHED`.
 
 The basement's drawing shows each well as an outline outside its wall. In 3D the ground covers the basement and is dug away over each well. Where the basement reaches past the house, the ground over it is level with the ground storey's floor and falls away in a bank at its edge. Cut the house away at the ground storey to look down into the basement, or walk down its stair. The sun lights it only through its windows. The [basement example](../../examples/basement/) is a bungalow over a basement with a guest room, a hobby room, a store and a utility room. Its sizes are listed under [Defaults](../defaults/#basements).
+
+### A garage in the basement
+
+A [garage](#garages-and-garage-doors) may be in the basement just below the ground storey. Write it like any other, with a garage door to `outside`:
+
+```json
+"room:Garage":{"type":"garage","x":[0,1],"y":[0,1]},
+"door:outside-Garage":{"between":["outside","Garage"],"side":"bottom","width":2500,"at":"center","type":"sectional"}
+```
+
+The door comes with the driveway down to it, as a window comes with its well: nothing is written for the ramp. It runs straight out from the door, open to the sky, between retaining walls 200 mm thick. It climbs at 20%, eased to 10% over 2 m at its foot and at its top, so a car does not scrape, and the last metre before the door is level, with a drain across it. So a ramp is five times the storey's height and 3 m long, 16.5 m for a basement of 2.7 m, and 3 m wide between its walls, or 600 mm wider than the door when that is more. The basement is at least 2.35 m high, to fit a 2.1 m door under the floor above, and its ramp is then 14.75 m long.
+
+A ramp is a deep cutting, so nothing may stand over it or in it. `check` rejects one that runs under a room, stair or terrace of the ground storey, into a window well, into another ramp, or across the step of a door above it (`BASEMENT_RAMP`). Put the garage door on another side of the garage, or further along its wall.
+
+On a [plot](#plot-specs) the ramp belongs to its building. It stays on the plot (`BUILDING_OUTSIDE_PLOT`) and clear of the other buildings (`BUILDING_OVERLAP`), the trees (`BUILDING_ON_TREE`) and the garden furniture (`ON_BUILDING`), and paths go round it. A `path` 3 m wide or more to the building is its drive, and ends at the top of the ramp; a narrower one leads to the front door. `check` warns when no drive leads to the ramp (`PLOT_NO_DRIVEWAY`), when the drive's gate is not on a road (`DRIVE_NOT_FROM_ROAD`), and when only the drive reaches the building (`BUILDING_NO_PATH`):
+
+```json
+"path:1":{"from":"Drive","to":"House","width":3000},
+"path:2":{"from":"Walk","to":"House"}
+```
+
+The basement's drawing shows the ramp with an arrow up, and the ground storey's and the plot's with an arrow down. In 3D the ground is dug away along it, a railing guards it where it is deep, and you can walk down it. A ramp is always straight. The [example](../../examples/basement-garage/) is a house on a plot with its garage in the basement.
 
 ## Roofs
 
@@ -1217,7 +1239,7 @@ A `path` is a paved path or drive from a gate or building to another, named in `
 - `PLOT_NO_GATE`: a fence with no gate. The warning gives the `gate` and the `path` to add.
 - `PLOT_NO_STREET_GATE`: no gate on an edge with a road or footpath beyond it, where the plot has one.
 - `BUILDING_NO_PATH`: no path leads to a building, carport or pool from a gate, directly or through other buildings.
-- `PLOT_NO_DRIVEWAY`: no path at least 3 m wide leads to a carport from a gate as wide. `DRIVE_NOT_FROM_ROAD`: the drive's gate opens onto no road.
+- `PLOT_NO_DRIVEWAY`: no path at least 3 m wide leads to a carport, or to the ramp of a [garage in a basement](#a-garage-in-the-basement), from a gate as wide. `DRIVE_NOT_FROM_ROAD`: the drive's gate opens onto no road.
 - `PATH_TOO_NARROW`: a path less than 900 mm across.
 - `PATH_BLOCKED`: a plant or a piece of furniture stands on a path.
 

@@ -40,6 +40,8 @@ import {
   groundCuts,
   groundHoles,
   groundOver,
+  groundPits,
+  RAMP_WALL,
   wellWalls,
   TREE_FORMS,
   TREE_TRUNK,
@@ -273,6 +275,11 @@ export interface Solid {
    * garage door's panel.
    */
   grip?: { footprint: Point[]; bottom: number; top: number };
+  /**
+   * A ramp's surface, which is walked on in place of the block's flat top: from its foot at `from`, out along the unit
+   * vector `out`, the height at each distance, mm, straight from each to the next.
+   */
+  slope?: { from: Point; out: Point; heights: Array<[number, number]> };
   /** What the viewer draws in place of the block, as triangles: a pitched roof, or a column's head cut to one. The block stays its extent. */
   surfaces?: Surface[];
   /**
@@ -410,7 +417,7 @@ export interface Scene3D {
    * after the basements. Omitted when it is the first storey, as in a plan without basements.
    */
   groundStorey?: number;
-  /** Where the ground is dug away, over the basement and its window wells: rings, plan millimetres. Omitted when none. */
+  /** Where the ground is dug away, over the basement, its window wells and its ramps: rings, plan millimetres. Omitted when none. */
   groundHoles?: Point[][];
   /**
    * How far down the ground is taken away when the model is cut to a basement deeper than the one just below the ground
@@ -440,6 +447,9 @@ const OVER_PAST = 20;
 const OVER_DROP = 3;
 const OVER_WALLS = 60;
 const OVER_BANK = 1500;
+/** The guard along a basement ramp's walls, where the ground is higher than this over the ramp, and how thick it is, mm. */
+const RAMP_GUARD_FROM = 600;
+const RAMP_GUARD = 40;
 
 /**
  * A chimney's or vent channel's stack over the roof: its concrete cap, how far the cap stands out past the brick and
@@ -1695,6 +1705,11 @@ function gardenTreeLights(cx: number, cy: number, radius: number, ground: number
 }
 
 export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scene3D {
+  return sceneOn(plan, options, GROUND_LEVEL);
+}
+
+/** The model of a plan whose land lies at `land`: round a house alone the open ground, on a plot the lawn, level with its floor. */
+function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene3D {
   if (plan.diagnostics.some((diagnostic) => diagnostic.severity === "error")) throw new Error("Cannot build a 3D model of a plan with errors.");
   if (!plan.grid) throw new Error("Cannot build a 3D model of a plan without a grid.");
   const storeys = storeysOf(plan);
@@ -1851,8 +1866,9 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     id: `ground:over:${index}`, kind: "slab", material: "lawn", under: liningOf(space.roomType) ?? "ceiling", storey: groundIndex,
     footprint: outline, bottom: GROUND_LEVEL - OVER_DROP, top: -OVER_DROP
   }));
-  groundBank(plan, OVER_PAST, OVER_BANK).forEach((footprint, index) => {
-    const corners = footprint.map((point, k) => [point.x, point.y, k < 2 ? -OVER_DROP : GROUND_LEVEL] as const);
+  // On a plot the land is level with the house's floor, so there is no bank.
+  if (land < -OVER_DROP) groundBank(plan, OVER_PAST, OVER_BANK).forEach((footprint, index) => {
+    const corners = footprint.map((point, k) => [point.x, point.y, k < 2 ? -OVER_DROP : land] as const);
     const triangles = [corners[0]!, corners[3]!, corners[1]!, corners[1]!, corners[3]!, corners[2]!];
     add({
       id: `ground:bank:${index}`, kind: "slab", material: "lawn", storey: groundIndex, footprint: [...footprint].reverse(), bottom: GROUND_LEVEL, top: -OVER_DROP,
@@ -2416,19 +2432,46 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
   });
 
   // A window well outside each basement window: a pit floored at its sill, held by concrete walls up to a curb just above
-  // the ground; the ground is dug away over it (groundHoles). The plot's land goes round it.
-  const wellPits: Point[][] = [];
+  // the land; the ground is dug away over it (groundHoles). The plot's land goes round it.
   storeys.forEach((storey, index) => {
     for (const opening of storey.part.openings) {
       const well = opening.well;
       if (!well) continue;
       const line = `@${opening.location.line}`;
-      const walls = wellWalls(opening);
       add({ id: `well${line}`, kind: "slab", material: "concrete", storey: index, footprint: well.outline, bottom: well.floor - WELL_FLOOR, top: well.floor });
-      walls.forEach((footprint, n) => add({ id: `well${line}:wall:${n}`, kind: "wall", material: "concrete", storey: index, footprint, bottom: well.floor - WELL_FLOOR, top: GROUND_LEVEL + WELL_CURB }));
-      wellPits.push(well.outline, ...walls);
+      wellWalls(opening).forEach((footprint, n) => add({ id: `well${line}:wall:${n}`, kind: "wall", material: "concrete", storey: index, footprint, bottom: well.floor - WELL_FLOOR, top: land + WELL_CURB }));
     }
   });
+
+  // The ramp down to a garage in a basement: its sloping surface from the garage's floor up to the land, the drain in
+  // front of the garage door, and the retaining walls along it, with a guard on them where it is a fall. It climbs to
+  // the ground storey's floor, where a plot's land is; round a house alone the ground is lower, so there it is flatter.
+  for (const ramp of plan.ramps ?? []) {
+    const index = storeys.findIndex((storey) => storey.name === ramp.storey);
+    const low = storeys[index]!.elevation;
+    const heights = ramp.profile.map(([distance, height]): [number, number] => [distance, round(low + (height * (land - low)) / ramp.rise)]);
+    const id = `ramp@${ramp.door}`;
+    const at = (distance: number, aside: number): Point => ({ x: ramp.foot.x + ramp.out.x * distance - ramp.out.y * aside, y: ramp.foot.y + ramp.out.y * distance + ramp.out.x * aside });
+    const box = (from: number, to: number, a: number, b: number): Point[] => anticlockwise([at(from, a), at(to, a), at(to, b), at(from, b)]);
+    const half = ramp.width / 2;
+    // Each triangle anticlockwise from above: `aside` runs to the left of the way out.
+    const positions = heights.slice(1).flatMap(([d1, z1], k) => {
+      const [d0, z0] = heights[k]!;
+      const corners = [[d0, -half, z0], [d1, -half, z1], [d1, half, z1], [d0, half, z0]].map(([distance, aside, z]) => [at(distance!, aside!).x, at(distance!, aside!).y, z!]);
+      return [0, 1, 2, 0, 2, 3].flatMap((corner) => corners[corner]!);
+    });
+    add({
+      id, kind: "slab", material: "concrete", storey: index, footprint: ramp.outline, bottom: low - WELL_FLOOR, top: land,
+      surfaces: [{ material: "concrete", positions }], slope: { from: ramp.foot, out: ramp.out, heights }
+    });
+    add({ id: `${id}:drain`, kind: "slab", material: "metal", storey: index, footprint: box(150, 300, -half, half), bottom: low - WELL_FLOOR, top: low + 3 });
+    const guarded = ramp.length - (ramp.rise * RAMP_GUARD_FROM) / ((land - low) * ramp.slope);
+    ramp.walls.forEach((footprint, n) => {
+      const middle = (n === 0 ? -1 : 1) * (half + RAMP_WALL / 2);
+      add({ id: `${id}:wall:${n}`, kind: "wall", material: "concrete", storey: index, footprint, bottom: low - WELL_FLOOR, top: land + WELL_CURB });
+      add({ id: `${id}:guard:${n}`, kind: "railing", material: "railing", storey: index, footprint: box(0, guarded, middle - RAMP_GUARD / 2, middle + RAMP_GUARD / 2), bottom: land + WELL_CURB, top: land + WELL_CURB + RAILING_HEIGHT });
+    });
+  }
 
   // A plot spec's land: lawn inside the fence, with the paths and the paving round the sockets laid in it, and a bare
   // pad where a socket has nothing plugged in; past each edge what lies there (a road, a field, a forest, a neighbour's
@@ -2445,14 +2488,16 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
     function clipToPlot(piece: Point[]): Point[][] {
       return convexPieces(plot!.points).map((part) => clipConvex(piece, part)).filter((part) => part.length >= 3);
     }
+    // The wells and ramps dug outside the buildings' basements.
+    const dug = (plan.plans ?? []).flatMap(({ plan: child, offset }) => groundPits(child).map((pit) => pit.map((point) => ({ x: point.x + offset.x, y: point.y + offset.y }))));
     let lawn = convexPieces(plot.points);
-    for (const hole of [...taken, ...paved]) lawn = lawn.flatMap((polygon) => subtractConvex(polygon, hole));
+    for (const hole of [...taken, ...dug, ...paved]) lawn = lawn.flatMap((polygon) => subtractConvex(polygon, hole));
     lawn.forEach((rect, n) => add({ id: `plot:${plot.name}:${n}`, kind: "slab", material: "lawn", storey: groundIndex, footprint: tidy(rect), bottom: -SLAB_THICKNESS, top: 0 }));
     // Paving overlaps where paths cross and turn: each piece less the ones laid before it.
     const laid: Point[][] = [];
     paved.forEach((piece, n) => {
       let open = [piece];
-      for (const earlier of [...laid, ...taken]) open = open.flatMap((polygon) => subtractConvex(polygon, earlier));
+      for (const earlier of [...laid, ...taken, ...dug]) open = open.flatMap((polygon) => subtractConvex(polygon, earlier));
       laid.push(piece);
       open.forEach((part, k) => add({ id: `path:${plot.name}:${n}:${k}`, kind: "slab", material: "terrace", storey: groundIndex, footprint: tidy(part), bottom: -SLAB_THICKNESS, top: 0 }));
     });
@@ -2571,7 +2616,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
   if (mat) solids.push(mat);
   const siteHoles: Point[][] = [];
   for (const placement of plan.plans ?? []) {
-    const child = buildScene(placement.plan, options);
+    const child = sceneOn(placement.plan, options, plot ? 0 : GROUND_LEVEL);
     const { offset } = placement;
     // A placed plan's basements go below the site's first storey: its storeys count from its ground storey.
     const shift = child.groundStorey ?? 0;
@@ -2588,6 +2633,7 @@ export function buildScene(plan: ResolvedPlan, options: SceneOptions = {}): Scen
         ...(solid.hinge ? { hinge: { ...solid.hinge, pivot: move([solid.hinge.pivot])[0]! } } : {}),
         ...(solid.grip ? { grip: { ...solid.grip, footprint: move(solid.grip.footprint) } } : {}),
         ...(solid.fire ? { fire: { flames: solid.fire.flames.map((part) => ({ ...part, footprint: move(part.footprint) })), light: { ...solid.fire.light, x: solid.fire.light.x + offset.x, y: solid.fire.light.y + offset.y } } } : {}),
+        ...(solid.slope ? { slope: { ...solid.slope, from: move([solid.slope.from])[0]! } } : {}),
         ...(solid.surfaces ? { surfaces: solid.surfaces.map((surface) => ({ ...surface, positions: surface.positions.map((value, k) => (k % 3 === 0 ? value + offset.x : k % 3 === 1 ? value + offset.y : value)) })) } : {})
       });
     }
