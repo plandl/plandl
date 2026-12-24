@@ -540,13 +540,15 @@ function walkingRoute(plan: ResolvedPlan, stair: ResolvedRoom, path: Point[], go
     // Not a door from the floor inside the stair into a room under it.
     .filter((opening) => !openingHostWalls(plan, opening).some((wall) => wallInStair(stair, wall)))
     .filter((opening) => opening.component === stair.name || openingHostWalls(plan, opening).some((wall) => wall.rooms.includes(stair.name)))
-    .map(middle)
-    .filter((point) => stairReaches(stair, point, target));
+    .map((opening) => ({ point: middle(opening), open: opening.type === "OPENING" }))
+    .filter(({ point }) => stairReaches(stair, point, target));
   if (doorways.length === 0) return route;
   const first = route[0]!;
   const next = route[1]!;
   const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
-  const door = doorways.sort((a, b) => distance(a, first) - distance(b, first))[0]!;
+  // The floor in front of a short flight may hold a room's door too: the way to the stair is then the open one.
+  const ways = flight.short && doorways.some(({ open }) => open) ? doorways.filter(({ open }) => open) : doorways;
+  const door = ways.map(({ point }) => point).sort((a, b) => distance(a, first) - distance(b, first))[0]!;
   // Walk straight through the doorway, square to its wall, to the line of the first flight.
   const doorOnVerticalWall = Math.abs(door.x - stair.bounds.minX) < 1 || Math.abs(door.x - stair.bounds.maxX) < 1;
   const flightAlongX = Math.abs(first.y - next.y) < 1;

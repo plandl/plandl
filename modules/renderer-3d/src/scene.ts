@@ -52,6 +52,7 @@ import {
   railingOutlines,
   SLAB_THICKNESS,
   STAIR_DEPTH,
+  freeDepth,
   stairFrame,
   spaceOutline,
   shaftStacks,
@@ -1390,11 +1391,12 @@ const DOOR_UNDER_STAIR = 60;
 
 /**
  * The rectangles and wedges of a stair, in walking order, each one step up from the last, with the height of the
- * flight's underside over them; the floor inside an L or C; and the edge of the floor the first step rises from.
+ * flight's underside over them; the floor inside an L or C and in front of a short flight; and the edge of the floor
+ * the first step rises from.
  * The underside runs STAIR_DEPTH below the line through a flight's nosings and below a landing's top, and in a turn of
  * winders STAIR_DEPTH below the lowest step of each quarter. At the foot it runs on down into the floor.
  */
-function stairSteps(stair: ResolvedRoom, inset: number): { steps: StairStep[]; floor: Point[] | undefined; foot: Point[] } {
+function stairSteps(stair: ResolvedRoom, inset: number): { steps: StairStep[]; floors: Point[][]; foot: Point[] } {
   const flight = stair.stair!;
   const frame = stairFrame(stair, inset);
   const { length, across, world } = frame;
@@ -1428,7 +1430,17 @@ function stairSteps(stair: ResolvedRoom, inset: number): { steps: StairStep[]; f
       if (wedge.length > 0) level(wedge, under);
     }
   };
-  let floor: Point[] | undefined;
+  const floors: Point[][] = [];
+  const [footAt, headAt] = [freeDepth(flight, "FOOT"), freeDepth(flight, "HEAD")];
+  // A flight along the stair's side, from its foot in to the turn, or from the turn back out to its head.
+  const climb = (count: number, from: number, to: number, c0: number, c1: number): void => {
+    const going = (to - from) / count;
+    for (let k = 0; k < count; k += 1) tread(from + going * k, from + going * (k + 1), c0, c1, "a");
+  };
+  const back = (count: number, from: number, to: number, c0: number, c1: number): void => {
+    const going = (from - to) / count;
+    for (let k = 0; k < count; k += 1) tread(from - going * (k + 1), from - going * k, c0, c1, "-a");
+  };
   if (flight.shape === "STRAIGHT") {
     const going = length / counts[0]!;
     for (let k = 0; k < counts[0]!; k += 1) tread(going * k, going * (k + 1), 0, across, "a");
@@ -1436,21 +1448,25 @@ function stairSteps(stair: ResolvedRoom, inset: number): { steps: StairStep[]; f
     const half = across / 2;
     const run = length - half;
     const [first, second] = counts as [number, number];
-    for (let k = 0; k < first; k += 1) tread(run / first * k, run / first * (k + 1), 0, half, "a");
+    climb(first, footAt, run, 0, half);
     turn(local(run, length, 0, across), run, half, 0, 180);
-    for (let k = 0; k < second; k += 1) tread(run - run / second * (k + 1), run - run / second * k, half, across, "-a");
+    back(second, run, headAt, half, across);
+    if (footAt > 0) floors.push(local(-inset, footAt, -inset, half));
+    if (headAt > 0) floors.push(local(-inset, headAt, half, across + inset));
   } else if (flight.shape === "C") {
     const width = Math.min(flight.width, (across - EPSILON) / 2, length - EPSILON);
     const sideRun = length - width;
     const far = across - width;
     const [first, second, third] = counts as [number, number, number];
-    for (let k = 0; k < first; k += 1) tread(sideRun / first * k, sideRun / first * (k + 1), 0, width, "a");
+    climb(first, footAt, sideRun, 0, width);
     turn(local(sideRun, length, 0, width), sideRun, width, 0, 90);
     const middle = (far - width) / second;
     for (let k = 0; k < second; k += 1) tread(sideRun, length, width + middle * k, width + middle * (k + 1), "c");
     turn(local(sideRun, length, far, across), sideRun, far, 90, 180);
-    for (let k = 0; k < third; k += 1) tread(sideRun - sideRun / third * (k + 1), sideRun - sideRun / third * k, far, across, "-a");
-    floor = local(-inset, sideRun, width, far);
+    back(third, sideRun, headAt, far, across);
+    floors.push(local(-inset, sideRun, width, far));
+    if (footAt > 0) floors.push(local(-inset, footAt, -inset, width));
+    if (headAt > 0) floors.push(local(-inset, headAt, far, across + inset));
   } else {
     const width = Math.min(flight.width, across - EPSILON, length - EPSILON);
     const firstRun = length - width;
@@ -1459,13 +1475,13 @@ function stairSteps(stair: ResolvedRoom, inset: number): { steps: StairStep[]; f
     turn(local(firstRun, length, 0, width), firstRun, width, 0, 90);
     const secondGoing = (across - width) / second;
     for (let k = 0; k < second; k += 1) tread(firstRun, length, width + secondGoing * k, width + secondGoing * (k + 1), "c");
-    floor = local(-inset, firstRun, width, across + inset);
+    floors.push(local(-inset, firstRun, width, across + inset));
   }
   const toWorld = (polygon: Point[]): Point[] => polygon.map((point) => world(point.x, point.y));
   return {
     steps: steps.map(({ outline, under }) => ({ outline: toWorld(outline), under })),
-    floor: floor ? toWorld(floor) : undefined,
-    foot: toWorld(local(-FOOT_EDGE, 0, 0, across))
+    floors: floors.map(toWorld),
+    foot: toWorld(local(footAt - FOOT_EDGE, footAt, 0, footAt > 0 ? flight.width : across))
   };
 }
 
@@ -1852,12 +1868,14 @@ function sceneOn(plan: ResolvedPlan, options: SceneOptions, land: number): Scene
         });
       });
     }
-    // The floor inside an L or C stair is floor on both storeys: on the upper one it is not part of the stairwell.
+    // The floor inside an L or C stair, and in front of a short flight, is floor on both storeys: on the upper one it is
+    // not part of the stairwell.
     if (upper) {
       for (const stair of storeys[level]!.part.stairs) {
         if (stair.stair?.part !== "TOP") continue;
-        const { floor } = stairSteps(stair, inset);
-        if (floor) add({ id: `stair:${stair.name}:floor`, kind: "slab", material: "floor", sides: OUTSIDE_MATERIAL, under: "ceiling", storey: level, footprint: floor, bottom: L - SLAB_THICKNESS, top: L });
+        stairSteps(stair, inset).floors.forEach((footprint, n) => add({
+          id: `stair:${stair.name}:floor${n > 0 ? `~${n}` : ""}`, kind: "slab", material: "floor", sides: OUTSIDE_MATERIAL, under: "ceiling", storey: level, footprint, bottom: L - SLAB_THICKNESS, top: L
+        }));
       }
     }
   }
