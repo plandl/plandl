@@ -2,6 +2,7 @@ import { WELL_MARGIN, WELL_PROJECTION, WELL_WALL } from "./defaults.js";
 import { GROUND_LEVEL, openingHeights, windowGlass } from "./heights.js";
 import { isDiagonal, openingInward, spaceOutline } from "./half.js";
 import { anticlockwise, area, clipConvex } from "./polygons.js";
+import { rampGround, resolveRamps, wayOutProblem } from "./ramps.js";
 import { offsetRings, unionOutline } from "./skeleton.js";
 import { allSpaces, groundStorey, storeyPlan } from "./storeys.js";
 import { OUTSIDE } from "./types.js";
@@ -9,8 +10,8 @@ import type { Diagnostic, Point, ResolvedOpening, ResolvedPlan, ResolvedRoom, Re
 
 // Basements: storeys below the ground (STOREY BASEMENT=TRUE). They come first, the deepest first, and the storey after
 // them is the ground storey, whose floor is at elevation 0. A basement lies under the house; nothing of it is open to
-// the air, so it has no terrace and no door to the outside, and the storey just below the ground storey takes its
-// daylight through windows in wells dug out of the ground outside them.
+// the air, so it has no terrace and no door to the outside but a garage's, at the foot of a ramp (ramps.ts), and the
+// storey just below the ground storey takes its daylight through windows in wells dug out of the ground outside them.
 
 /** How much of a cell a basement space may reach past the storey above, or a well into the house, before it counts, mm². */
 const SLIVER = 1e4;
@@ -92,9 +93,27 @@ function wellFrame(opening: ResolvedOpening): { at: (past: number, outward: numb
 }
 
 /**
+ * The pits dug outside a plan's basements: each window well and each ramp, with its retaining walls, from `gap` out from
+ * the wall's face. Anticlockwise rectangles, plan millimetres.
+ */
+export function groundPits(plan: ResolvedPlan, gap = 0): Point[][] {
+  const wells = plan.openings.filter((opening) => opening.well).map((opening) => {
+    const { at, length, face } = wellFrame(opening);
+    const far = face + WELL_PROJECTION + WELL_WALL;
+    const [a, b] = [-WELL_MARGIN - WELL_WALL, length + WELL_MARGIN + WELL_WALL];
+    return anticlockwise([at(a, face + gap), at(b, face + gap), at(b, far), at(a, far)]);
+  });
+  const ramps = (plan.ramps ?? []).map((ramp) => rampGround(ramp).map((point) => {
+    const past = (point.x - ramp.foot.x) * ramp.out.x + (point.y - ramp.foot.y) * ramp.out.y;
+    return past < 1 ? { x: point.x + ramp.out.x * gap, y: point.y + ramp.out.y * gap } : point;
+  }));
+  return [...wells, ...ramps];
+}
+
+/**
  * Where the ground is dug away over a plan's basements, for the 3D model: the storey just below the ground storey out
- * to its outer walls' faces, and each window well with its retaining walls, from `gap` out from the wall's face so the
- * holes do not touch. Anticlockwise rings, plan millimetres; none for a plan without basements.
+ * to its outer walls' faces, and the pits outside it (groundPits), from `gap` out from the wall's face so the holes do
+ * not touch. Anticlockwise rings, plan millimetres; none for a plan without basements.
  */
 export function groundHoles(plan: ResolvedPlan, gap = 5): Point[][] {
   const storeys = plan.storeys ?? [];
@@ -106,13 +125,7 @@ export function groundHoles(plan: ResolvedPlan, gap = 5): Point[][] {
   const rings = unionOutline(spaces.map(spaceOutline));
   const reach = Math.max(0, ...part.walls.filter((wall) => wall.type === "OUTER").map((wall) => wall.outside));
   const footprint = offsetRings(rings, rings.map((ring) => ring.map(() => reach)));
-  const wells = part.openings.filter((opening) => opening.well).map((opening) => {
-    const { at, length, face } = wellFrame(opening);
-    const far = face + WELL_PROJECTION + WELL_WALL;
-    const [a, b] = [-WELL_MARGIN - WELL_WALL, length + WELL_MARGIN + WELL_WALL];
-    return anticlockwise([at(a, face + gap), at(b, face + gap), at(b, far), at(a, far)]);
-  });
-  return [...footprint, ...wells];
+  return [...footprint, ...groundPits(plan, gap)];
 }
 
 /** How much of a convex polygon lies in a space, mm². */
@@ -122,8 +135,8 @@ function overlapIn(polygon: Point[], space: ResolvedRoom): number {
 }
 
 /**
- * The rules a basement keeps, and its windows' wells. A basement has no terrace and no way out to OUTSIDE, and lies
- * under the storey above it; only the storey just below the ground storey has windows, each in a well that is out in the
+ * The rules a basement keeps, its windows' wells and its garage doors' ramps. A basement has no terrace and no way out
+ * to OUTSIDE but a garage door at the foot of a ramp, and lies under the storey above it; only the storey just below the ground storey has windows, each in a well that is out in the
  * open, not under the house. Each window in an outer wall there gets its `well`.
  */
 export function resolveBasements(plan: ResolvedPlan, diagnostics: Diagnostic[]): void {
@@ -139,9 +152,14 @@ export function resolveBasements(plan: ResolvedPlan, diagnostics: Diagnostic[]):
       if (terrace.compound !== terrace.name) continue;
       error(diagnostics, "BASEMENT_OUTDOORS", `TERRACE ${terrace.name} is on ${storey.name}, a basement below the ground, where there is no open air. Make it a ROOM, or move it under STOREY NAME=${ground.name}.`, terrace.location);
     }
+    const garageDoors: ResolvedOpening[] = [];
     for (const connection of part.connections) {
       if (!connection.rooms.includes(OUTSIDE)) continue;
-      error(diagnostics, "BASEMENT_OUTDOORS", `The ${connection.type === "DOOR" ? "door" : "opening"} on ${connection.wall} leads OUTSIDE from ${storey.name}, a basement below the ground. Reach a basement by a STAIR from the storey above, and light it with windows.`, connection.location);
+      const opening = part.openings.find((candidate) => !candidate.inferred && candidate.type === connection.type && candidate.location.line === connection.location.line);
+      const garage = part.rooms.some((room) => connection.rooms.includes(room.name) && room.roomType === "GARAGE");
+      const problem = wayOutProblem(opening, garage, storey, storeys[groundIndex - 1]!, ground);
+      if (problem === undefined) garageDoors.push(opening!);
+      else error(diagnostics, "BASEMENT_OUTDOORS", `The ${connection.type === "DOOR" ? "door" : "opening"} on ${connection.wall} leads OUTSIDE from ${storey.name}, a basement below the ground. ${problem}`, connection.location);
     }
     // A basement lies under the house: under its rooms, stairs and terraces.
     const cover = allSpaces(above);
@@ -179,5 +197,6 @@ export function resolveBasements(plan: ResolvedPlan, diagnostics: Diagnostic[]):
       }
       opening.well = well;
     }
+    if (garageDoors.length > 0) resolveRamps(plan, garageDoors, part, above, diagnostics);
   }
 }
