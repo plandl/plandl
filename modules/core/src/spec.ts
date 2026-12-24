@@ -825,7 +825,7 @@ ${roomRules(MAIN_ROOM_TYPES)}
   folds back flat against the wall, when it swings clear of everything there. A "hinge" written the other way gets a
   warning.
 - A balcony reaching more than ${BALCONY_CANTILEVER}mm out from the house needs a room of the storey below or a column under its
-  outer part; the warning writes the columns for its outer corners.
+  outer part; the warning writes the columns.
 - A sliding or pocket door of "width" W has W of free wall on the side it slides to, or W/2 on each side with
   "leaves":2, before the wall ends, another wall meets it, or another door, opening or window (the warning says which
   end has room or where to move the door). Nothing stands or hangs within ${SLIDING_DOOR_REACH}mm of the wall where a sliding leaf

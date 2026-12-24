@@ -12,7 +12,7 @@ import { describeStairEnd, stairReaches, stairFrame, stairUnderside, straightTre
 import { lowFloor } from "./under-stair.js";
 import { checkHeadroom } from "./headroom.js";
 import { formatString } from "./names.js";
-import { findLine, lineLabel, ownLines, rangeLabel } from "./gridlines.js";
+import { findLine, lineLabel, lineNames, ownLines, rangeLabel } from "./gridlines.js";
 import { clearanceUse, endWord, FURNITURE_WORDS, isCoffeeTable, namesOf, openingWord, pieceWord, ROOM_WORDS, withArticle } from "./wording.js";
 import type { Names } from "./wording.js";
 import { backSide, endAsDrawn, isAngled, turnFootprint, turnVector, wallAxes } from "./turn.js";
@@ -4209,18 +4209,90 @@ function checkBalconies(plan: ResolvedPlan): void {
     // Columns below, in the balcony's outer part, each carrying what lies within BALCONY_CANTILEVER of it along the edge.
     const columns = (plan.columns ?? []).filter((column) => column.storey === below && members.some((box) => within(box, column.at, 300)) && fromHouse(column.at) > BALCONY_CANTILEVER);
     const span = Math.max(...members.map((box) => Math.max(box.maxX - box.minX, box.maxY - box.minY)));
-    if (columns.length > 0 && out.every((point) => columns.some((column) => Math.hypot(point.x - column.at.x, point.y - column.at.y) <= Math.max(BALCONY_CANTILEVER, span / 2) + BALCONY_CANTILEVER))) continue;
+    const carries = (at: Point, point: Point): boolean => Math.hypot(point.x - at.x, point.y - at.y) <= Math.max(BALCONY_CANTILEVER, span / 2) + BALCONY_CANTILEVER;
+    const loose = out.filter((point) => !columns.some((column) => carries(column.at, point)));
+    if (columns.length > 0 && loose.length === 0) continue;
     // Where columns would stand: the balcony's corners furthest from the house.
     const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => ({
       x: balcony.x[i!]!, y: balcony.y[j!]!,
       at: { x: i ? balcony.bounds.maxX : balcony.bounds.minX, y: j ? balcony.bounds.maxY : balcony.bounds.minY }
     })).filter((corner) => fromHouse(corner.at) >= depth - 1);
     const [onX, onY] = [(at: number): string => lineLabel(plan.grid!, "X", at), (at: number): string => lineLabel(plan.grid!, "Y", at)];
+    const label = index.label(balcony.name);
+    const reaches = `${label} on ${balcony.storey} reaches ${mm(depth)} out from the house with nothing under its outer edge, and a balcony held by the house alone reaches at most ${mm(BALCONY_CANTILEVER)}.`;
+    const others = `or put a room under it, or make it at most ${mm(BALCONY_CANTILEVER)} deep.`;
+    const place = { storey: balcony.storey, outlines: spaceOutlines(plan, balcony) };
+    if (corners.length === 0) {
+      // None of them is: the balcony goes round a bay, or lies between rooms.
+      const taken = (plan.columns ?? []).filter((column) => column.storey === below);
+      const free = (at: Point): boolean => fromHouse(at) > BALCONY_CANTILEVER && !under.some((room) => within(room, at)) && !taken.some((column) => column.at.x === at.x && column.at.y === at.y);
+      const { lines, columns: added, atCorners } = balconyColumns(plan.grid!, index.members(balcony.name), loose, { carries, free, fromHouse });
+      const [xs, ys] = [[...new Set(added.map(({ x }) => x))], [...new Set(added.map(({ y }) => y))]];
+      const bearing = ys.length <= xs.length ? `BEARING Y=[${ys.join(",")}]` : `BEARING X=[${xs.join(",")}]`;
+      const columnsThere = `under its outer ${atCorners ? "corner" : "edge"}${atCorners && added.length > 1 ? "s" : ""} on ${below}, write ${listed(added.map(({ x, y }) => `COLUMN X=${x} Y=${y}`), "and")}, with ${bearing}`;
+      const fix = lines.length > 0 ? `Add ${listed(lines, "and")} to the plan, and ${columnsThere}` : capitalize(columnsThere);
+      warn(plan, "BALCONY_UNSUPPORTED", `${reaches} ${fix}; ${others}`, balcony.location, place);
+      continue;
+    }
     const where = corners.map((corner) => `COLUMN X=${onX(corner.x)} Y=${onY(corner.y)}`).join(" and ");
     const line = corners.every((corner) => corner.y === corners[0]!.y) ? `BEARING Y=[${onY(corners[0]!.y)}]` : corners.every((corner) => corner.x === corners[0]!.x) ? `BEARING X=[${onX(corners[0]!.x)}]` : "a line of each in BEARING";
-    const label = index.label(balcony.name);
-    warn(plan, "BALCONY_UNSUPPORTED", `${label} on ${balcony.storey} reaches ${mm(depth)} out from the house with nothing under its outer edge, and a balcony held by the house alone reaches at most ${mm(BALCONY_CANTILEVER)}. Under ${corners.length > 1 ? "its outer corners" : "its outer corner"} on ${below}, write ${where}, with ${line}; or put a room under it, or make it at most ${mm(BALCONY_CANTILEVER)} deep.`, balcony.location, { storey: balcony.storey, outlines: spaceOutlines(plan, balcony) });
+    warn(plan, "BALCONY_UNSUPPORTED", `${reaches} Under ${corners.length > 1 ? "its outer corners" : "its outer corner"} on ${below}, write ${where}, with ${line}; ${others}`, balcony.location, place);
   }
+}
+
+/**
+ * Where columns carry the floor `loose` of a balcony whose bounding corners are not its deepest points: under the outer
+ * corners of its parts; then where grid lines cross on its edge, the crossing that carries most first; then, where no
+ * lines cross, under the deepest floor left along its edge, on grid lines to add. X and Y are lines as the plan writes them.
+ */
+function balconyColumns(
+  grid: ResolvedGrid,
+  members: ResolvedRoom[],
+  loose: Point[],
+  { carries, free, fromHouse }: { carries: (at: Point, point: Point) => boolean; free: (at: Point) => boolean; fromHouse: (at: Point) => number }
+): { lines: string[]; columns: Array<{ x: string; y: string }>; atCorners: boolean } {
+  // How many of the four quarters round a point are the balcony's floor: one at an outer corner, four inside it.
+  const quarters = ({ x, y }: Point): number => [[-1, -1], [1, -1], [-1, 1], [1, 1]].filter(([i, j]) => members.some(({ bounds }) =>
+    bounds.minX < x + i! && x + i! < bounds.maxX && bounds.minY < y + j! && y + j! < bounds.maxY)).length;
+  const crossings = grid.y.flatMap((y) => grid.x.map((x) => ({ x, y }))).filter(free);
+  const spots = crossings.filter((at) => quarters(at) === 1 && loose.some((point) => carries(at, point)));
+  const atCorner = spots.length;
+  const edge = crossings.filter((at) => [2, 3].includes(quarters(at)));
+  const lines: string[] = [];
+  const added: Record<"X" | "Y", Array<{ at: number; name: string }>> = { X: [], Y: [] };
+  const names = new Set([...lineNames(grid, "X"), ...lineNames(grid, "Y")]);
+  const lineAt = (axis: "X" | "Y", at: number): string => {
+    const known = (axis === "X" ? grid.x : grid.y).findIndex((line) => Math.abs(line - at) < 1);
+    if (known >= 0) return lineLabel(grid, axis, known);
+    const before = added[axis].find((line) => Math.abs(line.at - at) < 1);
+    if (before) return before.name;
+    let name = "Column";
+    for (let count = 2; names.has(name); count += 1) name = `Column${count}`;
+    names.add(name);
+    added[axis].push({ at, name });
+    lines.push(`GRIDLINE NAME=${name} ${axis}=${mm(at)}`);
+    return name;
+  };
+  let left = loose.filter((point) => !spots.some((at) => carries(at, point)));
+  while (left.length > 0) {
+    const carried = (at: Point): number => left.filter((point) => carries(at, point)).length;
+    let spot = edge.filter((at) => carried(at) > 0).sort((a, b) => carried(b) - carried(a) || fromHouse(b) - fromHouse(a))[0];
+    if (!spot) {
+      // The middle of the deepest floor along the balcony's edge, or inside it once its edge is carried.
+      const outer = left.filter((point) => quarters(point) < 4);
+      const among = outer.length > 0 ? outer : left;
+      const deepest = Math.max(...among.map(fromHouse));
+      const deep = among.filter((point) => fromHouse(point) >= deepest - 1);
+      const middle = center(deep);
+      spot = deep.sort((a, b) => Math.hypot(a.x - middle.x, a.y - middle.y) - Math.hypot(b.x - middle.x, b.y - middle.y))[0]!;
+    }
+    const at = spot;
+    spots.push(at);
+    left = left.filter((point) => !carries(at, point));
+  }
+  const atCorners = atCorner === spots.length;
+  spots.sort((a, b) => a.y - b.y || a.x - b.x);
+  return { columns: spots.map((at) => ({ x: lineAt("X", at.x), y: lineAt("Y", at.y) })), lines, atCorners };
 }
 
 /**
