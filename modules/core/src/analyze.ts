@@ -9,7 +9,7 @@ import { clearsWindow, describePartition, gapsPast, LOW_PARTITION, PARTITION_WAY
 import { leastStackWidth, shaftStacks } from "./shafts.js";
 import { BENCH_ACCESS_WIDTH, COT_BESIDE_BED, COT_WINDOW_GAP, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, BEDROOM_SIZES, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, HEADROOM_SEATED, HEADROOM_STANDING, LOW_FLOOR_EMPTY, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS, BARBECUE_HOUSE_DISTANCE, WET_STACK_REACH, BED_HEAD_GAP, BED_WINDOW_OVERLAP, BED_FOOT_ROOM, BED_SIDE_HEAD, BED_SIDE_WALL_MIN, CHAIR_PULL_OUT, DESK_ACCESS_WIDTH, DOUBLE_BED_ACCESS_WIDTH, HALL_PASS_MIN, LOUNGER_ACCESS_WIDTH, PASSAGE_LANE, SIDE_TABLE_MAX, STAIR_FOOT_CLEAR, TV_BED_CLEARANCE, WARDROBE_RAIL_DEPTH, STAIR_END_OPENING } from "./defaults.js";
 import { bedsideGap, wallPoints } from "./resolve.js";
-import { besideFreeFloor, describeStairEnd, flightLengths, freeAtEnd, openingReaches, stairBeside, stairUnderside, straightTreads, wallInStair, wayOntoStair, stairFrame } from "./stairs.js";
+import { givenUp, besideFreeFloor, describeStairEnd, flightLengths, freeAtEnd, openingReaches, stairBeside, stairUnderside, straightTreads, wallInStair, wayOntoStair, stairFrame } from "./stairs.js";
 import { lowFloor } from "./under-stair.js";
 import { checkHeadroom } from "./headroom.js";
 import { formatString } from "./names.js";
@@ -4202,7 +4202,10 @@ function checkBalconies(plan: ResolvedPlan): void {
   const solid = (space: ResolvedRoom): boolean => space.type !== "TERRACE" && space.type !== "VOID";
   for (const balcony of spaces.filter((space) => space.type === "TERRACE" && space.compound === space.name && order.indexOf(space.storey ?? "") > Math.max(0, ground))) {
     const level = order.indexOf(balcony.storey!);
-    const house = spaces.filter((space) => space.storey === balcony.storey && solid(space)).map((space) => space.bounds);
+    // Of a stair the balcony reaches over, the house has the cells the stair keeps.
+    const house = spaces.filter((space) => space.storey === balcony.storey && solid(space)).flatMap((space) => space.given?.some(({ room }) => index.byName.get(room)?.type === "TERRACE")
+      ? cellsOf(space).filter(([column, row]) => !givenUp(space, column, row)).map(([column, row]) => ({ minX: plan.grid!.x[column]!, maxX: plan.grid!.x[column + 1]!, minY: plan.grid!.y[row]!, maxY: plan.grid!.y[row + 1]! }))
+      : [space.bounds]);
     if (house.length === 0) continue;
     const below = order[level - 1]!;
     const under = spaces.filter((space) => space.storey === below && solid(space)).map((space) => space.bounds);
@@ -4490,7 +4493,7 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
   const cellFloor = (cells: Array<[number, number]>): Point[][] => mergeAreas(cells.map(([column, row]) => rectangle(grid.x[column]!, grid.y[row]!, grid.x[column + 1]!, grid.y[row + 1]!)));
   const cellArea = ([column, row]: [number, number]): number => (grid.x[column + 1]! - grid.x[column]!) * (grid.y[row + 1]! - grid.y[row]!);
   const covers = (part: ResolvedPlan, column: number, row: number, accept: (space: ResolvedRoom) => boolean): boolean =>
-    allSpaces(part).some((space) => accept(space) && space.x[0] <= column && space.x[1] > column && space.y[0] <= row && space.y[1] > row);
+    allSpaces(part).some((space) => accept(space) && space.x[0] <= column && space.x[1] > column && space.y[0] <= row && space.y[1] > row && !givenUp(space, column, row));
 
   // --- stairs: connected at both ends, entered at the right end, comfortable ---
   for (const part of parts) {

@@ -687,11 +687,11 @@ export function wayOntoStair(plan: { connections: ReadonlyArray<{ rooms: readonl
 /**
  * How far over a stair's steps a floor of the storey above may reach: the rectangles, out to the grid lines a room's
  * walls may stand on, where every step has `height` or more up to that floor's underside. `wall` is half the thickness of
- * a wall there, which stands over the steps past its grid line.
+ * a wall there, which stands over the steps past its grid line, and `floor` that floor's thickness.
  */
-export function clearOver(stair: ResolvedRoom, height: number, wall: number): Box[] {
+export function clearOver(stair: ResolvedRoom, height: number, wall: number, floor = SLAB_THICKNESS): Box[] {
   const flight = stair.stair!;
-  const highest = Math.floor((flight.rise - SLAB_THICKNESS - height) / flight.riser + EPSILON);
+  const highest = Math.floor((flight.rise - floor - height) / flight.riser + EPSILON);
   if (highest < 1 || !stair.innerDimensions) return [];
   const [clearX, clearY] = stair.innerDimensions;
   const counts = treadsPerFlight(flight, ...(flight.up === "RIGHT" || flight.up === "LEFT" ? [clearX, clearY] : [clearY, clearX]) as [number, number]);
@@ -722,7 +722,7 @@ export function clearOver(stair: ResolvedRoom, height: number, wall: number): Bo
 }
 
 /** The least height left over the steps of a stair in a box, up to the underside of the floor above, mm; with none there, up from the floor below. */
-export function heightOver(stair: ResolvedRoom, box: Box): number {
+export function heightOver(stair: ResolvedRoom, box: Box, floor = SLAB_THICKNESS): number {
   const flight = stair.stair!;
   const alongX = flight.up === "RIGHT" || flight.up === "LEFT";
   const [clearX, clearY] = stair.innerDimensions!;
@@ -739,5 +739,5 @@ export function heightOver(stair: ResolvedRoom, box: Box): number {
     }
     below += steps;
   }
-  return flight.rise - SLAB_THICKNESS - highest * flight.riser;
+  return flight.rise - floor - highest * flight.riser;
 }
