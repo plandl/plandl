@@ -26,7 +26,8 @@ export interface StoreyChoice {
  */
 export function storeyChoices(plan: ResolvedPlan): StoreyChoice[] {
   if (plan.storeys) return plan.storeys.map((storey) => ({ value: storey.name, label: storey.label ?? storey.name }));
-  const houses = (plan.plans ?? []).map((placement) => placement.plan.storeys ?? []);
+  // Counted from the ground storey, as the plot's model has them: its houses' basements are below its first storey.
+  const houses = (plan.plans ?? []).map((placement) => (placement.plan.storeys ?? []).filter((storey) => !storey.basement));
   const count = Math.max(0, ...houses.map((storeys) => storeys.length));
   if (count < 2) return [];
   const labels = Array.from({ length: count }, (_, level) => {

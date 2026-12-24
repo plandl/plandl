@@ -451,7 +451,7 @@ One car in a `garage` needs the car and room to open its doors on both sides. Th
 | Rule | Size | Check |
 |---|---|---|
 | `path` width | at least 900 mm, 1200 mm unless written | `PATH_TOO_NARROW` |
-| The drive to a carport, and its `gate` | at least 3000 mm | `PLOT_NO_DRIVEWAY` |
+| The drive to a carport or a basement garage, and its `gate` | at least 3000 mm | `PLOT_NO_DRIVEWAY` |
 | Fence posts | every 2400 mm | drawn only |
 | Tree trunk | 400 mm square | `FURNITURE_OVERLAP`, `PATH_BLOCKED`, `BUILDING_ON_TREE` |
 | Barbecue from a building | at least 3000 mm | `BARBECUE_NEAR_HOUSE` |
@@ -477,8 +477,16 @@ A `tree` is drawn as its crown, `width` across. Only its trunk, 400 mm square at
 | Window well, deepest | 2000mm | from the ground to its floor (`WINDOW_WELL_TOO_DEEP`) |
 | Basement window sill | 1100mm | the well's floor; a `"tall":true` window's well goes to the floor |
 | Retaining wall | 100mm | round three sides of a well, 100mm above the ground |
+| Garage ramp, slope | 20% | 10% over 2 m at its foot and its top |
+| Garage ramp, level at the door | 1000mm | with a drain across it |
+| Garage ramp, length | 5 × height + 3m | 16.5 m for a 2.7 m basement |
+| Garage ramp, width | 3000mm | between its walls; the door's `width` and 300 mm on each side when that is more |
+| Garage ramp, retaining walls | 200mm | on both sides, open to the sky |
+| Basement with a garage door | 2350mm | the least height: a 2100 mm door under a 250 mm floor (`BASEMENT_RAMP`) |
 
 A window well's floor is at the window's sill, so the whole glass sees the sky. The IRC (R310.2) asks an escape window in a basement bedroom to have its sill at most 44 in (1118 mm) up, and a well at least 36 in (914 mm) out from the wall and 9 sq ft (0.84 m²) in area, with a ladder when it is over 44 in deep; makers' light wells (Lichtschächte, DIN 4095) reach 400–1000 mm out and about 1.5–2 m down. Only the storey just below the ground storey can have windows.
+
+A garage's ramp climbs at 20%, the most West Vancouver's [Driveway Grades](https://westvancouver.ca/sites/default/files/media/documents/Driveway%20Grades.pdf) guide allows a house, which also asks for a drain at a garage door below the road. Rules differ: Australia's AS/NZS 2890.1, as the [City of Ryde](https://www.ryde.nsw.gov.au/files/assets/public/development/dcp/dcp-2014-8.3-driveways.pdf) applies it, allows a ramp under 20 m long 25%, and Germany's rule for medium and large garages, [GarBBAnO § 3](https://www.gesetze-im-internet.de/garbbano/__3.html), 15%, with a flatter stretch of 3 m before the road. A change of slope over about 12% grounds a car; Ryde asks at least 2 m to ease it, a carriageway 3 m wide, and 300 mm to a wall on each side. PlanDL does not check the stretch before the road or the headroom under the door, so ask what holds where you build.
 
 `window` with `"curtains":true` adds curtains 150mm deep that run 200mm past each side of the window.
 

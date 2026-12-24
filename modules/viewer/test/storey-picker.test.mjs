@@ -45,3 +45,8 @@ test("a site whose houses name their storeys differently: Ground floor, First fl
   // One-storey houses alone give a site no levels.
   assert.deepEqual(storeyChoices({ ...plan, plans: plan.plans.filter((placement) => !placement.plan.storeys) }), []);
 });
+
+test("a site whose house has a basement counts its levels from the ground, as its model does", async () => {
+  // A ground floor over a basement: one level, the ground floor the drawing shows.
+  assert.deepEqual(storeyChoices(await load("examples/basement-garage.plandl.json")), []);
+});

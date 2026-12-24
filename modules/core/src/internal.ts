@@ -9,6 +9,7 @@ export * from "./analyze.js";
 export * from "./storeys.js";
 export * from "./courtyards.js";
 export * from "./basements.js";
+export * from "./ramps.js";
 export * from "./stairs.js";
 export * from "./under-stair.js";
 export * from "./open-edges.js";
