@@ -143,7 +143,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   DEAD_END_CORRIDOR: `a circulation room at least twice as long as it is wide runs on past its last door, more than ${DEAD_END_LIMIT}mm and more than it is wide, with nothing at that end: no door, window or furniture`,
   NO_WINDOW: {
     main: "a living, kitchen, dining, bedroom or office room has no window, and no door with \"glass\":true, in an outer wall",
-    basements: "in a basement too, where a window gets a well; a room on a storey deeper down can have none"
+    basements: "in a basement too, where a window gets a well; on a storey deeper down, which no well reaches, it has no vent either"
   },
   WINDOW_IN_INNER_WALL: "a window is in a wall between two rooms",
   MISSING_FIXTURE: "a typed room lacks its required fixtures",
@@ -1627,7 +1627,15 @@ function checkRooms(plan: ResolvedPlan): void {
     const basement = plan.storeys?.[0]?.basement ? plan.storeys[0] : undefined;
     const escape = room.roomType === "BEDROOM" ? " A bedroom below the ground needs one most: with its well, it is the way out in a fire." : "";
     if (basement && basement.elevation + basement.height < 0) {
-      warn(plan, "NO_WINDOW", `${index.label(room.name)} has no window: it is on ${basement.name}, too deep below the ground for a window well to reach. Move it up to the storey just below the ground floor and give it a window there, or make it a ROOM without TYPE (a store).`, room.location);
+      // Too deep for daylight: a vent channel in one of its walls, starting there or rising past, brings it air instead.
+      const near = plan.defaults.innerThickness;
+      const aired = index.members(room.compound).some((member) => {
+        const { minX, maxX, minY, maxY } = member.bounds;
+        return (plan.shafts ?? []).some((shaft) => shaft.type === "VENT" && overlapArea(shaft.footprint, rectangle(minX - near, minY - near, maxX + near, maxY + near)) > OVERLAP_TOLERANCE);
+      });
+      if (aired) continue;
+      const wall = `${room.compound}_${(sides[0] ?? "TOP")}`;
+      warn(plan, "NO_WINDOW", `${index.label(room.name)} has no window: it is on ${basement.name}, too deep below the ground for a window well to reach. Give it air by a vent channel up to the open, for example VENT WALL=${formatString(wall)} OFFSET=300mm WIDTH=300mm, or move it up to the storey just below the ground floor and give it a window there.`, room.location);
       continue;
     }
     warn(
