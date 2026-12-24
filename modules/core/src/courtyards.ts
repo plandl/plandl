@@ -1,8 +1,9 @@
 import { spaceContains } from "./half.js";
 import { allSpaces, groundStorey, storeyPlan } from "./storeys.js";
+import { partitionBox, runsWith } from "./partition.js";
 import type { Point, ResolvedPlan } from "./types.js";
 
-// Enclosed courtyards: ground-storey terraces the building, or a railing, closes in on every side. They are open to the sky but not to
+// Enclosed courtyards: ground-storey terraces the building, a railing or a wall closes in on every side. They are open to the sky but not to
 // the land round the house, so a door onto one is no way in from outside, and one is walked through as a room is.
 
 /** How far either side of a grid line a point is looked at, mm, and where along it: a half room's diagonal may end part way. */
@@ -25,6 +26,7 @@ export function enclosedCourtyards(plan: ResolvedPlan): ReadonlyMap<string, stri
   if (!grid || part.terraces.length === 0) return enclosed;
   const indoor = allSpaces(part).filter((space) => space.type !== "TERRACE");
   const open = (point: Point): boolean => !indoor.some((space) => spaceContains(space, point));
+  const fenced = part.railings !== undefined || (part.partitions ?? []).some(({ outside }) => outside);
   const [columns, rows] = [grid.x.length - 1, grid.y.length - 1];
   /** Whether railings leave no way through across a cell's side: `at` on the line it lies on, from `low` to `high`. */
   const railed = (vertical: boolean, at: number, low: number, high: number): boolean => {
@@ -33,7 +35,13 @@ export function enclosedCourtyards(plan: ResolvedPlan): ReadonlyMap<string, stri
       if ((side === "LEFT" || side === "RIGHT") !== vertical || Math.abs((vertical ? start.x : start.y) - at) > beside + STEP) return [];
       const [a, b] = vertical ? [start.y, end.y] : [start.x, end.x];
       return [[Math.min(a, b), Math.max(a, b)] as const];
-    }).sort((a, b) => a[0] - b[0]);
+    }).concat((part.partitions ?? []).flatMap((wall) => {
+      // A wall along the edge of a terrace closes it too.
+      if (!wall.outside || !runsWith(wall, vertical ? "LEFT" : "BOTTOM")) return [];
+      const { minX, maxX, minY, maxY } = partitionBox(wall);
+      const [near, far, from, to] = vertical ? [minX, maxX, minY, maxY] : [minY, maxY, minX, maxX];
+      return near <= at + beside + STEP && far >= at - beside - STEP ? [[from, to] as const] : [];
+    })).sort((a, b) => a[0] - b[0]);
     if (!spans.some(([from, to]) => Math.min(to, high) - Math.max(from, low) > STEP)) return false;
     // The gaps between the railings, and past the first and the last, where they stop at the house's face.
     const gaps: Array<readonly [number, number]> = [];
@@ -57,7 +65,7 @@ export function enclosedCourtyards(plan: ResolvedPlan): ReadonlyMap<string, stri
         ? { x: (di < 0 ? x0 : x1) + di * out, y: y0 + (y1 - y0) * t }
         : { x: x0 + (x1 - x0) * t, y: (dj < 0 ? y0 : y1) + dj * out };
       if (!ALONG.some((t) => open(at(t, -STEP)) && open(at(t, STEP)))) continue;
-      if (part.railings && (di !== 0 ? railed(true, di < 0 ? x0 : x1, y0, y1) : railed(false, dj < 0 ? y0 : y1, x0, x1))) continue;
+      if (fenced && (di !== 0 ? railed(true, di < 0 ? x0 : x1, y0, y1) : railed(false, dj < 0 ? y0 : y1, x0, x1))) continue;
       if (i + di < 0 || i + di >= columns || j + dj < 0 || j + dj >= rows) return undefined;
       found.push([i + di, j + dj]);
     }
