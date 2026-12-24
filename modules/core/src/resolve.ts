@@ -2797,7 +2797,8 @@ function markDrops(plan: ResolvedPlan): void {
 
 /**
  * The storeys each CHIMNEY and VENT rises through: its own, then each storey above while that storey stands over it,
- * a room, stair or void of it, or their walls, round the middle of the shaft. It leaves the roof over the last.
+ * a room, stair or void of it, or their walls, round the middle of the shaft. It leaves the roof over the last. Past a
+ * basement that does not stand over it, it goes on up through the ground.
  */
 function riseShafts(plan: ResolvedPlan): void {
   const storeys = plan.storeys ?? [];
@@ -2813,8 +2814,8 @@ function riseShafts(plan: ResolvedPlan): void {
       const over = [...plan.rooms, ...plan.stairs, ...plan.voids].some((space) => space.storey === name
         && middle.x >= space.bounds.minX - reach && middle.x <= space.bounds.maxX + reach && middle.y >= space.bounds.minY - reach && middle.y <= space.bounds.maxY + reach
         && (middle.x >= space.bounds.minX && middle.x <= space.bounds.maxX || middle.y >= space.bounds.minY && middle.y <= space.bounds.maxY));
-      if (!over) break;
-      passes.push(name);
+      if (over) passes.push(name);
+      else if (!storeys[index]!.basement) break;
     }
     shaft.storeys = passes;
   }

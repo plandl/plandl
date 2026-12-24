@@ -6,7 +6,7 @@ import type { Point3 } from "./skeleton.js";
 import type { Point, ResolvedPlan, ResolvedShaft } from "./types.js";
 
 // How high a chimney or a vent channel rises: from the floor of its storey up through the storeys above it, out of the
-// roof, and on as a stack above the roof as high as the rules ask (defaults.ts, STACK_*).
+// roof, or of the ground over a basement, and on as a stack above it as high as the rules ask (defaults.ts, STACK_*).
 
 /** A flat piece of the roof's top surface, mm, z up. */
 type Face = Point3[];
@@ -70,7 +70,10 @@ export interface ShaftStack {
   shaft: ResolvedShaft;
   /** Its foot: the floor of the storey it starts on, mm above the first storey's floor. */
   bottom: number;
-  /** Where it leaves the roof: the highest point of the roof over it, or the top of its last storey with no roof found. */
+  /**
+   * Where it leaves the roof: the highest point of the roof over it, or the top of its last storey with no roof found;
+   * the ground storey's floor for one that ends in a basement and comes out of the ground.
+   */
   exit: number;
   /** The highest roof within STACK_NEAR of it (a chimney's). */
   near: number;
@@ -93,7 +96,7 @@ export function shaftStacks(plan: ResolvedPlan, roof: RoofOptions | false = {}):
     const own = storeys.find((storey) => storey.name === shaft.storey);
     const last = storeys.find((storey) => storey.name === shaft.storeys?.at(-1));
     const bottom = own?.elevation ?? 0;
-    const roofBase = last ? last.elevation + last.height : DEFAULT_STOREY_HEIGHT;
+    const roofBase = last ? (last.basement ? 0 : last.elevation + last.height) : DEFAULT_STOREY_HEIGHT;
     const exit = Math.max(roofBase, highestOver(faces, shaft.footprint) ?? roofBase);
     const near = Math.max(exit, highestOver(faces, grown(shaft.footprint, STACK_NEAR)) ?? exit);
     const top = shaft.type === "CHIMNEY" ? Math.max(exit + STACK_ABOVE_EXIT, near + STACK_ABOVE_NEAR) : exit + VENT_ABOVE_ROOF;
