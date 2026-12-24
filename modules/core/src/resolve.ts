@@ -37,7 +37,7 @@ import {
   FIREPLACE_CLEARANCE,
   SHAFT_SIZES,
   STOVE_PADDING,
-  STAIR_DEPTH
+  STAIR_DEPTH, STAIR_MIN_GOING
 } from "./defaults.js";
 import { cornerFireplace, flueOf } from "./fireplace.js";
 import { applySelection, checkedSelections, defaultSelection, describePicked, hasOptions, normalizeSelection, optionSetup, pickedBeyond, recordSelections } from "./options.js";
@@ -679,6 +679,23 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     if (run <= 0 || across <= 0) return false;
     layOutFlights(flight, run, across, width);
+    const short = definition?.shortFlight;
+    if (short) {
+      const key = short.flight;
+      const own = length(short.length, `STAIR ${room.name} ${key}`, reported);
+      const side = run - flight.landing;
+      if (own === undefined) return false;
+      if (own < STAIR_MIN_GOING - EPSILON || own >= side - EPSILON) {
+        report(
+          reported,
+          "INVALID_STAIR",
+          `STAIR ${room.name} ${key}=${short.length.raw} is not the length of a shorter flight: the other one is ${Math.round(side)}mm long, the stair's ${Math.round(run)}mm less the turn, so ${key} is from ${STAIR_MIN_GOING}mm, one tread, to less than ${Math.round(side)}mm. For the longer flight, leave ${key} out and write ${key === "FIRST" ? "LAST" : "FIRST"} for the shorter one; for flights of the same length, write neither.`,
+          room.location
+        );
+        return false;
+      }
+      layOutFlights(flight, run, across, width, { flight: key, length: own });
+    }
     return true;
   };
 
@@ -2004,7 +2021,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   };
   const noDoorUnderStair = (room: string, stair: string, swapped = false): string => {
     const flight = spaceByName.get(stair)?.stair;
-    const inner = flight && flight.floor > 0 && swapped ? ` To open onto the floor inside the ${flight.shape}, name the stair first: BETWEEN=[${stair},${room}] OPENING=OUTWARD.` : "";
+    const inner = flight && flight.floor > 0 && swapped ? ` To open onto the floor ${flight.shape === "U" ? "in front of its short flight" : `inside the ${flight.shape}`}, name the stair first: BETWEEN=[${stair},${room}] OPENING=OUTWARD.` : "";
     return `${room} is under ${stair}: the wall between them has the stair's steps behind it, so nobody can go through it. Put the door of ${room} in another of its walls, at the end where the stair is high.${inner}`;
   };
   const placeBetween = (definition: OpeningDefinition, width: number): { wall: string; offset: number; hinge?: DoorHinge; swing?: DoorSwing } | undefined => {
