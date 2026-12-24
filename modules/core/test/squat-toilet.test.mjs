@@ -112,7 +112,7 @@ test("a side wall in a squat toilet's room to squat gives the OFFSET that centre
   // A seated toilet's activity space is told the same way.
   assert.deepEqual(warnings(wc("TOILET WALL=WC_TOP OFFSET=0mm WIDTH=500mm")), [[
     "CLEARANCE_INTO_WALL",
-    "The toilet in WC is too close to a side wall: it needs a space 800mm wide in front of it, and the wall cuts 150mm off it. Make OFFSET at least 150mm."
+    "The toilet in WC is too close to a side wall: it needs a space 760mm wide in front of it, and the wall cuts 130mm off it. Make OFFSET at least 130mm."
   ]]);
 });
 

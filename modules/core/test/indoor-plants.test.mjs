@@ -95,8 +95,8 @@ test("a plant or planter may stand before any window, but not where curtains han
   }
   assert.match(only({ plant: under }, { window: { tall: true, curtains: true } }), /^CURTAINS_BLOCKED The potted plant/);
   assert.deepEqual(found({ plant: { ...under, padding: 150 } }, { window: { tall: true, curtains: true } }), []);
-  // A cabinet there is still in the tall window's way.
-  assert.match(found({ cabinet: long }, { window: { tall: true } }).join("\n"), /CLEARANCE_BLOCKED/);
+  // A wardrobe there is in the tall window's way.
+  assert.match(found({ wardrobe: long }, { window: { tall: true } }).join("\n"), /CLEARANCE_BLOCKED/);
 });
 
 test("a plant is in the way of an opening, another piece and its clearance", () => {

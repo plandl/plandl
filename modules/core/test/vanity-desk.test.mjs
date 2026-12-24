@@ -117,9 +117,9 @@ test("its mirror covers the glass of a window behind it, where a plain desk may 
   // Where neither OFFSET fits, it says so; on a wall at right angles to the window's, the mirror stands edge on.
   assert.match(warnings(room(at(2100), "WARDROBE WALL=Bedroom_TOP OFFSET=0mm WIDTH=2m", "WARDROBE WALL=Bedroom_TOP OFFSET=3.2m WIDTH=2m")).find(([code]) => code === "HANGS_OVER_WINDOW")[1], /Stand the desk beside the window or against another wall\.$/);
   assert.deepEqual(warnings(room("WINDOW WALL=Bedroom_TOP OFFSET=100mm WIDTH=1m", "DESK WALL=Bedroom_LEFT OFFSET=3.1m WIDTH=800mm TYPE=VANITY")), []);
-  // In front of a tall window the desk is in the way already, and that is said once.
+  // In front of a tall window too.
   const tall = warnings(room(at(2100)).replace("WIDTH=1.2m", "WIDTH=1.2m TALL=TRUE")).map(([code]) => code);
-  assert.deepEqual(tall, ["CLEARANCE_BLOCKED"]);
+  assert.deepEqual(tall, ["HANGS_OVER_WINDOW"]);
 });
 
 test("on a terrace it is a misplaced mirror", () => {

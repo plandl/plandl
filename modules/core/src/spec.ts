@@ -1,6 +1,6 @@
-import { ADVICE, CIRCULATION_LIMIT, DAY_ROOM_DEPTH, DEAD_END_LIMIT, FAMILY_BEDROOMS, FEW_BATHROOMS_BEDROOMS, HABITABLE_TYPES, MINIMUM_SIZES, REQUIRED_FIXTURES, warningsOf } from "./analyze.js";
+import { ADVICE, BATHROOM_USUAL_WIDTH, CIRCULATION_LIMIT, DAY_ROOM_DEPTH, DEAD_END_LIMIT, FAMILY_BEDROOMS, FEW_BATHROOMS_BEDROOMS, HABITABLE_TYPES, MINIMUM_SIZES, REQUIRED_FIXTURES, warningsOf } from "./analyze.js";
 import { ADDON_DOOR_TYPES, ADDON_FURNITURE, ADDON_ROOM_TYPES, ADDONS, type AddonId } from "./addons.js";
-import {
+import { BED_SIDE_WALL_MIN, CHAIR_PULL_OUT, DESK_ACCESS_WIDTH, DOUBLE_BED_ACCESS_WIDTH, HALL_PASS_MIN, KITCHEN_CLEARANCE, PASSAGE_LANE, SIDE_TABLE_MAX, STAIR_FOOT_CLEAR, TV_BED_CLEARANCE, WARDROBE_RAIL_DEPTH,
   COT_WINDOW_GAP,
   CURTAIN_DEPTH,
   CURTAIN_STACK,
@@ -81,8 +81,9 @@ import {
 import { SLAB_THICKNESS, BIDET_BOTTOM, COFFEE_TABLE_HEIGHT, SAUNA_TIER_RISE, SAUNA_UPPER_BENCH, HOOD_BOTTOM, HOOKS_LINE, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_CABINET_BOTTOM, FURNITURE_HEIGHTS } from "./heights.js";
 import { STAIR_L_WIDTH } from "./stairs.js";
 import { shapedTableSeats } from "./table.js";
-import { BIDET_TYPES, DOOR_TYPES, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, type FurnitureType, type RoomType } from "./types.js";
+import { BIDET_TYPES, DOOR_TYPES, FURNITURE_TYPES, PARTITION_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, type FurnitureType, type RoomType } from "./types.js";
 import { BATH_SOURCE } from "./bath.js";
+import { GLASS_PARTITION, LOW_PARTITION, PARTITION_SOURCE, PARTITION_WALL_HEIGHT, PARTITION_WAY, SLATS_PARTITION } from "./partition.js";
 import { COLUMN_SIZE, COLUMN_SOURCE } from "./column.js";
 import { COOKTOP_BEHIND, COOKTOP_LANDING, COOKTOP_SOURCE } from "./worktop.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
@@ -127,7 +128,7 @@ const words = (list: readonly string[]): string => list.map(lower).join(", ");
 const choices = (list: readonly string[]): string => list.map(lower).join("|");
 
 const KINDS = new Set<string>([...COMMANDS, ...PLOT_COMMANDS]);
-const VALUES = new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...DOOR_TYPES, ...SHOWER_SHAPES, ...TABLE_SHAPES, ...TOILET_TYPES, ...BIDET_TYPES]);
+const VALUES = new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...DOOR_TYPES, ...SHOWER_SHAPES, ...TABLE_SHAPES, ...TOILET_TYPES, ...BIDET_TYPES, ...PARTITION_TYPES]);
 let PARAMETERS: Set<string> | undefined;
 
 /**
@@ -197,6 +198,7 @@ const roomRules = (types: readonly RoomType[]): string => types.map((type) => {
     rules.push(`at least ${parts.join(" and ")}`);
   }
   if (type === "BEDROOM") rules.push(`with a bed ${DOUBLE_BED_WIDTH}mm+ wide or two beds, best ${BEDROOM_SIZES.double.area / 1e6}sqm and ${BEDROOM_SIZES.double.width / 1000}m wide (one ${BEDROOM_SIZES.double.main / 1000}m wide in a home with a kitchen)`);
+  if (type === "BATHROOM") rules.push(`best ${BATHROOM_USUAL_WIDTH / 1000}m wide`);
   if (type === "SAUNA") rules.push("no window; its doors open outward; a shower in a space next to it");
   if (type === "GARAGE") rules.push(`a garage door ("type":"sectional", "roller" or "tilt") to the outside, at least ${GARAGE_DOOR_MIN_WIDTH}mm wide`);
   if (type === "CIRCULATION") rules.push(`counts toward the circulation share (warning above ${Math.round(CIRCULATION_LIMIT * 100)}%)`);
@@ -268,6 +270,7 @@ In a room, terrace, stair or void, on its walls:
 "window:<n>":{"wall":side,"offset":length,"width":length,"tall"?:true|"ceiling","curtains"?:true}
 "door:<n>", "opening:<n>":{"wall":side,"offset":length,"width":length}
 "<furniture>:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length,"rotate"?:degrees}
+"partition:<n>":{"wall":side,"offset":length,"padding"?:length,"width"|"depth":length,"type"?:"glass|slats","height"?:length}   (in a room)
 Doors, openings, windows and furniture take "clearance"?:length. A door, either way, also takes "type"?:"${choices(MAIN_DOOR_TYPES)}","leaves"?:1|2,"hinge"?:"left|right","slide"?:"start|end",
 "opening"?:"inward|outward","glass"?:true. Some furniture takes more:
 "bed:<n>" ... "nightstands"?:"start|end|both","foot_bench"?:true
@@ -454,6 +457,19 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   and 3D, and what "inner_dimensions" and "area" measure. Furniture on it stands from the edge of its ground, as in a
   room from the walls' inner faces: "padding" from the edge (at the house, the wall's outer face), "offset" from the
   corner where that edge starts.`,
+
+  partitions: `PARTITIONS
+- A partition is a wall that stands inside a room without dividing it: at the end of a wardrobe, between a shower and a
+  toilet, behind a bed. It takes no grid line, and the room stays one room with one area. A wall that closes off
+  a room is on a grid line.
+- It is written in its room and placed as furniture is. Write the length it runs: "depth" when it stands out from its
+  wall, "width" when it runs along it, held off it by "padding". The other is its thickness, unless written: an
+  inner wall's, for "type":"glass" ${GLASS_PARTITION}mm, for "type":"slats" (upright battens) ${SLATS_PARTITION}mm. It reaches the ceiling unless
+  "height" is written, takes no door and carries nothing. In Bedroom, Bath and Living:
+    "partition:1":{"wall":"top","offset":2200,"depth":600},
+    "partition:2":{"wall":"top","offset":900,"padding":1500,"width":2400}
+    "partition":{"wall":"top","offset":1000,"depth":1000,"type":"glass"}
+    "partition":{"wall":"right","offset":1800,"depth":2600,"height":1100}`,
 
   wallCoordinates: `WALL COORDINATES
 - An object in a space stands on one of its walls: "wall":"top", "bottom", "left" or "right" (or "diagonal" for a
@@ -746,16 +762,19 @@ ${roomRules(MAIN_ROOM_TYPES)}
 - A habitable room (living, kitchen, dining, bedroom, office) needs a window, or a door with "glass":true, in an outer
   wall.
 - Every room needs a door or opening, and the plan needs a door to "outside". A typed room should not be entered only
-  through a bathroom, WC, kitchen or bedroom, and a bathroom or WC should not open off a kitchen.
+  through a bathroom, WC, kitchen or bedroom, but a bedroom may through its walk-in wardrobe (a storage room), and a
+  bathroom or WC should not open off a kitchen.
 - A bed or cot belongs in a bedroom, wet fixtures (toilet, bidet, shower, bathtub) in a bathroom or WC, a heater in a sauna,
   and nowhere else.
 - Plan the way in from the front door. The living room and the kitchen are not ${DAY_ROOM_DEPTH} or more doorways deeper than the
   nearest bedroom. Advice: the stair, and a bedroom or bathroom while other bedrooms have a hall, are better not
-  entered only through a living, dining or kitchen room. A habitable, utility or circulation room has a way in from
+  entered only through a living, dining or kitchen room. A habitable or circulation room has a way in from
   inside the house, not only doors to the outside or a terrace.
 - A door from a circulation room swings into the room it leads to, not into the hall, unless the hall is reached only
-  through that room. A hall at least twice as long as it is wide does not run on past its last door, more than
-  ${DEAD_END_LIMIT}mm and more than it is wide, to an end with no door, window or furniture: shorten it and give the floor to a room.
+  through that room. A WC's, store's, sauna's or utility room's may open into the hall, and a bathroom's where it leaves
+  ${HALL_PASS_MIN}mm of it and crosses no other door. No door swings within ${STAIR_FOOT_CLEAR}mm of a stair's first step.
+- A hall at least twice as long as it is wide does not run on past its last door, more than ${DEAD_END_LIMIT}mm and more than it
+  is wide, to an end with no door, window or furniture: give that floor to a room.
 - In a home with a kitchen, ${FAMILY_BEDROOMS}+ bedrooms and furniture need somewhere to eat (a dining room, a table, or an island
   with "stools"), and a storey with ${FEW_BATHROOMS_BEDROOMS}+ bedrooms has two bathrooms, one with 2+ at least one.
 - An upstairs bathroom or WC has a bathroom, WC, kitchen, utility room or a room with a sink, washer, dishwasher or wet
@@ -770,6 +789,14 @@ ${roomRules(MAIN_ROOM_TYPES)}
 - On an upper storey it stands over a column, a bearing wall or an outer wall of the storey below.
   In a double-height room, write it on both storeys, the upper one in the void.
 - A bearing wall of an upper storey has a wall under it, or a column under each of its ends.`,
+
+  partitions: `PARTITION RULES
+- A partition is as solid as a wall, a glass, slatted or low one too: furniture may touch it, not overlap it, and none
+  stands in a clearance, a landing or a door's swing, or across a door, opening or window. One up to
+  ${LOW_PARTITION}mm high may stand before a window that is not "tall".
+- It leaves a way ${PARTITION_WAY}mm wide or more between the parts of its room. A solid or glass one ${PARTITION_WALL_HEIGHT}mm high or more makes a corner
+  for a corner shower or bath, and a shower has no glass of its own along it.
+- A piece with its back to a partition is written from the same wall, its "padding" to the partition's far face.`,
 
   stairs: `STAIRS
 - A flight needs at least ${STAIR_MIN_WIDTH}mm clear width, so a half-turn stair at least ${STAIR_MIN_WIDTH * 2 / 1000}m wide. Treads (goings) are at least
@@ -811,8 +838,6 @@ ${roomRules(MAIN_ROOM_TYPES)}
   there, and a mirror, are fine.
 - A window goes in an outer wall, never in a wall between two rooms. A door or opening lies in the wall of one room,
   never across the walls of two.
-- Nothing stands in front of a tall window: its ${WINDOW_CLEARANCE}mm clearance is kept free of all furniture, not only tall
-  furniture. Write "clearance":0 on fixed glass that may have a sofa against it.
 - A door inside a window is set into it. It may not stick out past the window's end; the warning gives the "offset"
   or "width" that fits it. The door keeps its landing and swing, and the window its clearance beside the door only.
 - Above the first storey, a door with no floor outside opens inward, never outward into the guard.
@@ -820,7 +845,7 @@ ${roomRules(MAIN_ROOM_TYPES)}
   ${CURTAIN_DEPTH}mm.`,
 
   furniture: `FURNITURE
-- A wardrobe is never less than ${WARDROBE_MIN_DEPTH}mm deep; ${FURNITURE_DEPTHS.WARDROBE}mm is usual. Run a wardrobe near a side wall right to it,
+- A wardrobe is never less than ${WARDROBE_MIN_DEPTH}mm deep (${WARDROBE_RAIL_DEPTH}mm in a storage room); ${FURNITURE_DEPTHS.WARDROBE}mm is usual. Run a wardrobe near a side wall right to it,
   never less than ${WARDROBE_WALL_GAP}mm short of it.
 - A "quadrant", "pentagon" or "corner" shower stands in a room corner, and so does a "quadrant" or "pentagon" bath: the
   message gives the "offset" that puts it there.
@@ -861,31 +886,31 @@ ${roomRules(MAIN_ROOM_TYPES)}
 
   clearances: `CLEARANCES
 - A clearance is floor that must stay free for something to be used: the work aisle in front of a counter, room to
-  pull out a chair, the landing at a door. No other furniture may stand in a clearance, and a
-  clearance may not run into a wall. Clearances may overlap each other: one aisle serves the
-  counters on both sides of it. A clearance ends at a wall: what stands behind the wall is not in it, except straight
-  through an opening.
+  pull out a chair, the landing at a door. No other furniture may stand in one, and it may not run
+  into a wall. Clearances may overlap: one aisle serves the counters on both sides of it. A clearance ends at a wall:
+  what stands behind it is not in it, except straight through an opening.
 - Each furniture kind has a standard clearance, measured from its footprint (for a table and a desk, from the top):
 ${clearanceTable(MAIN_FURNITURE)}
 - A shaped shower keeps a smaller activity space in front of its entry instead of a strip along its whole front
   (width x depth; "clearance" sets the depth). ${SHOWER_SHAPE_SOURCE}.
 ${showerTable}
 - Where two sides that meet at a corner both have a clearance, the corner between them is clear too, as deep as
-  both, so the free floor runs on round the item: all round a table, round the foot of a double bed. What stands that
-  far from the item itself, measured straight to it, is clear.
+  both, measured straight to the item: round the foot of a double bed, but not at a table's corners.
 - A table's sides with chairs keep ${FURNITURE_CLEARANCES.TABLE.depth}mm; its sides without keep a ${FURNITURE_CLEARANCES.TABLE.walkway}mm walkway, or nothing
   where a wall is nearer than that ("padding" behind the table, the free wall beyond an end). A round or oval table
   keeps a ring round its top instead, as deep beside each side as that side's clearance; beside a side with none, the
   ring stops level with the top, so a round table may stand against its wall.
 - A rectangular table's side without chairs may be pushed against another piece (within ${TABLE_PUSHED_AGAINST}mm), such as the end of
   an island. A coffee table may stand in front of a tv_stand, and in front of a sofa or armchair at least
-  ${COFFEE_TABLE_GAP}mm from it. A table with "chairs":[] may too, but it is ${FURNITURE_HEIGHTS.TABLE}mm high.
-- A straight shower or bathtub needs ${STEP_OUT_WIDTH}mm of its front free, anywhere along it, not all of it: a basin may stand before
-  the rest. A bench in a sauna needs ${BENCH_ACCESS_WIDTH}mm: the heater may stand before the rest, at its safety distance.
-- A single bed ("width" under ${DOUBLE_BED_WIDTH}mm) keeps its side clearance on one end only, the freer one, and ${BED_ACCESS_WIDTH}mm of
-  its length free is enough: a desk may stand beside the rest. Push it into a corner and it is used from its open side.
+  ${COFFEE_TABLE_GAP}mm from it, or right beside it if no side is over ${SIDE_TABLE_MAX}mm. A table with "chairs":[] may too, but it is ${FURNITURE_HEIGHTS.TABLE}mm high.
+- Of some clearances a part of the width is enough, anywhere along it: ${BENCH_ACCESS_WIDTH}mm of a sauna bench, ${DESK_ACCESS_WIDTH}mm of a desk,
+  ${DOUBLE_BED_ACCESS_WIDTH}mm of each side of a double bed, a way ${PASSAGE_LANE}mm wide straight through a door's landing.
+- A single bed ("width" under ${DOUBLE_BED_WIDTH}mm) may have a wall or a wardrobe at its foot and its other side,
+  and a desk beside the rest of its clear one.
+- A seat may stand at a bed's foot, and a tv_stand ${TV_BED_CLEARANCE}mm from it.
 - Stand a bed's head against a wall without a window: one that runs across its width there is advice to move it.
-- Behind a table's chairs plan the whole ${FURNITURE_CLEARANCES.TABLE.depth}mm; check warns only under ${SEATED_PASS_MIN}mm, where nobody edges past.
+- Plan the whole depth. check warns behind a table's chairs only under ${SEATED_PASS_MIN}mm, or ${CHAIR_PULL_OUT}mm to a wall; beside a bed under
+  ${BED_SIDE_WALL_MIN}mm to a wall; before kitchen units where a dining table's top is within ${KITCHEN_CLEARANCE}mm or its chairs ${CHAIR_PULL_OUT}mm.
 - What pokes into a piece's clearance no wider than ${CLEARANCE_CORNER.width}mm and at least ${CLEARANCE_CORNER.gap}mm away is walked round: no warning.
 - Kitchen units (cabinet, sink, oven, cooktop, fridge, dishwasher, washer) on perpendicular walls meet in the corner of
   an L and do not block each other's clearance; nor do two wardrobes (an L of rails in a walk-in wardrobe). Units
@@ -894,8 +919,7 @@ ${showerTable}
   hinged door as its leaf ("width" - ${2 * DOOR_FRAME}mm).
   On the side a hinged door swings into, the landing is at least as deep as the leaf is wide, so it covers the swing.
 - A window keeps ${WINDOW_CLEARANCE}mm in front of it free of tall furniture (${words(TALL_FURNITURE)}), to let in light and reach it.
-  Low furniture such as a desk, a bed, a sofa, a tv_stand or a counter may stand under a window, but not in front of a
-  tall window, which reaches the floor: its clearance is kept free of all furniture.
+  Low furniture such as a desk, a bed or a sofa may stand under a window, and before a tall one.
 - ${WALL_HUNG.filter((type) => type !== "MIRROR").map(lower).join(" and ")} hang on the wall and take no floor: they may hang in any piece's clearance or a window's, but not in a
   door's landing. A mirror, flat on the wall, blocks no clearance at all.
 - "clearance" overrides the depth on every side and corner the item has one; "clearance":0 turns it off.
@@ -947,7 +971,8 @@ plandl.org/spec/checks.txt).`,
 - Kitchen islands: ${jsonTerms(ISLAND_SOURCE)}.
 - Cooktops: ${jsonTerms(COOKTOP_SOURCE)}.
 - Corner baths: ${jsonTerms(BATH_SOURCE)}.
-- Columns: ${jsonTerms(COLUMN_SOURCE)}.`
+- Columns: ${jsonTerms(COLUMN_SOURCE)}.
+- Partitions: ${jsonTerms(PARTITION_SOURCE)}.`
 };
 
 export const PLANDL_GUIDE = `PlanDL ${SPEC_VERSION} guide\n\n${GUIDE_INTRO}\n\n${Object.values(GUIDE).join("\n\n")}\n`;
@@ -1053,11 +1078,11 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [LANGUAGE.version, LANGUAGE.lexical, LANGUAGE.definitions]),
   section("grid", "Grid, rooms and names", "the grid's lines and indices, gridlines, spaces as cells, names and labels",
     [LANGUAGE.gridRooms, LANGUAGE.names]),
-  section("walls", "Walls and wall coordinates", "wall thicknesses, default, bearing lines, columns, a terrace's ground, \"wall\" and \"offset\"",
-    [LANGUAGE.walls, LANGUAGE.wallCoordinates], [GUIDE.columns]),
-  section("doors-windows", "Doors, openings and windows", "hinged, double, sliding and pocket doors, openings, glass doors, windows, curtains; checks",
+  section("walls", "Walls and wall coordinates", "wall thicknesses, bearing lines, columns, partitions, a terrace's ground, \"offset\"",
+    [LANGUAGE.walls, LANGUAGE.partitions, LANGUAGE.wallCoordinates], [GUIDE.columns, GUIDE.partitions]),
+  section("doors-windows", "Doors, openings and windows", "doors of each type, openings, glass doors, windows, curtains",
     [LANGUAGE.doors], [GUIDE.doors]),
-  section("furniture", "Furniture", "each kind's parameters: beds, sofas, tables, islands, showers, kitchens; checks",
+  section("furniture", "Furniture", "each kind's parameters: beds, sofas, tables, islands, showers, kitchens",
     [LANGUAGE.furniture], [GUIDE.furniture]),
   section("room-types", "Room types", "\"type\" and each type's rules: windows, fixtures, least sizes, access",
     [LANGUAGE.roomTypes], [GUIDE.roomTypes]),
@@ -1069,31 +1094,31 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [LANGUAGE.merge]),
   section("diagonal-walls", "Diagonal walls (half)", "rooms cut on the diagonal, and what goes on a diagonal wall",
     [LANGUAGE.half]),
-  section("storeys-stairs", "Storeys and stairs", "storeys, stairs, voids; checks; as an add-on, basements",
+  section("storeys-stairs", "Storeys and stairs", "storeys, stairs, voids; as an add-on, basements",
     [LANGUAGE.storeys], [GUIDE.stairs], ["basements"]),
   section("roofs", "Roofs and covered terraces", "roof types, pitch, overhang and gables; a roof over a terrace, on posts",
     [], [], ["roofs", "coveredTerraces"]),
-  section("carports-garages-saunas-pools", "Garages and saunas", "saunas; as an add-on, garages and cars; checks (carports and pools: sites)",
+  section("carports-garages-saunas-pools", "Garages and saunas", "saunas; as an add-on, garages and cars (carports and pools: sites)",
     [LANGUAGE.saunas], [GUIDE.saunas], ["cars"]),
-  section("fireplaces-chimneys", "Fireplaces, chimneys and vent channels", "fireplaces, stoves, chimneys and vent channels; checks",
+  section("fireplaces-chimneys", "Fireplaces, chimneys and vent channels", "fireplaces, stoves, chimneys and vent channels",
     [], [], ["fireplaces"]),
   section("indoor-plants", "Indoor plants and flowers", "potted plants, planters, flowers on a table",
     [], [], ["indoorPlants"]),
-  section("gardens", "Plots: land, fence, paths, garden", "a plot's fence, gates, paths, plants, furniture; a planted courtyard; checks",
+  section("gardens", "Plots: land, fence, paths, garden", "a plot's fence, gates, paths, plants, furniture; a planted courtyard",
     [], [], ["plots"]),
-  section("sites", "Buildings, carports, pools on a plot", "buildings on a plot, each built to a plan; carports, pools; checks",
+  section("sites", "Buildings, carports, pools on a plot", "buildings on a plot, each built to a plan; carports, pools",
     [], [], ["buildings"]),
-  section("options", "Options", "alternatives a reader picks, in a plan or a plot",
+  section("options", "Options", "alternatives a reader picks",
     [], [], ["options"]),
   section("workflow", "Workflow", "the steps from a brief to a checked plan (in the core)",
     [], [GUIDE.workflow]),
-  section("changes", "Changing a plan", "a JSON Merge Patch of what changes, and what plandl apply reports",
+  section("changes", "Changing a plan", "a JSON Merge Patch of what changes",
     [], [GUIDE.changes]),
   section("commands", "Commands", "every command and option, and how a diagnostic reads",
     [], [GUIDE.commands]),
   section("inference", "Inference", "what plandl infer writes in \"inferred\", and how areas are counted",
     [], [GUIDE.inference]),
-  section("checks", "What check verifies", "every error, warning and advice by its code, but the add-ons' own warnings",
+  section("checks", "What check verifies", "every error, warning and advice by its code, but the add-ons'",
     [], [GUIDE.checks], [], [CHECKS.errors, CHECKS.warnings]),
   section("sources", "Sources", "the standards behind the sizes and rules",
     [], [GUIDE.sources])
@@ -1170,8 +1195,8 @@ export const CORE_EXAMPLE = `{
 export const PLANDL_CORE = `PlanDL ${SPEC_VERSION} core
 
 PlanDL is an LLM-first language for floor plans on a rectangular grid, written as JSON. Read this core first. It ends with an index of
-sections that give the details; those marked add-on are for what a brief may ask beyond the home itself. The main
-specification is plandl spec --main, or plandl.org/spec.txt and guide.txt; the add-ons plandl.org/addons.txt.
+sections with the details; those marked add-on go beyond a home. The main
+specification is plandl.org/spec.txt and guide.txt, the add-ons plandl.org/addons.txt.
 
 SYNTAX
 - A plan is a .plandl.json file, {"version":"${SPEC_VERSION}","plan:House":{...}}, of objects under keys "kind:name"
@@ -1195,6 +1220,7 @@ GRID AND ROOMS
   edge of some space.
 - A name is a bare word (MainBedroom, Bed-2), unique and case-sensitive; "label":"Main bedroom" is drawn instead.
 - An L-shaped room is rectangles joined with "merge" (section merge). A terrace is open ground outside the walls.
+- A partition is a wall inside a room that does not divide it, "depth" long out from its wall or "width" along it.
 
 WALLS AND OFFSETS
 - Inner walls are ${wall("INNER_THICKNESS")}mm, centred on their grid line. Outer walls are ${wall("OUTER_THICKNESS")}mm: ${wall("INNER_THICKNESS") / 2}mm inside the grid line, the
@@ -1212,7 +1238,7 @@ DOORS, OPENINGS AND WINDOWS
   second space's wall when the two share more than one. Every room needs a door or opening, the plan an entrance.
 - A door's "width" is the opening in the wall: its leaf is "width" - ${2 * DOOR_FRAME}mm and sweeps a quarter circle that wide,
   which furniture must keep out of. Entrances are 900-1000mm, room doors 800-900mm. "leaves":2 is a double door;
-  "type":"sliding" slides along the wall beside it, "pocket" into it.
+  "type":"sliding" slides along the wall, "pocket" into it.
 - "window":{"wall":"top","offset":1500,"width":2000} in a room goes in an outer wall (to "outside" or a terrace),
   never between rooms. It is fixed glass: what opens is a door. "glass":true makes a door glass, which serves as a
   window in an outer wall. A door inside a window is set into it. "tall":true takes a window down to the floor,
@@ -1220,20 +1246,20 @@ DOORS, OPENINGS AND WINDOWS
 
 FURNITURE
 - In its room, "width" runs along the wall from "offset", "depth" out into the room, and "padding" is a gap from the
-  wall. "rotate":45 then turns a loose piece, as an armchair, clockwise about its middle. It must fit on its wall and in its room.
+  wall. "rotate":45 then turns a loose piece clockwise about its middle. It must fit on its wall and in its room.
 - Standard depths in mm, used without "depth": ${depthList}.
 - Each piece keeps a clearance, floor in front of it that nothing else stands on and no wall cuts;
   clearances may overlap. Depths in mm: ${clearanceList}.
   Doors and openings keep a landing ${PASSAGE_CLEARANCE}mm deep on each side. A window keeps ${WINDOW_CLEARANCE}mm in front free of tall
-  furniture (${words(TALL_FURNITURE)}); low furniture may stand under it.
-  A bed keeps its clearance at the foot and on both sides (a single bed or a cot on one side); a table all round.
+  furniture (${words(TALL_FURNITURE)}); low furniture may stand there.
+  A double bed keeps it at the foot and both sides, a single bed or cot on one side, a table all round.
 - "nightstands":"both" adds a ${NIGHTSTAND_WIDTH}mm nightstand each side of a bed's headboard, beyond "width"; "foot_bench":true a bench
   across its foot. A table seats chairs front and back. A vanity desk is a dressing table; a bathroom vanity is a sink.
 
 ROOM TYPES
 "type" is optional. plandl check holds a typed room to its type's rules; an untyped room gets only geometric checks.
 ${roomRules(MAIN_ROOM_TYPES)}
-A bathroom or WC needs no window. A typed room should not be entered only through a bathroom, WC, kitchen or
+A typed room should not be entered only through a bathroom, WC, kitchen or
 bedroom, nor a bathroom or WC off a kitchen. A toilet, bidet, shower or bathtub goes in a bathroom or WC, a bed or
 cot in a bedroom.
 

@@ -40,17 +40,18 @@ test("a tall window's glass reaches the floor and keeps the window head", () => 
   assert.deepEqual(windowGlass({}, heights), { sill: heights.sill, head: heights.head });
 });
 
-test("a sofa may stand under a window, but not in front of a tall one", () => {
+test("a sofa may stand under a window and before a tall one, but a wardrobe before neither", () => {
   const sofa = "SOFA WALL=Living_TOP OFFSET=1m PADDING=100mm WIDTH=2m";
-  assert.deepEqual(found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m", sofa), "CLEARANCE_BLOCKED"), []);
-  const [message, ...rest] = found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE", sofa), "CLEARANCE_BLOCKED");
-  assert.deepEqual(rest, []);
-  assert.match(message, /^The sofa in Living stands 100mm in front of the tall window\./);
-  assert.match(message, /keep 600mm free there, or write CLEARANCE=0 on the window if it is fixed glass/);
-  // Fixed glass: CLEARANCE=0 lets the sofa stand against it.
-  assert.deepEqual(found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE CLEARANCE=0", sofa), "CLEARANCE_BLOCKED"), []);
-  // 600mm clear of the glass is enough.
-  assert.deepEqual(found(plan("WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m TALL=TRUE", "SOFA WALL=Living_TOP OFFSET=1m PADDING=700mm WIDTH=2m"), "CLEARANCE_BLOCKED"), []);
+  const wardrobe = (padding) => `WARDROBE WALL=Living_TOP OFFSET=1m PADDING=${padding}mm WIDTH=2m DEPTH=600mm CLEARANCE=0`;
+  for (const tall of ["", " TALL=TRUE", " TALL=CEILING"]) {
+    const window = `WINDOW WALL=Living_TOP OFFSET=1m WIDTH=2m${tall}`;
+    assert.deepEqual(found(plan(window, sofa), "CLEARANCE_BLOCKED"), []);
+    const [message, ...rest] = found(plan(window, wardrobe(100)), "CLEARANCE_BLOCKED");
+    assert.deepEqual(rest, []);
+    assert.match(message, /^The wardrobe in Living stands 100mm in front of the (tall )?window\. Tall furniture there blocks the light and the reach to open it: keep it 600mm away\./);
+    assert.deepEqual(found(plan(`${window} CLEARANCE=0`, wardrobe(100)), "CLEARANCE_BLOCKED"), []);
+    assert.deepEqual(found(plan(window, wardrobe(700)), "CLEARANCE_BLOCKED"), []);
+  }
 });
 
 test("a tall window counts as a window for daylight", () => {
