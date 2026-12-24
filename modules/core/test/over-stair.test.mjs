@@ -1,5 +1,6 @@
 // node --test modules/core/test/over-stair.test.mjs (after npm run build) — rooms of the upper storey over a stair's first steps.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { openingRailings, orientPlan, resolveSource } from "@plandl/core/internal";
 
@@ -91,4 +92,15 @@ test("turned and mirrored, the room keeps its floor", () => {
     assert.equal(Math.round(spaceOf(turned, "Study", "Upper").area), 2280000, `${rotate} ${mirror}`);
     assert.equal(turned.openings.filter(({ edge }) => edge).length, 1);
   }
+});
+
+test("a room too far over the steps is given a grid line there, not the free cells beside them", () => {
+  const source = readFileSync(new URL("../../../examples/open-stair.plandl.json", import.meta.url), "utf8");
+  const far = JSON.parse(source);
+  far["plan:House"]["gridline:OverSteps"].y = 4000;
+  const errors = resolveSource(JSON.stringify(far)).plan.diagnostics.filter(({ severity }) => severity === "error");
+  assert.deepEqual(errors.map(({ code }) => code), ["ROOM_OVERLAP"]);
+  assert.match(errors[0].message, /add "gridline:BesideStair":\{"y":3800\} to the plan, and end Closet on it, or move Closet off the stair\.$/);
+  far["plan:House"]["gridline:OverSteps"].y = 3800;
+  assert.deepEqual(resolveSource(JSON.stringify(far)).plan.diagnostics.filter(({ severity }) => severity === "error"), []);
 });
