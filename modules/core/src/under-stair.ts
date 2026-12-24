@@ -1,4 +1,4 @@
-import { HEADROOM_STANDING, HEADROOM_STORE } from "./defaults.js";
+import { HEADROOM_STANDING, HEADROOM_STORE, STAIR_DEPTH } from "./defaults.js";
 import { lineNames, rangeLabel } from "./gridlines.js";
 import { SLAB_THICKNESS } from "./heights.js";
 import { area as polygonArea, clipConvex, rectangle, subtractConvex } from "./polygons.js";
@@ -106,24 +106,31 @@ function placeOn(stair: ResolvedRoom, room: ResolvedRoom, { grid, inset, free, f
   name: string;
 }): string {
   const floor = floorOf([Math.max(stair.x[0], room.x[0]), Math.min(stair.x[1], room.x[1])], [Math.max(stair.y[0], room.y[0]), Math.min(stair.y[1], room.y[1])]);
-  let best: { x: [number, number]; y: [number, number]; score: number } | undefined;
+  let best: { x: [number, number]; y: [number, number]; own: number; score: number } | undefined;
   for (let x0 = stair.x[0]; x0 < stair.x[1]; x0 += 1) for (let x1 = x0 + 1; x1 <= stair.x[1]; x1 += 1) {
     for (let y0 = stair.y[0]; y0 < stair.y[1]; y0 += 1) for (let y1 = y0 + 1; y1 <= stair.y[1]; y1 += 1) {
       if (!fits([x0, x1], [y0, y1])) continue;
       const own = sizeOf(shared(floorOf([x0, x1], [y0, y1]), floor));
       // The most of what the room asked for and no more than that, or if none of it is free, the most there is.
       const score = own > 1 ? own * 1000 - sizeOf(floorOf([x0, x1], [y0, y1])) : sizeOf(floorOf([x0, x1], [y0, y1])) / 1000;
-      if (!best || score > best.score) best = { x: [x0, x1], y: [y0, y1], score };
+      if (!best || score > best.score) best = { x: [x0, x1], y: [y0, y1], own, score };
     }
   }
-  if (best) return `Of its cells, take only X=${rangeLabel(grid, "X", best.x)} Y=${rangeLabel(grid, "Y", best.y)}, or move ${room.name} off the stair.`;
-  // The largest rectangle of it, across the edges of its parts.
+  // Cells it did not ask for are no answer where a part of those it did is free: a grid line there is.
+  const part = (box: Box): number => {
+    const both = shared(box, floor);
+    return both.maxX - both.minX < STAIR_DEPTH || both.maxY - both.minY < STAIR_DEPTH ? 0 : sizeOf(both);
+  };
+  const some = free.some((box) => part(box) > 0);
+  if (best && (best.own > 1 || !some)) return `Of its cells, take only X=${rangeLabel(grid, "X", best.x)} Y=${rangeLabel(grid, "Y", best.y)}, or move ${room.name} off the stair.`;
+  // The largest rectangle of it, or the one with the most of what the room asked for, across the edges of its parts.
   const edges = (low: "minX" | "minY", high: "maxX" | "maxY"): number[] => [...new Set(free.flatMap((box) => [box[low], box[high]]))].sort((a, b) => a - b);
   const [xs, ys] = [edges("minX", "maxX"), edges("minY", "maxY")];
+  const better = (box: Box, than: Box): boolean => Math.abs(part(box) - part(than)) > 1 ? part(box) > part(than) : sizeOf(box) > sizeOf(than) + 1;
   let largest = free[0]!;
   for (const minX of xs) for (const maxX of xs) for (const minY of ys) for (const maxY of ys) {
     const box = { minX, maxX, minY, maxY };
-    if (sizeOf(box) > sizeOf(largest) + 1 && maxX > minX && maxY > minY && sizeOf(box) - free.reduce((sum, part) => sum + sizeOf(shared(box, part)), 0) <= 1) largest = box;
+    if (maxX > minX && maxY > minY && better(box, largest) && sizeOf(box) - free.reduce((sum, part) => sum + sizeOf(shared(box, part)), 0) <= 1) largest = box;
   }
   const lines = (["x", "y"] as const).flatMap((axis) => {
     const [low, high] = axis === "x" ? [largest.minX, largest.maxX] : [largest.minY, largest.maxY];
