@@ -21,13 +21,31 @@ test("no published text has the old line syntax", () => {
   assert.deepEqual(found, []);
 });
 
-test("the package READMEs' plans have no errors", () => {
-  for (const file of ["packages/plandl/README.md", "modules/core/README.md"]) {
-    const plan = /^\{\n {2}"version"[\s\S]*?^\}/m.exec(readFileSync(file, "utf8").replace("resolveSource(`{", "resolveSource(`\n{"))?.[0];
-    assert.ok(plan, `${file} has a plan`);
-    const { diagnostics } = core.resolveSource(plan).plan;
-    assert.deepEqual(diagnostics.filter(({ severity }) => severity === "error").map(({ code }) => code), [], file);
+/** The whole plans a text shows: JSON blocks that start with their version, and the one in the core README's code. */
+const plansIn = (file) => [...readFileSync(file, "utf8").replace("resolveSource(`{", "resolveSource(`\n{").matchAll(/^\{\n {2}"version"[\s\S]*?^\}/gm)].map(([plan]) => plan);
+
+test("the plans a reader copies first check without a warning", () => {
+  for (const file of ["README.md", "packages/plandl/README.md", "skills/plandl/SKILL.md"]) {
+    const plans = plansIn(file);
+    assert.ok(plans.length > 0, `${file} has a plan`);
+    for (const plan of plans) {
+      const found = core.resolveSource(plan).plan.diagnostics.filter(({ severity }) => severity !== "advice");
+      assert.deepEqual(found.map(({ code }) => code), [], file);
+    }
   }
+});
+
+test("the core README's plan has no errors", () => {
+  const [plan] = plansIn("modules/core/README.md");
+  assert.ok(plan);
+  assert.deepEqual(core.resolveSource(plan).plan.diagnostics.filter(({ severity }) => severity === "error"), []);
+});
+
+test("the README's patch applies to its plan", () => {
+  const patch = /<!-- nocheck[^\n]*\n```json\n([\s\S]*?)```/.exec(readFileSync("README.md", "utf8"))?.[1];
+  assert.ok(patch);
+  const changed = core.applyPatch(plansIn("README.md")[0], patch);
+  assert.deepEqual(core.resolveSource(changed.source).plan.diagnostics.filter(({ severity }) => severity !== "advice"), []);
 });
 
 test("the core README names functions the package has", () => {

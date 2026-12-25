@@ -2,7 +2,7 @@
   "name": "plandl",
   "version": "0.1.0",
   "license": "MIT",
-  "author": "Dmitry Degtyarev <contact@plandl.org> (https://www.linkedin.com/in/mitek/)",
+  "author": "Dmitry Degtyarev <contact@plandl.com> (https://www.linkedin.com/in/mitek/)",
   "private": true,
   "description": "An LLM-first language for floor plans: small, strict, on a grid, written as JSON",
   "type": "module",
