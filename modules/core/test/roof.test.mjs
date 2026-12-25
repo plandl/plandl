@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { orientSource, parseLines } from "@plandl/core/internal";
 import { gableEdges, resolvePlan, roofOf, roofOutlines, storeyPlan } from "@plandl/core/internal";
+import { roofShapes } from "@plandl/core/geometry";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 
@@ -118,4 +119,56 @@ test("orient turns a shed roof's DOWN and the sides of its GABLES with the plan"
   assert.deepEqual(problems(turned), []);
   assert.match(orientSource(plan(...BOX, "ROOF TYPE=SHED DOWN=LEFT"), 0, true), /^ROOF TYPE=SHED DOWN=RIGHT$/m);
   assert.match(orientSource(plan(...BOX, "ROOF TYPE=SHED DOWN=LEFT"), 3), /^ROOF TYPE=SHED DOWN=BOTTOM$/m);
+});
+
+// A two-storey house with a corner cut off on the slant, the upper storey's cut 50mm longer than the ground storey's: the
+// two slanted walls run 13mm apart after 1.5m. The Study (X 1.5-4m, Y 0-2.5m) stands out under it, with a roof of its own.
+const SLANTED = [
+  "GRID LINES_X=[1500mm,4000mm,4050mm,9000mm] LINES_Y=[2500mm,4000mm,8000mm]",
+  "STOREY NAME=Ground",
+  "ROOM NAME=Study TYPE=OFFICE X=[1,2] Y=[0,2] MERGE=[Nook]",
+  "ROOM NAME=Nook X=[0,1] Y=[1,2] HALF=TOP_RIGHT",
+  "ROOM NAME=Living TYPE=LIVING X=[0,2] Y=[2,3]",
+  "ROOM NAME=Kitchen TYPE=KITCHEN X=[2,4] Y=[0,3]",
+  "STOREY NAME=Upper",
+  "ROOM NAME=Corner X=[0,3] Y=[0,2] HALF=TOP_RIGHT",
+  "ROOM NAME=Bedroom TYPE=BEDROOM X=[0,3] Y=[2,3] MERGE=[Corner]",
+  "ROOM NAME=Guest TYPE=BEDROOM X=[3,4] Y=[0,3]"
+];
+const onGround = (source) => roofOutlines(resolve(source)).filter(({ storey }) => storey === 0).map(({ rings, kinds }) => rings[0].map((p, i) => [Math.round(p.x), Math.round(p.y), kinds[0][i]]));
+/** How far the eaves reach past the outline they stand out from, at the furthest, mm. */
+const reachOf = (source) => Math.max(...roofShapes(resolve(source)).map(({ shape }) => {
+  const box = (points) => ["x", "y"].flatMap((axis) => [-Math.min(...points.map((p) => p[axis])), Math.max(...points.map((p) => p[axis]))]);
+  const [outline, eaves] = [box(shape.outline.flat()), box(shape.eaveRings.flatMap((ring) => ring.points))];
+  return Math.max(...eaves.map((value, k) => value - outline[k]));
+}));
+
+test("the wedge between two slanted walls almost in line gets no roof, and the roof beside it closes where it was", () => {
+  const source = plan(...SLANTED);
+  // Only the Study's triangle is left, its left wall run on 19mm to the wall it leans on.
+  assert.deepEqual(onGround(source), [[[1500, 2519, "eave"], [1500, 0, "eave"], [4050, 0, "abut"]]]);
+  // No corner stands out further than a square corner's eaves do: 400mm past walls 350mm out. It was 50m.
+  for (const turns of [0, 1, 2, 3]) for (const mirror of [false, true]) {
+    assert.ok(reachOf(orientSource(source, turns, mirror)) < 751, `${turns} ${mirror}: ${reachOf(orientSource(source, turns, mirror))}`);
+  }
+});
+
+test("a roof that is all wedge is no roof", () => {
+  // Without the Study only the wedge is left, X 0-1.5m.
+  const source = plan(...SLANTED, "ROOF").replace(/^ROOM NAME=Study.*$/m, "ROOM NAME=Study TYPE=OFFICE X=[1,2] Y=[1,2] MERGE=[Nook]").replace("X=[2,4] Y=[0,3]", "X=[2,4] Y=[1,3]");
+  assert.deepEqual(resolve(source).diagnostics.filter(({ severity }) => severity === "error"), []);
+  assert.deepEqual(onGround(source), []);
+});
+
+test("a slanted wall that leaves a roof wide enough keeps its shape, with a short end where it would run to a needle", () => {
+  // The upper storey's cut 300mm longer: 2 degrees between the walls, and 77mm of roof after 1.5m.
+  const wider = plan(...SLANTED).replace("4050mm", "4300mm");
+  const [outline] = onGround(wider);
+  assert.equal(outline.length, 5);
+  assert.ok(outline.every(([x]) => x > 900));
+  // The eaves of that end stand out as a square corner's do, seen on the slant: 750mm x 1.41. It was 9.8m.
+  assert.ok(reachOf(wider) < 1061);
+  // 22 degrees is a corner like any other.
+  const wide = plan(...SLANTED).replace("4050mm", "7000mm");
+  assert.ok(onGround(wide)[0].some(([x, y]) => x === 0 && y === 4000));
 });

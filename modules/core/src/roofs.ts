@@ -95,8 +95,8 @@ export function roofOutlines(plan: ResolvedPlan): RoofOutline[] {
     const pieces = roofedSpaces(storey.part).flatMap((space) => openParts(space, above));
     if (pieces.length === 0) return;
     for (const group of ringGroups(unionOutline(pieces))) {
-      const { rings, kinds } = classify(group, above);
-      outlines.push({ storey: index, top: storey.top, rings, kinds });
+      const { rings, kinds } = cutTails(classify(group, above));
+      if (rings.length > 0) outlines.push({ storey: index, top: storey.top, rings, kinds });
     }
   });
   return outlines;
@@ -164,6 +164,74 @@ function classify(rings: Point[][], above: readonly ResolvedRoom[]): { rings: Po
     outKinds.push(kinds);
   }
   return { rings: outRings, kinds: outKinds };
+}
+
+/** What is left between two walls that are almost in line is no roof where it is narrower than this, mm. */
+const TAIL_WIDTH = 50;
+/** A corner sharper than this, degrees, runs to a point many overhangs out once its eaves stand out from the walls. */
+const TAIL_ANGLE = 15;
+
+/**
+ * Cuts the thin tails off a roof's outline. Where a slanted wall of the storey above stands almost in line with one of
+ * this storey, a wedge some millimetres wide is left between them, and its eaves would meet far out from the house. A
+ * tail goes as far as it is narrower than TAIL_WIDTH: back to the outline's next corner, whose other edge runs on to
+ * close it, or to a short end across it. An outline that is all tail has no rings left.
+ */
+function cutTails({ rings, kinds }: { rings: Point[][]; kinds: RoofEdgeKind[][] }): { rings: Point[][]; kinds: RoofEdgeKind[][] } {
+  const cut = rings.map((ring, r) => cutRing(ring, kinds[r]!));
+  // Without its outer ring, the first, there is no roof.
+  const kept = cut[0]!.points.length < 3 ? [] : cut.filter(({ points }) => points.length >= 3);
+  return { rings: kept.map(({ points }) => points), kinds: kept.map((ring) => ring.kinds) };
+}
+
+function cutRing(ring: readonly Point[], ringKinds: readonly RoofEdgeKind[]): { points: Point[]; kinds: RoofEdgeKind[] } {
+  // Each corner with the kind of the edge from it to the next; the inside is on the left.
+  let corners = ring.map((at, i) => ({ at, kind: ringKinds[i]! }));
+  const towards = (from: Point, to: Point): { length: number; x: number; y: number } => {
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    return { length, x: (to.x - from.x) / length, y: (to.y - from.y) / length };
+  };
+  const sharp = Math.tan((TAIL_ANGLE * Math.PI) / 180);
+  // A cut leaves blunter corners than the one it takes; the count is only a guard.
+  for (let step = 0; step < 4 * ring.length && corners.length >= 3; step += 1) {
+    const tip = corners.findIndex(({ at }, i) => {
+      const on = towards(at, corners[(i + 1) % corners.length]!.at);
+      const back = towards(at, corners.at(i - 1)!.at);
+      const sine = on.x * back.y - on.y * back.x;
+      return sine >= 0 && sine < sharp * (on.x * back.x + on.y * back.y);
+    });
+    if (tip < 0) break;
+    const [{ at, kind }, ...rest] = [...corners.slice(tip), ...corners.slice(0, tip)] as [typeof corners[number], ...typeof corners];
+    const [next, last] = [rest[0]!, rest.at(-1)!];
+    const [on, back] = [towards(at, next.at), towards(at, last.at)];
+    const sine = on.x * back.y - on.y * back.x;
+    const place = (edge: { x: number; y: number }, along: number): Point => ({ x: at.x + edge.x * along, y: at.y + edge.y * along });
+    if (Math.min(on.length, back.length) * sine > TAIL_WIDTH) {
+      // It widens before either edge ends: a short end across it.
+      const along = TAIL_WIDTH / sine;
+      corners = [{ at: place(back, along), kind: "eave" }, { at: place(on, along), kind }, ...rest];
+      continue;
+    }
+    // Thin all along the shorter edge, which goes. The edge past it, `other`, runs on to the longer edge, moving its
+    // corner by no more than two tail widths; where it would have to go further, a short end closes the outline there.
+    const onward = on.length <= back.length;
+    const [near, beyond, long] = onward ? [next, rest[1]!, back] : [last, rest.at(-2)!, on];
+    const other = towards(near.at, beyond.at);
+    const [dx, dy] = [near.at.x - at.x, near.at.y - at.y];
+    const [along, off] = [dx * long.x + dy * long.y, dx * long.y - dy * long.x];
+    const slant = other.x * long.y - other.y * long.x;
+    const closes = Math.abs(off) <= 2 * TAIL_WIDTH * Math.abs(slant) && slant !== 0;
+    const meets = closes ? along - (off * (other.x * long.x + other.y * long.y)) / slant : along;
+    if (closes && meets >= long.length - 1) {
+      // It meets the longer edge at its far corner, so that edge goes too.
+      corners = onward ? [...rest.slice(1, -1), { at: last.at, kind: near.kind }] : rest.slice(0, -1);
+    } else if (onward) {
+      corners = closes ? [{ at: place(long, meets), kind: near.kind }, ...rest.slice(1)] : [{ at: place(long, along), kind: "eave" }, ...rest];
+    } else {
+      corners = [{ at: place(long, meets), kind }, ...rest.slice(0, -1), ...(closes ? [] : [{ at: near.at, kind: "eave" as const }])];
+    }
+  }
+  return { points: corners.map(({ at }) => at), kinds: corners.map((corner) => corner.kind) };
 }
 
 function collinear(from: Point, to: Point, ux: number, uy: number): boolean {

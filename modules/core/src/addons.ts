@@ -145,7 +145,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     ],
     text: `- Every part of a storey with nothing above it has a roof: its rooms, stairs and voids, less what the storey above
   stands on. Its edges are eaves where open air is outside; where a room or terrace of the storey above is, the roof
-  stops at it and leans against that storey's wall, made flatter if need be to stay below the sills of its windows.
+  stops at it and leans against that storey's wall, made flatter if need be to stay below the sills of its windows. A strip
+  under 50mm wide between two walls nearly in line has none.
 - A roof object describes that roof. Write it in its storey (in the plan when it has no storeys), at most one to a
   storey (DUPLICATE_ROOF). A storey without one has a hip roof at ${ROOF_PITCH} degrees with eaves ${ROOF_OVERHANG}mm out.
 - "type":"hip" (the default) slopes up from every eave. "gable" ends some eaves in an upright gable: those "gables"
