@@ -2,7 +2,7 @@
 // fixtures, written as the compiler's lines, as JSON.
 
 import { readLineWords } from "../parser/parser.js";
-import { BARE, isObject, jsonValue, keyFor, NAMED, ORDER, SPACES, UNIQUE, WALL_SIDE, kindOf, wordToJson, findKey, type JsonObject } from "./keys.js";
+import { BARE, isObject, jsonValue, keyFor, NAMED, ORDER, SPACES, UNIQUE, WALL_SIDE, kindOf, nameOf, optionsOfKey, wordToJson, findKey, type JsonObject } from "./keys.js";
 
 /** One line read: its command, parameters, comment, the comment lines above it and its INFER values. */
 export interface LineRecord {
@@ -304,6 +304,13 @@ export function linesToPlot(text: string, find: (hash: string) => { source: stri
     }
     const name = NAMED.has(record.keyword) && typeof record.fields.NAME === "string" ? record.fields.NAME : undefined;
     const options = optionList(record.fields);
+    // A carport's roof, ROOF OVER=Cars, goes in the carport, whose options it has.
+    if (record.keyword === "ROOF") {
+      const [carportKey, carport] = Object.entries(plot).find(([other]) => kindOf(other) === "carport" && nameOf(other) === record.fields.OVER && optionsOfKey(other).every((option) => options.includes(option))) ?? [];
+      if (carportKey === undefined) throw new Error(`ROOF OVER=${String(record.fields.OVER)} comes after the CARPORT it is over.`);
+      carport[freeKey(carport, kind, undefined, options.filter((option) => !optionsOfKey(carportKey).includes(option)), groupOf)] = objectOf(record, ["OVER"]);
+      continue;
+    }
     const key = freeKey(plot, kind, name, options, groupOf);
     plot[key] = { ...(name !== undefined && key !== keyFor(kind, name, options, groupOf) ? { name } : {}), ...objectOf(record) };
   }

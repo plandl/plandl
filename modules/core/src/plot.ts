@@ -1,5 +1,6 @@
 import { turnFootprint } from "./turn.js";
 import { BARBECUE_HOUSE_DISTANCE, DEFAULT_WALLS, DRIVEWAY_GATE_MIN_WIDTH, FURNITURE_DEFAULT_WIDTHS, FURNITURE_DEPTHS, POOL_DECK, ROUND_PLANTS, TREE_TRUNK, WALKWAY_MIN_WIDTH } from "./defaults.js";
+import { fitCarportRoofs } from "./carport-roofs.js";
 import { outerBounds } from "./compose.js";
 import type { ResolveOptions } from "./compose.js";
 import { openingInward } from "./half.js";
@@ -30,6 +31,7 @@ import type {
   ResolvedPlot,
   ResolvedPlotEdge,
   ResolvedSocket,
+  RoofDefinition,
   Scalar,
   SocketDefinition,
   SourceLocation,
@@ -126,7 +128,12 @@ const GROUND_REACH = DEFAULT_WALLS.outerThickness - DEFAULT_WALLS.innerThickness
 /** The least side of a CARPORT or POOL socket, mm: its grid keeps a cell. */
 const BUILTIN_MIN = 2 * GROUND_REACH + 500;
 
-function builtinSource(definition: SocketDefinition, size: [number, number], deck: number): string {
+/** A carport's "roof" as the ROOF line over its terrace, its lengths as written. */
+function roofSource(name: string, { type, pitch, overhang, down }: RoofDefinition): string {
+  return [`ROOF OVER=${name}`, type && `TYPE=${type}`, pitch && `PITCH=${pitch.raw}`, overhang && `OVERHANG=${overhang.raw}`, down && `DOWN=${down}`].filter(Boolean).join(" ");
+}
+
+function builtinSource(definition: SocketDefinition, size: [number, number], deck: number, roof?: RoofDefinition): string {
   const name = definition.name;
   const grid = (length: number): string => `${Math.round(length - 2 * GROUND_REACH)}mm`;
   if (definition.socketType === "CARPORT") {
@@ -143,6 +150,7 @@ function builtinSource(definition: SocketDefinition, size: [number, number], dec
       `GRID LINES_X=[${grid(size[0])}] LINES_Y=[${grid(size[1])}]`,
       `TERRACE NAME=${name} TYPE=CARPORT X=[0,1] Y=[0,1]`,
       across >= carWidth ? `CAR WALL=${name}_${back} OFFSET=${Math.round((across - carWidth) / 2)}mm PADDING=${Math.round(Math.min(700, Math.max(0, deep - carDepth - 100)))}mm WIDTH=${Math.round(carWidth)}mm DEPTH=${Math.round(carDepth)}mm` : "",
+      roof ? roofSource(name, roof) : "",
       ""
     ].filter((line, index, lines) => line !== "" || index === lines.length - 1).join("\n");
   }
@@ -403,6 +411,15 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     embedded.set(section.name, { plan: resolved, source: section.source, failed: own.some((diagnostic) => diagnostic.severity === "error"), location: section.location });
   }
 
+  // The carports' roofs, by the carport's name.
+  const carportRoofs = new Map<string, RoofDefinition>();
+  for (const definition of definitions) {
+    if (definition.kind !== "roof" || definition.over === undefined) continue;
+    const earlier = carportRoofs.get(definition.over);
+    if (earlier) report(diagnostics, "DUPLICATE_ROOF", `${definition.over} already has a roof, on line ${earlier.location.line}. A carport has one: remove this one.`, definition.location);
+    else carportRoofs.set(definition.over, definition);
+  }
+
   // Sockets: in the order they can be placed, each after the socket its FROM names.
   const socketDefinitions = definitions.filter((definition): definition is SocketDefinition => definition.kind === "socket");
   for (const definition of socketDefinitions) claim(definition.name, definition.socketType, definition.location);
@@ -526,11 +543,18 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
         report(diagnostics, "INVALID_SIZE", `${what}: WIDTH=${metres(size[0])} DEPTH=${metres(size[1])}${definition.socketType === "POOL" ? ` with its ${metres(deck)} deck` : ""} is too small: each side is at least ${metres(BUILTIN_MIN)}.`, definition.location);
         return undefined;
       }
-      const text = builtinSource(definition, size, deck);
+      const text = builtinSource(definition, size, deck, carportRoofs.get(definition.name));
       const parsed = parseLines(text, { builtin: true });
       child = resolvePlan(parsed.document, parsed.diagnostics);
       source = definition.socketType.toLowerCase();
       const own = child.diagnostics.filter((diagnostic) => diagnostic.severity !== "advice" && diagnostic.code !== "NO_ENTRANCE" && diagnostic.code !== "MISSING_VERSION");
+      // What is wrong with its roof is told at the roof.
+      const roofLine = text.split("\n").findIndex((line) => line.startsWith("ROOF ")) + 1;
+      const ofRoof = own.filter((diagnostic) => roofLine > 0 && diagnostic.location?.line === roofLine);
+      if (ofRoof.length > 0) {
+        diagnostics.push(...ofRoof.map((diagnostic) => ({ ...diagnostic, location: carportRoofs.get(definition.name)!.location })));
+        return undefined;
+      }
       if (own.some((diagnostic) => diagnostic.severity === "error")) {
         report(diagnostics, "INVALID_SIZE", `${what}: WIDTH=${metres(size[0])} DEPTH=${metres(size[1])} does not make a ${definition.socketType.toLowerCase()}: ${firstOf(own.filter((diagnostic) => diagnostic.severity === "error"))}`, definition.location);
         return undefined;
@@ -637,6 +661,8 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   const placed = socketDefinitions.map((definition) => sockets.get(definition.name)).filter((socket): socket is ResolvedSocket => socket !== undefined);
   if (placed.length > 0) plan.sockets = placed;
   if (placements.length > 0) plan.plans = placements;
+
+  diagnostics.push(...fitCarportRoofs(plan, carportRoofs));
 
   // Each socket on the plot, clear of the others and of the trees' trunks.
   for (const socket of placed) {

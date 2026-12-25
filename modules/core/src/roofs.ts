@@ -4,7 +4,7 @@ import { spaceOutline } from "./half.js";
 import { anticlockwise, area as polygonArea, subtractConvex } from "./polygons.js";
 import { straightSkeleton, unionOutline } from "./skeleton.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
-import type { Diagnostic, GableWall, Point, ResolvedPlan, ResolvedRoof, ResolvedRoom, RoofType, WallName, WallSide } from "./types.js";
+import type { Diagnostic, GableWall, Point, ResolvedPlan, ResolvedRoof, ResolvedRoom, ResolvedTerraceRoof, RoofType, WallName, WallSide } from "./types.js";
 
 // Where the roofs go, and the ROOF checks that need their shape. Over each storey, the part with nothing above it is
 // roofed: its rooms, stairs and voids, and the terraces its ROOF line's COVERS names, less whatever the storey above
@@ -27,9 +27,11 @@ export interface RoofOutline {
   kinds: RoofEdgeKind[][];
 }
 
+type Bounds = ResolvedRoom["bounds"];
+
 const ROOFED: ReadonlySet<string> = new Set(["ROOM", "STAIR", "VOID"]);
 
-/** The terraces and carports under their storey's own roof (ROOF COVERS): every member of each compound it names. */
+/** The terraces under their storey's own roof (ROOF COVERS): every member of each compound it names. */
 export function joinedTerraces(part: ResolvedPlan): ResolvedRoom[] {
   const roots = new Set(part.terraces.filter((terrace) => terrace.roof?.joined).map((terrace) => terrace.name));
   return part.terraces.filter((terrace) => roots.has(terrace.compound));
@@ -396,12 +398,13 @@ function m(value: number): string {
 }
 
 /**
- * A roof over a terrace compound (a carport's, or one a ROOF OVER line puts over a terrace), with its heights. The
+ * A roof over a terrace compound (a plot's carport's, or one a ROOF OVER line puts over a terrace), with its heights. The
  * language says nothing about heights, so these are for the 3D view: the roof's eaves, over the posts on its open
  * edges, are TERRACE_ROOF_HEIGHT up (a carport's CARPORT_HEIGHT), and it rises from them at its pitch. Where it leans on
  * a wall of the house its top stays TERRACE_ROOF_GAP under the house's eaves, or 150mm under the sills of the windows
  * of the storey above where that storey's wall stands on it: first its eaves come down, to TERRACE_ROOF_MIN_HEIGHT at
- * the lowest, then it is made flatter.
+ * the lowest, then it is made flatter. A carport's eaves never come down, so a car can drive in: it is only made
+ * flatter, to pass under the eaves of the buildings beside it (carport-roofs.ts), and flat where no slope would.
  */
 export interface TerraceRoofShape {
   /** The compound's root. */
@@ -518,6 +521,34 @@ export function terraceRoofSlopes(rings: Point[][], kinds: RoofEdgeKind[][], typ
   }));
 }
 
+/**
+ * How far a roof over a rectangle has run up from its eaves at the highest it is over a part of it, for a slope of 45°;
+ * below 0 past the ground's edge. A gable roof's gables are at its short ends, at either pair of ends of a square.
+ */
+function runOver(ground: Bounds, part: Bounds, type: RoofType, down: WallSide): number {
+  const across = (low: number, high: number, from: number, to: number): number => {
+    const at = Math.min(to, Math.max(from, (low + high) / 2));
+    return Math.min(at - low, high - at);
+  };
+  if (type === "SHED") return down === "BOTTOM" ? part.maxY - ground.minY : down === "TOP" ? ground.maxY - part.minY : down === "LEFT" ? part.maxX - ground.minX : ground.maxX - part.minX;
+  const x = across(ground.minX, ground.maxX, part.minX, part.maxX);
+  const y = across(ground.minY, ground.maxY, part.minY, part.maxY);
+  if (type === "HIP") return Math.min(x, y);
+  const wider = ground.maxX - ground.minX - (ground.maxY - ground.minY);
+  return Math.abs(wider) < 1 ? Math.max(x, y) : wider > 0 ? y : x;
+}
+
+/** A carport's roof made to pass under the eaves beside it: its slope and its eaves, or undefined when no slope would. */
+function carportSlope(ground: Bounds, roof: ResolvedTerraceRoof, type: RoofType, down: WallSide): { pitch: number; eaves: number } | undefined {
+  // Its lowest edge, out at its overhang, stays a door's height up.
+  const eaves = (pitch: number): number => Math.max(CARPORT_HEIGHT, Math.ceil(TERRACE_ROOF_MIN_HEIGHT + roof.overhang * Math.tan((pitch * Math.PI) / 180)));
+  const fits = (pitch: number): boolean => (roof.beside ?? []).every(({ area, limit }) =>
+    eaves(pitch) + runOver(ground, area, type, down) * Math.tan((pitch * Math.PI) / 180) + TERRACE_ROOF_THICKNESS / Math.cos((pitch * Math.PI) / 180) <= limit + 1e-6);
+  if (fits(roof.pitch)) return { pitch: roof.pitch, eaves: eaves(roof.pitch) };
+  for (let tenths = Math.ceil(roof.pitch * 10) - 1; tenths >= 10; tenths -= 1) if (fits(tenths / 10)) return { pitch: tenths / 10, eaves: eaves(tenths / 10) };
+  return undefined;
+}
+
 function fitTerraceRoof(
   plan: ResolvedPlan,
   root: ResolvedRoom,
@@ -568,6 +599,14 @@ function fitTerraceRoof(
   };
   let pitch = type === "FLAT" ? 0 : written.pitch;
   let eaves = storey.floor + (root.terraceType === "CARPORT" ? CARPORT_HEIGHT : TERRACE_ROOF_HEIGHT);
+  let overhang = written.overhang;
+  if (root.terraceType === "CARPORT" && type !== "FLAT") {
+    const xs = rings[0]!.map((point) => point.x);
+    const ys = rings[0]!.map((point) => point.y);
+    const fitted = carportSlope({ minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }, written, type, down);
+    if (fitted) ({ pitch, eaves } = fitted);
+    else [type, pitch, overhang] = ["FLAT", 0, 0];
+  }
   if (limit !== undefined && highest(eaves, pitch) > limit + 1e-6) {
     // First the eaves come down, then the roof flattens.
     eaves = Math.max(storey.floor + TERRACE_ROOF_MIN_HEIGHT, eaves - (highest(eaves, pitch) - limit));
@@ -591,7 +630,7 @@ function fitTerraceRoof(
     kinds,
     type,
     pitch,
-    overhang: written.overhang,
+    overhang,
     down,
     thickness,
     eaves,

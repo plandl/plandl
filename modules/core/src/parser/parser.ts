@@ -240,6 +240,8 @@ function plotCommandFields(command: string): { explicit: string[]; inferred: str
   if (command === "GATE") return { explicit: ["NAME", "EDGE", "OFFSET", "WIDTH"], inferred: [] };
   if (command === "BUILDING") return { explicit: [...SOCKET_FIELDS, "HASH", "PLAN", "ROTATE", "MIRROR"], inferred: ["OUTER_DIMENSIONS", "AREA"] };
   if (command === "CARPORT") return { explicit: SOCKET_FIELDS, inferred: [] };
+  // The roof of a carport, "roof" in it: OVER is the carport's name (json/lower.ts).
+  if (command === "ROOF") return { explicit: ["OVER", "TYPE", "PITCH", "OVERHANG", "DOWN"], inferred: [] };
   if (command === "POOL") return { explicit: [...SOCKET_FIELDS, "STEPS", "DECK"], inferred: [] };
   if (command === "PATH") return { explicit: ["NAME", "FROM", "TO", "WIDTH"], inferred: [] };
   // A TREE or BUSH is round, WIDTH across, so it takes no DEPTH; TYPE says what kind it is.
@@ -582,7 +584,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   const keyword = parser.identifier("command");
   if (!keyword) return null;
   const location = parser.location(keywordToken);
-  const elsewhere = mode.builtin ? undefined : otherSpec(keyword, mode.plot);
+  // On a plot, a carport's roof: ROOF OVER=Cars.
+  const carportRoof = mode.plot && keyword === "ROOF" && /\sOVER=/.test(line);
+  const elsewhere = mode.builtin || carportRoof ? undefined : otherSpec(keyword, mode.plot);
   if (elsewhere) {
     parser.error(mode.plot ? "PLAN_PART_IN_PLOT" : "PLOT_PART_IN_PLAN", elsewhere, keywordToken);
     return null;
@@ -738,7 +742,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     return { kind: "group", name: name!, ...labelled, pick: pick as GroupDefinition["pick"], ...(defaults ? { defaults } : {}), location };
   }
 
-  if (mode.plot) return plotDefinition(keyword, { fields, inferred, location, keywordToken, parser, diagnostics, initialDiagnostics, missing, invalid, labelled });
+  if (mode.plot && !carportRoof) return plotDefinition(keyword, { fields, inferred, location, keywordToken, parser, diagnostics, initialDiagnostics, missing, invalid, labelled });
 
   if (keyword === "GRID") {
     missing("LINES_X");
@@ -792,7 +796,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   if (keyword === "ROOF") {
     const typeValue = stringValue(fields.TYPE);
     if (fields.TYPE !== undefined && !(ROOF_TYPES as readonly string[]).includes(typeValue ?? "")) {
-      invalid("TYPE", "HIP, GABLE, SHED, or FLAT: HIP slopes up from every eave (the default), GABLE ends some eaves in an upright gable, SHED is one slope, FLAT is flat behind a parapet");
+      invalid("TYPE", fields.OVER !== undefined
+        ? "SHED, FLAT, HIP, or GABLE: SHED is one slope (the default), FLAT has none, HIP slopes up from every eave, GABLE has an upright gable at each short end"
+        : "HIP, GABLE, SHED, or FLAT: HIP slopes up from every eave (the default), GABLE ends some eaves in an upright gable, SHED is one slope, FLAT is flat behind a parapet");
     }
     // OVER=Veranda: a roof on posts over a terrace, a lean-to (SHED) unless TYPE says otherwise.
     const over = stringValue(fields.OVER);
@@ -819,9 +825,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       parser.error("CONFLICTING_PARAMETERS", `ROOF OVER=${formatString(over)} takes no GABLES: a TYPE=GABLE roof over a terrace has its gables at its short ends. Remove GABLES.`, keywordToken);
     } else if (written.length > 0) {
       const why = type === "FLAT"
-        ? over !== undefined ? "a flat roof over a terrace covers its ground, with no slope" : "a flat roof stops at its parapet, with no slope or eaves"
+        ? over !== undefined ? `a flat roof over a ${carportRoof ? "carport" : "terrace"} covers its ground, with no slope` : "a flat roof stops at its parapet, with no slope or eaves"
         : type === "SHED" ? "a shed roof's sides are gables already" : "DOWN is the side a SHED roof falls towards";
-      parser.error("CONFLICTING_PARAMETERS", `ROOF${over !== undefined ? ` OVER=${formatString(over)}` : ""} TYPE=${type} takes no ${written.join(" or ")}: ${why}. Remove ${written.join(" and ")}${type === "SHED" || type === "FLAT" ? "" : ", or write TYPE=SHED"}.`, keywordToken);
+      parser.error("CONFLICTING_PARAMETERS", `ROOF${over !== undefined && !carportRoof ? ` OVER=${formatString(over)}` : ""} TYPE=${type} takes no ${written.join(" or ")}: ${why}. Remove ${written.join(" and ")}${type === "SHED" || type === "FLAT" ? "" : ", or write TYPE=SHED"}.`, keywordToken);
     }
     if (diagnostics.length > initialDiagnostics) return null;
     return {

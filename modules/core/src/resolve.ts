@@ -1261,7 +1261,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     const overhang = definition.overhang ? length(definition.overhang, "ROOF OVERHANG", diagnostics, true) : type === "FLAT" ? 0 : TERRACE_ROOF_OVERHANG;
     if (overhang > ROOF_OVERHANG_MAX) {
-      report(diagnostics, "ROOF_OVERHANG_RANGE", `ROOF OVERHANG=${definition.overhang!.raw} is more than ${mmText(ROOF_OVERHANG_MAX)}: a roof over a terrace reaches at most ${ROOF_OVERHANG_MAX / 1000}m past its ground. Write OVERHANG=${mmText(ROOF_OVERHANG_MAX)} or less, or make the TERRACE larger.`, definition.location);
+      report(diagnostics, "ROOF_OVERHANG_RANGE", `ROOF OVERHANG=${definition.overhang!.raw} is more than ${mmText(ROOF_OVERHANG_MAX)}: a roof over a ${space.terraceType === "CARPORT" ? "carport" : "terrace"} reaches at most ${ROOF_OVERHANG_MAX / 1000}m past its ground. Write OVERHANG=${mmText(ROOF_OVERHANG_MAX)} or less, or make the ${space.terraceType === "CARPORT" ? "CARPORT" : "TERRACE"} larger.`, definition.location);
     }
     roofsOver.set(root, { definition, type, pitch, overhang });
   }

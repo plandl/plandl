@@ -216,6 +216,7 @@ export const ADDON_SNIPPETS = {
   },
   '"building:Sauna":{"hash":"...","width":4000,"depth":3000,"from":"House.bottom_right","at":[3000,0],"entrance":"left"}': (members) => plot({ "building:Sauna": { ...members["building:Sauna"], hash: HASH } }),
   '"carport:Cars":{"width":3500,"depth":6000,"at":[11000,3000],"entrance":"bottom"},': (members) => plot({ ...members, "building:House": { plan: "House", at: [2000, 10000] } }),
+  '"carport:Guests":{"width":3500,"depth":6000,"at":[15000,3000],"roof":{"type":"hip","pitch":30}}': (members) => plot({ ...members, "building:House": { plan: "House", at: [2000, 10000] } }),
   '"pool:Pool":{"width":8000,"depth":4000,"from":"House.top_left","at":[0,3000],"steps":"start"}': (members) => plot(members),
   '"group:Bedroom":{"label":"The bedroom","default":"Couple"},': (members) => plan({
     ...grid([4000, 6000], [4000]),

@@ -704,7 +704,7 @@ export type RoofType = (typeof ROOF_TYPES)[number];
  */
 export interface RoofDefinition extends DefinitionBase {
   kind: "roof";
-  /** OVER: the terrace (or carport) this roof covers, instead of its storey. */
+  /** OVER: the terrace this roof covers, instead of its storey; on a plot, the carport whose "roof" it is. */
   over?: string;
   type?: RoofType;
   /** Degrees from horizontal, a plain number. */
@@ -714,7 +714,7 @@ export interface RoofDefinition extends DefinitionBase {
   down?: WallSide;
   /** Walls named as gable ends, such as Living_LEFT. */
   gables?: string[];
-  /** Terraces (or carports) the storey's roof carries on over. Never with OVER. */
+  /** Terraces the storey's roof carries on over. Never with OVER. */
   covers?: string[];
   inferred: InferredProperties;
 }
@@ -944,7 +944,7 @@ export interface ResolvedCarport {
 }
 
 /**
- * The roof over a terrace compound: a carport's (flat unless a ROOF OVER line says otherwise) or a terrace's that a
+ * The roof over a terrace compound: a plot's carport's (flat unless its "roof" says otherwise) or a terrace's that a
  * ROOF OVER line covers. It covers the ground, out to OVERHANG past its open edges, and stands on posts there as a
  * carport's does; the house wall carries it where it meets the house. Its heights are not part of the language: see
  * terraceRoofs() in roofs.ts. Or the house's own roof, carried on over it by ROOF COVERS: `joined`.
@@ -960,7 +960,9 @@ export interface ResolvedTerraceRoof {
   /** SHED: the side it falls towards, away from the house unless DOWN says otherwise. */
   down?: WallSide;
   posts: Point[][];
-  /** The ROOF OVER line, or the storey's ROOF line when `joined`; absent on a carport without one. */
+  /** A plot's carport: the parts of its ground the eaves of the buildings beside it reach over, and the level each keeps it under. */
+  beside?: Array<{ area: { minX: number; maxX: number; minY: number; maxY: number }; limit: number }>;
+  /** The ROOF OVER line (of the plot, for a carport), or the storey's ROOF line when `joined`; absent on a carport without one. */
   location?: SourceLocation;
 }
 

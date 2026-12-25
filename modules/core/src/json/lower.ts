@@ -220,6 +220,11 @@ export function lowerPlan(json: JsonObject): LoweredPlan {
     const here = `${root}${pointer(key)}`;
     // A building names a plan of the file, whose PLAN section its BUILDING line places, or a plan of the store by its hash.
     writer.element(key, value, here);
+    // A carport's roof, with the carport's options: ROOF OVER=Cars.
+    if (kindOf(key) !== "carport" || !isObject(value)) continue;
+    for (const [child, part] of Object.entries(value)) {
+      if (isChild(child, part)) writer.element(child, part, `${here}${pointer(child)}`, undefined, optionsOfKey(key), { over: nameOf(key) });
+    }
   }
   for (const key of buildings) {
     const building = isObject(json[key]) ? json[key] : {};

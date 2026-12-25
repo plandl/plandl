@@ -116,6 +116,13 @@ function edgePartName(kind: string, holder: string, held: readonly string[]): st
   return ' Outside steps are a terrace\'s, "terrace:Porch":{...,"steps":{"wall":"bottom"}}, or a door\'s, "door:…":{...,"steps":2}. Steps between storeys are a "stair:…".';
 }
 
+/** Where the roof of what stands on a plot is written: a carport's in the carport, a building's in its plan. */
+function plotRoofName(kind: string, value: unknown, at: string): string {
+  if (kind !== "roof" || !/^\/plot:[^/]*$/.test(at)) return "";
+  const { over, ...roof } = isObject(value) ? value : ({} as JsonObject);
+  return ` A carport's roof is written in the carport: "carport:${typeof over === "string" ? over : "…"}":{...,"roof":${JSON.stringify(Object.keys(roof).length > 0 ? roof : { type: "hip" })}}. A building's is in its plan.`;
+}
+
 let cached: SchemaNode | undefined;
 
 /** A JSON Schema (draft 2020-12) for plans. */
@@ -162,9 +169,11 @@ export function planSchema(): SchemaNode {
   definitions.plan = { ...objectFor("GRID", false, { ...parts, [keyPattern("STOREY")]: ref("storey") }), properties: { note: { type: "string" }, grid: objectFor("GRID", false), default: objectFor("DEFAULT", false) } };
   const plotParts: Record<string, SchemaNode> = { [keyPattern("BUILDING")]: ref("plot-building") };
   for (const kind of PLOT_COMMANDS.filter((command) => command !== "PLOT" && command !== "BUILDING")) {
-    definitions[`plot-${kind.toLowerCase()}`] = objectFor(kind, true);
+    // A carport holds its roof; the carport is what it is over.
+    definitions[`plot-${kind.toLowerCase()}`] = objectFor(kind, true, kind === "CARPORT" ? { [keyPattern("ROOF")]: ref("carport-roof") } : {});
     plotParts[keyPattern(kind)] = ref(`plot-${kind.toLowerCase()}`);
   }
+  definitions["carport-roof"] = objectFor("ROOF", true, {}, ["OVER"]);
   definitions["plot-building"] = objectFor("BUILDING", true, {}, ["HASH", "PLAN"], {
     plan: { type: "string", description: "The plan it is built to: a plan of this file, by its name" },
     hash: { type: "string", description: "The plan it is built to: a plan from the store, by its hash" }
@@ -239,7 +248,7 @@ export function validatePlan(json: unknown, root: SchemaNode = planSchema()): Ar
           : key === "north" ? ' North is the land\'s: write it on the plot, "plot:Lot":{"north":30}. A plan has none of its own; it turns with the building built to it.' : "";
         const takes = [fields.join(", "), held.length > 0 ? `the kinds ${held.map((one) => one.kind).join(", ")}` : ""].filter(Boolean).join(", and ");
         const place = (PLOT_COMMANDS as readonly string[]).includes(kind.toUpperCase()) && at.startsWith("/plan:") ? kind === "plot" ? ' A plot stands at the top of the file, beside the plan, and the plan is built on it with a "building:…".' : ' It belongs on the plot, a "plot:Lot" at the top of the file beside the plan.' : "";
-        errors.push({ pointer: here, message: `${key} is not allowed here.${named || draftName(key, child, fields) || edgePartName(kind, at.split("/").at(-1)!, held.map((one) => one.kind)) || partitionName(kind, held.map((one) => one.kind)) || bedroomName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || plantName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || gardenPlantName(key, at, held.map((one) => one.kind)) || place || didYouMean(kind, [...fields, ...held.map((one) => one.kind)])} ${at || "The file"} takes ${takes}.` });
+        errors.push({ pointer: here, message: `${key} is not allowed here.${named || draftName(key, child, fields) || edgePartName(kind, at.split("/").at(-1)!, held.map((one) => one.kind)) || partitionName(kind, held.map((one) => one.kind)) || bedroomName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || plantName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || gardenPlantName(key, at, held.map((one) => one.kind)) || plotRoofName(kind, child, at) || place || didYouMean(kind, [...fields, ...held.map((one) => one.kind)])} ${at || "The file"} takes ${takes}.` });
       }
     }
   };

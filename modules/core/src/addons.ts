@@ -203,7 +203,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   meets none. A "down" whose side is all house wall is ROOF_DOWN_TO_WALL. "flat" is flat, with no parapet. "hip" and
   "gable" (gables at the short ends) are at ${ROOF_PITCH} degrees. "pitch" and "overhang" as for the storey's roof; "overhang" is
   how far the roof reaches past the terrace's ground, ${TERRACE_ROOF_OVERHANG}mm by default, or 0 where the terrace meets another
-  covered terrace or a carport. "flat" takes no "pitch", "overhang" or "down"; "hip" and "gable" no "down"; none
+  covered terrace. "flat" takes no "pitch", "overhang" or "down"; "hip" and "gable" no "down"; none
   takes "gables".
 - Either roof covers the terrace's ground (see WALLS) and stands on ${CARPORT_POST}mm posts along its open edges, as a carport's: one at
   each end of an open edge, except where a wall of the house meets it and carries the roof, and more between them so no
@@ -221,7 +221,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   roof.
 - Errors: a roof "over" or "covers" that names no terrace on its storey, two roofs over one terrace, a terrace in
   "covers" apart from the rooms that roof covers, "covers" with "over", and a lean-to falling towards the house wall.
-- A carport has a flat roof without a roof object; a roof "over" it gives it another. plandl orient turns "down".`,
+- plandl orient turns "down". A carport's roof is written in the carport (see BUILDINGS, CARPORTS AND POOLS).`,
     sources: [`Covered terraces: ${TERRACE_ROOF_SOURCE}`]
   },
 
@@ -512,7 +512,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     heading: "BUILDINGS, CARPORTS AND POOLS ON A PLOT",
     lines: [
       `"building:<name>":{"plan":name | "hash":plan_id,"at":[x,y],"width"?:length,"depth"?:length,"label"?:text,"from"?:Name.corner,"anchor"?:"bottom_left|bottom_right|top_left|top_right","entrance"?:side,"entrance_offset"?:length,"surround"?:length,"rotate"?:0|90|180|270,"mirror"?:true}`,
-      `"carport:<name>":{"width":length,"depth":length,"at":[x,y],"from"?:...,"anchor"?:...,"entrance"?:side,"surround"?:length}`,
+      `"carport:<name>":{"width":length,"depth":length,"at":[x,y],"from"?:...,"anchor"?:...,"entrance"?:side,"surround"?:length,"roof"?:{"type"?:"shed|flat|hip|gable","pitch"?:degrees,"overhang"?:length,"down"?:side}}`,
       `"pool:<name>":{"width":length,"depth":length,"at":[x,y],"from"?:...,"anchor"?:...,"entrance"?:side,"surround"?:length,"steps"?:"start|end","deck"?:length}`
     ],
     text: `- A building stands on the plot: a house, a shed, a sauna, a garage. It is built to a plan: "plan":"House" builds
@@ -554,6 +554,11 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   (PLOT_NO_DRIVEWAY), on a road (DRIVE_NOT_FROM_ROAD).
     "carport:Cars":{"width":3500,"depth":6000,"at":[11000,3000],"entrance":"bottom"},
     "path:Drive":{"from":"Gate","to":"Cars","width":3000}
+- A carport's roof is flat. "roof" gives it another, with the parameters and defaults of a roof "over" a terrace (see
+  COVERED TERRACES), so "roof":{} is a lean-to. That one falls away from a building beside the carport. "overhang" is 0
+  by default where the eaves would reach a building or another roof on posts, and written, one that reaches them is
+  ROOF_OVERHANG_RANGE. The 3D view makes a roof under a building's eaves flatter, to pass below them.
+    "carport:Guests":{"width":3500,"depth":6000,"at":[15000,3000],"roof":{"type":"hip","pitch":30}}
 - A pool is a swimming pool: "width" x "depth" is the water, and a deck "deck" wide (${POOL_DECK}mm by default) is paved all round it.
   "steps":"start" or "end" draws entry steps across its left or right end; without "steps" it has a ladder. It takes
   up the water with its deck.
