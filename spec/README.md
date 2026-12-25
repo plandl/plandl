@@ -10,4 +10,4 @@
 
 `spec.txt` and `guide.txt` together are the main specification, which `plandl spec --main` prints. These files are the specification as it is on this branch; plandl.org has the last released one.
 
-The files are generated. The text is written in [`modules/core/src/spec.ts`](../modules/core/src/spec.ts) and [`addons.ts`](../modules/core/src/addons.ts), where the compiler and the `plandl` command use it too. To change it, edit it there and run `npm run build && npm run gen:spec`.
+The specification is written in one place, and these files are generated from it: [`modules/core/src/spec.ts`](../modules/core/src/spec.ts) and [`addons.ts`](../modules/core/src/addons.ts), where its sizes and lists come from the tables the checker uses. The `plandl` command, plandl.org and plandl.com print the same text from the `@plandl/core` package. To change it, edit it there and run `npm run gen:spec`; `npm test` fails when a file here differs.
