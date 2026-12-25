@@ -11,18 +11,18 @@ a home (reachable rooms, door swings, windows, fixtures, clearances) and renders
 `plandl schema` prints the JSON Schema of a plan, for an editor or a validator; the specification says what the keys
 mean and what check holds a plan to.
 
-Run it with `npx -y plandl@0.13.1 <command>` (Node.js 20+, nothing to install). Read the specification a part at a time:
+Run it with `npx -y plandl@0.14.0 <command>` (Node.js 20+, nothing to install). Read the specification a part at a time:
 
-- `npx -y plandl@0.13.1 spec` prints the core, about 15 KB. Read all of it before writing a plan. It has the syntax, every
+- `npx -y plandl@0.14.0 spec` prints the core, about 15 KB. Read all of it before writing a plan. It has the syntax, every
   key of an ordinary home with its values, the essentials of grid, walls, doors, windows, furniture and room types,
   an example and the workflow. It ends with an index of sections, each with its size. Those marked add-on (roofs,
   garages and cars, plots and their buildings, options, basements) have keys the core does not list: load one when the brief asks
   for it.
-- `npx -y plandl@0.13.1 spec <section>` prints one section, such as `storeys-stairs`, `furniture`, `clearances`, `roofs` or
+- `npx -y plandl@0.14.0 spec <section>` prints one section, such as `storeys-stairs`, `furniture`, `clearances`, `roofs` or
   `gardens`. Load a section when the plan needs that topic, or to look up a warning: `checks` lists every
   error, warning and advice code but the add-ons' own, which are in their sections.
   A topic's section gives the language's keys first, then the guide's rules and checks for them.
-- `npx -y plandl@0.13.1 spec --main` prints the main specification whole, about 80 KB, and `--all` the checks and add-ons too, about 150 KB.
+- `npx -y plandl@0.14.0 spec --main` prints the main specification whole, about 80 KB, and `--all` the checks and add-ons too, about 150 KB.
   Don't load either whole into a prompt.
 
 The same text is online. [plandl.org/spec/core.txt](https://plandl.org/spec/core.txt) is the core and
@@ -67,15 +67,15 @@ node -e 'console.log(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call
 
 1. List the rooms the brief needs, each with a `type` and a target size.
 2. Write `<name>.plandl.json`, starting with `"version":"1.0"`. Put grid lines wherever a wall starts or stops.
-3. `npx -y plandl@0.13.1 check <name>.plandl.json` and fix what it reports. Each diagnostic gives the line and column,
+3. `npx -y plandl@0.14.0 check <name>.plandl.json` and fix what it reports. Each diagnostic gives the line and column,
    a code, the JSON Pointer of what it is about (`/plan:House/room:Bedroom/bed:1`) and the numbers needed to fix
    it; fix errors first, then warnings, then run check again. Repeat until it prints `valid` with no warnings. Exit
    code 0 means valid; 1 means errors (with `--strict`, warnings too).
-   If you can look at images and check prints warnings, run `npx -y plandl@0.13.1 png <name>.plandl.json --issues` and open
+   If you can look at images and check prints warnings, run `npx -y plandl@0.14.0 png <name>.plandl.json --issues` and open
    `<name>.png` before you move anything: each warning is marked in red where it is, with a number, and the command
    prints the warnings with the same numbers. A filled area is where things clash; a dashed outline is the thing the
    warning is about. A plan with errors is not drawn, so fix errors first.
-4. `npx -y plandl@0.13.1 png <name>.plandl.json` writes `<name>.png`. Open the image and look at it: room proportions,
+4. `npx -y plandl@0.14.0 png <name>.plandl.json` writes `<name>.png`. Open the image and look at it: room proportions,
    where doors and furniture landed, labels that collide. Add `--clearances` to see the free floor each item
    needs (the areas warnings talk about), `--grid-labels numbers` to see the grid-line indices that `"x":[..]` and
    `"y":[..]` use, and `--grid` for the grid with the distances between its lines.
@@ -143,18 +143,18 @@ indices (x runs right, y runs up the drawing). A window or a piece of furniture 
 ## Commands
 
 ```sh
-npx -y plandl@0.13.1 spec                            # the core: keys, essentials, workflow, index of sections
-npx -y plandl@0.13.1 spec furniture                  # one section (spec storeys-stairs, spec clearances, spec checks, ...)
-npx -y plandl@0.13.1 schema                          # the JSON Schema of a plan
-npx -y plandl@0.13.1 check plan.plandl.json          # errors, warnings, room table (areas, access, windows)
-npx -y plandl@0.13.1 check plan.plandl.json --json   # the same as data
-npx -y plandl@0.13.1 png plan.plandl.json [-o out.png] [--width 1600] [--issues] [--clearances] [--grid | --grid-labels numbers] [--storey Name] [--units us]
-npx -y plandl@0.13.1 compile plan.plandl.json -o plan.svg      # SVG, same drawing options as png
-npx -y plandl@0.13.1 infer plan.plandl.json --write  # write computed sizes, areas and access into each object's "inferred"
-npx -y plandl@0.13.1 apply plan.plandl.json patch.json --write # apply a JSON Merge Patch
-npx -y plandl@0.13.1 check plan.plandl.json --changes patch.json  # check a change before keeping it
-npx -y plandl@0.13.1 publish plan.plandl.json        # store on plandl.com, print the editor link (see below)
-npx -y plandl@0.13.1 hash house.plandl.json          # a plan's hash, for a building's "hash" in a plot
+npx -y plandl@0.14.0 spec                            # the core: keys, essentials, workflow, index of sections
+npx -y plandl@0.14.0 spec furniture                  # one section (spec storeys-stairs, spec clearances, spec checks, ...)
+npx -y plandl@0.14.0 schema                          # the JSON Schema of a plan
+npx -y plandl@0.14.0 check plan.plandl.json          # errors, warnings, room table (areas, access, windows)
+npx -y plandl@0.14.0 check plan.plandl.json --json   # the same as data
+npx -y plandl@0.14.0 png plan.plandl.json [-o out.png] [--width 1600] [--issues] [--clearances] [--grid | --grid-labels numbers] [--storey Name] [--units us]
+npx -y plandl@0.14.0 compile plan.plandl.json -o plan.svg      # SVG, same drawing options as png
+npx -y plandl@0.14.0 infer plan.plandl.json --write  # write computed sizes, areas and access into each object's "inferred"
+npx -y plandl@0.14.0 apply plan.plandl.json patch.json --write # apply a JSON Merge Patch
+npx -y plandl@0.14.0 check plan.plandl.json --changes patch.json  # check a change before keeping it
+npx -y plandl@0.14.0 publish plan.plandl.json        # store on plandl.com, print the editor link (see below)
+npx -y plandl@0.14.0 hash house.plandl.json          # a plan's hash, for a building's "hash" in a plot
 ```
 
 To change a plan that is already written, write a JSON Merge Patch (RFC 7386), not the whole plan again: the part of
@@ -166,7 +166,7 @@ plan's variants in one file, and a plot (below) holds the land round a house.
 
 ## Sharing a plan
 
-`npx -y plandl@0.13.1 publish plan.plandl.json` stores the plan on plandl.com, the PlanDL editor, and prints an `Editor:` link
+`npx -y plandl@0.14.0 publish plan.plandl.json` stores the plan on plandl.com, the PlanDL editor, and prints an `Editor:` link
 (`https://plandl.com/edit#<id>`) and a `Plan text:` link. Publishing makes the plan **publicly readable** by anyone
 with the link, and it cannot be taken down from the CLI. Publish only when the user asks for a link or to share
 the plan, never as a routine step; then give the user the editor link. The id comes from the file's bytes, so
@@ -195,7 +195,7 @@ instead, list it in the storey's roof: `"covers":["Terrace"]`. A terrace, porch 
 `"shape":"round"`) stands where two grid lines cross, at least one of them bearing (`"bearing":{"x":[2]}`), and is as
 solid as a wall. A wall that stands inside a room without dividing it, such as a wardrobe's end or a shower screen, is
 a `"partition":{"wall":"top","offset":1000,"depth":1000,"type":"glass"}` in that room, on no grid line; in a terrace it is a wall outside, such as
-the closed side of a porch. The sections (`npx -y plandl@0.13.1 spec <section>`) cover storeys and stairs (a basement is a storey
+the closed side of a porch. The sections (`npx -y plandl@0.14.0 spec <section>`) cover storeys and stairs (a basement is a storey
 with `"basement":true`, written first; its windows get window wells, and a garage's garage door there
 the ramp down to it), `"merge"` (L-shaped rooms), garages (a room of
 `"type":"garage"` with a door of `"type":"sectional|roller|tilt"`), saunas (`"type":"sauna"` with a `bench`, in two
