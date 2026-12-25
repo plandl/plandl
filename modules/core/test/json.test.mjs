@@ -158,7 +158,7 @@ test("infer leaves out of a door's inferred the hinge, opening and slide its aut
 });
 
 test("what infer writes of every example has no errors", async () => {
-  const examples = fileURLToPath(new URL("../../../examples/", import.meta.url));
+  const examples = fileURLToPath(new URL("./plans/", import.meta.url));
   const files = readdirSync(examples).filter((file) => file.endsWith(".plandl.json"));
   assert.ok(files.length > 0);
   for (const file of files) {

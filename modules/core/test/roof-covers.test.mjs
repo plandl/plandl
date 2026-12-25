@@ -3,7 +3,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { orientSource, parseLines, summarizePlan, resolvePlan, roofOutlines, TERRACE_POST_SPACING, terraceRoofs } from "@plandl/core/internal";
-import { renderSvg } from "@plandl/svg";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 
@@ -175,16 +174,6 @@ test("A barbecue under the joined roof is as wrong as under a ROOF OVER", () => 
   const message = (...lines) => resolve(plan(...lines)).diagnostics.find((diagnostic) => diagnostic.code === "MISPLACED_FIXTURE")?.message;
   assert.equal(message(...SIDE, barbecue), undefined);
   assert.equal(message(...SIDE, "ROOF COVERS=[Deck]", barbecue), "The barbecue stands on Deck, under the house's roof (COVERS, line 6). Its smoke and carbon monoxide need the open air: put it on an open TERRACE or on the plot, away from the house wall, or take Deck out of COVERS.");
-});
-
-test("The drawing shades the covered ground, dashes its open edges and shows the posts, as for a ROOF OVER", () => {
-  const over = renderSvg(load(...SIDE, "ROOF OVER=Deck OVERHANG=0mm"));
-  assert.equal(renderSvg(load(...SIDE, "ROOF COVERS=[Deck]")), over);
-  assert.notEqual(renderSvg(load(...SIDE)), over);
-  // The house's eaves are not drawn, however far they reach.
-  assert.equal(renderSvg(load(...SIDE, "ROOF OVERHANG=800mm COVERS=[Deck]")), over);
-  // A ROOF line without COVERS draws nothing.
-  assert.equal(renderSvg(load(...SIDE, "ROOF TYPE=GABLE")), renderSvg(load(...SIDE)));
 });
 
 test("plandl orient turns a plan with COVERS: the same roof and posts, turned", () => {

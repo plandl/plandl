@@ -45,8 +45,8 @@ test("every value word of the language is a constant", () => {
   }
 });
 
-test("every example and tutorial step comes back whole, with no character left plain but spaces", () => {
-  const files = plans("examples");
+test("every test plan comes back whole, with no character left plain but spaces", () => {
+  const files = plans("modules/core/test/plans");
   assert.ok(files.length > 10);
   for (const path of files) {
     const source = readFileSync(`${root}${path}`, "utf8");

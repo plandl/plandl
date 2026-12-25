@@ -14,7 +14,7 @@ import { buildingOf, parseAny, resolveAny } from "./plans.mjs";
 const cli = new URL("../../cli/dist/cli.js", import.meta.url).pathname;
 // The options example as it was written in lines, before 1.0, for the compiler's own tests; the CLI reads it as JSON.
 const example = readFileSync(new URL("./lines/options.plandl", import.meta.url), "utf8");
-const exampleJson = readFileSync(new URL("../../../examples/options.plandl.json", import.meta.url), "utf8");
+const exampleJson = readFileSync(new URL("./plans/options.plandl.json", import.meta.url), "utf8");
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 // One bedroom, 5m x 4m, with a door at the left and a window.
