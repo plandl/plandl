@@ -44,8 +44,14 @@ function convertGroups(container) {
   visit(container);
   const result = { ...container };
   for (const [group, first] of options) {
-    const object = result[`group:${group}`] ?? {};
-    if (object.pick !== "any" && object.default === undefined) result[`group:${group}`] = { ...object, default: first };
+    const key = `group:${group}`;
+    // The group's object is in the plan or in one of its storeys, and stays there.
+    const storey = key in result ? undefined : Object.keys(result).find((other) => kindOf(other) === "storey" && isObject(result[other]) && key in result[other]);
+    const object = (storey === undefined ? result : result[storey])[key] ?? {};
+    if (object.pick === "any" || object.default !== undefined) continue;
+    const started = { ...object, default: first };
+    if (storey === undefined) result[key] = started;
+    else result[storey] = { ...result[storey], [key]: started };
   }
   return result;
 }
