@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+.claude/
+packages/plandl/fonts/
+packages/plandl/*.tgz
+release/

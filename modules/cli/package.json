@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@plandl/core": "0.14.0",
-    "@plandl/svg": "0.14.0",
+    "@plandl/svg": "^0.14.0",
     "@resvg/resvg-js": "^2.6.2"
   },
   "engines": {
