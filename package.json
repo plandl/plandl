@@ -23,7 +23,7 @@
     "packages:check": "npm run package:build && node scripts/check-packages.mjs",
     "release": "node scripts/release.mjs",
     "gen:manifests": "node scripts/gen-manifests.mjs",
-    "gen:spec": "node scripts/gen-spec.mjs"
+    "gen:spec": "npm run build && node scripts/gen-spec.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

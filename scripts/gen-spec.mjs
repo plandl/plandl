@@ -2,7 +2,8 @@
 // linked to and compared from commit to commit without building anything:
 //   npm run gen:spec
 // The text is written in modules/core/src/spec.ts and addons.ts (and WARNINGS in analyze.ts, for the checks): change it
-// there, never in spec/. npm test fails when the files differ. Needs the compiled modules.
+// there, never in spec/. npm test fails when the files differ. The command builds the modules first, so it never writes
+// the text of an older build.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
