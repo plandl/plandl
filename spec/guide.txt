@@ -1,0 +1,374 @@
+PlanDL 1.0 guide
+
+This guide goes with the PlanDL language specification (plandl spec, or plandl.org/spec.txt), which says what each
+object of a plan means. The guide says how to write a good plan and what plandl check expects of one: the workflow,
+the commands, the defaults and standard sizes, each room type's rules, the clearances, inference and what check reports.
+Whatever else PlanDL can draw is in its add-on specification (plandl spec --addons, or
+plandl.org/addons.txt): read that only when a brief asks for something the specification and the guide do not cover.
+
+WORKFLOW
+1. List the rooms the brief needs, with a type and a target area for each.
+2. Write {"version":"1.0","plan:House":{...}} and its "grid": choose grid lines so each room is a rectangle
+   of cells; add lines where room sizes differ.
+3. Connect the rooms with doors "between" them, starting with an entrance from "outside" into a hall or living room.
+4. Add windows on outer walls, then furniture away from door swings and out of each other's clearances.
+5. Run plandl check and fix every warning. Run plandl infer to read areas and access in the plan.
+6. Run plandl png and look at the image: proportions, door swings, furniture. Edit and check again.
+To change a plan, write only a patch: the part that changes (section changes).
+For a house with several storeys, plan the ground storey first, place the stair where it is free on both storeys,
+then write the upper storey over the rooms below, starting with a landing at the head of the stair.
+Every diagnostic gives its line, column and JSON Pointer and says what to change, with numbers. Fix errors first.
+
+CHANGING A PLAN
+To change a plan, write only the change: a JSON Merge Patch (RFC 7396), the part of the plan that changes, applied
+with plandl apply <file> <patch>, or with --changes <patch> on check, png and the other commands. Write a patch
+instead of the whole plan again when a few objects change.
+- A patch has the plan's shape with only the keys that change: {"plan:House":{"room:Living":{...}}}. Objects
+  merge key by key, any other value (a string, a number, a list) replaces the one there, and null removes the key and
+  all it holds.
+- A key the plan does not have adds that object. A key it has changes the parameters the patch gives and keeps the
+  others: "door:Hall-Bath":{"width":900} widens the door. A list is replaced whole: write all of "x":[0,3].
+- To move an object to another room, or rename it, remove its key with null and write it under its new key. Removing
+  a room keeps what names it (a door "between" it and another, a "merge"): remove or change those too.
+- plandl apply prints the changed plan, or writes it with --write or -o, and lists on stderr what the patch did,
+  object by object, each by its JSON Pointer: added, removed, or changed with the parameters it changed, as
+  changed /plan:House/door:Hall-Bath (width). A key the plan already has changes that object rather than adding
+  one, so read the list: a new object under a taken key is merged into the old one. It refuses a changed plan with
+  errors unless --force. The changed plan is checked as any plan is.
+For example, two armchairs for the sofa, a wider bathroom door and a window in the bathroom:
+{"plan:House":{
+  "room:Living":{
+    "sofa":null,
+    "armchair:1":{"wall":"left","offset":200,"width":800},
+    "armchair:2":{"wall":"left","offset":1200,"width":800}
+  },
+  "door:Hall-Bath":{"width":900},
+  "room:Bath":{"window":{"wall":"bottom","offset":600,"width":600}}
+}}
+
+COMMANDS
+Run them with npx -y plandl <command> (Node.js 20 or newer), or install the plandl npm package.
+plandl check <file> [--json] [--strict] [--quiet] [--units metric|us]   (lint is the same command; exit 0 valid, 1 errors or --strict warnings, 2 bad arguments)
+plandl infer <file> [--write | -o file]   (writes what it computes into each object's "inferred")
+plandl apply <file> <patch> [--write | -o file] [--force]   (applies a JSON Merge Patch, - for stdin, prints the changed plan and lists what changed; refuses errors unless --force)
+plandl compile <file> [--output file.svg] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (storeys side by side unless --storey; --units us labels in ft² and feet and inches)
+plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (writes <file>.png, 1600px wide by default)
+plandl publish <file> [--force] [--json]   (stores the plan on plandl.com and prints its editor link, https://plandl.com/edit#<id>; anyone with the link can read it; refuses errors unless --force)
+plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the plan turned: "top" stays the wall drawn on top; "inferred" is dropped)
+plandl describe <file>   (the resolved plan as JSON)
+plandl schema   (the JSON Schema of a plan)
+plandl defaults [--json]   (the default wall thicknesses)
+plandl spec [<section> | --section <section>] [--main | --addons | --all]   (the core, which ends with an index of sections; a section by its id; --main the main specification, the language and this guide; --addons the index of the add-ons, with --all all of them; --all everything)
+plandl guide [<section> | --section <section>] [--all]   (the index of this guide's sections; a section; --all this whole guide)
+plandl version   (the CLI's version and the spec's)
+- --changes <patch> on any command that reads a plan applies that JSON Merge Patch to it first (section changes).
+- A diagnostic is file:line:column, its severity and code, "at" the JSON Pointer of the object it is about, and what
+  to change: plan.plandl.json:9:7: error FURNITURE_OUTSIDE_WALL at /plan:House/room:Living/sofa:1: ...
+- --grid draws the grid lines with the distances between them, along the top and down the left, and the overall
+  size of the house, outer wall to outer wall.
+  --grid-labels numbers draws them with their indices instead, the numbers "x":[..] and "y":[..] use, and a
+  gridline's name. --clearances shades every clearance: furniture amber, doors and openings green, windows blue.
+- --issues marks on the drawing where each warning of plandl check is, in red with a number, and prints the warnings with
+  the same numbers (on stderr). If you can see images, look at plandl png <file> --issues after a check with warnings,
+  before you move anything. A filled area is where things clash, or the part that is missing or too small; a
+  dashed outline is what the warning is about. A warning about the whole plan or a whole storey has
+  a number and no mark. On an invalid plan it marks the errors instead, where it can. check --json gives the same places as data: a warning's place has its storey, areas
+  and outlines, each a ring of {x, y} points in mm from the grid's bottom-left corner; number is its number on the
+  drawing, and problem groups warnings that one change fixes.
+
+DEFAULTS
+- Walls, unless "default" sets them:
+  "inner_thickness"    100mm  Inner wall thickness
+  "bearing_thickness"  250mm  Bearing wall thickness
+  "outer_thickness"    400mm  Outer wall thickness
+  A default outer wall is 50mm inside its grid line and 350mm outside.
+- Furniture kinds, standard depths (used when "depth" is not written), and typical widths:
+  bed          depth 2000mm  width 900mm single, 1400-1800mm double, plus 450mm for each nightstand
+  cot          depth  700mm  width 1250mm; a cot bed 1450mm, 760mm deep; end-on to its wall "width":700 "depth":1250
+  desk         depth  600mm  width 1200-1600mm; "width" x "depth" is the desktop, a chair is drawn in front of it, so keep about 600mm clear there; "type":"vanity", a make-up desk with its mirror, 800-1200mm wide and 450mm deep
+  cabinet      depth  600mm  width any; kitchen base units 600mm each
+  wall_cabinet depth  350mm  width any; wall units 300-1000mm each, usually 600mm, in a run over the base units; 300-350mm deep
+  sink         depth  600mm  width 600-1000mm
+  fridge       depth  600mm  width 600-700mm
+  oven         depth  600mm  width 600mm
+  cooktop      depth  600mm  width 600mm, 750-900mm with five zones, 300mm with two; set into a cabinet or an island, or a unit of its own
+  hood         depth  500mm  width 600-900mm (600, 700, 900mm hoods are standard); at least as wide as the oven (hob) or cooktop under it, a chimney hood 450-500mm deep
+  mirror       depth   25mm  width 400-1200mm; over a basin about as wide as the basin, 500-900mm, and 800mm tall; "tall":true a full-length mirror 400-600mm wide and 1700mm tall; 20-30mm deep with its frame
+  sofa         depth  900mm  width 1800-2600mm; a "corner" or "chaise" sofa 2400-3000mm
+  armchair     depth  850mm  width 800-950mm
+  tv_stand     depth  450mm  width 1200-2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen
+  table        depth  900mm  width 1200-1800mm; "width" x "depth" is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep; "chairs" lists the sides; "shape":"round" 900-1500mm across, "shape":"oval" 1600-2400mm long; "type":"coffee", a low table for a sofa, 900-1400mm wide and 600mm deep
+  island       depth  900mm  width 1200-2000mm; with "stools", 600mm of "width" a stool
+  toilet       depth  700mm  width 400-600mm; a wall-hung one and the boxed-in frame that holds it take 690mm too; "type":"squat" a squat pan 400-450mm wide and 530-630mm long (IS 2556 Orissa pans 580 x 440 and 630 x 450mm), drawn about 100mm off its wall
+  bidet        depth  570mm  width 350-370mm; a floor-standing one reaches 550-580mm from its wall, "type":"wall_hung" 530-540mm, or 690mm with the box "boxed":true puts behind it; usually beside the toilet
+  shower       depth  900mm  width 800-1000mm; a quadrant, pentagon or corner_entry tray 800x800 to 1000x1000 ("depth" = "width" unless offset), a walk_in tray 1200-1700mm
+  bathtub      depth  800mm  width 1500-1800mm; a corner bath (quadrant or pentagon) 1200-1500mm, as deep as it is wide, or offset about 1500x1000mm with "depth" written
+  wardrobe     depth  700mm  width 1000-2400mm; never less than 600mm deep
+  hooks        depth  100mm  width 600-1200mm, one hook about every 150mm; a row of coat hooks on a board on the wall, the hooks 1.6m up, so "depth" is only the board and hooks
+  shoe_bench   depth  350mm  width 600-1200mm, 600mm a person; a seat 450-500mm high over open shoe shelves, 300-400mm deep
+  washer       depth  600mm  width 600mm
+  dishwasher   depth  600mm  width 450-600mm
+  lounger      depth 1900mm  width 650-750mm; a sun lounger for a terrace
+  bench        depth  600mm  width 600mm a person; in a sauna two tiers by default ("tiers"), 1050mm deep: an upper bench 600mm deep (500-600mm, 600-900mm to lie on) and a lower one 450mm in front of it
+  heater       depth  450mm  width 400-500mm; a sauna heater (stove), only in a sauna
+- Round and oval tables, typical sizes and the chairs each seats:
+  "round" 900mm seats 4, 1000mm seats 4, 1200mm seats 5, 1350mm seats 6, 1500mm seats 7
+  "oval"  1600x900mm seats 6, 1800x1000mm seats 6, 2000x1100mm seats 8, 2400x1100mm seats 8
+
+ROOM TYPES
+Typed rooms get these checks; untyped rooms get only geometric checks.
+  living       needs a window in an outer wall; at least 10sqm and 2.8m wide
+  kitchen      needs a window in an outer wall; needs sink and (oven or cooktop) and fridge; at least 4sqm and 1.5m wide
+  dining       needs a window in an outer wall; at least 5sqm and 2m wide
+  bedroom      needs a window in an outer wall; needs (bed or cot); at least 7.5sqm and 2.15m wide; with a bed 1300mm+ wide or two beds, best 11.5sqm and 2.55m wide (one 2.75m wide in a home with a kitchen)
+  bathroom     needs sink and (shower or bathtub); at least 2.5sqm and 1.2m wide; best 1.4m wide
+  wc           needs toilet; at least 0.9sqm and 0.8m wide
+  circulation  at least 0.9m wide; counts toward the circulation share (warning above 20%)
+  storage      no extra rules
+  utility      at least 1.5sqm and 1m wide
+  office       needs a window in an outer wall; at least 4sqm and 1.8m wide
+  sauna        needs bench and heater; at least 1.8sqm and 1.2m wide; no window; its doors open outward; a shower in a space next to it
+- A habitable room (living, kitchen, dining, bedroom, office) needs a window, or a door with "glass":true, in an outer
+  wall.
+- Every room needs a door or opening, and the plan needs a door to "outside". A typed room should not be entered only
+  through a bathroom, WC, kitchen or bedroom, but a bedroom may through its walk-in wardrobe (a storage room), and a
+  bathroom or WC should not open off a kitchen.
+- A bed or cot belongs in a bedroom, wet fixtures (toilet, bidet, shower, bathtub) in a bathroom or WC, a heater in a sauna,
+  and nowhere else.
+- Plan the way in from the front door. The living room and the kitchen are not 2 or more doorways deeper than the
+  nearest bedroom. Advice: the stair, and a bedroom or bathroom while other bedrooms have a hall, are better not
+  entered only through a living, dining or kitchen room. A habitable or circulation room has a way in from
+  inside the house, not only doors to the outside or a terrace.
+- A door from a circulation room swings into the room it leads to, not into the hall, unless the hall is reached only
+  through that room. A WC's, store's, sauna's or utility room's may open into the hall, and a bathroom's where it leaves
+  850mm of it and crosses no other door. No door swings within 400mm of a stair's first step.
+- A hall at least twice as long as it is wide does not run on past its last door, more than 1000mm and more than it
+  is wide, to an end with no door, window or furniture: give that floor to a room.
+- In a home with a kitchen, 3+ bedrooms and furniture need somewhere to eat (a dining room, a table, or an island
+  with "stools"), and a storey with 4+ bedrooms has two bathrooms, one with 2+ at least one.
+- An upstairs bathroom or WC has a bathroom, WC, kitchen, utility room or a room with a sink, washer, dishwasher or wet
+  fixture within 1000mm below it, for its drains.
+
+COLUMNS AND BEARING WALLS
+- A column is as solid as a wall: no furniture stands on one, and none stands in a clearance or a landing, in a door,
+  opening or window, or where a sliding or pocket leaf runs. The warning gives the "offset" that clears it. A 250mm
+  column stands 75mm out of a 100mm inner wall on each side, so a piece in the corner beside one starts at
+  "offset":75. In an outer wall it is out of the way unless it is deeper than the wall.
+- It stands in or on the edge of a room, a terrace or a void, never inside a stair.
+- On an upper storey it stands over a column, a bearing wall or an outer wall of the storey below.
+  In a double-height room, write it on both storeys, the upper one in the void.
+- A bearing wall of an upper storey has a wall under it, or a column under each of its ends.
+
+PARTITION RULES
+- A partition is as solid as a wall, a glass, slatted or low one too: furniture may touch it, not overlap it, and none
+  stands in a clearance, a landing or a door's swing, or across a door, opening or window. One up to
+  1200mm high may stand before a window that is not "tall".
+- It leaves a way 600mm wide or more between the parts of its room. A solid or glass one 2000mm high or more makes a corner
+  for a corner shower or bath, and a shower has no glass of its own along it.
+- A piece with its back to a partition is written from the same wall, its "padding" to the partition's far face.
+
+STAIRS
+- A flight needs at least 800mm clear width, so a half-turn stair at least 1.6m wide. Treads (goings) are at least
+  220mm and risers at most 200mm.
+- A straight flight for a 3m storey needs a run of about 3.1m; an L, U or C the same length of flights in all, plus the
+  turns. Winders shorten the flights.
+- Under a stair the ceiling runs 300mm below the flight's nosings, highest at its head, and 300mm below a landing's
+  top: 1.2m up halfway in a 3m storey. Keep 2m over a door, a hall and where someone stands at a
+  piece, 1.5m over a toilet, sink or seat: the door at the high end, the toilet's back at the low end. A wardrobe is
+  cut to fit. A "type":"storage" room and its door may be lower. Elsewhere, floor under 1.5m high does not count toward
+  a room's least size, and wants something on it.
+
+SAUNA RULES
+- A sauna needs a bench and a heater and no window. Its door opens outward, out of the sauna, and a space next to it,
+  through its doors, has a shower. The heater keeps its safety distance free in front (500mm; "clearance" from
+  the heater's manual): no tier of a bench there.
+
+DOORS AND WINDOWS
+- Leave the floor a door leaf sweeps clear: a door of "width" W sweeps a quarter circle of radius W - 100mm (its leaf) on
+  the side it opens to; each leaf of a pair ("leaves":2) sweeps half that radius. Two doors may not swing into the same
+  floor.
+- A hinged door between two rooms does not stand open in front of another doorway: within 600mm of its wall and
+  over more than half of it. The warning says when the other "hinge" clears it. A door to the outside or a terrace is
+  shut behind you, so it does not count.
+- Without "hinge" a door hangs from the left, or (with "between") the end of the shared stretch it is placed at; but a
+  door whose handle comes within 500mm of a wall on the side it opens to hangs from that side, so that open, its leaf
+  folds back flat against the wall, when it swings clear of everything there. A "hinge" written the other way gets a
+  warning.
+- A balcony reaching more than 1500mm out from the house needs a room of the storey below or a column under its
+  outer part; the warning writes the columns.
+- A sliding or pocket door of "width" W has W of free wall on the side it slides to, or W/2 on each side with
+  "leaves":2, before the wall ends, another wall meets it, or another door, opening or window (the warning says which
+  end has room or where to move the door). Nothing stands or hangs within 60mm of the wall where a sliding leaf
+  runs. Both keep the landing on each side, as any door.
+- A pocket door is cut into a wall at least 100mm thick, never a bearing or an outer one, which would have to
+  span the opening and the pocket: use "type":"sliding" there.
+- Nothing has its pipes (sink, toilet, bidet, shower, bathtub) or its screws (wall_cabinet, hood, hooks) in the wall a pocket
+  leaf slides into, on either side of it (the warning gives the "offset" that clears it). Furniture that only stands
+  there, and a mirror, are fine.
+- A window goes in an outer wall, never in a wall between two rooms. A door or opening lies in the wall of one room,
+  never across the walls of two.
+- A door inside a window is set into it. It may not stick out past the window's end; the warning gives the "offset"
+  or "width" that fits it. The door keeps its landing and swing, and the window its clearance beside the door only.
+- Above the first storey, a door with no floor outside opens inward, never outward into the guard.
+- Curtains keep their floor free of furniture: a desk or counter under a curtained window needs "padding" of at least
+  150mm.
+
+FURNITURE
+- A wardrobe is never less than 600mm deep (450mm in a storage room); 700mm is usual. Run a wardrobe near a side wall right to it,
+  never less than 150mm short of it.
+- A quadrant, pentagon or corner_entry shower stands in a room corner, and so does a quadrant or pentagon bath: the
+  message gives the "offset" that puts it there.
+- An island with "stools" is at least 600mm deep; the default 900mm leaves a 600mm base. "seats":n asks n x
+  600mm of width. Seat the side away from the kitchen run.
+- A tv_stand keeps a 1200mm viewing zone in front; seat a sofa facing it about 2-3m from the screen: on the
+  opposite wall, or on the same side with "padding" so it stands free.
+- Hooks keep 700mm in front for the coats and someone taking one, and block a window like tall furniture.
+- A sink or cooktop set into the worktop of a cabinet or island lies wholly in it; for one half in, the warning gives
+  the "offset" and "padding" that set it in. A cooktop has at least 300mm of worktop on one side and 380mm on the
+  other, to put hot pans down and keep clear of a sink, tall units and walls, and on an island at least 230mm behind
+  its glass; the units beside it count as long as they touch. It never stands under a window on its wall: put the sink
+  there. Fixed glass, written with "clearance":0, is no window to open.
+- A wall_cabinet and a hood hang over the base units, the sink, the oven and the cooktop, whose work aisle serves them.
+  A hood hangs over the whole width of an oven or cooktop on its wall (the message gives the "offset" and "width" that
+  centre it), and neither hangs in front of a window on its wall. Doors still sweep and land under them, and curtains
+  still hang there.
+- A mirror hangs over a sink, a cabinet or a desk and overlaps only tall furniture and other hung pieces; a "tall":true
+  one comes down to 300mm, so any piece in front of it overlaps it. It never hangs in front of a window, or across
+  a door or opening, on its wall; the message gives the offsets that move it clear. A mirror does not go on a terrace.
+  No room type needs or forbids one.
+- The mirror of a vanity desk hides a mirror on the wall behind it (remove the mirror), and covers the glass of a
+  window it stands within 300mm of (the warning gives the offsets that move it clear), so stand the desk beside a
+  window, not under it. With "padding" the mirror stands on the desk all the same. The chair keeps
+  900mm, as at any desk.
+- A toilet's activity space is 760mm wide, centred on it, wider than the toilet: no side wall cuts it off, and
+  the warning gives the "offset" that centres it. A squat toilet keeps that width beside the pan too, back to its wall,
+  so it stands at least 175mm from a side wall when 450mm wide.
+- A bidet is sat astride, so it keeps 800mm clear, centred on it, from its wall to 600mm in front: a 360mm one stands at
+  least 220mm from a side wall and from the toilet, basin or bath beside it; the warnings give the
+  "offset". The floor in front of it and of the toilet beside it may overlap. With "boxed":true it is at least
+  630mm deep: the 150mm box and 480mm of bidet.
+- A bench in tiers takes at least 500mm for the upper bench and 350mm for each tier in front of it, and keeps
+  600mm clear in front of its lowest tier: where the room is too shallow for that, the warning says how deep it
+  may be, or how many tiers fit.
+- A bed's nightstands and bench count as part of it: the clearance at its foot starts from the bench. Advice: a cot
+  stands 300mm or more from any window, out of the sun and of reach of blind cords.
+
+CLEARANCES
+- A clearance is floor that must stay free for something to be used: the work aisle in front of a counter, room to
+  pull out a chair, the landing at a door. No other furniture may stand in one, and it may not run
+  into a wall. Clearances may overlap: one aisle serves the counters on both sides of it. A clearance ends at a wall:
+  what stands behind it is not in it, except straight through an opening.
+- Each furniture kind has a standard clearance, measured from its footprint (for a table and a desk, from the top):
+  bed           600mm  at the foot and on both sides of a double bed ("width" 1300mm or more), to walk round it and make it; a single bed only along its freer side, 800mm of it
+  cot           600mm  along one long side, to lift the child out, and 800mm of it is enough; none for a cot with a long side right against a bed's side
+  desk          900mm  in front, to pull out the chair and stand up
+  cabinet      1000mm  in front: the kitchen work aisle; 700mm outside a kitchen, living or dining room
+  wall_cabinet    0mm  none: it hangs on the wall over the worktop, and the base units under it keep the work aisle
+  sink         1000mm  in front: the kitchen work aisle; 700mm for a basin in a bathroom, WC or utility room
+  fridge       1000mm  in front, for the open door and the work aisle
+  oven         1000mm  in front, for the open door and the work aisle
+  cooktop      1000mm  in front, to stand and cook, and the work aisle
+  hood            0mm  none: it hangs on the wall over the oven or cooktop, whose work aisle serves it
+  mirror          0mm  none: it hangs flat on the wall and takes no floor, so it hangs over a sink (basin), a cabinet or a desk, whose floor in front serves it
+  sofa          600mm  in front, for legs and to stand up
+  armchair      600mm  in front, for legs and to stand up
+  tv_stand     1200mm  in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2-3m from the screen; a coffee table (table "type":"coffee") may stand there
+  table        1100mm  on every side of the top that has chairs: 750mm to pull a chair out and sit, and room to walk behind it (NKBA asks 44in, about 1100mm, to pass a seated diner); 700mm on a side without chairs, a walkway past it, unless a wall is nearer than that ("chairs":["front","start","end"] for a table against its wall) or the side is pushed against another piece; round a round or oval top, a ring just as deep
+  island       1000mm  on both long sides: the work aisles; 1100mm on the side with "stools", to sit and walk past behind the sitters (NKBA asks 44in)
+  toilet        600mm  in front, at least 760mm wide, centred: the activity space; "type":"squat" 500mm in front, and 800mm wide, which runs back beside the pan to the wall, to squat with knees and elbows out
+  bidet         600mm  in front and beside it, 800mm wide, centred, from the wall to 600mm in front: room to sit astride it, facing its tap or away
+  shower        700mm  in front, to step out and dry off: 700mm of its width free, or of an open end, is enough; a shaped enclosure (quadrant, pentagon, corner_entry, walk_in) keeps a smaller space in front of its entry instead
+  bathtub       700mm  along the front, to step out and dry off: 700mm of its length free, or of an open end, is enough; a corner bath (quadrant, pentagon) a 700x700mm square in front of the middle of its front, turned to face it, or 700mm free straight out from its front or its open end
+  wardrobe      700mm  in front, to stand at it and dress; plan 900mm before hinged doors
+  hooks         700mm  in front: coats hang about 300mm out from the wall, and you stand in front of them to take one; a shoe_bench or bench may stand under the hooks, on the same wall, and in this clearance
+  shoe_bench    600mm  in front, for legs and to bend down to your shoes
+  washer        900mm  in front, for the open door and to load it
+  dishwasher   1000mm  in front, for the open door and to load it
+  lounger       600mm  beside it, to get on and off: 1000mm of one long side is enough
+  bench         600mm  in front, for legs and to stand up; in front of a sauna bench's lowest tier, to sit there with your feet down and to step up
+  heater        500mm  in front: the heater's safety distance, kept free of benches and anything else that burns; heaters ask 50-870mm, so write "clearance" from your heater's manual
+- A shaped shower keeps a smaller activity space in front of its entry instead of a strip along its whole front
+  (width x depth; "clearance" sets the depth). BS 6465-2 gives a shower a 900 x 700mm activity space and lets it be moved off the centre line and turned to suit the entry; 700mm is the usual clear depth in front of a shower door, 600mm the least.
+  "quadrant"  700 x 700mm  a square in front of the curved door, turned to face it; trays 800x800, 900x900, 1000x1000; offset 1000x800, 1200x800, 1200x900
+  "pentagon"  700 x 700mm  a square in front of the diagonal door, turned to face it; trays 800x800, 900x900, 1000x1000; offset 1200x900
+  "corner_entry" 700 x 700mm  a square in front of the outer corner, where the two sliding doors meet, turned to face it; trays 760x760, 800x800, 900x900, 1000x1000
+  "walk_in"   500 x 700mm  in front of the open entry beside the screen, exactly as wide as it: a third of the tray's "width", never under 500mm; trays 1200x800, 1400x900, 1600x900, 1700x800
+- Where two sides that meet at a corner both have a clearance, the corner between them is clear too, as deep as
+  both, measured straight to the item: round the foot of a double bed, but not at a table's corners.
+- A table's sides with chairs keep 1100mm; its sides without keep a 700mm walkway, or nothing
+  where a wall is nearer than that ("padding" behind the table, the free wall beyond an end). A round or oval table
+  keeps a ring round its top instead, as deep beside each side as that side's clearance; beside a side with none, the
+  ring stops level with the top, so a round table may stand against its wall.
+- A rectangular table's side without chairs may be pushed against another piece (within 50mm), such as the end of
+  an island. A coffee table may stand in front of a tv_stand, and in front of a sofa or armchair at least
+  300mm from it, or right beside it if no side is over 600mm. A table with "chairs":[] may too, but it is 750mm high.
+- Of some clearances a part of the width is enough, anywhere along it: 600mm of a sauna bench, 700mm of a desk,
+  1200mm of each side of a double bed, a way 600mm wide straight through a door's landing.
+- A single bed ("width" under 1300mm) may have a wall or a wardrobe at its foot and its other side,
+  and a desk beside the rest of its clear one.
+- A seat may stand at a bed's foot, and a tv_stand 600mm from it.
+- Stand a bed's head against a wall without a window: one that runs across its width there is advice to move it.
+- Plan the whole depth. check warns behind a table's chairs only under 900mm, or 750mm to a wall; beside a bed under
+  450mm to a wall; before kitchen units where a dining table's top is within 1000mm or its chairs 750mm.
+- What pokes into a piece's clearance no wider than 300mm and at least 700mm away is walked round: no warning.
+- Kitchen units (cabinet, sink, oven, cooktop, fridge, dishwasher, washer) on perpendicular walls meet in the corner of
+  an L and do not block each other's clearance; nor do two wardrobes (an L of rails in a walk-in wardrobe). Units
+  facing each other across a galley do: keep 1m between them.
+- A door and an opening keep a landing 800mm deep on each side that has a space, as wide as the opening, or for a
+  hinged door as its leaf ("width" - 100mm).
+  On the side a hinged door swings into, the landing is at least as deep as the leaf is wide, so it covers the swing.
+- A window keeps 600mm in front of it free of tall furniture (wardrobe, fridge, hooks), to let in light and reach it.
+  Low furniture such as a desk, a bed or a sofa may stand under a window, and before a tall one.
+- wall_cabinet and hood hang on the wall and take no floor: they may hang in any piece's clearance or a window's, but not in a
+  door's landing. A mirror, flat on the wall, blocks no clearance at all.
+- "clearance" overrides the depth on every side and corner the item has one; "clearance":0 turns it off.
+- plandl compile --clearances shades every clearance: furniture amber, doors and openings green, windows blue.
+
+INFERENCE
+- plandl infer writes into each object's "inferred" what the compiler computes for it: the grid's "outer_dimensions",
+  "outer_area", "perimeter", and with storeys "total_area"; a storey's "elevation" and "area"; a room's
+  "inner_dimensions", "area" and "access" (the spaces reached through its doors and openings); a stair's
+  "inner_dimensions", "risers", "riser", "going" (tread depth), "flights" (lengths) and "access"; a void's "inner_dimensions"
+  and "area"; a door's and an opening's "connects" and "swings_into", and with "between" also "wall", "offset",
+  "hinge", "opening" and "slide" (those you left out); a piece of furniture's "depth". Its lengths are millimetres and its areas square
+  metres: "inferred":{"inner_dimensions":[3500,3500],"area":12.25,"access":["Hall"]}.
+- A terrace's "area" is its ground's: past its grid lines on its open edges, up to the house wall. Terraces, voids and
+  stairwells are not in the net area, a storey's "area" or "total_area".
+- "outer_dimensions" is the size of the house: the rectangle round its outer walls' outer faces, on all storeys,
+  without its terraces and porches. "outer_area" and "perimeter" are that rectangle's. A plan with no outer walls (a
+  terrace alone) is measured over its whole grid.
+- check compares the "inferred" values you write with the computed ones and warns where they differ. Writing your
+  expectation, such as "inferred":{"area":12} on a bedroom, is a cheap way to catch a wrong mental picture of the
+  plan.
+
+WHAT CHECK VERIFIES
+plandl check reports three kinds of diagnostic. Each gives its line and column and the JSON Pointer of the object it
+is about, and says what to change, with numbers, and often the JSON to write instead.
+- Errors reject the plan: it cannot be read or built as written, such as JSON that does not parse, a key or parameter
+  a kind does not take, an unknown name or wall, spaces that overlap, or a piece, door or window that does not fit its
+  wall or room. Fix them first.
+- Warnings leave the plan valid but mark what an architect would redline: a rule of this guide not met.
+- Advice, listed after the warnings, also leaves it valid: a matter of judgement, such as a small double bedroom.
+check --strict exits with an error when there are warnings; advice never fails it. check also prints which checks ran,
+in part or not, and why, then a room table with type, inner size, area, access and windows, and the circulation share;
+with storeys, also each space's storey and each storey's net area. check --units us gives its sizes in feet and inches
+and its areas in ft²; diagnostics stay in the plan's metric units.
+Every error, warning and advice is listed with what it means in the section checks (plandl spec checks, or
+plandl.org/spec/checks.txt).
+
+SOURCES
+- Bedrooms: the UK's nationally described space standard (DCLG, 2015), 10(c)-(e): a single bedroom 7.5 m² and 2.15m wide, a double or twin 11.5 m² and 2.55m, one double of a home 2.75m.
+- Under a stair: the UK's space standard counts floor under 1.5m high only as storage, and none under 900mm (10(f), (g)); Approved Document K asks 2m over stairs (1.11), the IRC 6ft 8in (2032mm) in front of fixtures (R305.1), and Geberit 1.45-1.55m over a WC under a slope. 300mm holds a timber flight with its lining, or a thin concrete one.
+- Kitchen wall units and hoods: kitchen wall units are 300-350mm deep (US wall cabinets 12in, 305mm; European units 320-370mm with doors) and hang with their underside 500-600mm above the worktop (NKBA asks at least 15in, 380mm; European makers 500-600mm), here 550mm; they are 720mm tall (UK standard units 720mm, IKEA METOD 800mm). A cooker hood is 600-900mm wide and hangs 650mm above the hob (makers ask 650-750mm over a gas hob, 550-650mm over an electric or induction one; NKBA 24-30in, 610-760mm).
+- Mirrors: a bathroom mirror hangs over the basin with its bottom 1.1-1.2m up and its top about 1.9-2m, so it shows the face of a tall adult and a child. A full-length mirror is 1.5-1.8m tall, hung 250-350mm off the floor, so it shows a standing person head to foot.
+- Vanity desks: a dressing table is 1000-1200mm wide and 400-500mm deep (Hollywood Mirrors' guide), its top 740-780mm up (IKEA) and its mirror 360-490mm wide, ending 1350-1580mm up (IKEA GRÅFJÄLLET and HEMNES, whose mirror is oval).
+- Squat toilets: a squat pan (toilet "type":"squat") is 400-450mm wide and 530-630mm long: India's IS 2556-3 makes Orissa pans 580 x 440mm and 630 x 450mm, Roca's oriental pans 600 x 450mm. Squatting takes knees and elbows out beside the pan and heels past its open end, so the floor beside it is kept clear too.
+- Bidets: a bidet is 350-370mm wide, its rim 385-430mm above the floor. A floor-standing one reaches 550-580mm from its wall, some 630mm (Ideal Standard Tesi 360 x 550mm, Duravit D-Code 370 x 570mm, Roca Laura 355 x 530mm). A wall-hung one ("type":"wall_hung") reaches 530-540mm out from the finished wall it hangs on, compact ones 480mm, its underside 80-145mm clear of the floor (Duravit, Ideal Standard, Laufen). It is held by bolts in the wall, or with "boxed":true by a steel frame in front of it, boxed in, to line up with a wall-hung toilet beside it. Geberit's Duofix frames for bidets are 500mm wide, 820 or 1120mm high and 100mm deep, under boards and tiles, so the box is drawn 540mm wide, 150mm deep and 840mm high, and "depth" is 150 + 540 = 690mm. A wall-hung toilet always has such a box, for its cistern, and takes about 690mm with it. The user of either kind sits astride, so the room is measured from the centreline: US code asks at least 15in (381mm) from there to any fixture or wall and 21in (533mm) clear in front (IRC P2705.1, R307.1), the NKBA 18in (457mm) and 30in (762mm). PlanDL keeps 400mm each side of the centreline and 600mm in front, between the two, the same activity space as a toilet's. Beside a toilet the two spaces may overlap, as clear spaces may (ICC A117.1 305.3), but neither fixture stands in the other's.
+- Saunas: a sauna seats one person per 600mm of bench. Its benches step down from the wall in two tiers, often three: an upper bench 500-600mm deep (Harvia; 600-900mm to lie on), its top about 1-1.1m up with the ceiling 1.1-1.2m above it (Harvia: at most 1.2m), and a lower bench 400-500mm deep (guides allow 14in, about 350mm, where space is tight) about 410-460mm below it. The heater's safety distance is 50-870mm depending on the model, 500mm here. The smallest home saunas, for two, are about 1.2 x 1.5m.
+- Sliding and pocket doors: a leaf that slides is as wide as the opening, so it covers the clear width and laps 50mm past it on each side (makers of wall-hung sliding doors ask 2in, 50mm, a side). A pocket takes the same wall, cut open for the whole leaf: Eclisse's pocket kits finish a wall 100-125mm thick for leaves up to about 1.0-1.3m wide, 150mm for larger ones. In a wall that carries load the lintel has to span the opening and the pocket, about twice the door, which is an engineer's job.
+- What a pocket door's wall holds: a pocket leaves only a thin skin of board on each side of the leaf. Pipes and vents cannot pass through it, and long screws would reach the leaf; its split studs hold a towel bar, not a fixture that carries weight (Bob Vila, inspectandtest.net). A mirror is light and can be glued.
+- Kitchen islands: NKBA asks 24in (600mm) of counter a seat, 15in (380mm) of knee space at a 36in counter, and 44in (about 1100mm) from the counter to anything behind a seated diner where people walk past; kitchen makers overhang a breakfast bar 250-300mm over a 600mm base unit.
+- Cooktops: a 60cm cooktop is a glass 590 x 520mm let into a 600mm worktop (Franke); NKBA asks at least 12in (about 300mm) of worktop on one side of a cooking surface and 15in (about 380mm) on the other, 9in (about 230mm) behind one on an island, and none under a window that opens.
+- Corner baths: symmetric corner baths are 1200-1500mm along each wall, often 1300 or 1400mm (Carron 1300, BetteArco and Villeroy & Boch 1400mm), offset ones about 1500 x 1000mm, left- or right-handed; they stand 520-590mm high.
+- Columns: a 250mm square reinforced concrete column is the least EN 1992-1-2's table gives for 60 minutes of fire at a usual load (250mm wide, its bars 46mm in), and as thick as the default bearing wall, so it stands flush in one; 300-400mm is usual under several storeys, and steel ones are 100-200mm.
+- Partitions: shower screens are 8-10mm toughened glass, 2000mm high; slatted screens are usually 40x40mm battens; one person walks through 600mm (Neufert).

@@ -1,0 +1,110 @@
+PlanDL 1.0, section checks: What check verifies (from the guide, then every error, warning and advice)
+
+WHAT CHECK VERIFIES
+plandl check reports three kinds of diagnostic. Each gives its line and column and the JSON Pointer of the object it
+is about, and says what to change, with numbers, and often the JSON to write instead.
+- Errors reject the plan: it cannot be read or built as written, such as JSON that does not parse, a key or parameter
+  a kind does not take, an unknown name or wall, spaces that overlap, or a piece, door or window that does not fit its
+  wall or room. Fix them first.
+- Warnings leave the plan valid but mark what an architect would redline: a rule of this guide not met.
+- Advice, listed after the warnings, also leaves it valid: a matter of judgement, such as a small double bedroom.
+check --strict exits with an error when there are warnings; advice never fails it. check also prints which checks ran,
+in part or not, and why, then a room table with type, inner size, area, access and windows, and the circulation share;
+with storeys, also each space's storey and each storey's net area. check --units us gives its sizes in feet and inches
+and its areas in ft²; diagnostics stay in the plan's metric units.
+Every error, warning and advice is listed with what it means in the section checks (plandl spec checks, or
+plandl.org/spec/checks.txt).
+
+ERRORS
+Errors reject the plan. The JSON first, before the compiler reads it: text that is not JSON (NOT_JSON), JSON that
+stops (JSON_SYNTAX, at the line and column where it does) or is not an object (NOT_A_PLAN), a key written twice in one
+object (DUPLICATE_KEY), a key, parameter or value a kind does not take (SCHEMA, which lists what it takes), a door or
+opening "between" two spaces written in a room (DOOR_IN_ROOM, which says where it goes), no plan (NO_PLAN) or
+a second one with no plot to build it on (SEVERAL_PLANS), a second plot (SEVERAL_PLOTS), and an option key that
+names an option's group wrongly (OPTION_GROUP). Then the plan: a "version" this compiler does not read, unknown names
+and walls, the grid, overlapping spaces, rooms with no interior, furniture and openings that do not fit their wall or
+room, and "between" spaces that share no wall or too little wall. With storeys also: spaces outside the storeys,
+names reused across storeys, a door "between" spaces on another storey, a stair on the top storey, a void on the
+first storey, and rooms in the cells of a stair arriving from below or under one where it is too
+low. Stairs and voids need storeys.
+
+WARNINGS AND ADVICE
+Warnings leave the plan valid but mark what an architect would redline; advice, marked so, is a matter of judgement,
+which check --strict never fails on:
+  MISSING_VERSION         the plan has no "version", so it is read as PlanDL 1.0
+  NO_ENTRANCE             no door or opening leads outside; one onto a courtyard the house closes in does not
+  UNREACHABLE_ROOM        a room has no door, or cannot be reached from an entrance
+  ACCESS_THROUGH_ROOM     a typed room is entered only through a bathroom, WC, kitchen or bedroom; a bedroom or an office may be entered through its walk-in wardrobe
+  PRIVATE_THROUGH_DAY_ROOM (advice) the stair, or a bedroom or bathroom while other bedrooms have a hall, is entered only through a living, dining or kitchen room
+  ROOM_ONLY_FROM_OUTSIDE  a habitable or circulation room's doors lead only outside or to a terrace
+  DAY_ROOM_DEEPER         (advice) a living room or kitchen is 2+ doorways deeper from the front door than the nearest bedroom
+  WET_ROOM_OFF_KITCHEN    a bathroom or WC opens directly off a kitchen
+  NO_DINING_PLACE         a home with a kitchen, 3+ bedrooms and furniture has no dining room, table or island with "stools"
+  FEW_BATHROOMS           (advice) in a home with a kitchen, a storey has 4+ bedrooms and one bathroom, or 2+ and none
+  DOOR_INTO_CORRIDOR      a door swings into a circulation room instead of into the room, unless that passage is reached only through the room; a utility room's may, and a bathroom's while it leaves 850mm of the passage free and meets no other door
+  DOOR_AT_STAIR           a door swings over the first step of a stair, or within 400mm before it
+  DEAD_END_CORRIDOR       a circulation room at least twice as long as it is wide runs on past its last door, more than 1000mm and more than it is wide, with nothing at that end: no door, window or furniture
+  NO_WINDOW               a living, kitchen, dining, bedroom or office room has no window, and no door with "glass":true, in an outer wall
+  WINDOW_IN_INNER_WALL    a window is in a wall between two rooms
+  MISSING_FIXTURE         a typed room lacks its required fixtures
+  MISPLACED_FIXTURE       a toilet, bidet, shower or bathtub stands in a dry room, a bed or cot in a kitchen, bathroom, WC or hall, a heater outside a sauna, or a mirror on a terrace
+  ROOM_TOO_SMALL          a typed room is below its minimum area or width
+  BATHROOM_NARROW         (advice) a bathroom is narrower than the usual 1400mm, so its fixtures fit only with the toilet and the shower or bath at opposite ends
+  BEDROOM_SMALL_FOR_BED   (advice) a bedroom with a bed 1300mm+ wide, or two beds, is under the UK's 11.5 m² and 2.55m (one 2.75m in a home with a kitchen)
+  SAUNA_DOOR_OPENS_IN     a door swings into a sauna; a sauna door opens outward, so a bather who faints cannot block it
+  SAUNA_NO_SHOWER         no space next to a sauna, through its doors and openings, has a shower
+  CIRCULATION_SHARE       (advice) circulation rooms take more than 20% of the net area
+  FURNITURE_OVERLAP       two pieces of furniture overlap (often at a corner between perpendicular walls), a piece stands on a partition, or a sink or cooktop reaches out of the worktop it is set into or overlaps another in it; a wall_cabinet, hood or mirror overlaps only tall furniture under it and other pieces hung on the wall, and a mirror also the mirror of a vanity desk in front of it; a "tall":true mirror overlaps any piece
+  FURNITURE_IN_DOOR_SWING furniture stands where a door leaf swings
+  BIDET_TOO_SHALLOW       a bidet with "boxed":true is less than 630mm deep: its "depth" counts the 150mm box it hangs on
+  WARDROBE_TOO_SHALLOW    a wardrobe is less than 600mm deep, or in a walk-in wardrobe (a storage room) less than 450mm
+  ISLAND_TOO_MANY_STOOLS  an island's "seats" asks more stools than fit along it at 600mm each
+  BENCH_TOO_SHALLOW       a bench is too shallow for its tiers: the upper bench takes at least 500mm, and each lower tier 350mm
+  ISLAND_TOO_SHALLOW      an island with "stools" is less than 600mm deep: its 300mm overhang for knees and a base under it
+  HANGS_OVER_WINDOW       a wall_cabinet, hood or mirror hangs in front of a window on its wall, or the mirror of a vanity desk stands in front of one
+  HANGS_OVER_DOOR         a mirror hangs across a door or opening on its wall
+  HOOD_NOT_OVER_OVEN      a hood does not hang over the whole width of an oven (the hob) or cooktop on its wall
+  COOKTOP_NO_LANDING      a cooktop has less than 300mm of worktop on one side or 380mm on the other, before a sink, tall furniture, a wall or the end of the units, or on an island less than 230mm behind it
+  COOKTOP_UNDER_WINDOW    a cooktop stands under a window on its wall
+  BED_HEAD_AT_WINDOW      (advice) a bed's head stands against a window: the window, in the wall within 300mm behind it, runs more than 50mm across the bed's width
+  COT_AT_WINDOW           (advice) a cot stands less than 300mm from a window
+  WARDROBE_WALL_GAP       a wardrobe stops less than 150mm short of a wall at one end, leaving a slot too narrow to use
+  SHOWER_NOT_IN_CORNER    a "quadrant", "pentagon" or "corner" shower does not stand in a room corner, with its back and its corner end against walls
+  BATH_NOT_IN_CORNER      a "quadrant" or "pentagon" bath does not stand in a room corner, with its back and its corner end against walls
+  DOOR_OVER_DROP          a door above the first storey opens outward, or slides on the outside, with no floor outside it, where a guard stands across it
+  SLIDING_DOOR_NO_WALL    a sliding or pocket door's leaf has less free wall beside the opening than it is wide, before the wall ends, another wall meets it, or another opening or sliding leaf stands in its way
+  SLIDING_DOOR_BLOCKED    furniture or a partition stands or hangs within 60mm of the wall where a sliding door's leaf runs
+  POCKET_WALL_TOO_THIN    a pocket door's wall is thinner than 100mm
+  POCKET_IN_BEARING_WALL  a pocket door is cut into a bearing or outer wall, which then spans the opening and the pocket
+  POCKET_WALL_FIXTURE     a fixture's pipes (sink, toilet, bidet, shower, bathtub) or screws (wall_cabinet, hood, hooks) are in the wall a pocket door's leaf slides into
+  DOOR_SWINGS_COLLIDE     two door leaves swing into the same floor
+  DOOR_BLOCKS_DOORWAY     a hinged door between two rooms stands open within 600mm in front of more than half of another doorway
+  BALCONY_UNSUPPORTED     a balcony reaches more than 1500mm out from the house with no column, and no room below, under its outer part
+  DOOR_HINGE_SIDE         (advice) a hinged door is hung from the side away from a wall that stands within 500mm of its handle, so it opens out into the room instead of back against that wall, with no wall that near its hinges either
+  CLEARANCE_BLOCKED       furniture stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and hooks); a wall_cabinet or hood takes no floor, so it blocks only a door's landing, and a mirror, flat on the wall, blocks none; a partition blocks them all as a wall does, but a low one no window that is not tall
+  PARTITION_DIVIDES_ROOM  a partition leaves no way at least 600mm wide between two parts of its room
+  CLEARANCE_INTO_WALL     the clear floor a piece of furniture, a door or a window needs runs into a wall
+  CURTAINS_BLOCKED        furniture or a partition stands where a window's curtains hang
+  OPENINGS_OVERLAP        two openings overlap on the same wall; a door may stand inside a window, but not stick out of it
+  OPENING_SPANS_ROOMS     a door or opening spans the walls of two different rooms
+  ENCLOSED_EMPTY_CELL     a grid cell surrounded by rooms belongs to no room
+  UNUSED_GRID_LINE        a line of the grid, or a gridline, is the edge of no room, terrace, stair or void on any storey, so it can be dropped
+  STOREY_NOT_REACHED      no space on a storey can be reached from an entrance, because no connected stair arrives there
+  STAIR_NOT_CONNECTED     a stair has no door or opening on one of the two storeys it joins
+  STAIR_WRONG_END         on the lower storey a stair is entered only away from its foot, or on the upper storey left only away from its head: an opening in the side of a flight counts only beside its first or last tread
+  STAIR_ENDS_AT_WALL      a stair's foot or head is at a wall, so it is stepped onto or off sideways: the wall across that end leaves less than 400mm of the flight's width open, and no opening in the flight's side is beside its first or last tread
+  STAIR_TOO_STEEP         a stair's flights give treads shallower than 220mm for its rise (risers are at most 200mm)
+  STAIR_TOO_NARROW        a stair flight is narrower than 800mm clear, also between its outer wall and the wall of a room under the flight beside it
+  LOW_HEADROOM            under a stair, a piece people sit, lie or wash at has less than 1500mm over it, or the floor they stand on in front of it, a shower, a squat toilet or a hall's floor less than 2000mm; a piece stands or hangs higher than the stair's underside; or a door or window there does not fit under it
+  LOW_FLOOR_EMPTY         (advice) a room other than a store takes floor under a stair less than 1500mm high, more than 0.5 m² of it with nothing on it
+  UNSUPPORTED_ROOM        an upper-storey room stands over no room of the storey below and is not marked "overhang":true
+  VOID_NOT_OVER_ROOM      a void does not open onto a room of the storey below
+  BEARING_NOT_STACKED     (advice) a bearing wall on an upper storey has no wall, and no columns, under it on the storey below
+  WET_ROOM_NOT_STACKED    (advice) an upstairs bathroom or WC has no bathroom, WC, kitchen, utility or plumbed room within 1000mm below
+  COLUMN_NOT_STACKED      a column on an upper storey has no column, bearing wall or outer wall under it on the storey below
+  COLUMN_IN_OPENING       a column stands in a door, an opening or a window, or where its leaf swings
+  COLUMN_IN_STAIR         a column stands in a stair
+  COLUMN_OUTSIDE          a column stands outside every room and terrace
+  INFER_MISMATCH          a value written in "inferred" differs from what the compiler computes
+Reachability and the circulation share cover the whole building, following stairs between storeys; the other checks
+run storey by storey.

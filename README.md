@@ -1,6 +1,6 @@
 # PlanDL
 
-**Documentation, examples and a live playground: [plandl.org](https://plandl.org/).** For an agent's prompt, the core to read first: [plandl.org/spec/core.txt](https://plandl.org/spec/core.txt), with an index of the sections that hold the rest. The language of an ordinary home is at [plandl.org/spec.txt](https://plandl.org/spec.txt), what `check` expects of a plan at [plandl.org/guide.txt](https://plandl.org/guide.txt), and the add-ons (roofs, gardens, garages, pools, sites, options) at [plandl.org/addons.txt](https://plandl.org/addons.txt).
+**Documentation, examples and a live playground: [plandl.org](https://plandl.org/).** For an agent's prompt, the core to read first: [plandl.org/spec/core.txt](https://plandl.org/spec/core.txt), with an index of the sections that hold the rest. The language of an ordinary home is at [plandl.org/spec.txt](https://plandl.org/spec.txt), what `check` expects of a plan at [plandl.org/guide.txt](https://plandl.org/guide.txt), and the add-ons (roofs, gardens, garages, pools, sites, options) at [plandl.org/addons.txt](https://plandl.org/addons.txt). The same files are here in [`spec/`](spec/README.md).
 
 <table>
   <tr>
@@ -370,15 +370,16 @@ A door on an inner wall serves the room on its other side too: the compiler find
 
 ## Repository layout
 
+- `spec` — [the specification](spec/README.md) as text files, the ones plandl.org serves, written from `modules/core` by `npm run gen:spec`.
 - `modules/core` — [`@plandl/core`](https://www.npmjs.com/package/@plandl/core): reading a plan's JSON (its JSON Schema, JSON Merge Patch, and diagnostics located by JSON Pointer), the syntax highlighter the playground and the site's code blocks use, defaults, grid and room resolver, inference, normalized model, validation, the relational checks, and each storey's roof outline with its weighted straight skeleton.
 - `modules/cli` — `check` (`lint`), `infer`, `apply` (JSON Merge Patches), `orient`, `compile`, `png`, `publish`, `describe`, `hash`, `schema`, `defaults`, `spec`, and `version` commands, and finding the plans a plot spec names by hash (`src/library.ts`).
 - `packages/plandl` — the [`plandl` npm package](https://www.npmjs.com/package/plandl): the CLI bundled into one file, and `plandl/node`, its functions for Node scripts, by `npm run package:build` (`npm run package:pack` makes the tarball). It and `@plandl/core` are released together, with one version, the language's: `npm run packages:check` tests both as an app installs them.
 - `skills/plandl` — the agent skill installed by `npx skills add plandl/plandl`.
 
-The rest of PlanDL has its own repositories:
+The rest of PlanDL is elsewhere:
 
 - [plandl-render](https://github.com/plandl/plandl-render) — the drawing: [`@plandl/svg`](https://www.npmjs.com/package/@plandl/svg), [`@plandl/3d`](https://www.npmjs.com/package/@plandl/3d) and [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer).
-- [plandl.org](https://github.com/plandl/plandl.org) — the site: the documentation, the example plans, the blog and the playground, and the tool that converts a raster floor plan into PlanDL.
+- [plandl.org](https://plandl.org) — the site: the documentation, the example plans, the blog and the playground. Its repository is private; report a mistake on the site as an [issue here](https://github.com/plandl/plandl/issues).
 - [plandl-archive](https://github.com/plandl/plandl-archive) — this repository as it was until December 2026, when all of it was in one. Each commit here from before then names the one it was made from, in its `Original-commit` line.
 
 ## Project scope
