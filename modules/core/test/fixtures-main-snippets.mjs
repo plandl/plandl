@@ -91,7 +91,7 @@ export const MAIN_SNIPPETS = {
   '"island":{"wall":"left","offset":1500,"padding":1600,"width":1800,"stools":"front"}': (members) => plan(into(kitchen, "room:Kitchen", { "cabinet:1": door("left", 1500, 1800), ...members })),
   '"cabinet":{"wall":"top","offset":0,"width":3200},': (members) => plan(into(kitchen, "room:Kitchen", members)),
   // Two baths, each in a bathroom of its own.
-  '"bathtub:1":{"wall":"top","offset":0,"width":1400,"quadrant":"start"},': (members) => Object.entries(members).map(([key, value]) => plan(room("Bath", 2800, 3000, { "door:1": door("bottom", 200, 800, { opening: "outward" }), [key]: value }))),
+  '"bathtub:1":{"wall":"top","offset":0,"width":1400,"shape":"quadrant","corner":"start"},': (members) => Object.entries(members).map(([key, value]) => plan(room("Bath", 2800, 3000, { "door:1": door("bottom", 200, 800, { opening: "outward" }), [key]: value }))),
   '"toilet":{"wall":"top","offset":175,"width":450,"type":"squat"}': (members) => plan(room("WC", 900, 1800, { "door:1": door("bottom", 50, 700, { opening: "outward" }), ...members })),
   '"bidet":{"wall":"top","offset":1830,"width":360},': (members) => plan(into(bidets, "room:Bath", members)),
   '"bidet:2":{"wall":"left","offset":1200,"width":360,"type":"wall_hung","boxed":true}': (members) => plan(into(bidets, "room:Ensuite", members)),
@@ -150,7 +150,7 @@ export const ADDON_SNIPPETS = {
   '"storey:Basement":{': (members) => plan({
     ...grid([3000, 6000], [3000]),
     ...members,
-    "storey:Ground": {
+    "storey:Ground": { level: 0,
       ...members["storey:Ground"],
       "room:Living": { type: "living", x: [0, 1], y: [0, 1], "door:1": door("bottom", 1000, 900) },
       "opening:Living-Stair": { between: ["Living", "Stair"], width: 900 }
@@ -158,9 +158,9 @@ export const ADDON_SNIPPETS = {
   }),
   '"vent":{"wall":"right","offset":1200,"width":300}': (members) => plan({
     ...grid([3000, 6000], [3000]),
-    "storey:Deep": { height: 2700, basement: true, "room:Bunks": { type: "bedroom", x: [0, 1], y: [0, 1], ...members }, "room:Day": { type: "living", x: [1, 2], y: [0, 1] } },
-    "storey:Basement": { height: 2700, basement: true, "room:Store": { x: [0, 1], y: [0, 1] } },
-    "storey:Ground": { height: 3000, "room:Entry": { x: [0, 1], y: [0, 1], "door:1": door("bottom", 1000, 900) } }
+    "storey:Deep": { level: -2, height: 2700, "room:Bunks": { type: "bedroom", x: [0, 1], y: [0, 1], ...members }, "room:Day": { type: "living", x: [1, 2], y: [0, 1] } },
+    "storey:Basement": { level: -1, height: 2700, "room:Store": { x: [0, 1], y: [0, 1] } },
+    "storey:Ground": { level: 0, height: 3000, "room:Entry": { x: [0, 1], y: [0, 1], "door:1": door("bottom", 1000, 900) } }
   }),
   '"roof":{}': (members) => plan({ ...house, ...members }),
   '"roof":{"type":"gable"}': (members) => plan({ ...house, ...members }),
@@ -209,15 +209,15 @@ export const ADDON_SNIPPETS = {
   }),
   // The plot's plan is written {...}: the house above stands in for it.
   "{": (whole) => ({ ...whole, "plan:House": house }),
-  '"building:House":{"hash":"CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W","size":[10000,10000],"at":[8000,6000],"entrance":"bottom","surround":1000}': (members) => {
+  '"building:House":{"hash":"CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W","width":10000,"depth":10000,"at":[8000,6000],"entrance":"bottom","surround":1000}': (members) => {
     const whole = plot(members);
     delete whole["plan:House"];
     return whole;
   },
-  '"building:Sauna":{"hash":"...","size":[4000,3000],"from":"House.bottom_right","at":[3000,0],"entrance":"left"}': (members) => plot({ "building:Sauna": { ...members["building:Sauna"], hash: HASH } }),
-  '"carport:Cars":{"size":[3500,6000],"at":[11000,3000],"entrance":"bottom"},': (members) => plot({ ...members, "building:House": { plan: "House", at: [2000, 10000] } }),
-  '"pool:Pool":{"size":[8000,4000],"from":"House.top_left","at":[0,3000],"steps":"start"}': (members) => plot(members),
-  '"group:Bedroom":{"label":"The bedroom"},': (members) => plan({
+  '"building:Sauna":{"hash":"...","width":4000,"depth":3000,"from":"House.bottom_right","at":[3000,0],"entrance":"left"}': (members) => plot({ "building:Sauna": { ...members["building:Sauna"], hash: HASH } }),
+  '"carport:Cars":{"width":3500,"depth":6000,"at":[11000,3000],"entrance":"bottom"},': (members) => plot({ ...members, "building:House": { plan: "House", at: [2000, 10000] } }),
+  '"pool:Pool":{"width":8000,"depth":4000,"from":"House.top_left","at":[0,3000],"steps":"start"}': (members) => plot(members),
+  '"group:Bedroom":{"label":"The bedroom","default":"Couple"},': (members) => plan({
     ...grid([4000, 6000], [4000]),
     ...members,
     "room:Bedroom": { type: "bedroom", x: [0, 1], y: [0, 1], ...members["room:Bedroom"], "door:1": door("bottom", 2500, 900), "window:1": door("top", 2500, 1200) }

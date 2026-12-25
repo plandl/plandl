@@ -162,8 +162,8 @@ test("a merged room upstairs keeps its pieces, and a partition and a chimney on 
     version: "1.0",
     "plan:House": {
       grid: { lines_x: [2500, 5000, 7500], lines_y: [3000, 6000] },
-      "storey:Ground": { height: 3000, "room:Hall": { type: "living", x: [0, 3], y: [0, 1], "window": { wall: "bottom", offset: 500, width: 900 } } },
-      "storey:Upper": { height: 3000, ...arms, "room:Living": { ...rest, "partition": { wall: "left", offset: 6400, depth: 900 }, "chimney": { wall: "right", offset: 6900, width: 600 } } }
+      "storey:Ground": { level: 0, height: 3000, "room:Hall": { type: "living", x: [0, 3], y: [0, 1], "window": { wall: "bottom", offset: 500, width: 900 } } },
+      "storey:Upper": { level: 1, height: 3000, ...arms, "room:Living": { ...rest, "partition": { wall: "left", offset: 6400, depth: 900 }, "chimney": { wall: "right", offset: 6900, width: 600 } } }
     }
   });
 });

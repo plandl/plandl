@@ -1,10 +1,10 @@
 import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
 import { BATH_SHAPES, BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, PARTITION_TYPES, POTTED_PLANT_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, RAILING_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES } from "../types.js";
-import { FIXED_FURNITURE, MAX_BENCH_TIERS, MAX_OUTSIDE_TREADS, OUTSIDE_TREADS, ROUND_PLANTS, TERRACE_ROOF_TYPE } from "../defaults.js";
+import { FIXED_FURNITURE, MAX_BENCH_TIERS, MAX_OUTSIDE_TREADS, ROUND_PLANTS, TERRACE_ROOF_TYPE } from "../defaults.js";
 import { COFFEE_TABLE_HEIGHT, FURNITURE_HEIGHTS } from "../heights.js";
 import { cannotTurn } from "../turn.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
-import type { BeyondType, Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureFace, GridLineRef, GroupDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PartitionType, PlanDocument, EmbeddedPlan, PlanRotation, PlantType, PointValue, RailingType, RoofType, RoomType, Scalar, SocketType, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
+import type { BathShape, BeyondType, Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureFace, GridLineRef, GroupDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PartitionType, PlanDocument, EmbeddedPlan, PlanRotation, PlantType, PointValue, RailingType, RoofType, RoomType, Scalar, ShowerShape, SocketType, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
 import { TERRACE_TYPES } from "../types.js";
 import type { TerraceType } from "../types.js";
 
@@ -177,8 +177,8 @@ function squareFields(command: string): { explicit: string[]; inferred: string[]
   if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE", "TYPE", "FLOWERS"], inferred: ["DEPTH"] };
   if (command === "DESK") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
-  if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, ...SHOWER_SHAPES], inferred: ["DEPTH"] };
-  if (command === "BATHTUB") return { explicit: [...FURNITURE_FIELDS, ...BATH_SHAPES], inferred: ["DEPTH"] };
+  if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, "SHAPE", "CORNER", "ENTRY"], inferred: ["DEPTH"] };
+  if (command === "BATHTUB") return { explicit: [...FURNITURE_FIELDS, "SHAPE", "CORNER"], inferred: ["DEPTH"] };
   if (command === "POOL") return { explicit: [...FURNITURE_FIELDS, "STEPS"], inferred: ["DEPTH"] };
   if (command === "ISLAND") return { explicit: [...FURNITURE_FIELDS, "STOOLS", "SEATS"], inferred: ["DEPTH"] };
   if (command === "MIRROR") return { explicit: [...FURNITURE_FIELDS, "TALL"], inferred: ["DEPTH"] };
@@ -220,7 +220,7 @@ function rotation(value: ParameterValue | undefined, invalid: (field: string, ex
 function treadsOf(value: ParameterValue, field: string, invalid: (field: string, expected: string) => void): number | undefined {
   const count = scalar(value);
   if (count && count.unit === undefined && Number.isInteger(count.value) && count.value >= 1 && count.value <= MAX_OUTSIDE_TREADS) return count.value;
-  invalid(field, `the number of treads, a whole number from 1 to ${MAX_OUTSIDE_TREADS}${field === "STEPS" ? `, or TRUE for ${OUTSIDE_TREADS}` : ""}`);
+  invalid(field, `the number of treads, a whole number from 1 to ${MAX_OUTSIDE_TREADS}`);
   return undefined;
 }
 
@@ -229,7 +229,7 @@ export function commandParameters(command: string, plot = false): { explicit: st
   return plot ? plotCommandFields(command) : commandFields(command);
 }
 
-const SOCKET_FIELDS = ["NAME", "LABEL", "SIZE", "AT", "FROM", "ANCHOR", "ENTRANCE", "ENTRANCE_OFFSET", "SURROUND"];
+const SOCKET_FIELDS = ["NAME", "LABEL", "WIDTH", "DEPTH", "AT", "FROM", "ANCHOR", "ENTRANCE", "ENTRANCE_OFFSET", "SURROUND"];
 const LAND_FIELDS = ["AT", "WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH"];
 
 /** The parameters of a plot spec's lines. */
@@ -584,7 +584,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   const location = parser.location(keywordToken);
   const elsewhere = mode.builtin ? undefined : otherSpec(keyword, mode.plot);
   if (elsewhere) {
-    parser.error(mode.plot ? "BUILDING_LINE_IN_PLOT" : "PLOT_LINE_IN_BUILDING", elsewhere, keywordToken);
+    parser.error(mode.plot ? "PLAN_PART_IN_PLOT" : "PLOT_PART_IN_PLAN", elsewhere, keywordToken);
     return null;
   }
   const schema = mode.plot ? plotCommandFields(keyword) : commandFields(keyword);
@@ -658,7 +658,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       parser.error(
         "UNKNOWN_PARAMETER",
         infer
-          ? field === "OPTION" || field === "GROUP" ? `${field} goes before INFER: everything after INFER is computed. Move ${field}=... before INFER.` : `${field} cannot be inferred for ${keyword}.`
+          ? field === "OPTION" || field === "GROUP" ? `${field} goes before INFER: everything after INFER is computed. Move ${field}=... before INFER.` : `The compiler computes no ${field} for ${keyword}, so "inferred" cannot say it. Remove it.`
           : field === "DEPTH" && (ROUND_PLANTS as readonly string[]).includes(keyword)
             ? `A ${keyword} is round, WIDTH across, so it takes no DEPTH. Remove DEPTH${keyword === "TREE" ? " and give the crown's width as WIDTH" : keyword === "PLANT" ? " and give how far its leaves spread as WIDTH" : ""}.`
             : field === "CLEARANCE" && keyword === "PLANT"
@@ -669,9 +669,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
               ? cannotTurn(keyword as FurnitureType)
             : keyword === "TERRACE" && field === "ROOF"
               ? "A TERRACE takes no ROOF parameter: cover it with a ROOF of its own, whose OVER is the terrace's name, which is a lean-to against the house unless it says TYPE=FLAT, HIP or GABLE."
-              : keyword === "BATHTUB" && field === "CORNER"
-                ? "Unknown BATHTUB parameter CORNER. Write QUADRANT=START or END for a corner bath with a curved front, or PENTAGON=START or END for one with a straight front across the corner, naming the end that stands in the corner."
-                : keyword === "WINDOW" && field === "GLASS"
+              : keyword === "WINDOW" && field === "GLASS"
                   ? "A WINDOW is glass already, so it takes no GLASS. GLASS=TRUE goes on a DOOR, which may stand inside the window's OFFSET and WIDTH."
                   : keyword === "DOOR" && field === "CURTAINS"
                     ? "Curtains hang on a WINDOW: write WINDOW with the door's WALL, OFFSET and WIDTH, or a wider one, with TALL=TRUE CURTAINS=TRUE. The DOOR is set into it."
@@ -710,32 +708,21 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     return null;
   }
 
+  const absent = new Set<string>();
   const missing = (field: string): boolean => {
     if (fields[field] !== undefined) return false;
+    absent.add(field);
     parser.error("MISSING_PARAMETER", `${keyword} requires ${field}.`, keywordToken);
     return true;
   };
   const invalid = (field: string, expected: string): void => {
+    if (absent.has(field)) return; // Said already: it is not there.
     parser.error("INVALID_PARAMETER", `${keyword} ${field} must be ${expected}.`, keywordToken);
   };
   // LABEL: the text drawn for a named space or storey; references keep using NAME.
   const label = stringValue(fields.LABEL);
   if (fields.LABEL !== undefined && !label?.trim()) invalid("LABEL", 'a nonempty string, such as LABEL="Main bedroom"');
   const labelled = label === undefined ? {} : { label };
-  // A quoted NAME that is not a bare word has to be quoted in every BETWEEN, MERGE and WALL that names it.
-  const noteQuotedName = (name: string): void => {
-    if (!quoted.has("NAME") || isBareWord(name)) return;
-    const suggestion = suggestName(name);
-    const bare = suggestion ? `a bare NAME such as ${suggestion}` : "a bare NAME (letters, digits, _ and -)";
-    diagnostics.push({
-      code: "QUOTED_NAME",
-      message: label === undefined
-        ? `${keyword} NAME=${formatString(name)} must be quoted wherever it is referenced. Give it ${bare} and put the text to draw in LABEL=${formatString(name)}.`
-        : `${keyword} NAME=${formatString(name)} must be quoted wherever it is referenced. Give it ${bare}; LABEL already sets the text drawn.`,
-      severity: "warning",
-      location: parser.location(keywordToken)
-    });
-  };
 
   if (keyword === "GROUP") {
     missing("NAME");
@@ -751,7 +738,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     return { kind: "group", name: name!, ...labelled, pick: pick as GroupDefinition["pick"], ...(defaults ? { defaults } : {}), location };
   }
 
-  if (mode.plot) return plotDefinition(keyword, { fields, inferred, location, keywordToken, parser, diagnostics, initialDiagnostics, missing, invalid, labelled, noteQuotedName });
+  if (mode.plot) return plotDefinition(keyword, { fields, inferred, location, keywordToken, parser, diagnostics, initialDiagnostics, missing, invalid, labelled });
 
   if (keyword === "GRID") {
     missing("LINES_X");
@@ -799,7 +786,6 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     const basement = stringValue(fields.BASEMENT);
     if (fields.BASEMENT !== undefined && basement !== "TRUE" && basement !== "FALSE") invalid("BASEMENT", "TRUE or FALSE");
     if (diagnostics.length > initialDiagnostics) return null;
-    noteQuotedName(name!);
     return { kind: "storey", name: name!, ...labelled, height, ...(basement === "TRUE" ? { basement: true } : {}), inferred, location };
   }
 
@@ -893,7 +879,6 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     }
     if (first && last) invalid("LAST", "left out beside FIRST: write only the shorter flight, and the other one fills the stair's rectangle");
     if (diagnostics.length > initialDiagnostics) return null;
-    noteQuotedName(name!);
     return {
       kind: keyword === "STAIR" ? "stair" : "void",
       name: name!,
@@ -933,7 +918,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     }
     if (fields.TYPE !== undefined) {
       if (keyword === "TERRACE" && roomType === "CARPORT" && !mode.builtin) {
-        parser.error("PLOT_LINE_IN_BUILDING", "A carport stands on the plot, not in a building's plan: write CARPORT NAME=Carport SIZE=[3m,5.5m] AT=(x,y) ENTRANCE=BOTTOM on the PLOT, with FROM=House_BOTTOM_RIGHT to keep it beside the house. Leave it out of the plan, or make this an open terrace by removing TYPE.", keywordToken);
+        parser.error("PLOT_PART_IN_PLAN", "A carport stands on the plot, not in a building's plan: write CARPORT NAME=Carport WIDTH=3m DEPTH=5.5m AT=(x,y) ENTRANCE=BOTTOM on the PLOT, with FROM=House_BOTTOM_RIGHT to keep it beside the house. Leave it out of the plan, or make this an open terrace by removing TYPE.", keywordToken);
       } else if (keyword === "TERRACE") {
         if (!roomType || !(TERRACE_TYPES as readonly string[]).includes(roomType)) {
           const hint = PAVED_NAMES.includes(roomType ?? "") ? " Leave TYPE out." : GARDEN_NAMES.includes(roomType ?? "") ? " Write TYPE=GARDEN." : didYouMean(roomType ?? "", ["GARDEN"]);
@@ -947,7 +932,6 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       }
     }
     if (diagnostics.length > initialDiagnostics) return null;
-    noteQuotedName(name!);
     return {
       kind: keyword === "ROOM" ? "room" : "terrace",
       name: name!,
@@ -1156,7 +1140,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (fields.CLEARANCE !== undefined && !clearance) invalid("CLEARANCE", "a length");
     // STEPS=2 or STEPS=TRUE: steps down to the ground outside, for a door with no terrace.
     const stepsWord = stringValue(fields.STEPS);
-    const steps = fields.STEPS === undefined || stepsWord === "FALSE" ? undefined : stepsWord === "TRUE" ? OUTSIDE_TREADS : treadsOf(fields.STEPS, "STEPS", invalid);
+    const steps = fields.STEPS === undefined || stepsWord === "FALSE" ? undefined : treadsOf(fields.STEPS, "STEPS", invalid);
     if (diagnostics.length > initialDiagnostics) return null;
     return {
       kind: "opening",
@@ -1207,15 +1191,15 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   const footBench = stringValue(fields.FOOT_BENCH);
   if (fields.FOOT_BENCH !== undefined && footBench !== "TRUE" && footBench !== "FALSE") invalid("FOOT_BENCH", "TRUE or FALSE: TRUE puts a bench across the foot of the bed");
   const flowers = tableFlowersOf(parser, fields.FLOWERS, keywordToken);
-  // CHAIRS=[FRONT,START,END]: the sides of a TABLE that seat people; one side may be written without brackets.
+  // CHAIRS=[FRONT,START,END]: the sides of a TABLE that seat people.
   const faces = ["FRONT", "BACK", "START", "END"];
-  const chairs = fields.CHAIRS === undefined ? undefined : typeof fields.CHAIRS === "string" ? [fields.CHAIRS] : stringArray(fields.CHAIRS);
+  const chairs = fields.CHAIRS === undefined ? undefined : stringArray(fields.CHAIRS);
   if (fields.CHAIRS !== undefined && (!chairs || chairs.some((side) => !faces.includes(side)) || new Set(chairs).size !== chairs.length)) {
     invalid("CHAIRS", "a list of the sides with chairs, each once: FRONT, BACK, START, END (for example [FRONT,START,END]), or [] for none");
   }
   // SHAPE=ROUND|OVAL: a round or oval TABLE top; RECTANGLE, the default, may be written too.
   const shape = stringValue(fields.SHAPE);
-  if (fields.SHAPE !== undefined && shape !== "RECTANGLE" && !(TABLE_SHAPES as readonly string[]).includes(shape ?? "")) {
+  if (fields.SHAPE !== undefined && keyword === "TABLE" && shape !== "RECTANGLE" && !(TABLE_SHAPES as readonly string[]).includes(shape ?? "")) {
     invalid("SHAPE", `RECTANGLE, ${TABLE_SHAPES.join(", or ")}`);
   }
   // TABLE TYPE=COFFEE: a low table for a sofa, so it has no chairs.
@@ -1244,22 +1228,26 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   let wing: FurnitureDefinition["wing"];
   let enclosure: FurnitureDefinition["enclosure"];
   let corner: FurnitureDefinition["corner"];
-  if (keyword === "SHOWER") {
-    const shapes = SHOWER_SHAPES.filter((shape) => fields[shape] !== undefined);
-    for (const shape of shapes) {
-      const at = stringValue(fields[shape]);
-      const what = shape === "WALK_IN" ? "the end with the open entry" : "the end in the room's corner";
-      if (at !== "START" && at !== "END") invalid(shape, `START or END, ${what}`);
-      else enclosure = { shape, at };
+  if (keyword === "SHOWER" || keyword === "BATHTUB") {
+    // SHAPE=QUADRANT CORNER=START: a shaped tray or bath, and the end of it in the room's corner; a walk-in shower stands
+    // anywhere, and ENTRY is its open end. RECTANGLE, the default, may be written too.
+    const shapes: readonly string[] = keyword === "SHOWER" ? SHOWER_SHAPES : BATH_SHAPES;
+    const shaped = shape !== undefined && shapes.includes(shape);
+    const end = shape === "WALK_IN" ? "ENTRY" : "CORNER";
+    const what = end === "ENTRY" ? "the end with the open entry" : "the end in the room's corner";
+    if (fields.SHAPE !== undefined && !shaped && shape !== "RECTANGLE") invalid("SHAPE", `RECTANGLE, ${shapes.slice(0, -1).join(", ")} or ${shapes.at(-1)}`);
+    for (const field of ["CORNER", "ENTRY"]) {
+      if (fields[field] === undefined || (shaped && field === end)) continue;
+      parser.error("CONFLICTING_PARAMETERS", shaped
+        ? `A ${keyword} with SHAPE=${shape} takes ${end}, ${what}, not ${field}. Write ${end}=START or ${end}=END.`
+        : `${field} goes with a SHAPE that has one: write SHAPE=${field === "ENTRY" ? "WALK_IN" : "QUADRANT"} ${field}=${stringValue(fields[field]) === "END" ? "END" : "START"}, or remove ${field}.`, keywordToken);
     }
-    if (shapes.length > 1) parser.error("CONFLICTING_PARAMETERS", `SHOWER takes one of ${SHOWER_SHAPES.join(", ")}, not ${shapes.join(" and ")}.`, keywordToken);
-  } else if (keyword === "BATHTUB") {
-    for (const shape of BATH_SHAPES) {
-      if (fields[shape] === undefined) continue;
-      const at = stringValue(fields[shape]);
-      if (at !== "START" && at !== "END") invalid(shape, "START or END, the end in the room's corner");
-      else if (corner) parser.error("CONFLICTING_PARAMETERS", "BATHTUB takes QUADRANT or PENTAGON, not both: QUADRANT has a curved front, PENTAGON a straight one across the corner.", keywordToken);
-      else corner = { shape, at };
+    if (shaped) {
+      const at = stringValue(fields[end]);
+      if (fields[end] === undefined) parser.error("MISSING_PARAMETER", `A ${keyword} with SHAPE=${shape} requires ${end}, ${what}: write ${end}=START or ${end}=END.`, keywordToken);
+      else if (at !== "START" && at !== "END") invalid(end, `START or END, ${what}`);
+      else if (keyword === "SHOWER") enclosure = { shape: shape as ShowerShape, at };
+      else corner = { shape: shape as BathShape, at };
     }
   } else if (keyword !== "FIREPLACE") for (const shape of ["CORNER", "CHAISE"] as const) {
     if (fields[shape] === undefined) continue;
@@ -1444,14 +1432,13 @@ interface LineContext {
   missing: (field: string) => boolean;
   invalid: (field: string, expected: string) => void;
   labelled: { label?: string };
-  noteQuotedName: (name: string) => void;
 }
 
 const SIDES = ["TOP", "BOTTOM", "LEFT", "RIGHT"];
 
 /** A line of a plot spec. */
 function plotDefinition(keyword: string, context: LineContext): Definition | null {
-  const { fields, inferred, location, keywordToken, parser, diagnostics, initialDiagnostics, missing, invalid, labelled, noteQuotedName } = context;
+  const { fields, inferred, location, keywordToken, parser, diagnostics, initialDiagnostics, missing, invalid, labelled } = context;
   const failed = (): boolean => diagnostics.length > initialDiagnostics;
   const name = stringValue(fields.NAME);
   if (fields.NAME !== undefined && !name) invalid("NAME", "a name, such as NAME=House");
@@ -1468,7 +1455,7 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
     if (value && (BEYOND_TYPES as readonly string[]).includes(value)) return value as BeyondType;
     const meant = value ? BEYOND_SYNONYMS[value] : undefined;
     const hint = meant ? ` Write BEYOND=${meant}.` : "";
-    invalid("BEYOND", `${BEYOND_TYPES.join(", ")}: what lies past the fence, a road, a footpath for people on foot, a field, a forest or a neighbour's plot.${hint}`);
+    invalid("BEYOND", `${BEYOND_TYPES.join(", ")}: what lies past the fence, a road, a footpath for people on foot, a field, a forest or a neighbour's plot${hint}`);
     return undefined;
   };
   const edgeOf = (): Scalar | undefined => {
@@ -1494,7 +1481,6 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
       invalid("NORTH", "where north points on the drawing, in degrees clockwise from its top, from 0 up to 360: 0 when the top faces north, 90 when north is to the right");
     }
     if (failed()) return null;
-    noteQuotedName(name!);
     return { kind: "plot", name: name!, ...labelled, points: points!, ...(fenceType ? { fence: fenceType } : {}), ...(beyond ? { beyond } : {}), ...(north ? { north: north.value } : {}), inferred, location };
   }
 
@@ -1520,10 +1506,18 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
 
   if (keyword === "BUILDING" || keyword === "CARPORT" || keyword === "POOL") {
     missing("NAME");
-    if (keyword !== "BUILDING" || fields.PLAN === undefined) missing("SIZE");
+    // Its size: a building's plan brings its own, so there both may be left out, but not one of them.
+    const sized = fields.WIDTH !== undefined || fields.DEPTH !== undefined;
+    if (keyword !== "BUILDING" || fields.PLAN === undefined || sized) {
+      missing("WIDTH");
+      missing("DEPTH");
+    }
     missing("AT");
-    const size = scalarArray(fields.SIZE);
-    if (fields.SIZE !== undefined && size?.length !== 2) invalid("SIZE", `two lengths, its width along X and its depth along Y, such as SIZE=[${keyword === "BUILDING" ? "10m,10m" : keyword === "CARPORT" ? "3m,5.5m" : "8m,4m"}]`);
+    const width = scalar(fields.WIDTH);
+    const depth = scalar(fields.DEPTH);
+    if (fields.WIDTH !== undefined && !width) invalid("WIDTH", "a length, its size along X");
+    if (fields.DEPTH !== undefined && !depth) invalid("DEPTH", "a length, its size along Y");
+    const size = width && depth ? [width, depth] : undefined;
     const at = point(fields.AT);
     if (fields.AT !== undefined && !at) invalid("AT", "a point in brackets, x then y, such as AT=(8m,6m)");
     const from = stringValue(fields.FROM);
@@ -1559,7 +1553,6 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
     const deck = scalar(fields.DECK);
     if (fields.DECK !== undefined && !deck) invalid("DECK", "a length, the paving round the water, such as DECK=1.2m");
     if (failed()) return null;
-    noteQuotedName(name!);
     return {
       kind: "socket",
       socketType: keyword as SocketType,
@@ -1630,7 +1623,7 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
     }
   }
   const faces = ["FRONT", "BACK", "START", "END"];
-  const chairs = fields.CHAIRS === undefined ? undefined : typeof fields.CHAIRS === "string" ? [fields.CHAIRS] : stringArray(fields.CHAIRS);
+  const chairs = fields.CHAIRS === undefined ? undefined : stringArray(fields.CHAIRS);
   if (fields.CHAIRS !== undefined && (!chairs || chairs.some((side) => !faces.includes(side)) || new Set(chairs).size !== chairs.length)) {
     invalid("CHAIRS", "a list of the sides with chairs, each once: FRONT, BACK, START, END, or [] for none");
   }

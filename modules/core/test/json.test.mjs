@@ -69,7 +69,7 @@ test("a door between two rooms is the plan's: written in a room it is refused, w
 
 test("an option's key names its group, the same group wherever it is", () => {
   const options = (json) => {
-    json["plan:House"]["group:Bed"] = { label: "The bed" };
+    json["plan:House"]["group:Bed"] = { label: "The bed", default: "Double" };
     json["plan:House"]["room:Bedroom"]["bed:1:Bed:Double"] = json["plan:House"]["room:Bedroom"]["bed:1"];
     json["plan:House"]["room:Bedroom"]["bed:2:Bed:Twin"] = { wall: "top", offset: 200, width: 900 };
     delete json["plan:House"]["room:Bedroom"]["bed:1"];
@@ -221,9 +221,8 @@ test("the only one of a kind in its object may be keyed bare, and lines are read
   // A diagnostic about it names the key as written.
   const outside = check(bare.replace('"offset":1000,"width":1400', '"offset":3000,"width":1400'));
   assert.ok(outside.some((diagnostic) => diagnostic.location?.pointer === "/plan:House/room:Bedroom/bed"), outside.map((diagnostic) => diagnostic.location?.pointer).join(" "));
-  // A kind whose word is a parameter's too is always named, and a bare key takes no options.
-  const mirror = check(bare.replace('"bed":{', '"mirror":{"wall":"left","offset":1000,"width":600},"bed":{'));
-  assert.match(mirror[0].message, /A mirror is always named, as "mirror:1"\./);
+  // A mirror and an opening too, though their words are parameters' as well.
+  assert.deepEqual(check(bare.replace('"bed":{', '"mirror":{"wall":"left","offset":1000,"width":600},"bed":{')).filter(({ severity }) => severity === "error"), []);
   const raised = linesToJson("VERSION 1.0\nGRID LINES_X=[4m] LINES_Y=[4m]\nROOM NAME=Bed TYPE=BEDROOM X=[0,1] Y=[0,1]\nBED WALL=Bed_TOP OFFSET=1m WIDTH=1400mm\nWINDOW WALL=Bed_LEFT OFFSET=1m WIDTH=1m\nWINDOW WALL=Bed_RIGHT OFFSET=1m WIDTH=1m\n");
   assert.deepEqual(Object.keys(raised["plan:House"]["room:Bed"]), ["type", "x", "y", "bed", "window:1", "window:2"]);
 });

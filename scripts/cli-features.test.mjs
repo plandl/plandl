@@ -169,14 +169,14 @@ test("a plot places a house with grid lines and options by its hash, and a patch
     version: "1.0",
     "plot:Lot": {
       points: [[0, 0], [30000, 0], [30000, 22000], [0, 22000]],
-      "building:Home": { label: "Split house", size: [8000, 8000], at: [2000, 3000], hash },
-      "building:Turned": { size: [8000, 8000], at: [15000, 12000], rotate: 90, mirror: true, hash }
+      "building:Home": { label: "Split house", width: 8000, depth: 8000, at: [2000, 3000], hash },
+      "building:Turned": { width: 8000, depth: 8000, at: [15000, 12000], rotate: 90, mirror: true, hash }
     }
   }));
   const checked = plandl(["check", site, "--offline"]);
   assert.equal(checked.status, 0, checked.stderr);
-  assert.match(checked.stdout, /^Split house \(Home\) +BUILDING +houses\/split\.plandl\.json +\(2m,3m\) +7\.9 x 8\.9 m /m);
-  assert.match(checked.stdout, /^Turned +BUILDING +houses\/split\.plandl\.json +\(15m,12m\) +8\.9 x 7\.9 m /m);
+  assert.match(checked.stdout, /^Split house \(Home\) +building +houses\/split\.plandl\.json +\(2m,3m\) +7\.9 x 8\.9 m /m);
+  assert.match(checked.stdout, /^Turned +building +houses\/split\.plandl\.json +\(15m,12m\) +8\.9 x 7\.9 m /m);
   const plan = described(site, "--offline");
   assert.deepEqual(plan.plans.map(({ name, bounds }) => [name, bounds.minX, bounds.minY]), [["Home", 2000, 3000], ["Turned", 15000, 12000]]);
   // A patch to the plot moves a building; --building builds the other to the house's file.

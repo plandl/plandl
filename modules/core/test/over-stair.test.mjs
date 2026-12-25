@@ -12,7 +12,7 @@ const plan = (at, { upper = {}, height = 2800, stair = { x: [0, 1], y: [1, 2], u
     grid: { lines_x: x, lines_y: y },
     ...(at === undefined ? {} : { "gridline:OverFoot": { y: at } }),
     ...(line ? { "gridline:OverStair": line } : {}),
-    "storey:Ground": {
+    "storey:Ground": { level: 0,
       height,
       "room:Hall": { type: "circulation", x: [0, x.length], y: [0, 1] },
       "stair:Stair": stair,
@@ -21,7 +21,7 @@ const plan = (at, { upper = {}, height = 2800, stair = { x: [0, 1], y: [1, 2], u
       ...(x.length > stair.x[1] ? { "room:Living": { type: "living", x: [stair.x[1], x.length], y: [1, y.length] }, "opening:Hall-Living": { between: ["Hall", "Living"], width: 900 } } : {}),
       "room:Back": { x: [0, stair.x[1]], y: [2, 3], overhang: true }
     },
-    "storey:Upper": { height: 2700, "room:Study": { ...cells }, "room:Head": { type: "circulation", ...head }, "opening:Head-Stair": { between: ["Head", "Stair"], width: 900 }, ...upper }
+    "storey:Upper": { level: 1, height: 2700, "room:Study": { ...cells }, "room:Head": { type: "circulation", ...head }, "opening:Head-Stair": { between: ["Head", "Stair"], width: 900 }, ...upper }
   }
 });
 const resolve = (json) => resolveSource(typeof json === "string" ? json : JSON.stringify(json, null, 1)).plan;
@@ -112,8 +112,8 @@ test("a balcony over the first steps is measured from the house's wall there, no
     "plan:House": {
       grid: { lines_x: [1100, 5000], lines_y: [out, out + 4000, out + 6000] },
       "gridline:OverFoot": { y: out + 500 },
-      "storey:Ground": { height: 2800, "room:Hall": { type: "circulation", x: [1, 2], y: [1, 3] }, "room:Back": { x: [0, 1], y: [2, 3] }, "stair:Stair": { x: [0, 1], y: [1, 2], up: "top" } },
-      "storey:Upper": { height: 2700, "room:Main": { x: [1, 2], y: ["OverFoot", 3] }, "room:Head": { x: [0, 1], y: [2, 3] }, "terrace:Balcony": { x: [0, 2], y: [0, "OverFoot"] } }
+      "storey:Ground": { level: 0, height: 2800, "room:Hall": { type: "circulation", x: [1, 2], y: [1, 3] }, "room:Back": { x: [0, 1], y: [2, 3] }, "stair:Stair": { x: [0, 1], y: [1, 2], up: "top" } },
+      "storey:Upper": { level: 1, height: 2700, "room:Main": { x: [1, 2], y: ["OverFoot", 3] }, "room:Head": { x: [0, 1], y: [2, 3] }, "terrace:Balcony": { x: [0, 2], y: [0, "OverFoot"] } }
     }
   });
   const found = (out) => resolve(balcony(out)).diagnostics.filter(({ code }) => code === "BALCONY_UNSUPPORTED").map(({ message }) => message);

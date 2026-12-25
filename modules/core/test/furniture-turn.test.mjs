@@ -4,12 +4,11 @@ import { applyPatch, attachedParts, FIXED_FURNITURE, FURNITURE_TYPES, inferPlan,
 
 // "rotate": furniture turned about its middle, by any whole number of degrees, clockwise as drawn.
 
-const room = (furniture, size = [5000, 4000], extra = {}) => ({
+const room = (furniture, size = [5000, 4000], extra = {}, entry = { width: 900, wall: "right", offset: 100 }) => ({
   version: "1.0",
   "plan:House": {
     grid: { lines_x: [size[0]], lines_y: [size[1]] },
-    "room:Living": { type: "living", x: [0, 1], y: [0, 1], ...furniture },
-    "door:Entry": { width: 900, wall: "Living.right", offset: 100 },
+    "room:Living": { type: "living", x: [0, 1], y: [0, 1], ...furniture, "door:Entry": entry },
     ...extra
   }
 });
@@ -136,7 +135,7 @@ test("a turned piece that meets another is reported, one that clears it is not",
 });
 
 test("a door that opens into a turned piece's corner is reported", () => {
-  const by = (rotate) => said(room(armchair({ wall: "right", offset: 1050, padding: 200, rotate }), [5000, 4000], { "door:Entry": { width: 900, wall: "Living.right", offset: 100, hinge: "left" } }), "FURNITURE_IN_DOOR_SWING").length;
+  const by = (rotate) => said(room(armchair({ wall: "right", offset: 1050, padding: 200, rotate }), [5000, 4000], {}, { width: 900, wall: "right", offset: 100, hinge: "left" }), "FURNITURE_IN_DOOR_SWING").length;
   assert.equal(by(0), 0);
   assert.equal(by(45), 1);
 });

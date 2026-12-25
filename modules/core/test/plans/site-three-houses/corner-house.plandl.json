@@ -20,7 +20,7 @@
         "clearance":200
       },
       "sink":{"wall":"left","offset":1000,"width":600,"depth":550},
-      "shower":{"wall":"left","offset":0,"width":1000,"depth":1000,"pentagon":"start"},
+      "shower":{"wall":"left","offset":0,"width":1000,"depth":1000,"shape":"pentagon","corner":"start"},
       "toilet":{"wall":"bottom","offset":1200,"width":500,"depth":750}
     },
     "room:Utility":{

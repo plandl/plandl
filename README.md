@@ -19,7 +19,7 @@
   </tr>
 </table>
 
-**PlanDL 1.0 (work in progress).** Everything described here is version 1.0 of the language. It is still a draft: features are being added before 1.0 is released. A plan is JSON, and declares the version it is written in with `"version":"1.0"`.
+**PlanDL 1.0 (work in progress).** Everything described here is version 1.0 of the language. It is still a draft: a rule may still change before 1.0 is released, and after that 1.x [keeps your plans working](https://plandl.org/docs/compatibility/). A plan is JSON, and declares the version it is written in with `"version":"1.0"`.
 
 PlanDL is an LLM-first language for floor plans: small, strict, on a grid, and written as JSON. Its authors are language models and the agents they run in; people brief them, read the drawing and edit what they like. Plans define a rectangular grid, typed rooms and terraces by grid-index ranges, doors that connect named rooms, wall-attached furniture and windows, and wall thicknesses. The compiler validates the geometry, then checks the plan as a home: every room reachable, nothing in the way of a door, windows and fixtures where the room type needs them. Every warning carries the numbers needed to fix it. It infers dimensions, areas, and access, can write those facts back into the source, emits normalized JSON, and renders deterministic SVG. On [plandl.org](https://plandl.org/docs/3d-view/) every plan also opens as a 3D model: look down into it with the roofs off, see it from outside, walk through it at eye height with its doors open, in at the front door, from room to room and up the stairs, or press a spot on the drawing and fly in there. The [sun](https://plandl.org/docs/sunlight/) of a chosen place, day and time lights it, and after sunset its lamps come on. The front page has a live playground: edit a plan and its drawing, or its model, follows as you type.
 
@@ -184,17 +184,19 @@ Diagonals are never bearing, and furniture stands only on straight walls.
 
 ## Storeys and stairs
 
-A plan without storeys is a single storey. A house with several floors writes each floor as a `storey`, lowest first, holding its spaces, doors, openings, and furniture. All storeys share the plan's one grid, so walls line up between floors:
+A plan without storeys is a single storey. A house with several floors writes each floor as a `storey` with its `level`, 0 at the ground and 1 above it, holding its spaces, doors, openings, and furniture. All storeys share the plan's one grid, so walls line up between floors:
 
 ```json
 "grid":{"lines_x":[4000,5600,9300],"lines_y":[3600,5200,9300]},
 "storey:Ground":{
+  "level":0,
   "height":3200,
   "room:Living":{"type":"living","x":[0,3],"y":[2,3]},
   "stair:Stair":{"x":[2,3],"y":[1,2],"up":"left"},
   "opening:Living-Stair":{"between":["Living","Stair"],"width":1000,"at":"end"}
 },
 "storey:Upper":{
+  "level":1,
   "height":2800,
   "room:Landing":{"type":"circulation","x":[1,2],"y":[1,2]},
   "opening:Landing-Stair":{"between":["Landing","Stair"],"width":1000}
@@ -203,7 +205,7 @@ A plan without storeys is a single storey. A house with several floors writes ea
 
 A `stair` is written once, in the storey it starts from, and takes the same cells on the storey above, where it is the stairwell; `up` is the direction you walk going up. `"shape":"u"` or `"l"` with `"turn":"left"` or `"right"` makes a half-turn or quarter-turn stair, two flights joined by a landing, or by winder steps with `"winders":true`; `"shape":"c"` turns twice, three flights round three sides; `width` sets the flight width of an L or C, and `first` or `last` the length of a U's or C's shorter flight, which leaves floor in front of it for a room's door (`examples/uneven-stair.plandl.json`). It keeps its name on both storeys, so each storey connects to it by name. On the lower one a room may take the stair's cells under its landing and later flights, wherever there is 900 mm or more under them: a WC or a wardrobe under the stairs (`examples/wc-under-stairs.plandl.json`, `examples/wardrobe-under-stairs.plandl.json`). Upstairs a room or a terrace may reach over its first steps where 2 m stays free, the next stair up may stand in the same cells (`examples/townhouse.plandl.json`), and on either storey a room, or upstairs a `void`, may take the floor inside an L or C and in front of a short flight. An `opening` between such a room and the steps bares them, with a railing (`examples/open-stair.plandl.json`). Room names are unique across the plan, so wall names such as `Landing.top` need no storey prefix. A room upstairs that projects beyond the storey below is marked `"overhang":true`; a terrace upstairs is a balcony; a `void` opens a floor onto a double-height room below. An `opening` onto a stair or a void goes up to the ceiling, and upstairs has a railing across the drop, except at the stair's head. The `grid`, `default`, `gridline`s and `bearing`s are the plan's and apply to every storey. See `examples/two-storey.plandl.json`.
 
-A basement is a storey below the ground, `"storey:Basement":{"height":2700,"basement":true}`, written first and reached by a stair written in it. It has no terrace, and no way outside but the garage door of a garage, which comes with the ramp down to it. It may reach past the house, out under the ground. Only the storey just below the ground storey has windows, and each looks out into a window well dug out of the ground in front of it, its floor at the window's 1100 mm sill; the drawing shows the well outside the wall, and the 3D model a hole in the ground with retaining walls. A living room or bedroom on a storey deeper down, which no well reaches, has a `vent` in its wall instead. See `examples/basement.plandl.json` and, for three storeys below the ground, `examples/shelter.plandl.json`.
+A basement is a storey below the ground, `"storey:Basement":{"level":-1,"height":2700}`, reached by a stair written in it. It has no terrace, and no way outside but the garage door of a garage, which comes with the ramp down to it. It may reach past the house, out under the ground. Only the storey just below the ground storey has windows, and each looks out into a window well dug out of the ground in front of it, its floor at the window's 1100 mm sill; the drawing shows the well outside the wall, and the 3D model a hole in the ground with retaining walls. A living room or bedroom on a storey deeper down, which no well reaches, has a `vent` in its wall instead. See `examples/basement.plandl.json` and, for three storeys below the ground, `examples/shelter.plandl.json`.
 
 Every part of a storey with nothing above it gets a roof in 3D, hipped at 35° unless a `roof` in that storey (or in the plan, without storeys) says otherwise: `type` `hip`, `gable`, `shed` or `flat`, `pitch` in degrees, `overhang`, `down` for a shed roof, and `gables` to name the walls that end in a gable:
 
@@ -236,10 +238,10 @@ A plan holds the building: rooms, terraces, balconies and porches. The land roun
   "points":[[0,0],[42000,0],[42000,22000],[0,22000]],
   "beyond":"neighbour",
   "fence:1":{"edge":1,"type":"open","beyond":"road"},
-  "building:CarportHouse":{"hash":"9gja3PuVkkZaP98kTntvGS2LvPEFoL8nbEqcFM67GckD","size":[8000,7000],"at":[6500,3000]},
-  "building:TwoStorey":{"hash":"6ieGYuweMMW3CZ7EJXKUuMDFXzgY6ygB2So4uCAufnMV","size":[10000,11000],"at":[17000,3000],"rotate":90},
-  "building:CornerHouse":{"hash":"CvfstYGNT1bMj4Pq3rLfL141nZNHjLBvAP17CGFm56UV","size":[9000,9000],"at":[30000,3000],"rotate":270,"mirror":true},
-  "carport:Carport":{"size":[3500,6000],"from":"CarportHouse.top_left","anchor":"top_right","at":[-500,0]},
+  "building:CarportHouse":{"hash":"9gja3PuVkkZaP98kTntvGS2LvPEFoL8nbEqcFM67GckD","width":8000,"depth":7000,"at":[6500,3000]},
+  "building:TwoStorey":{"hash":"HoNo3zDL19bipRJtTtfj4WAH8bkrcSCK15whqwZ9ya34","width":10000,"depth":11000,"at":[17000,3000],"rotate":90},
+  "building:CornerHouse":{"hash":"HzmGv7aRKWQaapNyQ4yUKUszswMqxfVgYbu64EXjPvtH","width":9000,"depth":9000,"at":[30000,3000],"rotate":270,"mirror":true},
+  "carport:Carport":{"width":3500,"depth":6000,"from":"CarportHouse.top_left","anchor":"top_right","at":[-500,0]},
   "gate:Drive":{"edge":1,"width":3500},
   "gate:Front":{"edge":1,"width":1200},
   "path:Driveway":{"from":"Drive","to":"Carport","width":3000},
@@ -252,9 +254,10 @@ A plan holds the building: rooms, terraces, balconies and porches. The land roun
 
 ## Options
 
-A plan can offer alternatives within itself: a bedroom furnished for a couple or a child, a porch or none. An object whose key ends in `:group:option`, as `"bed:1:Bedroom:Kid"`, is in the plan only when that option of that group is picked. A group picks one option (radio buttons, the default, starting on its first, or its `default`) or, with `"pick":"any"`, any (checkboxes, starting off), and its `"group:Name"` object gives its `label`, `pick` and `default`. A key with two pairs needs both options:
+A plan can offer alternatives within itself: a bedroom furnished for a couple or a child, a porch or none. An object whose key ends in `:group:option`, as `"bed:1:Bedroom:Kid"`, is in the plan only when that option of that group is picked. A group picks one option (radio buttons, starting on its `default`) or, with `"pick":"any"`, any (checkboxes, starting off), and its `"group:Name"` object gives its `label`, `pick` and `default`. A key with two pairs needs both options:
 
 ```json
+"group:Bedroom":{"default":"Couple"},
 "group:Outside":{"pick":"any"},
 "group:Porch_roof":{"pick":"any"},
 "room:Bedroom":{
@@ -271,7 +274,7 @@ A plan can offer alternatives within itself: a bedroom furnished for a couple or
 
 ## Changing a plan
 
-A patch changes a plan without writing it again. It is a [JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7386) (RFC 7386): the part of the plan that changes, keyed as the plan is. A key the plan has changes that object, a new key adds one, and `null` deletes:
+A patch changes a plan without writing it again. It is a [JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7396) (RFC 7396): the part of the plan that changes, keyed as the plan is. A key the plan has changes that object, a new key adds one, and `null` deletes:
 
 <!-- nocheck: a patch, not a whole plan -->
 ```json

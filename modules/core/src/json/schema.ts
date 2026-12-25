@@ -85,6 +85,19 @@ function gardenPlantName(key: string, at: string, held: readonly string[]): stri
 /** What stands along a terrace's edge, and what else people call it. */
 const EDGE_PARTS = new Set(["STEPS", "RAILING"]);
 const STEPS_NAMES = new Set(["step", "outside_steps", "entrance_steps", "porch_steps", "garden_steps", "outdoor_steps", "treads", "stoop"]);
+/** What the drafts of 1.0 wrote another way: a shower's "quadrant":"start", a pool's "size":[x,y]. */
+function draftName(key: string, value: unknown, fields: readonly string[]): string {
+  if (fields.includes("shape") && (fields.includes("corner") || fields.includes("entry")) && ["quadrant", "pentagon", "walk_in"].includes(key)) {
+    const end = value === "end" ? "end" : "start";
+    return ` Write "shape":"${key}",${key === "walk_in" ? `"entry":"${end}"` : `"corner":"${end}"`}.`;
+  }
+  if (key === "size" && fields.includes("width") && fields.includes("depth")) {
+    const [width, depth] = Array.isArray(value) && value.length === 2 && value.every((length) => typeof length === "number") ? value : ["…", "…"];
+    return ` Write "width":${width},"depth":${depth}.`;
+  }
+  return "";
+}
+
 /** How a terrace's steps and railings are written, for another word or another place. */
 function edgePartName(kind: string, holder: string, held: readonly string[]): string {
   const inTerrace = held.includes("railing");
@@ -112,7 +125,7 @@ export function planSchema(): SchemaNode {
   const value = { $ref: "#/$defs/value" };
   const objectFor = (kind: string, plot: boolean, children: Record<string, SchemaNode> = {}, omit: readonly string[] = [], extra: Record<string, SchemaNode> = {}): SchemaNode => {
     const fields = (commandParameters(kind, plot)?.explicit ?? []).filter((field) => field !== "OPTION" && field !== "GROUP");
-    const properties: Record<string, SchemaNode> = { note: { type: "string" }, inferred: { type: "object", description: "What plandl infer computed; check compares it" }, ...extra };
+    const properties: Record<string, SchemaNode> = { note: { type: "string" }, inferred: { type: "object", description: "What plandl infer computed; check compares it", patternProperties: { "^": value } }, ...extra };
     for (const field of fields) if (!(field === "NAME" && NAMED.has(kind)) && !omit.includes(field) && !(field.toLowerCase() in properties)) properties[field.toLowerCase()] = value;
     return { type: "object", properties, patternProperties: children, additionalProperties: false };
   };
@@ -144,7 +157,8 @@ export function planSchema(): SchemaNode {
     parts[keyPattern(kind)] = ref(kind.toLowerCase());
   }
   Object.assign(parts, onNamedWall);
-  definitions.storey = objectFor("STOREY", false, parts);
+  definitions.storey = objectFor("STOREY", false, parts, ["BASEMENT"], { level: { type: "integer", description: "0 the storey at ground level, 1 the one above it, -1 a basement" } });
+  definitions.storey.required = ["level"];
   definitions.plan = { ...objectFor("GRID", false, { ...parts, [keyPattern("STOREY")]: ref("storey") }), properties: { note: { type: "string" }, grid: objectFor("GRID", false), default: objectFor("DEFAULT", false) } };
   const plotParts: Record<string, SchemaNode> = { [keyPattern("BUILDING")]: ref("plot-building") };
   for (const kind of PLOT_COMMANDS.filter((command) => command !== "PLOT" && command !== "BUILDING")) {
@@ -156,6 +170,10 @@ export function planSchema(): SchemaNode {
     hash: { type: "string", description: "The plan it is built to: a plan from the store, by its hash" }
   });
   definitions.plot = objectFor("PLOT", true, plotParts);
+  // "fence" is the plot's fence as a word, "solid", or its one "fence:…" as an object.
+  delete plotParts[keyPattern("FENCE")];
+  plotParts["^fence:[^:]+(:[^:]+:[^:]+)*$"] = ref("plot-fence");
+  definitions.plot.properties.fence = { anyOf: [value, ref("plot-fence")] };
   cached = {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     $id: "https://plandl.org/schema/plan-1.0.json",
@@ -171,7 +189,7 @@ export function planSchema(): SchemaNode {
 
 /**
  * A plan's errors by the schema: the subset of JSON Schema planSchema uses (type, properties, patternProperties,
- * additionalProperties, $ref, anyOf, enum, pattern). Each is a JSON Pointer and what is wrong there.
+ * additionalProperties, $ref, anyOf, enum, pattern; jsonRules says what a storey without its required level needs). Each is a JSON Pointer and what is wrong there.
  */
 export function validatePlan(json: unknown, root: SchemaNode = planSchema()): Array<{ pointer: string; message: string }> {
   const errors: Array<{ pointer: string; message: string }> = [];
@@ -181,6 +199,9 @@ export function validatePlan(json: unknown, root: SchemaNode = planSchema()): Ar
   const visit = (value: unknown, given: SchemaNode, at: string): void => {
     const node = resolveRef(given);
     if (Array.isArray(node.anyOf)) {
+      // An object is wrong as the object it may be.
+      const object = isObject(value) ? (node.anyOf as SchemaNode[]).find((option) => resolveRef(option).type === "object") : undefined;
+      if (object) return visit(value, object, at);
       const fits = (node.anyOf as SchemaNode[]).some((option) => {
         const before = errors.length;
         visit(value, option, at);
@@ -193,6 +214,7 @@ export function validatePlan(json: unknown, root: SchemaNode = planSchema()): Ar
     }
     if (Array.isArray(node.enum) && !node.enum.includes(value)) errors.push({ pointer: at, message: `${JSON.stringify(value)} is not one of ${node.enum.join(", ")}.` });
     if (typeof node.pattern === "string" && typeof value === "string" && !new RegExp(node.pattern).test(value)) errors.push({ pointer: at, message: `${JSON.stringify(value)} is no wall: write a side of a space by its name, such as "Stair.right".` });
+    if (node.type === "integer" && Number.isInteger(value)) return;
     if (typeof node.type === "string" && typeOf(value) !== node.type) {
       errors.push({ pointer: at, message: `is ${typeOf(value) === "array" ? "a list" : `a ${typeOf(value)}`}, not ${node.type === "object" ? "an object" : `a ${node.type}`}.${value === true && /\/flowers$/.test(at) ? ' For a vase of flowers write "flowers":true on the table it stands on.' : ""}` });
       return;
@@ -211,15 +233,13 @@ export function validatePlan(json: unknown, root: SchemaNode = planSchema()): Ar
         const fields = Object.keys(properties);
         // The kinds it holds, by their word: a pattern, ^bed(:...)?$, is no use to whoever wrote the plan.
         const held = Object.keys((node.patternProperties ?? {}) as object).map((source) => ({ kind: /^\^([a-z_]+)/.exec(source)![1]!, named: /^\^[a-z_]+:/.test(source) }));
-        const kinds = held.filter(({ named }) => named).map(({ kind }) => `${kind}:<name>`);
         const kind = key.split(":")[0]!;
-        // A kind keyed bare that may not be: its word is a parameter's too.
-        const named = kinds.includes(`${key}:<name>`)
-          ? ` A ${key} is always named, as "${key}:1".`
+        const named = held.some((one) => one.named && one.kind === key)
+          ? ` A ${key} is always named, as "${key}:${NAMED.has(key.toUpperCase()) ? "Main" : "1"}".`
           : key === "north" ? ' North is the land\'s: write it on the plot, "plot:Lot":{"north":30}. A plan has none of its own; it turns with the building built to it.' : "";
         const takes = [fields.join(", "), held.length > 0 ? `the kinds ${held.map((one) => one.kind).join(", ")}` : ""].filter(Boolean).join(", and ");
         const place = (PLOT_COMMANDS as readonly string[]).includes(kind.toUpperCase()) && at.startsWith("/plan:") ? kind === "plot" ? ' A plot stands at the top of the file, beside the plan, and the plan is built on it with a "building:…".' : ' It belongs on the plot, a "plot:Lot" at the top of the file beside the plan.' : "";
-        errors.push({ pointer: here, message: `${key} is not allowed here.${named || edgePartName(kind, at.split("/").at(-1)!, held.map((one) => one.kind)) || partitionName(kind, held.map((one) => one.kind)) || bedroomName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || plantName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || gardenPlantName(key, at, held.map((one) => one.kind)) || place || didYouMean(kind, [...fields, ...held.map((one) => one.kind)])} ${at || "The file"} takes ${takes}.` });
+        errors.push({ pointer: here, message: `${key} is not allowed here.${named || draftName(key, child, fields) || edgePartName(kind, at.split("/").at(-1)!, held.map((one) => one.kind)) || partitionName(kind, held.map((one) => one.kind)) || bedroomName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || plantName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || gardenPlantName(key, at, held.map((one) => one.kind)) || place || didYouMean(kind, [...fields, ...held.map((one) => one.kind)])} ${at || "The file"} takes ${takes}.` });
       }
     }
   };

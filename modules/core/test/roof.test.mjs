@@ -62,7 +62,7 @@ test("a ROOF belongs to the storey it is written under, one per storey", () => {
   assert.deepEqual(twice.map(([code]) => code), ["DUPLICATE_ROOF"]);
   assert.match(twice[0][1], /The plan already has a ROOF on line 6/);
   const before = problems(plan("GRID LINES_X=[6m] LINES_Y=[5m]", "ROOF", "STOREY NAME=Ground", "ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]"));
-  assert.deepEqual(before.map(([code]) => code), ["DEFINITION_BEFORE_STOREY"]);
+  assert.deepEqual(before.map(([code]) => code), ["PART_OUTSIDE_STOREY"]);
 });
 
 test("parameters that do not fit the type, and values out of range, are errors that say what to write", () => {

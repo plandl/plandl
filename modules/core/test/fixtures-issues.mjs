@@ -16,7 +16,7 @@ const storeys = ({ stair = "STAIR NAME=Stair X=[1,2] Y=[0,1] UP=TOP", down = "OP
   lines, ...head, "STOREY NAME=Ground1 HEIGHT=3m", "ROOM NAME=Ground X=[0,1] Y=[0,1]", stair, "DOOR BETWEEN=[OUTSIDE,Ground] SIDE=LEFT WIDTH=900mm", down, ...ground,
   "STOREY NAME=Upper HEIGHT=3m", upperRoom, up, ...upper);
 // A plot spec: a 20m square plot, a road along its bottom, and an empty socket for a house in its middle.
-const lot = (...lines) => plan("PLOT NAME=Lot POINTS=[(0m,0m),(20m,0m),(20m,20m),(0m,20m)]", "FENCE EDGE=1 BEYOND=ROAD", "BUILDING NAME=House SIZE=[8m,8m] AT=(6m,8m)", ...lines);
+const lot = (...lines) => plan("PLOT NAME=Lot POINTS=[(0m,0m),(20m,0m),(20m,20m),(0m,20m)]", "FENCE EDGE=1 BEYOND=ROAD", "BUILDING NAME=House WIDTH=8m DEPTH=8m AT=(6m,8m)", ...lines);
 const front = ["GATE NAME=Front EDGE=1", "PATH FROM=Front TO=House"];
 // A basement under a one-room house: a store, and a stair up into the hall above.
 const basement = ({ height = "2.7m", below = [], above = [] } = {}) => plan("GRID LINES_X=[5m,6.2m] LINES_Y=[4m]",
@@ -45,7 +45,6 @@ export const UNPLACED = {
 export const PLACED = {
   // A radio group of one option: the wardrobe is always there, and outlined.
   OPTION_ALWAYS_PICKED: room("", "WARDROBE WALL=Room_TOP OFFSET=1m WIDTH=1.6m OPTION=Wardrobe GROUP=Storage"),
-  QUOTED_NAME: room("").replace("NAME=Room", 'NAME="The room"').replace("OUTSIDE,Room", 'OUTSIDE,"The room"'),
   UNREACHABLE_ROOM: flat(doors[1]),
   ACCESS_THROUGH_ROOM: flat(doors[0], pocket).replace("NAME=Bedroom", "NAME=Bedroom TYPE=BATHROOM").replace("NAME=Ensuite", "NAME=Ensuite TYPE=BEDROOM"),
   // Advice, not a warning: the plan has nothing else.
@@ -83,18 +82,18 @@ export const PLACED = {
   MISSING_FIXTURE: room("BEDROOM"),
   MISPLACED_FIXTURE: room("BEDROOM", "TOILET WALL=Room_RIGHT OFFSET=1m WIDTH=400mm"),
   ROOM_TOO_SMALL: flat(...doors).replace("NAME=Ensuite", "NAME=Ensuite TYPE=LIVING"),
-  CARPORT_TOO_SMALL: lot(...front, "CARPORT NAME=Port SIZE=[2.2m,5m] AT=(1m,1m)"),
-  CARPORT_NO_ENTRY: lot(...front, "CARPORT NAME=Port SIZE=[2.3m,2.3m] AT=(1m,1m)"),
+  CARPORT_TOO_SMALL: lot(...front, "CARPORT NAME=Port WIDTH=2.2m DEPTH=5m AT=(1m,1m)"),
+  CARPORT_NO_ENTRY: lot(...front, "CARPORT NAME=Port WIDTH=2.3m DEPTH=2.3m AT=(1m,1m)"),
   SAUNA_DOOR_OPENS_IN: flat("DOOR BETWEEN=[Living,Ensuite] WIDTH=800mm").replace("NAME=Ensuite", "NAME=Ensuite TYPE=SAUNA"),
   SAUNA_NO_SHOWER: flat("DOOR BETWEEN=[Ensuite,Living] WIDTH=800mm").replace("NAME=Ensuite", "NAME=Ensuite TYPE=SAUNA"),
   GARAGE_NO_DOOR: room("GARAGE"),
   GARAGE_DOOR_TOO_NARROW: room("GARAGE", "DOOR BETWEEN=[OUTSIDE,Room] SIDE=BOTTOM WIDTH=2m TYPE=SECTIONAL"),
   GARAGE_DOOR_MISPLACED: room("LIVING", "DOOR BETWEEN=[OUTSIDE,Room] SIDE=BOTTOM WIDTH=2500mm TYPE=SECTIONAL"),
   PLOT_NO_GATE: lot(),
-  PLOT_NO_DRIVEWAY: lot(...front, "GATE NAME=Drive EDGE=1 OFFSET=1m WIDTH=1m", "CARPORT NAME=Port SIZE=[3.5m,6m] AT=(1m,8m)", "PATH FROM=Drive TO=Port"),
+  PLOT_NO_DRIVEWAY: lot(...front, "GATE NAME=Drive EDGE=1 OFFSET=1m WIDTH=1m", "CARPORT NAME=Port WIDTH=3.5m DEPTH=6m AT=(1m,8m)", "PATH FROM=Drive TO=Port"),
   PLOT_NO_STREET_GATE: lot("GATE NAME=Back EDGE=3", "PATH FROM=Back TO=House"),
   BUILDING_NO_PATH: lot("GATE NAME=Front EDGE=1 OFFSET=5m WIDTH=1m"),
-  DRIVE_NOT_FROM_ROAD: lot(...front, "FENCE EDGE=4 BEYOND=FIELD", "GATE NAME=Drive EDGE=4 WIDTH=3.5m", "CARPORT NAME=Port SIZE=[3.5m,6m] AT=(4m,1m) ENTRANCE=LEFT", "PATH FROM=Drive TO=Port"),
+  DRIVE_NOT_FROM_ROAD: lot(...front, "FENCE EDGE=4 BEYOND=FIELD", "GATE NAME=Drive EDGE=4 WIDTH=3.5m", "CARPORT NAME=Port WIDTH=3.5m DEPTH=6m AT=(4m,1m) ENTRANCE=LEFT", "PATH FROM=Drive TO=Port"),
   PATH_TOO_NARROW: lot("GATE NAME=Front EDGE=1", "PATH FROM=Front TO=House WIDTH=800mm"),
   PATH_BLOCKED: lot(...front, "GATE NAME=Side EDGE=2", "PATH NAME=Walk FROM=Side TO=House", "BUSH WALL=Walk_LEFT OFFSET=9.2m WIDTH=1m"),
   BARBECUE_NEAR_HOUSE: lot(...front, "BARBECUE AT=(16m,12m) WIDTH=1.4m"),
@@ -118,8 +117,8 @@ export const PLACED = {
     "WINDOW WALL=Nursery_TOP OFFSET=1.4m WIDTH=1.2m", "COT WALL=Nursery_TOP OFFSET=1.2m WIDTH=1.25m"),
   COOKTOP_UNDER_WINDOW: room("", "CABINET WALL=Room_TOP OFFSET=1m WIDTH=2.4m", "COOKTOP WALL=Room_TOP OFFSET=1.8m WIDTH=600mm", "WINDOW WALL=Room_TOP OFFSET=1.5m WIDTH=1.2m"),
   WARDROBE_WALL_GAP: room("", "WARDROBE WALL=Room_TOP OFFSET=60mm WIDTH=1.5m"),
-  SHOWER_NOT_IN_CORNER: room("", "SHOWER WALL=Room_TOP OFFSET=1m WIDTH=900mm DEPTH=900mm QUADRANT=START"),
-  BATH_NOT_IN_CORNER: room("", "BATHTUB WALL=Room_TOP OFFSET=1m WIDTH=1400mm DEPTH=1400mm QUADRANT=START"),
+  SHOWER_NOT_IN_CORNER: room("", "SHOWER WALL=Room_TOP OFFSET=1m WIDTH=900mm DEPTH=900mm SHAPE=QUADRANT CORNER=START"),
+  BATH_NOT_IN_CORNER: room("", "BATHTUB WALL=Room_TOP OFFSET=1m WIDTH=1400mm DEPTH=1400mm SHAPE=QUADRANT CORNER=START"),
   DOOR_OVER_DROP: storeys({ upper: ["DOOR WALL=Landing_LEFT OFFSET=1m WIDTH=1.2m LEAVES=2 OPENING=OUTWARD GLASS=TRUE"] }),
   SLIDING_DOOR_NO_WALL: flat(doors[0], sliding.replace("SLIDE=END", "SLIDE=START")),
   SLIDING_DOOR_BLOCKED: flat(doors[0], sliding, "WARDROBE WALL=Bedroom_RIGHT OFFSET=1.5m WIDTH=1.9m"),

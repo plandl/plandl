@@ -10,8 +10,8 @@ const plan = ({ right = 2900, top = 2900, bearing, column, space = "void:V", doo
     "plan:House": {
       grid: { lines_x: [3000, 7000], lines_y: [3000, 6000] },
       ...(bearing ? { bearing } : {}),
-      "storey:Ground": { height: 2800, "room:Hall": { x: [0, 2], y: [0, 2] }, "door:outside-Hall": { between: ["outside", "Hall"], side: "bottom", width: 900 } },
-      "storey:Upper": {
+      "storey:Ground": { level: 0, height: 2800, "room:Hall": { x: [0, 2], y: [0, 2] }, "door:outside-Hall": { between: ["outside", "Hall"], side: "bottom", width: 900 } },
+      "storey:Upper": { level: 1,
         height: 2700,
         [space]: { x: [0, 1], y: [0, 1] },
         "room:Gallery": { x: [1, 2], y: [0, 2], merge: ["North"] },

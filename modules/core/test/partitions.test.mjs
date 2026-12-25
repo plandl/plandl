@@ -163,7 +163,7 @@ test("a sliding leaf, a curtain and a wardrobe's end meet a partition as they me
 });
 
 test("a solid or glass partition makes the corner a corner shower stands in; slats or a low one do not", () => {
-  const corner = (more) => codes(house({ shower: { wall: "top", offset: 1100, width: 900, quadrant: "end" }, partition: { ...OUT, depth: 1000, ...more } }));
+  const corner = (more) => codes(house({ shower: { wall: "top", offset: 1100, width: 900, shape: "quadrant", corner: "end" }, partition: { ...OUT, depth: 1000, ...more } }));
   assert.deepEqual(corner({}), []);
   assert.deepEqual(corner({ type: "glass" }), []);
   assert.deepEqual(corner({ type: "glass", height: 2000 }), []);

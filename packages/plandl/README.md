@@ -55,7 +55,7 @@ A plan is JSON, in a `.plandl.json` file, with every length a number of millimet
 | `plandl publish <file> [--force] [--json] [--option name]` | Store the plan on [plandl.com](https://plandl.com) and print its editor link. Anyone with the link can read it. Plans with errors are refused unless `--force`. |
 | `plandl infer <file> [--write]` | Write computed sizes, areas and access into each object's `"inferred"`. |
 | `plandl orient <file> --rotate 90 [--mirror]` | Turn or mirror the source. |
-| `plandl apply <file> <patch> [--write \| -o file] [--force]` | Apply a JSON Merge Patch (RFC 7386), the part of the plan that changes, where `null` deletes; print the changed plan, or write it, and list what was added, changed and removed. A changed plan with errors is not written unless `--force`. |
+| `plandl apply <file> <patch> [--write \| -o file] [--force]` | Apply a JSON Merge Patch (RFC 7396), the part of the plan that changes, where `null` deletes; print the changed plan, or write it, and list what was added, changed and removed. A changed plan with errors is not written unless `--force`. |
 | `plandl describe <file>` | Print the resolved plan as JSON. |
 | `plandl hash <file>...` | Print each plan's hash (its plandl.com id), for the `"hash"` of a plot's building. |
 | `plandl schema` | Print the JSON Schema of a plan. |

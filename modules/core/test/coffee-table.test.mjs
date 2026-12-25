@@ -47,7 +47,7 @@ test("TYPE=COFFEE has no chairs, and is 600mm deep in every shape but a round on
 test("chairs at a coffee table are an error that says what to change", () => {
   const says = (sides) => `A coffee table (TABLE TYPE=COFFEE) is 420mm high, too low to sit at, so it takes no chairs. Remove CHAIRS=[${sides}], or remove TYPE=COFFEE for a table 750mm high with chairs.`;
   assert.deepEqual(errors(living(`${COFFEE} CHAIRS=[FRONT,END]`)), [["CONFLICTING_PARAMETERS", says("FRONT,END")]]);
-  assert.deepEqual(errors(living(`${ROUND} CHAIRS=BACK`)), [["CONFLICTING_PARAMETERS", says("BACK")]]);
+  assert.deepEqual(errors(living(`${ROUND} CHAIRS=[BACK]`)), [["CONFLICTING_PARAMETERS", says("BACK")]]);
 });
 
 test("a wrong TYPE, and other names for a coffee table, say what to write", () => {

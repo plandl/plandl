@@ -28,7 +28,7 @@ Commands:
   infer <file> [--write | -o file]
                               Write what the compiler computes into each object's "inferred"
   apply <file> <patch> [--write | -o file] [--force]
-                              Apply a JSON Merge Patch (RFC 7386: the part of the plan that
+                              Apply a JSON Merge Patch (RFC 7396: the part of the plan that
                               changes, null deletes; - reads it from stdin), print the changed
                               plan, or write it with --write or -o, and list on stderr what it
                               added, changed and removed. A changed plan with errors is not

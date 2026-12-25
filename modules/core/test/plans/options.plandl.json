@@ -5,7 +5,8 @@
     "grid":{"lines_x":[4100,5400,7200],"lines_y":[2000,5500,9000,11500]},
     "group:Bedroom":{
       "note":"The bedroom, furnished one of three ways: radio buttons, as a group picks one option unless it says \"pick\":\"any\". The first option is picked until a reader picks another.",
-      "label":"The bedroom"
+      "label":"The bedroom",
+      "default":"Couple"
     },
     "group:Outside":{
       "note":"What is built outside: checkboxes, any of them or none.",

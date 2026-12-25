@@ -22,7 +22,7 @@ const WRONG = {
   "a misspelt parameter": [plan({ "room:Study": { ...room, tpye: "office" } }), "SCHEMA", /Did you mean type\?/],
   "a plot's kind in a plan": [plan({ "gate:Front": { edge: 1 } }), "SCHEMA", /belongs on the plot/],
   "a plot in a plan": [plan({ "plot:Garden": { points } }), "SCHEMA", /beside the plan/],
-  "a carport on a terrace": [plan({ "terrace:Cars": { type: "carport", x: [1, 2], y: [0, 1] } }), "PLOT_LINE_IN_BUILDING", /"carport:Carport":\{"size":\[3000,5500\],"at":\[x,y\],"entrance":"bottom"\}/],
+  "a carport on a terrace": [plan({ "terrace:Cars": { type: "carport", x: [1, 2], y: [0, 1] } }), "PLOT_PART_IN_PLAN", /"carport:Carport":\{"width":3000,"depth":5500,"at":\[x,y\],"entrance":"bottom"\}/],
   "a pool on a terrace": [plan({ "terrace:Deck": { x: [1, 2], y: [0, 1], pool: { wall: "top", offset: 500, width: 2000 } } })],
   "a roof on a terrace": [plan({ "terrace:Deck": { x: [1, 2], y: [0, 1], roof: "flat" } })],
   "an unknown grid line": [plan({ "room:Study": { ...room, x: ["Corr", 2] } })],

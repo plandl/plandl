@@ -26,14 +26,14 @@ const flat = (...lines) => plan(
 
 test("an untyped room and unfurnished rooms are said, with what was not checked", () => {
   assert.deepEqual(coverageOf(resolve(flat("SINK WALL=Kitchen_TOP OFFSET=500mm WIDTH=600mm"))), [
-    { family: "rooms", status: "partial", reason: "Store has no TYPE: no size, window or fixture checks there" },
+    { family: "rooms", status: "partial", reason: "Store has no type: no size, window or fixture checks there" },
     { family: "furniture", status: "partial", reason: "Bed has no furniture: no clearances checked there" },
     { family: "routes", status: "ran" },
     { family: "home", status: "ran" }
   ]);
   assert.equal(coverageReport(resolve(flat())), [
     "Coverage:",
-    "  rooms      partial  Store has no TYPE: no size, window or fixture checks there",
+    "  rooms      partial  Store has no type: no size, window or fixture checks there",
     "  furniture  skipped  no furniture: no clearance, overlap or door-swing checks",
     "  routes     ran",
     "  home       ran"

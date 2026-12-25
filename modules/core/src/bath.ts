@@ -2,7 +2,7 @@ import type { LocalPoint } from "./shower.js";
 import type { BathShape, FurnitureEnd } from "./types.js";
 
 /**
- * Corner baths: BATHTUB QUADRANT=START|END, with a curved front, and PENTAGON=START|END, with its front cut straight
+ * Corner baths: BATHTUB SHAPE=QUADRANT, with a curved front, and SHAPE=PENTAGON, with its front cut straight
  * across. Both stand in a room corner, the named end in it, and are stepped into across it. A symmetric one is as deep
  * as it is wide, the default; an offset one, longer along one wall than the other, has its DEPTH written, and the wall
  * and the end it is written with make it left- or right-handed.

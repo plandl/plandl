@@ -134,9 +134,11 @@ class Writer {
     if (kind === "GROUP" && this.checkboxes.has(nameOf(key))) return;
     const own: JsonObject = isObject(object) ? object : {};
     const parts = [kind];
+    // A storey's place is its level: building() writes the storeys lowest first, and a level below 0 is a basement.
+    if (kind === "STOREY" && typeof own.level === "number" && own.level < 0) extra = { ...extra, basement: true };
     if (NAMED.has(kind) && key.includes(":") && !(OPTIONAL_NAME.has(kind) && /^\d+$/.test(nameOf(key)))) parts.push(`NAME=${lineValue(own.name ?? nameOf(key), "name")}`);
     for (const [field, value] of Object.entries({ ...own, ...extra })) {
-      if (field === "note" || field === "name" || field === "inferred" || isChild(field, value)) continue;
+      if (field === "note" || field === "name" || field === "inferred" || (kind === "STOREY" && field === "level") || isChild(field, value)) continue;
       this.numbers(field, value, at);
       if (kind === "GRID" && (field === "lines_x" || field === "lines_y")) this.gridLines(field, value, at);
       if (field === "wall" && space !== undefined && typeof value === "string" && /^[a-z]+$/.test(value)) parts.push(`WALL=${space}_${value.toUpperCase()}`);
@@ -172,8 +174,9 @@ class Writer {
       }
     };
     contents(building, root);
-    for (const [key, storey] of Object.entries(building)) {
-      if (kindOf(key) !== "storey" || !isObject(storey)) continue;
+    // Lowest first, by their levels: where a storey is written says nothing.
+    const storeys = Object.entries(building).filter(([key, storey]) => kindOf(key) === "storey" && isObject(storey)).sort(([, a], [, b]) => Number(a.level ?? 0) - Number(b.level ?? 0));
+    for (const [key, storey] of storeys) {
       const here = `${root}${pointer(key)}`;
       this.element(key, storey, here);
       contents(storey, here);

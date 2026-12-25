@@ -121,7 +121,6 @@ test("a door's own steps are 200mm wider on each side, with a landing under a le
   const landing = box(outward.landing);
   assert.ok(landing[3] - landing[1] >= 850 && landing[3] - landing[1] <= 1000);
   assert.equal(outward.treads.length, 3);
-  assert.deepEqual(door({ steps: true }).steps[0].treads.length, 2);
 });
 
 test("steps that have no ground to go down to are errors that say where they go", () => {
@@ -132,8 +131,8 @@ test("steps that have no ground to go down to are errors that say where they go"
   assert.match(say(onDoor)[0], /^STEPS_NOT_OUTSIDE .*onto the terrace Deck.*"terrace:Deck":\{"steps":\{"wall":"bottom"\}\}/);
   const upstairs = (more, door = {}) => ({ version: "1.0", "plan:House": {
     grid: { lines_x: [4000, 6400], lines_y: [2000, 6000] },
-    "storey:Ground": { height: 3000, "room:Hall": { x: [0, 1], y: [1, 2], "door:1": { wall: "left", offset: 1000, width: 900 } }, "stair:Stair": { x: [1, 2], y: [1, 2], up: "top", shape: "u", turn: "left" }, "opening:Hall-Stair": { between: ["Hall", "Stair"], width: 900, at: "start" } },
-    "storey:Upper": { height: 3000, "room:Landing": { x: [0, 1], y: [1, 2] }, "opening:Landing-Stair": { between: ["Landing", "Stair"], width: 900, at: "start" }, "terrace:Balcony": { x: [0, 1], y: [0, 1], ...more }, "door:Landing-Balcony": { between: ["Landing", "Balcony"], width: 900, ...door } }
+    "storey:Ground": { level: 0, height: 3000, "room:Hall": { x: [0, 1], y: [1, 2], "door:1": { wall: "left", offset: 1000, width: 900 } }, "stair:Stair": { x: [1, 2], y: [1, 2], up: "top", shape: "u", turn: "left" }, "opening:Hall-Stair": { between: ["Hall", "Stair"], width: 900, at: "start" } },
+    "storey:Upper": { level: 1, height: 3000, "room:Landing": { x: [0, 1], y: [1, 2] }, "opening:Landing-Stair": { between: ["Landing", "Stair"], width: 900, at: "start" }, "terrace:Balcony": { x: [0, 1], y: [0, 1], ...more }, "door:Landing-Balcony": { between: ["Landing", "Balcony"], width: 900, ...door } }
   } });
   assert.match(say(upstairs({ steps: { wall: "bottom" } }))[0], /^STEPS_NO_GROUND .*from the ground storey only/);
   assert.match(say(upstairs({}, { steps: 2 }))[0], /^STEPS_NO_GROUND/);
@@ -335,7 +334,7 @@ test("a wall before a window, a door or its swing is reported, and the offsets i
 });
 
 test("a wall on a terrace goes with its option, and turns with the plan", () => {
-  const plan = valid(house({ "partition:1:Wind:Wall": SIDE, "railing:1:Wind:Rail": { wall: "left" } }));
+  const plan = valid(house({ "partition:1:Wind:Wall": SIDE, "railing:1:Wind:Rail": { wall: "left" } }, { "group:Wind": { default: "Wall" } }));
   assert.equal(plan.partitions.length, 1);
   assert.equal(plan.railings, undefined);
   const turned = valid(orientPlan(formatPlan(house({ partition: SIDE }, covered)), 1));

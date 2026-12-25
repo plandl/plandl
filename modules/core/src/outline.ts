@@ -5,8 +5,8 @@ import type { OutlineBeyond, OutlineEdge, Point, ResolvedOutline } from "./types
 // INNER_THICKNESS, or half BEARING_THICKNESS on a BEARING line) and the rest, the outer part, outside. So where an
 // edge faces the open, it lies that outer part past its grid line, flush with the outer faces of walls on the same
 // line. Where it meets a wall of the building it stops at the wall's outer face; where it meets another terrace or a
-// walkway (which keeps to its grid lines) it stays on the grid line they share, and the first of two terraces that
-// would both reach into the same corner keeps it. Everything is rectilinear, so the work is done on the cells between
+// walkway (which keeps to its grid lines) it stays on the grid line they share, and of two terraces that would both
+// reach into the same corner, the lower one keeps it, or the one further left of two that start at one line. Everything is rectilinear, so the work is done on the cells between
 // all the coordinates.
 
 export interface Box {
@@ -42,7 +42,7 @@ export interface OutlineInput {
   outside: (axis: "X" | "Y", index: number) => number;
   /** The building on this storey: every room, stair and void. */
   indoor: OutlineIndoor[];
-  /** Terrace members, in the order they claim ground. */
+  /** Terrace members. */
   items: OutlineItem[];
   /** Walkways: paving on their grid cells, which terraces meet on the grid line. */
   walkways: Array<{ i: [number, number]; j: [number, number] }>;
@@ -191,7 +191,7 @@ function inTriangle(point: Point, triangle: readonly Point[]): boolean {
 /**
  * The outline of every item, in the order given. Each is its grid rectangle, pushed out on every stretch of edge that
  * faces neither another terrace nor a walkway, less the building with the outer parts of its walls, less every other
- * item's and walkway's cells and the ground an earlier item already claimed, and within the plot.
+ * item's and walkway's cells and the ground a lower item (or one further left) already claimed, and within the plot.
  */
 export function outlines(input: OutlineInput): ResolvedOutline[] {
   const { x, y } = input;
@@ -258,8 +258,9 @@ export function outlines(input: OutlineInput): ResolvedOutline[] {
   const ys = sorted([...y, ...all.flatMap((box) => [box.minY, box.maxY])]);
   const centre = (a: number, b: number): Point => ({ x: (xs[a]! + xs[a + 1]!) / 2, y: (ys[b]! + ys[b + 1]!) / 2 });
 
-  const claimed: Array<Set<string>> = [];
-  for (let index = 0; index < input.items.length; index += 1) {
+  const claimed: Array<Set<string>> = input.items.map(() => new Set<string>());
+  const inOrder = input.items.map((_, index) => index).sort((a, b) => input.items[a]!.j[0] - input.items[b]!.j[0] || input.items[a]!.i[0] - input.items[b]!.i[0]);
+  for (const index of inOrder) {
     const own = new Set<string>();
     for (let b = 0; b < ys.length - 1; b += 1) {
       for (let a = 0; a < xs.length - 1; a += 1) {
@@ -273,7 +274,7 @@ export function outlines(input: OutlineInput): ResolvedOutline[] {
         own.add(`${a},${b}`);
       }
     }
-    claimed.push(own);
+    claimed[index] = own;
   }
 
   const cellAt = (point: Point): string | undefined => {

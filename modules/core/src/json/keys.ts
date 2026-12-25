@@ -25,12 +25,13 @@ export const ORDER = ["note", "grid", "gridline", "default", "bearing", "group",
 
 /**
  * Kinds whose name is free, so an object holding just one of them may key it bare, "bed" for "bed:1": every kind but
- * the named ones (a room is keyed by its name), what a plan has once, and the kinds whose word is a parameter's too
- * (a building's "mirror", a window's "opening", a plot's "fence", a group's "default"). A bare key takes no options.
+ * the named ones (a room is keyed by its name) and what a plan has once. Where a kind's word is a parameter's too (a
+ * building's "mirror", a door's "opening", a plot's "fence"), an object is the part and any other value the parameter.
+ * A bare key takes no options.
  */
 export const BARE = new Set(
   [...COMMANDS, ...PLOT_COMMANDS]
-    .filter((kind) => (!NAMED.has(kind) || OPTIONAL_NAME.has(kind)) && !UNIQUE.has(kind) && !["VERSION", "GROUP", "OPENING", "MIRROR", "FENCE"].includes(kind))
+    .filter((kind) => (!NAMED.has(kind) || OPTIONAL_NAME.has(kind)) && !UNIQUE.has(kind) && !["VERSION", "GROUP"].includes(kind))
     .map((kind) => kind.toLowerCase())
 );
 /** The name a bare key's object has: "bed" is "bed:__default". It is never written: keyFor gives the bare key back. */
@@ -73,10 +74,37 @@ export const isObject = (value: unknown): value is JsonObject => value !== null 
 
 /** Parameters whose values are names, or a name with a side or corner: there only the language's own words change case. */
 const NAME_FIELDS = new Set(["label", "wall", "merge", "between", "from", "to", "over", "x", "y", "gables", "covers", "building", "plan", "hash", "default", "access", "connects", "swings_into", "in", "name"]);
-const WORDS = new Set<string>(VALUE_WORDS);
+// One-letter words (a stair's "l", "u" and "c") are the value of no parameter that takes a name, so C may be a name.
+const WORDS = new Set<string>(VALUE_WORDS.filter((word) => word.length > 1));
 export const SIDES = "TOP_LEFT|TOP_RIGHT|BOTTOM_LEFT|BOTTOM_RIGHT|TOP|BOTTOM|LEFT|RIGHT|DIAGONAL";
 const NAME_SIDE = new RegExp(`^(.+?)_(${SIDES})$`);
 const NAME_SIDE_JSON = new RegExp(`^(.+)\\.(${SIDES.toLowerCase()})$`);
+
+/** A name other objects point at: a capital letter, then letters, digits, _ and dashes, so no word of the language is one. */
+const NAME = /^[A-Z][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*$/;
+/** What of a name is the language's: OUTSIDE, or the ending of Hall_LEFT, which the compiler's lines read as a wall. */
+export const wordInName = (name: string): string | undefined =>
+  WORDS.has(name) || /^EDGE\d+$/.test(name) ? name : NAME_SIDE.exec(name)?.[2];
+/** Whether a space, storey, plan, building, grid line, gate, group or option may have this name. */
+export const isName = (name: string): boolean => NAME.test(name) && wordInName(name) === undefined;
+/** A name like the one given that may be used: "main bedroom" is MainBedroom, OUTSIDE is Outside. */
+export function suggestName(name: string): string {
+  const plain = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const words = plain.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  let joined = words.map((word) => word[0]!.toUpperCase() + word.slice(1)).join("").replace(/^\d+/, "");
+  if (wordInName(joined) !== undefined) joined = joined[0]! + joined.slice(1).toLowerCase();
+  joined = joined.replace(/^./, (letter) => letter.toUpperCase());
+  return isName(joined) ? joined : "";
+}
+/** A word written in capitals, as the lines before 1.0 had them, and as JSON has it: OUTSIDE is outside, Hall.TOP and Hall_TOP Hall.top. */
+export function lowercaseWord(field: string, text: string): string | undefined {
+  if (!NAME_FIELDS.has(field)) return /[A-Z]/.test(text) ? text.toLowerCase() : undefined;
+  // Front may be a gate the plan lacks: only a side, an edge and outside stand where a name does.
+  if (text !== text.toLowerCase() && new RegExp(`^(${SIDES}|OUTSIDE|EDGE\\d+)$`, "i").test(text)) return text.toLowerCase();
+  const side = new RegExp(`^(.+?)(?:\\.(${SIDES})|_(${SIDES}))$`, "i").exec(text);
+  const word = side?.[2] ?? side?.[3];
+  return word !== undefined && (side![3] !== undefined ? word === word.toUpperCase() : word !== word.toLowerCase()) ? `${side![1]}.${word.toLowerCase()}` : undefined;
+}
 
 /** A word of the compiler's lines as JSON writes it: the language's words lowercase, names as written, Living_TOP as Living.top. */
 export function wordToJson(field: string, text: string): string {
@@ -139,6 +167,8 @@ export function lineValue(value: unknown, field: string): string {
     if (entry === false) return "FALSE";
     if (typeof entry === "number") return String(entry);
     if (Array.isArray(entry)) return `(${one(entry[0])},${one(entry[1])})`;
+    // A label is text on one line, whatever it says: "900" is no number, and a line break is a space.
+    if (field === "label") return JSON.stringify(String(entry).replace(/[\s\u0000-\u001f]+/g, " ").trim());
     const text = wordToLine(field, String(entry));
     return /^[A-Za-z_][A-Za-z0-9_]*$/.test(text) || /^[+-]?\d+(\.\d+)?[a-z]*$/.test(text) ? text : JSON.stringify(text);
   };

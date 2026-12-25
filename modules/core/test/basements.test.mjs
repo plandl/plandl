@@ -1,7 +1,7 @@
 // node --test modules/core/test/basements.test.mjs (after npm run build) — basements: STOREY BASEMENT=TRUE and window wells.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { groundBank, groundCuts, groundHoles, groundOver, parseLines, resolvePlan, shaftStacks } from "@plandl/core/internal";
+import { groundBank, groundCuts, groundHoles, groundOver, parseLines, resolvePlan, resolveSource, shaftStacks } from "@plandl/core/internal";
 
 function resolve(source) {
   const parsed = parseLines(source);
@@ -55,12 +55,20 @@ test("two basements stack down from the ground storey", () => {
   assert.match(messages(plan, "STOREY_NOT_REACHED")[0], /Add a STAIR under STOREY NAME=Deep, rising to the storey above/);
 });
 
-test("basements come first, and a plan of basements only has no ground storey", () => {
-  const after = resolve(house({ ground: "STOREY NAME=Ground HEIGHT=3m", extra: [] }).replace("STOREY NAME=Ground HEIGHT=3m", "STOREY NAME=Ground HEIGHT=3m BASEMENT=TRUE").replace("STOREY NAME=Basement HEIGHT=2.7m BASEMENT=TRUE", "STOREY NAME=Basement HEIGHT=2.7m"));
-  assert.deepEqual(codes(after, "error"), ["BASEMENT_ORDER"]);
-  assert.match(messages(after, "BASEMENT_ORDER")[0], /comes after Basement, which is not below the ground/);
-  const only = resolve(house().replace("STOREY NAME=Ground HEIGHT=3m", "STOREY NAME=Ground HEIGHT=3m BASEMENT=TRUE"));
-  assert.ok(codes(only, "error").includes("BASEMENT_ORDER"));
+test("a storey's level says where it is, whatever order the keys are in", () => {
+  const plan = (storeys) => {
+    const { plan: resolved } = resolveSource(JSON.stringify({ version: "1.0", "plan:House": { grid: { lines_x: [4000], lines_y: [4000] }, ...Object.fromEntries(storeys.map(([name, level]) => [`storey:${name}`, { ...(level === undefined ? {} : { level }), [`room:In${name}`]: { x: [0, 1], y: [0, 1] } }])) } }));
+    return { order: (resolved.storeys ?? []).map(({ name, basement }) => `${name}${basement ? " below" : ""}`), errors: resolved.diagnostics.filter(({ severity }) => severity === "error").map(({ code, message }) => `${code} ${message}`) };
+  };
+  for (const storeys of [[["Under", -1], ["Ground", 0], ["Upper", 1]], [["Upper", 1], ["Under", -1], ["Ground", 0]]]) {
+    assert.deepEqual(plan(storeys), { order: ["Under below", "Ground", "Upper"], errors: [] });
+  }
+  const wrong = (...storeys) => plan(storeys).errors;
+  assert.match(wrong(["Ground"], ["Upper"])[1], /^STOREY_LEVEL storey:Upper does not say its level.*Write "level":1 in it/);
+  assert.match(wrong(["Ground", 0], ["Upper", 0])[0], /^STOREY_LEVEL storey:Ground and storey:Upper are both at level 0/);
+  assert.match(wrong(["Ground", 0], ["Attic", 2])[0], /^STOREY_LEVEL storey:Attic is at level 2, and no storey is at level 1/);
+  assert.match(wrong(["Under", -2], ["Upper", -1])[0], /^STOREY_LEVEL No storey is at ground level/);
+  assert.match(wrong(["Ground", 0.5])[0], /^STOREY_LEVEL "level" is 0\.5\. It is a whole number/);
 });
 
 test("a basement has no terrace and no way outside", () => {

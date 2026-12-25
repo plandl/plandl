@@ -65,19 +65,19 @@ export interface HeightEntry {
 }
 
 export const HEIGHT_DEFINITIONS: readonly HeightEntry[] = [
-  { name: "STOREY_HEIGHT", value: DEFAULT_STOREY_HEIGHT, unit: "mm", description: "Floor-to-floor height of a storey without HEIGHT, and of a plan without STOREY" },
+  { name: "STOREY_HEIGHT", value: DEFAULT_STOREY_HEIGHT, unit: "mm", description: "Floor-to-floor height of a storey without \"height\", and of a plan without storey" },
   { name: "SLAB_THICKNESS", value: SLAB_THICKNESS, unit: "mm", description: "Floor structure, inside the floor-to-floor height: a 3m storey has a 2.75m ceiling" },
   { name: "DOOR_HEAD", value: DOOR_HEAD, unit: "mm", description: "Top of a DOOR" },
-  { name: "OPENING_HEAD", value: OPENING_HEAD, unit: "mm", description: "Top of a doorless OPENING; one onto a stair or a void reaches the ceiling" },
-  { name: "WINDOW_SILL", value: WINDOW_SILL, unit: "mm", description: "Bottom of a WINDOW's glass; a TALL window's glass reaches the floor" },
-  { name: "BASEMENT_WINDOW_SILL", value: BASEMENT_WINDOW_SILL, unit: "mm", description: "Bottom of a basement WINDOW's glass, and the floor of its window well; a TALL one's reaches the floor" },
-  { name: "WINDOW_HEAD", value: WINDOW_HEAD, unit: "mm", description: "Top of a WINDOW's glass, level with the door heads; a TALL=CEILING window's glass reaches the ceiling" },
-  { name: "RAILING_HEIGHT", value: RAILING_HEIGHT, unit: "mm", description: "Guard on the open edges of a TERRACE above the first storey, and across a TALL window or a DOOR above it with no floor outside; the railing across an OPENING onto a VOID or a stairwell" },
+  { name: "OPENING_HEAD", value: OPENING_HEAD, unit: "mm", description: "Top of a doorless opening; one onto a stair or a void reaches the ceiling" },
+  { name: "WINDOW_SILL", value: WINDOW_SILL, unit: "mm", description: "Bottom of a window's glass; a \"tall\" window's glass reaches the floor" },
+  { name: "BASEMENT_WINDOW_SILL", value: BASEMENT_WINDOW_SILL, unit: "mm", description: "Bottom of a basement window's glass, and the floor of its window well; a \"tall\" one's reaches the floor" },
+  { name: "WINDOW_HEAD", value: WINDOW_HEAD, unit: "mm", description: "Top of a window's glass, level with the door heads; a TALL=CEILING window's glass reaches the ceiling" },
+  { name: "RAILING_HEIGHT", value: RAILING_HEIGHT, unit: "mm", description: "Guard on the open edges of a terrace above the first storey, and across a \"tall\" window or a door above it with no floor outside; the railing across an opening onto a void or a stairwell" },
   { name: "STAIR_RAILING_HEIGHT", value: STAIR_RAILING_HEIGHT, unit: "mm", description: "The railing along every open side of a stair's steps: above the line through their nosings" },
   { name: "SCREEN_HEIGHT", value: SCREEN_HEIGHT, unit: "mm", description: "A terrace's RAILING of TYPE=SLATS; one of any other type is RAILING_HEIGHT" },
-  { name: "OUTSIDE_WALL_HEIGHT", value: OUTSIDE_WALL_HEIGHT, unit: "mm", description: "A PARTITION on a terrace open to the sky, without HEIGHT; under a roof or a storey it reaches up to that" },
+  { name: "OUTSIDE_WALL_HEIGHT", value: OUTSIDE_WALL_HEIGHT, unit: "mm", description: "A PARTITION on a terrace open to the sky, without \"height\"; under a roof or a storey it reaches up to that" },
   { name: "CARPORT_HEIGHT", value: CARPORT_HEIGHT, unit: "mm", description: "Underside of a carport's roof" },
-  { name: "TERRACE_ROOF_HEIGHT", value: TERRACE_ROOF_HEIGHT, unit: "mm", description: "Underside of a covered terrace's roof (ROOF OVER) at its eaves, over its posts; down to 2100mm where a lean-to must stay under the house's eaves" }
+  { name: "TERRACE_ROOF_HEIGHT", value: TERRACE_ROOF_HEIGHT, unit: "mm", description: "Underside of a covered terrace's roof at its eaves, over its posts; down to 2100mm where a lean-to must stay under the house's eaves" }
 ] as const;
 
 /**

@@ -7,7 +7,7 @@
       "type":"bathroom",
       "x":[0,1],
       "y":[0,1],
-      "shower":{"wall":"bottom","offset":0,"width":900,"quadrant":"start"},
+      "shower":{"wall":"bottom","offset":0,"width":900,"shape":"quadrant","corner":"start"},
       "toilet":{"wall":"bottom","offset":1350,"width":500},
       "sink":{"wall":"left","offset":1400,"width":600,"depth":450},
       "mirror:1":{"wall":"left","offset":1400,"width":600}

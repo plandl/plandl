@@ -78,7 +78,7 @@ test("the room table shows a part of a MERGE as part of its room, not as a room 
     "WINDOW WALL=Living_TOP OFFSET=1m WIDTH=1.2m"
   )), "metric");
   assert.match(table, /^Nook .* part of Living +0$/m);
-  assert.match(table, /^Living .* OUTSIDE +1$/m);
+  assert.match(table, /^Living .* outside +1$/m);
 });
 
 // --- a room with no way in ---

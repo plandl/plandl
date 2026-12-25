@@ -11,7 +11,7 @@ const plan = (ground, { x = [4000, 5050, 6100, 8000], y = [1200, 4800, 6000], st
   version: "1.0",
   "plan:House": {
     grid: { lines_x: x, lines_y: y },
-    "storey:Ground": {
+    "storey:Ground": { level: 0,
       height,
       "room:Hall": { type: "circulation", x: [0, x.length], y: [0, 1] },
       "stair:Stair": stair,
@@ -19,7 +19,7 @@ const plan = (ground, { x = [4000, 5050, 6100, 8000], y = [1200, 4800, 6000], st
       "opening:Hall-Stair": { between: ["Hall", "Stair"], width: 800, at: foot },
       ...ground
     },
-    "storey:Upper": {
+    "storey:Upper": { level: 1,
       height: 2700,
       "room:Landing": { type: "circulation", x: [0, x.length], y: [0, 1] },
       "opening:Landing-Stair": { between: ["Landing", "Stair"], width: 800, at: head }
