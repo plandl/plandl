@@ -16,7 +16,7 @@ function millimetresOf(text: string): string {
   const factor = unit === "m" ? 1000 : unit === "cm" ? 10 : 1;
   return String(Number((Number(number) * factor * (sign === "-" ? -1 : 1)).toFixed(3)));
 }
-import { isChild, isObject, kindOf, lineValue, nameOf, NAMED, OPTIONAL_NAME, optionsOfKey, pairsOfKey, pointer, SPACES, type JsonObject } from "./keys.js";
+import { groupObject, isChild, isObject, kindOf, lineValue, nameOf, NAMED, OPTIONAL_NAME, optionsOfKey, pairsOfKey, pointer, SPACES, type JsonObject } from "./keys.js";
 
 /** The compiler's lines for a plan, and what each is about. */
 export interface LoweredPlan {
@@ -110,9 +110,9 @@ class Writer {
     };
     visit(container);
     for (const [option, group] of this.groups) {
-      const object = container[`group:${group}`] as JsonObject | undefined;
+      const object = groupObject(container, group)?.object;
       const members = [...this.groups.values()].filter((other) => other === group).length;
-      if (group === option && members === 1 && isObject(object) && Object.keys(object).every((field) => field === "pick") && object.pick === "any") this.checkboxes.add(group);
+      if (group === option && members === 1 && object !== undefined && Object.keys(object).every((field) => field === "pick") && object.pick === "any") this.checkboxes.add(group);
     }
   }
 

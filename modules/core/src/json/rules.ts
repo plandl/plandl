@@ -5,7 +5,7 @@
 import { FIXED_FURNITURE } from "../defaults.js";
 import { cannotTurn } from "../turn.js";
 import type { Diagnostic, FurnitureType } from "../types.js";
-import { isBare, isChild, isName, isObject, keyFor, kindOf, lowercaseWord, nameOf, NAMED, OPTIONAL_NAME, optionsOfKey, pairsOfKey, pointer, SPACES, suggestName, wordInName, type JsonObject } from "./keys.js";
+import { groupObject, isBare, isChild, isName, isObject, keyFor, kindOf, lowercaseWord, nameOf, NAMED, OPTIONAL_NAME, optionsOfKey, pairsOfKey, pointer, SPACES, suggestName, wordInName, type JsonObject } from "./keys.js";
 import { jsonMessage } from "./messages.js";
 
 type Report = (at: string, code: string, message: string) => void;
@@ -106,11 +106,12 @@ function groupDefaults(container: JsonObject, at: string, error: Report): void {
   };
   visit(container);
   for (const [group, of] of options) {
-    const object = container[`group:${group}`] as unknown;
-    if (isObject(object) && (object.default !== undefined || object.pick === "any")) continue;
+    const said = groupObject(container, group, at);
+    if (said && (said.object.default !== undefined || said.object.pick === "any")) continue;
     const list = [...of];
-    const written = JSON.stringify({ ...(isObject(object) ? object : {}), default: list[0] });
-    error(isObject(object) ? `${at}${pointer(`group:${group}`)}` : at, "GROUP_DEFAULT", `Group ${group} does not say which option it starts with: ${list.join(", ")}. Write "group:${group}":${written} in ${at.slice(1)}, with the one you want${list.length === 1 ? ', or "pick":"any" if it may be left out' : ', or "pick":"any" if a reader may pick several or none'}.`);
+    const written = JSON.stringify({ ...said?.object, default: list[0] });
+    const holder = said ? said.at.slice(1, said.at.lastIndexOf("/")) : at.slice(1);
+    error(said?.at ?? at, "GROUP_DEFAULT", `Group ${group} does not say which option it starts with: ${list.join(", ")}. Write "group:${group}":${written} in ${holder}, with the one you want${list.length === 1 ? ', or "pick":"any" if it may be left out' : ', or "pick":"any" if a reader may pick several or none'}.`);
   }
 }
 
