@@ -1,7 +1,7 @@
 // node --test modules/core/test/under-stair.test.mjs (after npm run build) — rooms under a stair's higher flights.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyPatch, lowestOver, lowCeilings, orientPlan, resolveSource, stairUnderside } from "@plandl/core/internal";
+import { applyPatch, lowestOver, lowCeilings, orientPlan, resolveSource, stairUnderside, undersideAbove, undersideAt } from "@plandl/core/internal";
 
 // A 3m storey with a hall along the bottom and a U stair above it, 2100mm across and 3600mm long: up its left half from
 // the hall, round a landing at the top and back down over its right half, which rises toward the hall again.
@@ -49,6 +49,36 @@ test("the underside of a flight runs 300mm under its nosings, and a landing's 30
   assert.deepEqual(second.box, { minX: 5050, maxX: 6100, minY: 1200, maxY: 3750 });
 });
 
+test("a first flight's underside comes out of the floor a little way up it, at its own pitch", () => {
+  // 3695mm between its walls, 16 risers of 187.5mm: 15 treads, and the underside starts 112.5mm below the floor.
+  const options = { x: [4000, 7795, 11000], y: [1200, 2300, 4000], stair: { x: [1, 2], y: [1, 2] } };
+  for (const [up, foot, sign] of [["right", 4050, 1], ["left", 7745, -1]]) {
+    const stair = spaceOf(resolve(plan({}, { ...options, stair: { ...options.stair, up } })), "Stair");
+    assert.deepEqual([stair.stair.risers, stair.stair.riser], [16, 187.5]);
+    const [flight] = stairUnderside(stair);
+    const pitch = 187.5 * 15 / 3695;
+    assert.deepEqual([flight.low, flight.high, flight.run], [0, 2700, [foot, foot + sign * 3695]]);
+    assert.ok(Math.abs(flight.span[0] - (foot + sign * 112.5 / pitch)) < 1e-6 && flight.span[1] === flight.run[1], String(flight.span));
+    for (const along of [0, 100, 147, 148, 300, 1000, 2000, 3000, 3695]) {
+      const height = undersideAt(flight, { x: foot + sign * along, y: 1750 });
+      assert.ok(Math.abs(height - Math.max(0, along * pitch - 112.5)) < 1e-6, `${up} ${along}: ${height}`);
+    }
+    // 700mm down from its head, at that pitch, it is 2m up.
+    const high = undersideAbove(flight, 2000);
+    assert.equal(Math.round(sign > 0 ? foot + 3695 - high.minX : high.maxX - (foot - 3695)), 920);
+  }
+});
+
+test("a flight that starts above the floor slopes over all its length", () => {
+  const [first, , second] = stairUnderside(spaceOf(clean(plan({})), "Stair"));
+  // Down from the landing at y 3750 to the hall: from 1366.7mm up to 2700mm.
+  assert.deepEqual([second.span, second.run], [[3750, 1250], [3750, 1250]]);
+  for (const [y, height] of [[3750, 4100 / 3], [2500, 6100 / 3], [1250, 2700]]) assert.ok(Math.abs(undersideAt(second, { x: 5600, y }) - height) < 1e-6, String(y));
+  // The first one, beside it, starts 133.3mm below the floor.
+  assert.deepEqual(first.run, [1250, 3750]);
+  assert.ok(Math.abs(first.span[0] - 1500) < 1e-6, String(first.span));
+});
+
 test("a room takes the cells under the second flight, and no floor is counted twice", () => {
   const resolved = clean(under({ type: "storage" }));
   const [stair, room] = [spaceOf(resolved, "Stair"), spaceOf(resolved, "Under")];
@@ -82,7 +112,7 @@ test("under a straight stair a room starts where the flight is 900mm up", () => 
   const make = (x, more) => plan({ "room:Under": { type: "storage", x, y: [1, 2] } }, { ...options, more });
   const [error] = errors(resolve(make([1, 2])));
   const [, line] = /add "gridline:UnderStair":\{"x":(\d+)\}/.exec(error);
-  assert.equal(line, "5620");
+  assert.equal(line, "5760");
   const resolved = resolve(make([line && "UnderStair", 2], { "gridline:UnderStair": { x: Number(line) } }));
   // The hall's openings reach the stair's side here, away from its foot: only the room matters.
   assert.deepEqual(errors(resolved).filter((message) => message.includes("overlap")), []);
