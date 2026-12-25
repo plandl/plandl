@@ -1042,11 +1042,15 @@ function checkClaims(plan: ResolvedPlan, document: PlanDocument): void {
 
 // ---------- the checks ----------
 
+/** Where an opening is: the same for the two sides of a door between two rooms. */
+const placeOf = (opening: ResolvedOpening): string =>
+  [opening.storey ?? "", opening.type, Math.round(opening.start.x), Math.round(opening.start.y), Math.round(opening.end.x), Math.round(opening.end.y)].join(":");
+
 /** Physical openings: one entry per opening, explicit definitions preferred over mirrored ones. */
 export function physicalOpenings(plan: ResolvedPlan): ResolvedOpening[] {
   const physical = new Map<string, ResolvedOpening>();
   for (const opening of plan.openings) {
-    const key = [opening.storey ?? "", opening.type, Math.round(opening.start.x), Math.round(opening.start.y), Math.round(opening.end.x), Math.round(opening.end.y)].join(":");
+    const key = placeOf(opening);
     const existing = physical.get(key);
     if (!existing || (existing.inferred && !opening.inferred)) physical.set(key, opening);
   }
@@ -1082,6 +1086,7 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
     return;
   }
   const parts = plan.storeys ? plan.storeys.map((storey) => storeyPlan(plan, storey.name)) : [plan];
+  for (const part of parts) hangDoors(part);
   checkAccess(plan, parts);
   const hallDoors = parts.map(checkRooms);
   checkRoutes(plan);
@@ -2605,15 +2610,21 @@ function intoWindow(plan: ResolvedPlan, window: ResolvedOpening, door: ResolvedO
   return `${out}. To set it into the window, ${fixes.join(", or ")}${clear}.`;
 }
 
-function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[]): void {
-  const index = indexSpaces(plan);
-  const gridLocation = plan.grid?.location;
+interface HungDoors {
+  /** The floor each leaf sweeps. */
+  swings: DoorSweep[];
+  /** The doorways a leaf standing open is in front of. */
+  doorwaysBehind: (swing: DoorSweep) => Array<{ doorway: ResolvedOpening; covered: number; clear: number; away: number; area: Point[] }>;
+  /** A leaf whose handle comes by a corner, hung from the corner's side instead, when it swings clear there. */
+  rehung: (swing: DoorSweep) => { hinge: DoorHinge; handleGap: number; hingeGap: number; leaf: DoorSweep } | undefined;
+}
+
+/** The leaves of a plan's doors as they hang now, and how else each could: `hangDoors` hangs them by it, then the checks read it. */
+function hungDoors(plan: ResolvedPlan): HungDoors {
   const openings = physicalOpenings(plan);
   const hostsOf = hostWallsOf(plan);
   const connectionFor = (opening: ResolvedOpening): ResolvedConnection | undefined =>
     plan.connections.find((connection) => connection.location.line === opening.location.line && connection.location.column === opening.location.column);
-
-  // --- collisions: furniture, door swings, openings ---
   const swings: DoorSweep[] = [];
   for (const opening of openings) {
     if (!swingsOpen(opening)) continue;
@@ -2623,23 +2634,18 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[]): vo
     const into = connection?.swingsInto ?? (opening.swing === "OUTWARD" ? OUTSIDE : opening.component);
     swings.push(...sweepsFor(plan, opening, hosts, into));
   }
-  // A sink or cooktop set into a worktop stands on its unit's floor, which the unit answers for.
   const standing = plan.furniture.filter((item) => !item.setInto);
-  // The posts that carry a carport's roof, or a covered terrace's, stand on its floor, as solid as a wall.
-  // So do columns, which also count in a clearance and stop a leaf.
-  // And chimneys and vent channels, on their own storey and each one they rise through, and partitions.
-  const partitions = plan.partitions ?? [];
-  const storeyName = plan.storeys?.[0]?.name;
-  const posts: Array<{ area: Point[]; describe: string; column?: ResolvedColumn; shaft?: ResolvedShaft; partition?: ResolvedPartition }> = [
-    ...plan.terraces.flatMap((root) => (root.roof?.posts ?? root.carport?.posts ?? []).map((area) => ({ area, describe: describePost(index, root, area) }))),
-    ...(plan.columns ?? []).map((column) => ({ area: column.outline, describe: describeColumn(column, plan.grid), column })),
-    ...(plan.shafts ?? []).map((shaft) => ({ area: shaft.footprint, describe: describeShaft(shaft, storeyName), shaft })),
-    ...partitions.map((partition) => ({ area: partition.footprint, describe: describePartition(partition), partition }))
-  ];
+  const partitions = (plan.partitions ?? []).map(({ footprint }) => footprint);
   const solidWalls = plan.walls.filter((wall) => wall.thickness > 0).map(wallPoints);
-  // A partition is a wall to what stands or swings beside it, and a high solid or glass one to a shower or a bath.
-  const besideWalls = [...solidWalls, ...partitions.map(({ footprint }) => footprint)];
-  const cornerWalls = [...solidWalls, ...partitions.filter(standsAsWall).map(({ footprint }) => footprint)];
+  // A partition is a wall to a leaf that swings beside it.
+  const besideWalls = [...solidWalls, ...partitions];
+  const solids = [
+    ...solidWalls,
+    ...plan.terraces.flatMap((root) => root.roof?.posts ?? root.carport?.posts ?? []),
+    ...(plan.columns ?? []).map(({ outline }) => outline),
+    ...(plan.shafts ?? []).map(({ footprint }) => footprint),
+    ...partitions
+  ];
   const spaces = allSpaces(plan);
   const compoundOf = (name: string): string => spaces.find((space) => space.name === name)?.compound ?? name;
   const doorwaysBehind = (swing: DoorSweep): Array<{ doorway: ResolvedOpening; covered: number; clear: number; away: number; area: Point[] }> => openings.flatMap((doorway) => {
@@ -2649,10 +2655,6 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[]): vo
     const before = leafBefore(swing, doorway);
     return before ? [{ doorway, ...before }] : [];
   });
-  // A door beside a corner hangs from the corner's side: open, its leaf folds back flat against the wall there. Hung from
-  // the other side it sticks out into the room, with a pocket behind it nobody can use. A single leaf is hung the other
-  // way when its handle comes within DOOR_CORNER_GAP of a wall, nearer than its hinges do, and on the other jamb it
-  // swings clear of every other leaf, doorway, piece, post and wall.
   /** How far along its wall from `from` (in `along`) the nearest wall stands, in front of the leaf's floor. */
   const besideGap = (swing: DoorSweep, from: Point, along: Point, open: Point): number => {
     const reach = 3000;
@@ -2681,16 +2683,64 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[]): vo
     if (!leaf || doorwaysBehind(leaf).length > 0
       || swings.some((sweep) => sweep.opening !== opening && overlapArea(sweep.area, leaf.area) > OVERLAP_TOLERANCE)
       || standing.some((item) => overlapArea(leaf.area, item.outline ?? item.footprint) > OVERLAP_TOLERANCE)
-      || [...solidWalls, ...posts.map(({ area }) => area)].some((solid) => overlapArea(solid, leaf.area) > OVERLAP_TOLERANCE)) return undefined;
+      || solids.some((solid) => overlapArea(solid, leaf.area) > OVERLAP_TOLERANCE)) return undefined;
     return { hinge, handleGap, hingeGap, leaf };
   };
+  return { swings, doorwaysBehind, rehung };
+}
+
+/**
+ * A door beside a corner hangs from the corner's side: open, its leaf folds back flat against the wall there. Hung from
+ * the other side it sticks out into the room, with a pocket behind it nobody can use. A single leaf is hung the other
+ * way when its handle comes within DOOR_CORNER_GAP of a wall, nearer than its hinges do, and on the other jamb it
+ * swings clear of every other leaf, doorway, piece, post and wall. Done before the checks, which then all see each door
+ * as it is drawn.
+ */
+function hangDoors(plan: ResolvedPlan): void {
+  const { swings, rehung } = hungDoors(plan);
   for (const [at, swing] of swings.entries()) {
     if (swing.opening.hingeWritten) continue;
     const rehang = rehung(swing);
     if (!rehang) continue;
     swing.opening.hinge = rehang.hinge;
+    // The same door, seen from the room on its other side, has its hinges on the other hand.
+    const place = placeOf(swing.opening);
+    for (const side of plan.openings) {
+      if (side !== swing.opening && side.inferred && placeOf(side) === place) side.hinge = rehang.hinge === "LEFT" ? "RIGHT" : "LEFT";
+    }
     swings[at] = rehang.leaf;
   }
+}
+
+function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[]): void {
+  const index = indexSpaces(plan);
+  const gridLocation = plan.grid?.location;
+  const openings = physicalOpenings(plan);
+  const hostsOf = hostWallsOf(plan);
+  const connectionFor = (opening: ResolvedOpening): ResolvedConnection | undefined =>
+    plan.connections.find((connection) => connection.location.line === opening.location.line && connection.location.column === opening.location.column);
+
+  // --- collisions: furniture, door swings, openings ---
+  const { swings, doorwaysBehind, rehung } = hungDoors(plan);
+  // A sink or cooktop set into a worktop stands on its unit's floor, which the unit answers for.
+  const standing = plan.furniture.filter((item) => !item.setInto);
+  // The posts that carry a carport's roof, or a covered terrace's, stand on its floor, as solid as a wall.
+  // So do columns, which also count in a clearance and stop a leaf.
+  // And chimneys and vent channels, on their own storey and each one they rise through, and partitions.
+  const partitions = plan.partitions ?? [];
+  const storeyName = plan.storeys?.[0]?.name;
+  const posts: Array<{ area: Point[]; describe: string; column?: ResolvedColumn; shaft?: ResolvedShaft; partition?: ResolvedPartition }> = [
+    ...plan.terraces.flatMap((root) => (root.roof?.posts ?? root.carport?.posts ?? []).map((area) => ({ area, describe: describePost(index, root, area) }))),
+    ...(plan.columns ?? []).map((column) => ({ area: column.outline, describe: describeColumn(column, plan.grid), column })),
+    ...(plan.shafts ?? []).map((shaft) => ({ area: shaft.footprint, describe: describeShaft(shaft, storeyName), shaft })),
+    ...partitions.map((partition) => ({ area: partition.footprint, describe: describePartition(partition), partition }))
+  ];
+  const solidWalls = plan.walls.filter((wall) => wall.thickness > 0).map(wallPoints);
+  // A partition is a wall to what stands or swings beside it, and a high solid or glass one to a shower or a bath.
+  const besideWalls = [...solidWalls, ...partitions.map(({ footprint }) => footprint)];
+  const cornerWalls = [...solidWalls, ...partitions.filter(standsAsWall).map(({ footprint }) => footprint)];
+  const spaces = allSpaces(plan);
+  const compoundOf = (name: string): string => spaces.find((space) => space.name === name)?.compound ?? name;
   const names = namesIn(plan, index);
   const describeFurniture = names.piece;
   const describeOpening = names.opening;
