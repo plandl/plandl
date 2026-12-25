@@ -1238,9 +1238,11 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (fields.SHAPE !== undefined && !shaped && shape !== "RECTANGLE") invalid("SHAPE", `RECTANGLE, ${shapes.slice(0, -1).join(", ")} or ${shapes.at(-1)}`);
     for (const field of ["CORNER", "ENTRY"]) {
       if (fields[field] === undefined || (shaped && field === end)) continue;
+      // A shower's "corner" alone is what the drafts of 1.0 wrote for one entered at its corner; a bath had none.
+      const suggested = field === "ENTRY" ? "WALK_IN" : keyword === "SHOWER" ? "CORNER_ENTRY" : "QUADRANT";
       parser.error("CONFLICTING_PARAMETERS", shaped
         ? `A ${keyword} with SHAPE=${shape} takes ${end}, ${what}, not ${field}. Write ${end}=START or ${end}=END.`
-        : `${field} goes with a SHAPE that has one: write SHAPE=${field === "ENTRY" ? "WALK_IN" : "QUADRANT"} ${field}=${stringValue(fields[field]) === "END" ? "END" : "START"}, or remove ${field}.`, keywordToken);
+        : `${field} goes with a SHAPE that has one: write SHAPE=${suggested} ${field}=${stringValue(fields[field]) === "END" ? "END" : "START"}, or remove ${field}.`, keywordToken);
     }
     if (shaped) {
       const at = stringValue(fields[end]);

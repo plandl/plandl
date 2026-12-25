@@ -95,6 +95,9 @@ test("what the drafts of 1.0 wrote another way is answered with how to write it"
   const first = (json) => errors(json)[0][1];
   assert.match(first(inBath({ shower: { wall: "top", offset: 0, width: 900, quadrant: "end" } })), /Write "shape":"quadrant","corner":"end"\./);
   assert.match(first(inBath({ shower: { wall: "top", offset: 0, width: 1200, walk_in: "start" } })), /Write "shape":"walk_in","entry":"start"\./);
+  // A shower's "corner" alone was one entered at its corner, not a quadrant.
+  assert.match(first(inBath({ shower: { wall: "top", offset: 0, width: 900, corner: "start" } })), /write "shape":"corner_entry","corner":"start", or remove "corner"/);
+  assert.match(first(inBath({ bathtub: { wall: "top", offset: 0, width: 1400, corner: "end" } })), /write "shape":"quadrant","corner":"end"/);
   assert.match(first(inBath({ bathtub: { wall: "top", offset: 0, width: 1400, pentagon: "start" } })), /Write "shape":"pentagon","corner":"start"\./);
   assert.match(first({ version: "1.0", "plot:Lot": { points: [[0, 0], [20000, 0], [20000, 20000], [0, 20000]], "pool:Pool": { size: [8000, 4000], at: [2000, 2000] } } }), /Write "width":8000,"depth":4000\./);
   assert.match(first(plan({ "storey:Cellar": { basement: true, "room:Store": { x: [0, 1], y: [0, 1] } } })), /write "level":-1 instead of "basement":true/);
