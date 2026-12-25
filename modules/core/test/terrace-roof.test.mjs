@@ -323,6 +323,74 @@ test("a roof over a terrace that meets another covered one ends at its ground, u
   assert.equal(two("TERRACE NAME=East X=[1,2] Y=[0,1] MERGE=[West]", roofs[1]).East, 300);
 });
 
+// Outer walls 170mm thick reach 120mm past their grid lines. The Veranda along the house does too where it faces the
+// open, but not where the Deck lies below its right half: its lower edge steps 120mm there, at X = 3880.
+const STEPPED = [
+  "DEFAULT INNER_THICKNESS=100mm BEARING_THICKNESS=100mm OUTER_THICKNESS=170mm",
+  "GRID LINES_X=[4m,8m] LINES_Y=[3m,6m,10m]",
+  "TERRACE NAME=Veranda X=[0,2] Y=[1,2]",
+  "TERRACE NAME=Deck X=[1,2] Y=[0,1]",
+  "ROOM NAME=Living TYPE=LIVING X=[0,2] Y=[2,3]",
+  "DOOR BETWEEN=[OUTSIDE,Living] SIDE=TOP WIDTH=1m"
+];
+const postsNear = (source, x, y) => resolve(source).terraces.flatMap((terrace) => (terrace.roof?.posts ?? []).map((post) => [terrace.name, post[0].x, post[0].y]))
+  .filter(([, left, low]) => Math.abs(left + 60 - x) < 400 && Math.abs(low + 60 - y) < 400);
+
+test("where two covered terraces meet at a small step, one post stands there", () => {
+  const roofs = ["ROOF OVER=Veranda", "ROOF OVER=Deck"];
+  const source = plan(...STEPPED, ...roofs);
+  assert.deepEqual(errors(source), []);
+  // The Deck's corner post; the Veranda rests on it. Each had its own, and the Veranda one at both ends of the step.
+  assert.deepEqual(postsNear(source, 3880, 2940), [["Deck", 3880, 2880]]);
+  // Whichever is written first, and however the plan is turned.
+  assert.deepEqual(postsNear(plan(...STEPPED.slice(0, 2), STEPPED[3], STEPPED[2], ...STEPPED.slice(4), ...roofs.toReversed()), 3880, 2940), [["Deck", 3880, 2880]]);
+  const count = (text) => resolve(text).terraces.flatMap((terrace) => terrace.roof?.posts ?? []).length;
+  for (const turns of [0, 1, 2, 3]) for (const mirror of [false, true]) assert.equal(count(orientSource(source, turns, mirror)), count(source), `${turns} ${mirror}`);
+  // With the Deck open to the sky, the Veranda has a post of its own, at the corner that points out.
+  assert.deepEqual(postsNear(plan(...STEPPED, roofs[0]), 3880, 2940), [["Veranda", 3760, 2880]]);
+});
+
+test("the post two covered terraces share is the one of the higher roof", () => {
+  // The Veranda leans on the house, so it is the lower one; under the house's own roof it is the higher.
+  assert.deepEqual(postsNear(plan(...STEPPED, "ROOF COVERS=[Veranda]", "ROOF OVER=Deck"), 3880, 2940), [["Veranda", 3760, 2880]]);
+  // A Deck against the house, and a free Pavilion whose lower edge steps where the Deck ends, at X = 8120.
+  const source = plan(
+    STEPPED[0], "GRID LINES_X=[4m,6m,8m,12m] LINES_Y=[4m,7m]", "ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]", "DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=1m",
+    "TERRACE NAME=Deck X=[1,3] Y=[0,1]", "TERRACE NAME=Pavilion X=[2,4] Y=[1,2]", "ROOF OVER=Deck", "ROOF OVER=Pavilion"
+  );
+  const eaves = Object.fromEntries(terraceRoofs(resolve(source)).map((shape) => [shape.terrace.name, shape.eaves]));
+  assert.ok(eaves.Pavilion > eaves.Deck);
+  assert.deepEqual(postsNear(source, 8120, 3940), [["Pavilion", 8120, 3880]]);
+});
+
+test("of the posts at small steps in a row, one stays, and no span grows past 4.5m", () => {
+  // The Veranda and the free-standing Deck meet corner to corner, outer walls 160mm past their lines: three small steps,
+  // eight posts before. One of the Deck's stays: near the limit, one closer to the post in the middle of the Veranda.
+  for (const across of [8000, 8990]) {
+    const posts = resolve(plan(
+      "DEFAULT INNER_THICKNESS=100mm BEARING_THICKNESS=100mm OUTER_THICKNESS=210mm", `GRID LINES_X=[2m,${2000 + across}mm,17m] LINES_Y=[2m,7m,11m]`,
+      "ROOM NAME=Living TYPE=LIVING X=[0,3] Y=[2,3]", "DOOR BETWEEN=[OUTSIDE,Living] SIDE=TOP WIDTH=1m",
+      "TERRACE NAME=Veranda X=[1,2] Y=[1,2]", "TERRACE NAME=Deck X=[2,3] Y=[0,1]", "ROOF OVER=Veranda", "ROOF OVER=Deck"
+    )).terraces.flatMap((terrace) => terrace.roof.posts);
+    const corner = posts.filter(([low]) => Math.abs(low.x - 1940 - across) < 400 && Math.abs(low.y - 1940) < 400);
+    assert.equal(corner.length, 1, `${across}`);
+    const middle = posts.find(([low]) => low.y === 1840 && low.x > 4000);
+    assert.ok(corner[0][0].x - middle[1].x <= 4500, `${across}: ${corner[0][0].x - middle[1].x}`);
+  }
+});
+
+test("a column beside a small step carries the roofs there, with no post", () => {
+  const column = ["BEARING Y=[1]", "COLUMN X=1 Y=1"];
+  assert.deepEqual(postsNear(plan(...STEPPED, "ROOF OVER=Veranda", "ROOF OVER=Deck", ...column), 3880, 2940), []);
+  assert.deepEqual(postsNear(plan(...STEPPED, "ROOF OVER=Veranda", ...column), 3880, 2940), []);
+});
+
+test("a longer step keeps a post at each end", () => {
+  // Outer walls 400mm thick: the step is 350mm.
+  const source = plan(...STEPPED, "ROOF OVER=Veranda").replace("OUTER_THICKNESS=170mm", "OUTER_THICKNESS=400mm");
+  assert.deepEqual(postsNear(source, 3590, 2880), [["Veranda", 3530, 2650], ["Veranda", 3530, 3000]]);
+});
+
 test("the veranda example checks clean", () => {
   const resolved = resolve(readFileSync("modules/core/test/plans/veranda.plandl.json", "utf8"));
   assert.deepEqual(resolved.diagnostics, []);

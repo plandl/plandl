@@ -3,6 +3,8 @@ import { outlineHolds } from "./outline.js";
 import type { Point, ResolvedCarport, ResolvedColumn, ResolvedFurniture, ResolvedRoom } from "./types.js";
 
 const EPSILON = 1e-7;
+/** An open edge shorter than this is a step in the ground's outline, and posts at both its ends would all but touch, mm. */
+const STEP_LENGTH = 2 * CARPORT_POST;
 
 /** A straight piece of a carport's edge: `fixed` is the line it lies on, `from`-`to` its span along it. */
 interface Edge {
@@ -85,8 +87,86 @@ export function carWays(members: readonly ResolvedRoom[], cars: readonly Resolve
  * down from, or its cars need, carWays): it moves to their nearer end, and one stands at the other end too where the span would be too long. Steps
  * wider than a span keep their posts. A solid partition that reaches the roof (`walls`, their outlines) carries it where
  * it stands along an open edge or ends at one: no post stands there, and the spans are counted from its ends.
+ *
+ * A small step in the edge (STEP_LENGTH), as where two terraces reach out differently past their grid lines, has one
+ * post, at the corner that points out, and none beside a column.
  */
 export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_POST_SPACING, columns: FrameColumn[] = [], ways: ReadonlyArray<{ start: Point; end: Point }> = [], walls: readonly (readonly Point[])[] = []): ResolvedCarport {
+  const { posts, entry } = frameOf(members, spacing, columns, ways, walls);
+  return { posts, entry };
+}
+
+/** Less than a gap, a post's width unless given, between two things standing on a terrace: one is enough there. */
+function beside(a: readonly Point[], b: readonly Point[], gap: number = CARPORT_POST): boolean {
+  return (["x", "y"] as const).every((axis) => {
+    const [p, q] = [a.map((point) => point[axis]), b.map((point) => point[axis])];
+    return Math.max(...p) + gap > Math.min(...q) + EPSILON && Math.max(...q) + gap > Math.min(...p) + EPSILON;
+  });
+}
+
+/** The longest stretch of an open edge clear of what stands along it, a small step off its line at most, mm. */
+function clearSpan(run: Edge, standing: ReadonlyArray<readonly Point[]>): number {
+  const along = standing.flatMap((body) => {
+    const [at, off] = [body.map((point) => (run.horizontal ? point.x : point.y)), body.map((point) => (run.horizontal ? point.y : point.x) - run.fixed)];
+    return Math.min(...off) < STEP_LENGTH && Math.max(...off) > -STEP_LENGTH ? [[Math.min(...at), Math.max(...at)] as const] : [];
+  }).sort((p, q) => p[0] - q[0]);
+  let [longest, cursor] = [0, run.from];
+  // The last body may stand past the end of the edge, as another roof's post at a step does.
+  for (const [low, high] of along) {
+    if (high < run.from - STEP_LENGTH || low > run.to + STEP_LENGTH) continue;
+    longest = Math.max(longest, low - cursor);
+    cursor = Math.max(cursor, high);
+  }
+  return Math.max(longest, run.to - cursor);
+}
+
+/** A roof on posts to frame: its terrace's members, the longest span, and whether the storey's own roof covers it. */
+export interface FramedRoof {
+  members: ResolvedRoom[];
+  spacing: number;
+  joined?: boolean;
+}
+
+/**
+ * How high a roof stands beside others: one that leans on the house comes down under its eaves (roofs.ts), one that
+ * stands free does not, and a terrace under the house's roof has the storey's ceiling.
+ */
+function standsHigh({ members, joined }: FramedRoof): number {
+  if (joined) return 2;
+  return members.some((member) => member.outline?.edges.some((edge) => edge.beyond === "BUILDING")) ? 0 : 1;
+}
+
+/**
+ * The frames of a storey's roofs on posts (carportFrame), in their order. A roof whose edge has a small step needs no
+ * post of its own there beside another: where two roofs meet the higher one's stays, which passes the lower one's edge
+ * on its way up, or the other one's of two as high; and at two steps in a row its own next one does. A post stays all
+ * the same where a span would be longer than `spacing` without it.
+ */
+export function carportFrames(roofs: readonly FramedRoof[], columns: FrameColumn[] = [], ways: ReadonlyArray<{ start: Point; end: Point }> = [], walls: readonly (readonly Point[])[] = []): ResolvedCarport[] {
+  const frames = roofs.map((roof) => ({ ...frameOf(roof.members, roof.spacing, columns, ways, walls), high: standsHigh(roof), spacing: roof.spacing }));
+  const others = [...columns.map(({ column }) => column.outline), ...walls];
+  /** Takes a post away, unless a span would be too long without it: of its own roof, or of another resting on it. */
+  const drop = (frame: typeof frames[number], post: Point[]): void => {
+    const now = [...others, ...frames.flatMap(({ posts }) => posts)];
+    const without = now.filter((body) => body !== post);
+    if (frames.some(({ runs, spacing }) => runs.some((run) => clearSpan(run, without) > spacing + EPSILON && clearSpan(run, now) <= spacing + EPSILON))) return;
+    frame.posts = frame.posts.filter((own) => own !== post);
+  };
+  // From the lower left, so the order the terraces are written in does not matter.
+  const stepped = frames.flatMap((frame) => frame.stepped.map((post) => ({ frame, post })))
+    .sort((p, q) => p.post[0]!.x - q.post[0]!.x || p.post[0]!.y - q.post[0]!.y);
+  for (const { frame, post } of stepped) {
+    // One that has gone already takes no other with it.
+    if (!frame.posts.includes(post)) continue;
+    const near = (standing: Point[]): boolean => standing !== post && beside(standing, post);
+    for (const lower of frames.filter(({ high }) => high < frame.high)) for (const standing of lower.posts.filter(near)) drop(lower, standing);
+    if (frames.some(({ high, posts }) => high >= frame.high && posts.some(near))) drop(frame, post);
+  }
+  return frames.map(({ posts, entry }) => ({ posts, entry }));
+}
+
+/** carportFrame, which of its posts stand at a small step, and the open edges they stand along. */
+function frameOf(members: readonly ResolvedRoom[], spacing: number, columns: readonly FrameColumn[], ways: ReadonlyArray<{ start: Point; end: Point }>, walls: readonly (readonly Point[])[]): ResolvedCarport & { stepped: Point[][]; runs: Edge[] } {
   const edges: Edge[] = [];
   for (const member of members) {
     for (const edge of member.outline?.edges ?? []) {
@@ -158,13 +238,22 @@ export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_
   const covered = (at: Point): boolean => members.some((member) => member.outline !== undefined && outlineHolds(member.outline, at, -EPSILON));
   // A corner post stands in the corner's one quadrant on the carport's floor, or at an inside corner (an L-shaped
   // compound) in the quadrant diagonally opposite the notch, so it touches both edges whichever way the plan is turned.
-  const cornerQuadrant = (at: Point): Point | undefined => {
+  const cornerAt = (at: Point): { x: number; y: number; inside: boolean } | undefined => {
     const quadrants = [{ x: 1, y: 1 }, { x: 1, y: -1 }, { x: -1, y: 1 }, { x: -1, y: -1 }];
     const floor = quadrants.filter((quadrant) => covered({ x: at.x + quadrant.x, y: at.y + quadrant.y }));
-    if (floor.length === 1) return floor[0];
+    if (floor.length === 1) return { ...floor[0]!, inside: false };
     const notch = quadrants.find((quadrant) => !floor.includes(quadrant));
-    return floor.length === 3 && notch ? { x: -notch.x, y: -notch.y } : undefined;
+    return floor.length === 3 && notch ? { x: -notch.x, y: -notch.y, inside: true } : undefined;
   };
+  // The small steps: a short edge between a corner that points out and an inside one. The post at the first carries the
+  // roof at both, or a column beside the step does.
+  const steps = runs.filter((run) => run.to - run.from < STEP_LENGTH - EPSILON).flatMap((run) => {
+    const ends = [point(run, run.from), point(run, run.to)];
+    const [out, inner] = [false, true].map((inside) => ends.find((end) => cornerAt(end)?.inside === inside));
+    if (!out || !inner || wallEnds.some((end) => samePoint(end, out))) return [];
+    return [{ out, inner, column: columns.some(({ column }) => beside(column.outline, ends, CARPORT_POST / 2)) }];
+  });
+  const noPost = steps.flatMap(({ out, inner, column }) => (column ? [out, inner] : [inner]));
   // Posts along a run, their middles, moved out of the way of the steps going down from it.
   const offTheWays = (run: Run, middles: number[], size: number, spacing: number): number[] => {
     let placed = middles;
@@ -186,6 +275,7 @@ export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_
     return placed;
   };
   const posts: Point[][] = [];
+  const stepped: Point[][] = [];
   const spans: Array<{ run: Run; low: number; high: number }> = [];
   for (const run of runs) {
     const length = run.to - run.from;
@@ -194,7 +284,7 @@ export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_
     for (const { low, high } of carrying) {
       if (Math.min(high, run.to) - Math.max(low, run.from) > EPSILON) spans.push({ run, low, high });
     }
-    const size = Math.min(CARPORT_POST, length);
+    const thin = Math.min(CARPORT_POST, length);
     const standing = wallsOn(run);
     spans.push(...standing.map((wall) => ({ run, ...wall })));
     // Between the walls that carry it, or along all of it: a post at each end no wall takes, and evenly between.
@@ -202,18 +292,21 @@ export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_
       const before = standing[index - 1];
       const from = before?.high ?? run.from;
       const stretch = (wall?.low ?? run.to) - from;
-      if (standing.length > 0 && stretch < size) return [];
+      if (standing.length > 0 && stretch < thin) return [];
       const count = carrying.length > 0 ? 1 : Math.max(1, Math.ceil(stretch / spacing - EPSILON));
       return Array.from({ length: count + 1 }, (_, k) => from + stretch * k / count).slice(before ? 1 : 0, wall ? count : count + 1);
     });
-    for (const along of offTheWays(run, middles, size, spacing)) {
-      if (standing.some(({ low, high }) => along > low - size / 2 && along < high + size / 2)) continue;
+    for (const along of offTheWays(run, middles, thin, spacing)) {
+      if (standing.some(({ low, high }) => along > low - thin / 2 && along < high + thin / 2)) continue;
       const [first, last] = [along - run.from < EPSILON, run.to - along < EPSILON];
       if (first && held(run, run.from)) continue;
       if (last && held(run, run.to)) continue;
       if (stands(along)) continue;
       const end = first || last;
-      const quadrant = end ? cornerQuadrant(point(run, along)) : undefined;
+      if (end && noPost.some((corner) => samePoint(corner, point(run, along)))) continue;
+      const quadrant = end ? cornerAt(point(run, along)) : undefined;
+      // The post at a corner is the one the longer of the two edges there gives it.
+      const size = quadrant ? Math.min(CARPORT_POST, Math.max(...runs.filter((other) => [other.from, other.to].some((at) => samePoint(point(other, at), point(run, along)))).map((other) => other.to - other.from))) : thin;
       // A post along an edge is centred on its place and stands inside it; one at a corner fills the corner.
       let square: { minX: number; minY: number };
       if (quadrant) {
@@ -229,12 +322,14 @@ export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_
       if (Math.min(high, run.to) - Math.max(low, run.from) > EPSILON) spans.push({ run, low, high });
       // Where two runs meet at a corner they share its post.
       if (posts.some((post) => Math.abs(post[0]!.x - square.minX) < 1 && Math.abs(post[0]!.y - square.minY) < 1)) continue;
-      posts.push([
+      const post = [
         { x: square.minX, y: square.minY },
         { x: square.minX + size, y: square.minY },
         { x: square.minX + size, y: square.minY + size },
         { x: square.minX, y: square.minY + size }
-      ]);
+      ];
+      posts.push(post);
+      if (end && steps.some(({ out }) => samePoint(out, point(run, along)))) stepped.push(post);
     }
   }
   // The way in: the longest clear gap between posts and columns, or one and the end of its run, along an edge to the outside.
@@ -261,5 +356,5 @@ export function carportFrame(members: ResolvedRoom[], spacing: number = CARPORT_
       for (const [start, end] of stretches) entry = Math.max(entry, Math.min(high, end) - Math.max(low, start));
     }
   }
-  return { posts, entry: Math.max(0, entry) };
+  return { posts, entry: Math.max(0, entry), stepped, runs };
 }

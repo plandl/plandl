@@ -98,6 +98,7 @@ import type {
   ResolvedPlot,
   ResolvedRoom,
   ResolvedShaft,
+  ResolvedSteps,
   ResolvedStorey,
   ResolvedWall,
   RoomDefinition,
@@ -108,7 +109,8 @@ import type {
   WallName,
   WallSide
 } from "./types.js";
-import { carportFrame, carWays } from "./carport.js";
+import { carportFrame, carportFrames, carWays } from "./carport.js";
+import type { FramedRoof } from "./carport.js";
 import { doorSteps, openSides, terraceRailings, terraceSteps } from "./terrace-edges.js";
 import type { StepsLevel, TerraceEdge, TerraceSides } from "./terrace-edges.js";
 import { outlineHolds, outlines } from "./outline.js";
@@ -1308,7 +1310,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (!cover.definition.overhang && coveredRoots.some((other) => other !== root && groundsMeet(groundOf(root), groundOf(other)))) cover.overhang = 0;
   }
   // A carport's roof, and a covered terrace's, stands on the plan's columns along its open edges, and on posts of its own.
-  const framed: Array<{ root: ResolvedRoom; members: ResolvedRoom[]; spacing: number }> = [];
+  const framed: Array<FramedRoof & { root: ResolvedRoom }> = [];
   const standing = columns.map((column) => ({ column, reach: { x: outsideOf("X", column.x), y: outsideOf("Y", column.y) } }));
   for (const root of spaces) {
     if (root.type !== "TERRACE" || root.compound !== root.name) continue;
@@ -1318,9 +1320,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (!carport && !cover && !joins) continue;
     const members = spaces.filter((space) => space.compound === root.name);
     const spacing = carport ? CARPORT_POST_SPACING : TERRACE_POST_SPACING;
-    const frame = carportFrame(members, spacing, standing);
-    framed.push({ root, members, spacing });
-    if (carport) root.carport = frame;
+    // Its posts are set below, with those of every other roof (frameRoofs).
+    framed.push({ root, members, spacing, joined: joins });
+    if (carport) root.carport = { posts: [], entry: 0 };
     if (joins) {
       const type = houseRoof!.type ?? "HIP";
       root.roof = {
@@ -1329,13 +1331,13 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         pitch: type === "FLAT" ? 0 : houseRoof!.pitch?.value ?? defaultPitch(type),
         overhang: houseRoof!.overhang ? length(houseRoof!.overhang, "ROOF OVERHANG", [], true) : type === "FLAT" ? 0 : ROOF_OVERHANG,
         ...(type === "SHED" ? { down: houseRoof!.down ?? "BOTTOM" } : {}),
-        posts: frame.posts,
+        posts: [],
         location: houseRoof!.location
       };
       continue;
     }
     const type = cover?.type ?? "FLAT";
-    const roof: ResolvedTerraceRoof = { type, pitch: cover?.pitch ?? 0, overhang: cover?.overhang ?? 0, posts: frame.posts };
+    const roof: ResolvedTerraceRoof = { type, pitch: cover?.pitch ?? 0, overhang: cover?.overhang ?? 0, posts: [] };
     if (type === "SHED") {
       const written = cover!.definition.down;
       const down = written ?? awayFromHouse(members);
@@ -1353,6 +1355,13 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (cover) roof.location = cover.definition.location;
     root.roof = roof;
   }
+  // Every roof on posts framed at once: where two meet at a small step they share a post.
+  const frameRoofs = (steps: readonly ResolvedSteps[] = [], walls: readonly (readonly Point[])[] = []): void => carportFrames(framed, standing, steps, walls).forEach((frame, index) => {
+    const { root } = framed[index]!;
+    if (root.carport) root.carport = frame;
+    if (root.roof) root.roof.posts = frame.posts;
+  });
+  frameRoofs();
 
   const descendants = (name: string): ResolvedRoom[] => {
     const root = spaceByName.get(name);
@@ -1547,11 +1556,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   };
   const outsideSteps = terraceSteps(document.definitions.filter((definition) => definition.kind === "steps"), terraceSides, context.level ?? "GROUND");
   // The posts of a roof over steps stand clear of them.
-  for (const { root, members, spacing } of outsideSteps.length > 0 ? framed : []) {
-    const frame = carportFrame(members, spacing, standing, outsideSteps);
-    if (root.carport) root.carport = frame;
-    if (root.roof) root.roof.posts = frame.posts;
-  }
+  if (outsideSteps.length > 0) frameRoofs(outsideSteps);
 
   // The floor of a compound space: each member cell inset by the walls around it, and open where it meets
   // another member, so furniture hung on one member's wall may stand across into the rest of the space.
@@ -2005,11 +2010,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       const lines = document.definitions.filter((definition) => definition.kind === "steps");
       outsideSteps.splice(0, outsideSteps.length, ...terraceSteps(lines, { ...terraceSides, walls: outsideWalls, report: () => {} }, context.level ?? "GROUND"));
     }
-    for (const { root, members, spacing } of framed) {
-      const frame = carportFrame(members, spacing, standing, outsideSteps, outsideWalls.filter(carriesRoof).map(({ footprint }) => footprint));
-      if (root.carport) root.carport = frame;
-      if (root.roof) root.roof.posts = frame.posts;
-    }
+    frameRoofs(outsideSteps, outsideWalls.filter(carriesRoof).map(({ footprint }) => footprint));
   }
   // A carport's posts stand clear of its cars' doors, of the way past their noses and of the way in.
   for (const { root, members, spacing } of framed) {
