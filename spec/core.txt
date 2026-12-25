@@ -1,0 +1,207 @@
+PlanDL 1.0 core
+
+PlanDL is an LLM-first language for floor plans on a rectangular grid, written as JSON. Read this core first. It ends with an index of
+sections; those marked add-on go beyond a home. The main
+specification is plandl.org/spec.txt and guide.txt, the add-ons plandl.org/addons.txt.
+
+SYNTAX
+- A plan is a .plandl.json file, {"version":"1.0","plan:House":{...}}, of objects under keys "kind:name"
+  ("room:Kitchen", "bed:1"), and "grid" and "default"; the only one of a kind in its object may be bare, "bed".
+  Parameters are lowercase keys.
+- The plan holds the grid, the spaces and the doors and openings between them; a space holds what is on its
+  walls (windows, its own doors, furniture), each with "wall" a side of that space.
+- Lengths are numbers of millimetres, never strings with a unit; grid indices numbers, choices lowercase words, yes true.
+- "note" is a comment on any object. Leave "inferred", the facts plandl infer writes, out of a new plan.
+
+EVERY OBJECT
+"key"? may be left out; a|b is a choice; side is "top", "bottom", "left", "right" or "diagonal"; i a grid index.
+In the plan, once:
+"grid":{"lines_x":[length,...],"lines_y":[length,...]}
+"default":{"inner_thickness"?:length,"bearing_thickness"?:length,"outer_thickness"?:length}
+In the plan:
+"gridline:<name>":{"x"|"y":length,"from"?:i|name}
+"bearing:<n>":{"x"?:[i,...],"y"?:[i,...]}
+"storey:<name>":{"level":n,"label"?:text,"height"?:length, and its spaces, doors, openings and columns}
+In the plan, or with storeys in a storey:
+"room:<name>":{"x":[i,i],"y":[i,i],"type"?:type,"label"?:text,"merge"?:[name,...],"half"?:"bottom_left|bottom_right|top_left|top_right","overhang"?:true}
+"terrace:<name>":{"x":[i,i],"y":[i,i],"label"?:text,"merge"?:[name,...]}
+"stair:<name>":{"x":[i,i],"y":[i,i],"up":side,"shape"?:"straight|l|u|c","turn"?:"left|right","winders"?:true,"width"?:length,"first"|"last"?:length,"label"?:text}
+"void:<name>":{"x":[i,i],"y":[i,i],"label"?:text}
+"column:<n>":{"x":i,"y":i,"width"?:length,"depth"?:length,"shape"?:"round"}   ("x" or "y" in a bearing line)
+"door:<name>", "opening:<name>":{"between":[from,into],"width":length,"side"?:side,"at"?:"start|center|end"}
+In a room, terrace, stair or void, on its walls:
+"window:<n>":{"wall":side,"offset":length,"width":length,"tall"?:true|"ceiling","curtains"?:true}
+"door:<n>", "opening:<n>":{"wall":side,"offset":length,"width":length}
+"<furniture>:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length,"rotate"?:degrees}
+"partition:<n>":{"wall":side,"offset":length,"padding"?:length,"width"|"depth":length,"type"?:"glass|slats","height"?:length}   (in a room)
+Doors, openings, windows and furniture take "clearance"?:length. A door, either way, also takes "type"?:"hinged|sliding|pocket","leaves"?:1|2,"hinge"?:"left|right","slide"?:"start|end",
+"opening"?:"inward|outward","glass"?:true. Some furniture takes more:
+"bed:<n>" ... "nightstands"?:"start|end|both","foot_bench"?:true
+"desk:<n>" ... "type"?:"vanity"
+"table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
+"sofa:<n>" ... "corner"?:"start|end" | "chaise"?:"start|end","return"?:length
+"shower:<n>", "bathtub:<n>" ... "shape"?:"quadrant|pentagon","corner":"start|end"
+"shower:<n>" ... "shape"?:"corner_entry","corner":"start|end" | "walk_in","entry":"start|end"
+"island:<n>" ... "stools"?:"front|back","seats"?:n
+"mirror:<n>" ... "tall"?:true
+"toilet:<n>" ... "type"?:"seated|squat"
+"bidet:<n>" ... "type"?:"floor_standing|wall_hung","boxed"?:true
+"bench:<n>" ... "tiers"?:1|2|3
+Room types: living, kitchen, dining, bedroom, bathroom, wc, circulation, storage, utility, office, sauna.
+
+GRID AND ROOMS
+- "grid":{"lines_x":[4000,7000],"lines_y":[3000,6000]} puts grid lines at 0 and at each distance from it, ascending.
+  "x" and "y" are grid-line indices: 0 is the line at 0, so "x":[0,1] runs from 0 to 4m.
+- "gridline:Core":{"x":-1200,"from":2} adds a line 1.2m before x line 2, renumbering nothing: "Core" is its index.
+- x runs to the right and y up the drawing: a room's top side is at its high y, its right side at its high x.
+- "x":[i,j],"y":[k,l] is a rectangle of cells. Walls lie only on grid lines, so add a line wherever a wall starts or
+  stops. Spaces may not overlap, every cell inside the building belongs to a room, and every grid line should be the
+  edge of some space.
+- A name starts with a capital (MainBedroom, Bed-2) and is unique; "label":"Main bedroom" is drawn instead.
+- An L-shaped room is rectangles joined with "merge" (section merge). A terrace is open ground outside the walls.
+- A partition is a wall inside a room that does not divide it, "depth" long out from its wall or "width" along it.
+
+WALLS AND OFFSETS
+- Inner walls are 100mm, centred on their grid line. Outer walls are 400mm: 50mm inside the grid line, the
+  rest outside. So a room is 100mm smaller inside than its grid span each way: "x":[0,1] on lines 0 and 4m is 3.9m
+  inside. plandl check prints each room's inner size.
+- "wall":"top" ("bottom", "left", "right") is a side of the space the object is in; elsewhere it is Kitchen.top.
+  "offset" runs along its inner face from the end with the lower x or y: 0 is the inside corner. Pieces on two walls
+  that meet share the corner, so they overlap unless one starts past the other's depth.
+
+DOORS, OPENINGS AND WINDOWS
+- "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800}, in the plan, goes in the wall the two share
+  and swings into the second, so list the hall first. "at":"start" (the default, 100mm from the low end of the
+  shared wall), "center" or "end" places it. An opening is a doorway with no door.
+- "outside" is the exterior: {"between":["outside","Hall"],"side":"bottom"...} is an entrance. "side" picks the
+  second space's wall when the two share more than one. Every room needs a door or opening, the plan an entrance.
+- A door's "width" is the opening in the wall: its leaf is "width" - 100mm and sweeps a quarter circle that wide,
+  which furniture must keep out of. Entrances are 900-1000mm, room doors 800-900mm. "leaves":2 is a double door;
+  "type":"sliding" slides along the wall, "pocket" into it.
+- "window":{"wall":"top","offset":1500,"width":2000} in a room goes in an outer wall (to "outside" or a terrace),
+  never between rooms. It is fixed glass: what opens is a door. "glass":true makes a door glass, which serves as a
+  window in an outer wall. A door inside a window is set into it. "tall":true takes a window down to the floor,
+  "ceiling" to the ceiling too.
+
+FURNITURE
+- In its room, "width" runs along the wall from "offset", "depth" out into the room, and "padding" is a gap from the
+  wall. "rotate":45 then turns a loose piece clockwise about its middle. It must fit on its wall and in its room.
+- Standard depths in mm, used without "depth": bed 2000, cot 700, desk 600, cabinet 600, wall_cabinet 350, sink 600, fridge 600, oven 600, cooktop 600, hood 500, mirror 25, sofa 900, armchair 850, tv_stand 450, table 900, island 900, toilet 700, bidet 570, shower 900, bathtub 800, wardrobe 700, hooks 100, shoe_bench 350, washer 600, dishwasher 600, lounger 1900, bench 600, heater 450.
+- Each piece keeps a clearance, floor in front of it that nothing else stands on and no wall cuts;
+  clearances may overlap. Depths in mm: bed 600, cot 600, desk 900, cabinet 1000, wall_cabinet 0, sink 1000, fridge 1000, oven 1000, cooktop 1000, hood 0, mirror 0, sofa 600, armchair 600, tv_stand 1200, table 1100, island 1000, toilet 600, bidet 600, shower 700, bathtub 700, wardrobe 700, hooks 700, shoe_bench 600, washer 900, dishwasher 1000, lounger 600, bench 600, heater 500.
+  Doors and openings keep a landing 800mm deep on each side. A window keeps 600mm in front free of tall
+  furniture (wardrobe, fridge, hooks); low furniture may stand there.
+  A double bed keeps it at the foot and both sides, a single bed or cot on one side, a table all round.
+- "nightstands":"both" adds a 450mm nightstand each side of a bed's headboard, beyond "width"; "foot_bench":true a bench
+  across its foot. A table seats chairs front and back. A vanity desk is a dressing table; a bathroom vanity is a sink.
+
+ROOM TYPES
+"type" is optional. plandl check holds a typed room to its type's rules; an untyped room gets only geometric checks.
+  living       needs a window in an outer wall; at least 10sqm and 2.8m wide
+  kitchen      needs a window in an outer wall; needs sink and (oven or cooktop) and fridge; at least 4sqm and 1.5m wide
+  dining       needs a window in an outer wall; at least 5sqm and 2m wide
+  bedroom      needs a window in an outer wall; needs (bed or cot); at least 7.5sqm and 2.15m wide; with a bed 1300mm+ wide or two beds, best 11.5sqm and 2.55m wide (one 2.75m wide in a home with a kitchen)
+  bathroom     needs sink and (shower or bathtub); at least 2.5sqm and 1.2m wide; best 1.4m wide
+  wc           needs toilet; at least 0.9sqm and 0.8m wide
+  circulation  at least 0.9m wide; counts toward the circulation share (warning above 20%)
+  storage      no extra rules
+  utility      at least 1.5sqm and 1m wide
+  office       needs a window in an outer wall; at least 4sqm and 1.8m wide
+  sauna        needs bench and heater; at least 1.8sqm and 1.2m wide; no window; its doors open outward; a shower in a space next to it
+A typed room should not be entered only through a bathroom, WC, kitchen or
+bedroom, nor a bathroom or WC off a kitchen. A toilet, bidet, shower or bathtub goes in a bathroom or WC, a bed or
+cot in a bedroom.
+
+EXAMPLE (passes plandl check --strict)
+{
+  "version":"1.0",
+  "plan:House":{
+    "grid":{"lines_x":[4100,5400,7200],"lines_y":[3000,6000]},
+    "room:Bedroom":{
+      "type":"bedroom",
+      "x":[0,1],
+      "y":[0,1],
+      "window":{"wall":"bottom","offset":2300,"width":1000},
+      "bed":{"wall":"left","offset":650,"width":1600,"nightstands":"both"},
+      "wardrobe":{"wall":"right","offset":0,"width":1600}
+    },
+    "room:Hall":{"type":"circulation","x":[1,2],"y":[0,1]},
+    "room:Bath":{
+      "type":"bathroom",
+      "x":[2,3],
+      "y":[0,1],
+      "shower":{"wall":"top","offset":0,"width":900},
+      "sink":{"wall":"right","offset":1200,"width":600},
+      "toilet":{"wall":"right","offset":300,"width":500}
+    },
+    "room:Living":{
+      "type":"living",
+      "x":[0,2],
+      "y":[1,2],
+      "window":{"wall":"top","offset":1500,"width":2000},
+      "sofa":{"wall":"left","offset":200,"padding":100,"width":2200},
+      "tv_stand":{"wall":"right","offset":1400,"width":1400}
+    },
+    "room:Kitchen":{
+      "type":"kitchen",
+      "x":[2,3],
+      "y":[1,2],
+      "window":{"wall":"right","offset":1000,"width":1000},
+      "sink":{"wall":"top","offset":0,"width":800},
+      "oven":{"wall":"top","offset":800,"width":600},
+      "fridge":{"wall":"right","offset":0,"width":600}
+    },
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"at":"center"},
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"at":"end"},
+    "door:Hall-Bath":{"between":["Hall","Bath"],"width":800},
+    "opening:Hall-Living":{"between":["Hall","Living"],"width":1000,"at":"center"},
+    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":1200,"at":"start"}
+  }
+}
+
+WORKFLOW
+1. List the rooms the brief needs, with a type and a target area for each.
+2. Write {"version":"1.0","plan:House":{...}} and its "grid": choose grid lines so each room is a rectangle
+   of cells; add lines where room sizes differ.
+3. Connect the rooms with doors "between" them, starting with an entrance from "outside" into a hall or living room.
+4. Add windows on outer walls, then furniture away from door swings and out of each other's clearances.
+5. Run plandl check and fix every warning. Run plandl infer to read areas and access in the plan.
+6. Run plandl png and look at the image: proportions, door swings, furniture. Edit and check again.
+To change a plan, write only a patch: the part that changes (section changes).
+For a house with several storeys, plan the ground storey first, place the stair where it is free on both storeys,
+then write the upper storey over the rooms below, starting with a landing at the head of the stair.
+Every diagnostic gives its line, column and JSON Pointer and says what to change, with numbers. Fix errors first.
+
+COMMANDS (npx -y plandl <command>; all of them: plandl spec commands)
+plandl check <file> [--strict]   errors and warnings, each with its line and fix, and a room table
+plandl infer <file> --write   writes the computed sizes, areas and access into "inferred"
+plandl png <file>   draws the plan to <file>.png (plandl compile <file> writes SVG)
+plandl spec [<section>] [--main | --all]   this core, one section, the main specification, or everything
+
+SECTIONS
+Load a section with plandl spec <section>, from plandl.org/spec/<section>.txt, or on the plandl.com MCP server with
+get_plandl_spec and its section.
+- syntax (5.7 KB): keys, nesting, values, every object and its parameters (in the core)
+- grid (3.1 KB): the grid's lines and indices, gridlines, spaces as cells, names and labels
+- walls (6.6 KB): wall thicknesses, bearing lines, columns, partitions, a terrace's ground, "offset"
+- doors-windows (7.5 KB): doors of each type, openings, glass doors, windows, curtains
+- furniture (16.1 KB): each kind's parameters: beds, sofas, tables, islands, showers, kitchens
+- room-types (3.7 KB): "type" and each type's rules: windows, fixtures, least sizes, access
+- defaults (4.3 KB): default walls; each furniture kind's standard depth and typical widths
+- clearances (8.6 KB): the floor each piece, door and window keeps free, and how it is counted
+- merge (0.8 KB): L-shaped and other compound rooms built from rectangles
+- diagonal-walls (1.5 KB): rooms cut on the diagonal, and what goes on a diagonal wall
+- storeys-stairs (part add-on, 10.7 KB): storeys, stairs, voids; as an add-on, basements
+- roofs (add-on, 14.8 KB): roof types, pitch, gables; a terrace's roof, outside steps, railings, walls
+- carports-garages-saunas-pools (part add-on, 5.2 KB): saunas; as an add-on, garages and cars (carports and pools: sites)
+- fireplaces-chimneys (add-on, 6.0 KB): fireplaces, stoves, chimneys and vent channels
+- indoor-plants (add-on, 3.2 KB): potted plants, planters, flowers on a table
+- gardens (add-on, 13.3 KB): a plot's fence, gates, paths, plants, furniture; a planted courtyard
+- sites (add-on, 7.6 KB): buildings on a plot, each built to a plan; carports, pools
+- options (add-on, 5.3 KB): alternatives a reader picks
+- workflow (1.1 KB): the steps from a brief to a checked plan (in the core)
+- changes (1.9 KB): a JSON Merge Patch of what changes
+- commands (3.6 KB): every command and option, and how a diagnostic reads
+- inference (1.6 KB): what plandl infer writes in "inferred", and how areas are counted
+- checks (12.9 KB): every error, warning and advice by its code, but the add-ons'
+- sources (5.8 KB): the standards behind the sizes and rules

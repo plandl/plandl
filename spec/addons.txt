@@ -1,0 +1,576 @@
+PlanDL 1.0 add-ons
+
+These are PlanDL's add-ons: what the language has beyond its main specification (plandl spec --main, or
+plandl.org/spec.txt and plandl.org/guide.txt), which an ordinary home does without. Each chapter is complete on top of
+the main specification: its objects, what they mean, its sizes, clearances and warnings. Every compiler reads them, and
+a plan needs nothing to turn them on.
+
+ADD-ON: BASEMENTS
+"storey:<name>":{"level":-1 or lower, and a storey's parameters and parts}
+- A storey with a "level" below 0 is a basement: -1 is just under the ground storey, -2 under that. The ground storey,
+  "level":0, is always there, and no level between is left out (STOREY_LEVEL). Its floor is at elevation 0
+  and a basement's below it: plandl infer writes its "elevation":-2700. The ground is 250mm below the ground
+  storey's floor, under its slab, so the ceiling of a basement just under it is at the ground.
+    "storey:Basement":{
+      "level":-1,"height":2700,
+      "room:Utility":{"type":"utility","x":[0,1],"y":[0,1]},
+      "stair:Stair":{"x":[1,2],"y":[0,1],"up":"top"},
+      "opening:Utility-Stair":{"between":["Utility","Stair"],"width":900}
+    },
+    "storey:Ground":{"level":0,"height":3000}
+- A basement is reached by a stair written in it, rising to the storey above like any stair, with an opening at its
+  foot and its head (STOREY_NOT_REACHED otherwise). It has no terrace and no door or opening to "outside" but the
+  garage door of a garage, which has a ramp (BASEMENT_OUTDOORS; see GARAGES AND CARS). It may be smaller than the storey
+  above or reach past it, out under the open ground: a shelter under a small stair cabin. The ground storey stands on the
+  ground, so it needs nothing under its rooms; its land, terraces and entrances are a first storey's.
+- Only the storey just below the ground storey has windows; one on a storey deeper down is BASEMENT_WINDOW_TOO_DEEP.
+  A window in an outer wall there gets a window well: a pit in the ground outside it, open to the sky, 1m out from
+  the wall's outer face and 200mm past each end of the window, with retaining walls round it. Its floor is at the
+  sill, which is 1100mm up in a basement (a tall window's is the floor), so a basement 2.7m high has wells
+  2.7 - 0.25 - 1.1 = 1.35m deep. Deeper than 2m is WINDOW_WELL_TOO_DEEP: make the basement lower.
+- A well must be out in the open: under a room or stair of the storey above it is BASEMENT_WINDOW_UNDER_HOUSE, and
+  where it runs into a terrace of the ground storey or another well it is WINDOW_WELL_BLOCKED. Both say where the well
+  lies; move the window along its wall or to another.
+- A living, kitchen, dining, bedroom or office room in a basement still needs a window (NO_WINDOW); a bedroom's, with
+  its well, is also the way out in a fire. On a deeper basement, which gets no daylight, it needs a vent in one of its
+  walls instead, its own or one rising past from a storey below. A vent in the wall between two rooms serves both:
+    "vent":{"wall":"right","offset":1200,"width":300}
+- A vent or chimney written in a basement rises through each storey over it and out of the roof. Where only the ground
+  is over it, it comes out of the ground: a vent's stack stands 500mm above the ground storey's floor.
+- Drawings show each well as an outline outside its wall on the basement's plan. In 3D the ground covers the basement
+  and its walls, level with the ground storey's floor where the basement reaches past the house, each well is a hole in
+  it with its retaining walls, and the sun reaches the basement only through its windows.
+- Errors: a plan of basements only, a terrace or a way "outside" in a
+  basement, a window deeper than the storey under the ground storey, and a window whose well would be under the house.
+- Warnings it adds, or adds to:
+  NO_WINDOW               in a basement too, where a window gets a well; on a storey deeper down, which no well reaches, it has no vent either
+  WINDOW_WELL_TOO_DEEP    a basement window's well is deeper than 2m from the ground to its sill (a tall window's, to the floor)
+  WINDOW_WELL_BLOCKED     a basement window's well runs into a terrace of the ground storey or another well
+  STOREY_NOT_REACHED      a basement is reached only by a stair written in it, rising to the storey above
+- Sources:
+  Basements: a basement window lights its room through a window well, a pit dug out of the ground in front of it with retaining walls round it. Its floor is at the sill, 1.1m up, so the whole glass sees the sky; it is 1m out from the wall and 200mm wider than the window on each side. The IRC asks an escape window in a basement bedroom to have its sill at most 44in (1118mm) up and a well at least 36in (914mm) out and 9 sq ft (0.84m²) in area, with a ladder when it is over 44in deep (R310.2); Germany's DIN 4095 and makers' light wells (Lichtschächte) are 400-1000mm deep out from the wall and up to about 1.5-2m deep. Only the storey just below the ground floor can have windows: a storey under it is too deep for a well to reach.
+
+ADD-ON: ROOFS
+"roof:<n>":{"type"?:"hip|gable|shed|flat","pitch"?:degrees,"overhang"?:length,"down"?:side,"gables"?:[Name.side,...],"covers"?:[terrace,...]}
+- Every part of a storey with nothing above it has a roof: its rooms, stairs and voids, less what the storey above
+  stands on. Its edges are eaves where open air is outside; where a room or terrace of the storey above is, the roof
+  stops at it and leans against that storey's wall, made flatter if need be to stay below the sills of its windows.
+- A roof object describes that roof. Write it in its storey (in the plan when it has no storeys), at most one to a
+  storey (DUPLICATE_ROOF). A storey without one has a hip roof at 35 degrees with eaves 400mm out.
+- "type":"hip" (the default) slopes up from every eave. "gable" ends some eaves in an upright gable: those "gables"
+  names, or without "gables" the short ends of each wing, never two side by side. "shed" is one slope falling towards
+  "down" (default "bottom"), its other sides gables. "flat" is flat behind a parapet, with no eaves.
+- "pitch" is the slope in degrees, a number from 5 to 60 (ROOF_PITCH_RANGE); default 35, or 10 for "shed".
+  "overhang" is how far the eaves stand out past the outer walls, 0 to 1m (ROOF_OVERHANG_RANGE).
+- "gables":["Living.left","Bed2.right"] names the walls whose eaves end in a gable, with "type" "gable" or "hip" (a hip
+  roof with gable ends). Each must lie along an eave, an outer wall with open air above it (ROOF_GABLE_NOT_EAVE, which
+  lists the walls that do), and no two may meet at a corner (ROOF_GABLES_ADJACENT). A wall stands for the whole
+  straight edge of the roof it lies along. Each is on the roof's storey.
+- "covers":["Terrace"] carries this roof on over terraces beside the house: see COVERED TERRACES.
+- "flat" takes no "pitch", "overhang", "down" or "gables"; "shed" takes no "gables"; "hip" and "gable" take no "down".
+- Errors: two roofs on one storey, a "pitch" or "overhang" out of range, parameters that do not fit the type, a wall in
+  "gables" that is unknown, on another storey or not along an eave, and two gables meeting at a corner.
+- The roof is drawn in 3D only. plandl orient turns "down" and the sides in "gables" with the plan.
+- Each kind of roof, one of these to a storey: hipped at 35 degrees, the same as no roof object; gables at the short
+  ends of each wing; one slope falling towards the top; flat, behind a parapet:
+    "roof":{}
+    "roof":{"type":"gable"}
+    "roof":{"type":"shed","pitch":12,"down":"top"}
+    "roof":{"type":"flat"}
+  and gables named wall by wall:
+    "roof":{"type":"gable","pitch":40,"gables":["Bedroom.left","Kitchen.right"]}
+- Warnings it adds, or adds to:
+  ROOF_NOTHING_TO_COVER   a roof is on a storey with nothing open to the sky
+
+ADD-ON: COVERED TERRACES
+"roof:<n>":{"covers":[terrace,...], and the storey's roof parameters: "type", "pitch", "overhang", "down", "gables"}
+"roof:<n>":{"over":terrace,"type"?:"shed|flat|hip|gable","pitch"?:degrees,"overhang"?:length,"down"?:side}
+- A terrace is covered in one of two ways: by the house's own roof, carried on over it ("covers"), or by a roof of
+  its own, lower and leaning on the house or standing free ("over"). Use "covers" for a terrace in a notch of the
+  house, between two wings or under the main roof along a side; use "over" for a veranda or porch built on, or a
+  pavilion.
+- "covers" is a parameter of the storey's roof: one roof over its rooms and the terraces it lists. "type", "pitch",
+  "overhang", "down" and "gables" are that whole roof's, and "gables" may name a terrace's open side, such as
+  "Terrace.bottom". The hip roof of the house, over the terrace as well, or a gable roof over two:
+    "roof":{"covers":["Terrace"]}
+    "roof":{"type":"gable","pitch":30,"covers":["Terrace","Porch"]}
+  Each is a terrace on the roof's storey (UNKNOWN_ROOF_TERRACE, WRONG_STOREY), without a roof "over" it
+  (DUPLICATE_ROOF), and beside a room this roof covers, or beside another terrace in "covers" that is
+  (ROOF_TERRACE_APART). Where the storey above stands over part of it, the roof covers the rest; all of it is
+  ROOF_NOTHING_TO_COVER.
+- Both leave the terrace outdoor ground, not part of the net area, and cover every terrace merged with the one named.
+- A roof with "over":"Terrace" is not the storey's roof but a roof on posts over a terrace: a veranda, a covered
+  patio, a porch. "over" names a terrace on the roof's own storey (UNKNOWN_ROOF_TERRACE, WRONG_STOREY); it covers the
+  terrace once (DUPLICATE_ROOF). A lean-to against the house, falling away from it, and a free-standing hipped roof:
+    "terrace:Veranda":{"x":[1,3],"y":[2,3]},
+    "roof:2":{"over":"Veranda"},
+    "terrace:Pavilion":{"x":[3,4],"y":[0,1]},
+    "roof:3":{"over":"Pavilion","type":"hip","pitch":30}
+- "type":"shed" (the default) is a lean-to, one slope at 10 degrees falling towards "down". Without "down" it falls
+  away from the house: to the side opposite the one where most of the terrace meets the house wall, "bottom" if it
+  meets none. A "down" whose side is all house wall is ROOF_DOWN_TO_WALL. "flat" is flat, with no parapet. "hip" and
+  "gable" (gables at the short ends) are at 35 degrees. "pitch" and "overhang" as for the storey's roof; "overhang" is
+  how far the roof reaches past the terrace's ground, 300mm by default, or 0 where the terrace meets another
+  covered terrace or a carport. "flat" takes no "pitch", "overhang" or "down"; "hip" and "gable" no "down"; none
+  takes "gables".
+- Either roof covers the terrace's ground (see WALLS) and stands on 120mm posts along its open edges, as a carport's: one at
+  each end of an open edge, except where a wall of the house meets it and carries the roof, and more between them so no
+  span is over 4.5m. Your own columns replace them: an open edge with a column on its grid line rests on its
+  columns, however far apart, and gets a post only at an end with neither a column nor a wall. A solid "partition"
+  along the edge or ending at it carries the roof too (OUTSIDE STEPS, RAILINGS AND WALLS). A corner of the
+  pavilion on a column, and no post:
+    "bearing":{"y":[0]},
+    "column":{"x":4,"y":0}
+  Drawings shade the covered ground, dash its open edges (or with a roof "over" it that overhangs, the roof's edge, out
+  past the ground) and show the posts. A post is as solid as a wall for furniture, doors and their clearances: one in
+  a door's landing or a furniture clearance is CLEARANCE_BLOCKED, which gives the "offset" that moves the door or the
+  furniture so the post stands beside it.
+- A roof "over" a terrace whose cells the storey above covers is ROOF_NOTHING_TO_COVER: that storey's floor is its
+  roof.
+- Errors: a roof "over" or "covers" that names no terrace on its storey, two roofs over one terrace, a terrace in
+  "covers" apart from the rooms that roof covers, "covers" with "over", and a lean-to falling towards the house wall.
+- A carport has a flat roof without a roof object; a roof "over" it gives it another. plandl orient turns "down".
+- Warnings it adds, or adds to:
+  FURNITURE_OVERLAP       a piece stands on a post of a covered terrace's roof
+  CLEARANCE_BLOCKED       a post of a covered terrace's roof stands in the clear floor a piece, a door or an opening needs
+  ROOF_NOTHING_TO_COVER   a roof is "over" a terrace, or "covers" names one, and the storey above covers all of it
+- Sources:
+  Covered terraces: a roof "over" a terrace covers it with a roof on posts: without a "type" a lean-to, one shed slope at 10° falling away from the house wall it is fixed to (metal and polycarbonate veranda sheets ask at least 5°, interlocking tiles about 15°). Its eaves stand 300mm out past the terrace's ground, so rain drips clear of the posts; less than the house's 400mm, because low eaves come lower the further out they reach. A flat one ends over its posts, as a carport's. Posts are 120mm square, at the ends of each open edge and no more than 4.5m apart (a timber veranda beam spans about 3-4.5m); an edge with a column on it rests on its columns instead. In the 3D view its eaves are 2.4m up, the height of a carport's roof and of a usual patio cover (8ft); a lean-to keeps 50mm under the house's eaves, or 150mm under the sills of the windows above, by bringing its eaves down to 2.1m, the height of a door, and then by flattening.
+
+ADD-ON: OUTSIDE STEPS, RAILINGS AND WALLS
+"steps:<n>":{"wall":side,"offset"?:length,"width"?:length,"treads"?:1-20}   in a terrace
+"railing:<n>":{"wall"?:side,"offset"?:length,"width"?:length,"type"?:"open|solid|glass|slats"}   in a terrace
+"partition:<n>":{"wall":side,"offset":length,"padding"?:length,"width"|"depth":length,"type"?:"glass|slats","height"?:length}   in a terrace
+"steps":treads|true   on a door or opening to "outside"
+- What stands along the edge of a terrace, porch or balcony: "steps" down to the ground and "railing", each on one side
+  of it: "wall":"bottom", "top", "left" or "right". They take that whole side, or "width" of it from "offset", which
+  counts along the terrace's edge from its left or bottom end; write both or neither. A plan without them has none. A
+  porch with steps along its front and a railing on the sides that are left, and a terrace with steps in the middle of
+  a parapet, a slatted screen and glass:
+    "terrace:Porch":{"x":[1,2],"y":[0,1],"steps":{"wall":"bottom"},"railing":{}}
+    "terrace:Deck":{"x":[0,1],"y":[0,1],
+      "steps":{"wall":"bottom","offset":2600,"width":2500},
+      "railing:1":{"wall":"left","type":"slats"},
+      "railing:2":{"wall":"bottom","type":"solid"},
+      "railing:3":{"wall":"right","type":"glass"}}
+- "type":"open" is bars (the default), "solid" a parapet, "glass" panes and "slats" a slatted screen for privacy. Each is
+  1m high, slats 1.8m. It stands just inside the edge, 40mm thick (solid 100mm, slats 50mm), so the terrace
+  keeps its area and furniture its offsets; give furniture against a solid one a "padding" of 100 (FURNITURE_IN_RAILING).
+- A railing without "wall" takes every stretch open to the outside that no other railing has. A side against the house,
+  another terrace or a carport gets one only when "wall" names it. Every railing leaves out the steps, the doors and
+  openings in its edge, and the posts and columns, so a side with steps in it needs no sums.
+- Steps lie outside the edge, 300mm a tread, 2 treads unless "treads" says, and count in no area. They go down to the
+  ground, so only a terrace of the ground storey has them (STEPS_NO_GROUND), on a side open to the outside
+  (STEPS_NOT_OUTSIDE). Steps with as many treads on two sides that meet go on round the corner. A post of the
+  terrace's roof that would stand in their way moves to their end.
+- An outside door with no terrace before it has steps of its own, written as the number of treads. They
+  are 200mm wider than the door on each side where there is room, and begin with a landing as deep as the leaf when it
+  opens outward. A door to a terrace takes none: write them on the terrace.
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"steps":2}
+- Keep the ground they lie on free of the house, other terraces, window wells and ramps (STEPS_BLOCKED).
+- A balcony takes a railing too; without one, 3D still puts a guard along its open edges.
+    "terrace:Balcony":{"x":[0,1],"y":[0,1],"railing":{"type":"solid"}}
+- Nobody walks through a railing: a ground terrace with one along every open side, and no steps or gap in it, is closed
+  like a courtyard, and a door to it is no way in (NO_ENTRANCE).
+- A wall outside is a "partition" in its terrace, placed as one in a room is (PARTITIONS), from the edge of the
+  terrace's ground: "width" long along an open edge, the closed side of a porch, or "depth" long out from the house or
+  from an edge; with "padding" it stands free. Against the house it takes "depth", or a "padding".
+    "terrace:Porch":{"x":[0,2],"y":[0,1],
+      "partition:1":{"wall":"left","offset":0,"width":2500},
+      "partition:2":{"wall":"top","offset":4200,"depth":1500},
+      "partition:3":{"wall":"right","offset":0,"width":2500,"type":"slats"}}
+  A solid one is 200mm thick, or the "inner_thickness" where that is more; "glass" and "slats" are as in a room. Without
+  "height" it reaches the roof or the storey over it, and is 2m high where the terrace is open to the sky. For what stands
+  1m high along an edge write a "railing".
+- A solid one without "height" carries the terrace's roof where it stands along an open edge or ends at one: no post
+  stands there, and the spans between posts begin at its ends. One of glass or slats, or with a "height", carries
+  nothing and stands between the posts. None carries a storey or a balcony: write a "column" for that, which may stand
+  in the wall.
+- A railing leaves out a wall at least 1m high, and steps along a whole side leave out one along that edge; steps with an
+  "offset" and "width" that go down where one stands are STEPS_BLOCKED. A ground terrace closed all round by walls and
+  railings is closed like a courtyard. A wall keeps out of the clear floor of doors and furniture as in a room, and
+  600mm clear of a window outside it unless it is at most 1200mm high and the window not "tall" (CLEARANCE_BLOCKED). It
+  may run right across a terrace, and along the edge between two.
+- On a plot, the path to a building ends at the foot of the steps of its front door, or of that door's terrace. The
+  steps stay inside the fence and clear of the other buildings, trees and garden furniture.
+- In 3D a house alone stands 250mm above its land, so 2 treads make 3 rises of 83mm. On a plot, a building with outside
+  steps is raised as much above the lawn; the others are level with it.
+- Warnings it adds, or adds to:
+  NO_ENTRANCE             nor does one onto a terrace with a railing along every open side and no steps or gap in it
+  CLEARANCE_BLOCKED       a wall on a terrace, higher than 1200mm or before a "tall":true window, stands within 600mm in front of a window, outside it
+  STEPS_BLOCKED           outside steps run into the house, a terrace, a window well, a garage's ramp or other steps, or a wall stands along the edge they go down from
+  FURNITURE_IN_RAILING    a piece stands in a "solid" railing, which stands just inside the edge of its terrace
+- Sources:
+  Walls on a terrace: a garden wall half a brick (100mm) thick may stand only 525mm high without piers in the mildest wind zone, one a brick (215mm) thick 1450mm (UK government, Your garden walls: better to be safe); a wall or fence up to 2m high needs no planning permission in England, away from a road (GPDO 2015, Schedule 2, Part 2, Class A).
+
+ADD-ON: FIREPLACES, CHIMNEYS AND VENT CHANNELS
+"fireplace:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length,"corner"?:"start|end" | "type"?:"freestanding","clearance"?:length}
+"chimney:<n>":{"wall":side,"offset":length,"width":length,"depth"?:length}
+"vent:<n>":{"wall":side,"offset":length,"width":length,"depth"?:length}
+- A fireplace is furniture, in its room: "width" along its wall from "offset", "depth" out into the room. It stands
+  against its wall, its fire in the middle of its front. "corner":"start" or "end" stands it in the corner at that end
+  of its wall, its front cut across the corner ("depth" defaults to "width"). "type":"freestanding" is a metal stove on
+  legs, 300mm off its wall unless "padding" says, its flue pipe rising from its top and running back into the wall. In
+  the 3D view a click lights its fire. In Living, a fireplace, a corner one and a stove:
+    "fireplace:1":{"wall":"top","offset":1600,"width":1200}
+    "fireplace:2":{"wall":"left","offset":0,"width":900,"corner":"start"}
+    "fireplace:3":{"wall":"right","offset":2000,"width":600,"depth":450,"type":"freestanding"}
+- It keeps 900mm free in front ("clearance" to change it): the hearth, fireproof floor 500mm deep and 150mm past each
+  side, drawn in front of it, and room beyond so nothing that burns stands near the fire.
+- A chimney and a vent are shafts in a wall: a chimney for a fireplace's smoke, a vent channel to draw stale air out of
+  a kitchen, bathroom or WC. Each stands in its room's wall, "width" along it from "offset" as furniture does, through
+  the whole wall and "depth" out from its inner face into the room, a chimney breast. Without "depth" it stands out as
+  far as it needs to be 400mm deep with its wall (a chimney, round a 200mm flue) or 250mm (a vent, round a 150mm flue):
+  300mm out of a 100mm inner wall, not at all out of a 400mm outer wall. "width" is at least that size too. In
+  Living, then in Kitchen:
+    "chimney":{"wall":"top","offset":2000,"width":500}
+    "vent":{"wall":"top","offset":0,"width":300}
+- A shaft written in a storey rises from its floor through every storey above that stands over it, and out of the
+  roof over the last, or out of the ground over a basement with nothing above it there. It is drawn on each of those storeys, a hatched block with its flue, and nothing there may use
+  its place: furniture on it is FURNITURE_OVERLAP, a door, opening or window in it SHAFT_IN_OPENING, a stair through it
+  SHAFT_IN_STAIR, and in a clearance it is CLEARANCE_BLOCKED; each gives the "offset" that clears it. Rooms above see
+  it in their walls, so write it once, on the lowest storey it starts from.
+- A fireplace's flue joins the chimney behind it, on its storey or rising from one below: behind the middle of a
+  fireplace or a stove, behind the corner of a corner fireplace. One indoors without one is FIREPLACE_NO_CHIMNEY. A
+  fireplace may stand into its chimney's breast. Each storey's fireplace may use the same chimney.
+- Above the roof a chimney's stack rises 900mm above where it leaves the roof and 600mm above any roof within 3m of it,
+  whichever is higher; a vent's 500mm. A chimney low on a slope, or beside the wall of a higher storey, needs a tall
+  stack: over 4.5 times its least width is CHIMNEY_STACK_TALL, which says how high it must go. Put a chimney near
+  the ridge, or make it wider.
+- Standard depths (used when "depth" is not written) and typical widths:
+  fireplace    depth  500mm  width 900-1500mm against a wall, 400-600mm deep with its surround; "corner":"start"|end 800-1100mm along each wall, as deep as it is wide; "type":"freestanding" a metal stove 450-700mm wide, 400-550mm deep, standing 300-500mm off its wall ("padding")
+- Standard clearances:
+  fireplace     900mm  in front: the hearth, 500mm of fireproof floor before the fire, and room beyond it so nothing that burns stands within about 900mm of the flames (a stove's manual asks 36in, 914mm, to anything combustible in front); a corner fireplace keeps it in front of the middle of its front
+- Warnings it adds, or adds to:
+  FURNITURE_OVERLAP       a piece stands on a chimney or vent channel, on its own storey or one it rises through; a fireplace may stand into a chimney
+  CLEARANCE_BLOCKED       a chimney or vent channel, on its own storey or one it rises through, stands in the clear floor a piece, a door or an opening needs
+  FIREPLACE_NO_CHIMNEY    (advice) a fireplace indoors has no chimney behind it for its flue to join, on its storey or rising from one below
+  SHAFT_IN_OPENING        a door, an opening or a window cuts a chimney or vent channel, on its own storey or one it rises through, or a leaf swings into one
+  SHAFT_IN_STAIR          a chimney or vent channel rises through a stair
+  CHIMNEY_STACK_TALL      (advice) a chimney leaves the roof so low beside a higher roof that its stack must stand more than 4.5 times its least width above the roof
+- Sources:
+  Fireplaces and chimneys: a fireplace keeps a hearth of fireproof floor 500mm deep in front of its fire and 150mm past each side (Approved Document J, 2.25; IRC R1001.10 asks 16in, 406mm, in front and 8in, 203mm, at the sides), and anything that burns about 900mm from the fire (stove manuals ask 36in, 914mm, in front). A flue for an open fire is at least 200mm across (J, 2.18), in at least 100mm of masonry (J, 2.20), so a chimney is at least 400mm each way; a vent channel 150mm, so 250mm. A chimney's top is at least 900mm above where it leaves the roof and 600mm above any part of the building within 3m (NFPA 211 and IRC R1003.9, the 3-2-10 rule: 3ft, 2ft, 10ft), and stands no more than 4.5 times its least width above the roof without stays (Approved Document A, 2C29: 4.5W). A vent stack rises 500mm above the roof (SP 60.13330, 6.6.16, for a shaft beside the ridge).
+
+ADD-ON: GARAGES AND CARS
+"room:<name>":{... "type":"garage"}
+"door:<name>":{... "type":"sectional|roller|tilt"}   (a garage door: no "leaves", "hinge", "slide", "opening" or "glass")
+"car:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length,"clearance"?:length}
+- A room with "type":"garage" is a garage: a room with walls, built into the house, where a car parks, entered by a
+  garage door. It needs at least 3.2 x 6m inside for one car (ROOM_TOO_SMALL) and a garage door to the outside
+  (GARAGE_NO_DOOR). A carport is no part of a plan: it stands on the plot (see BUILDINGS, CARPORTS AND POOLS).
+- A door with "type" "sectional", "roller" or "tilt" is a garage door. It opens overhead, so it has no "hinge",
+  "opening" or swing: drawings show the shut door on the inside face and, dashed, where it lies open. A car may stand
+  in its landing. It is at least 2400mm wide for one car, 4800mm for two (GARAGE_DOOR_TOO_NARROW), and joins a
+  garage to the outside or a terrace (GARAGE_DOOR_MISPLACED).
+    "door:outside-Garage":{"between":["outside","Garage"],"side":"bottom","width":2500,"at":"center","type":"sectional"}
+- A garage may be on the basement just below the ground storey, at least 2.35m high. Its garage door to "outside" comes
+  with a ramp, which is not written: straight out from the door, open to the sky, 5 times the storey's height and
+  3m long (16.5m at 2.7m), and with its walls 1000mm wider than the door, at least 3.4m. It must run clear of the house,
+  its terraces, window wells and front door (BASEMENT_RAMP), and stay on the plot (BUILDING_OUTSIDE_PLOT). There a path
+  3m wide or more to the house is the drive, and ends at the ramp's top; a narrower one leads to the front door.
+- A car is a car seen from above, parked nose to its wall in a garage (anywhere else is MISPLACED_FIXTURE): "width" is
+  its width without mirrors (2000mm), "depth" its length. It drives in from the side away from the wall. Give it
+  "padding" for the walk across its nose. In Garage:
+    "car":{"wall":"top","offset":750,"padding":700,"width":2000}
+- A car keeps 700mm across its nose and 700mm beside its doors: along each long side from 27% to 73% of
+  its length back from the nose. These strips do not meet round its corners.
+- The room type's rules:
+  garage       at least 19.2sqm and 3.2m wide and 6m long; a garage door ("type":"sectional", "roller" or "tilt") to the outside, at least 2400mm wide
+- Standard depths (used when "depth" is not written) and typical widths:
+  car          depth 5000mm  width 2000mm across a large SUV, 1800mm a family car, 1700mm a small one, mirrors not counted; it parks nose to its wall, so "depth" is its length: 5000mm, a large SUV, without it; 4700mm family, 4200mm small
+- Standard clearances:
+  car           700mm  beside both long sides where the doors open, to get in and out, and across its nose, between it and its wall, to walk round it; nothing behind its tail, where it drives in
+- Warnings it adds, or adds to:
+  MISPLACED_FIXTURE       a car stands anywhere but in a garage
+  GARAGE_NO_DOOR          a garage has no garage door (a door with "type" "sectional", "roller" or "tilt") to the outside
+  GARAGE_DOOR_TOO_NARROW  a garage door is narrower than 2400mm, the least for one car
+  GARAGE_DOOR_MISPLACED   a garage door does not lead from a garage to the outside or a terrace
+- Sources:
+  Garages: one car in a garage needs 3.2 x 6.0m inside: 1.8m for a family car, 700mm beside each side to open its doors, and room to walk round it; a 2m wide SUV needs 3.4m (the UK's Manual for Streets, DfT 2007, asks at least 3.0 x 6.0m). Garage doors are 2.4m wide for one car and 4.8m for two, 2.1m high (the usual sizes in Australia and New Zealand; US doors are 8-9ft, 2.44-2.74m, and 16ft, 4.88m); a single door under 2.4m leaves too little room past the mirrors.
+  Garage ramps: the ramp to a garage in a basement climbs at 20%, the most West Vancouver's Driveway Grades guide allows a house (Australia's AS/NZS 2890.1 allows 25%, and Germany's GarBBAnO § 3 allows bigger garages 15%, so ask what holds locally). A change of slope over 12% grounds a car, so it eases over 2m at each end; it is at least 3m wide, with 300mm from door to wall (City of Ryde DCP 2014, part 8.3), and has a drain at the door (West Vancouver).
+
+ADD-ON: INDOOR PLANTS AND FLOWERS
+"plant:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"type"?:"leafy|palm|upright|flowering"}   (round: no "depth" or "rotate")
+"planter:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length,"rotate"?:degrees}
+"table:<n>" ... "flowers"?:true
+- A plant is a potted plant, in any room, on a terrace or on a balcony. It is round, "width" across its leaves,
+  which is also how far it reaches from its wall. "type" says what it looks like: "leafy", the default, has broad
+  leaves (ficus, monstera, rubber plant, fern), "palm" long arching fronds (kentia, areca, yucca), "upright" is stiff
+  and narrow (snake plant, cactus, aloe), "flowering" low leaves under flowers (orchid, peace lily). Its height
+  in 3D is its "width" times 1.8 for leafy (at most 1900mm), 2 for palm (at most 2200mm), 2.5 for upright (at most 1500mm), 1.4 for flowering (at most 900mm).
+- A planter is a long box of plants, 450mm high: along a wall or a railing, or out in an open room as a low divider:
+  with "padding" in line with its wall, or end-on to it with "width":300 and a long "depth".
+- "flowers":true on a table, a dining, coffee or garden table of any shape, stands a vase of flowers in the middle of
+  its top, 300mm high. It is part of the table and takes no floor. No other furniture takes it.
+- A plant or planter needs no clearance, and stands on its floor as any piece does: keep it off other pieces and the
+  floor they, doors and openings need. It may stand in front of any window, a tall one too, but not where curtains
+  hang. Corners, the ends of a sofa and the light by a window suit it. All stay green and in flower in every season.
+- What grows in the ground, a tree, a bush or a bed of flowers, belongs on the plot or on a
+  garden terrace (see PLOTS).
+    "plant":{"wall":"left","offset":100,"padding":100,"width":800,"type":"palm"},
+    "table":{"wall":"top","offset":1200,"padding":900,"width":1600,"flowers":true}
+- Standard depths (used when "depth" is not written) and typical widths:
+  plant        depth = width  width a potted plant, across its leaves, by "type": leafy (ficus, monstera) 500-900mm; palm (kentia, areca) 800-1200mm; upright (snake plant, cactus) 300-500mm; flowering (orchid, peace lily) 300-500mm
+  planter      depth  300mm  width 750-1200mm; a long box of plants, 300-400mm deep, by a wall, along a railing or out in a room as a low divider
+- Standard clearances:
+  plant           0mm  none
+  planter         0mm  none
+- Sources:
+  Indoor plants: Gardens Illustrated gives the height and spread of large indoor plants: fiddle leaf fig 1.8 x 1.2m, areca palm 1.8m x 750mm, Sansevieria cylindrica 1.2m x 500mm, Euphorbia trigona 1.8m x 500mm, kentia palm 3 x 2m full grown; the RHS a peace lily 100-500mm high and wide. A planter sold as a room divider, Lechuza's Cararo, is 750 x 300mm and 430mm high. World Market keeps flowers on a dining table under 12in (305mm), so people see each other over them. How tall a plant of each type stands for its width, and how wide the vase is drawn, are our judgement.
+
+ADD-ON: PLOTS: THE LAND, ITS FENCE, PATHS AND GARDEN
+{"version":"1.0","plot:<name>":{plot},"plan:<name>":{plan},...}
+"plot:<name>":{"points":[[x,y],[x,y],[x,y],...],"label"?:text,"fence"?:"solid|open","beyond"?:"road|footpath|field|forest|neighbour","north"?:degrees, and its parts}
+In the plot:
+"fence:<n>":{"edge":n,"type"?:"solid|open","beyond"?:"road|footpath|field|forest|neighbour"}
+"gate:<name>":{"edge":n,"width"?:length,"offset"?:length}
+"path:<name>":{"from":gate|building,"to":gate|building,"width"?:length}
+"tree:<n>":{"at":[x,y],"width":length,"type"?:"deciduous|conifer|birch|fruit|palm"}   (round: no "depth")
+"bush:<n>":{"at":[x,y] | "wall":where,"offset":length,"padding"?:length,"width":length,"type"?:"deciduous|evergreen|flowering"}
+"flowers:<n>":{"at":[x,y] | "wall":where,"offset":length,"padding"?:length,"width":length,"depth"?:length}
+"barbecue:<n>", "lounger:<n>", "table:<n>", "bench:<n>":{"at":[x,y] | "wall":where,"offset":length,"padding"?:length,"width":length,"depth"?:length}
+In a plan:
+"terrace:<name>":{"type":"garden", and a terrace's parameters}   (grass, not paving)
+"tree:<n>", "bush:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"type"?:type}   (on a garden terrace)
+"flowers:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length}   (on a garden terrace)
+"barbecue:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length,"clearance"?:length}   (on a terrace)
+- A plot is the land: its fence and gates, the paths across it, its trees, plants and garden furniture, and the
+  buildings on it (see BUILDINGS, CARPORTS AND POOLS). It is under the key "plot:<name>", at the top of the file beside
+  "version", and the plans its buildings are built to are beside it, each "plan:<name>", or kept in files of their own.
+  A file holds one plot (SEVERAL_PLOTS); a file with several plans needs a plot to build them on (SEVERAL_PLANS). A
+  plot has no grid: it is measured in millimetres from its origin, its bottom left. A plan holds the building alone, with
+  its terraces, balconies and porches: a plot's fence, gates, paths and buildings in it are errors, as are a plan's
+  kinds in the plot. Plants grow in both: on the plot's land, and on a plan's garden terraces.
+- "points" lists the plot's corners in order round it, x right and y up, each 0 or more: a polygon of any shape, at
+  least three corners, its edges meeting only at its corners (INVALID_PLOT_SHAPE).
+- "north" binds the plot to the compass: the degrees, from 0 up to 360, that north points clockwise from the top of the
+  drawing, 0 when the top faces north, 90 when north is to the right. The land is bound to the compass; a plan is not.
+  It has no north of its own and turns with the building built to it ("rotate", "mirror"), and "north" in a plan is
+  SCHEMA. A viewer takes its compass and the sun's path from the plot's "north"; without it, north is the viewer's.
+- Its edges are numbered from the first corner: edge 1 runs from corner 1 to corner 2, the last edge back to corner 1
+  (UNKNOWN_EDGE past them). The whole edge is a fence. "fence":"solid" (the default) is a close-boarded fence; "open"
+  a see-through one of rails, pickets or mesh. A fence object sets one edge's "type" and what lies "beyond" it, over
+  the plot's own (DUPLICATE_FENCE for a second one on an edge).
+- "beyond" says what lies past the fence: "road" (a street cars drive on), "footpath" (a pavement or a walkway),
+  "field", "forest", or "neighbour" (a neighbour's garden). Drawings show it as a 3m band outside the edge. A gate opens
+  onto a road or footpath where the plot meets one (PLOT_NO_STREET_GATE), and a drive comes from a road.
+- A gate stands in the fence of edge "edge", where the path from it comes out of the fence: the compiler places it,
+  on that edge, where its paths to the buildings are shortest with fewest turns, and moves it when a building brings
+  its door elsewhere. "width" is its widest path's by default. A gate with no path is GATE_NO_PATH. "offset" fixes it
+  instead, that far along the edge from its first corner (GATE_OUTSIDE_FENCE past its end, GATE_OVERLAP on another
+  gate). A fence needs a gate (PLOT_NO_GATE). Drawings show the fence with posts every 2.4m and each gate open into
+  the plot, two leaves above 1.5m.
+- A path is a paved path or drive from a gate or building to another, by name (UNKNOWN_PATH_END), "width" across (1.2m by
+  default; a drive to a carport 3m). It has no shape of its own: the compiler routes it, along x and y round
+  the buildings, the trees' trunks and what stands on the land, inside the fence, the shortest way with few turns,
+  square out of the gate and into the building's entrance. Place another house with its door elsewhere, and the path
+  goes to the new door. No way through is PATH_NO_ROUTE. A path is at least 900mm wide (PATH_TOO_NARROW) and
+  has nothing standing on it (PATH_BLOCKED). Every building, carport and pool is reached by paths from a gate
+  (BUILDING_NO_PATH). Names are unique across the plot, its gates, buildings, carports, pools and paths (DUPLICATE_NAME);
+  a path or gate may be numbered instead ("path:1"), or keyed bare when it is the plot's only one ("path").
+- A tree stands where it grows, "at" the middle of its trunk: a fixed point the buildings keep off (BUILDING_ON_TREE).
+  "width" is how far its crown spreads; only its 400mm trunk stands on the ground.
+- A bush, flowers and garden furniture (barbecue, lounger, table, bench) stand "at" a point, the middle of the piece, or along
+  something, with "wall", "offset" along it and "padding" out from it, as furniture stands along a wall;
+  "rotate" turns flowers or garden furniture about its middle, in degrees clockwise as drawn. "wall" is:
+  "wall":"edge2", the fence of edge 2: "offset" from its first corner, "padding" into the plot;
+  "wall":"House.left", a side of a building, carport or pool: "offset" from its bottom or left end, "padding" away from it,
+  and it moves with it;
+  "wall":"Walk.left", a side of a named path, left or right walking it from "from" to "to": "offset" along it,
+  "padding" out from its edge.
+  Each stands inside the fence (OUTSIDE_PLOT), off the buildings, carports and pools (ON_BUILDING) and within what it
+  stands along (FURNITURE_OUTSIDE_WALL, UNKNOWN_FURNITURE_WALL).
+- Trees and bushes are round: "width" across, no "depth". "type" says what kind: "deciduous", the default, is a
+  broadleaf that drops its leaves (oak, maple, rowan). A tree is "conifer" (pine, spruce, fir), "birch", "fruit"
+  (apple, pear, cherry) or "palm"; a bush is "evergreen" (box, holly, laurel) or "flowering" (lilac, hydrangea, rose).
+  Each is drawn as its kind, and in 3D stands its own height: deciduous 6m, conifer 9m, birch 8m, fruit 4m, palm 7m. When the 3D view
+  shows the sun, it shows the season of its date and place. Flowers are a bed or border: "width" along, "depth" out
+  (default 1000mm).
+- A courtyard, or any planted ground that belongs to the house, is a terrace of the plan with "type":"garden": grass in
+  place of paving. Without "type" a terrace is paved. Trees, bushes and flowers stand on it as furniture does, along a
+  side of it: "wall" (top, bottom, left, right), "offset" along it and "padding" out from it, never "at". They have
+  their plot "type"s, a tree or bush no "depth", and the whole crown fits inside the garden: a 3000mm birch in the
+  middle of a garden 5000mm wide has "offset":1000. In a room, on a paved terrace or a balcony, or under a roof or an upper floor, a
+  plant is MISPLACED_FIXTURE. A garden and a paved terrace side by side lie open to each other: part grass, part patio.
+  A terrace merged into a garden is garden too, unless it says otherwise; a paved terrace merges no garden.
+    "terrace:Court":{"type":"garden","x":[1,2],"y":[1,2],
+      "tree":{"wall":"left","offset":1000,"padding":800,"width":3000,"type":"birch"},
+      "bush":{"wall":"right","offset":300,"padding":200,"width":900,"type":"flowering"},
+      "flowers":{"wall":"top","offset":600,"width":2000,"depth":600}}
+- A courtyard the house closes in on every side, garden or paved, is outdoors: its windows give daylight and its doors
+  open onto it. It is no way in: a house needs a door to "outside", or to a terrace that lies open (NO_ENTRANCE), and
+  on a plot the path comes to that door.
+- A barbecue is a grill: below 900mm "width" a round kettle, wider a gas grill with side shelves. On a plot it stands
+  3000mm from every building (BARBECUE_NEAR_HOUSE). A plan may have one on an open terrace; indoors or under
+  a roof "over" a terrace it is MISPLACED_FIXTURE. Anything that burns keeps 600mm from it: a house wall is
+  CLEARANCE_INTO_WALL, which says the "padding" to give it; on the terrace it stands 3000mm from the outer walls
+  (BARBECUE_NEAR_HOUSE). On Patio:
+    "barbecue":{"wall":"bottom","offset":1000,"padding":3000,"width":1400}
+- A plot with its house, a road along the bottom and a garden: the house is built to the file's plan.
+    {
+      "version":"1.0",
+      "plot:Lot":{
+        "points":[[0,0],[16000,0],[16000,18000],[0,18000]],
+        "beyond":"neighbour",
+        "north":20,
+        "fence:1":{"edge":1,"type":"open","beyond":"road"},
+        "gate:Front":{"edge":1,"width":1200},
+        "building:House":{"plan":"House","at":[4000,4000]},
+        "path:Walk":{"from":"Front","to":"House","width":1200},
+        "tree":{"at":[3000,15000],"width":5000,"type":"conifer"},
+        "bush":{"wall":"Walk.left","offset":1000,"width":1000,"type":"flowering"},
+        "flowers":{"wall":"edge3","offset":2000,"padding":300,"width":4000,"depth":1000},
+        "barbecue":{"at":[13000,15000],"width":1400}
+      },
+      "plan:House":{...}
+    }
+- check prints each building, carport and pool, where it stands, what is in it and its way in, then the plot's area and
+  the garden's, what the buildings, their surrounds and the paths leave. A plot cannot be turned (plandl orient): its
+  corners are the land's.
+- A patch (section changes) changes a plot as it does a plan: {"plot:Lot":{"tree":null}} removes the tree,
+  {"plot:Lot":{"building:House":{"at":[5000,4000]}}} moves the house, and a patch may change the plot and its plans at
+  once. --changes and --building go together.
+- Standard depths (used when "depth" is not written) and typical widths:
+  tree         depth = width  width the crown across, by "type": deciduous 3000-5000mm a small garden tree (rowan, crab apple), 6000-10000mm a large one (oak, maple); conifer 2500-4000mm; birch 3000-4000mm; fruit 2500-4000mm; palm 3000-5000mm
+  bush         depth = width  width 500-1500mm across, any "type"; a hedge is a row of them
+  flowers      depth 1000mm  width any; a flower bed or border, 600-1500mm "depth"
+  barbecue     depth  600mm  width 600mm a kettle grill, 1200-1500mm a gas grill with its side shelves
+- Standard clearances:
+  tree            0mm  none: its crown is overhead and only its trunk stands on the ground, so furniture may stand under it, but not a barbecue
+  bush            0mm  none
+  flowers         0mm  none
+  barbecue      600mm  on every side, with the corners: anything that burns keeps 600mm away (Weber's manuals: 24in, 610mm), a house wall, a bush or a tree's crown included, and the cook stands in front
+- Warnings it adds, or adds to:
+  MISPLACED_FIXTURE       a barbecue stands indoors or under a roof over a terrace, or a tree, bush or flowers in a plan anywhere but on a terrace with "type":"garden" on the ground storey, with no roof over it
+  BARBECUE_NEAR_HOUSE     a barbecue stands within 3000mm of a building on the plot, or, on a building's terrace, of its outer walls
+  PLOT_NO_GATE            a plot's fence has no gate, so nobody can come in
+  PLOT_NO_STREET_GATE     the plot meets a road or footpath, but no gate opens onto one
+  PATH_TOO_NARROW         a path is narrower than 900mm
+  PATH_BLOCKED            a plant or a piece of garden furniture stands on a path (a tree on its trunk)
+  FURNITURE_OVERLAP       two plants or pieces of garden furniture on a plot overlap (a tree by its trunk)
+- Sources:
+  Plots: a plot is the land, fenced round its edge, with its buildings on it. Its paths are at least 900mm wide (UK Approved Document M asks 900mm clear on an approach route; the US ADA 36in). A gate for a car is at least 3m wide: gate makers ask 10-12ft (3.0-3.7m) clear for one car.
+  Gardens: a tree is drawn as its crown, "width" across, and only its 400mm trunk stands on the ground. A barbecue keeps anything that burns 600mm away on every side: Weber's manuals ask no combustible material within 24in (610mm); US fire codes (IFC 308.1.4, NFPA 1) keep open-flame cooking 10ft (3m) from combustible construction at flats, and fire services advise the same at houses, which the codes exempt: so a barbecue stands 3m from the house's outer walls, where its smoke and heat stay out of the windows and off the wall. Tree roots reach about as far as the tree is tall: on clay soils NHBC Standards 4.2 deepens foundations within 1.25 times the mature height of a thirsty tree (oak, poplar, willow), so plant big trees well away from the house.
+
+ADD-ON: BUILDINGS, CARPORTS AND POOLS ON A PLOT
+"building:<name>":{"plan":name | "hash":plan_id,"at":[x,y],"width"?:length,"depth"?:length,"label"?:text,"from"?:Name.corner,"anchor"?:"bottom_left|bottom_right|top_left|top_right","entrance"?:side,"entrance_offset"?:length,"surround"?:length,"rotate"?:0|90|180|270,"mirror"?:true}
+"carport:<name>":{"width":length,"depth":length,"at":[x,y],"from"?:...,"anchor"?:...,"entrance"?:side,"surround"?:length}
+"pool:<name>":{"width":length,"depth":length,"at":[x,y],"from"?:...,"anchor"?:...,"entrance"?:side,"surround"?:length,"steps"?:"start|end","deck"?:length}
+- A building stands on the plot: a house, a shed, a sauna, a garage. It is built to a plan: "plan":"House" builds
+  it to the file's own "plan:House", beside the plot. Two buildings may be built to the same plan. A building's "plan"
+  that names no plan of the file is UNKNOWN_PLAN, and a plan of the file that no building is built to is UNUSED_PLAN.
+  A plan's errors and warnings are reported at its own objects, as they are in a file of its own.
+- "hash" names a plan kept apart instead, a file of its own, by its plandl.com id, which plandl hash <file> prints.
+  A building takes "plan" or "hash", not both. "width" (along x) and "depth" (along y) are its size until a plan is
+  found for it; with "plan" they may be left out, and with only them it reserves the ground before a plan is chosen. With its
+  plan, the building takes the plan's size, its outer walls and terraces, and its front door: the door to the outside
+  from a hall first, a garage door last. "entrance" (the side, "bottom" by default) and "entrance_offset" (along it
+  from its bottom or left end, the middle by default) stand in for the door while it has no plan.
+    "building:House":{"hash":"CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W","width":10000,"depth":10000,"at":[8000,6000],"entrance":"bottom","surround":1000}
+- "at" places its "anchor" corner ("bottom_left" by default): at a point of the plot, or, with "from", that far from a
+  corner of another building, carport or pool, so it moves when that one grows or shrinks. One placed from another is
+  placed after it (UNKNOWN_BUILDING, and BUILDING_CYCLE for two placed from each other).
+    "building:Sauna":{"hash":"...","width":4000,"depth":3000,"from":"House.bottom_right","at":[3000,0],"entrance":"left"}
+  Give House an 11 x 9m plan instead of its 10 x 10m one and the sauna moves a metre right with its corner, and the
+  path to it follows. Its anchor corner's way matters: a building placed from "House.top_left" with "anchor":"bottom_left"
+  sits on the house's top side whatever its depth.
+- "surround" is paving all round it, that wide: a path round the house.
+- Each stands on the plot (BUILDING_OUTSIDE_PLOT, which gives its corners past the fence), off the others
+  (BUILDING_OVERLAP, which says how far to move) and off the trees' trunks (BUILDING_ON_TREE).
+- The plan is mirrored left to right ("mirror":true), then turned clockwise by "rotate" degrees, as plandl orient
+  does, before the building is placed. A plot finds each "hash" in the .plandl.json files in its folder and the
+  folders below, then in the plan cache (~/.cache/plandl/plans), then on plandl.com, checking every text against its
+  hash; --offline skips plandl.com. Any edit to the plan gives it a new hash: write the new one in "hash". plandl
+  check --building House=house.plandl.json builds the plot's building House to that file's plan instead, to try a
+  house on the plot before it is saved. PLAN_NOT_FOUND says where it looked. A stored plan's errors are one PLAN_INVALID
+  error, and its warnings one warning, PLAN_WARNINGS, each quoting the first with its line; a "hash" naming a plot is
+  PLAN_NESTED.
+    plandl hash <file>...   (a plan's id, for a building's "hash")
+- plandl infer writes a building's "outer_dimensions" and "area", from its plan (net, all storeys), and infers the
+  file's plans as it does any plan.
+- A carport is a roof on 120mm posts over "width" x "depth", open on every side, where one car parks nose to the side away
+  from "entrance", the side it drives in from ("bottom" by default). One car needs at least 3 x 5.5m
+  (CARPORT_TOO_SMALL); no span between posts is over 6m, and 2400mm stays clear between them to drive in
+  (CARPORT_NO_ENTRY). A drive to it, a path, is at least 3000mm wide and starts at a gate as wide
+  (PLOT_NO_DRIVEWAY), on a road (DRIVE_NOT_FROM_ROAD).
+    "carport:Cars":{"width":3500,"depth":6000,"at":[11000,3000],"entrance":"bottom"},
+    "path:Drive":{"from":"Gate","to":"Cars","width":3000}
+- A pool is a swimming pool: "width" x "depth" is the water, and a deck "deck" wide (1200mm by default) is paved all round it.
+  "steps":"start" or "end" draws entry steps across its left or right end; without "steps" it has a ladder. It takes
+  up the water with its deck.
+    "pool:Pool":{"width":8000,"depth":4000,"from":"House.top_left","at":[0,3000],"steps":"start"}
+- Standard depths (used when "depth" is not written) and typical widths:
+  pool         depth 4000mm  width the water: 6000-10000mm long, 3000-5000mm "depth"; a plunge pool 2000-3000mm
+- Standard clearances:
+  pool         1200mm  a deck on the front and at both ends, with the corners: public-pool codes ask 4ft (1.2m) of clear deck round the water; none behind it, so it may stand against a wall
+- Warnings it adds, or adds to:
+  CARPORT_TOO_SMALL       a carport is smaller inside than 3 x 5.5m, the least for one car
+  CARPORT_NO_ENTRY        a carport has no side with a way in at least 2400mm wide between its posts
+  BUILDING_NO_PATH        no path leads from a gate, directly or through other buildings, to a building, carport or pool
+  PLOT_NO_DRIVEWAY        the path to a carport, or the gate it starts at, is narrower than 3000mm, or none that wide leads to the ramp of a garage in a basement
+  DRIVE_NOT_FROM_ROAD     the drive to a carport starts at a gate whose edge has "beyond" something other than "road"
+  FURNITURE_OVERLAP       a carport's car stands on a post of its roof
+  CLEARANCE_BLOCKED       a post of a carport's roof stands in the clear floor its car needs
+  PLAN_WARNINGS           the plan a building takes by its "hash" has warnings of its own
+  UNUSED_PLAN             a plan of a plot's file is the plan of no building
+- Sources:
+  Carports: a car is a large SUV, 2m across without mirrors and, without "depth", 5m long; a family car is smaller (VW Golf 4.28 x 1.79m, Skoda Octavia 4.69 x 1.83m), and a carport less than 3.4 x 5.8m parks one. It keeps 700mm beside its doors on each long side to open them (guidance asks 600-900mm) and 700mm across its nose to walk round it. One car needs a carport at least 3.0 x 5.5m inside (US carport guidance, 10 x 18ft; 3 x 6m is usual); a garage, closed at the sides, needs 3.0 x 6.0m (UK Manual for Streets, 2007).
+  Pools: a pool is the water. It keeps a 1.2m deck clear on its front and at both ends, with the corners: US public-pool codes ask a continuous deck at least 4ft (1.2m) wide (Idaho 16.02.14, Massachusetts 105 CMR 435.13, Oklahoma 310:315-7-6), and a home pool should keep at least as much where people walk. It keeps none behind it, so it may stand against a wall; outdoors, paving (a terrace or walkway) reaches as far as the deck on every side not against a wall, so the water's edge can be walked round and nobody steps out onto grass (a convention: coping and a walkway all round). CLEARANCE= sets the deck.
+
+ADD-ON: OPTIONS
+"<kind>:<name>:<group>:<option>":{...}   (any object but a plan, plot, storey, gridline or group, and "grid" and "default"; a pair more for each option it needs)
+"group:<name>":{"label"?:text,"pick"?:"one|any","default"?:option|[option,...]}   (in the plan, a storey or the plot)
+- Options are alternatives within one plan that a reader picks: a bedroom furnished for a child or for a couple,
+  a porch or none, a garage or a carport. An object whose key ends in :group:option is in the plan only when that
+  option is picked; an object without one is in it whatever is picked. Objects of the same option come and go
+  together, and an object's parts go with it. Two keys may differ only in their option: a room may be furnished once
+  for each. In the bedroom, for a couple or for a child, and a porch:
+    "group:Bedroom":{"label":"The bedroom","default":"Couple"},
+    "group:Outside":{"label":"Outdoor spaces","pick":"any"},
+    "room:Bedroom":{
+      "bed:1:Bedroom:Couple":{"wall":"left","offset":900,"width":1600,"nightstands":"both"},
+      "wardrobe:1:Bedroom:Couple":{"wall":"right","offset":0,"width":1600},
+      "bed:1:Bedroom:Kid":{"wall":"left","offset":200,"width":900},
+      "desk:1:Bedroom:Kid":{"wall":"right","offset":0,"width":1200}
+    },
+    "terrace:Porch:Outside:Porch":{"x":[1,2],"y":[0,1]},
+    "roof:1:Outside:Porch:Outside:Porch_roof":{"over":"Porch"}
+- The group in a key is the options a reader is offered together; an option is in one group, and every key that
+  names it names that group (OPTION_GROUP otherwise). A group object says how its group is picked: "pick":"one" (the
+  default) is radio buttons, which pick exactly one option, and "default" names the one a plan starts with
+  (GROUP_DEFAULT without it); "pick":"any" is checkboxes, which pick any of them, none unless "default" lists them. "label" is the text a viewer shows for the group; an option is shown by its name, with _ as a
+  space.
+- A key with two pairs, as roof:1:Outside:Porch:Outside:Porch_roof, puts the object in the plan only when every option
+  it names is picked: the porch's roof needs the porch.
+- Options and groups are named as spaces are, apart from them. A space's name need only be unique among the objects
+  picked together, so a room may be written once in each of a group's options. What is on its walls
+  in all of them is then written beside it, with "wall":"Living.top".
+- A plan, a plot, a storey, a gridline or a group has no option in its key, and nor have "grid" and "default":
+  every option shares the grid and its gridlines, the storeys and the walls' thicknesses. A grid line, named or not,
+  that only some options use is still used. A bare key takes no option either: a room's only bed is "bed", but one
+  with an option is named, "bed:1:Bedroom:Kid".
+- A plot's objects take options as a plan's do, all but the plot itself, whose corners every option shares, with
+  its groups in the plot: a carport or a garage beside the house, a pool or none, an open fence or a closed one. Paths
+  of different options may share a name, as a drive to the carport and one to the garage may.
+    "group:Parking":{"default":"Carport"},
+    "carport:Carport:Parking:Carport":{"width":3500,"depth":6000,"from":"House.top_left","anchor":"top_right","at":[-1000,0]},
+    "building:Garage:Parking:Garage":{"plan":"Garage","from":"House.top_left","anchor":"top_right","at":[-1000,0]},
+    "path:Drive:Parking:Carport":{"from":"Gate","to":"Carport","width":3000},
+    "path:Drive:Parking:Garage":{"from":"Gate","to":"Garage","width":3000}
+  A building takes its plan as the plan's own defaults pick its options; to offer those options on the plot, give
+  each version a building of its own option.
+- plandl check checks the plan as its defaults pick it, then once for each set of options a key names, with those
+  picked and the rest as by default, so every object is checked. A problem only such a selection has begins "With
+  option Kid picked:"; while the defaults have errors, only the other selections' errors are reported. plandl infer
+  writes each object's facts as the first selection with the object has them, and "inferred" is held to them, also
+  under --option.
+    plandl check <file> --option Kid --option Porch   (check, compile, png, describe: --option picks an option, --no-option clears a checkbox, and the plan is read with that selection alone)
+- Viewers offer each group as radio buttons or checkboxes and draw the plan as picked; a link keeps the selection
+  (opt=Kid,Porch). plandl publish stores the whole plan; with --option its links open with those options picked.
+- A patch (section changes) names an object of an option by its whole key: {"plan:House":{"room:Bedroom":
+  {"bed:1:Bedroom:Kid":null}}}. --changes applies before --option, so --option may pick an option the patch adds.
+- Errors: an option in two groups; a group described twice, or with no options; a "default" that is none of the
+  group's options, or several for "pick":"one"; a key that needs two options of one "pick":"one" group, so is never
+  in the plan.
+- Warnings it adds, or adds to:
+  OPTION_ALWAYS_PICKED    a "pick":"one" group of options has only one, so it is always picked
