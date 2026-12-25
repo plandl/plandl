@@ -272,7 +272,7 @@ export function stairCut(upper: ResolvedRoom, lower: ResolvedRoom, inset: number
     }
     // One tread of white holds the break line.
     const at = Math.max(1, Math.min(wanted, treads - 1));
-    const [from, to] = part.span!;
+    const [from, to] = part.run!;
     const along = part.toward === "LEFT" || part.toward === "RIGHT";
     const place = (tread: number): number => from + (to - from) * tread / treads;
     const slice = (a: number, b: number): Box => along ? { ...part.box, minX: Math.min(a, b), maxX: Math.max(a, b) } : { ...part.box, minY: Math.min(a, b), maxY: Math.max(a, b) };
