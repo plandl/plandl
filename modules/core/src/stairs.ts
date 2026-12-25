@@ -460,15 +460,21 @@ export interface StairUnderside {
   low: number;
   high: number;
   toward?: WallSide;
-  /** Where the slope starts and ends, along the axis of `toward`: `low` at the first and `high` at the second. */
+  /**
+   * Where the slope starts and ends, along the axis of `toward`: `low` at the first and `high` at the second. Under a
+   * first flight it starts where the underside comes out of the floor, past the flight's foot.
+   */
   span?: [number, number];
+  /** Where the flight itself starts and ends along that axis: at its foot and its head. */
+  run?: [number, number];
 }
 
 /**
  * The underside of every flight and turn of a stair laid out (layOutFlights), in walking order. A flight's runs
  * STAIR_DEPTH below the line through its nosings, a landing's STAIR_DEPTH below its top, and a turn of winders is as low
- * as its lowest step in each quarter. The floor inside an L or C has none. With `through`, for a stair over another one's
- * well, it goes on below the floor the stair starts from.
+ * as its lowest step in each quarter. The floor inside an L or C has none. A first flight's comes out of the floor a
+ * little way up it, and is level with the floor before that; with `through`, for a stair over another one's well, it goes
+ * on below the floor the stair starts from.
  */
 export function stairUnderside(stair: ResolvedRoom, through = false): StairUnderside[] {
   const flight = stair.stair!;
@@ -495,7 +501,7 @@ export function stairUnderside(stair: ResolvedRoom, through = false): StairUnder
     const [from, to] = toward === "LEFT" || toward === "RIGHT" ? [p.x, q.x] : [p.y, q.y];
     const ascending = toward === "RIGHT" || toward === "TOP";
     const span: [number, number] = ascending ? [Math.min(from, to), Math.max(from, to)] : [Math.max(from, to), Math.min(from, to)];
-    parts.push({ part: "FLIGHT", number: count.FLIGHT += 1, box: place(...box), low: (step + 1) * flight.riser - STAIR_DEPTH, high: (step + 1 + treads) * flight.riser - STAIR_DEPTH, toward, span });
+    parts.push({ part: "FLIGHT", number: count.FLIGHT += 1, box: place(...box), low: (step + 1) * flight.riser - STAIR_DEPTH, high: (step + 1 + treads) * flight.riser - STAIR_DEPTH, toward, span, run: span });
     step += treads;
   };
   const turn = (box: [number, number, number, number], steps: number): void => {
@@ -532,7 +538,15 @@ export function stairUnderside(stair: ResolvedRoom, through = false): StairUnder
       climb(counts[2]!, [headAt, run, far, across], OPPOSITE[up]);
     }
   }
-  return through ? parts : parts.map((part) => ({ ...part, low: Math.max(0, part.low), high: Math.max(0, part.high) }));
+  return through ? parts : parts.map(outOfFloor);
+}
+
+/** An underside from where it comes out of the floor: the slope keeps its pitch, and starts further on. */
+function outOfFloor(part: StairUnderside): StairUnderside {
+  if (part.low >= 0) return part;
+  if (part.high <= 0 || !part.span) return { ...part, low: 0, high: Math.max(0, part.high) };
+  const [from, to] = part.span;
+  return { ...part, low: 0, span: [from + (to - from) * -part.low / (part.high - part.low), to] };
 }
 
 type Box = StairUnderside["box"];
@@ -634,11 +648,11 @@ export function stairBeside(stair: ResolvedRoom, wall: { start: Point; end: Poin
       continue;
     }
     found = "STEPS";
-    if (part.part !== "FLIGHT" || !part.span || !part.toward) continue;
+    if (part.part !== "FLIGHT" || !part.run || !part.toward) continue;
     const foot = flight.part === "BOTTOM";
     if (part.number !== (foot ? 1 : flight.flights)) continue;
     const along = part.toward === "TOP" || part.toward === "BOTTOM" ? middle.y : middle.x;
-    const away = Math.abs(along - part.span[foot ? 0 : 1]);
+    const away = Math.abs(along - part.run[foot ? 0 : 1]);
     if (way === (foot ? part.toward : OPPOSITE[part.toward]) ? away <= STAIR_DEPTH : doorway && upright === (part.toward === "TOP" || part.toward === "BOTTOM") && away <= flight.going + EPSILON) return "END";
   }
   return found;
@@ -710,7 +724,7 @@ export function clearOver(stair: ResolvedRoom, height: number, wall: number, flo
     const treads = counts[part.number - 1]!;
     const over = Math.min(treads, highest - below);
     if (over < 1) break;
-    const [from, to] = part.span!;
+    const [from, to] = part.run!;
     const at = from + (to - from) * over / treads;
     const box = grown(part.box);
     if (over < treads) box[part.toward === "RIGHT" ? "maxX" : part.toward === "LEFT" ? "minX" : part.toward === "TOP" ? "maxY" : "minY"] = at - Math.sign(to - from) * wall;
@@ -728,13 +742,13 @@ export function heightOver(stair: ResolvedRoom, box: Box, floor = SLAB_THICKNESS
   const [clearX, clearY] = stair.innerDimensions!;
   const counts = treadsPerFlight(flight, alongX ? clearX : clearY, alongX ? clearY : clearX);
   let [below, highest] = [0, 0];
-  for (const { part, number, box: whole, span, toward } of stairUnderside(stair)) {
+  for (const { part, number, box: whole, run, toward } of stairUnderside(stair)) {
     const steps = part === "FLIGHT" ? counts[number - 1]! : flight.winders > 0 ? 3 : 1;
     const [minX, maxX, minY, maxY] = [Math.max(whole.minX, box.minX), Math.min(whole.maxX, box.maxX), Math.max(whole.minY, box.minY), Math.min(whole.maxY, box.maxY)];
     if (maxX - minX > 1 && maxY - minY > 1) {
       // The furthest step up the flight in the box.
       const end = toward === "RIGHT" ? maxX : toward === "LEFT" ? minX : toward === "TOP" ? maxY : minY;
-      const share = span ? Math.min(1, Math.max(0, (end - span[0]) / (span[1] - span[0]))) : 1;
+      const share = run ? Math.min(1, Math.max(0, (end - run[0]) / (run[1] - run[0]))) : 1;
       highest = Math.max(highest, below + Math.max(1, Math.ceil(share * steps - 1e-3)));
     }
     below += steps;
