@@ -210,15 +210,15 @@ export function stepRailings(plan: Pick<ResolvedPlan, "stairs">, opening: Resolv
   const upright = Math.abs(opening.start.x - opening.end.x) < 1;
   const reach = opening.faces.inside + opening.faces.outside + 1;
   const [line, low, high] = upright ? [opening.start.x, opening.start.y, opening.end.y] : [opening.start.y, opening.start.x, opening.end.x];
-  return stairUnderside(stair).flatMap(({ part, toward, span, box }) => {
-    if (part !== "FLIGHT" || !toward || !span || upright !== (toward === "TOP" || toward === "BOTTOM")) return [];
+  return stairUnderside(stair).flatMap(({ part, toward, run, box }) => {
+    if (part !== "FLIGHT" || !toward || !run || upright !== (toward === "TOP" || toward === "BOTTOM")) return [];
     // Not the flight over the room, which lies on the other side of the opening.
     const middle = { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 };
     if (stair.under!.some(({ bounds }) => middle.x > bounds.minX && middle.x < bounds.maxX && middle.y > bounds.minY && middle.y < bounds.maxY)) return [];
     const [near, far] = upright ? [box.minX, box.maxX] : [box.minY, box.maxY];
     const edge = Math.abs(near - line) <= Math.abs(far - line) ? { at: near, into: 1 } : { at: far, into: -1 };
     if (Math.abs(edge.at - line) > reach) return [];
-    const [from, to] = [Math.max(Math.min(low, high), Math.min(...span)), Math.min(Math.max(low, high), Math.max(...span))];
+    const [from, to] = [Math.max(Math.min(low, high), Math.min(...run)), Math.min(Math.max(low, high), Math.max(...run))];
     if (to - from < SHORTEST_RAILING) return [];
     const [a, b] = [edge.at, edge.at + edge.into * RAILING_THICKNESS].sort((p, q) => p - q) as [number, number];
     return [{ stair, outline: upright ? rectangle(a, from, b, to) : rectangle(from, a, to, b) }];
@@ -232,13 +232,13 @@ export function stepRailings(plan: Pick<ResolvedPlan, "stairs">, opening: Resolv
  */
 export function voidRailings(plan: Pick<ResolvedPlan, "voids">, well: ResolvedRoom): Point[][] {
   const holes = takenCells(well).filter(({ room }) => plan.voids.some((space) => space.name === room && space.storey === well.storey));
-  return holes.flatMap(({ bounds }) => stairUnderside(well).flatMap(({ part, toward, span, box }) => {
-    if (part !== "FLIGHT" || !toward || !span) return [];
+  return holes.flatMap(({ bounds }) => stairUnderside(well).flatMap(({ part, toward, run, box }) => {
+    if (part !== "FLIGHT" || !toward || !run) return [];
     const upright = toward === "TOP" || toward === "BOTTOM";
     const [near, far, holeNear, holeFar] = upright ? [box.minX, box.maxX, bounds.minX, bounds.maxX] : [box.minY, box.maxY, bounds.minY, bounds.maxY];
     const [low, high] = upright ? [bounds.minY, bounds.maxY] : [bounds.minX, bounds.maxX];
     const edge = Math.abs(far - holeNear) < SHORTEST_RAILING ? { at: far, into: -1 } : Math.abs(near - holeFar) < SHORTEST_RAILING ? { at: near, into: 1 } : undefined;
-    const [from, to] = [Math.max(low, Math.min(...span)), Math.min(high, Math.max(...span))];
+    const [from, to] = [Math.max(low, Math.min(...run)), Math.min(high, Math.max(...run))];
     if (!edge || to - from < SHORTEST_RAILING) return [];
     const [a, b] = [edge.at, edge.at + edge.into * RAILING_THICKNESS].sort((p, q) => p - q) as [number, number];
     return [upright ? rectangle(a, from, b, to) : rectangle(from, a, to, b)];
@@ -297,10 +297,10 @@ export function flightRailings(plan: Pick<ResolvedPlan, "openings">, stair: Reso
     const line = edgeOf(part.box);
     const outer = Math.abs(line - edgeOf(bounds)) < 1;
     // Inside the stair a turn has only its flights beside it.
-    if (!outer && !part.span) continue;
+    if (!outer && !part.run) continue;
     const [boxLow, boxHigh] = upright ? [part.box.minY, part.box.maxY] : [part.box.minX, part.box.maxX];
     const clear: Stretch = upright ? [bounds.minY + insetY, bounds.maxY - insetY] : [bounds.minX + insetX, bounds.maxX - insetX];
-    const whole: Stretch = part.span ? [Math.min(...part.span), Math.max(...part.span)] : [Math.max(boxLow, clear[0]), Math.min(boxHigh, clear[1])];
+    const whole: Stretch = part.run ? [Math.min(...part.run), Math.max(...part.run)] : [Math.max(boxLow, clear[0]), Math.min(boxHigh, clear[1])];
     /** The stretches of this side with one of the cells `past` its edge, mm: on the stair where that is less than 0. */
     const beside = (cells: NonNullable<ResolvedRoom["under"]>, past: number): Stretch[] => cells
       .filter(({ bounds: { minX, maxX, minY, maxY } }) => line + out * past > (upright ? minX : minY) && line + out * past < (upright ? maxX : maxY))
@@ -313,7 +313,7 @@ export function flightRailings(plan: Pick<ResolvedPlan, "openings">, stair: Reso
     };
     /** A stretch without the first or last WAY_OFF of the flight's side, where you step on or off over it. */
     const leaving = ([from, to]: Stretch, end: "FOOT" | "HEAD", start: number): Stretch => {
-      const rising = part.span![0] < part.span![1];
+      const rising = part.run![0] < part.run![1];
       return rising === (end === "FOOT") ? [Math.max(from, start + WAY_OFF), to] : [from, Math.min(to, start - WAY_OFF)];
     };
     if (outer) {
@@ -322,9 +322,9 @@ export function flightRailings(plan: Pick<ResolvedPlan, "openings">, stair: Reso
         const lines = upright ? [opening.start.x, opening.end.x] : [opening.start.y, opening.end.y];
         if (opening.type !== "OPENING" || opening.inferred || opening.storey !== stair.storey || lines.some((at) => Math.abs(at - line) > 1)) continue;
         let bared: Stretch = [Math.max(whole[0], Math.min(start, end)), Math.min(whole[1], Math.max(start, end))];
-        if (part.number === 1 && part.span) {
-          const near = part.span[0] < part.span[1] ? Math.min(start, end) : Math.max(start, end);
-          if (wayOn(opening, Math.abs(near - part.span[0]))) bared = leaving(bared, "FOOT", near);
+        if (part.number === 1 && part.run) {
+          const near = part.run[0] < part.run[1] ? Math.min(start, end) : Math.max(start, end);
+          if (wayOn(opening, Math.abs(near - part.run[0]))) bared = leaving(bared, "FOOT", near);
         }
         // Under a flight over a room the opening is that room's, with the wall over its head.
         for (const stretch of beside(stair.under ?? [], -1).reduce(without, [bared])) add(stretch, { opening });
@@ -334,8 +334,8 @@ export function flightRailings(plan: Pick<ResolvedPlan, "openings">, stair: Reso
     const lower = flight.shape === "U" && part.number === 1;
     // Between the flights of a U nothing stands over the lower one.
     let open = flight.shape === "U" && !lower ? [whole] : beside(stair.under ?? [], STAIR_DEPTH).reduce(without, [whole]);
-    if (flight.shape !== "U" && part.number === 1 && !straightOn) open = open.map((stretch) => leaving(stretch, "FOOT", part.span![0]));
-    if (flight.shape !== "U" && part === last && !straightOff) open = open.map((stretch) => leaving(stretch, "HEAD", part.span![1]));
+    if (flight.shape !== "U" && part.number === 1 && !straightOn) open = open.map((stretch) => leaving(stretch, "FOOT", part.run![0]));
+    if (flight.shape !== "U" && part === last && !straightOff) open = open.map((stretch) => leaving(stretch, "HEAD", part.run![1]));
     const over = [...beside(roomsOver, STAIR_DEPTH), ...beside(roomsOver, -STAIR_DEPTH)];
     const uncovered = over.reduce(without, open);
     const covered = uncovered.reduce(without, open);
