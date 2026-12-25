@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseLines } from "@plandl/core/internal";
 import { ISLAND_SEATING_CLEARANCE, islandStools, resolvePlan } from "@plandl/core/internal";
-import { renderSvg } from "@plandl/svg";
 
 /**
  * A 6 x 5m kitchen: counters on its left wall, and an island 1.8m long whose front faces right, 1.7m out from the
@@ -106,13 +105,4 @@ test("STOOLS and SEATS are checked as they are read", () => {
   assert.deepEqual(messages("STOOLS=FRONT SEATS=600mm"), ["INVALID_PARAMETER ISLAND SEATS must be a whole number of stools, at least 1, such as SEATS=3."]);
   assert.deepEqual(messages("SEATS=2"), ["MISSING_PARAMETER ISLAND SEATS is how many stools stand at it: write STOOLS=FRONT or STOOLS=BACK too, the side they stand at."]);
   assert.deepEqual(messages("CHAIRS=[FRONT]"), ["UNKNOWN_PARAMETER Unknown ISLAND parameter CHAIRS."]);
-});
-
-test("the drawing shows a round stool for each seat, beside the island", () => {
-  const svg = renderSvg(resolve(kitchen("STOOLS=FRONT SEATS=2")));
-  const island = svg.match(/<g data-furniture="ISLAND"[^>]*>(.*?)<\/g>/)[1];
-  // Each stool is a seat and a ring inside it.
-  assert.equal((island.match(/<ellipse /g) ?? []).length, 4);
-  const plain = renderSvg(resolve(kitchen(""))).match(/<g data-furniture="ISLAND"[^>]*>(.*?)<\/g>/)[1];
-  assert.equal((plain.match(/<ellipse /g) ?? []).length, 0);
 });

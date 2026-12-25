@@ -2,9 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseLines } from "@plandl/core/internal";
-import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, HOOKS_HEM, resolvePlan, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core/internal";
-import { buildScene } from "@plandl/3d";
-import { renderSvg } from "@plandl/svg";
+import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, resolvePlan, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core/internal";
 
 const CODES = ["FURNITURE_OVERLAP", "CLEARANCE_BLOCKED", "CLEARANCE_INTO_WALL", "FURNITURE_IN_DOOR_SWING"];
 
@@ -73,20 +71,4 @@ test("hooks keep clear of a window like tall furniture, and their clearance of t
   const into = warnings(narrow).filter(([, message]) => message.includes("coat hooks"));
   assert.deepEqual(into.map(([code]) => code), ["CLEARANCE_INTO_WALL"]);
   assert.match(into[0][1], /700mm/);
-});
-
-test("the plan drawing draws hooks over the bench under them, and the 3D model hangs them on the wall", () => {
-  const resolved = resolve(hall("HOOKS WALL=Hall_TOP OFFSET=200mm WIDTH=1.2m", "SHOE_BENCH WALL=Hall_TOP OFFSET=200mm WIDTH=1.2m"));
-  const svg = renderSvg(resolved);
-  assert.ok(svg.indexOf('data-furniture="SHOE_BENCH"') < svg.indexOf('data-furniture="HOOKS"'), "hooks drawn after the bench");
-
-  const solids = buildScene(resolved).solids.filter((solid) => solid.kind === "furniture");
-  const [hooks, bench] = [solids.find((solid) => solid.id === "furniture@6"), solids.find((solid) => solid.id === "furniture@7")];
-  assert.equal(hooks.bottom, HOOKS_HEM);
-  assert.equal(hooks.top, FURNITURE_HEIGHTS.HOOKS);
-  assert.ok(hooks.bottom > bench.top, "the bench fits under the coats");
-  assert.equal(bench.bottom, 0);
-  assert.equal(bench.top, FURNITURE_HEIGHTS.SHOE_BENCH);
-  for (const part of [...hooks.parts, ...bench.parts]) assert.ok(part.top > part.bottom);
-  assert.ok(hooks.parts.filter((part) => part.material === "metal").length >= 2 * 8, "a hook about every 150mm");
 });

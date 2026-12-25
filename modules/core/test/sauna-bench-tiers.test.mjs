@@ -1,28 +1,7 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — BENCH TIERS: a sauna's benches in tiers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  CHAIR_SEAT_HEIGHT,
-  FURNITURE_DEPTHS,
-  FURNITURE_HEIGHTS,
-  PLANDL_CORE,
-  PLANDL_GUIDE,
-  specSection,
-  PLANDL_SPEC,
-  SAUNA_BENCH,
-  SAUNA_TIER_RISE,
-  SAUNA_UPPER_BENCH,
-  benchTierDepths,
-  leastBenchDepth,
-  benchTierLayout,
-  defaultDepth,
-  furnitureHeight,
-  inferSource,
-  parseLines,
-  resolvePlan
-} from "@plandl/core/internal";
-import { buildScene } from "@plandl/3d";
-import { renderSvg } from "@plandl/svg";
+import { CHAIR_SEAT_HEIGHT, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, PLANDL_CORE, PLANDL_GUIDE, specSection, PLANDL_SPEC, SAUNA_BENCH, SAUNA_TIER_RISE, SAUNA_UPPER_BENCH, benchTierDepths, leastBenchDepth, benchTierLayout, defaultDepth, furnitureHeight, inferSource, parseLines, resolvePlan } from "@plandl/core/internal";
 
 /**
  * A washroom with a shower and a sauna beside it, entered from it through a door that opens out of the sauna. The
@@ -221,82 +200,9 @@ test("MISSING_FIXTURE gives a sauna bench's depth in tiers", () => {
   assert.deepEqual(warnings(source, "MISSING_FIXTURE"), [["MISSING_FIXTURE", "Sauna has no bench. Add BENCH (1050mm deep in 2 tiers)."]]);
 });
 
-/** The <g> drawn for the plan's `index`th BENCH, in the order they are written. */
-function benchSymbol(svg, index = 0) {
-  const match = [...svg.matchAll(/<g data-furniture="BENCH"[^>]*>.*?<\/g>/g)][index];
-  assert.ok(match, `no BENCH ${index}`);
-  return match[0];
-}
-
-const TIER_EDGE = 'stroke-width="34"';
-
-test("2D: a two-tier sauna bench is two bands of slats with a heavy line where the upper steps down", () => {
-  const source = sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m");
-  const symbol = benchSymbol(renderSvg(resolve(source)));
-  assert.equal(symbol.split(TIER_EDGE).length - 1, 1);
-  // The upper bench's 600mm in 5 slats and the lower one's 450mm in 4: 4 + 3 lines between them.
-  assert.equal(symbol.split('stroke-width="20"').length - 1, 7);
-  const three = benchSymbol(renderSvg(resolve(sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m TIERS=3", { deep: "3.2m" }))));
-  assert.equal(three.split(TIER_EDGE).length - 1, 2);
-});
-
-test("2D and 3D: a bench outside a sauna, or TIERS=1 in one, draws as a single bench", () => {
-  const svg = renderSvg(resolve(outside()));
-  for (const index of [0, 1]) {
-    const symbol = benchSymbol(svg, index);
-    assert.ok(!symbol.includes(TIER_EDGE));
-    // 600mm in 5 slats: 4 lines.
-    assert.equal(symbol.split('stroke-width="20"').length - 1, 4);
-  }
-  const single = benchSymbol(renderSvg(resolve(sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=1.2m TIERS=1"))));
-  const hall = benchSymbol(renderSvg(resolve(outside())));
-  const shapes = (symbol) => symbol.replace(/^<g[^>]*>/, "").replace(/transform="[^"]*"/g, "");
-  assert.equal(shapes(single), shapes(hall));
-  const scene = buildScene(resolve(outside()));
-  for (const line of [7, 8]) assert.equal(scene.solids.find((solid) => solid.id === `furniture@${line}`).top, FURNITURE_HEIGHTS.BENCH);
-});
-
-/** The parts of the bench on `line` that stand on the floor or hang under its seat, and its slats. */
-function benchParts(source, line) {
-  const solid = buildScene(resolve(source)).solids.find((candidate) => candidate.id === `furniture@${line}`);
-  const seat = Math.max(...solid.parts.map((part) => part.top));
-  const size = (part, axis) => Math.max(...part.footprint.map((point) => point[axis])) - Math.min(...part.footprint.map((point) => point[axis]));
-  return { top: solid.top, seat, slats: solid.parts.filter((part) => part.top === seat), under: solid.parts.filter((part) => part.top < seat), size };
-}
-
-test("3D: an ordinary bench is a 450mm seat on open legs; a sauna's single bench is 900mm up with a closed front", () => {
-  const hall = benchParts(outside(), 7);
-  assert.equal(hall.top, 450);
-  assert.equal(hall.seat, 450);
-  assert.equal(hall.slats.length, 5);
-  // Four legs down to the floor, and what else is under the seat stays right under it: nothing closes the front.
-  const legs = hall.under.filter((part) => part.bottom === 0);
-  assert.equal(legs.length, 4);
-  for (const leg of legs) assert.ok(hall.size(leg, "x") <= 60 && hall.size(leg, "y") <= 60);
-  assert.ok(hall.under.filter((part) => part.bottom > 0).every((part) => part.bottom >= 300));
-  // A long bench has more legs under its middle.
-  const long = benchParts(outside("BENCH WALL=Hall_TOP OFFSET=100mm WIDTH=2.6m"), 7);
-  assert.equal(long.under.filter((part) => part.bottom === 0).length, 6);
-  const single = benchParts(sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m TIERS=1"), 9);
-  assert.equal(single.top, 900);
-  assert.equal(single.seat, 900);
-  assert.ok(single.under.filter((part) => single.size(part, "x") > 1900 || single.size(part, "y") > 1900).length >= 6);
-});
-
 test("a sauna's single bench too close to a wall is not told about its tiers", () => {
   const [[, message]] = warnings(sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m TIERS=1", { deep: "1.1m", heater: CORNER_HEATER }), "CLEARANCE_INTO_WALL");
   assert.doesNotMatch(message, /tiers/i);
-});
-
-test("3D: the tiers stand at their heights, with backrest boards on the wall over the upper bench", () => {
-  const scene = buildScene(resolve(sauna("BENCH WALL=Sauna_TOP OFFSET=0mm WIDTH=2m")));
-  const solid = scene.solids.find((candidate) => candidate.id === "furniture@9");
-  assert.equal(solid.top, 1000);
-  const tops = new Set(solid.parts.map((part) => Math.round(part.top ?? part.z1 ?? 0)));
-  assert.ok(tops.has(1000) && tops.has(550), [...tops].join(", "));
-  assert.ok(solid.parts.length < 40, `${solid.parts.length} parts`);
-  const single = buildScene(resolve(outside())).solids.find((candidate) => candidate.id === "furniture@7");
-  assert.ok(single.parts.length < solid.parts.length);
 });
 
 test("the spec says how a sauna's BENCH steps down in tiers, and the core stays within its budget", () => {

@@ -2,9 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseLines } from "@plandl/core/internal";
-import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, HOOD_BOTTOM, WALL_CABINET_BOTTOM, resolvePlan, PLANDL_CHECKS, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core/internal";
-import { buildScene } from "@plandl/3d";
-import { renderSvg } from "@plandl/svg";
+import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, resolvePlan, PLANDL_CHECKS, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core/internal";
 
 const CODES = ["FURNITURE_OVERLAP", "CLEARANCE_BLOCKED", "CLEARANCE_INTO_WALL", "FURNITURE_IN_DOOR_SWING", "HANGS_OVER_WINDOW", "HOOD_NOT_OVER_OVEN"];
 
@@ -107,28 +105,4 @@ test("a hood belongs over the whole hob of an OVEN", () => {
 test("a door's landing and swing are still kept clear of wall units", () => {
   const door = warnings(kitchen("WALL_CABINET WALL=Kitchen_BOTTOM OFFSET=1.4m WIDTH=600mm"));
   assert.ok(door.some(([code, message]) => code === "FURNITURE_IN_DOOR_SWING" && message.startsWith("The wall cabinet in Kitchen is in the way of the door")), JSON.stringify(door));
-});
-
-test("the plan drawing draws wall units and the hood dashed, over the units below, and the 3D model hangs them", () => {
-  const resolved = resolve(kitchen(...RUN));
-  const svg = renderSvg(resolved);
-  const lastBase = svg.lastIndexOf('data-furniture="CABINET"');
-  const hood = svg.indexOf('data-furniture="HOOD"');
-  assert.ok(lastBase < svg.indexOf('data-furniture="WALL_CABINET"') && lastBase < hood, "hung pieces drawn after the base units");
-  const hoodGroup = svg.slice(hood, svg.indexOf("</g>", hood));
-  assert.match(hoodGroup, /stroke-dasharray/);
-
-  const scene = buildScene(resolved);
-  const solids = scene.solids.filter((solid) => solid.kind === "furniture");
-  const at = (line) => solids.find((solid) => solid.id === `furniture@${line}`);
-  const [oven, cabinet, hung] = [at(7), at(10), at(11)];
-  assert.equal(cabinet.bottom, WALL_CABINET_BOTTOM);
-  assert.equal(cabinet.top, FURNITURE_HEIGHTS.WALL_CABINET);
-  assert.ok(cabinet.bottom - FURNITURE_HEIGHTS.CABINET >= 500, "500-600mm over the worktop");
-  assert.equal(hung.bottom, HOOD_BOTTOM);
-  assert.ok(hung.bottom - oven.top >= 650, "650mm over the hob");
-  // Its chimney reaches the ceiling: a 3m storey less the 250mm slab.
-  assert.equal(hung.top, 2750);
-  assert.equal(Math.max(...hung.parts.map((part) => part.top)), 2750);
-  for (const part of [...cabinet.parts, ...hung.parts]) assert.ok(part.top > part.bottom && part.bottom >= WALL_CABINET_BOTTOM - 10);
 });

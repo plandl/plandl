@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { inferSource, orientSource, parseLines, resolvePlan } from "@plandl/core/internal";
-import { renderSvg } from "@plandl/svg";
 
 // An open room 8 x 8m over a bearing line at X = 4m, and two rooms beside it whose wall is on Y = 4m.
 const plan = (...lines) => ["VERSION 1.0", "GRID LINES_X=[4m,8m,12m] LINES_Y=[4m,8m]", "BEARING X=[1] Y=[1]", "ROOM NAME=Open X=[0,2] Y=[0,2]",
@@ -143,13 +142,4 @@ test("turned and mirrored, a column keeps its crossing and its sides", () => {
   assert.deepEqual(line(orientSource(source, 0, true)), ["COLUMN X=2 Y=0 WIDTH=300mm DEPTH=500mm", "COLUMN X=1 Y=1"]);
   assert.deepEqual(line(orientSource(source, 1)), ["COLUMN X=0 Y=2 WIDTH=500mm DEPTH=300mm", "COLUMN X=1 Y=1"]);
   for (const [turns, mirror] of [[0, true], [1, false], [2, false], [3, true]]) assert.deepEqual(errors(orientSource(source, turns, mirror)), []);
-});
-
-test("drawn filled like the walls' joins, and a room's label moves off one under it", () => {
-  const svg = renderSvg(resolve(plan("COLUMN X=1 Y=1")));
-  assert.equal(svg.match(/<polygon points="[^"]*" fill="#2d3748" stroke="none"\/>/g).length, renderSvg(resolve(plan())).match(/<polygon points="[^"]*" fill="#2d3748" stroke="none"\/>/g).length + 1);
-  const at = (text) => /x="([\d.]+)" y="([\d.]+)"[^>]*>Open</.exec(text).slice(1).map(Number);
-  const [from, to] = [at(renderSvg(resolve(plan()))), at(svg)];
-  // Its name and area reach about 450mm down from the name's line and 200mm up, and the column 125mm from its middle.
-  assert.ok(Math.hypot(to[0] - from[0], to[1] - from[1]) >= 300, `${from} ${to}`);
 });

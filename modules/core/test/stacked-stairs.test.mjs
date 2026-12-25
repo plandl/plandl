@@ -167,7 +167,7 @@ test("the drawing passes from one stair to the other at a break line, and shows 
 });
 
 test("a terrace reaches over the upper stair's first steps, and the house's wall stands at its edge", () => {
-  const source = readFileSync(new URL("../../../examples/townhouse.plandl.json", import.meta.url), "utf8");
+  const source = readFileSync(new URL("./plans/townhouse.plandl.json", import.meta.url), "utf8");
   const resolved = clean(source);
   const [well, terrace] = [stairOf(resolved, "Upper", "TOP"), resolved.terraces.find(({ name }) => name === "Roof")];
   assert.deepEqual(well.given.map(({ room }) => room), ["Roof"]);

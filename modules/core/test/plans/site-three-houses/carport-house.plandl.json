@@ -1,0 +1,45 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"A small house, placed on the plot in site-three-houses.plandl.json, which puts a carport beside it. It is a copy of the house in examples/carport.plandl.json: the plot names it by its hash, so it is kept as it is here.",
+    "grid":{"lines_x":[2200,7200],"lines_y":[2600,6500]},
+    "room:Hall":{"type":"circulation","x":[0,1],"y":[1,2]},
+    "room:WC":{
+      "type":"wc",
+      "x":[0,1],
+      "y":[0,1],
+      "window":{"wall":"bottom","offset":1200,"width":600},
+      "toilet":{
+        "note":"A squat toilet: a pan set in the floor, its hood toward the wall, with 800mm clear round it to squat.",
+        "wall":"right",
+        "offset":1000,
+        "width":450,
+        "type":"squat"
+      },
+      "sink":{"wall":"bottom","offset":300,"width":500,"depth":400}
+    },
+    "room:Living":{
+      "type":"living",
+      "x":[1,2],
+      "y":[1,2],
+      "window:1":{"wall":"top","offset":1500,"width":2000},
+      "window:2":{"wall":"right","offset":1000,"width":1600},
+      "sofa":{"wall":"top","offset":1200,"width":2200},
+      "tv_stand":{"wall":"bottom","offset":1500,"width":1600}
+    },
+    "room:Kitchen":{
+      "type":"kitchen",
+      "x":[1,2],
+      "y":[0,1],
+      "window":{"wall":"bottom","offset":1800,"width":1200},
+      "sink":{"wall":"bottom","offset":600,"width":800},
+      "oven":{"wall":"bottom","offset":3100,"width":600},
+      "fridge":{"wall":"right","offset":0,"width":700},
+      "cabinet":{"wall":"bottom","offset":1400,"width":1700}
+    },
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"top","width":1000,"at":"end"},
+    "door:Hall-WC":{"between":["Hall","WC"],"width":800},
+    "door:Hall-Living":{"between":["Hall","Living"],"width":900},
+    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":1600,"at":"end"}
+  }
+}

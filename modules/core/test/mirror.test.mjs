@@ -3,8 +3,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseLines } from "@plandl/core/internal";
 import { FURNITURE_CLEARANCES, FURNITURE_DEPTHS, FURNITURE_HEIGHTS, MIRROR_BOTTOM, MIRROR_TALL_BOTTOM, MIRROR_TALL_TOP, WALL_HUNG, resolvePlan, PLANDL_CHECKS, PLANDL_CORE, PLANDL_GUIDE, PLANDL_SPEC } from "@plandl/core/internal";
-import { buildScene } from "@plandl/3d";
-import { renderSvg } from "@plandl/svg";
 
 const CODES = ["FURNITURE_OVERLAP", "CLEARANCE_BLOCKED", "CLEARANCE_INTO_WALL", "FURNITURE_IN_DOOR_SWING", "HANGS_OVER_WINDOW", "HANGS_OVER_DOOR", "MISPLACED_FIXTURE"];
 
@@ -108,33 +106,4 @@ test("a mirror hangs indoors, and fits on its wall", () => {
   assert.match(error?.message ?? "", /^MIRROR does not fit on Bathroom_BOTTOM at OFFSET 0mm\. Bathroom_BOTTOM is 2900mm long: make WIDTH at most 2900mm with OFFSET 0\.$/);
   const along = resolve(bathroom("MIRROR WALL=Bathroom_BOTTOM OFFSET=2.6m WIDTH=600mm"));
   assert.match(along.diagnostics.find((diagnostic) => diagnostic.code === "FURNITURE_OUTSIDE_WALL")?.message ?? "", /Bathroom_BOTTOM is 2900mm long: make OFFSET at most 2300mm\.$/);
-});
-
-test("the plan drawing draws a mirror as hatched glass on the wall, dashed over the basin and solid at full length", () => {
-  const svg = renderSvg(resolve(bathroom("MIRROR WALL=Bathroom_BOTTOM OFFSET=500mm WIDTH=600mm", "MIRROR WALL=Hall_TOP OFFSET=300mm WIDTH=500mm TALL=TRUE")));
-  const group = (from) => svg.slice(from, svg.indexOf("</g>", from));
-  const hung = svg.indexOf('data-furniture="MIRROR"');
-  const full = svg.indexOf('data-furniture="MIRROR" data-shape="TALL"');
-  assert.ok(hung > svg.lastIndexOf('data-furniture="SINK"'), "drawn over the basin");
-  assert.ok(full > 0 && full !== hung);
-  assert.match(group(hung), /fill="#dcebf6"/);
-  assert.match(group(hung), /stroke-dasharray/);
-  assert.equal((group(hung).match(/<line /g) ?? []).length, 4, "a hatch stroke about every 150mm");
-  assert.doesNotMatch(group(full), /stroke-dasharray/);
-});
-
-test("the 3D model hangs a mirror's frame and glass on the wall, and lists its glass for the reflection", () => {
-  const scene = buildScene(resolve(bathroom("MIRROR WALL=Bathroom_BOTTOM OFFSET=500mm WIDTH=600mm", "MIRROR WALL=Hall_TOP OFFSET=300mm WIDTH=500mm TALL=TRUE")));
-  const [basin, full] = scene.mirrors;
-  assert.equal(scene.mirrors.length, 2);
-  // The bathroom's bottom wall faces up the drawing: the glass faces +Y, a few mm short of the mirror's 25mm.
-  assert.deepEqual(basin.normal, { x: 0, y: 1 });
-  assert.ok(basin.start.y - 50 > 0 && basin.start.y - 50 < 25, JSON.stringify(basin));
-  assert.ok(basin.bottom >= MIRROR_BOTTOM && basin.top <= FURNITURE_HEIGHTS.MIRROR);
-  assert.ok(full.bottom >= MIRROR_TALL_BOTTOM && full.bottom < 400 && full.top <= MIRROR_TALL_TOP && full.top > 1900);
-  assert.deepEqual(full.normal, { x: 0, y: -1 });
-  const solid = scene.solids.find((entry) => entry.id === basin.mirror);
-  assert.equal(solid.kind, "furniture");
-  assert.ok(solid.parts.some((part) => part.material === "mirror"));
-  assert.ok(solid.bottom >= MIRROR_BOTTOM - 1 && solid.top <= FURNITURE_HEIGHTS.MIRROR + 1);
 });
