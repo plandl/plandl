@@ -1,6 +1,6 @@
 /*! Triangulation by earcut 3.0.2, https://github.com/mapbox/earcut, Copyright (c) 2024, Mapbox, ISC License */
 import earcut from "earcut";
-import type { Point } from "@plandl/core/internal";
+import type { Point } from "@plandl/core";
 
 /**
  * The triangles of a polygon and its holes, as index triples into `outline` followed by each hole's points in turn.

@@ -1,4 +1,5 @@
-import type { LocalPoint, Point } from "@plandl/core/internal";
+import type { Point } from "@plandl/core";
+import type { LocalPoint } from "@plandl/core/geometry";
 import type { LocalFrame } from "./furniture.js";
 import { hash } from "./mesh.js";
 import type { Form, Material, Part } from "./scene.js";

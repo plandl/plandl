@@ -1,7 +1,6 @@
-import { resolvePlan } from "@plandl/core/internal";
-import { applyPatch, highlightPlandl, orientPlan, parsePlan, placementOptions } from "@plandl/core/internal";
-import type { Diagnostic, FoundPlan, PlanChange, PlanFinder } from "@plandl/core/internal";
-import type { PlanDocument, ResolvedPlan, Units } from "@plandl/core/internal";
+import { resolvePlan, applyPatch, orientPlan, parsePlan, placementOptions } from "@plandl/core";
+import type { Diagnostic, FoundPlan, PlanChange, PlanFinder, PlanDocument, ResolvedPlan, Units } from "@plandl/core";
+import { highlightPlandl } from "@plandl/core/highlight";
 import { renderSvg } from "@plandl/svg";
 import type { GridLabels } from "@plandl/svg";
 import { connectUnitsButtons, planControls, showUnits } from "./controls.js";

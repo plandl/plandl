@@ -1,5 +1,6 @@
-import { allSpaces, glassSpans, MIN_FANLIGHT, openingHeights, openingInward, spaceContains, spaceOutline, storeyPlan, windowGlass, DEFAULT_STOREY_HEIGHT } from "@plandl/core/internal";
-import type { Point, ResolvedOpening, ResolvedPlan, ResolvedRoom } from "@plandl/core/internal";
+import { allSpaces, storeyPlan } from "@plandl/core";
+import type { Point, ResolvedOpening, ResolvedPlan, ResolvedRoom } from "@plandl/core";
+import { glassSpans, MIN_FANLIGHT, openingHeights, openingInward, spaceContains, spaceOutline, windowGlass, DEFAULT_STOREY_HEIGHT } from "@plandl/core/geometry";
 import { clipConvex, EPSILON, tidy } from "./geometry.js";
 import { sunVector } from "./sun.js";
 

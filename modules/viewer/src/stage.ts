@@ -1,4 +1,4 @@
-import type { ResolvedPlan } from "@plandl/core/internal";
+import type { ResolvedPlan } from "@plandl/core";
 import { renderSvg } from "@plandl/svg";
 import { buildScene, seasonAt, sunPatches, WalkWorld } from "@plandl/3d";
 import type { Scene3D, SunPatch } from "@plandl/3d";

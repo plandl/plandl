@@ -1,5 +1,5 @@
-import { parseUnits } from "@plandl/core/internal";
-import type { Units } from "@plandl/core/internal";
+import { parseUnits } from "@plandl/core";
+import type { Units } from "@plandl/core";
 import { viewerStorage } from "./storage.js";
 
 // Whether rendered plans show metric or U.S. units. Shared by the plan viewers and the playground, remembered between

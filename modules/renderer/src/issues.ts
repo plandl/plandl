@@ -1,5 +1,6 @@
-import { allSpaces, openingOutline, openingLeaves, spaceOutline, wallPoints } from "@plandl/core/internal";
-import type { Diagnostic, Point, ResolvedPlan } from "@plandl/core/internal";
+import { allSpaces } from "@plandl/core";
+import type { Diagnostic, Point, ResolvedPlan } from "@plandl/core";
+import { openingOutline, openingLeaves, spaceOutline, wallPoints } from "@plandl/core/geometry";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
 

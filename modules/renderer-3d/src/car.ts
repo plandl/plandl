@@ -1,4 +1,5 @@
-import { CAR_DOOR_SPAN, FURNITURE_CLEARANCES, type Point } from "@plandl/core/internal";
+import type { Point } from "@plandl/core";
+import { CAR_DOOR_SPAN, FURNITURE_CLEARANCES } from "@plandl/core/geometry";
 import { LocalFrame, type LocalRing } from "./furniture.js";
 import type { Material, Part } from "./scene.js";
 

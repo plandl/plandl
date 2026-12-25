@@ -1,5 +1,5 @@
-import { cornerFireplace, edgeWithoutPartitions, HEARTH_DEPTH, HEARTH_SIDE, bathGeometry, benchTierLayout, bidetFrame, bidetGeometry, cooktopGlass, cooktopZones, islandStools, sinkBowl, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType, vanityMirror, pottedPlantType, tableFlowers } from "@plandl/core/internal";
-import type { BushType, FurnitureFace, Point, PottedPlantType, ResolvedFurniture, ResolvedPartition, ResolvedPlan, RoomType, TableShape, TreeType } from "@plandl/core/internal";
+import type { BushType, FurnitureFace, Point, PottedPlantType, ResolvedFurniture, ResolvedPartition, ResolvedPlan, RoomType, TableShape, TreeType } from "@plandl/core";
+import { cornerFireplace, edgeWithoutPartitions, HEARTH_DEPTH, HEARTH_SIDE, bathGeometry, benchTierLayout, bidetFrame, bidetGeometry, cooktopGlass, cooktopZones, islandStools, sinkBowl, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POOL_STEP, POOL_STEPS, SQUAT_TOILET, STOOL_SIZE, TREE_TRUNK, showerGeometry, tableChairs, tableGeometry, treeType, vanityMirror, pottedPlantType, tableFlowers } from "@plandl/core/geometry";
 import { project } from "./frame.js";
 import type { Frame } from "./frame.js";
 

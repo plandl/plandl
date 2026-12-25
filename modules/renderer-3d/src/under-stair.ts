@@ -1,5 +1,6 @@
-import { lowestOver, openEdges, STAIR_DEPTH, STAIR_RAILING_HEIGHT, stairUnderside, undersideAbove, undersideAt } from "@plandl/core/internal";
-import type { LowCeiling, Point, ResolvedPlan, ResolvedRoom } from "@plandl/core/internal";
+import type { Point, ResolvedPlan, ResolvedRoom } from "@plandl/core";
+import { lowestOver, openEdges, STAIR_DEPTH, STAIR_RAILING_HEIGHT, stairUnderside, undersideAbove, undersideAt } from "@plandl/core/geometry";
+import type { LowCeiling } from "@plandl/core/geometry";
 import { anticlockwise as ccw, area as areaOf, clipConvex, subtractConvex } from "./geometry.js";
 import type { Material, Part, Solid, Surface } from "./scene.js";
 

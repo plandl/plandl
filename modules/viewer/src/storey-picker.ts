@@ -1,4 +1,4 @@
-import type { ResolvedPlan } from "@plandl/core/internal";
+import type { ResolvedPlan } from "@plandl/core";
 
 // The storey switch shared by the examples viewer and the playground. A plan with storeys is drawn
 // all storeys side by side by default; the select narrows the drawing to one storey.

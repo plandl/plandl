@@ -1,4 +1,4 @@
-import type { ResolvedPlan } from "@plandl/core/internal";
+import type { ResolvedPlan } from "@plandl/core";
 import type { WalkWorld } from "@plandl/3d";
 import { nearestPanel, sheetHeading, sheetToPlan } from "./drawing-point.js";
 import type { PlanPoint, SheetFrame } from "./drawing-point.js";

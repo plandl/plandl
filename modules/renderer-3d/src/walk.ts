@@ -1,5 +1,5 @@
-import type { Point } from "@plandl/core/internal";
-import { rampHeight } from "@plandl/core/internal";
+import type { Point } from "@plandl/core";
+import { rampHeight } from "@plandl/core/geometry";
 import type { Entrance, Scene3D, Solid } from "./scene.js";
 
 // Walking through a Scene3D: a person as an upright cylinder who stands on whatever solid is under their feet, steps

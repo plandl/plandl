@@ -1,5 +1,5 @@
-import { parseUnits } from "@plandl/core/internal";
-import type { Units } from "@plandl/core/internal";
+import { parseUnits } from "@plandl/core";
+import type { Units } from "@plandl/core";
 import { deviceWantsOcclusion, parseShading, parseWalking } from "@plandl/3d";
 import type { Shading, Walking } from "@plandl/3d";
 import { setShadingPreference, shadingPreference } from "./shading-preference.js";

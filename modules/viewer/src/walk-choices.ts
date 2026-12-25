@@ -1,4 +1,4 @@
-import type { ResolvedPlan } from "@plandl/core/internal";
+import type { ResolvedPlan } from "@plandl/core";
 
 // What Walk offers to walk into (stage.ts): on a plot spec with two or more buildings, the buildings, and the storeys of
 // the one chosen, or of the plan, when it has two or more. With nothing to choose, Walk walks in at once.

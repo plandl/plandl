@@ -1,4 +1,4 @@
-import type { ResolvedPlan, ResolvedRoom, SourceLocation } from "@plandl/core/internal";
+import type { ResolvedPlan, ResolvedRoom, SourceLocation } from "@plandl/core";
 import type { PlanPoint } from "./drawing-point.js";
 
 // What a press on the 2D drawing is on, and where that is in the plan's JSON: plain arithmetic, tested without a

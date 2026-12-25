@@ -1,5 +1,5 @@
-import { defaultSelection, normalizeSelection, optionSetup, pickOption } from "@plandl/core/internal";
-import type { PlanDocument, ResolvedPlan } from "@plandl/core/internal";
+import { defaultSelection, normalizeSelection, optionSetup, pickOption } from "@plandl/core";
+import type { PlanDocument, ResolvedPlan } from "@plandl/core";
 import { menuItem, menuSection, placeMenu } from "./menu.js";
 
 // The Options menu, shared by the viewers and the playground: a plan with options (OPTION= on its lines) offers each

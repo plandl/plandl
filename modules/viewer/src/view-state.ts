@@ -1,4 +1,4 @@
-import type { Units } from "@plandl/core/internal";
+import type { Units } from "@plandl/core";
 import type { CameraView, WalkView } from "@plandl/3d/viewer";
 
 // The state of a plan viewer figure, as plain JSON: enough to open the plan again the way a reader left it, from a link

@@ -1,4 +1,4 @@
-import type { Point } from "@plandl/core/internal";
+import type { Point } from "@plandl/core";
 import { anticlockwise } from "./geometry.js";
 import type { Form, LoftSection } from "./scene.js";
 import { triangulate } from "./triangulate.js";

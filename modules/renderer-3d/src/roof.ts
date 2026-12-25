@@ -1,5 +1,6 @@
-import { anticlockwise, ringGroups, offsetRings, ROOF_BUILD, roofShape, roofShapes, straightSkeleton } from "@plandl/core/internal";
-import type { Point, Point3, ResolvedPlan, RoofEdgeKind, RoofOptions, RoofSettings, RoofShape, RoofType, TerraceRoofShape } from "@plandl/core/internal";
+import type { Point, ResolvedPlan, RoofType } from "@plandl/core";
+import { anticlockwise, ringGroups, offsetRings, ROOF_BUILD, roofShape, roofShapes, straightSkeleton } from "@plandl/core/geometry";
+import type { Point3, RoofEdgeKind, RoofOptions, RoofSettings, RoofShape, TerraceRoofShape } from "@plandl/core/geometry";
 import { triangulate } from "./triangulate.js";
 
 // Pitched roofs for any footprint, from the straight skeleton (core skeleton.ts), on the outlines core works out for

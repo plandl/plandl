@@ -1,5 +1,6 @@
-import { allSpaces, area, clipConvex, occupiedFloor, openingLeaves } from "@plandl/core/internal";
-import type { Point, ResolvedPlan, ResolvedRoom } from "@plandl/core/internal";
+import { allSpaces } from "@plandl/core";
+import type { Point, ResolvedPlan, ResolvedRoom } from "@plandl/core";
+import { area, clipConvex, occupiedFloor, openingLeaves } from "@plandl/core/geometry";
 import type { LabelBox } from "./issues.js";
 
 // Where a space's name and area are written, and how large: on free floor near the middle of the space, at a size that

@@ -1,6 +1,6 @@
 import { Color, MeshStandardMaterial, Path, PlaneGeometry, Shape, ShapeGeometry } from "three";
 import type { BufferGeometry, Texture } from "three";
-import type { Point } from "@plandl/core/internal";
+import type { Point } from "@plandl/core";
 
 // The land round the model: grass (textures.ts) out to the horizon. Two things keep it from looking like a tiled
 // carpet: broad patches of lighter, darker and yellower grass, tens of metres across, worked out in the shader from

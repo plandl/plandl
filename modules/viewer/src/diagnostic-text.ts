@@ -1,4 +1,4 @@
-import type { Diagnostic } from "@plandl/core/internal";
+import type { Diagnostic } from "@plandl/core";
 
 // A diagnostic as one line of text, as the viewers and the playground list them: where it is in the plan's JSON (line
 // and column, and the JSON Pointer of the object it is about), its code and its message.
