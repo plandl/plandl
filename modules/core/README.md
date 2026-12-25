@@ -37,6 +37,6 @@ A plot's building can name its plan by `"hash"`: pass `resolveSource` a finder, 
 
 ## Related packages
 
-[`@plandl/svg`](https://www.npmjs.com/package/@plandl/svg) draws a resolved plan, [`@plandl/3d`](https://www.npmjs.com/package/@plandl/3d) builds its 3D model, [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer) shows it in a page, and [`plandl`](https://www.npmjs.com/package/plandl) is the command line. All are released together, with the same version.
+[`@plandl/svg`](https://www.npmjs.com/package/@plandl/svg) draws a resolved plan, [`@plandl/3d`](https://www.npmjs.com/package/@plandl/3d) builds its 3D model, [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer) shows it in a page, and [`plandl`](https://www.npmjs.com/package/plandl) is the command line. `plandl` is released with this package, with the same version; the drawing packages have their own, and take any release of this one of the same major version.
 
 MIT. [Language reference](https://plandl.org/docs/language/) · [Issues](https://github.com/plandl/plandl/issues)

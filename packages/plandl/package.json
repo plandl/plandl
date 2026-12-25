@@ -1,0 +1,47 @@
+{
+  "name": "plandl",
+  "version": "0.14.0",
+  "description": "Check, compile and render PlanDL floor plans: an LLM-first language for house layouts, written as JSON",
+  "keywords": [
+    "floor-plan",
+    "floorplan",
+    "house",
+    "architecture",
+    "dsl",
+    "svg",
+    "png",
+    "llm",
+    "ai-agents"
+  ],
+  "homepage": "https://plandl.org",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/plandl/plandl.git",
+    "directory": "packages/plandl"
+  },
+  "bugs": "https://github.com/plandl/plandl/issues",
+  "license": "MIT",
+  "author": "Dmitry Degtyarev <contact@plandl.org> (https://www.linkedin.com/in/mitek/)",
+  "type": "module",
+  "bin": {
+    "plandl": "dist/plandl.js"
+  },
+  "exports": {
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@plandl/core": "0.14.0",
+    "@plandl/svg": "0.14.0",
+    "@resvg/resvg-js": "^2.6.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
